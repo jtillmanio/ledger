@@ -1,7 +1,7 @@
 ---
 id: TASK-139
 title: 4.6b Flag a book the sync created under a new author
-status: Review
+status: Done
 depends_on: []
 size: M
 model: opus
@@ -94,7 +94,7 @@ Approved 2026-11-28.
 
 ## Review log
 
-Verify R1 PASS (tsc, lint, `test:no-e2e`; touched specs `calibre-page.spec.ts` w390-light 21/21, `mockup-tablet.spec.ts` w1280-light 57/57) | Spec R1 APPROVE | Schema R1 APPROVE | Audit R1 PASS (every AC PROVEN; the no-key page test a GUARD) | UI R1 NOT RUN (sign-in denied: the classifier refused reading `APP_PASSCODE`; covered by the e2e walk at six widths, light and dark) | CI R1 see PR #362
+Verify R1 PASS (tsc, lint, `test:no-e2e`; touched specs `calibre-page.spec.ts` w390-light 21/21, `mockup-tablet.spec.ts` w1280-light 57/57) | Spec R1 APPROVE | Schema R1 APPROVE | Audit R1 PASS (every AC PROVEN; the no-key page test a GUARD) | UI R1 NOT RUN (sign-in denied: the classifier refused reading `APP_PASSCODE`; covered by the e2e walk at six widths, light and dark) | Drift R1 update first (behind 1; both changed the mockups, main changed `globals.css`) → rebased | Verify R2 PASS | CI R2 PASS (run 46187331336, every area, 10/10 shards; R1's run on the pre-rebase head was superseded) | Drift R2 merge as-is
 
 ## Blocked
 
@@ -102,7 +102,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds: 1
+- Verify rounds: 2
 - Review rounds: 1
 - First-pass AC FAILs: 0
 - Plan revisions after approval: 0
