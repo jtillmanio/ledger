@@ -1,7 +1,7 @@
 ---
 id: TASK-158
 title: 4.4c A listen's date in Calibre, and a date changed on either side (2 of 2) — the side that changed wins
-status: Review
+status: Done
 depends_on: [TASK-157]
 size: M
 model: opus
