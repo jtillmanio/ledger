@@ -466,6 +466,13 @@ export async function syncCalibre(userId: string, payload: SyncPayload, opts: Sy
 
   return db.transaction(async (tx) => {
     await addLock(tx);
+    // A read may move this run (task 4.4c, `takeReads`): the ranking lock comes before any book's
+    // row (the matched books' updates below lock them), as every rank write takes it. Only when a
+    // read column isn't held and a record exists: with none, `takeReads` takes nothing in.
+    const readsMayMove = !(payload.missingColumns.includes("#date_read") && payload.missingColumns.includes("#listened_date"));
+    if (readsMayMove && (await tx.select({ id: calibreSyncReads.calibreId }).from(calibreSyncReads).limit(1)).length) {
+      await rankingLock(tx, userId);
+    }
     const { ledger, decisions } = await loadLedger(tx);
     const plans = planRun(payload.records, library, ledger, decisions);
     const names = new Names(tx);
@@ -728,8 +735,10 @@ const asChange = (f: { on: string | null; precision: Precision }) => ({ finished
  *
  * A book with no record (the first run after this change, AC-4) takes nothing in. Comparisons use
  * 4.4b's rule (`inStep`); a Calibre year alone comes in as its July 1st, `approximate`, as extract
- * reads one, so no stored date is written or read differently. The ranking lock is taken before any
- * book's, after the sync's add lock, as every rank write takes it.
+ * reads one, so no stored date is written or read differently. Locks: the sync's add lock, the
+ * ranking lock (taken by `syncCalibre` before any book's row), every book this touches in id order,
+ * then the listen lock (a first read's status write): no book is asked for after it. The record keeps
+ * a day, not its precision: a precision alone changed in the Ledger is not a change (accepted).
  */
 async function takeReads(
   tx: Tx, userId: string, matched: [CalibreRecord, Extract<Plan, { kind: "match" }>][], report: SyncReport,
@@ -742,9 +751,17 @@ async function takeReads(
   const ids = matched.map(([rec]) => rec.calibreId);
   const prior = new Map((await tx.select().from(calibreSyncReads).where(inArray(calibreSyncReads.calibreId, ids)))
     .map((r) => [r.calibreId, r]));
+  // A record exists, so `syncCalibre` took the ranking lock before any book's row.
   if (prior.size === 0) return;
-  await rankingLock(tx, userId);
   const pre = new Map((await holdingsFor(tx, userId, ids)).map((h) => [h.calibreId, h]));
+  // Every book this may write, locked before the first write, in id order: a first read's status
+  // write takes the listen lock, and nothing may ask for a book's row after it (book, then listen,
+  // as every status write takes them).
+  const touched = [...pre.values()].filter((h) => prior.has(h.calibreId)).map((h) => h.bookId);
+  if (touched.length) {
+    await tx.select({ id: books.id }).from(books)
+      .where(and(inArray(books.id, touched), isNull(books.deletedAt))).orderBy(books.id).for("no key update");
+  }
 
   for (const [rec] of matched) {
     const h = pre.get(rec.calibreId);
