@@ -1,7 +1,7 @@
 ---
 id: TASK-156
 title: 4.3b Covers load small, behind their placeholder
-status: Review
+status: Done
 depends_on: []
 size: M
 model: opus
