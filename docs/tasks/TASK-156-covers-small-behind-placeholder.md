@@ -1,14 +1,14 @@
 ---
 id: TASK-156
 title: 4.3b Covers load small, behind their placeholder
-status: Ready
+status: In progress
 depends_on: []
 size: M
 model: opus
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 87f294b
 ---
 
 # TASK-156 — 4.3b Covers load small, behind their placeholder
@@ -62,9 +62,46 @@ Library stays within its budget in `scripts/perf/budget.json`.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- Candidate decision: every cover is fetched through wsrv.nl at twice its box's CSS width (amends D-94's *hotlinked*). Not chosen: Next's image optimizer (its `/_next/image` requests are own-origin, so budgeted, and Hobby allows 5,000 transformations a month, then 402 for 30 days); the sources' own sizes (Metron and Hardcover offer none; Open Library's `-S` is 38 px); stored thumbnails on R2 (an ETL step, a public bucket and keys: its own task) (approved at plan; recorded at close-out under `propose`)
+- `docs/02-architecture.md` § 7 calls the covers hotlinked: they now come through wsrv.nl, still another origin and still unbudgeted (approved at plan)
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+*Approved 2026-11-29. The owner chose wsrv.nl for every cover (over native sizes plus wsrv, and over R2 thumbnails) and to keep the task whole (14 files, most of them one-line route swaps in specs).*
+
+**Measured (2026-11-29).** Metron covers (10,094 issues) are 826×1280, ~136 KB, from DigitalOcean Spaces behind Cloudflare with no resize; Hardcover (98 books) ~323 wide, no resize (`/cdn-cgi/image/` 404s on both); Open Library (1,751 books) has fixed `-S` 37–38 px and `-M` 180 px; Fandom (34) resizes exactly. wsrv.nl gave the same Metron cover at 80×124, 4.9 KB. Next's optimizer is out: its requests are the page's own origin, which `scripts/perf` budgets (D-142), and on Hobby it stops at 5,000 transformations a month.
+
+### Steps
+
+1. `src/lib/covers.ts`: `coverSrc(url, cssWidth)` → `https://wsrv.nl/?url=<encoded url>&w=<2 × cssWidth>&we&output=webp` (`we`: never enlarged). *Revised 2026-11-29 (owner):* Fandom's host (`static.wikia.nocookie.net`, 34 covers) answers wsrv with 403, so a Fandom URL uses Fandom's own resize instead, `…/revision/latest/scale-to-width-down/<2 × cssWidth>` (its query kept).
+2. `src/components/CoverImage.tsx`: the placeholder box is always drawn (the server HTML unchanged). When covers are allowed, the `<img src={coverSrc(url, width)}>` sits inside it, hidden until `onLoad` (a ref also checks `complete`, for an image that arrived before the handler); loaded, the box drops `.none` and the image shows; an error leaves the placeholder. `referrerPolicy="no-referrer"`, so wsrv isn't told the app's host.
+3. `src/components/Cover.tsx`: the 40×60 `Cover` draws its image in a `cv` box like the others, so its placeholder sits under it; the *hotlinked* comments updated (also `IssueRow.tsx`'s one-line comment).
+4. `src/app/globals.css`: `.cv{position:relative}`; `.cv>img` absolute, `inset:0`, `object-fit:cover`, `opacity:0`, `transition:opacity var(--dur-2) var(--ease-out)`; a loaded box's image is opaque. `--dur-*` are 0 under reduced motion. Replaces the `.rcv img`, `.cv.art>img` and `.detail-cover>img` rules.
+5. `docs/SERVICES.md`: a wsrv.nl row (no key, free, Cloudflare CDN, what it sees); the Open Library row says its covers still load, through wsrv.
+6. Tests (below).
+
+### Files
+
+- `src/lib/covers.ts`, `src/components/CoverImage.tsx`, `src/components/Cover.tsx`, `src/app/globals.css` (listed)
+- `docs/SERVICES.md` (not listed: a new outside service, CLAUDE.md)
+- `src/components/IssueRow.tsx` (not listed: a comment only)
+- `src/components/IssueDetail.tsx` (not listed: `CoverImage`'s other caller moves to its `placeholder` and children props; its placeholder gains `none`, so its image stays transparent until it loads)
+- `test/covers.test.tsx`, `test/e2e/covers.spec.ts` (listed)
+- `test/e2e/helpers.ts` (not listed: `routeCovers(page, handler)` for `https://wsrv.nl/**`; `harness.spec.ts` runs too)
+- Route or `src` swaps (not listed): `test/e2e/covers-reduced-data.spec.ts`, `test/e2e/dashboard-covers.spec.ts`, `test/e2e/books-dashboard.spec.ts`, `test/e2e/book-search.spec.ts`, `test/e2e/issue-search.spec.ts`, `test/add-book-sheet.test.tsx`
+
+### Test strategy
+
+- AC-1: `test/e2e/covers.spec.ts` *held cover responses*: wsrv route held → the Library row's box shows its initials and its image is hidden; box measured; released → the image shows, the box the same. The requested `w` for the 40-px `Cover` (`/books/top`) is ≤ 80 (browser) and `coverSrc(u, 40)` asks 80 (`test/covers.test.tsx`). An aborted route leaves the placeholder (the existing test, rerouted). Budget: wsrv is another origin, so own-origin requests don't move; the Lighthouse gate on the preview when its switch is on.
+- AC-2: `covers-reduced-data.spec.ts` (route swapped only) and `test/covers.test.tsx`'s no-`<img>` tests, unchanged in substance.
+- AC-3: `test/covers.test.tsx`: a 28-px row box asks 56, an art box 2 × w; `covers.spec.ts` checks the spine's request URLs and `dashboard-covers.spec.ts` a dashboard's.
+- AC-4: the 381-row CLS test still under 0.1; `test/covers.test.tsx` reads `globals.css`: the fade is `--dur-2`, which is 0 under reduced motion; the screenshot test adds the held placeholder at 360 and 1280, light and dark.
+
+### Risks
+
+- Compact density's 20-px box loads the 56-px image (2.8×); AC-3 names the 28-px box, so accepted.
+- The Check's *Library row* box is 28 px; its *40-px box* is `Cover` (Top books, shelves, search). Both are tested.
+- If wsrv.nl is down every cover is its placeholder, the same as a failed hotlink today.
 
 ## Review log
 
@@ -79,4 +116,4 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 - Verify rounds:
 - Review rounds:
 - First-pass AC FAILs:
-- Plan revisions after approval:
+- Plan revisions after approval: 1 (Fandom's covers use Fandom's own resize: its host refuses wsrv)

@@ -16,7 +16,8 @@ import Loading from "../../src/app/books/loading";
 import { today } from "../../src/lib/finish-date";
 import { testSql, type TestSql } from "../db";
 import {
-  FEEL, computedStyle, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, screenshot, tokenColour,
+  FEEL, computedStyle, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, routeCovers, screenshot,
+  tokenColour,
 } from "./helpers";
 
 // A check with no layout in it: runs once, in w390-light.
@@ -1249,7 +1250,8 @@ const FS_SERIES = "E2E Dash Shelf Series Of The Very Long Name";
  * the fake host and the long author, universe and series line. The fake host answers every cover.
  */
 async function seedFullShelf(page: Page, cards: number) {
-  await page.route(`${COVER_HOST}/**`, (route) => route.fulfill({ status: 200, contentType: "image/png", body: COVER_PIXEL }));
+  // The covers' small copies come through wsrv.nl (D-192): answered here.
+  await routeCovers(page, (route) => route.fulfill({ status: 200, contentType: "image/png", body: COVER_PIXEL }));
   await withSql(async (sql) => {
     await sql`INSERT INTO authors (id, name) VALUES ('e2e-dash-fs-au', ${FS_AUTHOR})`;
     await sql`INSERT INTO book_universes (id, name) VALUES ('e2e-dash-fs-uni', ${FS_UNIVERSE})`;

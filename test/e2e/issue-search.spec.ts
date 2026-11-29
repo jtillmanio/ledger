@@ -10,7 +10,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { testSql, type TestSql } from "../db";
-import { E2E_RUN_ID, FLOOR, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, screenshot } from "./helpers";
+import { E2E_RUN_ID, FLOOR, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, routeCovers, screenshot } from "./helpers";
 
 const AXE = [
   "nested-interactive", "button-name", "link-name", "color-contrast", "aria-allowed-attr", "aria-allowed-role",
@@ -55,8 +55,8 @@ test.beforeAll(async () => {
 test.afterAll(clean);
 
 test.beforeEach(async ({ page }) => {
-  // The recorded covers live on Metron's host: answered here, so no image request leaves the machine.
-  await page.route("https://static.metron.cloud/**", (route) => route.fulfill({
+  // The recorded covers' small copies come through wsrv.nl (D-192): answered here, so no image request leaves the machine.
+  await routeCovers(page, (route) => route.fulfill({
     status: 200, contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="60"/>',
   }));
 });

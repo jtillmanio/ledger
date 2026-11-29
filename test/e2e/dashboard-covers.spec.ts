@@ -7,7 +7,8 @@
 // same box, so a cover arriving moves nothing. A cover is data: no gradient, no identity hue, nothing that
 // resolves to `--halo`, never tinted, in light and dark (every project). Every state with covers and with
 // placeholders is screenshotted in every project; reduced motion is its own project, reduced transparency and
-// the 1440px content box run once. No outside request is made: the cover host is fake, answered by `page.route`.
+// the 1440px content box run once. No outside request is made: the cover host is fake, and its small copies,
+// asked of wsrv.nl (task 4.3b), are answered by `routeCovers`.
 //
 // The dashboards read the whole user, so the books are made here under `e2e-dc-` ids and removed after each
 // test; any in-progress book is parked as To read and put back after (as books-dashboard.spec.ts does).
@@ -15,7 +16,8 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { E2E_USER } from "../../scripts/lib/e2e.mjs";
 import { today } from "../../src/lib/finish-date";
 import { testSql, type TestSql } from "../db";
-import { FEEL, FLOOR, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, screenshot, tokenColour } from "./helpers";
+import { coverSrc } from "../../src/lib/covers";
+import { FEEL, FLOOR, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, routeCovers, screenshot, tokenColour } from "./helpers";
 
 // A check with no layout in it, or one that sets its own viewport: runs once, in w390-light.
 const ONCE = { tag: "@at-w390-light" };
@@ -77,9 +79,9 @@ test.afterAll(async () => {
 });
 test.afterEach(clean);
 
-/** The fake host answers every cover; nothing leaves the machine. */
+/** Every cover's small copy (through wsrv.nl, D-192) is answered here; nothing leaves the machine. */
 async function fakeCovers(page: Page) {
-  await page.route(`${HOST}/**`, (route) => route.fulfill({ status: 200, contentType: "image/png", body: PIXEL }));
+  await routeCovers(page, (route) => route.fulfill({ status: 200, contentType: "image/png", body: PIXEL }));
 }
 
 /**
@@ -219,7 +221,9 @@ async function expectCoversAreData(page: Page) {
   const lift = await shadowOf(page, "--sh-cover");
   const identity = await Promise.all([1, 2, 3, 4, 5, 6, 7, 8].flatMap((n) => [tokenColour(page, `--t${n}`), tokenColour(page, `--g${n}`)]));
   expect(halo).not.toBe("none");
-  const found = await page.evaluate(({ sunkColour, haloShadow, identityColours }) => {
+  // An image is transparent until it has loaded and then fades in on --dur-2 (task 4.3b): judge the loaded page.
+  await expect(page.locator("main .cv.none > img"), "every cover has loaded").toHaveCount(0);
+  const check = () => page.evaluate(({ sunkColour, haloShadow, identityColours }) => {
     const bad: string[] = [];
     const els = [...document.querySelectorAll("main .cv, main .cv img, .now-cover, .between-cover, .shelf .cover")];
     for (const el of els) {
@@ -233,8 +237,8 @@ async function expectCoversAreData(page: Page) {
     }
     return { checked: els.length, bad };
   }, { sunkColour: sunk, haloShadow: halo, identityColours: identity });
-  expect(found.checked, "there are covers on the page").toBeGreaterThan(0);
-  expect(found.bad, "every cover is data").toEqual([]);
+  expect((await check()).checked, "there are covers on the page").toBeGreaterThan(0);
+  await expect.poll(async () => (await check()).bad, { message: "every cover is data" }).toEqual([]);
   return lift;
 }
 
@@ -365,7 +369,8 @@ for (const cover of [true, false]) {
         const has = cover && urls[i] !== null;
         await expectSlot(box, 112, has, `shelf card ${i + 1}`);
         await expectLift(box, lift, 4);
-        if (has) await expect(box.locator("img")).toHaveAttribute("src", urls[i]!);
+        // The small copy: twice the 112px slot (task 4.3b AC-3, D-192).
+        if (has) await expect(box.locator("img")).toHaveAttribute("src", coverSrc(urls[i]!, 112));
       }
       await floor(page);
       await screenshot(page, info, `dc-comics-shelf-${variant}`);
@@ -380,7 +385,7 @@ for (const cover of [true, false]) {
         await expect(cv.locator("img")).toHaveCount(has ? 1 : 0);
         if (has) {
           await expectCoverImg(cv.locator("img"), 36, `queue row ${i + 1}`);
-          await expect(cv.locator("img")).toHaveAttribute("src", urls[i]!);
+          await expect(cv.locator("img")).toHaveAttribute("src", coverSrc(urls[i]!, 36));
         }
         await expectLift(cv, lift, 4);
       }

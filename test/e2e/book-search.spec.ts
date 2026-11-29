@@ -16,7 +16,7 @@ import { E2E_USER } from "../../scripts/lib/e2e.mjs";
 import { testSql, type TestSql } from "../db";
 import { easternYear } from "../../src/lib/settings";
 import RECORDED from "../fixtures/hardcover-piranesi.json";
-import { FLOOR, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, screenshot } from "./helpers";
+import { FLOOR, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, routeCovers, screenshot } from "./helpers";
 
 // Writes: runs once, in w390-light.
 const ONCE = { tag: "@at-w390-light" };
@@ -88,11 +88,27 @@ test.beforeAll(async () => {
 });
 test.afterAll(clean);
 
+const COVER_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="60"/>';
+
 test.beforeEach(async ({ page }) => {
-  // The recorded covers live on Hardcover's host: answered here, so no image request leaves the machine.
-  await page.route("https://assets.hardcover.app/**", (route) => route.fulfill({
-    status: 200, contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="60"/>',
-  }));
+  // The recorded covers' small copies come through wsrv.nl (D-192): answered here, so no image request leaves the machine.
+  await routeCovers(page, (route) => route.fulfill({ status: 200, contentType: "image/svg+xml", body: COVER_SVG }));
+});
+
+test("a result's 40-px cover box asks for an image at most 80 px wide, and shows it once it has loaded (task 4.3b AC-1)", ONCE, async ({ page }) => {
+  const asked: { url: string; w: number }[] = [];
+  await routeCovers(page, (route, cover) => {
+    asked.push(cover);
+    return route.fulfill({ status: 200, contentType: "image/svg+xml", body: COVER_SVG });
+  });
+  await search(page, "piranesi");
+  await expect(fromHardcover(page).getByRole("listitem")).toHaveCount(3);
+  const cv = fromHardcover(page).locator(".cv:has(img)").first();
+  await expect(cv.locator("img")).toHaveCount(1);
+  await expect(cv).toHaveClass("cv");   // loaded: the placeholder's .none is gone
+  expect(await cv.boundingBox()).toMatchObject({ width: 40, height: 60 });
+  expect(asked.map((a) => a.url)).toContain(PIRANESI_COVER);
+  for (const a of asked) expect(a.w, a.url).toBeLessThanOrEqual(80);
 });
 
 async function floor(page: Page) {

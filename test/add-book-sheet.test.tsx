@@ -20,6 +20,7 @@ import IssueSearch from "../src/components/IssueSearch";
 import { UndoProvider } from "../src/components/Undo";
 import type { LibraryHit } from "../src/db/queries";
 import type { Target } from "../src/lib/book-add";
+import { coverSrc } from "../src/lib/covers";
 import { easternYear } from "../src/lib/settings";
 
 const router = { push: vi.fn(), refresh: vi.fn() };
@@ -1036,7 +1037,7 @@ describe("metadata pending (AC-4)", () => {
     const [mine, theirs] = [...dialog()!.querySelectorAll(".pane-search .row.res")];
     expect(mine.querySelector(".cv")!.getAttribute("data-enrich")).toBe("pending");
     expect(mine.querySelector(".enrich")!.textContent).toBe("metadata pending");
-    expect(theirs.querySelector("img.cv")!.getAttribute("src")).toBe(SAKEY.coverUrl);
+    expect(theirs.querySelector(".cv > img")!.getAttribute("src")).toBe(coverSrc(SAKEY.coverUrl, 40));
     expect(theirs.querySelector('[data-enrich="pending"]')).toBeNull();
   });
 

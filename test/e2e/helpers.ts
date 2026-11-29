@@ -13,7 +13,7 @@
 // colour scheme in place, check it there and switch back. So no test needs a
 // dark project of its own to prove dark; a pinned test picks its own themes.
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
+import { expect, test, type Locator, type Page, type Route, type TestInfo } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
@@ -187,6 +187,19 @@ export async function screenshot(page: Page, testInfo: TestInfo, name: string) {
   const file = await shoot(`${name}.png`);
   await inOtherTheme(page, (scheme) => shoot(`${name}.${scheme}.png`));
   return file;
+}
+
+/**
+ * Answers the page's cover images (task 4.3b, D-192): a box asks wsrv.nl for a small copy of the stored URL,
+ * so a spec routes wsrv, not the cover's own host, and no request leaves the machine. `answer` gets the
+ * route, the stored URL the copy is of (`url`), and the width asked (`w`). An unanswered cover would reach
+ * wsrv.nl for real; route every page that draws one.
+ */
+export async function routeCovers(page: Page, answer: (route: Route, cover: { url: string; w: number }) => Promise<void> | void) {
+  await page.route((u) => u.origin === "https://wsrv.nl", (route) => {
+    const q = new URL(route.request().url()).searchParams;
+    return answer(route, { url: q.get("url") ?? "", w: Number(q.get("w")) });
+  });
 }
 
 /** Waits until React has attached its handlers to `locator`: a click before then does nothing. */
