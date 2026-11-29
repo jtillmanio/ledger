@@ -25,6 +25,7 @@ From the books cutover, a read or listen date changed in Calibre comes into the 
 - **Stop and ask at plan time: the last value.** The run log (`calibre_syncs.report`) stores what changed (`in`, `out`), not every book's value. If the last value can't be read from it, keeping it is a new record, which is a schema change (CLAUDE.md). The plan states which, and asks before any migration.
 - **What exists.** `syncCalibre` in `src/db/calibre-sync.ts` (one transaction, one log row); `src/lib/calibre-log.ts` and `src/app/settings/calibre/page.tsx` draw each run's changes.
 - Rules: `.claude/rules/schema.md` (Calibre is the source of truth for a book's data; the Ledger's reads; rank moves only through the rank helpers: a re-date that moves a ranked read leaves its year, `leaveYear`). Decisions: D-133, D-184, D-87, D-169.
+- *From TASK-160 (5.7b, PR #363), open question for the plan:* the sync now makes a matched book with no status row Unlisted, unless Calibre marks it read (D-185; AC-2, read literally by the owner at TASK-160's plan gate). Such a book, typically a wanted one on Coming out that Calibre already marks read, gets nothing written: no status, no read, so it stays on Coming out, and with `CALIBRE_SYNC_READS` on the run would write `#read` false back over Calibre's read. Does a Calibre read on a Ledger book with no read count as *changed in Calibre only* under D-184, so it comes in as the book's first read (and status `read`), or is it left as it is?
 
 ## Acceptance criteria
 

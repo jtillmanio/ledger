@@ -10,7 +10,9 @@
  *   universe and position, genres, and its `stated` word count (where it has
  *   one) replace the Ledger's; a field the payload leaves out is left alone,
  *   and null clears it. The page count (Hardcover's first, D-130) and the reads
- *   (the Ledger's from the books cutover, D-133) are never touched.
+ *   (the Ledger's from the books cutover, D-133) are never touched. A matched book
+ *   with no status row is made Unlisted, unless Calibre marks it read (task 5.7b,
+ *   D-185): a wanted book leaves Coming out once Calibre has it. A status stays.
  * - new: created at Unlisted (D-83), or Read with its one `read_events` row
  *   (`format = 'text'`) when Calibre marks it read or dates it, as 1.18 loads
  *   one (owner, at 4.4's plan gate). Its page count follows D-130: Hardcover's
@@ -515,6 +517,9 @@ export async function syncCalibre(userId: string, payload: SyncPayload, opts: Sy
         genresNow.set(g.bookId, [...(genresNow.get(g.bookId) ?? []), g.genre]);
       }
     }
+    // The matched books that have a status, read once: the rest may become Unlisted below (task 5.7b).
+    const withStatus = new Set(matched.length === 0 ? [] : (await tx.select({ bookId: bookStatus.bookId }).from(bookStatus)
+      .where(and(eq(bookStatus.userId, userId), inArray(bookStatus.bookId, matched.map(([, p]) => p.book.id))))).map((r) => r.bookId));
     const authorNames = new Map((await tx.select({ id: authors.id, name: authors.name }).from(authors)).map((a) => [a.id, a.name]));
     for (const [rec, plan] of matched) {
       const b = byId.get(plan.book.id)!;
@@ -578,6 +583,15 @@ export async function syncCalibre(userId: string, payload: SyncPayload, opts: Sy
           if (want.length) await tx.insert(bookGenres).values(want.map((genre) => ({ bookId: b.id, genre })));
           changes.push({ field: "genres", from: have, to: want });
         }
+      }
+      // A book with no status (one you wait for on Coming out) that Calibre has is one you have: it
+      // becomes Unlisted, as a created book does (task 5.7b, D-185). A status, any, is the Ledger's
+      // and stays, as does a status the app writes meanwhile (the conflict: status writes don't take
+      // addLock). A read Calibre marks is left as today's rule for a matched book leaves it (D-133).
+      if (!withStatus.has(b.id) && !calibreRead(rec).read) {
+        const unlisted = await tx.insert(bookStatus).values({ userId, bookId: b.id, status: "unlisted" })
+          .onConflictDoNothing().returning({ bookId: bookStatus.bookId });
+        if (unlisted.length) changes.push({ field: "status", from: null, to: "unlisted" });
       }
       if (changes.length) report.in.push({ kind: "updated", calibreId: rec.calibreId, bookId: b.id, title, changes });
     }

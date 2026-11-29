@@ -21,6 +21,7 @@ vi.mock("@/lib/auth", async (importOriginal) => ({
 const sql = testSql();
 let route: typeof import("../src/app/api/calibre/sync/route");
 let writes: typeof import("../src/db/writes");
+let queries: typeof import("../src/db/queries");
 let appSql: { end: () => Promise<void> };
 
 beforeAll(async () => {
@@ -28,6 +29,7 @@ beforeAll(async () => {
   process.env.DATABASE_URL = requireTestUrl();
   route = await import("../src/app/api/calibre/sync/route");
   writes = await import("../src/db/writes");
+  queries = await import("../src/db/queries");
   appSql = (await import("../src/db")).sql;
 });
 
@@ -583,5 +585,69 @@ describe("a new author (task 4.6b)", () => {
     // No column of books or authors holds it (hard rule 2).
     expect(await sql`SELECT column_name FROM information_schema.columns
       WHERE table_name IN ('books', 'authors') AND column_name ILIKE '%new%author%'`).toEqual([]);
+  });
+});
+
+describe("a wanted book Calibre has (task 5.7b, D-185)", () => {
+  // The owner waits for The Strength of the Few (a release, no status: Coming out lists it) and has
+  // Wind and Truth To read. Both land in Calibre, matched by title and author: the sync gives each its id.
+  const TODAY = "2026-11-29";
+  const wanted: CalibreRecord = { calibreId: 30, title: "The Strength of the Few", authors: ["James Islington"], read: false };
+  const planned: CalibreRecord = { calibreId: 31, title: "Wind and Truth", authors: ["Brandon Sanderson"], read: false };
+  const statusChange = { field: "status", from: null, to: "unlisted" };
+  const comingOut = async () => (await queries.wantedReleases(USER, TODAY)).map((r) => r.id);
+
+  beforeEach(async () => {
+    await author("james-islington", "James Islington");
+    await author("brandon-sanderson", "Brandon Sanderson");
+    await book({ id: "strength-of-the-few", title: "The Strength of the Few", authorId: "james-islington" });
+    await sql`INSERT INTO releases (book_id, release_date) VALUES ('strength-of-the-few', '2026-11-11')`;
+    await book({ id: "wind-and-truth", title: "Wind and Truth", authorId: "brandon-sanderson" });
+    await status("wind-and-truth", "to_read");
+  });
+
+  it("the Check's sync clauses: the wanted book becomes Unlisted, listed under in; leaves Coming out for the Library's Unlisted; a To read book keeps its status (AC-1)", async () => {
+    expect(await comingOut()).toEqual(["strength-of-the-few"]);
+
+    const result = await sync(payloadOf([wanted, planned]));
+
+    expect(await sql`SELECT book_id, status, finished_on, finished_on_precision FROM book_status ORDER BY book_id`).toEqual([
+      { book_id: "strength-of-the-few", status: "unlisted", finished_on: null, finished_on_precision: "none" },
+      { book_id: "wind-and-truth", status: "to_read", finished_on: null, finished_on_precision: "none" },
+    ]);
+    const entry = (bookId: string) => result.report.in.find((c) => c.bookId === bookId);
+    expect(entry("strength-of-the-few")).toMatchObject({ kind: "updated", calibreId: 30, title: "The Strength of the Few" });
+    expect(entry("strength-of-the-few")!.changes).toContainEqual(statusChange);
+    expect(entry("wind-and-truth")!.changes.some((c) => c.field === "status")).toBe(false);
+    // The stored log says the same: the Calibre page reads it from there.
+    const [log] = await sql<{ report: SyncResult["report"] }[]>`SELECT report FROM calibre_syncs`;
+    expect(log.report.in.find((c) => c.bookId === "strength-of-the-few")!.changes).toContainEqual(statusChange);
+
+    expect(await comingOut()).toEqual([]);
+    expect((await queries.listBooks(USER, { status: "unlisted" })).map((b) => b.id)).toEqual(["strength-of-the-few"]);
+    // And the status goes back to Calibre as the Ledger now holds it.
+    expect(result.holdings.find((h) => h.calibreId === 30)!.status).toBe("unlisted");
+  });
+
+  it("a wanted book Calibre marks read gets what today's sync gives a matched read: no unlisted row over it (AC-2)", async () => {
+    const result = await sync(payloadOf([{ ...wanted, read: true, dateRead: "2026-11-20", precision: "exact" }]));
+    expect(await sql`SELECT * FROM book_status WHERE book_id = 'strength-of-the-few'`).toEqual([]);
+    expect(await sql`SELECT * FROM read_events WHERE book_id = 'strength-of-the-few'`).toEqual([]);
+    expect(result.report.in.flatMap((c) => c.changes).some((c) => c.field === "status" || c.field === "read")).toBe(false);
+    // Today's rule for a matched book: Calibre's id and data come in, the Ledger's reads and status stay.
+    expect(await sql`SELECT calibre_id FROM books WHERE id = 'strength-of-the-few'`).toEqual([{ calibre_id: 30 }]);
+    expect(result.holdings.find((h) => h.calibreId === 30)).toMatchObject({ read: false, status: null });
+    expect(await comingOut()).toEqual(["strength-of-the-few"]);
+  });
+
+  it("the same sync run twice: the second writes nothing for the book and lists nothing under in (AC-3)", async () => {
+    const records = [wanted, planned];
+    const first = await sync(payloadOf(records));
+    expect(first.report.in.find((c) => c.bookId === "strength-of-the-few")!.changes).toContainEqual(statusChange);
+    const before = await snapshot();
+    const second = await sync(payloadOf(records));
+    expect(await snapshot()).toEqual(before);
+    expect(second.report.in).toEqual([]);
+    expect(await sql`SELECT status FROM book_status WHERE book_id = 'strength-of-the-few'`).toEqual([{ status: "unlisted" }]);
   });
 });
