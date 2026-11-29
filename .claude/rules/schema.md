@@ -292,9 +292,9 @@ Release, test isolation) and the Hard rules a reviewer checks.
   views count it unread. Only an undo writes `unlisted` (and the Calibre
   import, 1.18, and a paste to *Physical copy* or *Audiobook*, which creates
   its new books Unlisted, task 5.17, D-152; and the Calibre sync, 4.4, for a
-  book it creates and for a book it matches that has no status row and that
-  Calibre doesn't mark read, so a wanted book leaves Coming out once Calibre
-  has it, task 5.7b, D-185; a matched book's status stays), with one status write: the parked
+  book it creates and for a matched book with no status row that Calibre
+  doesn't mark read, so a wanted book leaves Coming out once Calibre has it,
+  task 5.7b, D-185), with one status write: the parked
   review's *Unlisted* sets it **from Parked only** (task 5.15, `UNLISTS_FROM`;
   any other status is refused, and its undo puts back `parked` and the day).
   The status control never sets it (`SETTABLE_STATUSES`).

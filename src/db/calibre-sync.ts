@@ -517,6 +517,9 @@ export async function syncCalibre(userId: string, payload: SyncPayload, opts: Sy
         genresNow.set(g.bookId, [...(genresNow.get(g.bookId) ?? []), g.genre]);
       }
     }
+    // The matched books that have a status, read once: the rest may become Unlisted below (task 5.7b).
+    const withStatus = new Set(matched.length === 0 ? [] : (await tx.select({ bookId: bookStatus.bookId }).from(bookStatus)
+      .where(and(eq(bookStatus.userId, userId), inArray(bookStatus.bookId, matched.map(([, p]) => p.book.id))))).map((r) => r.bookId));
     const authorNames = new Map((await tx.select({ id: authors.id, name: authors.name }).from(authors)).map((a) => [a.id, a.name]));
     for (const [rec, plan] of matched) {
       const b = byId.get(plan.book.id)!;
@@ -585,7 +588,7 @@ export async function syncCalibre(userId: string, payload: SyncPayload, opts: Sy
       // becomes Unlisted, as a created book does (task 5.7b, D-185). A status, any, is the Ledger's
       // and stays, as does a status the app writes meanwhile (the conflict: status writes don't take
       // addLock). A read Calibre marks is left as today's rule for a matched book leaves it (D-133).
-      if (!calibreRead(rec).read) {
+      if (!withStatus.has(b.id) && !calibreRead(rec).read) {
         const unlisted = await tx.insert(bookStatus).values({ userId, bookId: b.id, status: "unlisted" })
           .onConflictDoNothing().returning({ bookId: bookStatus.bookId });
         if (unlisted.length) changes.push({ field: "status", from: null, to: "unlisted" });

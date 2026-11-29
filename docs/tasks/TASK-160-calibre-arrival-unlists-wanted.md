@@ -59,7 +59,7 @@ to no `--danger` colour, and axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- D-86 lists what writes `unlisted` through its *Amended by* notes (D-152, D-166); the sync's match joins them: *(Amended by D-185: the sync's match also writes `unlisted`, for a matched book with no status.)* → docs/review/decisions.md § D-86 (approved at plan)
+- D-86 lists what writes `unlisted` through its *Amended by* notes (D-152, D-166); the sync's match joins them: *(Amended by D-185: the sync's match also writes `unlisted`, for a matched book with no status that Calibre doesn't mark read.)* → docs/review/decisions.md § D-86 (approved at plan)
 
 ## Plan
 
@@ -71,7 +71,7 @@ Approved by the owner 2026-11-29.
    - AC-1: `wanted` (a `releases` row, no status, no Calibre id) and `planned` (To read), both matched by title and author. `wanted`'s `book_status` becomes `unlisted` (precision `none`); its *in* entry holds `{ field: "status", from: null, to: "unlisted" }`; `wantedReleases` lists it before and not after; `listBooks({ status: "unlisted" })` lists it; `planned` stays `to_read` with no status change.
    - AC-2: the same wanted book with Calibre `read: true` and a date: no `book_status` row, no `read_events` row, no status change; it stays wanted.
    - AC-3: the same payload twice: the second run's `snapshot()` is unchanged and its *in* is empty.
-2. `src/db/calibre-sync.ts`, the matched loop: when Calibre doesn't mark the book read (`calibreRead`), `INSERT book_status (status 'unlisted') ON CONFLICT DO NOTHING RETURNING`; the status change goes into *in* only when a row was inserted (a status the app writes meanwhile wins; the status writes don't take `addLock`). The header comment says so.
+2. `src/db/calibre-sync.ts`, the matched loop: the matched books' status rows are read once before it (schema review R1: not a statement per book per run); for one with none, when Calibre doesn't mark the book read (`calibreRead`), `INSERT book_status (status 'unlisted') ON CONFLICT DO NOTHING RETURNING`; the status change goes into *in* only when a row was inserted (a status the app writes meanwhile wins; the status writes don't take `addLock`). The header comment says so.
 3. `.claude/rules/schema.md` § Below Someday sits Unlisted: the sync's match (4.4, 5.7b, D-185) joins what writes `unlisted` (AC-4, spec-reviewer).
 
 **Files:** `src/db/calibre-sync.ts`, `test/calibre-sync.test.ts`, `.claude/rules/schema.md`. The run page (`src/lib/calibre-log.ts`) already shows any *in* change, so no UI change.
