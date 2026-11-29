@@ -1,7 +1,7 @@
 ---
 id: TASK-158
 title: 4.4c A listen's date in Calibre, and a date changed on either side (2 of 2) — the side that changed wins
-status: In progress
+status: Review
 depends_on: [TASK-157]
 size: M
 model: opus
@@ -31,7 +31,7 @@ From the books cutover, a read or listen date changed in Calibre comes into the 
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves the changed-date and conflict clauses, TASK-157 the writes):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves the changed-date and conflict clauses, TASK-157 the writes):
 with
 the test database and `CALIBRE_SYNC_READS` on: a book with a text read
 finished 2026-03-01 and an audio read finished 2026-05-02 gets `#date_read` and
@@ -43,9 +43,9 @@ changed, the Ledger's date is written and the report lists the conflict. A
 library without `#listened_date` is named and skipped, and the run succeeds.
 With `CALIBRE_SYNC_READS` off, a changed Calibre date writes nothing to
 `read_events`.
-- [ ] AC-2: Given Calibre's `#date_read` changed to another year on a ranked read and the Ledger unchanged, the read is re-dated and leaves its old year's ranking in the same transaction (`leaveYear`, D-169).
-- [ ] AC-3: Given Calibre's date cleared on a read book, the book stays read, its date is unchanged, and the report lists the conflict.
-- [ ] AC-4: Given the first run after this change (no earlier value to compare), nothing is taken in and the Ledger's dates are written, as before.
+- [x] AC-2: Given Calibre's `#date_read` changed to another year on a ranked read and the Ledger unchanged, the read is re-dated and leaves its old year's ranking in the same transaction (`leaveYear`, D-169).
+- [x] AC-3: Given Calibre's date cleared on a read book, the book stays read, its date is unchanged, and the report lists the conflict.
+- [x] AC-4: Given the first run after this change (no earlier value to compare), nothing is taken in and the Ledger's dates are written, as before.
 
 ## Out of scope
 
@@ -69,7 +69,12 @@ With `CALIBRE_SYNC_READS` off, a changed Calibre date writes nothing to
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- The books cutover (START-HERE Step 14, `CALIBRE_SYNC_READS=true`) may want a line saying Calibre's date changes come in from then, and that the first run after this deploys has no record (approved at plan; placement and wording asked at close-out).
+- The books cutover: run one sync with the reads held before the switch, so the first sync after it has a record and Calibre's listen dates and reads come in rather than being cleared (approved at plan) → docs/tasks/TASK-061-books-cutover.md § Context
+- Candidate decision: the record of both sides keyed on Calibre's id and kept through the cutover load; a Calibre-only read or listen comes in; conflicts are notes (approved at close-out: "go with recommendations") → docs/review/decisions.md § D-193
+- The data model doc's table of additions lacks the new table (approved at close-out: "go with recommendations") → docs/03-data-model.md § 4.1 By task
+- In the one run straight after a write, Calibre showing its old value again reads as a failed write (the Ledger's is written again, no note) → not tracked: accepted as is; documented in D-193, the AC-3 test and the Plan
+- The record keeps the Ledger's day, not its precision: a precision alone changed in the Ledger is not a change (schema review R1) → not tracked: accepted as is; documented in `takeReads`
+- No test pins the early ranking lock's guard (`readsMayMove`; test audit note) → not tracked: a locking detail with no observable result; the order is recorded in comments at the lock and in `takeReads`
 
 ## Plan
 
@@ -104,13 +109,18 @@ Revisions agreed during implementation (owner, 2026-11-29):
 
 _Filled by /implement-task. One line per round._
 
+- Verify R1 PASS | CI R1 PASS (5c132c2)
+- Spec R1 CHANGES (ranking lock after book rows, D-169) | Schema R1 CHANGES (the same, and a book row asked for after the listen lock) → fixed in a96a995
+- Verify R2 PASS | Spec R2 APPROVE | Schema R2 APPROVE | CI R2 (a96a995) see the PR
+- Audit R1 PASS (every AC PROVEN; the guard cases discriminate under mutation) | UI: not run (`ui: false`, no UI files)
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 2
+- First-pass AC FAILs: 0 (one rule finding, the lock order, in R1)
+- Plan revisions after approval: 6 (the record's shape and key, the listen rule, the first-read rule's record gate, the `…In(tx)` twins, three more files, the documented limit), each agreed with the owner
