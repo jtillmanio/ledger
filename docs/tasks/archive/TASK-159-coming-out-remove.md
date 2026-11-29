@@ -1,7 +1,7 @@
 ---
 id: TASK-159
 title: 5.7b Coming out lets a book go (1 of 2) — Remove
-status: Review
+status: Done
 depends_on: []
 size: M
 model: opus
