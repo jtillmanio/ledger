@@ -139,6 +139,149 @@ describe("Got it is a to_read write and Undo leaves no row (AC-3)", () => {
   });
 });
 
+// --- Task 5.7b, 1 of 2 (TASK-159; D-185): *Remove* soft-deletes a wanted book, and Undo brings it back ---------------
+
+describe("5.7b Remove: DELETE /api/releases soft-deletes a wanted book; POST restore brings it back (AC-1, AC-2, AC-3)", () => {
+  const route = () => import("../src/app/api/releases/route");
+  const json = (method: string, body: unknown) =>
+    new Request("http://test/api/releases", { method, body: JSON.stringify(body), headers: { "content-type": "application/json" } });
+  const remove = async (bookId: unknown) => (await route()).DELETE(json("DELETE", { bookId }));
+  const restore = async (bookId: unknown) => (await route()).POST(json("POST", { bookId, restore: true }));
+  const deletedAt = async (id: string) => (await sql`SELECT deleted_at FROM books WHERE id = ${id}`)[0].deleted_at as Date | null;
+  const counts = async () => (await import("../src/components/ComingOutLine")).comingOutCounts(await q.wantedReleases(USER, TODAY), TODAY);
+
+  it("AC-1: Remove sets deleted_at, the book leaves the list and the line's out-now count drops by one; Undo brings both back", async () => {
+    const before = await counts();
+    expect(before).toEqual({ out: 3, month: 1 });
+    const res = await remove("due-today");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true });
+    expect(await deletedAt("due-today")).not.toBeNull();
+    expect(ids(await q.wantedReleases(USER, TODAY))).not.toContain("due-today");
+    expect(await counts()).toEqual({ out: 2, month: 1 });
+
+    const back = await restore("due-today");
+    expect(back.status).toBe(200);
+    expect(await deletedAt("due-today")).toBeNull();
+    expect(ids(await q.wantedReleases(USER, TODAY))).toContain("due-today");
+    expect(await counts()).toEqual(before);
+  });
+
+  it("AC-1: a book due later this month leaves the line's this-month count, and comes back to it", async () => {
+    expect((await remove("tomorrow")).status).toBe(200);
+    expect(await counts()).toEqual({ out: 3, month: 0 });
+    expect((await restore("tomorrow")).status).toBe(200);
+    expect(await counts()).toEqual({ out: 3, month: 1 });
+  });
+
+  it("refuses a book with a status (409) or a plan row (409), and one not on Coming out (404), writing nothing", async () => {
+    // Got it in another tab since the page drew: the book is on your list now.
+    expect((await remove("someday")).status).toBe(409);
+    expect(await deletedAt("someday")).toBeNull();
+    await sql`INSERT INTO reading_plan (user_id, book_id, period) VALUES (${USER}, 'undated', '2027')`;
+    expect((await remove("undated")).status).toBe(409);
+    expect(await deletedAt("undated")).toBeNull();
+    // No release, already removed, or no such book.
+    expect((await remove("no-release")).status).toBe(404);
+    expect(await deletedAt("no-release")).toBeNull();
+    expect((await remove("removed")).status).toBe(404);
+    expect((await remove("nobody")).status).toBe(404);
+    expect((await remove("")).status).toBe(400);
+    expect((await restore(42)).status).toBe(400);
+  });
+
+  it("Undo refuses, writing nothing, a book live again, one never removed, and one a status row reached since", async () => {
+    expect((await restore("due-today")).status).toBe(404);
+    expect(await deletedAt("due-today")).toBeNull();
+    expect((await remove("tomorrow")).status).toBe(200);
+    // A row written past the app (nothing in it writes to a removed book): Undo is not the place to resurrect it.
+    await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${USER}, 'tomorrow', 'to_read')`;
+    expect((await restore("tomorrow")).status).toBe(409);
+    expect(await deletedAt("tomorrow")).not.toBeNull();
+  });
+
+  it("AC-2: a removed book is in no Library filter or search, no Add books search, no plan suggestion; its releases row is kept", async () => {
+    const library = async (opts: Parameters<typeof q.listBooks>[1]) => ids(await q.listBooks(USER, opts));
+    const addSearch = async () => ids(await q.librarySearch(USER, "Book", { hardcoverIds: [], titles: [], authors: [] }));
+    const suggested = async () => (await q.planSuggestions(USER, "2027", TODAY)).map((s) => s.id);
+    // Before: the Library counts a book with no status as To read, and both searches find it by its title.
+    expect(await library({})).toContain("due-today");
+    expect(await library({ status: "to_read" })).toContain("due-today");
+    expect(await library({ q: "due-today" })).toContain("due-today");
+    expect(await addSearch()).toContain("due-today");
+
+    expect((await remove("due-today")).status).toBe(200);
+    for (const opts of [{}, { q: "due-today" }, { level: "someday" as const }, { owned: "none" as const },
+      ...["to_read", "reading", "unlisted", "parked", "read", "dnf"].map((status) => ({ status }))]) {
+      expect(await library(opts), JSON.stringify(opts)).not.toContain("due-today");
+    }
+    expect(await addSearch()).not.toContain("due-today");
+    expect(await suggested()).not.toContain("due-today");
+    expect(await sql`SELECT release_date FROM releases WHERE book_id = 'due-today'`).toEqual([{ release_date: TODAY }]);
+  });
+
+  describe("AC-3: a later add of the same title and author restores the removed book, never a second one", () => {
+    const hand = (title: string) => ({ title, author: "an author", series: null, position: null, pages: null, words: null });
+    const rowsTitled = (title: string) => sql`SELECT id, deleted_at FROM books WHERE title = ${title} ORDER BY id`;
+
+    it("By hand (addBook) to Someday brings the same row back on your list; the add's Undo removes it again", async () => {
+      const w = await import("../src/db/writes");
+      expect((await remove("due-today")).status).toBe(200);
+      const done = await w.addBook(USER, { hand: hand("BOOK DUE-TODAY") }, w.SOMEDAY);
+      expect(done).toMatchObject({ ok: true, bookId: "due-today", created: ["due-today"], added: ["due-today"] });
+      expect(await rowsTitled("Book due-today")).toEqual([{ id: "due-today", deleted_at: null }]);
+      expect(await sql`SELECT status FROM book_status WHERE book_id = 'due-today'`).toEqual([{ status: "to_read" }]);
+
+      expect(await w.undoAddBooks(USER, done as import("../src/db/writes").AddedEntry)).toBe(true);
+      expect(await deletedAt("due-today")).not.toBeNull();
+      expect(await sql`SELECT status FROM book_status WHERE book_id = 'due-today'`).toEqual([]);
+      // Back where Remove left it: soft-deleted, its release kept, so the next add finds it again.
+      expect(await sql`SELECT release_date FROM releases WHERE book_id = 'due-today'`).toEqual([{ release_date: TODAY }]);
+      expect(await rowsTitled("Book due-today")).toHaveLength(1);
+    });
+
+    it("By hand to Coming out restores it with the new date, back on the list; its Undo removes it again", async () => {
+      const w = await import("../src/db/writes");
+      expect((await remove("tomorrow")).status).toBe(200);
+      const done = await w.addBook(USER, { hand: hand("Book tomorrow") }, { kind: "release", date: "2027-01-05" });
+      expect(done).toMatchObject({ ok: true, bookId: "tomorrow", created: ["tomorrow"], added: ["tomorrow"] });
+      expect(await rowsTitled("Book tomorrow")).toEqual([{ id: "tomorrow", deleted_at: null }]);
+      expect((await q.wantedReleases(USER, TODAY)).find((r) => r.id === "tomorrow")?.grp).toBe("2027-01");
+
+      expect(await w.undoAddBooks(USER, done as import("../src/db/writes").AddedEntry)).toBe(true);
+      expect(await deletedAt("tomorrow")).not.toBeNull();
+      expect(await rowsTitled("Book tomorrow")).toHaveLength(1);
+    });
+
+    it("a paste (addBooks) restores it too, and a book the paste names twice is restored once", async () => {
+      const w = await import("../src/db/writes");
+      expect((await remove("undated")).status).toBe(200);
+      const line = { title: "Book undated", author: "An Author", series: null, position: null };
+      const done = await w.addBooks(USER, [line, { ...line }], w.SOMEDAY);
+      expect(done).toMatchObject({ ok: true, created: ["undated"], matched: [], added: ["undated"] });
+      expect(await rowsTitled("Book undated")).toEqual([{ id: "undated", deleted_at: null }]);
+    });
+
+    it("Remove's Undo after an add restored the book is refused, and the book stays as the add left it", async () => {
+      const w = await import("../src/db/writes");
+      expect((await remove("due-today")).status).toBe(200);
+      await w.addBook(USER, { hand: hand("Book due-today") }, w.SOMEDAY);
+      expect((await restore("due-today")).status).toBe(404);
+      expect(await deletedAt("due-today")).toBeNull();
+    });
+
+    it("a book soft-deleted by anything but Remove (no release) is never restored: the add creates its own", async () => {
+      const w = await import("../src/db/writes");
+      await sql`UPDATE books SET deleted_at = now() WHERE id = 'no-release'`;
+      await sql`UPDATE books SET author_id = 'author' WHERE id = 'no-release'`;
+      const done = await w.addBook(USER, { hand: hand("Book no-release") }, w.SOMEDAY);
+      expect(done).toMatchObject({ ok: true });
+      expect((done as { bookId: string }).bookId).not.toBe("no-release");
+      expect(await deletedAt("no-release")).not.toBeNull();
+    });
+  });
+});
+
 describe("how a release is said", () => {
   it("a month heading is the month's name and year, and a malformed one prints as stored", async () => {
     const { releaseMonth } = await import("../src/lib/format");

@@ -1,14 +1,14 @@
 ---
 id: TASK-159
 title: 5.7b Coming out lets a book go (1 of 2) — Remove
-status: Ready
+status: In progress
 depends_on: []
 size: M
 model: opus
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: f6e23ec
 ---
 
 # TASK-159 — 5.7b Coming out lets a book go (1 of 2) — Remove
@@ -62,9 +62,64 @@ to no `--danger` colour, and axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- The Calibre sync's title-and-author match (4.4) should treat a book removed from Coming out as AC-3's adds do (restore it), or a removed book that lands in Calibre is created twice (approved at plan)
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved by the owner with the session's recommendations (2026-11-29).
+
+**Steps**
+
+1. `src/db/writes.ts`: `removeWanted(userId, bookId)` and `undoRemoveWanted(userId, bookId)`, each one transaction
+   under `addLock` (an add looks books up by title and author, and AC-3 restores through it), the book locked
+   `FOR UPDATE` (a status write takes it `FOR NO KEY UPDATE`, so it waits, as `undoRelease` relies on). Remove:
+   a live book with a `releases` row and no status row and no plan row → `deleted_at = now()`; the `releases`
+   row and any shelf row stay (hidden while the book is). Undo: the same book, soft-deleted, still with its
+   `releases` row, no status and no plan row → `deleted_at = NULL`. Each answers `removed`/`restored`, `gone`
+   (no such wanted book: 404) or `held` (a status or plan row: 409), writing nothing when refused.
+2. AC-3, in the same file: `sameBooks`' miss falls back to a **removed** book (soft-deleted, with a `releases`
+   row, no status row) of that title and author, compared the same way (`lower()`, D-61). `addBook` and
+   `addBooks` restore it (`deleted_at = NULL`) instead of creating a second row, and list it in `created`,
+   so the add's own undo soft-deletes it again, exactly as for a book it made. A Coming out add to a
+   restored book writes its date over the old one (`writeDestination`'s release branch updates the row of a
+   book in `created`), so the undo's date check holds.
+3. `src/app/api/releases/route.ts` (new): `DELETE { bookId }` is *Remove*, `POST { bookId, restore: true }`
+   its undo; 400 malformed, 404 `gone`, 409 `held`.
+4. `src/components/GotIt.tsx`: the row gains a `⋯` (`Menu`, named `More for <title>`) after *Got it*, one item
+   *Remove*, grey (no `danger`, 6.24, D-177). Toast `Removed <title> from Coming out`, whose Undo posts the
+   restore and shows the row again; a refused remove keeps the row and says so in the neutral line. Focus,
+   after a removal, goes to the next row's `⋯`, else the previous row's, else the `h1`.
+5. `src/app/globals.css`: `.rel-got` lays *Got it* and the `⋯` side by side; the menu's items are 44px on a
+   phone in a Coming out row. Tokens only.
+6. `design/mockups.html` § `releases` (every populated frame) and `design/mockups-index.md`: the `⋯` after *Got it*.
+7. Tests (below).
+
+**Files**: `src/db/writes.ts`, `src/app/api/releases/route.ts` (new), `src/components/GotIt.tsx`,
+`src/app/globals.css`, `design/mockups.html`, `design/mockups-index.md`, `test/releases.test.ts`,
+`test/e2e/releases.spec.ts`. `src/app/books/releases/page.tsx` stays as it is (the menu lives in `GotIt`).
+
+**Test strategy**
+
+- AC-1 (*Remove* clauses): `test/releases.test.ts` › "5.7b Remove" — DELETE sets `deleted_at`, the book leaves
+  `wantedReleases` and `comingOutCounts` drops by one, POST restore brings both back; a book with a status or
+  a plan row is refused 409 and keeps `deleted_at` NULL; an undo after an add restored it is refused.
+  `test/e2e/releases.spec.ts` › "5.7b Remove …" — `⋯` → *Remove* → the row leaves with no reload, the dashboard
+  line drops by one, Undo brings both back; *Remove* resolves to no `--danger` at 360px; axe passes.
+- AC-2: `test/releases.test.ts` › removed book is in no `librarySearch` filter or query, no `planSuggestions`,
+  and its `releases` row is kept.
+- AC-3: `test/releases.test.ts` › Add books by hand (`addBook`) and a paste (`addBooks`) of the removed title and
+  author restore the same row (one `books` row of that title), and the add's undo soft-deletes it again.
+- AC-4: `test/e2e/releases.spec.ts` FLOOR test — the `⋯` is a named button, 44px at phone widths and its item
+  44px, focus to the next row's `⋯` after a removal, contrast both themes, screenshots at every width.
+
+**Risks**: a wanted book on a shelf hides from it while removed (D-185: nothing else holds it; Undo brings
+it back). The adds' fallback is the one change to a shared path; it touches only soft-deleted books that
+have a `releases` row and no status, which nothing but *Remove* leaves.
+
+**Size**: 8 files, no schema; kept whole.
+
+**Follow-ups**: the Calibre sync's title-and-author match (4.4) should treat a removed book as AC-3's adds do,
+or a removed book that lands in Calibre is created twice → TASK-160 § Context.
 
 ## Review log
 

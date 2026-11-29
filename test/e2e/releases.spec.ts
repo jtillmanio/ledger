@@ -20,11 +20,12 @@ const AXE = [
   "target-size", "heading-order", "label-content-name-mismatch",
 ];
 
-/** Whatever a test did, both books are as global-setup left them: no status row. */
+/** Whatever a test did, both books are as global-setup left them: live (task 5.7b's Remove), with no status row. */
 async function reset() {
   const sql = testSql();
   try {
     await sql`DELETE FROM book_status WHERE user_id = ${E2E_USER} AND book_id IN (${E2E_RELEASE_OUT_ID}, ${E2E_RELEASE_MONTH_ID})`;
+    await sql`UPDATE books SET deleted_at = NULL WHERE id IN (${E2E_RELEASE_OUT_ID}, ${E2E_RELEASE_MONTH_ID})`;
   } finally {
     await sql.end();
   }
@@ -319,4 +320,99 @@ test("5.9b AC-1, AC-2, AC-4: a wanted book links its author, universe and series
     await wipe();
     await sql.end();
   }
+});
+
+// --- Task 5.7b, 1 of 2 (TASK-159; D-185): a row's ⋯ holds Remove, which soft-deletes the book; Undo brings it back ---
+
+const more = (page: Page, title: string) => page.getByRole("button", { name: `More for ${title}` });
+
+async function removedAt(id: string) {
+  const sql = testSql();
+  try {
+    const [{ removed }] = await sql`SELECT deleted_at IS NOT NULL AS removed FROM books WHERE id = ${id}`;
+    return removed as boolean;
+  } finally {
+    await sql.end();
+  }
+}
+
+/** The books dashboard's Coming out line, as its two counts (a part it leaves out is 0). */
+async function lineCounts(page: Page) {
+  await page.goto("/books");
+  const line = page.locator('[data-slot="rollup"] .coming-out a');
+  await expect(page.locator('[data-slot="rollup"]')).toBeVisible();
+  const text = (await line.count()) === 0 ? "" : (await line.textContent()) ?? "";
+  const n = (re: RegExp) => Number(text.match(re)?.[1] ?? 0);
+  return { out: n(/(\d+) out now/), month: n(/(\d+) coming this month/) };
+}
+
+test("5.7b AC-1, AC-4: Remove takes the row off with no reload and soft-deletes the book; focus moves to the next row's ⋯; Undo brings it back and the line with it", ONCE, async ({ page }, info) => {
+  const before = await lineCounts(page);
+  expect(before.out).toBeGreaterThan(0);
+
+  await page.goto("/books/releases");
+  const trigger = more(page, E2E_RELEASE_OUT_TITLE);
+  await hydrated(trigger);
+  await page.evaluate(() => { (window as unknown as { stayed: boolean }).stayed = true; });
+  await trigger.click();
+  await page.getByRole("menuitem", { name: "Remove" }).click();
+
+  await expect(rowTitles(page).filter({ hasText: E2E_RELEASE_OUT_TITLE })).toHaveCount(0);
+  expect(await page.evaluate(() => (window as unknown as { stayed?: boolean }).stayed)).toBe(true);
+  await expect.poll(() => removedAt(E2E_RELEASE_OUT_ID)).toBe(true);
+  expect(await statusRows(E2E_RELEASE_OUT_ID)).toEqual([]);
+  // The month book is untouched, and focus went to its ⋯: the same control on the next row, never the body.
+  await expect(rowTitles(page)).toHaveText([E2E_RELEASE_MONTH_TITLE]);
+  await expect(more(page, E2E_RELEASE_MONTH_TITLE)).toBeFocused();
+  await expect(page.locator(".toast")).toContainText(`Removed ${E2E_RELEASE_OUT_TITLE} from Coming out`);
+  await screenshot(page, info, "5.7b-releases-removed");
+
+  await page.locator(".toast-undo").click();
+  await expect(section(page, "Out now").locator(".row-title")).toHaveText([E2E_RELEASE_OUT_TITLE]);
+  await expect.poll(() => removedAt(E2E_RELEASE_OUT_ID)).toBe(false);
+  expect(await page.evaluate(() => (window as unknown as { stayed?: boolean }).stayed)).toBe(true);
+  expect(await lineCounts(page)).toEqual(before);
+});
+
+test("5.7b AC-1: the dashboard line's out-now count drops by one while the book is removed, and is back after the undo", ONCE, async ({ page }) => {
+  const before = await lineCounts(page);
+  expect((await page.request.delete("/api/releases", { data: { bookId: E2E_RELEASE_OUT_ID } })).status()).toBe(200);
+  expect(await lineCounts(page)).toEqual({ ...before, out: before.out - 1 });
+  expect((await page.request.post("/api/releases", { data: { bookId: E2E_RELEASE_OUT_ID, restore: true } })).status()).toBe(200);
+  expect(await lineCounts(page)).toEqual(before);
+});
+
+test("5.7b AC-1, AC-4: the ⋯ is a named 44px button, Remove is a 44px item on a phone in no --danger colour, contrast and axe", FLOOR, async ({ page }, info) => {
+  await page.goto("/books/releases");
+  const trigger = more(page, E2E_RELEASE_OUT_TITLE);
+  await hydrated(trigger);
+  await expect(trigger).toHaveText("⋯");
+  expect(await trigger.evaluate((el) => el.tagName)).toBe("BUTTON");
+  await expect(trigger).toHaveAttribute("aria-haspopup", "menu");
+  const box = (await trigger.boundingBox())!;
+  expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+  // Got it keeps its size beside it.
+  const phone = (page.viewportSize()?.width ?? 0) < 768;
+  expect((await gotIt(page, E2E_RELEASE_OUT_TITLE).boundingBox())!.height).toBeGreaterThanOrEqual(phone ? 44 : 24);
+
+  await trigger.click();
+  const item = page.getByRole("menuitem", { name: "Remove" });
+  await expect(item).toBeVisible();
+  await expect(item).toBeFocused();
+  expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(phone ? 44 : 24);
+  // Grey: neither its text nor its fill is the danger colour, and it carries no danger class.
+  const danger = await tokenColour(page, "--danger");
+  const { color, "background-color": fill } = await computedStyle(item, ["color", "background-color"]);
+  expect(color).not.toBe(danger);
+  expect(fill).not.toBe(danger);
+  expect(await item.evaluate((el) => el.classList.contains("danger"))).toBe(false);
+
+  await expectNoHorizontalScroll(page);
+  await expectNoAxeViolations(page, AXE);
+  expect(await contrastFailures(page)).toEqual([]);
+  await screenshot(page, info, "5.7b-releases-menu");
+  // Esc closes it and hands focus back to the ⋯, writing nothing.
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+  expect(await removedAt(E2E_RELEASE_OUT_ID)).toBe(false);
 });

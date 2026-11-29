@@ -2130,19 +2130,23 @@ h2.group-head{margin:2.25rem 0 .75rem}
 .row-text{display:block;flex:1;min-width:0;overflow-wrap:anywhere}
 .queued{white-space:nowrap}
 
-/* Coming out (task 5.7): a book row with its verb at the end. *Got it* is a 44px target on a phone and
-   32px from the tablet up (never under 24px); the text takes the rest and wraps. The row has no ⋯ menu,
-   so it gives back the 3.25rem the Library row keeps for one. A refused save's line sits under the button. */
+/* Coming out (task 5.7): a book row with its verbs at the end. *Got it* is a 44px target on a phone and
+   32px from the tablet up (never under 24px); the text takes the rest and wraps. The row's ⋯ (task 5.7b)
+   sits beside *Got it*, in the flow rather than pinned, so the row gives back the 3.25rem the Library row
+   keeps for one; its *Remove* is grey, and 44px on a phone. A refused save's line sits under the buttons. */
 .rows .row.book-row.rel-row{align-items:center;padding-right:0}
 .rel-row .rb{flex:1;min-width:0;overflow-wrap:anywhere}
-.rel-got{display:flex;flex-direction:column;align-items:flex-end;gap:.25rem;flex:0 0 auto;max-width:40%}
+.rel-got{display:flex;flex-direction:column;align-items:flex-end;gap:.25rem;flex:0 0 auto;max-width:45%}
+.rel-verbs{display:flex;align-items:center;gap:.125rem}
 .rel-got .btn{min-height:44px;min-width:4rem;box-shadow:none}
 .rel-got .row-sub{text-align:right;margin-top:0}
-@media (min-width:768px){ .rel-got .btn{min-height:32px} }
+.rel-row .menu .opt{min-height:44px}
+@media (min-width:768px){ .rel-got .btn{min-height:32px} .rel-row .menu .opt{min-height:36px} }
 .sk-head.rel-sk-head{height:1rem;margin:2.25rem 0 .75rem}
 .rows .row.sk-bookrow.rel-sk-row{align-items:center;padding-right:0}
 .rel-sk-row .rb{flex:1;min-width:0}
-.sk-gotit{flex:0 0 auto;width:4rem;height:44px;border-radius:var(--r-sm)}
+/* *Got it* and the ⋯ beside it (task 5.7b): 4rem, the gap and 44px. */
+.sk-gotit{flex:0 0 auto;width:calc(4rem + .125rem + 44px);height:44px;border-radius:var(--r-sm)}
 @media (min-width:768px){ .sk-gotit{height:32px} }
 
 /* The parked review (task 5.15, TASK-111; mockup `parked`): a book row whose three verbs are grey (`.btn.sec`,
