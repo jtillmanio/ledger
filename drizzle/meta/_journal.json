@@ -253,6 +253,13 @@
       "when": 1795470408466,
       "tag": "0035_drop_open_library",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1795981644408,
+      "tag": "0036_calibre_sync_reads",
+      "breakpoints": true
     }
   ]
 }

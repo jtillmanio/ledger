@@ -1,14 +1,14 @@
 ---
 id: TASK-158
 title: 4.4c A listen's date in Calibre, and a date changed on either side (2 of 2) — the side that changed wins
-status: Ready
+status: In progress
 depends_on: [TASK-157]
 size: M
 model: opus
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 87f294b
 ---
 
 # TASK-158 — 4.4c A listen's date in Calibre, and a date changed on either side (2 of 2) — the side that changed wins
@@ -69,9 +69,36 @@ With `CALIBRE_SYNC_READS` off, a changed Calibre date writes nothing to
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- The books cutover (START-HERE Step 14, `CALIBRE_SYNC_READS=true`) may want a line saying Calibre's date changes come in from then, and that the first run after this deploys has no record (approved at plan; placement and wording asked at close-out).
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved 2026-11-29. Owner's answers at the plan gate:
+
+- **The last value is a new table** (the schema ask): the run log holds only what a run asked to write, where it differed, and `out` is no proof a write landed (a held column, a failed `calibredb`). `calibre_dates (book_id → books ON DELETE CASCADE, column, calibre_id, calibre_value text, ledger_value date)`, PK `(book_id, column)`, no `user_id` (D-91), in `export-tables.ts`. Two values per book and column, what Calibre showed and what the Ledger held at the end of the run, so a failed write (Calibre still showing its old value) is not read as a change in Calibre. Every run records them, held runs included, so the cutover has a baseline; only the first run after this deploys has none (AC-4).
+- **A Ledger book with no read that Calibre marks read or dates** (TASK-160's question): Calibre's read comes in as the book's first read (`text`, status `read`), on any run with the read columns not held, unless the record says the Ledger had a read at the last run (a read undone in the Ledger still goes out cleared).
+- **A conflict is a line in the run's notes** (the page and the command already list notes; no UI change).
+
+Steps:
+
+1. Tests first, `test/calibre-sync.test.ts`, a new describe: AC-1's changed-date clause (Calibre's `#listened_date` 2026-05-09, the Ledger unchanged → the audio read finishes 2026-05-09, listed under *in*, nothing out for the column), its conflict clause (both changed → the Ledger's written, a conflict note) and its switch clause (`#date_read`/`#listened_date` held → nothing to `read_events`); AC-2 (a ranked read moved to another year leaves its year, ranks close up); AC-3 (a cleared date: still read, date unchanged, a conflict note, the Ledger's written back); AC-4 (no record: nothing in, the Ledger's written); the no-read book (first read in; not when the Ledger had a read at the last run). `test/calibre-sync-command.test.ts`'s reads-off test keeps passing, with a changed date on each column.
+2. `src/db/schema.ts`: `calibre_dates`; `npm run db:generate` (an added table: no down file); `src/db/export-tables.ts`.
+3. `src/db/writes.ts`: `redateBookRead`'s finished-read body becomes `redateReadIn(tx, userId, …)`, used by it and by the sync under the sync's transaction. Lock order addLock → ranking → book; nothing takes them reversed (add flows never rank).
+4. `src/db/calibre-sync.ts`: read the records and the Ledger's dates before any write; per book and date column: Calibre changed only → re-date the latest read (`#date_read`) or the latest listen (`#listened_date`), listed under *in*; the Ledger changed only → out, as now; both → out plus a conflict note; cleared in Calibre → a conflict note, the Ledger's written back; no in-side for a column in `missingColumns` (held or absent); the no-read book as above. Write the records at the end of the run. If both columns would re-date one read to different days: a conflict, the Ledger's kept.
+5. Comparisons use 4.4b's rule (a Calibre year alone is in step with any day in it); a Calibre year re-dates to its July 1st `approximate`, as extract reads it: no change to how a date is stored or interpreted.
+
+Files: `src/db/calibre-sync.ts`, `src/db/writes.ts`, `src/db/schema.ts`, `drizzle/00xx_*.sql` + `drizzle/meta/*`, `src/db/export-tables.ts`, `test/calibre-sync.test.ts`, `test/calibre-sync-command.test.ts`. Not touched (vs Files likely touched): `src/lib/calibre-log.ts` (conflicts are notes).
+
+Test strategy: every AC in `test/calibre-sync.test.ts` on the test database, two runs per case; the switch clause also in `test/calibre-sync-command.test.ts`; the table in the export via `test/export-tables.test.ts`.
+
+Revisions agreed during implementation (owner, 2026-11-29):
+
+1. **The record is one row per book, keyed on Calibre's id, with no foreign key**: `calibre_sync_reads (calibre_id PK, calibre_date_read, calibre_listened, ledger_read, ledger_date_read, ledger_listened)`. One row per book because the first-read rule needs the Ledger's read flag (an undated read and no read both leave a null date). Keyed on `calibre_id` because the books cutover's last load truncates `books` CASCADE: a `book_id` foreign key would leave the first sync after the cutover with no record (AC-4's first run), and the Calibre-only dates would be cleared after all.
+2. **A listen only Calibre dates comes in** (TASK-157's note): with a record that says the Ledger had no listen, the read finishing that day becomes `audio` (`makeListenIn`, new), else a listen is logged beside the book's reads, unranked (`logPastReadIn`). A book not read: a note.
+3. **The first-read rule applies once a record exists** (AC-4: the first run takes nothing in). Held runs record too, so the cutover has one.
+4. `saveBookStatus` and `logPastRead` get the same `…In(tx)` twin as `redateBookRead`, and `rankingLock` is exported, so the sync makes the app's writes inside its own transaction.
+5. Files added to the list: `test/db.ts` (`truncateAll` empties the new table, which no longer goes with `books`), `test/comics-load.test.ts` (the table is books-side; its every-table check), `.claude/rules/schema.md` (the sync's rule, amended by D-184).
+6. A known limit, documented in the tests: the record keeps what Calibre showed *before* a run's write, so in the one run straight after a write, Calibre showing its old value again reads as a failed write (the Ledger's is written again, no note). Nothing in the Ledger is lost.
 
 ## Review log
 

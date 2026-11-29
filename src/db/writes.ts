@@ -237,144 +237,156 @@ async function keepFinishInStep(tx: Tx, userId: string, bookId: string) {
  */
 export async function saveBookStatus(
   userId: string, input: BookStatusInput, now = new Date(),
-): Promise<(BookStatusChange & { follows: FinishFollow[]; start: Finish; note: string | null }) | null> {
+): Promise<SavedStatus | null> {
+  // `read` may re-date a ranked read out of its year (task 3.4c): the ranking lock comes first.
+  return inTx(userId, input.status === "read", (tx) => saveBookStatusIn(tx, userId, input, now));
+}
+
+export type SavedStatus = BookStatusChange & { follows: FinishFollow[]; start: Finish; note: string | null };
+
+/**
+ * `saveBookStatus` inside a caller's transaction (task 4.4c: the Calibre sync's first read comes in
+ * through the same write the app makes). The caller holds the ranking lock first when `status` is
+ * `read` (`rankingLock`), as `saveBookStatus` does.
+ */
+export async function saveBookStatusIn(
+  tx: Tx, userId: string, input: BookStatusInput, now = new Date(),
+): Promise<SavedStatus | null> {
   const { bookId, status, finish, start, rating } = input;
   if (status === "read" && !finish && !start) throw new Error("saveBookStatus: read needs a finish date");
   if (start && !IN_PROGRESS.includes(status) && status !== "read") {
     throw new Error("saveBookStatus: a start goes with reading, listening or read");
   }
-  // `read` may re-date a ranked read out of its year (task 3.4c): the ranking lock comes first.
-  return inTx(userId, status === "read", async (tx) => {
-    if (!(await lockBook(tx, bookId))) return null;
-    const mine = and(eq(bookStatus.userId, userId), eq(bookStatus.bookId, bookId));
-    const [before] = await tx
-      .select({
-        status: bookStatus.status, finishedOn: bookStatus.finishedOn, precision: bookStatus.finishedOnPrecision,
-        startedOn: bookStatus.startedOn, startPrecision: bookStatus.startedOnPrecision, notes: bookStatus.notes,
-        parkedOn: bookStatus.parkedOn,
-      })
-      // FOR UPDATE, after the book's lock (task 5.15): an add that moves the book (`promote`) takes the status row
-      // without the book's lock, so this waits for it and reads what it left. A stale `parked` would let *Unlisted*
-      // pass over a book the add has just planned.
-      .from(bookStatus).where(mine).for("update");
-    // Parked is put away from your list (task 5.15): never a book finished, given up, Unlisted or with no status.
-    if (status === "parked" && !(before && PARKS_FROM.includes(before.status))) {
-      throw new RefusedStatus("only a book to read, reading or listening can be parked");
-    }
-    // The review lets a Parked book go (task 5.15): Unlisted is written from Parked and nowhere else.
-    if (status === "unlisted" && !(before && UNLISTS_FROM.includes(before.status))) {
-      throw new RefusedStatus("only a parked book can be set to unlisted");
-    }
-    // The start of the read in progress, if one is held.
-    const held: Finish | null = before && before.startPrecision !== "none"
-      ? { on: before.startedOn, precision: before.startPrecision as Precision } : null;
-    let kept: Finish = { on: null, precision: "none" };
-    let finished: Finish | null = null;
 
-    let appended: number | null = null;
-    let format: BookStatusChange["format"] = null;
-    let edited: BookStatusChange["edited"] = null;
-    let backfilled: number | null = null;
-    let unranked: RankExit | null = null;
-    // A read loaded before the log existed (the workbook's) lives only in the
-    // status, and book_reads counts it only while the status is `read`. Leaving
-    // `read` would unread it, so it goes into the log first, with its own date.
-    if (before?.status === "read" && status !== "read" && !(await latestRead(tx, userId, bookId))) {
+  if (!(await lockBook(tx, bookId))) return null;
+  const mine = and(eq(bookStatus.userId, userId), eq(bookStatus.bookId, bookId));
+  const [before] = await tx
+    .select({
+      status: bookStatus.status, finishedOn: bookStatus.finishedOn, precision: bookStatus.finishedOnPrecision,
+      startedOn: bookStatus.startedOn, startPrecision: bookStatus.startedOnPrecision, notes: bookStatus.notes,
+      parkedOn: bookStatus.parkedOn,
+    })
+    // FOR UPDATE, after the book's lock (task 5.15): an add that moves the book (`promote`) takes the status row
+    // without the book's lock, so this waits for it and reads what it left. A stale `parked` would let *Unlisted*
+    // pass over a book the add has just planned.
+    .from(bookStatus).where(mine).for("update");
+  // Parked is put away from your list (task 5.15): never a book finished, given up, Unlisted or with no status.
+  if (status === "parked" && !(before && PARKS_FROM.includes(before.status))) {
+    throw new RefusedStatus("only a book to read, reading or listening can be parked");
+  }
+  // The review lets a Parked book go (task 5.15): Unlisted is written from Parked and nowhere else.
+  if (status === "unlisted" && !(before && UNLISTS_FROM.includes(before.status))) {
+    throw new RefusedStatus("only a parked book can be set to unlisted");
+  }
+  // The start of the read in progress, if one is held.
+  const held: Finish | null = before && before.startPrecision !== "none"
+    ? { on: before.startedOn, precision: before.startPrecision as Precision } : null;
+  let kept: Finish = { on: null, precision: "none" };
+  let finished: Finish | null = null;
+
+  let appended: number | null = null;
+  let format: BookStatusChange["format"] = null;
+  let edited: BookStatusChange["edited"] = null;
+  let backfilled: number | null = null;
+  let unranked: RankExit | null = null;
+  // A read loaded before the log existed (the workbook's) lives only in the
+  // status, and book_reads counts it only while the status is `read`. Leaving
+  // `read` would unread it, so it goes into the log first, with its own date.
+  if (before?.status === "read" && status !== "read" && !(await latestRead(tx, userId, bookId))) {
+    const [row] = await tx.insert(readEvents)
+      .values({ userId, bookId, finishedOn: before.finishedOn, finishedOnPrecision: before.precision })
+      .returning({ id: readEvents.id });
+    backfilled = row.id;
+  }
+  if (status === "read") {
+    const latest = await latestRead(tx, userId, bookId);
+    if (before?.status === "read" && latest) {
+      // A correction of the latest read: its start and finish stay unless sent.
+      finished = finish ?? { on: latest.finishedOn, precision: latest.precision };
+      kept = start ?? { on: latest.startedOn, precision: latest.startPrecision };
+      if (startAfterFinish(kept, finished)) throw new StartAfterFinish();
+      const was = await rankedRead(tx, userId, latest.id);
+      await tx.update(readEvents)
+        .set({ finishedOn: finished.on, finishedOnPrecision: finished.precision, ...asStart(kept) })
+        .where(eq(readEvents.id, latest.id));
+      edited = latest;
+      // Out of its year, a ranked read leaves that year's ranking (task 3.4c).
+      unranked = was && (await leaveYear(tx, userId, was));
+    } else {
+      // *Started* alone on a read the status holds with no log row (the
+      // workbook's) logs that read with its own finish, as leaving `read` does.
+      const own = before?.status === "read"
+        ? { on: before.finishedOn, precision: before.precision as Precision } : null;
+      finished = finish ?? own;
+      if (!finished) throw new RefusedStatus("finish is needed to mark a book read");
+      const dated = { finishedOn: finished.on, finishedOnPrecision: finished.precision };
+      // A new read carries the start in progress, which leaves book_status.
+      kept = start ?? held ?? kept;
+      if (startAfterFinish(kept, finished)) throw new StartAfterFinish();
+      // Finished from Listening, it was a listen (task 1.23, D-85): the state
+      // the book was in when you finished it says how it was read.
+      format = before?.status === "listening" ? "audio" : "text";
       const [row] = await tx.insert(readEvents)
-        .values({ userId, bookId, finishedOn: before.finishedOn, finishedOnPrecision: before.precision })
+        // Its previous read is the one finished just before it, as a past read's is (task 1.17c).
+        .values({ userId, bookId, ...dated, ...asStart(kept), format, rereadOf: await readBefore(tx, userId, bookId, finished.on) })
         .returning({ id: readEvents.id });
-      backfilled = row.id;
+      appended = row.id;
     }
-    if (status === "read") {
-      const latest = await latestRead(tx, userId, bookId);
-      if (before?.status === "read" && latest) {
-        // A correction of the latest read: its start and finish stay unless sent.
-        finished = finish ?? { on: latest.finishedOn, precision: latest.precision };
-        kept = start ?? { on: latest.startedOn, precision: latest.startPrecision };
-        if (startAfterFinish(kept, finished)) throw new StartAfterFinish();
-        const was = await rankedRead(tx, userId, latest.id);
-        await tx.update(readEvents)
-          .set({ finishedOn: finished.on, finishedOnPrecision: finished.precision, ...asStart(kept) })
-          .where(eq(readEvents.id, latest.id));
-        edited = latest;
-        // Out of its year, a ranked read leaves that year's ranking (task 3.4c).
-        unranked = was && (await leaveYear(tx, userId, was));
-      } else {
-        // *Started* alone on a read the status holds with no log row (the
-        // workbook's) logs that read with its own finish, as leaving `read` does.
-        const own = before?.status === "read"
-          ? { on: before.finishedOn, precision: before.precision as Precision } : null;
-        finished = finish ?? own;
-        if (!finished) throw new RefusedStatus("finish is needed to mark a book read");
-        const dated = { finishedOn: finished.on, finishedOnPrecision: finished.precision };
-        // A new read carries the start in progress, which leaves book_status.
-        kept = start ?? held ?? kept;
-        if (startAfterFinish(kept, finished)) throw new StartAfterFinish();
-        // Finished from Listening, it was a listen (task 1.23, D-85): the state
-        // the book was in when you finished it says how it was read.
-        format = before?.status === "listening" ? "audio" : "text";
-        const [row] = await tx.insert(readEvents)
-          // Its previous read is the one finished just before it, as a past read's is (task 1.17c).
-          .values({ userId, bookId, ...dated, ...asStart(kept), format, rereadOf: await readBefore(tx, userId, bookId, finished.on) })
-          .returning({ id: readEvents.id });
-        appended = row.id;
-      }
-    }
-    const inProgress = IN_PROGRESS.includes(status);
-    if (inProgress) {
-      // Entering Reading or Listening begins a read unless one is in progress;
-      // staying, or switching between the two, keeps it (task 1.23).
-      const stamp: Finish = before && IN_PROGRESS.includes(before.status) ? kept : { on: today(now), precision: "exact" };
-      kept = start ?? held ?? stamp;
-    }
+  }
+  const inProgress = IN_PROGRESS.includes(status);
+  if (inProgress) {
+    // Entering Reading or Listening begins a read unless one is in progress;
+    // staying, or switching between the two, keeps it (task 1.23).
+    const stamp: Finish = before && IN_PROGRESS.includes(before.status) ? kept : { on: today(now), precision: "exact" };
+    kept = start ?? held ?? stamp;
+  }
 
-    const set = {
-      status,
-      ...(finished && { finishedOn: finished.on, finishedOnPrecision: finished.precision }),
-      ...(status === "read" && NO_START),
-      ...(inProgress && asStart(kept)),
-      ...(rating !== undefined && { rating }),
-      // Set exactly while Parked (task 5.15, its CHECK): stamped on entering it, cleared on leaving it.
-      parkedOn: status === "parked" ? today(now) : null,
-    };
-    await tx.insert(bookStatus).values({ userId, bookId, ...set })
-      .onConflictDoUpdate({ target: [bookStatus.userId, bookStatus.bookId], set });
-    // The finish is the latest read's (task 1.17c): a correction that moves the latest read before
-    // another makes that one the latest, and book_status follows it.
-    if (finished) await keepFinishInStep(tx, userId, bookId);
-    // Parking takes the book out of its plan (task 5.15): every row, each quarter closing up, kept for the undo.
-    let unplanned: PlanPrior[] = [];
-    if (status === "parked") {
-      unplanned = await inPlan(userId, tx, async () => {
-        const rows = await tx.select({ period: readingPlan.period, ordinal: readingPlan.ordinal }).from(readingPlan)
-          .where(and(eq(readingPlan.userId, userId), eq(readingPlan.bookId, bookId))).orderBy(readingPlan.period);
-        await moveToSomeday(userId, bookId, tx);
-        return rows;
-      });
-    }
-    // A finish in the app follows what the book belongs to (task 2.2h, D-117): only a
-    // read appended from Reading or Listening, never a past read logged from To read.
-    const follows = appended !== null && before && IN_PROGRESS.includes(before.status)
-      ? await followFinish(tx, userId, bookId) : [];
-    // Entering Listening, Read or DNF takes the book off the listen queue (task 5.14); staying
-    // (a Read book re-dated) leaves it, so a book queued for a re-listen keeps its place.
-    let unqueued: number | null = null;
-    if (LEAVES_LISTEN_QUEUE.includes(status) && before?.status !== status) {
-      await lockListen(tx);
-      unqueued = await unqueueListen(tx, bookId);
-    }
-    return {
-      bookId, status,
-      prior: before ? {
-        status: before.status, finishedOn: before.finishedOn, precision: before.precision as Precision,
-        startedOn: before.startedOn, startPrecision: before.startPrecision as Precision, parkedOn: before.parkedOn,
-      } : null,
-      appended, format, edited, backfilled, unranked, follows, unqueued, unplanned,
-      start: status === "read" || inProgress ? kept : held ?? kept,
-      // A status write leaves the note alone: the closing card opens on it (task 5.5).
-      note: before?.notes ?? null,
-    };
-  });
+  const set = {
+    status,
+    ...(finished && { finishedOn: finished.on, finishedOnPrecision: finished.precision }),
+    ...(status === "read" && NO_START),
+    ...(inProgress && asStart(kept)),
+    ...(rating !== undefined && { rating }),
+    // Set exactly while Parked (task 5.15, its CHECK): stamped on entering it, cleared on leaving it.
+    parkedOn: status === "parked" ? today(now) : null,
+  };
+  await tx.insert(bookStatus).values({ userId, bookId, ...set })
+    .onConflictDoUpdate({ target: [bookStatus.userId, bookStatus.bookId], set });
+  // The finish is the latest read's (task 1.17c): a correction that moves the latest read before
+  // another makes that one the latest, and book_status follows it.
+  if (finished) await keepFinishInStep(tx, userId, bookId);
+  // Parking takes the book out of its plan (task 5.15): every row, each quarter closing up, kept for the undo.
+  let unplanned: PlanPrior[] = [];
+  if (status === "parked") {
+    unplanned = await inPlan(userId, tx, async () => {
+      const rows = await tx.select({ period: readingPlan.period, ordinal: readingPlan.ordinal }).from(readingPlan)
+        .where(and(eq(readingPlan.userId, userId), eq(readingPlan.bookId, bookId))).orderBy(readingPlan.period);
+      await moveToSomeday(userId, bookId, tx);
+      return rows;
+    });
+  }
+  // A finish in the app follows what the book belongs to (task 2.2h, D-117): only a
+  // read appended from Reading or Listening, never a past read logged from To read.
+  const follows = appended !== null && before && IN_PROGRESS.includes(before.status)
+    ? await followFinish(tx, userId, bookId) : [];
+  // Entering Listening, Read or DNF takes the book off the listen queue (task 5.14); staying
+  // (a Read book re-dated) leaves it, so a book queued for a re-listen keeps its place.
+  let unqueued: number | null = null;
+  if (LEAVES_LISTEN_QUEUE.includes(status) && before?.status !== status) {
+    await lockListen(tx);
+    unqueued = await unqueueListen(tx, bookId);
+  }
+  return {
+    bookId, status,
+    prior: before ? {
+      status: before.status, finishedOn: before.finishedOn, precision: before.precision as Precision,
+      startedOn: before.startedOn, startPrecision: before.startPrecision as Precision, parkedOn: before.parkedOn,
+    } : null,
+    appended, format, edited, backfilled, unranked, follows, unqueued, unplanned,
+    start: status === "read" || inProgress ? kept : held ?? kept,
+    // A status write leaves the note alone: the closing card opens on it (task 5.5).
+    note: before?.notes ?? null,
+  };
 }
 
 /**
@@ -612,21 +624,42 @@ export async function redateBookRead(userId: string, input: BookRedateInput): Pr
         bookId, readId, before, after: { ...before, startedOn: start!.on, startPrecision: start!.precision }, unranked: null,
       };
     }
-    const before = await readDates(tx, userId, bookId, readId);
-    if (!before) return null;
-    const started = start ?? { on: before.startedOn, precision: before.startPrecision };
-    const finished = finish ?? { on: before.finishedOn, precision: before.precision };
-    if (startAfterFinish(started, finished)) throw new StartAfterFinish();
-    const after: ReadDates = {
-      startedOn: started.on, startPrecision: started.precision, finishedOn: finished.on, precision: finished.precision,
-    };
-    const was = await rankedRead(tx, userId, readId);
-    await tx.update(readEvents).set({ ...asStart(started), ...asFinish(after) }).where(eq(readEvents.id, readId));
-    // Moved before or past another read, it may stop or start being the latest (task 1.17c).
-    await keepFinishInStep(tx, userId, bookId);
-    const unranked = was && (await leaveYear(tx, userId, was));
-    return { bookId, readId, before, after, unranked };
+    return redateFinished(tx, userId, bookId, readId, start, finish);
   });
+}
+
+/**
+ * A finished read's re-date (`redateBookRead` with a `readId`) inside a caller's transaction (task
+ * 4.4c: the Calibre sync re-dates a read through the same write an edit in the app makes). The
+ * caller holds the ranking lock first (`rankingLock`): a re-date may take a ranked read out of its year.
+ */
+export async function redateReadIn(
+  tx: Tx, userId: string, input: BookRedateInput & { readId: number },
+): Promise<BookRedate | null> {
+  const { bookId, readId, start, finish } = input;
+  if (!start && !finish) throw new Error("redateBookRead: a start, a finish or both");
+  if (!(await lockBook(tx, bookId))) return null;
+  return redateFinished(tx, userId, bookId, readId, start, finish);
+}
+
+/** A finished read's re-date, under the ranking lock and the book's. */
+async function redateFinished(
+  tx: Tx, userId: string, bookId: string, readId: number, start: Finish | undefined, finish: Finish | undefined,
+): Promise<BookRedate | null> {
+  const before = await readDates(tx, userId, bookId, readId);
+  if (!before) return null;
+  const started = start ?? { on: before.startedOn, precision: before.startPrecision };
+  const finished = finish ?? { on: before.finishedOn, precision: before.precision };
+  if (startAfterFinish(started, finished)) throw new StartAfterFinish();
+  const after: ReadDates = {
+    startedOn: started.on, startPrecision: started.precision, finishedOn: finished.on, precision: finished.precision,
+  };
+  const was = await rankedRead(tx, userId, readId);
+  await tx.update(readEvents).set({ ...asStart(started), ...asFinish(after) }).where(eq(readEvents.id, readId));
+  // Moved before or past another read, it may stop or start being the latest (task 1.17c).
+  await keepFinishInStep(tx, userId, bookId);
+  const unranked = was && (await leaveYear(tx, userId, was));
+  return { bookId, readId, before, after, unranked };
 }
 
 /**
@@ -732,34 +765,52 @@ async function bookLogState(tx: Tx, userId: string, bookId: string): Promise<str
  * null for a book that is missing or removed.
  */
 export async function logPastRead(userId: string, input: PastReadInput): Promise<PastRead | null> {
+  return db.transaction((tx) => logPastReadIn(tx, userId, input));
+}
+
+/** `logPastRead` inside a caller's transaction (task 4.4c: a listen Calibre dates comes in as one). */
+export async function logPastReadIn(tx: Tx, userId: string, input: PastReadInput): Promise<PastRead | null> {
   const { bookId, finish, format } = input;
   const start = input.start ?? { on: null, precision: "none" };
   if (startAfterFinish(start, finish)) throw new StartAfterFinish();
-  return db.transaction(async (tx) => {
-    if (!(await lockBook(tx, bookId))) return null;
-    const mine = and(eq(bookStatus.userId, userId), eq(bookStatus.bookId, bookId));
-    const [status] = await tx
-      .select({ status: bookStatus.status, finishedOn: bookStatus.finishedOn, precision: bookStatus.finishedOnPrecision })
-      .from(bookStatus).where(mine).for("update");
-    if (status?.status !== "read") throw new NotRead();
-    const prior = { finishedOn: status.finishedOn, precision: status.precision as Precision };
+  if (!(await lockBook(tx, bookId))) return null;
+  const mine = and(eq(bookStatus.userId, userId), eq(bookStatus.bookId, bookId));
+  const [status] = await tx
+    .select({ status: bookStatus.status, finishedOn: bookStatus.finishedOn, precision: bookStatus.finishedOnPrecision })
+    .from(bookStatus).where(mine).for("update");
+  if (status?.status !== "read") throw new NotRead();
+  const prior = { finishedOn: status.finishedOn, precision: status.precision as Precision };
 
-    let backfilled: number | null = null;
-    if (!(await latestRead(tx, userId, bookId))) {
-      const [row] = await tx.insert(readEvents)
-        .values({ userId, bookId, ...asFinish(prior) })
-        .returning({ id: readEvents.id });
-      backfilled = row.id;
-    }
+  let backfilled: number | null = null;
+  if (!(await latestRead(tx, userId, bookId))) {
     const [row] = await tx.insert(readEvents)
-      .values({
-        userId, bookId, finishedOn: finish.on, finishedOnPrecision: finish.precision, ...asStart(start), format,
-        rereadOf: await readBefore(tx, userId, bookId, finish.on),
-      })
+      .values({ userId, bookId, ...asFinish(prior) })
       .returning({ id: readEvents.id });
-    await keepFinishInStep(tx, userId, bookId);
-    return { bookId, readId: row.id, backfilled, prior, reads: await bookLogState(tx, userId, bookId) };
-  });
+    backfilled = row.id;
+  }
+  const [row] = await tx.insert(readEvents)
+    .values({
+      userId, bookId, finishedOn: finish.on, finishedOnPrecision: finish.precision, ...asStart(start), format,
+      rereadOf: await readBefore(tx, userId, bookId, finish.on),
+    })
+    .returning({ id: readEvents.id });
+  await keepFinishInStep(tx, userId, bookId);
+  return { bookId, readId: row.id, backfilled, prior, reads: await bookLogState(tx, userId, bookId) };
+}
+
+/**
+ * Make one of a book's reads a listen (task 4.4c, D-184; owner at TASK-158's plan gate): the
+ * Calibre sync, when Calibre dates a listen on the day a read the Ledger logged as `text` finished
+ * (extract loads every Calibre read as `text`). Only the format changes: its dates, rank and links
+ * stay. Inside the caller's transaction, under the book's lock. False for a removed book, or a read
+ * that isn't this book's.
+ */
+export async function makeListenIn(tx: Tx, userId: string, bookId: string, readId: number): Promise<boolean> {
+  if (!(await lockBook(tx, bookId))) return false;
+  const changed = await tx.update(readEvents).set({ format: "audio" })
+    .where(and(eq(readEvents.id, readId), eq(readEvents.userId, userId), eq(readEvents.bookId, bookId)))
+    .returning({ id: readEvents.id });
+  return changed.length > 0;
 }
 
 /**
@@ -817,9 +868,14 @@ export type RankExit = { year: number; before: RankRow[]; after: RankRow[]; left
 /** Serialises every rank write of one user, as `inQueue` does the comics queue. */
 async function inRanking<T>(userId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
   return db.transaction(async (tx) => {
-    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`ledger:rank:${userId}`}))`);
+    await rankingLock(tx, userId);
     return fn(tx);
   });
+}
+
+/** The ranking lock inside a caller's transaction: taken before any book's, as every rank write takes it. */
+export async function rankingLock(tx: Tx, userId: string) {
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`ledger:rank:${userId}`}))`);
 }
 
 /**

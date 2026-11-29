@@ -426,6 +426,10 @@ describe("npm run calibre:sync over a fixture library and the TEST database (4.4
       VALUES (${OWNER}, 'gideon-the-ninth', '2026-05-02', 'exact', 'audio')`;
     // Calibre's dates differ from the Ledger's: Piranesi's #read_date (FOUR) and Gideon's #listened_date.
     buildLibrary(library, FOUR.map((b, i) => (i === 3 ? { ...b, dateListened: "2026-05-09" } : b)));
+    // And the last run found both sides in step (task 4.4c's record), so each is a change made in
+    // Calibre only: with the reads on, both would come in (test/calibre-sync.test.ts proves that).
+    await sql`INSERT INTO calibre_sync_reads (calibre_id, calibre_date_read, calibre_listened, ledger_read, ledger_date_read, ledger_listened)
+      VALUES (3, '2024-06-01', NULL, true, '2024-06-01', NULL), (4, '2026-05-02', '2026-05-02', true, '2026-05-02', '2026-05-02')`;
     // The Ledger's own books (The Fifth Season, new to it, is created with its one read as ever).
     const reads = async () => sql`SELECT book_id, finished_on::text, finished_on_precision, format FROM read_events
       WHERE book_id IN ('ancillary-justice', 'piranesi', 'gideon-the-ninth') ORDER BY id`;

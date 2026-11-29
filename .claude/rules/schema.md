@@ -104,7 +104,13 @@ Release, test isolation) and the Hard rules a reviewer checks.
   **The sync writes back, and only through `calibredb`** (task 4.4, D-133):
   `npm run calibre:sync` (`etl/calibre_sync.py`) reads the same temp copy,
   sends every Calibre book to `POST /api/calibre/sync` (`src/db/calibre-sync.ts`:
-  Calibre wins on a book's data, the Ledger on reads from the books cutover),
+  Calibre wins on a book's data; from the books cutover a read's date changed
+  on either side goes the side that changed, the Ledger's on both, task 4.4c,
+  D-184, compared with what the last run left on both sides in
+  `calibre_sync_reads`, keyed on Calibre's id with no foreign key so the
+  cutover's load keeps it; a Calibre read on a book the Ledger has none of,
+  and a listen Calibre dates that the Ledger lacks, come in once a record says
+  the Ledger had none),
   and writes what the Ledger holds into Calibre with `calibredb set_metadata`
   (through the content server on localhost while Calibre is open, else the
   library folder): `#read`, the date-read column (the latest read's finish,
