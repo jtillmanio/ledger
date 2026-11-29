@@ -5040,7 +5040,7 @@ it is converted.
     never appears. The dashboard line's counts equal the list's. Screenshot at
     360px, 834px and 1280px.
 
-- ☐ 5.7b **Coming out lets a book go: Remove, and Calibre having it** · S.
+- ☑ 5.7b **Coming out lets a book go: Remove, and Calibre having it** · S.
   Owner intake, 2026-11-24 and 2026-11-25 (D-185). A book stays on Coming out
   while it has no status (5.7), and *Got it* is the only way off. The owner's
   rule: it stays until it is got, removed, or Calibre adds it.
@@ -5061,6 +5061,30 @@ it is converted.
     book is gone from Coming out and listed under the Library's *Unlisted*; a
     matched book already To read keeps its status. At 360px *Remove* resolves
     to no `--danger` colour, and axe passes.
+
+- ☐ 5.7c **A book removed from Coming out comes back, never twice** · S.
+  From TASK-159 (5.7b, PR #364; D-185). *Remove* soft-deletes a wanted book
+  and keeps its `releases` row, and an add of its title and author restores
+  that row instead of creating a second one (`removedBooks`,
+  `restoreRemoved` in `src/db/writes.ts`). Two paths still miss it:
+  - **The Calibre sync** (4.4) matches only live books, and skips a removed
+    one only by its Calibre id, which a wanted book never has
+    (`planRun`, `src/db/calibre-sync.ts`): a removed book that lands in
+    Calibre is created a second time. It restores the removed book instead,
+    then writes `unlisted` as it does for any matched book with no status
+    (5.7b).
+  - **An add's undo.** *Remove*, then an add to Coming out that restores the
+    book, then that add's Undo, deletes the release (`undoRelease`, as for a
+    book the add made), so the book is no longer one an add restores, and
+    its old date is gone. The add's entry records the date it replaced, and
+    the undo puts it back.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    with the test database: a sync whose payload has the title and author of
+    a book removed from Coming out restores that `books` row (one row of
+    that title, no second), writes its `book_status` as `unlisted` and lists
+    it under *in*; and *Remove*, then a Coming out add of the same title and
+    author, then that add's Undo, leaves the book soft-deleted with its
+    original `release_date`, so a later add restores it again.
 
 - ☐ 5.8 **Comic issues coming out, for the runs you follow** · M. D-35 (this
   reverses the product doc's *Not building: upcoming-issue tracking*). Depends on 1.3b,
