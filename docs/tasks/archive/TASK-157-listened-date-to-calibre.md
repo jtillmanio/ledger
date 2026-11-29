@@ -1,7 +1,7 @@
 ---
 id: TASK-157
 title: 4.4c A listen's date in Calibre, and a date changed on either side (1 of 2) — #listened_date
-status: Review
+status: Done
 depends_on: []
 size: M
 model: opus
