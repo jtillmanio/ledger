@@ -287,8 +287,9 @@ tables.
     their bytes count, though a route handler one asked for still fails the
     job); Vercel's preview toolbar is left out, since production never
     serves it. Requests count only the page's own origin: a request to
-    another origin (the hotlinked book and issue covers: Hardcover's, Metron's,
-    and the older Open Library ones with their archive.org redirects) is the
+    another origin (the book and issue covers, small copies from wsrv.nl at
+    twice each box's width, D-192, of Hardcover's, Metron's and the older Open
+    Library images; Fandom's own resize for its few) is the
     data, not the code, so it is reported in
     the comment and budgeted nowhere (task 0.13). Document + RSC bytes already
     leave them out.

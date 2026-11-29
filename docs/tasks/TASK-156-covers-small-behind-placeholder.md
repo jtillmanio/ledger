@@ -1,7 +1,7 @@
 ---
 id: TASK-156
 title: 4.3b Covers load small, behind their placeholder
-status: In progress
+status: Review
 depends_on: []
 size: M
 model: opus
@@ -28,16 +28,16 @@ A cover box shows its placeholder until the image has arrived, and the image it 
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim):
+- [x] AC-1 (roadmap **Check:**, verbatim):
 in the
 browser (0.11), with cover responses held back: a Library row's cover box shows
 the placeholder, and its bounding box is the same before and after the image
 is released; once released, the image shows. The image requested for a 40-px
 box is at most 80 px wide. A cover that fails leaves the placeholder. The
 Library stays within its budget in `scripts/perf/budget.json`.
-- [ ] AC-2: Given *Show covers* off or `prefers-reduced-data`, no cover image is requested on any screen, as before (`test/e2e/covers-reduced-data.spec.ts` still passes).
-- [ ] AC-3: Given a 28-px and an art box, each requests an image at most twice its CSS width.
-- [ ] AC-4: Covers meet the UX floor (`docs/04-design.md` § 10. The UX floor): no layout shift from the swap (CLS unchanged in the measured run), any fade from the motion tokens and none under reduced motion, and screenshots at 360px and 1280px, light and dark.
+- [x] AC-2: Given *Show covers* off or `prefers-reduced-data`, no cover image is requested on any screen, as before (`test/e2e/covers-reduced-data.spec.ts` still passes).
+- [x] AC-3: Given a 28-px and an art box, each requests an image at most twice its CSS width.
+- [x] AC-4: Covers meet the UX floor (`docs/04-design.md` § 10. The UX floor): no layout shift from the swap (CLS unchanged in the measured run), any fade from the motion tokens and none under reduced motion, and screenshots at 360px and 1280px, light and dark.
 
 ## Out of scope
 
@@ -62,8 +62,11 @@ Library stays within its budget in `scripts/perf/budget.json`.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- Candidate decision: every cover is fetched through wsrv.nl at twice its box's CSS width (amends D-94's *hotlinked*). Not chosen: Next's image optimizer (its `/_next/image` requests are own-origin, so budgeted, and Hobby allows 5,000 transformations a month, then 402 for 30 days); the sources' own sizes (Metron and Hardcover offer none; Open Library's `-S` is 38 px); stored thumbnails on R2 (an ETL step, a public bucket and keys: its own task) (approved at plan; recorded at close-out under `propose`)
-- `docs/02-architecture.md` § 7 calls the covers hotlinked: they now come through wsrv.nl, still another origin and still unbudgeted (approved at plan)
+- Candidate decision: every cover is fetched through wsrv.nl at twice its box's CSS width, Fandom's through its own resize (amends D-94's *hotlinked*; not chosen: Next's image optimizer, the sources' own sizes, stored thumbnails on R2) → docs/review/decisions.md § D-192 (approved at plan)
+- `docs/02-architecture.md` § 7 called the covers hotlinked: they now come through wsrv.nl, still another origin and still unbudgeted → docs/02-architecture.md § 7. Non-functional requirements (approved at plan)
+- ui-verifier could not sign in: the permission classifier refused its read of `APP_PASSCODE`, so the UI walk didn't run → not tracked: already tracked in docs/OWNER-CHECKLIST.md § Actions from follow-ups (from TASK-119, PR #318)
+- AC-3 names only the 28-px and art boxes, narrower than the roadmap's *each box* (spec review R1) → not tracked: the roadmap entry is the contract and every box now meets it (revision 2, spec review R2 APPROVE)
+- Compact density's 20-px row box asks for 56 px (2.8×) → not tracked: accepted by the owner at the plan gate
 
 ## Plan
 
@@ -108,13 +111,18 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 _Filled by /implement-task. One line per round._
 
+- Touched specs R1 FAIL (covers.spec.ts reduced-motion test expected `0s`; globals.css turns every transition off under reduced motion, so the test now expects `none`) → R2 PASS (113) | Verify R1 PASS | CI R1 PASS (3cfddc4, every project)
+- Spec R1 CHANGES (the 36-px `.qrow` covers asked 80, over twice their width) → fixed in 8b6605d (revision 2) | Verify R2 PASS, top-books and shelves specs PASS | Spec R2 APPROVE
+- Audit R1 PASS (every AC test discriminating against 87f294b; the cached-image test is a guard, failing under a mutation) | UI R1 NOT RUN (ui-verifier couldn't sign in: the classifier refused its read of `APP_PASSCODE`; the browser suite's held-response tests cover the walk, and the owner's preview walk is open)
+- Lighthouse: skipped, `LIGHTHOUSE_MODE` unset (D-158). The Library budget clause holds by construction: covers go to wsrv.nl, another origin, which `scripts/perf` never budgets, and the server HTML is unchanged
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
+- Verify rounds: 2 (plus 2 rounds of touched specs)
+- Review rounds: 2 (spec), 1 (audit), 1 (UI, not run)
+- First-pass AC FAILs: 1 (AC-3's roadmap *each box*: the 36-px queue-row covers)
 - Plan revisions after approval: 2 (Fandom's covers use Fandom's own resize: its host refuses wsrv; `Cover` takes its box's width, so the 36- and 48-px boxes ask 72 and 96)

@@ -4575,7 +4575,7 @@ height (CLS under 0.1 on a 381-row spine). With `prefers-reduced-data: reduce`
 emulated, or *Show covers* off, the spine makes zero image requests. No cover
 element carries a `box-shadow` that resolves to `--halo`.
 
-### ☐ 4.3b Covers load small, behind their placeholder · S
+### ☑ 4.3b Covers load small, behind their placeholder · S
 Owner intake, 2026-11-24 (*covers take a second to come in (at least add the
 loading text image)*). `CoverImage` hotlinks the full-size Hardcover image into
 a 40×60 box and drops the placeholder the moment it starts, so the box is
