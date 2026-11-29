@@ -2564,6 +2564,13 @@ async function writeDestination(
     const wrote = wanted.length === 0 ? new Set<string>() : new Set((await tx.insert(releases)
       .values(wanted.map((bookId) => ({ bookId, releaseDate: destination.date })))
       .onConflictDoNothing().returning({ bookId: releases.bookId })).map((r) => r.bookId));
+    // A book the add brought back from *Remove* (task 5.7b, AC-3) still has the release it had: it is the add's
+    // book, so the add's date replaces that one, and its undo finds the date it wrote.
+    const revived = wanted.filter((id) => created.includes(id) && !wrote.has(id));
+    if (revived.length) {
+      for (const r of await tx.update(releases).set({ releaseDate: destination.date })
+        .where(inArray(releases.bookId, revived)).returning({ bookId: releases.bookId })) wrote.add(r.bookId);
+    }
     return { added: ids.filter((id) => wrote.has(id)), statused: [], promoted: [], unparked: [] };
   }
   if (destination.kind === "someday") {
@@ -2634,6 +2641,10 @@ export async function addBooks(userId: string, items: BookItem[], asked: Destina
 
     const fresh = items.filter((i): i is NewBook => !("use" in i));
     const exact = await sameBooks(tx, fresh);
+    // A line with no live book may name one *Remove* took off Coming out: it comes back (task 5.7b, AC-3).
+    const misses = [...fresh.keys()].filter((i) => !exact.has(i));
+    const removedAt = await removedBooks(tx, misses.map((i) => fresh[i]));
+    const removed = new Map([...removedAt].map(([j, id]) => [misses[j], id] as const));
 
     const matched = new Set<string>();
     const toCreate: NewBook[] = [];
@@ -2642,20 +2653,23 @@ export async function addBooks(userId: string, items: BookItem[], asked: Destina
       const k = bookKey(item.title, item.author);
       const id = exact.get(i);
       if (id) matched.add(id);
-      else if (!creating.has(k)) {
+      else if (!removed.has(i) && !creating.has(k)) {
         creating.add(k);
         toCreate.push(item);
       }
     }
 
-    const created = await createBooks(tx, toCreate);
-    const createdAs = new Map(toCreate.map((b, i) => [bookKey(b.title, b.author), created[i]]));
+    // A restored book is the add's as much as a created one: its undo soft-deletes it again.
+    const restored = [...new Set(removed.values())];
+    await restoreRemoved(tx, restored);
+    const created = [...restored, ...await createBooks(tx, toCreate)];
+    const createdAs = new Map(toCreate.map((b, i) => [bookKey(b.title, b.author), created[restored.length + i]]));
     // In paste order, so a shelf holds them as they were listed.
     let f = 0;
     const named = [...new Set(items.map((item) => {
       if ("use" in item) return item.use;
       const i = f++;
-      return exact.get(i) ?? createdAs.get(bookKey(item.title, item.author))!;
+      return exact.get(i) ?? removed.get(i) ?? createdAs.get(bookKey(item.title, item.author))!;
     }))];
     const placed = await placeDestination(tx, userId, asked);
     const { added, statused, promoted, unparked } = await writeDestination(tx, userId, placed.destination, named, created);
@@ -2682,6 +2696,39 @@ async function sameBooks(tx: Tx, lines: { title: string; author: string }[]): Pr
     ) m`);
   for (const r of rows) exact.set(Number(r.i) - 1, r.id);
   return exact;
+}
+
+/**
+ * The book *Remove* took off Coming out (task 5.7b, D-185) with each line's title and author, by position,
+ * compared as `sameBooks` compares them: soft-deleted, its `releases` row kept, no status row. Only *Remove*
+ * leaves a book so (an add's undo deletes the release it wrote with the book, and every other soft-deleted book
+ * has none), so a later add restores that row instead of creating a second one (AC-3; as a placement is, 0.4).
+ * Called under `addLock`, for the lines `sameBooks` found no live book for.
+ */
+async function removedBooks(tx: Tx, lines: { title: string; author: string }[]): Promise<Map<number, string>> {
+  const found = new Map<number, string>();
+  if (lines.length === 0) return found;
+  const list = (values: string[]) => sql`ARRAY[${sql.join(values.map((v) => sql`${v}`), sql`, `)}]::text[]`;
+  const rows = await tx.execute<{ i: number; id: string }>(sql`
+    SELECT q.i::int AS i, m.id
+    FROM unnest(${list(lines.map((f) => f.title))}, ${list(lines.map((f) => f.author))}) WITH ORDINALITY AS q(title, author, i)
+    CROSS JOIN LATERAL (
+      SELECT b.id FROM books b JOIN authors a ON a.id = b.author_id
+      WHERE b.deleted_at IS NOT NULL AND lower(b.title) = lower(q.title) AND lower(a.name) = lower(q.author)
+        AND EXISTS (SELECT 1 FROM releases r WHERE r.book_id = b.id)
+        AND NOT EXISTS (SELECT 1 FROM book_status st WHERE st.book_id = b.id)
+      ORDER BY b.id LIMIT 1
+    ) m`);
+  for (const r of rows) found.set(Number(r.i) - 1, r.id);
+  return found;
+}
+
+/** Brings back the books `removedBooks` found (task 5.7b, AC-3): the add then treats each as one it created. */
+async function restoreRemoved(tx: Tx, ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
+  const back = await tx.update(books).set({ deletedAt: null })
+    .where(and(inArray(books.id, ids), isNotNull(books.deletedAt))).returning({ id: books.id });
+  if (back.length !== ids.length) throw new Error("restoreRemoved: a removed book changed under the add lock");
 }
 
 /** A Hardcover result to add (task 1.4f): what the search showed. `authors` has at least one; the first is saved (D-61). */
@@ -2744,6 +2791,8 @@ export async function addBook(
     let id: string | null = null;
     let title: string;
     let row: BookRow | null = null;
+    /** A book *Remove* took off Coming out, brought back by this add (task 5.7b, AC-3). */
+    let restored: string | null = null;
     if ("use" in item) {
       const [live] = await tx.select({ id: books.id, title: books.title }).from(books)
         .where(and(eq(books.id, item.use), isNull(books.deletedAt)));
@@ -2763,11 +2812,22 @@ export async function addBook(
         const same = await sameBooks(tx, asked);
         // The first listed author with a match wins, as the add would have named them.
         id = asked.map((_, i) => same.get(i)).find(Boolean) ?? null;
+        if (!id) {
+          const gone = await removedBooks(tx, asked);
+          restored = asked.map((_, i) => gone.get(i)).find(Boolean) ?? null;
+          id = restored;
+        }
       }
       if (!id) row = await newBookRow(tx, userId, item);
     }
 
-    const created = row ? await createBooks(tx, [row]) : [];
+    if (restored) {
+      await restoreRemoved(tx, [restored]);
+      // The toast names the book as the library spells it, as it does a reused one.
+      [{ title }] = await tx.select({ title: books.title }).from(books).where(eq(books.id, restored));
+    }
+    // A restored book is the add's as much as a created one: its undo soft-deletes it again.
+    const created = row ? await createBooks(tx, [row]) : restored ? [restored] : [];
     const bookIdNow = created[0] ?? id!;
     const placed = await placeDestination(tx, userId, asked);
     // A format you own (task 5.17b) gives a book it created `unlisted` (D-152); every other destination ignores `created`.
@@ -2777,7 +2837,7 @@ export async function addBook(
       .where(and(eq(bookStatus.userId, userId), eq(bookStatus.bookId, bookIdNow)));
     const resolved = note === undefined ? null : await resolveNote(tx, userId, note, { bookId: bookIdNow });
     return {
-      ok: true, ...placed, bookId: bookIdNow, title, reused: !row, status: had?.status ?? null, created, added,
+      ok: true, ...placed, bookId: bookIdNow, title, reused: !row && !restored, status: had?.status ?? null, created, added,
       statused, promoted, unparked, note: resolved,
     } as const;
   });
@@ -3044,6 +3104,65 @@ async function undoRelease(
     await tx.update(books).set({ deletedAt: sql`now()` }).where(and(inArray(books.id, created), isNull(books.deletedAt)));
   }
   return true;
+}
+
+/** What *Remove* on Coming out and its undo answer (task 5.7b): done; no such book to act on; or a book something holds. */
+export type WantedRemoval = "done" | "gone" | "held";
+
+/**
+ * The book, locked FOR UPDATE, while it has a `releases` row and is live (`deleted: false`) or soft-deleted
+ * (`true`); null otherwise. `saveBookStatus` takes the book FOR NO KEY UPDATE, so a status write in flight is
+ * waited for and then seen, as `undoRelease` relies on.
+ */
+async function lockWanted(tx: Tx, bookId: string, deleted: boolean) {
+  const [book] = await tx.select({ id: books.id }).from(books)
+    .where(and(eq(books.id, bookId), deleted ? isNotNull(books.deletedAt) : isNull(books.deletedAt))).for("update");
+  if (!book) return null;
+  const [release] = await tx.select({ bookId: releases.bookId }).from(releases).where(eq(releases.bookId, bookId));
+  return release ? book : null;
+}
+
+/** A status row or a plan row: the book is on your list, not Coming out's to let go (D-185). */
+async function wantedHeld(tx: Tx, userId: string, bookId: string): Promise<boolean> {
+  const [status, plan] = await Promise.all([
+    tx.select({ bookId: bookStatus.bookId }).from(bookStatus)
+      .where(and(eq(bookStatus.userId, userId), eq(bookStatus.bookId, bookId))).limit(1),
+    tx.select({ bookId: readingPlan.bookId }).from(readingPlan)
+      .where(and(eq(readingPlan.userId, userId), eq(readingPlan.bookId, bookId))).limit(1),
+  ]);
+  return status.length + plan.length > 0;
+}
+
+/**
+ * *Remove* on a Coming out row (task 5.7b, D-185): the book is soft-deleted (Hard rule 4), so it leaves every
+ * list. It has no status by definition (`wantedReleases`), so nothing else holds it; its `releases` row stays,
+ * and is how a later add knows to restore it (`removedBooks`, AC-3). `gone`, writing nothing, for a book that
+ * is not live or has no release; `held` for one that has a status or a plan row since the page drew (*Got it* in
+ * another tab). Under `addLock`, the lock an add that would restore it takes.
+ */
+export async function removeWanted(userId: string, bookId: string): Promise<WantedRemoval> {
+  return db.transaction(async (tx) => {
+    await addLock(tx);
+    if (!(await lockWanted(tx, bookId, false))) return "gone";
+    if (await wantedHeld(tx, userId, bookId)) return "held";
+    await tx.update(books).set({ deletedAt: sql`now()` }).where(eq(books.id, bookId));
+    return "done";
+  });
+}
+
+/**
+ * *Remove*'s undo (task 5.7b): the book is live again, back on Coming out with its release. `gone`, writing
+ * nothing, when it is not a removed book with a release (live again: an add restored it since, AC-3); `held`
+ * when it has a status or a plan row, which nothing in the app writes to a removed book.
+ */
+export async function undoRemoveWanted(userId: string, bookId: string): Promise<WantedRemoval> {
+  return db.transaction(async (tx) => {
+    await addLock(tx);
+    if (!(await lockWanted(tx, bookId, true))) return "gone";
+    if (await wantedHeld(tx, userId, bookId)) return "held";
+    await tx.update(books).set({ deletedAt: null }).where(eq(books.id, bookId));
+    return "done";
+  });
 }
 
 /**
