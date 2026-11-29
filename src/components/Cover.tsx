@@ -13,12 +13,17 @@ import { issueName } from "@/lib/format";
  *
  * A spine row, a Library row and the next-issue strip draw `RowCover` instead.
  */
-export default function Cover({ url, pending }: { url: string | null; pending: boolean }) {
+export default function Cover({ url, pending, w = 40 }: {
+  url: string | null;
+  pending: boolean;
+  /** The box's CSS width where it draws: 40 in a search result, 36 in a `.qrow` (`--cover-row`), 48 in This or That. */
+  w?: number;
+}) {
   if (pending) return <span className="cv" data-enrich="pending" aria-hidden="true" />;
   if (!url) return <span className="cv none" aria-hidden="true" />;
-  // A small copy of the cover (D-192), drawn by CoverImage in the placeholder's box once it has loaded,
-  // and only when Show covers is on and data isn't reduced (tasks 4.3, 4.3b). Otherwise the placeholder.
-  return <CoverImage url={url} box="cv" placeholder="cv none" width={40} height={60} />;
+  // A small copy of the cover at twice `w` (D-192), drawn by CoverImage in the placeholder's box once it has
+  // loaded, and only when Show covers is on and data isn't reduced (tasks 4.3, 4.3b). Otherwise the placeholder.
+  return <CoverImage url={url} box="cv" placeholder="cv none" width={w} height={w * 1.5} />;
 }
 
 /**

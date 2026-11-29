@@ -217,6 +217,15 @@ describe("the client draws the image only when it may (AC-1, AC-2, AC-3)", () =>
     expect(container.firstElementChild!.className).toBe("cv");
   });
 
+  it("a Cover in a 36-px queue row (Top books, a shelf) asks 72, and This or That's 48-px box 96 (roadmap 4.3b: each box)", () => {
+    draw(<Cover url={URL_X} pending={false} w={36} />);
+    expect(imgs()[0].getAttribute("width")).toBe("36");
+    expect(imgs()[0].getAttribute("height")).toBe("54");
+    expect(asked(imgs()[0].getAttribute("src")!).w).toBe(72);
+    draw(<Cover url={URL_X} pending={false} w={48} />);
+    expect(asked(imgs()[0].getAttribute("src")!).w).toBe(96);
+  });
+
   it("with Show covers off every cover is its placeholder and no <img>", () => {
     document.cookie = `${COVERS_COOKIE}=off; path=/`;
     draw(<><RowCover url={URL_X} text="141" /><ArtCover url={URL_X} w={96} /><Cover url={URL_X} pending={false} /></>);

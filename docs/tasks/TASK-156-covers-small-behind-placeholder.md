@@ -85,6 +85,7 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 - `src/lib/covers.ts`, `src/components/CoverImage.tsx`, `src/components/Cover.tsx`, `src/app/globals.css` (listed)
 - `docs/SERVICES.md` (not listed: a new outside service, CLAUDE.md)
 - `src/components/IssueRow.tsx` (not listed: a comment only)
+- `src/components/TopBooks.tsx`, `ShelfBooks.tsx`, `ThisOrThat.tsx` (revision 2: pass their box's width to `Cover`)
 - `src/components/IssueDetail.tsx` (not listed: `CoverImage`'s other caller moves to its `placeholder` and children props; its placeholder gains `none`, so its image stays transparent until it loads)
 - `test/covers.test.tsx`, `test/e2e/covers.spec.ts` (listed)
 - `test/e2e/helpers.ts` (not listed: `routeCovers(page, handler)` for `https://wsrv.nl/**`; `harness.spec.ts` runs too)
@@ -100,7 +101,7 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 ### Risks
 
 - Compact density's 20-px box loads the 56-px image (2.8×); AC-3 names the 28-px box, so accepted.
-- The Check's *Library row* box is 28 px; its *40-px box* is `Cover` (Top books, shelves, search). Both are tested.
+- The Check's *Library row* box is 28 px; its *40-px box* is `Cover` in a search result. Both are tested. *Revised 2026-11-29 (spec review R1):* `Cover` also draws in a 36-px `.qrow` (Top books, a shelf) and This or That's 48-px box, so it takes `w` (default 40) and those callers pass 36 and 48: each box asks at most twice its width, as the roadmap entry says (`TopBooks.tsx`, `ShelfBooks.tsx`, `ThisOrThat.tsx`, one line each).
 - If wsrv.nl is down every cover is its placeholder, the same as a failed hotlink today.
 
 ## Review log
@@ -116,4 +117,4 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 - Verify rounds:
 - Review rounds:
 - First-pass AC FAILs:
-- Plan revisions after approval: 1 (Fandom's covers use Fandom's own resize: its host refuses wsrv)
+- Plan revisions after approval: 2 (Fandom's covers use Fandom's own resize: its host refuses wsrv; `Cover` takes its box's width, so the 36- and 48-px boxes ask 72 and 96)
