@@ -1,7 +1,7 @@
 ---
 id: TASK-157
 title: 4.4c A listen's date in Calibre, and a date changed on either side (1 of 2) — #listened_date
-status: In progress
+status: Review
 depends_on: []
 size: M
 model: opus
@@ -27,7 +27,7 @@ The Calibre sync writes the finish of the latest listen into Calibre's `#listene
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves its writes, the missing column and the switch, TASK-158 the changed-date clauses):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves its writes, the missing column and the switch, TASK-158 the changed-date clauses):
 with
 the test database and `CALIBRE_SYNC_READS` on: a book with a text read
 finished 2026-03-01 and an audio read finished 2026-05-02 gets `#date_read` and
@@ -39,9 +39,9 @@ changed, the Ledger's date is written and the report lists the conflict. A
 library without `#listened_date` is named and skipped, and the run succeeds.
 With `CALIBRE_SYNC_READS` off, a changed Calibre date writes nothing to
 `read_events`.
-- [ ] AC-2: Given `CALIBRE_SYNC_READS` off, `#listened_date` is not written, as `#date_read` isn't, and the run names it as held.
-- [ ] AC-3: `py etl/calibre_sync.py --listened-column '#my_listen'` writes that column; the default is `#listened_date`.
-- [ ] AC-4: Given a listen finished `approximate` in 2025 and Calibre's `#listened_date` showing 2025 alone, the run writes nothing for it (4.4b's rule).
+- [x] AC-2: Given `CALIBRE_SYNC_READS` off, `#listened_date` is not written, as `#date_read` isn't, and the run names it as held.
+- [x] AC-3: `py etl/calibre_sync.py --listened-column '#my_listen'` writes that column; the default is `#listened_date`.
+- [x] AC-4: Given a listen finished `approximate` in 2025 and Calibre's `#listened_date` showing 2025 alone, the run writes nothing for it (4.4b's rule).
 
 ## Out of scope
 
@@ -63,7 +63,8 @@ With `CALIBRE_SYNC_READS` off, a changed Calibre date writes nothing to
 
 ## Follow-ups
 
-_Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+- Land TASK-158 before `CALIBRE_SYNC_READS` goes on at the books cutover (1.26): from then a Calibre `#listened_date` on a book with no dated listen in the Ledger is cleared, and extract loads Calibre's reads as `text` only (schema review) → docs/tasks/TASK-158-read-date-changed-side-wins.md § Context
+- The reads-off test's "a changed Calibre date writes nothing to `read_events`" assertion holds trivially until TASK-158 adds the in-side; it becomes discriminating there (test audit) → docs/tasks/TASK-158-read-date-changed-side-wins.md § Context
 
 ## Plan
 
@@ -92,7 +93,7 @@ Approved by the owner, 2026-11-29 (with: approve every command the task needs; r
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 PASS | CI R1 PASS (every area, 6836f92) | Schema R1 APPROVE (1 minor → follow-up) | Spec R1 CHANGES (the Check's switch clause UNTESTED) → fixed (aa8d16a) | Verify R2 PASS | Spec R2 APPROVE | Schema not re-run (fix touched a test only) | Audit R1 PASS | UI n/a (`ui: false`; one unit-tested label in `src/lib`) | Claude PR review: no issues
 
 ## Blocked
 
@@ -100,7 +101,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 2 (spec), 1 (schema)
+- First-pass AC FAILs: 0 (1 UNTESTED clause: the Check's switch clause)
+- Plan revisions after approval: 1 (a label assertion in `test/calibre-page.test.tsx`)
