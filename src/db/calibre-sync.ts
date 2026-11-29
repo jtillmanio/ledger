@@ -33,9 +33,11 @@
  * and not stored: `books` has no column for it (owner, at 4.4's plan gate).
  *
  * Ledger → Calibre: for every Calibre book the Ledger has, whether it has a
- * read, the latest read's finish and precision, the status and the owned
- * formats (5.17); for each record sent, the writes where Calibre's `#read`,
- * `#date_read`, `#ledger_status` or `#owned` differs. A column the command says
+ * read, the latest read's finish and precision, the latest listen's (task
+ * 4.4c, D-184: the latest `audio` read, by the same order), the status and the
+ * owned formats (5.17); for each record sent, the writes where Calibre's
+ * `#read`, `#date_read`, `#listened_date`, `#ledger_status` or `#owned`
+ * differs. A column the command says
  * the library lacks is named and skipped. The same before and after the books
  * cutover (1.26): what is written into Calibre is the command's.
  *
@@ -55,8 +57,8 @@ import { normalizeLine } from "@/lib/bulk-parse";
 import { LedgerIndex, type CalibreMatch, type LedgerBook } from "@/lib/calibre-match";
 import { slug } from "@/lib/issue-slug";
 
-/** The Calibre columns the Ledger writes back (D-133). */
-export const CALIBRE_COLUMNS = ["#read", "#date_read", "#ledger_status", "#owned"] as const;
+/** The Calibre columns the Ledger writes back (D-133; `#listened_date`, task 4.4c, D-184). */
+export const CALIBRE_COLUMNS = ["#read", "#date_read", "#listened_date", "#ledger_status", "#owned"] as const;
 export type CalibreColumn = (typeof CALIBRE_COLUMNS)[number];
 /** New books looked up on Hardcover in one run, at about a second each; the rest wait for the backfill. */
 export const MAX_LOOKUPS = 20;
@@ -89,6 +91,9 @@ export type CalibreRecord = {
   read?: boolean | null;
   dateRead?: string | null;
   precision?: Precision | null;
+  /** Calibre's `#listened_date` (task 4.4c), read as `dateRead` is: an Eastern day, or a year, and its precision. */
+  dateListened?: string | null;
+  listenedPrecision?: Precision | null;
   ledgerStatus?: string | null;
   owned?: string[] | null;
 };
@@ -105,6 +110,8 @@ export type SyncPayload = {
 export type Holding = {
   calibreId: number; bookId: string;
   read: boolean; finishedOn: string | null; precision: Precision;
+  /** The latest listen's finish (task 4.4c): null, `none`, when the book has no dated listen. */
+  listenedOn: string | null; listenedPrecision: Precision;
   status: string | null;
   /** 5.17's formats (`audio`, `physical`), sorted; the ebook is the Calibre book itself. */
   owned: string[];
@@ -187,7 +194,7 @@ export function parseSyncPayload(raw: unknown): SyncPayload | { error: string } 
     sent.add(r.calibreId);
     if (typeof r.title !== "string") return { error: `${at}.title must be text` };
     if (!Array.isArray(r.authors) || !r.authors.every((a) => typeof a === "string")) return { error: `${at}.authors must be a list of names` };
-    for (const f of ["series", "subseries", "superseries", "isbn", "type", "dateRead", "ledgerStatus", "summary"]) {
+    for (const f of ["series", "subseries", "superseries", "isbn", "type", "dateRead", "dateListened", "ledgerStatus", "summary"]) {
       if (!optStr(r[f])) return { error: `${at}.${f} must be text or null` };
     }
     for (const f of ["seriesIndex", "subseriesIndex", "superseriesIndex", "words", "pages"]) {
@@ -197,11 +204,16 @@ export function parseSyncPayload(raw: unknown): SyncPayload | { error: string } 
       if (!optStrs(r[f])) return { error: `${at}.${f} must be a list of text` };
     }
     if (!(r.read === undefined || r.read === null || typeof r.read === "boolean")) return { error: `${at}.read must be true, false or null` };
-    if (!(r.precision === undefined || r.precision === null || (PRECISIONS as readonly unknown[]).includes(r.precision))) {
-      return { error: `${at}.precision must be exact, approximate or none` };
+    for (const f of ["precision", "listenedPrecision"]) {
+      if (!(r[f] === undefined || r[f] === null || (PRECISIONS as readonly unknown[]).includes(r[f]))) {
+        return { error: `${at}.${f} must be exact, approximate or none` };
+      }
     }
-    if (typeof r.dateRead === "string" && r.dateRead !== "" && !isCalendarDate(r.dateRead)) {
-      return { error: `${at}.dateRead must be a real date, YYYY-MM-DD, or a year, YYYY` };
+    for (const f of ["dateRead", "dateListened"]) {
+      const v = r[f];
+      if (typeof v === "string" && v !== "" && !isCalendarDate(v)) {
+        return { error: `${at}.${f} must be a real date, YYYY-MM-DD, or a year, YYYY` };
+      }
     }
   }
   return { records: records as CalibreRecord[], calibreIds, missingColumns: missingColumns as CalibreColumn[] };
@@ -404,9 +416,12 @@ const summaryOf = (s: string | null | undefined) => (s && s.trim() ? s.trim() : 
 /** A summary as the log shows it: its length, never its text (the first run would log a library's worth). */
 const summaryLog = (s: string | null) => (s ? `${s.split(/\s+/).filter(Boolean).length} words` : null);
 
+/** A Calibre date as the Ledger stores its day: a year alone is its July 1st (data model 2.17); none is null. */
+const calibreDay = (shown: string | null | undefined) => (shown ? (shown.length === 4 ? `${shown}-07-01` : shown) : null);
+
 /** Calibre's read as the Ledger stores one: a year alone is its July 1st, `approximate` (data model 2.17). */
 function calibreRead(rec: CalibreRecord): { read: boolean; finishedOn: string | null; precision: Precision } {
-  const day = rec.dateRead ? (rec.dateRead.length === 4 ? `${rec.dateRead}-07-01` : rec.dateRead) : null;
+  const day = calibreDay(rec.dateRead);
   const precision: Precision = day ? (rec.dateRead!.length === 4 ? "approximate" : rec.precision === "approximate" ? "approximate" : "exact") : "none";
   return { read: rec.read === true || day !== null, finishedOn: day, precision };
 }
@@ -611,7 +626,6 @@ export async function syncCalibre(userId: string, payload: SyncPayload, opts: Sy
       const h = byCalibre.get(rec.calibreId);
       const plan = plans.get(rec);
       if (!h || !plan || plan.kind === "skip" || plan.kind === "wait") continue;
-      const theirs = calibreRead(rec);
       const title = titles.get(h.bookId) ?? normalizeLine(rec.title);
       const out = (column: CalibreColumn, from: unknown, to: unknown) => {
         if (report.skippedColumns.includes(column) || same(from, to)) return;
@@ -620,8 +634,14 @@ export async function syncCalibre(userId: string, payload: SyncPayload, opts: Sy
       out("#read", rec.read ?? false, h.read);
       // A date Calibre shows as a year alone is in step with any Ledger finish in that year: the
       // command writes the Ledger's day, and the next run reads it back as the year (task 4.4b).
-      const yearOnly = rec.dateRead?.length === 4 && h.finishedOn?.startsWith(rec.dateRead);
-      out("#date_read", theirs.finishedOn, yearOnly ? theirs.finishedOn : h.finishedOn);
+      // `#listened_date` (task 4.4c) is compared the same way, against the latest listen.
+      const dateOut = (column: CalibreColumn, shown: string | null | undefined, ledger: string | null) => {
+        const calibre = calibreDay(shown);
+        const yearOnly = shown?.length === 4 && ledger?.startsWith(shown);
+        out(column, calibre, yearOnly ? calibre : ledger);
+      };
+      dateOut("#date_read", rec.dateRead, h.finishedOn);
+      dateOut("#listened_date", rec.dateListened, h.listenedOn);
       out("#ledger_status", rec.ledgerStatus ?? null, h.status);
       out("#owned", [...(rec.owned ?? [])].sort(), h.owned);
     }
@@ -637,9 +657,11 @@ async function holdingsFor(tx: Tx, userId: string, calibreIds: number[]): Promis
   const rows = await tx.execute<{
     book_id: string; calibre_id: number; status: string | null;
     lr_on: string | null; lr_p: string | null; has_lr: boolean; bs_on: string | null; bs_p: string | null; owned: string[];
+    ll_on: string | null; ll_p: string | null;
   }>(sql`
     SELECT b.id AS book_id, b.calibre_id, bs.status,
            lr.finished_on::text AS lr_on, lr.finished_on_precision AS lr_p, lr.id IS NOT NULL AS has_lr,
+           ll.finished_on::text AS ll_on, ll.finished_on_precision AS ll_p,
            bs.finished_on::text AS bs_on, bs.finished_on_precision AS bs_p,
            coalesce((SELECT array_agg(o.format ORDER BY o.format) FROM owned_copies o WHERE o.book_id = b.id), '{}') AS owned
     FROM books b
@@ -650,6 +672,12 @@ async function holdingsFor(tx: Tx, userId: string, calibreIds: number[]): Promis
       WHERE r.book_id = b.id AND r.user_id = ${userId}
       ORDER BY r.finished_on DESC NULLS LAST, r.id DESC LIMIT 1
     ) lr ON true
+    -- The latest listen, in the same order (task 4.4c): an undated one only when no listen has a date.
+    LEFT JOIN LATERAL (
+      SELECT r.finished_on, r.finished_on_precision FROM read_events r
+      WHERE r.book_id = b.id AND r.user_id = ${userId} AND r.format = 'audio'
+      ORDER BY r.finished_on DESC NULLS LAST, r.id DESC LIMIT 1
+    ) ll ON true
     WHERE b.deleted_at IS NULL
       AND b.calibre_id IN (SELECT jsonb_array_elements_text(${JSON.stringify(calibreIds)}::jsonb)::int)
     ORDER BY b.calibre_id`);
@@ -659,6 +687,7 @@ async function holdingsFor(tx: Tx, userId: string, calibreIds: number[]): Promis
     const precision = (r.has_lr ? r.lr_p : read ? r.bs_p : "none") as Precision;
     return {
       calibreId: r.calibre_id, bookId: r.book_id, read, finishedOn, precision: finishedOn ? precision : "none",
+      listenedOn: r.ll_on, listenedPrecision: (r.ll_on ? r.ll_p : "none") as Precision,
       status: r.status, owned: r.owned,
     };
   });

@@ -24,7 +24,20 @@ from test_calibre import book, build_library  # noqa: E402
 
 COLUMNS = {"words": "#words", "date": "#date_read", "read": "#read", "type": "#type",
            "superseries": "#superseries", "subseries": "#subseries", "pages": "#pages", "genre": "#genre"}
-LOOKUPS = {"#read": "#read", "#date_read": "#date_read", "#ledger_status": "#ledger_status", "#owned": "#owned"}
+LOOKUPS = {"#read": "#read", "#date_read": "#date_read", "#listened_date": "#listened_date",
+           "#ledger_status": "#ledger_status", "#owned": "#owned"}
+
+
+def add_date_column(path: Path, label: str, n: int, values: dict[int, str], date_format: str = "dd MMM yyyy") -> None:
+    """A datetime column, as Calibre makes #date_read and #listened_date: one UTC row per book."""
+    db = sqlite3.connect(path)
+    db.execute("INSERT INTO custom_columns (id, label, name, datatype, is_multiple, normalized, display) "
+               "VALUES (?, ?, ?, 'datetime', 0, 0, ?)", (n, label, label, json.dumps({"date_format": date_format})))
+    db.execute(f"CREATE TABLE custom_column_{n} (id INTEGER PRIMARY KEY, book INTEGER, value)")
+    for bid, v in values.items():
+        db.execute(f"INSERT INTO custom_column_{n} (book, value) VALUES (?, ?)", (bid, v))
+    db.commit()
+    db.close()
 
 
 def add_text_column(path: Path, label: str, n: int, multiple: bool, values: dict[int, list[str]]) -> None:
@@ -57,6 +70,7 @@ class Library(unittest.TestCase):
     def test_reads_only_a_copy_never_the_librarys_own_file(self):
         add_text_column(self.db, "ledger_status", 30, False, {1: ["read"]})
         add_text_column(self.db, "owned", 31, True, {1: ["physical", "audio"]})
+        add_date_column(self.db, "listened_date", 7, {1: "2025-10-04T16:00:00+00:00"})
         opened = []
         real = sqlite3.connect
 
@@ -77,7 +91,7 @@ class Library(unittest.TestCase):
 
     def test_records_are_what_the_app_takes(self):
         records, missing = cs.read_library(self.db, COLUMNS, LOOKUPS)
-        self.assertEqual(missing, ["#ledger_status", "#owned"])
+        self.assertEqual(missing, ["#listened_date", "#ledger_status", "#owned"])
         piranesi, gideon = records
         self.assertEqual(piranesi, {
             "calibreId": 1, "title": "Piranesi", "authors": ["Susanna Clarke"],
@@ -85,6 +99,8 @@ class Library(unittest.TestCase):
             "superseries": None, "superseriesIndex": None, "genres": [], "tags": [], "isbn": "9781635575637",
             "words": 85000, "pages": None, "type": "Book", "read": True, "dateRead": "2024-08-15",
             "precision": "exact", "ledgerStatus": None, "owned": [],
+            # Task 4.4c: the library has no #listened_date, so nothing to send.
+            "dateListened": None, "listenedPrecision": None,
             # Task 3.5 (TASK-078): Calibre's comments (`<p>About Piranesi</p>`) as plain text.
             "summary": "About Piranesi",
         })
@@ -102,6 +118,30 @@ class Library(unittest.TestCase):
         args = self.write([{"calibreId": 1, "title": "Piranesi", "column": "#date_read", "to": "2024-06-01"}], lookups)
         self.assertIn("#read_date:2024-06-01T12:00:00-04:00", args[0])
 
+    def test_the_listened_column_is_read_and_sent(self):
+        # Task 4.4c: Calibre's #listened_date, its Eastern day, as #date_read is read.
+        add_date_column(self.db, "listened_date", 7, {1: "2025-10-04T16:00:00+00:00"})
+        records, missing = cs.read_library(self.db, COLUMNS, LOOKUPS)
+        self.assertNotIn("#listened_date", missing)
+        piranesi, gideon = records
+        self.assertEqual((piranesi["dateListened"], piranesi["listenedPrecision"]), ("2025-10-04", "exact"))
+        self.assertEqual((gideon["dateListened"], gideon["listenedPrecision"]), (None, None))
+
+    def test_a_year_only_listened_column_is_its_year(self):
+        add_date_column(self.db, "listened_date", 7, {1: "2025-10-04T16:00:00+00:00"}, date_format="yyyy")
+        records, _ = cs.read_library(self.db, COLUMNS, LOOKUPS)
+        self.assertEqual((records[0]["dateListened"], records[0]["listenedPrecision"]), ("2025", "approximate"))
+
+    def test_a_renamed_listened_column_is_read_and_named_for_the_write(self):
+        # AC-3: --listened-column '#my_listen'.
+        add_date_column(self.db, "my_listen", 7, {1: "2025-10-04T16:00:00+00:00"})
+        lookups = {**LOOKUPS, "#listened_date": "#my_listen"}
+        records, missing = cs.read_library(self.db, COLUMNS, lookups)
+        self.assertEqual(records[0]["dateListened"], "2025-10-04")
+        self.assertNotIn("#listened_date", missing)
+        args = self.write([{"calibreId": 1, "title": "Piranesi", "column": "#listened_date", "to": "2024-06-01"}], lookups)
+        self.assertEqual(args[0][-2:], ["--field", "#my_listen:2024-06-01T12:00:00-04:00"])
+
     def write(self, out, lookups=LOOKUPS):
         with mock.patch("subprocess.run") as run:
             run.return_value = mock.Mock(returncode=0, stdout="", stderr="")
@@ -117,6 +157,12 @@ class Values(unittest.TestCase):
         # An approximate year is its July 1st, written as that day.
         self.assertEqual(cs.field_value("#date_read", "2019-07-01"), "2019-07-01T12:00:00-04:00")
         self.assertEqual(cs.field_value("#date_read", None), "")
+
+    def test_a_listen_is_written_as_a_read_is(self):
+        # Task 4.4c: #listened_date takes #date_read's form; no dated listen clears it.
+        self.assertEqual(cs.field_value("#listened_date", "2026-05-02"), "2026-05-02T12:00:00-04:00")
+        self.assertEqual(cs.field_value("#listened_date", "2026-01-15"), "2026-01-15T12:00:00-05:00")
+        self.assertEqual(cs.field_value("#listened_date", None), "")
 
     def test_read_status_and_owned(self):
         self.assertEqual(cs.field_value("#read", True), "true")
@@ -137,6 +183,27 @@ class Values(unittest.TestCase):
             ["calibredb", "set_metadata", "--library-path", "L", "4", "--field", "#read:true", "--field", "#owned:physical"],
             ["calibredb", "set_metadata", "--library-path", "L", "1", "--field", "#ledger_status:to_read"],
         ])
+
+
+class Columns(unittest.TestCase):
+    """Task 4.4c: #listened_date beside the others, held with the reads, and its flag."""
+
+    def test_listened_date_is_a_write_back_column_and_a_read(self):
+        self.assertIn("#listened_date", cs.COLUMNS)
+        self.assertIn("#listened_date", cs.READ_COLUMNS)
+
+    def test_held_until_the_books_cutover_with_the_other_reads(self):
+        # AC-2: CALIBRE_SYNC_READS off holds it, as #date_read; a column the library lacks is skipped, not held.
+        self.assertEqual(cs.held([], reads=False), ["#read", "#date_read", "#listened_date"])
+        self.assertEqual(cs.held(["#listened_date"], reads=False), ["#read", "#date_read"])
+        self.assertEqual(cs.held([], reads=True), [])
+
+    def test_the_listened_column_flag(self):
+        # AC-3: the default is #listened_date; --listened-column names another.
+        with mock.patch.object(cs, "run", return_value=0) as run:
+            cs.main([])
+            cs.main(["--listened-column", "#my_listen"])
+        self.assertEqual([c.args[0].listened_column for c in run.call_args_list], ["#listened_date", "#my_listen"])
 
 
 class Writer(unittest.TestCase):

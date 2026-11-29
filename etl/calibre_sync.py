@@ -17,11 +17,13 @@ Scheduler; scripts/calibre-sync-schedule.ps1):
 3. Writes what differs into Calibre with `calibredb set_metadata`: through
    Calibre's content server while it answers on CALIBRE_SERVER_URL (the Calibre
    window is open), otherwise against the library folder. `#read`, the
-   date-read column (`--date-column`), `#ledger_status` and `#owned` (5.17's
-   formats). A column the library lacks is named and skipped. Until the books
-   cutover (1.26) the Ledger's reads are not written (`CALIBRE_SYNC_READS`
-   off): extract still loads Calibre's reads (D-87), and a read the Ledger
-   lacks would clear Calibre's.
+   date-read column (`--date-column`), the date-listened column
+   (`--listened-column`, default `#listened_date`: the latest listen's finish,
+   task 4.4c, D-184), `#ledger_status` and `#owned` (5.17's formats). A column
+   the library lacks is named and skipped. Until the books cutover (1.26) the
+   Ledger's reads, the listen's date with them, are not written
+   (`CALIBRE_SYNC_READS` off): extract still loads Calibre's reads (D-87), and
+   a read the Ledger lacks would clear Calibre's.
 4. Asks the app to backfill Hardcover for books with no Hardcover id, giving it
    Calibre's ISBNs (task 4.2, `POST /api/books/backfill`); its answer is
    printed, not part of the sync's log.
@@ -61,8 +63,9 @@ import calibre as cal  # noqa: E402
 import enrich_books as eb  # noqa: E402
 
 # The app's names for the write-back columns (src/db/calibre-sync.ts CALIBRE_COLUMNS).
-COLUMNS = ("#read", "#date_read", "#ledger_status", "#owned")
-READ_COLUMNS = ("#read", "#date_read")
+COLUMNS = ("#read", "#date_read", "#listened_date", "#ledger_status", "#owned")
+READ_COLUMNS = ("#read", "#date_read", "#listened_date")
+DATE_COLUMNS = ("#date_read", "#listened_date")
 DEFAULT_URL = "http://localhost:3000"
 DEFAULT_SERVER = "http://localhost:8080"
 WINDOWS_CALIBREDB = r"C:\Program Files\Calibre2\calibredb.exe"
@@ -91,8 +94,25 @@ def read_library(source: Path, columns: dict[str, str], lookups: dict[str, str])
             if "#ledger_status" not in missing else {}
         owned = (cal.custom_column(db, lookups["#owned"], required=False) or ({}, {}))[0] \
             if "#owned" not in missing else {}
-        return [record(r, status.get(r["calibre_id"]), owned.get(r["calibre_id"])) for r in rows], missing
+        # The date-listened column (task 4.4c), read as calibre.py reads the date read.
+        listened, display = (cal.custom_column(db, lookups["#listened_date"], required=False) or ({}, {})) \
+            if "#listened_date" not in missing else ({}, {})
+        heard = {bid: cal.read_date(v, display.get("date_format") or "") for bid, v in listened.items()}
+        return [{**record(r, status.get(r["calibre_id"]), owned.get(r["calibre_id"])),
+                 **listen_fields(heard.get(r["calibre_id"]))} for r in rows], missing
     return cal.with_copy(source, read)
+
+
+def listen_fields(read: tuple[str, str] | None) -> dict:
+    """Calibre's `#listened_date` as the app's record takes it: the day (or year) and precision, or none."""
+    day, precision = read or ("", "none")
+    return {"dateListened": day or None, "listenedPrecision": precision if day else None}
+
+
+def held(missing: list[str], reads: bool) -> list[str]:
+    """The read columns the run holds back until the books cutover: none once
+    CALIBRE_SYNC_READS is on; a column the library lacks is skipped, not held."""
+    return [] if reads else [c for c in READ_COLUMNS if c not in missing]
 
 
 def number(v) -> float | None:
@@ -217,10 +237,11 @@ def field_value(column: str, value) -> str:
     """A value as `calibredb set_metadata --field` takes it; empty clears."""
     if column == "#read":
         return "true" if value else "false"
-    if column == "#date_read":
+    if column in DATE_COLUMNS:
         if not value:
             return ""
         # The stored day at noon Eastern: Calibre keeps UTC, and calibre.py reads the Eastern day back (D-67).
+        # A listen's date the same (task 4.4c).
         return datetime.combine(date.fromisoformat(value), dtime(12), cal.EASTERN).isoformat()
     if column == "#owned":
         return ",".join(value or [])
@@ -333,7 +354,7 @@ def run(args) -> int:
         print(f"calibre:sync: {source} not found", file=sys.stderr)
         return 1
     reads = conf["reads"]
-    lookups = {"#read": args.read_column, "#date_read": args.date_column,
+    lookups = {"#read": args.read_column, "#date_read": args.date_column, "#listened_date": args.listened_column,
                "#ledger_status": args.status_column, "#owned": args.owned_column}
     columns = {"words": args.words_column, "date": args.date_column, "read": args.read_column,
                "type": args.type_column, "superseries": args.superseries_column,
@@ -345,13 +366,11 @@ def run(args) -> int:
     print(f"  read {len(records)} books")
     for c in missing:
         print(f"  the library has no column {lookups[c]}: skipped (create it in Calibre to have it written)")
-    skipped = list(missing)
-    if not reads:
-        held = [c for c in READ_COLUMNS if c not in skipped]
-        if held:
-            print(f"  {', '.join(lookups[c] for c in held)}: not written until the books cutover "
-                  "(CALIBRE_SYNC_READS=true at 1.26)")
-        skipped += held
+    held_back = held(missing, reads)
+    if held_back:
+        print(f"  {', '.join(lookups[c] for c in held_back)}: not written until the books cutover "
+              "(CALIBRE_SYNC_READS=true at 1.26)")
+    skipped = list(missing) + held_back
 
     app = App(conf["url"], env.get("APP_PASSCODE", ""))
     try:
@@ -401,6 +420,8 @@ def main(argv=None) -> int:
     ap.add_argument("--env", default=".env", help="the settings file (default .env)")
     ap.add_argument("--words-column", default="#words")
     ap.add_argument("--date-column", default="#date_read", help="the date-read column, read and written")
+    ap.add_argument("--listened-column", default="#listened_date",
+                    help="the date-listened column (the latest listen's finish), read and written (task 4.4c)")
     ap.add_argument("--read-column", default="#read", help="the read flag, read and written")
     ap.add_argument("--status-column", default="#ledger_status", help="the Ledger's status, written")
     ap.add_argument("--owned-column", default="#owned", help="the owned formats, written")

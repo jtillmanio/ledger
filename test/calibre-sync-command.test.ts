@@ -108,9 +108,10 @@ type Fixture = {
   /** Calibre's comments (HTML) and tags: the book's summary and subjects (task 3.5, TASK-078). */
   comments?: string; tags?: string[];
 };
-type Columns = { status?: boolean; owned?: boolean };
+/** `listened`: false leaves the date-listened column out; a string is its lookup name (default `listened_date`, task 4.4c). */
+type Columns = { status?: boolean; owned?: boolean; listened?: boolean | string };
 
-const COL = { words: 3, read: 1, read_date: 6, ledger_status: 30, owned: 31 };
+const COL = { words: 3, read: 1, read_date: 6, listened_date: 7, ledger_status: 30, owned: 31 };
 
 function buildLibrary(folder: string, books: Fixture[], cols: Columns = {}) {
   mkdirSync(folder, { recursive: true });
@@ -144,6 +145,9 @@ function buildLibrary(folder: string, books: Fixture[], cols: Columns = {}) {
   column("words", COL.words, "int");
   column("read", COL.read, "bool");
   column("read_date", COL.read_date, "datetime", false, false, { date_format: "dd MMM yyyy" });
+  if (cols.listened !== false) {
+    column(typeof cols.listened === "string" ? cols.listened : "listened_date", COL.listened_date, "datetime", false, false, { date_format: "dd MMM yyyy" });
+  }
   if (cols.status !== false) column("ledger_status", COL.ledger_status, "text", true);
   if (cols.owned !== false) column("owned", COL.owned, "text", true, true);
   const linkText = (n: number, book: number, value: string) => {
@@ -193,6 +197,17 @@ function calibreHas(id: number, cols: Columns = {}) {
   }
 }
 
+/** The Eastern day the fixture's date-listened column holds for a book (task 4.4c), or null. */
+function listenedHas(id: number): string | null {
+  const db = new DatabaseSync(join(library, "metadata.db"), { readOnly: true });
+  try {
+    const row = db.prepare(`SELECT value FROM custom_column_${COL.listened_date} WHERE book = ?`).get(id) as { value: string } | undefined;
+    return row ? new Date(row.value.replace(" ", "T")).toLocaleDateString("en-CA", { timeZone: "America/New_York" }) : null;
+  } finally {
+    db.close();
+  }
+}
+
 const libraryHash = () => createHash("sha256").update(readFileSync(join(library, "metadata.db"))).digest("hex");
 const calibredbCalls = (): string[][] => (existsSync(calls) ? readFileSync(calls, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l)) : []);
 
@@ -202,11 +217,11 @@ const calibredbCalls = (): string[][] => (existsSync(calls) ? readFileSync(calls
 
 type Run = { code: number | null; stdout: string; stderr: string };
 
-function runSync(env: Record<string, string> = {}): Promise<Run> {
+function runSync(env: Record<string, string> = {}, args: string[] = []): Promise<Run> {
   const empty = join(tmp, "empty.env"); // never the repo's .env, which names the owner's library
   writeFileSync(empty, "");
   return new Promise((ok, fail) => {
-    const p = spawn(PYTHON, ["etl/calibre_sync.py", "--env", empty, "--date-column", "#read_date"], {
+    const p = spawn(PYTHON, ["etl/calibre_sync.py", "--env", empty, "--date-column", "#read_date", ...args], {
       env: {
         PATH: process.env.PATH ?? "", SYSTEMROOT: process.env.SYSTEMROOT ?? "", PYTHONIOENCODING: "utf-8",
         CALIBRE_LIBRARY: library, APP_PASSCODE: PASSCODE, CALIBRE_SYNC_URL: appUrl,
@@ -374,6 +389,7 @@ describe("npm run calibre:sync over a fixture library and the TEST database (4.4
   it.each([
     ["#owned", { owned: false }],
     ["#ledger_status", { status: false }],
+    ["#listened_date", { listened: false }], // task 4.4c, AC-1
   ] as const)("a library without %s: named and skipped, the other columns written, exit 0", async (column, cols) => {
     buildLibrary(library, FOUR, cols);
     const r = await runSync();
@@ -400,15 +416,53 @@ describe("npm run calibre:sync over a fixture library and the TEST database (4.4
     expect(calibreHas(4).owned).toEqual(["physical"]);
   }, 60_000);
 
-  it("holds the Ledger's reads back until the books cutover (CALIBRE_SYNC_READS off)", async () => {
+  it("holds the Ledger's reads back until the books cutover (CALIBRE_SYNC_READS off), #listened_date with them (4.4c AC-2)", async () => {
+    await sql`INSERT INTO read_events (user_id, book_id, finished_on, finished_on_precision, format)
+      VALUES (${OWNER}, 'gideon-the-ninth', '2026-05-02', 'exact', 'audio')`;
     buildLibrary(library, FOUR);
     const r = await runSync({ CALIBRE_SYNC_READS: "" });
     expect(r.code).toBe(0);
-    expect(r.stdout).toContain("#read, #read_date: not written until the books cutover");
+    expect(r.stdout).toContain("#read, #read_date, #listened_date: not written until the books cutover");
     expect(calibreHas(3).dateRead).toBe("2024-08-15");
     expect(calibreHas(4)).toEqual({ read: null, dateRead: null, status: "read", owned: ["physical"] });
+    expect(listenedHas(4)).toBeNull();
+    expect(calibredbCalls().flat().some((a) => a.startsWith("#listened_date:"))).toBe(false);
     const [log] = await logRows();
-    expect(log.report.skippedColumns).toEqual(["#read", "#date_read"]);
+    expect(log.report.skippedColumns).toEqual(["#read", "#date_read", "#listened_date"]);
+  }, 60_000);
+
+  it("writes the latest listen's finish into #listened_date, and a second run changes nothing (4.4c AC-1)", async () => {
+    // Gideon: a text read 2023-10-10 (seedLedger) and a listen 2026-05-02. Ancillary Justice: none.
+    await sql`INSERT INTO read_events (user_id, book_id, finished_on, finished_on_precision, format)
+      VALUES (${OWNER}, 'gideon-the-ninth', '2026-05-02', 'exact', 'audio')`;
+    buildLibrary(library, FOUR);
+    const first = await runSync();
+    expect(first.stderr).not.toMatch(/Traceback/);
+    expect(first.code).toBe(0);
+    expect(first.stdout).not.toContain("no column #listened_date");
+    expect(calibreHas(4).dateRead).toBe("2026-05-02");
+    expect(listenedHas(4)).toBe("2026-05-02");
+    expect([1, 2, 3].map(listenedHas)).toEqual([null, null, null]);
+    expect(first.stdout).toMatch(/out {2}Gideon the Ninth: #listened_date \(none\) -> 2026-05-02/);
+    const hash = libraryHash();
+    const second = await runSync();
+    expect(second.code).toBe(0);
+    expect(second.stdout).toMatch(/nothing changed/);
+    expect(libraryHash()).toBe(hash);
+  }, 120_000);
+
+  it("--listened-column names the library's own date-listened column (4.4c AC-3)", async () => {
+    await sql`INSERT INTO read_events (user_id, book_id, finished_on, finished_on_precision, format)
+      VALUES (${OWNER}, 'gideon-the-ninth', '2026-05-02', 'exact', 'audio')`;
+    buildLibrary(library, FOUR, { listened: "my_listen" });
+    const r = await runSync({}, ["--listened-column", "#my_listen"]);
+    expect(r.stderr).not.toMatch(/Traceback/);
+    expect(r.code).toBe(0);
+    expect(r.stdout).not.toContain("no column #my_listen");
+    expect(listenedHas(4)).toBe("2026-05-02");
+    expect(calibredbCalls().flat().filter((a) => /^#(my_listen|listened_date):/.test(a))).toEqual(["#my_listen:2026-05-02T12:00:00-04:00"]);
+    const [log] = await logRows();
+    expect(log.report.skippedColumns).toEqual([]);
   }, 60_000);
 
   it.each([

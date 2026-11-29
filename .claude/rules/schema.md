@@ -110,11 +110,15 @@ Release, test isolation) and the Hard rules a reviewer checks.
   library folder): `#read`, the date-read column (the latest read's finish,
   its day at noon Eastern; a `none` finish clears it; a date Calibre shows as
   a year alone is in step with any Ledger finish in that year, and a day or a
-  month-and-year value compares by day, task 4.4b), `#ledger_status` and
-  `#owned` (5.17's formats). Never the start date, never `metadata.db`
+  month-and-year value compares by day, task 4.4b), the date-listened column
+  (`#listened_date`, `--listened-column`; the latest `audio` read's finish,
+  written as the date read is, cleared when the book has no dated listen; task
+  4.4c, D-184), `#ledger_status` and `#owned` (5.17's formats). Never the
+  start date, never `metadata.db`
   directly, never a database: it talks only to the app's URL. A column the
-  library lacks is named and skipped. Until the books cutover (1.26) the reads
-  are not written (`CALIBRE_SYNC_READS`), since extract still loads Calibre's.
+  library lacks is named and skipped. Until the books cutover (1.26) the reads,
+  the listen's date with them, are not written (`CALIBRE_SYNC_READS`), since
+  extract still loads Calibre's.
   Calibre is its only source: no `hand` rows. A changed book is rewritten in
   place, a removed one goes, a new one is appended, a run over an unchanged
   library changes no byte, and each run prints what changed since the last. A
