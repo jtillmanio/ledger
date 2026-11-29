@@ -1,7 +1,7 @@
 ---
 id: TASK-160
 title: 5.7b Coming out lets a book go (2 of 2) — Calibre having it makes it Unlisted
-status: In progress
+status: Review
 depends_on: []
 size: S
 model: opus
@@ -27,7 +27,7 @@ When the Calibre sync finds a book the owner was waiting for, the book becomes U
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves the sync's clauses, TASK-159 *Remove*):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves the sync's clauses, TASK-159 *Remove*):
 with the test database: *Remove* on a Coming out row sets the book's
 `deleted_at`, the row leaves the list and the dashboard line's counts drop
 by one, and Undo brings both back. A sync whose payload matches a wanted
@@ -35,9 +35,9 @@ book writes its `book_status` as `unlisted`, lists it under *in*, and the
 book is gone from Coming out and listed under the Library's *Unlisted*; a
 matched book already To read keeps its status. At 360px *Remove* resolves
 to no `--danger` colour, and axe passes.
-- [ ] AC-2: Given a matched book with no status row that Calibre marks read, the result is what today's sync does with a read on a matched book (no `unlisted` row is written over it).
-- [ ] AC-3: Given the same sync run twice, the second writes nothing for that book and lists nothing under *in*.
-- [ ] AC-4: `.claude/rules/schema.md` names the sync's match among what writes `unlisted`.
+- [x] AC-2: Given a matched book with no status row that Calibre marks read, the result is what today's sync does with a read on a matched book (no `unlisted` row is written over it).
+- [x] AC-3: Given the same sync run twice, the second writes nothing for that book and lists nothing under *in*.
+- [x] AC-4: `.claude/rules/schema.md` names the sync's match among what writes `unlisted`.
 
 ## Out of scope
 
@@ -60,6 +60,8 @@ to no `--danger` colour, and axe passes.
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
 - D-86 lists what writes `unlisted` through its *Amended by* notes (D-152, D-166); the sync's match joins them: *(Amended by D-185: the sync's match also writes `unlisted`, for a matched book with no status that Calibre doesn't mark read.)* → docs/review/decisions.md § D-86 (approved at plan)
+- AC-2's consequence (schema review R1): a wanted book Calibre already marks read gets no status and no read, so it stays on Coming out, and once `CALIBRE_SYNC_READS` is on the run writes `#read` false over Calibre's read. Whether such a read comes in is 4.4c's question (D-184) → docs/tasks/TASK-158-read-date-changed-side-wins.md § Context
+- A *Remove* (TASK-159) committing between the sync's read of the Ledger and its status insert could leave an `unlisted` row on a soft-deleted book (schema review R1) → not tracked: the window is the sync's one transaction, the existing `books` update in the same loop has the same gap, and every reader filters `deleted_at IS NULL`
 
 ## Plan
 
@@ -84,13 +86,15 @@ Approved by the owner 2026-11-29.
 
 _Filled by /implement-task. One line per round._
 
+- Verify R1 PASS | CI R1 PASS (b3c5e06) | Spec R1 APPROVE | Schema R1 APPROVE (4 minor: per-book insert → batched status read; schema.md wrap → fixed; soft-delete race, AC-2 consequence → follow-ups) | Verify R2 PASS | CI R2 PASS (8ad0370) | Spec R2 APPROVE | Schema R2 APPROVE | Audit R1 PASS (AC-1, AC-3 discriminating; AC-2 a guard, fails without the read check) | UI n/a (`ui: false`)
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 2 (round 2 for the schema review's batching fix)
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0 (step 2's batched read was a review fix inside the planned file)
