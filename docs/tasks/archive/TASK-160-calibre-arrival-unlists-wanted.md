@@ -1,7 +1,7 @@
 ---
 id: TASK-160
 title: 5.7b Coming out lets a book go (2 of 2) — Calibre having it makes it Unlisted
-status: Review
+status: Done
 depends_on: []
 size: S
 model: opus
