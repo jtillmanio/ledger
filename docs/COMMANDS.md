@@ -114,10 +114,12 @@ npm run calibre             # etl/calibre.py (task 1.18): the Calibre library (C
 npm run calibre:sync        # etl/calibre_sync.py (task 4.4, D-133): the sync, both ways. Reads a temp copy of
                             # metadata.db (CALIBRE_LIBRARY), signs in to the app in CALIBRE_SYNC_URL with
                             # APP_PASSCODE, sends every Calibre book to POST /api/calibre/sync (the app applies
-                            # what changed and logs the run), then writes back #read, #read_date, #ledger_status
-                            # and #owned with calibredb (CALIBREDB): through the content server while
+                            # what changed and logs the run), then writes back #read, #read_date,
+                            # #listened_date (the latest listen's finish, 4.4c; `-- --listened-column <name>`),
+                            # #ledger_status and #owned with calibredb (CALIBREDB): through the content server while
                             # CALIBRE_SERVER_URL answers, else in the library folder. A missing column is named
-                            # and skipped; the reads wait for CALIBRE_SYNC_READS=true (the books cutover, 1.26).
+                            # and skipped; the reads, the listen's date with them, wait for CALIBRE_SYNC_READS=true
+                            # (the books cutover, 1.26).
                             # Then asks the app's Hardcover backfill (4.2) with Calibre's ISBNs. Exits non-zero,
                             # writing nothing to Calibre, when the app is down or refuses the passcode.
                             # `-- --env <file>` for other settings, `-- --no-backfill`. Talks only to the app's

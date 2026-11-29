@@ -51,7 +51,7 @@ export const WAITING_WORDS: Record<string, string> = {
 export const SKIPPED_COLUMNS_LABEL = "Skipped columns (missing, or held until the books cutover)";
 
 const COLUMN_LABELS: Record<string, string> = {
-  "#read": "Read", "#date_read": "Date read", "#ledger_status": "Ledger status", "#owned": "Owned",
+  "#read": "Read", "#date_read": "Date read", "#listened_date": "Date listened", "#ledger_status": "Ledger status", "#owned": "Owned",
 };
 
 /** A Calibre column as a person says it. */

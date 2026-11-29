@@ -91,6 +91,10 @@ function written(records: CalibreRecord[], result: SyncResult): CalibreRecord[] 
         next.dateRead = w.to as string | null;
         next.precision = result.holdings.find((h) => h.calibreId === r.calibreId)!.precision;
       }
+      if (w.column === "#listened_date") {
+        next.dateListened = w.to as string | null;
+        next.listenedPrecision = result.holdings.find((h) => h.calibreId === r.calibreId)!.listenedPrecision;
+      }
       if (w.column === "#ledger_status") next.ledgerStatus = w.to as string;
       if (w.column === "#owned") next.owned = w.to as string[];
     }
@@ -157,7 +161,8 @@ describe("the Check's Ledger side (AC-1)", () => {
 
     // The four values for the book read in the Ledger.
     expect(result.holdings.find((h) => h.calibreId === 4)).toEqual({
-      calibreId: 4, bookId: "warbreaker", read: true, finishedOn: "2022-05-01", precision: "exact", status: "read", owned: ["physical"],
+      calibreId: 4, bookId: "warbreaker", read: true, finishedOn: "2022-05-01", precision: "exact",
+      listenedOn: null, listenedPrecision: "none", status: "read", owned: ["physical"],
     });
     expect(result.report.out.filter((o) => o.calibreId === 4).map((o) => [o.column, o.from, o.to])).toEqual([
       ["#read", false, true], ["#date_read", null, "2022-05-01"], ["#ledger_status", null, "read"], ["#owned", [], ["physical"]],
@@ -649,5 +654,98 @@ describe("a wanted book Calibre has (task 5.7b, D-185)", () => {
     expect(await snapshot()).toEqual(before);
     expect(second.report.in).toEqual([]);
     expect(await sql`SELECT status FROM book_status WHERE book_id = 'strength-of-the-few'`).toEqual([{ status: "unlisted" }]);
+  });
+});
+
+describe("#listened_date: the latest listen's finish goes out (task 4.4c, D-184)", () => {
+  // `missingColumns` is empty unless a test says otherwise: no column held, as once CALIBRE_SYNC_READS
+  // is on (the command holds it before then; test/calibre-sync-command.test.ts proves that side).
+  const heard: CalibreRecord = { calibreId: 40, title: "Piranesi", authors: ["Susanna Clarke"], read: true, ledgerStatus: "read" };
+  const seen: CalibreRecord = { calibreId: 41, title: "Jonathan Strange", authors: ["Susanna Clarke"], read: true, ledgerStatus: "read" };
+  const listenWrites = (r: SyncResult) => r.report.out.filter((o) => o.column === "#listened_date");
+
+  async function finished(bookId: string, on: string | null, format: "text" | "audio", precision = on ? "exact" : "none") {
+    await sql`INSERT INTO read_events (user_id, book_id, finished_on, finished_on_precision, format)
+      VALUES (${USER}, ${bookId}, ${on}, ${precision}, ${format})`;
+  }
+
+  beforeEach(async () => {
+    await author("susanna-clarke", "Susanna Clarke");
+    await book({ id: "piranesi", title: "Piranesi", authorId: "susanna-clarke", calibreId: 40 });
+    await book({ id: "jonathan-strange", title: "Jonathan Strange", authorId: "susanna-clarke", calibreId: 41 });
+  });
+
+  it("the Check's write clauses: a text read 2026-03-01 and a listen 2026-05-02 give #date_read and #listened_date 2026-05-02; a text read alone gives no #listened_date (AC-1)", async () => {
+    await finished("piranesi", "2026-03-01", "text");
+    await finished("piranesi", "2026-05-02", "audio");
+    await status("piranesi", "read", "2026-05-02");
+    await finished("jonathan-strange", "2026-03-01", "text");
+    await status("jonathan-strange", "read", "2026-03-01");
+    const records = [heard, seen];
+
+    const first = await sync(payloadOf(records));
+
+    expect(first.holdings.map((h) => [h.calibreId, h.finishedOn, h.listenedOn, h.listenedPrecision])).toEqual([
+      [40, "2026-05-02", "2026-05-02", "exact"],
+      [41, "2026-03-01", null, "none"],
+    ]);
+    expect(first.report.out.filter((o) => o.calibreId === 40).map((o) => [o.column, o.from, o.to])).toEqual([
+      ["#date_read", null, "2026-05-02"], ["#listened_date", null, "2026-05-02"],
+    ]);
+    expect(first.report.out.filter((o) => o.calibreId === 41).map((o) => o.column)).toEqual(["#date_read"]);
+    expect(first.report.skippedColumns).toEqual([]);
+
+    // The command writes it; the next run finds the two sides alike, and nothing in the Ledger moved.
+    const before = await snapshot();
+    const second = await sync(payloadOf(written(records, first)));
+    expect(second.report.out).toEqual([]);
+    expect(await snapshot()).toEqual(before);
+  });
+
+  it("the latest listen by finish, not the newest row: an older listen logged later doesn't go out", async () => {
+    await finished("piranesi", "2026-05-02", "audio");
+    await finished("piranesi", "2025-01-09", "audio");
+    await finished("piranesi", null, "audio");
+    await status("piranesi", "read", "2026-05-02");
+    const result = await sync(payloadOf([{ ...heard, dateRead: "2026-05-02", precision: "exact" }]));
+    expect(listenWrites(result).map((o) => [o.from, o.to])).toEqual([[null, "2026-05-02"]]);
+  });
+
+  it("a book with no dated listen clears Calibre's #listened_date", async () => {
+    await finished("piranesi", null, "audio");
+    await finished("piranesi", "2026-03-01", "text");
+    await status("piranesi", "read", "2026-03-01");
+    const result = await sync(payloadOf([{ ...heard, dateRead: "2026-03-01", precision: "exact", dateListened: "2025-10-04", listenedPrecision: "exact" }]));
+    expect(listenWrites(result).map((o) => [o.from, o.to])).toEqual([["2025-10-04", null]]);
+  });
+
+  it("a year-only #listened_date in step with an approximate listen in that year writes nothing (AC-4, 4.4b's rule)", async () => {
+    await finished("piranesi", "2025-07-01", "audio", "approximate");
+    await status("piranesi", "read");
+    const records = [{ ...heard, dateRead: "2025", precision: "approximate" as const, dateListened: "2025", listenedPrecision: "approximate" as const }];
+    const first = await sync(payloadOf(records));
+    expect(first.holdings[0]).toMatchObject({ listenedOn: "2025-07-01", listenedPrecision: "approximate" });
+    expect(listenWrites(first)).toEqual([]);
+    expect(first.report.out).toEqual([]);
+    // In another year it goes out as the Ledger's day, as #date_read does.
+    const other = await sync(payloadOf([{ ...records[0], dateRead: "2024", dateListened: "2024" }]));
+    expect(listenWrites(other).map((o) => [o.from, o.to])).toEqual([["2024-07-01", "2025-07-01"]]);
+  });
+
+  it("a library without #listened_date: named in the log, nothing written to it, the rest written (AC-1)", async () => {
+    await finished("piranesi", "2026-05-02", "audio");
+    await status("piranesi", "read", "2026-05-02");
+    const result = await sync(payloadOf([heard], { missingColumns: ["#listened_date"] }));
+    expect(result.report.skippedColumns).toEqual(["#listened_date"]);
+    expect(listenWrites(result)).toEqual([]);
+    expect(result.report.out.map((o) => o.column)).toEqual(["#date_read"]);
+  });
+
+  it("refuses a #listened_date that isn't a real date or year, or a precision that isn't one", async () => {
+    for (const bad of [{ dateListened: "2026-02-30" }, { dateListened: 2026 }, { listenedPrecision: "roughly" }]) {
+      const res = await post(payloadOf([{ ...heard, ...bad } as unknown as CalibreRecord]));
+      expect(res.status).toBe(400);
+    }
+    expect(await sql`SELECT * FROM calibre_syncs`).toEqual([]);
   });
 });

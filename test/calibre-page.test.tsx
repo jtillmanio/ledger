@@ -192,6 +192,9 @@ describe("a run's words", () => {
       { label: "word count", from: "100000", to: "112000" },
     ]);
     expect(entries[0].went).toEqual([{ label: "Date read", from: "1 Mar", to: "17 Mar" }]);
+    // The latest listen's date goes out under its own words, never the raw column (task 4.4c).
+    const listened = { ...CHANGED, in: [], out: [{ ...CHANGED.out[0], column: "#listened_date" as const }] };
+    expect(byBook(listened, new Date("2026-11-16T12:00:00Z"))[0].went).toEqual([{ label: "Date listened", from: "1 Mar", to: "17 Mar" }]);
     // A created book's lines have no was.
     expect(byBook(FRESH)[0]).toMatchObject({ title: "Gideon the Ninth", created: true, came: [{ label: "status", from: null, to: "unlisted" }] });
   });
