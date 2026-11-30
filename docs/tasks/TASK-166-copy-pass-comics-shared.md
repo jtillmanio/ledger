@@ -23,6 +23,7 @@ The comics and shared screens use the accepted wording, and the voice rules are 
 - **Split, 3 of 3.** Applies the remaining marked rows: comics (`home`, `runs`, `spine`, `range`, `addsearch`, `bulk`, `queue`, `issuedetail`, `batch`), and the shared screens (`progress`, `capture`, `settings`, `calibre`, `states`, `apistates`, the shell and Undo toasts), and writes the rules from `docs/review/copy-pass.md`'s top into `docs/04-design.md` § 11. Interface. `design/STYLE_GUIDE.md` is protected: it changes only with the owner's permission, asked in the plan. This is the last part: its PR ticks 6.27.
 - **Size.** As TASK-165: more than eight source files, and the plan splits it first.
 - Rules: `.claude/rules/ui.md`. UX floor: `docs/04-design.md` § 10. The UX floor.
+- *From TASK-164 (6.27, PR #368):* the rows in `docs/review/copy-pass.md` are as of commit `583039d`, and `test/copy-pass.test.ts` checks each `file:line` there (`git show`), so applying a mark leaves the row's String, its Where and the Base line alone, and the test stays green. *Specs* matches by text, and a shared first sentence can name another string's test, so confirm each one. Some rows cite `src/lib/` (`bulk`, `calibre`, the listen-queue toast) and API routes, since the screens show those strings. The `shared` section holds the shell's rows (the undo toast, the medium sheet). Rows under `universes`, `thisorthat`, `moveplan`, `rebalance` and `planmonth` are in neither split's list: an open question in TASK-165's plan.
 
 ## Acceptance criteria
 
