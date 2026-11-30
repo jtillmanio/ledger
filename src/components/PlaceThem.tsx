@@ -167,7 +167,7 @@ function Steps({ year, data, step, onStep, onUndone, onRebalance, onDecided }: {
         body: JSON.stringify({ bookId: book.id, from: String(year), to: q.period }),
       });
       if (!res.ok) {
-        setError(res.status === 404 ? "That book has moved since. Skip it, or close and open this again." : "Couldn't place it. Nothing was written.");
+        setError(res.status === 404 ? "That book has moved since. Skip it, or close and open this again." : "Couldn't place it.");
         return;
       }
       const { move } = await res.json() as { move: PlanMove };
@@ -185,7 +185,7 @@ function Steps({ year, data, step, onStep, onUndone, onRebalance, onDecided }: {
       onStep({ ...step, at: step.at + 1, placed: step.placed + 1 },
         data.quarters.map((p) => (p.period === q.period ? { ...p, plannedWords: p.plannedWords + words } : p)));
     } catch {
-      setError("Couldn't place it. Nothing was written.");
+      setError("Couldn't place it.");
     } finally {
       setBusy(false);
     }
@@ -292,7 +292,7 @@ function Closing({ year, data, step, done, onDone, onRebalance, onDecided }: {
             {settled
               ? <><b>{year} is still over by {kWords(over)}</b>, accepted as a stretch year on {acceptedDay(acceptedAt as string)}.</>
               : over > 0
-                ? <><b>{year} is still over by {kWords(over)}</b> — placing them made the overage visible, not smaller.</>
+                ? <><b>{year} is still over by {kWords(over)}</b>.</>
                 : <><b>{year} fits</b>, with {kWords(-over)} of room.</>}
           </p>
           {over > 0 && acceptedAt !== undefined && (

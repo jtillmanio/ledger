@@ -179,8 +179,8 @@ export default function PasteBooks({ level, target, cancel, onAdded, hold, refus
       onAdded(destination);
     } catch (e) {
       setFailed(e instanceof Error && e.message === "gone"
-        ? "A book you picked, or the shelf, is gone. Nothing was written; check your lines again."
-        : "Couldn't add them. Nothing was written; your lines are still here.");
+        ? "A selected book or shelf no longer exists. Review your list and try again."
+        : "Couldn't add them. Your lines are still here.");
       // Only a failure gives the button back: after an add it stays *Adding…*
       // until the sheet closes or To read replaces the page.
       setSaving(false);
@@ -210,7 +210,7 @@ export default function PasteBooks({ level, target, cancel, onAdded, hold, refus
           {checking ? `Checking ${lineCount(toCheck)}…` : `Check ${lineCount(toCheck)}`}
         </button>
       )}
-      <p className="lede paste-lede">Matched against your library first. You confirm anything ambiguous.</p>
+      <p className="lede paste-lede">Matched against your library. You&apos;ll be asked to confirm unclear matches.</p>
 
       <H className="s">Review<span className="more">{`${review.count} will be added`}</span></H>
       <p className="small muted review-status" role="status">
@@ -224,7 +224,7 @@ export default function PasteBooks({ level, target, cancel, onAdded, hold, refus
       )}
       {lines.length === 0 ? (
         <div className="slate">
-          <p>Nothing to review yet. Paste a list, one book per line: <span className="mono">Title - Author</span>, or paste two columns (title, author).</p>
+          <p>Paste one book per line as <span className="mono">Title - Author</span>, or paste two columns (title, author).</p>
           <button type="button" className="btn" onClick={paste}>Paste from clipboard</button>
         </div>
       ) : (

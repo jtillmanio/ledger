@@ -416,7 +416,7 @@ describe("Search as you type (task 1.22: AC-2, AC-4, AC-6)", () => {
   it("the hint says it searches as you type", async () => {
     await open();
     expect(dialog()!.querySelector(".pane-search .seg-note")!.textContent)
-      .toBe("Matched against your library first, then Hardcover. Searches as you type.");
+      .toBe("Searches your library, then Hardcover.");
   });
 
   it("searching is announced once a request in the polite live region, not once a keystroke", async () => {
@@ -526,7 +526,7 @@ describe("Search (AC-2, AC-6)", () => {
     await open();
     await search();
     const line = dialog()!.querySelector(".pane-search .statusline")!;
-    expect(line.textContent).toContain("Hardcover isn't set up here, so only your library was searched. Nothing was added.");
+    expect(line.textContent).toContain("Hardcover isn't set up. Only your library was searched.");
     expect(button("Try again", line)).toBeFalsy();
     expect(button("Add it by hand", line)).toBeTruthy();
     expect(dialog()!.querySelectorAll(".pane-search .row.res")).toHaveLength(1);
@@ -564,7 +564,7 @@ describe("Search (AC-2, AC-6)", () => {
     await search();
     const line = dialog()!.querySelector(".statusline.err")!;
     expect(line.querySelector('.x[aria-hidden="true"]')!.textContent).toBe("×");
-    expect(line.textContent).toContain("Hardcover did not answer. Nothing was added.");
+    expect(line.textContent).toContain("Hardcover didn't respond.");
     expect(dialog()!.querySelectorAll(".pane-search .row.res")).toHaveLength(1);
     await click(button("Try again", line)!);
     expect(searches()).toHaveLength(2);

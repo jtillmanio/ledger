@@ -279,7 +279,7 @@ describe("no universes (AC-3)", () => {
   it("is one slate saying where universes come from, Calibre's #superseries, with one action to the Calibre page; no chips, no list", () => {
     const html = render([], "started", { started: 0, all: 0 });
     expect(text(html)).toContain("No universes yet");
-    expect(text(html)).toContain("superseries in Calibre (#superseries)");
+    expect(text(html)).toContain("Universes come from the #superseries field in Calibre and appear after a sync.");
     const slate = /<div class="slate">(.*?)<\/div>/.exec(html)![1];
     expect(links(slate)).toEqual([{ href: "/settings/calibre", text: "Calibre sync", current: null }]);
     expect(html).not.toContain("series-chips");

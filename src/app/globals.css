@@ -2692,7 +2692,6 @@ section[data-plan="year"] h2.group-head{color:var(--blocked)}
 .sk-now-pages{height:28px;margin:4px 0}
 .sk-now .now-foot{flex-direction:column;align-items:flex-start;justify-content:center}
 .sk-now-foot{height:12px;margin:3px 0}
-@media (min-width:768px){ .sk-now-foot.two{display:none} }
 .sk-head{height:12px;margin:2px 0}
 .shelf-slot .sk-head{margin:10px 0}
 .shelf .card .sk-card-title{height:30px;margin:2px 0}

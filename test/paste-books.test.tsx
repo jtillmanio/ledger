@@ -99,8 +99,9 @@ describe("the states (AC-5)", () => {
     // Beside Search and By hand now (task 1.4c), under Add books' own heading.
     expect(container.querySelector("h2")!.textContent).toBe("Or paste a list");
     expect(container.querySelector(".paste-lede")!.textContent)
-      .toBe("Matched against your library first. You confirm anything ambiguous.");
-    expect(container.querySelector(".slate")!.textContent).toContain("Nothing to review yet.");
+      .toBe("Matched against your library. You'll be asked to confirm unclear matches.");
+    expect(container.querySelector(".slate p")!.textContent)
+      .toBe("Paste one book per line as Title - Author, or paste two columns (title, author).");
     expect(container.querySelectorAll(".slate button")).toHaveLength(1);
     expect(checkButton()).toBeNull();
     expect(confirmButton().getAttribute("aria-disabled")).toBe("true");
@@ -214,7 +215,7 @@ describe("the review (AC-3, AC-5)", () => {
     fetchMock.mockImplementationOnce(async () => new Response("{}", { status: 500 }));
     await click(confirmButton());
     expect(container.querySelector('[role="alert"]')!.textContent)
-      .toBe("× Couldn't add them. Nothing was written; your lines are still here.");
+      .toBe("× Couldn't add them. Your lines are still here.");
     expect(container.querySelector("textarea")!.value).toBe("Golden Son - Pierce Brown");
     expect(onAdded).not.toHaveBeenCalled();
     expect(reason()).toBeNull();

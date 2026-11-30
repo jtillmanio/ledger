@@ -25,9 +25,9 @@ export async function acceptYear(year: number): Promise<string | null> {
   try {
     const res = await fetch("/api/plan/rebalance", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ action: "accept", year }) });
     if (res.ok) return null;
-    return res.status === 409 ? `${year} fits its capacity now: there is nothing to accept.` : "Couldn't accept it. Nothing was saved.";
+    return res.status === 409 ? `${year} fits now. No action is needed.` : "Couldn't accept it.";
   } catch {
-    return "Couldn't accept it. Nothing was saved.";
+    return "Couldn't accept it.";
   }
 }
 
@@ -37,9 +37,9 @@ export async function undoAccept(year: number): Promise<string | null> {
     const res = await fetch("/api/plan/rebalance", {
       method: "DELETE", headers: JSON_HEADERS, body: JSON.stringify({ undo: { kind: "accept", year } }),
     });
-    return res.ok ? null : "Couldn't undo it. Nothing changed.";
+    return res.ok ? null : "Couldn't undo it.";
   } catch {
-    return "Couldn't undo it. Nothing changed.";
+    return "Couldn't undo it.";
   }
 }
 
@@ -96,7 +96,7 @@ export function RebalanceBody({ year }: { year: number }) {
         <p className={data === "failed" ? "neutral-error small" : "lede"} role={data === "failed" ? "alert" : "status"}>
           {data === "failed"
             ? <><span aria-hidden="true">×</span> Couldn&apos;t work out {year}&apos;s figures. Close and try again.</>
-            : `${year} fits its capacity: there is nothing to rebalance.`}
+            : `${year} fits. Nothing needs rebalancing.`}
         </p>
         <div className="btnrow"><button type="button" className="btn sec" onClick={close}>Close</button></div>
       </>
@@ -110,7 +110,7 @@ export function RebalanceBody({ year }: { year: number }) {
   const after = decision.plannedWords - moving;
   const longest = overage.longestFirst.map((bookId) => byId.get(bookId)!).filter(Boolean);
   const quarterTotal = quarters.reduce((s, q) => s + q.plannedWords, 0);
-  const none = "Nothing past a quarter’s rule is still to read: a started book stays where it is.";
+  const none = "All books over the quarter’s limit are already started. Started books aren’t moved.";
 
   async function act(action: Action) {
     if (busy) return;
@@ -124,7 +124,7 @@ export function RebalanceBody({ year }: { year: number }) {
         const res = await fetch("/api/plan/rebalance", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ action, year }) });
         if (!res.ok) {
           const said = res.status === 409 ? ((await res.json().catch(() => ({}))) as { error?: string }).error : undefined;
-          setError(said ?? "Couldn't do that. Nothing was changed.");
+          setError(said ?? "Couldn't do that.");
           return;
         }
         const { undo } = await res.json() as { undo: unknown };
@@ -140,7 +140,7 @@ export function RebalanceBody({ year }: { year: number }) {
       router.refresh();
       close();
     } catch {
-      setError("Couldn't do that. Nothing was changed.");
+      setError("Couldn't do that.");
     } finally {
       setBusy(null);
     }
@@ -166,7 +166,7 @@ export function RebalanceBody({ year }: { year: number }) {
     },
     {
       action: "accept", title: `Accept ${year} as a stretch year`,
-      delta: `Nothing moves. The amber clears, and stays cleared until the plan grows past ${k(decision.plannedWords)}.`,
+      delta: `Nothing moves. The flag clears until the plan grows past ${k(decision.plannedWords)}.`,
       go: "Accept",
     },
   ];

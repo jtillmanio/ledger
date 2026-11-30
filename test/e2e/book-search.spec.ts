@@ -166,7 +166,7 @@ test("searching piranesi lists Hardcover's books under From Hardcover, no compil
   }))).toEqual({ sameParent: true, flex: false });
   await expect(page.getByRole("button", { name: "Add to Someday: Piranesi: The Complete Etchings", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Add to Someday: Piranesi", exact: true })).toBeVisible();
-  await expect(page.getByText("Matched against your library first, then Hardcover. Searches as you type.")).toBeVisible();
+  await expect(page.getByText("Searches your library, then Hardcover.")).toBeVisible();
   for (const target of await page.locator(".pane-search button, .pane-search input").all()) {
     if (!(await target.isVisible())) continue;
     expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(24);

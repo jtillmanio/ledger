@@ -794,9 +794,10 @@ describe("a year accepted as a stretch year (task 2.7, 2 of 2; Plan Rail Spec A4
     expect(foot(held)).toEqual(["bdg bl phone", "bdg bl desk"]);
     expect(foot(settled)).toEqual(["bdg dn phone", "bdg dn desk"]);
     expect(settled.querySelector(".qlegend")?.textContent).toContain("over, accepted (settled)");
-    expect(settled.querySelector(".qlegend")?.textContent).not.toContain("over capacity");
+    expect(settled.querySelector(".qlegend")?.textContent).not.toContain("over the limit");
     expect(settled.querySelector(".lg.ovr")?.className).toBe("lg ovr settled");
-    expect(held.querySelector(".qlegend")?.textContent).toContain("over capacity");
+    expect(held.querySelector(".qlegend")?.textContent).toContain("over the limit");
+    expect(held.querySelector(".qlegend")?.textContent).toContain("combined when small, or folded past the top");
   });
 
   it("marks the dashboard's strip settled and turns its figure grey (the strip is the same rail, M-07)", async () => {

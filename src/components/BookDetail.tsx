@@ -226,7 +226,7 @@ export default function BookDetail({ book: b, as }: { book: Book; as: "sheet" | 
       </div>
       <div className="group">
         {b.history.length === 0
-          ? <div className="empty"><b>Not read yet</b>Finishing it logs a dated entry here. Rereads append rather than overwrite.</div>
+          ? <div className="empty"><b>Not read yet</b>Each completed read is listed here.</div>
           : (
             <ol className="detail-history" aria-label={`Reads of ${b.title}`}>
               {b.history.map((r, i) => (

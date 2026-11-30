@@ -38,7 +38,7 @@ export default async function ParkedPage() {
       </p>
       {books.length === 0 ? (
         <EmptySlate title="Nothing parked." href="/books/list" label="Open the Library">
-          A book you park waits here, off your list and out of the plan, until you decide what to do with it.
+          Parked books stay here, off your list and out of the plan, until you decide what to do with them.
         </EmptySlate>
       ) : (
         <>

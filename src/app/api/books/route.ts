@@ -69,8 +69,8 @@ export async function POST(req: Request) {
     }
     return NextResponse.json({
       error: result.reason === "gone"
-        ? "That book is gone from your library. Nothing was written; search again."
-        : "That shelf is gone. Nothing was written.",
+        ? "That book is no longer in your library. Search again."
+        : "That shelf no longer exists.",
     }, { status: 409 });
   }
   return NextResponse.json(result);
@@ -99,7 +99,7 @@ export async function DELETE(req: Request) {
   }
   const entry = { destination, created, added, statused, promoted, ...(unparked.length && { unparked }), ...(newShelf && { newShelf }) };
   if (!(await undoAddBooks(userId, entry, note ? { note } : {}))) {
-    return NextResponse.json({ error: "Something changed since that add. Nothing was undone." }, { status: 409 });
+    return NextResponse.json({ error: "Couldn't undo. Something has changed since." }, { status: 409 });
   }
   return NextResponse.json({ ok: true });
 }

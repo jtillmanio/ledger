@@ -350,7 +350,7 @@ describe("the dashboard's copy (§15: sentences, not tallies; never a date to fi
     expect(now.nowLede(book(null, "listening"), "2026-11-08")).toBe("Listening to The Fifth Season.");
   });
 
-  it("evenings at your set pace are the book's words over a day's reading, rounded up; none with no words", () => {
+  it("evenings at your pace are the book's words over a day's reading, rounded up; none with no words", () => {
     const pace = { minutesPerDay: 45, wordsPerMinute: 185 }; // 8,325 words an evening
     expect(now.evenings(146_000, pace)).toBe(18);
     expect(now.evenings(8_325, pace)).toBe(1);

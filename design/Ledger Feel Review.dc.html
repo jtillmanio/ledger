@@ -140,7 +140,7 @@ a:hover{color:#1f2d8a}
 <div aria-hidden="true" style="--cv:oklch(.45 .07 220);position:relative;flex:none;width:72px;height:108px;border-radius:var(--r-cover);background:repeating-linear-gradient(135deg,var(--cv) 0 6px,color-mix(in oklch,var(--cv),#000 16%) 6px 12px);box-shadow:var(--sh-cover)"><span style="position:absolute;right:-6px;bottom:-6px;width:22px;height:22px;border-radius:50%;background:var(--ready);color:var(--on-ready);box-shadow:0 0 0 2px var(--art);display:grid;place-items:center;font:700 12px/1 var(--sans)">✓</span></div>
 <div style="display:flex;flex-direction:column;gap:6px"><span style="align-self:flex-start;display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:6px;background:var(--ready-soft);color:var(--ready);font:600 11px/1 var(--mono)">✓ finished · Sun</span><span style="font:500 30px/32px var(--display);letter-spacing:-.015em">Between books.</span></div>
 </div>
-<p style="margin:0;color:var(--ink-2);text-wrap:pretty">You finished <i>Piranesi</i> on Sunday, 245 pages in nine days. Nothing's on the go, and that's fine.</p>
+<p style="margin:0;color:var(--ink-2);text-wrap:pretty">You finished <i>Piranesi</i> on Sunday, 245 pages in nine days.</p>
 </div>
 <div style="display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid var(--line)">
 <span aria-hidden="true" style="--cv:oklch(.38 .1 15);flex:none;width:36px;height:54px;border-radius:3px;background:repeating-linear-gradient(135deg,var(--cv) 0 5px,color-mix(in oklch,var(--cv),#000 16%) 5px 10px);box-shadow:var(--sh-cover)"></span>
@@ -773,7 +773,7 @@ class Component extends DCLogic {
     [false, true].forEach(between => ['dark', 'light'].forEach(theme => booksFrames.push({
       theme, pal, amb, between, reading: !between,
       cap: `/books · ${between ? 'between books' : 'reading'} · ${theme}`,
-      lede: between ? 'Nothing on the go right now.' : 'Two weeks into The Fifth Season.',
+      lede: between ? 'No books in progress.' : 'Two weeks into The Fifth Season.',
       verb: between ? 'Start The Left Hand of Darkness' : 'Log pages',
       q: qBooks(between), qRead: between ? 4 : 3,
       qAria: `Q4 2026: ${between ? 4 : 3} of 7 books read, 615k of 760k words planned`,
@@ -861,7 +861,7 @@ class Component extends DCLogic {
         { a: 'Unlocked and waiting', b: 'Ready when you are' },
         { a: 'costs 4,173', b: '4,173 to unlock' },
         { a: 'Marked read · Undo', b: '#141 read · 46 of 381 in Uncanny X-Men · Undo' },
-        { a: 'Nothing in progress', b: 'Between books. Nothing\'s on the go, and that\'s fine.' },
+        { a: 'Nothing in progress', b: 'Between books.' },
         { a: '73 of 10,834 issues logged. Kept small and last…', b: '(moved to Stats)' },
         { a: '✓ read · Oct 2026 (badge only)', b: 'Finished. Uncanny X-Men, all 381 issues. Mar 2025 – Oct 2026.' }
       ],

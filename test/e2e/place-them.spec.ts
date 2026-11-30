@@ -222,7 +222,7 @@ test("Check, AC-3, AC-4: on /books/plan the fifth lane drops by one, Stop leaves
   const year = await capacity(String(Y));
   expect(year.planned).toBeGreaterThan(year.capacity);
   await expect(card.locator(".dt-text")).toHaveText(
-    `2 placed. ${Y} is still over by ${kWords(year.planned - year.capacity)} — placing them made the overage visible, not smaller.`);
+    `2 placed. ${Y} is still over by ${kWords(year.planned - year.capacity)}.`);
   await expect(card).toHaveAttribute("data-over", "true");
   // Amber, never red: the card's ring is --blocked, and nothing in the sheet resolves to --danger.
   expect((await computedStyle(card, ["border-top-color"]))["border-top-color"]).toBe(await tokenColour(page, "--blocked"));

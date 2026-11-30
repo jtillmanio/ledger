@@ -122,7 +122,7 @@ export default function ByHand({ target, title: carried, series = "", position =
         {field("words", "Words", { numeric: true })}
       </div>
       <p className="small muted hand-note">
-        Saved as you type it. A word count is kept as stated; pages alone are estimated. Backfill fills in the rest later and never overwrites you.
+        Saved as entered. Empty fields are filled in later without overwriting your entries.
       </p>
       <div className="actionbar add-bar">
         <div className="add-buttons">

@@ -142,7 +142,7 @@ export default async function BooksStatus({ searchParams }: {
                 title="Nothing planned."
                 action={<AddBooksButton target={{ kind: "period", period: thisQuarter() }} label="Plan a book" className="btn sm" />}
               >
-                The plan starts empty; nothing is added for you.
+                Only books you add to the plan appear here.
               </EmptySlate>
             )}
             {groups.map((g) => {

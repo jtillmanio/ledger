@@ -29,14 +29,14 @@ function norm(s: string): string {
     .replace(/\s+/g, "");
 }
 
-/** Does `text` hold `str`? A `…` in `str` stands for a value the code fills in: the pieces around it must appear in order. */
-function holdsString(text: string, str: string): boolean {
+/** Does `text` hold `str`? A `…` in `str` stands for a value the code fills in: the pieces around it must appear in order, at most `gap` characters (spaces dropped) apart. */
+function holdsString(text: string, str: string, gap = Infinity): boolean {
   const pieces = str.split("…").map(norm).filter(Boolean);
   if (pieces.length === 0) return false;
   const hay = norm(text);
   for (let at = hay.indexOf(pieces[0]); at !== -1; at = hay.indexOf(pieces[0], at + 1)) {
     let pos = at + pieces[0].length;
-    if (pieces.slice(1).every((p) => { const i = hay.indexOf(p, pos); pos = i + p.length; return i !== -1; })) return true;
+    if (pieces.slice(1).every((p) => { const i = hay.indexOf(p, pos); const ok = i !== -1 && i - pos <= gap; pos = i + p.length; return ok; })) return true;
   }
   return false;
 }
@@ -136,6 +136,44 @@ describe("docs/review/copy-pass.md", () => {
     const bad = rows.filter((r) => !(r.mark === "" || /^(keep|take|edit: .+)$/i.test(r.mark)));
     expect(bad.map((r) => `#${r.n} ${r.mark}`)).toEqual([]);
     expect(rows.every((r) => r.proposal.length > 0)).toBe(true);
+  });
+
+  // TASK-165 and TASK-166 apply the marks: a section with an *Applied:* line
+  // under its table says the new text in every file it cites, today. The
+  // proposal (or an *edit:* row's own text) is in each cited file, and the old
+  // string is gone from the app and the mockup. A *(cut the line)* row only
+  // loses its old string. The feel-pass files are checked for the new text
+  // only: their unbuilt screens can still draw an old line (the comics ledes).
+  it("applied rows say the new text where they live", () => {
+    const CUT = "*(cut the line)*";
+    /** A `…` here is a title, a count or a call: never more than this many characters. */
+    const GAP = 80;
+    const applied = new Set(DOC.split(/^(?=## )/m)
+      .filter((s) => /^\*Applied:\* /m.test(s))
+      .map((s) => s.match(/^## `([a-z]+)`/)?.[1])
+      .filter(Boolean));
+    expect(applied.size, "no section is marked applied").toBeGreaterThan(0);
+    const now = new Map<string, string>();
+    const read = (f: string) => { if (!now.has(f)) now.set(f, readFileSync(f, "utf8")); return now.get(f)!; };
+    const misses: string[] = [];
+    for (const r of rows.filter((r) => applied.has(r.section))) {
+      expect(/^(take|edit: .+)$/.test(r.mark), `#${r.n} is applied but marked ${r.mark || "blank"}`).toBe(true);
+      const after = r.mark.startsWith("edit: ") ? r.mark.slice("edit: ".length) : r.proposal;
+      for (const file of new Set(r.where.map((w) => w.file))) {
+        const text = read(file);
+        const app = file.startsWith("src/") || file === "design/mockups.html";
+        if (after !== CUT && !holdsString(text, after, GAP)) misses.push(`#${r.n} ${file} lacks: ${after}`);
+        if (app && holdsString(text, r.str, GAP)) misses.push(`#${r.n} ${file} still has: ${r.str}`);
+      }
+    }
+    expect(misses).toEqual([]);
+  });
+
+  it("the applied check's gap stops a … from reaching an unrelated sentence", () => {
+    const text = "fail(`Couldn't save ${title}.`); // " + "x".repeat(100) + ". Nothing changed.";
+    expect(holdsString(text, "Couldn't save …. Nothing changed.")).toBe(true);
+    expect(holdsString(text, "Couldn't save …. Nothing changed.", 80)).toBe(false);
+    expect(holdsString("fail(`Couldn't save ${title}. Nothing changed.`)", "Couldn't save …. Nothing changed.", 80)).toBe(true);
   });
 
   it("every rule is one sentence with a before → after example from the tables", () => {

@@ -50,7 +50,7 @@ export default async function TopBooksPage({ searchParams }: { searchParams: Pro
       <main className="top-page">
         <h1 className="top-head">Top books</h1>
         <div className="top-empty">
-          <p>Nothing finished yet. Each book you mark Read lands here, in the year you finished it, to rank.</p>
+          <p>No finished books yet. Books you mark Read appear here by year for ranking.</p>
           <Link href="/books/list" className="btn">Open the Library</Link>
         </div>
       </main>
@@ -77,7 +77,7 @@ export default async function TopBooksPage({ searchParams }: { searchParams: Pro
         </div>
         <p className="muted small top-rules">
           {chosen === null
-            ? "A read with no finish date has no year to rank in. Give it a date from its status in the Library and it joins that year."
+            ? "These books have no finish date. Add one in the Library to rank them in that year."
             : `Every book you finished in ${chosen}, in your order. The first ten are your top ten.`}
         </p>
       </div>

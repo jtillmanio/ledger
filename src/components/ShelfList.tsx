@@ -5,7 +5,7 @@ import type { ShelfSummary } from "@/db/queries";
 
 export const SHELVES_LEDE = "Sets of books you read in your own order";
 export const SHELVES_ABOUT =
-  "A shelf is any set of books you track as a unit, in the order you choose: a reading order across series, a theme, something you invent.";
+  "A shelf is a set of books in an order you choose, such as a reading order across series or a theme.";
 
 /** One shelf's row: its name, how far along it is, and its next three unread in shelf order. */
 function ShelfRowItem({ s }: { s: ShelfSummary }) {

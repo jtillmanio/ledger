@@ -47,7 +47,7 @@ export function useQueueListen() {
         },
       });
     } catch {
-      fail({ label: `Couldn't queue ${title}. Nothing changed.`, retry: () => void queue(bookId, title) });
+      fail({ label: `Couldn't queue ${title}.`, retry: () => void queue(bookId, title) });
     }
   };
 }

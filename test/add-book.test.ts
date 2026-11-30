@@ -581,7 +581,7 @@ describe("an add's undo refuses a book the Calibre sync linked since (task 5.17b
 
       const res = await books.DELETE(req("DELETE", done.body));
       expect(res.status).toBe(409);
-      expect(await res.json()).toEqual({ error: "Something changed since that add. Nothing was undone." });
+      expect(await res.json()).toEqual({ error: "Couldn't undo. Something has changed since." });
       expect([await bookRows(), await statuses(), await plan(), await shelved()]).toEqual(before);
       expect((await bookRows()).find((b) => b.id === "fresh-hand-author")!.removed).toBe(false);
       expect(await sql`SELECT calibre_id FROM books WHERE id = 'fresh-hand-author'`).toEqual([{ calibre_id: 4242 }]);

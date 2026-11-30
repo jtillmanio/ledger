@@ -186,7 +186,7 @@ test("Check, AC-1: the Check's groups, the Unlisted tag, no DNF and no book twic
   await seed();
   const p = await open(page);
   await expect(p.getByRole("heading", { name: `Plan Q2 ${Y}` })).toBeVisible();
-  await expect(p.locator(".ps-lede")).toHaveText("Grouped by why. Each one is a tap; the sheet stays open.");
+  await expect(p.locator(".ps-lede")).toHaveText("Grouped by reason. Tap each book to add it.");
   // A target that is no year or quarter, or a year make_date can't take, is refused.
   for (const bad of ["2027-Q5", "0000", "2027-05"]) {
     expect((await page.request.get(`/api/plan/suggestions?target=${bad}`)).status(), bad).toBe(400);
@@ -251,7 +251,7 @@ test("AC-2: Plan Y… opens the year with the bare year and four quarter chips; 
   await seed();
   let p = await open(page, String(Y));
   await expect(p.getByRole("heading", { name: `Plan ${Y}` })).toBeVisible();
-  await expect(p.locator(".ps-lede")).toHaveText("Grouped by why. Put a book in the year, or straight into a quarter.");
+  await expect(p.locator(".ps-lede")).toHaveText("Grouped by reason. Add a book to the year or to a specific quarter.");
   const chips = row(p, "s-3").locator("button.ps-chip");
   // Each chip shows its period (the title before it is for screen readers only).
   expect(await chips.evaluateAll((els) => els.map((el) => [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join(""))))
@@ -291,7 +291,8 @@ test("AC-3: an over placement turns the line amber with Accept as a stretch year
   const accept = p.getByRole("button", { name: "Accept as a stretch year" });
   await expect(accept).toBeVisible();
   await expect(accept).not.toHaveAttribute("aria-disabled");
-  await expect(budget).toContainText("A decision, not a mistake.");
+  // The copy pass (6.27, row 38) cut the note under the offer: the button says it.
+  await expect(budget.locator(".ps-stretch .ps-note")).toHaveCount(0);
   await expect(p).not.toContainText(/behind/i);
 
   await accept.click();
@@ -308,7 +309,7 @@ test("AC-3: with the year still fitting, Accept as a stretch year is offered but
   await row(p, "u-3").getByRole("button", { name: /^Put in Q2/ }).click();
   const accept = p.getByRole("button", { name: "Accept as a stretch year" });
   await expect(accept).toHaveAttribute("aria-disabled", "true");
-  await expect(accept).toHaveAccessibleDescription(`${Y} as a whole still has room, so there is no year to accept.`);
+  await expect(accept).toHaveAccessibleDescription(`${Y} still has room. No action is needed.`);
 });
 
 test("AC-4: five then More; Not now hides a row until the sheet closes; a planned book shows its period and Move here", async ({ page }) => {
@@ -403,7 +404,7 @@ test("AC-6: every control a named button, 44px on the phone; focus on the headin
   await expect(panel(page).locator(".ps-loading .ps-sk")).toHaveCount(3);
   release();
   const error = panel(page).locator(".ps-error");
-  await expect(error.getByRole("alert")).toContainText("Couldn’t load the suggestions.");
+  await expect(error.getByRole("alert")).toHaveText(/^×\s*Couldn’t load the suggestions\.$/);
   await page.unroute("**/api/plan/suggestions**");
   await error.getByRole("button", { name: "Try again" }).click();
   await expect(panel(page).locator("li.ps-row").first()).toBeVisible();

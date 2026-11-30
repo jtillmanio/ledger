@@ -45,11 +45,11 @@ export function evenings(words: number | null, s: Pick<ReadingSettings, "minutes
   return Math.max(1, Math.ceil(words / (s.minutesPerDay * s.wordsPerMinute)));
 }
 
-/** Now's foot: *Started 21 Sep · about 9 evenings at your set pace*. Never a date to finish by. */
+/** Now's foot: *Started 21 Sep · about 9 evenings at your pace*. Never a date to finish by. */
 export function nowFoot(book: InHandBook, s: ReadingSettings, now = new Date()): string | null {
   const start = dayWhen(book.started_on, book.started_on_precision, now);
   const n = evenings(book.words, s);
-  return [start && `Started ${start}`, n && `about ${n === 1 ? "one evening" : `${n} evenings`} at your set pace`]
+  return [start && `Started ${start}`, n && `about ${n === 1 ? "one evening" : `${n} evenings`} at your pace`]
     .filter(Boolean).join(" · ") || null;
 }
 

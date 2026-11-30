@@ -104,11 +104,15 @@ Plus `design/mockups.html`, the two feel-pass `.dc.html` files, `design/STYLE_GU
 
 **Row 21 (owner, at the plan gate):** rows 21 and 22 would both have read "No books in progress." on the same screen, so row 21 became *edit: (cut the line)*. The between-books card ends after the finish (*You finished … in nine days.*), and where its line was only that sentence (`design/mockups.html:2685`) the empty `<p>` goes. The *After* cells at `design/STYLE_GUIDE.md:747` and `design/Ledger Feel Review.dc.html:864` become *Between books.* Step 1's test reads an *edit:* row's text instead of the proposal.
 
+**Plan revision 1 (owner, 2026-11-30, during Verify):** row 24's shorter foot (*… at your pace*) now fits one line at 360px, so the books loading skeleton's second foot bar made it 5px taller than the loaded hero (`e2e/books-dashboard.spec.ts` › *the loading state is the loaded geometry*). The owner chose a one-line skeleton: `src/components/Skeleton.tsx` drops the second bar in `BooksNowSkeleton`, and `src/app/globals.css` drops the `.sk-now-foot.two` rule it no longer uses.
+
 **Risks:** A few new strings are longer (rows 23, 73, 79, 81, 94), so check the 360px wrap. Plan rows 29–42 are hard to reach on screen, so the specs carry them.
 
 ## Review log
 
 _Filled by /implement-task. One line per round._
+
+- Verify R1 FAIL (top-books.test.tsx, universes-list.test.tsx: old empty-state text; e2e-guard EPERM and an eslint-ignores timeout under load, both green alone) → fixed | Verify R2 PASS | Touched specs w390-light R1 FAIL (books-dashboard.spec.ts:650, loading skeleton 5px taller) → plan revision 1 | Touched specs R2 PASS | Verify R3 PASS
 
 ## Blocked
 

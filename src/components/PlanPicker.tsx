@@ -167,7 +167,7 @@ export function PlanPickerBody({ book, verb, onConfirm, onCancel }: {
       <div className="pp-preview" role="status" aria-live="polite" data-over={over !== null ? "true" : undefined}>
         {url && answer === undefined && <p className="pp-line muted small">Working out {endName(to!)}…</p>}
         {url && answer === "failed" && (
-          <p className="neutral-error pp-line"><span aria-hidden="true">×</span> Couldn&apos;t work out that total. You can still go on.</p>
+          <p className="neutral-error pp-line"><span aria-hidden="true">×</span> Couldn&apos;t calculate the total. You can still continue.</p>
         )}
         {answer && answer !== "failed" && (
           <>
@@ -188,7 +188,7 @@ export function PlanPickerBody({ book, verb, onConfirm, onCancel }: {
           </>
         )}
         {to === "on_deck" && !same && <p className="pp-line muted small">On deck is next in line, with no year or quarter.</p>}
-        {to === "someday" && !same && <p className="pp-line muted small">Someday leaves the plan. The book stays on your to-read list.</p>}
+        {to === "someday" && !same && <p className="pp-line muted small">Someday removes it from the plan but keeps it on your to-read list.</p>}
       </div>
 
       {error && <p className="neutral-error pp-note" role="alert"><span aria-hidden="true">×</span> {error}</p>}
@@ -267,7 +267,7 @@ export function MoveBody({ bookId, title }: { bookId: string; title: string }) {
       const res = await fetch("/api/plan", {
         method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ bookId, from, to }),
       });
-      if (!res.ok) return res.status === 404 ? "That book isn't where it was. Nothing was written. Close this and try again." : "Couldn't move it. Nothing was written.";
+      if (!res.ok) return res.status === 404 ? "That book has moved. Close this and try again." : "Couldn't move it.";
       const { move: done } = await res.json() as { move: PlanMove };
       push({
         label: `Moved to ${endName(to)}`, detail: title,
@@ -283,7 +283,7 @@ export function MoveBody({ bookId, title }: { bookId: string; title: string }) {
       close();
       return null;
     } catch {
-      return "Couldn't move it. Nothing was written.";
+      return "Couldn't move it.";
     }
   }
 

@@ -50,7 +50,7 @@ export function useFollowChange(show: (g: Grouping, state: FollowState | null) =
       push(followEntry(g, stored, prior, (back) => show(g, back)));
     } catch {
       show(g, g.state);
-      fail({ label: `Couldn't save ${g.name}. Nothing changed.`, retry: () => void change(g, state) });
+      fail({ label: `Couldn't save ${g.name}.`, retry: () => void change(g, state) });
     }
   };
 }

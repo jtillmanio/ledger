@@ -80,7 +80,7 @@ export default function UniversesList({ universes, show, counts, seriesCount }: 
         {tabs}
         <div className="series-list">
           <EmptySlate title="No universes yet" href="/settings/calibre" label="Calibre sync">
-            A universe comes from a book&apos;s superseries in Calibre (#superseries). They show here after a Calibre sync.
+            Universes come from the #superseries field in Calibre and appear after a sync.
           </EmptySlate>
         </div>
       </main>

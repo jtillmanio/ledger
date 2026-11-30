@@ -10,7 +10,7 @@ import { dropReadout, genreHue, kWords, periodName, type DropTarget, type RailBo
 export const FINE = "(hover:hover) and (pointer:fine)";
 /** A press becomes a drag once the pointer has moved this far; less is a click, which opens the picker. */
 const LIFT_PX = 4;
-const FAILED = "Couldn't move it. Nothing was written.";
+const FAILED = "Couldn't move it.";
 
 /** The pointer a press came from can drag: a mouse or a pen, on a device whose primary pointer is fine. */
 export const canDrag = (pointerType: string) => pointerType !== "touch" && matchMedia(FINE).matches;

@@ -87,7 +87,7 @@ test.describe("the empty slates (AC-4)", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Books by status" })).toBeVisible();
     for (const [name, title, body, action] of [
       ["In flight", "Nothing in flight.", "Books you start land here.", "Open To read"],
-      ["Up next", "Nothing planned.", "The plan starts empty; nothing is added for you.", "Plan a book"],
+      ["Up next", "Nothing planned.", "Only books you add to the plan appear here.", "Plan a book"],
       ["Done", "Nothing finished yet.", "Finished books land here, by year.", "Go to In flight"],
     ] as const) {
       await tab(page, name).click();
@@ -582,7 +582,8 @@ test.describe("Finished on In flight (2.2f)", () => {
     await hydrated(finish(page, "E2E Fin Alpha"));
     await page.route("**/api/progress/book", (route) => route.abort());
     await finish(page, "E2E Fin Alpha").click();
-    await expect(page.locator(".toast")).toContainText("Couldn't finish E2E Fin Alpha. Nothing changed.");
+    await expect(page.locator(".toast")).toContainText("Couldn't finish E2E Fin Alpha.");
+    await expect(page.locator(".toast")).not.toContainText("Nothing changed");
     await expect(finish(page, "E2E Fin Alpha")).toBeVisible();
     expect(await reads("a")).toEqual([]);
     await page.unroute("**/api/progress/book");

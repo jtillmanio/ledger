@@ -217,7 +217,7 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
       if (typeof undo === "string") {
         setError(s.id, undo === "already"
           ? `It’s already planned in ${periodName(to)}, and it is on your to-read list now.`
-          : "That book has moved since. Nothing was written.");
+          : "That book has already been moved.");
         return;
       }
       setPlaced((p) => ({ ...p, [s.id]: { to, undo } }));
@@ -231,7 +231,7 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
       });
       router.refresh();
     } catch {
-      setError(s.id, "Couldn’t place it. Nothing was written.");
+      setError(s.id, "Couldn’t place it.");
     } finally {
       setBusy(null);
     }
@@ -270,7 +270,7 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
   return (
     <div className="ps">
       <p className="lede ps-lede">
-        {isYear ? "Grouped by why. Put a book in the year, or straight into a quarter." : "Grouped by why. Each one is a tap; the sheet stays open."}
+        {isYear ? "Grouped by reason. Add a book to the year or to a specific quarter." : "Grouped by reason. Tap each book to add it."}
       </p>
       <form className="ps-search" role="search" aria-label="Find a book to plan"
         onSubmit={(e) => { e.preventDefault(); if (search.q.trim().length >= SEARCH_FROM) search.submit(); }}>
@@ -292,7 +292,7 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
       {found.phase === "failed" && (
         <div className="ps-error">
           <p className="neutral-error small" role="alert">
-            <span aria-hidden="true">×</span> Couldn’t search your books. Nothing was changed.
+            <span aria-hidden="true">×</span> Couldn’t search your books.
           </p>
           <button type="button" className="btn sec sm" onClick={() => search.run(found.q)}>Try again</button>
         </div>
@@ -313,7 +313,7 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
       {!matching && rows === "failed" && (
         <div className="ps-error">
           <p className="neutral-error small" role="alert">
-            <span aria-hidden="true">×</span> Couldn’t load the suggestions. Nothing was changed.
+            <span aria-hidden="true">×</span> Couldn’t load the suggestions.
           </p>
           <button type="button" className="btn sec sm" onClick={() => { setRows(null); setAttempt((n) => n + 1); }}>Try again</button>
         </div>
@@ -525,12 +525,11 @@ function Budget({ target, figures }: { target: string; figures: PlanFigures }) {
       {over > 0 && settled && <p className="ps-note small">{year} is accepted as a stretch year.</p>}
       {held && (
         <div className="ps-stretch">
-          <p className="ps-note small">A decision, not a mistake.</p>
           <button type="button" className="btn sec sm" aria-disabled={!yearOver || busy || undefined}
             aria-describedby={yearOver ? undefined : reasonId} onClick={() => void accept()}>
             Accept as a stretch year
           </button>
-          {!yearOver && <p id={reasonId} className="ps-note small">{year} as a whole still has room, so there is no year to accept.</p>}
+          {!yearOver && <p id={reasonId} className="ps-note small">{year} still has room. No action is needed.</p>}
         </div>
       )}
       {error && <p className="neutral-error small" role="alert"><span aria-hidden="true">×</span> {error}</p>}

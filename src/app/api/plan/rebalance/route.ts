@@ -39,7 +39,7 @@ export async function POST(req: Request) {
       const acceptance = await acceptStretch(userId, year);
       return acceptance
         ? NextResponse.json({ ok: true, acceptance, undo: { kind: "accept", year } satisfies Undo })
-        : NextResponse.json({ error: `${year} fits its capacity: there is nothing to accept` }, { status: 409 });
+        : NextResponse.json({ error: `${year} fits. No action is needed` }, { status: 409 });
     }
     case "next":
     case "on_deck": {
@@ -67,7 +67,7 @@ export async function DELETE(req: Request) {
       : await undoEvenOut(userId, undo.layout);
   return done
     ? NextResponse.json({ ok: true })
-    : NextResponse.json({ error: "Something changed since then. Nothing was undone." }, { status: 409 });
+    : NextResponse.json({ error: "Couldn't undo. Something has changed since." }, { status: 409 });
 }
 
 export async function GET(req: Request) {

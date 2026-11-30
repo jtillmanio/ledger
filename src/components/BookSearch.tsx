@@ -143,7 +143,7 @@ export default function BookSearch({
     line = (
       <>
         <span className="x" aria-hidden="true">×</span>
-        <span>Hardcover isn&apos;t set up here, so only your library was searched. Nothing was added.</span>
+        <span>Hardcover isn&apos;t set up. Only your library was searched.</span>
         {byHand}
       </>
     );
@@ -152,7 +152,7 @@ export default function BookSearch({
     line = (
       <>
         <span className="x" aria-hidden="true">×</span>
-        <span>{state.phase === "failed" ? "The search did not answer. Nothing was added." : "Hardcover did not answer. Nothing was added."}</span>
+        <span>{state.phase === "failed" ? "The search failed. Try again." : "Hardcover didn't respond."}</span>
         <button type="button" className="btn sec sm" onClick={() => search.run(state.phase === "failed" ? state.q : answered!.q)}>Try again</button>
         {byHand}
       </>
@@ -166,7 +166,7 @@ export default function BookSearch({
         {byHand}
       </>
     ) : (
-      <><span>Hardcover is busy. Search again when you&apos;re ready.</span>{byHand}</>
+      <><span>Hardcover is busy. Try again later.</span>{byHand}</>
     );
   } else if (answer?.status === "ok" && library.length + hardcover.length === 0) {
     line = <><span>Nothing in your library or on Hardcover for <b>{answered!.q}</b>.</span>{byHand}</>;
@@ -253,7 +253,7 @@ export default function BookSearch({
             aria-describedby={waiting ? "book-search-wait" : undefined}>Search</button>
         </div>
       </form>
-      <p className="small muted seg-note">Matched against your library first, then Hardcover. Searches as you type.</p>
+      <p className="small muted seg-note">Searches your library, then Hardcover.</p>
       <div role="status" aria-live="polite" id="book-search-wait">
         {line && <div className={`statusline${tone ? ` ${tone}` : ""}`}>{line}</div>}
       </div>
@@ -284,7 +284,7 @@ export default function BookSearch({
         </>
       )}
       {answer && library.length + hardcover.length > 0 && (
-        <p className="small muted fallback">Not here? {byHand} The search carries over as the title.</p>
+        <p className="small muted fallback">Not here? {byHand} Your search is used as the title.</p>
       )}
     </>
   );

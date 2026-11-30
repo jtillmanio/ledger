@@ -319,7 +319,7 @@ describe("one empty state, not one per empty quarter (AC-4)", () => {
     expect(line).toHaveLength(1);
     expect(line[0].textContent).toBe(`${kWords(room)} of room across Q2–Q4`);
     // 2.10b's Suggest opens the planning sheet at the quarter ahead with the most room: Q2–Q4 are empty, so the first.
-    expect(doc.querySelector(".plan-room-sub")?.textContent).toBe("Suggest opens the planning sheet at the quarter with the most room.");
+    expect(doc.querySelector(".plan-room-sub")?.textContent).toBe("Suggest finds books for the quarter with the most room.");
     const suggest = doc.querySelector(".plan-room button.plan-suggest");
     expect(suggest?.textContent).toBe("Suggest");
     expect(suggest?.getAttribute("data-plan-target")).toBe("2027-Q2");

@@ -15,8 +15,8 @@ export default function RailLegend({ hidden = false, settled = false }: { hidden
       <li><i className="lg est" aria-hidden="true" /><span className="mono">~</span> estimated</li>
       {settled
         ? <li><i className="lg ovr settled" aria-hidden="true" /> over, accepted (settled)</li>
-        : <li><i className="lg ovr" aria-hidden="true" /> over capacity</li>}
-      <li><i className="lg stk" aria-hidden="true" /><span className="mono">+N</span> merged under 24px, or folded past the top</li>
+        : <li><i className="lg ovr" aria-hidden="true" /> over the limit</li>}
+      <li><i className="lg stk" aria-hidden="true" /><span className="mono">+N</span> combined when small, or folded past the top</li>
       <li><i className="lg nqt" aria-hidden="true" /> year, no quarter</li>
     </ul>
   );

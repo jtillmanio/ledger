@@ -78,7 +78,7 @@ export function useOwnedToggle(bookId: string, owned: readonly string[], title: 
       });
     } catch {
       show(format, !next);
-      fail({ label: `Couldn't save ${title}. Nothing changed.`, retry: () => void toggle(format, next) });
+      fail({ label: `Couldn't save ${title}.`, retry: () => void toggle(format, next) });
     }
   }
 

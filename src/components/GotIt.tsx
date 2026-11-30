@@ -62,7 +62,7 @@ export default function GotIt({ bookId, title, children }: { bookId: string; tit
       });
       if ("refused" in done) setProblem(`Not saved: ${done.refused}.`);
     } catch {
-      setProblem("Couldn't save that. Nothing changed.");
+      setProblem("Couldn't save that.");
     } finally {
       setSaving(false);
     }

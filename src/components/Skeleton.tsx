@@ -222,8 +222,8 @@ export function BooksNowSkeleton() {
       </div>
       {/* The status control's badge (task 1.17b) holds its row's height. */}
       <div className="now-status"><Bar w="5rem" className="sk-now-status" /></div>
-      {/* The foot wraps to two lines on a phone, and fits one from the tablet up. */}
-      <p className="now-foot"><Bar w="85%" className="sk-now-foot" /><Bar w="45%" className="sk-now-foot two" /></p>
+      {/* The foot fits one line at every width since the copy pass shortened it (6.27, TASK-165). */}
+      <p className="now-foot"><Bar w="85%" className="sk-now-foot" /></p>
     </section>
   );
 }
