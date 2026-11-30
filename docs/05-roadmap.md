@@ -4741,7 +4741,7 @@ day-precise Calibre date of 2024-07-01 against the Ledger's 2024-03-14 returns
 one write, as today; a book new to the Ledger from the year-only record has one
 read finished 2024-07-01, `approximate`.
 
-### ☐ 4.4c A listen's date in Calibre, and a date changed on either side · M
+### ☑ 4.4c A listen's date in Calibre, and a date changed on either side · M
 Owner intake, 2026-11-24 and 2026-11-25 (D-184; **amends D-133**, under which
 the Ledger's reads always win from the books cutover). The owner's Calibre
 gains a date column, `#listened_date`. From the cutover, a date changed in

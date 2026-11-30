@@ -727,7 +727,9 @@ describe("#listened_date: the latest listen's finish goes out (task 4.4c, D-184)
     expect(first.holdings[0]).toMatchObject({ listenedOn: "2025-07-01", listenedPrecision: "approximate" });
     expect(listenWrites(first)).toEqual([]);
     expect(first.report.out).toEqual([]);
-    // In another year it goes out as the Ledger's day, as #date_read does.
+    // In another year it goes out as the Ledger's day, as #date_read does: on a run with no record
+    // (AC-4's first run). With the first run's record, Calibre's change would come in (D-184, below).
+    await sql`DELETE FROM calibre_sync_reads`;
     const other = await sync(payloadOf([{ ...records[0], dateRead: "2024", dateListened: "2024" }]));
     expect(listenWrites(other).map((o) => [o.from, o.to])).toEqual([["2024-07-01", "2025-07-01"]]);
   });
@@ -747,5 +749,290 @@ describe("#listened_date: the latest listen's finish goes out (task 4.4c, D-184)
       expect(res.status).toBe(400);
     }
     expect(await sql`SELECT * FROM calibre_syncs`).toEqual([]);
+  });
+});
+
+describe("a date changed on either side: the side that changed wins (task 4.4c, D-184)", () => {
+  // `missingColumns` empty is CALIBRE_SYNC_READS on; HELD is the command's payload with it off.
+  // Each run records what Calibre showed and what the Ledger held (`calibre_sync_reads`); the
+  // next run compares both sides with it. Piranesi: a text read and a listen; Jonathan Strange:
+  // a text read alone.
+  const HELD: SyncPayload["missingColumns"] = ["#read", "#date_read", "#listened_date"];
+  const heard: CalibreRecord = { calibreId: 50, title: "Piranesi", authors: ["Susanna Clarke"], read: true, ledgerStatus: "read" };
+  const seen: CalibreRecord = { calibreId: 51, title: "Jonathan Strange", authors: ["Susanna Clarke"], read: true, ledgerStatus: "read" };
+  const records = [heard, seen];
+  const day = (finishedOn: string | null, precision = finishedOn ? "exact" : "none") => ({ finishedOn, precision });
+  const outFor = (r: SyncResult, calibreId: number, column: string) =>
+    r.report.out.filter((o) => o.calibreId === calibreId && o.column === column).map((o) => [o.from, o.to]);
+  const changesFor = (r: SyncResult, calibreId: number) => r.report.in.filter((c) => c.calibreId === calibreId).flatMap((c) => c.changes);
+  const readsOf = (bookId: string) =>
+    sql`SELECT finished_on::text, finished_on_precision, format, year_rank FROM read_events WHERE book_id = ${bookId} ORDER BY finished_on NULLS FIRST, id`;
+  const finishOf = async (bookId: string) =>
+    (await sql`SELECT status, finished_on::text FROM book_status WHERE book_id = ${bookId}`)[0];
+  /** Calibre's records after the command wrote a run's answer, with `edit` applied to one book. */
+  const after = (r: SyncResult, calibreId: number, edit: Partial<CalibreRecord>, from = records) =>
+    written(from, r).map((rec) => (rec.calibreId === calibreId ? { ...rec, ...edit } : rec));
+
+  async function finished(bookId: string, on: string | null, format: "text" | "audio", rank: number | null = null) {
+    await sql`INSERT INTO read_events (user_id, book_id, finished_on, finished_on_precision, format, year_rank)
+      VALUES (${USER}, ${bookId}, ${on}, ${on ? "exact" : "none"}, ${format}, ${rank})`;
+  }
+
+  beforeEach(async () => {
+    await author("susanna-clarke", "Susanna Clarke");
+    await book({ id: "piranesi", title: "Piranesi", authorId: "susanna-clarke", calibreId: 50 });
+    await book({ id: "jonathan-strange", title: "Jonathan Strange", authorId: "susanna-clarke", calibreId: 51 });
+  });
+
+  describe("on books the Ledger has read", () => {
+    beforeEach(async () => {
+      await finished("piranesi", "2026-03-01", "text");
+      await finished("piranesi", "2026-05-02", "audio");
+      await status("piranesi", "read", "2026-05-02");
+      await finished("jonathan-strange", "2026-03-01", "text");
+      await status("jonathan-strange", "read", "2026-03-01");
+    });
+
+    it("the Check: #listened_date changed in Calibre only re-dates the listen, listed under in, nothing out for the column (AC-1)", async () => {
+      const first = await sync(payloadOf(records));
+      const changed = after(first, 50, { dateListened: "2026-05-09", listenedPrecision: "exact" });
+      const second = await sync(payloadOf(changed));
+
+      expect(await readsOf("piranesi")).toEqual([
+        { finished_on: "2026-03-01", finished_on_precision: "exact", format: "text", year_rank: null },
+        { finished_on: "2026-05-09", finished_on_precision: "exact", format: "audio", year_rank: null },
+      ]);
+      // The latest read moved, and book_status with it (D-133).
+      expect(await finishOf("piranesi")).toEqual({ status: "read", finished_on: "2026-05-09" });
+      expect(changesFor(second, 50)).toEqual([{ field: "date listened", from: day("2026-05-02"), to: day("2026-05-09") }]);
+      expect(outFor(second, 50, "#listened_date")).toEqual([]);
+      expect(second.report.notes).toEqual([]);
+      // The stored log says it too: the page reads it from there.
+      const [log] = await sql<{ report: SyncResult["report"] }[]>`SELECT report FROM calibre_syncs WHERE id = ${second.id}`;
+      expect(log.report.in).toEqual(second.report.in);
+
+      // The command writes the answer (#date_read follows the latest read); the next run is quiet.
+      const third = await sync(payloadOf(written(changed, second)));
+      expect(third.report.in).toEqual([]);
+      expect(third.report.out).toEqual([]);
+    });
+
+    it("the Check: changed on both sides, the Ledger's is written and the run lists the conflict (AC-1)", async () => {
+      const first = await sync(payloadOf(records));
+      const [listen] = await sql<{ id: number }[]>`SELECT id FROM read_events WHERE book_id = 'piranesi' AND format = 'audio'`;
+      await writes.redateBookRead(USER, { bookId: "piranesi", readId: listen.id, finish: { on: "2026-05-12", precision: "exact" } });
+
+      const second = await sync(payloadOf(after(first, 50, { dateListened: "2026-05-09", listenedPrecision: "exact" })));
+
+      expect((await readsOf("piranesi")).map((r) => [r.format, r.finished_on])).toEqual([["text", "2026-03-01"], ["audio", "2026-05-12"]]);
+      expect(outFor(second, 50, "#listened_date")).toEqual([["2026-05-09", "2026-05-12"]]);
+      expect(changesFor(second, 50)).toEqual([]);
+      expect(second.report.notes).toEqual([
+        "Piranesi: Date listened changed on both sides (Calibre 2026-05-09, the Ledger 2026-05-12); the Ledger's written",
+      ]);
+    });
+
+    it("both changed to the same day is no conflict: the sides agree", async () => {
+      const first = await sync(payloadOf(records));
+      const [listen] = await sql<{ id: number }[]>`SELECT id FROM read_events WHERE book_id = 'piranesi' AND format = 'audio'`;
+      await writes.redateBookRead(USER, { bookId: "piranesi", readId: listen.id, finish: { on: "2026-05-09", precision: "exact" } });
+      const second = await sync(payloadOf(after(first, 50, { dateListened: "2026-05-09", listenedPrecision: "exact" })));
+      expect(second.report.notes).toEqual([]);
+      expect(outFor(second, 50, "#listened_date")).toEqual([]);
+      expect(changesFor(second, 50)).toEqual([]);
+    });
+
+    it("#date_read changed in Calibre only re-dates the latest read", async () => {
+      const first = await sync(payloadOf(records));
+      const second = await sync(payloadOf(after(first, 51, { dateRead: "2026-03-04", precision: "exact" })));
+      expect(await readsOf("jonathan-strange")).toEqual([
+        { finished_on: "2026-03-04", finished_on_precision: "exact", format: "text", year_rank: null },
+      ]);
+      expect(changesFor(second, 51)).toEqual([{ field: "date read", from: day("2026-03-01"), to: day("2026-03-04") }]);
+      expect(outFor(second, 51, "#date_read")).toEqual([]);
+    });
+
+    it("a Calibre year alone re-dates to its July 1st, approximate, as extract reads one; a year in step changes nothing", async () => {
+      const first = await sync(payloadOf(records));
+      const inStep = await sync(payloadOf(after(first, 51, { dateRead: "2026", precision: "approximate" })));
+      expect(changesFor(inStep, 51)).toEqual([]);
+      const moved = await sync(payloadOf(after(first, 51, { dateRead: "2024", precision: "approximate" })));
+      expect(changesFor(moved, 51)).toEqual([{ field: "date read", from: day("2026-03-01"), to: day("2024-07-01", "approximate") }]);
+      expect(await readsOf("jonathan-strange")).toEqual([
+        { finished_on: "2024-07-01", finished_on_precision: "approximate", format: "text", year_rank: null },
+      ]);
+    });
+
+    it("the Check's switch: with CALIBRE_SYNC_READS off, a changed Calibre date writes nothing to read_events (AC-1)", async () => {
+      const first = await sync(payloadOf(records));
+      const before = await readsOf("piranesi");
+      const changed = after(first, 50, { dateRead: "2026-05-07", precision: "exact", dateListened: "2026-05-09", listenedPrecision: "exact" });
+      const held = await sync(payloadOf(changed, { missingColumns: HELD }));
+      expect(await readsOf("piranesi")).toEqual(before);
+      expect(held.report.in).toEqual([]);
+      expect(held.report.notes).toEqual([]);
+    });
+
+    it("a ranked read moved to another year by Calibre leaves its old year's ranking in the same run (AC-2, D-169)", async () => {
+      await sql`UPDATE read_events SET year_rank = 1 WHERE book_id = 'jonathan-strange'`;
+      await sql`UPDATE read_events SET year_rank = 2 WHERE book_id = 'piranesi' AND format = 'audio'`;
+      const first = await sync(payloadOf(records));
+      const second = await sync(payloadOf(after(first, 51, { dateRead: "2025-11-20", precision: "exact" })));
+      expect(await readsOf("jonathan-strange")).toEqual([
+        { finished_on: "2025-11-20", finished_on_precision: "exact", format: "text", year_rank: null },
+      ]);
+      // 2026 closes up: Piranesi's listen is first now.
+      expect(await sql`SELECT book_id, year_rank FROM read_events WHERE year_rank IS NOT NULL`)
+        .toEqual([{ book_id: "piranesi", year_rank: 1 }]);
+      expect(changesFor(second, 51)).toEqual([{ field: "date read", from: day("2026-03-01"), to: day("2025-11-20") }]);
+    });
+
+    it("a date cleared in Calibre never unreads the book: its date stays, the conflict is listed, the Ledger's goes back (AC-3)", async () => {
+      // In step first: the command wrote the first run's answer, and the second run found Calibre
+      // showing it. (Straight after a write, Calibre's old value back reads as a failed write, and
+      // the Ledger's is written again: the record keeps what Calibre showed before the write.)
+      const first = await sync(payloadOf(records));
+      const inStep = written(records, first);
+      const quiet = await sync(payloadOf(inStep));
+      expect(quiet.report.out).toEqual([]);
+      const second = await sync(payloadOf(after(quiet, 51, { dateRead: null, precision: null }, inStep)));
+      expect(await finishOf("jonathan-strange")).toEqual({ status: "read", finished_on: "2026-03-01" });
+      expect((await readsOf("jonathan-strange")).map((r) => r.finished_on)).toEqual(["2026-03-01"]);
+      expect(second.holdings.find((h) => h.calibreId === 51)).toMatchObject({ read: true, finishedOn: "2026-03-01" });
+      expect(second.report.notes).toEqual(["Jonathan Strange: Date read cleared in Calibre; the Ledger's 2026-03-01 written back"]);
+      expect(outFor(second, 51, "#date_read")).toEqual([[null, "2026-03-01"]]);
+      expect(changesFor(second, 51)).toEqual([]);
+    });
+
+    it("the first run after this change has nothing to compare with: nothing comes in, the Ledger's dates go out (AC-4)", async () => {
+      expect(await sql`SELECT * FROM calibre_sync_reads`).toEqual([]);
+      const changed = [{ ...heard, dateRead: "2026-05-07", precision: "exact" as const, dateListened: "2026-05-09", listenedPrecision: "exact" as const }, seen];
+      const first = await sync(payloadOf(changed));
+      expect(first.report.in).toEqual([]);
+      expect(first.report.notes).toEqual([]);
+      expect((await readsOf("piranesi")).map((r) => r.finished_on)).toEqual(["2026-03-01", "2026-05-02"]);
+      expect(outFor(first, 50, "#date_read")).toEqual([["2026-05-07", "2026-05-02"]]);
+      expect(outFor(first, 50, "#listened_date")).toEqual([["2026-05-09", "2026-05-02"]]);
+      // And it leaves the record the next run compares with.
+      expect(await sql`SELECT calibre_id, calibre_date_read, calibre_listened, ledger_read, ledger_date_read::text, ledger_listened::text
+        FROM calibre_sync_reads ORDER BY calibre_id`).toEqual([
+        { calibre_id: 50, calibre_date_read: "2026-05-07", calibre_listened: "2026-05-09", ledger_read: true, ledger_date_read: "2026-05-02", ledger_listened: "2026-05-02" },
+        { calibre_id: 51, calibre_date_read: null, calibre_listened: null, ledger_read: true, ledger_date_read: "2026-03-01", ledger_listened: null },
+      ]);
+    });
+
+    it("a calibredb write that failed is not a change in Calibre: the Ledger's goes out again", async () => {
+      const changed = [{ ...seen, dateRead: "2026-02-14", precision: "exact" as const }];
+      await sync(payloadOf(changed));
+      // The command's write failed: Calibre still shows its own day on the next run.
+      const second = await sync(payloadOf(changed));
+      expect(changesFor(second, 51)).toEqual([]);
+      expect((await readsOf("jonathan-strange")).map((r) => r.finished_on)).toEqual(["2026-03-01"]);
+      expect(outFor(second, 51, "#date_read")).toEqual([["2026-02-14", "2026-03-01"]]);
+    });
+
+    it("both columns re-dating one read to different days: a conflict, the Ledger's kept", async () => {
+      await sql`DELETE FROM read_events WHERE book_id = 'piranesi' AND format = 'text'`;
+      const first = await sync(payloadOf(records));
+      const second = await sync(payloadOf(after(first, 50, {
+        dateRead: "2026-05-07", precision: "exact", dateListened: "2026-05-09", listenedPrecision: "exact",
+      })));
+      expect((await readsOf("piranesi")).map((r) => r.finished_on)).toEqual(["2026-05-02"]);
+      expect(changesFor(second, 50)).toEqual([]);
+      expect(second.report.notes).toEqual([
+        "Piranesi: Date read and Date listened would re-date one read to different days (2026-05-07, 2026-05-09); the Ledger's written",
+      ]);
+    });
+  });
+
+  describe("a book the Ledger has no read of (TASK-160's question; owner at TASK-158's plan gate)", () => {
+    // A wanted book: no status row, Coming out lists it. Calibre marks it read.
+    const got: CalibreRecord = { calibreId: 52, title: "The Strength of the Few", authors: ["James Islington"], read: true, dateRead: "2026-11-20", precision: "exact" };
+
+    beforeEach(async () => {
+      await author("james-islington", "James Islington");
+      await book({ id: "strength-of-the-few", title: "The Strength of the Few", authorId: "james-islington", calibreId: 52 });
+    });
+
+    it("Calibre's read comes in as the book's first read, once a record says the Ledger had none", async () => {
+      // Before the cutover the read columns are held; the run still records both sides.
+      const held = await sync(payloadOf([got], { missingColumns: HELD }));
+      expect(held.report.in).toEqual([]);
+      expect(await sql`SELECT * FROM read_events WHERE book_id = 'strength-of-the-few'`).toEqual([]);
+
+      const on = await sync(payloadOf([got]));
+      expect(await readsOf("strength-of-the-few")).toEqual([
+        { finished_on: "2026-11-20", finished_on_precision: "exact", format: "text", year_rank: null },
+      ]);
+      expect(await finishOf("strength-of-the-few")).toEqual({ status: "read", finished_on: "2026-11-20" });
+      expect(changesFor(on, 52)).toEqual([
+        { field: "status", from: null, to: "read" }, { field: "read", from: null, to: day("2026-11-20") },
+      ]);
+      // Nothing goes back over Calibre's read.
+      expect(on.report.out.filter((o) => o.calibreId === 52).map((o) => o.column)).toEqual(["#ledger_status"]);
+    });
+
+    it("not on the first run, with no record (AC-4): the Ledger's goes out as before", async () => {
+      const first = await sync(payloadOf([got]));
+      expect(await sql`SELECT * FROM read_events WHERE book_id = 'strength-of-the-few'`).toEqual([]);
+      expect(first.report.in.flatMap((c) => c.changes).some((c) => c.field === "read")).toBe(false);
+    });
+
+    it("not when the Ledger had a read at the last run: a read undone in the Ledger goes out cleared", async () => {
+      await finished("strength-of-the-few", "2026-11-20", "text");
+      await status("strength-of-the-few", "read", "2026-11-20");
+      const first = await sync(payloadOf([got]));
+      await sql`DELETE FROM read_events WHERE book_id = 'strength-of-the-few'`;
+      await sql`UPDATE book_status SET status = 'to_read', finished_on = NULL, finished_on_precision = 'none' WHERE book_id = 'strength-of-the-few'`;
+      const second = await sync(payloadOf(written([got], first)));
+      expect(await sql`SELECT * FROM read_events WHERE book_id = 'strength-of-the-few'`).toEqual([]);
+      expect(outFor(second, 52, "#read")).toEqual([[true, false]]);
+      expect(outFor(second, 52, "#date_read")).toEqual([["2026-11-20", null]]);
+    });
+  });
+
+  describe("a listen only Calibre dates (TASK-157's note; owner at TASK-158's plan gate)", () => {
+    // Extract loads every Calibre read as text: the Ledger has Jonathan Strange's read, no listen.
+    beforeEach(async () => {
+      await finished("jonathan-strange", "2026-05-02", "text");
+      await status("jonathan-strange", "read", "2026-05-02");
+    });
+    const listened = (on: string): CalibreRecord =>
+      ({ ...seen, dateRead: "2026-05-02", precision: "exact", dateListened: on, listenedPrecision: "exact" });
+
+    it("on the day a read finished, that read becomes the listen; nothing clears Calibre's", async () => {
+      await sync(payloadOf([listened("2026-05-02")], { missingColumns: HELD }));
+      const on = await sync(payloadOf([listened("2026-05-02")]));
+      expect(await readsOf("jonathan-strange")).toEqual([
+        { finished_on: "2026-05-02", finished_on_precision: "exact", format: "audio", year_rank: null },
+      ]);
+      expect(changesFor(on, 51)).toEqual([{ field: "listen", from: null, to: day("2026-05-02") }]);
+      expect(on.report.out).toEqual([]);
+    });
+
+    it("on another day, a listen is logged beside the read, unranked", async () => {
+      await sql`UPDATE read_events SET year_rank = 1 WHERE book_id = 'jonathan-strange'`;
+      await sync(payloadOf([listened("2025-08-10")], { missingColumns: HELD }));
+      const on = await sync(payloadOf([listened("2025-08-10")]));
+      expect(await readsOf("jonathan-strange")).toEqual([
+        { finished_on: "2025-08-10", finished_on_precision: "exact", format: "audio", year_rank: null },
+        { finished_on: "2026-05-02", finished_on_precision: "exact", format: "text", year_rank: 1 },
+      ]);
+      expect(changesFor(on, 51)).toEqual([{ field: "listen", from: null, to: day("2025-08-10") }]);
+      expect(on.report.out).toEqual([]);
+      expect(await finishOf("jonathan-strange")).toEqual({ status: "read", finished_on: "2026-05-02" });
+    });
+
+    it("on a book with no read in the Ledger it isn't taken in, and the run says so", async () => {
+      await sql`DELETE FROM read_events WHERE book_id = 'jonathan-strange'`;
+      await sql`UPDATE book_status SET status = 'to_read', finished_on = NULL, finished_on_precision = 'none' WHERE book_id = 'jonathan-strange'`;
+      const rec = { ...listened("2026-05-02"), read: false, dateRead: null, precision: null };
+      await sync(payloadOf([rec], { missingColumns: HELD }));
+      const on = await sync(payloadOf([rec]));
+      expect(await sql`SELECT * FROM read_events WHERE book_id = 'jonathan-strange'`).toEqual([]);
+      expect(on.report.notes).toEqual([
+        "Jonathan Strange: Calibre's Date listened 2026-05-02 has no read in the Ledger to go with; the Ledger's written",
+      ]);
+    });
   });
 });

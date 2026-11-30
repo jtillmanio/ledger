@@ -641,6 +641,29 @@ export const calibreDecisions = pgTable("calibre_decisions", {
     ${t.decision} IN ('merge', 'separate') AND (${t.decision} = 'merge') = (${t.bookId} IS NOT NULL)`),
 }));
 
+// What the last Calibre sync left for a book's read columns (task 4.4c, D-184;
+// owner at TASK-158's plan gate): the date read and date listened Calibre
+// showed (`2026-05-02`, or a year alone, `2026`, as the command reads them;
+// NULL for none or a column the library lacks), and what the Ledger held at
+// the end of that run (whether it had a read, the latest read's finish, the
+// latest dated listen's). The next run compares both sides with it: the side
+// that changed wins. Two sides, not one, so a calibredb write that failed
+// (Calibre still showing its old value) is never read as a change in Calibre.
+// Not derived: neither side's past can be rebuilt from what is stored now.
+// Rewritten each run. Keyed on Calibre's id with no foreign key to `books`
+// (owner at TASK-158's plan gate), so the books cutover's last load, which
+// truncates `books` CASCADE, keeps it: the first sync after it compares with
+// the last held run's record, not AC-4's empty one. A book that takes a merged
+// Calibre id takes its record. No user_id (D-91).
+export const calibreSyncReads = pgTable("calibre_sync_reads", {
+  calibreId: integer("calibre_id").primaryKey(),
+  calibreDateRead: text("calibre_date_read"),
+  calibreListened: text("calibre_listened"),
+  ledgerRead: boolean("ledger_read").notNull(),
+  ledgerDateRead: date("ledger_date_read", { mode: "string" }),
+  ledgerListened: date("ledger_listened", { mode: "string" }),
+});
+
 // Following a subseries (task 2.2h, D-117): as shelf_follows, no user_id
 // (D-91). A finish follows it for you, so *Not following* is kept as 'off', as
 // on series_follows. subseries_progress counts what is read in it.

@@ -9,8 +9,11 @@
  * - matched: Calibre's title, author, series and index, subseries and index,
  *   universe and position, genres, and its `stated` word count (where it has
  *   one) replace the Ledger's; a field the payload leaves out is left alone,
- *   and null clears it. The page count (Hardcover's first, D-130) and the reads
- *   (the Ledger's from the books cutover, D-133) are never touched. A matched book
+ *   and null clears it. The page count (Hardcover's first, D-130) is never
+ *   touched. A read's date changed on either side: the side that changed wins
+ *   (task 4.4c, D-184, amending D-133), against what the last run left on both
+ *   sides (`calibre_sync_reads`), only for a read column the command doesn't
+ *   hold (`takeReads`); a book with no record takes nothing in. A matched book
  *   with no status row is made Unlisted, unless Calibre marks it read (task 5.7b,
  *   D-185): a wanted book leaves Coming out once Calibre has it. A status stays.
  * - new: created at Unlisted (D-83), or Read with its one `read_events` row
@@ -42,17 +45,22 @@
  * cutover (1.26): what is written into Calibre is the command's.
  *
  * One transaction, one log row (`calibre_syncs`) per run; a run with nothing
- * in and nothing out logs empty lists. It takes the add flows' lock, so an add
- * and a sync never create one book twice.
+ * in and nothing out logs empty lists. A conflict between the two sides' dates
+ * is a note. It takes the add flows' lock, so an add and a sync never create
+ * one book twice, then the ranking lock before any book's when a read may move.
  */
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import {
-  db, authors, books, bookGenres, bookSeries, bookStatus, bookSubseries, bookUniverses, calibreDecisions, calibreSyncs,
-  readEvents,
+  db, authors, books, bookGenres, bookSeries, bookStatus, bookSubseries, bookUniverses, calibreDecisions, calibreSyncReads,
+  calibreSyncs, readEvents,
 } from "@/db";
 import { hardcoverAsker, lookUpBook, Stop, wait, type Lookup } from "@/db/backfill";
-import { addLock, createBooks, type BookRow, type Tx } from "@/db/writes";
+import {
+  addLock, createBooks, logPastReadIn, makeListenIn, NotRead, rankingLock, redateReadIn, saveBookStatusIn, StartAfterFinish,
+  type BookRow, type Tx,
+} from "@/db/writes";
 import { cleanKey } from "@/lib/book-match";
+import type { Finish } from "@/lib/finish-date";
 import { normalizeLine } from "@/lib/bulk-parse";
 import { LedgerIndex, type CalibreMatch, type LedgerBook } from "@/lib/calibre-match";
 import { slug } from "@/lib/issue-slug";
@@ -458,6 +466,13 @@ export async function syncCalibre(userId: string, payload: SyncPayload, opts: Sy
 
   return db.transaction(async (tx) => {
     await addLock(tx);
+    // A read may move this run (task 4.4c, `takeReads`): the ranking lock comes before any book's
+    // row (the matched books' updates below lock them), as every rank write takes it. Only when a
+    // read column isn't held and a record exists: with none, `takeReads` takes nothing in.
+    const readsMayMove = !(payload.missingColumns.includes("#date_read") && payload.missingColumns.includes("#listened_date"));
+    if (readsMayMove && (await tx.select({ id: calibreSyncReads.calibreId }).from(calibreSyncReads).limit(1)).length) {
+      await rankingLock(tx, userId);
+    }
     const { ledger, decisions } = await loadLedger(tx);
     const plans = planRun(payload.records, library, ledger, decisions);
     const names = new Names(tx);
@@ -617,6 +632,9 @@ export async function syncCalibre(userId: string, payload: SyncPayload, opts: Sy
       if (!library.has(b.calibreId!)) report.gone.push({ bookId: b.id, title: b.title, calibreId: b.calibreId! });
     }
 
+    // A read's date changed on either side: the side that changed wins (task 4.4c, D-184).
+    await takeReads(tx, userId, matched, report);
+
     // What the Ledger holds, and what differs from Calibre's.
     const holdings = await holdingsFor(tx, userId, payload.calibreIds);
     const byCalibre = new Map(holdings.map((h) => [h.calibreId, h]));
@@ -646,9 +664,226 @@ export async function syncCalibre(userId: string, payload: SyncPayload, opts: Sy
       out("#owned", [...(rec.owned ?? [])].sort(), h.owned);
     }
 
+    // What this run leaves on both sides, for the next run to compare with (task 4.4c): every
+    // book the run matched or created, held columns included, so the cutover finds a record.
+    const recorded = payload.records.flatMap((rec) => {
+      const h = byCalibre.get(rec.calibreId);
+      const plan = plans.get(rec);
+      return h && plan && (plan.kind === "match" || plan.kind === "create") ? [{
+        calibreId: rec.calibreId, calibreDateRead: rec.dateRead || null, calibreListened: rec.dateListened || null,
+        ledgerRead: h.read, ledgerDateRead: h.finishedOn, ledgerListened: h.listenedOn,
+      }] : [];
+    });
+    for (let i = 0; i < recorded.length; i += RECORD_CHUNK) {
+      await tx.insert(calibreSyncReads).values(recorded.slice(i, i + RECORD_CHUNK)).onConflictDoUpdate({
+        target: calibreSyncReads.calibreId,
+        set: {
+          calibreDateRead: sql`excluded.calibre_date_read`, calibreListened: sql`excluded.calibre_listened`,
+          ledgerRead: sql`excluded.ledger_read`, ledgerDateRead: sql`excluded.ledger_date_read`,
+          ledgerListened: sql`excluded.ledger_listened`,
+        },
+      });
+    }
+
     const [row] = await tx.insert(calibreSyncs).values({ report }).returning({ id: calibreSyncs.id, ranAt: calibreSyncs.ranAt });
     return { id: row.id, ranAt: row.ranAt.toISOString(), holdings, report };
   });
+}
+
+/** Rows one insert of the record carries: six values each, well under Postgres's 65,535 parameters. */
+const RECORD_CHUNK = 5_000;
+
+/** Calibre's date as the command reads it: a day, a year alone, or none. */
+type Shown = string | null | undefined;
+
+/**
+ * Two dates are one (task 4.4b's rule): equal, or one a year alone and the other a day in it, since
+ * Calibre shows a date written as a day as its year when its column's format is a year.
+ */
+function inStep(a: Shown, b: Shown): boolean {
+  const x = a || null;
+  const y = b || null;
+  if (x === y) return true;
+  if (!x || !y) return false;
+  return (x.length === 4 && y.startsWith(x)) || (y.length === 4 && x.startsWith(y));
+}
+
+/** Calibre's date as a finish the Ledger stores: a year alone is its July 1st, `approximate` (data model 2.17). */
+function calibreFinish(shown: string, precision: Precision | null | undefined): Finish {
+  return { on: calibreDay(shown), precision: shown.length === 4 || precision === "approximate" ? "approximate" : "exact" };
+}
+
+const asChange = (f: { on: string | null; precision: Precision }) => ({ finishedOn: f.on, precision: f.precision });
+
+/**
+ * Calibre's read dates in (task 4.4c, D-184; owner at TASK-158's plan gate). For each matched book
+ * with a record of the last run (`calibre_sync_reads`), and each date column the command doesn't
+ * hold or lack (`missingColumns`: before the books cutover it holds the read columns, D-87):
+ *
+ * - Calibre's value changed since (neither what Calibre showed then, nor what the Ledger held, which
+ *   the command then wrote: a write that failed is not a change) and the Ledger's didn't: Calibre's
+ *   re-dates the latest read (`#date_read`) or the latest listen (`#listened_date`), through the
+ *   re-date the app makes (`redateReadIn`, 1.17b; a ranked read moved out of its year leaves it,
+ *   D-169), listed under *in*. Both changed: a note, and the Ledger's goes out. Cleared in Calibre:
+ *   a note, the book stays read, and the Ledger's goes back. Both columns re-dating one read to
+ *   different days: a note, the Ledger's kept.
+ * - A book with no read in the Ledger, and none at the last run, that Calibre marks read: Calibre's
+ *   read is its first (`saveBookStatusIn`, status Read), as a created book's is.
+ * - A book with no listen in the Ledger, and none at the last run, that Calibre dates a listen: the
+ *   read finishing that day becomes the listen (extract loads Calibre's reads as `text`), else a
+ *   listen is logged beside the book's reads (`logPastReadIn`, unranked). A book not read: a note.
+ *
+ * A book with no record (the first run after this change, AC-4) takes nothing in. Comparisons use
+ * 4.4b's rule (`inStep`); a Calibre year alone comes in as its July 1st, `approximate`, as extract
+ * reads one, so no stored date is written or read differently. Locks: the sync's add lock, the
+ * ranking lock (taken by `syncCalibre` before any book's row), every book this touches in id order,
+ * then the listen lock (a first read's status write): no book is asked for after it. The record keeps
+ * a day, not its precision: a precision alone changed in the Ledger is not a change (accepted).
+ */
+async function takeReads(
+  tx: Tx, userId: string, matched: [CalibreRecord, Extract<Plan, { kind: "match" }>][], report: SyncReport,
+) {
+  const on = (c: CalibreColumn) => !report.skippedColumns.includes(c);
+  const dates = on("#date_read");
+  const listens = on("#listened_date");
+  const firstReads = dates && on("#read");
+  if (matched.length === 0 || !(dates || listens)) return;
+  const ids = matched.map(([rec]) => rec.calibreId);
+  const prior = new Map((await tx.select().from(calibreSyncReads).where(inArray(calibreSyncReads.calibreId, ids)))
+    .map((r) => [r.calibreId, r]));
+  // A record exists, so `syncCalibre` took the ranking lock before any book's row.
+  if (prior.size === 0) return;
+  const pre = new Map((await holdingsFor(tx, userId, ids)).map((h) => [h.calibreId, h]));
+  // Every book this may write, locked before the first write, in id order: a first read's status
+  // write takes the listen lock, and nothing may ask for a book's row after it (book, then listen,
+  // as every status write takes them).
+  const touched = [...pre.values()].filter((h) => prior.has(h.calibreId)).map((h) => h.bookId);
+  if (touched.length) {
+    await tx.select({ id: books.id }).from(books)
+      .where(and(inArray(books.id, touched), isNull(books.deletedAt))).orderBy(books.id).for("no key update");
+  }
+
+  for (const [rec] of matched) {
+    const h = pre.get(rec.calibreId);
+    const was = prior.get(rec.calibreId);
+    if (!h || !was) continue;
+    const title = normalizeLine(rec.title);
+    const note = (s: string) => report.notes.push(`${title}: ${s}`);
+    const changes: FieldChange[] = [];
+    const redates: { column: CalibreColumn; field: string; readId: number | null; from: Finish; to: Finish }[] = [];
+    let read = h.read;
+
+    if (dates) {
+      const now = rec.dateRead || null;
+      if (h.read) {
+        const calibreChanged = !inStep(now, was.calibreDateRead) && !inStep(now, was.ledgerDateRead);
+        const ledgerChanged = h.finishedOn !== was.ledgerDateRead;
+        if (calibreChanged && !inStep(now, h.finishedOn)) {
+          if (!now) note(`Date read cleared in Calibre; the Ledger's ${h.finishedOn} written back`);
+          else if (ledgerChanged) note(`Date read changed on both sides (Calibre ${now}, the Ledger ${h.finishedOn ?? "none"}); the Ledger's written`);
+          else redates.push({
+            column: "#date_read", field: "date read", readId: await latestReadId(tx, userId, h.bookId, false),
+            from: { on: h.finishedOn, precision: h.precision }, to: calibreFinish(now, rec.precision),
+          });
+        }
+      } else if (firstReads && !was.ledgerRead && calibreRead(rec).read) {
+        const finish = calibreRead(rec);
+        const saved = await saveBookStatusIn(tx, userId, {
+          bookId: h.bookId, status: "read", finish: { on: finish.finishedOn, precision: finish.precision },
+        });
+        if (saved) {
+          read = true;
+          changes.push({ field: "status", from: h.status, to: "read" }, { field: "read", from: null, to: asChange({ on: finish.finishedOn, precision: finish.precision }) });
+        }
+      }
+    }
+
+    let newListen: string | null = null;
+    if (listens) {
+      const now = rec.dateListened || null;
+      const listenId = await latestReadId(tx, userId, h.bookId, true);
+      if (listenId !== null) {
+        const calibreChanged = !inStep(now, was.calibreListened) && !inStep(now, was.ledgerListened);
+        const ledgerChanged = h.listenedOn !== was.ledgerListened;
+        if (calibreChanged && !inStep(now, h.listenedOn)) {
+          if (!now) note(`Date listened cleared in Calibre; the Ledger's ${h.listenedOn} written back`);
+          else if (ledgerChanged) note(`Date listened changed on both sides (Calibre ${now}, the Ledger ${h.listenedOn ?? "none"}); the Ledger's written`);
+          else redates.push({
+            column: "#listened_date", field: "date listened", readId: listenId,
+            from: { on: h.listenedOn, precision: h.listenedPrecision }, to: calibreFinish(now, rec.listenedPrecision),
+          });
+        }
+      } else if (now && !was.ledgerListened) {
+        newListen = now;
+      }
+    }
+
+    // One read re-dated by both columns to different days: neither comes in.
+    const [a, b] = redates;
+    if (a && b && a.readId !== null && a.readId === b.readId && a.to.on !== b.to.on) {
+      note(`Date read and Date listened would re-date one read to different days (${a.to.on}, ${b.to.on}); the Ledger's written`);
+    } else {
+      const done = new Set<number>();
+      for (const r of redates) {
+        if (r.readId !== null && !done.has(r.readId)) {
+          try {
+            if (!(await redateReadIn(tx, userId, { bookId: h.bookId, readId: r.readId, finish: r.to }))) continue;
+          } catch (e) {
+            if (!(e instanceof StartAfterFinish)) throw e;
+            note(`Calibre's ${columnWords(r.column)} ${r.to.on} is before the read's start; the Ledger's written`);
+            continue;
+          }
+          done.add(r.readId);
+        } else if (r.readId === null) {
+          // A read the status holds with no log row (the workbook's): the status write logs it with Calibre's day.
+          if (!(await saveBookStatusIn(tx, userId, { bookId: h.bookId, status: "read", finish: r.to }))) continue;
+        }
+        changes.push({ field: r.field, from: asChange(r.from), to: asChange(r.to) });
+      }
+    }
+
+    if (newListen) {
+      const finish = calibreFinish(newListen, rec.listenedPrecision);
+      const sameDay = read ? await readOn(tx, userId, h.bookId, finish.on!) : null;
+      let took = false;
+      if (sameDay !== null) {
+        took = await makeListenIn(tx, userId, h.bookId, sameDay);
+      } else if (read) {
+        try {
+          took = (await logPastReadIn(tx, userId, { bookId: h.bookId, finish, format: "audio" })) !== null;
+        } catch (e) {
+          if (!(e instanceof NotRead)) throw e;
+        }
+      }
+      if (took) changes.push({ field: "listen", from: null, to: asChange(finish) });
+      else note(`Calibre's Date listened ${newListen} has no read in the Ledger to go with; the Ledger's written`);
+    }
+
+    if (changes.length) {
+      const entry = report.in.find((c) => c.kind === "updated" && c.calibreId === rec.calibreId);
+      if (entry) entry.changes.push(...changes);
+      else report.in.push({ kind: "updated", calibreId: rec.calibreId, bookId: h.bookId, title, changes });
+    }
+  }
+}
+
+/** A column as the notes say it (`src/lib/calibre-log.ts` shows the same words). */
+const columnWords = (c: CalibreColumn) => (c === "#date_read" ? "Date read" : "Date listened");
+
+/** The book's latest read, or latest listen (`audio`), by the order every reader of the latest read uses (task 1.17c). */
+async function latestReadId(tx: Tx, userId: string, bookId: string, listen: boolean): Promise<number | null> {
+  const [row] = await tx.select({ id: readEvents.id }).from(readEvents)
+    .where(and(eq(readEvents.userId, userId), eq(readEvents.bookId, bookId), listen ? eq(readEvents.format, "audio") : undefined))
+    .orderBy(sql`${readEvents.finishedOn} DESC NULLS LAST`, desc(readEvents.id)).limit(1);
+  return row?.id ?? null;
+}
+
+/** The latest-logged of the book's reads finishing on this day, or null. */
+async function readOn(tx: Tx, userId: string, bookId: string, day: string): Promise<number | null> {
+  const [row] = await tx.select({ id: readEvents.id }).from(readEvents)
+    .where(and(eq(readEvents.userId, userId), eq(readEvents.bookId, bookId), sql`${readEvents.finishedOn} = ${day}::date`))
+    .orderBy(desc(readEvents.id)).limit(1);
+  return row?.id ?? null;
 }
 
 /** What the Ledger holds for each live book with one of these Calibre ids. */
