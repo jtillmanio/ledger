@@ -38,7 +38,7 @@ done" is the only signal available and you become the verification loop.
 
 Document names in short form: *product* is [01-product.md](01-product.md),
 *architecture* [02-architecture.md](02-architecture.md), *data model*
-[03-data-model.md](03-data-model.md) (its decisions keep their numbers, 2.1–2.21),
+[03-data-model.md](03-data-model.md) (its decisions keep their numbers, 2.1–2.22),
 *design* [04-design.md](04-design.md), *roadmap* this file, *tasklist*
 [06-tasklist.md](06-tasklist.md).
 
@@ -1544,7 +1544,9 @@ column means stop and ask), and turns the item on so it lands on that run's
 Depends on 1.8 and 1.3c. **The Check below is proposed** (1.8b's plan, 2026-10-22).
 
 **Check:** after adding an issue to run A from `/comics/A/add`, the comics *Add*
-nav item is enabled in all three navs and links to `/comics/A/add`; after a
+nav item is enabled in the two navs that draw medium items, the tablet rail
+and the sidebar, and links to `/comics/A/add` (the phone's media bar draws no
+medium items; its add is the thumb bar's *+ Add issues*, D-107); after a
 later add to run B it links to `/comics/B/add`; for a user who has added
 nothing it links to `/comics/runs`. A soft-deleted run is never the target.
 
@@ -3276,7 +3278,7 @@ adds B; with A in R's block and C queued, A comes before C.
 ### ☑ 2.7 Rebalance, and accepting an overage · M
 *Pulled ahead of 1.26 by the owner (D-139).*
 
-The catch-up affordance, one tap from the books dashboard. A sheet with four
+The catch-up affordance, on the plan page (`/books/plan`, D-200). A sheet with four
 peers, not three ways to shrink the plan:
 
 1. **Move the overage into the next year** — and show what the next year then
@@ -3305,16 +3307,17 @@ comes back next week is one the user learns to ignore.
 
 The sheet's four options are equal-weight buttons, each showing a before/after
 delta (*2028 then holds 45 books*). Once accepted, the banner reads *2027
-accepted as a stretch year on 14 Sep · Undo* in a calm state, on the dashboard
-and the plan page. Mockup: `rebalance` (the sheet and the settled state); the legacy red classes `.capnum.over` and `.pace
+accepted as a stretch year on 14 Sep · Undo* in a calm state, on the plan
+page. Mockup: `rebalance` (the sheet and the settled state); the legacy red classes `.capnum.over` and `.pace
 .big.behind` are deleted. **Settling keeps the data honest** (`Plan Rail Spec`
 A4.2): the overage is still drawn, but its hatch turns from `--hatch` to the grey
 `--hatch-settled` and the legend reads *over, accepted (settled)*; only the held
 state clears.
 
 **Check:** test that accepting 2027 at 118% stores the acceptance with a date and
-that the dashboard renders `.decide.settled` rather than `.decide`, and the
-over-rule part of each block uses `--hatch-settled`, not `--hatch`; that Undo
+that `/books/plan` renders `.decide.settled` rather than `.decide`, and the
+over-rule part of each block, on the plan page's rail and the dashboard's
+strip, uses `--hatch-settled`, not `--hatch`; that Undo
 removes it; that a later change pushing 2027 past the accepted total re-raises
 the flag; and that "even out the quarters" leaves the year's book count
 unchanged and never puts a book ahead of one that was ahead of it before.
@@ -4823,8 +4826,9 @@ D-124. Depends on 4.5 and 1.9.
 
 - **Chips and sections.** Status → *Up next*'s On deck group gains a chip per
   top-level genre that has an On deck book, and sections by top-level genre
-  (`book_genre_tree` at depth 1, `books.genre` for a book with none, D-98). The
-  chip is in the URL. A book in two top-level genres is in both sections and
+  (`book_genre_tree` at depth 1, D-98); a book with no Calibre genre sits in a
+  last *No genre* section with no chip, and a chosen genre hides it (4.5,
+  TASK-089, dropped `books.genre`). The chip is in the URL. A book in two top-level genres is in both sections and
   counts once on the tab.
 - **Nothing is stored.** On deck stays unordered (D-37); inside a section,
   books run by series, then title.
