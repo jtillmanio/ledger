@@ -73,7 +73,7 @@ export default function ShelfBooks({ shelfId, shelfName, books, empty }: {
       label={`Books on ${shelfName}`}
       renderBody={(r) => (
         <>
-          <Cover url={r.coverUrl} pending={false} />
+          <Cover url={r.coverUrl} pending={false} w={36} />
           <span className="qbody">
             <span className="qtitle">{r.title}</span>
             {(r.author || (r.status && STATUS[r.status])) && (

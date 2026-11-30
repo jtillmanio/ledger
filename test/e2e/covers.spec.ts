@@ -3,13 +3,17 @@
 // and the next-issue strip each draw one fixed box (28×42, 20×30 in compact), the cover when there is one and a
 // plain placeholder when there is none, so a cover arriving moves no row: no row's height changes, and a 381-row
 // spine scrolled end to end with every image arriving shifts the layout by under 0.1 (the roadmap Check).
-// No outside request is made: the cover host is fake, and `page.route` answers it with a one-pixel image.
+// No outside request is made: the cover host is fake, and its small copies, asked of wsrv.nl (task 4.3b), are
+// answered by `routeCovers` with a one-pixel image.
 // The runs and books are made here under `e2e-cv-` ids the rest of the suite doesn't use, removed after the last
 // test. The zero-request clause (reduced data, Show covers off) is TASK-087's.
 import { expect, test, type Page } from "@playwright/test";
 import { E2E_USER } from "../../scripts/lib/e2e.mjs";
 import { testSql, type TestSql } from "../db";
-import { FLOOR, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, screenshot, tokenColour } from "./helpers";
+import { coverSrc } from "../../src/lib/covers";
+import {
+  FLOOR, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, routeCovers, screenshot, tokenColour,
+} from "./helpers";
 
 // A check with no layout in it: runs once, in w390-light.
 const ONCE = { tag: "@at-w390-light" };
@@ -81,13 +85,33 @@ test.beforeAll(async () => {
 });
 test.afterAll(clean);
 
-/** The fake host answers every cover; nothing leaves the machine. */
+/** Every cover's small copy (asked of wsrv.nl, task 4.3b, D-192) is answered here; nothing leaves the machine. */
 async function fakeCovers(page: Page, delayMs = 0) {
-  await page.route(`${HOST}/**`, async (route) => {
+  await routeCovers(page, async (route) => {
     if (delayMs) await new Promise((r) => setTimeout(r, delayMs));
     await route.fulfill({ status: 200, contentType: "image/png", body: PIXEL });
   });
 }
+
+/** Covers held back until `release()`: every one asked is recorded with the width asked. */
+async function heldCovers(page: Page) {
+  let release!: () => void;
+  const held = new Promise<void>((r) => { release = r; });
+  const asked: { url: string; w: number }[] = [];
+  await routeCovers(page, async (route, cover) => {
+    asked.push(cover);
+    await held;
+    await route.fulfill({ status: 200, contentType: "image/png", body: PIXEL });
+  });
+  return { asked, release };
+}
+
+/** A box's place and size, to the hundredth of a pixel. */
+const rect = async (loc: ReturnType<Page["locator"]>) => {
+  const b = (await loc.boundingBox())!;
+  return Object.fromEntries(Object.entries(b).map(([k, v]) => [k, Math.round(v * 100) / 100]));
+};
+const opacity = (loc: ReturnType<Page["locator"]>) => loc.evaluate((el) => getComputedStyle(el).opacity);
 
 async function openSpine(page: Page, run: string) {
   await page.goto(`/comics/${run}`);
@@ -121,6 +145,8 @@ test("a spine row with a cover has one lazy 28×42 <img>, one without has its nu
   await expect(img).toHaveAttribute("width", "28");
   await expect(img).toHaveAttribute("height", "42");
   await expect(img).toHaveAttribute("alt", "");
+  // The small copy, twice the 28px box (task 4.3b AC-3).
+  await expect(img).toHaveAttribute("src", coverSrc(`${HOST}/issue-3.png`, 28));
   await expect(bare.locator("img")).toHaveCount(0);
   await expect(bare.locator(".rcv")).toHaveText("4");
   await expect(pending.locator(".rcv")).toHaveAttribute("data-enrich", "pending");
@@ -400,10 +426,73 @@ test("the Show covers switch in Settings turns the covers off and on, and the ch
 });
 
 test("an image that fails to load falls back to its placeholder text in the same box (AC-1)", ONCE, async ({ page }) => {
-  await page.route(`${HOST}/**`, (route) => route.abort());
+  let aborted = 0;
+  await routeCovers(page, (route) => { aborted += 1; return route.abort(); });
   await openSpine(page, BIG);
   await hydrated(page.locator(".iss .chk").first());
+  await expect.poll(() => aborted).toBeGreaterThan(0);
   await expect(page.locator("#p-3 .rcv")).toHaveText("3");
   await expect(page.locator("#p-3 .rcv img")).toHaveCount(0);
+  await expect(page.locator("#p-3 .rcv")).toHaveClass("cv rcv none");
   expect(await box(page.locator("#p-3 .rcv"))).toEqual({ width: 28, height: 42 });
+});
+
+// ---- Task 4.3b (TASK-156, F-33, D-192): a cover loads small, behind its placeholder ----
+//
+// The box asks wsrv.nl for the cover at twice its CSS width, and stays the placeholder (its text, `.none`, the
+// image transparent) until the image has loaded; then the image shows in the same box. Held back here with
+// `page.route`, so the placeholder can be looked at and measured before the image arrives.
+
+test("with cover responses held back, a Library row's box is the placeholder, the same box before and after; released, the image shows (4.3b AC-1)", FLOOR, async ({ page }) => {
+  const { asked, release } = await heldCovers(page);
+  await openLibrary(page);
+  const cv = page.locator(".book-row").filter({ has: page.locator(".row-title", { hasText: "The Way of Kings" }) }).locator(".rcv");
+  await expect.poll(() => asked.map((a) => a.url)).toContain(`${HOST}/book-1.png`);
+  // Held: the placeholder, its initials showing, the image in the box but transparent.
+  await expect(cv).toHaveClass("cv rcv none");
+  await expect(cv).toHaveText("ECT");
+  await expect(cv.locator("img")).toHaveCount(1);
+  expect(await opacity(cv.locator("img"))).toBe("0");
+  const before = await rect(cv);
+  expect(before).toMatchObject({ width: 28, height: 42 });
+
+  release();
+  await expect(cv).toHaveClass("cv rcv");
+  await expect.poll(() => opacity(cv.locator("img"))).toBe("1");
+  await expect(cv.locator("img")).toBeVisible();
+  expect(await rect(cv)).toEqual(before);
+  // The 28px box asked for 56px: at most twice its width (AC-3).
+  expect(asked.find((a) => a.url === `${HOST}/book-1.png`)!.w).toBe(56);
+});
+
+test("a held cover's fade is the motion token's, and none under reduced motion (4.3b AC-4)", ONCE, async ({ page }) => {
+  for (const reducedMotion of ["no-preference", "reduce"] as const) {
+    await page.emulateMedia({ reducedMotion });
+    const { release } = await heldCovers(page);
+    await openLibrary(page);
+    const img = page.locator(".book-row .rcv img").first();
+    await expect(img).toHaveCount(1);
+    const fade = await img.evaluate((el) => ({ property: getComputedStyle(el).transitionProperty, duration: getComputedStyle(el).transitionDuration }));
+    // An opacity fade on --dur-2 (150ms); under reduced motion none at all (globals.css: every transition off).
+    expect(fade, reducedMotion).toEqual(reducedMotion === "reduce"
+      ? { property: "none", duration: "0s" }
+      : { property: "opacity", duration: "0.15s" });
+    release();
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  }
+});
+
+// Sets its own viewports and themes: runs once, in w390-light.
+test("the held placeholder in the Library at 360 and 1280px, light and dark (4.3b AC-4)", ONCE, async ({ page }, info) => {
+  const { release } = await heldCovers(page);
+  for (const [width, height] of [[360, 780], [1280, 800]]) {
+    await page.setViewportSize({ width, height });
+    await openLibrary(page);
+    const cv = page.locator(".book-row .rcv").filter({ has: page.locator("img") }).first();
+    await expect(cv).toHaveClass("cv rcv none");
+    expect(await box(cv), `held box at ${width}px`).toEqual({ width: 28, height: 42 });
+    await expectNoHorizontalScroll(page);
+    await screenshot(page, info, `covers-library-held-${width}`);
+  }
+  release();
 });

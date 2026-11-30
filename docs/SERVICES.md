@@ -27,8 +27,9 @@ variables were not checked from here: compare them by hand with
 | [Anthropic](#anthropic-claude) | Claude Code locally; Claude's PR review and `@claude` in Actions; the design canvas and design system (claude.ai artifacts) | Your Claude subscription | `CLAUDE_CODE_OAUTH_TOKEN` | Subscription | In use |
 | [Metron](#metron) | Comics metadata backfill; *Add issues* search | metron.cloud account | `METRON_USERNAME` + `METRON_PASSWORD` (or `METRON_API_TOKEN`) | Free: 20 a minute, 5,000 a day | In use |
 | [Hardcover](#hardcover) | Book metadata, replacing Open Library (D-94) | hardcover.app account | `HARDCOVER_API_TOKEN` | Free: 60 a minute, 5,000 a day | In use (ETL, 1.14b; *Add books* search, 1.4f) |
-| [Open Library](#open-library) | Nothing: *Add books* and the ETL ask Hardcover (D-94) | None | None | Free | Retired (6.19) |
-| [Marvel Fandom wiki](#marvel-fandom-wiki) | Story titles Metron lacks | None | None | Free | In use (ETL only) |
+| [Open Library](#open-library) | The older book covers, as image URLs; *Add books* and the ETL ask Hardcover (D-94) | None | None | Free | Retired as an API (6.19); its covers still load |
+| [Marvel Fandom wiki](#marvel-fandom-wiki) | Story titles Metron lacks; a few issue covers | None | None | Free | In use (ETL; covers in the app) |
+| [wsrv.nl](#wsrvnl) | Small copies of the covers, at twice each box's width (4.3b, D-192) | None | None | Free | In use (the app's cover images) |
 | [Calibre](#calibre) | Word counts, series, read dates from your ebook library | None: a local app | `CALIBRE_LIBRARY` (a folder path, not a secret); the sync's `CALIBRE_SYNC_URL`, `CALIBRE_SERVER_URL`, `CALIBREDB`, `CALIBRE_SYNC_READS` | Free | In use (ETL; the sync, 4.4) |
 | [Google Sheets](#google-sheets) | `Comics.xlsx` and `Books.xlsx`, the record until cutover | Your Google account | None: exported by hand | Free | Until cutover (1.26) |
 | [TMDB](#later-tmdb-musicbrainz) | Films and TV (Phase 8) | Not created yet | `TMDB_API_KEY` | Free, non-commercial | Later |
@@ -199,12 +200,34 @@ to be changed in both.
   table and `books.open_library_id`. It had no account and no key, so nothing
   is stored anywhere to revoke. A leftover `etl/.openlibrary-cache.sqlite` on
   disk is read by nothing and may be deleted.
+- **Its covers still load.** About 1,750 books keep the `covers.openlibrary.org`
+  image URL 1.14 stored (extract of 2026-10-25). The app draws a small copy
+  of each through [wsrv.nl](#wsrvnl), which fetches it from Open Library.
 
 ## Marvel Fandom wiki
 
 - **No account, no key.** `npm run titles:fandom` (`etl/fandom_titles.py`) reads
   `marvel.fandom.com`'s MediaWiki API with a `User-Agent`, for story titles
   Metron lacks. Cached in `etl/.fandom-cache.json`.
+- **A few issue covers** (34 in the 2026-10-25 extract) are
+  `static.wikia.nocookie.net` URLs. That host refuses wsrv.nl, so the app asks
+  Fandom's own resize for them (`…/revision/latest/scale-to-width-down/<width>`,
+  `coverSrc` in `src/lib/covers.ts`, D-192).
+
+## wsrv.nl
+
+- **No account, no key.** A free, open-source image cache and resizer on
+  Cloudflare's network ([wsrv.nl](https://wsrv.nl/docs/)). Every cover box in
+  the app asks it for the stored cover URL at twice the box's CSS width, never
+  enlarged, as webp (`coverSrc` in `src/lib/covers.ts`, task 4.3b, D-192). The
+  stored URLs (Metron's, Hardcover's, Open Library's) don't change.
+- **What it sees:** the cover URLs you look at and your IP address, with no
+  referrer (`referrerPolicy="no-referrer"`). It states no usage limits or
+  terms (read 2026-11-29). The browser caches a copy for a year.
+- **If it is down or refuses:** every cover shows its placeholder (the
+  initials or the issue number) in the same box; nothing else breaks. The
+  stored URLs are untouched, so moving to another resizer (or to stored
+  thumbnails on R2) is a change to `coverSrc` alone.
 
 ## Calibre
 
@@ -247,6 +270,7 @@ to be changed in both.
 | Lighthouse can't sign in | GitHub `APP_PASSCODE` ≠ Vercel's Preview passcode | Make them match; redeploy the preview |
 | Claude's PR review fails on auth | `CLAUDE_CODE_OAUTH_TOKEN` | `claude setup-token`, replace the secret |
 | *Add issues* search fails in production | Metron credentials missing in Vercel | Add them to Production, redeploy |
+| Every cover is its placeholder, Show covers on | None: wsrv.nl is down or refusing | Check `https://wsrv.nl/?url=<a cover URL>&w=56` in a browser; [§ wsrv.nl](#wsrvnl) |
 | `npm run enrich` gets 401 | Metron credentials in `.env` | Check the login at metron.cloud |
 
 ## Loose ends

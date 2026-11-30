@@ -50,7 +50,7 @@ function Body({ r, rank }: { r: TopRow; rank?: (opener: HTMLElement) => void }) 
   return (
     <>
       <span className="topcv">
-        <Cover url={r.cover} pending={r.pending} />
+        <Cover url={r.cover} pending={r.pending} w={36} />
         {r.rank !== null && <span className="rankno mono">{r.rank}</span>}
       </span>
       <span className="qbody">

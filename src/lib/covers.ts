@@ -1,4 +1,5 @@
-// Show covers, and no image requested when data is reduced (task 4.3, F-33).
+// Show covers, and no image requested when data is reduced (task 4.3, F-33);
+// the small image each box asks for (task 4.3b).
 //
 // *Show covers* is a per-device choice, a cookie, not a column: turning covers
 // off to save data is a thing a phone does and a desktop doesn't. The cookie is
@@ -56,6 +57,28 @@ export function subscribeCovers(onChange: () => void): () => void {
     media?.removeEventListener?.("change", onChange);
     connection?.removeEventListener?.("change", onChange);
   };
+}
+
+// The small image (task 4.3b, D-192). A cover is stored as its source's full-size URL (Metron's are 826×1280,
+// ~136 KB, for a 28×42 box), and neither Metron's host nor Hardcover's resizes, so each box asks wsrv.nl, a
+// free resizing cache on Cloudflare, for the image at twice its CSS width (a 2× screen's pixels), never
+// enlarged, as webp. It is another origin, so the page's own request budget doesn't move (D-142). Fandom's
+// host refuses wsrv (403), so a Fandom cover asks Fandom's own resize instead. The stored URL never changes.
+export const COVER_PROXY = "https://wsrv.nl/";
+const FANDOM = "static.wikia.nocookie.net";
+
+/** The URL a cover box of `cssWidth` CSS pixels asks for: the cover at twice that width. */
+export function coverSrc(url: string, cssWidth: number): string {
+  const w = String(Math.round(cssWidth * 2));
+  try {
+    const u = new URL(url);
+    if (u.hostname === FANDOM) {
+      // `…/File.jpg`, `…/File.jpg/revision/latest`, or one already scaled: the file, then Fandom's resize.
+      const file = u.pathname.replace(/\/revision\/.*$/, "");
+      return `${u.origin}${file}/revision/latest/scale-to-width-down/${w}${u.search}`;
+    }
+  } catch { /* not a URL: wsrv answers it with an error, and the box stays its placeholder */ }
+  return `${COVER_PROXY}?${new URLSearchParams({ url, w, we: "", output: "webp" })}`;
 }
 
 /** Writes the choice: off sets the cookie, on removes it. Returns whether the cookie reads back as written. */

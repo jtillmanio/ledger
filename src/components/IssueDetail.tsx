@@ -115,7 +115,7 @@ export default function IssueDetail({ issue: i, as }: { issue: Issue; as: "sheet
     <div className="detail" data-detail={as}>
       <div className="detail-hero">
         {i.cover_url && !i.pending
-          ? <CoverImage url={i.cover_url} box="detail-cover cv" width={112} height={168} fallback={placeholder} />
+          ? <CoverImage url={i.cover_url} box="detail-cover cv" placeholder="detail-cover cv none" width={112} height={168}>{text}</CoverImage>
           : placeholder}
         <div className="detail-meta">
           <SheetHeading className="detail-title">{i.label}</SheetHeading>

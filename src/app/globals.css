@@ -822,7 +822,6 @@ body:has(.actionbar){--actionbar-h:68px}               /* 12 + 44 + 12 */
 .detail-hero{display:flex;gap:.875rem;align-items:flex-start;margin-top:.25rem}
 .detail-cover{flex:none;display:flex;align-items:center;justify-content:center;width:var(--cover-hero);
   aspect-ratio:2/3;overflow:hidden;border-radius:var(--r-cover);background:var(--sunk);box-shadow:var(--sh-cover)}
-.detail-cover>img{display:block;width:100%;height:100%;object-fit:cover}
 .detail-initials{font-family:var(--mono);font-size:.875rem;font-weight:600;color:var(--muted)}
 .detail-meta{flex:1;min-width:0}
 .detail-title{margin:0;font-family:var(--display);font-weight:500;font-size:1.375rem;line-height:1.75rem;color:var(--ink)}
@@ -1815,6 +1814,14 @@ input.txt[aria-invalid="true"]{border-color:var(--danger)}
 .res-tags .enrich{margin-top:0;align-self:center}
 .res-tags .listen{align-self:center}
 .rows .row.book-row{display:flex;gap:.75rem;align-items:flex-start}
+/* A cover's image sits over its box's placeholder (task 4.3b): transparent while the box is still the
+   placeholder (`.none`), and once it has loaded the box drops `.none` and it fades in on the motion tokens,
+   at once under reduced motion. The slot sizes the box, so the swap moves nothing; the box clips the image to
+   its radius. */
+.cv{position:relative;overflow:hidden}
+.cv>img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;
+  transition:opacity var(--dur-2) var(--ease-out)}
+.cv.none>img{opacity:0}
 /* The cover in a row (task 4.3; STYLE_GUIDE § 9): one fixed box, 28×42 (20×30 compact), on the spine, the
    Library and the next-issue strip, whether a cover has arrived or not, so nothing moves when it does. A
    cover never glows and is never tinted; the ring is --rule, drawn over the image so it holds on any art. */
@@ -1823,12 +1830,10 @@ input.txt[aria-invalid="true"]{border-color:var(--danger)}
   color:var(--muted);font-family:var(--mono);font-size:.6875rem;font-weight:600;line-height:1;
   letter-spacing:-.04em}   /* three characters fit the 20px compact box at the 11px floor */
 .rcv::after{content:"";position:absolute;inset:0;border-radius:var(--r-cell);box-shadow:inset 0 0 0 1px var(--rule);pointer-events:none}
-.rcv img{display:block;width:100%;height:100%;object-fit:cover}
 .rcv[data-enrich="pending"]{border:1px dashed var(--muted)}
-/* A dashboard cover (task 4.3; STYLE_GUIDE § 4.2, § 7): the slot sizes the box, the image fills it and the
-   box's own radius clips it. Data, so never tinted and never glowing: no gradient, no --halo. */
-.cv.art{display:block;overflow:hidden}
-.cv.art>img{display:block;width:100%;height:100%;object-fit:cover}
+/* A dashboard cover (task 4.3; STYLE_GUIDE § 4.2, § 7): the slot sizes the box, the image fills it (.cv>img)
+   and the box's own radius clips it. Data, so never tinted and never glowing: no gradient, no --halo. */
+.cv.art{display:block}
 .rcv[data-enrich="pending"]::after{content:none}
 .iss{grid-template-columns:2.75rem 1fr auto auto auto}
 .book-row > .rcv{margin-top:.125rem}

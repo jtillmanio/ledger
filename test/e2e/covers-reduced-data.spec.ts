@@ -8,7 +8,7 @@
 // moving nothing) is test/e2e/covers.spec.ts.
 import { expect, test, type Page } from "@playwright/test";
 import { testSql } from "../db";
-import { hydrated } from "./helpers";
+import { hydrated, routeCovers } from "./helpers";
 
 test.use({ launchOptions: { args: ["--enable-blink-features=PrefersReducedData"] } });
 
@@ -50,9 +50,9 @@ test.beforeAll(async () => {
 });
 test.afterAll(clean);
 
-/** Counts the image requests that leave for any host but the app's own, and answers the fake host. */
+/** Counts the image requests that leave for any host but the app's own, and answers the covers (through wsrv.nl, D-192). */
 async function watch(page: Page, baseURL: string) {
-  await page.route(`${HOST}/**`, (route) => route.fulfill({ status: 200, contentType: "image/png", body: PIXEL }));
+  await routeCovers(page, (route) => route.fulfill({ status: 200, contentType: "image/png", body: PIXEL }));
   const app = new URL(baseURL).origin;
   const seen: string[] = [];
   page.on("request", (r) => {

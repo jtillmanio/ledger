@@ -13,13 +13,17 @@ import { issueName } from "@/lib/format";
  *
  * A spine row, a Library row and the next-issue strip draw `RowCover` instead.
  */
-export default function Cover({ url, pending }: { url: string | null; pending: boolean }) {
+export default function Cover({ url, pending, w = 40 }: {
+  url: string | null;
+  pending: boolean;
+  /** The box's CSS width where it draws: 40 in a search result, 36 in a `.qrow` (`--cover-row`), 48 in This or That. */
+  w?: number;
+}) {
   if (pending) return <span className="cv" data-enrich="pending" aria-hidden="true" />;
-  const none = <span className="cv none" aria-hidden="true" />;
-  if (!url) return none;
-  // A Hardcover or Metron CDN thumbnail, drawn as it comes: by CoverImage, which draws
-  // it only when Show covers is on and data isn't reduced (task 4.3). Otherwise the placeholder.
-  return <CoverImage url={url} className="cv" width={40} height={60} fallback={none} />;
+  if (!url) return <span className="cv none" aria-hidden="true" />;
+  // A small copy of the cover at twice `w` (D-192), drawn by CoverImage in the placeholder's box once it has
+  // loaded, and only when Show covers is on and data isn't reduced (tasks 4.3, 4.3b). Otherwise the placeholder.
+  return <CoverImage url={url} box="cv" placeholder="cv none" width={w} height={w * 1.5} />;
 }
 
 /**
@@ -28,16 +32,15 @@ export default function Cover({ url, pending }: { url: string | null; pending: b
  * a cover has arrived or not, so a cover arriving moves no row. With a url it
  * holds the image, decorative beside the row's label (`alt=""`); without one it
  * holds `text` in the neutral placeholder (the issue number, a book's initials);
- * pending keeps the dashed outline and carries the same text. The image is
- * hotlinked as it comes (D-94), never tinted and never glowing.
+ * pending keeps the dashed outline and carries the same text. The image is a
+ * small copy (D-192) that shows once it has loaded, never tinted and never glowing.
  */
 export function RowCover({ url, pending = false, text }: { url: string | null; pending?: boolean; text: string }) {
   if (pending) {
     return <span className="cv rcv" data-enrich="pending" aria-hidden="true">{text}</span>;
   }
-  const none = <span className="cv rcv none" aria-hidden="true">{text}</span>;
-  if (!url) return none;
-  return <CoverImage url={url} box="cv rcv" width={28} height={42} fallback={none} />;
+  if (!url) return <span className="cv rcv none" aria-hidden="true">{text}</span>;
+  return <CoverImage url={url} box="cv rcv" placeholder="cv rcv none" width={28} height={42}>{text}</CoverImage>;
 }
 
 /**
@@ -45,13 +48,12 @@ export function RowCover({ url, pending = false, text }: { url: string | null; p
  * rows. One 2:3 `.cv` box either way, sized by its slot's CSS (`--cover-hero`, `--cover-shelf`,
  * `--cover-row`), so a cover arriving moves nothing. With a url it holds the image, decorative beside the
  * title (`alt=""`), lazy, with `width` and `height` for `w` (its slot's width in px, so the browser
- * reserves the box before it loads); without one, the neutral placeholder. Hotlinked as it comes
- * (D-94), never tinted, never glowing.
+ * reserves the box before it loads, and the image asked for is twice it); without one, the neutral
+ * placeholder. A small copy (D-192), shown once it has loaded, never tinted, never glowing.
  */
 export function ArtCover({ url, w }: { url: string | null; w: number }) {
-  const none = <span className="cv none" aria-hidden="true" />;
-  if (!url) return none;
-  return <CoverImage url={url} box="cv art" width={w} height={w * 1.5} fallback={none} />;
+  if (!url) return <span className="cv none" aria-hidden="true" />;
+  return <CoverImage url={url} box="cv art" placeholder="cv none" width={w} height={w * 1.5} />;
 }
 
 /** What stands in for a comic's cover: the issue number (`141`), else the label's first three letters. */

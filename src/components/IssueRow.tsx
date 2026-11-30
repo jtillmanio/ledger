@@ -20,7 +20,7 @@ type Issue = {
   read_elsewhere: string[]; read_elsewhere_when: string | null;
   /** No Metron record yet: *metadata pending* (task 1.4c). */
   pending?: boolean;
-  /** Metron's image, hotlinked (D-94); none draws the issue number in the same box (task 4.3). */
+  /** Metron's image URL, drawn as a small copy (D-192); none draws the issue number in the same box (task 4.3). */
   cover_url?: string | null;
 };
 

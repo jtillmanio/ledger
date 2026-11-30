@@ -146,7 +146,7 @@ function Card({ item, tag, mono = false, busy, onPick }: {
     <button type="button" className="tot-card" aria-disabled={busy} onClick={onPick}>
       {/* Keyed by the item: a new one fades in (opacity only; none under reduced motion). */}
       <span key={item.id} className="tot-in">
-        <Cover url={item.cover} pending={item.pending} />
+        <Cover url={item.cover} pending={item.pending} w={48} />
         {/* The commas are for the button's name: *Wind and Truth, Brandon Sanderson, #2*. */}
         <span className="tot-title">{item.title}</span>
         {item.sub && <span className="tot-sub"><span className="sr-only">, </span>{item.sub}</span>}
