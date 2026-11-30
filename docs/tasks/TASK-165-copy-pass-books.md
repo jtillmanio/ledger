@@ -1,14 +1,14 @@
 ---
 id: TASK-165
 title: 6.27 Plainer words on every built screen (2 of 3) — the books screens
-status: Ready
+status: In progress
 depends_on: [TASK-164]
 size: M
 model: sonnet
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 8487428
 ---
 
 # TASK-165 — 6.27 Plainer words on every built screen (2 of 3) — the books screens
@@ -59,9 +59,52 @@ passes; the rules are in `docs/04-design.md` § 11.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- The feel pass's comics caught-up ledes (`design/Ledger Feel Review.dc.html:449`, `design/LedgerDesktop.dc.html:185`) still end *Nothing's on the go, and that's fine.* after this task. They draw the comics dashboard, which is TASK-166's, and the copy pass has no comics row for that sentence (planned at plan; destination: TASK-166's Context).
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved 2026-11-30. The owner kept the task **whole**, over `splitPolicy: split`: every edit is a string, with no layout or schema change, and one PR means one CI run and one screenshot walk instead of seven. The unassigned books rows (`moveplan`, `universes`, `thisorthat`, `rebalance`, `planmonth`) come here. The owner gave permission to edit the protected feel-pass files for rows 21–22 (`design/Ledger Feel Review.dc.html`, `design/LedgerDesktop.dc.html`) and, by marking row 21 *take*, `design/STYLE_GUIDE.md:747`.
+
+**Rows:** 21–90, 93–94 and 116–126 of `docs/review/copy-pass.md`, all marked *take*. Rows 91–92 (`capture`) stay with TASK-166.
+
+**Steps**
+1. **Test first.** `test/copy-pass.test.ts` gains a test, *applied rows say the new text where they live*. For every section with an `*Applied:* TASK-165` line under its table, it reads each cited file at HEAD and checks three things:
+   - the proposal is there (`holdsString`, with `…` as a placeholder);
+   - the old string is gone from every cited `src/` file and from `design/mockups.html`;
+   - for a *(cut the line)* row, only that the old string is gone.
+
+   Feel-pass files are checked for the new text only, because their unbuilt comics ledes keep the old line. Add the `*Applied:*` lines and confirm the new test fails on the old code.
+2. **Update the specs that hold an old string** to the new text, and confirm they fail first. The list comes from a `git grep` of `test/` for each row:
+   - `e2e/`: books-dashboard, status, place-them, plan-sheet, plan-rail-drag, book-search, rebalance, plan-picker, skeletons;
+   - vitest: books-dashboard, thumb-bar, undo, plan-page, add-book, reading-log, add-book-sheet, paste-books, plan-acceptance, plan-rail.
+
+   Confirm each match is the row's own string. A shared ". Nothing changed." can name another string's test, and `over capacity` in `plan-acceptance` and `plan-rail` may be a code term, not the legend.
+3. **Change the strings in `src/`** (47 files): one row at a time, at its cited line and anywhere else the same sentence is built (`git grep` the old text). An aria name that repeats the visible text (`aria-label`, `title`) changes with it.
+4. **Change the design files** at every cited line:
+   - `design/mockups.html`;
+   - `design/Ledger Feel Review.dc.html` 143, 776 and 864 (books), and `design/LedgerDesktop.dc.html` 371 and 379 (books). The comics ledes at 449 and 185 keep their line;
+   - `design/STYLE_GUIDE.md:747`, the *After* cell.
+5. **Run `verify.full`**, then the touched specs in `w390-light`.
+6. **ui-verifier** walks every changed books screen at the six `ui.viewports` widths, light and dark, with axe: the new text shows, nothing is truncated or newly wrapping at 360px, and `label-content-name-mismatch` passes.
+
+**Files:** the 47 `src/` files the rows cite:
+- `src/components/`: BetweenBooks, BooksNow, OnDeckRow, FinishBook, ThumbBar, PlaceThem, PlanSheet, PlanQuarterRows, YearDecision, PlanPicker, RailDrag, FinishDate, OwnedToggles, BookShelves, FollowOptions, FollowOffer, ToastOffer, ByHand, BookSearch, PasteBooks, AddBooks, NewShelf, ShelfList, UniversesList, GroupingBooks, RankSorter, GotIt, ParkedRow, ParkedDone, BookDetail, RebalanceSheet, RailLegend;
+- `src/app/books/`: page, status/page, plan/page, list/page, shelves/[id]/page, top/page, releases/page;
+- `src/app/parked/page`;
+- `src/app/api/`: plan, plan/rebalance, books, books/bulk, shelves/[id], releases;
+- `src/lib/listen-queue.ts`.
+
+Plus `design/mockups.html`, the two feel-pass `.dc.html` files, `design/STYLE_GUIDE.md`, `docs/review/copy-pass.md` (the `*Applied:*` lines), `test/copy-pass.test.ts` and the specs in step 2. Not in *Files likely touched*: the feel-pass files and STYLE_GUIDE (owner's permission), `src/lib/listen-queue.ts` and the `src/app/api/` routes (their messages show on screen).
+
+**Test strategy**
+- AC-1: `copy-pass.test.ts` › *applied rows say the new text where they live*, and the existing *every cited file:line holds its string at the base*, which stays green because the String, Where and Base cells don't change. The browser suite runs in CI.
+- AC-2: the step-2 specs, which assert the new text on screen; the e2e ones run at all widths in CI. ui-verifier also checks at 360px and 1280px.
+- AC-3: the e2e axe scans in CI, and ui-verifier's axe run.
+- AC-4: ui-verifier screenshots at each viewport, light and dark.
+
+**Row 21 (owner, at the plan gate):** rows 21 and 22 would both have read "No books in progress." on the same screen, so row 21 became *edit: (cut the line)*. The between-books card ends after the finish (*You finished … in nine days.*), and where its line was only that sentence (`design/mockups.html:2685`) the empty `<p>` goes. The *After* cells at `design/STYLE_GUIDE.md:747` and `design/Ledger Feel Review.dc.html:864` become *Between books.* Step 1's test reads an *edit:* row's text instead of the proposal.
+
+**Risks:** A few new strings are longer (rows 23, 73, 79, 81, 94), so check the 360px wrap. Plan rows 29–42 are hard to reach on screen, so the specs carry them.
 
 ## Review log
 
