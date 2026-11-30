@@ -116,7 +116,8 @@ function args(argv) {
   const opts = { envFile: ".env", idle: DEFAULT_IDLE_MINUTES, only: null, label: "run", out: REPORT };
   for (let i = 0; i < argv.length; i++) {
     const [k, v] = [argv[i], argv[i + 1]];
-    if (k === "--env-file") opts.envFile = v;
+    // --env, not --env-file: node reads --env-file anywhere in its arguments, the script's included, and loads it itself.
+    if (k === "--env") opts.envFile = v;
     else if (k === "--idle") opts.idle = Number(v);
     else if (k === "--only") opts.only = v.split(",");
     else if (k === "--label") opts.label = v;
@@ -139,6 +140,12 @@ function readLog(file) {
 
 async function main() {
   const opts = args(process.argv.slice(2));
+  // The shell and the file's name are checked before the file is opened, so .env.live is never read.
+  const refusedEarly = refuseLive({}, { file: opts.envFile, processEnv: process.env });
+  if (refusedEarly) {
+    console.error(refusedEarly);
+    process.exit(1);
+  }
   if (!existsSync(opts.envFile)) throw new Error(`server-timing: no env file at ${opts.envFile}`);
   const fileEnv = parseEnv(readFileSync(opts.envFile, "utf8"));
   const refused = refuseLive(fileEnv, { file: opts.envFile, processEnv: process.env });

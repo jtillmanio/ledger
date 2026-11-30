@@ -39,12 +39,18 @@ describe("the timing script refuses production (AC-5)", () => {
     try {
       const file = join(dir, "live.env");
       writeFileSync(file, 'DATABASE_URL="postgres://nowhere.invalid/db"\nLEDGER_LIVE=true\nAPP_PASSCODE=x\n');
-      const r = spawnSync(process.execPath, ["scripts/perf/server-timing.mjs", "--env-file", file], {
+      const r = spawnSync(process.execPath, ["scripts/perf/server-timing.mjs", "--env", file], {
         encoding: "utf8", timeout: 20_000,
       });
       expect(r.status).toBe(1);
       expect(r.stderr).toMatch(/LEDGER_LIVE=true/);
       expect(r.stdout).not.toMatch(/next dev/);
+      // A file named .env.live is refused by its name before it is opened: this one doesn't exist.
+      const named = spawnSync(process.execPath, ["scripts/perf/server-timing.mjs", "--env", join(dir, ".env.live")], {
+        encoding: "utf8", timeout: 20_000,
+      });
+      expect(named.status).toBe(1);
+      expect(named.stderr).toMatch(/\.env\.live is production's/);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

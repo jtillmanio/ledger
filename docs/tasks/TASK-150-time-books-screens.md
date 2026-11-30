@@ -35,7 +35,7 @@ warm; each fix made here has a test that would have failed before it (a query
 count in `test/query-budget.test.ts`, or an `EXPLAIN` assertion), and a second
 run recorded in the same file shows each fixed route under 500 ms warm.
 - [ ] AC-2: Given `npm run dev` against the development database, when the timing script loads each books route in `scripts/perf/routes.mjs` (the book sheet, Library, Status, Plan, Shelves, Series, Top, Coming out, Add, the dashboard), then `docs/perf/books-server-timing.md` records, per route, the server time of each query wave for a cold load (after the database has sat idle past Neon's suspend) and a warm one.
-- [ ] AC-3: Every route over 500 ms warm has one named cause in the file: the query and its `EXPLAIN (ANALYZE)` output, the waves that could run as one, or the database waking (cold only).
+- [ ] AC-3: Every route over 500 ms warm has one named cause in the file, backed by its measurements: a query with its `EXPLAIN (ANALYZE)`, waves that could run as one, the database waking (cold only), or time outside the database (DB time under 500 ms, shown beside a production-build timing). *(Widened by the owner, 2026-11-30, at review: the Library's cause was none of the first three, and the roadmap Check asks only for "a cause". Was: "the query and its `EXPLAIN (ANALYZE)` output, the waves that could run as one, or the database waking (cold only)".)*
 - [ ] AC-4: Each fix this task makes has a test that fails before it: a lower `sql` call count for that route in `test/query-budget.test.ts`, or an assertion on the query's plan against the test database.
 - [ ] AC-5: The timing script reads `.env`'s `DATABASE_URL` through the app only, and refuses when the env file it is given sets `LEDGER_LIVE=true` (it is never pointed at production).
 
@@ -76,7 +76,7 @@ query or the database waking than waves that could merge; which fixes exist is k
    `LEDGER_QUERY_LOG` names a file and `NODE_ENV` isn't `production`, each tagged-template query appends one JSON
    line (start, end, the head of its SQL). `sql.unsafe`, `sql(identifier)` and every other property pass through
    unwrapped. A log, not a `Server-Timing` header: a server component can't set response headers.
-2. **The timing script.** `scripts/perf/server-timing.mjs` (new; `npm run perf:server`): reads `--env-file`
+2. **The timing script.** `scripts/perf/server-timing.mjs` (new; `npm run perf:server`): reads `--env` (named `--env-file` at the plan gate, renamed in review: node takes that flag itself)
    (default `.env`) and refuses when it sets `LEDGER_LIVE=true`; never connects to a database itself; starts
    `next dev` on port 3150 with that file's values and the log on; signs in through `/api/login` with
    `APP_PASSCODE`; takes every books route in `scripts/perf/routes.mjs` (15, a superset of AC-2's ten; a `resolve`
