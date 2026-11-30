@@ -1,14 +1,14 @@
 ---
 id: TASK-164
 title: 6.27 Plainer words on every built screen (1 of 3) — the proposals
-status: Ready
+status: In progress
 depends_on: []
 size: M
 model: opus
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 583039d
 ---
 
 # TASK-164 — 6.27 Plainer words on every built screen (1 of 3) — the proposals
@@ -58,7 +58,54 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved by the owner 2026-11-30, with two answers: a row only for a string
+with a proposed change, plus a line per screen counting the strings reviewed
+and kept; and this worktree's own test database, `ledger_test_4` (created).
+
+**Steps**
+1. Inventory, with a throwaway script in the session's scratchpad (never
+   committed): JSX text, string props (`aria-label`, `title`, `placeholder`,
+   toast and error text) and user-facing literals in `src/app/**` and
+   `src/components/**`, with `file:line`; grouped by `design/mockups-index.md`
+   screen ID.
+2. Built vs not built: one section per built screen; every other ID in one
+   *Not built* list, so each ID in the index is accounted for.
+3. `docs/review/copy-pass.md`: the rules at the top, each one sentence with one
+   before → after example from the tables (AC-4); the base commit the line
+   numbers refer to (`583039d`); one table per screen,
+   `# · String · Where · Proposal · Specs · Mark`, *Where* naming every
+   `file:line` (the mockup's line too where it draws the string), *Mark* blank
+   (*keep*, *take*, *edit:* …). `…` in a string stands for an interpolated
+   value. Under each table, a line counting the strings reviewed and kept.
+4. `test/copy-pass.test.ts` (AC-2, AC-4): parse the tables; each cited
+   `file:line` holds its string in `git show <base>:<file>` (whitespace
+   collapsed, entities decoded, the fragments around each `…` in order, in
+   that line and the next 3); every index ID is a section or in *Not built*;
+   every mark cell is blank or *keep* / *take* / *edit:*; every rule is one
+   sentence with a `→` example. Pinning to the base keeps a later UI PR that
+   shifts lines from turning `main` red (CI's `tests` job checks out with
+   `fetch-depth: 0`).
+5. AC-3: `git diff --name-only origin/main...HEAD` names nothing under `src/` or
+   `design/`.
+
+**Files**
+- `docs/review/copy-pass.md` — new: the rules and the proposals.
+- `test/copy-pass.test.ts` — new: AC-2 and AC-4.
+
+**Test strategy**
+- AC-1 (this part: the file and its blank marks column): `test/copy-pass.test.ts`
+  › *every row has a mark cell*; the owner's marks are the manual step.
+- AC-2: `test/copy-pass.test.ts` › *every cited file:line holds its string at the
+  base* and › *every screen in the index has a section or is listed not built*.
+- AC-3: the diff check above, recorded in the PR.
+- AC-4: `test/copy-pass.test.ts` › *every rule is one sentence with a before → after
+  example from the tables*.
+
+**Risks**: volume (~21k lines of UI, proposals by hand); a string split across
+JSX lines (the 4-line window); a string drawn only in the mockup (cited with its
+app twin, or not at all when the app has none).
+
+**Follow-ups**: none at plan.
 
 ## Review log
 

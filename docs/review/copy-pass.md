@@ -1,0 +1,425 @@
+# Copy pass: plainer words on every built screen
+
+Roadmap 6.27 (F-44), part 1 of 3 (TASK-164). Owner intake, 2026-11-24: *less fluffy, more direct*.
+
+Every string below is a proposal and nothing has changed yet. Mark each row in
+its **Mark** cell: *keep* (leave it as it is), *take* (use the proposal), or
+*edit:* followed by your own text. TASK-165 applies the marks on the books
+screens and TASK-166 on comics and the shared screens, and moves the rules
+into `docs/04-design.md` § 11.
+
+**Base:** every `file:line` below is as of commit `583039d`
+(`test/copy-pass.test.ts` checks each one against that commit). A `…` stands for a
+value the code fills in: a title, a count, a year.
+
+## Rules
+
+1. **Say what happens** to the person, not how Ledger does it. "The search carries over as the title." → "What you typed becomes the title."
+2. **Cut asides and adverbs** that add nothing to the fact. "Nothing's on the go, and that's fine." → "Nothing on the go. *(Feel-pass copy, STYLE_GUIDE §15.)*"
+3. **One sentence where there were two**: a failed write says it failed, without *Nothing was written* or *Nothing changed* after it. "Couldn't add it. Nothing was written." → "Couldn't add it."
+4. **Use your words, not the system's**: no *staged*, *cached*, *capacity* or *label grammar* on a screen. "Nothing staged yet. Search, then tap … on the issues you want." → "Nothing picked yet. Search, then tap … on the issues you want."
+5. **Keep the words the data model uses**: Someday, On deck, Unlisted, Parked, Reading, Tracking and *stretch year* stay as they are. "Someday leaves the plan. The book stays on your to-read list." → "Someday takes it out of the plan but keeps it on your to-read list."
+
+## How the tables read
+
+One table per built screen, by its `design/mockups-index.md` id. **Where** names every place the
+string lives: the app's `file:line`, and `design/mockups.html:line` where the
+mockup draws the same words (TASK-165 and TASK-166 change both). One row is
+in `src/lib/`, the one toast that lives outside `src/app/` and
+`src/components/`. **Specs** names the tests whose text holds the string, or its
+first sentence, so they are the ones to check when it changes (a shared first
+sentence can name a test of another string). A row counts once even
+when its string sits in several files. Under each table, *Reviewed* counts the
+strings found in that screen's files (including one-word labels and the API's
+messages for a malformed request, which no one reads on a screen); those
+without a row are already plain.
+
+## `home` — Comics dashboard
+
+| # | String | Where | Proposal | Specs | Mark |
+|---|---|---|---|---|---|
+| 1 | Every hard and soft prerequisite for these is finished. Ordered by your tier, shortest first. | `src/app/comics/(dash)/page.tsx:123` | Everything these need first is read. Your tier first, then shortest. | — |  |
+| 2 | Nothing is fully unlocked. Finish a run in progress, or open the hard-prereqs-only list. | `src/app/comics/(dash)/page.tsx:132` | Nothing is ready yet. Finish a run in progress, or open the runs with only soft prerequisites left. | — |  |
+
+*Reviewed:* 42 strings in 4 files; 2 with a proposal.
+
+## `runs` — Run list
+
+No strings to change.
+
+*Reviewed:* 12 strings in 1 file; none to change.
+
+## `spine` — Run detail
+
+| # | String | Where | Proposal | Specs | Mark |
+|---|---|---|---|---|---|
+| 3 | Including everything reachable through the prerequisite chain, not just direct links. | `src/app/comics/[runId]/page.tsx:56` | Including what those runs need first, too. | — |  |
+| 4 | Couldn't copy. The browser didn't allow it. | `src/components/IssueRow.tsx:258` | Couldn't copy: the browser blocked it. | — |  |
+
+*Reviewed:* 61 strings in 3 files; 2 with a proposal.
+
+## `range` — Range marking
+
+| # | String | Where | Proposal | Specs | Mark |
+|---|---|---|---|---|---|
+| 5 | They count as read and stay out of pace. | `src/components/RangeSheet.tsx:126` | They count as read but not toward your pace. | — |  |
+
+*Reviewed:* 33 strings in 2 files; 1 with a proposal.
+
+## `addsearch` — Add issues: search
+
+| # | String | Where | Proposal | Specs | Mark |
+|---|---|---|---|---|---|
+| 6 | Metron isn't set up here, so only your catalog was searched. Nothing was added. | `src/components/IssueSearch.tsx:128` | Metron isn't set up, so only your catalog was searched. | `issue-search.test.tsx` |  |
+| 7 | Metron did not answer. Nothing was added. | `src/components/IssueSearch.tsx:129`<br>`design/mockups.html:8093` | Metron didn't answer. | `issue-search.test.tsx` |  |
+| 8 | Metron is busy. Search again when you're ready. | `src/components/IssueSearch.tsx:145` | Metron is busy. Search again later. | — |  |
+| 9 | Your catalog first, then Metron. Searches as you type. | `src/components/IssueSearch.tsx:166`<br>`design/mockups.html:2116` | Searches your catalog, then Metron, as you type. | `e2e/issue-search.spec.ts`<br>`issue-search.test.tsx` |  |
+| 10 | Not what you meant? … The query carries over. | `src/components/IssueSearch.tsx:187` | Not what you meant? … It keeps your search. | — |  |
+| 11 | Nothing staged yet. Search, then tap … on the issues you want. | `src/components/AddIssues.tsx:281` | Nothing picked yet. Search, then tap … on the issues you want. | — |  |
+| 12 | Couldn't add them. Nothing was written; your lines are still here. | `src/components/AddIssues.tsx:219` | Couldn't add them. Your lines are still here. | `paste-books.test.tsx` |  |
+| 13 | That Metron result is no longer cached. Search again. | `src/app/api/runs/[runId]/issues/route.ts:82` | That Metron result has expired. Search again. | — |  |
+| 14 | Another add got there first. Nothing was written; try again. | `src/app/api/runs/[runId]/issues/route.ts:97` | Another add got there first. Try again. | — |  |
+| 15 | not in the label grammar | `src/components/IssueSearch.tsx:216` | not a label Ledger can read | `issue-search.test.tsx` |  |
+
+*Reviewed:* 95 strings in 7 files; 10 with a proposal.
+
+## `bulk` — Add issues: type it
+
+| # | String | Where | Proposal | Specs | Mark |
+|---|---|---|---|---|---|
+| 16 | Nothing to review yet. Type or paste labels, one per line: | `src/components/AddIssues.tsx:284` | Type or paste issues, one per line: | `paste-books.test.tsx` |  |
+
+*Reviewed:* 7 strings in 1 file; 1 with a proposal.
+
+## `bdash` — Books dashboard
+
+| # | String | Where | Proposal | Specs | Mark |
+|---|---|---|---|---|---|
+| 17 | Nothing's on the go, and that's fine. | `src/components/BetweenBooks.tsx:86`<br>`design/mockups.html:2560`<br>`design/mockups.html:2645`<br>`design/mockups.html:2685`<br>`design/mockups.html:2760`<br>`design/mockups.html:2876` | Nothing on the go. *(Feel-pass copy, STYLE_GUIDE §15.)* | `e2e/books-dashboard.spec.ts` |  |
+| 18 | Nothing on the go right now. | `src/app/books/page.tsx:84`<br>`design/mockups.html:2556`<br>`design/mockups.html:2641`<br>`design/mockups.html:2682`<br>`design/mockups.html:2756`<br>`design/mockups.html:2871` | Nothing on the go. | `e2e/books-dashboard.spec.ts` |  |
+| 19 | Nothing on deck. A book with no year yet waits here. | `src/app/books/page.tsx:115` | Nothing on deck. Books with no year wait here. | — |  |
+| 20 | about … at your set pace | `src/components/BooksNow.tsx:52`<br>`design/mockups.html:2523`<br>`design/mockups.html:2609`<br>`design/mockups.html:2724`<br>`design/mockups.html:2825`<br>`design/mockups.html:2915` | about … at your pace | `e2e/books-dashboard.spec.ts` |  |
+| 21 | Couldn't plan …. Nothing changed. | `src/components/OnDeckRow.tsx:50` | Couldn't plan …. | — |  |
+
+*Reviewed:* 103 strings in 10 files; 5 with a proposal.
+
+## `status` — Status
+
+| # | String | Where | Proposal | Specs | Mark |
+|---|---|---|---|---|---|
+| 22 | The plan starts empty; nothing is added for you. | `src/app/books/status/page.tsx:145`<br>`design/mockups.html:8033` | Only books you plan show here. | `e2e/status.spec.ts` |  |
+| 23 | Couldn't finish …. Nothing changed. | `src/components/FinishBook.tsx:68`<br>`src/components/ThumbBar.tsx:116` | Couldn't finish …. | `e2e/status.spec.ts`<br>`thumb-bar.test.tsx` |  |
+| 24 | Couldn't start …. Nothing changed. | `src/components/ThumbBar.tsx:116` | Couldn't start …. | — |  |
+
+*Reviewed:* 82 strings in 6 files; 3 with a proposal.
+
+## `plan` — Plan by quarter
+
+| # | String | Where | Proposal | Specs | Mark |
+|---|---|---|---|---|---|
+| 25 | … is over by … with them counted, so placing them does not make them fit; it makes the overage visible. | `src/app/books/plan/page.tsx:94` | … is over by … with them counted; placing them won't make it fit. | — |  |
+| 26 | … is still over by … — placing them made the overage visible, not smaller. | `src/components/PlaceThem.tsx:295`<br>`design/mockups.html:3411` | … is still over by …. | `e2e/place-them.spec.ts` |  |
+| 27 | Couldn't place it. Nothing was written. | `src/components/PlaceThem.tsx:170`<br>`src/components/PlaceThem.tsx:188` | Couldn't place it. | — |  |
+| 28 | Couldn’t place it. Nothing was written. | `src/components/PlanSheet.tsx:234` | Couldn’t place it. | — |  |
+| 29 | That book has moved since. Nothing was written. | `src/components/PlanSheet.tsx:220` | That book has moved since. | — |  |
+| 30 | Grouped by why. Put a book in the year, or straight into a quarter. | `src/components/PlanSheet.tsx:273`<br>`design/mockups.html:3433` | Grouped by reason. Put a book in the year or a quarter. | `e2e/plan-sheet.spec.ts` |  |
+| 31 | Grouped by why. Each one is a tap; the sheet stays open. | `src/components/PlanSheet.tsx:273`<br>`design/mockups.html:3421`<br>`design/mockups.html:3492` | Grouped by reason. Tap to add; the sheet stays open. | `e2e/plan-sheet.spec.ts` |  |
+| 32 | Couldn’t search your books. Nothing was changed. | `src/components/PlanSheet.tsx:295` | Couldn’t search your books. | — |  |
+| 33 | Couldn’t load the suggestions. Nothing was changed. | `src/components/PlanSheet.tsx:316` | Couldn’t load the suggestions. | `e2e/plan-sheet.spec.ts` |  |
+| 34 | A decision, not a mistake. | `src/components/PlanSheet.tsx:528`<br>`design/mockups.html:3424` | *(cut the line)* | `e2e/plan-sheet.spec.ts` |  |
+| 35 | … as a whole still has room, so there is no year to accept. | `src/components/PlanSheet.tsx:533` | … still has room, so there's nothing to accept. | `e2e/plan-sheet.spec.ts` |  |
+| 36 | Suggest opens the planning sheet at the quarter with the most room. | `src/components/PlanQuarterRows.tsx:119`<br>`design/mockups.html:3312`<br>`design/mockups.html:3373`<br>`design/mockups.html:3484` | Suggest finds books for the quarter with the most room. | `plan-page.test.tsx` |  |
+| 37 | … accepted as a stretch year on …. It stays at … of …, and the flag returns only if the plan grows past …. | `src/components/YearDecision.tsx:64` | … accepted as a stretch year on …. It's flagged again only if the plan grows past …. | — |  |
+| 38 | Something changed since that move. Nothing was undone. | `src/app/api/plan/route.ts:68` | Couldn't undo: something changed since. | — |  |
+
+*Reviewed:* 150 strings in 9 files; 14 with a proposal.
+
+## `moveplan` — Move / add to a quarter
+
+| # | String | Where | Proposal | Specs | Mark |
+|---|---|---|---|---|---|
+| 39 | Someday leaves the plan. The book stays on your to-read list. | `src/components/PlanPicker.tsx:191` | Someday takes it out of the plan but keeps it on your to-read list. | — |  |
+| 40 | That book isn't where it was. Nothing was written. Close this and try again. | `src/components/PlanPicker.tsx:270` | That book has moved. Close this and try again. | — |  |
+| 41 | Couldn't move it. Nothing was written. | `src/components/PlanPicker.tsx:270`<br>`src/components/PlanPicker.tsx:286`<br>`src/components/RailDrag.tsx:13` | Couldn't move it. | `e2e/plan-rail-drag.spec.ts` |  |
+| 42 | Couldn't work out that total. You can still go on. | `src/components/PlanPicker.tsx:170` | Couldn't work out that total; you can still pick. | — |  |
+
+*Reviewed:* 53 strings in 2 files; 4 with a proposal.
+
+## `blist` — Library
+
+| # | String | Where | Proposal | Specs | Mark |
+|---|---|---|---|---|---|
+| 43 | Saved as 1 July …, approximate: it counts toward …, never as a real day. | `src/components/FinishDate.tsx:160`<br>`design/mockups.html:3753`<br>`design/mockups.html:3870` | Saved as 1 July …, approximate: it counts toward …. | `reading-log.test.tsx` |  |
+| 44 | Saved as 1 July …, approximate: a guess, never a real day, so no days taken. | `src/components/FinishDate.tsx:162` | Saved as 1 July …, approximate, so no days taken are shown. | — |  |
+| 45 | Couldn't save …. Nothing changed. | `src/components/OwnedToggles.tsx:81`<br>`src/components/BookShelves.tsx:107` | Couldn't save …. | `undo.test.tsx` |  |
+| 46 | Couldn't queue …. Nothing changed. | `src/lib/listen-queue.ts:50` | Couldn't queue …. | — |  |
+| 47 | … of … shown — search or filter to narrow | `src/app/books/list/page.tsx:66` | Showing … of …. Search or filter to narrow. | — |  |
+
+*Reviewed:* 182 strings in 16 files; 5 with a proposal.
+
+## `follow` — Follow…
+
+| # | String | Where | Proposal | Specs | Mark |
+|---|---|---|---|---|---|
+| 48 | Couldn't save …. Nothing changed. | `src/components/FollowOptions.tsx:53` | Couldn't save …. | `undo.test.tsx` |  |
+
+*Reviewed:* 18 strings in 3 files; 1 with a proposal.
+
+## `finishoffer` — The finish offer
+
+| # | String | Where | Proposal | Specs | Mark |
+|---|---|---|---|---|---|
+| 49 | Couldn't save …. Nothing changed. | `src/components/FollowOffer.tsx:108`<br>`src/components/ToastOffer.tsx:66` | Couldn't save …. | `undo.test.tsx` |  |
+
+*Reviewed:* 16 strings in 3 files; 1 with a proposal.
+
+## `add` — Add books
+
+| # | String | Where | Proposal | Specs | Mark |
+|---|---|---|---|---|---|
+| 50 | Saved as you type it. A word count is kept as stated; pages alone are estimated. Backfill fills in the rest later and never overwrites you. | `src/components/ByHand.tsx:125` | Kept as you type it. Blanks are filled in later, never over what you typed. | — |  |
+| 51 | Hardcover isn't set up here, so only your library was searched. Nothing was added. | `src/components/BookSearch.tsx:146` | Hardcover isn't set up, so only your library was searched. | `add-book-sheet.test.tsx` |  |
+| 52 | The search did not answer. Nothing was added. | `src/components/BookSearch.tsx:155` | The search didn't answer. | — |  |
+| 53 | Hardcover did not answer. Nothing was added. | `src/components/BookSearch.tsx:155` | Hardcover didn't answer. | `add-book-sheet.test.tsx` |  |
+| 54 | Hardcover is busy. Search again when you're ready. | `src/components/BookSearch.tsx:169` | Hardcover is busy. Search again later. | `add-book-sheet.test.tsx`<br>`e2e/book-search.spec.ts` |  |
+| 55 | Matched against your library first, then Hardcover. Searches as you type. | `src/components/BookSearch.tsx:256`<br>`design/mockups.html:4397`<br>`design/mockups.html:4447` | Searches your library, then Hardcover, as you type. | `add-book-sheet.test.tsx`<br>`e2e/book-search.spec.ts` |  |
+| 56 | The search carries over as the title. | `src/components/BookSearch.tsx:287` | What you typed becomes the title. | — |  |
+| 57 | Matched against your library first. You confirm anything ambiguous. | `src/components/PasteBooks.tsx:213`<br>`design/mockups.html:4424`<br>`design/mockups.html:4475`<br>`design/mockups.html:4490` | Matched against your library; you decide anything unclear. | `paste-books.test.tsx` |  |
+| 58 | A book you picked, or the shelf, is gone. Nothing was written; check your lines again. | `src/components/PasteBooks.tsx:182` | A book you picked, or the shelf, is gone. Check your lines again. | — |  |
+| 59 | Couldn't add them. Nothing was written; your lines are still here. | `src/components/PasteBooks.tsx:183` | Couldn't add them. Your lines are still here. | `paste-books.test.tsx` |  |
+| 60 | Nothing to review yet. Paste a list, one book per line: Title - Author, or paste two columns (title, author). | `src/components/PasteBooks.tsx:227` | Paste a list, one book per line: Title - Author, or two columns (title, author). | `paste-books.test.tsx` |  |
+| 61 | That book or shelf is gone. Nothing was written; search again. | `src/components/AddBooks.tsx:280` | That book or shelf is gone. Search again. | — |  |
+| 62 | Couldn't add it. Nothing was written. | `src/components/AddBooks.tsx:295`<br>`src/components/AddBooks.tsx:326` | Couldn't add it. | — |  |
+| 63 | Couldn't make …. Nothing was written. | `src/components/NewShelf.tsx:66` | Couldn't make …. | — |  |
+| 64 | That book is gone from your library. Nothing was written; search again. | `src/app/api/books/route.ts:72` | That book is gone from your library. Search again. | — |  |
+| 65 | That shelf is gone. Nothing was written. | `src/app/api/books/route.ts:73`<br>`src/app/api/books/bulk/route.ts:71` | That shelf is gone. | — |  |
+| 66 | A book a line was pointed at is gone from your library. Nothing was written; check again. | `src/app/api/books/bulk/route.ts:69` | A book one of your lines matched is gone from your library. Check again. | — |  |
+| 67 | Something changed since that add. Nothing was undone. | `src/app/api/books/route.ts:102` | Couldn't undo: something changed since. | `add-book.test.ts` |  |
+
+*Reviewed:* 157 strings in 12 files; 18 with a proposal.
+
+## `shelves` — Shelves
+
+| # | String | Where | Proposal | Specs | Mark |
+|---|---|---|---|---|---|
+| 68 | Search your library or Hardcover, paste a list, or type a book in by hand. It lands at the end of the shelf. | `src/app/books/shelves/[id]/page.tsx:67`<br>`design/mockups.html:4690` | Add a book and it goes at the end of the shelf. | — |  |
+| 69 | A shelf is any set of books you track as a unit, in the order you choose: a reading order across series, a theme, something you invent. | `src/components/ShelfList.tsx:8`<br>`design/mockups.html:4632`<br>`design/mockups.html:4682`<br>`design/mockups.html:4755` | A shelf is a set of books in an order you choose: a reading order across series, or a theme. | — |  |
+| 70 | Something changed on that shelf since. Nothing was undone. | `src/app/api/shelves/[id]/route.ts:57` | Couldn't undo: that shelf changed since. | — |  |
+| 71 | That shelf has a book, a description or a follow now. Nothing was undone. | `src/app/api/shelves/[id]/route.ts:76` | Couldn't undo: that shelf has a book, a description or a follow now. | — |  |
+
+*Reviewed:* 43 strings in 6 files; 4 with a proposal.
+
+## `series` — Series
+
+No strings to change.
+
+*Reviewed:* 37 strings in 5 files; none to change.
+
+## `universes` — Universes
+
+| # | String | Where | Proposal | Specs | Mark |
+|---|---|---|---|---|---|
+| 72 | A universe comes from a book's superseries in Calibre (#superseries). They show here after a Calibre sync. | `src/components/UniversesList.tsx:83`<br>`design/mockups.html:5216` | Universes come from Calibre's #superseries and show here after a sync. | — |  |
+
+*Reviewed:* 20 strings in 2 files; 1 with a proposal.
+
+## `progress` — Progress
+
+No strings to change.
+
+*Reviewed:* 25 strings in 3 files; none to change.
+
+## `author` — Author and universe pages
+
+| # | String | Where | Proposal | Specs | Mark |
+|---|---|---|---|---|---|
+| 73 | A book joins … when its superseries in Calibre names it, at the next sync. | `src/components/GroupingBooks.tsx:166`<br>`design/mockups.html:5507` | A book joins … at the next sync once its #superseries in Calibre names it. | — |  |
+
+*Reviewed:* 22 strings in 3 files; 1 with a proposal.
+
+## `thisorthat` — This or that: the finish's toast with Rank it in 2026 first, above Now reading and +N · Follow…
+
+| # | String | Where | Proposal | Specs | Mark |
+|---|---|---|---|---|---|
+| 74 | Couldn't load …'s ranking. Nothing changed. | `src/components/RankSorter.tsx:103` | Couldn't load …'s ranking. | — |  |
+
+*Reviewed:* 21 strings in 2 files; 1 with a proposal.
+
+## `top` — Top books
+
+| # | String | Where | Proposal | Specs | Mark |
+|---|---|---|---|---|---|
+| 75 | Nothing finished yet. Each book you mark Read lands here, in the year you finished it, to rank. | `src/app/books/top/page.tsx:53` | Nothing finished yet. Books you mark Read show here by year, to rank. | `e2e/status.spec.ts` |  |
+| 76 | A read with no finish date has no year to rank in. Give it a date from its status in the Library and it joins that year. | `src/app/books/top/page.tsx:80` | These reads have no finish date. Give one a date in the Library to rank it in that year. | — |  |
+
+*Reviewed:* 48 strings in 3 files; 2 with a proposal.
+
+## `releases` — Coming out
+
+| # | String | Where | Proposal | Specs | Mark |
+|---|---|---|---|---|---|
+| 77 | Books you want when they come out wait here, then move to your list when you have them. | `src/app/books/releases/page.tsx:45`<br>`design/mockups.html:5675` | Books not out yet wait here; Got it moves one to your list. | — |  |
+| 78 | Couldn't save that. Nothing changed. | `src/components/GotIt.tsx:65` | Couldn't save that. | `e2e/calibre-page.spec.ts` |  |
+| 79 | That book isn't on Coming out any more. Nothing changed. | `src/app/api/releases/route.ts:24` | That book isn't on Coming out any more. | — |  |
+| 80 | That book is back already. Nothing changed. | `src/app/api/releases/route.ts:32` | That book is back already. | — |  |
+| 81 | That book is on your list now. Nothing changed. | `src/app/api/releases/route.ts:38` | That book is on your list now. | — |  |
+
+*Reviewed:* 27 strings in 3 files; 5 with a proposal.
+
+## `parked` — The parked review
+
+| # | String | Where | Proposal | Specs | Mark |
+|---|---|---|---|---|---|
+| 82 | A book you park waits here, off your list and out of the plan, until you decide what to do with it. | `src/app/parked/page.tsx:41`<br>`design/mockups.html:5774` | Books you park wait here, off your list and out of the plan, until you decide. | — |  |
+| 83 | Couldn't save that. Nothing changed. | `src/components/ParkedRow.tsx:89` | Couldn't save that. | `e2e/calibre-page.spec.ts` |  |
+| 84 | Couldn't plan it. Nothing was written. | `src/components/ParkedRow.tsx:27` | Couldn't plan it. | — |  |
+| 85 | That book is gone from your library. Nothing was written. | `src/components/ParkedRow.tsx:155` | That book is gone from your library. | — |  |
+| 86 | Couldn't record the review. Nothing changed. | `src/components/ParkedDone.tsx:49` | Couldn't record the review. | — |  |
+
+*Reviewed:* 38 strings in 4 files; 5 with a proposal.
+
+## `capture` — Quick capture
+
+| # | String | Where | Proposal | Specs | Mark |
+|---|---|---|---|---|---|
+| 87 | Nothing waiting. A run someone mentioned, a book a video name-dropped: jot it above and sort it out later. | `src/app/inbox/page.tsx:39` | Nothing waiting. Jot a run or a book above and sort it out later. | `inbox.test.tsx` |  |
+| 88 | Resolving a comics note opens Add issues. A books note opens Add books, pre-filled with the text as a search. | `src/app/inbox/page.tsx:87` | Resolve opens Add issues for a comics note, or Add books with the note as the search. | — |  |
+
+*Reviewed:* 34 strings in 3 files; 2 with a proposal.
+
+## `bookdetail` — Book detail
+
+| # | String | Where | Proposal | Specs | Mark |
+|---|---|---|---|---|---|
+| 89 | Finishing it logs a dated entry here. Rereads append rather than overwrite. | `src/components/BookDetail.tsx:229`<br>`design/mockups.html:6803`<br>`design/mockups.html:6907` | Each read you finish is listed here. | — |  |
+| 90 | Tap a shelf to put the book on it or take it off. Each one saves at once, with an Undo. | `src/components/BookShelves.tsx:128`<br>`design/mockups.html:6925` | Tap a shelf to add or remove the book. Each tap saves, with an Undo. | — |  |
+
+*Reviewed:* 68 strings in 5 files; 2 with a proposal.
+
+## `settings` — Settings
+
+No strings to change.
+
+*Reviewed:* 50 strings in 8 files; none to change.
+
+## `calibre` — Settings → Calibre
+
+| # | String | Where | Proposal | Specs | Mark |
+|---|---|---|---|---|---|
+| 91 | Merge or keep separate; the next sync carries out the answer, and you can change it until then. | `src/app/settings/calibre/page.tsx:95`<br>`design/mockups.html:7283`<br>`design/mockups.html:7347` | Merge or keep separate; the next sync acts on it, and you can change it until then. | — |  |
+| 92 | A second Calibre book for one Ledger book is mended in Calibre: remove or retitle the copy. | `src/app/settings/calibre/page.tsx:97` | Two Calibre books match one Ledger book: remove or retitle the copy in Calibre. | — |  |
+| 93 | A near spelling waited for a merge or separate decision. | `src/app/settings/calibre/page.tsx:98` | A near spelling waited for Merge or Keep separate. | — |  |
+
+*Reviewed:* 45 strings in 3 files; 3 with a proposal.
+
+## `telescope` — Telescope
+
+No strings to change. The telescope draws counts and labels from the data (`src/components/telescope/`), none of them prose.
+
+## `queue` — Comics Up next
+
+| # | String | Where | Proposal | Specs | Mark |
+|---|---|---|---|---|---|
+| 94 | The queue is yours; nothing is added for you. | `src/app/comics/status/page.tsx:83`<br>`design/mockups.html:8028` | Only runs you queue show here. | — |  |
+| 95 | Nothing is added for you. | `src/app/comics/status/page.tsx:94`<br>`design/mockups.html:7745` | *(cut the line)* | — |  |
+
+*Reviewed:* 21 strings in 4 files; 2 with a proposal.
+
+## `issuedetail` — Issue detail
+
+| # | String | Where | Proposal | Specs | Mark |
+|---|---|---|---|---|---|
+| 96 | Each run keeps its own mark. There is no mark all. | `src/components/IssueRecord.tsx:91`<br>`design/mockups.html:7819`<br>`design/mockups.html:7835` | Each run keeps its own mark. | `issue-detail.test.tsx` |  |
+
+*Reviewed:* 34 strings in 5 files; 1 with a proposal.
+
+## `krakoa` — Run detail
+
+No strings to change. The run detail at scale draws the same strings as `spine` (its copy menu is `src/components/IssueRow.tsx`), so its rows are there.
+
+## `batch` — Batch sheet
+
+No strings to change.
+
+*Reviewed:* 50 strings in 2 files; none to change.
+
+## `dashextras` — Dashboard extras
+
+No strings to change. Only the inbox chip is built (*N in inbox*), and it has nothing to change; *Tonight*, *Since* and the timer chip are not built.
+
+## `states` — Offline, loading, empty, metadata pending, all read here, covers in a row
+
+| # | String | Where | Proposal | Specs | Mark |
+|---|---|---|---|---|---|
+| 97 | Couldn't load this book. Nothing was changed. | `src/app/@modal/(.)book/[id]/error.tsx:11`<br>`src/app/book/[id]/error.tsx:9` | Couldn't load this book. | `book-detail.test.tsx` |  |
+| 98 | Couldn't load this issue. Nothing was changed. | `src/app/@modal/(.)comics/[runId]/issue/[issueId]/error.tsx:11`<br>`src/app/comics/[runId]/issue/[issueId]/error.tsx:9` | Couldn't load this issue. | `issue-detail.test.tsx` |  |
+| 99 | Couldn't load this author. Nothing was changed. | `src/app/books/authors/[id]/error.tsx:18` | Couldn't load this author. | — |  |
+| 100 | Couldn't load the plan. Nothing was changed. | `src/app/books/plan/error.tsx:12` | Couldn't load the plan. | `e2e/plan-rail.spec.ts` |  |
+| 101 | Couldn't load your series. Nothing was changed. | `src/app/books/series/error.tsx:13` | Couldn't load your series. | `e2e/series.spec.ts`<br>`series-list.test.tsx` |  |
+| 102 | Couldn't load this series. Nothing was changed. | `src/app/books/series/[id]/error.tsx:18` | Couldn't load this series. | `e2e/series.spec.ts`<br>`series-books.test.tsx` |  |
+| 103 | Couldn't load your shelves. Nothing was changed. | `src/app/books/shelves/error.tsx:13` | Couldn't load your shelves. | `e2e/book-detail.spec.ts`<br>`shelves-page.test.tsx` |  |
+| 104 | Couldn't load this shelf. Nothing was changed. | `src/app/books/shelves/[id]/error.tsx:18` | Couldn't load this shelf. | `shelves-page.test.tsx` |  |
+| 105 | Couldn't load your universes. Nothing was changed. | `src/app/books/universes/error.tsx:13` | Couldn't load your universes. | `e2e/universes.spec.ts`<br>`universes-list.test.tsx` |  |
+| 106 | Couldn't load this universe. Nothing was changed. | `src/app/books/universes/[id]/error.tsx:18` | Couldn't load this universe. | — |  |
+| 107 | Couldn't load what you've parked. Nothing was changed. | `src/app/parked/error.tsx:12` | Couldn't load what you've parked. | `e2e/parked-review.spec.ts` |  |
+| 108 | Couldn't load your progress. Nothing was changed. | `src/app/progress/error.tsx:12` | Couldn't load your progress. | `e2e/progress.spec.ts` |  |
+| 109 | Couldn't load what's coming out. Nothing on your list was changed. | `src/app/books/releases/error.tsx:12` | Couldn't load what's coming out. | — |  |
+| 110 | Couldn't load your top books. No rank was changed. | `src/app/books/top/error.tsx:12` | Couldn't load your top books. | — |  |
+
+*Reviewed:* 72 strings in 25 files; 14 with a proposal.
+
+## `apistates` — Live-API states
+
+No strings to change. The live-API lines (searching, busy, no answer) are the add screens' own: their rows are under `addsearch` and `add`.
+
+## `rebalance` — Rebalance sheet and the settled stretch year, on Plan
+
+| # | String | Where | Proposal | Specs | Mark |
+|---|---|---|---|---|---|
+| 111 | Nothing past a quarter’s rule is still to read: a started book stays where it is. | `src/components/RebalanceSheet.tsx:113` | Every book past the line is started, and a started book doesn't move. | — |  |
+| 112 | Nothing moves. The amber clears, and stays cleared until the plan grows past …. | `src/components/RebalanceSheet.tsx:169`<br>`design/mockups.html:8127`<br>`design/mockups.html:8160` | Nothing moves. The flag clears until the plan grows past …. | `e2e/rebalance.spec.ts` |  |
+| 113 | … fits its capacity: there is nothing to rebalance. | `src/components/RebalanceSheet.tsx:99` | … fits, so there's nothing to rebalance. | — |  |
+| 114 | … fits its capacity now: there is nothing to accept. | `src/components/RebalanceSheet.tsx:28` | … fits now, so there's nothing to accept. | — |  |
+| 115 | Couldn't accept it. Nothing was saved. | `src/components/RebalanceSheet.tsx:28`<br>`src/components/RebalanceSheet.tsx:30` | Couldn't accept it. | — |  |
+| 116 | Couldn't undo it. Nothing changed. | `src/components/RebalanceSheet.tsx:40`<br>`src/components/RebalanceSheet.tsx:42` | Couldn't undo it. | — |  |
+| 117 | Couldn't do that. Nothing was changed. | `src/components/RebalanceSheet.tsx:127`<br>`src/components/RebalanceSheet.tsx:143` | Couldn't do that. | — |  |
+| 118 | Something changed since then. Nothing was undone. | `src/app/api/plan/rebalance/route.ts:70` | Couldn't undo: something changed since. | — |  |
+
+*Reviewed:* 47 strings in 2 files; 8 with a proposal.
+
+## `planmonth` — Plan rail
+
+| # | String | Where | Proposal | Specs | Mark |
+|---|---|---|---|---|---|
+| 119 | merged under 24px, or folded past the top | `src/components/RailLegend.tsx:19` | too small to show alone, or past the top | — |  |
+
+*Reviewed:* 19 strings in 4 files; 1 with a proposal.
+
+## `shared` — Navigation, the undo toast and the other shared parts (no screen id)
+
+| # | String | Where | Proposal | Specs | Mark |
+|---|---|---|---|---|---|
+| 120 | Couldn't undo …. Nothing changed. | `src/components/Undo.tsx:207` | Couldn't undo …. | `e2e/add-books-owned.spec.ts`<br>`undo.test.tsx` |  |
+| 121 | Each medium opens on its dashboard. / opens the one you used last, unless Settings → Start on names one. | `src/components/nav/MediumSheet.tsx:77` | Ledger opens on the medium you used last, unless Settings → Start on names one. | `nav-items.test.tsx` |  |
+
+The phone bar, tab row, rail and sidebar (`src/components/nav/`), the undo toast, reorder lists, sheets and the login page.
+
+*Reviewed:* 142 strings in 22 files; 2 with a proposal.
+
+## Not built
+
+These screens have no strings in the app yet, so nothing is proposed (task 6.27 is the built screens only). Watch's `/watch` placeholder is not a screen of its own: its two lines wait for task 8.7.
+
+- `newrun` — New run
+- `ai` — AI review
+- `search` — Search
+- `stats` — Stats
+- `watchlist` — Watch dashboard
+- `franchise` — Franchises
+- `watchadd` — Search and add
+- `titledetail` — Show detail
+- `tracks` — Tracks
+- `path` — Why blocked? and unlock preview
+- `session` — Reading sessions
+- `watchempty` — Watch
+- `palette` — Ctrl K

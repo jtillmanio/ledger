@@ -1,0 +1,136 @@
+// docs/review/copy-pass.md (task 6.27, TASK-164): the copy pass's proposals.
+// Every row cites the file:line that holds its string at the commit the file
+// names, so a later edit that moves a line never turns this red; every screen
+// in design/mockups-index.md has a section or is listed as not built; every
+// mark is blank, keep, take or edit:; every rule is one sentence with a
+// before → after example taken from the tables.
+import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+const DOC = readFileSync("docs/review/copy-pass.md", "utf8");
+const INDEX = readFileSync("design/mockups-index.md", "utf8");
+
+const ENTITIES: Record<string, string> = {
+  apos: "'", rsquo: "'", lsquo: "'", ldquo: '"', rdquo: '"', quot: '"', amp: "&",
+  mdash: "—", ndash: "–", middot: "·", hellip: "…", nbsp: " ", minus: "−", rarr: "→",
+};
+
+/** Source text as it reads on screen, with every space dropped: entities decoded, HTML comments, JSX tags and escapes gone, curly quotes straight. */
+function norm(s: string): string {
+  return s
+    .replace(/&([a-z]+);/g, (m, e: string) => ENTITIES[e] ?? m)
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/\{" "\}/g, " ")
+    .replace(/<\/?[A-Za-z][^<>]*>/g, "")
+    .replace(/[‘’]/g, "'").replace(/[“”]/g, '"')
+    .replace(/\\/g, "")
+    .replace(/\s+/g, "");
+}
+
+/** Does `text` hold `str`? A `…` in `str` stands for a value the code fills in: the pieces around it must appear in order. */
+function holdsString(text: string, str: string): boolean {
+  const pieces = str.split("…").map(norm).filter(Boolean);
+  if (pieces.length === 0) return false;
+  const hay = norm(text);
+  for (let at = hay.indexOf(pieces[0]); at !== -1; at = hay.indexOf(pieces[0], at + 1)) {
+    let pos = at + pieces[0].length;
+    if (pieces.slice(1).every((p) => { const i = hay.indexOf(p, pos); pos = i + p.length; return i !== -1; })) return true;
+  }
+  return false;
+}
+
+type Row = { section: string; n: string; str: string; where: { file: string; line: number }[]; proposal: string; mark: string };
+
+const cells = (line: string) => line.slice(1, -1).split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, "|"));
+
+function parse(doc: string) {
+  const rows: Row[] = [];
+  const sections: string[] = [];
+  let section = "";
+  for (const line of doc.split(/\r?\n/)) {
+    const head = line.match(/^## `([a-z]+)`/);
+    if (head) { section = head[1]; sections.push(section); continue; }
+    if (line.startsWith("## ")) { section = ""; continue; }
+    if (!section || !/^\| \d+ \|/.test(line)) continue;
+    const [n, str, where, proposal, , mark] = cells(line);
+    rows.push({
+      section, n, str, proposal, mark,
+      where: [...where.matchAll(/`([^`]+):(\d+)`/g)].map((m) => ({ file: m[1], line: Number(m[2]) })),
+    });
+  }
+  return { rows, sections };
+}
+
+const { rows, sections } = parse(DOC);
+const base = DOC.match(/commit `([0-9a-f]{7,40})`/)?.[1];
+
+const atBase = new Map<string, string>();
+function fileAtBase(file: string): string {
+  if (!atBase.has(file)) {
+    const r = spawnSync("git", ["show", `${base}:${file}`], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+    if (r.status !== 0) throw new Error(`git show ${base}:${file} failed: ${r.stderr}`);
+    atBase.set(file, r.stdout);
+  }
+  return atBase.get(file)!;
+}
+/** The cited line and the three after it: a JSX string may wrap. */
+const windowAt = (file: string, line: number) => fileAtBase(file).split(/\r?\n/).slice(line - 1, line + 3).join("\n");
+
+describe("docs/review/copy-pass.md", () => {
+  it("names the commit its lines refer to, and has rows", () => {
+    expect(base).toBeTruthy();
+    expect(rows.length).toBeGreaterThan(50);
+  });
+
+  it("every cited file:line holds its string at the base", () => {
+    const misses: string[] = [];
+    for (const r of rows) {
+      expect(r.where.length, `row ${r.n} cites no file:line`).toBeGreaterThan(0);
+      for (const w of r.where) if (!holdsString(windowAt(w.file, w.line), r.str)) misses.push(`#${r.n} ${w.file}:${w.line} ${r.str}`);
+    }
+    expect(misses).toEqual([]);
+  });
+
+  it("the matcher refuses a line that does not hold the string", () => {
+    expect(holdsString(`<p>Couldn&apos;t load this book. Nothing was changed.</p>`, "Couldn't load this book. Nothing was changed.")).toBe(true);
+    expect(holdsString(`fail({ label: \`Couldn't save \${title}. Nothing changed.\` })`, "Couldn't save …. Nothing changed.")).toBe(true);
+    expect(holdsString(`<p>Couldn&apos;t load this book.</p>`, "Couldn't load this book. Nothing was changed.")).toBe(false);
+    expect(holdsString(`Nothing changed. Couldn't save it`, "Couldn't save …. Nothing changed.")).toBe(false);
+    const first = rows[0];
+    expect(holdsString(windowAt(first.where[0].file, first.where[0].line + 40), first.str)).toBe(false);
+  });
+
+  it("every screen in the index has a section or is listed not built", () => {
+    const table = INDEX.slice(INDEX.indexOf("| id | Screen |"));
+    const ids = [...table.slice(0, table.search(/\n\s*\n/)).matchAll(/^\| `([a-z]+)` \|/gm)].map((m) => m[1]);
+    expect(ids.length).toBeGreaterThan(40);
+    const notBuilt = DOC.slice(DOC.indexOf("## Not built"));
+    const listed = new Set([...notBuilt.matchAll(/^- `([a-z]+)`/gm)].map((m) => m[1]));
+    expect(ids.filter((id) => !sections.includes(id) && !listed.has(id))).toEqual([]);
+    expect(ids.filter((id) => sections.includes(id) && listed.has(id))).toEqual([]);
+  });
+
+  it("every row has a mark cell: blank, keep, take, or edit: with the owner's text", () => {
+    const bad = rows.filter((r) => !(r.mark === "" || /^(keep|take|edit: .+)$/i.test(r.mark)));
+    expect(bad.map((r) => `#${r.n} ${r.mark}`)).toEqual([]);
+    expect(rows.every((r) => r.proposal.length > 0)).toBe(true);
+  });
+
+  it("every rule is one sentence with a before → after example from the tables", () => {
+    const block = DOC.slice(DOC.indexOf("## Rules"), DOC.indexOf("\n## ", DOC.indexOf("## Rules") + 1));
+    const rules = [...block.matchAll(/^\d+\. (.+)$/gm)].map((m) => m[1]);
+    expect(rules.length).toBeGreaterThanOrEqual(4);
+    for (const rule of rules) {
+      const m = rule.match(/^(.*?) "(.+)" → "(.+)"$/);
+      expect(m, rule).toBeTruthy();
+      const [, text, before, after] = m!;
+      const plain = text.replace(/\*/g, "");
+      expect(plain.match(/[.!?](\s|$)/g), `one sentence: ${plain}`).toHaveLength(1);
+      expect(plain.trimEnd(), plain).toMatch(/[.!?]$/);
+      const row = rows.find((r) => r.str === before);
+      expect(row, `example from the tables: ${before}`).toBeTruthy();
+      expect(row!.proposal).toBe(after);
+    }
+  });
+});
