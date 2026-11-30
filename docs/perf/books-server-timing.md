@@ -15,7 +15,9 @@ load's queries are grouped into waves by the query budget's rule (a wave starts 
 **Reading it.** *Response* is the whole request as the script saw it, so it includes `next dev`'s rendering, which is
 slower than a production build's; *DB* is the time the page spent waiting on queries. A page's query count here can
 be above its budget in `test/query-budget.test.ts`: the budget counts the page function, this counts the whole
-request (the layout's reads too). A cold load assumes nothing else touched the development database during the wait.
+request (the layout's reads too). The log sees the app's tagged-template queries, every read in
+`src/db/queries.ts`; a drizzle query (`db.*`, the writes and the Hardcover and Metron lookups) or a bare `sql.unsafe`
+call is not logged, and no books page sends one. A cold load assumes nothing else touched the development database during the wait.
 A route whose path is the owner's data (a shelf, a series, an author, a universe, a book) takes the first matching
 link on the page that lists it, as the preview's measurement does.
 
@@ -31,20 +33,23 @@ renderer drawing 500 rows. What that page weighs in the browser is 0.14c's (the 
 `scripts/perf/budget.json`). No fix is made here.
 
 **Cold, every route waits about a second for the database to wake.** After six minutes idle, the first load's
-queries took 707–1217 ms in all (second run: 806–929 ms), against 13–90 ms warm, whatever the route: the same
-cost on a one-query page (Add, 707 ms) as on the dashboard's fifteen queries (874 ms), so it is the compute
-starting, not any query. One wake took longer: the universe page's first-run cold load spent 7737 ms on two queries,
-and the same load in the second run took 806 ms. This is the *some db calls seem to take a second* of the intake:
+queries took 707–1217 ms in all on thirteen of the fourteen routes timed in the first run (second run: 806–929 ms),
+against 13–90 ms warm, whatever the route: the same cost on a one-query page (Add, 707 ms) as on the dashboard's
+fifteen queries (874 ms), so it is the compute starting, not any query. Two wakes took longer, and neither came back
+in the second run: the Library's first-run cold load spent 2546 ms on four queries (929 ms in the second), and the
+universe page's 7737 ms on two (806 ms). This is the *some db calls seem to take a second* of the intake:
 the first screen after a quiet spell. Whether production should suspend is a Neon setting, so it went to the owner
 (Follow-ups).
 
-**Not measured: a shelf's page (`/books/shelves/[id]`).** The development database has no shelf (`/books/shelves`
-draws *No shelves*), and the app has no way to delete one, so making one to time would leave development changed.
-Its budget is two queries in one wave (`test/query-budget.test.ts`), the same reads as Shelves (14 ms warm).
+**A shelf's page (`/books/shelves/[id]`) is timed on a shelf made for the run.** The development database has no
+shelf (`/books/shelves` draws *No shelves*), so the first run could not resolve one. For the third run below, a bare
+shelf was made through the app (*+ New shelf*, `POST /api/shelves`), timed, and removed with that create's undo
+(`DELETE /api/shelves/[id]`, which drops a shelf still bare), leaving development with no shelf, as found. An empty
+shelf's page is a floor: 168 ms warm (42 ms in the database), 969 ms cold (814 ms waking).
 
 **Fixes made here: none.** No route's warm time is a query or a wave, so there is no one-query fix and no fixed route
-for a second run to show under 500 ms. The second run below rechecks the two outliers: the Library (still rendering)
-and the universe's slow wake (not repeated).
+for a second run to show under 500 ms. The second run below rechecks the outliers: the Library (still rendering, and its
+slow first wake not repeated) and the universe's slow wake (not repeated). The third times the shelf page.
 
 ## Run: first run (2026-11-30)
 
@@ -77,3 +82,11 @@ Development database through `next dev` (port 3150); 6 min idle before each cold
 | books | `/books` | 1095 | 869 | 15q 869 | 154 | 71 | 15q 71 |  |
 | library | `/books/list` | 3699 | 929 | 4q 929 | 2733 | 92 | 4q 92 | **over** |
 | universe | `/books/universes/american-gods` | 970 | 806 | 2q 806 | 116 | 17 | 2q 17 |  |
+
+## Run: shelf (a bare shelf made through the app for the run, then undone) (2026-11-30)
+
+Development database through `next dev` (port 3150); 6 min idle before each cold load; warm is the median of 3 loads. Times in ms. *Response* is the whole request as the script saw it (dev rendering included); *DB* is the summed query waves; *Waves* lists each as queries and ms. *Over* marks a route whose warm response is over 500 ms.
+
+| Route | Path | Cold response | Cold DB | Cold waves | Warm response | Warm DB | Warm waves | Over |
+|---|---|---|---|---|---|---|---|---|
+| shelf | `/books/shelves/perf-probe-0-14f` | 969 | 814 | 3q 814 | 168 | 42 | 3q 42 |  |

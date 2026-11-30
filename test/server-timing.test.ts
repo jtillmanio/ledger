@@ -27,6 +27,13 @@ describe("the timing script refuses production (AC-5)", () => {
     expect(refuseLive(parseEnv('DATABASE_URL="postgres://x/y"\n'))).toBeNull();
   });
 
+  it("refuses a shell that sets LEDGER_LIVE=true, and a file named .env.live whatever it sets", () => {
+    const dev = parseEnv('DATABASE_URL="postgres://x/y"\n');
+    expect(refuseLive(dev, { file: ".env", processEnv: { LEDGER_LIVE: "true" } })).toMatch(/shell sets LEDGER_LIVE=true/);
+    expect(refuseLive(dev, { file: "C:/repo/.env.live" })).toMatch(/\.env\.live is production's/);
+    expect(refuseLive(dev, { file: ".env", processEnv: { LEDGER_LIVE: "false" } })).toBeNull();
+  });
+
   it("the script exits non-zero on a live env file before starting anything", () => {
     const dir = mkdtempSync(join(tmpdir(), "server-timing-"));
     try {
@@ -120,6 +127,20 @@ describe("the dev-only query log (src/lib/query-log.ts)", () => {
     // What isn't a tagged query passes through: unsafe and identifiers still work.
     expect((await logged.unsafe("SELECT 3 AS n"))[0].n).toBe(3);
     expect(written).toHaveLength(2);
+  });
+
+  it("drops a line it can't write, and the query still answers its caller", async () => {
+    const logged = withQueryLog(sql, "q.log", () => { throw new Error("no such folder"); });
+    const unhandled: unknown[] = [];
+    const onUnhandled = (e: unknown) => { unhandled.push(e); };
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      expect((await logged`SELECT 4 AS n`)[0].n).toBe(4);
+      await new Promise((r) => setTimeout(r, 20));
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
   });
 
   it("records a failed query as not ok", async () => {

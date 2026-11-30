@@ -17,7 +17,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { resolvedPath, sessionCookie } from "./lib/perf.mjs";
 import { ROUTES } from "./routes.mjs";
@@ -41,11 +41,16 @@ export function parseEnv(text) {
   return env;
 }
 
-/** Why the run must not start, or null: an env file with LEDGER_LIVE=true is production's (D-18). */
-export function refuseLive(env) {
-  return /^true$/i.test(env.LEDGER_LIVE ?? "")
-    ? "server-timing: the env file sets LEDGER_LIVE=true, which is production's; this times the development database only."
-    : null;
+/**
+ * Why the run must not start, or null. The env file, or the shell it runs in (whose values the dev server
+ * inherits), setting LEDGER_LIVE=true is production's (D-18), and so is a file named .env.live whatever it sets.
+ */
+export function refuseLive(env, { file = ".env", processEnv = {} } = {}) {
+  const live = (e) => /^true$/i.test(e.LEDGER_LIVE ?? "");
+  if (live(env)) return "server-timing: the env file sets LEDGER_LIVE=true, which is production's; this times the development database only.";
+  if (live(processEnv)) return "server-timing: this shell sets LEDGER_LIVE=true, which is production's; this times the development database only.";
+  if (basename(file) === ".env.live") return "server-timing: .env.live is production's; this times the development database only.";
+  return null;
 }
 
 /** The books routes: the dashboard, everything under /books, and a book's page. */
@@ -136,7 +141,7 @@ async function main() {
   const opts = args(process.argv.slice(2));
   if (!existsSync(opts.envFile)) throw new Error(`server-timing: no env file at ${opts.envFile}`);
   const fileEnv = parseEnv(readFileSync(opts.envFile, "utf8"));
-  const refused = refuseLive(fileEnv);
+  const refused = refuseLive(fileEnv, { file: opts.envFile, processEnv: process.env });
   if (refused) {
     console.error(refused);
     process.exit(1);

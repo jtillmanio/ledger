@@ -3,8 +3,10 @@ import type { Sql } from "postgres";
 
 /**
  * The dev-only query log (task 0.14f): with `LEDGER_QUERY_LOG` naming a file,
- * each query the app sends appends one JSON line (when it was sent, when it
- * settled, whether it succeeded, the head of its SQL), and
+ * each tagged-template query on the exported `sql` (every read in
+ * `src/db/queries.ts`) appends one JSON line (when it was sent, when it
+ * settled, whether it succeeded, the head of its SQL); drizzle's queries and a
+ * bare `sql.unsafe` call go through `unsafe` and are not logged. And
  * `scripts/perf/server-timing.mjs` groups a page load's lines into waves. Off
  * whenever `NODE_ENV` is `production`, so no deployment ever writes it.
  */
@@ -45,7 +47,14 @@ export function withQueryLog<T extends Sql<Record<string, unknown>>>(
       if (!sent) {
         sent = true;
         const start = now();
-        const log = (ok: boolean) => () => write(file, JSON.stringify({ start, end: now(), ok, sql: text }) + "\n");
+        // A log that can't be written (its folder gone) is dropped, never an unhandled rejection in the server.
+        const log = (ok: boolean) => () => {
+          try {
+            write(file, JSON.stringify({ start, end: now(), ok, sql: text }) + "\n");
+          } catch {
+            // nothing to do: the measurement loses a line, the page doesn't
+          }
+        };
         then(log(true), log(false));
       }
       return then(onOk, onErr);
