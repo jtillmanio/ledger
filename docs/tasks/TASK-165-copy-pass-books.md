@@ -1,7 +1,7 @@
 ---
 id: TASK-165
 title: 6.27 Plainer words on every built screen (2 of 3) — the books screens
-status: In progress
+status: Review
 depends_on: [TASK-164]
 size: M
 model: sonnet
@@ -29,13 +29,13 @@ The books screens use the plainer wording the owner accepted, and the mockup say
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves it for the books screens):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves it for the books screens):
 `docs/review/copy-pass.md` lists every changed string with its old and new
 text and the owner's mark; no string marked *keep* changed; every accepted
 string is in `design/mockups.html` where it draws it; the browser suite
 passes; the rules are in `docs/04-design.md` § 11.
-- [ ] AC-2: Given each *take* or *edit* row for a books screen, the string on the screen is the row's new text, at 360px and 1280px.
-- [ ] AC-3: Given an aria name that repeated the visible text, it says the new text too (axe's `label-content-name-mismatch` passes).
+- [x] AC-2: Given each *take* or *edit* row for a books screen, the string on the screen is the row's new text, at 360px and 1280px.
+- [x] AC-3: Given an aria name that repeated the visible text, it says the new text too (axe's `label-content-name-mismatch` passes).
 - [ ] AC-4: The changed screens meet the UX floor (`docs/04-design.md` § 10. The UX floor): no new truncation or wrapping at 360px, and screenshots at each `ui.viewports` width, light and dark.
 
 ## Out of scope
@@ -59,7 +59,11 @@ passes; the rules are in `docs/04-design.md` § 11.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- The feel pass's comics caught-up ledes (`design/Ledger Feel Review.dc.html:449`, `design/LedgerDesktop.dc.html:185`) still end *Nothing's on the go, and that's fine.* after this task. They draw the comics dashboard, which is TASK-166's, and the copy pass has no comics row for that sentence (planned at plan; destination: TASK-166's Context).
+- The feel pass's comics caught-up ledes (`design/Ledger Feel Review.dc.html:449`, `design/LedgerDesktop.dc.html:185`) still end *Nothing's on the go, and that's fine.* after this task. They draw the comics dashboard, which is TASK-166's, and the copy pass has no comics row for that sentence (approved at plan). The same note tells TASK-166 which sections this task applied and that its own need an `*Applied:*` line → docs/tasks/TASK-166-copy-pass-comics-shared.md § Context
+- Open question: the books Library's count line now reads *Showing 2 of 5. …* (row 51), while the comics run list still says *2 of 5 shown* (`src/app/comics/runs/page.tsx:25`, marked as nothing to change). Should it match? Also: two loading skeletons were sized to the old wording's wraps (plan revisions 1–2), so TASK-166 should run each changed screen's loading-geometry spec at every width → docs/tasks/TASK-166-copy-pass-comics-shared.md § Context
+- ui-verifier couldn't sign in: the auto-mode permission classifier blocked its read of `APP_PASSCODE` from `.env` (the `ui.auth` step), so a local walk needs a permission rule or the owner signing in first → docs/OWNER-CHECKLIST.md § Actions from follow-ups
+- Some code comments still describe the old copy (`BooksNow.tsx:40`, `PlanQuarterRows.tsx:40`, `PlanSheet.tsx:131`) → not tracked: comments, not strings any screen shows
+- `.between-band.none .between-line` became unreachable when row 21 cut the line → not tracked: done in this PR (plan revision 2)
 
 ## Plan
 
@@ -118,7 +122,7 @@ _Filled by /implement-task. One line per round._
 
 - Verify R1 FAIL (top-books.test.tsx, universes-list.test.tsx: old empty-state text; e2e-guard EPERM and an eslint-ignores timeout under load, both green alone) → fixed | Verify R2 PASS | Touched specs w390-light R1 FAIL (books-dashboard.spec.ts:650, loading skeleton 5px taller) → plan revision 1 | Touched specs R2 PASS | Verify R3 PASS
 - Spec R1 APPROVE | Audit R1 PASS (19 vitest + 15 e2e failures on the pre-task code) | UI R1 NOT RUN (sign-in blocked; owner: skip, CI + preview walk)
-- CI R1 FAIL (add-books-loading.spec.ts:44, w768-light: sheet 2.75px shorter than its skeleton) → plan revision 2 | add-books-loading + paste-books w768/w390/w1280 PASS
+- CI R1 FAIL (add-books-loading.spec.ts:44, w768-light: sheet 2.75px shorter than its skeleton) → plan revision 2 | add-books-loading + paste-books w768/w390/w1280 PASS | Verify R4 PASS | Spec R2 APPROVE (fix diff only; the auditor's and UI's files were not re-run: the fix is CSS and a class name, covered by the CI rerun) | CI R2 PASS (every shard, every project)
 
 ## Blocked
 
@@ -126,7 +130,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 4 (plus touched-spec rounds 2, CI rounds 2)
+- Review rounds: spec 2, audit 1, UI 0 (not run)
+- First-pass AC FAILs: 2 (AC-4's loading geometry: the Now foot's skeleton, and Add books' sheet at 768)
+- Plan revisions after approval: 2
