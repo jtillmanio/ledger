@@ -1,7 +1,7 @@
 ---
 id: TASK-150
 title: 0.14f The books screens that wait a second are timed and explained
-status: Review
+status: Done
 depends_on: []
 size: M
 model: opus
