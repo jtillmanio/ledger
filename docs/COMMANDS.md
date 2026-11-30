@@ -46,6 +46,10 @@ gh run download <run> -n lighthouse-metrics -D <dir>  # a measured run's numbers
 node scripts/perf/report.mjs ceilings <dir>/metrics.json  # each ceiling: the measurement + 25%, at least + one PR's
                             # growth limit, bytes up to 100; prints measured → ceiling per id. `--write` puts them
                             # in scripts/perf/budget.json; raising a ceiling needs a decision (D-n, D-142)
+npm run perf:server         # every books route's server time against DEVELOPMENT (.env), cold and warm, by query
+                            # wave; starts its own next dev on :3150 (stop npm run dev first), waits 6 min idle
+                            # before each cold load (~100 min in all), appends the run to docs/perf/books-server-timing.md.
+                            # `-- --only top,shelves --idle 0 --label "<name>" --out <file>`; refuses LEDGER_LIVE=true (0.14f)
 npx tsc --noEmit            # typecheck
 node scripts/tsc-brief.mjs  # the same typecheck, first 10 errors only (the post-edit hook's verify.fast)
 npm run db:generate         # after editing src/db/schema.ts

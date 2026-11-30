@@ -1,14 +1,14 @@
 ---
 id: TASK-150
 title: 0.14f The books screens that wait a second are timed and explained
-status: Ready
+status: In progress
 depends_on: []
 size: M
 model: opus
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 583039d
 ---
 
 # TASK-150 — 0.14f The books screens that wait a second are timed and explained
@@ -65,7 +65,55 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved 2026-11-30 (owner: "approved", recommendations taken: the task stays whole at 7–9 files, since the Check
+binds the measurement, the fixes and the second run to one file; `EXPLAIN (ANALYZE)` of the slow routes' SELECTs
+may run against the development database through node with `.env`'s `DATABASE_URL`).
+
+Every books route already runs in one wave (`test/query-budget.test.ts`), so a slow screen is more likely one slow
+query or the database waking than waves that could merge; which fixes exist is known only after the first run.
+
+1. **Dev-only query log.** `src/lib/query-log.ts` (new) wraps the client `src/db/index.ts` exports: only when
+   `LEDGER_QUERY_LOG` names a file and `NODE_ENV` isn't `production`, each tagged-template query appends one JSON
+   line (start, end, the head of its SQL). `sql.unsafe`, `sql(identifier)` and every other property pass through
+   unwrapped. A log, not a `Server-Timing` header: a server component can't set response headers.
+2. **The timing script.** `scripts/perf/server-timing.mjs` (new; `npm run perf:server`): reads `--env-file`
+   (default `.env`) and refuses when it sets `LEDGER_LIVE=true`; never connects to a database itself; starts
+   `next dev` on port 3150 with that file's values and the log on; signs in through `/api/login` with
+   `APP_PASSCODE`; takes every books route in `scripts/perf/routes.mjs` (15, a superset of AC-2's ten; a `resolve`
+   route takes the first matching link on its `from` page). A compile pass first (discarded), then per route: wait
+   `--idle` minutes (default 6, past Neon's 5-minute suspend), a cold load, a warm load. Each load's log lines are
+   grouped into waves by the query budget's rule (a wave starts when nothing is in flight) and written, with the
+   load's total time, to `docs/perf/books-server-timing.md`.
+3. **Causes.** Each route over 500 ms warm gets one named cause in the file: a query and its `EXPLAIN (ANALYZE)`,
+   waves that could run as one, or the database waking (cold only).
+4. **Fixes.** Each one-query fix is brought to the owner as a plan revision before it is written: `src/db/queries.ts`,
+   with a test that fails before it (a lower count in `test/query-budget.test.ts`, or a plan assertion against the
+   test database); then a second run in the same file. An index or anything larger is a roadmap entry.
+5. `perf:server` in `package.json` and `docs/COMMANDS.md` (not in Files likely touched: CLAUDE.md keeps every
+   command there).
+
+**Files**
+- `src/lib/query-log.ts` — new: the dev-only wrapper.
+- `src/db/index.ts` — export the client through it.
+- `scripts/perf/server-timing.mjs` — new: the runner, its pure helpers exported for the test.
+- `test/server-timing.test.ts` — new: refusal, waves, wrapper on and off.
+- `docs/perf/books-server-timing.md` — new: the two runs and the causes.
+- `package.json` — `perf:server`.
+- `docs/COMMANDS.md` — the command (flagged: not in the list).
+- `src/db/queries.ts`, `test/query-budget.test.ts` — only for a fix, after a plan revision.
+
+**Test strategy**
+- AC-1, AC-2, AC-3: the report file itself (the first run, the causes, the second run); manual check as in Verification.
+- AC-4: per fix, `test/query-budget.test.ts` (a lower count) or a plan assertion, each failing before the fix.
+- AC-5: `test/server-timing.test.ts` › "refuses an env file that sets LEDGER_LIVE=true" (the function) and
+  "the script exits non-zero on a live env file before starting anything" (spawned).
+- The log: `test/server-timing.test.ts` › "groups queries into waves", "records each query's start and end",
+  "leaves the client unwrapped in production or without LEDGER_QUERY_LOG".
+
+**Risks**
+- An open pooled connection may keep Neon awake, or the first query after a suspend may fail; the run records
+  what happened rather than hiding it.
+- Dev renders slower than production: the file keeps the total and the database's time apart and says so.
 
 ## Review log
 

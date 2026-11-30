@@ -47,6 +47,7 @@
     "test:no-e2e": "npm run test:tokens && npm run check:migrations && npm run test:db:reset && npm test && npm run test:views && npm run test:etl",
     "verify:docs": "node scripts/verify-docs.mjs",
     "drift": "node scripts/branch-drift.mjs",
+    "perf:server": "node scripts/perf/server-timing.mjs",
     "test:all": "npm run test:no-e2e && npm run test:e2e:build"
   },
   "dependencies": {
