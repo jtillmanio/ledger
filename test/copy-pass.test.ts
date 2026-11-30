@@ -77,6 +77,12 @@ function fileAtBase(file: string): string {
 }
 /** The cited line and the three after it: a JSX string may wrap. */
 const windowAt = (file: string, line: number) => fileAtBase(file).split(/\r?\n/).slice(line - 1, line + 3).join("\n");
+/** The string starts on the cited line (its first 12 characters are there) and is whole within the window. */
+function holdsAt(file: string, line: number, str: string): boolean {
+  const start = str.split("…").map(norm).find(Boolean)?.slice(0, 12) ?? "";
+  const own = fileAtBase(file).split(/\r?\n/)[line - 1] ?? "";
+  return start !== "" && norm(own).includes(start) && holdsString(windowAt(file, line), str);
+}
 
 describe("docs/review/copy-pass.md", () => {
   it("names the commit its lines refer to, and has rows", () => {
@@ -88,7 +94,7 @@ describe("docs/review/copy-pass.md", () => {
     const misses: string[] = [];
     for (const r of rows) {
       expect(r.where.length, `row ${r.n} cites no file:line`).toBeGreaterThan(0);
-      for (const w of r.where) if (!holdsString(windowAt(w.file, w.line), r.str)) misses.push(`#${r.n} ${w.file}:${w.line} ${r.str}`);
+      for (const w of r.where) if (!holdsAt(w.file, w.line, r.str)) misses.push(`#${r.n} ${w.file}:${w.line} ${r.str}`);
     }
     expect(misses).toEqual([]);
   });
@@ -100,7 +106,20 @@ describe("docs/review/copy-pass.md", () => {
     expect(holdsString(`<p>Couldn&apos;t load this book.</p>`, "Couldn't load this book. Nothing was changed.")).toBe(false);
     expect(holdsString(`Nothing changed. Couldn't save it`, "Couldn't save …. Nothing changed.")).toBe(false);
     const first = rows[0];
-    expect(holdsString(windowAt(first.where[0].file, first.where[0].line + 40), first.str)).toBe(false);
+    const { file, line } = first.where[0];
+    expect(holdsAt(file, line, first.str)).toBe(true);
+    expect(holdsAt(file, line + 40, first.str)).toBe(false);
+    // A cite one line early has the string inside its window, but not on its own line.
+    expect(holdsString(windowAt(file, line - 1), first.str)).toBe(true);
+    expect(holdsAt(file, line - 1, first.str)).toBe(false);
+  });
+
+  it("every screen section has a table or says it has no strings to change", () => {
+    const bare = DOC.split(/^(?=## )/m).filter((s) => /^## `[a-z]+`/.test(s))
+      .filter((s) => !/^\| \d+ \|/m.test(s) && !/^No strings to change\./m.test(s))
+      .map((s) => s.split("\n")[0]);
+    expect(sections.length).toBeGreaterThan(30);
+    expect(bare).toEqual([]);
   });
 
   it("every screen in the index has a section or is listed not built", () => {
