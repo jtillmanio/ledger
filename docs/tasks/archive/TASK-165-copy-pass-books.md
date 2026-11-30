@@ -1,7 +1,7 @@
 ---
 id: TASK-165
 title: 6.27 Plainer words on every built screen (2 of 3) — the books screens
-status: Review
+status: Done
 depends_on: [TASK-164]
 size: M
 model: sonnet
