@@ -75,13 +75,15 @@ blocked on it: 2.4, 2.6 and 2.9 assert relationships, not counts.
       2026-10-02 (D-36): task 1.11 adds the one-second failure delay before
       cutover.* A passphrase of four or more words in `APP_PASSCODE` is still a
       Step 14 gate.
-- [ ] **Books' reading position (from TASK-017, 1.9, PR #117).**
+- [x] **Books' reading position (from TASK-017, 1.9, PR #117).**
       Roadmap 1.9 asks for books In flight *with words left*, but nothing
       stores how far into a book you are, so 1.9 shows the word count. If
       you want words left, where should the position live (a page or percent
       on `book_status`, or a log of sessions), and which task builds it? It
       is a schema column, so it waits for your yes.
-- [ ] **Hardcover's matching misses real books (from TASK-084, 4.2, PR #255).**
+      *Settled 2026-11-30 at 1.31 (TASK-115): build it; where the position
+      lives is that task's plan-gate question → roadmap 1.9b, TASK-167.*
+- [x] **Hardcover's matching misses real books (from TASK-084, 4.2, PR #255).**
       The backfill's dry run over 100 development books matched 85, and some
       of the 10 it missed are real books it should find. The title-and-author
       search turns up box sets first (*A Game of Thrones George R .R. Martin*
@@ -91,13 +93,19 @@ blocked on it: 2.4, 2.6 and 2.9 assert relationships, not counts.
       nothing get a second, title-only search, and should an author's
       *Jr.*/*Sr.* be ignored when comparing? Answering changes D-99, so it
       waits for your yes; 1.31 settles it before the cutover.
-- [ ] **The ⋯ row menu on the phone** (from TASK-076, PR #257). The shared
+      *Settled 2026-11-30 at 1.31 (TASK-115): yes to both, a title-only
+      search after a miss and authors compared without Jr./Sr. → D-194
+      (amends D-99), built by roadmap 4.2b. 1.31's full run goes first under
+      D-99; 4.2b's re-run picks up the extra matches from the cache.*
+- [x] **The ⋯ row menu on the phone** (from TASK-076, PR #257). The shared
       `.rowmenu-btn` is 32px at every width: the comics queue, the books Up next
       quarters and the other `ReorderList` screens. Top books makes its own 44px
       on the phone, which its AC asked for. The UX floor (`docs/04-design.md`
       § 10) allows a 32px control with a 44px hit area, and the UI verifier
       found no expanded hit area. Should every row menu be 44px on the phone, or
       32px with a 44px hit area? Your answer becomes a small fix task.
+      *Settled 2026-11-30 at 1.31 (TASK-115): 32px with a 44px hit area on
+      the phone → roadmap 6.34.*
 
 ## Actions from follow-ups
 
@@ -145,7 +153,7 @@ tick them.
       PR #130). *Since 1.14b (PR #165), `enrich:books` drops the undecided
       `open library` rows and keeps the decided ones: decide any you care about
       before 1.14b's real run below; the rest lapse with it.*
-- [ ] After 1.18 merges, settle what the first Calibre run left (from TASK-030,
+- [x] After 1.18 merges, settle what the first Calibre run left (from TASK-030,
       PR #150):
       - Decide the 246 `calibre` rows in `etl/data/book_review.csv`. `merge`
         takes Calibre's spelling (`keep` is filled in), and `separate` makes
@@ -166,6 +174,10 @@ tick them.
       - *D-94 (2026-10-28):* 1.14b replaces Open Library's details and series
         check with Hardcover's, so the two Open Library re-runs above can wait
         for it instead.
+      *Settled 2026-11-30 at 1.31 (TASK-115): done. Every `calibre` row in
+      `book_review.csv` is decided (the one row left undecided is a
+      `hardcover` one, the 1.14b real-run item below), and the Open Library
+      re-runs and details step became that run (D-94).*
 - [x] Create a Hardcover API token (hardcover.app, your account's API Access
       page, with the narrowest read scope it offers) and set `HARDCOVER_API_TOKEN` in `.env`.
       1.14b's runs need it. Before 1.4f's preview, set it in Vercel for Preview
@@ -231,16 +243,20 @@ tick them.
       - `Ecomonics` on 37 books and `Scie` on one: likely `Economics` and
         `Science`.
       Correct them in Calibre, then run `npm run calibre` and `npm run extract`.
-- [ ] Reword roadmap 1.19's **Check:** if you want it to match what was built
+- [x] Reword roadmap 1.19's **Check:** if you want it to match what was built
       (from TASK-038, PR #179). It says comics *Add* is
       "enabled in all three navs"; at the plan gate you settled that as the two
       bars that draw medium items, the tablet rail and the sidebar. The phone's
       media bar draws no medium items, and its add is the thumb bar's
       *+ Add issues* (D-107). The Check line is yours to change.
+      *Settled 2026-11-30 at 1.31 (TASK-115): reworded to the tablet rail and
+      the sidebar → PR #373.*
 - [ ] In the design tool, change `design/STYLE_GUIDE.md` § 9 (*a number you step*):
       the number is typed as well as stepped (a button that opens a numeric
       input), and a held − or + repeats. It still says "rather than type"; D-123
       governs until you do (from TASK-053, PR #202).
+      *after the switch:* a design-tool change to a protected file; D-123
+      governs meanwhile and nothing the final load carries depends on it → 1.26b.
 - [ ] Run `npm run enrich:books` (the real run), then `npm run extract`, and
       commit the sidecars on a branch: until then the committed
       `book_details.csv` holds 1.14b's edition-first counts in `page_count`
@@ -249,7 +265,7 @@ tick them.
       every answer, so the run makes few requests, if any (from TASK-057,
       PR #217).
 
-- [ ] Check what the UI verifier left on the development database (from
+- [x] Check what the UI verifier left on the development database (from
       TASK-059, PR #222). During its walk a scripted forced click saved
       *A Court of Wings and Ruin* (Listening, started 3 Nov) as Read today; it
       could not reproduce this with a normal Cancel. It was undone through
@@ -259,6 +275,9 @@ tick them.
       Wings and Ruin is Listening with start 3 Nov and no finish, and that the
       series follow is what you had (`tracking` or otherwise); restore from
       your own record if not.
+      *Settled 2026-11-30 at 1.31 (TASK-115): done, dropped on the owner's
+      word. Development is disposable and is rebuilt from the extract
+      (CLAUDE.md), so nothing carries the verifier's guess forward.*
 
 - [ ] Fix the stray top-level genres in Calibre (from TASK-088, PR #252):
       `l`, `i`, `Scie` and `Ecomonics` are typos or fragments of a genre
@@ -266,17 +285,21 @@ tick them.
       (`Ecomonics` shows today; `l`, `i` and `Scie` will once their books are
       listed). Correct them in Calibre, then `npm run calibre`, `npm run
       extract` and the load your usual sitting uses.
-- [ ] Have a session fix a flaky test on a `fix/` branch (from TASK-088,
+- [x] Have a session fix a flaky test on a `fix/` branch (from TASK-088,
       PR #252): `test/reading-log.test.tsx` › *two reads: All reads (2)…*
       waits a fixed 25ms for the lazily loaded reads list (`openReads`), and
       under the full suite's load the list isn't there yet (`list()` is null
       at :680); it passes alone. Waiting for the list (`vi.waitFor`) fixes it.
-- [ ] Reword roadmap 4.5b's first bullet (from TASK-090, PR #259): it still
+      *Settled 2026-11-30 at 1.31 (TASK-115): `openReads` now waits for the
+      list → PR #372 (`fix/reading-log-flaky-wait`).*
+- [x] Reword roadmap 4.5b's first bullet (from TASK-090, PR #259): it still
       says *`books.genre` for a book with none*, a column 4.5 (TASK-089)
       dropped. On deck now puts a book with no Calibre genre in a last
       *No genre* section with no chip, and a chosen genre hides it. Roadmap
       item text isn't edited on a task branch, so the line is yours to change.
-- [ ] Set up the Calibre sync, `npm run calibre:sync` (from TASK-082, 4.4,
+      *Settled 2026-11-30 at 1.31 (TASK-115): reworded to the *No genre*
+      section → PR #373.*
+- [x] Set up the Calibre sync, `npm run calibre:sync` (from TASK-082, 4.4,
       PR #267). In Calibre: create two columns
       (Preferences → Add your own columns): `#ledger_status` (text) and
       `#owned` (comma-separated text, like tags); a missing one is named and
@@ -292,10 +315,15 @@ tick them.
       -ExecutionPolicy Bypass -File scripts/calibre-sync-schedule.ps1
       -Shortcut` (re-running replaces the task; its log is
       `%LOCALAPPDATA%\Ledger\calibre-sync.log`).
-- [ ] At the books cutover (1.26), set `CALIBRE_SYNC_READS=true` in the env
+      *Settled 2026-11-30 at 1.31 (TASK-115): not set up yet (no sync log on
+      2026-11-30); the setup comes before the held sync run 1.26 needs, so it
+      is a cutover step, with these steps → TASK-061 § Context.*
+- [x] At the books cutover (1.26), set `CALIBRE_SYNC_READS=true` in the env
       file the sync uses (from TASK-082, 4.4, PR #267): until then the sync writes no
       `#read` or `#read_date` into Calibre, because extract still loads
       Calibre's reads (D-87) and a read the Ledger lacks would clear Calibre's.
+      *Settled 2026-11-30 at 1.31 (TASK-115): a step of the switch itself,
+      already noted there (from TASK-082, PR #267) → TASK-061 § Context; D-196.*
 - [ ] Decide the workbook's *Coming Out* rows in `etl/data/book_hold.csv` (46
       of them): extract's 1.20 hold keeps every one off the `books` table, and a
       held book loads no `releases` row, so `/books/releases` lists nothing after
@@ -303,12 +331,14 @@ tick them.
       § `Coming Out` ("Loaded as `releases`") isn't true yet. `keep` on a row
       loads the book and its release on the next extract (from TASK-099, 5.7,
       PR #285).
-- [ ] Check the **Claude PR review** workflow's token and usage. On PR #315 it
+- [x] Check the **Claude PR review** workflow's token and usage. On PR #315 it
       failed twice (once rerun) after under a second with no cost
       (`result is_error:true`, `modelUsage: {}`), the way an expired
       `CLAUDE_CODE_OAUTH_TOKEN` or a spent allowance fails. PR #313's first run
       failed the same way; other PRs' runs passed. It isn't a required check,
       so nothing is blocked (from TASK-121, 3.4c, PR #315).
+      *Settled 2026-11-30 at 1.31 (TASK-115): done; its last ten runs
+      (2026-11-28 to 2026-11-30, through PR #371) all passed.*
 - [ ] Let the **ui-verifier** sign in under auto mode. In TASK-119's walk
       (PR #318) the permission classifier refused its read of `APP_PASSCODE`
       from the worktree's `.env` ("Unauthorized Access"), even after you
@@ -329,7 +359,9 @@ tick them.
       waits on a shelf. Claude couldn't make one on the preview, because the
       preview's passcode is the repo secret, not `.env`'s (from TASK-133, 0.13,
       PR #332).
-- [ ] Before the Release that carries migration 0035 (from TASK-132, 6.19,
+      *after the switch:* `LIGHTHOUSE_MODE` is unset, so no measured run waits
+      on it, and the final load would wipe a shelf made now → 1.26b.
+- [x] Before the Release that carries migration 0035 (from TASK-132, 6.19,
       PR #333): *metadata pending* is now `hardcover_id IS NULL`, and the
       column that kept up to 2,000 live books out of it goes. Those books
       (known only by 1.14's Open Library id) turn pending, and `Cover` /
@@ -342,9 +374,15 @@ tick them.
       Release at a quiet moment: between its migrate and promote steps the
       old build still reads the dropped column, so book pages error briefly
       (the same window 0027 had).
-- [ ] Delete `etl/.openlibrary-cache.sqlite` from your main checkout (from
+      *Settled 2026-11-30 at 1.31 (TASK-115): 0035 isn't live yet (the last
+      Release, 2026-11-23, came before PR #333); it goes out with the
+      cutover, after the full run is in the final extract, at a quiet moment,
+      and the pending-cover question rides with it → TASK-061 § Context.*
+- [x] Delete `etl/.openlibrary-cache.sqlite` from your main checkout (from
       TASK-132, 6.19, PR #333). Nothing reads it, and `.gitignore` no longer
       lists it, so it shows as untracked until it goes. Never commit it.
+      *Settled 2026-11-30 at 1.31 (TASK-115): done; the file is gone from the
+      main checkout (checked 2026-11-30).*
 
 - [ ] After 0.13 merges, run its Check's throwaway branch: from `main`, add a
       client import of 5 KB or more, *compressed* (JS counts as transferred),
@@ -358,13 +396,17 @@ tick them.
       and no new measure jobs. Then close the PR and delete the branch. The
       Lighthouse workflow is enabled and the label exists since 2026-11-24
       (from TASK-133, 0.13, PR #332).
+      *after the switch:* it proves a Lighthouse gate that is switched off
+      today, and nothing the final load carries depends on it → 1.26b.
 - [ ] In the design tool, update `design/STYLE_GUIDE.md` §14.5 (Tablet) to D-190:
       in a short window the rail scrolls only the medium's screens (the well,
       Inbox, Progress and the foot stay), and under 740px tall the whole rail
       scrolls, with no scrollbar. It still says *Below about 1010px tall the
       middle scrolls and the foot stays*; the file is protected, so Claude
       can't edit it (from TASK-149, 6.25, PR #356).
-- [ ] Decide whether production's Neon compute should keep scaling to zero.
+      *after the switch:* a design-tool change to a protected file; D-190
+      governs meanwhile and nothing the final load carries depends on it → 1.26b.
+- [x] Decide whether production's Neon compute should keep scaling to zero.
       After five idle minutes the compute suspends, and the next screen waits
       about a second (0.7–1.2 s on development, whatever the page) for it to
       wake: the *some db calls seem to take a second* of 0.14f's intake.
@@ -373,6 +415,8 @@ tick them.
       setting (the compute's scale-to-zero, where the plan allows turning it
       off) and costs compute hours; leaving it is free (from TASK-150, 0.14f,
       PR #369).
+      *Settled 2026-11-30 at 1.31 (TASK-115): done, decided by the owner:
+      keep scaling to zero (free); nothing to change.*
 - [ ] Decide how ui-verifier signs in for a local walk. Its sign-in step
       (`.claude/kit.json` `ui.auth`) reads `APP_PASSCODE` from `.env`, and the
       auto-mode permission classifier blocked that read, so TASK-165's walk
@@ -388,31 +432,39 @@ Planning-doc edits and candidate decisions waiting for your yes
 session, and that session or the next `/track-follow-ups` run makes the change
 and notes where it went.
 
-- [ ] Amend TASK-123's AC-5 (from TASK-123, 5.17b, PR #313; owner, 2026-11-20, kept 32px at
+- [x] Amend TASK-123's AC-5 (from TASK-123, 5.17b, PR #313; owner, 2026-11-20, kept 32px at
       the gate): "the chips are named toggles of at least 44px on a phone" becomes "at least
       32px tall on a phone (design § 10, small buttons), 24px elsewhere". The build and its
       floor test already hold 32px, as every *Add to* chip does (`.addto .chip`). Also say whether
       § 10's "hit area expanded to 44px" is required of these chips: none of the *Add to* chips
       has one today, and the floor test doesn't check it.
-- [ ] Reword the 5.15 row of `docs/03-data-model.md` § 4 (from TASK-127, 5.15,
+      *Settled 2026-11-30 at 1.31 (TASK-115): done, no amendment needed:
+      TASK-123 is Done and was accepted at 32px; whether the chips take a
+      44px hit area is a question for → roadmap 6.34.*
+- [x] Reword the 5.15 row of `docs/03-data-model.md` § 4 (from TASK-127, 5.15,
       PR #304, D-166): `parked_on` is "written by `saveBookStatus` on entering
       Parked and cleared on leaving it", and now an add that unparks a Parked
       book (`promote`) clears it too, and the undos of an add and of leaving
       Parked put it back; the same row's "set only on a book To read, Reading
       or Listening" gains the review's *Unlisted*, which sets `unlisted` from
       Parked only (D-86 amended).
-- [ ] Amend D-120 in `docs/review/decisions.md` (from TASK-105, 5.12, PR #300):
+      *Settled 2026-11-30 at 1.31 (TASK-115): approved and written →
+      `docs/03-data-model.md` § 4, the 5.15 row (D-166).*
+- [x] Amend D-120 in `docs/review/decisions.md` (from TASK-105, 5.12, PR #300):
       the phone's tab row is now the medium's enabled items, then every item of
       the global group (*Inbox*, then *Progress*), not *Inbox* alone. Record a
       new row (next free D-n from `.claude/scripts/next-id.ps1`) and add
       "Amended by D-n" to D-120's row, the only edit to an old row.
-- [ ] Record a decision in `docs/review/decisions.md` (next free D-n; from
+      *Settled 2026-11-30 at 1.31 (TASK-115): done already → D-178, which
+      amends D-120's tab row (the across-media tail) and is noted on D-120.*
+- [x] Record a decision in `docs/review/decisions.md` (next free D-n; from
       TASK-105, 5.12, PR #300; owner, at spec review, 2026-11-20): `/progress`
       draws a *track* row with no meter, `read / total` as text only, because
       D-29 forbids one bar against a whole track. Roadmap 5.12's "each row an
       `.emeter`" holds for every kind but a track; its **Check:** is unchanged.
       D-29 is not amended.
-- [ ] Record a decision in `docs/review/decisions.md` (next free D-n; from
+      *Settled 2026-11-30 at 1.31 (TASK-115): approved and recorded → D-195.*
+- [x] Record a decision in `docs/review/decisions.md` (next free D-n; from
       TASK-082, 4.4, PR #267): the Calibre sync holds the Ledger's reads back
       until the books cutover. `npm run calibre:sync` writes no `#read` or
       date read into Calibre until `CALIBRE_SYNC_READS=true` (set at 1.26),
@@ -422,15 +474,17 @@ and notes where it went.
       is complete), and the Hardcover backfill it calls afterwards is not part
       of the sync's log entry. Not chosen: writing reads from day one; sending
       only what changed since the last sync.
-- [ ] Record a decision in `docs/review/decisions.md` (next free D-n): a lone
+      *Settled 2026-11-30 at 1.31 (TASK-115): approved and recorded → D-196.*
+- [x] Record a decision in `docs/review/decisions.md` (next free D-n): a lone
       plan-rail block under 24px takes its hit area's missing px from the side
       that has room, not evenly from both: the column's foot or top, or a
       neighbour's px beyond its own 24 and a px of slack (a browser's hit test
       snaps to device pixels and would take it). When neither side has room (a
       30k book between two 110k ones at 230px) it falls back to the even
       split. `hitLift` in `src/lib/plan-rail.ts` (from TASK-069, PR #237).
+      *Settled 2026-11-30 at 1.31 (TASK-115): approved and recorded → D-197.*
 
-- [ ] Record a decision in `docs/review/decisions.md` (next free D-n): what is
+- [x] Record a decision in `docs/review/decisions.md` (next free D-n): what is
       next in a follow (2.2d). A follow's next book is its lowest-ranked live
       book still open, a list of the statuses that count (to read, unlisted,
       no status row, reading, listening), so read, DNF and any later status
@@ -440,24 +494,29 @@ and notes where it went.
       (subseries, series, universe, author, shelf), never the top of the
       plan. You answered these at TASK-050's plan gate, 2026-11-09 (from
       TASK-050, PR #212).
+      *Settled 2026-11-30 at 1.31 (TASK-115): approved and recorded → D-198.*
 
-- [ ] Update `docs/05-roadmap.md` line 36 (the preamble on `docs/03-data-model.md`):
+- [x] Update `docs/05-roadmap.md` line 36 (the preamble on `docs/03-data-model.md`):
       "its decisions keep their numbers, 2.1–2.21" becomes 2.1–2.22, now
       that 1.23 added decision 2.22 (from TASK-043, PR #190).
       *Approved by the owner 2026-11-03*; it waits for a `docs/` PR, because a
       task branch changes only the roadmap's ticks.
+      *Settled 2026-11-30 at 1.31 (TASK-115): written → PR #373.*
 - [x] Update `docs/03-data-model.md` § 2. Decisions and `docs/HANDOFF.md`
       § What each spreadsheet artifact became: the `To-Read 20XX` tabs row
       becomes "tabs before 2028; later tabs load nothing (D-70)" (from
       TASK-021, PR #97). *Approved by the owner 2026-10-20; done in
       `chore/owner-checklist-backups` (PR #106), both rows.*
-- [ ] Update `docs/04-design.md` § 10 (the UX floor: "the phone bar is the one
+- [x] Update `docs/04-design.md` § 10 (the UX floor: "the phone bar is the one
       `Comics · Books · Watch` partial") and § 11 (*Phone navigation is one
       bar*: "plus the search icon on every screen"): D-113 puts a Settings gear
       at the bar's right end, the slot Search (6.1) is drawn in. Both lines
       should name the gear, and say where Search goes when 6.1 lands (from
       TASK-045, PR #193).
-- [ ] Decide whether the batch and finish sheets' steppers move from `--raise`
+      *Settled 2026-11-30 at 1.31 (TASK-115): approved and written against the
+      bar as built (D-113, D-178: search left of the gear) →
+      `docs/04-design.md` § 10 and § 11.*
+- [x] Decide whether the batch and finish sheets' steppers move from `--raise`
       to `--sunk`. STYLE_GUIDE § 9 says `--sunk` ("32px buttons on `--sunk`");
       2.0 follows it on Settings only, scoped in `src/app/globals.css`, and
       the shared `.stepper` (and the mockups' `.stepper`) is still on
@@ -465,12 +524,16 @@ and notes where it went.
       sheet frames; both are small, and the STYLE_GUIDE is protected, so the
       owner's design tool changes it if the guide is the one that should move
       (from TASK-045, PR #193).
-- [ ] Record a decision in `docs/review/decisions.md` (next free D-n, amending
+      *Settled 2026-11-30 at 1.31 (TASK-115): done already: the shared
+      `.stepper` is on `--sunk` → 6.24, PR #345.*
+- [x] Record a decision in `docs/review/decisions.md` (next free D-n, amending
       D-130): an `openlibrary` row's page count is no source, and a `hand` row with no
       count takes Calibre's `#pages` (your plan-gate answers, 2026-11-09). D-130
       names neither; `.claude/rules/schema.md` and TASK-057's Plan already say
       so (from TASK-057, PR #217).
-- [ ] Record a decision in `docs/review/decisions.md` (next free D-n, like D-147
+      *Settled 2026-11-30 at 1.31 (TASK-115): approved and recorded → D-199
+      (D-130 marked amended).*
+- [x] Record a decision in `docs/review/decisions.md` (next free D-n, like D-147
       for 2.8), amending roadmap 2.7's prose and **Check:**. The capacity card,
       Rebalance and the settled banner live on `/books/plan`, never the dashboard
       (your TASK-049 Q2 answer; `docs/04-design.md` § 12). The Check's clause
@@ -481,11 +544,15 @@ and notes where it went.
       plan page" become the plan page. TASK-067 built and tested it that way. If
       you want the card on the dashboard instead, say so, and it moves (from
       TASK-067, PR #248).
-- [ ] Add a roadmap item (next free ID in phase 6, with a **Check:** for you to agree): the
+      *Settled 2026-11-30 at 1.31 (TASK-115): approved; the card stays on
+      `/books/plan` → D-200, and 2.7's prose and Check → PR #373.*
+- [x] Add a roadmap item (next free ID in phase 6, with a **Check:** for you to agree): the
       loading skeleton of Progress (`src/app/progress/loading.tsx`)
       draws its chips with `sk-chip` alone (1.85rem), but the loaded chips are 44px tall below 768px, so
       the list jumps about 14px on a phone. `sk-chip sk-dd` is the fix, as the Series and Library skeletons
       have it (from TASK-161, PR #349; found by spec-reviewer).
+      *Settled 2026-11-30 at 1.31 (TASK-115): approved and added → roadmap
+      6.35 (its Check is proposed, for you to agree).*
 
 ---
 

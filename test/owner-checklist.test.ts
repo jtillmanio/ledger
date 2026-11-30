@@ -19,7 +19,8 @@ function checklistItems(doc: string): Item[] {
   const close = () => {
     if (!open) return;
     const text = open.lines.join(" ").replace(/\s+/g, " ").trim();
-    const bold = text.match(/\*\*(.+?)\*\*/);
+    // A bold lead is the item's name; otherwise its opening words (a bold word mid-sentence is not a name).
+    const bold = text.match(/^- \[[ xX]\] \*\*(.+?)\*\*/);
     const name = (bold ? bold[1] : text.slice(6, 86)).trim();
     items.push({ section: open.section, ticked: open.ticked, text, name });
     open = null;
@@ -107,7 +108,7 @@ describe("the checklist reader", () => {
     "      - a sub-bullet",
     "",
     "      - *after the switch:* the sub-bullet's reason counts for the item.",
-    "- [ ] An action with no bold name that runs on past eighty characters so its name is cut short there",
+    "- [ ] An action with no **bold** name that runs on past eighty characters so its name is cut short there",
     "## Approvals from follow-ups",
     "- [ ] **Approval.** waiting",
     "",
@@ -127,7 +128,7 @@ describe("the checklist reader", () => {
     expect(unsettled(doc)).toEqual([
       "Decisions waiting on you: Open one.",
       "Decisions waiting on you: Bare marker.",
-      "Actions from follow-ups: An action with no bold name that runs on past eighty characters so its name is c",
+      "Actions from follow-ups: An action with no **bold** name that runs on past eighty characters so its name",
       "Approvals from follow-ups: Approval.",
       "Approvals from follow-ups: After the rule.",
     ]);
