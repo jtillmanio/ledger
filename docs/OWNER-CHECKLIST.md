@@ -364,6 +364,15 @@ tick them.
       scrolls, with no scrollbar. It still says *Below about 1010px tall the
       middle scrolls and the foot stays*; the file is protected, so Claude
       can't edit it (from TASK-149, 6.25, PR #356).
+- [ ] Decide whether production's Neon compute should keep scaling to zero.
+      After five idle minutes the compute suspends, and the next screen waits
+      about a second (0.7–1.2 s on development, whatever the page) for it to
+      wake: the *some db calls seem to take a second* of 0.14f's intake.
+      Warm, every books page spends under 100 ms on its queries
+      (`docs/perf/books-server-timing.md`). Keeping it awake is a Neon
+      setting (the compute's scale-to-zero, where the plan allows turning it
+      off) and costs compute hours; leaving it is free (from TASK-150, 0.14f,
+      PR #369).
 
 ## Approvals from follow-ups
 

@@ -1,7 +1,7 @@
 ---
 id: TASK-150
 title: 0.14f The books screens that wait a second are timed and explained
-status: In progress
+status: Review
 depends_on: []
 size: M
 model: opus
@@ -28,16 +28,16 @@ Every books screen has a measured server time against the development database, 
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim):
+- [x] AC-1 (roadmap **Check:**, verbatim):
 `docs/perf/books-server-timing.md` lists every books route with its cold and
 warm server time against development and a cause for each one over 500 ms
 warm; each fix made here has a test that would have failed before it (a query
 count in `test/query-budget.test.ts`, or an `EXPLAIN` assertion), and a second
 run recorded in the same file shows each fixed route under 500 ms warm.
-- [ ] AC-2: Given `npm run dev` against the development database, when the timing script loads each books route in `scripts/perf/routes.mjs` (the book sheet, Library, Status, Plan, Shelves, Series, Top, Coming out, Add, the dashboard), then `docs/perf/books-server-timing.md` records, per route, the server time of each query wave for a cold load (after the database has sat idle past Neon's suspend) and a warm one.
-- [ ] AC-3: Every route over 500 ms warm has one named cause in the file, backed by its measurements: a query with its `EXPLAIN (ANALYZE)`, waves that could run as one, the database waking (cold only), or time outside the database (DB time under 500 ms, shown beside a production-build timing). *(Widened by the owner, 2026-11-30, at review: the Library's cause was none of the first three, and the roadmap Check asks only for "a cause". Was: "the query and its `EXPLAIN (ANALYZE)` output, the waves that could run as one, or the database waking (cold only)".)*
-- [ ] AC-4: Each fix this task makes has a test that fails before it: a lower `sql` call count for that route in `test/query-budget.test.ts`, or an assertion on the query's plan against the test database.
-- [ ] AC-5: The timing script reads `.env`'s `DATABASE_URL` through the app only, and refuses when the env file it is given sets `LEDGER_LIVE=true` (it is never pointed at production).
+- [x] AC-2: Given `npm run dev` against the development database, when the timing script loads each books route in `scripts/perf/routes.mjs` (the book sheet, Library, Status, Plan, Shelves, Series, Top, Coming out, Add, the dashboard), then `docs/perf/books-server-timing.md` records, per route, the server time of each query wave for a cold load (after the database has sat idle past Neon's suspend) and a warm one.
+- [x] AC-3: Every route over 500 ms warm has one named cause in the file, backed by its measurements: a query with its `EXPLAIN (ANALYZE)`, waves that could run as one, the database waking (cold only), or time outside the database (DB time under 500 ms, shown beside a production-build timing). *(Widened by the owner, 2026-11-30, at review: the Library's cause was none of the first three, and the roadmap Check asks only for "a cause". Was: "the query and its `EXPLAIN (ANALYZE)` output, the waves that could run as one, or the database waking (cold only)".)*
+- [x] AC-4: Each fix this task makes has a test that fails before it: a lower `sql` call count for that route in `test/query-budget.test.ts`, or an assertion on the query's plan against the test database.
+- [x] AC-5: The timing script reads `.env`'s `DATABASE_URL` through the app only, and refuses when the env file it is given sets `LEDGER_LIVE=true` (it is never pointed at production).
 
 ## Out of scope
 
@@ -61,7 +61,9 @@ run recorded in the same file shows each fixed route under 500 ms warm.
 
 ## Follow-ups
 
-_Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+- Every screen's first load after Neon's five-minute suspend waits about a second for the compute to wake (the intake's "a second"); whether production should keep scaling to zero is a Neon setting and a cost → docs/OWNER-CHECKLIST.md § Actions from follow-ups
+- The Library ships 1.09 MB of HTML for its first 500 books (145–156 ms on the server in a production build) → not tracked: what the page weighs in the browser is 0.14c's, already budgeted (`library` in `scripts/perf/budget.json`)
+- AC-3's closed list of causes didn't cover the Library's (time outside the database) → not tracked: done in this PR (the owner widened AC-3 at review, 2026-11-30)
 
 ## Plan
 
@@ -117,7 +119,12 @@ query or the database waking than waves that could merge; which fixes exist is k
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+- Measure: first run (15 routes, 6 min idle; shelf unresolved: development has no shelf) | production-build probe of the Library (145–156 ms) | second run (books, library, universe: outliers rechecked) | third run (shelf, on a bare shelf made and undone through the app)
+- Verify R1 PASS | CI R1 PASS (e0f0101, every area)
+- Spec R1 CHANGES (shelf not timed, wrong reason; cold range; AC-3 SPEC GAP) | Schema R1 APPROVE (3 MINOR) → fixed in 289a2b1 | Verify R2 PASS | CI R2 PASS
+- Spec R2 CHANGES (AC-3 SPEC GAP only; note: refuse .env.live before reading) | Schema R2 APPROVE → owner widened AC-3; .env.live refused unread, flag renamed `--env` (node takes `--env-file`) in 06f08f6 | Verify R3 PASS
+- Audit R1 PASS (12 tests, all FAILS-TO-LOAD against base: new modules; static review OK; tree restored)
+- Spec R3 APPROVE (round 3 and the close-out follow-ups check) | Schema not re-run (its files untouched since R2)
 
 ## Blocked
 
@@ -125,7 +132,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 3
+- Review rounds: 3 (spec 3, schema 2)
+- First-pass AC FAILs: 1 (AC-1: the shelf route untimed) and 1 SPEC GAP (AC-3, widened by the owner)
+- Plan revisions after approval: 1 (the script's `--env-file` flag renamed `--env`)
