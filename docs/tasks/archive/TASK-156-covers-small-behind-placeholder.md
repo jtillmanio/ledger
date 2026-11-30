@@ -114,6 +114,7 @@ _Filled by /implement-task. One line per round._
 - Touched specs R1 FAIL (covers.spec.ts reduced-motion test expected `0s`; globals.css turns every transition off under reduced motion, so the test now expects `none`) → R2 PASS (113) | Verify R1 PASS | CI R1 PASS (3cfddc4, every project)
 - Spec R1 CHANGES (the 36-px `.qrow` covers asked 80, over twice their width) → fixed in 8b6605d (revision 2) | Verify R2 PASS, top-books and shelves specs PASS | Spec R2 APPROVE
 - Audit R1 PASS (every AC test discriminating against 87f294b; the cached-image test is a guard, failing under a mutation) | UI R1 NOT RUN (ui-verifier couldn't sign in: the classifier refused its read of `APP_PASSCODE`; the browser suite's held-response tests cover the walk, and the owner's preview walk is open)
+- Drift R2 update first (after accept: main took #367, both sides appended a decision row) → rebased on 2a01b96; `docs/review/decisions.md` resolved by keeping D-192 then main's D-193, next D-194 | Verify R3 1 FAIL (`books-dashboard.test.ts` capacity strip, a 5 s timeout under load, nothing to do with covers; 59/59 alone in 17 s) → Verify R4 PASS (2,941)
 - Lighthouse: skipped, `LIGHTHOUSE_MODE` unset (D-158). The Library budget clause holds by construction: covers go to wsrv.nl, another origin, which `scripts/perf` never budgets, and the server HTML is unchanged
 
 ## Blocked
