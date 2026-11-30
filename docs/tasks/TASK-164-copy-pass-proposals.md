@@ -1,7 +1,7 @@
 ---
 id: TASK-164
 title: 6.27 Plainer words on every built screen (1 of 3) — the proposals
-status: In progress
+status: Review
 depends_on: []
 size: M
 model: opus
@@ -28,14 +28,14 @@ Every user-facing string on the built screens is listed beside a plainer version
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves the file and its marks column, TASK-165 and TASK-166 the changes):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves the file and its marks column, TASK-165 and TASK-166 the changes):
 `docs/review/copy-pass.md` lists every changed string with its old and new
 text and the owner's mark; no string marked *keep* changed; every accepted
 string is in `design/mockups.html` where it draws it; the browser suite
 passes; the rules are in `docs/04-design.md` § 11.
-- [ ] AC-2: Given `docs/review/copy-pass.md`, every row names a `file:line` that holds that string on the branch's `main` base (a script or test greps each), and every built screen in `design/mockups-index.md` has a table or a line saying it has no strings to change.
-- [ ] AC-3: No file under `src/` or `design/` changes in this task's PR.
-- [ ] AC-4: The rules at the file's top are each one sentence, with one before → after example from the table.
+- [x] AC-2: Given `docs/review/copy-pass.md`, every row names a `file:line` that holds that string on the branch's `main` base (a script or test greps each), and every built screen in `design/mockups-index.md` has a table or a line saying it has no strings to change.
+- [x] AC-3: No file under `src/` or `design/` changes in this task's PR.
+- [x] AC-4: The rules at the file's top are each one sentence, with one before → after example from the table.
 
 ## Out of scope
 
@@ -55,6 +55,12 @@ passes; the rules are in `docs/04-design.md` § 11.
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- TASK-165 should know that the rows are pinned to `583039d` and checked there, so applying a mark leaves the String, Where and Base alone. *Specs* is a text match to confirm, and a `design/STYLE_GUIDE.md` cite needs the owner's permission → docs/tasks/TASK-165-copy-pass-books.md § Context
+- TASK-166 needs the same note, and that some of its rows cite `src/lib/` and API routes → docs/tasks/TASK-166-copy-pass-comics-shared.md § Context
+- Rows under `universes`, `thisorthat`, `moveplan`, `rebalance` and `planmonth` are in neither split's screen list: an open question for TASK-165's plan → docs/tasks/TASK-165-copy-pass-books.md § Context
+- The `/watch` placeholder's two lines (*Nothing to watch yet.*, *Save to inbox*) are not proposed → not tracked: task 8.7 redraws `/watch`, and watch is out of this task's scope
+- The test-auditor's advisories, a cite up to 3 lines early passing and a section with no rows needing its "No strings to change" line → not tracked: done in this PR (both checks added to `test/copy-pass.test.ts`)
 
 ## Plan
 
@@ -118,7 +124,10 @@ under the screen that shows them, and the design files the feel pass draws
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+- Verify R1 PASS (750c320) | CI R1 PASS (every area, 10 shards) | Claude PR review: no issues
+- Spec R1 CHANGES (label grammar in src/lib, the Staged heading, the src/lib sentence, the feel-pass note in a proposal; spec gap: src/lib strings) → plan revision 1 → Verify R2 PASS | CI R2 PASS (7c2e17a) | Spec R2 APPROVE
+- Audit R1 PASS (advisories: a cite up to 3 lines early passed; a section with no rows unchecked) → both checks added → Verify R3 PASS (b9de880)
+- Schema review: n/a (no schema, query or ETL change). ui-verifier: n/a (no UI change)
 
 ## Blocked
 
@@ -126,7 +135,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 3
+- Review rounds: 2 (spec), 1 (audit)
+- First-pass AC FAILs: 1 (AC-1, partial: src/lib strings and two rule-4 words missed)
+- Plan revisions after approval: 1

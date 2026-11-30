@@ -24,6 +24,8 @@ The books screens use the plainer wording the owner accepted, and the mockup say
 - **Size.** If the marked rows touch more than eight source files, the plan splits this task by screen group before any code (`workflow.splitPolicy` is `split`).
 - Each changed string changes in `src/` and in `design/mockups.html` in the same PR (CLAUDE.md: the mockup is the copy authority), and the specs that name it follow it.
 - Rules: `.claude/rules/ui.md`. UX floor: `docs/04-design.md` § 10. The UX floor.
+- *From TASK-164 (6.27, PR #368):* the rows in `docs/review/copy-pass.md` are as of commit `583039d`, and `test/copy-pass.test.ts` checks each `file:line` there (`git show`), so applying a mark leaves the row's String, its Where and the Base line alone, and the test stays green. A row's *Where* also cites the feel-pass files (`design/Ledger Feel Review.dc.html`, `design/LedgerDesktop.dc.html`) where they draw the same words. A `design/STYLE_GUIDE.md` cite (rows 21 and 22) is in a protected file and changes only with the owner's permission. *Specs* matches by text, and a shared first sentence can name another string's test, so confirm each one.
+- *From TASK-164 (6.27, PR #368), open question for the plan:* `docs/review/copy-pass.md` has rows under five books screens that neither this task's list nor TASK-166's names: `universes`, `thisorthat`, `moveplan`, `rebalance` and `planmonth`. Do they belong here?
 
 ## Acceptance criteria
 
