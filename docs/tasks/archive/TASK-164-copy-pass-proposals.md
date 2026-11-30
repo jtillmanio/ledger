@@ -1,7 +1,7 @@
 ---
 id: TASK-164
 title: 6.27 Plainer words on every built screen (1 of 3) — the proposals
-status: Review
+status: Done
 depends_on: []
 size: M
 model: opus
