@@ -2051,6 +2051,28 @@ as it was; `Books.xlsx` carries its archive name and opens read-only, with the
 app's URL at the top; and the books read this year, on `/books/status` in
 production, match the frozen sheet.
 
+### ☐ 1.26b After the books cutover: the owner items that waited · S
+Owner, 2026-11-30, at 1.31's walk of the Owner checklist (TASK-115). Four
+items under *Actions from follow-ups* in `docs/OWNER-CHECKLIST.md` wait for
+the switch, because nothing the final load carries depends on them:
+`design/STYLE_GUIDE.md` § 9's typed and held stepper (D-123) and § 14.5's
+short-window rail (D-190), both changed in the design tool because the file
+is protected; a books shelf on live, made after the final load so the load
+doesn't wipe it, before `LIGHTHOUSE_MODE` goes back on (0.14c, 0.13); and
+0.13's throwaway branch, which proves the JS-growth gate and its
+`perf-growth` label. The owner does each; Claude ticks it in the checklist
+with where it went.
+
+**Depends on:** 1.26.
+
+**Check:** (proposed; the owner agrees it by merging or edits it first) after
+1.26, the four boxes in `docs/OWNER-CHECKLIST.md` § Actions from follow-ups
+whose *after the switch:* names 1.26b are ticked, each with the date it was
+done or where it went; `design/STYLE_GUIDE.md` § 9 no longer says "rather
+than type" and § 14.5 no longer says *Below about 1010px tall the middle
+scrolls and the foot stays*; and `/books/shelves` on live lists at least one
+shelf.
+
 ### ☐ 1.28 Cut the comics over from the Sheets · S
 Owner, 2026-11-08 (D-128). START-HERE Step 14's comics half, after the books
 cutover: a fresh `Comics.xlsx` export and a comics-only extract, the last
@@ -2069,6 +2091,26 @@ edits) and 5.10 (recording a trade bought), with 5.6, which 5.10 depends on.
 `.env.live`, naming `LEDGER_COMICS_LIVE`; `Comics.xlsx` carries its archive
 name and opens read-only; and the runs finished, on `/comics/status` in
 production, match the frozen sheet.
+
+### ☐ 1.9b Where you are in a book: words left on In flight · M
+Owner, 2026-11-30, at 1.31's walk of the Owner checklist (TASK-115), from
+TASK-017 (1.9, PR #117). Roadmap 1.9 asks for books In flight *with words
+left*, but nothing stores how far into a book you are, so In flight shows the
+book's word count. This entry stores a reading position and shows words left.
+Where the position lives is the plan gate's question: a page or a percent on
+`book_status`, or a log of reading sessions (which 6.12's timer would also
+write). Either is a schema change, so the plan stops for the owner's yes
+(CLAUDE.md); it is read state, so it lives on a progress table, never on
+`books`, and carries no `user_id` (D-91). Words left is derived in
+`etl/views.sql`, never stored. A listen (1.23) asks the same question in
+minutes; whether this entry answers it too is the plan's.
+
+**Check:** (proposed; the owner agrees it by merging or edits it first) in
+the browser (0.11) at 390px, light and dark: a book Reading with a word count,
+its position set to 40% through the app, shows words left equal to 60% of its
+word count on its In flight row (`/books/status?tab=inflight`), and after the
+position moves to 75% it shows 25%; the position survives a reload; a Reading
+book with no position still shows its word count; axe passes.
 
 ---
 
@@ -4449,6 +4491,34 @@ existing `series_position`. Once the columns are approved: every book with a
 cover has both tone strings or neither, and 4.3's clamp tests cover the
 shared extractor.
 
+### ☐ 4.2b A title-only search after a miss, and authors without *Jr.* · S
+Owner, 2026-11-30, at 1.31's walk of the Owner checklist (TASK-115),
+answering 4.2's question (TASK-084, PR #255): D-194, amending D-99. 4.2's dry
+run over 100 development books matched 85, and some of the misses are real
+books: the title-and-author search for *A Game of Thrones* returns four box
+sets and no novel, and *Walter M. Miller Jr.* doesn't key as *Walter M.
+Miller*. The rule is shared (`etl/enrich_books.py` and `src/lib/book-match.ts`,
+the backfill), so both change together: a book that the ISBN lookup and the
+title-and-author search leave unmatched gets one title-only search, whose
+results must still match the title and one of the book's authors; and an
+author's generational suffix (*Jr.*, *Sr.*, *II*, *III*) is dropped on both
+sides when comparing. A `compilation` still never matches, and two matches
+are still `hardcover_review.csv` rows. `.claude/rules/schema.md` (the
+`book_details.csv` bullet and the backfill bullet, which say "one
+title-and-author search") changes with it. After it merges the owner re-runs
+`npm run enrich:books` (the extra searches are its only new requests) and
+`npm run extract`, and commits the sidecars, before 1.26's final load if it
+lands first.
+
+**Check:** (proposed; the owner agrees it by merging or edits it first) the
+shared rule's vitest and Python tests both show a book by *Walter M. Miller
+Jr.* matching a Hardcover book by *Walter M. Miller*, and the reverse; a book
+whose ISBN finds nothing and whose title-and-author search returns only
+`compilation` results makes one title-only search and matches the novel it
+returns, while one whose title-only results have no author in common stays
+unmatched; and the backfill's dry run over the same 100 development books
+matches more than 85.
+
 ### ☑ 4.3 Covers in the UI · S
 Lazy-loaded, aspect-locked, graceful when null. Do not let a missing cover
 shift layout.
@@ -6198,6 +6268,34 @@ it is converted.
     reads (2)* open and read 1's *Started* picker open, Esc closes the picker,
     the sheet stays open and focus is on *Started …, read 1*; a second Esc
     closes the sheet.
+
+- ☐ 6.34 **The `⋯` row menu gets a 44px hit area on the phone** · S. Owner,
+  2026-11-30, at 1.31's walk of the Owner checklist (TASK-115), from TASK-076
+  (PR #257) and TASK-123 (5.17b, PR #313). The shared `.rowmenu-btn`
+  (`ReorderList`, `IssueRow`) is 32px at every width: the comics queue, the
+  books Up next quarters, a shelf's list. The UI verifier found no expanded hit
+  area. The owner's answer: keep the 32px button and give it a 44px hit area
+  below 768px, as the UX floor allows (`docs/04-design.md` § 10, small
+  buttons); Top books' own 44px button stays as it is. Whether the *Add to*
+  chips (`.addto .chip`, 32px, which TASK-123's AC-5 left without one) take
+  the same hit area is the plan's question.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first) in
+    the browser (0.11) at 360px: on `/books/status?tab=upnext` and the comics
+    queue every `.rowmenu-btn` still draws 32px, and a tap 6px outside each of
+    its four edges opens its menu (`document.elementFromPoint` there is the
+    button or its hit area); no two rows' hit areas overlap; at 1024px a tap
+    6px outside the button opens nothing; axe passes.
+
+- ☐ 6.35 **Progress's loading skeleton draws its chips at the loaded height** ·
+  S. From TASK-161 (5.9c, PR #349; found by spec-reviewer), approved by the
+  owner at 1.31's walk (TASK-115). `src/app/progress/loading.tsx` draws its
+  chips with `sk-chip` alone (1.85rem), but the loaded chips are 44px tall
+  below 768px, so the list jumps about 14px on a phone. `sk-chip sk-dd` is the
+  fix, as the Series and Library skeletons have it.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first) in
+    the browser (0.11) at 360px, the `/progress` skeleton's chips are 44px
+    tall, as the loaded chips are, and the first list row's top moves by no
+    more than 1px when the page replaces the skeleton; axe passes.
 
 - ☐ 6.9 **Revisit the theme** — do this near the end, once every screen exists
   and you have lived with it on a phone for a few weeks · M

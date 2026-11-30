@@ -581,8 +581,10 @@ it has its empty, loading and error states drawn (design §14 → Everywhere);
 text is at least 4.5:1 and control outlines 3:1 in both themes; thumb-bar and
 icon buttons are 44px and nothing interactive is under 24px; every control is a
 real `<button>` or `<a href>` with an accessible name; every readiness badge
-carries a glyph and text; the phone bar is the one `Comics · Books · Watch`
-partial (task 2.2i adds a tab row under it, D-120). Where a task says "screenshot", that means 360px, 834px (a tablet,
+carries a glyph and text; the phone bar is the one `MediaBar` partial:
+*Ledger*, the current medium as a 44px switch button, search, then the 44px
+Settings gear at its right end (D-113, D-178; task 2.2i adds a tab row under
+it, D-120). Where a task says "screenshot", that means 360px, 834px (a tablet,
 D-33) and 1280px, light and dark. Hover reveals, hover popovers, drag and
 shift-click sit behind `(hover:hover) and (pointer:fine)`; every one of them has
 a tap, long-press or sheet route for touch, which is what a tablet gets.
@@ -1161,8 +1163,11 @@ Small things, ordered by how often you'd feel their absence.
   icon buttons, and at least 24px anywhere else (WCAG 2.5.8). Every control is a
   real `<button>` or `<a href>` with a name; nothing relies on colour alone, so
   every readiness badge carries a glyph and text. Each page has one `<h1>`.
-- **Phone navigation is one bar.** `Ledger · Comics · Books · Watch` plus the
-  search icon on every screen, current medium marked with `aria-current`. There
+- **Phone navigation is one bar.** `Ledger · <current medium> · search ·
+  Settings` on every screen: the current medium is a 44px button that opens
+  *Switch medium* (D-178), search sits left of the gear (6.1 opens from it), and
+  the gear is a link named *Settings*, `aria-current="page"` on `/settings`
+  (D-113). There
   is no Home tab because `/` is a redirect. On desktop the sidebar lists, per
   medium, *Dashboard · Status · list · Add*, plus Runs and Tracks for comics,
   Plan, Shelves and Top for books, and Franchises for watch, with a global

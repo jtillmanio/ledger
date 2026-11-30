@@ -1,14 +1,14 @@
 ---
 id: TASK-115
 title: 1.31 Settle the Owner checklist before the books cutover
-status: Ready
+status: In progress
 depends_on: []
 size: S
 model: opus
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 047ddde3
 ---
 
 # TASK-115 — 1.31 Settle the Owner checklist before the books cutover
@@ -58,9 +58,26 @@ Before the last full load of the books, every open owner decision, action and ap
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- The Context's 2026-11-18 counts (3 / 15 / 8) are out of date (40 open on 2026-11-30); they were never a contract → not tracked: informational (approved at plan)
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved by the owner 2026-11-30 (at `047ddde3`: 40 open boxes, 3 decisions, 24 actions, 13 approvals; `book_details.csv` 2,000 `openlibrary` + 98 `hardcover`).
+
+1. **AC-2 test first**: `test/owner-checklist.test.ts` (vitest, no database, like `copy-pass.test.ts`). It parses the three sections, each `- [ ]` item with its wrapped lines and sub-bullets, and fails naming the item's opening words when one lacks `*after the switch:*` followed by text; and it reads `etl/data/book_details.csv` and fails printing the count of rows whose `source` is `openlibrary`. Confirmed failing on `main`'s files (40 items, 2,000 rows) before the walk.
+2. **Pre-check every item against the repo** so the walk asks only what is open.
+3. **Walk the 40 items with the owner**, four questions at a time, each with a recommended outcome: *done* → ticked with `*Settled 2026-11-30: <what, date> → <where>.*`; *approve* (approvals) → the decisions-log row (D-194 onward, `next-id.ps1`) or the `03-data-model.md` / `04-design.md` edit written on this branch, ticked naming it; *needs code* → a new roadmap entry with a **Check:** the owner agrees, or a note in the Context of the task that will do it, ticked naming it; *defer* → `*after the switch:* <reason>`, left unticked.
+4. **4.2's Hardcover question** answered and recorded there; "change it" becomes a new entry plus a proposed D-n, never built here. The owner decides whether the full run waits for it.
+5. **The owner runs** `enrich:books -- --dry-run`, the full run and `extract`; decides `hardcover_review.csv` picks and `book_hold.csv`; runs `enrich:books` and `extract` again. Claude commits the sidecars by path and records AC-4's counts (matched, proposals, no match; `unresolved.csv` against 56 from the 2026-11-23 extract; `book_hold.csv` changes).
+6. **Verify** (`verify.full` in the background), then the PR, spec-reviewer, schema-reviewer (sidecars), test audit, close-out. No ui-verifier (`ui: false`).
+
+**Roadmap text edits** that approvals ask for (1.19's Check, 4.5b's bullet, the preamble's 2.1–2.22, 2.7's prose and Check) go in **one separate `docs/` PR** from this session (a task branch changes only roadmap ticks and new items); each is ticked naming that PR.
+
+**Files**: `test/owner-checklist.test.ts` (new); `docs/OWNER-CHECKLIST.md`; `docs/review/decisions.md`; `docs/05-roadmap.md` (new entries only); other `docs/tasks/TASK-*.md` Context notes; possibly `docs/03-data-model.md`, `docs/04-design.md` (approved edits); the owner's sidecars `etl/data/book_details.csv`, `hardcover_review.csv`, `book_review.csv`, `book_hold.csv`, maybe `calibre_books.csv`.
+
+**Test strategy**: AC-2 → `test/owner-checklist.test.ts` (fails on `main`, passes at merge). AC-1, AC-3 → that test plus spec-reviewer reading each tick's destination. AC-4 → the PR body.
+
+**Risks**: the test is red until every item is settled and the run committed, so the push waits for step 5 (not the end of Phase 3). If 4.2's answer is "change it" before cutover, the full run waits or runs twice.
 
 ## Review log
 
