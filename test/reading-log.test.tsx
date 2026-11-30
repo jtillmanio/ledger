@@ -646,10 +646,16 @@ describe("the status control asks the dates (task 1.17b, D-131)", () => {
       await expand();
     }
     const list = () => container.querySelector<HTMLElement>(".reads")!;
-    /** Press *All reads (2)*; the list is a lazy chunk, so wait for it to arrive. */
+    /**
+     * Press *All reads (2)*; the list is a lazy chunk, so wait until it is drawn. A fixed 25ms wait
+     * passed alone and failed under the full suite's load, with the chunk not yet in (TASK-088, PR #252).
+     */
     const openReads = async (toggle: Element = button("All reads (2)")) => {
       await click(toggle);
-      await act(async () => { await new Promise((r) => setTimeout(r, 25)); });
+      await vi.waitFor(async () => {
+        await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
+        expect(container.querySelector(".reads")).not.toBeNull();
+      }, { timeout: 5000, interval: 0 });
     };
     const readsDb = async () => (await sql`
       SELECT started_on::text AS s, finished_on::text AS f FROM read_events ORDER BY id`);
