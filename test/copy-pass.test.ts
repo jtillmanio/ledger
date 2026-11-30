@@ -16,11 +16,12 @@ const ENTITIES: Record<string, string> = {
   mdash: "—", ndash: "–", middot: "·", hellip: "…", nbsp: " ", minus: "−", rarr: "→",
 };
 
-/** Source text as it reads on screen, with every space dropped: entities decoded, HTML comments, JSX tags and escapes gone, curly quotes straight. */
+/** Source text as it reads on screen, with every space dropped: entities decoded, HTML comments, string joins (`"a " + "b"`), JSX tags and escapes gone, curly quotes straight. */
 function norm(s: string): string {
   return s
     .replace(/&([a-z]+);/g, (m, e: string) => ENTITIES[e] ?? m)
     .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/["'`]\s*\+\s*["'`]/g, "")
     .replace(/\{" "\}/g, " ")
     .replace(/<\/?[A-Za-z][^<>]*>/g, "")
     .replace(/[‘’]/g, "'").replace(/[“”]/g, '"')
@@ -95,6 +96,7 @@ describe("docs/review/copy-pass.md", () => {
   it("the matcher refuses a line that does not hold the string", () => {
     expect(holdsString(`<p>Couldn&apos;t load this book. Nothing was changed.</p>`, "Couldn't load this book. Nothing was changed.")).toBe(true);
     expect(holdsString(`fail({ label: \`Couldn't save \${title}. Nothing changed.\` })`, "Couldn't save …. Nothing changed.")).toBe(true);
+    expect(holdsString(`why.push("Two comics can't share "\n  + "a label's id.");`, "Two comics can't share a label's id.")).toBe(true);
     expect(holdsString(`<p>Couldn&apos;t load this book.</p>`, "Couldn't load this book. Nothing was changed.")).toBe(false);
     expect(holdsString(`Nothing changed. Couldn't save it`, "Couldn't save …. Nothing changed.")).toBe(false);
     const first = rows[0];

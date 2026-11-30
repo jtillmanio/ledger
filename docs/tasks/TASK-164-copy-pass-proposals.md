@@ -107,6 +107,15 @@ app twin, or not at all when the app has none).
 
 **Follow-ups**: none at plan.
 
+**Plan revision 1 (spec review R1, owner's standing "go with recommendations",
+2026-11-30).** Roadmap 6.27 says every user-facing string on the built screens,
+which is wider than this file's Context (`src/app/**`, `src/components/**`), and
+the roadmap wins (D-1). The inventory also covers the strings the screens show
+from `src/lib/` (review lines, the Calibre log's headings, toasts), with rows
+under the screen that shows them, and the design files the feel pass draws
+(`design/Ledger Feel Review.dc.html`, `design/LedgerDesktop.dc.html`,
+`design/STYLE_GUIDE.md`) are cited beside `design/mockups.html`. Same two files.
+
 ## Review log
 
 _Filled by /implement-task. One line per round._
