@@ -106,6 +106,10 @@ Plus `design/mockups.html`, the two feel-pass `.dc.html` files, `design/STYLE_GU
 
 **Plan revision 1 (owner, 2026-11-30, during Verify):** row 24's shorter foot (*… at your pace*) now fits one line at 360px, so the books loading skeleton's second foot bar made it 5px taller than the loaded hero (`e2e/books-dashboard.spec.ts` › *the loading state is the loaded geometry*). The owner chose a one-line skeleton: `src/components/Skeleton.tsx` drops the second bar in `BooksNowSkeleton`, and `src/app/globals.css` drops the `.sk-now-foot.two` rule it no longer uses.
 
+**Plan revision 2 (owner, 2026-11-30, CI R1):** row 64's new empty-slate line fits one line at 768px where the old took two, so Add books' sheet came out 2.75px shorter than its loading skeleton (`e2e/add-books-loading.spec.ts`, w768-light; every other width measured 0). The owner chose to hold the slate's paragraph at two lines' height: `PasteBooks.tsx` gives the slate a `paste-slate` class, and `globals.css` adds `.paste-slate p{min-height:2lh}`. The same edit drops `.between-band.none .between-line`, which row 21 left unreachable (spec-reviewer note).
+
+**UI walk (owner, 2026-11-30):** ui-verifier could not sign in, because the permission classifier blocked it from reading `APP_PASSCODE` in `.env`. The owner chose to skip the local walk. AC-3 and AC-4 rest on CI's full browser suite (axe, screenshots at every width, light and dark) and the owner's preview walk at 360–412px.
+
 **Risks:** A few new strings are longer (rows 23, 73, 79, 81, 94), so check the 360px wrap. Plan rows 29–42 are hard to reach on screen, so the specs carry them.
 
 ## Review log
@@ -113,6 +117,8 @@ Plus `design/mockups.html`, the two feel-pass `.dc.html` files, `design/STYLE_GU
 _Filled by /implement-task. One line per round._
 
 - Verify R1 FAIL (top-books.test.tsx, universes-list.test.tsx: old empty-state text; e2e-guard EPERM and an eslint-ignores timeout under load, both green alone) → fixed | Verify R2 PASS | Touched specs w390-light R1 FAIL (books-dashboard.spec.ts:650, loading skeleton 5px taller) → plan revision 1 | Touched specs R2 PASS | Verify R3 PASS
+- Spec R1 APPROVE | Audit R1 PASS (19 vitest + 15 e2e failures on the pre-task code) | UI R1 NOT RUN (sign-in blocked; owner: skip, CI + preview walk)
+- CI R1 FAIL (add-books-loading.spec.ts:44, w768-light: sheet 2.75px shorter than its skeleton) → plan revision 2 | add-books-loading + paste-books w768/w390/w1280 PASS
 
 ## Blocked
 

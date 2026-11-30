@@ -223,7 +223,7 @@ export default function PasteBooks({ level, target, cancel, onAdded, hold, refus
         </p>
       )}
       {lines.length === 0 ? (
-        <div className="slate">
+        <div className="slate paste-slate">
           <p>Paste one book per line as <span className="mono">Title - Author</span>, or paste two columns (title, author).</p>
           <button type="button" className="btn" onClick={paste}>Paste from clipboard</button>
         </div>
