@@ -339,7 +339,7 @@ tick them.
       so nothing is blocked (from TASK-121, 3.4c, PR #315).
       *Settled 2026-11-30 at 1.31 (TASK-115): done; its last ten runs
       (2026-11-28 to 2026-11-30, through PR #371) all passed.*
-- [ ] Let the **ui-verifier** sign in under auto mode. In TASK-119's walk
+- [x] Let the **ui-verifier** sign in under auto mode. In TASK-119's walk
       (PR #318) the permission classifier refused its read of `APP_PASSCODE`
       from the worktree's `.env` ("Unauthorized Access"), even after you
       approved it in the session, because a subagent can't see that
@@ -348,6 +348,10 @@ tick them.
       `PowerShell(Select-String -Path *\.env -Pattern ^APP_PASSCODE=*)` in
       `.claude/settings.local.json`), or a sign-in helper the agent may run,
       would let the next walk start on its own (from TASK-119, 3.5b, PR #318).
+      *Settled 2026-11-30 at 1.31 (TASK-115): done on the owner's word: the
+      main checkout's `.claude/settings.local.json` allows exactly
+      `Select-String -Path .env -Pattern '^APP_PASSCODE='` (and `*.env`), and
+      `.claude/project/ui-verifier.md` tells the agent to use that command.*
 
 - [ ] Make a books shelf on live (Books → Shelves → New shelf, any name)
       before `LIGHTHOUSE_MODE` goes back on. The `shelf` route measures the
@@ -417,13 +421,15 @@ tick them.
       PR #369).
       *Settled 2026-11-30 at 1.31 (TASK-115): done, decided by the owner:
       keep scaling to zero (free); nothing to change.*
-- [ ] Decide how ui-verifier signs in for a local walk. Its sign-in step
+- [x] Decide how ui-verifier signs in for a local walk. Its sign-in step
       (`.claude/kit.json` `ui.auth`) reads `APP_PASSCODE` from `.env`, and the
       auto-mode permission classifier blocked that read, so TASK-165's walk
       didn't run (you chose CI and your preview walk instead). Either add a
       permission rule that allows that one read, or sign in once in the
       Playwright MCP browser before a walk. TASK-166's walk will hit the same
       block (from TASK-165, 6.27, PR #371).
+      *Settled 2026-11-30 at 1.31 (TASK-115): done, the permission rule, as
+      the item above says.*
 
 ## Approvals from follow-ups
 
