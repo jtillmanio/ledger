@@ -404,7 +404,7 @@ measured run of the branch's preview (automatic or by hand); the four are
 gone from `UNMEASURED` in `test/perf.test.ts`, which still passes on the real
 `src/app`, and the PR's Lighthouse comment shows a tap time for each.
 
-### ☐ 0.14f The books screens that wait a second are timed and explained · S
+### ☑ 0.14f The books screens that wait a second are timed and explained · S
 Owner intake, 2026-11-24 (*some db calls seem to take a second*). 0.14c
 measures what a page costs the browser on the preview; nothing times the
 server's side of a books screen against a real database, cold and warm, so a
