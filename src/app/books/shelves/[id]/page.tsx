@@ -64,7 +64,7 @@ export default async function ShelfPage({ params }: Params) {
       <div className="shelf-main shelf-books">
         <ShelfBooks shelfId={shelf.id} shelfName={shelf.name} books={shelf.books} empty={
           <EmptySlate title="Nothing on this shelf yet" href={add} label="+ Add to shelf">
-            Search your library or Hardcover, paste a list, or type a book in by hand. It lands at the end of the shelf.
+            New books are added to the end of the shelf.
           </EmptySlate>
         } />
       </div>

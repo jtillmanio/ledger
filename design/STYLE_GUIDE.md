@@ -744,7 +744,7 @@ Interaction follows the pointer, not the width (D-33).
 | Unlocked and waiting | Ready when you are |
 | costs 4,173 | 4,173 to unlock |
 | Marked read · Undo | #141 read · 46 of 381 in Uncanny X-Men · Undo |
-| Nothing in progress (books) | Between books. Nothing's on the go, and that's fine. |
+| Nothing in progress (books) | Between books. |
 | Nothing in progress (comics) | All caught up. *(lede: X-Men #9 is out Wed 22 Oct.)* |
 | 73 of 10,834 issues logged. Kept small and last… | (moved to Stats) |
 | ✓ read · Oct 2026 (badge only) | Finished. Uncanny X-Men, all 381 issues. Mar 2025 – Oct 2026. |

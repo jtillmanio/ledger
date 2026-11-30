@@ -1847,6 +1847,8 @@ input.txt[aria-invalid="true"]{border-color:var(--danger)}
 
 .add-sk-text{height:9rem}
 .add-sk-slate{display:block;height:6rem;border-radius:var(--r-lg);margin-top:.5rem}
+/* Paste a list's empty slate holds two lines at every width, so its skeleton fits whatever the line wraps to (task 6.27). */
+.paste-slate p{min-height:2lh}
 
 /* --- Quick capture (task 1.4b; mockups `capture`, `dashextras`) ------------
    The field and its kind on top, the unresolved notes under them; side by
@@ -2655,7 +2657,6 @@ section[data-plan="year"] h2.group-head{color:var(--blocked)}
   .between-cover{grid-row:1/3;width:112px}
   .between-head{align-self:end}
   .between-line{grid-column:2;align-self:start}
-  .between-band.none .between-line{grid-column:1}
   /* One row: the cover, the offer and Pick something else; Or keep going (2.2d) wraps below it. */
   .between-offer{padding:14px 20px}
   .between-offer>.cv{margin-bottom:0}
@@ -2692,7 +2693,6 @@ section[data-plan="year"] h2.group-head{color:var(--blocked)}
 .sk-now-pages{height:28px;margin:4px 0}
 .sk-now .now-foot{flex-direction:column;align-items:flex-start;justify-content:center}
 .sk-now-foot{height:12px;margin:3px 0}
-@media (min-width:768px){ .sk-now-foot.two{display:none} }
 .sk-head{height:12px;margin:2px 0}
 .shelf-slot .sk-head{margin:10px 0}
 .shelf .card .sk-card-title{height:30px;margin:2px 0}

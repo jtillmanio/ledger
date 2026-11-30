@@ -310,7 +310,7 @@ test.describe("reading", () => {
     await expect(page.locator(".now-name")).toHaveText(HERO);
     await expect(page.locator(".now-kick")).toHaveText("Reading now");
     await expect(page.locator(".dash-lede")).toHaveText(`Two weeks into ${HERO}.`);
-    await expect(page.locator(".now-foot")).toHaveText(/^Started .+ · about 18 evenings at your set pace$/);
+    await expect(page.locator(".now-foot")).toHaveText(/^Started .+ · about 18 evenings at your pace$/);
     await expect(page.locator(".now-pages")).toHaveText("468 pages");
     // No position, no meter, until 2.1b (Q1); Log progress waits, and says why.
     await expect(page.locator(".now-hero meter, .now-hero [role=meter], .now-hero .meter")).toHaveCount(0);
@@ -660,11 +660,11 @@ test.describe("between books", () => {
 
   test("names the last finish, and offers the quarter's lowest-ordinal book still to read, by name (AC-1, AC-5)", FEEL, async ({ page }, info) => {
     await open(page);
-    await expect(page.locator(".dash-lede")).toHaveText("Nothing on the go right now.");
+    await expect(page.locator(".dash-lede")).toHaveText("No books in progress.");
     await expect(page.locator(".between-title")).toHaveText("Between books.");
     await expect(page.locator(".between-head .bdg")).toHaveText(/^✓ finished · (Mon|Tue|Wed|Thu|Fri|Sat|Sun)$/);
     await expect(page.locator(".between-line")).toHaveText(
-      new RegExp(`^You finished ${TWO} on [A-Z][a-z]+day, 300 pages in nine days\\. Nothing’s on the go, and that’s fine\\.$`));
+      new RegExp(`^You finished ${TWO} on [A-Z][a-z]+day, 300 pages in nine days\\.$`));
     await expect(page.locator(".offer-kick")).toHaveText(`Top of your Q${Q} plan`);
     await expect(page.locator(".offer-title")).toHaveText(ONE);
     await expect(primary(page)).toHaveAccessibleName(`Start ${ONE}`);
@@ -1363,8 +1363,9 @@ test.describe("never finished, nothing planned", () => {
     await open(page);
     await expect(page.locator(".between-title")).toHaveText("Between books.");
     await expect(page.locator(".between-cover, .between-head .bdg")).toHaveCount(0);
-    await expect(page.locator(".between-line")).toHaveText("Nothing’s on the go, and that’s fine.");
-    // With no offer and no cover, the line still keeps the row; below 768 Pick something else is a row of its own.
+    // Nothing ever finished, so no finished line (the copy pass cut the sentence that stood alone, 6.27).
+    await expect(page.locator(".between-line")).toHaveCount(0);
+    // With no offer and no cover, the offer line keeps the row; below 768 Pick something else is a row of its own.
     const hero = (await page.locator(".now-hero").boundingBox())!;
     const said = (await page.locator(".between-offer .offer-body").boundingBox())!;
     const pick = (await page.locator(".pick-else").boundingBox())!;

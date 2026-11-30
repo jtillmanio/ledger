@@ -65,7 +65,7 @@ export default function FinishBook({ bookId, title }: { bookId: string; title: s
       }
     } catch {
       busy.current = false;
-      fail({ label: `Couldn't finish ${title}. Nothing changed.`, retry: () => void finish() });
+      fail({ label: `Couldn't finish ${title}.`, retry: () => void finish() });
     }
   }
 

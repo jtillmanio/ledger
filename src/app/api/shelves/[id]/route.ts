@@ -54,7 +54,7 @@ export async function PATCH(req: Request, { params }: Params) {
         : ask.change.kind === "remove" ? await undoTakeOffShelf(userId, ask.change.removal)
           : await undoShelfDescription(userId, ask.change.description);
     if (undone === null) return notFound("no such shelf");
-    if (!undone) return NextResponse.json({ error: "Something changed on that shelf since. Nothing was undone." }, { status: 409 });
+    if (!undone) return NextResponse.json({ error: "Couldn't undo. The shelf has changed since." }, { status: 409 });
     return NextResponse.json({ ok: true });
   }
   const change = ask.kind === "description" ? await saveShelfDescription(userId, shelfId, ask.text)
@@ -73,7 +73,7 @@ export async function DELETE(_req: Request, { params }: Params) {
   const undone = await undoCreateShelf(userId, shelfId);
   if (undone === null) return notFound("no such shelf");
   if (!undone) {
-    return NextResponse.json({ error: "That shelf has a book, a description or a follow now. Nothing was undone." }, { status: 409 });
+    return NextResponse.json({ error: "Couldn't undo. The shelf now has a book, description or follow." }, { status: 409 });
   }
   return NextResponse.json({ ok: true });
 }

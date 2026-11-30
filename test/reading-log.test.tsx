@@ -177,7 +177,7 @@ describe("the master list's status control", () => {
     expect([...container.querySelectorAll("legend")].map((l) => l.textContent)).toEqual(["Started", "Finished"]);
     await yearOnly(2019, "Finished");
     expect([...container.querySelectorAll(".finish")].at(-1)!.querySelector(".finish-note")!.textContent)
-      .toBe("Saved as 1 July 2019, approximate: it counts toward 2019, never as a real day.");
+      .toBe("Saved as 1 July 2019, approximate. It counts toward 2019.");
     await click(button("Save"));
 
     expect(await status()).toMatchObject({ status: "read", on: "2019-07-01", precision: "approximate" });

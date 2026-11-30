@@ -373,6 +373,13 @@ tick them.
       setting (the compute's scale-to-zero, where the plan allows turning it
       off) and costs compute hours; leaving it is free (from TASK-150, 0.14f,
       PR #369).
+- [ ] Decide how ui-verifier signs in for a local walk. Its sign-in step
+      (`.claude/kit.json` `ui.auth`) reads `APP_PASSCODE` from `.env`, and the
+      auto-mode permission classifier blocked that read, so TASK-165's walk
+      didn't run (you chose CI and your preview walk instead). Either add a
+      permission rule that allows that one read, or sign in once in the
+      Playwright MCP browser before a walk. TASK-166's walk will hit the same
+      block (from TASK-165, 6.27, PR #371).
 
 ## Approvals from follow-ups
 

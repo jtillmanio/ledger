@@ -502,7 +502,7 @@ describe("the finish's capped offer", () => {
     await push();
     await offerDrawn();
     await act(async () => chipButtons()[0].click());
-    expect(lines()).toEqual(["Couldn't save Mistborn. Nothing changed."]);
+    expect(lines()).toEqual(["Couldn't save Mistborn."]);
     expect([...container.querySelectorAll(".toast button")].map((x) => x.textContent)).toEqual(["Retry"]);
   });
 
@@ -669,7 +669,7 @@ describe("Follow… from the finish's toast", () => {
     await openSheet();
     failNext = true;
     await act(async () => sheetChip("Brandon Sanderson").click());
-    expect(lines()).toEqual(["Couldn't save Brandon Sanderson. Nothing changed."]);
+    expect(lines()).toEqual(["Couldn't save Brandon Sanderson."]);
     expect([...container.querySelectorAll(".toast button")].map((x) => x.textContent)).toEqual(["Retry"]);
     expect(sheetChip("Brandon Sanderson")).toBeDefined();
     expect(checked("Brandon Sanderson")).toBe("Not following");

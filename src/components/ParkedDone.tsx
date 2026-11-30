@@ -46,7 +46,7 @@ export default function ParkedDone({ parked }: { parked: number }) {
       </button>
       {phase === "failed" && (
         <p className="neutral-error" role="alert">
-          <span aria-hidden="true">×</span> Couldn&apos;t record the review. Nothing changed.{" "}
+          <span aria-hidden="true">×</span> Couldn&apos;t record the review.{" "}
           <button type="button" className="btn sec sm" onClick={() => void done()}>Retry</button>
         </p>
       )}

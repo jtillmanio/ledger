@@ -116,7 +116,7 @@ export default function PlanQuarterRows({ quarters, rows, focus, room, settled =
       {room && (
         <div className="plan-room">
           <p className="plan-room-line">{room}</p>
-          <p className="plan-room-sub">Suggest opens the planning sheet at the quarter with the most room.</p>
+          <p className="plan-room-sub">Suggest finds books for the quarter with the most room.</p>
           {suggest && <PlanSheetButton target={suggest} className="btn sec sm plan-suggest">Suggest</PlanSheetButton>}
         </div>
       )}

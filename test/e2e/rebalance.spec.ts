@@ -150,7 +150,7 @@ test("Check, AC-3: accepting stores the date, the card turns .decide.settled, ev
   const rail = page.locator('.planrail[role="group"]');
   expect((await hatches(rail)).length).toBeGreaterThan(0);
   expect(new Set(await hatches(rail))).toEqual(new Set([held]));
-  await expect(legend(page)).toContainText("over capacity");
+  await expect(legend(page)).toContainText("over the limit");
 
   await hydrated(acceptButton(page));
   await acceptButton(page).click();
@@ -168,7 +168,7 @@ test("Check, AC-3: accepting stores the date, the card turns .decide.settled, ev
   // The overage is still drawn, every part of it now in the grey hatch, and the key says so.
   expect(new Set(await hatches(rail))).toEqual(new Set([settled]));
   await expect(legend(page)).toContainText("over, accepted (settled)");
-  await expect(legend(page)).not.toContainText("over capacity");
+  await expect(legend(page)).not.toContainText("over the limit");
   expect(await dangerCount(page, card(page))).toBe(0);
   // Only the held state clears: every quarter's overage is still said, on the rail and in the rows, in grey.
   await expect(page.locator(".plan-quarters .bdg.bl, .planrail .qcol:not(.nq) .qfoot .bdg.bl")).toHaveCount(0);
@@ -186,7 +186,7 @@ test("Check, AC-3: accepting stores the date, the card turns .decide.settled, ev
   await expect(card(page)).toHaveClass("decide plan-decision");
   expect(await acceptances(Y)).toHaveLength(0);
   expect(new Set(await hatches(rail))).toEqual(new Set([held]));
-  await expect(legend(page)).toContainText("over capacity");
+  await expect(legend(page)).toContainText("over the limit");
   await expect(acceptButton(page)).toBeFocused();
 });
 
@@ -231,7 +231,7 @@ test("AC-2: four peers of one class and one size, each with its before/after; no
     ["next", `Move the overage into ${Y + 1}`, `${Y} ${k(year.planned)} → ${k(after)}. ${Y + 1} then holds ${nextBooks + OVERAGE.length} books.`, `Move ${k(moving)}`],
     ["on_deck", "Move it to On deck", `Longest first: ${title("h")} (400k) and 3 more. ${Y} → ${k(after)}. Nothing is deleted.`, "Drop 4 books"],
     ["even", "Even out the quarters", `Q1–Q4: ${thousands(quarters)} → ${thousands(even)}. Same books, same ${k(quarters.reduce((a, b) => a + b, 0))}.`, "Even out"],
-    ["accept", `Accept ${Y} as a stretch year`, `Nothing moves. The amber clears, and stays cleared until the plan grows past ${k(year.planned)}.`, "Accept"],
+    ["accept", `Accept ${Y} as a stretch year`, `Nothing moves. The flag clears until the plan grows past ${k(year.planned)}.`, "Accept"],
   ];
   await expect(s.locator(".rb-opt")).toHaveCount(4);
   for (const [action, name, delta, go] of expected) {

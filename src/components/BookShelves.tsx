@@ -104,7 +104,7 @@ export default function BookShelves({ bookId, title, on: drawn }: { bookId: stri
       }
     } catch {
       show(shelf.id, !next);
-      fail({ label: `Couldn't save ${title}. Nothing changed.`, retry: () => void toggle(shelf, next) });
+      fail({ label: `Couldn't save ${title}.`, retry: () => void toggle(shelf, next) });
     } finally {
       busy.current.delete(shelf.id);
     }
@@ -125,7 +125,7 @@ export default function BookShelves({ bookId, title, on: drawn }: { bookId: stri
   }
   return (
     <>
-      <p className="lede book-shelves-lede">Tap a shelf to put the book on it or take it off. Each one saves at once, with an Undo.</p>
+      <p className="lede book-shelves-lede">Tap a shelf to add or remove this book. Changes save immediately and can be undone.</p>
       <div className="pp-chips book-shelves" role="group" aria-label={`Shelves for ${title}`}>
         {shelves.map((s) => {
           const pressed = on.has(s.id);

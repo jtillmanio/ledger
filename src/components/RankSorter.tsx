@@ -100,7 +100,7 @@ export function RankSorterProvider({ children }: { children: React.ReactNode }) 
         if (current.current?.key === key) setLoaded({ key, subject: body.read, ranked: body.ranked });
       })
       .catch(() => {
-        if (current.current?.key === key) setFailed(`Couldn't load ${open.year}'s ranking. Nothing changed.`);
+        if (current.current?.key === key) setFailed(`Couldn't load ${open.year}'s ranking.`);
       });
   }, [open]);
 

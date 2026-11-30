@@ -327,7 +327,8 @@ describe("the books verbs write through the book write (task 2.2, Q4)", () => {
     fetchMock.mockImplementation(async () => new Response("no", { status: 500 }));
     draw(reading);
     await act(async () => container.querySelector<HTMLButtonElement>(".actionbar .btn.sec")!.click());
-    expect(container.ownerDocument.body.textContent).toContain("Couldn't finish The Fifth Season. Nothing changed.");
+    expect(container.ownerDocument.body.textContent).toContain("Couldn't finish The Fifth Season.");
+    expect(container.ownerDocument.body.textContent).not.toContain("Nothing changed");
     expect([...container.ownerDocument.querySelectorAll(".toast button")].map((b) => b.textContent)).toContain("Retry");
   });
 });

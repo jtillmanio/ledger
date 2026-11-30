@@ -163,7 +163,7 @@ function Empty({ page }: { page: GroupingPageData }) {
     </EmptySlate>
   ) : (
     <EmptySlate title={`No books in ${page.name} yet`} href="/settings/calibre" label="Calibre sync">
-      A book joins {page.name} when its superseries in Calibre names it, at the next sync.
+      Books appear here after the next sync once their #superseries in Calibre is set to {page.name}.
     </EmptySlate>
   );
 }

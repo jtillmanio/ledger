@@ -113,7 +113,7 @@ export function useBookVerb(args: Omit<Parameters<ReturnType<typeof useBookWrite
       });
       if ("refused" in done) failed(`Not saved: ${done.refused}.`);
     } catch {
-      failed(args.status === "read" ? `Couldn't finish ${args.name}. Nothing changed.` : `Couldn't start ${args.name}. Nothing changed.`);
+      failed(args.status === "read" ? `Couldn't finish ${args.name}.` : `Couldn't start ${args.name}.`);
     }
   }
   return run;

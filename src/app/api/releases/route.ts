@@ -21,7 +21,7 @@ export async function DELETE(req: Request) {
   if (!userId) return unauthorized();
   const { bookId } = await body(req);
   if (!isBookId(bookId)) return bad("bookId is a book's id");
-  return answer(await removeWanted(userId, bookId), "That book isn't on Coming out any more. Nothing changed.");
+  return answer(await removeWanted(userId, bookId), "That book isn't on Coming out any more.");
 }
 
 export async function POST(req: Request) {
@@ -29,13 +29,13 @@ export async function POST(req: Request) {
   if (!userId) return unauthorized();
   const { bookId, restore } = await body(req);
   if (!isBookId(bookId) || restore !== true) return bad("bookId is a book's id, and restore is true");
-  return answer(await undoRemoveWanted(userId, bookId), "That book is back already. Nothing changed.");
+  return answer(await undoRemoveWanted(userId, bookId), "That book is back already.");
 }
 
 function answer(done: WantedRemoval, gone: string) {
   if (done === "gone") return NextResponse.json({ error: gone }, { status: 404 });
   if (done === "held") {
-    return NextResponse.json({ error: "That book is on your list now. Nothing changed." }, { status: 409 });
+    return NextResponse.json({ error: "That book is on your list now." }, { status: 409 });
   }
   return NextResponse.json({ ok: true });
 }

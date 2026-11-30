@@ -66,9 +66,9 @@ export async function POST(req: Request) {
     }
     return result.reason === "gone"
       ? NextResponse.json(
-        { error: "A book a line was pointed at is gone from your library. Nothing was written; check again.", missing: result.missing },
+        { error: "A matched book is no longer in your library. Review your list and try again.", missing: result.missing },
         { status: 409 })
-      : NextResponse.json({ error: "That shelf is gone. Nothing was written." }, { status: 409 });
+      : NextResponse.json({ error: "That shelf no longer exists." }, { status: 409 });
   }
   return NextResponse.json(result);
 }

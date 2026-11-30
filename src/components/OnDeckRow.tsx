@@ -47,7 +47,7 @@ export default function OnDeckRow({ book, period, quarter }: { book: ShelfBook; 
       });
     } catch {
       busy.current = false;
-      fail({ label: `Couldn't plan ${book.title}. Nothing changed.`, retry: () => void plan() });
+      fail({ label: `Couldn't plan ${book.title}.`, retry: () => void plan() });
     }
   }
 

@@ -277,7 +277,7 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
         const body = await res.json().catch(() => ({})) as { reason?: string; error?: string };
         // A new shelf's name in use (task 5.1) is the field's to say; nothing was written.
         if (body.reason === "taken" && body.error) refuse(body.error);
-        else setFailed("That book or shelf is gone. Nothing was written; search again.");
+        else setFailed("That book or shelf no longer exists. Search again.");
         return null;
       }
       if (!res.ok) throw new Error(String(res.status));
@@ -292,7 +292,7 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
       router.refresh();
       return result;
     } catch {
-      setFailed("Couldn't add it. Nothing was written.");
+      setFailed("Couldn't add it.");
       return null;
     }
   }
@@ -323,7 +323,7 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
       leave();
       return null;
     }
-    if (!(await addPick(what.pick, targetOf(to)))) return "Couldn't add it. Nothing was written.";
+    if (!(await addPick(what.pick, targetOf(to)))) return "Couldn't add it.";
     leave();
     return null;
   }

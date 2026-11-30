@@ -42,7 +42,7 @@ export default async function ComingOutPage() {
       <main>
         <h1>Coming out</h1>
         <EmptySlate title="Nothing coming out" href="/books/add" label="Add a book">
-          Books you want when they come out wait here, then move to your list when you have them.
+          Books that aren&apos;t out yet appear here. Tap Got it when you have one to move it to your list.
         </EmptySlate>
       </main>
     );

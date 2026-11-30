@@ -63,7 +63,7 @@ export default function NewShelf({ primary = false }: { primary?: boolean }) {
       close();
       router.refresh();
     } catch {
-      undo.fail({ label: `Couldn't make ${name}. Nothing was written.`, retry: () => void create(name) });
+      undo.fail({ label: `Couldn't make ${name}.`, retry: () => void create(name) });
     } finally {
       setBusy(false);
     }

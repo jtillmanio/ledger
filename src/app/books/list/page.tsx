@@ -63,7 +63,7 @@ export default async function Books({ searchParams }: { searchParams: Promise<Se
       <p className="muted small mono">
         {books.length === matched
           ? `${matched.toLocaleString()} shown`
-          : `${books.length.toLocaleString()} of ${matched.toLocaleString()} shown — search or filter to narrow`}
+          : `Showing ${books.length.toLocaleString()} of ${matched.toLocaleString()}. Search or filter to narrow the list.`}
       </p>
 
       {/* Searches as you type (task 1.22): it replaces ?q= and this page narrows. */}

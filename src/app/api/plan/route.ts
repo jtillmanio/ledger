@@ -65,7 +65,7 @@ export async function DELETE(req: Request) {
   if (!move) return bad("move is what POST answered: { bookId, from, to, placed, prior: [{ period, ordinal }] }");
   return (await undoPlanMove(userId, move))
     ? NextResponse.json({ ok: true })
-    : NextResponse.json({ error: "Something changed since that move. Nothing was undone." }, { status: 409 });
+    : NextResponse.json({ error: "Couldn't undo. Something has changed since." }, { status: 409 });
 }
 
 /**

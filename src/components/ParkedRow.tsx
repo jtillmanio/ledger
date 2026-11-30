@@ -24,7 +24,7 @@ export type ParkedRowBook = {
 /** The picker's choice as Add books' target: Someday, On deck, or a year or quarter. */
 const targetOf = (to: string): Target => (to === "someday" ? { kind: "someday" } : to === "on_deck" ? { kind: "on_deck" } : { kind: "period", period: to });
 
-const NOT_WRITTEN = "Couldn't plan it. Nothing was written.";
+const NOT_WRITTEN = "Couldn't plan it.";
 
 /** The review's verb buttons, in page order: the next row's first verb, else *Done reviewing*, take focus when a row folds or leaves. */
 const VERBS = ".parked-row .parked-verbs button, .parked-done button";
@@ -86,7 +86,7 @@ export default function ParkedRow({ book, midRead, children }: {
       });
       if ("refused" in done) setProblem(`Not saved: ${done.refused}.`);
     } catch {
-      setProblem("Couldn't save that. Nothing changed.");
+      setProblem("Couldn't save that.");
     } finally {
       setBusy(false);
     }
@@ -152,7 +152,7 @@ function PlanBody({ book, onPlanned, onUndone }: { book: ParkedRowBook; onPlanne
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({ items: [{ use: book.id }], destination: destinationOf(targetOf(to)) }),
       });
-      if (res.status === 409) return "That book is gone from your library. Nothing was written.";
+      if (res.status === 409) return "That book is no longer in your library.";
       if (!res.ok) return NOT_WRITTEN;
       const result = await res.json() as Extract<AddBooksResult, { ok: true }>;
       if (result.created.length + result.added.length === 0) return NOT_WRITTEN;

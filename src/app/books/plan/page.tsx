@@ -91,7 +91,7 @@ export default async function Plan({ searchParams }: { searchParams: Promise<{ y
           <div className="dt">
             <b>{bare.books} {bare.books === 1 ? "book sits" : "books sit"} in {year} with no quarter — {kWords(bare.words)} words.</b>{" "}
             {over > 0
-              ? `${year} is over by ${kWords(over)} with them counted, so placing them does not make them fit; it makes the overage visible.`
+              ? `${year} is over by ${kWords(over)} including these. Placing them won't change that.`
               : `${year} has room for them, with ${kWords(-over)} to spare.`}
             <div className="btnrow"><PlaceThem year={year} className="btn sm" /></div>
           </div>

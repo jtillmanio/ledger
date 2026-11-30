@@ -203,7 +203,7 @@ test.describe("at 1280px with a fine pointer", DESK, () => {
       : route.fallback()));
     await lift(page, block(page, "a1"), column(page, q(3)));
     await page.mouse.up();
-    await expect(readout(page)).toHaveText("Couldn't move it. Nothing was written.");
+    await expect(readout(page)).toHaveText("Couldn't move it.");
     await expect(page.locator(".toast")).toHaveCount(0);
     expect(await plan()).toEqual(before);
     await expect(column(page, q(1)).locator(`button.qb[data-book="${id("a1")}"]`)).toBeVisible();

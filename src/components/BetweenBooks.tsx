@@ -81,10 +81,7 @@ export default function BetweenBooks({ last, offer, quarter, today, keep = [] }:
           {last && <span className="bdg rd mono">{finishBadge(last, today)}</span>}
           <h2 id="between-head" className="between-title">Between books.</h2>
         </div>
-        <p className="between-line">
-          {line && <>{line.lead}<i>{line.title}</i>{line.rest} </>}
-          Nothing&rsquo;s on the go, and that&rsquo;s fine.
-        </p>
+        {line && <p className="between-line">{line.lead}<i>{line.title}</i>{line.rest}</p>}
       </div>
       <div className="between-offer">
         {offer ? (

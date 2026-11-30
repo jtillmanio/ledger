@@ -2,7 +2,9 @@
 
 Roadmap 6.27 (F-44), part 1 of 3 (TASK-164). Owner intake, 2026-11-24: *less fluffy, more direct*.
 
-Every string below is a proposal and nothing has changed yet. Mark each row in
+Every string below started as a proposal. A section whose table is followed by
+an *Applied:* line says the new text in the app and the design files now
+(`test/copy-pass.test.ts` checks it); the rest are unchanged. Mark each row in
 its **Mark** cell: *keep* (leave it as it is), *take* (use the proposal), or
 *edit:* followed by your own text. TASK-165 applies the marks on the books
 screens and TASK-166 on comics and the shared screens, and moves the rules
@@ -112,13 +114,15 @@ No strings to change.
 
 | # | String | Where | Proposal | Specs | Mark |
 |---|---|---|---|---|---|
-| 21 | Nothing's on the go, and that's fine. | `src/components/BetweenBooks.tsx:86`<br>`design/mockups.html:2560`<br>`design/mockups.html:2645`<br>`design/mockups.html:2685`<br>`design/mockups.html:2760`<br>`design/mockups.html:2876`<br>`design/Ledger Feel Review.dc.html:143`<br>`design/Ledger Feel Review.dc.html:449`<br>`design/Ledger Feel Review.dc.html:864`<br>`design/LedgerDesktop.dc.html:185`<br>`design/LedgerDesktop.dc.html:379`<br>`design/STYLE_GUIDE.md:747` | No books in progress. | `e2e/books-dashboard.spec.ts` | take |
+| 21 | Nothing's on the go, and that's fine. | `src/components/BetweenBooks.tsx:86`<br>`design/mockups.html:2560`<br>`design/mockups.html:2645`<br>`design/mockups.html:2685`<br>`design/mockups.html:2760`<br>`design/mockups.html:2876`<br>`design/Ledger Feel Review.dc.html:143`<br>`design/Ledger Feel Review.dc.html:449`<br>`design/Ledger Feel Review.dc.html:864`<br>`design/LedgerDesktop.dc.html:185`<br>`design/LedgerDesktop.dc.html:379`<br>`design/STYLE_GUIDE.md:747` | No books in progress. | `e2e/books-dashboard.spec.ts` | edit: *(cut the line)* |
 | 22 | Nothing on the go right now. | `src/app/books/page.tsx:84`<br>`design/mockups.html:2556`<br>`design/mockups.html:2641`<br>`design/mockups.html:2682`<br>`design/mockups.html:2756`<br>`design/mockups.html:2871`<br>`design/Ledger Feel Review.dc.html:776`<br>`design/LedgerDesktop.dc.html:371` | No books in progress. | `e2e/books-dashboard.spec.ts` | take |
 | 23 | Nothing on deck. A book with no year yet waits here. | `src/app/books/page.tsx:115` | Nothing on deck. Books without a planned year appear here. | — | take |
 | 24 | about … at your set pace | `src/components/BooksNow.tsx:52`<br>`design/mockups.html:2523`<br>`design/mockups.html:2609`<br>`design/mockups.html:2724`<br>`design/mockups.html:2825`<br>`design/mockups.html:2915` | about … at your pace | `e2e/books-dashboard.spec.ts` | take |
 | 25 | Couldn't plan …. Nothing changed. | `src/components/OnDeckRow.tsx:50` | Couldn't plan …. | — | take |
 
 *Reviewed:* 103 strings in 10 files; 5 with a proposal.
+
+*Applied:* TASK-165 (2026-11-30).
 
 ## `status` — Status
 
@@ -129,6 +133,8 @@ No strings to change.
 | 28 | Couldn't start …. Nothing changed. | `src/components/ThumbBar.tsx:116` | Couldn't start …. | — | take |
 
 *Reviewed:* 82 strings in 6 files; 3 with a proposal.
+
+*Applied:* TASK-165 (2026-11-30).
 
 ## `plan` — Plan by quarter
 
@@ -151,6 +157,8 @@ No strings to change.
 
 *Reviewed:* 150 strings in 9 files; 14 with a proposal.
 
+*Applied:* TASK-165 (2026-11-30).
+
 ## `moveplan` — Move / add to a quarter
 
 | # | String | Where | Proposal | Specs | Mark |
@@ -161,6 +169,8 @@ No strings to change.
 | 46 | Couldn't work out that total. You can still go on. | `src/components/PlanPicker.tsx:170` | Couldn't calculate the total. You can still continue. | — | take |
 
 *Reviewed:* 53 strings in 2 files; 4 with a proposal.
+
+*Applied:* TASK-165 (2026-11-30).
 
 ## `blist` — Library
 
@@ -174,6 +184,8 @@ No strings to change.
 
 *Reviewed:* 269 strings in 20 files; 5 with a proposal.
 
+*Applied:* TASK-165 (2026-11-30).
+
 ## `follow` — Follow…
 
 | # | String | Where | Proposal | Specs | Mark |
@@ -182,6 +194,8 @@ No strings to change.
 
 *Reviewed:* 18 strings in 3 files; 1 with a proposal.
 
+*Applied:* TASK-165 (2026-11-30).
+
 ## `finishoffer` — The finish offer
 
 | # | String | Where | Proposal | Specs | Mark |
@@ -189,6 +203,8 @@ No strings to change.
 | 53 | Couldn't save …. Nothing changed. | `src/components/FollowOffer.tsx:108`<br>`src/components/ToastOffer.tsx:66` | Couldn't save …. | `undo.test.tsx` | take |
 
 *Reviewed:* 24 strings in 4 files; 1 with a proposal.
+
+*Applied:* TASK-165 (2026-11-30).
 
 ## `add` — Add books
 
@@ -215,6 +231,8 @@ No strings to change.
 
 *Reviewed:* 203 strings in 15 files; 18 with a proposal.
 
+*Applied:* TASK-165 (2026-11-30).
+
 ## `shelves` — Shelves
 
 | # | String | Where | Proposal | Specs | Mark |
@@ -225,6 +243,8 @@ No strings to change.
 | 75 | That shelf has a book, a description or a follow now. Nothing was undone. | `src/app/api/shelves/[id]/route.ts:76` | Couldn't undo. The shelf now has a book, description or follow. | — | take |
 
 *Reviewed:* 43 strings in 6 files; 4 with a proposal.
+
+*Applied:* TASK-165 (2026-11-30).
 
 ## `series` — Series
 
@@ -240,6 +260,8 @@ No strings to change.
 
 *Reviewed:* 20 strings in 2 files; 1 with a proposal.
 
+*Applied:* TASK-165 (2026-11-30).
+
 ## `progress` — Progress
 
 No strings to change.
@@ -254,6 +276,8 @@ No strings to change.
 
 *Reviewed:* 22 strings in 3 files; 1 with a proposal.
 
+*Applied:* TASK-165 (2026-11-30).
+
 ## `thisorthat` — This or that: the finish's toast with Rank it in 2026 first, above Now reading and +N · Follow…
 
 | # | String | Where | Proposal | Specs | Mark |
@@ -261,6 +285,8 @@ No strings to change.
 | 78 | Couldn't load …'s ranking. Nothing changed. | `src/components/RankSorter.tsx:103` | Couldn't load …'s ranking. | — | take |
 
 *Reviewed:* 21 strings in 2 files; 1 with a proposal.
+
+*Applied:* TASK-165 (2026-11-30).
 
 ## `top` — Top books
 
@@ -270,6 +296,8 @@ No strings to change.
 | 80 | A read with no finish date has no year to rank in. Give it a date from its status in the Library and it joins that year. | `src/app/books/top/page.tsx:80` | These books have no finish date. Add one in the Library to rank them in that year. | — | take |
 
 *Reviewed:* 48 strings in 3 files; 2 with a proposal.
+
+*Applied:* TASK-165 (2026-11-30).
 
 ## `releases` — Coming out
 
@@ -283,6 +311,8 @@ No strings to change.
 
 *Reviewed:* 27 strings in 3 files; 5 with a proposal.
 
+*Applied:* TASK-165 (2026-11-30).
+
 ## `parked` — The parked review
 
 | # | String | Where | Proposal | Specs | Mark |
@@ -294,6 +324,8 @@ No strings to change.
 | 90 | Couldn't record the review. Nothing changed. | `src/components/ParkedDone.tsx:49` | Couldn't record the review. | — | take |
 
 *Reviewed:* 38 strings in 4 files; 5 with a proposal.
+
+*Applied:* TASK-165 (2026-11-30).
 
 ## `capture` — Quick capture
 
@@ -312,6 +344,8 @@ No strings to change.
 | 94 | Tap a shelf to put the book on it or take it off. Each one saves at once, with an Undo. | `src/components/BookShelves.tsx:128`<br>`design/mockups.html:6925` | Tap a shelf to add or remove this book. Changes save immediately and can be undone. | — | take |
 
 *Reviewed:* 68 strings in 5 files; 2 with a proposal.
+
+*Applied:* TASK-165 (2026-11-30).
 
 ## `settings` — Settings
 
@@ -406,6 +440,8 @@ No strings to change. The live-API lines (searching, busy, no answer) are the ad
 
 *Reviewed:* 47 strings in 2 files; 9 with a proposal.
 
+*Applied:* TASK-165 (2026-11-30).
+
 ## `planmonth` — Plan rail
 
 | # | String | Where | Proposal | Specs | Mark |
@@ -414,6 +450,8 @@ No strings to change. The live-API lines (searching, busy, no answer) are the ad
 | 126 | merged under 24px, or folded past the top | `src/components/RailLegend.tsx:19` | combined when small, or folded past the top | — | take |
 
 *Reviewed:* 56 strings in 5 files; 2 with a proposal.
+
+*Applied:* TASK-165 (2026-11-30).
 
 ## `shared` — Navigation, the undo toast and the other shared parts (no screen id)
 

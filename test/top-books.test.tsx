@@ -218,7 +218,7 @@ describe("the states (AC-6)", () => {
     await sql`UPDATE book_status SET status = 'to_read', finished_on = NULL, finished_on_precision = 'none'`;
     const doc = await page();
     expect(doc.querySelector("h1")?.textContent).toBe("Top books");
-    expect(doc.querySelector(".top-empty p")?.textContent).toMatch(/^Nothing finished yet/);
+    expect(doc.querySelector(".top-empty p")?.textContent).toBe("No finished books yet. Books you mark Read appear here by year for ranking.");
     expect([...doc.querySelectorAll(".top-empty a")].map((a) => a.getAttribute("href"))).toEqual(["/books/list"]);
     expect(doc.querySelector(".topyear")).toBeNull();
   });

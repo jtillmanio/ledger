@@ -35,7 +35,7 @@ describe("list totals (AC-1)", () => {
   it("/books/list prints the query's total, not the rows it holds", async () => {
     const { default: Books } = await import("../src/app/books/list/page");
     const html = renderToStaticMarkup(createElement(UndoProvider, null, await Books({ searchParams: Promise.resolve({}) })));
-    expect(html).toContain("2 of 5 shown");
+    expect(html).toContain("Showing 2 of 5. Search or filter to narrow the list.");
     expect(html).not.toContain("2 shown");
   });
 

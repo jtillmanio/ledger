@@ -105,7 +105,7 @@ export function FollowOfferProvider({ children }: { children: React.ReactNode })
       }
       return true;
     } catch {
-      fail({ label: `Couldn't save ${c.label}. Nothing changed.`, retry: () => void taken(c, draw) });
+      fail({ label: `Couldn't save ${c.label}.`, retry: () => void taken(c, draw) });
       return false;
     }
   }, [push, fail, hold, letGo, show]);

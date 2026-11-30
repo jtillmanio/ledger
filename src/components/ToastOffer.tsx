@@ -63,7 +63,7 @@ export default function ToastOffer({ chips, push, fail, handBack, keepFocus }: {
       push({ ...entry, offer: rest.some((c) => c.row !== "follow") ? rest : undefined });
     } catch {
       if (inside) handBack();
-      fail({ label: `Couldn't save ${chip.label}. Nothing changed.`, retry: () => void take(chip, button) });
+      fail({ label: `Couldn't save ${chip.label}.`, retry: () => void take(chip, button) });
     } finally {
       setTaking(false);
     }

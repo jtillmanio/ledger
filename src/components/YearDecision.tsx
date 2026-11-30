@@ -61,8 +61,7 @@ export default function YearDecision({ year, state, plannedWords, capacity, acce
         <p className="dt-text" id={textId}>
           {settled && acceptedAt ? (
             <>
-              <b>{year} accepted as a stretch year</b> on {acceptedDay(acceptedAt)}. It stays at {kWords(plannedWords)} of {kWords(capacity)}, and
-              the flag returns only if the plan grows past {kWords(acceptedTotal ?? plannedWords)}.
+              <b>{year} accepted as a stretch year</b> on {acceptedDay(acceptedAt)}. It will be flagged again only if the plan grows past {kWords(acceptedTotal ?? plannedWords)}.
             </>
           ) : (
             <>

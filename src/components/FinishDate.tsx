@@ -157,9 +157,9 @@ export default function FinishDate({ value, onChange, name, what = "finish" }: {
         {value.mode === "today" && <>Saved as <b>{dayName(today)}</b>.</>}
         {value.mode === "date" && value.date && <>Saved as <b>{dayName(value.date)}</b>.</>}
         {value.mode === "year" && (what === "finish" ? (
-          <>Saved as <b>1 July {value.year}, approximate</b>: it counts toward {value.year}, never as a real day.</>
+          <>Saved as <b>1 July {value.year}, approximate</b>. It counts toward {value.year}.</>
         ) : (
-          <>Saved as <b>1 July {value.year}, approximate</b>: a guess, never a real day, so no days taken.</>
+          <>Saved as <b>1 July {value.year}, approximate</b>. Days taken won&apos;t be calculated.</>
         ))}
         {value.mode === "none" && (what === "finish"
           ? <>Saved with no date: it counts as read, in no year.</>

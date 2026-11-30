@@ -81,7 +81,7 @@ export default async function Books() {
         <div className="titlerow"><h1>Books</h1></div>
         <HeaderVerbs />
       </header>
-      <p className="dash-lede">{hero ? nowLede(hero, day) : "Nothing on the go right now."}</p>
+      <p className="dash-lede">{hero ? nowLede(hero, day) : "No books in progress."}</p>
       {/* Beside the inbox chip, one plain grey line once the last Calibre sync is over a week old (task 4.4). */}
       <div className="dash-notes">
         {inbox > 0 && (
@@ -112,7 +112,7 @@ export default async function Books() {
               )}
             </div>
             {deck.rows.length === 0 ? (
-              <p className="deck-empty">Nothing on deck. A book with no year yet waits here.</p>
+              <p className="deck-empty">Nothing on deck. Books without a planned year appear here.</p>
             ) : (
               <div className="deck-list">
                 {deck.rows.map((b) => <OnDeckRow key={b.id} book={b} period={period} quarter={`${quarter} ${year}`} />)}
