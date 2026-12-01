@@ -1,14 +1,14 @@
 ---
 id: TASK-061
 title: 1.26 Cut the books over from the Sheets
-status: Ready
+status: In progress
 depends_on: [TASK-018, TASK-020, TASK-036, TASK-051, TASK-057, TASK-058, TASK-059, TASK-060, TASK-062, TASK-063, TASK-064, TASK-065, TASK-066, TASK-067, TASK-068, TASK-069, TASK-070, TASK-071, TASK-072, TASK-074, TASK-075, TASK-076, TASK-077, TASK-081, TASK-082, TASK-083, TASK-084, TASK-088, TASK-089, TASK-090, TASK-091, TASK-092, TASK-093, TASK-094, TASK-095, TASK-096, TASK-097, TASK-098, TASK-099, TASK-100, TASK-106, TASK-107, TASK-108, TASK-109, TASK-110, TASK-111, TASK-114, TASK-115, TASK-116, TASK-126, TASK-127, TASK-128, TASK-129, TASK-130, TASK-131, TASK-132, TASK-133, TASK-134, TASK-135, TASK-136, TASK-137]
 size: S
 model: sonnet
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 6076c1ba
 ---
 
 # TASK-061 — 1.26 Cut the books over from the Sheets
@@ -73,7 +73,34 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved by the owner, 2026-12-01. No code changes.
+
+**Steps**
+
+1. Preflight (done 2026-12-01): every `depends_on` task is Done; every entry in 1.26's **Depends on** paragraph is ☑ in `docs/05-roadmap.md`; `py -m unittest etl.test_cutover_parity` passes on `main` (19 tests, real file included). AC-2 met before the owner starts.
+2. Fix two gaps in START-HERE Step 14 found at planning, in a separate `docs/` PR that merges before the switch (owner's choice), so `main`'s runbook is right on the day:
+   - **Production's schema first.** Migrations 0035 and 0036 aren't in production (last Release 2026-11-23, `7530fd8e`). `etl/load.ps1` doesn't migrate, and Release refuses to migrate while `LEDGER_LIVE` isn't `true` (`scripts/lib/release.mjs`, `releaseProblems`). So *The switch* rebuilds production from `main` (`npm run rebuild -- -EnvFile .env.live`, Step 13's before-cutover path) straight before the final load, and Release runs straight after `LEDGER_LIVE=true`, back to back: between the rebuild and the promote, the live build reads a column 0035 dropped.
+   - **A held sync before the reads go on.** Step 6 and *In the app* step 1 read as one sync with `CALIBRE_SYNC_READS=true`. With no `calibre_sync_reads` record in production, that run takes nothing in and writes the Ledger's dates over Calibre's (`src/db/calibre-sync.ts`, `takeReads`; TASK-158's note). Step 6 becomes one run with the reads held (`.env`'s `CALIBRE_SYNC_URL` at production, its `APP_PASSCODE` production's), then `CALIBRE_SYNC_READS=true` and the run in *In the app* step 1.
+3. Walk the owner through Step 14 (given at the plan gate: *Before the switch*, *The switch*, *In the app, after the load*, the minimum test, AC-1's checks). The owner runs every command; Claude runs nothing against `.env.live`.
+4. On the day the owner reports the switch and AC-1's results: tick 1.26 in `docs/05-roadmap.md` and its row's Done cell in `docs/06-tasklist.md`; regenerate `docs/STATUS.md` from the roadmap (recount, and say the app is the record for books and `Comics.xlsx` the record for comics until 1.28). AC-4 asks for the STATUS.md change, and the kit's rule is that it is regenerated from the roadmap, never hand-edited: a regeneration meets both. All in commits dated that day; then close out and open the PR.
+
+**Files**
+
+- `docs/START-HERE.md` (step 2, its own `docs/` PR; not in *Files likely touched*).
+- `docs/05-roadmap.md`, `docs/06-tasklist.md`, `docs/STATUS.md` (step 4, switch day).
+- This task file.
+
+**Test strategy**
+
+- AC-1: the owner's manual checks after the switch (the roadmap Check).
+- AC-2: `etl/test_cutover_parity.py`, which fails while a gating entry is open; passed on `main` 2026-12-01.
+- AC-3: the owner confirms each *Before the switch* box.
+- AC-4: the tick commit's date and STATUS.md's text, checked by spec-reviewer.
+
+**Risks / open questions**
+
+- The comics steps stay in a books cutover (owner asked, 2026-12-01): the final full load also replaces production's comics, so `Comics.xlsx` is exported fresh; the comics-only load on development is a *Before the switch* box; and the comics-only load against production is part of the Check. Metron enrichment is optional for the switch.
+- `model: sonnet`; the owner chose to carry on in this Opus session (docs only).
 
 ## Review log
 
