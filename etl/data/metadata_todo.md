@@ -1,6 +1,6 @@
 # Comic metadata to-do
 
-Generated 2026-09-29 by `npm run sidecars` from `etl/data/*.csv` and `seed/`.
+Generated 2026-12-01 by `npm run sidecars` from `etl/data/*.csv` and `seed/`. **Assumes the fixes it reported — run `npm run sidecars:fix` to apply them.**
 Regenerate after each batch of hand entry: filled items drop off. Tick a box to
 mark an item handled, including "looked, nothing to find"; a tick survives
 regeneration for as long as the item is still listed.
