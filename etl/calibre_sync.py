@@ -36,7 +36,9 @@ Settings, from the environment or `--env` (default .env): CALIBRE_LIBRARY,
 APP_PASSCODE, CALIBRE_SYNC_URL (default http://localhost:3000),
 CALIBRE_SERVER_URL (default http://localhost:8080; a `#library_id` on it
 overrides the folder's), CALIBREDB (default calibredb on PATH, else Calibre's
-Windows install) and CALIBRE_SYNC_READS (`true` from the books cutover).
+Windows install), CALIBRE_SYNC_READS (`true` from the books cutover) and
+VERCEL_AUTOMATION_BYPASS_SECRET (sent with every request: production is behind
+Vercel Authentication, START-HERE 10e; not needed for local `npm run dev`).
 """
 
 from __future__ import annotations
@@ -153,14 +155,32 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
+BYPASS_HEADER = "x-vercel-protection-bypass"
+
+
+def bypass_secret(env) -> str:
+    """The project's Protection Bypass for Automation secret (START-HERE 10e), or ""."""
+    return (env.get("VERCEL_AUTOMATION_BYPASS_SECRET") or "").strip()
+
+
+def _login_wall(res) -> bool:
+    """Vercel Authentication's answer: a redirect to vercel.com's sign-in, not the app's."""
+    return urllib.parse.urlparse(res.headers.get("Location") or "").netloc.endswith("vercel.com")
+
+
 class App:
-    def __init__(self, base: str, passcode: str):
+    def __init__(self, base: str, passcode: str, bypass: str = ""):
         self.base = base.rstrip("/")
         self.passcode = passcode
+        # Production, and every preview, is behind Vercel Authentication (START-HERE 10e): every
+        # request carries the bypass secret, as Release, backup and Lighthouse send it.
+        self.bypass = bypass
         self.cookie = ""
         self.opener = urllib.request.build_opener(_NoRedirect)
 
     def _open(self, req: urllib.request.Request, timeout: float = TIMEOUT):
+        if self.bypass:
+            req.add_header(BYPASS_HEADER, self.bypass)
         try:
             return self.opener.open(req, timeout=timeout)
         except urllib.error.HTTPError as e:
@@ -177,6 +197,12 @@ class App:
         body = urllib.parse.urlencode({"passcode": self.passcode, "next": "/"}).encode()
         res = self._open(urllib.request.Request(f"{self.base}/api/login", data=body, method="POST", headers={
             "content-type": "application/x-www-form-urlencoded"}))
+        if _login_wall(res):
+            raise Refused(
+                f"Vercel Authentication refused the bypass secret at {self.base}: VERCEL_AUTOMATION_BYPASS_SECRET "
+                "doesn't match the project's Protection Bypass for Automation secret" if self.bypass else
+                f"the app at {self.base} is behind Vercel Authentication: set VERCEL_AUTOMATION_BYPASS_SECRET to "
+                "the project's Protection Bypass for Automation secret (Vercel -> Settings -> Deployment Protection)")
         jar = SimpleCookie()
         for line in res.headers.get_all("Set-Cookie") or []:
             jar.load(line)
@@ -373,7 +399,7 @@ def run(args) -> int:
               "(CALIBRE_SYNC_READS=true at 1.26)")
     skipped = list(missing) + held_back
 
-    app = App(conf["url"], env.get("APP_PASSCODE", ""))
+    app = App(conf["url"], env.get("APP_PASSCODE", ""), bypass_secret(env))
     try:
         app.sign_in()
         code, result = app.post("/api/calibre/sync", {

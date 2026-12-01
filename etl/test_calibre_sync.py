@@ -9,12 +9,14 @@ calibredb, and which way it writes. No network, no calibredb.
 
 import io
 import json
+import os
 import shutil
 import sqlite3
 import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from email.message import Message
 from pathlib import Path
 from unittest import mock
 
@@ -245,13 +247,14 @@ class Writer(unittest.TestCase):
 
     def test_calibredb_gets_no_secrets(self):
         with mock.patch.dict("os.environ", {"DATABASE_URL": "postgres://x", "APP_PASSCODE": "p",
-                                            "HARDCOVER_API_TOKEN": "t", "SESSION_SECRET": "s", "PATH": "/bin"}):
+                                            "HARDCOVER_API_TOKEN": "t", "SESSION_SECRET": "s",
+                                            "VERCEL_AUTOMATION_BYPASS_SECRET": "b", "PATH": "/bin"}):
             env = cs.child_env()
             with mock.patch("subprocess.run") as run:
                 run.return_value = mock.Mock(returncode=0, stdout="", stderr="")
                 cs.write_back([{"calibreId": 1, "title": "T", "column": "#read", "to": True}], LOOKUPS,
                               ["calibredb"], ["--library-path", "L"])
-        for k in ("DATABASE_URL", "APP_PASSCODE", "HARDCOVER_API_TOKEN", "SESSION_SECRET"):
+        for k in ("DATABASE_URL", "APP_PASSCODE", "HARDCOVER_API_TOKEN", "SESSION_SECRET", "VERCEL_AUTOMATION_BYPASS_SECRET"):
             self.assertNotIn(k, env)
             self.assertNotIn(k, run.call_args.kwargs["env"])
         self.assertEqual(env["PATH"], "/bin")
@@ -263,6 +266,77 @@ class Writer(unittest.TestCase):
         self.assertEqual(cs.calibredb_command('"C:/node.exe" "C:/fake.mjs"'), ["C:/node.exe", "C:/fake.mjs"])
         with mock.patch("shutil.which", return_value="/usr/bin/calibredb"):
             self.assertEqual(cs.calibredb_command(""), ["/usr/bin/calibredb"])
+
+
+class _Answer:
+    """What `App._open` hands back: a status, headers with get_all, and a body."""
+
+    def __init__(self, status, headers=(), body=b""):
+        self.status = status
+        self.headers = Message()
+        for k, v in headers:
+            self.headers[k] = v
+        self._body = body
+
+    def read(self):
+        return self._body
+
+
+SSO = ("Location", "https://vercel.com/sso-api?url=https%3A%2F%2Fledger.example%2Fapi%2Flogin&nonce=1")
+
+
+class VercelAuthentication(unittest.TestCase):
+    """Production sits behind Vercel Authentication (START-HERE 10e): the sync sends the project's
+    Protection Bypass for Automation secret, as Release, backup and Lighthouse do (the owner's first
+    sync against production, at the books cutover, 2026-12-01, stopped at Vercel's login wall)."""
+
+    def app(self, bypass, answers):
+        app = cs.App("https://ledger.example", "123456", bypass)
+        app.opener = mock.Mock()
+        app.opener.open.side_effect = answers
+        return app
+
+    def test_every_request_carries_the_bypass_secret(self):
+        app = self.app("s3cret", [_Answer(303, [("Location", "https://ledger.example/"),
+                                                ("Set-Cookie", "rt_session=abc; Path=/; HttpOnly")]),
+                                  _Answer(200, body=b"{}")])
+        app.sign_in()
+        self.assertEqual(app.post("/api/calibre/sync", {}), (200, {}))
+        sent = [c.args[0] for c in app.opener.open.call_args_list]
+        self.assertEqual(len(sent), 2)
+        for req in sent:
+            self.assertEqual(req.get_header("X-vercel-protection-bypass"), "s3cret")
+
+    def test_no_secret_sends_no_header(self):
+        app = self.app("", [_Answer(303, [("Set-Cookie", "rt_session=abc; Path=/")])])
+        app.sign_in()
+        self.assertIsNone(app.opener.open.call_args.args[0].get_header("X-vercel-protection-bypass"))
+
+    def test_the_login_wall_with_no_secret_names_the_setting(self):
+        app = self.app("", [_Answer(302, [SSO])])
+        with self.assertRaises(cs.Refused) as e:
+            app.sign_in()
+        self.assertIn("Vercel Authentication", str(e.exception))
+        self.assertIn("VERCEL_AUTOMATION_BYPASS_SECRET", str(e.exception))
+        self.assertNotIn("passcode", str(e.exception))
+
+    def test_the_login_wall_with_a_secret_says_it_was_refused(self):
+        app = self.app("stale", [_Answer(302, [SSO])])
+        with self.assertRaises(cs.Refused) as e:
+            app.sign_in()
+        self.assertIn("refused the bypass secret", str(e.exception))
+
+    def test_a_wrong_passcode_is_still_the_passcode(self):
+        app = self.app("s3cret", [_Answer(303, [("Location", "https://ledger.example/login?error=1")])])
+        with self.assertRaises(cs.Refused) as e:
+            app.sign_in()
+        self.assertIn("refused the passcode", str(e.exception))
+
+    def test_run_reads_the_secret_from_the_env_file(self):
+        with mock.patch.dict("os.environ", {"VERCEL_AUTOMATION_BYPASS_SECRET": "s3cret"}):
+            self.assertEqual(cs.bypass_secret(os.environ), "s3cret")
+        self.assertEqual(cs.bypass_secret({"VERCEL_AUTOMATION_BYPASS_SECRET": "  "}), "")
+        self.assertEqual(cs.bypass_secret({}), "")
 
 
 class Backfill(unittest.TestCase):
