@@ -863,8 +863,9 @@ class BookReview(BookCase):
                          [("Someday Book", "Mystery")])
 
     def test_a_one_letter_typo_is_proposed_not_merged_then_merged_under_keep(self):
-        path = build_books([("The Lightning Theif", "Rick Riordan", None, "Fantasy", None)],
-                           {"Riordanverse": df({"Book": ["The Lightning Thief", "The Sea of Monsters"]})})
+        path = build_books([("The Lightning Theif", "Rick Riordan", None, "Fantasy", None),
+                            ("The Lightning Thief", "Rick Riordan", None, "Fantasy", None),
+                            ("The Sea of Monsters", "Rick Riordan", None, "Fantasy", None)])
         self.extract(path)
         self.assertEqual(set(self.books()), {"the-lightning-theif-rick-riordan",
                                              "the-lightning-thief-rick-riordan",
@@ -880,7 +881,8 @@ class BookReview(BookCase):
         self.assertEqual(set(self.books()), {"the-lightning-thief-rick-riordan",
                                              "the-sea-of-monsters-rick-riordan"})
         self.assertEqual(self.books()["the-lightning-thief-rick-riordan"]["title"], "The Lightning Thief")
-        self.assertEqual(self.status(), {"the-lightning-thief-rick-riordan": "to_read"})
+        self.assertEqual(self.status(), {"the-lightning-thief-rick-riordan": "to_read",
+                                         "the-sea-of-monsters-rick-riordan": "to_read"})
 
     def test_a_series_pattern_under_half_is_not_proposed(self):
         """D-92: Artemis Fowl's own titles score 0.41 to 0.46 against each
@@ -920,7 +922,9 @@ class BookReview(BookCase):
                    "Series": [None, None], "Word Count": [64000, 444000], "Published": [1974, 1986]})
         self.extract(build_books([("Piranesi", "Susanna Clarke", None, None, None)],
                                  {"Read 2024": read_tab, "Top Books": top, "Stephen King": king}))
-        self.assertEqual(set(self.books()), {"piranesi-susanna-clarke", "carrie-stephen-king", "it-stephen-king"})
+        # The Stephen King tab loads no book, and its Completed tick lists no read
+        # (owner, 2026-12-01).
+        self.assertEqual(set(self.books()), {"piranesi-susanna-clarke"})
         self.assertEqual(self.status(), {"piranesi-susanna-clarke": "to_read"})
         reads = [(r["title"], r["year"], r["genre"], r["tab"], r["rank"]) for r in read(self.out, "workbook_reads")]
         self.assertEqual(sorted(reads), sorted([
@@ -928,15 +932,25 @@ class BookReview(BookCase):
             ("Words of Radiance", "2024", "Fantasy", "Read 2024", ""),
             ("The Way of Kings", "2024", "", "Top Books", "1"),
             ("Dune", "2024", "", "Top Books", "2"),
-            ("Carrie", "", "", "Stephen King", ""),
         ]))
 
-    def test_the_king_tabs_word_count_loads_as_stated(self):
-        king = df({"Completed": [False], "Type": ["Novel"], "Book": ["Carrie"], "Series": [None],
+    def test_a_completion_tab_loads_no_book(self):
+        """Owner, 2026-12-01, at the books cutover: the Stephen King, Dresden,
+        Cosmere and Riordanverse tabs load no books. A book one of them lists
+        loads from another tab, with that tab's values, or not at all: the
+        Dresden short story only the tab lists is no book."""
+        king = df({"Completed": [True], "Type": ["Novel"], "Book": ["Carrie"], "Series": [None],
                    "Word Count": [64000], "Published": [1974]})
-        self.extract(build_books([], {"Stephen King": king}))
-        carrie = self.books()["carrie-stephen-king"]
-        self.assertEqual((carrie["word_count"], carrie["word_count_source"]), ("64000", "stated"))
+        dresden = tab("Storm Front", "Backup", series=["The Dresden Files #1", "The Dresden Files #10.5"])
+        self.extract(build_books([("Carrie", "Stephen King", None, "Horror", None),
+                                  ("Storm Front", "Jim Butcher", "The Dresden Files #1", "Fantasy", None)],
+                                 {"Stephen King": king, "Dresden": dresden}))
+        books = self.books()
+        self.assertEqual(set(books), {"carrie-stephen-king", "storm-front-jim-butcher"})
+        carrie = books["carrie-stephen-king"]
+        self.assertEqual((carrie["word_count"], carrie["published_year"]), ("", ""))
+        self.assertEqual(self.status(), {"carrie-stephen-king": "to_read", "storm-front-jim-butcher": "to_read"})
+        self.assertEqual(read(self.out, "workbook_reads"), [])
 
     def test_year_tabs_are_found_by_name(self):
         self.extract(build_books([], {"Read 2031": df({"Fantasy": ["Dune", 1]}),
@@ -1110,14 +1124,17 @@ class BookDetails(BookCase):
         wok = self.books()["the-way-of-kings-brandon-sanderson"]
         self.assertEqual((wok["word_count"], wok["word_count_source"]), ("", ""))
 
-    def test_workbook_published_year_is_not_replaced(self):
+    def test_a_completion_tabs_published_year_no_longer_loads(self):
+        """The Cosmere tab was the workbook's only published year. Since it loads
+        no book (owner, 2026-12-01), the details row's year fills."""
         cosmere = df({"Completed": [False, False], "Type": ["Novel", "Novel"],
                       "Book": ["The Way of Kings", "Elantris"], "Series": [None, None],
                       "Word Count": [None, None], "Published": [2011, None]})
         self.write_details([self.WOK, self.RETIRED])
-        self.extract(build_books([], {"Cosmere": cosmere}))
+        self.extract(build_books([("The Way of Kings", "Brandon Sanderson", None, None, None),
+                                  ("Elantris", "Brandon Sanderson", None, None, None)], {"Cosmere": cosmere}))
         books = self.books()
-        self.assertEqual(books["the-way-of-kings-brandon-sanderson"]["published_year"], "2011")
+        self.assertEqual(books["the-way-of-kings-brandon-sanderson"]["published_year"], "2005")
         self.assertEqual(books["elantris-brandon-sanderson"]["published_year"], "2005")
 
     def test_a_hand_row_folds_in_like_any_other(self):
@@ -1977,7 +1994,9 @@ class SeriesFollows(BookCase):
         #superseries says which books are in it, so with no Calibre none is."""
         self.extract(build_books(
             [("Red Rising", "Pierce Brown", "Red Rising #1", "Sci-fi", None),
-             ("Sphere", "Michael Crichton", None, "Sci-fi", None)],
+             ("Sphere", "Michael Crichton", None, "Sci-fi", None),
+             ("The Final Empire", "Brandon Sanderson", "Mistborn #1", "Fantasy", None),
+             ("Warbreaker", "Brandon Sanderson", None, "Fantasy", None)],
             {"Cosmere": tab("The Final Empire", "Warbreaker", series=["Mistborn #1", None]),
              "Series": series_tab(("Red Rising", "Pierce Brown", 7, [("Red Rising", None)]),
                                   ("Michael Crichton", "Michael Crichton", 19, [("Sphere", None)]),
@@ -2067,13 +2086,20 @@ class SeriesFollows(BookCase):
         self.assertIn("Zz Missing", details[0])
 
     def test_the_author_tabs_follow_what_they_are(self):
-        self.extract(build_books([], {
+        """Each tab loads no book (owner, 2026-12-01) and still follows what it
+        is: the series and the author come from the master list here."""
+        self.extract(build_books([
+            ("Carrie", "Stephen King", None, None, None),
+            ("Storm Front", "Jim Butcher", "The Dresden Files #1", None, None),
+            ("The Lightning Thief", "Rick Riordan", "Percy Jackson and the Olympians #1", None, None)], {
             "Stephen King": tab("Carrie"),
-            "Dresden": tab("Storm Front", series=["The Dresden Files #1"]),
+            "Dresden": tab("Storm Front", "Backup", series=["The Dresden Files #1", "The Dresden Files #10.5"]),
             "Riordanverse": tab("The Lightning Thief", series=["Percy Jackson and the Olympians #1"])}))
         self.assertEqual(self.follows(), [("series", "the-dresden-files"), ("author", "stephen-king"),
                                           ("universe", "riordanverse")])
+        self.assertEqual(self.unmatched(), [])
         self.assertEqual(read(self.out, "book_universes"), [{"id": "riordanverse", "name": "Riordanverse"}])
+        self.assertNotIn("backup-jim-butcher", self.books())
         # The tab follows; membership is Calibre's (1.18b, D-90).
         self.assertEqual(self.books()["the-lightning-thief-rick-riordan"]["universe_id"], "")
         self.assertEqual(self.books()["carrie-stephen-king"]["universe_id"], "")
@@ -2100,14 +2126,17 @@ class PlaceholderTitles(BookCase):
     def test_untitled_rows_load_no_book_and_are_each_listed(self):
         self.extract(build_books(
             [("TBA", "Brandon Sanderson", None, "Fantasy", None),
-             ("Untitled Book", "Brandon Sanderson", None, "Fantasy", None)],
-            {"Cosmere": tab("Warbreaker", "Untitled", "untitled", "Untitled #2",
-                            series=[None, "Mistborn: Ghostbloods #1", "Elantris #2", "Elantris #3"]),
-             "To-Read 2027": df({"Fantasy": ["TBD"]})},
+             ("Untitled Book", "Brandon Sanderson", None, "Fantasy", None),
+             ("Warbreaker", "Brandon Sanderson", None, "Fantasy", None),
+             ("Untitled", "Brandon Sanderson", "Mistborn: Ghostbloods #1", "Fantasy", None),
+             ("untitled", "Brandon Sanderson", "Elantris #2", "Fantasy", None),
+             ("Untitled #2", "Brandon Sanderson", "Elantris #3", "Fantasy", None)],
+            {"To-Read 2027": df({"Fantasy": ["TBD"]})},
             coming_out=[("Untitled", "Jim Butcher", "The Dresden Files #19", "2027-03-01")]), with_plan=True)
         # "Untitled Book" names something; only a bare placeholder is skipped.
         self.assertEqual(set(self.books()), {"warbreaker-brandon-sanderson", "untitled-book-brandon-sanderson"})
-        self.assertEqual(self.status(), {"untitled-book-brandon-sanderson": "to_read"})
+        self.assertEqual(self.status(), {"untitled-book-brandon-sanderson": "to_read",
+                                         "warbreaker-brandon-sanderson": "to_read"})
         self.assertEqual(read(self.out, "reading_plan"), [])
         self.assertEqual(read(self.out, "releases"), [])
         # A series named only by placeholders is not made either.
@@ -2115,9 +2144,9 @@ class PlaceholderTitles(BookCase):
         self.assertEqual(
             sorted((r["title"], r["author"], r["series"], r["tab"]) for r in read(self.out, "workbook_placeholders")),
             sorted([("TBA", "Brandon Sanderson", "", "To-Read Master List"),
-                    ("Untitled", "Brandon Sanderson", "Mistborn: Ghostbloods #1", "Cosmere"),
-                    ("untitled", "Brandon Sanderson", "Elantris #2", "Cosmere"),
-                    ("Untitled #2", "Brandon Sanderson", "Elantris #3", "Cosmere"),
+                    ("Untitled", "Brandon Sanderson", "Mistborn: Ghostbloods #1", "To-Read Master List"),
+                    ("untitled", "Brandon Sanderson", "Elantris #2", "To-Read Master List"),
+                    ("Untitled #2", "Brandon Sanderson", "Elantris #3", "To-Read Master List"),
                     ("TBD", "", "", "To-Read 2027"),
                     ("Untitled", "Jim Butcher", "The Dresden Files #19", "Coming Out")]))
         self.assertEqual(self.review_rows(), [])
@@ -2135,10 +2164,8 @@ class TitlesAreText(BookCase):
 
     def test_date_typed_title_reads_as_typed(self):
         import datetime
-        king = df({"Completed": [False, False], "Type": ["Novel", "Novel"],
-                   "Book": [datetime.datetime(1963, 11, 22), "Carrie"], "Series": [None, None],
-                   "Word Count": [None, None], "Published": [2011, 1974]})
-        self.extract(build_books([], {"Stephen King": king}))
+        self.extract(build_books([(datetime.datetime(1963, 11, 22), "Stephen King", None, None, None),
+                                  ("Carrie", "Stephen King", None, None, None)]))
         books = self.books()
         self.assertIn("11-22-63-stephen-king", books)
         self.assertEqual(books["11-22-63-stephen-king"]["title"], "11/22/63")

@@ -1058,11 +1058,12 @@ class Groupings(Case):
     def follows(self) -> list[str]:
         return [r["universe_id"] for r in self.seed_rows("universe_follows")]
 
-    def test_a_superseries_loads_its_universe_and_a_membership_calibre_doesnt_share_is_reported(self):
+    def test_a_superseries_loads_its_universe_and_the_tab_only_follows(self):
         """The Cosmere tab lists The Way of Kings and Warbreaker. Calibre puts
         The Way of Kings and Mistborn in Cosmere, at 3 and 1, and gives
-        Warbreaker no superseries: Calibre's membership loads, the tab only
-        follows, and Warbreaker's tab membership is one unresolved row."""
+        Warbreaker no superseries: Calibre's membership loads and the tab only
+        follows. Since the tab loads no books (owner, 2026-12-01) it claims no
+        membership either, so Warbreaker is no unresolved row."""
         self.workbook = build_books(MASTER, {"Cosmere": tab("The Way of Kings", "Warbreaker")})
         build_library(self.lib, [book("The Way of Kings", "Brandon Sanderson", universe=("Cosmere", 3)),
                                  book("Mistborn", "Brandon Sanderson", universe=("Cosmere", 1)),
@@ -1073,8 +1074,7 @@ class Groupings(Case):
         self.assertEqual(self.universe_of("Warbreaker"), ("", ""))
         self.assertEqual(self.seed_rows("book_universes"), [{"id": "cosmere", "name": "Cosmere"}])
         self.assertEqual(self.follows(), ["cosmere"])
-        self.assertEqual(self.reported("workbook universe calibre doesn't share"),
-                         ["Warbreaker: the Cosmere tab puts it in Cosmere; Calibre gives it no superseries"])
+        self.assertEqual(self.reported("workbook universe calibre doesn't share"), [])
 
     def test_a_subseries_loads_under_its_series_with_its_position(self):
         build_library(self.lib, [book("Guards! Guards!", "Terry Pratchett", series="Discworld", index=8.0,
@@ -1261,6 +1261,24 @@ class GroupingReports(Case):
         self.round()
         self.assertEqual(self.follows(), ["malazan"])
         self.assertNotIn("Series-tab group matches nothing", self.reasons())
+
+    def test_a_completion_tab_loads_no_book_and_follows_what_only_calibre_has(self):
+        """Owner, 2026-12-01, at the books cutover: the Dresden and Stephen King
+        tabs load no books. Storm Front and Carrie load from Calibre; the
+        Dresden short story only the tab lists is no book. The tabs still follow
+        The Dresden Files and Stephen King, which only Calibre's books name."""
+        self.workbook = build_books([], {
+            "Dresden": tab("Storm Front", "Backup", series=["The Dresden Files #1", "The Dresden Files #10.5"]),
+            "Stephen King": tab("Carrie")})
+        build_library(self.lib, [book("Storm Front", "Jim Butcher", series="The Dresden Files", index=1.0),
+                                 book("Carrie", "Stephen King")])
+        self.round()
+        self.assertEqual(sorted(b["title"] for b in self.seed_rows("books")), ["Carrie", "Storm Front"])
+        self.assertEqual(self.series_of("Storm Front"), ("The Dresden Files", "1.0"))
+        self.assertEqual([r["series_id"] for r in self.seed_rows("series_follows")], ["the-dresden-files"])
+        self.assertEqual([r["author_id"] for r in self.seed_rows("author_follows")], ["stephen-king"])
+        self.assertNotIn("tab follows nothing", self.reasons())
+        self.assertEqual([r["title"] for r in self.rows(self.missing)], [])
 
     def test_a_followed_universe_calibre_gives_no_book_is_one_unresolved_row(self):
         self.workbook = build_books([], {"Riordanverse": tab("The Lightning Thief", "The Sea of Monsters")})

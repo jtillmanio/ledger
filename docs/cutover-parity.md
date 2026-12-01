@@ -228,8 +228,11 @@ Fan fiction titles to read. Not loaded: extract reads no such tab.
 ### `Stephen King` · `Riordanverse` · `Dresden` · `Cosmere`
 
 Author and universe completion lists: `Completed`, type, book, series,
-published, a word count (King) and a `Read Plan` month (Cosmere). Loaded as
-books, with `tracking` follows (1.15); `Completed` is not loaded (D-41).
+published, a word count (King) and a `Read Plan` month (Cosmere). Each makes
+a `tracking` follow (1.15). Since 2026-12-01 they load no books (D-201): each
+book the owner wants is in Calibre or on another tab, and the short stories
+and novellas they list are inside Calibre's collections. `Completed` is not
+loaded (D-41).
 
 - Mark a book read → 1.5
 - Add a newly announced book to the list → 1.4c

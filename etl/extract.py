@@ -1043,10 +1043,11 @@ WORKBOOK_PLANS_COLUMNS = ["title", "year", "genre", "tab"]
 PLACEHOLDER_RE = re.compile(r"^(?:untitled(?:\s*#?\s*\d+)?|tba|tbd)$", re.IGNORECASE)
 WORKBOOK_PLACEHOLDERS_COLUMNS = ["title", "author", "series", "tab"]
 # Author and series completion tabs, and the author every book on them has.
+# They load no books (owner, 2026-12-01): each only follows what it is.
 AUTHOR_TABS = {"Stephen King": "Stephen King", "Dresden": "Jim Butcher",
                "Cosmere": "Brandon Sanderson", "Riordanverse": "Rick Riordan"}
-# What each of those tabs follows (task 1.15, D-43). A universe tab makes every
-# row a member of the universe (D-42).
+# What each of those tabs follows (task 1.15, D-43). Which books are in a
+# universe is Calibre's #superseries alone (1.18b, D-90).
 TAB_FOLLOWS = {"Stephen King": ("author", "Stephen King"), "Dresden": ("series", "The Dresden Files"),
                "Cosmere": ("universe", "Cosmere"), "Riordanverse": ("universe", "Riordanverse")}
 # Series-tab groups that are universes (owner, 2026-10-26). Any other group that
@@ -2219,26 +2220,21 @@ def extract_books(path: Path, out: Path, with_plan: bool = False,
             to_read(bid)
 
     # ---- author / series completion tabs --------------------------------
+    # They load no books (owner, 2026-12-01, at the books cutover): every book
+    # of them the owner wants is in Calibre or on another tab, and the short
+    # stories and novellas they list are in Calibre's collections. A tab that
+    # is there still follows what it is (1.15, D-43), resolved after Calibre's
+    # books are in, since its series or author may now come only from them.
     tab_follows: list[tuple[str, str, str]] = []
-    for tab, author in AUTHOR_TABS.items():
+    for tab in AUTHOR_TABS:
         raw = sheet(xl, tab)
         if raw.empty or "Book" not in raw.columns:
             continue
         kind, name = TAB_FOLLOWS[tab]
         tab_follows.append((tab, kind, name))
-        uid = idx.universe_id(name) if kind == "universe" else None
-        for _, r in raw[raw["Book"].notna()].iterrows():
-            pub = as_int(r.get("Published"))
-            if pub and not (1800 < pub < 2100):
-                flag("books", "implausible year", f"{clean(r['Book'])}: {pub}")
-                pub = None
-            bid = idx.upsert(r["Book"], author, r.get("Series"), word_count=r.get("Word Count"),
-                             published_year=pub, book_type=r.get("Type"), tab=tab)
-            if bid and uid:
-                idx.memberships.append((idx.find_book(r["Book"], author), uid, tab))
-            # A Completed tick is a read: listed, never loaded (D-41).
-            if bid and as_bool(r.get("Completed")):
-                listed_read(r["Book"], tab=tab)
+        # A universe tab's universe is known before the Series tab, which may name it.
+        if kind == "universe":
+            idx.universe_id(name)
 
     # ---- per-year genre-column tabs -------------------------------------
     # A Read tab is read down each genre column to its count row; the summary
@@ -2352,21 +2348,15 @@ def extract_books(path: Path, out: Path, with_plan: bool = False,
             idx.universe_id(clean(row["superseries"]))
 
     # ---- what the owner follows (task 1.15, D-42, D-43) -------------------
-    # Each author tab follows what it is, and each Series-tab group follows the
-    # series, author or universe it names, all at `tracking`. A series group
-    # also gives its total. The tab's Completed column is never read (D-41).
+    # Each Series-tab group follows the series, author or universe it names,
+    # and each author tab what it is (after Calibre, below), all at
+    # `tracking`. A series group also gives its total. The Series tab's
+    # Completed column is never read (D-41).
     follows: dict[str, dict[str, dict]] = {"series": {}, "author": {}, "universe": {}}
     find = {"series": idx.find_series, "author": idx.find_author, "universe": idx.find_universe}
 
     def follow(kind, eid):
         follows[kind].setdefault(eid, {"user_id": "$OWNER", f"{kind}_id": eid, "state": "tracking"})
-
-    for tab, kind, name in tab_follows:
-        eid = find[kind](name)
-        if eid:
-            follow(kind, eid)
-        else:
-            flag("follows", "tab follows nothing", f"{tab}: no {kind} named {name}")
 
     universe_groups = {key(n) for n in UNIVERSE_GROUPS}
     for group in series_groups(sheet(xl, "Series")):
@@ -2435,6 +2425,15 @@ def extract_books(path: Path, out: Path, with_plan: bool = False,
 
     # ---- the Calibre library, after every workbook value (task 1.18) -----
     read_events, calibre_created, replaced = fold_calibre(idx, status, review, calibre_rows)
+
+    # Each author tab follows what it is, now Calibre's books are in. A
+    # universe tab's universe is one even when no book is in it yet (D-43).
+    for tab, kind, name in tab_follows:
+        eid = idx.universe_id(name) if kind == "universe" else find[kind](name)
+        if eid:
+            follow(kind, eid)
+        else:
+            flag("follows", "tab follows nothing", f"{tab}: no {kind} named {name}")
 
     # ---- books Hardcover doesn't know wait for review (task 1.20, D-94) ----
     details = load_book_details(book_details)

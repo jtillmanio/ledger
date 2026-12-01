@@ -91,7 +91,8 @@ Release, test isolation) and the Hard rules a reviewer checks.
   `seed/workbook_plans.csv` lists its titles and is not loaded. A placeholder
   title (`Untitled`, `Untitled 2`, `TBA`, `TBD`; `PLACEHOLDER_RE`, owner
   2026-10-26) is no book either, wherever a book would load (the master list,
-  the author tabs, the To-Read tabs before 2028, Coming Out):
+  the To-Read tabs before 2028, Coming Out; the author tabs load no books
+  since D-201, and only follow what they are):
   `seed/workbook_placeholders.csv` lists each such sighting and is not loaded.
 - **Calibre is the source of truth for a book's data and its reads** (task
   1.18, D-73, D-83, D-87, D-88). `npm run calibre` (`etl/calibre.py`) reads a
