@@ -1492,10 +1492,10 @@ frozen and kept only to compare numbers during the month.
       been wasted effort. This is the single most common way projects like this
       fail.
 - [ ] **The switch is rehearsed on development** (D-186). Run *The switch*
-      below against development: the same export and extract, with step 3
-      as `.\etl\load.ps1 seed-final` (no `-EnvFile`, so `.env`), and skip
-      steps 4–6. Then work through *In the app, after the load* against
-      `npm run dev`, every step and every screen in its test list, with the
+      below against development: the same export and extract, with steps 3
+      and 4 as `npm run rebuild` and `.\etl\load.ps1 seed-final` (no
+      `-EnvFile`, so `.env`), and skip Release and steps 5–7. Then work
+      through *In the app, after the load* against `npm run dev`, every step and every screen in its test list, with the
       sync's `CALIBRE_SYNC_READS` left off. Fix what reads wrong, then switch
       production. Development is disposable: this wipes what you built there.
 
@@ -1514,23 +1514,45 @@ npm run extract -- --out seed-final --fail-on-cycle
 Compare-Object (Get-Content seed/run_issues.csv) (Get-Content seed-final/run_issues.csv)
 Compare-Object (Get-Content seed/issues.csv) (Get-Content seed-final/issues.csv)
 
-# 3. load into production — THIS IS THE LAST LOAD OF PRODUCTION, EVER
+# 3. bring production to main's schema: drop, migrate from zero, reload (type
+#    REBUILD). load.ps1 never migrates, and Release won't before cutover.
+npm run rebuild -- -EnvFile .env.live
+
+# 4. load into production — THIS IS THE LAST LOAD OF PRODUCTION, EVER
 .\etl\load.ps1 seed-final -EnvFile .env.live
 ```
+
+**Do steps 3 to Release in one sitting, at a quiet moment.** From the rebuild
+until Release promotes `main`'s build, the live app is an older build on a
+newer schema: a page that reads a column the newer schema dropped errors
+(0035 dropped one from `books`), and a nightly backup in between fails on
+the skew.
 
 **Immediately after that load, set `LEDGER_LIVE=true` in `.env.live`.** With that
 line set, `load.ps1`, `load.sh` and `npm run rebuild` refuse to run against
 production instead of wiping what the app holds. `.env` stays `false`:
 development can still be rebuilt. **Also set the repo variable `LEDGER_LIVE` to `true`**
-(Settings → Secrets and variables → Actions → Variables). From then on Release
+(Settings → Secrets and variables → Actions → Variables, or
+`gh variable set LEDGER_LIVE --body true`). From then on Release
 migrates the live database instead of pointing you at a rebuild.
 
-4. Rename `Books.xlsx`'s sheet `Books (archive, to 2026-XX)` and set it
+**Then run Release** (Step 13, Dry run unticked). The rebuild left nothing to
+migrate, so it promotes `main`'s build and its smoke check passes.
+
+5. Rename `Books.xlsx`'s sheet `Books (archive, to 2026-XX)` and set it
    **read-only now**. Edits to it no longer reach the app. **Leave the comics
    sheet as it is:** it stays the comics record until Step 14b, and 1.29's
    comics-only load brings its changes into production whenever you run it.
-5. Put the app URL in a note at the top of the archived sheet.
-6. Point the weekly Calibre sync (4.4) at production, and run it once by hand.
+6. Put the app URL in a note at the top of the archived sheet.
+7. Point the Calibre sync (4.4) at production and **run it once by hand with
+   the reads still held**. In `.env`, the file `npm run calibre:sync` and the
+   weekly task read, set `CALIBRE_SYNC_URL` to the production URL and
+   `APP_PASSCODE` to production's passcode (your local `npm run dev` then
+   takes that passcode too), and leave `CALIBRE_SYNC_READS=false`. This run
+   leaves the record (`calibre_sync_reads`) the next run compares with. Turning
+   the reads on before it exists is the one wrong order: a run with no record
+   takes none of Calibre's read dates in and writes the Ledger's over them
+   (D-184, task 4.4c).
 
 The old wishlist needs nothing here: extract settled it before the final load
 (1.27, D-111), so it arrived with everything else.
@@ -1550,8 +1572,9 @@ survives, and so does a year accepted as a stretch (2.7).
 Do these in order, in the app (production after the switch, development in
 the rehearsal):
 
-1. **Run the Calibre sync by hand** (step 6), with `CALIBRE_SYNC_READS=true`
-   in the env file the production sync reads (left off in the rehearsal). It
+1. **Turn the reads on and run the Calibre sync by hand:** after step 7's
+   held run, set `CALIBRE_SYNC_READS=true` in `.env` (left off in the
+   rehearsal, where this is the first run). It
    brings Calibre's summaries, tags and changes since the export, and asks
    Hardcover for what's missing. Open *Settings → Calibre*: decide every waiting
    near spelling, then run it once more.
