@@ -5742,6 +5742,106 @@ it is converted.
     offers each `reason = series` row of a fixture `wishlist_review.csv`,
     and only the accepted ones are listed.
 
+- ☐ 5.21 **The quarter and year you're in count only the time left** · S.
+  Owner intake, 2026-12-01, at the books cutover (TASK-061): *Planned Q4
+  2026 on 12/1 and it still shows 760k left; it should be less since there is
+  less time.* `plan_capacity` (`etl/views.sql`) gives a quarter a quarter of
+  the year's capacity (45 × 185 × 365 ÷ 4 ≈ 760k) whatever the date, so a
+  quarter planned with a month to go offers three months of room, and the
+  plan sheet's budget line and *Fits the room left* follow it. Not a cutover
+  gate. Depends on 2.1, 2.10b.
+  - **The period you're in counts from today.** For the current quarter and
+    year, capacity is the days left, today included (the Eastern day, as
+    `today()`), × minutes a day × words a minute; a book already read counts
+    against none of it. Past periods and later ones are as today. Decide at
+    plan time whether the view reads today itself or the caller passes it, as
+    `planSuggestions` does; the change amends D-37, so it gets a decisions
+    row.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: with 45 minutes, 185 words a minute and today 2026-12-01,
+    2026-Q4 with nothing planned has 31 × 45 × 185 = 258,075 words of room,
+    and 2026 the same; 2027-Q1 has 759,656, as before; a book read on
+    2026-11-15 and planned in 2026-Q4 takes nothing from that room, and a
+    to-read one of 100,000 words leaves 158,075.
+
+- ☐ 5.22 **The plan opens on the quarter you're in** · S. Owner intake,
+  2026-12-01, at the books cutover (TASK-061): *Reorder quarters based on
+  current date.* `/books/plan` draws this year's quarters Q1 to Q4, so in
+  December three finished quarters come before the one you're planning. Not
+  a cutover gate. Depends on 2.3.
+  - In the year you're in, the quarter you're in comes first, then the later
+    ones; the quarters already over fold into one closed group below them
+    (*Earlier this year*), a button that opens them in order. Other years
+    are drawn as today.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    in the browser (0.11) at 390 and 1280px, with today 2026-12-01: the 2026
+    plan shows Q4 first and Q1–Q3 behind a closed *Earlier this year*
+    button that opens them in order, with `aria-expanded` following; the
+    2027 plan shows Q1–Q4 in order; axe passes.
+
+- ☐ 5.23 **The plan sheet finds a book by its series or universe** · S. Owner
+  intake, 2026-12-01, at the books cutover (TASK-061): *When planning, search
+  author, series, title.* The plan sheet's search (`planSearch`,
+  `src/db/queries.ts`, task 2.10c) matches a book's title or author only. Not
+  a cutover gate. Depends on 2.10c.
+  - It matches the series' and the universe's names too. A match on a series
+    lists its books in series order; title matches still come first.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: searching *Stormlight* lists the to-read books of *The
+    Stormlight Archive* in position order; *Cosmere* lists the to-read books
+    in that universe; a title and an author still match as before; a Read
+    book is still not listed.
+
+- ☐ 5.24 **A Library search finds every book** · S. Owner intake, 2026-12-01,
+  at the books cutover (TASK-061): *Right now it only searches On deck. I
+  should be able to find every book from this screen.* `/books/list` keeps the
+  status, To read level, genre and owned filters on `?q=`, so with *To read →
+  On deck* chosen a search finds only On deck books. Not a cutover gate.
+  Depends on 1.22, 2.2e.
+  - Typing a search searches the whole Library: every status, Unlisted and
+    Parked included, as a search shows them today. The filter chips stay; one
+    tapped with a search in the box narrows its matches. Clearing the search
+    puts back the filters it replaced.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    in the browser (0.11) at 390 and 1280px: on `/books/list` with *To read
+    → On deck* chosen, typing the title of a Read book lists it; tapping
+    *Read* then keeps it and *To read* drops it; clearing the search shows
+    *To read → On deck* again; axe passes.
+
+- ☐ 5.25 **A new shelf opens, and adding to a shelf comes back to it** · S.
+  Owner intake, 2026-12-01, at the books cutover (TASK-061): *When creating a
+  new shelf, go to that new page. After adding books to a shelf, an easy way
+  to get back to it.* *+ New shelf* (`NewShelf.tsx`) refreshes the Shelves
+  list after `POST /api/shelves`; a shelf page's *+ Add to shelf* opens Add
+  books, which has no way back to the shelf. Not a cutover gate. Depends on
+  5.1.
+  - Creating a shelf goes to its page. Add books opened from a shelf names
+    it and offers *Back to <shelf>* after each add.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    in the browser (0.11) at 390 and 1280px: *+ New shelf*, a name, *Create*
+    lands on `/books/shelves/<id>` with its empty state; *+ Add to shelf*,
+    one book added from Search, then *Back to <shelf>* lands on the shelf,
+    which lists it; Back from the shelf goes to Shelves; axe passes.
+
+- ☐ 5.26 **Plan a reread** · M. Owner intake, 2026-12-01, at the books cutover
+  (TASK-061): *Allow read books to be planned (reread); make it easier to add
+  a read book to a future plan from the Library.* *Plan for…*
+  (`BookRowMenu.tsx`) is offered on a To read book only, and the plan sheet's
+  search and suggestions leave out a Read book. Not a cutover gate. Depends on
+  2.3, 1.5.
+  - **Stop and ask at plan time:** how a planned reread is stored (`book_status`
+    holds one status, and a Read book's must stay Read with its rank); how
+    it counts against capacity (`plan_book_words` counts a read book by its
+    text reads); how the rail, Status and the dashboard show it; and how
+    finishing it writes the second read (`read_events.reread_of`, 1.5) and
+    takes it out of the plan.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: a Read book planned in 2027-Q2 is listed there and its words
+    count against it once; marking it read again writes a second
+    `read_events` row with `reread_of` set and leaves no plan row; its first
+    read, finish date and rank are unchanged. In the browser at 390px, *Plan
+    for…* is in a Read book's `⋯` in the Library.
+
 ---
 
 ## Phase 6 — Polish, in any order
@@ -6325,6 +6425,17 @@ it is converted.
     the browser (0.11) at 360px, the `/progress` skeleton's chips are 44px
     tall, as the loaded chips are, and the first list row's top moves by no
     more than 1px when the page replaces the skeleton; axe passes.
+
+- ☐ 6.36 **Top Books has no gap above its list on desktop** · S. Owner,
+  2026-12-01, at the books cutover (TASK-061): *Top Books page has weird
+  spacing at the top before the list; anything past tablet size.* From
+  1024px `/books/top` is a two-column grid (`.top-page`, `globals.css`:
+  areas `"head ctl" "list ctl"`, the controls sticky in the second column),
+  and space opens between the heading and the list. Find the cause first.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    in the browser (0.11) at 1024 and 1280px, light and dark: the first list
+    row's top is no more than 1.5rem below the heading's bottom, as at
+    834px; the controls stay in the right column and stick; axe passes.
 
 - ☐ 6.9 **Revisit the theme** — do this near the end, once every screen exists
   and you have lived with it on a phone for a few weeks · M
