@@ -71,8 +71,12 @@ export default function ShellFrame({ inbox, lastRun, lastMedium, children }: {
           {lastMedium}
           <MediaBar items={items} lastMedium={visited ?? cookieMedium} inbox={inbox} />
           <SyncPill strip />
-          <NavRail items={items} inbox={inbox} lastMedium={visited ?? cookieMedium} />
-          <Sidebar items={items} inbox={inbox} lastMedium={visited ?? cookieMedium} />
+          {/* The rail and the sidebar (6.30) take the medium visited since the page loaded, not the cookie:
+              it streams in after the first paint, and swapping one medium's items for another's there moves
+              Inbox, Progress and the rows below (a layout shift the phone's same-height tab row doesn't make).
+              A hard load of a screen under no medium draws comics, as before. */}
+          <NavRail items={items} inbox={inbox} lastMedium={visited} />
+          <Sidebar items={items} inbox={inbox} lastMedium={visited} />
           <div className="content">{children}</div>
         </div>
       )}

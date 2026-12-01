@@ -17,7 +17,8 @@ import SyncPill from "./SyncPill";
  * window the medium's screens scroll and the rest stays; under 740px tall the whole rail scrolls as
  * one column (globals.css). `inbox` is the server's count, in a Suspense so a
  * cold database never holds a skeleton back. On a screen under no medium (/settings, /progress,
- * /inbox) the items are `lastMedium`'s, as the phone bar's tab row is; no medium in the well is current.
+ * /inbox) the items are `lastMedium`'s (the medium visited since the page loaded, `ShellFrame`), else
+ * comics'; no medium in the well is current.
  */
 export default function NavRail({ items = NAV_ITEMS, inbox, lastMedium = null }: {
   items?: NavItem[]; inbox: React.ReactNode; lastMedium?: Medium | null;

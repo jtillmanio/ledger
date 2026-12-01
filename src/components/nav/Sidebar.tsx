@@ -25,8 +25,8 @@ import SyncPill from "./SyncPill";
  *   and at once on :focus-visible.
  *
  * Items are neutral: hue identifies data, never navigation, apart from the current item's `--m-*` bar.
- * On a screen under no medium (/settings, /progress, /inbox) the open medium is `lastMedium`, as the
- * phone bar's is.
+ * On a screen under no medium (/settings, /progress, /inbox) the open medium is `lastMedium` (the
+ * medium visited since the page loaded, `ShellFrame`), else comics.
  */
 export default function Sidebar({ items = NAV_ITEMS, inbox, lastMedium = null }: {
   items?: NavItem[]; inbox: React.ReactNode; lastMedium?: Medium | null;
