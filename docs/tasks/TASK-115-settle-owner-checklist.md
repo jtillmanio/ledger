@@ -59,6 +59,7 @@ Before the last full load of the books, every open owner decision, action and ap
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
 - The Context's 2026-11-18 counts (3 / 15 / 8) are out of date (40 open on 2026-11-30); they were never a contract → not tracked: informational (approved at plan)
+- After the final load, rank the Top Books the extract couldn't place (a title two books share, or a spelling no book has) and follow *The Themis Files* (its books are only in Calibre) → `docs/tasks/TASK-061-books-cutover.md` § Context
 
 ## Plan
 
@@ -78,6 +79,16 @@ Approved by the owner 2026-11-30 (at `047ddde3`: 40 open boxes, 3 decisions, 24 
 **Test strategy**: AC-2 → `test/owner-checklist.test.ts` (fails on `main`, passes at merge). AC-1, AC-3 → that test plus spec-reviewer reading each tick's destination. AC-4 → the PR body.
 
 **Risks**: the test is red until every item is settled and the run committed, so the push waits for step 5 (not the end of Phase 3). If 4.2's answer is "change it" before cutover, the full run waits or runs twice.
+
+**Revisions after approval** (owner, 2026-11-30 to 2026-12-01):
+
+- D1's answer ("create a task for this") made `docs/tasks/TASK-167-words-left-in-flight.md` (Draft) for the new 1.9b, beside the roadmap entry.
+- Two side PRs instead of one: #373 (`docs/`, the roadmap rewording) and #372 (`fix/`, the flaky `openReads` wait an approval asked for).
+- `.claude/project/ui-verifier.md`'s sign-in line names the one passcode command the owner's gitignored `.claude/settings.local.json` now allows (A17/A24, "add it for me").
+- `docs/06-tasklist.md`: a row for each of the five new entries (1.26b in M9, 4.2b in M16, 1.9b → TASK-167 in M17, 6.34 and 6.35 in M21), mapped to their features, with the Coverage counts, as earlier task branches did (spec review).
+- TASK-061 Context notes for the cutover: the Calibre sync set up first, 0035 released with the switch, `book_hold.csv` re-read after the final extract, and the after-load steps the extract can't do (Top Books ranks, *The Themis Files* follow).
+- `etl/data/Books.xlsx` is committed at the owner's request (2026-11-30: "I updated the workbook", to go with the sidecars): the owner's own corrected workbook, which Claude never edited. It is a protected path (hard rule 1), and this is the owner's exception for this PR only.
+- Claude, with the owner's approval, tidied the sidecars mechanically: `seperate` → `separate`, the `stale review` rows dropped from `book_review.csv`, and the `no such book` rows dropped from `book_details.csv`.
 
 ## Review log
 
