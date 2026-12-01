@@ -65,7 +65,7 @@ to be changed in both.
 | `NEON_PROJECT_ID` | Which Neon project (not secret) | — | — | Variable | — | Neon → project → Settings → General |
 | `VERCEL_TOKEN` | Release promotes a build | — | — | Secret | — | Vercel → Account Settings → Tokens (`ledger-release`, team-scoped) |
 | `VERCEL_SCOPE` | The Vercel team name (not secret) | — | — | Variable: `justin-tillman` | — | Your `vercel.com/<team>/ledger` URL |
-| `VERCEL_AUTOMATION_BYPASS_SECRET` | Gets automation past Vercel's login wall | ✓ (for `scripts/perf` and `scripts/release.mjs` run locally) | — | Secret | — | Vercel → project → Deployment Protection → Protection Bypass for Automation |
+| `VERCEL_AUTOMATION_BYPASS_SECRET` | Gets automation past Vercel's login wall | ✓ (for `scripts/perf`, `scripts/release.mjs` run locally, and `npm run calibre:sync` against production) | — | Secret | — | Vercel → project → Deployment Protection → Protection Bypass for Automation |
 | `PRODUCTION_URL` | Where Release and the backup ask `/api/health` (not secret) | — | — | Variable | — | Vercel project → Domains |
 | `R2_BACKUPS_ACCESS_KEY_ID`, `R2_BACKUPS_SECRET_ACCESS_KEY` | Write the backup bucket, and only it | — | — | Secrets | — | Cloudflare → R2 → Manage API tokens (Object Read & Write, `ledger-backups` only) |
 | `R2_ACCOUNT_ID`, `R2_BUCKET` | Which Cloudflare account and bucket (not secret) | — | — | Variables | — | Cloudflare → R2 overview |
@@ -127,7 +127,8 @@ to be changed in both.
 - **Two tokens, both in GitHub:** `VERCEL_TOKEN` (an account token, scoped to
   the team; Release uses it to promote) and `VERCEL_AUTOMATION_BYPASS_SECRET`
   (the project's bypass for its own login wall; Release, Lighthouse and the
-  backup use it).
+  backup use it, and `npm run calibre:sync` from your `.env` once it points at
+  production).
 - **If `VERCEL_TOKEN` lapses:** Release's *Promote* step fails with 401 or 403.
   Make a new one (Step 10e.2) and replace the secret. Vercel asks for an expiry
   when you create a token; note it in the password manager.
@@ -237,7 +238,8 @@ to be changed in both.
   and never writes the library. It needs the **Count Pages** plugin's word-count
   column and the `#read_date` column.
 - `npm run calibre:sync` (`etl/calibre_sync.py`, task 4.4) reads the same copy,
-  sends it to the app (`CALIBRE_SYNC_URL`, signed in with `APP_PASSCODE`), and
+  sends it to the app (`CALIBRE_SYNC_URL`, signed in with `APP_PASSCODE`, past
+  Vercel Authentication with `VERCEL_AUTOMATION_BYPASS_SECRET`), and
   writes the Ledger's read flag, date read, status and owned formats back with
   `calibredb` (`CALIBREDB`): through the content server (`CALIBRE_SERVER_URL`)
   while the Calibre window is open, else in the library folder. Nothing is
@@ -279,7 +281,5 @@ Found while writing this, 2026-10-28. None blocks anything.
 
 - **GitHub has a `SESSION_SECRET` secret that nothing reads.** `ci.yml` uses a
   fixed fake value instead. It can be deleted.
-- **`.env.example` doesn't name `VERCEL_AUTOMATION_BYPASS_SECRET`**, though
-  `.env` has it and `scripts/perf` and `scripts/release.mjs` read it.
 - **Vercel's Metron credentials are unconfirmed** from here. Check the
   dashboard against [§ Vercel](#vercel).
