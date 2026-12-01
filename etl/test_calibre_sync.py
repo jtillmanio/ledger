@@ -7,6 +7,7 @@ calibredb, and which way it writes. No network, no calibredb.
     py -m unittest discover -s etl -p "test_calibre_sync.py"
 """
 
+import gzip
 import io
 import json
 import os
@@ -331,6 +332,18 @@ class VercelAuthentication(unittest.TestCase):
         with self.assertRaises(cs.Refused) as e:
             app.sign_in()
         self.assertIn("refused the passcode", str(e.exception))
+
+    def test_the_sync_body_goes_gzipped_and_the_rest_plain(self):
+        # 8.1 MB plain at the books cutover, past Vercel's 4.5 MB request limit (413); 2.5 MB gzipped.
+        app = self.app("", [_Answer(200, body=b"{}"), _Answer(200, body=b"{}")])
+        app.post("/api/calibre/sync", {"records": [{"summary": "x" * 1000}]}, compress=True)
+        app.post("/api/books/backfill", {"dryRun": False})
+        synced, backfill = [c.args[0] for c in app.opener.open.call_args_list]
+        self.assertEqual(synced.get_header("Content-encoding"), "gzip")
+        self.assertEqual(json.loads(gzip.decompress(synced.data)), {"records": [{"summary": "x" * 1000}]})
+        self.assertLess(len(synced.data), 200)
+        self.assertIsNone(backfill.get_header("Content-encoding"))
+        self.assertEqual(json.loads(backfill.data), {"dryRun": False})
 
     def test_run_reads_the_secret_from_the_env_file(self):
         with mock.patch.dict("os.environ", {"VERCEL_AUTOMATION_BYPASS_SECRET": "s3cret"}):
