@@ -8,6 +8,6 @@
   },
   "dependencies": {
     "lighthouse": "13.6.0",
-    "puppeteer-core": "25.16.0"
+    "puppeteer-core": "25.19.0"
   }
 }
