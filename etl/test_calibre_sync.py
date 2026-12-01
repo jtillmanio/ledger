@@ -184,6 +184,22 @@ class Values(unittest.TestCase):
             ["calibredb", "set_metadata", "--library-path", "L", "1", "--field", "#ledger_status:to_read"],
         ])
 
+    def test_calibredb_output_is_read_as_utf8(self):
+        # calibredb prints titles in UTF-8; read with Windows' cp1252, a curly quote (0x9d) broke the
+        # reader thread and left a failure's message None (the first sync, 2026-12-01).
+        with mock.patch("subprocess.run") as run:
+            run.return_value = mock.Mock(returncode=0, stdout="", stderr="")
+            cs.write_back([{"calibreId": 1, "title": "T", "column": "#read", "to": True}], LOOKUPS, ["calibredb"], ["L"])
+        self.assertEqual(run.call_args.kwargs.get("encoding"), "utf-8")
+        self.assertEqual(run.call_args.kwargs.get("errors"), "replace")
+
+    def test_a_failure_whose_message_is_utf8_is_reported(self):
+        # A real child that fails, printing a curly-quoted title in UTF-8, as calibredb does.
+        child = [sys.executable, "-c",
+                 "import sys; sys.stderr.buffer.write(b'\\xe2\\x80\\x9cPiranesi\\xe2\\x80\\x9d not found'); sys.exit(1)"]
+        failed = cs.write_back([{"calibreId": 1, "title": "Piranesi", "column": "#read", "to": True}], LOOKUPS, child, [])
+        self.assertEqual(failed, ["Piranesi: calibredb exited 1: “Piranesi” not found"])
+
 
 class Columns(unittest.TestCase):
     """Task 4.4c: #listened_date beside the others, held with the reads, and its flag."""

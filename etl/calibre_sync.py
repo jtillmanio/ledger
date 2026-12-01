@@ -267,7 +267,8 @@ def write_back(out: list[dict], lookups: dict[str, str], command: list[str], whe
         for w in writes:
             args += ["--field", f"{lookups[w['column']]}:{field_value(w['column'], w['to'])}"]
         try:
-            r = subprocess.run(args, capture_output=True, text=True, env=child_env())
+            # calibredb prints UTF-8; Windows' default (cp1252) can't read a curly quote's 0x9d.
+            r = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", errors="replace", env=child_env())
         except OSError as e:
             failed.append(f"{writes[0]['title']}: calibredb couldn't start ({e}); set CALIBREDB to its path")
             continue
