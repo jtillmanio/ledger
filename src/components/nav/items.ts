@@ -106,8 +106,11 @@ export function visibleItems(items: NavItem[] = NAV_ITEMS): NavItem[] {
 
 export const inGroup = (items: NavItem[], group: NavGroup) => visibleItems(items).filter((i) => i.group === group);
 
-/** The medium a screen is under, or comics: the rail and sidebar need a set to draw on /inbox too. */
-export const mediumFor = (pathname: string): Medium => mediumOf(pathname) ?? "comics";
+/**
+ * The medium a screen is under, else the last one you used (the phone bar's rule, 2.2i), else comics:
+ * the rail and sidebar need a set to draw on /inbox, /settings and /progress too.
+ */
+export const mediumFor = (pathname: string, last: Medium | null = null): Medium => mediumOf(pathname) ?? last ?? "comics";
 
 export const mediumItems = (items: NavItem[], medium: Medium) =>
   inGroup(items, "medium").filter((i) => i.medium === medium);
