@@ -44,6 +44,7 @@ Vercel Authentication, START-HERE 10e; not needed for local `npm run dev`).
 from __future__ import annotations
 
 import argparse
+import gzip
 import io
 import json
 import os
@@ -210,9 +211,15 @@ class App:
             raise Refused(f"the app at {self.base} refused the passcode: APP_PASSCODE must be the app's passcode")
         self.cookie = f"{SESSION_COOKIE}={jar[SESSION_COOKIE].value}"
 
-    def post(self, path: str, body: dict) -> tuple[int, dict]:
-        req = urllib.request.Request(f"{self.base}{path}", data=json.dumps(body).encode(), method="POST",
-                                     headers={"content-type": "application/json", "cookie": self.cookie})
+    def post(self, path: str, body: dict, compress: bool = False) -> tuple[int, dict]:
+        """`compress` gzips the body: a library's sync is past Vercel's 4.5 MB request limit plain (8.1 MB
+        at the books cutover, 2.5 MB gzipped); the route takes `content-encoding: gzip`."""
+        data = json.dumps(body).encode()
+        headers = {"content-type": "application/json", "cookie": self.cookie}
+        if compress:
+            data = gzip.compress(data, 6)
+            headers["content-encoding"] = "gzip"
+        req = urllib.request.Request(f"{self.base}{path}", data=data, method="POST", headers=headers)
         res = self._open(req)
         raw = res.read().decode("utf-8", errors="replace")
         try:
@@ -404,7 +411,7 @@ def run(args) -> int:
         app.sign_in()
         code, result = app.post("/api/calibre/sync", {
             "records": records, "calibreIds": [r["calibreId"] for r in records],
-            "missingColumns": [c for c in COLUMNS if c in skipped]})
+            "missingColumns": [c for c in COLUMNS if c in skipped]}, compress=True)
     except Refused as e:
         print(f"calibre:sync: {e}; nothing was written to Calibre", file=sys.stderr)
         return 1

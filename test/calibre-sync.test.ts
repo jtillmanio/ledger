@@ -5,6 +5,7 @@
 // differs from Calibre's, and logs each run as one calibre_syncs row. The
 // payloads stand in for TASK-082's command; its fixture library proves the
 // run end to end, and TASK-083 the page and the dashboard line.
+import { gzipSync } from "node:zlib";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";
 import type { CalibreRecord, SyncPayload, SyncResult } from "../src/db/calibre-sync";
@@ -224,6 +225,34 @@ describe("the gate and a bad body (AC-3)", () => {
   ])("answers 400 for %s and writes nothing", async (_name, body) => {
     const res = await post(body);
     expect(res.status).toBe(400);
+    expect(await sql`SELECT id FROM books`).toEqual([]);
+    expect(await sql`SELECT id FROM calibre_syncs`).toEqual([]);
+  });
+});
+
+// The books cutover's first sync against production (task 1.26, 2026-12-01) was 8.1 MB, past Vercel's
+// 4.5 MB request limit (413 FUNCTION_PAYLOAD_TOO_LARGE); gzipped it is 2.5 MB. The command sends it
+// gzipped, and the route takes either.
+describe("a gzipped body", () => {
+  const records: CalibreRecord[] = [{ calibreId: 2, title: "Piranesi", authors: ["Susanna Clarke"], summary: "A house of statues. ".repeat(50) }];
+  const gzipped = (body: Uint8Array | string, encoding = "gzip") => route.POST(new Request("http://ledger.test/api/calibre/sync", {
+    method: "POST", headers: { "content-type": "application/json", "content-encoding": encoding }, body: body as BodyInit,
+  }));
+
+  it("is synced as the same body sent plain, one log row", async () => {
+    const res = await gzipped(gzipSync(JSON.stringify(payloadOf(records))));
+    expect(res.status).toBe(200);
+    const result = await res.json() as SyncResult;
+    expect(result.report.in.map((i) => [i.kind, i.title])).toEqual([["created", "Piranesi"]]);
+    expect(await sql`SELECT title FROM books`).toEqual([{ title: "Piranesi" }]);
+    expect(await sql`SELECT count(*)::int AS n FROM calibre_syncs`).toEqual([{ n: 1 }]);
+  });
+
+  it("answers 400 for a body that isn't gzip, and one that unpacks past the cap, and writes nothing", async () => {
+    expect((await gzipped("not gzip at all")).status).toBe(400);
+    const huge = gzipSync(Buffer.alloc(65 * 1024 * 1024, 32));
+    expect((await gzipped(huge)).status).toBe(400);
+    expect((await gzipped(gzipSync(JSON.stringify(payloadOf(records))), "br")).status).toBe(400);
     expect(await sql`SELECT id FROM books`).toEqual([]);
     expect(await sql`SELECT id FROM calibre_syncs`).toEqual([]);
   });
