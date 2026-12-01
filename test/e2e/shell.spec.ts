@@ -6,6 +6,7 @@
 // at every width, light and dark, and under reduced motion.
 import { expect, test, type Page } from "@playwright/test";
 import { NAV_ITEMS } from "../../src/components/nav/items";
+import { MEDIUM_COOKIE } from "../../src/lib/last-medium";
 import { testSql } from "../db";
 import {
   E2E_INBOX_COUNT, E2E_LONG_RUN_ID, E2E_RUN_ID, FLOOR, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, screenshot,
@@ -832,6 +833,38 @@ test.describe("the tablet rail, the icon rail's menu and the sidebar (6.25)", ()
     await page.waitForURL("**/comics");
     await expect(list.getByRole("button", { name: "Comics" })).toHaveAttribute("aria-expanded", "true");
     await expect(list.getByRole("link", { name: "Books" })).toHaveAttribute("href", "/books");
+  });
+
+  // 6.30: on a screen under no medium the rail, the switch and the sidebar draw the medium the phone's tab
+  // row draws (the last one used), with none current; comics only before any medium is known.
+  test("after /books, /inbox draws Books in the rail at 834, the switch at 1024 and the sidebar at 1280, none current; with no medium cookie, comics; axe (6.30)", ONCE, async ({ page, context }) => {
+    const booksScreen = BOOKS.find((i) => i.id === "books-library")!.href;
+    const check = async (medium: "Books" | "Comics") => {
+      const want = medium === "Books" ? booksScreen : "/comics/runs";
+      const other = medium === "Books" ? "/comics/runs" : booksScreen;
+      await size(page, 834, 1112);
+      await page.goto("/inbox");
+      const rail = page.locator("nav.rail");
+      await expect(rail.locator(`a[href="${want}"]`), `834 ${medium}`).toHaveCount(1);
+      await expect(rail.locator(`a[href="${other}"]`), `834 ${medium}`).toHaveCount(0);
+      await expect(rail.getByRole("group", { name: "Medium" }).locator('[aria-current="page"]')).toHaveCount(0);
+      await expectNoHorizontalScroll(page);
+      await size(page, 1024, 900);
+      await expect(switchButton(page)).toHaveAccessibleName(`${medium}, switch medium`);
+      await expectNoHorizontalScroll(page);
+      await size(page, 1280, 900);
+      const list = page.locator(".side ul.side-media");
+      await expect(list.getByRole("button", { name: medium })).toHaveAttribute("aria-expanded", "true");
+      await expect(list.locator('[aria-current="page"]')).toHaveCount(0);
+      await expect(page.locator(".side").locator(`a[href="${want}"]`)).toHaveCount(1);
+      await expectNoHorizontalScroll(page);
+      await expectNoAxeViolations(page, RULES, "nav.side");
+    };
+    await page.goto("/books");
+    await check("Books");
+    await context.clearCookies({ name: MEDIUM_COOKIE });
+    await check("Comics");
+    await page.goto("/comics"); // the last-medium cookie back where other specs expect it
   });
 });
 

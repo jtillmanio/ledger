@@ -71,8 +71,8 @@ export default function ShellFrame({ inbox, lastRun, lastMedium, children }: {
           {lastMedium}
           <MediaBar items={items} lastMedium={visited ?? cookieMedium} inbox={inbox} />
           <SyncPill strip />
-          <NavRail items={items} inbox={inbox} />
-          <Sidebar items={items} inbox={inbox} />
+          <NavRail items={items} inbox={inbox} lastMedium={visited ?? cookieMedium} />
+          <Sidebar items={items} inbox={inbox} lastMedium={visited ?? cookieMedium} />
           <div className="content">{children}</div>
         </div>
       )}
