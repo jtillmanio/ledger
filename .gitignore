@@ -5,6 +5,8 @@ node_modules
 .env*
 !.env.example
 seed/
+# the cutover’s final extract (START-HERE Step 14): local, like seed/
+seed-final/
 *.dump
 etl/.metron-cache.sqlite
 etl/.hardcover-cache.sqlite
