@@ -1957,7 +1957,7 @@ and 64 requests; the budget table and `scripts/perf/budget.json` show those
 numbers again; the Lighthouse job passes; and the status control's tests
 (`test/reading-log.test.tsx`, `test/e2e/start-dates.spec.ts`) pass unchanged.
 
-### ☐ 1.31 Settle the Owner checklist before the books cutover · S
+### ☑ 1.31 Settle the Owner checklist before the books cutover · S
 Owner, 2026-11-14, at 4.2's close-out (TASK-084, PR #255). Follow-ups have
 been queuing owner decisions and actions in `docs/OWNER-CHECKLIST.md`
 (*Decisions waiting on you*, *Actions from follow-ups*, *Approvals from

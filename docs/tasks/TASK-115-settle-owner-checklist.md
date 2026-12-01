@@ -1,7 +1,7 @@
 ---
 id: TASK-115
 title: 1.31 Settle the Owner checklist before the books cutover
-status: In progress
+status: Review
 depends_on: []
 size: S
 model: opus
@@ -29,10 +29,10 @@ Before the last full load of the books, every open owner decision, action and ap
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim): (proposed; the owner agrees it by merging or edits it first) before 1.26's final load, every unticked box under *Decisions waiting on you*, *Actions from follow-ups* and *Approvals from follow-ups* in `docs/OWNER-CHECKLIST.md` is either ticked with where it went, or ends *after the switch:* with a reason; 4.2's Hardcover matching question is answered there; and `etl/data/book_details.csv` on `main` holds no `openlibrary` row (the full `enrich:books` run has replaced them).
-- [ ] AC-2: A check that runs in `npm run test:no-e2e` (a vitest file or an `etl/test_*.py`, chosen at the plan gate) reads `docs/OWNER-CHECKLIST.md` and fails, naming the item, when any `- [ ]` line in those three sections neither is ticked nor contains *after the switch:* followed by text; and fails, printing the count, when `etl/data/book_details.csv` has any row whose `source` is `openlibrary`. Run against `main` as it is on 2026-11-18 it fails on both; on this branch at merge it passes.
-- [ ] AC-3: Every ticked item says where it went: a roadmap ID, a `TASK-###`, a decision `D-n`, a PR number, or *done* with the date the owner ran it. Every answer that needs code is a new `docs/05-roadmap.md` entry with its own **Check:** (agreed by the owner) or a note in the Context of the task that will do it, and the checklist line names it.
-- [ ] AC-4: After the owner's `npm run enrich:books` and `npm run extract`, the PR body records the run's counts (matched, proposals, no match) and the extract's `unresolved.csv` count against the last extract's, and states whether any held book (`book_hold.csv`) changed.
+- [x] AC-1 (roadmap **Check:**, verbatim): (proposed; the owner agrees it by merging or edits it first) before 1.26's final load, every unticked box under *Decisions waiting on you*, *Actions from follow-ups* and *Approvals from follow-ups* in `docs/OWNER-CHECKLIST.md` is either ticked with where it went, or ends *after the switch:* with a reason; 4.2's Hardcover matching question is answered there; and `etl/data/book_details.csv` on `main` holds no `openlibrary` row (the full `enrich:books` run has replaced them).
+- [x] AC-2: A check that runs in `npm run test:no-e2e` (a vitest file or an `etl/test_*.py`, chosen at the plan gate) reads `docs/OWNER-CHECKLIST.md` and fails, naming the item, when any `- [ ]` line in those three sections neither is ticked nor contains *after the switch:* followed by text; and fails, printing the count, when `etl/data/book_details.csv` has any row whose `source` is `openlibrary`. Run against `main` as it is on 2026-11-18 it fails on both; on this branch at merge it passes.
+- [x] AC-3: Every ticked item says where it went: a roadmap ID, a `TASK-###`, a decision `D-n`, a PR number, or *done* with the date the owner ran it. Every answer that needs code is a new `docs/05-roadmap.md` entry with its own **Check:** (agreed by the owner) or a note in the Context of the task that will do it, and the checklist line names it.
+- [x] AC-4: After the owner's `npm run enrich:books` and `npm run extract`, the PR body records the run's counts (matched, proposals, no match) and the extract's `unresolved.csv` count against the last extract's, and states whether any held book (`book_hold.csv`) changed.
 
 ## Out of scope
 
@@ -59,6 +59,10 @@ Before the last full load of the books, every open owner decision, action and ap
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
 - The Context's 2026-11-18 counts (3 / 15 / 8) are out of date (40 open on 2026-11-30); they were never a contract → not tracked: informational (approved at plan)
+- The four checklist items that wait for the switch (§ 9's stepper and § 14.5's rail in the design tool, a books shelf on live, 0.13's throwaway-branch check) → `docs/05-roadmap.md` § 1.26b
+- Set the Calibre sync up before the held sync run; release migration 0035 with the switch; re-read `book_hold.csv` after the final extract → `docs/tasks/TASK-061-books-cutover.md` § Context
+- The walk's answers that need code: words left on In flight → `docs/05-roadmap.md` § 1.9b and `docs/tasks/TASK-167-words-left-in-flight.md` (Draft, at the owner's request: "create a task for this"); the title-only search and *Jr.* (D-194) → § 4.2b; the row menu's hit area → § 6.34; Progress's skeleton chips → § 6.35
+- The decisions the approvals settled → `docs/review/decisions.md` § D-194 to D-200 (approved at the walk: each a ticked Owner checklist item)
 - After the final load, rank the Top Books the extract couldn't place (a title two books share, or a spelling no book has) and follow *The Themis Files* (its books are only in Calibre) → `docs/tasks/TASK-061-books-cutover.md` § Context
 
 ## Plan
@@ -94,13 +98,15 @@ Approved by the owner 2026-11-30 (at `047ddde3`: 40 open boxes, 3 decisions, 24 
 
 _Filled by /implement-task. One line per round._
 
+Verify R1 FAIL (`npm ci` stopped clearing `node_modules`: a running dev server held Next's SWC binary; restored with `npm install`, lockfile unchanged) → R2 PASS (tsc, lint, 2,968 vitest + 419 Python) | Audit R1 PASS (both real-file tests fail on `main`'s files: 40 unsettled, 2,000 `openlibrary` rows) | Schema R1 APPROVE | Spec R1 CHANGES (task-list rows for the five new entries, Plan revisions, the TASK-061 follow-up untraced) → R2 with the close-out check CHANGES (mark the decisions bullet approved; say TASK-167 was the owner's request) → R3 APPROVE
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 3
+- First-pass AC FAILs: 0 (spec R1's changes were bookkeeping, not an AC)
+- Plan revisions after approval: 7 (see the Plan's *Revisions after approval*)
