@@ -5713,6 +5713,35 @@ it is converted.
     `.claude/rules/schema.md` says (the owner picks the branch before this
     is built).
 
+- ☐ 5.20 **Series to read someday** · M. Owner intake, 2026-12-01, at the
+  books cutover (TASK-061): *a bunch of series I want to read at some point;
+  I'll probably build this into a feature in the app.* The old To-Read tab
+  named about 184 series (*First Law - Joe Abercrombie*, *Bloodsworn Saga -
+  John Gwynne*). A series isn't a book, so 1.27's `create` and `link` don't
+  fit them, and the owner decided `drop` on every `wishlist_review.csv` row
+  before the final load. The lines stay in that file, `reason = series` with
+  `raw_entry` as typed, for this entry to start from. Not a cutover gate.
+  Depends on 5.9 (series pages) and 1.15 (follows).
+  - **A series you mean to start, before any book of it is in the Ledger.**
+    Add one by its name and author, and see the list on its own: what's
+    there, the order you'd take them in if any, and a way to start one
+    (book 1 to Someday or a plan level, through the add flows). **Stop and
+    ask at plan time** about the storage: a `series` row with no books and a
+    follow state, or a new table (no `user_id`, D-91; in
+    `src/db/export-tables.ts`).
+  - **Bring the old list in once, reviewed.** The `series` rows of
+    `etl/data/wishlist_review.csv` are offered for the owner to accept or
+    skip, each line resolved to a series by name and author. Nothing loads
+    without the owner's say.
+  - A series already in the Ledger (a book of it there) is followed instead,
+    as 1.15's follows do; the list shows only series with no book yet, and
+    a series leaves it when its first book arrives.
+  - **Check (proposed):** `npm test`: adding *First Law* by Joe Abercrombie
+    puts one entry on the list and no `books` row; starting it puts *The
+    Blade Itself* at Someday and takes the series off the list; the import
+    offers each `reason = series` row of a fixture `wishlist_review.csv`,
+    and only the accepted ones are listed.
+
 ---
 
 ## Phase 6 — Polish, in any order

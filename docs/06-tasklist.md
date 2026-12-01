@@ -112,7 +112,7 @@ milestone._
 | F-35 Tracks page | Later | 5.2 | M18 |
 | F-36 Editions: collected in | Later | 5.6, 5.10 | M18 |
 | F-37 Coming out | Later | 5.7, 5.7b, 5.7c, 5.8 | M17, M18 |
-| F-38 Series pages | Later | 5.9, 5.9b, 5.9c, 5.13, 5.19 | M17, M18 |
+| F-38 Series pages | Later | 5.9, 5.9b, 5.9c, 5.13, 5.19, 5.20 | M17, M18 |
 | F-39 Search and the verb palette | Later | 6.1 | M19 |
 | F-40 Stats and the activity log | Later | 6.2, 6.17 | M19 |
 | F-41 Offline and the keyboard | Later | 6.4, 6.5 | M20 |
@@ -532,6 +532,7 @@ with the task that first reads it.
 | ✅ | 5.17b → TASK-122, TASK-123 | Own it from Search and By hand | S | _From TASK-094 (PR #268)_ | 5.17 |
 | ✅ | 5.18 → TASK-130 | A Parked book stays out of the plan and the listen queue, through every undo | S | _From TASK-127 and TASK-111 (PR #304, PR #311); pulled ahead of 1.26 (D-172); Check proposed_ | 5.15 |
 |  | 5.19 | A series whose id isn't the slug of its name is reachable by hand | S | _From TASK-142 (PR #347); Check proposed_ | 5.9b |
+|  | 5.20 | Series to read someday | M | _Owner intake, 2026-12-01, at 1.26 (TASK-061); not a cutover gate; Check proposed_ | 5.9, 1.15 |
 | ✅ | 1.17c → TASK-151, TASK-152 | Log a past read of a book already read | S | _Owner intake, 2026-11-24; Phase 1's, listed here with the book surfaces; not a cutover gate; Check proposed_ | 1.17b |
 |  | 1.9b → TASK-167 | Where you are in a book: words left on In flight | M | _Owner, 2026-11-30, at 1.31's walk (from TASK-115); Phase 1's, listed here with the book surfaces; not a cutover gate; Check proposed_ | 1.9 |
 
