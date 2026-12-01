@@ -66,8 +66,8 @@ milestone._
 |---|---|
 | MVP features in an MVP milestone | 33 MVP features: 21 in M1–M9 (F-01–F-20, F-58); 12 sit in later milestones with their MVP entries pulled ahead of 1.26: F-73 (D-132), and F-23, F-31, F-33, F-34, F-59, F-60, F-65, F-66, F-68, F-74 and F-75 (D-139) |
 | Next and Later features scheduled | 19/19 Next, 34/34 Later |
-| Roadmap entries in exactly one milestone | 214/214 (5.7c added to M17 2026-11-29, from TASK-159; recounted 2026-11-25, when the 2026-11-24 intake's eleven entries were placed: 0.14f in M9, 2.0c in M10, 2.10c in M11, 4.3b and 4.4c in M16, 1.17c, 5.7b, 5.9c and 5.11b in M17, 6.26 and 6.27 in M21). 1.24 keeps its row, done another way, with no entry |
-| Roadmap entries serving a feature | 214/214 (5.7c mapped to F-37 2026-11-29, from TASK-159; recounted 2026-11-25, when the 2026-11-24 intake's eleven entries were mapped to their features) |
+| Roadmap entries in exactly one milestone | 219/219 (1.31's five placed 2026-12-01, from TASK-115: 1.26b in M9, 4.2b in M16, 1.9b in M17, 6.34 and 6.35 in M21; 5.7c added to M17 2026-11-29, from TASK-159; recounted 2026-11-25, when the 2026-11-24 intake's eleven entries were placed: 0.14f in M9, 2.0c in M10, 2.10c in M11, 4.3b and 4.4c in M16, 1.17c, 5.7b, 5.9c and 5.11b in M17, 6.26 and 6.27 in M21). 1.24 keeps its row, done another way, with no entry |
+| Roadmap entries serving a feature | 219/219 (1.31's five mapped 2026-12-01, from TASK-115: 1.26b to F-02, 1.9b to F-12, 4.2b to F-33, 6.34 to F-45, 6.35 to F-44; 5.7c mapped to F-37 2026-11-29, from TASK-159; recounted 2026-11-25, when the 2026-11-24 intake's eleven entries were mapped to their features) |
 | MVP screens built by a task | `spine`, `range`, `batch`, `bulk`, `addsearch`, `apistates`, `add`, `blist`, `capture`, `queue`, `status`, `moveplan` (levels only), and the shell around `home`, `bdash` and `watchlist` (1.8); the dashboards' contents are M10 and M12 |
 | Tables | 45/45 built (`src/db/schema.ts`, migrations through `0035`; recounted 2026-11-24, after 6.19 dropped `open_library_cache`), each in *Entities → tasks* with what made it; every proposed table has its entry (below) |
 
@@ -76,7 +76,7 @@ milestone._
 | Feature | Priority | Roadmap entries | Milestones |
 |---|---|---|---|
 | F-01 Private sign-in | MVP | 1.11 | M7 |
-| F-02 Both workbooks migrated, rebuildable until cutover | MVP (then Next) | 0.3, 0.4, 0.5, 0.6, 0.7, 1.25, 1.29, 1.26, 1.28, 1.27, 1.31 | M1, M9, M13 |
+| F-02 Both workbooks migrated, rebuildable until cutover | MVP (then Next) | 0.3, 0.4, 0.5, 0.6, 0.7, 1.25, 1.29, 1.26, 1.28, 1.27, 1.31, 1.26b | M1, M9, M13 |
 | F-03 Tested, released by hand, backed up | MVP | 0.1, 0.2, 0.11, 0.12, 0.15, 0.16, 6.20 | M1, M6, M2, M9, M21 |
 | F-04 Fast on a phone | MVP | 0.9, 0.10, 1.8d, 1.30, 0.13, 0.14, 0.14b, 0.14c, 0.14d, 0.14e, 0.14f | M2, M6, M9 |
 | F-05 One shell for three media | MVP (then Later) | 1.8a, 1.8c, 1.8, 1.8e, 1.8b, 6.25 | M6, M21 |
@@ -86,7 +86,7 @@ milestone._
 | F-09 Add issues by typing them | MVP | 1.3, 1.3c, 1.19 | M4, M9 |
 | F-10 Add issues from a Metron search | MVP | 1.3b | M4 |
 | F-11 An Up next queue for comics | MVP | 1.10 | M7 |
-| F-12 In flight · Up next · Done | MVP (then Later) | 1.9, 2.2f, 8.8 | M7, M10, M24 |
+| F-12 In flight · Up next · Done | MVP (then Later) | 1.9, 2.2f, 8.8, 1.9b | M7, M10, M17, M24 |
 | F-13 The volume map | MVP (then Next) | 1.12, 3.9 | M7, M13 |
 | F-14 A prerequisite graph without cycles | MVP (then Next) | 2.11a, 3.3 | M7, M13 |
 | F-15 Add books by search, paste or hand | MVP | 1.4, 1.4c, 1.4e, 1.22, 1.4f | M5, M9 |
@@ -107,7 +107,7 @@ milestone._
 | F-30 Eras and spine v2 | Next | 3.6, 3.6b, 3.6c | M14 |
 | F-31 Ratings, notes and DNF | MVP (3.4, 5.5; D-139), then Later (5.4) | 3.4, 5.4, 5.5 | M14, M18, M17 |
 | F-32 Adding at scale | Next | 3.10, 3.11, 3.12 | M15 |
-| F-33 Metadata backfill and covers | MVP (4.2, 4.4; D-133, D-139), then Later (4.1, 4.3) | 4.1, 4.2, 4.3, 4.3b, 4.4, 4.4b, 4.6, 4.6b | M16 |
+| F-33 Metadata backfill and covers | MVP (4.2, 4.4; D-133, D-139), then Later (4.1, 4.3) | 4.1, 4.2, 4.3, 4.3b, 4.4, 4.4b, 4.6, 4.6b, 4.2b | M16 |
 | F-34 Shelves with context | MVP (5.1, D-139), then Later (8.6) | 5.1, 8.6, 5.1b | M17, M24 |
 | F-35 Tracks page | Later | 5.2 | M18 |
 | F-36 Editions: collected in | Later | 5.6, 5.10 | M18 |
@@ -118,8 +118,8 @@ milestone._
 | F-41 Offline and the keyboard | Later | 6.4, 6.5 | M20 |
 | F-42 Prerequisite graph and events | Later | 6.3, 6.8 | M19 |
 | F-43 Choosing from the master list | Later | 6.10 | M19 |
-| F-44 Appearance | Later | 6.11, 6.14, 6.15, 6.9, 6.23, 6.24, 6.24b, 6.24c, 6.26, 6.27, 6.31, 6.32, 6.33 | M20, M21 |
-| F-45 Hardening | Later | 6.13, 6.16, 6.18, 6.22 | M21 |
+| F-44 Appearance | Later | 6.11, 6.14, 6.15, 6.9, 6.23, 6.24, 6.24b, 6.24c, 6.26, 6.27, 6.31, 6.32, 6.33, 6.35 | M20, M21 |
+| F-45 Hardening | Later | 6.13, 6.16, 6.18, 6.22, 6.34 | M21 |
 | F-46 Import from Goodreads or StoryGraph | Later | 6.6 | M21 |
 | F-47 AI review and drafting | Later | 7.1, 7.2, 7.3, 7.4, 7.5 | M22 |
 | F-48 Release digest email | Later | 7.6 | M22 |
@@ -357,8 +357,9 @@ with the task that first reads it.
 | ✅ | 0.14f → TASK-150 | The books screens that wait a second are timed and explained | S | _Owner intake, 2026-11-24; Phase 0's, listed here beside 0.14e; not a cutover gate; Check proposed_ | 0.14c |
 | ✅ | 0.15 → TASK-134, TASK-135, TASK-136 | The browser suite runs by area, with a critical set always | L | _Owner, 2026-11-20 (PR #308; amends D-80, D-141, D-161); Phase 0's, listed here beside 0.13; not a cutover gate_ | — |
 |  | 0.16 | An area run takes the shards its plan needs | S | _From TASK-136 (PR #329; D-174); Phase 0's, listed here beside 0.15; not a cutover gate; Check proposed_ | 0.15 |
-|  | 1.31 → TASK-115 | Settle the Owner checklist before the books cutover | S | _Owner, 2026-11-14 (from TASK-084, PR #255); Check proposed_ | — |
+| ✅ | 1.31 → TASK-115 | Settle the Owner checklist before the books cutover | S | _Owner, 2026-11-14 (from TASK-084, PR #255); Check proposed_ | — |
 |  | 1.26 → TASK-061 | Cut the books over from the Sheets | M | _The books cutover since 2026-11-08 (D-128)_ | 1.25, 1.14c, 1.17b, 1.29, 1.31, and every open entry 1.25 names for `Books.xlsx`, with 4.4 and 5.17 (D-132, D-133) and what D-139 and D-172 pulled ahead |
+|  | 1.26b | After the books cutover: the owner items that waited | S | _Owner, 2026-11-30, at 1.31's walk (from TASK-115); after the switch; Check proposed_ | 1.26 |
 
 # Next
 
@@ -497,6 +498,7 @@ with the task that first reads it.
 | ✅ | 4.6b → TASK-139 | Flag a book the sync created under a new author | S | _From TASK-129 (PR #326); Check proposed_ | 4.6 |
 |  | 4.1 | Metron backfill | M |  | — |
 | ✅ | 4.2 → TASK-084 | Open Library and Hardcover backfill | M | _Pulled ahead of 1.26 (D-139)_ | — |
+|  | 4.2b | A title-only search after a miss, and authors without _Jr._ | S | _Owner, 2026-11-30, at 1.31's walk (from TASK-115; D-194); not a cutover gate; Check proposed_ | 4.2 |
 | ✅ | 4.3 → TASK-085, TASK-086, TASK-087 | Covers in the UI | S |  | — |
 | ✅ | 4.3b → TASK-156 | Covers load small, behind their placeholder | S | _Owner intake, 2026-11-24; Check proposed_ | 4.3 |
 | ✅ | 4.5 → TASK-088, TASK-089 | Calibre's genres on every screen | M | _Pulled ahead of 1.26 (D-139)_ | 1.18c |
@@ -506,7 +508,7 @@ with the task that first reads it.
 
 **Goal:** The remaining book surfaces.  
 **Demo at exit:** Shelves with notes, DNF with a reason, books coming out, a page per series, author and universe pages, the *In the middle of · Completed* page, a queue of audiobooks to listen next, a book parked, then reviewed back into the plan, and what you own on paper or as an audiobook, as a filter.  
-**Features:** F-34, F-31, F-37, F-38, F-20, F-59, F-66, F-69, F-73, F-17  
+**Features:** F-34, F-31, F-37, F-38, F-20, F-59, F-66, F-69, F-73, F-17, F-12  
 **Depends on:** M7 (1.9), M8 (1.15), M9 (1.23), M10 (2.2c, 2.2d), M11 (2.3)  
 **Order:** 5.1 → 5.5 → 5.7 → 5.9 → 5.11 → 5.12 → 5.14 → 5.15 → 5.17: 5.11 builds on 5.9's series page and places 2.2c's follow control there, and 5.12 opens rows on 5.9's and 5.11's pages. 5.14 needs only 1.23 and 1.9, so it can go first. 5.15 after 5.14, because parking takes a book off the listen queue. 5.7 (by 1.25), 5.17 (by the owner, D-132), and 5.1, 5.5, 5.14 and 5.15 (by the owner, D-139) are pulled ahead of 1.26; 5.9, 5.11 and 5.12 come after it.
 
@@ -531,6 +533,7 @@ with the task that first reads it.
 | ✅ | 5.18 → TASK-130 | A Parked book stays out of the plan and the listen queue, through every undo | S | _From TASK-127 and TASK-111 (PR #304, PR #311); pulled ahead of 1.26 (D-172); Check proposed_ | 5.15 |
 |  | 5.19 | A series whose id isn't the slug of its name is reachable by hand | S | _From TASK-142 (PR #347); Check proposed_ | 5.9b |
 | ✅ | 1.17c → TASK-151, TASK-152 | Log a past read of a book already read | S | _Owner intake, 2026-11-24; Phase 1's, listed here with the book surfaces; not a cutover gate; Check proposed_ | 1.17b |
+|  | 1.9b → TASK-167 | Where you are in a book: words left on In flight | M | _Owner, 2026-11-30, at 1.31's walk (from TASK-115); Phase 1's, listed here with the book surfaces; not a cutover gate; Check proposed_ | 1.9 |
 
 ## M18: Comic surfaces — Later
 
@@ -614,6 +617,8 @@ with the task that first reads it.
 |  | 6.31 | The other sideways chip rows draw no browser scrollbar | S | _From TASK-163 (6.26, PR #359); Check proposed_ | 6.26 |
 |  | 6.32 | A glyph for every kind of consumption | M | _From TASK-152 (1.17c, PR #361); owner, at its plan gate; Check proposed_ | 1.17c |
 |  | 6.33 | Esc in _All reads_' pickers closes the picker, not the book sheet | S | _From TASK-152 (1.17c, PR #361); Check proposed_ | 1.17b |
+|  | 6.34 | The `⋯` row menu gets a 44px hit area on the phone | S | _Owner, 2026-11-30, at 1.31's walk (from TASK-115); Check proposed_ | — |
+|  | 6.35 | Progress's loading skeleton draws its chips at the loaded height | S | _Owner, 2026-11-30, at 1.31's walk (from TASK-115); Check proposed_ | — |
 |  | 6.9 | Revisit the theme | M |  | — |
 
 ## M22: AI-assisted curation — Later

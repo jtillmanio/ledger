@@ -1,15 +1,11 @@
 kind,a,b,a_author,b_author,a_tabs,b_tabs,reason,similarity,keep,decision
-book,Dragon Keeper,The Dragon Keeper,Robin Hobb,Robin Hobb,,Hardcover,hardcover,0.78,The Dragon Keeper,
-book,A New Beginning,A New Beginning,Robert Kirkman,John Flanagan,,Calibre,calibre,1,John Flanagan,separate
 book,A Short History of Nearly Everything,A Really Short History of Nearly Everything. Bill Bryson,Bill Bryson,Bill Bryson,,Calibre,calibre,0.69,A Really Short History of Nearly Everything. Bill Bryson,separate
-book,Arabian Nights (and Days),Arabian Nights and Days,Bill Willingham,Naguib Mahfouz,,Calibre,calibre,1,Naguib Mahfouz,separate
 book,Artemis Fowl,Artemis Fowl: The Time Paradox,Eoin Colfer,Eoin Colfer,,Calibre,calibre,0.45,Artemis Fowl: The Time Paradox,separate
 book,Arthur,Arthur,Stephen R. Lawhead,Giles Kristian,,Calibre,calibre,1,Giles Kristian,separate
 book,Assholes Finish First,Assholes Finish First,,Tucker Max,,Calibre,calibre,1.00,Tucker Max,merge
 book,Big Little Lies,Big Little Truths,Liane Moriarty,Liane Moriarty,,Calibre,calibre,0.52,Big Little Truths,separate
 book,Bloodline,Bloodline,Will Wight,James Rollins,,Calibre,calibre,1,James Rollins,separate
 book,Bloodline,Bloodline,Will Wight,Conn Iggulden,,Calibre,calibre,1,Conn Iggulden,separate
-book,Camelot,Camelot,Bill Willingham,Giles Kristian,,Calibre,calibre,1,Giles Kristian,separate
 book,Children of Time,Children of Memory,Adrian Tchaikovsky,Adrian Tchaikovsky,,Calibre,calibre,0.50,Children of Memory,separate
 book,Children of Time,Children of Strife,Adrian Tchaikovsky,Adrian Tchaikovsky,,Calibre,calibre,0.50,Children of Strife,separate
 book,Dead Beat,Dead Beat,Jim Butcher,Leigh Bardugo,,Calibre,calibre,1,Leigh Bardugo,separate
@@ -39,58 +35,18 @@ book,The Way of Kings,The Way of Kings Prime,Brandon Sanderson,Brandon Sanderson
 book,Theft of Swords,Age of Swords,Michael J. Sullivan,Michael J. Sullivan,,Calibre,calibre,0.5,Age of Swords,separate
 book,Unsouled,UnSouled,Will Wight,Neal Shusterman,,Calibre,calibre,1.00,Neal Shusterman,separate
 book,White Sand,White Sand (prose),Brandon Sanderson,Brandon Sanderson,,Calibre,calibre,0.65,White Sand (prose),separate
-book,World's End,World's End,Neil Gaiman,Mark Chadbourn,,Calibre,calibre,1,Mark Chadbourn,separate
-book,Arabian Nights (and Days),Fables 7 Arabian Nights and Days,Bill Willingham,Bill Willingham,,Open Library,open library,0.72,Arabian Nights (and Days),merge
-book,Artemis Fowl: The Arctic Incident,Artemis Fowl and the Arctic Incident,Eoin Colfer,Eoin Colfer,,Open Library,open library,0.91,Artemis Fowl: The Arctic Incident,merge
-book,Artemis Fowl: The Atlantis Complex,Artemis Fowl and the Atlantis Complex,Eoin Colfer,Eoin Colfer,,Open Library,open library,0.91,Artemis Fowl: The Atlantis Complex,merge
-book,Artemis Fowl: The Eternity Code,Artemis Fowl and the Eternity Code,Eoin Colfer,Eoin Colfer,,Open Library,open library,0.91,Artemis Fowl: The Eternity Code,merge
-book,Artemis Fowl: The Opal Deception,Artemis Fowl. The Opal Deception. The Graphic Novel,Eoin Colfer,Eoin Colfer,,Open Library,open library,0.7,Artemis Fowl: The Opal Deception,merge
-book,Artemis Fowl: The Time Paradox,Artemis Fowl and the Time Paradox,Eoin Colfer,Eoin Colfer,,Open Library,open library,0.91,Artemis Fowl: The Time Paradox,merge
-book,Battle for Hercules,Battle for Hercules (Deluxe Limited Edition),Jasmine Mas,Jasmine Mas,,Open Library,open library,0.47,Battle for Hercules,merge
-book,Children of Men,The Children of Men,P.D. James,P.D. James,,Open Library,open library,0.79,Children of Men,merge
-book,Daughter of Smoke & Bone,Daughter of Smoke and Bone,Laini Taylor,Laini Taylor,,Open Library,open library,0.85,Daughter of Smoke & Bone,merge
-book,Days of Blood & Starlight,Days of Blood and Starlight,Laini Taylor,Laini Taylor,,Open Library,open library,0.86,Days of Blood & Starlight,merge
-book,Dear Becky,The Boys - Dear Becky,Garth Ennis,Garth Ennis,,Open Library,open library,0.58,Dear Becky,merge
-book,Gate of the Feral Gods,The Gate of the Feral Gods,Matt Dinniman,Matt Dinniman,,Open Library,open library,1,Gate of the Feral Gods,merge
-book,"Hotel Valhalla, Guide to the Norse Worlds",For Magnus Chase: Hotel Valhalla guide to the Norse worlds,Rick Riordan,Rick Riordan,,Open Library,open library,0.71,"Hotel Valhalla, Guide to the Norse Worlds",merge
-book,Jonathan Strange & Mr Norrell,Jonathan Strange and Mr. Norrell,Susanna Clarke,Susanna Clarke,,Open Library,open library,0.88,Jonathan Strange & Mr Norrell,merge
-book,Kitchen Confidential: Adventures in the Culinary Underbelly,Kitchen Confidential- Adventures in the Culinary Underbelly by Anthony Bourdain,Anthony Bourdain,Anthony Bourdain,,Open Library,open library,0.77,Kitchen Confidential: Adventures in the Culinary Underbelly,merge
-book,Merlin,Merlín,Stephen R. Lawhead,Stephen R. Lawhead,,Open Library,open library,0.4,Merlin,merge
-book,Of Darkness and Dawn,Of Dawn and Darkness,Will Wight,Will Wight,,Open Library,open library,1,Of Darkness and Dawn,merge
-book,Of Killers and Kings,Of Kings and Killers,Will Wight,Will Wight,,Open Library,open library,1,Of Killers and Kings,merge
-book,Over the Hill with the Swords of a Thousand Men,Boys - over the Hills with the Swords of a Thousand Men,Garth Ennis,Garth Ennis,,Open Library,open library,0.83,Over the Hill with the Swords of a Thousand Men,merge
-book,Percy Jackson and the Greek Heroes,Percy Jackson and the Greek Gods / Percy Jackson and the Greek Heroes / The Demigod Diaries / Demigods & Magicians / Percy Jackson and the Singer of Apollo,Rick Riordan,Rick Riordan,,Open Library,open library,0.45,Percy Jackson and the Greek Heroes,merge
-book,Roses of May,The Roses of May,Dot Hutchison,Dot Hutchison,,Open Library,open library,0.76,Roses of May,merge
-book,The Amazing Maurice & His Educated Rodents,The Amazing Maurice and His Educated Rodents,Terry Pratchett,Terry Pratchett,,Open Library,open library,0.93,The Amazing Maurice & His Educated Rodents,merge
-book,The Bone House,The Bone House (Bright Empires #2),Stephen R. Lawhead,Stephen R. Lawhead,,Open Library,open library,0.48,The Bone House,merge
-book,The Calm Before,The Walking Dead Volume 7 The Calm Before,Robert Kirkman,Robert Kirkman,,Open Library,open library,0.42,The Calm Before,merge
-book,The Death of Dulgath,The Death of Dulgath (The Riyria Chronicles Book 3),Michael J. Sullivan,Michael J. Sullivan,,Open Library,open library,0.42,The Death of Dulgath,merge
-book,The Fatal Tree,The Fatal Tree (Bright Empires),Stephen R. Lawhead,Stephen R. Lawhead,,Open Library,open library,0.48,The Fatal Tree,merge
-book,The Golden Compass,"The Golden Compass Graphic Novel, Volume 2",Philip Pullman,Philip Pullman,,Open Library,open library,0.46,The Golden Compass,merge
-book,The Golem and the Jinni,Golem and the Jinni,Helene Wecker,Helene Wecker,,Open Library,open library,1,The Golem and the Jinni,merge
-book,The Great Hunt,The Great Hunt (The Wheel of Time Book 2),Robert Jordan,Robert Jordan,,Open Library,open library,0.43,The Great Hunt,merge
-book,The Heart of What Was Lost,The Heart of What Was Lost (Osten Ard),Tad Williams,Tad Williams,,Open Library,open library,0.76,The Heart of What Was Lost,merge
-book,The Hope of Elantris,The Hope of Elantris [Dramatized Adaptation],Brandon Sanderson,Brandon Sanderson,,Open Library,open library,0.5,The Hope of Elantris,merge
-book,The House Across the Lake,House Across the Lake,Riley Sager,Riley Sager,,Open Library,open library,1,The House Across the Lake,merge
-book,The Land of the Living and the Dead,Land of the Living and the Dead,Shauna Lawless,Shauna Lawless,,Open Library,open library,1,The Land of the Living and the Dead,merge
-book,The Mean Seasons,Fables 5 the Mean Season,Bill Willingham,Bill Willingham,,Open Library,open library,0.56,The Mean Seasons,merge
-book,The Merchant of Death,The Merchant of Death (Pendragon #1),D.J. MacHale,D.J. MacHale,,Open Library,open library,0.65,The Merchant of Death,merge
-book,The Road to Middle-Earth: How J.R.R. Tolkien Created a New Mythology,The Road to Middle-earth: How J. R. R. Tolkien created a new mythology (How J.R.R. Tolkien Created a New Mythology),Tom Shippey,Tom Shippey,,Open Library,open library,1.00,The Road to Middle-Earth: How J.R.R. Tolkien Created a New Mythology,merge
-book,The Shadow Lamp,The Shadow Lamp (Bright Empires #4),Stephen R. Lawhead,Stephen R. Lawhead,,Open Library,open library,0.48,The Shadow Lamp,merge
-book,The Shadow of What Was Lost,The Shadow of What Was Lost (The Licanius Trilogy Book 1),James Islington,James Islington,,Open Library,open library,0.55,The Shadow of What Was Lost,merge
-book,The Soldiers of Halla,The Soldiers of Halla (Pendragon #10),D.J. MacHale,D.J. MacHale,,Open Library,open library,0.63,The Soldiers of Halla,merge
-book,The Spirit Well,The spirit well - Bright Empires #3,Stephen R. Lawhead,Stephen R. Lawhead,,Open Library,open library,0.5,The Spirit Well,merge
-book,The System of the World,System of the World,Neal Stephenson,Neal Stephenson,,Open Library,open library,1,The System of the World,merge
-book,The Winds of Winter,The Winds of Winter ~ Preview Collection,George R .R. Martin,George R .R. Martin,,Open Library,open library,0.47,The Winds of Winter,merge
-book,The Witchwood Crown,The Witchwood Crown (Last King of Osten Ard Book 1),Tad Williams,Tad Williams,,Open Library,open library,0.41,The Witchwood Crown,merge
-book,The Woman in the Window,The Woman in the Window: A Novel,A.J. Finn,A.J. Finn,,Open Library,open library,0.7,The Woman in the Window,merge
-book,The Year of the Witching,Year of the Witching,Alexis Henderson,Alexis Henderson,,Open Library,open library,1,The Year of the Witching,merge
-book,We Gotta Go Now,Boys We Gotta Go Now Vol. 4,Garth Ennis,Garth Ennis,,Open Library,open library,0.56,We Gotta Go Now,merge
-book,White Sand,White Sand 1,Brandon Sanderson,Brandon Sanderson,,Open Library,open library,0.85,White Sand,merge
-book,Animal Farm,Animal Farm,Bill Willingham,George Orwell,To-Read Master List,To-Read Master List,same title,1,,separate
+book,Alice's Adventures in Wonderland and Through the Looking Glass,Alice's Adventures in Wonderland,Lewis Carroll,Lewis Carroll,,Hardcover,hardcover,0.56,Alice's Adventures in Wonderland,separate
+book,Children of Men,The Children of Men,P.D. James,P.D. James,,Hardcover,hardcover,0.79,The Children of Men,merge
+book,Dragon Keeper,The Dragon Keeper,Robin Hobb,Robin Hobb,,Hardcover,hardcover,0.78,The Dragon Keeper,merge
+book,La Belle Sauvage,La Belle Sauvage: The Book of Dust Volume One,Philip Pullman,Philip Pullman,,Hardcover,hardcover,0.40,La Belle Sauvage,merge
+book,Magician,Magician: Master,Raymond E. Feist,Raymond E. Feist,,Hardcover,hardcover,0.64,Magician: Master,separate
+book,Other Worlds Than These,Other Worlds Than These: A Talisman Novel,Stephen King,Stephen King,,Hardcover,hardcover,0.58,Other Worlds Than These,merge
+book,The Crown Tower,The Crown Tower - Free Preview,Michael J. Sullivan,Michael J. Sullivan,,Hardcover,hardcover,0.54,The Crown Tower,merge
+book,The Plant: Zenith Rising,Zenith Rising,Stephen King,Stephen King,,Hardcover,hardcover,0.58,Zenith Rising,merge
+book,The Strange Case of Dr. Jekyll and Mr. Hyde,Dr. Jekyll and Mr. Hyde,Robert Louis Stevenson,Robert Louis Stevenson,,Hardcover,hardcover,0.52,Dr. Jekyll and Mr. Hyde,merge
+book,Woolly: The True Story of the Quest to Revive History's Most Iconic Extinct Creature,Woolly: The True Story of the Quest to Revive One of History's Most Iconic Extinct Creatures,Ben Mezrich,Ben Mezrich,,Hardcover,hardcover,0.92,Woolly: The True Story of the Quest to Revive One of History's Most Iconic Extinct Creatures,merge
 book,Red Queen,Red Queen,Christina Henry,Victoria Aveyard,To-Read Master List,To-Read Master List,same title,1,,separate
 book,The Truth,The Truth,Ryan Cahill,Terry Pratchett,To-Read Master List,To-Read Master List,same title,1,,separate
-book,All Out War (Part One),All Out War (Part Two),Robert Kirkman,Robert Kirkman,To-Read Master List,To-Read Master List,similar,0.71,,separate
 book,Artemis Fowl,Artemis Fowl: The Arctic Incident,Eoin Colfer,Eoin Colfer,To-Read Master List,To-Read Master List,similar,0.42,,separate
 book,Artemis Fowl,Artemis Fowl: The Atlantis Complex,Eoin Colfer,Eoin Colfer,To-Read Master List,To-Read Master List,similar,0.41,,separate
 book,Artemis Fowl,Artemis Fowl: The Eternity Code,Eoin Colfer,Eoin Colfer,To-Read Master List,To-Read Master List,similar,0.42,,separate
@@ -161,7 +117,6 @@ book,The Fury of the Gods,The Hunger of the Gods,John Gwynne,John Gwynne,To-Read
 book,The Fury of the Gods,The Shadow of the Gods,John Gwynne,John Gwynne,To-Read Master List,To-Read Master List,similar,0.5,,separate
 book,The Gospel of Loki,The Testament of Loki,Joanne Harris,Joanne Harris,To-Read Master List,To-Read Master List,similar,0.43,,separate
 book,The Hunger of the Gods,The Shadow of the Gods,John Gwynne,John Gwynne,To-Read Master List,To-Read Master List,similar,0.46,,separate
-book,The Lightning Theif,The Lightning Thief,Rick Riordan,Rick Riordan,Riordanverse,To-Read Master List,similar,0.67,,separate
 book,The Long Cosmos,The Long Earth,Terry Pratchett,Terry Pratchett,To-Read Master List,To-Read Master List,similar,0.41,,separate
 book,The Long Cosmos,The Long Mars,Terry Pratchett,Terry Pratchett,To-Read Master List,To-Read Master List,similar,0.43,,separate
 book,The Long Cosmos,The Long War,Terry Pratchett,Terry Pratchett,To-Read Master List,To-Read Master List,similar,0.45,,separate
@@ -180,12 +135,10 @@ book,The Mongoliad: Book Three,The Mongoliad: Book Two,Neal Stephenson,Neal Step
 book,The Rosewater Insurrection,The Rosewater Redemption,Tade Thompson,Tade Thompson,To-Read Master List,To-Read Master List,similar,0.5,,separate
 book,The Son of Neptune,The Son of Sobek,Rick Riordan,Rick Riordan,To-Read Master List; Riordanverse,To-Read Master List,similar,0.48,,separate
 book,The Warrior,Warriorborn,Jim Butcher,Jim Butcher,Dresden,To-Read Master List,similar,0.41,,separate
-book,Welcome to Roshar,Welcome to Scadrial,,,Coming Out,Coming Out,similar,0.41,,separate
 book,White Sand,White Sand Vol. 1,Brandon Sanderson,Brandon Sanderson,Cosmere,Cosmere,similar,0.65,,separate
 book,White Sand,White Sand Vol. 2,Brandon Sanderson,Brandon Sanderson,Cosmere,Cosmere,similar,0.65,,separate
 book,White Sand,White Sand Vol. 3,Brandon Sanderson,Brandon Sanderson,Cosmere,Cosmere,similar,0.65,,separate
-book,Wolves of Calla,Wolves of the Calla,Stephen King,Stephen King,Stephen King,To-Read Master List,similar,0.8,,separate
-author,C.S. Lewis,Lewis Carrol,,,To-Read Master List,To-Read Master List,similar,0.44,,separate
+author,Benedict Jacka,Jeff Benedict,,,Coming Out,To-Read Master List,similar,0.53,,separate
 author,Christopher Buehlman,Christopher Paolini,,,To-Read Master List,To-Read Master List,similar,0.41,,separate
 author,Christopher Buehlman,Christopher Priest,,,To-Read Master List,To-Read Master List,similar,0.43,,separate
 author,Christopher Buehlman,Christopher Ruocchio,,,To-Read Master List,To-Read Master List; Coming Out,similar,0.4,,separate
@@ -196,7 +149,6 @@ author,Christopher Priest,Christopher Ruocchio,,,To-Read Master List,To-Read Mas
 author,Clive Barker,R.J. Barker,,,To-Read Master List,To-Read Master List,similar,0.41,,separate
 author,David Walton,David Wong,,,To-Read Master List,To-Read Master List,similar,0.41,,separate
 author,Elizabeth Kolbert,Elizabeth Kostova,,,To-Read Master List,To-Read Master List,similar,0.5,,separate
-author,Eric Cline,Ernest Cline,,,To-Read Master List,To-Read Master List,similar,0.5,,separate
 author,James Dashner,P.D. James,,,To-Read Master List,To-Read Master List,similar,0.41,,separate
 author,Jeremy Robinson,Joanna Robinson,,,To-Read Master List,To-Read Master List,similar,0.45,,separate
 author,Jim Butcher,Tim Butcher,,,To-Read Master List; Dresden; Coming Out,To-Read Master List,similar,0.6,,separate
@@ -214,14 +166,12 @@ author,Stephen Baxter,Stephen King,,,To-Read Master List,To-Read Master List; St
 author,Stephen Chbosky,Stephen Fry,,,To-Read Master List,To-Read Master List,similar,0.4,,separate
 author,Stephen Fry,Stephen King,,,To-Read Master List,To-Read Master List; Stephen King,similar,0.47,,separate
 author,William Gibson,William Golding,,,To-Read Master List,To-Read Master List,similar,0.41,,separate
+series,An Inheritance of Magic,Inheritance,,,Coming Out,To-Read Master List,similar,0.50,,separate
 series,Chronicles of Narnia,The Chronicles of Alice,,,To-Read Master List,To-Read Master List,similar,0.45,,separate
-series,Chronicles of the Black Company,The Chronicles of Alice,,,Coming Out,To-Read Master List,similar,0.49,,separate
-series,Chronicles of the Black Company,The Kane Chronicles,,,Coming Out,To-Read Master List; Riordanverse,similar,0.42,,separate
 series,Empire of the Vampire,Empire of the Wolf,,,To-Read Master List,To-Read Master List,similar,0.61,,separate
 series,Empire of the Vampire,The Drowning Empire,,,To-Read Master List,To-Read Master List,similar,0.41,,separate
 series,Empire of the Vampire,The Empire Trilogy,,,To-Read Master List,To-Read Master List,similar,0.44,,separate
 series,Empire of the Wolf,The Empire Trilogy,,,To-Read Master List,To-Read Master List,similar,0.42,,separate
-series,Fables,Fractured Fables,,,To-Read Master List,To-Read Master List,similar,0.44,,separate
 series,Farseer Trilogy,Mars Trilogy,,,To-Read Master List,To-Read Master List,similar,0.45,,separate
 series,Founders Trilogy,Mars Trilogy,,,To-Read Master List,To-Read Master List,similar,0.43,,separate
 series,Inheritance,The Inheritance Cycle,,,To-Read Master List,To-Read Master List,similar,0.55,,separate
