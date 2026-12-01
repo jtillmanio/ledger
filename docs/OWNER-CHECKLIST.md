@@ -187,7 +187,7 @@ tick them.
       books with no ISBN, *Edit metadata → Download metadata*, check what it
       found, then `npm run calibre`. About 345 Calibre books have none (fan
       fiction never does) (D-94).
-- [ ] After 1.14b merges, the real run (from TASK-034, PR #165),
+- [x] After 1.14b merges, the real run (from TASK-034, PR #165),
       in this order: `npm run extract` (calibre matches against
       `seed/books.csv`, so it needs a current one), `npm run calibre -- --dry-run`,
       `npm run calibre` (its series check asks Hardcover now
@@ -207,7 +207,13 @@ tick them.
       doesn't know and Calibre doesn't have, and `enrich:books` still looks
       them up, so decide `etl/data/book_hold.csv` after the last extract,
       below.*
-- [ ] After 1.20 merges and 1.14b's real run above, decide the books held in
+      *Settled 2026-12-01 at 1.31 (TASK-115): the owner ran it on 2026-11-30
+      and again on 2026-12-01 after fixing the workbook. `book_details.csv`
+      holds 4,204 `hardcover` rows and no `openlibrary` row, the 34
+      `hardcover_review.csv` picks are made, and every `book_review.csv` row
+      is decided (201 `separate`, 10 `merge`) → done; the sidecars are
+      committed with 1.31.*
+- [x] After 1.20 merges and 1.14b's real run above, decide the books held in
       `etl/data/book_hold.csv` (from TASK-031, PR #168).
       Each is a workbook book Hardcover doesn't know and Calibre doesn't have:
       until you write `keep` it is no book, with no status, plan or release
@@ -216,7 +222,14 @@ tick them.
       tried. For a typo, fix the title or author in `Books.xlsx` (or `merge`
       its `book_review.csv` row), then `npm run enrich:books`; for a book you
       want as it is, `keep`; then `npm run extract`.
-- [ ] After 1.18b merges, settle what Calibre's groupings showed (from TASK-032,
+      *Settled 2026-12-01 at 1.31 (TASK-115): after the run and the workbook
+      fixes, 15 of the 181 are still held (unpublished *Coming Out* titles,
+      five Dresden short stories, *White Sand* and three Stephen King titles).
+      The owner leaves all 15 undecided, so none loads, and will add any
+      wanted in the app after the switch. A book added to `Books.xlsx` before
+      the final extract is re-checked there → `docs/tasks/TASK-061-books-cutover.md`
+      § Context.*
+- [x] After 1.18b merges, settle what Calibre's groupings showed (from TASK-032,
       PR #162):
       - Decide the 181 rows in `etl/data/calibre_missing.csv`: workbook books
         Calibre doesn't have. `keep` keeps one out of Calibre; adding it to
@@ -236,13 +249,25 @@ tick them.
         - *Wars of Light and Shadow* and *War of Light and Shadow* are two
           series in Calibre, so one subseries sits under both.
         - *The Sunlit Man* has a `#subseries` but no series in Calibre.
-- [ ] After 1.18c merges, fix four stray genres in Calibre's `#genre` (from
+      *Settled 2026-12-01 at 1.31 (TASK-115): the 181 went to `book_hold.csv`
+      (the item above). The 71 rows `calibre_missing.csv` lists now are books
+      Hardcover knows and Calibre lacks; extract only rewrites that list, so
+      their decision changes nothing a load carries, and they stay the
+      owner's Calibre worklist. Of the `unresolved.csv` rows, *The Lightning
+      Theif* and *The Sun and the Stars* are gone; *White Sand* Vols. 1–3 and
+      *Horneater* are still reported and stay out of Calibre; the four Will
+      Wight books load as four (their merge rows are gone); Calibre has one
+      *Wars of Light and Shadow* series; and *The Sunlit Man* has no
+      `#subseries` → done.*
+- [x] After 1.18c merges, fix four stray genres in Calibre's `#genre` (from
       TASK-033, PR #164). Each loads as a top-level genre today:
       - `l` on *Everything Is Tuberculosis* (John Green), and `i` on *Patterns
         of Evidence: The Exodus* (Timothy P. Mahoney): one letter each.
       - `Ecomonics` on 37 books and `Scie` on one: likely `Economics` and
         `Science`.
       Correct them in Calibre, then run `npm run calibre` and `npm run extract`.
+      *Settled 2026-12-01 at 1.31 (TASK-115): no book in `calibre_books.csv`
+      has `l`, `i`, `Scie` or `Ecomonics` as a genre or tag → done.*
 - [x] Reword roadmap 1.19's **Check:** if you want it to match what was built
       (from TASK-038, PR #179). It says comics *Add* is
       "enabled in all three navs"; at the plan gate you settled that as the two
@@ -257,13 +282,16 @@ tick them.
       governs until you do (from TASK-053, PR #202).
       *after the switch:* a design-tool change to a protected file; D-123
       governs meanwhile and nothing the final load carries depends on it → 1.26b.
-- [ ] Run `npm run enrich:books` (the real run), then `npm run extract`, and
+- [x] Run `npm run enrich:books` (the real run), then `npm run extract`, and
       commit the sidecars on a branch: until then the committed
       `book_details.csv` holds 1.14b's edition-first counts in `page_count`
       (98 rows), which now load ahead of Calibre's `#pages`, and its 2,000
       `openlibrary` rows give no count (D-130). 1.14c's dry run already cached
       every answer, so the run makes few requests, if any (from TASK-057,
       PR #217).
+      *Settled 2026-12-01 at 1.31 (TASK-115): the full run rewrote
+      `book_details.csv` with 4,204 `hardcover` rows and no `openlibrary`
+      row → done; committed with 1.31.*
 
 - [x] Check what the UI verifier left on the development database (from
       TASK-059, PR #222). During its walk a scripted forced click saved
@@ -279,12 +307,15 @@ tick them.
       word. Development is disposable and is rebuilt from the extract
       (CLAUDE.md), so nothing carries the verifier's guess forward.*
 
-- [ ] Fix the stray top-level genres in Calibre (from TASK-088, PR #252):
+- [x] Fix the stray top-level genres in Calibre (from TASK-088, PR #252):
       `l`, `i`, `Scie` and `Ecomonics` are typos or fragments of a genre
       path, and since 4.5 every top-level genre a book has is a Library chip
       (`Ecomonics` shows today; `l`, `i` and `Scie` will once their books are
       listed). Correct them in Calibre, then `npm run calibre`, `npm run
       extract` and the load your usual sitting uses.
+      *Settled 2026-12-01 at 1.31 (TASK-115): fixed in Calibre; none is in
+      `calibre_books.csv` now, and the final load carries the corrected
+      genres → done.*
 - [x] Have a session fix a flaky test on a `fix/` branch (from TASK-088,
       PR #252): `test/reading-log.test.tsx` › *two reads: All reads (2)…*
       waits a fixed 25ms for the lazily loaded reads list (`openReads`), and
@@ -324,13 +355,18 @@ tick them.
       Calibre's reads (D-87) and a read the Ledger lacks would clear Calibre's.
       *Settled 2026-11-30 at 1.31 (TASK-115): a step of the switch itself,
       already noted there (from TASK-082, PR #267) → TASK-061 § Context; D-196.*
-- [ ] Decide the workbook's *Coming Out* rows in `etl/data/book_hold.csv` (46
+- [x] Decide the workbook's *Coming Out* rows in `etl/data/book_hold.csv` (46
       of them): extract's 1.20 hold keeps every one off the `books` table, and a
       held book loads no `releases` row, so `/books/releases` lists nothing after
       a load (dev, 2026-11-17: 0 `releases` rows) and `docs/cutover-parity.md`
       § `Coming Out` ("Loaded as `releases`") isn't true yet. `keep` on a row
       loads the book and its release on the next extract (from TASK-099, 5.7,
       PR #285).
+      *Settled 2026-12-01 at 1.31 (TASK-115): the full run matched most of
+      them, and the extract now writes 20 `releases` rows. The 11 *Coming
+      Out* books still held (six titles, five Dresden short stories) are
+      unpublished; the owner leaves them undecided and will add any wanted in
+      the app after the switch → done.*
 - [x] Check the **Claude PR review** workflow's token and usage. On PR #315 it
       failed twice (once rerun) after under a second with no cost
       (`result is_error:true`, `modelUsage: {}`), the way an expired
