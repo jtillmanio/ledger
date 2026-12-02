@@ -1,14 +1,14 @@
 ---
 id: TASK-171
 title: 5.24 A Library search finds every book
-status: Ready
+status: In progress
 depends_on: []
 size: S
 model: sonnet
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 6b45fcad
 ---
 
 # TASK-171 — 5.24 A Library search finds every book
@@ -62,7 +62,28 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved 2026-12-02 by the owner with the recommendations below ("in the same way" as TASK-169: on Opus, no questions).
+
+**The URL model (the Context's question).** Starting a search (the box puts a `q` where there was none) moves the filters chosen (`status`, `level`, `genre`, `owned`) into one param, `was` (their own query string, e.g. `was=status%3Dto_read%26level%3Don_deck`), so the search runs over the whole Library; `listBooks` already lists every status, Unlisted and Parked included, when `q` is set and no status is (no query change). Every chip, the level row, the genre chips and the Owned and Sort dropdowns carry `q` and `was` while a search is typed, so a chip tapped then narrows the matches. Typing on (the `q` changes) keeps `was` and the chips tapped. Clearing the search (under 3 characters, or empty) drops `q` and puts back what `was` holds (nothing, when the search started with nothing chosen) in place of the chips tapped during the search; the sort stays throughout. In the URL, so a reload and Back agree (AC-4). While a search is typed, no chip is current until one is tapped (*Everything* too: the search covers everything, and nothing was chosen).
+
+**Steps**
+1. `src/lib/library-sort.ts`: `was` in `LibraryParams` and in `libraryHref`'s fixed order (after `q`); `searchHref(current, query)`, the pure rule above (start, type on, clear); `genreChipHref` keeps `q` and `was` while a search is typed (it dropped the search before).
+2. `src/components/BookListSearch.tsx`: `go()` builds its URL with `searchHref` from the current query string.
+3. `src/app/books/list/page.tsx`: read `was`; while `q` is set every chip link carries `q` and `was` (`libraryHref`, the level row, the genre chips, `BookOwned` and `BookSort` params); *Everything* isn't current while searching. The empty state stays as drawn.
+4. `design/mockups.html` `blist` notes (the 1.22 bullet's "keeping the chips chosen" is superseded: a bullet for 5.24) and `design/mockups-index.md`'s `blist` line. No frame changes: the search frames draw the box, not the chips' state.
+
+**Files**: the four above (the three code files are in *Files likely touched*; `src/db/queries.ts` is not touched), plus `test/library-page.test.tsx` (not listed: `searchHref` and chip-link unit tests, and its chip-href pin at "keeps sort and dir on every chip", whose `q=the` now rides on the chips) and `test/e2e/book-list-search.spec.ts` (AC-1 to AC-5; its test "a chip already chosen stays in the URL…" pins the old behaviour and changes); and (revision 1) `test/e2e/shard-times.json`, the spec's w390-light time raised for its new tests (as 5.22 did; the shard balance test still passes); and (revision 2) `test/e2e/library-sort.spec.ts`, two pins of the old behaviour: typing after *To read* kept `status=to_read` in the URL (now `was=status%3Dto_read`), and a `?q=` URL with no chip drew *Everything* current (now none, as the plan says). 9 files, UI only, no schema.
+
+**Test strategy**
+- AC-1: `test/e2e/book-list-search.spec.ts`, at 390 and 1280px: a Read book and an On deck book made here; with *To read → On deck* chosen, typing the Read book's title lists it; *Read* keeps it, *To read* drops it; clearing shows *To read → On deck* chosen again with the On deck book; axe.
+- AC-2: the same spec: *Physical* and a genre chosen, a book with neither is listed by its title; clearing puts both back (the URL and `aria-current`/*Owned: Physical*). Plus `searchHref` unit tests in `test/library-page.test.tsx`.
+- AC-3: the same spec: a Parked, an Unlisted and a DNF book matching one search are each listed with their badges.
+- AC-4: the same spec: reload and Back (via a book's sheet) with a search typed show the same rows; unit: `was` survives in every chip link.
+- AC-5: the same spec: chips are links with `aria-current` on the one tapped, the empty search result drawn, screenshots at each `ui.viewports` width; ui-verifier walks it.
+
+**Risks**: the URL gains a nested query string (`was`): readable enough, and only while a search is typed. The page route's byte budget: chips carry `q`/`was` only while searching, so the default page is unchanged.
+
+**Follow-ups**: none found at plan time.
 
 ## Review log
 

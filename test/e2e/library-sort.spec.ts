@@ -153,7 +153,8 @@ test("a chip and the search box keep the sort (AC-3)", async ({ page }) => {
   await page.getByRole("searchbox", { name: "Search books" }).pressSequentially("E2E Srt", { delay: 40 });
   await expect(page).toHaveURL(/q=E2E(%20|\+)Srt/);
   await expect(page).toHaveURL(/sort=length/);
-  await expect(page).toHaveURL(/status=to_read/);
+  // The search runs over the whole Library and keeps the chip it replaced in ?was= (task 5.24).
+  await expect(page).toHaveURL(/was=status%3Dto_read/);
   await expect(titles(page)).toHaveCount(4);
   await expect(ours(page)).toHaveText(["E2E Srt Short", "E2E Srt Mid", "E2E Srt Long", "E2E Srt Aardvark"]);
 });
@@ -337,8 +338,8 @@ test("the Library draws no year chip or No year, ignores ?year=, and Finished st
     await expect(page.locator('a[href*="year="]')).toHaveCount(0);
     await expect(page.locator(".filters").getByText(/no year/i)).toHaveCount(0);
     await expect(page.getByRole("link", { name: /^20\d\d, \d+ read$/ })).toHaveCount(0);
-    // Everything is the current chip, as with no filter.
-    await expect(page.locator(".filters").getByRole("link", { name: "Everything" })).toHaveAttribute("aria-current", "true");
+    // ?year= chose nothing: with a search typed and no chip tapped, no chip is current (task 5.24), Everything neither.
+    await expect(page.locator('.filters a.chip[aria-current="true"]')).toHaveCount(0);
   } finally {
     await withSql((sql) => sql`DELETE FROM books WHERE id = ANY(${YEARS.map((b) => b.id)}::text[])`);
   }

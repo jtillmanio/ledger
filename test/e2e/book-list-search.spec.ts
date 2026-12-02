@@ -31,7 +31,26 @@ async function withSql<T>(work: (sql: TestSql) => Promise<T>): Promise<T> {
   }
 }
 
-const clean = () => withSql((sql) => sql`DELETE FROM books WHERE id = ANY(${BOOKS.map((b) => b.id)}::text[])`);
+/**
+ * Task 5.24's books, all matching `kestrel`: one in each status a search must reach (Read, DNF, Parked,
+ * Unlisted), one On deck, one owned on paper in the genre `Kestrelcore`, and one bare (neither).
+ */
+const GENRE = "Kestrelcore";
+const KESTREL = {
+  read: { id: "e2e-list-k-read", title: "E2E Kestrel Read Book", status: "read" },
+  deck: { id: "e2e-list-k-deck", title: "E2E Kestrel Deck Book", status: "to_read" },
+  owned: { id: "e2e-list-k-owned", title: "E2E Kestrel Owned Book", status: "to_read" },
+  bare: { id: "e2e-list-k-bare", title: "E2E Kestrel Bare Book", status: "to_read" },
+  dnf: { id: "e2e-list-k-dnf", title: "E2E Kestrel Stopped Book", status: "dnf" },
+  parked: { id: "e2e-list-k-parked", title: "E2E Kestrel Parked Book", status: "parked" },
+  unlisted: { id: "e2e-list-k-unlisted", title: "E2E Kestrel Unlisted Book", status: "unlisted" },
+};
+const ALL_IDS = [...BOOKS.map((b) => b.id), ...Object.values(KESTREL).map((b) => b.id)];
+
+const clean = () => withSql(async (sql) => {
+  await sql`DELETE FROM book_genres WHERE book_id = ANY(${ALL_IDS}::text[])`;
+  await sql`DELETE FROM books WHERE id = ANY(${ALL_IDS}::text[])`;
+});
 
 test.beforeAll(async () => {
   await clean();
@@ -40,6 +59,14 @@ test.beforeAll(async () => {
       await sql`INSERT INTO books (id, title) VALUES (${b.id}, ${b.title})`;
       await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${E2E_USER}, ${b.id}, 'to_read')`;
     }
+    for (const b of Object.values(KESTREL)) {
+      await sql`INSERT INTO books (id, title) VALUES (${b.id}, ${b.title})`;
+      await sql`INSERT INTO book_status (user_id, book_id, status, parked_on)
+        VALUES (${E2E_USER}, ${b.id}, ${b.status}, ${b.status === "parked" ? "2026-10-01" : null})`;
+    }
+    await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${E2E_USER}, ${KESTREL.deck.id}, 'on_deck', NULL)`;
+    await sql`INSERT INTO owned_copies (book_id, format) VALUES (${KESTREL.owned.id}, 'physical')`;
+    await sql`INSERT INTO book_genres (book_id, genre) VALUES (${KESTREL.owned.id}, ${GENRE})`;
   });
 });
 test.afterAll(clean);
@@ -108,21 +135,130 @@ test("piranesi typed quickly is one search, not six, and one Back leaves the lis
   await expect(page).toHaveURL(/\/books\/status$/);
 });
 
-test("a chip already chosen stays in the URL; a reload reads ?q= and shows the same list (AC-5)", async ({ page }) => {
+test("a chip chosen before a search moves into ?was=; a reload reads both; clearing the box puts the chip back (AC-5)", async ({ page }) => {
   await open(page, "/books/list?status=to_read");
   await box(page).pressSequentially("pir", { delay: 60 });
-  await expect(page).toHaveURL(/\/books\/list\?status=to_read&q=pir$/);
+  // Task 5.24: the search runs over the whole Library, and remembers what it replaced.
+  await expect(page).toHaveURL(/\/books\/list\?q=pir&was=status%3Dto_read$/);
   await expect(ours(page)).toHaveCount(2);
-  await expect(page.getByRole("link", { name: "To read" })).toHaveAttribute("aria-current", "true");
+  await expect(page.getByRole("link", { name: "To read" })).toHaveAttribute("aria-current", "false");
 
   await page.reload();
   await hydrated(box(page));
   await expect(box(page)).toHaveValue("pir");
   await expect(ours(page)).toHaveText(["E2E Piranesi Book", "E2E Pirouette Book"]);
-  // A chip link drops the search, and the box follows the URL.
-  await page.getByRole("link", { name: "Everything" }).click();
-  await expect(page).toHaveURL(/\/books\/list$/);
+  // Clearing the search puts To read back, and the box follows the URL.
+  await box(page).fill("");
+  await expect(page).toHaveURL(/\/books\/list\?status=to_read$/);
+  await expect(page.getByRole("link", { name: "To read" })).toHaveAttribute("aria-current", "true");
   await expect(box(page)).toHaveValue("");
+});
+
+// Task 5.24 (TASK-171): a search finds every book, whatever was chosen; a chip tapped then narrows it, and
+// clearing it puts the filters back. These set their own viewport (390 and 1280px): they run in w390-light.
+const ONCE = { tag: "@at-w390-light" };
+const row = (page: Page, title: string) => page.locator(".book-row").filter({ has: page.locator(".row-title", { hasText: title }) });
+const chip = (page: Page, name: string) => page.locator("main a.chip", { hasText: new RegExp(`^${name}$`) });
+const current = (page: Page) => page.locator('main a.chip[aria-current="true"]');
+
+for (const [width, height] of [[390, 844], [1280, 800]]) {
+  test(`at ${width}px a search with To read → On deck chosen finds a Read book; Read keeps it, To read drops it; clearing brings On deck back (AC-1, AC-5)`, ONCE, async ({ page }, info) => {
+    await page.setViewportSize({ width, height });
+    await open(page, "/books/list?status=to_read&level=on_deck");
+    await expect(row(page, KESTREL.deck.title)).toHaveCount(1);
+    await expect(row(page, KESTREL.read.title)).toHaveCount(0);
+
+    await box(page).pressSequentially("Kestrel Read", { delay: 40 });
+    await expect(page).toHaveURL(/[?&]q=Kestrel\+Read&was=status%3Dto_read%26level%3Don_deck$/);
+    await expect(row(page, KESTREL.read.title)).toHaveCount(1);
+    // Nothing is chosen until a chip is tapped.
+    await expect(current(page)).toHaveCount(0);
+    await expectNoAxeViolations(page, AXE);
+    await screenshot(page, info, `book-list-search-every-${width}`);
+
+    await chip(page, "Read").click();
+    await expect(page).toHaveURL(/\?status=read&q=Kestrel\+Read&was=/);
+    await expect(row(page, KESTREL.read.title)).toHaveCount(1);
+    await expect(chip(page, "Read")).toHaveAttribute("aria-current", "true");
+    await expect(box(page)).toHaveValue("Kestrel Read");
+
+    await chip(page, "To read").click();
+    await expect(page).toHaveURL(/\?status=to_read&q=Kestrel\+Read&was=/);
+    await expect(row(page, KESTREL.read.title)).toHaveCount(0);
+    // The empty search result is drawn (AC-5).
+    await expect(page.locator(".rows .empty")).toHaveText("Nothing matches. Try a broader filter.");
+    await expectNoAxeViolations(page, AXE);
+
+    await box(page).fill("");
+    await expect(page).toHaveURL(/\/books\/list\?status=to_read&level=on_deck$/);
+    await expect(current(page)).toHaveText(["To read", "On deck"]);
+    await expect(row(page, KESTREL.deck.title)).toHaveCount(1);
+    await expect(row(page, KESTREL.read.title)).toHaveCount(0);
+    await expectNoAxeViolations(page, AXE);
+  });
+}
+
+test("with Physical and a genre chosen, a search finds a book with neither; clearing puts both back (AC-2)", ONCE, async ({ page }) => {
+  await open(page, `/books/list?genre=${GENRE}&owned=physical`);
+  await expect(row(page, KESTREL.owned.title)).toHaveCount(1);
+  await expect(row(page, KESTREL.bare.title)).toHaveCount(0);
+
+  await box(page).pressSequentially("Kestrel Bare", { delay: 40 });
+  await expect(row(page, KESTREL.bare.title)).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Owned: Any" })).toBeVisible();
+
+  await box(page).fill("");
+  await expect(page).toHaveURL(new RegExp(`/books/list\\?genre=${GENRE}&owned=physical$`));
+  await expect(chip(page, GENRE)).toHaveAttribute("aria-current", "true");
+  await expect(page.getByRole("button", { name: "Owned: Physical" })).toBeVisible();
+  await expect(row(page, KESTREL.owned.title)).toHaveCount(1);
+  await expect(row(page, KESTREL.bare.title)).toHaveCount(0);
+});
+
+test("a search lists a Parked, an Unlisted and a DNF book, each with its badge (AC-3)", ONCE, async ({ page }) => {
+  await open(page, "/books/list?status=reading");
+  await box(page).pressSequentially("kestrel", { delay: 40 });
+  await expect(page).toHaveURL(/\?q=kestrel&was=status%3Dreading$/);
+  for (const [b, badge] of [[KESTREL.parked, /parked/i], [KESTREL.unlisted, /unlisted/i], [KESTREL.dnf, /dnf/i]] as const) {
+    await expect(row(page, b.title)).toHaveCount(1);
+    await expect(row(page, b.title).locator("button.status-toggle")).toHaveText(badge);
+  }
+  await expect(row(page, KESTREL.read.title)).toHaveCount(1);
+});
+
+test("a reload, and Back from a book's sheet, with a search typed show the same rows (AC-4)", ONCE, async ({ page }) => {
+  await open(page, "/books/list?status=to_read&level=on_deck");
+  await box(page).pressSequentially("kestrel", { delay: 40 });
+  await expect(row(page, KESTREL.read.title)).toHaveCount(1);
+  await chip(page, "Read").click();
+  await expect(page).toHaveURL(/\?status=read&q=kestrel&was=/);
+  const before = await titles(page).allTextContents();
+  expect(before).toEqual([KESTREL.read.title]);
+  const url = page.url();
+
+  await page.reload();
+  await hydrated(box(page));
+  await expect(box(page)).toHaveValue("kestrel");
+  await expect(titles(page)).toHaveText(before);
+
+  await row(page, KESTREL.read.title).locator(".row-title a").click();
+  await expect(page).not.toHaveURL(url);
+  await page.goBack();
+  await expect(page).toHaveURL(url);
+  await expect(titles(page)).toHaveText(before);
+  await expect(chip(page, "Read")).toHaveAttribute("aria-current", "true");
+});
+
+// The UX floor's screenshots (AC-5): a search typed over a chosen filter, at each ui.viewports width.
+test("screenshots at every viewport width with a search typed (AC-5)", ONCE, async ({ page }, info) => {
+  await open(page, "/books/list?status=to_read&level=on_deck");
+  await box(page).pressSequentially("kestrel", { delay: 40 });
+  await expect(row(page, KESTREL.parked.title)).toHaveCount(1);
+  for (const [width, height] of [[360, 780], [390, 844], [412, 915], [768, 1024], [1024, 768], [1280, 800]]) {
+    await page.setViewportSize({ width, height });
+    await expectNoHorizontalScroll(page);
+    await screenshot(page, info, `book-list-search-kestrel-${width}`);
+  }
 });
 
 test("the box is a named search input, and its searching state is a polite live region (AC-6)", async ({ page }) => {

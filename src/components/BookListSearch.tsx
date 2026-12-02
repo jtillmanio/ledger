@@ -2,18 +2,19 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
+import { searchHref, type LibraryParams } from "@/lib/library-sort";
 import { MIN_CHARS, PAUSE_MS } from "@/lib/use-search";
 
 /**
  * The Library's search box (task 1.22, D-84): the same 3 characters and
- * 500 ms pause as the add flows, or Enter at once. A search replaces `?q=` in
- * the URL, keeping the filters and the sort already chosen (it edits the
- * current query string, so `sort` and `dir` stay; task 2.2e), so the server still narrows the
- * list and a reload shows it; `router.replace` adds no history entry, so one
- * Back leaves the list rather than taking letters off. Under 3 characters a
- * search there was is cleared, and the whole list shows again. *Searching…* is
- * said once a search in a polite live region. `q` is the URL's: when a chip
- * link drops it, the box follows.
+ * 500 ms pause as the add flows, or Enter at once. A search searches the whole
+ * Library (task 5.24): starting one sets `?q=` and moves the filters chosen
+ * into `?was=`, a chip tapped then narrows it, and clearing it puts them back
+ * (`searchHref`); the sort stays (task 2.2e). All in the URL, so the server
+ * narrows the list and a reload shows it; `router.replace` adds no history
+ * entry, so one Back leaves the list rather than taking letters off. Under 3
+ * characters a search there was is cleared. *Searching…* is said once a search
+ * in a polite live region. `q` is the URL's: when a link drops it, the box follows.
  */
 export default function BookListSearch({ q }: { q: string }) {
   const router = useRouter();
@@ -46,11 +47,10 @@ export default function BookListSearch({ q }: { q: string }) {
     cancelPause();
     if (query === sent) return;
     setSent(query);
-    const params = new URLSearchParams(window.location.search);
-    if (query) params.set("q", query);
-    else params.delete("q");
-    const search = params.toString();
-    startTransition(() => router.replace(`/books/list${search ? `?${search}` : ""}`, { scroll: false }));
+    // The URL as it is now (a chip may have changed it since the page drew), read the way libraryHref writes it.
+    const current = Object.fromEntries(new URLSearchParams(window.location.search)) as LibraryParams;
+    const href = searchHref(current, query);
+    startTransition(() => router.replace(href, { scroll: false }));
   }
 
   function change(value: string) {
