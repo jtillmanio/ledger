@@ -536,7 +536,7 @@ with the task that first reads it.
 | ✅ | 5.21 → TASK-168 | The quarter and year you're in count only the time left | S | _Owner intake, 2026-12-01, at 1.26 (TASK-061); not a cutover gate; Check proposed_ | 2.1, 2.10b |
 | ✅ | 5.22 → TASK-169 | The plan opens on the quarter you're in | S | _Owner intake, 2026-12-01, at 1.26 (TASK-061); not a cutover gate; Check proposed_ | 2.3 |
 |  | 5.23 → TASK-170 | The plan sheet finds a book by its series or universe | S | _Owner intake, 2026-12-01, at 1.26 (TASK-061); not a cutover gate; Check proposed_ | 2.10c |
-|  | 5.24 → TASK-171 | A Library search finds every book | S | _Owner intake, 2026-12-01, at 1.26 (TASK-061); not a cutover gate; Check proposed_ | 1.22, 2.2e |
+| ✅ | 5.24 → TASK-171 | A Library search finds every book | S | _Owner intake, 2026-12-01, at 1.26 (TASK-061); not a cutover gate; Check proposed_ | 1.22, 2.2e |
 |  | 5.25 → TASK-172 | A new shelf opens, and adding to a shelf comes back to it | S | _Owner intake, 2026-12-01, at 1.26 (TASK-061); not a cutover gate; Check proposed_ | 5.1 |
 |  | 5.26 → TASK-173 | Plan a reread | M | _Owner intake, 2026-12-01, at 1.26 (TASK-061); not a cutover gate; Check proposed_ | 2.3, 1.5 |
 |  | 5.27 → TASK-174 | Say when the quarter you're in won't fit the time left | M | _Owner intake, 2026-12-02; not a cutover gate; Check proposed_ | 5.21, 2.2, 2.7 |

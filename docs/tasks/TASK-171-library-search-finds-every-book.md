@@ -1,7 +1,7 @@
 ---
 id: TASK-171
 title: 5.24 A Library search finds every book
-status: In progress
+status: Review
 depends_on: []
 size: S
 model: sonnet
@@ -29,11 +29,11 @@ Typing in the Library's search box finds any book you have, whatever filter was 
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim): (proposed; the owner agrees it by merging or edits it first) in the browser (0.11) at 390 and 1280px: on `/books/list` with *To read → On deck* chosen, typing the title of a Read book lists it; tapping *Read* then keeps it and *To read* drops it; clearing the search shows *To read → On deck* again; axe passes.
-- [ ] AC-2: Given *Physical* (owned) and a genre chip chosen, typing the title of a book that is neither owned on paper nor in that genre lists it; clearing the search puts both chips back as chosen.
-- [ ] AC-3: With a search typed, a Parked book, an Unlisted book and a DNF book whose titles match are each listed, with their badges as today.
-- [ ] AC-4: A reload or Back with a search typed shows the same rows as before it (expected: what the search replaced survives in the URL, not in component state alone).
-- [ ] AC-5: The Library meets the UX floor (`docs/04-design.md` § 10): the chips stay real links with `aria-current` on the one chosen, the empty search result is drawn, and screenshots at each `ui.viewports` width.
+- [x] AC-1 (roadmap **Check:**, verbatim): (proposed; the owner agrees it by merging or edits it first) in the browser (0.11) at 390 and 1280px: on `/books/list` with *To read → On deck* chosen, typing the title of a Read book lists it; tapping *Read* then keeps it and *To read* drops it; clearing the search shows *To read → On deck* again; axe passes.
+- [x] AC-2: Given *Physical* (owned) and a genre chip chosen, typing the title of a book that is neither owned on paper nor in that genre lists it; clearing the search puts both chips back as chosen.
+- [x] AC-3: With a search typed, a Parked book, an Unlisted book and a DNF book whose titles match are each listed, with their badges as today.
+- [x] AC-4: A reload or Back with a search typed shows the same rows as before it (expected: what the search replaced survives in the URL, not in component state alone).
+- [x] AC-5: The Library meets the UX floor (`docs/04-design.md` § 10): the chips stay real links with `aria-current` on the one chosen, the empty search result is drawn, and screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -59,6 +59,8 @@ Typing in the Library's search box finds any book you have, whatever filter was 
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- A search over the whole Library with no match still reads *Nothing matches. Try a broader filter.*, though no filter is chosen then → not tracked: accepted as is: it is the list's one empty state (1.22, D-84), unchanged by this task, drawn as AC-5 asks, and still true once a chip narrows a search; the owner can raise a search-specific line if it reads badly in use
 
 ## Plan
 
@@ -89,13 +91,20 @@ Approved 2026-12-02 by the owner with the recommendations below ("in the same wa
 
 _Filled by /implement-task. One line per round._
 
+- Touched specs R1 FAIL (seed: an On deck plan row takes no ordinal) → fixed | R2 book-list-search 12/12 | Verify R1 PASS (143 files, 2979 tests) | touched specs R3 FAIL (`library-sort.spec.ts:156` and `:342` pinned the old behaviour) → updated (revision 2) | R4 library-sort + library-owned 19/19
+- Spec R1 APPROVE (one note: the spec's header comment → fixed)
+- Audit R1 PASS on every AC (two notes accepted as labelled: `library-page.test.tsx` "without a search no link carries was" is a guard, and the six-width screenshot test is AC-5's screenshots, not proof of behaviour)
+- UI R1 PASS at six widths light and 390/1280 dark (the dev library has no DNF book; the spec's seeded DNF row covers AC-3's DNF); manual axe 0 violations; no console errors
+- CI R1 (ad48a73b) cancelled by the next push | CI R2 PASS (738ab253: every shard, check, Vercel)
+- Close-out check R1 CHANGES (the follow-up's "not tracked" reason pointed at 6.27, whose books pass is Done) → reason rewritten → R2 checked by Claude, not independently (the reviewer hit the usage limit): resolved
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 1 (plus the touched specs twice)
+- Review rounds: 1 (spec), 1 (audit), 1 (UI)
+- First-pass AC FAILs: 0 (two pins of the old behaviour in library-sort.spec, found by the local spec run)
+- Plan revisions after approval: 2 (shard-times.json; library-sort.spec.ts)
