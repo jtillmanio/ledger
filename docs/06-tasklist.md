@@ -86,17 +86,17 @@ milestone._
 | F-09 Add issues by typing them | MVP | 1.3, 1.3c, 1.19 | M4, M9 |
 | F-10 Add issues from a Metron search | MVP | 1.3b | M4 |
 | F-11 An Up next queue for comics | MVP | 1.10 | M7 |
-| F-12 In flight · Up next · Done | MVP (then Later) | 1.9, 2.2f, 8.8, 1.9b | M7, M10, M17, M24 |
+| F-12 In flight · Up next · Done | MVP (then Later) | 1.9, 2.2f, 8.8, 1.9b, 6.37 | M7, M10, M17, M21, M24 |
 | F-13 The volume map | MVP (then Next) | 1.12, 3.9 | M7, M13 |
 | F-14 A prerequisite graph without cycles | MVP (then Next) | 2.11a, 3.3 | M7, M13 |
 | F-15 Add books by search, paste or hand | MVP | 1.4, 1.4c, 1.4e, 1.22, 1.4f | M5, M9 |
 | F-16 Quick-capture inbox | MVP | 1.4b | M5 |
-| F-17 A dated reading log | MVP | 1.5, 1.16, 1.17, 1.17b, 1.17c | M5, M9, M17 |
+| F-17 A dated reading log | MVP | 1.5, 1.16, 1.17, 1.17b, 1.17c, 5.30 | M5, M9, M17 |
 | F-18 To-read levels | MVP | 1.7, 1.4d, 1.21 | M6, M5, M8 |
 | F-19 A clean, enriched book catalog | MVP | 1.13, 1.14, 1.18, 1.20, 1.14c, 1.14b, 1.18b, 1.18c, 6.19 | M8, M9, M21 |
 | F-20 Follow series, authors and universes | MVP (then Later) | 1.15, 5.11, 5.12, 5.11b | M8, M17 |
-| F-21 The pace engine | Next (then Later) | 2.0, 2.0b, 2.0c, 2.1, 2.1b, 6.12 | M10, M20 |
-| F-22 Books dashboard and the plan rail | Next | 2.2, 2.2b, 2.2k | M10 |
+| F-21 The pace engine | Next (then Later) | 2.0, 2.0b, 2.0c, 2.1, 2.1b, 6.12, 5.27 | M10, M17, M20 |
+| F-22 Books dashboard and the plan rail | Next | 2.2, 2.2b, 2.2k, 5.29 | M10, M17 |
 | F-23 Plan editing and rebalance | MVP (D-139) | 2.3, 2.7, 2.8, 2.10, 5.21, 5.22, 5.26 | M11, M17 |
 | F-24 Comics dashboard and the telescope | Next | 2.5, 2.5b, 2.4 | M12 |
 | F-25 Unlock cost, leverage and the frontier | Next | 2.6, 6.2b | M12 |
@@ -111,7 +111,7 @@ milestone._
 | F-34 Shelves with context | MVP (5.1, D-139), then Later (8.6) | 5.1, 8.6, 5.1b, 5.25 | M17, M24 |
 | F-35 Tracks page | Later | 5.2 | M18 |
 | F-36 Editions: collected in | Later | 5.6, 5.10 | M18 |
-| F-37 Coming out | Later | 5.7, 5.7b, 5.7c, 5.8 | M17, M18 |
+| F-37 Coming out | Later | 5.7, 5.7b, 5.7c, 5.8, 5.28 | M17, M18 |
 | F-38 Series pages | Later | 5.9, 5.9b, 5.9c, 5.13, 5.19, 5.20 | M17, M18 |
 | F-39 Search and the verb palette | Later | 6.1 | M19 |
 | F-40 Stats and the activity log | Later | 6.2, 6.17 | M19 |
@@ -508,7 +508,7 @@ with the task that first reads it.
 
 **Goal:** The remaining book surfaces.  
 **Demo at exit:** Shelves with notes, DNF with a reason, books coming out, a page per series, author and universe pages, the *In the middle of · Completed* page, a queue of audiobooks to listen next, a book parked, then reviewed back into the plan, and what you own on paper or as an audiobook, as a filter.  
-**Features:** F-34, F-31, F-37, F-38, F-20, F-59, F-66, F-69, F-73, F-17, F-12, F-23, F-65, F-70  
+**Features:** F-34, F-31, F-37, F-38, F-20, F-59, F-66, F-69, F-73, F-17, F-12, F-23, F-65, F-70, F-21, F-22  
 **Depends on:** M7 (1.9), M8 (1.15), M9 (1.23), M10 (2.2c, 2.2d), M11 (2.3)  
 **Order:** 5.1 → 5.5 → 5.7 → 5.9 → 5.11 → 5.12 → 5.14 → 5.15 → 5.17: 5.11 builds on 5.9's series page and places 2.2c's follow control there, and 5.12 opens rows on 5.9's and 5.11's pages. 5.14 needs only 1.23 and 1.9, so it can go first. 5.15 after 5.14, because parking takes a book off the listen queue. 5.7 (by 1.25), 5.17 (by the owner, D-132), and 5.1, 5.5, 5.14 and 5.15 (by the owner, D-139) are pulled ahead of 1.26; 5.9, 5.11 and 5.12 come after it.
 
@@ -539,6 +539,10 @@ with the task that first reads it.
 |  | 5.24 | A Library search finds every book | S | _Owner intake, 2026-12-01, at 1.26 (TASK-061); not a cutover gate; Check proposed_ | 1.22, 2.2e |
 |  | 5.25 | A new shelf opens, and adding to a shelf comes back to it | S | _Owner intake, 2026-12-01, at 1.26 (TASK-061); not a cutover gate; Check proposed_ | 5.1 |
 |  | 5.26 | Plan a reread | M | _Owner intake, 2026-12-01, at 1.26 (TASK-061); not a cutover gate; Check proposed_ | 2.3, 1.5 |
+|  | 5.27 | Say when the quarter you're in won't fit the time left | M | _Owner intake, 2026-12-02; not a cutover gate; Check proposed_ | 5.21, 2.2, 2.7 |
+|  | 5.28 | Add a book from Coming out | S | _Owner intake, 2026-12-02; not a cutover gate; Check proposed_ | 5.7, 1.4c |
+|  | 5.29 | More than one book in hand: the dashboard shows them all | S | _Owner intake, 2026-12-02; not a cutover gate; Check proposed_ | 2.2 |
+|  | 5.30 | Start a book in one tap from the Library | S | _Owner intake, 2026-12-02; not a cutover gate; Check proposed_ | 1.17b, 1.22 |
 | ✅ | 1.17c → TASK-151, TASK-152 | Log a past read of a book already read | S | _Owner intake, 2026-11-24; Phase 1's, listed here with the book surfaces; not a cutover gate; Check proposed_ | 1.17b |
 |  | 1.9b → TASK-167 | Where you are in a book: words left on In flight | M | _Owner, 2026-11-30, at 1.31's walk (from TASK-115); Phase 1's, listed here with the book surfaces; not a cutover gate; Check proposed_ | 1.9 |
 
@@ -598,7 +602,7 @@ with the task that first reads it.
 
 **Goal:** Hardening and the last pass.  
 **Demo at exit:** A malformed body answers 400; a sign-in stronger than one passcode; a Goodreads or StoryGraph import; the theme revisited once every screen exists.  
-**Features:** F-45, F-46, F-44, F-72, F-05, F-60  
+**Features:** F-45, F-46, F-44, F-72, F-05, F-60, F-12  
 **Depends on:** M19, M20  
 **Order:** 6.9 last: it is a pass over every finished screen. 6.19, 6.21 and 6.23 are pulled ahead of 1.26 (D-172). 6.24 and 6.25 follow 6.23's review (D-177, D-178); 6.25 lands before 9.0 adds a fourth medium.
 
@@ -627,6 +631,7 @@ with the task that first reads it.
 |  | 6.34 | The `⋯` row menu gets a 44px hit area on the phone | S | _Owner, 2026-11-30, at 1.31's walk (from TASK-115); Check proposed_ | — |
 |  | 6.35 | Progress's loading skeleton draws its chips at the loaded height | S | _Owner, 2026-11-30, at 1.31's walk (from TASK-115); Check proposed_ | — |
 |  | 6.36 | Top Books has no gap above its list on desktop | S | _Owner, 2026-12-01, at 1.26's walk (TASK-061); Check proposed_ | — |
+|  | 6.37 | Covers on the books Done tab | S | _Owner intake, 2026-12-02; Check proposed_ | 1.9, 4.3b |
 |  | 6.9 | Revisit the theme | M |  | — |
 
 ## M22: AI-assisted curation — Later
