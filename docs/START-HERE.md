@@ -270,7 +270,7 @@ Fill in:
 | `DATABASE_URL`   | the pooled Neon string, in quotes         |
 | `OWNER_ID`       | `justin`                                  |
 | `OWNER_NAME`     | `Justin`                                  |
-| `APP_PASSCODE`   | four or more random words — a passphrase, not a PIN (D-23; it is a Step 14 gate) |
+| `APP_PASSCODE`   | your sign-in code; four or more random words are harder to guess, but not required (D-23, D-202) |
 | `SESSION_SECRET` | generated below                           |
 
 ```powershell
@@ -1055,7 +1055,7 @@ order (Step 13).
      And `APP_PASSCODE`: the **Preview and Development** passcode, which the
      Lighthouse workflow (task 0.10) posts to `/api/login` to measure the
      signed-in pages. Vercel holds two `APP_PASSCODE` values: your real
-     passphrase, ticked for **Production** only, and a second passphrase,
+     passcode, ticked for **Production** only, and a second passcode,
      ticked for **Preview** and **Development**. Paste the second one here,
      never the production one, so nothing in Actions holds your production
      login. A change to either reaches a deployment only when it is next built:
@@ -1482,7 +1482,8 @@ frozen and kept only to compare numbers during the month.
       fresh `npm run extract` reports no undecided row in
       `etl/data/wishlist_review.csv`. Every To-Read line is a book, linked to
       one, or dropped, and the final load carries that.
-- [ ] **`APP_PASSCODE` in Vercel is four or more random words** (D-23, R2-12).
+- [ ] ~~**`APP_PASSCODE` in Vercel is four or more random words** (D-23, R2-12).~~
+      No longer a gate (D-202, 2026-12-02): the owner's own code stands.
 - [ ] **The last nightly backup is green, restore check included** (10d, D-30),
       and a downloaded `GET /api/export` opens and lists every table the app
       has (D-17).

@@ -73,8 +73,8 @@ blocked on it: 2.4, 2.6 and 2.9 assert relationships, not counts.
       list is in `seed/unresolved.csv`, reason `repeat placement dropped`.
 - [x] **Passcode (R2-12).** `POST /api/login` has no throttle. *Decided
       2026-10-02 (D-36): task 1.11 adds the one-second failure delay before
-      cutover.* A passphrase of four or more words in `APP_PASSCODE` is still a
-      Step 14 gate.
+      cutover.* A passphrase of four or more words in `APP_PASSCODE` was a
+      Step 14 gate until D-202 (2026-12-02): the owner's own code stands.
 - [x] **Books' reading position (from TASK-017, 1.9, PR #117).**
       Roadmap 1.9 asks for books In flight *with words left*, but nothing
       stores how far into a book you are, so 1.9 shows the word count. If
@@ -878,20 +878,26 @@ of gates**. The items below are the ones only you can do.
 
 ## Before Step 14
 
-- [ ] Set `APP_PASSCODE` in Vercel to four or more random words (D-23).
-- [ ] See one **Nightly backup** run go green with its *Restore check* step
+- [x] Set `APP_PASSCODE` in Vercel to four or more random words (D-23).
+      → not needed: the owner's own code stands (D-202, TASK-061, 2026-12-02).
+- [x] See one **Nightly backup** run go green with its *Restore check* step
       (START-HERE 10d, D-30; a manual run with *check only* ticked does the
       same without a new dump) and open one `/api/export` download.
-- [ ] **Ready Calibre for the two-way sync** (4.4, D-133), before 4.4 is
+      → confirmed by the owner before the final load (TASK-061, 2026-12-02).
+- [x] **Ready Calibre for the two-way sync** (4.4, D-133), before 4.4 is
       built: create two custom columns, one for the Ledger's status and one
       for what you own (proposed lookup names `#ledger_status`, text, and
       `#owned`, comma-separated like tags; 4.4's plan gate confirms the names),
       and turn on Calibre's content server for this machine only
       (Preferences → Sharing over the net), so the sync can write while the
       Calibre window is open.
-- [ ] **Register the weekly Calibre sync** once 4.4 is built, with the script
+      → done: the sync reads and writes both columns against production
+      (TASK-061, 2026-12-02).
+- [x] **Register the weekly Calibre sync** once 4.4 is built, with the script
       it ships, and run it once by hand (START-HERE Step 14, *Before the
       switch*).
+      → done: the task *Ledger Calibre sync* is registered, and the held run
+      went by hand against production (TASK-061, 2026-12-02).
 
 ## After Step 14's final load
 

@@ -1,7 +1,7 @@
 ---
 id: TASK-061
 title: 1.26 Cut the books over from the Sheets
-status: In progress
+status: Review
 depends_on: [TASK-018, TASK-020, TASK-036, TASK-051, TASK-057, TASK-058, TASK-059, TASK-060, TASK-062, TASK-063, TASK-064, TASK-065, TASK-066, TASK-067, TASK-068, TASK-069, TASK-070, TASK-071, TASK-072, TASK-074, TASK-075, TASK-076, TASK-077, TASK-081, TASK-082, TASK-083, TASK-084, TASK-088, TASK-089, TASK-090, TASK-091, TASK-092, TASK-093, TASK-094, TASK-095, TASK-096, TASK-097, TASK-098, TASK-099, TASK-100, TASK-106, TASK-107, TASK-108, TASK-109, TASK-110, TASK-111, TASK-114, TASK-115, TASK-116, TASK-126, TASK-127, TASK-128, TASK-129, TASK-130, TASK-131, TASK-132, TASK-133, TASK-134, TASK-135, TASK-136, TASK-137]
 size: S
 model: sonnet
@@ -38,16 +38,17 @@ The app becomes the record for books: production has had its last full load, it 
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim): the owner, after the switch: `npm run rebuild -- -EnvFile .env.live`
+- [x] AC-1 (roadmap **Check:**, verbatim): the owner, after the switch: `npm run rebuild -- -EnvFile .env.live`
 and `.\etl\load.ps1 seed-final -EnvFile .env.live` both refuse, naming
 `LEDGER_LIVE`; `gh variable get LEDGER_LIVE` prints `true`; 1.29's comics-only
 load still runs against production and leaves every books table's row count
 as it was; `Books.xlsx` carries its archive name and opens read-only, with the
 app's URL at the top; and the books read this year, on `/books/status` in
 production, match the frozen sheet.
-- [ ] AC-2: Before the owner starts, every entry named in 1.26's **Depends on** paragraph is ticked (☑) in `docs/05-roadmap.md`, and `py -m unittest etl.test_cutover_parity` passes on `main` (its real-file test included).
-- [ ] AC-3: Every box under START-HERE Step 14 *Before the switch* is ticked, each confirmed by the owner, before the final load runs.
-- [ ] AC-4: The commit that ticks 1.26 in `docs/05-roadmap.md` is dated the day of the switch, and `docs/STATUS.md` says the app is the record for books and `Comics.xlsx` is still the record for comics until 1.28.
+  *(The last clause was waived by the owner on 2026-12-02; see the Review log.)*
+- [x] AC-2: Before the owner starts, every entry named in 1.26's **Depends on** paragraph is ticked (☑) in `docs/05-roadmap.md`, and `py -m unittest etl.test_cutover_parity` passes on `main` (its real-file test included).
+- [x] AC-3: Every box under START-HERE Step 14 *Before the switch* is ticked, each confirmed by the owner, before the final load runs.
+- [x] AC-4: The commit that ticks 1.26 in `docs/05-roadmap.md` is dated the day of the switch, and `docs/STATUS.md` says the app is the record for books and `Comics.xlsx` is still the record for comics until 1.28.
 
 ## Out of scope
 
@@ -69,7 +70,16 @@ production, match the frozen sheet.
 
 ## Follow-ups
 
-_Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+- 6.30 was built for a visit in the same page load (PR #384); whether a hard load of `/inbox` after a session in books should draw Books too is the owner's question before 6.30 is ticked → docs/05-roadmap.md § 6.30
+- The books fixes the owner found walking production (On deck search, plan search, quarter order, shelves, the queue on the dashboard, Top Books spacing, rereads) → not tracked: already tracked in docs/05-roadmap.md § 5.21–5.26 and § 6.36 (PR #385); their task files come from `/new-task 5.21 5.22 5.23 5.24 5.25 5.26 6.36`
+- Settings and the sidebar reset the medium to Comics → not tracked: fixed in PR #384 (6.30)
+- The Calibre sync against production failed three ways: calibredb's output decoded as cp1252, Vercel Authentication's login wall, and Vercel's 4.5 MB request limit → not tracked: fixed in PRs #380, #386 and #389
+- A library past about 7,800 books outgrows the gzipped sync body → not tracked: far off; PR #389's Follow-ups names it and the 413 names the limit
+- The hydration warning naming `cz-shortcut-listen` → not tracked: the ColorZilla browser extension's attribute, not the app's
+- The books read this year on `/books/status` don't match the frozen sheet yet: the owner is entering this year's reads by hand → not tracked: the owner's choice, START-HERE Step 14 *In the app, after the load* step 9
+- `APP_PASSCODE` is still the owner's numeric code, not four or more words, which D-23 made a Step 14 gate; the owner, 2026-12-02: "I don't think I need this to be four words" → docs/review/decisions.md § D-202 (new, approved at close-out, 2026-12-02; amends D-23, with START-HERE Step 6's table, 10e's two passcodes and Step 14's box, docs/OWNER-CHECKLIST.md § Before Step 14, docs/review/LEDGER.md § R2-12 and a note on docs/05-roadmap.md § 6.13 updated to match)
+- The Owner checklist's *Before Step 14* items for the backup's restore check, Calibre's columns and the weekly sync were still unticked though done → docs/OWNER-CHECKLIST.md § Before Step 14 (ticked)
+- Development's `.env` has `LEDGER_LIVE=true`, which START-HERE Step 14 keeps `false`; `test/server-timing.test.ts` fails locally while it is → not tracked: the owner's local file, named in the final report
 
 ## Plan
 
@@ -104,7 +114,10 @@ Approved by the owner, 2026-12-01. No code changes.
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+- Preflight 2026-12-01: AC-2 PASS (every **Depends on** entry ☑; `etl.test_cutover_parity` 19 PASS on `main`). Plan step 2's START-HERE fixes merged first, in their own `docs/` PR (#376).
+- The switch, 2026-12-02 (the owner ran every command): *Before the switch* boxes confirmed (AC-3), the passcode box excepted: the owner switched with the numeric code and, asked at close-out, dropped the four-word requirement (D-202, amending D-23), so the box is no longer a gate; the backup's restore check and export confirmed by the owner at close-out; final extract and load; `LEDGER_LIVE=true`; Release; the held Calibre sync, after three sync fixes (#380, #386, #389, each merged and released first).
+- AC-1, the owner's checks, 2026-12-02: PASS for every clause but the last. `npm run rebuild -- -EnvFile .env.live` and the full load both refuse, naming `LEDGER_LIVE`; `gh variable get LEDGER_LIVE` prints `true`; the comics-only load ran against production and none of 27 books counts moved (before and after compared); `Books.xlsx` is renamed `Books (archive, to 2026-12)`, every tab protected, with the URL in row 1. **The last clause FAILED and was waived by the owner on 2026-12-02:** this year's books on `/books/status` don't match the frozen sheet, because none of this year's reads are entered yet. The owner enters them by hand and asked for 1.26 to be ticked with the clause open. It is met once they are entered (START-HERE Step 14 *In the app, after the load*, step 9, and the minimum test's first box).
+- Close-out, 2026-12-02, docs only: `npm run verify:docs` PASS, run again after the passcode edits, the last of them (10e's wording) included (vitest 415 passed, 5 skipped, 10 files, `owner-checklist` included; `etl.test_cutover_parity` 19, with 1.26 ticked). Spec R1 CHANGES (the AC-1 waiver not stated plainly; AC-3's passcode box; STATUS.md claiming the reads were on) → fixed → R2 CHANGES (D-202's approval mark, roadmap 6.13's body, Metrics) → fixed → R3 CHANGES (10e's edit untraced) → fixed → APPROVE.
 
 ## Blocked
 
@@ -112,7 +125,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2 (docs only; again after the passcode edits)
+- Review rounds: 4
+- First-pass AC FAILs: 2 (AC-1's last clause, waived by the owner; AC-3's passcode box, dropped by D-202)
+- Plan revisions after approval: 0
