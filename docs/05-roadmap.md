@@ -5842,6 +5842,96 @@ it is converted.
     read, finish date and rank are unchanged. In the browser at 390px, *Plan
     for…* is in a Read book's `⋯` in the Library.
 
+- ☐ 5.27 **Say when the quarter you're in won't fit the time left** · M.
+  Owner intake, 2026-12-02: *Warning when falling behind in plan.* Nothing
+  says so today: the dashboard's *This quarter* strip (2.2) reads *3 of 7
+  read · 615k planned · 760k a quarter* whatever the date, and 2.7's amber
+  card is for a year planned past its capacity, not for a quarter running
+  out of days. Once 5.21 counts only the time left, the numbers exist. Not a
+  cutover gate. Depends on 5.21, 2.2, 2.7.
+  - **When.** The quarter you're in has more words still to read (its books
+    not Read, Stopped or Parked) than your pace reads in its days left, as
+    5.21 counts them.
+  - **Where and how.** One amber line under the dashboard's *This quarter*
+    strip and on the plan page's quarter: what is left against what fits
+    (*172k left to read, about 98k fits by 31 Dec*), never red (rule 6), and
+    the word *behind* stays off both screens as 2.2 and 2.10b say; the owner
+    can lift that at plan time. It offers a choice, because amber clears when
+    you decide (`.claude/rules/ui.md`): *Move the rest…* opens 2.7's sheet on
+    the quarter (the books past what fits are its last-ranked, D-37), and
+    *Keep it* settles it to grey for the rest of the quarter.
+  - **Stop and ask at plan time:** where *Keep it* is kept. 2.7's
+    `plan_acceptance` is per year, so a quarter's is a new row or a new
+    column: a schema change.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: with 45 minutes, 185 words a minute and today 2026-12-01,
+    2026-Q4 holding 300,000 words to read raises the warning with 258,075
+    fitting, and holding 200,000 does not; a Read book in the quarter adds
+    nothing to what is left. In the browser (0.11) at 390 and 1280px: the
+    line is under the strip and on the plan page's Q4, resolves to
+    `--blocked` and never `--danger`, contains no *behind*; *Keep it* turns
+    it grey and a reload keeps it grey; *Move the rest…* opens the rebalance
+    sheet on 2026-Q4; axe passes.
+
+- ☐ 5.28 **Add a book from Coming out** · S. Owner intake, 2026-12-02: *Add
+  to coming out from coming out page.* `/books/releases` has no add control
+  once it lists a book, and its empty state's *Add a book* goes to
+  `/books/add` on its default destination, so a release date means choosing
+  *Coming out* again. Add books already takes a *Coming out* target (5.7,
+  `AddBooksButton`'s `target`). Not a cutover gate. Depends on 5.7, 1.4c.
+  - The page header gains *Add a book*, opening Add books as a sheet over the
+    page with *Coming out* chosen and its date field shown. The empty state's
+    *Add a book* opens the same sheet. A book added lists under its group
+    without a reload, and the toast's Undo takes it off again.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    in the browser (0.11) at 390 and 1280px: on `/books/releases` with books
+    listed, *Add a book* opens the sheet with *Coming out* pressed and the
+    release date field shown; a book added By hand with a date next month
+    lists under that month once the sheet closes, and Undo removes it; with
+    nothing listed, the empty state's *Add a book* opens the same sheet, not
+    `/books/add`; focus returns to the button; axe passes.
+
+- ☐ 5.29 **More than one book in hand: the dashboard shows them all** · S.
+  Owner intake, 2026-12-02: *Can I be reading multiple books at once?* You
+  can: status is per book, any number can be Reading or Listening, and *In
+  flight* lists every one (1.9, 1.23). The books dashboard draws only one:
+  Now is `booksInHand`'s first, the most recently started (2.2), and the
+  others appear nowhere on it. The comics hero has *Also reading* for this
+  (STYLE_GUIDE §14.1, D-40). Not a cutover gate. Depends on 2.2.
+  - With two or more in hand, Now gains *Also reading* as the comics hero
+    draws it: one row naming the others in `booksInHand`'s order, each a link
+    to its book sheet, a Listening one with its headphones glyph, and *All in
+    flight* to `/books/status?tab=inflight`. With one, no row is drawn. The
+    thumb bar's verbs still act on Now's book.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    in the browser (0.11) at 390 and 1280px: with two books Reading, started
+    1 Dec and 20 Nov, and one Listening, Now is the 1 Dec book and *Also
+    reading* names the other two, the Listening one with its glyph; a name
+    opens its sheet and Back returns to the dashboard; *All in flight* opens
+    In flight; with one book in hand no *Also reading* is drawn; axe passes.
+
+- ☐ 5.30 **Start a book in one tap from the Library** · S. Owner intake,
+  2026-12-02: *Ability to set reading very easily for library or search.* A
+  Library row's status sits behind its badge: tap it, then *Reading*, then
+  Save or Esc on *Started* (1.17b, D-131). Search (6.1) isn't built. Not a
+  cutover gate. Depends on 1.17b, 1.22.
+  - With a search typed (`?q=`), a To read or Unlisted row shows *Start
+    reading* at its end (44px on the phone, as Coming out's *Got it*), and
+    every To read and Unlisted row's `⋯` offers *Start reading* and *Start
+    listening*. One tap saves the status with today's start and no date
+    step; the toast says so and offers *Change date* (the *Started*
+    control) and Undo. That is a second way in beside D-131's, which asks
+    the date at once: a decisions row at plan time. 6.1's book results carry
+    the same verb when it lands.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    in the browser (0.11) at 390 and 1280px: on `/books/list?q=<a To read
+    book's title>`, one tap on its *Start reading* makes the badge
+    *reading*, stores today as an exact start, and lists the book under In
+    flight → Reading; Undo puts it back To read with no start; *Change date*
+    opens *Started* on *Today*; a Read row shows no button; without a
+    search, a To read row's `⋯` holds *Start reading* and *Start listening*
+    and the second lists it under Listening; axe passes.
+
 ---
 
 ## Phase 6 — Polish, in any order
@@ -5870,6 +5960,8 @@ it is converted.
   rail's switch and as *Search · Ctrl K* under the sidebar's wordmark; Ctrl K
   binds nothing yet. Turning on the `search` item makes each a link (the rail
   and the sidebar skip the item in their foot, so none is drawn twice).
+  *From 5.30 (owner intake, 2026-12-02):* a To read or Unlisted book's result
+  carries *Start reading*, 5.30's one-tap verb, as its Library row does.
 
 - ☐ 6.2 Stats and year in review — depends on 1.5 and 2.1b · L
   Five charts per product § Metrics: books/year with plan overlaid, genre mix
@@ -6436,6 +6528,24 @@ it is converted.
     in the browser (0.11) at 1024 and 1280px, light and dark: the first list
     row's top is no more than 1.5rem below the heading's bottom, as at
     834px; the controls stay in the right column and stick; axe passes.
+
+- ☐ 6.37 **Covers on the books Done tab** · S. Owner intake, 2026-12-02:
+  *Covers on Done page in status.* `/books/status?tab=done` draws its rows
+  with `StatusBookRow`, which has no cover, and `booksDone`
+  (`src/db/queries.ts`) doesn't read `cover_url`; the Library's rows draw
+  `RowCover` (4.3). Depends on 1.9, 4.3b.
+  - Each Done row, the years' and *Stopped*'s, draws `RowCover` before its
+    text as a Library row does: the small copy (D-192) once it loads, the
+    book's initials without one, the placeholder with *Show covers* off.
+    The tab can list more than a thousand books, so the covers load lazily
+    and the performance budget holds (architecture § 7). In flight and Up
+    next keep their rows; say at plan time if they should match.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: `booksDone` returns each book's `cover_url`. In the browser
+    (0.11) at 390 and 1280px, light and dark: every Done row, *Stopped*
+    included, has a 28×42 cover box before its title, holding the image
+    for a book with a cover and its initials for one without; with *Show
+    covers* off every box is the placeholder; axe passes.
 
 - ☐ 6.9 **Revisit the theme** — do this near the end, once every screen exists
   and you have lived with it on a phone for a few weeks · M
