@@ -20,7 +20,8 @@ export const dynamic = "force-dynamic";
  * accepted, the same card calm and grey with *Undo*, and the rail's overage hatched in grey (task 2.7,
  * `YearDecision`). The rail and the dashboard's strip read the same query
  * (`plan_capacity` through `planCapacity`), so their totals agree. This year by default, `?year=` for
- * the next four (the picker's five). The focus starts on this quarter, and on Q1 in a later year.
+ * the next four (the picker's five). The focus starts on this quarter, and on Q1 in a later year; this year,
+ * the quarters already over fold under *Earlier this year* below the ones ahead (task 5.22).
  *
  * The planning sheet (task 2.10b, F-65, F-68): *Plan 2027…* in the header, *Plan this quarter…* on each quarter and
  * the room row's *Suggest* open it; `PlanSheetHost` draws it beside the rail from 1024px and over the page below.
@@ -97,7 +98,7 @@ export default async function Plan({ searchParams }: { searchParams: Promise<{ y
           </div>
         </div>
       )}
-      <PlanQuarterRows key={year} quarters={capacity.quarters} rows={rows} focus={focus} room={room?.text ?? null}
+      <PlanQuarterRows key={year} quarters={capacity.quarters} rows={rows} focus={focus} current={year === thisYear} room={room?.text ?? null}
         settled={decision === "settled"} suggest={roomiest?.period ?? null} />
       </PlanSheetHost>
     </main>

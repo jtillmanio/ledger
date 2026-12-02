@@ -148,6 +148,7 @@
  "w390-light|paste-books.spec.ts": 9300,
  "w390-light|place-them.spec.ts": 24300,
  "w390-light|plan-picker.spec.ts": 25500,
+ "w390-light|plan-quarters.spec.ts": 14000,
  "w390-light|plan-rail-drag.spec.ts": 1900,
  "w390-light|plan-rail.spec.ts": 19600,
  "w390-light|plan-sheet.spec.ts": 24300,

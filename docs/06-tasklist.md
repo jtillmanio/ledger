@@ -534,7 +534,7 @@ with the task that first reads it.
 |  | 5.19 | A series whose id isn't the slug of its name is reachable by hand | S | _From TASK-142 (PR #347); Check proposed_ | 5.9b |
 |  | 5.20 | Series to read someday | M | _Owner intake, 2026-12-01, at 1.26 (TASK-061); not a cutover gate; Check proposed_ | 5.9, 1.15 |
 |  | 5.21 → TASK-168 | The quarter and year you're in count only the time left | S | _Owner intake, 2026-12-01, at 1.26 (TASK-061); not a cutover gate; Check proposed_ | 2.1, 2.10b |
-|  | 5.22 → TASK-169 | The plan opens on the quarter you're in | S | _Owner intake, 2026-12-01, at 1.26 (TASK-061); not a cutover gate; Check proposed_ | 2.3 |
+| ✅ | 5.22 → TASK-169 | The plan opens on the quarter you're in | S | _Owner intake, 2026-12-01, at 1.26 (TASK-061); not a cutover gate; Check proposed_ | 2.3 |
 |  | 5.23 → TASK-170 | The plan sheet finds a book by its series or universe | S | _Owner intake, 2026-12-01, at 1.26 (TASK-061); not a cutover gate; Check proposed_ | 2.10c |
 |  | 5.24 → TASK-171 | A Library search finds every book | S | _Owner intake, 2026-12-01, at 1.26 (TASK-061); not a cutover gate; Check proposed_ | 1.22, 2.2e |
 |  | 5.25 → TASK-172 | A new shelf opens, and adding to a shelf comes back to it | S | _Owner intake, 2026-12-01, at 1.26 (TASK-061); not a cutover gate; Check proposed_ | 5.1 |

@@ -11,7 +11,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";
 import { acceptedDay } from "../src/lib/format";
 import {
-  decisionState, dropReadout, evenQuarters, genreHue, HIT_SLACK, hitLift, kWords, labelFit, layoutColumn, layoutLane, periodName, planYear, railName, roomAhead, stackLabel,
+  decisionState, dropReadout, evenQuarters, genreHue, HIT_SLACK, hitLift, kWords, labelFit, layoutColumn, layoutLane, periodName, planYear, quarterGroups, railName, roomAhead, stackLabel,
   stackName, type RailBook,
 } from "../src/lib/plan-rail";
 import { testSql, truncateAll } from "./db";
@@ -330,6 +330,43 @@ describe("the year switch (task 2.10)", () => {
 
   it("takes this year and each of the next four", () => {
     for (const y of [2027, 2028, 2029, 2030, 2031]) expect(planYear(String(y), "2027-05-10")).toBe(y);
+  });
+});
+
+describe("the year you're in opens on the quarter you're in (task 5.22, AC-1, AC-2)", () => {
+  const four = [1, 2, 3, 4].map((quarter) => ({ quarter, period: `2026-Q${quarter}` }));
+  const nums = (qs: { quarter: number | null }[]) => qs.map((q) => q.quarter);
+
+  it("in Q4 draws Q4 alone ahead and folds Q1–Q3 away, in order", () => {
+    const { ahead, earlier } = quarterGroups(four, 4, true);
+    expect(nums(ahead)).toEqual([4]);
+    expect(nums(earlier)).toEqual([1, 2, 3]);
+  });
+
+  it("in Q2 draws Q2, Q3, Q4 and folds Q1 alone", () => {
+    const { ahead, earlier } = quarterGroups(four, 2, true);
+    expect(nums(ahead)).toEqual([2, 3, 4]);
+    expect(nums(earlier)).toEqual([1]);
+  });
+
+  it("in Q1 folds nothing away", () => {
+    const { ahead, earlier } = quarterGroups(four, 1, true);
+    expect(nums(ahead)).toEqual([1, 2, 3, 4]);
+    expect(earlier).toEqual([]);
+  });
+
+  it("draws any other year Q1–Q4, whatever the quarter you're in", () => {
+    for (const focus of [1, 2, 3, 4]) {
+      const { ahead, earlier } = quarterGroups(four, focus, false);
+      expect(nums(ahead)).toEqual([1, 2, 3, 4]);
+      expect(earlier).toEqual([]);
+    }
+  });
+
+  it("keeps Q1–Q4 order however the quarters arrive", () => {
+    const { ahead, earlier } = quarterGroups([four[3], four[1], four[0], four[2]], 3, true);
+    expect(nums(ahead)).toEqual([3, 4]);
+    expect(nums(earlier)).toEqual([1, 2]);
   });
 });
 

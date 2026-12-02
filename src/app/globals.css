@@ -1293,6 +1293,19 @@ body:has(.actionbar){--actionbar-h:68px}               /* 12 + 44 + 12 */
 .plan-error{display:flex;gap:.5rem;align-items:baseline;margin:1rem 0;color:var(--ink-2)}
 .plan-error span{color:var(--muted)}
 .plan-sum-sk{display:block;height:44px;border-radius:var(--r-lg)}
+/* Earlier this year (task 5.22): this year's quarters already over, one closed group under the ones ahead. A grey
+   disclosure, 44px at every width as a summary row is; the chevron turns down when it is open. */
+.plan-earlier{display:flex;flex-direction:column;gap:.5rem}
+.plan-earlier-btn{display:inline-flex;align-items:center;gap:.5rem;align-self:flex-start;min-height:44px;padding:0 .875rem;
+  border:0;border-radius:var(--r-lg);background:none;font:inherit;font-size:.875rem;font-weight:600;color:var(--ink-2);cursor:pointer}
+.plan-earlier-btn[aria-expanded="true"]{background:var(--sunk)}
+.plan-earlier-btn:focus-visible{outline:2px solid transparent;box-shadow:var(--focus-ring)}
+.plan-earlier-chev{width:.4375rem;height:.4375rem;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);
+  transform:rotate(-45deg);transition:transform var(--dur-2) var(--ease-out)}
+.plan-earlier-btn[aria-expanded="true"] .plan-earlier-chev{transform:rotate(45deg)}
+.plan-earlier-list{display:flex;flex-direction:column;gap:.5rem}
+.plan-earlier-list[hidden]{display:none}
+@media (hover:hover) and (pointer:fine){ .plan-earlier-btn:hover{background:var(--sunk)} }
 
 /* --- the planning sheet (task 2.10b, F-65, F-68; mockup `plan`): Plan 2027… in the header, Plan this quarter… on
    each quarter, Suggest on the room row. Below 1024px the shared .sheet; from 1024px .plan-side, a column beside

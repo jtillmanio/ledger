@@ -6,15 +6,17 @@
 import { Window } from "happy-dom";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";
 import { kWords } from "../src/lib/plan-rail";
 import { testSql, truncateAll } from "./db";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }) }));
 vi.mock("@/lib/auth", () => ({ requireUserId: async () => "test-user" }));
-// The 10th of May 2027: Q2 is this quarter.
-vi.mock("@/lib/finish-date", async (orig) => ({ ...(await orig<typeof import("../src/lib/finish-date")>()), today: () => "2027-05-10" }));
+// The 10th of May 2027: Q2 is this quarter. Task 5.22's tests move it, and put it back after each.
+const TODAY = "2027-05-10";
+const clock = vi.hoisted(() => ({ day: "2027-05-10" }));
+vi.mock("@/lib/finish-date", async (orig) => ({ ...(await orig<typeof import("../src/lib/finish-date")>()), today: () => clock.day }));
 
 const USER = "test-user";
 const sql = testSql();
@@ -94,15 +96,17 @@ describe("the open quarter and the summary rows (AC-3)", () => {
   it("draws each of the other three as one summary button, collapsed, with its total, book count and room", async () => {
     const { doc } = await page();
     const sums = [...doc.querySelectorAll("button.plan-sum")];
-    expect(sums.map((s) => s.getAttribute("data-period"))).toEqual(["2027-Q1", "2027-Q3", "2027-Q4"]);
+    // The quarters ahead first, then Q1 inside *Earlier this year* (task 5.22).
+    expect(sums.map((s) => s.getAttribute("data-period"))).toEqual(["2027-Q3", "2027-Q4", "2027-Q1"]);
+    const sumOf = (p: string) => sums.find((s) => s.getAttribute("data-period") === p)!;
     for (const s of sums) expect(s.getAttribute("aria-expanded")).toBe("false");
     const { quarters } = await q.planCapacity(USER, 2027);
-    const q1 = sums[0];
+    const q1 = sumOf("2027-Q1");
     expect(q1.textContent).toContain("Q1 2027");
     expect(q1.textContent).toContain(kWords(350_000));
     expect(q1.textContent).toContain("2 books");
     expect(q1.textContent).toContain(`${kWords(quarters[0].capacity - 350_000)} room`);
-    expect(sums[2].textContent).toContain("0 books");
+    expect(sumOf("2027-Q4").textContent).toContain("0 books");
     // The open quarter's heading says its words against its capacity.
     expect(doc.querySelector(".plan-open h2")?.textContent).toContain(`${kWords(quarters[1].plannedWords)} of ${kWords(quarters[1].capacity)}`);
     // Move is on the open quarter's rows only.
@@ -132,6 +136,66 @@ describe("the open quarter and the summary rows (AC-3)", () => {
     const later = (await page({ year: "2028" })).doc;
     expect(later.querySelector(".plan-open")?.getAttribute("data-period")).toBe("2028-Q1");
     expect(later.querySelectorAll("button.plan-sum")).toHaveLength(3);
+  });
+});
+
+describe("the year you're in opens on the quarter you're in (task 5.22)", () => {
+  beforeEach(() => seed([]));
+  afterEach(() => { clock.day = TODAY; });
+
+  /** The quarters in the order the page draws them: those ahead, then those inside *Earlier this year*. */
+  function drawn(doc: Awaited<ReturnType<typeof page>>["doc"]) {
+    const all = [...doc.querySelectorAll(".plan-quarters [data-period]")];
+    return {
+      ahead: all.filter((el) => el.closest(".plan-earlier") === null).map((el) => el.getAttribute("data-period")),
+      earlier: all.filter((el) => el.closest(".plan-earlier") !== null).map((el) => el.getAttribute("data-period")),
+    };
+  }
+
+  it("on 2026-12-01 draws Q4 first and Q1–Q3, in order, behind a closed Earlier this year; 2027 draws Q1–Q4 (AC-1)", async () => {
+    clock.day = "2026-12-01";
+    const { doc } = await page();
+    expect(drawn(doc)).toEqual({ ahead: ["2026-Q4"], earlier: ["2026-Q1", "2026-Q2", "2026-Q3"] });
+    expect(doc.querySelector(".plan-open")?.getAttribute("data-period")).toBe("2026-Q4");
+    const button = doc.querySelectorAll(".plan-earlier > button");
+    expect(button).toHaveLength(1);
+    expect(button[0].getAttribute("type")).toBe("button");
+    expect(button[0].textContent).toBe("Earlier this year");
+    expect(button[0].getAttribute("aria-expanded")).toBe("false");
+    // The button names the panel it opens, and the panel is hidden until it does.
+    const panel = doc.getElementById(button[0].getAttribute("aria-controls") ?? "");
+    expect(panel?.closest(".plan-earlier")).not.toBeNull();
+    expect(panel?.hasAttribute("hidden")).toBe(true);
+    expect([...panel!.querySelectorAll("[data-period]")].map((el) => el.getAttribute("data-period"))).toEqual(["2026-Q1", "2026-Q2", "2026-Q3"]);
+
+    const next = (await page({ year: "2027" })).doc;
+    expect(drawn(next)).toEqual({ ahead: ["2027-Q1", "2027-Q2", "2027-Q3", "2027-Q4"], earlier: [] });
+    expect(next.querySelector(".plan-earlier")).toBeNull();
+  });
+
+  it("in Q2 draws Q2, Q3, Q4 and Earlier this year holds Q1 alone (AC-2)", async () => {
+    const { doc } = await page();
+    expect(drawn(doc)).toEqual({ ahead: ["2027-Q2", "2027-Q3", "2027-Q4"], earlier: ["2027-Q1"] });
+  });
+
+  it("in Q1 draws no Earlier this year (AC-2)", async () => {
+    clock.day = "2027-02-10";
+    const { doc } = await page();
+    expect(drawn(doc)).toEqual({ ahead: ["2027-Q1", "2027-Q2", "2027-Q3", "2027-Q4"], earlier: [] });
+    expect(doc.querySelector(".plan-earlier")).toBeNull();
+    expect(doc.body.textContent).not.toContain("Earlier this year");
+  });
+
+  it("a quarter inside the group is still a quarter row, with Plan this quarter…, and the one you're in is open (AC-3)", async () => {
+    clock.day = "2026-12-01";
+    const { doc } = await page();
+    for (const n of [1, 2, 3]) {
+      const row = doc.querySelector(`.plan-earlier button.plan-sum[data-period="2026-Q${n}"]`)?.closest(".plan-sum-row");
+      expect(row?.querySelector("button.plan-sum")?.getAttribute("aria-expanded")).toBe("false");
+      expect(row?.querySelector("button.plan-this")?.getAttribute("data-plan-target")).toBe(`2026-Q${n}`);
+    }
+    expect(doc.querySelectorAll(".plan-open")).toHaveLength(1);
+    expect(doc.querySelector(".plan-earlier .plan-open")).toBeNull();
   });
 });
 

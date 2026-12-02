@@ -5764,7 +5764,7 @@ it is converted.
     2026-11-15 and planned in 2026-Q4 takes nothing from that room, and a
     to-read one of 100,000 words leaves 158,075.
 
-- ☐ 5.22 **The plan opens on the quarter you're in** · S. Owner intake,
+- ☑ 5.22 **The plan opens on the quarter you're in** · S. Owner intake,
   2026-12-01, at the books cutover (TASK-061): *Reorder quarters based on
   current date.* `/books/plan` draws this year's quarters Q1 to Q4, so in
   December three finished quarters come before the one you're planning. Not

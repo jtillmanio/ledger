@@ -184,6 +184,20 @@ export function roomAhead(quarters: QuarterRoom[], year: number, today: string):
   return { words, quarters: nums, text: `${kWords(words)} of room ${where}` };
 }
 
+/**
+ * The plan page's quarter rows in reading order (task 5.22): in the year you're in (`current`), the quarter
+ * you're in (`focus`, 1–4) and the later ones are `ahead`, and the ones already over are `earlier`, which the
+ * page folds under *Earlier this year*; both keep Q1–Q4 order. Any other year is all `ahead`, as before.
+ */
+export function quarterGroups<T extends { quarter: number | null }>(quarters: T[], focus: number, current: boolean): { ahead: T[]; earlier: T[] } {
+  if (!current) return { ahead: quarters, earlier: [] };
+  const sorted = [...quarters].sort((a, b) => (a.quarter ?? 0) - (b.quarter ?? 0));
+  return {
+    ahead: sorted.filter((q) => (q.quarter ?? 0) >= focus),
+    earlier: sorted.filter((q) => (q.quarter ?? 0) < focus),
+  };
+}
+
 /** The year the page shows: `?year=` when it is this year or one of the next four, else this year. */
 export function planYear(raw: string | string[] | undefined, today: string): number {
   const thisYear = Number(today.slice(0, 4));
