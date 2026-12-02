@@ -1,9 +1,10 @@
 // @area: books
 // Task 1.22: the master list searches as you type, in a real browser, at every
 // width, light and dark (AC-1's list half, AC-5, AC-6). Three characters and a
-// pause replace ?q= with no history entry per keystroke, keeping a chip already
-// chosen; two characters ask nothing, and going back under three after a search
-// shows the whole list again; a reload reads ?q= on the server. The books are
+// pause replace ?q= with no history entry per keystroke, and since task 5.24 a
+// search runs over the whole Library, setting a chip already chosen aside in
+// ?was= until the box is cleared; two characters ask nothing, and going back
+// under three after a search shows the list again; a reload reads ?q= on the server. The books are
 // made here, under an E2E title the rest of the suite doesn't use, and removed
 // after the last test.
 import { expect, test, type Page, type Request } from "@playwright/test";
