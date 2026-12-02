@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { UndoProvider } from "../src/components/Undo";
 import {
-  genreChipHref, libraryHref, ownedChipText, ownedChoices, parseSort, reverseName, sortChipName, sortChoices,
+  genreChipHref, libraryHref, ownedChipText, ownedChoices, parseSort, parseWas, reverseName, searchHref, sortChipName, sortChoices,
 } from "../src/lib/library-sort";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }) }));
@@ -44,6 +44,70 @@ async function render(search: Record<string, string>) {
 const hrefs = (doc: Document) => [...doc.querySelectorAll<HTMLAnchorElement>("a")]
   .map((a) => a.getAttribute("href") ?? "").filter((h) => h.startsWith("/books/list"));
 
+// Task 5.24 (TASK-171): a search runs over the whole Library. Starting one moves the chosen filters into `was`,
+// a chip tapped then narrows it, and clearing it puts them back. The browser half is book-list-search.spec.ts.
+describe("a Library search finds every book (task 5.24)", () => {
+  const url = (href: string) => Object.fromEntries(new URL(href, "http://x").searchParams);
+
+  it("starting a search moves the chosen filters into was and keeps the order (AC-1, AC-2)", () => {
+    const href = searchHref({ status: "to_read", level: "on_deck", sort: "length", dir: "asc" }, "kings");
+    expect(url(href)).toEqual({ q: "kings", was: "status=to_read&level=on_deck", sort: "length", dir: "asc" });
+    // Owned and a genre go the same way (AC-2).
+    expect(url(searchHref({ genre: "Fantasy", owned: "physical" }, "kings"))).toEqual({ q: "kings", was: "genre=Fantasy&owned=physical" });
+    // Nothing chosen, nothing to remember.
+    expect(searchHref({}, "kings")).toBe("/books/list?q=kings");
+  });
+
+  it("typing on keeps was and the chips tapped since (AC-1)", () => {
+    const now = { status: "read", q: "kin", was: "status=to_read&level=on_deck" };
+    expect(url(searchHref(now, "kings"))).toEqual({ status: "read", q: "kings", was: "status=to_read&level=on_deck" });
+  });
+
+  it("clearing puts back what was held in place of the chips tapped since, and keeps the order (AC-1, AC-2)", () => {
+    expect(searchHref({ status: "read", q: "kings", was: "status=to_read&level=on_deck", sort: "title" }, ""))
+      .toBe("/books/list?status=to_read&level=on_deck&sort=title");
+    expect(searchHref({ q: "kings", was: "genre=Fantasy&owned=physical" }, "")).toBe("/books/list?genre=Fantasy&owned=physical");
+    // A search started with nothing chosen: clearing drops the chips tapped since, too.
+    expect(searchHref({ status: "read", q: "kings" }, "")).toBe("/books/list");
+  });
+
+  it("was holds only the four filters, whatever a hand-edited link put in it", () => {
+    expect(parseWas("status=read&q=x&sort=title&evil=1&genre=Sci-Fi")).toEqual({ status: "read", genre: "Sci-Fi" });
+    expect(parseWas(undefined)).toEqual({});
+  });
+
+  it("a search typed with To read → On deck lists every status: listBooks gets the search and no filter (AC-1, AC-3)", async () => {
+    const { doc } = await render({ q: "kings", was: "status=to_read&level=on_deck" });
+    expect(queries.listBooks).toHaveBeenLastCalledWith("test-user", expect.objectContaining({
+      q: "kings", status: undefined, level: undefined, genre: undefined, owned: undefined,
+    }));
+    // No chip is current until one is tapped: Everything neither.
+    expect([...doc.querySelectorAll('a.chip[aria-current="true"]')].map((a) => a.textContent)).toEqual([]);
+  });
+
+  it("every chip, the levels and the genres carry the search and was, so a tap narrows it (AC-1, AC-4)", async () => {
+    const was = "status=to_read&level=on_deck";
+    const { doc } = await render({ status: "to_read", q: "kings", was });
+    const chips = [...doc.querySelectorAll<HTMLAnchorElement>("a.chip")].map((a) => a.getAttribute("href")!)
+      .filter((h) => h.startsWith("/books/list"));
+    // Everything, Reading, To read, Read, Unlisted, Parked, the five levels and three genres.
+    expect(chips).toHaveLength(14);
+    for (const href of chips) expect(url(href), href).toMatchObject({ q: "kings", was });
+    expect(chips).toContain(`/books/list?status=read&q=kings&was=${encodeURIComponent(was)}`);
+    expect(genreChipHref({ status: "read", q: "kings", was }, "Fantasy")).toBe(`/books/list?status=read&genre=Fantasy&q=kings&was=${encodeURIComponent(was)}`);
+    // The Owned dropdown's choices, drawn in the browser, carry them too.
+    expect(url(ownedChoices({ status: "to_read", q: "kings", was })[1].href)).toEqual({ status: "to_read", owned: "physical", q: "kings", was });
+    // The chip tapped is the current one.
+    expect([...doc.querySelectorAll('a.chip[aria-current="true"]')].map((a) => a.textContent)).toEqual(["To read", "All"]);
+  });
+
+  it("without a search no link carries was, even a stale one in the URL", async () => {
+    const { doc } = await render({ status: "read", was: "status=to_read" });
+    expect(hrefs(doc).filter((h) => h.includes("was="))).toEqual([]);
+    expect(genreChipHref({ status: "read", was: "status=to_read" }, "Fantasy")).toBe("/books/list?status=read&genre=Fantasy");
+  });
+});
+
 describe("the Library page (AC-3, AC-4)", () => {
   it("is headed Library", async () => {
     const { doc } = await render({});
@@ -70,8 +134,9 @@ describe("the Library page (AC-3, AC-4)", () => {
       expect(p.get("sort"), href).toBe("length");
       expect(p.get("dir"), href).toBe("asc");
     }
-    // The filters a chip sets are still its own: the To read level chips keep to_read.
-    expect(chips).toContain("/books/list?status=to_read&level=quarter&sort=length&dir=asc");
+    // The filters a chip sets are still its own: the To read level chips keep to_read, and the search rides
+    // along (task 5.24: a chip tapped while searching narrows the matches).
+    expect(chips).toContain("/books/list?status=to_read&level=quarter&q=the&sort=length&dir=asc");
   });
 
   it("adds no sort or dir to a link while the order is the default", async () => {

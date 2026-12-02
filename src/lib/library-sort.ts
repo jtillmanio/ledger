@@ -60,9 +60,42 @@ export function reverseName(sort: Sort, dir: Dir): string {
 
 export type LibraryParams = {
   /** `owned` is the *Owned* filter (task 5.17, D-132): `physical`, `audio`, `ebook` or `none`. */
-  status?: string; level?: string; genre?: string; owned?: string; q?: string; series?: string;
+  status?: string; level?: string; genre?: string; owned?: string; q?: string;
+  /** The filters a search replaced (task 5.24), as their own query string; clearing the search puts them back. */
+  was?: string;
+  series?: string;
   sort?: Sort; dir?: Dir;
 };
+
+/** The filters a search replaces and clearing it puts back (task 5.24): the order and the search itself stay. */
+const FILTERS = ["status", "level", "genre", "owned"] as const;
+type Filters = Pick<LibraryParams, (typeof FILTERS)[number]>;
+
+/** `was` back into the filters it holds: only the four it can hold, whatever else a hand-edited link put in it. */
+export function parseWas(was: string | undefined): Filters {
+  return pick(Object.fromEntries(new URLSearchParams(was ?? "")));
+}
+
+/**
+ * Where the Library's search box goes (task 5.24): a search runs over the whole Library, whatever was chosen.
+ * Starting one (a query where the URL had none) moves the chosen filters into `was` and drops them, so every
+ * status is searched; a chip tapped then narrows the matches. Typing on keeps `was` and those chips. Clearing
+ * it (an empty query) drops the search and puts back the filters `was` holds, in place of the chips tapped
+ * since. The order stays throughout. In the URL, so a reload and Back show the same list.
+ */
+export function searchHref(current: LibraryParams, query: string): string {
+  const { sort, dir, series } = current;
+  // A search started with nothing chosen left no `was`: clearing it drops the chips tapped since, too.
+  if (!query) return libraryHref({ ...(current.q ? parseWas(current.was) : pick(current)), series, sort, dir });
+  if (current.q) return libraryHref({ ...current, q: query });
+  const chosen = new URLSearchParams(Object.entries(pick(current)) as [string, string][]).toString();
+  return libraryHref({ q: query, was: chosen || undefined, series, sort, dir });
+}
+
+/** The filters set in `params`, and only those. */
+function pick(params: LibraryParams): Filters {
+  return Object.fromEntries(FILTERS.flatMap((k) => (params[k] ? [[k, params[k]!]] : []))) as Filters;
+}
 
 /**
  * A link into the Library: only what is set, in one fixed order, with the
@@ -72,7 +105,7 @@ export type LibraryParams = {
  */
 export function libraryHref(params: LibraryParams): string {
   const qs = new URLSearchParams();
-  for (const k of ["status", "level", "genre", "owned", "q", "series"] as const) {
+  for (const k of ["status", "level", "genre", "owned", "q", "was", "series"] as const) {
     if (params[k]) qs.set(k, params[k]);
   }
   const { sort, dir } = parseSort(params.sort, params.dir);
@@ -86,12 +119,13 @@ export function libraryHref(params: LibraryParams): string {
  * A genre chip's link (task 4.5b, D-124): the genre on top of the status and
  * the To read level already chosen, so *To read · On deck* then *Fantasy*
  * lists Fantasy's On deck books instead of the whole Library. The sort and
- * the *Owned* filter (task 5.17) ride along as on every chip; the search,
- * which a genre chip has always replaced, still goes.
+ * the *Owned* filter (task 5.17) ride along as on every chip, and so does a
+ * search with what it replaced (task 5.24): a genre tapped while searching
+ * narrows the matches. (Before 5.24 a genre chip dropped the search.)
  */
-export function genreChipHref(current: Pick<LibraryParams, "status" | "level" | "owned" | "sort" | "dir">, genre: string): string {
-  const { status, level, owned, sort, dir } = current;
-  return libraryHref({ status, level, genre, owned, sort, dir });
+export function genreChipHref(current: Pick<LibraryParams, "status" | "level" | "owned" | "q" | "was" | "sort" | "dir">, genre: string): string {
+  const { status, level, owned, q, was, sort, dir } = current;
+  return libraryHref({ status, level, genre, owned, q, was: q ? was : undefined, sort, dir });
 }
 
 /** One line in a dropdown chip's list (task 6.24, MR-D20): a link into the Library, and whether it is the choice made. */

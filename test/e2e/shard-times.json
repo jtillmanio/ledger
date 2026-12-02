@@ -124,7 +124,7 @@
  "w390-light|audiobooks.spec.ts": 7800,
  "w390-light|author-universe.spec.ts": 11300,
  "w390-light|book-detail.spec.ts": 34100,
- "w390-light|book-list-search.spec.ts": 11500,
+ "w390-light|book-list-search.spec.ts": 32000,
  "w390-light|book-search.spec.ts": 20100,
  "w390-light|books-dashboard.spec.ts": 55100,
  "w390-light|calibre-page.spec.ts": 20700,

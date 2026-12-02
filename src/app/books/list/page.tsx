@@ -18,7 +18,7 @@ import { genreChipHref, libraryHref, parseSort } from "@/lib/library-sort";
 export const dynamic = "force-dynamic";
 
 type Search = {
-  status?: string; genre?: string; q?: string; level?: string; owned?: string;
+  status?: string; genre?: string; q?: string; was?: string; level?: string; owned?: string;
   sort?: string; dir?: string;
 };
 
@@ -31,11 +31,14 @@ export default async function Books({ searchParams }: { searchParams: Promise<Se
   // No `year`: a year's reading is on Top books, so an old ?year= link opens the whole list (task 3.4b, D-122).
   // No `series` either: an old ?series=all (the foot's *Show all*, gone in task 5.9) opens the list as it is.
   const {
-    status, genre, q, level: levelParam, owned: ownedParam, sort: sortParam, dir: dirParam,
+    status, genre, q, was, level: levelParam, owned: ownedParam, sort: sortParam, dir: dirParam,
   } = await searchParams;
   const userId = await requireUserId();
   // The order is the URL's (task 2.2e): every link below carries it, so a chip never drops it.
+  // While a search is typed (task 5.24) every link carries it too, with the filters it replaced (`was`), so a
+  // chip tapped then narrows the matches and clearing the search can put them back (`searchHref`).
   const order = parseSort(sortParam, dirParam);
+  const keep = { ...order, ...(q && { q, was }) };
 
   // The level narrows To read only; with any other status it is ignored, as the chips are not drawn.
   const level = status === "to_read" ? TO_READ_LEVELS.find((l) => l === levelParam) : undefined;
@@ -71,17 +74,18 @@ export default async function Books({ searchParams }: { searchParams: Promise<Se
 
       {/* A query-string chip is not prefetched: Next 16.4 fetches each one on
           load, and a tap re-renders this same route. The status chips keep the
-          Owned filter (task 5.17); Everything clears it with the rest. */}
+          Owned filter (task 5.17); Everything clears it with the rest. While a search is typed, no chip is
+          current until one is tapped (task 5.24): the search runs over everything, and nothing was chosen. */}
       <div className="filters">
-        <Link prefetch={false} href={libraryHref({ ...order })} className="chip" aria-current={!status && !genre && !owned}>Everything</Link>
+        <Link prefetch={false} href={libraryHref({ ...keep })} className="chip" aria-current={!q && !status && !genre && !owned}>Everything</Link>
         {/* Every read in progress, Listening included (task 1.23, owner 2026-10-31): no chip of its own. */}
-        <Link prefetch={false} href={libraryHref({ status: "reading", owned, ...order })} className="chip" aria-current={status === "reading"}>Reading</Link>
-        <Link prefetch={false} href={libraryHref({ status: "to_read", owned, ...order })} className="chip" aria-current={status === "to_read"}>To read</Link>
-        <Link prefetch={false} href={libraryHref({ status: "read", owned, ...order })} className="chip" aria-current={status === "read"}>Read</Link>
+        <Link prefetch={false} href={libraryHref({ status: "reading", owned, ...keep })} className="chip" aria-current={status === "reading"}>Reading</Link>
+        <Link prefetch={false} href={libraryHref({ status: "to_read", owned, ...keep })} className="chip" aria-current={status === "to_read"}>To read</Link>
+        <Link prefetch={false} href={libraryHref({ status: "read", owned, ...keep })} className="chip" aria-current={status === "read"}>Read</Link>
         {/* The books you have but haven't put on your list (task 1.21, D-83): only
             this chip and a search show them. None, no chip. */}
         {unlisted > 0 && (
-          <Link prefetch={false} href={libraryHref({ status: "unlisted", owned, ...order })} className="chip" aria-current={status === "unlisted"}
+          <Link prefetch={false} href={libraryHref({ status: "unlisted", owned, ...keep })} className="chip" aria-current={status === "unlisted"}
                 aria-label={`Unlisted, ${unlisted} ${unlisted === 1 ? "book" : "books"}`}>
             Unlisted <span className="n">{unlisted}</span>
           </Link>
@@ -89,7 +93,7 @@ export default async function Books({ searchParams }: { searchParams: Promise<Se
         {/* The books put away on purpose (task 5.15, D-105), as Unlisted's: only this chip, a search and the
             owned filters list them. None, no chip; ?status=parked then draws the empty state. */}
         {parked > 0 && (
-          <Link prefetch={false} href={libraryHref({ status: "parked", owned, ...order })} className="chip" aria-current={status === "parked"}
+          <Link prefetch={false} href={libraryHref({ status: "parked", owned, ...keep })} className="chip" aria-current={status === "parked"}
                 aria-label={`Parked, ${parked} ${parked === 1 ? "book" : "books"}`}>
             Parked <span className="n">{parked}</span>
           </Link>
@@ -107,7 +111,7 @@ export default async function Books({ searchParams }: { searchParams: Promise<Se
       {status === "to_read" && (
         <div className="filters" role="group" aria-label="To read level">
           {LEVELS.map(([l, name]) => (
-            <Link key={name} prefetch={false} href={libraryHref({ status: "to_read", level: l, owned, ...order })}
+            <Link key={name} prefetch={false} href={libraryHref({ status: "to_read", level: l, owned, ...keep })}
                   className="chip" aria-current={level === l}>{name}</Link>
           ))}
         </div>
@@ -119,8 +123,8 @@ export default async function Books({ searchParams }: { searchParams: Promise<Se
           the way back from an owned filter. Physical, Audiobook and Ebook list Unlisted books, Not owned doesn't
           (D-152). Both are in the URL with the filters, so a reload keeps them. */}
       <div className="filters" role="group" aria-label="More filters">
-        <BookOwned params={{ status, level, genre, owned, q, ...order }} />
-        <BookSort params={{ status, level, genre, owned, q }} {...order} />
+        <BookOwned params={{ status, level, genre, owned, ...keep }} />
+        <BookSort params={{ status, level, genre, owned, ...(q && { q, was }) }} {...order} />
       </div>
 
       {/* The top-level genres of the books listed (task 4.5, D-98): Calibre's,
@@ -133,7 +137,7 @@ export default async function Books({ searchParams }: { searchParams: Promise<Se
       {genres.length > 0 && (
         <GenreRow>
           {genres.map(({ genre: g }) => (
-            <Link key={g} prefetch={false} href={genreChipHref({ status, level, owned, ...order }, g)} className="chip"
+            <Link key={g} prefetch={false} href={genreChipHref({ status, level, owned, ...keep }, g)} className="chip"
                   aria-current={genre?.toLowerCase() === g.toLowerCase() || undefined}>{g}</Link>
           ))}
         </GenreRow>

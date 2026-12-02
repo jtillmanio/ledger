@@ -5792,7 +5792,7 @@ it is converted.
     in that universe; a title and an author still match as before; a Read
     book is still not listed.
 
-- ☐ 5.24 **A Library search finds every book** · S. Owner intake, 2026-12-01,
+- ☑ 5.24 **A Library search finds every book** · S. Owner intake, 2026-12-01,
   at the books cutover (TASK-061): *Right now it only searches On deck. I
   should be able to find every book from this screen.* `/books/list` keeps the
   status, To read level, genre and owned filters on `?q=`, so with *To read →
