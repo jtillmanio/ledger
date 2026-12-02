@@ -1,6 +1,6 @@
 # Status
 
-**Last regenerated:** 2026-11-25
+**Last regenerated:** 2026-12-02
 
 This is a rollup of `docs/05-roadmap.md`, not a second source of truth. Every
 count here comes from counting ☑ vs ☐ entries in that file, and the milestones
@@ -9,37 +9,29 @@ wins (D-1): recount and fix this page, don't argue from it.
 
 ## Where we are
 
-**112 of 213 roadmap entries done (53%).** The books cutover (1.26,
-TASK-061, which the owner runs) waits on one open entry, 1.31 (TASK-115,
-Ready), and on the owner's boxes in START-HERE Step 14. The nine entries the
-owner pulled ahead on 2026-11-23 (D-172) are all built. The owner's
-2026-11-24 intake added eleven entries, none of them a gate (D-184 to D-186).
-`LEDGER_LIVE` is `false` (the repo variable and `.env.live`), so production
-is still disposable: `npm run rebuild` can reload it.
+**129 of 236 roadmap entries done (55%).** **The books cutover is done**
+(1.26, TASK-061, 2026-12-02): **the app is the record for books.**
+Production had its last full load, `LEDGER_LIVE` is `true` (the repo
+variable and `.env.live`), so `npm run rebuild` and the full `load` refuse
+against it and Release migrates it, and `Books.xlsx` is archived read-only
+with the app's URL at the top. **`Comics.xlsx` is still the record for
+comics** until 1.28, the comics cutover: 1.29's comics-only load
+(`npm run load:comics`) keeps production's comics in step with it, and the
+owner ran it against production on the switch day, leaving every books
+table's row count as it was. The Calibre sync (4.4) points at production,
+and the switch made its run with the reads held. Once `CALIBRE_SYNC_READS`
+is `true` (*In the app, after the load*, step 1), it carries read dates both
+ways: from here, Calibre's changes reach the app only through it.
 
-**The cutover is split, books first (D-128, D-129).** 1.26 is the **books**
-cutover: the last full load, `LEDGER_LIVE=true`, and `Books.xlsx` archived.
-`Comics.xlsx` stays the comics record after it, and 1.29's comics-only load
-(done) keeps production's comics in step with it until 1.28, the **comics**
-cutover. Since 2026-11-10 nearly all the books work comes before 1.26
-(D-139), and it is built: the year and quarter budget (2.2b, 2.3), editing
-and planning the year (2.7, 2.8, 2.10, 2.10b), top books and ranking (3.4,
-3.4b, 3.4c), the two-way Calibre sync (4.4), the Hardcover backfill and
-Calibre's genres (4.2, 4.5, 4.5b), shelves (5.1, 5.1b), books coming out
-(5.7), DNF with a reason (5.5), the listen queue (5.14), Parked (5.15) and
-what you own (5.17, 5.17b).
+**The month of running both** (D-18, START-HERE Step 14 *The month after*)
+follows the switch and is not an entry's box. The owner is rebuilding in the
+app what the final load starts empty (START-HERE Step 14 *In the app, after
+the load*: the plan, shelves, owned copies, the listen queue, Parked and DNF,
+follows), and entering this year's reads by hand, so the year's books on
+`/books/status` match the frozen sheet once that is done.
 
-The books cutover (1.26) waits for (`docs/cutover-parity.md` § What each
-cutover waits for; 1.26's **Depends on**):
-
-- **1.31**, the Owner checklist settled (TASK-115);
-- **every box in START-HERE Step 14 *Before the switch***, ticked by the
-  owner. Since 2026-11-25 that includes a rehearsal (D-186): *The switch*
-  run against development, then Step 14's *In the app, after the load*,
-  which rebuilds what the final load starts empty (the plan, shelves, owned
-  copies, the listen queue, Parked and DNF statuses, the inbox) and holds the
-  minimum test of the books screens.
-
+**The cutover was split, books first (D-128, D-129).** Since 2026-11-10
+nearly all the books work came before 1.26 (D-139, D-172), and it is built.
 The comics cutover (1.28) waits for 3.1 → 3.2 → 3.3 and 5.6 → 5.10, none of
 which has a task file yet.
 
@@ -59,19 +51,19 @@ tasklist's *Build order* is (D-129, D-139).
 | M6 The real navigation | 8 / 8 | Done |
 | M7 Phase 1 complete | 5 / 5 | Done |
 | M8 Books load clean | 9 / 9 | Done |
-| M9 Captured from cutover on | 18 / 23 | 1.31 (TASK-115), then 1.26 (TASK-061). Phase 0's 0.14e (TASK-138), 0.14f and 0.16 are listed here and are not gates |
-| M10 Capacity: is the year overcommitted? | 15 / 17 | 2.1b, after the books cutover; 2.0c (2026-11-24 intake); no task files |
-| M11 Editing the plan | 5 / 6 | 2.10c (2026-11-24 intake), no task file |
+| M9 Captured from cutover on | 23 / 25 | The books cutover (1.26) done 2026-12-02. Open: 1.26b, the owner items that waited for the switch; 0.16, Phase 0's, not a gate |
+| M10 Capacity: is the year overcommitted? | 16 / 17 | 2.1b, no task file |
+| M11 Editing the plan | 6 / 6 | Done |
 | M12 The comics dashboard and the telescope | 1 / 7 | Not started† |
 | M13 Editing the catalog | 0 / 7 | Not started; ends in 1.28, the comics cutover |
 | M14 The run detail and the detail sheets | 5 / 10 | 3.5c, 3.5d, 3.6 → 3.6b → 3.6c |
 | M15 Adding at scale | 0 / 3 | Not started |
-| M16 Enrichment and covers | 7 / 11 | 4.6b (TASK-139); 4.1; 4.3b and 4.4c (2026-11-24 intake) |
-| M17 Book surfaces | 12 / 17 | 5.9b (TASK-141, TASK-142 left); 1.17c, 5.7b, 5.9c and 5.11b (2026-11-24 intake) |
+| M16 Enrichment and covers | 10 / 12 | 4.1, 4.2b; no task files |
+| M17 Book surfaces | 17 / 27 | 1.9b (TASK-167, Draft); 5.7c, 5.19, 5.20; 5.21–5.26 (the switch walk, 2026-12-01); no other task files |
 | M18 Comic surfaces | 0 / 7 | Not started; 5.6 → 5.10 are pulled ahead of 1.28 |
 | M19 Find and look back | 0 / 6 | Not started |
 | M20 Devices and input | 0 / 6 | Not started |
-| M21 Hardening and the last pass | 3 / 14 | 6.24 (TASK-144–146 left), 6.25 (TASK-147–149); 6.26 and 6.27 (2026-11-24 intake); the rest not started |
+| M21 Hardening and the last pass | 6 / 24 | 6.27 (TASK-166, Ready, its last part); 6.30 (built in PR #384, not ticked: its Check's hard load of a screen under no medium is the owner's question); 6.36 (the switch walk); the rest not started |
 | M22 AI-assisted curation | 0 / 8 | Not started |
 | M23–M24 Watchlist | 0 / 10 | Not started |
 | M25 Music | 0 / 8 | Not started |
@@ -84,13 +76,13 @@ absorbed into 2.4 and 2.6).
 
 | Phase | Done / total | Status |
 |---|---|---|
-| 0 — Foundation | 19 / 22 | Open: 0.14e, 0.14f, 0.16; none a gate |
-| 1 — Daily use | 44 / 48 | Open: 1.31, then 1.26 (books cutover); 1.17c; 1.28 (comics cutover) later |
-| 2 — The pace engine | 21 / 30 | Open: 2.0c, 2.1b, 2.10c; the comics dashboard and telescope (2.4, 2.5, 2.5b, 2.6, 2.9, 2.12) |
+| 0 — Foundation | 21 / 22 | Open: 0.16, not a gate |
+| 1 — Daily use | 47 / 50 | 1.26 (books cutover) done 2026-12-02. Open: 1.26b; 1.9b; 1.28 (comics cutover) later |
+| 2 — The pace engine | 23 / 30 | Open: 2.1b; the comics dashboard and telescope (2.4, 2.5, 2.5b, 2.6, 2.9, 2.12) |
 | 3 — Editing | 5 / 19 | 3.4, 3.4b, 3.4c, 3.5, 3.5b done; 3.1–3.3 before 1.28 |
-| 4 — Enrichment | 7 / 11 | Open: 4.1, 4.3b, 4.4c, 4.6b |
-| 5 — Remaining surfaces | 12 / 23 | Open for books: 5.7b, 5.9b, 5.9c, 5.11b; 5.6 and 5.10 before 1.28 |
-| 6 — Polish | 4 / 27 | 6.19, 6.21, 6.23 done; 6.24, 6.25 in progress |
+| 4 — Enrichment | 10 / 12 | Open: 4.1, 4.2b |
+| 5 — Remaining surfaces | 16 / 32 | Open for books: 5.7c, 5.19–5.26; for comics: 5.2, 5.4, 5.6, 5.8, 5.10, 5.13, 5.16 (5.6 and 5.10 before 1.28) |
+| 6 — Polish | 7 / 38 | Open: 6.27's last part (TASK-166); 6.30 (built, not ticked); 6.24b, 6.24c, 6.29, 6.31–6.36; the rest not started |
 | 7 — AI-assisted curation | 0 / 8 | Not started |
 | 8 — Watchlist (film/TV) | 0 / 10 | Not started |
 | 9 — Music | 0 / 8 | Not started |
@@ -101,38 +93,29 @@ is not counted.
 
 ## What's next
 
-**To the books cutover:** 1.31 (TASK-115, Ready). Then 1.26 (TASK-061): the
-owner rehearses Step 14 on development (D-186), then runs it on production;
-Claude confirms every **Depends on** entry is ticked and `py -m unittest
-etl.test_cutover_parity` passes on `main` first.
+**The month after the books cutover** (START-HERE Step 14 *The month
+after*): the owner finishes *In the app, after the load* and the minimum
+test of the books screens in production, and does 1.26b's four owner items.
+A merge reaches the live app only through Release, which now migrates the
+live database (`LEDGER_LIVE` is `true`).
 
-**Ready, and not a gate:** 0.14e (TASK-138), 4.6b (TASK-139), 5.9b's last
-two parts (TASK-141, TASK-142), 6.24's last three (TASK-144, TASK-145,
-TASK-146) and 6.25 (TASK-147 → TASK-148 → TASK-149).
+**Ready:** 6.27's last part (TASK-166). **Draft:** 1.9b (TASK-167).
 
-**The 2026-11-24 intake, no task files yet:** the suggestions' series order
-and a search on the plan sheet (2.10c), a pace change reaching the plan
-without a reload (2.0c), covers that load small behind their placeholder
-(4.3b), the books screens timed against development (0.14f), Coming out's
-*Remove* and Calibre's arrival (5.7b), `#listened_date` and two-way read dates
-(4.4c, D-184), the Series list on what you've started (5.9c), a Universes list
-(5.11b), a past read logged on a read book (1.17c), the Library's genre row
-scrolling smoothly (6.26), and a plainer-words pass (6.27). Automatic shelves
-(L-13) and star ratings (L-6) wait in *Later*.
+**From the switch walk (2026-12-01), no task files yet:** 5.21–5.26 and
+6.36 (`docs/06-tasklist.md` M17 and M21), the books fixes the owner found
+walking production.
 
-**After 1.26, books first (D-129):** 2.1b, 3.5c, the intake above, and Phase
-6. **Then comics:** M12, M13 with 5.6 → 5.10 pulled ahead and 1.28 at its end,
-then 3.6 → 3.6b → 3.6c (M14) and M15.
+**Books first (D-129):** 2.1b, 3.5c, the walk's entries above, 5.7c, 5.19,
+5.20, 4.1, 4.2b and Phase 6. **Then comics:** M12, M13 with 5.6 → 5.10
+pulled ahead and 1.28 at its end, then 3.6 → 3.6b → 3.6c (M14) and M15.
 
-Questions the intake leaves for its plan gates:
+Questions left for plan gates:
 
-- **4.4c**: where the sync reads the value Calibre held at the end of the
-  last run (the run log, or a new record, which asks first).
-- **1.17c**: how `reread_of` chains a read logged before others.
-- **4.3b**: what makes the small image (the CDN's resize, Next's optimizer and
-  its cost, or a stored thumbnail).
-- **5.11b**: the Universes tab on the Series page rather than a nav item.
 - **2.1b**: `sessions` (a new table), when it is converted.
+- **6.30**: whether a hard load of a screen under no medium (`/inbox`
+  opened fresh after a session in books) draws the last medium from its
+  cookie. PR #384 draws it after a visit in the same page load only, since
+  the cookie arrives after paint and moved the layout (CLS).
 
 START-HERE Step 14 is the books cutover, and Step 14b the comics cutover.
 
@@ -167,14 +150,16 @@ bring the built screens and the navigation in line with it (D-177, D-178).
   4.4), `etl/volumes.py`, `etl/fandom_titles.py`, `etl/check_sidecars.py`,
   `etl/check_role_outliers.py`, `etl/rebuild.ps1`/`.sh`, `etl/load.ps1`/`.sh`,
   the comics-only `etl/load-comics.ps1`/`.sh` (1.29), and `etl/views.sql`
-- `src/db/schema.ts` (45 tables, migrations through `0035_drop_open_library`),
+- `src/db/schema.ts` (46 tables, migrations through `0036_calibre_sync_reads`),
   `src/db/queries.ts`, `src/db/writes.ts`, `src/db/calibre-sync.ts`,
   `src/db/backfill.ts`
 - Pages: `/comics`, `/comics/runs`, `/comics/status`, `/comics/[runId]`,
-  `/comics/[runId]/add`; `/books`, `/books/list`, `/books/status`,
+  `/comics/[runId]/add`, `/comics/[runId]/issue/[issueId]` (and the issue
+  sheet over the run); `/books`, `/books/list`, `/books/status`,
   `/books/add`, `/books/plan`, `/books/top`, `/books/releases`,
   `/books/shelves`, `/books/shelves/[id]`, `/books/series`,
-  `/books/series/[id]`, `/books/authors/[id]`, `/books/universes/[id]`;
+  `/books/series/[id]`, `/books/authors/[id]`, `/books/universes`,
+  `/books/universes/[id]`;
   `/book/[id]` (and the book sheet over any list); `/progress`, `/parked`,
   `/inbox`, `/settings`, `/settings/calibre`, `/watch` (the shell and an empty
   slate), `/login`; `/` is a route handler that redirects to the last medium
@@ -182,9 +167,10 @@ bring the built screens and the navigation in line with it (D-177, D-178).
 - Route handlers: `/api/progress/{issue,range,book}` and
   `/api/progress/book/{note,rank,read}`, `/api/runs/[runId]/issues`,
   `/api/metron/search`, `/api/books`, `/api/books/{bulk,search,owned,backfill}`,
-  `/api/plan`, `/api/plan/{rebalance,suggestions}`, `/api/queue`,
+  `/api/plan`, `/api/plan/{rebalance,search,suggestions}`, `/api/queue`,
   `/api/listen-queue`, `/api/parked/review`, `/api/shelves`,
-  `/api/shelves/[id]`, `/api/follows`, `/api/calibre/sync`, `/api/settings`,
+  `/api/shelves/[id]`, `/api/follows`, `/api/releases`,
+  `/api/calibre/{sync,decide}`, `/api/settings`,
   `/api/inbox`, `/api/export`, `/api/login`, `/api/health`
 - `.github/workflows/`: CI, nightly backup to Cloudflare R2 (D-66), Release,
   Lighthouse on previews (D-158, D-170), Neon preview-branch cleanup, the

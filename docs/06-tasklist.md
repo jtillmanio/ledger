@@ -358,7 +358,7 @@ with the task that first reads it.
 | ✅ | 0.15 → TASK-134, TASK-135, TASK-136 | The browser suite runs by area, with a critical set always | L | _Owner, 2026-11-20 (PR #308; amends D-80, D-141, D-161); Phase 0's, listed here beside 0.13; not a cutover gate_ | — |
 |  | 0.16 | An area run takes the shards its plan needs | S | _From TASK-136 (PR #329; D-174); Phase 0's, listed here beside 0.15; not a cutover gate; Check proposed_ | 0.15 |
 | ✅ | 1.31 → TASK-115 | Settle the Owner checklist before the books cutover | S | _Owner, 2026-11-14 (from TASK-084, PR #255); Check proposed_ | — |
-|  | 1.26 → TASK-061 | Cut the books over from the Sheets | M | _The books cutover since 2026-11-08 (D-128)_ | 1.25, 1.14c, 1.17b, 1.29, 1.31, and every open entry 1.25 names for `Books.xlsx`, with 4.4 and 5.17 (D-132, D-133) and what D-139 and D-172 pulled ahead |
+| ✅ | 1.26 → TASK-061 | Cut the books over from the Sheets | M | _The books cutover since 2026-11-08 (D-128)_ | 1.25, 1.14c, 1.17b, 1.29, 1.31, and every open entry 1.25 names for `Books.xlsx`, with 4.4 and 5.17 (D-132, D-133) and what D-139 and D-172 pulled ahead |
 |  | 1.26b | After the books cutover: the owner items that waited | S | _Owner, 2026-11-30, at 1.31's walk (from TASK-115); after the switch; Check proposed_ | 1.26 |
 
 # Next

@@ -1976,7 +1976,7 @@ you*, *Actions from follow-ups* and *Approvals from follow-ups* in
 answered there; and `etl/data/book_details.csv` on `main` holds no
 `openlibrary` row (the full `enrich:books` run has replaced them).
 
-### ☐ 1.26 Cut the books over from the Sheets · M
+### ☑ 1.26 Cut the books over from the Sheets · M
 From the owner, 2026-10-28 (D-95). START-HERE Step 14 as an entry, so the
 switch has a box and a Check like any other work: a fresh export and extract,
 the last load of production, `LEDGER_LIVE=true` in `.env.live` and in the
@@ -5937,7 +5937,10 @@ it is converted.
 
 - ☐ 6.13 **Better sign-in than one passcode** (D-23) · M. Until then the app
   is protected by `APP_PASSCODE` set to four or more random words (a START-HERE
-  Step 14 gate, R2-12). Replace it with username + password (hashed, e.g.
+  Step 14 gate, R2-12). *From TASK-061 (1.26, task/1.26-books-cutover):* no
+  longer a gate: the owner's own numeric code stands (D-202, 2026-12-02), so
+  until this entry the login is a short code behind 1.11's one-second delay.
+  Replace it with username + password (hashed, e.g.
   argon2/bcrypt) or another method chosen when the task starts — decide the
   method with the owner first. Keep what R2-11 fixed (a bad or stale session
   redirects to `/login`; route handlers answer 401), keep 1.11's one-second
@@ -6347,6 +6350,13 @@ it is converted.
   and the sidebar opens Comics. Draw the medium the tab row draws, with none
   current in the well or the media list, and comics only before any medium is
   known, without a flash at hydration (the cookie streams in).
+  *From TASK-061 (1.26, task/1.26-books-cutover), open question:* PR #384
+  built this for a visit in the same page load (`ShellFrame`'s `visited`):
+  from `/books`, the rail's *Inbox* draws Books. A hard load of `/inbox`
+  still draws comics, because the medium cookie streams in after paint and
+  swapping the rail then moved the layout (CLS on `/book/[id]`). Does the
+  Check's "after visiting `/books`" include a fresh load, and so the cookie
+  read before paint? Answer before this entry is ticked.
   - **Check:** (proposed; the owner agrees it by merging or edits it first) in
     the browser (0.11) at 834, 1024 and 1280px: after visiting `/books`,
     `/inbox` shows Books' screens in the rail, the switch reads *Books, switch
