@@ -1,14 +1,14 @@
 ---
 id: TASK-174
 title: 5.27 Say when the quarter you're in won't fit the time left
-status: Ready
+status: In progress
 depends_on: [TASK-168]
 size: M
 model: opus
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 44e1ac00
 ---
 
 # TASK-174 — 5.27 Say when the quarter you're in won't fit the time left
@@ -67,7 +67,34 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved by the owner with the recommendations below (2026-12-02: "approve plan with recommendations", "don't ask any questions"). The three preflight calls, each the recommendation the owner pre-approved:
+
+- **Stacked on 5.21.** TASK-168 is Done on its branch, PR #395 unmerged; this branch starts from `task/5.21-capacity-counts-time-left` and its PR targets `main`, carrying 5.21's commits until #395 merges, then rebased `--onto origin/main`.
+- **Where *Keep it* lives (the task's "stop and ask"):** a new table `quarter_keep (period text primary key, CHECK period ~ '^\d{4}-Q[1-4]$', kept_at timestamptz not null default now())`, no `user_id` (D-91), in `CATALOG_TABLES` (hard rule 7), an additive migration (no down file). Keyed by period, so a keep only matters while today is in that quarter: AC-3 for free. No figure is stored: the line is grey for the rest of the quarter whatever is added (the entry's "settles it to grey for the rest of the quarter"). D-204.
+- **Size:** schema and UI together, over 8 files; kept whole (`splitPolicy` would split), because AC-1 spans `npm test` and the browser and the ACs are the owner's to divide. `autonomy: attended` already.
+
+**Steps**
+
+1. Schema: `quarterKeep` in `src/db/schema.ts`, `npm run db:generate`, `quarter_keep` in `src/db/export-tables.ts`.
+2. `etl/views.sql`: `quarter_pace_on(p_today date)`, one row per user for the quarter `p_today` is in (from `plan_capacity_on(p_today)` and `plan_book_words`): `period`, `left_words` (its counted books not read; an unknown count 0), `fits_words` (capacity − read words, what the days left hold), `warn` (left > fits), `kept` (a `quarter_keep` row for the period).
+3. `src/db/queries.ts`: `quarterPace(userId, day = today())`. `src/db/writes.ts`: `keepQuarter(period)`, `undoKeepQuarter(period)`; `moveOverage` takes a quarter (`2026-Q4`) as well as a year: that quarter's books past its rule, to read, into the next quarter's end in their order (`next`) or On deck.
+4. `src/app/api/plan/rebalance/route.ts`: GET `?period=` answers the quarter's pace, overage and the next quarter's count; POST `{ action: next | on_deck | keep, period }`; DELETE `{ undo: { kind: "keep", period } }`.
+5. `src/components/RebalanceSheet.tsx`: a quarter mode (`RebalanceButton period`), three peers: *Move the rest into Q1 2027*, *Move it to On deck*, *Keep it*.
+6. `src/components/QuarterPaceLine.tsx` (new, client): `.decide` amber with `?` and *172k left to read, about 98k fits by 31 Dec.*, *Move the rest…* and *Keep it*; kept, `.decide.settled` grey with `✓`, *Kept for the rest of Q4* and *Undo*. Under the strip in `src/app/books/page.tsx`; on the current quarter in `src/components/PlanQuarterRows.tsx` (read in `src/app/books/plan/page.tsx`). `QuarterStrip`'s *Xk a quarter* becomes *Xk this quarter* (TASK-168's follow-up).
+7. Tests (below), `design/mockups.html` `bdash` and `plan` frames with the line, `design/mockups-index.md`, D-204.
+
+**Files:** `src/db/schema.ts`, `drizzle/0037_*.sql` + meta, `src/db/export-tables.ts`, `etl/views.sql`, `src/db/queries.ts`, `src/db/writes.ts`, `src/app/api/plan/rebalance/route.ts`, `src/components/RebalanceSheet.tsx`, `src/components/QuarterPaceLine.tsx` (new), `src/components/QuarterStrip.tsx`, `src/components/PlanQuarterRows.tsx`, `src/app/books/page.tsx`, `src/app/books/plan/page.tsx`, `src/app/globals.css` (if the line needs a rule), `test/quarter-pace.test.ts` (new), `test/e2e/quarter-pace.spec.ts` (new), `test/e2e/books-dashboard.spec.ts` (the strip's label), `design/mockups.html`, `design/mockups-index.md`, `docs/review/decisions.md`.
+
+- *Revision 1 (Verify R1):* `test/query-budget.test.ts` and `docs/02-architecture.md` § Performance budget, `/books` 14 → 15 and `/books/plan` 5 → 6 (the pace's one row, in the same wave; the budget's own rule); `test/comics-load.test.ts` (`quarter_keep` is a books table); `test/e2e/shard-times.json` (the new spec priced from its local runs, so the 8-shard plan stays balanced); `src/lib/plan-rail.ts` (`paceText`, `quarterLastDay`); `test/e2e/settings.spec.ts` (the strip's *this quarter*).
+
+**Test strategy**
+
+- AC-1 (data): `test/quarter-pace.test.ts` › 300k warns with 258,075 fitting, 200k doesn't, a Read book adds nothing to what is left (today 2026-12-01).
+- AC-1 (browser), AC-2, AC-4, AC-5: `test/e2e/quarter-pace.spec.ts`, every project (390 and 1280 included, light and dark): the line under the strip and on the plan page's quarter, `--blocked`, never `--danger`, no *behind*, both figures as `quarter_pace_on` derives them, *Keep it* grey and grey after a reload, *Move the rest…* opens the sheet on the quarter, axe; another quarter draws none; 44px buttons on the phone; screenshots.
+- AC-3: `test/quarter-pace.test.ts` › kept in 2026-Q4, on 2027-01-01 there is no 2026-Q4 line and 2027-Q1's is amber.
+- The quarter move and the keep's undo: `test/quarter-pace.test.ts`.
+
+**Risks:** the browser spec runs at the real date, so its fixture is a book far past any quarter (5M words) in the quarter you're in; the line's copy and the sheet's quarter mode are new design, drawn in the mockup in this PR.
 
 ## Review log
 

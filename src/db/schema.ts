@@ -514,6 +514,18 @@ export const planAcceptance = pgTable("plan_acceptance", {
   acceptedTotal: bigint("accepted_total", { mode: "number" }).notNull(),
 });
 
+// *Keep it* on the quarter you're in (task 5.27, D-204): its warning, more
+// words left to read than its days hold (quarter_pace_on, etl/views.sql), is
+// settled to grey. Keyed by the quarter, so it matters only while today is in
+// it; no figure is kept, so the line stays grey for the rest of the quarter.
+// No user_id (D-91). Its undo deletes the row.
+export const quarterKeep = pgTable("quarter_keep", {
+  period: text("period").primaryKey(),
+  keptAt: timestamp("kept_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  isQuarter: check("quarter_keep_period_check", sql`${t.period} ~ '^[0-9]{4}-Q[1-4]$'`),
+}));
+
 // The comics Up next queue (task 1.10, data model 2.16): one ordered list per
 // user, no dates. The order is authored, so it is stored, contiguous from 1;
 // a queued run's state is derived (run_queue_state) and never written here.

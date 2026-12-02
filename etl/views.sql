@@ -688,6 +688,31 @@ $$;
 CREATE OR REPLACE VIEW plan_overage AS
 SELECT * FROM plan_overage_on((now() AT TIME ZONE 'America/New_York')::date);
 
+-- Whether the quarter you're in will fit the time left (task 5.27, D-204), on
+-- the day p_today: one row per reader whose year counts a book
+-- (plan_capacity_on's rows), for the quarter p_today is in. left_words is what
+-- its counted books still to read hold (to read or in hand; an unknown count
+-- takes nothing); fits_words is what its days left hold, today included
+-- (5.21's capacity less the words already read there, D-203); warn is more
+-- left than fits; kept is a quarter_keep row for the quarter (*Keep it*), so
+-- the line is settled to grey for the rest of it. Derived, never stored (hard
+-- rule 2): only the keep is.
+CREATE OR REPLACE FUNCTION quarter_pace_on(p_today date)
+RETURNS TABLE (user_id text, period text, left_words int, fits_words float8, warn boolean, kept boolean)
+LANGUAGE sql STABLE AS $$
+SELECT c.user_id, c.period, l.left_words,
+       c.capacity - (c.planned_words - l.left_words)                         AS fits_words,
+       l.left_words > c.capacity - (c.planned_words - l.left_words)          AS warn,
+       EXISTS (SELECT 1 FROM quarter_keep k WHERE k.period = c.period)       AS kept
+FROM plan_capacity_on(p_today) c
+CROSS JOIN LATERAL (
+  SELECT COALESCE(SUM(w.words) FILTER (WHERE w.status <> 'read'), 0)::int  AS left_words
+  FROM plan_book_words w
+  WHERE w.user_id = c.user_id AND w.year = c.year AND w.quarter = c.quarter
+) l
+WHERE c.year = extract(year FROM p_today)::int AND c.quarter = extract(quarter FROM p_today)::int
+$$;
+
 -- The comics Up next queue with each run's state (task 1.10, data model 2.16).
 -- The order is the only thing stored; whether a queued run is still up next is
 -- derived here, so starting a run moves it to In flight and finishing it to

@@ -8,8 +8,9 @@ import { kWords } from "@/lib/plan-rail";
  * quarter wide (M-07). One block per book that counts against the quarter, its width its words
  * against the quarter's capacity; read books fill with `--ready`, the book in hand is outlined in
  * `--brand`, the rest wait in `--sunk`. The dashed rule is capacity, and the part of a block past
- * it is hatched. The figures are 2.1's (`planCapacity`): *3 of 7 read · 615k planned · 760k a
- * quarter*. Past capacity the scale stretches to the plan, the rule moves in, and the figure turns
+ * it is hatched. The figures are 2.1's (`planCapacity`): *3 of 7 read · 615k planned · 760k this
+ * quarter*; this quarter's capacity is what is read plus what its days left hold (5.21, D-203), so it says *this
+ * quarter*, not *a quarter* (5.27). Past capacity the scale stretches to the plan, the rule moves in, and the figure turns
  * `--blocked` amber with *52k over*: a decision, never red, never "behind" (§12). Once the year is
  * accepted as a stretch year (task 2.7, `settled`) the decision is made: the overage is still drawn,
  * hatched in grey (`--hatch-settled`), and the figure and its badge go grey, since amber means held.
@@ -21,7 +22,7 @@ export default function QuarterStrip({ cap, blocks, inHand, settled = false }: {
   const over = cap.plannedWords > cap.capacity;
   const past = cap.plannedWords - cap.capacity;
   const summary = cap.books === 0
-    ? `${name}: nothing planned, ${kWords(cap.capacity)} a quarter`
+    ? `${name}: nothing planned, ${kWords(cap.capacity)} this quarter`
     : `${name}: ${cap.readBooks} of ${cap.books} books read, ${kWords(cap.plannedWords)} of ${kWords(cap.capacity)} words planned${over ? `, ${kWords(past)} over${settled ? ", accepted as a stretch year" : ""}` : ""}`;
   return (
     <section className="quarter-slot" aria-labelledby="quarter-head" data-slot="position">
@@ -38,7 +39,7 @@ export default function QuarterStrip({ cap, blocks, inHand, settled = false }: {
             {cap.books === 0 ? "Nothing planned yet" : `${kWords(cap.plannedWords)} planned`}
             {over && <span className={settled ? "bdg dn" : "bdg bl"}>{kWords(past)} over</span>}
           </span>
-          <span>{kWords(cap.capacity)} a quarter</span>
+          <span>{kWords(cap.capacity)} this quarter</span>
         </div>
       </div>
     </section>

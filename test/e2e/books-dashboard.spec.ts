@@ -425,7 +425,7 @@ test.describe("reading", () => {
     const k = (n: number) => `${Math.round(n / 1000)}k`;
     await expect(page.locator(".qhead")).toHaveText(`Q${Q} ${YEAR}${cap.read_books} of ${cap.books} read`);
     await expect(page.locator(".qfig")).toHaveText(`${k(cap.planned_words)} planned`);
-    await expect(page.locator(".qfigs > :last-child")).toHaveText(`${k(cap.capacity)} a quarter`);
+    await expect(page.locator(".qfigs > :last-child")).toHaveText(`${k(cap.capacity)} this quarter`);
     // The hero is reading, unplanned; One, Two (read) and Three: 92k + 30k + 100k.
     expect(cap.planned_words).toBe(222_000);
 

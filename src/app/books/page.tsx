@@ -6,11 +6,12 @@ import ComingOutLine, { comingOutCounts } from "@/components/ComingOutLine";
 import OnDeckRow from "@/components/OnDeckRow";
 import ParkedReviewLine from "@/components/ParkedReviewLine";
 import PlanShelf from "@/components/PlanShelf";
+import QuarterPaceLine from "@/components/QuarterPaceLine";
 import QuarterStrip from "@/components/QuarterStrip";
 import { DashboardVerbs, HeaderVerbs, ThumbBar, type BarConfig } from "@/components/ThumbBar";
 import {
   booksInHand, inboxCount, keepGoing, lastCalibreSync, lastFinish, onDeck, parkedReview, planAcceptance, planCapacity, quarterBlocks,
-  quarterShelf, readingSettings, wantedReleases, yearSoFar,
+  quarterPace, quarterShelf, readingSettings, wantedReleases, yearSoFar,
 } from "@/db/queries";
 import { requireUserId } from "@/lib/auth";
 import { today } from "@/lib/finish-date";
@@ -45,7 +46,7 @@ export default async function Books() {
   // *Or keep going* (2.2d) leaves out the quarter's offer itself, so neither waits on another read. The rollup's
   // *Coming out* line (5.7) reads the page's own query, so its counts are the list's; the parked review's (5.15)
   // reads the same rule `/parked` and the Inbox do.
-  const [hand, last, shelf, blocks, capacity, deck, soFar, settings, inbox, keep, acceptance, synced, wanted, review] = await Promise.all([
+  const [hand, last, shelf, blocks, capacity, deck, soFar, settings, inbox, keep, acceptance, synced, wanted, review, quarterNow] = await Promise.all([
     booksInHand(userId),
     lastFinish(userId),
     quarterShelf(userId, period),
@@ -60,6 +61,7 @@ export default async function Books() {
     lastCalibreSync(),
     wantedReleases(userId, day),
     parkedReview(userId),
+    quarterPace(userId, day),
   ]);
   // The strip's overage is grey once the year is accepted as a stretch year (task 2.7); the card itself is the plan page's.
   const settled = decisionState(capacity.year, acceptance?.acceptedTotal ?? null) === "settled";
@@ -99,6 +101,8 @@ export default async function Books() {
             : <BetweenBooks last={last} offer={offer} quarter={quarter} today={day} keep={keep} />}
           <PlanShelf rows={shelf} period={period} quarter={quarter} />
           <QuarterStrip cap={capacity.quarters[q - 1]} blocks={blocks} inHand={hero?.id ?? null} settled={settled} />
+          {/* The quarter you're in won't fit its days left (task 5.27): one amber line under the strip, grey once kept. */}
+          {quarterNow?.warn && <QuarterPaceLine pace={quarterNow} />}
         </div>
 
         <aside className="dash-side books-side" aria-label="On deck and this year">

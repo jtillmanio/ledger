@@ -1410,9 +1410,9 @@ body:has(.actionbar){--actionbar-h:68px}               /* 12 + 44 + 12 */
 /* The plan page's capacity card (task 2.7): amber while held, the settled grey once accepted; and the Rebalance
    sheet's four peers, each a row with its delta and one button, all four of one class and one size. Tokens only. */
 .decide .dt-text{margin:0}
-.plan-decision .btnrow,.place-close .btnrow{margin-top:.625rem}
-.plan-decision .btn,.place-close .btn{min-height:44px}
-.plan-decision .neutral-error,.place-close .neutral-error{margin:.5rem 0 0}
+.plan-decision .btnrow,.place-close .btnrow,.quarter-pace .btnrow{margin-top:.625rem}
+.plan-decision .btn,.place-close .btn,.quarter-pace .btn{min-height:44px}
+.plan-decision .neutral-error,.place-close .neutral-error,.quarter-pace .neutral-error{margin:.5rem 0 0}
 .rb-opts{list-style:none;margin:.75rem 0;padding:0;border:1px solid var(--rule);border-radius:var(--r-lg);background:var(--surface)}
 .rb-opt{display:flex;gap:.75rem;align-items:flex-start;padding:.75rem .875rem}
 .rb-opt + .rb-opt{border-top:1px solid var(--rule)}

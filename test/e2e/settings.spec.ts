@@ -803,7 +803,7 @@ test.describe("a pace change reaches the plan without a reload (TASK-153)", () =
     // The books dashboard's budget line agrees: this quarter's capacity at 90 minutes.
     await navTo(page, "/books");
     await page.waitForURL(/\/books$/);
-    await expect(page.locator(".qfigs > :last-child")).toHaveText(`${kWords(after.quarter)} a quarter`);
+    await expect(page.locator(".qfigs > :last-child")).toHaveText(`${kWords(after.quarter)} this quarter`);
     expect(await pageKept(page)).toBe(true);
   });
 
@@ -821,7 +821,7 @@ test.describe("a pace change reaches the plan without a reload (TASK-153)", () =
     await expect(planTotal(page)).toContainText(`of ${kWords(before.year)}`);
     await navTo(page, "/books");
     await page.waitForURL(/\/books$/);
-    await expect(page.locator(".qfigs > :last-child")).toHaveText(`${kWords(before.quarter)} a quarter`);
+    await expect(page.locator(".qfigs > :last-child")).toHaveText(`${kWords(before.quarter)} this quarter`);
     expect(await storedMinutes()).toBeNull();
     expect(await pageKept(page)).toBe(true);
   });

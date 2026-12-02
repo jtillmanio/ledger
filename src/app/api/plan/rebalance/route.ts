@@ -2,12 +2,13 @@ import { NextResponse } from "next/server";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { PLAN_PERIOD } from "@/lib/book-add";
 import {
-  planDecision, planOverage, planRail, planYears, type OverageBook, type PeriodCapacity, type PlanDecision,
+  planDecision, planOverage, planRail, planYears, quarterOverage, quarterPace, readingPlanCount,
+  type OverageBook, type PeriodCapacity, type PlanDecision, type QuarterPace,
 } from "@/db/queries";
 import { evenQuarters } from "@/lib/plan-rail";
 import {
-  acceptStretch, evenOutQuarters, moveOverage, parsePlanMove, undoAcceptance, undoEvenOut, undoPlanMoves,
-  type PlanEnd, type PlanMove, type QuarterLayout,
+  acceptStretch, evenOutQuarters, keepQuarter, moveOverage, moveQuarterOverage, nextQuarter, parsePlanMove, undoAcceptance,
+  undoEvenOut, undoKeepQuarter, undoPlanMoves, type PlanEnd, type PlanMove, type QuarterLayout,
 } from "@/db/writes";
 
 export const runtime = "nodejs";
@@ -28,11 +29,32 @@ export const runtime = "nodejs";
  *   quarter's rule (`planOverage`), the year's quarters, the next year's book count, and each
  *   quarter's words after *Even out* (`evenQuarters`, the write's own rule): the sheet's four
  *   deltas (TASK-067). Nothing is written.
+ *
+ * The quarter you're in (task 5.27, D-204), the same sheet on a quarter: POST `{ action, period }`
+ * with `next` (*Move the rest into* the next quarter's end), `on_deck` or `keep` (*Keep it*: its
+ * `quarter_keep` row; undone by `{ kind: "keep", period }`); GET `?period=2026-Q4` answers
+ * `{ pace, overage, next }`: the quarter against its days left (`quarterPace`), the books past what
+ * fits (`quarterOverage`) and the next quarter's book count.
  */
 export async function POST(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const { action, year } = await body(req);
+  const { action, year, period } = await body(req);
+  if (period !== undefined) {
+    if (!isQuarter(period)) return bad("period is a quarter, like 2026-Q4");
+    switch (action) {
+      case "keep":
+        await keepQuarter(period);
+        return NextResponse.json({ ok: true, undo: { kind: "keep", period } satisfies Undo });
+      case "next":
+      case "on_deck": {
+        const moves = await moveQuarterOverage(userId, period, action);
+        return NextResponse.json({ ok: true, moves, undo: { kind: "moves", moves } satisfies Undo });
+      }
+      default:
+        return bad("action is keep, next or on_deck");
+    }
+  }
   if (!isYear(year)) return bad("year is a year, like 2027");
   switch (action) {
     case "accept": {
@@ -63,6 +85,7 @@ export async function DELETE(req: Request) {
   const undo = parseUndo((await body(req)).undo);
   if (!undo) return bad("undo is what POST answered");
   const done = undo.kind === "accept" ? await undoAcceptance(undo.year)
+    : undo.kind === "keep" ? await undoKeepQuarter(undo.period)
     : undo.kind === "moves" ? await undoPlanMoves(userId, undo.moves)
       : await undoEvenOut(userId, undo.layout);
   return done
@@ -73,7 +96,17 @@ export async function DELETE(req: Request) {
 export async function GET(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const raw = new URL(req.url).searchParams.get("year");
+  const params = new URL(req.url).searchParams;
+  const period = params.get("period");
+  if (period !== null) {
+    if (!isQuarter(period)) return bad("period is a quarter, like 2026-Q4");
+    const next = nextQuarter(period);
+    const [pace, overage, books] = await Promise.all([
+      quarterPace(userId), quarterOverage(userId, period), readingPlanCount(userId, next),
+    ]);
+    return NextResponse.json({ pace, overage, next: { period: next, books } } satisfies QuarterRebalance);
+  }
+  const raw = params.get("year");
   if (raw === null || !/^\d{4}$/.test(raw)) return bad("year is a year, like 2027");
   const year = Number(raw);
   const [decision, overage, [now, next], rail] = await Promise.all([
@@ -101,8 +134,17 @@ export type Rebalance = {
   even: number[];
 };
 
+/** What GET `?period` answers (task 5.27): the quarter sheet's figures. */
+export type QuarterRebalance = {
+  /** The quarter you're in against its days left; null when the year counts no book. */
+  pace: QuarterPace | null;
+  overage: { books: OverageBook[]; longestFirst: string[] };
+  /** The next quarter and the books it holds now: *Move the rest* adds the overage's to its end. */
+  next: { period: string; books: number };
+};
+
 /** What DELETE takes back: one POST's undo. */
-type Undo = { kind: "accept"; year: number } | { kind: "moves"; moves: PlanMove[] } | { kind: "even"; layout: QuarterLayout };
+type Undo = { kind: "accept"; year: number } | { kind: "keep"; period: string } | { kind: "moves"; moves: PlanMove[] } | { kind: "even"; layout: QuarterLayout };
 
 /** A year's overage is a few dozen books at most; past this a list is not one POST answered. */
 const MAX_ROWS = 500;
@@ -111,6 +153,7 @@ function parseUndo(raw: unknown): Undo | undefined {
   if (!raw || typeof raw !== "object") return undefined;
   const u = raw as Record<string, unknown>;
   if (u.kind === "accept") return isYear(u.year) ? { kind: "accept", year: u.year } : undefined;
+  if (u.kind === "keep") return isQuarter(u.period) ? { kind: "keep", period: u.period } : undefined;
   if (u.kind === "moves") {
     if (!Array.isArray(u.moves) || u.moves.length > MAX_ROWS) return undefined;
     const moves = u.moves.map((m) => parsePlanMove(m, isEnd));
@@ -133,6 +176,7 @@ function parseUndo(raw: unknown): Undo | undefined {
   return undefined;
 }
 
+const isQuarter = (v: unknown): v is string => typeof v === "string" && /^\d{4}-Q[1-4]$/.test(v);
 const isYear = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 1000 && (v as number) <= 9999;
 const isEnd = (v: unknown): v is PlanEnd => v === "someday" || (typeof v === "string" && PLAN_PERIOD.test(v));
 const isText = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= 200;

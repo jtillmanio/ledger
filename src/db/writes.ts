@@ -2,7 +2,7 @@ import { and, between, desc, eq, gt, gte, inArray, isNotNull, isNull, like, ne, 
 import {
   db, authors, books, bookSeries, bookStatus, calibreDecisions, inbox, issueProgress, issues, listenQueue, readEvents, readingPlan,
   readingSettings, runIssues,
-  ownedCopies, planAcceptance, releases, runQueue, runs, shelfBooks, seriesFollows, authorFollows, universeFollows, shelfFollows, subseriesFollows,
+  ownedCopies, planAcceptance, quarterKeep, releases, runQueue, runs, shelfBooks, seriesFollows, authorFollows, universeFollows, shelfFollows, subseriesFollows,
   shelves, sql as pg, volumeRules,
 } from "./index";
 import { DEFAULT_WORDS_PER_PAGE } from "@/lib/book-add";
@@ -1991,6 +1991,51 @@ export async function acceptStretch(userId: string, year: number): Promise<Accep
 export async function undoAcceptance(year: number): Promise<boolean> {
   return (await db.delete(planAcceptance).where(eq(planAcceptance.year, year))
     .returning({ year: planAcceptance.year })).length > 0;
+}
+
+/**
+ * *Keep it* on the quarter you're in (task 5.27, D-204): its `quarter_keep` row, written once (a second keep
+ * leaves the first). The line is grey for the rest of the quarter; nothing else changes.
+ */
+export async function keepQuarter(period: string): Promise<void> {
+  await db.insert(quarterKeep).values({ period }).onConflictDoNothing();
+}
+
+/** *Keep it*'s undo (task 5.27): the quarter's row goes, and its line reads amber again if it still won't fit. */
+export async function undoKeepQuarter(period: string): Promise<boolean> {
+  return (await db.delete(quarterKeep).where(eq(quarterKeep.period, period))
+    .returning({ period: quarterKeep.period })).length > 0;
+}
+
+/** The quarter after `period`: `2027-Q1` after `2026-Q4`. */
+export const nextQuarter = (period: string): Period => {
+  const year = Number(period.slice(0, 4));
+  const q = Number(period.slice(-1));
+  return (q === 4 ? `${year + 1}-Q1` : `${year}-Q${q + 1}`) as Period;
+};
+
+/**
+ * *Move the rest…* on the quarter you're in (task 5.27, D-37): every `to_read` book past the quarter's rule
+ * (`plan_overage_on` at today: the books past what its days left hold, its last-ranked) moves through
+ * `planMove`, into the next quarter's end in their order (`next`) or On deck. A book started or read stays.
+ * Answers the moves, which `undoPlanMoves` undoes in one.
+ */
+export async function moveQuarterOverage(userId: string, period: Period, to: OverageTo): Promise<PlanMove[]> {
+  return inPlan(userId, undefined, async (tx) => {
+    const past = await tx.execute<{ book_id: string }>(sql`
+      SELECT book_id FROM plan_overage_on(${today()}::date)
+      WHERE user_id = ${userId} AND year = ${Number(period.slice(0, 4))} AND period = ${period}
+        AND past_rule AND status = 'to_read'
+      ORDER BY ordinal`);
+    // Into a quarter each joins its end, so first first keeps their order; On deck has none.
+    const target = to === "next" ? nextQuarter(period) : "on_deck";
+    const moves: PlanMove[] = [];
+    for (const { book_id } of past) {
+      const move = await planMove(userId, book_id, period, target, tx);
+      if (move) moves.push(move);
+    }
+    return moves;
+  });
 }
 
 /** Where *move the overage* sends it: the next year's bare-year lane (owner, TASK-066's plan gate), or On deck. */

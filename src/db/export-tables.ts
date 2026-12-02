@@ -10,7 +10,7 @@ export const CATALOG_TABLES = [
   "issue_credits", "prereqs", "events", "event_runs",
   "eras", "volume_rules",
   "editions", "authors", "book_series", "book_universes", "book_subseries", "books", "book_genres", "releases",
-  "external_lists", "shelf_books", "shelf_follows", "subseries_follows", "plan_acceptance", "owned_copies",
+  "external_lists", "shelf_books", "shelf_follows", "subseries_follows", "plan_acceptance", "quarter_keep", "owned_copies",
   "calibre_syncs", "calibre_decisions", "calibre_sync_reads", "listen_queue",
 ] as const;
 
