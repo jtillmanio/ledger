@@ -107,6 +107,7 @@ Approved by the owner with the recommendations below (2026-12-02: "approve plan 
 - Spec R1 APPROVE (2 notes, both done) | Schema R1 CHANGES (MAJOR: 2027 fixtures on the real clock; MINOR: pg_depend) | CI R1 FAIL (books-dashboard.spec.ts:541, :582, the stack fixture, every project) → fixed (plan revision 2)
 - Verify R3 FAIL(1: owner-checklist.test.ts, the new item's *after the switch:*) → fixed, that file PASS | clock moved to 2027-02-15: every capacity suite and test_views.sql PASS
 - Spec R2 APPROVE | Schema R2 APPROVE | Audit R1 PASS (AC-1–AC-4 discriminating) | CI R2 PASS (every project) | Close-out check APPROVE
+- Drift R1 update first (main took 5.22, #396: a conflict in docs/06-tasklist.md, the two rows' Done cells, both kept; both changed test/plan-page.test.tsx and test/plan-rail.test.ts, merged clean) → rebased | the shared tests, test_views.sql and plan-quarters.spec.ts PASS | Verify R4 PASS | CI R3 watched by the owner
 
 ## Blocked
 
