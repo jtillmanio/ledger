@@ -2082,15 +2082,15 @@ export type PlanDecision = {
  * A year's decision (task 2.7): `plan_capacity`'s year row beside its `plan_acceptance` row, in one
  * read. A year nothing counts in fits at your settings' capacity (a second read, only then).
  */
-export async function planDecision(userId: string, year: number): Promise<PlanDecision> {
+export async function planDecision(userId: string, year: number, day = today()): Promise<PlanDecision> {
   // accepted_at as ISO text in SQL: drizzle's driver hands the shared client's timestamps back as raw strings.
   const [row] = await sql<{ capacity: number | null; plannedWords: number | null; acceptedAt: string | null; acceptedTotal: string | null }[]>`
     SELECT c.capacity, c.planned_words AS "plannedWords", a.accepted_total AS "acceptedTotal",
            to_char(a.accepted_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "acceptedAt"
     FROM (SELECT ${year}::int AS year) y
-    LEFT JOIN plan_capacity c ON c.user_id = ${userId} AND c.year = y.year AND c.quarter IS NULL
+    LEFT JOIN plan_capacity_on(${day}::date) c ON c.user_id = ${userId} AND c.year = y.year AND c.quarter IS NULL
     LEFT JOIN plan_acceptance a ON a.year = y.year`;
-  const capacity = row.capacity ?? periodCapacity(await readingSettings(userId), year, null, today());
+  const capacity = row.capacity ?? periodCapacity(await readingSettings(userId), year, null, day);
   const plannedWords = row.plannedWords ?? 0;
   const acceptedTotal = row.acceptedTotal === null ? null : Number(row.acceptedTotal);
   const state = decisionState({ plannedWords, capacity }, acceptedTotal);
@@ -2121,10 +2121,12 @@ export type OverageBook = { id: string; title: string; period: string; ordinal: 
  * Q1 to Q4, each quarter's in its order: the books *move the overage* moves. `longestFirst` is the
  * same books as *Move it to On deck* suggests them, longest first (unknown words last, then title).
  */
-export async function planOverage(userId: string, year: number): Promise<{ books: OverageBook[]; longestFirst: string[] }> {
+export async function planOverage(
+  userId: string, year: number, day = today(),
+): Promise<{ books: OverageBook[]; longestFirst: string[] }> {
   const books = await sql<OverageBook[]>`
     SELECT o.book_id AS id, b.title, o.period, o.ordinal, o.words
-    FROM plan_overage o JOIN books b ON b.id = o.book_id
+    FROM plan_overage_on(${day}::date) o JOIN books b ON b.id = o.book_id
     WHERE o.user_id = ${userId} AND o.year = ${year} AND o.past_rule AND o.status = 'to_read'
     ORDER BY o.quarter, o.ordinal`;
   const longestFirst = [...books]

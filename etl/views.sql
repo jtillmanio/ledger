@@ -648,8 +648,12 @@ CROSS JOIN LATERAL (
 ) c
 $$;
 
--- plan_capacity_on at the Eastern day (1.16, D-67), for every reader that
--- names none: plan_overage, the year's decision, the move preview.
+-- plan_capacity_on at the Eastern day (1.16, D-67), for a reader that names
+-- none (an ad hoc read, the browser specs); the app's readers pass the day
+-- (src/db/queries.ts, src/db/writes.ts), so a test can fix it. A function body
+-- is a string: it records no pg_depend on what it reads, so a migration that
+-- drops views by pg_depend won't find these two, and a change to their
+-- columns is a DROP FUNCTION ... CASCADE first.
 CREATE OR REPLACE VIEW plan_capacity AS
 SELECT * FROM plan_capacity_on((now() AT TIME ZONE 'America/New_York')::date);
 
@@ -660,8 +664,12 @@ SELECT * FROM plan_capacity_on((now() AT TIME ZONE 'America/New_York')::date);
 -- unknown words takes no room (0). The overage is these books, the end of each
 -- quarter's order, so *move the overage* offers the books ranked last.
 -- Partitioned by year and quarter, so a read for one year filters before the
--- window runs.
-CREATE OR REPLACE VIEW plan_overage AS
+-- window runs. On the day p_today, as plan_capacity_on (task 5.21, D-203):
+-- the quarter you're in has the room its days left hold.
+CREATE OR REPLACE FUNCTION plan_overage_on(p_today date)
+RETURNS TABLE (user_id text, book_id text, period text, year int, quarter int, ordinal int, status text,
+               words int, end_words bigint, capacity float8, past_rule boolean)
+LANGUAGE sql STABLE AS $$
 SELECT o.user_id, o.book_id, o.period, o.year, o.quarter, o.ordinal, o.status, o.words,
        o.end_words, o.capacity, o.end_words > o.capacity AS past_rule
 FROM (
@@ -671,9 +679,14 @@ FROM (
          c.capacity
   FROM plan_book_words w
   JOIN reading_plan p ON p.user_id = w.user_id AND p.book_id = w.book_id AND p.period = w.period
-  JOIN plan_capacity c ON c.user_id = w.user_id AND c.year = w.year AND c.quarter = w.quarter
+  JOIN plan_capacity_on(p_today) c ON c.user_id = w.user_id AND c.year = w.year AND c.quarter = w.quarter
   WHERE w.quarter IS NOT NULL
-) o;
+) o
+$$;
+
+-- plan_overage_on at the Eastern day, for a reader that names none.
+CREATE OR REPLACE VIEW plan_overage AS
+SELECT * FROM plan_overage_on((now() AT TIME ZONE 'America/New_York')::date);
 
 -- The comics Up next queue with each run's state (task 1.10, data model 2.16).
 -- The order is the only thing stored; whether a queued run is still up next is

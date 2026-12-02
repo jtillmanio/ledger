@@ -14,6 +14,9 @@ vi.mock("@/lib/auth", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/lib/auth")>()),
   apiUserId: async () => USER,
 }));
+// The year and quarter you're in count only the time left (task 5.21, D-203): today is fixed in 2026, so 2027's
+// figures below are a whole year's and stay so once 2027 comes.
+vi.mock("@/lib/finish-date", async (orig) => ({ ...(await orig<typeof import("../src/lib/finish-date")>()), today: () => "2026-06-15" }));
 
 const sql = testSql();
 let q: typeof import("../src/db/queries");

@@ -57,7 +57,10 @@ When you plan the quarter or year you're in, the room it offers is what the days
 
 ## Follow-ups
 
-_Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+- 5.27 builds on this figure, and the dashboard strip still labels this quarter's capacity *Xk a quarter* (`src/components/QuarterStrip.tsx`), which now means what's read plus what the days left hold; the line 5.27 adds to that strip is where to settle the wording → docs/tasks/TASK-174-quarter-wont-fit-time-left.md § Context
+- `docs/03-data-model.md`'s `plan_capacity` row describes only the whole-period rule; a planning-doc edit, so queued for the owner's yes → docs/OWNER-CHECKLIST.md § Approvals from follow-ups
+- D-37 and D-115 marked "Amended by D-203" → docs/review/decisions.md § D-37, D-115
+- A SQL function's body records no `pg_depend` (schema review R1, MINOR): a migration that drops views by `pg_depend` won't find `plan_capacity_on`/`plan_overage_on`; accepted, and said where the next migration author reads it → docs/review/decisions.md § D-203 (and the comment above `plan_capacity` in `etl/views.sql`)
 
 ## Plan
 
@@ -85,6 +88,8 @@ Approved by the owner with the recommendations below (2026-12-02: "approve plan 
 - `test/capacity.test.ts`: AC-1 to AC-4, and the view equals the function at `today()`
 - `docs/review/decisions.md`: D-203 (AC-5)
 - *Revision 1 (Verify R1):* `test/plan-page.test.tsx`: its *Suggest* test fixes today at 2027-05-10, so Q2 is the quarter you're in and now holds 52 days; *Suggest* opens at Q3, the first whole empty quarter (the new rule, asserted).
+
+- *Revision 2 (schema review R1, MAJOR: fixtures in 2027 break once 2027 comes):* every app reader passes `today()` (`planDecision`, `planOverage`, the move preview, `acceptStretch`, `moveOverage` too); `etl/views.sql` adds `plan_overage_on(p_today)`, `plan_overage` its wrapper; `test/capacity.test.ts`, `test/plan-acceptance.test.ts`, `test/plan-rail.test.ts` fix `today()` at 2026-06-15 and `etl/test_views.sql` reads the functions at it (plus one check of the time-left rule on 2027-08-15); a run with the clock moved to 2027-02-15 passes. *CI R1:* `test/e2e/books-dashboard.spec.ts`'s stack fixture (three 30k books) folded only at a whole quarter's scale; 20k books fold at any scale this quarter can have.
 
 **Test strategy**
 
