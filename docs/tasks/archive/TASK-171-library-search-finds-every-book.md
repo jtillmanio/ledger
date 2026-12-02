@@ -1,7 +1,7 @@
 ---
 id: TASK-171
 title: 5.24 A Library search finds every book
-status: Review
+status: Done
 depends_on: []
 size: S
 model: sonnet
@@ -97,7 +97,8 @@ _Filled by /implement-task. One line per round._
 - UI R1 PASS at six widths light and 390/1280 dark (the dev library has no DNF book; the spec's seeded DNF row covers AC-3's DNF); manual axe 0 violations; no console errors
 - CI R1 (ad48a73b) cancelled by the next push | CI R2 PASS (738ab253: every shard, check, Vercel)
 - Close-out check R1 CHANGES (the follow-up's "not tracked" reason pointed at 6.27, whose books pass is Done) → reason rewritten → R2 checked by Claude, not independently (the reviewer hit the usage limit): resolved
-- Drift R1 update first (main took #396, task 5.22: both changed the mockups and shard-times.json) → rebased cleanly; `blist`'s index range moved with 5.22's frame | Verify R2 FAIL (books-dashboard.test.ts:413 timed out at 5s under load; passes alone) → Verify R3 PASS (143 files, 2988 tests) | touched specs 23/23
+- Drift R1 update first (main took #396, task 5.22: both changed the mockups and shard-times.json) → rebased cleanly; `blist`'s index range moved with 5.22's frame | Verify R2 FAIL (books-dashboard.test.ts:413 timed out at 5s under load; passes alone) → Verify R3 PASS (143 files, 2988 tests) | touched specs 23/23 | CI R3 PASS (a95d1b71) | Drift: merge as-is
+- Accepted by the owner's standing instruction for this run ("in same way" as TASK-169: once the PR is green, run the accepted flow), 2026-12-02
 
 ## Blocked
 
