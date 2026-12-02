@@ -17,6 +17,11 @@ vi.mock("@/lib/auth", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/lib/auth")>()),
   apiUserId: async () => USER,
 }));
+// The year and quarter you're in count only the time left (task 5.21, D-203): every reader that takes today
+// from today() reads this fixed 2026 day, so 2027's and 2031's figures are whole years and stay so. The view
+// plan_capacity reads the real clock, so a test of it names the day (PINNED) through plan_capacity_on.
+const PINNED = "2026-06-15";
+vi.mock("@/lib/finish-date", async (orig) => ({ ...(await orig<typeof import("../src/lib/finish-date")>()), today: () => "2026-06-15" }));
 
 const sql = testSql();
 let q: typeof import("../src/db/queries");
@@ -95,7 +100,7 @@ describe("plan_capacity reads your settings live (task 2.1, AC-1, AC-2)", () => 
     const settings = await q.readingSettings(USER);
     // Every year a row is planned in: one the period CHECK admits (0000) can't make the view throw.
     const planned = await sql<{ year: number; capacity: number }[]>`
-      SELECT year, capacity FROM plan_capacity WHERE user_id = ${USER} AND quarter IS NULL ORDER BY year`;
+      SELECT year, capacity FROM plan_capacity_on(${PINNED}::date) WHERE user_id = ${USER} AND quarter IS NULL ORDER BY year`;
     expect(planned.map((r) => r.year)).toEqual([0, 2000, 2027, 2028, 2100]);
     for (const { year, capacity } of planned) expect(capacity, String(year)).toBe(wordsPerYear(settings, year));
     expect(wordsPerYear(settings, 2028)).toBe(30 * 250 * 366);
@@ -175,6 +180,110 @@ describe("the plan editor's preview and chip totals (task 2.3, AC-3)", () => {
   });
 });
 
+describe("the period you're in counts from today (task 5.21, D-203)", () => {
+  // 45 min x 185 wpm, the defaults: a day is 8,325 words; 2026 and 2027 have 365 days.
+  const DAY = 45 * 185;
+  const WHOLE_Q = (DAY * 365) / 4;
+  const DEC_1 = "2026-12-01";
+  const room = (p: { capacity: number; plannedWords: number }) => Math.floor(p.capacity - p.plannedWords);
+
+  /** A book of `words` in `period`, to read, or read (a text read) on `readOn`. */
+  async function planned(id: string, words: number, period: string, ordinal: number | null, readOn?: string) {
+    await sql`INSERT INTO books (id, title, word_count, word_count_source) VALUES (${id}, ${id}, ${words}, 'stated')`;
+    await sql`INSERT INTO book_status (user_id, book_id, status, finished_on, finished_on_precision)
+      VALUES (${USER}, ${id}, ${readOn ? "read" : "to_read"}, ${readOn ?? null}, ${readOn ? "exact" : "none"})`;
+    await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${USER}, ${id}, ${period}, ${ordinal})`;
+  }
+
+  it("on 2026-12-01, 2026-Q4 and 2026 have 31 days of room; 2027-Q1 a whole quarter; a read book takes none of it, a 100k one 100k (AC-1)", async () => {
+    const empty = await q.planCapacity(USER, 2026, undefined, DEC_1);
+    expect(room(empty.quarters[3])).toBe(31 * 45 * 185);
+    expect(room(empty.quarters[3])).toBe(258_075);
+    expect(room(empty.year)).toBe(258_075);
+    expect(room((await q.planCapacity(USER, 2027, undefined, DEC_1)).quarters[0])).toBe(759_656);
+
+    await planned("done", 300_000, "2026-Q4", 1, "2026-11-15");
+    const withRead = await q.planCapacity(USER, 2026, undefined, DEC_1);
+    expect(withRead.quarters[3].plannedWords).toBe(300_000);
+    expect(room(withRead.quarters[3])).toBe(258_075);
+    expect(room(withRead.year)).toBe(258_075);
+
+    await planned("next", 100_000, "2026-Q4", 2);
+    const both = await q.planCapacity(USER, 2026, undefined, DEC_1);
+    expect(room(both.quarters[3])).toBe(158_075);
+    expect(room(both.year)).toBe(158_075);
+  });
+
+  it("a year nothing counts in and a year the view holds answer 2026-Q4 alike, and Q1–Q3 as a whole quarter (AC-2)", async () => {
+    const empty = await q.planCapacity(USER, 2026, undefined, DEC_1);
+    await planned("spring", 100_000, "2026-Q2", 1);
+    const held = await q.planCapacity(USER, 2026, undefined, DEC_1);
+    for (const capacity of [empty, held]) {
+      expect(capacity.quarters.map((x) => x.capacity)).toEqual([WHOLE_Q, WHOLE_Q, WHOLE_Q, 258_075]);
+      expect(capacity.year.capacity).toBe(258_075);
+    }
+    // planYears reads the same figures, an empty year and a held one alike.
+    const [y2026, y2027] = await q.planYears(USER, 2026, 2, DEC_1);
+    expect(y2026).toEqual(held);
+    expect(y2027.quarters[0].capacity).toBe(WHOLE_Q);
+  });
+
+  it("today counts: on 2026-12-31 2026-Q4 has one day; on 2027-01-01 it is past and whole again (AC-3)", async () => {
+    for (const path of ["empty", "held"] as const) {
+      if (path === "held") await planned("spring", 100_000, "2026-Q2", 1);
+      const last = await q.planCapacity(USER, 2026, undefined, "2026-12-31");
+      expect(last.quarters[3].capacity, path).toBe(8_325);
+      expect(last.year.capacity, path).toBe(8_325);
+      const after = await q.planCapacity(USER, 2026, undefined, "2027-01-01");
+      expect(after.quarters[3].capacity, path).toBe(WHOLE_Q);
+      expect(after.year.capacity, path).toBe(DAY * 365);
+      // 2027-01-01 is 2027's first day: its Q1 is the quarter you're in, all 90 days of it left.
+      expect((await q.planCapacity(USER, 2027, undefined, "2027-01-01")).quarters[0].capacity, path).toBe(90 * DAY);
+    }
+  });
+
+  it("Fits the room left fills 2026-Q4's 31 days: 58,075 after 200k planned, so 50k fits and 100k never does (AC-4)", async () => {
+    await planned("planned", 200_000, "2026-Q4", 1);
+    for (const [id, words] of [["fifty", 50_000], ["hundred", 100_000]] as const) {
+      await sql`INSERT INTO books (id, title, word_count, word_count_source) VALUES (${id}, ${id}, ${words}, 'stated')`;
+      await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${USER}, ${id}, 'to_read')`;
+    }
+    const q4 = (await q.planCapacity(USER, 2026, undefined, DEC_1)).quarters[3];
+    expect(room(q4)).toBe(58_075);
+    const fits = (await q.planSuggestions(USER, "2026-Q4", DEC_1)).filter((s) => s.reason === "fits_room").map((s) => s.id);
+    expect(fits).toContain("fifty");
+    expect(fits).not.toContain("hundred");
+  });
+
+  it("the views plan_capacity and plan_overage are their functions at the real Eastern day", async () => {
+    // easternDay, not today(): this file fixes today() at PINNED, and the views read the clock.
+    const { easternDay } = await import("../src/lib/finish-date");
+    const day = easternDay(new Date());
+    const thisYear = Number(day.slice(0, 4));
+    const thisQuarter = `${thisYear}-Q${Math.floor((Number(day.slice(5, 7)) - 1) / 3) + 1}`;
+    // 1k fits even a quarter's last day (8,325 words); 3M passes a whole quarter.
+    await planned("now", 1_000, thisQuarter, 1);
+    await planned("big", 3_000_000, thisQuarter, 2);
+    const view = await sql`SELECT * FROM plan_capacity WHERE user_id = ${USER} AND year = ${thisYear} ORDER BY quarter NULLS FIRST`;
+    const on = await sql`SELECT * FROM plan_capacity_on(${day}::date) WHERE user_id = ${USER} AND year = ${thisYear} ORDER BY quarter NULLS FIRST`;
+    expect(view).toEqual(on);
+    expect((await q.planCapacity(USER, thisYear, undefined, day)).year.capacity).toBe(view[0].capacity);
+    const overage = await sql`SELECT * FROM plan_overage WHERE user_id = ${USER} AND year = ${thisYear} ORDER BY quarter, ordinal`;
+    expect(overage).toEqual(await sql`SELECT * FROM plan_overage_on(${day}::date) WHERE user_id = ${USER} AND year = ${thisYear} ORDER BY quarter, ordinal`);
+    expect(overage.map((o) => o.past_rule)).toEqual([false, true]);
+  });
+
+  it("plan_overage_on rules the quarter you're in at its days left: 300k fits a whole quarter, not December's 31 days", async () => {
+    await planned("long", 300_000, "2026-Q4", 1);
+    const at = async (day: string) => (await sql`SELECT capacity, past_rule FROM plan_overage_on(${day}::date)
+      WHERE user_id = ${USER} AND book_id = 'long'`)[0];
+    expect(await at("2026-06-15")).toEqual({ capacity: WHOLE_Q, past_rule: false });
+    expect(await at(DEC_1)).toEqual({ capacity: 258_075, past_rule: true });
+    expect((await q.planOverage(USER, 2026, DEC_1)).books.map((b) => b.id)).toEqual(["long"]);
+    expect((await q.planOverage(USER, 2026, "2026-06-15")).books).toEqual([]);
+  });
+});
+
 type PlanNode = { "Node Type": string; "Relation Name"?: string; "Index Cond"?: string; Filter?: string; Plans?: PlanNode[] };
 const nodes = (n: PlanNode): PlanNode[] => [n, ...(n.Plans ?? []).flatMap(nodes)];
 
@@ -189,5 +298,14 @@ describe("a read for one year filters by it before it aggregates (task 2.1)", ()
     // that keeps 2027's rows only, so no other year is summed and thrown away. Which scans the
     // planner picks for the rest depends on the table's statistics, so they aren't asserted.
     expect(conds.some((c) => /\(period, 4\)\)::integer END = 2027\)/.test(c)), conds.join("\n")).toBe(true);
+  });
+
+  it("so does plan_capacity_on with the day as a bound parameter, the form planCapacity sends (task 5.21)", async () => {
+    const [row] = await sql.unsafe(
+      `EXPLAIN (FORMAT JSON) SELECT * FROM plan_capacity_on($1::date) WHERE user_id = $2 AND year = $3`, [PINNED, USER, 2027]);
+    const conds = nodes((row["QUERY PLAN"] as { Plan: PlanNode }[])[0].Plan)
+      .filter((n) => n["Relation Name"] === "reading_plan")
+      .map((n) => [n["Index Cond"], n.Filter].filter(Boolean).join(" "));
+    expect(conds.some((c) => /\(period, 4\)\)::integer END = (2027|\$3)\)/.test(c)), conds.join("\n")).toBe(true);
   });
 });

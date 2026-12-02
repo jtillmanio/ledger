@@ -13,7 +13,7 @@ import type { Kind } from "@/lib/inbox";
 import { bookId, issueSlug, slug } from "@/lib/issue-slug";
 import { evenQuarters } from "@/lib/plan-rail";
 import type { ParkedCadence } from "@/lib/parked";
-import { DEFAULT_SETTINGS, wordsPerYear, type SavedSettings, type SettingsPatch } from "@/lib/settings";
+import { DEFAULT_SETTINGS, periodCapacity, type SavedSettings, type SettingsPatch } from "@/lib/settings";
 
 /** Every `book_status.status` value. `unlisted` is the level below Someday (task 1.21, D-86): a
  * book you have but haven't put on your list. `listening` is Reading by ear (task 1.23, D-85).
@@ -1941,13 +1941,16 @@ export async function previewPlanMove(userId: string, ask: PreviewAsk, to: Perio
         extra = ask.words ?? 0;
       }
       const year = Number(to.slice(0, 4));
+      const day = today();
       const [row] = await tx.execute<{ planned_words: number; capacity: number }>(sql`
-        SELECT planned_words, capacity FROM plan_capacity WHERE user_id = ${userId} AND year = ${year} AND period = ${to}`);
+        SELECT planned_words, capacity FROM plan_capacity_on(${day}::date)
+        WHERE user_id = ${userId} AND year = ${year} AND period = ${to}`);
       let capacity = row ? Number(row.capacity) : null;
       if (capacity === null) {
         const [s] = await tx.select({ minutesPerDay: readingSettings.minutesPerDay, wordsPerMinute: readingSettings.wordsPerMinute })
           .from(readingSettings).where(eq(readingSettings.userId, userId));
-        capacity = wordsPerYear(s ?? DEFAULT_SETTINGS, year) / (isQuarter(to) ? 4 : 1);
+        // plan_capacity's rule for a year nothing counts in: the period you're in counts the days left (5.21).
+        capacity = periodCapacity(s ?? DEFAULT_SETTINGS, year, isQuarter(to) ? Number(to.slice(-1)) : null, day);
       }
       const plannedWords = Number(row?.planned_words ?? 0) + extra;
       budget = { period: to, plannedWords, capacity, over: plannedWords > capacity ? plannedWords - capacity : null };
@@ -1973,7 +1976,8 @@ export type Acceptance = { year: number; acceptedAt: string; acceptedTotal: numb
 export async function acceptStretch(userId: string, year: number): Promise<Acceptance | null> {
   return inPlan(userId, undefined, async (tx) => {
     const [row] = await tx.execute<{ planned_words: number; capacity: number }>(sql`
-      SELECT planned_words, capacity FROM plan_capacity WHERE user_id = ${userId} AND year = ${year} AND quarter IS NULL`);
+      SELECT planned_words, capacity FROM plan_capacity_on(${today()}::date)
+      WHERE user_id = ${userId} AND year = ${year} AND quarter IS NULL`);
     if (!row || Number(row.planned_words) <= Number(row.capacity)) return null;
     const acceptedTotal = Number(row.planned_words);
     const [saved] = await tx.insert(planAcceptance).values({ year, acceptedTotal })
@@ -2003,7 +2007,7 @@ export type OverageTo = "next" | "on_deck";
 export async function moveOverage(userId: string, year: number, to: OverageTo): Promise<PlanMove[]> {
   return inPlan(userId, undefined, async (tx) => {
     const past = await tx.execute<{ book_id: string; period: string }>(sql`
-      SELECT book_id, period FROM plan_overage
+      SELECT book_id, period FROM plan_overage_on(${today()}::date)
       WHERE user_id = ${userId} AND year = ${year} AND past_rule AND status = 'to_read'
       ORDER BY quarter, ordinal DESC`);
     const target = to === "next" ? String(year + 1) : "on_deck";

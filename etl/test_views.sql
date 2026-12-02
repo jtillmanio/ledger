@@ -769,7 +769,9 @@ END $$;
 -- Capacity (task 2.1, F-21, D-37): plan_capacity sums each year's and quarter's
 -- planned words against minutes a day x words a minute x the year's days, a
 -- quarter a quarter of it. Two readers of their own, so the plan rows above
--- (zz-user's) stay out of these totals.
+-- (zz-user's) stay out of these totals. Read on a day in 2026 through
+-- plan_capacity_on, so 2027 is a whole year whatever the date (the year and
+-- quarter you're in count only the time left: task 5.21, D-203).
 -- zz-cap-a is the roadmap's Check (S-06): 45 min/day at 185 wpm over 2027, a
 -- plan of 3,585,000 words, 600k of it estimated from 2,000 pages at its own
 -- 300 words a page (the setting, not the constant). 2028 is a leap year.
@@ -828,7 +830,7 @@ DO $$
 DECLARE c record; got text;
 BEGIN
   -- The Check: 3,585,000 / 3,038,625 = 118% +/- 1%, and the share on estimates.
-  SELECT * INTO c FROM plan_capacity WHERE user_id = 'zz-cap-a' AND period = '2027';
+  SELECT * INTO c FROM plan_capacity_on('2026-06-15') WHERE user_id = 'zz-cap-a' AND period = '2027';
   IF c.capacity IS DISTINCT FROM 3038625::float8 OR c.planned_words IS DISTINCT FROM 3585000
      OR abs(c.load - 1.18) > 0.01 THEN
     RAISE EXCEPTION 'plan_capacity 2027 wrong: % planned of %, load %', c.planned_words, c.capacity, c.load;
@@ -839,7 +841,7 @@ BEGIN
       c.stated_words, c.estimated_words, c.estimated_share;
   END IF;
   SELECT string_agg(period || ':' || capacity || ':' || planned_words, ', ' ORDER BY period) INTO got
-  FROM plan_capacity WHERE user_id = 'zz-cap-a';
+  FROM plan_capacity_on('2026-06-15') WHERE user_id = 'zz-cap-a';
   IF got IS DISTINCT FROM '2027:3038625:3585000, 2027-Q1:759656.25:2985000, 2027-Q2:759656.25:0, '
                        || '2027-Q3:759656.25:0, 2027-Q4:759656.25:0, 2028:3046950:1000, '
                        || '2028-Q1:761737.5:0, 2028-Q2:761737.5:0, 2028-Q3:761737.5:0, 2028-Q4:761737.5:0' THEN
@@ -849,19 +851,27 @@ BEGIN
   -- The levels, the sources and what counts: period:books:stated:estimated:unknown:read.
   SELECT string_agg(period || ':' || books || ':' || stated_words || ':' || estimated_words || ':'
                     || unknown_books || ':' || read_books, ', ' ORDER BY period) INTO got
-  FROM plan_capacity WHERE user_id = 'zz-cap-b';
+  FROM plan_capacity_on('2026-06-15') WHERE user_id = 'zz-cap-b';
   IF got IS DISTINCT FROM '2027:7:321000:117000:2:1, 2027-Q1:1:300000:0:0:0, 2027-Q2:2:0:0:2:0, '
                        || '2027-Q3:1:20000:0:0:1, 2027-Q4:2:1000:7000:0:0' THEN
     RAISE EXCEPTION 'plan_capacity cases wrong: %', got;
   END IF;
-  SELECT * INTO c FROM plan_capacity WHERE user_id = 'zz-cap-b' AND period = '2027';
+  SELECT * INTO c FROM plan_capacity_on('2026-06-15') WHERE user_id = 'zz-cap-b' AND period = '2027';
   IF c.capacity IS DISTINCT FROM 3038625::float8 OR c.planned_words <> 438000
      OR abs(c.estimated_share - 117000.0 / 438000) > 1e-9 THEN
     RAISE EXCEPTION 'plan_capacity defaults or share wrong: % of %, share %', c.planned_words, c.capacity, c.estimated_share;
   END IF;
-  SELECT * INTO c FROM plan_capacity WHERE user_id = 'zz-cap-b' AND period = '2027-Q2';
+  SELECT * INTO c FROM plan_capacity_on('2026-06-15') WHERE user_id = 'zz-cap-b' AND period = '2027-Q2';
   IF c.estimated_share IS NOT NULL OR c.load <> 0 THEN
     RAISE EXCEPTION 'plan_capacity: a quarter of unknowns has no share and no load: share %, load %', c.estimated_share, c.load;
+  END IF;
+  -- On 2027-08-15 (task 5.21, D-203): Q3 and 2027 count their days left, today
+  -- included, at 8,325 a day, plus the 20k read in Q3 (zz-cb-read), so a read
+  -- book takes no room: Q3 47 days, the year 139; Q2 is past, Q4 ahead, whole.
+  SELECT string_agg(period || ':' || capacity, ', ' ORDER BY period) INTO got
+  FROM plan_capacity_on('2027-08-15') WHERE user_id = 'zz-cap-b';
+  IF got IS DISTINCT FROM '2027:1177175, 2027-Q1:759656.25, 2027-Q2:759656.25, 2027-Q3:411275, 2027-Q4:759656.25' THEN
+    RAISE EXCEPTION 'plan_capacity_on: the period you are in counts the time left, wrong: %', got;
   END IF;
   SELECT string_agg(book_id || ':' || period || ':' || coalesce(word_source, 'unknown') || ':' || coalesce(words::text, '-'),
                     ', ' ORDER BY book_id) INTO got
@@ -906,7 +916,8 @@ END $$;
 -- defaults), the rail's rule: the book the rule runs through is past it, an
 -- unknown after it takes no room and is past it too, a book ending exactly
 -- under it is not, and a bare-year book is in no quarter. Order is the
--- quarter's ordinal, not the words.
+-- quarter's ordinal, not the words. On a day in 2026, so 2027-Q1 and Q2 are
+-- whole quarters whatever the date (task 5.21).
 INSERT INTO users (id, name) VALUES ('zz-ov-user', 'Overage fixture');
 INSERT INTO books (id, title, word_count, word_count_source, page_count) VALUES
   ('zz-ov-a', 'Zz Ov A', 500000, 'stated', NULL), ('zz-ov-b', 'Zz Ov B', 200000, 'stated', NULL),
@@ -927,7 +938,7 @@ DECLARE got text;
 BEGIN
   SELECT string_agg(book_id || ':' || period || ':' || ordinal || ':' || end_words || ':' || past_rule || ':' || status,
                     ', ' ORDER BY period, ordinal) INTO got
-  FROM plan_overage WHERE user_id = 'zz-ov-user' AND year = 2027;
+  FROM plan_overage_on('2026-06-15') WHERE user_id = 'zz-ov-user' AND year = 2027;
   IF got IS DISTINCT FROM 'zz-ov-b:2027-Q1:1:200000:false:to_read, zz-ov-a:2027-Q1:2:700000:false:to_read, '
                        || 'zz-ov-c:2027-Q1:3:800000:true:to_read, zz-ov-u:2027-Q1:4:800000:true:to_read, '
                        || 'zz-ov-d:2027-Q2:1:759656:false:to_read, zz-ov-e:2027-Q2:2:759657:true:reading' THEN

@@ -583,17 +583,30 @@ WHERE pp.level <> 'on_deck'
       AND (e.year < pp.year
            OR e.year = pp.year AND e.quarter IS NOT NULL AND (pp.quarter IS NULL OR e.quarter < pp.quarter)));
 
--- How full each planned year and quarter is (task 2.1, F-21, D-37, D-115):
--- one row per year a counted book is planned in, period '2027', and one for
--- each of its quarters, '2027-Q1'…'2027-Q4', an empty quarter included at 0.
--- A quarter's books count against it and its year; a bare-year book against
--- its year and no quarter. capacity is minutes a day x words a minute x the
--- year's days (45 x 185 x 365 = 3,038,625), a quarter a quarter of it, read
--- live from reading_settings (the column defaults with no row). planned_words
--- is stated + estimated; unknown_books are counted in books but in no word
+-- How full each planned year and quarter is (task 2.1, F-21, D-37, D-115),
+-- on the day p_today: one row per year a counted book is planned in, period
+-- '2027', and one for each of its quarters, '2027-Q1'…'2027-Q4', an empty
+-- quarter included at 0. A quarter's books count against it and its year; a
+-- bare-year book against its year and no quarter. capacity is minutes a day x
+-- words a minute x the year's days (45 x 185 x 365 = 3,038,625), a quarter a
+-- quarter of it, read live from reading_settings (the column defaults with no
+-- row). The year and the quarter p_today is in count only the time left
+-- (task 5.21, D-203): the days from p_today to the period's end, p_today
+-- included, x the same rate, plus the words of the books already read there,
+-- so a read book takes none of the room (capacity - planned_words) and the
+-- room is what the days left can hold. planned_words is stated + estimated,
+-- read books included; unknown_books are counted in books but in no word
 -- total; load is planned / capacity (1.18 is 118%); estimated_share is the
 -- share of planned_words that rests on estimates, NULL when nothing is planned.
-CREATE OR REPLACE VIEW plan_capacity AS
+-- A function, so a test or a caller names the day (src/db/queries.ts passes
+-- the Eastern day it renders for); plan_capacity, below, reads it at today.
+-- SQL and STABLE, so the planner inlines it and a read for one year still
+-- filters by that year before it aggregates.
+CREATE OR REPLACE FUNCTION plan_capacity_on(p_today date)
+RETURNS TABLE (user_id text, period text, year int, quarter int, capacity float8,
+               planned_words int, stated_words int, estimated_words int,
+               books int, read_books int, unknown_books int, load float8, estimated_share float8)
+LANGUAGE sql STABLE AS $$
 SELECT y.user_id,
        y.year::text || COALESCE('-Q' || q.quarter, '')                        AS period,
        y.year, q.quarter,
@@ -605,22 +618,44 @@ FROM (SELECT DISTINCT w.user_id, w.year FROM plan_book_words w) y
 CROSS JOIN (VALUES (NULL::int), (1), (2), (3), (4)) q(quarter)
 LEFT JOIN reading_settings rs ON rs.user_id = y.user_id
 CROSS JOIN LATERAL (
-  -- float8 before the product, so no setting overflows it; the leap rule
-  -- itself, not make_date, as the period CHECK admits year 0000.
-  SELECT COALESCE(rs.minutes_per_day, 45)::float8 * COALESCE(rs.words_per_minute, 185)
-         * CASE WHEN (y.year % 4 = 0 AND y.year % 100 <> 0) OR y.year % 400 = 0 THEN 366 ELSE 365 END
-         / CASE WHEN q.quarter IS NULL THEN 1 ELSE 4 END                      AS capacity
-) c
-CROSS JOIN LATERAL (
   SELECT COALESCE(SUM(w.words), 0)::int                                     AS planned_words,
          COALESCE(SUM(w.words) FILTER (WHERE w.word_source = 'stated'), 0)::int    AS stated_words,
          COALESCE(SUM(w.words) FILTER (WHERE w.word_source = 'estimated'), 0)::int AS estimated_words,
+         COALESCE(SUM(w.words) FILTER (WHERE w.status = 'read'), 0)::float8  AS read_words,
          COUNT(*)::int                                                       AS books,
          COUNT(*) FILTER (WHERE w.status = 'read')::int                      AS read_books,
          COUNT(*) FILTER (WHERE w.word_source IS NULL)::int                  AS unknown_books
   FROM plan_book_words w
   WHERE w.user_id = y.user_id AND w.year = y.year AND (q.quarter IS NULL OR w.quarter = q.quarter)
-) a;
+) a
+CROSS JOIN LATERAL (
+  SELECT y.year = extract(year FROM p_today)::int
+         AND (q.quarter IS NULL OR q.quarter = extract(quarter FROM p_today)::int) AS in_it
+) n
+CROSS JOIN LATERAL (
+  -- float8 before the product, so no setting overflows it; the leap rule
+  -- itself, not make_date, as the period CHECK admits year 0000. The period
+  -- p_today is in runs to the start of the next year or quarter; its days
+  -- are counted whole, so they aren't divided by four.
+  SELECT COALESCE(rs.minutes_per_day, 45)::float8 * COALESCE(rs.words_per_minute, 185)
+         * CASE WHEN n.in_it
+                THEN (date_trunc(CASE WHEN q.quarter IS NULL THEN 'year' ELSE 'quarter' END, p_today::timestamp)
+                      + CASE WHEN q.quarter IS NULL THEN interval '1 year' ELSE interval '3 months' END)::date
+                     - p_today
+                WHEN (y.year % 4 = 0 AND y.year % 100 <> 0) OR y.year % 400 = 0 THEN 366 ELSE 365 END
+         / CASE WHEN n.in_it OR q.quarter IS NULL THEN 1 ELSE 4 END
+         + CASE WHEN n.in_it THEN a.read_words ELSE 0 END                     AS capacity
+) c
+$$;
+
+-- plan_capacity_on at the Eastern day (1.16, D-67), for a reader that names
+-- none (an ad hoc read, the browser specs); the app's readers pass the day
+-- (src/db/queries.ts, src/db/writes.ts), so a test can fix it. A function body
+-- is a string: it records no pg_depend on what it reads, so a migration that
+-- drops views by pg_depend won't find these two, and a change to their
+-- columns is a DROP FUNCTION ... CASCADE first.
+CREATE OR REPLACE VIEW plan_capacity AS
+SELECT * FROM plan_capacity_on((now() AT TIME ZONE 'America/New_York')::date);
 
 -- Each book counted in a quarter, in the quarter's order, and whether it is
 -- past the quarter's capacity rule (task 2.7, F-23, D-37): the rail's rule
@@ -629,8 +664,12 @@ CROSS JOIN LATERAL (
 -- unknown words takes no room (0). The overage is these books, the end of each
 -- quarter's order, so *move the overage* offers the books ranked last.
 -- Partitioned by year and quarter, so a read for one year filters before the
--- window runs.
-CREATE OR REPLACE VIEW plan_overage AS
+-- window runs. On the day p_today, as plan_capacity_on (task 5.21, D-203):
+-- the quarter you're in has the room its days left hold.
+CREATE OR REPLACE FUNCTION plan_overage_on(p_today date)
+RETURNS TABLE (user_id text, book_id text, period text, year int, quarter int, ordinal int, status text,
+               words int, end_words bigint, capacity float8, past_rule boolean)
+LANGUAGE sql STABLE AS $$
 SELECT o.user_id, o.book_id, o.period, o.year, o.quarter, o.ordinal, o.status, o.words,
        o.end_words, o.capacity, o.end_words > o.capacity AS past_rule
 FROM (
@@ -640,9 +679,14 @@ FROM (
          c.capacity
   FROM plan_book_words w
   JOIN reading_plan p ON p.user_id = w.user_id AND p.book_id = w.book_id AND p.period = w.period
-  JOIN plan_capacity c ON c.user_id = w.user_id AND c.year = w.year AND c.quarter = w.quarter
+  JOIN plan_capacity_on(p_today) c ON c.user_id = w.user_id AND c.year = w.year AND c.quarter = w.quarter
   WHERE w.quarter IS NOT NULL
-) o;
+) o
+$$;
+
+-- plan_overage_on at the Eastern day, for a reader that names none.
+CREATE OR REPLACE VIEW plan_overage AS
+SELECT * FROM plan_overage_on((now() AT TIME ZONE 'America/New_York')::date);
 
 -- The comics Up next queue with each run's state (task 1.10, data model 2.16).
 -- The order is the only thing stored; whether a queued run is still up next is

@@ -29,6 +29,7 @@ When the quarter you're in holds more unread words than your pace can read in it
 - Amber clears when you decide, keeping included (`.claude/rules/ui.md` § Style).
 - Screens: `bdash` (the *This quarter* strip; the feel pass, D-40, draws the dashboard: `design/Ledger Feel Review.dc.html`, `design/STYLE_GUIDE.md` §14) and `plan` in `design/mockups.html`; both are redrawn with the line (`ui.redrawFiles`).
 - Rules: `.claude/rules/ui.md`, `.claude/rules/schema.md`; the UX floor (`docs/04-design.md` § 10).
+- *From TASK-168 (5.21, PR #395):* the figure is `plan_capacity_on(p_today)`'s `capacity` (D-203): for the quarter you're in, the days left × your pace **plus the words already read there**, so *what fits* is `capacity − read words` and the room is `capacity − planned_words`; every reader passes `today()`, so a test fixes the day with one mock (`test/capacity.test.ts`). The dashboard strip (`src/components/QuarterStrip.tsx`) still labels that figure *Xk a quarter*, which for this quarter now means read plus what the days left hold; the line this task adds to that strip is the place to settle its wording.
 
 ## Acceptance criteria
 

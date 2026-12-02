@@ -72,6 +72,24 @@ export const daysInYear = (year: number) => ((year % 4 === 0 && year % 100 !== 0
 export const wordsPerYear = (s: Pick<ReadingSettings, "minutesPerDay" | "wordsPerMinute">, year: number) =>
   s.minutesPerDay * s.wordsPerMinute * daysInYear(year);
 
+/**
+ * A year's (`quarter` null) or a quarter's capacity with nothing read in it, as `plan_capacity_on` gives it
+ * (etl/views.sql; task 5.21, D-203): the period `today` (`YYYY-MM-DD`, the Eastern day) is in counts the
+ * days left, today included; any other period the year's days, a quarter a quarter of them.
+ */
+export function periodCapacity(
+  s: Pick<ReadingSettings, "minutesPerDay" | "wordsPerMinute">, year: number, quarter: number | null, today: string,
+): number {
+  const [y, m, d] = today.split("-").map(Number);
+  const thisQuarter = Math.floor((m - 1) / 3) + 1;
+  if (year !== y || (quarter !== null && quarter !== thisQuarter)) {
+    return wordsPerYear(s, year) / (quarter === null ? 1 : 4);
+  }
+  // The period runs to the first of the next year or quarter; Date.UTC counts whole days with no clock change.
+  const end = quarter === null ? Date.UTC(y + 1, 0, 1) : Date.UTC(y, thisQuarter * 3, 1);
+  return s.minutesPerDay * s.wordsPerMinute * Math.round((end - Date.UTC(y, m - 1, d)) / 86_400_000);
+}
+
 /** `3.0M`, or `850k` under a million. */
 export function formatWords(words: number): string {
   return words >= 1_000_000 ? `${(words / 1_000_000).toFixed(1)}M` : `${Math.round(words / 1000)}k`;

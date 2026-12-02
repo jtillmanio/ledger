@@ -474,6 +474,11 @@ Planning-doc edits and candidate decisions waiting for your yes
 session, and that session or the next `/track-follow-ups` run makes the change
 and notes where it went.
 
+- [ ] Update `docs/03-data-model.md` § the views table, `plan_capacity`'s row (from TASK-168, 5.21, PR #395; D-203):
+      after "a quarter a quarter of it", add "; the year and quarter you're in count the days left, today
+      included, plus the words already read there (`plan_capacity_on(p_today)`; `plan_overage_on` likewise)".
+      The row still describes the whole-period rule only.
+      *after the switch:* a line of prose; the code and D-203 already say it, and no load depends on it.
 - [x] Amend TASK-123's AC-5 (from TASK-123, 5.17b, PR #313; owner, 2026-11-20, kept 32px at
       the gate): "the chips are named toggles of at least 44px on a phone" becomes "at least
       32px tall on a phone (design § 10, small buttons), 24px elsewhere". The build and its
