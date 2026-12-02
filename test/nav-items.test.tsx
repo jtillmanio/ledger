@@ -528,6 +528,35 @@ describe("the tab row (2.2i, AC-2)", () => {
   });
 });
 
+// The owner, 2026-12-01, at the books cutover: from Books to Settings on a desktop, the sidebar showed
+// Comics' screens. The rail and the sidebar draw the last medium on a screen under none, as the phone bar does.
+describe("the rail and the sidebar on a screen under no medium", () => {
+  const sets = (lastMedium?: "books" | "watch") => ({
+    "the tablet rail": renderToString(<NavRail inbox={null} lastMedium={lastMedium} />),
+    "the sidebar": renderToString(<Sidebar inbox={null} lastMedium={lastMedium} />),
+  });
+
+  it("draws the last medium's screens on /settings, /progress and /inbox", () => {
+    for (const path of ["/settings", "/progress", "/inbox"]) {
+      nav.pathname = path;
+      for (const [name, html] of Object.entries(sets("books"))) {
+        expect(html, `${name} ${path}`).toContain(`href="${hrefOf("books-library")}"`);
+        expect(html, `${name} ${path}`).not.toContain('href="/comics/runs"');
+      }
+    }
+  });
+
+  it("is comics before any medium is known, and a screen's own medium wins over the last", () => {
+    nav.pathname = "/settings";
+    for (const [name, html] of Object.entries(sets())) expect(html, name).toContain('href="/comics/runs"');
+    nav.pathname = "/comics/runs";
+    for (const [name, html] of Object.entries(sets("books"))) {
+      expect(html, name).toContain('href="/comics/runs"');
+      expect(html, name).not.toContain(`href="${hrefOf("books-library")}"`);
+    }
+  });
+});
+
 describe("Progress (task 5.12, AC-5)", () => {
   const item = NAV_ITEMS.find((i) => i.id === "progress")!;
   const current = (html: string) => [...html.matchAll(/<a [^>]*aria-current="page"[^>]*>(?:(?!<\/a>).)*<\/a>/g)].map((m) => m[0]);
