@@ -1,14 +1,14 @@
 ---
 id: TASK-169
 title: 5.22 The plan opens on the quarter you're in
-status: Ready
+status: In progress
 depends_on: []
 size: S
 model: sonnet
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 6b45fcad
 ---
 
 # TASK-169 — 5.22 The plan opens on the quarter you're in
@@ -59,7 +59,26 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved 2026-12-02 by the owner with the recommendations below (run on Opus at the owner's word).
+
+**Steps**
+1. `src/lib/plan-rail.ts`: `quarterGroups(quarters, focus, current)` → `{ ahead, earlier }`. In the year you're in (`current`), `ahead` is the quarter you're in and the later ones, `earlier` the ones before it, both Q-ascending; any other year, `ahead` is all four and `earlier` is empty.
+2. `src/components/PlanQuarterRows.tsx`: a new `current` prop. Draw `ahead` as today (one open, the rest summary rows), then, only when `earlier` is non-empty, the *Earlier this year* disclosure: a real `<button aria-expanded aria-controls>` with a chevron, starting closed, and a panel (`hidden` while closed) that draws `earlier` with the same quarter renderer, so a quarter opened in it behaves as any quarter row does (its rows, **Move**, *Plan this quarter…*; focus moves to its heading as now). Toggling the group doesn't touch `open`, so focus stays on the button. The room row stays last.
+3. `src/app/books/plan/page.tsx`: pass `current={year === thisYear}` (it already computes `focus`).
+4. `src/app/globals.css`: `.plan-earlier` and its button with tokens only, 44px tall at every width, as a summary row is; the chevron turns when open; a focus ring.
+5. Tests (below), then `design/mockups.html` (a new phone frame for this year in December: Q4 open, *Earlier this year* closed, plus a notes bullet) and `design/mockups-index.md` (the `plan` line names it).
+
+**Files**: the five in *Files likely touched*, plus `src/lib/plan-rail.ts` (the pure split, so AC-2 is a unit test), `test/plan-rail.test.ts`, `test/plan-page.test.tsx` (not listed: its summary-order assertion changes, since Q1 of the year you're in now sits in the group), and a new `test/e2e/plan-quarters.spec.ts`; and (revision 1, after Verify R1) `test/e2e/shard-times.json`, the new spec's recorded time, so the shard plan stays balanced (`test/e2e-shards.test.ts`; as 1.17c did). 10 files, UI only, no schema: one task, not split (most are tests and the mockup).
+
+**Test strategy**
+- AC-1: `test/plan-page.test.tsx` renders the real page with `today` fixed at 2026-12-01: 2026 draws Q4 first, *Earlier this year* `aria-expanded="false"` over a `hidden` panel holding Q1–Q3 in order; 2027 draws Q1–Q4 in order with no button. The browser half (`test/e2e/plan-quarters.spec.ts`, 390 and 1280px, `@at-w390-light`): the server's clock can't be fixed in a browser run, so the spec reads the real Eastern day (today 2026-12-02, which is AC-1's case): this year's quarter first, the button closed, opening shows the earlier quarters in order with `aria-expanded` following, closing hides them; next year Q1–Q4 in order; axe.
+- AC-2: `quarterGroups` unit tests in `test/plan-rail.test.ts` (Q2: [2,3,4]/[1]; Q1: [1,2,3,4]/[]; Q4; another year); the page test at 2027-05-10 (Q2) and 2027-02-10 (Q1: no button).
+- AC-3: the browser spec opens a quarter in the group: its heading takes focus and *Plan this quarter…* shows; on load the open quarter is this one.
+- AC-4: the browser spec: the button's name, 44px at 390, focus stays on it after each toggle, and a screenshot at each of the six `ui.viewports` widths; ui-verifier walks it.
+
+**Risks / open questions**: the browser spec can't pin 2026-12-01 on the server (no test clock; adding one is out of scope); the page test pins it, and the spec asserts against the real date, so in Q1 it checks that no button is drawn. The rail stays Q1–Q4 (Context).
+
+**Follow-ups**: none found at plan time.
 
 ## Review log
 

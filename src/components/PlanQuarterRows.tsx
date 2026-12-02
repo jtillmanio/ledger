@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import BookPlace from "@/components/BookPlace";
 import { PlanSheetButton } from "@/components/PlanSheet";
 import type { PeriodCapacity, PlanRow } from "@/db/queries";
 import { subParts } from "@/lib/format";
-import { genreHue, kWords, periodName } from "@/lib/plan-rail";
+import { genreHue, kWords, periodName, quarterGroups } from "@/lib/plan-rail";
 
 // Loaded on the first Move, as BookRowMenu loads it: the page carries none of the sheet until then.
 const PlanPickerSheet = dynamic(() => import("@/components/PlanPicker"), { ssr: false });
@@ -26,13 +26,17 @@ const books = (n: number) => `${n} ${n === 1 ? "book" : "books"}`;
  * the page has is `room`, the room left across the quarters ahead; no quarter draws one of its own.
  * A year accepted as a stretch year (task 2.7, `settled`) still says each quarter's overage, in grey.
  * Each quarter offers *Plan this quarter…*, and the room row *Suggest*, which open the planning sheet
- * (task 2.10b) there and at the quarter ahead with the most room.
+ * (task 2.10b) there and at the quarter ahead with the most room. In the year you're in (`current`), the
+ * quarter you're in comes first and the ones already over fold under *Earlier this year*, a closed
+ * disclosure below the ones ahead (task 5.22); any other year is Q1–Q4.
  */
-export default function PlanQuarterRows({ quarters, rows, focus, room, settled = false, suggest }: {
+export default function PlanQuarterRows({ quarters, rows, focus, current = false, room, settled = false, suggest }: {
   quarters: PeriodCapacity[];
   rows: PlanRow[];
-  /** The quarter open at first, 1–4. */
+  /** The quarter open at first, 1–4: in the year you're in, the quarter you're in. */
   focus: number;
+  /** The year shown is the one you're in: the quarters before `focus` fold under *Earlier this year* (task 5.22). */
+  current?: boolean;
   /** The empty state's line, or null when no quarter ahead is empty. */
   room: string | null;
   /** The year is accepted as a stretch year: an overage is a decision made, so its badge is grey, not amber. */
@@ -43,6 +47,8 @@ export default function PlanQuarterRows({ quarters, rows, focus, room, settled =
   const overBadge = settled ? "bdg dn" : "bdg bl";
   const [open, setOpen] = useState(focus);
   const [moving, setMoving] = useState<{ row: PlanRow; opener: HTMLButtonElement } | null>(null);
+  const [earlierOpen, setEarlierOpen] = useState(false);
+  const earlierId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const changed = useRef(false);
 
@@ -51,68 +57,85 @@ export default function PlanQuarterRows({ quarters, rows, focus, room, settled =
     if (changed.current) heading.current?.focus();
   }, [open]);
 
+  const { ahead, earlier } = quarterGroups(quarters, focus, current);
+
+  const drawQuarter = (cap: PeriodCapacity) => {
+    const n = cap.quarter ?? 0;
+    const over = cap.plannedWords - cap.capacity;
+    const name = periodName(cap.period);
+    const planThis = (
+      <PlanSheetButton target={cap.period} className="btn sec sm plan-this">
+        Plan this quarter…<span className="sr-only"> ({name})</span>
+      </PlanSheetButton>
+    );
+    if (n !== open) {
+      return (
+        <div key={cap.period} className="plan-sum-row">
+          <button type="button" className="plan-sum" aria-expanded="false" data-period={cap.period}
+            onClick={() => { changed.current = true; setOpen(n); }}>
+            <b>{name}</b>
+            <span className="mono">{kWords(cap.plannedWords)}</span>
+            <span className="plan-count">{books(cap.books)}</span>
+            {over > 0
+              ? <span className={overBadge}>over {kWords(over)}</span>
+              : <span className="bdg dn">{kWords(-over)} room</span>}
+          </button>
+          {planThis}
+        </div>
+      );
+    }
+    const mine = rows.filter((r) => r.period === cap.period);
+    return (
+      <div key={cap.period} className="plan-open" data-period={cap.period}>
+        <div className="plan-open-head">
+        <h2 ref={heading} tabIndex={-1}>
+          {name} · <span className="mono">{kWords(cap.plannedWords)} of {kWords(cap.capacity)}</span>
+          {over > 0 && <span className={overBadge}>over {kWords(over)}</span>}
+        </h2>
+        {planThis}
+        </div>
+        {mine.length > 0 && (
+          <ul className="plan-rows">
+            {mine.map((r) => (
+              <li key={r.id} className="plan-row" data-book={r.id} style={{ "--hue": `var(${genreHue(r.genres)})` } as React.CSSProperties}>
+                <span className="rb">
+                  <span className="row-head">
+                    <span className="row-title">{r.title}</span>
+                    <span className="row-meta mono rm" data-wc={r.estimated ? "estimated" : undefined}>{rowWords(r)}</span>
+                  </span>
+                  <span className="row-sub">
+                    <BookPlace parts={subParts({
+                      author: r.author, author_id: r.authorId, universe: r.universe, universe_id: r.universeId,
+                      series: r.series, series_id: r.seriesId, series_position: r.seriesPosition,
+                    })} />
+                  </span>
+                </span>
+                <button type="button" className="btn sec sm plan-move" aria-label={`Move ${r.title}`}
+                  onClick={(e) => setMoving({ row: r, opener: e.currentTarget })}>Move</button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    );
+  };
+
   return (
     <section className="plan-quarters" aria-label="Quarters">
-      {quarters.map((cap) => {
-        const n = cap.quarter ?? 0;
-        const over = cap.plannedWords - cap.capacity;
-        const name = periodName(cap.period);
-        const planThis = (
-          <PlanSheetButton target={cap.period} className="btn sec sm plan-this">
-            Plan this quarter…<span className="sr-only"> ({name})</span>
-          </PlanSheetButton>
-        );
-        if (n !== open) {
-          return (
-            <div key={cap.period} className="plan-sum-row">
-              <button type="button" className="plan-sum" aria-expanded="false" data-period={cap.period}
-                onClick={() => { changed.current = true; setOpen(n); }}>
-                <b>{name}</b>
-                <span className="mono">{kWords(cap.plannedWords)}</span>
-                <span className="plan-count">{books(cap.books)}</span>
-                {over > 0
-                  ? <span className={overBadge}>over {kWords(over)}</span>
-                  : <span className="bdg dn">{kWords(-over)} room</span>}
-              </button>
-              {planThis}
-            </div>
-          );
-        }
-        const mine = rows.filter((r) => r.period === cap.period);
-        return (
-          <div key={cap.period} className="plan-open" data-period={cap.period}>
-            <div className="plan-open-head">
-            <h2 ref={heading} tabIndex={-1}>
-              {name} · <span className="mono">{kWords(cap.plannedWords)} of {kWords(cap.capacity)}</span>
-              {over > 0 && <span className={overBadge}>over {kWords(over)}</span>}
-            </h2>
-            {planThis}
-            </div>
-            {mine.length > 0 && (
-              <ul className="plan-rows">
-                {mine.map((r) => (
-                  <li key={r.id} className="plan-row" data-book={r.id} style={{ "--hue": `var(${genreHue(r.genres)})` } as React.CSSProperties}>
-                    <span className="rb">
-                      <span className="row-head">
-                        <span className="row-title">{r.title}</span>
-                        <span className="row-meta mono rm" data-wc={r.estimated ? "estimated" : undefined}>{rowWords(r)}</span>
-                      </span>
-                      <span className="row-sub">
-                        <BookPlace parts={subParts({
-                          author: r.author, author_id: r.authorId, universe: r.universe, universe_id: r.universeId,
-                          series: r.series, series_id: r.seriesId, series_position: r.seriesPosition,
-                        })} />
-                      </span>
-                    </span>
-                    <button type="button" className="btn sec sm plan-move" aria-label={`Move ${r.title}`}
-                      onClick={(e) => setMoving({ row: r, opener: e.currentTarget })}>Move</button>
-                  </li>
-                ))}
-              </ul>
-            )}
+      {ahead.map(drawQuarter)}
+      {earlier.length > 0 && (
+        // The quarters of this year already over (task 5.22): one closed group under the ones ahead. Opening
+        // it leaves focus on its button; opening a quarter inside moves focus to that quarter's heading.
+        <div className="plan-earlier">
+          <button type="button" className="plan-earlier-btn" aria-expanded={earlierOpen} aria-controls={earlierId}
+            onClick={() => setEarlierOpen((o) => !o)}>
+            Earlier this year<span className="plan-earlier-chev" aria-hidden="true" />
+          </button>
+          <div id={earlierId} className="plan-earlier-list" hidden={!earlierOpen}>
+            {earlier.map(drawQuarter)}
           </div>
-        );
-      })}
+        </div>
+      )}
       {room && (
         <div className="plan-room">
           <p className="plan-room-line">{room}</p>
