@@ -1,7 +1,7 @@
 ---
 id: TASK-169
 title: 5.22 The plan opens on the quarter you're in
-status: In progress
+status: Review
 depends_on: []
 size: S
 model: sonnet
@@ -28,10 +28,10 @@ On this year's plan, the quarter you're in comes first and the quarters already 
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim): (proposed; the owner agrees it by merging or edits it first) in the browser (0.11) at 390 and 1280px, with today 2026-12-01: the 2026 plan shows Q4 first and Q1–Q3 behind a closed *Earlier this year* button that opens them in order, with `aria-expanded` following; the 2027 plan shows Q1–Q4 in order; axe passes.
-- [ ] AC-2: Given today is in Q2 of this year, then the plan shows Q2, Q3, Q4 in that order and *Earlier this year* holds Q1 alone; given today is in Q1, no *Earlier this year* button is drawn.
-- [ ] AC-3: Opening a quarter inside *Earlier this year* works as a quarter row does today (its rows, *Plan this quarter…*), and the quarter you're in is still the one drawn open on load.
-- [ ] AC-4: The plan page meets the UX floor (`docs/04-design.md` § 10): the *Earlier this year* button is a real button with a name, at least 44px tall on the phone, focus stays on it when it opens and closes, and screenshots at each `ui.viewports` width.
+- [x] AC-1 (roadmap **Check:**, verbatim): (proposed; the owner agrees it by merging or edits it first) in the browser (0.11) at 390 and 1280px, with today 2026-12-01: the 2026 plan shows Q4 first and Q1–Q3 behind a closed *Earlier this year* button that opens them in order, with `aria-expanded` following; the 2027 plan shows Q1–Q4 in order; axe passes.
+- [x] AC-2: Given today is in Q2 of this year, then the plan shows Q2, Q3, Q4 in that order and *Earlier this year* holds Q1 alone; given today is in Q1, no *Earlier this year* button is drawn.
+- [x] AC-3: Opening a quarter inside *Earlier this year* works as a quarter row does today (its rows, *Plan this quarter…*), and the quarter you're in is still the one drawn open on load.
+- [x] AC-4: The plan page meets the UX floor (`docs/04-design.md` § 10): the *Earlier this year* button is a real button with a name, at least 44px tall on the phone, focus stays on it when it opens and closes, and screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -56,6 +56,8 @@ On this year's plan, the quarter you're in comes first and the quarters already 
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- A browser run can't fix the server's "today", so the browser half of the Check reads the real Eastern day (its Q1 branch runs only January to March); the page test pins 2026-12-01, 2027-05-10 and 2027-02-10 → not tracked: a server test clock would put a test hook on the production date path, and no task has needed one; the pinned page render covers every case
 
 ## Plan
 
@@ -84,13 +86,19 @@ Approved 2026-12-02 by the owner with the recommendations below (run on Opus at 
 
 _Filled by /implement-task. One line per round._
 
+- Verify R1 FAIL(1) (`test/e2e-shards.test.ts`: 8-shard balance 1.034, the new spec had no recorded time) → `shard-times.json` (revision 1) | Verify R2 PASS (143 files, 2981 tests) | touched specs (plan-quarters, plan-rail) in w390-light PASS 35/35
+- Spec R1 CHANGES (FAIL: `plan-rail.spec.ts:660` waited on a summary row hidden in Q4; PLAN GAP) → fixed (revision 2) → Spec R2 APPROVE
+- Audit R1 PASS (every AC PROVEN; Q1 and next-year cases are guards for unchanged behaviour)
+- UI R1 PASS (six widths light, 390 and 1280 dark; AC-2 not reachable live in Q4, covered by the page tests; screenshots in the session scratchpad)
+- CI R1 (head 5abcbc3f): see the PR
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 2 (spec), 1 (audit), 1 (UI)
+- First-pass AC FAILs: 0 (one regression in an existing spec, found by spec-reviewer R1)
+- Plan revisions after approval: 2 (shard-times.json; plan-rail.spec.ts)
