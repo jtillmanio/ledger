@@ -9,7 +9,7 @@ wins (D-1): recount and fix this page, don't argue from it.
 
 ## Where we are
 
-**129 of 236 roadmap entries done (55%).** **The books cutover is done**
+**130 of 241 roadmap entries done (54%).** **The books cutover is done**
 (1.26, TASK-061, 2026-12-02): **the app is the record for books.**
 Production had its last full load, `LEDGER_LIVE` is `true` (the repo
 variable and `.env.live`), so `npm run rebuild` and the full `load` refuse
@@ -59,11 +59,11 @@ tasklist's *Build order* is (D-129, D-139).
 | M14 The run detail and the detail sheets | 5 / 10 | 3.5c, 3.5d, 3.6 → 3.6b → 3.6c |
 | M15 Adding at scale | 0 / 3 | Not started |
 | M16 Enrichment and covers | 10 / 12 | 4.1, 4.2b; no task files |
-| M17 Book surfaces | 17 / 27 | 1.9b (TASK-167, Draft); 5.7c, 5.19, 5.20; 5.21–5.26 (the switch walk, 2026-12-01); no other task files |
+| M17 Book surfaces | 17 / 31 | 1.9b (TASK-167, Draft); 5.7c, 5.19, 5.20; 5.21–5.26 (the switch walk, 2026-12-01); 5.27–5.30 (the owner's notes, 2026-12-02); no other task files |
 | M18 Comic surfaces | 0 / 7 | Not started; 5.6 → 5.10 are pulled ahead of 1.28 |
 | M19 Find and look back | 0 / 6 | Not started |
 | M20 Devices and input | 0 / 6 | Not started |
-| M21 Hardening and the last pass | 6 / 24 | 6.27 (TASK-166, Ready, its last part); 6.30 (built in PR #384, not ticked: its Check's hard load of a screen under no medium is the owner's question); 6.36 (the switch walk); the rest not started |
+| M21 Hardening and the last pass | 7 / 25 | 6.27 (TASK-166, Ready, its last part); 6.36 (the switch walk); 6.37 (the owner's notes, 2026-12-02); the rest not started |
 | M22 AI-assisted curation | 0 / 8 | Not started |
 | M23–M24 Watchlist | 0 / 10 | Not started |
 | M25 Music | 0 / 8 | Not started |
@@ -81,8 +81,8 @@ absorbed into 2.4 and 2.6).
 | 2 — The pace engine | 23 / 30 | Open: 2.1b; the comics dashboard and telescope (2.4, 2.5, 2.5b, 2.6, 2.9, 2.12) |
 | 3 — Editing | 5 / 19 | 3.4, 3.4b, 3.4c, 3.5, 3.5b done; 3.1–3.3 before 1.28 |
 | 4 — Enrichment | 10 / 12 | Open: 4.1, 4.2b |
-| 5 — Remaining surfaces | 16 / 32 | Open for books: 5.7c, 5.19–5.26; for comics: 5.2, 5.4, 5.6, 5.8, 5.10, 5.13, 5.16 (5.6 and 5.10 before 1.28) |
-| 6 — Polish | 7 / 38 | Open: 6.27's last part (TASK-166); 6.30 (built, not ticked); 6.24b, 6.24c, 6.29, 6.31–6.36; the rest not started |
+| 5 — Remaining surfaces | 16 / 36 | Open for books: 5.7c, 5.19–5.30; for comics: 5.2, 5.4, 5.6, 5.8, 5.10, 5.13, 5.16 (5.6 and 5.10 before 1.28) |
+| 6 — Polish | 8 / 39 | Open: 6.27's last part (TASK-166); 6.24b, 6.24c, 6.29, 6.31–6.37; the rest not started |
 | 7 — AI-assisted curation | 0 / 8 | Not started |
 | 8 — Watchlist (film/TV) | 0 / 10 | Not started |
 | 9 — Music | 0 / 8 | Not started |
@@ -101,9 +101,9 @@ live database (`LEDGER_LIVE` is `true`).
 
 **Ready:** 6.27's last part (TASK-166). **Draft:** 1.9b (TASK-167).
 
-**From the switch walk (2026-12-01), no task files yet:** 5.21–5.26 and
-6.36 (`docs/06-tasklist.md` M17 and M21), the books fixes the owner found
-walking production.
+**From the switch walk (2026-12-01) and the owner's notes (2026-12-02), no
+task files yet:** 5.21–5.30, 6.36 and 6.37 (`docs/06-tasklist.md` M17 and
+M21), the books fixes the owner found walking production.
 
 **Books first (D-129):** 2.1b, 3.5c, the walk's entries above, 5.7c, 5.19,
 5.20, 4.1, 4.2b and Phase 6. **Then comics:** M12, M13 with 5.6 → 5.10
@@ -112,10 +112,6 @@ pulled ahead and 1.28 at its end, then 3.6 → 3.6b → 3.6c (M14) and M15.
 Questions left for plan gates:
 
 - **2.1b**: `sessions` (a new table), when it is converted.
-- **6.30**: whether a hard load of a screen under no medium (`/inbox`
-  opened fresh after a session in books) draws the last medium from its
-  cookie. PR #384 draws it after a visit in the same page load only, since
-  the cookie arrives after paint and moved the layout (CLS).
 
 START-HERE Step 14 is the books cutover, and Step 14b the comics cutover.
 
