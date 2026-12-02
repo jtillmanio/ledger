@@ -72,8 +72,12 @@ beforeAll(async () => {
       return;
     }
     request.cookie = req.headers.cookie ?? "";
+    // The sync's body comes gzipped (content-encoding), as Vercel's 4.5 MB limit needs it: passed on as sent.
     const answer = await route.POST(new Request(`${appUrl}${req.url}`, {
-      method: "POST", headers: { "content-type": req.headers["content-type"] ?? "" }, body: Buffer.concat(chunks),
+      method: "POST", body: Buffer.concat(chunks), headers: {
+        "content-type": req.headers["content-type"] ?? "",
+        ...(req.headers["content-encoding"] && { "content-encoding": req.headers["content-encoding"] }),
+      },
     }));
     const headers: Record<string, string | string[]> = {};
     answer.headers.forEach((v, k) => { if (k !== "set-cookie") headers[k] = v; });

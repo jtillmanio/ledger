@@ -1546,9 +1546,14 @@ migrate, so it promotes `main`'s build and its smoke check passes.
 6. Put the app URL in a note at the top of the archived sheet.
 7. Point the Calibre sync (4.4) at production and **run it once by hand with
    the reads still held**. In `.env`, the file `npm run calibre:sync` and the
-   weekly task read, set `CALIBRE_SYNC_URL` to the production URL and
+   weekly task read, set `CALIBRE_SYNC_URL` to the production URL (the
+   `PRODUCTION_URL` repo variable: `gh variable get PRODUCTION_URL`),
    `APP_PASSCODE` to production's passcode (your local `npm run dev` then
-   takes that passcode too), and leave `CALIBRE_SYNC_READS=false`. This run
+   takes that passcode too) and `VERCEL_AUTOMATION_BYPASS_SECRET` to the
+   project's bypass secret (10e step 4: production is behind Vercel
+   Authentication, and without it the sync stops at Vercel's login page), and
+   leave `CALIBRE_SYNC_READS=false`. An `APP_PASSCODE` set in your Windows
+   environment wins over `.env`'s. This run
    leaves the record (`calibre_sync_reads`) the next run compares with. Turning
    the reads on before it exists is the one wrong order: a run with no record
    takes none of Calibre's read dates in and writes the Ledger's over them

@@ -97,7 +97,7 @@ milestone._
 | F-20 Follow series, authors and universes | MVP (then Later) | 1.15, 5.11, 5.12, 5.11b | M8, M17 |
 | F-21 The pace engine | Next (then Later) | 2.0, 2.0b, 2.0c, 2.1, 2.1b, 6.12 | M10, M20 |
 | F-22 Books dashboard and the plan rail | Next | 2.2, 2.2b, 2.2k | M10 |
-| F-23 Plan editing and rebalance | MVP (D-139) | 2.3, 2.7, 2.8, 2.10 | M11 |
+| F-23 Plan editing and rebalance | MVP (D-139) | 2.3, 2.7, 2.8, 2.10, 5.21, 5.22, 5.26 | M11, M17 |
 | F-24 Comics dashboard and the telescope | Next | 2.5, 2.5b, 2.4 | M12 |
 | F-25 Unlock cost, leverage and the frontier | Next | 2.6, 6.2b | M12 |
 | F-26 Run list by track and block | Next | 2.9 | M12 |
@@ -108,7 +108,7 @@ milestone._
 | F-31 Ratings, notes and DNF | MVP (3.4, 5.5; D-139), then Later (5.4) | 3.4, 5.4, 5.5 | M14, M18, M17 |
 | F-32 Adding at scale | Next | 3.10, 3.11, 3.12 | M15 |
 | F-33 Metadata backfill and covers | MVP (4.2, 4.4; D-133, D-139), then Later (4.1, 4.3) | 4.1, 4.2, 4.3, 4.3b, 4.4, 4.4b, 4.6, 4.6b, 4.2b | M16 |
-| F-34 Shelves with context | MVP (5.1, D-139), then Later (8.6) | 5.1, 8.6, 5.1b | M17, M24 |
+| F-34 Shelves with context | MVP (5.1, D-139), then Later (8.6) | 5.1, 8.6, 5.1b, 5.25 | M17, M24 |
 | F-35 Tracks page | Later | 5.2 | M18 |
 | F-36 Editions: collected in | Later | 5.6, 5.10 | M18 |
 | F-37 Coming out | Later | 5.7, 5.7b, 5.7c, 5.8 | M17, M18 |
@@ -134,17 +134,17 @@ milestone._
 | F-57 Music dashboard and status | Later | 9.6 | M25 |
 | F-58 Audiobooks | MVP | 1.23, 4.4c | M9, M16 |
 | F-59 A queue to listen next | MVP (D-139) | 5.14 | M17 |
-| F-60 Rank a book as I finish it, and every year's top ten | MVP (D-139) | 3.4b, 3.4c | M14 |
+| F-60 Rank a book as I finish it, and every year's top ten | MVP (D-139) | 3.4b, 3.4c, 6.36 | M14, M21 |
 | F-61 New albums from the artists I follow on Spotify | Later | 9.7 | M25 |
 | F-62 Games: search, a queue, by my platforms | Later | 10.0, 10.1, 10.2, 10.3 | M26 |
 | F-63 Games coming out | Later | 10.4 | M26 |
 | F-64 Games dashboard | Later | 10.5 | M26 |
-| F-65 Plan a year or a quarter, with suggestions | MVP (D-139) | 2.10b, 2.10c | M11 |
+| F-65 Plan a year or a quarter, with suggestions | MVP (D-139) | 2.10b, 2.10c, 5.23 | M11, M17 |
 | F-66 Parked, and its review | MVP (5.15, D-139), then Later (5.16, 8.8, 9.3, 10.1) | 5.15, 5.16, 8.8, 9.3, 10.1, 5.18 | M17, M18 (then M24–M26) |
 | F-67 Game shelves | Later | 10.6 | M26 |
 | F-68 Follow what I'm reading, and see what's next in it | MVP (D-139) | 2.2c, 2.2h, 2.2d, 2.10b | M10, M11 |
 | F-69 In the middle of, and completed | Later | 5.12, 8.8, 9.6, 10.3 | M17 (then M24–M26) |
-| F-70 The Library, sorted | Next | 2.2e | M10 |
+| F-70 The Library, sorted | Next | 2.2e, 5.24 | M10, M17 |
 | F-71 Every screen from a phone | Next | 2.2i | M10 |
 | F-72 Where the book sits | Next (then Later) | 2.2g, 6.21 | M10, M21 |
 | F-73 What I own: physical copies and audiobooks | MVP (D-132) | 5.17, 5.17b | M17, pulled ahead of 1.26 |
@@ -508,7 +508,7 @@ with the task that first reads it.
 
 **Goal:** The remaining book surfaces.  
 **Demo at exit:** Shelves with notes, DNF with a reason, books coming out, a page per series, author and universe pages, the *In the middle of · Completed* page, a queue of audiobooks to listen next, a book parked, then reviewed back into the plan, and what you own on paper or as an audiobook, as a filter.  
-**Features:** F-34, F-31, F-37, F-38, F-20, F-59, F-66, F-69, F-73, F-17, F-12  
+**Features:** F-34, F-31, F-37, F-38, F-20, F-59, F-66, F-69, F-73, F-17, F-12, F-23, F-65, F-70  
 **Depends on:** M7 (1.9), M8 (1.15), M9 (1.23), M10 (2.2c, 2.2d), M11 (2.3)  
 **Order:** 5.1 → 5.5 → 5.7 → 5.9 → 5.11 → 5.12 → 5.14 → 5.15 → 5.17: 5.11 builds on 5.9's series page and places 2.2c's follow control there, and 5.12 opens rows on 5.9's and 5.11's pages. 5.14 needs only 1.23 and 1.9, so it can go first. 5.15 after 5.14, because parking takes a book off the listen queue. 5.7 (by 1.25), 5.17 (by the owner, D-132), and 5.1, 5.5, 5.14 and 5.15 (by the owner, D-139) are pulled ahead of 1.26; 5.9, 5.11 and 5.12 come after it.
 
@@ -533,6 +533,12 @@ with the task that first reads it.
 | ✅ | 5.18 → TASK-130 | A Parked book stays out of the plan and the listen queue, through every undo | S | _From TASK-127 and TASK-111 (PR #304, PR #311); pulled ahead of 1.26 (D-172); Check proposed_ | 5.15 |
 |  | 5.19 | A series whose id isn't the slug of its name is reachable by hand | S | _From TASK-142 (PR #347); Check proposed_ | 5.9b |
 |  | 5.20 | Series to read someday | M | _Owner intake, 2026-12-01, at 1.26 (TASK-061); not a cutover gate; Check proposed_ | 5.9, 1.15 |
+|  | 5.21 | The quarter and year you're in count only the time left | S | _Owner intake, 2026-12-01, at 1.26 (TASK-061); not a cutover gate; Check proposed_ | 2.1, 2.10b |
+|  | 5.22 | The plan opens on the quarter you're in | S | _Owner intake, 2026-12-01, at 1.26 (TASK-061); not a cutover gate; Check proposed_ | 2.3 |
+|  | 5.23 | The plan sheet finds a book by its series or universe | S | _Owner intake, 2026-12-01, at 1.26 (TASK-061); not a cutover gate; Check proposed_ | 2.10c |
+|  | 5.24 | A Library search finds every book | S | _Owner intake, 2026-12-01, at 1.26 (TASK-061); not a cutover gate; Check proposed_ | 1.22, 2.2e |
+|  | 5.25 | A new shelf opens, and adding to a shelf comes back to it | S | _Owner intake, 2026-12-01, at 1.26 (TASK-061); not a cutover gate; Check proposed_ | 5.1 |
+|  | 5.26 | Plan a reread | M | _Owner intake, 2026-12-01, at 1.26 (TASK-061); not a cutover gate; Check proposed_ | 2.3, 1.5 |
 | ✅ | 1.17c → TASK-151, TASK-152 | Log a past read of a book already read | S | _Owner intake, 2026-11-24; Phase 1's, listed here with the book surfaces; not a cutover gate; Check proposed_ | 1.17b |
 |  | 1.9b → TASK-167 | Where you are in a book: words left on In flight | M | _Owner, 2026-11-30, at 1.31's walk (from TASK-115); Phase 1's, listed here with the book surfaces; not a cutover gate; Check proposed_ | 1.9 |
 
@@ -592,7 +598,7 @@ with the task that first reads it.
 
 **Goal:** Hardening and the last pass.  
 **Demo at exit:** A malformed body answers 400; a sign-in stronger than one passcode; a Goodreads or StoryGraph import; the theme revisited once every screen exists.  
-**Features:** F-45, F-46, F-44, F-72, F-05  
+**Features:** F-45, F-46, F-44, F-72, F-05, F-60  
 **Depends on:** M19, M20  
 **Order:** 6.9 last: it is a pass over every finished screen. 6.19, 6.21 and 6.23 are pulled ahead of 1.26 (D-172). 6.24 and 6.25 follow 6.23's review (D-177, D-178); 6.25 lands before 9.0 adds a fourth medium.
 
@@ -620,6 +626,7 @@ with the task that first reads it.
 |  | 6.33 | Esc in _All reads_' pickers closes the picker, not the book sheet | S | _From TASK-152 (1.17c, PR #361); Check proposed_ | 1.17b |
 |  | 6.34 | The `⋯` row menu gets a 44px hit area on the phone | S | _Owner, 2026-11-30, at 1.31's walk (from TASK-115); Check proposed_ | — |
 |  | 6.35 | Progress's loading skeleton draws its chips at the loaded height | S | _Owner, 2026-11-30, at 1.31's walk (from TASK-115); Check proposed_ | — |
+|  | 6.36 | Top Books has no gap above its list on desktop | S | _Owner, 2026-12-01, at 1.26's walk (TASK-061); Check proposed_ | — |
 |  | 6.9 | Revisit the theme | M |  | — |
 
 ## M22: AI-assisted curation — Later
