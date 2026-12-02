@@ -5,7 +5,7 @@ import { FRESH_DAYS } from "@/lib/metron";
 import { DEFAULT_WORDS_PER_PAGE } from "@/lib/book-add";
 import { parseSort, type Dir, type Sort } from "@/lib/library-sort";
 import { decisionState, type RailBook } from "@/lib/plan-rail";
-import { DEFAULT_SETTINGS, wordsPerYear, type ReadingSettings, type SavedSettings } from "@/lib/settings";
+import { DEFAULT_SETTINGS, periodCapacity, type ReadingSettings, type SavedSettings } from "@/lib/settings";
 import { today } from "@/lib/finish-date";
 import { DEFAULT_PARKED_CADENCE, isParkedCadence, reviewDue, type ParkedReviewState } from "@/lib/parked";
 
@@ -1980,7 +1980,10 @@ export interface PeriodCapacity {
   period: string;
   year: number;
   quarter: number | null;
-  /** Words you can read in the period at your settings; a quarter is a quarter of the year. */
+  /**
+   * Words you can read in the period at your settings; a quarter is a quarter of the year. The year and quarter
+   * you're in count the days left plus the words already read there, so room is what the days left hold (5.21).
+   */
   capacity: number;
   plannedWords: number;
   statedWords: number;
@@ -1999,13 +2002,14 @@ export interface PeriodCapacity {
  * How full a year and each of its quarters are against your capacity (task 2.1, F-21, D-115),
  * from `plan_capacity`, filtered to the year before it aggregates. A year nothing counts in has no
  * rows there, so it reads as empty at your settings' capacity. A page that reads your settings
- * anyway passes its read (`settings`), so that case costs no second round trip (task 2.2).
+ * anyway passes its read (`settings`), so that case costs no second round trip (task 2.2). `day` is the
+ * Eastern day the figures are for (`YYYY-MM-DD`, today by default): the period it is in counts from it (5.21).
  */
 export async function planCapacity(
-  userId: string, year: number, settings?: Promise<ReadingSettings>,
+  userId: string, year: number, settings?: Promise<ReadingSettings>, day = today(),
 ): Promise<YearCapacity> {
-  const rows = await capacityRows(userId, year, year);
-  if (rows.length === 0) return emptyYear(await (settings ?? readingSettings(userId)), year);
+  const rows = await capacityRows(userId, year, year, day);
+  if (rows.length === 0) return emptyYear(await (settings ?? readingSettings(userId)), year, day);
   return { year: rows[0], quarters: rows.slice(1) };
 }
 
@@ -2013,31 +2017,30 @@ export async function planCapacity(
 export type YearCapacity = { year: PeriodCapacity; quarters: PeriodCapacity[] };
 
 /**
- * `plan_capacity`'s rows for the years `from`…`to`, each year before its quarters. One year is
+ * `plan_capacity_on(day)`'s rows for the years `from`…`to`, each year before its quarters. One year is
  * read with `year =`, the form the view pushes down into its scan (test/capacity.test.ts's
  * EXPLAIN); a range only for the chips' few years. Two whole statements, not a nested `sql`
  * fragment: test/query-budget.test.ts counts every `sql` call as a query.
  */
-const capacityRows = (userId: string, from: number, to: number) => (from === to
+const capacityRows = (userId: string, from: number, to: number, day: string) => (from === to
   ? sql<PeriodCapacity[]>`
     SELECT period, year, quarter, capacity, planned_words AS "plannedWords", stated_words AS "statedWords",
            estimated_words AS "estimatedWords", books, read_books AS "readBooks", unknown_books AS "unknownBooks",
            load, estimated_share AS "estimatedShare"
-    FROM plan_capacity WHERE user_id = ${userId} AND year = ${from}
+    FROM plan_capacity_on(${day}::date) WHERE user_id = ${userId} AND year = ${from}
     ORDER BY quarter NULLS FIRST`
   : sql<PeriodCapacity[]>`
     SELECT period, year, quarter, capacity, planned_words AS "plannedWords", stated_words AS "statedWords",
            estimated_words AS "estimatedWords", books, read_books AS "readBooks", unknown_books AS "unknownBooks",
            load, estimated_share AS "estimatedShare"
-    FROM plan_capacity WHERE user_id = ${userId} AND year BETWEEN ${from} AND ${to}
+    FROM plan_capacity_on(${day}::date) WHERE user_id = ${userId} AND year BETWEEN ${from} AND ${to}
     ORDER BY year, quarter NULLS FIRST`);
 
-/** A year nothing counts in: empty, at your settings' capacity. */
-function emptyYear(settings: ReadingSettings, year: number): YearCapacity {
-  const capacity = wordsPerYear(settings, year);
+/** A year nothing counts in: empty, at your settings' capacity on `day` (`periodCapacity`, the view's rule). */
+function emptyYear(settings: ReadingSettings, year: number, day: string): YearCapacity {
   const empty = (quarter: number | null): PeriodCapacity => ({
     period: quarter === null ? String(year) : `${year}-Q${quarter}`, year, quarter,
-    capacity: quarter === null ? capacity : capacity / 4,
+    capacity: periodCapacity(settings, year, quarter, day),
     plannedWords: 0, statedWords: 0, estimatedWords: 0, books: 0, readBooks: 0, unknownBooks: 0,
     load: 0, estimatedShare: null,
   });
@@ -2049,14 +2052,14 @@ function emptyYear(settings: ReadingSettings, year: number): YearCapacity {
  * with its current words against capacity, as `planCapacity` reads them, in one read of
  * `plan_capacity`. Your settings are read only when a year has nothing planned.
  */
-export async function planYears(userId: string, first: number, count = 5): Promise<YearCapacity[]> {
-  const rows = await capacityRows(userId, first, first + count - 1);
+export async function planYears(userId: string, first: number, count = 5, day = today()): Promise<YearCapacity[]> {
+  const rows = await capacityRows(userId, first, first + count - 1, day);
   let settings: Promise<ReadingSettings> | undefined;
   return Promise.all(Array.from({ length: count }, async (_, i) => {
     const year = first + i;
     const mine = rows.filter((r) => r.year === year);
     if (mine.length) return { year: mine[0], quarters: mine.slice(1) };
-    return emptyYear(await (settings ??= readingSettings(userId)), year);
+    return emptyYear(await (settings ??= readingSettings(userId)), year, day);
   }));
 }
 
@@ -2087,7 +2090,7 @@ export async function planDecision(userId: string, year: number): Promise<PlanDe
     FROM (SELECT ${year}::int AS year) y
     LEFT JOIN plan_capacity c ON c.user_id = ${userId} AND c.year = y.year AND c.quarter IS NULL
     LEFT JOIN plan_acceptance a ON a.year = y.year`;
-  const capacity = row.capacity ?? wordsPerYear(await readingSettings(userId), year);
+  const capacity = row.capacity ?? periodCapacity(await readingSettings(userId), year, null, today());
   const plannedWords = row.plannedWords ?? 0;
   const acceptedTotal = row.acceptedTotal === null ? null : Number(row.acceptedTotal);
   const state = decisionState({ plannedWords, capacity }, acceptedTotal);
@@ -2594,7 +2597,7 @@ export async function planSuggestions(userId: string, target: string, today: str
   if (!TARGET.test(target)) throw new Error(`not a year or a quarter: ${target}`);
   const year = Number(target.slice(0, 4));
   const quarter = target.length > 4 ? Number(target.slice(-1)) : null;
-  const cap = await planCapacity(userId, year);
+  const cap = await planCapacity(userId, year, undefined, today);
   const period = quarter === null ? cap.year : cap.quarters[quarter - 1];
   const room = Math.floor(period.capacity - period.plannedWords);
   return sql<PlanSuggestion[]>`

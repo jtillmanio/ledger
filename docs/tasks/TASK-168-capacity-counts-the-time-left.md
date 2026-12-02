@@ -1,14 +1,14 @@
 ---
 id: TASK-168
 title: 5.21 The quarter and year you're in count only the time left
-status: Ready
+status: In progress
 depends_on: []
 size: S
 model: opus
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 6b45fcad
 ---
 
 # TASK-168 — 5.21 The quarter and year you're in count only the time left
@@ -61,7 +61,40 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved by the owner with the recommendations below (2026-12-02: "approve plan with recommendations").
+
+**Answers to the two open questions**
+
+- *Today:* the caller passes it. `plan_capacity`'s body becomes `plan_capacity_on(p_today date)`, an inlinable SQL function, and `plan_capacity` is `SELECT * FROM plan_capacity_on(<the Eastern day>)`, same columns, for every reader that passes none (`plan_overage`, `planDecision`, the move preview, the e2e specs). `capacityRows`, `planCapacity` and `planYears` take `today` (default `today()`), and `planSuggestions` passes its own.
+- *What follows:* everything that reads the capacity, with no code change: the rail's rule, `plan_overage` (*Move the overage*), the amber card (`decisionState`), `roomAhead`, *Fits the room left*. `planned_words` keeps its meaning (read books included), and in the period you're in the capacity is **the days left × minutes × words a minute plus the words already read there**, so room (capacity − planned) is the days left less what is still unread, and a read book takes nothing from it (the Check). `plan_acceptance.accepted_total` compares against `planned_words` as before, so a settled stretch year stays settled; a year that fit can turn amber in December when its unread words pass the days left, which is the point (and 5.27's warning).
+
+**Steps**
+
+1. `etl/views.sql`: `plan_capacity_on(p_today)`, the view's aggregate plus `read_words` (internal); a period is current when its year is `p_today`'s and its quarter is `p_today`'s or null; its capacity is `rate × (period end − p_today)` days + `read_words`. Past and later periods as before. `plan_capacity` wraps it at `(now() AT TIME ZONE 'America/New_York')::date`.
+2. `src/lib/settings.ts`: `periodCapacity(settings, year, quarter, today)`, the same rule for a year nothing counts in (no read words).
+3. `src/db/queries.ts`: `capacityRows` reads `plan_capacity_on(${today})`; `planCapacity`, `planYears` take `today`; `emptyYear` uses `periodCapacity`; `planDecision`'s fallback too; `planSuggestions` passes `today` to `planCapacity`.
+4. `src/db/writes.ts`: the move preview's fallback (no row for the year) uses `periodCapacity` at `today()`.
+5. Tests, then `docs/review/decisions.md` D-203.
+
+**Files**
+
+- `etl/views.sql`: the function and the view
+- `src/lib/settings.ts`: `periodCapacity` (*listed `plan-rail.ts`; `wordsPerYear` lives here*)
+- `src/db/queries.ts`: the readers
+- `src/db/writes.ts`: the preview's fallback (*not in the list*: it computes the same figure for a year nothing counts in)
+- `test/capacity.test.ts`: AC-1 to AC-4, and the view equals the function at `today()`
+- `docs/review/decisions.md`: D-203 (AC-5)
+- *Revision 1 (Verify R1):* `test/plan-page.test.tsx`: its *Suggest* test fixes today at 2027-05-10, so Q2 is the quarter you're in and now holds 52 days; *Suggest* opens at Q3, the first whole empty quarter (the new rule, asserted).
+
+**Test strategy**
+
+- AC-1: `capacity.test.ts` "the period you're in counts from today" › nothing planned, a read book, a 100k to-read book (2026-12-01).
+- AC-2: same file › the empty-year path and the view's path agree.
+- AC-3: same file › 2026-12-31 and 2027-01-01.
+- AC-4: same file › `planSuggestions('2026-Q4', '2026-12-01')` lists the 50k book in *Fits the room left*, never the 100k.
+- AC-5: manual read of the decisions row (spec-reviewer).
+
+**Risks:** the EXPLAIN test (a year's read filters before it aggregates) needs the function inlined; e2e specs that plan in the current year read `plan_capacity`, so they follow, and CI's full run is the check.
 
 ## Review log
 

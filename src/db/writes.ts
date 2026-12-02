@@ -13,7 +13,7 @@ import type { Kind } from "@/lib/inbox";
 import { bookId, issueSlug, slug } from "@/lib/issue-slug";
 import { evenQuarters } from "@/lib/plan-rail";
 import type { ParkedCadence } from "@/lib/parked";
-import { DEFAULT_SETTINGS, wordsPerYear, type SavedSettings, type SettingsPatch } from "@/lib/settings";
+import { DEFAULT_SETTINGS, periodCapacity, type SavedSettings, type SettingsPatch } from "@/lib/settings";
 
 /** Every `book_status.status` value. `unlisted` is the level below Someday (task 1.21, D-86): a
  * book you have but haven't put on your list. `listening` is Reading by ear (task 1.23, D-85).
@@ -1947,7 +1947,8 @@ export async function previewPlanMove(userId: string, ask: PreviewAsk, to: Perio
       if (capacity === null) {
         const [s] = await tx.select({ minutesPerDay: readingSettings.minutesPerDay, wordsPerMinute: readingSettings.wordsPerMinute })
           .from(readingSettings).where(eq(readingSettings.userId, userId));
-        capacity = wordsPerYear(s ?? DEFAULT_SETTINGS, year) / (isQuarter(to) ? 4 : 1);
+        // plan_capacity's rule for a year nothing counts in: the period you're in counts the days left (5.21).
+        capacity = periodCapacity(s ?? DEFAULT_SETTINGS, year, isQuarter(to) ? Number(to.slice(-1)) : null, today());
       }
       const plannedWords = Number(row?.planned_words ?? 0) + extra;
       budget = { period: to, plannedWords, capacity, over: plannedWords > capacity ? plannedWords - capacity : null };

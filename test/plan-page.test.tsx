@@ -382,11 +382,13 @@ describe("one empty state, not one per empty quarter (AC-4)", () => {
     const line = doc.querySelectorAll(".plan-room-line");
     expect(line).toHaveLength(1);
     expect(line[0].textContent).toBe(`${kWords(room)} of room across Q2–Q4`);
-    // 2.10b's Suggest opens the planning sheet at the quarter ahead with the most room: Q2–Q4 are empty, so the first.
+    // 2.10b's Suggest opens the planning sheet at the quarter ahead with the most room: Q2–Q4 are empty, but Q2 is
+    // the quarter you're in and counts only its days left, 10 May to 30 Jun (5.21, D-203), so the first whole one, Q3.
+    expect(quarters[1].capacity).toBe(52 * 45 * 185);
     expect(doc.querySelector(".plan-room-sub")?.textContent).toBe("Suggest finds books for the quarter with the most room.");
     const suggest = doc.querySelector(".plan-room button.plan-suggest");
     expect(suggest?.textContent).toBe("Suggest");
-    expect(suggest?.getAttribute("data-plan-target")).toBe("2027-Q2");
+    expect(suggest?.getAttribute("data-plan-target")).toBe("2027-Q3");
     expect(doc.querySelector('.plan-room a[href="/books/list"]')).toBeNull();
   });
 
