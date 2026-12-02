@@ -90,7 +90,7 @@ _Filled by /implement-task. One line per round._
 - Spec R1 CHANGES (FAIL: `plan-rail.spec.ts:660` waited on a summary row hidden in Q4; PLAN GAP) → fixed (revision 2) → Spec R2 APPROVE
 - Audit R1 PASS (every AC PROVEN; Q1 and next-year cases are guards for unchanged behaviour)
 - UI R1 PASS (six widths light, 390 and 1280 dark; AC-2 not reachable live in Q4, covered by the page tests; screenshots in the session scratchpad)
-- CI R1 (head 5abcbc3f): see the PR
+- CI R1 FAIL (e2e 4/10: `mockup-tablet.spec.ts:437` and `:467`, w1280-light: the new `plan` phone frame's bar had no Settings gear) → gear restored; mockup-tablet in w1280-light 57/57, the mockup's vitest readers 183/183 | CI R2: see the PR
 
 ## Blocked
 
