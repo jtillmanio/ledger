@@ -5742,7 +5742,7 @@ it is converted.
     offers each `reason = series` row of a fixture `wishlist_review.csv`,
     and only the accepted ones are listed.
 
-- ☐ 5.21 **The quarter and year you're in count only the time left** · S.
+- ☑ 5.21 **The quarter and year you're in count only the time left** · S.
   Owner intake, 2026-12-01, at the books cutover (TASK-061): *Planned Q4
   2026 on 12/1 and it still shows 760k left; it should be less since there is
   less time.* `plan_capacity` (`etl/views.sql`) gives a quarter a quarter of

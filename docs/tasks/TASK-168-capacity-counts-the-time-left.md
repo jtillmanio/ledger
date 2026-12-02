@@ -1,7 +1,7 @@
 ---
 id: TASK-168
 title: 5.21 The quarter and year you're in count only the time left
-status: In progress
+status: Review
 depends_on: []
 size: S
 model: opus
@@ -29,11 +29,11 @@ When you plan the quarter or year you're in, the room it offers is what the days
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim): (proposed; the owner agrees it by merging or edits it first) `npm test`: with 45 minutes, 185 words a minute and today 2026-12-01, 2026-Q4 with nothing planned has 31 × 45 × 185 = 258,075 words of room, and 2026 the same; 2027-Q1 has 759,656, as before; a book read on 2026-11-15 and planned in 2026-Q4 takes nothing from that room, and a to-read one of 100,000 words leaves 158,075.
-- [ ] AC-2: Given today is 2026-12-01 and the same settings, when `planCapacity` reads 2026 with nothing planned (the `emptyYear` path) and with one book planned in another 2026 quarter (the view's path), then both answer 2026-Q4's capacity as 258,075 and Q1–Q3's as they did before the change (expected: the two paths agree).
-- [ ] AC-3: Given today is 2026-12-31, then 2026-Q4's capacity is 1 × 45 × 185 = 8,325 (today included); given today is 2027-01-01, 2026-Q4 is a past period and its capacity is as before the change.
-- [ ] AC-4: Given today is 2026-12-01, the same settings, 200,000 to-read words planned in 2026-Q4 and two unplanned to-read books of 50,000 and 100,000 words, when `planSuggestions(…, '2026-Q4', '2026-12-01')` runs, then *Fits the room left* may list the 50,000-word book and never the 100,000-word one (expected: its room is 58,075; before the change it was 559,656 and both fit).
-- [ ] AC-5: `docs/review/decisions.md` has a new row amending D-37's capacity, naming the periods that count from today and the answer to the today question above.
+- [x] AC-1 (roadmap **Check:**, verbatim): (proposed; the owner agrees it by merging or edits it first) `npm test`: with 45 minutes, 185 words a minute and today 2026-12-01, 2026-Q4 with nothing planned has 31 × 45 × 185 = 258,075 words of room, and 2026 the same; 2027-Q1 has 759,656, as before; a book read on 2026-11-15 and planned in 2026-Q4 takes nothing from that room, and a to-read one of 100,000 words leaves 158,075.
+- [x] AC-2: Given today is 2026-12-01 and the same settings, when `planCapacity` reads 2026 with nothing planned (the `emptyYear` path) and with one book planned in another 2026 quarter (the view's path), then both answer 2026-Q4's capacity as 258,075 and Q1–Q3's as they did before the change (expected: the two paths agree).
+- [x] AC-3: Given today is 2026-12-31, then 2026-Q4's capacity is 1 × 45 × 185 = 8,325 (today included); given today is 2027-01-01, 2026-Q4 is a past period and its capacity is as before the change.
+- [x] AC-4: Given today is 2026-12-01, the same settings, 200,000 to-read words planned in 2026-Q4 and two unplanned to-read books of 50,000 and 100,000 words, when `planSuggestions(…, '2026-Q4', '2026-12-01')` runs, then *Fits the room left* may list the 50,000-word book and never the 100,000-word one (expected: its room is 58,075; before the change it was 559,656 and both fit).
+- [x] AC-5: `docs/review/decisions.md` has a new row amending D-37's capacity, naming the periods that count from today and the answer to the today question above.
 
 ## Out of scope
 
@@ -103,7 +103,10 @@ Approved by the owner with the recommendations below (2026-12-02: "approve plan 
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+- Verify R1 FAIL(1: plan-page.test.tsx's Suggest target, the new rule) → fixed (plan revision 1) | Verify R2 PASS | PR #395 opened
+- Spec R1 APPROVE (2 notes, both done) | Schema R1 CHANGES (MAJOR: 2027 fixtures on the real clock; MINOR: pg_depend) | CI R1 FAIL (books-dashboard.spec.ts:541, :582, the stack fixture, every project) → fixed (plan revision 2)
+- Verify R3 FAIL(1: owner-checklist.test.ts, the new item's *after the switch:*) → fixed, that file PASS | clock moved to 2027-02-15: every capacity suite and test_views.sql PASS
+- Spec R2 APPROVE | Schema R2 APPROVE | Audit R1 PASS (AC-1–AC-4 discriminating) | CI R2 PASS (every project) | Close-out check APPROVE
 
 ## Blocked
 
@@ -111,7 +114,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 3
+- Review rounds: 2 (spec, schema); audit 1; CI 2
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 2
