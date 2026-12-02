@@ -1,7 +1,7 @@
 ---
 id: TASK-168
 title: 5.21 The quarter and year you're in count only the time left
-status: Review
+status: Done
 depends_on: []
 size: S
 model: opus
