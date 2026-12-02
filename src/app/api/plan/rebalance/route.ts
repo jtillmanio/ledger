@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { apiUserId, unauthorized } from "@/lib/auth";
+import { today } from "@/lib/finish-date";
 import { PLAN_PERIOD } from "@/lib/book-add";
 import {
   planDecision, planOverage, planRail, planYears, quarterOverage, quarterPace, readingPlanCount,
@@ -32,7 +33,7 @@ export const runtime = "nodejs";
  *
  * The quarter you're in (task 5.27, D-204), the same sheet on a quarter: POST `{ action, period }`
  * with `next` (*Move the rest into* the next quarter's end), `on_deck` or `keep` (*Keep it*: its
- * `quarter_keep` row; undone by `{ kind: "keep", period }`); GET `?period=2026-Q4` answers
+ * `quarter_keep` row, only for the quarter you're in, else 409; undone by `{ kind: "keep", period }`); GET `?period=2026-Q4` answers
  * `{ pace, overage, next }`: the quarter against its days left (`quarterPace`), the books past what
  * fits (`quarterOverage`) and the next quarter's book count.
  */
@@ -44,6 +45,8 @@ export async function POST(req: Request) {
     if (!isQuarter(period)) return bad("period is a quarter, like 2026-Q4");
     switch (action) {
       case "keep":
+        // Only the quarter you're in has a line to settle; a keep for any other would wait unseen.
+        if (period !== thisQuarter()) return NextResponse.json({ error: `${period} isn't the quarter you're in` }, { status: 409 });
         await keepQuarter(period);
         return NextResponse.json({ ok: true, undo: { kind: "keep", period } satisfies Undo });
       case "next":
@@ -104,7 +107,7 @@ export async function GET(req: Request) {
     const [pace, overage, books] = await Promise.all([
       quarterPace(userId), quarterOverage(userId, period), readingPlanCount(userId, next),
     ]);
-    return NextResponse.json({ pace, overage, next: { period: next, books } } satisfies QuarterRebalance);
+    return NextResponse.json({ pace: pace?.period === period ? pace : null, overage, next: { period: next, books } } satisfies QuarterRebalance);
   }
   const raw = params.get("year");
   if (raw === null || !/^\d{4}$/.test(raw)) return bad("year is a year, like 2027");
@@ -176,6 +179,8 @@ function parseUndo(raw: unknown): Undo | undefined {
   return undefined;
 }
 
+/** The quarter the Eastern day is in: `2026-Q4`. */
+const thisQuarter = () => { const d = today(); return `${d.slice(0, 4)}-Q${Math.floor((Number(d.slice(5, 7)) - 1) / 3) + 1}`; };
 const isQuarter = (v: unknown): v is string => typeof v === "string" && /^\d{4}-Q[1-4]$/.test(v);
 const isYear = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 1000 && (v as number) <= 9999;
 const isEnd = (v: unknown): v is PlanEnd => v === "someday" || (typeof v === "string" && PLAN_PERIOD.test(v));

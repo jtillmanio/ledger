@@ -158,6 +158,26 @@ describe("Move the rest… on the quarter (AC-1)", () => {
     expect(await quarter("2027-Q1")).toEqual([["x", 1]]);
   });
 
+  it("the rest is by the warning's own rule: a Read book ranked after the unread ones takes no room, so the unread one past what fits is found", async () => {
+    await sql`DELETE FROM reading_plan WHERE period = '2026-Q4'`;
+    await sql`DELETE FROM books WHERE id IN ('a', 'b', 'c')`;
+    await planned("u", 300_000, "2026-Q4", 1);
+    await planned("r", 100_000, "2026-Q4", 2, "2026-11-15");
+    expect(await q.quarterPace(USER, DEC_1)).toMatchObject({ left: 300_000, fits: 258_075, warn: true });
+    const { json } = await call("GET", undefined, "?period=2026-Q4");
+    expect(json.overage.books.map((b: { id: string }) => b.id)).toEqual(["u"]);
+    await call("POST", { action: "on_deck", period: "2026-Q4" });
+    expect(await quarter("2026-Q4")).toEqual([["r", 1]]);
+    expect(await q.quarterPace(USER, DEC_1)).toMatchObject({ left: 0, warn: false });
+  });
+
+  it("keeps only the quarter you're in, and a GET for another quarter answers no pace", async () => {
+    expect((await call("POST", { action: "keep", period: "2027-Q1" })).status).toBe(409);
+    expect((await sql`SELECT count(*)::int AS n FROM quarter_keep`)[0].n).toBe(0);
+    const { json } = await call("GET", undefined, "?period=2027-Q1");
+    expect(json.pace).toBeNull();
+  });
+
   it("on_deck moves them out of every quarter; a book started stays", async () => {
     await sql`UPDATE book_status SET status = 'reading' WHERE book_id = 'c'`;
     await call("POST", { action: "on_deck", period: "2026-Q4" });

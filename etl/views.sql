@@ -713,6 +713,25 @@ CROSS JOIN LATERAL (
 WHERE c.year = extract(year FROM p_today)::int AND c.quarter = extract(quarter FROM p_today)::int
 $$;
 
+-- The rest of the quarter you're in (task 5.27, D-204): its counted books not
+-- read, in the quarter's order, each with the running end of those words, and
+-- past when that end passes what the days left hold (quarter_pace_on's
+-- fits_words): the warning's own rule, so a Read book takes no room wherever
+-- it sits. *Move the rest…* moves the past ones still to read; one in hand
+-- stays. A book of unknown words takes no room (0).
+CREATE OR REPLACE FUNCTION quarter_rest_on(p_today date)
+RETURNS TABLE (user_id text, book_id text, period text, ordinal int, status text, words int, end_words bigint, past boolean)
+LANGUAGE sql STABLE AS $$
+SELECT r.user_id, r.book_id, r.period, r.ordinal, r.status, r.words, r.end_words, r.end_words > r.fits AS past
+FROM (
+  SELECT w.user_id, w.book_id, w.period, p.ordinal, w.status, w.words, q.fits_words AS fits,
+         SUM(COALESCE(w.words, 0)) OVER (PARTITION BY w.user_id ORDER BY p.ordinal, w.book_id)::bigint AS end_words
+  FROM quarter_pace_on(p_today) q
+  JOIN plan_book_words w ON w.user_id = q.user_id AND w.period = q.period AND w.status <> 'read'
+  JOIN reading_plan p ON p.user_id = w.user_id AND p.book_id = w.book_id AND p.period = w.period
+) r
+$$;
+
 -- The comics Up next queue with each run's state (task 1.10, data model 2.16).
 -- The order is the only thing stored; whether a queued run is still up next is
 -- derived here, so starting a run moves it to In flight and finishing it to

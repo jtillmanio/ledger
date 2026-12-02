@@ -87,6 +87,10 @@ Approved by the owner with the recommendations below (2026-12-02: "approve plan 
 
 - *Revision 1 (Verify R1):* `test/query-budget.test.ts` and `docs/02-architecture.md` § Performance budget, `/books` 14 → 15 and `/books/plan` 5 → 6 (the pace's one row, in the same wave; the budget's own rule); `test/comics-load.test.ts` (`quarter_keep` is a books table); `test/e2e/shard-times.json` (the new spec priced from its local runs, so the 8-shard plan stays balanced); `src/lib/plan-rail.ts` (`paceText`, `quarterLastDay`); `test/e2e/settings.spec.ts` (the strip's *this quarter*).
 
+- *Revision 2 (Spec R1):* the plan page's line is drawn as two phone frames on `rebalance` (the quarter with its line, kept and not, and the sheet on the quarter), not in the `plan` frames, which show 2027, a quarter ahead, where AC-4 draws none; the `plan` notes and its `design/mockups-index.md` row point there. The `plan` frames' rail legend keeps *a quarter* (a future quarter is a quarter of the year, D-203).
+
+- *Revision 3 (Schema R1, three MINOR):* *Move the rest…* and its sheet read `quarter_rest_on(p_today)` (new in `etl/views.sql`), the warning's own rule (unread books in order against `fits_words`), not `plan_overage_on`, whose running sum counts read words: a Read book ranked after the unread ones left the line amber with nothing to move. *Keep it* is refused (409) for a quarter you aren't in; `GET ?period=` answers `pace` only for that period. Tests in `test/quarter-pace.test.ts`.
+
 **Test strategy**
 
 - AC-1 (data): `test/quarter-pace.test.ts` › 300k warns with 258,075 fitting, 200k doesn't, a Read book adds nothing to what is left (today 2026-12-01).

@@ -2157,15 +2157,18 @@ export async function readingPlanCount(userId: string, period: string): Promise<
   return row.n;
 }
 
-/** A quarter's books past what fits (task 5.27): its rule's overage, to read, in its order; as `planOverage`. */
+/**
+ * The rest of the quarter you're in (task 5.27): its books to read past what its days left hold, in its order
+ * (`quarter_rest_on`, the warning's own rule, so a Read book takes no room); as `planOverage`. None for a
+ * quarter you aren't in.
+ */
 export async function quarterOverage(
   userId: string, period: string, day = today(),
 ): Promise<{ books: OverageBook[]; longestFirst: string[] }> {
   const books = await sql<OverageBook[]>`
     SELECT o.book_id AS id, b.title, o.period, o.ordinal, o.words
-    FROM plan_overage_on(${day}::date) o JOIN books b ON b.id = o.book_id
-    WHERE o.user_id = ${userId} AND o.year = ${Number(period.slice(0, 4))} AND o.period = ${period}
-      AND o.past_rule AND o.status = 'to_read'
+    FROM quarter_rest_on(${day}::date) o JOIN books b ON b.id = o.book_id
+    WHERE o.user_id = ${userId} AND o.period = ${period} AND o.past AND o.status = 'to_read'
     ORDER BY o.ordinal`;
   const longestFirst = [...books]
     .sort((a, b) => (b.words ?? -1) - (a.words ?? -1) || a.title.localeCompare(b.title))

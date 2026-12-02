@@ -2015,17 +2015,16 @@ export const nextQuarter = (period: string): Period => {
 };
 
 /**
- * *Move the rest…* on the quarter you're in (task 5.27, D-37): every `to_read` book past the quarter's rule
- * (`plan_overage_on` at today: the books past what its days left hold, its last-ranked) moves through
- * `planMove`, into the next quarter's end in their order (`next`) or On deck. A book started or read stays.
- * Answers the moves, which `undoPlanMoves` undoes in one.
+ * *Move the rest…* on the quarter you're in (task 5.27, D-37): every `to_read` book past what its days left hold
+ * (`quarter_rest_on` at today, the warning's own rule: its last-ranked unread books) moves through `planMove`,
+ * into the next quarter's end in their order (`next`) or On deck. A book started or read stays. Answers the
+ * moves, which `undoPlanMoves` undoes in one.
  */
 export async function moveQuarterOverage(userId: string, period: Period, to: OverageTo): Promise<PlanMove[]> {
   return inPlan(userId, undefined, async (tx) => {
     const past = await tx.execute<{ book_id: string }>(sql`
-      SELECT book_id FROM plan_overage_on(${today()}::date)
-      WHERE user_id = ${userId} AND year = ${Number(period.slice(0, 4))} AND period = ${period}
-        AND past_rule AND status = 'to_read'
+      SELECT book_id FROM quarter_rest_on(${today()}::date)
+      WHERE user_id = ${userId} AND period = ${period} AND past AND status = 'to_read'
       ORDER BY ordinal`);
     // Into a quarter each joins its end, so first first keeps their order; On deck has none.
     const target = to === "next" ? nextQuarter(period) : "on_deck";
