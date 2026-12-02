@@ -6433,7 +6433,7 @@ it is converted.
     the sheet shows the new next issue; `test/query-budget.test.ts` passes and
     no page's budget grows; axe passes.
 
-- ☐ 6.30 **The rail and the sidebar follow the last medium on a screen under
+- ☑ 6.30 **The rail and the sidebar follow the last medium on a screen under
   none** · S. From TASK-149 (6.25, 3 of 3; PR #356). On `/inbox`,
   `/progress` and `/settings` the phone's tab row draws the medium you used
   last (2.2i; `ShellFrame`'s `visited ?? cookieMedium`), but the tablet
@@ -6442,13 +6442,13 @@ it is converted.
   and the sidebar opens Comics. Draw the medium the tab row draws, with none
   current in the well or the media list, and comics only before any medium is
   known, without a flash at hydration (the cookie streams in).
-  *From TASK-061 (1.26, task/1.26-books-cutover), open question:* PR #384
+  *From TASK-061 (1.26, PR #391), answered by the owner 2026-12-02:* PR #384
   built this for a visit in the same page load (`ShellFrame`'s `visited`):
   from `/books`, the rail's *Inbox* draws Books. A hard load of `/inbox`
   still draws comics, because the medium cookie streams in after paint and
-  swapping the rail then moved the layout (CLS on `/book/[id]`). Does the
-  Check's "after visiting `/books`" include a fresh load, and so the cookie
-  read before paint? Answer before this entry is ticked.
+  swapping the rail then moved the layout (CLS on `/book/[id]`). The Check's
+  "after visiting `/books`" means a visit in the same page load: "same page
+  load is enough" (owner). Done by PR #384 (`test/e2e/shell.spec.ts`, 6.30).
   - **Check:** (proposed; the owner agrees it by merging or edits it first) in
     the browser (0.11) at 834, 1024 and 1280px: after visiting `/books`,
     `/inbox` shows Books' screens in the rail, the switch reads *Books, switch
