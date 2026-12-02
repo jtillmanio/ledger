@@ -533,16 +533,16 @@ with the task that first reads it.
 | ✅ | 5.18 → TASK-130 | A Parked book stays out of the plan and the listen queue, through every undo | S | _From TASK-127 and TASK-111 (PR #304, PR #311); pulled ahead of 1.26 (D-172); Check proposed_ | 5.15 |
 |  | 5.19 | A series whose id isn't the slug of its name is reachable by hand | S | _From TASK-142 (PR #347); Check proposed_ | 5.9b |
 |  | 5.20 | Series to read someday | M | _Owner intake, 2026-12-01, at 1.26 (TASK-061); not a cutover gate; Check proposed_ | 5.9, 1.15 |
-|  | 5.21 | The quarter and year you're in count only the time left | S | _Owner intake, 2026-12-01, at 1.26 (TASK-061); not a cutover gate; Check proposed_ | 2.1, 2.10b |
-|  | 5.22 | The plan opens on the quarter you're in | S | _Owner intake, 2026-12-01, at 1.26 (TASK-061); not a cutover gate; Check proposed_ | 2.3 |
-|  | 5.23 | The plan sheet finds a book by its series or universe | S | _Owner intake, 2026-12-01, at 1.26 (TASK-061); not a cutover gate; Check proposed_ | 2.10c |
-|  | 5.24 | A Library search finds every book | S | _Owner intake, 2026-12-01, at 1.26 (TASK-061); not a cutover gate; Check proposed_ | 1.22, 2.2e |
-|  | 5.25 | A new shelf opens, and adding to a shelf comes back to it | S | _Owner intake, 2026-12-01, at 1.26 (TASK-061); not a cutover gate; Check proposed_ | 5.1 |
-|  | 5.26 | Plan a reread | M | _Owner intake, 2026-12-01, at 1.26 (TASK-061); not a cutover gate; Check proposed_ | 2.3, 1.5 |
-|  | 5.27 | Say when the quarter you're in won't fit the time left | M | _Owner intake, 2026-12-02; not a cutover gate; Check proposed_ | 5.21, 2.2, 2.7 |
-|  | 5.28 | Add a book from Coming out | S | _Owner intake, 2026-12-02; not a cutover gate; Check proposed_ | 5.7, 1.4c |
-|  | 5.29 | More than one book in hand: the dashboard shows them all | S | _Owner intake, 2026-12-02; not a cutover gate; Check proposed_ | 2.2 |
-|  | 5.30 | Start a book in one tap from the Library | S | _Owner intake, 2026-12-02; not a cutover gate; Check proposed_ | 1.17b, 1.22 |
+|  | 5.21 → TASK-168 | The quarter and year you're in count only the time left | S | _Owner intake, 2026-12-01, at 1.26 (TASK-061); not a cutover gate; Check proposed_ | 2.1, 2.10b |
+|  | 5.22 → TASK-169 | The plan opens on the quarter you're in | S | _Owner intake, 2026-12-01, at 1.26 (TASK-061); not a cutover gate; Check proposed_ | 2.3 |
+|  | 5.23 → TASK-170 | The plan sheet finds a book by its series or universe | S | _Owner intake, 2026-12-01, at 1.26 (TASK-061); not a cutover gate; Check proposed_ | 2.10c |
+|  | 5.24 → TASK-171 | A Library search finds every book | S | _Owner intake, 2026-12-01, at 1.26 (TASK-061); not a cutover gate; Check proposed_ | 1.22, 2.2e |
+|  | 5.25 → TASK-172 | A new shelf opens, and adding to a shelf comes back to it | S | _Owner intake, 2026-12-01, at 1.26 (TASK-061); not a cutover gate; Check proposed_ | 5.1 |
+|  | 5.26 → TASK-173 | Plan a reread | M | _Owner intake, 2026-12-01, at 1.26 (TASK-061); not a cutover gate; Check proposed_ | 2.3, 1.5 |
+|  | 5.27 → TASK-174 | Say when the quarter you're in won't fit the time left | M | _Owner intake, 2026-12-02; not a cutover gate; Check proposed_ | 5.21, 2.2, 2.7 |
+|  | 5.28 → TASK-175 | Add a book from Coming out | S | _Owner intake, 2026-12-02; not a cutover gate; Check proposed_ | 5.7, 1.4c |
+|  | 5.29 → TASK-176 | More than one book in hand: the dashboard shows them all | S | _Owner intake, 2026-12-02; not a cutover gate; Check proposed_ | 2.2 |
+|  | 5.30 → TASK-177 | Start a book in one tap from the Library | S | _Owner intake, 2026-12-02; not a cutover gate; Check proposed_ | 1.17b, 1.22 |
 | ✅ | 1.17c → TASK-151, TASK-152 | Log a past read of a book already read | S | _Owner intake, 2026-11-24; Phase 1's, listed here with the book surfaces; not a cutover gate; Check proposed_ | 1.17b |
 |  | 1.9b → TASK-167 | Where you are in a book: words left on In flight | M | _Owner, 2026-11-30, at 1.31's walk (from TASK-115); Phase 1's, listed here with the book surfaces; not a cutover gate; Check proposed_ | 1.9 |
 
@@ -630,8 +630,8 @@ with the task that first reads it.
 |  | 6.33 | Esc in _All reads_' pickers closes the picker, not the book sheet | S | _From TASK-152 (1.17c, PR #361); Check proposed_ | 1.17b |
 |  | 6.34 | The `⋯` row menu gets a 44px hit area on the phone | S | _Owner, 2026-11-30, at 1.31's walk (from TASK-115); Check proposed_ | — |
 |  | 6.35 | Progress's loading skeleton draws its chips at the loaded height | S | _Owner, 2026-11-30, at 1.31's walk (from TASK-115); Check proposed_ | — |
-|  | 6.36 | Top Books has no gap above its list on desktop | S | _Owner, 2026-12-01, at 1.26's walk (TASK-061); Check proposed_ | — |
-|  | 6.37 | Covers on the books Done tab | S | _Owner intake, 2026-12-02; Check proposed_ | 1.9, 4.3b |
+|  | 6.36 → TASK-178 | Top Books has no gap above its list on desktop | S | _Owner, 2026-12-01, at 1.26's walk (TASK-061); Check proposed_ | — |
+|  | 6.37 → TASK-179 | Covers on the books Done tab | S | _Owner intake, 2026-12-02; Check proposed_ | 1.9, 4.3b |
 |  | 6.9 | Revisit the theme | M |  | — |
 
 ## M22: AI-assisted curation — Later
