@@ -1,7 +1,7 @@
 ---
 id: TASK-177
 title: 5.30 Start a book in one tap from the Library
-status: Draft
+status: Ready
 depends_on: []
 size: S
 model: sonnet

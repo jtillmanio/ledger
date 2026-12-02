@@ -1,7 +1,7 @@
 ---
 id: TASK-174
 title: 5.27 Say when the quarter you're in won't fit the time left
-status: Draft
+status: Ready
 depends_on: [TASK-168]
 size: M
 model: opus

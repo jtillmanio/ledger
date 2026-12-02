@@ -1,7 +1,7 @@
 ---
 id: TASK-170
 title: 5.23 The plan sheet finds a book by its series or universe
-status: Draft
+status: Ready
 depends_on: []
 size: S
 model: sonnet

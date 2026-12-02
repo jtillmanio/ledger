@@ -1,7 +1,7 @@
 ---
 id: TASK-173
 title: 5.26 Plan a reread
-status: Draft
+status: Ready
 depends_on: []
 size: M
 model: opus

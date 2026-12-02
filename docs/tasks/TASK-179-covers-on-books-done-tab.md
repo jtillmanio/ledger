@@ -1,7 +1,7 @@
 ---
 id: TASK-179
 title: 6.37 Covers on the books Done tab
-status: Draft
+status: Ready
 depends_on: []
 size: S
 model: sonnet

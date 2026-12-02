@@ -1,7 +1,7 @@
 ---
 id: TASK-178
 title: 6.36 Top Books has no gap above its list on desktop
-status: Draft
+status: Ready
 depends_on: []
 size: S
 model: sonnet

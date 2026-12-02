@@ -1,7 +1,7 @@
 ---
 id: TASK-169
 title: 5.22 The plan opens on the quarter you're in
-status: Draft
+status: Ready
 depends_on: []
 size: S
 model: sonnet

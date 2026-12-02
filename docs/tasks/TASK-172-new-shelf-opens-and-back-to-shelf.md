@@ -1,7 +1,7 @@
 ---
 id: TASK-172
 title: 5.25 A new shelf opens, and adding to a shelf comes back to it
-status: Draft
+status: Ready
 depends_on: []
 size: S
 model: sonnet

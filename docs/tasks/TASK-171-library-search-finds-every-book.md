@@ -1,7 +1,7 @@
 ---
 id: TASK-171
 title: 5.24 A Library search finds every book
-status: Draft
+status: Ready
 depends_on: []
 size: S
 model: sonnet
