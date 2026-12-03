@@ -120,6 +120,9 @@ test("Check: Plan for… is in a Read book's ⋯; it plans a reread, the book st
 
   const { more, sheet } = await openPicker(page);
   await expect(sheet.locator(".bdg")).toHaveText("Read · reread not planned");
+  // A reread goes in a year or a quarter: On deck lists To read books only.
+  await expect(chip(sheet, "On deck")).toHaveCount(0);
+  await expect(chip(sheet, "Someday")).toBeVisible();
   await chip(sheet, YEAR).click();
   await chip(sheet.getByRole("group", { name: `Quarter of ${YEAR}` }), "Q3").click();
   await expect(primary(sheet)).toHaveText(`Move to Q3 ${YEAR}`);

@@ -141,6 +141,21 @@ describe("a Read book planned for a reread (AC-1, data)", () => {
     expect(s).toEqual({ status: "read", finished_on: "2027-05-10" });
   });
 
+  it("the Check as written: a Read book with no other plan row, planned in 2027-Q2 and read again, leaves no plan row", async () => {
+    await sql`DELETE FROM reading_plan WHERE book_id = 'r'`;
+    const before = await readState();
+    await planReread();
+    expect(await sql`SELECT count(*)::int AS n FROM reading_plan WHERE book_id = 'r'`).toEqual([{ n: 1 }]);
+    await w.saveBookStatus(USER, { bookId: "r", status: "reading" }, SPRING);
+    await w.saveBookStatus(USER, { bookId: "r", status: "read", finish: { on: "2027-05-10", precision: "exact" } });
+    expect(await sql`SELECT count(*)::int AS n FROM reading_plan WHERE book_id = 'r'`).toEqual([{ n: 0 }]);
+    const reads = await sql`SELECT id, finished_on::text AS finished_on, year_rank, reread_of FROM read_events
+                            WHERE book_id = 'r' ORDER BY id`;
+    expect(reads.map((r) => [r.id === firstRead, r.finished_on, r.year_rank, r.reread_of]))
+      .toEqual([[true, "2024-05-01", 1, null], [false, "2027-05-10", null, firstRead]]);
+    expect(JSON.parse(before).reads[0]).toMatchObject({ id: firstRead, finished_on: "2024-05-01", year_rank: 1 });
+  });
+
   it("the finish's undo puts the reread row back at its place, through the route", async () => {
     await planReread();
     await w.moveToTop(USER, "r", "2027-Q2");
@@ -260,6 +275,40 @@ describe("what a planned reread refuses", () => {
     await planReread("2027-Q3");
     await expect(sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal, reread) VALUES (${USER}, 'r', '2029', NULL, true)`)
       .rejects.toThrow(/reading_plan_one_reread/);
+  });
+
+  it("never On deck, where only To read books are listed: from Someday or from a quarter", async () => {
+    expect((await planPost({ bookId: "r", from: "someday", to: "on_deck" })).status).toBe(404);
+    await planReread();
+    expect((await planPost({ bookId: "r", from: "2027-Q2", to: "on_deck" })).status).toBe(404);
+    expect(await rows()).toContain("r:2027-Q2:3:reread");
+    expect(await rows()).not.toContain("r:on_deck:-:reread");
+  });
+
+  it("moving the overage On deck leaves a planned reread where it is; into the next year it goes as a reread", async () => {
+    await planReread();
+    // A day's reading of one word: every quarter book is past its rule.
+    await sql`INSERT INTO reading_settings (user_id, minutes_per_day, words_per_minute) VALUES (${USER}, 1, 1)`;
+    const deck = await w.moveOverage(USER, 2027, "on_deck");
+    expect(deck.map((m) => m.bookId).sort()).toEqual(["t", "u"]);
+    expect(await rows()).toEqual(["r:2027-Q1:1", "r:2027-Q2:1:reread", "t:on_deck:-", "u:on_deck:-"]);
+    expect(await w.undoPlanMoves(USER, deck)).toBe(true);
+    const next = await w.moveOverage(USER, 2027, "next");
+    expect(next.find((m) => m.bookId === "r")).toMatchObject({ reread: true, to: "2028" });
+    expect(await rows()).toContain("r:2028:-:reread");
+    expect(await w.undoPlanMoves(USER, next)).toBe(true);
+    expect(await rows()).toEqual(["r:2027-Q1:1", "t:2027-Q2:1", "u:2027-Q2:2", "r:2027-Q2:3:reread"]);
+  });
+
+  it("Started on a Read book whose read the status holds alone logs that read and leaves the planned reread", async () => {
+    // A workbook read: Read in book_status with no log row (D-65).
+    await sql`DELETE FROM read_events WHERE book_id = 'x'`;
+    await sql`DELETE FROM reading_plan WHERE book_id = 'x'`;
+    expect((await planPost({ bookId: "x", from: "someday", to: "2028" })).status).toBe(200);
+    const edit = await w.saveBookStatus(USER, { bookId: "x", status: "read", start: { on: "2025-02-01", precision: "exact" } });
+    expect(edit?.appended).not.toBeNull();
+    expect(edit?.unplanned).toEqual([]);
+    expect(await rows()).toContain("x:2028:-:reread");
   });
 
   it("an undo's reread flag is a boolean or missing", async () => {

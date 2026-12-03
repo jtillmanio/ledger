@@ -124,6 +124,12 @@ plan page's rows), `src/app/globals.css` only if the tag needs a rule, tests, `d
 - AC-1 (browser), AC-5: `test/e2e/plan-reread.spec.ts` at 390px: a Read row's ⋯ has *Plan for…*; the picker plans
   it, the toast's Undo takes it back; focus returns to the ⋯; axe. ui-verifier screenshots at every `ui.viewports` width.
 
+**Revision after review (R1, within the plan's files)**: a reread goes in a year or a quarter, never On deck
+(`planMove` refuses it, the picker hides the chip; both overage moves leave a reread in place when sending to On
+deck), since On deck lists To read books only and a reread there would show nowhere (spec- and schema-reviewer);
+*Started* on a workbook-only read no longer takes a reread out; the finish's undo checks for a reread planned
+since under the plan lock. `moveplan` gets a notes entry.
+
 **Risks**: `planMove`'s inference must not change a To read book's moves (existing plan tests guard it); the view's
 `status` remap is read by capacity, overage, pace and rest (`test/capacity.test.ts`, `quarter-pace.test.ts` rerun).
 

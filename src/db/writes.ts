@@ -373,8 +373,9 @@ export async function saveBookStatusIn(
     });
   }
   // The read that finishes a planned reread takes it out of the plan (task 5.26), its quarter closing up, kept
-  // for the undo. A read appended, never a re-date: the reread is the read this write logged.
-  if (appended !== null) {
+  // for the undo. A read appended, never a re-date, and never the workbook's read logged by *Started* on a book
+  // already Read: the reread is the read this write finished.
+  if (appended !== null && before?.status !== "read") {
     unplanned = await inPlan(userId, tx, async () => {
       const rows = await tx.select({ period: readingPlan.period, ordinal: readingPlan.ordinal, reread: readingPlan.reread })
         .from(readingPlan)
@@ -470,11 +471,13 @@ export async function undoBookStatus(userId: string, change: BookStatusChange, n
     }
     // A park's plan rows go back only to periods the book isn't in again (task 5.15), and a finished reread's
     // only while the book has no planned reread again (task 5.26).
+    // Read under the plan lock (after the book's, as a status write takes them), so no plan write slips in between
+    // this check and the restore below.
     if (unplanned.length > 0) {
       const periods = inArray(readingPlan.period, unplanned.map((p) => p.period));
-      const [again] = await tx.select({ bookId: readingPlan.bookId }).from(readingPlan)
+      const again = await inPlan(userId, tx, async () => (await tx.select({ bookId: readingPlan.bookId }).from(readingPlan)
         .where(and(eq(readingPlan.userId, userId), eq(readingPlan.bookId, bookId),
-          unplanned.some((p) => p.reread) ? or(periods, eq(readingPlan.reread, true)) : periods)).limit(1);
+          unplanned.some((p) => p.reread) ? or(periods, eq(readingPlan.reread, true)) : periods)).limit(1)).length > 0);
       if (again) return false;
     }
     // The log hasn't moved on since (task 1.17c: judged by what was added, since the latest read is the latest
@@ -1875,8 +1878,9 @@ export async function planMove(userId: string, bookId: string, from: PlanEnd, to
           inArray(bookStatus.status, ["to_read", "read"]), isNull(books.deletedAt)));
       if (!waiting) return null;
       const reread = waiting.status === "read";
-      // A To read book is in no period; a Read book has no planned reread, and no row at all in `to`.
-      if (reread ? all.some((r) => r.reread || r.period === to) : all.length > 0) return null;
+      // A To read book is in no period; a Read book has no planned reread, and no row at all in `to`. A reread
+      // goes in a year or a quarter: On deck lists only To read books, so one there would show nowhere.
+      if (reread ? to === "on_deck" || all.some((r) => r.reread || r.period === to) : all.length > 0) return null;
       await placeInPlan(userId, bookId, to, tx, reread);
       return { bookId, from, to, placed: true, prior: [], ...(reread && { reread }) };
     }
@@ -1893,6 +1897,7 @@ export async function planMove(userId: string, bookId: string, from: PlanEnd, to
     }
     const there = all.find((r) => r.period === to);
     if (there && there.reread !== reread) return null;
+    if (reread && to === "on_deck") return null;
     await movePlan(userId, bookId, from, to, tx);
     return { bookId, from, to, placed: !there, prior: [prior(left)], ...flag };
   });
@@ -2067,8 +2072,9 @@ export const nextQuarter = (period: string): Period => {
 /**
  * *Move the rest…* on the quarter you're in (task 5.27, D-37): every `to_read` book past what its days left hold
  * (`quarter_rest_on` at today, the warning's own rule: its last-ranked unread books) moves through `planMove`,
- * into the next quarter's end in their order (`next`) or On deck. A book started or read stays. Answers the
- * moves, which `undoPlanMoves` undoes in one.
+ * into the next quarter's end in their order (`next`) or On deck. A book started or read stays, and so does a
+ * planned reread asked to go On deck, which takes no reread (task 5.26). Answers the moves, which `undoPlanMoves`
+ * undoes in one.
  */
 export async function moveQuarterOverage(userId: string, period: Period, to: OverageTo): Promise<PlanMove[]> {
   return inPlan(userId, undefined, async (tx) => {
@@ -2094,7 +2100,7 @@ export type OverageTo = "next" | "on_deck";
  * *Move the overage into the next year* and *Move it to On deck* (task 2.7, D-37): every `to_read`
  * book past its quarter's rule (`plan_overage`, the end of each quarter's order) moves through
  * `planMove`, last first, so each quarter closes up and keeps its order. A book started or read
- * stays where it is. Into the next year is its bare-year lane, `2028` for 2027, with no ordinal;
+ * stays where it is, and so does a planned reread asked to go On deck (task 5.26). Into the next year is its bare-year lane, `2028` for 2027, with no ordinal;
  * On deck is out of every year and its capacity. Nothing is deleted: a book leaves one period for
  * another and its `book_status` is untouched. Answers the moves, which `undoPlanMoves` undoes in one.
  */
