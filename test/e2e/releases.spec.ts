@@ -416,3 +416,177 @@ test("5.7b AC-1, AC-4: the ⋯ is a named 44px button, Remove is a 44px item on 
   await expect(trigger).toBeFocused();
   expect(await removedAt(E2E_RELEASE_OUT_ID)).toBe(false);
 });
+
+// --- Task 5.28 (TASK-175): Coming out's own *Add a book*, Add books as a sheet over the page on Coming out ---------
+
+// Writes, and the Check names 390 and 1280px: those two projects only.
+const TWO = { tag: ["@at-w390-light", "@at-w1280-light"] };
+const ADDS = "TASK-175 ";
+
+/** What these tests add, gone whatever happened (test database only). */
+async function dropAdds() {
+  const sql = testSql();
+  try {
+    await sql`DELETE FROM books WHERE title LIKE ${`${ADDS}%`}`;
+  } finally {
+    await sql.end();
+  }
+}
+
+/** Nothing wanted: both global-setup books get a status row (reset() takes them off again). */
+async function nothingWanted() {
+  const sql = testSql();
+  try {
+    await sql`INSERT INTO book_status (user_id, book_id, status) VALUES
+              (${E2E_USER}, ${E2E_RELEASE_OUT_ID}, 'to_read'), (${E2E_USER}, ${E2E_RELEASE_MONTH_ID}, 'to_read')`;
+  } finally {
+    await sql.end();
+  }
+}
+
+const addSheet = (page: Page) => page.getByRole("dialog", { name: "Add books" });
+const addButton = (page: Page) => page.locator("main").getByRole("button", { name: "Add a book", exact: true });
+
+/** The sheet as *Add a book* opens it: Coming out pressed, the release date field there, the page not left. */
+async function openOnComingOut(page: Page) {
+  const button = addButton(page);
+  await hydrated(button);
+  await button.click();
+  const sheet = addSheet(page);
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole("group", { name: "Add to" }).getByRole("button", { name: "Coming out" })).toHaveAttribute("aria-pressed", "true");
+  await expect(sheet.getByRole("group", { name: "Add to" }).getByRole("button", { name: "Someday" })).toHaveAttribute("aria-pressed", "false");
+  await expect(sheet.getByLabel("Release date")).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe("/books/releases");
+  return sheet;
+}
+
+/** By hand in the open sheet: a title and author, then the date (or No date yet), then the add. */
+async function addByHand(page: Page, title: string, date: string | null) {
+  const sheet = addSheet(page);
+  await sheet.getByRole("group", { name: "Add by" }).getByRole("button", { name: "By hand" }).click();
+  await sheet.locator("#hand-title").fill(title);
+  await sheet.locator("#hand-author").fill("Hand Author");
+  if (date === null) await sheet.getByRole("checkbox", { name: "No date yet" }).check();
+  else await sheet.getByLabel("Release date").fill(date);
+  await sheet.getByRole("button", { name: "Add to Coming out" }).click();
+  await expect(page.locator(".toast-label")).toHaveText("Added to Coming out");
+}
+
+test("5.28 AC-1: Add a book opens the sheet on Coming out; By hand next month lists under that month once it closes, Undo removes it, focus returns", TWO, async ({ page }, info) => {
+  const title = `${ADDS}${info.project.name} Next Month`;
+  await dropAdds();
+  try {
+    const { next, heading } = easternDays();
+    await page.goto("/books/releases");
+    await expect(rowTitles(page).first()).toBeVisible();
+    await openOnComingOut(page);
+    await page.evaluate(() => { (window as unknown as { stayed: boolean }).stayed = true; });
+    await expectNoAxeViolations(page, AXE);
+    await addByHand(page, title, next);
+
+    await page.keyboard.press("Escape");
+    await expect(addSheet(page)).toHaveCount(0);
+    await expect(addButton(page)).toBeFocused();
+    // Under next month's heading, with no reload: the page behind refreshed after the add.
+    await expect(section(page, heading).locator(".row-title").filter({ hasText: title })).toHaveCount(1);
+    expect(await page.evaluate(() => (window as unknown as { stayed?: boolean }).stayed)).toBe(true);
+    await screenshot(page, info, "5.28-releases-added");
+
+    await page.locator(".toast-undo").click();
+    await expect(rowTitles(page).filter({ hasText: title })).toHaveCount(0);
+    await expect.poll(async () => {
+      const sql = testSql();
+      try {
+        return (await sql`SELECT deleted_at IS NOT NULL AS removed FROM books WHERE title = ${title}`).map((r) => r.removed);
+      } finally {
+        await sql.end();
+      }
+    }).toEqual([true]);
+    expect(await page.evaluate(() => (window as unknown as { stayed?: boolean }).stayed)).toBe(true);
+    await expectNoAxeViolations(page, AXE);
+  } finally {
+    await dropAdds();
+  }
+});
+
+test("5.28 AC-1: with nothing listed, the empty state's Add a book opens the same sheet, not /books/add, and focus returns to it", TWO, async ({ page }) => {
+  await nothingWanted();
+  await page.goto("/books/releases");
+  await expect(page.locator(".slate b")).toHaveText("Nothing coming out");
+  await expect(page.locator(".slate a")).toHaveCount(0);
+  await openOnComingOut(page);
+  await expectNoAxeViolations(page, AXE);
+  await page.keyboard.press("Escape");
+  await expect(addSheet(page)).toHaveCount(0);
+  await expect(page.locator(".slate").getByRole("button", { name: "Add a book" })).toBeFocused();
+  expect(new URL(page.url()).pathname).toBe("/books/releases");
+});
+
+test("5.28 AC-2: a book added with No date yet lists under No date yet once the sheet closes, without a reload", TWO, async ({ page }, info) => {
+  const title = `${ADDS}${info.project.name} Undated`;
+  await dropAdds();
+  try {
+    await page.goto("/books/releases");
+    await expect(rowTitles(page).first()).toBeVisible();
+    await openOnComingOut(page);
+    await page.evaluate(() => { (window as unknown as { stayed: boolean }).stayed = true; });
+    await addByHand(page, title, null);
+    await page.keyboard.press("Escape");
+    await expect(addSheet(page)).toHaveCount(0);
+    await expect(section(page, "No date yet").locator(".row-title").filter({ hasText: title })).toHaveCount(1);
+    expect(await page.evaluate(() => (window as unknown as { stayed?: boolean }).stayed)).toBe(true);
+  } finally {
+    await dropAdds();
+  }
+});
+
+test("5.28 AC-3: Paste a list in the sheet falls back to Someday, as 5.7 made it, and stays there back on Search", ONCE, async ({ page }) => {
+  await page.goto("/books/releases");
+  const sheet = await openOnComingOut(page);
+  const addTo = sheet.getByRole("group", { name: "Add to" });
+  await sheet.getByRole("group", { name: "Add by" }).getByRole("button", { name: "Paste a list" }).click();
+  await expect(addTo.getByRole("button", { name: "Coming out" })).toHaveCount(0);
+  await expect(addTo.getByRole("button", { name: "Someday" })).toHaveAttribute("aria-pressed", "true");
+  await expect(sheet.getByLabel("Release date")).toHaveCount(0);
+  await sheet.getByRole("group", { name: "Add by" }).getByRole("button", { name: "Search" }).click();
+  await expect(addTo.getByRole("button", { name: "Coming out" })).toHaveAttribute("aria-pressed", "false");
+  await expect(addTo.getByRole("button", { name: "Someday" })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("5.28 AC-4: Add a book is a real, named button, 44px on a phone; the empty state keeps one primary action; axe and contrast", FLOOR, async ({ page }, info) => {
+  const phone = (page.viewportSize()?.width ?? 0) < 768;
+  const floor = async (button: ReturnType<typeof addButton>) => {
+    expect(await button.evaluate((el) => el.tagName)).toBe("BUTTON");
+    await expect(button).toHaveAttribute("aria-haspopup", "dialog");
+    await expect(button).toHaveAccessibleName("Add a book");
+    const box = (await button.boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(phone ? 44 : 24);
+    expect(box.width).toBeGreaterThanOrEqual(24);
+  };
+
+  await page.goto("/books/releases");
+  await expect(rowTitles(page).first()).toBeVisible();
+  await floor(addButton(page));
+  // Beside the heading, in the header: above the first group.
+  const h1 = (await page.getByRole("heading", { level: 1, name: "Coming out" }).boundingBox())!;
+  const first = (await page.getByRole("heading", { level: 2 }).first().boundingBox())!;
+  expect((await addButton(page).boundingBox())!.y).toBeLessThan(first.y);
+  expect((await addButton(page).boundingBox())!.y).toBeLessThan(h1.y + h1.height);
+  await expectNoHorizontalScroll(page);
+  await expectNoAxeViolations(page, AXE);
+  expect(await contrastFailures(page)).toEqual([]);
+  await screenshot(page, info, "5.28-releases-add");
+
+  await nothingWanted();
+  await page.goto("/books/releases");
+  await expect(page.locator(".slate b")).toHaveText("Nothing coming out");
+  // One action, the slate's: the header's is not drawn beside an empty list.
+  await expect(page.locator("main").getByRole("button")).toHaveCount(1);
+  await expect(page.locator(".slate .btn")).toHaveCount(1);
+  await floor(page.locator(".slate").getByRole("button", { name: "Add a book" }));
+  await expectNoHorizontalScroll(page);
+  await expectNoAxeViolations(page, AXE);
+  expect(await contrastFailures(page)).toEqual([]);
+  await screenshot(page, info, "5.28-releases-empty");
+});

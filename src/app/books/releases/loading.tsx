@@ -1,13 +1,17 @@
 import { Bar, LoadingMain } from "@/components/Skeleton";
 
 // Painted the moment a tap lands (task 0.9): the loaded geometry in --sunk, so nothing jumps when the list
-// arrives (task 5.7). The heading, then two groups as the page draws them: a group head, and rows of cover,
+// arrives (task 5.7). The heading and *Add a book* (task 5.28), then two groups as the page draws them: a group head, and rows of cover,
 // title and sub-line, and the Got it's box. `.sk-bookrow`, not `.book-row`: a test counting the loaded rows
 // must not count these.
 export default function Loading() {
   return (
     <LoadingMain>
-      <Bar w="9rem" className="sk-h1" />
+      {/* The heading and *Add a book*'s box beside it (task 5.28). */}
+      <div className="rel-head" aria-hidden="true">
+        <Bar w="9rem" className="sk-h1" />
+        <span className="sk rel-sk-add" />
+      </div>
       {[3, 2].map((rows, g) => (
         <section key={g} aria-hidden="true">
           <Bar w={g === 0 ? "5rem" : "7rem"} className="sk-head rel-sk-head" />

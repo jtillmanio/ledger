@@ -343,12 +343,26 @@ describe("the page (AC-2, AC-6)", () => {
     expect(undated.querySelector(".row-meta")?.textContent ?? "").toBe("");
   });
 
+  it("the header's Add a book (task 5.28): a button beside the heading that opens a dialog, not a link to /books/add", async () => {
+    const doc = await page();
+    const head = doc.querySelector("main > .rel-head")!;
+    expect(head.querySelector("h1")?.textContent).toBe("Coming out");
+    const add = head.querySelector("button")!;
+    expect(add.textContent).toBe("Add a book");
+    expect(add.getAttribute("type")).toBe("button");
+    expect(add.getAttribute("aria-haspopup")).toBe("dialog");
+    expect(doc.querySelectorAll('a[href="/books/add"]')).toHaveLength(0);
+  });
+
   it("empty: Nothing coming out, with one action, Add a book", async () => {
     await sql`DELETE FROM releases`;
     const doc = await page();
     expect(doc.querySelector("h1")?.textContent).toBe("Coming out");
     expect(doc.querySelector(".slate b")?.textContent).toBe("Nothing coming out");
-    expect([...doc.querySelectorAll(".slate a")].map((a) => [a.textContent, a.getAttribute("href")])).toEqual([["Add a book", "/books/add"]]);
+    // Task 5.28: the action opens Add books as a sheet on Coming out, not /books/add; the header draws no second one.
+    expect(doc.querySelectorAll(".slate a")).toHaveLength(0);
+    expect([...doc.querySelectorAll("main button")].map((b) => [b.textContent, b.getAttribute("aria-haspopup"), b.closest(".slate") !== null]))
+      .toEqual([["Add a book", "dialog", true]]);
     expect(doc.querySelectorAll(".book-row")).toHaveLength(0);
     expect(doc.querySelectorAll("h2.group-head")).toHaveLength(0);
   });

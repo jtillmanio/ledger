@@ -1,4 +1,5 @@
 import Link from "next/link";
+import AddBooksButton from "@/components/AddBooksButton";
 import EmptySlate from "@/components/EmptySlate";
 import GotIt from "@/components/GotIt";
 import BookPlace from "@/components/BookPlace";
@@ -10,6 +11,9 @@ import { today } from "@/lib/finish-date";
 import { bookSub, releaseDay, releaseMonth, subParts } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
+
+/** Add books as a sheet over the page, on *Coming out* with its date field (task 5.28): the page refreshes after an add. */
+const COMING_OUT = { kind: "release" } as const;
 
 /** The group's heading: *Out now*, the month as *December 2026*, or *No date yet*. */
 const headingOf = (grp: string) => (grp === "out" ? "Out now" : grp === "none" ? "No date yet" : releaseMonth(grp));
@@ -29,6 +33,8 @@ function grouped(rows: WantedRelease[]): { grp: string; rows: WantedRelease[] }[
  * Coming out (task 5.7, D-35; mockup `releases`): the books you want when they come out, *Out now* first
  * (a date on or before today, Eastern), then a group per month, then *No date yet*. A book is wanted when it
  * has a release and no status of any kind; *Got it* moves it to Someday (`GotIt`). No month grid is drawn.
+ * *Add a book* (task 5.28) opens Add books over the page on *Coming out*: beside the heading, secondary, since each
+ * row's *Got it* is the primary verb; with nothing listed it is the empty slate's one action instead.
  */
 export default async function ComingOutPage() {
   const userId = await requireUserId();
@@ -41,7 +47,8 @@ export default async function ComingOutPage() {
     return (
       <main>
         <h1>Coming out</h1>
-        <EmptySlate title="Nothing coming out" href="/books/add" label="Add a book">
+        <EmptySlate title="Nothing coming out"
+          action={<AddBooksButton target={COMING_OUT} label="Add a book" className="btn sm rel-add" />}>
           Books that aren&apos;t out yet appear here. Tap Got it when you have one to move it to your list.
         </EmptySlate>
       </main>
@@ -50,7 +57,10 @@ export default async function ComingOutPage() {
 
   return (
     <main>
-      <h1>Coming out</h1>
+      <div className="rel-head">
+        <h1>Coming out</h1>
+        <AddBooksButton target={COMING_OUT} label="Add a book" className="btn sec sm rel-add" />
+      </div>
       {grouped(rows).map(({ grp, rows: books }) => (
         <section key={grp} aria-labelledby={`rel-${grp}`}>
           <h2 id={`rel-${grp}`} className="group-head">

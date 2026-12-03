@@ -2169,6 +2169,14 @@ h2.group-head{margin:2.25rem 0 .75rem}
 .rel-got .row-sub{text-align:right;margin-top:0}
 .rel-row .menu .opt{min-height:44px}
 @media (min-width:768px){ .rel-got .btn{min-height:32px} .rel-row .menu .opt{min-height:36px} }
+/* *Add a book* (task 5.28): beside the heading, wrapping under it when the row is too narrow; 44px on a phone
+   and 32px from the tablet up, as *Got it* is. The empty slate's is the same size. */
+.rel-head{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .75rem}
+.rel-head h1,.rel-head .sk-h1{margin-right:auto}
+.btn.rel-add{min-height:44px}
+@media (min-width:768px){ .btn.rel-add{min-height:32px} }
+.sk.rel-sk-add{flex:0 0 auto;width:6rem;height:44px;border-radius:var(--r-sm)}
+@media (min-width:768px){ .sk.rel-sk-add{height:32px} }
 .sk-head.rel-sk-head{height:1rem;margin:2.25rem 0 .75rem}
 .rows .row.sk-bookrow.rel-sk-row{align-items:center;padding-right:0}
 .rel-sk-row .rb{flex:1;min-width:0}
