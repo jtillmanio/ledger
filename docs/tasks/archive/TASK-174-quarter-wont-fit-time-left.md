@@ -1,7 +1,7 @@
 ---
 id: TASK-174
 title: 5.27 Say when the quarter you're in won't fit the time left
-status: Review
+status: Done
 depends_on: [TASK-168]
 size: M
 model: opus
@@ -108,7 +108,7 @@ Approved by the owner with the recommendations below (2026-12-02: "approve plan 
 - Verify R1 FAIL(4: comics-load class, shard plan, two query budgets) → fixed (plan revision 1) → R2 PASS | PR #398 opened | rebased onto #395's merge
 - Spec R1 CHANGES (plan-frame legends relabelled, the plan-page line's frame unrecorded, a sample heading off) → fixed (revision 2) | Schema R1 APPROVE, 3 MINOR → fixed (revision 3: quarter_rest_on, keep only this quarter, GET pace per period) | Verify R3 PASS
 - Drift R1 update first (main took 5.24, #397; both changed test/e2e/shard-times.json, merged clean) → rebased | Verify R4 PASS | e2e-shards PASS
-- Spec R2 APPROVE | Schema R2 APPROVE | Audit R1 PASS (1 note: AC-4's browser test widened to another quarter of this year; done) | UI R1 PASS (6 widths, light and dark, both pages; dev DB left as found) | CI R1 FAIL (rebalance.spec.ts:318, w390-reduced-motion and w1280-light: it asserted no .decide at all on the dashboard, and its 3.4M fixture in this quarter now raises the pace line) → fixed: no year card, exactly one pace line
+- Spec R2 APPROVE | Schema R2 APPROVE | Audit R1 PASS (1 note: AC-4's browser test widened to another quarter of this year; done) | UI R1 PASS (6 widths, light and dark, both pages; dev DB left as found) | CI R1 FAIL (rebalance.spec.ts:318, w390-reduced-motion and w1280-light: it asserted no .decide at all on the dashboard, and its 3.4M fixture in this quarter now raises the pace line) → fixed: no year card, exactly one pace line | CI R2 PASS (every project)
 
 ## Blocked
 
