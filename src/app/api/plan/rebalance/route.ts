@@ -139,7 +139,7 @@ export type Rebalance = {
 
 /** What GET `?period` answers (task 5.27): the quarter sheet's figures. */
 export type QuarterRebalance = {
-  /** The quarter you're in against its days left; null when the year counts no book. */
+  /** The quarter you're in against its days left; null when the year counts no book, or when the quarter asked is not the one you are in. */
   pace: QuarterPace | null;
   overage: { books: OverageBook[]; longestFirst: string[] };
   /** The next quarter and the books it holds now: *Move the rest* adds the overage's to its end. */

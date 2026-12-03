@@ -27,6 +27,8 @@ const DAY = today();
 const YEAR = Number(DAY.slice(0, 4));
 const PERIOD = `${YEAR}-Q${Math.floor((Number(DAY.slice(5, 7)) - 1) / 3) + 1}`;
 const NEXT_YEAR_Q1 = `${YEAR + 1}-Q1`;
+/** A quarter of this year that isn't the one you're in: Q2 in Q1, else Q1. */
+const OTHER_THIS_YEAR = `${YEAR}-Q${PERIOD.endsWith("Q1") ? 2 : 1}`;
 
 async function withSql<T>(work: (sql: TestSql) => Promise<T>): Promise<T> {
   const sql = testSql();
@@ -39,7 +41,7 @@ async function withSql<T>(work: (sql: TestSql) => Promise<T>): Promise<T> {
 
 const clean = () => withSql(async (sql) => {
   await sql`DELETE FROM books WHERE id LIKE 'e2e-pace-%'`;
-  await sql`DELETE FROM quarter_keep WHERE period IN (${PERIOD}, ${NEXT_YEAR_Q1})`;
+  await sql`DELETE FROM quarter_keep WHERE period IN (${PERIOD}, ${NEXT_YEAR_Q1}, ${OTHER_THIS_YEAR})`;
 });
 test.beforeEach(clean);
 test.afterEach(clean);
@@ -179,8 +181,10 @@ test("Move the rest… opens the rebalance sheet on the quarter you're in, writi
 });
 
 test("a quarter that isn't the one you're in never draws the line, on either screen (AC-4)", BOTH, async ({ page }) => {
-  // Next year's Q1 holds 5M words, far past what it holds, but it isn't the quarter you're in.
+  // Next year's Q1 and another quarter of this year each hold 5M words, far past what they hold, but neither is
+  // the quarter you're in (which holds nothing, so fits).
   await planBig(NEXT_YEAR_Q1);
+  await planBig(OTHER_THIS_YEAR);
   await page.goto("/books");
   // The loaded strip (its figures), not the skeleton's, so the line would be drawn by now.
   await expect(page.locator("section.quarter-slot .qfigs")).toHaveCount(1);
