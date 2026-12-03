@@ -1,14 +1,14 @@
 ---
 id: TASK-173
 title: 5.26 Plan a reread
-status: Ready
+status: In progress
 depends_on: []
 size: M
 model: opus
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: bff42e24
 ---
 
 # TASK-173 — 5.26 Plan a reread
@@ -64,7 +64,71 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved by the owner with the recommendations below (2026-12-03: "approve plan and use recommendations").
+
+**Answers to the entry's stop-and-ask list (the decisions row):**
+
+- **Stored**: `reading_plan.reread boolean NOT NULL DEFAULT false` (the schema change, approved with the plan), and a
+  partial unique index, one reread row per book (`ON reading_plan (book_id) WHERE reread`; no `user_id`, D-91). A
+  Read book's plan row without the flag keeps today's meaning, *planned there and finished*, so the flag is the only
+  thing that tells a planned reread from it; it is the owner's intent, not derived (hard rule 2). `book_status` stays
+  Read with its finish; the rank stays on its read (D-101).
+- **Capacity**: `plan_book_words` counts a reread row while the book is Read (or Reading again) as words still to
+  read in its period: `status` reads `to_read` for a Read book's reread row, and the earliest-period rule runs per kind,
+  so a done row elsewhere neither hides nor doubles it. Capacity, overage, pace and *Move the rest* follow unchanged.
+  `plan_period` and `plan_book_words` gain a trailing `reread` column. `to_read_level` reads only `to_read`, so a
+  planned reread is in no To read count or level chip.
+- **Shown**: the plan page's quarter rows tag it **Reread** (grey `bdg dn`); the rail and the dashboard's quarter strip
+  draw it as an unread block (they read `plan_book_words`); the Library row still reads *Read*. The dashboard's
+  *Up next* shelf and Status' Up next tab stay To read only (follow-up).
+- **Finished**: *Read again* (Reading) then Read appends the second read with `reread_of` (existing, 1.5, 1.17c);
+  any read `saveBookStatus` appends now also takes the book's reread row out of the plan, the quarter closing up,
+  in the same transaction, and its undo puts the row back (`unplanned`, the park's mechanism). `logPastRead` (a past
+  read) leaves the plan alone.
+- **Split**: kept whole (`splitPolicy` is `split`): the roadmap Check spans the stored reread and the Library menu,
+  so neither half alone meets it. `autonomy: attended`.
+
+**Steps**
+
+1. Schema: `reread` column + partial unique index on `reading_plan`; `npm run db:generate` (an added column: no down file).
+2. `etl/views.sql`: `plan_period` and `plan_book_words` as above.
+3. `src/db/writes.ts`: `planMove` infers the kind (from Someday: a `to_read` book as today, a live `read` book with no
+   reread row as a reread; between periods and to Someday: the row at `from`'s own flag; to Someday from a reread
+   row takes only that row); refuses (null) a move onto a period where the book has a row of the other kind, or a
+   placement the PK refuses. `PlanMove` and `PlanPrior` carry `reread`; `placeInPlan`, `restoreToPlan` and
+   `undoMoveIn` honour it. `saveBookStatus`: an appended read takes the reread row out (`unplanned`); the park's
+   `unplanned` records the flag too.
+4. `src/db/queries.ts`: `planRows` (`reread`), `planBook` (`reread_period`), `planSearch` (a Read book with no
+   reread row in the target is in, `period` its reread row's).
+5. Routes: `api/plan` `parseMove` reads `reread`; `api/progress/book` lets a `read` change carry `unplanned`.
+6. UI: `BookRowMenu` *Plan for…* on a Read book; `PlanPicker` `MoveBody` plans a Read book (from its reread row or
+   Someday); `PlanSheet` places a Read match through `POST /api/plan`; `PlanQuarterRows` tags **Reread**.
+7. Mockups: `blist`'s ⋯ on a Read row and the `plan` row's **Reread** tag (`design/mockups.html`, `mockups-index.md`).
+
+**Files**: `src/db/schema.ts`, `drizzle/00xx_*.sql` + `drizzle/meta/*`, `etl/views.sql`, `src/db/writes.ts`,
+`src/db/queries.ts`, `src/app/api/plan/route.ts`, `src/app/api/progress/book/route.ts` (not in the likely list:
+the finish's undo carries `unplanned`), `src/components/BookRowMenu.tsx`, `src/components/PlanPicker.tsx`,
+`src/components/PlanSheet.tsx` and `src/components/PlanQuarterRows.tsx` (not in the list: the plan sheet and the
+plan page's rows), `src/app/globals.css` only if the tag needs a rule, tests, `design/mockups.html`,
+`design/mockups-index.md`.
+
+**Test strategy**
+
+- AC-1 (data), AC-2, AC-3, AC-4: `test/plan-reread.test.ts` (vitest, TEST DB): planned in 2027-Q2 → `planRows`
+  lists it (`reread`), `plan_capacity_on` counts its words once (with a done row in another quarter); *Read again*
+  then Read → a second `read_events` row with `reread_of` = the first, no reread row, first read's finish and rank
+  unchanged, and the finish's undo puts the row back; Library (`bookList`) still Read with its finish, no
+  `to_read_level` row, To read count unchanged; Someday from the reread row → status, reads, rank, done row unchanged;
+  `undoPlanMove` deletes only the row it wrote; refusals (onto a done row's period, a To read book as a reread).
+- `test/plan-search.test.ts`: a Read book is a match, with its reread period. Route: `test/` api-plan case for `reread`.
+- AC-1 (browser), AC-5: `test/e2e/plan-reread.spec.ts` at 390px: a Read row's ⋯ has *Plan for…*; the picker plans
+  it, the toast's Undo takes it back; focus returns to the ⋯; axe. ui-verifier screenshots at every `ui.viewports` width.
+
+**Risks**: `planMove`'s inference must not change a To read book's moves (existing plan tests guard it); the view's
+`status` remap is read by capacity, overage, pace and rest (`test/capacity.test.ts`, `quarter-pace.test.ts` rerun).
+
+**Follow-ups (approved at plan)**: show a planned reread in the dashboard's *Up next* and Status' Up next tab →
+`docs/05-roadmap.md` (new item under phase 5); the decisions row for the answers above → `docs/review/decisions.md`.
 
 ## Review log
 

@@ -28,6 +28,8 @@ export type PickerBook = {
   /** A book in the library, being moved: its id, and its level now (a period, `on_deck` or `someday`). */
   bookId?: string;
   from?: string;
+  /** A Read book, so the move plans its reread (task 5.26): it stays Read, and Someday takes the reread off. */
+  reread?: boolean;
 };
 
 /** What the primary button does: *Move to*, *Add to* a result, *Choose* a destination for Add books. */
@@ -114,6 +116,8 @@ export function PlanPickerBody({ book, verb, onConfirm, onCancel }: {
   const total = (n: number | undefined) => (n === undefined ? "" : formatWords(n));
   const row = typeof top === "number" ? years && years !== "failed" ? years[top - first] : undefined : undefined;
   const planned = book.from === undefined ? null : book.from === "someday" ? "Someday" : endName(book.from);
+  // A Read book (task 5.26): *Read · reread not planned*, or *reread · Q2 2027* once it is.
+  const badge = book.reread ? (book.from === "someday" ? "Read · reread not planned" : `reread · ${planned}`) : `planned · ${planned}`;
   // *author · universe · series #n*, as every books row says it (`bookSub`).
   const by = subParts({
     author: book.author, author_id: book.author_id, universe: book.universe ?? null, universe_id: book.universe_id,
@@ -128,7 +132,7 @@ export function PlanPickerBody({ book, verb, onConfirm, onCancel }: {
             <BookPlace parts={by} />{by.length > 0 && book.words !== null && " · "}
             {book.words !== null && <span className="mono">{book.estimated ? "~" : ""}{k(book.words)} words</span>}
           </p>
-          {planned && <span className="bdg rg">planned · {planned}</span>}
+          {planned && <span className="bdg rg">{badge}</span>}
         </div>
       )}
 
@@ -188,7 +192,11 @@ export function PlanPickerBody({ book, verb, onConfirm, onCancel }: {
           </>
         )}
         {to === "on_deck" && !same && <p className="pp-line muted small">On deck is next in line, with no year or quarter.</p>}
-        {to === "someday" && !same && <p className="pp-line muted small">Someday removes it from the plan but keeps it on your to-read list.</p>}
+        {to === "someday" && !same && (
+          <p className="pp-line muted small">
+            {book.reread ? "Someday takes the reread off the plan. The book stays Read." : "Someday removes it from the plan but keeps it on your to-read list."}
+          </p>
+        )}
       </div>
 
       {error && <p className="neutral-error pp-note" role="alert"><span aria-hidden="true">×</span> {error}</p>}
@@ -250,17 +258,19 @@ export function MoveBody({ bookId, title }: { bookId: string; title: string }) {
   }, [bookId]);
 
   if (book === null) return <p className="small muted" role="status">Loading…</p>;
-  if (book === "failed" || book.status !== "to_read") {
+  // A Read book plans a reread (task 5.26), from its planned reread or Someday.
+  const reread = book !== "failed" && book.status === "read";
+  if (book === "failed" || (book.status !== "to_read" && !reread)) {
     return (
       <>
         <p className="small sheet-reason sheet-error" role="alert">
-          <span aria-hidden="true">×</span> {book === "failed" ? "Couldn't load this book. Close and try again." : "Only a book on your to-read list can be planned."}
+          <span aria-hidden="true">×</span> {book === "failed" ? "Couldn't load this book. Close and try again." : "Only a book on your to-read list, or one you've read, can be planned."}
         </p>
         <div className="btnrow"><button type="button" className="btn sec sheet-cancel" onClick={close}>Close</button></div>
       </>
     );
   }
-  const from = book.level === "someday" || !book.period ? "someday" : book.period;
+  const from = reread ? book.reread_period ?? "someday" : book.level === "someday" || !book.period ? "someday" : book.period;
 
   async function move(to: string) {
     try {
@@ -270,7 +280,8 @@ export function MoveBody({ bookId, title }: { bookId: string; title: string }) {
       if (!res.ok) return res.status === 404 ? "That book has moved. Close this and try again." : "Couldn't move it.";
       const { move: done } = await res.json() as { move: PlanMove };
       push({
-        label: `Moved to ${endName(to)}`, detail: title,
+        label: reread ? (to === "someday" ? "Reread taken off the plan" : `Reread planned for ${endName(to)}`) : `Moved to ${endName(to)}`,
+        detail: title,
         undo: async () => {
           const back = await fetch("/api/plan", {
             method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ move: done }),
@@ -292,7 +303,7 @@ export function MoveBody({ bookId, title }: { bookId: string; title: string }) {
       book={{
         author: book.author, universe: book.universe, series: book.series, series_position: book.series_position,
         author_id: book.author_id, universe_id: book.universe_id, series_id: book.series_id,
-        words: book.words, estimated: book.estimated, bookId, from,
+        words: book.words, estimated: book.estimated, bookId, from, reread,
       }} />
   );
 }

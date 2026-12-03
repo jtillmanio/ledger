@@ -2185,6 +2185,8 @@ export type PlanBook = {
   author_id: string | null; series_id: string | null; universe_id: string | null;
   /** `to_read_level`'s level and period; null unless the book is to read. */
   level: ToReadLevel | null; period: string | null;
+  /** The period of its planned reread (task 5.26), or null with none: where a Read book's move starts. */
+  reread_period: string | null;
   /** The stated count, else pages x your words per page (50 pages or more), as `plan_book_words` reads it; null when unknown. */
   words: number | null;
   /** The words rest on an estimate: a stored estimate, or pages x words per page. */
@@ -2199,6 +2201,7 @@ export type PlanBook = {
 export async function planBook(userId: string, bookId: string): Promise<PlanBook | null> {
   const [row] = await sql<PlanBook[]>`
     SELECT b.id, b.title, a.name AS author, st.status, tl.level, tl.period,
+           (SELECT p.period FROM reading_plan p WHERE p.user_id = ${userId} AND p.book_id = b.id AND p.reread) AS reread_period,
            bu.name AS universe, bs.name AS series, b.series_position,
            a.id AS author_id, bs.id AS series_id, bu.id AS universe_id,
            COALESCE(b.word_count, CASE WHEN b.page_count >= 50
@@ -2414,6 +2417,8 @@ export type PlanRow = {
   period: string;
   /** Contiguous from 1 within the quarter (D-37). */
   ordinal: number;
+  /** A planned reread of a Read book (task 5.26): the row says *Reread*. */
+  reread: boolean;
 };
 
 /**
@@ -2426,7 +2431,8 @@ export async function planRows(userId: string, year: number): Promise<PlanRow[]>
   return sql<PlanRow[]>`
     SELECT w.book_id AS id, b.title, a.name AS author, s.name AS series, b.series_position AS "seriesPosition",
            u.name AS universe, a.id AS "authorId", s.id AS "seriesId", u.id AS "universeId",
-           w.words, w.word_source = 'estimated' AS estimated, ${sql.unsafe(TOP_GENRES)} AS genres, w.period, p.ordinal
+           w.words, w.word_source = 'estimated' AS estimated, ${sql.unsafe(TOP_GENRES)} AS genres, w.period, p.ordinal,
+           w.reread
     FROM plan_book_words w
     JOIN books b ON b.id = w.book_id AND b.deleted_at IS NULL
     JOIN reading_plan p ON p.user_id = w.user_id AND p.book_id = w.book_id AND p.period = w.period
@@ -2660,8 +2666,9 @@ export async function planSuggestions(userId: string, target: string, today: str
 
 /** One of the planning sheet's search matches (task 2.10c, F-65): a book the sheet can place in its target. */
 export type PlanSearchHit = Omit<PlanSuggestion, "reason" | "detail" | "rank" | "status"> & {
-  /** Its status now: a book with none, To read, Unlisted or Parked. Placing any but To read writes `to_read`. */
-  status: "to_read" | "unlisted" | "parked" | null;
+  /** Its status now: a book with none, To read, Unlisted, Parked or Read. Placing an Unlisted or Parked one, or one
+   * with none, writes `to_read`; placing a Read one plans a reread and leaves it Read (task 5.26). */
+  status: "to_read" | "unlisted" | "parked" | "read" | null;
   /** `to_read_level`'s level (D-37), null unless it is To read: the row's place tag (`placeTag`). */
   level: ToReadLevel | null;
   /** Calibre has it (`calibre_id`): an Unlisted book reads *Unlisted · Calibre*. */
@@ -2671,11 +2678,14 @@ export type PlanSearchHit = Omit<PlanSuggestion, "reason" | "detail" | "rank" | 
 /**
  * The planning sheet's search (task 2.10c, F-65): your books whose title or author holds `q`, as
  * the Library's search matches them (1.22), or whose series' or universe's name does (task 5.23),
- * that can be placed in `target` (`2027-Q2` or `2027`). A read, DNF, Reading or Listening book is
+ * that can be placed in `target` (`2027-Q2` or `2027`). A DNF, Reading or Listening book is
  * left out, and so is one already planned in the target (for a year, planned anywhere in it), by
  * `plan_suggestions`' own test; an Unlisted or Parked book, or one with no status, is in, since
- * placing it moves it to To read (1.21, 5.15). One planned elsewhere carries its period
- * (`to_read_level`'s), for *Move here*. Words as `plan_book_words` counts them. Titles starting
+ * placing it moves it to To read (1.21, 5.15). A Read book is in too (task 5.26): placing it plans a
+ * reread; it is left out when its planned reread is in the target (for a year, anywhere in it) or it has
+ * any row in the target itself, and the rows of its reads finished where they were planned don't count
+ * against a year. One planned elsewhere carries its period (`to_read_level`'s, or its planned reread's),
+ * for *Move here*. Words as `plan_book_words` counts them. Titles starting
  * with `q` first, then the other title and author matches by title; then series matches, series by
  * series in position order; then universe matches, in the universe's reading order, a book with no
  * place in it after, by series. A missing position sorts last. At most 20.
@@ -2691,7 +2701,10 @@ export async function planSearch(userId: string, target: string, q: string): Pro
            u.name AS universe, bs.name AS series, b.series_position AS "seriesPosition",
            a.id AS "authorId", bs.id AS "seriesId", u.id AS "universeId",
            st.status, (st.status = 'unlisted') IS TRUE AS unlisted,
-           tl.level, tl.period, (b.calibre_id IS NOT NULL) AS calibre,
+           tl.level,
+           COALESCE(tl.period, (SELECT p.period FROM reading_plan p
+                                WHERE p.user_id = ${userId} AND p.book_id = b.id AND p.reread)) AS period,
+           (b.calibre_id IS NOT NULL) AS calibre,
            COALESCE(b.word_count, CASE WHEN b.page_count >= 50
                                        THEN b.page_count * COALESCE(rs.words_per_page, ${DEFAULT_WORDS_PER_PAGE}) END) AS words,
            CASE WHEN b.word_count IS NOT NULL THEN b.word_count_source = 'estimated'
@@ -2711,11 +2724,12 @@ export async function planSearch(userId: string, target: string, q: string): Pro
       WHEN u.name ILIKE '%' || ${like} || '%' THEN 3
     END AS tier) m
     WHERE b.deleted_at IS NULL
-      AND (st.status IS NULL OR st.status IN ('to_read', 'unlisted', 'parked'))
+      AND (st.status IS NULL OR st.status IN ('to_read', 'unlisted', 'parked', 'read'))
       AND m.tier IS NOT NULL
       AND NOT EXISTS (SELECT 1 FROM plan_period pp
                       WHERE pp.user_id = ${userId} AND pp.book_id = b.id
-                        AND (pp.period = ${target} OR (${isYear}::boolean AND pp.year = ${year})))
+                        AND (pp.period = ${target}
+                             OR (${isYear}::boolean AND pp.year = ${year} AND (st.status IS DISTINCT FROM 'read' OR pp.reread))))
     ORDER BY m.tier,
              -- A series or universe match keeps its books together, in their order.
              CASE m.tier WHEN 2 THEN bs.name WHEN 3 THEN u.name END,

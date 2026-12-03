@@ -1289,6 +1289,7 @@ body:has(.actionbar){--actionbar-h:68px}               /* 12 + 44 + 12 */
   background:var(--hue,var(--g8))}
 .plan-row .rb{min-width:0}
 .plan-row .row-title{overflow-wrap:anywhere}
+.plan-reread{flex:none;white-space:nowrap}
 .plan-move{flex:none;min-height:44px;min-width:44px}
 .plan-room{margin-top:.25rem;padding:.875rem;border-radius:var(--r-lg);background:var(--raise);display:flex;flex-direction:column;align-items:flex-start;gap:.25rem}
 .plan-room-line{margin:0;font-weight:600}

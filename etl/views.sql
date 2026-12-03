@@ -519,6 +519,7 @@ GROUP BY r.user_id, extract(year FROM r.finished_on)::int, lower(g.genre COLLATE
 -- 'on_deck' has neither, level 'on_deck'. The year is never stored beside the
 -- period, so the two can't disagree; nothing in the app parses a period.
 -- ordinal is the place in a quarter (1…N) and NULL at every other level.
+-- reread is a planned reread (task 5.26): a Read book planned to be read again.
 CREATE OR REPLACE VIEW plan_period AS
 SELECT p.user_id, p.book_id, p.period,
        CASE WHEN p.period = 'on_deck' THEN NULL ELSE left(p.period, 4)::int END AS year,
@@ -526,7 +527,7 @@ SELECT p.user_id, p.book_id, p.period,
        CASE WHEN p.period = 'on_deck' THEN 'on_deck'
             WHEN p.period ~ '-Q'       THEN 'quarter'
             ELSE 'year' END                                                  AS level,
-       p.ordinal
+       p.ordinal, p.reread
 FROM reading_plan p
 JOIN books b ON b.id = p.book_id AND b.deleted_at IS NULL;
 
@@ -563,23 +564,32 @@ WHERE s.status = 'to_read';
 -- (D-94), so it is unknown too. The earliest period is a NOT EXISTS, not a
 -- DISTINCT ON, so a read for one year filters by it before plan_capacity
 -- aggregates.
+-- A planned reread (task 5.26, reread) is a read still to come: while the book
+-- is Read it counts as to read (status 'to_read', so it takes room and is
+-- left to read), and once started again as Reading; the read that finishes it
+-- takes its row out. Its earliest period is found among reread rows alone, and
+-- a done row's among done rows, so a book read in one quarter and planned again
+-- in another counts in each, once.
 CREATE OR REPLACE VIEW plan_book_words AS
-SELECT pp.user_id, pp.book_id, pp.period, pp.year, pp.quarter, s.status,
+SELECT pp.user_id, pp.book_id, pp.period, pp.year, pp.quarter,
+       CASE WHEN pp.reread AND s.status = 'read' THEN 'to_read' ELSE s.status END AS status,
        CASE WHEN b.word_count IS NOT NULL THEN b.word_count_source
             WHEN b.page_count >= 50 THEN 'estimated' END                      AS word_source,
        COALESCE(b.word_count,
-                CASE WHEN b.page_count >= 50 THEN b.page_count * COALESCE(rs.words_per_page, 275) END) AS words
+                CASE WHEN b.page_count >= 50 THEN b.page_count * COALESCE(rs.words_per_page, 275) END) AS words,
+       pp.reread
 FROM plan_period pp
 JOIN books b ON b.id = pp.book_id
 JOIN book_status s ON s.user_id = pp.user_id AND s.book_id = pp.book_id
 LEFT JOIN reading_settings rs ON rs.user_id = pp.user_id
 WHERE pp.level <> 'on_deck'
   AND (s.status IN ('to_read', 'reading')
+       OR s.status = 'read' AND pp.reread
        OR s.status = 'read' AND EXISTS (
          SELECT 1 FROM book_reads r WHERE r.user_id = pp.user_id AND r.book_id = pp.book_id AND r.format = 'text'))
   AND NOT EXISTS (
     SELECT 1 FROM plan_period e
-    WHERE e.user_id = pp.user_id AND e.book_id = pp.book_id AND e.level <> 'on_deck'
+    WHERE e.user_id = pp.user_id AND e.book_id = pp.book_id AND e.level <> 'on_deck' AND e.reread = pp.reread
       AND (e.year < pp.year
            OR e.year = pp.year AND e.quarter IS NOT NULL AND (pp.quarter IS NULL OR e.quarter < pp.quarter)));
 

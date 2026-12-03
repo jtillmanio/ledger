@@ -140,18 +140,21 @@ const MAX_PRIOR = 20;
 /** A move as POST answered it, or undefined when it isn't one. */
 function parseMove(raw: unknown): PlanMove | undefined {
   if (!raw || typeof raw !== "object") return undefined;
-  const { bookId, from, to, placed, prior } = raw as Record<string, unknown>;
+  const { bookId, from, to, placed, prior, reread } = raw as Record<string, unknown>;
   if (!isText(bookId) || !isEnd(from) || !isEnd(to) || from === to || typeof placed !== "boolean") return undefined;
   if (!Array.isArray(prior) || prior.length > MAX_PRIOR) return undefined;
+  // A planned reread's move (task 5.26) says so; one answered before 5.26 doesn't, and wasn't.
+  if (reread !== undefined && typeof reread !== "boolean") return undefined;
   const rows: PlanPrior[] = [];
   for (const p of prior) {
     if (!p || typeof p !== "object") return undefined;
-    const { period, ordinal } = p as Record<string, unknown>;
+    const { period, ordinal, reread: again } = p as Record<string, unknown>;
     if (!isPeriod(period)) return undefined;
     if (ordinal !== null && !(Number.isInteger(ordinal) && (ordinal as number) >= 1)) return undefined;
-    rows.push({ period, ordinal: ordinal as number | null });
+    if (again !== undefined && typeof again !== "boolean") return undefined;
+    rows.push({ period, ordinal: ordinal as number | null, ...(again === true && { reread: true }) });
   }
-  return { bookId, from, to, placed, prior: rows };
+  return { bookId, from, to, placed, prior: rows, ...(reread === true && { reread: true }) };
 }
 
 async function body(req: Request): Promise<Record<string, unknown>> {

@@ -219,6 +219,10 @@ async function keepFinishInStep(tx: Tx, userId: string, bookId: string) {
  * 5.14) in this transaction, the books after it closing the gap; `unqueued` is
  * the position it had, and the undo puts it back there.
  *
+ * A read this write appends finishes the book's planned reread (task 5.26): its
+ * reread plan row goes, the quarter closing up, behind the plan lock, and
+ * `unplanned` holds its place for the undo. A re-date leaves it.
+ *
  * Parking (task 5.15, D-105) is only for a book To read, Reading or Listening
  * (`PARKS_FROM`); any other, a book with no status row included, throws
  * `RefusedStatus` and nothing is written. It stamps `parked_on` with today,
@@ -357,12 +361,26 @@ export async function saveBookStatusIn(
   if (finished) await keepFinishInStep(tx, userId, bookId);
   // Parking takes the book out of its plan (task 5.15): every row, each quarter closing up, kept for the undo.
   let unplanned: PlanPrior[] = [];
+  const asPrior = (r: { period: Period; ordinal: number | null; reread: boolean }): PlanPrior =>
+    ({ period: r.period, ordinal: r.ordinal, ...(r.reread && { reread: true }) });
   if (status === "parked") {
     unplanned = await inPlan(userId, tx, async () => {
-      const rows = await tx.select({ period: readingPlan.period, ordinal: readingPlan.ordinal }).from(readingPlan)
+      const rows = await tx.select({ period: readingPlan.period, ordinal: readingPlan.ordinal, reread: readingPlan.reread })
+        .from(readingPlan)
         .where(and(eq(readingPlan.userId, userId), eq(readingPlan.bookId, bookId))).orderBy(readingPlan.period);
       await moveToSomeday(userId, bookId, tx);
-      return rows;
+      return rows.map(asPrior);
+    });
+  }
+  // The read that finishes a planned reread takes it out of the plan (task 5.26), its quarter closing up, kept
+  // for the undo. A read appended, never a re-date: the reread is the read this write logged.
+  if (appended !== null) {
+    unplanned = await inPlan(userId, tx, async () => {
+      const rows = await tx.select({ period: readingPlan.period, ordinal: readingPlan.ordinal, reread: readingPlan.reread })
+        .from(readingPlan)
+        .where(and(eq(readingPlan.userId, userId), eq(readingPlan.bookId, bookId), eq(readingPlan.reread, true)));
+      for (const r of rows) await takeOutOfPlan(userId, bookId, r.period, tx);
+      return rows.map(asPrior);
     });
   }
   // A finish in the app follows what the book belongs to (task 2.2h, D-117): only a
@@ -450,11 +468,13 @@ export async function undoBookStatus(userId: string, change: BookStatusChange, n
       await lockListen(tx);
       if ((await listenPosition(tx, bookId)) !== null) return false;
     }
-    // A park's plan rows go back only to periods the book isn't in again (task 5.15).
+    // A park's plan rows go back only to periods the book isn't in again (task 5.15), and a finished reread's
+    // only while the book has no planned reread again (task 5.26).
     if (unplanned.length > 0) {
+      const periods = inArray(readingPlan.period, unplanned.map((p) => p.period));
       const [again] = await tx.select({ bookId: readingPlan.bookId }).from(readingPlan)
         .where(and(eq(readingPlan.userId, userId), eq(readingPlan.bookId, bookId),
-          inArray(readingPlan.period, unplanned.map((p) => p.period)))).limit(1);
+          unplanned.some((p) => p.reread) ? or(periods, eq(readingPlan.reread, true)) : periods)).limit(1);
       if (again) return false;
     }
     // The log hasn't moved on since (task 1.17c: judged by what was added, since the latest read is the latest
@@ -524,10 +544,11 @@ export async function undoBookStatus(userId: string, change: BookStatusChange, n
       if (f.prior === null) await row.drop();
       else await row.put(f.prior);
     }
-    // Back in the plan where it was (task 5.15): the books from its place on move down one.
+    // Back in the plan where it was (task 5.15; a finished reread's row, task 5.26): the books from its place on
+    // move down one.
     if (unplanned.length > 0) {
       await inPlan(userId, tx, async () => {
-        for (const p of unplanned) await restoreToPlan(userId, bookId, p.period, p.ordinal, tx);
+        for (const p of unplanned) await restoreToPlan(userId, bookId, p.period, p.ordinal, tx, p.reread === true);
       });
     }
     // Back on the listen queue where it was (task 5.14), moved there if it was queued again since.
@@ -1670,11 +1691,11 @@ async function closeGap(tx: Tx, userId: string, period: Period) {
 
 /**
  * Place a book in `period`: a quarter appends it at the end. False, writing
- * nothing, when it is there already.
+ * nothing, when it is there already. `reread` (task 5.26) writes a planned reread of a Read book.
  */
-export async function placeInPlan(userId: string, bookId: string, period: Period, outer?: Tx): Promise<boolean> {
+export async function placeInPlan(userId: string, bookId: string, period: Period, outer?: Tx, reread = false): Promise<boolean> {
   return inPlan(userId, outer, async (tx) => (await tx.insert(readingPlan)
-    .values({ userId, bookId, period, ordinal: nextOrdinal(userId, period) })
+    .values({ userId, bookId, period, ordinal: nextOrdinal(userId, period), reread })
     .onConflictDoNothing({ target: [readingPlan.userId, readingPlan.bookId, readingPlan.period] })
     .returning({ bookId: readingPlan.bookId })).length > 0);
 }
@@ -1783,16 +1804,19 @@ const isQuarter = (period: Period) => period.includes("-Q");
  * Put a book back into `period` at `ordinal` (task 2.3): an undo's way back.
  * In a quarter the books from that place on move down one, so the quarter
  * stays 1…N; past the end it joins the end. A bare year or On deck takes no
- * place. False, writing nothing, when the book is there already.
+ * place. False, writing nothing, when the book is there already, or `reread` (task 5.26) and the
+ * book has its one planned reread elsewhere.
  */
 export async function restoreToPlan(
-  userId: string, bookId: string, period: Period, ordinal: number | null, outer?: Tx,
+  userId: string, bookId: string, period: Period, ordinal: number | null, outer?: Tx, reread = false,
 ): Promise<boolean> {
   return inPlan(userId, outer, async (tx) => {
-    const [there] = await tx.select({ bookId: readingPlan.bookId }).from(readingPlan).where(planRow(userId, bookId, period));
+    const [there] = await tx.select({ bookId: readingPlan.bookId }).from(readingPlan)
+      .where(and(eq(readingPlan.userId, userId), eq(readingPlan.bookId, bookId),
+        reread ? or(eq(readingPlan.period, period), eq(readingPlan.reread, true)) : eq(readingPlan.period, period)));
     if (there) return false;
     if (!isQuarter(period)) {
-      await tx.insert(readingPlan).values({ userId, bookId, period, ordinal: null });
+      await tx.insert(readingPlan).values({ userId, bookId, period, ordinal: null, reread });
       return true;
     }
     const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(readingPlan)
@@ -1800,7 +1824,7 @@ export async function restoreToPlan(
     const at = Math.min(Math.max(1, Math.trunc(ordinal ?? n + 1)), n + 1);
     await tx.update(readingPlan).set({ ordinal: sql`${readingPlan.ordinal} + 1` })
       .where(and(eq(readingPlan.userId, userId), eq(readingPlan.period, period), gte(readingPlan.ordinal, at)));
-    await tx.insert(readingPlan).values({ userId, bookId, period, ordinal: at });
+    await tx.insert(readingPlan).values({ userId, bookId, period, ordinal: at, reread });
     return true;
   });
 }
@@ -1808,8 +1832,9 @@ export async function restoreToPlan(
 /** One end of the plan editor's move (task 2.3): a period, or Someday, a `to_read` book with no plan row (D-37). */
 export type PlanEnd = Period | "someday";
 
-/** A plan row as it was before a move, which the move's undo puts back. */
-export type PlanPrior = { period: Period; ordinal: number | null };
+/** A plan row as it was before a move, which the move's undo puts back. `reread`: it was a planned
+ * reread (task 5.26); missing, as in an undo answered before 5.26, it was not. */
+export type PlanPrior = { period: Period; ordinal: number | null; reread?: boolean };
 
 /** What a move did, and all its undo needs. */
 export type PlanMove = {
@@ -1818,6 +1843,8 @@ export type PlanMove = {
   placed: boolean;
   /** The rows the move took away, with their places: `from`'s, or every row for Someday. */
   prior: PlanPrior[];
+  /** It moved a Read book's planned reread (task 5.26); missing in a move answered before 5.26, it didn't. */
+  reread?: boolean;
 };
 
 /**
@@ -1829,31 +1856,45 @@ export type PlanMove = {
  * - To Someday, every plan row of the book goes (`moveToSomeday`); `book_status` is untouched.
  * - Between periods, `movePlan`.
  *
- * Null, writing nothing, when the book isn't at `from`, or `from` is `to`.
+ * A planned reread (task 5.26) moves the same way, on its own row: from Someday, a live Read book with no
+ * planned reread is placed as one (its rows from reads finished where they were planned stay as they are);
+ * between periods, the row at `from` keeps what it is; to Someday, only a reread row goes. A move never lands
+ * on a period where the book has a row of the other kind.
+ *
+ * Null, writing nothing, when the book isn't at `from`, or `from` is `to`, or it would land on such a row.
  */
 export async function planMove(userId: string, bookId: string, from: PlanEnd, to: PlanEnd, outer?: Tx): Promise<PlanMove | null> {
   if (from === to) return null;
   return inPlan(userId, outer, async (tx) => {
-    const rows = await tx.select({ period: readingPlan.period, ordinal: readingPlan.ordinal }).from(readingPlan)
-      .where(and(eq(readingPlan.userId, userId), eq(readingPlan.bookId, bookId)));
+    const all = await tx.select({ period: readingPlan.period, ordinal: readingPlan.ordinal, reread: readingPlan.reread })
+      .from(readingPlan).where(and(eq(readingPlan.userId, userId), eq(readingPlan.bookId, bookId)));
     if (from === "someday") {
-      const [waiting] = await tx.select({ bookId: bookStatus.bookId }).from(bookStatus)
+      const [waiting] = await tx.select({ status: bookStatus.status }).from(bookStatus)
         .innerJoin(books, eq(books.id, bookStatus.bookId))
-        .where(and(eq(bookStatus.userId, userId), eq(bookStatus.bookId, bookId), eq(bookStatus.status, "to_read"),
-          isNull(books.deletedAt)));
-      if (!waiting || rows.length > 0) return null;
-      await placeInPlan(userId, bookId, to, tx);
-      return { bookId, from, to, placed: true, prior: [] };
+        .where(and(eq(bookStatus.userId, userId), eq(bookStatus.bookId, bookId),
+          inArray(bookStatus.status, ["to_read", "read"]), isNull(books.deletedAt)));
+      if (!waiting) return null;
+      const reread = waiting.status === "read";
+      // A To read book is in no period; a Read book has no planned reread, and no row at all in `to`.
+      if (reread ? all.some((r) => r.reread || r.period === to) : all.length > 0) return null;
+      await placeInPlan(userId, bookId, to, tx, reread);
+      return { bookId, from, to, placed: true, prior: [], ...(reread && { reread }) };
     }
-    const left = rows.find((r) => r.period === from);
+    const left = all.find((r) => r.period === from);
     if (!left) return null;
+    const { reread } = left;
+    const flag = reread ? { reread } : {};
+    const prior = (r: typeof left): PlanPrior => ({ period: r.period, ordinal: r.ordinal, ...(r.reread && { reread: true }) });
     if (to === "someday") {
-      await moveToSomeday(userId, bookId, tx);
-      return { bookId, from, to, placed: false, prior: rows };
+      // Someday is no plan row (D-37): every row goes, each kept with its kind for the undo; a reread only its own.
+      if (reread) await takeOutOfPlan(userId, bookId, from, tx);
+      else await moveToSomeday(userId, bookId, tx);
+      return { bookId, from, to, placed: false, prior: reread ? [prior(left)] : all.map(prior), ...flag };
     }
-    const placed = !rows.some((r) => r.period === to);
+    const there = all.find((r) => r.period === to);
+    if (there && there.reread !== reread) return null;
     await movePlan(userId, bookId, from, to, tx);
-    return { bookId, from, to, placed, prior: [left] };
+    return { bookId, from, to, placed: !there, prior: [prior(left)], ...flag };
   });
 }
 
@@ -1892,21 +1933,30 @@ export async function undoPlanMoves(userId: string, moves: PlanMove[]): Promise<
 /** One move's undo inside the caller's plan transaction; throws `refused` when it has moved on since. */
 async function undoMoveIn(tx: Tx, userId: string, move: PlanMove, refused: symbol) {
   const { bookId, to, placed, prior } = move;
+  const reread = move.reread === true;
   if (prior.length) {
     const [listed] = await tx.select({ status: bookStatus.status }).from(bookStatus)
       .innerJoin(books, eq(books.id, bookStatus.bookId))
       .where(and(eq(bookStatus.userId, userId), eq(bookStatus.bookId, bookId), isNull(books.deletedAt)));
     // A plan row is a listed book's: never one Unlisted (task 1.21) or Parked since (tasks 5.15, 5.18).
     if (!listed || listed.status === "unlisted" || listed.status === "parked") throw refused;
-    if (to === "someday" && listed.status !== "to_read") throw refused;
+    // Back from Someday only as it left: a To read book still to read, a planned reread's book still Read (5.26).
+    if (to === "someday" && listed.status !== (reread ? "read" : "to_read")) throw refused;
   }
+  const mine = and(eq(readingPlan.userId, userId), eq(readingPlan.bookId, bookId));
   if (to === "someday") {
-    // Planned again since: it isn't at Someday any more.
+    // Planned again since: it isn't at Someday any more (a reread: it has a planned reread again).
     const [planned] = await tx.select({ bookId: readingPlan.bookId }).from(readingPlan)
-      .where(and(eq(readingPlan.userId, userId), eq(readingPlan.bookId, bookId))).limit(1);
+      .where(reread ? and(mine, eq(readingPlan.reread, true)) : mine).limit(1);
     if (planned) throw refused;
-  } else if (placed && !(await takeOutOfPlan(userId, bookId, to, tx))) throw refused;
-  for (const p of prior) if (!(await restoreToPlan(userId, bookId, p.period, p.ordinal, tx))) throw refused;
+  } else if (placed) {
+    // The row the move wrote, of its own kind: a row of the other kind in `to` is never the move's.
+    const [row] = await tx.select({ reread: readingPlan.reread }).from(readingPlan).where(planRow(userId, bookId, to));
+    if (!row || row.reread !== reread || !(await takeOutOfPlan(userId, bookId, to, tx))) throw refused;
+  }
+  for (const p of prior) {
+    if (!(await restoreToPlan(userId, bookId, p.period, p.ordinal, tx, p.reread === true))) throw refused;
+  }
 }
 
 /** The plan editor's budget for one period (task 2.3): its words after the move, and how far over capacity. */

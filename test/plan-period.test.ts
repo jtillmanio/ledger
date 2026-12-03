@@ -409,12 +409,16 @@ describe("the general move (task 2.3, roadmap Check, AC-1, AC-2)", () => {
   it("a Someday book joins the end of a quarter; a book that isn't a to-read Someday book is 404, writing nothing", async () => {
     await move("e", "someday", "2027-Q1");
     expect(await quarter("2027-Q1")).toEqual([["a", 1], ["b", 2], ["c", 3], ["e", 4]]);
-    await sql`INSERT INTO books (id, title) VALUES ('f', 'Phi'), ('g', 'Gee')`;
+    await sql`INSERT INTO books (id, title) VALUES ('f', 'Phi'), ('g', 'Gee'), ('h', 'Aitch')`;
     await sql`INSERT INTO book_status (user_id, book_id, status, finished_on, finished_on_precision)
               VALUES (${USER}, 'f', 'read', '2025-01-01', 'exact')`;
+    await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${USER}, 'h', 'dnf')`;
+    // A Read book from Someday is planned as a reread since task 5.26 (test/plan-reread.test.ts).
+    expect((await call("POST", { bookId: "f", from: "someday", to: "2027" })).status).toBe(200);
+    expect(await sql`SELECT period, reread FROM reading_plan WHERE book_id = 'f'`).toEqual([{ period: "2027", reread: true }]);
     const rows = await planRows();
-    // Read, no status at all, planned already, or not in the period named.
-    expect((await call("POST", { bookId: "f", from: "someday", to: "2027" })).status).toBe(404);
+    // DNF, no status at all, planned already, or not in the period named.
+    expect((await call("POST", { bookId: "h", from: "someday", to: "2027" })).status).toBe(404);
     expect((await call("POST", { bookId: "g", from: "someday", to: "2027" })).status).toBe(404);
     expect((await call("POST", { bookId: "a", from: "someday", to: "2027" })).status).toBe(404);
     expect((await call("POST", { bookId: "a", from: "2027-Q2", to: "2027" })).status).toBe(404);
@@ -435,6 +439,8 @@ describe("GET /api/plan?bookId= is the picker's book (task 2.3, part 2, AC-2)", 
     const rows = await planRows();
     expect(await book("b")).toEqual({ status: 200, body: { book: {
       id: "b", title: "Beta", author: "Ann Author", status: "to_read", level: "quarter", period: "2027-Q1",
+      // Task 5.26: a Read book's planned reread; none for a To read book.
+      reread_period: null,
       universe: null, series: null, series_position: null, words: 150_000, estimated: false,
       // Task 5.9b: the ids the header's names link by; null for what the book is not in.
       author_id: "au", series_id: null, universe_id: null,

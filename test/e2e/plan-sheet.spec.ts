@@ -571,7 +571,7 @@ async function searchBooks() {
 const field = (p: Locator) => p.getByRole("searchbox", { name: "Title or author" });
 const matchesOf = (p: Locator) => p.locator("section.ps-matches");
 
-test("Check, AC-1 (search): two letters list the book with its place line and no read book; Put in Q2 writes one row and Undo removes it", async ({ page }) => {
+test("Check, AC-1 (search): two letters list the book with its place line, and a read book tagged Reread (5.26); Put in Q2 writes one row and Undo removes it", async ({ page }) => {
   await seed();
   await searchBooks();
   const p = await open(page);
@@ -580,7 +580,9 @@ test("Check, AC-1 (search): two letters list the book with its place line and no
   await expect(row(matches, "sr-to")).toBeVisible();
   await expect(row(matches, "sr-to").locator(".ps-sub")).toHaveText("Sheet Search Author");
   await expect(row(matches, "sr-to").locator(".ps-why")).toHaveText("Someday");
-  await expect(row(p, "sr-rd")).toHaveCount(0);
+  // A read book is listed since task 5.26 (amending D-189): placing it plans a reread, so it says so.
+  await expect(row(matches, "sr-rd").locator(".ps-tag")).toHaveText("Reread");
+  await expect(row(matches, "sr-to").locator(".ps-tag")).toHaveCount(0);
   // The matches stand in place of the groups.
   await expect(p.locator("section.ps-group")).toHaveCount(0);
 

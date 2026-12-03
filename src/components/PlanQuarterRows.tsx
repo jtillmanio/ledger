@@ -112,6 +112,8 @@ export default function PlanQuarterRows({ quarters, rows, focus, current = false
                 <span className="rb">
                   <span className="row-head">
                     <span className="row-title">{r.title}</span>
+                    {/* A planned reread of a Read book (task 5.26): grey, a fact about the row, never a state colour. */}
+                    {r.reread && <span className="bdg dn plan-reread">Reread</span>}
                     <span className="row-meta mono rm" data-wc={r.estimated ? "estimated" : undefined}>{rowWords(r)}</span>
                   </span>
                   <span className="row-sub">
