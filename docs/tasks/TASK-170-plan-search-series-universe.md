@@ -1,7 +1,7 @@
 ---
 id: TASK-170
 title: 5.23 The plan sheet finds a book by its series or universe
-status: In progress
+status: Review
 depends_on: []
 size: S
 model: sonnet
@@ -27,10 +27,10 @@ Typing a series or a universe into the plan sheet's search lists the books in it
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim): (proposed; the owner agrees it by merging or edits it first) `npm test`: searching *Stormlight* lists the to-read books of *The Stormlight Archive* in position order; *Cosmere* lists the to-read books in that universe; a title and an author still match as before; a Read book is still not listed.
-- [ ] AC-2: Given a fixture where a book's title starts with the query and another book's series holds it, when `planSearch` runs, then the title match comes before every series or universe match (expected: title matches first, as the entry says).
-- [ ] AC-3: Given a series fixture whose books are at positions 1, 2 and 2.5 and were created out of that order, the series match lists them 1, 2, 2.5.
-- [ ] AC-4: A `%` or `_` typed in the query still matches itself, not a pattern, in a series or universe name as in a title.
+- [x] AC-1 (roadmap **Check:**, verbatim): (proposed; the owner agrees it by merging or edits it first) `npm test`: searching *Stormlight* lists the to-read books of *The Stormlight Archive* in position order; *Cosmere* lists the to-read books in that universe; a title and an author still match as before; a Read book is still not listed.
+- [x] AC-2: Given a fixture where a book's title starts with the query and another book's series holds it, when `planSearch` runs, then the title match comes before every series or universe match (expected: title matches first, as the entry says).
+- [x] AC-3: Given a series fixture whose books are at positions 1, 2 and 2.5 and were created out of that order, the series match lists them 1, 2, 2.5.
+- [x] AC-4: A `%` or `_` typed in the query still matches itself, not a pattern, in a series or universe name as in a title.
 
 ## Out of scope
 
@@ -53,7 +53,10 @@ Typing a series or a universe into the plan sheet's search lists the books in it
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- The sheet's search label (*Title or author*) and the `PlanBody` doc comment in `src/components/PlanSheet.tsx` don't name series or universes: a new phase 5 roadmap item (XS, proposed Check) for the owner to agree or strike → `docs/05-roadmap.md` § Phase 5 (new) (approved at plan)
+- The sheet's search label (*Title or author*) and the `PlanBody` doc comment in `src/components/PlanSheet.tsx` don't name series or universes: a new item with a proposed Check, for the owner to agree or strike (sized S; the plan said XS, a size the roadmap doesn't use) → `docs/05-roadmap.md` § 5.31 (new) (approved at plan)
+- Candidate decision, amending D-189: the plan sheet's search also matches series and universe names, so it lists more than the Library search does; the order and the 20-row cap as built (spec-reviewer noted D-189's wording) → `docs/OWNER-CHECKLIST.md` § Approvals from follow-ups
+- The Library's search (`listBooks`) still matches title and author only → not tracked: the owner's intake asked about planning only
+- No test orders two matching universes, or a universe's unplaced books across two series and none (test-auditor's optional note) → not tracked: no acceptance criterion covers it, and the series-name order it also noted is fixed in this PR
 
 ## Plan
 
@@ -94,13 +97,15 @@ Drafted in an earlier `/implement-task TASK-170` session (2026-12-03) at 8a51f9d
 
 _Filled by /implement-task. One line per round._
 
+Verify R1 PASS | CI R1 PASS (113c858e, every area) | Schema R1 APPROVE | Spec R1 APPROVE | Audit R1 PASS (note: the series-name order was unpinned → fixed) | Verify R2 PASS | UI n/a (no UI file changed) | Claude PR review: no issues | Spec R2 (close-out follow-ups, b3922508) APPROVE
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0

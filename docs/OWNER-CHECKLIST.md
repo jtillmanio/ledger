@@ -474,6 +474,11 @@ Planning-doc edits and candidate decisions waiting for your yes
 session, and that session or the next `/track-follow-ups` run makes the change
 and notes where it went.
 
+- [ ] Record a decision in `docs/review/decisions.md` (next free D-n, amending D-189) (from TASK-170,
+      5.23, PR #400): the plan sheet's search also matches a book's series and universe names, so it no
+      longer lists only the Library search's matches; title and author matches come first, then series
+      matches in position order, then universe matches in the universe's reading order; at most 20, with
+      no word that there are more.
 - [ ] Update `docs/03-data-model.md`'s views and tables lists (from TASK-174, 5.27, PR #398; D-204): the table
       `quarter_keep` (*Keep it* for the quarter you're in, keyed by period, no `user_id`), and the functions
       `quarter_pace_on(p_today)` (what is left against what the days left hold) and `quarter_rest_on(p_today)`
