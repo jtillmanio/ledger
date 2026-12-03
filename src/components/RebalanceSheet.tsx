@@ -4,7 +4,8 @@ import { useEffect, useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import Sheet, { useSheetClose } from "@/components/Sheet";
 import { useUndo } from "@/components/Undo";
-import type { Rebalance } from "@/app/api/plan/rebalance/route";
+import type { QuarterRebalance, Rebalance } from "@/app/api/plan/rebalance/route";
+import { quarterName } from "@/lib/format";
 
 /** What a peer posts: `next`, `on_deck`, `even` or `accept` (`POST /api/plan/rebalance`, TASK-066). */
 type Action = "next" | "on_deck" | "even" | "accept";
@@ -41,6 +42,156 @@ export async function undoAccept(year: number): Promise<string | null> {
   } catch {
     return "Couldn't undo it.";
   }
+}
+
+/**
+ * *Keep it* on the quarter you're in (task 5.27, D-204): its `quarter_keep` row, so its line is grey for the rest of
+ * the quarter. The answer is an error line to show, or null when it worked.
+ */
+export async function keepQuarterNow(period: string): Promise<string | null> {
+  try {
+    const res = await fetch("/api/plan/rebalance", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ action: "keep", period }) });
+    return res.ok ? null : "Couldn't keep it.";
+  } catch {
+    return "Couldn't keep it.";
+  }
+}
+
+/** *Undo* on a kept quarter (task 5.27): its row goes, and the line is amber again while it still won't fit. */
+export async function undoKeepQuarterNow(period: string): Promise<string | null> {
+  try {
+    const res = await fetch("/api/plan/rebalance", {
+      method: "DELETE", headers: JSON_HEADERS, body: JSON.stringify({ undo: { kind: "keep", period } }),
+    });
+    return res.ok ? null : "Couldn't undo it.";
+  } catch {
+    return "Couldn't undo it.";
+  }
+}
+
+/** What a quarter peer posts (task 5.27): `next`, `on_deck` or `keep`. */
+type QuarterAction = "next" | "on_deck" | "keep";
+
+/**
+ * The same sheet on the quarter you're in (task 5.27, D-204; mockup `rebalance-quarter`), inside a `Sheet` headed
+ * *Rebalance Q4 2026*: three peers, each a row with what it does in numbers and one button of one class and one
+ * size. The books that move are the quarter's past what its days left hold, its last-ranked (D-37). A move pushes
+ * its Undo; any of the three refreshes the page and closes the sheet. Nothing here is red, and nothing says *behind*.
+ */
+export function QuarterRebalanceBody({ period }: { period: string }) {
+  const close = useSheetClose();
+  const router = useRouter();
+  const { push } = useUndo();
+  const id = useId();
+  const [data, setData] = useState<QuarterRebalance | "failed" | null>(null);
+  const [busy, setBusy] = useState<QuarterAction | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/plan/rebalance?period=${period}`)
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error("rebalance failed"))))
+      .then((body: QuarterRebalance) => { if (live) setData(body); })
+      .catch(() => { if (live) setData("failed"); });
+    return () => { live = false; };
+  }, [period]);
+
+  const name = quarterName(period);
+  if (data === null) return <p className="small muted" role="status">Loading…</p>;
+  if (data === "failed" || !data.pace || data.pace.period !== period || !data.pace.warn) {
+    return (
+      <>
+        <p className={data === "failed" ? "neutral-error small" : "lede"} role={data === "failed" ? "alert" : "status"}>
+          {data === "failed"
+            ? <><span aria-hidden="true">×</span> Couldn&apos;t work out {name}&apos;s figures. Close and try again.</>
+            : `${name} fits the time left. Nothing needs moving.`}
+        </p>
+        <div className="btnrow"><button type="button" className="btn sec" onClick={close}>Close</button></div>
+      </>
+    );
+  }
+
+  const { pace, overage, next } = data;
+  const byId = new Map(overage.books.map((b) => [b.id, b]));
+  const count = overage.books.length;
+  const moving = overage.books.reduce((s, b) => s + (b.words ?? 0), 0);
+  const nextName = quarterName(next.period);
+  const longest = overage.longestFirst.map((bookId) => byId.get(bookId)!).filter(Boolean);
+  const none = "Every book past what fits is already started. Started books aren’t moved.";
+
+  async function act(action: QuarterAction) {
+    if (busy) return;
+    setBusy(action);
+    setError(null);
+    try {
+      if (action === "keep") {
+        const problem = await keepQuarterNow(period);
+        if (problem) { setError(problem); return; }
+      } else {
+        const res = await fetch("/api/plan/rebalance", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ action, period }) });
+        if (!res.ok) { setError("Couldn't do that."); return; }
+        const { undo } = await res.json() as { undo: unknown };
+        push({
+          label: `Moved ${books(count)} to ${action === "next" ? nextName : "On deck"}`,
+          undo: async () => {
+            const back = await fetch("/api/plan/rebalance", { method: "DELETE", headers: JSON_HEADERS, body: JSON.stringify({ undo }) });
+            if (!back.ok) throw new Error(String(back.status));
+            router.refresh();
+          },
+        });
+      }
+      router.refresh();
+      close();
+    } catch {
+      setError("Couldn't do that.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const peers: { action: QuarterAction; title: string; delta: string; go: string; reason?: string }[] = [
+    {
+      action: "next", title: `Move the rest into ${nextName}`,
+      delta: count ? `${name} ${k(pace.left)} left → ${k(pace.left - moving)}. ${nextName} then holds ${books(next.books + count)}.` : none,
+      go: `Move ${k(moving)}`, reason: count ? undefined : none,
+    },
+    {
+      action: "on_deck", title: "Move it to On deck",
+      delta: count
+        ? `Longest first: ${longest[0].title}${longest[0].words === null ? "" : ` (${k(longest[0].words)})`}${count > 1 ? ` and ${count - 1} more` : ""}. ${name} → ${k(pace.left - moving)} left. Nothing is deleted.`
+        : none,
+      go: `Drop ${books(count)}`, reason: count ? undefined : none,
+    },
+    {
+      action: "keep", title: `Keep ${name} as it is`,
+      delta: "Nothing moves. The line goes grey for the rest of the quarter.",
+      go: "Keep it",
+    },
+  ];
+
+  return (
+    <div className="rb" data-period={period}>
+      <p className="lede">{name} has {k(pace.left)} left to read; about {k(pace.fits)} fits in the days left.</p>
+      <ul className="rb-opts">
+        {peers.map((p) => (
+          <li key={p.action} className="rb-opt" data-action={p.action}>
+            <div className="rb-text">
+              <p className="rb-title" id={`${id}-${p.action}-t`}>{p.title}</p>
+              <p className="rb-delta" id={`${id}-${p.action}-d`}>{p.delta}</p>
+            </div>
+            <button type="button" className="btn sec sm rb-go" data-action={p.action}
+              aria-describedby={`${id}-${p.action}-t ${id}-${p.action}-d`}
+              aria-disabled={p.reason || busy ? true : undefined}
+              onClick={() => { if (!p.reason) void act(p.action); }}>
+              {busy === p.action ? "Saving…" : p.go}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {error && <p className="neutral-error small" role="alert"><span aria-hidden="true">×</span> {error}</p>}
+      <div className="btnrow"><button type="button" className="btn sec sheet-cancel" onClick={close}>Cancel</button></div>
+    </div>
+  );
 }
 
 /**

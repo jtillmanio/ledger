@@ -474,6 +474,11 @@ Planning-doc edits and candidate decisions waiting for your yes
 session, and that session or the next `/track-follow-ups` run makes the change
 and notes where it went.
 
+- [ ] Update `docs/03-data-model.md`'s views and tables lists (from TASK-174, 5.27, PR #398; D-204): the table
+      `quarter_keep` (*Keep it* for the quarter you're in, keyed by period, no `user_id`), and the functions
+      `quarter_pace_on(p_today)` (what is left against what the days left hold) and `quarter_rest_on(p_today)`
+      (the books past it, *Move the rest…*'s).
+      *after the switch:* a line of prose; the code and D-204 already say it, and no load depends on it.
 - [ ] Update `docs/03-data-model.md` § the views table, `plan_capacity`'s row (from TASK-168, 5.21, PR #395; D-203):
       after "a quarter a quarter of it", add "; the year and quarter you're in count the days left, today
       included, plus the words already read there (`plan_capacity_on(p_today)`; `plan_overage_on` likewise)".

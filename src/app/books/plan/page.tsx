@@ -5,7 +5,7 @@ import PlanQuarterRows from "@/components/PlanQuarterRows";
 import PlanRail from "@/components/PlanRail";
 import { PlanSheetButton, PlanSheetHost } from "@/components/PlanSheet";
 import YearDecision from "@/components/YearDecision";
-import { planAcceptance, planCapacity, planRail, planRows, readingSettings } from "@/db/queries";
+import { planAcceptance, planCapacity, planRail, planRows, quarterPace, readingSettings } from "@/db/queries";
 import { requireUserId } from "@/lib/auth";
 import { today } from "@/lib/finish-date";
 import { decisionState, kWords, planYear, roomAhead } from "@/lib/plan-rail";
@@ -35,12 +35,13 @@ export default async function Plan({ searchParams }: { searchParams: Promise<{ y
   // One wave (architecture § Operational posture): none of the reads waits on another. Your pace starts
   // with them, so a year nothing is planned in (its capacity at your settings) costs no second round trip.
   const pace = readingSettings(userId);
-  const [capacity, books, rows, acceptance] = await Promise.all([
+  const [capacity, books, rows, acceptance, , quarterNow] = await Promise.all([
     planCapacity(userId, year, pace),
     planRail(userId, year),
     planRows(userId, year),
     planAcceptance(year),
     pace,
+    quarterPace(userId, day),
   ]);
 
   const focus = year === thisYear ? Math.floor((Number(day.slice(5, 7)) - 1) / 3) + 1 : 1;
@@ -99,7 +100,8 @@ export default async function Plan({ searchParams }: { searchParams: Promise<{ y
         </div>
       )}
       <PlanQuarterRows key={year} quarters={capacity.quarters} rows={rows} focus={focus} current={year === thisYear} room={room?.text ?? null}
-        settled={decision === "settled"} suggest={roomiest?.period ?? null} />
+        settled={decision === "settled"} suggest={roomiest?.period ?? null}
+        pace={year === thisYear && quarterNow?.warn ? quarterNow : null} />
       </PlanSheetHost>
     </main>
   );

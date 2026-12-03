@@ -241,6 +241,20 @@ export function periodName(period: string): string {
   return quarterName(period);
 }
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** A quarter's last day as the pace line says it (task 5.27): `31 Dec` for `2026-Q4`, `30 Jun` for `2027-Q2`. */
+export function quarterLastDay(period: string): string {
+  const q = Number(period.slice(-1));
+  const last = new Date(Date.UTC(Number(period.slice(0, 4)), q * 3, 0));
+  return `${last.getUTCDate()} ${MONTHS[last.getUTCMonth()]}`;
+}
+
+/** The pace line's text (task 5.27): *172k left to read, about 98k fits by 31 Dec.* Never *behind*. */
+export function paceText(pace: { period: string; left: number; fits: number }): string {
+  return `${kWords(pace.left)} left to read, about ${kWords(Math.max(0, pace.fits))} fits by ${quarterLastDay(pace.period)}.`;
+}
+
 /** A block's accessible name: *Piranesi, 65k words, estimated, Q1 2027*. A stated count says nothing of it. */
 export function railName(book: RailBook): string {
   return [book.title, `${kWords(book.words)} words`, ...(book.estimated ? ["estimated"] : []), periodName(book.period)].join(", ");

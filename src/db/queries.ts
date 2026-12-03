@@ -2135,6 +2135,47 @@ export async function planOverage(
   return { books, longestFirst };
 }
 
+/**
+ * The quarter you're in against its days left (task 5.27, D-204): what its books still to read hold
+ * (`left`) and what its days left hold, today included (`fits`, 5.21's capacity less what is read there),
+ * from `quarter_pace_on`. `warn` when more is left than fits; `kept` once *Keep it* settled it for the rest
+ * of the quarter. Null when the year you're in counts no book. `day` is the Eastern day (today by default).
+ */
+export type QuarterPace = { period: string; left: number; fits: number; warn: boolean; kept: boolean };
+
+export async function quarterPace(userId: string, day = today()): Promise<QuarterPace | null> {
+  const [row] = await sql<QuarterPace[]>`
+    SELECT period, left_words AS "left", fits_words AS fits, warn, kept
+    FROM quarter_pace_on(${day}::date) WHERE user_id = ${userId}`;
+  return row ?? null;
+}
+
+/** How many live books are planned in `period` (`2027-Q1`): the quarter sheet's *then holds n books* (task 5.27). */
+export async function readingPlanCount(userId: string, period: string): Promise<number> {
+  const [row] = await sql<{ n: number }[]>`
+    SELECT count(*)::int AS n FROM plan_period WHERE user_id = ${userId} AND period = ${period}`;
+  return row.n;
+}
+
+/**
+ * The rest of the quarter you're in (task 5.27): its books to read past what its days left hold, in its order
+ * (`quarter_rest_on`, the warning's own rule, so a Read book takes no room); as `planOverage`. None for a
+ * quarter you aren't in.
+ */
+export async function quarterOverage(
+  userId: string, period: string, day = today(),
+): Promise<{ books: OverageBook[]; longestFirst: string[] }> {
+  const books = await sql<OverageBook[]>`
+    SELECT o.book_id AS id, b.title, o.period, o.ordinal, o.words
+    FROM quarter_rest_on(${day}::date) o JOIN books b ON b.id = o.book_id
+    WHERE o.user_id = ${userId} AND o.period = ${period} AND o.past AND o.status = 'to_read'
+    ORDER BY o.ordinal`;
+  const longestFirst = [...books]
+    .sort((a, b) => (b.words ?? -1) - (a.words ?? -1) || a.title.localeCompare(b.title))
+    .map((b) => b.id);
+  return { books, longestFirst };
+}
+
 /** One book as the plan picker needs it (task 2.3): its words and where it sits now. */
 export type PlanBook = {
   id: string; title: string; author: string | null; status: string | null;

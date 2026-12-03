@@ -3,8 +3,9 @@
 import { useEffect, useId, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import BookPlace from "@/components/BookPlace";
+import QuarterPaceLine from "@/components/QuarterPaceLine";
 import { PlanSheetButton } from "@/components/PlanSheet";
-import type { PeriodCapacity, PlanRow } from "@/db/queries";
+import type { PeriodCapacity, PlanRow, QuarterPace } from "@/db/queries";
 import { subParts } from "@/lib/format";
 import { genreHue, kWords, periodName, quarterGroups } from "@/lib/plan-rail";
 
@@ -28,9 +29,10 @@ const books = (n: number) => `${n} ${n === 1 ? "book" : "books"}`;
  * Each quarter offers *Plan this quarter…*, and the room row *Suggest*, which open the planning sheet
  * (task 2.10b) there and at the quarter ahead with the most room. In the year you're in (`current`), the
  * quarter you're in comes first and the ones already over fold under *Earlier this year*, a closed
- * disclosure below the ones ahead (task 5.22); any other year is Q1–Q4.
+ * disclosure below the ones ahead (task 5.22); any other year is Q1–Q4. When the quarter you're in won't fit
+ * its days left (`pace`, task 5.27), its amber line sits under that quarter, open or folded to its summary row.
  */
-export default function PlanQuarterRows({ quarters, rows, focus, current = false, room, settled = false, suggest }: {
+export default function PlanQuarterRows({ quarters, rows, focus, current = false, room, settled = false, suggest, pace = null }: {
   quarters: PeriodCapacity[];
   rows: PlanRow[];
   /** The quarter open at first, 1–4: in the year you're in, the quarter you're in. */
@@ -43,6 +45,8 @@ export default function PlanQuarterRows({ quarters, rows, focus, current = false
   settled?: boolean;
   /** The quarter *Suggest* opens the planning sheet at: the one ahead with the most room. */
   suggest: string | null;
+  /** The quarter you're in won't fit its days left (task 5.27): its line, drawn under that quarter. Null otherwise. */
+  pace?: QuarterPace | null;
 }) {
   const overBadge = settled ? "bdg dn" : "bdg bl";
   const [open, setOpen] = useState(focus);
@@ -59,7 +63,14 @@ export default function PlanQuarterRows({ quarters, rows, focus, current = false
 
   const { ahead, earlier } = quarterGroups(quarters, focus, current);
 
-  const drawQuarter = (cap: PeriodCapacity) => {
+  // The pace line goes under the quarter it is about (task 5.27), whichever way that quarter is drawn.
+  const drawQuarter = (cap: PeriodCapacity) => (
+    pace && cap.period === pace.period
+      ? <div key={cap.period} className="plan-paced">{quarterBlock(cap)}<QuarterPaceLine pace={pace} /></div>
+      : quarterBlock(cap)
+  );
+
+  const quarterBlock = (cap: PeriodCapacity) => {
     const n = cap.quarter ?? 0;
     const over = cap.plannedWords - cap.capacity;
     const name = periodName(cap.period);

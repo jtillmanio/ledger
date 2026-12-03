@@ -314,8 +314,11 @@ test("Check: the dashboard's strip hatches this year's overage with --hatch-sett
     await expect(page.locator(".qfig")).toHaveClass("qfig");
     await expect(page.locator(".qfig .bdg")).toHaveClass("bdg dn");
     expect((await computedStyle(page.locator(".qfig"), ["color"])).color).not.toBe(await tokenColour(page, "--blocked"));
-    // The card is the plan page's (TASK-049 Q2): nothing on the dashboard decides, settled or not.
-    await expect(page.locator(".decide")).toHaveCount(0);
+    // The year's card is the plan page's (TASK-049 Q2, D-200): nothing on the dashboard decides the year, settled
+    // or not. The one card it may draw is 5.27's pace line for the quarter you're in (D-204), which 3.4M words in
+    // this quarter always raise: a quarter's decision, not the year's.
+    await expect(page.locator(".decide:not(.quarter-pace)")).toHaveCount(0);
+    await expect(page.locator(".decide.quarter-pace")).toHaveCount(1);
   } finally {
     await clean();
   }

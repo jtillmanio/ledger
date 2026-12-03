@@ -5842,7 +5842,7 @@ it is converted.
     read, finish date and rank are unchanged. In the browser at 390px, *Plan
     for…* is in a Read book's `⋯` in the Library.
 
-- ☐ 5.27 **Say when the quarter you're in won't fit the time left** · M.
+- ☑ 5.27 **Say when the quarter you're in won't fit the time left** · M.
   Owner intake, 2026-12-02: *Warning when falling behind in plan.* Nothing
   says so today: the dashboard's *This quarter* strip (2.2) reads *3 of 7
   read · 615k planned · 760k a quarter* whatever the date, and 2.7's amber
