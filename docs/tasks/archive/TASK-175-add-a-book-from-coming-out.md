@@ -1,7 +1,7 @@
 ---
 id: TASK-175
 title: 5.28 Add a book from Coming out
-status: Review
+status: Done
 depends_on: []
 size: S
 model: sonnet
