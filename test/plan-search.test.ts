@@ -205,8 +205,9 @@ describe("planSearch: a series or a universe", () => {
     for (const [id, title] of [["z1", "Ash"], ["a2", "Birch"], ["a1", "Cedar"], ["v1", "Fir"], ["n2", "Alder"], ["n1", "Elm"]]) {
       await book(id, title, "to_read");
     }
-    await series("z", "Qx Zeta", [["z1", 1]]);
-    await series("a", "Qx Alpha", [["a2", 2], ["a1", 1]]);
+    // The ids sort against the names, so only the name can put Alpha first.
+    await series("a", "Qx Zeta", [["z1", 1]]);
+    await series("z", "Qx Alpha", [["a2", 2], ["a1", 1]]);
     expect(ids(await q.planSearch(USER, Q2, "qx"))).toEqual(["a1", "a2", "z1"]);
     await series("n", "Nameless", [["n2", 2], ["n1", 1]]);
     await universe("w", "Wide World", [["n2", null], ["n1", null], ["v1", 1]]);
