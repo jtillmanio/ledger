@@ -1,7 +1,7 @@
 ---
 id: TASK-174
 title: 5.27 Say when the quarter you're in won't fit the time left
-status: In progress
+status: Review
 depends_on: [TASK-168]
 size: M
 model: opus
@@ -33,11 +33,11 @@ When the quarter you're in holds more unread words than your pace can read in it
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim): (proposed; the owner agrees it by merging or edits it first) `npm test`: with 45 minutes, 185 words a minute and today 2026-12-01, 2026-Q4 holding 300,000 words to read raises the warning with 258,075 fitting, and holding 200,000 does not; a Read book in the quarter adds nothing to what is left. In the browser (0.11) at 390 and 1280px: the line is under the strip and on the plan page's Q4, resolves to `--blocked` and never `--danger`, contains no *behind*; *Keep it* turns it grey and a reload keeps it grey; *Move the rest…* opens the rebalance sheet on 2026-Q4; axe passes.
-- [ ] AC-2: Given the warning, the line names both figures, what is left to read and what fits by the quarter's last day, as derived (expected: the same two numbers the test computes for the fixture).
-- [ ] AC-3: Given *Keep it* was chosen in 2026-Q4, when today is 2027-01-01, no line is drawn for 2026-Q4 and 2027-Q1's line, if any, is amber again (expected: *Keep it* lasts the rest of its quarter only).
-- [ ] AC-4: A quarter that isn't the one you're in never draws the line, on either screen.
-- [ ] AC-5: The dashboard and the plan page meet the UX floor (`docs/04-design.md` § 10) for the line: glyph and text, never colour alone; *Move the rest…* and *Keep it* real buttons with names, 44px on the phone; nothing red on the dashboard; screenshots at each `ui.viewports` width, light and dark.
+- [x] AC-1 (roadmap **Check:**, verbatim): (proposed; the owner agrees it by merging or edits it first) `npm test`: with 45 minutes, 185 words a minute and today 2026-12-01, 2026-Q4 holding 300,000 words to read raises the warning with 258,075 fitting, and holding 200,000 does not; a Read book in the quarter adds nothing to what is left. In the browser (0.11) at 390 and 1280px: the line is under the strip and on the plan page's Q4, resolves to `--blocked` and never `--danger`, contains no *behind*; *Keep it* turns it grey and a reload keeps it grey; *Move the rest…* opens the rebalance sheet on 2026-Q4; axe passes.
+- [x] AC-2: Given the warning, the line names both figures, what is left to read and what fits by the quarter's last day, as derived (expected: the same two numbers the test computes for the fixture).
+- [x] AC-3: Given *Keep it* was chosen in 2026-Q4, when today is 2027-01-01, no line is drawn for 2026-Q4 and 2027-Q1's line, if any, is amber again (expected: *Keep it* lasts the rest of its quarter only).
+- [x] AC-4: A quarter that isn't the one you're in never draws the line, on either screen.
+- [x] AC-5: The dashboard and the plan page meet the UX floor (`docs/04-design.md` § 10) for the line: glyph and text, never colour alone; *Move the rest…* and *Keep it* real buttons with names, 44px on the phone; nothing red on the dashboard; screenshots at each `ui.viewports` width, light and dark.
 
 ## Out of scope
 
@@ -63,7 +63,10 @@ When the quarter you're in holds more unread words than your pace can read in it
 
 ## Follow-ups
 
-_Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+- `docs/03-data-model.md`'s views and tables lists don't name `quarter_keep`, `quarter_pace_on` or `quarter_rest_on`; a planning-doc edit, so queued for the owner's yes → docs/OWNER-CHECKLIST.md § Approvals from follow-ups
+- The quarter sheet's *Move it to On deck* button reads *Drop 1 book* under *Nothing is deleted* (UI walk): the year sheet's built wording (2.7), which the `rebalance` notes already flag as the review's unbuilt *Move* (E15) → not tracked: one wording for both sheets, to change together with 2.7's when the owner wants it
+- `etl/test_views.sql` has no rows for `quarter_rest_on` (schema review R2, MINOR, optional): ties, unknown counts, a book in hand → not tracked: `test/quarter-pace.test.ts` covers the rule and the read-after-unread case; the view-level rows are optional
+- A book in hand past the line can leave it amber with nothing to move (schema review R2, NOTE): by design, the sheet says so and *Keep it* still settles it (D-204) → not tracked: designed behaviour
 
 ## Plan
 
@@ -102,7 +105,10 @@ Approved by the owner with the recommendations below (2026-12-02: "approve plan 
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+- Verify R1 FAIL(4: comics-load class, shard plan, two query budgets) → fixed (plan revision 1) → R2 PASS | PR #398 opened | rebased onto #395's merge
+- Spec R1 CHANGES (plan-frame legends relabelled, the plan-page line's frame unrecorded, a sample heading off) → fixed (revision 2) | Schema R1 APPROVE, 3 MINOR → fixed (revision 3: quarter_rest_on, keep only this quarter, GET pace per period) | Verify R3 PASS
+- Drift R1 update first (main took 5.24, #397; both changed test/e2e/shard-times.json, merged clean) → rebased | Verify R4 PASS | e2e-shards PASS
+- Spec R2 APPROVE | Schema R2 APPROVE | Audit R1 PASS (1 note: AC-4's browser test widened to another quarter of this year; done) | UI R1 PASS (6 widths, light and dark, both pages; dev DB left as found) | CI watched by the owner
 
 ## Blocked
 
@@ -110,7 +116,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 4
+- Review rounds: 2 (spec, schema); audit 1; UI 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 3
