@@ -1,14 +1,14 @@
 ---
 id: TASK-175
 title: 5.28 Add a book from Coming out
-status: Ready
+status: In progress
 depends_on: []
 size: S
 model: sonnet
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: bff42e24
 ---
 
 # TASK-175 — 5.28 Add a book from Coming out
@@ -58,7 +58,49 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved 2026-12-03 (owner pre-approved the plan and its recommendations at the session's start).
+
+### Steps
+
+1. `src/app/books/releases/page.tsx`: the heading and *Add a book* share a header row (`.rel-head`); the button is
+   `AddBooksButton` with `target={{ kind: "release" }}`, label *Add a book*, `btn sec sm` (each row's *Got it* is
+   the screen's primary blue verb, so the header's is secondary, as the Library's *Add books* is). The empty
+   state's action is the same button through `EmptySlate`'s `action`, `btn sm` (its one primary action). Add
+   books in a sheet already refreshes the page after an add and after its Undo, and *Paste a list* already
+   falls back from Coming out to Someday (5.7): no change to `AddBooks`.
+2. `src/app/globals.css`: `.rel-head` a wrapping flex row, the heading taking the free space; `.rel-add` 44px on a
+   phone, 32px from 768px (as *Got it*).
+3. `src/app/books/releases/loading.tsx`: the header row with a placeholder for the button beside the heading's
+   bar, so the loaded header doesn't jump.
+4. Tests (below), then `design/mockups.html` `releases` frames redrawn: the header's *Add a book* on the 360
+   populated, 834 and desktop frames; the empty frame's action a `<button>`; a *Task 5.28 (TASK-175)* note.
+   `design/mockups-index.md`'s `releases` row says so.
+
+### Files
+
+- `src/app/books/releases/page.tsx`: the header's button and the empty state's
+- `src/app/globals.css`: `.rel-head`, `.rel-add` (not in Files likely touched)
+- `src/app/books/releases/loading.tsx`: the button's placeholder (not in Files likely touched)
+- `test/releases.test.ts`: the empty state's action is a dialog button now; the populated header has one (not in Files likely touched)
+- `test/e2e/releases.spec.ts`: AC-1 to AC-4
+- `design/mockups.html`, `design/mockups-index.md`: `releases` redrawn (`ui.redrawFiles`)
+
+`src/components/EmptySlate.tsx` needs no change: it already takes `action`.
+
+### Test strategy
+
+- AC-1: `test/e2e/releases.spec.ts` › "5.28 AC-1: Add a book opens the sheet on Coming out; By hand next month lists
+  under that month, Undo removes it, focus returns" and "5.28 AC-1: the empty state's Add a book opens the same
+  sheet, not /books/add", both `@at-w390-light` and `@at-w1280-light`, axe with the sheet open.
+- AC-2: "5.28 AC-2: No date yet lists under No date yet without a reload" (390 and 1280).
+- AC-3: "5.28 AC-3: Paste a list falls back to Someday as 5.7 made it" (390).
+- AC-4: "5.28 AC-4: Add a book is a real, named button, 44px on a phone; the empty state keeps one action" (`@floor`,
+  every width, screenshots `5.28-releases-add`, `5.28-releases-empty`); `test/releases.test.ts` "empty: …" and
+  "the header's Add a book …" pin the markup.
+
+**Risks**: Undo is pressed after the sheet closes; the toast is the app's (`UndoProvider`), outside the sheet.
+
+**Follow-ups**: none at plan.
 
 ## Review log
 
