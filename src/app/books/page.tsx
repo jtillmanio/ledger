@@ -66,6 +66,7 @@ export default async function Books() {
   // The strip's overage is grey once the year is accepted as a stretch year (task 2.7); the card itself is the plan page's.
   const settled = decisionState(capacity.year, acceptance?.acceptedTotal ?? null) === "settled";
 
+  // Now is the most recent start; the others are its *Also reading* (5.29), from the same read.
   const hero = hand[0] ?? null;
   // Between books, the offer is the quarter's lowest-ordinal book still to read (D-37).
   const offer = shelf[0] ?? null;
@@ -97,7 +98,7 @@ export default async function Books() {
       <div className="dash-cols">
         <div className="dash-main">
           {hero
-            ? <BooksNow book={hero} settings={settings} next={hero.next_in} />
+            ? <BooksNow book={hero} settings={settings} next={hero.next_in} others={hand.slice(1)} />
             : <BetweenBooks last={last} offer={offer} quarter={quarter} today={day} keep={keep} />}
           <PlanShelf rows={shelf} period={period} quarter={quarter} />
           <QuarterStrip cap={capacity.quarters[q - 1]} blocks={blocks} inHand={hero?.id ?? null} settled={settled} />

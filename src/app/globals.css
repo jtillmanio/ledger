@@ -2574,6 +2574,20 @@ section[data-plan="year"] h2.group-head{color:var(--blocked)}
   font:var(--fs-body-sm) var(--sans);color:var(--ink-2);text-decoration:none}
 .now-next-text{min-width:0;overflow-wrap:anywhere}
 .now-next-go{flex:none;margin-left:auto;color:var(--muted);font-size:1rem}
+/* Task 5.29 (§14.1, D-40): the hero's footer, its foot and, with more than one book in hand, *Also reading*:
+   one 44px row as the comics hero draws it, the kick --muted, each other book's title an --ink link (underlined
+   in --faint-deco, as the place names are, so it reads as one without colour), wrapping in full, a listen with
+   its glyph; then *All in flight*, the secondary verb, 44px on the phone and the style guide's 32px from the
+   tablet, where the foot and the row split the footer 1 : 1 (§14.5, §14.6). Grey: nothing here is state. */
+.now-feet{display:flex;flex-direction:column}
+.now-also{display:flex;align-items:center;gap:12px;min-height:44px;padding:8px 16px;border-top:1px solid var(--line);
+  font:var(--fs-body-sm) var(--sans);color:var(--ink)}
+.now-also-text{flex:1;min-width:0;max-width:none;margin:0;overflow-wrap:anywhere}
+.now-also-kick,.now-also-sep{color:var(--muted)}
+.now-also-item .book-link{gap:4px;color:var(--ink);text-decoration:underline;text-decoration-color:var(--faint-deco);text-underline-offset:3px}
+.now-also-item .book-link:hover{text-decoration-color:currentColor}
+.now-also-item .ico{width:14px;height:14px;flex:none}
+.now-also-all{flex:none;min-height:44px;padding-block:0;white-space:nowrap;text-decoration:none}
 /* Task 2.2g (D-119), redrawn by 6.21 (MR-D19, frames E1–E6 of MR-E-Review-1; STYLE_GUIDE §17.8): where the
    book sits, a ladder inside Now's band, above *Next in*. One grid for every row (each li a subgrid), so the
    columns hold whatever a figure's length: an 84px mono kind key, the name (wraps), a 52px meter filled with
@@ -2693,6 +2707,11 @@ section[data-plan="year"] h2.group-head{color:var(--blocked)}
   .pick-else{flex:0 0 auto;margin:0;padding:0 4px;border-top:0;white-space:nowrap}
   .keep-going{order:1;margin:14px -20px -14px}
   .now-next{padding:8px 20px}
+  .now-also{padding:8px 20px}
+  .now-also-all{min-height:32px}
+  /* The foot and Also reading share the footer 1 : 1 (5.29); either one alone takes it whole. */
+  .now-feet:has(>.now-foot + .now-also){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .now-feet>.now-foot + .now-also{border-left:1px solid var(--line)}
   /* Where the book sits from 768px (E5, E6): the text column, under the page count, capped at --lens-max;
      the cover spans the text and the rows. With no rows the band stays as it was. */
   .now-band:has(>.now-where){display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto 1fr;row-gap:12px}

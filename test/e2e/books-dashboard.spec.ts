@@ -1360,6 +1360,112 @@ test.describe("a full Up next shelf (2.2k)", () => {
   });
 });
 
+// Task 5.29 (TASK-176; STYLE_GUIDE §14.1, §14.5, §14.6, D-40): more than one book in hand. Now is booksInHand's
+// first, the most recent start (2.2), and *Also reading* names the others in its order: each title a link to
+// its sheet (3.5b), a Listening one with its headphones glyph (1.23), and *All in flight* to In flight. The verbs
+// still act on Now's book. With one in hand there is no row.
+test.describe("more than one in hand (5.29)", () => {
+  const DEC = "E2E Dash Also December";
+  const NOV = "E2E Dash Also November";
+  const EAR = "E2E Dash Also Listen";
+  const ALSO = [
+    { id: "e2e-dash-also-dec", title: DEC, status: "reading", started: "2026-12-01" },
+    { id: "e2e-dash-also-nov", title: NOV, status: "reading", started: "2026-11-20" },
+    { id: "e2e-dash-also-ear", title: EAR, status: "listening", started: "2026-11-10" },
+  ];
+  test.beforeEach(async () => {
+    await seed({});
+    await withSql(async (sql) => {
+      for (const b of ALSO) {
+        await sql`INSERT INTO books (id, title, page_count) VALUES (${b.id}, ${b.title}, 320)`;
+        await sql`INSERT INTO book_status (user_id, book_id, status, started_on, started_on_precision)
+                  VALUES (${E2E_USER}, ${b.id}, ${b.status}, ${b.started}, 'exact')`;
+      }
+    });
+  });
+
+  const also = (page: Page) => page.locator(".now-hero .now-also");
+  const allInFlight = (page: Page) => also(page).getByRole("link", { name: "All in flight", exact: true });
+
+  test("Now is the 1 Dec book; Also reading names the 20 Nov book, then the listen with its glyph; the verbs name the 1 Dec book; the floor holds (AC-1, AC-2, AC-4)", FEEL, async ({ page }, info) => {
+    await open(page);
+    await expect(page.locator(".now-name")).toHaveText(DEC);
+    await expect(also(page)).toHaveCount(1);
+    await expect(also(page).locator(".now-also-kick")).toHaveText("Also reading");
+    // One link per other book, in booksInHand's order, each named by its title (the listen's glyph adds *Listening*).
+    const names = also(page).locator('a[href^="/book/"]');
+    await expect(names).toHaveCount(2);
+    await expect(names.nth(0)).toHaveAccessibleName(NOV);
+    await expect(names.nth(0)).toHaveAttribute("href", "/book/e2e-dash-also-nov");
+    await expect(names.nth(1)).toHaveAccessibleName(`${EAR} Listening`);
+    await expect(names.nth(1)).toHaveAttribute("href", "/book/e2e-dash-also-ear");
+    await expect(names.nth(0).getByRole("img")).toHaveCount(0);
+    await expect(names.nth(1).getByRole("img", { name: "Listening" })).toBeVisible();
+    await expect(allInFlight(page)).toHaveAttribute("href", "/books/status?tab=inflight");
+    // The row is grey: no state colour on a name.
+    expect((await computedStyle(names.nth(0), ["color"])).color).toBe(await tokenColour(page, "--ink"));
+    expect((await computedStyle(also(page).locator(".now-also-kick"), ["color"])).color).toBe(await tokenColour(page, "--muted"));
+    // The verbs still act on Now's book (AC-2): the thumb bar's below 1024px, the header's from there.
+    await expect(verbs(page).getByRole("button", { name: `Finished ${DEC}` })).toBeVisible();
+    await expect(verbs(page).getByRole("button", { name: new RegExp(`Finished (${NOV}|${EAR})`) })).toHaveCount(0);
+    // Targets (AC-4): each name 24px or more; the verb 44px on the phone, the style guide's 32px from the tablet.
+    for (const link of await names.all()) expect((await link.boundingBox())!.height, "a name is 24px or more").toBeGreaterThanOrEqual(24);
+    const verb = (await allInFlight(page).boundingBox())!;
+    expect(verb.height, "All in flight's height").toBeGreaterThanOrEqual(page.viewportSize()!.width < 768 ? 44 : 32);
+    expect(verb.width).toBeGreaterThanOrEqual(24);
+    await floor(page);
+    await screenshot(page, info, "books-also-reading");
+  });
+
+  test("at 390 and 1280: a name opens its sheet and Back returns to the dashboard; All in flight opens In flight (AC-1)", ONCE, async ({ page }) => {
+    const dialogs = page.locator('[role="dialog"]');
+    for (const [width, height] of [[390, 844], [1280, 800]] as const) {
+      await page.setViewportSize({ width, height });
+      for (const [id, title, name] of [["e2e-dash-also-nov", NOV, NOV], ["e2e-dash-also-ear", EAR, `${EAR} Listening`]]) {
+        await open(page);
+        const link = also(page).getByRole("link", { name, exact: true });
+        await hydrated(link);
+        await link.click();
+        await expect(page, `${title} at ${width}`).toHaveURL(new RegExp(`/book/${id}$`));
+        await expect(dialogs, `${title} at ${width}`).toHaveCount(1);
+        await expect(dialogs.getByRole("heading", { level: 2, name: title })).toBeVisible();
+        await page.goBack();
+        await expect(dialogs, `${title} at ${width}`).toHaveCount(0);
+        await expect(page).toHaveURL(/\/books$/);
+        await expect(page.locator(".now-name")).toHaveText(DEC);
+      }
+      await allInFlight(page).click();
+      await page.waitForURL("**/books/status?tab=inflight");
+      await expect(page.getByRole("tab", { name: /In flight/ })).toHaveAttribute("aria-selected", "true");
+    }
+  });
+
+  test("Finished finishes the 1 Dec book, not another; then Now is the 20 Nov book and Also reading names the listen; Undo puts all three back (AC-2)", ONCE, async ({ page }) => {
+    await open(page);
+    await verbs(page).getByRole("button", { name: `Finished ${DEC}` }).click();
+    await expect(page.locator(".toast-label").first()).toHaveText(`${DEC}: read`);
+    await expect(page.locator(".now-name")).toHaveText(NOV);
+    await expect(also(page).locator('a[href^="/book/"]')).toHaveText([EAR]);
+    expect(await withSql((sql) => sql`SELECT book_id, status FROM book_status WHERE user_id = ${E2E_USER} AND book_id LIKE 'e2e-dash-also-%' ORDER BY book_id`))
+      .toEqual([
+        { book_id: "e2e-dash-also-dec", status: "read" },
+        { book_id: "e2e-dash-also-ear", status: "listening" },
+        { book_id: "e2e-dash-also-nov", status: "reading" },
+      ]);
+    await page.locator(".toast").getByRole("button", { name: "Undo" }).click();
+    await expect(page.locator(".now-name")).toHaveText(DEC);
+    await expect(also(page).locator('a[href^="/book/"]')).toHaveText([NOV, EAR]);
+  });
+
+  test("with one book in hand, no Also reading is drawn (AC-1)", ONCE, async ({ page }) => {
+    await withSql((sql) => sql`DELETE FROM book_status WHERE user_id = ${E2E_USER} AND book_id IN ('e2e-dash-also-nov', 'e2e-dash-also-ear')`);
+    await open(page);
+    await expect(page.locator(".now-name")).toHaveText(DEC);
+    await expect(page.locator(".now-also")).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "All in flight" })).toHaveCount(0);
+  });
+});
+
 test.describe("never finished, nothing planned", () => {
   test.beforeEach(seedEmpty);
 
