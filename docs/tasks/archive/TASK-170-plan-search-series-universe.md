@@ -1,7 +1,7 @@
 ---
 id: TASK-170
 title: 5.23 The plan sheet finds a book by its series or universe
-status: Review
+status: Done
 depends_on: []
 size: S
 model: sonnet
@@ -97,7 +97,7 @@ Drafted in an earlier `/implement-task TASK-170` session (2026-12-03) at 8a51f9d
 
 _Filled by /implement-task. One line per round._
 
-Verify R1 PASS | CI R1 PASS (113c858e, every area) | Schema R1 APPROVE | Spec R1 APPROVE | Audit R1 PASS (note: the series-name order was unpinned → fixed) | Verify R2 PASS | UI n/a (no UI file changed) | Claude PR review: no issues | Spec R2 (close-out follow-ups, b3922508) APPROVE | CI R2 FAIL (a8d1a6cc, tests: owner-checklist.test.ts, the queued box had no *after the switch:*) → fixed | Verify R3 PASS
+Verify R1 PASS | CI R1 PASS (113c858e, every area) | Schema R1 APPROVE | Spec R1 APPROVE | Audit R1 PASS (note: the series-name order was unpinned → fixed) | Verify R2 PASS | UI n/a (no UI file changed) | Claude PR review: no issues | Spec R2 (close-out follow-ups, b3922508) APPROVE | CI R2 FAIL (a8d1a6cc, tests: owner-checklist.test.ts, the queued box had no *after the switch:*) → fixed | Verify R3 PASS | CI R3 PASS (cbb2caa5, every area) | Drift merge as-is | Accepted by the owner in advance (run the accepted flow when complete); the manual /books/plan step was not run by Claude
 
 ## Blocked
 
