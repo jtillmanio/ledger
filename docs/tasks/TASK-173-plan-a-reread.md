@@ -1,7 +1,7 @@
 ---
 id: TASK-173
 title: 5.26 Plan a reread
-status: In progress
+status: Review
 depends_on: []
 size: M
 model: opus
@@ -29,11 +29,11 @@ A book you've read can be planned again for a future quarter or year, from the L
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim): (proposed; the owner agrees it by merging or edits it first) `npm test`: a Read book planned in 2027-Q2 is listed there and its words count against it once; marking it read again writes a second `read_events` row with `reread_of` set and leaves no plan row; its first read, finish date and rank are unchanged. In the browser at 390px, *Plan for…* is in a Read book's `⋯` in the Library.
-- [ ] AC-2: Given a Read book planned for a reread, its status in the Library is still *Read* with its finish date, and it appears in no To read count or level chip.
-- [ ] AC-3: Given a planned reread in 2027-Q2, the plan page's 2027-Q2 rows list it, marked as a reread (copy decided at plan time), and taking it out of the plan leaves its status, reads and rank unchanged.
-- [ ] AC-4: The Undo of *Plan for…* on a Read book removes the plan row it wrote and nothing else (expected: status, reads and rank as before).
-- [ ] AC-5: The Library row's `⋯` and the plan sheet meet the UX floor (`docs/04-design.md` § 10) for what this task adds: real menu items with names, focus returning to the `⋯` after the sheet closes, and screenshots at each `ui.viewports` width.
+- [x] AC-1 (roadmap **Check:**, verbatim): (proposed; the owner agrees it by merging or edits it first) `npm test`: a Read book planned in 2027-Q2 is listed there and its words count against it once; marking it read again writes a second `read_events` row with `reread_of` set and leaves no plan row; its first read, finish date and rank are unchanged. In the browser at 390px, *Plan for…* is in a Read book's `⋯` in the Library.
+- [x] AC-2: Given a Read book planned for a reread, its status in the Library is still *Read* with its finish date, and it appears in no To read count or level chip.
+- [x] AC-3: Given a planned reread in 2027-Q2, the plan page's 2027-Q2 rows list it, marked as a reread (copy decided at plan time), and taking it out of the plan leaves its status, reads and rank unchanged.
+- [x] AC-4: The Undo of *Plan for…* on a Read book removes the plan row it wrote and nothing else (expected: status, reads and rank as before).
+- [x] AC-5: The Library row's `⋯` and the plan sheet meet the UX floor (`docs/04-design.md` § 10) for what this task adds: real menu items with names, focus returning to the `⋯` after the sheet closes, and screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -61,6 +61,11 @@ A book you've read can be planned again for a future quarter or year, from the L
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- Show a planned reread in the dashboard's *Up next* shelf and Status' Up next tab (`quarterShelf` and `booksUpNext` read `to_read` only) (approved at plan) → docs/05-roadmap.md § 5.32 (with its row in docs/06-tasklist.md)
+- The decisions row for the storage, capacity, display, On deck and finishing answers, amending D-189 (the plan sheet's search lists a Read book) (approved at plan) → docs/review/decisions.md § D-206 (and D-189's *Amended by D-206*)
+- The `⋯` menu's items are 36px tall on the phones (ui-verifier), under 44px → not tracked: the shared `Menu` component's existing size for every item, above the floor's 24px minimum; this task changed no menu styling
+- `etl/test_views.sql` has no case for `plan_book_words`' reread rule (schema-reviewer) → not tracked: `test/plan-reread.test.ts` covers the status mapping and the earliest period per kind against the view
 
 ## Plan
 
@@ -138,7 +143,7 @@ since under the plan lock. `moveplan` gets a notes entry.
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 FAIL(4: plan-period ×2, plan-acceptance, e2e-shards: tests pinning the old rule, and the shard plan with the new spec unpriced) → R2 PASS | CI R1 PASS (40c0889, every area) | Spec R1 CHANGES (On deck hole; the Check not tested as written) → R2 APPROVE | Schema R1 APPROVE (3 MINOR, fixed) → R2 APPROVE | Verify R3 PASS | CI R2 PASS (c8723ce, every area) | Audit R1 PASS (one non-AC edge test non-discriminating; no change) | UI R1 PASS (six widths; the dev DB took 0038 and views.sql first; data left as found)
 
 ## Blocked
 
@@ -146,7 +151,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 3
+- Review rounds: 2
+- First-pass AC FAILs: 0 (the Check's *leaves no plan row* was not tested as written until R2)
+- Plan revisions after approval: 1 (review R1: no reread On deck; *Started* on a workbook read; the undo's check under the plan lock)
