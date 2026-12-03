@@ -57,8 +57,9 @@ const STATUS: Record<string, string> = {
  * Paste a list · By hand*, Search first, then **Add to**, which names where a
  * book goes before you look for it. Someday is the default; *On deck* (task
  * 1.7) puts a to-read book next in line, with no year; a shelf is chosen
- * through *Shelf…*, or arrives chosen from a shelf's *+ Add to shelf*.
- * *New shelf…* ends the shelves (task 5.1): a *Shelf name* field, and the
+ * through *Shelf…*, or arrives chosen from a shelf's *+ Add to shelf*, which
+ * names it on Add to's chip; once a book has gone onto that shelf, *Back to
+ * <shelf>* under Add to goes back to it (task 5.25). *New shelf…* ends the shelves (task 5.1): a *Shelf name* field, and the
  * add makes the shelf in its own write, one Undo removing both; from then on
  * Add to is that shelf. A name in use is refused, the reason under the field. *Coming
  * out* (task 5.7; Search and By hand, one book and one date) adds a book you're
@@ -97,6 +98,10 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
   hand?: HandStart | null;
 }) {
   const level = close ? 3 : 2;
+  /** The shelf a shelf's *+ Add to shelf* opened this on (task 5.1), the one *Back to <shelf>* goes to (5.25). */
+  const home = initial.kind === "shelf" ? initial : null;
+  /** An add has gone onto `home` (task 5.25): *Back to <shelf>* is offered from then on. */
+  const [homed, setHomed] = useState(false);
   const [target, setTarget] = useState<Target>(initial);
   const [noteId, setNoteId] = useState(note);
   const [mode, setMode] = useState<Mode>(start ? "hand" : "search");
@@ -289,6 +294,7 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
         ? { id: result.destination.shelfId, name: shelfLabel(goes.name) } : null;
       tell(result, key, goes, shelf);
       if (shelf) made(shelf);
+      if (home && result.destination.kind === "shelf" && result.destination.shelfId === home.shelfId) setHomed(true);
       router.refresh();
       return result;
     } catch {
@@ -346,16 +352,19 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
       router.refresh();
     } else {
       // A format you own lands on the Library's Owned filter for it (task 5.17), where an Unlisted book shows too (D-152).
-      // A shelf's books land on its page (task 5.1), where they joined the end of its order.
-      router.push(went.kind === "shelf" ? shelfHref(went.shelfId)
+      // A shelf's books land on its page (task 5.1), where they joined the end of its order; the shelf this was
+      // opened from takes Add books' place in the history, as *Back to <shelf>* does (task 5.25).
+      if (home && went.kind === "shelf" && went.shelfId === home.shelfId) router.replace(shelfHref(went.shelfId));
+      else router.push(went.kind === "shelf" ? shelfHref(went.shelfId)
         : went.kind === "owned" ? `/books/list?owned=${went.format}` : AFTER_ADD);
     }
   }
 
-  // Opened from a shelf's *+ Add to shelf* (task 5.1), Cancel goes back to that shelf; otherwise to the Library.
+  // Opened from a shelf's *+ Add to shelf* (task 5.1), Cancel goes back to that shelf, in Add books' place in the
+  // history (task 5.25); otherwise to the Library.
   const cancel = (label: string) => (close
     ? <button type="button" className="btn sec" onClick={close}>{label}</button>
-    : <Link prefetch={false} href={initial.kind === "shelf" ? shelfHref(initial.shelfId) : "/books/list"} className="btn sec">{label}</Link>);
+    : <Link prefetch={false} replace={home !== null} href={home ? shelfHref(home.shelfId) : "/books/list"} className="btn sec">{label}</Link>);
 
   // The plan picker for the open step: Add to's *Year or quarter…* sets the target, a result's adds that book.
   const pickerBody = (leave: () => void) => {
@@ -458,6 +467,16 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
       )}
 
       {failed && <p className="neutral-error add-failed" role="alert"><span aria-hidden="true">×</span> {failed}</p>}
+
+      {/* Back to the shelf this was opened from (task 5.25), once a book has gone onto it: a link that takes Add
+          books' place in the history, so Back from the shelf is Shelves (owner, TASK-172's plan gate). */}
+      {home && homed && !close && (
+        <p className="add-back">
+          <Link prefetch={false} replace href={shelfHref(home.shelfId)} className="btn sec">
+            <span aria-hidden="true">‹</span> Back to {home.name}
+          </Link>
+        </p>
+      )}
 
       {/* Search shows *Or paste a list* under its results, as the mockup draws it (beside them on the
           full page from 1024px); Paste a list is the paste alone, By hand the form alone. Search and

@@ -358,13 +358,16 @@ test("+ New shelf makes one and Undo removes it; a name in use writes nothing an
   await expect(name).toBeFocused();
   await name.fill(NEW_NAME);
   await page.getByRole("button", { name: "Create" }).click();
-  await expect(page.getByRole("link", { name: NEW_NAME, exact: true })).toBeVisible();
+  // *Create* opens the new shelf (task 5.25); its Undo, taken there, goes back to Shelves.
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(NEW_NAME);
   expect(await count()).toBe(1);
   await page.locator(".toast").getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Shelves");
   await expect(page.getByRole("link", { name: NEW_NAME, exact: true })).toHaveCount(0);
   await expect.poll(count).toBe(0);
 
   // A name you already have, in another case: refused, with the reason under the field.
+  await hydrated(page.getByRole("button", { name: "+ New shelf" }));
   await page.getByRole("button", { name: "+ New shelf" }).click();
   await name.fill(FIVE.name.toUpperCase());
   await page.getByRole("button", { name: "Create" }).click();

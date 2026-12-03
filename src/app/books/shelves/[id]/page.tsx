@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import EmptySlate from "@/components/EmptySlate";
 import { FollowControl } from "@/components/FollowOptions";
-import ShelfBooks, { ShelfDescription } from "@/components/ShelfBooks";
+import ShelfBooks, { ShelfDescription, ShelfHeading } from "@/components/ShelfBooks";
 import { shelfDetail, type Grouping } from "@/db/queries";
 import { requireUserId } from "@/lib/auth";
 
@@ -19,7 +19,9 @@ const UNREAD_DONE = new Set(["read", "dnf"]);
  * it only when it has one (never an empty line), `read / total` with a meter
  * filled with --ready (D-26), *Reading · Tracking · Not following* as the
  * *Follow…* sheet draws it (2.2c), and *+ Add to shelf*, which opens Add books
- * with this shelf chosen (`/books/add?shelf=<id>`, task 1.4c). Then its books in
+ * with this shelf chosen (`/books/add?shelf=<id>`, task 1.4c), in this page's place
+ * in the history (task 5.25: Add books' *Back to <shelf>* replaces it in turn, so Back
+ * from the shelf is Shelves). The heading takes focus after *+ New shelf* (`ShelfHeading`). Then its books in
  * shelf order, each with its note under it, edited in place, and the reorder
  * controls (`ShelfBooks`), whose ⋯ takes a book off (task 5.1b). A shelf with
  * no books is an empty slate whose one action is *+ Add to shelf*, drawn by
@@ -50,7 +52,7 @@ export default async function ShelfPage({ params }: Params) {
     <main className="shelf-page">
       <div className="shelf-head">
         <p className="shelf-back"><Link href="/books/shelves">‹ Shelves</Link></p>
-        <h1>{shelf.name}</h1>
+        <ShelfHeading shelfId={shelf.id} name={shelf.name} />
         <div className="shelf-headtext">
           <ShelfDescription shelfId={shelf.id} name={shelf.name} description={shelf.description} />
         </div>
@@ -59,11 +61,12 @@ export default async function ShelfPage({ params }: Params) {
         <p className="shelf-sum"><span className="mono">{shelf.read} / {shelf.total}</span> read</p>
         <span className="meter" aria-hidden="true"><i style={{ width: `${pct}%` }} /></span>
         <FollowControl grouping={grouping} />
-        {shelf.books.length > 0 && <Link prefetch={false} className="btn shelf-add" href={add}>+ Add to shelf</Link>}
+        {shelf.books.length > 0 && <Link prefetch={false} replace className="btn shelf-add" href={add}>+ Add to shelf</Link>}
       </div>
       <div className="shelf-main shelf-books">
         <ShelfBooks shelfId={shelf.id} shelfName={shelf.name} books={shelf.books} empty={
-          <EmptySlate title="Nothing on this shelf yet" href={add} label="+ Add to shelf">
+          <EmptySlate title="Nothing on this shelf yet"
+            action={<Link prefetch={false} replace href={add} className="btn sm">+ Add to shelf</Link>}>
             New books are added to the end of the shelf.
           </EmptySlate>
         } />

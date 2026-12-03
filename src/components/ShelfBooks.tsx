@@ -1,7 +1,9 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import Cover from "@/components/Cover";
 import InlineText, { type TextSave } from "@/components/InlineText";
+import { MADE_SHELF } from "@/components/NewShelf";
 import ReorderList, { type MoveResult, type ReorderRow } from "@/components/ReorderList";
 import type { ShelfRow } from "@/db/queries";
 
@@ -95,6 +97,25 @@ export default function ShelfBooks({ shelfId, shelfName, books, empty }: {
       )}
     />
   );
+}
+
+/**
+ * The shelf's name, its page's heading. Arriving from *+ New shelf*'s *Create* (task 5.25), it takes
+ * focus, once: `NewShelf` leaves the shelf's id under `MADE_SHELF`, and this clears it.
+ */
+export function ShelfHeading({ shelfId, name }: { shelfId: string; name: string }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    let made: string | null = null;
+    try {
+      made = sessionStorage.getItem(MADE_SHELF);
+      if (made === shelfId) sessionStorage.removeItem(MADE_SHELF);
+    } catch {
+      return;
+    }
+    if (made === shelfId) heading.current?.focus();
+  }, [shelfId]);
+  return <h1 ref={heading} tabIndex={-1}>{name}</h1>;
 }
 
 /**
