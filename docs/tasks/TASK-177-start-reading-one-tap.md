@@ -110,7 +110,7 @@ The plan's own "Files likely touched" named a new client component beside `GotIt
 
 ## Review log
 
-Verify R1 not run (vitest from a lowercase `c:` cwd) → R2 FAIL(1: `e2e-shards.test.ts` balance, the new spec unpriced) → `shard-times.json` (plan revision 1), its three suites PASS | CI R1 PASS (check, e2e full 10/10, Vercel) | Spec R1 APPROVE | Audit R1 PASS | UI R1 PASS (360–1280, 0 console errors; notes in Follow-ups) | Claude PR review: no issues
+Verify R1 not run (vitest from a lowercase `c:` cwd) → R2 FAIL(1: `e2e-shards.test.ts` balance, the new spec unpriced) → `shard-times.json` (plan revision 1), its three suites PASS | CI R1 PASS (check, e2e full 10/10, Vercel) | Spec R1 APPROVE | Audit R1 PASS | UI R1 PASS (360–1280, 0 console errors; notes in Follow-ups) | Claude PR review: no issues | Drift R1 update first (behind 1, #398: a conflict in docs/review/decisions.md, both appended a row and moved the next ID) → rebased, D-204 then D-205, next D-206 | Verify R3 PASS (3012 tests; start-reading.spec.ts 6/6 w390-light)
 
 ## Blocked
 
@@ -118,7 +118,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds: 2
+- Verify rounds: 3
 - Review rounds: 1
 - First-pass AC FAILs: 0
 - Plan revisions after approval: 1 (`test/e2e/shard-times.json`)
