@@ -20,6 +20,16 @@ export type UndoEntry = {
   undo: () => Promise<void>;
   /** What a finish offers to follow (task 2.2c, 2.2h), capped in the toast (6.24): see ToastOffer. */
   offer?: OfferChip[];
+  /**
+   * A button before Undo that writes nothing and leaves the toast up: a one-tap start's *Change date*
+   * (task 5.30), which opens the row's *Started*. `opener` is the button.
+   */
+  action?: { label: string; run: (opener: HTMLElement) => void };
+  /**
+   * Runs once when the entry leaves the stack without being undone: it expired, or a newer toast
+   * replaced it. A one-tap start holds the page's refresh until then (task 5.30). Never after an Undo.
+   */
+  onEnd?: () => void;
 };
 
 /**
@@ -72,7 +82,13 @@ type Toast = {
   /** A failed write's way to send it again; only a failure toast has one. */
   retry?: () => void;
   offer?: OfferChip[];
+  action?: UndoEntry["action"];
 };
+
+/** Entries leaving the stack without an undo: each one's `onEnd`, once. */
+function ended(entries: readonly UndoEntry[]) {
+  for (const e of entries) e.onEnd?.();
+}
 
 type UndoApi = {
   /** `focus`: the new toast's Undo takes focus, chips or not (a placement from This or that, task 3.4b). */
@@ -150,7 +166,9 @@ export function UndoProvider({ children }: { children: React.ReactNode }) {
   // A held toast is frozen in time: nothing on it expires while it is held.
   const live = useCallback(() => {
     const now = heldAt.current ?? Date.now();
+    const gone = stack.current.filter((e) => e.expires <= now);
     stack.current = stack.current.filter((e) => e.expires > now);
+    ended(gone);
     return stack.current;
   }, []);
 
@@ -167,23 +185,30 @@ export function UndoProvider({ children }: { children: React.ReactNode }) {
     const top = live().at(-1);
     present(top ? {
       id: top.id, label: top.label, detail: top.detail, until: top.expires, undoable: true, offer: top.offer,
+      action: top.action,
     } : null);
   }, [live, present]);
 
   // Only the newest entry stays: the older ones are committed (task 1.8b).
   const push = useCallback((entry: UndoEntry, options?: { focus?: boolean }) => {
+    const replaced = stack.current;
     stack.current = [{ ...entry, id: ++ids.current, expires: Date.now() + UNDO_MS }];
+    ended(replaced);
     if (options?.focus) refocusToast.current = "undo";
     showTop();
   }, [showTop]);
 
   const notify = useCallback((label: string, detail?: string) => {
+    const replaced = stack.current;
     stack.current = [];
+    ended(replaced);
     present({ id: ++ids.current, label, detail, until: Date.now() + UNDO_MS, undoable: false });
   }, [present]);
 
   const fail = useCallback(({ label, retry }: { label: string; retry: () => void }) => {
+    const replaced = stack.current;
     stack.current = [];
+    ended(replaced);
     present({ id: ++ids.current, label, until: Date.now() + UNDO_MS, undoable: false, retry });
   }, [present]);
 
@@ -342,6 +367,12 @@ export function UndoProvider({ children }: { children: React.ReactNode }) {
               <span className="toast-label">{toast.label}</span>
               {toast.detail && <span className="toast-detail">{toast.detail}</span>}
             </div>
+            {/* A one-tap start's *Change date* (task 5.30): writes nothing, so the toast and its Undo stay. */}
+            {toast.undoable && toast.action && (
+              <button type="button" className="toast-action" onClick={(e) => toast.action!.run(e.currentTarget)}>
+                {toast.action.label}
+              </button>
+            )}
             {toast.undoable && (
               <button type="button" className="toast-undo" onClick={() => void undoTop()}>Undo</button>
             )}

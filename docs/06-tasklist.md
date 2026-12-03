@@ -542,7 +542,7 @@ with the task that first reads it.
 | ✅ | 5.27 → TASK-174 | Say when the quarter you're in won't fit the time left | M | _Owner intake, 2026-12-02; not a cutover gate; Check proposed_ | 5.21, 2.2, 2.7 |
 |  | 5.28 → TASK-175 | Add a book from Coming out | S | _Owner intake, 2026-12-02; not a cutover gate; Check proposed_ | 5.7, 1.4c |
 |  | 5.29 → TASK-176 | More than one book in hand: the dashboard shows them all | S | _Owner intake, 2026-12-02; not a cutover gate; Check proposed_ | 2.2 |
-|  | 5.30 → TASK-177 | Start a book in one tap from the Library | S | _Owner intake, 2026-12-02; not a cutover gate; Check proposed_ | 1.17b, 1.22 |
+| ✅ | 5.30 → TASK-177 | Start a book in one tap from the Library | S | _Owner intake, 2026-12-02; not a cutover gate; Check proposed_ | 1.17b, 1.22 |
 | ✅ | 1.17c → TASK-151, TASK-152 | Log a past read of a book already read | S | _Owner intake, 2026-11-24; Phase 1's, listed here with the book surfaces; not a cutover gate; Check proposed_ | 1.17b |
 |  | 1.9b → TASK-167 | Where you are in a book: words left on In flight | M | _Owner, 2026-11-30, at 1.31's walk (from TASK-115); Phase 1's, listed here with the book surfaces; not a cutover gate; Check proposed_ | 1.9 |
 
