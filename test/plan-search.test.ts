@@ -1,8 +1,8 @@
 // Task 2.10c, part 2 (TASK-155; F-65): the planning sheet's search, read against the TEST database. planSearch
-// (src/db/queries.ts) answers your books whose title or author holds the query and that can be placed in the target:
-// no read, DNF, Reading or Listening book, nothing already planned there; Unlisted, Parked and status-less books in,
-// since placing them moves them to To read. GET /api/plan/search is its route, from two characters (the plan gate's
-// amendment of D-84 for this box). The sheet itself is test/e2e/plan-sheet.spec.ts.
+// (src/db/queries.ts) answers your books whose title, author, series or universe (5.23) holds the query and that can
+// be placed in the target: no read, DNF, Reading or Listening book, nothing already planned there; Unlisted, Parked
+// and status-less books in, since placing them moves them to To read. GET /api/plan/search is its route, from two
+// characters (the plan gate's amendment of D-84 for this box). The sheet itself is test/e2e/plan-sheet.spec.ts.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";
 import { testSql, truncateAll } from "./db";
@@ -58,6 +58,22 @@ async function plan(id: string, period: string, ordinal: number | null = null) {
 }
 
 const ids = (hits: { id: string }[]) => hits.map((h) => h.id);
+
+/** A series named `name` holding these books, each at its position (null: none). */
+async function series(id: string, name: string, held: [string, number | null][]) {
+  await sql`INSERT INTO book_series (id, name) VALUES (${id}, ${name})`;
+  for (const [bookId, position] of held) {
+    await sql`UPDATE books SET series_id = ${id}, series_position = ${position} WHERE id = ${bookId}`;
+  }
+}
+
+/** A universe named `name` holding these books, each at its place in the reading order (null: none). */
+async function universe(id: string, name: string, held: [string, number | null][]) {
+  await sql`INSERT INTO book_universes (id, name) VALUES (${id}, ${name})`;
+  for (const [bookId, position] of held) {
+    await sql`UPDATE books SET universe_id = ${id}, universe_position = ${position} WHERE id = ${bookId}`;
+  }
+}
 
 describe("planSearch: what the sheet's search lists", () => {
   it("two letters of a title find a To-read book; read, DNF, Reading and Listening books with them do not", async () => {
@@ -142,6 +158,75 @@ describe("planSearch: what the sheet's search lists", () => {
 
   it("throws on a target that is no year or quarter", async () => {
     await expect(q.planSearch(USER, "2027-Q5", "qx")).rejects.toThrow(/not a year or a quarter/);
+  });
+});
+
+// Task 5.23 (TASK-170): the search also matches the series' and the universe's names.
+describe("planSearch: a series or a universe", () => {
+  it("lists a series' books in position order and a universe's books, a Read one left out (AC-1)", async () => {
+    await book("wor", "Words of Radiance", "to_read");
+    await book("wok", "The Way of Kings", "to_read");
+    await book("oath", "Oathbringer", "to_read");
+    await book("edge", "Edgedancer", "read");
+    await book("war", "Warbreaker", "to_read", { author: "zw" });
+    await book("elan", "Elantris", "to_read");
+    await book("dune", "Dune", "to_read");
+    await series("sa", "The Stormlight Archive", [["wok", 1], ["wor", 2], ["edge", 2.5], ["oath", 3]]);
+    await universe("cos", "Cosmere", [["elan", 1], ["war", 2], ["wok", 3], ["wor", 4], ["edge", 5], ["oath", 6]]);
+    expect(ids(await q.planSearch(USER, Q2, "Stormlight"))).toEqual(["wok", "wor", "oath"]);
+    expect(ids(await q.planSearch(USER, Q2, "Cosmere"))).toEqual(["elan", "war", "wok", "wor", "oath"]);
+    expect(ids(await q.planSearch(USER, Q2, "oathb"))).toEqual(["oath"]);
+    expect(ids(await q.planSearch(USER, Q2, "zwelda"))).toEqual(["war"]);
+    expect(ids(await q.planSearch(USER, Q2, "edgedancer"))).toEqual([]);
+  });
+
+  it("title and author matches come before series matches, and series matches before universe ones (AC-2)", async () => {
+    await sql`INSERT INTO authors (id, name) VALUES ('qxw', 'Qx Writer')`;
+    await book("uni", "Aaa", "to_read");
+    await book("ser", "Abb", "to_read");
+    await book("mid", "Zed Qx", "to_read");
+    await book("by", "Yak", "to_read", { author: "qxw" });
+    await book("pre", "Qx Zulu", "to_read");
+    await series("s", "Qx Saga", [["ser", 1], ["pre", 9]]);
+    await universe("u", "Qx Verse", [["uni", 1]]);
+    expect(ids(await q.planSearch(USER, Q2, "qx"))).toEqual(["pre", "by", "mid", "ser", "uni"]);
+  });
+
+  it("a series match runs in position order, one with no position last (AC-3)", async () => {
+    await book("c25", "Alpha", "to_read");
+    await book("c1", "Gamma", "to_read");
+    await book("c2", "Beta", "to_read");
+    await book("cn", "Aardvark", "to_read");
+    await series("cy", "Qx Cycle", [["c25", 2.5], ["c1", 1], ["c2", 2], ["cn", null]]);
+    expect(ids(await q.planSearch(USER, Q2, "cycle"))).toEqual(["c1", "c2", "c25", "cn"]);
+  });
+
+  it("two series run one after the other by name; a universe's books with no place in it go last, in series order", async () => {
+    for (const [id, title] of [["z1", "Ash"], ["a2", "Birch"], ["a1", "Cedar"], ["v1", "Fir"], ["n2", "Alder"], ["n1", "Elm"]]) {
+      await book(id, title, "to_read");
+    }
+    await series("z", "Qx Zeta", [["z1", 1]]);
+    await series("a", "Qx Alpha", [["a2", 2], ["a1", 1]]);
+    expect(ids(await q.planSearch(USER, Q2, "qx"))).toEqual(["a1", "a2", "z1"]);
+    await series("n", "Nameless", [["n2", 2], ["n1", 1]]);
+    await universe("w", "Wide World", [["n2", null], ["n1", null], ["v1", 1]]);
+    expect(ids(await q.planSearch(USER, Q2, "wide"))).toEqual(["v1", "n1", "n2"]);
+  });
+
+  it("reads % and _ as text in a series or universe name too (AC-4)", async () => {
+    for (const id of ["sp", "sn", "su", "sx", "up", "un", "uu", "ux"]) await book(id, `Book ${id}`, "to_read");
+    await series("s1", "100% Saga", [["sp", 1]]);
+    await series("s2", "100 Saga", [["sn", 1]]);
+    await series("s3", "c_d Saga", [["su", 1]]);
+    await series("s4", "cxd Saga", [["sx", 1]]);
+    await universe("u1", "7% Verse", [["up", 1]]);
+    await universe("u2", "7 Verse", [["un", 1]]);
+    await universe("u3", "a_b Verse", [["uu", 1]]);
+    await universe("u4", "axb Verse", [["ux", 1]]);
+    expect(ids(await q.planSearch(USER, Q2, "0%"))).toEqual(["sp"]);
+    expect(ids(await q.planSearch(USER, Q2, "c_d"))).toEqual(["su"]);
+    expect(ids(await q.planSearch(USER, Q2, "7%"))).toEqual(["up"]);
+    expect(ids(await q.planSearch(USER, Q2, "a_b"))).toEqual(["uu"]);
   });
 });
 

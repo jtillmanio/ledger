@@ -1,14 +1,14 @@
 ---
 id: TASK-170
 title: 5.23 The plan sheet finds a book by its series or universe
-status: Ready
+status: In progress
 depends_on: []
 size: S
 model: sonnet
 autonomy: unattended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: f97b8f92
 ---
 
 # TASK-170 — 5.23 The plan sheet finds a book by its series or universe
@@ -53,9 +53,42 @@ Typing a series or a universe into the plan sheet's search lists the books in it
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- The sheet's search label (*Title or author*) and the `PlanBody` doc comment in `src/components/PlanSheet.tsx` don't name series or universes: a new phase 5 roadmap item (XS, proposed Check) for the owner to agree or strike → `docs/05-roadmap.md` § Phase 5 (new) (approved at plan)
+
 ## Plan
 
 _Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+
+Drafted in an earlier `/implement-task TASK-170` session (2026-12-03) at 8a51f9de; approved by the owner in the next session ("use saved plan"). Checked against f97b8f92: none of its files changed in between.
+
+**Steps**
+
+1. Tests first in `test/plan-search.test.ts`: `series()` and `universe()` fixture helpers and four tests, each failing before the change.
+   - AC-1: *Stormlight* lists the series' to-read books in position order, a Read one left out; *Cosmere* lists the universe's to-read books. The existing title and author tests stay unchanged.
+   - AC-2: a book whose title starts with the query comes before a book that matches only through its series name.
+   - AC-3: books at positions 2.5, 1 and 2, inserted in that order, come back 1, 2, 2.5.
+   - AC-4: `%` and `_` in the query match only themselves in a series or universe name.
+2. `planSearch` (`src/db/queries.ts`): add `bs.name ILIKE` and `u.name ILIKE` to the match, with the same escaped `like` (both tables are already joined). Order in four tiers:
+   - 0: title starts with the query.
+   - 1: title or author holds it, by title, as today.
+   - 2: series name holds it, by series name, then `series_position` (missing last), then title.
+   - 3: universe name holds it, by universe name, then `universe_position` (missing last), then series name, series position and title.
+   Update the doc comment.
+3. Update the "title or author" doc comment in `src/app/api/plan/search/route.ts` (not in "Files likely touched").
+
+**The task's two "For the plan" questions**
+
+- Order inside a universe match: `universe_position` (Calibre's `#superseries` index); a book without one goes after, in series order.
+- The 20-row cap stays: the first 20 are the next 20 in order, and typing more narrows the list. Raising it would change the route's payload and the sheet, which are out of scope.
+
+**Test strategy:** AC-1 to AC-4 in `test/plan-search.test.ts` against `TEST_DATABASE_URL`; the manual step on `/books/plan` is in Verification.
+
+**Risks**
+
+- A book whose title holds the series name (*Mistborn: The Final Empire*) sorts with the title matches, not in series order: the entry's "title matches still come first".
+- With 1,361 books, two more `ILIKE` tests on existing joins cost nothing that matters.
+
+**Size:** 3 files, no schema change, no UI change. CI still runs every area, since the change touches `src/db/`.
 
 ## Review log
 

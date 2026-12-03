@@ -10,10 +10,10 @@ const MAX_Q = 200;
 
 /**
  * The planning sheet's search (task 2.10c, F-65): GET `?target=2027-Q2&q=sa` or `?target=2027&q=sa`
- * answers `{ hits }`, `planSearch`: your books whose title or author holds `q` that can be placed in
- * the target. Your own database only, never an API, and never cached. 400 for a target that is not
- * a year or a quarter, or a trimmed query under 2 or over 200 characters. Placing one is
- * `POST /api/plan` or `POST /api/books`, as a suggestion's is.
+ * answers `{ hits }`, `planSearch`: your books whose title, author, series or universe holds `q`
+ * that can be placed in the target. Your own database only, never an API, and never cached. 400 for
+ * a target that is not a year or a quarter, or a trimmed query under 2 or over 200 characters.
+ * Placing one is `POST /api/plan` or `POST /api/books`, as a suggestion's is.
  */
 export async function GET(req: Request) {
   const userId = await apiUserId();
