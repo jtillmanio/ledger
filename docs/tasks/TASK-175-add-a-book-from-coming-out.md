@@ -1,7 +1,7 @@
 ---
 id: TASK-175
 title: 5.28 Add a book from Coming out
-status: In progress
+status: Review
 depends_on: []
 size: S
 model: sonnet
@@ -29,10 +29,10 @@ Coming out has its own *Add a book*, which opens Add books over the page already
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim): (proposed; the owner agrees it by merging or edits it first) in the browser (0.11) at 390 and 1280px: on `/books/releases` with books listed, *Add a book* opens the sheet with *Coming out* pressed and the release date field shown; a book added By hand with a date next month lists under that month once the sheet closes, and Undo removes it; with nothing listed, the empty state's *Add a book* opens the same sheet, not `/books/add`; focus returns to the button; axe passes.
-- [ ] AC-2: A book added from the sheet with *No date yet* lists under *No date yet* once the sheet closes, without a reload.
-- [ ] AC-3: Switching the sheet to *Paste a list* behaves as Add books does today from anywhere else (expected: the target falls back as 5.7 made it; nothing new).
-- [ ] AC-4: Coming out meets the UX floor (`docs/04-design.md` § 10): *Add a book* is a real button with a name, 44px on the phone, the empty state keeps one primary action, and screenshots at each `ui.viewports` width.
+- [x] AC-1 (roadmap **Check:**, verbatim): (proposed; the owner agrees it by merging or edits it first) in the browser (0.11) at 390 and 1280px: on `/books/releases` with books listed, *Add a book* opens the sheet with *Coming out* pressed and the release date field shown; a book added By hand with a date next month lists under that month once the sheet closes, and Undo removes it; with nothing listed, the empty state's *Add a book* opens the same sheet, not `/books/add`; focus returns to the button; axe passes.
+- [x] AC-2: A book added from the sheet with *No date yet* lists under *No date yet* once the sheet closes, without a reload.
+- [x] AC-3: Switching the sheet to *Paste a list* behaves as Add books does today from anywhere else (expected: the target falls back as 5.7 made it; nothing new).
+- [x] AC-4: Coming out meets the UX floor (`docs/04-design.md` § 10): *Add a book* is a real button with a name, 44px on the phone, the empty state keeps one primary action, and screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -54,7 +54,8 @@ Coming out has its own *Add a book*, which opens Add books over the page already
 
 ## Follow-ups
 
-_Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+- Loading always draws *Add a book*'s box beside the heading, so a page that loads empty (its action in the slate) shifts the header slightly (spec-reviewer, not blocking) → not tracked: loading can't know the list's length; the populated page, the common case, keeps its geometry.
+- With *No date yet* ticked, the release date field stays enabled (ui-verifier) → not tracked: 5.7's `ReleaseDate` as designed; typing a day unticks *No date yet*, and the add lands under *No date yet* as it should.
 
 ## Plan
 
@@ -104,7 +105,7 @@ Approved 2026-12-03 (owner pre-approved the plan and its recommendations at the 
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+- Verify R1 PASS (tsc, lint, test:no-e2e; releases.spec.ts at w390-light and w1280-light, status.spec.ts) | CI R1 PASS (every area, 10 shards) | Audit R1 PASS (7 tests, each fails on base) | Spec R1 APPROVE | UI R1 PASS (six widths; empty state left to CI, unreachable on dev data) | Claude PR review: no issues
 
 ## Blocked
 
@@ -112,7 +113,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 1
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0

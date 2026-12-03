@@ -5873,7 +5873,7 @@ it is converted.
     it grey and a reload keeps it grey; *Move the rest…* opens the rebalance
     sheet on 2026-Q4; axe passes.
 
-- ☐ 5.28 **Add a book from Coming out** · S. Owner intake, 2026-12-02: *Add
+- ☑ 5.28 **Add a book from Coming out** · S. Owner intake, 2026-12-02: *Add
   to coming out from coming out page.* `/books/releases` has no add control
   once it lists a book, and its empty state's *Add a book* goes to
   `/books/add` on its default destination, so a release date means choosing
