@@ -1,7 +1,7 @@
 ---
 id: TASK-172
 title: 5.25 A new shelf opens, and adding to a shelf comes back to it
-status: In progress
+status: Review
 depends_on: []
 size: S
 model: sonnet
@@ -28,11 +28,11 @@ Creating a shelf takes you to it, and adding books to a shelf from its page give
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim): (proposed; the owner agrees it by merging or edits it first) in the browser (0.11) at 390 and 1280px: *+ New shelf*, a name, *Create* lands on `/books/shelves/<id>` with its empty state; *+ Add to shelf*, one book added from Search, then *Back to <shelf>* lands on the shelf, which lists it; Back from the shelf goes to Shelves; axe passes.
-- [ ] AC-2: Add books opened from a shelf names the shelf in its heading or its *Add to* choice before anything is added (expected: the shelf's name is visible on open).
-- [ ] AC-3: Given two books added one after the other from the shelf's Add books, *Back to <shelf>* is offered after each, and the shelf then lists both in the order added.
-- [ ] AC-4: Add books opened from anywhere but a shelf offers no *Back to …* (expected: the Library's and the dashboard's Add books are unchanged).
-- [ ] AC-5: The Shelves list, a shelf's page and Add books meet the UX floor (`docs/04-design.md` § 10): *Back to <shelf>* is a real link with the shelf's name in it, 44px on the phone, focus lands on the new shelf's heading after *Create*, and screenshots at each `ui.viewports` width.
+- [x] AC-1 (roadmap **Check:**, verbatim): (proposed; the owner agrees it by merging or edits it first) in the browser (0.11) at 390 and 1280px: *+ New shelf*, a name, *Create* lands on `/books/shelves/<id>` with its empty state; *+ Add to shelf*, one book added from Search, then *Back to <shelf>* lands on the shelf, which lists it; Back from the shelf goes to Shelves; axe passes.
+- [x] AC-2: Add books opened from a shelf names the shelf in its heading or its *Add to* choice before anything is added (expected: the shelf's name is visible on open).
+- [x] AC-3: Given two books added one after the other from the shelf's Add books, *Back to <shelf>* is offered after each, and the shelf then lists both in the order added.
+- [x] AC-4: Add books opened from anywhere but a shelf offers no *Back to …* (expected: the Library's and the dashboard's Add books are unchanged).
+- [x] AC-5: The Shelves list, a shelf's page and Add books meet the UX floor (`docs/04-design.md` § 10): *Back to <shelf>* is a real link with the shelf's name in it, 44px on the phone, focus lands on the new shelf's heading after *Create*, and screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -56,6 +56,9 @@ Creating a shelf takes you to it, and adding books to a shelf from its page give
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- Candidate decision: an Add books opened from a page replaces that page's history entry, and its way back replaces Add books in turn, so Back from the page skips Add books (owner, at the plan gate) → not tracked: recorded where the screens' copy and layout live, the `add` and `shelves` notes in `design/mockups.html` (PR #401), and in this task's Plan; one screen pair so far, no pattern to log yet
+- AC-4 is proven for the Library's sheet and `/books/add`; the dashboard's and the status page's *Add books* sheets are the same `AddBooksButton` path, checked by reading the code (spec-reviewer, test-auditor) → not tracked: no shelf can reach those sheets, so no test would tell them apart
 
 ## Plan
 
@@ -116,13 +119,19 @@ shelf lands on its page*: `router.replace`, not `push`). 10 files with them.
 
 _Filled by /implement-task. One line per round._
 
+- Red run (before code): 4 new tests FAIL as expected (Create stayed on Shelves; no Back to), AC-4's guard PASS
+- Verify R1 FAIL (`test/paste-books.test.tsx`: a paste to the shelf now replaces) → fixed (plan revision 1) | Verify R2 PASS | touched specs `w390-light` 24/24
+- CI R1 PASS (`check`, e2e full 1–10/10, every area) | Vercel preview PASS | Lighthouse skipped (`LIGHTHOUSE_MODE` off, D-158) | Claude PR review: no issues
+- Spec R1 APPROVE | Audit R1 PASS (6 tests discriminating, AC-4 a guard, its mutation caught) | UI R1 PASS (360–1280, axe 0)
+- Drift R1 merge as-is (0 behind)
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 1
