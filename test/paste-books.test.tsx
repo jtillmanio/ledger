@@ -13,7 +13,7 @@ import PasteBooks from "../src/components/PasteBooks";
 import { UndoProvider } from "../src/components/Undo";
 import type { BookAnswer } from "../src/lib/book-review";
 
-const router = { push: vi.fn(), refresh: vi.fn() };
+const router = { push: vi.fn(), replace: vi.fn(), refresh: vi.fn() };
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -316,14 +316,15 @@ describe("opened from a shelf (task 5.1)", () => {
     expect(cancel().getAttribute("href")).toBe("/books/list");
   });
 
-  it("a paste to the shelf lands on its page, not the Library", async () => {
+  it("a paste to the shelf lands on its page, not the Library, in Add books' place in the history (task 5.25)", async () => {
     act(() => root.render(<UndoProvider><AddBooks initial={COSMERE} /></UndoProvider>));
     await click(mode("Paste a list"));
     await type("Golden Son - Pierce Brown");
     await click(checkButton()!);
     await click(confirmButton());
     expect(confirms().at(-1)!.destination).toEqual({ kind: "shelf", shelfId: "cosmere" });
-    expect(router.push).toHaveBeenCalledWith("/books/shelves/cosmere");
+    expect(router.replace).toHaveBeenCalledWith("/books/shelves/cosmere");
+    expect(router.push).not.toHaveBeenCalledWith("/books/shelves/cosmere");
     expect(router.push).not.toHaveBeenCalledWith("/books/list");
   });
 });

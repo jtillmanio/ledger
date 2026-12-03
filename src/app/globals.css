@@ -1792,6 +1792,9 @@ input.txt:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 @media (min-width:1024px){.pp-chip{min-height:32px}}
 .addb .seg{margin-top:.75rem}
 .addb .add-failed{margin:.75rem 0 0}
+/* *Back to <shelf>* (task 5.25): the shelf this Add books was opened from, after an add; a 44px tap. */
+.add-back{margin:.75rem 0 0}
+.add-back .btn{min-height:44px}
 .sheet .addb .add-2up{display:block}
 .sheet .addb .add-bar{margin:1.25rem -.875rem 0}
 @media (min-width:1024px){

@@ -5808,7 +5808,7 @@ it is converted.
     *Read* then keeps it and *To read* drops it; clearing the search shows
     *To read → On deck* again; axe passes.
 
-- ☐ 5.25 **A new shelf opens, and adding to a shelf comes back to it** · S.
+- ☑ 5.25 **A new shelf opens, and adding to a shelf comes back to it** · S.
   Owner intake, 2026-12-01, at the books cutover (TASK-061): *When creating a
   new shelf, go to that new page. After adding books to a shelf, an easy way
   to get back to it.* *+ New shelf* (`NewShelf.tsx`) refreshes the Shelves
