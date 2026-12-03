@@ -1,7 +1,7 @@
 ---
 id: TASK-177
 title: 5.30 Start a book in one tap from the Library
-status: In progress
+status: Review
 depends_on: []
 size: S
 model: sonnet
@@ -31,11 +31,11 @@ A book you find in the Library starts in one tap, *Start reading* on a search re
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim): (proposed; the owner agrees it by merging or edits it first) in the browser (0.11) at 390 and 1280px: on `/books/list?q=<a To read book's title>`, one tap on its *Start reading* makes the badge *reading*, stores today as an exact start, and lists the book under In flight → Reading; Undo puts it back To read with no start; *Change date* opens *Started* on *Today*; a Read row shows no button; without a search, a To read row's `⋯` holds *Start reading* and *Start listening* and the second lists it under Listening; axe passes.
-- [ ] AC-2: Given an Unlisted book found by a search, *Start reading* makes it Reading, and Undo puts it back Unlisted (expected: the status it had, not To read).
-- [ ] AC-3: Given a To read book planned in a quarter, *Start reading* leaves its plan row as a status change from the badge does today (expected: the same write, so the same plan outcome).
-- [ ] AC-4: A Reading, Listening, DNF, Parked or Read row shows no *Start reading* button and no *Start …* items in its `⋯`.
-- [ ] AC-5: The Library meets the UX floor (`docs/04-design.md` § 10) for what this adds: *Start reading* a real button named with the book's title, 44px on the phone and 32px from the tablet up; the toast's *Change date* and Undo real buttons; focus kept on the row after the tap; screenshots at each `ui.viewports` width.
+- [x] AC-1 (roadmap **Check:**, verbatim): (proposed; the owner agrees it by merging or edits it first) in the browser (0.11) at 390 and 1280px: on `/books/list?q=<a To read book's title>`, one tap on its *Start reading* makes the badge *reading*, stores today as an exact start, and lists the book under In flight → Reading; Undo puts it back To read with no start; *Change date* opens *Started* on *Today*; a Read row shows no button; without a search, a To read row's `⋯` holds *Start reading* and *Start listening* and the second lists it under Listening; axe passes.
+- [x] AC-2: Given an Unlisted book found by a search, *Start reading* makes it Reading, and Undo puts it back Unlisted (expected: the status it had, not To read).
+- [x] AC-3: Given a To read book planned in a quarter, *Start reading* leaves its plan row as a status change from the badge does today (expected: the same write, so the same plan outcome).
+- [x] AC-4: A Reading, Listening, DNF, Parked or Read row shows no *Start reading* button and no *Start …* items in its `⋯`.
+- [x] AC-5: The Library meets the UX floor (`docs/04-design.md` § 10) for what this adds: *Start reading* a real button named with the book's title, 44px on the phone and 32px from the tablet up; the toast's *Change date* and Undo real buttons; focus kept on the row after the tap; screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -59,7 +59,11 @@ A book you find in the Library starts in one tap, *Start reading* on a search re
 
 ## Follow-ups
 
-_Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+- Candidate decision: a second way in beside D-131, the one-tap start with *Change date* after the fact → docs/review/decisions.md § D-205 (approved at plan)
+- 6.1's book results carry *Start reading* when Global Search lands → not tracked: already in docs/05-roadmap.md § 6.1 (*From 5.30*)
+- *Start reading*'s name reads *Start reading this book* until the row hydrates (the title is read from the row, as the `⋯`'s *More for* name is), ui-verifier R1 → not tracked: accepted as the existing pattern; the button does nothing before hydration, and passing the title would add it to every search result's RSC payload
+- After *Change date*, Esc and Undo, the row's status control stays open (ui-verifier R1) → not tracked: D-131's control behaves the same after an Undo; unchanged on purpose (out of scope: *Changing D-131's flow from the badge*)
+- The `⋯`'s items are 36px on the phone (ui-verifier R1) → not tracked: the existing Menu pattern (above the 24px floor), not this task's
 
 ## Plan
 
@@ -106,7 +110,7 @@ The plan's own "Files likely touched" named a new client component beside `GotIt
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 not run (vitest from a lowercase `c:` cwd) → R2 FAIL(1: `e2e-shards.test.ts` balance, the new spec unpriced) → `shard-times.json` (plan revision 1), its three suites PASS | CI R1 PASS (check, e2e full 10/10, Vercel) | Spec R1 APPROVE | Audit R1 PASS | UI R1 PASS (360–1280, 0 console errors; notes in Follow-ups) | Claude PR review: no issues
 
 ## Blocked
 
@@ -114,7 +118,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 1 (`test/e2e/shard-times.json`)

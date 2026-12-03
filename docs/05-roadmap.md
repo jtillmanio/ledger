@@ -5910,7 +5910,7 @@ it is converted.
     opens its sheet and Back returns to the dashboard; *All in flight* opens
     In flight; with one book in hand no *Also reading* is drawn; axe passes.
 
-- ☐ 5.30 **Start a book in one tap from the Library** · S. Owner intake,
+- ☑ 5.30 **Start a book in one tap from the Library** · S. Owner intake,
   2026-12-02: *Ability to set reading very easily for library or search.* A
   Library row's status sits behind its badge: tap it, then *Reading*, then
   Save or Esc on *Started* (1.17b, D-131). Search (6.1) isn't built. Not a
