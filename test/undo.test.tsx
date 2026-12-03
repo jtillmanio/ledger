@@ -186,6 +186,81 @@ describe("the toast's lifetime", () => {
   });
 });
 
+// Task 5.30: a one-tap *Start reading* offers *Change date* beside Undo, and holds the page's refresh until its
+// entry is done with: `onEnd` runs once when the entry leaves without an undo, never after one.
+describe("an entry's action and its end", () => {
+  const actionButton = () =>
+    [...container.querySelectorAll<HTMLButtonElement>(".toast button")].find((b) => b.textContent === "Change date");
+
+  it("draws the action as a real button before Undo; it runs with itself as opener and leaves the toast up", async () => {
+    const run = vi.fn();
+    const undo = vi.fn(async () => {});
+    act(() => root.render(<UndoProvider>
+      <Pusher entry={{ label: "x", undo, action: { label: "Change date", run } }} />
+    </UndoProvider>));
+    await push();
+    const buttons = [...toast()!.querySelectorAll("button")].map((b) => b.textContent);
+    expect(buttons).toEqual(["Change date", "Undo"]);
+    expect(actionButton()!.type).toBe("button");
+    await act(async () => actionButton()!.click());
+    expect(run).toHaveBeenCalledOnce();
+    expect(run.mock.calls[0][0]).toBe(actionButton());
+    // Nothing written, nothing undone: the entry is still live.
+    expect(undo).not.toHaveBeenCalled();
+    expect(undoButton()).toBeDefined();
+    await pressUndo();
+    expect(undo).toHaveBeenCalledOnce();
+  });
+
+  it("an entry with no action draws Undo alone", async () => {
+    act(() => root.render(<UndoProvider><Pusher entry={{ label: "x", undo: async () => {} }} /></UndoProvider>));
+    await push();
+    expect([...toast()!.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Undo"]);
+  });
+
+  it("onEnd runs once when the entry expires", async () => {
+    vi.useFakeTimers();
+    const onEnd = vi.fn();
+    act(() => root.render(<UndoProvider><Pusher entry={{ label: "x", undo: async () => {}, onEnd }} /></UndoProvider>));
+    await push();
+    act(() => vi.advanceTimersByTime(7900));
+    expect(onEnd).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(200));
+    expect(onEnd).toHaveBeenCalledOnce();
+    act(() => vi.advanceTimersByTime(20_000));
+    await ctrlZ();
+    expect(onEnd).toHaveBeenCalledOnce();
+  });
+
+  it("onEnd runs once when a newer entry replaces it, and not for the newer one", async () => {
+    const first = vi.fn();
+    const second = vi.fn();
+    function Two() {
+      const { push: p } = useUndo();
+      return <>
+        <button type="button" id="one" onClick={() => p({ label: "one", undo: async () => {}, onEnd: first })}>1</button>
+        <button type="button" id="two" onClick={() => p({ label: "two", undo: async () => {}, onEnd: second })}>2</button>
+      </>;
+    }
+    act(() => root.render(<UndoProvider><Two /></UndoProvider>));
+    await act(async () => container.querySelector<HTMLButtonElement>("#one")!.click());
+    await act(async () => container.querySelector<HTMLButtonElement>("#two")!.click());
+    expect(first).toHaveBeenCalledOnce();
+    expect(second).not.toHaveBeenCalled();
+    expect(lines()).toEqual(["two"]);
+  });
+
+  it("onEnd never runs after an Undo", async () => {
+    vi.useFakeTimers();
+    const onEnd = vi.fn();
+    act(() => root.render(<UndoProvider><Pusher entry={{ label: "x", undo: async () => {}, onEnd }} /></UndoProvider>));
+    await push();
+    await pressUndo();
+    act(() => vi.advanceTimersByTime(20_000));
+    expect(onEnd).not.toHaveBeenCalled();
+  });
+});
+
 // The countdown, the hold and focus (task 1.8b, AC-4).
 describe("the toast's countdown and hold", () => {
   const hover = (on: boolean) => act(() => {

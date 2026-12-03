@@ -1,14 +1,14 @@
 ---
 id: TASK-177
 title: 5.30 Start a book in one tap from the Library
-status: Ready
+status: In progress
 depends_on: []
 size: S
 model: sonnet
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 86c89eef
 ---
 
 # TASK-177 — 5.30 Start a book in one tap from the Library
@@ -63,7 +63,46 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved 2026-12-03 (owner: "approve plan with recommendations").
+
+**Steps**
+
+1. Toast (`src/components/Undo.tsx`): `UndoEntry` gains `action?: { label; run(opener) }`, a second button before Undo that writes nothing and leaves the toast up, and `onEnd?()`, run once when the entry leaves the stack without an undo (it expires or a newer push replaces it). `useBookWrite` passes both through (`action`, `onEnd` args).
+2. `BookStatus`: `begin(next, opener)`, the one-tap write: `write(next)` with the badge's body (`POST /api/progress/book`, `{ bookId, status }`, the server stamps today), the page refresh held as D-131's *Reading* holds it, so the row is still there to answer *Change date*; the page refreshes when the toast ends (`onEnd`, unless *Started* is open: closing it refreshes), on Undo (already) or when *Started* closes (already). The toast offers *Change date*, which opens the row on *Started* on the stored start (*Today*, the D-131 `fresh` editor: another day re-dates the start alone) and focuses it. A new `start` prop draws *Start reading* in the status line on a To read or Unlisted row (named *Start reading* and the title); after the tap, focus moves to the row's badge.
+3. `BookRowMenu`: *Start reading* and *Start listening* on a To read or Unlisted row, through `onStart(status, opener)`, wired as *Park* is.
+4. `src/app/books/list/page.tsx`: `start` passed only while `?q=` is set (a search-less list adds nothing to the RSC payload).
+5. `src/app/globals.css`: the button 44px on the phone, 32px from 768px (as *Got it*).
+6. Tests (below), then the decisions row and the `blist` redraw.
+
+**Files**
+
+- `src/components/Undo.tsx` (not in the list): the toast's *Change date* button and `onEnd`.
+- `src/components/useBookWrite.ts` (not in the list): passes `action` and `onEnd` to the toast.
+- `src/components/BookStatus.tsx` (not in the list): the one-tap write, the button, *Change date*; it owns the row's status, so the badge follows.
+- `src/components/BookRowMenu.tsx`: *Start reading*, *Start listening*.
+- `src/app/books/list/page.tsx`: `start` on a search.
+- `src/app/globals.css` (not in the list): the button's size.
+- `test/undo.test.tsx` (not in the list): `action` and `onEnd`.
+- `test/e2e/start-reading.spec.ts` (new): AC-1 to AC-5.
+- `test/e2e/shard-times.json` (revision 1, after Verify R2): the new spec's time per project, so CI's shard plan stays within `test/e2e-shards.test.ts`'s 3% (as 5.24 did).
+- `docs/review/decisions.md`: the decisions row.
+- `design/mockups.html`, `design/mockups-index.md`: `blist` redrawn (a search frame with *Start reading*, the `⋯` with *Start reading* / *Start listening*, the toast with *Change date* and Undo).
+
+The plan's own "Files likely touched" named a new client component beside `GotIt.tsx`; the write has to go through `BookStatus` so the badge, the date control and the Undo stay one control, so the button lives there instead.
+
+**Test strategy**
+
+- AC-1: `test/e2e/start-reading.spec.ts` › "one tap starts a To read book from a search" (390 and 1280; badge, exact start today in `book_status`, In flight → Reading, Undo, *Change date* on *Today*, a Read row with no button, the `⋯` without a search and *Start listening* → Listening; axe).
+- AC-2: › "an Unlisted book starts, and Undo puts it back Unlisted".
+- AC-3: › "a planned book's plan row ends as the badge leaves it" (two books in the same quarter, one by the badge, one by the tap, `reading_plan` rows compared).
+- AC-4: › "no Start on a Reading, Listening, DNF, Parked or Read row".
+- AC-5: › "the button meets the floor" (name, 44/32px, focus on the row's badge after the tap, the toast's buttons) and screenshots at each `ui.viewports` width.
+- `test/undo.test.tsx`: the action button runs and the toast stays; `onEnd` runs on expiry and on replacement, never after Undo.
+
+**Risks**
+
+- Holding the refresh leaves the list as it was until the toast ends (as D-131's *Started* does): under the To read filter the started row stays, badge *reading*, for up to 8 seconds.
+- Size: 11 files (> 8), UI only, no schema; kept whole: three are the mandated decisions row and redraw.
 
 ## Review log
 

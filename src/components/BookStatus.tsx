@@ -1,6 +1,6 @@
 "use client";
 
-import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AllReadsToggle, ReadsFailed, useReads } from "@/components/useReads";
 import BookRowMenu, { type OwnedCopy } from "@/components/BookRowMenu";
@@ -9,7 +9,9 @@ import FinishDate, {
 } from "@/components/FinishDate";
 import { Headphones } from "@/components/nav/Icons";
 import ClosingCard from "@/components/ClosingCard";
-import { NAMES, useBookWrite, type BookStatusName, type BookWritten, type WithNote } from "@/components/useBookWrite";
+import {
+  NAMES, useBookWrite, type BookStatusName, type BookWriteArgs, type BookWritten, type WithNote,
+} from "@/components/useBookWrite";
 import { startAfterFinish } from "@/lib/finish-date";
 import { listenGlyph, readWhen, type Precision } from "@/lib/format";
 import { parkable } from "@/lib/parked";
@@ -49,6 +51,8 @@ const STATUSES: { status: Exclude<Status, "unlisted" | "parked">; label: string 
 ];
 
 const IN_PROGRESS: readonly Status[] = ["reading", "listening"];
+/** What a one-tap start (task 5.30) starts from: a book on your list not yet begun, or one you have but never listed. */
+const STARTS_FROM: readonly Status[] = ["to_read", "unlisted"];
 const AFTER_FINISH = "That's after the day you finished.";
 
 /** The book an undo has just put back to Unlisted, or back from a park that took its row off the list
@@ -129,6 +133,16 @@ function startValue(d: Finish): FinishValue {
  * chips and counts move with it. A finish's toast also offers what the book
  * belongs to, *Keep going?* (task 2.2c): its Undo still undoes the finish alone.
  *
+ * **A one-tap start** (task 5.30, a second way in beside D-131's): with `start`
+ * (the Library while a search is typed), a To read or Unlisted row carries
+ * *Start reading <title>* after its badge, and the row's `⋯` offers *Start
+ * reading* and *Start listening* wherever it is drawn. One tap is the badge's
+ * own write (the server stamps today's start) with no date step: the toast says
+ * *Started today* and offers *Change date*, which opens this row on *Started* on
+ * *Today*, as D-131's step does, and Undo, which puts back the status it had.
+ * The page's refresh waits until the toast is done (or *Started* closes), so the
+ * row is still here to answer *Change date*; focus moves to the row's badge.
+ *
  * It draws the row's `⋯` too (task 2.2c, `BookRowMenu`), so a row costs no
  * more RSC than it did; `owned` is handed straight to it (task 5.17).
  *
@@ -141,7 +155,10 @@ function startValue(d: Finish): FinishValue {
 export default function BookStatus({
   bookId, status = "to_read", finishedOn = null, precision = "none", startedOn = null, startPrecision = "none",
   listened = false, title: given, menu = true, glyph: showGlyph = true, owned, expanded = false, readCount,
+  start: startButton = false,
 }: {
+  /** *Start reading* after the badge on a To read or Unlisted row (task 5.30): the Library's search results. */
+  start?: boolean;
   bookId: string; status?: string; finishedOn?: string | null; precision?: Precision;
   startedOn?: string | null; startPrecision?: Precision; listened?: boolean;
   title?: string; menu?: boolean; glyph?: boolean;
@@ -213,6 +230,25 @@ export default function BookStatus({
     }
   });
 
+  // *Start reading <title>* names the book from its first paint on the client (task 5.30), as the `⋯` does.
+  useLayoutEffect(() => {
+    if (startButton && !given) readTitle();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once: the row's title doesn't change under it
+  }, [startButton]);
+
+  // What a one-tap start's toast reads when it is pressed, after this render (task 5.30).
+  const latest = useRef({ saved, editing });
+  useEffect(() => {
+    latest.current = { saved, editing };
+  });
+  /** *Change date* has just opened *Started*: focus goes to its chosen day once it is drawn. */
+  const focusStarted = useRef(false);
+  useEffect(() => {
+    if (!focusStarted.current || editing?.kind !== "one") return;
+    focusStarted.current = false;
+    document.querySelector<HTMLInputElement>(`input[name="started-${CSS.escape(bookId)}"]:checked`)?.focus();
+  }, [editing, bookId]);
+
   /** The title the row shows, for the toast. */
   function readTitle() {
     if (given) return given;
@@ -252,6 +288,7 @@ export default function BookStatus({
 
   async function write(
     next: Status, dates: { finish?: FinishValue; start?: FinishValue } = {}, name = title, hold = false,
+    toast: Pick<BookWriteArgs, "detail" | "action" | "onEnd"> = {},
   ): Promise<{ written: BookWritten; withNote: WithNote } | null> {
     setSaving(true);
     setFailed(false);
@@ -259,7 +296,7 @@ export default function BookStatus({
     try {
       const before = saved;
       const done = await bookWrite({
-        bookId, status: next, name, was: before.status, ...dates, refresh: !hold,
+        bookId, status: next, name, was: before.status, ...dates, ...toast, refresh: !hold,
         onSaved: ({ finish: stored, start: storedStart, format }) => {
           setSaved({
             status: next, finish: stored ?? before.finish, start: storedStart,
@@ -335,6 +372,40 @@ export default function BookStatus({
     } else if (stops) {
       setClosing({ note: done.written.note, withNote: done.withNote });
     }
+  }
+
+  /**
+   * A one-tap start (task 5.30): the badge's own write of *Reading* or *Listening*, the start the
+   * server's today, with no date step. The toast offers *Change date* and Undo; the page refreshes
+   * once the toast is done, unless *Started* is open then (closing it refreshes). `fromButton`: the
+   * search result's *Start reading*, which leaves with the status, so focus moves to the badge.
+   */
+  async function begin(next: "reading" | "listening", name: string, fromButton = false) {
+    if (saving || !STARTS_FROM.includes(saved.status)) return;
+    if (closing) closeCard(false);
+    setEditing(null);
+    const done = await write(next, undefined, name, true, {
+      detail: "Started today",
+      action: { label: "Change date", run: () => changeDate() },
+      onEnd: () => {
+        const e = latest.current.editing;
+        if (!(e?.kind === "one" && e.fresh)) router.refresh();
+      },
+    });
+    if (done && fromButton) toggle.current?.focus();
+  }
+
+  /** The toast's *Change date*: the row opens on *Started*, on the start stored (*Today*), as D-131's step. */
+  function changeDate() {
+    // A later write took the row's status out of a read in progress: nothing to date.
+    const now = latest.current.saved;
+    if (!IN_PROGRESS.includes(now.status) || !toggle.current?.isConnected) return;
+    statusButton.current = toggle.current;
+    setFailed(false);
+    setRefused(null);
+    setOpen(true);
+    focusStarted.current = true;
+    setEditing({ kind: "one", what: "start", value: startValue(now.start), opener: "status", fresh: true });
   }
 
   /** Close the DNF's closing card: the page held its refresh while it was open. Focus goes back to DNF. */
@@ -431,7 +502,8 @@ export default function BookStatus({
   return (
     <>
       {menu && <BookRowMenu bookId={bookId} status={saved.status} owned={owned}
-        onPark={(opener) => void choose("parked", opener, readTitle())} />}
+        onPark={(opener) => void choose("parked", opener, readTitle())}
+        onStart={(next) => void begin(next, readTitle())} />}
       {/* One shape for every status, so the badge keeps its focus when *Add to Someday* goes. */}
       <span className="status-line">
         <button type="button" ref={toggle}
@@ -449,6 +521,13 @@ export default function BookStatus({
           <button type="button" ref={addButton} className="btn sec sm" aria-disabled={saving || undefined}
             onClick={() => void addToSomeday()}>
             Add to Someday
+          </button>
+        )}
+        {/* A search result's one-tap start (task 5.30): the same write as the badge's *Reading*. */}
+        {startButton && STARTS_FROM.includes(saved.status) && (
+          <button type="button" className="btn sm start-reading" aria-label={`Start reading ${title}`}
+            aria-disabled={saving || undefined} onClick={() => void begin("reading", readTitle(), true)}>
+            Start reading
           </button>
         )}
       </span>

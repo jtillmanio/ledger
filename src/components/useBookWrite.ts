@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { finishWords, toChoice, type FinishValue } from "@/components/FinishDate";
 import { useFollowOffer } from "@/components/FollowOffer";
 import { useRankSorter } from "@/components/RankSorter";
-import { useUndo, type OfferChip, type RankChip } from "@/components/Undo";
+import { useUndo, type OfferChip, type RankChip, type UndoEntry } from "@/components/Undo";
 import type { FinishOffer } from "@/db/queries";
 import { offerChips } from "@/lib/follow-offer";
 import type { Precision } from "@/lib/format";
@@ -54,6 +54,10 @@ export type BookWriteArgs = {
   onUndone?: () => void;
   /** False holds the page refresh back: the caller refreshes when it has finished asking (task 1.17b). */
   refresh?: boolean;
+  /** The toast's button before Undo: a one-tap start's *Change date* (task 5.30). */
+  action?: UndoEntry["action"];
+  /** Runs when the toast's entry ends without an undo: a one-tap start's held refresh (task 5.30). */
+  onEnd?: () => void;
 };
 
 /**
@@ -73,7 +77,7 @@ export function useBookWrite() {
   const sorter = useRankSorter();
   const followOffer = useFollowOffer();
   return useCallback(async ({
-    bookId, status, name, was, detail, finish, start, onSaved, onUndone, refresh = true,
+    bookId, status, name, was, detail, finish, start, onSaved, onUndone, refresh = true, action, onEnd,
   }: BookWriteArgs): Promise<{ refused: string } | { written: BookWritten; withNote: WithNote }> => {
     const res = await fetch("/api/progress/book", {
       method: "POST",
@@ -123,6 +127,8 @@ export function useBookWrite() {
         : status === "read" && finish ? `Finished ${finishWords(finish)}` : (detail ?? `Was ${NAMES[was]}`),
       undo: undo(),
       offer: [...rank, ...follows],
+      action,
+      onEnd,
     });
     const withNote: WithNote = async (text) => {
       const res = await fetch("/api/progress/book/note", {

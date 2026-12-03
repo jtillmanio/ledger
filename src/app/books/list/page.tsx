@@ -173,13 +173,15 @@ export default async function Books({ searchParams }: { searchParams: Promise<Se
               {readSummary(b) && <span className="row-reads mono">{readSummary(b)}</span>}
               {b.pending && <Pending />}
               {/* Status and finish date (task 1.5): the badge expands the row's controls. */}
-              {/* Only what differs from a bare to-read row: 500 rows travel in the RSC payload. */}
+              {/* Only what differs from a bare to-read row: 500 rows travel in the RSC payload. A search result
+                  starts in one tap (task 5.30): *Start reading* on a To read or Unlisted row, only while ?q= is set. */}
               <BookStatus bookId={b.id}
                 {...(b.status !== "to_read" && { status: b.status })}
                 {...(b.finished_on !== null && { finishedOn: b.finished_on, precision: b.finished_on_precision })}
                 {...(b.started_on !== null && { startedOn: b.started_on, startPrecision: b.started_on_precision })}
                 {...(b.listens > 0 && { listened: true })}
-                {...(copies(b).length > 0 && { owned: copies(b) })} />
+                {...(copies(b).length > 0 && { owned: copies(b) })}
+                {...(q && { start: true })} />
             </span>
           </article>
         ))}

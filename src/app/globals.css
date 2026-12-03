@@ -963,6 +963,9 @@ body:has(.actionbar){--actionbar-h:68px}               /* 12 + 44 + 12 */
 /* A book row's status badge, and on an Unlisted row *Add to Someday* beside it (task 1.21). */
 .status-line{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;margin-top:.375rem}
 .status-line .status-toggle{margin-top:0}
+/* A search result's *Start reading* (task 5.30): 44px on the phone, 32px from the tablet up, as *Got it* (5.7). */
+.status-line .start-reading{min-height:44px;box-shadow:none}
+@media (min-width:768px){ .status-line .start-reading{min-height:32px} }
 /* The listen glyph (task 1.23): the text's own colour and size, beside the status. */
 .ico.listen{width:1.125em;height:1.125em;vertical-align:-.1875em}
 /* The status control's date line (task 1.17): *Started …* beside *Finished …*, wrapping on a phone. */
@@ -1072,11 +1075,12 @@ body:has(.actionbar){--actionbar-h:68px}               /* 12 + 44 + 12 */
 .toast-label{font-size:.8125rem;line-height:1.125rem;font-weight:500}
 .toast-detail{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:.75rem;
   line-height:1rem;color:var(--toast-muted)}
-/* Undo and, on a write that failed (task 1.8d), Retry: one button style, --toast-link on --toast-bg. */
-.toast-undo{flex:none;min-width:44px;min-height:44px;padding:0 .75rem;border:0;background:none;
+/* Undo and, on a write that failed (task 1.8d), Retry: one button style, --toast-link on --toast-bg. A one-tap
+   start's *Change date* (task 5.30) wears it too, before Undo. */
+.toast-undo,.toast-action{flex:none;min-width:44px;min-height:44px;padding:0 .75rem;border:0;background:none;
   font:inherit;font-size:.8125rem;font-weight:700;color:var(--toast-link);cursor:pointer;
   border-radius:var(--r-md)}
-.toast-undo:focus-visible{outline-color:var(--toast-link);outline-offset:-2px}
+.toast-undo:focus-visible,.toast-action:focus-visible{outline-color:var(--toast-link);outline-offset:-2px}
 .toast-count{position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--brand);
   transform-origin:left center;animation:toast-count 8s linear forwards}   /* UNDO_MS */
 .toast[data-held] .toast-count{animation-play-state:paused}

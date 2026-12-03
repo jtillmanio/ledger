@@ -31,11 +31,17 @@ export type { OwnedCopy };
  * row owns, so a row costs no more RSC and *Plan for…* follows a status change;
  * the title is read from the row's `.row-title`, as `BookStatus` reads it.
  * Closing a sheet puts focus back on the `⋯`.
+ *
+ * *Start reading* and *Start listening* (task 5.30) come first on a To read or Unlisted row: a one-tap
+ * start, `BookStatus`'s own write handed down as `onStart`, with today's start, *Change date* and Undo
+ * in its toast.
  */
-export default function BookRowMenu({ bookId, status = "to_read", owned = [], onPark }: {
+export default function BookRowMenu({ bookId, status = "to_read", owned = [], onPark, onStart }: {
   bookId: string; status?: string; owned?: readonly OwnedCopy[];
   /** Parks the book through the status control's write (task 5.15); `opener` is the `⋯`. Left out, no *Park*. */
   onPark?: (opener: HTMLButtonElement) => void;
+  /** Starts the book in one tap through the status control's write (task 5.30). Left out, no *Start …*. */
+  onStart?: (status: "reading" | "listening") => void;
 }) {
   const queueListen = useQueueListen();
   const wrap = useRef<HTMLSpanElement>(null);
@@ -51,6 +57,11 @@ export default function BookRowMenu({ bookId, status = "to_read", owned = [], on
   const { have, toggle } = useOwnedToggle(bookId, owned, title);
 
   const items: MenuItem[] = [
+    // A one-tap start (task 5.30): a book on your list not yet begun, or one you have but never listed.
+    ...(onStart && (status === "to_read" || status === "unlisted") ? [
+      { label: "Start reading", onSelect: () => onStart("reading") },
+      { label: "Start listening", onSelect: () => onStart("listening") },
+    ] : []),
     ...(status === "to_read" ? [{ label: "Plan for…", onSelect: (opener: HTMLButtonElement) => setOpen({ sheet: "plan", opener }) }] : []),
     // The listen queue (task 5.14): at its end, an undo toast; not while Listening or Parked.
     ...(queueable(status) ? [{ label: "Queue to listen", onSelect: () => void queueListen(bookId, title) }] : []),
