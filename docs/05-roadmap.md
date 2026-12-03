@@ -5779,7 +5779,7 @@ it is converted.
     button that opens them in order, with `aria-expanded` following; the
     2027 plan shows Q1–Q4 in order; axe passes.
 
-- ☐ 5.23 **The plan sheet finds a book by its series or universe** · S. Owner
+- ☑ 5.23 **The plan sheet finds a book by its series or universe** · S. Owner
   intake, 2026-12-01, at the books cutover (TASK-061): *When planning, search
   author, series, title.* The plan sheet's search (`planSearch`,
   `src/db/queries.ts`, task 2.10c) matches a book's title or author only. Not
@@ -5931,6 +5931,17 @@ it is converted.
     opens *Started* on *Today*; a Read row shows no button; without a
     search, a To read row's `⋯` holds *Start reading* and *Start listening*
     and the second lists it under Listening; axe passes.
+
+- ☐ 5.31 **The plan sheet's search label names what it searches** · S. From
+  5.23 (TASK-170, PR #400). The box still reads *Title or author*, and
+  `PlanBody`'s doc comment (`src/components/PlanSheet.tsx`) says the same,
+  though it now finds a book by its series or universe too. The mockup's
+  frame is redrawn in the same PR. Not a cutover gate. Depends on 5.23.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    in the browser (0.11) at 390 and 1280px: on `/books/plan`, *Plan this
+    quarter…* shows its search box labelled *Title, author, series or
+    universe*; typing a series' name there lists its books under *Matches*;
+    axe passes.
 
 ---
 

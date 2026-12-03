@@ -2670,12 +2670,15 @@ export type PlanSearchHit = Omit<PlanSuggestion, "reason" | "detail" | "rank" | 
 
 /**
  * The planning sheet's search (task 2.10c, F-65): your books whose title or author holds `q`, as
- * the Library's search matches them (1.22), that can be placed in `target` (`2027-Q2` or `2027`).
- * A read, DNF, Reading or Listening book is left out, and so is one already planned in the target
- * (for a year, planned anywhere in it), by `plan_suggestions`' own test; an Unlisted or Parked
- * book, or one with no status, is in, since placing it moves it to To read (1.21, 5.15). One
- * planned elsewhere carries its period (`to_read_level`'s), for *Move here*. Words as
- * `plan_book_words` counts them. Titles starting with `q` first, then by title; at most 20.
+ * the Library's search matches them (1.22), or whose series' or universe's name does (task 5.23),
+ * that can be placed in `target` (`2027-Q2` or `2027`). A read, DNF, Reading or Listening book is
+ * left out, and so is one already planned in the target (for a year, planned anywhere in it), by
+ * `plan_suggestions`' own test; an Unlisted or Parked book, or one with no status, is in, since
+ * placing it moves it to To read (1.21, 5.15). One planned elsewhere carries its period
+ * (`to_read_level`'s), for *Move here*. Words as `plan_book_words` counts them. Titles starting
+ * with `q` first, then the other title and author matches by title; then series matches, series by
+ * series in position order; then universe matches, in the universe's reading order, a book with no
+ * place in it after, by series. A missing position sorts last. At most 20.
  */
 export async function planSearch(userId: string, target: string, q: string): Promise<PlanSearchHit[]> {
   if (!TARGET.test(target)) throw new Error(`not a year or a quarter: ${target}`);
@@ -2700,13 +2703,27 @@ export async function planSearch(userId: string, target: string, q: string): Pro
     LEFT JOIN book_status st ON st.book_id = b.id AND st.user_id = ${userId}
     LEFT JOIN to_read_level tl ON tl.book_id = b.id AND tl.user_id = ${userId}
     LEFT JOIN reading_settings rs ON rs.user_id = ${userId}
+    -- What matched, strongest first: a book is listed once, under its first.
+    CROSS JOIN LATERAL (SELECT CASE
+      WHEN b.title ILIKE ${like} || '%' THEN 0
+      WHEN b.title ILIKE '%' || ${like} || '%' OR a.name ILIKE '%' || ${like} || '%' THEN 1
+      WHEN bs.name ILIKE '%' || ${like} || '%' THEN 2
+      WHEN u.name ILIKE '%' || ${like} || '%' THEN 3
+    END AS tier) m
     WHERE b.deleted_at IS NULL
       AND (st.status IS NULL OR st.status IN ('to_read', 'unlisted', 'parked'))
-      AND (b.title ILIKE '%' || ${like} || '%' OR a.name ILIKE '%' || ${like} || '%')
+      AND m.tier IS NOT NULL
       AND NOT EXISTS (SELECT 1 FROM plan_period pp
                       WHERE pp.user_id = ${userId} AND pp.book_id = b.id
                         AND (pp.period = ${target} OR (${isYear}::boolean AND pp.year = ${year})))
-    ORDER BY (b.title ILIKE ${like} || '%') DESC, b.title, b.id
+    ORDER BY m.tier,
+             -- A series or universe match keeps its books together, in their order.
+             CASE m.tier WHEN 2 THEN bs.name WHEN 3 THEN u.name END,
+             CASE m.tier WHEN 2 THEN bs.id WHEN 3 THEN u.id END,
+             CASE m.tier WHEN 2 THEN b.series_position WHEN 3 THEN b.universe_position END NULLS LAST,
+             CASE WHEN m.tier = 3 THEN bs.name END NULLS LAST,
+             CASE WHEN m.tier = 3 THEN b.series_position END NULLS LAST,
+             b.title, b.id
     LIMIT 20
   `;
   return rows.map((r) => ({ ...r, estimated: r.estimated === true }));
