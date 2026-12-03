@@ -479,6 +479,8 @@ and notes where it went.
       longer lists only the Library search's matches; title and author matches come first, then series
       matches in position order, then universe matches in the universe's reading order; at most 20, with
       no word that there are more.
+      *after the switch:* a line in the decisions log; the code and 5.23's entry already say it, and no
+      load depends on it.
 - [ ] Update `docs/03-data-model.md`'s views and tables lists (from TASK-174, 5.27, PR #398; D-204): the table
       `quarter_keep` (*Keep it* for the quarter you're in, keyed by period, no `user_id`), and the functions
       `quarter_pace_on(p_today)` (what is left against what the days left hold) and `quarter_rest_on(p_today)`

@@ -97,7 +97,7 @@ Drafted in an earlier `/implement-task TASK-170` session (2026-12-03) at 8a51f9d
 
 _Filled by /implement-task. One line per round._
 
-Verify R1 PASS | CI R1 PASS (113c858e, every area) | Schema R1 APPROVE | Spec R1 APPROVE | Audit R1 PASS (note: the series-name order was unpinned → fixed) | Verify R2 PASS | UI n/a (no UI file changed) | Claude PR review: no issues | Spec R2 (close-out follow-ups, b3922508) APPROVE
+Verify R1 PASS | CI R1 PASS (113c858e, every area) | Schema R1 APPROVE | Spec R1 APPROVE | Audit R1 PASS (note: the series-name order was unpinned → fixed) | Verify R2 PASS | UI n/a (no UI file changed) | Claude PR review: no issues | Spec R2 (close-out follow-ups, b3922508) APPROVE | CI R2 FAIL (a8d1a6cc, tests: owner-checklist.test.ts, the queued box had no *after the switch:*) → fixed | Verify R3 PASS
 
 ## Blocked
 
@@ -105,7 +105,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds: 2
+- Verify rounds: 3
 - Review rounds: 1
 - First-pass AC FAILs: 0
 - Plan revisions after approval: 0
