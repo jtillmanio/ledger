@@ -50,6 +50,33 @@ test("contrast is measured once transitions end, without waiting on a looping an
   expect(Date.now() - started).toBeLessThan(5_000);
 });
 
+// 0.17b: the toast's countdown bar shrinks for 8s and carries no text, so the
+// helper doesn't wait on it; it held every contrast check with a toast up to
+// the 3s cap (about 150s of main's suite).
+test("contrast doesn't wait on the toast's 8s countdown, and still waits for a transition", FLOOR, async ({ page }) => {
+  await page.setContent(fixture("transition-contrast.html"));
+  await page.evaluate(() => {
+    const style = document.createElement("style");
+    style.textContent = "@keyframes toast-count{from{transform:scaleX(1)}to{transform:scaleX(0)}}"
+      + ".toast-count{display:block;height:2px;background:#111111;animation:toast-count 8s linear forwards}";
+    document.head.append(style);
+    const bar = document.createElement("i");
+    bar.className = "toast-count";
+    document.body.append(bar);
+  });
+  expect(await page.evaluate(() => document.getAnimations().map((a) => (a as CSSAnimation).animationName)))
+    .toContain("toast-count");
+  await page.locator(".chip").evaluate((el) => {
+    el.classList.add("on");
+    void getComputedStyle(el).backgroundColor; // start the transition now
+  });
+  const started = Date.now();
+  expect(await contrastFailures(page)).toEqual([]);
+  // It waited for the 1.2s transition, and neither the countdown nor the spinner held it to the 3s cap.
+  expect(Date.now() - started).toBeGreaterThanOrEqual(900);
+  expect(Date.now() - started).toBeLessThan(2_500);
+});
+
 // D-161: no dark project runs the floor, so the floor's own checks find a
 // failure only dark has, from a light project, and leave the page as it was.
 test("contrast, axe and the screenshot check the other theme in place, then switch back", FLOOR, async ({ page }, testInfo) => {

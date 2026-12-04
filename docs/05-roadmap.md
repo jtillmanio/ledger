@@ -544,7 +544,7 @@ minutes a shard at ten and the job passes without the `e2e-growth` label.
 
 ---
 
-### ☐ 0.17b The heaviest floor tests stop repeating their flows · M
+### ☑ 0.17b The heaviest floor tests stop repeating their flows · M
 From 0.17 (owner, 2026-12-04). After 0.17 the suite is about 5.5 minutes a
 shard at ten, under the ceiling by about 4.5 minutes of suite time: a few
 tasks' worth. Most of the costliest tests are floor or behaviour tests that
@@ -562,12 +562,15 @@ new-shelf's Back to <shelf> (27 s each).
 - Chosen from a `main` run's `e2e-times` artifact, the costliest first, until
   the suite is at least 2 minutes under `main`'s.
 
-**Check:** On the PR's full CI run, the `e2e-budget` summary shows the suite at
-least 2.0 minutes under `main`'s, with no test dropped: every split test's
-assertions are in its floor half or its flow half, and the PR lists each split
-with its time before and after. `test/e2e/shard-times.json` is refreshed from
-that run.
-*(Check proposed by Claude; the owner agrees it by merging, or edits it first.)*
+**Check:** On the PR's full CI run, the tests the PR changes are at least 2.0
+minutes under `main`'s same tests, with every assertion kept and no test
+dropped: every split test's assertions are in its floor half or its flow half,
+and the PR lists each split with its time before and after.
+`test/e2e/shard-times.json` is refreshed from that run.
+*(Check proposed by Claude; reworded by the owner at close-out, 2026-12-04,
+PR #409: the whole suite against one `main` run swings by about 3 minutes from
+run to run, more than the 2.0 asked. PR #409's two runs: −2.9 and −3.0 min on
+the tests it changed, −0.5 min on the whole suite each time.)*
 
 ---
 
@@ -6694,6 +6697,19 @@ it is converted.
     `npm test`: for every screen id in `design/mockups.html`, both scripts'
     output starts at that screen's `<section class="screen" data-id="<id>">`
     and ends at that section's own closing tag; an unknown id exits 1.
+
+- ☐ 6.41 **The undo toast leaves the row menu's items tappable on the phone** · S.
+  Found at 0.17b (TASK-181, PR #409). At 390px, after an owned toggle from a
+  Library row's `⋯`, opening the menu again puts its items under the toast:
+  a w390-light trace shows `.toast` in the `data-over-sheet` region taking
+  the tap on *I own the audiobook* and *I don't own it on paper*, and each
+  waits about 8 s for the toast to expire. D-144 says an open sheet makes
+  room for the toast below 1024px. `library-owned.spec.ts`'s once-only toggle
+  test pays the 16 s.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    in the browser (0.11) at 390px, with touch: with an owned toggle's toast
+    up, the row's `⋯` menu opens and each of its items takes a tap at once
+    (no element over it); at 1280px nothing changes; axe passes.
 
 - ☐ 6.9 **Revisit the theme** — do this near the end, once every screen exists
   and you have lived with it on a phone for a few weeks · M

@@ -30,12 +30,15 @@ export const FEEL_MOTION = { tag: ["@feel", "@motion"] };
 
 /**
  * Waits for every transition and animation that ends (a colour read
- * mid-transition is neither colour), but not for one that loops, and for no
- * more than 3s.
+ * mid-transition is neither colour), but not for one that loops, nor for the
+ * toast's countdown (`toast-count`: a 2px bar that shrinks for 8s and carries
+ * no text, so no colour pair moves; waiting on it held every check with a
+ * toast up to the cap, 0.17b), and for no more than 3s.
  */
 async function settled(page: Page) {
   await page.evaluate(() => {
-    const ending = document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity);
+    const ending = document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity
+      && (a as CSSAnimation).animationName !== "toast-count");
     const done = Promise.all(ending.map((a) => a.finished.catch(() => undefined)));
     return Promise.race([done, new Promise((resolve) => setTimeout(resolve, 3_000))]);
   });
@@ -237,7 +240,8 @@ export function tokenColour(page: Page, token: string) {
  *
  * It measures what the page settles on: it first waits for every transition
  * and animation that ends (a pressed chip read mid-transition is neither
- * colour), but not for one that loops, and for no more than 3s.
+ * colour), but not for one that loops or the toast's countdown bar, and for
+ * no more than 3s.
  *
  * Where the test checks both themes in place (`inOtherTheme`), it measures the
  * other theme too, each of its lines starting with that theme's name.
