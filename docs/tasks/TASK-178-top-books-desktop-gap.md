@@ -66,6 +66,7 @@ Steps:
 2. `src/app/globals.css`, the Top books `@media (min-width:1024px)` block: `.top-page` gains `grid-template-rows:auto 1fr`; `.top-empty{grid-area:list}`; a comment naming the cause.
 3. Extract the empty state's `<main>` from `src/app/books/top/page.tsx` into `TopEmpty` in a new `src/components/TopEmpty.tsx` (server component, same markup), so the spec renders the real markup (a page file may not export it). Adjusted in Phase 3: `TopEmpty` is the frame and the page passes the words and the button in as children, because `docs/review/copy-pass.md` row #79 pins the sentence to `page.tsx` (`test/copy-pass.test.ts`); the spec passes stand-ins.
 4. `loading.tsx` unchanged: its `.top-page` is a block child of `LoadingMain`'s `<main>`, not stretched, so it has no gap; AC-4's test guards it.
+5. Added after spec review (owner, 2026-12-04: *fix it here*): the error state (`src/app/books/top/error.tsx`) had the empty state's fault, its message in the rail cell beside the heading. The message and *Try again* go in one `.top-error` box that takes the list's cell; the phone and tablet stack as before. Test: `6.36: the error state sits under the heading …`.
 
 Files: `src/app/globals.css` (the fix); `src/app/books/top/page.tsx` (uses `TopEmpty`); `src/components/TopEmpty.tsx` (new, not in Files likely touched: the empty state's markup for the spec); `test/e2e/top-books.spec.ts`.
 

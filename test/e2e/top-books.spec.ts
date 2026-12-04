@@ -12,6 +12,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { E2E_USER } from "../../scripts/lib/e2e.mjs";
+import TopError from "../../src/app/books/top/error";
 import TopLoading from "../../src/app/books/top/loading";
 import TopEmpty from "../../src/components/TopEmpty";
 import { testSql, type TestSql } from "../db";
@@ -718,6 +719,37 @@ test("6.36 AC-2: the empty state sits under the heading at 1024 and 1280px, ligh
       await screenshot(page, info, `top-books-empty-${width}-${colorScheme}`);
     }
   }
+});
+
+test("6.36: the error state sits under the heading at 1024 and 1280px, light and dark, and stacks as before on the phone", ONCE, async ({ page }, info) => {
+  const error = createElement(TopError, { error: new Error("e2e"), reset: () => {} });
+  const said = page.locator(".top-page .plan-error");
+  const retry = page.getByRole("button", { name: "Try again" });
+  for (const width of DESKTOP) {
+    for (const colorScheme of SCHEMES) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.emulateMedia({ colorScheme });
+      await open(page);
+      await swapMain(page, error);
+      const { head, box } = await expectUnderHeading(page, said, `error at ${width} ${colorScheme}`);
+      const button = (await retry.boundingBox())!;
+      expect(Math.abs(box.x - head.x), `error at ${width}: the message is in the heading's column`).toBeLessThanOrEqual(1);
+      expect(Math.abs(button.x - head.x), `error at ${width}: so is Try again`).toBeLessThanOrEqual(1);
+      expect(button.y, `error at ${width}: Try again is under the message`).toBeGreaterThanOrEqual(box.y + box.height);
+      await floor(page);
+      await screenshot(page, info, `top-books-error-${width}-${colorScheme}`);
+    }
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  await swapMain(page, error);
+  const head = (await page.locator(".top-head").boundingBox())!;
+  const box = (await said.boundingBox())!;
+  const button = (await retry.boundingBox())!;
+  // The message's own 1rem margins: above it, and below it before the button.
+  expect(Math.abs(box.y - (head.y + head.height) - 16), "390: heading to message").toBeLessThanOrEqual(1);
+  expect(button.y - (box.y + box.height), "390: message to Try again").toBeGreaterThanOrEqual(15);
+  expect(button.width, "390: Try again keeps its own width").toBeLessThan(head.width / 2);
 });
 
 test("6.36 AC-3: at 360, 390 and 834px the page stacks as before: heading, controls, list", ONCE, async ({ page }) => {
