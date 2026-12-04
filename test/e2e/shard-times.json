@@ -174,6 +174,7 @@
  "w390-light|skeletons.spec.ts": 2000,
  "w390-light|start-dates.spec.ts": 4200,
  "w390-light|start-reading.spec.ts": 6800,
+ "w390-light|status-covers.spec.ts": 11400,
  "w390-light|status.spec.ts": 27600,
  "w390-light|stepper-surface.spec.ts": 18000,
  "w390-light|tab-row.spec.ts": 23400,

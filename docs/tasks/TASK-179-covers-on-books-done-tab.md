@@ -1,14 +1,14 @@
 ---
 id: TASK-179
 title: 6.37 Covers on the books Done tab
-status: Ready
+status: In progress
 depends_on: []
 size: S
 model: sonnet
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 101ee198
 ---
 
 # TASK-179 — 6.37 Covers on the books Done tab
@@ -58,9 +58,40 @@ Every row on the books Done tab, the years' and *Stopped*'s, shows the book's co
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- Every route's loading skeleton should draw what its loaded screen draws (cover boxes, each text line at its size), app-wide; owner at the plan gate, 2026-12-04: *skeleton blocks before loading … for all loaded text on the app too (probably a different task)*. Proposed: a new phase 6 roadmap item that audits every `loading.tsx` against its loaded rows, with a proposed Check (approved at plan) → placement at close-out: `docs/05-roadmap.md` § Phase 6
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved 2026-12-04 at the plan gate. The owner widened it there: **In flight's and Up next's `StatusBookRow` rows get the cover too** (Context's plan-gate question; AC-3's *unless the plan gate decided otherwise* is this decision), and **the route's loading skeleton draws the cover box**.
+
+**Steps**
+
+1. **Query.** `booksDone` selects `b.cover_url` and `DoneBook` gains `cover_url: string | null`; `booksInFlight` does the same (`FlyingBook`). `booksUpNext` already selects it (its quarter rows draw `ArtCover`).
+2. **Row.** `StatusBookRow` draws `RowCover` (28×42; the image, else `bookInitials(title)`) first, the text in `.rb` after it, the `action` (In flight's *Finished*) still at the end in `.row-verbs`. Every caller passes a book with `cover_url`, so the box is on every row it draws: In flight, Up next's On deck and bare-year rows, Done's years and *Stopped*. The lazy small copy, *Show covers* and reduced data are `CoverImage`'s, unchanged.
+3. **Page.** `src/app/books/status/page.tsx` passes nothing new beyond the books (they carry `cover_url`); only touched if a type needs it.
+4. **CSS.** `src/app/globals.css`: the cover row's layout (flex, `.75rem` gap, top-aligned, the box at `margin-top:.125rem` as `.book-row > .rcv`), ordered or specific enough to win over `.rows .row:has(> .row-verbs)`; tokens only.
+5. **Skeleton.** `src/app/books/status/loading.tsx` draws `BookRowsSkeleton` (the 28×42 `--sunk` box, title, sub-line, control) in place of `RunRowsSkeleton`; check `test/loading-states.test.tsx` and `status.spec.ts`, which import it.
+6. **Mockup.** `design/mockups.html`: a `cv rc ph` box before each title in the books In flight frames, Up next's On deck and year-lane rows, and both books Done frames at 360 (*Stopped* open; *Listened*), and a notes line; `design/mockups-index.md`'s `status` entry says so.
+
+**Files** (9; the split threshold is 8, kept whole because two are the mandated redraw pair, `ui.redrawFiles`): `src/db/queries.ts`, `src/components/StatusBookRow.tsx`, `src/app/books/status/page.tsx` (only if needed), `src/app/globals.css` (not in Files likely touched: the row's layout), `src/app/books/status/loading.tsx` (not listed: the owner's skeleton ask), `test/status.test.ts`, `test/e2e/status-covers.spec.ts` (new, `// @area: books`), `design/mockups.html`, `design/mockups-index.md`.
+
+**Revision 1** (2026-12-04, owner approved in session): one line in `test/e2e/shard-times.json` for the new spec (`w390-light|status-covers.spec.ts`), since without a recorded time the shard planner prices it in every project and `test/e2e-shards.test.ts`'s balance check fails. `test/loading-states.test.tsx` is changed as the test strategy says.
+
+**Test strategy**
+
+- AC-1 (query half): `test/status.test.ts` › "booksDone and booksInFlight return each book's cover_url": a Read book with a cover, one without (null), a DNF with a cover, a Reading book with a cover.
+- AC-1 (browser half) + AC-3 + AC-4: `status-covers.spec.ts`, one `@at-w390-light` test setting its own viewports (390, 1280) and themes (light, dark): every Done row, *Stopped* opened, has a 28×42 `.rcv` left of its title, `<img alt="">` (lazy) for a cover, initials without; the title link is still the row's name; In flight's row and an On deck row carry the box too; axe (the AXE list `covers.spec.ts` uses) and screenshots.
+- AC-1 (*Show covers* off): a second `@at-w390-light` test: cookie `ledger_covers=off`, every Done box the placeholder with its initials, no `img`, zero image requests.
+- AC-2: a third `@at-w390-light` test with ~60 old dated Done books with covers: the bottom row's image is `loading="lazy"` and not asked before a scroll; scrolled end to end with the covers held 150 ms, the layout shift stays under 0.1. (Lighthouse loads `/books/status` on In flight, so this is the Done tab's CLS check; say so in the PR.)
+- Skeleton: `test/loading-states.test.tsx` (existing) extended, if it doesn't already, so `/books/status`'s loading shell draws `.sk.rcv` boxes.
+- Manual: ui-verifier at every `ui.viewports` width, light and dark: the three tabs and the loading shell.
+- Seeds use `e2e-sc-` ids, removed in `afterAll` (one worker, not parallel). Suite growth: three single-project tests; main is over D-161's ceiling, so the PR likely needs the owner's `e2e-growth` label (ask, never add).
+
+**Risks / open questions**
+
+- Hydration cost: each row's `CoverImage` is a small client component; Done can draw hundreds. The spine already draws 381; acceptable, and the images stay lazy.
+- Vercel: covers come from wsrv.nl (D-192), never Vercel's image optimisation, and another origin, so the route's request budget doesn't move (D-142). `CoverImage` is already in the page's JS (Up next's quarter rows, Listen next), so no JS growth; the HTML gains one small `<span>` with initials per row.
+- Existing `status.spec.ts` tests that read a row's structure (`.row-text`, `article.row .row-title`) may need their locators checked, not their assertions.
 
 ## Review log
 

@@ -2166,6 +2166,11 @@ h2.group-head{margin:2.25rem 0 .75rem}
 .row-verbs{display:flex;align-items:center;gap:.5rem}
 /* A row with a control at its end (task 2.2f): the text takes the rest and wraps, so a long title never pushes the button off. */
 .row-text{display:block;flex:1;min-width:0;overflow-wrap:anywhere}
+/* A status row's cover before its text (task 6.37): the Library's box, top-aligned as `.book-row > .rcv` is.
+   After the `.row-verbs` rule above, which it outranks by order, so a row with *Finished* keeps its button centred. */
+.rows .row.cover-row{display:flex;gap:.75rem;align-items:flex-start}
+.cover-row > .rcv{margin-top:.125rem}
+.rows .row.cover-row > .row-verbs{align-self:center}
 .queued{white-space:nowrap}
 
 /* Coming out (task 5.7): a book row with its verbs at the end. *Got it* is a 44px target on a phone and
