@@ -1,7 +1,7 @@
 ---
 id: TASK-176
 title: 5.29 More than one book in hand: the dashboard shows them all
-status: In progress
+status: Review
 depends_on: []
 size: S
 model: sonnet
@@ -29,10 +29,10 @@ With two or more books Reading or Listening, the books dashboard's Now names the
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim): (proposed; the owner agrees it by merging or edits it first) in the browser (0.11) at 390 and 1280px: with two books Reading, started 1 Dec and 20 Nov, and one Listening, Now is the 1 Dec book and *Also reading* names the other two, the Listening one with its glyph; a name opens its sheet and Back returns to the dashboard; *All in flight* opens In flight; with one book in hand no *Also reading* is drawn; axe passes.
-- [ ] AC-2: The thumb bar's verbs (and the desktop header's) still act on Now's book with *Also reading* drawn (expected: *Finished* names the 1 Dec book).
-- [ ] AC-3: *Also reading* lists the others in `booksInHand`'s order and draws no extra round trip (expected: `test/query-budget.test.ts` counts the dashboard's queries unchanged).
-- [ ] AC-4: The dashboard meets the UX floor (`docs/04-design.md` § 10) for the row: each name a real link with the title in it, *All in flight* a real link, targets at least 24px (44px on the phone where the style guide's verb is), glyph plus text for a listen, and screenshots at each `ui.viewports` width, light and dark.
+- [x] AC-1 (roadmap **Check:**, verbatim): (proposed; the owner agrees it by merging or edits it first) in the browser (0.11) at 390 and 1280px: with two books Reading, started 1 Dec and 20 Nov, and one Listening, Now is the 1 Dec book and *Also reading* names the other two, the Listening one with its glyph; a name opens its sheet and Back returns to the dashboard; *All in flight* opens In flight; with one book in hand no *Also reading* is drawn; axe passes.
+- [x] AC-2: The thumb bar's verbs (and the desktop header's) still act on Now's book with *Also reading* drawn (expected: *Finished* names the 1 Dec book).
+- [x] AC-3: *Also reading* lists the others in `booksInHand`'s order and draws no extra round trip (expected: `test/query-budget.test.ts` counts the dashboard's queries unchanged).
+- [x] AC-4: The dashboard meets the UX floor (`docs/04-design.md` § 10) for the row: each name a real link with the title in it, *All in flight* a real link, targets at least 24px (44px on the phone where the style guide's verb is), glyph plus text for a listen, and screenshots at each `ui.viewports` width, light and dark.
 
 ## Out of scope
 
@@ -55,7 +55,9 @@ With two or more books Reading or Listening, the books dashboard's Now names the
 
 ## Follow-ups
 
-_Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+- The loading skeleton holds the one-book hero, so with more than one book in hand the page grows by the 44px *Also reading* row once it loads (spec-reviewer, R1, non-blocking) → not tracked: the skeleton is drawn before the read, so it can't know how many books are in hand; it draws the common case, as it does for *Next in* and *where the book sits*
+- The comics hero's *Also reading* (out of scope here) → not tracked: already tracked in docs/05-roadmap.md § 2.4 (the hero's *Also reading* row, from TASK-017) and § 1.9 ("The *Also reading* row is 2.4's")
+- ui-verifier R1: the listen's glyph sat at the link box's far edge when its title wrapped → not tracked: done in this PR (Review round 2: the title and glyph are one inline span; the FEEL test now pins the glyph after the last letter with a wrapping title)
 
 ## Plan
 
@@ -85,7 +87,11 @@ Approved by the owner at invocation (2026-12-03, "approve plan and use recommend
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+- Verify R1 PASS (tsc, lint, test:no-e2e; 5.29 specs at w390, w768, w1280; whole books-dashboard spec at w390, 62/62; mockup-tablet at w1280, 57/57) | CI R1 PASS (PR #404, every area, 10 shards)
+- Spec R1 APPROVE | Audit R1 PASS (no blocking finding; the one-in-hand e2e test is a guard, the vitest test proves the absence)
+- UI R1 PASS (AC-1, AC-2, AC-4 at 360–1280, light and dark; no console errors; dev data restored: three To read · Someday books started and put back) with one note: the listen's glyph drifts when its title wraps → fixed | Verify R2 PASS (and the 5.29 specs at w390, w768, w1280)
+- Close-out check R1 CHANGES (comics bullet named a path with no edit) → reworded as not tracked → R2 APPROVE; spec and schema not re-run for round 2: the fix touches the row's markup, its CSS and its test only, no AC or rule changes (D-97); schema-reviewer n/a throughout (no schema, view, query or ETL change)
+- Drift R1 update first (behind 1, #403: a migration on main only; mockups.html and globals.css changed on both sides) → rebased cleanly | Verify R3 PASS (and the whole books-dashboard spec at w390, 62/62; 5.29 at w768 and w1280; mockup-tablet at w1280, 57/57) | CI R2 on the rebased head
 
 ## Blocked
 
@@ -93,7 +99,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 3
+- Review rounds: 2 (UI R1 note fixed in R2)
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0
