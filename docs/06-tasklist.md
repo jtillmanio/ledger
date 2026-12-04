@@ -671,11 +671,11 @@ with the task that first reads it.
 
 | Done | # | Task | Size | Notes | Depends on |
 |---|---|---|---|---|---|
-|  | 8.1 | Schema and TMDB client | M |  | — |
-|  | 8.2 | Search and add | M |  | — |
-|  | 8.3 | Lists and season progress | M |  | — |
-|  | 8.4 | Detail sheets — film, show, season | M |  | — |
-|  | 8.5 | Franchises | M |  | — |
+|  | 8.1 → TASK-182, TASK-183 | Schema and TMDB client | M |  | — |
+|  | 8.2 → TASK-184, TASK-185 | Search and add | M |  | — |
+|  | 8.3 → TASK-186, TASK-187, TASK-188, TASK-189, TASK-190 | Lists and season progress | M |  | — |
+|  | 8.4 → TASK-191, TASK-192 | Detail sheets — film, show, season | M |  | — |
+|  | 8.5 → TASK-193, TASK-194 | Franchises | M |  | — |
 
 ## M24: Watch, every day — Later
 
@@ -687,11 +687,11 @@ with the task that first reads it.
 
 | Done | # | Task | Size | Notes | Depends on |
 |---|---|---|---|---|---|
-|  | 8.7 | Watch dashboard | M |  | 8.3 |
-|  | 8.8 | Watch status: In flight · Up next · Done | S |  | 1.9, 8.3 |
-|  | 8.6 | Title shelves | S |  | — |
-|  | 8.9 | Refresh shows: new seasons and where to watch | M |  | 8.1, 8.3 |
-|  | 8.10 | People: director and cast pages | S |  | 8.1, 8.3 |
+|  | 8.7 → TASK-195, TASK-196, TASK-197 | Watch dashboard | M |  | 8.3 |
+|  | 8.8 → TASK-198, TASK-199, TASK-200 | Watch status: In flight · Up next · Done | S |  | 1.9, 8.3 |
+|  | 8.6 → TASK-201, TASK-202 | Title shelves | S |  | — |
+|  | 8.9 → TASK-203, TASK-204, TASK-205 | Refresh shows: new seasons and where to watch | M |  | 8.1, 8.3 |
+|  | 8.10 → TASK-206 | People: director and cast pages | S |  | 8.1, 8.3 |
 
 ## M25: Music — Later
 
