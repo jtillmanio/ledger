@@ -508,6 +508,69 @@ ten `e2e` shards, and the `e2e-budget` job passes.
 
 ---
 
+### ☐ 0.17 The floor runs once per phone layout · S
+Owner, 2026-12-04 (**amends D-161 and D-167**). `main` alone is over D-161's
+ceiling: 61.6 minutes over 2,230 test runs, 6.2 a shard at ten (run
+47285526687), so every PR fails `e2e-budget` and needs the `e2e-growth` label
+(#404, #405, #406), and the label no longer tells a PR that grew from one that
+didn't. Of the 61.6, `@floor` tests are 19.6 minutes at five widths and `@feel`
+tests 15.1 at six. 360 and 390 are one layout (D-33: no breakpoint under 768),
+and 360 is the tighter, which is why D-161 already left 412 to `@feel` alone.
+
+- **`@floor` runs at 360, 768, 1024 and 1280**; `@feel` adds 412. Neither runs
+  at w390-light, which keeps the behaviour tests and the `@at-w390-light` ones.
+  768, 1024 and 1280 stay: each is a layout of its own (D-33).
+- **w360-light joins the core projects**, so a local run (and `/verify`) still
+  checks the floor at a phone width.
+- **A floor test that resized to 360 only in w390-light** (add-books-owned,
+  paste-books) drops that branch: w360-light runs the test itself.
+- Priced with run 47285526687's times: 221 tests lose their w390-light run,
+  6.2 minutes, leaving 55.4, 5.5 a shard.
+- **Not chosen:** dropping 1024 or 1280 (separate layouts, D-33); dropping 412
+  from `@feel` (design §10 asks the feel pass at every width it names); more
+  shards (each repeats about a minute of setup, and the wall time barely
+  moves).
+
+**Check:** `test/e2e-guard.test.ts` pins `E2E_FLOOR` as w360, w768, w1024 and
+w1280 light, `E2E_FEEL` as those and w412-light, and `E2E_CORE` with
+w360-light; a `@floor` or `@feel` test runs at no w390 project unless it says
+`@motion`, `@touch` or `@at-`. No spec branches on
+`project.name === "w390-light"` inside a `@floor` or `@feel` test. On the
+PR's full CI run, the `e2e-budget` summary shows the suite at most 6.0
+minutes a shard at ten and the job passes without the `e2e-growth` label.
+`test/e2e/shard-times.json` is refreshed from that run. Decision row recorded
+(next free D-n), amending D-161 and D-167.
+*(Check proposed by Claude; the owner agrees it by merging, or edits it first.)*
+
+---
+
+### ☐ 0.17b The heaviest floor tests stop repeating their flows · M
+From 0.17 (owner, 2026-12-04). After 0.17 the suite is about 5.5 minutes a
+shard at ten, under the ceiling by about 4.5 minutes of suite time: a few
+tasks' worth. Most of the costliest tests are floor or behaviour tests that
+carry a whole flow (keys, a write, its Undo) through every project they run
+in, though only the screen they reach changes with the width: follows' past
+read logged from To read (52 s over its projects), its finish from Reading
+(29 s), library-owned's toggles (62 s), shelves' Remove from shelf and
+new-shelf's Back to <shelf> (27 s each).
+
+- **Split each into its floor half and its flow half**: the floor half reaches
+  the state by the shortest path (a seed, a URL, one click) and checks it at
+  the floor's projects; the flow half (keys, writes, Undo) runs once,
+  `@at-w390-light`, as each spec's `ONCE` already does. No assertion is
+  dropped: each moves to one of the two halves.
+- Chosen from a `main` run's `e2e-times` artifact, the costliest first, until
+  the suite is at least 2 minutes under `main`'s.
+
+**Check:** On the PR's full CI run, the `e2e-budget` summary shows the suite at
+least 2.0 minutes under `main`'s, with no test dropped: every split test's
+assertions are in its floor half or its flow half, and the PR lists each split
+with its time before and after. `test/e2e/shard-times.json` is refreshed from
+that run.
+*(Check proposed by Claude; the owner agrees it by merging, or edits it first.)*
+
+---
+
 ## Phase 1 — Daily use (build before anything clever)
 
 **Goal:** Everything needed to stop using the Sheets: marking, adding, the inbox, dates, the shell and clean book data. **Cutover is two entries (D-128): 1.26 cuts the books over (START-HERE Step 14), after the rest of Phase 1, 2.11a and 1.11 and every entry 1.25's parity audit names for `Books.xlsx`, with the books entries the owner pulled ahead (D-132, D-133, D-139); 1.28 cuts the comics over later, after what it names for `Comics.xlsx`.** **Milestones:** M3–M9 (1.28 in M13).
