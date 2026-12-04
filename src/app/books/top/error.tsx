@@ -11,7 +11,7 @@ export default function TopBooksError({ reset }: { error: Error; reset: () => vo
       {/* One box, so the desktop grid gives it the list's cell (6.36). */}
       <div className="top-error">
         <p className="plan-error" role="alert">
-          <span aria-hidden="true">×</span> Couldn&apos;t load your top books. No rank was changed.
+          <span aria-hidden="true">×</span> Couldn&apos;t load your top books.
         </p>
         <button type="button" className="btn sec" onClick={reset}>Try again</button>
       </div>

@@ -43,8 +43,8 @@ describe("the Shelves list's empty state (AC-6)", () => {
 
 describe("the error states (AC-6)", () => {
   for (const [name, Error_, line] of [
-    ["the list", ShelvesError, "Couldn't load your shelves. Nothing was changed."],
-    ["a shelf's page", ShelfError, "Couldn't load this shelf. Nothing was changed."],
+    ["the list", ShelvesError, "Couldn't load your shelves.</p>"],
+    ["a shelf's page", ShelfError, "Couldn't load this shelf.</p>"],
   ] as const) {
     it(`${name}: a grey × line, a real Try again that calls reset, nothing red`, () => {
       const reset = vi.fn();

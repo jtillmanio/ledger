@@ -6,7 +6,7 @@ export default function IssuePageError({ reset }: { error: Error; reset: () => v
     <main className="book-page">
       <h1>Issue</h1>
       <p className="detail-error" role="alert">
-        <span aria-hidden="true">×</span> Couldn&apos;t load this issue. Nothing was changed.
+        <span aria-hidden="true">×</span> Couldn&apos;t load this issue.
       </p>
       <button type="button" className="btn sec" onClick={reset}>Try again</button>
     </main>

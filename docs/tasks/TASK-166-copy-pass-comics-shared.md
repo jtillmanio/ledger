@@ -1,14 +1,14 @@
 ---
 id: TASK-166
 title: 6.27 Plainer words on every built screen (3 of 3) — comics, shared screens and the rules
-status: Ready
+status: In progress
 depends_on: [TASK-165]
 size: M
 model: sonnet
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: caed394f
 ---
 
 # TASK-166 — 6.27 Plainer words on every built screen (3 of 3) — comics, shared screens and the rules
@@ -60,9 +60,33 @@ passes; the rules are in `docs/04-design.md` § 11.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- The comics run list still reads *2 of 5 shown* (`src/app/comics/runs/page.tsx:25`), while the books Library now reads *Showing 2 of 5. Search or filter to narrow the list.* (row 51). Should the comics line match? (approved at plan)
+- The feel pass's comics caught-up ledes (`design/Ledger Feel Review.dc.html:449`, `design/LedgerDesktop.dc.html:185`) still end *Nothing's on the go, and that's fine.*, the aside TASK-165 cut from the books card (row 21). No built screen shows it, and the files are protected, so they change in the design tool. (approved at plan)
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved 2026-12-04 (the owner pre-approved it with the run: *approve plan*). Kept **whole**, over `splitPolicy: split`, as TASK-165 was: every edit is a string, with no layout or schema change, and one PR means one CI run and one screenshot walk. Run on Opus, not the task's `model: sonnet`: the owner started it in this session with every gate pre-approved.
+
+**Rows:** 1–20, 91–92, 95–115 and 127–128 of `docs/review/copy-pass.md`, all marked *take*: `home`, `spine`, `range`, `addsearch`, `bulk`, `capture`, `calibre`, `queue`, `issuedetail`, `states` (its books error pages too: the section is this task's) and `shared`. The sections that say *No strings to change* (`runs`, `progress`, `settings`, `telescope`, `krakoa`, `batch`, `dashextras`, `apistates`) have no rows and stay as they are.
+
+**Answers to the open questions**
+- The run list keeps *2 of 5 shown*: the copy pass marked `runs` as nothing to change, and AC-1 lists only changed strings with a row. Matching the books line is a follow-up for the owner.
+- `design/STYLE_GUIDE.md` is not touched: no row of this part cites it, and the rules live in `docs/04-design.md` § 11. The feel pass's comics caught-up ledes (*Nothing's on the go, and that's fine.*) are in the protected `.dc.html` files and on no built screen: a follow-up for the design tool.
+
+**Steps**
+1. Tests first. `test/copy-pass.test.ts`: an *Applied:* TASK-166 line under each of the eleven sections above turns the existing *applied rows say the new text where they live* red. Add *every row is applied or marked keep* (AC-3) and *the rules are in `docs/04-design.md` § 11, each with its example* (AC-3, AC-1). Point the unit and browser specs that pin an old string at the new one.
+2. Apply the strings in `src/`: `comics/(dash)/page.tsx` (1, 2: the link reads *runs with only soft prerequisites left*), `comics/[runId]/page.tsx` (3), `IssueRow.tsx` (4), `RangeSheet.tsx` (5), `IssueSearch.tsx` (6–10, 16), `AddIssues.tsx` (11–13, 17), `api/runs/[runId]/issues/route.ts` (14, 15), `lib/bulk-review.ts` (18–20), `inbox/page.tsx` (91, 92), `settings/calibre/page.tsx` (95–97), `lib/calibre-log.ts` (98), `comics/status/page.tsx` (99, 100 cut), `IssueRecord.tsx` (101), the 16 `error.tsx` files (102–115), `Undo.tsx` (127), `nav/MediumSheet.tsx` (128).
+   - Row 12: the applied check reads all of `AddIssues.tsx` for *Staged*, so its `Staged` type and `setStaged` are renamed (`Picked`, `setPicked`). No behaviour change.
+   - Row 20: the proposal is the one-clash sentence, written whole. With several clashes it reads *Other labels already use the IDs … would get, so they would be saved with -2. Rename them.*
+3. `design/mockups.html`: the same strings where it draws them. That covers rows 7, 9, 12 (heading and note), 95 and 98 (two each), 99, 100, 101 (two), 10 (its two *Type it instead* ledes, which aren't cited), and 92's books sentence (two ledes; their comics half names New Run, unbuilt, and stays). The cited mockup lines have drifted since `583039d`, but the test reads the file whole.
+4. `docs/04-design.md` § 11: a new *11.10 Voice* with the six rules, each with its example. In `docs/review/copy-pass.md`, the *Applied:* lines, and the intro's last paragraph says the rules moved.
+5. Run each changed screen's specs at w390-light and w360-light, with the loading-geometry ones (`status.spec.ts`, `calibre-page.spec.ts`, `settings.spec.ts`), then `verify.full`.
+
+**Files:** the ~33 `src/` files above, `design/mockups.html`, `docs/04-design.md`, `docs/review/copy-pass.md`, `test/copy-pass.test.ts`, and the specs that name an old string: `issue-search.test.tsx`, `e2e/issue-search.spec.ts`, `inbox.test.ts`, `inbox.test.tsx`, `calibre-decide.test.tsx`, `calibre-page.test.tsx`, `e2e/calibre-page.spec.ts`, `issue-detail.test.tsx`, `book-detail.test.tsx`, `series-books.test.tsx`, `series-list.test.tsx`, `shelves-page.test.tsx`, `universes-list.test.tsx`, `undo.test.tsx`, `nav-items.test.tsx`, `e2e/author-universe.spec.ts`, `e2e/parked-review.spec.ts`, `e2e/plan-rail.spec.ts`, `e2e/progress.spec.ts`, `e2e/series.spec.ts`, `e2e/universes.spec.ts`, `e2e/add-books-owned.spec.ts`. Outside "Files likely touched": `src/lib/`, `src/app/api/` and the books `error.tsx` files, which the rows cite.
+
+**Test strategy:** AC-1 and AC-2 → `copy-pass.test.ts` › *applied rows say the new text where they live* (app and mockup), and the screen specs above render each string; the browser suite in CI. AC-3 → the two new `copy-pass.test.ts` tests. AC-4 → the loading-geometry specs at every width in CI, and ui-verifier's screenshots at the six `ui.viewports` widths, light and dark.
+
+**Risks:** a string that changes its wrap moves a skeleton, as in TASK-165 (step 5 runs those specs first). Row 2's link text is longer.
 
 ## Review log
 

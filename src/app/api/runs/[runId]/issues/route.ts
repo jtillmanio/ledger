@@ -79,7 +79,7 @@ export async function POST(req: Request, { params }: Params) {
   for (const [i, metronId] of (metronIds as (number | null)[]).entries()) {
     if (metronId === null) continue;
     const fact = facts.get(metronId);
-    if (!fact) return NextResponse.json({ error: "That Metron result is no longer cached. Search again." }, { status: 409 });
+    if (!fact) return NextResponse.json({ error: "That Metron result has expired. Search again." }, { status: 409 });
     metron.set(labels[i].toLowerCase(), { metronId, ...fact });
   }
   let result: Awaited<ReturnType<typeof insertIssuesIntoRun>>;
@@ -94,7 +94,7 @@ export async function POST(req: Request, { params }: Params) {
   } catch (e) {
     // Another tab added the same new label first: the transaction rolled back.
     if (uniqueViolation(e)) {
-      return NextResponse.json({ error: "Another add got there first. Nothing was written; try again." }, { status: 409 });
+      return NextResponse.json({ error: "Another change was saved first. Try again." }, { status: 409 });
     }
     throw e;
   }

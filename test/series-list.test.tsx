@@ -195,7 +195,7 @@ describe("the error state (AC-6)", () => {
     const reset = vi.fn();
     const tree = SeriesError({ error: new Error("boom"), reset });
     const html = renderToStaticMarkup(tree);
-    expect(html.replace(/&#x27;/g, "'")).toContain("Couldn't load your series. Nothing was changed.");
+    expect(html.replace(/&#x27;/g, "'")).toContain("Couldn't load your series.</p>");
     expect(html).toMatch(/<p class="plan-error" role="alert"><span aria-hidden="true">×<\/span>/);
     expect(html).toMatch(/<button[^>]*type="button"[^>]*>Try again<\/button>/);
     expect(html).not.toMatch(/danger|#[0-9a-f]{6}\b/i);

@@ -415,7 +415,7 @@ for (const e of EMPTIES) {
 test("the error state: a neutral line and a real Try again; the floor; screenshots (AC-6)", ONCE, async ({ page }, info) => {
   await open(page);
   await swapMain(page, renderToStaticMarkup(ProgressError({ error: new Error("boom"), reset: () => {} })));
-  await expect(main(page).getByRole("alert")).toContainText("Couldn't load your progress. Nothing was changed.");
+  await expect(main(page).getByRole("alert")).toHaveText("× Couldn't load your progress.");
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
   await floor(page);
   await screenshot(page, info, "progress-error");

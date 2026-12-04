@@ -25,7 +25,7 @@ const labelCount = (n: number) => `${n} ${n === 1 ? "label" : "labels"}`;
 const CHECK_MS = 300;
 
 /** A search result tapped **Add**: its label, and Metron's id when only Metron has it. */
-type Staged = { key: string; label: string; metronId: number | null };
+type Chosen = { key: string; label: string; metronId: number | null };
 
 /**
  * Add issues (tasks 1.3b, 1.3c): *Search*, the default half, and *Type it*.
@@ -54,7 +54,7 @@ export default function AddIssues({ initial, knownSeries, rules: initialRules = 
   const [noteId, setNoteId] = useState(note);
   const [mode, setMode] = useState<"search" | "type">("search");
   const [text, setText] = useState("");
-  const [staged, setStaged] = useState<Staged[]>([]);
+  const [chosen, setChosen] = useState<Chosen[]>([]);
   const [metron, setMetron] = useState<Set<string>>(() => new Set());
   const [taken, setTaken] = useState<Set<string>>(() => new Set());
   const searchRef = useRef<IssueSearchHandle>(null);
@@ -72,8 +72,8 @@ export default function AddIssues({ initial, knownSeries, rules: initialRules = 
   const lastRunAdded = useLastRunAdded();
 
   const live = useMemo(() => ctx.placements.filter((p) => !p.removed), [ctx]);
-  // The review reads the half you are on: what Search staged, one line each, or what you typed.
-  const source = mode === "search" ? staged.map((s) => s.label).join("\n") : text;
+  // The review reads the half you are on: what Search selected, one line each, or what you typed.
+  const source = mode === "search" ? chosen.map((s) => s.label).join("\n") : text;
   const lines = useMemo(
     () => parseBulk(source, { knownSeries, runLabels: live.map((p) => p.label), rules, runId: ctx.run.id }),
     [source, knownSeries, live, rules, ctx.run.id]);
@@ -82,7 +82,7 @@ export default function AddIssues({ initial, knownSeries, rules: initialRules = 
       knownSeries, placements: ctx.placements, catalog, choices, metron, taken, rules, runId: ctx.run.id,
     }),
     [lines, knownSeries, ctx, catalog, choices, metron, taken, rules]);
-  const stagedKeys = useMemo(() => new Set(staged.map((s) => s.key)), [staged]);
+  const stagedKeys = useMemo(() => new Set(chosen.map((s) => s.key)), [chosen]);
 
   // The catalog check: only labels it hasn't answered, once typing pauses.
   const lookupKey = review.lookups.join("\n");
@@ -135,7 +135,7 @@ export default function AddIssues({ initial, knownSeries, rules: initialRules = 
   }
 
   function toggle(r: SearchResult) {
-    setStaged((list) => list.some((s) => s.key === r.key) ? list.filter((s) => s.key !== r.key)
+    setChosen((list) => list.some((s) => s.key === r.key) ? list.filter((s) => s.key !== r.key)
       : [...list, { key: r.key, label: r.label, metronId: r.issueId === null ? r.metronId : null }]);
   }
 
@@ -161,7 +161,7 @@ export default function AddIssues({ initial, knownSeries, rules: initialRules = 
     try {
       // A Metron result's id goes with its label: the server writes Metron's own answer for it (2.15).
       const fromMetron = new Map(mode === "search"
-        ? staged.filter((s) => s.metronId !== null).map((s) => [s.key, s.metronId]) : []);
+        ? chosen.filter((s) => s.metronId !== null).map((s) => [s.key, s.metronId]) : []);
       const metronIds = review.writes.map((w) => fromMetron.get(labelKey(w.label)) ?? null);
       const res = await fetch(api(runId), {
         method: "POST", headers: { "content-type": "application/json" },
@@ -187,7 +187,7 @@ export default function AddIssues({ initial, knownSeries, rules: initialRules = 
       setNoteId(null);
       const fromNote = done.note == null ? "" : " · inbox note resolved";
       if (mode === "search") {
-        setStaged([]);
+        setChosen([]);
         searchRef.current?.rerun();
       } else {
         setText("");
@@ -216,7 +216,7 @@ export default function AddIssues({ initial, knownSeries, rules: initialRules = 
         },
       });
     } catch {
-      setFailed("Couldn't add them. Nothing was written; your lines are still here.");
+      setFailed("Couldn't add them. Your lines are still here.");
     } finally {
       setSaving(false);
     }
@@ -275,13 +275,13 @@ export default function AddIssues({ initial, knownSeries, rules: initialRules = 
           )}
         </div>
         <div>
-          <h2 className="s">{mode === "search" ? "Staged" : "Review"}<span className="more">{`${count} will be added`}</span></h2>
+          <h2 className="s">{mode === "search" ? "Selected" : "Review"}<span className="more">{`${count} will be added`}</span></h2>
           {lines.length === 0 ? (
             mode === "search" ? (
-              <div className="slate"><p>Nothing staged yet. Search, then tap <b>Add</b> on the issues you want.</p></div>
+              <div className="slate"><p>No issues selected. Search, then tap <b>Add</b> on the issues you want.</p></div>
             ) : (
               <div className="slate">
-                <p>Nothing to review yet. Type or paste labels, one per line: <span className="mono">Thor #337-340</span>.</p>
+                <p>Type or paste issues, one per line: <span className="mono">Thor #337-340</span>.</p>
                 <button type="button" className="btn" onClick={paste}>Paste from clipboard</button>
               </div>
             )

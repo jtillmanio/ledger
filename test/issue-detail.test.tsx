@@ -174,7 +174,7 @@ describe("Your record (AC-2, AC-6)", () => {
     const controls = [...doc.querySelectorAll("button, a")].map((c) => `${text(c)} ${c.getAttribute("aria-label") ?? ""}`);
     expect(controls.filter((c) => /mark all|mark every|all runs/i.test(c))).toEqual([]);
     // The mockup's line says so, in words.
-    expect(text(doc.querySelector(".irec-lede"))).toBe("Each run keeps its own mark. There is no mark all.");
+    expect(text(doc.querySelector(".irec-lede"))).toBe("Each run keeps its own mark.");
   });
 
   it("a read with no date says read, with no date", () => {
@@ -224,7 +224,7 @@ describe("the hero and the layout", () => {
       const { default: Err } = await import(path);
       const html = renderToStaticMarkup(createElement(Err, { error: new Error("x"), reset: () => {} }));
       const doc = new DOMParser().parseFromString(html, "text/html");
-      expect(text(doc.querySelector('[role="alert"]'))).toBe("× Couldn't load this issue. Nothing was changed.");
+      expect(text(doc.querySelector('[role="alert"]'))).toBe("× Couldn't load this issue.");
       expect(text(doc.querySelector("button"))).toBe("Try again");
       expect(doc.querySelector(".detail-error")).not.toBeNull();
     }

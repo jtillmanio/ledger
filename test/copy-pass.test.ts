@@ -169,6 +169,31 @@ describe("docs/review/copy-pass.md", () => {
     expect(misses).toEqual([]);
   });
 
+  // TASK-166 (AC-3): with the last part applied, no row is left waiting.
+  it("every row sits in an applied section or is marked keep", () => {
+    const applied = new Set(DOC.split(/^(?=## )/m)
+      .filter((s) => /^\*Applied:\* /m.test(s))
+      .map((s) => s.match(/^## `([a-z]+)`/)?.[1]));
+    const waiting = rows.filter((r) => !applied.has(r.section) && !/^keep$/i.test(r.mark));
+    expect(waiting.map((r) => `#${r.n} ${r.section}`)).toEqual([]);
+  });
+
+  // TASK-166 (AC-3, roadmap 6.27's Check): the rules live in docs/04-design.md
+  // § 11. Interface for the screens to come, each with its example.
+  it("every rule is in docs/04-design.md § 11 with its before → after example", () => {
+    const design = readFileSync("docs/04-design.md", "utf8");
+    const start = design.search(/^## 11\. Interface$/m);
+    expect(start, "docs/04-design.md has a § 11. Interface").toBeGreaterThan(-1);
+    const section = design.slice(start, design.indexOf("\n## ", start + 1));
+    const block = DOC.slice(DOC.indexOf("## Rules"), DOC.indexOf("\n## ", DOC.indexOf("## Rules") + 1));
+    const rules = [...block.matchAll(/^\d+\. \*\*(.+?)\*\*.*? "(.+)" → "(.+)"$/gm)];
+    expect(rules.length).toBeGreaterThanOrEqual(6);
+    const flat = norm(section);
+    const missing = rules.filter(([, head, before, after]) =>
+      !flat.includes(norm(head)) || !flat.includes(norm(`"${before}" → "${after}"`)));
+    expect(missing.map((m) => m[1])).toEqual([]);
+  });
+
   it("the applied check's gap stops a … from reaching an unrelated sentence", () => {
     const text = "fail(`Couldn't save ${title}.`); // " + "x".repeat(100) + ". Nothing changed.";
     expect(holdsString(text, "Couldn't save …. Nothing changed.")).toBe(true);

@@ -120,8 +120,7 @@ export default async function Comics() {
         {notQueued > 0 && <Link href={`${QUEUE_HREF}#ready`} prefetch={false} className="btn sec">All {notQueued}</Link>}
       </div>
       <p className="muted small">
-        Every hard and soft prerequisite for these is finished. Ordered by your tier,
-        shortest first.
+        All prerequisites for these are read. Sorted by tier, then length.
       </p>
       {readyTotal > ready.length && (
         <p className="muted small mono">Showing {ready.length} of {readyTotal}.</p>
@@ -129,8 +128,8 @@ export default async function Comics() {
       <div className="rows">
         {ready.length === 0 && (
           <div className="empty">
-            Nothing is fully unlocked. Finish a run in progress, or open{" "}
-            <Link prefetch={false} href="/comics/runs?readiness=ready_hard">the hard-prereqs-only list</Link>.
+            No runs are ready. Finish a run in progress, or view{" "}
+            <Link prefetch={false} href="/comics/runs?readiness=ready_hard">runs with only soft prerequisites left</Link>.
           </div>
         )}
         {ready.map((r) => (

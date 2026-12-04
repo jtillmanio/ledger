@@ -229,7 +229,7 @@ export function UndoProvider({ children }: { children: React.ReactNode }) {
     try {
       await top.undo();
     } catch {
-      present({ id: ++ids.current, label: `Couldn't undo ${top.label}. Nothing changed.`,
+      present({ id: ++ids.current, label: `Couldn't undo ${top.label}.`,
         until: Date.now() + UNDO_MS, undoable: false });
     }
   }, [live, showTop, present, giveFocusBack]);

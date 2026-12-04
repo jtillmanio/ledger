@@ -149,7 +149,7 @@ function decide(line: BulkLine, key: string, ctx: Ctx, nested = false): Decided 
       if (choice === "use") follow(flag.suggestion, `${key}>use`);
       if (choice === "keep") out.labels = [line.normalized];
     } else {
-      out.why.push(known ? "Not in the label grammar, but in your catalog." : "Not in the label grammar. Keep it as typed, or drop it.");
+      out.why.push(known ? "Not a recognized label, but found in your catalog." : "Not a recognized label. Keep it as typed or remove it.");
       // A freeform label the catalog already holds (one of the 302) is no surprise.
       const choice = settle(group(key, "Decision", [{ id: "keep", label: "Keep as typed" }, DROP], ctx,
         known ? "keep" : null));
@@ -301,8 +301,10 @@ export function buildReview(
     const allKnown = d.labels.length > 0 && d.labels.every(known);
     const clash = d.labels.filter((l) => !known(l) && taken.has(labelKey(l)));
     if (clash.length) {
-      why.push(`Another label already has the id ${clash.length === 1 ? "this one" : listed(clash)} would get, `
-        + "so it would be saved with -2. Two comics can't share a label's id (D-15): rename one.");
+      // Two comics can't share a label's id (D-15).
+      why.push(clash.length === 1
+        ? "Another label already uses this ID, so this one would be saved with -2. Rename one of them."
+        : `Other labels already use the IDs ${listed(clash)} would get, so they would be saved with -2. Rename them.`);
     }
     // A line a search staged is Metron's word, even while it waits for a choice (a new series).
     const vouched = metron.has(labelKey(line.normalized))

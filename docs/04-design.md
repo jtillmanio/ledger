@@ -892,6 +892,25 @@ each waits for the owner:
   which is never a column on `runs` (data model 2.1; roadmap 3.6b, 3.6c);
 - where *Show covers* is kept (roadmap 4.3).
 
+### 11.10 Voice
+
+**Every string reads like a standard application: professional, direct,
+neither casual nor fluffy** (owner, 2026-11-24; roadmap 6.27). The copy pass
+(`docs/review/copy-pass.md`, TASK-164 to TASK-166) rewrote every built screen
+to these six rules, and a new screen's copy follows them. Each example is a
+string the pass changed.
+
+1. **State the result**, not how Ledger produces it. "The search carries over as the title." → "Your search is used as the title."
+2. **Cut asides and filler** that add nothing to the fact. "Nothing's on the go, and that's fine." → "No books in progress."
+3. **State a failure and stop**, with no *Nothing was written* or *Nothing changed* after it. "Couldn't add it. Nothing was written." → "Couldn't add it."
+4. **Use common terms**, not internal ones such as *staged*, *cached*, *capacity* or *label grammar*. "Nothing staged yet. Search, then tap … on the issues you want." → "No issues selected. Search, then tap … on the issues you want."
+5. **Keep the data model's terms** as they are: Someday, On deck, Unlisted, Parked, Reading, Tracking and *stretch year*. "Someday leaves the plan. The book stays on your to-read list." → "Someday removes it from the plan but keeps it on your to-read list."
+6. **Write like a standard application**, neutral and direct, with no casual phrasing and no colon or semicolon joining two thoughts. "Metron is busy. Search again when you're ready." → "Metron is busy. Try again later."
+
+A `…` in an example stands for a value or a control the screen fills in. The
+words a screen shows belong in `design/mockups.html` too, where it draws them
+(D-40: the feel pass's own copy wins where it draws the screen).
+
 ## 12. The dashboards
 
 `design/mockups.html` is authoritative for layout; this is the scope behind it.

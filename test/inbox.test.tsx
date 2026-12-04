@@ -141,7 +141,7 @@ describe("/inbox (AC-1, AC-3, AC-5)", () => {
   it("empty: a --raise slate with one primary action, which focuses the field", async () => {
     await renderInbox();
     const slate = container.querySelector<HTMLElement>(".slate")!;
-    expect(slate.textContent).toContain("Nothing waiting.");
+    expect(slate.querySelector("p")!.textContent).toBe("Your inbox is empty. Note a run or book above to review later.");
     const actions = slate.querySelectorAll("button, a");
     expect(actions).toHaveLength(1);
     expect(actions[0].className).toBe("btn");

@@ -80,7 +80,7 @@ export default async function ComicsStatus({ searchParams }: { searchParams: Pro
 
         {tab === "next" && (queue.length + readyTotal === 0 ? (
           <EmptySlate title="Nothing queued." href="/comics/runs" label="Browse all runs">
-            The queue is yours; nothing is added for you.
+            Only runs you add to the queue appear here.
           </EmptySlate>
         ) : (
           <>
@@ -91,7 +91,6 @@ export default async function ComicsStatus({ searchParams }: { searchParams: Pro
               {queue.length === 0 ? (
                 <div className="empty">
                   Nothing queued. <a href="#ready">{pick}</a>.
-                  {" "}Nothing is added for you.
                 </div>
               ) : (
                 <QueueList rows={queue} />

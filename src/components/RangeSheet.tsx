@@ -123,7 +123,7 @@ export function RangeForm({ rows, adopt, onConfirm }: {
           </>
         )}
         {mode === "none" && (
-          <p className="frow k">They count as read and stay out of pace.</p>
+          <p className="frow k">These count as read but not toward your pace.</p>
         )}
         {mode === "original" && (
           <p className="frow k">Each keeps the date of its earliest read in another run.</p>

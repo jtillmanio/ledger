@@ -8,7 +8,7 @@ export default function IssueSheetError({ reset }: { error: Error; reset: () => 
     <div className="detail">
       <SheetHeading className="detail-title">Issue</SheetHeading>
       <p className="detail-error" role="alert">
-        <span aria-hidden="true">×</span> Couldn&apos;t load this issue. Nothing was changed.
+        <span aria-hidden="true">×</span> Couldn&apos;t load this issue.
       </p>
       <button type="button" className="btn sec" onClick={reset}>Try again</button>
     </div>

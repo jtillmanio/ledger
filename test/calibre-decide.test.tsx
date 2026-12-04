@@ -244,7 +244,7 @@ describe("the page seeds each waiting entry from the decision (AC-1, AC-4)", () 
     expect(html).toContain("A second Calibre book for");
     expect(html).not.toMatch(/<button/);
     // The newest run has nothing to decide, so it doesn't invite a merge.
-    expect(html).toContain("mended in Calibre");
-    expect(html).not.toContain("Merge or keep separate");
+    expect(html).toContain("Two Calibre books match one Ledger book. Remove or rename the duplicate in Calibre.");
+    expect(html).not.toContain("Choose Merge or Keep separate.");
   });
 });

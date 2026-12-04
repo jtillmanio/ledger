@@ -67,7 +67,7 @@ test("typing thor 337-340 and pausing lists the catalog's row with its run count
   await page.goto(`/comics/${E2E_RUN_ID}/add`);
   await hydrated(box(page));
   await expect(box(page)).toHaveAttribute("type", "search");
-  await expect(page.getByText("Your catalog first, then Metron. Searches as you type.")).toBeVisible();
+  await expect(page.getByText("Searches your catalog, then Metron.", { exact: true })).toBeVisible();
   const requests: string[] = [];
   page.on("request", (r) => {
     if (new URL(r.url()).pathname === "/api/metron/search") requests.push(JSON.parse(r.postData() ?? "{}").q);

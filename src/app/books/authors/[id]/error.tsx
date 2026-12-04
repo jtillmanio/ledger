@@ -15,7 +15,7 @@ export default function AuthorError({ reset }: { error: Error; reset: () => void
       </div>
       <div className="sp-main">
         <p className="plan-error" role="alert">
-          <span aria-hidden="true">×</span> Couldn&apos;t load this author. Nothing was changed.
+          <span aria-hidden="true">×</span> Couldn&apos;t load this author.
         </p>
         <button type="button" className="btn sec" onClick={reset}>Try again</button>
       </div>

@@ -6,7 +6,7 @@ export default function BookPageError({ reset }: { error: Error; reset: () => vo
     <main className="book-page">
       <h1>Book</h1>
       <p className="detail-error" role="alert">
-        <span aria-hidden="true">×</span> Couldn&apos;t load this book. Nothing was changed.
+        <span aria-hidden="true">×</span> Couldn&apos;t load this book.
       </p>
       <button type="button" className="btn sec" onClick={reset}>Try again</button>
     </main>

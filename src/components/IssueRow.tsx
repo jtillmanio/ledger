@@ -255,7 +255,7 @@ export default function RunSpine({
       await navigator.clipboard.writeText(text);
       notify(done);
     } catch {
-      notify("Couldn't copy. The browser didn't allow it.");
+      notify("Couldn't copy to the clipboard.");
     }
   }
 
