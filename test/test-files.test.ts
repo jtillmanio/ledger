@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { spawnSync } from "node:child_process";
-import { DEFAULT_E2E_PROJECT, e2eArgsProblem, normalize, planTestRun, splitArgs } from "../scripts/lib/test-files.mjs";
+import { DEFAULT_E2E_PROJECTS, e2eArgsProblem, normalize, planTestRun, splitArgs } from "../scripts/lib/test-files.mjs";
 
 // scripts/test-files.mjs is the kit's testAudit.run: the test-auditor hands it a
 // task's changed test files, of any runner, and needs each one run against the
@@ -66,7 +66,7 @@ describe("planTestRun: each file goes to its own runner", () => {
       "npx vitest run test/queries.test.ts",
       "npm run test:views",
       "py -m unittest discover -s etl -p test_extract.py",
-      "node scripts/e2e.mjs test/e2e/spine.spec.ts --project=w390-light",
+      "node scripts/e2e.mjs test/e2e/spine.spec.ts --project=w390-light --project=w360-light",
     ]);
   });
 
@@ -87,20 +87,21 @@ describe("planTestRun: each file goes to its own runner", () => {
 });
 
 // The test-auditor and the cheap check before the first chain ask "does this
-// test fail" and "does it pass now": one project answers both. The six core
-// projects are the full chain's and CI's.
-describe("planTestRun: specs run in one project, and Playwright arguments follow them", () => {
-  it("runs specs in w390-light when nothing names a project", () => {
-    expect(DEFAULT_E2E_PROJECT).toBe("w390-light");
+// test fail" and "does it pass now": w390-light (behaviour and the run-once
+// tests) and w360-light (the floor and the feel pass, 0.17) answer both, each
+// test in one of them. The core projects are the full chain's and CI's.
+describe("planTestRun: specs run in w390-light and w360-light, and Playwright arguments follow them", () => {
+  it("runs specs in w390-light and w360-light when nothing names a project (0.17)", () => {
+    expect(DEFAULT_E2E_PROJECTS).toEqual(["w390-light", "w360-light"]);
     expect(planTestRun(["test/e2e/a.spec.ts", "test/e2e/b.spec.ts"]).commands).toEqual([
       "npm run test:db:reset",
-      "node scripts/e2e.mjs test/e2e/a.spec.ts test/e2e/b.spec.ts --project=w390-light",
+      "node scripts/e2e.mjs test/e2e/a.spec.ts test/e2e/b.spec.ts --project=w390-light --project=w360-light",
     ]);
   });
 
-  it("passes arguments on after the specs, quoting one with a space, and keeps the default project", () => {
+  it("passes arguments on after the specs, quoting one with a space, and keeps the default projects", () => {
     expect(planTestRun(["test/e2e/status.spec.ts"], ["-g", "Plan a book…"]).commands[1]).toBe(
-      'node scripts/e2e.mjs test/e2e/status.spec.ts --project=w390-light -g "Plan a book…"',
+      'node scripts/e2e.mjs test/e2e/status.spec.ts --project=w390-light --project=w360-light -g "Plan a book…"',
     );
   });
 
@@ -115,7 +116,7 @@ describe("planTestRun: specs run in one project, and Playwright arguments follow
 
   it("quotes what a shell would read as its own: parentheses, a pipe, an ampersand", () => {
     expect(planTestRun(["test/e2e/a.spec.ts"], ["-g", "AC-1|AC-5", "--grep-invert=a&b"]).commands[1]).toBe(
-      'node scripts/e2e.mjs test/e2e/a.spec.ts --project=w390-light -g "AC-1|AC-5" "--grep-invert=a&b"',
+      'node scripts/e2e.mjs test/e2e/a.spec.ts --project=w390-light --project=w360-light -g "AC-1|AC-5" "--grep-invert=a&b"',
     );
   });
 

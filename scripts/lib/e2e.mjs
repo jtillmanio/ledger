@@ -45,9 +45,16 @@ export const E2E_PROJECTS = [
   { name: "w390-touch", use: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } },
 ];
 
-// The core scope: a phone in both themes, the tablet, the desktop, reduced
-// motion and touch. What a local run (and /verify) checks; CI's full run is the gate.
-export const E2E_CORE = ["w390-light", "w390-dark", "w768-light", "w1280-light", "w390-reduced-motion", "w390-touch"];
+// The core scope: the phone's floor (360), a phone in both themes, the tablet,
+// the desktop, reduced motion and touch. What a local run checks; CI's full
+// run is the gate. w360-light is here because the floor runs at no 390 project
+// (0.17): without it a core run would check the floor at no phone width.
+export const E2E_CORE = ["w360-light", "w390-light", "w390-dark", "w768-light", "w1280-light", "w390-reduced-motion", "w390-touch"];
+
+// Where the critical set runs (0.15): the core projects a `@critical` test can
+// run in. Not w360-light, which runs only `@floor` and `@feel` tests, and a
+// critical test carries neither.
+export const E2E_CRITICAL = ["w390-light", "w390-dark", "w768-light", "w1280-light", "w390-reduced-motion", "w390-touch"];
 
 // Each test runs where what it checks can change (D-161, amending D-143). A
 // project varies one thing: the width, the theme, the motion or the pointer.
@@ -61,15 +68,16 @@ export const E2E_BEHAVIOUR = ["w390-light", "w768-light", "w1280-light", "w390-r
 
 // `@floor`: the test checks how the screen fits or looks (the UX floor: axe,
 // contrast, sizes and positions, sideways scroll, markup a layout could change).
-// It runs at every layout, light: 360 (the tightest phone), 390, 768, 1024 (a
-// layout of its own, D-33) and 1280. It needs no dark project: `contrastFailures`
+// It runs once per layout, light (D-33's breakpoints, 0.17): 360 for the phone
+// (the tightest; 390 and 412 are the same layout, so they add nothing), 768,
+// 1024 (the icon rail) and 1280 (the sidebar). It needs no dark project: `contrastFailures`
 // and `screenshot` check the page in both themes, switching the colour scheme in
 // place. Not with reduced motion or touch (D-167): reduced motion changes motion
 // and no layout or colour, and both share w390-light's viewport. A floor or feel
 // test that reads the project's own motion setting or pointer says so with
 // `@motion` or `@touch`.
 export const FLOOR_TAG = "@floor";
-export const E2E_FLOOR = ["w360-light", "w390-light", "w768-light", "w1024-light", "w1280-light"];
+export const E2E_FLOOR = ["w360-light", "w768-light", "w1024-light", "w1280-light"];
 
 // `@motion`: the test also runs at w390-reduced-motion, where an untagged one
 // does already. For a `@floor` or `@feel` test whose assertions read the
@@ -83,9 +91,9 @@ export const TOUCH_TAG = "@touch";
 export const TOUCH_PROJECT = "w390-touch";
 
 // `@feel`: a feel-pass surface screenshotted in its states, which design §10
-// asks for at every width, 412 too (D-40): `@floor`'s projects and w412-light.
+// asks for at the widths it names, 412 too (D-40): `@floor`'s projects and w412-light.
 export const FEEL_TAG = "@feel";
-export const E2E_FEEL = ["w360-light", "w390-light", "w412-light", "w768-light", "w1024-light", "w1280-light"];
+export const E2E_FEEL = ["w360-light", "w412-light", "w768-light", "w1024-light", "w1280-light"];
 
 // Every spec belongs to one area (roadmap 0.15, task 0.15): the part of the
 // app it checks. A medium's area is its own screens; `shared` is the shell,
@@ -116,11 +124,11 @@ export function areaProblems(specs) {
   });
 }
 
-// `@critical`: the small set that runs whatever the areas, at the core
-// projects: sign-in, each medium's dashboard loading, the add flow, a status
-// write and its Undo, the navigation between media, an error state. A
-// critical test carries no `@floor` or `@feel` and any `@at-` tag on it names
-// a core project, so its own tags (D-161) never send it past E2E_CORE.
+// `@critical`: the small set that runs whatever the areas, at E2E_CRITICAL:
+// sign-in, each medium's dashboard loading, the add flow, a status write and
+// its Undo, the navigation between media, an error state. A critical test
+// carries no `@floor` or `@feel` and any `@at-` tag on it names one of those
+// projects, so its own tags (D-161) never send it past E2E_CRITICAL.
 export const CRITICAL_TAG = "@critical";
 
 /** Whether a spec's text tags any test (or describe) `@critical`. */
@@ -164,9 +172,9 @@ const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /**
  * What one project runs under an area plan: `files`, its spec files, and for
- * a core project with critical-only files a `grepInvert` that drops every test
- * of those files but the `@critical` ones. Every project runs the selected
- * files; only a core project adds the critical ones. null for no plan: the
+ * a critical project (E2E_CRITICAL) with critical-only files a `grepInvert`
+ * that drops every test of those files but the `@critical` ones. Every project
+ * runs the selected files; only a critical project adds the critical ones. null for no plan: the
  * project runs every spec file, as before 0.15.
  *
  * The grepInvert reads Playwright's grep title, `<project> <file> <describe…>
@@ -176,7 +184,7 @@ const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
  */
 export function areaFilter(project, plan) {
   if (plan === null) return null;
-  if (!E2E_CORE.includes(project) || plan.critical.length === 0) return { files: plan.selected };
+  if (!E2E_CRITICAL.includes(project) || plan.critical.length === 0) return { files: plan.selected };
   return {
     files: [...plan.selected, ...plan.critical].sort(),
     grepInvert: new RegExp(`^(?!.*${CRITICAL_TAG}(?![\\w-]))\\S+ (?:[^ ]*[\\\\/])?(?:${plan.critical.map(escapeRegExp).join("|")}) `),

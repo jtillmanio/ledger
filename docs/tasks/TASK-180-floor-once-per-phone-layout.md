@@ -1,14 +1,14 @@
 ---
 id: TASK-180
 title: 0.17 The floor runs once per phone layout
-status: Ready
+status: In progress
 depends_on: []
 size: S
 model: opus
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: d80913b1
 ---
 
 # TASK-180 — 0.17 The floor runs once per phone layout
@@ -66,6 +66,19 @@ minutes a shard at ten and the job passes without the `e2e-growth` label.
 ## Follow-ups
 
 ## Plan
+
+_Approved by the owner's go-ahead in session, 2026-12-04 ("just start implementation"), at d80913b1._
+
+1. **Tests first** (`test/e2e-guard.test.ts`): pin `E2E_FLOOR` (360, 768, 1024, 1280), `E2E_FEEL` (+412), `E2E_CORE` (+w360-light, first), and the `runsIn` results for `@floor`, `@feel`, `@motion`, `@touch` and untagged at both scopes (AC-2, AC-3); a new guard that fails on a spec comparing `project.name` with `"w390-light"` (AC-4). Confirm they fail.
+2. **`scripts/lib/e2e.mjs`**: the three lists and their comments. **`E2E_CRITICAL`**, a new list equal to today's `E2E_CORE`: `areaFilter` adds the critical files only there, so w360-light (core, but where no critical test can run: they carry no `@floor`/`@feel`) plans none. `scripts/lib/e2e.d.mts` declares it. The critical-set tests in `test/e2e-guard.test.ts` and `test/ci-scope.test.ts` read `E2E_CRITICAL`.
+3. **The local one-project run** (`scripts/lib/test-files.mjs`, `.d.mts`, `test/test-files.test.ts`): `DEFAULT_E2E_PROJECT` becomes `DEFAULT_E2E_PROJECTS`, w390-light and w360-light. Without it a changed floor spec run locally runs none of its floor tests; the two projects now run disjoint tests, so nothing runs twice. (Not in *Files likely touched*: found in planning.)
+4. **Specs**: drop the w390-light branch in `add-books-owned.spec.ts` and `paste-books.spec.ts`.
+5. **Docs**: D-208 in `docs/review/decisions.md` and *Amended by* notes on D-161 and D-167; `docs/COMMANDS.md`, `docs/GIT-PR.md`, the comments in `test/e2e/helpers.ts` and `playwright.config.ts`; `.claude/project/test-auditor.md`, `implement-task.md` and `.claude/skills/verify/SKILL.md` (the local default is now two projects).
+6. **Verify**: `verify.full`; the two changed specs locally in w360-light and w390-light.
+7. **After the PR's full CI run**: `npm run e2e:plan -- <e2e-times.json>` refreshes `test/e2e/shard-times.json`; the `e2e-budget` summary is AC-1's evidence.
+
+**Size:** S in substance, about 15 files, most a pinned list or a line of docs naming the widths; one layer (the test harness). Kept whole: splitting the docs from the lists would leave them wrong in between.
+**Risk:** the critical-set budget test sums the critical files' core time from `shard-times.json`; it reads `E2E_CRITICAL`, so w360-light's floor time doesn't count against it.
 
 ## Review log
 

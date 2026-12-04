@@ -18,7 +18,7 @@ import {
   ranEveryProject,
   routeArea,
 } from "../scripts/lib/ci-scope.mjs";
-import { AREAS, E2E_CORE, areaFilter, areaPlan, e2eProjects, specArea } from "../scripts/lib/e2e.mjs";
+import { AREAS, E2E_CRITICAL, areaFilter, areaPlan, e2eProjects, specArea } from "../scripts/lib/e2e.mjs";
 import { checkScript, ci, ciJob, ciJobs } from "./ci-yml";
 
 // The real spec files, as the scope job reads them.
@@ -422,7 +422,7 @@ describe("a medium-only PR's plan, on the real spec files", () => {
     for (const p of e2eProjects("full")) {
       const f = areaFilter(p.name, plan)!;
       const others = f.files.filter((file) => !comicsSpecs.includes(file));
-      if (E2E_CORE.includes(p.name)) {
+      if (E2E_CRITICAL.includes(p.name)) {
         // The critical set's files, cut to their @critical tests: a books file's critical tests are no books spec (D-173).
         expect(others, p.name).toEqual(plan.critical);
         expect(f.grepInvert, p.name).toBeInstanceOf(RegExp);
@@ -434,11 +434,11 @@ describe("a medium-only PR's plan, on the real spec files", () => {
     }
   });
 
-  it("the critical set runs at every core project, whichever medium a PR selects", () => {
+  it("the critical set runs at every critical project, whichever medium a PR selects", () => {
     expect(critical.length).toBeGreaterThan(0);
     for (const medium of ["books", "comics", "watch"]) {
       const plan = areaPlan(SPECS, prAreas([medium === "books" ? "src/app/books/page.tsx" : `src/app/${medium}/page.tsx`], SPECS).areas)!;
-      for (const core of E2E_CORE) {
+      for (const core of E2E_CRITICAL) {
         const files = areaFilter(core, plan)!.files;
         for (const c of critical) expect(files, `${medium} ${core} ${c}`).toContain(c);
       }

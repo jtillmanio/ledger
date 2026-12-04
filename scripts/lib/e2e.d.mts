@@ -19,6 +19,7 @@ export type E2eProject = {
 };
 export const E2E_PROJECTS: E2eProject[];
 export const E2E_CORE: string[];
+export const E2E_CRITICAL: string[];
 export const E2E_BEHAVIOUR: string[];
 export const FLOOR_TAG: "@floor";
 export const E2E_FLOOR: string[];

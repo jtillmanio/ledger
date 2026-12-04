@@ -18,8 +18,9 @@ import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
 // Where each test runs (scripts/lib/e2e.mjs, D-161). Untagged: what a screen
-// does, in five projects. FLOOR: how it fits or looks, at every layout. FEEL: a
-// feel-pass surface's state screenshots, at every width (design §10).
+// does, in five projects. FLOOR: how it fits or looks, once per layout (360,
+// 768, 1024, 1280; 0.17). FEEL: a feel-pass surface's state screenshots, there
+// and at 412 (design §10).
 export const FLOOR = { tag: "@floor" };
 export const FEEL = { tag: "@feel" };
 // The same, for a test whose assertions read the project's own prefers-reduced-motion:

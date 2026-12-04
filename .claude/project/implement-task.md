@@ -6,10 +6,11 @@
   every project on ten shards (balanced by recorded time, D-167), in about 8 minutes.
   - Before the first run, check cheaply: run the test files the task added or
     changed (`node scripts/test-files.mjs <files>`; vitest, SQL and Python as
-    they are, browser specs in one project, `w390-light`; add
+    they are, browser specs in `w390-light` and `w360-light`, where each test
+    runs once: behaviour there, `@floor` and `@feel` here, 0.17; add
     `-- -g "<fragment>"` for some tests, `-- --project=<p>` for a test tagged
     `@at-<p>`). A spec that sets its own viewport and theme (the three-width,
-    two-theme screenshot tests) covers the widths in that one project. A task
+    two-theme screenshot tests) covers the widths in its one project. A task
     that changes `test/e2e/helpers.ts` runs `test/e2e/harness.spec.ts` too.
     And grep `test/`, `etl/test_*.py` and `etl/test_views.sql` for every
     table, column, view, function, CLI flag, command line and file name the

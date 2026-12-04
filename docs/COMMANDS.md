@@ -18,7 +18,7 @@ npm run test:no-e2e         # test:tokens + check:migrations + test:db:reset + v
 npm run verify:docs         # a docs-only branch's check instead of verify.full (D-145): the tests that name a changed
                             # file, and the task-file parse; exits 2 when the branch changes anything but docs/.claude/root .md
 node scripts/test-files.mjs <files> [-- <playwright args>]
-                            # the given test files, any runner; specs in one project (w390-light) unless the args
+                            # the given test files, any runner; specs in w390-light and w360-light (each test runs in one) unless the args
                             # name a --project. /verify runs the specs a branch touched this way; the test-auditor too
 npm run drift               # before merging a PR that is behind main: "merge as-is" (exit 0) or "update first"
                             # (exit 1) with why: a conflict, a file both changed, a migration on each side, a
@@ -154,7 +154,7 @@ npm run load:comics         # etl/load-comics.ps1 (twin: npm run load:comics:bas
 npm run test:views          # etl/test_views.sql against TEST_DATABASE_URL; rolls back
 npm run test:etl            # py -m unittest over etl/test_*.py, no network
 npm run test:e2e            # the browser suite (task 0.11): Playwright + axe in Chromium, the core projects (D-80:
-                            # w390 light and dark, w768, w1280, reduced motion, touch), against `next dev` on
+                            # w360 light, w390 light and dark, w768, w1280, reduced motion, touch), against `next dev` on
                             # TEST_DATABASE_URL (port 3199, or a worktree's E2E_PORT; passcode `e2e-passcode`); refuses without it. Stop
                             # `npm run dev` first (both use .next; a dev run deletes .next/dev before it starts). Once per machine, and after a Playwright bump:
                             # `npx playwright install chromium`. Screenshots: test-results/screens/ (ignored). Pass
@@ -162,8 +162,8 @@ npm run test:e2e            # the browser suite (task 0.11): Playwright + axe in
                             # tagged `{ tag: "@at-<project>" }`, never skipped on testInfo.project.name. Otherwise a test is
                             # tagged for what it checks (D-161): untagged is behaviour (a write, a request, the URL, focus,
                             # copy) at w390, w768, w1280, reduced motion and touch, light; FLOOR (helpers.ts: axe, contrast,
-                            # colours, sizes, scroll, per-layout markup) adds 360 and 1024 and runs with neither reduced motion nor
-                            # touch; FEEL (a feel-pass surface's §10 screenshots) adds 412 too. A FLOOR or FEEL test whose
+                            # colours, sizes, scroll, per-layout markup) runs once per layout, light: 360 (not 390, the same layout,
+                            # 0.17), 768, 1024 and 1280, with neither reduced motion nor touch; FEEL (a feel-pass surface's §10 screenshots) adds 412 too. A FLOOR or FEEL test whose
                             # assertions read the project's own prefers-reduced-motion uses FLOOR_MOTION or FEEL_MOTION
                             # (`@motion`: also reduced motion), and one that needs the coarse pointer adds `@touch` (D-167). No dark project runs them: contrast, axe's color-contrast
                             # and screenshot check the other theme in place. CI's e2e-budget job fails a PR that adds over
