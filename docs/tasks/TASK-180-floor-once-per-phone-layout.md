@@ -1,7 +1,7 @@
 ---
 id: TASK-180
 title: 0.17 The floor runs once per phone layout
-status: In progress
+status: Review
 depends_on: []
 size: S
 model: opus
@@ -29,7 +29,7 @@ planned_at_commit: d80913b1
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim): `test/e2e-guard.test.ts` pins `E2E_FLOOR` as w360, w768, w1024 and
+- [x] AC-1 (roadmap **Check:**, verbatim): `test/e2e-guard.test.ts` pins `E2E_FLOOR` as w360, w768, w1024 and
 w1280 light, `E2E_FEEL` as those and w412-light, and `E2E_CORE` with
 w360-light; a `@floor` or `@feel` test runs at no w390 project unless it says
 `@motion`, `@touch` or `@at-`. No spec branches on
@@ -38,9 +38,9 @@ PR's full CI run, the `e2e-budget` summary shows the suite at most 6.0
 minutes a shard at ten and the job passes without the `e2e-growth` label.
 `test/e2e/shard-times.json` is refreshed from that run. Decision row recorded
 (next free D-n), amending D-161 and D-167.
-- [ ] AC-2: Given a test titled `x @floor`, `e2eProjects("full")` runs it in exactly w360-light, w768-light, w1024-light and w1280-light; `x @feel` adds w412-light; `x @floor @motion` adds w390-reduced-motion and `x @floor @touch` adds w390-touch; an untagged test still runs in w390-light, w768-light, w1280-light, w390-reduced-motion and w390-touch (pinned in `test/e2e-guard.test.ts`).
-- [ ] AC-3: Given the core scope, `e2eProjects("core")` includes w360-light, and a `@floor` test runs there and at w768-light and w1280-light; an untagged or `@critical` test runs at no w360 project.
-- [ ] AC-4: A guard test fails on a spec in `test/e2e/` that compares `project.name` with `"w390-light"`, so a floor branch that can never run can't come back; add-books-owned and paste-books pass it.
+- [x] AC-2: Given a test titled `x @floor`, `e2eProjects("full")` runs it in exactly w360-light, w768-light, w1024-light and w1280-light; `x @feel` adds w412-light; `x @floor @motion` adds w390-reduced-motion and `x @floor @touch` adds w390-touch; an untagged test still runs in w390-light, w768-light, w1280-light, w390-reduced-motion and w390-touch (pinned in `test/e2e-guard.test.ts`).
+- [x] AC-3: Given the core scope, `e2eProjects("core")` includes w360-light, and a `@floor` test runs there and at w768-light and w1280-light; an untagged or `@critical` test runs at no w360 project.
+- [x] AC-4: A guard test fails on a spec in `test/e2e/` that compares `project.name` with `"w390-light"`, so a floor branch that can never run can't come back; add-books-owned and paste-books pass it.
 
 ## Out of scope
 
@@ -85,11 +85,13 @@ _Approved by the owner's go-ahead in session, 2026-12-04 ("just start implementa
 
 ## Review log
 
+Verify R1 PASS (3,044 vitest + 429 Python; the two specs in w390-light + w360-light, 16 passed) | Audit R1 PASS | Spec R1 CHANGES (stale one-project wording, D-209 pointer, design §10's 390) → fixed | CI R1 not started (PR conflicted with main after #405) → Drift: rebased on 101ee198 (decisions.md: D-207 and D-208 both kept) | Verify R2 PASS (3,063 vitest + 429 Python) | Spec R2 CHANGES (test-auditor.md rerun note; a follow-up's form) → fixed | CI R2 PASS (run 47378120054, every area; `e2e-budget` pass without `e2e-growth`: 52.5 min over 2,016 test runs, 5.0 a shard at ten, −5.7 min against main's run 47372493746, 221 test runs gone) | shard-times.json refreshed from run 47378120054 | Roadmap 0.17 ticked; task list 0.17 Done
+
 ## Blocked
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2 (R2 after the drift rebase)
+- Review rounds: 3 (spec; audit 1)
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0 (the review's wording fixes stayed inside plan step 5's files, plus `.claude/rules/git.md` and `.github/pull_request_template.md`, which describe the same local run)

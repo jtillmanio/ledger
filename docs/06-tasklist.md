@@ -357,7 +357,7 @@ with the task that first reads it.
 | ✅ | 0.14f → TASK-150 | The books screens that wait a second are timed and explained | S | _Owner intake, 2026-11-24; Phase 0's, listed here beside 0.14e; not a cutover gate; Check proposed_ | 0.14c |
 | ✅ | 0.15 → TASK-134, TASK-135, TASK-136 | The browser suite runs by area, with a critical set always | L | _Owner, 2026-11-20 (PR #308; amends D-80, D-141, D-161); Phase 0's, listed here beside 0.13; not a cutover gate_ | — |
 |  | 0.16 | An area run takes the shards its plan needs | S | _From TASK-136 (PR #329; D-174); Phase 0's, listed here beside 0.15; not a cutover gate; Check proposed_ | 0.15 |
-|  | 0.17 → TASK-180 | The floor runs once per phone layout | S | _Owner, 2026-12-04 (amends D-161, D-167); Phase 0's, listed here beside 0.16; not a cutover gate; Check proposed_ | 0.15 |
+| ✅ | 0.17 → TASK-180 | The floor runs once per phone layout | S | _Owner, 2026-12-04 (amends D-161, D-167); Phase 0's, listed here beside 0.16; not a cutover gate; Check proposed_ | 0.15 |
 |  | 0.17b → TASK-181 | The heaviest floor tests stop repeating their flows | M | _From 0.17 (owner, 2026-12-04); Phase 0's, listed here beside 0.17; not a cutover gate; Check proposed_ | 0.17 |
 | ✅ | 1.31 → TASK-115 | Settle the Owner checklist before the books cutover | S | _Owner, 2026-11-14 (from TASK-084, PR #255); Check proposed_ | — |
 | ✅ | 1.26 → TASK-061 | Cut the books over from the Sheets | M | _The books cutover since 2026-11-08 (D-128)_ | 1.25, 1.14c, 1.17b, 1.29, 1.31, and every open entry 1.25 names for `Books.xlsx`, with 4.4 and 5.17 (D-132, D-133) and what D-139 and D-172 pulled ahead |

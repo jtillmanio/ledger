@@ -508,7 +508,7 @@ ten `e2e` shards, and the `e2e-budget` job passes.
 
 ---
 
-### ☐ 0.17 The floor runs once per phone layout · S
+### ☑ 0.17 The floor runs once per phone layout · S
 Owner, 2026-12-04 (**amends D-161 and D-167**). `main` alone is over D-161's
 ceiling: 61.6 minutes over 2,230 test runs, 6.2 a shard at ten (run
 47285526687), so every PR fails `e2e-budget` and needs the `e2e-growth` label
