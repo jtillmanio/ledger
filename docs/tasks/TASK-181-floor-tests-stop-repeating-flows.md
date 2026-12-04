@@ -1,7 +1,7 @@
 ---
 id: TASK-181
 title: 0.17b The heaviest floor tests stop repeating their flows
-status: In progress
+status: Review
 depends_on: [TASK-180]
 size: M
 model: opus
@@ -33,8 +33,8 @@ least 2.0 minutes under `main`'s, with no test dropped: every split test's
 assertions are in its floor half or its flow half, and the PR lists each split
 with its time before and after. `test/e2e/shard-times.json` is refreshed from
 that run.
-- [ ] AC-2: Each split's flow half (keys, a write, its Undo) is tagged `@at-w390-light` and its floor half reaches the same state without the flow (a seed, a URL or one click) and keeps every axe, contrast, size and screenshot check the original made, at the original's projects.
-- [ ] AC-3: Every split test file still passes in w390-light locally (`node scripts/test-files.mjs <spec>`), and the PR's full CI run passes at every project.
+- [x] AC-2: Each split's flow half (keys, a write, its Undo) is tagged `@at-w390-light` and its floor half reaches the same state without the flow (a seed, a URL or one click) and keeps every axe, contrast, size and screenshot check the original made, at the original's projects.
+- [x] AC-3: Every split test file still passes in w390-light locally (`node scripts/test-files.mjs <spec>`), and the PR's full CI run passes at every project.
 
 ## Out of scope
 
@@ -55,9 +55,10 @@ that run.
 
 ## Follow-ups
 
-- On the phone the toast covers the Library row menu's items after an owned toggle, against D-144 (below 1024px an open sheet makes room for the toast). Confirmed in Phase 2: a w390-light trace shows `.toast` in the `data-over-sheet` region intercepting both menu-item clicks, each of which waits about 8 s for the toast to expire → docs/05-roadmap.md § Phase 6 — Polish, in any order (new item) (approved at plan)
-- `covers.spec.ts` › *no cover box is a gradient…* hits `settled`'s 3 s cap 8 times (37 s over its projects) with no toast up: a trim for a later suite-time item → docs/05-roadmap.md § Phase 0 — Foundation (new item after 0.17b) (approved at plan)
-- Candidate decision: `settled` doesn't wait for the toast's countdown bar, a 2 px bar with no text → docs/review/decisions.md § D-209 (proposed; written once the owner approves at close-out)
+- On the phone the toast covers the Library row menu's items after an owned toggle, against D-144 (below 1024px an open sheet makes room for the toast). Confirmed in Phase 2: a w390-light trace shows `.toast` in the `data-over-sheet` region intercepting both menu-item clicks, each of which waits about 8 s for the toast to expire → docs/05-roadmap.md § 6.41 (approved at plan; numbered after #408's 6.39 and 6.40; listed in docs/06-tasklist.md M21 and under F-45)
+- `covers.spec.ts` › *no cover box is a gradient…* looked like 37 s of 3 s waits → not tracked: a misreading. Its 16 `tokenColour` evaluations run at once under `Promise.all`, so their step times overlap; the whole test is 7.8 s over its four projects on PR #409's run.
+- Candidate decision: `settled` doesn't wait for the toast's countdown bar, a 2 px bar with no text → docs/review/decisions.md § D-209 (approved at close-out)
+- AC-1 can miss on runner noise alone: the Check compares one PR run's whole suite with one `main` run, and PR #409's first run had every untouched test 5.5% slower (+147 s), against −176 s on the tests this PR changed → not tracked: the owner judges AC-1 on the close-out run and decides there whether to accept on the per-test numbers.
 
 ## Plan
 
@@ -79,11 +80,17 @@ Approved 2026-12-04 (owner: "approve both", A + B). Re-priced from `main`'s run 
 
 ## Review log
 
+- Verify R1 FAIL (every vitest file "failed to find the runner": the chain ran from a lowercase `c:\`, not the change) → R2 PASS (tsc, lint, vitest 147 files, Python 429) | touched specs (w390-light, w360-light) PASS 17/17
+- Spec R1 CHANGES (the plan's three follow-ups had no destinations) → R2 CHANGES (the decision bullet named no D-n) → fixed, D-209 reserved; the close-out follow-ups check reviews it again
+- Audit R1 PASS (the harness test fails on `e35ba11f`'s helper at 3,048 ms; the split keeps every assertion)
+- CI R1 (run 47417929425) PASS at every project; `e2e-budget` −0.5 min against `main`'s 47394837280, so AC-1 is not met on this run: the tests this PR changed fell 176 s (326 → 150 s), every other test ran 5.5% slower (+147 s). `shard-times.json` refreshed from it.
+- schema-reviewer and ui-verifier: n/a (test code and docs only)
+
 ## Blocked
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2 (R1 an environment failure)
+- Review rounds: spec 2, audit 1
+- First-pass AC FAILs: 1 (AC-1 on CI R1, by runner noise)
+- Plan revisions after approval: 0

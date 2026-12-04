@@ -6695,6 +6695,19 @@ it is converted.
     output starts at that screen's `<section class="screen" data-id="<id>">`
     and ends at that section's own closing tag; an unknown id exits 1.
 
+- ☐ 6.41 **The undo toast leaves the row menu's items tappable on the phone** · S.
+  Found at 0.17b (TASK-181, PR #409). At 390px, after an owned toggle from a
+  Library row's `⋯`, opening the menu again puts its items under the toast:
+  a w390-light trace shows `.toast` in the `data-over-sheet` region taking
+  the tap on *I own the audiobook* and *I don't own it on paper*, and each
+  waits about 8 s for the toast to expire. D-144 says an open sheet makes
+  room for the toast below 1024px. `library-owned.spec.ts`'s once-only toggle
+  test pays the 16 s.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    in the browser (0.11) at 390px, with touch: with an owned toggle's toast
+    up, the row's `⋯` menu opens and each of its items takes a tap at once
+    (no element over it); at 1280px nothing changes; axe passes.
+
 - ☐ 6.9 **Revisit the theme** — do this near the end, once every screen exists
   and you have lived with it on a phone for a few weeks · M
 
