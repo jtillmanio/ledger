@@ -299,12 +299,7 @@ test("Search with Physical copy chosen meets the UX floor: named toggles of 32px
       expect([bg, color, border], `${name} against ${token}`).not.toContain(danger);
     }
   }
+  // At 360px (w360-light, the floor's phone, 0.17) the seven chips wrap and nothing scrolls sideways.
   await floor(page);
   await screenshot(page, info, "add-owned-search");
-  // The narrowest phone the design names (360px): the seven chips wrap, nothing scrolls sideways.
-  if (info.project.name === "w390-light") {
-    await page.setViewportSize({ width: 360, height: 780 });
-    await expectNoHorizontalScroll(page);
-    await screenshot(page, info, "add-owned-search-360");
-  }
 });

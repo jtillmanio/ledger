@@ -1,6 +1,6 @@
 ---
 name: verify
-description: Full local verification gate for the Ledger — typecheck, lint, every test suite CI runs except the browser suite, plus the browser specs the change touched in one project. Run before pushing any branch.
+description: Full local verification gate for the Ledger — typecheck, lint, every test suite CI runs except the browser suite, plus the browser specs the change touched, each test once (w390-light and w360-light). Run before pushing any branch.
 ---
 
 # Verify
@@ -31,12 +31,12 @@ changed. It exits 2 without running anything when the branch changes anything
 else; then run the chain above. CI's `tests` job still runs whole on the PR.
 
 **The browser suite is CI's (D-141).** Locally, run only the specs the branch
-added or changed, in one project: `node scripts/test-files.mjs <specs>`
-(`w390-light`; `-- -g "<fragment>"` for some tests, `-- --project=<p>` for a
+added or changed, each test once: `node scripts/test-files.mjs <specs>`
+(`w390-light` and `w360-light`, 0.17; `-- -g "<fragment>"` for some tests, `-- --project=<p>` for a
 test tagged `@at-<p>`). A branch that changes a shared e2e helper
 (`test/e2e/helpers.ts`) runs `test/e2e/harness.spec.ts` too, where the
 helpers prove themselves. CI's run on every project (`e2e:full`) is the gate: watch it and
-fix what fails on the branch. `npm run test:all` (the build and the six core
+fix what fails on the branch. `npm run test:all` (the build and the core
 projects) is still there for running by hand; no gate needs it.
 
 **Don't run the same thing twice.** Run the chain as one background shell

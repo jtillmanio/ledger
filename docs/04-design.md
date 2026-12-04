@@ -604,8 +604,8 @@ movement, so the mark's green confirm is still seen (D-40, STYLE_GUIDE §14.3).
 
 **A feel-pass surface is checked more widely** (D-40, the checklist's step 12).
 A dashboard, the mark sequence, an empty or caught-up state, or a completion
-screen is screenshotted in every state it has at 360, 390, 412, 768, 1024 and
-1280px, light and dark, plus once with `prefers-reduced-motion` and once with
+screen is screenshotted in every state it has at 360, 412, 768, 1024 and
+1280px (390 is 360's layout, D-208), light and dark, plus once with `prefers-reduced-motion` and once with
 `prefers-reduced-transparency`; at 1440px its content box stays 1056px wide and
 centred; at 1280px every hover reveal is hidden at rest with a fine pointer and
 shown at rest with touch emulated; an axe pass over it reports no new violations;

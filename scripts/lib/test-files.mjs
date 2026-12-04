@@ -19,13 +19,14 @@ export function normalize(file) {
 const quote = (s) => (/\s/.test(s) ? `"${s}"` : s);
 
 /**
- * The browser project specs run in when the caller names none. Whether a test
- * fails without the change, or passes after a fix, is answered in one project;
- * the six core projects only repeat it, at six times the wait. The full chain
- * (`npm run test:all`) and CI are where every project runs. `w390-light` is
- * also where the suite's run-once tests (`@at-w390-light`) live.
+ * The browser projects specs run in when the caller names none. Whether a test
+ * fails without the change, or passes after a fix, is answered once per test;
+ * the core projects only repeat it. `w390-light` runs the behaviour tests and
+ * the suite's run-once tests (`@at-w390-light`), `w360-light` the `@floor` and
+ * `@feel` ones (0.17), so between them each test runs once. The full chain
+ * (`npm run test:all`) and CI are where every project runs.
  */
-export const DEFAULT_E2E_PROJECT = "w390-light";
+export const DEFAULT_E2E_PROJECTS = ["w390-light", "w360-light"];
 
 /**
  * `<test files> [-- <playwright arguments>]`: the files, then what goes to
@@ -54,7 +55,7 @@ const quoteArg = (s) => (/^[\w./=:@,+-]+$/.test(s) ? s : `"${s}"`);
  * owns. The test database is rebuilt first whenever a vitest, e2e or SQL file
  * is in the list: the auditor runs the tests against the pre-task schema.ts,
  * migrations and views.sql, and the test database still holds the task's.
- * Specs run in DEFAULT_E2E_PROJECT unless `e2eArgs` names a `--project`;
+ * Specs run in DEFAULT_E2E_PROJECTS unless `e2eArgs` names a `--project`;
  * `e2eArgs` go to Playwright after the specs.
  */
 export function planTestRun(files, e2eArgs = []) {
@@ -78,7 +79,7 @@ export function planTestRun(files, e2eArgs = []) {
   for (const p of unittest) commands.push(`py -m unittest discover -s etl -p ${quote(p)}`);
   if (e2e.length) {
     const named = e2eArgs.some((a) => a === "--project" || a.startsWith("--project="));
-    const args = [...(named ? [] : [`--project=${DEFAULT_E2E_PROJECT}`]), ...e2eArgs];
+    const args = [...(named ? [] : DEFAULT_E2E_PROJECTS.map((p) => `--project=${p}`)), ...e2eArgs];
     commands.push(`node scripts/e2e.mjs ${[...e2e.map(quote), ...args.map(quoteArg)].join(" ")}`);
   }
   return { commands, unknown };

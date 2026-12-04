@@ -6,10 +6,11 @@
   every project on ten shards (balanced by recorded time, D-167), in about 8 minutes.
   - Before the first run, check cheaply: run the test files the task added or
     changed (`node scripts/test-files.mjs <files>`; vitest, SQL and Python as
-    they are, browser specs in one project, `w390-light`; add
+    they are, browser specs in `w390-light` and `w360-light`, where each test
+    runs once: behaviour there, `@floor` and `@feel` here, 0.17; add
     `-- -g "<fragment>"` for some tests, `-- --project=<p>` for a test tagged
     `@at-<p>`). A spec that sets its own viewport and theme (the three-width,
-    two-theme screenshot tests) covers the widths in that one project. A task
+    two-theme screenshot tests) covers the widths in its one project. A task
     that changes `test/e2e/helpers.ts` runs `test/e2e/harness.spec.ts` too.
     And grep `test/`, `etl/test_*.py` and `etl/test_views.sql` for every
     table, column, view, function, CLI flag, command line and file name the
@@ -18,8 +19,8 @@
     and fail only in the full suites.
   - Then run `verify.full` until it passes; every later round (after a CI,
     audit or review fix, and the Phase 7 gate when code changed) runs it
-    again, with the touched specs in one project when the fix touched UI or a
-    spec.
+    again, with the touched specs (w390-light and w360-light) when the fix
+    touched UI or a spec.
   - Record each round in the Review log: `Verify R1 PASS | CI R1 FAIL
     (status.spec.ts:82, w768-light) → fixed | Verify R2 PASS | CI R2 PASS`.
 - **Run the chain yourself, in the background; don't delegate it to
@@ -54,7 +55,7 @@
   `scripts/branch-drift.mjs`, `.claude/rules/git.md` § *Merging*).
   - **Exit 0, "merge as-is"**: push the close-out as usual.
   - **Exit 1, "update first"**: `git rebase origin/main`. Then run
-    `verify.full` again (and the touched specs in one project when main's
+    `verify.full` again (and the touched specs, w390-light and w360-light, when main's
     changes or the rebase touched UI or a spec), and push with
     `git push --force-with-lease origin <task-branch>`: never `--force`,
     never a branch that isn't this task's (`workflow.allowForceWithLease`).

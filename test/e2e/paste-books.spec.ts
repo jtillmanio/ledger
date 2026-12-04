@@ -226,14 +226,9 @@ test("a paste to Physical copy marks the book that already has it, and the confi
   // The line it leaves out is a skip, and nothing on the review is red but a failure (UX floor).
   await expect(page.locator(".review .vd")).toHaveCount(3);
   await expect(page.locator(".review .vd.er")).toHaveCount(0);
+  // At 360px (w360-light, the floor's phone, 0.17) nothing scrolls sideways.
   await floor(page);
   await screenshot(page, info, "paste-owned-already");
-  // The narrowest phone the design names (360px).
-  if (info.project.name === "w390-light") {
-    await page.setViewportSize({ width: 360, height: 780 });
-    await expectNoHorizontalScroll(page);
-    await screenshot(page, info, "paste-owned-already-360");
-  }
 });
 
 test("that paste adds 2 books and its toast counts 2; the book that had its copy keeps its one row (task 5.17b, AC-4)", ONCE, async ({ page }) => {

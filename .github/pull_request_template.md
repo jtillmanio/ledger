@@ -24,7 +24,7 @@
 
 | Check | Where | Result |
 |---|---|---|
-| `/verify` (tsc, lint, `test:no-e2e`, and the touched specs in one project; D-141), or `npm run verify:docs` on a docs-only branch (D-145) | local | |
+| `/verify` (tsc, lint, `test:no-e2e`, and the touched specs, each test once; D-141), or `npm run verify:docs` on a docs-only branch (D-145) | local | |
 | The task's **Check:**, as written | local | |
 | test-auditor | local | |
 | spec-reviewer | local | |

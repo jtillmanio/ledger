@@ -77,7 +77,7 @@ milestone._
 |---|---|---|---|
 | F-01 Private sign-in | MVP | 1.11 | M7 |
 | F-02 Both workbooks migrated, rebuildable until cutover | MVP (then Next) | 0.3, 0.4, 0.5, 0.6, 0.7, 1.25, 1.29, 1.26, 1.28, 1.27, 1.31, 1.26b | M1, M9, M13 |
-| F-03 Tested, released by hand, backed up | MVP | 0.1, 0.2, 0.11, 0.12, 0.15, 0.16, 6.20 | M1, M6, M2, M9, M21 |
+| F-03 Tested, released by hand, backed up | MVP | 0.1, 0.2, 0.11, 0.12, 0.15, 0.16, 0.17, 0.17b, 6.20 | M1, M6, M2, M9, M21 |
 | F-04 Fast on a phone | MVP | 0.9, 0.10, 1.8d, 1.30, 0.13, 0.14, 0.14b, 0.14c, 0.14d, 0.14e, 0.14f | M2, M6, M9 |
 | F-05 One shell for three media | MVP (then Later) | 1.8a, 1.8c, 1.8, 1.8e, 1.8b, 6.25 | M6, M21 |
 | F-06 Mark an issue read, in this run | MVP | 0.8a, 0.8b, 1.2 | M2, M3 |
@@ -357,6 +357,8 @@ with the task that first reads it.
 | ✅ | 0.14f → TASK-150 | The books screens that wait a second are timed and explained | S | _Owner intake, 2026-11-24; Phase 0's, listed here beside 0.14e; not a cutover gate; Check proposed_ | 0.14c |
 | ✅ | 0.15 → TASK-134, TASK-135, TASK-136 | The browser suite runs by area, with a critical set always | L | _Owner, 2026-11-20 (PR #308; amends D-80, D-141, D-161); Phase 0's, listed here beside 0.13; not a cutover gate_ | — |
 |  | 0.16 | An area run takes the shards its plan needs | S | _From TASK-136 (PR #329; D-174); Phase 0's, listed here beside 0.15; not a cutover gate; Check proposed_ | 0.15 |
+| ✅ | 0.17 → TASK-180 | The floor runs once per phone layout | S | _Owner, 2026-12-04 (amends D-161, D-167); Phase 0's, listed here beside 0.16; not a cutover gate; Check proposed_ | 0.15 |
+|  | 0.17b → TASK-181 | The heaviest floor tests stop repeating their flows | M | _From 0.17 (owner, 2026-12-04); Phase 0's, listed here beside 0.17; not a cutover gate; Check proposed_ | 0.17 |
 | ✅ | 1.31 → TASK-115 | Settle the Owner checklist before the books cutover | S | _Owner, 2026-11-14 (from TASK-084, PR #255); Check proposed_ | — |
 | ✅ | 1.26 → TASK-061 | Cut the books over from the Sheets | M | _The books cutover since 2026-11-08 (D-128)_ | 1.25, 1.14c, 1.17b, 1.29, 1.31, and every open entry 1.25 names for `Books.xlsx`, with 4.4 and 5.17 (D-132, D-133) and what D-139 and D-172 pulled ahead |
 |  | 1.26b | After the books cutover: the owner items that waited | S | _Owner, 2026-11-30, at 1.31's walk (from TASK-115); after the switch; Check proposed_ | 1.26 |

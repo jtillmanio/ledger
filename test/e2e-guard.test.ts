@@ -6,7 +6,7 @@ import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { checkTestUrl } from "../scripts/lib/testdb.mjs";
 import {
-  AREAS, CRITICAL_TAG, DEV_CACHE, E2E_BEHAVIOUR, E2E_CORE, E2E_FEEL, E2E_FLOOR, E2E_HARDCOVER_TOKEN, E2E_PASSCODE, E2E_PORT, E2E_PROJECTS, FEEL_TAG, FLOOR_TAG, MOTION_TAG, TOUCH_TAG,
+  AREAS, CRITICAL_TAG, DEV_CACHE, E2E_BEHAVIOUR, E2E_CORE, E2E_CRITICAL, E2E_FEEL, E2E_FLOOR, E2E_HARDCOVER_TOKEN, E2E_PASSCODE, E2E_PORT, E2E_PROJECTS, FEEL_TAG, FLOOR_TAG, MOTION_TAG, TOUCH_TAG,
   areaFilter, areaPlan, areaProblems, e2eProjects, parseAreas, planE2e, specArea,
 } from "../scripts/lib/e2e.mjs";
 import { planTestRun } from "../scripts/lib/test-files.mjs";
@@ -127,9 +127,11 @@ describe("areas: every spec has exactly one, read from its own text", () => {
     expect(areaPlan(fixtures, ["books"])).toEqual({ selected: ["b.spec.ts", "c.spec.ts", "d.spec.ts"], critical: [] });
   });
 
-  it("a core project adds the critical files, keeping only their @critical tests; any other project runs the selected files alone", () => {
+  it("a critical project adds the critical files, keeping only their @critical tests; any other project runs the selected files alone", () => {
     const plan = { selected: ["a.spec.ts"], critical: ["b.spec.ts"] };
     expect(areaFilter("w390-light", null)).toBeNull();
+    expect(areaFilter("w412-light", plan)).toEqual({ files: ["a.spec.ts"] });
+    // w360-light is a core project that runs only @floor and @feel tests, so no @critical test can run there (0.17).
     expect(areaFilter("w360-light", plan)).toEqual({ files: ["a.spec.ts"] });
     expect(areaFilter("w390-dark", plan)!.files).toEqual(["a.spec.ts", "b.spec.ts"]);
     const invert = areaFilter("w390-light", plan)!.grepInvert!;
@@ -216,7 +218,7 @@ describe("the planned list: what Playwright schedules, by area (0.15)", () => {
       const others = run.filter((p) => !comics.includes(p.file));
       expect(others.length, scope).toBeGreaterThan(0);
       expect(others.filter((p) => !isCritical(p)).map(pair), scope).toEqual([]);
-      expect(others.filter((p) => !E2E_CORE.includes(p.project)).map(pair), scope).toEqual([]);
+      expect(others.filter((p) => !E2E_CRITICAL.includes(p.project)).map(pair), scope).toEqual([]);
       expect(run.some((p) => areaOf[p.file] === "books"), scope).toBe(true);
     }
   });
@@ -228,9 +230,9 @@ describe("the planned list: what Playwright schedules, by area (0.15)", () => {
     for (const n of [1, 2, 3]) expect(lists[`shard${n}Comics`].length, `shard ${n}`).toBeGreaterThan(0);
   });
 
-  it("a @critical test is planned at the core projects only, at both scopes, with areas or without; with comics, each at the same core projects as with all areas (AC-3)", () => {
+  it("a @critical test is planned at the critical projects only, at both scopes, with areas or without; with comics, each at the same projects as with all areas (AC-3)", () => {
     for (const [k, l] of Object.entries(lists)) {
-      expect(l.filter(isCritical).filter((p) => !E2E_CORE.includes(p.project)).map(pair), k).toEqual([]);
+      expect(l.filter(isCritical).filter((p) => !E2E_CRITICAL.includes(p.project)).map(pair), k).toEqual([]);
     }
     const critical = (l: Planned[]) => l.filter(isCritical).map(pair).sort();
     expect(critical(lists.core).length).toBeGreaterThan(0);
@@ -257,7 +259,7 @@ describe("the planned list: what Playwright schedules, by area (0.15)", () => {
     const times = JSON.parse(readFileSync(join(root, "test", "e2e", "shard-times.json"), "utf8")) as Record<string, number>;
     const files = new Set(critical.map((p) => p.file));
     const ms = Object.entries(times)
-      .filter(([k]) => E2E_CORE.includes(k.split("|")[0]) && files.has(k.split("|")[1]))
+      .filter(([k]) => E2E_CRITICAL.includes(k.split("|")[0]) && files.has(k.split("|")[1]))
       .reduce((sum, [, v]) => sum + v, 0);
     expect(ms).toBeGreaterThan(0);
     expect(ms).toBeLessThanOrEqual(5 * 60_000);
@@ -272,13 +274,15 @@ describe("e2eProjects: which project runs which test", () => {
   const specs = readdirSync(join(root, "test", "e2e")).filter((f) => f.endsWith(".spec.ts"));
   const spec = (f: string) => readFileSync(join(root, "test", "e2e", f), "utf8");
 
-  it("full is the six widths light and dark, then reduced motion and touch; core is six of them", () => {
+  it("full is the six widths light and dark, then reduced motion and touch; core is seven of them; the critical set runs at the six that run behaviour or a pinned test (0.17)", () => {
     expect(e2eProjects("full").map((p) => p.name)).toEqual([
       "w360-light", "w360-dark", "w390-light", "w390-dark", "w412-light", "w412-dark", "w768-light", "w768-dark",
       "w1024-light", "w1024-dark", "w1280-light", "w1280-dark", "w390-reduced-motion", "w390-touch",
     ]);
     expect(e2eProjects("core").map((p) => p.name)).toEqual(E2E_CORE);
-    expect(E2E_CORE).toEqual(["w390-light", "w390-dark", "w768-light", "w1280-light", "w390-reduced-motion", "w390-touch"]);
+    expect(E2E_CORE).toEqual(["w360-light", "w390-light", "w390-dark", "w768-light", "w1280-light", "w390-reduced-motion", "w390-touch"]);
+    expect(E2E_CRITICAL).toEqual(["w390-light", "w390-dark", "w768-light", "w1280-light", "w390-reduced-motion", "w390-touch"]);
+    for (const p of E2E_CRITICAL) expect(E2E_CORE, p).toContain(p);
   });
 
   it("an untagged test checks behaviour: the phone, the tablet, the desktop, reduced motion and touch, light only (D-161)", () => {
@@ -288,20 +292,21 @@ describe("e2eProjects: which project runs which test", () => {
     expect(runsIn("core", title)).toEqual(E2E_BEHAVIOUR);
   });
 
-  it("a test tagged @floor runs at every layout, light; never 412, reduced motion, touch or a dark project (D-161, D-167)", () => {
+  it("a test tagged @floor runs once per layout, light: 360 for the phone, never 390 or 412, reduced motion, touch or a dark project (D-161, D-167, 0.17)", () => {
     expect(FLOOR_TAG).toBe("@floor");
     expect(runsIn("full", "the sheet meets the floor @floor")).toEqual(E2E_FLOOR);
-    expect(E2E_FLOOR).toEqual(["w360-light", "w390-light", "w768-light", "w1024-light", "w1280-light"]);
-    expect(runsIn("core", "the sheet meets the floor @floor")).toEqual(["w390-light", "w768-light", "w1280-light"]);
+    expect(E2E_FLOOR).toEqual(["w360-light", "w768-light", "w1024-light", "w1280-light"]);
+    expect(runsIn("core", "the sheet meets the floor @floor")).toEqual(["w360-light", "w768-light", "w1280-light"]);
     // A describe's tag counts the same as the test's own.
     expect(runsIn("full", "the plan picker @floor › meets the floor")).toEqual(E2E_FLOOR);
     // Only the tag itself: a longer word that starts with it is not @floor.
     expect(runsIn("full", "x @floor-ish")).toEqual(E2E_BEHAVIOUR);
   });
 
-  it("a test tagged @feel runs where @floor does, and at 412 (design §10, D-40, D-161)", () => {
+  it("a test tagged @feel runs where @floor does, and at 412 (design §10, D-40, D-161, 0.17)", () => {
     expect(FEEL_TAG).toBe("@feel");
-    expect(E2E_FEEL).toEqual(["w360-light", "w390-light", "w412-light", "w768-light", "w1024-light", "w1280-light"]);
+    expect(E2E_FEEL).toEqual(["w360-light", "w412-light", "w768-light", "w1024-light", "w1280-light"]);
+    expect(runsIn("core", "the dashboard in each state @feel")).toEqual(["w360-light", "w768-light", "w1280-light"]);
     expect(runsIn("full", "the dashboard in each state @feel")).toEqual(E2E_FEEL);
     expect(runsIn("full", "both @floor @feel")).toEqual(E2E_FEEL);
   });
@@ -313,7 +318,7 @@ describe("e2eProjects: which project runs which test", () => {
     const withMotion = (names: string[]) => [...names, "w390-reduced-motion"].sort((a, b) => order.indexOf(a) - order.indexOf(b));
     expect(runsIn("full", "x @floor @motion")).toEqual(withMotion(E2E_FLOOR));
     expect(runsIn("full", "x @feel @motion")).toEqual(withMotion(E2E_FEEL));
-    expect(runsIn("core", "x @floor @motion")).toEqual(["w390-light", "w768-light", "w1280-light", "w390-reduced-motion"]);
+    expect(runsIn("core", "x @floor @motion")).toEqual(["w360-light", "w768-light", "w1280-light", "w390-reduced-motion"]);
     // An untagged test already runs there: the tag adds nothing. Only the tag itself counts.
     expect(runsIn("full", "x @motion")).toEqual(E2E_BEHAVIOUR);
     expect(runsIn("full", "x @floor @motion-ish")).toEqual(E2E_FLOOR);
@@ -410,6 +415,29 @@ describe("e2eProjects: which project runs which test", () => {
     const tags = specs.flatMap((f) => [...spec(f).matchAll(/"@at-([\w-]+)"/g)].map((m) => `${f}: ${m[1]}`));
     expect(tags.length).toBeGreaterThan(0);
     for (const t of tags) expect(names.has(t.split(": ")[1]), t).toBe(true);
+  });
+
+  it("a @floor or @feel test runs at no w390 project unless a tag sends it there; untagged and @critical tests run at no w360 project (0.17)", () => {
+    for (const title of ["x @floor", "x @feel", "x @floor @feel"]) {
+      for (const scope of ["core", "full"] as const) expect(runsIn(scope, title).filter((n) => n.startsWith("w390")), `${scope} ${title}`).toEqual([]);
+    }
+    expect(runsIn("full", "x @floor @motion").filter((n) => n.startsWith("w390"))).toEqual(["w390-reduced-motion"]);
+    expect(runsIn("full", "x @floor @touch").filter((n) => n.startsWith("w390"))).toEqual(["w390-touch"]);
+    expect(runsIn("full", "x @floor @at-w390-light")).toEqual(["w390-light"]);
+    for (const title of ["x", "x @critical", "x @at-w390-light @critical"]) {
+      for (const scope of ["core", "full"] as const) expect(runsIn(scope, title).filter((n) => n.startsWith("w360")), `${scope} ${title}`).toEqual([]);
+    }
+  });
+
+  it("no spec branches on running in w390-light: the floor runs at w360-light, so such a branch in a floor test never runs (0.17)", () => {
+    // Either order, and a list the name is looked up in.
+    const branch = /project\.name\s*[!=]==?\s*["'`]w390-light["'`]|["'`]w390-light["'`]\s*[!=]==?\s*[\w.]*project\.name|["'`]w390-light["'`][^\n]*\]\.includes\([\w.]*project\.name\)/;
+    expect(branch.test(`if (info.project.name === "w390-light") {`)).toBe(true);
+    expect(branch.test(`if ("w390-light" !== testInfo.project.name) {`)).toBe(true);
+    expect(branch.test(`if (["w360-light", "w390-light"].includes(info.project.name)) {`)).toBe(true);
+    expect(branch.test(`const ONCE = { tag: "@at-w390-light" };`)).toBe(false);
+    const offenders = specs.filter((f) => branch.test(spec(f)));
+    expect(offenders).toEqual([]);
   });
 
   it("no spec skips on the project's name at run time: it tags the test instead, so it is never scheduled", () => {
@@ -599,9 +627,9 @@ describe("wiring: test:all runs it, the docs name it, its output is ignored", ()
     }
   });
 
-  it("the test-auditor can run an e2e spec through the wrapper, after a reset, in one project", () => {
+  it("the test-auditor can run an e2e spec through the wrapper, after a reset, in w390-light and w360-light, which run each test once between them (0.17)", () => {
     expect(planTestRun(["test/e2e/spine.spec.ts", "test/e2e/harness.spec.ts"])).toEqual({
-      commands: ["npm run test:db:reset", "node scripts/e2e.mjs test/e2e/spine.spec.ts test/e2e/harness.spec.ts --project=w390-light"],
+      commands: ["npm run test:db:reset", "node scripts/e2e.mjs test/e2e/spine.spec.ts test/e2e/harness.spec.ts --project=w390-light --project=w360-light"],
       unknown: [],
     });
     const kit = JSON.parse(read(".claude/kit.json"));

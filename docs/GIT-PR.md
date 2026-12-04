@@ -23,7 +23,7 @@ Which specs a PR runs follows the paths it changed (D-173, roadmap 0.15;
 
 | The PR changes | The browser suite runs |
 |---|---|
-| Only one medium's routes, components (the map names them) and specs, besides docs and unit tests | That medium's specs at every project their tags say (D-161), plus the `@critical` set at the core projects |
+| Only one medium's routes, components (the map names them) and specs, besides docs and unit tests | That medium's specs at every project their tags say (D-161), plus the `@critical` set at the critical projects (`E2E_CRITICAL`: the core projects but w360-light) |
 | Several media's own files | Each of those media, plus the critical set |
 | A medium's file that a spec of another area imports | That area too |
 | Only shared specs | The shared specs, plus the critical set |
@@ -62,7 +62,7 @@ Before pushing, locally:
 
 - `/verify`: typecheck, lint, `npm run test:no-e2e` (tokens, migration
   checks, test-db reset, vitest, SQL view tests, ETL unittests), and the
-  browser specs the branch added or changed in one project
+  browser specs the branch added or changed in w390-light and w360-light (each test once, 0.17)
   (`node scripts/test-files.mjs <specs>`). The whole browser suite and the
   build run only in CI (D-141): its every-project run is the gate.
 - A branch that changes only docs, `.claude/`, `backups/` or root markdown

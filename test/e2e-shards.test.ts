@@ -8,7 +8,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "n
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { E2E_CORE, e2eProjects, planE2e, plannedProjects, plannedUnits } from "../scripts/lib/e2e.mjs";
+import { E2E_CRITICAL, e2eProjects, planE2e, plannedProjects, plannedUnits } from "../scripts/lib/e2e.mjs";
 import {
   DEFAULT_UNIT_MS, averageTimes, filesByProject, filesMatcher, groupTimes, imbalance, parseShard, planShards, shardUnits, unitKey,
 } from "../scripts/lib/e2e-shards.mjs";
@@ -210,13 +210,13 @@ describe("plannedUnits: the config and the balance plan the same units", () => {
   const comics = specs.filter((s) => s.text.includes("// @area: comics")).map((s) => s.file);
   const critical = specs.filter((s) => s.text.includes('"@critical"')).map((s) => s.file);
 
-  it("an area run's units are its areas' files everywhere and the critical set's at the core projects only", () => {
+  it("an area run's units are its areas' files everywhere and the critical set's at the critical projects only", () => {
     const units = plannedUnits(plannedProjects("full", ["comics"], specs), files, {});
     expect(comics.length).toBeGreaterThan(0);
     for (const u of units) {
       if (comics.includes(u.file)) continue;
       expect(critical, u.key).toContain(u.file);
-      expect(E2E_CORE, u.key).toContain(u.project);
+      expect(E2E_CRITICAL, u.key).toContain(u.project);
     }
     expect(new Set(units.map((u) => u.file))).toEqual(new Set([...comics, ...critical]));
   });

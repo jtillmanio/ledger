@@ -2,8 +2,8 @@
 // (.claude/kit.json).
 //   node scripts/test-files.mjs test/spine.test.tsx etl/test_extract.py etl/test_views.sql
 //   node scripts/test-files.mjs test/e2e/status.spec.ts -- -g "Plan a book"
-// Specs run in one browser project (DEFAULT_E2E_PROJECT) unless the arguments
-// after `--`, which go to Playwright, name a --project.
+// Specs run in w390-light and w360-light (DEFAULT_E2E_PROJECTS: each test in one
+// of them) unless the arguments after `--`, which go to Playwright, name a --project.
 // Routing is in scripts/lib/test-files.mjs. Every test step runs even after one
 // fails, so each file's result is seen; a failed test-database reset stops the
 // run, because nothing after it would mean anything.
