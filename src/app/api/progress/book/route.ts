@@ -172,6 +172,9 @@ function validChange(c: unknown): c is BookStatusChange {
     if (!STORED.includes(p.status as string) || !isFinish(asFinish(p)) || !isFinish(asStart(p))) return false;
     // The day it was parked (task 5.15): there exactly when the prior status is Parked.
     if (p.status === "parked" ? !isDay(p.parkedOn) : !(p.parkedOn === undefined || p.parkedOn === null)) return false;
+    // Where the book was (task 1.9b): a whole percent from 0 to 100, or none; missing from a change answered before 1.9b.
+    const at = p.positionPercent;
+    if (!(at === undefined || at === null || (Number.isInteger(at) && (at as number) >= 0 && (at as number) <= 100))) return false;
   }
   // The one write that sets `unlisted` comes from Parked (task 5.15): any other change claiming it is forged.
   if (status === "unlisted" && (prior === null || (prior as Record<string, unknown>).status !== "parked")) return false;

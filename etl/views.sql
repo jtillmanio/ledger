@@ -549,6 +549,18 @@ LEFT JOIN LATERAL (
 ) pp ON true
 WHERE s.status = 'to_read';
 
+-- Where you are in each book in progress (task 1.9b, TASK-167): its position, a
+-- whole percent stored on book_status, and the words left, derived here and never
+-- stored: the word count's share still to read, rounded. NULL with no position or
+-- no word count. Reading and Listening alike (one percent for both, owner at the
+-- plan gate); a position a DNF or Parked book keeps is not in progress, so not here.
+CREATE OR REPLACE VIEW book_position AS
+SELECT s.user_id, s.book_id, s.position_percent,
+       round(b.word_count * (100 - s.position_percent) / 100.0)::int AS words_left
+FROM book_status s
+JOIN books b ON b.id = s.book_id AND b.deleted_at IS NULL
+WHERE s.status IN ('reading', 'listening');
+
 -- Each planned book that counts against capacity, and its words (task 2.1,
 -- F-21, D-37, D-115). A book counts once, at its earliest dated period by
 -- to_read_level's rule (a quarter before its own bare year, an earlier year
