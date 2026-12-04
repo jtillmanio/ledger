@@ -5823,7 +5823,7 @@ it is converted.
     one book added from Search, then *Back to <shelf>* lands on the shelf,
     which lists it; Back from the shelf goes to Shelves; axe passes.
 
-- ☐ 5.26 **Plan a reread** · M. Owner intake, 2026-12-01, at the books cutover
+- ☑ 5.26 **Plan a reread** · M. Owner intake, 2026-12-01, at the books cutover
   (TASK-061): *Allow read books to be planned (reread); make it easier to add
   a read book to a future plan from the Library.* *Plan for…*
   (`BookRowMenu.tsx`) is offered on a To read book only, and the plan sheet's
@@ -5942,6 +5942,22 @@ it is converted.
     quarter…* shows its search box labelled *Title, author, series or
     universe*; typing a series' name there lists its books under *Matches*;
     axe passes.
+
+- ☐ 5.32 **Show a planned reread in Up next** · S. From 5.26 (TASK-173,
+  PR #403, D-206). A planned reread is a Read book with a
+  `reading_plan.reread` row: it counts against its quarter and the plan
+  page and rail draw it, but the dashboard's *Up next in Qn* shelf
+  (`quarterShelf`, which is also *Between books*' offer and what
+  `keepGoing` leaves out) and the status screen's Up next tab
+  (`booksUpNext`) list `to_read` books only, so a reread planned for the
+  quarter you're in is missing from both. Not a cutover gate. Depends on
+  5.26.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: a Read book with a reread planned in the quarter you're in
+    is listed by `quarterShelf` and `booksUpNext` at its place in the
+    quarter's order, marked a reread, and is not counted in Someday. In the
+    browser (0.11) at 390px, the books dashboard's *Up next* and
+    `/books/status`' Up next show it tagged *Reread*.
 
 ---
 

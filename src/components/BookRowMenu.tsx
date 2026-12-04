@@ -16,8 +16,8 @@ export type { OwnedCopy };
 
 /**
  * A Library row's `⋯` (task 2.2c; mockup `follow`), named *More for <title>*,
- * whose items are *Plan for…* (task 2.3; a to-read book only), which opens the
- * plan picker, *Queue to listen* (task 5.14; not while Listening or Parked), which
+ * whose items are *Plan for…* (task 2.3; a to-read book, and a Read one, task 5.26, which plans
+ * a reread and stays Read), which opens the plan picker, *Queue to listen* (task 5.14; not while Listening or Parked), which
  * puts it at the end of Up next's *Listen next* with an undo toast, *Park* (task 5.15;
  * To read, Reading or Listening), which is `BookStatus`'s own park handed down as
  * `onPark`, one write and one Undo whichever route, *Follow…*, which
@@ -62,7 +62,8 @@ export default function BookRowMenu({ bookId, status = "to_read", owned = [], on
       { label: "Start reading", onSelect: () => onStart("reading") },
       { label: "Start listening", onSelect: () => onStart("listening") },
     ] : []),
-    ...(status === "to_read" ? [{ label: "Plan for…", onSelect: (opener: HTMLButtonElement) => setOpen({ sheet: "plan", opener }) }] : []),
+    // A Read book plans a reread (task 5.26): it stays Read, and the read that finishes it takes it off the plan.
+    ...(status === "to_read" || status === "read" ? [{ label: "Plan for…", onSelect: (opener: HTMLButtonElement) => setOpen({ sheet: "plan", opener }) }] : []),
     // The listen queue (task 5.14): at its end, an undo toast; not while Listening or Parked.
     ...(queueable(status) ? [{ label: "Queue to listen", onSelect: () => void queueListen(bookId, title) }] : []),
     // Put away on purpose (task 5.15): the status control's write, so its toast and Undo are the same.

@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   bigint, boolean, check, date, doublePrecision, foreignKey, index, integer, jsonb, pgTable, primaryKey,
-  real, serial, text, timestamp, unique,
+  real, serial, text, timestamp, unique, uniqueIndex,
 } from "drizzle-orm/pg-core";
 
 /* ------------------------------------------------------------------ *
@@ -496,8 +496,13 @@ export const readingPlan = pgTable("reading_plan", {
   bookId: text("book_id").notNull().references(() => books.id, { onDelete: "cascade" }),
   period: text("period").notNull(),
   ordinal: integer("ordinal"),
+  // A planned reread (task 5.26): a Read book planned to be read again. Without it, a Read book's row means
+  // planned there and finished; this is the owner's intent, so it is stored (hard rule 2). One per book (the
+  // index below); the read that finishes it takes the row out (saveBookStatus). No user_id beside it (D-91).
+  reread: boolean("reread").notNull().default(false),
 }, (t) => ({
   pk: primaryKey({ columns: [t.userId, t.bookId, t.period] }),
+  oneReread: uniqueIndex("reading_plan_one_reread").on(t.bookId).where(sql`${t.reread}`),
   period: check("reading_plan_period_check", sql`${t.period} ~ '^[0-9]{4}(-Q[1-4])?$' OR ${t.period} = 'on_deck'`),
   ordinal: check("reading_plan_ordinal_check", sql`(${t.ordinal} IS NULL) = (${t.period} !~ '-Q')`),
   quarterOrder: unique("reading_plan_quarter_order").on(t.userId, t.period, t.ordinal),

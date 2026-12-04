@@ -48,6 +48,8 @@ const STORED: readonly string[] = BOOK_STATUSES;
  * `parked` (task 5.15, D-105) puts a book To read, Reading or Listening away:
  * out of every plan row and off the listen queue, which `change.unplanned` and
  * `change.unqueued` hold for the undo. Any other book is refused with a 400.
+ * A read appended finishes the book's planned reread (task 5.26): `change.unplanned`
+ * holds its plan row, which the undo puts back.
  * `unlisted` (task 5.15) lets a Parked book go: from Parked only, any other book is
  * a 400; its undo puts back `parked` and the day.
  */
@@ -134,11 +136,13 @@ function validFollow(f: unknown): boolean {
     && (prior === null || prior === "tracking");
 }
 
-/** A plan row a park took the book out of (task 5.15): a plan period and its place, a positive ordinal or none. */
+/** A plan row a park took the book out of (task 5.15), or a finished reread's (task 5.26): a plan period and its
+ * place, a positive ordinal or none, and whether it was a planned reread (missing before 5.26: it wasn't). */
 function validPlanRow(p: unknown): boolean {
   if (typeof p !== "object" || p === null) return false;
-  const { period, ordinal } = p as Record<string, unknown>;
-  return typeof period === "string" && PLAN_PERIOD.test(period) && (ordinal === null || isId(ordinal));
+  const { period, ordinal, reread } = p as Record<string, unknown>;
+  return typeof period === "string" && PLAN_PERIOD.test(period) && (ordinal === null || isId(ordinal))
+    && (reread === undefined || typeof reread === "boolean");
 }
 
 function validChange(c: unknown): c is BookStatusChange {
@@ -146,9 +150,14 @@ function validChange(c: unknown): c is BookStatusChange {
   const {
     bookId, status, prior, appended, edited, backfilled, unranked, follows, unqueued, unplanned,
   } = c as Record<string, unknown>;
-  // The plan rows a park took the book out of (task 5.15); missing from a change answered before 5.15.
+  // The plan rows a park took the book out of (task 5.15); missing from a change answered before 5.15. A read
+  // appended takes out the book's planned reread (task 5.26): one row, a reread's.
   if (unplanned !== undefined && !(Array.isArray(unplanned) && unplanned.every(validPlanRow))) return false;
-  if (Array.isArray(unplanned) && unplanned.length > 0 && status !== "parked") return false;
+  if (Array.isArray(unplanned) && unplanned.length > 0 && status !== "parked") {
+    const finished = status === "read" && appended !== null && unplanned.length === 1
+      && (unplanned[0] as Record<string, unknown>).reread === true;
+    if (!finished) return false;
+  }
   // The listen-queue position the write took the book off (task 5.14); missing from a change answered before 5.14.
   if (unqueued !== undefined && unqueued !== null && !isId(unqueued)) return false;
   // Missing from a change answered before 2.2h, which followed nothing.

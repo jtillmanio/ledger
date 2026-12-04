@@ -1,7 +1,8 @@
 // Task 2.10c, part 2 (TASK-155; F-65): the planning sheet's search, read against the TEST database. planSearch
 // (src/db/queries.ts) answers your books whose title, author, series or universe (5.23) holds the query and that can
-// be placed in the target: no read, DNF, Reading or Listening book, nothing already planned there; Unlisted, Parked
-// and status-less books in, since placing them moves them to To read. GET /api/plan/search is its route, from two
+// be placed in the target: no DNF, Reading or Listening book, nothing already planned there; Unlisted, Parked
+// and status-less books in, since placing them moves them to To read, and a Read one since task 5.26, since placing it
+// plans a reread (test/plan-reread.test.ts has its own rules). GET /api/plan/search is its route, from two
 // characters (the plan gate's amendment of D-84 for this box). The sheet itself is test/e2e/plan-sheet.spec.ts.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";
@@ -76,7 +77,7 @@ async function universe(id: string, name: string, held: [string, number | null][
 }
 
 describe("planSearch: what the sheet's search lists", () => {
-  it("two letters of a title find a To-read book; read, DNF, Reading and Listening books with them do not", async () => {
+  it("two letters of a title find a To-read book and a Read one (a reread, 5.26); DNF, Reading and Listening books do not", async () => {
     await book("tr", "Qx To Read", "to_read", { words: 90_000 });
     await book("rd", "Qx Read", "read");
     await book("dn", "Qx Abandoned", "dnf");
@@ -84,8 +85,9 @@ describe("planSearch: what the sheet's search lists", () => {
     await book("ls", "Qx Listening", "listening");
     await book("other", "Elsewhere", "to_read");
     const hits = await q.planSearch(USER, Q2, "qx");
-    expect(ids(hits)).toEqual(["tr"]);
-    expect(hits[0]).toMatchObject({ title: "Qx To Read", author: "Author", status: "to_read", level: "someday",
+    expect(ids(hits)).toEqual(["rd", "tr"]);
+    expect(hits[0]).toMatchObject({ status: "read", level: null, period: null, unlisted: false });
+    expect(hits[1]).toMatchObject({ title: "Qx To Read", author: "Author", status: "to_read", level: "someday",
       period: null, unlisted: false, words: 90_000, estimated: false, calibre: false });
   });
 
@@ -163,7 +165,7 @@ describe("planSearch: what the sheet's search lists", () => {
 
 // Task 5.23 (TASK-170): the search also matches the series' and the universe's names.
 describe("planSearch: a series or a universe", () => {
-  it("lists a series' books in position order and a universe's books, a Read one left out (AC-1)", async () => {
+  it("lists a series' books in position order and a universe's books, a Read one in too since 5.26 (AC-1)", async () => {
     await book("wor", "Words of Radiance", "to_read");
     await book("wok", "The Way of Kings", "to_read");
     await book("oath", "Oathbringer", "to_read");
@@ -173,11 +175,11 @@ describe("planSearch: a series or a universe", () => {
     await book("dune", "Dune", "to_read");
     await series("sa", "The Stormlight Archive", [["wok", 1], ["wor", 2], ["edge", 2.5], ["oath", 3]]);
     await universe("cos", "Cosmere", [["elan", 1], ["war", 2], ["wok", 3], ["wor", 4], ["edge", 5], ["oath", 6]]);
-    expect(ids(await q.planSearch(USER, Q2, "Stormlight"))).toEqual(["wok", "wor", "oath"]);
-    expect(ids(await q.planSearch(USER, Q2, "Cosmere"))).toEqual(["elan", "war", "wok", "wor", "oath"]);
+    expect(ids(await q.planSearch(USER, Q2, "Stormlight"))).toEqual(["wok", "wor", "edge", "oath"]);
+    expect(ids(await q.planSearch(USER, Q2, "Cosmere"))).toEqual(["elan", "war", "wok", "wor", "edge", "oath"]);
     expect(ids(await q.planSearch(USER, Q2, "oathb"))).toEqual(["oath"]);
     expect(ids(await q.planSearch(USER, Q2, "zwelda"))).toEqual(["war"]);
-    expect(ids(await q.planSearch(USER, Q2, "edgedancer"))).toEqual([]);
+    expect(ids(await q.planSearch(USER, Q2, "edgedancer"))).toEqual(["edge"]);
   });
 
   it("title and author matches come before series matches, and series matches before universe ones (AC-2)", async () => {

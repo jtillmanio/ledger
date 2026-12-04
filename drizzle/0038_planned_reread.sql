@@ -1,0 +1,2 @@
+ALTER TABLE "reading_plan" ADD COLUMN "reread" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+CREATE UNIQUE INDEX "reading_plan_one_reread" ON "reading_plan" USING btree ("book_id") WHERE "reading_plan"."reread";

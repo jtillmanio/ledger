@@ -358,7 +358,8 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
  * One placement through 2.3's writes; answers its undo, or `moved` when the book wasn't where the sheet saw it
  * (nothing written). An Unlisted book, or one with no status, goes through Add books' `{ use }` add to the period,
  * which promotes it to `to_read` and writes its plan row in one transaction; so does a Parked one, a search
- * match, which the add unparks with its undo (5.15). Every other book is a plan move.
+ * match, which the add unparks with its undo (5.15). Every other book is a plan move: a Read match's plans its
+ * reread (task 5.26), from Someday or from the period its reread is planned in.
  * `already`: that add found the book planned there already (another tab placed it), so it wrote no plan row and
  * has no undo, though it may have put the book on your list.
  */
@@ -432,6 +433,8 @@ export function Row({ s, target, year, isYear, placed, busy, error, onPlace, onU
       <div className="ps-head">
         <span className="ps-title">{s.title}</span>
         {s.unlisted && <span className="bdg dn ps-tag">Unlisted</span>}
+        {/* A Read match plans a reread (task 5.26): the book stays Read. */}
+        {s.status === "read" && <span className="bdg dn ps-tag">Reread</span>}
         <span className="mono ps-words" data-wc={s.estimated ? "estimated" : undefined}>{words}</span>
       </div>
       {parts.length > 0 && <p className="ps-sub"><BookPlace parts={parts} /></p>}
