@@ -105,6 +105,7 @@ _Filled by /implement-task. One line per round._
 - Local browser, w390-light: `status-covers.spec.ts` 4/4; `status.spec.ts` with its neighbours 65/66 (the skeleton tab strip, one null `boundingBox`), then 12/12 repeats and the file 43/43
 - CI R1 PASS on 388f5c5a (run 47389052506: all ten shards, `tests`, `e2e-budget`); Vercel pass; Claude's PR review no issues; Lighthouse switch off
 - Spec R1 APPROVE | Schema R1 APPROVE | Audit R1 PASS | UI R1 PASS (all six widths, light and dark; development database: To read → Reading and → DNF on one book, both undone)
+- Drift R1 update first (behind 1, #407; conflicts in `docs/06-tasklist.md` and `shard-times.json`, both sides' entries kept; shared e2e code changed) → rebased | Verify R3 PASS (vitest 3065 passed, 11 skipped; ETL 429; `status-covers.spec.ts` 4/4) | CI R2 PASS on 6e62e86f (run 47413421857: all ten shards, `tests`, `e2e-budget`, Vercel) | Drift R2 merge as-is
 
 ## Blocked
 
@@ -112,7 +113,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds: 2
+- Verify rounds: 3
 - Review rounds: 1
 - First-pass AC FAILs: 0
 - Plan revisions after approval: 1
