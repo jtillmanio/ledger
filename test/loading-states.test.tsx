@@ -30,6 +30,7 @@ const pieces = {
   runRows: 'class="row sk-row"',
   // The Library's rows (task 4.3): the cover's box, a title, a sub-line and the status control.
   bookRows: 'class="row sk-bookrow"',
+  coverBox: 'class="sk rcv"',
   // Not the loaded row's class: the browser suite counts `.book-row`s on /books/list the moment it loads,
   // and a skeleton still on the page would be counted with them (markup.spec.ts, AC-4).
   loadedBookRow: 'book-row',
@@ -42,6 +43,8 @@ const holds: [string, string, string[], string[]][] = [
   ["/comics", "../src/app/comics/(dash)/loading", [pieces.telecard, pieces.runRows], [pieces.seasonRows]],
   ["/comics/runs", "../src/app/comics/runs/loading", [pieces.runRows], [pieces.telecard, pieces.seasonRows]],
   ["/books/list", "../src/app/books/list/loading", [pieces.bookRows], [pieces.runRows, pieces.telecard, pieces.seasonRows, pieces.loadedBookRow]],
+  // The books status rows draw a cover (task 6.37), so their skeleton draws its box.
+  ["/books/status", "../src/app/books/status/loading", [pieces.bookRows, pieces.coverBox], [pieces.runRows, pieces.telecard, pieces.seasonRows, pieces.loadedBookRow]],
   ["/watch", "../src/app/watch/loading", [pieces.seasonRows], [pieces.telecard, pieces.runRows]],
   ["/books", "../src/app/books/loading", [pieces.booksNow, pieces.quarter], [pieces.telecard, pieces.runRows, pieces.seasonRows]],
 ];

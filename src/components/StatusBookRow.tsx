@@ -1,5 +1,6 @@
 import Link from "next/link";
 import BookPlace from "@/components/BookPlace";
+import { bookInitials, RowCover } from "@/components/Cover";
 import { Headphones } from "@/components/nav/Icons";
 import { bookSub, listenGlyph, subParts, wordsK } from "@/lib/format";
 
@@ -15,7 +16,8 @@ import { bookSub, listenGlyph, subParts, wordsK } from "@/lib/format";
  * book's status control, under the sub-line; the page fills it for the rows that carry one.
  * `reason` (task 5.5) is a *Stopped* row's: why the book was stopped, grey under the title;
  * with none, no line is drawn. With the ids of its author, series and universe (task 5.9b, TASK-141),
- * the sub-line's names are links to their pages (`BookPlace`).
+ * the sub-line's names are links to their pages (`BookPlace`). The book's cover (task 6.37) comes before the
+ * text, in the Library's 28×42 box: the image, else the title's initials, decorative beside the title.
  */
 /** A book's own route (task 3.5): its sheet from a list, its page on a direct load. */
 export const bookHref = (id: string) => `/book/${encodeURIComponent(id)}`;
@@ -28,6 +30,7 @@ export default function StatusBookRow({ book, meta, dates = null, reason = null,
     author_id?: string | null; series_id?: string | null; universe_id?: string | null;
     word_count: number | null;
     status?: string; listened?: boolean;
+    cover_url?: string | null;
   };
   meta?: string | null;
   dates?: string | null;
@@ -59,8 +62,10 @@ export default function StatusBookRow({ book, meta, dates = null, reason = null,
     </>
   );
   return (
-    <article className="row">
-      {action ? <><div className="row-text">{text}</div><span className="row-verbs">{action}</span></> : text}
+    <article className="row cover-row">
+      <RowCover url={book.cover_url ?? null} text={bookInitials(book.title)} />
+      <div className="rb row-text">{text}</div>
+      {action && <span className="row-verbs">{action}</span>}
     </article>
   );
 }

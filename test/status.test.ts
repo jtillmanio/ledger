@@ -324,6 +324,22 @@ describe("books Up next, Done and the level filter (roadmap 1.9 check)", () => {
     ]);
   });
 
+  it("booksDone and booksInFlight return each book's cover_url, null for a book with none (task 6.37)", async () => {
+    const covered = (id: string) => sql`INSERT INTO books (id, title, cover_url) VALUES (${id}, ${id}, ${`https://img.test/${id}.jpg`})`;
+    await covered("fin"); await status("fin", "read", "2026-05-01");
+    await book("plain"); await status("plain", "read", "2026-04-01");
+    await covered("quit"); await status("quit", "dnf", "2026-06-01");
+    await covered("now"); await status("now", "reading");
+    await book("ear"); await status("ear", "listening");
+
+    expect(Object.fromEntries((await q.booksDone(USER)).map((b) => [b.id, b.cover_url]))).toEqual({
+      fin: "https://img.test/fin.jpg", plain: null, quit: "https://img.test/quit.jpg",
+    });
+    expect(Object.fromEntries((await q.booksInFlight(USER)).map((b) => [b.id, b.cover_url]))).toEqual({
+      now: "https://img.test/now.jpg", ear: null,
+    });
+  });
+
   it("a Stopped book carries its note as the reason; one with none, and a Read book's note, carry null (task 5.5)", async () => {
     await book("why"); await status("why", "dnf");
     await book("bare"); await status("bare", "dnf");

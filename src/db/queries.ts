@@ -785,6 +785,8 @@ export type StatusBook = {
 export type FlyingBook = StatusBook & {
   status: "reading" | "listening"; started_on: string | null; started_on_precision: Precision;
   position_percent: number | null; words_left: number | null;
+  /** Its cover (task 6.37), for the box before the title. */
+  cover_url: string | null;
 };
 
 /** *In flight* for books (task 1.9): what you are reading, by eye and then by
@@ -795,7 +797,7 @@ export async function booksInFlight(userId: string) {
            a.id AS author_id, s.id AS series_id, u.id AS universe_id,
            st.status, EXISTS (SELECT 1 FROM read_events e WHERE e.user_id = ${userId} AND e.book_id = b.id AND e.format = 'audio') AS listened,
            st.started_on::text AS started_on, st.started_on_precision,
-           bp.position_percent, bp.words_left
+           bp.position_percent, bp.words_left, b.cover_url
     FROM book_status st
     JOIN books b ON b.id = st.book_id AND b.deleted_at IS NULL
     LEFT JOIN book_position bp ON bp.user_id = st.user_id AND bp.book_id = st.book_id
@@ -813,7 +815,7 @@ export type PlannedBook = StatusBook & {
   year: number | null; quarter: number | null; ordinal: number | null;
   /** Its top-level genres, for On deck's chips and sections (task 4.5b, D-124); empty for a book with none. */
   genres: string[];
-  /** Its cover (task 4.3), for the quarter rows of the books status screen. */
+  /** Its cover (task 4.3), for the rows of the books status screen (task 6.37). */
   cover_url: string | null;
 };
 
@@ -889,6 +891,8 @@ export type DoneBook = StatusBook & {
   started_on: string | null; started_on_precision: Precision; days_taken: number | null;
   /** A stopped book's note, why it was stopped (task 5.5); null for a Read book and a DNF with none. */
   reason: string | null;
+  /** Its cover (task 6.37), for the box before the title. */
+  cover_url: string | null;
 };
 
 /**
@@ -912,7 +916,7 @@ export async function booksDone(userId: string) {
              AS started_on_precision,
            CASE WHEN lr.started_on_precision = 'exact' AND lr.finished_on_precision = 'exact'
                 THEN lr.finished_on - lr.started_on END AS days_taken,
-           CASE WHEN st.status = 'dnf' THEN st.notes END AS reason
+           CASE WHEN st.status = 'dnf' THEN st.notes END AS reason, b.cover_url
     FROM book_status st
     JOIN books b ON b.id = st.book_id AND b.deleted_at IS NULL
     LEFT JOIN authors a     ON a.id = b.author_id
