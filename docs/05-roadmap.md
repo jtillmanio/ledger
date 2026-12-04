@@ -2092,7 +2092,7 @@ edits) and 5.10 (recording a trade bought), with 5.6, which 5.10 depends on.
 name and opens read-only; and the runs finished, on `/comics/status` in
 production, match the frozen sheet.
 
-### ☐ 1.9b Where you are in a book: words left on In flight · M
+### ☑ 1.9b Where you are in a book: words left on In flight · M
 Owner, 2026-11-30, at 1.31's walk of the Owner checklist (TASK-115), from
 TASK-017 (1.9, PR #117). Roadmap 1.9 asks for books In flight *with words
 left*, but nothing stores how far into a book you are, so In flight shows the
@@ -2258,6 +2258,13 @@ the whole book, with no `p. n of N` and no meter (owner, at 2.2's plan gate),
 and its *Log progress* / *Log pages* verb is `aria-disabled` with the reason
 *Logging pages arrives with sessions (2.1b)*. Give Now its position and its
 6px `--ready` meter here, and enable the verb to open the session sheet.
+
+*From TASK-167 (1.9b, PR #405):* a book's position is already stored:
+`book_status.position_percent`, a whole percent set from the books In flight
+row (D-207), with words left derived in the `book_position` view. A
+session's page delta moves that percent (pages over the book's
+`page_count`) rather than storing a second position, and Now's *p. n of N*
+and meter read it.
 
 **Check:** test that 10 sessions totalling 400 minutes over 20 days with known
 word counts computes minutes/day and wpm within 1% of hand-calculated values,

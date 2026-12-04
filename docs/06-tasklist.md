@@ -546,7 +546,7 @@ with the task that first reads it.
 |  | 5.31 | The plan sheet's search label names what it searches | S | _From TASK-170 (5.23, PR #400); Check proposed_ | 5.23 |
 |  | 5.32 | Show a planned reread in Up next | S | _From TASK-173 (5.26, PR #403); Check proposed_ | 5.26 |
 | ✅ | 1.17c → TASK-151, TASK-152 | Log a past read of a book already read | S | _Owner intake, 2026-11-24; Phase 1's, listed here with the book surfaces; not a cutover gate; Check proposed_ | 1.17b |
-|  | 1.9b → TASK-167 | Where you are in a book: words left on In flight | M | _Owner, 2026-11-30, at 1.31's walk (from TASK-115); Phase 1's, listed here with the book surfaces; not a cutover gate; Check proposed_ | 1.9 |
+| ✅ | 1.9b → TASK-167 | Where you are in a book: words left on In flight | M | _Owner, 2026-11-30, at 1.31's walk (from TASK-115); Phase 1's, listed here with the book surfaces; not a cutover gate; Check proposed_ | 1.9 |
 
 ## M18: Comic surfaces — Later
 

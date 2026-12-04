@@ -1,7 +1,7 @@
 ---
 id: TASK-167
 title: 1.9b Where you are in a book: words left on In flight
-status: In progress
+status: Review
 depends_on: []
 size: M
 model: opus
@@ -29,7 +29,7 @@ A book you're reading remembers how far into it you are, and its In flight row s
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim): (proposed; the owner agrees it by merging or edits it first) in the browser (0.11) at 390px, light and dark: a book Reading with a word count, its position set to 40% through the app, shows words left equal to 60% of its word count on its In flight row (`/books/status?tab=inflight`), and after the position moves to 75% it shows 25%; the position survives a reload; a Reading book with no position still shows its word count; axe passes.
+- [x] AC-1 (roadmap **Check:**, verbatim): (proposed; the owner agrees it by merging or edits it first) in the browser (0.11) at 390px, light and dark: a book Reading with a word count, its position set to 40% through the app, shows words left equal to 60% of its word count on its In flight row (`/books/status?tab=inflight`), and after the position moves to 75% it shows 25%; the position survives a reload; a Reading book with no position still shows its word count; axe passes.
 
 ## Out of scope
 
@@ -53,10 +53,11 @@ A book you're reading remembers how far into it you are, and its In flight row s
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- 2.1b's page delta and the books dashboard Now's *p. n of N* and meter read and write `book_status.position_percent` (a *From TASK-167* note) (approved at plan)
-- Candidate decision: a book's reading position is a percent on `book_status`, cleared on finishing (approved at plan; proposed to the decisions log at close-out)
-- `docs/03-data-model.md`: one line for the column (approved at plan)
-- `book_position` selects `book_status.user_id`, as the other book views do: one more reader for 6.18's `user_id` drop to rewrite (schema review R1, MINOR)
+- 2.1b's page delta and the books dashboard Now's *p. n of N* and meter read and write `book_status.position_percent` (a *From TASK-167* note) (approved at plan) → docs/05-roadmap.md § 2.1b
+- Candidate decision: a book's reading position is a whole percent on `book_status`, following the start, words left derived (approved at plan) → docs/review/decisions.md § D-207
+- `docs/03-data-model.md`: one line for the column (approved at plan) → docs/03-data-model.md § 4.1 By task
+- `book_position` selects `book_status.user_id`, as the other book views do: one more reader for 6.18's `user_id` drop (schema review R1, MINOR) → not tracked: 6.18's entry already drops every `user_id` column in `etl/views.sql`, `book_position`'s included
+- `BookPosition` isn't in `scripts/lib/ci-scope.mjs`'s books components, so a change to it alone runs every area's browser specs → not tracked: a component left unnamed counts as shared, the safe default the file describes; naming it saves CI time only
 
 ## Plan
 
@@ -86,13 +87,15 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 _Filled by /implement-task. One line per round._
 
+- Verify R1 FAIL(1: test/e2e-shards.test.ts, the committed shard plan 3.16% over at 8 shards; the new spec had no recorded time) → shard-times.json entry → Verify R2 PASS | CI R1 FAIL (`e2e-budget` only: main's own suite prices at 6.1 min a shard against the 6.0 ceiling, this PR adds +0.1 min; every e2e shard passed) → owner's `e2e-growth` label (D-161) | Spec R1 CHANGES (plan gaps: step 4's 409, step 7's *N% through*) + Schema R1 CHANGES (MAJOR: an undone start left the position) → fixed, Verify R3 PASS → Spec R2 APPROVE, Schema R2 APPROVE | Audit R1 PASS | UI R1 PASS (360–1280, light and dark; one dev start the walk left put back) | Close-out follow-ups check APPROVE | CI R2 never started (GitHub sent no event for the second push) | Drift R1 update first (behind 1, #404; a conflict in design/mockups-index.md, both changed mockups.html and globals.css) → rebased, main's `bdash` row and this branch's `status` row kept | Verify R4 FAIL(1: a timeout under load in books-dashboard.test.ts, #404's, untouched here; 59/59 alone, twice) → Verify R5 PASS | e2e book-position.spec.ts PASS after the rebase
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 5
+- Review rounds: 2
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 2 (step 5's undo as POST/DELETE with a 409; step 4's undo taking the position with an undone start, from schema review R1)
