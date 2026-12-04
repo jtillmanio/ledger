@@ -1,7 +1,7 @@
 ---
 id: TASK-178
 title: 6.36 Top Books has no gap above its list on desktop
-status: In progress
+status: Review
 depends_on: []
 size: S
 model: sonnet
@@ -28,10 +28,10 @@ On a desktop-width screen, Top Books' list starts right under its heading, as it
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim): (proposed; the owner agrees it by merging or edits it first) in the browser (0.11) at 1024 and 1280px, light and dark: the first list row's top is no more than 1.5rem below the heading's bottom, as at 834px; the controls stay in the right column and stick; axe passes.
-- [ ] AC-2: The same holds for a year with ten or fewer reads, a year with more, *No year*, and the empty state (expected: no gap in any of them).
-- [ ] AC-3: At 360, 390 and 834px the page is unchanged (expected: the same layout as before the fix, checked by the spec's measurements at those widths).
-- [ ] AC-4: The loading skeleton (`src/app/books/top/loading.tsx`) at 1024px puts its list skeleton where the loaded list starts (expected: within 1.5rem of the heading, as AC-1).
+- [x] AC-1 (roadmap **Check:**, verbatim): (proposed; the owner agrees it by merging or edits it first) in the browser (0.11) at 1024 and 1280px, light and dark: the first list row's top is no more than 1.5rem below the heading's bottom, as at 834px; the controls stay in the right column and stick; axe passes.
+- [x] AC-2: The same holds for a year with ten or fewer reads, a year with more, *No year*, and the empty state (expected: no gap in any of them).
+- [x] AC-3: At 360, 390 and 834px the page is unchanged (expected: the same layout as before the fix, checked by the spec's measurements at those widths).
+- [x] AC-4: The loading skeleton (`src/app/books/top/loading.tsx`) at 1024px puts its list skeleton where the loaded list starts (expected: within 1.5rem of the heading, as AC-1).
 
 ## Out of scope
 
@@ -55,6 +55,10 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 - Other rail pages (Out of scope): Shelves, a shelf and Series detail already set `grid-template-rows:auto 1fr` at 1024px+, so they don't open this gap; Top books was the only one without it (approved at plan) → not tracked: nothing to do
 - The Check's "as at 834px": at 834px the controls sit between the heading and the list (92px apart on the development data), so the comparison doesn't hold literally; the measurable bound (≤ 1.5rem at 1024 and 1280px) is what the spec asserts (approved at plan) → not tracked: raised in the PR for the owner, who agrees or edits the proposed Check
+- At 1024 and 1280px, at scroll 0, the right column on Top books, Shelves, a shelf and a series starts 72px below the heading's block: the shared sticky offset applies before any scrolling, while the mockup starts the rail level with the h1 (browser walk; its task-list row is in `docs/06-tasklist.md` § M21, under F-44) → docs/05-roadmap.md § 6.38 (new)
+- Top books' error state had the empty state's fault, its message in the rail cell (spec review) → not tracked: done in this PR (plan revision, owner: *fix it here*)
+- The mockup's desktop rail for `top` also carries the lift-and-move hint; the app shows it under the list (browser walk) → not tracked: out of scope (the rank control), and not changed by this task
+- Main's browser suite alone is over D-161's ceiling (6.2 min a shard at ten, run 47285526687), so this PR needed `e2e-growth` (owner approved) → not tracked: trimming the suite is work the owner already plans to start
 
 ## Plan
 
@@ -68,7 +72,7 @@ Steps:
 4. `loading.tsx` unchanged: its `.top-page` is a block child of `LoadingMain`'s `<main>`, not stretched, so it has no gap; AC-4's test guards it.
 5. Added after spec review (owner, 2026-12-04: *fix it here*): the error state (`src/app/books/top/error.tsx`) had the empty state's fault, its message in the rail cell beside the heading. The message and *Try again* go in one `.top-error` box that takes the list's cell; the phone and tablet stack as before. Test: `6.36: the error state sits under the heading …`.
 
-Files: `src/app/globals.css` (the fix); `src/app/books/top/page.tsx` (uses `TopEmpty`); `src/components/TopEmpty.tsx` (new, not in Files likely touched: the empty state's markup for the spec); `test/e2e/top-books.spec.ts`.
+Files: `src/app/globals.css` (the fix); `src/app/books/top/page.tsx` (uses `TopEmpty`); `src/components/TopEmpty.tsx` (new, not in Files likely touched: the empty state's frame for the spec); `src/app/books/top/error.tsx` (step 5); `test/e2e/top-books.spec.ts`.
 
 Test strategy (`test/e2e/top-books.spec.ts`, each `@at-w390-light` since it sets its own viewport and theme):
 - AC-1 + AC-2 `6.36 AC-1, AC-2: at 1024 and 1280px, light and dark, the first row sits within 1.5rem of the heading in 1987, 1986, No year; the rail stays right and sticks; the floor`: viewport height 1600 so even 1987's 14 rows leave spare height (fails before); 1986 (4 reads) and *No year* fail at any height. Rail x ≥ list's right edge; `position:sticky`, and after a scroll at 800px high the rail's top stays at its sticky offset. `floor()` (axe, contrast, no sideways scroll, nothing `--danger`) on 1987 at each width and theme; screenshot `top-books-1024-<scheme>`.
@@ -84,13 +88,19 @@ Size: 4 files, CSS only plus one extracted component; no schema.
 
 _Filled by /implement-task. One line per round._
 
+- Verify R1 FAIL(1: `copy-pass.test.ts`, row #79's sentence moved into `TopEmpty`) → fixed | Verify R2 PASS
+- CI R1 FAIL (`e2e-budget` only: 6.2 min a shard, main's own figure; all ten shards passed) → `e2e-growth` (owner)
+- Spec R1 APPROVE (advisory: the error state) → fixed (plan step 5, owner) | Verify R3 PASS | Spec R2 APPROVE
+- Audit R1 PASS | UI R1 PASS | CI R2 PASS (head 6841e187)
+- Close-out check R1 CHANGES (6.38 had no task-list row) → fixed → R2 APPROVE
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 3
+- Review rounds: 2
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 2
