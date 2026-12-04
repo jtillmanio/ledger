@@ -67,6 +67,9 @@ export type BookStatusChange = {
     startedOn: string | null; startPrecision: Precision;
     /** The day it was parked (task 5.15), set exactly when `status` is `parked`; missing from a change sent before 5.15. */
     parkedOn?: string | null;
+    /** Where you were in the book (task 1.9b), a whole percent or null. A finish clears it and its undo puts this
+     * back; no other status write touches it. Missing from a change sent before 1.9b. */
+    positionPercent?: number | null;
   } | null;
   /** The read_events row this write appended. */
   appended: number | null;
@@ -268,7 +271,7 @@ export async function saveBookStatusIn(
     .select({
       status: bookStatus.status, finishedOn: bookStatus.finishedOn, precision: bookStatus.finishedOnPrecision,
       startedOn: bookStatus.startedOn, startPrecision: bookStatus.startedOnPrecision, notes: bookStatus.notes,
-      parkedOn: bookStatus.parkedOn,
+      parkedOn: bookStatus.parkedOn, positionPercent: bookStatus.positionPercent,
     })
     // FOR UPDATE, after the book's lock (task 5.15): an add that moves the book (`promote`) takes the status row
     // without the book's lock, so this waits for it and reads what it left. A stale `parked` would let *Unlisted*
@@ -349,6 +352,8 @@ export async function saveBookStatusIn(
     status,
     ...(finished && { finishedOn: finished.on, finishedOnPrecision: finished.precision }),
     ...(status === "read" && NO_START),
+    // The position goes with the start (task 1.9b): a finish ends the read it measured, so a reread starts with none.
+    ...(status === "read" && { positionPercent: null }),
     ...(inProgress && asStart(kept)),
     ...(rating !== undefined && { rating }),
     // Set exactly while Parked (task 5.15, its CHECK): stamped on entering it, cleared on leaving it.
@@ -400,6 +405,7 @@ export async function saveBookStatusIn(
     prior: before ? {
       status: before.status, finishedOn: before.finishedOn, precision: before.precision as Precision,
       startedOn: before.startedOn, startPrecision: before.startPrecision as Precision, parkedOn: before.parkedOn,
+      positionPercent: before.positionPercent,
     } : null,
     appended, format, edited, backfilled, unranked, follows, unqueued, unplanned,
     start: status === "read" || inProgress ? kept : held ?? kept,
@@ -524,6 +530,9 @@ export async function undoBookStatus(userId: string, change: BookStatusChange, n
         .set({
           status: prior.status, finishedOn: prior.finishedOn, finishedOnPrecision: prior.precision,
           startedOn: prior.startedOn, startedOnPrecision: prior.startPrecision, parkedOn: prior.parkedOn ?? null,
+          // Only a finish cleared the position (task 1.9b), and while the book stays Read nothing can set one, so
+          // its undo puts it back. Any other write left it alone: one set since stays.
+          ...(status === "read" && prior.positionPercent !== undefined && { positionPercent: prior.positionPercent }),
         })
         .where(mine);
     } else {
@@ -1170,6 +1179,48 @@ export async function undoBookNote(userId: string, change: NoteChange): Promise<
     const [row] = await tx.select({ notes: bookStatus.notes }).from(bookStatus).where(mine);
     if (!row || row.notes !== note) return false;
     await tx.update(bookStatus).set({ notes: prior }).where(mine);
+    return true;
+  });
+}
+
+/** A position write as `setBookPosition` made it: the percent before and the percent written (task 1.9b). */
+export type PositionChange = { bookId: string; prior: number | null; percent: number | null };
+
+/**
+ * Where you are in a book (task 1.9b, owner at TASK-167's plan gate): a whole percent from 0 to 100 on
+ * `book_status.position_percent`, or null to clear it. Set only on a book Reading or Listening, the read it
+ * measures being in progress; any other book is refused (`RefusedStatus`), writing nothing. Answers null for a
+ * book that is missing or removed; otherwise the change `undoBookPosition` puts back. Words left is derived
+ * (`book_position`), never stored.
+ */
+export async function setBookPosition(userId: string, bookId: string, percent: number | null): Promise<PositionChange | null> {
+  if (percent !== null && !(Number.isInteger(percent) && percent >= 0 && percent <= 100)) {
+    throw new Error("setBookPosition: a position is a whole percent from 0 to 100");
+  }
+  return db.transaction(async (tx) => {
+    if (!(await lockBook(tx, bookId))) return null;
+    const mine = and(eq(bookStatus.userId, userId), eq(bookStatus.bookId, bookId));
+    const [row] = await tx.select({ status: bookStatus.status, percent: bookStatus.positionPercent })
+      .from(bookStatus).where(mine).for("update");
+    if (!row || !IN_PROGRESS.includes(row.status)) {
+      throw new RefusedStatus("only a book you are reading or listening to has a position");
+    }
+    await tx.update(bookStatus).set({ positionPercent: percent }).where(mine);
+    return { bookId, prior: row.percent, percent };
+  });
+}
+
+/** Undo one position write: the percent before comes back, unless the position or the book's state has changed
+ * since (a finish clears it; a book no longer in progress takes no position). */
+export async function undoBookPosition(userId: string, change: PositionChange): Promise<boolean> {
+  const { bookId, prior, percent } = change;
+  return db.transaction(async (tx) => {
+    if (!(await lockBook(tx, bookId))) return false;
+    const mine = and(eq(bookStatus.userId, userId), eq(bookStatus.bookId, bookId));
+    const [row] = await tx.select({ status: bookStatus.status, percent: bookStatus.positionPercent })
+      .from(bookStatus).where(mine).for("update");
+    if (!row || !IN_PROGRESS.includes(row.status) || row.percent !== percent) return false;
+    await tx.update(bookStatus).set({ positionPercent: prior }).where(mine);
     return true;
   });
 }

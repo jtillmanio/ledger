@@ -1,5 +1,6 @@
 import Link from "next/link";
 import AddBooksButton from "@/components/AddBooksButton";
+import BookPosition from "@/components/BookPosition";
 import BookStatus from "@/components/BookStatus";
 import EmptySlate from "@/components/EmptySlate";
 import FinishBook from "@/components/FinishBook";
@@ -9,7 +10,9 @@ import PlanQuarter from "@/components/PlanQuarter";
 import StatusBookRow from "@/components/StatusBookRow";
 import StatusTabs from "@/components/StatusTabs";
 import { requireUserId } from "@/lib/auth";
-import { booksDone, booksInFlight, booksListenNext, booksUpNext, type DoneBook, type PlannedBook, type StatusBook } from "@/db/queries";
+import {
+  booksDone, booksInFlight, booksListenNext, booksUpNext, type DoneBook, type FlyingBook, type PlannedBook, type StatusBook,
+} from "@/db/queries";
 import { today } from "@/lib/finish-date";
 import { bookDates, quarterName, type Precision } from "@/lib/format";
 import { deckHref, deckSections, NO_GENRE } from "@/lib/on-deck";
@@ -46,6 +49,12 @@ const kWords = (books: PlannedBook[]) => {
 const DONE_HREF = "/books/status?tab=done";
 
 const nBooks = (n: number) => `${n.toLocaleString()} ${n === 1 ? "book" : "books"}`;
+
+/** An In flight row's right-hand text (task 1.9b): the words left once a position is set, derived in
+ * `book_position`; with none, or no word count to take it from, the word count as before, or nothing. */
+const flightMeta = (b: FlyingBook) =>
+  b.words_left !== null ? `${b.words_left.toLocaleString()} words left`
+    : b.word_count ? `${b.word_count.toLocaleString()} words` : null;
 
 /** A row's status control (task 1.17b, D-131): the title is the row's own, with no `⋯` beside it. */
 function control(b: StatusBook & {
@@ -126,8 +135,9 @@ export default async function BooksStatus({ searchParams }: {
                 </h2>
                 <div className="rows">
                   {g.books.map((b) => (
-                    <StatusBookRow key={b.id} book={b} meta={b.word_count ? `${b.word_count.toLocaleString()} words` : null}
-                      action={<FinishBook bookId={b.id} title={b.title} />} control={control(b)} />
+                    <StatusBookRow key={b.id} book={b} meta={flightMeta(b)}
+                      action={<FinishBook bookId={b.id} title={b.title} />}
+                      control={<>{control(b)}<BookPosition bookId={b.id} title={b.title} percent={b.position_percent} /></>} />
                   ))}
                 </div>
               </section>

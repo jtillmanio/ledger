@@ -779,21 +779,26 @@ export type StatusBook = {
 };
 
 /** A book *In flight*: `status` says which group, Reading or Listening (task 1.23). The start is the
- * read in progress's, for the status control's date line (task 1.17b). */
+ * read in progress's, for the status control's date line (task 1.17b). `position_percent` is where you are
+ * in it and `words_left` the words still to read (task 1.9b, `book_position`): null with no position, and
+ * `words_left` null with no word count too. */
 export type FlyingBook = StatusBook & {
   status: "reading" | "listening"; started_on: string | null; started_on_precision: Precision;
+  position_percent: number | null; words_left: number | null;
 };
 
 /** *In flight* for books (task 1.9): what you are reading, by eye and then by
- * ear (task 1.23). No reading position is stored, so the row shows the word count. */
+ * ear (task 1.23), each with where you are in it and the words left (task 1.9b). */
 export async function booksInFlight(userId: string) {
   return sql<FlyingBook[]>`
     SELECT b.id, b.title, a.name AS author, s.name AS series, b.series_position, u.name AS universe, b.word_count,
            a.id AS author_id, s.id AS series_id, u.id AS universe_id,
            st.status, EXISTS (SELECT 1 FROM read_events e WHERE e.user_id = ${userId} AND e.book_id = b.id AND e.format = 'audio') AS listened,
-           st.started_on::text AS started_on, st.started_on_precision
+           st.started_on::text AS started_on, st.started_on_precision,
+           bp.position_percent, bp.words_left
     FROM book_status st
     JOIN books b ON b.id = st.book_id AND b.deleted_at IS NULL
+    LEFT JOIN book_position bp ON bp.user_id = st.user_id AND bp.book_id = st.book_id
     LEFT JOIN authors a     ON a.id = b.author_id
     LEFT JOIN book_series s ON s.id = b.series_id
     LEFT JOIN book_universes u ON u.id = b.universe_id

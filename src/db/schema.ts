@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   bigint, boolean, check, date, doublePrecision, foreignKey, index, integer, jsonb, pgTable, primaryKey,
-  real, serial, text, timestamp, unique, uniqueIndex,
+  real, serial, smallint, text, timestamp, unique, uniqueIndex,
 } from "drizzle-orm/pg-core";
 
 /* ------------------------------------------------------------------ *
@@ -397,8 +397,13 @@ export const bookStatus = pgTable("book_status", {
   // status is `parked`, by saveBookStatus on entering it, and cleared on leaving it.
   // Whether it was parked mid-read is derived from the start above, never stored.
   parkedOn: date("parked_on", { mode: "string" }),
+  // Where you are in the read in progress, a whole percent (task 1.9b, owner at TASK-167's plan gate): one for
+  // Reading and Listening alike, set only while the book is in one of them. It follows the start: a finish clears
+  // it, so a reread starts with none, and every other status keeps it. Words left is derived (`book_position`).
+  positionPercent: smallint("position_percent"),
 }, (t) => ({
   pk: primaryKey({ columns: [t.userId, t.bookId] }),
+  position: check("book_status_position_percent_check", sql`${t.positionPercent} BETWEEN 0 AND 100`),
   precision: check("book_status_finished_on_precision_check", sql`
     ${t.finishedOnPrecision} IN ('exact', 'approximate', 'none')
     AND (${t.finishedOn} IS NULL) = (${t.finishedOnPrecision} = 'none')`),

@@ -274,6 +274,13 @@
       "when": 1796325033674,
       "tag": "0038_planned_reread",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796365147075,
+      "tag": "0039_book_position",
+      "breakpoints": true
     }
   ]
 }

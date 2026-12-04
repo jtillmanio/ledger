@@ -1,0 +1,2 @@
+ALTER TABLE "book_status" ADD COLUMN "position_percent" smallint;--> statement-breakpoint
+ALTER TABLE "book_status" ADD CONSTRAINT "book_status_position_percent_check" CHECK ("book_status"."position_percent" BETWEEN 0 AND 100);
