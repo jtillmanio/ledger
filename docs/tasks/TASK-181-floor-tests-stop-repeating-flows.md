@@ -55,9 +55,9 @@ that run.
 
 ## Follow-ups
 
-- On the phone the toast seems to cover the row menu's items after an owned toggle: library-owned's both-at-once clicks wait about 8 s each at w390-light, w390-touch and reduced motion, though `Undo.tsx` says a sheet keeps clear of the toast (D-63, D-144). Confirm in Phase 2, then a roadmap item (approved at plan).
-- `covers.spec.ts` › *no cover box is a gradient…* hits `settled`'s 3 s cap 8 times (37 s over its projects) with no toast up: a trim for a later 0.17-series item (approved at plan).
-- Candidate decision: `settled` doesn't wait for the toast's countdown bar (approved at plan; proposed at close-out).
+- On the phone the toast covers the Library row menu's items after an owned toggle, against D-144 (below 1024px an open sheet makes room for the toast). Confirmed in Phase 2: a w390-light trace shows `.toast` in the `data-over-sheet` region intercepting both menu-item clicks, each of which waits about 8 s for the toast to expire → docs/05-roadmap.md § Phase 6 — Polish, in any order (new item) (approved at plan)
+- `covers.spec.ts` › *no cover box is a gradient…* hits `settled`'s 3 s cap 8 times (37 s over its projects) with no toast up: a trim for a later suite-time item → docs/05-roadmap.md § Phase 0 — Foundation (new item after 0.17b) (approved at plan)
+- Candidate decision: `settled` doesn't wait for the toast's countdown bar, a 2 px bar with no text → docs/review/decisions.md (proposed; written once the owner approves at close-out)
 
 ## Plan
 
