@@ -24,7 +24,9 @@ const AXE = [
 
 const SET = { id: "e2e-pos-set", title: "E2E Pos Where I Am", words: 150000 };
 const NONE = { id: "e2e-pos-none", title: "E2E Pos Nowhere Yet", words: 80000 };
-const BOOKS = [SET, NONE];
+/** Reading at 40% with no word count: nothing to take the share from, so the row says the percent. */
+const BARE = { id: "e2e-pos-bare", title: "E2E Pos No Word Count" };
+const BOOKS = [SET, NONE, BARE];
 
 async function withSql<T>(work: (sql: TestSql) => Promise<T>): Promise<T> {
   const sql = testSql();
@@ -40,10 +42,13 @@ const clean = () => withSql((sql) => sql`DELETE FROM books WHERE id = ANY(${BOOK
 test.beforeAll(async () => {
   await clean();
   await withSql(async (sql) => {
-    for (const b of BOOKS) {
+    for (const b of [SET, NONE]) {
       await sql`INSERT INTO books (id, title, word_count, word_count_source) VALUES (${b.id}, ${b.title}, ${b.words}, 'stated')`;
-      await sql`INSERT INTO book_status (user_id, book_id, status, started_on, started_on_precision)
-                VALUES (${E2E_USER}, ${b.id}, 'reading', '2026-11-20', 'exact')`;
+    }
+    await sql`INSERT INTO books (id, title) VALUES (${BARE.id}, ${BARE.title})`;
+    for (const b of BOOKS) {
+      await sql`INSERT INTO book_status (user_id, book_id, status, started_on, started_on_precision, position_percent)
+                VALUES (${E2E_USER}, ${b.id}, 'reading', '2026-11-20', 'exact', ${b === BARE ? 40 : null})`;
     }
   });
 });
@@ -131,12 +136,14 @@ test("In flight shows words left from the position set on the row, 40% then 75%,
   }
 });
 
-test("Undo puts the position before back, Clear shows the word count again, and a number out of range is refused on the row", ONCE, async ({ page }) => {
+test("Undo puts the position before back, Clear shows the word count again, a number out of range is refused on the row, and a book with no word count shows its percent", ONCE, async ({ page }) => {
   await withSql((sql) => sql`UPDATE book_status SET position_percent = 40 WHERE user_id = ${E2E_USER} AND book_id = ${SET.id}`);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/books/status?tab=inflight");
   const row = flightRow(page, SET.title);
   await expect(row.locator(".row-meta")).toHaveText(left(0.6));
+  // A position with no word count to take the share from: the row says the percent.
+  await expect(flightRow(page, BARE.title).locator(".row-meta")).toHaveText("40% through");
 
   await setPosition(page, `40% through ${SET.title}`, 75);
   await expect(row.locator(".row-meta")).toHaveText(left(0.25));

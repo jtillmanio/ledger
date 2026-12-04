@@ -209,6 +209,26 @@ describe("the position follows the read in progress (its start's rule)", () => {
     expect(await stored("long")).toBe(60);
   });
 
+  it("goes with the start when a start is undone: To read → Reading, a position, Undo, then Reading again has none", async () => {
+    const started = await (await statusPost({ bookId: "next", status: "reading" })).json();
+    await setAt("next", 40);
+    expect((await statusDelete(started.change)).status).toBe(200);
+    expect(await stored("next")).toBeNull();
+    await statusPost({ bookId: "next", status: "reading" });
+    expect(await flying("next")).toEqual({ percent: null, left: null });
+  });
+
+  it("goes with the start when the undo takes back a row it made but a note keeps it", async () => {
+    await sql`INSERT INTO books (id, title, word_count, word_count_source) VALUES ('new', 'No Row Yet', 50000, 'stated')`;
+    const started = await (await statusPost({ bookId: "new", status: "reading" })).json();
+    expect(started.change.prior).toBeNull();
+    await setAt("new", 40);
+    await sql`UPDATE book_status SET notes = 'kept' WHERE book_id = 'new'`;
+    expect((await statusDelete(started.change)).status).toBe(200);
+    const [row] = await sql`SELECT status, position_percent FROM book_status WHERE book_id = 'new'`;
+    expect(row).toEqual({ status: "to_read", position_percent: null });
+  });
+
   it("refuses a forged position in a status change's prior", async () => {
     await setAt("long", 40);
     const done = await (await statusPost({ bookId: "long", status: "read", finish: TODAY })).json();

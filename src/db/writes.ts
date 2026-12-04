@@ -530,9 +530,12 @@ export async function undoBookStatus(userId: string, change: BookStatusChange, n
         .set({
           status: prior.status, finishedOn: prior.finishedOn, finishedOnPrecision: prior.precision,
           startedOn: prior.startedOn, startedOnPrecision: prior.startPrecision, parkedOn: prior.parkedOn ?? null,
-          // Only a finish cleared the position (task 1.9b), and while the book stays Read nothing can set one, so
-          // its undo puts it back. Any other write left it alone: one set since stays.
+          // The position goes with the start (task 1.9b). Only a finish cleared it, and while the book stays Read
+          // nothing can set one, so its undo puts it back. An undo that takes the start away (To read → Reading
+          // undone) takes any position set since with it, or the next Reading would bring an old one back. Any
+          // other write left both alone (Reading ↔ Listening, DNF, Park): a position set since stays.
           ...(status === "read" && prior.positionPercent !== undefined && { positionPercent: prior.positionPercent }),
+          ...(status !== "read" && prior.startPrecision === "none" && { positionPercent: null }),
         })
         .where(mine);
     } else {
@@ -541,7 +544,7 @@ export async function undoBookStatus(userId: string, change: BookStatusChange, n
         .returning({ bookId: bookStatus.bookId });
       if (gone.length === 0) {
         await tx.update(bookStatus)
-          .set({ status: "to_read", finishedOn: null, finishedOnPrecision: "none", ...NO_START, parkedOn: null })
+          .set({ status: "to_read", finishedOn: null, finishedOnPrecision: "none", ...NO_START, parkedOn: null, positionPercent: null })
           .where(mine);
       }
     }

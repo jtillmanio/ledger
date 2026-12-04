@@ -56,6 +56,7 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 - 2.1b's page delta and the books dashboard Now's *p. n of N* and meter read and write `book_status.position_percent` (a *From TASK-167* note) (approved at plan)
 - Candidate decision: a book's reading position is a percent on `book_status`, cleared on finishing (approved at plan; proposed to the decisions log at close-out)
 - `docs/03-data-model.md`: one line for the column (approved at plan)
+- `book_position` selects `book_status.user_id`, as the other book views do: one more reader for 6.18's `user_id` drop to rewrite (schema review R1, MINOR)
 
 ## Plan
 
@@ -67,7 +68,7 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 1. Tests first: `test/book-position.test.ts` (vitest, TEST database) and `test/e2e/book-position.spec.ts` (AC-1); confirm both fail.
 2. `src/db/schema.ts` + `npm run db:generate` → `drizzle/00xx_*.sql`, its snapshot and the journal.
 3. `etl/views.sql`: `book_position (book_id, position_percent, words_left)` over live books Reading or Listening.
-4. `src/db/writes.ts`: `setBookPosition(userId, bookId, percent | null)` returning the value before, refused (409) unless the book is Reading or Listening; `saveBookStatus` clears the position on entering `read` and carries it in `prior`; `undoBookStatus` puts it back.
+4. `src/db/writes.ts`: `setBookPosition(userId, bookId, percent | null)` returning the value before, refused unless the book is Reading or Listening (`RefusedStatus`, the route's 400, as every status refusal is; *the plan said 409, corrected after spec review R1: 409 is the undo's "changed since"*); `saveBookStatus` clears the position on entering `read` and carries it in `prior`; `undoBookStatus` puts it back, and an undo that takes the start away (back to a prior with no start, or to the bare `to_read` a kept row falls back to) takes the position with it (*schema review R1*).
 5. `src/app/api/progress/book/position/route.ts`: `POST { bookId, percent }` (0–100 integer, or null to clear) answers `{ change }`; `DELETE { change }` puts the percent before back, a 409 when the position has moved since (the note route's pattern; *revised in Phase 2 from "undo is the same PUT with the value before", which would overwrite a later write*). The status route's `validChange` accepts `prior.positionPercent` (0–100 or null).
 6. `src/db/queries.ts`: `booksInFlight` reads `position_percent` and `words_left` from `book_position`.
 7. `src/components/BookPosition.tsx` (client) + `src/app/books/status/page.tsx`: the row's meta reads *N words left* with a position and a word count, the word count with no position (as today), *N% through* with a position and no word count; under the status control, *Where are you?* (or *40% through*) opens an inline percent field with Save, Clear and Cancel, then a toast with Undo. `src/app/globals.css` for its few rules, tokens only.

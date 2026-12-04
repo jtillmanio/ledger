@@ -51,10 +51,12 @@ const DONE_HREF = "/books/status?tab=done";
 const nBooks = (n: number) => `${n.toLocaleString()} ${n === 1 ? "book" : "books"}`;
 
 /** An In flight row's right-hand text (task 1.9b): the words left once a position is set, derived in
- * `book_position`; with none, or no word count to take it from, the word count as before, or nothing. */
+ * `book_position`; a position with no word count to take it from, *40% through*; with no position, the
+ * word count as before, or nothing. */
 const flightMeta = (b: FlyingBook) =>
   b.words_left !== null ? `${b.words_left.toLocaleString()} words left`
-    : b.word_count ? `${b.word_count.toLocaleString()} words` : null;
+    : b.position_percent !== null ? `${b.position_percent}% through`
+      : b.word_count ? `${b.word_count.toLocaleString()} words` : null;
 
 /** A row's status control (task 1.17b, D-131): the title is the row's own, with no `⋯` beside it. */
 function control(b: StatusBook & {
