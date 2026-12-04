@@ -1367,7 +1367,8 @@ test.describe("a full Up next shelf (2.2k)", () => {
 test.describe("more than one in hand (5.29)", () => {
   const DEC = "E2E Dash Also December";
   const NOV = "E2E Dash Also November";
-  const EAR = "E2E Dash Also Listen";
+  // Long enough to wrap in the row on the phone and in the split footer, so the glyph's place after the last word is tested.
+  const EAR = "E2E Dash Also Listen and the Rather Long Title";
   const ALSO = [
     { id: "e2e-dash-also-dec", title: DEC, status: "reading", started: "2026-12-01" },
     { id: "e2e-dash-also-nov", title: NOV, status: "reading", started: "2026-11-20" },
@@ -1401,6 +1402,22 @@ test.describe("more than one in hand (5.29)", () => {
     await expect(names.nth(1)).toHaveAttribute("href", "/book/e2e-dash-also-ear");
     await expect(names.nth(0).getByRole("img")).toHaveCount(0);
     await expect(names.nth(1).getByRole("img", { name: "Listening" })).toBeVisible();
+    // The glyph follows the title's last word, on its line, even when the title wraps (not at the box's far edge).
+    const gap = await names.nth(1).evaluate((a) => {
+      const walk = document.createTreeWalker(a, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.textContent!.trim() ? 1 : 3) });
+      const text = walk.nextNode()!;
+      const range = document.createRange();
+      const end = text.textContent!.trimEnd().length;
+      range.setStart(text, end - 1);
+      range.setEnd(text, end);
+      const last = range.getBoundingClientRect();
+      const glyph = a.querySelector("svg")!.getBoundingClientRect();
+      const lines = Math.round(a.getBoundingClientRect().height / parseFloat(getComputedStyle(a).lineHeight));
+      return { dx: glyph.left - last.right, dy: Math.abs((glyph.top + glyph.bottom) / 2 - (last.top + last.bottom) / 2), lines };
+    });
+    expect(gap.dx, "the glyph sits just after the last letter").toBeGreaterThanOrEqual(0);
+    expect(gap.dx, "the glyph sits just after the last letter").toBeLessThanOrEqual(12);
+    expect(gap.dy, "on the last letter's line").toBeLessThanOrEqual(6);
     await expect(allInFlight(page)).toHaveAttribute("href", "/books/status?tab=inflight");
     // The row is grey: no state colour on a name.
     expect((await computedStyle(names.nth(0), ["color"])).color).toBe(await tokenColour(page, "--ink"));

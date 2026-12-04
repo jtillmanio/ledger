@@ -2586,7 +2586,7 @@ section[data-plan="year"] h2.group-head{color:var(--blocked)}
 .now-also-kick,.now-also-sep{color:var(--muted)}
 .now-also-item .book-link{gap:4px;color:var(--ink);text-decoration:underline;text-decoration-color:var(--faint-deco);text-underline-offset:3px}
 .now-also-item .book-link:hover{text-decoration-color:currentColor}
-.now-also-item .ico{width:14px;height:14px;flex:none}
+.now-also-item .ico{width:14px;height:14px;vertical-align:-2px}
 .now-also-all{flex:none;min-height:44px;padding-block:0;white-space:nowrap;text-decoration:none}
 /* Task 2.2g (D-119), redrawn by 6.21 (MR-D19, frames E1–E6 of MR-E-Review-1; STYLE_GUIDE §17.8): where the
    book sits, a ladder inside Now's band, above *Next in*. One grid for every row (each li a subgrid), so the

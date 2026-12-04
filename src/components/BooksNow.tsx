@@ -71,9 +71,12 @@ export function AlsoReading({ books }: { books: Pick<InHandBook, "id" | "title" 
         {books.map((b) => (
           <span key={b.id} className="now-also-item">
             <span className="now-also-sep" aria-hidden="true"> · </span>
+            {/* One inline span inside the link's 24px box, so a wrapped title keeps the glyph after its last word. */}
             <Link href={bookHref(b.id)} scroll={false} prefetch={false} className="book-link">
-              {b.title}
-              {b.status === "listening" && <> <Headphones label="Listening" /></>}
+              <span className="now-also-name">
+                {b.title}
+                {b.status === "listening" && <> <Headphones label="Listening" /></>}
+              </span>
             </Link>
           </span>
         ))}
