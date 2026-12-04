@@ -1,7 +1,7 @@
 ---
 id: TASK-176
 title: 5.29 More than one book in hand: the dashboard shows them all
-status: Review
+status: Done
 depends_on: []
 size: S
 model: sonnet
