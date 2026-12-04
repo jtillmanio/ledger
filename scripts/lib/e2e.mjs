@@ -91,7 +91,8 @@ export const TOUCH_TAG = "@touch";
 export const TOUCH_PROJECT = "w390-touch";
 
 // `@feel`: a feel-pass surface screenshotted in its states, which design §10
-// asks for at the widths it names, 412 too (D-40): `@floor`'s projects and w412-light.
+// asks for at every width it names (D-40): `@floor`'s projects and w412-light.
+// Not 390, which §10 names too: it is 360's and 412's layout (D-208).
 export const FEEL_TAG = "@feel";
 export const E2E_FEEL = ["w360-light", "w412-light", "w768-light", "w1024-light", "w1280-light"];
 

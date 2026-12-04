@@ -65,6 +65,9 @@ minutes a shard at ten and the job passes without the `e2e-growth` label.
 
 ## Follow-ups
 
+- Split the flows out of the costliest floor tests, for headroom under the ceiling (owner, 2026-12-04) → docs/05-roadmap.md § 0.17b (TASK-181)
+- Design §10's feel-pass line still lists 390 among the screenshot widths; D-208 records that the suite now skips 390. Proposed edit to the line: "at 360, 412, 768, 1024 and 1280px (390 is 360's layout, D-208)" (spec review R1, needs owner approval) → pending owner approval: docs/04-design.md § 10. The UX floor
+
 ## Plan
 
 _Approved by the owner's go-ahead in session, 2026-12-04 ("just start implementation"), at d80913b1._

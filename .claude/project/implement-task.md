@@ -19,8 +19,8 @@
     and fail only in the full suites.
   - Then run `verify.full` until it passes; every later round (after a CI,
     audit or review fix, and the Phase 7 gate when code changed) runs it
-    again, with the touched specs in one project when the fix touched UI or a
-    spec.
+    again, with the touched specs (w390-light and w360-light) when the fix
+    touched UI or a spec.
   - Record each round in the Review log: `Verify R1 PASS | CI R1 FAIL
     (status.spec.ts:82, w768-light) → fixed | Verify R2 PASS | CI R2 PASS`.
 - **Run the chain yourself, in the background; don't delegate it to
@@ -55,7 +55,7 @@
   `scripts/branch-drift.mjs`, `.claude/rules/git.md` § *Merging*).
   - **Exit 0, "merge as-is"**: push the close-out as usual.
   - **Exit 1, "update first"**: `git rebase origin/main`. Then run
-    `verify.full` again (and the touched specs in one project when main's
+    `verify.full` again (and the touched specs, w390-light and w360-light, when main's
     changes or the rebase touched UI or a spec), and push with
     `git push --force-with-lease origin <task-branch>`: never `--force`,
     never a branch that isn't this task's (`workflow.allowForceWithLease`).

@@ -18,7 +18,7 @@ const STATE = "test/e2e/.auth/state.json";
 const specFiles = readdirSync("test/e2e").filter((f) => f.endsWith(".spec.ts"));
 
 // E2E_AREAS (roadmap 0.15): each project runs the chosen areas' spec files,
-// and a core project the `@critical` tests of the rest too (areaFilter).
+// and a critical project (E2E_CRITICAL) the `@critical` tests of the rest too (areaFilter).
 // Unset, `areas` is null and every project runs every spec file.
 const projectsOfScope = plannedProjects(
   plan.scope,

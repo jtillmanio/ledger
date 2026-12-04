@@ -115,7 +115,7 @@ for UI. "It will show up on `main`" is not a test: a failure found after merge
 means reverting `main`. Run every suite that applies, not just the one nearest
 the change. The browser suite, with axe (D-80), runs whole only in CI
 (D-141): locally, `/verify` runs `npm run test:no-e2e` and the specs the
-branch added or changed in one project (`node scripts/test-files.mjs
+branch added or changed, each test once (`node scripts/test-files.mjs
 <specs>`). CI's `check` on a PR that is ready for review runs every width,
 light and dark (`npm run test:e2e:full`, sharded), and that run is the gate.
 Which specs it runs follows the PR's paths (D-173, roadmap 0.15): a change

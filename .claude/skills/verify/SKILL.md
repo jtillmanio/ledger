@@ -1,6 +1,6 @@
 ---
 name: verify
-description: Full local verification gate for the Ledger — typecheck, lint, every test suite CI runs except the browser suite, plus the browser specs the change touched in one project. Run before pushing any branch.
+description: Full local verification gate for the Ledger — typecheck, lint, every test suite CI runs except the browser suite, plus the browser specs the change touched, each test once (w390-light and w360-light). Run before pushing any branch.
 ---
 
 # Verify

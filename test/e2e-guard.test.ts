@@ -430,7 +430,13 @@ describe("e2eProjects: which project runs which test", () => {
   });
 
   it("no spec branches on running in w390-light: the floor runs at w360-light, so such a branch in a floor test never runs (0.17)", () => {
-    const offenders = specs.filter((f) => /project\.name\s*[!=]==?\s*["'`]w390-light["'`]/.test(spec(f)));
+    // Either order, and a list the name is looked up in.
+    const branch = /project\.name\s*[!=]==?\s*["'`]w390-light["'`]|["'`]w390-light["'`]\s*[!=]==?\s*[\w.]*project\.name|["'`]w390-light["'`][^\n]*\]\.includes\([\w.]*project\.name\)/;
+    expect(branch.test(`if (info.project.name === "w390-light") {`)).toBe(true);
+    expect(branch.test(`if ("w390-light" !== testInfo.project.name) {`)).toBe(true);
+    expect(branch.test(`if (["w360-light", "w390-light"].includes(info.project.name)) {`)).toBe(true);
+    expect(branch.test(`const ONCE = { tag: "@at-w390-light" };`)).toBe(false);
+    const offenders = specs.filter((f) => branch.test(spec(f)));
     expect(offenders).toEqual([]);
   });
 
