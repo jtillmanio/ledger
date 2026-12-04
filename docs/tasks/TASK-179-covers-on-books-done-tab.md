@@ -1,7 +1,7 @@
 ---
 id: TASK-179
 title: 6.37 Covers on the books Done tab
-status: In progress
+status: Review
 depends_on: []
 size: S
 model: sonnet
@@ -29,10 +29,10 @@ Every row on the books Done tab, the years' and *Stopped*'s, shows the book's co
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim): (proposed; the owner agrees it by merging or edits it first) `npm test`: `booksDone` returns each book's `cover_url`. In the browser (0.11) at 390 and 1280px, light and dark: every Done row, *Stopped* included, has a 28×42 cover box before its title, holding the image for a book with a cover and its initials for one without; with *Show covers* off every box is the placeholder; axe passes.
-- [ ] AC-2: The Done tab's images load lazily (expected: an image below the fold has `loading="lazy"` and is not requested until it is scrolled near), and no row moves when a cover arrives (expected: CLS on the tab unchanged within the route's budget).
-- [ ] AC-3: In flight's and Up next's rows are unchanged unless the plan gate decided otherwise (expected: no cover box in them).
-- [ ] AC-4: The Done tab meets the UX floor (`docs/04-design.md` § 10) for what this adds: the cover is decorative (`alt=""`, the title still the row's name), and screenshots at each `ui.viewports` width.
+- [x] AC-1 (roadmap **Check:**, verbatim): (proposed; the owner agrees it by merging or edits it first) `npm test`: `booksDone` returns each book's `cover_url`. In the browser (0.11) at 390 and 1280px, light and dark: every Done row, *Stopped* included, has a 28×42 cover box before its title, holding the image for a book with a cover and its initials for one without; with *Show covers* off every box is the placeholder; axe passes.
+- [x] AC-2: The Done tab's images load lazily (expected: an image below the fold has `loading="lazy"` and is not requested until it is scrolled near), and no row moves when a cover arrives (expected: CLS on the tab unchanged within the route's budget).
+- [x] AC-3: In flight's and Up next's rows are unchanged unless the plan gate decided otherwise (expected: no cover box in them).
+- [x] AC-4: The Done tab meets the UX floor (`docs/04-design.md` § 10) for what this adds: the cover is decorative (`alt=""`, the title still the row's name), and screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -58,7 +58,11 @@ Every row on the books Done tab, the years' and *Stopped*'s, shows the book's co
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- Every route's loading skeleton should draw what its loaded screen draws (cover boxes, each text line at its size), app-wide; owner at the plan gate, 2026-12-04: *skeleton blocks before loading … for all loaded text on the app too (probably a different task)*. Proposed: a new phase 6 roadmap item that audits every `loading.tsx` against its loaded rows, with a proposed Check (approved at plan) → placement at close-out: `docs/05-roadmap.md` § Phase 6
+- Every route's loading skeleton should draw what its loaded screen draws (cover boxes, each text line at its size), app-wide; owner at the plan gate, 2026-12-04: *skeleton blocks before loading … for all loaded text on the app too (probably a different task)* → docs/05-roadmap.md § 6.39 (new) (approved at plan)
+- `scripts/screen.ps1` and `scripts/screen.sh` print CSS instead of the screen for `status`, `follow`, `finishoffer` and `thisorthat`, and cut `bdash` after its first inner section → docs/05-roadmap.md § 6.40 (new)
+- `test/e2e/status.spec.ts` › the loading-skeleton tab strip test read a null `boundingBox` once in a local multi-file run; it passed 12 repeats, the whole file and CI → docs/05-roadmap.md § 6.39 (new)
+- The AC-2 layout-shift assertion has no positive control (test-auditor note) → not tracked: the lazy-loading half fails without the change, and the UI walk measured a 0.0002 shift with the first rows' tops unchanged as covers arrived
+- `test/e2e/shard-times.json` needed the new spec's time → not tracked: done in this PR (plan revision)
 
 ## Plan
 
@@ -97,13 +101,18 @@ Approved 2026-12-04 at the plan gate. The owner widened it there: **In flight's 
 
 _Filled by /implement-task. One line per round._
 
+- Verify R1 FAIL(2: shard balance with the new spec untimed; `eslint-ignores` timed out under load, passes alone) → revision 1 → R2 PASS (vitest 3063 passed, 11 skipped; views ok; ETL 429)
+- Local browser, w390-light: `status-covers.spec.ts` 4/4; `status.spec.ts` with its neighbours 65/66 (the skeleton tab strip, one null `boundingBox`), then 12/12 repeats and the file 43/43
+- CI R1 PASS on 388f5c5a (run 47389052506: all ten shards, `tests`, `e2e-budget`); Vercel pass; Claude's PR review no issues; Lighthouse switch off
+- Spec R1 APPROVE | Schema R1 APPROVE | Audit R1 PASS | UI R1 PASS (all six widths, light and dark; development database: To read → Reading and → DNF on one book, both undone)
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 1

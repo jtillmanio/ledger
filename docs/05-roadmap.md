@@ -6636,7 +6636,7 @@ it is converted.
     row's top is no more than 1.5rem below the heading's bottom, as at
     834px; the controls stay in the right column and stick; axe passes.
 
-- ☐ 6.37 **Covers on the books Done tab** · S. Owner intake, 2026-12-02:
+- ☑ 6.37 **Covers on the books Done tab** · S. Owner intake, 2026-12-02:
   *Covers on Done page in status.* `/books/status?tab=done` draws its rows
   with `StatusBookRow`, which has no cover, and `booksDone`
   (`src/db/queries.ts`) doesn't read `cover_url`; the Library's rows draw
@@ -6666,6 +6666,34 @@ it is converted.
     pages at scroll 0 the right column's top is within 4px of the heading
     block's top; after scrolling a long page the column is still on screen;
     axe passes.
+
+- ☐ 6.39 **Every loading skeleton draws what its screen draws** · M. Owner,
+  at TASK-179's plan gate (6.37, PR #408), 2026-12-04: skeleton blocks before
+  loading for all loaded text across the app. Each route's `loading.tsx` is
+  meant to be the loaded geometry in `--sunk` (STYLE_GUIDE § 9), and they
+  have drifted: audit each against its loaded rows (cover boxes, each line of
+  text at its size, controls). 6.35 is `/progress`'s chips. *From TASK-179:*
+  `test/e2e/status.spec.ts` › *the loading skeletons hold the tab strip's
+  size* read a null `boundingBox` once in a local multi-file run (it passed
+  12 repeats, the whole file and CI); if the audit touches it, make it
+  measure only a visible strip.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    in the browser (0.11) at 360 and 1280px, light and dark: for every route
+    with a `loading.tsx`, the skeleton's first row is within 4px of the
+    loaded first row's top and height, and has a `--sunk` box of the loaded
+    cover's size where that row draws a cover; `npm test` fails for a
+    `loading.tsx` the comparison doesn't list; axe passes.
+
+- ☐ 6.40 **The screen script prints the whole screen it is asked for** · S.
+  From TASK-179 (6.37, PR #408). `scripts/screen.ps1` and `scripts/screen.sh`
+  start at the first line holding `data-id="<id>"` and stop at the first
+  `</section>`. `design/mockups.html`'s stylesheet names `status`, `follow`,
+  `finishoffer` and `thisorthat` before their sections, so those print CSS
+  first; `bdash` has sections inside its own, so it is cut after its first.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: for every screen id in `design/mockups.html`, both scripts'
+    output starts at that screen's `<section class="screen" data-id="<id>">`
+    and ends at that section's own closing tag; an unknown id exits 1.
 
 - ☐ 6.9 **Revisit the theme** — do this near the end, once every screen exists
   and you have lived with it on a phone for a few weeks · M
