@@ -1,7 +1,7 @@
 ---
 id: TASK-180
 title: 0.17 The floor runs once per phone layout
-status: Review
+status: Done
 depends_on: []
 size: S
 model: opus
