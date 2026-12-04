@@ -1,7 +1,7 @@
 ---
 id: TASK-181
 title: 0.17b The heaviest floor tests stop repeating their flows
-status: Review
+status: Done
 depends_on: [TASK-180]
 size: M
 model: opus
@@ -28,11 +28,11 @@ The browser suite has room to grow again under D-161's ceiling: the costliest te
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim): On the PR's full CI run, the `e2e-budget` summary shows the suite at
-least 2.0 minutes under `main`'s, with no test dropped: every split test's
-assertions are in its floor half or its flow half, and the PR lists each split
-with its time before and after. `test/e2e/shard-times.json` is refreshed from
-that run.
+- [x] AC-1 (roadmap **Check:**, verbatim, as the owner reworded it at close-out): On the PR's full CI run, the tests the PR changes are at least 2.0
+minutes under `main`'s same tests, with every assertion kept and no test
+dropped: every split test's assertions are in its floor half or its flow half,
+and the PR lists each split with its time before and after.
+`test/e2e/shard-times.json` is refreshed from that run.
 - [x] AC-2: Each split's flow half (keys, a write, its Undo) is tagged `@at-w390-light` and its floor half reaches the same state without the flow (a seed, a URL or one click) and keeps every axe, contrast, size and screenshot check the original made, at the original's projects.
 - [x] AC-3: Every split test file still passes in w390-light locally (`node scripts/test-files.mjs <spec>`), and the PR's full CI run passes at every project.
 
@@ -85,6 +85,8 @@ Approved 2026-12-04 (owner: "approve both", A + B). Re-priced from `main`'s run 
 - Audit R1 PASS (the harness test fails on `e35ba11f`'s helper at 3,048 ms; the split keeps every assertion)
 - CI R1 (run 47417929425) PASS at every project; `e2e-budget` −0.5 min against `main`'s 47394837280, so AC-1 is not met on this run: the tests this PR changed fell 176 s (326 → 150 s), every other test ran 5.5% slower (+147 s). `shard-times.json` refreshed from it.
 - schema-reviewer and ui-verifier: n/a (test code and docs only)
+- Drift R1 update first (behind #408; roadmap, task list and shard-times.json conflicted, both sides kept, this task's roadmap item renumbered 6.41) → rebased | Verify R3 PASS | CI R2 (run 47428289115) PASS at every project; `e2e-budget` −0.5 min against `main`'s 47424955506, the tests this PR changed 338 → 159 s
+- Owner accepted at close-out, 2026-12-04: AC-1's Check reworded to the tests the PR changes (−2.9 and −3.0 min on the two runs)
 
 ## Blocked
 

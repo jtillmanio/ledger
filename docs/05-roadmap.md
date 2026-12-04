@@ -544,7 +544,7 @@ minutes a shard at ten and the job passes without the `e2e-growth` label.
 
 ---
 
-### ☐ 0.17b The heaviest floor tests stop repeating their flows · M
+### ☑ 0.17b The heaviest floor tests stop repeating their flows · M
 From 0.17 (owner, 2026-12-04). After 0.17 the suite is about 5.5 minutes a
 shard at ten, under the ceiling by about 4.5 minutes of suite time: a few
 tasks' worth. Most of the costliest tests are floor or behaviour tests that
@@ -562,12 +562,15 @@ new-shelf's Back to <shelf> (27 s each).
 - Chosen from a `main` run's `e2e-times` artifact, the costliest first, until
   the suite is at least 2 minutes under `main`'s.
 
-**Check:** On the PR's full CI run, the `e2e-budget` summary shows the suite at
-least 2.0 minutes under `main`'s, with no test dropped: every split test's
-assertions are in its floor half or its flow half, and the PR lists each split
-with its time before and after. `test/e2e/shard-times.json` is refreshed from
-that run.
-*(Check proposed by Claude; the owner agrees it by merging, or edits it first.)*
+**Check:** On the PR's full CI run, the tests the PR changes are at least 2.0
+minutes under `main`'s same tests, with every assertion kept and no test
+dropped: every split test's assertions are in its floor half or its flow half,
+and the PR lists each split with its time before and after.
+`test/e2e/shard-times.json` is refreshed from that run.
+*(Check proposed by Claude; reworded by the owner at close-out, 2026-12-04,
+PR #409: the whole suite against one `main` run swings by about 3 minutes from
+run to run, more than the 2.0 asked. PR #409's two runs: −2.9 and −3.0 min on
+the tests it changed, −0.5 min on the whole suite each time.)*
 
 ---
 
