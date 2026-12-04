@@ -5891,7 +5891,7 @@ it is converted.
     nothing listed, the empty state's *Add a book* opens the same sheet, not
     `/books/add`; focus returns to the button; axe passes.
 
-- ☐ 5.29 **More than one book in hand: the dashboard shows them all** · S.
+- ☑ 5.29 **More than one book in hand: the dashboard shows them all** · S.
   Owner intake, 2026-12-02: *Can I be reading multiple books at once?* You
   can: status is per book, any number can be Reading or Listening, and *In
   flight* lists every one (1.9, 1.23). The books dashboard draws only one:

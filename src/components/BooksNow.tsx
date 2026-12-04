@@ -9,6 +9,9 @@ import { bookHref } from "@/components/StatusBookRow";
 import WhereItSits from "@/components/WhereItSits";
 import type { ReadingSettings } from "@/lib/settings";
 
+/** The books status screen's In flight tab (task 1.9), every book in hand: where *All in flight* leads (5.29). */
+const IN_FLIGHT_HREF = "/books/status?tab=inflight";
+
 const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
 /** A small count as a word, the way the feel pass's copy says it (§15): *nine days*. */
 export const said = (n: number) => WORDS[n] ?? String(n);
@@ -54,6 +57,36 @@ export function nowFoot(book: InHandBook, s: ReadingSettings, now = new Date()):
 }
 
 /**
+ * *Also reading* (task 5.29, §14.1, D-40): the other books in hand, in one row, in the order given
+ * (booksInHand's, after the hero). Each title is a link to its book's sheet (task 3.5b); a Listening one
+ * carries the headphones glyph inside its link, so its name says *Listening* too (1.23, glyph plus text).
+ * *All in flight* opens the status screen's In flight tab, which lists every one (1.9). None: nothing.
+ */
+export function AlsoReading({ books }: { books: Pick<InHandBook, "id" | "title" | "status">[] }) {
+  if (books.length === 0) return null;
+  return (
+    <div className="now-also">
+      <p className="now-also-text">
+        <span className="now-also-kick">Also reading</span>
+        {books.map((b) => (
+          <span key={b.id} className="now-also-item">
+            <span className="now-also-sep" aria-hidden="true"> · </span>
+            {/* One inline span inside the link's 24px box, so a wrapped title keeps the glyph after its last word. */}
+            <Link href={bookHref(b.id)} scroll={false} prefetch={false} className="book-link">
+              <span className="now-also-name">
+                {b.title}
+                {b.status === "listening" && <> <Headphones label="Listening" /></>}
+              </span>
+            </Link>
+          </span>
+        ))}
+      </p>
+      <Link href={IN_FLIGHT_HREF} prefetch={false} className="btn sec now-also-all">All in flight</Link>
+    </div>
+  );
+}
+
+/**
  * Now (§14.1, task 2.2): the book in hand, the dashboard's only large thing. The cover, *Reading
  * now* (or *Listening now* with the headphones glyph, 1.23), the title in Newsreader, the author,
  * the page count in mono, and the foot. The title opens the book's sheet (task 3.5b). No page position, meter or sittings until 2.1b (Q1).
@@ -65,9 +98,13 @@ export function nowFoot(book: InHandBook, s: ReadingSettings, now = new Date()):
  * *Next in* (2.2d): when the book is in something you follow as Reading, one grey line under
  * the band names the next book there. Two links (task 5.9b, TASK-140): the follow's name to its page (a
  * subseries has none, so it stays text) and the title to the book's sheet (task 3.5b).
+ * *Also reading* (5.29): with more than one book in hand, the others, after the foot; from 768px the foot
+ * and the row split the footer 1 : 1, as the comics hero's *Since Tuesday* and *Also reading* do (§14.5, §14.6).
  */
-export default function BooksNow({ book, settings, next = null }: {
+export default function BooksNow({ book, settings, next = null, others = [] }: {
   book: InHandBook; settings: ReadingSettings; next?: NextIn | null;
+  /** The other books in hand, in booksInHand's order (5.29). */
+  others?: Pick<InHandBook, "id" | "title" | "status">[];
 }) {
   const listening = book.status === "listening";
   const foot = nowFoot(book, settings);
@@ -103,7 +140,12 @@ export default function BooksNow({ book, settings, next = null }: {
           <span className="now-next-go" aria-hidden="true">›</span>
         </div>
       )}
-      {foot && <p className="now-foot">{foot}</p>}
+      {(foot || others.length > 0) && (
+        <div className="now-feet">
+          {foot && <p className="now-foot">{foot}</p>}
+          <AlsoReading books={others} />
+        </div>
+      )}
     </section>
   );
 }
