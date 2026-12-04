@@ -1,7 +1,7 @@
 ---
 id: TASK-173
 title: 5.26 Plan a reread
-status: Review
+status: Done
 depends_on: []
 size: M
 model: opus
@@ -143,7 +143,7 @@ since under the plan lock. `moveplan` gets a notes entry.
 
 ## Review log
 
-Verify R1 FAIL(4: plan-period ×2, plan-acceptance, e2e-shards: tests pinning the old rule, and the shard plan with the new spec unpriced) → R2 PASS | CI R1 PASS (40c0889, every area) | Spec R1 CHANGES (On deck hole; the Check not tested as written) → R2 APPROVE | Schema R1 APPROVE (3 MINOR, fixed) → R2 APPROVE | Verify R3 PASS | CI R2 PASS (c8723ce, every area) | Audit R1 PASS (one non-AC edge test non-discriminating; no change) | UI R1 PASS (six widths; the dev DB took 0038 and views.sql first; data left as found)
+Verify R1 FAIL(4: plan-period ×2, plan-acceptance, e2e-shards: tests pinning the old rule, and the shard plan with the new spec unpriced) → R2 PASS | CI R1 PASS (40c0889, every area) | Spec R1 CHANGES (On deck hole; the Check not tested as written) → R2 APPROVE | Schema R1 APPROVE (3 MINOR, fixed) → R2 APPROVE | Verify R3 PASS | CI R2 PASS (c8723ce, every area) | Audit R1 PASS (one non-AC edge test non-discriminating; no change) | UI R1 PASS (six widths; the dev DB took 0038 and views.sql first; data left as found) | Drift R1 update first (behind 1, #402; both changed the mockups and globals.css) → rebased | Verify R4 PASS | CI R3 PASS (1a12291, every area) | Drift R2 merge as-is
 
 ## Blocked
 
@@ -151,7 +151,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds: 3
+- Verify rounds: 4
 - Review rounds: 2
 - First-pass AC FAILs: 0 (the Check's *leaves no plan row* was not tested as written until R2)
 - Plan revisions after approval: 1 (review R1: no reread On deck; *Started* on a workbook read; the undo's check under the plan lock)
