@@ -1,14 +1,14 @@
 ---
 id: TASK-178
 title: 6.36 Top Books has no gap above its list on desktop
-status: Ready
+status: In progress
 depends_on: []
 size: S
 model: sonnet
 autonomy: unattended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: aa8844ff
 ---
 
 # TASK-178 — 6.36 Top Books has no gap above its list on desktop
@@ -53,9 +53,31 @@ On a desktop-width screen, Top Books' list starts right under its heading, as it
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- Other rail pages (Out of scope): Shelves, a shelf and Series detail already set `grid-template-rows:auto 1fr` at 1024px+, so they don't open this gap; Top books was the only one without it (approved at plan) → not tracked: nothing to do
+- The Check's "as at 834px": at 834px the controls sit between the heading and the list (92px apart on the development data), so the comparison doesn't hold literally; the measurable bound (≤ 1.5rem at 1024 and 1280px) is what the spec asserts (approved at plan) → not tracked: raised in the PR for the owner, who agrees or edits the proposed Check
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+**Cause, measured** (development data, `/books/top`, 800px high): `.app` is a `min-height:100dvh` flex column, so `main` stretches to the viewport and the `.top-page` grid gets a definite height. With the default `align-content` the spare height is shared between its two `auto` rows: 233.5px / 446.5px, so a 44px heading's row is 233.5px and the first list row starts 191px under the heading at 1024 and 1280px (262px with a one-row list, 178px on *No year*). At 834px the page is block flow: unaffected. A second desktop fault, same block: `.top-empty` has no grid area, so in the empty state auto-placement puts it in the free rail cell beside the heading (x 712 vs 96). With `grid-template-rows:auto 1fr` and `.top-empty{grid-area:list}` injected, the gap is 5px (whole list and one row) and the empty state's 20px, under the heading. Shelves, a shelf and Series detail already use `auto 1fr` for this reason.
+
+Steps:
+
+1. Tests first in `test/e2e/top-books.spec.ts` (below); confirm AC-1 and AC-2 fail on the 1986 year, *No year*, the tall-viewport 1987 and the empty state.
+2. `src/app/globals.css`, the Top books `@media (min-width:1024px)` block: `.top-page` gains `grid-template-rows:auto 1fr`; `.top-empty{grid-area:list}`; a comment naming the cause.
+3. Extract the empty state's `<main>` from `src/app/books/top/page.tsx` into `TopEmpty` in a new `src/components/TopEmpty.tsx` (server component, same markup), so the spec renders the real markup (a page file may not export it).
+4. `loading.tsx` unchanged: its `.top-page` is a block child of `LoadingMain`'s `<main>`, not stretched, so it has no gap; AC-4's test guards it.
+
+Files: `src/app/globals.css` (the fix); `src/app/books/top/page.tsx` (uses `TopEmpty`); `src/components/TopEmpty.tsx` (new, not in Files likely touched: the empty state's markup for the spec); `test/e2e/top-books.spec.ts`.
+
+Test strategy (`test/e2e/top-books.spec.ts`, each `@at-w390-light` since it sets its own viewport and theme):
+- AC-1 + AC-2 `6.36 AC-1, AC-2: at 1024 and 1280px, light and dark, the first row sits within 1.5rem of the heading in 1987, 1986, No year; the rail stays right and sticks; the floor`: viewport height 1600 so even 1987's 14 rows leave spare height (fails before); 1986 (4 reads) and *No year* fail at any height. Rail x ≥ list's right edge; `position:sticky`, and after a scroll at 800px high the rail's top stays at its sticky offset. `floor()` (axe, contrast, no sideways scroll, nothing `--danger`) on 1987 at each width and theme; screenshot `top-books-1024-<scheme>`.
+- AC-2 empty `6.36 AC-2: the empty state sits under the heading at 1024 and 1280px, light and dark`: `swapMain` with `renderToStaticMarkup(TopEmpty)`; `.top-empty` top within 1.5rem of the heading and at its x; `floor()`. Fails before (beside the heading).
+- AC-3 `6.36 AC-3: at 360, 390 and 834px the page stacks as before`: block layout, heading → controls → list at one left edge, 4px and 16px apart (±1), the values measured before the fix. A guard: passes before and after.
+- AC-4 `6.36 AC-4: the loading skeleton's list starts under its heading at 1024px`: `swapMain` with `Loading`; `.top-list` within 1.5rem of `.top-head` and at the loaded list's x. A guard: the skeleton has no gap today.
+
+Risks: `1fr` under an indefinite height sizes to content, so it can't make the page taller than today; the sticky rail is unchanged. The 1.5rem bound is read from the root font size, not hard-coded px.
+
+Size: 4 files, CSS only plus one extracted component; no schema.
 
 ## Review log
 
