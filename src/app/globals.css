@@ -2282,11 +2282,13 @@ p.muted[id^="dnd-help"]{margin:.5rem 0 0}
 .top-empty{display:flex;flex-direction:column;align-items:flex-start;gap:.75rem;margin:1rem 0}
 .sk-select{height:44px;border-radius:var(--r-md)}
 @media (min-width:1024px){
+  /* `auto 1fr`: <main> stretches to the viewport, and two `auto` rows would share its spare height,
+     pushing the list down from the heading (task 6.36). The empty and error states take the list's cell. */
   .top-page{display:grid;grid-template-columns:minmax(0,1fr) var(--aside-w);column-gap:2rem;align-items:start;
-    grid-template-areas:"head ctl" "list ctl"}
+    grid-template-rows:auto 1fr;grid-template-areas:"head ctl" "list ctl"}
   .top-head{grid-area:head}
   .top-ctl{grid-area:ctl;position:sticky;top:calc(var(--bar-h) + 1rem)}
-  .top-list{grid-area:list}
+  .top-list,.top-empty,.top-error{grid-area:list}
 }
 /* *Rank it* on a *Not ranked yet* row (TASK-077): grey, 44px on the phone like the row's handle and ⋯. */
 .qrow .btn.sm.toprank{align-self:center}

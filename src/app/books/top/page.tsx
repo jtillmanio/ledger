@@ -1,5 +1,6 @@
 import Link from "next/link";
 import TopBooks, { UndatedReads, YearSwitch, type TopRow } from "@/components/TopBooks";
+import TopEmpty from "@/components/TopEmpty";
 import { topBooksYear, topBookYears, type TopRead } from "@/db/queries";
 import { requireUserId } from "@/lib/auth";
 import { today } from "@/lib/finish-date";
@@ -47,13 +48,10 @@ export default async function TopBooksPage({ searchParams }: { searchParams: Pro
 
   if (years.length === 0 && undated === 0) {
     return (
-      <main className="top-page">
-        <h1 className="top-head">Top books</h1>
-        <div className="top-empty">
-          <p>No finished books yet. Books you mark Read appear here by year for ranking.</p>
-          <Link href="/books/list" className="btn">Open the Library</Link>
-        </div>
-      </main>
+      <TopEmpty>
+        <p>No finished books yet. Books you mark Read appear here by year for ranking.</p>
+        <Link href="/books/list" className="btn">Open the Library</Link>
+      </TopEmpty>
     );
   }
 

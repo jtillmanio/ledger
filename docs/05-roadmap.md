@@ -6555,7 +6555,7 @@ it is converted.
     tall, as the loaded chips are, and the first list row's top moves by no
     more than 1px when the page replaces the skeleton; axe passes.
 
-- ☐ 6.36 **Top Books has no gap above its list on desktop** · S. Owner,
+- ☑ 6.36 **Top Books has no gap above its list on desktop** · S. Owner,
   2026-12-01, at the books cutover (TASK-061): *Top Books page has weird
   spacing at the top before the list; anything past tablet size.* From
   1024px `/books/top` is a two-column grid (`.top-page`, `globals.css`:
@@ -6583,6 +6583,19 @@ it is converted.
     included, has a 28×42 cover box before its title, holding the image
     for a book with a cover and its initials for one without; with *Show
     covers* off every box is the placeholder; axe passes.
+
+- ☐ 6.38 **A rail page's right column starts level with its heading** · S.
+  Measured at 6.36's browser walk (TASK-178, PR #406). From 1024px, at
+  scroll 0, the right column of `/books/top`, `/books/shelves`, a shelf and
+  a series starts 72px below the heading's block: its sticky offset,
+  `calc(var(--bar-h) + 1rem)` with `--bar-h` 80px, already applies before
+  any scrolling. The mockup's desktop frame starts the rail in the same row
+  as the h1.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    in the browser (0.11) at 1024 and 1280px, light and dark: on those four
+    pages at scroll 0 the right column's top is within 4px of the heading
+    block's top; after scrolling a long page the column is still on screen;
+    axe passes.
 
 - ☐ 6.9 **Revisit the theme** — do this near the end, once every screen exists
   and you have lived with it on a phone for a few weeks · M

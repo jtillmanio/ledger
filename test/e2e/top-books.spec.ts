@@ -9,7 +9,12 @@
 // The fixture is 1987, a year no other spec reads, so the list is exactly this file's: twelve reads
 // ranked 1–12, two unranked, and one read with no date. Every test starts from that ranking.
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { createElement, type ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { E2E_USER } from "../../scripts/lib/e2e.mjs";
+import TopError from "../../src/app/books/top/error";
+import TopLoading from "../../src/app/books/top/loading";
+import TopEmpty from "../../src/components/TopEmpty";
 import { testSql, type TestSql } from "../db";
 import { FLOOR, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, screenshot, tokenColour } from "./helpers";
 
@@ -630,4 +635,144 @@ test("5.9b AC-3: a press on a place link opens its page and starts no drag: the 
   await expect(titles(page)).toHaveText([...RANKED, ...UNRANKED].map(titleOf));
   await expect(page.locator(".toast")).toHaveCount(0);
   expect(await stored()).toEqual(START);
+});
+
+// --- Task 6.36 (TASK-178): on the desktop the list starts under the heading, as on a tablet --------------------------
+
+const DESKTOP = [1024, 1280] as const;
+const SCHEMES = ["light", "dark"] as const;
+
+/** `under` starts below the heading and no more than 1.5rem from it (AC-1); returns both boxes. */
+async function expectUnderHeading(page: Page, under: Locator, where: string) {
+  const head = (await page.locator(".top-head").boundingBox())!;
+  const box = (await under.boundingBox())!;
+  const rem = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
+  const gap = box.y - (head.y + head.height);
+  expect(gap, `${where}: below the heading`).toBeGreaterThanOrEqual(0);
+  expect(gap, `${where}: ${gap}px under the heading`).toBeLessThanOrEqual(1.5 * rem);
+  return { head, box };
+}
+
+/**
+ * Puts static markup in place of the loaded page's <main>, so it gets the real CSS, fonts and width. The page is
+ * hydrated first: swapped earlier, React would regenerate the page over it.
+ */
+async function swapMain(page: Page, element: ReactElement) {
+  await hydrated(page.getByRole("combobox", { name: "Year" }));
+  await page.evaluate((markup) => { document.querySelector("main")!.outerHTML = markup; }, renderToStaticMarkup(element));
+}
+
+test("6.36 AC-1, AC-2: at 1024 and 1280px, light and dark, the first row sits within 1.5rem of the heading in 1987, 1986 and No year; the rail stays right and sticks; the floor", ONCE, async ({ page }, info) => {
+  test.slow();
+  const years = [
+    { name: "more than ten reads", url: PAGE },
+    { name: "ten or fewer reads", url: `/books/top?year=${SORT_YEAR}` },
+    { name: "No year", url: "/books/top?year=none" },
+  ];
+  for (const width of DESKTOP) {
+    for (const colorScheme of SCHEMES) {
+      await page.emulateMedia({ colorScheme });
+      for (const year of years) {
+        const where = `${year.name} at ${width} ${colorScheme}`;
+        // Taller than any of the three lists: the height the page has to spare is what opened the gap.
+        await page.setViewportSize({ width, height: 1600 });
+        await open(page, year.url);
+        await expectUnderHeading(page, rows(page).first(), where);
+        const list = (await page.locator(".top-list").boundingBox())!;
+        const rail = (await page.locator(".top-ctl").boundingBox())!;
+        expect(rail.x, `${where}: the rail is right of the list`).toBeGreaterThan(list.x + list.width - 1);
+      }
+
+      // The long year at an ordinary height: the same gap, and the rail holds its offset as the list scrolls.
+      await page.setViewportSize({ width, height: 800 });
+      await open(page);
+      await expectUnderHeading(page, rows(page).first(), `1987 at ${width}x800 ${colorScheme}`);
+      await floor(page);
+      await screenshot(page, info, `top-books-gap-${width}-${colorScheme}`);
+      const stick = await page.locator(".top-ctl").evaluate((el) => {
+        const s = getComputedStyle(el);
+        return { position: s.position, top: parseFloat(s.top) };
+      });
+      expect(stick.position).toBe("sticky");
+      await page.evaluate(() => window.scrollTo(0, 400));
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(400);
+      expect(Math.abs((await page.locator(".top-ctl").boundingBox())!.y - stick.top), `the rail sticks at ${width} ${colorScheme}`)
+        .toBeLessThanOrEqual(1);
+    }
+  }
+});
+
+test("6.36 AC-2: the empty state sits under the heading at 1024 and 1280px, light and dark", ONCE, async ({ page }, info) => {
+  for (const width of DESKTOP) {
+    for (const colorScheme of SCHEMES) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.emulateMedia({ colorScheme });
+      await open(page);
+      // The test user always has reads, so the empty state's frame is drawn in the page's place, holding a line
+      // and a button as the page's does.
+      await swapMain(page, createElement(TopEmpty, null,
+        createElement("p", null, "No finished books yet."),
+        createElement("a", { href: "/books/list", className: "btn" }, "Open the Library")));
+      const { head, box } = await expectUnderHeading(page, page.locator(".top-empty"), `empty at ${width} ${colorScheme}`);
+      expect(Math.abs(box.x - head.x), `empty at ${width}: in the heading's column`).toBeLessThanOrEqual(1);
+      await floor(page);
+      await screenshot(page, info, `top-books-empty-${width}-${colorScheme}`);
+    }
+  }
+});
+
+test("6.36: the error state sits under the heading at 1024 and 1280px, light and dark, and stacks as before on the phone", ONCE, async ({ page }, info) => {
+  const error = createElement(TopError, { error: new Error("e2e"), reset: () => {} });
+  const said = page.locator(".top-page .plan-error");
+  const retry = page.getByRole("button", { name: "Try again" });
+  for (const width of DESKTOP) {
+    for (const colorScheme of SCHEMES) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.emulateMedia({ colorScheme });
+      await open(page);
+      await swapMain(page, error);
+      const { head, box } = await expectUnderHeading(page, said, `error at ${width} ${colorScheme}`);
+      const button = (await retry.boundingBox())!;
+      expect(Math.abs(box.x - head.x), `error at ${width}: the message is in the heading's column`).toBeLessThanOrEqual(1);
+      expect(Math.abs(button.x - head.x), `error at ${width}: so is Try again`).toBeLessThanOrEqual(1);
+      expect(button.y, `error at ${width}: Try again is under the message`).toBeGreaterThanOrEqual(box.y + box.height);
+      await floor(page);
+      await screenshot(page, info, `top-books-error-${width}-${colorScheme}`);
+    }
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  await swapMain(page, error);
+  const head = (await page.locator(".top-head").boundingBox())!;
+  const box = (await said.boundingBox())!;
+  const button = (await retry.boundingBox())!;
+  // The message's own 1rem margins: above it, and below it before the button.
+  expect(Math.abs(box.y - (head.y + head.height) - 16), "390: heading to message").toBeLessThanOrEqual(1);
+  expect(button.y - (box.y + box.height), "390: message to Try again").toBeGreaterThanOrEqual(15);
+  expect(button.width, "390: Try again keeps its own width").toBeLessThan(head.width / 2);
+});
+
+test("6.36 AC-3: at 360, 390 and 834px the page stacks as before: heading, controls, list", ONCE, async ({ page }) => {
+  for (const [width, height] of [[360, 780], [390, 844], [834, 1112]] as const) {
+    await page.setViewportSize({ width, height });
+    await open(page);
+    expect(await page.locator(".top-page").evaluate((el) => getComputedStyle(el).display), `${width}`).toBe("block");
+    const head = (await page.locator(".top-head").boundingBox())!;
+    const ctl = (await page.locator(".top-ctl").boundingBox())!;
+    const list = (await page.locator(".top-list").boundingBox())!;
+    expect(Math.abs(ctl.x - head.x), `${width}: controls under the heading`).toBeLessThanOrEqual(1);
+    expect(Math.abs(list.x - head.x), `${width}: list under the heading`).toBeLessThanOrEqual(1);
+    // As measured before the fix: 4px under the heading, 16px under the rules line.
+    expect(Math.abs(ctl.y - (head.y + head.height) - 4), `${width}: heading to controls`).toBeLessThanOrEqual(1);
+    expect(Math.abs(list.y - (ctl.y + ctl.height) - 16), `${width}: controls to list`).toBeLessThanOrEqual(1);
+  }
+});
+
+test("6.36 AC-4: the loading skeleton's list starts under its heading at 1024px, where the loaded list does", ONCE, async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 1600 });
+  await open(page);
+  const loaded = (await page.locator(".top-list").boundingBox())!;
+  await swapMain(page, createElement(TopLoading));
+  const { box } = await expectUnderHeading(page, page.locator(".top-list"), "the skeleton at 1024");
+  expect(Math.abs(box.x - loaded.x), "the skeleton's list is in the loaded list's column").toBeLessThanOrEqual(1);
 });
