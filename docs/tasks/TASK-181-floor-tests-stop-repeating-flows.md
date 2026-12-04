@@ -1,14 +1,14 @@
 ---
 id: TASK-181
 title: 0.17b The heaviest floor tests stop repeating their flows
-status: Ready
+status: In progress
 depends_on: [TASK-180]
 size: M
 model: opus
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 87b844be
 ---
 
 # TASK-181 — 0.17b The heaviest floor tests stop repeating their flows
@@ -55,7 +55,27 @@ that run.
 
 ## Follow-ups
 
+- On the phone the toast seems to cover the row menu's items after an owned toggle: library-owned's both-at-once clicks wait about 8 s each at w390-light, w390-touch and reduced motion, though `Undo.tsx` says a sheet keeps clear of the toast (D-63, D-144). Confirm in Phase 2, then a roadmap item (approved at plan).
+- `covers.spec.ts` › *no cover box is a gradient…* hits `settled`'s 3 s cap 8 times (37 s over its projects) with no toast up: a trim for a later 0.17-series item (approved at plan).
+- Candidate decision: `settled` doesn't wait for the toast's countdown bar (approved at plan; proposed at close-out).
+
 ## Plan
+
+Approved 2026-12-04 (owner: "approve both", A + B). Re-priced from `main`'s run 47394837280 (after #407): the suite sums to 49.7 min. The flows the Context names cost 1–2 s a project and a split adds back a ~4 s setup, so splitting them nets about nothing; the cost is waiting. About 190 s of suite time is `settled()` (`test/e2e/helpers.ts`, run by `contrastFailures`) hitting its 3 s cap, 59 times in 11 tests, about 150 s of it on the toast's 8 s `toast-count` bar.
+
+**Steps**
+
+1. `test/e2e/harness.spec.ts`: a test that fails today: a page with an 8 s `toast-count` animation, a 1.2 s colour transition and a looping spinner; `contrastFailures` still waits for the transition (≥ 900 ms) and returns in under 2.5 s (today ≥ 3 s).
+2. `test/e2e/helpers.ts`: `settled()` leaves out the `toast-count` animation (a 2 px bar that shrinks for 8 s and carries no text, so no colour pair moves); every other ending animation is still awaited. Its comment and `contrastFailures`' say so. Saves ~150 s.
+3. `test/e2e/library-owned.spec.ts`: split *each toggle writes its row…* (61 s, behaviour, all flow). Untagged half: one paper toggle, its sub-line, toast, row, the menu's *I don't own it on paper*, and Undo (the part a pointer or layout can change, still in all five projects). `@at-w390-light` half: the audiobook toggle and its Undo, both at once, *I don't own it on paper* alone and its Undo, and no reload. Every assertion kept, none changed. Saves ~30 s.
+4. Other Context candidates are not split (net ≈ 0); the PR lists each with its time before and after.
+5. Push; from the PR's full CI run, refresh `test/e2e/shard-times.json` and read the `e2e-budget` summary (≥ 2.0 min under main's).
+
+**Files**: `test/e2e/helpers.ts` and `test/e2e/harness.spec.ts` (not in Files likely touched: the wait is in the helper), `test/e2e/library-owned.spec.ts`, `test/e2e/shard-times.json`, this task file.
+
+**Test strategy**: AC-1: the PR's full run, its `e2e-budget` summary, and the PR's before/after table. AC-2: the library-owned halves' tags and assertions (the PR maps each original assertion to its half), `node scripts/test-files.mjs test/e2e/library-owned.spec.ts`. AC-3: that, plus `harness.spec.ts`, locally in w390-light and w360-light; the PR's full CI run at every project. The new harness test is the one that would have failed before.
+
+**Risks**: a test that passed only because of the extra 3 s wait may flake (the full run shows it); AC-1's "each split" covers one split.
 
 ## Review log
 

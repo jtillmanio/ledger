@@ -109,33 +109,57 @@ async function menu(page: Page, title: string) {
   return page.getByRole("menu", { name: `More for ${title}`, exact: true });
 }
 
-test("each toggle writes its row, the sub-line says so without a reload, and Undo takes it back (AC-1, AC-2)", async ({ page }) => {
+/** The toggle book's Library row, its sub-line empty, marked so a full page load would show. */
+async function openToggle(page: Page) {
   await open(page, `/books/list?q=${encodeURIComponent(TOGGLE.title)}`);
   await expect(titles(page)).toHaveText([TOGGLE.title]);
   const sub = row(page, TOGGLE.title).locator(".row-sub");
   await expect(sub).toHaveText("");
   // A full page load would drop this.
   await page.evaluate(() => { (window as unknown as { stayed: boolean }).stayed = true; });
+  return sub;
+}
+const stayed = (page: Page) => page.evaluate(() => (window as unknown as { stayed?: boolean }).stayed);
 
-  for (const [format, item, word, unItem, said] of [
-    ["physical", "I own it on paper", "Physical", "I don't own it on paper", "You own it on paper"],
-    ["audio", "I own the audiobook", "Audiobook", "I don't own the audiobook", "You own the audiobook"],
-  ] as const) {
-    await (await menu(page, TOGGLE.title)).getByRole("menuitem", { name: item, exact: true }).click();
-    await expect(sub).toHaveText(word);
-    await expect(toast(page).locator(".toast-label")).toHaveText(said);
-    await expect(toast(page)).toContainText(TOGGLE.title);
-    expect(await ownedRows(TOGGLE.id)).toEqual([format]);
+// The row's ⋯ and its menu can differ by layout and pointer, so one toggle and
+// its Undo run in every behaviour project; the rest of the flow writes the same
+// rows at any width and runs once (0.17b).
+test("a toggle writes its row, the sub-line says so without a reload, and Undo takes it back (AC-1, AC-2)", async ({ page }) => {
+  const sub = await openToggle(page);
+  await (await menu(page, TOGGLE.title)).getByRole("menuitem", { name: "I own it on paper", exact: true }).click();
+  await expect(sub).toHaveText("Physical");
+  await expect(toast(page).locator(".toast-label")).toHaveText("You own it on paper");
+  await expect(toast(page)).toContainText(TOGGLE.title);
+  expect(await ownedRows(TOGGLE.id)).toEqual(["physical"]);
 
-    // The item now says which way it goes.
-    const m = await menu(page, TOGGLE.title);
-    await expect(m.getByRole("menuitem", { name: unItem, exact: true })).toBeVisible();
-    await page.keyboard.press("Escape");
+  // The item now says which way it goes.
+  const m = await menu(page, TOGGLE.title);
+  await expect(m.getByRole("menuitem", { name: "I don't own it on paper", exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
 
-    await toast(page).getByRole("button", { name: "Undo" }).click();
-    await expect(sub).toHaveText("");
-    await expect.poll(() => ownedRows(TOGGLE.id)).toEqual([]);
-  }
+  await toast(page).getByRole("button", { name: "Undo" }).click();
+  await expect(sub).toHaveText("");
+  await expect.poll(() => ownedRows(TOGGLE.id)).toEqual([]);
+  expect(await stayed(page)).toBe(true);
+});
+
+test("the audiobook toggle, both at once, and one taken off alone each write their rows, and Undo takes each back (AC-1, AC-2)", ONCE, async ({ page }) => {
+  const sub = await openToggle(page);
+
+  await (await menu(page, TOGGLE.title)).getByRole("menuitem", { name: "I own the audiobook", exact: true }).click();
+  await expect(sub).toHaveText("Audiobook");
+  await expect(toast(page).locator(".toast-label")).toHaveText("You own the audiobook");
+  await expect(toast(page)).toContainText(TOGGLE.title);
+  expect(await ownedRows(TOGGLE.id)).toEqual(["audio"]);
+
+  // The item now says which way it goes.
+  const m = await menu(page, TOGGLE.title);
+  await expect(m.getByRole("menuitem", { name: "I don't own the audiobook", exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await toast(page).getByRole("button", { name: "Undo" }).click();
+  await expect(sub).toHaveText("");
+  await expect.poll(() => ownedRows(TOGGLE.id)).toEqual([]);
 
   // Both at once name both, and *I don't own it on paper* removes the paper row alone; its Undo puts it back.
   await (await menu(page, TOGGLE.title)).getByRole("menuitem", { name: "I own it on paper", exact: true }).click();
@@ -150,7 +174,7 @@ test("each toggle writes its row, the sub-line says so without a reload, and Und
   await expect(sub).toHaveText("Physical · Audiobook");
   await expect.poll(() => ownedRows(TOGGLE.id)).toEqual(["audio", "physical"]);
 
-  expect(await page.evaluate(() => (window as unknown as { stayed?: boolean }).stayed)).toBe(true);
+  expect(await stayed(page)).toBe(true);
 
   // Leave the book as found.
   await withSql((sql) => sql`DELETE FROM owned_copies WHERE book_id = ${TOGGLE.id}`);
