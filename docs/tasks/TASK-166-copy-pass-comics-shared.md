@@ -1,7 +1,7 @@
 ---
 id: TASK-166
 title: 6.27 Plainer words on every built screen (3 of 3) — comics, shared screens and the rules
-status: In progress
+status: Review
 depends_on: [TASK-165]
 size: M
 model: sonnet
@@ -29,14 +29,14 @@ The comics and shared screens use the accepted wording, and the voice rules are 
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part completes it):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part completes it):
 `docs/review/copy-pass.md` lists every changed string with its old and new
 text and the owner's mark; no string marked *keep* changed; every accepted
 string is in `design/mockups.html` where it draws it; the browser suite
 passes; the rules are in `docs/04-design.md` § 11.
-- [ ] AC-2: Given each *take* or *edit* row for a comics or shared screen, the string on the screen is the row's new text, at 360px and 1280px.
-- [ ] AC-3: `docs/04-design.md` § 11. Interface holds the rules, each with its example, and every row in `docs/review/copy-pass.md` is marked applied or *keep*.
-- [ ] AC-4: The changed screens meet the UX floor (`docs/04-design.md` § 10. The UX floor): no new truncation at 360px, and screenshots at each `ui.viewports` width, light and dark.
+- [x] AC-2: Given each *take* or *edit* row for a comics or shared screen, the string on the screen is the row's new text, at 360px and 1280px.
+- [x] AC-3: `docs/04-design.md` § 11. Interface holds the rules, each with its example, and every row in `docs/review/copy-pass.md` is marked applied or *keep*.
+- [x] AC-4: The changed screens meet the UX floor (`docs/04-design.md` § 10. The UX floor): no new truncation at 360px, and screenshots at each `ui.viewports` width, light and dark.
 
 ## Out of scope
 
@@ -60,8 +60,10 @@ passes; the rules are in `docs/04-design.md` § 11.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- The comics run list still reads *2 of 5 shown* (`src/app/comics/runs/page.tsx:25`), while the books Library now reads *Showing 2 of 5. Search or filter to narrow the list.* (row 51). Should the comics line match? (approved at plan)
-- The feel pass's comics caught-up ledes (`design/Ledger Feel Review.dc.html:449`, `design/LedgerDesktop.dc.html:185`) still end *Nothing's on the go, and that's fine.*, the aside TASK-165 cut from the books card (row 21). No built screen shows it, and the files are protected, so they change in the design tool. (approved at plan)
+- The comics run list still reads *2 of 5 shown* (`src/app/comics/runs/page.tsx:25`), while the books Library now reads *Showing 2 of 5. Search or filter to narrow the list.* (row 51). Should the comics line match? (approved at plan) → docs/OWNER-CHECKLIST.md § Actions from follow-ups
+- The feel pass's comics caught-up ledes (`design/Ledger Feel Review.dc.html:449`, `design/LedgerDesktop.dc.html:185`) still end *Nothing's on the go, and that's fine.*, the aside TASK-165 cut from the books card (row 21). No built screen shows it, and the files are protected, so they change in the design tool. Frame A6 (`design/MR-A-Navigation-1.dc.html:22`, protected) still draws the old medium-sheet footer that row 128 replaced, too (spec-reviewer). (approved at plan) → docs/OWNER-CHECKLIST.md § Actions from follow-ups
+- The comics dashboard's Up next card reads *Nothing queued — pick from 82 ready runs* (`src/components/QueueShelf.tsx:29`), while the Up next tab now reads *Nothing queued. Pick from 82 ready runs.* (ui-verifier) → not tracked: the copy pass reviewed the card (`home`, 42 strings) and proposed no change; the owner's run-list question above covers the same kind of mismatch
+- Row 20 has a plural wording no row lists (*Other labels already use the IDs … would get, so they would be saved with -2. Rename them.*) → not tracked: approved at plan
 
 ## Plan
 
@@ -76,7 +78,7 @@ Approved 2026-12-04 (the owner pre-approved it with the run: *approve plan*). Ke
 **Steps**
 1. Tests first. `test/copy-pass.test.ts`: an *Applied:* TASK-166 line under each of the eleven sections above turns the existing *applied rows say the new text where they live* red. Add *every row is applied or marked keep* (AC-3) and *the rules are in `docs/04-design.md` § 11, each with its example* (AC-3, AC-1). Point the unit and browser specs that pin an old string at the new one.
 2. Apply the strings in `src/`: `comics/(dash)/page.tsx` (1, 2: the link reads *runs with only soft prerequisites left*), `comics/[runId]/page.tsx` (3), `IssueRow.tsx` (4), `RangeSheet.tsx` (5), `IssueSearch.tsx` (6–10, 16), `AddIssues.tsx` (11–13, 17), `api/runs/[runId]/issues/route.ts` (14, 15), `lib/bulk-review.ts` (18–20), `inbox/page.tsx` (91, 92), `settings/calibre/page.tsx` (95–97), `lib/calibre-log.ts` (98), `comics/status/page.tsx` (99, 100 cut), `IssueRecord.tsx` (101), the 16 `error.tsx` files (102–115), `Undo.tsx` (127), `nav/MediumSheet.tsx` (128).
-   - Row 12: the applied check reads all of `AddIssues.tsx` for *Staged*, so its `Staged` type and `setStaged` are renamed (`Picked`, `setPicked`). No behaviour change.
+   - Row 12: the applied check reads all of `AddIssues.tsx` for *Staged*, so its `Staged` type and `setStaged` are renamed (`Chosen`, `setChosen`; the variable `staged` became `chosen`). No behaviour change.
    - Row 20: the proposal is the one-clash sentence, written whole. With several clashes it reads *Other labels already use the IDs … would get, so they would be saved with -2. Rename them.*
 3. `design/mockups.html`: the same strings where it draws them. That covers rows 7, 9, 12 (heading and note), 95 and 98 (two each), 99, 100, 101 (two), 10 (its two *Type it instead* ledes, which aren't cited), and 92's books sentence (two ledes; their comics half names New Run, unbuilt, and stays). The cited mockup lines have drifted since `583039d`, but the test reads the file whole.
 4. `docs/04-design.md` § 11: a new *11.10 Voice* with the six rules, each with its example. In `docs/review/copy-pass.md`, the *Applied:* lines, and the intro's last paragraph says the rules moved.
@@ -90,7 +92,8 @@ Approved 2026-12-04 (the owner pre-approved it with the run: *approve plan*). Ke
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+- Verify R1 PASS (unit files 373; touched browser specs w390-light and w360-light, 306) | verify.full R1 PASS (3067 passed, 11 skipped) | CI R1 PASS (every shard, every width, light and dark; Vercel pass)
+- Spec R1 APPROVE (advisories: the plan named the rename `Picked`, the code `Chosen`, fixed in the plan; frame A6, added to the design-tool follow-up) | Schema not run (string literals only in `src/lib/` and one API route; no SQL, schema, views or ETL) | Audit R1 PASS (21 unit and 11 browser failures against the base `src/`) | UI R1 PASS (six widths, light and dark; rows 2, 4–8, 13–16, 18–20, 99, 102–115 and 127 are error, action or empty states the dev data didn't reach)
 
 ## Blocked
 
@@ -98,7 +101,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 1
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0 (the rename's name corrected in the plan to match the code)

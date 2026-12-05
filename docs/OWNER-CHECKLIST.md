@@ -466,6 +466,20 @@ tick them.
       block (from TASK-165, 6.27, PR #371).
       *Settled 2026-11-30 at 1.31 (TASK-115): done, the permission rule, as
       the item above says.*
+- [ ] Decide whether the comics run list's count line should match the books
+      Library's. It still reads *2 of 5 shown* (`src/app/comics/runs/page.tsx:25`,
+      which the copy pass marked as nothing to change), while the Library now reads
+      *Showing 2 of 5. Search or filter to narrow the list.* (copy-pass row 51). If
+      yes, it is a one-line change with a row added to `docs/review/copy-pass.md`
+      (from TASK-166, 6.27, PR #411).
+- [ ] In the design tool, apply the copy pass to the protected design files that
+      still draw old wording on no built screen, or that no row cites: the comics
+      caught-up ledes in `design/Ledger Feel Review.dc.html:449` and
+      `design/LedgerDesktop.dc.html:185` still end *Nothing's on the go, and
+      that's fine.* (row 21 cut it from the books card), and frame A6 in
+      `design/MR-A-Navigation-1.dc.html:22` still has the old medium-sheet footer
+      (row 128 now reads *Opens the last medium you used, unless set in Settings →
+      Start on.*) (from TASK-166, 6.27, PR #411).
 
 ## Approvals from follow-ups
 
