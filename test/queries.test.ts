@@ -51,7 +51,7 @@ describe("listBooks (R2-06, R2-08)", () => {
     await book("deck");
     await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES
               (${USER}, 'lb', '2027', NULL), (${USER}, 'lb', '2026-Q4', 1),
-              (${USER}, 'quarter', '2028-Q2', 1), (${USER}, 'deck', 'on_deck', NULL)`;
+              (${USER}, 'quarter', '2028-Q2', 1), (${USER}, 'deck', 'on_deck', 1)`;
     const rows = await q.listBooks(USER);
     expect(rows.map((r) => r.id).sort()).toEqual(["deck", "lb", "other", "quarter"]);
     expect(rows[0].total).toBe(4);
@@ -197,7 +197,7 @@ describe("a book's universe on every books list (task 2.2j, D-134, AC-3)", () =>
   it("booksUpNext returns it for the planned books", async () => {
     await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${USER}, 'in-u', 'to_read'), (${USER}, 'no-u', 'to_read')`;
     await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES
-              (${USER}, 'in-u', '2026-Q4', 1), (${USER}, 'no-u', 'on_deck', NULL)`;
+              (${USER}, 'in-u', '2026-Q4', 1), (${USER}, 'no-u', 'on_deck', 1)`;
     expect(byId((await q.booksUpNext(USER)).planned)).toEqual({ "in-u": "Cosmere", "no-u": null });
   });
 

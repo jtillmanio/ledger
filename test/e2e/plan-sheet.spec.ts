@@ -99,7 +99,8 @@ async function seed({ heavy = false } = {}) {
     const status = (key: string, s: string) =>
       sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${E2E_USER}, ${id(key)}, ${s})`;
     const plan = (key: string, period: string, ordinal: number | null = null) =>
-      sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${E2E_USER}, ${id(key)}, ${period}, ${ordinal})`;
+      sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${E2E_USER}, ${id(key)}, ${period},
+        ${period === "on_deck" && ordinal === null ? sql`(SELECT COALESCE(MAX(ordinal), 0) + 1 FROM reading_plan WHERE user_id = ${E2E_USER} AND period = 'on_deck')` : ordinal})`;
     const series = async (key: string, name: string, n: number, follow: boolean) => {
       await sql`INSERT INTO book_series (id, name) VALUES (${id(key)}, ${name})`;
       for (let i = 1; i <= n; i++) await book(`${key}-${i}`, `${name} ${i}`, { series: key, position: i });

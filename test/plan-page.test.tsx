@@ -236,7 +236,7 @@ describe("the plan screens link a book's author, universe and series (task 5.9b,
     await sql`TRUNCATE book_universes CASCADE`;
     await seed([
       ...MIXED,
-      { id: "od", title: "Ondeck", period: "on_deck", ordinal: null, words: 100_000, author: "au", series: "se", position: 3 },
+      { id: "od", title: "Ondeck", period: "on_deck", ordinal: 1, words: 100_000, author: "au", series: "se", position: 3 },
     ]);
     await sql`INSERT INTO book_universes (id, name) VALUES ('un', 'Fixture Universe')`;
     await sql`UPDATE books SET universe_id = 'un' WHERE id IN ('z', 'od')`;

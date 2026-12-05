@@ -10,18 +10,27 @@ import { useUndo } from "@/components/Undo";
 import type { ShelfBook } from "@/db/queries";
 import { bookSub, subParts } from "@/lib/format";
 
-/** One move between periods (`POST /api/plan`, task 2.2). Rejects when it didn't save. */
-async function move(bookId: string, from: string, to: string) {
+/** One move between periods (`POST /api/plan`, task 2.2): the move it answered, which its undo sends back. Rejects when it didn't save. */
+async function move(bookId: string, from: string, to: string): Promise<unknown> {
   const res = await fetch("/api/plan", {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ bookId, from, to }),
   });
   if (!res.ok) throw new Error(`plan POST ${res.status}`);
+  return (await res.json()).move;
+}
+
+/** A move's exact undo (`DELETE /api/plan`, task 2.3): the book goes back to its place in On deck, ranked since task 5.33. */
+async function undoMove(done: unknown) {
+  const res = await fetch("/api/plan", {
+    method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ move: done }),
+  });
+  if (!res.ok) throw new Error(`plan DELETE ${res.status}`);
 }
 
 /**
  * An *On deck* row (§14.1 slot 4; task 2.2): the cover, title and the author with where the book
  * belongs (`bookSub`; task 2.2j, D-134; each name a link, task 5.9), and **Plan**, which moves
- * the book to the end of the current quarter, with Undo (Q3). From 1024px with a fine pointer
+ * the book to the end of the current quarter, with Undo (Q3), which puts it back at its place in On deck. From 1024px with a fine pointer
  * **Plan** shows on row hover or focus-within (FP-D15, as 2.4's *+ Up next*); on touch it is
  * always shown. A failed move says so with *Retry* and changes nothing (R1-07).
  */
@@ -34,13 +43,13 @@ export default function OnDeckRow({ book, period, quarter }: { book: ShelfBook; 
     if (busy.current) return;
     busy.current = true;
     try {
-      await move(book.id, "on_deck", period);
+      const done = await move(book.id, "on_deck", period);
       router.refresh();
       push({
         label: `${book.title}: planned for ${quarter}`,
         detail: "Was on deck",
         undo: async () => {
-          await move(book.id, period, "on_deck");
+          await undoMove(done);
           busy.current = false;
           router.refresh();
         },

@@ -251,7 +251,7 @@ test("On deck and Someday need no year or quarter: no quarter row, no total; Som
   await expect(primary(sheet)).toHaveText("Move to On deck");
   await primary(sheet).click();
   await expect(sheet).toHaveCount(0);
-  await expect.poll(() => planOf(B.id)).toEqual([["on_deck", null]]);
+  await expect.poll(() => planOf(B.id)).toEqual([["on_deck", expect.any(Number)]]);
   expect(await quarterOf(NEXT)).toEqual([[A.id, 1], [C.id, 2]]);
 
   ({ sheet } = await openPlan(page, B.title));

@@ -81,7 +81,7 @@ describe("bookDetail (AC-3, AC-4)", () => {
     // Three rows: a quarter before its own bare year and a later one, as to_read_level orders them.
     await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES
               (${USER}, 'reading', '2028', NULL), (${USER}, 'reading', '2027', NULL), (${USER}, 'reading', '2027-Q2', 1),
-              (${USER}, 'dnf', 'on_deck', NULL)`;
+              (${USER}, 'dnf', 'on_deck', 1)`;
     // Another reader's plan row for the read book is not this user's.
     await sql`INSERT INTO users (id, name) VALUES ('other-user', 'Other')`;
     await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES ('other-user', 'planless', '2027-Q1', 1)`;

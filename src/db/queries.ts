@@ -749,11 +749,12 @@ const LIBRARY_KEYS: Record<Sort, { lead?: string; keys: string[] }> = {
   finished: { keys: ["st.finished_on", "b.title"] },
   // A book that is not to read is after every planned one whichever way it runs. Then year by
   // year (On deck and Someday have no year, so they close the list): a year's quarters by quarter
-  // and ordinal, its bare-year books after Q4, then On deck before Someday (reversed with the
-  // direction, so *Last to first* has Someday before On deck; both stay after every dated book).
+  // and ordinal, its bare-year books after Q4, then On deck in its rank (task 5.33) before Someday
+  // (reversed with the direction, so *Last to first* has Someday before On deck; both stay after
+  // every dated book). Someday's key comes before the ordinal, which a NULL would put last either way.
   plan: {
     lead: "(tl.book_id IS NULL)",
-    keys: ["tl.year", "COALESCE(tl.quarter, 5)", "tl.ordinal", "(tl.level = 'someday')", "b.title"],
+    keys: ["tl.year", "COALESCE(tl.quarter, 5)", "(tl.level = 'someday')", "tl.ordinal", "b.title"],
   },
 };
 
@@ -809,7 +810,7 @@ export async function booksInFlight(userId: string) {
   `;
 }
 
-/** A planned book on *Up next* (task 1.9). `ordinal` is its place in its quarter and null at every other level. */
+/** A planned book on *Up next* (task 1.9). `ordinal` is its place in its quarter or in On deck (task 5.33), null in a bare year. */
 export type PlannedBook = StatusBook & {
   period: string; level: "quarter" | "year" | "on_deck";
   year: number | null; quarter: number | null; ordinal: number | null;
@@ -822,8 +823,8 @@ export type PlannedBook = StatusBook & {
 /**
  * *Up next* for books (task 1.9): the plan by level, every `to_read` book with a
  * plan row. Quarters first by year and quarter, in the order you gave them; each
- * year's bare-year entries after its quarters, by title; On deck last, by series, position
- * then title, as the Library's Series order runs (task 4.5b: the status screen groups it by genre).
+ * year's bare-year entries after its quarters, by title; On deck last, in its rank (task 5.33,
+ * D-210; task 4.5b: the status screen groups it by genre).
  * A book planned in two periods is in both. `someday` is how many `to_read` books
  * have no plan row: the closing row, never listed here (D-37). Hidden from the
  * tab, and not in either count: a planned book that is reading, read or DNF.
@@ -842,10 +843,7 @@ export async function booksUpNext(userId: string) {
       LEFT JOIN book_series s ON s.id = b.series_id
       LEFT JOIN book_universes u ON u.id = b.universe_id
       WHERE pp.user_id = ${userId}
-      ORDER BY (pp.level = 'on_deck'), pp.year, pp.quarter NULLS LAST, pp.ordinal,
-               -- On deck only (the other levels have no series key): series, position, title, nothing last.
-               (pp.level = 'on_deck' AND s.name IS NULL), CASE WHEN pp.level = 'on_deck' THEN s.name END,
-               CASE WHEN pp.level = 'on_deck' THEN b.series_position END NULLS LAST, b.title, b.id
+      ORDER BY (pp.level = 'on_deck'), pp.year, pp.quarter NULLS LAST, pp.ordinal, b.title, b.id
     `,
     sql<{ n: number }[]>`
       SELECT COUNT(*)::int AS n FROM to_read_level WHERE user_id = ${userId} AND level = 'someday'`,
@@ -2478,11 +2476,12 @@ export async function unplacedBooks(userId: string, year: number): Promise<Unpla
   `.then((rows) => rows.map((r) => ({ ...r, estimated: r.estimated === true })));
 }
 
-/** *On deck* (D-37): the `to_read` books with no year, by title, the first `limit`, and how many in all. */
+/** *On deck* (D-37): the `to_read` books with no year, in their rank (task 5.33, D-210), each with its ordinal,
+ * the first `limit`, and how many in all. */
 export async function onDeck(userId: string, limit: number): Promise<{ rows: ShelfBook[]; total: number }> {
   const rows = await sql<(ShelfBook & { total: number })[]>`
     SELECT b.id, b.title, a.name AS author, b.page_count AS pages, b.word_count AS words, b.cover_url,
-           NULL::int AS ordinal, s.name AS series, b.series_position, u.name AS universe,
+           l.ordinal, s.name AS series, b.series_position, u.name AS universe,
            a.id AS author_id, s.id AS series_id, u.id AS universe_id, COUNT(*) OVER ()::int AS total
     FROM to_read_level l
     JOIN books b ON b.id = l.book_id
@@ -2490,7 +2489,7 @@ export async function onDeck(userId: string, limit: number): Promise<{ rows: She
     LEFT JOIN book_series s ON s.id = b.series_id
     LEFT JOIN book_universes u ON u.id = b.universe_id
     WHERE l.user_id = ${userId} AND l.level = 'on_deck'
-    ORDER BY b.title, b.id
+    ORDER BY l.ordinal, b.id
     LIMIT ${limit}
   `;
   const total = rows[0]?.total ?? 0;

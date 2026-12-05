@@ -518,7 +518,8 @@ GROUP BY r.user_id, extract(year FROM r.finished_on)::int, lower(g.genre COLLATE
 -- quarter 1, level 'quarter'; '2027' is year 2027 with no quarter, level 'year';
 -- 'on_deck' has neither, level 'on_deck'. The year is never stored beside the
 -- period, so the two can't disagree; nothing in the app parses a period.
--- ordinal is the place in a quarter (1…N) and NULL at every other level.
+-- ordinal is the place in a quarter or in On deck (1…N; task 5.33, D-210) and
+-- NULL in a bare year.
 -- reread is a planned reread (task 5.26): a Read book planned to be read again.
 CREATE OR REPLACE VIEW plan_period AS
 SELECT p.user_id, p.book_id, p.period,
@@ -966,7 +967,7 @@ WHERE q.rank = 1 AND (q.status IS NULL OR q.status IN ('to_read', 'unlisted'));
 --   from_author     every unread book of an author followed Reading, in
 --                   follow_queue's order (earliest published first), so
 --                   follow_next's book leads.
---   on_deck         to_read books On deck (D-37), by title.
+--   on_deck         to_read books On deck (D-37), in its rank (task 5.33, D-210).
 --   coming_out      to_read books whose releases date falls in the target, by date.
 --   recently_added  to_read books added in the app in the last 90 days, p_today
 --                   and the 89 before it, Eastern (books.added_at; a loaded
@@ -1064,7 +1065,7 @@ WITH span AS (
   FROM follow_queue f
   WHERE f.user_id = p_user AND f.kind = 'author' AND (f.status IS NULL OR f.status IN ('to_read', 'unlisted'))
   UNION ALL
-  SELECT 4, b.id, 'On deck', 0, row_number() OVER (ORDER BY b.title, b.id)
+  SELECT 4, b.id, 'On deck', 0, row_number() OVER (ORDER BY l.ordinal, b.id)
   FROM book b JOIN to_read_level l ON l.user_id = p_user AND l.book_id = b.id
   WHERE b.status = 'to_read' AND l.level = 'on_deck'
   UNION ALL

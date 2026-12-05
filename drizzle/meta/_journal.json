@@ -281,6 +281,13 @@
       "when": 1796365147075,
       "tag": "0039_book_position",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796453545532,
+      "tag": "0040_on_deck_rank",
+      "breakpoints": true
     }
   ]
 }

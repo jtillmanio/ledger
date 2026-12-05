@@ -195,7 +195,7 @@ describe("where each library book sits (task 1.22, AC-3)", () => {
       if (status) await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${USER}, ${id}, ${status})`;
       if (period) {
         await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal)
-          VALUES (${USER}, ${id}, ${period}, ${period.includes("-Q") ? 1 : null})`;
+          VALUES (${USER}, ${id}, ${period}, ${/^\d{4}$/.test(period) ? null : 1})`;
       }
     }
     const answer = await find("zzplace");

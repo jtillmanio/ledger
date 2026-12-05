@@ -129,7 +129,7 @@ describe("parking the 2nd of 3 in 2027 Q1, and its Undo (roadmap 5.15 check, AC-
 
   it("is absent from to_read_level, plan_period, the three status tabs and 2.10b's suggestions", async () => {
     await planThree();
-    await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${USER}, 'd', 'on_deck', NULL)`;
+    await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${USER}, 'd', 'on_deck', 1)`;
     await park("b");
     await park("d");
     const level = await sql`SELECT book_id FROM to_read_level WHERE user_id = ${USER}`;
@@ -396,7 +396,7 @@ describe("an add unparks a Parked book, and its undo parks it again (TASK-127, A
   it.each([
     [{ kind: "period", period: "2027-Q1" }, ["2027-Q1:3"]],
     [{ kind: "period", period: "2027" }, ["2027:null"]],
-    [{ kind: "on_deck" }, ["on_deck:null"]],
+    [{ kind: "on_deck" }, ["on_deck:1"]],
     [{ kind: "someday" }, []],
   ])("an add to %j leaves it to_read with no parked_on, planned as the level says, and names it in unparked", async (destination, rows) => {
     await parkD();
@@ -603,7 +603,7 @@ describe("Unlisted from Parked (TASK-127, AC-4)", () => {
       await t`UPDATE book_status SET status = 'to_read', parked_on = NULL WHERE book_id = 'b'`;
       unlisting = post({ bookId: "b", status: "unlisted" });
       await blocked();
-      await t`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${USER}, 'b', 'on_deck', NULL)`;
+      await t`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${USER}, 'b', 'on_deck', 1)`;
     });
     expect((await unlisting).status).toBe(400);
     expect((await row("b")).status).toBe("to_read");
@@ -627,7 +627,7 @@ describe("Unlisted from Parked (TASK-127, AC-4)", () => {
   it("the undo is refused, changing nothing, once the Unlisted book has been planned", async () => {
     await park("b");
     const { change } = await (await post({ bookId: "b", status: "unlisted" })).json();
-    await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${USER}, 'b', 'on_deck', NULL)`;
+    await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${USER}, 'b', 'on_deck', 1)`;
     expect((await undo(change)).status).toBe(409);
     expect((await row("b")).status).toBe("unlisted");
   });
@@ -710,7 +710,7 @@ describe("every undo keeps a Parked book out of the plan and the listen queue (5
   it("a plan move undone after the book was parked answers 409 and writes no plan row (AC-1)", async () => {
     // d in 2027 Q1 (3rd) and On deck: the move Q1 → On deck places no row, so its undo would only put Q1's back.
     await planThree();
-    await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${USER}, 'd', '2027-Q1', 4), (${USER}, 'd', 'on_deck', NULL)`;
+    await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${USER}, 'd', '2027-Q1', 4), (${USER}, 'd', 'on_deck', 1)`;
     const { move } = await (await planRoute.POST(jsonReq("/api/plan", "POST", { bookId: "d", from: "2027-Q1", to: "on_deck" }))).json();
     expect(move).toMatchObject({ placed: false, prior: [{ period: "2027-Q1", ordinal: 4 }] });
     await park("d");

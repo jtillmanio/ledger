@@ -291,7 +291,7 @@ describe("what a planned reread refuses", () => {
     await sql`INSERT INTO reading_settings (user_id, minutes_per_day, words_per_minute) VALUES (${USER}, 1, 1)`;
     const deck = await w.moveOverage(USER, 2027, "on_deck");
     expect(deck.map((m) => m.bookId).sort()).toEqual(["t", "u"]);
-    expect(await rows()).toEqual(["r:2027-Q1:1", "r:2027-Q2:1:reread", "t:on_deck:-", "u:on_deck:-"]);
+    expect(await rows()).toEqual(["r:2027-Q1:1", "r:2027-Q2:1:reread", "t:on_deck:1", "u:on_deck:2"]);
     expect(await w.undoPlanMoves(USER, deck)).toBe(true);
     const next = await w.moveOverage(USER, 2027, "next");
     expect(next.find((m) => m.bookId === "r")).toMatchObject({ reread: true, to: "2028" });

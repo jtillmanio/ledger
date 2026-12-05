@@ -98,7 +98,8 @@ async function seedBooks(state: State, cover: boolean) {
       sql`INSERT INTO book_status (user_id, book_id, status, started_on, started_on_precision)
           VALUES (${E2E_USER}, ${id}, ${s}, ${started}, ${started ? "exact" : "none"})`;
     const plan = (id: string, period: string, ordinal: number | null) =>
-      sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${E2E_USER}, ${id}, ${period}, ${ordinal})`;
+      sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${E2E_USER}, ${id}, ${period},
+        ${period === "on_deck" && ordinal === null ? sql`(SELECT COALESCE(MAX(ordinal), 0) + 1 FROM reading_plan WHERE user_id = ${E2E_USER} AND period = 'on_deck')` : ordinal})`;
 
     if (state !== "never") {
       for (const n of [1, 2, 3]) {
