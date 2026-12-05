@@ -1,0 +1,94 @@
+---
+id: TASK-209
+title: 5.34 Plan one quarter at a time (1 of 4) — which quarters are open, the setting, and the refusal
+status: Ready
+depends_on: []
+size: M
+model: opus
+autonomy: attended
+ui: false
+plan_status: none
+planned_at_commit:
+---
+
+# TASK-209 — 5.34 Plan one quarter at a time (1 of 4) — which quarters are open, the setting, and the refusal
+
+## Goal
+
+Only the quarter you're in and, from a set number of weeks before it ends, the next one can take books. Every write that would put a book in a later quarter is refused with the day that quarter opens.
+
+## Context
+
+- Roadmap: `docs/05-roadmap.md` § 5.34 Plan one quarter at a time: the next opens two weeks ahead (M17; owner intake 2026-12-04), *Which quarters are open*, *Nothing goes into a closed quarter*, *The setting* and *Books already in a quarter that is now closed* bullets. D-210. Depends on 2.0, 2.3 and 2.10b (done) and 5.33 (TASK-207, TASK-208). Feature F-23. Its **Check:** is the contract; the owner agrees it by merging or edits it first.
+- **Split, 1 of 4** (`workflow.splitPolicy: split`: a column and a rule enforced in every plan write; a table and the reminder's due rule; three screens; the reminder on two more). This part is the rule, the setting and the refusal. TASK-210 stores *Done planning* and decides when the reminder is due; TASK-211 draws closed quarters on the picker, the plan page and Settings; TASK-212 draws the reminder, and **its merge ticks 5.34**.
+- **One branch (owner, 2026-12-05):** the tasks of 5.33, 5.34 and 5.35 (TASK-207 to TASK-214) may be built on one branch and one PR.
+- **The rule.** The quarter today is in is open. The next one opens N weeks before its first day (the last N weeks of the quarter you're in), on the Eastern day (D-67, `today()`): with N = 2, 2027-Q1 opens 18 Dec 2026 and 2027-Q2 opens 18 Mar 2027. Every later quarter is closed. Bare years, On deck and Someday stay open. Whether a quarter is open is derived from today and N, never stored (hard rule 2). Pure, in `src/lib/` beside `quarterLastDay` (`src/lib/plan-rail.ts`), taking today as an argument as `planSuggestions` and D-203's `plan_capacity_on(p_today)` do. A quarter already over is out of this entry: the plan says whether it stays as today or is refused too.
+- **The setting.** *Open the next quarter: N weeks before*, 0 meaning on its first day, default 2. **Stop and ask at plan time** (a column): proposed `reading_settings.plan_opens_weeks smallint NOT NULL DEFAULT 2` with a CHECK of 0–12 (`src/lib/settings.ts`'s `SETTING_BOUNDS` and `parseSettingsPatch`, `PATCH /api/settings`). TASK-211 draws its row.
+- **One check in every write.** Every plan write funnels through `placeInPlan`, `movePlan`, `restoreToPlan` and `reorderQuarter` (`src/db/writes.ts`, task 1.7). The check sits where a book **joins** a quarter (`placeInPlan`, `movePlan` through `planMove`), so it covers 2.3's picker and Move (`POST /api/plan`), 1.4c's add sheet (`src/lib/book-add.ts` → `placeInPlan`), 2.8's quarter buttons, 2.7's moves (`moveOverage`, `moveQuarterOverage` *into the next quarter*) and *Even out the quarters* (`evenOutQuarters`), 2.10's drag, 2.10b's sheet and *Plan for…*. An undo (`restoreToPlan`, `undoPlanMove`) is not a new placement and still puts a book back. A reorder inside a quarter (`reorderQuarter`) moves nothing in. For 2.7, the plan says what *Into the next quarter* and *Even out the quarters* do when the quarters they'd fill are closed (proposed: offer only open quarters, and say why in the sheet).
+- **Books already in a quarter that is now closed.** **Stop and ask at plan time** (moving them rewrites `reading_plan` rows: CLAUDE.md asks first). Proposed: they stay where they are, drawn and counted as today, and nothing joins them until the quarter opens. The migration writes no `reading_plan` row.
+- Data model: `docs/03-data-model.md` § 2. Decisions (2.9); `.claude/rules/schema.md` (the four levels). Architecture: `docs/02-architecture.md` § 5 Routes and data access.
+- Decisions: D-210, D-37, D-38, D-67, D-203, D-91. Hard rules 2, 3 and 5.
+
+## Acceptance criteria
+
+- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves, with `npm test`, the open and closed quarters for N = 2 and N = 0, the refused write into 2027-Q2 and the accepted writes into `2027` and On deck. TASK-210 proves the reminder and *Done planning*; TASK-211 the picker's chip; TASK-212 the dashboard line, the `--danger` check and axe): (proposed; the owner agrees it by merging or edits it first)
+`npm test`: with N = 2 and today 2026-12-01, 2026-Q4 is open and
+2027-Q1 is closed, opening 2026-12-18; on 2026-12-18, 2027-Q1 is open
+and 2027-Q2 is not; with N = 0, 2027-Q1 opens 2027-01-01. A write
+placing a book in 2027-Q2 is refused with its reason and writes nothing,
+while `2027` and On deck are accepted. With today 2026-12-18 and 2027-Q1
+not planned, the reminder is due; *Done planning* makes it not due, and
+its Undo makes it due again. In the browser (0.11) at 390 and 1280px:
+the picker's 2027-Q2 chip is disabled and reads *Opens 18 Mar*; the
+dashboard line opens the plan sheet on 2027-Q1 with *On deck* first;
+nothing resolves to `--danger`; axe passes.
+- [ ] AC-2: The rule, pure: with N = 2, the day 2027-Q2 opens is 2027-03-18 and the day 2028-Q1 opens is 2027-12-18. With today 2027-03-17, 2027-Q2 is closed; with today 2027-03-18 it is open and 2027-Q3 is not. With N = 12 and today 2026-10-09, 2027-Q1 is open. The quarter today is in is open for every N from 0 to 12.
+- [ ] AC-3: `reading_settings.plan_opens_weeks` reads 2 when nothing was set (as approved at the plan gate). `PATCH /api/settings` with `{ planOpensWeeks: 0 }` and `12` saves and reads back. With `13`, `-1` or `1.5` it answers 400 and writes nothing.
+- [ ] AC-4: With today 2026-12-01 and N = 2, each of these answers 4xx with a reason naming 18 Dec and leaves `reading_plan` unchanged: `POST /api/plan` moving a book into 2027-Q1, an add with destination 2027-Q1, and `placeInPlan` into 2027-Q2. Moving the same book into `2027`, On deck or 2026-Q4 succeeds. The undo of a move out of a closed quarter (a book planned there before this task) puts it back at its ordinal.
+- [ ] AC-5: A book already in 2027-Q2 when the migration runs keeps its row and ordinal. Reordering 2027-Q2's books among themselves still succeeds. The migration writes no `reading_plan` row.
+
+## Out of scope
+
+- *Done planning*, the `quarter_planned` table and when the reminder is due (TASK-210).
+- Drawing closed quarters on the picker, the plan page, the rail, or the Settings row (TASK-211).
+- The dashboard line and the Inbox row (TASK-212).
+- Moving books out of a quarter that is now closed, or carrying a finished quarter's books forward (5.35).
+- Changing how a quarter that is already over behaves, beyond what the plan approves.
+
+## Files likely touched
+
+- `src/lib/plan-open.ts` (new) — the pure rule: the day a quarter opens, and whether it is open on a day
+- `src/db/schema.ts`, `drizzle/0041_<tag>.sql`, `drizzle/meta/` — `reading_settings.plan_opens_weeks`
+- `src/lib/settings.ts`, `src/app/api/settings/route.ts` — the setting's bounds and its PATCH
+- `src/db/writes.ts` — the check in `placeInPlan` / `movePlan`; 2.7's moves and `evenOutQuarters` keep to open quarters
+- `src/app/api/plan/route.ts`, `src/app/api/plan/rebalance/route.ts` — the refusal's status and reason
+- `test/plan-open.test.ts` (new) — AC-2 and the Check's dates
+- `test/plan-closed-writes.test.ts` (new) — AC-1's refusal, AC-4, AC-5; `test/settings.test.tsx` or the settings API test — AC-3
+
+## Verification
+
+- Automated: `test/plan-open.test.ts`, `test/plan-closed-writes.test.ts`, the settings test; `test/plan-period.test.ts`, `test/plan-acceptance.test.ts` and `test/capacity.test.ts` still pass. Those last two use fixed future quarters, so the plan says whether they pin today or plan into open quarters.
+- Manual: on the dev database with today in Q4, *Plan for…* a book into next year's Q2 from the Library → refused with *Opens 18 Mar*; into next year with *No quarter yet* → saved.
+
+## Follow-ups
+
+_Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+## Plan
+
+_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+
+## Review log
+
+_Filled by /implement-task. One line per round._
+
+## Blocked
+
+_Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
+
+## Metrics
+
+- Verify rounds:
+- Review rounds:
+- First-pass AC FAILs:
+- Plan revisions after approval:
