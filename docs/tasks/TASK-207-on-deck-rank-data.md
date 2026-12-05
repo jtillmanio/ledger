@@ -1,7 +1,7 @@
 ---
 id: TASK-207
 title: 5.33 Rank On deck (1 of 2) — On deck's order, stored and kept by every plan write
-status: In progress
+status: Review
 depends_on: []
 size: M
 model: opus
@@ -32,7 +32,7 @@ On deck becomes one ordered list, kept the way a quarter's is: a book put On dec
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves the `npm test` half: ordinals 1–3, the move to first, the move into 2027-Q1 and its Undo, the bare-year refusal, up → down → up, and `onDeck`'s order. TASK-208 proves the browser half): (proposed; the owner agrees it by merging or edits it first)
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves the `npm test` half: ordinals 1–3, the move to first, the move into 2027-Q1 and its Undo, the bare-year refusal, up → down → up, and `onDeck`'s order. TASK-208 proves the browser half): (proposed; the owner agrees it by merging or edits it first)
 `npm test`: three books put On deck in turn hold ordinals 1–3; moving
 the third to first leaves them at 1–3 in the new order; moving the
 second into 2027-Q1 leaves On deck at 1–2, and Undo puts it back second;
@@ -41,10 +41,10 @@ On deck is 1…N. `onDeck` returns rank order. In the browser (0.11) at
 390 and 1280px: the Up next tab's On deck group reorders with *Move
 up*, and after a reload the dashboard's On deck lists the new order;
 with a genre chip chosen no reorder control shows; axe passes.
-- [ ] AC-2: Given three books already On deck (series A #2, series A #1, a book with no series) when the migration runs, they hold ordinals 1–3 in the starting order the plan approved (proposed: series A #1, series A #2, then the book with no series). After it, an `on_deck` row with a NULL ordinal is refused, a quarter row with a NULL ordinal is refused, and a bare-year row with an ordinal is refused. The down clears On deck's ordinals and restores the old CHECK.
-- [ ] AC-3: Every way into On deck joins its end, and every way out closes the gap: given On deck at 1–2, adding a book through the add flow with destination *On deck*, `planMove` from 2027-Q1, and 2.7's overage move to On deck each give the new book ordinal 3. Taking the 1st to Someday, to 2027, or parking it leaves On deck at 1–N with no gap. The undo of each puts every book back at its exact ordinal.
-- [ ] AC-4: `PATCH /api/plan` with `{ period: "on_deck", to: 1 }` moves that book to first and answers its new ordinal. With a book that isn't On deck it answers 404 and writes nothing. With `period: "2027"` it answers 400. Two concurrent reorders of On deck never leave a duplicate or missing ordinal.
-- [ ] AC-5: Given On deck ranked C, A, B (titles in reverse order), `onDeck`, `booksUpNext`'s On deck rows, `planSuggestions`' *On deck* group and the Library's `sort=plan` all list C, A, B. `onDeck`'s rows carry their ordinal, not NULL.
+- [x] AC-2: Given three books already On deck (series A #2, series A #1, a book with no series) when the migration runs, they hold ordinals 1–3 in the starting order the plan approved (proposed: series A #1, series A #2, then the book with no series). After it, an `on_deck` row with a NULL ordinal is refused, a quarter row with a NULL ordinal is refused, and a bare-year row with an ordinal is refused. The down clears On deck's ordinals and restores the old CHECK.
+- [x] AC-3: Every way into On deck joins its end, and every way out closes the gap: given On deck at 1–2, adding a book through the add flow with destination *On deck*, `planMove` from 2027-Q1, and 2.7's overage move to On deck each give the new book ordinal 3. Taking the 1st to Someday, to 2027, or parking it leaves On deck at 1–N with no gap. The undo of each puts every book back at its exact ordinal.
+- [x] AC-4: `PATCH /api/plan` with `{ period: "on_deck", to: 1 }` moves that book to first and answers its new ordinal. With a book that isn't On deck it answers 404 and writes nothing. With `period: "2027"` it answers 400. Two concurrent reorders of On deck never leave a duplicate or missing ordinal.
+- [x] AC-5: Given On deck ranked C, A, B (titles in reverse order), `onDeck`, `booksUpNext`'s On deck rows, `planSuggestions`' *On deck* group and the Library's `sort=plan` all list C, A, B. `onDeck`'s rows carry their ordinal, not NULL.
 
 ## Out of scope
 
@@ -72,6 +72,11 @@ with a genre chip chosen no reorder control shows; axe passes.
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- `src/lib/on-deck.ts` still says *D-37: On deck has no order of its own* until TASK-208 sorts its sections by rank (already listed there; nothing written) → docs/tasks/TASK-208-on-deck-rank-up-next.md § Files likely touched
+- The starting order D-210 left to this plan gate (series, position, title, id; owner, 2026-12-05) is recorded where the schema's reasons live → docs/03-data-model.md § 2.9
+- Between Release's migrate and promote, the old build's put-On-deck fails the new CHECK (23514, nothing lost, a retry after promote works) → not tracked: accepted at the plan gate and by schema review; the PR's after-merge check names it
+- `plan-sheet.spec.ts` AC-5 (12 widths and themes, axe on each) can run out its 30s under `next dev` locally; it passes on CI's build → not tracked: unchanged by this task and green where the suite is judged (D-141)
 
 ## Plan
 
@@ -101,13 +106,18 @@ _Approved by the owner 2026-12-05 (starting order, constraint change and branch 
 
 _Filled by /implement-task. One line per round._
 
+- Verify R1 PASS | Touched specs R1 FAIL(3): books-dashboard.spec.ts:633 and :1683 (dashboard Plan's Undo put Deck A last) → plan revision 1; plan-sheet.spec.ts AC-5 timeout under next dev (unchanged loop) | Touched specs R2: both dashboard tests PASS, plan-sheet AC-5 still times out locally | Verify R2 PASS
+- PR #413 | CI R1 PASS (e2e full 10/10, tests, check, Vercel, e2e-budget; plan-sheet AC-5 passes on the build) | Claude PR review: no issues
+- Schema R1 APPROVE (2 minor notes, no change: the Release window, the down's lossy order) | Spec R1 CHANGES (task file's Plan step 1 damaged by a `$'` replace) → fixed → R2 APPROVE | Audit R1 PASS
+- ui-verifier not run: the one UI change is OnDeckRow's Undo, proved at every width by books-dashboard.spec.ts in CI, which the auditor showed fails without it
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 2 (spec), 1 (schema)
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 1 (OnDeckRow's Undo)
