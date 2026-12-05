@@ -433,6 +433,22 @@ describe("On deck by genre (roadmap 4.5b check)", () => {
     expect(view.drawn).toBe(3);
   });
 
+  // Task 5.33 (TASK-208, D-210): On deck is ranked, and `booksUpNext` hands it over in rank order; each
+  // section keeps that order, never series or title. A (Fantasy), B (Sci-Fi), C (Fantasy) at ranks 1–3,
+  // their titles sorting the other way.
+  it("each section keeps the rows' rank order, not title order (AC-3)", () => {
+    const a = { id: "a", title: "Zeta", genres: ["Fantasy"] };
+    const b = { id: "b", title: "Yotta", genres: ["Sci-Fi"] };
+    const c = { id: "c", title: "Xeno", genres: ["Fantasy"] };
+    expect(deckSections([a, b, c]).sections.map((s) => [s.genre, s.books.map((x) => x.id)])).toEqual([
+      ["Fantasy", ["a", "c"]], ["Sci-Fi", ["b"]],
+    ]);
+    expect(deckSections([c, b, a]).sections.map((s) => [s.genre, s.books.map((x) => x.id)])).toEqual([
+      ["Fantasy", ["c", "a"]], ["Sci-Fi", ["b"]],
+    ]);
+    expect(deckSections([a, b, c], "fantasy").sections.map((s) => s.books.map((x) => x.id))).toEqual([["a", "c"]]);
+  });
+
   it("one spelling per genre whatever its case", () => {
     const view = deckSections([{ id: "a", genres: ["Fantasy"] }, { id: "b", genres: ["fantasy"] }]);
     expect(view.chips).toEqual([{ genre: "Fantasy", books: 2 }]);

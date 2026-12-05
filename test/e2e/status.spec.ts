@@ -951,7 +951,7 @@ test.describe("On deck by genre (4.5b)", () => {
     await expect(deck(page).getByRole("heading", { level: 3 })).toHaveText([
       /^E2E Fantasy\s*2 books$/, /^E2E Sci-Fi\s*2 books$/, /^No genre\s*1 book$/,
     ]);
-    // By series, then title: none is in a series, so by title.
+    // By rank (task 5.33): the order they were put On deck in, inside each section.
     await expect(titles(sections(page).nth(0))).toHaveText(["E2E Deck Both", "E2E Deck Fantasy One"]);
     await expect(titles(sections(page).nth(1))).toHaveText(["E2E Deck Both", "E2E Deck Sci-Fi One"]);
     await expect(titles(sections(page).nth(2))).toHaveText(["E2E Deck No Genre"]);
@@ -1136,5 +1136,237 @@ test.describe("place links on the status rows and Listen next (5.9b)", () => {
     expect(await status("listen-s")).toBe("to_read");
     const queue = await db(async (sql) => (await sql`SELECT book_id FROM listen_queue WHERE book_id LIKE ${prefix + "%"} ORDER BY position`).map((r) => r.book_id));
     expect(queue).toEqual([prefix + "listen-s", prefix + "listen-o"]);
+  });
+});
+
+// Task 5.33, part 2 (TASK-208, D-210): On deck is reordered on Up next the way a quarter is, and every
+// screen that lists it shows that order. With no genre chip chosen each On deck list carries the quarter's
+// handle and ⋯ menu (*Move to top · Move up · Move down*, PATCH /api/plan with period on_deck, TASK-207);
+// with a chip chosen the rows keep the one order and no reorder control shows. Inside each genre section the
+// books run by rank. Own books, removed after the last test; every test writes or sets its own viewport and
+// theme, so each runs once, in w390-light, and walks the widths it needs itself.
+test.describe("On deck ranked (5.33)", () => {
+  /** `ui.viewports` in `.claude/kit.json`: every width the floor is checked at. */
+  const VIEWPORTS = [[360, 780], [390, 844], [412, 915], [768, 1024], [1024, 768], [1280, 800]] as const;
+
+  const P = "e2e-odr-";
+  const FANTASY = "E2E Odr Fantasy";
+  const SCIFI = "E2E Odr Sci-Fi";
+  type Seed = { id: string; title: string; genres: string[] };
+  // Titles that sort against the rank (Z, Y, X), so a list by title would read C, B, A.
+  const A: Seed = { id: `${P}a`, title: "E2E Odr Zeta A", genres: [] };
+  const B: Seed = { id: `${P}b`, title: "E2E Odr Yotta B", genres: [] };
+  const C: Seed = { id: `${P}c`, title: "E2E Odr Xeno C", genres: [] };
+
+  const clean = () => db(async (sql) => {
+    await sql`DELETE FROM book_genres WHERE book_id LIKE ${P + "%"}`;
+    await sql`DELETE FROM books WHERE id LIKE ${P + "%"}`;
+  });
+
+  /** A, B and C On deck at ranks 1–3 after any other On deck book, each with `genres` (by id) as its Calibre genres. */
+  async function seed(genres: Record<string, string[]> = {}) {
+    await clean();
+    await db(async (sql) => {
+      for (const b of [A, B, C]) {
+        await sql`INSERT INTO books (id, title) VALUES (${b.id}, ${b.title})`;
+        await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${E2E_USER}, ${b.id}, 'to_read')`;
+        await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${E2E_USER}, ${b.id}, 'on_deck',
+          (SELECT COALESCE(MAX(ordinal), 0) + 1 FROM reading_plan WHERE user_id = ${E2E_USER} AND period = 'on_deck'))`;
+        for (const g of genres[b.id] ?? []) await sql`INSERT INTO book_genres (book_id, genre) VALUES (${b.id}, ${g})`;
+      }
+    });
+  }
+
+  /** Our three in stored rank order, each with its place among them. */
+  const stored = () => db(async (sql) =>
+    (await sql`SELECT book_id FROM reading_plan WHERE user_id = ${E2E_USER} AND period = 'on_deck' AND book_id LIKE ${P + "%"} ORDER BY ordinal`)
+      .map((r) => r.book_id as string));
+
+  /** Puts A, B and C back at the end of On deck in that order, keeping the ordinals contiguous. */
+  const rerank = () => db(async (sql) => {
+    const [{ base }] = await sql`SELECT COALESCE(MIN(ordinal), 1) AS base FROM reading_plan
+                                 WHERE user_id = ${E2E_USER} AND period = 'on_deck' AND book_id LIKE ${P + "%"}`;
+    await sql.begin(async (tx) => {
+      for (const [i, b] of [A, B, C].entries()) {
+        await tx`UPDATE reading_plan SET ordinal = ${Number(base) + i} WHERE user_id = ${E2E_USER} AND period = 'on_deck' AND book_id = ${b.id}`;
+      }
+    });
+  });
+
+  const deck = (page: Page) => page.locator('section[data-plan="on_deck"]');
+  /** The titles On deck draws, in order, among our three. */
+  const deckTitles = (scope: Locator) => scope.locator(".qtitle, .row-title")
+    .evaluateAll((els, p) => els.map((e) => e.textContent!.trim()).filter((t) => t.startsWith(p)), "E2E Odr ");
+  const toast = (page: Page) => page.locator(".toast-region");
+  const more = (page: Page, b: Seed) => deck(page).getByRole("button", { name: new RegExp(`^More for ${b.title}`) });
+
+  async function openNext(page: Page, path = "/books/status?tab=next") {
+    await page.goto(path);
+    await expect(page.getByRole("tablist", { name: "Status" })).toBeVisible();
+    await expect(deck(page)).toBeVisible();
+  }
+
+  test.describe("On deck ranked on Up next (no genres)", () => {
+    test.describe.configure({ mode: "serial" });
+    test.beforeAll(() => seed());
+    test.afterAll(clean);
+    test.beforeEach(rerank);
+
+    test("AC-1, AC-2, AC-4: at 390 and 1280, Move up on B lists B, A, C; Undo puts A, B, C back; a reload and the dashboard keep the saved order", ONCE, async ({ page }) => {
+      for (const [width, height] of [[390, 844], [1280, 800]] as const) {
+        await rerank();
+        await page.setViewportSize({ width, height });
+        await openNext(page);
+        expect(await deckTitles(deck(page))).toEqual([A.title, B.title, C.title]);
+
+        // Every row has the quarter's handle, named for its book and On deck, and its ⋯ menu.
+        for (const b of [A, B, C]) {
+          await expect(deck(page).getByRole("button", { name: new RegExp(`^Reorder ${b.title}, position \\d of \\d+ in On deck$`) })).toHaveCount(1);
+        }
+        const menuB = more(page, B);
+        await hydrated(menuB);
+        await menuB.click();
+        const menu = page.getByRole("menu", { name: new RegExp(`^More for ${B.title}`) });
+        await expect(menu.getByRole("menuitem")).toHaveText(["Move to top", "Move up", "Move down"]);
+        await menu.getByRole("menuitem", { name: "Move up" }).click();
+        await expect.poll(async () => deckTitles(deck(page))).toEqual([B.title, A.title, C.title]);
+        await expect.poll(stored).toEqual([B.id, A.id, C.id]);
+
+        // The toast's Undo puts the order back, on screen and stored.
+        await toastSettled(page);
+        await toast(page).getByRole("button", { name: "Undo" }).click();
+        await expect.poll(async () => deckTitles(deck(page))).toEqual([A.title, B.title, C.title]);
+        await expect.poll(stored).toEqual([A.id, B.id, C.id]);
+
+        // Move up again; a reload keeps it, and so does the books dashboard's On deck.
+        await hydrated(more(page, B));
+        await more(page, B).click();
+        await page.getByRole("menu", { name: new RegExp(`^More for ${B.title}`) }).getByRole("menuitem", { name: "Move up" }).click();
+        await expect.poll(stored).toEqual([B.id, A.id, C.id]);
+        await page.reload();
+        await expect(deck(page)).toBeVisible();
+        expect(await deckTitles(deck(page))).toEqual([B.title, A.title, C.title]);
+
+        await page.goto("/books");
+        const side = page.locator('[data-slot="situation"]');
+        await expect(side.getByRole("heading", { name: "On deck" })).toBeVisible();
+        await expect.poll(async () => deckTitles(side)).toEqual([B.title, A.title, C.title]);
+        await page.reload();
+        await expect.poll(async () => deckTitles(side)).toEqual([B.title, A.title, C.title]);
+      }
+    });
+
+    test("AC-6: every handle and menu item is a real control named for its book and On deck, at least 24px, 44px on a phone row", ONCE, async ({ page }) => {
+      for (const [width, height] of [[390, 844], [1280, 800]] as const) {
+        await page.setViewportSize({ width, height });
+        await openNext(page);
+        const min = width < 768 ? 44 : 24;
+        for (const [i, b] of [A, B, C].entries()) {
+          const handle = deck(page).getByRole("button", { name: new RegExp(`^Reorder ${b.title},`) });
+          await expect(handle).toHaveAccessibleName(new RegExp(`^Reorder ${b.title}, position ${(await indexOf(page, b)) + 1} of \\d+ in On deck$`));
+          const hb = (await handle.boundingBox())!;
+          expect(Math.min(hb.width, hb.height), `${b.title} handle at ${width}`).toBeGreaterThanOrEqual(min);
+          const m = more(page, b);
+          await expect(m).toHaveAccessibleName(new RegExp(`^More for ${b.title}`));
+          await m.scrollIntoViewIfNeeded();
+          const mb = (await m.boundingBox())!;
+          expect(Math.min(mb.width, mb.height), `${b.title} ⋯ at ${width}`).toBeGreaterThanOrEqual(min);
+          if (i === 1) {
+            await hydrated(m);
+            await m.click();
+            const items = page.getByRole("menu", { name: new RegExp(`^More for ${b.title}`) }).getByRole("menuitem");
+            for (const it of await items.all()) expect((await it.boundingBox())!.height).toBeGreaterThanOrEqual(24);
+            await page.keyboard.press("Escape");
+          }
+        }
+      }
+    });
+
+    test("AC-6: under reduced motion the keyboard lift runs no animation, and the move is written", ONCE, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await openNext(page);
+      const handle = deck(page).getByRole("button", { name: new RegExp(`^Reorder ${A.title},`) });
+      await hydrated(handle);
+      await handle.focus();
+      await page.keyboard.press("Space");
+      await expect(handle).toHaveAttribute("aria-pressed", "true");
+      await page.keyboard.press("ArrowDown");
+      expect(await page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running"
+        && !(a as CSSAnimation).animationName?.startsWith("toast")).length)).toBe(0);
+      expect(await page.evaluate(() => getComputedStyle(document.querySelector('section[data-plan="on_deck"] .qrow')!).transitionDuration))
+        .toMatch(/^0s(, 0s)*$/);
+      await page.keyboard.press("Space");
+      await expect.poll(stored).toEqual([B.id, A.id, C.id]);
+    });
+
+    test("AC-6: the On deck group holds the floor at every ui.viewports width, light and dark", ONCE, async ({ page }, info) => {
+      // Each scheme in turn as the page's own, so every axe rule runs in dark too, not only the colour check the
+      // helpers repeat in the other theme.
+      for (const colorScheme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme });
+        for (const [width, height] of VIEWPORTS) {
+          await page.setViewportSize({ width, height });
+          await openNext(page);
+          await hydrated(more(page, A));
+          await expectNoHorizontalScroll(page);
+          await expectNoAxeViolations(page, AXE);
+          expect(await contrastFailures(page), `on deck ${width} ${colorScheme}`).toEqual([]);
+          await deck(page).scrollIntoViewIfNeeded();
+          await screenshot(page, info, `on-deck-rank-${width}-${colorScheme}`);
+        }
+      }
+    });
+  });
+
+  /** B's place among the handles On deck draws (other specs' On deck books may come first). */
+  async function indexOf(page: Page, b: Seed) {
+    const names = await deck(page).locator("button.drag").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label") ?? ""));
+    return names.findIndex((n) => n.startsWith(`Reorder ${b.title},`));
+  }
+
+  test.describe("On deck ranked inside genre sections (AC-3)", () => {
+    test.describe.configure({ mode: "serial" });
+    // A (Fantasy), B (Sci-Fi), C (Fantasy) at ranks 1–3.
+    test.beforeAll(() => seed({ [A.id]: [FANTASY], [B.id]: [SCIFI], [C.id]: [FANTASY] }));
+    test.afterAll(clean);
+    test.beforeEach(rerank);
+
+    const section = (page: Page, genre: string) => deck(page).locator(`[data-deck-genre="${genre}"]`);
+    const chip = (page: Page, name: string) => page.getByRole("group", { name: "On deck genre" }).getByRole("link", { name, exact: true });
+
+    test("with All, each section runs by rank and carries the controls; a move inside Fantasy keeps Sci-Fi as it was", ONCE, async ({ page }) => {
+      await openNext(page);
+      expect(await deckTitles(section(page, FANTASY))).toEqual([A.title, C.title]);
+      expect(await deckTitles(section(page, SCIFI))).toEqual([B.title]);
+      await expect(section(page, FANTASY).getByRole("button", { name: `Reorder ${C.title}, position 2 of 2 in On deck, ${FANTASY}` })).toHaveCount(1);
+      // B is Sci-Fi's only book: its handle stays, but there is nowhere to move it, so no ⋯ (an empty menu, ui-verifier R1).
+      await expect(section(page, SCIFI).getByRole("button", { name: `Reorder ${B.title}, position 1 of 1 in On deck, ${SCIFI}` })).toHaveCount(1);
+      await hydrated(section(page, SCIFI).locator("button.drag"));
+      await expect(section(page, SCIFI).getByRole("button", { name: /^More for / })).toHaveCount(0);
+
+      // Move up on C inside Fantasy: C takes A's rank, so it now leads On deck; B stays between in rank, Sci-Fi unchanged.
+      const m = section(page, FANTASY).getByRole("button", { name: new RegExp(`^More for ${C.title}`) });
+      await hydrated(m);
+      await m.click();
+      await page.getByRole("menu", { name: new RegExp(`^More for ${C.title}`) }).getByRole("menuitem", { name: "Move up" }).click();
+      await expect.poll(stored).toEqual([C.id, A.id, B.id]);
+      await expect.poll(async () => deckTitles(section(page, FANTASY))).toEqual([C.title, A.title]);
+      expect(await deckTitles(section(page, SCIFI))).toEqual([B.title]);
+    });
+
+    test("with the Fantasy chip, at 390 and 1280, A then C and no handle or reorder menu", ONCE, async ({ page }) => {
+      for (const [width, height] of [[390, 844], [1280, 800]] as const) {
+        await page.setViewportSize({ width, height });
+        await openNext(page);
+        await chip(page, FANTASY).click();
+        await expect(page).toHaveURL(/genre=E2E\+Odr\+Fantasy/);
+        await expect(chip(page, FANTASY)).toHaveAttribute("aria-current", "true");
+        await expect.poll(async () => deckTitles(deck(page))).toEqual([A.title, C.title]);
+        await expect(deck(page).locator("button.drag")).toHaveCount(0);
+        await expect(deck(page).getByRole("button", { name: /^More for / })).toHaveCount(0);
+        await expect(deck(page).locator("ol.queue")).toHaveCount(0);
+        await expectNoAxeViolations(page, AXE);
+      }
+    });
   });
 });

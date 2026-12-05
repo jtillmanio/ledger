@@ -1,8 +1,9 @@
 /**
  * On deck by genre (task 4.5b, D-124): *Up next*'s On deck group, drawn as one
  * section per top-level genre with a chip per genre. Pure: the rows come in
- * already ordered (series, then title, `booksUpNext`), nothing here is stored
- * and the chip writes nothing (D-37: On deck has no order of its own).
+ * already in On deck's rank order (`booksUpNext`; ranked since task 5.33, D-210
+ * amending D-37), each section keeps that order, nothing here is stored and the
+ * chip writes nothing.
  *
  * A book under two top-level genres is in both sections and counted once; a
  * book with none (Calibre gives it no genre) is in a last *No genre* section

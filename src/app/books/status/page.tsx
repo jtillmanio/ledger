@@ -80,7 +80,8 @@ function control(b: StatusBook & {
  * bare-year lane after its quarters (amber, no order, with *Place them*, task 2.8),
  * then On deck, and Someday as one row into the Library, never a list here
  * (D-37), the On deck group drawn by top-level genre with a chip per genre
- * (task 4.5b, D-124: `?genre=`, nothing stored), and after every level *Listen next*, the listen queue
+ * (task 4.5b, D-124: `?genre=`, nothing stored) and ranked like a quarter, its handle and ⋯
+ * menu shown only with no genre chosen (task 5.33, D-210), and after every level *Listen next*, the listen queue
  * in its order with 1.10's controls, drawn only when it holds a book (task 5.14); *Done* is read books
  * by year finished, the undated last, with the stopped ones folded under *Stopped*, and its chips
  * *All · Listened* (`?format=audio`, task 5.14) keep every book or only those with an audio read.
@@ -190,9 +191,17 @@ export default async function BooksStatus({ searchParams }: {
                         {deck.chips.length > 0 && (
                           <h3 className="deck-genre">{s.genre ?? NO_GENRE} <span className="mono n">{nBooks(s.books.length)}</span></h3>
                         )}
-                        <div className="rows plan-rows">
-                          {s.books.map((b) => <StatusBookRow key={b.id} book={b} control={control(b)} />)}
-                        </div>
+                        {deck.chosen ? (
+                          // A genre chosen: the rows keep the one order and nothing reorders, because a move
+                          // within a filtered list is ambiguous (task 5.33, D-210).
+                          <div className="rows plan-rows">
+                            {s.books.map((b) => <StatusBookRow key={b.id} book={b} control={control(b)} />)}
+                          </div>
+                        ) : (
+                          // Ranked (task 5.33): the quarter's handle and ⋯ menu, inside each section by rank.
+                          <PlanQuarter period={g.period} section={deck.chips.length > 0 ? s.genre ?? NO_GENRE : undefined}
+                            rows={s.books.map((b) => ({ ...b, ordinal: b.ordinal! }))} />
+                        )}
                       </div>
                     ))
                   ) : g.kind === "quarter" ? (

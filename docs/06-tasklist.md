@@ -547,7 +547,7 @@ with the task that first reads it.
 | ✅ | 5.30 → TASK-177 | Start a book in one tap from the Library | S | _Owner intake, 2026-12-02; not a cutover gate; Check proposed_ | 1.17b, 1.22 |
 |  | 5.31 | The plan sheet's search label names what it searches | S | _From TASK-170 (5.23, PR #400); Check proposed_ | 5.23 |
 |  | 5.32 | Show a planned reread in Up next | S | _From TASK-173 (5.26, PR #403); Check proposed_ | 5.26 |
-|  | 5.33 → TASK-207, TASK-208 | Rank On deck | M | _Owner intake, 2026-12-04 (D-210, amends D-37); not a cutover gate; Check proposed_ | 1.7, 1.9, 4.5b |
+| ✅ | 5.33 → TASK-207, TASK-208 | Rank On deck | M | _Owner intake, 2026-12-04 (D-210, amends D-37); not a cutover gate; Check proposed_ | 1.7, 1.9, 4.5b |
 |  | 5.34 → TASK-209, TASK-210, TASK-211, TASK-212 | Plan one quarter at a time: the next opens two weeks ahead | M | _Owner intake, 2026-12-04 (D-210); not a cutover gate; Check proposed_ | 5.33, 2.0, 2.3, 2.10b, 5.15 |
 |  | 5.35 → TASK-213, TASK-214 | Close a quarter: carry what you're reading, decide the rest | M | _Owner intake, 2026-12-04 (D-210); not a cutover gate; Check proposed_ | 5.34, 5.33, 5.15, 5.22 |
 | ✅ | 1.17c → TASK-151, TASK-152 | Log a past read of a book already read | S | _Owner intake, 2026-11-24; Phase 1's, listed here with the book surfaces; not a cutover gate; Check proposed_ | 1.17b |

@@ -6054,7 +6054,7 @@ it is converted.
     browser (0.11) at 390px, the books dashboard's *Up next* and
     `/books/status`' Up next show it tagged *Reread*.
 
-- ☐ 5.33 **Rank On deck** · M. Owner intake, 2026-12-04: *on deck and always
+- ☑ 5.33 **Rank On deck** · M. Owner intake, 2026-12-04: *on deck and always
   be ordered* (D-210, **amends D-37**, which left On deck unordered on
   purpose). Once 5.34 makes each quarter's plan from On deck, its order says
   what comes next. Today the dashboard lists On deck by title (`onDeck`) and

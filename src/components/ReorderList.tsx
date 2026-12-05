@@ -324,6 +324,9 @@ export default function ReorderList<R extends ReorderRow>({
       <ol className="queue" aria-label={label}>
         {order.map((r, i) => {
           const mark = marker?.(i) ?? null;
+          // A list's only row with no *Remove* has nothing to offer (an On deck genre section of one book,
+          // task 5.33): no ⋯, rather than one that opens an empty menu.
+          const offers = n > 1 || removal !== undefined;
           return (
             <li key={r.id} className="qrow" data-lifted={lift?.id === r.id || undefined} data-marked={mark ? "" : undefined}>
               {mark}
@@ -342,7 +345,9 @@ export default function ReorderList<R extends ReorderRow>({
                 <span aria-hidden="true">⋮⋮</span>
               </button>
               {renderBody(r, i)}
-              <Menu label={`More for ${r.title}${place ? `, ${place(r, i, n)}` : ""}`} className="rowmenu-btn" items={items(r, i)}>⋯</Menu>
+              {offers && (
+                <Menu label={`More for ${r.title}${place ? `, ${place(r, i, n)}` : ""}`} className="rowmenu-btn" items={items(r, i)}>⋯</Menu>
+              )}
             </li>
           );
         })}
