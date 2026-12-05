@@ -288,6 +288,13 @@
       "when": 1796453545532,
       "tag": "0040_on_deck_rank",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796496492937,
+      "tag": "0041_plan_opens_weeks",
+      "breakpoints": true
     }
   ]
 }

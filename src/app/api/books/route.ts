@@ -4,7 +4,7 @@ import { count, destinationShapes, MAX_ID, MAX_PAGES, MAX_POSITION, MAX_WORDS, p
 import { MAX_LINES } from "@/lib/book-parse";
 import { noteId } from "@/lib/inbox";
 import { COVERS } from "@/lib/hardcover";
-import { addBook, undoAddBooks, type AddBookItem, type Unparked } from "@/db/writes";
+import { addBook, ClosedQuarter, undoAddBooks, type AddBookItem, type Unparked } from "@/db/writes";
 import { isDay } from "@/lib/finish-date";
 
 export const runtime = "nodejs";
@@ -34,7 +34,8 @@ const ADD_SHAPES = { owned: true, release: true, newShelf: true } as const;
  *   answer's `note` says it did. A format you own, `{ kind: 'owned', format }`
  *   (*Physical copy*, *Audiobook*; task 5.17b), writes that format's row: a
  *   library book keeps its status, a created one is Unlisted (D-152). 409 `{ reason: 'taken', error }` when a new
- *   shelf's name is in use.
+ *   shelf's name is in use; 409 `{ reason: 'closed', error, period, opensOn }` when the destination is a
+ *   quarter not open yet (task 5.34, D-210), and then nothing is written, not even a book typed by hand.
  * - DELETE `{ destination, created, added, statused?, promoted?, unparked?, newShelf?, note? }`: that
  *   add's undo, from an add here or a paste (`/api/books/bulk`); its
  *   destination may be a format you own (task 5.17, and here task 5.17b);
@@ -61,7 +62,13 @@ export async function POST(req: Request) {
         + "{ hand: { title, author, series, position, pages, words } }; " + destinationShapes(ADD_SHAPES),
     }, { status: 400 });
   }
-  const result = await addBook(userId, item, destination, note === null ? {} : { note });
+  let result: Awaited<ReturnType<typeof addBook>>;
+  try {
+    result = await addBook(userId, item, destination, note === null ? {} : { note });
+  } catch (e) {
+    if (e instanceof ClosedQuarter) return NextResponse.json(e.answer(), { status: 409 });
+    throw e;
+  }
   if (!result.ok) {
     // A new shelf's name in use (task 5.1), in `POST /api/shelves`'s words: the screen puts it under the name field.
     if (result.reason === "taken") {

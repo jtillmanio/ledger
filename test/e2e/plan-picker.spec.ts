@@ -11,6 +11,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { E2E_USER } from "../../scripts/lib/e2e.mjs";
 import { testSql, type TestSql } from "../db";
 import { DEFAULT_SETTINGS, easternYear, formatWords, wordsPerYear } from "../../src/lib/settings";
+import { today } from "../../src/lib/finish-date";
 import {
   FLOOR, computedStyle, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, screenshot, tokenColour,
 } from "./helpers";
@@ -26,6 +27,9 @@ const Y = easternYear();
 const NEXT = `${Y + 1}-Q1`;
 const LATER = `${Y + 2}-Q2`;
 const HUGE = `${Y + 3}-Q1`;
+/** The quarter you're in: the one quarter open on any day (task 5.34, D-210), where a move's write can land. */
+const NOW_Q = Math.floor((Number(today().slice(5, 7)) - 1) / 3) + 1;
+const NOW = `${Y}-Q${NOW_Q}`;
 
 const AUTHOR = { id: "e2e-pk-author", name: "E2E Pk Author" };
 const BOOKS = [
@@ -114,6 +118,10 @@ const quarterOf = (period: string) =>
   withSql((sql) => sql`SELECT book_id, ordinal FROM reading_plan WHERE user_id = ${E2E_USER} AND period = ${period}
                        AND book_id = ANY(${IDS}::text[]) ORDER BY ordinal`)
     .then((rows) => rows.map((r) => [r.book_id as string, r.ordinal as number]));
+/** The last ordinal in `period` over every book of the E2E user's, 0 when it is empty: a move joins after it. */
+const lastOrdinal = (period: string) =>
+  withSql((sql) => sql`SELECT COALESCE(MAX(ordinal), 0)::int AS n FROM reading_plan WHERE user_id = ${E2E_USER} AND period = ${period}`)
+    .then((rows) => Number(rows[0].n));
 const statusOf = (id: string) =>
   withSql((sql) => sql`SELECT status FROM book_status WHERE user_id = ${E2E_USER} AND book_id = ${id}`).then((rows) => rows[0]?.status);
 /** A period's planned words from plan_capacity, which is what the chips and the preview must agree with. */
@@ -204,12 +212,14 @@ test("a quarter fills the preview with its total plus the book's words before an
   expect(await planOf(S.id)).toEqual([]);
 });
 
-test("moving a 150k book from the next year's Q1 to the later year's Q2: previewed first, both totals move by 150k, it goes last, Undo puts it back (AC-1)", async ({ page }) => {
+// The move lands in the quarter you're in: since task 5.34 a later quarter takes no book until it opens.
+test("moving a 150k book from the next year's Q1 to the quarter you're in: previewed first, both totals move by 150k, it goes last, Undo puts it back (AC-1)", async ({ page }) => {
   const bodies: Record<string, unknown>[] = [];
   page.on("request", (req) => {
     if (req.method() === "POST" && new URL(req.url()).pathname === "/api/plan") bodies.push(req.postDataJSON());
   });
-  const before = { q1: await totalOf(NEXT), q2: await totalOf(LATER) };
+  const before = { q1: await totalOf(NEXT), q2: await totalOf(NOW) };
+  const last = await lastOrdinal(NOW);
   await openLibrary(page);
   const { more, sheet } = await openPlan(page, B.title);
   // It opens on the year the book is planned in, with its quarter chosen: that is where it is.
@@ -218,28 +228,43 @@ test("moving a 150k book from the next year's Q1 to the later year's Q2: preview
   await expect(sheet.locator(".sheet-reason")).toHaveText("It's already there.");
   await expect(sheet.locator(".bdg")).toHaveText(`planned · Q1 ${Y + 1}`);
 
-  await pick(sheet, Y + 2, "Q2");
-  await expect(sheet.locator(".pp-figure")).toHaveText(`${k(before.q2 + B.words)} of ${k(await capacityOf(LATER))}`);
+  await pick(sheet, Y, `Q${NOW_Q}`);
+  // The quarter you're in counts its days left (task 5.21): its figure starts with the total after the move.
+  await expect(sheet.locator(".pp-figure")).toHaveText(new RegExp(`^${k(before.q2 + B.words)} of `));
   // The preview is not the move: the plan is as it was.
   expect(await quarterOf(NEXT)).toEqual([[A.id, 1], [B.id, 2], [C.id, 3]]);
   expect(bodies).toEqual([]);
 
   await primary(sheet).click();
-  await expect(toast(page).locator(".toast-label")).toHaveText(`Moved to Q2 ${Y + 2}`);
+  await expect(toast(page).locator(".toast-label")).toHaveText(`Moved to Q${NOW_Q} ${Y}`);
   await expect(sheet).toHaveCount(0);
   await expect(more).toBeFocused();
   expect(await quarterOf(NEXT)).toEqual([[A.id, 1], [C.id, 2]]);
-  expect(await quarterOf(LATER)).toEqual([[D.id, 1], [B.id, 2]]);
+  expect(await quarterOf(NOW)).toEqual([[B.id, last + 1]]);
   expect(await totalOf(NEXT)).toBe(before.q1 - B.words);
-  expect(await totalOf(LATER)).toBe(before.q2 + B.words);
+  expect(await totalOf(NOW)).toBe(before.q2 + B.words);
   // The sheet writes one period value, never a year apart from a quarter, never a month.
-  expect(bodies).toEqual([{ bookId: B.id, from: NEXT, to: LATER }]);
+  expect(bodies).toEqual([{ bookId: B.id, from: NEXT, to: NOW }]);
 
   await toast(page).getByRole("button", { name: "Undo" }).click();
   await expect.poll(() => quarterOf(NEXT)).toEqual([[A.id, 1], [B.id, 2], [C.id, 3]]);
-  expect(await quarterOf(LATER)).toEqual([[D.id, 1]]);
+  expect(await quarterOf(NOW)).toEqual([]);
   expect(await totalOf(NEXT)).toBe(before.q1);
-  expect(await totalOf(LATER)).toBe(before.q2);
+  expect(await totalOf(NOW)).toBe(before.q2);
+});
+
+test("a quarter not open yet is previewed but refused: the move writes nothing (task 5.34, D-210)", async ({ page }) => {
+  await openLibrary(page);
+  const { sheet } = await openPlan(page, B.title);
+  await pick(sheet, Y + 2, "Q2");
+  await expect(sheet.locator(".pp-figure")).toHaveText(`${k((await totalOf(LATER)) + B.words)} of ${k(await capacityOf(LATER))}`);
+  const answered = page.waitForResponse((res) => res.request().method() === "POST" && new URL(res.url()).pathname === "/api/plan");
+  await primary(sheet).click();
+  const res = await answered;
+  expect(res.status()).toBe(409);
+  expect(await res.json()).toMatchObject({ reason: "closed", period: LATER });
+  expect(await quarterOf(NEXT)).toEqual([[A.id, 1], [B.id, 2], [C.id, 3]]);
+  expect(await quarterOf(LATER)).toEqual([[D.id, 1]]);
 });
 
 test("On deck and Someday need no year or quarter: no quarter row, no total; Someday clears the plan row and leaves book_status (AC-1, AC-3)", async ({ page }) => {

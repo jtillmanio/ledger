@@ -87,9 +87,12 @@ const statusOf = (key: string) => withSql(async (sql) => (await sql<{ status: st
  * *More*); an Unlisted book 3 of another `reading` series whose books 1–2 are read; an unfollowed series with books
  * 1–2 read and 3 to read; a DNF book; and, for *Move here*, a `reading` series whose next book is planned in Q3.
  * Q1 and Q3 hold a little, Q4 nothing, and a filler leaves Q2 exactly 100k of room. Two unfollowed to-read books,
- * 80k and 150k, try *Fits the room left*. `heavy` puts the whole year over with a bare-year book.
+ * 80k and 150k, try *Fits the room left*. `heavy` puts the whole year over with a bare-year book. `yearRoom` leaves
+ * the year itself exactly 100k of room with a bare-year filler, for the writes: since task 5.34 (D-210) no quarter
+ * of next year takes a book until two weeks before it starts, so a placement here goes into the year, which always
+ * does, and *Put in Q2* is refused.
  */
-async function seed({ heavy = false } = {}) {
+async function seed({ heavy = false, yearRoom = false } = {}) {
   await clean();
   await withSql(async (sql) => {
     const book = (key: string, title: string, x: { words?: number; series?: string; position?: number; author?: string } = {}) =>
@@ -149,10 +152,17 @@ async function seed({ heavy = false } = {}) {
     if (heavy) {
       await book("heavy", "Sheet Heavy Year", { words: 1 }); await status("heavy", "to_read"); await plan("heavy", String(Y));
     }
+    if (yearRoom) {
+      await book("yfill", "Sheet Year Filler", { words: 1 }); await status("yfill", "to_read"); await plan("yfill", String(Y));
+    }
   });
   // The filler takes Q2 to exactly ROOM short of its capacity (whatever else Q2 holds); heavy fills the year past its own.
   const q2 = await capacity(Q2);
   await withSql((sql) => sql`UPDATE books SET word_count = ${1 + Math.floor(q2.capacity - q2.planned) - ROOM} WHERE id = ${id("filler")}`);
+  if (yearRoom) {
+    const year = await capacity(String(Y));
+    await withSql((sql) => sql`UPDATE books SET word_count = ${1 + Math.floor(year.capacity - year.planned) - ROOM} WHERE id = ${id("yfill")}`);
+  }
   if (heavy) {
     const year = await capacity(String(Y));
     await withSql((sql) => sql`UPDATE books SET word_count = ${Math.ceil(year.capacity - year.planned) + 50_000} WHERE id = ${id("heavy")}`);
@@ -183,9 +193,9 @@ async function noDanger(page: Page, scope: Locator) {
   }).length, danger)).toBe(0);
 }
 
-test("Check, AC-1: the Check's groups, the Unlisted tag, no DNF and no book twice; Put in Q2, its budget and Undo; Fits the room left", async ({ page }) => {
-  await seed();
-  const p = await open(page);
+test("Check, AC-1: the Check's groups, the Unlisted tag, no DNF and no book twice; Put in Q2 refused while it isn't open; a placement in the year, its budget and Undo; Fits the room left", async ({ page }) => {
+  await seed({ yearRoom: true });
+  let p = await open(page);
   await expect(p.getByRole("heading", { name: `Plan Q2 ${Y}` })).toBeVisible();
   await expect(p.locator(".ps-lede")).toHaveText("Grouped by reason. Tap each book to add it.");
   // A target that is no year or quarter, or a year make_date can't take, is refused.
@@ -216,33 +226,43 @@ test("Check, AC-1: the Check's groups, the Unlisted tag, no DNF and no book twic
   expect(fits.filter((s) => (s.words ?? 0) > ROOM)).toEqual([]);
   await expect(row(group(p, "fits_room"), "fit-big")).toHaveCount(0);
 
-  // Put in Q2 on book 3: one row at Q2's last ordinal, the row reads ✓ In Q2 · Undo, the sheet stays, the line moves.
-  const before = await capacity(Q2);
+  // Put in Q2 on book 3: Q2 isn't open yet (task 5.34, D-210), so it is refused, the row says so, and nothing is written.
+  const refused = page.waitForResponse((res) => res.request().method() === "POST" && new URL(res.url()).pathname === "/api/plan");
   await row(p, "s-3").getByRole("button", { name: /^Put in Q2/ }).click();
-  await expect(row(p, "s-3").locator(".ps-done")).toHaveText(/^✓ In Q2 · Undo/);
+  expect((await refused).status()).toBe(409);
+  await expect(row(p, "s-3").getByRole("alert")).toBeVisible();
+  await expect(row(p, "s-3").locator(".ps-done")).toHaveCount(0);
+  expect(await planOf("s-3")).toEqual([]);
+  await page.keyboard.press("Escape");
+  await expect(p).toHaveCount(0);
+
+  // The year's sheet: book 3 into the year itself, one bare-year row, the row reads ✓ In Y · Undo, the sheet stays,
+  // the line moves.
+  p = await open(page, String(Y));
+  const before = await capacity(String(Y));
+  await row(p, "s-3").locator(`button.ps-chip[data-to="${Y}"]`).click();
+  await expect(row(p, "s-3").locator(".ps-done")).toHaveText(new RegExp(`^✓ In ${Y} · Undo`));
   // The tapped button is gone: focus follows to the row's Undo, so Esc and Tab stay in the sheet.
   await expect(row(p, "s-3").locator(".ps-done").getByRole("button", { name: /^Undo/ })).toBeFocused();
-  const placed = await planOf("s-3");
-  const last = await withSql(async (sql) => Number((await sql`SELECT max(ordinal) AS m FROM reading_plan WHERE user_id = ${E2E_USER} AND period = ${Q2}`)[0].m));
-  expect(placed).toEqual([[Q2, last]]);
-  const after = await capacity(Q2);
+  expect(await planOf("s-3")).toEqual([[String(Y), null]]);
+  const after = await capacity(String(Y));
   expect(after.planned).toBe(before.planned + 60_000);
   await expect(p.locator(".ps-figure")).toContainText(`${kWords(after.planned)} of ${kWords(after.capacity)}`);
   await expect(p).toBeVisible();
 
   // Undo removes the row, and the line goes back.
   await row(p, "s-3").locator(".ps-done").getByRole("button", { name: /^Undo/ }).click();
-  await expect(row(p, "s-3").getByRole("button", { name: /^Put in Q2/ })).toBeFocused();
+  await expect(row(p, "s-3").locator(`button.ps-chip[data-to="${Y}"]`)).toBeVisible();
   expect(await planOf("s-3")).toEqual([]);
   await expect(p.locator(".ps-figure")).toContainText(`${kWords(before.planned)} of ${kWords(before.capacity)}`);
 
   // Placing the Unlisted book writes its to_read and its plan row together (Add books' one transaction).
-  await row(p, "u-3").getByRole("button", { name: /^Put in Q2/ }).click();
+  await row(p, "u-3").locator(`button.ps-chip[data-to="${Y}"]`).click();
   await expect(row(p, "u-3").locator(".ps-done")).toBeVisible();
   expect(await statusOf("u-3")).toBe("to_read");
-  expect((await planOf("u-3")).map(([period]) => period)).toEqual([Q2]);
+  expect((await planOf("u-3")).map(([period]) => period)).toEqual([String(Y)]);
 
-  // Nothing on the sheet resolves to --danger, even over capacity (u-3 took Q2 past it).
+  // Nothing on the sheet resolves to --danger, even over capacity (u-3's 120k took the year past its 100k of room).
   await expect(p.locator(".ps-budget")).toHaveAttribute("data-over", "true");
   await noDanger(page, p);
   await screenshot(page, test.info(), `plan-sheet-check-${page.viewportSize()!.width}`);
@@ -278,13 +298,13 @@ test("AC-2: Plan Y… opens the year with the bare year and four quarter chips; 
 });
 
 test("AC-3: an over placement turns the line amber with Accept as a stretch year; accepting it settles the line; never behind", async ({ page }) => {
-  await seed({ heavy: true });
-  const p = await open(page);
+  await seed({ yearRoom: true });
+  const p = await open(page, String(Y));
   await expect(p.locator(".ps-budget")).not.toHaveAttribute("data-over");
   await expect(p.getByRole("button", { name: "Accept as a stretch year" })).toHaveCount(0);
 
-  // 120k into 100k of room: amber, its figure over, and the stretch year offered (the whole year is over too).
-  await row(p, "u-3").getByRole("button", { name: /^Put in Q2/ }).click();
+  // 120k into the year's 100k of room: amber, its figure over, and the stretch year offered.
+  await row(p, "u-3").locator(`button.ps-chip[data-to="${Y}"]`).click();
   const budget = p.locator(".ps-budget");
   await expect(budget).toHaveAttribute("data-over", "true");
   await expect(p.locator(".ps-figure")).toContainText("over 20k");
@@ -306,8 +326,10 @@ test("AC-3: an over placement turns the line amber with Accept as a stretch year
 
 test("AC-3: with the year still fitting, Accept as a stretch year is offered but held, with its reason", async ({ page }) => {
   await seed();
+  // Q2 already 20k over (no write can take it there while it isn't open, task 5.34), and the year still fits.
+  await withSql((sql) => sql`UPDATE books SET word_count = word_count + ${ROOM + 20_000} WHERE id = ${id("filler")}`);
   const p = await open(page);
-  await row(p, "u-3").getByRole("button", { name: /^Put in Q2/ }).click();
+  await expect(p.locator(".ps-budget")).toHaveAttribute("data-over", "true");
   const accept = p.getByRole("button", { name: "Accept as a stretch year" });
   await expect(accept).toHaveAttribute("aria-disabled", "true");
   await expect(accept).toHaveAccessibleDescription(`${Y} still has room. No action is needed.`);
@@ -333,18 +355,23 @@ test("AC-4: five then More; Not now hides a row until the sheet closes; a planne
   p = await open(page);
   await expect(row(p, "af-1")).toBeVisible();
 
-  // Planned in Q3: its period, and Move here moves it into Q2.
+  // Planned in Q3: its period, and Move here; Q2 isn't open yet (task 5.34, D-210), so the move is refused, the row
+  // says so, and the book stays in Q3.
   const moving = row(p, "m-2");
   await expect(moving.locator(".ps-planned")).toHaveText(`planned · Q3 ${Y}`);
   await expect(moving.getByRole("button", { name: /^Put in/ })).toHaveCount(0);
+  const refused = page.waitForResponse((res) => res.request().method() === "POST" && new URL(res.url()).pathname === "/api/plan");
   await moving.getByRole("button", { name: /^Move here/ }).click();
-  await expect(moving.locator(".ps-done")).toHaveText(/^✓ In Q2 · Undo/);
-  expect((await planOf("m-2")).map(([period]) => period)).toEqual([Q2]);
+  expect((await refused).status()).toBe(409);
+  await expect(moving.getByRole("alert")).toBeVisible();
+  await expect(moving.locator(".ps-done")).toHaveCount(0);
+  expect((await planOf("m-2")).map(([period]) => period)).toEqual([q(3)]);
 });
 
 test("AC-5: from 1024px the sheet is a side rail beside the plan rail, and a placement lands on the rail without a reload", { tag: "@at-w1280-light" }, async ({ page }) => {
   await seed();
-  const p = await open(page);
+  // The year's sheet: its placement lands on the rail's fifth lane (no quarter of next year is open yet, task 5.34).
+  const p = await open(page, String(Y));
   await expect(page.locator("aside.plan-side")).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   // Beside: the rail's left edge is left of the side rail's, and they share the page's height band.
@@ -353,14 +380,14 @@ test("AC-5: from 1024px the sheet is a side rail beside the plan rail, and a pla
   expect(rail!.x + rail!.width).toBeLessThanOrEqual(side!.x);
   await page.evaluate(() => { (window as unknown as { kept: boolean }).kept = true; });
   await expect(page.locator(`button.qb[data-book="${id("s-3")}"]`)).toHaveCount(0);
-  await row(p, "s-3").getByRole("button", { name: /^Put in Q2/ }).click();
-  await expect(page.locator(`.qcol[data-period="${Q2}"] button.qb[data-book="${id("s-3")}"]`)).toBeVisible();
+  await row(p, "s-3").locator(`button.ps-chip[data-to="${Y}"]`).click();
+  await expect(page.locator(`.qcol[data-period="${Y}"] button.qb[data-book="${id("s-3")}"]`)).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { kept?: boolean }).kept)).toBe(true);
   // Nothing is trapped: the page behind stays live, and Esc closes it with focus back on the opener.
   await expect(page.locator("main .plan-head h1")).not.toHaveAttribute("inert");
   await page.keyboard.press("Escape");
   await expect(p).toHaveCount(0);
-  await expect(opener(page, Q2)).toBeFocused();
+  await expect(opener(page, String(Y))).toBeFocused();
 
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page);
@@ -572,10 +599,11 @@ async function searchBooks() {
 const field = (p: Locator) => p.getByRole("searchbox", { name: "Title or author" });
 const matchesOf = (p: Locator) => p.locator("section.ps-matches");
 
-test("Check, AC-1 (search): two letters list the book with its place line, and a read book tagged Reread (5.26); Put in Q2 writes one row and Undo removes it", async ({ page }) => {
+test("Check, AC-1 (search): two letters list the book with its place line, and a read book tagged Reread (5.26); a placement in the year writes one row and Undo removes it", async ({ page }) => {
   await seed();
   await searchBooks();
-  const p = await open(page);
+  // The year's sheet: no quarter of next year takes a book until it opens (task 5.34, D-210).
+  const p = await open(page, String(Y));
   await field(p).fill(QV);
   const matches = matchesOf(p);
   await expect(row(matches, "sr-to")).toBeVisible();
@@ -588,12 +616,11 @@ test("Check, AC-1 (search): two letters list the book with its place line, and a
   await expect(p.locator("section.ps-group")).toHaveCount(0);
 
   expect(await planOf("sr-to")).toEqual([]);
-  await row(matches, "sr-to").getByRole("button", { name: /^Put in Q2/ }).click();
-  await expect(row(matches, "sr-to").locator(".ps-done")).toHaveText(/^✓ In Q2 · Undo/);
-  const last = await withSql(async (sql) => Number((await sql`SELECT max(ordinal) AS m FROM reading_plan WHERE user_id = ${E2E_USER} AND period = ${Q2}`)[0].m));
-  expect(await planOf("sr-to")).toEqual([[Q2, last]]);
+  await row(matches, "sr-to").locator(`button.ps-chip[data-to="${Y}"]`).click();
+  await expect(row(matches, "sr-to").locator(".ps-done")).toHaveText(new RegExp(`^✓ In ${Y} · Undo`));
+  expect(await planOf("sr-to")).toEqual([[String(Y), null]]);
   await row(matches, "sr-to").locator(".ps-done").getByRole("button", { name: /^Undo/ }).click();
-  await expect(row(matches, "sr-to").getByRole("button", { name: /^Put in Q2/ })).toBeVisible();
+  await expect(row(matches, "sr-to").locator(`button.ps-chip[data-to="${Y}"]`)).toBeVisible();
   expect(await planOf("sr-to")).toEqual([]);
 });
 
@@ -635,16 +662,17 @@ test("AC-2: the field is the first control, focused only when moved to; it filte
 test("AC-3: a match that is Unlisted is placed with its to_read in one write, and Undo puts back unlisted and takes the row out", async ({ page }) => {
   await seed();
   await searchBooks();
-  const p = await open(page);
+  // The year's sheet, as above: no quarter of next year is open yet (task 5.34).
+  const p = await open(page, String(Y));
   await field(p).fill(QV);
   const hit = row(matchesOf(p), "sr-ul");
   await expect(hit.locator(".ps-tag")).toHaveText("Unlisted");
-  await hit.getByRole("button", { name: /^Put in Q2/ }).click();
+  await hit.locator(`button.ps-chip[data-to="${Y}"]`).click();
   await expect(hit.locator(".ps-done")).toBeVisible();
   expect(await statusOf("sr-ul")).toBe("to_read");
-  expect((await planOf("sr-ul")).map(([period]) => period)).toEqual([Q2]);
+  expect((await planOf("sr-ul")).map(([period]) => period)).toEqual([String(Y)]);
   await hit.locator(".ps-done").getByRole("button", { name: /^Undo/ }).click();
-  await expect(hit.getByRole("button", { name: /^Put in Q2/ })).toBeVisible();
+  await expect(hit.locator(`button.ps-chip[data-to="${Y}"]`)).toBeVisible();
   expect(await statusOf("sr-ul")).toBe("unlisted");
   expect(await planOf("sr-ul")).toEqual([]);
 });

@@ -12,6 +12,7 @@ import type { Precision } from "@/lib/format";
 import type { Kind } from "@/lib/inbox";
 import { bookId, issueSlug, slug } from "@/lib/issue-slug";
 import { evenQuarters } from "@/lib/plan-rail";
+import { closedReason, DEFAULT_PLAN_OPENS_WEEKS, isQuarterOpen, quarterOpensOn } from "@/lib/plan-open";
 import type { ParkedCadence } from "@/lib/parked";
 import { DEFAULT_SETTINGS, periodCapacity, type SavedSettings, type SettingsPatch } from "@/lib/settings";
 
@@ -1736,6 +1737,38 @@ const nextOrdinal = (userId: string, period: Period) => sql`CASE WHEN ${period} 
   SELECT COALESCE(MAX(q.ordinal), 0) + 1 FROM reading_plan q WHERE q.user_id = ${userId} AND q.period = ${period}
 ) END`;
 
+/**
+ * A write that would put a book in a quarter not open yet (task 5.34, TASK-209, D-210): the quarter you're
+ * in and, from N weeks before it starts, the next take books; every later one is closed. Thrown inside the
+ * write's transaction, so nothing it did is kept; every route that writes the plan answers it with a 409,
+ * `answer()`: *Q2 2027 opens 18 Mar.*, with the period and the day it opens.
+ */
+export class ClosedQuarter extends Error {
+  constructor(readonly period: Period, readonly opensOn: string) {
+    super(closedReason(period, opensOn));
+  }
+
+  answer() {
+    return { error: this.message, reason: "closed" as const, period: this.period, opensOn: this.opensOn };
+  }
+}
+
+/**
+ * The one check a book joining a quarter goes through (task 5.34): `placeInPlan`, and `movePlan` when the
+ * book joins `to`, so 2.3's move, 1.4c's add, 2.7's moves and *Even out*, 2.8's and 2.10's all keep to it.
+ * N is `reading_settings.plan_opens_weeks` (the default with no row), today the Eastern day (D-67). A bare
+ * year, On deck and a quarter open whatever N is (the one you're in, or one already over) read no settings. An undo
+ * (`restoreToPlan`, `undoEvenOut`) is no new placement and never comes here.
+ */
+async function assertOpen(tx: Tx, userId: string, period: Period) {
+  const day = today();
+  if (isQuarterOpen(period, day, 0)) return;
+  const [row] = await tx.select({ weeks: readingSettings.planOpensWeeks }).from(readingSettings)
+    .where(eq(readingSettings.userId, userId));
+  const weeks = row?.weeks ?? DEFAULT_PLAN_OPENS_WEEKS;
+  if (!isQuarterOpen(period, day, weeks)) throw new ClosedQuarter(period, quarterOpensOn(period, weeks));
+}
+
 /** Renumber `period` 1…N in its current order; a level with no ordinals is left alone. */
 async function closeGap(tx: Tx, userId: string, period: Period) {
   await tx.update(readingPlan)
@@ -1750,23 +1783,42 @@ async function closeGap(tx: Tx, userId: string, period: Period) {
 /**
  * Place a book in `period`: a quarter or On deck appends it at the end. False, writing
  * nothing, when it is there already. `reread` (task 5.26) writes a planned reread of a Read book.
+ * Throws `ClosedQuarter`, writing nothing, for a quarter not open yet (task 5.34).
  */
 export async function placeInPlan(userId: string, bookId: string, period: Period, outer?: Tx, reread = false): Promise<boolean> {
-  return inPlan(userId, outer, async (tx) => (await tx.insert(readingPlan)
-    .values({ userId, bookId, period, ordinal: nextOrdinal(userId, period), reread })
-    .onConflictDoNothing({ target: [readingPlan.userId, readingPlan.bookId, readingPlan.period] })
-    .returning({ bookId: readingPlan.bookId })).length > 0);
+  return insertPlan(userId, bookId, period, outer, reread, true);
+}
+
+/** `placeInPlan`, with the open-quarter check (`check`) or without it, for the preview's rolled-back move (task 5.34). */
+async function insertPlan(userId: string, bookId: string, period: Period, outer: Tx | undefined, reread: boolean, check: boolean) {
+  return inPlan(userId, outer, async (tx) => {
+    // A book already there doesn't join it: a re-add of one planned in a now-closed quarter is the quiet false it was.
+    if (check && !(await tx.select({ bookId: readingPlan.bookId }).from(readingPlan).where(planRow(userId, bookId, period))).length) {
+      await assertOpen(tx, userId, period);
+    }
+    return (await tx.insert(readingPlan)
+      .values({ userId, bookId, period, ordinal: nextOrdinal(userId, period), reread })
+      .onConflictDoNothing({ target: [readingPlan.userId, readingPlan.bookId, readingPlan.period] })
+      .returning({ bookId: readingPlan.bookId })).length > 0;
+  });
 }
 
 /**
  * Move a book from `from` to `to`: `from` closes its gap, and a quarter or On
  * deck `to` takes it at the end. A book already in `to` just leaves `from`. False,
- * writing nothing, when the book isn't in `from`.
+ * writing nothing, when the book isn't in `from`. Throws `ClosedQuarter`, writing nothing, when the
+ * book would join a quarter not open yet (task 5.34); leaving one is always allowed.
  */
 export async function movePlan(userId: string, bookId: string, from: Period, to: Period, outer?: Tx): Promise<boolean> {
+  return shiftPlan(userId, bookId, from, to, outer, true);
+}
+
+/** `movePlan`, with the open-quarter check (`check`) or without it, for an undo putting a book back (task 5.34). */
+async function shiftPlan(userId: string, bookId: string, from: Period, to: Period, outer: Tx | undefined, check: boolean) {
   if (from === to) return false;
   return inPlan(userId, outer, async (tx) => {
     const [there] = await tx.select({ bookId: readingPlan.bookId }).from(readingPlan).where(planRow(userId, bookId, to));
+    if (!there && check) await assertOpen(tx, userId, to);
     const moved = there
       ? await tx.delete(readingPlan).where(planRow(userId, bookId, from)).returning({ bookId: readingPlan.bookId })
       : await tx.update(readingPlan).set({ period: to, ordinal: nextOrdinal(userId, to) })
@@ -1922,8 +1974,17 @@ export type PlanMove = {
  * on a period where the book has a row of the other kind.
  *
  * Null, writing nothing, when the book isn't at `from`, or `from` is `to`, or it would land on such a row.
+ * Throws `ClosedQuarter`, writing nothing, when `to` is a quarter not open yet (task 5.34).
  */
 export async function planMove(userId: string, bookId: string, from: PlanEnd, to: PlanEnd, outer?: Tx): Promise<PlanMove | null> {
+  return movePlanEnd(userId, bookId, from, to, outer, true);
+}
+
+/**
+ * `planMove`, with the open-quarter check (`check`) or without it: the preview makes the move only to read
+ * the figure and rolls it back, so it writes nothing and is never refused (task 5.34).
+ */
+async function movePlanEnd(userId: string, bookId: string, from: PlanEnd, to: PlanEnd, outer: Tx | undefined, check: boolean) {
   if (from === to) return null;
   return inPlan(userId, outer, async (tx) => {
     const all = await tx.select({ period: readingPlan.period, ordinal: readingPlan.ordinal, reread: readingPlan.reread })
@@ -1938,7 +1999,7 @@ export async function planMove(userId: string, bookId: string, from: PlanEnd, to
       // A To read book is in no period; a Read book has no planned reread, and no row at all in `to`. A reread
       // goes in a year or a quarter: On deck lists only To read books, so one there would show nowhere.
       if (reread ? to === "on_deck" || all.some((r) => r.reread || r.period === to) : all.length > 0) return null;
-      await placeInPlan(userId, bookId, to, tx, reread);
+      await insertPlan(userId, bookId, to, tx, reread, check);
       return { bookId, from, to, placed: true, prior: [], ...(reread && { reread }) };
     }
     const left = all.find((r) => r.period === from);
@@ -1955,7 +2016,7 @@ export async function planMove(userId: string, bookId: string, from: PlanEnd, to
     const there = all.find((r) => r.period === to);
     if (there && there.reread !== reread) return null;
     if (reread && to === "on_deck") return null;
-    await movePlan(userId, bookId, from, to, tx);
+    await shiftPlan(userId, bookId, from, to, tx, check);
     return { bookId, from, to, placed: !there, prior: [prior(left)], ...flag };
   });
 }
@@ -2048,7 +2109,7 @@ export async function previewPlanMove(userId: string, ask: PreviewAsk, to: Perio
     await db.transaction(async (tx) => {
       let extra = 0;
       if ("bookId" in ask) {
-        if (!(await planMove(userId, ask.bookId, ask.from, to, tx))) throw rollback;
+        if (!(await movePlanEnd(userId, ask.bookId, ask.from, to, tx, false))) throw rollback;
       } else {
         extra = ask.words ?? 0;
       }
@@ -2131,7 +2192,7 @@ export const nextQuarter = (period: string): Period => {
  * (`quarter_rest_on` at today, the warning's own rule: its last-ranked unread books) moves through `planMove`,
  * into the next quarter's end in their order (`next`) or On deck. A book started or read stays, and so does a
  * planned reread asked to go On deck, which takes no reread (task 5.26). Answers the moves, which `undoPlanMoves`
- * undoes in one.
+ * undoes in one. Throws `ClosedQuarter`, moving nothing, into a next quarter not open yet (task 5.34).
  */
 export async function moveQuarterOverage(userId: string, period: Period, to: OverageTo): Promise<PlanMove[]> {
   return inPlan(userId, undefined, async (tx) => {
@@ -2197,12 +2258,16 @@ async function quarterRows(tx: Tx, userId: string, year: number) {
  * Put each quarter in `wanted` back as listed: books that change quarter move, then each quarter is
  * reordered. Throws, rolling the caller's transaction back, if a move or a reorder is refused:
  * `wanted` is always exactly the year's quarter books, so a refusal is a bug, never a half-done layout.
+ * With `check` (an even-out), a book joining a closed quarter throws `ClosedQuarter` (task 5.34); an
+ * undo puts books back wherever they were.
  */
-async function layOut(tx: Tx, userId: string, now: { bookId: string; period: Period }[], wanted: { bookId: string; period: Period }[]) {
+async function layOut(
+  tx: Tx, userId: string, now: { bookId: string; period: Period }[], wanted: { bookId: string; period: Period }[], check: boolean,
+) {
   const was = new Map(now.map((r) => [r.bookId, r.period]));
   for (const { bookId, period } of wanted) {
     const from = was.get(bookId)!;
-    if (from !== period && !(await movePlan(userId, bookId, from, period, tx))) {
+    if (from !== period && !(await shiftPlan(userId, bookId, from, period, tx, check))) {
       throw new Error(`layOut: ${bookId} couldn't move from ${from} to ${period}`);
     }
   }
@@ -2220,7 +2285,8 @@ async function layOut(tx: Tx, userId: string, now: { bookId: string; period: Per
  * book going to the quarter its words' midpoint falls in at a quarter of the total each, so the
  * year's order never changes and every quarter stays contiguous from 1. The bare-year lane is left
  * as it is. Answers the layout before, for the undo; null, writing nothing, when a book is in two
- * of the year's quarters (the move would merge its rows).
+ * of the year's quarters (the move would merge its rows). Throws `ClosedQuarter`, moving nothing, when
+ * the layout would put a book into a quarter not open yet (task 5.34): the whole even-out is refused.
  */
 export async function evenOutQuarters(userId: string, year: number): Promise<QuarterLayout | null> {
   return inPlan(userId, undefined, async (tx) => {
@@ -2231,7 +2297,7 @@ export async function evenOutQuarters(userId: string, year: number): Promise<Qua
     // The rule is shared with the rebalance sheet's preview (task 2.7, 2 of 2), so what it shows is what this writes.
     const quarters = evenQuarters(rows.map((r) => r.words));
     const wanted = rows.map((r, i) => ({ bookId: r.bookId, period: `${year}-Q${quarters[i]}` }));
-    await layOut(tx, userId, rows, wanted);
+    await layOut(tx, userId, rows, wanted, true);
     return before;
   });
 }
@@ -2249,7 +2315,7 @@ export async function undoEvenOut(userId: string, layout: QuarterLayout): Promis
     if (asked.size !== layout.rows.length || now.length !== asked.size || now.some((r) => !asked.has(r.bookId))) return false;
     if (layout.rows.some((r) => !r.period.startsWith(`${layout.year}-Q`))) return false;
     const wanted = [...layout.rows].sort((a, b) => a.period.localeCompare(b.period) || a.ordinal - b.ordinal);
-    await layOut(tx, userId, now, wanted);
+    await layOut(tx, userId, now, wanted, false);
     return true;
   });
 }
@@ -3722,6 +3788,7 @@ export async function saveReadingSettings(userId: string, patch: SettingsPatch):
     .returning({
       minutesPerDay: readingSettings.minutesPerDay, wordsPerMinute: readingSettings.wordsPerMinute,
       wordsPerPage: readingSettings.wordsPerPage, parkedReview: readingSettings.parkedReview,
+      planOpensWeeks: readingSettings.planOpensWeeks,
     });
   return { ...row, parkedReview: row.parkedReview as ParkedCadence };
 }

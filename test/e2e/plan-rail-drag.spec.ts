@@ -128,7 +128,9 @@ test.describe("at 1280px with a fine pointer", DESK, () => {
     await open(page);
   });
 
-  test("dragging a Q1 block over Q3 shows the ghost and Q3's total after; release puts it last in Q3 and Q1 closes up; Undo restores both (AC-2)", async ({ page }) => {
+  // Since task 5.34 (D-210) a quarter takes books only while it is open, and every quarter of next year is
+  // closed until two weeks before it starts (Q3 always is): the drag shows its figure, and the release is refused.
+  test("dragging a Q1 block over Q3 shows the ghost and Q3's total after; release into a quarter not open yet is refused and writes nothing (AC-2)", async ({ page }) => {
     const [q3, words] = await Promise.all([quarter(q(3)), wordsOf("a1")]);
     // The readout reads the figure Q3's own footer prints.
     await expect(column(page, q(3)).locator(".qfoot .mono")).toHaveText(new RegExp(`^${kWords(q3.planned)}`));
@@ -142,31 +144,35 @@ test.describe("at 1280px with a fine pointer", DESK, () => {
     // Nothing is written before release.
     expect(await plan()).toEqual(before);
 
+    const answered = page.waitForResponse((res) => res.request().method() === "POST" && new URL(res.url()).pathname === "/api/plan");
     await page.mouse.up();
+    expect((await answered).status()).toBe(409);
     await expect(ghost(page)).toHaveCount(0);
-    await expect.poll(plan).toEqual([
-      ["a1", q(3), 2], ["a2", q(1), 1], ["a3", q(1), 2], ["c1", q(3), 1], ["est", q(4), 1], ["y1", LANE, null],
-    ]);
-    await expect(column(page, q(3)).locator(`button.qb[data-book="${id("a1")}"]`)).toBeVisible();
-    await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(readout(page)).toHaveText("");
-
-    const toast = page.locator(".toast");
-    await expect(toast.locator(".toast-label")).toHaveText(`Moved to Q3 ${Y}`);
-    await toast.getByRole("button", { name: "Undo" }).click();
-    await expect.poll(plan).toEqual(before);
+    await expect(readout(page)).toHaveText("Couldn't move it.");
+    await expect(page.locator(".toast")).toHaveCount(0);
+    expect(await plan()).toEqual(before);
     await expect(column(page, q(1)).locator(`button.qb[data-book="${id("a1")}"]`)).toBeVisible();
   });
 
-  test("dropping a block on the fifth lane writes a bare-year row with no ordinal, and its quarter closes up (AC-3)", async ({ page }) => {
+  test("dropping a block on the fifth lane writes a bare-year row with no ordinal, its quarter closes up, and Undo restores both (AC-2, AC-3)", async ({ page }) => {
     const [words, lane] = await Promise.all([wordsOf("a2"), wordsOf("y1")]);
+    const before = await plan();
     await lift(page, block(page, "a2"), column(page, LANE));
     await expect(column(page, LANE)).toHaveAttribute("data-drop", "true");
     await expect(readout(page)).toHaveText(`${Y} +${kWords(words)} → ${kWords(lane + words)}`);
     await page.mouse.up();
+    await expect(ghost(page)).toHaveCount(0);
     await expect.poll(plan).toEqual([
       ["a1", q(1), 1], ["a2", LANE, null], ["a3", q(1), 2], ["c1", q(3), 1], ["est", q(4), 1], ["y1", LANE, null],
     ]);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(readout(page)).toHaveText("");
+
+    const toast = page.locator(".toast");
+    await expect(toast.locator(".toast-label")).toHaveText(`Moved to ${Y}`);
+    await toast.getByRole("button", { name: "Undo" }).click();
+    await expect.poll(plan).toEqual(before);
+    await expect(column(page, q(1)).locator(`button.qb[data-book="${id("a2")}"]`)).toBeVisible();
   });
 
   test("dropping a block back on its own quarter writes nothing and opens no sheet; nor does Esc mid-drag, released over the block (AC-3)", async ({ page }) => {

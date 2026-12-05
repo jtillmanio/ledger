@@ -11,6 +11,9 @@ import { markRead, testSql, truncateAll } from "./db";
 
 const USER = "test-user";
 
+// It plans in quarters years ahead; task 5.34's rule (only the quarter you're in and the next take books) is
+// test/plan-closed-writes.test.ts's, so here every quarter is open.
+vi.mock("@/lib/plan-open", () => import("./every-quarter-open"));
 vi.mock("@/lib/auth", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/lib/auth")>()),
   apiUserId: async () => USER,

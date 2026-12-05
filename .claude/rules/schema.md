@@ -295,7 +295,12 @@ Release, test isolation) and the Hard rules a reviewer checks.
   stored like the queue's. A book joins the end of the quarter or On deck it is placed in;
   write periods and ordinals only through the plan helpers in `src/db/writes.ts`
   (`placeInPlan`, `movePlan`, `takeOutOfPlan`, `reorderQuarter`, `moveInQuarter`,
-  `moveToTop`, `moveToSomeday`, `restoreToPlan`; each serves On deck as a quarter). **Below Someday sits Unlisted** (task 1.21, D-83, D-86):
+  `moveToTop`, `moveToSomeday`, `restoreToPlan`; each serves On deck as a quarter). **A book joins a quarter
+  only while it is open** (task 5.34, D-210, D-211): the quarter today is in, and the next from
+  `reading_settings.plan_opens_weeks` weeks before it starts (`src/lib/plan-open.ts`, derived, never
+  stored); `placeInPlan`, and `movePlan` when the book is new to `to`, throw `ClosedQuarter` for any
+  later one, and every route that writes the plan answers it with a 409. Undos, reorders and the
+  preview's rolled-back move are never refused, and a book already in a now-closed quarter stays. **Below Someday sits Unlisted** (task 1.21, D-83, D-86):
   `book_status.status = 'unlisted'`, a book you have but haven't put on your
   list. It is not a to-read level: `to_read_level` reads only `to_read`, so it has no level and
   is on no plan, status screen, dashboard or year total, and the master list's

@@ -3,7 +3,7 @@ import { apiUserId, unauthorized } from "@/lib/auth";
 import { destinationShapes, MAX_POSITION, parseDestination, text } from "@/lib/book-add";
 import { MAX_LINES } from "@/lib/book-parse";
 import { bookMatches } from "@/db/queries";
-import { addBooks, type BookItem } from "@/db/writes";
+import { addBooks, ClosedQuarter, type BookItem } from "@/db/writes";
 
 export const runtime = "nodejs";
 
@@ -19,7 +19,8 @@ export const runtime = "nodejs";
  *   The destination is *Add to*'s (Someday when absent), or a format you own,
  *   `{ kind: 'owned', format: 'physical' | 'audio' }` (task 5.17), or a shelf
  *   the paste makes once for all its lines, `{ kind: 'new_shelf', name }`
- *   (task 5.1; 409 `{ reason: 'taken', error }` when the name is in use). The
+ *   (task 5.1; 409 `{ reason: 'taken', error }` when the name is in use; 409 `{ reason: 'closed', error,
+ *   period, opensOn }` when it is a quarter not open yet, task 5.34, writing nothing). The
  *   answer is what the undo sends back to `DELETE /api/books`.
  */
 export async function POST(req: Request) {
@@ -58,7 +59,13 @@ export async function POST(req: Request) {
     return bad(`items is a list of 1 to ${MAX_LINES}: { title, author, series, position } or { use }; `
       + destinationShapes({ owned: true, newShelf: true }));
   }
-  const result = await addBooks(userId, items, destination);
+  let result: Awaited<ReturnType<typeof addBooks>>;
+  try {
+    result = await addBooks(userId, items, destination);
+  } catch (e) {
+    if (e instanceof ClosedQuarter) return NextResponse.json(e.answer(), { status: 409 });
+    throw e;
+  }
   if (!result.ok) {
     if (result.reason === "taken") {
       // In `POST /api/shelves`'s words: the screen puts it under the name field.

@@ -16,6 +16,9 @@ const USER = "test-user";
 const HC = "https://api.hardcover.app/v1/graphql";
 
 // The master list's rows hold the status control (task 1.5), which refreshes the page after a save.
+// It plans in quarters years ahead; task 5.34's rule (only the quarter you're in and the next take books) is
+// test/plan-closed-writes.test.ts's, so here every quarter is open.
+vi.mock("@/lib/plan-open", () => import("./every-quarter-open"));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, refresh: () => {} }) }));
 vi.mock("@/lib/auth", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/lib/auth")>()),

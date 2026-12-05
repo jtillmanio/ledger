@@ -6,6 +6,7 @@ import { DEFAULT_WORDS_PER_PAGE } from "@/lib/book-add";
 import { parseSort, type Dir, type Sort } from "@/lib/library-sort";
 import { decisionState, type RailBook } from "@/lib/plan-rail";
 import { DEFAULT_SETTINGS, periodCapacity, type ReadingSettings, type SavedSettings } from "@/lib/settings";
+import { DEFAULT_PLAN_OPENS_WEEKS } from "@/lib/plan-open";
 import { today } from "@/lib/finish-date";
 import { DEFAULT_PARKED_CADENCE, isParkedCadence, reviewDue, type ParkedReviewState } from "@/lib/parked";
 
@@ -1903,14 +1904,17 @@ export async function wordsPerPage(userId: string): Promise<number> {
 /**
  * Your reading pace (task 2.0): the row, or the column defaults when you have none yet. Never
  * cached: another screen reads an edit on its next render, with no redeploy. It carries the parked
- * review's cadence too (task 5.15, TASK-110), so Settings draws its row with no query of its own.
+ * review's cadence too (task 5.15, TASK-110), so Settings draws its row with no query of its own, and
+ * the weeks before the next quarter opens (task 5.34, TASK-209), for TASK-211's row.
  */
 export async function readingSettings(userId: string): Promise<SavedSettings> {
-  const [row] = await sql<{ minutesPerDay: number; wordsPerMinute: number; wordsPerPage: number; parkedReview: string }[]>`
+  const [row] = await sql<{
+    minutesPerDay: number; wordsPerMinute: number; wordsPerPage: number; parkedReview: string; planOpensWeeks: number;
+  }[]>`
     SELECT minutes_per_day AS "minutesPerDay", words_per_minute AS "wordsPerMinute", words_per_page AS "wordsPerPage",
-           parked_review AS "parkedReview"
+           parked_review AS "parkedReview", plan_opens_weeks AS "planOpensWeeks"
     FROM reading_settings WHERE user_id = ${userId}`;
-  if (!row) return { ...DEFAULT_SETTINGS, parkedReview: DEFAULT_PARKED_CADENCE };
+  if (!row) return { ...DEFAULT_SETTINGS, parkedReview: DEFAULT_PARKED_CADENCE, planOpensWeeks: DEFAULT_PLAN_OPENS_WEEKS };
   return { ...row, parkedReview: isParkedCadence(row.parkedReview) ? row.parkedReview : DEFAULT_PARKED_CADENCE };
 }
 

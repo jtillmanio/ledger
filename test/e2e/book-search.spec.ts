@@ -15,6 +15,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { E2E_USER } from "../../scripts/lib/e2e.mjs";
 import { testSql, type TestSql } from "../db";
 import { easternYear } from "../../src/lib/settings";
+import { today } from "../../src/lib/finish-date";
 import RECORDED from "../fixtures/hardcover-piranesi.json";
 import { FLOOR, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, routeCovers, screenshot } from "./helpers";
 
@@ -242,8 +243,10 @@ test("adding one creates one books row with hardcover_id and its cover; adding i
 });
 
 test("a result's Year or quarter… adds the book at the end of a quarter, and Undo makes the row addable again (task 2.3, AC-4)", ONCE, async ({ page }) => {
-  const year = easternYear() + 1;
-  const period = `${year}-Q2`;
+  // The quarter you're in: since task 5.34 (D-210) a later quarter takes no book until it opens.
+  const year = easternYear();
+  const n = Math.floor((Number(today().slice(5, 7)) - 1) / 3) + 1;
+  const period = `${year}-Q${n}`;
   const plan = () => withSql((sql) => sql`SELECT period, ordinal FROM reading_plan WHERE user_id = ${E2E_USER} AND book_id = ${LIBRARY.id}`);
   const status = () => withSql((sql) => sql`SELECT status FROM book_status WHERE user_id = ${E2E_USER} AND book_id = ${LIBRARY.id}`);
   const last = () => withSql((sql) => sql`SELECT COALESCE(MAX(ordinal), 0)::int AS n FROM reading_plan WHERE user_id = ${E2E_USER} AND period = ${period}`)
@@ -260,11 +263,11 @@ test("a result's Year or quarter… adds the book at the end of a quarter, and U
   await expect(sheet).toBeVisible();
   await expect(sheet.locator(".bdg")).toHaveCount(0);
   await sheet.getByRole("button", { name: new RegExp(`^${year}`) }).click();
-  await sheet.getByRole("group", { name: `Quarter of ${year}` }).getByRole("button", { name: /^Q2/ }).click();
-  await sheet.getByRole("button", { name: `Add to Q2 ${year}`, exact: true }).click();
+  await sheet.getByRole("group", { name: `Quarter of ${year}` }).getByRole("button", { name: new RegExp(`^Q${n}`) }).click();
+  await sheet.getByRole("button", { name: `Add to Q${n} ${year}`, exact: true }).click();
   await expect(sheet).toHaveCount(0);
-  await expect(row.getByRole("button", { name: `Added to Q2 ${year}: ${LIBRARY.title}`, exact: true })).toHaveText(`✓ Added to Q2 ${year}`);
-  await expect(page.locator(".toast-label")).toHaveText(`Added to Q2 ${year}`);
+  await expect(row.getByRole("button", { name: `Added to Q${n} ${year}: ${LIBRARY.title}`, exact: true })).toHaveText(`✓ Added to Q${n} ${year}`);
+  await expect(page.locator(".toast-label")).toHaveText(`Added to Q${n} ${year}`);
   // The book is last in the quarter, still to read.
   expect(await plan()).toEqual([{ period, ordinal: placed + 1 }]);
   expect(await status()).toEqual([{ status: "to_read" }]);

@@ -1,0 +1,2 @@
+ALTER TABLE "reading_settings" ADD COLUMN "plan_opens_weeks" smallint DEFAULT 2 NOT NULL;--> statement-breakpoint
+ALTER TABLE "reading_settings" ADD CONSTRAINT "reading_settings_plan_opens_weeks_check" CHECK ("reading_settings"."plan_opens_weeks" BETWEEN 0 AND 12);

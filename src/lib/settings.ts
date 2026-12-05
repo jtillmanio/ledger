@@ -7,6 +7,7 @@
 import { DEFAULT_WORDS_PER_PAGE } from "@/lib/book-add";
 import { today } from "@/lib/finish-date";
 import { isParkedCadence, type ParkedCadence } from "@/lib/parked";
+import { PLAN_OPENS_BOUNDS } from "@/lib/plan-open";
 
 export interface ReadingSettings {
   minutesPerDay: number;
@@ -14,10 +15,13 @@ export interface ReadingSettings {
   wordsPerPage: number;
 }
 export type SettingKey = keyof ReadingSettings;
-/** A write may also name the parked review's cadence (task 5.15, TASK-110), a choice rather than a number. */
-export type SettingsPatch = Partial<ReadingSettings> & { parkedReview?: ParkedCadence };
-/** What a settings write answers: the pace and the cadence, as stored. */
-export type SavedSettings = ReadingSettings & { parkedReview: ParkedCadence };
+/**
+ * A write may also name the parked review's cadence (task 5.15, TASK-110), a choice rather than a number, and
+ * *Open the next quarter: N weeks before* (task 5.34, TASK-209), which has no stepper among the pace's until TASK-211.
+ */
+export type SettingsPatch = Partial<ReadingSettings> & { parkedReview?: ParkedCadence; planOpensWeeks?: number };
+/** What a settings write answers: the pace, the cadence and the weeks, as stored. */
+export type SavedSettings = ReadingSettings & { parkedReview: ParkedCadence; planOpensWeeks: number };
 
 export const DEFAULT_SETTINGS: ReadingSettings = {
   minutesPerDay: 45,
@@ -39,7 +43,8 @@ export const WORDS_PER_NOVEL = 100_000;
 
 /**
  * What `PATCH /api/settings` accepts: an object naming at least one setting, each pace setting an
- * integer inside its bound and `parkedReview` one of the three cadences, and nothing else. One bad
+ * integer inside its bound, `parkedReview` one of the three cadences, `planOpensWeeks` a whole number
+ * of weeks from 0 to 12 (task 5.34), and nothing else. One bad
  * field refuses the lot, so a write is all or nothing.
  */
 export function parseSettingsPatch(body: unknown): { patch: SettingsPatch } | { error: string } {
@@ -51,6 +56,14 @@ export function parseSettingsPatch(body: unknown): { patch: SettingsPatch } | { 
     if (key === "parkedReview") {
       if (!isParkedCadence(value)) return { error: "parkedReview is monthly, quarterly or never" };
       patch.parkedReview = value;
+      continue;
+    }
+    if (key === "planOpensWeeks") {
+      const { min, max } = PLAN_OPENS_BOUNDS;
+      if (typeof value !== "number" || !Number.isInteger(value) || value < min || value > max) {
+        return { error: `planOpensWeeks is a whole number from ${min} to ${max}` };
+      }
+      patch.planOpensWeeks = value;
       continue;
     }
     if (!(SETTING_KEYS as string[]).includes(key)) return { error: `${key} is not a setting` };
