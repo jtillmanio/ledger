@@ -5,7 +5,11 @@ import BookStatus from "@/components/BookStatus";
 import { ArtCover } from "@/components/Cover";
 import { Headphones } from "@/components/nav/Icons";
 import ReorderList from "@/components/ReorderList";
+import { StatusBookContent } from "@/components/StatusBookRow";
 import { bookSub, quarterName, subParts, wordsK } from "@/lib/format";
+
+/** On deck's `reading_plan.period`: ranked like a quarter since task 5.33 (D-210). */
+const ON_DECK = "on_deck";
 
 /** A planned book as one quarter's list draws it. `ordinal` is its stored place in the quarter.
  * `listened`: it has a listen, for the headphones glyph (task 1.23). */
@@ -33,19 +37,36 @@ async function planMove(bookId: string, period: string, to: number) {
  * another quarter (that is Move, 2.3's sheet). No *Remove*: taking a book out of
  * the plan is 2.3's too. Each handle names its quarter, and the help line is for
  * screen readers, once per list.
+ *
+ * On deck (task 5.33, TASK-208, D-210) is ranked the same way: `period="on_deck"`
+ * names the list *On deck*, or *On deck, Fantasy* for one of 4.5b's genre
+ * sections (`section`), and each row keeps On deck's own content (its cover and
+ * the title's link, `StatusBookContent`) between the handle and the ⋯. A
+ * section reorders inside itself: a move lands on the stored rank of the row it
+ * lands on (`ReorderList`), so books in other sections keep their order.
  */
-export default function PlanQuarter({ period, rows }: { period: string; rows: QuarterBook[] }) {
-  const name = quarterName(period);
+export default function PlanQuarter({ period, rows, section }: {
+  period: string; rows: QuarterBook[];
+  /** On deck's genre section this list draws (`No genre` too), or none for the whole of On deck. */
+  section?: string;
+}) {
+  const deck = period === ON_DECK;
+  const name = deck ? (section ? `On deck, ${section}` : "On deck") : quarterName(period);
+  const listId = deck && section ? `${period}-${encodeURIComponent(section)}` : period;
   return (
     <ReorderList
       rows={rows}
       label={name}
       scopeLabel={` in ${name}`}
-      helpId={`dnd-help-${period}`}
+      helpId={`dnd-help-${listId}`}
       help={`Space lifts a row, arrows move it within ${name}, Space drops it, Esc cancels.`}
       helpHidden
       move={(id, to) => planMove(id, period, to)}
-      renderBody={(b) => (
+      renderBody={(b) => deck ? (
+        // On deck's row as the tab draws it elsewhere (6.37's cover, 3.5's link), with its status control.
+        <StatusBookContent book={b}
+          control={<BookStatus bookId={b.id} title={b.title} menu={false} glyph={false} listened={b.listened} />} />
+      ) : (
         <>
           <ArtCover url={b.cover_url} w={36} />
           <span className="qbody">

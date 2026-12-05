@@ -1,14 +1,14 @@
 ---
 id: TASK-208
 title: 5.33 Rank On deck (2 of 2) — reorder On deck on Up next, and read it in rank order
-status: Ready
+status: In progress
 depends_on: [TASK-207]
 size: M
 model: sonnet
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 262dd644
 ---
 
 # TASK-208 — 5.33 Rank On deck (2 of 2) — reorder On deck on Up next, and read it in rank order
@@ -69,9 +69,37 @@ with a genre chip chosen no reorder control shows; axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- Roadmap 1.9's table and 4.5b's *Nothing is stored* bullet still call On deck unordered (approved at plan) → not tracked: a roadmap item's text is never edited; D-210 records the amendment
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved by the owner with the recommendations below (2026-12-05, in the `/implement-task` arguments).
+
+### Steps
+
+1. `src/components/StatusBookRow.tsx`: export the row's inner content (the 6.37 28×42 cover, the 3.5 title link, the place line, the status control) as `StatusBookContent`, so a reorder row can draw the same On deck row; `StatusBookRow` itself renders unchanged.
+2. `src/components/PlanQuarter.tsx`: `period="on_deck"` names the list *On deck* (or *On deck, Fantasy* inside a genre section, `section` prop), gives each list its own help id, and draws the On deck row's own content (step 1) in place of the quarter body. `PATCH /api/plan` already takes `on_deck` (TASK-207).
+3. `src/app/books/status/page.tsx`: with no genre chip chosen, each On deck section (one list when no book has a genre) is a `PlanQuarter` with `period="on_deck"`; with a chip chosen, plain `StatusBookRow`s, no handle and no ⋯.
+4. `src/lib/on-deck.ts`: the comment says the sections keep the rows' rank order (D-210 amends D-37); the code already keeps the input order.
+5. `src/app/globals.css`: On deck's ⋯ is 44px on a phone (AC-6); the cover top-aligned in the reorder row.
+6. `design/mockups.html` § `status`: the desktop frame's On deck rows and a new On deck group in the 360 *Up next* frame draw the handle and ⋯; the notes and the rail drop *On deck has no order* and say sections run by rank (D-210); `design/mockups-index.md` notes the redraw (task 5.33).
+7. Tests: a new *On deck ranked (5.33)* describe at the end of `test/e2e/status.spec.ts` (revised in Phase 3: a new spec file has no recorded shard time and tipped `test/e2e-shards.test.ts`'s 8-shard balance past 3%; the task file allows either), and its 4.5b block's comment says rank order; `test/e2e/status-covers.spec.ts` finds the On deck row as an `li.qrow`; `test/status.test.ts` rank order inside sections.
+
+### Open questions, settled by recommendation
+
+- Under *All*, each genre section reorders inside itself; a move lands on the neighbour's stored ordinal (`ReorderList` already sends the landing row's ordinal), so books in other sections keep their relative order. A handle is named *Reorder X, position i of n in On deck, Fantasy*.
+- On deck rows keep their own content (6.37 cover, 3.5 title link) and gain the handle and ⋯, rather than taking the quarter row's look.
+- Size: 11 files, UI only, already a split (2 of 2); four are test or doc touch-ups the change forces. Kept whole.
+
+### Test strategy
+
+- AC-1, AC-2, AC-4, AC-6: `test/e2e/status.spec.ts` § *On deck ranked (5.33)*, run once in w390-light and walking 390 and 1280 (the floor at every `ui.viewports` width): *Move up* on B, the toast's Undo, the reload, the dashboard's order after a reload, the handle and menu names and sizes, reduced motion, axe and contrast in light and dark, screenshots at each `ui.viewports` width.
+- AC-3: the same spec (*Fantasy* chip: A then C, no `.drag`, no ⋯; *All*: sections in rank order) and `test/status.test.ts` (`deckSections` keeps rank order inside each section).
+- AC-5: manual review of the `status` frames; `design/mockups-index.md` row.
+
+### Risks
+
+- Other specs read On deck's rows as `article.row` (status-covers, 4.5b): updated in step 7.
 
 ## Review log
 
