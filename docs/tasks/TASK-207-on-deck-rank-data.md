@@ -78,22 +78,7 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 _Approved by the owner 2026-12-05 (starting order, constraint change and branch as proposed; 5.33 to 5.35 stay separate branches)._
 
 **Steps**
-1. `src/db/schema.ts`: `reading_plan_ordinal_check` becomes `(ordinal IS NULL) = (period ~ '^[0-9]{4}
-## Review log
-
-_Filled by /implement-task. One line per round._
-
-## Blocked
-
-_Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
-
-## Metrics
-
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
-)`: NULL only on a bare year.
+1. `src/db/schema.ts`: `reading_plan_ordinal_check` becomes `(ordinal IS NULL) = (period ~ '^[0-9]{4}$')`: NULL only on a bare year.
 2. `drizzle/0040_*.sql` (`npm run db:generate`, hand-edited): before the new CHECK, number each user's `on_deck` rows 1…N by series name (no series last), series position (none last), title, book id, as Status → *Up next* lists them today; soft-deleted books' rows too. `drizzle/down/0040_*.sql`: drop the new CHECK, clear On deck's ordinals, add the old one back. No view depends on the CHECK.
 3. `src/db/writes.ts`: `nextOrdinal` gives On deck its end; `isRanked` (a quarter or On deck) gates `restoreToPlan`; `previewPlanMove` keeps `isQuarter` (quarter capacity). `closeGap`, `reorderQuarter`, `moveInQuarter`, `moveToTop` already work on any level with ordinals.
 4. `src/app/api/plan/route.ts`: `PATCH` takes `period: "on_deck"`; a bare year stays 400, a book not On deck 404.
