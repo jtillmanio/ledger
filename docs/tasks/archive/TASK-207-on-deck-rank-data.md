@@ -1,7 +1,7 @@
 ---
 id: TASK-207
 title: 5.33 Rank On deck (1 of 2) — On deck's order, stored and kept by every plan write
-status: Review
+status: Done
 depends_on: []
 size: M
 model: opus
