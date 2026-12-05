@@ -304,7 +304,7 @@ test("the error states are a neutral line, a real Try again and a way back to th
     await hydrated(bookRows(page).first());
     const markup = renderToStaticMarkup(Error_({ error: new Error("boom"), reset: () => {} }));
     await page.evaluate((m) => { document.querySelector("main")!.outerHTML = m; }, markup);
-    await expect(page.locator("main").getByRole("alert")).toContainText(`Couldn't load this ${kind}. Nothing was changed.`);
+    await expect(page.locator("main").getByRole("alert")).toHaveText(`× Couldn't load this ${kind}.`);
     await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
     await expect(page.getByRole("link", { name: "‹ Library" })).toHaveAttribute("href", "/books/list");
     await floor(page);

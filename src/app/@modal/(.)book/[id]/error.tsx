@@ -8,7 +8,7 @@ export default function BookSheetError({ reset }: { error: Error; reset: () => v
     <div className="detail">
       <SheetHeading className="detail-title">Book</SheetHeading>
       <p className="detail-error" role="alert">
-        <span aria-hidden="true">×</span> Couldn&apos;t load this book. Nothing was changed.
+        <span aria-hidden="true">×</span> Couldn&apos;t load this book.
       </p>
       <button type="button" className="btn sec" onClick={reset}>Try again</button>
     </div>

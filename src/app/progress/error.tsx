@@ -9,7 +9,7 @@ export default function ProgressError({ reset }: { error: Error; reset: () => vo
     <main className="progress-page">
       <div className="series-head"><h1>Progress</h1></div>
       <p className="plan-error" role="alert">
-        <span aria-hidden="true">×</span> Couldn&apos;t load your progress. Nothing was changed.
+        <span aria-hidden="true">×</span> Couldn&apos;t load your progress.
       </p>
       <button type="button" className="btn sec" onClick={reset}>Try again</button>
     </main>

@@ -10,7 +10,7 @@ export default function UniversesError({ reset }: { error: Error; reset: () => v
       <h1 className="series-head">Universes</h1>
       <div className="series-list">
         <p className="plan-error" role="alert">
-          <span aria-hidden="true">×</span> Couldn&apos;t load your universes. Nothing was changed.
+          <span aria-hidden="true">×</span> Couldn&apos;t load your universes.
         </p>
         <button type="button" className="btn sec" onClick={reset}>Try again</button>
       </div>

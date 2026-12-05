@@ -166,7 +166,7 @@ describe("the loading skeleton and the error state (AC-6)", () => {
     const reset = vi.fn();
     const tree = SeriesDetailError({ error: new Error("boom"), reset });
     const html = renderToStaticMarkup(tree);
-    expect(html.replace(/&#x27;/g, "'")).toContain("Couldn't load this series. Nothing was changed.");
+    expect(html.replace(/&#x27;/g, "'")).toContain("Couldn't load this series.</p>");
     expect(html).toMatch(/<p class="plan-error" role="alert"><span aria-hidden="true">×<\/span>/);
     expect(html).toMatch(/<button[^>]*type="button"[^>]*>Try again<\/button>/);
     expect(html).toMatch(/<a href="\/books\/series">‹ Series<\/a>/);

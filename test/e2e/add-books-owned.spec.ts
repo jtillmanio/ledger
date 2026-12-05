@@ -273,7 +273,7 @@ test("Undo of an add to Someday whose created book has since gained a Calibre id
   // The library gained a Calibre copy of it meanwhile (a negative id: no real Calibre book has one).
   await withSql((sql) => sql`UPDATE books SET calibre_id = -9411 WHERE id = ${made.id}`);
   await toast(page).getByRole("button", { name: "Undo" }).click();
-  await expect(toastLabel(page)).toHaveText("Couldn't undo Added to Someday. Nothing changed.");
+  await expect(toastLabel(page)).toHaveText("Couldn't undo Added to Someday.");
   expect(await madeBook(CALIBRE.title)).toMatchObject([{ id: made.id, gone: false, status: "to_read" }]);
 });
 

@@ -124,7 +124,7 @@ test("lists the runs newest first with counts, the newest open, and each change 
   await expect(runs.nth(1)).not.toHaveAttribute("open", "");
   await expect(runs.nth(0)).toContainText("E2E Calibre Gideon");
   await expect(runs.nth(0)).toContainText("E2E Calibre Vanished");
-  await expect(runs.nth(0)).toContainText("missing, or held until the books cutover");
+  await expect(runs.nth(0)).toContainText("Skipped columns (missing, or held until books move to Ledger)");
   // Opening the second shows what came in and went out by book, and what waits.
   await runs.nth(1).locator("summary").click();
   await expect(runs.nth(1)).toContainText("E2E Calibre Renamed");

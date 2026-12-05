@@ -15,7 +15,7 @@ export default function SeriesDetailError({ reset }: { error: Error; reset: () =
       </div>
       <div className="sp-main">
         <p className="plan-error" role="alert">
-          <span aria-hidden="true">×</span> Couldn&apos;t load this series. Nothing was changed.
+          <span aria-hidden="true">×</span> Couldn&apos;t load this series.
         </p>
         <button type="button" className="btn sec" onClick={reset}>Try again</button>
       </div>

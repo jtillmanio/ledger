@@ -665,7 +665,7 @@ test("the error state is a neutral line with a way to try again (AC-6)", ONCE, a
   // (Next's route announcer is a second role=alert, empty.)
   const alert = page.locator("p.plan-error");
   await expect(alert).toHaveAttribute("role", "alert");
-  await expect(alert).toContainText("Couldn't load the plan. Nothing was changed.");
+  await expect(alert).toHaveText("× Couldn't load the plan.");
   const tryAgain = page.getByRole("button", { name: "Try again" });
   await expect(tryAgain).toBeVisible();
   expect((await tryAgain.boundingBox())!.height).toBeGreaterThanOrEqual(24);

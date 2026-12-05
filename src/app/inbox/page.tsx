@@ -36,7 +36,7 @@ export default async function Inbox() {
           <h2 className="s">Unresolved<span className="more">{waiting}</span></h2>
           {waiting === 0 ? (
             <div className="slate">
-              <p><b>Nothing waiting.</b> A run someone mentioned, a book a video name-dropped: jot it above and sort it out later.</p>
+              <p><b>Your inbox is empty.</b> Note a run or book above to review later.</p>
               <WriteNote />
             </div>
           ) : (
@@ -84,7 +84,7 @@ export default async function Inbox() {
           )}
           {/* Until New Run (3.2), a comics note resolves into Add issues (owner, 2026-10-09). */}
           <p className="lede inbox-foot">
-            Resolving a comics note opens Add issues. A books note opens Add books, pre-filled with the text as a search.
+            Resolving a comics note opens Add issues. Resolving a books note opens Add books with the note as the search.
           </p>
         </div>
       </div>

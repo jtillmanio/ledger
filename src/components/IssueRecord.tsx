@@ -88,7 +88,7 @@ export function IssueRecord({ heading: H, label, placements }: {
           </li>
         ))}
       </ul>
-      <p className="lede irec-lede">Each run keeps its own mark. There is no <b>mark all</b>.</p>
+      <p className="lede irec-lede">Each run keeps its own mark.</p>
     </>
   );
 }

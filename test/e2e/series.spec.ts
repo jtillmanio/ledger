@@ -243,7 +243,7 @@ test("the empty state: No series yet and one action, Add a book, to /books/add; 
 test("the error state: a neutral line and a real Try again; the floor; screenshots (AC-6)", FEEL, async ({ page }, info) => {
   await open(page);
   await swapMain(page, renderToStaticMarkup(SeriesError({ error: new Error("boom"), reset: () => {} })));
-  await expect(page.locator("main").getByRole("alert")).toContainText("Couldn't load your series. Nothing was changed.");
+  await expect(page.locator("main").getByRole("alert")).toHaveText("× Couldn't load your series.");
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
   await floor(page);
   await screenshot(page, info, "series-error");
@@ -449,7 +449,7 @@ test("the error state is a neutral line, a real Try again and a way back to ever
   const markup = renderToStaticMarkup(SeriesDetailError({ error: new Error("boom"), reset: () => {} }));
   await hydrated(bookRows(page).first());
   await page.evaluate((m) => { document.querySelector("main")!.outerHTML = m; }, markup);
-  await expect(page.locator("main").getByRole("alert")).toContainText("Couldn't load this series. Nothing was changed.");
+  await expect(page.locator("main").getByRole("alert")).toHaveText("× Couldn't load this series.");
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
   await expect(page.getByRole("link", { name: "‹ Series" })).toHaveAttribute("href", "/books/series");
   await floor(page);

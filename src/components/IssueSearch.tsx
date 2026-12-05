@@ -125,8 +125,8 @@ export default function IssueSearch({ ref, runId, staged, onToggle, onAnswer, on
       <>
         <span className="x" aria-hidden="true">×</span>
         <span>{answer?.unconfigured
-          ? "Metron isn't set up here, so only your catalog was searched. Nothing was added."
-          : "Metron did not answer. Nothing was added."}</span>
+          ? "Metron isn't set up. Only your catalog was searched."
+          : "Metron didn't respond."}</span>
         {!answer?.unconfigured && (
           <button type="button" className="btn sec sm" onClick={() => search.run(state.phase === "failed" ? state.q : answered!.q)}>Try again</button>
         )}
@@ -142,7 +142,7 @@ export default function IssueSearch({ ref, runId, staged, onToggle, onAnswer, on
         {typeInstead}
       </>
     ) : (
-      <><span>Metron is busy. Search again when you&apos;re ready.</span>{typeInstead}</>
+      <><span>Metron is busy. Try again later.</span>{typeInstead}</>
     );
   } else if (answer?.status === "too_many") {
     line = <><span>Up to 10 issues a search. <i>Type it</i> takes any range.</span>{typeInstead}</>;
@@ -163,7 +163,7 @@ export default function IssueSearch({ ref, runId, staged, onToggle, onAnswer, on
             aria-describedby={waiting ? "search-wait" : undefined}>Search</button>
         </div>
       </form>
-      <p className="small muted seg-note">Your catalog first, then Metron. Searches as you type.</p>
+      <p className="small muted seg-note">Searches your catalog, then Metron.</p>
       <div role="status" aria-live="polite" id="search-wait">
         {line && <div className={`statusline${tone ? ` ${tone}` : ""}`}>{line}</div>}
       </div>
@@ -184,7 +184,7 @@ export default function IssueSearch({ ref, runId, staged, onToggle, onAnswer, on
         <Results title="From Metron" more={`${metron.length} new`} rows={metron} staged={staged} onToggle={onToggle} />
       )}
       {answer && catalog.length + metron.length > 0 && (
-        <p className="small muted fallback">Not what you meant? {typeInstead} The query carries over.</p>
+        <p className="small muted fallback">Not what you meant? {typeInstead} Your search is kept.</p>
       )}
     </>
   );
@@ -196,7 +196,7 @@ function Results({ title, more, rows, staged, onToggle }: {
   const uid = useId();
   return (
     <>
-      {/* h2: the page's next level under its h1, beside Staged and Where they land (task 1.22, axe heading-order). */}
+      {/* h2: the page's next level under its h1, beside Selected and Where they land (task 1.22, axe heading-order). */}
       <h2 className="s">{title}<span className="more">{more}</span></h2>
       <ul className="group results" aria-label={title}>
         {rows.map((r, i) => {
@@ -213,7 +213,7 @@ function Results({ title, more, rows, staged, onToggle }: {
                   {r.inThisRun ? <span className="tag" id={`${id}g`}>already in this run</span>
                     : r.issueId !== null ? <span className="tag" id={`${id}g`}>{runCount(r.runs, r.runTitles)}</span>
                       : <span className="tag" id={`${id}g`}>Metron</span>}
-                  {r.unparseable && <span className="tag">not in the label grammar</span>}
+                  {r.unparseable && <span className="tag">not a recognized label</span>}
                   {r.idTaken && <span className="tag">id taken</span>}
                   {r.pending && <Pending />}
                 </div>

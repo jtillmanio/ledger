@@ -52,10 +52,7 @@ export default async function Run({ params }: { params: Promise<{ runId: string 
         {unread.length > 0 && (
           <>
             <h2>Read these first</h2>
-            <p className="muted small">
-              Including everything reachable through the prerequisite chain, not just
-              direct links.
-            </p>
+            <p className="muted small">Includes indirect prerequisites.</p>
             <div className="rows">
               {unread.map((p) => (
                 <Link key={p.id} href={`/comics/${p.id}`} className="row">

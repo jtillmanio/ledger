@@ -123,7 +123,7 @@ describe("Search is the default half (AC-2)", () => {
   it("empty: the query box and a slate, nothing staged, confirm held with its reason", () => {
     render();
     expect(container.querySelector("label[for='issue-q']")!.textContent).toBe("Series and number");
-    expect(container.querySelector(".slate")!.textContent).toContain("Nothing staged yet");
+    expect(container.querySelector(".slate")!.textContent).toBe("No issues selected. Search, then tap Add on the issues you want.");
     expect(confirmButton().getAttribute("aria-disabled")).toBe("true");
     expect(container.querySelector("#add-reason")!.textContent).toBe("Search, then tap Add on the issues you want");
   });
@@ -131,7 +131,7 @@ describe("Search is the default half (AC-2)", () => {
   it("searches as you type (task 1.22): 500 ms after the last keystroke, once, and the hint says so", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     render();
-    expect(container.querySelector(".seg-note")!.textContent).toBe("Your catalog first, then Metron. Searches as you type.");
+    expect(container.querySelector(".seg-note")!.textContent).toBe("Searches your catalog, then Metron.");
     await typeQuery("th");
     await act(async () => { vi.advanceTimersByTime(600); });
     expect(searches()).toHaveLength(0);
@@ -272,7 +272,7 @@ describe("results (AC-2, AC-3, AC-6)", () => {
     ] });
     render();
     await submit("thor 337");
-    expect(groups()[0].textContent).toContain("not in the label grammar");
+    expect(groups()[0].textContent).toContain("not a recognized label");
     await act(async () => container.querySelector<HTMLButtonElement>(".res-add")!.click());
     const row = container.querySelector<HTMLElement>(".review .vrow")!;
     expect(row.querySelector(".vd")!.textContent).toBe("×");
@@ -350,7 +350,7 @@ describe("the API states (AC-4, AC-6)", () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
     expect(searches()).toHaveLength(2);
     expect(searchButton().hasAttribute("aria-disabled")).toBe(false);
-    expect(status().textContent).toContain("Search again when you're ready");
+    expect(status().textContent).toContain("Metron is busy. Try again later.");
   });
 
   it("a recorded 429 answering a pause in typing is the same amber countdown, and typing during it asks nothing (task 1.22, AC-4)", async () => {
@@ -372,7 +372,8 @@ describe("the API states (AC-4, AC-6)", () => {
     const line = status().querySelector(".statusline")!;
     expect(line.classList.contains("err")).toBe(true);
     expect(line.querySelector(".x")!.textContent).toBe("×");
-    expect(line.textContent).toContain("Metron did not answer. Nothing was added.");
+    expect(line.textContent).toContain("Metron didn't respond.");
+    expect(line.textContent).not.toContain("Nothing was added");
     // Every rule whose last compound's classes are all on the element is one that can style it.
     const applying = (el: Element) => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, sel]) =>
       sel.split(",").some((s) => {
@@ -394,7 +395,7 @@ describe("the API states (AC-4, AC-6)", () => {
     answer = async () => Response.json({ ...OK, status: "error", unconfigured: true, metron: [] });
     render();
     await submit("thor 336-340");
-    expect(status().textContent).toContain("Metron isn't set up here, so only your catalog was searched.");
+    expect(status().textContent).toContain("Metron isn't set up. Only your catalog was searched."); expect(status().textContent).not.toContain("Nothing was added");
     expect(groups()).toHaveLength(1);
   });
 

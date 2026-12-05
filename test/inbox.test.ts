@@ -291,11 +291,11 @@ describe("the Parked review row (task 5.15, TASK-111, AC-4)", () => {
     expect(await queries.inboxCount(USER)).toBe(1);
   });
 
-  it("due with no notes: the row, and no Nothing waiting slate", async () => {
+  it("due with no notes: the row, and no empty-inbox slate", async () => {
     const html = await inbox();
     expect(rows(html)).toEqual(["Parked review"]);
     expect(heading(html)).toBe("1");
-    expect(html).not.toContain("Nothing waiting");
+    expect(html).not.toContain("Your inbox is empty.");
   });
 
   it("after Done reviewing the row is gone, and with no notes the slate is back; never due shows no row", async () => {
@@ -304,7 +304,7 @@ describe("the Parked review row (task 5.15, TASK-111, AC-4)", () => {
     let html = await inbox();
     expect(rows(html)).toEqual([]);
     expect(html).not.toContain('href="/parked"');
-    expect(html).toContain("Nothing waiting");
+    expect(html).toContain("Your inbox is empty.");
     expect(heading(html)).toBe("0");
 
     await sql`UPDATE reading_settings SET parked_review = 'never', parked_reviewed_on = NULL`;

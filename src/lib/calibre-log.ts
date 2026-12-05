@@ -48,7 +48,7 @@ export const WAITING_WORDS: Record<string, string> = {
 };
 
 /** The skipped columns' heading: a run lists a column while the library lacks it, or while the sync holds it. */
-export const SKIPPED_COLUMNS_LABEL = "Skipped columns (missing, or held until the books cutover)";
+export const SKIPPED_COLUMNS_LABEL = "Skipped columns (missing, or held until books move to Ledger)";
 
 const COLUMN_LABELS: Record<string, string> = {
   "#read": "Read", "#date_read": "Date read", "#listened_date": "Date listened", "#ledger_status": "Ledger status", "#owned": "Owned",

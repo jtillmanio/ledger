@@ -15,7 +15,7 @@ export default function UniverseError({ reset }: { error: Error; reset: () => vo
       </div>
       <div className="sp-main">
         <p className="plan-error" role="alert">
-          <span aria-hidden="true">×</span> Couldn&apos;t load this universe. Nothing was changed.
+          <span aria-hidden="true">×</span> Couldn&apos;t load this universe.
         </p>
         <button type="button" className="btn sec" onClick={reset}>Try again</button>
       </div>

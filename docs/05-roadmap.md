@@ -6464,7 +6464,7 @@ it is converted.
     the row still scrolls by touch. Under reduced motion a tap moves in one
     frame. Axe passes, and `/books/list` stays within its budget.
 
-- ☐ 6.27 **Plainer words on every built screen** · M. Owner intake,
+- ☑ 6.27 **Plainer words on every built screen** · M. Owner intake,
   2026-11-24 (*overall wording review: less fluffy, more direct*). The copy grew
   screen by screen, in the mockups' voice.
   - **Proposed first, changed second.** Every user-facing string on the built

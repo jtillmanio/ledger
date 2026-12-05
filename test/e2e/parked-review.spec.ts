@@ -357,7 +357,7 @@ test("the error state: a neutral line and a real Try again, never red; the floor
     await page.setViewportSize({ width, height });
     await page.goto("/parked");
     await swapMain(page, renderToStaticMarkup(ParkedError({ error: new Error("boom"), reset: () => {} })));
-    await expect(page.locator("main").getByRole("alert")).toHaveText("× Couldn't load what you've parked. Nothing was changed.");
+    await expect(page.locator("main").getByRole("alert")).toHaveText("× Couldn't load what you've parked.");
     const retry = page.getByRole("button", { name: "Try again", exact: true });
     await expect(retry).toBeVisible();
     expect((await retry.boundingBox())!.height).toBeGreaterThanOrEqual(24);

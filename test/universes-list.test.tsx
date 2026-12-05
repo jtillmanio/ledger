@@ -319,7 +319,7 @@ describe("the loading and error states", () => {
     const reset = vi.fn();
     const tree = UniversesError({ error: new Error("boom"), reset });
     const html = renderToStaticMarkup(tree);
-    expect(text(html)).toContain("Couldn't load your universes. Nothing was changed.");
+    expect(html.replace(/&#x27;/g, "'")).toContain("Couldn't load your universes.</p>");
     expect(html).toMatch(/<p class="plan-error" role="alert"><span aria-hidden="true">×<\/span>/);
     expect(html).toMatch(/<button[^>]*type="button"[^>]*>Try again<\/button>/);
     expect(html).not.toMatch(/danger|#[0-9a-f]{6}\b/i);

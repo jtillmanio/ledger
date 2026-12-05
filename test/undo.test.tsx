@@ -432,7 +432,7 @@ describe("a mark on the spine", () => {
     await pressUndo();
     expect(box("Uncanny X-Men (1963) #141").getAttribute("aria-pressed")).toBe("true");
     expect(count()).toBe("4 of 10 read");
-    expect(lines()).toEqual(["Couldn't undo #141 read. Nothing changed."]);
+    expect(lines()).toEqual(["Couldn't undo #141 read."]);
     expect(undoButton()).toBeUndefined();
   });
 

@@ -6,9 +6,10 @@ Every string below started as a proposal. A section whose table is followed by
 an *Applied:* line says the new text in the app and the design files now
 (`test/copy-pass.test.ts` checks it); the rest are unchanged. Mark each row in
 its **Mark** cell: *keep* (leave it as it is), *take* (use the proposal), or
-*edit:* followed by your own text. TASK-165 applies the marks on the books
-screens and TASK-166 on comics and the shared screens, and moves the rules
-into `docs/04-design.md` § 11.
+*edit:* followed by your own text. TASK-165 applied the marks on the books
+screens and TASK-166 on comics and the shared screens, and TASK-166 moved the
+rules into `docs/04-design.md` § 11. Interface (11.10 Voice), where new
+screens read them. Every row is now applied.
 
 The proposals were reworded on 2026-11-30 after your first read, toward the
 voice of a standard application: professional, direct, neither casual nor
@@ -58,6 +59,8 @@ without a row are already plain.
 
 *Reviewed:* 42 strings in 4 files; 2 with a proposal.
 
+*Applied:* TASK-166 (2026-12-04).
+
 ## `runs` — Run list
 
 No strings to change.
@@ -73,6 +76,8 @@ No strings to change.
 
 *Reviewed:* 76 strings in 5 files; 2 with a proposal.
 
+*Applied:* TASK-166 (2026-12-04).
+
 ## `range` — Range marking
 
 | # | String | Where | Proposal | Specs | Mark |
@@ -80,6 +85,8 @@ No strings to change.
 | 5 | They count as read and stay out of pace. | `src/components/RangeSheet.tsx:126` | These count as read but not toward your pace. | — | take |
 
 *Reviewed:* 33 strings in 2 files; 1 with a proposal.
+
+*Applied:* TASK-166 (2026-12-04).
 
 ## `addsearch` — Add issues: search
 
@@ -99,6 +106,8 @@ No strings to change.
 
 *Reviewed:* 95 strings in 7 files; 11 with a proposal.
 
+*Applied:* TASK-166 (2026-12-04).
+
 ## `bulk` — Add issues: type it
 
 | # | String | Where | Proposal | Specs | Mark |
@@ -109,6 +118,8 @@ No strings to change.
 | 20 | Another label already has the id … would get, so it would be saved with -2. Two comics can't share a label's id (D-15): rename one. | `src/lib/bulk-review.ts:304` | Another label already uses this ID, so this one would be saved with -2. Rename one of them. | — | take |
 
 *Reviewed:* 67 strings in 3 files; 4 with a proposal.
+
+*Applied:* TASK-166 (2026-12-04).
 
 ## `bdash` — Books dashboard
 
@@ -336,6 +347,8 @@ No strings to change.
 
 *Reviewed:* 43 strings in 4 files; 2 with a proposal.
 
+*Applied:* TASK-166 (2026-12-04).
+
 ## `bookdetail` — Book detail
 
 | # | String | Where | Proposal | Specs | Mark |
@@ -364,6 +377,8 @@ No strings to change.
 
 *Reviewed:* 57 strings in 4 files; 4 with a proposal.
 
+*Applied:* TASK-166 (2026-12-04).
+
 ## `telescope` — Telescope
 
 No strings to change. The telescope draws counts and labels from the data (`src/components/telescope/`), none of them prose.
@@ -377,6 +392,8 @@ No strings to change. The telescope draws counts and labels from the data (`src/
 
 *Reviewed:* 21 strings in 4 files; 2 with a proposal.
 
+*Applied:* TASK-166 (2026-12-04).
+
 ## `issuedetail` — Issue detail
 
 | # | String | Where | Proposal | Specs | Mark |
@@ -384,6 +401,8 @@ No strings to change. The telescope draws counts and labels from the data (`src/
 | 101 | Each run keeps its own mark. There is no mark all. | `src/components/IssueRecord.tsx:91`<br>`design/mockups.html:7819`<br>`design/mockups.html:7835` | Each run keeps its own mark. | `issue-detail.test.tsx` | take |
 
 *Reviewed:* 34 strings in 5 files; 1 with a proposal.
+
+*Applied:* TASK-166 (2026-12-04).
 
 ## `krakoa` — Run detail
 
@@ -419,6 +438,8 @@ No strings to change. Only the inbox chip is built (*N in inbox*), and it has no
 | 115 | Couldn't load your top books. No rank was changed. | `src/app/books/top/error.tsx:12` | Couldn't load your top books. | — | take |
 
 *Reviewed:* 72 strings in 25 files; 14 with a proposal.
+
+*Applied:* TASK-166 (2026-12-04).
 
 ## `apistates` — Live-API states
 
@@ -463,6 +484,8 @@ No strings to change. The live-API lines (searching, busy, no answer) are the ad
 The phone bar, tab row, rail and sidebar (`src/components/nav/`), the undo toast, reorder lists, sheets and the login page.
 
 *Reviewed:* 168 strings in 28 files; 2 with a proposal.
+
+*Applied:* TASK-166 (2026-12-04).
 
 ## Not built
 

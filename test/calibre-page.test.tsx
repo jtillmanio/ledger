@@ -242,7 +242,7 @@ describe("the Calibre page (AC-1 browser clauses, AC-2, AC-4)", () => {
     expect(html).toContain("Gideon the Ninth");
     expect(html).toContain("Tamsyn Muir");
     expect(html).toContain("A Vanished Book");
-    expect(html).toContain("missing, or held until the books cutover");
+    expect(html).toContain("Skipped columns (missing, or held until books move to Ledger)");
   });
 
   it("a run that changed nothing reads that it did (once: the other two changed)", async () => {

@@ -92,10 +92,10 @@ function RunDetails({ report: stored, authors, decisions }: {
           </ul>
           <p className="cmore">
             {decisions && report.waiting.some((w) => DECIDABLE.has(w.kind))
-              ? "Merge or keep separate; the next sync carries out the answer, and you can change it until then."
+              ? "Choose Merge or Keep separate. The next sync applies your choice, and you can change it until then."
               : decisions
-                ? "A second Calibre book for one Ledger book is mended in Calibre: remove or retitle the copy."
-                : "A near spelling waited for a merge or separate decision."}
+                ? "Two Calibre books match one Ledger book. Remove or rename the duplicate in Calibre."
+                : "A similar spelling was awaiting Merge or Keep separate."}
           </p>
         </Section>
       )}

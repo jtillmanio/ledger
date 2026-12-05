@@ -10,7 +10,7 @@ export default function SeriesError({ reset }: { error: Error; reset: () => void
       <h1 className="series-head">Series</h1>
       <div className="series-list">
         <p className="plan-error" role="alert">
-          <span aria-hidden="true">×</span> Couldn&apos;t load your series. Nothing was changed.
+          <span aria-hidden="true">×</span> Couldn&apos;t load your series.
         </p>
         <button type="button" className="btn sec" onClick={reset}>Try again</button>
       </div>
