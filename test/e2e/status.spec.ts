@@ -1300,15 +1300,20 @@ test.describe("On deck ranked (5.33)", () => {
     });
 
     test("AC-6: the On deck group holds the floor at every ui.viewports width, light and dark", ONCE, async ({ page }, info) => {
-      for (const [width, height] of VIEWPORTS) {
-        await page.setViewportSize({ width, height });
-        await openNext(page);
-        await hydrated(more(page, A));
-        await expectNoHorizontalScroll(page);
-        await expectNoAxeViolations(page, AXE);
-        expect(await contrastFailures(page), `on deck ${width}`).toEqual([]);
-        await deck(page).scrollIntoViewIfNeeded();
-        await screenshot(page, info, `on-deck-rank-${width}`);
+      // Each scheme in turn as the page's own, so every axe rule runs in dark too, not only the colour check the
+      // helpers repeat in the other theme.
+      for (const colorScheme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme });
+        for (const [width, height] of VIEWPORTS) {
+          await page.setViewportSize({ width, height });
+          await openNext(page);
+          await hydrated(more(page, A));
+          await expectNoHorizontalScroll(page);
+          await expectNoAxeViolations(page, AXE);
+          expect(await contrastFailures(page), `on deck ${width} ${colorScheme}`).toEqual([]);
+          await deck(page).scrollIntoViewIfNeeded();
+          await screenshot(page, info, `on-deck-rank-${width}-${colorScheme}`);
+        }
       }
     });
   });
@@ -1345,16 +1350,19 @@ test.describe("On deck ranked (5.33)", () => {
       expect(await deckTitles(section(page, SCIFI))).toEqual([B.title]);
     });
 
-    test("with the Fantasy chip, A then C and no handle or reorder menu", ONCE, async ({ page }) => {
-      await openNext(page);
-      await chip(page, FANTASY).click();
-      await expect(page).toHaveURL(/genre=E2E\+Odr\+Fantasy/);
-      await expect(chip(page, FANTASY)).toHaveAttribute("aria-current", "true");
-      await expect.poll(async () => deckTitles(deck(page))).toEqual([A.title, C.title]);
-      await expect(deck(page).locator("button.drag")).toHaveCount(0);
-      await expect(deck(page).getByRole("button", { name: /^More for / })).toHaveCount(0);
-      await expect(deck(page).locator("ol.queue")).toHaveCount(0);
-      await expectNoAxeViolations(page, AXE);
+    test("with the Fantasy chip, at 390 and 1280, A then C and no handle or reorder menu", ONCE, async ({ page }) => {
+      for (const [width, height] of [[390, 844], [1280, 800]] as const) {
+        await page.setViewportSize({ width, height });
+        await openNext(page);
+        await chip(page, FANTASY).click();
+        await expect(page).toHaveURL(/genre=E2E\+Odr\+Fantasy/);
+        await expect(chip(page, FANTASY)).toHaveAttribute("aria-current", "true");
+        await expect.poll(async () => deckTitles(deck(page))).toEqual([A.title, C.title]);
+        await expect(deck(page).locator("button.drag")).toHaveCount(0);
+        await expect(deck(page).getByRole("button", { name: /^More for / })).toHaveCount(0);
+        await expect(deck(page).locator("ol.queue")).toHaveCount(0);
+        await expectNoAxeViolations(page, AXE);
+      }
     });
   });
 });
