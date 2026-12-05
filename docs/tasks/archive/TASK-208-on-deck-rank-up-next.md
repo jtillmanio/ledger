@@ -1,7 +1,7 @@
 ---
 id: TASK-208
 title: 5.33 Rank On deck (2 of 2) — reorder On deck on Up next, and read it in rank order
-status: Review
+status: Done
 depends_on: [TASK-207]
 size: M
 model: sonnet
