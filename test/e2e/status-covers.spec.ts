@@ -62,7 +62,7 @@ test.beforeAll(async () => {
   await clean();
   await withSql(async (sql) => {
     for (const b of [...DONE, FLIGHT, DECK]) await insert(sql, b);
-    await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${E2E_USER}, ${DECK.id}, 'on_deck', NULL)`;
+    await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${E2E_USER}, ${DECK.id}, 'on_deck', (SELECT COALESCE(MAX(ordinal), 0) + 1 FROM reading_plan WHERE user_id = ${E2E_USER} AND period = 'on_deck'))`;
   });
 });
 test.afterAll(clean);

@@ -1714,7 +1714,8 @@ export type Period = string;
 
 /**
  * Every plan write goes through the helpers below (task 1.7): they keep each
- * quarter's `ordinal` contiguous from 1 and every other level's NULL. Each
+ * quarter's `ordinal`, and On deck's (task 5.33, D-210), contiguous from 1 and
+ * a bare year's NULL. Each
  * runs in a transaction, `outer` when the caller has one, behind one lock per
  * user, so two moves of one plan never interleave (the quarter order's UNIQUE
  * is deferred to commit, so a renumber may pass through a duplicate).
@@ -1730,8 +1731,8 @@ async function inPlan<T>(userId: string, outer: Tx | undefined, fn: (tx: Tx) => 
 const planRow = (userId: string, bookId: string, period: Period) =>
   and(eq(readingPlan.userId, userId), eq(readingPlan.bookId, bookId), eq(readingPlan.period, period));
 
-/** The ordinal a book joining `period` takes: the end of a quarter, NULL anywhere else. */
-const nextOrdinal = (userId: string, period: Period) => sql`CASE WHEN ${period} ~ '-Q' THEN (
+/** The ordinal a book joining `period` takes: the end of a quarter or of On deck (task 5.33), NULL in a bare year. */
+const nextOrdinal = (userId: string, period: Period) => sql`CASE WHEN ${period} ~ '-Q' OR ${period} = 'on_deck' THEN (
   SELECT COALESCE(MAX(q.ordinal), 0) + 1 FROM reading_plan q WHERE q.user_id = ${userId} AND q.period = ${period}
 ) END`;
 
@@ -1747,7 +1748,7 @@ async function closeGap(tx: Tx, userId: string, period: Period) {
 }
 
 /**
- * Place a book in `period`: a quarter appends it at the end. False, writing
+ * Place a book in `period`: a quarter or On deck appends it at the end. False, writing
  * nothing, when it is there already. `reread` (task 5.26) writes a planned reread of a Read book.
  */
 export async function placeInPlan(userId: string, bookId: string, period: Period, outer?: Tx, reread = false): Promise<boolean> {
@@ -1758,8 +1759,8 @@ export async function placeInPlan(userId: string, bookId: string, period: Period
 }
 
 /**
- * Move a book from `from` to `to`: `from` closes its gap, and a quarter `to`
- * takes it at the end. A book already in `to` just leaves `from`. False,
+ * Move a book from `from` to `to`: `from` closes its gap, and a quarter or On
+ * deck `to` takes it at the end. A book already in `to` just leaves `from`. False,
  * writing nothing, when the book isn't in `from`.
  */
 export async function movePlan(userId: string, bookId: string, from: Period, to: Period, outer?: Tx): Promise<boolean> {
@@ -1787,8 +1788,8 @@ export async function takeOutOfPlan(userId: string, bookId: string, period: Peri
 }
 
 /**
- * Put a quarter in this order, 1…N. False, writing nothing, unless `bookIds`
- * is exactly the quarter's books, each once.
+ * Put a quarter, or On deck (task 5.33), in this order, 1…N. False, writing
+ * nothing, unless `bookIds` is exactly its books, each once.
  */
 export async function reorderQuarter(userId: string, period: Period, bookIds: string[], outer?: Tx): Promise<boolean> {
   return inPlan(userId, outer, async (tx) => {
@@ -1807,9 +1808,9 @@ export async function reorderQuarter(userId: string, period: Period, bookIds: st
 }
 
 /**
- * Move a book within its quarter to place `to` (clamped to 1…N): the books
- * between close up behind it, and every book keeps its quarter. *Move up*,
- * *Move down* and a drop on the status screen's Up next (task 1.9). `to` is a
+ * Move a book within its quarter, or within On deck (task 5.33), to place `to`
+ * (clamped to 1…N): the books between close up behind it, and every book keeps
+ * its level. *Move up*, *Move down* and a drop on the status screen's Up next (task 1.9). `to` is a
  * place among all the quarter's books, hidden ones too (a book that is no longer
  * `to_read` keeps its place, as a started run does in the queue). Answers the
  * ordinal the book now has; null, writing nothing, when it isn't in that quarter.
@@ -1828,7 +1829,7 @@ export async function moveInQuarter(userId: string, bookId: string, period: Peri
   });
 }
 
-/** *Move to top*: the book becomes its quarter's 1 and the rest follow in order. False when it isn't in that quarter. */
+/** *Move to top*: the book becomes its quarter's (or On deck's) 1 and the rest follow in order. False when it isn't there. */
 export async function moveToTop(userId: string, bookId: string, period: Period, outer?: Tx): Promise<boolean> {
   return inPlan(userId, outer, async (tx) => {
     const top = await tx.update(readingPlan).set({ ordinal: 0 })
@@ -1841,8 +1842,8 @@ export async function moveToTop(userId: string, bookId: string, period: Period, 
 }
 
 /**
- * *Move to Someday*: every plan row of the book goes, and each quarter it left
- * closes its gap. Its `book_status` row is left exactly as it is: Someday is a
+ * *Move to Someday*: every plan row of the book goes, and each quarter (or On
+ * deck) it left closes its gap. Its `book_status` row is left exactly as it is: Someday is a
  * `to_read` book with no plan row (D-37). Answers the periods it left.
  */
 export async function moveToSomeday(userId: string, bookId: string, outer?: Tx): Promise<Period[]> {
@@ -1856,11 +1857,13 @@ export async function moveToSomeday(userId: string, bookId: string, outer?: Tx):
 }
 
 const isQuarter = (period: Period) => period.includes("-Q");
+/** A level with an order (D-37, D-210): a quarter, or On deck (task 5.33). Only a bare year has none. */
+const isRanked = (period: Period) => isQuarter(period) || period === "on_deck";
 
 /**
  * Put a book back into `period` at `ordinal` (task 2.3): an undo's way back.
- * In a quarter the books from that place on move down one, so the quarter
- * stays 1…N; past the end it joins the end. A bare year or On deck takes no
+ * In a quarter or On deck (task 5.33) the books from that place on move down
+ * one, so it stays 1…N; past the end it joins the end. A bare year takes no
  * place. False, writing nothing, when the book is there already, or `reread` (task 5.26) and the
  * book has its one planned reread elsewhere.
  */
@@ -1872,7 +1875,7 @@ export async function restoreToPlan(
       .where(and(eq(readingPlan.userId, userId), eq(readingPlan.bookId, bookId),
         reread ? or(eq(readingPlan.period, period), eq(readingPlan.reread, true)) : eq(readingPlan.period, period)));
     if (there) return false;
-    if (!isQuarter(period)) {
+    if (!isRanked(period)) {
       await tx.insert(readingPlan).values({ userId, bookId, period, ordinal: null, reread });
       return true;
     }
@@ -2136,7 +2139,7 @@ export async function moveQuarterOverage(userId: string, period: Period, to: Ove
       SELECT book_id FROM quarter_rest_on(${today()}::date)
       WHERE user_id = ${userId} AND period = ${period} AND past AND status = 'to_read'
       ORDER BY ordinal`);
-    // Into a quarter each joins its end, so first first keeps their order; On deck has none.
+    // Into a quarter or On deck (task 5.33) each joins its end, so first first keeps their order.
     const target = to === "next" ? nextQuarter(period) : "on_deck";
     const moves: PlanMove[] = [];
     for (const { book_id } of past) {
@@ -2153,7 +2156,8 @@ export type OverageTo = "next" | "on_deck";
 /**
  * *Move the overage into the next year* and *Move it to On deck* (task 2.7, D-37): every `to_read`
  * book past its quarter's rule (`plan_overage`, the end of each quarter's order) moves through
- * `planMove`, last first, so each quarter closes up and keeps its order. A book started or read
+ * `planMove`, so each quarter closes up and keeps its order: last first into the next year, first first into
+ * On deck, which is ranked (task 5.33), so they join its end in the year's order. A book started or read
  * stays where it is, and so does a planned reread asked to go On deck (task 5.26). Into the next year is its bare-year lane, `2028` for 2027, with no ordinal;
  * On deck is out of every year and its capacity. Nothing is deleted: a book leaves one period for
  * another and its `book_status` is untouched. Answers the moves, which `undoPlanMoves` undoes in one.
@@ -2163,7 +2167,7 @@ export async function moveOverage(userId: string, year: number, to: OverageTo): 
     const past = await tx.execute<{ book_id: string; period: string }>(sql`
       SELECT book_id, period FROM plan_overage_on(${today()}::date)
       WHERE user_id = ${userId} AND year = ${year} AND past_rule AND status = 'to_read'
-      ORDER BY quarter, ordinal DESC`);
+      ORDER BY quarter, ordinal ${sql.raw(to === "next" ? "DESC" : "ASC")}`);
     const target = to === "next" ? String(year + 1) : "on_deck";
     const moves: PlanMove[] = [];
     for (const { book_id, period } of past) {

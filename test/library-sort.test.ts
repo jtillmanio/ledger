@@ -101,7 +101,7 @@ describe("Plan order on To read (AC-1)", () => {
     ]);
     await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES
               (${USER}, 'q2a', '2027-Q2', 1), (${USER}, 'q1b', '2027-Q1', 2), (${USER}, 'q1a', '2027-Q1', 1),
-              (${USER}, 'y27', '2027', NULL), (${USER}, 'q28', '2028-Q1', 1), (${USER}, 'deck', 'on_deck', NULL)`;
+              (${USER}, 'y27', '2027', NULL), (${USER}, 'q28', '2028-Q1', 1), (${USER}, 'deck', 'on_deck', 1)`;
   });
 
   it("lists 2027 Q1 by ordinal before Q2, a year's bare-year books after its quarters, and Someday after On deck", async () => {

@@ -65,7 +65,7 @@ test.beforeAll(async () => {
       await sql`INSERT INTO book_status (user_id, book_id, status, parked_on)
         VALUES (${E2E_USER}, ${b.id}, ${b.status}, ${b.status === "parked" ? "2026-10-01" : null})`;
     }
-    await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${E2E_USER}, ${KESTREL.deck.id}, 'on_deck', NULL)`;
+    await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${E2E_USER}, ${KESTREL.deck.id}, 'on_deck', (SELECT COALESCE(MAX(ordinal), 0) + 1 FROM reading_plan WHERE user_id = ${E2E_USER} AND period = 'on_deck'))`;
     await sql`INSERT INTO owned_copies (book_id, format) VALUES (${KESTREL.owned.id}, 'physical')`;
     await sql`INSERT INTO book_genres (book_id, genre) VALUES (${KESTREL.owned.id}, ${GENRE})`;
   });

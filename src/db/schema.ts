@@ -509,7 +509,8 @@ export const readingPlan = pgTable("reading_plan", {
   pk: primaryKey({ columns: [t.userId, t.bookId, t.period] }),
   oneReread: uniqueIndex("reading_plan_one_reread").on(t.bookId).where(sql`${t.reread}`),
   period: check("reading_plan_period_check", sql`${t.period} ~ '^[0-9]{4}(-Q[1-4])?$' OR ${t.period} = 'on_deck'`),
-  ordinal: check("reading_plan_ordinal_check", sql`(${t.ordinal} IS NULL) = (${t.period} !~ '-Q')`),
+  // A quarter and On deck are ordered (D-37, D-210, task 5.33); only a bare year has no ordinal.
+  ordinal: check("reading_plan_ordinal_check", sql`(${t.ordinal} IS NULL) = (${t.period} ~ '^[0-9]{4}$')`),
   quarterOrder: unique("reading_plan_quarter_order").on(t.userId, t.period, t.ordinal),
 }));
 

@@ -492,7 +492,7 @@ beforeEach(async () => {
     ...Q1.map(([id, o], n) => [id, o, "2027-Q1", n + 1] as [string, typeof o, string, number | null]),
     ["q2a", { words: 120_000 }, "2027-Q2", 1],
     ["yr", { words: 120_000, genre: "Memoir" }, "2027", null],
-    ["deck", { words: 80_000 }, "on_deck", null],
+    ["deck", { words: 80_000 }, "on_deck", 1],
   ];
   for (const [id, o, period, ordinal] of rows) {
     await sql`INSERT INTO books (id, title, word_count, word_count_source, page_count)

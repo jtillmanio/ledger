@@ -287,14 +287,15 @@ Release, test isolation) and the Hard rules a reviewer checks.
   view, never by parsing in the app.
 - **A to-read book sits at one of four levels** (D-37, task 1.7): a quarter
   (ordered), a bare year (unordered, counts against that year), On deck
-  (`on_deck`: no year, unordered) or Someday, which is every `to_read` book with
-  no plan row — derived, never stored. Read a book's level through
-  `to_read_level`. Only quarters are ordered: `reading_plan.ordinal` is
-  contiguous from 1 within a quarter and NULL everywhere else, authored and
-  stored like the queue's. A book joins the end of the quarter it is placed in;
+  (`on_deck`: no year, ordered since task 5.33, D-210) or Someday, which is
+  every `to_read` book with no plan row — derived, never stored. Read a book's
+  level through `to_read_level`. Quarters and On deck are ordered:
+  `reading_plan.ordinal` is contiguous from 1 within a quarter and within On
+  deck, NULL exactly on a bare year (`reading_plan_ordinal_check`), authored and
+  stored like the queue's. A book joins the end of the quarter or On deck it is placed in;
   write periods and ordinals only through the plan helpers in `src/db/writes.ts`
-  (`placeInPlan`, `movePlan`, `takeOutOfPlan`, `reorderQuarter`, `moveToTop`,
-  `moveToSomeday`). **Below Someday sits Unlisted** (task 1.21, D-83, D-86):
+  (`placeInPlan`, `movePlan`, `takeOutOfPlan`, `reorderQuarter`, `moveInQuarter`,
+  `moveToTop`, `moveToSomeday`, `restoreToPlan`; each serves On deck as a quarter). **Below Someday sits Unlisted** (task 1.21, D-83, D-86):
   `book_status.status = 'unlisted'`, a book you have but haven't put on your
   list. It is not a to-read level: `to_read_level` reads only `to_read`, so it has no level and
   is on no plan, status screen, dashboard or year total, and the master list's

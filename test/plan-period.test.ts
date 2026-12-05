@@ -1,6 +1,7 @@
 // Task 1.7 (D-37, D-38): one period column on reading_plan, against the TEST
 // database. A period reads back through plan_period; the CHECKs refuse what
-// isn't a quarter, a year or on_deck, and an ordinal anywhere but a quarter;
+// isn't a quarter, a year or on_deck, an ordinal on a bare year and none on a
+// quarter or On deck (ranked since task 5.33, D-210);
 // to_read_level puts each to_read book at one level. Every ordinal move goes
 // through src/db/writes.ts's plan helpers, and Add books' *On deck* writes the
 // book, its status and its plan row in one transaction. The migration's
@@ -71,16 +72,16 @@ async function code(statement: Promise<unknown>) {
 describe("a period reads back through plan_period (roadmap 1.7 check)", () => {
   it("2027-Q1 is 2027, quarter 1, level quarter; 2027 is a year; on_deck has no year", async () => {
     await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES
-              (${USER}, 'a', '2027-Q1', 1), (${USER}, 'b', '2027', NULL), (${USER}, 'c', 'on_deck', NULL)`;
+              (${USER}, 'a', '2027-Q1', 1), (${USER}, 'b', '2027', NULL), (${USER}, 'c', 'on_deck', 1)`;
     const rows = await sql`SELECT book_id, period, year, quarter, level, ordinal FROM plan_period ORDER BY book_id`;
     expect(rows.map((r) => [r.book_id, r.period, r.year, r.quarter, r.level, r.ordinal])).toEqual([
       ["a", "2027-Q1", 2027, 1, "quarter", 1],
       ["b", "2027", 2027, null, "year", null],
-      ["c", "on_deck", null, null, "on_deck", null],
+      ["c", "on_deck", null, null, "on_deck", 1],
     ]);
   });
 
-  it("refuses 2027-Q5, 2027-03 and someday, a quarter with no ordinal, and a year with one", async () => {
+  it("refuses 2027-Q5, 2027-03 and someday, a quarter or On deck with no ordinal, and a year with one", async () => {
     const insert = (period: string, ordinal: number | null) =>
       sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${USER}, 'a', ${period}, ${ordinal})`;
     expect(await code(insert("2027-Q5", 1))).toBe(CHECK);
@@ -88,7 +89,7 @@ describe("a period reads back through plan_period (roadmap 1.7 check)", () => {
     expect(await code(insert("someday", null))).toBe(CHECK);
     expect(await code(insert("2027-Q1", null))).toBe(CHECK);
     expect(await code(insert("2027", 1))).toBe(CHECK);
-    expect(await code(insert("on_deck", 1))).toBe(CHECK);
+    expect(await code(insert("on_deck", null))).toBe(CHECK);
     expect(await sql`SELECT * FROM reading_plan`).toEqual([]);
   });
 
@@ -103,8 +104,8 @@ describe("a period reads back through plan_period (roadmap 1.7 check)", () => {
 describe("to_read_level", () => {
   it("puts a to_read book with no plan row at someday, and one planned 2027 and on_deck at year", async () => {
     await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES
-              (${USER}, 'b', '2027', NULL), (${USER}, 'b', 'on_deck', NULL),
-              (${USER}, 'c', 'on_deck', NULL),
+              (${USER}, 'b', '2027', NULL), (${USER}, 'b', 'on_deck', 1),
+              (${USER}, 'c', 'on_deck', 2),
               (${USER}, 'd', '2028', NULL), (${USER}, 'd', '2027-Q3', 1),
               (${USER}, 'e', '2027', NULL), (${USER}, 'e', '2027-Q2', 1)`;
     const rows = await sql`SELECT book_id, level, period, year, quarter, ordinal FROM to_read_level
@@ -112,7 +113,7 @@ describe("to_read_level", () => {
     expect(rows.map((r) => [r.book_id, r.level, r.period, r.year, r.quarter, r.ordinal])).toEqual([
       ["a", "someday", null, null, null, null],
       ["b", "year", "2027", 2027, null, null],
-      ["c", "on_deck", "on_deck", null, null, null],
+      ["c", "on_deck", "on_deck", null, null, 2],
       // The earliest by date: 2027-Q3 before 2028, and a quarter before its own bare year.
       ["d", "quarter", "2027-Q3", 2027, 3, 1],
       ["e", "quarter", "2027-Q2", 2027, 2, 1],
@@ -137,12 +138,12 @@ describe("the plan helpers keep every quarter 1…N (roadmap 1.7 check)", () => 
     expect(await quarter("2027-Q2")).toEqual([["d", 1]]);
   });
 
-  it("a year or on_deck takes no ordinal, and placing a book where it is already writes nothing", async () => {
+  it("a year takes no ordinal, on_deck joins its end (task 5.33), and placing a book where it is already writes nothing", async () => {
     await w.placeInPlan(USER, "a", "2027");
     await w.placeInPlan(USER, "b", "on_deck");
     expect(await w.placeInPlan(USER, "b", "on_deck")).toBe(false);
     expect(await rowOf("a")).toEqual([["2027", null]]);
-    expect(await rowOf("b")).toEqual([["on_deck", null]]);
+    expect(await rowOf("b")).toEqual([["on_deck", 1]]);
   });
 
   it("moving Q1's #2 to Q2 leaves Q1 at 1–2 and makes it Q2's 2", async () => {
@@ -153,13 +154,13 @@ describe("the plan helpers keep every quarter 1…N (roadmap 1.7 check)", () => 
     expect(await quarter("2027-Q2")).toEqual([["d", 1], ["b", 2]]);
   });
 
-  it("moving a quarter book to 2027 or on_deck gives it a null ordinal and closes the gap", async () => {
+  it("moving a quarter book to 2027 gives it a null ordinal, to on_deck its end, and closes the gap", async () => {
     for (const id of ["a", "b", "c", "d"]) await w.placeInPlan(USER, id, "2027-Q1");
     await w.movePlan(USER, "a", "2027-Q1", "2027");
     expect(await rowOf("a")).toEqual([["2027", null]]);
     expect(await quarter("2027-Q1")).toEqual([["b", 1], ["c", 2], ["d", 3]]);
     await w.movePlan(USER, "c", "2027-Q1", "on_deck");
-    expect(await rowOf("c")).toEqual([["on_deck", null]]);
+    expect(await rowOf("c")).toEqual([["on_deck", 1]]);
     expect(await quarter("2027-Q1")).toEqual([["b", 1], ["d", 2]]);
   });
 
@@ -177,7 +178,7 @@ describe("the plan helpers keep every quarter 1…N (roadmap 1.7 check)", () => 
     await w.placeInPlan(USER, "b", "on_deck");
     expect(await w.takeOutOfPlan(USER, "b", "2027-Q1")).toBe(true);
     expect(await quarter("2027-Q1")).toEqual([["a", 1], ["c", 2]]);
-    expect(await rowOf("b")).toEqual([["on_deck", null]]);
+    expect(await rowOf("b")).toEqual([["on_deck", 1]]);
     expect(await w.takeOutOfPlan(USER, "b", "2027-Q1")).toBe(false);
     expect(await w.takeOutOfPlan(USER, "d", "2027-Q1")).toBe(false);
     expect(await quarter("2027-Q1")).toEqual([["a", 1], ["c", 2]]);
@@ -255,7 +256,7 @@ describe("Add books' On deck (AC-1, AC-4)", () => {
     expect(added).toMatchObject({ destination: { kind: "on_deck" }, created: ["piranesi-susanna-clarke"],
       added: ["piranesi-susanna-clarke"], statused: ["piranesi-susanna-clarke"] });
     const [level] = await sql`SELECT level, period, ordinal FROM to_read_level WHERE book_id = 'piranesi-susanna-clarke'`;
-    expect(level).toEqual({ level: "on_deck", period: "on_deck", ordinal: null });
+    expect(level).toEqual({ level: "on_deck", period: "on_deck", ordinal: 1 });
 
     // Its undo takes all three away again.
     const undo = await del({ destination: added.destination, created: added.created, added: added.added, statused: added.statused });
@@ -270,7 +271,7 @@ describe("Add books' On deck (AC-1, AC-4)", () => {
     const res = await post({ item: { use: "a" }, destination: { kind: "on_deck" } });
     const added = await res.json();
     expect([added.created, added.added, added.statused]).toEqual([[], ["a"], []]);
-    expect(await rowOf("a")).toEqual([["on_deck", null]]);
+    expect(await rowOf("a")).toEqual([["on_deck", 1]]);
     expect((await del({ destination: added.destination, created: [], added: ["a"], statused: [] })).status).toBe(200);
     expect(await rowOf("a")).toEqual([]);
     expect((await sql`SELECT status, rating FROM book_status WHERE book_id = 'a'`)[0]).toEqual({ status: "to_read", rating: 5 });
@@ -390,11 +391,11 @@ describe("the general move (task 2.3, roadmap Check, AC-1, AC-2)", () => {
       expect((await res.json()).budget, to).toBeNull();
     }
     await move("e", "someday", "on_deck");
-    expect(await rowOf("e")).toEqual([["on_deck", null]]);
+    expect(await rowOf("e")).toEqual([["on_deck", 1]]);
     await move("e", "on_deck", "someday");
     expect(await rowOf("e")).toEqual([]);
     await move("a", "2027-Q1", "on_deck");
-    expect(await rowOf("a")).toEqual([["on_deck", null]]);
+    expect(await rowOf("a")).toEqual([["on_deck", 1]]);
     expect(await quarter("2027-Q1")).toEqual([["b", 1], ["c", 2]]);
   });
 

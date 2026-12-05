@@ -211,14 +211,14 @@ describe("moving the overage (AC-4)", () => {
     expect(await planRows()).toEqual(before);
   });
 
-  it("to On deck: c, d and f go to On deck with no ordinal, out of 2027's words; one undo restores them", async () => {
+  it("to On deck: c, d and f join On deck's end in the year's order (task 5.33), out of 2027's words; one undo restores them", async () => {
     const before = await planRows();
     const statusBefore = await sql`SELECT * FROM book_status ORDER BY book_id`;
     const moves = await w.moveOverage(USER, 2027, "on_deck");
     expect(await sql`SELECT * FROM book_status ORDER BY book_id`).toEqual(statusBefore);
     expect(moves.map((m) => m.bookId).sort()).toEqual(["c", "d", "f"]);
     expect((await sql`SELECT book_id, ordinal FROM reading_plan WHERE period = 'on_deck' ORDER BY book_id`).map((r) => [r.book_id, r.ordinal]))
-      .toEqual([["c", null], ["d", null], ["f", null]]);
+      .toEqual([["c", 1], ["d", 2], ["f", 3]]);
     expect(await quarter("2027-Q1")).toEqual(["a", "b"]);
     expect((await q.planDecision(USER, 2027)).plannedWords).toBe(3_585_000 - 450_000);
     expect((await sql`SELECT count(*)::int AS n FROM books`)[0].n).toBe(FIXTURE.length);

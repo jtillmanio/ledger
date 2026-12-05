@@ -740,8 +740,8 @@ INSERT INTO book_status (user_id, book_id, status) VALUES
   ('zz-user', 'zz-p-both', 'to_read'), ('zz-user', 'zz-p-gone', 'to_read'),
   ('zz-user', 'zz-p-unlisted', 'unlisted');
 INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES
-  ('zz-user', 'zz-p-deck', 'on_deck', NULL),
-  ('zz-user', 'zz-p-year', '2027', NULL), ('zz-user', 'zz-p-year', 'on_deck', NULL),
+  ('zz-user', 'zz-p-deck', 'on_deck', 1),
+  ('zz-user', 'zz-p-year', '2027', NULL), ('zz-user', 'zz-p-year', 'on_deck', 2),
   ('zz-user', 'zz-p-quarter', '2028', NULL), ('zz-user', 'zz-p-quarter', '2027-Q4', 1),
   ('zz-user', 'zz-p-both', '2027', NULL), ('zz-user', 'zz-p-both', '2027-Q1', 1),
   ('zz-user', 'zz-p-gone', '2027-Q1', 2);
@@ -753,9 +753,9 @@ BEGIN
                     ', ' ORDER BY book_id, period) INTO got
   FROM plan_period WHERE user_id = 'zz-user' AND book_id LIKE 'zz-p-%';
   IF got IS DISTINCT FROM 'zz-p-both:2027:2027:-:year:-, zz-p-both:2027-Q1:2027:1:quarter:1, '
-                       || 'zz-p-deck:on_deck:-:-:on_deck:-, '
+                       || 'zz-p-deck:on_deck:-:-:on_deck:1, '
                        || 'zz-p-quarter:2027-Q4:2027:4:quarter:1, zz-p-quarter:2028:2028:-:year:-, '
-                       || 'zz-p-year:2027:2027:-:year:-, zz-p-year:on_deck:-:-:on_deck:-' THEN
+                       || 'zz-p-year:2027:2027:-:year:-, zz-p-year:on_deck:-:-:on_deck:2' THEN
     RAISE EXCEPTION 'plan_period wrong: %', got;
   END IF;
   SELECT string_agg(book_id || ':' || level || ':' || coalesce(period, '-'), ', ' ORDER BY book_id) INTO got
@@ -820,7 +820,7 @@ INSERT INTO read_events (user_id, book_id, finished_on, finished_on_precision, f
   ('zz-cap-b', 'zz-cb-listened', '2027-08-02', 'exact', 'audio');
 INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES
   ('zz-cap-b', 'zz-cb-q1', '2027-Q1', 1), ('zz-cap-b', 'zz-cb-gone', '2027-Q1', 2),
-  ('zz-cap-b', 'zz-cb-year', '2027', NULL), ('zz-cap-b', 'zz-cb-deck', 'on_deck', NULL),
+  ('zz-cap-b', 'zz-cb-year', '2027', NULL), ('zz-cap-b', 'zz-cb-deck', 'on_deck', 1),
   ('zz-cap-b', 'zz-cb-unknown', '2027-Q2', 1), ('zz-cap-b', 'zz-cb-tiny', '2027-Q2', 2),
   ('zz-cap-b', 'zz-cb-read', '2027-Q3', 1), ('zz-cap-b', 'zz-cb-listened', '2027-Q3', 2),
   ('zz-cap-b', 'zz-cb-ear', '2027-Q3', 3), ('zz-cap-b', 'zz-cb-dnf', '2027-Q3', 4),

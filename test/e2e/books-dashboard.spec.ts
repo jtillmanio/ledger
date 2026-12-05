@@ -108,7 +108,8 @@ async function seed({ reading = false, between = false }: Seed) {
       sql`INSERT INTO book_status (user_id, book_id, status, started_on, started_on_precision)
           VALUES (${E2E_USER}, ${id}, ${s}, ${started}, ${started ? "exact" : "none"})`;
     const plan = (id: string, period: string, ordinal: number | null) =>
-      sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${E2E_USER}, ${id}, ${period}, ${ordinal})`;
+      sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${E2E_USER}, ${id}, ${period},
+        ${period === "on_deck" && ordinal === null ? sql`(SELECT COALESCE(MAX(ordinal), 0) + 1 FROM reading_plan WHERE user_id = ${E2E_USER} AND period = 'on_deck')` : ordinal})`;
     const read = async (id: string, on: string, started: string, format: "text" | "audio") => {
       await sql`INSERT INTO read_events (user_id, book_id, finished_on, finished_on_precision, started_on, started_on_precision, format)
                 VALUES (${E2E_USER}, ${id}, ${on}, 'exact', ${started}, 'exact', ${format})`;
@@ -227,7 +228,7 @@ async function seedEmpty() {
     for (const [i, title] of DECK.entries()) {
       await sql`INSERT INTO books (id, title) VALUES (${`e2e-dash-deck-${i}`}, ${title})`;
       await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${E2E_USER}, ${`e2e-dash-deck-${i}`}, 'to_read')`;
-      await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${E2E_USER}, ${`e2e-dash-deck-${i}`}, 'on_deck', NULL)`;
+      await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${E2E_USER}, ${`e2e-dash-deck-${i}`}, 'on_deck', (SELECT COALESCE(MAX(ordinal), 0) + 1 FROM reading_plan WHERE user_id = ${E2E_USER} AND period = 'on_deck'))`;
     }
   });
 }
@@ -1081,7 +1082,7 @@ async function seedPlace() {
               ('e2e-dash-place-cov1', ${COVENANT_BOOK}, 'e2e-dash-place-sd', 'e2e-dash-place-cov', 1, NULL, 400, 130000, 'stated')`;
     for (const id of ["e2e-dash-place-alloy", "e2e-dash-place-cov1"]) {
       await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${E2E_USER}, ${id}, 'to_read')`;
-      await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${E2E_USER}, ${id}, 'on_deck', NULL)`;
+      await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${E2E_USER}, ${id}, 'on_deck', (SELECT COALESCE(MAX(ordinal), 0) + 1 FROM reading_plan WHERE user_id = ${E2E_USER} AND period = 'on_deck'))`;
     }
   });
 }

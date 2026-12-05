@@ -152,7 +152,7 @@ describe("This quarter: the strip's total is 2.1's figure (AC-1)", () => {
     await status("deck", "to_read");
     await status("dnf", "dnf");
     for (const [id, o] of [["q1", 1], ["q2", 2], ["q3", 3], ["q4", 4], ["lis", 5], ["dnf", 6]] as const) await plan(id, "2026-Q4", o);
-    await plan("deck", "on_deck", null);
+    await plan("deck", "on_deck", 1);
 
     const blocks = await q.quarterBlocks(USER, "2026-Q4");
     expect(blocks.map((b) => [b.id, b.words, b.status])).toEqual([
@@ -167,14 +167,14 @@ describe("This quarter: the strip's total is 2.1's figure (AC-1)", () => {
 });
 
 describe("On deck", () => {
-  it("lists the To read books with no year, by title, up to the limit, with the whole count", async () => {
+  it("lists the To read books with no year, in their rank (task 5.33), up to the limit, with the whole count", async () => {
     await books({ id: "c" }, { id: "a" }, { id: "b" }, { id: "read" }, { id: "q" });
     for (const id of ["c", "a", "b", "q"]) await status(id, "to_read");
     await read("read", "2026-01-01");
-    for (const id of ["c", "a", "b", "read"]) await plan(id, "on_deck", null);
+    for (const [i, id] of ["c", "read", "a", "b"].entries()) await plan(id, "on_deck", i + 1);
     await plan("q", "2026-Q4", 1);
     const deck = await q.onDeck(USER, 2);
-    expect(deck.rows.map((b) => b.id)).toEqual(["a", "b"]);
+    expect(deck.rows.map((b) => b.id)).toEqual(["c", "a"]);
     expect(deck.total).toBe(3);
   });
 });
@@ -195,7 +195,7 @@ describe("The book's place: universe, series and number (task 2.2j, D-134)", () 
     [b.universe, b.series, b.series_position];
 
   it("onDeck returns each book's universe name, series and position; null where it has none", async () => {
-    for (const id of ["alloy", "plain", "series-only"]) await plan(id, "on_deck", null);
+    for (const [i, id] of ["alloy", "plain", "series-only"].entries()) await plan(id, "on_deck", i + 1);
     const rows = (await q.onDeck(USER, 10)).rows;
     expect(Object.fromEntries(rows.map((b) => [b.id, place(b)]))).toEqual({
       alloy: ["Cosmere", "Mistborn", 4],
@@ -217,8 +217,8 @@ describe("The book's place: universe, series and number (task 2.2j, D-134)", () 
   });
 
   it("one row per book: a universe join never doubles a row", async () => {
-    await plan("alloy", "on_deck", null);
-    await plan("plain", "on_deck", null);
+    await plan("alloy", "on_deck", 1);
+    await plan("plain", "on_deck", 2);
     const deck = await q.onDeck(USER, 10);
     expect(deck.rows).toHaveLength(2);
     expect(deck.total).toBe(2);
@@ -298,7 +298,7 @@ describe("Plan on an On deck row: POST /api/plan (task 2.2, Q3)", () => {
     for (const id of ["q1", "q2", "deck"]) await status(id, "to_read");
     await plan("q1", "2026-Q4", 1);
     await plan("q2", "2026-Q4", 2);
-    await plan("deck", "on_deck", null);
+    await plan("deck", "on_deck", 1);
   });
 
   it("moves the book from On deck to the end of the quarter, and answers its place", async () => {
@@ -306,7 +306,7 @@ describe("Plan on an On deck row: POST /api/plan (task 2.2, Q3)", () => {
     expect(res.status).toBe(200);
     // Task 2.3: the answer carries the move, which is what its undo sends back.
     expect(await res.json()).toEqual({
-      ok: true, move: { bookId: "deck", from: "on_deck", to: "2026-Q4", placed: true, prior: [{ period: "on_deck", ordinal: null }] },
+      ok: true, move: { bookId: "deck", from: "on_deck", to: "2026-Q4", placed: true, prior: [{ period: "on_deck", ordinal: 1 }] },
     });
     expect(await rows()).toEqual([
       { book_id: "q1", period: "2026-Q4", ordinal: 1 }, { book_id: "q2", period: "2026-Q4", ordinal: 2 },
@@ -314,11 +314,17 @@ describe("Plan on an On deck row: POST /api/plan (task 2.2, Q3)", () => {
     ]);
   });
 
-  it("its Undo is the move back, which leaves the plan as it was", async () => {
+  it("its Undo is the move's own undo, which puts the book back at its place in On deck (task 5.33)", async () => {
+    // A second book On deck after it: a move back would put deck last; the undo puts it first again.
+    await books({ id: "deck2" });
+    await status("deck2", "to_read");
+    await plan("deck2", "on_deck", 2);
     const before = await rows();
-    await post({ bookId: "deck", from: "on_deck", to: "2026-Q4" });
-    expect((await post({ bookId: "deck", from: "2026-Q4", to: "on_deck" })).status).toBe(200);
+    const { move } = await (await post({ bookId: "deck", from: "on_deck", to: "2026-Q4" })).json();
+    const del = await planRoute.DELETE(new Request("http://test/api/plan", { method: "DELETE", body: JSON.stringify({ move }) }));
+    expect(del.status).toBe(200);
     expect(await rows()).toEqual(before);
+    expect(before).toContainEqual({ book_id: "deck", period: "on_deck", ordinal: 1 });
   });
 
   it("404 when the book isn't where it says; 400 for a missing book or a period that isn't one", async () => {
@@ -326,7 +332,7 @@ describe("Plan on an On deck row: POST /api/plan (task 2.2, Q3)", () => {
     expect((await post({ from: "on_deck", to: "2026-Q4" })).status).toBe(400);
     expect((await post({ bookId: "deck", from: "on_deck", to: "Q4" })).status).toBe(400);
     expect((await post({ bookId: "deck", from: "on_deck", to: "on_deck" })).status).toBe(400);
-    expect(await rows()).toContainEqual({ book_id: "deck", period: "on_deck", ordinal: null });
+    expect(await rows()).toContainEqual({ book_id: "deck", period: "on_deck", ordinal: 1 });
   });
 });
 
@@ -454,7 +460,7 @@ describe("a soft-deleted book is on no slot (Hard rule 4)", () => {
     await status("q", "to_read");
     await status("deck", "to_read");
     await plan("q", "2026-Q4", 1);
-    await plan("deck", "on_deck", null);
+    await plan("deck", "on_deck", 1);
     await sql`UPDATE books SET deleted_at = now()`;
     expect(await q.booksInHand(USER)).toEqual([]);
     expect(await q.lastFinish(USER)).toBeNull();

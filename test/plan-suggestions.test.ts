@@ -74,8 +74,11 @@ async function series(id: string, n: number, state: "reading" | "tracking" | nul
   if (state) await sql`INSERT INTO series_follows (user_id, series_id, state) VALUES (${USER}, ${id}, ${state})`;
 }
 
+/** A plan row; On deck with no ordinal given joins its end (ranked since task 5.33). */
 async function plan(id: string, period: string, ordinal: number | null = null) {
-  await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${USER}, ${id}, ${period}, ${ordinal})`;
+  await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${USER}, ${id}, ${period},
+    COALESCE(${ordinal}::int, CASE WHEN ${period} = 'on_deck' THEN
+      (SELECT COALESCE(MAX(ordinal), 0) + 1 FROM reading_plan WHERE user_id = ${USER} AND period = 'on_deck') END))`;
 }
 
 /**

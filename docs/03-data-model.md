@@ -198,7 +198,7 @@ those books are visibly in the year and visibly not in the plan.
 |---|---|---|---|
 | Quarter | `period = '2027-Q1'` | yes | that quarter, and its year |
 | Year | `period = '2027'` | no | that year |
-| On deck | `period = 'on_deck'` | no | nothing |
+| On deck | `period = 'on_deck'` | yes (task 5.33, D-210) | nothing |
 | Someday | no plan row | no | nothing |
 
 The first three are plan rows. Someday is derived — every `to_read` book with no
@@ -207,24 +207,29 @@ plan row — so it never needs writing and cannot disagree with the plan; the
 the add sheet (2.15) and moves between levels through one picker (task 2.3);
 leaving the plan means moving to Someday.
 
-**Only quarters are ordered.** A quarter says *when*; with eight books in it,
+**Quarters and On deck are ordered.** A quarter says *when*; with eight books in it,
 *which first* is the question you actually ask. So a quarter carries the comics
-queue's shape (2.16):
+queue's shape (2.16), and so does On deck (task 5.33, D-210):
 
 ```
-reading_plan.ordinal int   -- NULL exactly when the period is not a quarter
+reading_plan.ordinal int   -- NULL exactly when the period is a bare year
   UNIQUE (user_id, period, ordinal) DEFERRABLE INITIALLY DEFERRED
 ```
 
-Ordinals are contiguous from 1 within each quarter, and a year reads as its four
+Ordinals are contiguous from 1 within each quarter and within On deck, and a year reads as its four
 quarters in order. Like the queue's order, it is authored, so it is stored: a
 book joins the end of the quarter it is placed in, leaving closes the gap, and a
 reorder rewrites the quarter in one transaction. The rail stacks a quarter's
 blocks in this order from the foot of the column, so the books that cross the
 capacity rule are always the ones you ranked last, and the dashboard's *first
-Q-current book* is ordinal 1, not an accident of insertion. The year lane and
-On deck are unordered on purpose: they hold books you have not decided about
-yet, and ranking them would be the decision those levels exist to put off. The
+Q-current book* is ordinal 1, not an accident of insertion. The year lane is
+unordered on purpose: it holds books committed to a year but not yet to a
+quarter, and ranking them would be the decision that lane exists to put off.
+On deck was too (D-37) until each quarter came to be planned from it (D-210,
+5.34): its order now says what comes next, so it is kept as a quarter's is
+(a book joins its end through the same helpers, leaving closes the gap, and it
+is reordered on Status → *Up next*). Migration 0040 numbered the books already
+On deck by series, position, then title, the order Up next listed them in. The
 queue stays period-free (2.16); the plan gains an order but keeps its periods.
 
 **Accepting an over-full year is a row, and the overage is read** (task 2.7,

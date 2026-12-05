@@ -10,22 +10,24 @@ export const runtime = "nodejs";
 
 /**
  * The reading plan (task 1.9, data model 2.9; task 2.3's plan editor). A
- * quarter is an ordered list. PATCH moves one book inside it; POST moves one
+ * quarter is an ordered list, and so is On deck (task 5.33, D-210). PATCH
+ * moves one book inside one; POST moves one
  * from any level to any other (the dashboard's On deck *Plan*, task 2.2, and
  * 2.3's sheet), DELETE undoes that, and GET answers the sheet's figures.
  *
  * - PATCH `{ bookId, period, to }`: *Move to top*, *Move up*, *Move down* and a
- *   drop. `period` is a quarter, `2027-Q1`; `to` is a place in it, 1 or more
- *   (clamped to the quarter's length). Answers the ordinal the book now has.
- *   404 when the book isn't in that quarter, and a bare year or On deck never
- *   is: they have no order.
+ *   drop. `period` is a quarter, `2027-Q1`, or `on_deck`; `to` is a place in
+ *   it, 1 or more (clamped to its length). Answers the ordinal the book now
+ *   has. 404 when the book isn't there; 400 for a bare year, which has no order.
  */
 export async function PATCH(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
   const { bookId, period, to } = await body(req);
   if (!isText(bookId)) return bad("bookId is required");
-  if (!isText(period) || !/^\d{4}-Q[1-4]$/.test(period)) return bad("period is a quarter, like 2027-Q1");
+  if (!isText(period) || !(/^\d{4}-Q[1-4]$/.test(period) || period === "on_deck")) {
+    return bad("period is a quarter, like 2027-Q1, or on_deck");
+  }
   if (!Number.isInteger(to) || (to as number) < 1) return bad("to is a position, 1 or more");
   const ordinal = await moveInQuarter(userId, bookId, period, to as number);
   return ordinal === null

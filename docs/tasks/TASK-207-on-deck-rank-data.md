@@ -1,14 +1,14 @@
 ---
 id: TASK-207
 title: 5.33 Rank On deck (1 of 2) — On deck's order, stored and kept by every plan write
-status: Ready
+status: In progress
 depends_on: []
 size: M
 model: opus
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 648e0639
 ---
 
 # TASK-207 — 5.33 Rank On deck (1 of 2) — On deck's order, stored and kept by every plan write
@@ -75,7 +75,42 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+_Approved by the owner 2026-12-05 (starting order, constraint change and branch as proposed; 5.33 to 5.35 stay separate branches)._
+
+**Steps**
+1. `src/db/schema.ts`: `reading_plan_ordinal_check` becomes `(ordinal IS NULL) = (period ~ '^[0-9]{4}
+## Review log
+
+_Filled by /implement-task. One line per round._
+
+## Blocked
+
+_Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
+
+## Metrics
+
+- Verify rounds:
+- Review rounds:
+- First-pass AC FAILs:
+- Plan revisions after approval:
+)`: NULL only on a bare year.
+2. `drizzle/0040_*.sql` (`npm run db:generate`, hand-edited): before the new CHECK, number each user's `on_deck` rows 1…N by series name (no series last), series position (none last), title, book id, as Status → *Up next* lists them today; soft-deleted books' rows too. `drizzle/down/0040_*.sql`: drop the new CHECK, clear On deck's ordinals, add the old one back. No view depends on the CHECK.
+3. `src/db/writes.ts`: `nextOrdinal` gives On deck its end; `isRanked` (a quarter or On deck) gates `restoreToPlan`; `previewPlanMove` keeps `isQuarter` (quarter capacity). `closeGap`, `reorderQuarter`, `moveInQuarter`, `moveToTop` already work on any level with ordinals.
+4. `src/app/api/plan/route.ts`: `PATCH` takes `period: "on_deck"`; a bare year stays 400, a book not On deck 404.
+5. Readers: `onDeck` orders by `l.ordinal` and returns it; `booksUpNext` drops On deck's series/title order (`pp.ordinal` orders it); the Library's `sort=plan` (`LIBRARY_KEYS` in `src/db/queries.ts`) puts `(level = 'someday')` before `tl.ordinal` so *Last to first* keeps Someday before On deck; `etl/views.sql` `plan_suggestions`' On deck group orders by `l.ordinal` (the task file expected no view change), and its comments stop saying ordinal is NULL outside quarters.
+6. Docs: `docs/03-data-model.md` 2.9 and `.claude/rules/schema.md` (four levels).
+
+**Files**: `src/db/schema.ts`; `drizzle/0040_*.sql`, `drizzle/meta/`; `drizzle/down/0040_*.sql`; `src/db/writes.ts`; `src/app/api/plan/route.ts`; `src/db/queries.ts` (also the `sort=plan` keys: `src/lib/library-sort.ts` needn't change); `etl/views.sql` (not in the list); `docs/03-data-model.md`; `.claude/rules/schema.md` (not in the list); `test/on-deck-rank.test.ts`, `test/on-deck-rank-migration.test.ts` (new); fixtures that plant On deck with a NULL ordinal or expect one (about 20 unit tests, 6 browser specs, `etl/test_views.sql`; not in the list), each given ordinals.
+
+**Size**: over 8 files; already part 1 of a split, and the fixture edits can't leave the constraint's PR, so kept whole.
+
+**Test strategy**
+- AC-1 (`npm test` half), AC-3, AC-4, AC-5: `test/on-deck-rank.test.ts` (three placed hold 1–3; move to first; into 2027-Q1 and Undo; bare-year refusal; add flow, `planMove`, overage move join the end; Someday, 2027, Park close up, each undo exact; PATCH 200/404/400; two concurrent reorders; the four readers C, A, B; `onDeck` ordinals).
+- AC-2 and up → down → up: `test/on-deck-rank-migration.test.ts` (as `test/open-library-drop-migration.test.ts`).
+
+**Revision 1 (owner, 2026-12-05, after the browser specs):** `src/components/OnDeckRow.tsx`: the dashboard's *Plan* Undo sends `DELETE /api/plan` with the move POST answered (`undoPlanMove`), not a move back, which now lands at On deck's end; `test/books-dashboard.test.ts`'s Undo test uses the DELETE with a second On deck book; `books-dashboard.spec.ts` (Deck A first after Undo) is the browser proof.
+
+**Risks**: between Release's migrate and the new build, the old build's put-On-deck fails the CHECK (short window). A book in a year and On deck holds an On deck ordinal but lists in the year (`to_read_level`); On deck stays contiguous, its screen just skips it.
 
 ## Review log
 

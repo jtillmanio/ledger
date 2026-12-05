@@ -313,7 +313,8 @@ test.describe("books", () => {
         await sql`INSERT INTO book_status (user_id, book_id, status, finished_on, finished_on_precision)
                   VALUES (${E2E_USER}, ${prefix + id}, ${status}, ${finished}, ${finished ? "exact" : "none"})`;
         if (plan) {
-          await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${E2E_USER}, ${prefix + id}, ${plan[0]}, ${plan[1]})`;
+          await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${E2E_USER}, ${prefix + id}, ${plan[0]},
+            ${plan[0] === "on_deck" ? sql`(SELECT COALESCE(MAX(ordinal), 0) + 1 FROM reading_plan WHERE user_id = ${E2E_USER} AND period = 'on_deck')` : plan[1]})`;
         }
       }
     });
@@ -655,7 +656,8 @@ test.describe("the status control on the status screens (1.17b)", () => {
       ] as const) {
         await book(id, title);
         await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${E2E_USER}, ${prefix + id}, 'to_read')`;
-        await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${E2E_USER}, ${prefix + id}, ${period}, ${ordinal})`;
+        await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${E2E_USER}, ${prefix + id}, ${period},
+          ${period === "on_deck" ? sql`(SELECT COALESCE(MAX(ordinal), 0) + 1 FROM reading_plan WHERE user_id = ${E2E_USER} AND period = 'on_deck')` : ordinal})`;
       }
       // Read twice: a text read, then a listen, whose finish the status holds in step.
       await book("twice", TWICE);
@@ -900,11 +902,12 @@ test.describe("On deck by genre (4.5b)", () => {
   const prefix = "e2e-deck-";
   const FANTASY = "E2E Fantasy";
   const SCIFI = "E2E Sci-Fi";
-  // id, title, its Calibre genre paths
+  // id, title, its Calibre genre paths. Put On deck in this order, which is their rank (task 5.33), so each
+  // genre section lists Both first.
   const books: [string, string, string[]][] = [
+    ["both", "E2E Deck Both", [SCIFI, `${FANTASY}.E2E Epic Fantasy`]],
     ["fan", "E2E Deck Fantasy One", [`${FANTASY}.E2E Epic Fantasy`]],
     ["sci", "E2E Deck Sci-Fi One", [SCIFI]],
-    ["both", "E2E Deck Both", [SCIFI, `${FANTASY}.E2E Epic Fantasy`]],
     ["none", "E2E Deck No Genre", []],
   ];
 
@@ -922,7 +925,7 @@ test.describe("On deck by genre (4.5b)", () => {
       for (const [id, title, genres] of books) {
         await sql`INSERT INTO books (id, title) VALUES (${prefix + id}, ${title})`;
         await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${E2E_USER}, ${prefix + id}, 'to_read')`;
-        await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${E2E_USER}, ${prefix + id}, 'on_deck', NULL)`;
+        await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${E2E_USER}, ${prefix + id}, 'on_deck', (SELECT COALESCE(MAX(ordinal), 0) + 1 FROM reading_plan WHERE user_id = ${E2E_USER} AND period = 'on_deck'))`;
         for (const g of genres) await sql`INSERT INTO book_genres (book_id, genre) VALUES (${prefix + id}, ${g})`;
       }
     });

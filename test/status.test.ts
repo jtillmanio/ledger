@@ -200,7 +200,7 @@ const status = (id: string, s: string, finishedOn: string | null = null) => sql`
 const plan = async (id: string, period: string) => { await w.placeInPlan(USER, id, period); };
 
 describe("books Up next, Done and the level filter (roadmap 1.9 check)", () => {
-  it("a book planned 2027 comes after 2027's quarters and before On deck, with no ordinal", async () => {
+  it("a book planned 2027 comes after 2027's quarters and before On deck, with no ordinal (On deck has its rank, task 5.33)", async () => {
     for (const id of ["q4", "q1b", "q1a", "year", "deck"]) { await book(id); await status(id, "to_read"); }
     await plan("deck", "on_deck");
     await plan("year", "2027");
@@ -211,7 +211,7 @@ describe("books Up next, Done and the level filter (roadmap 1.9 check)", () => {
     const { planned } = await q.booksUpNext(USER);
     expect(planned.map((b) => b.id)).toEqual(["q4", "q1a", "q1b", "year", "deck"]);
     expect(planned.find((b) => b.id === "year")).toMatchObject({ level: "year", year: 2027, quarter: null, ordinal: null });
-    expect(planned.find((b) => b.id === "deck")).toMatchObject({ level: "on_deck", year: null, ordinal: null });
+    expect(planned.find((b) => b.id === "deck")).toMatchObject({ level: "on_deck", year: null, ordinal: 1 });
   });
 
   it("booksUpNext carries each planned book's cover_url, null for a book with none (task 4.3)", async () => {
@@ -376,7 +376,7 @@ describe("On deck by genre (roadmap 4.5b check)", () => {
     expect(genres).toEqual({ epic: ["Fantasy"], sf: ["Sci-Fi"], both: ["Fantasy", "Sci-Fi"], none: [] });
   });
 
-  it("the On deck group runs by series, then position, then title, a book with no series last; quarters keep their order", async () => {
+  it("the On deck group runs in its rank, whatever the series or title (task 5.33, D-210); quarters keep their order", async () => {
     await deck("z", "Zebra");
     await deck("b2", "Xray", [], "Beta", 2);
     await deck("b1", "Yankee", [], "Beta", 1);
@@ -385,7 +385,8 @@ describe("On deck by genre (roadmap 4.5b check)", () => {
     for (const id of ["q2", "q1"]) { await book(id); await status(id, "to_read"); await plan(id, "2027-Q1"); }
 
     const { planned } = await q.booksUpNext(USER);
-    expect(planned.map((b) => b.id)).toEqual(["q2", "q1", "a1", "b1", "b2", "m", "z"]);
+    // Put On deck in this order; by series, position and title they would read a1, b1, b2, m, z.
+    expect(planned.map((b) => b.id)).toEqual(["q2", "q1", "z", "b2", "b1", "a1", "m"]);
   });
 
   type B = { id: string; genres: string[] };

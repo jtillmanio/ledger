@@ -182,6 +182,6 @@ describe("Move the rest… on the quarter (AC-1)", () => {
     await sql`UPDATE book_status SET status = 'reading' WHERE book_id = 'c'`;
     await call("POST", { action: "on_deck", period: "2026-Q4" });
     expect(await quarter("2026-Q4")).toEqual([["a", 1], ["c", 2]]);
-    expect(await quarter("on_deck")).toEqual([["b", null]]);
+    expect(await quarter("on_deck")).toEqual([["b", 1]]);
   });
 });
