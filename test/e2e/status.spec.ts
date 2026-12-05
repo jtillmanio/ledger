@@ -1339,6 +1339,10 @@ test.describe("On deck ranked (5.33)", () => {
       expect(await deckTitles(section(page, FANTASY))).toEqual([A.title, C.title]);
       expect(await deckTitles(section(page, SCIFI))).toEqual([B.title]);
       await expect(section(page, FANTASY).getByRole("button", { name: `Reorder ${C.title}, position 2 of 2 in On deck, ${FANTASY}` })).toHaveCount(1);
+      // B is Sci-Fi's only book: its handle stays, but there is nowhere to move it, so no ⋯ (an empty menu, ui-verifier R1).
+      await expect(section(page, SCIFI).getByRole("button", { name: `Reorder ${B.title}, position 1 of 1 in On deck, ${SCIFI}` })).toHaveCount(1);
+      await hydrated(section(page, SCIFI).locator("button.drag"));
+      await expect(section(page, SCIFI).getByRole("button", { name: /^More for / })).toHaveCount(0);
 
       // Move up on C inside Fantasy: C takes A's rank, so it now leads On deck; B stays between in rank, Sci-Fi unchanged.
       const m = section(page, FANTASY).getByRole("button", { name: new RegExp(`^More for ${C.title}`) });

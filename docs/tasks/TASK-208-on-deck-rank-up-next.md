@@ -84,6 +84,7 @@ Approved by the owner with the recommendations below (2026-12-05, in the `/imple
 5. `src/app/globals.css`: On deck's ⋯ is 44px on a phone (AC-6); the cover top-aligned in the reorder row.
 6. `design/mockups.html` § `status`: the desktop frame's On deck rows and a new On deck group in the 360 *Up next* frame draw the handle and ⋯; the notes and the rail drop *On deck has no order* and say sections run by rank (D-210); `design/mockups-index.md` notes the redraw (task 5.33).
 7. Tests: a new *On deck ranked (5.33)* describe at the end of `test/e2e/status.spec.ts` (revised in Phase 3: a new spec file has no recorded shard time and tipped `test/e2e-shards.test.ts`'s 8-shard balance past 3%; the task file allows either), and its 4.5b block's comment says rank order; `test/e2e/status-covers.spec.ts` finds the On deck row as an `li.qrow`; `test/status.test.ts` rank order inside sections.
+8. `src/components/ReorderList.tsx` (revised after ui-verifier R1, not in the Files list): a list's only row with no *Remove* draws no ⋯, where it drew one that opened an empty menu. On deck's genre sections make a one-book list common; a one-book quarter had the same empty menu.
 
 ### Open questions, settled by recommendation
 
