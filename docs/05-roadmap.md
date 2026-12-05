@@ -5786,7 +5786,8 @@ it is converted.
     `.claude/rules/schema.md` says (the owner picks the branch before this
     is built).
 
-- ☐ 5.20 **Series to read someday** · M. Owner intake, 2026-12-01, at the
+- ☐ 5.20 **To read someday: the series and the books, on one list** · M.
+  Owner intake, 2026-12-01, at the
   books cutover (TASK-061): *a bunch of series I want to read at some point;
   I'll probably build this into a feature in the app.* The old To-Read tab
   named about 184 series (*First Law - Joe Abercrombie*, *Bloodsworn Saga -
@@ -5795,6 +5796,22 @@ it is converted.
   before the final load. The lines stay in that file, `reason = series` with
   `raw_entry` as typed, for this entry to start from. Not a cutover gate.
   Depends on 5.9 (series pages) and 1.15 (follows).
+  - *Owner intake, 2026-12-04 (D-210):* *some way to mimic my To-Read tab,
+    which includes series I want to read at some point (or single books).*
+    So the list is the old tab again, on one page: the series you mean to
+    start **and** the single books you mean to read someday. The single
+    books are Someday's (1.7's derived level, To read with no plan row,
+    D-37), so nothing new is stored for them. Someday books of one series
+    are one line under the series' name (*Bloodsworn Saga · 3 books*) that
+    opens to them in series order; a listed series with no book in the
+    Ledger yet reads *No books added yet*. From any line a book can be
+    planned (2.3's picker) or started (5.30's verb). **Stop and ask at plan
+    time:** a page of its own (proposed `/books/to-read`, reached from the
+    books nav and from the Library's *To read → Someday*) or the Library's
+    Someday redrawn; and whether the list keeps an order of its own (the
+    tab's was by hand).
+  - **Not drawn yet.** The mockup gains the list, at phone, tablet and
+    desktop widths, before it is built; `design/mockups-index.md` lists it.
   - **A series you mean to start, before any book of it is in the Ledger.**
     Add one by its name and author, and see the list on its own: what's
     there, the order you'd take them in if any, and a way to start one
@@ -5807,13 +5824,18 @@ it is converted.
     skip, each line resolved to a series by name and author. Nothing loads
     without the owner's say.
   - A series already in the Ledger (a book of it there) is followed instead,
-    as 1.15's follows do; the list shows only series with no book yet, and
-    a series leaves it when its first book arrives.
+    as 1.15's follows do. A series' own entry leaves the list when its first
+    book arrives; from then its Someday books hold its line.
   - **Check (proposed):** `npm test`: adding *First Law* by Joe Abercrombie
     puts one entry on the list and no `books` row; starting it puts *The
-    Blade Itself* at Someday and takes the series off the list; the import
+    Blade Itself* at Someday, removes the series' own entry, and lists the
+    book under *First Law*; the import
     offers each `reason = series` row of a fixture `wishlist_review.csv`,
-    and only the accepted ones are listed.
+    and only the accepted ones are listed. A Someday book with no series is
+    listed on its own, two Someday books of one series are one line naming
+    the series, and a book planned for 2027-Q1 or On deck is not listed. In
+    the browser (0.11) at 390 and 1280px, the series line opens to its books
+    in series order, a book's *Plan…* opens 2.3's picker, and axe passes.
 
 - ☑ 5.21 **The quarter and year you're in count only the time left** · S.
   Owner intake, 2026-12-01, at the books cutover (TASK-061): *Planned Q4
@@ -6031,6 +6053,143 @@ it is converted.
     quarter's order, marked a reread, and is not counted in Someday. In the
     browser (0.11) at 390px, the books dashboard's *Up next* and
     `/books/status`' Up next show it tagged *Reread*.
+
+- ☐ 5.33 **Rank On deck** · M. Owner intake, 2026-12-04: *on deck and always
+  be ordered* (D-210, **amends D-37**, which left On deck unordered on
+  purpose). Once 5.34 makes each quarter's plan from On deck, its order says
+  what comes next. Today the dashboard lists On deck by title (`onDeck`) and
+  Status → *Up next* by series, then title (4.5b). Not a cutover gate.
+  Depends on 1.7, 1.9, 4.5b.
+  - **One order, kept like a quarter's.** On deck rows carry
+    `reading_plan.ordinal`, contiguous from 1, under the same
+    `reading_plan_quarter_order` uniqueness. A book put On deck (the add
+    sheet, 2.3's picker, 2.7's *Move it to On deck*, 5.15's review, *Plan
+    for…*) joins the end; one that leaves closes the gap, through 1.7's
+    helpers, each with an exact Undo. **Stop and ask at plan time** (a
+    constraint change, with a down file and the up → down → up test):
+    `reading_plan_ordinal_check` allows an ordinal only on a quarter row,
+    and would allow one on `on_deck` too, leaving it NULL only on a bare
+    year. Also the starting order for the books already On deck: proposed,
+    series then title, as Status → *Up next* lists them today.
+  - **Reordered where a quarter is.** Status → *Up next*'s On deck group
+    gains the quarter's controls (1.9; 1.10's *Move to…* and drag). With a
+    4.5b genre chip chosen, the rows keep the one order and no reorder
+    control shows, because a move within a filtered list is ambiguous. Inside
+    each of 4.5b's genre sections, books run by rank.
+  - **Read in rank order everywhere it is listed:** the dashboard's On deck
+    (2.2), the Library's `sort=plan` (2.2e), 2.10b's *On deck* suggestion
+    group, and 5.34's planning step.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: three books put On deck in turn hold ordinals 1–3; moving
+    the third to first leaves them at 1–3 in the new order; moving the
+    second into 2027-Q1 leaves On deck at 1–2, and Undo puts it back second;
+    a bare-year row with an ordinal is still refused; after up → down → up
+    On deck is 1…N. `onDeck` returns rank order. In the browser (0.11) at
+    390 and 1280px: the Up next tab's On deck group reorders with *Move
+    to…*, and after a reload the dashboard's On deck lists the new order;
+    with a genre chip chosen no reorder control shows; axe passes.
+
+- ☐ 5.34 **Plan one quarter at a time: the next opens two weeks ahead** · M.
+  Owner intake, 2026-12-04 (D-210): *plans for future quarters (besides
+  current) are closed until a certain point, then I get a notification to
+  make the plan.* The owner chose a set number of weeks before the current
+  quarter ends (default 2), and a reminder that stays until the plan is
+  made. Today 2.3's picker offers every quarter of the next five years. Not
+  a cutover gate. Depends on 5.33, 2.0, 2.3, 2.10b and 5.15 (the in-app
+  reminder's pattern, D-105).
+  - **Which quarters are open:** the quarter you're in, and the next one
+    from N weeks before the current one ends (Eastern days, D-67). With
+    N = 2 and today in 2026-Q4, 2027-Q1 opens on 17 Dec. Every later
+    quarter is closed; bare years, On deck and Someday stay open. Whether a
+    quarter is open is derived from today and the setting, never stored.
+  - **Nothing goes into a closed quarter.** Every write that sets a quarter
+    goes through one check, and the API refuses a closed quarter with a
+    reason: 2.3's picker and Move, 1.4c's add sheet, 2.8's quarter buttons,
+    2.7's moves and *Even out the quarters*, 2.10's drag, 2.10b's sheet,
+    *Plan for…*. In the picker a closed quarter's chip is `aria-disabled`
+    with *Opens 17 Mar*. On the plan page and the rail, a closed quarter
+    that holds nothing is a summary row with the same text, and takes no
+    drop.
+  - **The setting.** A Settings row (2.0): *Open the next quarter: N weeks
+    before* (0 means on its first day), default 2. **Stop and ask at plan
+    time** (a column): proposed `reading_settings.plan_opens_weeks smallint
+    NOT NULL DEFAULT 2`, with a CHECK of 0–12.
+  - **The reminder stays until the plan is made.** When the next quarter
+    opens, the books dashboard's rollup slot gains a grey line, *Plan Q1
+    2027 →*, and the Inbox lists a *Plan Q1 2027* row at its top, as 5.15's
+    review does: no push (D-105), no nudge copy, never red. Both open
+    2.10b's sheet on that quarter, with the *On deck* group first in 5.33's
+    rank. The sheet gains *Done planning*, which records the quarter as
+    planned and takes away the line and the row; an empty plan is allowed.
+    If the quarter starts unplanned, the line stays. **Stop and ask at plan
+    time** (a new table): where *Done planning* is kept. Proposed
+    `quarter_planned(period PRIMARY KEY, planned_at)`, like 5.27's
+    `quarter_keep`, with no `user_id` (D-91), and in
+    `src/db/export-tables.ts`.
+  - **Books already in a quarter that is now closed.** **Stop and ask at
+    plan time** (moving them rewrites `reading_plan` rows). Proposed: they
+    stay where they are, drawn and counted as today, and nothing joins them
+    until the quarter opens.
+  - **Not drawn yet.** Before they are built, the mockup gains the closed
+    chip, the closed summary row, the dashboard line and the Inbox row, at
+    phone, tablet and desktop widths; `design/mockups-index.md` lists them.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: with N = 2 and today 2026-12-01, 2026-Q4 is open and
+    2027-Q1 is closed, opening 2026-12-17; on 2026-12-17, 2027-Q1 is open
+    and 2027-Q2 is not; with N = 0, 2027-Q1 opens 2027-01-01. A write
+    placing a book in 2027-Q2 is refused with its reason and writes nothing,
+    while `2027` and On deck are accepted. With today 2026-12-17 and 2027-Q1
+    not planned, the reminder is due; *Done planning* makes it not due, and
+    its Undo makes it due again. In the browser (0.11) at 390 and 1280px:
+    the picker's 2027-Q2 chip is disabled and reads *Opens 17 Mar*; the
+    dashboard line opens the plan sheet on 2027-Q1 with *On deck* first;
+    nothing resolves to `--danger`; axe passes.
+
+- ☐ 5.35 **Close a quarter: carry what you're reading, decide the rest** · M.
+  Owner intake, 2026-12-04 (D-210): *automatically move books to next
+  quarter at end (or a process to determine if they should be moved,
+  definitely currently reading).* The owner chose: a book in hand moves on
+  its own, and every other unread book is decided. Today a finished
+  quarter's unread books stay in it, folded under *Earlier this year*
+  (5.22), and count against nothing current. Not a cutover gate. Depends on
+  5.34, 5.33, 5.15 and 5.22.
+  - **What carries.** When a quarter ends, its books that are Reading or
+    Listening (1.23), and a planned reread being read (5.26), move into the
+    next quarter in their old order. Read and Stopped books stay where they
+    are: a read book's row says where it was read. **Stop and ask at plan
+    time** (it rewrites `reading_plan` rows without a tap, and nothing in
+    the app runs on a schedule today): how the move runs. Proposed: the
+    first request on or after the new quarter's first Eastern day runs it
+    once, in one transaction, and running it again changes nothing; the
+    dashboard then says *2 books carried into Q1 2027*, with Undo. The other
+    way is a scheduled job. Also whether carried books go to the top of the
+    next quarter or its end (proposed: the top, ahead of what was planned
+    there, because they are in hand).
+  - **What is decided.** Each other book left in the quarter (To read, not
+    started) is listed for a choice, each one write with Undo: **Next
+    quarter** (joins its end), **On deck** (joins its end, 5.33),
+    **Someday** (the plan row goes, the status stays) or **Park** (5.15).
+    Until it is decided, a book stays in the old quarter.
+  - **Where.** One review, due from the new quarter's first day while any
+    such book is left: a rollup-slot line, *Close Q4 2026: 3 books left →*,
+    and an Inbox row, as 5.34's reminder has. Both open a sheet listing the
+    carried books (each with Undo) and the books to decide. When 5.34's
+    *Plan Q1 2027* is due too, the two are one step: the plan sheet opens
+    with *Left from Q4* first. A book moved to the next quarter counts
+    against it as soon as it moves (5.21, 5.27).
+  - **Not drawn yet.** Before they are built, the mockup gains the line,
+    the sheet and the *carried* toast at phone, tablet and desktop widths.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: with today 2027-01-01, a 2026-Q4 holding Reading A third,
+    Listening B fifth, a Read C and To read E and F, and a 2027-Q1 holding
+    G and H: running the close puts A, B, G and H in 2027-Q1 at 1–4 and
+    leaves C, E and F in 2026-Q4; running it again changes nothing; its Undo
+    restores both quarters exactly. The review is due and lists E and F;
+    deciding E *Next quarter* puts it fifth in 2027-Q1, F *Someday* removes
+    its plan row and leaves it To read, and then the review is not due. In
+    the browser (0.11) at 390 and 1280px: the dashboard line opens the
+    sheet; each verb's Undo puts the book back in 2026-Q4; nothing resolves
+    to `--danger`; axe passes.
 
 ---
 
