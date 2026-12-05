@@ -12,7 +12,7 @@ import type { Precision } from "@/lib/format";
 import type { Kind } from "@/lib/inbox";
 import { bookId, issueSlug, slug } from "@/lib/issue-slug";
 import { evenQuarters } from "@/lib/plan-rail";
-import { closedReason, DEFAULT_PLAN_OPENS_WEEKS, isQuarterOpen, quarterOpensOn } from "@/lib/plan-open";
+import { closedReason, DEFAULT_PLAN_OPENS_WEEKS, isQuarterOpen, quarterAfter, quarterOpensOn } from "@/lib/plan-open";
 import type { ParkedCadence } from "@/lib/parked";
 import { DEFAULT_SETTINGS, periodCapacity, type SavedSettings, type SettingsPatch } from "@/lib/settings";
 
@@ -2201,11 +2201,7 @@ export async function undoQuarterPlanned(period: Period): Promise<boolean> {
 }
 
 /** The quarter after `period`: `2027-Q1` after `2026-Q4`. */
-export const nextQuarter = (period: string): Period => {
-  const year = Number(period.slice(0, 4));
-  const q = Number(period.slice(-1));
-  return (q === 4 ? `${year + 1}-Q1` : `${year}-Q${q + 1}`) as Period;
-};
+export const nextQuarter = (period: string): Period => quarterAfter(period);
 
 /**
  * *Move the rest…* on the quarter you're in (task 5.27, D-37): every `to_read` book past what its days left hold
