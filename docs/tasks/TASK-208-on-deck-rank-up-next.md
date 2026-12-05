@@ -1,7 +1,7 @@
 ---
 id: TASK-208
 title: 5.33 Rank On deck (2 of 2) — reorder On deck on Up next, and read it in rank order
-status: In progress
+status: Review
 depends_on: [TASK-207]
 size: M
 model: sonnet
@@ -30,7 +30,7 @@ On Status → *Up next*, the On deck group can be reordered the way a quarter is
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves the browser half at 390 and 1280px: *Move up* on the On deck group, the dashboard's order after a reload, no reorder control with a genre chip chosen, and axe. TASK-207 proves the `npm test` half): (proposed; the owner agrees it by merging or edits it first)
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves the browser half at 390 and 1280px: *Move up* on the On deck group, the dashboard's order after a reload, no reorder control with a genre chip chosen, and axe. TASK-207 proves the `npm test` half): (proposed; the owner agrees it by merging or edits it first)
 `npm test`: three books put On deck in turn hold ordinals 1–3; moving
 the third to first leaves them at 1–3 in the new order; moving the
 second into 2027-Q1 leaves On deck at 1–2, and Undo puts it back second;
@@ -39,11 +39,11 @@ On deck is 1…N. `onDeck` returns rank order. In the browser (0.11) at
 390 and 1280px: the Up next tab's On deck group reorders with *Move
 up*, and after a reload the dashboard's On deck lists the new order;
 with a genre chip chosen no reorder control shows; axe passes.
-- [ ] AC-2: Given On deck books A, B and C ranked 1–3 and no genre chip chosen, each On deck row on Up next has a drag handle (fine pointer) and a ⋯ menu with *Move to top · Move up · Move down*. *Move up* on B lists B, A, C, and the toast's Undo lists A, B, C again. A reload keeps whichever order was last saved.
-- [ ] AC-3: Given A (Fantasy), B (Sci-Fi) and C (Fantasy) ranked 1–3, choosing *Fantasy* lists A then C with no handle and no reorder menu. With *All*, the Fantasy section lists A then C and the Sci-Fi section lists B: rank order inside each section, not title order.
-- [ ] AC-4: After AC-2's *Move up*, the books dashboard's On deck lists B before A after a reload.
-- [ ] AC-5: `design/mockups.html`'s `status` frames draw the On deck group with the handle and ⋯ menu at phone and desktop widths, and `design/mockups-index.md` notes the redraw (task 5.33).
-- [ ] AC-6: The Up next tab's On deck group meets the UX floor (`docs/04-design.md` § 10): every handle and menu item is a real control named for its book and *On deck*, ≥ 24px (44px on a phone row); reduced motion turns off the drag animation; contrast holds in light and dark; screenshots at each `ui.viewports` width.
+- [x] AC-2: Given On deck books A, B and C ranked 1–3 and no genre chip chosen, each On deck row on Up next has a drag handle (fine pointer) and a ⋯ menu with *Move to top · Move up · Move down*. *Move up* on B lists B, A, C, and the toast's Undo lists A, B, C again. A reload keeps whichever order was last saved.
+- [x] AC-3: Given A (Fantasy), B (Sci-Fi) and C (Fantasy) ranked 1–3, choosing *Fantasy* lists A then C with no handle and no reorder menu. With *All*, the Fantasy section lists A then C and the Sci-Fi section lists B: rank order inside each section, not title order.
+- [x] AC-4: After AC-2's *Move up*, the books dashboard's On deck lists B before A after a reload.
+- [x] AC-5: `design/mockups.html`'s `status` frames draw the On deck group with the handle and ⋯ menu at phone and desktop widths, and `design/mockups-index.md` notes the redraw (task 5.33).
+- [x] AC-6: The Up next tab's On deck group meets the UX floor (`docs/04-design.md` § 10): every handle and menu item is a real control named for its book and *On deck*, ≥ 24px (44px on a phone row); reduced motion turns off the drag animation; contrast holds in light and dark; screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -70,6 +70,7 @@ with a genre chip chosen no reorder control shows; axe passes.
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
 - Roadmap 1.9's table and 4.5b's *Nothing is stored* bullet still call On deck unordered (approved at plan) → not tracked: a roadmap item's text is never edited; D-210 records the amendment
+- `status.spec.ts`'s 2.2f test *AC-4: by keyboard focus goes to the next row* failed once locally (focus not on the long-titled row's Finished) in the first full run of the file, then passed in four later runs and in CI; In flight is untouched here → not tracked: did not reproduce; if CI shows it again it gets its own fix (a test reading focus after a move)
 
 ## Plan
 
@@ -84,7 +85,7 @@ Approved by the owner with the recommendations below (2026-12-05, in the `/imple
 5. `src/app/globals.css`: On deck's ⋯ is 44px on a phone (AC-6); the cover top-aligned in the reorder row.
 6. `design/mockups.html` § `status`: the desktop frame's On deck rows and a new On deck group in the 360 *Up next* frame draw the handle and ⋯; the notes and the rail drop *On deck has no order* and say sections run by rank (D-210); `design/mockups-index.md` notes the redraw (task 5.33).
 7. Tests: a new *On deck ranked (5.33)* describe at the end of `test/e2e/status.spec.ts` (revised in Phase 3: a new spec file has no recorded shard time and tipped `test/e2e-shards.test.ts`'s 8-shard balance past 3%; the task file allows either), and its 4.5b block's comment says rank order; `test/e2e/status-covers.spec.ts` finds the On deck row as an `li.qrow`; `test/status.test.ts` rank order inside sections.
-8. `src/components/ReorderList.tsx` (revised after ui-verifier R1, not in the Files list): a list's only row with no *Remove* draws no ⋯, where it drew one that opened an empty menu. On deck's genre sections make a one-book list common; a one-book quarter had the same empty menu.
+8. `src/components/ReorderList.tsx` (revised after ui-verifier R1, not in the Files list): a list's only row with no *Remove* draws no ⋯, where it drew one that opened an empty menu. On deck's genre sections make a one-book list common; a one-book quarter and a one-book Top books *Best of* year (no *Remove* either) had the same empty menu.
 
 ### Open questions, settled by recommendation
 
@@ -104,7 +105,7 @@ Approved by the owner with the recommendations below (2026-12-05, in the `/imple
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 FAIL(6: the new spec had no `@area` line; a new spec file tipped the 8-shard balance) → moved into status.spec.ts → R2 PASS | CI R1 cancelled (superseded) | Spec R1 CHANGES (AC-6 dark untested, chip test at 390 only) → fixed → R2 APPROVE | Audit R1 PASS | CI R2 PASS | UI R1 CHANGES (a one-book list opened an empty ⋯; reorder flows not walkable, the dev DB has one On deck book: the e2e fixtures cover them) → ReorderList fix (plan step 8) → Verify R3 PASS → Spec R3 APPROVE → UI R2 PASS | Lighthouse skipped (LIGHTHOUSE_MODE off)
 
 ## Blocked
 
@@ -112,7 +113,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 3
+- Review rounds: 3 (spec), 2 (UI), 1 (audit)
+- First-pass AC FAILs: 2 (AC-1 chip at 1280 and AC-6 dark untested; AC-6 empty menu on a one-book list)
+- Plan revisions after approval: 2 (tests moved into status.spec.ts; ReorderList draws no empty ⋯)
