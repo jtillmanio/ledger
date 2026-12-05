@@ -6072,7 +6072,8 @@ it is converted.
     year. Also the starting order for the books already On deck: proposed,
     series then title, as Status → *Up next* lists them today.
   - **Reordered where a quarter is.** Status → *Up next*'s On deck group
-    gains the quarter's controls (1.9; 1.10's *Move to…* and drag). With a
+    gains the quarter's controls (1.9: the drag handle and the ⋯ menu's
+    *Move to top · Move up · Move down*). With a
     4.5b genre chip chosen, the rows keep the one order and no reorder
     control shows, because a move within a filtered list is ambiguous. Inside
     each of 4.5b's genre sections, books run by rank.
@@ -6086,7 +6087,7 @@ it is converted.
     a bare-year row with an ordinal is still refused; after up → down → up
     On deck is 1…N. `onDeck` returns rank order. In the browser (0.11) at
     390 and 1280px: the Up next tab's On deck group reorders with *Move
-    to…*, and after a reload the dashboard's On deck lists the new order;
+    up*, and after a reload the dashboard's On deck lists the new order;
     with a genre chip chosen no reorder control shows; axe passes.
 
 - ☐ 5.34 **Plan one quarter at a time: the next opens two weeks ahead** · M.
@@ -6098,8 +6099,8 @@ it is converted.
   a cutover gate. Depends on 5.33, 2.0, 2.3, 2.10b and 5.15 (the in-app
   reminder's pattern, D-105).
   - **Which quarters are open:** the quarter you're in, and the next one
-    from N weeks before the current one ends (Eastern days, D-67). With
-    N = 2 and today in 2026-Q4, 2027-Q1 opens on 17 Dec. Every later
+    from N weeks before its first day (Eastern days, D-67). With
+    N = 2 and today in 2026-Q4, 2027-Q1 opens on 18 Dec. Every later
     quarter is closed; bare years, On deck and Someday stay open. Whether a
     quarter is open is derived from today and the setting, never stored.
   - **Nothing goes into a closed quarter.** Every write that sets a quarter
@@ -6107,7 +6108,7 @@ it is converted.
     reason: 2.3's picker and Move, 1.4c's add sheet, 2.8's quarter buttons,
     2.7's moves and *Even out the quarters*, 2.10's drag, 2.10b's sheet,
     *Plan for…*. In the picker a closed quarter's chip is `aria-disabled`
-    with *Opens 17 Mar*. On the plan page and the rail, a closed quarter
+    with *Opens 18 Mar*. On the plan page and the rail, a closed quarter
     that holds nothing is a summary row with the same text, and takes no
     drop.
   - **The setting.** A Settings row (2.0): *Open the next quarter: N weeks
@@ -6135,13 +6136,13 @@ it is converted.
     phone, tablet and desktop widths; `design/mockups-index.md` lists them.
   - **Check:** (proposed; the owner agrees it by merging or edits it first)
     `npm test`: with N = 2 and today 2026-12-01, 2026-Q4 is open and
-    2027-Q1 is closed, opening 2026-12-17; on 2026-12-17, 2027-Q1 is open
+    2027-Q1 is closed, opening 2026-12-18; on 2026-12-18, 2027-Q1 is open
     and 2027-Q2 is not; with N = 0, 2027-Q1 opens 2027-01-01. A write
     placing a book in 2027-Q2 is refused with its reason and writes nothing,
-    while `2027` and On deck are accepted. With today 2026-12-17 and 2027-Q1
+    while `2027` and On deck are accepted. With today 2026-12-18 and 2027-Q1
     not planned, the reminder is due; *Done planning* makes it not due, and
     its Undo makes it due again. In the browser (0.11) at 390 and 1280px:
-    the picker's 2027-Q2 chip is disabled and reads *Opens 17 Mar*; the
+    the picker's 2027-Q2 chip is disabled and reads *Opens 18 Mar*; the
     dashboard line opens the plan sheet on 2027-Q1 with *On deck* first;
     nothing resolves to `--danger`; axe passes.
 
