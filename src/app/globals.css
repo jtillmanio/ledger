@@ -2341,6 +2341,13 @@ p.muted[id^="dnd-help"]{margin:.5rem 0 0}
 @media (max-width:767px){ .shelf-books .rowmenu-btn{min-width:44px;min-height:44px} }
 /* Listen next's ⋯ too (task 5.14), as on Top books and Shelves. */
 @media (max-width:767px){ [data-listen-next] .rowmenu-btn{min-width:44px;min-height:44px} }
+/* On deck ranked (task 5.33, TASK-208): its ⋯ is 44px on the phone too, and its rows keep the status row's
+   cover and text (6.37) between the handle and the ⋯, cover and text top-aligned as `.cover-row` sets them. */
+@media (max-width:767px){ [data-plan="on_deck"] .rowmenu-btn{min-width:44px;min-height:44px} }
+/* `.qrow .cv` sizes a quarter row's 36px cover; On deck's keeps the status row's 28×42 box. */
+.qrow > .rcv{flex:0 0 var(--cv-row-w);width:var(--cv-row-w);aspect-ratio:auto;border-radius:var(--r-cell);box-shadow:none;
+  align-self:flex-start;margin-top:.125rem}
+.qrow > .row-text{align-self:flex-start}
 /* Text edited in place (InlineText): at rest a button that reads as its text, open a textarea. */
 .inline-text,.inline-add{display:block;min-height:24px;margin:0;padding:.125rem 0;border:0;border-radius:var(--r-sm);
   background:none;font:inherit;text-align:left;color:inherit;cursor:text}

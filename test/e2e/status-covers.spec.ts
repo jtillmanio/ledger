@@ -79,8 +79,9 @@ async function fakeCovers(page: Page, delayMs = 0) {
 }
 
 const panel = (page: Page) => page.getByRole("tabpanel");
+// On deck's row is a reorder row (task 5.33, TASK-208): the same cover and text between its handle and its ⋯.
 const row = (page: Page, b: Seed) =>
-  panel(page).locator("article.row").filter({ has: page.locator(".row-title", { hasText: b.title }) });
+  panel(page).locator("article.row, li.qrow").filter({ has: page.locator(".row-title", { hasText: b.title }) });
 
 /** The Done tab, hydrated, with *Stopped* opened. */
 async function openDone(page: Page) {
@@ -91,14 +92,14 @@ async function openDone(page: Page) {
   await expect(stopped.locator("article.row").first()).toBeVisible();
 }
 
-/** The row's cover box: 28×42, first in the row, left of the title and level with the top of its text. */
+/** The row's cover box: 28×42, first in the row (after the handle on a reorder row), left of the title and level with the top of its text. */
 async function expectCoverBox(r: Locator, b: Seed) {
   const cv = r.locator("> .rcv");
   await expect(cv, b.title).toHaveCount(1);
   await cv.scrollIntoViewIfNeeded();
   const box = (await cv.boundingBox())!;
   expect([Math.round(box.width), Math.round(box.height)], b.title).toEqual([28, 42]);
-  expect(await r.evaluate((el) => el.firstElementChild!.classList.contains("rcv")), b.title).toBe(true);
+  expect(await r.evaluate((el) => [...el.children].find((c) => !c.classList.contains("drag"))!.classList.contains("rcv")), b.title).toBe(true);
   const title = (await r.locator(".row-title").boundingBox())!;
   expect(box.x + box.width, `${b.title}: before the title`).toBeLessThanOrEqual(title.x);
   expect(Math.abs(box.y - title.y), `${b.title}: top-aligned`).toBeLessThanOrEqual(6);
