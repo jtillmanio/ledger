@@ -148,7 +148,10 @@ test("AC-1, AC-5: Up next's bare-year lane is amber with Place them; a year with
   await expect(page.locator(".plan-place")).toHaveCount(0);
 });
 
-test("AC-2, AC-3, Check: largest first; a placement writes the quarter's next ordinal and grows its total; Skip writes nothing", async ({ page }) => {
+// Since task 5.34 (D-210) a quarter takes books only while it is open: the one you're in and, from two weeks
+// before it starts, the next. Every quarter of this year + 3 is closed, so a placement here is refused and
+// writes nothing; the placement's write (the next ordinal, the totals) is test/plan-period.test.ts's.
+test("AC-2, AC-3, Check: largest first; each quarter carries its total; a closed quarter refuses the placement and writes nothing; Skip writes nothing", async ({ page }) => {
   await seed();
   const s = await open(page, "/books/status?tab=next");
   // Focus starts on the sheet's heading (AC-6).
@@ -162,67 +165,66 @@ test("AC-2, AC-3, Check: largest first; a placement writes the quarter's next or
   await expect(quarterButton(s, 1).locator(".bdg")).toHaveText("over");
   await expect(quarterButton(s, 3).locator(".bdg")).toHaveCount(0);
 
-  const before = await capacity(q(3));
+  // Q3 isn't open: the placement is refused (409), the sheet says so, and the same book stays.
+  const before = await plan();
+  const answered = page.waitForResponse((res) => res.request().method() === "POST" && new URL(res.url()).pathname === "/api/plan");
   await quarterButton(s, 3).click();
-  // The next book shows only once Q3 has grown by the placed book's words.
-  await expect(s.getByRole("heading", { name: `Place ${Y}’s books · 2 of 3` })).toBeVisible();
-  await expect(quarterButton(s, 3).locator(".mono")).toHaveText(kWords(before.planned + 200_000));
-  await expect(s.locator(".place-title")).toHaveText("Place Middle");
-  expect((await plan()).big).toEqual([q(3), 2]);
-  expect((await capacity(q(3))).planned).toBe(before.planned + 200_000);
+  expect((await answered).status()).toBe(409);
+  await expect(s.getByRole("alert")).toHaveText("× Couldn't place it.");
+  await expect(s.getByRole("heading", { name: `Place ${Y}’s books · 1 of 3` })).toBeVisible();
+  await expect(s.locator(".place-title")).toHaveText("Place Biggest");
+  expect(await plan()).toEqual(before);
 
   // Skip advances and writes nothing.
-  const skipped = await plan();
   await s.getByRole("button", { name: "Skip" }).click();
-  await expect(s.getByRole("heading", { name: `Place ${Y}’s books · 3 of 3` })).toBeVisible();
-  await expect(s.locator(".place-title")).toHaveText("Place Smallest");
-  expect(await plan()).toEqual(skipped);
-
-  await quarterButton(s, 2).click();
+  await expect(s.getByRole("heading", { name: `Place ${Y}’s books · 2 of 3` })).toBeVisible();
+  await expect(s.locator(".place-title")).toHaveText("Place Middle");
+  await s.getByRole("button", { name: "Skip" }).click();
+  await s.getByRole("button", { name: "Skip" }).click();
   const card = s.locator(".place-close");
   await expect(card).toBeVisible();
   // The year fits: a grey card that says so, with no congratulation.
   const year = await capacity(String(Y));
-  await expect(card.locator(".dt-text")).toHaveText(`2 placed. 1 still has no quarter. ${Y} fits, with ${kWords(year.capacity - year.planned)} of room.`);
+  await expect(card.locator(".dt-text")).toHaveText(`Nothing placed. 3 still have no quarter. ${Y} fits, with ${kWords(year.capacity - year.planned)} of room.`);
   await expect(card).not.toHaveAttribute("data-over");
-  expect(await plan()).toMatchObject({ small: [q(2), 1], mid: [String(Y), null], big: [q(3), 2] });
+  expect(await plan()).toEqual(before);
 
-  // Done closes it; focus is back on Place them, and the lane holds the one book skipped.
+  // Done closes it; focus is back on Place them, and the lane holds every book.
   await s.getByRole("button", { name: "Done" }).click();
   await expect(s).toHaveCount(0);
   await expect(placeThem(page)).toBeFocused();
-  await expect(lane(page).locator(".lane-place .bdg")).toHaveText("1 unplaced");
-  await expect(lane(page).locator(".row-title")).toHaveText(["Place Middle"]);
+  await expect(lane(page).locator(".lane-place .bdg")).toHaveText("3 unplaced");
 });
 
-test("Check, AC-3, AC-4: on /books/plan the fifth lane drops by one, Stop leaves the rest, and an over year's closing card says so in amber", async ({ page }) => {
+test("Check, AC-3, AC-4: on /books/plan Stop leaves every book in the fifth lane, and an over year's closing card says so in amber", async ({ page }) => {
   await seed({ heavy: true });
   await page.goto(`/books/plan?year=${Y}`);
   await expect(fifthLane(page).locator(".bdg")).toHaveText("3 books");
   await expect(page.locator(".plan-place")).toContainText(`3 books sit in ${Y} with no quarter`);
 
   let s = await open(page, `/books/plan?year=${Y}`);
-  await quarterButton(s, 4).click();
+  const before = await plan();
+  await s.getByRole("button", { name: "Skip" }).click();
   await expect(s.getByRole("heading", { name: `Place ${Y}’s books · 2 of 3` })).toBeVisible();
-  const stopped = await plan();
   await s.getByRole("button", { name: "Stop" }).click();
   await expect(s).toHaveCount(0);
   await expect(placeThem(page)).toBeFocused();
-  // The remainder keeps its bare-year rows; the fifth lane counts one fewer.
-  expect(await plan()).toEqual(stopped);
-  expect(stopped).toMatchObject({ big: [q(4), 1], mid: [String(Y), null], small: [String(Y), null] });
-  await expect(fifthLane(page).locator(".bdg")).toHaveText("2 books");
+  // The books keep their bare-year rows; the fifth lane counts them all.
+  expect(await plan()).toEqual(before);
+  expect(before).toMatchObject({ big: [String(Y), null], mid: [String(Y), null], small: [String(Y), null] });
+  await expect(fifthLane(page).locator(".bdg")).toHaveText("3 books");
 
   s = await open(page, `/books/plan?year=${Y}`);
-  await expect(s.locator(".place-title")).toHaveText("Place Middle");
-  await quarterButton(s, 2).click();
-  await expect(s.locator(".place-title")).toHaveText("Place Smallest");
-  await quarterButton(s, 2).click();
+  await expect(s.locator(".place-title")).toHaveText("Place Biggest");
+  // A closed quarter refuses here too, and writes nothing.
+  await quarterButton(s, 4).click();
+  await expect(s.getByRole("alert")).toHaveText("× Couldn't place it.");
+  for (let i = 0; i < 3; i += 1) await s.getByRole("button", { name: "Skip" }).click();
   const card = s.locator(".place-close");
   const year = await capacity(String(Y));
   expect(year.planned).toBeGreaterThan(year.capacity);
   await expect(card.locator(".dt-text")).toHaveText(
-    `2 placed. ${Y} is still over by ${kWords(year.planned - year.capacity)}.`);
+    `Nothing placed. 3 still have no quarter. ${Y} is still over by ${kWords(year.planned - year.capacity)}.`);
   await expect(card).toHaveAttribute("data-over", "true");
   // Amber, never red: the card's ring is --blocked, and nothing in the sheet resolves to --danger.
   expect((await computedStyle(card, ["border-top-color"]))["border-top-color"]).toBe(await tokenColour(page, "--blocked"));
@@ -233,13 +235,12 @@ test("Check, AC-3, AC-4: on /books/plan the fifth lane drops by one, Stop leaves
   }).length, danger)).toBe(0);
   await expect(card).not.toContainText(/great|well done|congrat|!/i);
   await expect(s.getByRole("button", { name: "Done" })).toBeFocused();
+  expect(await plan()).toEqual(before);
 
-  // Every book placed: the card and its button go, so focus lands on the page's heading.
   await s.getByRole("button", { name: "Done" }).click();
   await expect(s).toHaveCount(0);
-  await expect(page.locator(".plan-place")).toHaveCount(0);
-  await expect(page.getByRole("heading", { level: 1, name: "Plan" })).toBeFocused();
-  await expect(fifthLane(page).locator(".bdg")).toHaveCount(0);
+  await expect(placeThem(page)).toBeFocused();
+  await expect(fifthLane(page).locator(".bdg")).toHaveText("3 books");
 });
 
 test("AC-6: Esc and Back close the sheet with focus back on Place them; every button is real, named and 44px on the phone", async ({ page }) => {

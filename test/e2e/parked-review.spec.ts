@@ -47,8 +47,10 @@ const NEW = { id: `${P}new`, title: "E2E Pr Newest", parkedOn: daysAgo(14), age:
 const PARKED = [OLD, MID, NEW];
 /** Planned first in the quarter *Plan…* targets, so the planned book's place is visibly its end. */
 const FILLER = { id: `${P}filler`, title: "E2E Pr Filler" };
-const YEAR = Number(DAY.slice(0, 4)) + 1;
-const QUARTER = `${YEAR}-Q4`;
+// The quarter you're in: since task 5.34 (D-210) a later quarter takes no book until it opens.
+const YEAR = Number(DAY.slice(0, 4));
+const Q = Math.floor((Number(DAY.slice(5, 7)) - 1) / 3) + 1;
+const QUARTER = `${YEAR}-Q${Q}`;
 
 async function db<T>(fn: (sql: TestSql) => Promise<T>): Promise<T> {
   const sql = testSql();
@@ -73,7 +75,7 @@ const clean = () => db(async (sql) => {
   await sql`DELETE FROM authors WHERE id = ${PL.au}`;
 });
 
-/** Every book as the tests start them: the three parked on their days (MID with its start), FILLER at 1 in the quarter. */
+/** Every book as the tests start them: the three parked on their days (MID with its start), FILLER last in the quarter. */
 const reset = () => db(async (sql) => {
   await sql`DELETE FROM reading_plan WHERE book_id LIKE ${P + "%"}`;
   for (const b of PARKED) {
@@ -81,7 +83,8 @@ const reset = () => db(async (sql) => {
                 started_on = ${b === MID ? MID.started : null}, started_on_precision = ${b === MID ? "exact" : "none"}
               WHERE user_id = ${E2E_USER} AND book_id = ${b.id}`;
   }
-  await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${E2E_USER}, ${FILLER.id}, ${QUARTER}, 1)`;
+  await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${E2E_USER}, ${FILLER.id}, ${QUARTER},
+    (SELECT COALESCE(MAX(ordinal), 0) + 1 FROM reading_plan WHERE user_id = ${E2E_USER} AND period = ${QUARTER}))`;
   // Not due unless a test says so: reviewed today.
   await review("monthly", DAY);
 });
@@ -200,16 +203,18 @@ test("Plan… opens 2.3's picker; a quarter puts the book at its end and off the
   // 2.3's picker: the next five years, then On deck and Someday.
   await expect(sheet.getByRole("group", { name: "Add to" }).getByRole("button")).toHaveCount(7);
   await chip(sheet, YEAR).click();
-  await chip(sheet.getByRole("group", { name: `Quarter of ${YEAR}` }), "Q4").click();
-  await sheet.getByRole("button", { name: `Add to Q4 ${YEAR}`, exact: true }).click();
+  await chip(sheet.getByRole("group", { name: `Quarter of ${YEAR}` }), `Q${Q}`).click();
+  await sheet.getByRole("button", { name: `Add to Q${Q} ${YEAR}`, exact: true }).click();
   await expect(sheet).toHaveCount(0);
-  await expect(toast(page).locator(".toast-label")).toHaveText(`Added to Q4 ${YEAR}`);
+  await expect(toast(page).locator(".toast-label")).toHaveText(`Added to Q${Q} ${YEAR}`);
   await expect(row(page, OLD.title)).toHaveCount(0);
   const placed = await stored(OLD.id);
   expect(placed.status).toBe("to_read");
   expect(placed.plan).toEqual([`${QUARTER}:${await lastOrdinal(QUARTER)}`]);
-  expect((await stored(FILLER.id)).plan).toEqual([`${QUARTER}:1`]);
-  expect(placed.plan[0]).not.toBe(`${QUARTER}:1`);
+  // The filler, planned before it, keeps its place: the planned book went after it.
+  const filler = (await stored(FILLER.id)).plan;
+  expect(filler).toHaveLength(1);
+  expect(Number(placed.plan[0].split(":")[1])).toBeGreaterThan(Number(filler[0].split(":")[1]));
 
   await toast(page).getByRole("button", { name: "Undo" }).click();
   await expect(row(page, OLD.title)).toHaveCount(1);

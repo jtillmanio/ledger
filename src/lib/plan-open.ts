@@ -1,0 +1,52 @@
+// Which quarters take books (task 5.34, TASK-209, D-210): only the quarter today is in and, from N
+// weeks before it starts, the next. A bare year, On deck and Someday are always open, and so is a
+// quarter already over (5.35 owns a quarter's end). Whether a quarter is open is derived from today
+// and N, never stored (hard rule 2). Pure, as `planSuggestions` is: today is an argument (the
+// Eastern day, D-67), and N is `reading_settings.plan_opens_weeks`. The writes check it through
+// `assertOpen` in src/db/writes.ts.
+import { quarterName } from "@/lib/format";
+
+/** *Open the next quarter: N weeks before*, when nothing was set: `reading_settings.plan_opens_weeks`' default. */
+export const DEFAULT_PLAN_OPENS_WEEKS = 2;
+
+/**
+ * The weeks the setting takes (its CHECK), and one press of the stepper TASK-211 draws. 12 weeks
+ * (84 days) is under the shortest quarter (90 days), so the quarter after next is never open.
+ */
+export const PLAN_OPENS_BOUNDS = { min: 0, max: 12, step: 1 } as const;
+
+const QUARTER = /^(\d{4})-Q([1-4])$/;
+const DAY_MS = 86_400_000;
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** `YYYY-MM-DD` for a UTC midnight. */
+const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+
+/**
+ * The day `period` (a quarter, `2027-Q1`) opens: its first day less N weeks. `2027-Q1` with N = 2
+ * opens `2026-12-18`; with N = 0, `2027-01-01`. Date.UTC counts whole days with no clock change.
+ */
+export function quarterOpensOn(period: string, weeks: number): string {
+  const m = QUARTER.exec(period);
+  if (!m) throw new Error(`quarterOpensOn: ${period} is not a quarter`);
+  return isoDay(Date.UTC(Number(m[1]), (Number(m[2]) - 1) * 3, 1) - weeks * 7 * DAY_MS);
+}
+
+/**
+ * Whether `period` takes a book on `today` (`YYYY-MM-DD`): a quarter once its opening day has come
+ * (the quarter today is in, and any already over, always has); a bare year or On deck always.
+ */
+export function isQuarterOpen(period: string, today: string, weeks: number): boolean {
+  return !QUARTER.test(period) || quarterOpensOn(period, weeks) <= today;
+}
+
+/** The day a quarter opens as the chip says it (TASK-211's *Opens 18 Mar*): `18 Mar`, `1 Jan`. */
+export function opensLabel(day: string): string {
+  const [, m, d] = day.split("-").map(Number);
+  return `${d} ${MONTHS[m - 1]}`;
+}
+
+/** What a refused write answers: *Q2 2027 opens 18 Mar.* */
+export function closedReason(period: string, opensOn: string): string {
+  return `${quarterName(period)} opens ${opensLabel(opensOn)}.`;
+}

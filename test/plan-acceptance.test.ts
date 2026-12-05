@@ -10,6 +10,9 @@ import { testSql, truncateAll } from "./db";
 
 const USER = "test-user";
 
+// It plans in quarters years ahead; task 5.34's rule (only the quarter you're in and the next take books) is
+// test/plan-closed-writes.test.ts's, so here every quarter is open.
+vi.mock("@/lib/plan-open", () => import("./every-quarter-open"));
 vi.mock("@/lib/auth", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/lib/auth")>()),
   apiUserId: async () => USER,
@@ -171,9 +174,11 @@ describe("the settled state is read, never stored (AC-1, AC-3)", () => {
     expect(by("plan_acceptance")).toEqual(["year", "accepted_at", "accepted_total"]);
     // `reread` (task 5.26) is a planned reread, the owner's intent, not a settled year: it decides nothing here.
     expect(by("reading_plan")).toEqual(["user_id", "book_id", "period", "ordinal", "reread"]);
-    // The parked review's cadence and last review (task 5.15, TASK-110) are settings, not a plan flag.
+    // The parked review's cadence and last review (task 5.15, TASK-110) are settings, not a plan flag; so is how many
+    // weeks ahead the next quarter opens (task 5.34, TASK-209): which quarters are open is derived from it, never stored.
     expect(by("reading_settings")).toEqual([
       "user_id", "minutes_per_day", "words_per_minute", "words_per_page", "theme", "show_covers", "parked_review", "parked_reviewed_on",
+      "plan_opens_weeks",
     ]);
   });
 });

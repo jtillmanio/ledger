@@ -634,14 +634,15 @@ test("Move from the sheet replaces it: one dialog with a back control naming the
   await expect(sheet(page).locator(".detail")).toBeHidden();
   await expect(page).toHaveURL(new RegExp(`/book/${MOVE.id}$`));
 
-  // Q4 of the same year (the picker opens on the year it is planned in), then confirm.
-  await sheet(page).getByRole("group", { name: `Quarter of ${YEAR}` }).getByRole("button", { name: /^Q4/ }).click();
-  await sheet(page).getByRole("button", { name: `Move to Q4 ${YEAR}`, exact: true }).click();
-  await expect(toast(page).locator(".toast-label")).toHaveText(`Moved to Q4 ${YEAR}`);
-  expect(await planOf(MOVE.id)).toEqual([`${YEAR}-Q4`]);
+  // The same year with no quarter (the picker opens on the year it is planned in), then confirm. Its Q4 isn't
+  // open: since task 5.34 (D-210) a quarter years ahead takes no book until it opens; a bare year always does.
+  await sheet(page).getByRole("group", { name: `Quarter of ${YEAR}` }).getByRole("button", { name: /^No quarter yet/ }).click();
+  await sheet(page).getByRole("button", { name: `Move to ${YEAR}`, exact: true }).click();
+  await expect(toast(page).locator(".toast-label")).toHaveText(`Moved to ${YEAR}`);
+  expect(await planOf(MOVE.id)).toEqual([`${YEAR}`]);
   // Back on the book, which says where it went, with focus on *Move*.
   await expect(pane).toHaveCount(0);
-  await expect(planned.locator(".v")).toHaveText(`Q4 ${YEAR}`);
+  await expect(planned.locator(".v")).toHaveText(`${YEAR}`);
   await expect(move).toBeFocused();
   await expect(dialogs(page)).toHaveCount(1);
 

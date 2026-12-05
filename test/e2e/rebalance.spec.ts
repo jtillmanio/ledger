@@ -202,7 +202,8 @@ test("Check, AC-4: an acceptance stored days ago still shows settled; a placemen
 
   // A book placed in Q4 takes the year past what was accepted: amber again, with the row untouched.
   await withSql((sql) => addBook(sql, "k", 120_000, null, null));
-  const placed = await page.request.post("/api/plan", { data: { bookId: id("k"), from: "someday", to: q(4) } });
+  // Into the year itself: its quarters take no book until they open (task 5.34, D-210), and the year's total is the same.
+  const placed = await page.request.post("/api/plan", { data: { bookId: id("k"), from: "someday", to: String(Y) } });
   expect(placed.status()).toBe(200);
   await page.reload();
   await expect(card(page)).toHaveAttribute("data-state", "over");
@@ -262,21 +263,22 @@ test("AC-2: four peers of one class and one size, each with its before/after; no
   expect(await sequence()).toEqual(before);
 });
 
-test("Check: Even out keeps the year's book count and its order; Move the overage moves it whole into the next year, with an Undo", async ({ page }) => {
+// Since task 5.34 (D-210) a quarter takes books only while it is open, and every quarter of this year + 2 is
+// closed: *Even out* would fill closed quarters, so it is refused with the reason and moves nothing. Its
+// layout (same books, same order) is test/plan-acceptance.test.ts's.
+test("Check: Even out of a year whose quarters aren't open is refused with the reason and moves nothing; Move the overage moves it whole into the next year, with an Undo", async ({ page }) => {
   await seed();
   const seqBefore = await sequence();
-  const yearBefore = (await figures(String(Y)))!;
+  const q1Before = (await figures(q(1)))!;
   await page.goto(PAGE);
   let s = await openSheet(page);
   await s.getByRole("button", { name: "Even out" }).click();
-  await expect(s).toHaveCount(0);
-  await expect(page.locator(".toast .toast-label")).toHaveText(`Evened out ${Y}’s quarters`);
-  // Same books, same order: no book is put ahead of one that was ahead of it, and the count is unchanged.
-  await expect.poll(async () => (await figures(q(1)))!.planned).not.toBe(1_000_000);
+  await expect(s.getByRole("alert")).toHaveText(new RegExp(String.raw`^× Q[1-4] ${Y} opens \d{1,2} [A-Z][a-z]{2}\.$`));
+  await expect(s).toBeVisible();
   expect(await sequence()).toEqual(seqBefore);
-  const yearAfter = (await figures(String(Y)))!;
-  expect(yearAfter.books).toBe(yearBefore.books);
-  expect(yearAfter.planned).toBe(yearBefore.planned);
+  expect(await figures(q(1))).toEqual(q1Before);
+  await page.keyboard.press("Escape");
+  await expect(s).toHaveCount(0);
 
   await seed();
   await page.goto(PAGE);

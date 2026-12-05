@@ -8,7 +8,7 @@ import {
 } from "@/db/queries";
 import { evenQuarters } from "@/lib/plan-rail";
 import {
-  acceptStretch, evenOutQuarters, keepQuarter, moveOverage, moveQuarterOverage, nextQuarter, parsePlanMove, undoAcceptance,
+  ClosedQuarter, acceptStretch, evenOutQuarters, keepQuarter, moveOverage, moveQuarterOverage, nextQuarter, parsePlanMove, undoAcceptance,
   undoEvenOut, undoKeepQuarter, undoPlanMoves, type PlanEnd, type PlanMove, type QuarterLayout,
 } from "@/db/writes";
 
@@ -31,6 +31,9 @@ export const runtime = "nodejs";
  *   quarter's words after *Even out* (`evenQuarters`, the write's own rule): the sheet's four
  *   deltas (TASK-067). Nothing is written.
  *
+ * *Into the next quarter* and *Even out* that would put a book into a quarter not open yet answer 409
+ * `{ error, reason: 'closed', period, opensOn }` and move nothing (task 5.34, D-210).
+ *
  * The quarter you're in (task 5.27, D-204), the same sheet on a quarter: POST `{ action, period }`
  * with `next` (*Move the rest into* the next quarter's end), `on_deck` or `keep` (*Keep it*: its
  * `quarter_keep` row, only for the quarter you're in, else 409; undone by `{ kind: "keep", period }`); GET `?period=2026-Q4` answers
@@ -40,7 +43,15 @@ export const runtime = "nodejs";
 export async function POST(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const { action, year, period } = await body(req);
+  try {
+    return await rebalanceWrite(userId, await body(req));
+  } catch (e) {
+    if (e instanceof ClosedQuarter) return NextResponse.json(e.answer(), { status: 409 });
+    throw e;
+  }
+}
+
+async function rebalanceWrite(userId: string, { action, year, period }: Record<string, unknown>) {
   if (period !== undefined) {
     if (!isQuarter(period)) return bad("period is a quarter, like 2026-Q4");
     switch (action) {

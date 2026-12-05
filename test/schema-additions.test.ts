@@ -297,6 +297,8 @@ describe("reading_settings", () => {
       theme: "system", show_covers: true,
       // Task 5.15 (TASK-110, D-105): the parked review comes due quarterly until you choose, and has not happened yet.
       parked_review: "quarterly", parked_reviewed_on: null,
+      // Task 5.34 (TASK-209, D-210): the next quarter opens two weeks before it starts.
+      plan_opens_weeks: 2,
     });
     expect(await sqlstate(() => sql`
       UPDATE reading_settings SET theme = 'sepia' WHERE user_id = ${USER}`)).toBe(CHECK);

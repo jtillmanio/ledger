@@ -3,7 +3,7 @@ import { apiUserId, unauthorized } from "@/lib/auth";
 import { PLAN_PERIOD, splitsPeriod, YEAR_OR_QUARTER } from "@/lib/book-add";
 import { planBook, planCapacity, planYears, unplacedBooks } from "@/db/queries";
 import {
-  moveInQuarter, planMove, previewPlanMove, undoPlanMove, type PlanEnd, type PlanMove, type PlanPrior, type PreviewAsk,
+  ClosedQuarter, moveInQuarter, planMove, previewPlanMove, undoPlanMove, type PlanEnd, type PlanMove, type PlanPrior, type PreviewAsk,
 } from "@/db/writes";
 
 export const runtime = "nodejs";
@@ -42,7 +42,8 @@ export async function PATCH(req: Request) {
  *   `someday` (no plan row; Someday keeps `book_status` as it is). The dashboard's *Plan* sends
  *   `on_deck` → this quarter. Answers `{ ok, move }`, which is what the undo sends back. 400 for a
  *   month, or a year, quarter or month sent apart from the period (D-38); 404 when the book isn't
- *   at `from` (from `someday`: a live `to_read` book with no plan row).
+ *   at `from` (from `someday`: a live `to_read` book with no plan row); 409 `{ error, reason: 'closed',
+ *   period, opensOn }` when `to` is a quarter not open yet (task 5.34, D-210), writing nothing.
  * - DELETE `{ move }` (task 2.3): that move's undo, the book back at its old place. 409 when it has
  *   moved on since, and then nothing is changed.
  */
@@ -54,7 +55,12 @@ export async function POST(req: Request) {
   if (!isText(bookId)) return bad("bookId is required");
   const refused = checkEnds(input, from, to);
   if (refused) return bad(refused);
-  const move = await planMove(userId, bookId, from as PlanEnd, to as PlanEnd);
+  let move: PlanMove | null;
+  try {
+    move = await planMove(userId, bookId, from as PlanEnd, to as PlanEnd);
+  } catch (e) {
+    return closed(e);
+  }
   return move
     ? NextResponse.json({ ok: true, move })
     : NextResponse.json({ error: `${bookId} isn't in ${from}` }, { status: 404 });
@@ -82,7 +88,8 @@ export async function DELETE(req: Request) {
  * - GET `?to=…` with `bookId` and `from`, or `words` (a book not in the library yet), or neither:
  *   the preview, `{ budget }`, `to`'s words after the move and how far over capacity
  *   (`previewPlanMove`); `budget` is null for On deck and Someday, which count against nothing.
- *   Nothing is written. 400 as POST; 404 when the book isn't at `from`.
+ *   Nothing is written, so a quarter not open yet (task 5.34) is previewed as any other: only the move is refused.
+ *   400 as POST; 404 when the book isn't at `from`.
  */
 export async function GET(req: Request) {
   const userId = await apiUserId();
@@ -172,4 +179,10 @@ const isText = (v: unknown): v is string => typeof v === "string" && v.length > 
 
 function bad(error: string) {
   return NextResponse.json({ error }, { status: 400 });
+}
+
+/** A write into a quarter not open yet (task 5.34, D-210): 409 with the reason and the day it opens. */
+function closed(e: unknown) {
+  if (e instanceof ClosedQuarter) return NextResponse.json(e.answer(), { status: 409 });
+  throw e;
 }

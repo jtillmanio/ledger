@@ -11,6 +11,7 @@ import { requireTestUrl } from "../scripts/lib/testdb.mjs";
 import Stepper from "../src/components/Stepper";
 import { UndoProvider } from "../src/components/Undo";
 import { DEFAULT_PARKED_CADENCE } from "../src/lib/parked";
+import { DEFAULT_PLAN_OPENS_WEEKS } from "../src/lib/plan-open";
 import { DEFAULT_SETTINGS, SETTING_BOUNDS, wordsPerYear } from "../src/lib/settings";
 import { testSql, truncateAll } from "./db";
 
@@ -65,7 +66,9 @@ const rows = () => sql`SELECT minutes_per_day, words_per_minute, words_per_page 
 describe("a user with no row (AC-1, AC-2)", () => {
   it("gets the column defaults, and the code's defaults are the column's", async () => {
     expect(await rows()).toHaveLength(0);
-    expect(await q.readingSettings(USER)).toEqual({ minutesPerDay: 45, wordsPerMinute: 185, wordsPerPage: 275, parkedReview: "quarterly" });
+    expect(await q.readingSettings(USER)).toEqual({
+      minutesPerDay: 45, wordsPerMinute: 185, wordsPerPage: 275, parkedReview: "quarterly", planOpensWeeks: 2,
+    });
     const cols = await sql`
       SELECT column_name, column_default FROM information_schema.columns
       WHERE table_name = 'reading_settings' AND column_name IN ('minutes_per_day', 'words_per_minute', 'words_per_page')`;
@@ -87,7 +90,7 @@ describe("PATCH /api/settings", () => {
     const res = await patch({ minutesPerDay: 60 });
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
-      ok: true, settings: { minutesPerDay: 60, wordsPerMinute: 185, wordsPerPage: 275, parkedReview: "quarterly" },
+      ok: true, settings: { minutesPerDay: 60, wordsPerMinute: 185, wordsPerPage: 275, parkedReview: "quarterly", planOpensWeeks: 2 },
     });
     expect(await rows()).toEqual([{ minutes_per_day: 60, words_per_minute: 185, words_per_page: 275 }]);
     expect((await q.readingSettings(USER)).minutesPerDay).toBe(60);
@@ -123,6 +126,46 @@ describe("PATCH /api/settings", () => {
       expect(await res.json(), JSON.stringify(body)).toEqual({ error: expect.any(String) });
     }
     expect(await rows()).toHaveLength(0);
+  });
+});
+
+describe("Open the next quarter: N weeks before (task 5.34, TASK-209, AC-3)", () => {
+  const weeks = async () =>
+    (await sql`SELECT plan_opens_weeks FROM reading_settings WHERE user_id = ${USER}`).map((r) => r.plan_opens_weeks);
+
+  it("reads 2 when nothing was set, the column's default and the code's", async () => {
+    expect((await q.readingSettings(USER)).planOpensWeeks).toBe(2);
+    const [col] = await sql`
+      SELECT column_default, data_type, is_nullable FROM information_schema.columns
+      WHERE table_name = 'reading_settings' AND column_name = 'plan_opens_weeks'`;
+    expect(col).toEqual({ column_default: String(DEFAULT_PLAN_OPENS_WEEKS), data_type: "smallint", is_nullable: "NO" });
+    // A row written for another setting carries the default too.
+    await patch({ minutesPerDay: 60 });
+    expect(await weeks()).toEqual([2]);
+  });
+
+  it("PATCH with 0 and with 12 saves and reads back", async () => {
+    for (const n of [0, 12]) {
+      const res = await patch({ planOpensWeeks: n });
+      expect(res.status, String(n)).toBe(200);
+      expect((await res.json()).settings.planOpensWeeks).toBe(n);
+      expect(await weeks()).toEqual([n]);
+      expect((await q.readingSettings(USER)).planOpensWeeks).toBe(n);
+    }
+  });
+
+  it("13, -1 and 1.5 answer 400 and write nothing", async () => {
+    for (const n of [13, -1, 1.5, "2", null]) {
+      const res = await patch({ planOpensWeeks: n });
+      expect(res.status, String(n)).toBe(400);
+      expect(await res.json(), String(n)).toEqual({ error: "planOpensWeeks is a whole number from 0 to 12" });
+    }
+    expect(await rows()).toHaveLength(0);
+  });
+
+  it("the database refuses 13 too (its CHECK)", async () => {
+    await expect(sql`INSERT INTO reading_settings (user_id, plan_opens_weeks) VALUES (${USER}, 13)`)
+      .rejects.toMatchObject({ code: "23514" });
   });
 });
 

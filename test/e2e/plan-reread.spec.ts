@@ -24,7 +24,6 @@ const AT_390 = { tag: "@at-w390-light" };
 /** The last year the picker offers (this year and the four after it), so no other spec plans there. */
 const YEAR = easternYear() + 4;
 const QUARTER = `${YEAR}-Q3`;
-const Q4 = `${YEAR}-Q4`;
 const WORD = "quillreread";
 const READ = { id: "e2e-reread-read", title: "E2E Quillreread Read Book" };
 const TO_READ = { id: "e2e-reread-to-read", title: "E2E Quillreread To Read Book" };
@@ -128,13 +127,17 @@ test("Check: Plan for… is in a Read book's ⋯; it plans a reread, the book st
   await expect(primary(sheet)).toHaveText(`Move to Q3 ${YEAR}`);
   // The preview counts its 100k against the quarter, beside the 80k already there.
   await expect(sheet.locator(".pp-figure")).toHaveText(/^180k of /);
+  // That quarter isn't open (task 5.34, D-210: a quarter years ahead takes no book until it opens), so the
+  // reread is planned in the year itself, which always is.
+  await chip(sheet.getByRole("group", { name: `Quarter of ${YEAR}` }), "No quarter yet").click();
+  await expect(primary(sheet)).toHaveText(`Move to ${YEAR}`);
   await primary(sheet).click();
 
-  await expect(toast(page).locator(".toast-label")).toHaveText(`Reread planned for Q3 ${YEAR}`);
+  await expect(toast(page).locator(".toast-label")).toHaveText(`Reread planned for ${YEAR}`);
   await expect(sheet).toHaveCount(0);
   // Focus comes back to the ⋯ (AC-5).
   await expect(more).toBeFocused();
-  await expect.poll(() => planOf(READ.id)).toEqual([[QUARTER, 2, true]]);
+  await expect.poll(() => planOf(READ.id)).toEqual([[String(YEAR), null, true]]);
   expect(await readState()).toEqual(STATE);
   await expect(row.getByRole("button", { name: /^Status: / })).toHaveText("Status: read Jun 2025");
 
@@ -168,7 +171,8 @@ test("the plan page lists the reread tagged Reread; Move to Someday takes it off
 
 test("the plan sheet's search lists a Read book tagged Reread and places it as a reread", AT_390, async ({ page }) => {
   await page.goto(`/books/plan?year=${YEAR}`);
-  const opener = page.locator(`button[data-plan-target="${Q4}"]`).first();
+  // The year's sheet: its quarters aren't open yet (task 5.34), and the bare year takes the reread.
+  const opener = page.locator(`button[data-plan-target="${YEAR}"]`).first();
   await hydrated(opener);
   await opener.click();
   const panel = page.locator('.sheet[role="dialog"], aside.plan-side');
@@ -177,9 +181,9 @@ test("the plan sheet's search lists a Read book tagged Reread and places it as a
   const match = panel.locator(`section.ps-matches li.ps-row[data-book="${READ.id}"]`);
   await expect(match.locator(".ps-tag")).toHaveText("Reread");
   await expect(match.locator(".ps-why")).toHaveText("Read");
-  await match.getByRole("button", { name: /^Put in Q4/ }).click();
-  await expect(match.locator(".ps-done")).toHaveText(/^✓ In Q4 · Undo/);
-  await expect.poll(() => planOf(READ.id)).toEqual([[Q4, 1, true]]);
+  await match.locator(`button.ps-chip[data-to="${YEAR}"]`).click();
+  await expect(match.locator(".ps-done")).toHaveText(new RegExp(`^✓ In ${YEAR} · Undo`));
+  await expect.poll(() => planOf(READ.id)).toEqual([[String(YEAR), null, true]]);
   expect(await readState()).toEqual(STATE);
   await match.locator(".ps-done").getByRole("button", { name: /^Undo/ }).click();
   await expect.poll(() => planOf(READ.id)).toEqual([]);

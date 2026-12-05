@@ -582,9 +582,13 @@ export const readingSettings = pgTable("reading_settings", {
   // (src/lib/parked.ts reviewDue), never stored. No user_id of their own (D-91): the row's key is 6.18's.
   parkedReview: text("parked_review").notNull().default("quarterly"),    // monthly | quarterly | never
   parkedReviewedOn: date("parked_reviewed_on"),
+  // *Open the next quarter: N weeks before* (task 5.34, TASK-209, D-210): the next quarter takes books from N
+  // weeks before its first day, 0 meaning on it. Which quarters are open is derived (src/lib/plan-open.ts), never stored.
+  planOpensWeeks: smallint("plan_opens_weeks").notNull().default(2),
 }, (t) => ({
   theme: check("reading_settings_theme_check", sql`${t.theme} IN ('system', 'light', 'dark')`),
   parkedReview: check("reading_settings_parked_review_check", sql`${t.parkedReview} IN ('monthly', 'quarterly', 'never')`),
+  planOpensWeeks: check("reading_settings_plan_opens_weeks_check", sql`${t.planOpensWeeks} BETWEEN 0 AND 12`),
 }));
 
 // A shelf is the user's own grouping, typed rather than polymorphic

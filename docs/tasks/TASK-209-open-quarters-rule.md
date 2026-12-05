@@ -1,14 +1,14 @@
 ---
 id: TASK-209
 title: 5.34 Plan one quarter at a time (1 of 4) — which quarters are open, the setting, and the refusal
-status: Ready
+status: In progress
 depends_on: []
 size: M
 model: opus
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 262dd644
 ---
 
 # TASK-209 — 5.34 Plan one quarter at a time (1 of 4) — which quarters are open, the setting, and the refusal
@@ -76,7 +76,30 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved 2026-12-05 by the owner ("approve plan with recommendations"; scope: the whole task, adapting the tests the refusal breaks; "use all recommendations" for the rest of the task).
+
+**Decisions at the plan gate (the stop-and-ask items; the recommendations approved):**
+
+- The column: `reading_settings.plan_opens_weeks smallint NOT NULL DEFAULT 2`, CHECK 0–12, as proposed.
+- Books already in a quarter that is now closed stay where they are, drawn and counted as today; nothing joins them until it opens. The migration writes no `reading_plan` row.
+- A quarter already over stays as today (open): the rule closes only the quarters after the next. 5.35 owns a quarter's end.
+- 2.7: *Into the next quarter* (`moveQuarterOverage`) and *Even out the quarters* (`evenOutQuarters`) are refused whole, with the reason, when they would put a book into a closed quarter; nothing moves. A book may leave a closed quarter for an open one. The sheet offering only open quarters is TASK-211's (follow-up).
+- The refusal is a 409 `{ error: <reason>, reason: "closed", period, opensOn }`; the reason reads *Q1 2027 opens 18 Dec.* Undos (`restoreToPlan`, `undoPlanMove(s)`, `undoEvenOut`) are not new placements and are never refused.
+- *Revision 1 (Phase 2, under "use all recommendations"):* the picker's preview (`GET /api/plan?to=…`, `previewPlanMove`) is not refused: it makes the move only to read the figure and rolls it back, so it writes nothing, and a closed quarter is previewed as any other until TASK-211 disables its chip. Only the write is refused. This also keeps most of the picker's browser spec as it was.
+
+**Steps:**
+
+1. `src/lib/plan-open.ts` (new, pure): `quarterOpensOn(period, weeks)` (its first day less 7·N days), `isQuarterOpen(period, today, weeks)` (a year, On deck: true), `opensLabel(day)` (*18 Dec*), `closedReason(period, opensOn)`, `DEFAULT_PLAN_OPENS_WEEKS`, `PLAN_OPENS_BOUNDS`. With N ≤ 12 weeks (84 days, under the shortest quarter) only the quarter you're in and the next can be open.
+2. Schema: `planOpensWeeks` on `readingSettings` with its CHECK; `npm run db:generate` → `drizzle/0041_*.sql` + meta; `npm run test:db:reset` (TEST only).
+3. Settings: `SettingsPatch` / `SavedSettings` gain `planOpensWeeks`, parsed in `parseSettingsPatch` (a whole number 0–12) and kept out of `SETTING_KEYS` (Settings draws no row until TASK-211); `readingSettings()` and `saveReadingSettings` read and answer it; the route's doc comment.
+4. `src/db/writes.ts`: a `ClosedQuarter` error; `assertOpen(tx, userId, period)` reads N (the default with no row) and `today()`; called by `placeInPlan`, and by `movePlan` when the book joins `to`. `layOut` takes `check`: `evenOutQuarters` checks, `undoEvenOut` doesn't. `restoreToPlan` unchanged.
+5. The routes answer `ClosedQuarter` with the 409: `POST /api/plan`, `POST /api/plan/rebalance`, `POST /api/books`, `POST /api/books/bulk` (the preview never throws it, revision 1).
+6. Tests first: `test/plan-open.test.ts` (AC-2, the Check's dates); `test/plan-closed-writes.test.ts` (Date pinned with `vi.setSystemTime`: AC-1's refusal, AC-4, AC-5, 2.7's refusals, an even-out's undo); `test/settings.test.tsx` (AC-3).
+7. Adapt the tests the refusal breaks: vitest files about other features that plan years ahead get one `vi.mock("@/lib/plan-open")` opening every quarter (no seam in production code); browser specs that write a closed quarter through the UI move to an open period (the quarter you're in, a bare year, On deck), or assert the refusal where the feature can write no open quarter (Place them, Even out on a future year).
+
+**Test strategy:** AC-1 → `plan-open.test.ts` (the Check's dates) and `plan-closed-writes.test.ts` (2027-Q2 refused; `2027` and On deck accepted); AC-2 → `plan-open.test.ts`; AC-3 → `settings.test.tsx`; AC-4, AC-5 → `plan-closed-writes.test.ts` (the routes called as handlers, as the other API tests do). Manual: the task's own.
+
+**Risks:** the browser-spec rework is wide (about 6 specs) and must not depend on the date (the next quarter opens mid-quarter; only the quarter you're in is always open). Over 8 files, kept whole by the owner's choice; `autonomy: attended`.
 
 ## Review log
 

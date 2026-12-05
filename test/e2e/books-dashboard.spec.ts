@@ -509,7 +509,9 @@ test.describe("reading", () => {
     await expect(one).toBeFocused();
   });
 
-  test("moving a block to another quarter redraws the strip with the new total; Undo puts the book and the strip back (AC-4)", ONCE, async ({ page }) => {
+  // Out of the quarter into next year (no quarter yet): since task 5.34 (D-210) next year's quarters take no book
+  // until two weeks before each starts.
+  test("moving a block out of the quarter redraws the strip with the new total; Undo puts the book and the strip back (AC-4)", ONCE, async ({ page }) => {
     await open(page);
     const k = (n: number) => `${Math.round(n / 1000)}k`;
     await expect(page.locator(".qfig")).toHaveText(`${k(222_000)} planned`);
@@ -522,10 +524,10 @@ test.describe("reading", () => {
     await one.click();
     const sheet = page.getByRole("dialog", { name: ONE });
     await sheet.getByRole("button", { name: new RegExp(`^${YEAR + 1}`) }).click();
-    await sheet.getByRole("group", { name: `Quarter of ${YEAR + 1}` }).getByRole("button", { name: /^Q2/ }).click();
-    await sheet.getByRole("button", { name: `Move to Q2 ${YEAR + 1}` }).click();
+    await sheet.getByRole("group", { name: `Quarter of ${YEAR + 1}` }).getByRole("button", { name: /^No quarter yet/ }).click();
+    await sheet.getByRole("button", { name: `Move to ${YEAR + 1}` }).click();
 
-    await expect(page.locator(".toast-label").first()).toHaveText(`Moved to Q2 ${YEAR + 1}`);
+    await expect(page.locator(".toast-label").first()).toHaveText(`Moved to ${YEAR + 1}`);
     await expect(sheet).toBeHidden();
     // The strip is drawn again without it: 130k of the quarter's 222k, two books, the block gone.
     await expect(page.locator(".qfig")).toHaveText(`${k(130_000)} planned`);

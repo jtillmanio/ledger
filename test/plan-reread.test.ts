@@ -13,6 +13,9 @@ const DAY = "2026-12-03";
 /** *Read again* on a fixed day (its start), so the 2027 finish below always comes after it. */
 const SPRING = new Date("2027-04-01T16:00:00Z");
 
+// It plans in quarters years ahead; task 5.34's rule (only the quarter you're in and the next take books) is
+// test/plan-closed-writes.test.ts's, so here every quarter is open.
+vi.mock("@/lib/plan-open", () => import("./every-quarter-open"));
 vi.mock("@/lib/auth", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/lib/auth")>()),
   apiUserId: async () => USER,
