@@ -472,6 +472,8 @@ tick them.
       *Showing 2 of 5. Search or filter to narrow the list.* (copy-pass row 51). If
       yes, it is a one-line change with a row added to `docs/review/copy-pass.md`
       (from TASK-166, 6.27, PR #411).
+      *after the switch:* a wording choice on a comics screen; nothing the final
+      load carries depends on it → 1.26b.
 - [ ] In the design tool, apply the copy pass to the protected design files that
       still draw old wording on no built screen, or that no row cites: the comics
       caught-up ledes in `design/Ledger Feel Review.dc.html:449` and
@@ -480,6 +482,9 @@ tick them.
       `design/MR-A-Navigation-1.dc.html:22` still has the old medium-sheet footer
       (row 128 now reads *Opens the last medium you used, unless set in Settings →
       Start on.*) (from TASK-166, 6.27, PR #411).
+      *after the switch:* a design-tool change to protected files; the app and
+      `design/mockups.html` already read the new wording, and nothing the final
+      load carries depends on it → 1.26b.
 
 ## Approvals from follow-ups
 

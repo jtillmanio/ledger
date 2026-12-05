@@ -94,6 +94,7 @@ Approved 2026-12-04 (the owner pre-approved it with the run: *approve plan*). Ke
 
 - Verify R1 PASS (unit files 373; touched browser specs w390-light and w360-light, 306) | verify.full R1 PASS (3067 passed, 11 skipped) | CI R1 PASS (every shard, every width, light and dark; Vercel pass)
 - Spec R1 APPROVE (advisories: the plan named the rename `Picked`, the code `Chosen`, fixed in the plan; frame A6, added to the design-tool follow-up) | Schema not run (string literals only in `src/lib/` and one API route; no SQL, schema, views or ETL) | Audit R1 PASS (21 unit and 11 browser failures against the base `src/`) | UI R1 PASS (six widths, light and dark; rows 2, 4–8, 13–16, 18–20, 99, 102–115 and 127 are error, action or empty states the dev data didn't reach)
+- CI R2 FAIL on the close-out (owner-checklist.test.ts: the two new open items lacked *after the switch:*) → fixed | the 11 tests that read the close-out docs PASS
 
 ## Blocked
 
@@ -103,5 +104,5 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 - Verify rounds: 1
 - Review rounds: 1
-- First-pass AC FAILs: 0
+- First-pass AC FAILs: 0 (one close-out CI failure: the Owner checklist format)
 - Plan revisions after approval: 0 (the rename's name corrected in the plan to match the code)
