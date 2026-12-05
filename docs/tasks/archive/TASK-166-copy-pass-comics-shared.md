@@ -1,7 +1,7 @@
 ---
 id: TASK-166
 title: 6.27 Plainer words on every built screen (3 of 3) — comics, shared screens and the rules
-status: Review
+status: Done
 depends_on: [TASK-165]
 size: M
 model: sonnet
@@ -94,7 +94,7 @@ Approved 2026-12-04 (the owner pre-approved it with the run: *approve plan*). Ke
 
 - Verify R1 PASS (unit files 373; touched browser specs w390-light and w360-light, 306) | verify.full R1 PASS (3067 passed, 11 skipped) | CI R1 PASS (every shard, every width, light and dark; Vercel pass)
 - Spec R1 APPROVE (advisories: the plan named the rename `Picked`, the code `Chosen`, fixed in the plan; frame A6, added to the design-tool follow-up) | Schema not run (string literals only in `src/lib/` and one API route; no SQL, schema, views or ETL) | Audit R1 PASS (21 unit and 11 browser failures against the base `src/`) | UI R1 PASS (six widths, light and dark; rows 2, 4–8, 13–16, 18–20, 99, 102–115 and 127 are error, action or empty states the dev data didn't reach)
-- CI R2 FAIL on the close-out (owner-checklist.test.ts: the two new open items lacked *after the switch:*) → fixed | the 11 tests that read the close-out docs PASS
+- CI R2 FAIL on the close-out (owner-checklist.test.ts: the two new open items lacked *after the switch:*) → fixed | the 11 tests that read the close-out docs PASS | CI R3 PASS (tests, check, Vercel; e2e reused from R1, D-145) | Drift merge as-is
 
 ## Blocked
 
