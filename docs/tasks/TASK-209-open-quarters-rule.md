@@ -1,7 +1,7 @@
 ---
 id: TASK-209
 title: 5.34 Plan one quarter at a time (1 of 4) — which quarters are open, the setting, and the refusal
-status: In progress
+status: Review
 depends_on: []
 size: M
 model: opus
@@ -31,7 +31,7 @@ Only the quarter you're in and, from a set number of weeks before it ends, the n
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves, with `npm test`, the open and closed quarters for N = 2 and N = 0, the refused write into 2027-Q2 and the accepted writes into `2027` and On deck. TASK-210 proves the reminder and *Done planning*; TASK-211 the picker's chip; TASK-212 the dashboard line, the `--danger` check and axe): (proposed; the owner agrees it by merging or edits it first)
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves, with `npm test`, the open and closed quarters for N = 2 and N = 0, the refused write into 2027-Q2 and the accepted writes into `2027` and On deck. TASK-210 proves the reminder and *Done planning*; TASK-211 the picker's chip; TASK-212 the dashboard line, the `--danger` check and axe): (proposed; the owner agrees it by merging or edits it first)
 `npm test`: with N = 2 and today 2026-12-01, 2026-Q4 is open and
 2027-Q1 is closed, opening 2026-12-18; on 2026-12-18, 2027-Q1 is open
 and 2027-Q2 is not; with N = 0, 2027-Q1 opens 2027-01-01. A write
@@ -42,10 +42,10 @@ its Undo makes it due again. In the browser (0.11) at 390 and 1280px:
 the picker's 2027-Q2 chip is disabled and reads *Opens 18 Mar*; the
 dashboard line opens the plan sheet on 2027-Q1 with *On deck* first;
 nothing resolves to `--danger`; axe passes.
-- [ ] AC-2: The rule, pure: with N = 2, the day 2027-Q2 opens is 2027-03-18 and the day 2028-Q1 opens is 2027-12-18. With today 2027-03-17, 2027-Q2 is closed; with today 2027-03-18 it is open and 2027-Q3 is not. With N = 12 and today 2026-10-09, 2027-Q1 is open. The quarter today is in is open for every N from 0 to 12.
-- [ ] AC-3: `reading_settings.plan_opens_weeks` reads 2 when nothing was set (as approved at the plan gate). `PATCH /api/settings` with `{ planOpensWeeks: 0 }` and `12` saves and reads back. With `13`, `-1` or `1.5` it answers 400 and writes nothing.
-- [ ] AC-4: With today 2026-12-01 and N = 2, each of these answers 4xx with a reason naming 18 Dec and leaves `reading_plan` unchanged: `POST /api/plan` moving a book into 2027-Q1, an add with destination 2027-Q1, and `placeInPlan` into 2027-Q2. Moving the same book into `2027`, On deck or 2026-Q4 succeeds. The undo of a move out of a closed quarter (a book planned there before this task) puts it back at its ordinal.
-- [ ] AC-5: A book already in 2027-Q2 when the migration runs keeps its row and ordinal. Reordering 2027-Q2's books among themselves still succeeds. The migration writes no `reading_plan` row.
+- [x] AC-2: The rule, pure: with N = 2, the day 2027-Q2 opens is 2027-03-18 and the day 2028-Q1 opens is 2027-12-18. With today 2027-03-17, 2027-Q2 is closed; with today 2027-03-18 it is open and 2027-Q3 is not. With N = 12 and today 2026-10-09, 2027-Q1 is open. The quarter today is in is open for every N from 0 to 12.
+- [x] AC-3: `reading_settings.plan_opens_weeks` reads 2 when nothing was set (as approved at the plan gate). `PATCH /api/settings` with `{ planOpensWeeks: 0 }` and `12` saves and reads back. With `13`, `-1` or `1.5` it answers 400 and writes nothing.
+- [x] AC-4: With today 2026-12-01 and N = 2, each of these answers 4xx with a reason naming 18 Dec and leaves `reading_plan` unchanged: `POST /api/plan` moving a book into 2027-Q1, an add with destination 2027-Q1, and `placeInPlan` into 2027-Q2. Moving the same book into `2027`, On deck or 2026-Q4 succeeds. The undo of a move out of a closed quarter (a book planned there before this task) puts it back at its ordinal.
+- [x] AC-5: A book already in 2027-Q2 when the migration runs keeps its row and ordinal. Reordering 2027-Q2's books among themselves still succeeds. The migration writes no `reading_plan` row.
 
 ## Out of scope
 
@@ -72,7 +72,11 @@ nothing resolves to `--danger`; axe passes.
 
 ## Follow-ups
 
-_Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+- The screens still offer a closed quarter and show their generic error when it is refused (the picker's move, *Place them*, the rail's drag, the plan sheet's *Put in Q…* and *Move here*); the rebalance sheet's *Into the next quarter* and *Even out the quarters* are refused whole by the server; the API surface and the browser specs moved for this task → docs/tasks/TASK-211-closed-quarters-screens.md § Context
+- Candidate decision: only a write is refused (never the preview, an undo, a reorder or a re-add); vitest files about something else open every quarter with one `vi.mock`; browser specs write only into the quarter you're in, a bare year or On deck (approved: the owner's "use all recommendations") → docs/review/decisions.md § D-211
+- The data model lists no 5.34 addition → docs/03-data-model.md § 4.1 By task (approved: the owner's "use all recommendations")
+- The schema rules' plan-helpers paragraph doesn't say a book joins only an open quarter → .claude/rules/schema.md § A to-read book sits at one of four levels (approved: the owner's "use all recommendations")
+- AC-4's text says the reason for `placeInPlan` into 2027-Q2 names *18 Dec*; 2027-Q2 opens 18 Mar (AC-2, the roadmap Check's chip), and the test asserts 18 Mar. Proposed rewrite (spec-reviewer): "`POST /api/plan` moving a book into 2027-Q1 and an add with destination 2027-Q1 each answer 409 with a reason naming 18 Dec, and `placeInPlan` into 2027-Q2 throws `ClosedQuarter` naming 18 Mar; each leaves `reading_plan` unchanged." → not tracked: an AC is the owner's to edit; raised in PR #415 and the final report
 
 ## Plan
 
@@ -103,7 +107,7 @@ Approved 2026-12-05 by the owner ("approve plan with recommendations"; scope: th
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R0 FAIL (81 vitest tests in 12 files planned closed quarters) → adapted | Verify R1 PASS | e2e (the touched specs, local) R1 3 FAIL → 2 fixed, 1 dev-server only (book-detail layout shift; passed in CI) | Spec R1 CHANGES (AC-4's wording: a SPEC GAP, the owner's) | Schema R1 APPROVE (2 minor: a re-add refused, a comment → fixed) | CI R1 FAIL (plan-rail.spec.ts:383, w390-light: a move into next year's Q4) → fixed | Drift R1 update first (behind 1; both changed test/status.test.ts; main changed globals.css) → rebased | Verify R2 PASS | Audit R1 PASS | CI R2 on 3d8918fe
 
 ## Blocked
 
@@ -111,7 +115,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2 (after the round-0 run that found the tests to adapt)
+- Review rounds: 1 (spec, schema); the schema fixes touched no AC, so neither reviewer was re-run
+- First-pass AC FAILs: 0 (AC-4's wording raised as a SPEC GAP)
+- Plan revisions after approval: 1 (the preview is not refused)
