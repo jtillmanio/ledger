@@ -300,7 +300,10 @@ Release, test isolation) and the Hard rules a reviewer checks.
   `reading_settings.plan_opens_weeks` weeks before it starts (`src/lib/plan-open.ts`, derived, never
   stored); `placeInPlan`, and `movePlan` when the book is new to `to`, throw `ClosedQuarter` for any
   later one, and every route that writes the plan answers it with a 409. Undos, reorders and the
-  preview's rolled-back move are never refused, and a book already in a now-closed quarter stays. **Below Someday sits Unlisted** (task 1.21, D-83, D-86):
+  preview's rolled-back move are never refused, and a book already in a now-closed quarter stays.
+  *Done planning* is a `quarter_planned(period)` row (task 5.34, TASK-210, D-212), written only for an
+  open quarter (`markQuarterPlanned`); whether *Plan the next quarter* is due is derived (`reminderQuarter`,
+  read through `planReminder`), never stored. **Below Someday sits Unlisted** (task 1.21, D-83, D-86):
   `book_status.status = 'unlisted'`, a book you have but haven't put on your
   list. It is not a to-read level: `to_read_level` reads only `to_read`, so it has no level and
   is on no plan, status screen, dashboard or year total, and the master list's

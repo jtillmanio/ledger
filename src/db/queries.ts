@@ -6,7 +6,7 @@ import { DEFAULT_WORDS_PER_PAGE } from "@/lib/book-add";
 import { parseSort, type Dir, type Sort } from "@/lib/library-sort";
 import { decisionState, type RailBook } from "@/lib/plan-rail";
 import { DEFAULT_SETTINGS, periodCapacity, type ReadingSettings, type SavedSettings } from "@/lib/settings";
-import { DEFAULT_PLAN_OPENS_WEEKS } from "@/lib/plan-open";
+import { DEFAULT_PLAN_OPENS_WEEKS, quarterAfter, quarterOf, reminderQuarter } from "@/lib/plan-open";
 import { today } from "@/lib/finish-date";
 import { DEFAULT_PARKED_CADENCE, isParkedCadence, reviewDue, type ParkedReviewState } from "@/lib/parked";
 
@@ -1942,6 +1942,22 @@ export async function parkedReview(userId: string, now = new Date()): Promise<Pa
     parked: row.parked,
   };
   return { ...state, due: reviewDue(state, today(now)) };
+}
+
+/**
+ * The quarter *Plan the next quarter* is due for on `day` (the Eastern day, D-67), or null (task 5.34,
+ * TASK-210, D-210): N from your settings row (the column default with none) and the `quarter_planned` rows
+ * of the quarter `day` is in and the next, decided only by `reminderQuarter`. Never cached. TASK-212's
+ * dashboard line and Inbox row read this, as they read `parkedReview`.
+ */
+export async function planReminder(userId: string, day = today()): Promise<string | null> {
+  const current = quarterOf(day);
+  const next = quarterAfter(current);
+  const [row] = await sql<{ weeks: number | null; planned: string[] }[]>`
+    SELECT
+      (SELECT plan_opens_weeks FROM reading_settings WHERE user_id = ${userId}) AS weeks,
+      ARRAY(SELECT period FROM quarter_planned WHERE period IN (${current}, ${next})) AS planned`;
+  return reminderQuarter(day, row.weeks ?? DEFAULT_PLAN_OPENS_WEEKS, new Set(row.planned));
 }
 
 /** One row of the parked review (task 5.15, TASK-111): a Parked book, with what its row and the picker's header say. */

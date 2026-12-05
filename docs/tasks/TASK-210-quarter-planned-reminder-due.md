@@ -1,14 +1,14 @@
 ---
 id: TASK-210
 title: 5.34 Plan one quarter at a time (2 of 4) — Done planning, and when the reminder is due
-status: Ready
+status: In progress
 depends_on: [TASK-209]
 size: M
 model: opus
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 22550240
 ---
 
 # TASK-210 — 5.34 Plan one quarter at a time (2 of 4) — Done planning, and when the reminder is due
@@ -72,9 +72,32 @@ nothing resolves to `--danger`; axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- Candidate decision D-212: *Done planning* is a `quarter_planned` row; the migration records the quarter it lands in; once the next quarter is open only it can be due (approved at plan)
+- TASK-212: read `planReminder(userId, today)` for the dashboard line and Inbox row; *Done planning* POSTs `/api/plan/planned { period }`, its Undo DELETEs it (409 when there is no row) (approved at plan)
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved 2026-12-05 by the owner ("approve plan", "use all recommendations"): the two plan-time questions take the proposals. *Done planning* is a new table, `quarter_planned(period text PRIMARY KEY, CHECK 'YYYY-Qn', planned_at timestamptz NOT NULL DEFAULT now())`, no `user_id` (D-91); the migration records the quarter it lands in (its Eastern day, D-67) as planned, so the first reminder is for the next quarter.
+
+**Steps**
+1. `src/db/schema.ts`: `quarterPlanned`, as `quarterKeep`. `npm run db:generate` writes `drizzle/0042_quarter_planned.sql` + `drizzle/meta/` (snapshot, journal); append by hand one statement inserting `to_char((now() AT TIME ZONE 'America/New_York')::date, 'YYYY"-Q"Q')`. No down file (no column dropped or retyped).
+2. `src/db/export-tables.ts`: `quarter_planned` in `CATALOG_TABLES` beside `quarter_keep`; `test/comics-load.test.ts`'s `BOOK_TABLES` (it pins every books-side table).
+3. `src/lib/plan-open.ts`: `quarterOf(day)`, `quarterAfter(period)` and `reminderQuarter(today, weeks, planned)`, pure: once the next quarter is open it alone can be due (due while unplanned); before that, the quarter you're in is due while unplanned. Never stored (hard rule 2).
+4. `src/db/queries.ts`: `planReminder(userId, today)`: N from `reading_settings` (the default with no row) and the `quarter_planned` rows for those two quarters → the due quarter or null.
+5. `src/db/writes.ts`: `markQuarterPlanned(userId, period)` runs `assertOpen` (TASK-209's one check) in a transaction, then inserts on conflict do nothing (true when it wrote); `undoQuarterPlanned(period)` deletes the row (false when there was none).
+6. `src/app/api/plan/planned/route.ts` (new): POST `{ period }` records it; not a quarter (`2027`, `on_deck`) → 400; a closed quarter → 400 with `ClosedQuarter.answer()` (AC-3 says 400; D-211's 409 is for plan writes). DELETE `{ period }` is the Undo; 409 when there was no row.
+7. Docs: `docs/02-architecture.md` § 5 (the route), `docs/03-data-model.md` § 4 (the table), `.claude/rules/schema.md` (one sentence beside the open-quarter rule).
+
+**Files**: `src/db/schema.ts`, `drizzle/0042_quarter_planned.sql`, `drizzle/meta/*` (generated), `src/db/export-tables.ts`, `src/lib/plan-open.ts` (not in the likely list: the pure due rule), `src/db/queries.ts`, `src/db/writes.ts`, `src/app/api/plan/planned/route.ts`, `test/plan-reminder.test.ts`, `test/comics-load.test.ts` (not in the list: pins the tables), `docs/02-architecture.md`, `docs/03-data-model.md`, `.claude/rules/schema.md` (not in the list).
+
+**Test strategy** (`test/plan-reminder.test.ts` unless named)
+- AC-1 (this part): *the reminder is due on 2026-12-18 for 2027-Q1, Done planning settles it, its Undo brings it back* — through the route with today mocked.
+- AC-2: `planReminder` at 2026-12-17, 2026-12-18, 2027-01-05, 2027-03-17 and 2027-03-18; plus `reminderQuarter` unit cases (N = 0, both unplanned).
+- AC-3: POST twice → one row; DELETE → none, a second DELETE 409; `2027`, `on_deck`, a closed `2027-Q2` → 400 and no row.
+- AC-4: in a rolled-back transaction, drop the table and run all of 0042: exactly one row, the current Eastern quarter. Committed, that row makes `planReminder` on the quarter's first day null; with no row it answers that quarter.
+- AC-5: `test/export-tables.test.ts`; `information_schema.columns` shows no `user_id` on `quarter_planned`.
+
+**Risks**: a Release on or after 18 Dec makes 2027-Q1's reminder due at once — the reminder doing its job. Size: 9 hand-written files plus generated meta; schema without UI and already a split, kept whole.
 
 ## Review log
 

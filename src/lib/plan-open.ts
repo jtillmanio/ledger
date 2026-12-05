@@ -40,6 +40,31 @@ export function isQuarterOpen(period: string, today: string, weeks: number): boo
   return !QUARTER.test(period) || quarterOpensOn(period, weeks) <= today;
 }
 
+/** The quarter a day (`YYYY-MM-DD`, the Eastern day) is in: `2026-12-18` is in `2026-Q4`. */
+export function quarterOf(day: string): string {
+  return `${day.slice(0, 4)}-Q${Math.ceil(Number(day.slice(5, 7)) / 3)}`;
+}
+
+/** The quarter after `period`: `2027-Q1` after `2026-Q4`. */
+export function quarterAfter(period: string): string {
+  const year = Number(period.slice(0, 4));
+  const q = Number(period.slice(-1));
+  return q === 4 ? `${year + 1}-Q1` : `${year}-Q${q + 1}`;
+}
+
+/**
+ * The quarter *Plan the next quarter* is due for on `today` (task 5.34, TASK-210, D-210, D-212), or null.
+ * Once the next quarter is open (N weeks before it starts) it alone can be due, while `planned` (the
+ * `quarter_planned` rows) lacks it; before that, the quarter you're in is due while unplanned, so a quarter
+ * that starts unplanned stays due. Derived, never stored (hard rule 2), as 5.15's `reviewDue` is.
+ */
+export function reminderQuarter(today: string, weeks: number, planned: ReadonlySet<string>): string | null {
+  const current = quarterOf(today);
+  const next = quarterAfter(current);
+  const due = isQuarterOpen(next, today, weeks) ? next : current;
+  return planned.has(due) ? null : due;
+}
+
 /** The day a quarter opens as the chip says it (TASK-211's *Opens 18 Mar*): `18 Mar`, `1 Jan`. */
 export function opensLabel(day: string): string {
   const [, m, d] = day.split("-").map(Number);

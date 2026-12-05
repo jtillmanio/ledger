@@ -2,7 +2,7 @@ import { and, between, desc, eq, gt, gte, inArray, isNotNull, isNull, like, ne, 
 import {
   db, authors, books, bookSeries, bookStatus, calibreDecisions, inbox, issueProgress, issues, listenQueue, readEvents, readingPlan,
   readingSettings, runIssues,
-  ownedCopies, planAcceptance, quarterKeep, releases, runQueue, runs, shelfBooks, seriesFollows, authorFollows, universeFollows, shelfFollows, subseriesFollows,
+  ownedCopies, planAcceptance, quarterKeep, quarterPlanned, releases, runQueue, runs, shelfBooks, seriesFollows, authorFollows, universeFollows, shelfFollows, subseriesFollows,
   shelves, sql as pg, volumeRules,
 } from "./index";
 import { DEFAULT_WORDS_PER_PAGE } from "@/lib/book-add";
@@ -2178,6 +2178,26 @@ export async function keepQuarter(period: string): Promise<void> {
 export async function undoKeepQuarter(period: string): Promise<boolean> {
   return (await db.delete(quarterKeep).where(eq(quarterKeep.period, period))
     .returning({ period: quarterKeep.period })).length > 0;
+}
+
+/**
+ * *Done planning* on a quarter (task 5.34, TASK-210, D-210): its `quarter_planned` row, so *Plan the next
+ * quarter* is no longer due for it (`planReminder`); an empty plan is allowed. True when it wrote the row,
+ * false when the quarter was already recorded (a second press changes nothing). Throws `ClosedQuarter`,
+ * writing nothing, for a quarter not open yet, through the plan writes' one check (`assertOpen`).
+ */
+export async function markQuarterPlanned(userId: string, period: Period): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    await assertOpen(tx, userId, period);
+    return (await tx.insert(quarterPlanned).values({ period }).onConflictDoNothing()
+      .returning({ period: quarterPlanned.period })).length > 0;
+  });
+}
+
+/** *Done planning*'s Undo (task 5.34): the quarter's row goes, and the reminder is due again. False when there was none. */
+export async function undoQuarterPlanned(period: Period): Promise<boolean> {
+  return (await db.delete(quarterPlanned).where(eq(quarterPlanned.period, period))
+    .returning({ period: quarterPlanned.period })).length > 0;
 }
 
 /** The quarter after `period`: `2027-Q1` after `2026-Q4`. */

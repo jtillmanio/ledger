@@ -537,6 +537,17 @@ export const quarterKeep = pgTable("quarter_keep", {
   isQuarter: check("quarter_keep_period_check", sql`${t.period} ~ '^[0-9]{4}-Q[1-4]$'`),
 }));
 
+// *Done planning* (task 5.34, TASK-210, D-210): a quarter whose plan the owner has made, one row each,
+// written by the plan sheet's button and deleted by its Undo. The owner's intent, so stored (hard rule 2);
+// whether *Plan the next quarter* is due is derived from today, the setting and these rows
+// (`planReminder`), never stored. No user_id (D-91). Migration 0042 records the quarter it lands in.
+export const quarterPlanned = pgTable("quarter_planned", {
+  period: text("period").primaryKey(),
+  plannedAt: timestamp("planned_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  isQuarter: check("quarter_planned_period_check", sql`${t.period} ~ '^[0-9]{4}-Q[1-4]$'`),
+}));
+
 // The comics Up next queue (task 1.10, data model 2.16): one ordered list per
 // user, no dates. The order is authored, so it is stored, contiguous from 1;
 // a queued run's state is derived (run_queue_state) and never written here.
