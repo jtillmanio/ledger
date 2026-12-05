@@ -380,16 +380,17 @@ test.describe("at 360px", PHONE, () => {
     expect(page.url()).toBe(url);
   });
 
-  test("moving a block to another quarter puts focus on the block where it now stands (AC-5)", async ({ page }) => {
+  // Into the year's lane: since task 5.34 (D-210) next year's quarters take no book until two weeks before each starts.
+  test("moving a block out of its quarter puts focus on the block where it now stands (AC-5)", async ({ page }) => {
     const a2 = block(page, "a2");
     await hydrated(a2);
     await a2.click();
     const sheet = page.getByRole("dialog", { name: "Alpha Two" });
     await sheet.getByRole("button", { name: new RegExp(`^${Y}`) }).click();
-    await sheet.getByRole("group", { name: `Quarter of ${Y}` }).getByRole("button", { name: /^Q4/ }).click();
-    await sheet.getByRole("button", { name: `Move to Q4 ${Y}` }).click();
+    await sheet.getByRole("group", { name: `Quarter of ${Y}` }).getByRole("button", { name: /^No quarter yet/ }).click();
+    await sheet.getByRole("button", { name: `Move to ${Y}`, exact: true }).click();
     await expect(sheet).toBeHidden();
-    await expect(page.locator(`.qcol[data-period="${q(4)}"]`).locator(`button.qb[data-book="${id("a2")}"]`)).toBeFocused();
+    await expect(page.locator(`.qcol[data-period="${Y}"]`).locator(`button.qb[data-book="${id("a2")}"]`)).toBeFocused();
   });
 
   test("a stack opens a list sheet naming each of its books with its words; choosing one opens its picker; Back returns to the list (AC-3)", async ({ page }) => {

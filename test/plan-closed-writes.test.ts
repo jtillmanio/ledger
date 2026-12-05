@@ -1,8 +1,8 @@
 // Task 5.34, part 1 of 4 (TASK-209, D-210) against the TEST database: nothing joins a closed quarter.
 // Every plan write that puts a book in a quarter goes through one check (`placeInPlan`, and `movePlan`
-// when the book joins `to`), so 2.3's move and preview, 1.4c's add, 2.7's moves and *Even out* are
-// refused with the day the quarter opens and write nothing; a bare year, On deck and an open quarter
-// still take the book. An undo is no new placement and still puts a book back; a reorder inside a
+// when the book joins `to`), so 2.3's move, 1.4c's add, 2.7's moves and *Even out* are refused with
+// the day the quarter opens and write nothing (the picker's preview writes nothing, so it isn't); a
+// bare year, On deck and an open quarter still take the book. An undo is no new placement and still puts a book back; a reorder inside a
 // closed quarter moves nothing in. Books already in a quarter that is now closed stay where they are.
 // N is `reading_settings.plan_opens_weeks` (default 2). The pure rule is test/plan-open.test.ts.
 import { readdirSync, readFileSync } from "node:fs";
@@ -188,6 +188,13 @@ describe("books already in a quarter that is now closed (AC-5)", () => {
     const res = await planRoute.PATCH(req("PATCH", { bookId: "d", period: "2027-Q2", to: 1 }));
     expect(res.status).toBe(200);
     expect(await planRows()).toEqual(["2026-Q4:a@1", "2027-Q2:d@1", "2027-Q2:e@2"]);
+  });
+
+  it("a book already there doesn't join it: placing it again is the quiet false it was, not a refusal", async () => {
+    expect(await w.placeInPlan(USER, "d", "2027-Q2")).toBe(false);
+    const pasted = await answer(await bulk.POST(req("POST", { items: [{ use: "d" }], destination: { kind: "period", period: "2027-Q2" } })));
+    expect(pasted.status).toBe(200);
+    expect(await planRows()).toEqual(["2027-Q2:d@1", "2027-Q2:e@2"]);
   });
 
   it("the migration adds the setting and writes no reading_plan row", () => {

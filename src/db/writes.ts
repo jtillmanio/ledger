@@ -1757,7 +1757,7 @@ export class ClosedQuarter extends Error {
  * The one check a book joining a quarter goes through (task 5.34): `placeInPlan`, and `movePlan` when the
  * book joins `to`, so 2.3's move, 1.4c's add, 2.7's moves and *Even out*, 2.8's and 2.10's all keep to it.
  * N is `reading_settings.plan_opens_weeks` (the default with no row), today the Eastern day (D-67). A bare
- * year, On deck and a quarter open whatever N is (the one you're in, or one over) read no settings. An undo
+ * year, On deck and a quarter open whatever N is (the one you're in, or one already over) read no settings. An undo
  * (`restoreToPlan`, `undoEvenOut`) is no new placement and never comes here.
  */
 async function assertOpen(tx: Tx, userId: string, period: Period) {
@@ -1792,7 +1792,10 @@ export async function placeInPlan(userId: string, bookId: string, period: Period
 /** `placeInPlan`, with the open-quarter check (`check`) or without it, for the preview's rolled-back move (task 5.34). */
 async function insertPlan(userId: string, bookId: string, period: Period, outer: Tx | undefined, reread: boolean, check: boolean) {
   return inPlan(userId, outer, async (tx) => {
-    if (check) await assertOpen(tx, userId, period);
+    // A book already there doesn't join it: a re-add of one planned in a now-closed quarter is the quiet false it was.
+    if (check && !(await tx.select({ bookId: readingPlan.bookId }).from(readingPlan).where(planRow(userId, bookId, period))).length) {
+      await assertOpen(tx, userId, period);
+    }
     return (await tx.insert(readingPlan)
       .values({ userId, bookId, period, ordinal: nextOrdinal(userId, period), reread })
       .onConflictDoNothing({ target: [readingPlan.userId, readingPlan.bookId, readingPlan.period] })
