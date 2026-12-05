@@ -1,7 +1,7 @@
 ---
 id: TASK-209
 title: 5.34 Plan one quarter at a time (1 of 4) — which quarters are open, the setting, and the refusal
-status: Review
+status: Done
 depends_on: []
 size: M
 model: opus
@@ -107,7 +107,7 @@ Approved 2026-12-05 by the owner ("approve plan with recommendations"; scope: th
 
 ## Review log
 
-Verify R0 FAIL (81 vitest tests in 12 files planned closed quarters) → adapted | Verify R1 PASS | e2e (the touched specs, local) R1 3 FAIL → 2 fixed, 1 dev-server only (book-detail layout shift; passed in CI) | Spec R1 CHANGES (AC-4's wording: a SPEC GAP, the owner's) | Schema R1 APPROVE (2 minor: a re-add refused, a comment → fixed) | CI R1 FAIL (plan-rail.spec.ts:383, w390-light: a move into next year's Q4) → fixed | Drift R1 update first (behind 1; both changed test/status.test.ts; main changed globals.css) → rebased | Verify R2 PASS | Audit R1 PASS | CI R2 on 3d8918fe
+Verify R0 FAIL (81 vitest tests in 12 files planned closed quarters) → adapted | Verify R1 PASS | e2e (the touched specs, local) R1 3 FAIL → 2 fixed, 1 dev-server only (book-detail layout shift; passed in CI) | Spec R1 CHANGES (AC-4's wording: a SPEC GAP, the owner's) | Schema R1 APPROVE (2 minor: a re-add refused, a comment → fixed) | CI R1 FAIL (plan-rail.spec.ts:383, w390-light: a move into next year's Q4) → fixed | Drift R1 update first (behind 1; both changed test/status.test.ts; main changed globals.css) → rebased | Verify R2 PASS | Audit R1 PASS | CI R2 PASS (3d8918fe, every project) | Close-out CI PASS (efe4bf92, docs only: the browser suite leaned on R2) | Drift R2 merge as-is
 
 ## Blocked
 
