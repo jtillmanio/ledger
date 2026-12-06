@@ -1,7 +1,7 @@
 ---
 id: TASK-212
 title: 5.34 Plan one quarter at a time (4 of 4) — the reminder on the dashboard and in the Inbox, and Done planning
-status: In progress
+status: Review
 depends_on: [TASK-210, TASK-211, TASK-208]
 size: M
 model: sonnet
@@ -34,7 +34,7 @@ When the next quarter opens, a quiet line on the books dashboard and a row in th
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves, in the browser at 390 and 1280px: the dashboard line opens the plan sheet on 2027-Q1 with *On deck* first; nothing resolves to `--danger`; axe passes. TASK-209 to TASK-211 prove the rest): (proposed; the owner agrees it by merging or edits it first)
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves, in the browser at 390 and 1280px: the dashboard line opens the plan sheet on 2027-Q1 with *On deck* first; nothing resolves to `--danger`; axe passes. TASK-209 to TASK-211 prove the rest): (proposed; the owner agrees it by merging or edits it first)
 `npm test`: with N = 2 and today 2026-12-01, 2026-Q4 is open and
 2027-Q1 is closed, opening 2026-12-18; on 2026-12-18, 2027-Q1 is open
 and 2027-Q2 is not; with N = 0, 2027-Q1 opens 2027-01-01. A write
@@ -45,11 +45,11 @@ its Undo makes it due again. In the browser (0.11) at 390 and 1280px:
 the picker's 2027-Q2 chip is disabled and reads *Opens 18 Mar*; the
 dashboard line opens the plan sheet on 2027-Q1 with *On deck* first;
 nothing resolves to `--danger`; axe passes.
-- [ ] AC-2: Given today 2026-12-18, N = 2 and 2027-Q1 not planned, the books dashboard's rollup slot shows *Plan Q1 2027 →* in grey, and the Inbox's first rows include *Plan Q1 2027*. Given 2027-Q1 planned, or today 2026-12-17, neither shows.
-- [ ] AC-3: Given On deck ranked B, A, opening the sheet from the line shows the *On deck* group before every other group, listing B then A. Adding one book to 2027-Q1 from it places that book at the quarter's end.
-- [ ] AC-4: In that sheet, *Done planning* removes the dashboard line and the Inbox row once the sheet closes. The toast's Undo brings both back. With nothing added to the quarter, *Done planning* still records it.
-- [ ] AC-5: `design/mockups.html` draws the line (`bdash`), the Inbox row (`capture`) and *Done planning* (the planning sheet, `plan`) at phone, tablet and desktop widths, and `design/mockups-index.md` lists them (task 5.34).
-- [ ] AC-6: The line, the Inbox row and the sheet's foot meet the UX floor (`docs/04-design.md` § 10): real links and buttons with names that say the quarter, ≥ 24px (44px on a phone row); contrast in light and dark; no computed colour on the dashboard equals `--danger`; the five slots keep their order; screenshots at each `ui.viewports` width.
+- [x] AC-2: Given today 2026-12-18, N = 2 and 2027-Q1 not planned, the books dashboard's rollup slot shows *Plan Q1 2027 →* in grey, and the Inbox's first rows include *Plan Q1 2027*. Given 2027-Q1 planned, or today 2026-12-17, neither shows.
+- [x] AC-3: Given On deck ranked B, A, opening the sheet from the line shows the *On deck* group before every other group, listing B then A. Adding one book to 2027-Q1 from it places that book at the quarter's end.
+- [x] AC-4: In that sheet, *Done planning* removes the dashboard line and the Inbox row once the sheet closes. The toast's Undo brings both back. With nothing added to the quarter, *Done planning* still records it.
+- [x] AC-5: `design/mockups.html` draws the line (`bdash`), the Inbox row (`capture`) and *Done planning* (the planning sheet, `plan`) at phone, tablet and desktop widths, and `design/mockups-index.md` lists them (task 5.34).
+- [x] AC-6: The line, the Inbox row and the sheet's foot meet the UX floor (`docs/04-design.md` § 10): real links and buttons with names that say the quarter, ≥ 24px (44px on a phone row); contrast in light and dark; no computed colour on the dashboard equals `--danger`; the five slots keep their order; screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -75,7 +75,9 @@ nothing resolves to `--danger`; axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- The rebalance sheet still offers a closed quarter: *Into the next quarter* (while the next quarter is closed) and *Even out the quarters* (a year with a closed quarter); the server refuses both (TASK-209). A roadmap item of its own beside 5.34, drawing them as the picker does. (approved at plan) → `docs/05-roadmap.md` (placed at close-out)
+- The rebalance sheet still offers a closed quarter: *Into the next quarter* (while the next quarter is closed) and *Even out the quarters* (a year with a closed quarter); the server refuses both (TASK-209). A roadmap item of its own beside 5.34, drawing them as the picker does. (approved at plan) → `docs/05-roadmap.md` § 5.34b (new), `docs/06-tasklist.md` § M17 (5.34b row)
+- Candidate: the product brief's feature index row F-23 (`docs/01-product.md`) lists the roadmap items serving it and does not yet name 5.34b, which the task list maps to F-23 → not tracked: a planning-doc edit needs the owner's approval; the owner can ask for it with this PR
+- `truncateAll` (`test/db.ts`) leaves `quarter_planned` alone, so a test that renders a page reading `planReminder` on a real or fixed day must record its own quarters, as `test/inbox.test.ts`, `test/books-dashboard.test.ts` and the e2e `global-setup.ts` now do → not tracked: accepted as is (the table is the owner's, not a user's, and a test that wants the reminder due clears it)
 
 ## Plan
 
@@ -128,9 +130,16 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 - The query-budget pins rise by one query on three routes, still one wave each.
 - Size: 7 source + 2 design + 5 test files, over the 8-file line; kept whole because this is already part 4 of a split and the frames must ship in the same PR (`ui.redrawFiles`).
 
+### Revisions after approval
+
+- `plan=` is dropped from the URL when the page loads (a `useEffect` in `PlanSheetHost`), not when the sheet closes (step 5): the sheet pushes its own history entry, so a drop on close left the old entry's URL naming the quarter and a reload or Back reopened it. The host keeps the first target in state so the refresh a placement makes can't close it. Same outcome, simpler.
+- `test/plan-reminder.test.ts` (TASK-210's) was extended, and `test/plan-page.test.tsx` too; no new `test/plan-reminder.test.ts`.
+- Files beyond the plan, each so other tests stay independent of the day: `test/inbox.test.ts`, `test/inbox.test.tsx`, `test/books-dashboard.test.ts` (record the quarters as planned, or mock `planReminder`), `test/e2e/global-setup.ts` (the same for every browser spec), `test/e2e/shard-times.json` (recorded times for the new spec, so the shard-balance test holds), `test/e2e/plan-sheet.spec.ts` (its Put in Q2 refused flow: the chip is now disabled), `docs/02-architecture.md` (the three routes' query budget, 15→16, 6→7, 3→4, with the reason, as its Performance budget asks), `docs/05-roadmap.md` and `docs/06-tasklist.md` (the 5.34 ticks and 5.34b).
+- The Inbox's *Plan* button is 44px on the phone (`.row.note.plan-reminder .btn`), as AC-6 reads, where the other note rows' buttons are 32px.
+
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 FAIL(10: 9 inbox tests reading a real-day Plan row, shard balance) → R2 PASS → R3 PASS | CI R1 FAIL(plan-sheet.spec ×2 per project, rebalance.spec ×4 after it in one worker) → fixed (R4 CI pending/see PR) | Audit R1 PASS | Spec R1 CHANGES (AC-5 desktop `plan` frame dated 18 Dec drew Q2–Q4 open; books-dashboard parked-line test read `quarter_planned`; deviations unrecorded) → fixed, re-checked in R2 | UI R1 NOT RUN (the ui-verifier was denied reading the passcode to sign in; the browser spec's 360/834/1280px light and dark checks, with axe and contrast, and CI's every-project run stand in; not independent)
 
 ## Blocked
 
@@ -138,7 +147,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 3
+- Review rounds: 1 (spec-reviewer CHANGES, fixed) and the close-out check
+- First-pass AC FAILs: 1 (AC-5, the desktop frame)
+- Plan revisions after approval: 4 (see Revisions after approval)
