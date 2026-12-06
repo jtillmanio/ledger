@@ -980,7 +980,7 @@ test.describe("Open the next quarter (TASK-211)", () => {
       expect(box.width).toBeGreaterThanOrEqual(24);
     }
     expect((await opensRow(page).boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    // Nothing in the row resolves to --danger, at the default or at a bound with its reason showing.
+    // Nothing in the row resolves to --danger at the default (at the bound, with its reason showing, is the next test).
     const danger = await tokenColour(page, "--danger");
     const painted = () => opensRow(page).evaluate((row) => [row, ...row.querySelectorAll("*")].flatMap((el) => {
       const s = getComputedStyle(el);

@@ -1,7 +1,7 @@
 ---
 id: TASK-211
 title: 5.34 Plan one quarter at a time (3 of 4) — closed quarters on the picker, the plan page and the rail, and the Settings row
-status: In progress
+status: Review
 depends_on: [TASK-209]
 size: M
 model: sonnet
@@ -32,7 +32,7 @@ Wherever you choose a quarter, a closed one is shown as closed with the day it o
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves, in the browser at 390 and 1280px: the picker's 2027-Q2 chip is disabled and reads *Opens 18 Mar*, and axe passes on the picker, the plan page and Settings. TASK-209 and TASK-210 prove the `npm test` half; TASK-212 the dashboard line): (proposed; the owner agrees it by merging or edits it first)
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves, in the browser at 390 and 1280px: the picker's 2027-Q2 chip is disabled and reads *Opens 18 Mar*, and axe passes on the picker, the plan page and Settings. TASK-209 and TASK-210 prove the `npm test` half; TASK-212 the dashboard line): (proposed; the owner agrees it by merging or edits it first)
 `npm test`: with N = 2 and today 2026-12-01, 2026-Q4 is open and
 2027-Q1 is closed, opening 2026-12-18; on 2026-12-18, 2027-Q1 is open
 and 2027-Q2 is not; with N = 0, 2027-Q1 opens 2027-01-01. A write
@@ -43,11 +43,11 @@ its Undo makes it due again. In the browser (0.11) at 390 and 1280px:
 the picker's 2027-Q2 chip is disabled and reads *Opens 18 Mar*; the
 dashboard line opens the plan sheet on 2027-Q1 with *On deck* first;
 nothing resolves to `--danger`; axe passes.
-- [ ] AC-2: Given N = 2 and today 2026-12-18, the picker for a To read book shows 2026's Q4 and 2027's Q1 enabled. 2027's Q2–Q4 are `aria-disabled`, reading *Opens 18 Mar*, *Opens 17 Jun* and *Opens 17 Sep*, each from the rule. *No quarter yet*, *On deck* and *Someday* are enabled. Pressing a disabled chip writes nothing and leaves focus on it.
-- [ ] AC-3: On `/books/plan?year=2027` with today 2026-12-18, an empty 2027-Q3 is a summary row reading *Opens 17 Jun*, with no *Plan this quarter…* and no *Suggest*. On the desktop rail, dropping a block on it writes nothing and the block returns. A 2027-Q2 that already holds a book lists that book, with no *Plan this quarter…*.
-- [ ] AC-4: Settings shows *Open the next quarter* reading 2 weeks. Setting it to 0 and reloading keeps 0, and the toast's Undo puts back 2. With 0 and today 2026-12-18, the picker's 2027-Q1 chip is disabled and reads *Opens 1 Jan*.
-- [ ] AC-5: `design/mockups.html` draws the closed chip (`moveplan`), the closed summary row (`plan`) and the Settings row (`settings`) at phone, tablet and desktop widths, and `design/mockups-index.md` lists them (task 5.34).
-- [ ] AC-6: The picker, the plan page and the Settings row meet the UX floor (`docs/04-design.md` § 10): a disabled chip keeps its reason as visible text tied by `aria-describedby`; every control is real and named, ≥ 24px (44px on a phone row); contrast holds in light and dark; nothing resolves to `--danger`; screenshots at each `ui.viewports` width.
+- [x] AC-2: Given N = 2 and today 2026-12-18, the picker for a To read book shows 2026's Q4 and 2027's Q1 enabled. 2027's Q2–Q4 are `aria-disabled`, reading *Opens 18 Mar*, *Opens 17 Jun* and *Opens 17 Sep*, each from the rule. *No quarter yet*, *On deck* and *Someday* are enabled. Pressing a disabled chip writes nothing and leaves focus on it.
+- [x] AC-3: On `/books/plan?year=2027` with today 2026-12-18, an empty 2027-Q3 is a summary row reading *Opens 17 Jun*, with no *Plan this quarter…* and no *Suggest*. On the desktop rail, dropping a block on it writes nothing and the block returns. A 2027-Q2 that already holds a book lists that book, with no *Plan this quarter…*.
+- [x] AC-4: Settings shows *Open the next quarter* reading 2 weeks. Setting it to 0 and reloading keeps 0, and the toast's Undo puts back 2. With 0 and today 2026-12-18, the picker's 2027-Q1 chip is disabled and reads *Opens 1 Jan*.
+- [x] AC-5: `design/mockups.html` draws the closed chip (`moveplan`), the closed summary row (`plan`) and the Settings row (`settings`) at phone, tablet and desktop widths, and `design/mockups-index.md` lists them (task 5.34).
+- [x] AC-6: The picker, the plan page and the Settings row meet the UX floor (`docs/04-design.md` § 10): a disabled chip keeps its reason as visible text tied by `aria-describedby`; every control is real and named, ≥ 24px (44px on a phone row); contrast holds in light and dark; nothing resolves to `--danger`; screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -73,7 +73,9 @@ nothing resolves to `--danger`; axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- The plan sheet's *Put in Q…* and *Move here* on a closed quarter's sheet, and the rebalance sheet's *Into the next quarter* (while the next quarter is closed) and *Even out the quarters* (a year with a closed quarter), still offer a closed quarter; the server refuses them (TASK-209). Open question for TASK-212's plan, which draws the plan sheet's *Done planning* (approved at plan) → docs/tasks/TASK-212-quarter-planned-reminder-screens.md § Context
+- The planning sheet's quarter chips on a year's sheet (*Put in Q2* on next year), and the rebalance sheet's *Into the next quarter* (while the next quarter is closed) and *Even out the quarters* (a year with a closed quarter), still offer a closed quarter; the server refuses them (TASK-209). (*Move here* on a closed quarter's own sheet can no longer be reached: a closed quarter offers no *Plan this quarter…*.) Open question for TASK-212's plan, which changes the planning sheet (approved at plan) → docs/tasks/TASK-212-plan-reminder-screens.md § Context
+- The drag readout's figure for a quarter that takes the drop (*Q3 +118k → 533k / 760k*) is now proved by `test/plan-rail.test.ts` alone: `plan-rail-drag.spec.ts`'s quarter drop moved to the lane, as next year's quarters are closed on most days → not tracked: the readout is a pure function the unit test pins, and the spec still drops on the lane and on a closed quarter
+- Reviewed and kept: the plan page's next-year *opens on Q1* check now holds only with the rule off (`test/plan-page.test.tsx`), since next year's Q1 is a closed, empty row on most days → not tracked: accepted as is (TASK-211 AC-3 draws it closed)
 
 ## Plan
 
@@ -120,13 +122,19 @@ Approved 2026-12-05 (the owner pre-approved the plan and its recommendations at 
 
 _Filled by /implement-task. One line per round._
 
+- Verify R1 NOT RUN (the local test cluster was down) → R2 FAIL (capacity.test.ts: the chips' route now adds `opensOn`) → fixed | Touched specs R1 FAIL (5: a closed over-capacity rail column lost its amber badge; four tests clicked an `aria-disabled` control without `force`) → fixed → R2 FAIL (1: the primary's click, same cause) → R3 PASS | Verify R3 PASS
+- Push 1 (ed74e303), PR #417 | Schema R1 APPROVE (2 MINOR; the plan page now passes its day) | Spec R1 CHANGES (lost coverage of Place them's open quarter; no `--danger` check on the Settings row) | CI R1 FAIL (plan-rail.spec.ts:578 at w1280-light: Q2's foot now says when it opens; mockup-tablet.spec.ts:382: the settings mockup gained a fourth stepper) → fixed
+- Verify R4 PASS | Push 2 (f3c9fd98) | Spec R2 APPROVE | CI R2 PASS (every shard) | Audit R1 PASS (every automated AC fails on the pre-task code) | UI R1 NOT RUN (dev database lacked migration 0041; `npm run db:migrate` applied it, under the owner's approval of every command for this task) → R2 PASS (AC-2, AC-3, AC-4, AC-6 at 360–1280, light and dark; 0 console errors; data left as found)
+- Close-out: Follow-ups check APPROVE | Drift R1 update first (behind 1: TASK-210, PR #416, migration 0042; conflicts in `src/lib/plan-open.ts` and TASK-212's Context, each side adding beside the other) → rebased, both kept | Verify R5 PASS (rebased head: 156 files, 3153 tests)
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 4 (plus 3 rounds of the touched browser specs)
+- Review rounds: 2 (spec 2, schema 1, audit 1, UI 1 after the dev migration)
+- First-pass AC FAILs: 0 (the spec review's round-1 findings were test coverage: Place them's open quarter, the Settings row's `--danger` check)
+- Plan revisions after approval: 1 (the loading skeleton, `refusal()`, the happy-dom setting test, the 1024px rail foot, and the browser specs the closed screens change)
+- CI fix rounds: 1 of 4
