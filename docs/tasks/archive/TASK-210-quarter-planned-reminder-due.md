@@ -1,7 +1,7 @@
 ---
 id: TASK-210
 title: 5.34 Plan one quarter at a time (2 of 4) — Done planning, and when the reminder is due
-status: Review
+status: Done
 depends_on: [TASK-209]
 size: M
 model: opus
@@ -106,6 +106,7 @@ Approved 2026-12-05 by the owner ("approve plan", "use all recommendations"): th
 - Spec R1 APPROVE (all ACs PASS; 400 over D-211's 409 judged right) | Schema R1 APPROVE (MINOR: `quarterAfter` repeats `nextQuarter`) → fixed in 16d0f361 (both reviewers noted it; not re-run: a two-line delegation, its callers' tests pass)
 - Audit R1 PASS (AC-1 to AC-5 PROVEN; the new file fails to load against base, export-tables discriminating with the schema alone)
 - Verify R2 PASS (152 files, 3126 tests; head with the dedupe and the close-out) | Close-out check APPROVE (3 follow-ups: 2 placed, 1 done in this PR)
+- Drift R1 merge as-is (0 behind) | CI R2 PASS (194901dc: tests, scope, e2e full 1–10/10, e2e-budget, Vercel) | Drift R2 merge as-is | Lighthouse skipped (`LIGHTHOUSE_MODE` not set)
 
 ## Blocked
 
