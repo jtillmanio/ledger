@@ -1,14 +1,14 @@
 ---
 id: TASK-212
 title: 5.34 Plan one quarter at a time (4 of 4) — the reminder on the dashboard and in the Inbox, and Done planning
-status: Ready
+status: In progress
 depends_on: [TASK-210, TASK-211, TASK-208]
 size: M
 model: sonnet
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 19fc77e6
 ---
 
 # TASK-212 — 5.34 Plan one quarter at a time (4 of 4) — the reminder on the dashboard and in the Inbox, and Done planning
@@ -75,9 +75,58 @@ nothing resolves to `--danger`; axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- The rebalance sheet still offers a closed quarter: *Into the next quarter* (while the next quarter is closed) and *Even out the quarters* (a year with a closed quarter); the server refuses both (TASK-209). A roadmap item of its own beside 5.34, drawing them as the picker does. (approved at plan) → `docs/05-roadmap.md` (placed at close-out)
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+*Approved by the owner 2026-12-06 ("approve"; every recommendation taken).*
+
+### Decisions
+
+1. **Where the line and the row go.** Both are real links to `/books/plan?year=<due year>&plan=<due quarter>`. The plan page opens the sheet on that quarter on load, only when the quarter is open; closing it drops `plan=` from the URL (`router.replace`) and puts focus on that quarter's *Plan this quarter…* button (else the page heading). The dashboard gets no sheet host: it would need next year's figures it doesn't read.
+2. **On deck first** whenever the sheet's target is the due quarter (`planReminder`), which is also when *Done planning* shows. Other targets keep 2.10b's group order.
+3. **Order.** Inbox: *Plan Q1 2027* above *Parked review*. Dashboard rollup: *Coming out* → *Plan Q1 2027 →* → *Review 3 parked →* → the progress link.
+4. ***Done planning*** is a primary button (`btn`) in the sheet's foot beside *Done* (`btn sec`). It sends `POST /api/plan/planned { period }`, closes the sheet, and raises the toast *Q1 2027 planned* with Undo (`DELETE`). An empty plan is allowed. A refused POST shows the server's line in the sheet and keeps it open.
+5. **TASK-211's question.** In this sheet, a year's closed quarter chips are drawn as the picker draws them (`aria-disabled`, *Opens 18 Mar*, from the `opensOn` the plan page already works out with `closedUntil`, passed on `PlanFigures`). The rebalance sheet goes to a roadmap item (Follow-ups).
+
+**Copy.** Dashboard line: *Plan Q1 2027 →*, grey, `.plan-line`. Inbox row: title *Plan Q1 2027*, line `books` badge + *starts 1 Jan* (or *started 1 Jan* once the quarter is under way and still unplanned), button **Plan** with `aria-label="Plan Q1 2027"`.
+
+### Steps
+
+1. `src/lib/inbox.ts`: `planReminderLine(period, day)` → *starts 1 Jan* / *started 1 Jan*.
+2. `src/components/PlanReminderLine.tsx` (new, as `ParkedReviewLine.tsx`): the grey link, null when nothing is due. `src/app/books/page.tsx` reads `planReminder(userId, day)` in its one wave and draws the line between *Coming out* and the parked review.
+3. `src/app/inbox/page.tsx`: reads `planReminder`; the row heads the list above *Parked review*, counted in the heading. The dashboards' inbox chip still counts notes only.
+4. `src/app/books/plan/page.tsx`: reads `planReminder` in its wave and `?plan=`; passes `PlanSheetHost` `initial` (the `plan` param when it is an open quarter of the shown year) and `due`, and the quarters' `opensOn` on `figures`.
+5. `src/components/PlanSheet.tsx`: `PlanSheetHost` opens on `initial` (opener: that quarter's `[data-plan-target]` button, else the `h1`) and drops `plan=` on close; `PlanBody` puts *On deck* first when `target === due`, draws *Done planning* in the foot when `target === due`, with the Undo toast and `router.refresh()`; `Row`'s year chips draw a closed quarter as the picker does.
+6. `src/app/globals.css`: `.plan-line` joins the rollup slot's grey lines (the `:is(.coming-out,.parked-line,.progress-link)` rule), and the closed chip's style if the picker's class can't be reused.
+7. `design/mockups.html` and `design/mockups-index.md`: the line (`bdash`), the Inbox row (`capture`) and *Done planning* in the planning sheet (`plan`) at phone, 834px and desktop, with notes entries (task 5.34, TASK-212).
+
+### Files
+
+- `src/lib/inbox.ts`, `src/components/PlanReminderLine.tsx` (new), `src/app/books/page.tsx`, `src/app/inbox/page.tsx`, `src/components/PlanSheet.tsx`: as listed in Files likely touched.
+- `src/app/books/plan/page.tsx` (**not in Files likely touched**): reads `planReminder` and `?plan=`, passes `initial`, `due` and `opensOn` to the host.
+- `src/app/globals.css` (**not listed**): `.plan-line` and possibly the closed chip.
+- `design/mockups.html`, `design/mockups-index.md`: the three frames (`ui.redrawFiles`).
+- `test/plan-reminder.test.ts` (new, **not listed**; instead of `test/inbox.test.ts`): page renders at a fixed day need `today` mocked, which would move every other test in `test/inbox.test.ts` and `test/books-dashboard.test.ts`.
+- `test/plan-page.test.tsx` (**not listed**): `?plan=` and the closed chips.
+- `test/query-budget.test.ts` (**not listed**): `/books` 15 → 16, `/inbox` and `/books/plan` +1 each.
+- `test/e2e/plan-reminder.spec.ts` (new).
+
+### Test strategy
+
+- AC-1 (this part): `test/e2e/plan-reminder.spec.ts` at w390-light and w1280-light (the spec sets its own viewports): the dashboard line opens the plan sheet on the due quarter with *On deck* first; no computed colour on the dashboard equals `--danger`; axe passes. The browser can't fix the server's day, so the spec sets `plan_opens_weeks = 12`, clears `quarter_planned` for this quarter and the next, and expects `reminderQuarter(today(), 12, ∅)` (on the first days of a quarter that is the current one). The roadmap's 2027-Q1 days are proved in `test/plan-reminder.test.ts` at 2026-12-18 and by TASK-209 and TASK-210.
+- AC-2: `test/plan-reminder.test.ts`, day 2026-12-18, N = 2, 2027-Q1 unplanned: `/books` rollup has `.plan-line` *Plan Q1 2027 →* after *Coming out* and before the parked line, linking `/books/plan?year=2027&plan=2027-Q1`; `/inbox`'s first row is *Plan Q1 2027*. On 2026-12-17 (2026-Q4 recorded) and with 2027-Q1 recorded, neither shows.
+- AC-3: e2e: On deck seeded ranked B, A; the sheet's first group is *On deck*, B then A; *Put in* on one places it at the quarter's end (its `reading_plan.ordinal` is the quarter's highest).
+- AC-4: e2e: *Done planning* → the sheet closes; the dashboard line and the Inbox row are gone; the toast's Undo brings both back; with nothing added it still records (the `quarter_planned` row). `test/plan-reminder.test.ts`: the route's POST then DELETE make the page render without, then with, the line.
+- AC-5: spec-reviewer checks the frames and the index rows; manual look.
+- AC-6: e2e: the line, row and foot buttons have names that say the quarter, are ≥ 24px (44 on the phone row); axe `color-contrast` and `target-size`; the five slots' `data-slot` order unchanged; ui-verifier screenshots at every `ui.viewports` width, light and dark.
+- `test/plan-page.test.tsx`: `?plan=2027-Q1` with the quarter open draws the host open on it; a closed or malformed `plan` opens nothing; `Row` on a year draws a closed chip `aria-disabled` with *Opens 18 Mar*.
+
+### Risks / open questions
+
+- Opening on load from 1024px has no opener element: focus falls back to the quarter's button, else the heading.
+- The query-budget pins rise by one query on three routes, still one wave each.
+- Size: 7 source + 2 design + 5 test files, over the 8-file line; kept whole because this is already part 4 of a split and the frames must ship in the same PR (`ui.redrawFiles`).
 
 ## Review log
 
