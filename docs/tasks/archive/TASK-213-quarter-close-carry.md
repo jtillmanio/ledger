@@ -1,7 +1,7 @@
 ---
 id: TASK-213
 title: 5.35 Close a quarter (1 of 2) — carry what's in hand, and the decisions for the rest
-status: In progress
+status: Done
 depends_on: [TASK-207, TASK-210]
 size: M
 model: opus
@@ -31,7 +31,7 @@ When a quarter ends, the books you're reading or listening to move into the next
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves the whole `npm test` half: the close's carry, running it again, its Undo, the review listing E and F, *Next quarter* and *Someday*, and the review no longer due. TASK-214 proves the browser half): (proposed; the owner agrees it by merging or edits it first)
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves the whole `npm test` half: the close's carry, running it again, its Undo, the review listing E and F, *Next quarter* and *Someday*, and the review no longer due. TASK-214 proves the browser half): (proposed; the owner agrees it by merging or edits it first)
 `npm test`: with today 2027-01-01, a 2026-Q4 holding Reading A third,
 Listening B fifth, a Read C and To read E and F, and a 2027-Q1 holding
 G and H: running the close puts A, B, G and H in 2027-Q1 at 1–4 and
@@ -42,10 +42,10 @@ its plan row and leaves it To read, and then the review is not due. In
 the browser (0.11) at 390 and 1280px: the dashboard line opens the
 sheet; each verb's Undo puts the book back in 2026-Q4; nothing resolves
 to `--danger`; axe passes.
-- [ ] AC-2: With today 2026-12-31, the close moves nothing. On 2027-01-01, two concurrent first requests produce one carry: 2027-Q1 holds each carried book once, with contiguous ordinals.
-- [ ] AC-3: A planned reread being read in 2026-Q4 carries with A and B, keeping `reread`. A Stopped book stays in 2026-Q4. After the carry, 2026-Q4's remaining books are at contiguous ordinals 1–N.
-- [ ] AC-4: Deciding E *On deck* puts it at On deck's end (TASK-207's rank), and deciding F *Park* writes `parked` and removes its plan row. The undo of each puts the book back in 2026-Q4 at its ordinal, To read. A decision on a book that isn't in the ended quarter answers 404 and writes nothing.
-- [ ] AC-5: With every leftover book decided, the review is not due. With 2026-Q4 holding only Read books, it is not due on 2027-01-01.
+- [x] AC-2: With today 2026-12-31, the close moves nothing. On 2027-01-01, two concurrent first requests produce one carry: 2027-Q1 holds each carried book once, with contiguous ordinals.
+- [x] AC-3: A planned reread being read in 2026-Q4 carries with A and B, keeping `reread`. A Stopped book stays in 2026-Q4. After the carry, 2026-Q4's remaining books are at contiguous ordinals 1–N.
+- [x] AC-4: Deciding E *On deck* puts it at On deck's end (TASK-207's rank), and deciding F *Park* writes `parked` and removes its plan row. The undo of each puts the book back in 2026-Q4 at its ordinal, To read. A decision on a book that isn't in the ended quarter answers 404 and writes nothing.
+- [x] AC-5: With every leftover book decided, the review is not due. With 2026-Q4 holding only Read books, it is not due on 2027-01-01.
 
 ## Out of scope
 
@@ -72,6 +72,11 @@ to `--danger`; axe passes.
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- The carry must also run on the Inbox's and the plan page's renders, and `quarterClose.carried` is derived with no record of the run (no per-book Undo ordinal, misses a carried book with no start date). (approved at plan) → `docs/tasks/TASK-214-quarter-close-review.md` § Context
+- A Read book's planned reread that hasn't started, in the ended quarter, is neither carried nor listed to decide; D-210 says every other unread book is decided. → `docs/tasks/TASK-214-quarter-close-review.md` § Context (open question for the plan)
+- A carried planned reread whose book already has a non-reread row in the quarter you're in is only deleted from the old quarter (nothing is inserted, so the reread is lost from the plan; its undo restores it) → not tracked: needs a Read book with a historical row in the quarter it is to be reread in, and the move's undo puts it back
+- Only the quarter just ended is closed: a book still Reading in an older quarter stays there if the dashboard wasn't opened for a whole quarter → not tracked: the stated D-210 scope (Decision 3)
 
 ## Plan
 
@@ -131,7 +136,7 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 PASS | CI R1 cancelled by the next push | Audit R1 PASS (a mutation of parsePlanMove's reread handling fails exactly the AC-3 route undo) | Spec R1 CHANGES (two plan deviations unrecorded; code and ACs pass) → recorded under Revisions after approval | Schema R1 APPROVE (5 minors, none blocking) | UI n/a (ui: false)
 
 ## Blocked
 
@@ -139,7 +144,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 1
+- Review rounds: 1 (spec-reviewer CHANGES, paperwork only; schema-reviewer APPROVE)
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 3 (see Revisions after approval)
