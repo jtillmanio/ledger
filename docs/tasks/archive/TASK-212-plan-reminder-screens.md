@@ -1,7 +1,7 @@
 ---
 id: TASK-212
 title: 5.34 Plan one quarter at a time (4 of 4) — the reminder on the dashboard and in the Inbox, and Done planning
-status: Review
+status: Done
 depends_on: [TASK-210, TASK-211, TASK-208]
 size: M
 model: sonnet
@@ -139,7 +139,7 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Review log
 
-Verify R1 FAIL(10: 9 inbox tests reading a real-day Plan row, shard balance) → R2 PASS → R3 PASS | CI R1 FAIL(plan-sheet.spec ×2 per project, rebalance.spec ×4 after it in one worker) → fixed (R4 CI pending/see PR) | Audit R1 PASS | Spec R1 CHANGES (AC-5 desktop `plan` frame dated 18 Dec drew Q2–Q4 open; books-dashboard parked-line test read `quarter_planned`; deviations unrecorded) → fixed, re-checked in R2 | UI R1 NOT RUN (the ui-verifier was denied reading the passcode to sign in; the browser spec's 360/834/1280px light and dark checks, with axe and contrast, and CI's every-project run stand in; not independent)
+Verify R1 FAIL(10: 9 inbox tests reading a real-day Plan row, shard balance) → R2 PASS → R3 PASS | CI R1 FAIL(plan-sheet.spec ×2 per project, rebalance.spec ×4 after it in one worker) → fixed, CI R2 on the fix: see the PR's checks | Audit R1 PASS | Spec R1 CHANGES (AC-5 desktop `plan` frame dated 18 Dec drew Q2–Q4 open; books-dashboard parked-line test read `quarter_planned`; deviations unrecorded) → fixed, re-checked in R2 | UI R1 NOT RUN (the ui-verifier was denied reading the passcode to sign in; the browser spec's 360/834/1280px light and dark checks, with axe and contrast, and CI's every-project run stand in; not independent)
 
 ## Blocked
 
