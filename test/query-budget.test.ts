@@ -28,11 +28,11 @@ const BUDGET: Record<string, { queries: number; waves: number }> = {
   // Task 5.7 adds the wanted releases (Coming out's own query) for the rollup's line, in the same wave.
   // Task 5.15 (TASK-111) adds the parked review (one row) for the rollup's *Review N parked* line, in the same wave.
   // Task 5.27 (TASK-174) adds the quarter you're in against its days left (one row) for the pace line, in the same wave.
-  "/books": { queries: 15, waves: 1 },
+  "/books": { queries: 16, waves: 1 },
   // The plan page (task 2.10): the year's capacity, the rail's books, the quarters' rows and your pace, together;
   // task 2.7 adds the year's acceptance row, for the capacity card and the settled hatch; task 5.27 the quarter's
   // pace (one row) for its line, in the same wave.
-  "/books/plan": { queries: 6, waves: 1 },
+  "/books/plan": { queries: 7, waves: 1 },
   // Top books (task 3.4b): the years and the year asked for (or this one), together; a second read only
   // when that year has no read, and the page opens the newest instead.
   "/books/top": { queries: 2, waves: 1 },
@@ -55,7 +55,7 @@ const BUDGET: Record<string, { queries: number; waves: number }> = {
   // Progress (task 5.12): every row of both tabs and On hold, for books and comics, in one statement.
   "/progress": { queries: 1, waves: 1 },
   // Task 5.15 (TASK-111) adds the parked review (one row) for the *Parked review* row, in the same wave.
-  "/inbox": { queries: 3, waves: 1 },
+  "/inbox": { queries: 4, waves: 1 },
   // The parked review (task 5.15, TASK-111): the parked books and the review's state, together.
   "/parked": { queries: 2, waves: 1 },
   // Task 4.4 adds the last Calibre sync (one scalar row) for the *Calibre* row, in the same wave.

@@ -10,7 +10,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";
 import { UndoProvider } from "../src/components/Undo";
+import { easternDay } from "../src/lib/finish-date";
 import { resolveHref } from "../src/lib/inbox";
+import { quarterAfter, quarterOf } from "../src/lib/plan-open";
 import { markRead, testSql, truncateAll } from "./db";
 
 const USER = "test-user";
@@ -48,6 +50,11 @@ afterAll(async () => {
 beforeEach(async () => {
   await truncateAll(sql);
   await sql`INSERT INTO users (id, name) VALUES (${USER}, 'Test'), (${OTHER}, 'Other')`;
+  // These tests are about the notes and the parked review: the quarter you're in and the next are planned, so no
+  // *Plan Q1 2027* row heads the list on whatever day they run (task 5.34, TASK-212; test/plan-reminder.test.ts has the row).
+  const now = quarterOf(easternDay(new Date()));
+  await sql`TRUNCATE quarter_planned`;
+  await sql`INSERT INTO quarter_planned (period) VALUES (${now}), (${quarterAfter(now)})`;
   await sql`INSERT INTO authors (id, name) VALUES ('joe-abercrombie', 'Joe Abercrombie')`;
   await sql`INSERT INTO books (id, title, author_id) VALUES ('the-blade-itself-joe-abercrombie', 'The Blade Itself', 'joe-abercrombie')`;
   for (const [run, title] of [["waid-ff", "Waid — Fantastic Four"], ["byrne-ff", "Byrne — Fantastic Four"]]) {

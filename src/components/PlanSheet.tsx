@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import BookPlace from "@/components/BookPlace";
@@ -10,6 +10,7 @@ import { useUndo } from "@/components/Undo";
 import type { PeriodCapacity, PlanSearchHit, PlanSuggestion, SuggestionReason } from "@/db/queries";
 import type { PlanMove } from "@/db/writes";
 import { placeTag, quarterName, subParts } from "@/lib/format";
+import { opensLabel, type Opens } from "@/lib/plan-open";
 import { kWords } from "@/lib/plan-rail";
 import { useSearch } from "@/lib/use-search";
 
@@ -55,13 +56,24 @@ function useWide() {
   );
 }
 
+/** False on the server and while the page hydrates, true after: what only the browser can draw (the sheet is a portal) waits for it. */
+function useHydrated() {
+  return useSyncExternalStore(() => () => {}, () => true, () => false);
+}
+
 /** The year's figures the budget line reads: the page's own `planCapacity`, so the line and the rail agree. */
 export type PlanFigures = {
   year: number;
   total: PeriodCapacity;
-  quarters: PeriodCapacity[];
+  /** Each quarter with the day it opens while it is closed (task 5.34, TASK-211): the chips of a year's sheet draw a closed one disabled. */
+  quarters: (PeriodCapacity & Partial<Opens>)[];
   /** The year is accepted as a stretch year and still within it (task 2.7, the page's `decisionState`). */
   settled: boolean;
+  /**
+   * The quarter *Plan the next quarter* is due for (task 5.34, TASK-212, `planReminder`), or null. A sheet opened on
+   * it puts *On deck* first and offers *Done planning*.
+   */
+  due?: string | null;
 };
 
 /**
@@ -72,11 +84,39 @@ export type PlanFigures = {
  * The page's server render passes the year's figures; every placement refreshes it, so the budget line and the
  * rail redraw together without a reload.
  */
-export function PlanSheetHost({ figures, children }: { figures: PlanFigures; children: React.ReactNode }) {
-  const [open, setOpen] = useState<{ target: string; opener: HTMLElement } | null>(null);
+export function PlanSheetHost({ figures, initial = null, children }: {
+  figures: PlanFigures; initial?: string | null; children: React.ReactNode;
+}) {
+  // `undefined` until the reader opens or closes it: then the sheet is the one the link asked for (`initial`), once the
+  // page is hydrated (the shared `Sheet` is a portal, so it can't draw on the server). That first target is kept in state,
+  // so the refresh a placement makes (the URL no longer names it) can't close the sheet.
+  const [asked] = useState(initial);
+  const [chosen, setChosen] = useState<{ target: string; opener: HTMLElement | null } | null | undefined>(undefined);
+  const hydrated = useHydrated();
+  const open = useMemo(
+    () => (chosen === undefined ? (hydrated && asked ? { target: asked, opener: null } : null) : chosen),
+    [chosen, hydrated, asked],
+  );
   const wide = useWide();
-  const openSheet = useCallback((target: string, opener: HTMLElement) => setOpen({ target, opener }), []);
-  const close = useCallback(() => setOpen(null), []);
+  const openSheet = useCallback((target: string, opener: HTMLElement) => setChosen({ target, opener }), []);
+  const close = useCallback(() => {
+    // A sheet the link opened has no control to give focus back to: the quarter's own button, else the heading.
+    if (open?.opener === null) {
+      const target = open.target;
+      setTimeout(() => (document.querySelector<HTMLElement>(`[data-plan-target="${target}"]`)
+        ?? document.querySelector<HTMLElement>(".plan-page h1"))?.focus({ preventScroll: false }), 0);
+    }
+    setChosen(null);
+  }, [open]);
+  // The link's `?plan=` has done its work: drop it before the sheet pushes its history entry, so a reload or Back
+  // doesn't open it again.
+  useEffect(() => {
+    if (!asked) return;
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("plan")) return;
+    url.searchParams.delete("plan");
+    window.history.replaceState(window.history.state, "", url);
+  }, [asked]);
   const heading = open ? `Plan ${periodName(open.target)}` : "";
 
   return (
@@ -108,7 +148,7 @@ function InSheet({ target, figures }: { target: string; figures: PlanFigures }) 
  * focus back on the opener; nothing behind it goes inert and Tab is not trapped (the rail stays usable beside it).
  */
 function SideRail({ heading, opener, onClose, children }: {
-  heading: string; opener: HTMLElement; onClose: () => void; children: (done: () => void) => React.ReactNode;
+  heading: string; opener: HTMLElement | null; onClose: () => void; children: (done: () => void) => React.ReactNode;
 }) {
   const id = useId();
   const title = useRef<HTMLHeadingElement>(null);
@@ -117,7 +157,7 @@ function SideRail({ heading, opener, onClose, children }: {
   }, []);
   const done = useCallback(() => {
     onClose();
-    if (opener.isConnected) opener.focus();
+    if (opener?.isConnected) opener.focus();
   }, [onClose, opener]);
   return (
     <aside className="plan-side" aria-labelledby={id}
@@ -139,6 +179,20 @@ export function PlanSheetButton({ target, className = "btn sec sm", children }: 
       {children}
     </button>
   );
+}
+
+/**
+ * The groups' order: 2.10b's, with *On deck* first while the sheet is the reminder's quarter (task 5.34, TASK-212): the
+ * books you already queued, in 5.33's rank, are what you plan from.
+ */
+function groupOrder(deckFirst: boolean): SuggestionReason[] {
+  const all = Object.keys(GROUP_NAMES) as SuggestionReason[];
+  return deckFirst ? ["on_deck", ...all.filter((r) => r !== "on_deck")] : all;
+}
+
+/** *Done planning*'s refusal, under the foot: the server's line, in the neutral error style (never red on a dashboard). */
+function PlanningError({ line }: { line: string }) {
+  return <p className="neutral-error small" role="alert"><span aria-hidden="true">×</span> {line}</p>;
 }
 
 /** A placement as it stands on its row: where it went, and its undo. */
@@ -185,6 +239,8 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
   const [placed, setPlaced] = useState<Readonly<Record<string, Placed>>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
+  const [planning, setPlanning] = useState<string | null>(null);
+  const [finishing, setFinishing] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -255,9 +311,51 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
     }
   }
 
+  /**
+   * *Done planning* (task 5.34, TASK-212, D-210, D-212): `POST /api/plan/planned` records the quarter's plan as made,
+   * so the dashboard line and the Inbox row go once the page refreshes; its Undo is `DELETE`. An empty plan is allowed.
+   * A refused write keeps the sheet open with the server's line. A second press (another tab) wrote nothing, so it has no Undo.
+   */
+  async function donePlanning() {
+    if (finishing) return;
+    setFinishing(true);
+    setPlanning(null);
+    try {
+      const res = await fetch("/api/plan/planned", {
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ period: target }),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => null) as { error?: string } | null;
+        setPlanning(body?.error ?? "Couldn’t record it.");
+        return;
+      }
+      const { recorded } = await res.json() as { recorded: boolean };
+      if (recorded) {
+        push({
+          label: `${periodName(target)} planned`,
+          undo: async () => {
+            const back = await fetch("/api/plan/planned", {
+              method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ period: target }),
+            });
+            if (!back.ok) throw new Error(String(back.status));
+            router.refresh();
+          },
+        });
+      } else {
+        notify(`${periodName(target)} was already planned`);
+      }
+      router.refresh();
+      onDone();
+    } catch {
+      setPlanning("Couldn’t record it.");
+    } finally {
+      setFinishing(false);
+    }
+  }
+
   const rowOf = (s: SheetBook) => (
     <Row key={s.id} s={s} target={target} year={year} isYear={isYear} placed={placed[s.id]}
-      busy={busy !== null} error={errors[s.id]}
+      busy={busy !== null} error={errors[s.id]} opensOn={figures.quarters.map((q) => q.opensOn ?? null)}
       onPlace={(to) => void place(s, to)} onUndo={() => void undoRow(s)}
       onHide={() => setHidden((h) => new Set(h).add(s.id))} />
   );
@@ -325,7 +423,7 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
           <Link href="/books/list" prefetch={false} className="btn sm">Open the Library</Link>
         </div>
       )}
-      {!matching && Array.isArray(rows) && rows.length > 0 && (Object.keys(GROUP_NAMES) as SuggestionReason[]).map((reason) => {
+      {!matching && Array.isArray(rows) && rows.length > 0 && groupOrder(target === figures.due).map((reason) => {
         const group = rows.filter((r) => r.reason === reason && !hidden.has(r.id));
         if (group.length === 0) return null;
         const open = more.has(reason);
@@ -349,7 +447,16 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
           </section>
         );
       })}
-      <div className="btnrow ps-foot"><button type="button" className="btn sec" onClick={onDone}>Done</button></div>
+      {planning && <PlanningError line={planning} />}
+      <div className="btnrow ps-foot">
+        <button type="button" className="btn sec" onClick={onDone}>Done</button>
+        {/* The quarter *Plan the next quarter* is due for (task 5.34, TASK-212, D-210): record that its plan is made. */}
+        {target === figures.due && (
+          <button type="button" className="btn" aria-disabled={finishing || undefined} onClick={() => void donePlanning()}>
+            Done planning<span className="sr-only"> {periodName(target)}</span>
+          </button>
+        )}
+      </div>
     </div>
   );
 }
@@ -400,10 +507,12 @@ async function write(s: SheetBook, to: string): Promise<(() => Promise<void>) | 
  * One suggestion's or search match's row (exported for test/plan-page.test.tsx: the sheet's rows are fetched in
  * the browser). Its line is the suggestion's reason, or a match's place tag (*Someday*, *Q3 2027*, *Parked*).
  */
-export function Row({ s, target, year, isYear, placed, busy, error, onPlace, onUndo, onHide }: {
+export function Row({ s, target, year, isYear, placed, busy, error, opensOn = [], onPlace, onUndo, onHide }: {
   s: SheetBook; target: string; year: number; isYear: boolean; placed: Placed | undefined; busy: boolean;
-  error: string | undefined; onPlace: (to: string) => void; onUndo: () => void; onHide: () => void;
+  error: string | undefined; /** Per quarter, the day it opens while it is closed (task 5.34, TASK-211): drawn disabled. */
+  opensOn?: readonly (string | null)[]; onPlace: (to: string) => void; onUndo: () => void; onHide: () => void;
 }) {
+  const reasonId = useId();
   const parts = subParts({
     author: s.author, author_id: s.authorId, universe: s.universe, universe_id: s.universeId,
     series: s.series, series_id: s.seriesId, series_position: s.seriesPosition,
@@ -455,11 +564,24 @@ export function Row({ s, target, year, isYear, placed, busy, error, onPlace, onU
             </button>
           ) : isYear ? (
             <span className="ps-chips" role="group" aria-label={`Put ${s.title} in`}>
-              {[String(year), ...[1, 2, 3, 4].map((q) => `${year}-Q${q}`)].map((to) => (
+              {[String(year), ...[1, 2, 3, 4].map((q) => `${year}-Q${q}`)].map((to, i) => {
+                // A quarter not open yet is drawn as the picker draws it: disabled, with the day it opens as its text.
+                const opens = i === 0 ? null : opensOn[i - 1] ?? null;
+                if (opens) {
+                  return (
+                    <button key={to} type="button" className="chip ps-chip ps-closed" data-to={to} aria-disabled="true"
+                      aria-describedby={`${reasonId}-${i}`}>
+                      <span className="sr-only">Put {s.title} in </span>{short(to)}
+                      <span className="ps-opens" id={`${reasonId}-${i}`}>Opens {opensLabel(opens)}</span>
+                    </button>
+                  );
+                }
+                return (
                 <button key={to} type="button" className="chip ps-chip" data-to={to} aria-disabled={wait} onClick={() => onPlace(to)}>
                   <span className="sr-only">Put {s.title} in </span>{short(to)}
                 </button>
-              ))}
+                );
+              })}
             </span>
           ) : (
             <button type="button" className="btn sm" data-to={target} aria-disabled={wait} onClick={() => onPlace(target)}>

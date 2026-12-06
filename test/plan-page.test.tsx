@@ -26,6 +26,20 @@ vi.mock("@/lib/plan-open", async (orig) => {
   return { ...real, closedUntil: (...a: Parameters<typeof real.closedUntil>) => (rule.on ? real.closedUntil(...a) : null) };
 });
 
+// What the page hands the planning sheet's host (task 5.34, TASK-212): the quarter `?plan=` opens and the quarter due.
+const host = vi.hoisted(() => ({ initial: undefined as string | null | undefined, due: undefined as string | null | undefined }));
+vi.mock("@/components/PlanSheet", async (orig) => {
+  const real = await orig<typeof import("../src/components/PlanSheet")>();
+  return {
+    ...real,
+    PlanSheetHost: (p: Parameters<typeof real.PlanSheetHost>[0]) => {
+      host.initial = p.initial;
+      host.due = p.figures.due;
+      return real.PlanSheetHost(p);
+    },
+  };
+});
+
 const USER = "test-user";
 const sql = testSql();
 let q: typeof import("../src/db/queries");
@@ -58,7 +72,7 @@ async function seed(books: Seed[]) {
   }
 }
 
-async function page(search: { year?: string } = {}) {
+async function page(search: { year?: string; plan?: string } = {}) {
   const { default: Plan } = await import("../src/app/books/plan/page");
   const html = renderToStaticMarkup(await Plan({ searchParams: Promise.resolve(search) }));
   const window = new Window();
@@ -605,6 +619,64 @@ describe("closed quarters on the plan page (task 5.34, TASK-211, AC-3)", () => {
     expect(col("2027-Q2").querySelector('button.qb[data-book="held"]')).not.toBeNull();
     // Grey, never red.
     expect(html).not.toMatch(/danger/);
+  });
+});
+
+describe("the reminder's link opens the sheet on the due quarter (task 5.34, TASK-212, AC-3)", () => {
+  beforeEach(async () => {
+    rule.on = true;
+    clock.day = "2026-12-18";
+    await seed([{ id: "held", title: "Held Over", period: "2027-Q2", ordinal: 1, words: 120_000 }]);
+  });
+  afterEach(() => {
+    rule.on = false;
+    clock.day = TODAY;
+  });
+
+  it("?plan=2027-Q1 on 2027 opens on that open quarter, and the page names it as the quarter due", async () => {
+    await page({ year: "2027", plan: "2027-Q1" });
+    expect(host.initial).toBe("2027-Q1");
+    expect(host.due).toBe("2027-Q1");
+  });
+
+  it("opens nothing for a closed quarter, a bare year, another year's quarter, or a malformed value", async () => {
+    for (const plan of ["2027-Q2", "2027", "2028-Q1", "2027-Q5", "soon", "on_deck"]) {
+      await page({ year: "2027", plan });
+      expect(host.initial, plan).toBeNull();
+    }
+    await page({ year: "2027" });
+    expect(host.initial).toBeNull();
+  });
+
+  it("names no quarter due once 2027-Q1 is recorded as planned", async () => {
+    // truncateAll leaves quarter_planned alone: start it empty, as test/plan-reminder.test.ts does.
+    await sql`TRUNCATE quarter_planned`;
+    await sql`INSERT INTO quarter_planned (period) VALUES ('2026-Q4'), ('2027-Q1')`;
+    await page({ year: "2027", plan: "2027-Q1" });
+    expect(host.due).toBeNull();
+  });
+
+  it("a year's sheet draws a closed quarter chip as the picker does: disabled, reading Opens 18 Mar, with nothing to press", async () => {
+    const { Row } = await import("../src/components/PlanSheet");
+    const s = (await q.planSuggestions(USER, "2027", "2026-12-18"))[0] ?? {
+      id: "x", title: "Held Over", author: null, authorId: null, universe: null, universeId: null, series: null, seriesId: null,
+      seriesPosition: null, words: 120_000, estimated: false, period: null, detail: "", unlisted: false, status: "to_read",
+    };
+    const html = renderToStaticMarkup(createElement("ul", null, createElement(Row, {
+      s: s as never, target: "2027", year: 2027, isYear: true, placed: undefined, busy: false, error: undefined,
+      opensOn: [null, "2027-03-18", "2027-06-17", "2027-09-17"], onPlace: () => {}, onUndo: () => {}, onHide: () => {},
+    })));
+    const window = new Window();
+    window.document.body.innerHTML = html;
+    const chip = (to: string) => window.document.querySelector(`.ps-chip[data-to="${to}"]`)!;
+    expect(chip("2027").hasAttribute("aria-disabled")).toBe(false);
+    expect(chip("2027-Q1").hasAttribute("aria-disabled")).toBe(false);
+    for (const [to, day] of [["2027-Q2", "18 Mar"], ["2027-Q3", "17 Jun"], ["2027-Q4", "17 Sep"]]) {
+      expect(chip(to).getAttribute("aria-disabled"), to).toBe("true");
+      expect(chip(to).querySelector(".ps-opens")?.textContent, to).toBe(`Opens ${day}`);
+      const why = chip(to).getAttribute("aria-describedby")!;
+      expect(window.document.getElementById(why)?.textContent).toBe(`Opens ${day}`);
+    }
   });
 });
 

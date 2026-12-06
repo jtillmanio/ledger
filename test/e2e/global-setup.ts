@@ -3,6 +3,8 @@
 // only and refuses otherwise (R3-02); this never imports src/db.
 import { loadDotEnv } from "../../scripts/lib/testdb.mjs";
 import { E2E_USER } from "../../scripts/lib/e2e.mjs";
+import { today } from "../../src/lib/finish-date";
+import { quarterAfter, quarterOf } from "../../src/lib/plan-open";
 import { markRead, testSql, truncateAll } from "../db";
 import {
   E2E_BOOK_COUNT, E2E_INBOX_COUNT, E2E_ISSUE_COUNT, E2E_LONG_LABEL, E2E_LONG_RUN_ID, E2E_READ_COUNT, E2E_RUN_ID, E2E_RUN_TITLE,
@@ -38,6 +40,13 @@ export default async function globalSetup() {
       (${E2E_RELEASE_MONTH_ID}, ((date_trunc('month', now() AT TIME ZONE 'America/New_York') + interval '1 month 14 days')::date)::text),
       (${E2E_UNLISTED_ID}, ((now() AT TIME ZONE 'America/New_York')::date - 1)::text)`;
     for (let n = 1; n <= E2E_READ_COUNT; n++) await markRead(sql, E2E_USER, E2E_RUN_ID, `e2e-comic-${n}`);
+    // Plan the next quarter (task 5.34, TASK-212, D-210): the quarter you're in and the next are recorded as planned, so
+    // no *Plan Q1 2027* line or Inbox row shows on whatever day the suite runs. truncateAll leaves quarter_planned alone,
+    // and a run's own state (or a migration's) may be in it: start it as this. test/e2e/plan-reminder.spec.ts clears it
+    // for its own tests and puts it back.
+    await sql`TRUNCATE quarter_planned`;
+    const now = quarterOf(today());
+    await sql`INSERT INTO quarter_planned (period) VALUES (${now}), (${quarterAfter(now)})`;
   } finally {
     await sql.end();
   }
