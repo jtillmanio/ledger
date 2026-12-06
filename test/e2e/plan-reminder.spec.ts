@@ -6,8 +6,9 @@
 //
 // The browser can't fix the server's day, so the spec fixes the rule's other input: *Open the next quarter* is set to
 // 12 weeks and the quarter_planned rows are cleared, and the quarter expected due is `reminderQuarter(today(), 12, ∅)`:
-// the quarter you're in on all but the last six days of it (the next quarter isn't open yet), then the next. Either is
-// an open quarter, so its sheet opens. The roadmap's 2027-Q1 days (2026-12-17 and 2026-12-18, N = 2) are proved at a
+// the next quarter on all but the first six days of a quarter (12 weeks is 84 days, a quarter at least 90), else the
+// quarter you're in. Either is an open quarter, so its sheet opens and *Done planning* is offered (D-211: no spec writes
+// into a quarter that is closed on its day). The roadmap's 2027-Q1 days (2026-12-17 and 2026-12-18, N = 2) are proved at a
 // fixed day in test/plan-reminder.test.ts.
 //
 // The fixture, under *e2e-pr-* ids: On deck ranked B then A, and a followed series whose next book is suggested (so
@@ -85,6 +86,10 @@ async function seed() {
     const deck = (key: string) =>
       sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${E2E_USER}, ${id(key)}, 'on_deck',
         (SELECT COALESCE(MAX(ordinal), 0) + 1 FROM reading_plan WHERE user_id = ${E2E_USER} AND period = 'on_deck'))`;
+    // A book already in the due quarter, so *the quarter's end* below is a position that can be wrong.
+    await book("held", "Reminder Held"); await status("held", "to_read");
+    await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${E2E_USER}, ${id("held")}, ${DUE},
+      (SELECT COALESCE(MAX(ordinal), 0) + 1 FROM reading_plan WHERE user_id = ${E2E_USER} AND period = ${DUE}))`;
     // B is ranked ahead of A: the sheet lists B then A, whatever their titles say.
     await book("b", "Reminder Bravo"); await status("b", "to_read"); await deck("b");
     await book("a", "Reminder Alpha"); await status("a", "to_read"); await deck("a");
@@ -158,6 +163,7 @@ for (const at of ["w390-light", "w1280-light"]) {
     const where = await ordinalOf("s-2");
     expect(where).not.toBeNull();
     expect(where!.ordinal).toBe(where!.last);
+    expect(where!.last).toBeGreaterThan(1);
     // The sheet's own controls say the quarter and meet the floor.
     const done = p.getByRole("button", { name: `Done planning ${NAME}` });
     await expect(done).toBeVisible();

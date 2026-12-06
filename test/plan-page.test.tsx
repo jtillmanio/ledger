@@ -627,6 +627,8 @@ describe("the reminder's link opens the sheet on the due quarter (task 5.34, TAS
     rule.on = true;
     clock.day = "2026-12-18";
     await seed([{ id: "held", title: "Held Over", period: "2027-Q2", ordinal: 1, words: 120_000 }]);
+    // truncateAll leaves quarter_planned alone: nothing recorded, so 2027-Q1 is due, whatever an earlier file left.
+    await sql`TRUNCATE quarter_planned`;
   });
   afterEach(() => {
     rule.on = false;
