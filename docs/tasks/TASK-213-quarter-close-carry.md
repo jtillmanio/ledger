@@ -112,6 +112,12 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 - AC-5: all decided → not due; 2026-Q4 holding only Read books → not due.
 - `test/query-budget.test.ts` runs the books page; `test/plan-reread.test.ts`, `test/parked.test.ts` and the books-dashboard tests still pass.
 
+### Revisions after approval
+
+- **Decision 7, the route's DELETE.** It takes `{ moves }` (the carry's undo) and `{ move }` (a decision's), not `{ change }`: *Park*'s undo is a status change, which `DELETE /api/progress/book` already takes back with the `change` the POST answers, validation and all. Duplicating that validation here would drift; the route's doc says where it goes.
+- **Step 2, the peek.** `carryEndedQuarter` always opens its transaction and reads under the lock; the cheap "anything in hand?" read is `endedQuarterInHand` in `src/db/queries.ts` (raw SQL, called by the dashboard before the carry), so the query-budget test counts it: `/books` 17 queries in 2 waves, not the 16 in 1 wave the plan guessed.
+- `parsePlanMove` (`src/db/writes.ts`) keeps a planned reread's flag, so the carry's undo through the route restores a reread as one (a planned file; `/api/plan/rebalance` shares it, harmlessly).
+
 ### Risks / open questions
 
 - A page render now writes (once per quarter, idempotently, under the plan lock); the rest of the render waits one round trip more on /books (one query on every other day).
