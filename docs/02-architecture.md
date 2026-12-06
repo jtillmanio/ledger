@@ -134,7 +134,9 @@ Every page. One dashboard per medium, with the lists one level down (design §11
 `/api/books/bulk`, `/api/books/search`, `/api/shelves`, `/api/shelves/[id]`
 (a shelf's description, notes and order, task 5.1), `/api/listen-queue` (the
 audiobooks to listen to next, in order: queue, move, remove and its undo; task
-5.14), `/api/inbox`,
+5.14), `/api/plan/planned` (*Done planning*: POST `{ period }` records an open
+quarter's plan as made, 400 for a bare year, On deck or a quarter not open yet;
+DELETE `{ period }` is its Undo; task 5.34, TASK-210), `/api/inbox`,
 `/api/settings`, `/api/export`, `/api/login`, `/api/health`. A page never links to one with
 `<Link>`, because a prefetch runs it (§ Operational posture).
 
