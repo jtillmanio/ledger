@@ -1,7 +1,7 @@
 ---
 id: TASK-210
 title: 5.34 Plan one quarter at a time (2 of 4) — Done planning, and when the reminder is due
-status: In progress
+status: Review
 depends_on: [TASK-209]
 size: M
 model: opus
@@ -31,7 +31,7 @@ The Ledger knows when a quarter's plan has been made. *Plan the next quarter* co
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves, with `npm test`: with today 2026-12-18 and 2027-Q1 not planned the reminder is due, *Done planning* makes it not due, and its Undo makes it due again. TASK-209 proves the dates and the refusal; TASK-211 and TASK-212 the browser half): (proposed; the owner agrees it by merging or edits it first)
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves, with `npm test`: with today 2026-12-18 and 2027-Q1 not planned the reminder is due, *Done planning* makes it not due, and its Undo makes it due again. TASK-209 proves the dates and the refusal; TASK-211 and TASK-212 the browser half): (proposed; the owner agrees it by merging or edits it first)
 `npm test`: with N = 2 and today 2026-12-01, 2026-Q4 is open and
 2027-Q1 is closed, opening 2026-12-18; on 2026-12-18, 2027-Q1 is open
 and 2027-Q2 is not; with N = 0, 2027-Q1 opens 2027-01-01. A write
@@ -42,10 +42,10 @@ its Undo makes it due again. In the browser (0.11) at 390 and 1280px:
 the picker's 2027-Q2 chip is disabled and reads *Opens 18 Mar*; the
 dashboard line opens the plan sheet on 2027-Q1 with *On deck* first;
 nothing resolves to `--danger`; axe passes.
-- [ ] AC-2: With N = 2 and 2026-Q4 recorded as planned, `planReminder` answers null on 2026-12-17 and `2027-Q1` on 2026-12-18. On 2027-01-05, with 2027-Q1 still unplanned, it answers `2027-Q1`. With 2027-Q1 recorded, it answers null until 2027-03-18.
-- [ ] AC-3: `POST /api/plan/planned { period: "2027-Q1" }` on 2026-12-18 writes one row, and a second POST leaves one row. `DELETE` removes it. `{ period: "2027" }`, `{ period: "on_deck" }` and a closed `2027-Q2` each answer 400 and write nothing.
-- [ ] AC-4: Right after the migration, with today in 2026-Q4, `planReminder` answers null (as the plan approves for the quarter it lands in).
-- [ ] AC-5: `quarter_planned` is in `src/db/export-tables.ts`, `test/export-tables.test.ts` passes, and the table has no `user_id` column.
+- [x] AC-2: With N = 2 and 2026-Q4 recorded as planned, `planReminder` answers null on 2026-12-17 and `2027-Q1` on 2026-12-18. On 2027-01-05, with 2027-Q1 still unplanned, it answers `2027-Q1`. With 2027-Q1 recorded, it answers null until 2027-03-18.
+- [x] AC-3: `POST /api/plan/planned { period: "2027-Q1" }` on 2026-12-18 writes one row, and a second POST leaves one row. `DELETE` removes it. `{ period: "2027" }`, `{ period: "on_deck" }` and a closed `2027-Q2` each answer 400 and write nothing.
+- [x] AC-4: Right after the migration, with today in 2026-Q4, `planReminder` answers null (as the plan approves for the quarter it lands in).
+- [x] AC-5: `quarter_planned` is in `src/db/export-tables.ts`, `test/export-tables.test.ts` passes, and the table has no `user_id` column.
 
 ## Out of scope
 
@@ -72,8 +72,9 @@ nothing resolves to `--danger`; axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- Candidate decision D-212: *Done planning* is a `quarter_planned` row; the migration records the quarter it lands in; once the next quarter is open only it can be due (approved at plan)
-- TASK-212: read `planReminder(userId, today)` for the dashboard line and Inbox row; *Done planning* POSTs `/api/plan/planned { period }`, its Undo DELETEs it (409 when there is no row) (approved at plan)
+- Candidate decision D-212: *Done planning* is a `quarter_planned` row, a closed quarter answers 400 (no plan write, so not D-211's 409); the migration records the quarter it lands in; once the next quarter is open only it can be due → docs/review/decisions.md § D-212 (approved at plan)
+- TASK-212: read `planReminder(userId, today)` for the dashboard line and Inbox row; *Done planning* POSTs `/api/plan/planned { period }`, its Undo DELETEs it (409 when there is no row); the dev database's seed row hides the line until the next quarter opens → docs/tasks/TASK-212-plan-reminder-screens.md § Context (approved at plan)
+- Both reviewers: `quarterAfter` (new, `src/lib/plan-open.ts`) repeated `nextQuarter` in `src/db/writes.ts` → not tracked: done in this PR (`nextQuarter` delegates to it, commit 16d0f361)
 
 ## Plan
 
@@ -101,7 +102,10 @@ Approved 2026-12-05 by the owner ("approve plan", "use all recommendations"): th
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+- Verify R1 PASS (152 files, 3126 tests) | PR #416 opened ready (D-145) | CI R1 PASS (797d18c3: tests, scope, e2e full 1–10/10, Vercel)
+- Spec R1 APPROVE (all ACs PASS; 400 over D-211's 409 judged right) | Schema R1 APPROVE (MINOR: `quarterAfter` repeats `nextQuarter`) → fixed in 16d0f361 (both reviewers noted it; not re-run: a two-line delegation, its callers' tests pass)
+- Audit R1 PASS (AC-1 to AC-5 PROVEN; the new file fails to load against base, export-tables discriminating with the schema alone)
+- Verify R2 PASS (152 files, 3126 tests; head with the dedupe and the close-out) | Close-out check APPROVE (3 follow-ups: 2 placed, 1 done in this PR)
 
 ## Blocked
 
@@ -109,7 +113,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0
