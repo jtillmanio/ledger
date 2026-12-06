@@ -15,11 +15,13 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { E2E_USER } from "../../scripts/lib/e2e.mjs";
 import Loading from "../../src/app/settings/loading";
 import { today } from "../../src/lib/finish-date";
+import { closedUntil, opensLabel } from "../../src/lib/plan-open";
 import { kWords } from "../../src/lib/plan-rail";
 import { easternYear, formatWords, wordsPerYear } from "../../src/lib/settings";
 import { testSql } from "../db";
 import {
   FLOOR, computedStyle, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, screenshot, toastSettled,
+  tokenColour,
 } from "./helpers";
 
 // Writes or sets its own viewport: runs once, in w390-light.
@@ -863,6 +865,160 @@ test.describe("a pace change reaches the plan without a reload (TASK-153)", () =
       await expect(output(page, "Words per page")).toHaveText("280");
       await expectNoHorizontalScroll(page);
       await screenshot(page, info, `settings-pace-saved-${width}`);
+    }
+  });
+});
+
+// ---- Task 5.34, part 3 of 4 (TASK-211, D-210): Open the next quarter, N weeks before ----------------------------
+// The row under *Plan*: a stepper 0–12, 2 until you choose. A change saves once, raises the Undo toast, and survives a
+// reload; its Undo puts back the weeks before. The picker draws what it is set to: with 0 the next quarter opens on
+// its first day, so it is closed until then and reads *Opens 1 Jan* (or the first of its month).
+
+const WEEKS = "Weeks before the next quarter";
+const PICK_BOOK = { id: "e2e-st-plan", title: "E2E Settings Plan Book" };
+
+async function storedWeeks() {
+  const sql = testSql();
+  try {
+    const [row] = await sql`SELECT plan_opens_weeks FROM reading_settings WHERE user_id = ${E2E_USER}`;
+    return (row?.plan_opens_weeks ?? null) as number | null;
+  } finally {
+    await sql.end();
+  }
+}
+
+const opensRow = (page: Page) => page.locator(".frow", { has: group(page, WEEKS) });
+
+test.describe("Open the next quarter (TASK-211)", () => {
+  test.beforeEach(async () => { await reset(); });
+  test.afterEach(async () => {
+    await reset();
+    const sql = testSql();
+    try { await sql`DELETE FROM books WHERE id = ${PICK_BOOK.id}`; } finally { await sql.end(); }
+  });
+
+  test("reads 2 weeks; set to 0 it saves once, survives a reload, and the toast's Undo puts back 2 (AC-4)", ONCE, async ({ page }) => {
+    await open(page);
+    await expect(page.getByRole("heading", { level: 2, name: "Plan" })).toBeVisible();
+    await hydrated(press(page, "Decrease", WEEKS));
+    await expect(opensRow(page).locator(".k")).toHaveText("Open the next quarter");
+    await expect(opensRow(page)).toContainText("2 weeks before it starts");
+    await expect(output(page, WEEKS)).toHaveText("2");
+
+    const saves: string[] = [];
+    page.on("request", (r) => { if (r.method() === "PATCH" && r.url().endsWith("/api/settings")) saves.push(r.postData() ?? ""); });
+    await press(page, "Decrease", WEEKS).click();
+    await press(page, "Decrease", WEEKS).click();
+    await expect(output(page, WEEKS)).toHaveText("0");
+    await expect(opensRow(page)).toContainText("On its first day");
+    await expect(page.getByText("The lowest is 0")).toBeVisible();
+    await expect.poll(storedWeeks).toBe(0);
+    expect(saves).toEqual(['{"planOpensWeeks":0}']);
+    const toast = page.locator(".toast");
+    await expect(toast).toContainText("Open the next quarter on its first day");
+
+    await page.reload();
+    await hydrated(press(page, "Decrease", WEEKS));
+    await expect(output(page, WEEKS)).toHaveText("0");
+
+    // A change after the reload is undone by its own toast: the weeks before come back.
+    await press(page, "Increase", WEEKS).click();
+    await expect.poll(storedWeeks).toBe(1);
+    await toastSettled(page);
+    await toast.getByRole("button", { name: "Undo" }).click();
+    await expect.poll(storedWeeks).toBe(0);
+    await expect(output(page, WEEKS)).toHaveText("0");
+
+    // And from the default: 2 → 0 → Undo → 2.
+    await reset();
+    await page.reload();
+    await hydrated(press(page, "Decrease", WEEKS));
+    await press(page, "Decrease", WEEKS).click();
+    await press(page, "Decrease", WEEKS).click();
+    await expect.poll(storedWeeks).toBe(0);
+    await toastSettled(page);
+    await toast.getByRole("button", { name: "Undo" }).click();
+    await expect.poll(storedWeeks).toBe(2);
+    await expect(output(page, WEEKS)).toHaveText("2");
+  });
+
+  test("with 0, the picker's next quarter is disabled and reads the first of its month (AC-4)", ONCE, async ({ page }) => {
+    const sql = testSql();
+    try {
+      await sql`INSERT INTO reading_settings (user_id, plan_opens_weeks) VALUES (${E2E_USER}, 0)`;
+      await sql`INSERT INTO books (id, title, word_count, word_count_source) VALUES (${PICK_BOOK.id}, ${PICK_BOOK.title}, 100000, 'stated')`;
+      await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${E2E_USER}, ${PICK_BOOK.id}, 'to_read')`;
+    } finally {
+      await sql.end();
+    }
+    // The quarter after the one you're in: with 0 weeks it opens on its own first day, so today it is closed.
+    const i = YEAR * 4 + QUARTER;
+    const next = { year: Math.floor(i / 4), q: (i % 4) + 1 };
+    const opens = closedUntil(`${next.year}-Q${next.q}`, DAY, 0);
+    expect(opens).toBe(`${next.year}-${String((next.q - 1) * 3 + 1).padStart(2, "0")}-01`);
+
+    await page.goto(`/books/list?q=${encodeURIComponent(PICK_BOOK.title)}`);
+    const more = page.getByRole("button", { name: `More for ${PICK_BOOK.title}` });
+    await hydrated(more);
+    await more.click();
+    await page.getByRole("menuitem", { name: "Plan for…" }).click();
+    const sheet = page.getByRole("dialog", { name: PICK_BOOK.title });
+    await expect(sheet.locator(".pp-sum").first()).toBeVisible();
+    await sheet.getByRole("button", { name: new RegExp(`^${next.year}`) }).click();
+    const chip = sheet.getByRole("group", { name: `Quarter of ${next.year}` }).getByRole("button", { name: new RegExp(`^Q${next.q}`) });
+    await expect(chip).toHaveAttribute("aria-disabled", "true");
+    await expect(chip.locator(".pp-sum")).toHaveText(`Opens ${opensLabel(opens!)}`);
+    await expect(chip.locator(".pp-sum")).toHaveText(/^Opens 1 (Jan|Apr|Jul|Oct)$/);
+  });
+
+  test("meets the floor: a named stepper of real buttons on a 44px row, 4.5:1 text, axe clean, no sideways scroll (AC-6)", FLOOR, async ({ page }) => {
+    await open(page);
+    await expect(group(page, WEEKS).getByRole("button")).toHaveCount(3);
+    for (const b of await group(page, WEEKS).getByRole("button").all()) {
+      const box = (await b.boundingBox())!;
+      expect(box.height).toBeGreaterThanOrEqual(24);
+      expect(box.width).toBeGreaterThanOrEqual(24);
+    }
+    expect((await opensRow(page).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    // Nothing in the row resolves to --danger at the default (at the bound, with its reason showing, is the next test).
+    const danger = await tokenColour(page, "--danger");
+    const painted = () => opensRow(page).evaluate((row) => [row, ...row.querySelectorAll("*")].flatMap((el) => {
+      const s = getComputedStyle(el);
+      return [s.color, s.backgroundColor, s.borderTopColor, s.outlineColor];
+    }));
+    expect(await painted()).not.toContain(danger);
+    expect(await contrastFailures(page)).toEqual([]);
+    await expectNoAxeViolations(page, AXE);
+    await expectNoHorizontalScroll(page);
+  });
+
+  test("at its bound the row says why, and still nothing is red (AC-6)", ONCE, async ({ page }) => {
+    const sql = testSql();
+    try { await sql`INSERT INTO reading_settings (user_id, plan_opens_weeks) VALUES (${E2E_USER}, 0)`; } finally { await sql.end(); }
+    await open(page);
+    await expect(press(page, "Decrease", WEEKS)).toHaveAttribute("aria-disabled", "true");
+    await expect(press(page, "Decrease", WEEKS)).toHaveAccessibleDescription("The lowest is 0");
+    const danger = await tokenColour(page, "--danger");
+    const painted = await opensRow(page).evaluate((row) => [row, ...row.querySelectorAll("*")].flatMap((el) => {
+      const s = getComputedStyle(el);
+      return [s.color, s.backgroundColor, s.borderTopColor, s.outlineColor];
+    }));
+    expect(painted).not.toContain(danger);
+    expect(await contrastFailures(page)).toEqual([]);
+  });
+
+  // Sets its own viewports and themes: runs once, in w390-light.
+  test("Settings with Open the next quarter at every width, light and dark (AC-6)", ONCE, async ({ page }, info) => {
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      for (const [width, height] of [[360, 780], [390, 844], [412, 915], [768, 1024], [1024, 768], [1280, 800]]) {
+        await page.setViewportSize({ width, height });
+        await open(page);
+        await hydrated(press(page, "Decrease", WEEKS));
+        await expectNoHorizontalScroll(page);
+        await opensRow(page).scrollIntoViewIfNeeded();
+        await screenshot(page, info, `settings-plan-opens-${width}-${colorScheme}`);
+      }
     }
   });
 });

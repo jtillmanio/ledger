@@ -11,6 +11,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { E2E_USER } from "../../scripts/lib/e2e.mjs";
 import { today } from "../../src/lib/finish-date";
+import { closedUntil, opensLabel } from "../../src/lib/plan-open";
 import { testSql } from "../db";
 import { expectNoAxeViolations, expectNoHorizontalScroll, hydrated, screenshot } from "./helpers";
 
@@ -29,11 +30,13 @@ const NEXT_YEAR = THIS_YEAR + 1;
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 const period = (y: number, n: number) => `${y}-Q${n}`;
 const BOOK = { id: "e2e-pq-earlier", title: "Earlier Quarter Book" };
+/** A book planned in next year's Q2 before it closed (task 5.34: it stays where it is). */
+const HELD = { id: "e2e-pq-held", title: "Held Over Quarter Book" };
 
-async function withSql(work: (sql: ReturnType<typeof testSql>) => Promise<void>) {
+async function withSql<T>(work: (sql: ReturnType<typeof testSql>) => Promise<T>): Promise<T> {
   const sql = testSql();
   try {
-    await work(sql);
+    return await work(sql);
   } finally {
     await sql.end();
   }
@@ -56,7 +59,8 @@ async function open(page: Page, url: string) {
   // The loading skeletons stream first and are swapped out: the page is what is left when none is busy.
   await page.locator('.planrail[role="group"]').waitFor();
   await expect(page.locator("main[aria-busy]")).toHaveCount(0);
-  await hydrated(page.locator(".plan-open h2"));
+  // The header's Plan Y… is on every year's page; an open quarter may not be (an empty one not open yet is a row, task 5.34).
+  await hydrated(page.locator(".plan-head-acts button").first());
 }
 
 /** The quarters in the order the page draws them: those ahead, then those inside *Earlier this year*. */
@@ -113,13 +117,55 @@ for (const [width, height] of [[390, 844], [1280, 800]]) {
     await screenshot(page, info, `plan-earlier-closed-${width}`);
   });
 
-  test(`at ${width}px next year is Q1–Q4 in order, with no Earlier this year (AC-1)`, ONCE, async ({ page }) => {
+  // Task 5.34, part 3 of 4 (TASK-211, AC-1, AC-3): next year's quarters not open yet are drawn closed. One holding
+  // nothing is a row reading *Opens …* with nothing to press; one holding a book planned before lists it, with no Plan
+  // this quarter…. Q3 is closed on every day (12 weeks at most is under a quarter); Q1 is open in its last two weeks.
+  test(`at ${width}px next year is Q1–Q4 in order, with no Earlier this year, and each quarter not open yet drawn closed (AC-1; TASK-211 AC-1, AC-3)`, ONCE, async ({ page }, info) => {
     await page.setViewportSize({ width, height });
+    await withSql(async (sql) => {
+      await sql`INSERT INTO books (id, title, word_count, word_count_source) VALUES (${HELD.id}, ${HELD.title}, 90000, 'stated')`;
+      await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${E2E_USER}, ${HELD.id}, 'to_read')`;
+      await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${E2E_USER}, ${HELD.id}, ${period(NEXT_YEAR, 2)},
+        (SELECT COALESCE(MAX(ordinal), 0) + 1 FROM reading_plan WHERE user_id = ${E2E_USER} AND period = ${period(NEXT_YEAR, 2)}))`;
+    });
     await open(page, `/books/plan?year=${NEXT_YEAR}`);
     expect(await drawn(page)).toEqual({ ahead: range(1, 4).map((n) => period(NEXT_YEAR, n)), earlier: [] });
-    await expect(page.locator(".plan-open")).toHaveAttribute("data-period", period(NEXT_YEAR, 1));
     await expect(page.getByRole("button", { name: "Earlier this year" })).toHaveCount(0);
+
+    const weeks = await withSql(async (sql) =>
+      (await sql<{ w: number }[]>`SELECT plan_opens_weeks AS w FROM reading_settings WHERE user_id = ${E2E_USER}`)[0]?.w ?? 2);
+    const q3 = period(NEXT_YEAR, 3);
+    const opens = closedUntil(q3, DAY, weeks)!;
+    // An empty Q3 is a row reading Opens …: not a button, no Plan this quarter…, and Suggest never names it.
+    const row = page.locator(`.plan-sum-row[data-closed="true"]:has([data-period="${q3}"])`);
+    await expect(row).toHaveText(`Q3 ${NEXT_YEAR}Opens ${opensLabel(opens)}`);
+    await expect(row.locator("button, a")).toHaveCount(0);
+    await expect(page.locator(`button.plan-this[data-plan-target="${q3}"]`)).toHaveCount(0);
+    await expect(page.locator(`button.plan-suggest[data-plan-target="${q3}"]`)).toHaveCount(0);
+    // Q2 holds a book planned before it closed: its row opens to list it, with Opens … where Plan this quarter… was.
+    const q2 = period(NEXT_YEAR, 2);
+    const sum = page.locator(`button.plan-sum[data-period="${q2}"]`);
+    await sum.click();
+    const opened = page.locator(`.plan-open[data-period="${q2}"]`);
+    await expect(opened.locator(".plan-row .row-title")).toContainText([HELD.title]);
+    await expect(opened.locator("button.plan-this")).toHaveCount(0);
+    await expect(opened.locator(".plan-this-closed")).toHaveText(`Opens ${opensLabel(closedUntil(q2, DAY, weeks)!)}`);
+
+    // Grey, never red; axe finds nothing; no sideways scroll.
+    const danger = await page.evaluate(() => {
+      const probe = document.createElement("i");
+      probe.style.color = "var(--danger)";
+      document.body.append(probe);
+      const c = getComputedStyle(probe).color;
+      probe.remove();
+      return c;
+    });
+    const painted = await page.locator(".plan-quarters, .plan-quarters *, .planrail, .planrail *").evaluateAll((els) =>
+      els.flatMap((el) => { const s = getComputedStyle(el); return [s.color, s.backgroundColor, s.borderTopColor]; }));
+    expect(painted).not.toContain(danger);
     await expectNoAxeViolations(page, AXE, "main");
+    await expectNoHorizontalScroll(page);
+    await screenshot(page, info, `plan-closed-quarters-${width}`);
   });
 }
 

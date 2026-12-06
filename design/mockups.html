@@ -3562,6 +3562,92 @@ body[data-vp="phone"] .screen[data-id="status"] .frame.fin-f[data-w="p360"]{disp
 </div></div></div>
 
 
+<!-- Task 5.34 (TASK-211, D-210): 2027 on 18 Dec 2026 with Open the next quarter at 2 weeks. Q1 has just opened and
+     is open, with Plan this quarter...; Q2 holds a book planned before it closed: its row lists it, Opens 18 Mar where
+     the button was; Q3 and Q4 hold nothing: one grey row each, Opens 17 Jun and Opens 17 Sep, nothing to press. The room
+     row and Suggest count Q1 only. The rail (desktop) draws the same days in its closed columns' foot; it takes no drop. -->
+<div class="frame" data-w="phone"><div class="frame-in"><div class="app" data-theme="light" data-medium="books">
+  <nav class="bar" aria-label="Media"><span class="home">Ledger</span><button class="medbtn" data-medium="books" aria-label="Books, switch medium" aria-haspopup="dialog" aria-expanded="false">Books<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" style="fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="m6 9 6 6 6-6"/></svg></button><a class="iconbtn search" aria-label="Search (Ctrl K)"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></a><a class="iconbtn" aria-label="Settings"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></a></nav>
+  <div class="wrap">
+    <h1 class="t">Plan</h1>
+    <p class="muted small mono" style="margin:.125rem 0 .5rem">3 books &middot; 822k of 3.04M</p>
+    <div class="chips"><span class="chip">2026</span><span class="chip" data-on aria-current="true">2027</span><span class="chip">2028</span><span class="chip">2029</span><span class="chip">2030</span></div>
+    <div class="group" style="margin-top:.75rem">
+      <div class="frow" style="display:block;border:0">
+        <div style="display:flex;align-items:center;gap:.5rem"><h3 class="s" style="margin:0;flex:1">Q1 2027<span class="more">704k of 760k</span></h3><button class="btn sec sm">Plan this quarter&hellip;</button></div>
+        <div class="row"><div class="rb"><span class="rh"><span class="rt">The Way of Kings</span><span class="rm mono">383k</span></span><div class="rs"><a class="plink" href="#">Brandon Sanderson</a> &middot; <a class="plink" href="#">Cosmere</a></div></div><button class="btn sec sm">Move</button></div>
+        <div class="row"><div class="rb"><span class="rh"><span class="rt">Piranesi</span><span class="rm mono">~86k</span></span><div class="rs"><a class="plink" href="#">Susanna Clarke</a></div></div><button class="btn sec sm">Move</button></div>
+      </div>
+    </div>
+    <div class="frow" style="border:1px solid var(--faint-deco);border-radius:12px;margin-top:.5rem"><b>Q2 2027</b><span class="mono" style="color:var(--muted);font-size:.8125rem">118k</span><span style="font-size:.8125rem;color:var(--muted)">1 book</span><span style="margin-left:auto;font-size:.8125rem;color:var(--muted)">Opens 18 Mar</span></div>
+    <div class="frow" style="border:1px solid var(--faint-deco);border-radius:12px;margin-top:.5rem;background:transparent"><b style="font-weight:600;color:var(--ink-2)">Q3 2027</b><span style="margin-left:auto;font-size:.8125rem;color:var(--muted)">Opens 17 Jun</span></div>
+    <div class="frow" style="border:1px solid var(--faint-deco);border-radius:12px;margin-top:.5rem;background:transparent"><b style="font-weight:600;color:var(--ink-2)">Q4 2027</b><span style="margin-left:auto;font-size:.8125rem;color:var(--muted)">Opens 17 Sep</span></div>
+    <div class="group" style="margin-top:.75rem"><div class="frow" style="display:block"><div class="rh"><b>56k of room in Q1</b></div>
+      <div class="rs">Suggest finds books for the quarter with the most room.</div></div>
+      <div style="padding:0 .875rem .75rem"><button class="btn sec sm">Suggest</button></div></div>
+  </div>
+</div></div></div>
+<div class="frame" data-w="tab"><div class="frame-in"><div class="app" data-theme="light" data-medium="books" style="position:relative"><nav class="rail" aria-label="Main"><span class="rail-word" aria-hidden="true">L</span><div class="rwell" role="group" aria-label="Medium"><a class="rw"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 5v16"/><path d="M20.001 19A2 2 0 0022 17V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2z"/></svg><span class="rl">Comics</span></a><a class="rw" aria-current="page"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/></svg><span class="rl">Books</span></a><a class="rw"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="m17 2-5 5-5-5"/><rect width="20" height="15" x="2" y="7" rx="2"/></svg><span class="rl">Watch</span></a></div><div class="rg"><a class="ri"><span class="pill"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg></span><span class="rl">Dashboard</span></a><a class="ri"><span class="pill"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M13 5h8"/><path d="M13 12h8"/><path d="M13 19h8"/><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/></svg></span><span class="rl">Status</span></a><a class="ri"><span class="pill"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 7a2 2 0 0 0-2 2v11"/><path d="M5.803 18H5a2 2 0 0 0 0 4h9.5a.5.5 0 0 0 .5-.5V21"/><path d="M9 15V4a2 2 0 0 1 2-2h9.5a.5.5 0 0 1 .5.5v14a.5.5 0 0 1-.5.5H11a2 2 0 0 1 0-4h10"/></svg></span><span class="rl">Library</span></a><a class="ri" aria-current="page"><span class="pill"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M16 2v3"/><path d="M3 9h18"/><path d="M8 2v3"/><path d="M17 13h-6"/><path d="M13 17H7"/><path d="M7 13h.01"/><path d="M17 17h.01"/></svg></span><span class="rl">Plan</span></a><a class="ri"><span class="pill"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/></svg></span><span class="rl">Shelves</span></a><a class="ri"><span class="pill"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M10 2v8l3-3 3 3V2"/><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/></svg></span><span class="rl">Series</span></a><a class="ri"><span class="pill"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M11 5h10"/><path d="M11 12h10"/><path d="M11 19h10"/><path d="M4 4h1v5"/><path d="M4 9h2"/><path d="M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02"/></svg></span><span class="rl">Top</span></a><a class="ri"><span class="pill"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M16 14v2.2l1.6 1"/><path d="M16 2v4"/><path d="M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5"/><path d="M3 10h5"/><path d="M8 2v4"/><circle cx="16" cy="16" r="6"/></svg></span><span class="rl">Coming out</span></a><a class="ri"><span class="pill"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></span><span class="rl">Add</span></a></div><span class="rrule"></span><a class="ri"><span class="pill"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg><span class="rcount">6</span></span><span class="rl">Inbox</span></a><a class="ri"><span class="pill"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M8 6h10"/><path d="M6 12h9"/><path d="M11 18h7"/></svg></span><span class="rl">Progress</span></a><span class="grow"></span><a class="ri"><span class="pill"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span><span class="rl">Search</span></a><a class="ri"><span class="pill"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></span><span class="rl">Settings</span></a></nav>
+  <div class="wrap tb">
+    <h1 class="t">Plan</h1>
+    <p class="muted small mono" style="margin:.125rem 0 .5rem">3 books &middot; 822k of 3.04M</p>
+    <div class="chips"><span class="chip">2026</span><span class="chip" data-on aria-current="true">2027</span><span class="chip">2028</span><span class="chip">2029</span><span class="chip">2030</span></div>
+    <div class="group" style="margin-top:.75rem">
+      <div class="frow" style="display:block;border:0">
+        <div style="display:flex;align-items:center;gap:.5rem"><h3 class="s" style="margin:0;flex:1">Q1 2027<span class="more">704k of 760k</span></h3><button class="btn sec sm">Plan this quarter&hellip;</button></div>
+        <div class="row"><div class="rb"><span class="rh"><span class="rt">The Way of Kings</span><span class="rm mono">383k</span></span><div class="rs"><a class="plink" href="#">Brandon Sanderson</a> &middot; <a class="plink" href="#">Cosmere</a></div></div><button class="btn sec sm">Move</button></div>
+        <div class="row"><div class="rb"><span class="rh"><span class="rt">Piranesi</span><span class="rm mono">~86k</span></span><div class="rs"><a class="plink" href="#">Susanna Clarke</a></div></div><button class="btn sec sm">Move</button></div>
+      </div>
+    </div>
+    <div class="frow" style="border:1px solid var(--faint-deco);border-radius:12px;margin-top:.5rem"><b>Q2 2027</b><span class="mono" style="color:var(--muted);font-size:.8125rem">118k</span><span style="font-size:.8125rem;color:var(--muted)">1 book</span><span style="margin-left:auto;font-size:.8125rem;color:var(--muted)">Opens 18 Mar</span></div>
+    <div class="frow" style="border:1px solid var(--faint-deco);border-radius:12px;margin-top:.5rem;background:transparent"><b style="font-weight:600;color:var(--ink-2)">Q3 2027</b><span style="margin-left:auto;font-size:.8125rem;color:var(--muted)">Opens 17 Jun</span></div>
+    <div class="frow" style="border:1px solid var(--faint-deco);border-radius:12px;margin-top:.5rem;background:transparent"><b style="font-weight:600;color:var(--ink-2)">Q4 2027</b><span style="margin-left:auto;font-size:.8125rem;color:var(--muted)">Opens 17 Sep</span></div>
+    <div class="group" style="margin-top:.75rem"><div class="frow" style="display:block"><div class="rh"><b>56k of room in Q1</b></div>
+      <div class="rs">Suggest finds books for the quarter with the most room.</div></div>
+      <div style="padding:0 .875rem .75rem"><button class="btn sec sm">Suggest</button></div></div>
+  </div>
+</div></div></div>
+<div class="frame" data-w="desk"><div class="frame-in"><div class="app" data-theme="light" data-medium="books" style="position:relative">
+    <aside class="side"><div class="brand">Ledger</div>
+    <a class="sx"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Search<span class="kbd">Ctrl K</span></a>
+    <div class="grp">Media</div>
+    <a class="mrow"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 5v16"/><path d="M20.001 19A2 2 0 0022 17V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2z"/></svg>Comics<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+    <button type="button" class="mrow" aria-expanded="true"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/></svg>Books<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+    <div class="nest"><a>Dashboard</a><a>Status</a><a>Library</a><a>Plan</a><a>Shelves</a><a>Series</a><a>Top books</a><a>Coming out</a><a>Add</a></div>
+    <a class="mrow"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m17 2-5 5-5-5"/><rect width="20" height="15" x="2" y="7" rx="2"/></svg>Watch<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+    <div class="grp">Across media</div>
+    <a><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>Inbox<span class="kbd">6</span></a>
+    <a><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M8 6h10"/><path d="M6 12h9"/><path d="M11 18h7"/></svg>Progress</a>
+    <a class="sfoot"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>Settings</a>
+    <div class="syncpill" role="status" aria-live="polite" data-state="online">Synced</div>
+    </aside>
+  <div class="main"><div class="wrap">
+    <h1 class="t">Plan</h1>
+    <p class="muted small mono" style="margin:.125rem 0 .5rem">3 books &middot; 822k of 3.04M</p>
+    <div class="chips"><span class="chip">2026</span><span class="chip" data-on aria-current="true">2027</span><span class="chip">2028</span><span class="chip">2029</span><span class="chip">2030</span></div>
+    <div style="display:flex;gap:.5rem;margin-top:.75rem;text-align:center;font-size:.6875rem">
+      <div style="flex:1;border-top:1px solid var(--rule);padding-top:.3125rem"><b style="font-size:.75rem">Q1</b><br><span class="mono" style="color:var(--muted)">704k / 760k</span><br><span class="bdg dn">56k room</span></div>
+      <div style="flex:1;border-top:1px solid var(--rule);padding-top:.3125rem"><b style="font-size:.75rem">Q2</b><br><span class="mono" style="color:var(--muted)">118k / 760k</span><br><span style="color:var(--muted)">Opens 18 Mar</span></div>
+      <div style="flex:1;border-top:1px solid var(--rule);padding-top:.3125rem"><b style="font-size:.75rem">Q3</b><br><span class="mono" style="color:var(--muted)">0 / 760k</span><br><span style="color:var(--muted)">Opens 17 Jun</span></div>
+      <div style="flex:1;border-top:1px solid var(--rule);padding-top:.3125rem"><b style="font-size:.75rem">Q4</b><br><span class="mono" style="color:var(--muted)">0 / 760k</span><br><span style="color:var(--muted)">Opens 17 Sep</span></div>
+      <div style="flex:0 0 5rem;border-top:1px dashed var(--blocked);padding-top:.3125rem"><b style="font-size:.75rem">2027 &middot; no quarter</b><br><span class="mono" style="color:var(--muted)">0</span></div>
+    </div>
+    <div class="group" style="margin-top:.75rem">
+      <div class="frow" style="display:block;border:0">
+        <div style="display:flex;align-items:center;gap:.5rem"><h3 class="s" style="margin:0;flex:1">Q1 2027<span class="more">704k of 760k</span></h3><button class="btn sec sm">Plan this quarter&hellip;</button></div>
+        <div class="row"><div class="rb"><span class="rh"><span class="rt">The Way of Kings</span><span class="rm mono">383k</span></span><div class="rs"><a class="plink" href="#">Brandon Sanderson</a> &middot; <a class="plink" href="#">Cosmere</a></div></div><button class="btn sec sm">Move</button></div>
+        <div class="row"><div class="rb"><span class="rh"><span class="rt">Piranesi</span><span class="rm mono">~86k</span></span><div class="rs"><a class="plink" href="#">Susanna Clarke</a></div></div><button class="btn sec sm">Move</button></div>
+      </div>
+    </div>
+    <div class="frow" style="border:1px solid var(--faint-deco);border-radius:12px;margin-top:.5rem"><b>Q2 2027</b><span class="mono" style="color:var(--muted);font-size:.8125rem">118k</span><span style="font-size:.8125rem;color:var(--muted)">1 book</span><span style="margin-left:auto;font-size:.8125rem;color:var(--muted)">Opens 18 Mar</span></div>
+    <div class="frow" style="border:1px solid var(--faint-deco);border-radius:12px;margin-top:.5rem;background:transparent"><b style="font-weight:600;color:var(--ink-2)">Q3 2027</b><span style="margin-left:auto;font-size:.8125rem;color:var(--muted)">Opens 17 Jun</span></div>
+    <div class="frow" style="border:1px solid var(--faint-deco);border-radius:12px;margin-top:.5rem;background:transparent"><b style="font-weight:600;color:var(--ink-2)">Q4 2027</b><span style="margin-left:auto;font-size:.8125rem;color:var(--muted)">Opens 17 Sep</span></div>
+    <div class="group" style="margin-top:.75rem"><div class="frow" style="display:block"><div class="rh"><b>56k of room in Q1</b></div>
+      <div class="rs">Suggest finds books for the quarter with the most room.</div></div>
+      <div style="padding:0 .875rem .75rem"><button class="btn sec sm">Suggest</button></div></div>
+  </div></div>
+</div></div></div>
+
 <div class="notes"><h3>Plan by quarter</h3>
   <p><span class="chg">Dec 2026, task 5.27:</span> in the year you're in, the quarter you're in carries the same pace line as the dashboard when it won't fit its days left, under that quarter whether it is open or folded. This frame is 2027, a quarter ahead, so it draws none (AC-4); the line on the plan page is drawn on <code>rebalance</code>.</p>
   <p><span class="chg">v4 changes:</span> the four quarter cards become the plan rail at full size — the same picture as the books dashboard, with the titles legible inside the blocks. The over-budget badge is amber, not red.</p>
@@ -3578,6 +3664,7 @@ body[data-vp="phone"] .screen[data-id="status"] .frame.fin-f[data-w="p360"]{disp
     <li><b>Desktop:</b> the rail is taller so every block carries its title, and the capacity card and the unplaced pile move to a sticky rail — the two things you act on while you drag.</li>
     <li><span class="chg">Nov 2026, task 2.10b (drawn before it was built):</span> the <b>planning sheet</b>. <i>Plan 2027&hellip;</i> in the header (any of the five years), <i>Plan this quarter&hellip;</i> on each quarter, and the room row&rsquo;s <b>Suggest</b> (the quarter ahead with the most room) open it. Suggestions are grouped by why, in the roadmap&rsquo;s order, five a group then <i>More</i>; each row is the title, its words (<code>~</code> when estimated), the place line (D-134), a reason line and <b>Put in Q2</b> (for a year, the bare year and four quarter chips); an Unlisted book carries the <i>Unlisted</i> tag; a planned one shows its period and <b>Move here</b>; <i>Not now</i> hides a row until the sheet closes. A placement reads <i>&#10003; In Q2 &middot; Undo</i> and the sheet stays open. The budget line is the target against its capacity; over it, amber with <b>Accept as a stretch year</b>, never red. Below 1024px it is the shared sheet (phone, and the 834px frame for a year); from 1024px it is the side rail beside the plan rail, which traps nothing.</li>
     <li><span class="chg">Dec 2026, task 5.22 (TASK-169):</span> the last phone frame. <b>The plan opens on the quarter you&rsquo;re in.</b> In the year you&rsquo;re in, that quarter comes first (open, as before), then the later ones; the quarters already over fold under <b>Earlier this year</b>, a grey 44px button below them, closed on load, with <code>aria-expanded</code> following. Opening it lists them in order, Q1 first, as summary rows, and focus stays on the button; one opened there is a quarter like any other (its rows, <b>Move</b>, <i>Plan this quarter&hellip;</i>). In Q1 nothing is over and no button is drawn. Any other year is Q1 to Q4 in order. The rail stays Q1 to Q4: it is a time axis.</li>
+    <li><span class="chg">Dec 2026, task 5.34 (TASK-211, D-210):</span> the last three frames (phone, 834px, desktop), 2027 on 18 Dec. A quarter that isn't open yet offers no <i>Plan this quarter&hellip;</i>: holding nothing it is one grey row, <i>Q3 2027 &middot; Opens 17 Jun</i>, with nothing to press; holding a book planned before it closed, it lists it as any quarter does, with <i>Opens 18 Mar</i> where the button was. The room row and <i>Suggest</i> count open quarters only, so a year with every quarter closed has neither. On the desktop rail a closed column says when it opens in its foot and takes no drop: the drag readout says <i>Q3 opens 17 Jun</i> and the block returns. <i>Place them</i> offers a closed quarter disabled, with the same words.</li>
   </ul></div>
 </section>
 
@@ -3712,6 +3799,103 @@ body[data-vp="phone"] .screen[data-id="status"] .frame.fin-f[data-w="p360"]{disp
 </div>
 </div></div></div>
 
+<!-- Task 5.34 (TASK-211, D-210): the picker on 18 Dec 2026 with Open the next quarter at 2 weeks: Q1 2027 has just
+     opened; Q2-Q4 are closed, each chip dashed and grey with the day it opens in place of its total. -->
+<div class="frame" data-w="phone"><div class="frame-in"><div class="app" data-theme="light" data-medium="books">
+  <nav class="bar" aria-label="Media"><span class="home">Ledger</span><button class="medbtn" data-medium="books" aria-label="Books, switch medium" aria-haspopup="dialog" aria-expanded="false">Books<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" style="fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="m6 9 6 6 6-6"/></svg></button><a class="iconbtn search" aria-label="Search (Ctrl K)"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></a><a class="iconbtn" aria-label="Settings"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></a></nav>
+  <div class="wrap" style="position:relative">
+    <h1 class="t">Library</h1>
+    <div style="position:absolute;inset:0;top:-1rem;margin:0 -.875rem;background:rgba(10,12,16,.5);z-index:16"></div>
+    <div style="position:sticky;bottom:.75rem;z-index:17"><div class="sheet" style="margin:0">
+      <div style="display:flex;gap:.625rem;align-items:center;padding-bottom:.75rem;border-bottom:1px solid var(--rule);margin-bottom:.75rem">
+        <span class="cv s k5">TRS</span>
+        <div style="min-width:0">
+          <div style="font-weight:700;font-size:.9375rem">Tress of the Emerald Sea</div>
+          <div class="lede"><a class="plink" href="#">Brandon Sanderson</a> &middot; <a class="plink" href="#">Cosmere</a> &middot; <span class="mono">118k words</span></div>
+        </div>
+      </div>
+      <h4 style="font-size:.8125rem;color:var(--muted);font-weight:600;margin:0 0 .5rem">Move to</h4>
+      <div class="chips" style="margin-bottom:.625rem">
+        <span class="chip" role="button" aria-pressed="false" tabindex="0">2026<span class="mono" style="font-size:.6875rem;opacity:.7">&middot;512k</span></span><span class="chip" role="button" aria-pressed="true" tabindex="0" data-on>2027<span class="mono" style="font-size:.6875rem;opacity:.7">&middot;1.30M</span></span><span class="chip" role="button" aria-pressed="false" tabindex="0">2028<span class="mono" style="font-size:.6875rem;opacity:.7">&middot;0</span></span><span class="chip" role="button" aria-pressed="false" tabindex="0">2029<span class="mono" style="font-size:.6875rem;opacity:.7">&middot;0</span></span><span class="chip" role="button" aria-pressed="false" tabindex="0">2030<span class="mono" style="font-size:.6875rem;opacity:.7">&middot;0</span></span><span class="chip" role="button" aria-pressed="false" tabindex="0">On deck</span><span class="chip" role="button" aria-pressed="false" tabindex="0">Someday</span>
+      </div>
+      <div class="chips" role="group" aria-label="Quarter of 2027">
+        <span class="chip" role="button" aria-pressed="false" tabindex="0">No quarter yet<span class="mono" style="font-size:.6875rem;opacity:.7">&middot;1.30M</span></span>
+        <span class="chip" role="button" aria-pressed="false" tabindex="0">Q1<span class="mono" style="font-size:.6875rem;opacity:.7">&middot;704k</span></span>
+        <span class="chip" role="button" aria-pressed="false" aria-disabled="true" aria-describedby="mp-q2-ph" tabindex="0" style="border-style:dashed;border-color:var(--faint-deco);color:var(--muted);cursor:not-allowed">Q2<span id="mp-q2-ph" style="font-size:.6875rem">Opens 18 Mar</span></span>
+        <span class="chip" role="button" aria-pressed="false" aria-disabled="true" aria-describedby="mp-q3-ph" tabindex="0" style="border-style:dashed;border-color:var(--faint-deco);color:var(--muted);cursor:not-allowed">Q3<span id="mp-q3-ph" style="font-size:.6875rem">Opens 17 Jun</span></span>
+        <span class="chip" role="button" aria-pressed="false" aria-disabled="true" aria-describedby="mp-q4-ph" tabindex="0" style="border-style:dashed;border-color:var(--faint-deco);color:var(--muted);cursor:not-allowed">Q4<span id="mp-q4-ph" style="font-size:.6875rem">Opens 17 Sep</span></span>
+      </div>
+      <div class="btnrow" style="margin-top:.75rem"><button class="btn" style="flex:1" aria-disabled="true" aria-describedby="mp-why-ph">Move to&hellip;</button><button class="btn sec">Cancel</button></div>
+      <p id="mp-why-ph" class="small muted" style="margin:.375rem 0 0;font-size:.75rem;color:var(--muted)">Choose where it goes first.</p>
+    </div></div>
+  </div>
+</div></div></div>
+<div class="frame" data-w="tab"><div class="frame-in"><div class="app" data-theme="light" data-medium="books" style="position:relative"><nav class="rail" aria-label="Main"><span class="rail-word" aria-hidden="true">L</span><div class="rwell" role="group" aria-label="Medium"><a class="rw"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 5v16"/><path d="M20.001 19A2 2 0 0022 17V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2z"/></svg><span class="rl">Comics</span></a><a class="rw" aria-current="page"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/></svg><span class="rl">Books</span></a><a class="rw"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="m17 2-5 5-5-5"/><rect width="20" height="15" x="2" y="7" rx="2"/></svg><span class="rl">Watch</span></a></div><div class="rg"><a class="ri"><span class="pill"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg></span><span class="rl">Dashboard</span></a><a class="ri"><span class="pill"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M13 5h8"/><path d="M13 12h8"/><path d="M13 19h8"/><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/></svg></span><span class="rl">Status</span></a><a class="ri"><span class="pill"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 7a2 2 0 0 0-2 2v11"/><path d="M5.803 18H5a2 2 0 0 0 0 4h9.5a.5.5 0 0 0 .5-.5V21"/><path d="M9 15V4a2 2 0 0 1 2-2h9.5a.5.5 0 0 1 .5.5v14a.5.5 0 0 1-.5.5H11a2 2 0 0 1 0-4h10"/></svg></span><span class="rl">Library</span></a><a class="ri"><span class="pill"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M16 2v3"/><path d="M3 9h18"/><path d="M8 2v3"/><path d="M17 13h-6"/><path d="M13 17H7"/><path d="M7 13h.01"/><path d="M17 17h.01"/></svg></span><span class="rl">Plan</span></a><a class="ri"><span class="pill"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/></svg></span><span class="rl">Shelves</span></a><a class="ri"><span class="pill"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M10 2v8l3-3 3 3V2"/><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/></svg></span><span class="rl">Series</span></a><a class="ri"><span class="pill"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M11 5h10"/><path d="M11 12h10"/><path d="M11 19h10"/><path d="M4 4h1v5"/><path d="M4 9h2"/><path d="M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02"/></svg></span><span class="rl">Top</span></a><a class="ri"><span class="pill"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M16 14v2.2l1.6 1"/><path d="M16 2v4"/><path d="M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5"/><path d="M3 10h5"/><path d="M8 2v4"/><circle cx="16" cy="16" r="6"/></svg></span><span class="rl">Coming out</span></a><a class="ri"><span class="pill"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></span><span class="rl">Add</span></a></div><span class="rrule"></span><a class="ri"><span class="pill"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg><span class="rcount">6</span></span><span class="rl">Inbox</span></a><a class="ri"><span class="pill"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M8 6h10"/><path d="M6 12h9"/><path d="M11 18h7"/></svg></span><span class="rl">Progress</span></a><span class="grow"></span><a class="ri"><span class="pill"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span><span class="rl">Search</span></a><a class="ri"><span class="pill"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></span><span class="rl">Settings</span></a></nav>
+  <div class="wrap tb"><div class="tb-head"><h1 class="t" style="opacity:.4">Library</h1></div></div>
+  <div class="scrim"></div><div style="position:absolute;left:7rem;right:7rem;bottom:1.5rem;z-index:20"><div class="sheet" style="margin:0">
+      <div style="display:flex;gap:.625rem;align-items:center;padding-bottom:.75rem;border-bottom:1px solid var(--rule);margin-bottom:.75rem">
+        <span class="cv s k5">TRS</span>
+        <div style="min-width:0">
+          <div style="font-weight:700;font-size:.9375rem">Tress of the Emerald Sea</div>
+          <div class="lede"><a class="plink" href="#">Brandon Sanderson</a> &middot; <a class="plink" href="#">Cosmere</a> &middot; <span class="mono">118k words</span></div>
+        </div>
+      </div>
+      <h4 style="font-size:.8125rem;color:var(--muted);font-weight:600;margin:0 0 .5rem">Move to</h4>
+      <div class="chips" style="margin-bottom:.625rem">
+        <span class="chip" role="button" aria-pressed="false" tabindex="0">2026<span class="mono" style="font-size:.6875rem;opacity:.7">&middot;512k</span></span><span class="chip" role="button" aria-pressed="true" tabindex="0" data-on>2027<span class="mono" style="font-size:.6875rem;opacity:.7">&middot;1.30M</span></span><span class="chip" role="button" aria-pressed="false" tabindex="0">2028<span class="mono" style="font-size:.6875rem;opacity:.7">&middot;0</span></span><span class="chip" role="button" aria-pressed="false" tabindex="0">2029<span class="mono" style="font-size:.6875rem;opacity:.7">&middot;0</span></span><span class="chip" role="button" aria-pressed="false" tabindex="0">2030<span class="mono" style="font-size:.6875rem;opacity:.7">&middot;0</span></span><span class="chip" role="button" aria-pressed="false" tabindex="0">On deck</span><span class="chip" role="button" aria-pressed="false" tabindex="0">Someday</span>
+      </div>
+      <div class="chips" role="group" aria-label="Quarter of 2027">
+        <span class="chip" role="button" aria-pressed="false" tabindex="0">No quarter yet<span class="mono" style="font-size:.6875rem;opacity:.7">&middot;1.30M</span></span>
+        <span class="chip" role="button" aria-pressed="false" tabindex="0">Q1<span class="mono" style="font-size:.6875rem;opacity:.7">&middot;704k</span></span>
+        <span class="chip" role="button" aria-pressed="false" aria-disabled="true" aria-describedby="mp-q2-tb" tabindex="0" style="border-style:dashed;border-color:var(--faint-deco);color:var(--muted);cursor:not-allowed">Q2<span id="mp-q2-tb" style="font-size:.6875rem">Opens 18 Mar</span></span>
+        <span class="chip" role="button" aria-pressed="false" aria-disabled="true" aria-describedby="mp-q3-tb" tabindex="0" style="border-style:dashed;border-color:var(--faint-deco);color:var(--muted);cursor:not-allowed">Q3<span id="mp-q3-tb" style="font-size:.6875rem">Opens 17 Jun</span></span>
+        <span class="chip" role="button" aria-pressed="false" aria-disabled="true" aria-describedby="mp-q4-tb" tabindex="0" style="border-style:dashed;border-color:var(--faint-deco);color:var(--muted);cursor:not-allowed">Q4<span id="mp-q4-tb" style="font-size:.6875rem">Opens 17 Sep</span></span>
+      </div>
+      <div class="btnrow" style="margin-top:.75rem"><button class="btn" style="flex:1" aria-disabled="true" aria-describedby="mp-why-tb">Move to&hellip;</button><button class="btn sec">Cancel</button></div>
+      <p id="mp-why-tb" class="small muted" style="margin:.375rem 0 0;font-size:.75rem;color:var(--muted)">Choose where it goes first.</p>
+    </div></div>
+</div></div></div>
+<div class="frame" data-w="desk"><div class="frame-in"><div class="app" data-theme="light" data-medium="books" style="position:relative">
+    <aside class="side"><div class="brand">Ledger</div>
+    <a class="sx"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Search<span class="kbd">Ctrl K</span></a>
+    <div class="grp">Media</div>
+    <a class="mrow"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 5v16"/><path d="M20.001 19A2 2 0 0022 17V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2z"/></svg>Comics<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+    <button type="button" class="mrow" aria-expanded="true"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/></svg>Books<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+    <div class="nest"><a>Dashboard</a><a>Status</a><a>Library</a><a>Plan</a><a>Shelves</a><a>Series</a><a>Top books</a><a>Coming out</a><a>Add</a></div>
+    <a class="mrow"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m17 2-5 5-5-5"/><rect width="20" height="15" x="2" y="7" rx="2"/></svg>Watch<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+    <div class="grp">Across media</div>
+    <a><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>Inbox<span class="kbd">6</span></a>
+    <a><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M8 6h10"/><path d="M6 12h9"/><path d="M11 18h7"/></svg>Progress</a>
+    <a class="sfoot"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>Settings</a>
+    <div class="syncpill" role="status" aria-live="polite" data-state="online">Synced</div>
+    </aside>
+  <div class="main"><div class="wrap">
+    <div class="dkdim"><h1 class="t">Library</h1></div>
+    <div class="dkdlg"><div class="sheet" style="margin:0">
+      <div style="display:flex;gap:.625rem;align-items:center;padding-bottom:.75rem;border-bottom:1px solid var(--rule);margin-bottom:.75rem">
+        <span class="cv s k5">TRS</span>
+        <div style="min-width:0">
+          <div style="font-weight:700;font-size:.9375rem">Tress of the Emerald Sea</div>
+          <div class="lede"><a class="plink" href="#">Brandon Sanderson</a> &middot; <a class="plink" href="#">Cosmere</a> &middot; <span class="mono">118k words</span></div>
+        </div>
+      </div>
+      <h4 style="font-size:.8125rem;color:var(--muted);font-weight:600;margin:0 0 .5rem">Move to</h4>
+      <div class="chips" style="margin-bottom:.625rem">
+        <span class="chip" role="button" aria-pressed="false" tabindex="0">2026<span class="mono" style="font-size:.6875rem;opacity:.7">&middot;512k</span></span><span class="chip" role="button" aria-pressed="true" tabindex="0" data-on>2027<span class="mono" style="font-size:.6875rem;opacity:.7">&middot;1.30M</span></span><span class="chip" role="button" aria-pressed="false" tabindex="0">2028<span class="mono" style="font-size:.6875rem;opacity:.7">&middot;0</span></span><span class="chip" role="button" aria-pressed="false" tabindex="0">2029<span class="mono" style="font-size:.6875rem;opacity:.7">&middot;0</span></span><span class="chip" role="button" aria-pressed="false" tabindex="0">2030<span class="mono" style="font-size:.6875rem;opacity:.7">&middot;0</span></span><span class="chip" role="button" aria-pressed="false" tabindex="0">On deck</span><span class="chip" role="button" aria-pressed="false" tabindex="0">Someday</span>
+      </div>
+      <div class="chips" role="group" aria-label="Quarter of 2027">
+        <span class="chip" role="button" aria-pressed="false" tabindex="0">No quarter yet<span class="mono" style="font-size:.6875rem;opacity:.7">&middot;1.30M</span></span>
+        <span class="chip" role="button" aria-pressed="false" tabindex="0">Q1<span class="mono" style="font-size:.6875rem;opacity:.7">&middot;704k</span></span>
+        <span class="chip" role="button" aria-pressed="false" aria-disabled="true" aria-describedby="mp-q2-dk" tabindex="0" style="border-style:dashed;border-color:var(--faint-deco);color:var(--muted);cursor:not-allowed">Q2<span id="mp-q2-dk" style="font-size:.6875rem">Opens 18 Mar</span></span>
+        <span class="chip" role="button" aria-pressed="false" aria-disabled="true" aria-describedby="mp-q3-dk" tabindex="0" style="border-style:dashed;border-color:var(--faint-deco);color:var(--muted);cursor:not-allowed">Q3<span id="mp-q3-dk" style="font-size:.6875rem">Opens 17 Jun</span></span>
+        <span class="chip" role="button" aria-pressed="false" aria-disabled="true" aria-describedby="mp-q4-dk" tabindex="0" style="border-style:dashed;border-color:var(--faint-deco);color:var(--muted);cursor:not-allowed">Q4<span id="mp-q4-dk" style="font-size:.6875rem">Opens 17 Sep</span></span>
+      </div>
+      <div class="btnrow" style="margin-top:.75rem"><button class="btn" style="flex:1" aria-disabled="true" aria-describedby="mp-why-dk">Move to&hellip;</button><button class="btn sec">Cancel</button></div>
+      <p id="mp-why-dk" class="small muted" style="margin:.375rem 0 0;font-size:.75rem;color:var(--muted)">Choose where it goes first.</p>
+    </div></div>
+  </div></div>
+</div></div></div>
+
 <div class="notes"><h3>Move / add to a quarter</h3>
   <p><span class="chg">Gap you caught:</span> v1–v3 had "Move" and "Plan for…" buttons with nothing behind them. This is that screen — one sheet, reused in three places.</p>
   <ul>
@@ -3724,6 +3908,7 @@ body[data-vp="phone"] .screen[data-id="status"] .frame.fin-f[data-w="p360"]{disp
   
     <li><b>834px</b>: <i>Move / add to a quarter</i> has no 834px frame of its own; it follows the sheet rule drawn in <code>bookdetail</code>'s 834px frame (640px, centred over the content column, the scrim over the rail) and the review does not draw it (task 6.24, TASK-146).</li>
     <li><span class="chg">Dec 2026, task 5.26:</span> for a <b>Read</b> book the sheet plans a <b>reread</b>: the header badge reads <i>Read &middot; reread not planned</i>, or <i>reread &middot; Q2 2027</i> once it is; <b>On deck</b> is not offered (it lists To read books only, so a reread goes in a year or a quarter); the Someday line reads <i>Someday takes the reread off the plan. The book stays Read.</i>; the toast says <i>Reread planned for Q2 2027</i>, or <i>Reread taken off the plan</i>. The book stays Read throughout.</li>
+    <li><span class="chg">Dec 2026, task 5.34 (TASK-211, D-210):</span> the last three frames (phone, 834px, desktop). A quarter that isn't open yet is drawn closed: its chip is dashed and grey, <code>aria-disabled</code>, and says the day it opens (<i>Opens 18 Mar</i>, tied by <code>aria-describedby</code>) in place of its total; a press chooses nothing and writes nothing. The quarter you're in, and the next from <i>Open the next quarter</i>'s weeks before it starts, are open; <i>No quarter yet</i>, <i>On deck</i> and <i>Someday</i> always are. The days come from the server with the totals; the add sheet's <i>Year or quarter&hellip;</i> and <i>Plan for&hellip;</i> are the same sheet. Grey, never red.</li>
   </ul></div>
 </section>
 
@@ -7217,6 +7402,12 @@ body[data-vp="phone"] .screen[data-id="status"] .frame.fin-f[data-w="p360"]{disp
         <span class="seg" role="group" aria-labelledby="pk-cad-ph" style="flex:1 1 100%;display:flex"><span role="button" aria-pressed="false" tabindex="0" style="flex:1;text-align:center">Monthly</span><span role="button" aria-pressed="true" tabindex="0" data-on style="flex:1;text-align:center">Quarterly</span><span role="button" aria-pressed="false" tabindex="0" style="flex:1;text-align:center">Never</span></span></div>
     </div>
 
+    <h3 class="s">Plan</h3>
+    <div class="group">
+      <div class="frow"><span style="display:flex;flex-direction:column;min-width:0"><span class="k">Open the next quarter</span><span class="faint" style="font-size:.75rem">2 weeks before it starts</span></span>
+        <span class="stepper" role="group" aria-label="Weeks before the next quarter" style="margin-left:auto"><b role="button" tabindex="0" aria-label="Decrease weeks before the next quarter">&minus;</b><button class="val" aria-label="Edit weeks before the next quarter">2</button><output class="sr-only">2</output><b role="button" tabindex="0" aria-label="Increase weeks before the next quarter">+</b></span></div>
+    </div>
+
     <h3 class="s">Appearance</h3>
     <div class="group">
       <div class="frow"><span class="k">Theme</span>
@@ -7273,6 +7464,11 @@ body[data-vp="phone"] .screen[data-id="status"] .frame.fin-f[data-w="p360"]{disp
       <div class="frow"><span class="k" id="pk-cad-tb">Review parked items</span>
         <span class="seg" role="group" aria-labelledby="pk-cad-tb" style="margin-left:auto"><span role="button" aria-pressed="false" tabindex="0">Monthly</span><span role="button" aria-pressed="true" tabindex="0" data-on>Quarterly</span><span role="button" aria-pressed="false" tabindex="0">Never</span></span></div>
     </div></div>
+      <div class="full"><h3 class="s">Plan</h3>
+<div class="group">
+  <div class="frow"><span style="display:flex;flex-direction:column;min-width:0"><span class="k">Open the next quarter</span><span class="faint" style="font-size:.75rem">2 weeks before it starts</span></span>
+        <span class="stepper" role="group" aria-label="Weeks before the next quarter" style="margin-left:auto"><b role="button" tabindex="0" aria-label="Decrease weeks before the next quarter">&minus;</b><button class="val" aria-label="Edit weeks before the next quarter">2</button><output class="sr-only">2</output><b role="button" tabindex="0" aria-label="Increase weeks before the next quarter">+</b></span></div>
+</div></div>
       <div class="full"><h3 class="s">Data</h3>
     <div class="group">
       <div class="frow"><span class="k">Volume map</span><span class="v">67 rules · 61 series</span><button class="btn sec sm">Edit</button></div>
@@ -7323,6 +7519,11 @@ body[data-vp="phone"] .screen[data-id="status"] .frame.fin-f[data-w="p360"]{disp
       <div class="frow"><span class="k" id="pk-cad-dk">Review parked items</span>
         <span class="seg" role="group" aria-labelledby="pk-cad-dk" style="margin-left:auto"><span role="button" aria-pressed="false" tabindex="0">Monthly</span><span role="button" aria-pressed="true" tabindex="0" data-on>Quarterly</span><span role="button" aria-pressed="false" tabindex="0">Never</span></span></div>
     </div>
+      <h3 class="s">Plan</h3>
+      <div class="group">
+        <div class="frow"><span style="display:flex;flex-direction:column;min-width:0"><span class="k">Open the next quarter</span><span class="faint" style="font-size:.75rem">2 weeks before it starts</span></span>
+        <span class="stepper" role="group" aria-label="Weeks before the next quarter" style="margin-left:auto"><b role="button" tabindex="0" aria-label="Decrease weeks before the next quarter">&minus;</b><button class="val" aria-label="Edit weeks before the next quarter">2</button><output class="sr-only">2</output><b role="button" tabindex="0" aria-label="Increase weeks before the next quarter">+</b></span></div>
+      </div>
     </div><div>
       <h3 class="s">Appearance</h3>
       <div class="group">
@@ -7357,6 +7558,7 @@ body[data-vp="phone"] .screen[data-id="status"] .frame.fin-f[data-w="p360"]{disp
     <li><b>Typed and held</b> (E11, MR-D18): <i>Minutes a day</i> is drawn typed (the number swapped for a numeric input, outlined in <code>--brand</code>) and <i>Words a minute</i> held (its + keeps a 1.5px <code>--brand</code> ring while it repeats; the button repeats after 400ms, then every 80ms); <i>Words per page</i> is at rest. Every stepper sits on <code>--sunk</code> with the base rule, no inline background (task 6.24, TASK-146).</li>
   
     <li><b>834px</b> (E17): <i>Reading pace</i> and <i>Appearance</i> side by side, <i>Parked</i> and <i>Data</i> the column's width below; every row the phone frame has stays. <i>Start on</i> (E17; task 6.25, TASK-147, MR-D7, D-178) sits in <i>Appearance</i> after <i>Show covers</i>, in all three frames: a dropdown chip naming its choice, <i>Last used</i> until one of <i>Comics · Books · Watch</i> is chosen, and opening <code>/</code> goes there; per device, so a phone and a desktop can open somewhere different. E17 also draws <i>Spotify</i> and <i>Your platforms</i> (<i>Data</i>: 9.x and 10.0), and <i>Review parked items, every medium</i> (8.8, 9.3, 10.3, D-182); those are left for their tasks (task 6.24, TASK-146).</li>
+    <li><b>Plan</b> (task 5.34, TASK-211, D-210), under <i>Parked</i> in all three frames: <i>Open the next quarter</i>, how many weeks before it starts the next quarter takes books, 0&ndash;12, <i>2 weeks before it starts</i> until you choose (<i>On its first day</i> at 0). A stepper as <i>Reading pace</i>'s: one save once the presses stop, with the usual Undo toast; a failed save puts the value back with Retry.</li>
   </ul></div>
 </section>
 

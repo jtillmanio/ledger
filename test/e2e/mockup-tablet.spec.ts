@@ -391,10 +391,11 @@ test.describe("AC-1 · settings' steppers, typed and held (E11, MR-D18)", ONCE, 
       document.querySelectorAll("section.screen").forEach((s) => s.classList.toggle("on", (s as HTMLElement).dataset.id === "settings"));
     });
     const f = page.locator('section.screen[data-id="settings"] .frame[data-w="phone"]');
-    await expect(f.locator(".stepper")).toHaveCount(3);
+    // The pace's three steppers, and Plan's Open the next quarter (task 5.34, TASK-211), at rest.
+    await expect(f.locator(".stepper")).toHaveCount(4);
     await expect(f.locator(".stepper input.val")).toHaveCount(1);
     await expect(f.locator(".stepper b[data-held]")).toHaveCount(1);
-    await expect(f.locator(".stepper button.val")).toHaveCount(2);
+    await expect(f.locator(".stepper button.val")).toHaveCount(3);
     const r = await f.evaluate((frame) => {
       const probe = (prop: "color" | "backgroundColor", v: string) => {
         const i = document.createElement("i");
@@ -413,7 +414,7 @@ test.describe("AC-1 · settings' steppers, typed and held (E11, MR-D18)", ONCE, 
         sunk: [...frame.querySelectorAll(".stepper")].map((e) => getComputedStyle(e).backgroundColor === sunk),
       };
     });
-    expect(r.sunk).toEqual([true, true, true]);
+    expect(r.sunk).toEqual([true, true, true, true]);
     expect(r.held).toContain(r.brand);
     expect(r.held).toContain("1.5px");
     expect(r.rest).not.toContain(r.brand);

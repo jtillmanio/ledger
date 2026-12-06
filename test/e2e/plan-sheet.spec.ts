@@ -6,9 +6,13 @@
 // with *Accept as a stretch year* past it, never red. Below 1024px it is the shared sheet; from 1024px a side rail.
 //
 // The fixture is the roadmap Check's, made here under *e2e-ps-* ids in next year (no other spec plans there and
-// leaves it planned), and removed after the last test. Figures are the fixture's own (D-7).
+// leaves it planned), and removed after the last test. Figures are the fixture's own (D-7). Since task 5.34 (TASK-211)
+// a quarter not open yet offers no *Plan this quarter…*, so the quarter's sheet is the quarter you're in (QT), the one
+// quarter open on every day, and the year's sheet is next year's.
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { E2E_USER } from "../../scripts/lib/e2e.mjs";
+import { today } from "../../src/lib/finish-date";
+import { closedUntil } from "../../src/lib/plan-open";
 import { easternYear } from "../../src/lib/settings";
 import { kWords } from "../../src/lib/plan-rail";
 import { testSql, type TestSql } from "../db";
@@ -24,10 +28,26 @@ const AXE = [
 
 const Y = easternYear() + 1;
 const q = (n: number) => `${Y}-Q${n}`;
-const Q2 = q(2);
+/**
+ * The quarter the sheet is opened on: the quarter you're in, the one quarter open on every day (task 5.34, D-210),
+ * so its *Plan this quarter…* is drawn (TASK-211 draws none on a quarter not open yet). Next year's quarters hold
+ * the fixture's planned books, as before.
+ */
+const THIS = easternYear();
+const NOW_Q = Math.floor((Number(today().slice(5, 7)) - 1) / 3) + 1;
+const QT = `${THIS}-Q${NOW_Q}`;
+const QT_NAME = `Q${NOW_Q} ${THIS}`;
+/** The quarter after the one you're in, and whether it takes books with the next quarter opening 12 weeks ahead. */
+const NEXT_I = THIS * 4 + NOW_Q;
+const QN = `${Math.floor(NEXT_I / 4)}-Q${(NEXT_I % 4) + 1}`;
 const id = (key: string) => `e2e-ps-${key}`;
-/** The room Q2 has left once the filler is in. */
+/** The room the target quarter has left once the filler is in. */
 const ROOM = 100_000;
+/**
+ * The pace this file plans at: the quarter you're in counts only its days left (task 5.21), so at 600 minutes a day
+ * (about 111k words a day) even its last day holds more than ROOM.
+ */
+const PACE = { minutes: 600, wpm: 185 };
 
 async function withSql<T>(work: (sql: TestSql) => Promise<T>): Promise<T> {
   const sql = testSql();
@@ -47,17 +67,25 @@ const clean = () => withSql(async (sql) => {
   await sql`DELETE FROM plan_acceptance WHERE year = ${Y}`;
 });
 
-// The E2E user's reading settings, as an earlier spec left them: put aside, so every capacity here is the default
-// one, and put back after. The suite runs one file at a time (workers: 1), so nothing races this.
+// The E2E user's reading settings, as an earlier spec left them: put aside for this file's PACE (and the default
+// 2 weeks before a quarter opens), and put back after. The suite runs one file at a time (workers: 1), so nothing
+// races this.
 let savedSettings: Record<string, unknown> | undefined;
 let savedAcceptance: Record<string, unknown> | undefined;
+
+/** This file's settings: PACE, and `weeks` before the next quarter opens. */
+const setPace = (weeks = 2) => withSql(async (sql) => {
+  await sql`DELETE FROM reading_settings WHERE user_id = ${E2E_USER}`;
+  await sql`INSERT INTO reading_settings (user_id, minutes_per_day, words_per_minute, plan_opens_weeks)
+            VALUES (${E2E_USER}, ${PACE.minutes}, ${PACE.wpm}, ${weeks})`;
+});
 
 test.beforeAll(async () => {
   await withSql(async (sql) => {
     [savedSettings] = await sql`SELECT * FROM reading_settings WHERE user_id = ${E2E_USER}`;
     [savedAcceptance] = await sql`SELECT * FROM plan_acceptance WHERE year = ${Y}`;
-    await sql`DELETE FROM reading_settings WHERE user_id = ${E2E_USER}`;
   });
+  await setPace();
 });
 test.afterAll(async () => {
   await clean();
@@ -86,11 +114,11 @@ const statusOf = (key: string) => withSql(async (sql) => (await sql<{ status: st
  * first book is read; an author followed `reading` with one unread book; On deck books (seven, so the group has
  * *More*); an Unlisted book 3 of another `reading` series whose books 1–2 are read; an unfollowed series with books
  * 1–2 read and 3 to read; a DNF book; and, for *Move here*, a `reading` series whose next book is planned in Q3.
- * Q1 and Q3 hold a little, Q4 nothing, and a filler leaves Q2 exactly 100k of room. Two unfollowed to-read books,
- * 80k and 150k, try *Fits the room left*. `heavy` puts the whole year over with a bare-year book. `yearRoom` leaves
- * the year itself exactly 100k of room with a bare-year filler, for the writes: since task 5.34 (D-210) no quarter
- * of next year takes a book until two weeks before it starts, so a placement here goes into the year, which always
- * does, and *Put in Q2* is refused.
+ * Next year's Q1 and Q3 hold a little, and a filler leaves the quarter you're in (QT, the sheet's quarter: since task
+ * 5.34, D-210, the one quarter open on every day) exactly 100k of room. Two unfollowed to-read books, 80k and 150k,
+ * try *Fits the room left*. `heavy` puts next year over with a bare-year book. `yearRoom` leaves next year itself
+ * exactly 100k of room with a bare-year filler, for the year's writes; its quarters aren't open yet, so its *Put in
+ * Q2* is refused.
  */
 async function seed({ heavy = false, yearRoom = false } = {}) {
   await clean();
@@ -148,7 +176,10 @@ async function seed({ heavy = false, yearRoom = false } = {}) {
     await book("q1", "Sheet Q1 Holder", { words: 10_000 }); await status("q1", "to_read"); await plan("q1", q(1), 1);
     await book("q3", "Sheet Q3 Holder", { words: 20_000 }); await status("q3", "to_read"); await plan("q3", q(3), 2);
 
-    await book("filler", "Sheet Q2 Filler", { words: 1 }); await status("filler", "to_read"); await plan("filler", Q2, 1);
+    // At the end of whatever QT holds already: a quarter's ordinals run 1…N.
+    await book("filler", "Sheet Quarter Filler", { words: 1 }); await status("filler", "to_read");
+    await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${E2E_USER}, ${id("filler")}, ${QT},
+      (SELECT COALESCE(MAX(ordinal), 0) + 1 FROM reading_plan WHERE user_id = ${E2E_USER} AND period = ${QT}))`;
     if (heavy) {
       await book("heavy", "Sheet Heavy Year", { words: 1 }); await status("heavy", "to_read"); await plan("heavy", String(Y));
     }
@@ -156,9 +187,9 @@ async function seed({ heavy = false, yearRoom = false } = {}) {
       await book("yfill", "Sheet Year Filler", { words: 1 }); await status("yfill", "to_read"); await plan("yfill", String(Y));
     }
   });
-  // The filler takes Q2 to exactly ROOM short of its capacity (whatever else Q2 holds); heavy fills the year past its own.
-  const q2 = await capacity(Q2);
-  await withSql((sql) => sql`UPDATE books SET word_count = ${1 + Math.floor(q2.capacity - q2.planned) - ROOM} WHERE id = ${id("filler")}`);
+  // The filler takes QT to exactly ROOM short of its capacity (whatever else QT holds); heavy fills the year past its own.
+  const qt = await capacity(QT);
+  await withSql((sql) => sql`UPDATE books SET word_count = ${1 + Math.floor(qt.capacity - qt.planned) - ROOM} WHERE id = ${id("filler")}`);
   if (yearRoom) {
     const year = await capacity(String(Y));
     await withSql((sql) => sql`UPDATE books SET word_count = ${1 + Math.floor(year.capacity - year.planned) - ROOM} WHERE id = ${id("yfill")}`);
@@ -175,8 +206,9 @@ const group = (scope: Locator, reason: string) => scope.locator(`section.ps-grou
 const row = (scope: Locator, key: string) => scope.locator(`li.ps-row[data-book="${id(key)}"]`);
 const opener = (page: Page, target: string) => page.locator(`button[data-plan-target="${target}"]`).first();
 
-async function open(page: Page, target = Q2) {
-  await page.goto(`/books/plan?year=${Y}`);
+/** Opens the sheet on `target` from its own year's plan page: the quarter you're in by default, or a year. */
+async function open(page: Page, target = QT) {
+  await page.goto(`/books/plan?year=${target.slice(0, 4)}`);
   await hydrated(opener(page, target));
   await opener(page, target).click();
   const p = panel(page);
@@ -196,7 +228,7 @@ async function noDanger(page: Page, scope: Locator) {
 test("Check, AC-1: the Check's groups, the Unlisted tag, no DNF and no book twice; Put in Q2 refused while it isn't open; a placement in the year, its budget and Undo; Fits the room left", async ({ page }) => {
   await seed({ yearRoom: true });
   let p = await open(page);
-  await expect(p.getByRole("heading", { name: `Plan Q2 ${Y}` })).toBeVisible();
+  await expect(p.getByRole("heading", { name: `Plan ${QT_NAME}` })).toBeVisible();
   await expect(p.locator(".ps-lede")).toHaveText("Grouped by reason. Tap each book to add it.");
   // A target that is no year or quarter, or a year make_date can't take, is refused.
   for (const bad of ["2027-Q5", "0000", "2027-05"]) {
@@ -219,26 +251,26 @@ test("Check, AC-1: the Check's groups, the Unlisted tag, no DNF and no book twic
   expect(new Set(books).size).toBe(books.length);
 
   // With 100k of room, Fits the room left lists no book over 100k: the 80k book is in it, the 150k one is not.
-  const answer = await page.request.get(`/api/plan/suggestions?target=${Q2}`);
+  const answer = await page.request.get(`/api/plan/suggestions?target=${QT}`);
   const all = (await answer.json()).suggestions as { id: string; reason: string; words: number | null }[];
   const fits = all.filter((s) => s.reason === "fits_room");
   expect(fits.map((s) => s.id)).toContain(id("fit-small"));
   expect(fits.filter((s) => (s.words ?? 0) > ROOM)).toEqual([]);
   await expect(row(group(p, "fits_room"), "fit-big")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(p).toHaveCount(0);
 
-  // Put in Q2 on book 3: Q2 isn't open yet (task 5.34, D-210), so it is refused, the row says so, and nothing is written.
+  // Next year's sheet. Put in Q2 on book 3: Q2 isn't open yet (task 5.34, D-210), so it is refused, the row says so,
+  // and nothing is written.
+  p = await open(page, String(Y));
   const refused = page.waitForResponse((res) => res.request().method() === "POST" && new URL(res.url()).pathname === "/api/plan");
-  await row(p, "s-3").getByRole("button", { name: /^Put in Q2/ }).click();
+  await row(p, "s-3").locator(`button.ps-chip[data-to="${q(2)}"]`).click();
   expect((await refused).status()).toBe(409);
   await expect(row(p, "s-3").getByRole("alert")).toBeVisible();
   await expect(row(p, "s-3").locator(".ps-done")).toHaveCount(0);
   expect(await planOf("s-3")).toEqual([]);
-  await page.keyboard.press("Escape");
-  await expect(p).toHaveCount(0);
 
-  // The year's sheet: book 3 into the year itself, one bare-year row, the row reads ✓ In Y · Undo, the sheet stays,
-  // the line moves.
-  p = await open(page, String(Y));
+  // Book 3 into the year itself, one bare-year row, the row reads ✓ In Y · Undo, the sheet stays, the line moves.
   const before = await capacity(String(Y));
   await row(p, "s-3").locator(`button.ps-chip[data-to="${Y}"]`).click();
   await expect(row(p, "s-3").locator(".ps-done")).toHaveText(new RegExp(`^✓ In ${Y} · Undo`));
@@ -285,16 +317,24 @@ test("AC-2: Plan Y… opens the year with the bare year and four quarter chips; 
   await page.keyboard.press("Escape");
   await expect(p).toHaveCount(0);
 
-  p = await open(page, q(3));
-  await expect(p.getByRole("heading", { name: `Plan Q3 ${Y}` })).toBeVisible();
-  await page.keyboard.press("Escape");
+  // Next year's quarters take no book until they open (task 5.34, TASK-211): one not open yet offers no Plan this
+  // quarter…, and Suggest names none of them.
+  for (const n of [1, 2, 3, 4]) {
+    if (closedUntil(q(n), today(), 2)) await expect(page.locator(`button.plan-this[data-plan-target="${q(n)}"]`), q(n)).toHaveCount(0);
+  }
+  const suggestNext = page.locator("button.plan-suggest");
+  if (await suggestNext.count()) expect(closedUntil(await suggestNext.getAttribute("data-plan-target") ?? "", today(), 2)).toBeNull();
 
-  // Q4 holds nothing, so it has the most room: Suggest opens it.
-  await expect(opener(page, q(4))).toBeVisible();
+  // The quarter you're in: its Plan this quarter… opens it. Suggest opens the open quarter ahead with the most room:
+  // the quarter you're in (ROOM left), or, in the two weeks the next quarter of this year is open, that whole quarter.
+  p = await open(page, QT);
+  await expect(p.getByRole("heading", { name: `Plan ${QT_NAME}` })).toBeVisible();
+  await page.keyboard.press("Escape");
+  const roomiest = QN.startsWith(String(THIS)) && closedUntil(QN, today(), 2) === null ? QN : QT;
   const suggest = page.locator("button.plan-suggest");
-  await expect(suggest).toHaveAttribute("data-plan-target", q(4));
+  await expect(suggest).toHaveAttribute("data-plan-target", roomiest);
   await suggest.click();
-  await expect(panel(page).getByRole("heading", { name: `Plan Q4 ${Y}` })).toBeVisible();
+  await expect(panel(page).getByRole("heading", { name: `Plan Q${roomiest.slice(-1)} ${THIS}` })).toBeVisible();
 });
 
 test("AC-3: an over placement turns the line amber with Accept as a stretch year; accepting it settles the line; never behind", async ({ page }) => {
@@ -324,15 +364,33 @@ test("AC-3: an over placement turns the line amber with Accept as a stretch year
   await noDanger(page, p);
 });
 
+// A quarter over while its year still fits needs a quarter with time left in its year after it: the next quarter, open
+// from 12 weeks before it starts (task 5.34). The quarter you're in won't do in Q4, where it is all the year has left.
+// In the first days of a quarter the next one isn't open yet even at 12 weeks, and no open quarter is in this state.
 test("AC-3: with the year still fitting, Accept as a stretch year is offered but held, with its reason", async ({ page }) => {
+  test.skip(closedUntil(QN, today(), 12) !== null, "the next quarter opens 12 weeks ahead at most: not open in a quarter's first days");
   await seed();
-  // Q2 already 20k over (no write can take it there while it isn't open, task 5.34), and the year still fits.
-  await withSql((sql) => sql`UPDATE books SET word_count = word_count + ${ROOM + 20_000} WHERE id = ${id("filler")}`);
-  const p = await open(page);
-  await expect(p.locator(".ps-budget")).toHaveAttribute("data-over", "true");
-  const accept = p.getByRole("button", { name: "Accept as a stretch year" });
-  await expect(accept).toHaveAttribute("aria-disabled", "true");
-  await expect(accept).toHaveAccessibleDescription(`${Y} still has room. No action is needed.`);
+  await setPace(12);
+  try {
+    // The next quarter 20k over, its year still fitting.
+    await withSql(async (sql) => {
+      await sql`INSERT INTO books (id, title, word_count, word_count_source) VALUES (${id("over")}, 'Sheet Next Quarter Over', 1, 'stated')`;
+      await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${E2E_USER}, ${id("over")}, 'to_read')`;
+      await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${E2E_USER}, ${id("over")}, ${QN},
+        (SELECT COALESCE(MAX(ordinal), 0) + 1 FROM reading_plan WHERE user_id = ${E2E_USER} AND period = ${QN}))`;
+    });
+    const next = await capacity(QN);
+    await withSql((sql) => sql`UPDATE books SET word_count = ${1 + Math.ceil(next.capacity - next.planned) + 20_000} WHERE id = ${id("over")}`);
+    const year = await capacity(QN.slice(0, 4));
+    expect(year.planned, "the year still fits").toBeLessThan(year.capacity);
+    const p = await open(page, QN);
+    await expect(p.locator(".ps-budget")).toHaveAttribute("data-over", "true");
+    const accept = p.getByRole("button", { name: "Accept as a stretch year" });
+    await expect(accept).toHaveAttribute("aria-disabled", "true");
+    await expect(accept).toHaveAccessibleDescription(`${QN.slice(0, 4)} still has room. No action is needed.`);
+  } finally {
+    await setPace();
+  }
 });
 
 test("AC-4: five then More; Not now hides a row until the sheet closes; a planned book shows its period and Move here", async ({ page }) => {
@@ -349,23 +407,22 @@ test("AC-4: five then More; Not now hides a row until the sheet closes; a planne
   await expect(row(p, "af-1")).toHaveCount(0);
   // Its group had one book, so the group goes with it, and focus goes to the sheet's heading.
   await expect(group(p, "from_author")).toHaveCount(0);
-  await expect(p.getByRole("heading", { name: `Plan Q2 ${Y}` })).toBeFocused();
+  await expect(p.getByRole("heading", { name: `Plan ${QT_NAME}` })).toBeFocused();
   await p.getByRole("button", { name: "Done" }).click();
   await expect(p).toHaveCount(0);
   p = await open(page);
   await expect(row(p, "af-1")).toBeVisible();
 
-  // Planned in Q3: its period, and Move here; Q2 isn't open yet (task 5.34, D-210), so the move is refused, the row
-  // says so, and the book stays in Q3.
+  // Planned in next year's Q3 (before it was closed, task 5.34): its period, and Move here, into the quarter you're in,
+  // which is open; its Undo puts it back in Q3 (an undo is no new placement, so a closed quarter takes it back).
   const moving = row(p, "m-2");
   await expect(moving.locator(".ps-planned")).toHaveText(`planned · Q3 ${Y}`);
   await expect(moving.getByRole("button", { name: /^Put in/ })).toHaveCount(0);
-  const refused = page.waitForResponse((res) => res.request().method() === "POST" && new URL(res.url()).pathname === "/api/plan");
   await moving.getByRole("button", { name: /^Move here/ }).click();
-  expect((await refused).status()).toBe(409);
-  await expect(moving.getByRole("alert")).toBeVisible();
-  await expect(moving.locator(".ps-done")).toHaveCount(0);
-  expect((await planOf("m-2")).map(([period]) => period)).toEqual([q(3)]);
+  await expect(moving.locator(".ps-done")).toHaveText(new RegExp(`^✓ In Q${NOW_Q} ·`));
+  expect((await planOf("m-2")).map(([period]) => period)).toEqual([QT]);
+  await moving.locator(".ps-done").getByRole("button", { name: /^Undo/ }).click();
+  await expect.poll(async () => (await planOf("m-2")).map(([period]) => period)).toEqual([q(3)]);
 });
 
 test("AC-5: from 1024px the sheet is a side rail beside the plan rail, and a placement lands on the rail without a reload", { tag: "@at-w1280-light" }, async ({ page }) => {
@@ -391,7 +448,7 @@ test("AC-5: from 1024px the sheet is a side rail beside the plan rail, and a pla
 
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page);
-  await expect(page.getByRole("dialog", { name: `Plan Q2 ${Y}` })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: `Plan ${QT_NAME}` })).toBeVisible();
   await expect(page.locator("aside.plan-side")).toHaveCount(0);
 });
 
@@ -399,7 +456,7 @@ test("AC-6: every control a named button, 44px on the phone; focus on the headin
   await seed();
   const p = await open(page);
   const wide = page.viewportSize()!.width >= 1024;
-  await expect(p.getByRole("heading", { name: `Plan Q2 ${Y}` })).toBeFocused();
+  await expect(p.getByRole("heading", { name: `Plan ${QT_NAME}` })).toBeFocused();
   const controls = p.locator("button, a[href]");
   const named = await controls.evaluateAll((els) => els.map((el) => ({ tag: el.tagName, name: (el.textContent ?? "").trim() })));
   expect(named.every((c) => c.name.length > 0)).toBe(true);
@@ -414,12 +471,12 @@ test("AC-6: every control a named button, 44px on the phone; focus on the headin
   }
   await page.keyboard.press("Escape");
   await expect(p).toHaveCount(0);
-  await expect(opener(page, Q2)).toBeFocused();
+  await expect(opener(page, QT)).toBeFocused();
   if (!wide) {
-    await opener(page, Q2).click();
+    await opener(page, QT).click();
     await page.goBack();
     await expect(panel(page)).toHaveCount(0);
-    await expect(opener(page, Q2)).toBeFocused();
+    await expect(opener(page, QT)).toBeFocused();
   }
 
   // Loading: the suggestions held, the sheet draws its skeleton; failed, a neutral line with Try again.
@@ -428,7 +485,7 @@ test("AC-6: every control a named button, 44px on the phone; focus on the headin
     await new Promise<void>((r) => { release = r; });
     await route.fulfill({ status: 500, body: "{}" });
   });
-  await opener(page, Q2).click();
+  await opener(page, QT).click();
   await expect(panel(page).locator(".ps-loading .ps-sk")).toHaveCount(3);
   release();
   const error = panel(page).locator(".ps-error");
@@ -446,18 +503,18 @@ test("AC-6: screenshots at 360, 834 and 1280px, light and dark: no horizontal sc
     for (const [width, height] of [[360, 780], [834, 1112], [1280, 800]]) {
       await page.setViewportSize({ width, height });
       await page.goto(`/books/plan?year=${Y}`);
-      await hydrated(opener(page, Q2));
+      await hydrated(opener(page, String(Y)));
       await expectNoHorizontalScroll(page);
       expect(await contrastFailures(page), `plan ${width}px ${scheme}`).toEqual([]);
       await expectNoAxeViolations(page, AXE, "main");
       await screenshot(page, info, `plan-sheet-page-${width}-${scheme}`);
 
-      for (const target of [Q2, String(Y)]) {
+      for (const target of [QT, String(Y)]) {
         const p = await open(page, target);
         await expectNoHorizontalScroll(page);
         expect(await contrastFailures(page), `sheet ${target} ${width}px ${scheme}`).toEqual([]);
         await expectNoAxeViolations(page, AXE);
-        await screenshot(page, info, `plan-sheet-${target === Q2 ? "quarter" : "year"}-${width}-${scheme}`);
+        await screenshot(page, info, `plan-sheet-${target === QT ? "quarter" : "year"}-${width}-${scheme}`);
         await page.keyboard.press("Escape");
         await expect(p).toHaveCount(0);
       }
@@ -468,11 +525,11 @@ test("AC-6: screenshots at 360, 834 and 1280px, light and dark: no horizontal sc
 test("AC-6: the empty state is a panel with one action", async ({ page }) => {
   await seed();
   await page.route("**/api/plan/suggestions**", (route) => route.fulfill({ json: { suggestions: [] } }));
-  await page.goto(`/books/plan?year=${Y}`);
-  await hydrated(opener(page, Q2));
-  await opener(page, Q2).click();
+  await page.goto(`/books/plan?year=${THIS}`);
+  await hydrated(opener(page, QT));
+  await opener(page, QT).click();
   const empty = panel(page).locator(".ps-empty");
-  await expect(empty.locator(".ps-empty-line")).toHaveText(`Nothing to suggest for Q2 ${Y}.`);
+  await expect(empty.locator(".ps-empty-line")).toHaveText(`Nothing to suggest for ${QT_NAME}.`);
   await expect(empty.getByRole("link", { name: "Open the Library" })).toHaveAttribute("href", "/books/list");
 });
 
@@ -480,7 +537,7 @@ test("AC-6: the empty state is a panel with one action", async ({ page }) => {
 // The open quarter's rows, the planning sheet's rows and the picker's header draw their place line through BookPlace,
 // as the Library does (5.9): the author, universe and series each a link to their page, the series named by itself.
 
-/** Sheet Saga 3 (suggested in Q2) and Sheet Moving 2 (planned in Q3) get an author and a universe; af-1 stays a standalone. */
+/** Sheet Saga 3 (suggested in the quarter you're in) and Sheet Moving 2 (planned in Q3) get an author and a universe; af-1 stays a standalone. */
 async function placeNames() {
   await withSql(async (sql) => {
     await sql`INSERT INTO book_universes (id, name) VALUES (${id("un")}, 'Sheet Universe')`;
@@ -528,7 +585,7 @@ test("5.9b AC-1, AC-2, AC-4: the open quarter's rows and the picker's header lin
   await seed();
   await placeNames();
   await page.goto(`/books/plan?year=${Y}`);
-  await hydrated(opener(page, Q2));
+  await hydrated(opener(page, String(Y)));
   await page.locator(`button.plan-sum[data-period="${q(3)}"]`).click();
   const line = page.locator(`.plan-row[data-book="${id("m-2")}"] .row-sub`);
   await expect(line).toHaveText("Sheet Followed Author · Sheet Universe · Sheet Moving #2");
@@ -556,7 +613,7 @@ test("5.9b AC-5: the linked place lines at 360 and 1280px, light and dark: no ho
     for (const [width, height] of [[360, 780], [1280, 800]]) {
       await page.setViewportSize({ width, height });
       await page.goto(`/books/plan?year=${Y}`);
-      await hydrated(opener(page, Q2));
+      await hydrated(opener(page, String(Y)));
       await page.locator(`button.plan-sum[data-period="${q(3)}"]`).click();
       await expect(page.locator(`.plan-row[data-book="${id("m-2")}"] .row-sub a`)).toHaveCount(3);
       await expectNoHorizontalScroll(page);
@@ -564,7 +621,7 @@ test("5.9b AC-5: the linked place lines at 360 and 1280px, light and dark: no ho
       await expectNoAxeViolations(page, AXE, "main");
       await screenshot(page, info, `5.9b-plan-rows-${width}-${scheme}`);
 
-      const sheet = await open(page, Q2);
+      const sheet = await open(page, QT);
       await expect(row(sheet, "s-3").locator(".ps-sub a")).toHaveCount(3);
       await expectNoHorizontalScroll(page);
       expect(await contrastFailures(page), `plan sheet ${width}px ${scheme}`).toEqual([]);
@@ -629,7 +686,7 @@ test("AC-2: the field is the first control, focused only when moved to; it filte
   await searchBooks();
   const p = await open(page);
   // The sheet's focus rule is unchanged: the heading has focus at open, and Tab moves to the field first.
-  await expect(p.getByRole("heading", { name: `Plan Q2 ${Y}` })).toBeFocused();
+  await expect(p.getByRole("heading", { name: `Plan ${QT_NAME}` })).toBeFocused();
   await expect(field(p)).not.toBeFocused();
   await page.keyboard.press("Tab");
   await expect(field(p)).toBeFocused();

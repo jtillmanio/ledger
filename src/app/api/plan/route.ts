@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { PLAN_PERIOD, splitsPeriod, YEAR_OR_QUARTER } from "@/lib/book-add";
-import { planBook, planCapacity, planYears, unplacedBooks } from "@/db/queries";
+import { planBook, planCapacity, planYears, readingSettings, unplacedBooks } from "@/db/queries";
+import { today } from "@/lib/finish-date";
+import { closedUntil, type Opens } from "@/lib/plan-open";
 import {
   ClosedQuarter, moveInQuarter, planMove, previewPlanMove, undoPlanMove, type PlanEnd, type PlanMove, type PlanPrior, type PreviewAsk,
 } from "@/db/writes";
@@ -80,9 +82,11 @@ export async function DELETE(req: Request) {
  * The plan editor's figures (task 2.3), read only:
  *
  * - GET `?firstYear=2027`: the chips, five years from that one, each year and quarter with its
- *   words against capacity (`planYears`).
+ *   words against capacity (`planYears`), each quarter with `opensOn`, the day it opens while it is
+ *   closed, null once it takes books (task 5.34, TASK-211).
  * - GET `?unplaced=2027` (task 2.8, *Place them*): the year and its quarters as `planCapacity` reads them,
- *   and `books`, the year's bare-year books, largest first (`unplacedBooks`). Placing one is POST's move.
+ *   each quarter with `opensOn` as the chips', and `books`, the year's bare-year books, largest first
+ *   (`unplacedBooks`). Placing one is POST's move.
  * - GET `?bookId=…` alone: the book the sheet is for, `{ book }` (`planBook`): title, author, words
  *   and where it sits now; 404 when it is removed or unknown.
  * - GET `?to=…` with `bookId` and `from`, or `words` (a book not in the library yet), or neither:
@@ -97,13 +101,20 @@ export async function GET(req: Request) {
   const params = Object.fromEntries(new URL(req.url).searchParams);
   if (params.firstYear !== undefined) {
     if (!/^\d{4}$/.test(params.firstYear)) return bad("firstYear is a year, like 2027");
-    return NextResponse.json({ years: await planYears(userId, Number(params.firstYear)) });
+    const day = today();
+    const settings = readingSettings(userId);
+    const [years, { planOpensWeeks }] = await Promise.all([planYears(userId, Number(params.firstYear), 5, day, settings), settings]);
+    return NextResponse.json({ years: years.map((y) => ({ ...y, quarters: opening(y.quarters, day, planOpensWeeks) })) });
   }
   if (params.unplaced !== undefined) {
     if (!/^\d{4}$/.test(params.unplaced)) return bad("unplaced is a year, like 2027");
     const year = Number(params.unplaced);
-    const [capacity, books] = await Promise.all([planCapacity(userId, year), unplacedBooks(userId, year)]);
-    return NextResponse.json({ ...capacity, books });
+    const day = today();
+    const settings = readingSettings(userId);
+    const [capacity, books, { planOpensWeeks }] = await Promise.all([
+      planCapacity(userId, year, settings, day), unplacedBooks(userId, year), settings,
+    ]);
+    return NextResponse.json({ ...capacity, quarters: opening(capacity.quarters, day, planOpensWeeks), books });
   }
   const { bookId, from, to, words } = params;
   if (splitsPeriod(params)) return bad(SPLIT);
@@ -180,6 +191,13 @@ const isText = (v: unknown): v is string => typeof v === "string" && v.length > 
 function bad(error: string) {
   return NextResponse.json({ error }, { status: 400 });
 }
+
+/**
+ * Each quarter with the day it opens while it is closed (task 5.34, TASK-211): `opensOn`, null once it takes
+ * books, so the picker and *Place them* draw a closed quarter without working the rule out themselves.
+ */
+const opening = <Q extends { period: string }>(quarters: Q[], day: string, weeks: number): (Q & Opens)[] =>
+  quarters.map((q) => ({ ...q, opensOn: closedUntil(q.period, day, weeks) }));
 
 /** A write into a quarter not open yet (task 5.34, D-210): 409 with the reason and the day it opens. */
 function closed(e: unknown) {

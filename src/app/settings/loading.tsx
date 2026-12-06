@@ -1,5 +1,6 @@
 // Painted the moment a tap lands (task 0.9): Settings' loaded geometry in --sunk, the three
-// stepper rows and the card, the Appearance row, then the data rows, so nothing jumps when the values arrive.
+// stepper rows and the card, Parked's and Plan's rows, the Appearance row, then the data rows, so nothing jumps when
+// the values arrive.
 export default function Loading() {
   return (
     <main aria-busy="true">
@@ -29,6 +30,17 @@ export default function Loading() {
             <div className="frow frow-choice">
               <span className="kv"><span className="sk sk-k" style={{ width: "8rem" }} /></span>
               <span className="sk sk-seg" />
+            </div>
+          </div>
+          {/* Plan (5.34, TASK-211): one row, Open the next quarter and its weeks line, with its stepper. */}
+          <span className="sk sk-line sk-head" style={{ width: "3rem" }} />
+          <div className="group" aria-hidden="true">
+            <div className="frow">
+              <span className="kv">
+                <span className="sk sk-k" style={{ width: "10rem" }} />
+                <span className="sk sk-k" style={{ width: "8rem" }} />
+              </span>
+              <span className="sk sk-stepper" />
             </div>
           </div>
         </div>

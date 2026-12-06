@@ -8,6 +8,7 @@ import YearDecision from "@/components/YearDecision";
 import { planAcceptance, planCapacity, planRail, planRows, quarterPace, readingSettings } from "@/db/queries";
 import { requireUserId } from "@/lib/auth";
 import { today } from "@/lib/finish-date";
+import { closedUntil } from "@/lib/plan-open";
 import { decisionState, kWords, planYear, roomAhead } from "@/lib/plan-rail";
 
 export const dynamic = "force-dynamic";
@@ -25,6 +26,9 @@ export const dynamic = "force-dynamic";
  *
  * The planning sheet (task 2.10b, F-65, F-68): *Plan 2027…* in the header, *Plan this quarter…* on each quarter and
  * the room row's *Suggest* open it; `PlanSheetHost` draws it beside the rail from 1024px and over the page below.
+ *
+ * A quarter not open yet (task 5.34, TASK-211, D-210) is drawn closed with the day it opens, from your *Open the next
+ * quarter* setting: no *Plan this quarter…*, no drop on the rail, and the room row and *Suggest* count open quarters only.
  */
 export default async function Plan({ searchParams }: { searchParams: Promise<{ year?: string | string[] }> }) {
   const userId = await requireUserId();
@@ -35,8 +39,9 @@ export default async function Plan({ searchParams }: { searchParams: Promise<{ y
   // One wave (architecture § Operational posture): none of the reads waits on another. Your pace starts
   // with them, so a year nothing is planned in (its capacity at your settings) costs no second round trip.
   const pace = readingSettings(userId);
-  const [capacity, books, rows, acceptance, , quarterNow] = await Promise.all([
-    planCapacity(userId, year, pace),
+  const [capacity, books, rows, acceptance, settings, quarterNow] = await Promise.all([
+    // The same day as the closed quarters below (task 5.34), so a render at midnight can't read two.
+    planCapacity(userId, year, pace, day),
     planRail(userId, year),
     planRows(userId, year),
     planAcceptance(year),
@@ -44,10 +49,14 @@ export default async function Plan({ searchParams }: { searchParams: Promise<{ y
     quarterPace(userId, day),
   ]);
 
+  // Each quarter with the day it opens while it is closed (task 5.34, TASK-211): drawn closed, and no book joins it.
+  const quarters = capacity.quarters.map((q) => ({ ...q, opensOn: closedUntil(q.period, day, settings.planOpensWeeks) }));
+  const open = quarters.filter((q) => q.opensOn === null);
   const focus = year === thisYear ? Math.floor((Number(day.slice(5, 7)) - 1) / 3) + 1 : 1;
-  const room = roomAhead(capacity.quarters, year, day);
+  // The room row, and its *Suggest*, are about the quarters that take books: a closed one has no room to offer yet.
+  const room = roomAhead(open, year, day);
   // *Suggest* opens the sheet at the quarter ahead with the most room (a quarter of this year already past is behind you).
-  const ahead = capacity.quarters.filter((q) => year > thisYear || (q.quarter ?? 0) >= focus);
+  const ahead = open.filter((q) => year > thisYear || (q.quarter ?? 0) >= focus);
   const roomiest = ahead.reduce<(typeof ahead)[number] | null>((best, q) =>
     best === null || q.capacity - q.plannedWords > best.capacity - best.plannedWords ? q : best, null);
   const { year: total } = capacity;
@@ -81,7 +90,7 @@ export default async function Plan({ searchParams }: { searchParams: Promise<{ y
         ))}
       </nav>
 
-      <PlanRail year={year} books={books} quarters={capacity.quarters} settled={decision === "settled"} />
+      <PlanRail year={year} books={books} quarters={quarters} settled={decision === "settled"} />
       {decision !== "fits" && (
         <YearDecision year={year} state={decision} plannedWords={total.plannedWords} capacity={total.capacity}
           acceptedAt={acceptance?.acceptedAt ?? null} acceptedTotal={acceptance?.acceptedTotal ?? null} />
@@ -99,7 +108,7 @@ export default async function Plan({ searchParams }: { searchParams: Promise<{ y
           </div>
         </div>
       )}
-      <PlanQuarterRows key={year} quarters={capacity.quarters} rows={rows} focus={focus} current={year === thisYear} room={room?.text ?? null}
+      <PlanQuarterRows key={year} quarters={quarters} rows={rows} focus={focus} current={year === thisYear} room={room?.text ?? null}
         settled={decision === "settled"} suggest={roomiest?.period ?? null}
         pace={year === thisYear && quarterNow?.warn ? quarterNow : null} />
       </PlanSheetHost>

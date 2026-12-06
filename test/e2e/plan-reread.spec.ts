@@ -123,14 +123,14 @@ test("Check: Plan for… is in a Read book's ⋯; it plans a reread, the book st
   await expect(chip(sheet, "On deck")).toHaveCount(0);
   await expect(chip(sheet, "Someday")).toBeVisible();
   await chip(sheet, YEAR).click();
-  await chip(sheet.getByRole("group", { name: `Quarter of ${YEAR}` }), "Q3").click();
-  await expect(primary(sheet)).toHaveText(`Move to Q3 ${YEAR}`);
-  // The preview counts its 100k against the quarter, beside the 80k already there.
-  await expect(sheet.locator(".pp-figure")).toHaveText(/^180k of /);
-  // That quarter isn't open (task 5.34, D-210: a quarter years ahead takes no book until it opens), so the
-  // reread is planned in the year itself, which always is.
+  // Q3 isn't open (task 5.34, D-210: a quarter years ahead takes no book until it opens): its chip is closed, with the
+  // day it opens (TASK-211), so the reread is planned in the year itself, which always is.
+  await expect(chip(sheet.getByRole("group", { name: `Quarter of ${YEAR}` }), "Q3")).toHaveAttribute("aria-disabled", "true");
+  await expect(chip(sheet.getByRole("group", { name: `Quarter of ${YEAR}` }), "Q3")).toContainText("Opens");
   await chip(sheet.getByRole("group", { name: `Quarter of ${YEAR}` }), "No quarter yet").click();
   await expect(primary(sheet)).toHaveText(`Move to ${YEAR}`);
+  // The preview counts its 100k against the year, beside the 80k already in its Q3.
+  await expect(sheet.locator(".pp-figure")).toHaveText(/^180k of /);
   await primary(sheet).click();
 
   await expect(toast(page).locator(".toast-label")).toHaveText(`Reread planned for ${YEAR}`);
@@ -202,7 +202,8 @@ test("the ⋯, the picker and the Reread row meet the floor at every width (AC-5
   const sheet = page.getByRole("dialog", { name: READ.title });
   await expect(sheet.locator(".pp-sum").first()).toBeVisible();
   await chip(sheet, YEAR).click();
-  await chip(sheet.getByRole("group", { name: `Quarter of ${YEAR}` }), "Q3").click();
+  // The year's preview: its quarters aren't open yet (task 5.34), each chip says when it opens.
+  await chip(sheet.getByRole("group", { name: `Quarter of ${YEAR}` }), "No quarter yet").click();
   await expect(sheet.locator(".pp-figure")).toBeVisible();
   await expectNoHorizontalScroll(page);
   await expectNoAxeViolations(page, AXE);

@@ -6,6 +6,7 @@ import { useBlockPopover } from "@/components/BlockPopover";
 import { useRailDrag } from "@/components/RailDrag";
 import RailLegend from "@/components/RailLegend";
 import type { PeriodCapacity } from "@/db/queries";
+import { opensLabel, type Opens } from "@/lib/plan-open";
 import {
   COLUMN_WORDS, MIN_HIT, PHONE_COLUMN, STRIP_LENGTH, genreHue, kWords, labelFit, layoutColumn, layoutLane, railName,
   stackLabelParts, stackName,
@@ -56,12 +57,14 @@ const num = (n: number) => String(Math.round(n * 100_000) / 100_000);
  *
  * On the column rail, with a mouse or a trackpad, a block can also be dragged to another quarter or the fifth lane
  * (`useRailDrag`) and hovered for its name and words (`useBlockPopover`; task 2.10, 2 of 2, D-33). Touch and the
- * keyboard keep the press to the picker. The strip has neither.
+ * keyboard keep the press to the picker. The strip has neither. A quarter not open yet (task 5.34, TASK-211) is a
+ * column like any other, its books drawn as before, but it takes no drop and says *Opens 17 Jun* in its foot.
  */
 export default function PlanRail({ year, books, quarters, axis = "column", inHand = null, label, settled = false }: {
   year: number;
   books: RailBook[];
-  quarters: PeriodCapacity[];
+  /** Each quarter's figures; the plan page adds the day a closed one opens (task 5.34), the strip none. */
+  quarters: (PeriodCapacity & Partial<Opens>)[];
   axis?: "column" | "row";
   /** The book being read or listened to: the strip outlines it (D-40). */
   inHand?: string | null;
@@ -79,8 +82,10 @@ export default function PlanRail({ year, books, quarters, axis = "column", inHan
   const lane = inPeriod(String(year));
   // What a drop would make of each column: a quarter's own `plannedWords` (its footer's figure), the lane's sum.
   const targets: DropTarget[] = [
-    ...quarters.map((q) => ({ period: q.period, quarter: q.quarter, plannedWords: q.plannedWords, capacity: q.capacity })),
-    { period: String(year), quarter: null, plannedWords: total(lane), capacity: null },
+    ...quarters.map((q) => ({
+      period: q.period, quarter: q.quarter, plannedWords: q.plannedWords, capacity: q.capacity, opensOn: q.opensOn ?? null,
+    })),
+    { period: String(year), quarter: null, plannedWords: total(lane), capacity: null, opensOn: null },
   ];
   const drag = useRailDrag(root, targets);
   const pop = useBlockPopover();
@@ -89,8 +94,11 @@ export default function PlanRail({ year, books, quarters, axis = "column", inHan
     down: (e, book) => { pop.leave(); drag.onPointerDown(e, book); },
     enter: pop.enter, leave: pop.leave, lifted: lifted?.book.id ?? null, isClick: drag.isClick,
   };
-  /** The column a drag would land in, when it is not the book's own. */
-  const dropOn = (period: string) => (lifted && lifted.over === period && lifted.book.period !== period) || undefined;
+  /** Quarters not open yet take no drop (task 5.34): their column is never outlined. */
+  const closed = new Set(quarters.filter((q) => q.opensOn).map((q) => q.period));
+  /** The column a drag would land in, when it is not the book's own and it takes books. */
+  const dropOn = (period: string) =>
+    (lifted && lifted.over === period && lifted.book.period !== period && !closed.has(period)) || undefined;
   const [open, setOpen] = useState<Open | null>(null);
   /** The control the last sheet came from, until focus is settled or REFOCUS_MS has passed. */
   const back = useRef<string | null>(null);
@@ -162,7 +170,8 @@ export default function PlanRail({ year, books, quarters, axis = "column", inHan
         const items = layoutColumn(list, { length: PHONE_COLUMN, scale, capacity: cap.capacity });
         const over = cap.plannedWords - cap.capacity;
         return (
-          <div key={cap.period} className="qcol" data-period={cap.period} data-drop={dropOn(cap.period)}>
+          <div key={cap.period} className="qcol" data-period={cap.period} data-drop={dropOn(cap.period)}
+            data-closed={cap.opensOn ? true : undefined}>
             <div className="qstack">
               {items.map((item) => (
                 <Item key={itemKey(item)} item={item} length={PHONE_COLUMN} axis="column" inHand={inHand} onPress={press} pointer={pointer} />
@@ -174,11 +183,16 @@ export default function PlanRail({ year, books, quarters, axis = "column", inHan
                 {kWords(cap.plannedWords)}
                 <span className="desk"> / {kWords(cap.capacity)}</span>
               </span>
-              {over > 0 ? (
+              {/* Not open yet (task 5.34): the day it opens, where the room was (an overage still says itself); the
+                  phone's quarter rows say it below. */}
+              {cap.opensOn && over <= 0 ? (
+                <span className="qopens desk">Opens {opensLabel(cap.opensOn)}</span>
+              ) : over > 0 ? (
                 <>
                   {/* Accepted, the overage is still said, in grey: a decision made, not one held (task 2.7). */}
                   <span className={settled ? "bdg dn phone" : "bdg bl phone"}>+{kWords(over)}</span>
                   <span className={settled ? "bdg dn desk" : "bdg bl desk"}>over {kWords(over)}</span>
+                  {cap.opensOn && <span className="qopens desk">Opens {opensLabel(cap.opensOn)}</span>}
                 </>
               ) : (
                 <span className="bdg dn desk">{kWords(-over)} room</span>

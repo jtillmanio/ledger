@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { useRouter } from "next/navigation";
 import { useUndo } from "@/components/Undo";
 import type { PlanMove } from "@/db/writes";
+import { refusal } from "@/lib/plan-open";
 import { dropReadout, genreHue, kWords, periodName, type DropTarget, type RailBook } from "@/lib/plan-rail";
 
 /** Drag and hover need a mouse or a trackpad (D-33): touch keeps the tap to the Move sheet. */
@@ -32,7 +33,8 @@ export type Drag = { book: RailBook; left: number; top: number; width: number; h
  * column under the pointer is outlined, and `output.dropdelta` says what that column would then hold, from the same
  * totals its footer prints, before anything is written. Released over another quarter, the book joins the end of
  * its order; over the fifth lane it takes none (2.3's `planMove`, `POST /api/plan`), the undo goes on the 1.2 stack
- * and the page refreshes. Released over its own column or nowhere, or Esc, writes nothing. The Move sheet stays the
+ * and the page refreshes. Released over its own column, a quarter not open yet (task 5.34: the readout says when it
+ * opens, the column is not outlined) or nowhere, or Esc, writes nothing. The Move sheet stays the
  * keyboard and touch route. The press is followed on the window, as the Up next list follows its rows.
  *
  * The router and the undo stack are reached only by `Moved`, mounted once a drop is written, so the rail still
@@ -99,7 +101,10 @@ export function useRailDrag(root: RefObject<HTMLElement | null>, targets: DropTa
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({ bookId: book.id, from: book.period, to }),
       });
-      if (!res.ok) throw new Error(String(res.status));
+      if (!res.ok) {
+        setSaid(await refusal(res, FAILED));
+        return;
+      }
       const { move } = await res.json() as { move: PlanMove };
       setSaid("");
       setMoved((m) => ({ n: (m?.n ?? 0) + 1, book, move }));
@@ -131,7 +136,8 @@ export function useRailDrag(root: RefObject<HTMLElement | null>, targets: DropTa
     const to = p.lifted ? columnAt(e.clientX, e.clientY) : null;
     end();
     if (!p.lifted) return;
-    if (to === null || to === p.book.period) {
+    // A quarter not open yet takes no drop (task 5.34): the block goes back, as over its own column.
+    if (to === null || to === p.book.period || targets.find((t) => t.period === to)?.opensOn) {
       setSaid("");
       return;
     }

@@ -17,6 +17,14 @@ vi.mock("@/lib/auth", () => ({ requireUserId: async () => "test-user" }));
 const TODAY = "2027-05-10";
 const clock = vi.hoisted(() => ({ day: "2027-05-10" }));
 vi.mock("@/lib/finish-date", async (orig) => ({ ...(await orig<typeof import("../src/lib/finish-date")>()), today: () => clock.day }));
+// The tests below 5.34 are about the rows, the room and the sheet, written when every quarter took books: they open
+// every quarter (as test/every-quarter-open.ts does elsewhere). The closed quarters' tests (task 5.34, TASK-211)
+// turn the real rule on, and put it back after each.
+const rule = vi.hoisted(() => ({ on: false }));
+vi.mock("@/lib/plan-open", async (orig) => {
+  const real = await orig<typeof import("../src/lib/plan-open")>();
+  return { ...real, closedUntil: (...a: Parameters<typeof real.closedUntil>) => (rule.on ? real.closedUntil(...a) : null) };
+});
 
 const USER = "test-user";
 const sql = testSql();
@@ -516,6 +524,87 @@ describe("the year switch", () => {
     const { year } = await q.planCapacity(USER, 2027);
     expect(doc.querySelector(".plan-total")?.textContent).toBe(`${year.books} books · ${kWords(year.plannedWords)} of ${kWords(year.capacity)}`);
     expect((await page({ year: "2030" })).doc.querySelector(".plan-total")?.textContent).toBe("2030: nothing planned");
+  });
+});
+
+// Task 5.34, part 3 of 4 (TASK-211, D-210): a quarter not open yet is drawn closed. Today 2026-12-18 and N = 2
+// (no settings row): 2027-Q1 has just opened; Q2, Q3 and Q4 open on 18 Mar, 17 Jun and 17 Sep. Q2 holds a book
+// planned before 5.34 (TASK-209 AC-5: it stays); Q3 and Q4 hold nothing.
+describe("closed quarters on the plan page (task 5.34, TASK-211, AC-3)", () => {
+  beforeEach(async () => {
+    rule.on = true;
+    clock.day = "2026-12-18";
+    await seed([{ id: "held", title: "Held Over", period: "2027-Q2", ordinal: 1, words: 120_000 }]);
+  });
+  afterEach(() => {
+    rule.on = false;
+    clock.day = TODAY;
+  });
+
+  /** The row a quarter is drawn as: its summary row or its open block. */
+  const rowOf = (doc: Awaited<ReturnType<typeof page>>["doc"], period: string) => doc.querySelector(`.plan-quarters [data-period="${period}"]`)?.closest(".plan-sum-row, .plan-open") ?? null;
+
+  it("an empty Q3 is a summary row reading Opens 17 Jun, nothing to press, no Plan this quarter…", async () => {
+    const { doc } = await page({ year: "2027" });
+    const q3 = rowOf(doc, "2027-Q3")!;
+    expect(q3.getAttribute("data-closed")).toBe("true");
+    expect(q3.textContent).toBe("Q3 2027Opens 17 Jun");
+    // A row, not a control: nothing in it to open, plan or press.
+    expect(q3.querySelectorAll("button, a")).toHaveLength(0);
+    expect(rowOf(doc, "2027-Q4")?.textContent).toBe("Q4 2027Opens 17 Sep");
+    // Plan this quarter… is on the open quarter only; the closed ones offer none.
+    expect([...doc.querySelectorAll("button.plan-this")].map((b) => b.getAttribute("data-plan-target"))).toEqual(["2027-Q1"]);
+  });
+
+  it("Suggest never names a closed quarter, and the room row counts the open quarter only", async () => {
+    const { doc } = await page({ year: "2027" });
+    const suggest = doc.querySelectorAll(".plan-room button.plan-suggest");
+    expect(suggest).toHaveLength(1);
+    expect(suggest[0].getAttribute("data-plan-target")).toBe("2027-Q1");
+    expect(doc.querySelector(".plan-room-line")?.textContent).toMatch(/ of room in Q1$/);
+    // A year with every quarter closed has no room to offer, so no room row and no Suggest.
+    const later = (await page({ year: "2028" })).doc;
+    expect(later.querySelectorAll(".plan-room, button.plan-suggest")).toHaveLength(0);
+    expect(later.querySelectorAll("button.plan-this")).toHaveLength(0);
+    expect(rowOf(later, "2028-Q1")?.textContent).toBe("Q1 2028Opens 18 Dec");
+  });
+
+  it("a Q2 that holds a book lists it, with Opens 18 Mar in place of Plan this quarter…", async () => {
+    // Folded, its summary row still opens it and says when it opens where the button was.
+    const { doc } = await page({ year: "2027" });
+    const folded = rowOf(doc, "2027-Q2")!;
+    expect(folded.querySelector("button.plan-sum")?.textContent).toContain("1 book");
+    expect(folded.querySelector(".plan-this-closed")?.textContent).toBe("Opens 18 Mar");
+    expect(folded.querySelector("button.plan-this")).toBeNull();
+    // Opened (the quarter pressed), it lists the book with its Move, and still no Plan this quarter….
+    const { default: PlanQuarterRows } = await import("../src/components/PlanQuarterRows");
+    const { PlanSheetHost } = await import("../src/components/PlanSheet");
+    const { closedUntil } = await import("../src/lib/plan-open");
+    const capacity = await q.planCapacity(USER, 2027);
+    const quarters = capacity.quarters.map((c) => ({ ...c, opensOn: closedUntil(c.period, "2026-12-18", 2) }));
+    const window = new Window();
+    const rows = createElement(PlanQuarterRows, { quarters, rows: await q.planRows(USER, 2027), focus: 2, room: null, suggest: null });
+    window.document.body.innerHTML = renderToStaticMarkup(
+      <PlanSheetHost figures={{ year: 2027, total: capacity.year, quarters: capacity.quarters, settled: false }}>{rows}</PlanSheetHost>,
+    );
+    const open = window.document.querySelector('.plan-open[data-period="2027-Q2"]')!;
+    expect([...open.querySelectorAll(".plan-row .row-title")].map((t) => t.textContent)).toEqual(["Held Over"]);
+    expect(open.querySelector('button.plan-move[aria-label="Move Held Over"]')).not.toBeNull();
+    expect(open.querySelector("button.plan-this")).toBeNull();
+    expect(open.querySelector(".plan-this-closed")?.textContent).toBe("Opens 18 Mar");
+  });
+
+  it("the rail's closed columns say when they open and take no drop; the open one carries no mark", async () => {
+    const { doc, html } = await page({ year: "2027" });
+    const col = (p: string) => doc.querySelector(`.qcol[data-period="${p}"]`)!;
+    expect(col("2027-Q1").hasAttribute("data-closed")).toBe(false);
+    expect(col("2027-Q1").querySelector(".qopens")).toBeNull();
+    expect(col("2027-Q3").getAttribute("data-closed")).toBe("true");
+    expect(col("2027-Q3").querySelector(".qopens")?.textContent).toBe("Opens 17 Jun");
+    // The book planned before stays drawn as a block in its now-closed column.
+    expect(col("2027-Q2").querySelector('button.qb[data-book="held"]')).not.toBeNull();
+    // Grey, never red.
+    expect(html).not.toMatch(/danger/);
   });
 });
 
