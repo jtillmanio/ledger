@@ -21,6 +21,7 @@ import { easternYear, formatWords, wordsPerYear } from "../../src/lib/settings";
 import { testSql } from "../db";
 import {
   FLOOR, computedStyle, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, screenshot, toastSettled,
+  tokenColour,
 } from "./helpers";
 
 // Writes or sets its own viewport: runs once, in w390-light.
@@ -979,9 +980,31 @@ test.describe("Open the next quarter (TASK-211)", () => {
       expect(box.width).toBeGreaterThanOrEqual(24);
     }
     expect((await opensRow(page).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    // Nothing in the row resolves to --danger, at the default or at a bound with its reason showing.
+    const danger = await tokenColour(page, "--danger");
+    const painted = () => opensRow(page).evaluate((row) => [row, ...row.querySelectorAll("*")].flatMap((el) => {
+      const s = getComputedStyle(el);
+      return [s.color, s.backgroundColor, s.borderTopColor, s.outlineColor];
+    }));
+    expect(await painted()).not.toContain(danger);
     expect(await contrastFailures(page)).toEqual([]);
     await expectNoAxeViolations(page, AXE);
     await expectNoHorizontalScroll(page);
+  });
+
+  test("at its bound the row says why, and still nothing is red (AC-6)", ONCE, async ({ page }) => {
+    const sql = testSql();
+    try { await sql`INSERT INTO reading_settings (user_id, plan_opens_weeks) VALUES (${E2E_USER}, 0)`; } finally { await sql.end(); }
+    await open(page);
+    await expect(press(page, "Decrease", WEEKS)).toHaveAttribute("aria-disabled", "true");
+    await expect(press(page, "Decrease", WEEKS)).toHaveAccessibleDescription("The lowest is 0");
+    const danger = await tokenColour(page, "--danger");
+    const painted = await opensRow(page).evaluate((row) => [row, ...row.querySelectorAll("*")].flatMap((el) => {
+      const s = getComputedStyle(el);
+      return [s.color, s.backgroundColor, s.borderTopColor, s.outlineColor];
+    }));
+    expect(painted).not.toContain(danger);
+    expect(await contrastFailures(page)).toEqual([]);
   });
 
   // Sets its own viewports and themes: runs once, in w390-light.

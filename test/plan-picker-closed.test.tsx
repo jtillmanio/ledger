@@ -128,6 +128,23 @@ describe("a closed quarter's chip (AC-2)", () => {
   });
 });
 
+describe("a book already in a quarter that has closed since", () => {
+  it("opens with that chip pressed, still disabled: it is where the book is, and the primary says so", async () => {
+    await act(async () => {
+      root.render(
+        // A new key: a fresh sheet, opening where the book is.
+        <PlanPickerBody key="planned" verb="Move" onConfirm={onConfirm} onCancel={() => {}}
+          book={{ author: "Ursula Fixture", words: 120_000, estimated: false, bookId: "a", from: `${NEXT}-Q3` }} />,
+      );
+    });
+    const q3 = chip("Q3");
+    expect(q3.getAttribute("aria-disabled")).toBe("true");
+    expect(q3.getAttribute("aria-pressed")).toBe("true");
+    expect(chip("Q2").getAttribute("aria-pressed")).toBe("false");
+    expect(container.querySelector(".sheet-reason")?.textContent).toBe("It's already there.");
+  });
+});
+
 describe("a year with every quarter closed", () => {
   it("draws all four disabled, the bare year still enabled", async () => {
     await click(chip(String(NEXT + 1)));

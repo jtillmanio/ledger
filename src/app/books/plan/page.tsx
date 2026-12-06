@@ -40,7 +40,8 @@ export default async function Plan({ searchParams }: { searchParams: Promise<{ y
   // with them, so a year nothing is planned in (its capacity at your settings) costs no second round trip.
   const pace = readingSettings(userId);
   const [capacity, books, rows, acceptance, settings, quarterNow] = await Promise.all([
-    planCapacity(userId, year, pace),
+    // The same day as the closed quarters below (task 5.34), so a render at midnight can't read two.
+    planCapacity(userId, year, pace, day),
     planRail(userId, year),
     planRows(userId, year),
     planAcceptance(year),

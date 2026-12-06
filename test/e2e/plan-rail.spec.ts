@@ -17,7 +17,7 @@ import PlanError from "../../src/app/books/plan/error";
 import PlanRail from "../../src/components/PlanRail";
 import { PlanRailSkeleton } from "../../src/components/Skeleton";
 import { today } from "../../src/lib/finish-date";
-import { closedUntil, DEFAULT_PLAN_OPENS_WEEKS } from "../../src/lib/plan-open";
+import { closedUntil, DEFAULT_PLAN_OPENS_WEEKS, opensLabel } from "../../src/lib/plan-open";
 import type { RailBook } from "../../src/lib/plan-rail";
 import { testSql, type TestSql } from "../db";
 import { FLOOR, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, screenshot, tokenColour } from "./helpers";
@@ -578,12 +578,24 @@ test.describe("at 1280px", DESK, () => {
   test("an under-capacity quarter's footer says its room in grey; an over one says what it is over in amber (AC-1, SG-D11)", async ({ page }) => {
     await seed();
     await open(page);
+    // Q2 has room: it says so, or, not open yet (task 5.34, TASK-211), says when it opens in the room's place.
+    const opens = closedUntil(q(2), DAY, DEFAULT_PLAN_OPENS_WEEKS);
     const room = page.locator(`.qcol[data-period="${q(2)}"] .qfoot .bdg.dn.desk`);
-    await expect(room).toBeVisible();
-    await expect(room).toHaveText(/^\d+k room$/);
+    if (opens) {
+      await expect(room).toHaveCount(0);
+      await expect(page.locator(`.qcol[data-period="${q(2)}"] .qfoot .qopens.desk`)).toHaveText(`Opens ${opensLabel(opens)}`);
+      await expect(page.locator(`.qcol[data-period="${q(2)}"] .qfoot .qopens.desk`)).toBeVisible();
+    } else {
+      await expect(room).toBeVisible();
+      await expect(room).toHaveText(/^\d+k room$/);
+    }
+    // An over quarter not open yet still says what it is over, and when it opens beside it.
     const over = page.locator(`.qcol[data-period="${q(1)}"] .qfoot .bdg.bl.desk`);
     await expect(over).toBeVisible();
     await expect(over).toHaveText(/^over \d+k$/);
+    const q1Opens = closedUntil(q(1), DAY, DEFAULT_PLAN_OPENS_WEEKS);
+    await expect(page.locator(`.qcol[data-period="${q(1)}"] .qfoot .qopens.desk`)).toHaveCount(q1Opens ? 1 : 0);
+    if (q1Opens) await expect(page.locator(`.qcol[data-period="${q(1)}"] .qfoot .qopens.desk`)).toHaveText(`Opens ${opensLabel(q1Opens)}`);
     await expect(page.locator(`.qcol[data-period="${q(1)}"] .qfoot .bdg.phone`)).toBeHidden();
     // The desktop rail is 300px tall, the fifth lane 150px and says why it is there.
     expect((await page.locator(`.qcol[data-period="${q(1)}"] .qstack`).boundingBox())?.height).toBe(300);

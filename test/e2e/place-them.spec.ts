@@ -1,11 +1,11 @@
 // @area: books
 // Task 2.8 (F-23, D-37, D-7): *Place them* in a real browser, against the TEST database. A year's bare-year
 // lane on Up next is amber with *Place them*, and so is /books/plan's card; the sheet offers the year's books
-// with no quarter one at a time, largest first, each quarter button carrying that quarter's total as
-// plan_capacity gives it (amber *over* where it already is); a placement writes the quarter at its next
-// ordinal and grows that quarter's total before the next book shows; Skip writes nothing; Stop leaves the rest
-// in the lane; the closing card says whether the year still doesn't fit, in amber when it doesn't, never red.
-// The roadmap Check's write clauses are test/plan-period.test.ts too. Figures are the fixture's own (D-7).
+// with no quarter one at a time, largest first; Skip writes nothing; Stop leaves the rest in the lane; the
+// closing card says whether the year still doesn't fit, in amber when it doesn't, never red. Since task 5.34
+// every quarter of this file's year is closed, so each quarter button is drawn closed with the day it opens
+// (TASK-211); an open button's total and amber *over*, and a placement, are test/place-them-quarters.test.tsx's,
+// and the write itself (the next ordinal, the totals) test/plan-period.test.ts's. Figures are the fixture's own (D-7).
 //
 // The books are made here under *e2e-pt-* ids, in years no other spec plans in (this year + 3, + 4), and
 // removed after the last test.
@@ -34,7 +34,7 @@ const q = (n: number, year = Y) => `${year}-Q${n}`;
 const id = (key: string) => `e2e-pt-${key}`;
 
 type Seed = { key: string; title: string; words: number; period: string; ordinal: number | null };
-// Q1 is already over (amber *over* on its button); Q3 holds one book; three books sit in the year with no quarter.
+// Q1 is already over (it puts the year over with `heavy`); Q3 holds one book; three books sit in the year with no quarter.
 const BOOKS: Seed[] = [
   { key: "q1", title: "Place Q1 Heavy", words: 800_000, period: q(1), ordinal: 1 },
   { key: "q3", title: "Place Q3 Holder", words: 100_000, period: q(3), ordinal: 1 },

@@ -174,7 +174,8 @@ export function PlanPickerBody({ book, verb, onConfirm, onCancel }: {
             const opensOn = row?.quarters[q - 1]?.opensOn ?? null;
             if (opensOn) {
               return (
-                <button key={q} type="button" className="chip pp-chip pp-closed" aria-pressed={false} aria-disabled="true"
+                // Pressed only when the book is there already (planned before it closed): that is where it is.
+                <button key={q} type="button" className="chip pp-chip pp-closed" aria-pressed={sub === q} aria-disabled="true"
                   aria-describedby={`${reasonId}-q${q}`}>
                   {`Q${q}`}<span className="pp-sum" id={`${reasonId}-q${q}`}>Opens {opensLabel(opensOn)}</span>
                 </button>
