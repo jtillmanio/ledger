@@ -5,12 +5,13 @@ import CalibreSyncLine from "@/components/CalibreSyncLine";
 import ComingOutLine, { comingOutCounts } from "@/components/ComingOutLine";
 import OnDeckRow from "@/components/OnDeckRow";
 import ParkedReviewLine from "@/components/ParkedReviewLine";
+import PlanReminderLine from "@/components/PlanReminderLine";
 import PlanShelf from "@/components/PlanShelf";
 import QuarterPaceLine from "@/components/QuarterPaceLine";
 import QuarterStrip from "@/components/QuarterStrip";
 import { DashboardVerbs, HeaderVerbs, ThumbBar, type BarConfig } from "@/components/ThumbBar";
 import {
-  booksInHand, inboxCount, keepGoing, lastCalibreSync, lastFinish, onDeck, parkedReview, planAcceptance, planCapacity, quarterBlocks,
+  booksInHand, inboxCount, keepGoing, lastCalibreSync, lastFinish, onDeck, parkedReview, planAcceptance, planCapacity, planReminder, quarterBlocks,
   quarterPace, quarterShelf, readingSettings, wantedReleases, yearSoFar,
 } from "@/db/queries";
 import { requireUserId } from "@/lib/auth";
@@ -45,8 +46,8 @@ export default async function Books() {
   // One wave (architecture § Operational posture): Now's *Next in* rides on booksInHand, and
   // *Or keep going* (2.2d) leaves out the quarter's offer itself, so neither waits on another read. The rollup's
   // *Coming out* line (5.7) reads the page's own query, so its counts are the list's; the parked review's (5.15)
-  // reads the same rule `/parked` and the Inbox do.
-  const [hand, last, shelf, blocks, capacity, deck, soFar, settings, inbox, keep, acceptance, synced, wanted, review, quarterNow] = await Promise.all([
+  // reads the same rule `/parked` and the Inbox do, and *Plan Q1 2027 →* (5.34) the same `planReminder` the Inbox row does.
+  const [hand, last, shelf, blocks, capacity, deck, soFar, settings, inbox, keep, acceptance, synced, wanted, review, quarterNow, planDue] = await Promise.all([
     booksInHand(userId),
     lastFinish(userId),
     quarterShelf(userId, period),
@@ -62,6 +63,7 @@ export default async function Books() {
     wantedReleases(userId, day),
     parkedReview(userId),
     quarterPace(userId, day),
+    planReminder(userId, day),
   ]);
   // The strip's overage is grey once the year is accepted as a stretch year (task 2.7); the card itself is the plan page's.
   const settled = decisionState(capacity.year, acceptance?.acceptedTotal ?? null) === "settled";
@@ -139,6 +141,8 @@ export default async function Books() {
               <div><dt>new authors</dt><dd className="mono">{soFar.newAuthors.toLocaleString()}</dd></div>
             </dl>
             <ComingOutLine {...comingOutCounts(wanted, day)} />
+            {/* Plan the next quarter, while it is due (task 5.34, D-210): grey, a link, after Coming out's line. */}
+            <PlanReminderLine period={planDue} />
             {/* The parked review, when it is due (task 5.15, D-105): grey, a link, after Coming out's line. */}
             <ParkedReviewLine review={review} />
             {/* Everything in the middle of and everything finished (task 5.12): a grey link, as *Coming out*'s line. */}

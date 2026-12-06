@@ -5,7 +5,7 @@ import PlanQuarterRows from "@/components/PlanQuarterRows";
 import PlanRail from "@/components/PlanRail";
 import { PlanSheetButton, PlanSheetHost } from "@/components/PlanSheet";
 import YearDecision from "@/components/YearDecision";
-import { planAcceptance, planCapacity, planRail, planRows, quarterPace, readingSettings } from "@/db/queries";
+import { planAcceptance, planCapacity, planRail, planReminder, planRows, quarterPace, readingSettings } from "@/db/queries";
 import { requireUserId } from "@/lib/auth";
 import { today } from "@/lib/finish-date";
 import { closedUntil } from "@/lib/plan-open";
@@ -29,17 +29,22 @@ export const dynamic = "force-dynamic";
  *
  * A quarter not open yet (task 5.34, TASK-211, D-210) is drawn closed with the day it opens, from your *Open the next
  * quarter* setting: no *Plan this quarter…*, no drop on the rail, and the room row and *Suggest* count open quarters only.
+ *
+ * The plan reminder (task 5.34, TASK-212, D-210): the dashboard line and the Inbox row link here with `?plan=2027-Q1`, and
+ * the sheet opens on that quarter when it is an open quarter of the year shown. The quarter `planReminder` answers is
+ * the one the sheet offers *Done planning* for, with *On deck* first.
  */
-export default async function Plan({ searchParams }: { searchParams: Promise<{ year?: string | string[] }> }) {
+export default async function Plan({ searchParams }: { searchParams: Promise<{ year?: string | string[]; plan?: string | string[] }> }) {
   const userId = await requireUserId();
   const day = today();
   const thisYear = Number(day.slice(0, 4));
-  const year = planYear((await searchParams).year, day);
+  const params = await searchParams;
+  const year = planYear(params.year, day);
 
   // One wave (architecture § Operational posture): none of the reads waits on another. Your pace starts
   // with them, so a year nothing is planned in (its capacity at your settings) costs no second round trip.
   const pace = readingSettings(userId);
-  const [capacity, books, rows, acceptance, settings, quarterNow] = await Promise.all([
+  const [capacity, books, rows, acceptance, settings, quarterNow, due] = await Promise.all([
     // The same day as the closed quarters below (task 5.34), so a render at midnight can't read two.
     planCapacity(userId, year, pace, day),
     planRail(userId, year),
@@ -47,11 +52,15 @@ export default async function Plan({ searchParams }: { searchParams: Promise<{ y
     planAcceptance(year),
     pace,
     quarterPace(userId, day),
+    planReminder(userId, day),
   ]);
 
   // Each quarter with the day it opens while it is closed (task 5.34, TASK-211): drawn closed, and no book joins it.
   const quarters = capacity.quarters.map((q) => ({ ...q, opensOn: closedUntil(q.period, day, settings.planOpensWeeks) }));
   const open = quarters.filter((q) => q.opensOn === null);
+  // `?plan=` opens the sheet on that quarter, only an open quarter of the year shown: a closed or malformed one opens nothing.
+  const asked = typeof params.plan === "string" ? params.plan : null;
+  const initial = open.find((q) => q.period === asked && asked.includes("-Q"))?.period ?? null;
   const focus = year === thisYear ? Math.floor((Number(day.slice(5, 7)) - 1) / 3) + 1 : 1;
   // The room row, and its *Suggest*, are about the quarters that take books: a closed one has no room to offer yet.
   const room = roomAhead(open, year, day);
@@ -71,9 +80,10 @@ export default async function Plan({ searchParams }: { searchParams: Promise<{ y
 
   return (
     <main className="plan-page">
-      <PlanSheetHost key={year} figures={{ year, total, quarters: capacity.quarters, settled: decision === "settled" }}>
+      <PlanSheetHost key={year} initial={initial}
+        figures={{ year, total, quarters, settled: decision === "settled", due }}>
       <div className="plan-head">
-        <h1>Plan</h1>
+        <h1 tabIndex={-1}>Plan</h1>
         <div className="plan-head-acts">
           <PlanSheetButton target={String(year)}>Plan {year}…</PlanSheetButton>
           <AddBooksButton label="+ Add books" className="btn sm" />
