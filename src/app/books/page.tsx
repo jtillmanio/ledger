@@ -11,9 +11,10 @@ import QuarterPaceLine from "@/components/QuarterPaceLine";
 import QuarterStrip from "@/components/QuarterStrip";
 import { DashboardVerbs, HeaderVerbs, ThumbBar, type BarConfig } from "@/components/ThumbBar";
 import {
-  booksInHand, inboxCount, keepGoing, lastCalibreSync, lastFinish, onDeck, parkedReview, planAcceptance, planCapacity, planReminder, quarterBlocks,
+  booksInHand, endedQuarterInHand, inboxCount, keepGoing, lastCalibreSync, lastFinish, onDeck, parkedReview, planAcceptance, planCapacity, planReminder, quarterBlocks,
   quarterPace, quarterShelf, readingSettings, wantedReleases, yearSoFar,
 } from "@/db/queries";
+import { carryEndedQuarter } from "@/db/writes";
 import { requireUserId } from "@/lib/auth";
 import { today } from "@/lib/finish-date";
 import { decisionState } from "@/lib/plan-rail";
@@ -40,6 +41,13 @@ export default async function Books() {
   const q = Math.floor((Number(day.slice(5, 7)) - 1) / 3) + 1;
   const period = `${year}-Q${q}`;
   const quarter = `Q${q}`;
+
+  // A quarter that has ended hands its books in hand to the one you're in, on the first render on or after the new
+  // quarter's first day (task 5.35, TASK-213, D-210; idempotent, one read on every other day). It comes first: the reads
+  // below must see the carried plan. A failure is logged and the page draws, as a dashboard must.
+  if (await endedQuarterInHand(userId, day)) {
+    await carryEndedQuarter(userId, day).catch((e) => console.error("carryEndedQuarter failed", e));
+  }
 
   // Your pace is read once: Now's evenings use it, and so does an empty year's capacity.
   const pace = readingSettings(userId);

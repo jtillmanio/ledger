@@ -1,14 +1,14 @@
 ---
 id: TASK-213
 title: 5.35 Close a quarter (1 of 2) — carry what's in hand, and the decisions for the rest
-status: Ready
+status: In progress
 depends_on: [TASK-207, TASK-210]
 size: M
 model: opus
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 805b6480
 ---
 
 # TASK-213 — 5.35 Close a quarter (1 of 2) — carry what's in hand, and the decisions for the rest
@@ -75,7 +75,53 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+*Approved by the owner 2026-12-06 ("approve plan with recommendations"; every proposal in Context taken).*
+
+### Decisions
+
+1. **How the move runs: on the first request.** `carryEndedQuarter(userId, day)` runs on the books dashboard's server render, before its wave, from the new quarter's first Eastern day (D-67). A cheap peek (one query, no transaction) answers "nothing to carry" on every other load; only a hit opens the transaction under the plan's lock (`inPlan`) and re-reads, so two first requests make one carry. Nothing is scheduled (no cron; `vercel.json` has none). The other pages that show the plan (the plan page, the status screen, the Inbox) are not wired here: TASK-214 adds the Inbox's with its row; a plan page opened first shows the old quarter until the dashboard is.
+2. **Carried books go to the top** of the next quarter, in their old order (1…k), ahead of what was planned there. A carried book already in the next quarter just leaves the old one and keeps its place.
+3. **"Once" is derived, never stored** (hard rule 2, and no new table): the carry moves the ended quarter's books that are Reading or Listening (a planned reread being read is one: its row keeps `reread`), so a second run finds none. Read, Stopped (DNF) and To read books stay. Only the quarter just ended counts (`endedQuarter(day)`: the one before the quarter `day` is in).
+4. **The carry's undo** is the existing `undoPlanMoves` over the `PlanMove`s the carry answers, each `prior.ordinal` taken at the moment that book left (ascending), so undoing last first restores both quarters exactly. Because "once" is derived, a book still Reading in the ended quarter is carried again on the next request: the undo is for the moment, and says so in its route doc.
+5. **Decisions** (`decideLeftover`): the book must be To read, live, with a plan row in the ended quarter, else 404. *Next quarter* is `planMove(ended → the quarter you're in)` (its end), *On deck* `planMove(→ on_deck)`, *Someday* `planMove(→ someday)` (the row goes, the status stays), *Park* `saveBookStatus(parked)`. Each answers its own undo payload: a `move` for `undoPlanMove`, a `change` for `undoBookStatus`.
+6. **The review** (`quarterClose(userId, day)`, one statement): the ended quarter and the one you're in, `decide` (To read books with a plan row in the ended quarter, in order), `carried` (books Reading or Listening in the quarter you're in whose start is before its first day: they were in hand at the boundary; derived, with no record of the run), and `due` (any `decide`). TASK-214 draws it.
+7. **The route** `/api/plan/close`: GET the review; POST `{ bookId, to: 'next' | 'on_deck' | 'someday' | 'park' }`; DELETE `{ moves }` (the carry's undo), `{ move }` or `{ change }`.
+
+### Steps
+
+1. `src/lib/quarter-close.ts` (pure): `quarterBefore`, `endedQuarter(day)`, `quarterStart(period)`; unit tests inside `test/quarter-close.test.ts`.
+2. `src/db/writes.ts`: `carryEndedQuarter` (peek, then the locked carry) and `decideLeftover`, with their types.
+3. `src/db/queries.ts`: `quarterClose`.
+4. `src/app/api/plan/close/route.ts`: GET, POST, DELETE, validating bodies as `/api/plan` does.
+5. `src/app/books/page.tsx`: `await carryEndedQuarter` before the wave (a failure is logged and the page draws).
+6. `test/query-budget.test.ts` (`/books`: 16 → 17 queries, 1 → 2 waves) and `docs/02-architecture.md` (the route; the budget with its reason).
+7. `test/quarter-close.test.ts`: the roadmap Check's `npm test` half and AC-2 to AC-5.
+
+### Files
+
+- `src/lib/quarter-close.ts` (new), `src/db/writes.ts`, `src/db/queries.ts`, `src/app/api/plan/close/route.ts` (new), `test/quarter-close.test.ts` (new), `docs/02-architecture.md`: as listed in Files likely touched.
+- `src/app/books/page.tsx` (**not listed**, but "where the carry is triggered" is): the one trigger.
+- `test/query-budget.test.ts` (**not listed**): `/books` budget.
+
+### Test strategy
+
+- AC-1 (`npm test` half): `test/quarter-close.test.ts`, day 2027-01-01: 2026-Q4 holds X1, X2, A (Reading, 3rd), Y, B (Listening, 5th), C (Read), E and F (To read); 2027-Q1 holds G and H. Run the carry: 2027-Q1 is A, B, G, H at 1–4 and 2026-Q4 keeps the rest contiguous; a second run changes nothing (rows compared before and after); its undo restores both quarters' exact (book, ordinal) lists. `quarterClose`: due, listing E and F; E *Next quarter* lands fifth; F *Someday* has no plan row and is still To read; then not due.
+- AC-2: day 2026-12-31 moves nothing; two concurrent `carryEndedQuarter` calls on 2027-01-01 leave each carried book once with contiguous ordinals.
+- AC-3: a planned reread being read carries with `reread` kept; a DNF stays; the remainder is 1…N.
+- AC-4: *On deck* lands at On deck's end; *Park* writes `parked` and removes the plan row; each undo (`undoPlanMove`, `undoBookStatus`) puts the book back in 2026-Q4 at its ordinal, To read; a book not in the ended quarter, or not To read, answers 404 and writes nothing (through the route handler).
+- AC-5: all decided → not due; 2026-Q4 holding only Read books → not due.
+- `test/query-budget.test.ts` runs the books page; `test/plan-reread.test.ts`, `test/parked.test.ts` and the books-dashboard tests still pass.
+
+### Risks / open questions
+
+- A page render now writes (once per quarter, idempotently, under the plan lock); the rest of the render waits one round trip more on /books (one query on every other day).
+- The undo of a carry is momentary (Decision 4).
+- 8 files: at the size line, not over.
+
+### Follow-ups (approved at plan)
+
+- TASK-214 needs the carry on the Inbox's and the plan page's server renders too, and the per-book Undo of a derived `carried` list has no recorded ordinal (`quarterClose.carried` is derived): its plan settles both. → `docs/tasks/TASK-214-*.md` § Context (placed at close-out)
+
 
 ## Review log
 
