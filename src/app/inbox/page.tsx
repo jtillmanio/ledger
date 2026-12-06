@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import Capture, { ResolvePick, WriteNote } from "@/components/Capture";
-import { lastTouchedRun, parkedReview, unresolvedNotes } from "@/db/queries";
+import { lastTouchedRun, parkedReview, planReminder, unresolvedNotes } from "@/db/queries";
 import { requireUserId } from "@/lib/auth";
-import { jotted, parkedReviewLine, resolveHref } from "@/lib/inbox";
+import { today } from "@/lib/finish-date";
+import { quarterName } from "@/lib/format";
+import { jotted, parkedReviewLine, planReminderHref, planReminderLine, resolveHref } from "@/lib/inbox";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Inbox · Ledger" };
@@ -15,14 +17,19 @@ export const metadata: Metadata = { title: "Inbox · Ledger" };
  * 1024px, so jotting a note and clearing one are the same visit. When the
  * parked review is due (task 5.15, TASK-111, D-105), one *Parked review* row
  * with **Review** (a link to `/parked`) heads the list until it is done, and the
- * heading counts it; the dashboards' inbox chip still counts notes only. The
+ * heading counts it, and, above it, one *Plan Q1 2027* row with **Plan** (a link to the plan page, its sheet open on
+ * that quarter) while the next quarter is due to be planned (task 5.34, TASK-212, D-210). The dashboards' inbox chip
+ * still counts notes only. The
  * queries go out together (task 0.9).
  */
 export default async function Inbox() {
   const userId = await requireUserId();
-  const [notes, lastRun, review] = await Promise.all([unresolvedNotes(userId), lastTouchedRun(userId), parkedReview(userId)]);
+  const day = today();
+  const [notes, lastRun, review, planDue] = await Promise.all([
+    unresolvedNotes(userId), lastTouchedRun(userId), parkedReview(userId), planReminder(userId, day),
+  ]);
   const noRun = "No run to add issues to yet";
-  const waiting = notes.length + (review.due ? 1 : 0);
+  const waiting = notes.length + (review.due ? 1 : 0) + (planDue ? 1 : 0);
 
   return (
     <main>
@@ -41,6 +48,15 @@ export default async function Inbox() {
             </div>
           ) : (
             <ul className="group notes" aria-label="Unresolved notes">
+              {planDue && (
+                <li className="row note plan-reminder">
+                  <span className="rb">
+                    <span className="rh"><span className="rt">Plan {quarterName(planDue)}</span></span>
+                    <span className="rs"><span className="bdg dn">books</span> {planReminderLine(planDue, day)}</span>
+                  </span>
+                  <Link prefetch={false} href={planReminderHref(planDue)} className="btn sec sm" aria-label={`Plan ${quarterName(planDue)}`}>Plan</Link>
+                </li>
+              )}
               {review.due && (
                 <li className="row note parked-review">
                   <span className="rb">

@@ -1,6 +1,7 @@
 import { ZONE } from "@/lib/finish-date";
 import { releaseDay } from "@/lib/format";
 import { reviewDueOn, type ParkedReviewState } from "@/lib/parked";
+import { opensLabel } from "@/lib/plan-open";
 
 /**
  * Quick capture (task 1.4b, product #21): what a note may hold, and where its
@@ -78,6 +79,23 @@ export function parkedReviewLine(review: ParkedReviewState, now: Date = new Date
   const since = reviewDueOn(review);
   const n = `${review.parked.toLocaleString("en-US")} parked`;
   return since ? `${n} · due since ${releaseDay(since, now)}` : n;
+}
+
+/**
+ * The *Plan Q1 2027* row's line (task 5.34, TASK-212, D-210, D-105): *starts 1 Jan* while the quarter is
+ * still ahead, *started 1 Jan* once it is under way and still unplanned. A plain fact, no nudge copy.
+ * `day` is the Eastern day (D-67); a period that isn't a quarter reads as *planning*.
+ */
+export function planReminderLine(period: string, day: string): string {
+  const m = /^(\d{4})-Q([1-4])$/.exec(period);
+  if (!m) return "planning";
+  const start = `${m[1]}-${String((Number(m[2]) - 1) * 3 + 1).padStart(2, "0")}-01`;
+  return `${start > day ? "starts" : "started"} ${opensLabel(start)}`;
+}
+
+/** Where the dashboard line and the Inbox row take you: the plan page on the due quarter's year, its sheet open on it. */
+export function planReminderHref(period: string): string {
+  return `/books/plan?year=${period.slice(0, 4)}&plan=${period}`;
 }
 
 /**

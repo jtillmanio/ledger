@@ -1911,6 +1911,8 @@ textarea.txt.capture-field[aria-invalid="true"]{border-color:var(--danger)}
 .notes{list-style:none;margin:0;padding:0}
 .row.note .rt{font-weight:500;font-size:.875rem;overflow-wrap:anywhere}
 .row.note .btn{flex:0 0 auto;min-height:32px;text-decoration:none}
+/* The *Plan Q1 2027* row's button (task 5.34, TASK-212) is a thumb target on the phone: 44px, as a row's primary action. */
+@media (max-width:767px){ .row.note.plan-reminder .btn{min-height:44px} }
 .resolve{display:flex;flex-direction:column;align-items:flex-end;gap:.375rem;flex:0 0 auto}
 .resolve-pick{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.375rem}
 .resolve-pick .chip{display:inline-flex;align-items:center;min-height:32px;color:var(--ink);font:inherit;font-size:.8125rem}
@@ -2096,10 +2098,13 @@ a.row:focus-visible,.row:has(.row-link:focus-visible){box-shadow:var(--focus-rin
   opacity:.45;cursor:not-allowed}
 /* A quarter not open yet (task 5.34, TASK-211): its control carries its reason, *Opens 18 Mar*, as text, so it is
    not faded (the reason keeps its contrast); grey and dashed instead. Never red. */
-.pp-chip.pp-closed[aria-disabled="true"],.place-q.place-closed[aria-disabled="true"]{
+.pp-chip.pp-closed[aria-disabled="true"],.place-q.place-closed[aria-disabled="true"],.ps-chip.ps-closed[aria-disabled="true"]{
   opacity:1;cursor:not-allowed;background:var(--surface);color:var(--muted);border-style:dashed;border-color:var(--faint-deco);box-shadow:none}
 .pp-chip.pp-closed .pp-sum,.place-closed .place-opens{color:var(--muted);font-family:inherit;font-weight:400}
 .place-closed .place-opens{margin-left:auto;font-size:.75rem}
+/* The planning sheet's year chips (task 5.34, TASK-212): a closed quarter reads *Q2 Opens 18 Mar* in the chip itself. */
+.ps-chip.ps-closed{gap:.375rem}
+.ps-closed .ps-opens{color:var(--muted);font-size:.75rem}
 
 /* Elevation, dark (STYLE_GUIDE §4.1, §7): a surface sitting on --page or --surface
    is told apart by a 1px --rule ring as well as its tone. */
@@ -2718,16 +2723,17 @@ section[data-plan="year"] h2.group-head{color:var(--blocked)}
 .year-so-far dt{font-size:.75rem;line-height:1rem;color:var(--muted)}
 .year-so-far dd{margin:0;font:500 28px/32px var(--mono);letter-spacing:-.02em;color:var(--ink)}
 /* The books you're waiting for (task 5.7): grey text and a link, never a state colour. */
-/* The parked review's *Review N parked →* (task 5.15, TASK-111) is the same grey line, after Coming out's. */
-.year-so-far :is(.coming-out,.parked-line,.progress-link){margin:14px 0 0;padding-top:12px;border-top:1px solid var(--line);font-size:.8125rem;line-height:1.25rem}
-.year-so-far :is(.coming-out,.parked-line,.progress-link) a{display:inline-flex;align-items:center;gap:.25rem;min-height:24px;color:var(--muted);
+/* The parked review's *Review N parked →* (task 5.15, TASK-111) is the same grey line, after Coming out's, and so is
+   *Plan Q1 2027 →* (task 5.34, TASK-212), between them. */
+.year-so-far :is(.coming-out,.plan-line,.parked-line,.progress-link){margin:14px 0 0;padding-top:12px;border-top:1px solid var(--line);font-size:.8125rem;line-height:1.25rem}
+.year-so-far :is(.coming-out,.plan-line,.parked-line,.progress-link) a{display:inline-flex;align-items:center;gap:.25rem;min-height:24px;color:var(--muted);
   text-decoration:underline;text-decoration-color:var(--faint-deco);text-underline-offset:3px}
-.year-so-far :is(.coming-out,.parked-line,.progress-link) a:hover{color:var(--ink)}
+.year-so-far :is(.coming-out,.plan-line,.parked-line,.progress-link) a:hover{color:var(--ink)}
 /* Task 5.12's *Progress* link is a grey line like *Coming out*'s: under it, it takes no second rule. */
 .progress-line a{display:inline-flex;align-items:center;min-height:24px;color:var(--muted);
   text-decoration:underline;text-decoration-color:var(--faint-deco);text-underline-offset:3px}
 .progress-line a:hover{color:var(--ink)}
-.year-so-far :is(.coming-out,.parked-line) + :is(.parked-line,.progress-link){margin-top:.25rem;padding-top:0;border-top:0}
+.year-so-far :is(.coming-out,.plan-line,.parked-line) + :is(.plan-line,.parked-line,.progress-link){margin-top:.25rem;padding-top:0;border-top:0}
 
 /* The tablet (§14.5): the horizontal hero around 150 × 225, and the side rail stacked as two columns, 1.5 : 1. */
 @media (min-width:768px){

@@ -3,6 +3,7 @@
 // in (from the Eastern day), so these fix both: 2026 and 2026-Q4.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";
+import { quarterAfter, quarterOf } from "../src/lib/plan-open";
 import { testSql, truncateAll } from "./db";
 
 const USER = "test-user";
@@ -901,6 +902,10 @@ describe("the parked review's line on the rollup slot (task 5.15, TASK-111, AC-4
     return from.slice(0, from.indexOf("</section>"));
   };
   async function parked(n: number, reviewedOn: string | null) {
+    // The quarter DAY is in and the next are planned, so no *Plan Q1 2027 →* line joins the rollup and these tests are about the
+    // parked review's alone (task 5.34, TASK-212; truncateAll leaves quarter_planned alone, so a run's own state would decide it).
+    await sql`TRUNCATE quarter_planned`;
+    await sql`INSERT INTO quarter_planned (period) VALUES (${quarterOf(DAY)}), (${quarterAfter(quarterOf(DAY))})`;
     await books(...Array.from({ length: n }, (_, i) => ({ id: `pk${i}` })));
     for (let i = 0; i < n; i++) {
       await sql`INSERT INTO book_status (user_id, book_id, status, parked_on) VALUES (${USER}, ${`pk${i}`}, 'parked', '2026-06-01')`;

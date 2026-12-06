@@ -12,7 +12,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { E2E_USER } from "../../scripts/lib/e2e.mjs";
 import { today } from "../../src/lib/finish-date";
-import { closedUntil } from "../../src/lib/plan-open";
+import { closedUntil, opensLabel } from "../../src/lib/plan-open";
 import { easternYear } from "../../src/lib/settings";
 import { kWords } from "../../src/lib/plan-rail";
 import { testSql, type TestSql } from "../db";
@@ -260,13 +260,19 @@ test("Check, AC-1: the Check's groups, the Unlisted tag, no DNF and no book twic
   await page.keyboard.press("Escape");
   await expect(p).toHaveCount(0);
 
-  // Next year's sheet. Put in Q2 on book 3: Q2 isn't open yet (task 5.34, D-210), so it is refused, the row says so,
-  // and nothing is written.
+  // Next year's sheet. Put in Q2 on book 3: Q2 isn't open yet (task 5.34, D-210), so its chip is drawn as the picker's is
+  // (TASK-212): aria-disabled, reading Opens <day>, and pressing it sends nothing and writes nothing.
   p = await open(page, String(Y));
-  const refused = page.waitForResponse((res) => res.request().method() === "POST" && new URL(res.url()).pathname === "/api/plan");
-  await row(p, "s-3").locator(`button.ps-chip[data-to="${q(2)}"]`).click();
-  expect((await refused).status()).toBe(409);
-  await expect(row(p, "s-3").getByRole("alert")).toBeVisible();
+  const sent: string[] = [];
+  page.on("request", (req) => { if (req.method() !== "GET") sent.push(req.url()); });
+  const closed = row(p, "s-3").locator(`button.ps-chip[data-to="${q(2)}"]`);
+  await expect(closed).toHaveAttribute("aria-disabled", "true");
+  await expect(closed.locator(".ps-opens")).toHaveText(`Opens ${opensLabel(closedUntil(q(2), today(), 2)!)}`);
+  await closed.click({ force: true });
+  // Long enough for a stray write or an error line to have shown.
+  await page.waitForTimeout(500);
+  expect(sent).toEqual([]);
+  await expect(row(p, "s-3").getByRole("alert")).toHaveCount(0);
   await expect(row(p, "s-3").locator(".ps-done")).toHaveCount(0);
   expect(await planOf("s-3")).toEqual([]);
 
@@ -309,7 +315,9 @@ test("AC-2: Plan Y… opens the year with the bare year and four quarter chips; 
   // Each chip shows its period (the title before it is for screen readers only).
   expect(await chips.evaluateAll((els) => els.map((el) => [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join(""))))
     .toEqual([String(Y), "Q1", "Q2", "Q3", "Q4"]);
-  await expect(chips.nth(2)).toHaveAccessibleName(`Put Sheet Saga 3 in Q2`);
+  // Q2 of next year is closed on every day of this one (TASK-212): disabled, and its name carries the day it opens.
+  await expect(chips.nth(2)).toHaveAccessibleName(`Put Sheet Saga 3 in Q2 Opens ${opensLabel(closedUntil(q(2), today(), 2)!)}`);
+  await expect(chips.nth(2)).toHaveAttribute("aria-disabled", "true");
   // A chip writes that period: the bare year takes no position.
   await row(p, "s-3").locator(`button.ps-chip[data-to="${Y}"]`).click();
   await expect(row(p, "s-3").locator(".ps-done")).toHaveText(new RegExp(`^✓ In ${Y} · Undo`));

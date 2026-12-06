@@ -6090,7 +6090,7 @@ it is converted.
     up*, and after a reload the dashboard's On deck lists the new order;
     with a genre chip chosen no reorder control shows; axe passes.
 
-- ☐ 5.34 **Plan one quarter at a time: the next opens two weeks ahead** · M.
+- ☑ 5.34 **Plan one quarter at a time: the next opens two weeks ahead** · M.
   Owner intake, 2026-12-04 (D-210): *plans for future quarters (besides
   current) are closed until a certain point, then I get a notification to
   make the plan.* The owner chose a set number of weeks before the current
@@ -6145,6 +6145,25 @@ it is converted.
     the picker's 2027-Q2 chip is disabled and reads *Opens 18 Mar*; the
     dashboard line opens the plan sheet on 2027-Q1 with *On deck* first;
     nothing resolves to `--danger`; axe passes.
+
+- ☐ 5.34b **The rebalance sheet draws the quarters that aren't open yet** · S.
+  From TASK-212 (5.34, PR #418; D-210, D-211). TASK-211 drew closed quarters
+  on the picker, the plan page, the rail and *Place them*, and TASK-212 on
+  the planning sheet's year chips. Two places still offer a closed quarter,
+  and the server refuses both (TASK-209): the rebalance sheet's *Into the
+  next quarter* (while the next quarter is closed) and *Even out the
+  quarters* (a year with a closed quarter). Draw them as the picker does:
+  `aria-disabled` with *Opens 18 Mar*, from the `opensOn` the sheet's
+  payload carries (`closedUntil`, `src/lib/plan-open.ts`). What *Even out
+  the quarters* does with a closed quarter (spread over the open ones only,
+  or say why it can't) is for the plan to settle with the owner.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: with N = 2 and today 2026-12-01, the rebalance sheet's
+    *Into the next quarter* is `aria-disabled` and reads *Opens 18 Dec*, and
+    pressing it sends no request; on 2026-12-18 it is enabled. No request the
+    sheet sends names a quarter that is closed on its day. In the browser
+    (0.11) at 390 and 1280px: the disabled option shows its day; nothing
+    resolves to `--danger`; axe passes.
 
 - ☐ 5.35 **Close a quarter: carry what you're reading, decide the rest** · M.
   Owner intake, 2026-12-04 (D-210): *automatically move books to next
