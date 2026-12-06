@@ -7,6 +7,7 @@ import QuarterPaceLine from "@/components/QuarterPaceLine";
 import { PlanSheetButton } from "@/components/PlanSheet";
 import type { PeriodCapacity, PlanRow, QuarterPace } from "@/db/queries";
 import { subParts } from "@/lib/format";
+import { opensLabel, type Opens } from "@/lib/plan-open";
 import { genreHue, kWords, periodName, quarterGroups } from "@/lib/plan-rail";
 
 // Loaded on the first Move, as BookRowMenu loads it: the page carries none of the sheet until then.
@@ -18,6 +19,9 @@ export function rowWords(row: Pick<PlanRow, "words" | "estimated">): string {
 }
 
 const books = (n: number) => `${n} ${n === 1 ? "book" : "books"}`;
+
+/** A quarter as the page draws it: `opensOn` is set while it is closed (task 5.34); the dashboard's figures carry none. */
+type Quarter = PeriodCapacity & Partial<Opens>;
 
 /**
  * The plan page's quarters under the rail (task 2.10, F-23; mockup `plan`): exactly one is open, listing
@@ -31,9 +35,13 @@ const books = (n: number) => `${n} ${n === 1 ? "book" : "books"}`;
  * quarter you're in comes first and the ones already over fold under *Earlier this year*, a closed
  * disclosure below the ones ahead (task 5.22); any other year is Q1–Q4. When the quarter you're in won't fit
  * its days left (`pace`, task 5.27), its amber line sits under that quarter, open or folded to its summary row.
+ * A quarter not open yet (task 5.34, TASK-211, D-210) offers no *Plan this quarter…*: holding nothing it is one
+ * grey row, *Q3 2027 · Opens 17 Jun*, with nothing to press; holding books planned before, it lists them as any
+ * other, with *Opens …* where the button was.
  */
 export default function PlanQuarterRows({ quarters, rows, focus, current = false, room, settled = false, suggest, pace = null }: {
-  quarters: PeriodCapacity[];
+  /** Each quarter's figures, and the day it opens while it is closed (task 5.34). */
+  quarters: Quarter[];
   rows: PlanRow[];
   /** The quarter open at first, 1–4: in the year you're in, the quarter you're in. */
   focus: number;
@@ -64,17 +72,30 @@ export default function PlanQuarterRows({ quarters, rows, focus, current = false
   const { ahead, earlier } = quarterGroups(quarters, focus, current);
 
   // The pace line goes under the quarter it is about (task 5.27), whichever way that quarter is drawn.
-  const drawQuarter = (cap: PeriodCapacity) => (
+  const drawQuarter = (cap: Quarter) => (
     pace && cap.period === pace.period
       ? <div key={cap.period} className="plan-paced">{quarterBlock(cap)}<QuarterPaceLine pace={pace} /></div>
       : quarterBlock(cap)
   );
 
-  const quarterBlock = (cap: PeriodCapacity) => {
+  const quarterBlock = (cap: Quarter) => {
     const n = cap.quarter ?? 0;
     const over = cap.plannedWords - cap.capacity;
     const name = periodName(cap.period);
-    const planThis = (
+    // A quarter not open yet (task 5.34, TASK-211): its opening day where *Plan this quarter…* would be.
+    const opens = cap.opensOn ? `Opens ${opensLabel(cap.opensOn)}` : null;
+    if (opens && cap.books === 0) {
+      // Nothing in it and nothing can join it yet: one row with the day it opens, nothing to press.
+      return (
+        <div key={cap.period} className="plan-sum-row" data-closed="true">
+          <p className="plan-sum plan-closed" data-period={cap.period}>
+            <b>{name}</b>
+            <span className="plan-opens">{opens}</span>
+          </p>
+        </div>
+      );
+    }
+    const planThis = opens ? <span className="plan-opens plan-this-closed">{opens}</span> : (
       <PlanSheetButton target={cap.period} className="btn sec sm plan-this">
         Plan this quarter…<span className="sr-only"> ({name})</span>
       </PlanSheetButton>

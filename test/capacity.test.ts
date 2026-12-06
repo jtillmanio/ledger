@@ -177,8 +177,14 @@ describe("the plan editor's preview and chip totals (task 2.3, AC-3)", () => {
     await w.saveReadingSettings(USER, { minutesPerDay: 60 });
     const { years } = await get({ firstYear: "2027" });
     expect(years.map((y: { year: { period: string } }) => y.year.period)).toEqual(["2027", "2028", "2029", "2030", "2031"]);
-    expect(years[0]).toEqual(await q.planCapacity(USER, 2027));
-    for (const [i, y] of [2028, 2029, 2030, 2031].entries()) expect(years[i + 1], String(y)).toEqual(await q.planCapacity(USER, y));
+    // Each quarter also says the day it opens while it is closed (task 5.34, TASK-211): null here, where this file opens
+    // every quarter; the days themselves are test/plan-opens-payload.test.ts's.
+    const asChips = async (y: number) => {
+      const cap = await q.planCapacity(USER, y);
+      return { ...cap, quarters: cap.quarters.map((c) => ({ ...c, opensOn: null })) };
+    };
+    expect(years[0]).toEqual(await asChips(2027));
+    for (const [i, y] of [2028, 2029, 2030, 2031].entries()) expect(years[i + 1], String(y)).toEqual(await asChips(y));
     expect(years[1].year).toMatchObject({ plannedWords: 0, capacity: 60 * 185 * 366 });
   });
 });

@@ -9,6 +9,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { E2E_USER } from "../../scripts/lib/e2e.mjs";
 import { today } from "../../src/lib/finish-date";
+import { closedUntil, DEFAULT_PLAN_OPENS_WEEKS, opensLabel } from "../../src/lib/plan-open";
 import { kWords } from "../../src/lib/plan-rail";
 import { testSql, type TestSql } from "../db";
 import { expectNoAxeViolations, hydrated, screenshot } from "./helpers";
@@ -72,11 +73,10 @@ const plan = () => withSql(async (sql) => {
   return rows.map((r) => [r.book_id.replace("e2e-drag-", ""), r.period, r.ordinal]);
 });
 
-/** A quarter's figures as `plan_capacity` holds them: what its footer and its summary row print. */
-const quarter = (period: string) => withSql(async (sql) => {
-  const [row] = await sql<{ planned_words: number; capacity: number }[]>`
-    SELECT planned_words, capacity FROM plan_capacity WHERE user_id = ${E2E_USER} AND period = ${period}`;
-  return { planned: Number(row?.planned_words ?? 0), capacity: Number(row.capacity) };
+/** *Open the next quarter*'s weeks for the E2E user, as the page reads them (the default with no row). */
+const weeks = () => withSql(async (sql) => {
+  const [row] = await sql<{ w: number }[]>`SELECT plan_opens_weeks AS w FROM reading_settings WHERE user_id = ${E2E_USER}`;
+  return row?.w ?? DEFAULT_PLAN_OPENS_WEEKS;
 });
 
 /** A book's words as the rail counts them. */
@@ -128,28 +128,30 @@ test.describe("at 1280px with a fine pointer", DESK, () => {
     await open(page);
   });
 
-  // Since task 5.34 (D-210) a quarter takes books only while it is open, and every quarter of next year is
-  // closed until two weeks before it starts (Q3 always is): the drag shows its figure, and the release is refused.
-  test("dragging a Q1 block over Q3 shows the ghost and Q3's total after; release into a quarter not open yet is refused and writes nothing (AC-2)", async ({ page }) => {
-    const [q3, words] = await Promise.all([quarter(q(3)), wordsOf("a1")]);
-    // The readout reads the figure Q3's own footer prints.
-    await expect(column(page, q(3)).locator(".qfoot .mono")).toHaveText(new RegExp(`^${kWords(q3.planned)}`));
+  // Since task 5.34 (D-210) a quarter takes books only while it is open, and next year's Q3 is closed on every day
+  // (12 weeks at most is under a quarter). TASK-211 AC-3: it takes no drop, says when it opens, and the block returns.
+  test("dragging a Q1 block over a Q3 not open yet: no outline, the readout says when it opens, and the release writes nothing and the block returns (TASK-211 AC-3)", async ({ page }) => {
+    const sent = writes(page);
+    const opens = closedUntil(q(3), DAY, await weeks());
+    expect(opens).not.toBeNull();
+    await expect(column(page, q(3))).toHaveAttribute("data-closed", "true");
+    await expect(column(page, q(3)).locator(".qfoot .qopens")).toHaveText(`Opens ${opensLabel(opens!)}`);
     const before = await plan();
 
     await lift(page, block(page, "a1"), column(page, q(3)));
     await expect(ghost(page)).toBeVisible();
     await expect(block(page, "a1")).toHaveAttribute("data-lifted", "true");
-    await expect(column(page, q(3))).toHaveAttribute("data-drop", "true");
-    await expect(readout(page)).toHaveText(`Q3 +${kWords(words)} → ${kWords(q3.planned + words)} / ${kWords(q3.capacity)}`);
-    // Nothing is written before release.
-    expect(await plan()).toEqual(before);
+    await expect(column(page, q(3))).not.toHaveAttribute("data-drop");
+    await expect(readout(page)).toHaveText(`Q3 opens ${opensLabel(opens!)}`);
 
-    const answered = page.waitForResponse((res) => res.request().method() === "POST" && new URL(res.url()).pathname === "/api/plan");
     await page.mouse.up();
-    expect((await answered).status()).toBe(409);
     await expect(ghost(page)).toHaveCount(0);
-    await expect(readout(page)).toHaveText("Couldn't move it.");
+    await expect(readout(page)).toHaveText("");
+    // Long enough for a stray write, toast or sheet to have shown.
+    await page.waitForTimeout(500);
+    expect(sent).toEqual([]);
     await expect(page.locator(".toast")).toHaveCount(0);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     expect(await plan()).toEqual(before);
     await expect(column(page, q(1)).locator(`button.qb[data-book="${id("a1")}"]`)).toBeVisible();
   });
@@ -186,9 +188,10 @@ test.describe("at 1280px with a fine pointer", DESK, () => {
     await expect(ghost(page)).toHaveCount(0);
 
     // Esc mid-drag, then the button let go back over the block it was pressed on: no write, and no click either.
+    // Over the lane, which takes books (next year's quarters are closed, task 5.34).
     const home = await centre(block(page, "a3"));
-    await lift(page, block(page, "a3"), column(page, q(2)));
-    await expect(column(page, q(2))).toHaveAttribute("data-drop", "true");
+    await lift(page, block(page, "a3"), column(page, LANE));
+    await expect(column(page, LANE)).toHaveAttribute("data-drop", "true");
     await page.keyboard.press("Escape");
     await expect(ghost(page)).toHaveCount(0);
     await expect(readout(page)).toHaveText("");
@@ -207,7 +210,7 @@ test.describe("at 1280px with a fine pointer", DESK, () => {
     await page.route("**/api/plan", (route) => (route.request().method() === "POST"
       ? route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "down" }) })
       : route.fallback()));
-    await lift(page, block(page, "a1"), column(page, q(3)));
+    await lift(page, block(page, "a1"), column(page, LANE));
     await page.mouse.up();
     await expect(readout(page)).toHaveText("Couldn't move it.");
     await expect(page.locator(".toast")).toHaveCount(0);

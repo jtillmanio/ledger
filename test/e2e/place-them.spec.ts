@@ -13,6 +13,8 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { E2E_USER } from "../../scripts/lib/e2e.mjs";
 import { easternYear } from "../../src/lib/settings";
 import { acceptedDay } from "../../src/lib/format";
+import { today } from "../../src/lib/finish-date";
+import { closedUntil, DEFAULT_PLAN_OPENS_WEEKS, opensLabel } from "../../src/lib/plan-open";
 import { kWords } from "../../src/lib/plan-rail";
 import { testSql, type TestSql } from "../db";
 import {
@@ -149,28 +151,34 @@ test("AC-1, AC-5: Up next's bare-year lane is amber with Place them; a year with
 });
 
 // Since task 5.34 (D-210) a quarter takes books only while it is open: the one you're in and, from two weeks
-// before it starts, the next. Every quarter of this year + 3 is closed, so a placement here is refused and
-// writes nothing; the placement's write (the next ordinal, the totals) is test/plan-period.test.ts's.
-test("AC-2, AC-3, Check: largest first; each quarter carries its total; a closed quarter refuses the placement and writes nothing; Skip writes nothing", async ({ page }) => {
+// before it starts, the next. Every quarter of this year + 3 is closed, so TASK-211 offers none of them: each button
+// is disabled and says when it opens, in place of its total, and a press writes nothing. The placement's write (the
+// next ordinal, the totals) is test/plan-period.test.ts's; the payload's opening days, test/plan-opens-payload.test.ts.
+test("AC-2, AC-3, Check: largest first; a quarter not open yet is offered closed with its opening day and writes nothing; Skip writes nothing (TASK-211)", async ({ page }) => {
   await seed();
+  const sent: string[] = [];
+  page.on("request", (r) => { if (r.method() === "POST" && new URL(r.url()).pathname === "/api/plan") sent.push(r.postData() ?? ""); });
   const s = await open(page, "/books/status?tab=next");
   // Focus starts on the sheet's heading (AC-6).
   await expect(s.getByRole("heading", { name: `Place ${Y}’s books · 1 of 3` })).toBeFocused();
   await expect(s.locator(".place-title")).toHaveText("Place Biggest");
 
-  // Each quarter button carries plan_capacity's total; Q1, already over, says so in amber.
+  // Each quarter button says when it opens, the reason tied to it, and none carries a total or a badge.
   for (const n of [1, 2, 3, 4]) {
-    await expect(quarterButton(s, n).locator(".mono")).toHaveText(kWords((await capacity(q(n))).planned));
+    const reason = `Opens ${opensLabel(closedUntil(q(n), today(), DEFAULT_PLAN_OPENS_WEEKS)!)}`;
+    await expect(quarterButton(s, n)).toHaveAttribute("aria-disabled", "true");
+    await expect(quarterButton(s, n).locator(".place-opens")).toHaveText(reason);
+    await expect(quarterButton(s, n)).toHaveAccessibleDescription(reason);
+    await expect(quarterButton(s, n).locator(".mono, .bdg")).toHaveCount(0);
   }
-  await expect(quarterButton(s, 1).locator(".bdg")).toHaveText("over");
-  await expect(quarterButton(s, 3).locator(".bdg")).toHaveCount(0);
 
-  // Q3 isn't open: the placement is refused (409), the sheet says so, and the same book stays.
+  // Pressing one writes nothing: no request, no line, the same book still on offer.
   const before = await plan();
-  const answered = page.waitForResponse((res) => res.request().method() === "POST" && new URL(res.url()).pathname === "/api/plan");
-  await quarterButton(s, 3).click();
-  expect((await answered).status()).toBe(409);
-  await expect(s.getByRole("alert")).toHaveText("× Couldn't place it.");
+  // A tap reaches it (Playwright waits on aria-disabled as on disabled, so the click is forced).
+  await quarterButton(s, 3).click({ force: true });
+  await page.waitForTimeout(300);
+  expect(sent).toEqual([]);
+  await expect(s.getByRole("alert")).toHaveCount(0);
   await expect(s.getByRole("heading", { name: `Place ${Y}’s books · 1 of 3` })).toBeVisible();
   await expect(s.locator(".place-title")).toHaveText("Place Biggest");
   expect(await plan()).toEqual(before);
@@ -216,9 +224,10 @@ test("Check, AC-3, AC-4: on /books/plan Stop leaves every book in the fifth lane
 
   s = await open(page, `/books/plan?year=${Y}`);
   await expect(s.locator(".place-title")).toHaveText("Place Biggest");
-  // A closed quarter refuses here too, and writes nothing.
-  await quarterButton(s, 4).click();
-  await expect(s.getByRole("alert")).toHaveText("× Couldn't place it.");
+  // A quarter not open yet is offered closed here too (TASK-211): a press writes nothing and says nothing.
+  await expect(quarterButton(s, 4)).toHaveAttribute("aria-disabled", "true");
+  await quarterButton(s, 4).click({ force: true });
+  await expect(s.getByRole("alert")).toHaveCount(0);
   for (let i = 0; i < 3; i += 1) await s.getByRole("button", { name: "Skip" }).click();
   const card = s.locator(".place-close");
   const year = await capacity(String(Y));

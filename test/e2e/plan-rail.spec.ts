@@ -17,6 +17,7 @@ import PlanError from "../../src/app/books/plan/error";
 import PlanRail from "../../src/components/PlanRail";
 import { PlanRailSkeleton } from "../../src/components/Skeleton";
 import { today } from "../../src/lib/finish-date";
+import { closedUntil, DEFAULT_PLAN_OPENS_WEEKS } from "../../src/lib/plan-open";
 import type { RailBook } from "../../src/lib/plan-rail";
 import { testSql, type TestSql } from "../db";
 import { FLOOR, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, screenshot, tokenColour } from "./helpers";
@@ -112,7 +113,8 @@ async function open(page: Page, url = PAGE) {
   // The loading skeletons stream first and are swapped out: the page is what is left when none is busy.
   await page.locator('.planrail[role="group"]').waitFor();
   await expect(page.locator("main[aria-busy]")).toHaveCount(0);
-  await hydrated(page.locator("button.plan-sum").first());
+  // The header's Plan Y… is on every year's page; a summary row may not be (an empty quarter not open yet is no button, task 5.34).
+  await hydrated(page.locator(".plan-head-acts button").first());
 }
 
 /** A block of the rail: the row of the same book has the same data-book. */
@@ -506,7 +508,8 @@ test.describe("at 360px", PHONE, () => {
     const rooms = await page.locator(".qfoot *").evaluateAll((els) =>
       els.filter((el) => el.children.length === 0 && /\broom\b/.test(el.textContent ?? "") && (el as HTMLElement).offsetParent !== null).length);
     expect(rooms).toBe(0);
-    const badges = await page.locator(".qfoot .bdg.dn").evaluateAll((els) => els.map((el) => (el as HTMLElement).offsetParent !== null));
+    // A quarter with room says so from 1024px; one not open yet says when it opens there instead (task 5.34). Neither shows here.
+    const badges = await page.locator(".qfoot .bdg.dn, .qfoot .qopens").evaluateAll((els) => els.map((el) => (el as HTMLElement).offsetParent !== null));
     expect(badges.length).toBeGreaterThan(0);
     expect(badges.every((shown) => !shown)).toBe(true);
   });
@@ -645,12 +648,21 @@ test("one empty-state line names the room across the empty quarters and no quart
     await insert(sql, { key: "e1", title: "Only One", period: q(1), ordinal: 1, words: 100_000 });
   });
   await open(page);
-  await expect(page.locator(".plan-room-line")).toHaveCount(1);
-  await expect(page.locator(".plan-room-line")).toHaveText(/^[\d.]+[kM] of room across Q1–Q4$/);
   await expect(page.locator(".empty")).toHaveCount(0);
-  // Its action is 2.10b's Suggest, opening the planning sheet at a quarter ahead (task 2.10b).
+  // Since task 5.34 (TASK-211) the room row counts the quarters that take books: next year's open ones only. A quarter
+  // not open yet is a row with the day it opens, and no quarter draws an empty state of its own either way.
+  const open4 = [1, 2, 3, 4].filter((n) => closedUntil(q(n), DAY, DEFAULT_PLAN_OPENS_WEEKS) === null);
+  if (open4.length === 0) {
+    await expect(page.locator(".plan-room")).toHaveCount(0);
+    await expect(page.locator(".plan-closed")).toHaveCount(3);
+    return;
+  }
+  await expect(page.locator(".plan-room-line")).toHaveCount(1);
+  await expect(page.locator(".plan-room-line")).toHaveText(/^[\d.]+[kM] of room (in|across) Q[1-4]/);
+  // Its action is 2.10b's Suggest, opening the planning sheet at an open quarter ahead (task 2.10b).
   await expect(page.locator(".plan-room button.plan-suggest")).toHaveText("Suggest");
-  await expect(page.locator(".plan-room button.plan-suggest")).toHaveAttribute("data-plan-target", /^\d{4}-Q[1-4]$/);
+  const target = await page.locator(".plan-room button.plan-suggest").getAttribute("data-plan-target");
+  expect(open4.map(q)).toContain(target);
 });
 
 test("the error state is a neutral line with a way to try again (AC-6)", ONCE, async ({ page }) => {

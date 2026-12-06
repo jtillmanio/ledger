@@ -4,6 +4,7 @@
 // into one stack. Sizes are CSS px at `length`, the drawing the phone makes; the component turns
 // them into fractions of the column, so the same markup scales between 230px and 300px.
 import { quarterName } from "@/lib/format";
+import { opensLabel } from "@/lib/plan-open";
 
 /** Words as the rail says them: `615k`, `1.2M`. */
 export function kWords(words: number): string {
@@ -347,16 +348,22 @@ export function evenQuarters(words: number[]): number[] {
 }
 
 /** Where a dragged block would land (task 2.10, 2 of 2): a quarter with its capacity, or the fifth lane with none. */
-export type DropTarget = { period: string; quarter: number | null; plannedWords: number; capacity: number | null };
+export type DropTarget = {
+  period: string; quarter: number | null; plannedWords: number; capacity: number | null;
+  /** The day a quarter not open yet opens (task 5.34): it takes no drop. Null or absent when it takes books. */
+  opensOn?: string | null;
+};
 
 /**
  * The drag's live readout (Plan Rail Spec A4.4, STYLE_GUIDE §3 *Drag (desktop)*): *Q3 +118k → 533k / 760k*, the
  * target's total after the drop against its capacity, from the same `plannedWords` its footer and summary row print.
- * The fifth lane counts against nothing (*2027 +118k → 1.3M*), and the book's own period takes nothing.
+ * The fifth lane counts against nothing (*2027 +118k → 1.3M*), and the book's own period takes nothing. A quarter
+ * not open yet takes no drop and says when it opens (*Q3 opens 17 Jun*, task 5.34).
  */
 export function dropReadout(book: Pick<RailBook, "words" | "period">, target: DropTarget): string {
   const name = target.quarter === null ? target.period : `Q${target.quarter}`;
   if (book.period === target.period) return `${name} · already here`;
+  if (target.opensOn) return `${name} opens ${opensLabel(target.opensOn)}`;
   const after = `${name} +${kWords(book.words)} → ${kWords(target.plannedWords + book.words)}`;
   return target.capacity === null ? after : `${after} / ${kWords(target.capacity)}`;
 }

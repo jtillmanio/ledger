@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { acceptYear, RebalanceBody, undoAccept } from "@/components/RebalanceSheet";
 import Sheet, { useSheetClose } from "@/components/Sheet";
@@ -9,10 +9,14 @@ import type { Rebalance } from "@/app/api/plan/rebalance/route";
 import type { PeriodCapacity, UnplacedBook } from "@/db/queries";
 import type { PlanMove } from "@/db/writes";
 import { acceptedDay } from "@/lib/format";
+import { opensLabel, refusal, type Opens } from "@/lib/plan-open";
 import { kWords } from "@/lib/plan-rail";
 
-/** What `GET /api/plan?unplaced=` answers: the year, its four quarters and its bare-year books, largest first. */
-type Unplaced = { year: PeriodCapacity; quarters: PeriodCapacity[]; books: UnplacedBook[] };
+/**
+ * What `GET /api/plan?unplaced=` answers: the year, its four quarters (each with the day it opens while it is
+ * closed, task 5.34) and its bare-year books, largest first.
+ */
+type Unplaced = { year: PeriodCapacity; quarters: (PeriodCapacity & Opens)[]; books: UnplacedBook[] };
 
 /** Where the flow stands: the next book to offer, and what was placed and skipped on the way. */
 type Progress = { at: number; placed: number; skipped: number };
@@ -20,7 +24,7 @@ type Progress = { at: number; placed: number; skipped: number };
 /**
  * *Place them* (task 2.8, F-23, D-37; mockup `plan`, last phone frame): the year's books with no quarter, one at
  * a time, largest first, each with four quarter buttons carrying that quarter's current total (amber *over*
- * where it already is), *Skip* and *Stop*. A placement is 2.3's move (`POST /api/plan`, the bare year to the
+ * where it already is; a quarter not open yet disabled, reading *Opens 18 Mar*, task 5.34), *Skip* and *Stop*. A placement is 2.3's move (`POST /api/plan`, the bare year to the
  * quarter): the book joins the end of the quarter's order, and that quarter's total grows by its words before
  * the next book shows. After the last book the closing card says plainly whether the year still doesn't fit:
  * placing books moves them inside the year and never makes it smaller. While it is over, the card offers
@@ -142,11 +146,12 @@ function Failed() {
 /** The flow inside the sheet: the book on offer and its buttons, then the closing card. */
 function Steps({ year, data, step, onStep, onUndone, onRebalance, onDecided }: {
   year: number; data: Unplaced; step: Progress; onRebalance: () => void; onDecided: () => void;
-  onStep: (next: Progress, quarters?: PeriodCapacity[]) => void;
+  onStep: (next: Progress, quarters?: Unplaced["quarters"]) => void;
   onUndone: (period: string, words: number) => void;
 }) {
   const close = useSheetClose();
   const { push } = useUndo();
+  const reasonId = useId();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const done = useRef<HTMLButtonElement>(null);
@@ -157,8 +162,8 @@ function Steps({ year, data, step, onStep, onUndone, onRebalance, onDecided }: {
     if (!book) done.current?.focus();
   }, [book]);
 
-  async function place(q: PeriodCapacity) {
-    if (busy || !book) return;
+  async function place(q: PeriodCapacity & Opens) {
+    if (busy || !book || q.opensOn) return;
     setBusy(true);
     setError(null);
     try {
@@ -167,7 +172,7 @@ function Steps({ year, data, step, onStep, onUndone, onRebalance, onDecided }: {
         body: JSON.stringify({ bookId: book.id, from: String(year), to: q.period }),
       });
       if (!res.ok) {
-        setError(res.status === 404 ? "That book has moved since. Skip it, or close and open this again." : "Couldn't place it.");
+        setError(res.status === 404 ? "That book has moved since. Skip it, or close and open this again." : await refusal(res, "Couldn't place it."));
         return;
       }
       const { move } = await res.json() as { move: PlanMove };
@@ -206,6 +211,17 @@ function Steps({ year, data, step, onStep, onUndone, onRebalance, onDecided }: {
       <div className="place-qs" role="group" aria-label={`Quarter of ${year} for ${book.title}`}>
         {data.quarters.map((q) => {
           const over = q.plannedWords > q.capacity;
+          if (q.opensOn) {
+            // Not open yet (task 5.34, TASK-211): offered as closed, its opening day in place of its total.
+            const why = `${reasonId}-${q.quarter}`;
+            return (
+              <button key={q.period} type="button" className="btn sec place-q place-closed" data-period={q.period}
+                aria-disabled="true" aria-describedby={why}>
+                <span>Q{q.quarter}</span>
+                <span className="place-opens" id={why}>Opens {opensLabel(q.opensOn)}</span>
+              </button>
+            );
+          }
           return (
             <button key={q.period} type="button" className="btn sec place-q" data-period={q.period}
               aria-disabled={busy || undefined} onClick={() => void place(q)}>

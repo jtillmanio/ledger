@@ -12,6 +12,7 @@ import { E2E_USER } from "../../scripts/lib/e2e.mjs";
 import { testSql, type TestSql } from "../db";
 import { DEFAULT_SETTINGS, easternYear, formatWords, wordsPerYear } from "../../src/lib/settings";
 import { today } from "../../src/lib/finish-date";
+import { closedUntil, DEFAULT_PLAN_OPENS_WEEKS, opensLabel } from "../../src/lib/plan-open";
 import {
   FLOOR, computedStyle, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, screenshot, tokenColour,
 } from "./helpers";
@@ -26,10 +27,26 @@ const AXE = [
 const Y = easternYear();
 const NEXT = `${Y + 1}-Q1`;
 const LATER = `${Y + 2}-Q2`;
-const HUGE = `${Y + 3}-Q1`;
 /** The quarter you're in: the one quarter open on any day (task 5.34, D-210), where a move's write can land. */
 const NOW_Q = Math.floor((Number(today().slice(5, 7)) - 1) / 3) + 1;
 const NOW = `${Y}-Q${NOW_Q}`;
+/** The quarter `n` after the one you're in: its year, its number and its period. */
+const after = (n: number) => {
+  const i = Y * 4 + NOW_Q - 1 + n;
+  return { year: Math.floor(i / 4), q: (i % 4) + 1, period: `${Math.floor(i / 4)}-Q${(i % 4) + 1}` };
+};
+/**
+ * The quarter after next: closed on every day whatever the setting (12 weeks at most is under a quarter, task 5.34).
+ * On 2026-12-05 it is 2027-Q2, and the roadmap Check's *Opens 18 Mar* is what it reads.
+ */
+const AFTER_NEXT = after(2);
+/** The day `period` opens while it is closed, at the default 2 weeks (the settings are put aside below), else null. */
+const opensOf = (period: string) => closedUntil(period, today(), DEFAULT_PLAN_OPENS_WEEKS);
+/** What a quarter chip's figure reads: its total when it is open, *Opens 18 Mar* when it is not. */
+const chipFigure = async (period: string) => {
+  const opens = opensOf(period);
+  return opens ? `Opens ${opensLabel(opens)}` : formatWords(await totalOf(period));
+};
 
 const AUTHOR = { id: "e2e-pk-author", name: "E2E Pk Author" };
 const BOOKS = [
@@ -40,7 +57,7 @@ const BOOKS = [
   { id: "e2e-pk-s", title: "E2E Pk Someday", words: 90_000, plan: null },
   { id: "e2e-pk-g", title: "E2E Pk Giant", words: 900_000, plan: null },
 ] as const;
-const [A, B, C, D, S, G] = BOOKS;
+const [A, B, C, , S, G] = BOOKS;
 const IDS = BOOKS.map((b) => b.id);
 // Someday belongs to a universe and a series whose name is long and does not contain the universe's (task 2.2l, D-134):
 // its header, and its Add books search row, read author · universe · series #4.
@@ -188,26 +205,27 @@ test("Plan for… opens on the next five years then On deck and Someday; a year 
   const quarters = sheet.getByRole("group", { name: `Quarter of ${Y + 1}` });
   const labels = await quarters.getByRole("button").evaluateAll((els) => els.map((el) => el.firstChild?.textContent));
   expect(labels).toEqual(["No quarter yet", "Q1", "Q2", "Q3", "Q4"]);
-  const periods = [`${Y + 1}`, ...[1, 2, 3, 4].map((q) => `${Y + 1}-Q${q}`)];
-  for (const [i, period] of periods.entries()) {
-    await expect(quarters.getByRole("button").nth(i).locator(".pp-sum")).toHaveText(formatWords(await totalOf(period)));
+  await expect(quarters.getByRole("button").nth(0).locator(".pp-sum")).toHaveText(formatWords(await totalOf(`${Y + 1}`)));
+  // A quarter's chip carries its total, or the day it opens while it is closed (task 5.34).
+  for (const q of [1, 2, 3, 4]) {
+    await expect(quarters.getByRole("button").nth(q).locator(".pp-sum")).toHaveText(await chipFigure(`${Y + 1}-Q${q}`));
   }
   // Nothing is written by looking.
   expect(await planOf(S.id)).toEqual([]);
 });
 
+// The quarter you're in: since task 5.34 a later quarter's chip is closed until it opens, so it can't be chosen to preview.
 test("a quarter fills the preview with its total plus the book's words before anything is written; the primary names it (AC-2)", async ({ page }) => {
   await openLibrary(page);
   const { sheet } = await openPlan(page, S.title);
   await expect(primary(sheet)).toHaveAttribute("aria-disabled", "true");
-  await pick(sheet, Y + 1, "Q3");
-  const period = `${Y + 1}-Q3`;
+  const before = await totalOf(NOW);
+  await pick(sheet, Y, `Q${NOW_Q}`);
   const preview = sheet.locator(".pp-preview");
-  await expect(preview.locator(".pp-name")).toHaveText(`Q3 ${Y + 1} after the move`);
-  await expect(preview.locator(".pp-figure"))
-    .toHaveText(`${k((await totalOf(period)) + S.words)} of ${k(await capacityOf(period))}`);
-  await expect(preview).not.toHaveAttribute("data-over", "true");
-  await expect(primary(sheet)).toHaveText(`Move to Q3 ${Y + 1}`);
+  await expect(preview.locator(".pp-name")).toHaveText(`Q${NOW_Q} ${Y} after the move`);
+  // The quarter you're in counts its days left (task 5.21): its figure starts with the total after the move.
+  await expect(preview.locator(".pp-figure")).toHaveText(new RegExp(`^${k(before + S.words)} of `));
+  await expect(primary(sheet)).toHaveText(`Move to Q${NOW_Q} ${Y}`);
   await expect(primary(sheet)).not.toHaveAttribute("aria-disabled", "true");
   expect(await planOf(S.id)).toEqual([]);
 });
@@ -253,18 +271,57 @@ test("moving a 150k book from the next year's Q1 to the quarter you're in: previ
   expect(await totalOf(NOW)).toBe(before.q2);
 });
 
-test("a quarter not open yet is previewed but refused: the move writes nothing (task 5.34, D-210)", async ({ page }) => {
+// Task 5.34, part 3 of 4 (TASK-211, D-210): the roadmap Check's browser half, at every width (390 and 1280 among them).
+test("the quarter after next is disabled and reads its opening day; a press chooses nothing, writes nothing and leaves focus on it; No quarter yet, On deck and Someday stay open (TASK-211 AC-1, AC-2)", async ({ page }) => {
+  const posts: unknown[] = [];
+  page.on("request", (req) => {
+    if (req.method() === "POST" && new URL(req.url()).pathname === "/api/plan") posts.push(req.postDataJSON());
+  });
   await openLibrary(page);
-  const { sheet } = await openPlan(page, B.title);
-  await pick(sheet, Y + 2, "Q2");
-  await expect(sheet.locator(".pp-figure")).toHaveText(`${k((await totalOf(LATER)) + B.words)} of ${k(await capacityOf(LATER))}`);
-  const answered = page.waitForResponse((res) => res.request().method() === "POST" && new URL(res.url()).pathname === "/api/plan");
-  await primary(sheet).click();
-  const res = await answered;
-  expect(res.status()).toBe(409);
-  expect(await res.json()).toMatchObject({ reason: "closed", period: LATER });
-  expect(await quarterOf(NEXT)).toEqual([[A.id, 1], [B.id, 2], [C.id, 3]]);
-  expect(await quarterOf(LATER)).toEqual([[D.id, 1]]);
+  const { sheet } = await openPlan(page, S.title);
+  await chip(sheet, AFTER_NEXT.year).click();
+  const quarters = sheet.getByRole("group", { name: `Quarter of ${AFTER_NEXT.year}` });
+  const closed = chip(quarters, `Q${AFTER_NEXT.q}`);
+  const reason = `Opens ${opensLabel(opensOf(AFTER_NEXT.period)!)}`;
+  await expect(closed).toHaveAttribute("aria-disabled", "true");
+  await expect(closed.locator(".pp-sum")).toHaveText(reason);
+  // The reason is visible text, and the chip's description.
+  await expect(closed).toHaveAccessibleDescription(reason);
+  // Every quarter of that year is disabled exactly when the rule says it is closed.
+  for (const q of [1, 2, 3, 4]) {
+    const c = chip(quarters, `Q${q}`);
+    if (opensOf(`${AFTER_NEXT.year}-Q${q}`)) await expect(c, `Q${q}`).toHaveAttribute("aria-disabled", "true");
+    else await expect(c, `Q${q}`).not.toHaveAttribute("aria-disabled", "true");
+  }
+  for (const open of [chip(quarters, "No quarter yet"), chip(sheet, "On deck"), chip(sheet, "Someday")]) {
+    await expect(open).not.toHaveAttribute("aria-disabled", "true");
+  }
+
+  // A tap reaches it (Playwright waits on aria-disabled as on disabled, so the click is forced), and so does Enter.
+  await closed.click({ force: true });
+  await expect(closed).toHaveAttribute("aria-pressed", "false");
+  await expect(closed).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(closed).toHaveAttribute("aria-pressed", "false");
+  await expect(closed).toBeFocused();
+  await expect(primary(sheet)).toHaveAttribute("aria-disabled", "true");
+  await expect(sheet.locator(".pp-figure")).toHaveCount(0);
+  // The primary is aria-disabled too (no choice yet): pressed anyway, it writes nothing.
+  await primary(sheet).click({ force: true });
+  await page.waitForTimeout(300);
+  expect(posts).toEqual([]);
+  expect(await planOf(S.id)).toEqual([]);
+
+  // Grey, never red; the reason keeps its contrast (it is not faded); axe finds nothing.
+  const danger = await tokenColour(page, "--danger");
+  const painted = await closed.evaluate((el) => [el, ...el.querySelectorAll("*")].flatMap((n) => {
+    const s = getComputedStyle(n);
+    return [s.color, s.backgroundColor, s.borderTopColor];
+  }));
+  expect(painted).not.toContain(danger);
+  await settled(page);
+  expect(await contrastFailures(page)).toEqual([]);
+  await expectNoAxeViolations(page, AXE);
 });
 
 test("On deck and Someday need no year or quarter: no quarter row, no total; Someday clears the plan row and leaves book_status (AC-1, AC-3)", async ({ page }) => {
@@ -344,12 +401,16 @@ test("No quarter yet writes a bare year (AC-1)", async ({ page }) => {
 test("over capacity the preview is amber with the amount over and a disabled Accept, never red (AC-3)", FLOOR, async ({ page }, info) => {
   await openLibrary(page);
   const { sheet } = await openPlan(page, G.title);
-  await pick(sheet, Y + 3, "Q1");
+  // The quarter you're in, the one quarter open on any day (task 5.34): no quarter holds 900k, so it is over.
+  await pick(sheet, Y, `Q${NOW_Q}`);
   const preview = sheet.locator(".pp-preview");
-  const capacity = await capacityOf(HUGE);
-  const planned = (await totalOf(HUGE)) + G.words;
+  const planned = (await totalOf(NOW)) + G.words;
   await expect(preview).toHaveAttribute("data-over", "true");
-  await expect(preview.locator(".pp-figure")).toHaveText(`${k(planned)} of ${k(capacity)} · over ${k(planned - capacity)}`);
+  // It counts its days left (task 5.21), so its capacity is read off the line: the overage is what is past it.
+  await expect(preview.locator(".pp-figure")).toHaveText(new RegExp(`^${k(planned)} of [\\d,]+k · over [\\d,]+k$`));
+  const [, capText, overText] = /of ([\d,]+)k · over ([\d,]+)k/.exec(await preview.locator(".pp-figure").innerText())!;
+  const num = (s: string) => Number(s.replace(/,/g, "")) * 1000;
+  expect(Math.abs(num(overText) - (planned - num(capText)))).toBeLessThanOrEqual(1000);
   const accept = preview.getByRole("button", { name: "Accept as a stretch year" });
   await expect(accept).toHaveAttribute("aria-disabled", "true");
   await expect(accept).toHaveAccessibleDescription("Accept the whole year from Rebalance on the plan page.");
@@ -376,7 +437,7 @@ test("over capacity the preview is amber with the amount over and a disabled Acc
   const yearTotal = (await totalOf(year)) + G.words;
   const yearCapacity = await capacityOf(year);
   expect(yearTotal).toBeLessThan(yearCapacity);
-  await chip(sheet.getByRole("group", { name: `Quarter of ${Y + 3}` }), "No quarter yet").click();
+  await pick(sheet, Y + 3, "No quarter yet");
   await expect(preview.locator(".pp-figure")).toHaveText(`${k(yearTotal)} of ${k(yearCapacity)}`);
   await expect(preview).not.toHaveAttribute("data-over", "true");
 });
@@ -439,7 +500,7 @@ test("Tab stays inside the sheet, every chip is a button with a name and its pre
 test("text is 4.5:1 and the chip outlines 3:1; axe finds nothing; the page does not scroll sideways (AC-5)", FLOOR, async ({ page }, info) => {
   await openLibrary(page);
   const { sheet } = await openPlan(page, S.title);
-  await pick(sheet, Y + 1, "Q3");
+  await pick(sheet, Y, `Q${NOW_Q}`);
   await expect(sheet.locator(".pp-figure")).toBeVisible();
   await settled(page);
   expect(await contrastFailures(page)).toEqual([]);
@@ -521,13 +582,20 @@ test("screenshots at 360, 834 and 1280px, light and dark, with no horizontal scr
     for (const [width, height] of [[360, 780], [834, 1112], [1280, 800]]) {
       await page.setViewportSize({ width, height });
       const { sheet } = await openPlan(page, S.title);
-      await pick(sheet, Y + 1, "Q3");
+      await pick(sheet, Y, `Q${NOW_Q}`);
       await expect(sheet.locator(".pp-figure")).toBeVisible();
       await expectNoHorizontalScroll(page);
       await settled(page);
       expect(await contrastFailures(page), `${width}px ${scheme}`).toEqual([]);
       await expectNoAxeViolations(page, AXE);
       await screenshot(page, info, `plan-picker-${width}-${scheme}`);
+      // The closed chips (task 5.34, TASK-211 AC-6): the year after next, every quarter closed.
+      await chip(sheet, Y + 2).click();
+      await expect(sheet.locator(".pp-closed")).toHaveCount(4);
+      await settled(page);
+      expect(await contrastFailures(page), `${width}px ${scheme} closed`).toEqual([]);
+      await expectNoAxeViolations(page, AXE);
+      await screenshot(page, info, `plan-picker-closed-${width}-${scheme}`);
       await page.keyboard.press("Escape");
       await expect(sheet).toHaveCount(0);
     }

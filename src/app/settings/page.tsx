@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import PaceSettings from "@/components/PaceSettings";
 import ParkedReviewSetting from "@/components/ParkedReviewSetting";
+import PlanOpensSetting from "@/components/PlanOpensSetting";
 import SettingsLink from "@/components/SettingsLink";
 import ShowCovers from "@/components/ShowCovers";
 import StartOn from "@/components/StartOn";
@@ -18,7 +19,8 @@ export const metadata: Metadata = { title: "Settings · Ledger" };
 /**
  * Settings (task 2.0, F-21; mockup `settings`): *Reading pace*, whose minutes a day and words a
  * minute drive every capacity figure, *Parked* under it (task 5.15, TASK-110: *Review parked items*,
- * how often the parked review comes due), *Appearance* (task 4.3: *Show covers*, a per-device cookie read
+ * how often the parked review comes due), *Plan* under that (task 5.34, TASK-211: *Open the next quarter*, how many
+ * weeks before it starts the next quarter takes books), *Appearance* (task 4.3: *Show covers*, a per-device cookie read
  * here so the switch draws right on the first paint; task 6.25: *Start on*, the same; Theme and Density are 6.11's), and *Data*: the volume map's size, *Calibre* (task 4.4: when it
  * last synced, a link to the log) and *Export everything*, which moved here from the nav. Pace on the
  * left, Appearance and data on the right from 1024px. The reads go out together and none is cached, so an edit
@@ -40,6 +42,10 @@ export default async function Settings() {
           <h2 className="s">Parked</h2>
           <div className="group">
             <ParkedReviewSetting initial={settings.parkedReview} />
+          </div>
+          <h2 className="s">Plan</h2>
+          <div className="group">
+            <PlanOpensSetting initial={settings.planOpensWeeks} />
           </div>
         </div>
         <div>

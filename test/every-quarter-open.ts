@@ -11,3 +11,6 @@ export * from "../src/lib/plan-open";
 
 /** Every period takes books: the rule is off for the file that mocks it. */
 export const isQuarterOpen = (): boolean => true;
+
+/** And no screen draws a quarter closed (TASK-211). */
+export const closedUntil = (): string | null => null;

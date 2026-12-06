@@ -1,14 +1,14 @@
 ---
 id: TASK-211
 title: 5.34 Plan one quarter at a time (3 of 4) — closed quarters on the picker, the plan page and the rail, and the Settings row
-status: Ready
+status: In progress
 depends_on: [TASK-209]
 size: M
 model: sonnet
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 22550240
 ---
 
 # TASK-211 — 5.34 Plan one quarter at a time (3 of 4) — closed quarters on the picker, the plan page and the rail, and the Settings row
@@ -73,9 +73,48 @@ nothing resolves to `--danger`; axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- The plan sheet's *Put in Q…* and *Move here* on a closed quarter's sheet, and the rebalance sheet's *Into the next quarter* (while the next quarter is closed) and *Even out the quarters* (a year with a closed quarter), still offer a closed quarter; the server refuses them (TASK-209). Open question for TASK-212's plan, which draws the plan sheet's *Done planning* (approved at plan) → docs/tasks/TASK-212-quarter-planned-reminder-screens.md § Context
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved 2026-12-05 (the owner pre-approved the plan and its recommendations at invocation).
+
+**Steps**
+
+1. `src/lib/plan-open.ts`: `closedUntil(period, today, weeks)`: the day a closed quarter opens, null once it is open (a year, On deck, a quarter open or over). `test/every-quarter-open.ts` also answers `closedUntil = () => null`, so the files that open every quarter stay open.
+2. `src/app/api/plan/route.ts`: `GET ?firstYear=` and `?unplaced=` read the settings in the same wave (passed to `planYears` / `planCapacity`, so no second read) and give every quarter `opensOn` (`closedUntil` on the Eastern day). The client never recomputes the rule (task Context). `planYears` and `planCapacity` stay as they are.
+3. `src/components/PlanPicker.tsx`: a quarter chip whose `opensOn` is set is `aria-disabled="true"`, shows *Opens 18 Mar* (`opensLabel`) in place of its word total, tied by `aria-describedby`; a press changes nothing and focus stays. *No quarter yet*, *On deck*, *Someday* untouched. The add sheet's *Year or quarter…* and *Plan for…* follow (same body).
+4. `src/app/books/plan/page.tsx`: each quarter's `opensOn` from the settings it already reads; *Suggest* (`roomiest`) and the room line (`roomAhead`) count open quarters only, so an all-closed year has no room row.
+5. `src/components/PlanQuarterRows.tsx`: a closed quarter with no books is a summary row that is not a button: its name and *Opens 17 Jun*, no *Plan this quarter…*. A closed quarter with books draws as today, its *Plan this quarter…* replaced by the grey text *Opens …*.
+6. `src/components/PlanRail.tsx`, `src/components/RailDrag.tsx`, `src/lib/plan-rail.ts`: a closed column carries `data-closed` and *Opens …* in its foot from 768px (the room badge's place); `DropTarget.opensOn`; over a closed column the readout says *Q3 opens 17 Jun*, the column is not outlined, and a release writes nothing (the block stays).
+7. `src/components/PlaceThem.tsx`: a closed quarter's button is `aria-disabled`, reads *Opens …* in place of its total (`aria-describedby`), and a press writes nothing.
+8. Settings: `src/components/PlanOpensSetting.tsx` (new): a `Stepper` 0–12 (`PLAN_OPENS_BOUNDS`), row *Open the next quarter*, sub-line *2 weeks before it starts* (*On its first day* at 0), under a new *Plan* heading after *Parked* in `src/app/settings/page.tsx`. Saves 500 ms after the last change (as `PaceSettings`), then raises the Undo toast (*Open the next quarter: 0 weeks before*) whose Undo saves the value saved before; a failed save puts it back with Retry (`ParkedReviewSetting`'s way); `router.refresh()` after a save.
+9. `src/app/globals.css`: the closed chip, summary row, rail foot and *Place them* button, tokens only, never `--danger`.
+10. `design/mockups.html` and `design/mockups-index.md`: the closed chip (`moveplan`), the closed summary row (`plan`) and the Settings row (`settings`) at phone, 834px and desktop.
+
+**Files**: as the steps; `src/lib/plan-rail.ts` (the drag readout) and `src/components/PlaceThem.tsx` are not in *Files likely touched*.
+
+**Test strategy**
+
+- AC-1 (this part): `test/e2e/plan-picker.spec.ts` *the quarter after next is disabled and reads its opening day* (390, 1280; the period and label derived from `today()`, today 2027-Q2 *Opens 18 Mar*), with axe; axe on the plan page (`plan-quarters.spec.ts`) and Settings (`settings.spec.ts`); `--danger` check on each.
+- AC-2: `test/plan-opens-payload.test.ts` (GET `firstYear` on 2026-12-18, N = 2: Q1 null, Q2–Q4 `2027-03-18`, `2027-06-17`, `2027-09-17`); `test/plan-picker-closed.test.tsx` (the chips' `aria-disabled`, text, `aria-describedby`; *No quarter yet*, *On deck*, *Someday* enabled; a press posts nothing and leaves focus).
+- AC-3: `test/plan-page.test.tsx` at 2026-12-18, `?year=2027` (Q3 *Opens 17 Jun*, no *Plan this quarter…*, *Suggest* not on it; Q2 with a book lists it with no *Plan this quarter…*); `test/e2e/plan-rail-drag.spec.ts` (a drop on next year's Q3 writes nothing, the block returns).
+- AC-4: `test/settings.test.tsx` (the row reads 2 weeks, a change saves and Undo puts back); `test/plan-opens-payload.test.ts` (N = 0 on 2026-12-18: Q1 `2027-01-01`); `test/e2e/settings.spec.ts` (0 survives a reload; the toast's Undo puts back 2; with 0 the picker's next quarter reads *Opens 1 …*).
+- AC-5: manual review of the frames (spec-reviewer reads them).
+- AC-6: the e2e specs' axe (target-size, contrast, names) in light and dark in CI, `aria-describedby` asserted; ui-verifier screenshots at every `ui.viewports` width.
+- Place them: `test/e2e/place-them.spec.ts` (a closed quarter's button is disabled with *Opens …*).
+
+**Risks**: the plan-page tests at 2027-05-10 now see Q3 and Q4 closed (no *Plan this quarter…* there): update them. Browser specs can't pin the server's day, so they derive from `today()`; every spec that changes the weeks puts back 2.
+
+**Size**: 14 source files, over 8; kept whole (already part 3 of 4; each change is small; owner's recommendation accepted).
+
+**Plan revision 1 (during Phase 2, pre-approved: the owner approved every recommendation at invocation)**
+
+- `src/app/settings/loading.tsx`: the new *Plan* row's skeleton, so the loading state keeps the loaded geometry (`settings.spec.ts` *the loading state draws the loaded rows' size*).
+- `refusal()` in `src/lib/plan-open.ts`: a refused write's 409 shows the server's reason (*Q2 2027 opens 18 Mar.*) in the picker, *Place them* and the drag readout, in place of the generic line; and the picker treats a quarter chosen before its chips loaded closed as no choice.
+- `test/plan-opens-setting.test.tsx` (new): the Settings row's press, save, Undo and Retry need a DOM, so they are a happy-dom file beside the static `settings.test.tsx` check.
+- The rail's closed foot shows *Opens …* from 1024px (where the room badge shows), not from 768px.
+- Browser specs the closed screens change, beyond the three planned: next year's quarters are all closed on most days, so `plan-sheet.spec.ts` opens its quarter sheet on the quarter you're in at a fast pace (and its held stretch-year test on the next quarter at 12 weeks, skipped in a quarter's first days, when no open quarter can show it); `plan-rail.spec.ts`, `plan-rail-drag.spec.ts`, `place-them.spec.ts` and `plan-reread.spec.ts` move their quarter targets to open ones or assert the closed state; `plan-picker.spec.ts`'s previews use the quarter you're in.
 
 ## Review log
 

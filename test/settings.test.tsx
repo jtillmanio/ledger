@@ -305,6 +305,24 @@ describe("the screen reads the row live (AC-2)", () => {
     expect(group(await render())).toEqual([["Monthly", "true"], ["Quarterly", "false"], ["Never", "false"]]);
   });
 
+  it("draws Plan with Open the next quarter: 2 weeks before it starts, a stepper of 0-12, and what is stored after (task 5.34, TASK-211, AC-4)", async () => {
+    const Page = (await import("../src/app/settings/page")).default;
+    const render = async () => renderToStaticMarkup(<UndoProvider>{await Page()}</UndoProvider>);
+    const first = await render();
+    expect(first).toMatch(/<h2[^>]*>Plan<\/h2>/);
+    // Under Parked, in the same column.
+    expect(first.indexOf(">Plan</h2>")).toBeGreaterThan(first.indexOf(">Parked</h2>"));
+    expect(first).toContain('<span class="k">Open the next quarter</span><span class="small faint">2 weeks before it starts</span>');
+    expect(first).toMatch(/role="group" aria-label="Weeks before the next quarter"/);
+    expect(first).toContain('aria-label="Decrease weeks before the next quarter"');
+    expect(await sql`SELECT 1 FROM reading_settings`).toHaveLength(0);
+
+    expect((await patch({ planOpensWeeks: 0 })).status).toBe(200);
+    expect(await render()).toContain('<span class="small faint">On its first day</span>');
+    // At the bound the stepper says why it goes no lower, in sight.
+    expect(await render()).toContain("The lowest is 0");
+  });
+
   it("draws the volume map line and Export everything as a plain link", async () => {
     await sql`INSERT INTO volume_rules (series, year) VALUES ('X-Men', 1991), ('X-Men', 2019), ('Avengers', 2018)`;
     const Page = (await import("../src/app/settings/page")).default;

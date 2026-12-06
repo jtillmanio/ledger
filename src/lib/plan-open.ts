@@ -1,7 +1,7 @@
 // Which quarters take books (task 5.34, TASK-209, D-210): only the quarter today is in and, from N
 // weeks before it starts, the next. A bare year, On deck and Someday are always open, and so is a
 // quarter already over (5.35 owns a quarter's end). Whether a quarter is open is derived from today
-// and N, never stored (hard rule 2). Pure, as `planSuggestions` is: today is an argument (the
+// and N, never stored (hard rule 2). Pure (bar `refusal`, which reads a response), as `planSuggestions` is: today is an argument (the
 // Eastern day, D-67), and N is `reading_settings.plan_opens_weeks`. The writes check it through
 // `assertOpen` in src/db/writes.ts.
 import { quarterName } from "@/lib/format";
@@ -65,10 +65,37 @@ export function reminderQuarter(today: string, weeks: number, planned: ReadonlyS
   return planned.has(due) ? null : due;
 }
 
+/**
+ * What the screens that place a book draw (TASK-211): the day `period` opens while it is closed on
+ * `today`, null once it takes books (a bare year, On deck, Someday, a quarter open or over). The routes
+ * and the plan page answer it, so no client works the rule out for itself.
+ */
+export function closedUntil(period: string, today: string, weeks: number): string | null {
+  return isQuarterOpen(period, today, weeks) ? null : quarterOpensOn(period, weeks);
+}
+
+/** A quarter as a screen that places a book draws it: `opensOn` is `closedUntil`'s answer. */
+export type Opens = { opensOn: string | null };
+
 /** The day a quarter opens as the chip says it (TASK-211's *Opens 18 Mar*): `18 Mar`, `1 Jan`. */
 export function opensLabel(day: string): string {
   const [, m, d] = day.split("-").map(Number);
   return `${d} ${MONTHS[m - 1]}`;
+}
+
+/**
+ * What a screen says when a plan write is refused (TASK-211): the server's reason for a quarter not open
+ * yet (409 `reason: 'closed'`, *Q2 2027 opens 18 Mar.*), else `fallback`. The picker, *Place them* and the
+ * rail's drag share it.
+ */
+export async function refusal(res: Response, fallback: string): Promise<string> {
+  if (res.status !== 409) return fallback;
+  try {
+    const body = await res.json() as { reason?: string; error?: string };
+    return body.reason === "closed" && body.error ? body.error : fallback;
+  } catch {
+    return fallback;
+  }
 }
 
 /** What a refused write answers: *Q2 2027 opens 18 Mar.* */

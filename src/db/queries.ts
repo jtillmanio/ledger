@@ -2077,11 +2077,14 @@ function emptyYear(settings: ReadingSettings, year: number, day: string): YearCa
 /**
  * The plan editor's chips (task 2.3): `count` years from `first`, each year and its quarters
  * with its current words against capacity, as `planCapacity` reads them, in one read of
- * `plan_capacity`. Your settings are read only when a year has nothing planned.
+ * `plan_capacity`. Your settings are read only when a year has nothing planned, unless the caller
+ * reads them anyway and passes that read (`settings`, the chips' route since task 5.34).
  */
-export async function planYears(userId: string, first: number, count = 5, day = today()): Promise<YearCapacity[]> {
+export async function planYears(
+  userId: string, first: number, count = 5, day = today(), passed?: Promise<ReadingSettings>,
+): Promise<YearCapacity[]> {
   const rows = await capacityRows(userId, first, first + count - 1, day);
-  let settings: Promise<ReadingSettings> | undefined;
+  let settings = passed;
   return Promise.all(Array.from({ length: count }, async (_, i) => {
     const year = first + i;
     const mine = rows.filter((r) => r.year === year);

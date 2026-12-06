@@ -5,10 +5,14 @@ import { useRouter } from "next/navigation";
 import BookPlace from "@/components/BookPlace";
 import Sheet, { useSheetClose } from "@/components/Sheet";
 import { useUndo } from "@/components/Undo";
-import type { PlanBook, YearCapacity } from "@/db/queries";
+import type { PeriodCapacity, PlanBook } from "@/db/queries";
 import type { PlanBudget, PlanMove } from "@/db/writes";
 import { quarterName, subParts } from "@/lib/format";
+import { opensLabel, refusal, type Opens } from "@/lib/plan-open";
 import { easternYear, formatWords } from "@/lib/settings";
+
+/** One year of the chips (`GET /api/plan?firstYear=`): its figures, and each quarter's with the day it opens while closed (task 5.34). */
+type ChipYear = { year: PeriodCapacity; quarters: (PeriodCapacity & Opens)[] };
 
 /** The book the sheet is for: its words and, to move it, where it sits now. */
 export type PickerBook = {
@@ -63,7 +67,7 @@ export function PlanPickerBody({ book, verb, onConfirm, onCancel }: {
 }) {
   const reasonId = useId();
   const [first] = useState(() => easternYear());
-  const [years, setYears] = useState<YearCapacity[] | "failed" | null>(null);
+  const [years, setYears] = useState<ChipYear[] | "failed" | null>(null);
   const start = openAt(book.from, first);
   const [top, setTop] = useState<number | "on_deck" | "someday" | null>(start.top);
   /** 0 is *No quarter yet*, the bare year; 1–4 a quarter. */
@@ -76,12 +80,16 @@ export function PlanPickerBody({ book, verb, onConfirm, onCancel }: {
     let live = true;
     fetch(`/api/plan?firstYear=${first}`)
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error("chips failed"))))
-      .then((body: { years: YearCapacity[] }) => { if (live) setYears(body.years); })
+      .then((body: { years: ChipYear[] }) => { if (live) setYears(body.years); })
       .catch(() => { if (live) setYears("failed"); });
     return () => { live = false; };
   }, [first]);
 
-  const to = typeof top === "string" ? top : top !== null && sub !== null ? (sub === 0 ? String(top) : `${top}-Q${sub}`) : null;
+  const row = typeof top === "number" ? years && years !== "failed" ? years[top - first] : undefined : undefined;
+  const picked = typeof top === "string" ? top : top !== null && sub !== null ? (sub === 0 ? String(top) : `${top}-Q${sub}`) : null;
+  // A quarter chosen before the chips said it is closed is no choice (task 5.34), unless the book is already there.
+  const closedPick = sub !== null && sub > 0 && picked !== book.from && Boolean(row?.quarters[sub - 1]?.opensOn);
+  const to = closedPick ? null : picked;
   const same = to !== null && to === book.from;
   const budgeted = to !== null && !same && /^\d{4}(-Q[1-4])?$/.test(to);
   // The figure for a target is asked once per target; a book not in the library adds its words.
@@ -114,7 +122,6 @@ export function PlanPickerBody({ book, verb, onConfirm, onCancel }: {
   }
 
   const total = (n: number | undefined) => (n === undefined ? "" : formatWords(n));
-  const row = typeof top === "number" ? years && years !== "failed" ? years[top - first] : undefined : undefined;
   const planned = book.from === undefined ? null : book.from === "someday" ? "Someday" : endName(book.from);
   // A Read book (task 5.26): *Read · reread not planned*, or *reread · Q2 2027* once it is.
   const badge = book.reread ? (book.from === "someday" ? "Read · reread not planned" : `reread · ${planned}`) : `planned · ${planned}`;
@@ -162,11 +169,23 @@ export function PlanPickerBody({ book, verb, onConfirm, onCancel }: {
           <button type="button" className="chip pp-chip" aria-pressed={sub === 0} onClick={() => setSub(0)}>
             No quarter yet{row && <span className="pp-sum mono">{total(row.year.plannedWords)}</span>}
           </button>
-          {[1, 2, 3, 4].map((q) => (
-            <button key={q} type="button" className="chip pp-chip" aria-pressed={sub === q} onClick={() => setSub(q)}>
-              {`Q${q}`}{row &&<span className="pp-sum mono">{total(row.quarters[q - 1]?.plannedWords)}</span>}
-            </button>
-          ))}
+          {[1, 2, 3, 4].map((q) => {
+            // A quarter not open yet (task 5.34, TASK-211): disabled, its opening day in place of its total.
+            const opensOn = row?.quarters[q - 1]?.opensOn ?? null;
+            if (opensOn) {
+              return (
+                <button key={q} type="button" className="chip pp-chip pp-closed" aria-pressed={false} aria-disabled="true"
+                  aria-describedby={`${reasonId}-q${q}`}>
+                  {`Q${q}`}<span className="pp-sum" id={`${reasonId}-q${q}`}>Opens {opensLabel(opensOn)}</span>
+                </button>
+              );
+            }
+            return (
+              <button key={q} type="button" className="chip pp-chip" aria-pressed={sub === q} onClick={() => setSub(q)}>
+                {`Q${q}`}{row && <span className="pp-sum mono">{total(row.quarters[q - 1]?.plannedWords)}</span>}
+              </button>
+            );
+          })}
         </div>
       )}
 
@@ -280,7 +299,7 @@ export function MoveBody({ bookId, title }: { bookId: string; title: string }) {
       const res = await fetch("/api/plan", {
         method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ bookId, from, to }),
       });
-      if (!res.ok) return res.status === 404 ? "That book has moved. Close this and try again." : "Couldn't move it.";
+      if (!res.ok) return res.status === 404 ? "That book has moved. Close this and try again." : await refusal(res, "Couldn't move it.");
       const { move: done } = await res.json() as { move: PlanMove };
       push({
         label: reread ? (to === "someday" ? "Reread taken off the plan" : `Reread planned for ${endName(to)}`) : `Moved to ${endName(to)}`,

@@ -3,7 +3,7 @@
 // A bare year and On deck are always open. The writes that keep to it are test/plan-closed-writes.test.ts.
 import { describe, expect, it } from "vitest";
 import {
-  closedReason, DEFAULT_PLAN_OPENS_WEEKS, isQuarterOpen, opensLabel, PLAN_OPENS_BOUNDS, quarterOpensOn,
+  closedReason, closedUntil, DEFAULT_PLAN_OPENS_WEEKS, refusal, isQuarterOpen, opensLabel, PLAN_OPENS_BOUNDS, quarterOpensOn,
 } from "../src/lib/plan-open";
 
 describe("the Check's dates (AC-1)", () => {
@@ -80,5 +80,37 @@ describe("the setting and the reason", () => {
     expect(opensLabel("2026-12-18")).toBe("18 Dec");
     expect(opensLabel("2027-01-01")).toBe("1 Jan");
     expect(closedReason("2027-Q2", "2027-03-18")).toBe("Q2 2027 opens 18 Mar.");
+  });
+});
+
+describe("closedUntil: what the screens draw (task 5.34, TASK-211)", () => {
+  it("answers the day a closed quarter opens, and null once it is open", () => {
+    // N = 2, today 2026-12-18: 2027-Q1 has just opened; Q2-Q4 are closed until their days.
+    expect(closedUntil("2026-Q4", "2026-12-18", 2)).toBeNull();
+    expect(closedUntil("2027-Q1", "2026-12-18", 2)).toBeNull();
+    expect(closedUntil("2027-Q2", "2026-12-18", 2)).toBe("2027-03-18");
+    expect(closedUntil("2027-Q3", "2026-12-18", 2)).toBe("2027-06-17");
+    expect(closedUntil("2027-Q4", "2026-12-18", 2)).toBe("2027-09-17");
+    // N = 0: 2027-Q1 opens on its first day.
+    expect(closedUntil("2027-Q1", "2026-12-18", 0)).toBe("2027-01-01");
+  });
+
+  it("a bare year, On deck, Someday and a quarter already over are never closed", () => {
+    for (const period of ["2027", "on_deck", "someday", "2026-Q1"]) expect(closedUntil(period, "2026-12-18", 2), period).toBeNull();
+  });
+});
+
+describe("refusal: what a screen says when a write is refused (TASK-211)", () => {
+  const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+
+  it("a closed quarter's 409 says the server's reason", async () => {
+    expect(await refusal(json(409, { error: "Q2 2027 opens 18 Mar.", reason: "closed", period: "2027-Q2", opensOn: "2027-03-18" }), "Couldn't move it."))
+      .toBe("Q2 2027 opens 18 Mar.");
+  });
+
+  it("anything else keeps the screen's own line", async () => {
+    expect(await refusal(json(500, { error: "boom" }), "Couldn't move it.")).toBe("Couldn't move it.");
+    expect(await refusal(json(409, { error: "Couldn't undo." }), "Couldn't move it.")).toBe("Couldn't move it.");
+    expect(await refusal(new Response("not json", { status: 409 }), "Couldn't place it.")).toBe("Couldn't place it.");
   });
 });

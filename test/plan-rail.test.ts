@@ -769,6 +769,11 @@ describe("the drag's readout (task 2.10, 2 of 2; Plan Rail Spec A4.4)", () => {
   it("the book's own quarter takes nothing: it says the book is already there", () => {
     expect(dropReadout(moving, { ...q3, period: "2027-Q2", quarter: 2 })).toBe("Q2 · already here");
   });
+
+  it("a quarter not open yet takes no drop: it says when it opens, no total after (task 5.34, TASK-211)", () => {
+    expect(dropReadout(moving, { ...q3, opensOn: "2027-06-17" })).toBe("Q3 opens 17 Jun");
+    expect(dropReadout(moving, { ...q3, opensOn: null })).toBe("Q3 +118k → 533k / 760k");
+  });
 });
 
 describe("the rail stays out of every skeleton route's bundle (task 2.3; Lighthouse)", () => {
