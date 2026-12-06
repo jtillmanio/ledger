@@ -1,7 +1,7 @@
 ---
 id: TASK-211
 title: 5.34 Plan one quarter at a time (3 of 4) — closed quarters on the picker, the plan page and the rail, and the Settings row
-status: Review
+status: Done
 depends_on: [TASK-209]
 size: M
 model: sonnet
