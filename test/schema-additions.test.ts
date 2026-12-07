@@ -99,11 +99,17 @@ describe("columns", () => {
     }
   });
 
-  it("has no shelf_titles or shelf_items (R3-04)", async () => {
-    const rows = await sql`
-      SELECT 1 FROM information_schema.tables
+  // R3-04: no polymorphic shelf_items, ever (data model 2.5e). shelf_titles waited for titles, which
+  // task 8.1 (TASK-182) added: it holds a real foreign key to each side, as shelf_books does.
+  it("has no shelf_items, and shelf_titles only with titles to point at (R3-04, task 8.1)", async () => {
+    const tables = await sql`
+      SELECT table_name FROM information_schema.tables
       WHERE table_schema = 'public' AND table_name IN ('shelf_titles', 'shelf_items')`;
-    expect(rows).toHaveLength(0);
+    expect(tables.map((r) => r.table_name)).toEqual(["shelf_titles"]);
+    const refs = await sql`
+      SELECT confrelid::regclass::text AS target FROM pg_constraint
+      WHERE contype = 'f' AND conrelid = 'shelf_titles'::regclass ORDER BY 1`;
+    expect(refs.map((r) => r.target)).toEqual(["shelves", "titles"]);
   });
 });
 

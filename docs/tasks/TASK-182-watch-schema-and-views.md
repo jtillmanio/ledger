@@ -1,14 +1,14 @@
 ---
 id: TASK-182
 title: 8.1 Schema and TMDB client (1 of 2) — the watch tables, the progress views and the export
-status: Ready
+status: In progress
 depends_on: []
 size: M
 model: opus
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 8180759f
 ---
 
 # TASK-182 — 8.1 Schema and TMDB client (1 of 2) — the watch tables, the progress views and the export
@@ -74,9 +74,58 @@ status is accepted.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- The plan-gate answers (parked as a status value, `titles.added_at`, *Paused* derived with `season_status.started_on`, no cache table, Eastern-day `date` columns, the composite foreign key) as a decision (approved at plan)
+- TASK-183: no `tmdb_cache` from 8.1; images are `*_path` columns; season 0 is stored but not counted (approved at plan)
+- TASK-186: `season_status.started_on` is written on entering `watching`; `watched_on` and `started_on` are the Eastern day (approved at plan)
+- TASK-200: parked is `title_status.status = 'parked'` with `parked_on` (approved at plan)
+- 8.7's *Paused*: derived from `watch_events.watched_on`, `season_status.watched_on` and `season_status.started_on` (approved at plan)
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved by the owner 2026-12-07 ("approve plan with recommendations"): the plan-gate questions are answered as recommended below.
+
+**Plan-gate answers (CLAUDE.md *Stop and ask*; the entry's five questions)**
+
+1. **Parked** (8.8, D-105, D-182): a `title_status.status` value `parked` with `title_status.parked_on date` under `CHECK ((parked_on IS NOT NULL) = (status = 'parked'))`, books' shape (`book_status.parked_on`). A show's status is NULL, `dropped` or `parked`; a season is never parked. `show_progress.state` reads `dropped`, then `parked`, before the seasons: a seventh state beside the six.
+2. **When a title was added** (8.7, 8.8, D-179): `titles.added_at timestamptz NOT NULL DEFAULT now()`. Unlike `books.added_at` no `\copy` loads titles, so the default is safe; a fact about the title in a single-user Ledger (D-91).
+3. **When a show was last touched** (8.7's *Paused*): derived, never stored, from `watch_events.watched_on`, `season_status.watched_on` and `season_status.started_on date` (the Eastern day a season entered `watching`), so a season started yesterday is not *Paused*. 8.7 writes the derivation.
+4. **No `tmdb_cache` here**: TASK-183's plan adds one in its own additive migration if it wants it.
+5. **`watched_on` and `started_on`** are `date` columns holding the Eastern calendar day (D-67), NULL meaning no known day; no precision column (no year-only path exists; adding one later is additive).
+
+**Other column choices**
+
+- `titles`: `id` (`movie-27205`, `tv-1396`), `tmdb_id`, `kind IN ('movie','tv')`, `name`, `overview`, `release_year`, `runtime`, `tmdb_status` (TMDB's text, no CHECK), `genres`, `networks`, `studios` (`text[]`, a GIN index each), `poster_path`, `backdrop_path` (TMDB image paths; the base URL comes from `/configuration`, the entry), `imdb_id`, `tmdb_collection_id`, `fetched_at`, `added_at`, `deleted_at`; `UNIQUE (tmdb_id, kind)` and `UNIQUE (id, kind)` (the latter for `title_status`'s composite foreign key).
+- `title_status`: keyed on `title_id`; carries `kind`, pinned to the title by `FOREIGN KEY (title_id, kind) REFERENCES titles (id, kind)`, so one CHECK enforces a film's `to_watch | watching | watched | dropped | parked` and a show's NULL `| dropped | parked` (a CHECK cannot read another table). `watched_on`, `rating double precision`, `notes`, `parked_on`.
+- `season_status`: keyed on `season_id`; `status NOT NULL DEFAULT 'to_watch'` under `CHECK IN ('to_watch','watching','watched')`; `started_on`, `watched_on`, `rating`, `notes`.
+- `seasons`: `id` (`tv-1396-s2`), `title_id`, `season_number`, `name`, `episode_count`, `air_year`, `overview`, `poster_path`; `UNIQUE (title_id, season_number)`. Season 0 (TMDB's Specials) may be stored and is not counted by `show_progress`.
+- `franchises`: `id`, `name`, `parent_id` (one level, 2.5d; not enforced in SQL), `tmdb_collection_id`, `poster_path`, `note`, `hue smallint` under `CHECK (hue BETWEEN 1 AND 8)`. `franchise_titles(franchise_id, title_id, release_ordinal, chronology_ordinal)`.
+- `people(id, tmdb_id UNIQUE, name)`; `title_credits(title_id, person_id, role, ordinal)`, PK `(title_id, person_id, role)`, `role IN ('director','creator','cast')`, a cast credit's `ordinal BETWEEN 1 AND 10`; an index on `person_id` for 8.10's person page.
+- `watch_events(id, title_id, season_id, watched_on, rewatch_of, note)`, exactly one of title and season (`num_nonnulls`).
+- `shelf_titles(shelf_id, title_id, ordinal NOT NULL, note)`, as `shelf_books`.
+- No `user_id` anywhere, and no view `CROSS JOIN users` (D-91).
+
+**Views** (`etl/views.sql`): `show_progress(title_id, total_seasons, total_episodes, watched_seasons, next_season, state)` over live shows, seasons numbered 1 and up: `dropped`, then `parked`, from `title_status`; else `unknown` (no season), `caught_up` (every season watched, `tmdb_status IN ('Returning Series','In Production')`), `watched` (every season watched), `watching` (a season watched or watching), `to_watch`. Counts cast to `int`. `franchise_progress(franchise_id, name, total_titles, watched_titles)` over live titles: a film `watched`, a show `watched` or `caught_up`.
+
+**Steps**
+
+1. `test/watch-schema.test.ts` first (the CHECKs, the seven states, counts and sums, `franchise_progress`, the hue helper); confirm it fails.
+2. Ten tables in `src/db/schema.ts`; `npm run db:generate` writes `drizzle/0043_*` (the task said 0040; main has 0040–0042). Additive only: no down file.
+3. `show_progress` and `franchise_progress` in `etl/views.sql`.
+4. `src/lib/franchise-hue.ts`: a set `hue` wins, else an FNV-1a hash of the id picks one of `--t1`…`--t8`.
+5. Register the tables: `src/db/export-tables.ts` (`CATALOG_TABLES`), `test/comics-load.test.ts` (a `WATCH_TABLES` list: its every-table test pins each table), `test/db.ts` (`truncateAll`).
+6. Docs: `docs/DIAGRAMS.md` (the watch ERD in § 8, which the task and the entry call § 8b's, and § 8b's flowchart and state machine), `docs/03-data-model.md` § 4.1 row *Built* and § 4.2 amended, `.claude/rules/schema.md` (the watch line names `parked`).
+7. `npm run test:db:reset`, then verify.full.
+
+**Files**: `src/db/schema.ts`, `drizzle/0043_*.sql`, `drizzle/meta/*`, `etl/views.sql`, `src/db/export-tables.ts`, `src/lib/franchise-hue.ts` (new), `test/watch-schema.test.ts` (new), `test/comics-load.test.ts`, `test/db.ts` (not in the list: `truncateAll`), `docs/DIAGRAMS.md`, `docs/03-data-model.md`, `.claude/rules/schema.md` (not in the list: the watch rule now names `parked`), and, by revision after Verify R1, `test/schema-additions.test.ts` (R3-04 pinned *no `shelf_titles` until Phase 8*; it now refuses `shelf_items` and requires `shelf_titles`' two foreign keys). Over 8 files, all schema; the task is already the split's first half.
+
+**Test strategy**
+
+- AC-1 (this part's clauses), AC-2: `test/watch-schema.test.ts` › *title_status* and *show_progress* describes.
+- AC-3: `test/export-tables.test.ts` (every table listed; `user_id` scoping), plus a no-`user_id` assertion in `test/watch-schema.test.ts`.
+- AC-4: `test/watch-schema.test.ts` › *franchiseHue*.
+- AC-5: `npm run test:db:reset`, `test/migrations-check.test.ts`; DIAGRAMS checked by spec-reviewer.
+
+**Risks**: the composite foreign key's `kind` copy could read as stored-derived (hard rule 2): it is a constraint device the database keeps equal, recorded in the decision. Season 0 and `In Production` are choices TASK-183 and 8.9 may revisit.
 
 ## Review log
 

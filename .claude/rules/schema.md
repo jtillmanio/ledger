@@ -438,9 +438,13 @@ Release, test isolation) and the Hard rules a reviewer checks.
   nothing else.
 - The watchlist tracks seasons, never episodes. Show state is derived from
   `season_status` via the `show_progress` view — never write a show-level status
-  to `title_status`, with one exception: `dropped` (`kind = 'tv'`, `status =
-  'dropped'`), which `show_progress` reads first. Films use `title_status`
-  directly.
+  to `title_status`, with two exceptions: `dropped` and `parked` (`kind = 'tv'`;
+  task 8.1, D-105), which `show_progress` reads first. A show's row otherwise
+  has a NULL status and holds only its rating and notes (2.20). Films use
+  `title_status` directly; `title_status_status_check` enforces both, through
+  the row's `kind`, which the `(title_id, kind)` foreign key holds to the title's.
+  No watch table has a `user_id` (D-91). A watch date (`watched_on`,
+  `started_on`) is the Eastern day (D-67), NULL when unknown.
 - Franchises are facts about the work (TMDB collections plus curation); shelves
   are the user's opinion. Different tables, don't merge them.
 - **A universe is a fact about the work; following is the user's choice**

@@ -1121,13 +1121,69 @@ LEFT JOIN to_read_level l ON l.user_id = p_user AND l.book_id = p.book_id
 ORDER BY p.grp, p.ord
 $$;
 
--- Not here yet: show_progress and franchise_progress arrive with task 8.1,
--- because titles, seasons and season_status do not exist until then. When they
--- do, show_progress.state must be
---   unknown | to_watch | watching | watched | dropped
--- and must read a title_status row (kind 'tv', status 'dropped') FIRST, before
--- deriving from season_status. `dropped` is the one show-level status that is
--- stored; watching and watched never are (data model 2.5b, DIAGRAMS 8b).
+-- A show's progress and state, derived from its seasons exactly as run_progress
+-- is from issues (task 8.1, TASK-182; data model 2.5b, 2.20, DIAGRAMS 8b). Nothing
+-- here is stored (hard rule 2): no season count, episode total or state column.
+-- One row per live show (hard rule 4), no user_id (D-91). Only seasons numbered
+-- 1 and up count: season 0 is TMDB's Specials, which would hold a show back from
+-- caught_up. state reads title_status FIRST: `dropped` and `parked` (D-105) are
+-- the only show-level statuses stored, decisions rather than consequences of the
+-- seasons. Otherwise:
+--   unknown    no season known yet
+--   caught_up  every season watched, the show returning (or in production):
+--              waiting for a new season (2.20)
+--   watched    every season watched, the show over (or its status unknown)
+--   watching   a season watched or under way
+--   to_watch   nothing started
+-- next_season is the first season not watched, NULL when every one is.
+CREATE OR REPLACE VIEW show_progress AS
+WITH counted AS (
+  SELECT
+    t.id AS title_id,
+    t.tmdb_status,
+    COUNT(s.id)::int                                                  AS total_seasons,
+    COALESCE(SUM(s.episode_count), 0)::int                            AS total_episodes,
+    COUNT(s.id) FILTER (WHERE ss.status = 'watched')::int             AS watched_seasons,
+    COUNT(s.id) FILTER (WHERE ss.status = 'watching')::int            AS watching_seasons,
+    MIN(s.season_number) FILTER (WHERE ss.status IS DISTINCT FROM 'watched') AS next_season
+  FROM titles t
+  LEFT JOIN seasons s        ON s.title_id = t.id AND s.season_number >= 1
+  LEFT JOIN season_status ss ON ss.season_id = s.id
+  WHERE t.kind = 'tv' AND t.deleted_at IS NULL
+  GROUP BY t.id, t.tmdb_status
+)
+SELECT
+  c.title_id, c.total_seasons, c.total_episodes, c.watched_seasons, c.next_season,
+  CASE
+    WHEN ts.status IN ('dropped', 'parked')          THEN ts.status
+    WHEN c.total_seasons = 0                         THEN 'unknown'
+    WHEN c.watched_seasons = c.total_seasons
+         AND c.tmdb_status IN ('Returning Series', 'In Production') THEN 'caught_up'
+    WHEN c.watched_seasons = c.total_seasons         THEN 'watched'
+    WHEN c.watched_seasons > 0 OR c.watching_seasons > 0 THEN 'watching'
+    ELSE 'to_watch'
+  END AS state
+FROM counted c
+LEFT JOIN title_status ts ON ts.title_id = c.title_id;
+
+-- A franchise's progress over films and shows together (task 8.1). A live title
+-- counts as watched when it is a film with status `watched`, or a show whose
+-- show_progress state is `watched` or `caught_up` (everything out so far seen).
+-- No user_id (D-91); soft-deleted titles count nowhere (hard rule 4).
+CREATE OR REPLACE VIEW franchise_progress AS
+SELECT
+  f.id AS franchise_id, f.name,
+  COUNT(t.id)::int AS total_titles,
+  COUNT(t.id) FILTER (
+    WHERE (t.kind = 'movie' AND ts.status = 'watched')
+       OR (t.kind = 'tv' AND sp.state IN ('watched', 'caught_up'))
+  )::int AS watched_titles
+FROM franchises f
+LEFT JOIN franchise_titles ft ON ft.franchise_id = f.id
+LEFT JOIN titles t            ON t.id = ft.title_id AND t.deleted_at IS NULL
+LEFT JOIN title_status ts     ON ts.title_id = t.id
+LEFT JOIN show_progress sp    ON sp.title_id = t.id
+GROUP BY f.id, f.name;
 
 -- Indexes that matter at 10k issues.
 CREATE INDEX IF NOT EXISTS runs_block_seq   ON runs (block_id, sequence);
