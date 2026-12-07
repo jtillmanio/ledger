@@ -1,7 +1,7 @@
 ---
 id: TASK-186
 title: 8.3 Lists and season progress (1 of 5) — status at title and season level, the watch log and rewatches
-status: Review
+status: Done
 depends_on: [TASK-182]
 size: M
 model: opus
