@@ -16,7 +16,7 @@ import { E2E_USER } from "../../scripts/lib/e2e.mjs";
 import { today } from "../../src/lib/finish-date";
 import { quarterName } from "../../src/lib/format";
 import { quarterOf } from "../../src/lib/plan-open";
-import { carriedLine, endedQuarter, quarterStart } from "../../src/lib/quarter-close";
+import { endedQuarter, quarterStart } from "../../src/lib/quarter-close";
 import { testSql, type TestSql } from "../db";
 import {
   contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, screenshot, tokenColour,
@@ -31,6 +31,8 @@ const AXE = [
 const INTO = quarterOf(today());
 const ENDED = endedQuarter(today());
 const INTO_NAME = quarterName(INTO);
+/** The carried toast's words, written out (not through the helper the page uses). */
+const CARRIED = `2 books carried into ${INTO_NAME}`;
 const ENDED_NAME = quarterName(ENDED);
 const FROM = ENDED.slice(5);
 const id = (key: string) => `e2e-qc-${key}`;
@@ -136,7 +138,7 @@ for (const at of ["w390-light", "w1280-light"]) {
     await seed(true);
     await page.goto("/books");
     await hydrated(page.locator("main.books-dash"));
-    await expect(toastLabel(page)).toHaveText(carriedLine(2, INTO));
+    await expect(toastLabel(page)).toHaveText(CARRIED);
     expect(await planOf(INTO)).toEqual([["a", 1], ["b", 2], ["g", 3]]);
     expect(await planOf(ENDED)).toEqual([["e", 1], ["f", 2]]);
     // The *Up next* shelf lists To read books only: A and B, in hand, were never on it, carried or not (AC-2's shelf clause).
@@ -158,7 +160,7 @@ for (const at of ["w390-light", "w1280-light"]) {
     // A fresh visit carries them again: a book still Reading in the ended quarter carries (TASK-213).
     await page.goto("/books");
     await hydrated(page.locator("main.books-dash"));
-    await expect(toastLabel(page)).toHaveText(carriedLine(2, INTO));
+    await expect(toastLabel(page)).toHaveText(CARRIED);
     expect(await planOf(INTO)).toEqual([["a", 1], ["b", 2], ["g", 3]]);
   });
 }

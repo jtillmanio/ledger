@@ -1,7 +1,7 @@
 ---
 id: TASK-214
 title: 5.35 Close a quarter (2 of 2) — the review: the dashboard line, the Inbox row, the sheet and the carried toast
-status: In progress
+status: Review
 depends_on: [TASK-213, TASK-212]
 size: M
 model: sonnet
@@ -34,7 +34,7 @@ After a quarter ends, the books dashboard says which books carried over (with Un
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves, in the browser at 390 and 1280px: the dashboard line opens the sheet; each verb's Undo puts the book back in 2026-Q4; nothing resolves to `--danger`; axe passes. TASK-213 proves the `npm test` half): (proposed; the owner agrees it by merging or edits it first)
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves, in the browser at 390 and 1280px: the dashboard line opens the sheet; each verb's Undo puts the book back in 2026-Q4; nothing resolves to `--danger`; axe passes. TASK-213 proves the `npm test` half): (proposed; the owner agrees it by merging or edits it first)
 `npm test`: with today 2027-01-01, a 2026-Q4 holding Reading A third,
 Listening B fifth, a Read C and To read E and F, and a 2027-Q1 holding
 G and H: running the close puts A, B, G and H in 2027-Q1 at 1–4 and
@@ -45,11 +45,11 @@ its plan row and leaves it To read, and then the review is not due. In
 the browser (0.11) at 390 and 1280px: the dashboard line opens the
 sheet; each verb's Undo puts the book back in 2026-Q4; nothing resolves
 to `--danger`; axe passes.
-- [ ] AC-2: Given today 2027-01-01 and Check's fixture, the first visit to the books dashboard says *2 books carried into Q1 2027* with Undo. Pressing Undo puts A and B back in 2026-Q4, and the *Up next in Q1* shelf no longer lists them.
-- [ ] AC-3: With the review due, the rollup slot shows *Close Q4 2026: 2 books left →* in grey and the Inbox's first rows include *Close Q4 2026*. Both open the sheet listing E and F, each with *Next quarter*, *On deck*, *Someday* and *Park*. After both are decided, the line and the row are gone.
-- [ ] AC-4: With 2027-Q1's *Plan* reminder also due (TASK-212), the dashboard shows one line, and it opens the plan sheet with *Left from Q4* first, listing E and F with the same four verbs. Deciding E *Next quarter* there adds E to the quarter's plan in the sheet.
-- [ ] AC-5: `design/mockups.html` draws the line (`bdash`), the Inbox row (`capture`), the review sheet, the *carried* notice and *Left from Q4* in the planning sheet (`plan`) at phone, tablet and desktop widths, and `design/mockups-index.md` lists them (task 5.35).
-- [ ] AC-6: The line, the Inbox row and the sheet meet the UX floor (`docs/04-design.md` § 10): the sheet draws its loading and error states; every verb is a real button naming its book, ≥ 24px (44px on a phone row); focus returns to the line when the sheet closes; contrast in light and dark; no computed colour on the dashboard or the sheet equals `--danger`; screenshots at each `ui.viewports` width.
+- [x] AC-2: Given today 2027-01-01 and Check's fixture, the first visit to the books dashboard says *2 books carried into Q1 2027* with Undo. Pressing Undo puts A and B back in 2026-Q4, and the *Up next in Q1* shelf no longer lists them.
+- [x] AC-3: With the review due, the rollup slot shows *Close Q4 2026: 2 books left →* in grey and the Inbox's first rows include *Close Q4 2026*. Both open the sheet listing E and F, each with *Next quarter*, *On deck*, *Someday* and *Park*. After both are decided, the line and the row are gone.
+- [x] AC-4: With 2027-Q1's *Plan* reminder also due (TASK-212), the dashboard shows one line, and it opens the plan sheet with *Left from Q4* first, listing E and F with the same four verbs. Deciding E *Next quarter* there adds E to the quarter's plan in the sheet.
+- [x] AC-5: `design/mockups.html` draws the line (`bdash`), the Inbox row (`capture`), the review sheet, the *carried* notice and *Left from Q4* in the planning sheet (`plan`) at phone, tablet and desktop widths, and `design/mockups-index.md` lists them (task 5.35).
+- [x] AC-6: The line, the Inbox row and the sheet meet the UX floor (`docs/04-design.md` § 10): the sheet draws its loading and error states; every verb is a real button naming its book, ≥ 24px (44px on a phone row); focus returns to the line when the sheet closes; contrast in light and dark; no computed colour on the dashboard or the sheet equals `--danger`; screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -75,6 +75,11 @@ to `--danger`; axe passes.
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- A Read book's planned reread that hasn't started, left in a quarter that ended, is never reviewed (approved at plan) → `docs/05-roadmap.md` § 5.35b
+- The carried books have no per-book Undo, against the roadmap's *each with Undo*: there is no recorded ordinal and the carry runs again for a book still Reading; the toast's Undo takes the whole carry back → not tracked: a decision the owner accepts by merging, see the PR
+- The carry's Undo lasts for the visit (`?carry=off`): the next visit carries a book still Reading in the ended quarter again → not tracked: TASK-213's stated design, recorded in the PR
+- F-23's row in `docs/01-product.md` doesn't name 5.34b or 5.35b → not tracked: a planning-doc edit that needs the owner's approval
 
 ## Plan
 
@@ -118,7 +123,7 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 PASS | CI R1 cancelled by the review-fix push | Spec R1 CHANGES (AC-2 shelf clause UNTESTED, carry.ts and the Inbox test's place unrecorded) → fixed, recorded in the Plan | Schema R1 APPROVE | Audit R1 PASS (AC-5 is by eye; the browser test now writes the toast's words out) | UI: not run (sign-in needs the passcode, which the session may not read; the spec covers the floor at 360, 834 and 1280px, light and dark) | Drift: see the PR | CI R2: see the PR
 
 ## Blocked
 
@@ -126,7 +131,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 1 (R1 PASS: 160 files, 3200 tests)
+- Review rounds: 1 (spec CHANGES, fixed in one commit; schema APPROVE; audit PASS with a note)
+- First-pass AC FAILs: 0 (the spec reviewer's AC-2 shelf clause was UNTESTED)
+- Plan revisions after approval: 1 (`carryOnRender` in `src/db/carry.ts`, not `writes.ts`)
