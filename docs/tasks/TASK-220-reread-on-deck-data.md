@@ -1,14 +1,14 @@
 ---
 id: TASK-220
 title: 5.39 A reread can go On deck (1 of 2) — the write, and every On deck reader lists it
-status: Ready
+status: In progress
 depends_on: []
 size: M
 model: opus
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: a84de866
 ---
 
 # TASK-220 — 5.39 A reread can go On deck (1 of 2) — the write, and every On deck reader lists it
@@ -74,9 +74,46 @@ axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- `docs/03-data-model.md` § 3. Views and `.claude/rules/schema.md` (the four levels): On deck also lists a Read book's reread, read through `listed_level` (approved at plan)
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved 2026-12-07 (owner's standing approval with Claude's recommendations, in the session).
+
+**Steps**
+
+1. `etl/views.sql`: a view `listed_level` (`user_id, book_id, level, period, year, quarter, ordinal, reread`), right after `to_read_level`: its rows (`reread` false) and each Read book's reread row at `on_deck` (`reread` true). `plan_suggestions`' `on_deck` group reads it, so a Read book's On deck reread is listed there in its rank with `status = 'read'`, and the answered `period` is `on_deck` for it (the sheet's *Move here* then moves the reread row). The target test takes 5.26's `planSearch` rule: for a year target, a Read book's done rows don't hide it. Signature unchanged (`test_views.sql` pins it).
+2. `src/db/writes.ts`: `planMove` lifts both On deck refusals (the one-reread rule and "never on a row of the other kind" stay). `saveBookStatus`: Read → Reading or Listening takes the book's reread row at `on_deck` out (closing the gap) into `unplanned`, which `undoBookStatus` already restores at its ordinal; a reread in a quarter or year keeps its row. `moveOverage` and `moveQuarterOverage` skip reread rows when the target is On deck, which `planMove`'s refusal did before (2.7 unchanged).
+3. `src/db/queries.ts`: `onDeck` and `listBooks`' `sort=plan` read `listed_level`; `booksUpNext` also lists a Read book's On deck reread row; each answers `reread: boolean`. `planSuggestions` answers `reread` (`status = 'read'`), and `PlanSuggestion.status` admits `"read"`.
+4. Tests (below).
+
+**Files**
+
+- `etl/views.sql`: `listed_level`; `plan_suggestions`' `on_deck` group, period and target test
+- `src/db/writes.ts`: `planMove`; `saveBookStatus`'s *Read again*; the two overage moves
+- `src/db/queries.ts`: `onDeck`, `booksUpNext`, `listBooks`, `planSuggestions` and their types
+- `test/reread-on-deck.test.ts` (new): AC-1 (`npm test` half) to AC-5
+- `test/plan-reread.test.ts`: the *never On deck* test changes to this task's rule (AC-5); `moveQuarterOverage` leaves a reread
+- `etl/test_views.sql`: `listed_level` lists a Read book's On deck reread and no other Read book's row
+- Not touched: `src/app/api/plan/route.ts` (its validation doesn't refuse a reread On deck).
+
+**Plan revisions after approval** (under the owner's standing approval, explained in the session)
+
+1. `src/app/api/progress/book/route.ts`: the status undo's validator took `unplanned` only from a park or a finished reread, so *Read again*'s undo through the route would be a 400. It now also takes one reread row at `on_deck` from a Read book's write to Reading or Listening.
+2. `drizzle/down/0013_plan_period.sql`: it drops each view over `plan_period` by name before dropping it; `listed_level` joins that list (`test/plan-period-migration.test.ts` failed without it).
+3. `planSearch` (`src/db/queries.ts`) answers `reread` too (a Read book, so placing it plans a reread), since `PlanSearchHit` shares `PlanSuggestion`'s fields and the plan sheet builds one row type from both; no UI file changes.
+
+**Test strategy**
+
+- AC-1: `test/reread-on-deck.test.ts` › "plans a Read book On deck third, a reread, Read and ranked; onDeck lists it; capacity unchanged; 2027-Q1 and back; Read again" (today faked to 2026-12-20, the real open-quarter rule).
+- AC-2: same file › "booksUpNext, the Library's plan sort and plan_suggestions list it third with the flag, and in no other group".
+- AC-3: same file › "Move to top and Someday, each undone".
+- AC-4: same file › "Read again takes it off On deck; its undo puts it back third; a 2027-Q1 reread started keeps its row".
+- AC-5: same file › "a second reread row is refused"; `test/plan-reread.test.ts` and `test/on-deck-rank.test.ts` pass.
+
+**Risks**: a Read book with a done row at `on_deck` (it was On deck when read) can't take a reread there (the primary key; "never on a row of the other kind"), as today. Asserted in AC-5's test.
+
+**Size**: 6 files, views and queries, no UI, no schema column: one task.
 
 ## Review log
 
