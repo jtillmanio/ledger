@@ -74,7 +74,9 @@ axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- `docs/03-data-model.md` § 3. Views and `.claude/rules/schema.md` (the four levels): On deck also lists a Read book's reread, read through `listed_level` (approved at plan)
+- On deck also lists a Read book's reread, read through `listed_level` → docs/03-data-model.md § 3. Views (approved at plan)
+- The four levels: On deck also lists a Read book's reread (`listed_level`) → .claude/rules/schema.md § A to-read book sits at one of four levels (approved at plan)
+- A Read book set to DNF, To read or Unlisted keeps its reread row (5.26's, now On deck too): hidden by `listed_level` but holding an ordinal, so a reorder of the visible rows can refuse, and To read shows it as a plain To read book. Take the reread row out on any move off Read (schema review, minor) → docs/05-roadmap.md § 5.32
 
 ## Plan
 
