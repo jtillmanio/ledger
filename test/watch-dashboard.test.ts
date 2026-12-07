@@ -141,6 +141,24 @@ describe("Paused (FP-D12, D-213 (3))", () => {
     expect(await pausedIds()).toEqual([]);
   });
 
+  it("holds a season under way to the same 28 days: 28 stays in Now, 29 leaves Now and Up next", async () => {
+    await show(sql, "tv-1", 2);
+    await season(sql, "tv-1", 1, "watching", { started: daysBefore(DAY, 28) });
+    await show(sql, "tv-2", 2);
+    await season(sql, "tv-2", 1, "watching", { started: daysBefore(DAY, 29) });
+    expect(await nowIds()).toEqual(["tv-1"]);
+    expect(await pausedIds()).toEqual(["tv-2"]);
+    expect(await nextIds()).toEqual([]);
+  });
+
+  it("counts a recent start as a touch, whatever was watched long ago", async () => {
+    await show(sql, "tv-1", 3);
+    await season(sql, "tv-1", 1, "watched", { watched: daysBefore(DAY, 60) });
+    await season(sql, "tv-1", 2, "watching", { started: daysBefore(DAY, 2) });
+    expect(await nowIds()).toEqual(["tv-1"]);
+    expect(await pausedIds()).toEqual([]);
+  });
+
   it("lists the most recently touched first", async () => {
     for (const [id, ago] of [["tv-1", 60], ["tv-2", 30], ["tv-3", 45]] as const) {
       await show(sql, id, 2);
@@ -162,6 +180,18 @@ describe("Up next (AC-2)", () => {
     expect(await nextIds({ kind: "tv" })).toEqual(["tv-2", "tv-4"]);
     expect(await nextIds({ kind: "movie" })).toEqual(["movie-1", "movie-3", "movie-5"]);
     expect((await w.watchUpNext({ kind: "tv" }, 5, DAY)).total).toBe(2);
+  });
+
+  it("counts the chips over the kind chosen", async () => {
+    await film(sql, "movie-1", { genres: ["Drama"] });
+    await film(sql, "movie-2", { genres: ["Drama", "Horror"] });
+    await show(sql, "tv-3", 1, { genres: ["Drama", "Comedy"] });
+    expect((await w.watchUpNext({ kind: "tv" }, 5, DAY)).genres).toEqual([
+      { genre: "Comedy", titles: 1 }, { genre: "Drama", titles: 1 },
+    ]);
+    expect((await w.watchUpNext({ kind: "movie" }, 5, DAY)).genres).toEqual([
+      { genre: "Drama", titles: 2 }, { genre: "Horror", titles: 1 },
+    ]);
   });
 
   it("shows five rows and counts the rest", async () => {
@@ -259,6 +289,14 @@ describe("2026 so far (AC-4)", () => {
     await season(sql, "tv-3", 1, "watched", { watched: "2025-08-01" });
     expect(await w.watchYearSoFar(2026)).toEqual({ films: 2, seasons: 1, shows: 1 });
     expect(await w.watchYearSoFar(2025)).toEqual({ films: 1, seasons: 2, shows: 1 });
+  });
+
+  it("counts a season rewatched this year again, as a film's", async () => {
+    await show(sql, "tv-1", 1);
+    await season(sql, "tv-1", 1, "watched", { watched: "2026-01-10" });
+    await sql`INSERT INTO watch_events (season_id, watched_on, rewatch_of)
+      SELECT 'tv-1-s1', '2026-04-10', id FROM watch_events WHERE season_id = 'tv-1-s1'`;
+    expect(await w.watchYearSoFar(2026)).toEqual({ films: 0, seasons: 2, shows: 1 });
   });
 
   it("counts no undated watch, removed title or Special, and a dropped show's seasons but not the show", async () => {
