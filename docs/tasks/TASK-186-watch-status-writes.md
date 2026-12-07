@@ -1,7 +1,7 @@
 ---
 id: TASK-186
 title: 8.3 Lists and season progress (1 of 5) — status at title and season level, the watch log and rewatches
-status: In progress
+status: Review
 depends_on: [TASK-182]
 size: M
 model: opus
@@ -29,7 +29,7 @@ You can set a film's or a season's status, date and rating, and a show's rating,
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves, with `npm test`: marking every season watched flips the show's derived state to `watched` with nothing written to `title_status`; marking one of three gives `watching` with `next_season = 2`; a film with no seasons reports from `title_status`; marking a watched film watched again appends a second `watch_events` row with `rewatch_of` set to the first and leaves one `title_status` row. TASK-187 to TASK-190 prove the rest, and TASK-190's merge ticks 8.3):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves, with `npm test`: marking every season watched flips the show's derived state to `watched` with nothing written to `title_status`; marking one of three gives `watching` with `next_season = 2`; a film with no seasons reports from `title_status`; marking a watched film watched again appends a second `watch_events` row with `rewatch_of` set to the first and leaves one `title_status` row. TASK-187 to TASK-190 prove the rest, and TASK-190's merge ticks 8.3):
 test that marking every season watched flips the show's derived state
 to `watched` with nothing written to `title_status`; that marking one of three
 gives `watching` with `next_season = 2`; and that a film with no seasons still
@@ -45,9 +45,9 @@ in it with an *added* tag, though no filter matches it. A matching film
 removed from the view is absent there, still appears on the unfiltered list,
 and *Put back* restores it. A view with no filters shows exactly its
 additions.
-- [ ] AC-2: Given a show, setting its own status to `watching` or `watched` answers 400 and writes nothing; setting `dropped` writes it, and its Undo removes it.
-- [ ] AC-3: Given a season marked watched, its Undo deletes the `watch_events` row the mark appended and restores the prior `season_status`; given a rewatch, its Undo deletes only the rewatch event.
-- [ ] AC-4: A rating outside the scale the plan names, or a write for a soft-deleted or missing title, answers 400 or 404 and writes nothing.
+- [x] AC-2: Given a show, setting its own status to `watching` or `watched` answers 400 and writes nothing; setting `dropped` writes it, and its Undo removes it.
+- [x] AC-3: Given a season marked watched, its Undo deletes the `watch_events` row the mark appended and restores the prior `season_status`; given a rewatch, its Undo deletes only the rewatch event.
+- [x] AC-4: A rating outside the scale the plan names, or a write for a soft-deleted or missing title, answers 400 or 404 and writes nothing.
 
 ## Out of scope
 
@@ -70,9 +70,13 @@ additions.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- Re-dating a watch (the first or a rewatch) belongs to the history the sheet shows, not to this write: TASK-191 (8.4) edits a watch's day there. (approved at plan)
-- Candidate decision: a watch rating (film, show, season) is 0.5 to 5 in half steps, `null` clears it; anything else is a 400. D-3's ranking-only rule stays books'. (approved at plan)
-- This task's Context said a season takes `dropped`; the schema's CHECK (D-213) says never. (approved at plan; fixed in this task's Context)
+- Re-dating a watch (the first or a rewatch) belongs to the history the sheet shows, not to this write: TASK-191 (8.4) edits a watch's day there; with it, schema-review's open question: a row already `watched` with no `watch_events` row (a seed or import) gives its first rewatch `rewatch_of = NULL`. (approved at plan) → docs/tasks/TASK-191-watch-title-sheets.md § Context
+- Candidate decision: a watch rating (film, show, season) is 0.5 to 5 in half steps, `null` clears it; anything else is a 400; the day is set at the mark; a season never takes `dropped`. D-3's ranking-only rule stays books'. (approved at plan) → docs/review/decisions.md § D-214
+- This task's Context said a season takes `dropped`; the schema's CHECK (D-213) says never. (approved at plan) → docs/tasks/TASK-186-watch-status-writes.md § Context (fixed in this PR)
+- *Watched* on something already watched always appends a rewatch, so a double tap would log two watches: the row's control should make a rewatch deliberate; with it, the route's shape and the rating scale for the inline controls. (schema-reviewer, minor) → docs/tasks/TASK-187-watch-list-rows.md § Context
+- A rating- or notes-only write on a title or season with no row creates a bare row (a film's `to_watch`, a show's all-NULL); harmless, `show_progress` reads it as no row, and its undo deletes it. (both reviewers, optional) → not tracked: accepted as is; both reviewers called it optional
+- Tests comparing against `today()` could flake across Eastern midnight. (spec-reviewer, test-auditor, minor) → not tracked: the same pattern the books suites use, accepted
+- An undo carrying a forged parked row with no parked day was a 500, not a 400. (both reviewers, minor) → not tracked: done in this PR (review fix, `validRow`)
 
 ## Plan
 
@@ -114,13 +118,19 @@ Approved 2026-12-07 (owner: "approve", questions 1–3 agreed).
 
 _Filled by /implement-task. One line per round._
 
+- Verify R1 PASS | CI R1 PASS (aa15cd3e: check, e2e full 1–10/10, tests, Vercel; Claude PR review: no issues)
+- Spec R1 APPROVE (notes: forged parked undo a 500; bare rows; today() at midnight) | Schema R1 APPROVE (minors: the same parked pairing; bare rows; double tap logs a rewatch; a watched row with no event; no rewatch-order test)
+- Review fixes (validRow holds parked and parked_on together; rewatch-order test) → Verify R2 PASS | CI R2 PASS (0fad2d5f, every area) | Drift R1 merge as-is (0 behind) | Reviewers not re-run: the fixes touch only the route's undo check and the test file, both answering their own notes
+- Audit R1 PASS (0fad2d5f: 19 of 19 fail to load without the implementation, pass with it; restoration OK)
+- UI: not run (`ui: false`, no UI files)
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2 (both PASS)
+- Review rounds: 1 (spec APPROVE, schema APPROVE; minors fixed)
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0

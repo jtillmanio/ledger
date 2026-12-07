@@ -27,6 +27,7 @@ The watchlist lists every film and show with its year, network or studio, length
 - **The read:** titles with `show_progress`, their status rows and the first director or creator (`src/db/queries.ts`), `deleted_at IS NULL` (hard rule 4).
 - New browser specs carry the `watch` area (TASK-134; `test/e2e-guard.test.ts` fails a spec with none).
 - Decisions: D-177, D-179, MR-D24. Design: B16; `docs/04-design.md` § 11. Interface.
+- *From TASK-186 (8.3, PR #424):* the row's inline status, day and rating write through `POST /api/watch/status` (`{ titleId | seasonId, status?, watchedOn?, rating?, notes? }`, answering `{ change }`; `DELETE { change }` is the Undo, 409 once it has moved on). A rating is 0.5 to 5 in half steps (D-214). *Watched* on something already watched **appends a rewatch** (by design, roadmap 8.3), so a double tap logs two watches: the control should make a rewatch a deliberate choice (a confirm, or a distinct *Watched again*), not a repeat of the same tap. A show's row takes only `dropped` (or `null`), a rating and notes; its progress is `show_progress`'s.
 
 ## Acceptance criteria
 

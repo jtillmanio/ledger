@@ -25,6 +25,7 @@ Opening a film or a show from the list shows its detail as a sheet over the list
 - **What it shows** (frames B20–B22, `design/MR-B2-Watch-screens-1.dc.html`, superseding `titledetail`, *Show detail — seasons*): poster or still; facts (year, network or studio, length, genres, director or creator, top cast); your record with TASK-186's status control (*Dropped* fills grey when chosen, MR-D24; *Park* joins it with 8.8, TASK-200); a show's season list with each season's status; and the rewatch history from `watch_events`. Where to watch (B22) is 8.9's (TASK-205).
 - **No TMDB call** on render (`.claude/rules/ui.md`): a test fails if the client is called while a sheet renders.
 - Decisions: D-34 (a sheet opens another in place), D-177, MR-D24. Design: B20–B22; `docs/04-design.md` § 13. Detail sheets.
+- *From TASK-186 (8.3, PR #424):* the status write (`POST /api/watch/status`, `src/db/watch-writes.ts`) sets a watch's day only when it marks it watched; **re-dating a watch, the first or a rewatch, is this sheet's** (D-214 (2)), on its `watch_events` row. A rewatch leaves `title_status` / `season_status` as the first watch left them, so the status row's `watched_on` is the first watch's while the log holds every one. Open question for the plan: a row already `watched` with no `watch_events` row (a seed or an import) gives its first rewatch `rewatch_of = NULL`, and the history would show one watch: backfill an event for it, or read the status row's day as the first watch.
 
 ## Acceptance criteria
 
