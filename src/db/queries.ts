@@ -8,6 +8,7 @@ import { decisionState, type RailBook } from "@/lib/plan-rail";
 import { DEFAULT_SETTINGS, periodCapacity, type ReadingSettings, type SavedSettings } from "@/lib/settings";
 import { DEFAULT_PLAN_OPENS_WEEKS, quarterAfter, quarterOf, reminderQuarter } from "@/lib/plan-open";
 import { today } from "@/lib/finish-date";
+import { endedQuarter, quarterStart } from "@/lib/quarter-close";
 import { DEFAULT_PARKED_CADENCE, isParkedCadence, reviewDue, type ParkedReviewState } from "@/lib/parked";
 
 /* Raw SQL against the views in etl/views.sql. Drizzle's query builder is used
@@ -1958,6 +1959,59 @@ export async function planReminder(userId: string, day = today()): Promise<strin
       (SELECT plan_opens_weeks FROM reading_settings WHERE user_id = ${userId}) AS weeks,
       ARRAY(SELECT period FROM quarter_planned WHERE period IN (${current}, ${next})) AS planned`;
   return reminderQuarter(day, row.weeks ?? DEFAULT_PLAN_OPENS_WEEKS, new Set(row.planned));
+}
+
+/** A book in the quarter close's review (task 5.35, TASK-213): where it sits and what it is called. */
+export type CloseBook = { id: string; title: string; author: string | null; author_id: string | null; ordinal: number };
+
+/**
+ * The quarter close, for the review TASK-214 draws (task 5.35, TASK-213, D-210), on `day` (the Eastern day, D-67), in one
+ * statement. `quarter` is the one that has just ended (`endedQuarter`) and `into` the one you're in.
+ *
+ * - `decide`: its To read books still planned in the ended quarter, in plan order: each waits for *Next quarter*,
+ *   *On deck*, *Someday* or *Park* (`decideLeftover`).
+ * - `carried`: the books Reading or Listening in the quarter you're in that were started before its first day, in
+ *   plan order: they were in hand when the old quarter ended, which is what `carryEndedQuarter` moves. Derived, with no
+ *   record of the run, so a book started in the new quarter is not one.
+ * - `due`: any book is left to decide. Derived, never stored (hard rule 2); each decision makes it fewer.
+ */
+export type QuarterClose = { quarter: string; into: string; due: boolean; decide: CloseBook[]; carried: CloseBook[] };
+
+export async function quarterClose(userId: string, day = today()): Promise<QuarterClose> {
+  const quarter = endedQuarter(day);
+  const into = quarterOf(day);
+  const rows = await sql<(CloseBook & { kind: "decide" | "carried" })[]>`
+    SELECT CASE WHEN bs.status = 'to_read' THEN 'decide' ELSE 'carried' END AS kind,
+           b.id, b.title, a.name AS author, b.author_id, rp.ordinal
+    FROM reading_plan rp
+    JOIN book_status bs ON bs.user_id = rp.user_id AND bs.book_id = rp.book_id
+    JOIN books b ON b.id = rp.book_id AND b.deleted_at IS NULL
+    LEFT JOIN authors a ON a.id = b.author_id
+    WHERE rp.user_id = ${userId} AND rp.ordinal IS NOT NULL AND (
+      (rp.period = ${quarter} AND bs.status = 'to_read')
+      OR (rp.period = ${into} AND bs.status IN ('reading', 'listening')
+          AND bs.started_on_precision <> 'none' AND bs.started_on < ${quarterStart(into)}::date))
+    ORDER BY kind, rp.ordinal`;
+  const pick = (kind: string): CloseBook[] => rows.filter((r) => r.kind === kind)
+    .map((r) => ({ id: r.id, title: r.title, author: r.author, author_id: r.author_id, ordinal: Number(r.ordinal) }));
+  const decide = pick("decide");
+  return { quarter, into, due: decide.length > 0, decide, carried: pick("carried") };
+}
+
+/**
+ * Whether the quarter that has just ended on `day` still holds a book in hand (Reading or Listening, a planned reread
+ * being read included), which `carryEndedQuarter` would move (task 5.35, TASK-213, D-210). One cheap read, so the books
+ * dashboard asks it on every render and runs the write only when it says yes.
+ */
+export async function endedQuarterInHand(userId: string, day = today()): Promise<boolean> {
+  const [row] = await sql<{ yes: boolean }[]>`
+    SELECT EXISTS (
+      SELECT 1 FROM reading_plan rp
+      JOIN book_status bs ON bs.user_id = rp.user_id AND bs.book_id = rp.book_id
+      JOIN books b ON b.id = rp.book_id AND b.deleted_at IS NULL
+      WHERE rp.user_id = ${userId} AND rp.period = ${endedQuarter(day)} AND rp.ordinal IS NOT NULL
+        AND bs.status IN ('reading', 'listening')) AS yes`;
+  return row.yes;
 }
 
 /** One row of the parked review (task 5.15, TASK-111): a Parked book, with what its row and the picker's header say. */

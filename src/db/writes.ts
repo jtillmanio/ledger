@@ -12,7 +12,8 @@ import type { Precision } from "@/lib/format";
 import type { Kind } from "@/lib/inbox";
 import { bookId, issueSlug, slug } from "@/lib/issue-slug";
 import { evenQuarters } from "@/lib/plan-rail";
-import { closedReason, DEFAULT_PLAN_OPENS_WEEKS, isQuarterOpen, quarterAfter, quarterOpensOn } from "@/lib/plan-open";
+import { closedReason, DEFAULT_PLAN_OPENS_WEEKS, isQuarterOpen, quarterAfter, quarterOf, quarterOpensOn } from "@/lib/plan-open";
+import { endedQuarter } from "@/lib/quarter-close";
 import type { ParkedCadence } from "@/lib/parked";
 import { DEFAULT_SETTINGS, periodCapacity, type SavedSettings, type SettingsPatch } from "@/lib/settings";
 
@@ -2200,6 +2201,97 @@ export async function undoQuarterPlanned(period: Period): Promise<boolean> {
     .returning({ period: quarterPlanned.period })).length > 0;
 }
 
+/* ------------------------------------------------------- closing a quarter */
+
+/** What a carry did (task 5.35, TASK-213, D-210): the quarter it emptied of books in hand, the one it filled, and each book's move. */
+export type QuarterCarry = { quarter: Period; into: Period; moves: PlanMove[] };
+
+/** The ended quarter's books in hand (Reading or Listening, a planned reread being read included), in plan order. */
+const inHandIn = (reader: Tx, userId: string, period: Period) =>
+  reader.select({ bookId: readingPlan.bookId, ordinal: readingPlan.ordinal, reread: readingPlan.reread })
+    .from(readingPlan)
+    .innerJoin(bookStatus, and(eq(bookStatus.userId, readingPlan.userId), eq(bookStatus.bookId, readingPlan.bookId)))
+    .innerJoin(books, eq(books.id, readingPlan.bookId))
+    .where(and(eq(readingPlan.userId, userId), eq(readingPlan.period, period), isNotNull(readingPlan.ordinal),
+      inArray(bookStatus.status, IN_PROGRESS), isNull(books.deletedAt)))
+    .orderBy(readingPlan.ordinal);
+
+/**
+ * *Carry what's in hand* (task 5.35, TASK-213, D-210): when a quarter has ended (`endedQuarter(day)`, the one before the
+ * quarter `day` is in), its books Reading or Listening, and a planned reread being read (task 5.26), move into the quarter
+ * you're in, to its top in their old order, ahead of what was planned there. Read, Stopped and To read books stay. Run
+ * by the books dashboard's first render on or after the quarter's first day, once `endedQuarterInHand` says there is
+ * something to carry (one cheap read on every other day); running it again finds nothing in hand in the ended quarter,
+ * so it changes nothing (derived, never stored). It reads under the plan lock, so two first requests carry once. A book
+ * already in the quarter you're in just leaves the old one and keeps its place there. The quarter you're in is open, so
+ * no `ClosedQuarter`. Answers the carry, whose `moves` `undoPlanMoves` undoes in one (each `prior.ordinal` is the place
+ * the book had when it left, the earlier ones already gone, so undoing last first restores both quarters exactly); null
+ * when nothing was in hand. The undo is for the moment: a book still Reading in the ended quarter carries again on the next run.
+ */
+export async function carryEndedQuarter(userId: string, day = today()): Promise<QuarterCarry | null> {
+  const quarter = endedQuarter(day);
+  const into = quarterOf(day);
+  return inPlan(userId, undefined, async (tx) => {
+    const hand = await inHandIn(tx, userId, quarter);
+    if (hand.length === 0) return null;
+    const ids = hand.map((r) => r.bookId);
+    const already = new Set((await tx.select({ bookId: readingPlan.bookId }).from(readingPlan)
+      .where(and(eq(readingPlan.userId, userId), eq(readingPlan.period, into), inArray(readingPlan.bookId, ids))))
+      .map((r) => r.bookId));
+    const fresh = hand.filter((r) => !already.has(r.bookId));
+    const moves: PlanMove[] = hand.map((r, i) => ({
+      bookId: r.bookId, from: quarter, to: into, placed: !already.has(r.bookId),
+      prior: [{ period: quarter, ordinal: (r.ordinal ?? 0) - i, ...(r.reread && { reread: true }) }],
+      ...(r.reread && { reread: true }),
+    }));
+    await tx.delete(readingPlan).where(and(eq(readingPlan.userId, userId), eq(readingPlan.period, quarter), inArray(readingPlan.bookId, ids)));
+    await closeGap(tx, userId, quarter);
+    if (fresh.length > 0) {
+      // The quarter's own books make room at the top (its UNIQUE is deferred to commit), then the carried take 1…k.
+      await tx.update(readingPlan).set({ ordinal: sql`${readingPlan.ordinal} + ${fresh.length}` })
+        .where(and(eq(readingPlan.userId, userId), eq(readingPlan.period, into), isNotNull(readingPlan.ordinal)));
+      await tx.insert(readingPlan).values(fresh.map((r, i) => ({
+        userId, bookId: r.bookId, period: into, ordinal: i + 1, reread: r.reread,
+      })));
+    }
+    return { quarter, into, moves };
+  });
+}
+
+/** What the review lets you do with a book left in the ended quarter (task 5.35). */
+export const CLOSE_DECISIONS = ["next", "on_deck", "someday", "park"] as const;
+export type CloseDecision = (typeof CLOSE_DECISIONS)[number];
+
+/** A decision's answer, and all its undo needs: a plan move (`undoPlanMove`) or a status change (`undoBookStatus`). */
+export type Decided = { move: PlanMove } | { change: BookStatusChange };
+
+/**
+ * One decision on a book left in the ended quarter (task 5.35, TASK-213, D-210): *Next quarter* joins the end of the quarter
+ * you're in (`planMove`), *On deck* its end (task 5.33), *Someday* takes the plan row away and leaves the status (`planMove`
+ * to Someday), *Park* is 5.15's park (`saveBookStatus`). The book must be To read, live and in the ended quarter's plan:
+ * null, writing nothing, for any other (the route's 404). The undo puts it back at its ordinal in the ended quarter, To read.
+ */
+export async function decideLeftover(userId: string, bookId: string, to: CloseDecision, day = today()): Promise<Decided | null> {
+  const quarter = endedQuarter(day);
+  const [left] = await db.select({ bookId: readingPlan.bookId }).from(readingPlan)
+    .innerJoin(bookStatus, and(eq(bookStatus.userId, readingPlan.userId), eq(bookStatus.bookId, readingPlan.bookId)))
+    .innerJoin(books, eq(books.id, readingPlan.bookId))
+    .where(and(eq(readingPlan.userId, userId), eq(readingPlan.bookId, bookId), eq(readingPlan.period, quarter),
+      eq(bookStatus.status, "to_read"), isNull(books.deletedAt)));
+  if (!left) return null;
+  if (to === "park") {
+    const saved = await saveBookStatus(userId, { bookId, status: "parked" });
+    if (!saved) return null;
+    // The change alone is what the undo takes back; the start and the note are the status control's.
+    const { start, note, ...change } = saved;
+    void start; void note;
+    return { change };
+  }
+  const end = to === "next" ? quarterOf(day) : to;
+  const move = await planMove(userId, bookId, quarter, end);
+  return move ? { move } : null;
+}
+
 /** The quarter after `period`: `2027-Q1` after `2026-Q4`. */
 export const nextQuarter = (period: string): Period => quarterAfter(period);
 
@@ -2345,19 +2437,22 @@ const MAX_PRIOR = 20;
  */
 export function parsePlanMove(raw: unknown, isEnd: (v: unknown) => v is PlanEnd): PlanMove | undefined {
   if (!raw || typeof raw !== "object") return undefined;
-  const { bookId, from, to, placed, prior } = raw as Record<string, unknown>;
+  const { bookId, from, to, placed, prior, reread } = raw as Record<string, unknown>;
   if (typeof bookId !== "string" || bookId.length === 0 || bookId.length > 200) return undefined;
   if (!isEnd(from) || !isEnd(to) || from === to || typeof placed !== "boolean") return undefined;
   if (!Array.isArray(prior) || prior.length > MAX_PRIOR) return undefined;
+  // A planned reread's move (task 5.26) says so, and so does each row it took away; a move answered before 5.26 doesn't, and wasn't.
+  if (reread !== undefined && typeof reread !== "boolean") return undefined;
   const rows: PlanPrior[] = [];
   for (const p of prior) {
     if (!p || typeof p !== "object") return undefined;
-    const { period, ordinal } = p as Record<string, unknown>;
+    const { period, ordinal, reread: again } = p as Record<string, unknown>;
     if (!isEnd(period) || period === "someday") return undefined;
     if (ordinal !== null && !(Number.isInteger(ordinal) && (ordinal as number) >= 1)) return undefined;
-    rows.push({ period, ordinal: ordinal as number | null });
+    if (again !== undefined && typeof again !== "boolean") return undefined;
+    rows.push({ period, ordinal: ordinal as number | null, ...(again === true && { reread: true }) });
   }
-  return { bookId, from, to, placed, prior: rows };
+  return { bookId, from, to, placed, prior: rows, ...(reread === true && { reread: true }) };
 }
 
 /**

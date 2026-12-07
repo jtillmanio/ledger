@@ -29,7 +29,9 @@ const BUDGET: Record<string, { queries: number; waves: number }> = {
   // Task 5.15 (TASK-111) adds the parked review (one row) for the rollup's *Review N parked* line, in the same wave.
   // Task 5.27 (TASK-174) adds the quarter you're in against its days left (one row) for the pace line, in the same wave.
   // 16: task 5.34 (TASK-212) adds `planReminder`, one row, for *Plan Q1 2027 →*.
-  "/books": { queries: 16, waves: 1 },
+  // 17 and 2 waves: task 5.35 (TASK-213) asks `endedQuarterInHand`, one cheap read, before the wave, so the reads
+  // below see a carried plan; the carry itself writes only on the first render of a new quarter.
+  "/books": { queries: 17, waves: 2 },
   // The plan page (task 2.10): the year's capacity, the rail's books, the quarters' rows and your pace, together;
   // task 2.7 adds the year's acceptance row, for the capacity card and the settled hatch; task 5.27 the quarter's
   // pace (one row) for its line, in the same wave.
