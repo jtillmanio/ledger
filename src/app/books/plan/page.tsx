@@ -3,13 +3,16 @@ import AddBooksButton from "@/components/AddBooksButton";
 import PlaceThem from "@/components/PlaceThem";
 import PlanQuarterRows from "@/components/PlanQuarterRows";
 import PlanRail from "@/components/PlanRail";
+import CarriedNotice from "@/components/CarriedNotice";
 import { PlanSheetButton, PlanSheetHost } from "@/components/PlanSheet";
 import YearDecision from "@/components/YearDecision";
-import { planAcceptance, planCapacity, planRail, planReminder, planRows, quarterPace, readingSettings } from "@/db/queries";
+import { carryOnRender, carrySkipped } from "@/db/carry";
+import { planAcceptance, planCapacity, planRail, planReminder, planRows, quarterClose, quarterPace, readingSettings } from "@/db/queries";
 import { requireUserId } from "@/lib/auth";
 import { today } from "@/lib/finish-date";
 import { closedUntil } from "@/lib/plan-open";
 import { decisionState, kWords, planYear, roomAhead } from "@/lib/plan-rail";
+import { folds } from "@/lib/quarter-close";
 
 export const dynamic = "force-dynamic";
 
@@ -34,17 +37,20 @@ export const dynamic = "force-dynamic";
  * the sheet opens on that quarter when it is an open quarter of the year shown. The quarter `planReminder` answers is
  * the one the sheet offers *Done planning* for, with *On deck* first.
  */
-export default async function Plan({ searchParams }: { searchParams: Promise<{ year?: string | string[]; plan?: string | string[] }> }) {
+export default async function Plan({ searchParams }: { searchParams: Promise<{ year?: string | string[]; plan?: string | string[]; carry?: string | string[] }> }) {
   const userId = await requireUserId();
   const day = today();
   const thisYear = Number(day.slice(0, 4));
   const params = await searchParams;
   const year = planYear(params.year, day);
+  // A quarter that has ended carries its books in hand on the first render of this page too (task 5.35, TASK-214), so the
+  // plan shows them where they are; `?carry=off` is the one visit after the carried toast's Undo.
+  const carried = await carryOnRender(userId, day, carrySkipped(params.carry));
 
   // One wave (architecture § Operational posture): none of the reads waits on another. Your pace starts
   // with them, so a year nothing is planned in (its capacity at your settings) costs no second round trip.
   const pace = readingSettings(userId);
-  const [capacity, books, rows, acceptance, settings, quarterNow, due] = await Promise.all([
+  const [capacity, books, rows, acceptance, settings, quarterNow, due, closing] = await Promise.all([
     // The same day as the closed quarters below (task 5.34), so a render at midnight can't read two.
     planCapacity(userId, year, pace, day),
     planRail(userId, year),
@@ -53,6 +59,7 @@ export default async function Plan({ searchParams }: { searchParams: Promise<{ y
     pace,
     quarterPace(userId, day),
     planReminder(userId, day),
+    quarterClose(userId, day),
   ]);
 
   // Each quarter with the day it opens while it is closed (task 5.34, TASK-211): drawn closed, and no book joins it.
@@ -80,8 +87,11 @@ export default async function Plan({ searchParams }: { searchParams: Promise<{ y
 
   return (
     <main className="plan-page">
+      {carried && <CarriedNotice into={carried.into} moves={carried.moves} />}
       <PlanSheetHost key={year} initial={initial}
-        figures={{ year, total, quarters, settled: decision === "settled", due }}>
+        figures={{ year, total, quarters, settled: decision === "settled", due,
+          // The sheet for the quarter the plan is due for starts with *Left from Q4* while the review is one step with it.
+          leftFrom: folds(due, closing) ? closing.quarter : null }}>
       <div className="plan-head">
         <h1 tabIndex={-1}>Plan</h1>
         <div className="plan-head-acts">

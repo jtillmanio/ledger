@@ -1,14 +1,14 @@
 ---
 id: TASK-214
 title: 5.35 Close a quarter (2 of 2) — the review: the dashboard line, the Inbox row, the sheet and the carried toast
-status: Ready
+status: In progress
 depends_on: [TASK-213, TASK-212]
 size: M
 model: sonnet
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 8180759f
 ---
 
 # TASK-214 — 5.35 Close a quarter (2 of 2) — the review: the dashboard line, the Inbox row, the sheet and the carried toast
@@ -78,7 +78,41 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+*Approved at the plan gate (owner, 2026-12-07: "approve plan with recommendations"; every question below took its recommendation).*
+
+**Steps**
+
+1. `src/lib/quarter-close.ts` (pure): `closeLine(close)` (*Close Q4 2026: 3 books left*), `folds(planDue, close)` (the review folds into the plan step when `close.due && planDue === close.into`), `leftFrom(close)` (*2 left from Q4*).
+2. `src/lib/carry.ts` is not needed: `carryOnRender(userId, day, skip)` joins `carryEndedQuarter` in `src/db/writes.ts` (peek, carry, log a failure), answering the carry or null. The books dashboard, the Inbox and the plan page call it (213's follow-up); `?carry=off` skips it for one visit.
+3. `CarriedNotice` (client, `src/components/CarriedNotice.tsx`): pushes one Undo toast, *2 books carried into Q1 2027*, whose Undo is `DELETE /api/plan/close { moves }` and then `router.replace` of the same URL with `?carry=off`, so the refresh doesn't carry them again.
+4. `CloseRows` (client, `src/components/CloseRows.tsx`): one row per book to decide, four real buttons (*Next quarter*, *On deck*, *Someday*, *Park*), each `POST /api/plan/close`, a toast and a row *✓ … · Undo* (a move's `DELETE { move }`, a park's `DELETE /api/progress/book { change }`), a neutral line when a write fails. Used by the sheet and by the plan sheet's group.
+5. `QuarterCloseSheet.tsx` (client): `CloseOpener` (a button that opens the shared `Sheet`; the dashboard line and the Inbox row are its two faces). The sheet fetches `GET /api/plan/close` (skeletons while it loads, a neutral error with *Try again*), lists the carried books read-only, then `CloseRows`; all decided reads *Nothing left to decide*.
+6. `QuarterCloseLine.tsx` (server, the line) and the Inbox row; `PlanReminderLine` takes `left` for the folded line (*Plan Q1 2027 · 2 left from Q4 →*). Order in the rollup slot: Coming out, Close, Plan, Parked review, progress link. Inbox: Close row, Plan row, Parked review; the folded case is the Plan row alone with *started 1 Jan · 2 left from Q4*.
+7. `PlanSheet.tsx`: `figures.leftFrom` (the ended quarter, only when it folds); the sheet on the due quarter opens with a *Left from Q4* group first (`CloseRows` on `GET /api/plan/close`), above *On deck*.
+8. Pages: `books/page.tsx`, `inbox/page.tsx` and `books/plan/page.tsx` read `quarterClose` in their one wave and call `carryOnRender` first; budgets bumped with the reason in `docs/02-architecture.md`.
+9. Mockups: `design/mockups.html` (`bdash` line and carried toast, `capture` row, the review sheet, `plan` *Left from Q4*) at phone, tablet and desktop; `design/mockups-index.md`.
+10. Tests and CSS (`.close-line`, `.cl-verbs`, tokens only).
+
+**Files** (beyond *Files likely touched*): `src/lib/quarter-close.ts`, `src/db/writes.ts` (`carryOnRender`), `src/components/CarriedNotice.tsx`, `CloseRows.tsx`, `PlanReminderLine.tsx`, `src/app/books/plan/page.tsx`, `src/app/globals.css`, `test/query-budget.test.ts`, `docs/02-architecture.md`, `test/e2e/shard-times.json`.
+
+**Test strategy**
+- AC-1/AC-2 (browser): `test/e2e/quarter-close.spec.ts`: the carry's toast and Undo (A, B back in the ended quarter, shelf without them); each verb's Undo puts the book back; axe; no `--danger`.
+- AC-3: the spec (line, row, sheet, both decided, gone) and `test/inbox.test.ts` (the row, the folded case).
+- AC-4: the spec (one line, sheet opens on *Left from Q4*; E *Next quarter* shows *In Q1 · Undo*), and `test/plan-page.test.tsx` (the group first).
+- AC-5: `test/mockups.test.ts`-style check if one exists, else the frames by eye and `design/mockups-index.md`.
+- AC-6: the spec's floor checks (names, 24/44px, focus back, contrast, loading and error states by a failed route).
+- `test/quarter-close-ui.test.ts` (new): the pure helpers.
+
+**Questions, taken at their recommendation**
+- *Carried notice:* a toast with Undo (the carry's `moves` live only in the render that ran it, and the Undo window is 8s as TASK-213 built it), not a line that stays. Its Undo adds `?carry=off` so the refresh doesn't carry again; a fresh visit does (a book still Reading in the ended quarter carries, as 213 says).
+- *Per-book Undo on carried rows:* none. There is no recorded ordinal and the carry would run again; the sheet lists them read-only. The whole carry's Undo is the toast's. (Deviation from the Context's *each with Undo*; no AC asks for it.)
+- *Unstarted planned reread in the ended quarter:* not listed here. Listing it changes `decide` and the due rule, which are TASK-213's and out of scope; it stays reachable from the plan page's Move. → follow-up, roadmap 5.35b.
+- *Day pinning:* a browser can't fix the server's day, so the spec derives the ended quarter and the quarter you're in from today (always defined), sets `plan_opens_weeks` to 0 so the quarter you're in is the one due, and the roadmap's 2027-01-01 numbers stay with TASK-213's vitest. (Deviation from *Verification*'s pinning.)
+
+**Risks**: the Undo window (8s) in the spec; focus when the opener leaves the page after the last decision (falls to the page heading); the budgets of three routes grow by one query each.
+
+**Follow-ups (approved at plan)**
+- A Read book's planned reread left in an ended quarter is never reviewed → `docs/05-roadmap.md` § 5.35b (new item).
 
 ## Review log
 

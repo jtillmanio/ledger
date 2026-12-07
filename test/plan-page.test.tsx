@@ -27,7 +27,9 @@ vi.mock("@/lib/plan-open", async (orig) => {
 });
 
 // What the page hands the planning sheet's host (task 5.34, TASK-212): the quarter `?plan=` opens and the quarter due.
-const host = vi.hoisted(() => ({ initial: undefined as string | null | undefined, due: undefined as string | null | undefined }));
+const host = vi.hoisted(() => ({
+  initial: undefined as string | null | undefined, due: undefined as string | null | undefined, leftFrom: undefined as string | null | undefined,
+}));
 vi.mock("@/components/PlanSheet", async (orig) => {
   const real = await orig<typeof import("../src/components/PlanSheet")>();
   return {
@@ -35,6 +37,7 @@ vi.mock("@/components/PlanSheet", async (orig) => {
     PlanSheetHost: (p: Parameters<typeof real.PlanSheetHost>[0]) => {
       host.initial = p.initial;
       host.due = p.figures.due;
+      host.leftFrom = p.figures.leftFrom;
       return real.PlanSheetHost(p);
     },
   };
@@ -689,5 +692,36 @@ describe("a book that was removed or has no quarter is no row (Hard rule 4)", ()
     await sql`UPDATE books SET deleted_at = now() WHERE id = 'z'`;
     const { doc } = await page();
     expect(doc.querySelector('[data-book="z"]')).toBeNull();
+  });
+});
+
+// TASK-214 (5.35, 2 of 2): the sheet for the quarter the plan is due for starts with *Left from Q4* when the review is one step with it.
+describe("the plan sheet carries the quarter's review when it is one step with the plan (task 5.35, TASK-214, AC-4)", () => {
+  beforeEach(async () => {
+    clock.day = "2027-01-01";
+    await seed([
+      { id: "left", title: "Left Behind", period: "2026-Q4", ordinal: 1, words: 90_000 },
+      { id: "next", title: "Next Up", period: "2027-Q1", ordinal: 1, words: 90_000 },
+    ]);
+    await sql`TRUNCATE quarter_planned`;
+  });
+  afterEach(() => {
+    clock.day = TODAY;
+  });
+
+  it("names 2026-Q4 as what the sheet for 2027-Q1 starts from, while a book is left in it and 2027-Q1 is due", async () => {
+    await page({ year: "2027", plan: "2027-Q1" });
+    expect(host.due).toBe("2027-Q1");
+    expect(host.leftFrom).toBe("2026-Q4");
+  });
+
+  it("names nothing once 2027-Q1 is recorded as planned (the dashboard line is the review's alone then), or when nothing is left", async () => {
+    await sql`INSERT INTO quarter_planned (period) VALUES ('2027-Q1')`;
+    await page({ year: "2027", plan: "2027-Q1" });
+    expect(host.leftFrom).toBeNull();
+    await sql`TRUNCATE quarter_planned`;
+    await sql`DELETE FROM reading_plan WHERE book_id = 'left'`;
+    await page({ year: "2027", plan: "2027-Q1" });
+    expect(host.leftFrom).toBeNull();
   });
 });

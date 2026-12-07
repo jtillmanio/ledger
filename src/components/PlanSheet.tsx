@@ -4,10 +4,11 @@ import { createContext, useCallback, useContext, useEffect, useId, useMemo, useR
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import BookPlace from "@/components/BookPlace";
+import CloseRows from "@/components/CloseRows";
 import { acceptYear, undoAccept } from "@/components/RebalanceSheet";
 import Sheet, { useSheetClose } from "@/components/Sheet";
 import { useUndo } from "@/components/Undo";
-import type { PeriodCapacity, PlanSearchHit, PlanSuggestion, SuggestionReason } from "@/db/queries";
+import type { PeriodCapacity, PlanSearchHit, PlanSuggestion, QuarterClose, SuggestionReason } from "@/db/queries";
 import type { PlanMove } from "@/db/writes";
 import { placeTag, quarterName, subParts } from "@/lib/format";
 import { opensLabel, type Opens } from "@/lib/plan-open";
@@ -74,6 +75,11 @@ export type PlanFigures = {
    * it puts *On deck* first and offers *Done planning*.
    */
   due?: string | null;
+  /**
+   * The quarter that has just ended while its review is due and is one step with the plan for `due` (task 5.35, TASK-214,
+   * `folds`), or null. A sheet opened on `due` then starts with a *Left from Q4* group: the books to decide.
+   */
+  leftFrom?: string | null;
 };
 
 /**
@@ -195,6 +201,48 @@ function PlanningError({ line }: { line: string }) {
   return <p className="neutral-error small" role="alert"><span aria-hidden="true">×</span> {line}</p>;
 }
 
+/**
+ * *Left from Q4* (task 5.35, TASK-214, D-210; mockup `plan`): the books the ended quarter left to decide, first in the sheet
+ * for the quarter the plan is due for, each with the review's four verbs (`CloseRows`). Read from `GET /api/plan/close`
+ * when the sheet opens; skeletons while it loads, a neutral error with *Try again*, and nothing when no book is left.
+ * A decision refreshes the page, so the budget line and the rail redraw with the book that joined the quarter.
+ */
+function LeftFrom({ quarter, onDecided }: { quarter: string; onDecided: () => void }) {
+  const [review, setReview] = useState<QuarterClose | "failed" | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let live = true;
+    fetch("/api/plan/close", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error("close failed"))))
+      .then((body: QuarterClose) => { if (live) setReview(body); })
+      .catch(() => { if (live) setReview("failed"); });
+    return () => { live = false; };
+  }, [attempt]);
+  if (review === "failed") {
+    return (
+      <div className="ps-error">
+        <p className="neutral-error small" role="alert"><span aria-hidden="true">×</span> Couldn’t load what’s left from {quarterName(quarter)}.</p>
+        <button type="button" className="btn sec sm" onClick={() => { setReview(null); setAttempt((n) => n + 1); }}>Try again</button>
+      </div>
+    );
+  }
+  if (review === null) {
+    return (
+      <div className="ps-loading">
+        <span className="sr-only" role="status">Loading what’s left from {quarterName(quarter)}</span>
+        {[0, 1].map((n) => <span key={n} className="sk ps-sk" aria-hidden="true" />)}
+      </div>
+    );
+  }
+  if (review.decide.length === 0) return null;
+  return (
+    <section className="ps-group cl-left" data-reason="left_from" aria-labelledby="ps-left-from">
+      <h3 id="ps-left-from" className="ps-k">Left from {quarter.slice(5)}</h3>
+      <CloseRows books={review.decide} into={review.into} quarter={review.quarter} onDecided={onDecided} />
+    </section>
+  );
+}
+
 /** A placement as it stands on its row: where it went, and its undo. */
 type Placed = { to: string; undo: () => Promise<void> };
 
@@ -241,6 +289,9 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
   const [planning, setPlanning] = useState<string | null>(null);
   const [finishing, setFinishing] = useState(false);
+  // The review's group is what the sheet opened with: deciding the last book turns the review off, and the refresh that
+  // follows must not take the group, and its Undo, away.
+  const [leftFrom] = useState(figures.leftFrom ?? null);
 
   useEffect(() => {
     let live = true;
@@ -396,6 +447,7 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
         </div>
       )}
       <Budget target={target} figures={figures} />
+      {leftFrom && target === figures.due && <LeftFrom quarter={leftFrom} onDecided={() => router.refresh()} />}
       {matching && (
         <section className="ps-matches" aria-labelledby={`${searchId}m`}>
           <h3 id={`${searchId}m`} className="ps-k">Matches</h3>
