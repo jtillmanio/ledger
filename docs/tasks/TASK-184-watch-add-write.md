@@ -1,14 +1,14 @@
 ---
 id: TASK-184
 title: 8.2 Search and add (1 of 2) — the search and add routes, Watched through, and the inbox note
-status: Ready
+status: In progress
 depends_on: [TASK-183]
 size: M
 model: opus
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: c1aa80e1
 ---
 
 # TASK-184 — 8.2 Search and add (1 of 2) — the search and add routes, Watched through, and the inbox note
@@ -62,9 +62,47 @@ kind Watch whose text is the query, and no `titles` row.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- Data model § 2.15's inbox paragraph ("A Watch note … links nothing yet") gains `title_id` (approved at plan)
+- The comments saying a Watch note links nothing (`src/db/schema.ts` inbox, `src/lib/inbox.ts` `resolveHref`) are corrected (approved at plan)
+- A decision D-216 recording plan decisions 1–4 (approved at plan)
+- TASK-185 § Context: the search and add routes' shapes (poster as a TMDB path plus `imageBase`; TASK-185 picks the size) (approved at plan)
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved 2026-12-07 ("approve"): kept whole (about 12 files with tests and the generated meta; the task is already 1 of 2, no UI), all four recommendations taken.
+
+**Decisions**
+1. `inbox.title_id text` FK `titles(id)` ON DELETE SET NULL; `inbox_one_link_check` becomes `num_nonnulls(book_id, run_id, title_id) <= 1` and `inbox_linked_resolved_check` covers `title_id`. A column added, nothing dropped or retyped: no down file.
+2. A season (or a film) marked watched at the add gets a `watch_events` row, `watched_on` NULL, as 8.3's watched mark with `watchedOn: null` does, so a later rewatch chains to it.
+3. A re-add fills only what is empty: it writes a status row only where the film or season has none, never overwriting (status changes are 8.3's).
+4. A watched mark at the add has an unknown day (NULL); re-dating is 8.4's sheet.
+
+**Steps**
+1. Migration 0044 (`npm run db:generate`): `inbox.title_id` and the two CHECKs. `NoteLink` gains `{ titleId }`; `resolveNote` and `reopenNote` set and match it (`src/db/writes.ts`).
+2. `src/db/watch-catalog.ts`: `writeTitle(tx, t)` runs inside a caller's transaction; `saveTitle` wraps it.
+3. `src/db/watch-writes.ts`: `addTitle` makes one `readTitle` call, then one transaction: `writeTitle`, restore a soft-deleted title (clear `deleted_at`), the status (film `to_watch | watching | watched`, default `to_watch`; a show's `watchedThrough` n writes `season_status = watched` and an event for each season 1…n that has no row; n past the last numbered season is a 400, nothing written), and `resolveNote(..., { titleId })`. `undoAddTitle` deletes the events and rows the add wrote, soft-deletes the title when the add created or restored it, and reopens the note; it refuses (409), changing nothing, when a row is no longer as the add left it, another event has been logged on an item since, or a created title has gained a status row or event the add didn't write.
+4. `POST/DELETE /api/watch/titles`: `{ kind, tmdbId, status?, watchedThrough?, note? }`. 400 malformed, 404 `not_found`, 429 `{ status: "rate_limited", retryIn }` with `Retry-After`, 502 `failed`, 503 `unconfigured`.
+5. `src/lib/tmdb.ts`: `/genre/movie/list` and `/genre/tv/list` read once per server instance and kept in memory (as `imageBase`, D-215 (2)); search rows carry genre names, `[]` while the lists can't be read (a failure isn't kept).
+6. `POST /api/watch/search`: `{ q }` → `{ query, status: "ok", imageBase, results: [{ id, tmdbId, kind, name, year, posterPath, genres, tracked: { titleId, status } | null }] }`. Tracked = a live `titles` row: a film's `title_status.status`, a show's `show_progress.state` (`trackedTitles` in `src/db/queries.ts`). Same error statuses as the add; the answer never carries the key.
+
+**Files**
+- `drizzle/0044_*.sql`, `drizzle/meta/*` (generated) and `src/db/schema.ts`: the inbox's title link
+- `src/db/writes.ts`: `NoteLink`, `resolveNote`, `reopenNote`
+- `src/db/watch-catalog.ts`: `writeTitle(tx, …)`
+- `src/db/watch-writes.ts`: `addTitle`, `undoAddTitle` (the task file named `writes.ts`; 8.3 put the watch writes here)
+- `src/db/queries.ts`: `trackedTitles` (not in Files likely touched)
+- `src/lib/tmdb.ts`: genre names for search rows (not in Files likely touched)
+- `src/app/api/watch/titles/route.ts`, `src/app/api/watch/search/route.ts` (new)
+- `test/watch-add.test.ts` (new), `test/inbox.test.ts`, `test/tmdb.test.ts`
+
+**Test strategy** (TMDB's `fetch` stubbed and counted)
+- AC-1: `test/watch-add.test.ts` — a 2-season show makes 1 `titles` and 2 `seasons` rows from one call; a re-add updates, not duplicates. The *Save to inbox* half is TASK-185's browser test.
+- AC-2: the same file — *Watched through S2* on a 3-season show; a film added `to_watch`.
+- AC-3: the same file — the note resolved and linked in the add, reopened by the undo; a resolved note left alone. `test/inbox.test.ts`: the CHECKs with `title_id`.
+- AC-4: the same file — a tracked result's status and id; TMDB failing → error status, no row; 429 with `retryIn`; the key's name and value in no answer body or header.
+- Also: the restore of a soft-deleted title, the undo's refusals; `test/tmdb.test.ts`: the genre lists read once, a failure not kept.
+
+**Risks**: production lags main until Release; no view reads `inbox`, so adding the column is safe there.
 
 ## Review log
 

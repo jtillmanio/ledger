@@ -13,47 +13,54 @@
 import { eq, inArray, sql } from "drizzle-orm";
 import type { TmdbTitle } from "@/lib/tmdb";
 import { db, people, seasons, titleCredits, titles } from "./index";
+import type { Tx } from "./writes";
 
-/** Write one parsed title and everything it credits; returns the title's id. */
-export async function saveTitle({ title, seasons: seasonRows, credits }: TmdbTitle): Promise<string> {
-  return db.transaction(async (tx) => {
-    const fields = {
-      name: title.name, overview: title.overview ?? null, releaseYear: title.releaseYear ?? null,
-      runtime: title.runtime ?? null, tmdbStatus: title.tmdbStatus ?? null, genres: title.genres ?? null,
-      networks: title.networks ?? null, studios: title.studios ?? null, posterPath: title.posterPath ?? null,
-      backdropPath: title.backdropPath ?? null, imdbId: title.imdbId ?? null,
-      tmdbCollectionId: title.tmdbCollectionId ?? null,
-    };
-    const [{ id }] = await tx.insert(titles)
-      .values({ id: title.id, tmdbId: title.tmdbId, kind: title.kind, ...fields, fetchedAt: sql`now()` })
-      .onConflictDoUpdate({ target: [titles.tmdbId, titles.kind], set: { ...fields, fetchedAt: sql`now()` } })
-      .returning({ id: titles.id });
+/** Write one parsed title and everything it credits, in its own transaction; returns the title's id. */
+export async function saveTitle(t: TmdbTitle): Promise<string> {
+  return db.transaction((tx) => writeTitle(tx, t));
+}
 
-    if (seasonRows.length) {
-      await tx.insert(seasons)
-        .values(seasonRows.map((s) => ({ ...s, id: `${id}-s${s.seasonNumber}`, titleId: id })))
-        .onConflictDoUpdate({
-          target: [seasons.titleId, seasons.seasonNumber],
-          set: {
-            name: sql`excluded.name`, episodeCount: sql`excluded.episode_count`, airYear: sql`excluded.air_year`,
-            overview: sql`excluded.overview`, posterPath: sql`excluded.poster_path`,
-          },
-        });
-    }
+/**
+ * `saveTitle` inside a transaction the caller holds, so an add (8.2, TASK-184) writes the catalog,
+ * the status chosen and the note it came from as one.
+ */
+export async function writeTitle(tx: Tx, { title, seasons: seasonRows, credits }: TmdbTitle): Promise<string> {
+  const fields = {
+    name: title.name, overview: title.overview ?? null, releaseYear: title.releaseYear ?? null,
+    runtime: title.runtime ?? null, tmdbStatus: title.tmdbStatus ?? null, genres: title.genres ?? null,
+    networks: title.networks ?? null, studios: title.studios ?? null, posterPath: title.posterPath ?? null,
+    backdropPath: title.backdropPath ?? null, imdbId: title.imdbId ?? null,
+    tmdbCollectionId: title.tmdbCollectionId ?? null,
+  };
+  const [{ id }] = await tx.insert(titles)
+    .values({ id: title.id, tmdbId: title.tmdbId, kind: title.kind, ...fields, fetchedAt: sql`now()` })
+    .onConflictDoUpdate({ target: [titles.tmdbId, titles.kind], set: { ...fields, fetchedAt: sql`now()` } })
+    .returning({ id: titles.id });
 
-    await tx.delete(titleCredits).where(eq(titleCredits.titleId, id));
-    if (credits.length) {
-      // In tmdb_id order, so two writes sharing people lock their rows in one order and never deadlock.
-      const persons = [...new Map(credits.map((c) => [c.tmdbId, c.name])).entries()].sort(([x], [y]) => x - y);
-      await tx.insert(people)
-        .values(persons.map(([tmdbId, name]) => ({ id: `person-${tmdbId}`, tmdbId, name })))
-        .onConflictDoUpdate({ target: people.tmdbId, set: { name: sql`excluded.name` } });
-      const ids = new Map((await tx.select({ id: people.id, tmdbId: people.tmdbId }).from(people)
-        .where(inArray(people.tmdbId, persons.map(([tmdbId]) => tmdbId)))).map((p) => [p.tmdbId, p.id]));
-      await tx.insert(titleCredits).values(credits.map((c) => ({
-        titleId: id, personId: ids.get(c.tmdbId)!, role: c.role, ordinal: c.ordinal,
-      })));
-    }
-    return id;
-  });
+  if (seasonRows.length) {
+    await tx.insert(seasons)
+      .values(seasonRows.map((s) => ({ ...s, id: `${id}-s${s.seasonNumber}`, titleId: id })))
+      .onConflictDoUpdate({
+        target: [seasons.titleId, seasons.seasonNumber],
+        set: {
+          name: sql`excluded.name`, episodeCount: sql`excluded.episode_count`, airYear: sql`excluded.air_year`,
+          overview: sql`excluded.overview`, posterPath: sql`excluded.poster_path`,
+        },
+      });
+  }
+
+  await tx.delete(titleCredits).where(eq(titleCredits.titleId, id));
+  if (credits.length) {
+    // In tmdb_id order, so two writes sharing people lock their rows in one order and never deadlock.
+    const persons = [...new Map(credits.map((c) => [c.tmdbId, c.name])).entries()].sort(([x], [y]) => x - y);
+    await tx.insert(people)
+      .values(persons.map(([tmdbId, name]) => ({ id: `person-${tmdbId}`, tmdbId, name })))
+      .onConflictDoUpdate({ target: people.tmdbId, set: { name: sql`excluded.name` } });
+    const ids = new Map((await tx.select({ id: people.id, tmdbId: people.tmdbId }).from(people)
+      .where(inArray(people.tmdbId, persons.map(([tmdbId]) => tmdbId)))).map((p) => [p.tmdbId, p.id]));
+    await tx.insert(titleCredits).values(credits.map((c) => ({
+      titleId: id, personId: ids.get(c.tmdbId)!, role: c.role, ordinal: c.ordinal,
+    })));
+  }
+  return id;
 }

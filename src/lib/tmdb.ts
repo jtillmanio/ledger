@@ -40,8 +40,20 @@ type Failure =
   | { status: "rate_limited"; retryIn: number }
   /** `unconfigured`: no `TMDB_API_KEY`, nothing was asked. `not_found`: TMDB has no such title. */
   | { status: "error"; reason: "unconfigured" | "failed" | "not_found" };
-export type SearchAnswer = { status: "ok"; titles: TitleRow[] } | Failure;
+/** A search hit: its row, and the genre ids `/search/multi` gives in place of names (`genreNames` reads them). */
+export type SearchRow = TitleRow & { genreIds: number[] };
+export type SearchAnswer = { status: "ok"; titles: SearchRow[] } | Failure;
 export type TitleAnswer = { status: "ok"; title: TmdbTitle } | Failure;
+export type TmdbFailure = Failure;
+
+/**
+ * The HTTP status a route answers a TMDB failure with (task 8.2): 429 rate-limited (with `Retry-After`),
+ * 404 no such title, 503 no key set, 502 TMDB failed. The body is the failure itself, which carries no key.
+ */
+export function failureStatus(f: Failure): number {
+  if (f.status === "rate_limited") return 429;
+  return f.reason === "not_found" ? 404 : f.reason === "unconfigured" ? 503 : 502;
+}
 
 type Named = { id?: unknown; name?: unknown };
 type Person = Named & { order?: unknown; job?: unknown };
@@ -50,7 +62,7 @@ type Raw = {
   release_date?: unknown; first_air_date?: unknown; poster_path?: unknown; backdrop_path?: unknown;
   runtime?: unknown; episode_run_time?: unknown; last_episode_to_air?: { runtime?: unknown } | null;
   status?: unknown; genres?: unknown; networks?: unknown; production_companies?: unknown;
-  imdb_id?: unknown; belongs_to_collection?: { id?: unknown } | null;
+  imdb_id?: unknown; belongs_to_collection?: { id?: unknown } | null; genre_ids?: unknown;
   seasons?: unknown; created_by?: unknown; credits?: { cast?: unknown; crew?: unknown } | null;
 };
 
@@ -77,14 +89,15 @@ function baseRow(kind: TitleKind, r: Raw): TitleRow | null {
 }
 
 /** The films and shows a `/search/multi` answer lists, in TMDB's order; people and repeats dropped. */
-export function toSearchRows(body: unknown): TitleRow[] {
+export function toSearchRows(body: unknown): SearchRow[] {
   const seen = new Set<string>();
   return list<Raw>((body as { results?: unknown } | null)?.results).flatMap((r) => {
     const kind = r.media_type === "movie" || r.media_type === "tv" ? r.media_type : null;
     const row = kind && baseRow(kind, r);
     if (!row || seen.has(row.id)) return [];
     seen.add(row.id);
-    return [row];
+    const genreIds = Array.isArray(r.genre_ids) ? [...new Set(r.genre_ids.flatMap((g) => whole(g) ?? []))] : [];
+    return [{ ...row, genreIds }];
   });
 }
 
@@ -221,4 +234,28 @@ export async function imageBase(): Promise<string> {
   const base = a.status === "ok" ? str((a.body as { images?: { secure_base_url?: unknown } } | null)?.images?.secure_base_url) : null;
   if (base?.startsWith("https://")) imageBaseUrl = base.endsWith("/") ? base : `${base}/`;
   return imageBaseUrl ?? DEFAULT_IMAGE_BASE;
+}
+
+let genreMap: Map<number, string> | null = null;
+
+/**
+ * TMDB's genre names by id, films' and shows' together (`/genre/movie/list`, `/genre/tv/list`), for a
+ * search hit's `genreIds` (task 8.2, TASK-184). Read once per server instance and kept, as `imageBase`
+ * is (D-215 (2)); while either list can't be read, the names that did answer stand in and nothing is
+ * kept, so the next search asks again. Never a failure: a hit whose genre has no name shows none.
+ */
+export async function genreNames(): Promise<Map<number, string>> {
+  if (genreMap) return genreMap;
+  const lists = await Promise.all(["genre/movie/list", "genre/tv/list"].map((path) => get(path, { language: "en-US" })));
+  const map = new Map<number, string>();
+  for (const a of lists) {
+    if (a.status !== "ok") continue;
+    for (const g of list<Named>((a.body as { genres?: unknown } | null)?.genres)) {
+      const id = whole(g.id);
+      const name = str(g.name);
+      if (id && name && !map.has(id)) map.set(id, name);
+    }
+  }
+  if (lists.every((a) => a.status === "ok")) genreMap = map;
+  return map;
 }

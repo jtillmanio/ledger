@@ -3394,3 +3394,21 @@ export async function progressRows(userId: string): Promise<ProgressRows> {
   for (const { section, ...row } of rows) out[section === "on_hold" ? "onHold" : section].push(row);
   return out;
 }
+
+/**
+ * Which of these titles you track, and where each stands (task 8.2, TASK-184): a live `titles` row is
+ * tracked, so Search shows *Open*, not *Add*. A film's status is its `title_status` row's (NULL while it
+ * has none); a show's is its `show_progress` state, derived from its seasons (2.20). A removed title
+ * (hard rule 4) is not tracked and is left out.
+ */
+export async function trackedTitles(ids: string[]): Promise<Map<string, string | null>> {
+  if (ids.length === 0) return new Map();
+  const rows = await sql<{ id: string; status: string | null }[]>`
+    SELECT t.id, CASE WHEN t.kind = 'movie' THEN ts.status ELSE sp.state END AS status
+    FROM titles t
+    LEFT JOIN title_status ts  ON ts.title_id = t.id
+    LEFT JOIN show_progress sp ON sp.title_id = t.id
+    WHERE t.deleted_at IS NULL AND t.id = ANY(${ids}::text[])
+  `;
+  return new Map(rows.map((r) => [r.id, r.status]));
+}
