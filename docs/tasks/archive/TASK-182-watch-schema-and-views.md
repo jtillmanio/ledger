@@ -1,7 +1,7 @@
 ---
 id: TASK-182
 title: 8.1 Schema and TMDB client (1 of 2) — the watch tables, the progress views and the export
-status: Review
+status: Done
 depends_on: []
 size: M
 model: opus
@@ -132,7 +132,7 @@ Approved by the owner 2026-12-07 ("approve plan with recommendations"): the plan
 
 ## Review log
 
-Verify R1 FAIL(2: schema-additions R3-04 pin, eslint-ignores timeout under load) → R2 PASS | Spec R1 APPROVE | Schema R1 APPROVE (3 MINOR, follow-ups) | Audit R1 PASS | UI not run (ui: false, no UI files) | Close-out check R1 CHANGES (decisions "next new decision" line; TASK-193 note heading) → fixed, re-checked by grep | CI R1 PASS (b33c2c2) | Drift R1 update first (behind 1; main changed globals.css, src/db/carry.ts) → rebased | Verify R3 PASS
+Verify R1 FAIL(2: schema-additions R3-04 pin, eslint-ignores timeout under load) → R2 PASS | Spec R1 APPROVE | Schema R1 APPROVE (3 MINOR, follow-ups) | Audit R1 PASS | UI not run (ui: false, no UI files) | Close-out check R1 CHANGES (decisions "next new decision" line; TASK-193 note heading) → fixed, re-checked by grep | CI R1 PASS (b33c2c2) | Drift R1 update first (behind 1; main changed globals.css, src/db/carry.ts) → rebased | Verify R3 PASS | CI R2 PASS (6d28154) | Drift R2 merge as-is | Accepted by the owner (session instruction: accept once the PR is green)
 
 ## Blocked
 
