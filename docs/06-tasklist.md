@@ -554,9 +554,9 @@ with the task that first reads it.
 |  | 5.35b | A planned reread left in a quarter that ended is reviewed too | S | _From TASK-214 (PR #420); not a cutover gate; Check proposed_ | 5.35 |
 |  | 5.36 → TASK-215, TASK-216 | Finishing a book puts the next one On deck | M | _Owner intake, 2026-12-07 (D-218); not a cutover gate; Check proposed_ | 2.2h, 2.2d, 5.33 |
 |  | 5.37 → TASK-217, TASK-218 | The series you were partway through: one review, to On deck | M | _Owner intake, 2026-12-07 (D-218); not a cutover gate; Check proposed_ | 5.36, 5.33, 1.15 |
-|  | 5.38 | Suggestions from authors you've read | S | _Owner intake, 2026-12-07 (D-218); not a cutover gate; Check proposed_ | 2.10b, 2.10c, 3.4b |
-|  | 5.39 | A reread can go On deck | S | _Owner intake, 2026-12-07 (D-218); not a cutover gate; Check proposed_ | 5.26, 5.33 |
-|  | 5.40 | The Library search finds a series and a universe | S | _Owner intake, 2026-12-07 (D-218); not a cutover gate; Check proposed_ | 5.24, 5.23 |
+|  | 5.38 → TASK-219 | Suggestions from authors you've read | S | _Owner intake, 2026-12-07 (D-218); not a cutover gate; Check proposed_ | 2.10b, 2.10c, 3.4b |
+|  | 5.39 → TASK-220, TASK-221 | A reread can go On deck | S | _Owner intake, 2026-12-07 (D-218); not a cutover gate; Check proposed_ | 5.26, 5.33 |
+|  | 5.40 → TASK-222 | The Library search finds a series and a universe | S | _Owner intake, 2026-12-07 (D-218); not a cutover gate; Check proposed_ | 5.24, 5.23 |
 | ✅ | 1.17c → TASK-151, TASK-152 | Log a past read of a book already read | S | _Owner intake, 2026-11-24; Phase 1's, listed here with the book surfaces; not a cutover gate; Check proposed_ | 1.17b |
 | ✅ | 1.9b → TASK-167 | Where you are in a book: words left on In flight | M | _Owner, 2026-11-30, at 1.31's walk (from TASK-115); Phase 1's, listed here with the book surfaces; not a cutover gate; Check proposed_ | 1.9 |
 
