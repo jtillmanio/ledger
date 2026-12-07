@@ -30,6 +30,7 @@ The server can search TMDB and read a film or a show in full, turning each answe
 - Fixtures are recorded TMDB answers in `test/fixtures/` (a film, a show with two seasons and a creator, a `/search/multi` mixing both), as `test/fixtures/metron-thor-337-340.json` is.
 - New browser specs carry the `watch` area (TASK-134; `test/e2e-guard.test.ts` fails a spec with none).
 - Decisions: D-28, D-74; data model 2.12, 2.15, 2.20. Design: B20, B25–B27.
+- *From TASK-182 (8.1, PR #421):* 8.1 added no `tmdb_cache` (D-213 (4)): add one in this task's migration if the plan wants one, in `metron_cache`'s shape, in `NOT_EXPORTED`. Image columns are TMDB paths, `titles.poster_path`, `titles.backdrop_path`, `seasons.poster_path`, `franchises.poster_path`, the base URL from `/configuration`. Season 0 (Specials) may be stored; `show_progress` counts seasons 1 and up. A cast credit needs `ordinal` 1–10 (`title_credits_ordinal_check`).
 
 ## Acceptance criteria
 

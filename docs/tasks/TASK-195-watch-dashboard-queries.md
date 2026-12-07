@@ -28,6 +28,7 @@ The data behind the watch dashboard is worked out: what you're watching now, wha
 - **2026 so far:** three this-year counts, films, seasons and shows finished, from `watch_events` (whether a rewatch counts is the plan's).
 - **Fixture:** a seeded franchise of 14 titles with 7 watched for TASK-197's rail (the Check's *7 of 14*, its *Star Wars*), built in the test seed as a fixture, not copied from the mockup.
 - Decisions: D-40, D-179, FP-D12, MR-Q7. Design: `docs/04-design.md` § 11. Interface, § 12. The dashboards.
+- *From TASK-182 (8.1, PR #421):* *Paused*'s last touch is derived, never stored (D-213 (3)): the latest of `watch_events.watched_on`, `season_status.watched_on` and `season_status.started_on` over the show's seasons. Up next's *oldest added first* reads `titles.added_at` (D-213 (2)).
 
 ## Acceptance criteria
 

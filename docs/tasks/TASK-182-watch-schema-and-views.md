@@ -1,7 +1,7 @@
 ---
 id: TASK-182
 title: 8.1 Schema and TMDB client (1 of 2) — the watch tables, the progress views and the export
-status: In progress
+status: Review
 depends_on: []
 size: M
 model: opus
@@ -32,7 +32,7 @@ The database can hold films, shows, seasons, franchises, credits and what you've
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves the schema and view clauses: a show with a `dropped` row reports `dropped` even with seasons watched, a `watching` `title_status` row for a show is rejected, `show_progress` counts the show's seasons and sums their episodes, a returning show with every season watched is `caught_up` and an ended one `watched`, and a show's row with a rating and a NULL status is accepted. TASK-183 proves the TMDB clauses and ticks 8.1):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves the schema and view clauses: a show with a `dropped` row reports `dropped` even with seasons watched, a `watching` `title_status` row for a show is rejected, `show_progress` counts the show's seasons and sums their episodes, a returning show with every season watched is `caught_up` and an ended one `watched`, and a show's row with a rating and a NULL status is accepted. TASK-183 proves the TMDB clauses and ticks 8.1):
 test that a `/search/multi` response parses into `titles` rows for
 both a film and a show; that `/tv/{id}` populates the full `seasons` array in
 one call; and that no code path returns the API key to a client component. A
@@ -43,10 +43,10 @@ its creator and cast. `show_progress` counts the show's seasons and sums their
 episodes. A returning show with every season watched is `caught_up`, and an
 ended one is `watched`. A show's `title_status` row with a rating and a NULL
 status is accepted.
-- [ ] AC-2: Given a film's `title_status` row with a NULL `status`, the insert is refused by a CHECK; with `to_watch`, `watching`, `watched` or `dropped` it is accepted; a show's row with any status but NULL or `dropped` is refused (`npm test`).
-- [ ] AC-3: No new table or column carries a `user_id`, and every new table except a cache is listed in `src/db/export-tables.ts` (`test/export-tables.test.ts` passes).
-- [ ] AC-4: Given a franchise with a NULL `hue`, its colour resolves to the same one of `--t1`…`--t8` on every call for the same id; a set `hue` wins (a unit test on the helper).
-- [ ] AC-5: `npm run test:db:reset` applies the migration and `etl/views.sql` to an empty test database, `test/migrations-check.test.ts` passes, and `docs/DIAGRAMS.md` § 8b draws `people`, `title_credits`, `networks`, `studios` and `tmdb_status`, and no `season_count` or credit arrays.
+- [x] AC-2: Given a film's `title_status` row with a NULL `status`, the insert is refused by a CHECK; with `to_watch`, `watching`, `watched` or `dropped` it is accepted; a show's row with any status but NULL or `dropped` is refused (`npm test`).
+- [x] AC-3: No new table or column carries a `user_id`, and every new table except a cache is listed in `src/db/export-tables.ts` (`test/export-tables.test.ts` passes).
+- [x] AC-4: Given a franchise with a NULL `hue`, its colour resolves to the same one of `--t1`…`--t8` on every call for the same id; a set `hue` wins (a unit test on the helper).
+- [x] AC-5: `npm run test:db:reset` applies the migration and `etl/views.sql` to an empty test database, `test/migrations-check.test.ts` passes, and `docs/DIAGRAMS.md` § 8b draws `people`, `title_credits`, `networks`, `studios` and `tmdb_status`, and no `season_count` or credit arrays.
 
 ## Out of scope
 
@@ -74,12 +74,14 @@ status is accepted.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- The plan-gate answers (parked as a status value, `titles.added_at`, *Paused* derived with `season_status.started_on`, no cache table, Eastern-day `date` columns, the composite foreign key) as a decision (approved at plan)
-- TASK-183: no `tmdb_cache` from 8.1; images are `*_path` columns; season 0 is stored but not counted (approved at plan)
-- TASK-186: `season_status.started_on` is written on entering `watching`; `watched_on` and `started_on` are the Eastern day (approved at plan)
-- TASK-200: parked is `title_status.status = 'parked'` with `parked_on` (approved at plan)
-- 8.7's *Paused*: derived from `watch_events.watched_on`, `season_status.watched_on` and `season_status.started_on` (approved at plan)
-- Schema review R1 (MINOR): no index on the reverse foreign keys (`franchise_titles.title_id`, `shelf_titles.title_id`, `watch_events.title_id` / `season_id` / `rewatch_of`, `franchises.parent_id`); small single-user tables, worth adding when the title and franchise pages query them
+- The plan-gate answers (parked as a status value, `titles.added_at`, *Paused* derived with `season_status.started_on`, no cache table, Eastern-day `date` columns, the composite foreign key) as a decision (approved at plan) → docs/review/decisions.md § D-213
+- TASK-183: no `tmdb_cache` from 8.1; images are `*_path` columns; season 0 is stored but not counted (approved at plan) → docs/tasks/TASK-183-tmdb-client-and-attribution.md § Context
+- TASK-186: `season_status.started_on` is written on entering `watching`; `watched_on` and `started_on` are the Eastern day (approved at plan) → docs/tasks/TASK-186-watch-status-writes.md § Context
+- TASK-200: parked is `title_status.status = 'parked'` with `parked_on` (approved at plan) → docs/tasks/TASK-200-watch-parked.md § Context
+- 8.7's *Paused*: derived from `watch_events.watched_on`, `season_status.watched_on` and `season_status.started_on`; Up next reads `titles.added_at` (approved at plan) → docs/tasks/TASK-195-watch-dashboard-queries.md § Context
+- Schema review R1 (MINOR): no index on the reverse foreign keys (`franchise_titles.title_id`, `shelf_titles.title_id`, `watch_events.title_id` / `season_id` / `rewatch_of`, `franchises.parent_id`); small single-user tables, added when a read uses them → docs/tasks/TASK-193-franchise-data.md § Context
+- Schema review R1 (MINOR): cast, shelf and franchise ordinals carry no UNIQUE, as `shelf_books`; watch dates have no precision column → not tracked: accepted as planned (D-213 (5)); the write helpers keep the order
+- AC-2 predates the plan gate: it names a show's statuses as NULL or `dropped`; the approved answer adds `parked` (D-213 (1)), which the CHECK accepts and `test/watch-schema.test.ts` covers → not tracked: the owner's plan-gate answer, reported in PR #421
 
 ## Plan
 
@@ -130,7 +132,7 @@ Approved by the owner 2026-12-07 ("approve plan with recommendations"): the plan
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 FAIL(2: schema-additions R3-04 pin, eslint-ignores timeout under load) → R2 PASS | Spec R1 APPROVE | Schema R1 APPROVE (3 MINOR, follow-ups) | Audit R1 PASS | UI not run (ui: false, no UI files) | Close-out check R1 CHANGES (decisions "next new decision" line; TASK-193 note heading) → fixed, re-checked by grep | CI R1 PASS (b33c2c2) | Drift R1 update first (behind 1; main changed globals.css, src/db/carry.ts) → rebased | Verify R3 PASS
 
 ## Blocked
 
@@ -138,7 +140,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 1 (test/schema-additions.test.ts, after Verify R1)

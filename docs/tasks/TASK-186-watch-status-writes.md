@@ -25,6 +25,7 @@ You can set a film's or a season's status, date and rating, and a show's rating,
 - **The log** (product § Watch, *rewatch history*): every *watched* mark of a film or a season appends a `watch_events` row; marking something already watched as watched again appends a rewatch whose `rewatch_of` points at the previous event and leaves the status row as it is (as `read_events` is for books, 2.17). Undo removes the event it appended. 8.4's sheets show the history (TASK-191).
 - **Dates:** `watched_on` is written as TASK-182's plan settled (proposed: the Eastern day, as books'); confirm at plan time, since it is a date rule.
 - Decisions: D-91; data model 2.5b, 2.5c, 2.17, 2.20. Rules: `.claude/rules/schema.md`. Hard rules 2 and 3.
+- *From TASK-182 (8.1, PR #421):* `season_status.started_on` exists for 8.7's *Paused* (D-213 (3)): write it, the Eastern day, when a season enters `watching`. `watched_on` and `started_on` are `date` columns holding the Eastern day (D-67), NULL when unknown, with no precision column (D-213 (5)). `title_status` carries `kind` (the title's, by a composite foreign key): write it with the row. A show's row takes only NULL, `dropped` or `parked`.
 
 ## Acceptance criteria
 

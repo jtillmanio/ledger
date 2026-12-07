@@ -25,6 +25,7 @@ You can park a film or a show to put it away on purpose; it leaves every watch t
 - **Where it shows:** *Park* on the status control of a title's sheet (TASK-191) and row (TASK-187), grey when chosen (MR-D24), with an Undo. A parked title is on none of the three tabs (TASK-198), never under the dashboard's derived *Paused*, and in neither Now nor Up next (TASK-195's reads gain the filter).
 - **The review** (5.15, D-182): `/parked` (`src/app/parked/page.tsx`, `src/components/ParkedRow.tsx`) gains a *Watch* group, in navigation order, longest parked first, with its age and watch's verbs **Keep parked · To watch · Off the watchlist**, each one write with Undo. The one cadence, *Done reviewing*, the Inbox's *Parked review* row and its count cover watch too (`src/lib/inbox.ts`, `src/lib/parked.ts`); the watch dashboard's rollup shows *Review N parked →* while the review is due (frames F1–F4, `design/MR-E-Review-*.dc.html`). What *Off the watchlist* writes (a soft delete, or a status) is the plan's question.
 - Decisions: D-105, D-182, MR-D24. Design: F1–F4; mockup `parked`.
+- *From TASK-182 (8.1, PR #421):* parked is stored as `title_status.status = 'parked'` with `title_status.parked_on` (the Eastern day), set exactly while parked (`title_status_parked_on_check`), for a film or a show, never a season (D-213 (1)). `show_progress.state` is `parked` for a parked show, read before the seasons.
 
 ## Acceptance criteria
 
