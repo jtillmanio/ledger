@@ -7507,6 +7507,24 @@ one show renders three rows under two roles. A name on a film's sheet links to
 the page. Opening the page makes no TMDB call, and *Their other work* makes
 one.
 
+### ☐ 8.11 Watching a film series or a shelf · S
+Owner, 2026-12-07, at TASK-195's plan gate (8.7, PR #426; D-216 (3)): a film
+series (a franchise) or a titles shelf can be *watching*, as a series or a
+shelf can be *Reading* in books (2.2c, 2.2h, D-108). You choose it, as a
+follow (`tracking` or `watching`); it is never derived from what has been
+watched, since a part-seen franchise would then sit in Now for good. A
+franchise needs a follow table of its own (`franchise_follows`, no `user_id`,
+D-91): a schema change, asked at plan time. A titles shelf can follow through
+`shelf_follows` once 8.6 builds title shelves. Now (8.7, `watchNow` in
+`src/db/watch-queries.ts`) shows each one followed as *watching* by its next
+unwatched title: a franchise's in release order, a shelf's in shelf order.
+Depends on 8.5, 8.6 and 8.7.
+**Check:** (proposed) test that a franchise followed as *watching* with 3 of 5
+films watched appears once in Now, naming its fourth film in release order;
+that the same franchise not followed is not in Now; that it leaves Now once its
+last title is watched; and that a titles shelf followed as *watching* shows its
+first unwatched title in shelf order.
+
 ---
 
 ## Phase 9 — Music

@@ -688,7 +688,7 @@ with the task that first reads it.
 **Demo at exit:** The watch dashboard and status tabs, title shelves, a new season found when you ask with where to watch it, and a page per director or actor.  
 **Features:** F-53, F-12, F-34, F-54  
 **Depends on:** M23, M7 (1.9)  
-**Order:** 8.7 → 8.8 → 8.6 → 8.9 → 8.10.
+**Order:** 8.7 → 8.8 → 8.6 → 8.9 → 8.10 → 8.11.
 
 | Done | # | Task | Size | Notes | Depends on |
 |---|---|---|---|---|---|
@@ -697,6 +697,7 @@ with the task that first reads it.
 |  | 8.6 → TASK-201, TASK-202 | Title shelves | S |  | — |
 |  | 8.9 → TASK-203, TASK-204, TASK-205 | Refresh shows: new seasons and where to watch | M |  | 8.1, 8.3 |
 |  | 8.10 → TASK-206 | People: director and cast pages | S |  | 8.1, 8.3 |
+|  | 8.11 | Watching a film series or a shelf | S | _Owner, 2026-12-07, at TASK-195's plan gate (D-216); Check proposed_ | 8.5, 8.6, 8.7 |
 
 ## M25: Music — Later
 

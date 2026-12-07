@@ -1,7 +1,7 @@
 ---
 id: TASK-195
 title: 8.7 Watch dashboard (1 of 3) — the reads: Now, Up next, What's reachable, Paused and the year
-status: In progress
+status: Review
 depends_on: [TASK-186]
 size: M
 model: opus
@@ -32,16 +32,16 @@ The data behind the watch dashboard is worked out: what you're watching now, wha
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves, with `npm test`: a show with season 1 watched and season 2 watching appears once in Now and not in Up next; a show with every season watched appears in neither; the genre filter narrows the queue without changing its order; a show untouched for 29 days is *Paused* and one touched yesterday is not. TASK-196 and TASK-197 prove the screen, and TASK-197's merge ticks 8.7):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves, with `npm test`: a show with season 1 watched and season 2 watching appears once in Now and not in Up next; a show with every season watched appears in neither; the genre filter narrows the queue without changing its order; a show untouched for 29 days is *Paused* and one touched yesterday is not. TASK-196 and TASK-197 prove the screen, and TASK-197's merge ticks 8.7):
 test that a show with season 1 watched and season 2 watching appears
 once in Now and not in Up next; that a show with every season watched appears in
 neither; that the genre filter narrows the queue without changing its order; and
 that the franchise rail renders 7 of 14 for a seeded Star Wars franchise.
 A show untouched for 29 days renders under *Paused* in grey, and one touched
 yesterday does not. The feel-pass screenshots.
-- [ ] AC-2: Given films added on three different days, Up next lists them oldest added first, and the TV toggle hides the films without reordering the shows.
-- [ ] AC-3: Given a dropped show, it is in none of Now, Up next and Paused.
-- [ ] AC-4: Given two films and three seasons watched this year and one film watched last year, *2026 so far* reads 2 films and 3 seasons.
+- [x] AC-2: Given films added on three different days, Up next lists them oldest added first, and the TV toggle hides the films without reordering the shows.
+- [x] AC-3: Given a dropped show, it is in none of Now, Up next and Paused.
+- [x] AC-4: Given two films and three seasons watched this year and one film watched last year, *2026 so far* reads 2 films and 3 seasons.
 
 ## Out of scope
 
@@ -63,12 +63,14 @@ yesterday does not. The feel-pass screenshots.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- TASK-196: the reads' names and shapes; no *What's reachable* slot; a Paused show is in neither Now nor Up next (approved at plan)
-- TASK-197: wire `seedStarWars` (`test/watch-fixtures.ts`) into the browser seed; the Position read is TASK-197's (approved at plan)
-- TASK-200: the reads already leave parked titles out (show state, film `to_watch`); TASK-200 proves it rather than adding a filter (approved at plan)
-- Decisions row: no *What's reachable* read (MR-Q7); *2026 so far* counts each watch, rewatches included (D-65's rule); Paused wins over Now and Up next; Now holds watching seasons and watching films (approved at plan)
-- New roadmap item: a franchise (and, after 8.6, a titles shelf) followed as *watching*, its next film in Now, books' follow pattern (D-108), a `franchise_follows` table (owner at plan, 2026-12-07) (approved at plan)
-- Roadmap 8.7's *What's reachable* bullet is stale against MR-Q7 → not tracked: a task branch never edits roadmap text; the decisions row records the answer (approved at plan)
+- TASK-196: the reads' names and shapes; no *What's reachable* slot; a Paused show is in neither Now nor Up next; the route's query budget (approved at plan) → docs/tasks/TASK-196-watch-dashboard-page.md § Context
+- TASK-197: wire `seedStarWars` (`test/watch-fixtures.ts`) into the browser seed; the Position read is TASK-197's (approved at plan) → docs/tasks/TASK-197-watch-position-telescope.md § Context
+- TASK-200: the reads already leave parked titles out (show state, film `to_watch`); TASK-200 proves it rather than adding a filter (approved at plan) → docs/tasks/TASK-200-watch-parked.md § Context
+- Decisions row: no *What's reachable* read (MR-Q7); *2026 so far* counts each watch, rewatches included (D-65's rule); Paused wins over Now and Up next; Now holds watching seasons and watching films (approved at plan) → docs/review/decisions.md § D-216
+- New roadmap item: a franchise (and, after 8.6, a titles shelf) followed as *watching*, its next film in Now, books' follow pattern (D-108), a `franchise_follows` table (owner at plan, 2026-12-07); its **Check:** is a proposal (approved at plan) → docs/05-roadmap.md § 8.11 (new), with its row in docs/06-tasklist.md § M24
+- Roadmap 8.7's *What's reachable* bullet is stale against MR-Q7 → not tracked: a task branch never edits roadmap text; D-216 (1) records the answer (approved at plan)
+- `watch_events.season_id` and `title_id` have no index, so the last-touch join and the year counts scan the log (schema-reviewer, MINOR) → not tracked: harmless at a single user's log size; an index is a schema change the owner asks for when it matters
+- `test/eslint-ignores.test.ts` timed out at 5 s once under the full local suite's load, and passed alone in 1.5 s → not tracked: one local occurrence in a test this task doesn't touch; CI passed it
 
 ## Plan
 
@@ -101,13 +103,18 @@ Approved 2026-12-07 (owner: "approve"; question 3 answered *films now, series la
 
 _Filled by /implement-task. One line per round._
 
+- Verify R1 PASS (`test/eslint-ignores.test.ts` timed out once under load, passed alone; `test:views`, `test:etl` run after) | CI R1 PASS (every area, 10 shards; Claude PR review: no issues)
+- Spec R1 APPROVE | Schema R1 APPROVE (4 MINOR: chip count made distinct, a test renamed; the index and the text sort left, see Follow-ups)
+- Audit R1 PASS (4 advisory gaps closed: Now held to the 28-day edge, a recent start, chips by kind, a season rewatch) | Verify R2 PASS
+- Rebased on main (#425, before the close-out: it changed the decisions log, roadmap and tasklist the close-out writes; no conflict) | Verify R3 PASS
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 3 (R3 after the rebase)
+- Review rounds: 1 (spec, schema; both APPROVE first time) + audit 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0 (the owner's question-3 answer was folded into the plan before it was recorded)
