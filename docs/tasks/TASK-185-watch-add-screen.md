@@ -29,6 +29,16 @@ You can search films and shows in one box, tell same-named titles apart, add one
 - **Redraw** (`ui.redrawFiles`): `design/mockups.html` § `watchadd` still draws the TMDB error as `⚠` (from TASK-006, 1.3b, PR #75): redraw it to B26, or point its `design/mockups-index.md` row at B25–B27, as the plan says.
 - New browser specs carry the `watch` area (TASK-134; `test/e2e-guard.test.ts` fails a spec with none).
 - Decisions: D-28, D-64, D-177. Design: B25–B27; `docs/04-design.md` § 11. Interface; `.claude/rules/ui.md`.
+- *From TASK-184 (8.2, PR #427):* the routes' shapes (D-217).
+  - **Search**: `POST /api/watch/search` `{ q }` (1 to 200 characters) → `{ query, status: "ok", imageBase, results: [{ id, tmdbId, kind, name, year, posterPath, genres, tracked }] }`.
+    - A poster is `${imageBase}${size}${posterPath}`; this task picks the size.
+    - `genres` are names for the grey chips, `[]` while TMDB's genre lists can't be read.
+    - `tracked` is `{ titleId, status }` for a live title (*Open*, not *Add*): a film's `title_status`, a show's `show_progress` state. Otherwise it is `null`.
+  - **Add**: `POST /api/watch/titles` `{ kind: "movie" | "tv", tmdbId, status?, watchedThrough?, note? }`.
+    - A film's `status` is `to_watch` (default), `watching` or `watched`; a show's *Watched through S{n}* is `watchedThrough: n`, and 0 or none means *none*. A season past the show's last is a 400.
+    - It answers `{ ok, titleId, kind, name, created, status, note, change }`. The Undo sends `DELETE` `{ change }`, which answers 409 once something has changed.
+  - **TMDB failing**, both routes: 429 `{ status: "rate_limited", retryIn }` with `Retry-After` (the countdown), 502 `{ status: "error", reason: "failed" }`, 503 `reason: "unconfigured"`, and on the add 404 `reason: "not_found"`.
+  - *Save to inbox* is `POST /api/inbox` `{ text: <the query>, kind: "watch" }`.
 
 ## Acceptance criteria
 

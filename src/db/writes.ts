@@ -1675,8 +1675,8 @@ export async function saveNote(userId: string, text: string, kind: Kind | null) 
   return row;
 }
 
-/** What a resolved note now points at: the book or the run its add wrote to. */
-export type NoteLink = { bookId: string } | { runId: string };
+/** What a resolved note now points at: the book, the run or the title (task 8.2, D-217) its add wrote to. */
+export type NoteLink = { bookId: string } | { runId: string } | { titleId: string };
 
 /**
  * Resolve an open note of this user's into what an add wrote, inside that
@@ -1687,7 +1687,10 @@ export type NoteLink = { bookId: string } | { runId: string };
  */
 export async function resolveNote(tx: Tx, userId: string, noteId: number, link: NoteLink): Promise<number | null> {
   const [row] = await tx.update(inbox)
-    .set({ resolvedAt: sql`now()`, bookId: "bookId" in link ? link.bookId : null, runId: "runId" in link ? link.runId : null })
+    .set({
+      resolvedAt: sql`now()`, bookId: "bookId" in link ? link.bookId : null, runId: "runId" in link ? link.runId : null,
+      titleId: "titleId" in link ? link.titleId : null,
+    })
     .where(and(eq(inbox.id, noteId), eq(inbox.userId, userId), isNull(inbox.resolvedAt)))
     .returning({ id: inbox.id });
   return row?.id ?? null;
@@ -1700,9 +1703,10 @@ export async function resolveNote(tx: Tx, userId: string, noteId: number, link: 
  */
 export async function reopenNote(tx: Tx, userId: string, noteId: number, link: NoteLink) {
   await tx.update(inbox)
-    .set({ resolvedAt: null, bookId: null, runId: null })
+    .set({ resolvedAt: null, bookId: null, runId: null, titleId: null })
     .where(and(eq(inbox.id, noteId), eq(inbox.userId, userId),
-      "bookId" in link ? eq(inbox.bookId, link.bookId) : eq(inbox.runId, link.runId)));
+      "bookId" in link ? eq(inbox.bookId, link.bookId)
+        : "runId" in link ? eq(inbox.runId, link.runId) : eq(inbox.titleId, link.titleId)));
 }
 
 /* ---------------------------------------------------------------- the plan */
