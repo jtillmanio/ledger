@@ -1,7 +1,7 @@
 ---
 id: TASK-214
 title: 5.35 Close a quarter (2 of 2) — the review: the dashboard line, the Inbox row, the sheet and the carried toast
-status: Review
+status: Done
 depends_on: [TASK-213, TASK-212]
 size: M
 model: sonnet
@@ -123,7 +123,7 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Review log
 
-Verify R1 PASS | CI R1 cancelled by the review-fix push | Spec R1 CHANGES (AC-2 shelf clause UNTESTED, carry.ts and the Inbox test's place unrecorded) → fixed, recorded in the Plan | Schema R1 APPROVE | Audit R1 PASS (AC-5 is by eye; the browser test now writes the toast's words out) | UI: not run (sign-in needs the passcode, which the session may not read; the spec covers the floor at 360, 834 and 1280px, light and dark) | Drift: see the PR | CI R2: see the PR
+Verify R1 PASS | CI R1 cancelled by the review-fix push | Spec R1 CHANGES (AC-2 shelf clause UNTESTED, carry.ts and the Inbox test's place unrecorded) → fixed, recorded in the Plan | Schema R1 APPROVE | Audit R1 PASS (AC-5 is by eye; the browser test now writes the toast's words out) | UI: not run (sign-in needs the passcode, which the session may not read; the spec covers the floor at 360, 834 and 1280px, light and dark) | Drift R1 merge as-is | CI R2 PASS (all ten shards)
 
 ## Blocked
 
