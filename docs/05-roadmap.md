@@ -6230,6 +6230,181 @@ it is converted.
     1280px: R's row shows two buttons, each with an Undo; nothing resolves to
     `--danger`; axe passes.
 
+- ☐ 5.36 **Finishing a book puts the next one On deck** · M. Owner intake,
+  2026-12-07: *make it suggest books that I will probably plan … next books in
+  a series … maybe use On Deck, and automatically add books where I've read
+  book one of a series to On deck (or ask to do that)*. Asked, the owner chose
+  automatic, after any book of the series, not only book 1 (D-218). Today a
+  finish follows the series (2.2h) and its next book shows on the dashboard
+  (2.2d), but On deck, the list 5.34 plans each quarter from, is filled only by
+  hand. Not a cutover gate. Depends on 2.2h, 2.2d, 5.33.
+  - **When.** The finish 2.2h follows on, and only that one: a book set to
+    *Read* in the app from *Reading* or *Listening* (`saveBookStatus`). Nothing
+    is added by an extract, a load, 4.4's Calibre sync, a past read (1.17c's
+    `logPastRead`), a re-date or a DNF.
+  - **Which book.** `follow_next`'s book (2.2d) for the narrowest of the book's
+    subseries and series that the finish leaves followed `reading`: the first
+    live book of it neither read nor DNF, in position order. Never a universe's
+    (a universe's later series start fresh, 2.10c). A series or subseries at
+    `off` adds nothing.
+  - **Only a book nobody has placed.** It joins the end of On deck (5.33's
+    rank, through `placeInPlan`, in the finish's transaction) when it is To
+    read at Someday, Unlisted, or has no status row; an Unlisted or status-less
+    book moves to To read as an add to On deck moves it (1.21). A book already
+    in a quarter, a year or On deck, in hand, or Parked (the owner's own *not
+    now*, 5.15) is left where it is.
+  - **The toast says so.** 2.2h's toast gains one chip, *On deck: The Alloy of
+    Law*; tapping it takes the book back off On deck (and back to where it
+    was, Unlisted included), with its own Undo, and leaves the follow. The
+    finish's Undo undoes the finish, each follow it changed and the On deck
+    placement. Where the chip sits among 2.2h's chips on a 360px toast
+    (`toastShare`, `src/lib/follow-offer.ts`) is the plan's.
+  - **Stop and ask at plan time:** whether a Settings switch turns this off
+    (proposed no: the chip and *Not following* are the opt-outs, and a column
+    nobody asked to flip is what D-115 ruled out).
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: with two books already On deck, finishing book 2 of 4 of an
+    unfollowed series puts book 3 On deck at ordinal 3 and never book 4; the
+    finish's Undo leaves On deck at 1–2, no follow row and book 2 Reading; the
+    chip takes book 3 off and leaves the series `reading`; with book 3 in
+    2027-Q1, or Parked, On deck is unchanged; with the series at `off`, On deck
+    is unchanged; an Unlisted book 3 goes On deck as To read in the finish's
+    transaction and the chip puts it back Unlisted; a subseries' next book is
+    chosen over the series'; finishing book 4 of 4, a DNF and a read loaded
+    through the ETL add nothing. In the browser (0.11) at 390 and 1280px: the
+    chip is reachable by keyboard, nothing resolves to `--danger`, axe passes.
+
+- ☐ 5.37 **The series you were partway through: one review, to On deck** · M.
+  Owner intake, 2026-12-07 (D-218), with 5.36. Almost every read so far came
+  in through the books cutover's load, and 2.2h follows only a finish in the
+  app, so most series you're partway through follow nothing, and neither 5.36
+  nor 2.10b's *Next in a series you're reading* will ever offer their next
+  book. Asked, the owner chose one review of them all, each accepted or
+  skipped, over adding them all or none. Not a cutover gate. Depends on 5.36,
+  5.33, 1.15.
+  - **What's listed.** Each series with at least one read live book and a next
+    book (its first live book neither read nor DNF, in position order, as
+    `follow_next` picks one for a follow) that nobody has placed (5.36's rule),
+    whose follow
+    isn't `off`, and that hasn't been reviewed. A series followed `reading` or
+    `tracking` is listed like an unfollowed one. Each row: the series' name
+    with its universe (2.2j's line), *read 3 of 6*, the next book's title and
+    words, and *On deck* and *Skip*. Derived (proposed function
+    `started_series()` in `etl/views.sql`), never stored (hard rule 2).
+  - **Grouped by when you last read it** (its books' latest dated finish,
+    `book_reads`): *This year*, *Last year*, *Earlier*, *No date*,
+    each newest first, because the list may run to a hundred series or more.
+  - **On deck** puts the next book at the end of On deck (as 5.36 does,
+    Unlisted moved to To read) and sets the series to `reading`, so 2.10b's
+    first group and 2.2d's *Keep going* list it from then; **Skip** writes no
+    plan or status row. Either takes the row off the list for good, each with
+    an exact Undo (1.2).
+  - **Where.** An Inbox row, *Series you've started · 84*, while the list has
+    rows, like 5.15's review: no push, no nudge copy, never red. **Stop and
+    ask at plan time:** a page (proposed `/books/started`, also linked from
+    the Series list, 5.9c) or a sheet over the Inbox.
+  - **Stop and ask at plan time** (a new table): where a reviewed series is
+    kept. Proposed `series_reviewed(series_id PRIMARY KEY, decision, reviewed_on)`,
+    `decision` `on_deck` or `skip`, no `user_id` (D-91), in
+    `src/db/export-tables.ts`. Not a follow state: the series loaded from the
+    sheet are all `tracking` (1.15), so *Tracking* can't mean *reviewed*, and
+    `off` would stop 2.2h following the series at your next finish.
+  - **Not drawn yet.** The mockup gains the list and the Inbox row at phone,
+    tablet and desktop widths before it is built; `design/mockups-index.md`
+    lists them.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: with series A (book 1 read in 2025, books 2–3 To read), B
+    (books 1–2 read, book 3 Unlisted), C (book 1 read, book 2 in 2026-Q4), D
+    (books 1–3 read), E (`off`, book 1 read, book 2 To read) and F (`tracking`,
+    book 1 read, book 2 To read), the list holds A with book 2, B with book 3
+    tagged *Unlisted*, and F, and not C, D or E; A is under *Last year*. *On
+    deck* on A puts book 2 at the end of On deck, sets A `reading` and takes A
+    off the list; its Undo puts back all three. *Skip* on F writes no plan or
+    status row and F stays off the list after a reload; its Undo lists it
+    again. In the browser (0.11) at 390 and 1280px: the Inbox row opens the
+    list, each button works by keyboard, nothing resolves to `--danger`, axe
+    passes.
+
+- ☐ 5.38 **Suggestions from authors you've read** · S. Owner intake,
+  2026-12-07: *continue authors*. Asked, the owner chose authors you've read,
+  without following them (D-218, **amends D-108** for this one group). 2.10b's
+  *From authors you're reading* lists only authors followed `reading`, and an
+  author is never followed for you (D-117), so the group is nearly always
+  empty. Not a cutover gate. Depends on 2.10b, 2.10c, 3.4b.
+  - **A new group, *From authors you've read*,** straight after *From authors
+    you're reading*. Its authors are those not followed `reading` with **two or
+    more live books read** (`book_reads`, distinct books; a listen counts,
+    D-85), **or one read in a year's top ten** (`read_events.year_rank` ≤ 10,
+    3.4b; books have no star rating, D-3).
+  - **Which books:** each author's unread books under 2.10c's series order (the
+    first unread of each series, a standalone book earliest published first),
+    To read or Unlisted (tagged, 1.22), never Parked; authors with more books
+    read first, then the latest read. The reason line says why: *You've read 3
+    by Joe Abercrombie*, *The Blade Itself was in your 2024 top ten*.
+  - A book shows in the first group that lists it, never twice (2.10b).
+    `plan_suggestions` stays one function, with a new reason
+    (`from_read_author`); the sheet's empty-state line names it.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: author X with two books read (book 1 of series S and a
+    standalone) and books 2 and 3 of S To read is listed under *From authors
+    you've read* with book 2, not book 3, and the reason *You've read 2 by X*;
+    author Y with one read, ranked 4th in 2025, and one To read book is listed;
+    author Z with one unranked read is not; author W followed `reading` is
+    under *From authors you're reading* only; a Parked book is never listed and
+    no book is listed twice. In the browser (0.11) at 390px the group's heading
+    and reason line show; axe passes.
+
+- ☐ 5.39 **A reread can go On deck** · S. Owner intake, 2026-12-07: *allow
+  rereads On Deck (The Blade Itself, The Lies of Locke Lamora)* (D-218,
+  **amends D-206**'s *never On deck*). 5.26 plans a reread in a year or a
+  quarter only: `planMove` refuses `on_deck` for a reread
+  (`src/db/writes.ts`), and *Plan for…* offers no On deck on a Read book. Not
+  a cutover gate. Depends on 5.26, 5.33.
+  - **Stored as 5.26's.** A `reading_plan` row at `on_deck` with `reread` set,
+    the book still Read with its finish and rank (D-101, D-206). It takes 5.33's
+    rank like any On deck book, joining the end, and counts against nothing
+    (On deck never does, D-37).
+  - **Shown where On deck is.** The dashboard's On deck (2.2), Status → *Up
+    next*'s On deck group (5.33's reorder included), the Library's `sort=plan`
+    and 2.10b's *On deck* group list it in its rank, tagged **Reread** (grey,
+    as 5.26's quarter row). `to_read_level` reads only To read books, so each of
+    these reads the `reread` rows beside it.
+  - **Moves keep it a reread.** *Plan for…* on a Read book offers *On deck*;
+    moving it from On deck into an open quarter or a year keeps `reread`; 5.34's
+    planning step offers it from the *On deck* group; *Read again* (5.26) starts
+    it and takes it off On deck, closing the gap. 2.7's overage moves still
+    leave a reread where it is. Once this lands, 5.35b's review can offer *On
+    deck* for a reread too, which its plan gate settles.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: with two books On deck, planning Read book R On deck writes one
+    row at ordinal 3 with `reread` set and leaves R Read with its rank; `onDeck`
+    lists R third, marked a reread; `plan_capacity` is unchanged; with today
+    2026-12-20, moving R to 2027-Q1 (open, 5.34) keeps `reread` and leaves On deck at 1–2, and Undo puts it
+    back third; *Read again* sets R Reading and leaves no plan row. In the
+    browser (0.11) at 390 and 1280px: *Plan for…* in a Read book's `⋯` in the
+    Library offers *On deck*, the dashboard's On deck shows R tagged *Reread*,
+    axe passes.
+
+- ☐ 5.40 **The Library search finds a series and a universe** · S. Owner
+  intake, 2026-12-07: *Library searches series*. The Library's search
+  (`listBooks`' `q`, `src/db/queries.ts`) matches a book's title or author
+  only, so typing *Stormlight* finds nothing; 5.23 taught the plan sheet's
+  search the series' and universe's names, not the Library's. Not a cutover
+  gate. Depends on 5.24, 5.23.
+  - It matches the series', subseries' and universe's names too, and lists
+    every book of what it matched, as 5.24's search lists every book (each
+    status, Unlisted and Parked included); the chips narrow it as before.
+  - The Library's sort orders the matches, as it orders any search: by default
+    *Series* (name, then position, D-110), so a series' books come in order.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: searching *Stormlight* lists every live book of *The
+    Stormlight Archive*, a Read one included, in position order under the
+    default sort; *Cosmere* lists the books in that universe; a subseries'
+    name lists its books; a title and an author match as before; a
+    soft-deleted book is not listed. In the browser (0.11) at 390 and 1280px:
+    typing a series' name on `/books/list` lists its books, tapping *Read*
+    keeps only its read ones, axe passes.
+
 ---
 
 ## Phase 6 — Polish, in any order
