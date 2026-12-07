@@ -81,13 +81,15 @@ const isId = (n: unknown) => Number.isInteger(n) && (n as number) > 0 && (n as n
 const dayOrNull = (v: unknown) => v === null || isDay(v);
 const textOrNull = (v: unknown) => v === null || typeof v === "string";
 
-/** A stored row of this kind: a status it may hold, days or NULL, a rating on the scale or NULL. */
+/** A stored row of this kind: a status it may hold, days or NULL, a rating on the scale or NULL, and the
+ * parked day exactly while parked (title_status_parked_on_check), so a forged undo is a 400, never a 500. */
 function validRow(r: unknown, kind: WatchKind): r is WatchRow {
   if (typeof r !== "object" || r === null) return false;
   const { status, watchedOn, startedOn, rating, notes, parkedOn } = r as Record<string, unknown>;
   return STORED_STATUSES[kind].includes(status as string | null)
     && dayOrNull(watchedOn) && dayOrNull(startedOn) && dayOrNull(parkedOn) && textOrNull(notes)
     && (rating === null || isRating(rating))
+    && (parkedOn !== null) === (status === "parked")
     && (kind === "season" ? parkedOn === null : startedOn === null);
 }
 

@@ -130,6 +130,20 @@ describe("the Check's data clauses (AC-1)", () => {
       { title_id: "movie-1", kind: "movie", status: "watched", watched_on: "2026-10-01", rating: null, notes: null, parked_on: null },
     ]);
   });
+
+  it("links a rewatch to the watch just before its day, books' order: a past day between two, an undated one first", async () => {
+    await film("movie-1");
+    await ok({ titleId: "movie-1", status: "watched", watchedOn: "2026-10-01" });
+    await ok({ titleId: "movie-1", status: "watched", watchedOn: "2026-12-01" });
+    await ok({ titleId: "movie-1", status: "watched", watchedOn: "2026-11-01" });
+    await ok({ titleId: "movie-1", status: "watched", watchedOn: "2026-11-01" });
+    await ok({ titleId: "movie-1", status: "watched", watchedOn: null });
+    const [oct, dec, nov, nov2, undated] = await events();
+    expect(dec.rewatch_of).toBe(oct.id);
+    expect(nov.rewatch_of).toBe(oct.id);
+    expect(nov2.rewatch_of).toBe(nov.id); // two on one day: the later logged follows the earlier
+    expect(undated.rewatch_of).toBeNull(); // an undated watch sorts first, before any dated one
+  });
 });
 
 describe("a show's own row takes only a rating, notes and dropped (AC-2)", () => {
@@ -281,10 +295,19 @@ describe("refused writes (AC-4)", () => {
     await nothingWritten();
   });
 
-  it("answers 400 for an undo that isn't a write's answer", async () => {
-    for (const change of [null, {}, { target: { titleId: "movie-1" }, kind: "movie", prior: null, after: { status: "nope" }, appended: null }]) {
-      expect((await undo(change)).status).toBe(400);
+  it("answers 400 for an undo that isn't a write's answer, a parked row with no day among them", async () => {
+    await film("movie-1");
+    const real = await ok({ titleId: "movie-1", status: "watching" }) as Record<string, unknown>;
+    const parkedNoDay = { status: "parked", watchedOn: null, startedOn: null, rating: null, notes: null, parkedOn: null };
+    for (const change of [
+      null, {},
+      { target: { titleId: "movie-1" }, kind: "movie", prior: null, after: { status: "nope" }, appended: null },
+      { ...real, prior: parkedNoDay },
+      { ...real, kind: "season" },
+    ]) {
+      expect((await undo(change)).status, JSON.stringify(change)).toBe(400);
     }
+    expect((await titleRows())[0].status).toBe("watching");
   });
 });
 
