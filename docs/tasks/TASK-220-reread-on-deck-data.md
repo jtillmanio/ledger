@@ -1,7 +1,7 @@
 ---
 id: TASK-220
 title: 5.39 A reread can go On deck (1 of 2) — the write, and every On deck reader lists it
-status: Draft
+status: Ready
 depends_on: []
 size: M
 model: opus

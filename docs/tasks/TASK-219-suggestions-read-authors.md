@@ -1,7 +1,7 @@
 ---
 id: TASK-219
 title: 5.38 Suggestions from authors you've read
-status: Draft
+status: Ready
 depends_on: []
 size: M
 model: opus
