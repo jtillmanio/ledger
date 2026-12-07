@@ -485,6 +485,13 @@ tick them.
       *after the switch:* a design-tool change to protected files; the app and
       `design/mockups.html` already read the new wording, and nothing the final
       load carries depends on it → 1.26b.
+- [ ] **Create the TMDB account and set `TMDB_API_KEY`** in `.env` and in Vercel
+      (Production, and Preview to search on a preview) before 8.2's search can
+      answer: themoviedb.org → Settings → API, the API key or the API Read Access
+      Token (either works, D-215). Until then the client answers `unconfigured`
+      and asks nothing (`docs/SERVICES.md` § TMDB) (from TASK-183, 8.1, PR #425).
+      *after the switch:* Watch (Phase 8) needs it, nothing the books cutover's
+      final load carries does → 8.2.
 
 ## Approvals from follow-ups
 

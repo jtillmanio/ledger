@@ -7114,7 +7114,7 @@ useful as a change of pace between the heavier comics phases. Three levels:
 films and shows, seasons beneath shows, franchises above both. **No episode
 tracking.**
 
-### ☐ 8.1 Schema and TMDB client · M
+### ☑ 8.1 Schema and TMDB client · M
 `titles`, `seasons`, `franchises`, `franchise_titles`, `title_status`,
 `season_status`, `watch_events`, `shelf_titles`, `shelves.kind`. Plus the
 `show_progress` and `franchise_progress` views.

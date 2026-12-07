@@ -1,7 +1,7 @@
 ---
 id: TASK-183
 title: 8.1 Schema and TMDB client (2 of 2) — the TMDB client, the catalog rows from its answers, and the attribution
-status: In progress
+status: Review
 depends_on: [TASK-182]
 size: M
 model: opus
@@ -34,7 +34,7 @@ The server can search TMDB and read a film or a show in full, turning each answe
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves the TMDB clauses: a `/search/multi` response parses into `titles` rows for a film and a show, `/tv/{id}` populates the full `seasons` array in one call, no code path returns the API key to a client component, and a `/tv/{id}` fixture fills `networks`, `studios` and `tmdb_status` plus `title_credits` rows for its creator and cast. TASK-182 proves the rest; this part's merge ticks 8.1):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves the TMDB clauses: a `/search/multi` response parses into `titles` rows for a film and a show, `/tv/{id}` populates the full `seasons` array in one call, no code path returns the API key to a client component, and a `/tv/{id}` fixture fills `networks`, `studios` and `tmdb_status` plus `title_credits` rows for its creator and cast. TASK-182 proves the rest; this part's merge ticks 8.1):
 test that a `/search/multi` response parses into `titles` rows for
 both a film and a show; that `/tv/{id}` populates the full `seasons` array in
 one call; and that no code path returns the API key to a client component. A
@@ -45,10 +45,10 @@ its creator and cast. `show_progress` counts the show's seasons and sums their
 episodes. A returning show with every season watched is `caught_up`, and an
 ended one is `watched`. A show's `title_status` row with a rating and a NULL
 status is accepted.
-- [ ] AC-2: Given the recorded `/tv/{id}` fixture for a show with two seasons, the catalog write produces one `titles` row with its `runtime`, `genres`, `networks`, `studios` and `tmdb_status`, two `seasons` rows with `episode_count`, and `title_credits` rows for the creator (`creator`) and at most ten cast in billing order; writing the same fixture again leaves the same row counts.
-- [ ] AC-3: With `TMDB_API_KEY` unset, the client answers `error` with reason `unconfigured` and makes no request; a 429 answers `rate_limited` with the retry seconds; a timeout answers `error` (unit tests with `fetch` stubbed).
-- [ ] AC-4: `/watch` at 360px and 1280px shows the TMDB attribution line at its foot.
-- [ ] AC-5: `/watch` meets the UX floor (`docs/04-design.md` § 10. The UX floor): the attribution is real text, grey with contrast in light and dark; screenshots at each `ui.viewports` width.
+- [x] AC-2: Given the recorded `/tv/{id}` fixture for a show with two seasons, the catalog write produces one `titles` row with its `runtime`, `genres`, `networks`, `studios` and `tmdb_status`, two `seasons` rows with `episode_count`, and `title_credits` rows for the creator (`creator`) and at most ten cast in billing order; writing the same fixture again leaves the same row counts.
+- [x] AC-3: With `TMDB_API_KEY` unset, the client answers `error` with reason `unconfigured` and makes no request; a 429 answers `rate_limited` with the retry seconds; a timeout answers `error` (unit tests with `fetch` stubbed).
+- [x] AC-4: `/watch` at 360px and 1280px shows the TMDB attribution line at its foot.
+- [x] AC-5: `/watch` meets the UX floor (`docs/04-design.md` § 10. The UX floor): the attribution is real text, grey with contrast in light and dark; screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -73,9 +73,11 @@ status is accepted.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- Owner: create the TMDB account and set `TMDB_API_KEY` in `.env` and in Vercel (Production and Preview) before 8.2's search can answer (approved at plan)
-- TASK-184's search route test asserts the key's name and value never appear in its JSON, the route half of this task's key guard (approved at plan)
-- Candidate decision: the TMDB client's shape: no `tmdb_cache` table (D-213 (4)), `/configuration` kept in memory per server instance with TMDB's documented base as the fallback, `TMDB_API_KEY` taken as a v3 key or a v4 read token, and Next's built-in `server-only` with no new dependency (approved at plan)
+- Owner: create the TMDB account and set `TMDB_API_KEY` in `.env` and in Vercel (Production and Preview) before 8.2's search can answer (approved at plan) → docs/OWNER-CHECKLIST.md § Actions from follow-ups
+- TASK-184's search route test asserts the key's name and value never appear in its JSON, the route half of this task's key guard (approved at plan) → docs/tasks/TASK-184-watch-add-write.md § Context
+- Candidate decision: the TMDB client's shape: no `tmdb_cache` table (D-213 (4)), `/configuration` kept in memory per server instance with TMDB's documented base as the fallback, `TMDB_API_KEY` taken as a v3 key or a v4 read token, and Next's built-in `server-only` with no new dependency (approved at plan) → docs/review/decisions.md § D-215
+- `saveTitle` leaves `deleted_at` as it is, so re-adding a soft-deleted title must clear it in the add, with a test (schema-reviewer R1) → docs/tasks/TASK-184-watch-add-write.md § Context
+- `/search/multi` gives `genre_ids`, not names, and 8.2's search answers each result's genres: TMDB's genre lists or the full read → docs/tasks/TASK-184-watch-add-write.md § Context
 
 ## Plan
 
@@ -100,13 +102,17 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 _Filled by /implement-task. One line per round._
 
+- Verify R1 PASS | CI R1 PASS (every area, 10 shards) | Spec R1 APPROVE | Schema R1 APPROVE (3 minor: people upserted in credit order → tmdb_id order; recast re-read untested → test added; a soft-deleted re-add → TASK-184) | Claude PR review: no issues
+- Verify R2 PASS | CI R2 PASS | Audit R1 PASS | UI R1 PASS, one deviation (the credit's rule capped at p's 66ch on desktop → `max-width:none`, spec asserts the column width) | Verify R3 PASS (and watch-credit.spec.ts at w360, w390, w1280) | Spec and Schema not re-run: the R3 fix touched only the credit's CSS and its spec
+- Close-out check (follow-ups, roadmap tick, task list cell) APPROVE
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 3
+- Review rounds: 1 (spec, schema, audit, UI), plus the close-out check
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0
