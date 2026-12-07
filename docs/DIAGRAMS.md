@@ -501,22 +501,23 @@ flowchart TD
 
 Three levels — franchise, title, season. Structurally this mirrors the comics
 model in §1 (track → run → issue), minus the dependency graph. Episodes are
-deliberately absent.
+deliberately absent. Built in migration 0043 (task 8.1, TASK-182). Single-user
+(D-91): no table here has a `user_id`, and status keys on its entity. Credits are
+rows (`people`, `title_credits`; data model 2.12, 2.20), never arrays, and a
+show's season and episode totals are `show_progress` columns, never stored (§8b).
 
 ```mermaid
 erDiagram
-    USERS ||--o{ TITLE_STATUS : tracks
-    USERS ||--o{ SEASON_STATUS : tracks
-    USERS ||--o{ WATCH_EVENTS : logs
-
     FRANCHISES ||--o{ FRANCHISES : "nests one level"
     FRANCHISES ||--o{ FRANCHISE_TITLES : groups
     TITLES     ||--o{ FRANCHISE_TITLES : "belongs to"
     TITLES     ||--o{ SEASONS : "has (tv only)"
-    TITLES     ||--o{ TITLE_STATUS : "film status"
-    SEASONS    ||--o{ SEASON_STATUS : "season status"
+    TITLES     ||--o| TITLE_STATUS : "film status; a show's rating, dropped or parked"
+    SEASONS    ||--o| SEASON_STATUS : "season status"
     TITLES     ||--o{ WATCH_EVENTS : "film watches"
     SEASONS    ||--o{ WATCH_EVENTS : "season watches"
+    TITLES     ||--o{ TITLE_CREDITS : credits
+    PEOPLE     ||--o{ TITLE_CREDITS : "credited on"
     TITLES     ||--o{ SHELF_TITLES : "listed on"
     SHELVES    ||--o{ SHELF_TITLES : holds
     SHELVES    ||--o{ SHELF_BOOKS : holds
@@ -526,6 +527,9 @@ erDiagram
         text name
         text parent_id FK "Star Wars -> Mandalorian era"
         int  tmdb_collection_id "auto for films"
+        text poster_path
+        text note
+        smallint hue "1-8, else a hash of id to --t1..t8"
     }
     FRANCHISE_TITLES {
         text franchise_id FK
@@ -540,37 +544,56 @@ erDiagram
         text name
         text overview
         int  release_year
-        int  runtime "films"
-        int  season_count "shows"
-        text_array genres
-        text_array creators
-        text_array cast_top
-        text poster_url
+        int  runtime "a film, or a show's typical episode"
+        text tmdb_status "Returning Series | Ended | ..."
+        text_array genres "GIN"
+        text_array networks "GIN: HBO, Netflix"
+        text_array studios "GIN: production companies"
+        text poster_path
+        text backdrop_path
+        text imdb_id
         int  tmdb_collection_id
         ts   fetched_at
+        ts   added_at "Up next: oldest first"
+        ts   deleted_at
+    }
+    PEOPLE {
+        text id PK "person-525"
+        int  tmdb_id UK
+        text name
+    }
+    TITLE_CREDITS {
+        text title_id FK
+        text person_id FK
+        text role "director | creator | cast"
+        int  ordinal "cast: top ten billed"
     }
     SEASONS {
         text id PK "tv-1396-s2"
         text title_id FK
-        int  season_number
+        int  season_number "0 = specials, not counted"
         text name
         int  episode_count
         int  air_year
         text overview
+        text poster_path
     }
     TITLE_STATUS {
-        text user_id FK
-        text title_id FK
-        text status
+        text title_id PK
+        text kind "held to the title's by (title_id, kind) FK"
+        text status "film: to_watch..parked; show: NULL | dropped | parked"
         date watched_on
         real rating
+        text notes
+        date parked_on "set exactly while parked"
     }
     SEASON_STATUS {
-        text user_id FK
-        text season_id FK
-        text status
+        text season_id PK
+        text status "to_watch | watching | watched"
+        date started_on
         date watched_on
         real rating
+        text notes
     }
     WATCH_EVENTS {
         int  id PK
@@ -578,21 +601,36 @@ erDiagram
         text season_id FK
         date watched_on
         int  rewatch_of FK
+        text note
+    }
+    SHELF_TITLES {
+        text shelf_id FK
+        text title_id FK
+        int  ordinal
+        text note
     }
 ```
 
 ## 8b. Show state is derived, never stored
 
-Exactly as run progress is derived from issues.
+Exactly as run progress is derived from issues (`etl/views.sql`, task 8.1). The
+show's facts come from TMDB in one `/tv/{id}` call (TASK-183): `tmdb_status` decides
+`caught_up` against `watched`; `networks`, `studios` and the `people` /
+`title_credits` rows are what a show is filtered and browsed by, and none of them
+feeds the state. No season count, episode total or credit list is stored on a
+title: the totals are counted here.
 
 ```mermaid
 flowchart LR
-    SE[seasons] --> SP[show_progress<br/>total · watched · next_season · state]
+    SE[seasons<br/>episode_count] --> SP[show_progress<br/>total_seasons · total_episodes · watched_seasons<br/>next_season · state]
     SS[season_status] --> SP
-    U[users] --> SP
+    TI[titles<br/>tmdb_status] --> SP
+    TS[title_status<br/>dropped · parked] --> SP
     SP --> FP[franchise_progress<br/>spans films and shows]
-    TS[title_status] --> FP
+    TS --> FP
     FT[franchise_titles] --> FP
+    TI -.-> BR([Browse and filter:<br/>networks · studios · genres])
+    TC[title_credits → people<br/>director · creator · cast] -.-> BR
     SP --> SHOW([Show detail:<br/>2 of 3 seasons<br/>next up S3])
     FP --> FR([Franchise page:<br/>combined progress])
 ```
@@ -601,22 +639,29 @@ State machine per show:
 
 ```mermaid
 stateDiagram-v2
-    [*] --> to_watch
-    to_watch --> watching : any season marked watched
-    watching --> watched : all seasons marked
+    [*] --> unknown : no season known
+    unknown --> to_watch : seasons fetched
+    to_watch --> watching : a season started or watched
+    watching --> watched : every season watched, show ended
+    watching --> caught_up : every season watched, show returning
+    caught_up --> watching : a new season appears (8.9)
     watched --> watching : a season unmarked
     to_watch --> dropped
     watching --> dropped
     dropped --> to_watch : un-drop
+    to_watch --> parked
+    watching --> parked
+    parked --> to_watch : back from the parked review
     note right of watching
-        watching / watched are a view over season_status;
-        nothing is written to title_status for them.
+        to_watch / watching / caught_up / watched are a view
+        over season_status and titles.tmdb_status; nothing
+        is written to title_status for them.
     end note
     note right of dropped
-        the one stored show-level status:
-        title_status (kind 'tv', status 'dropped'),
+        the stored show-level statuses:
+        title_status (kind 'tv', status 'dropped' or 'parked'),
         read first by show_progress.
-        Shown under Done → Stopped.
+        Dropped shows under Done → Stopped; parked in /parked.
     end note
 ```
 

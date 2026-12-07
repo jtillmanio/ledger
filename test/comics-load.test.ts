@@ -27,6 +27,9 @@ const BOOK_TABLES = [
   "releases", "external_lists", "book_status", "reading_plan", "series_follows", "author_follows",
   "universe_follows", "shelves", "shelf_books", "shelf_follows", "subseries_follows", "reading_settings",
   "plan_acceptance", "quarter_keep", "quarter_planned", "owned_copies", "calibre_syncs", "calibre_decisions", "calibre_sync_reads", "listen_queue",
+  // Watch (task 8.1, TASK-182): nothing in it points at the comics, so the load leaves it as it was.
+  "titles", "seasons", "franchises", "franchise_titles", "title_status", "season_status", "watch_events",
+  "people", "title_credits", "shelf_titles",
 ];
 // Two tables hold both media. Their books rows are books-side; their comics
 // rows go with the comics.
@@ -223,6 +226,17 @@ async function writeAppRows() {
     INSERT INTO read_events (user_id, placement_id, finished_on, finished_on_precision) VALUES ('${OWNER}', 1, '2026-01-05', 'exact');
     INSERT INTO run_queue (user_id, run_id, ordinal) VALUES ('${OWNER}', 'b', 1);
     INSERT INTO eras (run_id, ordinal, name) VALUES ('a', 1, 'Origins');
+    INSERT INTO titles (id, tmdb_id, kind, name) VALUES ('movie-11', 11, 'movie', 'Star Wars'), ('tv-82856', 82856, 'tv', 'The Mandalorian');
+    INSERT INTO seasons (id, title_id, season_number, episode_count) VALUES ('tv-82856-s1', 'tv-82856', 1, 8);
+    INSERT INTO franchises (id, name) VALUES ('star-wars', 'Star Wars');
+    INSERT INTO franchise_titles VALUES ('star-wars', 'movie-11', 1, NULL), ('star-wars', 'tv-82856', 2, NULL);
+    INSERT INTO title_status (title_id, kind, status, watched_on) VALUES ('movie-11', 'movie', 'watched', '2026-05-04');
+    INSERT INTO season_status (season_id, status, watched_on) VALUES ('tv-82856-s1', 'watched', '2026-05-05');
+    INSERT INTO watch_events (season_id, watched_on) VALUES ('tv-82856-s1', '2026-05-05');
+    INSERT INTO people VALUES ('person-1', 1, 'George Lucas');
+    INSERT INTO title_credits VALUES ('movie-11', 'person-1', 'director', NULL);
+    INSERT INTO shelves (id, name, user_id, kind) VALUES ('space', 'Space', '${OWNER}', 'titles');
+    INSERT INTO shelf_titles VALUES ('space', 'tv-82856', 1, NULL);
   `);
 }
 

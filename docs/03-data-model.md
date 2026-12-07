@@ -115,7 +115,9 @@ first. `show_progress.state` is therefore
 `unknown | to_watch | watching | watched | dropped`, and no other show-level
 status is ever written. *(2.20 adds a derived `caught_up` for a returning show
 with every season watched, and lets a show's row carry a rating with a NULL
-status. Music, Phase 9, is a fourth medium on the same pattern: 2.21.)*
+status. Music, Phase 9, is a fourth medium on the same pattern: 2.21. 8.1's
+plan gate adds a second stored show-level status, `parked` (D-105), read first
+beside `dropped`: §4.1.)*
 
 **2.5c Seasons are tracked; episodes are not.** A show has 2–10 seasons. Episode
 tracking would add roughly two orders of magnitude of rows to buy granularity
@@ -725,7 +727,7 @@ the same PR (hard rule 7).
 | 5.6 | `edition_issues` | Parsed from each edition's issue text (2.6) |
 | 7.1 | `proposals` | Every AI proposal with its prompt, response and decision |
 | 7.8 | A placement's drafted note, with provenance | Asked at 7.8's plan gate |
-| 8.1 | `titles`, `seasons`, `franchises`, `franchise_titles`, `title_status`, `season_status`, `watch_events`, `people`, `title_credits` | §4.2, amended by 2.20 |
+| 8.1 | `titles`, `seasons`, `franchises`, `franchise_titles`, `title_status`, `season_status`, `watch_events`, `people`, `title_credits`, `shelf_titles`; the `show_progress` and `franchise_progress` views. None has a `user_id` (D-91): `title_status` keys on `title_id` and carries `kind`, held to the title's by a `(title_id, kind)` foreign key so one CHECK enforces a film's `to_watch \| watching \| watched \| dropped \| parked` and a show's NULL `\| dropped \| parked`. Parked is a status value with `parked_on` (books' shape, D-105); `titles.added_at` (`NOT NULL DEFAULT now()`) orders Up next (D-179); `season_status.started_on` lets 8.7 derive *Paused*; `watched_on` and `started_on` are Eastern days (D-67), NULL when unknown. Season 0 (Specials) is not counted. No `tmdb_cache` (TASK-183's own, if it wants one). All exported with the catalog tables. No down file: the migration only adds tables | Built (migration 0043, TASK-182); approved by the owner 2026-12-07; §4.2, 2.20, D-74, D-91, D-105, D-179 |
 | 8.3 | Saved views, with their hand-added and removed titles | Where those live is asked at 8.3's plan gate |
 | 8.9 | `title_providers` | Where to watch, a dated snapshot (D-74) |
 | 6.18 | Drops `user_id` from the 12 tables that have it; each key becomes its entity id | D-91; ships `drizzle/down/<tag>.sql` |
@@ -740,6 +742,20 @@ and episode totals are derived, so `season_count` is gone; `networks`,
 rating and notes with a NULL or `dropped` status; `title_providers` (8.9)
 holds where to watch; shelves gain a description and per-item notes (5.1).
 Each column is still asked about at its task's plan gate.
+
+*Built 2026-12-07 (migration 0043, task 8.1, TASK-182), with these changes to the
+draft below; `src/db/schema.ts` and `etl/views.sql` are what runs (D-1).* No table
+has a `user_id` and no view `CROSS JOIN`s `users` (D-91): `title_status` keys on
+`title_id`, `season_status` on `season_id`. `title_status` also carries `kind`,
+pinned to the title's by a `(title_id, kind)` foreign key, so a CHECK can tell a
+film (status required) from a show (NULL, `dropped` or `parked`), and it gains
+`parked_on` (D-105). `season_status.status` is `to_watch | watching | watched`
+and gains `started_on`. `titles.added_at` is added; image columns are TMDB paths
+(`poster_path`, `backdrop_path`, `seasons.poster_path`, `franchises.poster_path`),
+the base URL coming from `/configuration`; `franchises.hue` (1–8) is added; a
+cast credit's `ordinal` is 1–10. `show_progress` counts seasons 1 and up and has a
+seventh state, `parked`; `titles_by_year` is not built (no task asks for it yet).
+`title_providers` stays 8.9's.
 
 ```sql
 -- Films and shows. One row per title; seasons live below.

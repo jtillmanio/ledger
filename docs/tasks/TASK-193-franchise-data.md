@@ -25,6 +25,7 @@ Franchises can be made by hand or from a film's TMDB collection, nest one level,
 - **Writes:** create, rename, nest under one parent (one level only: a parent that has a parent is refused), add and remove titles, set `release_ordinal` and `chronology_ordinal` (nullable: *unplaced in chronology*). Each with an Undo payload.
 - `franchise_progress` (TASK-182) counts a show by `show_progress.state` (`watched`, and `caught_up` as the plan confirms) and a film by `title_status`.
 - Decisions: data model 2.5d (a franchise is a fact, a shelf an opinion). Rules: `.claude/rules/schema.md`.
+- *From TASK-182 (8.1, PR #421), open question for the plan:* the schema review left the reverse foreign keys unindexed (`franchise_titles.title_id`, `shelf_titles.title_id`, `watch_events.title_id` / `season_id` / `rewatch_of`, `franchises.parent_id`); add the ones this task's reads (a title's franchises, combined progress) use.
 
 ## Acceptance criteria
 

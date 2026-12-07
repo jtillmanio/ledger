@@ -738,6 +738,182 @@ export const inbox = pgTable("inbox", {
 }));
 
 /* ------------------------------------------------------------------ *
+ * Watch: films and shows (task 8.1, TASK-182; data model 2.5b–2.5e, 2.20)
+ *
+ * Franchise → title → season mirrors track → run → issue. A show's state is
+ * derived from its seasons in `show_progress`, never stored: the only show-level
+ * statuses written are `dropped` and `parked`, which the view reads first. No
+ * table here carries a user_id (D-91), and every one is exported.
+ * ------------------------------------------------------------------ */
+
+// A film or a show, from TMDB (D-28: no freeform add, so tmdb_id is required). A
+// show's season and episode totals are counts over `seasons` in show_progress,
+// never columns (2.20). genres, networks and studios are short vocabularies,
+// filtered by containment (D-74). poster_path and backdrop_path are TMDB's image
+// paths: the base URL comes from /configuration (8.1's entry). added_at orders Up
+// next oldest first (8.7, 8.8, D-179): a fact about the title in a single-user
+// Ledger (D-91), defaulted because no \copy loads titles.
+export const titles = pgTable("titles", {
+  id: text("id").primaryKey(),              // 'movie-27205', 'tv-1396'
+  tmdbId: integer("tmdb_id").notNull(),
+  kind: text("kind").notNull(),             // movie | tv
+  name: text("name").notNull(),
+  overview: text("overview"),
+  releaseYear: integer("release_year"),
+  runtime: integer("runtime"),              // minutes: a film's, or a show's typical episode
+  tmdbStatus: text("tmdb_status"),          // TMDB's: Returning Series | Ended | Canceled | In Production | Released …
+  genres: text("genres").array(),
+  networks: text("networks").array(),       // a show's original network or streamer (HBO, Netflix)
+  studios: text("studios").array(),         // production companies
+  posterPath: text("poster_path"),
+  backdropPath: text("backdrop_path"),
+  imdbId: text("imdb_id"),
+  tmdbCollectionId: integer("tmdb_collection_id"), // a film's belongs_to_collection
+  fetchedAt: timestamp("fetched_at", { withTimezone: true }),
+  addedAt: timestamp("added_at", { withTimezone: true }).notNull().defaultNow(),
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
+}, (t) => ({
+  tmdb: unique("titles_tmdb_id_kind_key").on(t.tmdbId, t.kind),
+  // The target of title_status's (title_id, kind) foreign key, which pins a status row's kind to its title's.
+  idKind: unique("titles_id_kind_key").on(t.id, t.kind),
+  kind: check("titles_kind_check", sql`${t.kind} IN ('movie', 'tv')`),
+  genres: index("titles_genres_idx").using("gin", t.genres),
+  networks: index("titles_networks_idx").using("gin", t.networks),
+  studios: index("titles_studios_idx").using("gin", t.studios),
+}));
+
+// A show's seasons, from the /tv/{id} answer in one call. This is to titles what
+// issues are to runs; episodes are not tracked (2.5c). Season 0 is TMDB's Specials:
+// it may be stored, and show_progress doesn't count it.
+export const seasons = pgTable("seasons", {
+  id: text("id").primaryKey(),              // 'tv-1396-s2'
+  titleId: text("title_id").notNull().references(() => titles.id, { onDelete: "cascade" }),
+  seasonNumber: integer("season_number").notNull(),
+  name: text("name"),
+  episodeCount: integer("episode_count"),
+  airYear: integer("air_year"),
+  overview: text("overview"),
+  posterPath: text("poster_path"),
+}, (t) => ({
+  number: unique("seasons_title_id_season_number_key").on(t.titleId, t.seasonNumber),
+}));
+
+// Franchises are facts about the work (2.5d), seeded from TMDB collections and
+// curated; shelves are opinion. parent_id gives one level of nesting. hue picks
+// one of --t1…--t8 so a franchise keeps one colour everywhere; NULL falls back to
+// a hash of the id (src/lib/franchise-hue.ts).
+export const franchises = pgTable("franchises", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  parentId: text("parent_id"),
+  tmdbCollectionId: integer("tmdb_collection_id"),
+  posterPath: text("poster_path"),
+  note: text("note"),
+  hue: smallint("hue"),
+}, (t) => ({
+  parent: foreignKey({ name: "franchises_parent_id_franchises_id_fk", columns: [t.parentId], foreignColumns: [t.id] }),
+  hue: check("franchises_hue_check", sql`${t.hue} BETWEEN 1 AND 8`),
+}));
+
+export const franchiseTitles = pgTable("franchise_titles", {
+  franchiseId: text("franchise_id").notNull().references(() => franchises.id, { onDelete: "cascade" }),
+  titleId: text("title_id").notNull().references(() => titles.id, { onDelete: "cascade" }),
+  releaseOrdinal: integer("release_ordinal"),       // release order
+  chronologyOrdinal: integer("chronology_ordinal"), // in-universe order, optional
+}, (t) => ({ pk: primaryKey({ columns: [t.franchiseId, t.titleId] }) }));
+
+// A person TMDB credits, one row however many titles credit them (2.12, 2.20).
+export const people = pgTable("people", {
+  id: text("id").primaryKey(),              // 'person-525'
+  tmdbId: integer("tmdb_id").notNull().unique(),
+  name: text("name").notNull(),
+});
+
+// Credits are rows, as comics' are (2.12): a director's page and a cast filter
+// are joins. Cast is the top ten billed, ordinal 1…10.
+export const titleCredits = pgTable("title_credits", {
+  titleId: text("title_id").notNull().references(() => titles.id, { onDelete: "cascade" }),
+  personId: text("person_id").notNull().references(() => people.id, { onDelete: "cascade" }),
+  role: text("role").notNull(),             // director | creator | cast
+  ordinal: integer("ordinal"),              // billing order; required for cast
+}, (t) => ({
+  pk: primaryKey({ columns: [t.titleId, t.personId, t.role] }),
+  byPerson: index("title_credits_person_id_idx").on(t.personId),
+  role: check("title_credits_role_check", sql`${t.role} IN ('director', 'creator', 'cast')`),
+  ordinal: check("title_credits_ordinal_check",
+    sql`${t.role} <> 'cast' OR (${t.ordinal} IS NOT NULL AND ${t.ordinal} BETWEEN 1 AND 10)`),
+}));
+
+// A title's own status (2.5b, 2.20, D-105). A film's is required. A show's is
+// NULL (the row holds only its rating and notes), `dropped` or `parked`: its other
+// states are derived from season_status in show_progress, never written here. A
+// CHECK can't read titles.kind, so the row carries kind, held equal to the
+// title's by the (title_id, kind) foreign key, and the CHECK reads that.
+// parked_on is the Eastern day it was parked, set exactly while parked, as
+// book_status.parked_on. watched_on is an Eastern day (D-67), NULL when unknown.
+export const titleStatus = pgTable("title_status", {
+  titleId: text("title_id").primaryKey(),
+  kind: text("kind").notNull(),
+  status: text("status"),                   // film: to_watch | watching | watched | dropped | parked; show: NULL | dropped | parked
+  watchedOn: date("watched_on", { mode: "string" }),
+  rating: doublePrecision("rating"),
+  notes: text("notes"),
+  parkedOn: date("parked_on", { mode: "string" }),
+}, (t) => ({
+  title: foreignKey({
+    name: "title_status_title_id_kind_titles_id_kind_fk",
+    columns: [t.titleId, t.kind],
+    foreignColumns: [titles.id, titles.kind],
+  }).onDelete("cascade"),
+  status: check("title_status_status_check", sql`
+    (${t.kind} = 'movie' AND ${t.status} IS NOT NULL AND ${t.status} IN ('to_watch', 'watching', 'watched', 'dropped', 'parked'))
+    OR (${t.kind} = 'tv' AND (${t.status} IS NULL OR ${t.status} IN ('dropped', 'parked')))`),
+  parked: check("title_status_parked_on_check", sql`(${t.parkedOn} IS NOT NULL) = (${t.status} IS NOT DISTINCT FROM 'parked')`),
+}));
+
+// A season's status: the unit watch counts (D-179). Never parked or dropped: a show
+// is. started_on is the Eastern day the season entered `watching`, so when a show
+// was last touched (8.7's *Paused*) is derived, never stored; watched_on is the
+// Eastern day it was finished, NULL when unknown (D-67).
+export const seasonStatus = pgTable("season_status", {
+  seasonId: text("season_id").primaryKey().references(() => seasons.id, { onDelete: "cascade" }),
+  status: text("status").notNull().default("to_watch"), // to_watch | watching | watched
+  startedOn: date("started_on", { mode: "string" }),
+  watchedOn: date("watched_on", { mode: "string" }),
+  rating: doublePrecision("rating"),
+  notes: text("notes"),
+}, (t) => ({
+  status: check("season_status_status_check", sql`${t.status} IN ('to_watch', 'watching', 'watched')`),
+}));
+
+// The watch log, read_events' pattern: a rewatch appends, never overwrites. A film
+// or a season, exactly one; rewatch_of is the same item's previous watch.
+export const watchEvents = pgTable("watch_events", {
+  id: serial("id").primaryKey(),
+  titleId: text("title_id").references(() => titles.id, { onDelete: "cascade" }),
+  seasonId: text("season_id").references(() => seasons.id, { onDelete: "cascade" }),
+  watchedOn: date("watched_on", { mode: "string" }), // an Eastern day (D-67), NULL when unknown
+  rewatchOf: integer("rewatch_of"),
+  note: text("note"),
+}, (t) => ({
+  rewatchOf: foreignKey({
+    name: "watch_events_rewatch_of_watch_events_id_fk",
+    columns: [t.rewatchOf],
+    foreignColumns: [t.id],
+  }).onDelete("set null"),
+  oneItem: check("watch_events_one_item_check", sql`num_nonnulls(${t.titleId}, ${t.seasonId}) = 1`),
+}));
+
+// A titles shelf's items (2.5e), as shelf_books: a real foreign key each, never a
+// polymorphic table. The note is why it is on this shelf (5.1, 8.6).
+export const shelfTitles = pgTable("shelf_titles", {
+  shelfId: text("shelf_id").notNull().references(() => shelves.id, { onDelete: "cascade" }),
+  titleId: text("title_id").notNull().references(() => titles.id, { onDelete: "cascade" }),
+  ordinal: integer("ordinal").notNull(),    // position on the shelf, 1…N
+  note: text("note"),
+}, (t) => ({ pk: primaryKey({ columns: [t.shelfId, t.titleId] }) }));
+
+/* ------------------------------------------------------------------ *
  * Live API cache
  * ------------------------------------------------------------------ */
 
