@@ -43,7 +43,8 @@ export async function saveTitle({ title, seasons: seasonRows, credits }: TmdbTit
 
     await tx.delete(titleCredits).where(eq(titleCredits.titleId, id));
     if (credits.length) {
-      const persons = [...new Map(credits.map((c) => [c.tmdbId, c.name])).entries()];
+      // In tmdb_id order, so two writes sharing people lock their rows in one order and never deadlock.
+      const persons = [...new Map(credits.map((c) => [c.tmdbId, c.name])).entries()].sort(([x], [y]) => x - y);
       await tx.insert(people)
         .values(persons.map(([tmdbId, name]) => ({ id: `person-${tmdbId}`, tmdbId, name })))
         .onConflictDoUpdate({ target: people.tmdbId, set: { name: sql`excluded.name` } });

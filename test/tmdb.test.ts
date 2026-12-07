@@ -215,6 +215,32 @@ describe("the catalog write: one /tv/{id} answer becomes titles, seasons, people
       .toEqual([{ season_id: "tv-95396-s1", status: "watched", started_on: "2026-01-02" }]);
   });
 
+  it("a re-read with a changed cast replaces the title's credits: who left goes, who joined comes in billing order", async () => {
+    await catalog.saveTitle(await read("tv", TV.id));
+    const recast = {
+      ...TV,
+      created_by: [],
+      credits: {
+        ...TV.credits,
+        cast: [
+          { ...TV.credits.cast[0], id: 900099, name: "Cast New", order: 0 },
+          ...TV.credits.cast.filter((c) => c.id !== 900001 && c.id !== 900003),
+        ],
+      },
+    };
+    answer = () => Response.json(recast);
+    await catalog.saveTitle(await read("tv", TV.id));
+    const credits = await sql`SELECT c.role, p.name, c.ordinal FROM title_credits c JOIN people p ON p.id = c.person_id
+      WHERE c.title_id = 'tv-95396' ORDER BY c.ordinal`;
+    expect(credits.map((c) => [c.ordinal, c.name])).toEqual([
+      [1, "Cast New"], [2, "Cast Two"], [3, "Cast Four"], [4, "Cast Five"], [5, "Cast Six"],
+      [6, "Cast Seven"], [7, "Cast Eight"], [8, "Cast Nine"], [9, "Cast Ten"], [10, "Cast Eleven"],
+    ]);
+    expect(credits.every((c) => c.role === "cast")).toBe(true);
+    // The people who left keep their people row: another title may credit them.
+    expect(await sql`SELECT count(*)::int AS n FROM people WHERE tmdb_id IN (900001, 900003, 2367935)`).toEqual([{ n: 3 }]);
+  });
+
   it("writes no status row: that is the add's", async () => {
     await catalog.saveTitle(await read("tv", TV.id));
     await catalog.saveTitle(await read("movie", MOVIE.id));

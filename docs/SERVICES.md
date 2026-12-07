@@ -32,7 +32,7 @@ variables were not checked from here: compare them by hand with
 | [wsrv.nl](#wsrvnl) | Small copies of the covers, at twice each box's width (4.3b, D-192) | None | None | Free | In use (the app's cover images) |
 | [Calibre](#calibre) | Word counts, series, read dates from your ebook library | None: a local app | `CALIBRE_LIBRARY` (a folder path, not a secret); the sync's `CALIBRE_SYNC_URL`, `CALIBRE_SERVER_URL`, `CALIBREDB`, `CALIBRE_SYNC_READS` | Free | In use (ETL; the sync, 4.4) |
 | [Google Sheets](#google-sheets) | `Comics.xlsx` and `Books.xlsx`, the record until cutover | Your Google account | None: exported by hand | Free | Until cutover (1.26) |
-| [TMDB](#tmdb) | Films and TV (Phase 8): Watch search, titles, seasons, credits | themoviedb.org account | `TMDB_API_KEY` | Free, non-commercial; credit TMDB on screen | In use (the client, 8.1; search from 8.2) |
+| [TMDB](#tmdb) | Films and TV (Phase 8): Watch search, titles, seasons, credits | themoviedb.org account (to create: Owner checklist) | `TMDB_API_KEY` | Free, non-commercial; credit TMDB on screen | In use from 8.1 (the client); answers once the key is set, search from 8.2 |
 | [MusicBrainz](#later-musicbrainz) | Music (Phase 9) | None | None | Free | Later |
 
 Comic Vine, Google Books and the Marvel API appear in architecture § 10 as
@@ -77,7 +77,7 @@ to be changed in both.
 | `CALIBRE_SERVER_URL` | Calibre's content server on your PC, which the sync writes through while it answers (not secret) | ✓ (empty: `http://localhost:8080`) | — | — | — | Calibre → Preferences → Sharing over the net |
 | `CALIBREDB` | Where `calibredb` is (not secret) | ✓ (empty: on PATH, else `C:\Program Files\Calibre2`) | — | — | — | Calibre's install folder |
 | `CALIBRE_SYNC_READS` | `true` lets the sync write the Ledger's reads into Calibre | `false` | — | — | — | You set it at the books cutover (1.26) |
-| `TMDB_API_KEY` | TMDB for Watch (8.1: `src/lib/tmdb.ts`; search and add from 8.2) | ✓ | — | — | Production (and Preview, to search on a preview) | themoviedb.org → Settings → API (the API key, or the API Read Access Token) |
+| `TMDB_API_KEY` | TMDB for Watch (8.1: `src/lib/tmdb.ts`; search and add from 8.2) | ✓ | — | — | Production (and Preview, to search on a preview), before 8.2 | themoviedb.org → Settings → API (the API key, or the API Read Access Token) |
 
 ## GitHub
 
@@ -121,7 +121,7 @@ to be changed in both.
   | `SESSION_SECRET` | its own value | its own value | its own value |
   | `LEDGER_LIVE_DB_HOST` | — | ✓ | — |
   | `METRON_USERNAME`, `METRON_PASSWORD` | ✓ | optional | — |
-  | `TMDB_API_KEY` | ✓ | optional | — |
+  | `TMDB_API_KEY` | ✓ (before 8.2) | optional | — |
   | `HARDCOVER_API_TOKEN` | ✓ | optional | — |
 
 - **Two tokens, both in GitHub:** `VERCEL_TOKEN` (an account token, scoped to
