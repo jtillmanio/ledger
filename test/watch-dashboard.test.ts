@@ -261,7 +261,7 @@ describe("2026 so far (AC-4)", () => {
     expect(await w.watchYearSoFar(2025)).toEqual({ films: 1, seasons: 2, shows: 1 });
   });
 
-  it("counts nothing undated, dropped, removed or from Specials", async () => {
+  it("counts no undated watch, removed title or Special, and a dropped show's seasons but not the show", async () => {
     await film(sql, "movie-1", { status: "watched", watched: [null] });
     await film(sql, "movie-2", { status: "watched", watched: ["2026-02-01"], deleted: true });
     await show(sql, "tv-3", 1, { dropped: true });

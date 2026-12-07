@@ -81,7 +81,7 @@ Approved 2026-12-07 (owner: "approve"; question 3 answered *films now, series la
    - `watchUpNext({ kind, genre }, limit = 5, day)`: shows in state `to_watch` or `watching` with a `next_season`, no season `watching`, not Paused; films `to_watch` or with no status row (`watch-writes`' blank). Order `added_at`, id. Answers `rows`, `total` and genre chips with counts (computed before the genre filter).
    - `watchPaused(day)`: shows in state `watching` last touched more than 28 days before `day`; last touch = the latest of `season_status.watched_on`, `season_status.started_on` and the seasons' `watch_events.watched_on` (D-213 (3)); no known touch is not Paused; `caught_up` never (its state). Each row: the season to mark (the watching one, else `next_season`) and the last touch.
    - `watchYearSoFar(year)`: films and seasons (1 and up) from `watch_events` dated in the year, each watch counted, rewatches included (D-65's rule); shows finished = state `watched` or `caught_up` whose latest season `watched_on` falls in the year.
-3. `test/watch-fixtures.ts` (new): `film`, `show`, `mark` helpers and `seedStarWars` (14 titles, 7 watched, Andor S1 watched and S2 watching), shared with TASK-197's browser seed. Not added to `test/e2e/global-setup.ts` now: it would break the first-run watch spec.
+3. `test/watch-fixtures.ts` (new): `film`, `show`, `season` helpers and `seedStarWars` (14 titles, 7 watched, Andor S1 watched and S2 watching), shared with TASK-197's browser seed. Not added to `test/e2e/global-setup.ts` now: it would break the first-run watch spec.
 
 **Files**
 - `src/db/watch-queries.ts` (new). Flagged: instead of `src/db/queries.ts` (3,400 lines), beside `watch-writes.ts`.

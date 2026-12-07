@@ -153,7 +153,8 @@ export async function watchUpNext(filter: UpNextFilter = {}, limit = UP_NEXT_ROW
       (SELECT COUNT(*)::int FROM shown) AS total,
       (SELECT COALESCE(json_agg(json_build_object('genre', c.genre, 'titles', c.titles)
               ORDER BY c.titles DESC, c.genre), '[]'::json)
-       FROM (SELECT g AS genre, COUNT(*)::int AS titles FROM kinds, unnest(kinds.genres) g GROUP BY g) c) AS genres
+       FROM (SELECT g AS genre, COUNT(DISTINCT kinds.id)::int AS titles
+             FROM kinds, unnest(kinds.genres) g GROUP BY g) c) AS genres
   `;
   return row;
 }
