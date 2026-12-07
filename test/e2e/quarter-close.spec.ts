@@ -212,8 +212,9 @@ for (const at of ["w390-light", "w1280-light"]) {
     }
 
     // The toast's Undo takes the last decision back too.
+    // The row answers before the write lands: wait for the database, not the click.
     await rowOf(sheet, "e").getByRole("button", { name: /^Next quarter/ }).click();
-    expect(await planOf(INTO)).toEqual([["a", 1], ["b", 2], ["g", 3], ["e", 4]]);
+    await expect.poll(() => planOf(INTO)).toEqual([["a", 1], ["b", 2], ["g", 3], ["e", 4]]);
     expect((await lastIn(INTO))).toBe(4);
     await page.locator(".toast").getByRole("button", { name: "Undo" }).click();
     await expect.poll(() => planOf(ENDED)).toEqual([["e", 1], ["f", 2]]);
@@ -222,7 +223,8 @@ for (const at of ["w390-light", "w1280-light"]) {
     await rowOf(sheet, "e").getByRole("button", { name: /^On deck/ }).click();
     await rowOf(sheet, "f").getByRole("button", { name: /^Someday/ }).click();
     await expect(sheet.locator(".cl-none")).toHaveText("Nothing left to decide.");
-    expect((await planOf("on_deck")).map(([k]) => k)).toEqual(["e"]);
+    await expect.poll(async () => (await planOf("on_deck")).map(([k]) => k)).toEqual(["e"]);
+    await expect.poll(() => planOf(ENDED)).toEqual([]);
     expect(await planOf("someday")).toEqual([]);
     expect(await statusOf("f")).toBe("to_read");
     await sheet.getByRole("button", { name: "Done" }).click();
