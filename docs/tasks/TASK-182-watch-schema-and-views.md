@@ -79,6 +79,7 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 - TASK-186: `season_status.started_on` is written on entering `watching`; `watched_on` and `started_on` are the Eastern day (approved at plan)
 - TASK-200: parked is `title_status.status = 'parked'` with `parked_on` (approved at plan)
 - 8.7's *Paused*: derived from `watch_events.watched_on`, `season_status.watched_on` and `season_status.started_on` (approved at plan)
+- Schema review R1 (MINOR): no index on the reverse foreign keys (`franchise_titles.title_id`, `shelf_titles.title_id`, `watch_events.title_id` / `season_id` / `rewatch_of`, `franchises.parent_id`); small single-user tables, worth adding when the title and franchise pages query them
 
 ## Plan
 
