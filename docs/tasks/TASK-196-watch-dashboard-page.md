@@ -26,6 +26,7 @@ Watch opens on a dashboard like comics and books: what you're watching now with 
 - **The thumb bar** (`src/components/ThumbBar.tsx`, from 1.8b, TASK-015): slot 1 *Mark S{n} watched*, slot 2 *+ Add*. The entry names search as slot 3, but 6.25 moved search to the phone's top bar (D-178, MR-D2): the plan reconciles the two.
 - **Nothing red** on a dashboard (hard rule 6); Paused is grey because it has no colour meaning.
 - Decisions: D-40, D-178, D-179, D-180, FP-D12, R1-08. Design: B1–B6, B27; `docs/04-design.md` § 12. The dashboards; mockup `watchlist`.
+- *From TASK-195 (8.7, PR #426):* the reads are `src/db/watch-queries.ts`, one statement each, every one taking the Eastern day: `watchNow(day)` (one row per show, its lowest season under way, then films with status `watching`), `watchUpNext({ kind, genre }, limit, day)` (`rows`, `total` for *All 61*, and `genres` chips counted before the genre narrows the queue), `watchPaused(day)` (each row's `season_id` is the season its *Mark S{n} watched* marks, with `last_touched`) and `watchYearSoFar(year)` (`films`, `seasons`, `shows`). There is no *What's reachable* read or slot (D-216 (1), MR-Q7). A *Paused* show is in neither Now nor Up next (D-216 (2)). Add the route's query budget in `test/query-budget.test.ts`: four reads in one wave, plus whatever else the page needs.
 
 ## Acceptance criteria
 
