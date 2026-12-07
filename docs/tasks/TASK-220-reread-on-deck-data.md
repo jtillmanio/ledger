@@ -1,7 +1,7 @@
 ---
 id: TASK-220
 title: 5.39 A reread can go On deck (1 of 2) — the write, and every On deck reader lists it
-status: In progress
+status: Review
 depends_on: []
 size: M
 model: opus
@@ -37,7 +37,7 @@ A book you've read can be put On deck as a reread, ranked with the rest of On de
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim. This part proves the whole `npm test` half. TASK-221 proves the browser half): (proposed; the owner agrees it by merging or edits it first)
+- [x] AC-1 (roadmap **Check:**, verbatim. This part proves the whole `npm test` half. TASK-221 proves the browser half): (proposed; the owner agrees it by merging or edits it first)
 `npm test`: with two books On deck, planning Read book R On deck writes one
 row at ordinal 3 with `reread` set and leaves R Read with its rank; `onDeck`
 lists R third, marked a reread; `plan_capacity` is unchanged; with today
@@ -46,10 +46,10 @@ back third; *Read again* sets R Reading and leaves no plan row. In the
 browser (0.11) at 390 and 1280px: *Plan for…* in a Read book's `⋯` in the
 Library offers *On deck*, the dashboard's On deck shows R tagged *Reread*,
 axe passes.
-- [ ] AC-2: With R On deck third, `booksUpNext`'s On deck group, the Library's `sort=plan` and `plan_suggestions`' `on_deck` group each list R third, with a reread flag. `plan_suggestions` lists R under *On deck* and in no other group.
-- [ ] AC-3: Moving R from On deck to the top with 5.33's *Move to top* gives On deck R, then the two others, at 1–3. Moving R to Someday removes its On deck row and leaves R Read. Each undo restores the order before it.
-- [ ] AC-4: *Read again* on R takes its On deck row out and leaves the other two at 1–2. Its undo sets R back to Read and R back third. A reread planned in 2027-Q1 that is started keeps its 2027-Q1 row (5.26 unchanged).
-- [ ] AC-5: A second reread row for R (On deck while its reread is planned in 2027-Q1) is still refused, writing nothing. `test/plan-reread.test.ts` and `test/on-deck-rank.test.ts` pass apart from the assertions that a reread is refused On deck, which change to this task's rule.
+- [x] AC-2: With R On deck third, `booksUpNext`'s On deck group, the Library's `sort=plan` and `plan_suggestions`' `on_deck` group each list R third, with a reread flag. `plan_suggestions` lists R under *On deck* and in no other group.
+- [x] AC-3: Moving R from On deck to the top with 5.33's *Move to top* gives On deck R, then the two others, at 1–3. Moving R to Someday removes its On deck row and leaves R Read. Each undo restores the order before it.
+- [x] AC-4: *Read again* on R takes its On deck row out and leaves the other two at 1–2. Its undo sets R back to Read and R back third. A reread planned in 2027-Q1 that is started keeps its 2027-Q1 row (5.26 unchanged).
+- [x] AC-5: A second reread row for R (On deck while its reread is planned in 2027-Q1) is still refused, writing nothing. `test/plan-reread.test.ts` and `test/on-deck-rank.test.ts` pass apart from the assertions that a reread is refused On deck, which change to this task's rule.
 
 ## Out of scope
 
@@ -121,13 +121,17 @@ Approved 2026-12-07 (owner's standing approval with Claude's recommendations, in
 
 _Filled by /implement-task. One line per round._
 
+- Verify R1 FAIL(2): `plan-period-migration.test.ts` (0013's down file didn't drop `listed_level`) → fixed; `e2e-guard.test.ts` (a Playwright transform-cache temp file open error, Windows) → passes on re-run | Verify R2 PASS (`eslint-ignores.test.ts` timed out at 5 s under load, unrelated to the change, passes alone)
+- Spec R1 CHANGES (Follow-ups bullet had two destinations and none at its end; optional: plan revision 3's `planSearch.reread` untested) → both fixed | Schema R1 APPROVE (one minor → roadmap 5.32) | Audit R1 PASS (8/12 new tests, the changed plan-reread and plan-search tests and `test_views.sql` fail against the base; the 4 that pass are guards the ACs call unchanged)
+- Spec R2 APPROVE (both round-1 findings fixed) | Close-out follow-ups check APPROVE (3 placed, 0 ticks; 5.39's task list row partial, TASK-221 Ready) | Claude PR review: no issues
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 2 (spec R2 is the close-out check)
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 3
