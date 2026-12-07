@@ -32,10 +32,16 @@ export function dryRunNotice(input: {
 }): string | null;
 export function directUrl(url: string): string;
 export function refProblem(ref: string | undefined, dryRun: boolean): string | null;
+export function ciCommit(input: {
+  target: { sha: string } | null;
+  tip: string | null;
+  unreleasedFiles: string[];
+}): string | null;
 export function releaseProblems(input: {
   live: boolean;
   target: { sha: string; url: string } | null;
   ci: { status: string; conclusion: string | null } | null;
+  ciSha?: string | null;
   unreleasedFiles: string[];
   pending: string[];
   unknown: number[];

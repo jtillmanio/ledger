@@ -1412,6 +1412,7 @@ on `main` expects yet.
 | What                                       | Do                                                                                                   |
 | ------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
 | Refused: CI still running / newer building | Wait, run it again                                                                                   |
+| Refused: CI failure on the build | Fix it on a branch and merge. A fix that changes only tests, docs or config gets no build, so Release judges main's tip's CI instead (*CI on it* names that commit): run it again once that CI is green |
 | Promote failed after migrating             | Run it again: nothing is left to migrate, so it only promotes                                        |
 | Promote says the build was already promoted | It is live already. Nothing to do                                                                   |
 | Promote: 401 or 403                        | The `VERCEL_TOKEN` secret is expired or has no access to the team: make a new one (10e step 2)       |

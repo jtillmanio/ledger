@@ -13,7 +13,7 @@ on:
     - cron: "0 8 * * *"
 
 # A newer push (or the e2e:full label) cancels a PR's older run. Runs on main
-# are never cancelled: Release checks CI on the exact commit it promotes. The
+# are never cancelled: Release reads CI on main's commits (see `check`). The
 # nightly run has a group of its own, so it never holds up or cancels one.
 concurrency:
   group: ci-${{ github.event_name == 'schedule' && 'nightly' || github.ref }}
@@ -28,7 +28,8 @@ env:
   APP_PASSCODE: ci
 
 # The work runs in parallel jobs and `check` gathers them. Release reads the
-# check run named `check` on the commit it promotes (scripts/release.mjs), so
+# check run named `check` on the commit it promotes, or on main's tip when
+# only tests, docs or config changed after it (scripts/release.mjs), so
 # that job's verdict is the whole of CI's: it fails unless every job it needs
 # passed, or the browser suite was skipped because `scope` said so.
 jobs:

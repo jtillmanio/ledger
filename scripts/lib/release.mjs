@@ -227,19 +227,36 @@ export function refProblem(ref, dryRun) {
 }
 
 /**
+ * The commit whose CI `check` vouches for releasing target: main's tip when
+ * everything main changed after target is a file Vercel skips (tests, docs, CI
+ * config), because the tip's CI ran on the same app with the newest tests;
+ * otherwise target itself. Without this, a test-only fix to a red main could
+ * never be released: Vercel builds nothing for it, so the newest build stays
+ * the red commit and Release kept reading that commit's red run.
+ */
+export function ciCommit({ target, tip, unreleasedFiles }) {
+  if (!target) return null;
+  return tip && !needsBuild(unreleasedFiles) ? tip : target.sha;
+}
+
+/**
  * Every reason not to release, or an empty list.
  *   live:             the repo variable LEDGER_LIVE is "true" (cutover done)
  *   target:           { sha, url } of the newest ready production deployment, or null
- *   ci:               { status, conclusion } of CI's `check` job on target.sha, or null
+ *   ci:               { status, conclusion } of CI's `check` job on ciSha, or null
+ *   ciSha:            the commit ci is from (ciCommit); target.sha when omitted
  *   unreleasedFiles:  app files changed on main after target.sha
  *   pending, unknown: from pendingMigrations
  */
-export function releaseProblems({ live, target, ci, unreleasedFiles, pending, unknown }) {
+export function releaseProblems({ live, target, ci, ciSha, unreleasedFiles, pending, unknown }) {
   if (!target) {
     return ["No ready production deployment of a main commit was found. Check Vercel's Deployments tab."];
   }
   const problems = [];
   const sha = target.sha.slice(0, 7);
+  const on = !ciSha || ciSha === target.sha
+    ? sha
+    : `${ciSha.slice(0, 7)} (main's tip; only tests, docs or config changed since ${sha}, whose build is released)`;
   if (needsBuild(unreleasedFiles)) {
     problems.push(
       `main has app changes after ${sha} with no ready deployment yet ` +
@@ -247,9 +264,9 @@ export function releaseProblems({ live, target, ci, unreleasedFiles, pending, un
         "Wait for Vercel to finish building, or fix the failed build, then run Release again.",
     );
   }
-  if (!ci) problems.push(`CI has not run on ${sha}.`);
-  else if (ci.status !== "completed") problems.push(`CI is still running on ${sha}. Run Release again when it is green.`);
-  else if (ci.conclusion !== "success") problems.push(`CI ${ci.conclusion} on ${sha}. Nothing that failed CI is released.`);
+  if (!ci) problems.push(`CI has not run on ${on}.`);
+  else if (ci.status !== "completed") problems.push(`CI is still running on ${on}. Run Release again when it is green.`);
+  else if (ci.conclusion !== "success") problems.push(`CI ${ci.conclusion} on ${on}. Nothing that failed CI is released.`);
   if (unknown.length) {
     problems.push(
       `The live database has ${unknown.length} migration(s) that ${sha}'s drizzle/ does not list. ` +
