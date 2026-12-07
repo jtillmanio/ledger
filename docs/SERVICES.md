@@ -32,8 +32,8 @@ variables were not checked from here: compare them by hand with
 | [wsrv.nl](#wsrvnl) | Small copies of the covers, at twice each box's width (4.3b, D-192) | None | None | Free | In use (the app's cover images) |
 | [Calibre](#calibre) | Word counts, series, read dates from your ebook library | None: a local app | `CALIBRE_LIBRARY` (a folder path, not a secret); the sync's `CALIBRE_SYNC_URL`, `CALIBRE_SERVER_URL`, `CALIBREDB`, `CALIBRE_SYNC_READS` | Free | In use (ETL; the sync, 4.4) |
 | [Google Sheets](#google-sheets) | `Comics.xlsx` and `Books.xlsx`, the record until cutover | Your Google account | None: exported by hand | Free | Until cutover (1.26) |
-| [TMDB](#later-tmdb-musicbrainz) | Films and TV (Phase 8) | Not created yet | `TMDB_API_KEY` | Free, non-commercial | Later |
-| [MusicBrainz](#later-tmdb-musicbrainz) | Music (Phase 9) | None | None | Free | Later |
+| [TMDB](#tmdb) | Films and TV (Phase 8): Watch search, titles, seasons, credits | themoviedb.org account | `TMDB_API_KEY` | Free, non-commercial; credit TMDB on screen | In use (the client, 8.1; search from 8.2) |
+| [MusicBrainz](#later-musicbrainz) | Music (Phase 9) | None | None | Free | Later |
 
 Comic Vine, Google Books and the Marvel API appear in architecture § 10 as
 alternatives. Nothing calls them, and they need no account.
@@ -77,7 +77,7 @@ to be changed in both.
 | `CALIBRE_SERVER_URL` | Calibre's content server on your PC, which the sync writes through while it answers (not secret) | ✓ (empty: `http://localhost:8080`) | — | — | — | Calibre → Preferences → Sharing over the net |
 | `CALIBREDB` | Where `calibredb` is (not secret) | ✓ (empty: on PATH, else `C:\Program Files\Calibre2`) | — | — | — | Calibre's install folder |
 | `CALIBRE_SYNC_READS` | `true` lets the sync write the Ledger's reads into Calibre | `false` | — | — | — | You set it at the books cutover (1.26) |
-| `TMDB_API_KEY` | Phase 8 | Empty | — | — | From Phase 8 | themoviedb.org → account settings |
+| `TMDB_API_KEY` | TMDB for Watch (8.1: `src/lib/tmdb.ts`; search and add from 8.2) | ✓ | — | — | Production (and Preview, to search on a preview) | themoviedb.org → Settings → API (the API key, or the API Read Access Token) |
 
 ## GitHub
 
@@ -121,7 +121,7 @@ to be changed in both.
   | `SESSION_SECRET` | its own value | its own value | its own value |
   | `LEDGER_LIVE_DB_HOST` | — | ✓ | — |
   | `METRON_USERNAME`, `METRON_PASSWORD` | ✓ | optional | — |
-  | `TMDB_API_KEY` | Phase 8 | Phase 8 | Phase 8 |
+  | `TMDB_API_KEY` | ✓ | optional | — |
   | `HARDCOVER_API_TOKEN` | ✓ | optional | — |
 
 - **Two tokens, both in GitHub:** `VERCEL_TOKEN` (an account token, scoped to
@@ -253,10 +253,25 @@ to be changed in both.
   by hand into `etl/data/` (Step 5). After cutover (1.26) the Sheets are
   history.
 
-## Later: TMDB, MusicBrainz
+## TMDB
 
-- **TMDB** (Phase 8): a free account at themoviedb.org for `TMDB_API_KEY`, in
-  `.env` and Vercel. The UI has to credit TMDB and JustWatch.
+- **Account:** themoviedb.org, free, non-commercial.
+- **Key:** `TMDB_API_KEY`, server-side only, in `.env` (named in
+  `.env.example`) and Vercel. Either TMDB credential works: the v3 API key
+  (sent as `api_key`) or the v4 API Read Access Token (sent as a Bearer
+  header). Without it the client answers `unconfigured` and asks nothing.
+- **What uses it:** `src/lib/tmdb.ts` (8.1): `/search/multi`, `/movie/{id}`
+  and `/tv/{id}` with credits, read on a submit, never on a page render, and
+  written to `titles`, `seasons`, `people` and `title_credits`
+  (`src/db/watch-catalog.ts`); `/configuration` once per server instance for
+  the image base. No database cache (D-213). Search and add arrive with 8.2.
+- **Condition:** every `/watch` page credits TMDB (`src/components/TmdbCredit.tsx`);
+  8.9 adds JustWatch beside it.
+- **If it lapses:** a revoked key answers 401, which the client reports as
+  `failed`; make a new one on the same settings page.
+
+## Later: MusicBrainz
+
 - **MusicBrainz and the Cover Art Archive** (Phase 9): no account, a real
   `User-Agent`, one request a second.
 

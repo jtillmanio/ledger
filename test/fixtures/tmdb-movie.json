@@ -1,0 +1,44 @@
+{
+  "_note": "Task 8.1 (TASK-183): a /movie/{id}?append_to_response=credits answer in TMDB's documented shape, trimmed: two directors in the crew beside a writer, a collection, and cast. Hand-built (no key to record with); the title, its TMDB id and its directors are real, the ids of people and other values illustrative.",
+  "adult": false,
+  "backdrop_path": "/ss0Os3uWJfQAENILHZUdX8Tt1OC.jpg",
+  "belongs_to_collection": { "id": 999001, "name": "Illustrative Collection", "poster_path": null, "backdrop_path": null },
+  "budget": 25000000,
+  "genres": [
+    { "id": 28, "name": "Action" },
+    { "id": 12, "name": "Adventure" },
+    { "id": 878, "name": "Science Fiction" }
+  ],
+  "id": 545611,
+  "imdb_id": "tt6710474",
+  "original_language": "en",
+  "original_title": "Everything Everywhere All at Once",
+  "overview": "An aging Chinese immigrant is swept up in an insane adventure, where she alone can save what's important to her.",
+  "popularity": 70.4,
+  "poster_path": "/w3LxiVYdWWRvEVdn5RYq6jIqkb1.jpg",
+  "production_companies": [
+    { "id": 41077, "logo_path": null, "name": "A24", "origin_country": "US" },
+    { "id": 115643, "logo_path": null, "name": "AGBO", "origin_country": "US" }
+  ],
+  "release_date": "2022-03-24",
+  "revenue": 140000000,
+  "runtime": 140,
+  "status": "Released",
+  "tagline": "The universe is so much bigger than you realize.",
+  "title": "Everything Everywhere All at Once",
+  "video": false,
+  "vote_average": 7.8,
+  "vote_count": 6000,
+  "credits": {
+    "cast": [
+      { "adult": false, "gender": 1, "id": 910002, "name": "Film Cast Two", "character": "Two", "credit_id": "m2", "order": 1 },
+      { "adult": false, "gender": 1, "id": 910001, "name": "Film Cast One", "character": "One", "credit_id": "m1", "order": 0 }
+    ],
+    "crew": [
+      { "adult": false, "gender": 2, "id": 910101, "name": "Daniel Kwan", "credit_id": "k1", "department": "Writing", "job": "Writer" },
+      { "adult": false, "gender": 2, "id": 910101, "name": "Daniel Kwan", "credit_id": "k2", "department": "Directing", "job": "Director" },
+      { "adult": false, "gender": 2, "id": 910102, "name": "Daniel Scheinert", "credit_id": "s1", "department": "Directing", "job": "Director" },
+      { "adult": false, "gender": 2, "id": 910103, "name": "First Assistant", "credit_id": "a1", "department": "Directing", "job": "First Assistant Director" }
+    ]
+  }
+}

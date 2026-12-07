@@ -1,14 +1,14 @@
 ---
 id: TASK-183
 title: 8.1 Schema and TMDB client (2 of 2) — the TMDB client, the catalog rows from its answers, and the attribution
-status: Ready
+status: In progress
 depends_on: [TASK-182]
 size: M
 model: opus
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 5650fe85
 ---
 
 # TASK-183 — 8.1 Schema and TMDB client (2 of 2) — the TMDB client, the catalog rows from its answers, and the attribution
@@ -73,9 +73,28 @@ status is accepted.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- Owner: create the TMDB account and set `TMDB_API_KEY` in `.env` and in Vercel (Production and Preview) before 8.2's search can answer (approved at plan)
+- TASK-184's search route test asserts the key's name and value never appear in its JSON, the route half of this task's key guard (approved at plan)
+- Candidate decision: the TMDB client's shape: no `tmdb_cache` table (D-213 (4)), `/configuration` kept in memory per server instance with TMDB's documented base as the fallback, `TMDB_API_KEY` taken as a v3 key or a v4 read token, and Next's built-in `server-only` with no new dependency (approved at plan)
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+*Approved 2026-12-07 ("approve plan with recommendations").*
+
+1. **Fixtures.** `test/fixtures/tmdb-search-dune.json` (`/search/multi`: a film, a show, a person), `test/fixtures/tmdb-tv-two-seasons.json` (`/tv/{id}?append_to_response=credits`: two seasons and Specials, a creator, twelve cast, networks, production companies, status, `episode_run_time`), `test/fixtures/tmdb-movie.json` (`/movie/{id}?append_to_response=credits`: crew with two directors, a collection). Written in TMDB's documented shape and trimmed (no key in `.env` to record with); the manual check with a real key covers the live shape.
+2. **`src/lib/tmdb.ts`** (new): `import "server-only"` (Next's built-in; vitest aliases it to an empty stub, no new dependency). `TmdbAnswer<T>` = `ok | rate_limited(retryIn) | error(reason: unconfigured | failed | not_found)`; 10 s timeout; the key sent as a Bearer header when it is a v4 read token, else as `api_key`. `searchTmdb(q)` (`/search/multi`, people dropped), `readTitle(kind, tmdbId)` (`/movie|tv/{id}?append_to_response=credits`), pure parsers `toSearchRows(body)` and `toTitle(kind, body)` → `{ title, seasons, credits }` (cast top ten by `order`; a film's directors from crew `job = 'Director'`; a show's creators from `created_by`; `runtime` = film runtime, else `episode_run_time[0]`, else `last_episode_to_air.runtime`). `imageBase()` reads `/configuration` once per server instance, in memory, falling back to `https://image.tmdb.org/t/p/`. No `tmdb_cache` table (D-213 (4)): no schema change.
+3. **`src/db/watch-catalog.ts`** (new): `saveTitle(parsed)` in one transaction: upsert `titles` on `(tmdb_id, kind)`, `seasons` on `(title_id, season_number)`, `people` on `tmdb_id`, and replace the title's `title_credits`. Never deletes a season, never writes or resets a status row; returns the title id.
+4. **Attribution.** `src/components/TmdbCredit.tsx` (new): the sentence as a `<p className="tmdb-credit">`; `.tmdb-credit` in `src/app/globals.css` (caption 12/16, `--muted`, a `--line` rule above, as MR-B1/B2 draw it); rendered at the foot of `src/app/watch/page.tsx`. `design/mockups.html` `watchempty` already draws the line: no redraw.
+5. **The key's docs.** `.env.example` comment (the client, 8.1) and `docs/SERVICES.md`'s TMDB rows from *Later* to in use.
+6. `vitest.config.ts`: alias `server-only` to `test/stubs/server-only.ts` (new, empty). *(Files not in "Files likely touched": this, the stub, `globals.css`, the e2e spec.)*
+
+**Test strategy.**
+
+- AC-1, AC-2 → `test/tmdb.test.ts` (TEST database): the search parse gives a `movie` and a `tv` row and drops the person; `/tv` with one stubbed call gives both seasons; `saveTitle` fills `networks`, `studios`, `tmdb_status`, `runtime`, `genres`, two numbered seasons with `episode_count`, the creator and ten cast in billing order; a second write keeps the counts and a `season_status` row; the key guard (no `"use client"` module value-imports `@/lib/tmdb`, no `NEXT_PUBLIC_*TMDB`, no answer, ok, error or 429, contains the key). The views' clauses of AC-1 are TASK-182's `test/watch-schema.test.ts`.
+- AC-3 → `test/tmdb.test.ts`: key unset → `error`/`unconfigured`, zero fetches; 429 with `Retry-After: 7` → `rate_limited`, 7; an aborted fetch → `error`.
+- AC-4, AC-5 → `test/e2e/watch-credit.spec.ts` (`watch` area): the credit is the last text in `main` at 360 and 1280px, real text, axe contrast in light and dark; no JS chunk the page loads contains `TMDB_API_KEY` or `api.themoviedb.org`. ui-verifier screenshots at each `ui.viewports` width.
+
+**Size.** About seven code and test files, three fixtures, three docs; no schema. Already the second half of a split: kept whole.
 
 ## Review log
 
