@@ -1,7 +1,7 @@
 ---
 id: TASK-220
 title: 5.39 A reread can go On deck (1 of 2) — the write, and every On deck reader lists it
-status: Review
+status: Done
 depends_on: []
 size: M
 model: opus
@@ -124,6 +124,7 @@ _Filled by /implement-task. One line per round._
 - Verify R1 FAIL(2): `plan-period-migration.test.ts` (0013's down file didn't drop `listed_level`) → fixed; `e2e-guard.test.ts` (a Playwright transform-cache temp file open error, Windows) → passes on re-run | Verify R2 PASS (`eslint-ignores.test.ts` timed out at 5 s under load, unrelated to the change, passes alone)
 - Spec R1 CHANGES (Follow-ups bullet had two destinations and none at its end; optional: plan revision 3's `planSearch.reread` untested) → both fixed | Schema R1 APPROVE (one minor → roadmap 5.32) | Audit R1 PASS (8/12 new tests, the changed plan-reread and plan-search tests and `test_views.sql` fail against the base; the 4 that pass are guards the ACs call unchanged)
 - Spec R2 APPROVE (both round-1 findings fixed) | Close-out follow-ups check APPROVE (3 placed, 0 ticks; 5.39's task list row partial, TASK-221 Ready) | Claude PR review: no issues
+- CI R1 PASS (7b0913a, every area, 10 shards) | Drift R1 merge as-is | CI R2 PASS (close-out head 0c11b9d) | Vercel pass | Lighthouse skipped (`LIGHTHOUSE_MODE` off) | Drift R2 merge as-is | Accepted on the owner's standing instruction (accept when green)
 
 ## Blocked
 
