@@ -496,8 +496,9 @@ h3.s .more{margin-left:auto;font-size:.8125rem;font-weight:600;color:var(--brand
   background:var(--brand-soft);padding:.1875rem .5rem;border-radius:var(--r-sm)}
 .lede{color:var(--muted);font-size:.8125rem;margin:0}
 .prov{margin-top:.75rem;font-size:.75rem;color:var(--faint);line-height:1.5}
-/* TMDB attribution at the foot of every /watch page (task 8.1; MR-B1, MR-B2 frames: a caption under a rule) */
-.tmdb-credit{margin:1.5rem 0 0;padding-top:.25rem;border-top:1px solid var(--line);font:var(--fs-caption) var(--sans);color:var(--muted)}
+/* TMDB attribution at the foot of every /watch page (task 8.1; MR-B1, MR-B2 frames: a caption under a rule
+   across the column, so not p's 66ch measure) */
+.tmdb-credit{max-width:none;margin:1.5rem 0 0;padding-top:.25rem;border-top:1px solid var(--line);font:var(--fs-caption) var(--sans);color:var(--muted)}
 
 /* --- grouped surfaces --- */
 .group{background:var(--surface);border:1px solid var(--rule);border-radius:var(--r-lg);

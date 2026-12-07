@@ -30,6 +30,15 @@ test("the TMDB attribution is the foot of /watch: real grey text under a rule, l
   expect(style["border-top-style"]).toBe("solid");
   expect(style["font-size"]).toBe("12px");
 
+  // A footer: its rule runs the width of the page's column, as the content above it does, not p's 66ch measure.
+  const widths = await credit.evaluate((el) => {
+    const main = el.parentElement!;
+    const cs = getComputedStyle(main);
+    const column = main.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    return { credit: Math.round(el.getBoundingClientRect().width), column: Math.round(column) };
+  });
+  expect(widths.credit).toBe(widths.column);
+
   // Above the fixed thumb bar once scrolled to the end, never under it.
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   const box = await credit.boundingBox();
