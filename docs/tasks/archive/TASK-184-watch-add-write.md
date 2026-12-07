@@ -1,7 +1,7 @@
 ---
 id: TASK-184
 title: 8.2 Search and add (1 of 2) — the search and add routes, Watched through, and the inbox note
-status: Review
+status: Done
 depends_on: [TASK-183]
 size: M
 model: opus
@@ -114,7 +114,7 @@ _Filled by /implement-task. One line per round._
 - Schema R1 APPROVE (2 MINOR: a future title remove takes `lockAdd` → comment on it; the undo token's shape-only check → accepted as is) | Spec R1 APPROVE
 - Audit R1 PASS (every AC proven; 28 of 30 mutations killed) → the two survivors given tests (Specials never marked; a re-add's undo refuses after a rewatch), each confirmed to fail under its mutation; not re-audited (the audit had passed, and only tests were added)
 - Close-out: D-216 taken by PR #426 → D-217 | Follow-ups check APPROVE | Verify R2 PASS
-- CI R1: queued behind GitHub's Actions outage (2026-12-07, from 19:13 UTC); Vercel preview PASS
+- CI R1 (e8e3298a): queued behind GitHub's Actions outage (2026-12-07, from 19:13 UTC), never ran | CI R2 PASS on the close-out head 0b314480 (run 47904431694: `tests`, all ten `e2e full` shards, every area) | Vercel preview PASS | Drift merge as-is (0 behind) | Accepted by the owner 2026-12-07
 
 ## Blocked
 
