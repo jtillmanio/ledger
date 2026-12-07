@@ -1,14 +1,14 @@
 ---
 id: TASK-195
 title: 8.7 Watch dashboard (1 of 3) — the reads: Now, Up next, What's reachable, Paused and the year
-status: Ready
+status: In progress
 depends_on: [TASK-186]
 size: M
 model: opus
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 2bbb80a8
 ---
 
 # TASK-195 — 8.7 Watch dashboard (1 of 3) — the reads: Now, Up next, What's reachable, Paused and the year
@@ -63,9 +63,39 @@ yesterday does not. The feel-pass screenshots.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- TASK-196: the reads' names and shapes; no *What's reachable* slot; a Paused show is in neither Now nor Up next (approved at plan)
+- TASK-197: wire `seedStarWars` (`test/watch-fixtures.ts`) into the browser seed; the Position read is TASK-197's (approved at plan)
+- TASK-200: the reads already leave parked titles out (show state, film `to_watch`); TASK-200 proves it rather than adding a filter (approved at plan)
+- Decisions row: no *What's reachable* read (MR-Q7); *2026 so far* counts each watch, rewatches included (D-65's rule); Paused wins over Now and Up next; Now holds watching seasons and watching films (approved at plan)
+- New roadmap item: a franchise (and, after 8.6, a titles shelf) followed as *watching*, its next film in Now, books' follow pattern (D-108), a `franchise_follows` table (owner at plan, 2026-12-07) (approved at plan)
+- Roadmap 8.7's *What's reachable* bullet is stale against MR-Q7 → not tracked: a task branch never edits roadmap text; the decisions row records the answer (approved at plan)
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved 2026-12-07 (owner: "approve"; question 3 answered *films now, series later*).
+
+**Steps**
+1. Tests first in `test/watch-dashboard.test.ts`, each failing before the reads exist.
+2. `src/db/watch-queries.ts` (new), raw SQL over `show_progress`, `titles`, `season_status`, `title_status`, `watch_events`; each read takes `day = today()`, no `user_id` (D-91), soft-deleted titles out:
+   - `watchNow(day)`: one row per show with a season `watching` (its lowest such season), show state `watching`, not Paused; plus films with status `watching` (owner, question 3). Fields per frame B2: season number, network, episodes, air year, watched of total seasons, `started_on`, still. Order `started_on DESC NULLS LAST`, then `added_at`, id.
+   - `watchUpNext({ kind, genre }, limit = 5, day)`: shows in state `to_watch` or `watching` with a `next_season`, no season `watching`, not Paused; films `to_watch` or with no status row (`watch-writes`' blank). Order `added_at`, id. Answers `rows`, `total` and genre chips with counts (computed before the genre filter).
+   - `watchPaused(day)`: shows in state `watching` last touched more than 28 days before `day`; last touch = the latest of `season_status.watched_on`, `season_status.started_on` and the seasons' `watch_events.watched_on` (D-213 (3)); no known touch is not Paused; `caught_up` never (its state). Each row: the season to mark (the watching one, else `next_season`) and the last touch.
+   - `watchYearSoFar(year)`: films and seasons (1 and up) from `watch_events` dated in the year, each watch counted, rewatches included (D-65's rule); shows finished = state `watched` or `caught_up` whose latest season `watched_on` falls in the year.
+3. `test/watch-fixtures.ts` (new): `film`, `show`, `mark` helpers and `seedStarWars` (14 titles, 7 watched, Andor S1 watched and S2 watching), shared with TASK-197's browser seed. Not added to `test/e2e/global-setup.ts` now: it would break the first-run watch spec.
+
+**Files**
+- `src/db/watch-queries.ts` (new). Flagged: instead of `src/db/queries.ts` (3,400 lines), beside `watch-writes.ts`.
+- `test/watch-fixtures.ts` (new), `test/watch-dashboard.test.ts` (new).
+- Not `src/lib/watch-dashboard.ts`: every rule fits in SQL. No schema or `views.sql` change.
+
+**Test strategy** (`test/watch-dashboard.test.ts`)
+- AC-1: "a show with S1 watched and S2 watching is once in Now and not in Up next"; "a show with every season watched is in neither"; "a genre narrows Up next without reordering it"; "a show untouched 29 days is Paused, one touched yesterday is not"; and the fixture: `franchise_progress` reads 7 of 14 for `seedStarWars`.
+- AC-2: "films added on three days list oldest first; TV hides the films and keeps the shows' order".
+- AC-3: "a dropped show is in none of Now, Up next and Paused".
+- AC-4: "two films and three seasons this year and a film last year read 2 films and 3 seasons".
+- Extra: a watching film is in Now; a Paused show is in neither Now nor Up next.
+
+**Decided at the gate:** no *What's reachable* (MR-Q7, D-179); rewatches count in the year; Paused wins; films `watching` join Now, a followed franchise or titles shelf later (new roadmap item).
 
 ## Review log
 

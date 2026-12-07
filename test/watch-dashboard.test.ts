@@ -1,0 +1,273 @@
+// Task 8.7, part 1 of 3 (TASK-195, F-53; D-40, D-65, D-179, D-213, FP-D12, MR-Q7) against the TEST database:
+// the watch dashboard's reads. Now is the season in flight (and a film being watched, owner at the plan gate);
+// Up next is shows and films oldest added first with no stored order, narrowed by kind and genre; Paused is a
+// started show untouched for more than four weeks, which then sits in neither Now nor Up next; *2026 so far*
+// counts each watch in the year, rewatches included. The page is TASK-196's and the Position card TASK-197's.
+// The dashboard passes the Eastern day in, so every read here takes a fixed one.
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { requireTestUrl } from "../scripts/lib/testdb.mjs";
+import { testSql, truncateAll } from "./db";
+import { STAR_WARS, daysBefore, film, season, seedStarWars, show } from "./watch-fixtures";
+
+const DAY = "2026-06-15";
+const sql = testSql();
+let w: typeof import("../src/db/watch-queries");
+let appSql: { end: () => Promise<void> };
+
+beforeAll(async () => {
+  // src/db reads DATABASE_URL at import time: point it at the TEST database first.
+  process.env.DATABASE_URL = requireTestUrl();
+  w = await import("../src/db/watch-queries");
+  appSql = (await import("../src/db")).sql;
+});
+
+beforeEach(async () => {
+  await truncateAll(sql);
+});
+
+afterAll(async () => {
+  await appSql?.end();
+  await sql.end();
+});
+
+const nowIds = async () => (await w.watchNow(DAY)).map((r) => r.id);
+const nextIds = async (filter: Parameters<typeof w.watchUpNext>[0] = {}) =>
+  (await w.watchUpNext(filter, 5, DAY)).rows.map((r) => r.id);
+const pausedIds = async () => (await w.watchPaused(DAY)).map((r) => r.id);
+
+describe("the Check's data clauses (AC-1)", () => {
+  it("a show with season 1 watched and season 2 watching is once in Now and not in Up next", async () => {
+    await show(sql, "tv-1", 3, { name: "Andor", network: "Disney+", year: 2022 });
+    await season(sql, "tv-1", 1, "watched", { watched: daysBefore(DAY, 5) });
+    await season(sql, "tv-1", 2, "watching", { started: daysBefore(DAY, 2) });
+    await show(sql, "tv-2", 2);
+
+    const now = await w.watchNow(DAY);
+    expect(now).toEqual([expect.objectContaining({
+      kind: "tv", id: "tv-1", name: "Andor", season_id: "tv-1-s2", season_number: 2, network: "Disney+",
+      episodes: 8, air_year: 2023, watched_seasons: 1, total_seasons: 3, started_on: daysBefore(DAY, 2),
+    })]);
+    expect(await nextIds()).toEqual(["tv-2"]);
+  });
+
+  it("a show with two seasons watching is still one row in Now, its lowest", async () => {
+    await show(sql, "tv-1", 3);
+    await season(sql, "tv-1", 2, "watching", { started: daysBefore(DAY, 4) });
+    await season(sql, "tv-1", 1, "watching", { started: daysBefore(DAY, 1) });
+    const now = await w.watchNow(DAY);
+    expect(now.map((r) => [r.id, r.season_number])).toEqual([["tv-1", 1]]);
+  });
+
+  it("a show with every season watched is in neither Now nor Up next, ended or caught up", async () => {
+    await show(sql, "tv-1", 2, { tmdbStatus: "Ended" });
+    await show(sql, "tv-2", 2, { tmdbStatus: "Returning Series" });
+    for (const id of ["tv-1", "tv-2"]) {
+      await season(sql, id, 1, "watched", { watched: daysBefore(DAY, 3) });
+      await season(sql, id, 2, "watched", { watched: daysBefore(DAY, 2) });
+    }
+    await film(sql, "movie-3");
+    expect(await nowIds()).toEqual([]);
+    expect(await nextIds()).toEqual(["movie-3"]);
+  });
+
+  it("a genre narrows Up next without changing its order, and its chips count the whole queue", async () => {
+    await film(sql, "movie-1", { added: "2026-01-01", genres: ["Drama"] });
+    await show(sql, "tv-2", 1, { added: "2026-01-02", genres: ["Comedy"] });
+    await film(sql, "movie-3", { added: "2026-01-03", genres: ["Drama", "Thriller"] });
+    await show(sql, "tv-4", 2, { added: "2026-01-04", genres: ["Comedy", "Drama"] });
+    await film(sql, "movie-5", { added: "2026-01-05", genres: ["Thriller"] });
+    await show(sql, "tv-6", 1, { added: "2026-01-06", genres: ["Drama"] });
+
+    const all = await w.watchUpNext({}, 5, DAY);
+    expect(all.rows.map((r) => r.id)).toEqual(["movie-1", "tv-2", "movie-3", "tv-4", "movie-5"]);
+    expect(all.total).toBe(6);
+
+    const drama = await w.watchUpNext({ genre: "Drama" }, 5, DAY);
+    expect(drama.rows.map((r) => r.id)).toEqual(["movie-1", "movie-3", "tv-4", "tv-6"]);
+    expect(drama.total).toBe(4);
+    // The chips are the queue's before the genre narrows it, so choosing one never hides the others.
+    expect(drama.genres).toEqual([
+      { genre: "Drama", titles: 4 }, { genre: "Comedy", titles: 2 }, { genre: "Thriller", titles: 2 },
+    ]);
+    expect(drama.genres).toEqual(all.genres);
+  });
+
+  it("a show untouched for 29 days is Paused, and one touched yesterday or 28 days ago is not", async () => {
+    await show(sql, "tv-1", 3, { name: "The Expanse" });
+    await season(sql, "tv-1", 1, "watched", { watched: daysBefore(DAY, 40) });
+    await season(sql, "tv-1", 2, "watched", { watched: daysBefore(DAY, 29) });
+    await show(sql, "tv-2", 2);
+    await season(sql, "tv-2", 1, "watched", { watched: daysBefore(DAY, 1) });
+    await show(sql, "tv-3", 2);
+    await season(sql, "tv-3", 1, "watched", { watched: daysBefore(DAY, 28) });
+
+    expect(await w.watchPaused(DAY)).toEqual([expect.objectContaining({
+      id: "tv-1", name: "The Expanse", season_id: "tv-1-s3", season_number: 3, last_touched: daysBefore(DAY, 29),
+    })]);
+    expect(await nextIds()).toEqual(["tv-2", "tv-3"]);
+  });
+
+  it("the seeded Star Wars franchise reads 7 of 14, with Andor in Now", async () => {
+    await seedStarWars(sql, DAY);
+    const [row] = await sql`SELECT total_titles, watched_titles FROM franchise_progress WHERE franchise_id = ${STAR_WARS.id}`;
+    expect(row).toEqual({ total_titles: STAR_WARS.total, watched_titles: STAR_WARS.watched });
+    expect(await nowIds()).toEqual([STAR_WARS.andor]);
+  });
+});
+
+describe("Paused (FP-D12, D-213 (3))", () => {
+  it("takes a show out of Now when its watching season was started more than four weeks ago", async () => {
+    await show(sql, "tv-1", 2);
+    await season(sql, "tv-1", 1, "watching", { started: daysBefore(DAY, 35) });
+    expect(await w.watchPaused(DAY)).toEqual([expect.objectContaining({ id: "tv-1", season_id: "tv-1-s1", season_number: 1 })]);
+    expect(await nowIds()).toEqual([]);
+    expect(await nextIds()).toEqual([]);
+  });
+
+  it("reads the last touch from the log too: a rewatch yesterday keeps a show out of Paused", async () => {
+    await show(sql, "tv-1", 2);
+    await season(sql, "tv-1", 1, "watched", { watched: daysBefore(DAY, 90) });
+    await sql`INSERT INTO watch_events (season_id, watched_on) VALUES ('tv-1-s1', ${daysBefore(DAY, 1)})`;
+    expect(await pausedIds()).toEqual([]);
+    expect(await nextIds()).toEqual(["tv-1"]);
+  });
+
+  it("never holds a caught-up show, a show never started, or a show with no known date", async () => {
+    await show(sql, "tv-1", 1, { tmdbStatus: "Returning Series" });
+    await season(sql, "tv-1", 1, "watched", { watched: daysBefore(DAY, 90) });
+    await show(sql, "tv-2", 2);
+    await show(sql, "tv-3", 2);
+    await season(sql, "tv-3", 1, "watched", { watched: null, event: false });
+    expect(await pausedIds()).toEqual([]);
+  });
+
+  it("lists the most recently touched first", async () => {
+    for (const [id, ago] of [["tv-1", 60], ["tv-2", 30], ["tv-3", 45]] as const) {
+      await show(sql, id, 2);
+      await season(sql, id, 1, "watched", { watched: daysBefore(DAY, ago) });
+    }
+    expect(await pausedIds()).toEqual(["tv-2", "tv-3", "tv-1"]);
+  });
+});
+
+describe("Up next (AC-2)", () => {
+  it("lists films added on three days oldest first, and TV hides the films without reordering the shows", async () => {
+    await film(sql, "movie-3", { added: "2026-03-03" });
+    await show(sql, "tv-4", 1, { added: "2026-03-04" });
+    await film(sql, "movie-1", { added: "2026-03-01" });
+    await show(sql, "tv-2", 1, { added: "2026-03-02" });
+    await film(sql, "movie-5", { added: "2026-03-05", status: "to_watch" });
+
+    expect(await nextIds()).toEqual(["movie-1", "tv-2", "movie-3", "tv-4", "movie-5"]);
+    expect(await nextIds({ kind: "tv" })).toEqual(["tv-2", "tv-4"]);
+    expect(await nextIds({ kind: "movie" })).toEqual(["movie-1", "movie-3", "movie-5"]);
+    expect((await w.watchUpNext({ kind: "tv" }, 5, DAY)).total).toBe(2);
+  });
+
+  it("shows five rows and counts the rest", async () => {
+    for (let n = 1; n <= 7; n++) await film(sql, `movie-${n}`, { added: `2026-02-0${n}` });
+    const next = await w.watchUpNext({}, 5, DAY);
+    expect(next.rows.map((r) => r.id)).toEqual(["movie-1", "movie-2", "movie-3", "movie-4", "movie-5"]);
+    expect(next.total).toBe(7);
+  });
+
+  it("names the season a show starts on: 1 for a new show, the next one mid-show", async () => {
+    await show(sql, "tv-1", 3, { added: "2026-01-01", network: "AMC", year: 2007 });
+    await show(sql, "tv-2", 3, { added: "2026-01-02" });
+    await season(sql, "tv-2", 1, "watched", { watched: daysBefore(DAY, 2) });
+    await season(sql, "tv-2", 2, "watched", { watched: daysBefore(DAY, 1) });
+    const rows = (await w.watchUpNext({}, 5, DAY)).rows;
+    expect(rows.map((r) => [r.id, r.next_season])).toEqual([["tv-1", 1], ["tv-2", 3]]);
+    expect(rows[0]).toEqual(expect.objectContaining({ kind: "tv", network: "AMC", release_year: 2007 }));
+  });
+
+  it("leaves out films being watched, watched or dropped, and shows with no season known", async () => {
+    await film(sql, "movie-1", { status: "watching" });
+    await film(sql, "movie-2", { status: "watched", watched: [daysBefore(DAY, 3)] });
+    await film(sql, "movie-3", { status: "dropped" });
+    await show(sql, "tv-4", 0);
+    await film(sql, "movie-5");
+    expect(await nextIds()).toEqual(["movie-5"]);
+  });
+});
+
+describe("Now", () => {
+  it("holds a film being watched, after the seasons (owner, at the plan gate)", async () => {
+    await film(sql, "movie-1", { name: "Dune", status: "watching", year: 2024 });
+    await show(sql, "tv-2", 2);
+    await season(sql, "tv-2", 1, "watching", { started: daysBefore(DAY, 6) });
+    const now = await w.watchNow(DAY);
+    expect(now.map((r) => r.id)).toEqual(["tv-2", "movie-1"]);
+    expect(now[1]).toEqual(expect.objectContaining({ kind: "movie", name: "Dune", season_id: null, release_year: 2024, runtime: 120 }));
+  });
+
+  it("puts the most recently started season first", async () => {
+    for (const [id, ago] of [["tv-1", 9], ["tv-2", 2], ["tv-3", 5]] as const) {
+      await show(sql, id, 2);
+      await season(sql, id, 1, "watching", { started: daysBefore(DAY, ago) });
+    }
+    expect(await nowIds()).toEqual(["tv-2", "tv-3", "tv-1"]);
+  });
+});
+
+describe("dropped and removed titles (AC-3)", () => {
+  it("a dropped show is in none of Now, Up next and Paused", async () => {
+    await show(sql, "tv-1", 3, { dropped: true });
+    await season(sql, "tv-1", 1, "watched", { watched: daysBefore(DAY, 60) });
+    await season(sql, "tv-1", 2, "watching", { started: daysBefore(DAY, 1) });
+    await show(sql, "tv-2", 2, { dropped: true });
+    await show(sql, "tv-3", 2, { dropped: true });
+    await season(sql, "tv-3", 1, "watched", { watched: daysBefore(DAY, 60) });
+    expect(await nowIds()).toEqual([]);
+    expect(await nextIds()).toEqual([]);
+    expect(await pausedIds()).toEqual([]);
+  });
+
+  it("a soft-deleted title is in nothing", async () => {
+    await film(sql, "movie-1", { deleted: true });
+    await film(sql, "movie-2", { deleted: true, status: "watching" });
+    await show(sql, "tv-3", 2, { deleted: true });
+    await season(sql, "tv-3", 1, "watching", { started: daysBefore(DAY, 1) });
+    await show(sql, "tv-4", 2, { deleted: true });
+    await season(sql, "tv-4", 1, "watched", { watched: daysBefore(DAY, 60) });
+    expect(await nowIds()).toEqual([]);
+    expect(await nextIds()).toEqual([]);
+    expect(await pausedIds()).toEqual([]);
+  });
+});
+
+describe("2026 so far (AC-4)", () => {
+  it("two films and three seasons watched this year, and a film last year, read 2 films and 3 seasons", async () => {
+    await film(sql, "movie-1", { status: "watched", watched: ["2026-02-01"] });
+    await film(sql, "movie-2", { status: "watched", watched: ["2026-05-10"] });
+    await film(sql, "movie-3", { status: "watched", watched: ["2025-12-31"] });
+    await show(sql, "tv-4", 2);
+    await season(sql, "tv-4", 1, "watched", { watched: "2026-01-05" });
+    await season(sql, "tv-4", 2, "watched", { watched: "2026-03-05" });
+    await show(sql, "tv-5", 3);
+    await season(sql, "tv-5", 1, "watched", { watched: "2026-04-01" });
+    expect(await w.watchYearSoFar(2026)).toEqual({ films: 2, seasons: 3, shows: 1 });
+    expect(await w.watchYearSoFar(2025)).toEqual({ films: 1, seasons: 0, shows: 0 });
+  });
+
+  it("counts a rewatch in its own year (D-65's rule), and a show by the year its last season was finished", async () => {
+    await film(sql, "movie-1", { status: "watched", watched: ["2025-06-01", "2026-06-01", "2026-06-10"] });
+    await show(sql, "tv-2", 2, { tmdbStatus: "Returning Series" });
+    await season(sql, "tv-2", 1, "watched", { watched: "2025-11-01" });
+    await season(sql, "tv-2", 2, "watched", { watched: "2026-01-20" });
+    await show(sql, "tv-3", 1);
+    await season(sql, "tv-3", 1, "watched", { watched: "2025-08-01" });
+    expect(await w.watchYearSoFar(2026)).toEqual({ films: 2, seasons: 1, shows: 1 });
+    expect(await w.watchYearSoFar(2025)).toEqual({ films: 1, seasons: 2, shows: 1 });
+  });
+
+  it("counts nothing undated, dropped, removed or from Specials", async () => {
+    await film(sql, "movie-1", { status: "watched", watched: [null] });
+    await film(sql, "movie-2", { status: "watched", watched: ["2026-02-01"], deleted: true });
+    await show(sql, "tv-3", 1, { dropped: true });
+    await season(sql, "tv-3", 1, "watched", { watched: "2026-02-02" });
+    await sql`INSERT INTO seasons (id, title_id, season_number) VALUES ('tv-3-s0', 'tv-3', 0)`;
+    await season(sql, "tv-3", 0, "watched", { watched: "2026-02-03" });
+    expect(await w.watchYearSoFar(2026)).toEqual({ films: 0, seasons: 1, shows: 0 });
+  });
+});
