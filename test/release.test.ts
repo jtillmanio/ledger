@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
-  alreadyProduction, backupSkewProblem, carriedPreview, carriedPreviewStatus, deploymentNeedsBuild, directUrl, dryRunNotice, ignoredBuildStep, needsBuild, pendingMigrations, promoteProblem, refProblem, releaseProblems, smokeProblem,
+  alreadyProduction, backupSkewProblem, carriedPreview, ciCommit, carriedPreviewStatus, deploymentNeedsBuild, directUrl, dryRunNotice, ignoredBuildStep, needsBuild, pendingMigrations, promoteProblem, refProblem, releaseProblems, smokeProblem,
   snapshotsToPrune, vercelRepoUrl,
 } from "../scripts/lib/release.mjs";
 
@@ -465,6 +465,35 @@ describe("releaseProblems", () => {
 
   it("refuses when there is no build at all", () => {
     expect(releaseProblems({ ...ok, target: null })[0]).toMatch(/No ready production deployment/);
+  });
+
+  it("names main's tip when its CI is the one judged, and says the build is the one released", () => {
+    const red = { status: "completed", conclusion: "failure" };
+    const tip = "07a9f50c9999999";
+    expect(releaseProblems({ ...ok, ci: red, ciSha: tip })[0])
+      .toMatch(/CI failure on 07a9f50 \(main's tip; only tests, docs or config changed since abcdef1, whose build is released\)/);
+    expect(releaseProblems({ ...ok, ci: null, ciSha: target.sha })[0]).toBe("CI has not run on abcdef1.");
+    expect(releaseProblems({ ...ok, unreleasedFiles: ["test/e2e/quarter-close.spec.ts"], ciSha: tip })).toEqual([]);
+  });
+});
+
+describe("ciCommit (which commit's CI vouches for a release)", () => {
+  const target = { sha: "1e614837aaaaaaa" };
+  const tip = "07a9f50c9999999";
+
+  it("judges main's tip when only tests changed after the build: the 2026-12-07 test-only fix to a red main", () => {
+    expect(ciCommit({ target, tip, unreleasedFiles: ["test/e2e/quarter-close.spec.ts"] })).toBe(tip);
+    expect(ciCommit({ target, tip, unreleasedFiles: ["docs/STATUS.md", ".github/workflows/ci.yml", "playwright.config.ts"] })).toBe(tip);
+  });
+
+  it("judges the build itself when main changed app code after it, or is the build", () => {
+    expect(ciCommit({ target, tip, unreleasedFiles: ["test/x.test.ts", "src/db/queries.ts"] })).toBe(target.sha);
+    expect(ciCommit({ target, tip: target.sha, unreleasedFiles: [] })).toBe(target.sha);
+  });
+
+  it("falls back to the build when main's tip can't be read, and to nothing without a build", () => {
+    expect(ciCommit({ target, tip: null, unreleasedFiles: ["docs/x.md"] })).toBe(target.sha);
+    expect(ciCommit({ target: null, tip, unreleasedFiles: [] })).toBeNull();
   });
 });
 

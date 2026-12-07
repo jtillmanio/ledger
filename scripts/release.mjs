@@ -11,7 +11,7 @@ import { spawnSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import postgres from "postgres";
 import {
-  alreadyProduction, directUrl, dryRunNotice, pendingMigrations, promoteProblem, refProblem, releaseProblems, smokeProblem, snapshotsToPrune,
+  alreadyProduction, ciCommit, directUrl, dryRunNotice, pendingMigrations, promoteProblem, refProblem, releaseProblems, smokeProblem, snapshotsToPrune,
 } from "./lib/release.mjs";
 
 const env = process.env;
@@ -68,13 +68,15 @@ async function appliedMigrations() {
 async function plan() {
   const live = env.LEDGER_LIVE === "true";
   const target = await newestReadyDeployment();
-  const ci = target ? await ciOn(target.sha) : null;
   const unreleasedFiles = target ? (git("diff", "--name-only", target.sha, "origin/main") ?? "").split("\n").filter(Boolean) : [];
+  // A test-only fix after a red build gets no build of its own: its CI vouches for the same app.
+  const ciSha = ciCommit({ target, tip: git("rev-parse", "origin/main"), unreleasedFiles });
+  const ci = ciSha ? await ciOn(ciSha) : null;
   const journal = target ? JSON.parse(git("show", `${target.sha}:drizzle/meta/_journal.json`)).entries : [];
   const { pending, unknown } = pendingMigrations(journal, await appliedMigrations());
   const problems = [
     refProblem(env.GITHUB_REF, env.DRY_RUN === "true"),
-    ...releaseProblems({ live, target, ci, unreleasedFiles, pending, unknown }),
+    ...releaseProblems({ live, target, ci, ciSha, unreleasedFiles, pending, unknown }),
   ].filter(Boolean);
 
   const notice = dryRunNotice({ dryRun: env.DRY_RUN === "true", target, problems });
@@ -82,7 +84,8 @@ async function plan() {
     `### Release ${env.DRY_RUN === "true" ? "(dry run: nothing changes)" : ""}`,
     "",
     `- Build: ${target ? `\`${target.sha.slice(0, 7)}\` ${target.url}` : "none found"}`,
-    `- CI on it: ${ci ? (ci.conclusion ?? ci.status) : "no run"}`,
+    `- CI on it: ${ci ? (ci.conclusion ?? ci.status) : "no run"}` +
+      (ciSha && target && ciSha !== target.sha ? ` (on main's tip \`${ciSha.slice(0, 7)}\`: only tests, docs or config since the build)` : ""),
     `- Cutover done (LEDGER_LIVE): ${live ? "yes" : "no"}`,
     `- Migrations to apply: ${pending.length ? pending.join(", ") : "none"}`,
     `- Steps: ${pending.length ? "snapshot → migrate → " : ""}views → promote`,
