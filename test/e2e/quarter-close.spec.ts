@@ -139,6 +139,10 @@ for (const at of ["w390-light", "w1280-light"]) {
     await expect(toastLabel(page)).toHaveText(carriedLine(2, INTO));
     expect(await planOf(INTO)).toEqual([["a", 1], ["b", 2], ["g", 3]]);
     expect(await planOf(ENDED)).toEqual([["e", 1], ["f", 2]]);
+    // The *Up next* shelf lists To read books only: A and B, in hand, were never on it, carried or not (AC-2's shelf clause).
+    const shelf = page.locator('[data-slot="next"]');
+    await expect(shelf).not.toContainText("Close A");
+    await expect(shelf).not.toContainText("Close B");
 
     await page.locator(".toast").getByRole("button", { name: "Undo" }).click();
     await expect(page).toHaveURL(/carry=off/);
@@ -148,6 +152,8 @@ for (const at of ["w390-light", "w1280-light"]) {
     await page.reload();
     await hydrated(page.locator("main.books-dash"));
     expect(await planOf(INTO)).toEqual([["g", 1]]);
+    await expect(shelf).not.toContainText("Close A");
+    await expect(shelf).not.toContainText("Close B");
 
     // A fresh visit carries them again: a book still Reading in the ended quarter carries (TASK-213).
     await page.goto("/books");

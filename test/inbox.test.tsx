@@ -31,7 +31,7 @@ vi.mock("@/db/queries", () => ({
   // Nothing due to plan either, so no *Plan Q1 2027* row (task 5.34, TASK-212; test/plan-reminder.test.ts has the row).
   planReminder: async () => null,
   // No quarter has ended with books left, nothing is in hand to carry, so no *Close Q4 2026* row and no carry
-  // (task 5.35, TASK-214; test/inbox.test.ts has the row).
+  // (task 5.35, TASK-214; test/quarter-close-screens.test.ts has the row).
   quarterClose: async () => ({ quarter: "2026-Q4", into: "2027-Q1", due: false, decide: [], carried: [] }),
   endedQuarterInHand: async () => false,
 }));
