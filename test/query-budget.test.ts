@@ -31,12 +31,15 @@ const BUDGET: Record<string, { queries: number; waves: number }> = {
   // 16: task 5.34 (TASK-212) adds `planReminder`, one row, for *Plan Q1 2027 →*.
   // 17 and 2 waves: task 5.35 (TASK-213) asks `endedQuarterInHand`, one cheap read, before the wave, so the reads
   // below see a carried plan; the carry itself writes only on the first render of a new quarter.
-  "/books": { queries: 17, waves: 2 },
+  // 18: task 5.35 (TASK-214) adds `quarterClose`, one statement, for *Close Q4 2026: 3 books left →* and the plan line's *· 3 left*.
+  "/books": { queries: 18, waves: 2 },
   // The plan page (task 2.10): the year's capacity, the rail's books, the quarters' rows and your pace, together;
   // task 2.7 adds the year's acceptance row, for the capacity card and the settled hatch; task 5.27 the quarter's
   // pace (one row) for its line, in the same wave.
   // 7: task 5.34 (TASK-212) adds `planReminder`, for *Done planning* and *On deck* first.
-  "/books/plan": { queries: 7, waves: 1 },
+  // 9 and 2 waves: task 5.35 (TASK-214) runs the carry here too (`endedQuarterInHand` before the wave, as the dashboard does) and
+  // reads `quarterClose` in it, so the sheet on the due quarter can start with *Left from Q4*.
+  "/books/plan": { queries: 9, waves: 2 },
   // Top books (task 3.4b): the years and the year asked for (or this one), together; a second read only
   // when that year has no read, and the page opens the newest instead.
   "/books/top": { queries: 2, waves: 1 },
@@ -60,7 +63,8 @@ const BUDGET: Record<string, { queries: number; waves: number }> = {
   "/progress": { queries: 1, waves: 1 },
   // Task 5.15 (TASK-111) adds the parked review (one row) for the *Parked review* row, in the same wave.
   // 4: task 5.34 (TASK-212) adds `planReminder`, for the *Plan Q1 2027* row.
-  "/inbox": { queries: 4, waves: 1 },
+  // 6 and 2 waves: task 5.35 (TASK-214) runs the carry here too and reads `quarterClose` for the *Close Q4 2026* row.
+  "/inbox": { queries: 6, waves: 2 },
   // The parked review (task 5.15, TASK-111): the parked books and the review's state, together.
   "/parked": { queries: 2, waves: 1 },
   // Task 4.4 adds the last Calibre sync (one scalar row) for the *Calibre* row, in the same wave.

@@ -1,11 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import CarriedNotice from "@/components/CarriedNotice";
 import Capture, { ResolvePick, WriteNote } from "@/components/Capture";
-import { lastTouchedRun, parkedReview, planReminder, unresolvedNotes } from "@/db/queries";
+import { CloseOpener } from "@/components/QuarterCloseSheet";
+import { carryOnRender, carrySkipped } from "@/db/carry";
+import { lastTouchedRun, parkedReview, planReminder, quarterClose, unresolvedNotes } from "@/db/queries";
 import { requireUserId } from "@/lib/auth";
 import { today } from "@/lib/finish-date";
 import { quarterName } from "@/lib/format";
 import { jotted, parkedReviewLine, planReminderHref, planReminderLine, resolveHref } from "@/lib/inbox";
+import { folds, leftFrom } from "@/lib/quarter-close";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Inbox · Ledger" };
@@ -19,20 +23,28 @@ export const metadata: Metadata = { title: "Inbox · Ledger" };
  * with **Review** (a link to `/parked`) heads the list until it is done, and the
  * heading counts it, and, above it, one *Plan Q1 2027* row with **Plan** (a link to the plan page, its sheet open on
  * that quarter) while the next quarter is due to be planned (task 5.34, TASK-212, D-210). The dashboards' inbox chip
- * still counts notes only. The
+ * still counts notes only. A quarter that has ended and left books to decide adds one *Close Q4 2026* row with **Review**
+ * (a button: it opens the review's sheet) above the plan's, unless the plan is due for the quarter they move into, when the
+ * Plan row carries it (*· 2 left from Q4*; task 5.35, TASK-214, D-210). A render on or after a quarter's first day runs the
+ * carry first, as the books dashboard's does. The
  * queries go out together (task 0.9).
  */
-export default async function Inbox() {
+export default async function Inbox({ searchParams }: { searchParams?: Promise<{ carry?: string | string[] }> } = {}) {
   const userId = await requireUserId();
   const day = today();
-  const [notes, lastRun, review, planDue] = await Promise.all([
-    unresolvedNotes(userId), lastTouchedRun(userId), parkedReview(userId), planReminder(userId, day),
+  const carried = await carryOnRender(userId, day, carrySkipped((await searchParams)?.carry));
+  const [notes, lastRun, review, planDue, closing] = await Promise.all([
+    unresolvedNotes(userId), lastTouchedRun(userId), parkedReview(userId), planReminder(userId, day), quarterClose(userId, day),
   ]);
   const noRun = "No run to add issues to yet";
-  const waiting = notes.length + (review.due ? 1 : 0) + (planDue ? 1 : 0);
+  const close = { quarter: closing.quarter, into: closing.into, due: closing.due, left: closing.decide.length };
+  const folded = folds(planDue, close);
+  const closeRow = close.due && !folded;
+  const waiting = notes.length + (review.due ? 1 : 0) + (planDue ? 1 : 0) + (closeRow ? 1 : 0);
 
   return (
     <main>
+      {carried && <CarriedNotice into={carried.into} moves={carried.moves} />}
       <div className="inbox-2up">
         <div>
           <h1 className="t">Capture</h1>
@@ -48,11 +60,22 @@ export default async function Inbox() {
             </div>
           ) : (
             <ul className="group notes" aria-label="Unresolved notes">
+              {closeRow && (
+                <li className="row note close-review">
+                  <span className="rb">
+                    <span className="rh"><span className="rt">Close {quarterName(close.quarter)}</span></span>
+                    <span className="rs"><span className="bdg dn">books</span> {close.left.toLocaleString("en-US")} {close.left === 1 ? "book" : "books"} left to decide</span>
+                  </span>
+                  <CloseOpener quarter={close.quarter} className="btn sec sm">
+                    Review<span className="sr-only"> {quarterName(close.quarter)}</span>
+                  </CloseOpener>
+                </li>
+              )}
               {planDue && (
                 <li className="row note plan-reminder">
                   <span className="rb">
                     <span className="rh"><span className="rt">Plan {quarterName(planDue)}</span></span>
-                    <span className="rs"><span className="bdg dn">books</span> {planReminderLine(planDue, day)}</span>
+                    <span className="rs"><span className="bdg dn">books</span> {planReminderLine(planDue, day)}{folded ? ` · ${leftFrom(close)}` : ""}</span>
                   </span>
                   <Link prefetch={false} href={planReminderHref(planDue)} className="btn sec sm" aria-label={`Plan ${quarterName(planDue)}`}>Plan</Link>
                 </li>

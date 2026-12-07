@@ -7,17 +7,20 @@ import OnDeckRow from "@/components/OnDeckRow";
 import ParkedReviewLine from "@/components/ParkedReviewLine";
 import PlanReminderLine from "@/components/PlanReminderLine";
 import PlanShelf from "@/components/PlanShelf";
+import CarriedNotice from "@/components/CarriedNotice";
+import QuarterCloseLine from "@/components/QuarterCloseLine";
 import QuarterPaceLine from "@/components/QuarterPaceLine";
 import QuarterStrip from "@/components/QuarterStrip";
 import { DashboardVerbs, HeaderVerbs, ThumbBar, type BarConfig } from "@/components/ThumbBar";
 import {
-  booksInHand, endedQuarterInHand, inboxCount, keepGoing, lastCalibreSync, lastFinish, onDeck, parkedReview, planAcceptance, planCapacity, planReminder, quarterBlocks,
-  quarterPace, quarterShelf, readingSettings, wantedReleases, yearSoFar,
+  booksInHand, inboxCount, keepGoing, lastCalibreSync, lastFinish, onDeck, parkedReview, planAcceptance, planCapacity, planReminder, quarterBlocks,
+  quarterClose, quarterPace, quarterShelf, readingSettings, wantedReleases, yearSoFar,
 } from "@/db/queries";
-import { carryEndedQuarter } from "@/db/writes";
+import { carryOnRender, carrySkipped } from "@/db/carry";
 import { requireUserId } from "@/lib/auth";
 import { today } from "@/lib/finish-date";
 import { decisionState } from "@/lib/plan-rail";
+import { folds } from "@/lib/quarter-close";
 import { BOOKS_NEXT_HREF } from "@/lib/status-tabs";
 
 export const dynamic = "force-dynamic";
@@ -34,7 +37,7 @@ const KEEP_ROWS = 3;
  * and the last two the side rail, the DOM order unchanged. Never the backlog. This year and
  * this quarter are the Eastern day's (task 1.16).
  */
-export default async function Books() {
+export default async function Books({ searchParams }: { searchParams?: Promise<{ carry?: string | string[] }> } = {}) {
   const userId = await requireUserId();
   const day = today();
   const year = Number(day.slice(0, 4));
@@ -44,10 +47,9 @@ export default async function Books() {
 
   // A quarter that has ended hands its books in hand to the one you're in, on the first render on or after the new
   // quarter's first day (task 5.35, TASK-213, D-210; idempotent, one read on every other day). It comes first: the reads
-  // below must see the carried plan. A failure is logged and the page draws, as a dashboard must.
-  if (await endedQuarterInHand(userId, day)) {
-    await carryEndedQuarter(userId, day).catch((e) => console.error("carryEndedQuarter failed", e));
-  }
+  // below must see the carried plan. A failure is logged and the page draws, as a dashboard must. `?carry=off` is the one
+  // visit after the carried toast's Undo (TASK-214), which would otherwise carry them again.
+  const carried = await carryOnRender(userId, day, carrySkipped((await searchParams)?.carry));
 
   // Your pace is read once: Now's evenings use it, and so does an empty year's capacity.
   const pace = readingSettings(userId);
@@ -55,7 +57,7 @@ export default async function Books() {
   // *Or keep going* (2.2d) leaves out the quarter's offer itself, so neither waits on another read. The rollup's
   // *Coming out* line (5.7) reads the page's own query, so its counts are the list's; the parked review's (5.15)
   // reads the same rule `/parked` and the Inbox do, and *Plan Q1 2027 →* (5.34) the same `planReminder` the Inbox row does.
-  const [hand, last, shelf, blocks, capacity, deck, soFar, settings, inbox, keep, acceptance, synced, wanted, review, quarterNow, planDue] = await Promise.all([
+  const [hand, last, shelf, blocks, capacity, deck, soFar, settings, inbox, keep, acceptance, synced, wanted, review, quarterNow, planDue, closing] = await Promise.all([
     booksInHand(userId),
     lastFinish(userId),
     quarterShelf(userId, period),
@@ -72,7 +74,11 @@ export default async function Books() {
     parkedReview(userId),
     quarterPace(userId, day),
     planReminder(userId, day),
+    quarterClose(userId, day),
   ]);
+  // The quarter's review (task 5.35, TASK-214): its line, or folded into the plan's when that is due for the quarter you're in.
+  const close = { quarter: closing.quarter, into: closing.into, due: closing.due, left: closing.decide.length };
+  const folded = folds(planDue, close);
   // The strip's overage is grey once the year is accepted as a stretch year (task 2.7); the card itself is the plan page's.
   const settled = decisionState(capacity.year, acceptance?.acceptedTotal ?? null) === "settled";
 
@@ -89,9 +95,10 @@ export default async function Books() {
   return (
     <DashboardVerbs config={config}>
     <main className="books-dash">
+      {carried && <CarriedNotice into={carried.into} moves={carried.moves} />}
       {/* From 1024px the sticky glass band that holds the verbs (STYLE_GUIDE §14.6). */}
       <header className="pagehead">
-        <div className="titlerow"><h1>Books</h1></div>
+        <div className="titlerow"><h1 tabIndex={-1}>Books</h1></div>
         <HeaderVerbs />
       </header>
       <p className="dash-lede">{hero ? nowLede(hero, day) : "No books in progress."}</p>
@@ -150,7 +157,8 @@ export default async function Books() {
             </dl>
             <ComingOutLine {...comingOutCounts(wanted, day)} />
             {/* Plan the next quarter, while it is due (task 5.34, D-210): grey, a link, after Coming out's line. */}
-            <PlanReminderLine period={planDue} />
+            {!folded && <QuarterCloseLine close={close} />}
+            <PlanReminderLine period={planDue} close={folded ? close : null} />
             {/* The parked review, when it is due (task 5.15, D-105): grey, a link, after Coming out's line. */}
             <ParkedReviewLine review={review} />
             {/* Everything in the middle of and everything finished (task 5.12): a grey link, as *Coming out*'s line. */}

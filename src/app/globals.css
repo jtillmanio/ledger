@@ -1399,6 +1399,10 @@ body:has(.actionbar){--actionbar-h:68px}               /* 12 + 44 + 12 */
 .ps-empty-sub{margin:0;font-size:.8125rem;color:var(--muted)}
 .ps-empty .btn{margin-top:.25rem;min-height:44px}
 .ps-foot{margin-top:1rem}
+/* The quarter's review (task 5.35, TASK-214): the plan sheet's rows with four verbs, two by two on a phone. */
+.cl-verbs .btn{flex:1 1 calc(50% - .375rem)}
+.cl-none{margin:.5rem 0 0}
+@media (min-width:768px){ .cl-verbs .btn{flex:0 0 auto} }
 .ps-foot .btn{min-height:44px}
 @media (min-width:1024px){
   .ps-acts .btn,.ps-done .btn,.ps-more,.ps-chip,.ps-stretch .btn,.ps-error .btn,.ps-empty .btn,.ps-foot .btn{min-height:32px}
@@ -1912,7 +1916,7 @@ textarea.txt.capture-field[aria-invalid="true"]{border-color:var(--danger)}
 .row.note .rt{font-weight:500;font-size:.875rem;overflow-wrap:anywhere}
 .row.note .btn{flex:0 0 auto;min-height:32px;text-decoration:none}
 /* The *Plan Q1 2027* row's button (task 5.34, TASK-212) is a thumb target on the phone: 44px, as a row's primary action. */
-@media (max-width:767px){ .row.note.plan-reminder .btn{min-height:44px} }
+@media (max-width:767px){ .row.note.plan-reminder .btn,.row.note.close-review .btn{min-height:44px} }
 .resolve{display:flex;flex-direction:column;align-items:flex-end;gap:.375rem;flex:0 0 auto}
 .resolve-pick{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.375rem}
 .resolve-pick .chip{display:inline-flex;align-items:center;min-height:32px;color:var(--ink);font:inherit;font-size:.8125rem}
@@ -2724,16 +2728,19 @@ section[data-plan="year"] h2.group-head{color:var(--blocked)}
 .year-so-far dd{margin:0;font:500 28px/32px var(--mono);letter-spacing:-.02em;color:var(--ink)}
 /* The books you're waiting for (task 5.7): grey text and a link, never a state colour. */
 /* The parked review's *Review N parked →* (task 5.15, TASK-111) is the same grey line, after Coming out's, and so is
-   *Plan Q1 2027 →* (task 5.34, TASK-212), between them. */
-.year-so-far :is(.coming-out,.plan-line,.parked-line,.progress-link){margin:14px 0 0;padding-top:12px;border-top:1px solid var(--line);font-size:.8125rem;line-height:1.25rem}
-.year-so-far :is(.coming-out,.plan-line,.parked-line,.progress-link) a{display:inline-flex;align-items:center;gap:.25rem;min-height:24px;color:var(--muted);
+   *Plan Q1 2027 →* (task 5.34, TASK-212), between them. *Close Q4 2026: 3 books left →* (task 5.35, TASK-214) is a grey
+   button in the same line, before the plan's: it opens the review's sheet, so it has the link's look with no border. */
+.year-so-far :is(.coming-out,.close-line,.plan-line,.parked-line,.progress-link){margin:14px 0 0;padding-top:12px;border-top:1px solid var(--line);font-size:.8125rem;line-height:1.25rem}
+.close-line button{font:inherit;background:none;border:0;padding:0;cursor:pointer}
+.close-line button:focus-visible{outline:2px solid transparent;box-shadow:var(--focus-ring);border-radius:var(--r-sm)}
+.year-so-far :is(.coming-out,.close-line,.plan-line,.parked-line,.progress-link) :is(a,button){display:inline-flex;align-items:center;gap:.25rem;min-height:24px;color:var(--muted);
   text-decoration:underline;text-decoration-color:var(--faint-deco);text-underline-offset:3px}
-.year-so-far :is(.coming-out,.plan-line,.parked-line,.progress-link) a:hover{color:var(--ink)}
+.year-so-far :is(.coming-out,.close-line,.plan-line,.parked-line,.progress-link) :is(a,button):hover{color:var(--ink)}
 /* Task 5.12's *Progress* link is a grey line like *Coming out*'s: under it, it takes no second rule. */
 .progress-line a{display:inline-flex;align-items:center;min-height:24px;color:var(--muted);
   text-decoration:underline;text-decoration-color:var(--faint-deco);text-underline-offset:3px}
 .progress-line a:hover{color:var(--ink)}
-.year-so-far :is(.coming-out,.plan-line,.parked-line) + :is(.plan-line,.parked-line,.progress-link){margin-top:.25rem;padding-top:0;border-top:0}
+.year-so-far :is(.coming-out,.close-line,.plan-line,.parked-line) + :is(.close-line,.plan-line,.parked-line,.progress-link){margin-top:.25rem;padding-top:0;border-top:0}
 
 /* The tablet (§14.5): the horizontal hero around 150 × 225, and the side rail stacked as two columns, 1.5 : 1. */
 @media (min-width:768px){

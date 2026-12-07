@@ -6165,7 +6165,7 @@ it is converted.
     (0.11) at 390 and 1280px: the disabled option shows its day; nothing
     resolves to `--danger`; axe passes.
 
-- ☐ 5.35 **Close a quarter: carry what you're reading, decide the rest** · M.
+- ☑ 5.35 **Close a quarter: carry what you're reading, decide the rest** · M.
   Owner intake, 2026-12-04 (D-210): *automatically move books to next
   quarter at end (or a process to determine if they should be moved,
   definitely currently reading).* The owner chose: a book in hand moves on
@@ -6210,6 +6210,25 @@ it is converted.
     the browser (0.11) at 390 and 1280px: the dashboard line opens the
     sheet; each verb's Undo puts the book back in 2026-Q4; nothing resolves
     to `--danger`; axe passes.
+
+- ☐ 5.35b **A planned reread left in a quarter that ended is reviewed too** · S.
+  From TASK-214 (5.35, PR #420; D-210). A Read book's planned reread that
+  hasn't been started (`status = 'read'`, `reread = true`) in the quarter
+  that ended is neither carried (it isn't in hand) nor listed to decide (it
+  isn't To read), so it stays there for good, under *Earlier this year*. D-210
+  says each other unread book is decided: list it in the review with the same
+  verbs, but not *On deck* (it takes no reread, 5.26) and not *Park* (a Read
+  book can't be parked); *Next quarter* keeps `reread`, *Someday* takes its
+  plan row. Changes `decide` and the due rule in `quarterClose`
+  (`src/db/queries.ts`), which TASK-213 built, and `decideLeftover`.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: with today 2027-01-01 and a Read book R with a planned reread
+    in 2026-Q4 that hasn't started, the review is due and lists R with
+    *Next quarter* and *Someday* only; *Next quarter* puts R's reread at the
+    end of 2027-Q1 with `reread` kept and its Undo puts it back; *Someday*
+    removes its plan row and leaves it Read. In the browser (0.11) at 390 and
+    1280px: R's row shows two buttons, each with an Undo; nothing resolves to
+    `--danger`; axe passes.
 
 ---
 
