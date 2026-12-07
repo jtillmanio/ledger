@@ -1,7 +1,7 @@
 ---
 id: TASK-195
 title: 8.7 Watch dashboard (1 of 3) — the reads: Now, Up next, What's reachable, Paused and the year
-status: Review
+status: Done
 depends_on: [TASK-186]
 size: M
 model: opus
