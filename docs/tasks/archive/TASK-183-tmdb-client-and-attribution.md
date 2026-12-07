@@ -1,7 +1,7 @@
 ---
 id: TASK-183
 title: 8.1 Schema and TMDB client (2 of 2) — the TMDB client, the catalog rows from its answers, and the attribution
-status: Review
+status: Done
 depends_on: [TASK-182]
 size: M
 model: opus
@@ -105,6 +105,7 @@ _Filled by /implement-task. One line per round._
 - Verify R1 PASS | CI R1 PASS (every area, 10 shards) | Spec R1 APPROVE | Schema R1 APPROVE (3 minor: people upserted in credit order → tmdb_id order; recast re-read untested → test added; a soft-deleted re-add → TASK-184) | Claude PR review: no issues
 - Verify R2 PASS | CI R2 PASS | Audit R1 PASS | UI R1 PASS, one deviation (the credit's rule capped at p's 66ch on desktop → `max-width:none`, spec asserts the column width) | Verify R3 PASS (and watch-credit.spec.ts at w360, w390, w1280) | Spec and Schema not re-run: the R3 fix touched only the credit's CSS and its spec
 - Close-out check (follow-ups, roadmap tick, task list cell) APPROVE
+- CI R3 PASS (every area) | Accepted | Drift R1 update first (1 behind: #424, TASK-186; conflict in decisions.md, both took D-214) → rebased, this task's decision renumbered D-215 | Verify R4 PASS
 
 ## Blocked
 
