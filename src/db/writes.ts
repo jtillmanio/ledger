@@ -1675,7 +1675,7 @@ export async function saveNote(userId: string, text: string, kind: Kind | null) 
   return row;
 }
 
-/** What a resolved note now points at: the book, the run or the title (task 8.2, D-216) its add wrote to. */
+/** What a resolved note now points at: the book, the run or the title (task 8.2, D-217) its add wrote to. */
 export type NoteLink = { bookId: string } | { runId: string } | { titleId: string };
 
 /**

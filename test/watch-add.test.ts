@@ -174,6 +174,17 @@ describe("the status chosen at the add (AC-2)", () => {
     expect(await sql`SELECT * FROM title_status`).toEqual([]);
   });
 
+  it("Watched through never marks Specials (season 0), which TMDB lists and the catalog keeps", async () => {
+    answers[`tv/${TV.id}`] = TV;
+    await add({ kind: "tv", tmdbId: TV.id, watchedThrough: 2 });
+    expect(await sql`SELECT season_number FROM seasons ORDER BY season_number`)
+      .toEqual([{ season_number: 0 }, { season_number: 1 }, { season_number: 2 }]);
+    expect(await sql`SELECT season_id FROM season_status ORDER BY season_id`)
+      .toEqual([{ season_id: `tv-${TV.id}-s1` }, { season_id: `tv-${TV.id}-s2` }]);
+    expect(await sql`SELECT season_id FROM watch_events ORDER BY season_id`)
+      .toEqual([{ season_id: `tv-${TV.id}-s1` }, { season_id: `tv-${TV.id}-s2` }]);
+  });
+
   it("a film added as to_watch has one title_status row saying to_watch, and nothing logged", async () => {
     const a = await add({ kind: "movie", tmdbId: MOVIE.id, status: "to_watch" });
     expect(a.body).toMatchObject({ status: "to_watch", created: true });
@@ -290,6 +301,19 @@ describe("the inbox note the add came from (AC-3)", () => {
     expect((await send(statusApi, "POST", { seasonId: `tv-${TWO.id}-s1`, status: "watched" })).status).toBe(200);
     expect((await undo(seen.body.change)).status).toBe(409);
     expect(await sql`SELECT count(*)::int AS n FROM watch_events WHERE season_id = ${`tv-${TWO.id}-s1`}`).toEqual([{ n: 2 }]);
+  });
+
+  it("a re-add's undo refuses once a rewatch is logged on a season it marked, though the row is unchanged", async () => {
+    await add({ kind: "tv", tmdbId: THREE.id });
+    const marked = await add({ kind: "tv", tmdbId: THREE.id, watchedThrough: 1 });
+    expect(marked.body.created).toBe(false);
+    const s1 = `tv-${THREE.id}-s1`;
+    // A rewatch leaves the status row exactly as the add wrote it, and appends a second watch.
+    expect((await send(statusApi, "POST", { seasonId: s1, status: "watched" })).status).toBe(200);
+    expect(await sql`SELECT status, watched_on FROM season_status WHERE season_id = ${s1}`).toEqual([{ status: "watched", watched_on: null }]);
+    expect((await undo(marked.body.change)).status).toBe(409);
+    expect(await sql`SELECT count(*)::int AS n FROM watch_events WHERE season_id = ${s1}`).toEqual([{ n: 2 }]);
+    expect(await sql`SELECT season_id FROM season_status`).toEqual([{ season_id: s1 }]);
   });
 
   it("a forged undo is a 400", async () => {

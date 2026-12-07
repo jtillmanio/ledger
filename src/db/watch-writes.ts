@@ -238,7 +238,7 @@ export async function undoWatchStatus(change: WatchChange): Promise<boolean> {
 }
 
 /* ------------------------------------------------------------------ *
- * The add (task 8.2, TASK-184; data model 2.15, 2.20; D-28, D-64, D-216)
+ * The add (task 8.2, TASK-184; data model 2.15, 2.20; D-28, D-64, D-217)
  * ------------------------------------------------------------------ */
 
 /** What a film may be added as: *Dropped* and *Parked* are later choices (8.3, 8.8). */
@@ -275,10 +275,11 @@ export type AddChange = {
 export type Added = { titleId: string; kind: TitleKind; name: string; created: boolean; note: number | null; change: AddChange };
 export type AddAnswer = { status: "ok"; added: Added } | Exclude<TitleAnswer, { status: "ok" }>;
 
-/** A season or a film marked watched at the add: seen before, its day unknown (D-216). */
+/** A season or a film marked watched at the add: seen before, its day unknown (D-217). */
 const WATCHED_AT_ADD: WatchRow = { status: "watched", watchedOn: null, startedOn: null, rating: null, notes: null, parkedOn: null };
 
-/** One add or undo of a title at a time: two adds of a new title must not both think they made it. */
+/** One add or undo of a title at a time: two adds of a new title must not both think they made it. A write
+ * that removes a title (none yet) takes it too, or an add could read it live and restore nothing. */
 const lockAdd = (tx: Tx, titleId: string) =>
   tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`ledger:add-title:${titleId}`}))`);
 
@@ -308,11 +309,11 @@ async function logUnknownWatch(tx: Tx, found: Found): Promise<number> {
  *
  * - Keyed on `(tmdb_id, kind)`: a re-add updates the title and its seasons rather than adding a second,
  *   and a removed title comes back as the same row, live again (hard rule 4).
- * - A re-add fills only what is empty (D-216): a film's status is written only when it has no
+ * - A re-add fills only what is empty (D-217): a film's status is written only when it has no
  *   `title_status` row, a season only when it has no `season_status` row. Changing a status is 8.3's.
  * - A film is added as `to_watch` (the default), `watching` or `watched`. A show's `watchedThrough` n
  *   marks seasons 1…n watched (Specials, season 0, never). Each watched mark logs a `watch_events` row
- *   whose day is unknown (D-216): seen before, dated later on 8.4's sheet.
+ *   whose day is unknown (D-217): seen before, dated later on 8.4's sheet.
  * - `watchedThrough` past the show's last season, a show's status or a film's `watchedThrough` throws
  *   `RefusedWatch` before anything is written; so does a status outside `ADD_FILM_STATUSES`.
  *

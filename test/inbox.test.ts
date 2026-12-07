@@ -137,7 +137,7 @@ describe("saving a note (AC-1, AC-2)", () => {
     expect(await constraint(sql`
       INSERT INTO inbox (user_id, raw_text, resolved_at, run_id, book_id)
       VALUES (${USER}, 'x', now(), 'waid-ff', 'the-blade-itself-joe-abercrombie')`)).toBe("inbox_one_link_check");
-    // A Watch note links the title its add wrote (task 8.2, TASK-184, D-216), under the same two rules.
+    // A Watch note links the title its add wrote (task 8.2, TASK-184, D-217), under the same two rules.
     await sql`INSERT INTO titles (id, tmdb_id, kind, name) VALUES ('tv-83867', 83867, 'tv', 'Andor')`;
     expect(await constraint(sql`INSERT INTO inbox (user_id, raw_text, kind, title_id) VALUES (${USER}, 'x', 'watch', 'tv-83867')`))
       .toBe("inbox_linked_resolved_check");

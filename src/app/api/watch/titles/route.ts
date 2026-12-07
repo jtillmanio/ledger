@@ -20,7 +20,7 @@ const MAX_SEASONS = 500;
  *   transaction: the title, its seasons and credits, the status chosen (a film's `to_watch`, the default,
  *   `watching` or `watched`; a show's *Watched through S{n}*, seasons 1…n watched, each logged with its
  *   day unknown), and the inbox note it came from, resolved and linked to the title. A re-add updates
- *   the title and fills only what is empty (D-216). Answers `{ ok, titleId, kind, name, created, status,
+ *   the title and fills only what is empty (D-217). Answers `{ ok, titleId, kind, name, created, status,
  *   note, change }`: `status` where the title stands now, `note` the note it resolved (null when none
  *   was, or it was resolved already), `change` what the undo sends back.
  * - DELETE `{ change }`: the add's undo. Takes out the watches and status rows it wrote, removes a title

@@ -1,7 +1,7 @@
 ---
 id: TASK-184
 title: 8.2 Search and add (1 of 2) — the search and add routes, Watched through, and the inbox note
-status: In progress
+status: Review
 depends_on: [TASK-183]
 size: M
 model: opus
@@ -30,14 +30,14 @@ Adding a film or a show from a TMDB result saves it with its seasons and the sta
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves, with `npm test`: adding a show with 2 seasons creates 1 `titles` row and 2 `seasons` rows from a single TMDB call, and re-adding updates rather than duplicating. TASK-185 proves *Save to inbox* in the browser, and its merge ticks 8.2):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves, with `npm test`: adding a show with 2 seasons creates 1 `titles` row and 2 `seasons` rows from a single TMDB call, and re-adding updates rather than duplicating. TASK-185 proves *Save to inbox* in the browser, and its merge ticks 8.2):
 test that adding a show with 2 seasons creates 1 `titles` row and 2
 `seasons` rows from a single TMDB call, and that re-adding updates rather than
 duplicating. With TMDB mocked to fail, *Save to inbox* writes one inbox row of
 kind Watch whose text is the query, and no `titles` row.
-- [ ] AC-2: Given a three-season show added with *Watched through S2*, `season_status = watched` is written for seasons 1 and 2 only, and its `show_progress` reads `watching` with `next_season = 3`; given a film added as `to_watch`, one `title_status` row says `to_watch`.
-- [ ] AC-3: Given an open Watch note, an add sent with its id stamps `resolved_at` and links the title in the same transaction; the add's Undo removes the title's status rows and reopens the note; a note already resolved is left alone.
-- [ ] AC-4: Searching a title already tracked answers it with its status and id; TMDB failing answers an error status with no row written; TMDB rate-limited answers 429 with the retry seconds (route tests with the client stubbed).
+- [x] AC-2: Given a three-season show added with *Watched through S2*, `season_status = watched` is written for seasons 1 and 2 only, and its `show_progress` reads `watching` with `next_season = 3`; given a film added as `to_watch`, one `title_status` row says `to_watch`.
+- [x] AC-3: Given an open Watch note, an add sent with its id stamps `resolved_at` and links the title in the same transaction; the add's Undo removes the title's status rows and reopens the note; a note already resolved is left alone.
+- [x] AC-4: Searching a title already tracked answers it with its status and id; TMDB failing answers an error status with no row written; TMDB rate-limited answers 429 with the retry seconds (route tests with the client stubbed).
 
 ## Out of scope
 
@@ -62,10 +62,12 @@ kind Watch whose text is the query, and no `titles` row.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- Data model § 2.15's inbox paragraph ("A Watch note … links nothing yet") gains `title_id` (approved at plan)
-- The comments saying a Watch note links nothing (`src/db/schema.ts` inbox, `src/lib/inbox.ts` `resolveHref`) are corrected (approved at plan)
-- A decision D-216 recording plan decisions 1–4 (approved at plan)
-- TASK-185 § Context: the search and add routes' shapes (poster as a TMDB path plus `imageBase`; TASK-185 picks the size) (approved at plan)
+- Data model § 2.15's inbox paragraph ("A Watch note … links nothing yet") gains `title_id` (approved at plan) → docs/03-data-model.md § 2.15 Adding starts from a search or a line of text
+- The comments saying a Watch note links nothing are corrected (approved at plan): `src/db/schema.ts` inbox in the main commit, `src/lib/inbox.ts` `resolveHref` at close-out → not tracked: done in this PR
+- A decision recording plan decisions 1–4 (approved at plan); D-216 was taken by 8.7's open PR #426, so it is D-217 → docs/review/decisions.md § D-217
+- The search and add routes' shapes (poster as a TMDB path plus `imageBase`; TASK-185 picks the size) (approved at plan) → docs/tasks/TASK-185-watch-add-screen.md § Context
+- A write that removes a title (none planned yet) must take the add's per-title lock, or an add could read it live and restore nothing (schema-reviewer R1, MINOR) → not tracked: no task removes a title; the rule is on `lockAdd` in `src/db/watch-writes.ts`
+- The undo trusts its token's shape, not that the add happened (schema-reviewer R1, MINOR) → not tracked: accepted as is, single user behind the passcode, the books undos' pattern
 
 ## Plan
 
@@ -82,7 +84,7 @@ Approved 2026-12-07 ("approve"): kept whole (about 12 files with tests and the g
 2. `src/db/watch-catalog.ts`: `writeTitle(tx, t)` runs inside a caller's transaction; `saveTitle` wraps it.
 3. `src/db/watch-writes.ts`: `addTitle` makes one `readTitle` call, then one transaction: `writeTitle`, restore a soft-deleted title (clear `deleted_at`), the status (film `to_watch | watching | watched`, default `to_watch`; a show's `watchedThrough` n writes `season_status = watched` and an event for each season 1…n that has no row; n past the last numbered season is a 400, nothing written), and `resolveNote(..., { titleId })`. `undoAddTitle` deletes the events and rows the add wrote, soft-deletes the title when the add created or restored it, and reopens the note; it refuses (409), changing nothing, when a row is no longer as the add left it, another event has been logged on an item since, or a created title has gained a status row or event the add didn't write.
 4. `POST/DELETE /api/watch/titles`: `{ kind, tmdbId, status?, watchedThrough?, note? }`. 400 malformed, 404 `not_found`, 429 `{ status: "rate_limited", retryIn }` with `Retry-After`, 502 `failed`, 503 `unconfigured`.
-5. `src/lib/tmdb.ts`: `/genre/movie/list` and `/genre/tv/list` read once per server instance and kept in memory (as `imageBase`, D-215 (2)); search rows carry genre names, `[]` while the lists can't be read (a failure isn't kept).
+5. `src/lib/tmdb.ts`: `/genre/movie/list` and `/genre/tv/list` read once per server instance and kept in memory (as `imageBase`, D-215 (2)); search rows carry genre names, `[]` while the lists can't be read (a failure isn't kept). *Revision 1 (during Phase 2, said in the session):* `searchTmdb` stays one call (TASK-183's test pins it); its rows carry `genreIds`, and the search route names them through a separate `genreNames()`. Same behaviour.
 6. `POST /api/watch/search`: `{ q }` → `{ query, status: "ok", imageBase, results: [{ id, tmdbId, kind, name, year, posterPath, genres, tracked: { titleId, status } | null }] }`. Tracked = a live `titles` row: a film's `title_status.status`, a show's `show_progress.state` (`trackedTitles` in `src/db/queries.ts`). Same error statuses as the add; the answer never carries the key.
 
 **Files**
@@ -108,13 +110,19 @@ Approved 2026-12-07 ("approve"): kept whole (about 12 files with tests and the g
 
 _Filled by /implement-task. One line per round._
 
+- Verify R1 PASS (tsc, lint, `test:no-e2e`: 164 vitest files, 3296 tests; Python 429) | PR #427 opened ready for review
+- Schema R1 APPROVE (2 MINOR: a future title remove takes `lockAdd` → comment on it; the undo token's shape-only check → accepted as is) | Spec R1 APPROVE
+- Audit R1 PASS (every AC proven; 28 of 30 mutations killed) → the two survivors given tests (Specials never marked; a re-add's undo refuses after a rewatch), each confirmed to fail under its mutation; not re-audited (the audit had passed, and only tests were added)
+- Close-out: D-216 taken by PR #426 → D-217 | Follow-ups check APPROVE | Verify R2 PASS
+- CI R1: queued behind GitHub's Actions outage (2026-12-07, from 19:13 UTC); Vercel preview PASS
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 1 (spec, schema), plus the close-out follow-ups check
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 1 (step 5: genre names through `genreNames()`, `searchTmdb` left at one call)

@@ -717,7 +717,7 @@ export const subseriesFollows = pgTable("subseries_follows", {
 // links the row the add wrote and stamps resolved_at in the add's own
 // transaction; the add's undo reopens it. NULL kind is *Unsure*. A Watch note
 // resolves into /watch/add and links the `titles` row its add wrote (8.2,
-// TASK-184, D-216). Books, runs and titles are soft-deleted, so SET NULL only
+// TASK-184, D-217). Books, runs and titles are soft-deleted, so SET NULL only
 // ever fires on a hard delete, and keeps the note.
 export const inbox = pgTable("inbox", {
   id: serial("id").primaryKey(),
