@@ -1,0 +1,224 @@
+/**
+ * TMDB, live, for Watch (task 8.1, F-51; data model 2.15, 2.20; D-28, D-74, D-213). Called from a
+ * route when the user submits (8.2's search and add, 8.5, 8.9, 8.10), never from a page render.
+ * Server-only: it alone reads `TMDB_API_KEY`, which never leaves the server; a client component
+ * importing this module fails the build (`server-only`) and `test/tmdb.test.ts`.
+ *
+ * It reads `/search/multi` (films and shows; people are dropped) and `/movie/{id}` or `/tv/{id}`
+ * with credits appended, so a show's seasons, networks, companies, status, runtimes and credits
+ * come from one call. Each answer is parsed into the rows `src/db/watch-catalog.ts` writes:
+ * `titles`, `seasons`, and the credits (cast capped at the top ten billed; a film's directors from
+ * its crew; a show's creators from `created_by`). Nothing is cached in the database (D-213 (4)):
+ * a title is read once, on the add or a refresh, and then lives in `titles`. TMDB allows about 50
+ * requests a second; its 429 answers `rate_limited` with its `Retry-After`.
+ *
+ * `/configuration` is read once per server instance for the image base URL, kept in memory, and
+ * TMDB's documented base stands in while it can't be read.
+ */
+import "server-only";
+import type { seasons, titles } from "@/db/schema";
+
+export const TMDB_API = "https://api.themoviedb.org/3/";
+/** TMDB's documented image base, used until `/configuration` answers. */
+export const DEFAULT_IMAGE_BASE = "https://image.tmdb.org/t/p/";
+/** Cast credits kept per title: the top ten billed (data model 2.20). */
+export const CAST_LIMIT = 10;
+const TIMEOUT_MS = 10_000;
+/** Seconds to wait after a 429 that names none. */
+const DEFAULT_RETRY = 10;
+
+export type TitleKind = "movie" | "tv";
+/** A `titles` row as TMDB gives it; `added_at`, `fetched_at` and `deleted_at` are the write's. */
+export type TitleRow = Omit<typeof titles.$inferInsert, "addedAt" | "fetchedAt" | "deletedAt">;
+export type SeasonRow = typeof seasons.$inferInsert;
+/** One credit: the person by TMDB id, written to `people` and `title_credits`. */
+export type CreditRow = { tmdbId: number; name: string; role: "director" | "creator" | "cast"; ordinal: number };
+/** One `/movie/{id}` or `/tv/{id}` answer, parsed. A film has no seasons. */
+export type TmdbTitle = { title: TitleRow; seasons: SeasonRow[]; credits: CreditRow[] };
+
+type Failure =
+  | { status: "rate_limited"; retryIn: number }
+  /** `unconfigured`: no `TMDB_API_KEY`, nothing was asked. `not_found`: TMDB has no such title. */
+  | { status: "error"; reason: "unconfigured" | "failed" | "not_found" };
+export type SearchAnswer = { status: "ok"; titles: TitleRow[] } | Failure;
+export type TitleAnswer = { status: "ok"; title: TmdbTitle } | Failure;
+
+type Named = { id?: unknown; name?: unknown };
+type Person = Named & { order?: unknown; job?: unknown };
+type Raw = {
+  id?: unknown; media_type?: unknown; title?: unknown; name?: unknown; overview?: unknown;
+  release_date?: unknown; first_air_date?: unknown; poster_path?: unknown; backdrop_path?: unknown;
+  runtime?: unknown; episode_run_time?: unknown; last_episode_to_air?: { runtime?: unknown } | null;
+  status?: unknown; genres?: unknown; networks?: unknown; production_companies?: unknown;
+  imdb_id?: unknown; belongs_to_collection?: { id?: unknown } | null;
+  seasons?: unknown; created_by?: unknown; credits?: { cast?: unknown; crew?: unknown } | null;
+};
+
+const whole = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v > 0 && v <= 2_147_483_647 ? v : null);
+const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
+const year = (v: unknown) => {
+  const m = typeof v === "string" ? /^(\d{4})-/.exec(v) : null;
+  return m ? Number(m[1]) : null;
+};
+const list = <T>(v: unknown): T[] => (Array.isArray(v) ? v.filter((x) => x && typeof x === "object") as T[] : []);
+/** The names of TMDB's `{ id, name }` list, once each, in its order. */
+const names = (v: unknown) => [...new Set(list<Named>(v).flatMap((x) => str(x.name) ?? []))];
+
+/** The fields a search hit and a full read share, or null when the answer has no id or name. */
+function baseRow(kind: TitleKind, r: Raw): TitleRow | null {
+  const tmdbId = whole(r.id);
+  const name = str(kind === "movie" ? r.title : r.name);
+  if (!tmdbId || !name) return null;
+  return {
+    id: `${kind}-${tmdbId}`, tmdbId, kind, name, overview: str(r.overview),
+    releaseYear: year(kind === "movie" ? r.release_date : r.first_air_date),
+    posterPath: str(r.poster_path), backdropPath: str(r.backdrop_path),
+  };
+}
+
+/** The films and shows a `/search/multi` answer lists, in TMDB's order; people and repeats dropped. */
+export function toSearchRows(body: unknown): TitleRow[] {
+  const seen = new Set<string>();
+  return list<Raw>((body as { results?: unknown } | null)?.results).flatMap((r) => {
+    const kind = r.media_type === "movie" || r.media_type === "tv" ? r.media_type : null;
+    const row = kind && baseRow(kind, r);
+    if (!row || seen.has(row.id)) return [];
+    seen.add(row.id);
+    return [row];
+  });
+}
+
+/** Each person once, in the order given, numbered from 1. */
+function credited(people: Person[], role: CreditRow["role"], limit = Infinity): CreditRow[] {
+  const seen = new Set<number>();
+  const out: CreditRow[] = [];
+  for (const p of people) {
+    const tmdbId = whole(p.id);
+    const name = str(p.name);
+    if (!tmdbId || !name || seen.has(tmdbId) || out.length >= limit) continue;
+    seen.add(tmdbId);
+    out.push({ tmdbId, name, role, ordinal: out.length + 1 });
+  }
+  return out;
+}
+
+/**
+ * One `/movie/{id}` or `/tv/{id}` answer (credits appended) as the rows the catalog write takes,
+ * or null when it has no id or name. A show's runtime is its typical episode, else its last
+ * episode's (data model 2.20).
+ */
+export function toTitle(kind: TitleKind, body: unknown): TmdbTitle | null {
+  const r = (body ?? {}) as Raw;
+  const base = baseRow(kind, r);
+  if (!base) return null;
+  const runtime = kind === "movie" ? whole(r.runtime)
+    : (Array.isArray(r.episode_run_time) ? r.episode_run_time.map(whole).find(Boolean) : null)
+      ?? whole(r.last_episode_to_air?.runtime);
+  const title: TitleRow = {
+    ...base,
+    runtime: runtime ?? null,
+    tmdbStatus: str(r.status),
+    genres: names(r.genres),
+    networks: kind === "tv" ? names(r.networks) : null,
+    studios: names(r.production_companies),
+    imdbId: kind === "movie" ? str(r.imdb_id) : null,
+    tmdbCollectionId: kind === "movie" ? whole(r.belongs_to_collection?.id) : null,
+  };
+
+  const numbers = new Set<number>();
+  const seasonRows: SeasonRow[] = kind === "tv" ? list<Raw & { season_number?: unknown; episode_count?: unknown; air_date?: unknown }>(r.seasons)
+    .flatMap((s) => {
+      const n = s.season_number;
+      if (typeof n !== "number" || !Number.isInteger(n) || n < 0 || numbers.has(n)) return [];
+      numbers.add(n);
+      return [{
+        id: `${base.id}-s${n}`, titleId: base.id, seasonNumber: n, name: str(s.name),
+        episodeCount: typeof s.episode_count === "number" && Number.isInteger(s.episode_count) && s.episode_count >= 0
+          ? s.episode_count : null,
+        airYear: year(s.air_date), overview: str(s.overview), posterPath: str(s.poster_path),
+      }];
+    }) : [];
+
+  const crew = list<Person>(r.credits?.crew);
+  // Array.prototype.sort is stable: equal or missing billing keeps TMDB's order.
+  const cast = [...list<Person>(r.credits?.cast)]
+    .sort((a, b) => (typeof a.order === "number" ? a.order : Infinity) - (typeof b.order === "number" ? b.order : Infinity));
+  const credits = [
+    ...(kind === "movie" ? credited(crew.filter((p) => p.job === "Director"), "director")
+      : credited(list<Person>(r.created_by), "creator")),
+    ...credited(cast, "cast", CAST_LIMIT),
+  ];
+  return { title, seasons: seasonRows, credits };
+}
+
+/** `TMDB_API_KEY` as TMDB takes it: a v4 read token (a JWT) as a Bearer header, a v3 key as `api_key`. */
+function credentials(): { header: string | null; apiKey: string | null } | null {
+  const key = process.env.TMDB_API_KEY?.trim().replace(/^bearer\s+/i, "");
+  if (!key) return null;
+  return key.split(".").length === 3 ? { header: `Bearer ${key}`, apiKey: null } : { header: null, apiKey: key };
+}
+
+/** Whether `TMDB_API_KEY` is set: without it nothing is asked. */
+export function tmdbConfigured(): boolean {
+  return credentials() !== null;
+}
+
+/** One GET, answered as its JSON body or a failure. Nothing it returns carries the key. */
+async function get(path: string, params: Record<string, string>): Promise<{ status: "ok"; body: unknown } | Failure> {
+  const auth = credentials();
+  if (!auth) return { status: "error", reason: "unconfigured" };
+  const url = new URL(path, TMDB_API);
+  for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
+  if (auth.apiKey) url.searchParams.set("api_key", auth.apiKey);
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      headers: { accept: "application/json", ...(auth.header ? { authorization: auth.header } : {}) },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+      cache: "no-store",
+    });
+  } catch {
+    return { status: "error", reason: "failed" };
+  }
+  if (res.status === 429) {
+    return { status: "rate_limited", retryIn: Math.max(1, Math.ceil(Number(res.headers.get("Retry-After")) || DEFAULT_RETRY)) };
+  }
+  if (res.status === 404) return { status: "error", reason: "not_found" };
+  const body: unknown = res.ok ? await res.json().catch(() => undefined) : undefined;
+  return body === undefined ? { status: "error", reason: "failed" } : { status: "ok", body };
+}
+
+/** TMDB's films and shows for a query, people dropped. An empty query asks nothing. */
+export async function searchTmdb(q: string): Promise<SearchAnswer> {
+  const query = q.trim().replace(/\s+/g, " ");
+  if (!tmdbConfigured()) return { status: "error", reason: "unconfigured" };
+  if (!query) return { status: "ok", titles: [] };
+  const a = await get("search/multi", { query, include_adult: "false", language: "en-US", page: "1" });
+  if (a.status !== "ok") return a;
+  if (!Array.isArray((a.body as { results?: unknown } | null)?.results)) return { status: "error", reason: "failed" };
+  return { status: "ok", titles: toSearchRows(a.body) };
+}
+
+/** A film or a show in full, with its seasons and credits, in one call. */
+export async function readTitle(kind: TitleKind, tmdbId: number): Promise<TitleAnswer> {
+  if (!whole(tmdbId)) return { status: "error", reason: "not_found" };
+  const a = await get(`${kind}/${tmdbId}`, { append_to_response: "credits", language: "en-US" });
+  if (a.status !== "ok") return a;
+  const title = toTitle(kind, a.body);
+  return title ? { status: "ok", title } : { status: "error", reason: "failed" };
+}
+
+let imageBaseUrl: string | null = null;
+
+/**
+ * The image base URL from `/configuration`, read once per server instance and kept; TMDB's
+ * documented base while it can't be read (a failure isn't kept, so the next call asks again).
+ * A poster is `${base}${size}${poster_path}`, e.g. `w342`.
+ */
+export async function imageBase(): Promise<string> {
+  if (imageBaseUrl) return imageBaseUrl;
+  const a = await get("configuration", {});
+  const base = a.status === "ok" ? str((a.body as { images?: { secure_base_url?: unknown } } | null)?.images?.secure_base_url) : null;
+  if (base?.startsWith("https://")) imageBaseUrl = base.endsWith("/") ? base : `${base}/`;
+  return imageBaseUrl ?? DEFAULT_IMAGE_BASE;
+}
