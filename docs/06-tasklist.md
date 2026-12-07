@@ -552,8 +552,8 @@ with the task that first reads it.
 |  | 5.34b | The rebalance sheet draws the quarters that aren't open yet | S | _From TASK-212 (PR #418); not a cutover gate; Check proposed_ | 5.34, 2.7 |
 | ✅ | 5.35 → TASK-213, TASK-214 | Close a quarter: carry what you're reading, decide the rest | M | _Owner intake, 2026-12-04 (D-210); not a cutover gate; Check proposed_ | 5.34, 5.33, 5.15, 5.22 |
 |  | 5.35b | A planned reread left in a quarter that ended is reviewed too | S | _From TASK-214 (PR #420); not a cutover gate; Check proposed_ | 5.35 |
-|  | 5.36 | Finishing a book puts the next one On deck | M | _Owner intake, 2026-12-07 (D-218); not a cutover gate; Check proposed_ | 2.2h, 2.2d, 5.33 |
-|  | 5.37 | The series you were partway through: one review, to On deck | M | _Owner intake, 2026-12-07 (D-218); not a cutover gate; Check proposed_ | 5.36, 5.33, 1.15 |
+|  | 5.36 → TASK-215, TASK-216 | Finishing a book puts the next one On deck | M | _Owner intake, 2026-12-07 (D-218); not a cutover gate; Check proposed_ | 2.2h, 2.2d, 5.33 |
+|  | 5.37 → TASK-217, TASK-218 | The series you were partway through: one review, to On deck | M | _Owner intake, 2026-12-07 (D-218); not a cutover gate; Check proposed_ | 5.36, 5.33, 1.15 |
 |  | 5.38 | Suggestions from authors you've read | S | _Owner intake, 2026-12-07 (D-218); not a cutover gate; Check proposed_ | 2.10b, 2.10c, 3.4b |
 |  | 5.39 | A reread can go On deck | S | _Owner intake, 2026-12-07 (D-218); not a cutover gate; Check proposed_ | 5.26, 5.33 |
 |  | 5.40 | The Library search finds a series and a universe | S | _Owner intake, 2026-12-07 (D-218); not a cutover gate; Check proposed_ | 5.24, 5.23 |
