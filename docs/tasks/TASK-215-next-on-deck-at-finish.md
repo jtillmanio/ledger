@@ -1,7 +1,7 @@
 ---
 id: TASK-215
 title: 5.36 Finishing a book puts the next one On deck (1 of 2) — the write, its undo and the take-back
-status: Draft
+status: Ready
 depends_on: []
 size: M
 model: opus

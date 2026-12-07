@@ -1,7 +1,7 @@
 ---
 id: TASK-217
 title: 5.37 The series you were partway through (1 of 2) — the list, the reviewed record, On deck and Skip
-status: Draft
+status: Ready
 depends_on: [TASK-215]
 size: M
 model: opus
