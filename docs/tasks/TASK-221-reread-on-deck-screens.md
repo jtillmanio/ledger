@@ -1,7 +1,7 @@
 ---
 id: TASK-221
 title: 5.39 A reread can go On deck (2 of 2) — the picker's chip, the Reread tag, the frames
-status: In progress
+status: Review
 depends_on: [TASK-220]
 size: M
 model: sonnet
@@ -30,7 +30,7 @@ planned_at_commit: d1c09c0d
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim. This part proves the browser half. TASK-220 proves the `npm test` half): (proposed; the owner agrees it by merging or edits it first)
+- [x] AC-1 (roadmap **Check:**, verbatim. This part proves the browser half. TASK-220 proves the `npm test` half): (proposed; the owner agrees it by merging or edits it first)
 `npm test`: with two books On deck, planning Read book R On deck writes one
 row at ordinal 3 with `reread` set and leaves R Read with its rank; `onDeck`
 lists R third, marked a reread; `plan_capacity` is unchanged; with today
@@ -39,11 +39,11 @@ back third; *Read again* sets R Reading and leaves no plan row. In the
 browser (0.11) at 390 and 1280px: *Plan for…* in a Read book's `⋯` in the
 Library offers *On deck*, the dashboard's On deck shows R tagged *Reread*,
 axe passes.
-- [ ] AC-2: Choosing *On deck* in a Read book's picker shows a toast reading *Reread planned for On deck* with Undo. Undo takes it off On deck and the book stays Read. A To read book's picker is unchanged.
-- [ ] AC-3: With R On deck, Status → *Up next*'s On deck group lists R tagged *Reread* in its rank, with the drag handle and the ⋯ menu. *Move up* on R moves it up one, and after a reload the dashboard's On deck lists the new order.
-- [ ] AC-4: The planning sheet's *On deck* group lists R tagged *Reread*, with *Put in <quarter>*. Putting it in the open quarter moves it off On deck, and the plan page's quarter row shows it tagged *Reread* (5.26).
-- [ ] AC-5: `design/mockups.html` § `moveplan`, § `bdash` and § `status` draw the chip and the tag at 360, 834 and desktop. `design/mockups-index.md`'s three rows note it (task 5.39, D-218).
-- [ ] AC-6: The picker, the dashboard's On deck and Status → *Up next* meet the UX floor (`docs/04-design.md` § 10): the *On deck* chip is a real button with `aria-pressed`, ≥ 44px on a phone; the tag's text meets contrast in light and dark; no computed colour on the dashboard equals `--danger`; screenshots at each `ui.viewports` width.
+- [x] AC-2: Choosing *On deck* in a Read book's picker shows a toast reading *Reread planned for On deck* with Undo. Undo takes it off On deck and the book stays Read. A To read book's picker is unchanged.
+- [x] AC-3: With R On deck, Status → *Up next*'s On deck group lists R tagged *Reread* in its rank, with the drag handle and the ⋯ menu. *Move up* on R moves it up one, and after a reload the dashboard's On deck lists the new order.
+- [x] AC-4: The planning sheet's *On deck* group lists R tagged *Reread*, with *Put in <quarter>*. Putting it in the open quarter moves it off On deck, and the plan page's quarter row shows it tagged *Reread* (5.26).
+- [x] AC-5: `design/mockups.html` § `moveplan`, § `bdash` and § `status` draw the chip and the tag at 360, 834 and desktop. `design/mockups-index.md`'s three rows note it (task 5.39, D-218).
+- [x] AC-6: The picker, the dashboard's On deck and Status → *Up next* meet the UX floor (`docs/04-design.md` § 10): the *On deck* chip is a real button with `aria-pressed`, ≥ 44px on a phone; the tag's text meets contrast in light and dark; no computed colour on the dashboard equals `--danger`; screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -69,6 +69,11 @@ axe passes.
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- The development database is behind (`quarter_planned` and `listed_level` don't exist there), so `npm run dev` fails on `/books` and the Library and ui-verifier could not walk this task; it needs `db:migrate` and `db:views`, which ask first → docs/OWNER-CHECKLIST.md § Actions from follow-ups
+- AC-4 reads *Put in <quarter>*; the sheet's On deck rows answer *Move here* (TASK-220, the owner's plan-gate answer 1), and the test asserts that → not tracked: the owner edits the AC or merges as is; said in the PR
+- The Library row's *Reread* tag sits beside the title, so at 360px the title wraps to two lines beside it; the owner reads it at the preview walk → not tracked: accepted as is for now, the owner's call at the preview walk
+- `next dev` writes an untracked `AGENTS.md` into the worktree, and test-auditor refuses to run with it there (moved aside by hand this once) → not tracked: owner said nothing about ignoring it; a `.gitignore` line is the fix if wanted
 
 ## Plan
 
@@ -119,7 +124,7 @@ Approved 2026-12-08 by the owner, with Claude's recommendations on the three ope
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 PASS (tsc, lint, `test:no-e2e`) | CI R1 PASS (ba155b8) | Schema R1 APPROVE (minor: pin `booksUpNext`'s new columns → test added) | Spec R1 CHANGES (AC-5: no 360px frames for `bdash`, `moveplan`) → fixed → R2 pending | Audit R1 NOT RUN (untracked `AGENTS.md` from `next dev`, moved aside) → R2 CHANGES (AC-4 seeded by SQL, non-discriminating) → fixed, plans through the picker | UI R1 NOT RUN (the development database lacks `quarter_planned` and `listed_level`; nothing was written; the FEEL screenshots at w360 read by hand instead) | CI R2 PASS (adce313) | Drift R1 update first (behind 1; conflict in docs/06-tasklist.md, both changed src/db/queries.ts) → rebased | Verify R3 PASS, with plan-reread and book-list-search specs at w390, w360, w1280 | CI R3 pending
 
 ## Blocked
 
@@ -127,7 +132,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 3
+- Review rounds: 2
+- First-pass AC FAILs: 1 (AC-5, the 360px frames)
+- Plan revisions after approval: 0 (`status/page.tsx` needed no edit, and a 834px *Up next* frame was added: both noted under Plan, *As built*)

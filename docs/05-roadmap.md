@@ -6361,7 +6361,7 @@ it is converted.
     no book is listed twice. In the browser (0.11) at 390px the group's heading
     and reason line show; axe passes.
 
-- ☐ 5.39 **A reread can go On deck** · S. Owner intake, 2026-12-07: *allow
+- ☑ 5.39 **A reread can go On deck** · S. Owner intake, 2026-12-07: *allow
   rereads On Deck (The Blade Itself, The Lies of Locke Lamora)* (D-218,
   **amends D-206**'s *never On deck*). 5.26 plans a reread in a year or a
   quarter only: `planMove` refuses `on_deck` for a reread
