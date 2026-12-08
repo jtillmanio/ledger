@@ -968,6 +968,72 @@ SELECT q.user_id, q.kind, q.entity_id, q.name, q.book_id, q.read, q.total, q.las
 FROM follow_queue q
 WHERE q.rank = 1 AND (q.status IS NULL OR q.status IN ('to_read', 'unlisted'));
 
+-- The series you were partway through, for their one review (task 5.37, D-218, F-68), on the day p_today: each
+-- series with a live book Read whose next book (its first live book neither read nor DNF, in series_position
+-- order, NULLS last, then title and id: the order a finish's deckNext takes, src/db/writes.ts) nobody has
+-- placed: no status row, or To read or Unlisted with no plan row (5.36's rule). A series followed `off` is left
+-- out, and so is one with a series_reviewed row (*On deck* or *Skip*, once); `reading` and `tracking` are
+-- listed as an unfollowed one is. read and total count live books; universe is the next book's (2.2j);
+-- words and estimated are the next book's as planBook works them out (the stated count, else 50 pages or more x
+-- your words per page, estimated). last_read_on is the latest dated finish over the series' live books
+-- (book_reads), and grp files it by its year against p_today's (Eastern, D-67; the caller names the day, as
+-- plan_capacity_on's do, D-203): this_year, last_year, earlier, no_date, grp_order 1-4. Derived, never stored
+-- (hard rule 2): only the review is. A function body records no pg_depend, so a change to its columns is a DROP
+-- FUNCTION first.
+CREATE OR REPLACE FUNCTION started_series(p_today date)
+RETURNS TABLE (user_id text, series_id text, name text, universe text, read int, total int,
+               book_id text, title text, words int, estimated boolean, unlisted boolean,
+               last_read_on date, grp text, grp_order int)
+LANGUAGE sql STABLE AS $$
+WITH members AS (
+  SELECT u.id AS user_id, b.series_id, b.id AS book_id, b.title, b.series_position, st.status
+  FROM users u
+  JOIN books b ON b.series_id IS NOT NULL AND b.deleted_at IS NULL
+  LEFT JOIN book_status st ON st.user_id = u.id AND st.book_id = b.id
+), counts AS (
+  SELECT m.user_id, m.series_id, COUNT(*) FILTER (WHERE m.status = 'read')::int AS read, COUNT(*)::int AS total
+  FROM members m GROUP BY m.user_id, m.series_id
+), nexts AS (
+  SELECT DISTINCT ON (m.user_id, m.series_id) m.user_id, m.series_id, m.book_id, m.status
+  FROM members m
+  WHERE m.status IS NULL OR m.status NOT IN ('read', 'dnf')
+  ORDER BY m.user_id, m.series_id, m.series_position NULLS LAST, m.title, m.book_id
+), last_read AS (
+  SELECT m.user_id, m.series_id, max(r.finished_on)::date AS last_read_on
+  FROM members m JOIN book_reads r ON r.user_id = m.user_id AND r.book_id = m.book_id
+  WHERE r.finished_on IS NOT NULL
+  GROUP BY m.user_id, m.series_id
+)
+SELECT c.user_id, c.series_id, bs.name, bu.name, c.read, c.total,
+       b.id, b.title,
+       COALESCE(b.word_count, CASE WHEN b.page_count >= 50 THEN b.page_count * COALESCE(rs.words_per_page, 275) END),
+       COALESCE(CASE WHEN b.word_count IS NOT NULL THEN b.word_count_source = 'estimated' ELSE b.page_count >= 50 END, false),
+       n.status IS NOT DISTINCT FROM 'unlisted',
+       lr.last_read_on, g.grp, g.grp_order
+FROM counts c
+JOIN book_series bs ON bs.id = c.series_id
+JOIN nexts n ON n.user_id = c.user_id AND n.series_id = c.series_id
+JOIN books b ON b.id = n.book_id
+LEFT JOIN book_universes bu ON bu.id = b.universe_id
+LEFT JOIN reading_settings rs ON rs.user_id = c.user_id
+LEFT JOIN last_read lr ON lr.user_id = c.user_id AND lr.series_id = c.series_id
+CROSS JOIN LATERAL (
+  SELECT CASE WHEN lr.last_read_on IS NULL THEN 'no_date'
+              WHEN extract(year FROM lr.last_read_on) >= extract(year FROM p_today) THEN 'this_year'
+              WHEN extract(year FROM lr.last_read_on) = extract(year FROM p_today) - 1 THEN 'last_year'
+              ELSE 'earlier' END AS grp
+) y
+CROSS JOIN LATERAL (
+  SELECT y.grp, CASE y.grp WHEN 'this_year' THEN 1 WHEN 'last_year' THEN 2 WHEN 'earlier' THEN 3 ELSE 4 END AS grp_order
+) g
+WHERE c.read > 0
+  AND (n.status IS NULL OR n.status IN ('to_read', 'unlisted'))
+  AND NOT EXISTS (SELECT 1 FROM reading_plan p WHERE p.user_id = c.user_id AND p.book_id = n.book_id)
+  AND NOT EXISTS (SELECT 1 FROM series_follows f
+                  WHERE f.user_id = c.user_id AND f.series_id = c.series_id AND f.state = 'off')
+  AND NOT EXISTS (SELECT 1 FROM series_reviewed sr WHERE sr.series_id = c.series_id)
+$$;
+
 -- What the planning sheet suggests for a year or a quarter (task 2.10b, F-65,
 -- D-104, D-108). A function, not a view: the target, the room it has left and
 -- today are its arguments. p_target is '2027-Q2' or '2027'; p_room is the

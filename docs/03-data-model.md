@@ -648,6 +648,34 @@ book_status.status   gains 'listening' (no CHECK, D-86)
   in the query. A listen runs alongside the year's reading, never against
   2.1's word budget.
 
+**2.23 A started series is reviewed once, and the review is its own row.**
+*Dec 2026, D-218; task 5.37 (TASK-217), settled at its plan gate (owner,
+2026-12-08; migration 0045).* Almost every read came in through the books
+cutover's load, and 2.2h follows only a finish in the app, so most series
+you're partway through follow nothing. The review lists each one once, and
+*On deck* or *Skip* settles it:
+
+```
+series_reviewed(series_id text PRIMARY KEY REFERENCES book_series ON DELETE CASCADE,
+                decision text NOT NULL CHECK (decision IN ('on_deck', 'skip')),
+                reviewed_on date NOT NULL)   -- the Eastern day, D-67; no user_id, D-91
+```
+
+- **Not a follow state.** The series loaded from the sheet are all `tracking`
+  (1.15), so *Tracking* can't mean *reviewed*, and `off` would stop 2.2h
+  following the series at your next finish. A reviewed series keeps whatever
+  follow it has: *On deck* sets it `reading`, *Skip* touches nothing.
+- **The list is derived.** `started_series(p_today)` lists each series with
+  a live book Read whose next book (the first live one neither read nor DNF,
+  in position order, as a finish's placement picks it) nobody has placed (To
+  read at Someday, Unlisted, or no status row: 5.36's rule), not followed
+  `off` and with no reviewed row; grouped by its latest dated finish against
+  the day the caller names (D-203). Only the decision is stored (hard rule 2).
+- **Each Undo puts back exactly what its decision changed**: the plan row and
+  the status (5.36's take-back), the follow's prior state, and the reviewed
+  row. A decision whose next book has changed since the list was read, or on
+  a series reviewed already, is refused and writes nothing.
+
 ## 3. Views
 
 Every view and function in `etl/views.sql`, applied after every migration (a
@@ -685,6 +713,7 @@ filters by that run before it aggregates (architecture § Operational posture).
 | `shelf_progress` | Books listed and read per books shelf, live books only, with `follow_state` (2.2c, D-108) |
 | `follow_queue` | For each subseries, series, universe, author and books shelf followed as `reading` (from the `*_progress` views, so `off` is no follow): every live book still open (to read, unlisted, no status, reading or listening; read, a listen, DNF and any later status such as 5.15's parking are skipped), ranked by position, shelf ordinal or an author's `published_year`, a missing one last, then title; with the follow's `read`, `total` and `last_read_on`, its latest dated finish. Now's *Next in* reads it (2.2d, D-108) |
 | `follow_next` | Each follow's next book: `follow_queue`'s rank 1 when it is unread; one in hand means no row, as does nothing left. The dashboard's *Or keep going* reads it, and 2.10b's plan sheet will (2.2d, D-108) |
+| `started_series(p_today)` | The series you were partway through, for their one review (5.37, D-218, 2.23): each series with a live book Read whose next book nobody has placed, not followed `off` and not in `series_reviewed`, with read and total, the next book's words, whether it is Unlisted, and its group by the latest dated finish against `p_today` (*This year*, *Last year*, *Earlier*, *No date*) |
 | `plan_suggestions(user, target, room, today)` | What to plan in a year or a quarter, one row per book in the first of eight groups that lists it: next in a series, on a shelf, from an author you follow as Reading (from `follow_next` and `follow_queue`, Unlisted flagged); On deck; coming out in the target (`releases`); added in the last 90 days (`books.added_at`); fits the room left (words as `plan_book_words` counts them); a top-level genre with no read in today's year (`book_genre_levels`, Calibre's). A book whose series (`series_position`) or subseries (`subseries_position`) has an earlier live book still unread (no status, To read, Unlisted or Parked) is listed only under On deck (2.10c, TASK-154). A STABLE function, as the target, its room and today are arguments; the room is `plan_capacity`'s, read by the caller. Nothing stored (2.10b, D-104, D-108) |
 
 Views a task proposes (`run_queue_state` 1.10,
@@ -719,6 +748,7 @@ the same PR (hard rule 7).
 | 5.15 | A `parked` value of `book_status.status` (no CHECK on the column, as `unlisted`), set only on a book To read, Reading or Listening; from Parked, the review's *Unlisted* sets `unlisted`, and only from Parked (D-166, amending D-86); `book_status.parked_on date`, the Eastern day it was parked, with `CHECK ((parked_on IS NOT NULL) = (status = 'parked'))`, written by `saveBookStatus` on entering Parked and cleared on leaving it; an add that unparks a Parked book (`promote`) clears it too, and the undos of an add and of leaving Parked put it back (TASK-127, PR #304). Parking takes the book out of every plan row (each quarter closes up) and off the listen queue in one transaction, and its undo puts each back at its place. Parked mid-read is derived (a start held on `book_status`), never a column. `to_read_level` reads only `to_read`, so a parked book is on no plan, status tab or suggestion; the progress views count it unread. No down file: the migration only adds a column and its CHECK. The review's cadence is `reading_settings.parked_review text NOT NULL DEFAULT 'quarterly'` under `CHECK (parked_review IN ('monthly', 'quarterly', 'never'))`, and its last review `reading_settings.parked_reviewed_on date`, the Eastern day of the last *Done reviewing*, NULL before the first; neither carries a `user_id` of its own (D-91). Whether the review is due is derived (`reviewDue` in `src/lib/parked.ts`, read through `parkedReview`): something parked, the cadence not `never`, and no review yet or today at or past the last review plus one or three calendar months. No down file: the migration only adds columns | Built (migrations 0033, TASK-108, and 0034, TASK-110); approved by the owner 2026-11-18; D-37, D-83, D-86, D-105, D-139, D-166 |
 | 5.34 | `reading_settings.plan_opens_weeks smallint NOT NULL DEFAULT 2` under `CHECK (plan_opens_weeks BETWEEN 0 AND 12)`: *Open the next quarter: N weeks before*, 0 meaning on its first day, no `user_id` of its own (D-91). Which quarters take books is derived, never stored (`src/lib/plan-open.ts`): the quarter today is in (and any already over), and the next from N weeks before its first day, on the Eastern day (D-67); 12 weeks is under the shortest quarter, so the quarter after next is always closed. `placeInPlan`, and `movePlan` when the book is new to `to`, refuse a closed quarter (`ClosedQuarter`, a 409 at the routes); undos, reorders and the rolled-back preview never are (D-211). Books already in a quarter that is now closed stay where they are; the migration writes no `reading_plan` row. No down file: it only adds a column and its CHECK. *Done planning*'s table is TASK-210's | Built (migration 0041, TASK-209, PR #415); approved by the owner 2026-12-05; D-210, D-211 |
 | 5.34 | `quarter_planned(period text PRIMARY KEY, planned_at timestamptz NOT NULL DEFAULT now())` under `CHECK (period ~ '^[0-9]{4}-Q[1-4]$')`, as 5.27's `quarter_keep`: *Done planning*, a quarter whose plan the owner has made, written only for an open quarter (`markQuarterPlanned`, through `assertOpen`) and deleted by its Undo. No `user_id` (D-91), exported with the catalog tables. Whether *Plan the next quarter* is due is derived, never stored (`reminderQuarter` in `src/lib/plan-open.ts`, read through `planReminder`): once the next quarter is open, it is due while it has no row; before that, the quarter today is in is due while it has none. The migration records the quarter it lands in (its Eastern day, D-67), so the first reminder is for the next one. A full `load` keeps it (it references nothing); `load:comics` touches it not. No down file: the migration only adds a table | Built (migration 0042, TASK-210); approved by the owner 2026-12-05; D-210, D-212 |
+| 5.37 | `series_reviewed(series_id text PRIMARY KEY REFERENCES book_series ON DELETE CASCADE, decision text NOT NULL, reviewed_on date NOT NULL)` under `CHECK (decision IN ('on_deck', 'skip'))`: a started series reviewed once (2.23), *On deck* or *Skip*, on its Eastern day (D-67). No `user_id` (D-91), exported with the catalog tables. Written by `deckStartedSeries` and `skipStartedSeries` and deleted by their Undo (`undoStartedSeries`); which series are listed is derived (`started_series`). A full `load` empties it through `book_series`' `CASCADE`. No down file: the migration only adds a table | Built (migration 0045, TASK-217); approved by the owner 2026-12-08; D-218 |
 | 1.9b | `book_status.position_percent smallint`, nullable, under `CHECK (position_percent BETWEEN 0 AND 100)`: where you are in the read in progress, a whole percent, one for Reading and Listening alike (no minutes), set only while the book is in one of them (`setBookPosition`, its undo a 409 once it has moved). It follows the start: a finish clears it, so a reread starts with none, and the finish's undo puts it back; an undo that takes the start away takes it too; every other status keeps it. Words left is derived in the `book_position` view (`round(word_count × (100 − percent) / 100)`), never stored. No `user_id` of its own (D-91). No down file: the migration only adds a column and its CHECK | Built (migration 0039, TASK-167); approved by the owner 2026-12-04; D-91, D-207 |
 | 2.1b | `sessions` | §4.3 |
 | 3.5 | `books.summary` (text: Calibre's comments as plain text) and `books.subjects` (`text[]`: its tags), no source column, written only by the Calibre sync, NULL when Calibre has none; `issues.story_arc` (Metron's arc names joined `; `) with `story_arc_source` and `issues.store_date` (the on-sale day) with `store_date_source`, each the `metron \| hand` CHECK pair `cover_date` has, through `issue_details.csv` and `cover_dates.csv`. No down file: the migration only adds columns | Built (migration 0030, TASK-078); approved by the owner 2026-11-16; D-87, D-88, D-133 |

@@ -139,7 +139,12 @@ quarter's plan as made, 400 for a bare year, On deck or a quarter not open yet;
 DELETE `{ period }` is its Undo; task 5.34, TASK-210), `/api/plan/decked`
 (the book a finish put On deck, task 5.36, D-218: POST `{ decked }` takes it
 back off with the status it had, leaving the follow; DELETE `{ decked }` is its
-Undo; 409 once the book has moved since), `/api/inbox`,
+Undo; 409 once the book has moved since), `/api/books/started` (the series
+you were partway through, reviewed once, task 5.37, D-218: GET the list,
+`started_series` grouped by your last finish; POST `{ seriesId, bookId,
+decision }`, *On deck* or *Skip*, answers its undo, 409 when the series has
+changed since the list was read or was reviewed already; DELETE `{ undo }` is
+its Undo; TASK-218 draws the review), `/api/inbox`,
 `/api/settings`, `/api/export`, `/api/login`, `/api/health`. A page never links to one with
 `<Link>`, because a prefetch runs it (§ Operational posture).
 

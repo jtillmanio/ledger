@@ -1,14 +1,14 @@
 ---
 id: TASK-217
 title: 5.37 The series you were partway through (1 of 2) — the list, the reviewed record, On deck and Skip
-status: Ready
+status: In progress
 depends_on: [TASK-215]
 size: M
 model: opus
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: a5a70bd5
 ---
 
 # TASK-217 — 5.37 The series you were partway through (1 of 2) — the list, the reviewed record, On deck and Skip
@@ -76,9 +76,48 @@ passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- TASK-218 draws the review on this route: its request and answer shapes, and `startedSeriesCount` for the Inbox row (approved at plan)
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved by the owner with the recommendations, 2026-12-08 (the stop-and-ask on the table: `series_reviewed` as proposed).
+
+**Steps**
+1. Table `series_reviewed(series_id text PRIMARY KEY REFERENCES book_series ON DELETE CASCADE, decision text NOT NULL
+   CHECK IN ('on_deck','skip'), reviewed_on date NOT NULL)`, no `user_id` (D-91), in `src/db/schema.ts`;
+   `npm run db:generate` → `drizzle/0045_*.sql` + meta; `CATALOG_TABLES` in `src/db/export-tables.ts` (no
+   `user_id`, so exported whole, as `quarter_planned`). Drops and retypes nothing: no down file.
+2. `started_series(p_today date)` in `etl/views.sql`, SQL STABLE: per user and series, read (live books Read) ≥ 1,
+   total (live books), the next book (first live book neither read nor DNF, by `series_position NULLS LAST`, title,
+   id: `deckNext`'s order) unplaced (no status row, or To read or Unlisted with no plan row: TASK-215's rule),
+   the series' follow not `off`, no `series_reviewed` row. Columns: name, universe (the next book's, 2.2j),
+   read, total, the next book's id, title, words and `estimated` (`parkedBooks`' formula), `unlisted`,
+   `last_read_on` (latest dated finish over the live books, `book_reads`), `grp` (`this_year`, `last_year`,
+   `earlier`, `no_date`: the Eastern year of `last_read_on` against `p_today`'s, D-67, D-203) and its order.
+3. `startedSeries(userId, day)` (group, then `last_read_on` DESC, name, id) and `startedSeriesCount(userId, day)`
+   in `src/db/queries.ts`.
+4. `src/db/writes.ts`: `deckStartedSeries` (the series still listed with the named next book, read through
+   `started_series` itself, so a stale or reviewed decision is refused; then `placeDecked`, TASK-215's lock
+   order; then the follow set `reading` under its row lock, prior kept; then the reviewed row), `skipStartedSeries`
+   (the same check, then the reviewed row alone; a stale Skip is refused too), `undoStartedSeries` (On deck:
+   `stillDecked`, the follow still `reading` and the reviewed row still `on_deck`, then `undeck`, the follow's
+   prior back, no row or `tracking`, and the reviewed row deleted; Skip: the `skip` row deleted). Each refusal
+   writes nothing.
+5. `src/app/api/books/started/route.ts`: GET `{ series, count }`; POST `{ seriesId, bookId, decision }` →
+   `{ ok, undo }` or 409; DELETE `{ undo }` → `{ ok }` or 409; 400 for a bad body.
+6. Docs: `docs/02-architecture.md` § 5. Routes and data access (the route); `docs/03-data-model.md` § 2.
+   Decisions (2.23, the table).
+
+**Files**: the eight in *Files likely touched* (the migration as `drizzle/0045_series_reviewed.sql`), and the
+TASK-218 follow-up note below. None beyond the list.
+
+**Test strategy**: `test/started-series.test.ts`: AC-1 (the six series through the route: GET, POST, DELETE),
+AC-2 (four groups with today pinned to 2026-12-07, order within a group, count = rows), AC-3 (B's Unlisted book
+and its undo, the follow's prior), AC-4 (409 after book 2 is placed in 2026-Q4, 409 on a second decision, nothing
+written), AC-5 (soft-deleted books, no `user_id`); `test/export-tables.test.ts` for the export.
+
+**Risks**: `started_series` is a function, so a later change to its columns needs `DROP FUNCTION … CASCADE` first;
+lock order follows `placeDecked`'s (book, status, plan), then follow, then the reviewed row, as in each undo.
 
 ## Review log
 

@@ -2,7 +2,7 @@ import { and, between, desc, eq, gt, gte, inArray, isNotNull, isNull, like, ne, 
 import {
   db, authors, books, bookSeries, bookStatus, calibreDecisions, inbox, issueProgress, issues, listenQueue, readEvents, readingPlan,
   readingSettings, runIssues,
-  ownedCopies, planAcceptance, quarterKeep, quarterPlanned, releases, runQueue, runs, shelfBooks, seriesFollows, authorFollows, universeFollows, shelfFollows, subseriesFollows,
+  ownedCopies, planAcceptance, quarterKeep, quarterPlanned, releases, runQueue, runs, shelfBooks, seriesFollows, seriesReviewed, authorFollows, universeFollows, shelfFollows, subseriesFollows,
   shelves, sql as pg, volumeRules,
 } from "./index";
 import { DEFAULT_WORDS_PER_PAGE } from "@/lib/book-add";
@@ -4355,5 +4355,122 @@ export async function undoTakeBack(userId: string, decked: Decked): Promise<bool
       if (!(await restoreToPlan(userId, bookId, "on_deck", decked.ordinal, tx))) throw new Error("undoTakeBack: the book is planned");
       return true;
     });
+  });
+}
+
+/** The two answers the started-series review takes (task 5.37, D-218). */
+export const STARTED_DECISIONS = ["on_deck", "skip"] as const;
+export type StartedDecision = (typeof STARTED_DECISIONS)[number];
+
+/**
+ * A started-series decision as it was written (task 5.37), which its Undo sends back. *On deck* carries the placement
+ * (`Decked`, as a finish's) and the follow the series had before it was set `reading` (`null` for no row); *Skip*
+ * wrote the reviewed row alone.
+ */
+export type StartedReview =
+  | { seriesId: string; decision: "on_deck"; decked: Decked; follow: FollowState | null }
+  | { seriesId: string; decision: "skip" };
+
+/** A `StartedReview` as a route was sent it. */
+export function isStartedReview(u: unknown): u is StartedReview {
+  if (typeof u !== "object" || u === null) return false;
+  const { seriesId, decision, decked, follow } = u as Record<string, unknown>;
+  if (typeof seriesId !== "string" || seriesId.length === 0 || seriesId.length > 200) return false;
+  if (decision === "skip") return true;
+  return decision === "on_deck" && isDecked(decked) && (follow === null || follow === "tracking" || follow === "reading");
+}
+
+/** Thrown inside a started-series write to roll it back: the decision was refused, and nothing is written. */
+class StaleReview extends Error {}
+
+/** Is the series still listed for review on `day` with `bookId` as its next book (task 5.37)? Read through
+ * `started_series` itself, so a decision is judged by the rule that listed it: not yet reviewed, not `off`, and
+ * the same next book, still unplaced. */
+async function stillStarted(tx: Tx, userId: string, seriesId: string, bookId: string, day: string): Promise<boolean> {
+  const rows = await tx.execute(sql`
+    SELECT 1 FROM started_series(${day}::date) s
+    WHERE s.user_id = ${userId} AND s.series_id = ${seriesId} AND s.book_id = ${bookId}`);
+  return rows.length > 0;
+}
+
+/** The reviewed row, written once (task 5.37): a second decision meanwhile refuses this one. */
+async function markReviewed(tx: Tx, seriesId: string, decision: StartedDecision, day: string) {
+  const made = await tx.insert(seriesReviewed).values({ seriesId, decision, reviewedOn: day })
+    .onConflictDoNothing().returning({ seriesId: seriesReviewed.seriesId });
+  if (made.length === 0) throw new StaleReview();
+}
+
+/** Run a started-series write, answering null for a refusal (`StaleReview`, rolled back). */
+async function review<T>(fn: (tx: Tx) => Promise<T>): Promise<T | null> {
+  try {
+    return await db.transaction(fn);
+  } catch (e) {
+    if (e instanceof StaleReview) return null;
+    throw e;
+  }
+}
+
+/**
+ * *On deck* on a series you were partway through (task 5.37, D-218): its next book (`bookId`, as the list showed it)
+ * goes to the end of On deck as a finish puts it there (`placeDecked`: an Unlisted or status-less book becomes To
+ * read), the series is followed `reading`, and it is recorded as reviewed on `day`, all in one transaction. Null,
+ * writing nothing, when the series isn't listed with that next book any more (placed, started, read, a different
+ * book first, followed `off`, or reviewed already).
+ *
+ * Locks in a park's order, as a finish's placement does: the book, its status row and the plan (`placeDecked`),
+ * then the follow row, then the reviewed row.
+ */
+export async function deckStartedSeries(userId: string, seriesId: string, bookId: string, day: string): Promise<StartedReview | null> {
+  return review(async (tx) => {
+    if (!(await stillStarted(tx, userId, seriesId, bookId, day))) throw new StaleReview();
+    const decked = await placeDecked(tx, userId, bookId);
+    if (!decked) throw new StaleReview();
+    const row = followRow(tx, userId, "series", seriesId);
+    const [had] = await row.get();
+    if (had?.state === "off") throw new StaleReview();
+    if (had?.state !== "reading") await row.put("reading");
+    await markReviewed(tx, seriesId, "on_deck", day);
+    return { seriesId, decision: "on_deck" as const, decked, follow: (had?.state as FollowState | undefined) ?? null };
+  });
+}
+
+/**
+ * *Skip* on a series you were partway through (task 5.37, D-218): recorded as reviewed on `day`, and nothing else; no
+ * plan, status or follow row is written. Null, writing nothing, on the same refusals as *On deck*.
+ */
+export async function skipStartedSeries(userId: string, seriesId: string, bookId: string, day: string): Promise<StartedReview | null> {
+  return review(async (tx) => {
+    if (!(await stillStarted(tx, userId, seriesId, bookId, day))) throw new StaleReview();
+    await markReviewed(tx, seriesId, "skip", day);
+    return { seriesId, decision: "skip" as const };
+  });
+}
+
+/**
+ * A started-series decision's Undo (task 5.37): the series back on the list, with exactly what the decision changed
+ * put back. *Skip*'s deletes its reviewed row. *On deck*'s takes the book back off On deck (On deck closing up) with
+ * the status it had (`undeck`, as a finish's take-back), puts the follow back as it was (no row, `tracking`, or
+ * `reading`), and deletes the reviewed row. Each answers false, writing nothing, once the decision has moved on: the
+ * reviewed row isn't this decision's, the book has moved (started, parked, off On deck or planned too), or the
+ * follow isn't `reading` any more. Locks in the decision's order.
+ */
+export async function undoStartedSeries(userId: string, undo: StartedReview): Promise<boolean> {
+  const mine = and(eq(seriesReviewed.seriesId, undo.seriesId), eq(seriesReviewed.decision, undo.decision));
+  if (undo.decision === "skip") {
+    const gone = await db.delete(seriesReviewed).where(mine).returning({ seriesId: seriesReviewed.seriesId });
+    return gone.length > 0;
+  }
+  return db.transaction(async (tx) => {
+    if ((await stillDecked(tx, userId, undo.decked.bookId)) === null) return false;
+    const row = followRow(tx, userId, "series", undo.seriesId);
+    const [had] = await row.get();
+    if (had?.state !== "reading") return false;
+    const [reviewed] = await tx.select({ seriesId: seriesReviewed.seriesId }).from(seriesReviewed).where(mine).for("update");
+    if (!reviewed) return false;
+    await undeck(tx, userId, undo.decked.bookId, undo.decked.prior);
+    if (undo.follow === null) await row.drop();
+    else if (undo.follow !== "reading") await row.put(undo.follow);
+    await tx.delete(seriesReviewed).where(mine);
+    return true;
   });
 }

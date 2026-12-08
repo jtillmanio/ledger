@@ -478,6 +478,18 @@ export const seriesFollows = pgTable("series_follows", {
   state: check("series_follows_state_check", sql`${t.state} IN ('tracking', 'reading', 'off')`),
 }));
 
+// A series you were partway through, reviewed once (task 5.37, D-218, data model 2.23): *On deck* or *Skip*, and
+// the Eastern day it was decided. Whether a series is listed for the review is derived (`started_series`); this row
+// only says it was settled. Not a follow state: the sheet's series are all `tracking` (1.15), and `off` would stop
+// a finish following it (2.2h). No user_id (D-91).
+export const seriesReviewed = pgTable("series_reviewed", {
+  seriesId: text("series_id").primaryKey().references(() => bookSeries.id, { onDelete: "cascade" }),
+  decision: text("decision").notNull(), // on_deck | skip
+  reviewedOn: date("reviewed_on", { mode: "string" }).notNull(),
+}, (t) => ({
+  decision: check("series_reviewed_decision_check", sql`${t.decision} IN ('on_deck', 'skip')`),
+}));
+
 export const authorFollows = pgTable("author_follows", {
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   authorId: text("author_id").notNull().references(() => authors.id, { onDelete: "cascade" }),
