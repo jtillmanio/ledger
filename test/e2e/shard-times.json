@@ -256,6 +256,7 @@
  "w412-light|status.spec.ts": 28000,
  "w412-light|thumb-bar.spec.ts": 8600,
  "w412-light|universes.spec.ts": 4800,
+ "w412-light|watch-add.spec.ts": 2500,
  "w768-light|add-books-loading.spec.ts": 1000,
  "w768-light|add-books-owned.spec.ts": 1900,
  "w768-light|audiobooks.spec.ts": 8100,

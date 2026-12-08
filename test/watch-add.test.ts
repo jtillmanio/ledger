@@ -425,6 +425,9 @@ describe("search answers tracked titles with their status, and TMDB's failures w
     seen.push(await search("dune"), await add({ kind: "movie", tmdbId: MOVIE.id }));
     answer = () => { throw new Error(`failed https://api.themoviedb.org/3/search/multi?api_key=${KEY}`); };
     seen.push(await search("dune"), await add({ kind: "movie", tmdbId: MOVIE.id }));
+    // The search lists a show and its season count is read, and that read fails with the key in its body.
+    answer = (c) => (c.url.pathname === "/3/tv/90228" ? new Response(`error for ${KEY}`, { status: 500 }) : byPath(c));
+    seen.push(await search("dune"));
     expect(calls.length).toBeGreaterThan(0);
     for (const a of seen) {
       const text = JSON.stringify(a.body) + JSON.stringify([...a.headers.entries()]);

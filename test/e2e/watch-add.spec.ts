@@ -10,8 +10,8 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { testSql } from "../db";
 import {
-  contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, FLOOR, FLOOR_MOTION, hydrated, routeCovers,
-  screenshot,
+  contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, FEEL, FLOOR, FLOOR_MOTION, hydrated, routeCovers,
+  screenshot, tokenColour,
 } from "./helpers";
 
 const ONCE = { tag: "@at-w390-light" };
@@ -331,8 +331,10 @@ test("every state is drawn and meets the floor: loading, rate-limited, error, em
   const line = page.locator(".statusline.err");
   await expect(line.locator(".x")).toHaveText("×");
   await expect(page.getByText("⚠")).toHaveCount(0);
-  expect(await line.locator(".x").evaluate((el) => getComputedStyle(el).color))
-    .not.toBe(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--danger")));
+  // Grey (--muted), as drawn: never --danger's red.
+  const x = await line.locator(".x").evaluate((el) => getComputedStyle(el).color);
+  expect(x).toBe(await tokenColour(page, "--muted"));
+  expect(x).not.toBe(await tokenColour(page, "--danger"));
   expect(await small(".statusline .btn, .slate.keep .btn")).toEqual([]);
   await floor("watch-add-error");
 
@@ -345,7 +347,8 @@ test("every state is drawn and meets the floor: loading, rate-limited, error, em
   await floor("watch-add-empty");
 });
 
-test("the first run meets the floor at every layout (AC-6)", FLOOR, async ({ page }, info) => {
+// /watch's first run is a dashboard's empty state, a feel-pass surface (design §10): FEEL adds 412 to the layouts.
+test("the first run meets the floor at every layout (AC-6)", FEEL, async ({ page }, info) => {
   await page.goto("/watch");
   await hydrated(page.getByRole("searchbox", { name: "Find a film or a show" }));
   const small = await page.locator(".wex .btn, .isearch .btn, .isearch input").evaluateAll((els) =>
