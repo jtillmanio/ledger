@@ -265,7 +265,7 @@ The second design review is drawn in `design/MR-Main.dc.html` and the sixteen `d
 | `watchempty` | B27, `MR-B2-Watch-screens-2` | 8.7 |
 | `status` (watch notes), `states` (watch's empty slates) | B7–B15, `MR-B1-Watch-dashboard-2` | 8.8 |
 | `titledetail` | B20–B24, `MR-B2-Watch-screens-1`: film, show and season sheets; a stale *Where to watch* | 8.4 (*Where to watch*, *Check for new seasons*: 8.9) |
-| `watchadd` | B25–B26, `MR-B2-Watch-screens-2`: *Watched through*; the TMDB error as a grey × with *Save to inbox* | 8.2 |
+| `watchadd` | B25–B27, `MR-B2-Watch-screens-2` (D-177): *Watched through*; the TMDB error as a grey × with *Save to inbox*; `watchempty` is the first run | 8.2 |
 | `franchise` | B28–B29, `MR-B2-Watch-screens-2` | 8.5 |
 | — (new) the watch list and saved views; shelves; the person page | B16–B19 · B30, B18 · B31 | 8.3 · 8.6 · 8.10 |
 | — (new) music | C1–C20, `MR-C-Music-1`, `-2` | 9.0 (the mockup frames), then 9.2–9.7 |

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { trackedTitles } from "@/db/queries";
 import { apiUserId, unauthorized } from "@/lib/auth";
-import { failureStatus, genreNames, imageBase, searchTmdb, type TitleKind } from "@/lib/tmdb";
+import { failureStatus, genreNames, imageBase, searchTmdb, showSeasons, type TitleKind } from "@/lib/tmdb";
 
 export const runtime = "nodejs";
 
@@ -18,6 +18,9 @@ export type WatchSearchResult = {
   posterPath: string | null;
   /** Genre names, for the neutral grey chips; none while TMDB's genre lists can't be read. */
   genres: string[];
+  /** A show's numbered seasons (Specials aside), one choice each on *Watched through*; null for a film, and for a
+   * show whose details TMDB wouldn't answer, which then adds with *none* (task 8.2, TASK-185). */
+  seasons: number | null;
   /** A title you already track (a live `titles` row): its id and where it stands, so the screen shows
    * *Open*, not *Add*. A film's `title_status`, a show's `show_progress` state. */
   tracked: { titleId: string; status: string | null } | null;
@@ -48,8 +51,9 @@ export async function POST(req: Request) {
     const headers = found.status === "rate_limited" ? { "Retry-After": String(found.retryIn) } : undefined;
     return NextResponse.json(found, { status: failureStatus(found), headers });
   }
-  const [genres, base, tracked] = await Promise.all([
+  const [genres, base, tracked, seasons] = await Promise.all([
     genreNames(), imageBase(), trackedTitles(found.titles.map((t) => t.id)),
+    showSeasons(found.titles.filter((t) => t.kind === "tv").map((t) => t.tmdbId)),
   ]);
   const answer: WatchSearchAnswer = {
     query: q, status: "ok", imageBase: base,
@@ -57,6 +61,7 @@ export async function POST(req: Request) {
       id: t.id, tmdbId: t.tmdbId, kind: t.kind as TitleKind, name: t.name, year: t.releaseYear ?? null,
       posterPath: t.posterPath ?? null,
       genres: t.genreIds.flatMap((g) => genres.get(g) ?? []),
+      seasons: t.kind === "tv" ? seasons.get(t.tmdbId) ?? null : null,
       tracked: tracked.has(t.id) ? { titleId: t.id, status: tracked.get(t.id) ?? null } : null,
     })),
   };

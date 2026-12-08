@@ -52,6 +52,8 @@ export const ROUTES = [
   { id: "settings", path: "/settings", signedIn: true, tap: { from: "/comics", selector: 'a[href="/settings"]' } },
   // The watch shell (task 1.8): the nav's link, with the slate and nothing more until 8.x.
   { id: "watch", path: "/watch", signedIn: true, tap: { from: "/comics", selector: 'nav a[href="/watch"]' } },
+  // Watch's add search (task 8.2): the watch nav's Add item. It reads nothing on load; TMDB is asked only by a search.
+  { id: "watch-add", path: "/watch/add", signedIn: true, tap: { from: "/watch", selector: 'a[href="/watch/add"]' } },
   // Task 0.14c: the pages drawn under /books, /book, a run and /settings that the top-level check never saw.
   // Each books item below is the books medium's nav: the tab row's on a phone, the rail's or the sidebar's
   // from 768px, so the tap starts on the dashboard, as the Library's does.

@@ -309,3 +309,18 @@ describe("2026 so far (AC-4)", () => {
     expect(await w.watchYearSoFar(2026)).toEqual({ films: 0, seasons: 1, shows: 0 });
   });
 });
+
+describe("watchTracksAny: the first run is the search until a title is added (task 8.2, TASK-185, AC-5)", () => {
+  it("is false with no title or only a removed one, true with a live film or show", async () => {
+    expect(await w.watchTracksAny()).toBe(false);
+    await film(sql, "movie-1", { deleted: true });
+    await show(sql, "tv-2", 2, { deleted: true });
+    expect(await w.watchTracksAny()).toBe(false);
+    await show(sql, "tv-3", 2);
+    expect(await w.watchTracksAny()).toBe(true);
+    await sql`UPDATE titles SET deleted_at = now() WHERE id = 'tv-3'`;
+    expect(await w.watchTracksAny()).toBe(false);
+    await film(sql, "movie-4");
+    expect(await w.watchTracksAny()).toBe(true);
+  });
+});

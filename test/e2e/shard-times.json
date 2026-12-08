@@ -39,6 +39,7 @@
  "w1024-light|top-books.spec.ts": 5700,
  "w1024-light|universes.spec.ts": 8600,
  "w1024-light|unlisted.spec.ts": 1400,
+ "w1024-light|watch-add.spec.ts": 9000,
  "w1280-light|add-books-loading.spec.ts": 900,
  "w1280-light|add-books-owned.spec.ts": 1700,
  "w1280-light|audiobooks.spec.ts": 6200,
@@ -88,6 +89,7 @@
  "w1280-light|top-books.spec.ts": 6000,
  "w1280-light|universes.spec.ts": 9000,
  "w1280-light|unlisted.spec.ts": 1900,
+ "w1280-light|watch-add.spec.ts": 9000,
  "w360-dark|harness.spec.ts": 200,
  "w360-light|add-books-loading.spec.ts": 1100,
  "w360-light|add-books-owned.spec.ts": 2000,
@@ -129,6 +131,7 @@
  "w360-light|top-books.spec.ts": 3900,
  "w360-light|universes.spec.ts": 7600,
  "w360-light|unlisted.spec.ts": 1500,
+ "w360-light|watch-add.spec.ts": 9000,
  "w390-dark|shell.spec.ts": 14600,
  "w390-light|add-books-owned.spec.ts": 6800,
  "w390-light|audiobooks.spec.ts": 300,
@@ -187,6 +190,7 @@
  "w390-light|top-books.spec.ts": 49600,
  "w390-light|universes.spec.ts": 2700,
  "w390-light|unlisted.spec.ts": 1600,
+ "w390-light|watch-add.spec.ts": 22000,
  "w390-reduced-motion|audiobooks.spec.ts": 400,
  "w390-reduced-motion|book-detail.spec.ts": 14400,
  "w390-reduced-motion|book-list-search.spec.ts": 8900,
@@ -212,6 +216,7 @@
  "w390-reduced-motion|thumb-bar.spec.ts": 6400,
  "w390-reduced-motion|top-books.spec.ts": 700,
  "w390-reduced-motion|unlisted.spec.ts": 400,
+ "w390-reduced-motion|watch-add.spec.ts": 3000,
  "w390-touch|audiobooks.spec.ts": 400,
  "w390-touch|book-detail.spec.ts": 23000,
  "w390-touch|book-list-search.spec.ts": 8300,
@@ -297,5 +302,6 @@
  "w768-light|thumb-bar.spec.ts": 17500,
  "w768-light|top-books.spec.ts": 4900,
  "w768-light|universes.spec.ts": 6200,
- "w768-light|unlisted.spec.ts": 1700
+ "w768-light|unlisted.spec.ts": 1700,
+ "w768-light|watch-add.spec.ts": 9000
 }

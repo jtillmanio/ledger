@@ -1,32 +1,38 @@
 import type { Metadata } from "next";
 import { DashboardVerbs, HeaderVerbs, ThumbBar } from "@/components/ThumbBar";
 import { TmdbCredit } from "@/components/TmdbCredit";
+import WatchSearch from "@/components/WatchSearch";
+import { watchTracksAny } from "@/db/watch-queries";
 import { requireUserId } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Watch · Ledger" };
 
-// The shell and nothing more (task 1.8): the nav is the first thing to link here.
-// Watch is built in 8.x; it opens on Search alone and, when TMDB has nothing,
-// falls back to Save to inbox (D-28). Nothing is in hand yet, so the thumb bar
-// holds the empty state's verb (task 1.8b): Save to inbox; search is in the phone's
-// top bar (6.25, D-178). 8.7 puts Mark S2 watched and + Add there once a show can be watched.
+// With nothing tracked, /watch is the TMDB search at full width, three example queries and the attribution,
+// never a *no items* message (task 8.2, TASK-185; frame B27; D-28). The thumb bar then holds *Save to inbox*
+// (task 1.8b), the fallback when TMDB has nothing; once something is tracked it holds *+ Add*, which opens
+// /watch/add. 8.7 (TASK-196) puts the dashboard here and gives the bar its watch verbs.
 // TMDB is credited at the foot of every /watch page (8.1, its free tier's condition).
 export default async function Watch() {
   await requireUserId();
+  const tracking = await watchTracksAny();
   return (
-    <DashboardVerbs config={{ kind: "empty", verb: { label: "Save to inbox", href: "/inbox" } }}>
+    <DashboardVerbs config={{ kind: "empty", verb: tracking ? { label: "+ Add", href: "/watch/add" } : { label: "Save to inbox", href: "/inbox" } }}>
       <main>
         <header className="pagehead">
           <div className="titlerow">
             <h1>Watch</h1>
-            <span className="unit">time · seasons</span>
+            {tracking ? <span className="unit">time · seasons</span> : <span className="small muted">Films and shows, by the season.</span>}
           </div>
           <HeaderVerbs />
         </header>
-        <div className="slate">
-          <p><b>Nothing to watch yet.</b> A show someone mentioned, a film you meant to see: save it to the inbox and sort it out later.</p>
-        </div>
+        {tracking ? (
+          <div className="slate">
+            <p>Your films and shows are tracked. Their list is on its way; <b>+ Add</b> finds more.</p>
+          </div>
+        ) : (
+          <WatchSearch first />
+        )}
         <TmdbCredit />
       </main>
       <ThumbBar variant="dash" />

@@ -333,15 +333,50 @@ describe("search answers tracked titles with their status, and TMDB's failures w
     expect(a.body.results).toEqual([
       {
         id: "movie-438631", tmdbId: 438631, kind: "movie", name: "Dune", year: 2021,
-        posterPath: "/d5NXSklXo0qyIYkgV94XAgMIckC.jpg", genres: ["Science Fiction", "Adventure"],
+        posterPath: "/d5NXSklXo0qyIYkgV94XAgMIckC.jpg", genres: ["Science Fiction", "Adventure"], seasons: null,
         tracked: { titleId: "movie-438631", status: "watched" },
       },
       {
         id: "tv-90228", tmdbId: 90228, kind: "tv", name: "Dune: Prophecy", year: 2024,
-        posterPath: "/oyE5PmJX4ZPsc3p6oRWGTXuHpCd.jpg", genres: ["Sci-Fi & Fantasy", "Drama"], tracked: null,
+        posterPath: "/oyE5PmJX4ZPsc3p6oRWGTXuHpCd.jpg", genres: ["Sci-Fi & Fantasy", "Drama"], seasons: null, tracked: null,
       },
     ]);
     expect(await sql`SELECT id FROM titles`).toEqual([{ id: "movie-438631" }]);
+  });
+
+  it("a show result answers its season count from one details call each; a failed details call answers null and the search still answers (TASK-185)", async () => {
+    // Specials (season 0) are TMDB's and the catalog's, never a choice on Watched through.
+    answers["tv/90228"] = { ...THREE, id: 90228, name: "Dune: Prophecy", seasons: [{ ...THREE.seasons[0], id: 1, season_number: 0, name: "Specials" }, ...THREE.seasons] };
+    const a = await search("dune");
+    expect(a.status).toBe(200);
+    expect((a.body.results as { id: string; seasons: number | null }[]).map((r) => [r.id, r.seasons])).toEqual([
+      ["movie-438631", null], ["tv-90228", 3],
+    ]);
+    // One /tv/{id} read for the one show, none for the film, and no credits appended: a count is all it asks.
+    expect(titlePaths()).toEqual(["/3/tv/90228"]);
+    expect(calls.find((c) => c.url.pathname === "/3/tv/90228")!.url.searchParams.get("append_to_response")).toBeNull();
+
+    delete answers["tv/90228"]; // TMDB 404s the details call
+    const failed = await search("dune");
+    expect(failed.status).toBe(200);
+    expect((failed.body.results as { seasons: number | null }[]).map((r) => r.seasons)).toEqual([null, null]);
+    answer = (c) => (c.url.pathname === "/3/tv/90228" ? new Response("down", { status: 500 }) : byPath(c));
+    expect((await search("dune")).status).toBe(200);
+    answer = (c) => (c.url.pathname === "/3/tv/90228" ? new Response("slow", { status: 429, headers: { "Retry-After": "5" } }) : byPath(c));
+    expect((await search("dune")).status).toBe(200);
+    expect(await sql`SELECT id FROM titles`).toEqual([]);
+  });
+
+  it("asks for the season counts of at most ten shows a search lists", async () => {
+    const hits = Array.from({ length: 12 }, (_, i) => ({ id: 5000 + i, media_type: "tv", name: `Show ${i}`, first_air_date: "2020-01-01", genre_ids: [] }));
+    answers["search/multi"] = { results: hits };
+    for (const h of hits) answers[`tv/${h.id}`] = { ...TWO, id: h.id };
+    const a = await search("show");
+    expect(a.status).toBe(200);
+    expect(titlePaths()).toHaveLength(10);
+    const counts = (a.body.results as { seasons: number | null }[]).map((r) => r.seasons);
+    expect(counts.slice(0, 10)).toEqual(Array(10).fill(2));
+    expect(counts.slice(10)).toEqual([null, null]);
   });
 
   it("a tracked show answers its show_progress state; a removed title is not tracked", async () => {

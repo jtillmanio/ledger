@@ -221,6 +221,30 @@ export async function readTitle(kind: TitleKind, tmdbId: number): Promise<TitleA
   return title ? { status: "ok", title } : { status: "error", reason: "failed" };
 }
 
+/** Shows whose season count one search asks for: TMDB allows about 50 requests a second, and a search lists at most 20 hits. */
+export const SEASON_LOOKUPS = 10;
+
+/**
+ * How many numbered seasons each of these shows has, for Search's *Watched through* (task 8.2, TASK-185):
+ * one `/tv/{id}` read each, in parallel, the first ten only (`SEASON_LOOKUPS`), because `/search/multi`
+ * carries no count. It counts the seasons the add itself accepts a *Watched through* up to (Specials,
+ * season 0, are never one), so the highest numbered season of the `seasons` list. Nothing is kept
+ * (D-215). Never a failure: a show whose read failed, was rate-limited or has no numbered season is left
+ * out of the map, and its row adds with *none*.
+ */
+export async function showSeasons(tmdbIds: number[]): Promise<Map<number, number>> {
+  const out = new Map<number, number>();
+  const ids = [...new Set(tmdbIds.filter((id) => whole(id)))].slice(0, SEASON_LOOKUPS);
+  await Promise.all(ids.map(async (id) => {
+    const a = await get(`tv/${id}`, { language: "en-US" });
+    if (a.status !== "ok") return;
+    const numbers = list<{ season_number?: unknown }>((a.body as { seasons?: unknown } | null)?.seasons)
+      .flatMap((s) => (typeof s.season_number === "number" && Number.isInteger(s.season_number) && s.season_number >= 1 ? s.season_number : []));
+    if (numbers.length > 0) out.set(id, Math.max(...numbers));
+  }));
+  return out;
+}
+
 let imageBaseUrl: string | null = null;
 
 /**

@@ -224,3 +224,12 @@ export async function watchYearSoFar(year: number): Promise<WatchYear> {
   `;
   return row;
 }
+
+/**
+ * Whether anything is tracked (task 8.2, TASK-185): a live `titles` row, a film or a show. With none, /watch
+ * opens on the TMDB search, never a *no items* message (frame B27); a removed title doesn't count (hard rule 4).
+ */
+export async function watchTracksAny(): Promise<boolean> {
+  const [row] = await sql<{ any: boolean }[]>`SELECT EXISTS (SELECT 1 FROM titles WHERE deleted_at IS NULL) AS any`;
+  return row.any;
+}

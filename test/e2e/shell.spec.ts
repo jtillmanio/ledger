@@ -383,14 +383,13 @@ test.describe("reduced transparency", () => {
 });
 
 test.describe("/watch (AC-5)", () => {
-  test("renders in the shell with one h1 and a slate whose one action, Save to inbox, is the thumb bar's", ONCE, async ({ page }) => {
+  test("renders in the shell with one h1 and, with nothing tracked, the search whose fallback is the thumb bar's Save to inbox", ONCE, async ({ page }) => {
     await page.goto("/watch");
     await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Watch");
-    const slate = page.locator(".slate");
-    await expect(slate).toContainText("Nothing to watch yet");
-    // The bar carries the verb, so the slate does not repeat it (task 1.8b).
-    await expect(slate.getByRole("link")).toHaveCount(0);
+    // The first run is the TMDB search (task 8.2, frame B27), never a no-items slate.
+    await expect(page.getByRole("searchbox", { name: "Find a film or a show" })).toBeVisible();
+    await expect(page.locator(".slate")).toHaveCount(0);
     const bar = page.locator(".actionbar");
     await expect(bar).toBeVisible();
     await expect(bar.getByRole("link", { name: "Save to inbox" })).toHaveAttribute("href", "/inbox");
