@@ -91,7 +91,7 @@ test.describe("at 360px", { tag: "@at-w390-light" }, () => {
   });
 
   test("the telecard skeleton is the telecard's size, its telescope box too (AC-1)", async ({ page }) => {
-    await open(page, "/watch", ".slate");
+    await open(page, "/watch", "main:not([aria-busy])");
     await stage(page, fixture("telecard.html"));
     const loaded = [...(await boxes(page, ".telecard")), ...(await boxes(page, ".telecard svg.tele"))];
     await stage(page, render(TelecardSkeleton));
@@ -132,7 +132,7 @@ test.describe("at 360px", { tag: "@at-w390-light" }, () => {
   });
 
   test("the plan rail skeleton is the plan rail's size, its stacks too (AC-1)", async ({ page }) => {
-    await open(page, "/watch", ".slate");
+    await open(page, "/watch", "main:not([aria-busy])");
     await stage(page, render(PlanRail, { year: 2027, books: RAIL_BOOKS, quarters: RAIL_QUARTERS }));
     // Footers wrap differently with their text, so the rail's own box and each stack are what holds still.
     const loaded = [...(await boxes(page, ".planrail")), ...(await boxes(page, ".planrail .qstack"))];
@@ -142,7 +142,7 @@ test.describe("at 360px", { tag: "@at-w390-light" }, () => {
   });
 
   test("the season rows skeleton is a season row's size, row for row (AC-1)", async ({ page }) => {
-    await open(page, "/watch", ".slate");
+    await open(page, "/watch", "main:not([aria-busy])");
     await stage(page, fixture("season-rows.html"));
     const loaded = [...(await boxes(page, ".group")), ...(await boxes(page, ".group .row"))];
     await stage(page, render(SeasonRowsSkeleton, { rows: 3 }));
@@ -155,7 +155,7 @@ test.describe("at 360px", { tag: "@at-w390-light" }, () => {
 test.describe("the shimmer", { tag: ["@at-w390-light", "@at-w390-reduced-motion"] }, () => {
 
   test("runs normally and stops under prefers-reduced-motion (AC-1)", async ({ page }) => {
-    await open(page, "/watch", ".slate");
+    await open(page, "/watch", "main:not([aria-busy])");
     await stage(page, render(RunRowsSkeleton, { rows: 1 }));
     const reduced = await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
     const names = await page.locator(".sk").evaluateAll((els) => els.map((el) => getComputedStyle(el).animationName));

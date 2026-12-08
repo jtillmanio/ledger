@@ -80,7 +80,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "watch-dash", label: "Dashboard", href: "/watch", icon: "layout-dashboard", enabled: true, group: "medium", medium: "watch", dash: true },
   { id: "watch-status", label: "Status", href: "/watch/status", icon: "list-checks", enabled: false, group: "medium", medium: "watch" },
   { id: "watch-franchises", label: "Franchises", href: "/watch/franchises", icon: "film", enabled: false, group: "medium", medium: "watch" },
-  { id: "watch-add", label: "Add", href: "/watch/add", icon: "plus", enabled: false, group: "medium", medium: "watch" },
+  { id: "watch-add", label: "Add", href: "/watch/add", icon: "plus", enabled: true, group: "medium", medium: "watch" },
 
   { id: "inbox", label: "Inbox", href: "/inbox", icon: "inbox", enabled: true, group: "global" },
   // Everything in the middle of and everything completed, every medium on one page (task 5.12, D-109).

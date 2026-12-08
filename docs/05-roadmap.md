@@ -7354,7 +7354,7 @@ episodes. A returning show with every season watched is `caught_up`, and an
 ended one is `watched`. A show's `title_status` row with a rating and a NULL
 status is accepted.
 
-### ☐ 8.2 Search and add · M
+### ☑ 8.2 Search and add · M
 One search box across films and shows. Results show poster, year, and kind so
 `Dune` (1984), `Dune` (2021) and `Dune: Prophecy` are distinguishable. Adding a
 show creates its season rows from the same response. Status set at the moment of

@@ -26,6 +26,7 @@ Opening a film or a show from the list shows its detail as a sheet over the list
 - **No TMDB call** on render (`.claude/rules/ui.md`): a test fails if the client is called while a sheet renders.
 - Decisions: D-34 (a sheet opens another in place), D-177, MR-D24. Design: B20–B22; `docs/04-design.md` § 13. Detail sheets.
 - *From TASK-186 (8.3, PR #424):* the status write (`POST /api/watch/status`, `src/db/watch-writes.ts`) sets a watch's day only when it marks it watched; **re-dating a watch, the first or a rewatch, is this sheet's** (D-214 (2)), on its `watch_events` row. A rewatch leaves `title_status` / `season_status` as the first watch left them, so the status row's `watched_on` is the first watch's while the log holds every one. Open question for the plan: a row already `watched` with no `watch_events` row (a seed or an import) gives its first rewatch `rewatch_of = NULL`, and the history would show one watch: backfill an event for it, or read the status row's day as the first watch.
+- *From TASK-185 (8.2, PR #437):* Search's **Open** on a tracked title is drawn today as an `aria-disabled` button with the title "A title's page arrives with 8.4" (`src/components/WatchSearch.tsx`, the `Open` button beside the status badge). This task makes it a link to `/watch/[id]` for the result's `tracked.titleId`, drops the reason, and updates `test/e2e/watch-add.spec.ts` ("Dune lists two films and a show…", which asserts `aria-disabled`).
 
 ## Acceptance criteria
 

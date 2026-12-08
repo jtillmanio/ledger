@@ -77,7 +77,10 @@ const BUDGET: Record<string, { queries: number; waves: number }> = {
   // (one read, not one per run), the authors of the books they created and, from task 4.6, the decisions on the
   // newest run's waiting books (one read, whatever is waiting), together.
   "/settings/calibre": { queries: 5, waves: 1 },
-  "/watch": { queries: 0, waves: 0 },
+  // Task 8.2 (TASK-185): one read, whether a live title exists, chooses the first run's search or the header.
+  "/watch": { queries: 1, waves: 1 },
+  // The add screen (task 8.2): the page asks nothing; TMDB is asked by the route when you search.
+  "/watch/add": { queries: 0, waves: 0 },
   "/login": { queries: 0, waves: 0 },
 };
 
@@ -194,6 +197,8 @@ const pages: [string, () => Promise<unknown>][] = [
   ["/settings", async () => (await import("../src/app/settings/page")).default()],
   ["/settings/calibre", async () => (await import("../src/app/settings/calibre/page")).default()],
   ["/watch", async () => (await import("../src/app/watch/page")).default()],
+  ["/watch/add", async () =>
+    (await import("../src/app/watch/add/page")).default({ searchParams: Promise.resolve({}) })],
   ["/login", async () =>
     (await import("../src/app/login/page")).default({ searchParams: Promise.resolve({}) })],
 ];
