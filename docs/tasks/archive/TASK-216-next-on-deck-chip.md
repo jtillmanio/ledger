@@ -1,7 +1,7 @@
 ---
 id: TASK-216
 title: 5.36 Finishing a book puts the next one On deck (2 of 2) — the finish toast's On deck chip
-status: Review
+status: Done
 depends_on: [TASK-215]
 size: M
 model: sonnet
