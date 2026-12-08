@@ -461,7 +461,9 @@ Release, test isolation) and the Hard rules a reviewer checks.
   A finish in the app from Reading or Listening (`saveBookStatus`; task 2.2h,
   D-117, D-127) sets the book's series, subseries and universe to `reading`
   while each has a live book neither read nor DNF, in the finish's
-  transaction; nothing else follows for you (no extract, load or sync).
+  transaction; nothing else follows for you (no extract, load or sync),
+  except 5.38b's one-off backfill of what you had started, run once at a
+  Release (D-220; planned, not built).
   *Not following* on those three is a stored `off`, which every progress view
   reads as `follow_state` NULL; an author or a shelf has no `off`, and its
   *Not following* deletes the row. *On hold* is `tracking` on something
