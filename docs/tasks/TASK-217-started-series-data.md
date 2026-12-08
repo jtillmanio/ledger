@@ -1,7 +1,7 @@
 ---
 id: TASK-217
 title: 5.37 The series you were partway through (1 of 2) — the list, the reviewed record, On deck and Skip
-status: In progress
+status: Review
 depends_on: [TASK-215]
 size: M
 model: opus
@@ -32,7 +32,7 @@ The Ledger can list every series you've read some of whose next book nobody has 
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim. This part proves the whole `npm test` half, the route standing in for the buttons. TASK-218 proves the browser half): (proposed; the owner agrees it by merging or edits it first)
+- [x] AC-1 (roadmap **Check:**, verbatim. This part proves the whole `npm test` half, the route standing in for the buttons. TASK-218 proves the browser half): (proposed; the owner agrees it by merging or edits it first)
 `npm test`: with series A (book 1 read in 2025, books 2–3 To read), B
 (books 1–2 read, book 3 Unlisted), C (book 1 read, book 2 in 2026-Q4), D
 (books 1–3 read), E (`off`, book 1 read, book 2 To read) and F (`tracking`,
@@ -44,10 +44,10 @@ status row and F stays off the list after a reload; its Undo lists it
 again. In the browser (0.11) at 390 and 1280px: the Inbox row opens the
 list, each button works by keyboard, nothing resolves to `--danger`, axe
 passes.
-- [ ] AC-2: With today pinned to 2026-12-07 and series last read on 2026-03-01, 2025-06-01 and 2022-01-01, plus one whose reads have no date, the four fall under *This year*, *Last year*, *Earlier* and *No date* in that order. Within a group, the later finish comes first. The query's count equals the number of rows listed.
-- [ ] AC-3: *On deck* on B moves book 3 from Unlisted to To read at On deck's end, in one transaction. Its Undo puts book 3 back Unlisted with no plan row, B back to its prior follow state, and B back on the list.
-- [ ] AC-4: *On deck* on A after book 2 was placed in 2026-Q4 since the list was read answers 409 and writes nothing. A second decision on a reviewed series answers 409 and writes nothing.
-- [ ] AC-5: A soft-deleted book counts neither as read nor as the next book. A series whose only read book is soft-deleted is not listed. The reviewed table has no `user_id`, and `test/export-tables.test.ts` passes with it.
+- [x] AC-2: With today pinned to 2026-12-07 and series last read on 2026-03-01, 2025-06-01 and 2022-01-01, plus one whose reads have no date, the four fall under *This year*, *Last year*, *Earlier* and *No date* in that order. Within a group, the later finish comes first. The query's count equals the number of rows listed.
+- [x] AC-3: *On deck* on B moves book 3 from Unlisted to To read at On deck's end, in one transaction. Its Undo puts book 3 back Unlisted with no plan row, B back to its prior follow state, and B back on the list.
+- [x] AC-4: *On deck* on A after book 2 was placed in 2026-Q4 since the list was read answers 409 and writes nothing. A second decision on a reviewed series answers 409 and writes nothing.
+- [x] AC-5: A soft-deleted book counts neither as read nor as the next book. A series whose only read book is soft-deleted is not listed. The reviewed table has no `user_id`, and `test/export-tables.test.ts` passes with it.
 
 ## Out of scope
 
@@ -76,7 +76,9 @@ passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- TASK-218 draws the review on this route: its request and answer shapes, and `startedSeriesCount` for the Inbox row (approved at plan)
+- TASK-218 draws the review on this route: its request and answer shapes, and `startedSeriesCount` for the Inbox row (approved at plan) → docs/tasks/TASK-218-started-series-review.md § Context
+- A series whose first unread book is Parked isn't listed (5.36's *never a book Parked*, which the next-book rule follows; spec review R1): a question for the owner if a Parked book should be passed over instead → docs/tasks/TASK-218-started-series-review.md § Context
+- `stillStarted` judges the next book before `placeDecked`'s locks, so a position edit landing in between could deck a book no longer first (schema review R1, MINOR) → not tracked: single user, and `placeDecked` rechecks status and plan under its locks
 
 ## Plan
 
@@ -129,13 +131,17 @@ lock order follows `placeDecked`'s (book, status, plan), then follow, then the r
 
 _Filled by /implement-task. One line per round._
 
+- Verify R1 PASS (169 files, 3398 tests) | Spec R1 APPROVE (comics-load outside the file list: Plan revision 1) | Schema R1 APPROVE (2 MINOR: the undo's series check, fixed as Plan revision 2; the pre-lock stale check, accepted) | CI R1 cancelled by the R2 push
+- Audit R1 PASS | Spec R2 APPROVE | Schema R2 APPROVE | UI n/a (no UI; TASK-218)
+- Verify R2 PASS (169 files, 3399 tests) | CI R2 PASS (every area, run 48078980736) | Vercel preview PASS | Lighthouse skipped (switch off) | Drift R1 merge as-is | Follow-ups check APPROVE
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2 (both PASS; R2 after the review fix)
+- Review rounds: 2
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 2
