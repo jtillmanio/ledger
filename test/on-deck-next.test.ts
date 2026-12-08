@@ -140,9 +140,11 @@ describe("the roadmap Check's npm test half (AC-1)", () => {
 
   it("with book 3 Parked, On deck is unchanged and book 4 is never placed", async () => {
     await sql`UPDATE book_status SET status = 'parked', parked_on = '2026-11-01' WHERE book_id = 'mb3'`;
-    await finish("mb2");
+    const body = await finish("mb2");
     expect(await deck()).toEqual(["x:1", "y:2"]);
     expect(await statusOf("mb3")).toBe("parked");
+    expect(body.change.decked).toBeNull();
+    expect(body.onDeck).toBeNull();
   });
 
   it("with the series at off, On deck is unchanged", async () => {
@@ -213,13 +215,21 @@ describe("the roadmap Check's npm test half (AC-1)", () => {
     expect(body.onDeck).toBeNull();
   });
 
-  it("a read loaded through the ETL adds nothing", async () => {
-    // What load writes: a read_events row and a read status, straight into the tables, no app write.
+  it("a read loaded through the ETL adds nothing: the load writes rows, and nothing on those tables places a book", async () => {
+    // etl/load.ps1 and load.sh put book_status and read_events in by psql \copy (run for real on the TEST database
+    // in test/books-load.test.ts): no app code runs, so the placement, which is saveBookStatus's, can't. What could
+    // still place a book from a load is a trigger on either table, which COPY fires as an INSERT does: there is none.
+    expect(await sql`
+      SELECT c.relname, t.tgname FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
+      WHERE c.relname IN ('book_status', 'read_events', 'reading_plan') AND NOT t.tgisinternal`).toEqual([]);
+    // And the rows themselves, a finish from Reading as the load writes one, with book 3 placeable: nothing placed.
+    expect(await statusOf("mb2")).toBe("reading");
     await sql`INSERT INTO read_events (user_id, book_id, finished_on, finished_on_precision) VALUES (${USER}, 'mb2', '2026-11-01', 'exact')`;
     await sql`UPDATE book_status SET status = 'read', finished_on = '2026-11-01', finished_on_precision = 'exact',
               started_on = NULL, started_on_precision = 'none' WHERE book_id = 'mb2'`;
     expect(await deck()).toEqual(["x:1", "y:2"]);
     expect(await statusOf("mb3")).toBe("to_read");
+    expect(await follows()).toEqual([]);
   });
 });
 
@@ -325,8 +335,10 @@ describe("what places nothing (AC-4)", () => {
 
   it("book 3 Reading places nothing, and never book 4", async () => {
     await setStatus("mb3", "reading");
-    await finish("mb2");
+    const body = await finish("mb2");
     expect(await deck()).toEqual(["x:1", "y:2"]);
+    expect(body.change.decked).toBeNull();
+    expect(body.onDeck).toBeNull();
   });
 
   it("a book with no series and only a universe places nothing", async () => {
