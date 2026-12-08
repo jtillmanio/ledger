@@ -6392,7 +6392,7 @@ it is converted.
     Library offers *On deck*, the dashboard's On deck shows R tagged *Reread*,
     axe passes.
 
-- ☐ 5.40 **The Library search finds a series and a universe** · S. Owner
+- ☑ 5.40 **The Library search finds a series and a universe** · S. Owner
   intake, 2026-12-07: *Library searches series*. The Library's search
   (`listBooks`' `q`, `src/db/queries.ts`) matches a book's title or author
   only, so typing *Stormlight* finds nothing; 5.23 taught the plan sheet's

@@ -76,7 +76,8 @@ describe("A series' name (AC-2)", () => {
   });
 
   it("does not list the soft-deleted book", async () => {
-    expect(await ids({ q: "stormlight" })).not.toContain("sl4");
+    // An exact list, so an empty result cannot pass for "not listed".
+    expect(await ids({ q: "stormlight" })).toEqual(["sl1", "sl2", "sl3"]);
   });
 });
 

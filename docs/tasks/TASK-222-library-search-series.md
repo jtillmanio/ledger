@@ -1,7 +1,7 @@
 ---
 id: TASK-222
 title: 5.40 The Library search finds a series and a universe
-status: In progress
+status: Review
 depends_on: []
 size: S
 model: sonnet
@@ -28,7 +28,7 @@ Typing a series', subseries' or universe's name into the Library's search lists 
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim): (proposed; the owner agrees it by merging or edits it first)
+- [x] AC-1 (roadmap **Check:**, verbatim): (proposed; the owner agrees it by merging or edits it first)
 `npm test`: searching *Stormlight* lists every live book of *The
 Stormlight Archive*, a Read one included, in position order under the
 default sort; *Cosmere* lists the books in that universe; a subseries'
@@ -36,10 +36,10 @@ name lists its books; a title and an author match as before; a
 soft-deleted book is not listed. In the browser (0.11) at 390 and 1280px:
 typing a series' name on `/books/list` lists its books, tapping *Read*
 keeps only its read ones, axe passes.
-- [ ] AC-2: Given a fixture series *Stormlight Archive* with books at positions 1–3 (2 Read, 1 and 3 To read) and one soft-deleted book at position 4, `listBooks` with `q = 'stormlight'` (any case) returns exactly books 1, 2, 3 in that order.
-- [ ] AC-3: With `q` naming the series and the *Read* status chip on, `listBooks` returns book 2 only. With `sort=title`, the same search returns the three books in title order.
-- [ ] AC-4: A search matching one book's title and another book's series lists both. A book is never listed twice when its title and its series both match.
-- [ ] AC-5: `/books/list` with a series' name typed meets the UX floor (`docs/04-design.md` § 10) as the Library already does: axe passes at 390 and 1280px, and nothing on the page resolves to `--danger`.
+- [x] AC-2: Given a fixture series *Stormlight Archive* with books at positions 1–3 (2 Read, 1 and 3 To read) and one soft-deleted book at position 4, `listBooks` with `q = 'stormlight'` (any case) returns exactly books 1, 2, 3 in that order.
+- [x] AC-3: With `q` naming the series and the *Read* status chip on, `listBooks` returns book 2 only. With `sort=title`, the same search returns the three books in title order.
+- [x] AC-4: A search matching one book's title and another book's series lists both. A book is never listed twice when its title and its series both match.
+- [x] AC-5: `/books/list` with a series' name typed meets the UX floor (`docs/04-design.md` § 10) as the Library already does: axe passes at 390 and 1280px, and nothing on the page resolves to `--danger`.
 
 ## Out of scope
 
@@ -63,6 +63,8 @@ keeps only its read ones, axe passes.
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
 - `listBooks`' `q` doesn't escape LIKE wildcards (a typed `%` or `_` matches anything), where `planSearch` does; left as is, since the Check keeps a title and an author matching "as before" (approved at plan) → not tracked: owner's call at the plan gate (2026-12-08)
+- The development database (`.env` `DATABASE_URL`) lacks 5.39's `listed_level` view, so `/books/list` fails on `npm run dev` there and the ui-verifier could not run; refreshing it is `npm run db:views`, which CLAUDE.md has the owner OK first → not tracked: a routine dev-database refresh the owner runs when wanted; CI and the test database are unaffected
+- `planSearch`'s doc comment says it doesn't match a subseries' name, which the Library's search now does (D-218); the two differ on purpose → not tracked: no code or behaviour to change
 
 ## Plan
 
@@ -98,7 +100,7 @@ No schema change; no screen redrawn (`design/mockups.html` untouched: the list l
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 PASS (tsc, lint, `test:no-e2e`; `book-list-search.spec.ts` 14 passed at w390-light and w360-light) | Schema R1 APPROVE | Spec R1 APPROVE | Audit R1 CHANGES (the soft-deleted-book test could pass on an empty result) → fixed to an exact list; every AC DISCRIMINATING, the other tests unchanged, so no re-audit | UI R1 NOT RUN (the development database lacks 5.39's `listed_level` view, so `/books/list` fails there; `npm run db:views` needs the owner's OK; the browser half, axe and the `--danger` check ran in the e2e spec at 390 and 1280px on the test database) | CI R1 pending at close-out
 
 ## Blocked
 
@@ -106,7 +108,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 1
+- Review rounds: 1 (spec, schema), audit 1, UI not run
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0
