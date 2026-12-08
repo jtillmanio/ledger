@@ -338,6 +338,10 @@ No strings to change.
 
 *Applied:* TASK-165 (2026-11-30).
 
+## `started` — Series you've started
+
+No strings to change. Built after the copy pass (task 5.37, TASK-218, D-218): its copy is the mockup's, written to these rules.
+
 ## `capture` — Quick capture
 
 | # | String | Where | Proposal | Specs | Mark |

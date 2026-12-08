@@ -1060,6 +1060,8 @@ const UNMEASURED: Record<string, string> = {
   "/@modal/(.)book/[id]": "the book sheet, an intercept with no URL of its own: the book route's tap opens it from the Library",
   "/@modal/(.)comics/[runId]/issue/[issueId]":
     "the issue sheet, an intercept with no URL of its own: the issue route's tap opens it from a run's spine (task 3.5)",
+  "/books/started":
+    "the started-series review (task 5.37, TASK-218): its only links, the Inbox row and the Series list's line, are drawn only while it lists a series, so no tap has a link that is always there to start from; once every series is decided it is the caught-up slate",
 };
 
 
@@ -1227,8 +1229,11 @@ describe("the route list (scripts/perf/routes.mjs)", () => {
     }
   });
 
-  it("lists as unmeasured only the two intercept sheets (task 0.14e)", () => {
-    expect(Object.keys(UNMEASURED).sort()).toEqual(["/@modal/(.)book/[id]", "/@modal/(.)comics/[runId]/issue/[issueId]"]);
+  it("lists as unmeasured only the two intercept sheets (task 0.14e) and the started-series review (task 5.37)", () => {
+    // The review's links (the Inbox row, the Series list's line) go once every series is decided, so a tap from them
+    // would fail every run after; its rows are the parked review's, which is measured.
+    expect(Object.keys(UNMEASURED).sort())
+      .toEqual(["/@modal/(.)book/[id]", "/@modal/(.)comics/[runId]/issue/[issueId]", "/books/started"]);
   });
 
   it("follows the 1.8c moves: the dashboard, the run list, and run taps that start from the list", () => {

@@ -4,11 +4,13 @@ import CarriedNotice from "@/components/CarriedNotice";
 import Capture, { ResolvePick, WriteNote } from "@/components/Capture";
 import { CloseOpener } from "@/components/QuarterCloseSheet";
 import { carryOnRender, carrySkipped } from "@/db/carry";
-import { lastTouchedRun, parkedReview, planReminder, quarterClose, unresolvedNotes } from "@/db/queries";
+import { lastTouchedRun, parkedReview, planReminder, quarterClose, startedSeriesCount, unresolvedNotes } from "@/db/queries";
 import { requireUserId } from "@/lib/auth";
 import { today } from "@/lib/finish-date";
 import { quarterName } from "@/lib/format";
-import { jotted, parkedReviewLine, planReminderHref, planReminderLine, resolveHref } from "@/lib/inbox";
+import {
+  jotted, parkedReviewLine, planReminderHref, planReminderLine, resolveHref, STARTED_HREF, startedSeriesLine,
+} from "@/lib/inbox";
 import { folds, leftFrom } from "@/lib/quarter-close";
 
 export const dynamic = "force-dynamic";
@@ -25,7 +27,9 @@ export const metadata: Metadata = { title: "Inbox · Ledger" };
  * that quarter) while the next quarter is due to be planned (task 5.34, TASK-212, D-210). The dashboards' inbox chip
  * still counts notes only. A quarter that has ended and left books to decide adds one *Close Q4 2026* row with **Review**
  * (a button: it opens the review's sheet) above the plan's, unless the plan is due for the quarter they move into, when the
- * Plan row carries it (*· 2 left from Q4*; task 5.35, TASK-214, D-210). A render on or after a quarter's first day runs the
+ * Plan row carries it (*· 2 left from Q4*; task 5.35, TASK-214, D-210). While any series you were partway through waits
+ * for its one review, a *Series you've started* row (*84 series to decide*, **Review** a link to `/books/started`) sits
+ * under *Parked review*, counted too (task 5.37, TASK-218, D-218). A render on or after a quarter's first day runs the
  * carry first, as the books dashboard's does. The
  * queries go out together (task 0.9).
  */
@@ -33,14 +37,15 @@ export default async function Inbox({ searchParams }: { searchParams?: Promise<{
   const userId = await requireUserId();
   const day = today();
   const carried = await carryOnRender(userId, day, carrySkipped((await searchParams)?.carry));
-  const [notes, lastRun, review, planDue, closing] = await Promise.all([
+  const [notes, lastRun, review, planDue, closing, started] = await Promise.all([
     unresolvedNotes(userId), lastTouchedRun(userId), parkedReview(userId), planReminder(userId, day), quarterClose(userId, day),
+    startedSeriesCount(userId, day),
   ]);
   const noRun = "No run to add issues to yet";
   const close = { quarter: closing.quarter, into: closing.into, due: closing.due, left: closing.decide.length };
   const folded = folds(planDue, close);
   const closeRow = close.due && !folded;
-  const waiting = notes.length + (review.due ? 1 : 0) + (planDue ? 1 : 0) + (closeRow ? 1 : 0);
+  const waiting = notes.length + (review.due ? 1 : 0) + (planDue ? 1 : 0) + (closeRow ? 1 : 0) + (started > 0 ? 1 : 0);
 
   return (
     <main>
@@ -87,6 +92,15 @@ export default async function Inbox({ searchParams }: { searchParams?: Promise<{
                     <span className="rs"><span className="bdg dn">books</span> {parkedReviewLine(review)}</span>
                   </span>
                   <Link prefetch={false} href="/parked" className="btn sec sm" aria-label="Review parked books">Review</Link>
+                </li>
+              )}
+              {started > 0 && (
+                <li className="row note started-review">
+                  <span className="rb">
+                    <span className="rh"><span className="rt">Series you&apos;ve started</span></span>
+                    <span className="rs"><span className="bdg dn">books</span> {startedSeriesLine(started)}</span>
+                  </span>
+                  <Link prefetch={false} href={STARTED_HREF} className="btn sec sm" aria-label="Review series you've started">Review</Link>
                 </li>
               )}
               {notes.map((n) => {

@@ -1,14 +1,14 @@
 ---
 id: TASK-218
 title: 5.37 The series you were partway through (2 of 2) — the review, its Inbox row and the frames
-status: Ready
+status: In progress
 depends_on: [TASK-217]
 size: M
 model: sonnet
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 85fb7fb0
 ---
 
 # TASK-218 — 5.37 The series you were partway through (2 of 2) — the review, its Inbox row and the frames
@@ -81,9 +81,54 @@ passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- The started-series review is a page (`/books/started`), not a sheet over the Inbox: a decisions-log row (approved at plan)
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved 2026-12-08 (owner: "approve plan with recommendations"; implemented on Opus at the owner's word).
+
+**A page, not a sheet** (the plan-time question): `/books/started`, because the list may run past a hundred
+series. Reached from the Inbox row and, while the list has rows, a grey line on the Series list.
+
+Steps:
+1. Mockups first: `design/mockups.html` gains `data-id="started"`: 360px (*This year*, *Last year*, an
+   *Unlisted* row), 360px after a decision (toast), 360px caught-up empty state, 834px and desktop; the
+   `capture` screen's first 360/834/desktop frames gain the *Series you've started* row; the `series` list
+   frames gain the grey line. `design/mockups-index.md` lists them, notes citing 5.37 and D-218.
+2. `startedSeries` also answers the universe's id (a join in the query, no view change), so the universe links.
+3. `src/lib/inbox.ts`: `startedSeriesLine(n)`, *3 series to decide*.
+4. `src/app/inbox/page.tsx`: `startedSeriesCount` in the one `Promise.all`; the row (`books` badge,
+   **Review** → `/books/started`) while N > 0, counted in the waiting count. No push, no nudge, never red.
+5. `/books/started`: `page.tsx`, `loading.tsx`, `error.tsx`; `src/components/StartedSeries.tsx` draws the
+   groups (`h2`) and rows (*Universe · Series* linked, *read 3 of 6*, next title and words, `~` estimated,
+   grey *Unlisted*), *On deck* and *Skip* named for the series, 44px on a phone. A decision's toast
+   (*‹Book› On deck* / *Skipped ‹Series›*, Undo through 1.2); the row leaves, focus to the next row's *On
+   deck* or the `h1`; Undo puts it back in place. Empty: *All caught up.* with one action.
+   `src/app/globals.css` for the rows.
+6. Series list (`src/app/books/series/page.tsx`, `src/components/SeriesList.tsx`): *Review N series you've
+   started →* while N > 0.
+7. `docs/02-architecture.md` § routes: `/books/started`.
+
+Tests: `test/e2e/started-series.spec.ts` (A–F as in the Check; AC-1 browser half, AC-3, AC-4 at w390 and
+w1280, keyboard, no `--danger`, axe; AC-6 `@floor` contrast, 44px, screenshots); `test/inbox.test.ts`
+(AC-2: the row and count against the TEST database, the waiting count by one);
+`test/started-series-screens.test.tsx` (new; focus hand-off, toast copy, Undo back in place, empty state,
+named buttons); the Inbox-rendering tests' query mocks gain `startedSeriesCount`
+(`test/inbox.test.tsx`, `test/plan-reminder.test.ts`, `test/quarter-close-screens.test.ts`);
+`test/query-budget.test.ts` (`/inbox` 7, `/books/series` 3, `/books/started` 1). AC-5 by spec-reviewer.
+
+Risks: the browser suite's database may already list series of its own: the spec marks those reviewed for its
+run and deletes its rows after, so counts are exact and the data is left as found.
+
+Size: ~16 files, past 8, kept whole: already the second half of a split, UI only (no schema), and half the
+files are one-line mock or budget edits.
+
+Plan revisions after approval (both small guards the new screen trips, found in Phase 2):
+1. `docs/review/copy-pass.md` gains a `## \`started\`` section (*No strings to change, built after the copy
+   pass*): `test/copy-pass.test.ts` requires every screen in the index to have a section or be listed not built.
+2. `test/perf.test.ts`'s `UNMEASURED` lists `/books/started` with its reason (its only links are drawn only while
+   it lists a series, so no perf tap has a link that is always there); every page must be measured or listed.
+   `docs/02-architecture.md`'s performance and query budget prose say the same.
 
 ## Review log
 

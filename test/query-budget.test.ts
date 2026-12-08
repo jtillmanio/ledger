@@ -51,7 +51,8 @@ const BUDGET: Record<string, { queries: number; waves: number }> = {
   "/books/shelves/[id]": { queries: 2, waves: 1 },
   // Series (task 5.9): every series with its counts and next unread, one read.
   // Task 5.9c adds the Started · All chips' counts (one aggregate), in the same wave as the list.
-  "/books/series": { queries: 2, waves: 1 },
+  // 3: task 5.37 (TASK-218) adds the started-series count for the line to that review, in the same wave.
+  "/books/series": { queries: 3, waves: 1 },
   // One series' page (task 5.9, 2 of 3): its counts, follow, live books and gaps, one read.
   "/books/series/[id]": { queries: 1, waves: 1 },
   // Universes (task 5.11b): every universe with its counts and series, and the chips' and tab's counts, together.
@@ -64,9 +65,12 @@ const BUDGET: Record<string, { queries: number; waves: number }> = {
   // Task 5.15 (TASK-111) adds the parked review (one row) for the *Parked review* row, in the same wave.
   // 4: task 5.34 (TASK-212) adds `planReminder`, for the *Plan Q1 2027* row.
   // 6 and 2 waves: task 5.35 (TASK-214) runs the carry here too and reads `quarterClose` for the *Close Q4 2026* row.
-  "/inbox": { queries: 6, waves: 2 },
+  // 7: task 5.37 (TASK-218) adds the started-series count for the *Series you’ve started* row, in the same wave.
+  "/inbox": { queries: 7, waves: 2 },
   // The parked review (task 5.15, TASK-111): the parked books and the review's state, together.
   "/parked": { queries: 2, waves: 1 },
+  // The started-series review (task 5.37, TASK-218): every series it lists, one read.
+  "/books/started": { queries: 1, waves: 1 },
   // Task 4.4 adds the last Calibre sync (one scalar row) for the *Calibre* row, in the same wave.
   "/settings": { queries: 3, waves: 1 },
   // The Calibre page (task 4.4): the runs and their counts, the books with no Calibre id, the newest runs' reports
@@ -186,6 +190,7 @@ const pages: [string, () => Promise<unknown>][] = [
     (await import("../src/app/progress/page")).default({ searchParams: Promise.resolve({}) })],
   ["/inbox", async () => (await import("../src/app/inbox/page")).default()],
   ["/parked", async () => (await import("../src/app/parked/page")).default()],
+  ["/books/started", async () => (await import("../src/app/books/started/page")).default()],
   ["/settings", async () => (await import("../src/app/settings/page")).default()],
   ["/settings/calibre", async () => (await import("../src/app/settings/calibre/page")).default()],
   ["/watch", async () => (await import("../src/app/watch/page")).default()],

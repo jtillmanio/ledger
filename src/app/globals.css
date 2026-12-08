@@ -807,7 +807,7 @@ body:has(.actionbar){--actionbar-h:68px}               /* 12 + 44 + 12 */
    title link over it (axe counts an overlapped target as smaller), 5px below; the negative inline margin gives
    its sides back, so the text sits where it did. A *where the book sits* name is alone in its cell: a 24px flex
    box, as a title link is. */
-.row-sub a,.detail-by a,.detail-place a,.detail .frow .v a,.now-where-name a,.card-sub a,.qplace a,.ps-sub a,.pp-by a,.now-next-name a,.keep-why a,.follow-name a,.res-place a{
+.row-sub a,.detail-by a,.detail-place a,.detail .frow .v a,.now-where-name a,.card-sub a,.qplace a,.ps-sub a,.pp-by a,.now-next-name a,.keep-why a,.follow-name a,.res-place a,.started-place a{
   color:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.15em;
   text-decoration-color:var(--faint);padding:.125rem .25rem .3125rem;margin:0 -.25rem;border-radius:var(--r-sm)}
 .now-where-name a{display:inline-flex;align-items:center;min-height:24px;padding:0;margin:0}
@@ -815,9 +815,9 @@ body:has(.actionbar){--actionbar-h:68px}               /* 12 + 44 + 12 */
    more below (.5rem); *Next in*, *Or keep going* and the follow sheet's rows (TASK-141) name their follow alone in a cell: 24px flex boxes.
    TASK-142: Add books' library results (`.res-place`) draw the line at the row's 13px, as `.row-sub` does. */
 .card-sub a,.qplace a{padding-bottom:.5rem}
-.now-next-name a,.keep-why a,.follow-name a{display:inline-flex;align-items:center;min-height:24px;padding:0 .25rem;margin:0 -.25rem}
-.row-sub a:hover,.detail-by a:hover,.detail-place a:hover,.detail .frow .v a:hover,.now-where-name a:hover,.card-sub a:hover,.qplace a:hover,.ps-sub a:hover,.pp-by a:hover,.now-next-name a:hover,.keep-why a:hover,.follow-name a:hover,.res-place a:hover{text-decoration-color:currentColor}
-.row-sub a:focus-visible,.detail-by a:focus-visible,.detail-place a:focus-visible,.detail .frow .v a:focus-visible,.now-where-name a:focus-visible,.card-sub a:focus-visible,.qplace a:focus-visible,.ps-sub a:focus-visible,.pp-by a:focus-visible,.now-next-name a:focus-visible,.keep-why a:focus-visible,.follow-name a:focus-visible,.res-place a:focus-visible{outline:2px solid var(--brand);outline-offset:0}
+.now-next-name a,.keep-why a,.follow-name a,.started-place a{display:inline-flex;align-items:center;min-height:24px;padding:0 .25rem;margin:0 -.25rem}
+.row-sub a:hover,.detail-by a:hover,.detail-place a:hover,.detail .frow .v a:hover,.now-where-name a:hover,.card-sub a:hover,.qplace a:hover,.ps-sub a:hover,.pp-by a:hover,.now-next-name a:hover,.keep-why a:hover,.follow-name a:hover,.res-place a:hover,.started-place a:hover{text-decoration-color:currentColor}
+.row-sub a:focus-visible,.detail-by a:focus-visible,.detail-place a:focus-visible,.detail .frow .v a:focus-visible,.now-where-name a:focus-visible,.card-sub a:focus-visible,.qplace a:focus-visible,.ps-sub a:focus-visible,.pp-by a:focus-visible,.now-next-name a:focus-visible,.keep-why a:focus-visible,.follow-name a:focus-visible,.res-place a:focus-visible,.started-place a:focus-visible{outline:2px solid var(--brand);outline-offset:0}
 
 /* A book's detail (task 3.5; docs/04-design.md § 13, mockup `bookdetail`): hero, About, Details, Your record,
    Reading history. One layout in the sheet and on the full page. */
@@ -1919,7 +1919,7 @@ textarea.txt.capture-field[aria-invalid="true"]{border-color:var(--danger)}
 .row.note .rt{font-weight:500;font-size:.875rem;overflow-wrap:anywhere}
 .row.note .btn{flex:0 0 auto;min-height:32px;text-decoration:none}
 /* The *Plan Q1 2027* row's button (task 5.34, TASK-212) is a thumb target on the phone: 44px, as a row's primary action. */
-@media (max-width:767px){ .row.note.plan-reminder .btn,.row.note.close-review .btn{min-height:44px} }
+@media (max-width:767px){ .row.note.plan-reminder .btn,.row.note.close-review .btn,.row.note.started-review .btn{min-height:44px} }
 .resolve{display:flex;flex-direction:column;align-items:flex-end;gap:.375rem;flex:0 0 auto}
 .resolve-pick{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.375rem}
 .resolve-pick .chip{display:inline-flex;align-items:center;min-height:32px;color:var(--ink);font:inherit;font-size:.8125rem}
@@ -2254,6 +2254,36 @@ h2.group-head{margin:2.25rem 0 .75rem}
   .parked-done .btn{min-height:32px}
   .sk-done{height:32px}
 }
+/* The started-series review (task 5.37, TASK-218, D-218; mockup `started`): a heading per group, then a row per
+   series, its place line linked (`.started-place`, 24px boxes as *Next in*'s), *read 2 of 5* in mono and the next
+   book; *On deck* and *Skip* (grey, never red) are 44px on a phone, wrapped under the text, and 32px at the row's
+   end from the tablet up. A refused decision's line is neutral. */
+.started-rows{list-style:none;margin:0;padding:0}
+.started-row{flex-wrap:wrap}
+.started-row .rb{flex:1;min-width:0}
+.started-place{overflow-wrap:anywhere}
+.started-next{overflow-wrap:anywhere}
+.started-next-t{color:var(--ink-2)}
+.started-next .bdg{margin-left:.375rem}
+.started-verbs{display:flex;flex-wrap:wrap;gap:.5rem;flex:1 0 100%}
+.started-verbs .btn{min-height:44px}
+.started-problem{flex:1 0 100%;margin-top:0}
+.started-sk-row{flex-wrap:wrap}
+/* A column, so the bars' margins add up as the loaded lines' do instead of collapsing. */
+.started-sk-row .rb{flex:1;min-width:0;display:flex;flex-direction:column}
+.started-sk-row .sk-verbs{flex:1 0 100%;margin-left:0}
+@media (min-width:768px){
+  .started-row,.started-sk-row{flex-wrap:nowrap}
+  .started-verbs{flex:0 0 auto;justify-content:flex-end}
+  .started-verbs .btn{min-height:32px}
+  .started-problem{flex:0 1 12rem;text-align:right}
+  .started-sk-row .sk-verbs{flex:0 0 10rem}
+}
+/* The Series list's way to that review while it has rows (task 5.37): a grey line under the chips, a link. */
+.series-started-line{margin:-.25rem 0 1rem;font-size:.8125rem;line-height:1.25rem}
+.series-started-line a{display:inline-flex;align-items:center;gap:.25rem;min-height:24px;color:var(--muted);
+  text-decoration:underline;text-decoration-color:var(--faint-deco);text-underline-offset:3px}
+.series-started-line a:hover{color:var(--ink)}
 /* The Library's way to the review under its Parked filter (task 5.9): grey text and a link, as the dashboard's
    line. The foot's *All series* line went in 5.9c: the books nav's *Series* is the tap. */
 .list-parked-line{margin:.5rem 0 0;font-size:.8125rem;line-height:1.25rem}

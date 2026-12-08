@@ -93,6 +93,17 @@ export function planReminderLine(period: string, day: string): string {
   return `${start > day ? "starts" : "started"} ${opensLabel(start)}`;
 }
 
+/** The started-series review (task 5.37, TASK-218, D-218): a page, reached from the Inbox row and the Series list. */
+export const STARTED_HREF = "/books/started";
+
+/**
+ * The *Series you've started* row's line (task 5.37, TASK-218, D-218, D-105): *84 series to decide*, the count of
+ * series the review still lists. A plain fact, no nudge copy; the row is drawn only while it is above 0.
+ */
+export function startedSeriesLine(count: number): string {
+  return `${count.toLocaleString("en-US")} series to decide`;
+}
+
 /** Where the dashboard line and the Inbox row take you: the plan page on the due quarter's year, its sheet open on it. */
 export function planReminderHref(period: string): string {
   return `/books/plan?year=${period.slice(0, 4)}&plan=${period}`;

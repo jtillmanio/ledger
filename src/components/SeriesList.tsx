@@ -4,6 +4,7 @@ import { seriesHref } from "@/components/BookPlace";
 import EmptySlate from "@/components/EmptySlate";
 import { fillShare } from "@/components/WhereItSits";
 import type { SeriesShow, SeriesSummary } from "@/db/queries";
+import { STARTED_HREF } from "@/lib/inbox";
 
 // A series' own page (task 5.9): its address lives with the place line that links to it (TASK-125).
 export { seriesHref };
@@ -67,10 +68,13 @@ function SeriesChips({ show, counts }: { show: SeriesShow; counts: { started: nu
  * with --ready (D-26) and the next book to read; in progress first, then not started, then complete (the
  * query's order). With no series at all it is an empty slate whose one action is *Add a book*; with none
  * started it names *All* and its count, never a blank page (the chips stay, so the way out is a tap). The
- * *Series · Universes* row (task 5.11b) is under the title in every state.
+ * *Series · Universes* row (task 5.11b) is under the title in every state. While `started` (the series you were
+ * partway through still waiting for their one review, task 5.37, TASK-218, D-218) is above 0, a grey *Review 84
+ * series you've started →* under the chips links to that review.
  */
-export default function SeriesList({ series, show, counts }: {
+export default function SeriesList({ series, show, counts, started = 0 }: {
   series: SeriesSummary[]; show: SeriesShow; counts: { started: number; all: number; universes: number };
+  started?: number;
 }) {
   const tabs = <BookListTabs current="series" counts={{ series: counts.all, universes: counts.universes }} />;
   if (counts.all === 0) {
@@ -94,6 +98,13 @@ export default function SeriesList({ series, show, counts }: {
       </div>
       {tabs}
       <SeriesChips show={show} counts={counts} />
+      {started > 0 && (
+        <p className="series-started-line">
+          <Link href={STARTED_HREF} prefetch={false}>
+            Review {started.toLocaleString("en-US")} series you&apos;ve started <span aria-hidden="true">→</span>
+          </Link>
+        </p>
+      )}
       {series.length === 0 ? (
         <div className="series-list">
           <EmptySlate title="Nothing started yet" href={SERIES_HREF.all} label={`All ${plural(counts.all)}`}>
