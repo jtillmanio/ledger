@@ -5,11 +5,16 @@
 // takes it back off; so does the take-back (`/api/plan/decked`, the toast chip's write, TASK-216), which
 // leaves the follow and has its own undo. The finish's follows are test/follows.test.ts; On deck's order is
 // test/on-deck-rank.test.ts.
+import postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";
 import { testSql, truncateAll } from "./db";
 
 const USER = "test-user";
+/** Read before beforeAll points DATABASE_URL at it (the guard refuses the two being one after that): the lock-order
+ * tests' second connection. */
+const TEST_URL = requireTestUrl();
+const secondConnection = () => postgres(TEST_URL, { max: 1, prepare: false, onnotice: () => {} });
 
 vi.mock("@/lib/auth", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/lib/auth")>()),
@@ -358,6 +363,58 @@ describe("what places nothing (AC-4)", () => {
     const body = await finish("mb2");
     expect(body.change.appended).not.toBeNull();
     expect(await deck()).toEqual(["x:1", "y:2", "mb3:3"]);
+  });
+});
+
+describe("lock order: the finish takes the next book's locks as a park does", () => {
+  /** Run `body` in a transaction on a second connection; answers it and a promise that resolves once `body` signals. */
+  function elsewhere(other: ReturnType<typeof secondConnection>, body: (t: ReturnType<typeof secondConnection>, held: () => void) => Promise<unknown>) {
+    let held!: () => void;
+    const ready = new Promise<void>((r) => (held = r));
+    const done = other.begin((t) => body(t as unknown as ReturnType<typeof secondConnection>, held));
+    return { ready, done };
+  }
+  const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const planLock = `ledger:plan:${USER}`;
+
+  it("a park of book 3 holding its lock while the finish waits on it completes, and so does the finish", async () => {
+    // The park's order: book 3's lock, then the plan's. A finish that took the plan lock before book 3's deadlocks here.
+    const other = secondConnection();
+    try {
+      const park = elsewhere(other, async (t, held) => {
+        await t`SELECT id FROM books WHERE id = 'mb3' FOR NO KEY UPDATE`;
+        held();
+        await pause(500);
+        await t`SELECT pg_advisory_xact_lock(hashtext(${planLock}))`;
+      });
+      await park.ready;
+      const settled = await Promise.allSettled([finish("mb2"), park.done]);
+      expect(settled.map((s) => s.status), JSON.stringify(settled)).toEqual(["fulfilled", "fulfilled"]);
+      expect(await deck()).toEqual(["x:1", "y:2", "mb3:3"]);
+    } finally {
+      await other.end();
+    }
+  });
+
+  it("two finishes in one series pass each other's book by, without waiting on it", async () => {
+    // Book 3 is being finished meanwhile, holding its lock, and its finish then wants book 2's (the next book it
+    // judges). The finish of book 2 sees book 3 in hand and never waits on it, so neither deadlocks.
+    await setStatus("mb3", "reading");
+    const other = secondConnection();
+    try {
+      const finish3 = elsewhere(other, async (t, held) => {
+        await t`SELECT id FROM books WHERE id = 'mb3' FOR NO KEY UPDATE`;
+        held();
+        await pause(500);
+        await t`SELECT id FROM books WHERE id = 'mb2' FOR NO KEY UPDATE`;
+      });
+      await finish3.ready;
+      const settled = await Promise.allSettled([finish("mb2"), finish3.done]);
+      expect(settled.map((s) => s.status), JSON.stringify(settled)).toEqual(["fulfilled", "fulfilled"]);
+      expect(await deck()).toEqual(["x:1", "y:2"]);
+    } finally {
+      await other.end();
+    }
   });
 });
 

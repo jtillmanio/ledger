@@ -145,6 +145,21 @@ from the write's own read. No schema, view or UI change.
 **Risks**: lock order (book 2 → book 3 → plan) matches a park and an add, so no new deadlock path; a reread
 finish's `unplanned` takes the plan lock too (advisory locks re-enter in one transaction).
 
+**Revision 1 (review round 1, the spec and schema reviewers' lock-order finding).** As first built, `deckNext`
+ran in `saveBookStatus` after `saveBookStatusIn` returned. By then every finish from Reading holds the plan lock
+(the reread-unplan `inPlan`) and the listen queue's, so book 3 was locked after the plan: a park or add of book 3,
+or a finish of it, could deadlock (40P01, a 500). Now:
+- `saveBookStatusIn(…, deck = false)` places the next book itself, right after the book is saved as read and
+  before the plan and listen locks; `saveBookStatus` passes `deck = true`, the Calibre sync never does.
+- `deckNext` runs before `followFinish` (which keeps taking the follow rows after the plan lock, as every undo
+  does), so it reads the follow without its lock and judges what `followFinish` will leave: a level with a book
+  left is `reading` afterwards unless it is `off`.
+- `placeDecked` reads book 3's status once without a lock and passes a book in hand without waiting on it (two
+  finishes in one series lock their books the other way round); Unlisted or no row becomes To read before the
+  plan lock (an insert that conflicts with an add's places nothing).
+- `undoTakeBack` throws, rolling back, if `restoreToPlan` ever refuses after the status write.
+- Two concurrency tests (`describe("lock order…")`): each deadlocks with 40P01 against the first build.
+
 **Follow-ups** (approved at plan): TASK-216's Context gets the names this part chose (`onDeck` on the finish's
 response; `POST`/`DELETE /api/plan/decked` with `{ decked }`).
 

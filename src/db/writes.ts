@@ -265,7 +265,7 @@ async function keepFinishInStep(tx: Tx, userId: string, bookId: string) {
  * A finish in the app from Reading or Listening also puts the next book of the
  * series it follows On deck (task 5.36, D-218; `deckNext`), in this transaction:
  * `decked` holds it for the undo and `onDeck` names it. That is this function's
- * alone, not `saveBookStatusIn`'s, so the Calibre sync's first read places nothing.
+ * alone (`saveBookStatusIn`'s `deck`), so the Calibre sync's first read places nothing.
  *
  * Answers null for a book that is missing or removed; otherwise the change, the
  * start this write left on the read in progress or the read (`start`), and the
@@ -276,29 +276,23 @@ export async function saveBookStatus(
   userId: string, input: BookStatusInput, now = new Date(),
 ): Promise<SavedStatus | null> {
   // `read` may re-date a ranked read out of its year (task 3.4c): the ranking lock comes first.
-  return inTx(userId, input.status === "read", async (tx) => {
-    const saved = await saveBookStatusIn(tx, userId, input, now);
-    if (!saved) return null;
-    // Only the finish 2.2h follows on: a read appended from Reading or Listening.
-    const placed = saved.appended !== null && saved.prior && IN_PROGRESS.includes(saved.prior.status)
-      ? await deckNext(tx, userId, input.bookId) : null;
-    return { ...saved, decked: placed?.decked ?? null, onDeck: placed?.onDeck ?? null };
-  });
+  return inTx(userId, input.status === "read", (tx) => saveBookStatusIn(tx, userId, input, now, true));
 }
 
 export type SavedStatus = BookStatusChange & {
   follows: FinishFollow[]; start: Finish; note: string | null;
-  /** The book `decked` put On deck, with its title (task 5.36): `saveBookStatus`'s only, null when none. */
-  onDeck?: OnDeck | null;
+  /** The book `decked` put On deck, with its title (task 5.36): null when none. */
+  onDeck: OnDeck | null;
 };
 
 /**
  * `saveBookStatus` inside a caller's transaction (task 4.4c: the Calibre sync's first read comes in
  * through the same write the app makes). The caller holds the ranking lock first when `status` is
- * `read` (`rankingLock`), as `saveBookStatus` does.
+ * `read` (`rankingLock`), as `saveBookStatus` does. `deck` (task 5.36) is the app's: only a finish in the
+ * app puts the next book On deck, never the sync's.
  */
 export async function saveBookStatusIn(
-  tx: Tx, userId: string, input: BookStatusInput, now = new Date(),
+  tx: Tx, userId: string, input: BookStatusInput, now = new Date(), deck = false,
 ): Promise<SavedStatus | null> {
   const { bookId, status, finish, start, rating } = input;
   if (status === "read" && !finish && !start) throw new Error("saveBookStatus: read needs a finish date");
@@ -405,6 +399,12 @@ export async function saveBookStatusIn(
   // The finish is the latest read's (task 1.17c): a correction that moves the latest read before
   // another makes that one the latest, and book_status follows it.
   if (finished) await keepFinishInStep(tx, userId, bookId);
+  // A finish in the app follows what the book belongs to (task 2.2h, D-117): only a
+  // read appended from Reading or Listening, never a past read logged from To read.
+  const finishedReading = appended !== null && before !== undefined && IN_PROGRESS.includes(before.status);
+  // It also puts the series' next book On deck (task 5.36), here, before this write takes the plan lock or the
+  // listen queue's: the next book's lock and status row come first, as a park takes them.
+  const placed = deck && finishedReading ? await deckNext(tx, userId, bookId) : null;
   // Parking takes the book out of its plan (task 5.15): every row, each quarter closing up, kept for the undo.
   let unplanned: PlanPrior[] = [];
   const asPrior = (r: { period: Period; ordinal: number | null; reread: boolean }): PlanPrior =>
@@ -442,10 +442,7 @@ export async function saveBookStatusIn(
       return [asPrior(r)];
     });
   }
-  // A finish in the app follows what the book belongs to (task 2.2h, D-117): only a
-  // read appended from Reading or Listening, never a past read logged from To read.
-  const follows = appended !== null && before && IN_PROGRESS.includes(before.status)
-    ? await followFinish(tx, userId, bookId) : [];
+  const follows = finishedReading ? await followFinish(tx, userId, bookId) : [];
   // Entering Listening, Read or DNF takes the book off the listen queue (task 5.14); staying
   // (a Read book re-dated) leaves it, so a book queued for a re-listen keeps its place.
   let unqueued: number | null = null;
@@ -461,6 +458,7 @@ export async function saveBookStatusIn(
       positionPercent: before.positionPercent,
     } : null,
     appended, format, edited, backfilled, unranked, follows, unqueued, unplanned,
+    decked: placed?.decked ?? null, onDeck: placed?.onDeck ?? null,
     start: status === "read" || inProgress ? kept : held ?? kept,
     // A status write leaves the note alone: the closing card opens on it (task 5.5).
     note: before?.notes ?? null,
@@ -4204,20 +4202,27 @@ const DECK_LEVELS = [
 ] as const;
 
 /**
- * The next book a finish puts On deck (task 5.36, D-218), inside `saveBookStatus`'s transaction, after
- * `followFinish`: of the book's subseries, then its series, the first followed `reading` that still has a
- * live book neither read nor DNF; its first such book in position order (`follow_queue`'s order: the
- * position, NULLS last, then title and id). A subseries with nothing left falls through to the series.
- * That book is placed (`placeDecked`) only when nobody has placed it; anything else places nothing, and
- * never the book after it. Answers the placement and the book's title, or null.
+ * The next book a finish puts On deck (task 5.36, D-218), inside `saveBookStatusIn`'s transaction, once the book
+ * is saved as read: of the book's subseries, then its series, the first that the finish leaves followed
+ * `reading` and that still has a live book neither read nor DNF; its first such book in position order
+ * (`follow_queue`'s order: the position, NULLS last, then title and id). A subseries with nothing left falls
+ * through to the series. That book is placed (`placeDecked`) only when nobody has placed it; anything else places
+ * nothing, and never the book after it. Answers the placement and the book's title, or null.
+ *
+ * It runs before `followFinish`, which takes the follow rows after the plan lock as every undo does, so it reads
+ * the follow without its lock and judges what `followFinish` will leave: a level with a book left is `reading`
+ * afterwards unless it is `off` (no row and `tracking` are raised, `reading` stays).
  */
 async function deckNext(tx: Tx, userId: string, bookId: string): Promise<{ decked: Decked; onDeck: OnDeck } | null> {
   const [book] = await tx.select({ series: books.seriesId, subseries: books.subseriesId }).from(books).where(eq(books.id, bookId));
   for (const { kind, position } of DECK_LEVELS) {
     const id = book?.[kind];
     if (!id) continue;
-    const [follow] = await followRow(tx, userId, kind, id).get();
-    if (follow?.state !== "reading") continue;
+    const [follow] = kind === "series"
+      ? await tx.select({ state: seriesFollows.state }).from(seriesFollows)
+        .where(and(eq(seriesFollows.userId, userId), eq(seriesFollows.seriesId, id)))
+      : await tx.select({ state: subseriesFollows.state }).from(subseriesFollows).where(eq(subseriesFollows.subseriesId, id));
+    if (follow?.state === "off") continue;
     const [next] = await tx.select({ id: books.id, title: books.title }).from(books)
       .leftJoin(bookStatus, and(eq(bookStatus.bookId, books.id), eq(bookStatus.userId, userId)))
       .where(and(
@@ -4232,24 +4237,48 @@ async function deckNext(tx: Tx, userId: string, bookId: string): Promise<{ decke
   return null;
 }
 
+/** A status a book nobody has placed has (task 5.36): To read, Unlisted, or no row. */
+const placeable = (status: string | null): status is DeckedPrior => status === null || status === "to_read" || status === "unlisted";
+
 /**
  * Put a book nobody has placed at the end of On deck (task 5.36): To read with no plan row (Someday), Unlisted,
  * or no status row; the last two become To read, as an add to On deck moves them (1.21). A book in a quarter, a
- * year or On deck, in hand, read, DNF or Parked is left as it is: null. The book's lock and its status row
- * first, then the plan lock, the order a status write and a park take them.
+ * year or On deck, in hand, read, DNF or Parked is left as it is: null.
+ *
+ * Locks in the order a park takes them, before the finish takes the plan lock (`saveBookStatusIn`): the book, its
+ * status row, then the plan. Its status is read once without a lock first, so a book another write has in hand
+ * (most often another finish's own book, which would lock the two books the other way round) is passed by
+ * without waiting on it. Unlisted or no row becomes To read before the plan lock, as an add's `promote` and
+ * `toRead` do, so an add inserting the same status row waits on this one, never under the plan lock.
  */
 async function placeDecked(tx: Tx, userId: string, bookId: string): Promise<Decked | null> {
-  if (!(await lockBook(tx, bookId))) return null;
   const mine = and(eq(bookStatus.userId, userId), eq(bookStatus.bookId, bookId));
+  const [seen] = await tx.select({ status: bookStatus.status }).from(bookStatus).where(mine);
+  if (!placeable(seen?.status ?? null)) return null;
+  if (!(await lockBook(tx, bookId))) return null;
   const [row] = await tx.select({ status: bookStatus.status }).from(bookStatus).where(mine).for("update");
   const prior = row ? row.status : null;
-  if (prior !== null && prior !== "to_read" && prior !== "unlisted") return null;
+  if (!placeable(prior)) return null;
+  const planned = async () => (await tx.select({ bookId: readingPlan.bookId }).from(readingPlan)
+    .where(and(eq(readingPlan.userId, userId), eq(readingPlan.bookId, bookId))).limit(1)).length > 0;
+  if (prior !== "to_read") {
+    // Off your list, so in no plan (a plan row is a listed book's, 1.21); this row, held, is what a planner moves first.
+    if (await planned()) return null;
+    if (!row) {
+      const made = await tx.insert(bookStatus).values({ userId, bookId, status: "to_read" })
+        .onConflictDoNothing().returning({ bookId: bookStatus.bookId });
+      // An add wrote its status meanwhile and has placed it, or will: it is somebody's now.
+      if (made.length === 0) return null;
+    } else {
+      await tx.update(bookStatus).set({ status: "to_read" }).where(mine);
+    }
+  }
   return inPlan(userId, tx, async () => {
-    const [planned] = await tx.select({ bookId: readingPlan.bookId }).from(readingPlan)
-      .where(and(eq(readingPlan.userId, userId), eq(readingPlan.bookId, bookId))).limit(1);
-    if (planned) return null;
-    if (!row) await tx.insert(bookStatus).values({ userId, bookId, status: "to_read" });
-    else if (prior === "unlisted") await tx.update(bookStatus).set({ status: "to_read" }).where(mine);
+    // A To read book may have been planned (2.3's move from Someday) while this waited for the plan lock.
+    if (await planned()) {
+      if (prior !== "to_read") throw new Error("placeDecked: a book off your list was planned under its status row's lock");
+      return null;
+    }
     await placeInPlan(userId, bookId, "on_deck", tx);
     const [{ ordinal }] = await tx.select({ ordinal: readingPlan.ordinal }).from(readingPlan).where(planRow(userId, bookId, "on_deck"));
     return { bookId, ordinal: ordinal!, prior };
@@ -4321,7 +4350,10 @@ export async function undoTakeBack(userId: string, decked: Decked): Promise<bool
       if (planned) return false;
       if (!row) await tx.insert(bookStatus).values({ userId, bookId, status: "to_read" });
       else if (row.status !== "to_read") await tx.update(bookStatus).set({ status: "to_read" }).where(mine);
-      return restoreToPlan(userId, bookId, "on_deck", decked.ordinal, tx);
+      // It has no plan row (read above, under the plan lock), so this can't refuse; if it ever did, the status written
+      // above must not commit without it.
+      if (!(await restoreToPlan(userId, bookId, "on_deck", decked.ordinal, tx))) throw new Error("undoTakeBack: the book is planned");
+      return true;
     });
   });
 }
