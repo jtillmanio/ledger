@@ -276,6 +276,14 @@ describe("a stale decision is refused (AC-4)", () => {
     expect(await everything()).toEqual(before);
   });
 
+  it("an On deck Undo naming a book of another series refuses, and writes nothing", async () => {
+    const { undo: u } = await (await decide("a", "a2", "on_deck")).json();
+    const before = await everything();
+    expect((await undo({ ...u, decked: { bookId: "x", ordinal: 1, prior: "to_read" } })).status).toBe(409);
+    expect(await everything()).toEqual(before);
+    expect((await undo(u)).status).toBe(200);
+  });
+
   it("an Undo refuses a second time, once the decision is already undone", async () => {
     const { undo: u } = await (await decide("f", "f2", "skip")).json();
     expect((await undo(u)).status).toBe(200);

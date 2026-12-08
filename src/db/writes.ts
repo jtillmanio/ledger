@@ -4461,6 +4461,9 @@ export async function undoStartedSeries(userId: string, undo: StartedReview): Pr
     return gone.length > 0;
   }
   return db.transaction(async (tx) => {
+    // The book the undo names is the series' own, so an undo can only take back what its decision placed.
+    const [book] = await tx.select({ seriesId: books.seriesId }).from(books).where(eq(books.id, undo.decked.bookId));
+    if (book?.seriesId !== undo.seriesId) return false;
     if ((await stillDecked(tx, userId, undo.decked.bookId)) === null) return false;
     const row = followRow(tx, userId, "series", undo.seriesId);
     const [had] = await row.get();

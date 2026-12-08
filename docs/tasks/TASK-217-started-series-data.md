@@ -116,6 +116,12 @@ AC-2 (four groups with today pinned to 2026-12-07, order within a group, count =
 and its undo, the follow's prior), AC-4 (409 after book 2 is placed in 2026-Q4, 409 on a second decision, nothing
 written), AC-5 (soft-deleted books, no `user_id`); `test/export-tables.test.ts` for the export.
 
+**Plan revisions after approval**
+1. `test/comics-load.test.ts` (not in the list): its every-table test sorts each table into comics or books, so
+   `series_reviewed` joins `BOOK_TABLES` (the comics load never touches it). A direct consequence of the new table.
+2. `undoStartedSeries` refuses an On deck undo whose book isn't the named series' own (schema-reviewer R1, MINOR),
+   with a test in AC-4's group.
+
 **Risks**: `started_series` is a function, so a later change to its columns needs `DROP FUNCTION … CASCADE` first;
 lock order follows `placeDecked`'s (book, status, plan), then follow, then the reviewed row, as in each undo.
 
