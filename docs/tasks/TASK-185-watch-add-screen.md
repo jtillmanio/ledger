@@ -1,14 +1,14 @@
 ---
 id: TASK-185
 title: 8.2 Search and add (2 of 2) — /watch/add: search across films and shows, Watched through, Save to inbox
-status: Ready
+status: In progress
 depends_on: [TASK-184]
 size: M
 model: sonnet
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 62454c3d
 ---
 
 # TASK-185 — 8.2 Search and add (2 of 2) — /watch/add: search across films and shows, Watched through, Save to inbox
@@ -75,9 +75,41 @@ kind Watch whose text is the query, and no `titles` row.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- 8.4 makes Search's **Open** a link to `/watch/[id]` (this task draws it `aria-disabled` with its reason until the sheet exists) (approved at plan) → `docs/tasks/TASK-191-*.md` § Context
+- B25's subtitle names a film's director and runtime and a show's creator; the roadmap asks only poster, year and kind, and a film's director needs a details call per result (approved at plan) → not tracked: beyond the roadmap entry; B25 draws it, 8.2 doesn't ask it
+- A film is added as *To watch* (B25 draws no film status at the add); *Watching* or *Watched* is set afterwards through 8.3's `/api/watch/status` (approved at plan) → not tracked: 8.3 already owns it
+- Candidate decision: Search answers a show's season count by asking TMDB `/tv/{id}` for each show result (no cache, D-215), so *Watched through* draws one choice per season (approved at plan) → `docs/review/decisions.md` (proposed at close-out)
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+_Approved by the owner at the plan gate, 2026-12-08 ("approve plan with recommendations": every recommendation below taken)._
+
+**Steps**
+
+1. **Season count in Search** (TASK-184's route, outside the file list: B25 and AC-3 draw *none · S1 · S2 · S3*, one choice per season, and `/search/multi` carries no count). `src/lib/tmdb.ts` gains `showSeasons(ids)`: `/tv/{id}` (no `append_to_response`) for each show result, in parallel, at most 10, reading `number_of_seasons` (Specials not counted). `WatchSearchResult` gains `seasons: number | null`: null for a film, and for a show whose details call failed (that row draws no *Watched through* and adds with *none*). A details failure never fails the search. Vitest first.
+2. **`watchTracksAny()`** in `src/db/watch-queries.ts`: `EXISTS` a live `titles` row (`deleted_at IS NULL`, hard rule 4). Vitest first.
+3. **`src/components/WatchSearch.tsx`** (client), built on `useSearch` (`src/lib/use-search.ts`: 3 characters and a 500 ms pause, Enter at once), with 1.3b's states from `IssueSearch.tsx`: loading (skeleton rows at the loaded size), rate-limited (countdown, holds, retries once at 0), error (a `role="status"` line, grey `×`, *TMDB didn't answer. Nothing was added.*, **Try again**), empty result. Error and empty result draw B26's *Keep it for later* slate with **Save to inbox** as the one primary (`POST /api/inbox { text: q, kind: "watch" }`; then the slate says it was saved, with a link to the Inbox). 503 *unconfigured* reads as the error. Each result row (B25): poster (`CoverImage`, `${imageBase}w185${posterPath}`, 36×54, a grey placeholder without one), title, *Film* or *Show · N seasons*, year, at most two neutral grey genre chips with text (`--faint` on the chip surface, never `--t*`). An untracked row has **Add**; a show row adds a *Watched through* segmented group (`role="group"`, `aria-pressed` buttons, wrapping): *none*, then *S1*…*S{n}*. A tracked row shows its status badge (`✓ watched`, `◐ watching`, `to watch`; glyph plus text) and **Open**, drawn `aria-disabled` with its reason until 8.4's `/watch/[id]` exists (ThumbBar's `Pending` precedent). **Add** posts `/api/watch/titles` `{ kind, tmdbId, watchedThrough?, note? }`; the toast names the title with **Undo** (`DELETE { change }`, a 409 says why), and the row turns tracked, then back to **Add** on Undo. `note` goes with the first add only (D-64).
+4. **`src/app/watch/add/page.tsx`** (new, server): `requireUserId`, `queryParam(q)` as the box's starting text (searched only when submitted, `useSearch`'s `initialQuery`), `noteParam(note)`; `<h1>Add</h1>`, `WatchSearch`, `TmdbCredit`.
+5. **`src/app/watch/page.tsx`**: `watchTracksAny()` false → B27, full width: *Watch*, *Films and shows, by the season.*, the big box *Find a film or a show*, its caption, and three example queries (*Severance · Dune · The Bear*, buttons that fill the box and search; the roadmap and AC-5 ask them, B27 doesn't draw them), then `TmdbCredit`; no *no items* copy. True → the header with **+ Add** to `/watch/add` until 8.7's dashboard (TASK-196) fills it. Thumb bar: kept, `kind: "empty"`; the verb is *Save to inbox* on the first run and **+ Add** → `/watch/add` once something is tracked. `ThumbBar.tsx` is unchanged.
+6. **Styles** in `src/app/globals.css` (tokens only, hard rule 6): result rows (44px minimum on a phone), the segmented group, the genre chips, the big first-run field, the `×` line.
+7. **Redraw** `design/mockups.html` § `watchadd`: the TMDB-error frame's `⚠` becomes the grey `×` line, with B26's copy and *Keep it for later* slate. `design/mockups-index.md`: the `watchadd` and `watchempty` rows point at B25–B27 (D-177).
+8. **`test/e2e/watch-add.spec.ts`** (`// @area: watch`), with `/api/watch/search` and `/api/watch/titles` answered by `page.route` (the e2e server has no TMDB key) and `/api/inbox` real.
+
+**Files**: `src/lib/tmdb.ts`*, `src/app/api/watch/search/route.ts`*, `src/db/watch-queries.ts`*, `src/components/WatchSearch.tsx`, `src/app/watch/add/page.tsx`, `src/app/watch/page.tsx`, `src/app/globals.css`*, `design/mockups.html`, `design/mockups-index.md`; tests `test/watch-add.test.ts`*, `test/watch-dashboard.test.ts`*, `test/e2e/watch-add.spec.ts`. (* = not in *Files likely touched*.) `src/components/ThumbBar.tsx` is not changed: only its config on `/watch`.
+
+**Test strategy**
+
+- AC-1: `watch-add.spec.ts` "with TMDB failing, Save to inbox writes one Watch note whose text is the query, and no titles row" (search answered 502; the inbox row and the `titles` count read through `testSql`). The Check's first clause is TASK-184's `test/watch-add.test.ts` (passing on `main`).
+- AC-2: `watch-add.spec.ts` "Dune lists two films and a show, each with its year and kind; the tracked one shows its status and Open".
+- AC-3: `watch-add.spec.ts` "Watched through S2 on a three-season show adds it with watchedThrough 2; the toast names it and Undo removes it" (asserts the add's body and the Undo's `DELETE { change }`). The rows it writes: TASK-184's "Watched through S2 on a three-season show marks seasons 1 and 2 only".
+- AC-4: `watch-add.spec.ts` "?q=Severance&note= fills the box, asks nothing until Search, and sends the note with the add" (a seeded Watch note; no search request before the press). The note leaving the Inbox is the route's: TASK-184's "an open Watch note is resolved and linked to the title by the add" (the e2e server can't reach TMDB, so the browser can't run a real add).
+- AC-5: `watch-add.spec.ts` "with nothing tracked, /watch is the search, three example queries and the attribution, and no no-items text"; `watch-dashboard.test.ts` "watchTracksAny is false with no title or only a removed one, true with a live one".
+- AC-6: `watch-add.spec.ts` `@floor`: each state drawn (loading, rate-limited countdown, error with a grey `×` and no `⚠`, empty result), axe, 24px and 44px targets, contrast in light and dark, reduced motion, screenshots at every `ui.viewports` width (the spec sets its viewports and theme itself).
+- Step 1: `watch-add.test.ts` "a show result answers its season count from one details call each; a failed details call answers null and the search still answers".
+
+**Risks**: up to 10 extra TMDB calls a search (TMDB's limit is about 50 a second; no cache, D-215); the 429 path stays the search call's. `/watch` swaps on a server read, so the first add stays on the first-run search until the next visit (no refresh, so the toast's Undo stays put).
+
+**Size**: 9 source and design files plus 3 tests, past the 8-file line, UI only (no schema). Kept whole (owner, at the gate): steps 1–2 are about 20 lines each and are what AC-3 and AC-5 need, and a third split couldn't ship on its own.
 
 ## Review log
 
