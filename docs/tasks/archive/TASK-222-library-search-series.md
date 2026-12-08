@@ -1,7 +1,7 @@
 ---
 id: TASK-222
 title: 5.40 The Library search finds a series and a universe
-status: Review
+status: Done
 depends_on: []
 size: S
 model: sonnet
