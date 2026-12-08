@@ -2052,6 +2052,49 @@ export type ParkedBook = {
   estimated: boolean;
 };
 
+/** The groups the started-series review files a series under (task 5.37), by its latest dated finish against today. */
+export const STARTED_GROUPS = ["this_year", "last_year", "earlier", "no_date"] as const;
+export type StartedGroup = (typeof STARTED_GROUPS)[number];
+
+/** A series you were partway through, for its one review (task 5.37, D-218): `started_series`'s row. */
+export type StartedSeries = {
+  series_id: string; name: string;
+  /** The next book's universe (task 2.2j, D-134); null when it is in none. */
+  universe: string | null;
+  /** Live books Read, and live books in all: *read 3 of 6*. */
+  read: number; total: number;
+  /** The next book: the first live one neither read nor DNF, in position order, which nobody has placed. */
+  book_id: string; title: string;
+  /** Its words as `planBook` works them out; null when unknown. */
+  words: number | null; estimated: boolean;
+  /** It is Unlisted (an *On deck* moves it to To read). */
+  unlisted: boolean;
+  /** The series' latest dated finish (`book_reads`), the Eastern day; null with none. */
+  last_read_on: string | null;
+  group: StartedGroup;
+};
+
+/**
+ * The series you were partway through (task 5.37, D-218, F-68): every series `started_series` lists on `day`, the
+ * Eastern day (D-67, D-203), grouped *This year*, *Last year*, *Earlier*, *No date*, each the latest finish first,
+ * then by name. Each is decided once, *On deck* or *Skip* (`deckStartedSeries`, `skipStartedSeries`).
+ */
+export async function startedSeries(userId: string, day: string): Promise<StartedSeries[]> {
+  return sql<StartedSeries[]>`
+    SELECT s.series_id, s.name, s.universe, s.read, s.total, s.book_id, s.title, s.words, s.estimated, s.unlisted,
+           s.last_read_on::text AS last_read_on, s.grp AS "group"
+    FROM started_series(${day}::date) s
+    WHERE s.user_id = ${userId}
+    ORDER BY s.grp_order, s.last_read_on DESC NULLS LAST, s.name, s.series_id`;
+}
+
+/** How many series `startedSeries` lists on `day` (task 5.37): the Inbox row's count, while it is above 0. */
+export async function startedSeriesCount(userId: string, day: string): Promise<number> {
+  const [{ count }] = await sql<{ count: number }[]>`
+    SELECT COUNT(*)::int AS count FROM started_series(${day}::date) s WHERE s.user_id = ${userId}`;
+  return count;
+}
+
 /**
  * Everything you've parked (task 5.15, TASK-111, D-105), for `/parked`: every live Parked book, the
  * one parked longest first, then by title. Books only, until 5.16's runs. Words as `planBook` works

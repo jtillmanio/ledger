@@ -28,6 +28,12 @@ An Inbox row, *Series you've started · N*, opens a list of those series grouped
 - Design: `design/mockups.html` gains the list (new screen, proposed `data-id="started"`) and the Inbox row (§ `inbox` or `dashextras`, wherever the Inbox's rows are drawn), at phone, tablet and desktop widths, **before** the code. `design/mockups-index.md` lists them. Screen inventory: `design/mockups-index.md`.
 - UX floor: `docs/04-design.md` § 10. The UX floor. Interface rules: `.claude/rules/ui.md`.
 - Decisions: D-218, D-105, D-134, D-183. Hard rule 6.
+- *From TASK-217 (5.37, PR #436):* the review reads and writes through `/api/books/started`.
+  - `GET` answers `{ series, count }`. Each row is a `StartedSeries` (`src/db/queries.ts`): `series_id, name, universe, read, total, book_id, title, words, estimated, unlisted, last_read_on, group`, with `group` one of `this_year | last_year | earlier | no_date`, already in display order.
+  - `POST { seriesId, bookId, decision: "on_deck" | "skip" }` answers `{ ok, undo }`. `bookId` is the row's `book_id`. It answers 409, writing nothing, when the series has changed since the list was read or was reviewed already.
+  - `DELETE { undo }` is the toast's Undo, 409 once it has moved on.
+  - The Inbox row's count is `startedSeriesCount(userId, day)`, and the page's rows are `startedSeries(userId, day)`. Both take the Eastern day (`today()`).
+  - A series whose first unread book is Parked is not listed. That is 5.36's *never a book Parked*, which the next-book rule follows (spec review R1). Raise it at the plan gate if the owner wants a Parked book passed over instead.
 
 ## Acceptance criteria
 
