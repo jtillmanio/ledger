@@ -333,6 +333,68 @@ describe("the Parked review row (task 5.15, TASK-111, AC-4)", () => {
   });
 });
 
+describe("the Series you've started row (task 5.37, TASK-218, AC-2)", () => {
+  const inbox = async () => {
+    const Inbox = (await import("../src/app/inbox/page")).default;
+    return renderToStaticMarkup(createElement(UndoProvider, null, await Inbox()));
+  };
+  const rows = (html: string) => [...html.matchAll(/<span class="rt">([^<]*)<\/span>/g)].map((m) => m[1]);
+  const heading = (html: string) => /<h2 class="s">Unresolved<span class="more">(\d+)<\/span><\/h2>/.exec(html)?.[1];
+  const ROW = "Series you&#x27;ve started";
+
+  /** A series and its books, `[position, status, finished]` each; a Read book's finish dated when given. */
+  async function series(id: string, books: [number, string, string?][], follow?: string) {
+    await sql`INSERT INTO book_series (id, name, author_id) VALUES (${id}, ${`Series ${id.toUpperCase()}`}, 'joe-abercrombie')`;
+    for (const [pos, status, finished] of books) {
+      await sql`INSERT INTO books (id, title, author_id, series_id, series_position)
+                VALUES (${`${id}${pos}`}, ${`Book ${id}${pos}`}, 'joe-abercrombie', ${id}, ${pos})`;
+      await sql`INSERT INTO book_status (user_id, book_id, status, finished_on, finished_on_precision)
+                VALUES (${USER}, ${`${id}${pos}`}, ${status}, ${finished ?? null}, ${finished ? "exact" : "none"})`;
+    }
+    if (follow) await sql`INSERT INTO series_follows (user_id, series_id, state) VALUES (${USER}, ${id}, ${follow})`;
+  }
+
+  // The roadmap Check's six series (test/started-series.test.ts): A, B and F are listed, C, D and E are not.
+  beforeEach(async () => {
+    await series("a", [[1, "read", "2025-05-01"], [2, "to_read"], [3, "to_read"]]);
+    await series("b", [[1, "read", "2026-02-01"], [2, "read", "2026-03-01"], [3, "unlisted"]]);
+    await series("c", [[1, "read", "2026-01-10"], [2, "to_read"]]);
+    await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${USER}, 'c2', '2026-Q4', 1)`;
+    await series("d", [[1, "read", "2024-01-01"], [2, "read", "2024-02-01"], [3, "read", "2024-03-01"]]);
+    await series("e", [[1, "read", "2026-04-01"], [2, "to_read"]], "off");
+    await series("f", [[1, "read", "2026-10-01"], [2, "to_read"]], "tracking");
+  });
+
+  it("one books row, Series you've started with the list's count (3), Review linking /books/started; counted, never red", async () => {
+    await note("a note", { ago: 1 });
+    const html = await inbox();
+    expect(rows(html)).toEqual([ROW, "a note"]);
+    expect(html).toMatch(
+      /<li class="row note started-review">.*<span class="bdg dn">books<\/span> 3 series to decide.*<a [^>]*href="\/books\/started"[^>]*>Review<\/a><\/li>/);
+    expect(html).toMatch(/<a [^>]*aria-label="Review series you&#x27;ve started"[^>]*>Review<\/a>/);
+    expect(html.match(/started-review/g)).toHaveLength(1);
+    expect(heading(html)).toBe("2");
+    expect(html).not.toMatch(/danger/);
+  });
+
+  it("with every series decided, a reload shows no such row and the waiting count drops by one", async () => {
+    await note("a note", { ago: 1 });
+    expect(heading(await inbox())).toBe("2");
+    const route = await import("../src/app/api/books/started/route");
+    for (const [seriesId, bookId, decision] of [["a", "a2", "on_deck"], ["b", "b3", "skip"], ["f", "f2", "skip"]]) {
+      const res = await route.POST(new Request("http://test/api/books/started", {
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ seriesId, bookId, decision }),
+      }));
+      expect(res.status).toBe(200);
+    }
+    const html = await inbox();
+    expect(rows(html)).toEqual(["a note"]);
+    expect(html).not.toContain("started-review");
+    expect(html).not.toContain('href="/books/started"');
+    expect(heading(html)).toBe("1");
+  });
+});
+
 /** The comics dashboard (`/comics`) and the books master list (`/books/list`; the books dashboard is 2.2's), rendered against the TEST database. */
 async function dashboards() {
   const Home = (await import("../src/app/comics/(dash)/page")).default;

@@ -34,6 +34,8 @@ vi.mock("@/db/queries", () => ({
   // (task 5.35, TASK-214; test/quarter-close-screens.test.ts has the row).
   quarterClose: async () => ({ quarter: "2026-Q4", into: "2027-Q1", due: false, decide: [], carried: [] }),
   endedQuarterInHand: async () => false,
+  // No series waits for its one review, so no *Series you've started* row (task 5.37, TASK-218; test/inbox.test.ts has it).
+  startedSeriesCount: async () => 0,
 }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

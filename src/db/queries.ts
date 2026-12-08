@@ -2061,6 +2061,8 @@ export type StartedSeries = {
   series_id: string; name: string;
   /** The next book's universe (task 2.2j, D-134); null when it is in none. */
   universe: string | null;
+  /** Its id, so the review's place line links the universe to its page (task 5.9b, TASK-218). */
+  universe_id: string | null;
   /** Live books Read, and live books in all: *read 3 of 6*. */
   read: number; total: number;
   /** The next book: the first live one neither read nor DNF, in position order, which nobody has placed. */
@@ -2081,9 +2083,10 @@ export type StartedSeries = {
  */
 export async function startedSeries(userId: string, day: string): Promise<StartedSeries[]> {
   return sql<StartedSeries[]>`
-    SELECT s.series_id, s.name, s.universe, s.read, s.total, s.book_id, s.title, s.words, s.estimated, s.unlisted,
-           s.last_read_on::text AS last_read_on, s.grp AS "group"
+    SELECT s.series_id, s.name, s.universe, b.universe_id, s.read, s.total, s.book_id, s.title, s.words, s.estimated,
+           s.unlisted, s.last_read_on::text AS last_read_on, s.grp AS "group"
     FROM started_series(${day}::date) s
+    JOIN books b ON b.id = s.book_id AND b.deleted_at IS NULL
     WHERE s.user_id = ${userId}
     ORDER BY s.grp_order, s.last_read_on DESC NULLS LAST, s.name, s.series_id`;
 }
