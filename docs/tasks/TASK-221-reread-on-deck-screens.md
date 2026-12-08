@@ -1,14 +1,14 @@
 ---
 id: TASK-221
 title: 5.39 A reread can go On deck (2 of 2) — the picker's chip, the Reread tag, the frames
-status: Ready
+status: In progress
 depends_on: [TASK-220]
 size: M
 model: sonnet
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: d1c09c0d
 ---
 
 # TASK-221 — 5.39 A reread can go On deck (2 of 2) — the picker's chip, the Reread tag, the frames
@@ -72,7 +72,49 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved 2026-12-08 by the owner, with Claude's recommendations on the three open questions (below). Worktree `.claude/worktrees/task-5.39-reread-on-deck-screens`, branch `task/5.39-reread-on-deck-screens`, test database `ledger_test_7` (port 3205, `.env.worktree`).
+
+**Owner's answers at the plan gate**
+
+1. **AC-4's *Put in <quarter>* reads *Move here*.** Every row in the sheet's *On deck* group, To read or a reread, answers `period: 'on_deck'` (TASK-220, pinned in `test/reread-on-deck.test.ts`), so `PlanSheet`'s `Row` draws *planned · On deck* and **Move here** into the sheet's target. The sheet is not changed; AC-4's test asserts *Move here*. The AC's text is left as written (the owner may edit it); the PR says so.
+2. **The Library's `sort=plan` row is tagged *Reread* too**, as roadmap 5.39's *Shown where On deck is* bullet says (the roadmap outranks the task file's Context). `listBooks` already answers `reread`; the row draws the same grey badge after its title when it is set. The `blist` frame is not redrawn.
+3. **`booksUpNext` answers the reread row's status and finish** (`src/db/queries.ts`), so Up next's On deck row draws R's status control as *Read* with its finish date, not `BookStatus`'s default *To read*.
+
+**Steps**
+
+1. Frames first: `design/mockups.html` § `moveplan` (a Read book's chips with *On deck*), § `bdash` (an On deck row tagged **Reread**) and § `status` (an *Up next* On deck row tagged **Reread**, with its handle and ⋯), at 360, 834 and desktop, each with a notes entry (task 5.39, D-218); `moveplan`'s 5.26 note that a Read book has no *On deck* chip is amended. `design/mockups-index.md`'s three rows say so.
+2. `src/components/PlanPicker.tsx`: drop `{!book.reread && …}` and its comment, so a Read book's picker offers *On deck*. The toast already reads *Reread planned for On deck* (`endName`). A To read book's picker is unchanged.
+3. The tag: a grey `bdg dn` **Reread** badge (as `plan-reread` on the plan page's quarter row) after the title on `OnDeckRow` (the dashboard; its prop becomes `DeckBook`), on `StatusBookContent` (`StatusRowBook.reread`; it serves Up next's ranked On deck rows through `PlanQuarter`, whose `QuarterBook` carries `reread`, and the rows drawn with a genre chip chosen through `StatusBookRow`), passed from `src/app/books/status/page.tsx`; and on the Library row (`src/app/books/list/page.tsx`) when `b.reread`. `PlanSheet` already tags it (`s.status === "read"`): no change. Spacing in `src/app/globals.css` only if the badge needs it beside a title.
+4. `booksUpNext` answers `status`, `finished_on` and `finished_on_precision` (the names the page's `control()` reads); `PlanQuarter` passes them to the On deck row's `BookStatus` (only when not `to_read`, as the Library does), and `status/page.tsx`'s `control()` already takes them for the genre-chosen rows.
+5. Tests (below). Grep `test/` for every name the diff adds (CLAUDE override: some tests pin lists).
+
+**Files**
+
+- `design/mockups.html`, `design/mockups-index.md`: the frames and their notes
+- `src/components/PlanPicker.tsx`: the *On deck* chip for a Read book
+- `src/components/OnDeckRow.tsx`: the tag on the dashboard's On deck row
+- `src/components/StatusBookRow.tsx`: the tag in `StatusBookContent`
+- `src/components/PlanQuarter.tsx`: `reread` and the status fields through to the On deck row
+- `src/app/books/status/page.tsx`: passes `reread` (and the status fields) to Up next's On deck rows
+- `src/app/books/list/page.tsx`: the Library row's tag (answer 2; not in "Files likely touched")
+- `src/db/queries.ts`: `booksUpNext`'s status and finish (answer 3; not in "Files likely touched")
+- `src/app/globals.css`: badge spacing, only if needed
+- `test/e2e/plan-reread.spec.ts`: AC-1's browser half, AC-2 to AC-4, AC-6
+- Not touched: `src/components/PlanSheet.tsx` (already tags it), `test/e2e/plan-picker.spec.ts` (it already plans a To read book On deck; it must still pass)
+
+**Test strategy** (all in `test/e2e/plan-reread.spec.ts`; the TEST database's On deck is empty at the spec's start, workers 1, so seed two To read books On deck and R lands third, inside the dashboard's `DECK_ROWS` of 3)
+
+- AC-1 (browser half) and AC-2, tagged `@at-w390-light` and `@at-w1280-light`: › "Check (5.39): Plan for… on a Read book offers On deck; it lands third, a reread, still Read; the dashboard lists it tagged Reread; Undo takes it off". The existing *Check* test's `expect(chip(sheet, "On deck")).toHaveCount(0)` becomes the new rule, so it fails before the change. The Library row (`sort=plan`) shows the tag (answer 2).
+- AC-2's "a To read book's picker is unchanged": `test/e2e/plan-picker.spec.ts` (plans a To read book On deck, toast *Moved to On deck*) still passes.
+- AC-3: › "Up next's On deck lists R tagged Reread with the handle, the ⋯ and a Read status control; Move up moves it; after a reload the dashboard follows".
+- AC-4: › "the planning sheet's On deck group tags R and Move here puts it in the open quarter; the plan page's row tags it" (answer 1).
+- AC-5: no test; spec-reviewer and the owner read the frames.
+- AC-6: the FEEL test grows: the *On deck* chip is a `BUTTON` with `aria-pressed`, ≥ 44px tall on a phone; axe and `contrastFailures` pass on the picker, the dashboard's On deck and Up next, light and dark; no computed colour on the dashboard equals `--danger`; screenshots at each width.
+- Before `verify.full`: `node scripts/test-files.mjs test/e2e/plan-reread.spec.ts` (w390-light and w360-light) and with `-- --project=w1280-light` for the `@at-w1280-light` test; `plan-picker.spec.ts`, `books-dashboard.spec.ts`, `status.spec.ts` and `book-list-search.spec.ts` still pass (CI runs them whole).
+
+**Risks**: `booksUpNext`'s new columns could change a test that pins its row shape (grep `test/` for `booksUpNext`). The dashboard shows 3 On deck rows: a test that leaves On deck books behind would push R off it (each spec cleans up its own books).
+
+**Size**: about 11 files, UI and one query, no schema: kept whole as the second half of a split (the frames ship in the same PR).
 
 ## Review log
 
