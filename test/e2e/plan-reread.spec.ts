@@ -336,7 +336,9 @@ test("Up next's On deck lists the reread tagged with its handle, ⋯ and a Read 
 });
 
 test("the planning sheet's On deck group tags the reread; Move here puts it in the open quarter, and the plan page's row is tagged (AC-4)", AT_390, async ({ page }) => {
-  await readOnDeck();
+  // Put there through the new chip, so this fails where the picker doesn't offer it.
+  await planOnDeck(page);
+  await expect.poll(() => planOf(READ.id)).toEqual([["on_deck", expect.any(Number), true]]);
   await page.goto(`/books/plan?year=${easternYear()}`);
   const opener = page.locator(`button[data-plan-target="${THIS_QUARTER}"]`).first();
   await hydrated(opener);
