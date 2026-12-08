@@ -64,8 +64,12 @@ async function db<T>(fn: (sql: TestSql) => Promise<T>): Promise<T> {
   }
 }
 
-/** Series the suite's own data lists, marked reviewed for this file's run (so the counts are the Check's), then put back. */
-let hidden: string[] = [];
+/**
+ * Series the suite's own data lists, marked reviewed for this file's run (so the counts are the Check's), then put back.
+ * Their rows carry a day nothing else writes, so a run that died before its afterAll is cleaned up by the next one.
+ */
+const HIDDEN_ON = "1900-01-01";
+const unhide = () => db((sql) => sql`DELETE FROM series_reviewed WHERE reviewed_on = ${HIDDEN_ON}`);
 
 const clean = () => db(async (sql) => {
   await sql`DELETE FROM series_reviewed WHERE series_id LIKE ${P + "%"}`;
@@ -93,6 +97,7 @@ test.describe.configure({ mode: "serial" });
 
 test.beforeAll(async () => {
   await clean();
+  await unhide();
   await db(async (sql) => {
     await sql`INSERT INTO authors (id, name) VALUES (${AU}, 'Ss Author')`;
     await sql`INSERT INTO book_universes (id, name) VALUES (${UN.id}, ${UN.name})`;
@@ -106,19 +111,16 @@ test.beforeAll(async () => {
       }
     }
     await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${E2E_USER}, ${id("c2")}, ${C_PLAN}, NULL)`;
-    const others = await sql<{ series_id: string }[]>`
+    await sql`
       INSERT INTO series_reviewed (series_id, decision, reviewed_on)
-      SELECT s.series_id, 'skip', ${DAY}::date FROM started_series(${DAY}::date) s
-      WHERE s.user_id = ${E2E_USER} AND s.series_id NOT LIKE ${P + "%"}
-      ON CONFLICT (series_id) DO NOTHING
-      RETURNING series_id`;
-    hidden = others.map((r) => r.series_id);
+      SELECT s.series_id, 'skip', ${HIDDEN_ON}::date FROM started_series(${DAY}::date) s
+      WHERE s.user_id = ${E2E_USER} AND s.series_id NOT LIKE ${P + "%"}`;
   });
 });
 test.beforeEach(reset);
 test.afterAll(async () => {
   await clean();
-  if (hidden.length) await db((sql) => sql`DELETE FROM series_reviewed WHERE series_id IN ${sql(hidden)}`);
+  await unhide();
 });
 
 /** What a decision may write for a series and its next book: its plan rows, its status, its follow, its review. */
@@ -193,44 +195,52 @@ test("the Inbox row opens the list: A, B and F under This year and Last year, ea
   }
 });
 
-test("On deck on A by keyboard puts book 2 at the end of On deck and follows A reading; the toast names it, focus moves on, and Undo puts back all three and the row (AC-1, AC-4)", ONCE, async ({ page }) => {
-  const end = await deckEnd();
-  await page.goto("/books/started");
-  await hydrated(onDeck(page, "a"));
-  await onDeck(page, "a").focus();
-  await page.keyboard.press("Enter");
+test("On deck on A by keyboard, at 390 and 1280px, puts book 2 at the end of On deck and follows A reading; the toast names it, focus moves on, and Undo puts back all three and the row (AC-1, AC-4)", ONCE, async ({ page }) => {
+  for (const [width, height] of CHECK_WIDTHS) {
+    await reset();
+    await page.setViewportSize({ width, height });
+    const end = await deckEnd();
+    await page.goto("/books/started");
+    await hydrated(onDeck(page, "a"));
+    await onDeck(page, "a").focus();
+    await page.keyboard.press("Enter");
 
-  await expect(toast(page)).toContainText(`${title("a", 2)} On deck`);
-  await expect(row(page, "a")).toHaveCount(0);
-  // A was the last row: focus goes to the row before it, never to the body.
-  await expect(onDeck(page, "b")).toBeFocused();
-  expect(await stored("a", "a2")).toEqual({ plan: [`on_deck:${(end ?? 0) + 1}`], status: "to_read", follow: "reading", reviewed: "on_deck" });
-  expect(await deckEnd()).toBe((end ?? 0) + 1);
+    await expect(toast(page)).toContainText(`${title("a", 2)} On deck`);
+    await expect(row(page, "a")).toHaveCount(0);
+    // A was the last row: focus goes to the row before it, never to the body.
+    await expect(onDeck(page, "b")).toBeFocused();
+    expect(await stored("a", "a2")).toEqual({ plan: [`on_deck:${(end ?? 0) + 1}`], status: "to_read", follow: "reading", reviewed: "on_deck" });
+    expect(await deckEnd()).toBe((end ?? 0) + 1);
 
-  await toast(page).getByRole("button", { name: "Undo" }).click();
-  await expect(row(page, "a")).toHaveCount(1);
-  expect(await shown(page)).toEqual([id("f"), id("b"), id("a")]);
-  expect(await stored("a", "a2")).toEqual({ plan: [], status: "to_read", follow: null, reviewed: null });
-  await page.reload();
-  await expect(row(page, "a")).toHaveCount(1);
+    await toast(page).getByRole("button", { name: "Undo" }).click();
+    await expect(row(page, "a")).toHaveCount(1);
+    expect(await shown(page)).toEqual([id("f"), id("b"), id("a")]);
+    expect(await stored("a", "a2")).toEqual({ plan: [], status: "to_read", follow: null, reviewed: null });
+    await page.reload();
+    await expect(row(page, "a")).toHaveCount(1);
+  }
 });
 
-test("Skip on F by keyboard writes no plan or status row; focus goes to the next row's On deck; F stays off after a reload, and its Undo lists it again (AC-1, AC-4)", ONCE, async ({ page }) => {
-  await page.goto("/books/started");
-  await hydrated(skip(page, "f"));
-  await skip(page, "f").focus();
-  await page.keyboard.press("Space");
+test("Skip on F by keyboard, at 390 and 1280px, writes no plan or status row; focus goes to the next row's On deck; F stays off after a reload, and its Undo lists it again (AC-1, AC-4)", ONCE, async ({ page }) => {
+  for (const [width, height] of CHECK_WIDTHS) {
+    await reset();
+    await page.setViewportSize({ width, height });
+    await page.goto("/books/started");
+    await hydrated(skip(page, "f"));
+    await skip(page, "f").focus();
+    await page.keyboard.press("Space");
 
-  await expect(toast(page)).toContainText(`Skipped ${name("f")}`);
-  await expect(row(page, "f")).toHaveCount(0);
-  await expect(onDeck(page, "b")).toBeFocused();
-  expect(await stored("f", "f2")).toEqual({ plan: [], status: "to_read", follow: "tracking", reviewed: "skip" });
+    await expect(toast(page)).toContainText(`Skipped ${name("f")}`);
+    await expect(row(page, "f")).toHaveCount(0);
+    await expect(onDeck(page, "b")).toBeFocused();
+    expect(await stored("f", "f2")).toEqual({ plan: [], status: "to_read", follow: "tracking", reviewed: "skip" });
 
-  await toast(page).getByRole("button", { name: "Undo" }).click();
-  await expect(row(page, "f")).toHaveCount(1);
-  expect(await stored("f", "f2")).toEqual({ plan: [], status: "to_read", follow: "tracking", reviewed: null });
-  await page.reload();
-  await expect(row(page, "f")).toHaveCount(1);
+    await toast(page).getByRole("button", { name: "Undo" }).click();
+    await expect(row(page, "f")).toHaveCount(1);
+    expect(await stored("f", "f2")).toEqual({ plan: [], status: "to_read", follow: "tracking", reviewed: null });
+    await page.reload();
+    await expect(row(page, "f")).toHaveCount(1);
+  }
 
   // Skipped for good: off the list after a reload.
   await hydrated(skip(page, "f"));

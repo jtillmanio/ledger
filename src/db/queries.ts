@@ -2086,7 +2086,7 @@ export async function startedSeries(userId: string, day: string): Promise<Starte
     SELECT s.series_id, s.name, s.universe, b.universe_id, s.read, s.total, s.book_id, s.title, s.words, s.estimated,
            s.unlisted, s.last_read_on::text AS last_read_on, s.grp AS "group"
     FROM started_series(${day}::date) s
-    JOIN books b ON b.id = s.book_id
+    JOIN books b ON b.id = s.book_id AND b.deleted_at IS NULL
     WHERE s.user_id = ${userId}
     ORDER BY s.grp_order, s.last_read_on DESC NULLS LAST, s.name, s.series_id`;
 }

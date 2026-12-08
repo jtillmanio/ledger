@@ -70,7 +70,7 @@ function SeriesChips({ show, counts }: { show: SeriesShow; counts: { started: nu
  * started it names *All* and its count, never a blank page (the chips stay, so the way out is a tap). The
  * *Series · Universes* row (task 5.11b) is under the title in every state. While `started` (the series you were
  * partway through still waiting for their one review, task 5.37, TASK-218, D-218) is above 0, a grey *Review 84
- * series you've started →* under the chips links to that review.
+ * series you've started →* under the list links to that review.
  */
 export default function SeriesList({ series, show, counts, started = 0 }: {
   series: SeriesSummary[]; show: SeriesShow; counts: { started: number; all: number; universes: number };
@@ -98,13 +98,6 @@ export default function SeriesList({ series, show, counts, started = 0 }: {
       </div>
       {tabs}
       <SeriesChips show={show} counts={counts} />
-      {started > 0 && (
-        <p className="series-started-line">
-          <Link href={STARTED_HREF} prefetch={false}>
-            Review {started.toLocaleString("en-US")} series you&apos;ve started <span aria-hidden="true">→</span>
-          </Link>
-        </p>
-      )}
       {series.length === 0 ? (
         <div className="series-list">
           <EmptySlate title="Nothing started yet" href={SERIES_HREF.all} label={`All ${plural(counts.all)}`}>
@@ -115,6 +108,14 @@ export default function SeriesList({ series, show, counts, started = 0 }: {
         <ul className="group series-rows series-list" aria-label={show === "all" ? "All series" : "Started series"}>
           {series.map((s) => <SeriesRowItem key={s.id} s={s} />)}
         </ul>
+      )}
+      {/* Under the list, so it moves no row when it arrives: the skeleton can't know whether it is drawn. */}
+      {started > 0 && (
+        <p className="series-started-line">
+          <Link href={STARTED_HREF} prefetch={false}>
+            Review {started.toLocaleString("en-US")} series you&apos;ve started <span aria-hidden="true">→</span>
+          </Link>
+        </p>
       )}
     </main>
   );

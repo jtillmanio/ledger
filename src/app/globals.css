@@ -2279,8 +2279,8 @@ h2.group-head{margin:2.25rem 0 .75rem}
   .started-problem{flex:0 1 12rem;text-align:right}
   .started-sk-row .sk-verbs{flex:0 0 10rem}
 }
-/* The Series list's way to that review while it has rows (task 5.37): a grey line under the chips, a link. */
-.series-started-line{margin:-.25rem 0 1rem;font-size:.8125rem;line-height:1.25rem}
+/* The Series list's way to that review while it has rows (task 5.37): a grey line under the list, a link. */
+.series-started-line{margin:1rem 0 0;font-size:.8125rem;line-height:1.25rem}
 .series-started-line a{display:inline-flex;align-items:center;gap:.25rem;min-height:24px;color:var(--muted);
   text-decoration:underline;text-decoration-color:var(--faint-deco);text-underline-offset:3px}
 .series-started-line a:hover{color:var(--ink)}
