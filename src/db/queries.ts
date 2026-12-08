@@ -681,6 +681,8 @@ export async function listBooks(
     LEFT JOIN authors a      ON a.id = b.author_id
     LEFT JOIN book_series s  ON s.id = b.series_id
     LEFT JOIN book_universes u ON u.id = b.universe_id
+    -- Joined for the search (task 5.40): a subseries' name finds its books. One row per book, like the other two.
+    LEFT JOIN book_subseries ss ON ss.id = b.subseries_id
     LEFT JOIN book_status st ON st.book_id = b.id AND st.user_id = ${userId}
     -- Plan order reads where a to-read book sits, from the view, never by parsing the period (D-37), and a Read
     -- book's reread On deck in its place there (task 5.39, listed_level).
@@ -725,8 +727,13 @@ export async function listBooks(
       AND (${genre}::text  IS NULL
            OR EXISTS (SELECT 1 FROM book_genre_levels l
                       WHERE l.book_id = b.id AND lower(l.genre COLLATE "default") = lower(${genre})))
+      -- The search matches the title and the author, and the series', the subseries' and the universe's name
+      -- (task 5.40, D-218), so a series' books list together, in the Library's sort.
       AND (${q}::text     IS NULL OR b.title ILIKE '%' || ${q} || '%'
-                                   OR a.name  ILIKE '%' || ${q} || '%')
+                                   OR a.name  ILIKE '%' || ${q} || '%'
+                                   OR s.name  ILIKE '%' || ${q} || '%'
+                                   OR ss.name ILIKE '%' || ${q} || '%'
+                                   OR u.name  ILIKE '%' || ${q} || '%')
       -- The To read filter's level (task 1.9): the level to_read_level assigns, Someday included.
       AND (${level}::text  IS NULL
            OR EXISTS (SELECT 1 FROM to_read_level l

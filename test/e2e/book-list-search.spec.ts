@@ -10,7 +10,9 @@
 import { expect, test, type Page, type Request } from "@playwright/test";
 import { E2E_USER } from "../../scripts/lib/e2e.mjs";
 import { testSql, type TestSql } from "../db";
-import { FLOOR, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, screenshot } from "./helpers";
+import {
+  FLOOR, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, screenshot, tokenColour,
+} from "./helpers";
 
 const AXE = [
   "button-name", "link-name", "color-contrast", "aria-allowed-attr", "aria-allowed-role", "aria-prohibited-attr",
@@ -46,11 +48,24 @@ const KESTREL = {
   parked: { id: "e2e-list-k-parked", title: "E2E Kestrel Parked Book", status: "parked" },
   unlisted: { id: "e2e-list-k-unlisted", title: "E2E Kestrel Unlisted Book", status: "unlisted" },
 };
-const ALL_IDS = [...BOOKS.map((b) => b.id), ...Object.values(KESTREL).map((b) => b.id)];
+/**
+ * Task 5.40's series (D-218): its name is in none of its books' titles, nor in `pir` or `kestrel`, so a
+ * search for it finds its books by the series alone. Listed here out of position order; one is Read.
+ */
+const QUILL = { id: "e2e-list-quill-series", name: "E2E Quillwright Saga" };
+const QUILL_BOOKS = [
+  { id: "e2e-list-quill-3", title: "E2E Inkwell Third", pos: 3, status: "to_read" },
+  { id: "e2e-list-quill-1", title: "E2E Inkwell First", pos: 1, status: "to_read" },
+  { id: "e2e-list-quill-2", title: "E2E Inkwell Second", pos: 2, status: "read" },
+];
+const ALL_IDS = [
+  ...BOOKS.map((b) => b.id), ...Object.values(KESTREL).map((b) => b.id), ...QUILL_BOOKS.map((b) => b.id),
+];
 
 const clean = () => withSql(async (sql) => {
   await sql`DELETE FROM book_genres WHERE book_id = ANY(${ALL_IDS}::text[])`;
   await sql`DELETE FROM books WHERE id = ANY(${ALL_IDS}::text[])`;
+  await sql`DELETE FROM book_series WHERE id = ${QUILL.id}`;
 });
 
 test.beforeAll(async () => {
@@ -64,6 +79,12 @@ test.beforeAll(async () => {
       await sql`INSERT INTO books (id, title) VALUES (${b.id}, ${b.title})`;
       await sql`INSERT INTO book_status (user_id, book_id, status, parked_on)
         VALUES (${E2E_USER}, ${b.id}, ${b.status}, ${b.status === "parked" ? "2026-10-01" : null})`;
+    }
+    await sql`INSERT INTO book_series (id, name) VALUES (${QUILL.id}, ${QUILL.name})`;
+    for (const b of QUILL_BOOKS) {
+      await sql`INSERT INTO books (id, title, series_id, series_position) VALUES (${b.id}, ${b.title}, ${QUILL.id}, ${b.pos})`;
+      await sql`INSERT INTO book_status (user_id, book_id, status, finished_on, finished_on_precision)
+        VALUES (${E2E_USER}, ${b.id}, ${b.status}, ${b.status === "read" ? "2026-03-03" : null}, ${b.status === "read" ? "exact" : "none"})`;
     }
     await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${E2E_USER}, ${KESTREL.deck.id}, 'on_deck', (SELECT COALESCE(MAX(ordinal), 0) + 1 FROM reading_plan WHERE user_id = ${E2E_USER} AND period = 'on_deck'))`;
     await sql`INSERT INTO owned_copies (book_id, format) VALUES (${KESTREL.owned.id}, 'physical')`;
@@ -249,6 +270,36 @@ test("a reload, and Back from a book's sheet, with a search typed show the same 
   await expect(titles(page)).toHaveText(before);
   await expect(chip(page, "Read")).toHaveAttribute("aria-current", "true");
 });
+
+// Task 5.40 (TASK-222, D-218): a series' name finds its books, in position order, a Read one included. These
+// set their own viewport (390 and 1280px): they run in w390-light.
+for (const [width, height] of [[390, 844], [1280, 800]]) {
+  test(`at ${width}px a series' name lists its books in position order; Read keeps only its read one; the floor holds (AC-1, AC-5)`, ONCE, async ({ page }, info) => {
+    await page.setViewportSize({ width, height });
+    await open(page);
+    await box(page).pressSequentially(QUILL.name, { delay: 30 });
+    await expect(page).toHaveURL(/\/books\/list\?q=E2E\+Quillwright\+Saga$/);
+    // Position order, not the order they were inserted in (3, 1, 2).
+    await expect(titles(page)).toHaveText(["E2E Inkwell First", "E2E Inkwell Second", "E2E Inkwell Third"]);
+    await expectNoHorizontalScroll(page);
+    await expectNoAxeViolations(page, AXE);
+    expect(await contrastFailures(page)).toEqual([]);
+    // Nothing in the list resolves to --danger: a page of books is no error.
+    const danger = await tokenColour(page, "--danger");
+    const red = await page.locator("main").evaluate((main, d) => [...main.querySelectorAll("*")].filter((el) => {
+      const s = getComputedStyle(el);
+      return [s.color, s.backgroundColor, s.borderTopColor].includes(d);
+    }).map((el) => el.outerHTML.slice(0, 80)), danger);
+    expect(red).toEqual([]);
+    await screenshot(page, info, `book-list-search-series-${width}`);
+
+    await chip(page, "Read").click();
+    await expect(page).toHaveURL(/\?status=read&q=E2E\+Quillwright\+Saga/);
+    await expect(titles(page)).toHaveText(["E2E Inkwell Second"]);
+    await expect(chip(page, "Read")).toHaveAttribute("aria-current", "true");
+    await expectNoAxeViolations(page, AXE);
+  });
+}
 
 // The UX floor's screenshots (AC-5): a search typed over a chosen filter, at each ui.viewports width.
 test("screenshots at every viewport width with a search typed (AC-5)", ONCE, async ({ page }, info) => {
