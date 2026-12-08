@@ -1,7 +1,7 @@
 ---
 id: TASK-215
 title: 5.36 Finishing a book puts the next one On deck (1 of 2) — the write, its undo and the take-back
-status: In progress
+status: Review
 depends_on: []
 size: M
 model: opus
@@ -36,7 +36,7 @@ When you finish a series book in the app, the next unread book of that series jo
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim. This part proves the `npm test` half, the chip's write standing in for the chip. TASK-216 proves the browser half): (proposed; the owner agrees it by merging or edits it first)
+- [x] AC-1 (roadmap **Check:**, verbatim. This part proves the `npm test` half, the chip's write standing in for the chip. TASK-216 proves the browser half): (proposed; the owner agrees it by merging or edits it first)
 `npm test`: with two books already On deck, finishing book 2 of 4 of an
 unfollowed series puts book 3 On deck at ordinal 3 and never book 4; the
 finish's Undo leaves On deck at 1–2, no follow row and book 2 Reading; the
@@ -47,10 +47,10 @@ transaction and the chip puts it back Unlisted; a subseries' next book is
 chosen over the series'; finishing book 4 of 4, a DNF and a read loaded
 through the ETL add nothing. In the browser (0.11) at 390 and 1280px: the
 chip is reachable by keyboard, nothing resolves to `--danger`, axe passes.
-- [ ] AC-2: The finish's response (`POST /api/progress/book`) names the book put On deck, with its id and title, when the finish placed one. It is null for a finish that placed none, for a re-date and for a DNF.
-- [ ] AC-3: Given the AC-1 fixture after the finish, the take-back route leaves On deck at 1–2. Book 3 is back at Someday as To read (or Unlisted when it was, or with no status row when it had none), and the series stays `reading`. The take-back's undo puts book 3 back at ordinal 3. On a book that is no longer On deck, the take-back answers 409 and writes nothing.
-- [ ] AC-4: Nothing is placed when: book 3 is already On deck (it keeps its ordinal and no second row is written); book 3 is Reading; the book finished has no series and only a universe; a past read is logged with `logPastRead`; or a Read book is re-dated. A reread finished from Reading follows the same rule as a first read: the next unread book, if nobody has placed it.
-- [ ] AC-5: An undo payload with a malformed On deck field is refused with 400 and changes nothing. A `BookStatusChange` without the field, as sent before this task, still undoes exactly as before (`test/follows.test.ts` and `test/parked.test.ts` pass unchanged).
+- [x] AC-2: The finish's response (`POST /api/progress/book`) names the book put On deck, with its id and title, when the finish placed one. It is null for a finish that placed none, for a re-date and for a DNF.
+- [x] AC-3: Given the AC-1 fixture after the finish, the take-back route leaves On deck at 1–2. Book 3 is back at Someday as To read (or Unlisted when it was, or with no status row when it had none), and the series stays `reading`. The take-back's undo puts book 3 back at ordinal 3. On a book that is no longer On deck, the take-back answers 409 and writes nothing.
+- [x] AC-4: Nothing is placed when: book 3 is already On deck (it keeps its ordinal and no second row is written); book 3 is Reading; the book finished has no series and only a universe; a past read is logged with `logPastRead`; or a Read book is re-dated. A reread finished from Reading follows the same rule as a first read: the next unread book, if nobody has placed it.
+- [x] AC-5: An undo payload with a malformed On deck field is refused with 400 and changes nothing. A `BookStatusChange` without the field, as sent before this task, still undoes exactly as before (`test/follows.test.ts` and `test/parked.test.ts` pass unchanged).
 
 ## Out of scope
 
@@ -78,7 +78,15 @@ chip is reachable by keyboard, nothing resolves to `--danger`, axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- TASK-216 reads the names this part chose: `onDeck` on the finish's response, and `POST`/`DELETE /api/plan/decked` with `{ decked }` (approved at plan)
+- TASK-216 reads the names this part chose: `onDeck` on the finish's response, and `POST`/`DELETE /api/plan/decked` with `{ decked }` → docs/tasks/TASK-216-next-on-deck-chip.md § Context (approved at plan)
+- Schema review R2 (MINOR): one bulk add that creates status rows for both the finished book and the next one, at the moment of the finish, can still lock the two the other way round → not tracked: it needs two concurrent requests from the one reader, and Postgres aborts one with 40P01 rather than corrupting anything; accepted as is
+- Schema review R2 (MINOR): the lock-order tests simulate the park with raw SQL rather than a real `saveBookStatus` park → not tracked: they reproduce the exact cycle (40P01 against the first build); a real-park test would add no new path
+- Schema review R2 (MINOR): `decked.ordinal` is recorded before the reread-unplan, so it would be one too high if the finished book still had its own reread On deck → not tracked: that row comes off when the reread is started (5.39), so a book finished from Reading has none; and nothing reads the ordinal back as authority (`stillDecked` and the take-back use the current one)
+- Schema review R2 (MINOR): a follow turned `off` between `deckNext` and `followFinish`, in the same instant, still lets the book be placed → not tracked: harmless (the follow stays `off`, the chip takes the book back), and it needs a concurrent request from the one reader
+- Spec review R1: no test finishes from Listening, and none covers the Calibre sync placing nothing → not tracked: Listening takes the same `IN_PROGRESS` branch Reading does, and the sync's exclusion is `deck` defaulting to false (`saveBookStatusIn`); neither is an AC
+- Spec review R1: the roadmap's *Which book* says "`follow_next`'s book", but `follow_next` skips a Parked book, which this task treats as next (placing nothing) → not tracked: the Check ("with book 3 … Parked, On deck is unchanged") and D-127 ("neither read nor DNF") already pin the behaviour built
+- Verify R2: `test/books-dashboard.test.ts` timed out once (5 s) in a 630 s run on a loaded machine; it passed alone and in Verify R3 → not tracked: no code of this task's in that render, not a CI failure
+- Rejected in review round 1: a savepoint with a short `lock_timeout` around the placement (placing nothing on contention) → not tracked: the task Context asks for the park's lock order, which Plan Revision 1 builds
 
 ## Plan
 
@@ -167,13 +175,21 @@ response; `POST`/`DELETE /api/plan/decked` with `{ decked }`).
 
 _Filled by /implement-task. One line per round._
 
+- Verify R1 PASS (53a250a1) | CI R1 PASS
+- Spec R1 CHANGES (plan gap: the next book locked after the plan and listen locks) | Schema R1 CHANGES (MAJOR, the same lock order; MINOR, `undoTakeBack` could write then answer false; MINOR, no concurrency test) → Plan Revision 1
+- Verify R2 PASS but one timeout (`test/books-dashboard.test.ts`, 5 s, in a 630 s run on a loaded machine; 59/59 alone) (37084396) | CI R2 cancelled (superseded by the next push)
+- Spec R2 APPROVE | Schema R2 APPROVE (four MINORs, none acted on: see Follow-ups)
+- Audit R1 CHANGES (AC-1's ETL clause UNPROVEN, vacuous) → the trigger guard, plus the Parked and Reading negatives tightened (0e6e6826) | Audit R2 PASS
+- Verify R3 PASS (0e6e6826) | CI R3 PASS (run 48008043755)
+- ui-verifier not run: no UI change (`ui: false`)
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 3
+- Review rounds: 2 (spec, schema); audit 2
+- First-pass AC FAILs: 0 (one plan gap, the lock order; one UNPROVEN test clause)
+- Plan revisions after approval: 1 (the placement moved ahead of the plan and listen locks)
