@@ -100,6 +100,8 @@ npm run test:db:reset       # rebuild the TEST database: drizzle-kit migrate, th
 npm run lint                # eslint, zero warnings
 npx tsc --noEmit            # typecheck
 npm run db:generate         # after editing src/db/schema.ts
+npm run db:refresh          # development (.env) := a copy of production, then migrate + views; asks first;
+                            # needs NEON_API_KEY, NEON_PROJECT_ID in .env; `-- --dry-run` names the branch
 npm run extract             # etl/extract.py with every sidecar CSV; clears seed/ first;
                             # reports prereq cycles, `-- --fail-on-cycle` exits non-zero on one
 npm run enrich:books        # Hardcover details for the books (by Calibre ISBN) into etl/data/book_details.csv;
@@ -185,7 +187,7 @@ those paths**. The Hard rules below are the checklist a reviewer enforces.
   One exception (owner, 2026-10-09): the **development** database may be
   written *through the running app* without asking (`npm run dev`, a
   ui-verifier walk), as long as the data is left as found. A `rebuild`, `load`,
-  `db:push` or `db:views` against it still asks first; production is never
+  `db:push`, `db:views` or `db:refresh` against it still asks first; production is never
   touched.
 - `.claude/hooks/guard-destructive.ps1` is a net, not permission: never route
   around a block with another command, tool, script, or path spelling.
