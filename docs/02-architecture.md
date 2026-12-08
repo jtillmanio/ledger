@@ -136,7 +136,10 @@ Every page. One dashboard per medium, with the lists one level down (design §11
 audiobooks to listen to next, in order: queue, move, remove and its undo; task
 5.14), `/api/plan/close` (closing a quarter, task 5.35: GET the review, POST one decision on a book left in the quarter that ended, DELETE its undo or the carry's; the carry itself is no request: the first render of the books dashboard, the Inbox or the plan page on or after a quarter's first day runs it, once, and `?carry=off` skips it for the one visit after the carried toast's Undo), `/api/plan/planned` (*Done planning*: POST `{ period }` records an open
 quarter's plan as made, 400 for a bare year, On deck or a quarter not open yet;
-DELETE `{ period }` is its Undo; task 5.34, TASK-210), `/api/inbox`,
+DELETE `{ period }` is its Undo; task 5.34, TASK-210), `/api/plan/decked`
+(the book a finish put On deck, task 5.36, D-218: POST `{ decked }` takes it
+back off with the status it had, leaving the follow; DELETE `{ decked }` is its
+Undo; 409 once the book has moved since), `/api/inbox`,
 `/api/settings`, `/api/export`, `/api/login`, `/api/health`. A page never links to one with
 `<Link>`, because a prefetch runs it (§ Operational posture).
 

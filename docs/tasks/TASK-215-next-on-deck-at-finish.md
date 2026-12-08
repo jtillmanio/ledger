@@ -1,14 +1,14 @@
 ---
 id: TASK-215
 title: 5.36 Finishing a book puts the next one On deck (1 of 2) — the write, its undo and the take-back
-status: Ready
+status: In progress
 depends_on: []
 size: M
 model: opus
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 2ea99faf
 ---
 
 # TASK-215 — 5.36 Finishing a book puts the next one On deck (1 of 2) — the write, its undo and the take-back
@@ -78,9 +78,75 @@ chip is reachable by keyboard, nothing resolves to `--danger`, axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- TASK-216 reads the names this part chose: `onDeck` on the finish's response, and `POST`/`DELETE /api/plan/decked` with `{ decked }` (approved at plan)
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved 2026-12-08 with the recommended answers to the two plan-time questions: **no Settings switch**
+(D-115; the chip and *Not following* are the opt-outs), and **the finish's Undo refuses with 409, changing
+nothing, when the placed book has moved since** (left On deck, gained another plan row, or is no longer To read:
+started, parked, read), as 5.18's undos refuse rather than take back a later action.
+
+**Steps**
+
+1. `test/on-deck-next.test.ts` first (fails before the change): the AC-1 fixture is a four-book series with a
+   two-book subseries over books 3–4 for the subseries case, two other books already On deck, finishes and undos
+   through `POST`/`DELETE /api/progress/book`, the take-back through the new route.
+2. `src/db/writes.ts`:
+   - `Decked = { bookId, ordinal, prior: "to_read" | "unlisted" | null }`; `BookStatusChange.decked?: Decked | null`
+     (missing = a change sent before 5.36, undone as today).
+   - `deckNext(tx, userId, bookId)`: the narrowest of the book's subseries, then series, whose follow is `reading`
+     after `followFinish` *and* that still has a live book neither read nor DNF (a subseries with none falls through
+     to the series; never a universe). Its first such book in position order (`subseries_position` /
+     `series_position` NULLS LAST, title, id), as `follow_queue` orders. Placed only when that book is To read with no
+     plan row, Unlisted, or has no status row; anything else (Reading, Listening, Parked, planned anywhere) places
+     nothing. Locks: that book's lock (`lockBook`), its status row `FOR UPDATE`, then the plan lock (`inPlan`), the
+     order a status write and a park take them. Writes `to_read` (insert or update), then `placeInPlan(…, "on_deck")`,
+     and answers the `Decked` with the ordinal it got and the title for the response.
+   - Called from `saveBookStatus` (the app's write) after `saveBookStatusIn`, in the same transaction, only when the
+     write appended a read and the status before was Reading or Listening. `saveBookStatusIn` itself is unchanged,
+     so 4.4's Calibre sync (which calls it directly), `logPastRead`, a re-date, a DNF, extract and load place nothing.
+     `SavedStatus` gains `onDeck: { id, title } | null` (not part of the change).
+   - `undoBookStatus`: with `decked`, after the status check and before any write, lock the placed book, read its
+     status `FOR UPDATE` and its plan rows under the plan lock; refuse unless it is `to_read` with exactly one plan
+     row, a non-reread `on_deck` row. Then take it out (`takeOutOfPlan`, On deck closes up) and put its status back:
+     `unlisted`, kept `to_read`, or no row (deleted when it has no rating or note, else left `to_read`, as the
+     existing no-prior branch does).
+   - `takeBackDecked(userId, decked)` (the chip's write): the same check and restore, leaving every follow; answers
+     the `Decked` it undid with the ordinal it was taken from (it may have been reordered) and the status it left
+     (`to_read` when a status-less book's row had to stay), or null (409). `undoTakeBack(userId, decked)`: refuses
+     unless the book is still exactly as the take-back left it (that status, or no row, and no plan row); then
+     `to_read` and `restoreToPlan(…, "on_deck", ordinal)`.
+3. `src/app/api/progress/book/route.ts`: `validDecked` in `validChange` (a book id other than the change's, a
+   positive ordinal, a prior of `to_read`, `unlisted` or null; only on a `read` change that appended a read); the
+   POST answers `onDeck` next to `offer`, null when nothing was placed.
+4. `src/app/api/plan/decked/route.ts` (new, beside the plan's): `POST { decked }` takes it back (`{ ok, decked }`),
+   `DELETE { decked }` is that take-back's undo; 400 for a malformed body, 409 when the book has moved since.
+5. `docs/02-architecture.md` § 5. Routes and data access: the new route.
+
+**Files**: `src/db/writes.ts`, `src/app/api/progress/book/route.ts`, `src/app/api/plan/decked/route.ts` (new),
+`docs/02-architecture.md`, `test/on-deck-next.test.ts` (new). `src/db/queries.ts` is not touched: the title comes
+from the write's own read. No schema, view or UI change.
+
+**Test strategy** (all in `test/on-deck-next.test.ts`)
+
+- AC-1: `describe("the roadmap Check's npm test half")`, one `it` per clause: book 3 at ordinal 3, never book 4; the
+  finish's Undo (deck 1–2, no follow row, book 2 Reading); the take-back leaves the series `reading`; book 3 in
+  2027-Q1 or Parked; series `off`; Unlisted book 3 goes To read and the take-back puts it back Unlisted; the
+  subseries' next over the series'; book 4 of 4, a DNF and a read written as the load writes it add nothing.
+- AC-2: the POST's `onDeck` (id, title) for a placing finish; null for a finish placing none, a re-date, a DNF.
+- AC-3: the take-back (deck 1–2, book 3 back To read / Unlisted / no status row, series `reading`), its undo (book 3
+  at 3), 409 and nothing written on a book no longer On deck; plus the finish's Undo refusing (409) once book 3 has
+  been started or moved.
+- AC-4: book 3 already On deck (keeps its ordinal, one row), Reading, a universe-only book, `logPastRead`, a
+  re-date; a reread finished from Reading places the next unread book.
+- AC-5: malformed `decked` → 400, nothing changed; `test/follows.test.ts`, `test/parked.test.ts` unchanged and green.
+
+**Risks**: lock order (book 2 → book 3 → plan) matches a park and an add, so no new deadlock path; a reread
+finish's `unplanned` takes the plan lock too (advisory locks re-enter in one transaction).
+
+**Follow-ups** (approved at plan): TASK-216's Context gets the names this part chose (`onDeck` on the finish's
+response; `POST`/`DELETE /api/plan/decked` with `{ decked }`).
 
 ## Review log
 
