@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import {
-  BOOK_STATUSES, IN_PROGRESS, RefusedStatus, SETTABLE_STATUSES, isAutoKind, isRankExit, saveBookStatus, undoBookStatus,
+  BOOK_STATUSES, IN_PROGRESS, RefusedStatus, SETTABLE_STATUSES, isAutoKind, isDecked, isRankExit, saveBookStatus, undoBookStatus,
   type BookStatusChange, type NoteChange,
 } from "@/db/writes";
 import { finishOffer } from "@/db/queries";
@@ -41,6 +41,12 @@ const STORED: readonly string[] = BOOK_STATUSES;
  * Listening has already followed the book's series, subseries and universe
  * (task 2.2h, D-117): `change.follows` says which, and `offer.now` names them
  * for the toast's *Now reading*. The undo puts them back with the finish.
+ *
+ * A finish from Reading or Listening also puts the next book of the series it
+ * follows On deck, when nobody has placed it (task 5.36, D-218): `change.decked`
+ * holds it for the undo, and `onDeck` names it, `{ id, title }`, for the toast's
+ * chip (TASK-216); null when the write placed none. The chip's take-back is
+ * `/api/plan/decked`.
  *
  * It also answers `note`, the book's note, which a status write leaves alone:
  * a DNF's closing card opens on it (task 5.5).
@@ -85,11 +91,11 @@ export async function POST(req: Request) {
     throw e;
   }
   if (!saved) return NextResponse.json({ error: "no such book" }, { status: 404 });
-  const { start: stored, note, ...change } = saved;
+  const { start: stored, note, onDeck = null, ...change } = saved;
   // The finish is saved: an offer that can't be read is no offer, never a failed finish.
   const offer = change.appended !== null ? await finishOffer(userId, bookId, change.follows).catch(() => null) : null;
   return NextResponse.json({
-    ok: true, change, finish: finish ?? null, start: stored, format: change.format ?? null, offer, note,
+    ok: true, change, finish: finish ?? null, start: stored, format: change.format ?? null, offer, onDeck, note,
   });
 }
 
@@ -148,8 +154,14 @@ function validPlanRow(p: unknown): boolean {
 function validChange(c: unknown): c is BookStatusChange {
   if (typeof c !== "object" || c === null) return false;
   const {
-    bookId, status, prior, appended, edited, backfilled, unranked, follows, unqueued, unplanned,
+    bookId, status, prior, appended, edited, backfilled, unranked, follows, unqueued, unplanned, decked,
   } = c as Record<string, unknown>;
+  // The book a finish from Reading or Listening put On deck (task 5.36): another book than the one finished, and only
+  // on a change that appended a read from a read in progress. Missing from a change answered before 5.36.
+  if (decked !== undefined && decked !== null) {
+    if (!isDecked(decked) || decked.bookId === bookId || status !== "read" || appended === null) return false;
+    if (!(IN_PROGRESS as readonly string[]).includes((prior as Record<string, unknown> | null)?.status as string)) return false;
+  }
   // The plan rows a park took the book out of (task 5.15); missing from a change answered before 5.15. A read
   // appended takes out the book's planned reread (task 5.26): one row, a reread's. *Read again* takes out a
   // reread On deck (task 5.39): one row, a reread's at `on_deck`, from a Read book.

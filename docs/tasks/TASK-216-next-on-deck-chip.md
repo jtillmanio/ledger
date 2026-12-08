@@ -26,6 +26,7 @@ After a finish puts the series' next book On deck, the finish toast says so with
 - Design: `design/mockups.html` § `finishoffer` (frames at 360, 834 and desktop; the toast and the *Follow…* sheet's fifth 360 frame), redrawn in this PR. `design/mockups-index.md` row `finishoffer`. Screen inventory: `design/mockups-index.md`. Feel pass: `design/STYLE_GUIDE.md` § 14–§ 16 (toasts).
 - UX floor: `docs/04-design.md` § 10. The UX floor. Interface rules: `.claude/rules/ui.md`.
 - Decisions: D-218, D-183, D-116 (F6 into the toast), D-117. Hard rule 6.
+- *From TASK-215 (5.36, PR #434):* the names part 1 chose. `POST /api/progress/book` answers `onDeck: { id, title }` next to `offer` (null when the finish placed nothing), and `change.decked` is `{ bookId, ordinal, prior }` (`prior`: `to_read`, `unlisted` or null). The chip sends that `decked` to `POST /api/plan/decked` `{ decked }`, which answers `{ ok, decked }` (the place it was taken from and the status it left); the chip's Undo sends that answer back to `DELETE /api/plan/decked` `{ decked }`. Both answer 409 when the book has moved since. The finish's own Undo already takes the placement back with the rest of the change.
 
 ## Acceptance criteria
 
