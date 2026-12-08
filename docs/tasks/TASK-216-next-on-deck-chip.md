@@ -1,14 +1,14 @@
 ---
 id: TASK-216
 title: 5.36 Finishing a book puts the next one On deck (2 of 2) — the finish toast's On deck chip
-status: Ready
+status: In progress
 depends_on: [TASK-215]
 size: M
 model: sonnet
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 0ed8299f
 ---
 
 # TASK-216 — 5.36 Finishing a book puts the next one On deck (2 of 2) — the finish toast's On deck chip
@@ -75,7 +75,69 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved 2026-12-08 (owner, at the plan gate). **Placement (the Context's stop-and-ask):** the *On deck* chip
+replaces the *Now reading* chip on the toast, and every *Now reading* follow moves behind *+N · Follow…* into the
+sheet. When the chip is taken, its own toast carries the chips left, capped again, so the narrowest *Now reading*
+chip is back on the toast.
+
+**Finding:** the Library's status control, In flight's *Finished* and the dashboard's *✓ finished* all build their
+toast in `useBookWrite` (`src/components/useBookWrite.ts`), so the chip is added in one place.
+
+### Steps
+
+1. **Mockup first (AC-5).** `design/mockups.html` § `finishoffer`: in the first frame (360), the 834 frame and the
+   desktop frame, the toast row is *On deck: The Hero of Ages ×* and *+5 · Follow…* (Era One joins the hidden).
+   Frame 2 becomes the chip's own toast: *The Hero of Ages: off On deck* · *back to Someday*, Undo, then *Now
+   reading* Era One and *+4 · Follow…*. In the fifth frame (the sheet), Era One joins *Now reading*. The desktop
+   frame's focus ring moves to the chip. A notes entry cites task 5.36 and D-218. `status`' books *Finished* toast,
+   drawn "as `finishoffer` draws it", gets the same chip. `design/mockups-index.md`: the `finishoffer` and `status`
+   rows name it.
+2. **`src/lib/follow-offer.ts`:** `deckChip(onDeck, decked, then)`, a `FollowChip` with `row: "deck"`. Its take
+   POSTs `/api/plan/decked` `{ decked }`, and its entry's Undo DELETEs with the answer's `decked`. The label is
+   *{title}: off On deck*, and the detail comes from `prior`: *back to Someday* (to_read), *back to Unlisted*, or
+   *back to no status* (null). `then` runs after the take and after the undo. `toastShare` keeps the deck chip
+   when there is one; `hidden` is then every *Now reading* chip followed by the rest, in order.
+3. **`src/components/Undo.tsx`:** `FollowChip.row` gains `"deck"`, and `isFollowChip` counts it (the doc says so).
+4. **`src/components/useBookWrite.ts`:** `BookWritten.onDeck: OnDeck | null`. When `onDeck` and `change.decked`
+   are both present, the deck chip goes first in the finish's chips, with `then` = `router.refresh()`.
+5. **`src/components/ToastOffer.tsx`:** a kept deck chip draws without the *Now reading* label (the row isn't
+   that group), as *On deck: {title} ×*, with an sr-only prefix giving the accessible name *Take off On deck:
+   {title}*. `FollowSheet` is unchanged: the deck chip is never in `hidden`.
+6. **`test/e2e/follows.spec.ts` fixture:** Book Three goes in 2027-Q1 in `beforeEach`, so its finishes place
+   nothing and its 6.24 toasts stay as drawn (part of AC-3's evidence).
+7. **`test/e2e/on-deck-next.spec.ts` (new)** and **`test/undo.test.tsx`**: the tests below.
+
+### Files
+
+- `design/mockups.html`, `design/mockups-index.md`: the frames (step 1). The `status` toast is not in "Files
+  likely touched", but it is the same file and would drift otherwise.
+- `src/lib/follow-offer.ts`, `src/components/Undo.tsx`, `src/components/useBookWrite.ts`,
+  `src/components/ToastOffer.tsx`: the chip.
+- `test/undo.test.tsx`, `test/e2e/follows.spec.ts`, `test/e2e/on-deck-next.spec.ts` (new): the tests.
+- Not touched: `FollowSheet.tsx`, `FollowOffer.tsx` (the deck chip never reaches the sheet).
+
+### Test strategy
+
+- **AC-1 (browser half), AC-6:** `on-deck-next.spec.ts`, a `@floor` test with `@at-w390-light`: the chip is
+  reached by F6 and Tab, nothing resolves to `--danger`, axe passes, the chip is ≥ 44px tall, contrast holds in
+  light and dark, the toast appears without its slide under reduced motion, screenshots.
+- **AC-2:** a behaviour test. Finish book 2 from the Library: the chip is named for *On deck* and book 3. F6, then
+  Enter on it, writes the take-back (no `reading_plan` row, the series still `reading`). Its Undo puts book 3 back
+  On deck after the fixture's two books, last. After a reload, *Up next*'s On deck matches.
+- **AC-3:** a behaviour test. Finishing book 4 of 4, and finishing book 2 with book 3 in 2027-Q1, show the toast's
+  *Now reading* chip and *+N* exactly as 6.24 drew them. `follows.spec.ts` still passes.
+- **AC-4:** behaviour tests, one each from In flight's *Finished* and from the books dashboard's *✓ finished*.
+- **AC-5:** the spec-reviewer reads the frames and the index rows (manual).
+- **Unit:** `test/undo.test.tsx`: `deckChip`'s take sends `{ decked }`, its entry's label and detail for each
+  `prior`, its Undo sends back the answer; `toastShare` keeps the deck chip and hides every *Now reading* chip.
+
+### Risks
+
+- Other specs may leave books On deck in the shared test database, so "third" is checked against the fixture's
+  two books and as the last row, not as a fixed ordinal.
+- Size: 9 files, more than the 8 the size check allows. Kept whole (owner, at the plan gate): it is already 2 of 2,
+  there is no schema change, the mockup must land in the same PR before the code, and `Undo.tsx` and
+  `ToastOffer.tsx` are small edits.
 
 ## Review log
 
