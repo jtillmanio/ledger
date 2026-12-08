@@ -682,7 +682,7 @@ with the task that first reads it.
 | Done | # | Task | Size | Notes | Depends on |
 |---|---|---|---|---|---|
 | ✅ | 8.1 → TASK-182, TASK-183 | Schema and TMDB client | M |  | — |
-|  | 8.2 → TASK-184, TASK-185 | Search and add | M |  | — |
+| ✅ | 8.2 → TASK-184, TASK-185 | Search and add | M |  | — |
 |  | 8.3 → TASK-186, TASK-187, TASK-188, TASK-189, TASK-190 | Lists and season progress | M |  | — |
 |  | 8.4 → TASK-191, TASK-192 | Detail sheets — film, show, season | M |  | — |
 |  | 8.5 → TASK-193, TASK-194 | Franchises | M |  | — |

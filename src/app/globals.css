@@ -1765,7 +1765,7 @@ input.txt:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 
 /* Watch's search (task 8.2, TASK-185; frames B25–B27). A result is the Add issues row (.row.res) with a kind line,
    at most two grey genre chips (.tag: text on --sunk, never a --t* hue), *Watched through* as a wrapping
-   segmented group and its action on the right. Targets are 44px on the phone, 32px from 768px. */
+   group of season buttons and its action on the right. Targets are 44px on the phone, 32px from 768px. */
 .wres{align-items:flex-start}
 .wres .rb{display:flex;flex-direction:column;align-items:flex-start}
 .wres .rh{align-self:stretch}

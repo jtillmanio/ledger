@@ -496,8 +496,10 @@ tick them.
       `npm run dev` to work: `/books` and the Library fail there with
       `relation "quarter_planned" does not exist` and `relation "listed_level"
       does not exist` (migration 0042 and TASK-220's view are not applied), so
-      ui-verifier could not walk TASK-221. `npm run db:migrate`, then
-      `npm run db:views`; each asks first (CLAUDE.md) (from TASK-221, 5.39, PR #433).
+      ui-verifier could not walk TASK-221. `/watch` and Watch's search fail there too, with
+      `relation "titles" does not exist` (migration 0043, the watch schema, is not applied), so
+      ui-verifier walked TASK-185 against a server on the test database instead. `npm run db:migrate`, then
+      `npm run db:views`; each asks first (CLAUDE.md) (from TASK-221, 5.39, PR #433; and TASK-185, 8.2, PR #437).
       *after the switch:* the development database is disposable and nothing
       the final load carries depends on it → 1.26b.
 
@@ -646,6 +648,14 @@ and notes where it went.
       have it (from TASK-161, PR #349; found by spec-reviewer).
       *Settled 2026-11-30 at 1.31 (TASK-115): approved and added → roadmap
       6.35 (its Check is proposed, for you to agree).*
+- [ ] Record a decision in `docs/review/decisions.md` (next free D-n, follows D-215 and D-217) (from TASK-185,
+      8.2, PR #437): Search answers a show's season count by reading TMDB's `/tv/{id}` once for each show
+      result (at most ten, in parallel, no cache, D-215), because `/search/multi` carries none; the count is the
+      highest numbered season, Specials aside, the bound the add itself enforces, so *Watched through* draws one
+      choice per season; a show whose read fails shows no *Watched through* and adds with *none*, and never
+      fails the search.
+      *after the switch:* a line in the decisions log; the code and 8.2's entry already say it, and no load
+      depends on it.
 
 ---
 
