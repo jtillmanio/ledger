@@ -1,7 +1,7 @@
 ---
 id: TASK-219
 title: 5.38 Suggestions from authors you've read
-status: Ready
+status: Draft
 depends_on: []
 size: M
 model: opus
@@ -29,6 +29,7 @@ When you plan a quarter or a year, the sheet suggests the next unread books by a
 - Design: `design/mockups.html` § `plan` (the planning sheet's frames, 2.10b) gains the group with a reason line, at phone, tablet and desktop. `design/mockups-index.md` row `plan` notes it.
 - UX floor: `docs/04-design.md` § 10. The UX floor. Data model: `docs/03-data-model.md` § 3. Views. `.claude/rules/schema.md` (Parked, Unlisted, reads are a log, ranks belong to a read).
 - Decisions: D-218, D-108, D-104, D-117, D-189, D-101, D-85, D-3. Hard rules 2 and 6.
+- *From TASK-219's plan gate (5.38, docs/5.38-recommended-intake), 2026-12-08:* the owner widened 5.38 into a *Recommended* list (D-220). The roadmap entry 5.38 is rewritten (authors read in the past X years, X a setting) and split into 5.38, 5.38b (started series follow themselves, once) and 5.38c (*Recommended* or *By reason*). This file's Goal, Context and acceptance criteria follow the old **Check:**, so it is back to Draft: regenerate it with `/new-task 5.38` (and 5.38b, 5.38c) before it is planned. No code was written.
 
 ## Acceptance criteria
 

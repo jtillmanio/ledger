@@ -6332,34 +6332,118 @@ it is converted.
     list, each button works by keyboard, nothing resolves to `--danger`, axe
     passes.
 
-- ☐ 5.38 **Suggestions from authors you've read** · S. Owner intake,
-  2026-12-07: *continue authors*. Asked, the owner chose authors you've read,
-  without following them (D-218, **amends D-108** for this one group). 2.10b's
-  *From authors you're reading* lists only authors followed `reading`, and an
-  author is never followed for you (D-117), so the group is nearly always
-  empty. Not a cutover gate. Depends on 2.10b, 2.10c, 3.4b.
+- ☐ 5.38 **Suggestions from authors you've read lately** · S. Owner intake,
+  2026-12-07: *continue authors*; rewritten 2026-12-08 at TASK-219's plan
+  gate, where the owner widened it into a *Recommended* list (D-220, which
+  **amends D-218**'s two-or-more-or-a-top-ten rule; D-218 amended D-108 for
+  this one group). 2.10b's *From authors you're reading* lists only authors
+  followed `reading`, and an author is never followed for you (D-117), so the
+  group is nearly always empty. Not a cutover gate. Depends on 2.10b, 2.10c.
   - **A new group, *From authors you've read*,** straight after *From authors
-    you're reading*. Its authors are those not followed `reading` with **two or
-    more live books read** (`book_reads`, distinct books; a listen counts,
-    D-85), **or one read in a year's top ten** (`read_events.year_rank` ≤ 10,
-    3.4b; books have no star rating, D-3).
+    you're reading* (`plan_suggestions` stays one function, a new reason
+    `from_read_author`; the groups after it renumber, and *On deck* keeps its
+    exemption from the series order). Its authors are those not followed
+    `reading` with a live book read (`book_reads`; a listen counts, D-85)
+    finished in the **past X years**, counting back from the Eastern day the
+    sheet is opened on (D-67); an undated read counts in no window. Followed
+    authors stay in group 3 whatever their last read.
+  - **X is a setting** (owner): proposed `reading_settings.suggest_author_years`,
+    an integer, default 3, set in Settings beside the plan settings. **Stop and
+    ask at plan time** (a new column).
   - **Which books:** each author's unread books under 2.10c's series order (the
     first unread of each series, a standalone book earliest published first),
-    To read or Unlisted (tagged, 1.22), never Parked; authors with more books
-    read first, then the latest read. The reason line says why: *You've read 3
-    by Joe Abercrombie*, *The Blade Itself was in your 2024 top ten*.
-  - A book shows in the first group that lists it, never twice (2.10b).
-    `plan_suggestions` stays one function, with a new reason
-    (`from_read_author`); the sheet's empty-state line names it.
+    To read or Unlisted (tagged, 1.22), never Parked; the author read most
+    recently first. The reason line says why: *You've read 3 by Joe
+    Abercrombie · last in 2025*. **Asked at plan time** (proposed in D-220):
+    books with no status row are listed too, as group 3 lists them; and a book
+    On deck stays under *On deck*, never this group, so the sheet's *On deck*
+    keeps your own picks (D-37).
+  - A book shows in one group only, never twice (2.10b); the sheet's
+    empty-state line names authors you've read.
   - **Check:** (proposed; the owner agrees it by merging or edits it first)
-    `npm test`: author X with two books read (book 1 of series S and a
-    standalone) and books 2 and 3 of S To read is listed under *From authors
-    you've read* with book 2, not book 3, and the reason *You've read 2 by X*;
-    author Y with one read, ranked 4th in 2025, and one To read book is listed;
-    author Z with one unranked read is not; author W followed `reading` is
-    under *From authors you're reading* only; a Parked book is never listed and
-    no book is listed twice. In the browser (0.11) at 390px the group's heading
-    and reason line show; axe passes.
+    `npm test`: with X at 3 and today 2026-12-08, unfollowed author A with a
+    read finished 2025-03-01 (book 1 of series S) and books 2 and 3 of S To
+    read is listed under *From authors you've read* with book 2, not book 3,
+    and the reason *You've read 1 by A · last in 2025*; author B, last read
+    2022-06-01, is not listed, and is once X is 5; author W followed `reading`
+    is under *From authors you're reading* only; an Unlisted book of A is
+    tagged; a Parked book is never listed; A's book On deck stays under *On
+    deck*; no book is listed twice. In the browser (0.11) at 390px the group's
+    heading and reason line show, Settings saves X, axe passes.
+
+- ☐ 5.38b **The series you've started follow themselves, once** · S. Owner,
+  2026-12-08, at TASK-219's plan gate (D-220, **amends D-117**'s *past reads
+  are not backfilled* and D-108). A finish in the app follows its series,
+  subseries and universe (2.2h), but almost every read came in through the
+  books cutover's load, so most of what you're partway through follows
+  nothing, and neither the planning sheet nor the dashboard's *Next in* and
+  *Or keep going* (2.2d) offers its next book. The owner chose to follow them
+  all, with *Not following* still the way out. Not a cutover gate. Depends on
+  2.2h, 1.15.
+  - **Once, at a Release:** every series, subseries and universe with a live
+    book read (`book_reads`) and a live book neither read nor DNF (2.2h's test
+    at a finish), and **no follow row**, gets a `reading` follow. A stored
+    `off` stays off and a `tracking` follow stays (*On hold*, D-118). Only
+    follow rows are written: no book, status, read or plan row. **Stop and ask
+    at plan time:** how it runs (proposed a data migration, so Release applies
+    it to production once, D-18, writing nothing a second time).
+  - On the development copy of production, 2026-12-08: 11 series, 2
+    subseries and 3 universes would be followed; 9 series and 3 universes keep
+    the `tracking` or `off` you set.
+  - Afterwards nothing follows from an extract, a load or 4.4's sync (D-117
+    stands): a finish in the app keeps following. 5.37's review stays as built:
+    its *On deck* still places the next book (the follow is already there), and
+    *Skip* never unfollows. The dashboard isn't changed; its *Next in* and *Or
+    keep going* read follows, so they list the series followed here (owner:
+    fine).
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: with series A (book 1 read, book 2 To read, no follow), B
+    (`off`, book 1 read, book 2 To read), C (`tracking`, book 1 read, book 2
+    To read), D (books 1–2 read, nothing left), E (nothing read, books To
+    read), subseries S1 (book 1 read, book 2 To read, no follow) and universe U
+    (one book read, one To read, no follow), the backfill follows A, S1 and U
+    `reading` and writes no other follow row; B stays `off` and C `tracking`;
+    a second run writes nothing; no `book_status`, `read_events` or
+    `reading_plan` row changes; afterwards `plan_suggestions` lists A's book 2
+    under *Next in a series you're reading*.
+
+- ☐ 5.38c **Recommended, or by reason: the planning sheet's two views** · M.
+  Owner, 2026-12-08, at TASK-219's plan gate (D-220, **amends D-104**'s
+  groups as the one view). The owner asked for *a good Recommended list*:
+  what you follow, the series and universes you're in the middle of (5.38b
+  follows them), authors you've read lately (5.38) and the books you've just
+  put On deck, and to keep today's headings too: *I may want either*. Not a
+  cutover gate. Depends on 5.38, 5.38b, 5.33, 5.34.
+  - **A switch at the top of the sheet**, *Recommended · By reason*, a
+    labelled group of two, remembered as a setting (owner): proposed
+    `reading_settings.plan_view`, `recommended` or `by_reason`, default
+    `recommended`. *By reason* is today's headings.
+  - ***Recommended* is one ranked list** of every book in *Next in a series*,
+    *Next on a shelf*, *From authors you're reading*, *From authors you've
+    read* and *On deck*, each once, ordered by when you last touched its
+    source, the most recent first: a series', subseries', universe's, shelf's
+    or author's latest read, an On deck book's date added. Ties keep the
+    headings' order. Its reason line is the most recent source's. Derived on
+    every call, never stored (hard rule 2).
+  - **On deck gets a date added** (owner): proposed `reading_plan.added_at`,
+    when the row entered its period, written by the plan helpers; a loaded row
+    is NULL and sorts last. **Stop and ask at plan time** (two new columns).
+    *By reason*'s *On deck* keeps 5.33's rank.
+  - ***Coming out*, *Recently added*, *Fits the room left* and *A change of
+    genre*** stay headings below in both views; *Left from Q4* (5.35) stays
+    first. The mockup draws both views at phone, tablet and desktop before it
+    is built.
+  - Ranking from reading history and mood is Later (L-14).
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: with series S followed `reading` and last read 2026-10-01,
+    unfollowed author A last read 2026-06-01 (X at 3), and To read book D put
+    On deck on 2026-11-01, *Recommended* lists D, then S's next book, then A's
+    book, each once with its reason, and *Coming out* stays its own heading
+    below; *By reason* lists them under today's headings; a book placed On deck
+    gets `added_at`, and a loaded On deck row has none; the view chosen is kept
+    in `reading_settings` and the sheet opens on it after a reload. In the
+    browser (0.11) at 390 and 1280px: the switch is a labelled group of two
+    that works by keyboard, nothing resolves to `--danger`, axe passes.
 
 - ☑ 5.39 **A reread can go On deck** · S. Owner intake, 2026-12-07: *allow
   rereads On Deck (The Blade Itself, The Lies of Locke Lamora)* (D-218,
@@ -8268,5 +8352,13 @@ becomes a task once its open question is answered. None has a **Check:**, and
   rules (owned and unread, added lately, a genre and a length, a Calibre tag);
   whether a rule shelf is a saved Library filter or a shelf with a rule; and
   whether it can be followed (2.2c).
+- **L-14 Recommendations from your reading history** (2026-12-08, at
+  TASK-219's plan gate; owner: *a future (far future) task to revisit this and
+  use reading history, mood, etc. to recommend the books, like a Netflix
+  suggested list*). 5.38c ranks *Recommended* by when you last touched each
+  source (D-220). To brainstorm: what history says (the authors and genres you
+  rank high, D-101; what you finish fast; your DNFs), whether mood is a tag
+  you set, how a row still says why (D-104 chose explainable rules over
+  AI-written suggestions), and whether Phase 7's proposals plumbing helps.
 
 ---
