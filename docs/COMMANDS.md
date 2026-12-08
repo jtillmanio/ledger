@@ -55,6 +55,11 @@ node scripts/tsc-brief.mjs  # the same typecheck, first 10 errors only (the post
 npm run db:generate         # after editing src/db/schema.ts
 npm run db:push             # apply schema.ts to DATABASE_URL with no migration — pre-cutover only, by hand
 npm run db:views            # re-apply etl/views.sql to DATABASE_URL (node, not psql); rebuild and Release do it for you
+npm run db:refresh          # make DEVELOPMENT (.env) a fresh copy of production: Neon resets the dev branch from
+                            # its parent (data and schema; production only read), then drizzle-kit migrate and
+                            # etl/views.sql for what main has and the last Release didn't. Asks you to type
+                            # REFRESH (`-- --yes` skips it); `-- --dry-run` names the branch and changes nothing.
+                            # Needs NEON_API_KEY, NEON_PROJECT_ID in .env; refuses a branch not a child of production
 npm run extract             # etl/extract.py with every sidecar CSV (see below); clears seed/ first;
                             # add --with-plan to also load the workbook's To-Read tabs (off by default);
                             # --book-review etl/data/book_review.csv proposes book, author and series
@@ -228,6 +233,9 @@ credits. It ends at development: production's last load is Step 14's
   once the env file says `LEDGER_LIVE=true`.
 - **`.env` is development, never production.** Never add `-EnvFile .env.live`
   or `ENV_FILE=.env.live` to anything here.
+- **`db:refresh` replaces everything on development** with a copy of
+  production, so what you did there since is gone. Run `rebuild` after it only
+  to test the ETL: that wipes the copy and reloads from the workbooks.
 - **Commit the sidecars in `etl/data/`**, never `seed/`, `etl/.*-cache.sqlite`
   or `etl/.fandom-cache.json` (`.claude/rules/git.md` § Staging).
 - **A hand row is never overwritten.** A cover date, story title or book detail

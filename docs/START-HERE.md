@@ -1264,7 +1264,10 @@ four databases:
 1. **Development.** Neon console → **Branches** → **Create branch** `dev` (or a
    new database), tick **Pooled connection**, and put the string in `.env` as
    `DATABASE_URL`. Load it with `npm run rebuild -- -Yes`. `.env` keeps
-   `LEDGER_LIVE=false` forever: development is always disposable.
+   `LEDGER_LIVE=false` forever: development is always disposable. Once
+   production holds real data, `npm run db:refresh` makes development a copy of
+   it instead (the branch must be a child of `main`; add `NEON_API_KEY` and
+   `NEON_PROJECT_ID` to `.env` first), migrated and given the views.
 2. **`.env.live`.** Beside `.env`, a file with production's string:
 
    ```

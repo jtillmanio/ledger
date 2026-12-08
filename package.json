@@ -14,6 +14,7 @@
     "db:migrate": "drizzle-kit migrate",
     "db:push": "drizzle-kit push",
     "db:views": "node scripts/sql.mjs live etl/views.sql",
+    "db:refresh": "node scripts/db-refresh.mjs",
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run",
     "test:db:reset": "node scripts/test-db.mjs",

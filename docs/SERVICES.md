@@ -61,8 +61,8 @@ to be changed in both.
 | `LEDGER_LIVE` | `true` makes `load` and `rebuild` refuse | `false` | `false` until cutover, then `true` | Variable, same rule | — | You set it (Step 14) |
 | `LEDGER_COMICS_LIVE` | `true` makes `load:comics` refuse (1.29); `LEDGER_LIVE` doesn't | `false` | `false` until the comics cutover, then `true` | — (Release doesn't read it) | — | You set it (Step 14b) |
 | `LEDGER_LIVE_DB_HOST` | Production's host, so a preview refuses to build against it (not secret) | — | — | — | Preview only | The host part of production's `DATABASE_URL` |
-| `NEON_API_KEY` | Release's snapshots; deleting PR branches | — | — | Secret | — | Neon → Account settings → API keys (`ledger-release`) |
-| `NEON_PROJECT_ID` | Which Neon project (not secret) | — | — | Variable | — | Neon → project → Settings → General |
+| `NEON_API_KEY` | Release's snapshots; deleting PR branches; `npm run db:refresh` (development from production) | ✓ (optional, for `db:refresh`) | — | Secret | — | Neon → Account settings → API keys (`ledger-release`) |
+| `NEON_PROJECT_ID` | Which Neon project (not secret) | ✓ (optional, for `db:refresh`) | — | Variable | — | Neon → project → Settings → General |
 | `VERCEL_TOKEN` | Release promotes a build | — | — | Secret | — | Vercel → Account Settings → Tokens (`ledger-release`, team-scoped) |
 | `VERCEL_SCOPE` | The Vercel team name (not secret) | — | — | Variable: `justin-tillman` | — | Your `vercel.com/<team>/ledger` URL |
 | `VERCEL_AUTOMATION_BYPASS_SECRET` | Gets automation past Vercel's login wall | ✓ (for `scripts/perf`, `scripts/release.mjs` run locally, and `npm run calibre:sync` against production) | — | Secret | — | Vercel → project → Deployment Protection → Protection Bypass for Automation |
@@ -99,7 +99,8 @@ to be changed in both.
   (`TEST_DATABASE_URL`), one `preview/<git branch>` per open PR, and Release's
   snapshots. The free plan allows 10.
 - **Keys:** each branch's connection string, and `NEON_API_KEY` (account-wide)
-  for Release and `neon-preview-cleanup.yml`.
+  for Release and `neon-preview-cleanup.yml`, and in `.env` for
+  `npm run db:refresh`, which resets the development branch from production.
 - **The Vercel integration** (Neon → Integrations → Vercel) creates each PR's
   branch and gives the preview its `DATABASE_URL`. Nothing to copy by hand.
 - **If a password is reset:** Neon → Roles → reset. Then update every store
