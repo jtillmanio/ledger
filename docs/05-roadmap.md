@@ -6281,7 +6281,7 @@ it is converted.
     through the ETL add nothing. In the browser (0.11) at 390 and 1280px: the
     chip is reachable by keyboard, nothing resolves to `--danger`, axe passes.
 
-- ☐ 5.37 **The series you were partway through: one review, to On deck** · M.
+- ☑ 5.37 **The series you were partway through: one review, to On deck** · M.
   Owner intake, 2026-12-07 (D-218), with 5.36. Almost every read so far came
   in through the books cutover's load, and 2.2h follows only a finish in the
   app, so most series you're partway through follow nothing, and neither 5.36
