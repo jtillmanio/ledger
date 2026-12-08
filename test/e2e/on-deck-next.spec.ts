@@ -10,7 +10,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { E2E_USER } from "../../scripts/lib/e2e.mjs";
 import { testSql, type TestSql } from "../db";
 import {
-  FLOOR_MOTION, computedStyle, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, screenshot,
+  FEEL_MOTION, computedStyle, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, screenshot,
   toastSettled, tokenColour,
 } from "./helpers";
 
@@ -20,6 +20,8 @@ const AXE = [
   "target-size", "label", "aria-dialog-name", "aria-required-children", "aria-required-parent",
 ];
 const BEHAVIOUR = { tag: "@at-w390-light" };
+// The roadmap Check: reachable by keyboard at 390 and 1280px.
+const KEYBOARD = { tag: ["@at-w390-light", "@at-w1280-light"] };
 
 const WORD = "quilldeck";
 const AUTHOR = { id: "e2e-od-author", name: "E2E Quilldeck Author" };
@@ -102,7 +104,7 @@ async function finishInLibrary(page: Page, title = TWO.title) {
   await expect(toast(page).locator(".toast-label")).toHaveText(`${title}: read`);
 }
 
-test("a finish from the Library puts book 3 On deck third and the toast's chip names it; Enter after F6 takes it off, its Undo puts it back last (AC-2)", BEHAVIOUR, async ({ page }) => {
+test("a finish from the Library puts book 3 On deck third and the toast's chip names it; Enter after F6 takes it off, its Undo puts it back last (AC-2)", KEYBOARD, async ({ page }) => {
   await openLibrary(page);
   await finishInLibrary(page);
   await expect.poll(deckIds).toEqual([...DECK.map((b) => b.id), THREE.id]);
@@ -192,7 +194,7 @@ test("In flight's Finished carries the chip too (AC-4)", BEHAVIOUR, async ({ pag
   await expect.poll(deckIds).toEqual(DECK.map((b) => b.id));
 });
 
-test("the chip and its toast meet the floor: a named button 44px tall, contrast, axe, nothing on --danger, no slide under reduced motion (AC-6)", FLOOR_MOTION, async ({ page }, info) => {
+test("the chip and its toast meet the floor: a named button 44px tall, contrast, axe, nothing on --danger, no slide under reduced motion (AC-6)", FEEL_MOTION, async ({ page }, info) => {
   await openLibrary(page);
   await finishInLibrary(page);
   const chip = deckChip(page);
