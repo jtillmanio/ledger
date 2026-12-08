@@ -6047,6 +6047,13 @@ it is converted.
   (`booksUpNext`) list `to_read` books only, so a reread planned for the
   quarter you're in is missing from both. Not a cutover gate. Depends on
   5.26.
+  - *From TASK-220 (5.39, PR #431):* 5.39 lists a reread On deck through
+    `listed_level` (`to_read_level`'s rows plus a Read book's reread On deck);
+    the quarter rows here could read it the same way. A Read book set to DNF,
+    To read or Unlisted keeps its reread row: hidden but holding an ordinal (a
+    reorder of the shown rows can then refuse), and under To read it shows as
+    a plain To read book. Taking the reread row out on any move off Read
+    belongs with showing rereads here.
   - **Check:** (proposed; the owner agrees it by merging or edits it first)
     `npm test`: a Read book with a reread planned in the quarter you're in
     is listed by `quarterShelf` and `booksUpNext` at its place in the

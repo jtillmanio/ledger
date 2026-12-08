@@ -550,6 +550,22 @@ LEFT JOIN LATERAL (
 ) pp ON true
 WHERE s.status = 'to_read';
 
+-- Where each book a level lists sits (task 5.39, D-218 amending D-206): every
+-- to_read_level row, reread false, and each Read book's planned reread On deck,
+-- reread true, in On deck's rank beside the To read books. A reread is a Read
+-- book's row, so to_read_level, which reads only to_read, never has it; the
+-- readers that list On deck (the dashboard's, the Library's plan order, the
+-- planning sheet's On deck group) read this instead. A reread planned in a
+-- year or a quarter is not here: Up next's quarters don't list it yet (5.32).
+CREATE OR REPLACE VIEW listed_level AS
+SELECT l.user_id, l.book_id, l.level, l.period, l.year, l.quarter, l.ordinal, false AS reread
+FROM to_read_level l
+UNION ALL
+SELECT pp.user_id, pp.book_id, pp.level, pp.period, pp.year, pp.quarter, pp.ordinal, true
+FROM plan_period pp
+JOIN book_status s ON s.user_id = pp.user_id AND s.book_id = pp.book_id AND s.status = 'read'
+WHERE pp.level = 'on_deck' AND pp.reread;
+
 -- Where you are in each book in progress (task 1.9b, TASK-167): its position, a
 -- whole percent stored on book_status, and the words left, derived here and never
 -- stored: the word count's share still to read, rounded. NULL with no position or
@@ -967,7 +983,10 @@ WHERE q.rank = 1 AND (q.status IS NULL OR q.status IN ('to_read', 'unlisted'));
 --   from_author     every unread book of an author followed Reading, in
 --                   follow_queue's order (earliest published first), so
 --                   follow_next's book leads.
---   on_deck         to_read books On deck (D-37), in its rank (task 5.33, D-210).
+--   on_deck         to_read books On deck (D-37), in its rank (task 5.33, D-210),
+--                   and a Read book's reread On deck in its place there (task
+--                   5.39, D-218; listed_level), its status 'read' and its
+--                   period 'on_deck', so the sheet moves the reread row.
 --   coming_out      to_read books whose releases date falls in the target, by date.
 --   recently_added  to_read books added in the app in the last 90 days, p_today
 --                   and the 89 before it, Eastern (books.added_at; a loaded
@@ -985,7 +1004,9 @@ WHERE q.rank = 1 AND (q.status IS NULL OR q.status IN ('to_read', 'unlisted'));
 -- reading, listening or DNF book never appears, nor any later status (5.15's
 -- parking). A book already planned in the target is left out (for a year, a
 -- book planned anywhere in it); one planned elsewhere carries its period
--- (to_read_level's), for the sheet's *Move here*.
+-- (to_read_level's, or a reread On deck's: 'on_deck'), for the sheet's *Move
+-- here*. For a year, a Read book's done rows (reads finished where they were
+-- planned) don't count as planned in it, as in planSearch (task 5.26).
 -- Series order (task 2.10c, F-65): every group but on_deck leaves out a book
 -- whose series (by series_position) or subseries (by subseries_position) has
 -- an earlier live book still unread: no status, to_read, unlisted or parked.
@@ -1020,7 +1041,9 @@ WITH span AS (
   WHERE b.deleted_at IS NULL
     AND NOT EXISTS (SELECT 1 FROM plan_period pp
                     WHERE pp.user_id = p_user AND pp.book_id = b.id
-                      AND (pp.period = p_target OR s.quarter IS NULL AND pp.year = s.year))
+                      AND (pp.period = p_target
+                           OR s.quarter IS NULL AND pp.year = s.year
+                              AND (st.status IS DISTINCT FROM 'read' OR pp.reread)))
 ), held AS (
   -- Books waiting on an earlier unread book of their series or subseries (2.10c).
   -- Two EXISTS, not one with an OR inside: the series probe then uses
@@ -1066,8 +1089,8 @@ WITH span AS (
   WHERE f.user_id = p_user AND f.kind = 'author' AND (f.status IS NULL OR f.status IN ('to_read', 'unlisted'))
   UNION ALL
   SELECT 4, b.id, 'On deck', 0, row_number() OVER (ORDER BY l.ordinal, b.id)
-  FROM book b JOIN to_read_level l ON l.user_id = p_user AND l.book_id = b.id
-  WHERE b.status = 'to_read' AND l.level = 'on_deck'
+  FROM book b JOIN listed_level l ON l.user_id = p_user AND l.book_id = b.id
+  WHERE l.level = 'on_deck' AND b.status = CASE WHEN l.reread THEN 'read' ELSE 'to_read' END
   UNION ALL
   -- release_date is ISO text (5.7); it is compared and printed as text, never
   -- cast, so a malformed or impossible date (2027-02-30) can't fail the call.
@@ -1117,7 +1140,7 @@ SELECT p.book_id,
        b.status, COALESCE(b.status = 'unlisted', false), l.period, b.words, b.word_source
 FROM picked p
 JOIN book b ON b.id = p.book_id
-LEFT JOIN to_read_level l ON l.user_id = p_user AND l.book_id = p.book_id
+LEFT JOIN listed_level l ON l.user_id = p_user AND l.book_id = p.book_id
 ORDER BY p.grp, p.ord
 $$;
 

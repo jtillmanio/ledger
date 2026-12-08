@@ -86,9 +86,10 @@ describe("planSearch: what the sheet's search lists", () => {
     await book("other", "Elsewhere", "to_read");
     const hits = await q.planSearch(USER, Q2, "qx");
     expect(ids(hits)).toEqual(["rd", "tr"]);
-    expect(hits[0]).toMatchObject({ status: "read", level: null, period: null, unlisted: false });
+    // A Read book's hit says placing it plans a reread (task 5.39's `reread`, shared with the suggestions' rows).
+    expect(hits[0]).toMatchObject({ status: "read", level: null, period: null, unlisted: false, reread: true });
     expect(hits[1]).toMatchObject({ title: "Qx To Read", author: "Author", status: "to_read", level: "someday",
-      period: null, unlisted: false, words: 90_000, estimated: false, calibre: false });
+      period: null, unlisted: false, reread: false, words: 90_000, estimated: false, calibre: false });
   });
 
   it("matches the author's name as well as the title", async () => {

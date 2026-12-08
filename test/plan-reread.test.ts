@@ -280,12 +280,13 @@ describe("what a planned reread refuses", () => {
       .rejects.toThrow(/reading_plan_one_reread/);
   });
 
-  it("never On deck, where only To read books are listed: from Someday or from a quarter", async () => {
-    expect((await planPost({ bookId: "r", from: "someday", to: "on_deck" })).status).toBe(404);
-    await planReread();
-    expect((await planPost({ bookId: "r", from: "2027-Q2", to: "on_deck" })).status).toBe(404);
+  it("On deck too (task 5.39, D-218, amending D-206): from Someday and from a quarter, a reread still", async () => {
+    expect(await planReread("on_deck")).toMatchObject({ to: "on_deck", reread: true });
+    expect(await rows()).toEqual(["r:2027-Q1:1", "t:2027-Q2:1", "u:2027-Q2:2", "r:on_deck:1:reread"]);
+    expect((await planPost({ bookId: "r", from: "on_deck", to: "2027-Q2" })).status).toBe(200);
     expect(await rows()).toContain("r:2027-Q2:3:reread");
-    expect(await rows()).not.toContain("r:on_deck:-:reread");
+    expect((await planPost({ bookId: "r", from: "2027-Q2", to: "on_deck" })).status).toBe(200);
+    expect(await rows()).toEqual(["r:2027-Q1:1", "t:2027-Q2:1", "u:2027-Q2:2", "r:on_deck:1:reread"]);
   });
 
   it("moving the overage On deck leaves a planned reread where it is; into the next year it goes as a reread", async () => {
