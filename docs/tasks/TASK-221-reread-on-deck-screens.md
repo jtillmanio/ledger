@@ -101,6 +101,7 @@ Approved 2026-12-08 by the owner, with Claude's recommendations on the three ope
 - `src/app/globals.css`: badge spacing, only if needed
 - `test/e2e/plan-reread.spec.ts`: AC-1's browser half, AC-2 to AC-4, AC-6
 - Not touched: `src/components/PlanSheet.tsx` (already tags it), `test/e2e/plan-picker.spec.ts` (it already plans a To read book On deck; it must still pass)
+- **As built:** `src/app/books/status/page.tsx` needed no edit: its rows are spread (`{ ...b, ordinal }`) into `PlanQuarter` and passed whole to `StatusBookRow`/`control()`, so `booksUpNext`'s new `reread`, `status` and `finished_on` columns reach them. `design/mockups.html` also gains a new 834px *Up next* frame (the screen had none for On deck), so AC-5's three widths are all drawn.
 
 **Test strategy** (all in `test/e2e/plan-reread.spec.ts`; the TEST database's On deck is empty at the spec's start, workers 1, so seed two To read books On deck and R lands third, inside the dashboard's `DECK_ROWS` of 3)
 

@@ -155,6 +155,8 @@ export default async function Books({ searchParams }: { searchParams: Promise<Se
                 {/* The book's sheet over the list (task 3.5): a plain anchor, as lean as a row can carry,
                     that SheetLinks opens as the sheet. Back closes it with the list where it was. */}
                 <span className="row-title"><a href={bookHref(b.id)}>{b.title}</a></span>
+                {/* A Read book's reread On deck (task 5.39, D-218): grey, beside the title, never inside its link. */}
+                {b.reread && <span className="bdg dn plan-reread">Reread</span>}
                 <span className="row-meta mono">
                   {b.read_year ?? b.plan_year ?? ""}
                   {/* An estimate (pages × words per page) keeps its ~, as the sort by length ranks it by it. */}

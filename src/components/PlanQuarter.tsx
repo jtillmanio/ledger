@@ -6,7 +6,7 @@ import { ArtCover } from "@/components/Cover";
 import { Headphones } from "@/components/nav/Icons";
 import ReorderList from "@/components/ReorderList";
 import { StatusBookContent } from "@/components/StatusBookRow";
-import { bookSub, quarterName, subParts, wordsK } from "@/lib/format";
+import { bookSub, quarterName, subParts, wordsK, type Precision } from "@/lib/format";
 
 /** On deck's `reading_plan.period`: ranked like a quarter since task 5.33 (D-210). */
 const ON_DECK = "on_deck";
@@ -19,6 +19,9 @@ export type QuarterBook = {
   word_count: number | null; listened?: boolean; cover_url: string | null;
   /** The ids of its author, series and universe: the place line's names link to their pages (task 5.9b). */
   author_id?: string | null; series_id?: string | null; universe_id?: string | null;
+  /** On deck's reread of a Read book (task 5.39, D-218): the row says *Reread* and its control starts from Read. */
+  reread?: boolean;
+  status?: string; finished_on?: string | null; finished_on_precision?: Precision;
 };
 
 /** One call to `/api/plan`: move a book to a place in its own quarter. Rejects when it didn't save. */
@@ -65,7 +68,9 @@ export default function PlanQuarter({ period, rows, section }: {
       renderBody={(b) => deck ? (
         // On deck's row as the tab draws it elsewhere (6.37's cover, 3.5's link), with its status control.
         <StatusBookContent book={b}
-          control={<BookStatus bookId={b.id} title={b.title} menu={false} glyph={false} listened={b.listened} />} />
+          control={<BookStatus bookId={b.id} title={b.title} menu={false} glyph={false} listened={b.listened}
+            {...(b.status && b.status !== "to_read" && { status: b.status })}
+            {...(b.finished_on && { finishedOn: b.finished_on, precision: b.finished_on_precision })} />} />
       ) : (
         <>
           <ArtCover url={b.cover_url} w={36} />

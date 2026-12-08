@@ -152,11 +152,9 @@ export function PlanPickerBody({ book, verb, onConfirm, onCancel }: {
             {years && years !== "failed" && <span className="pp-sum mono">{total(years[year - first]?.year.plannedWords)}</span>}
           </button>
         ))}
-        {/* On deck lists To read books only: a reread goes in a year or a quarter (task 5.26). */}
-        {!book.reread && (
-          <button type="button" className="chip pp-chip" aria-pressed={top === "on_deck"}
-            onClick={() => { setTop("on_deck"); setSub(null); }}>On deck</button>
-        )}
+        {/* A Read book's reread can go On deck too (task 5.39, D-218): it stays Read, in the rank On deck gives it. */}
+        <button type="button" className="chip pp-chip" aria-pressed={top === "on_deck"}
+          onClick={() => { setTop("on_deck"); setSub(null); }}>On deck</button>
         <button type="button" className="chip pp-chip" aria-pressed={top === "someday"}
           onClick={() => { setTop("someday"); setSub(null); }}>Someday</button>
       </div>
