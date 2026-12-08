@@ -6237,7 +6237,7 @@ it is converted.
     1280px: R's row shows two buttons, each with an Undo; nothing resolves to
     `--danger`; axe passes.
 
-- ☐ 5.36 **Finishing a book puts the next one On deck** · M. Owner intake,
+- ☑ 5.36 **Finishing a book puts the next one On deck** · M. Owner intake,
   2026-12-07: *make it suggest books that I will probably plan … next books in
   a series … maybe use On Deck, and automatically add books where I've read
   book one of a series to On deck (or ask to do that)*. Asked, the owner chose

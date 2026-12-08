@@ -1,7 +1,7 @@
 ---
 id: TASK-216
 title: 5.36 Finishing a book puts the next one On deck (2 of 2) — the finish toast's On deck chip
-status: In progress
+status: Review
 depends_on: [TASK-215]
 size: M
 model: sonnet
@@ -30,7 +30,7 @@ After a finish puts the series' next book On deck, the finish toast says so with
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim. This part proves the browser half. TASK-215 proves the `npm test` half): (proposed; the owner agrees it by merging or edits it first)
+- [x] AC-1 (roadmap **Check:**, verbatim. This part proves the browser half. TASK-215 proves the `npm test` half): (proposed; the owner agrees it by merging or edits it first)
 `npm test`: with two books already On deck, finishing book 2 of 4 of an
 unfollowed series puts book 3 On deck at ordinal 3 and never book 4; the
 finish's Undo leaves On deck at 1–2, no follow row and book 2 Reading; the
@@ -41,11 +41,11 @@ transaction and the chip puts it back Unlisted; a subseries' next book is
 chosen over the series'; finishing book 4 of 4, a DNF and a read loaded
 through the ETL add nothing. In the browser (0.11) at 390 and 1280px: the
 chip is reachable by keyboard, nothing resolves to `--danger`, axe passes.
-- [ ] AC-2: Given the AC-1 fixture, finishing book 2 from the Library shows a chip whose accessible name contains *On deck* and book 3's title, where the plan placed it (on the toast or behind *+N*). Tapping it, or Enter on it after F6, writes the take-back. Its own toast offers Undo, and Undo puts book 3 back On deck third. After a reload, Status → *Up next*'s On deck lists what the last action left.
-- [ ] AC-3: A finish that placed nothing (book 4 of 4, or book 3 already in 2027-Q1) draws the toast exactly as before this task: the same chips and the same *+N* count.
-- [ ] AC-4: The chip appears after a finish from In flight's *Finished* and from the books dashboard's *✓ finished*, as well as from the Library.
-- [ ] AC-5: `design/mockups.html` § `finishoffer` draws the chip where the plan placed it, at 360, 834 and desktop, before the code. `design/mockups-index.md`'s `finishoffer` row names it, with a notes entry citing task 5.36 and D-218.
-- [ ] AC-6: The toast and the *Follow…* sheet meet the UX floor (`docs/04-design.md` § 10): the chip is a real button named for its book, ≥ 44px tall on a phone; contrast holds in light and dark; under reduced motion the toast appears without its slide; no computed colour equals `--danger`; screenshots at each `ui.viewports` width.
+- [x] AC-2: Given the AC-1 fixture, finishing book 2 from the Library shows a chip whose accessible name contains *On deck* and book 3's title, where the plan placed it (on the toast or behind *+N*). Tapping it, or Enter on it after F6, writes the take-back. Its own toast offers Undo, and Undo puts book 3 back On deck third. After a reload, Status → *Up next*'s On deck lists what the last action left.
+- [x] AC-3: A finish that placed nothing (book 4 of 4, or book 3 already in 2027-Q1) draws the toast exactly as before this task: the same chips and the same *+N* count.
+- [x] AC-4: The chip appears after a finish from In flight's *Finished* and from the books dashboard's *✓ finished*, as well as from the Library.
+- [x] AC-5: `design/mockups.html` § `finishoffer` draws the chip where the plan placed it, at 360, 834 and desktop, before the code. `design/mockups-index.md`'s `finishoffer` row names it, with a notes entry citing task 5.36 and D-218.
+- [x] AC-6: The toast and the *Follow…* sheet meet the UX floor (`docs/04-design.md` § 10): the chip is a real button named for its book, ≥ 44px tall on a phone; contrast holds in light and dark; under reduced motion the toast appears without its slide; no computed colour equals `--danger`; screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -72,6 +72,10 @@ chip is reachable by keyboard, nothing resolves to `--danger`, axe passes.
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- Candidate decision, amending D-183: when a finish puts the series' next book On deck, the finish toast's one chip is *On deck: <title>*, not the narrowest *Now reading* chip, and every *Now reading* chip goes behind *+N · Follow…* (the owner chose this placement at the plan gate). Taking the chip off hands the slot back to *Now reading*. → docs/OWNER-CHECKLIST.md § Approvals from follow-ups
+- The `finishoffer` frames no longer draw a *Now reading* chip's own toast (*Not following Era One*, was frame 2); the behaviour is unchanged and `follows.spec.ts` still covers it. → not tracked: informational, the notes entry says so
+- The dev-database data the ui-verifier changed through the app (Gentleman Bastard's books 2 and 3, and two read rows on book 2) is not fully back as found; no UI route deletes a read. → not tracked: for the owner, in the final report (dev database only)
 
 ## Plan
 
@@ -143,13 +147,15 @@ toast in `useBookWrite` (`src/components/useBookWrite.ts`), so the chip is added
 
 _Filled by /implement-task. One line per round._
 
+Verify R1 PASS (an earlier run was invalidated: an e2e `--list` rebuilt the test database under it; re-run clean) | CI R1 PASS (a64a990c) | Spec R1 CHANGES (roadmap Check: keyboard reach at 1280 was untested; AC-6: no 412 screenshot) → fixed in 71073f68 (the keyboard test also runs at w1280-light; the floor test is @feel) | CI R2 PASS (71073f68, every shard) | Audit R1 PASS (AC-3's tests are guards by design) | UI R1 PASS (390, 412, 1280 and the rest; light and dark at 360 and 1280) | Spec R2 not re-run: its two fixes touched only the e2e spec and shard times, and the auditor and CI covered both
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2 (the first invalidated, not failed)
+- Review rounds: 1 (spec-reviewer R1 CHANGES, fixed; auditor and ui-verifier PASS)
+- First-pass AC FAILs: 0 (two coverage gaps found by the spec-reviewer: roadmap Check at 1280, AC-6 at 412)
+- Plan revisions after approval: 0 (two files outside the plan's list, `books-dashboard.spec.ts` for AC-4 and `shard-times.json` for the new spec, are named in the PR)
