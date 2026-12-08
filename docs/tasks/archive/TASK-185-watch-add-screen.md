@@ -1,7 +1,7 @@
----
+﻿---
 id: TASK-185
 title: 8.2 Search and add (2 of 2) — /watch/add: search across films and shows, Watched through, Save to inbox
-status: Review
+status: Done
 depends_on: [TASK-184]
 size: M
 model: sonnet
