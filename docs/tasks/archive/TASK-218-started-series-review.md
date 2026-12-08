@@ -1,7 +1,7 @@
 ---
 id: TASK-218
 title: 5.37 The series you were partway through (2 of 2) — the review, its Inbox row and the frames
-status: Review
+status: Done
 depends_on: [TASK-217]
 size: M
 model: sonnet
