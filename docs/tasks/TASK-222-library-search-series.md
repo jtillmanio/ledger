@@ -1,14 +1,14 @@
 ---
 id: TASK-222
 title: 5.40 The Library search finds a series and a universe
-status: Ready
+status: In progress
 depends_on: []
 size: S
 model: sonnet
 autonomy: unattended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: d1c09c0d
 ---
 
 # TASK-222 — 5.40 The Library search finds a series and a universe
@@ -62,9 +62,39 @@ keeps only its read ones, axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- `listBooks`' `q` doesn't escape LIKE wildcards (a typed `%` or `_` matches anything), where `planSearch` does; left as is, since the Check keeps a title and an author matching "as before" (approved at plan) → not tracked: owner's call at the plan gate (2026-12-08)
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved by the owner 2026-12-08 (attended, Opus session); implementation runs in a Sonnet session (`model: sonnet`).
+
+**Steps**
+
+1. Write `test/library-search.test.ts` (vitest, the setup of `test/library-sort.test.ts`: `truncateAll`, `requireTestUrl`, `listBooks` imported after `DATABASE_URL` points at the test database) and confirm it fails today for the expected reason: a series, subseries or universe name finds nothing.
+2. `src/db/queries.ts`, `listBooks`: add `LEFT JOIN book_subseries ss ON ss.id = b.subseries_id`, and widen the `q` clause to `b.title ILIKE … OR a.name ILIKE … OR s.name ILIKE … OR ss.name ILIKE … OR u.name ILIKE …` (the pattern `planSearch` uses on `bs.name` and `u.name`). Every join is one row per book, so a book matching on two of them is listed once. The order stays `libraryOrder`'s: the default Series sort (`s.name`, `b.series_position`, D-110) gives position order with no new rule. The status, Unlisted and Parked clauses are unchanged (5.24: a search lists every status, a chip narrows it).
+3. `test/e2e/book-list-search.spec.ts`: fixture an E2E series under a name the rest of the suite doesn't use (e.g. `E2E Kestrelspire Saga`), with three books at positions 1–3 whose titles don't contain it, one Read and two To read; clean the series row in `clean()` after the books. New tests tagged `@at-w390-light` (the file's `ONCE`), each setting its viewport, at 390 and 1280px: typing the series' name lists its three books in position order; tapping *Read* keeps only the Read one; `expectNoAxeViolations`, `contrastFailures` empty, and nothing in `main` resolves to `--danger` (the check in `test/e2e/author-universe.spec.ts`'s `floor`, with `tokenColour`).
+
+**Files**
+
+- `src/db/queries.ts`: `listBooks`' subseries join and `q` clause
+- `test/library-search.test.ts` (new): AC-1's `npm test` half, AC-2 to AC-4
+- `test/e2e/book-list-search.spec.ts`: AC-1's browser half, AC-5
+
+No schema change; no screen redrawn (`design/mockups.html` untouched: the list looks the same, it only matches more).
+
+**Test strategy**
+
+- AC-1 (`npm test`), in `test/library-search.test.ts`: *Stormlight* lists every live book of the series, a Read one included, in position order; *Cosmere* lists books of two series in that universe; a subseries' name lists its books; a title and an author still match; a soft-deleted book is not listed.
+- AC-1 (browser) and AC-5: the new `book-list-search.spec.ts` tests at 390 and 1280px (`node scripts/test-files.mjs test/e2e/book-list-search.spec.ts`, w390-light and w360-light).
+- AC-2: positions 1–3 (2 Read, 1 and 3 To read) and a soft-deleted 4; `q: 'STORMLIGHT'` and `'stormlight'` each return exactly `[1, 2, 3]`.
+- AC-3: the series' name with `status: 'read'` returns `[2]`; with `sort: 'title'` the three in title order.
+- AC-4: one book matching by title and another by series are both listed; a book whose title and series both match is listed once.
+- Still green: `test/library-page.test.tsx`, `test/library-sort.test.ts`, `test/soft-delete.test.ts`, `test/unlisted.test.ts`, `test/parked.test.ts`.
+
+**Risks**
+
+- A short query now matches more (any series or universe name containing it): the intended behaviour. The 500-row cap is unchanged.
+- Grep `test/` for `listBooks` callers that pin an exact result for a `q` which would now also hit a series or universe name.
 
 ## Review log
 
