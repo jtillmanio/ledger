@@ -1,7 +1,7 @@
 ---
 id: TASK-221
 title: 5.39 A reread can go On deck (2 of 2) — the picker's chip, the Reread tag, the frames
-status: Review
+status: Done
 depends_on: [TASK-220]
 size: M
 model: sonnet
