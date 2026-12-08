@@ -492,6 +492,14 @@ tick them.
       and asks nothing (`docs/SERVICES.md` § TMDB) (from TASK-183, 8.1, PR #425).
       *after the switch:* Watch (Phase 8) needs it, nothing the books cutover's
       final load carries does → 8.2.
+- [ ] **Bring the development database up to date** when you next want
+      `npm run dev` to work: `/books` and the Library fail there with
+      `relation "quarter_planned" does not exist` and `relation "listed_level"
+      does not exist` (migration 0042 and TASK-220's view are not applied), so
+      ui-verifier could not walk TASK-221. `npm run db:migrate`, then
+      `npm run db:views`; each asks first (CLAUDE.md) (from TASK-221, 5.39, PR #433).
+      *after the switch:* the development database is disposable and nothing
+      the final load carries depends on it → 1.26b.
 
 ## Approvals from follow-ups
 

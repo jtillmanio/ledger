@@ -31,6 +31,8 @@ export type StatusRowBook = {
   word_count: number | null;
   status?: string; listened?: boolean;
   cover_url?: string | null;
+  /** A Read book's reread On deck (task 5.39, D-218): a grey *Reread* tag follows the title. */
+  reread?: boolean;
 };
 
 type RowText = {
@@ -72,6 +74,8 @@ export function StatusBookContent({ book, meta, dates = null, reason = null, con
             ? <Link href={bookHref(book.id)} scroll={false} prefetch={false} className="book-link">{book.title}</Link>
             : book.title}
           {glyph && <> <Headphones label={glyph} /></>}
+          {/* Grey, a fact about the row, never a state colour (task 5.39). */}
+          {book.reread && <> <span className="bdg dn plan-reread">Reread</span></>}
         </span>
         {shown && <span className="row-meta mono">{shown}</span>}
       </span>

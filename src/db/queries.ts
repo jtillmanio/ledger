@@ -836,6 +836,8 @@ export type PlannedBook = StatusBook & {
   cover_url: string | null;
   /** A Read book's planned reread On deck (task 5.39, D-218), which the row tags; false for every other row. */
   reread: boolean;
+  /** Its status and finish, for the row's control (task 5.39): `to_read` for every row but a reread, which is `read`. */
+  status: "to_read" | "read"; finished_on: string | null; finished_on_precision: Precision;
 };
 
 /**
@@ -855,7 +857,8 @@ export async function booksUpNext(userId: string) {
       SELECT b.id, b.title, a.name AS author, s.name AS series, b.series_position, u.name AS universe, b.word_count,
              pp.period, pp.level, pp.year, pp.quarter, pp.ordinal, EXISTS (SELECT 1 FROM read_events e WHERE e.user_id = ${userId} AND e.book_id = b.id AND e.format = 'audio') AS listened,
              ${sql.unsafe(TOP_GENRES)} AS genres, b.cover_url,
-             a.id AS author_id, s.id AS series_id, u.id AS universe_id, (st.status = 'read') AS reread
+             a.id AS author_id, s.id AS series_id, u.id AS universe_id, (st.status = 'read') AS reread,
+             st.status, st.finished_on::text AS finished_on, st.finished_on_precision
       FROM plan_period pp
       JOIN book_status st ON st.book_id = pp.book_id AND st.user_id = pp.user_id
        AND (st.status = 'to_read' OR st.status = 'read' AND pp.reread AND pp.level = 'on_deck')
