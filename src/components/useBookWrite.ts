@@ -7,7 +7,8 @@ import { useFollowOffer } from "@/components/FollowOffer";
 import { useRankSorter } from "@/components/RankSorter";
 import { useUndo, type OfferChip, type RankChip, type UndoEntry } from "@/components/Undo";
 import type { FinishOffer } from "@/db/queries";
-import { offerChips } from "@/lib/follow-offer";
+import type { Decked, OnDeck } from "@/db/writes";
+import { deckChip, offerChips } from "@/lib/follow-offer";
 import type { Precision } from "@/lib/format";
 
 /** `unlisted` (task 1.21, D-86) is shown and undone to, never chosen: no button sets it. `parked`
@@ -24,6 +25,8 @@ export const NAMES: Record<BookStatusName, string> = {
 /** What the server answered to a save. */
 export type BookWritten = {
   change: unknown; finish: StoredDate | null; start: StoredDate; format: string | null; offer: FinishOffer | null;
+  /** The series' next book the finish put On deck, for the toast's chip; null when it placed nothing (task 5.36). */
+  onDeck?: OnDeck | null;
   /** The book's note, which a status write leaves as it was: the closing card opens on it (task 5.5). */
   note: string | null;
 };
@@ -94,7 +97,12 @@ export function useBookWrite() {
     const written = (await res.json()) as BookWritten;
     onSaved?.(written);
     if (refresh) router.refresh();
-    const chips = offerChips(written.offer);
+    // *On deck: <title>* first, when the finish placed the series' next book: it takes the toast's one chip slot (task 5.36, D-218).
+    const decked = (written.change as { decked?: Decked | null } | null)?.decked ?? null;
+    const chips = [
+      ...(written.onDeck && decked ? [deckChip(written.onDeck, decked, () => router.refresh())] : []),
+      ...offerChips(written.offer),
+    ];
     // The toast shows one of them and *+N · Follow…*, which opens the sheet with the rest (task 6.24, MR-D17).
     const follows: OfferChip[] = chips.length > 0 && followOffer ? [...chips, followOffer.chip(bookId, name)] : chips;
     // A finish that appended a dated read offers to rank it in its year (task 3.4b, D-101); a read with no date has none.

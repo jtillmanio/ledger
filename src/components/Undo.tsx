@@ -44,8 +44,8 @@ export type FollowChip = {
   label: string;
   /** Grey after the label: `series`, `subseries`, `shelf`. */
   kind?: string;
-  /** `now`: *Now reading*, what the finish followed. Unset: *Keep going?*. */
-  row?: "now";
+  /** `now`: *Now reading*, what the finish followed. `deck`: *On deck*, the book the finish put On deck (task 5.36). Unset: *Keep going?*. */
+  row?: "now" | "deck";
   /** The grouping it writes: which *Now reading* chip is narrowest, and the sheet's row it changes. */
   of?: { kind: string; id: string };
   /**
@@ -70,8 +70,8 @@ export type SheetChip = { row: "follow"; open: (opener: HTMLElement, offer: Offe
 
 export type OfferChip = FollowChip | RankChip | SheetChip;
 
-/** A chip that writes a follow: *Now reading* or *Keep going?*. */
-export const isFollowChip = (c: OfferChip): c is FollowChip => c.row === undefined || c.row === "now";
+/** A chip that writes: *Now reading*, *Keep going?* or *On deck* (a take-back, not a follow, but the toast's share of the chips is the same). */
+export const isFollowChip = (c: OfferChip): c is FollowChip => c.row === undefined || c.row === "now" || c.row === "deck";
 
 /** How long an entry can be taken back, and how long its toast stays. */
 export const UNDO_MS = 8000;

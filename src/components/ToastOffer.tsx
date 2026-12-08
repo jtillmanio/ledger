@@ -13,9 +13,10 @@ export function ChipText({ chip }: { chip: FollowChip }) {
   return (
     <>
       {chip.row === "now" && <span className="sr-only">Stop following </span>}
+      {chip.row === "deck" && <span className="sr-only">Take off </span>}
       {chip.label}
       {chip.kind && <span className="toast-chip-kind"> · {chip.kind}</span>}
-      {chip.row === "now" && <span className="toast-chip-x" aria-hidden="true"> ×</span>}
+      {(chip.row === "now" || chip.row === "deck") && <span className="toast-chip-x" aria-hidden="true"> ×</span>}
     </>
   );
 }
@@ -88,8 +89,8 @@ export default function ToastOffer({ chips, push, fail, handBack, keepFocus }: {
         </div>
       )}
       {(kept || more) && (
-        <div className="toast-offer toast-now" {...(kept && { role: "group", "aria-labelledby": nowId })}>
-          {kept && <span className="toast-offer-label" id={nowId}>Now reading</span>}
+        <div className="toast-offer toast-now" {...(kept?.row === "now" && { role: "group", "aria-labelledby": nowId })}>
+          {kept?.row === "now" && <span className="toast-offer-label" id={nowId}>Now reading</span>}
           {kept && (
             <button type="button" className="toast-chip" aria-disabled={taking || undefined}
               onClick={(e) => void take(kept, e.currentTarget)}>
