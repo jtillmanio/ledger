@@ -299,11 +299,12 @@ export default function WatchSearch({ initialQuery = "", note = null, first = fa
               <li key={r.id} className="row res wres" aria-labelledby={`${id}n ${id}k ${id}y`}>
                 <Cover url={r.posterPath ? `${answer.imageBase}${POSTER_SIZE}${r.posterPath}` : null} pending={false} />
                 <div className="rb">
-                  <span className="rh">
-                    <span className="rt" id={`${id}n`}>{r.name}</span>
-                    {r.year && <span className="rm mono" id={`${id}y`}>{r.year}</span>}
+                  <span className="rh"><span className="rt" id={`${id}n`}>{r.name}</span></span>
+                  {/* Kind, then year, so same-named titles read apart on one line: *Film · 1984*, *Show · 3 seasons · 2022*. */}
+                  <span className="wkind">
+                    <span id={`${id}k`}>{kind}</span>
+                    {r.year && <> · <span className="mono" id={`${id}y`}>{r.year}</span></>}
                   </span>
-                  <span className="wkind" id={`${id}k`}>{kind}</span>
                   {r.genres.length > 0 && (
                     <div className="res-tags">{r.genres.slice(0, 2).map((g) => <span key={g} className="tag">{g}</span>)}</div>
                   )}
