@@ -138,6 +138,10 @@ describe("every On deck reader lists it in its rank, flagged (AC-2)", () => {
     const onDeck = planned.filter((b) => b.level === "on_deck");
     expect(onDeck.map((b) => [b.id, b.ordinal, b.reread])).toEqual([["a", 1, false], ["b", 2, false], ["r", 3, true]]);
     expect(planned.find((b) => b.id === "k")?.reread).toBe(false);
+    // Up next's row draws a status control from these (task 5.39, TASK-221): the reread is Read with its finish, a plain row To read.
+    expect(onDeck.map((b) => [b.id, b.status, b.finished_on, b.finished_on_precision])).toEqual([
+      ["a", "to_read", null, "none"], ["b", "to_read", null, "none"], ["r", "read", "2024-05-01", "exact"],
+    ]);
 
     // The Library's plan order: the dated book, then On deck in its rank, then the rest (task 5.33).
     const library = await q.listBooks(USER, { sort: "plan", dir: "asc" });
