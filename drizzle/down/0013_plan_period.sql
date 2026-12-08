@@ -25,10 +25,12 @@ BEGIN
   END IF;
 END $$;
 -- etl/views.sql's capacity views (task 2.1) read this view, and plan_overage
--- (task 2.7) reads them: they go first.
+-- (task 2.7) reads them: they go first. listed_level (task 5.39) reads it and
+-- to_read_level.
 DROP VIEW IF EXISTS "plan_overage";
 DROP VIEW IF EXISTS "plan_capacity";
 DROP VIEW IF EXISTS "plan_book_words";
+DROP VIEW IF EXISTS "listed_level";
 DROP VIEW IF EXISTS "to_read_level";
 DROP VIEW IF EXISTS "plan_period";
 ALTER TABLE "reading_plan" ADD COLUMN "planned_year" integer;

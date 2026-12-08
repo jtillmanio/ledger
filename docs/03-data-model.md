@@ -434,13 +434,14 @@ not a model's.
 
 **A quick-capture note is the way into these paths, not a third one** (task
 1.4b, D-64). `inbox(id, user_id, raw_text, kind, created_at, resolved_at,
-book_id, run_id)` holds a thought with nothing required but its text; `kind`
+book_id, run_id, title_id)` holds a thought with nothing required but its text; `kind`
 is `books`, `comics`, `watch`, or NULL for *Unsure*. **Resolve** opens the add
 flow the kind names with the text in its search (`?q=`) and the note in tow
-(`?note=`); the add that completes links the `books` or `runs` row it wrote and
-stamps `resolved_at` in its own transaction, and its undo reopens the note. A
-Watch note resolves into `/watch/add` (8.2) and links nothing yet. A note links
-at most one row, and only once resolved (CHECKs in migration 0010).
+(`?note=`); the add that completes links the `books`, `runs` or `titles` row it
+wrote and stamps `resolved_at` in its own transaction, and its undo reopens the
+note. A Watch note resolves into `/watch/add` and links the title its add wrote
+(`title_id`, migration 0044; 8.2, D-217). A note links at most one row, and
+only once resolved (CHECKs in migrations 0010 and 0044).
 
 **2.16 Comics get an Up next queue: one ordered list, no dates.** *Sept 2026.*
 Books have a plan with periods because word counts make time budgeting
@@ -674,6 +675,7 @@ filters by that run before it aggregates (architecture § Operational posture).
 | `book_genre_levels` | A book's genres as every reader takes them (4.5, D-98, D-149): `book_genre_tree`'s rows, Calibre's alone since TASK-089 dropped the workbook's genre column (a book Calibre gives none has none), one spelling per genre whatever its case, with `name`, a path's last segment |
 | `plan_period` | A plan row's year, quarter and level, so nothing parses `period` (2.9) |
 | `to_read_level` | Each to-read book's level: a quarter, a year, On deck or Someday (derived) |
+| `listed_level` | `to_read_level`'s rows and each Read book's planned reread On deck, with `reread`: what the readers that list On deck read (the dashboard's, the Library's plan order, the planning sheet's On deck group), so a reread is ranked there beside the To read books (5.39, D-218). A reread planned in a year or a quarter isn't in it (roadmap 5.32) |
 | `plan_book_words` | Each planned book that counts against capacity, once, at its earliest dated period, with its words: stated, estimated (a stored estimate, or pages × your words per page from 50 pages up) or unknown. To read, reading and read count; a listen, a DNF and On deck don't (2.1, D-112, D-115) |
 | `plan_capacity` | Per year and per quarter: planned words (stated, estimated, unknown books) against minutes a day × words a minute × the year's days, a quarter a quarter of it; the load and the share resting on estimates (2.1, D-37, D-115) |
 | `plan_overage` | Each counted quarter book in ordinal order with its words, its running end and the quarter's capacity; `past_rule` when the end passes it, the rail's rule. The overage *move the overage* offers is its `to_read` rows (2.7, D-37, D-148) |

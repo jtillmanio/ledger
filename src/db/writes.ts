@@ -226,7 +226,10 @@ async function keepFinishInStep(tx: Tx, userId: string, bookId: string) {
  *
  * A read this write appends finishes the book's planned reread (task 5.26): its
  * reread plan row goes, the quarter closing up, behind the plan lock, and
- * `unplanned` holds its place for the undo. A re-date leaves it.
+ * `unplanned` holds its place for the undo. A re-date leaves it. *Read again*
+ * (Read to Reading or Listening) takes a reread On deck out of it, On deck
+ * closing up, `unplanned` holding its place (task 5.39, D-218); a reread planned
+ * in a year or a quarter keeps its row.
  *
  * Parking (task 5.15, D-105) is only for a book To read, Reading or Listening
  * (`PARKS_FROM`); any other, a book with no status row included, throws
@@ -389,6 +392,18 @@ export async function saveBookStatusIn(
         .where(and(eq(readingPlan.userId, userId), eq(readingPlan.bookId, bookId), eq(readingPlan.reread, true)));
       for (const r of rows) await takeOutOfPlan(userId, bookId, r.period, tx);
       return rows.map(asPrior);
+    });
+  }
+  // *Read again* takes a reread On deck out of it (task 5.39, D-218): On deck is a queue, and a book in hand has
+  // left it, so the books after it close up; kept for the undo. A reread planned in a year or a quarter keeps its
+  // row when started (5.26): that is where the read is planned to happen.
+  if (before?.status === "read" && inProgress) {
+    unplanned = await inPlan(userId, tx, async () => {
+      const [r] = await tx.select({ period: readingPlan.period, ordinal: readingPlan.ordinal, reread: readingPlan.reread })
+        .from(readingPlan).where(and(planRow(userId, bookId, "on_deck"), eq(readingPlan.reread, true)));
+      if (!r) return [];
+      await takeOutOfPlan(userId, bookId, r.period, tx);
+      return [asPrior(r)];
     });
   }
   // A finish in the app follows what the book belongs to (task 2.2h, D-117): only a
@@ -1675,8 +1690,8 @@ export async function saveNote(userId: string, text: string, kind: Kind | null) 
   return row;
 }
 
-/** What a resolved note now points at: the book or the run its add wrote to. */
-export type NoteLink = { bookId: string } | { runId: string };
+/** What a resolved note now points at: the book, the run or the title (task 8.2, D-217) its add wrote to. */
+export type NoteLink = { bookId: string } | { runId: string } | { titleId: string };
 
 /**
  * Resolve an open note of this user's into what an add wrote, inside that
@@ -1687,7 +1702,10 @@ export type NoteLink = { bookId: string } | { runId: string };
  */
 export async function resolveNote(tx: Tx, userId: string, noteId: number, link: NoteLink): Promise<number | null> {
   const [row] = await tx.update(inbox)
-    .set({ resolvedAt: sql`now()`, bookId: "bookId" in link ? link.bookId : null, runId: "runId" in link ? link.runId : null })
+    .set({
+      resolvedAt: sql`now()`, bookId: "bookId" in link ? link.bookId : null, runId: "runId" in link ? link.runId : null,
+      titleId: "titleId" in link ? link.titleId : null,
+    })
     .where(and(eq(inbox.id, noteId), eq(inbox.userId, userId), isNull(inbox.resolvedAt)))
     .returning({ id: inbox.id });
   return row?.id ?? null;
@@ -1700,9 +1718,10 @@ export async function resolveNote(tx: Tx, userId: string, noteId: number, link: 
  */
 export async function reopenNote(tx: Tx, userId: string, noteId: number, link: NoteLink) {
   await tx.update(inbox)
-    .set({ resolvedAt: null, bookId: null, runId: null })
+    .set({ resolvedAt: null, bookId: null, runId: null, titleId: null })
     .where(and(eq(inbox.id, noteId), eq(inbox.userId, userId),
-      "bookId" in link ? eq(inbox.bookId, link.bookId) : eq(inbox.runId, link.runId)));
+      "bookId" in link ? eq(inbox.bookId, link.bookId)
+        : "runId" in link ? eq(inbox.runId, link.runId) : eq(inbox.titleId, link.titleId)));
 }
 
 /* ---------------------------------------------------------------- the plan */
@@ -1971,8 +1990,8 @@ export type PlanMove = {
  *
  * A planned reread (task 5.26) moves the same way, on its own row: from Someday, a live Read book with no
  * planned reread is placed as one (its rows from reads finished where they were planned stay as they are);
- * between periods, the row at `from` keeps what it is; to Someday, only a reread row goes. A move never lands
- * on a period where the book has a row of the other kind.
+ * between periods, the row at `from` keeps what it is; to Someday, only a reread row goes. On deck takes one
+ * too (task 5.39, D-218). A move never lands on a period where the book has a row of the other kind.
  *
  * Null, writing nothing, when the book isn't at `from`, or `from` is `to`, or it would land on such a row.
  * Throws `ClosedQuarter`, writing nothing, when `to` is a quarter not open yet (task 5.34).
@@ -1998,8 +2017,8 @@ async function movePlanEnd(userId: string, bookId: string, from: PlanEnd, to: Pl
       if (!waiting) return null;
       const reread = waiting.status === "read";
       // A To read book is in no period; a Read book has no planned reread, and no row at all in `to`. A reread
-      // goes in a year or a quarter: On deck lists only To read books, so one there would show nowhere.
-      if (reread ? to === "on_deck" || all.some((r) => r.reread || r.period === to) : all.length > 0) return null;
+      // goes in a year, a quarter or On deck (task 5.39, D-218), where it joins the end.
+      if (reread ? all.some((r) => r.reread || r.period === to) : all.length > 0) return null;
       await insertPlan(userId, bookId, to, tx, reread, check);
       return { bookId, from, to, placed: true, prior: [], ...(reread && { reread }) };
     }
@@ -2016,7 +2035,6 @@ async function movePlanEnd(userId: string, bookId: string, from: PlanEnd, to: Pl
     }
     const there = all.find((r) => r.period === to);
     if (there && there.reread !== reread) return null;
-    if (reread && to === "on_deck") return null;
     await shiftPlan(userId, bookId, from, to, tx, check);
     return { bookId, from, to, placed: !there, prior: [prior(left)], ...flag };
   });
@@ -2299,15 +2317,18 @@ export const nextQuarter = (period: string): Period => quarterAfter(period);
  * *Move the rest…* on the quarter you're in (task 5.27, D-37): every `to_read` book past what its days left hold
  * (`quarter_rest_on` at today, the warning's own rule: its last-ranked unread books) moves through `planMove`,
  * into the next quarter's end in their order (`next`) or On deck. A book started or read stays, and so does a
- * planned reread asked to go On deck, which takes no reread (task 5.26). Answers the moves, which `undoPlanMoves`
+ * planned reread when the move is On deck (task 5.26; skipped here since On deck takes one, task 5.39). Answers the moves, which `undoPlanMoves`
  * undoes in one. Throws `ClosedQuarter`, moving nothing, into a next quarter not open yet (task 5.34).
  */
 export async function moveQuarterOverage(userId: string, period: Period, to: OverageTo): Promise<PlanMove[]> {
   return inPlan(userId, undefined, async (tx) => {
+    // A planned reread stays out of On deck's moves (5.26's rule, kept since a reread can go On deck: task 5.39).
     const past = await tx.execute<{ book_id: string }>(sql`
-      SELECT book_id FROM quarter_rest_on(${today()}::date)
-      WHERE user_id = ${userId} AND period = ${period} AND past AND status = 'to_read'
-      ORDER BY ordinal`);
+      SELECT r.book_id FROM quarter_rest_on(${today()}::date) r
+      JOIN reading_plan p ON p.user_id = r.user_id AND p.book_id = r.book_id AND p.period = r.period
+      WHERE r.user_id = ${userId} AND r.period = ${period} AND r.past AND r.status = 'to_read'
+        AND NOT (p.reread AND ${to === "on_deck"}::boolean)
+      ORDER BY r.ordinal`);
     // Into a quarter or On deck (task 5.33) each joins its end, so first first keeps their order.
     const target = to === "next" ? nextQuarter(period) : "on_deck";
     const moves: PlanMove[] = [];
@@ -2327,16 +2348,20 @@ export type OverageTo = "next" | "on_deck";
  * book past its quarter's rule (`plan_overage`, the end of each quarter's order) moves through
  * `planMove`, so each quarter closes up and keeps its order: last first into the next year, first first into
  * On deck, which is ranked (task 5.33), so they join its end in the year's order. A book started or read
- * stays where it is, and so does a planned reread asked to go On deck (task 5.26). Into the next year is its bare-year lane, `2028` for 2027, with no ordinal;
+ * stays where it is, and so does a planned reread when the move is On deck (task 5.26; skipped here since On
+ * deck takes one, task 5.39). Into the next year is its bare-year lane, `2028` for 2027, with no ordinal;
  * On deck is out of every year and its capacity. Nothing is deleted: a book leaves one period for
  * another and its `book_status` is untouched. Answers the moves, which `undoPlanMoves` undoes in one.
  */
 export async function moveOverage(userId: string, year: number, to: OverageTo): Promise<PlanMove[]> {
   return inPlan(userId, undefined, async (tx) => {
+    // A planned reread stays out of On deck's moves (5.26's rule, kept since a reread can go On deck: task 5.39).
     const past = await tx.execute<{ book_id: string; period: string }>(sql`
-      SELECT book_id, period FROM plan_overage_on(${today()}::date)
-      WHERE user_id = ${userId} AND year = ${year} AND past_rule AND status = 'to_read'
-      ORDER BY quarter, ordinal ${sql.raw(to === "next" ? "DESC" : "ASC")}`);
+      SELECT o.book_id, o.period FROM plan_overage_on(${today()}::date) o
+      JOIN reading_plan p ON p.user_id = o.user_id AND p.book_id = o.book_id AND p.period = o.period
+      WHERE o.user_id = ${userId} AND o.year = ${year} AND o.past_rule AND o.status = 'to_read'
+        AND NOT (p.reread AND ${to === "on_deck"}::boolean)
+      ORDER BY o.quarter, o.ordinal ${sql.raw(to === "next" ? "DESC" : "ASC")}`);
     const target = to === "next" ? String(year + 1) : "on_deck";
     const moves: PlanMove[] = [];
     for (const { book_id, period } of past) {

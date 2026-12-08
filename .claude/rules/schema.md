@@ -289,7 +289,10 @@ Release, test isolation) and the Hard rules a reviewer checks.
   (ordered), a bare year (unordered, counts against that year), On deck
   (`on_deck`: no year, ordered since task 5.33, D-210) or Someday, which is
   every `to_read` book with no plan row — derived, never stored. Read a book's
-  level through `to_read_level`. Quarters and On deck are ordered:
+  level through `to_read_level`. On deck also lists a Read book's planned
+  reread (5.26's `reread` row, task 5.39, D-218), ranked with the rest and
+  counting against nothing; `to_read_level` never has it, so a reader that
+  lists On deck reads `listed_level` (its rows plus that reread, flagged). Quarters and On deck are ordered:
   `reading_plan.ordinal` is contiguous from 1 within a quarter and within On
   deck, NULL exactly on a bare year (`reading_plan_ordinal_check`), authored and
   stored like the queue's. A book joins the end of the quarter or On deck it is placed in;

@@ -66,8 +66,8 @@ milestone._
 |---|---|
 | MVP features in an MVP milestone | 33 MVP features: 21 in M1–M9 (F-01–F-20, F-58); 12 sit in later milestones with their MVP entries pulled ahead of 1.26: F-73 (D-132), and F-23, F-31, F-33, F-34, F-59, F-60, F-65, F-66, F-68, F-74 and F-75 (D-139) |
 | Next and Later features scheduled | 19/19 Next, 34/34 Later |
-| Roadmap entries in exactly one milestone | 219/219 (5.35b placed in M17 2026-12-07, from TASK-214, and 5.34b in M17 2026-12-06, from TASK-212, and not in this total; 5.33, 5.34 and 5.35 placed in M17 2026-12-04, from the owner's intake (D-210), and not in this total; 6.39 and 6.40 placed in M21 2026-12-04, from TASK-179, and not in this total; 6.41 placed in M21 2026-12-04, from TASK-181, and not in this total; 6.38 placed in M21 2026-12-04, from TASK-178, and not in this total, which is of 2026-12-01; 1.31's five placed 2026-12-01, from TASK-115: 1.26b in M9, 4.2b in M16, 1.9b in M17, 6.34 and 6.35 in M21; 5.7c added to M17 2026-11-29, from TASK-159; recounted 2026-11-25, when the 2026-11-24 intake's eleven entries were placed: 0.14f in M9, 2.0c in M10, 2.10c in M11, 4.3b and 4.4c in M16, 1.17c, 5.7b, 5.9c and 5.11b in M17, 6.26 and 6.27 in M21). 1.24 keeps its row, done another way, with no entry |
-| Roadmap entries serving a feature | 219/219 (5.35b mapped to F-23 2026-12-07, from TASK-214, and 5.34b to F-23 2026-12-06, from TASK-212, and not in this total; 5.33 mapped to F-18, and 5.34 and 5.35 to F-23, 2026-12-04, from the owner's intake (D-210), and not in this total; 6.39 mapped to F-44 and 6.40 to F-03 2026-12-04, from TASK-179, and not in this total; 6.41 mapped to F-45 2026-12-04, from TASK-181, and not in this total; 6.38 mapped to F-44 2026-12-04, from TASK-178, and not in this total, which is of 2026-12-01; 1.31's five mapped 2026-12-01, from TASK-115: 1.26b to F-02, 1.9b to F-12, 4.2b to F-33, 6.34 to F-45, 6.35 to F-44; 5.7c mapped to F-37 2026-11-29, from TASK-159; recounted 2026-11-25, when the 2026-11-24 intake's eleven entries were mapped to their features) |
+| Roadmap entries in exactly one milestone | 219/219 (5.36–5.40 placed in M17 2026-12-07, from the owner's intake (D-218), and not in this total; 5.35b placed in M17 2026-12-07, from TASK-214, and 5.34b in M17 2026-12-06, from TASK-212, and not in this total; 5.33, 5.34 and 5.35 placed in M17 2026-12-04, from the owner's intake (D-210), and not in this total; 6.39 and 6.40 placed in M21 2026-12-04, from TASK-179, and not in this total; 6.41 placed in M21 2026-12-04, from TASK-181, and not in this total; 6.38 placed in M21 2026-12-04, from TASK-178, and not in this total, which is of 2026-12-01; 1.31's five placed 2026-12-01, from TASK-115: 1.26b in M9, 4.2b in M16, 1.9b in M17, 6.34 and 6.35 in M21; 5.7c added to M17 2026-11-29, from TASK-159; recounted 2026-11-25, when the 2026-11-24 intake's eleven entries were placed: 0.14f in M9, 2.0c in M10, 2.10c in M11, 4.3b and 4.4c in M16, 1.17c, 5.7b, 5.9c and 5.11b in M17, 6.26 and 6.27 in M21). 1.24 keeps its row, done another way, with no entry |
+| Roadmap entries serving a feature | 219/219 (5.36 and 5.37 mapped to F-68, 5.38 to F-65, 5.39 to F-23 and 5.40 to F-70 2026-12-07, from the owner's intake (D-218), and not in this total; 5.35b mapped to F-23 2026-12-07, from TASK-214, and 5.34b to F-23 2026-12-06, from TASK-212, and not in this total; 5.33 mapped to F-18, and 5.34 and 5.35 to F-23, 2026-12-04, from the owner's intake (D-210), and not in this total; 6.39 mapped to F-44 and 6.40 to F-03 2026-12-04, from TASK-179, and not in this total; 6.41 mapped to F-45 2026-12-04, from TASK-181, and not in this total; 6.38 mapped to F-44 2026-12-04, from TASK-178, and not in this total, which is of 2026-12-01; 1.31's five mapped 2026-12-01, from TASK-115: 1.26b to F-02, 1.9b to F-12, 4.2b to F-33, 6.34 to F-45, 6.35 to F-44; 5.7c mapped to F-37 2026-11-29, from TASK-159; recounted 2026-11-25, when the 2026-11-24 intake's eleven entries were mapped to their features) |
 | MVP screens built by a task | `spine`, `range`, `batch`, `bulk`, `addsearch`, `apistates`, `add`, `blist`, `capture`, `queue`, `status`, `moveplan` (levels only), and the shell around `home`, `bdash` and `watchlist` (1.8); the dashboards' contents are M10 and M12 |
 | Tables | 45/45 built (`src/db/schema.ts`, migrations through `0035`; recounted 2026-11-24, after 6.19 dropped `open_library_cache`), each in *Entities → tasks* with what made it; every proposed table has its entry (below) |
 
@@ -97,7 +97,7 @@ milestone._
 | F-20 Follow series, authors and universes | MVP (then Later) | 1.15, 5.11, 5.12, 5.11b | M8, M17 |
 | F-21 The pace engine | Next (then Later) | 2.0, 2.0b, 2.0c, 2.1, 2.1b, 6.12, 5.27 | M10, M17, M20 |
 | F-22 Books dashboard and the plan rail | Next | 2.2, 2.2b, 2.2k, 5.29 | M10, M17 |
-| F-23 Plan editing and rebalance | MVP (D-139) | 2.3, 2.7, 2.8, 2.10, 5.21, 5.22, 5.26, 5.34, 5.34b, 5.35, 5.35b | M11, M17 |
+| F-23 Plan editing and rebalance | MVP (D-139) | 2.3, 2.7, 2.8, 2.10, 5.21, 5.22, 5.26, 5.34, 5.34b, 5.35, 5.35b, 5.39 | M11, M17 |
 | F-24 Comics dashboard and the telescope | Next | 2.5, 2.5b, 2.4 | M12 |
 | F-25 Unlock cost, leverage and the frontier | Next | 2.6, 6.2b | M12 |
 | F-26 Run list by track and block | Next | 2.9 | M12 |
@@ -139,12 +139,12 @@ milestone._
 | F-62 Games: search, a queue, by my platforms | Later | 10.0, 10.1, 10.2, 10.3 | M26 |
 | F-63 Games coming out | Later | 10.4 | M26 |
 | F-64 Games dashboard | Later | 10.5 | M26 |
-| F-65 Plan a year or a quarter, with suggestions | MVP (D-139) | 2.10b, 2.10c, 5.23, 5.31 | M11, M17 |
+| F-65 Plan a year or a quarter, with suggestions | MVP (D-139) | 2.10b, 2.10c, 5.23, 5.31, 5.38 | M11, M17 |
 | F-66 Parked, and its review | MVP (5.15, D-139), then Later (5.16, 8.8, 9.3, 10.1) | 5.15, 5.16, 8.8, 9.3, 10.1, 5.18 | M17, M18 (then M24–M26) |
 | F-67 Game shelves | Later | 10.6 | M26 |
-| F-68 Follow what I'm reading, and see what's next in it | MVP (D-139) | 2.2c, 2.2h, 2.2d, 2.10b | M10, M11 |
+| F-68 Follow what I'm reading, and see what's next in it | MVP (D-139) | 2.2c, 2.2h, 2.2d, 2.10b, 5.36, 5.37 | M10, M11, M17 |
 | F-69 In the middle of, and completed | Later | 5.12, 8.8, 9.6, 10.3 | M17 (then M24–M26) |
-| F-70 The Library, sorted | Next | 2.2e, 5.24 | M10, M17 |
+| F-70 The Library, sorted | Next | 2.2e, 5.24, 5.40 | M10, M17 |
 | F-71 Every screen from a phone | Next | 2.2i | M10 |
 | F-72 Where the book sits | Next (then Later) | 2.2g, 6.21 | M10, M21 |
 | F-73 What I own: physical copies and audiobooks | MVP (D-132) | 5.17, 5.17b | M17, pulled ahead of 1.26 |
@@ -509,10 +509,10 @@ with the task that first reads it.
 ## M17: Book surfaces — Later
 
 **Goal:** The remaining book surfaces.  
-**Demo at exit:** Shelves with notes, DNF with a reason, books coming out, a page per series, author and universe pages, the *In the middle of · Completed* page, a queue of audiobooks to listen next, a book parked, then reviewed back into the plan, and what you own on paper or as an audiobook, as a filter. Later intake adds the To-Read tab as one list, a ranked On deck, the next quarter opening two weeks ahead with a reminder to plan it, and a quarter closed at its end.  
-**Features:** F-34, F-31, F-37, F-38, F-20, F-59, F-66, F-69, F-73, F-17, F-12, F-23, F-65, F-70, F-21, F-22, F-18  
+**Demo at exit:** Shelves with notes, DNF with a reason, books coming out, a page per series, author and universe pages, the *In the middle of · Completed* page, a queue of audiobooks to listen next, a book parked, then reviewed back into the plan, and what you own on paper or as an audiobook, as a filter. Later intake adds the To-Read tab as one list, a ranked On deck, the next quarter opening two weeks ahead with a reminder to plan it, and a quarter closed at its end. The 2026-12-07 intake adds a finish putting the series' next book On deck, one review of the series started before the app, suggestions from authors you've read, a reread On deck, and a Library search that finds a series.  
+**Features:** F-34, F-31, F-37, F-38, F-20, F-59, F-66, F-69, F-73, F-17, F-12, F-23, F-65, F-70, F-21, F-22, F-18, F-68  
 **Depends on:** M7 (1.9), M8 (1.15), M9 (1.23), M10 (2.2c, 2.2d), M11 (2.3)  
-**Order:** 5.1 → 5.5 → 5.7 → 5.9 → 5.11 → 5.12 → 5.14 → 5.15 → 5.17: 5.11 builds on 5.9's series page and places 2.2c's follow control there, and 5.12 opens rows on 5.9's and 5.11's pages. 5.14 needs only 1.23 and 1.9, so it can go first. 5.15 after 5.14, because parking takes a book off the listen queue. 5.7 (by 1.25), 5.17 (by the owner, D-132), and 5.1, 5.5, 5.14 and 5.15 (by the owner, D-139) are pulled ahead of 1.26; 5.9, 5.11 and 5.12 come after it. 5.33 → 5.34 → 5.35 (D-210) go in that order: 5.34 plans a quarter from 5.33's ranked On deck, and 5.35's review shares 5.34's reminder and plan sheet.
+**Order:** 5.1 → 5.5 → 5.7 → 5.9 → 5.11 → 5.12 → 5.14 → 5.15 → 5.17: 5.11 builds on 5.9's series page and places 2.2c's follow control there, and 5.12 opens rows on 5.9's and 5.11's pages. 5.14 needs only 1.23 and 1.9, so it can go first. 5.15 after 5.14, because parking takes a book off the listen queue. 5.7 (by 1.25), 5.17 (by the owner, D-132), and 5.1, 5.5, 5.14 and 5.15 (by the owner, D-139) are pulled ahead of 1.26; 5.9, 5.11 and 5.12 come after it. 5.33 → 5.34 → 5.35 (D-210) go in that order: 5.34 plans a quarter from 5.33's ranked On deck, and 5.35's review shares 5.34's reminder and plan sheet. 5.36 → 5.37 (D-218): the review puts a book On deck with 5.36's write and its rule for which book is next; 5.38, 5.39 and 5.40 stand alone.
 
 | Done | # | Task | Size | Notes | Depends on |
 |---|---|---|---|---|---|
@@ -552,6 +552,11 @@ with the task that first reads it.
 |  | 5.34b | The rebalance sheet draws the quarters that aren't open yet | S | _From TASK-212 (PR #418); not a cutover gate; Check proposed_ | 5.34, 2.7 |
 | ✅ | 5.35 → TASK-213, TASK-214 | Close a quarter: carry what you're reading, decide the rest | M | _Owner intake, 2026-12-04 (D-210); not a cutover gate; Check proposed_ | 5.34, 5.33, 5.15, 5.22 |
 |  | 5.35b | A planned reread left in a quarter that ended is reviewed too | S | _From TASK-214 (PR #420); not a cutover gate; Check proposed_ | 5.35 |
+|  | 5.36 → TASK-215, TASK-216 | Finishing a book puts the next one On deck | M | _Owner intake, 2026-12-07 (D-218); not a cutover gate; Check proposed_ | 2.2h, 2.2d, 5.33 |
+|  | 5.37 → TASK-217, TASK-218 | The series you were partway through: one review, to On deck | M | _Owner intake, 2026-12-07 (D-218); not a cutover gate; Check proposed_ | 5.36, 5.33, 1.15 |
+|  | 5.38 → TASK-219 | Suggestions from authors you've read | S | _Owner intake, 2026-12-07 (D-218); not a cutover gate; Check proposed_ | 2.10b, 2.10c, 3.4b |
+|  | 5.39 → TASK-220, TASK-221 | A reread can go On deck | S | _Owner intake, 2026-12-07 (D-218); not a cutover gate; Check proposed_ | 5.26, 5.33 |
+|  | 5.40 → TASK-222 | The Library search finds a series and a universe | S | _Owner intake, 2026-12-07 (D-218); not a cutover gate; Check proposed_ | 5.24, 5.23 |
 | ✅ | 1.17c → TASK-151, TASK-152 | Log a past read of a book already read | S | _Owner intake, 2026-11-24; Phase 1's, listed here with the book surfaces; not a cutover gate; Check proposed_ | 1.17b |
 | ✅ | 1.9b → TASK-167 | Where you are in a book: words left on In flight | M | _Owner, 2026-11-30, at 1.31's walk (from TASK-115); Phase 1's, listed here with the book surfaces; not a cutover gate; Check proposed_ | 1.9 |
 
@@ -688,7 +693,7 @@ with the task that first reads it.
 **Demo at exit:** The watch dashboard and status tabs, title shelves, a new season found when you ask with where to watch it, and a page per director or actor.  
 **Features:** F-53, F-12, F-34, F-54  
 **Depends on:** M23, M7 (1.9)  
-**Order:** 8.7 → 8.8 → 8.6 → 8.9 → 8.10.
+**Order:** 8.7 → 8.8 → 8.6 → 8.9 → 8.10 → 8.11.
 
 | Done | # | Task | Size | Notes | Depends on |
 |---|---|---|---|---|---|
@@ -697,6 +702,7 @@ with the task that first reads it.
 |  | 8.6 → TASK-201, TASK-202 | Title shelves | S |  | — |
 |  | 8.9 → TASK-203, TASK-204, TASK-205 | Refresh shows: new seasons and where to watch | M |  | 8.1, 8.3 |
 |  | 8.10 → TASK-206 | People: director and cast pages | S |  | 8.1, 8.3 |
+|  | 8.11 | Watching a film series or a shelf | S | _Owner, 2026-12-07, at TASK-195's plan gate (D-216); Check proposed_ | 8.5, 8.6, 8.7 |
 
 ## M25: Music — Later
 

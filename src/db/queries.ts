@@ -608,6 +608,8 @@ export type BookRow = {
   /** What you own of it (task 5.17, D-132), in this order: `physical` and `audio` from
    * owned_copies, `ebook` when Calibre has it (`calibre_id`, D-90); empty for none. */
   owned: OwnedKind[];
+  /** A Read book with its reread On deck (task 5.39, D-218), which the row tags; the plan sort ranks it there. */
+  reread: boolean;
 };
 
 /** The Library's *Owned* filter (task 5.17, D-132): *Physical · Audiobook · Ebook · Not owned*. */
@@ -671,15 +673,19 @@ export async function listBooks(
            array_remove(ARRAY[CASE WHEN own.physical THEN 'physical' END,
                               CASE WHEN own.audio THEN 'audio' END,
                               CASE WHEN b.calibre_id IS NOT NULL THEN 'ebook' END], NULL) AS owned,
+           -- Its reread On deck (task 5.39): a probe on the plan's key, whatever the sort.
+           (st.status = 'read' AND EXISTS (SELECT 1 FROM reading_plan p
+             WHERE p.user_id = ${userId} AND p.book_id = b.id AND p.period = 'on_deck' AND p.reread)) IS TRUE AS reread,
            COUNT(*) OVER ()::int AS total
     FROM books b
     LEFT JOIN authors a      ON a.id = b.author_id
     LEFT JOIN book_series s  ON s.id = b.series_id
     LEFT JOIN book_universes u ON u.id = b.universe_id
     LEFT JOIN book_status st ON st.book_id = b.id AND st.user_id = ${userId}
-    -- Plan order reads where a to-read book sits, from the view, never by parsing the period (D-37).
+    -- Plan order reads where a to-read book sits, from the view, never by parsing the period (D-37), and a Read
+    -- book's reread On deck in its place there (task 5.39, listed_level).
     -- Joined for that sort only: any other, the parameter makes the join match nothing.
-    LEFT JOIN to_read_level tl ON ${sort === "plan"}::boolean AND tl.book_id = b.id AND tl.user_id = ${userId}
+    LEFT JOIN listed_level tl ON ${sort === "plan"}::boolean AND tl.book_id = b.id AND tl.user_id = ${userId}
     -- A Read book's latest read: its start and days taken (task 1.17).
     LEFT JOIN LATERAL (
       SELECT e.started_on, e.started_on_precision, e.finished_on, e.finished_on_precision
@@ -749,7 +755,8 @@ const LIBRARY_KEYS: Record<Sort, { lead?: string; keys: string[] }> = {
   length: { keys: ["b.word_count", "b.title"] },
   published: { keys: ["b.published_year", "b.title"] },
   finished: { keys: ["st.finished_on", "b.title"] },
-  // A book that is not to read is after every planned one whichever way it runs. Then year by
+  // A book that is not to read is after every planned one whichever way it runs, but for a Read book's reread
+  // On deck, ranked there (task 5.39, `listed_level`). Then year by
   // year (On deck and Someday have no year, so they close the list): a year's quarters by quarter
   // and ordinal, its bare-year books after Q4, then On deck in its rank (task 5.33) before Someday
   // (reversed with the direction, so *Last to first* has Someday before On deck; both stay after
@@ -820,16 +827,20 @@ export type PlannedBook = StatusBook & {
   genres: string[];
   /** Its cover (task 4.3), for the rows of the books status screen (task 6.37). */
   cover_url: string | null;
+  /** A Read book's planned reread On deck (task 5.39, D-218), which the row tags; false for every other row. */
+  reread: boolean;
 };
 
 /**
  * *Up next* for books (task 1.9): the plan by level, every `to_read` book with a
  * plan row. Quarters first by year and quarter, in the order you gave them; each
  * year's bare-year entries after its quarters, by title; On deck last, in its rank (task 5.33,
- * D-210; task 4.5b: the status screen groups it by genre).
+ * D-210; task 4.5b: the status screen groups it by genre), a Read book's reread On deck
+ * in its place there (task 5.39, D-218).
  * A book planned in two periods is in both. `someday` is how many `to_read` books
  * have no plan row: the closing row, never listed here (D-37). Hidden from the
- * tab, and not in either count: a planned book that is reading, read or DNF.
+ * tab, and not in either count: a planned book that is reading, read or DNF, but for
+ * that reread (a reread planned in a quarter or a year waits for 5.32).
  */
 export async function booksUpNext(userId: string) {
   const [planned, [someday]] = await Promise.all([
@@ -837,9 +848,10 @@ export async function booksUpNext(userId: string) {
       SELECT b.id, b.title, a.name AS author, s.name AS series, b.series_position, u.name AS universe, b.word_count,
              pp.period, pp.level, pp.year, pp.quarter, pp.ordinal, EXISTS (SELECT 1 FROM read_events e WHERE e.user_id = ${userId} AND e.book_id = b.id AND e.format = 'audio') AS listened,
              ${sql.unsafe(TOP_GENRES)} AS genres, b.cover_url,
-             a.id AS author_id, s.id AS series_id, u.id AS universe_id
+             a.id AS author_id, s.id AS series_id, u.id AS universe_id, (st.status = 'read') AS reread
       FROM plan_period pp
-      JOIN book_status st ON st.book_id = pp.book_id AND st.user_id = pp.user_id AND st.status = 'to_read'
+      JOIN book_status st ON st.book_id = pp.book_id AND st.user_id = pp.user_id
+       AND (st.status = 'to_read' OR st.status = 'read' AND pp.reread AND pp.level = 'on_deck')
       JOIN books b ON b.id = pp.book_id AND b.deleted_at IS NULL
       LEFT JOIN authors a     ON a.id = b.author_id
       LEFT JOIN book_series s ON s.id = b.series_id
@@ -2553,14 +2565,17 @@ export async function unplacedBooks(userId: string, year: number): Promise<Unpla
   `.then((rows) => rows.map((r) => ({ ...r, estimated: r.estimated === true })));
 }
 
-/** *On deck* (D-37): the `to_read` books with no year, in their rank (task 5.33, D-210), each with its ordinal,
- * the first `limit`, and how many in all. */
-export async function onDeck(userId: string, limit: number): Promise<{ rows: ShelfBook[]; total: number }> {
-  const rows = await sql<(ShelfBook & { total: number })[]>`
+/** A book *On deck*: `reread` is a Read book's planned reread there (task 5.39, D-218), which the row tags. */
+export type DeckBook = ShelfBook & { reread: boolean };
+
+/** *On deck* (D-37): the `to_read` books with no year, and each Read book's reread On deck (task 5.39,
+ * `listed_level`), in their rank (task 5.33, D-210), each with its ordinal, the first `limit`, and how many in all. */
+export async function onDeck(userId: string, limit: number): Promise<{ rows: DeckBook[]; total: number }> {
+  const rows = await sql<(DeckBook & { total: number })[]>`
     SELECT b.id, b.title, a.name AS author, b.page_count AS pages, b.word_count AS words, b.cover_url,
            l.ordinal, s.name AS series, b.series_position, u.name AS universe,
-           a.id AS author_id, s.id AS series_id, u.id AS universe_id, COUNT(*) OVER ()::int AS total
-    FROM to_read_level l
+           a.id AS author_id, s.id AS series_id, u.id AS universe_id, l.reread, COUNT(*) OVER ()::int AS total
+    FROM listed_level l
     JOIN books b ON b.id = l.book_id
     LEFT JOIN authors a ON a.id = b.author_id
     LEFT JOIN book_series s ON s.id = b.series_id
@@ -2705,8 +2720,12 @@ export type PlanSuggestion = {
   detail: string;
   /** 1… within its group. */
   rank: number;
-  /** Its status now: groups 1–3 also list Unlisted books and books with no status row. */
-  status: "to_read" | "unlisted" | null;
+  /** Its status now: groups 1–3 also list Unlisted books and books with no status row, and On deck a Read
+   * book's reread there (task 5.39). */
+  status: "to_read" | "unlisted" | "read" | null;
+  /** A Read book, so placing it plans or moves its reread (tasks 5.26, 5.39): in the suggestions, its reread On
+   * deck (D-218), which placing moves; the row tags it *Reread*. */
+  reread: boolean;
   /** Placing it writes `to_read` too (1.21's promote): the sheet tags it *Unlisted* (1.22). */
   unlisted: boolean;
   /** Where it is already planned, outside the target (`2027-Q3`, `2027`, `on_deck`), or null. */
@@ -2738,7 +2757,7 @@ export async function planSuggestions(userId: string, target: string, today: str
     SELECT s.book_id AS id, b.title, a.name AS author,
            u.name AS universe, bs.name AS series, b.series_position AS "seriesPosition",
            a.id AS "authorId", bs.id AS "seriesId", u.id AS "universeId",
-           s.reason, s.detail, s.rank, s.status, s.unlisted,
+           s.reason, s.detail, s.rank, s.status, s.unlisted, (s.status = 'read') IS TRUE AS reread,
            s.period, s.words, COALESCE(s.word_source = 'estimated', false) AS estimated
     FROM plan_suggestions(${userId}, ${target}, ${room}::bigint, ${today}::date) s
     JOIN books b ON b.id = s.book_id
@@ -2785,7 +2804,7 @@ export async function planSearch(userId: string, target: string, q: string): Pro
     SELECT b.id, b.title, a.name AS author,
            u.name AS universe, bs.name AS series, b.series_position AS "seriesPosition",
            a.id AS "authorId", bs.id AS "seriesId", u.id AS "universeId",
-           st.status, (st.status = 'unlisted') IS TRUE AS unlisted,
+           st.status, (st.status = 'unlisted') IS TRUE AS unlisted, (st.status = 'read') IS TRUE AS reread,
            tl.level,
            COALESCE(tl.period, (SELECT p.period FROM reading_plan p
                                 WHERE p.user_id = ${userId} AND p.book_id = b.id AND p.reread)) AS period,
@@ -3393,4 +3412,22 @@ export async function progressRows(userId: string): Promise<ProgressRows> {
   const out: ProgressRows = { middle: [], onHold: [], completed: [] };
   for (const { section, ...row } of rows) out[section === "on_hold" ? "onHold" : section].push(row);
   return out;
+}
+
+/**
+ * Which of these titles you track, and where each stands (task 8.2, TASK-184): a live `titles` row is
+ * tracked, so Search shows *Open*, not *Add*. A film's status is its `title_status` row's (NULL while it
+ * has none); a show's is its `show_progress` state, derived from its seasons (2.20). A removed title
+ * (hard rule 4) is not tracked and is left out.
+ */
+export async function trackedTitles(ids: string[]): Promise<Map<string, string | null>> {
+  if (ids.length === 0) return new Map();
+  const rows = await sql<{ id: string; status: string | null }[]>`
+    SELECT t.id, CASE WHEN t.kind = 'movie' THEN ts.status ELSE sp.state END AS status
+    FROM titles t
+    LEFT JOIN title_status ts  ON ts.title_id = t.id
+    LEFT JOIN show_progress sp ON sp.title_id = t.id
+    WHERE t.deleted_at IS NULL AND t.id = ANY(${ids}::text[])
+  `;
+  return new Map(rows.map((r) => [r.id, r.status]));
 }

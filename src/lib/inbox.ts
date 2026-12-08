@@ -106,7 +106,8 @@ export function planReminderHref(period: string): string {
  * - books: Add books (`/books/add`).
  * - comics: Add issues → Search on the last-touched run (owner, 2026-10-09; *New
  *   Run* joins it at 3.2). Null when there is no run to add to.
- * - watch: `/watch/add` (8.2 builds the screen; D-28).
+ * - watch: `/watch/add` (D-28); the add resolves the note into the title it wrote (`inbox.title_id`, 8.2,
+ *   D-217). TASK-185 builds the screen.
  */
 export function resolveHref(note: { id: number; text: string }, kind: Kind, lastRun: string | null): string | null {
   const q = new URLSearchParams({ q: note.text, note: String(note.id) }).toString();

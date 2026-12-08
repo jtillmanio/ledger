@@ -318,6 +318,41 @@ describe("/configuration is fetched once for the image base URL", () => {
   });
 });
 
+describe("a search hit's genres are named from TMDB's genre lists (task 8.2, TASK-184)", () => {
+  const LISTS: Record<string, unknown> = {
+    "/3/genre/movie/list": { genres: [{ id: 878, name: "Science Fiction" }, { id: 12, name: "Adventure" }] },
+    "/3/genre/tv/list": { genres: [{ id: 10765, name: "Sci-Fi & Fantasy" }, { id: 18, name: "Drama" }] },
+  };
+
+  it("a search row carries /search/multi's genre ids", async () => {
+    const a = await tmdb.searchTmdb("dune");
+    if (a.status !== "ok") throw new Error("search failed");
+    expect(a.titles.map((t) => t.genreIds)).toEqual([[878, 12], [10765, 18]]);
+  });
+
+  it("reads the films' and the shows' lists once, then keeps them", async () => {
+    vi.resetModules();
+    const fresh = await import("../src/lib/tmdb");
+    answer = ({ url }) => Response.json(LISTS[url.pathname]);
+    const names = await fresh.genreNames();
+    expect([...names.entries()]).toEqual([
+      [878, "Science Fiction"], [12, "Adventure"], [10765, "Sci-Fi & Fantasy"], [18, "Drama"],
+    ]);
+    await fresh.genreNames();
+    expect(calls.map((c) => c.url.pathname).sort()).toEqual(["/3/genre/movie/list", "/3/genre/tv/list"]);
+  });
+
+  it("a list that can't be read isn't kept: the names that answered stand in, and the next read asks again", async () => {
+    vi.resetModules();
+    const fresh = await import("../src/lib/tmdb");
+    answer = ({ url }) => url.pathname === "/3/genre/tv/list" ? new Response("down", { status: 503 }) : Response.json(LISTS[url.pathname]);
+    expect([...(await fresh.genreNames()).keys()]).toEqual([878, 12]);
+    answer = ({ url }) => Response.json(LISTS[url.pathname]);
+    expect((await fresh.genreNames()).get(18)).toBe("Drama");
+    expect(calls).toHaveLength(4);
+  });
+});
+
 describe("the key never reaches the browser (AC-1)", () => {
   it("a v3 key goes as api_key; a v4 read token as a Bearer header", async () => {
     await tmdb.searchTmdb("dune");

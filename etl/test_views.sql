@@ -766,6 +766,32 @@ BEGIN
   END IF;
 END $$;
 
+-- listed_level (task 5.39, D-218): to_read_level's rows, reread false, and a
+-- Read book's reread On deck, reread true, in On deck's rank. A Read book's
+-- reread in a quarter is not here (5.32), nor its done row On deck (planned
+-- there and finished), nor a reread row of a book no longer Read.
+INSERT INTO books (id, title) VALUES
+  ('zz-l-reread', 'Zz Reread Deck'), ('zz-l-quarter', 'Zz Reread Quarter'), ('zz-l-done', 'Zz Done Deck'),
+  ('zz-l-again', 'Zz Reading Again');
+INSERT INTO book_status (user_id, book_id, status) VALUES
+  ('zz-user', 'zz-l-reread', 'read'), ('zz-user', 'zz-l-quarter', 'read'), ('zz-user', 'zz-l-done', 'read'),
+  ('zz-user', 'zz-l-again', 'reading');
+INSERT INTO reading_plan (user_id, book_id, period, ordinal, reread) VALUES
+  ('zz-user', 'zz-l-reread', 'on_deck', 3, true), ('zz-user', 'zz-l-quarter', '2027-Q2', 1, true),
+  ('zz-user', 'zz-l-done', 'on_deck', 4, false), ('zz-user', 'zz-l-again', 'on_deck', 5, true);
+DO $$
+DECLARE got text;
+BEGIN
+  SELECT string_agg(book_id || ':' || level || ':' || coalesce(ordinal::text, '-') || ':' || reread, ', '
+                    ORDER BY level, ordinal NULLS LAST, book_id) INTO got
+  FROM listed_level WHERE user_id = 'zz-user' AND (book_id LIKE 'zz-p-%' OR book_id LIKE 'zz-l-%');
+  IF got IS DISTINCT FROM 'zz-p-deck:on_deck:1:false, zz-l-reread:on_deck:3:true, '
+                       || 'zz-p-both:quarter:1:false, zz-p-quarter:quarter:1:false, '
+                       || 'zz-p-someday:someday:-:false, zz-p-year:year:-:false' THEN
+    RAISE EXCEPTION 'listed_level wrong: %', got;
+  END IF;
+END $$;
+
 -- Capacity (task 2.1, F-21, D-37): plan_capacity sums each year's and quarter's
 -- planned words against minutes a day x words a minute x the year's days, a
 -- quarter a quarter of it. Two readers of their own, so the plan rows above

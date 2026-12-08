@@ -1,0 +1,82 @@
+---
+id: TASK-222
+title: 5.40 The Library search finds a series and a universe
+status: Ready
+depends_on: []
+size: S
+model: sonnet
+autonomy: unattended
+ui: true
+plan_status: none
+planned_at_commit:
+---
+
+# TASK-222 — 5.40 The Library search finds a series and a universe
+
+## Goal
+
+Typing a series', subseries' or universe's name into the Library's search lists every book of it, in series order, read ones included.
+
+## Context
+
+- Roadmap: `docs/05-roadmap.md` § 5.40 The Library search finds a series and a universe (M17; owner intake 2026-12-07: *Library searches series*). D-218. Depends on 5.24 and 5.23 (done). Feature F-70. Its **Check:** is the contract; the owner agrees it by merging or edits it first.
+- **Today:** `listBooks`' `q` (`src/db/queries.ts`) matches `b.title ILIKE` or `a.name ILIKE` only, so *Stormlight* finds nothing. 5.23 taught the plan sheet's search (`planSearch`, same file) the series' and universe's names; this is the same for the Library. The pattern to copy is `planSearch`'s match on `bs.name` and `u.name`.
+- **What it matches:** the series' name (`book_series`, already joined as `s`), the subseries' name (`book_subseries`, joined on `b.subseries_id`; add the join) and the universe's name (`book_universes`, already joined as `u`), besides the title and author. 5.24's rule stands: a search lists every status, Unlisted and Parked included, and a chip narrows its matches.
+- **Order:** the Library's sort orders the matches, as it orders any search. The default is *Series*, `s.name` then `b.series_position` (`DEFAULT_SORT` in `src/lib/library-sort.ts`, D-110), so a series' books come in position order with no new ordering rule.
+- `librarySearch` (Add books' own-catalog match, title and author by word) is a different function and is not changed.
+- Data model: `.claude/rules/schema.md` (soft delete). Decisions: D-218, D-110, D-84. Hard rule 4.
+
+## Acceptance criteria
+
+- [ ] AC-1 (roadmap **Check:**, verbatim): (proposed; the owner agrees it by merging or edits it first)
+`npm test`: searching *Stormlight* lists every live book of *The
+Stormlight Archive*, a Read one included, in position order under the
+default sort; *Cosmere* lists the books in that universe; a subseries'
+name lists its books; a title and an author match as before; a
+soft-deleted book is not listed. In the browser (0.11) at 390 and 1280px:
+typing a series' name on `/books/list` lists its books, tapping *Read*
+keeps only its read ones, axe passes.
+- [ ] AC-2: Given a fixture series *Stormlight Archive* with books at positions 1–3 (2 Read, 1 and 3 To read) and one soft-deleted book at position 4, `listBooks` with `q = 'stormlight'` (any case) returns exactly books 1, 2, 3 in that order.
+- [ ] AC-3: With `q` naming the series and the *Read* status chip on, `listBooks` returns book 2 only. With `sort=title`, the same search returns the three books in title order.
+- [ ] AC-4: A search matching one book's title and another book's series lists both. A book is never listed twice when its title and its series both match.
+- [ ] AC-5: `/books/list` with a series' name typed meets the UX floor (`docs/04-design.md` § 10) as the Library already does: axe passes at 390 and 1280px, and nothing on the page resolves to `--danger`.
+
+## Out of scope
+
+- A row for the series itself linking to its page (D-218, not chosen).
+- Add books' search (`librarySearch`) and the plan sheet's (`planSearch`, done in 5.23).
+- Searching by genre or by shelf name.
+
+## Files likely touched
+
+- `src/db/queries.ts`: `listBooks`' `q` clause and the subseries join
+- `test/library-sort.test.ts`, or a new `test/library-search.test.ts`: AC-1's `npm test` half, AC-2 to AC-4
+- `test/e2e/book-list-search.spec.ts`: AC-1's browser half, AC-5
+
+## Verification
+
+- Automated: the unit test above; `test/e2e/book-list-search.spec.ts` at w390-light and w1280-light; `test/library-page.test.tsx` and `test/library-sort.test.ts` still pass.
+- Manual: in `npm run dev`, type a series' name on `/books/list` → its books are listed in position order; tap *Read* → only its read books stay.
+
+## Follow-ups
+
+_Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+## Plan
+
+_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+
+## Review log
+
+_Filled by /implement-task. One line per round._
+
+## Blocked
+
+_Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
+
+## Metrics
+
+- Verify rounds:
+- Review rounds:
+- First-pass AC FAILs:
+- Plan revisions after approval:

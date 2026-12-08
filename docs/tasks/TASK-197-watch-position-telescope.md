@@ -25,6 +25,7 @@ The watch dashboard shows where the show you're watching sits: its franchise's t
 - **The telescope is not built yet** (roadmap 2.5 and 2.5b are open; nothing in `src/components/` draws one). This card may be the first. **Ask at plan time** whether it builds the shared component to `design/Telescope Spec.dc.html` for 2.5 to reuse, or draws only what the card needs.
 - **The skeleton:** 1.8d's `SeasonRowsSkeleton` (`src/components/Skeleton.tsx`) was measured against a fixture of the mockup's markup; re-measure it against the season rows drawn here, within 2px at 360px (from TASK-027).
 - Decisions: D-31, D-179. Design: `design/Telescope Spec.dc.html`; `docs/04-design.md` § 5. The telescope; B1–B6.
+- *From TASK-195 (8.7, PR #426):* the Check's franchise is `seedStarWars(sql, day)` in `test/watch-fixtures.ts`: 14 titles in release order, 7 watched (six films, and The Mandalorian caught up), and Andor (`STAR_WARS.andor`) with season 1 watched and season 2 started three days before `day`, so it is in Now. `test/watch-dashboard.test.ts` proves it reads 7 of 14 in `franchise_progress`. Wire it into the browser seed (`test/e2e/global-setup.ts`) here. Adding it changes the watch first-run state the existing watch specs expect, so they need a look too. The Position read (the Now show's franchise and its titles in release order) is this task's: TASK-195 left it out.
 
 ## Acceptance criteria
 
