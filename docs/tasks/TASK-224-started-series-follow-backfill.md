@@ -1,14 +1,14 @@
 ---
 id: TASK-224
 title: 5.38b The series you've started follow themselves, once
-status: Ready
+status: In progress
 depends_on: []
 size: S
 model: opus
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: ff29f576
 ---
 
 # TASK-224 — 5.38b The series you've started follow themselves, once
@@ -70,7 +70,28 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved by the owner, 2026-12-09: the backfill runs as a **data migration** (Release applies it to production once; a second run writes nothing), with **no undo** (it drops and retypes nothing, so no down file; after a Release a backfilled follow can't be told from one written since; *Not following* is the way out).
+
+**Steps**
+1. `npx drizzle-kit generate --custom --name=follow_started_series`: an empty `drizzle/0047_follow_started_series.sql`, its journal entry and snapshot.
+2. Three `INSERT … SELECT … ON CONFLICT DO NOTHING` statements (`series_follows`, `subseries_follows`, `universe_follows`, `'reading'`), on base tables only (`read_events`, `book_status`, `books`: no views exist when `test:db:reset` migrates, and production's lag). Read = a `read_events` book row (a listen included) or status `read` (what `book_reads` counts); left = a live book with no status or one not `read`/`dnf` (`followFinish`'s test). Series and universe per user; subseries once if any user qualifies (no `user_id`, D-91). An existing row of any state is untouched.
+3. `test/follow-started-migration.test.ts` after `test/on-deck-rank-migration.test.ts`: one transaction, rolled back.
+4. `.claude/rules/schema.md`: "(D-220; planned, not built)" → names migration 0047.
+
+**Files**
+- `drizzle/0047_follow_started_series.sql` (new): the backfill
+- `drizzle/meta/_journal.json`, `drizzle/meta/0047_snapshot.json`: drizzle-kit's entry for it
+- `test/follow-started-migration.test.ts` (new): AC-1 to AC-5
+- `.claude/rules/schema.md`: its line says planned, not built (not in Files likely touched)
+
+**Test strategy** (all in `test/follow-started-migration.test.ts`)
+- AC-1: fixtures A–E, S1, U, plus a second user with their own series row; the exact follow set, B `off`, C `tracking`, a second run changes nothing, `plan_suggestions` lists A's book 2 as `next_in_series`.
+- AC-2: soft-deleted read book / soft-deleted unread book → none; an audio `read_events` row on a book now Listening again → followed (only the read_events branch can follow it); remaining DNF → none; remaining Reading → followed.
+- AC-3: status `read` with no `read_events` row → followed.
+- AC-4: row counts of `book_status`, `read_events`, `reading_plan`, `author_follows` (each non-empty) equal before and after; every existing follow row keeps its state.
+- AC-5: on an empty database it writes nothing; `drizzle.__drizzle_migrations` holds 0047's hash (`test:db:reset` applied it); a second `drizzle-kit migrate` on the test database adds no row.
+
+**Risks**: a book being reread counts as read and as left, so it alone follows its series (the spec's wording); Parked and Unlisted count as left, as at a finish; 5.38c's migrations may collide on 0047 (drift check).
 
 ## Review log
 

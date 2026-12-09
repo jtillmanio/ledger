@@ -463,7 +463,8 @@ Release, test isolation) and the Hard rules a reviewer checks.
   while each has a live book neither read nor DNF, in the finish's
   transaction; nothing else follows for you (no extract, load or sync),
   except 5.38b's one-off backfill of what you had started, run once at a
-  Release (D-220; planned, not built).
+  Release (D-220; migration `0047_follow_started_series`, base tables only,
+  `ON CONFLICT DO NOTHING`, so a stored `off` or `tracking` stays).
   *Not following* on those three is a stored `off`, which every progress view
   reads as `follow_state` NULL; an author or a shelf has no `off`, and its
   *Not following* deletes the row. *On hold* is `tracking` on something
