@@ -77,7 +77,8 @@ const BUDGET: Record<string, { queries: number; waves: number }> = {
   // (one read, not one per run), the authors of the books they created and, from task 4.6, the decisions on the
   // newest run's waiting books (one read, whatever is waiting), together.
   "/settings/calibre": { queries: 5, waves: 1 },
-  // Task 8.2 (TASK-185): one read, whether a live title exists, chooses the first run's search or the header.
+  // Task 8.2 (TASK-185): one read chooses the first run's search or the header; from task 8.3 (TASK-187) that read
+  // is the watch list itself, every title with its facts, credit and seasons: no rows is the first run.
   "/watch": { queries: 1, waves: 1 },
   // The add screen (task 8.2): the page asks nothing; TMDB is asked by the route when you search.
   "/watch/add": { queries: 0, waves: 0 },

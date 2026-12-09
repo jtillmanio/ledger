@@ -1,14 +1,14 @@
 ---
 id: TASK-187
 title: 8.3 Lists and season progress (2 of 5) — the watch list: rows with their facts, derived progress, inline status
-status: Ready
+status: In progress
 depends_on: [TASK-186, TASK-185]
 size: M
 model: sonnet
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: a667785c
 ---
 
 # TASK-187 — 8.3 Lists and season progress (2 of 5) — the watch list: rows with their facts, derived progress, inline status
@@ -74,9 +74,37 @@ additions.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- Frame B16 writes a film's runtime *1 h 49*, the roadmap and AC-2 *2h 49m* (other frames use *2h 46m*): the list follows the roadmap; the frame is redrawn in the design tool (approved at plan)
+- The row's title opens the film or show sheet once 8.4 builds it: today it is plain text (approved at plan)
+- The row's director or creator links to their person page once 8.10 builds it: today it is plain text (approved at plan)
+- `TitleRow` and `TitleStatus` are only the watch routes' components but aren't named in `MEDIUM_COMPONENTS` (`scripts/lib/ci-scope.mjs`), so a later PR touching only them runs every area of the browser suite
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+_Approved 2026-12-08 (owner: "use all recommendations for plan and approve plan")._
+
+**Steps**
+1. `watchList()` in `src/db/watch-queries.ts`: one statement, every live title (hard rule 4), films and shows, ordered by name: kind, id, name, year, place (a show's first network, a film's first studio), runtime, poster, the first director (film) or creator (show) by ordinal then name, the film's `title_status` (none reads `to_watch`) or the show's `show_progress` state, its rating and watched day, and for a show `show_progress`'s totals, watched count and next season, and its seasons ≥ 1 (id, number, episodes, air year, status, rating) as JSON. Nothing stored (hard rule 2).
+2. Wording in `src/lib/format.ts`: `runtimeWords(169)` → *2h 49m* (*2h*, *45m* at the edges), `seasonsWords(3, 28)` → *3 seasons · 28 episodes* (singular forms; no episodes → *3 seasons*), `seasonProgress(1, 3)` → *1 of 3 seasons*.
+3. `src/components/TitleRow.tsx` (server): `RowCover` from TMDB's documented image base (no API call at render), the title, *Directed by* / *Created by* on the second line, the grey facts line (*2024 · A24 · 2h 49m*, *2022 · HBO · 3 seasons · 28 episodes*), a show's *1 of 3 seasons · next S2*, then the control.
+4. `src/components/TitleStatus.tsx` (client), BookStatus's shape: the badge (the stored film status, the show's derived state) is the button that opens the panel. A film: *To watch · Watching · Watched · Dropped* (`aria-pressed`, Dropped the grey `.dnf` stop, MR-D24); once watched, Watched is pressed and does nothing, and a separate *Watched again* logs the rewatch (TASK-186's note). A show: one line per season with *To watch · Watching · Watched* (and *Watched again*), then the show's own *Dropped* toggle (sends `dropped` / `null`). The day: a *Watched on* date input (today by default, never after; cleared = unknown) sent with a Watched mark (D-214 (2)); a *Rating* select (0.5–5 in halves, *—* clears; D-214 (1)) for the film, the show and each season. Every write goes through `POST /api/watch/status`, then `router.refresh()` (no reload), and pushes an Undo whose inverse is `DELETE { change }`; a 409 or failure says so through the toast's `fail`. 44px options on a phone.
+5. `/watch` (`page.tsx`): `watchList()` replaces `watchTracksAny()` (still one query, one wave); with rows it draws the list under a mono count; with none, TASK-185's first run, unchanged.
+6. `loading.tsx` paints the list's rows (`BookRowsSkeleton`: cover box, title, sub-line, badge); new `error.tsx`: a neutral line with a grey ×, *Try again*.
+7. CSS in `globals.css` for the row and season lines, tokens only (hard rule 6).
+
+**Files**: `src/db/watch-queries.ts` (the read; *flagged*: the task named `queries.ts`, but watch's reads live here since TASK-195), `src/lib/format.ts`, `src/components/TitleRow.tsx` (new), `src/components/TitleStatus.tsx` (new), `src/app/watch/page.tsx`, `src/app/watch/loading.tsx`, `src/app/watch/error.tsx` (new, *flagged*: AC-5's error state), `src/app/globals.css` (*flagged*), `test/watch-list.test.ts` (new), `test/e2e/watch-list.spec.ts` (new), `test/loading-states.test.tsx` and `test/query-budget.test.ts` (*flagged*: /watch's skeleton pieces and the budget's comment move with it).
+
+**Test strategy**
+- AC-1 (this task's part): `test/e2e/watch-list.spec.ts` › "a show row reads its totals from show_progress…" (seeded show: 10 + 10 + 8 episodes); `test/watch-list.test.ts` › the read reports show_progress's totals, derived state and next season, and a film's status from title_status.
+- AC-2: `test/watch-list.test.ts` › the wording (*1 of 3 seasons*, *3 seasons · 28 episodes*, *2h 49m*) and the read's fields; the browser spec reads them on the rows.
+- AC-3: the spec › choosing Watched on S2 writes `season_status` without a reload, the row reads *2 of 3 seasons · next S3*; Undo puts the row and the database back.
+- AC-4: the read test (first director / creator, by ordinal) and the spec (the second lines).
+- AC-5: the spec's FLOOR test (axe, contrast, 24/44px targets, no horizontal scroll, screenshots at each layout, light and dark); the loading skeleton (`loading-states.test.tsx`) and the error state (rendered and checked in the browser, as started-series.spec does).
+
+**Revision 1 (after approval)**: `test/e2e/shard-times.json` gains the new spec's time (`w390-light|watch-list.spec.ts`, 20 s), as earlier task PRs did for theirs: without it the committed 10-shard plan priced the spec at the default and `test/e2e-shards.test.ts` failed its 3% balance (verify R1).
+
+**Risks**: a show with many seasons makes a long panel (it only opens on demand); the list holds every title in one read (fine at hundreds; filters are TASK-188's).
+**Size**: 12 files counting tests, over the 8 the split rule names; kept whole (owner's "use all recommendations"): this is already 2 of 5, and the extra files are CSS, an error boundary and two lines in existing tests.
 
 ## Review log
 

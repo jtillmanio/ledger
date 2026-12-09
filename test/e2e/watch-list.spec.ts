@@ -1,0 +1,272 @@
+// @area: watch
+// Task 8.3, part 2 of 5 (TASK-187, F-51; D-179, D-214, MR-D24; frame B16 in design/MR-B2-Watch-screens-1.dc.html):
+// the watch list on /watch in a real browser, on the TEST database. A show row reads its season and episode
+// totals from show_progress (the Check's browser clause), its derived progress and next season; a film reads its
+// runtime; each its director or creator on the second line (AC-1, AC-2, AC-4). Watched on a season, from the
+// list, writes it in place, moves the row's progress on, and the toast's Undo puts both back (AC-3); a watched
+// film's Watched does nothing, and *Watched again* logs the rewatch. The list meets the UX floor at every width,
+// light and dark, with its loading and error states (AC-5). The read and the wording are test/watch-list.test.ts's;
+// the writes TASK-186's. Each test sets its own widths and themes, so each runs once, at w390-light.
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { expect, test, type Page } from "@playwright/test";
+import WatchError from "../../src/app/watch/error";
+import WatchLoading from "../../src/app/watch/loading";
+import { testSql, type TestSql } from "../db";
+import {
+  contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, screenshot, tokenColour,
+} from "./helpers";
+
+const ONCE = { tag: "@at-w390-light" };
+const AXE = [
+  "nested-interactive", "button-name", "link-name", "color-contrast", "aria-allowed-attr", "aria-allowed-role",
+  "aria-prohibited-attr", "aria-valid-attr-value", "aria-hidden-focus", "landmark-unique", "duplicate-id-aria",
+  "target-size", "heading-order", "label", "label-content-name-mismatch", "select-name", "list", "listitem",
+];
+/** ui.viewports in .claude/kit.json. */
+const VIEWPORTS = [[360, 780], [390, 844], [412, 915], [768, 1024], [1024, 768], [1280, 800]] as const;
+
+const SHOW = "tv-870001";
+const FILM = "movie-870002";
+const WATCHED = "movie-870003";
+const TITLES = [SHOW, FILM, WATCHED];
+const PEOPLE = ["person-870101", "person-870102", "person-870103"];
+
+async function db<T>(fn: (sql: TestSql) => Promise<T>): Promise<T> {
+  const sql = testSql();
+  try {
+    return await fn(sql);
+  } finally {
+    await sql.end();
+  }
+}
+
+const clean = () => db(async (sql) => {
+  // Cascades to the seasons, their status rows, the status rows, the log and the credits.
+  await sql`DELETE FROM titles WHERE id = ANY(${TITLES}::text[])`;
+  await sql`DELETE FROM people WHERE id = ANY(${PEOPLE}::text[])`;
+});
+
+/** Succession (3 seasons of 10, 10 and 8 episodes, 28 in all; season 1 watched), Interstellar (169 minutes, to
+ * watch) and Arrival (watched once): fixtures, not the frame's data (D-7). */
+async function seed() {
+  await clean();
+  await db(async (sql) => {
+    await sql`INSERT INTO titles (id, tmdb_id, kind, name, release_year, tmdb_status, networks)
+      VALUES (${SHOW}, 870001, 'tv', 'Succession', 2018, 'Ended', ARRAY['HBO'])`;
+    for (const [n, episodes, year] of [[1, 10, 2018], [2, 10, 2019], [3, 8, 2021]]) {
+      await sql`INSERT INTO seasons (id, title_id, season_number, episode_count, air_year)
+        VALUES (${`${SHOW}-s${n}`}, ${SHOW}, ${n}, ${episodes}, ${year})`;
+    }
+    await sql`INSERT INTO season_status (season_id, status, watched_on) VALUES (${`${SHOW}-s1`}, 'watched', '2026-01-05')`;
+    await sql`INSERT INTO watch_events (season_id, watched_on) VALUES (${`${SHOW}-s1`}, '2026-01-05')`;
+    await sql`INSERT INTO titles (id, tmdb_id, kind, name, release_year, runtime, studios)
+      VALUES (${FILM}, 870002, 'movie', 'Interstellar', 2014, 169, ARRAY['Paramount', 'Syncopy']),
+             (${WATCHED}, 870003, 'movie', 'Arrival', 2016, 116, ARRAY['FilmNation'])`;
+    await sql`INSERT INTO title_status (title_id, kind, status) VALUES (${FILM}, 'movie', 'to_watch')`;
+    await sql`INSERT INTO title_status (title_id, kind, status, watched_on) VALUES (${WATCHED}, 'movie', 'watched', '2026-02-01')`;
+    await sql`INSERT INTO watch_events (title_id, watched_on) VALUES (${WATCHED}, '2026-02-01')`;
+    await sql`INSERT INTO people (id, tmdb_id, name) VALUES
+      ('person-870101', 870101, 'Jesse Armstrong'), ('person-870102', 870102, 'Christopher Nolan'),
+      ('person-870103', 870103, 'Denis Villeneuve')`;
+    await sql`INSERT INTO title_credits (title_id, person_id, role, ordinal) VALUES
+      (${SHOW}, 'person-870101', 'creator', NULL), (${FILM}, 'person-870102', 'director', NULL),
+      (${WATCHED}, 'person-870103', 'director', NULL)`;
+  });
+}
+
+test.beforeEach(seed);
+test.afterAll(clean);
+
+const row = (page: Page, id: string) => page.locator(`.title-row[data-title-id="${id}"]`);
+const toggle = (page: Page, id: string) => row(page, id).locator(".status-toggle");
+const toast = (page: Page) => page.locator(".toast");
+
+/** Every element's drawn colours: none is --danger's (Dropped is grey, MR-D24; an error is neutral). */
+async function expectNoDanger(page: Page) {
+  const danger = await tokenColour(page, "--danger");
+  const hits = await page.evaluate((red) => {
+    const props = ["color", "background-color", "border-top-color", "border-right-color", "border-bottom-color",
+      "border-left-color", "outline-color", "fill", "stroke"];
+    const out: string[] = [];
+    for (const el of document.body.querySelectorAll("*")) {
+      const cs = getComputedStyle(el);
+      if (cs.display === "none") continue;
+      for (const p of props) {
+        const v = cs.getPropertyValue(p);
+        if (v === red && !(p.startsWith("border") && parseFloat(cs.getPropertyValue(p.replace("color", "width"))) === 0)
+          && !(p === "outline-color" && cs.outlineStyle === "none")) out.push(`${el.tagName.toLowerCase()}.${el.className} ${p}`);
+      }
+    }
+    return out;
+  }, danger);
+  expect(hits).toEqual([]);
+}
+
+test("a show row reads its totals from show_progress, its progress and next season; a film its runtime; each its director or creator (AC-1, AC-2, AC-4)", ONCE, async ({ page }) => {
+  await page.goto("/watch");
+  await expect(page.locator(".title-row")).toHaveCount(3);
+  // By name: Arrival, Interstellar, Succession.
+  await expect(page.locator(".title-row .row-title")).toHaveText(["Arrival", "Interstellar", "Succession"]);
+  await expect(page.locator(".watch-count")).toHaveText("3 tracked: 2 films, 1 show.");
+
+  const show = row(page, SHOW);
+  await expect(show.locator(".title-facts")).toHaveText("2018 · HBO · 3 seasons · 28 episodes");
+  await expect(show.locator(".title-progress")).toHaveText("1 of 3 seasons · next S2");
+  await expect(show.locator(".title-person")).toHaveText("Created by Jesse Armstrong");
+  await expect(toggle(page, SHOW)).toHaveText("Status of Succession: watching");
+
+  const film = row(page, FILM);
+  await expect(film.locator(".title-facts")).toHaveText("2014 · Paramount · 2h 49m");
+  await expect(film.locator(".title-person")).toHaveText("Directed by Christopher Nolan");
+  await expect(film.locator(".title-progress")).toHaveCount(0);
+  await expect(toggle(page, FILM)).toHaveText("Status of Interstellar: to watch");
+
+  // The second line is the person, the third the facts, as B16 draws them.
+  const lines = await film.locator(".row-text > .row-sub").evaluateAll((els) => els.map((e) => e.className));
+  expect(lines).toEqual(["row-sub title-person", "row-sub title-facts"]);
+  // The facts are grey (--muted), as is the person.
+  for (const cls of [".title-facts", ".title-person"]) {
+    expect(await film.locator(cls).evaluate((el) => getComputedStyle(el).color)).toBe(await tokenColour(page, "--muted"));
+  }
+});
+
+test("Watched on S2 from the list writes it without a reload, the row's progress moves on, and the toast's Undo puts both back (AC-3)", ONCE, async ({ page }) => {
+  await page.goto("/watch");
+  await hydrated(toggle(page, SHOW));
+  await page.evaluate(() => { (window as unknown as { stayed: boolean }).stayed = true; });
+
+  await toggle(page, SHOW).click();
+  await expect(toggle(page, SHOW)).toHaveAttribute("aria-expanded", "true");
+  const s2 = row(page, SHOW).getByRole("group", { name: "Status of Succession S2" });
+  await expect(s2.getByRole("button", { name: "To watch" })).toHaveAttribute("aria-pressed", "true");
+  await s2.getByRole("button", { name: "Watched", exact: true }).click();
+
+  await expect(row(page, SHOW).locator(".title-progress")).toHaveText("2 of 3 seasons · next S3");
+  await expect(s2.getByRole("button", { name: "Watched", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(toast(page)).toContainText("Succession S2: watched");
+  expect(await db((sql) => sql`SELECT status FROM season_status WHERE season_id = ${`${SHOW}-s2`}`)).toEqual([{ status: "watched" }]);
+  expect(await db((sql) => sql`SELECT count(*)::int AS n FROM watch_events WHERE season_id = ${`${SHOW}-s2`}`)).toEqual([{ n: 1 }]);
+  // Derived, never stored: the show has no status row of its own.
+  expect(await db((sql) => sql`SELECT count(*)::int AS n FROM title_status WHERE title_id = ${SHOW}`)).toEqual([{ n: 0 }]);
+  // No reload: the window is the same one.
+  expect(await page.evaluate(() => (window as unknown as { stayed?: boolean }).stayed)).toBe(true);
+
+  await toast(page).getByRole("button", { name: "Undo" }).click();
+  await expect(row(page, SHOW).locator(".title-progress")).toHaveText("1 of 3 seasons · next S2");
+  await expect(s2.getByRole("button", { name: "To watch" })).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => db((sql) => sql`SELECT count(*)::int AS n FROM watch_events WHERE season_id = ${`${SHOW}-s2`}`))
+    .toEqual([{ n: 0 }]);
+  expect(await db((sql) => sql`SELECT count(*)::int AS n FROM season_status WHERE season_id = ${`${SHOW}-s2`} AND status = 'watched'`))
+    .toEqual([{ n: 0 }]);
+  expect(await page.evaluate(() => (window as unknown as { stayed?: boolean }).stayed)).toBe(true);
+});
+
+test("a watched film's Watched writes nothing; Watched again logs a rewatch of the first and keeps one status row", ONCE, async ({ page }) => {
+  const posts: string[] = [];
+  page.on("request", (r) => { if (r.url().endsWith("/api/watch/status") && r.method() === "POST") posts.push(r.postData() ?? ""); });
+  await page.goto("/watch");
+  await hydrated(toggle(page, WATCHED));
+  await toggle(page, WATCHED).click();
+  const group = row(page, WATCHED).getByRole("group", { name: "Status of Arrival" });
+  const watched = group.getByRole("button", { name: "Watched", exact: true });
+  await expect(watched).toHaveAttribute("aria-pressed", "true");
+  await expect(row(page, WATCHED).locator(".date-line")).toContainText("Watched 1 Feb 2026");
+  await watched.click();
+  // The same tap again is no second watch.
+  await page.waitForLoadState("networkidle");
+  expect(posts).toEqual([]);
+
+  await row(page, WATCHED).getByRole("button", { name: "Watched again" }).click();
+  await expect(toast(page)).toContainText("Arrival: watched again");
+  const events = () => db((sql) => sql`SELECT id, rewatch_of FROM watch_events WHERE title_id = ${WATCHED} ORDER BY id`);
+  await expect.poll(async () => (await events()).length).toBe(2);
+  const [first, second] = await events();
+  expect(second.rewatch_of).toBe(first.id);
+  expect(await db((sql) => sql`SELECT count(*)::int AS n FROM title_status WHERE title_id = ${WATCHED}`)).toEqual([{ n: 1 }]);
+
+  await toast(page).getByRole("button", { name: "Undo" }).click();
+  await expect.poll(async () => (await events()).length).toBe(1);
+});
+
+test("the list meets the floor at every width, light and dark: real named controls, 44px on a phone row, axe and contrast clean, nothing --danger (AC-5)", ONCE, async ({ page }, info) => {
+  for (const [width, height] of VIEWPORTS) {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.goto("/watch");
+    await hydrated(toggle(page, SHOW));
+    const min = width < 768 ? 44 : 24;
+    for (const id of TITLES) {
+      const t = toggle(page, id);
+      expect(await t.evaluate((el) => el.tagName)).toBe("BUTTON");
+      expect((await t.boundingBox())!.height, `${id} badge at ${width}px`).toBeGreaterThanOrEqual(min);
+    }
+    // Open the show and a film: every option is a real button, named by its group, at the floor's size.
+    await toggle(page, SHOW).click();
+    await toggle(page, FILM).click();
+    const options = await page.locator(".title-panel button, .title-panel select, .title-panel input").all();
+    expect(options.length).toBeGreaterThan(10);
+    for (const o of options) {
+      const box = (await o.boundingBox())!;
+      expect(box.height, `${await o.evaluate((el) => el.outerHTML.slice(0, 80))} at ${width}px`).toBeGreaterThanOrEqual(min);
+    }
+    await expect(row(page, FILM).getByRole("group", { name: "Status of Interstellar" }).getByRole("button"))
+      .toHaveText(["To watch", "Watching", "Watched", "Dropped"]);
+    await expect(row(page, SHOW).getByRole("combobox", { name: "Rating for Succession S3" })).toBeVisible();
+    await expectNoHorizontalScroll(page);
+    await expectNoDanger(page);
+    if (width === 360 || width === 768 || width === 1280) {
+      await expectNoAxeViolations(page, AXE);
+      for (const scheme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme: scheme });
+        expect(await contrastFailures(page), `${width}px ${scheme}`).toEqual([]);
+        await expectNoDanger(page);
+      }
+      await page.emulateMedia({ colorScheme: "light" });
+    }
+    // `screenshot` writes the dark theme beside the light one.
+    await screenshot(page, info, `watch-list-${width}`);
+  }
+});
+
+/** Puts `markup` where the page's <main> is: a state the shared database can't produce on demand. */
+async function swapMain(page: Page, markup: string) {
+  // After hydration: a swap before it is a mismatch, and React draws its own tree over it.
+  await hydrated(toggle(page, SHOW));
+  await page.evaluate((m) => { document.querySelector("main")!.outerHTML = m; }, markup);
+}
+
+test("the error state: a neutral line and a real Try again, never red (AC-5)", ONCE, async ({ page }, info) => {
+  for (const [width, height] of [[360, 780], [1280, 800]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/watch");
+    await swapMain(page, renderToStaticMarkup(WatchError({ error: new Error("boom"), reset: () => {} })));
+    await expect(page.locator("main").getByRole("alert")).toHaveText("× Couldn't load your films and shows.");
+    const retry = page.getByRole("button", { name: "Try again", exact: true });
+    await expect(retry).toBeVisible();
+    expect((await retry.boundingBox())!.height).toBeGreaterThanOrEqual(24);
+    await expectNoHorizontalScroll(page);
+    await expectNoAxeViolations(page, AXE);
+    expect(await contrastFailures(page), `${width}px`).toEqual([]);
+    await expectNoDanger(page);
+    await screenshot(page, info, `watch-list-error-${width}`);
+  }
+});
+
+test("the loading skeleton paints the list's rows: a cover's box, a title, a sub-line and the badge (AC-5)", ONCE, async ({ page }, info) => {
+  for (const [width, height] of [[360, 780], [1280, 800]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/watch");
+    await expect(row(page, FILM)).toBeVisible();
+    const loadedCover = (await row(page, FILM).locator(".rcv").boundingBox())!;
+    await swapMain(page, renderToStaticMarkup(createElement(WatchLoading)));
+    await expect(page.locator("main[aria-busy=true]")).toBeVisible();
+    const sk = page.locator(".sk-bookrow").first();
+    await expect(sk).toBeVisible();
+    // The cover's box is the loaded row's, so a cover arriving moves nothing.
+    const skCover = (await sk.locator(".rcv").boundingBox())!;
+    expect(Math.abs(skCover.width - loadedCover.width)).toBeLessThanOrEqual(1);
+    expect(Math.abs(skCover.height - loadedCover.height)).toBeLessThanOrEqual(1);
+    await screenshot(page, info, `watch-list-loading-${width}`);
+  }
+});

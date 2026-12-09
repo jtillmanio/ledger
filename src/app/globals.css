@@ -2875,3 +2875,27 @@ section[data-plan="year"] h2.group-head{color:var(--blocked)}
    Library's genre chips (hue identifies data, and a genre's hue stays on the plan rail, D-149). */
 h3.deck-genre{margin:1.25rem 0 .5rem;font-size:.8125rem;line-height:1.25rem;font-weight:600;color:var(--ink-2)}
 h3.deck-genre .n{font-size:.6875rem;font-weight:500;color:var(--muted)}
+
+/* The watch list (task 8.3, TASK-187; frame B16): a title's facts in grey under it, a show's derived progress,
+   and the status control, books' shape (`.status-toggle`, `.opts`). A show's control lists its seasons, each
+   with its status and rating; the title's own Dropped, rating and day follow. 44px on a phone (the UX floor). */
+.watch-count{margin:0 0 .75rem}
+.title-rows .title-row .row-sub{margin-top:.125rem}
+.title-progress{color:var(--ink-2)}
+.title-panel{margin-top:.25rem}
+.season-lines{list-style:none;margin:.5rem 0 0;padding:0;border-top:1px solid var(--rule)}
+.season-line{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem .75rem;padding:.5rem 0;border-bottom:1px solid var(--rule)}
+.season-line .season-name{flex:0 0 100%;font-size:.875rem;font-weight:500}
+.season-line .opts{margin:0}
+.title-whole{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .75rem;margin-top:.625rem}
+.title-whole .opts{margin:0}
+.title-rating,.title-day{display:inline-flex;align-items:center;gap:.375rem;font-size:.8125rem;color:var(--muted)}
+.title-rating select,.title-day input{font:inherit;font-family:var(--mono);font-size:.875rem;color:var(--ink);
+  background:var(--surface);border:1px solid var(--faint-deco);border-radius:var(--r-md);padding:.25rem .5rem;min-height:32px}
+.title-rating select{cursor:pointer}
+.title-rating select:focus-visible,.title-day input:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.title-panel [aria-disabled="true"]{cursor:progress}
+@media (max-width:767px){
+  .title-rating select,.title-day input{min-height:44px}
+  .title-row .status-toggle{min-height:44px;min-width:44px;padding-inline:.75rem}
+}
