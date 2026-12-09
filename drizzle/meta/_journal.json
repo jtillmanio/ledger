@@ -330,6 +330,13 @@
       "when": 1796767366358,
       "tag": "0046_suggest_author_years",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1796794141422,
+      "tag": "0047_follow_started_series",
+      "breakpoints": true
     }
   ]
 }
