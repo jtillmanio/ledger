@@ -1,0 +1,57 @@
+import { bookInitials, RowCover } from "@/components/Cover";
+import TitleStatus from "@/components/TitleStatus";
+import type { ListRow } from "@/db/watch-queries";
+import { runtimeWords, seasonProgress, seasonsWords } from "@/lib/format";
+import { DEFAULT_IMAGE_BASE } from "@/lib/tmdb";
+
+/** A poster is `${imageBase}${size}${posterPath}`: w185, as the add screen's, sharp at 2× in the row's box. */
+const POSTER_SIZE = "w185";
+
+/** The grey facts line (task 8.3, roadmap *Browsing shows the facts*): year, network or studio, and length: a
+ * film's runtime (*2h 49m*) or a show's *3 seasons · 28 episodes* from show_progress. */
+export function titleFacts(row: ListRow): string | null {
+  const length = row.kind === "tv"
+    ? seasonsWords(row.total_seasons ?? 0, row.total_episodes ?? 0)
+    : runtimeWords(row.runtime);
+  const parts = [row.release_year?.toString() ?? null, row.place, length].filter((p): p is string => Boolean(p));
+  return parts.length > 0 ? parts.join(" · ") : null;
+}
+
+/** A show's derived progress (2.20): *1 of 3 seasons · next S2*, the next season left off once every one is
+ * watched; null on a film or a show with no season known. Never a stored status. */
+export function titleProgress(row: ListRow): string | null {
+  if (row.kind !== "tv") return null;
+  const progress = seasonProgress(row.watched_seasons ?? 0, row.total_seasons ?? 0);
+  if (!progress) return null;
+  return row.next_season !== null ? `${progress} · next S${row.next_season}` : progress;
+}
+
+/**
+ * One title on the watch list (task 8.3, TASK-187; frame B16, design/MR-B2-Watch-screens-1.dc.html): its
+ * poster (the documented TMDB image base, so the page calls no API, ui.md), the title, the director (a film)
+ * or creator (a show) on the second line, the facts in grey, a show's derived progress, and the status control
+ * (`TitleStatus`), which writes the status, day and rating in place. The title opens the sheet once 8.4 builds
+ * it; the name links to the person page with 8.10.
+ */
+export default function TitleRow({ row }: { row: ListRow }) {
+  const facts = titleFacts(row);
+  const progress = titleProgress(row);
+  const poster = row.poster_path ? `${DEFAULT_IMAGE_BASE}${POSTER_SIZE}${row.poster_path}` : null;
+  return (
+    <article className="row cover-row title-row" data-title-id={row.id}>
+      <RowCover url={poster} text={bookInitials(row.name)} />
+      <div className="rb row-text">
+        <span className="row-head"><span className="row-title">{row.name}</span></span>
+        {row.person && (
+          <span className="row-sub title-person">{row.kind === "tv" ? "Created by" : "Directed by"} {row.person}</span>
+        )}
+        {facts && <span className="row-sub title-facts">{facts}</span>}
+        {progress && <span className="row-sub title-progress">{progress}</span>}
+        <div className="row-control">
+          <TitleStatus titleId={row.id} kind={row.kind} name={row.name} status={row.status} rating={row.rating}
+            watchedOn={row.watched_on} seasons={row.seasons} />
+        </div>
+      </div>
+    </article>
+  );
+}

@@ -129,6 +129,29 @@ export function wordsK(words: number | null): string | null {
   return words ? `${Math.round(words / 1000)}k` : null;
 }
 
+/** A film's runtime as the watch list prints it (task 8.3): `2h 49m`, `2h`, `45m`; null when unknown. */
+export function runtimeWords(minutes: number | null): string | null {
+  if (!minutes || minutes < 1) return null;
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  if (h === 0) return `${m}m`;
+  return m === 0 ? `${h}h` : `${h}h ${m}m`;
+}
+
+const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+
+/** A show's length (task 8.3), from show_progress: `3 seasons · 28 episodes`; the seasons alone when no
+ * episode count is known; null with no season. */
+export function seasonsWords(seasons: number, episodes: number): string | null {
+  if (seasons < 1) return null;
+  return episodes > 0 ? `${plural(seasons, "season")} · ${plural(episodes, "episode")}` : plural(seasons, "season");
+}
+
+/** A show's derived progress (task 8.3, 2.20): `1 of 3 seasons`; null with no season. */
+export function seasonProgress(watched: number, total: number): string | null {
+  return total < 1 ? null : `${watched} of ${plural(total, "season")}`;
+}
+
 /** What a book's place line is built from; the ids, where a caller has them, make its names links (task 5.9). */
 type PlaceOf = {
   universe: string | null; series: string | null; series_position: number | null;

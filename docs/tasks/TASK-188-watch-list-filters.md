@@ -25,6 +25,7 @@ You can narrow the watchlist to films or shows, a genre, a network, a studio, a 
 - **In the URL**, combinable, parsed in one place as the Library's are (`src/lib/library-sort.ts`, D-110). TASK-189 stores exactly this shape, so the plan names it.
 - **The desktop filter rail** is frame B19 (`design/MR-B2-Watch-screens-1.dc.html`); phone chips as books' (`src/components/ChipMenu.tsx`, `src/components/GenreRow.tsx`).
 - Decisions: D-74, D-110. Design: B19; `docs/04-design.md` § 11. Interface.
+- *From TASK-187 (8.3, PR #444):* the list's row and control are `src/components/TitleRow.tsx` and `src/components/TitleStatus.tsx`, its read `watchList()` in `src/db/watch-queries.ts` (one statement: `place` is a show's first network or a film's first studio, `person` the first director or creator). Neither component is named in `MEDIUM_COMPONENTS` (`scripts/lib/ci-scope.mjs`), so a PR touching only them runs every area of the browser suite: name them there under a `watch` key (with `test/ci-scope.test.ts`'s import walk) if this task touches them.
 
 ## Acceptance criteria
 

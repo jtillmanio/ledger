@@ -225,6 +225,76 @@ export async function watchYearSoFar(year: number): Promise<WatchYear> {
   return row;
 }
 
+/** A show's season on the watch list: its own status (`to_watch` when it has no row) and rating. */
+export type ListSeason = {
+  id: string;
+  number: number;
+  episodes: number | null;
+  air_year: number | null;
+  status: "to_watch" | "watching" | "watched";
+  rating: number | null;
+};
+
+/**
+ * One watch list row (task 8.3, TASK-187). `place` is a show's first network or a film's first studio;
+ * `person` the first director (a film) or creator (a show). `status` is a film's `title_status` (`to_watch`
+ * with no row) or a show's `show_progress` state, derived from its seasons, never stored (2.20). `rating` is
+ * the title's own; `watched_on` a film's first watch day (NULL on a show). The totals, watched count and next
+ * season are show_progress's, NULL on a film, and `seasons` is empty on one.
+ */
+export type ListRow = {
+  kind: "movie" | "tv";
+  id: string;
+  name: string;
+  release_year: number | null;
+  place: string | null;
+  runtime: number | null;
+  poster_path: string | null;
+  person: string | null;
+  status: string;
+  rating: number | null;
+  watched_on: string | null;
+  total_seasons: number | null;
+  total_episodes: number | null;
+  watched_seasons: number | null;
+  next_season: number | null;
+  seasons: ListSeason[];
+};
+
+/**
+ * The watch list (task 8.3, TASK-187; F-51): every live film and show (hard rule 4: show_progress leaves out
+ * a removed show, the film half says so), by name. One statement: the credit and the seasons are subqueries,
+ * so a show with ten seasons is still one row. The first director or creator is the lowest billing ordinal,
+ * then the name (TMDB bills no ordinal for crew, so the name decides). Season 0, TMDB's Specials, is not
+ * listed, as show_progress doesn't count it. Filters are TASK-188's.
+ */
+export async function watchList(): Promise<ListRow[]> {
+  return sql<ListRow[]>`
+    SELECT t.kind, t.id, t.name, t.release_year,
+           CASE WHEN t.kind = 'tv' THEN t.networks[1] ELSE t.studios[1] END AS place,
+           t.runtime, t.poster_path,
+           (SELECT p.name FROM title_credits c JOIN people p ON p.id = c.person_id
+            WHERE c.title_id = t.id AND c.role = CASE WHEN t.kind = 'tv' THEN 'creator' ELSE 'director' END
+            ORDER BY c.ordinal NULLS LAST, p.name, p.id LIMIT 1) AS person,
+           CASE WHEN t.kind = 'tv' THEN sp.state ELSE COALESCE(ts.status, 'to_watch') END AS status,
+           ts.rating,
+           CASE WHEN t.kind = 'movie' THEN ts.watched_on::text END AS watched_on,
+           sp.total_seasons, sp.total_episodes, sp.watched_seasons, sp.next_season,
+           COALESCE((
+             SELECT json_agg(json_build_object(
+                      'id', s.id, 'number', s.season_number, 'episodes', s.episode_count, 'air_year', s.air_year,
+                      'status', COALESCE(ss.status, 'to_watch'), 'rating', ss.rating)
+                    ORDER BY s.season_number)
+             FROM seasons s LEFT JOIN season_status ss ON ss.season_id = s.id
+             WHERE s.title_id = t.id AND s.season_number >= 1), '[]'::json) AS seasons
+    FROM titles t
+    LEFT JOIN title_status ts  ON ts.title_id = t.id
+    LEFT JOIN show_progress sp ON sp.title_id = t.id
+    WHERE t.deleted_at IS NULL AND (t.kind = 'movie' OR sp.title_id IS NOT NULL)
+    ORDER BY lower(t.name), t.name, t.id
+  `;
+}
+
 /**
  * Whether anything is tracked (task 8.2, TASK-185): a live `titles` row, a film or a show. With none, /watch
  * opens on the TMDB search, never a *no items* message (frame B27); a removed title doesn't count (hard rule 4).
