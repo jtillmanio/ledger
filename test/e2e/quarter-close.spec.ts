@@ -259,6 +259,8 @@ test("AC-3: the Inbox row is Close <quarter> with a Review button that opens the
 for (const at of ["w390-light", "w1280-light"]) {
   test(`AC-4 (${at}): with Plan due for the quarter too, one line (Plan <quarter> · 2 left from ${FROM}) opens the plan sheet on Left from ${FROM} first; deciding E Next quarter adds E to the quarter's plan; the Inbox has one row, now 1 left`, { tag: `@at-${at}` }, async ({ page }) => {
     await seed(false);
+    // The sheet opens on *Recommended* (task 5.38c, TASK-226, AC-4): Left from comes first there and in *By reason*.
+    await withSql((sql) => sql`UPDATE reading_settings SET plan_view = 'recommended' WHERE user_id = ${E2E_USER}`);
     await page.goto("/books");
     await hydrated(page.locator("main.books-dash"));
     await expect(closeLine(page)).toHaveCount(0);
@@ -280,6 +282,12 @@ for (const at of ["w390-light", "w1280-light"]) {
     expect(names).toEqual(["Next quarter: Close E", "On deck: Close E", "Someday: Close E", "Park: Close E"]);
     await noDanger(page, sheet);
     await expectNoAxeViolations(page, AXE);
+    // Both views (task 5.38c): Recommended's ranked section comes after Left from, and By reason keeps it first too.
+    await expect(sheet.getByRole("radio", { name: "Recommended" })).toBeChecked();
+    await sheet.getByRole("radio", { name: "By reason" }).check();
+    await expect(sheet.getByRole("radio", { name: "By reason" })).toBeChecked();
+    await expect(sheet.locator('section.ps-group[data-reason="recommended"]')).toHaveCount(0);
+    await expect(first).toHaveAttribute("data-reason", "left_from");
 
     await rowOf(first, "e").getByRole("button", { name: /^Next quarter/ }).click();
     await expect(rowOf(first, "e").locator(".cl-done")).toContainText(`✓ ${INTO_NAME}`);

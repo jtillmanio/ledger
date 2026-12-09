@@ -1,14 +1,14 @@
 ---
 id: TASK-226
 title: 5.38c Recommended, or by reason (2 of 2) — the switch, the ranked list and the frames
-status: Ready
+status: In progress
 depends_on: [TASK-225, TASK-223]
 size: M
 model: sonnet
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 215bf728
 ---
 
 # TASK-226 — 5.38c Recommended, or by reason (2 of 2) — the switch, the ranked list and the frames
@@ -80,9 +80,39 @@ that works by keyboard, nothing resolves to `--danger`, axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- Decision (approved at plan): 5.38c's switch is *View*, two native radios after the search (the search stays the sheet's first control); a choice saves at once with no Undo toast (the switch is its own undo), and a failed save puts the view back with a neutral line; *By reason* is unchanged, so a book both next in a followed series and On deck stays under *Next in a series* there (group 1 wins, 2.10b), answering D-220's "On deck book stays under On deck (proposed)" left to the plan gates.
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved 2026-12-09 (owner: "approve plan with recommendations"). Open questions settled by the recommendations: the switch after the search; *By reason* unchanged (no `plan_suggestions` change, TASK-225's ground).
+
+**Steps**
+1. `src/components/PlanSheet.tsx`: read `recommended` and `view` from `GET /api/plan/suggestions` (missing → `[]`, `recommended`). An exported `ViewSwitch`: a `fieldset.opts.ps-view` with a visible legend *View* and two native radios, *Recommended* and *By reason* (arrow keys move the choice natively; the `FollowOptions` pattern). A choice shows the view at once and writes `PATCH /api/settings { planView }`, queued so an older answer never lands over a newer; a failure puts the prior view back and says *× Couldn't save the view. It's back to <view>.* (`neutral-error`, `role="alert"`). No Undo toast.
+2. The switch sits after the search line and before the budget line, drawn once the suggestions have loaded (non-empty) and hidden while matches stand in for the groups.
+3. *Recommended*: *Left from Q4* first (unchanged), then `section.ps-group[data-reason="recommended"]` with `h3` *Recommended* holding the ranked rows through `rowOf`, five then *More*; then *Coming out*, *Recently added*, *Fits the room left*, *A change of genre* from the by-reason rows. *By reason*: today's groups through `groupOrder` (On deck first on the due quarter).
+4. The lede follows the view: *By reason* keeps *Grouped by reason.*; *Recommended* reads *Ranked by what you've read or put On deck most recently.*, each with today's second sentence.
+5. `src/app/globals.css`: `.ps-view` spacing, its legend as `.ps-search-label`, options 44px below 768px; tokens only (hard rule 6).
+6. `design/mockups.html` § `plan`: the three 2.10b sheet frames (phone, 834px, desktop) gain the switch with *By reason* chosen; three new frames after them draw *Recommended* (the ranked rows with reason lines, then *Coming out in this period*); a notes entry. `design/mockups-index.md` row `plan` notes it (task 5.38c, D-220).
+7. Tests (below), then the four specs whose fixtures meet the new default view.
+
+**Files**
+- `src/components/PlanSheet.tsx`: the switch, the *Recommended* section, the view's write
+- `src/app/globals.css`: the switch's styles
+- `design/mockups.html`, `design/mockups-index.md`: both views in the `plan` sheet frames
+- `test/e2e/plan-sheet.spec.ts`: AC-1's browser half, AC-2, AC-3, AC-6; its earlier tests read *By reason* (`setPace` sets `plan_view`)
+- `test/plan-view.test.tsx` (new, in place of `test/plan-page.test.tsx`): the switch's write and its failure
+- Not in the list, each because the default view is now *Recommended*: `test/e2e/plan-reminder.spec.ts` (its fixture reads *By reason*: AC-4's On deck first), `test/e2e/quarter-close.spec.ts` (AC-4: *Left from* first in both views), `test/e2e/plan-reread.spec.ts` and `test/e2e/settings.spec.ts` (find the book in either view)
+
+**Test strategy**
+- AC-1 (browser half): `plan-sheet.spec.ts` "5.38c AC-1 (w390-light / w1280-light)": a radiogroup *View* of two radios, ArrowRight/ArrowLeft move the choice, nothing resolves to `--danger`, axe passes.
+- AC-2: "5.38c AC-2": a fixture with dates relative to today (D put On deck yesterday, S last read 10 days ago, A 100 days ago, a release in the quarter) and `plan_view` `recommended`: the *Recommended* section's rows D, S-2, A-2 in that order with their reason lines; *Coming out in this period* after it.
+- AC-3: "5.38c AC-3": focus the group, ArrowRight → *By reason*: D under *On deck*, S-2 under *Next in a series*, A-2 under *From authors you've read*; `plan_view` is `by_reason`; after a reload the sheet opens on *By reason*.
+- AC-4: `plan-reminder.spec.ts` (fixture `plan_view` `by_reason`: On deck first on the due quarter); `quarter-close.spec.ts` AC-4: *Left from* first in *Recommended*, then *By reason* chosen, still first.
+- AC-5: the mockup frames and index row (spec-reviewer reads them).
+- AC-6: "5.38c AC-6": at 360, 390, 412, 768, 1024, 1280px, light and dark: legend *View* names the group, each option ≥ 44px below 768px, *Recommended* an `h3`, every *Put in* named for its book, contrast, no `--danger`, axe, screenshots.
+- Component: `test/plan-view.test.tsx` (happy-dom): opens on the answer's view; a choice sends `PATCH /api/settings { planView }` and redraws; a failed save puts the view back with the neutral line, nothing red.
+
+**Risks**: happy-dom's `matchMedia` and the side rail in the component test; the four other specs' fixtures (handled above). Size: 10 files, over 8: kept whole (the four specs are one- or two-line fixture changes the default forces; split off, `main` would be red).
 
 ## Review log
 
