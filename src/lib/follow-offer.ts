@@ -1,6 +1,6 @@
 import type { FollowChip, UndoEntry } from "@/components/Undo";
 import type { FinishOffer, Grouping } from "@/db/queries";
-import type { FollowKind, FollowState, FollowValue } from "@/db/writes";
+import type { Decked, DeckedPrior, FollowKind, FollowState, FollowValue, OnDeck } from "@/db/writes";
 
 /**
  * Following from the client (task 2.2c, D-108; 2.2h, D-117): the *Follow…*
@@ -89,6 +89,44 @@ export function offerChips(offer: FinishOffer | null | undefined): FollowChip[] 
   ];
 }
 
+/** What the take-back leaves the book as, in the toast's second line (mockup `finishoffer`). */
+const BACK: Record<NonNullable<DeckedPrior> | "none", string> = {
+  to_read: "back to Someday", unlisted: "back to Unlisted", none: "back to no status",
+};
+
+/**
+ * The finish toast's *On deck* chip (task 5.36, TASK-216, D-218): the series' next book the finish
+ * put On deck, `onDeck`, as the route answered it with `decked` (`change.decked`). Taking it takes
+ * the book off On deck, `POST /api/plan/decked`, and answers the entry whose Undo puts it back,
+ * `DELETE` with what the take answered (the place it left and the status it had). Every follow
+ * the finish set stays. Rejects, having written nothing, on a 409: the book has moved since.
+ * `then` runs after the take and after its undo, for a screen that shows On deck.
+ */
+export function deckChip(onDeck: OnDeck, decked: Decked, then?: () => void): FollowChip {
+  return {
+    label: `On deck: ${onDeck.title}`, row: "deck",
+    take: async () => {
+      const res = await fetch("/api/plan/decked", {
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ decked }),
+      });
+      if (!res.ok) throw new Error("take-back failed");
+      const { decked: taken } = (await res.json()) as { decked: Decked };
+      then?.();
+      return {
+        label: `${onDeck.title}: off On deck`,
+        detail: BACK[taken.prior ?? "none"],
+        undo: async () => {
+          const back = await fetch("/api/plan/decked", {
+            method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ decked: taken }),
+          });
+          if (!back.ok) throw new Error("undo failed");
+          then?.();
+        },
+      };
+    },
+  };
+}
+
 /** Narrowest first: what the toast keeps of what a finish followed (6.24; E10's note). */
 const NARROW: readonly string[] = ["subseries", "series", "universe"];
 const narrowness = (c: FollowChip) => {
@@ -101,9 +139,12 @@ const narrowness = (c: FollowChip) => {
  * frame E10): the toast keeps one *Now reading* chip, the narrowest thing the finish followed
  * (a subseries, else the series, else the universe); the sheet holds the rest, the other
  * follows first and then every *Keep going?* offer, in their order. `hidden.length` is the
- * toast's *+N*.
+ * toast's *+N*. A finish's *On deck* chip (task 5.36, D-218) takes the toast's one slot: every *Now
+ * reading* chip, the narrowest included, goes to the sheet ahead of the rest.
  */
 export function toastShare(chips: FollowChip[]): { kept: FollowChip | null; hidden: FollowChip[] } {
+  const deck = chips.find((c) => c.row === "deck");
+  if (deck) return { kept: deck, hidden: [...chips.filter((c) => c.row === "now"), ...chips.filter((c) => c.row === undefined)] };
   const now = chips.filter((c) => c.row === "now");
   const kept = now.reduce<FollowChip | null>((best, c) => (!best || narrowness(c) < narrowness(best) ? c : best), null);
   return {

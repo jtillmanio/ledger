@@ -510,6 +510,12 @@ Planning-doc edits and candidate decisions waiting for your yes
 session, and that session or the next `/track-follow-ups` run makes the change
 and notes where it went.
 
+- [ ] Record a decision in `docs/review/decisions.md` (next free D-n, amending D-183) (from TASK-216,
+      5.36, PR #442): when a finish puts the series' next book On deck (D-218), the finish toast's one chip
+      is *On deck: <title>* and every *Now reading* chip goes behind *+N · Follow…*; taking the book back
+      off hands the toast's slot back to the narrowest *Now reading* chip. The owner chose this placement at
+      TASK-216's plan gate; D-183 says the toast keeps one *Now reading* chip.
+      *after the switch:* a line in the decisions log; the code and `finishoffer`'s notes already say it.
 - [ ] Record a decision in `docs/review/decisions.md` (next free D-n, amending D-189) (from TASK-170,
       5.23, PR #400): the plan sheet's search also matches a book's series and universe names, so it no
       longer lists only the Library search's matches; title and author matches come first, then series
