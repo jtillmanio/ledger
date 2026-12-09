@@ -415,7 +415,7 @@ test.describe("AC-1 · settings' steppers, typed and held (E11, MR-D18)", ONCE, 
         sunk: [...frame.querySelectorAll(".stepper")].map((e) => getComputedStyle(e).backgroundColor === sunk),
       };
     });
-    expect(r.sunk).toEqual([true, true, true, true]);
+    expect(r.sunk).toEqual([true, true, true, true, true]);
     expect(r.held).toContain(r.brand);
     expect(r.held).toContain("1.5px");
     expect(r.rest).not.toContain(r.brand);
