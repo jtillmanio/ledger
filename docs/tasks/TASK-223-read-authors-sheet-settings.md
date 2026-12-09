@@ -1,7 +1,7 @@
 ---
 id: TASK-223
 title: 5.38 Suggestions from authors you've read lately (2 of 2) — the group in the sheet, Settings' field and the frames
-status: In progress
+status: Review
 depends_on: [TASK-219]
 size: M
 model: sonnet
@@ -30,7 +30,7 @@ The planning sheet shows *From authors you've read* with each book's reason line
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim. This part proves the browser half. TASK-219 proves the `npm test` half): (proposed; the owner agrees it by merging or edits it first)
+- [x] AC-1 (roadmap **Check:**, verbatim. This part proves the browser half. TASK-219 proves the `npm test` half): (proposed; the owner agrees it by merging or edits it first)
 `npm test`: with X at 3 and today 2026-12-08, unfollowed author A with a
 read finished 2025-03-01 (book 1 of series S) and books 2 and 3 of S To
 read is listed under *From authors you've read* with book 2, not book 3,
@@ -40,11 +40,11 @@ is under *From authors you're reading* only; an Unlisted book of A is
 tagged; a Parked book is never listed; A's book On deck stays under *On
 deck*; no book is listed twice. In the browser (0.11) at 390px the group's
 heading and reason line show, Settings saves X, axe passes.
-- [ ] AC-2: Given an unfollowed author read last year with one To read book, the planning sheet at 390px shows a section whose heading reads *From authors you’ve read*, after *From authors you’re reading* when both have rows, and the book's row shows the reason *You've read 1 by <author> · last in <year>* and a *Put in Q…* button that places it.
-- [ ] AC-3: In Settings, setting *Suggest authors read in the past N years* to 5 and leaving the field saves it: a reload shows 5, and an author last read four years ago now appears in the sheet's group. A value outside the range shows the field's error and saves nothing.
-- [ ] AC-4: With nothing to suggest, the sheet's empty state reads *Suggestions come from what you follow as Reading, authors you’ve read, On deck, releases and your to-read list.*
-- [ ] AC-5: `design/mockups.html` § `plan` draws the group with a reason line in the 2.10b sheet frames at phone, 834px and desktop, and § `settings` draws the field; `design/mockups-index.md` rows `plan` and `settings` note it (task 5.38, D-220).
-- [ ] AC-6: The sheet's new group and the Settings field meet the UX floor (`docs/04-design.md` § 10): the group's heading is an `h3` like the others; each row's *Put in* button is a real button named for its book, ≥ 44px on a phone; the field has a visible label; contrast holds in light and dark; nothing resolves to `--danger`; screenshots at each `ui.viewports` width.
+- [x] AC-2: Given an unfollowed author read last year with one To read book, the planning sheet at 390px shows a section whose heading reads *From authors you’ve read*, after *From authors you’re reading* when both have rows, and the book's row shows the reason *You've read 1 by <author> · last in <year>* and a *Put in Q…* button that places it.
+- [x] AC-3: In Settings, setting *Suggest authors read in the past N years* to 5 and leaving the field saves it: a reload shows 5, and an author last read four years ago now appears in the sheet's group. A value outside the range shows the field's error and saves nothing.
+- [x] AC-4: With nothing to suggest, the sheet's empty state reads *Suggestions come from what you follow as Reading, authors you’ve read, On deck, releases and your to-read list.*
+- [x] AC-5: `design/mockups.html` § `plan` draws the group with a reason line in the 2.10b sheet frames at phone, 834px and desktop, and § `settings` draws the field; `design/mockups-index.md` rows `plan` and `settings` note it (task 5.38, D-220).
+- [x] AC-6: The sheet's new group and the Settings field meet the UX floor (`docs/04-design.md` § 10): the group's heading is an `h3` like the others; each row's *Put in* button is a real button named for its book, ≥ 44px on a phone; the field has a visible label; contrast holds in light and dark; nothing resolves to `--danger`; screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -69,6 +69,12 @@ heading and reason line show, Settings saves X, axe passes.
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- `next dev`, and so every local browser-spec run, writes an untracked `AGENTS.md` (the Next.js agent-upgrade reminder) into the repo root; the test-auditor refuses to start on a tree with an untracked file, so it stopped until the file was deleted by hand → docs/05-roadmap.md § 0.18 (new; Check proposed) and docs/06-tasklist.md § M9: Captured from cutover on, beside 0.17b
+- `test/e2e/plan-sheet.spec.ts`'s *5.38 AC-1, AC-2, AC-6* test passes against the code before this task (TASK-219 built the group), so it is a regression guard, not proof; AC-1 and AC-2 are proved end to end by `settings.spec.ts`'s *reads 3 years; typing 5 saves one value…* test, which fails without the field (test-auditor round 2) → not tracked: inherent to the 2-part split, said in the PR
+- Settings' stepper buttons are 32px square on a phone, above the 24px floor, as the sibling steppers' are → not tracked: predates this task (the shared `Stepper`), the rows themselves are ≥ 44px
+- `books-dashboard.spec.ts:422` and `:514` fail on `main` already (CI run 48232475171 at ff29f576, *Expected "222k planned", received "222k planned1k over"*), so this PR's CI shows them red too; they are not this task's → not tracked: already red on `main`, the owner's call (said in the PR)
+- `design/mockups-index.md`'s line ranges for `plan` (3279–3546) and `settings` had already drifted from the file (the `plan` section starts at 3674) → not tracked: pre-existing, left as found
 
 ## Plan
 
@@ -110,7 +116,7 @@ Approved 2026-12-09 (owner: "approved with sonnet and recommendations": option A
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 PASS (after the touched specs' two failures were fixed first: an accessible-name space in the new test, and `settings/loading.tsx`'s missing second Plan row) | Spec R1 APPROVE (no required changes; optional axe line taken in e84c403d) | Audit R1 NOT RUN (an untracked `AGENTS.md`, a `next dev` by-product, deleted; re-run) → R1 CHANGES (the sheet-group test passes without the task: a guard) → fixed in eaebbcd4 by proving the sheet's group through Settings' field → Audit R2 PASS | UI R1 PASS (6 widths, light and dark at 390 and 1280, 0 console errors, dev data left as found) | CI R1 and R2 cancelled by the next push | CI R3 (head eaebbcd4) FAIL: `mockup-tablet.spec.ts:418` at w1280-light (mine: `r.sunk` has one entry per stepper, now five; a w1280-only test my w390/w360 local runs never ran) → fixed in cf60ad67 and run at w1280-light with plan-sheet.spec.ts (73 passed); and `books-dashboard.spec.ts:422` and `:514` (*222k planned1k over*), which fail identically on `main`'s own run 48232475171 (ff29f576), so not this branch's | Spec: not re-run after the audit fix (a spec change only; the close-out follow-ups check covers the tree)
 
 ## Blocked
 
@@ -118,7 +124,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 1 (verify.full PASS first time; the touched specs failed twice before it, both fixed)
+- Review rounds: 1 spec-reviewer, 2 test-auditor, 1 ui-verifier
+- First-pass AC FAILs: 0 (the new sheet test's accessible-name check and the loading-skeleton row were caught by the touched specs before the commit)
+- Plan revisions after approval: 2, not asked first and reported in the PR: `src/app/settings/loading.tsx` (the second Plan skeleton row, because `settings.spec.ts` pins the skeleton's row heights to the loaded rows') and `test/e2e/mockup-tablet.spec.ts` (its stepper counts 4 → 5 and 3 → 4, because the mockup's settings frames gained the field); plus `test/settings.test.tsx`, which the task's Files likely touched named but the plan's Files did not

@@ -572,6 +572,27 @@ PR #409: the whole suite against one `main` run swings by about 3 minutes from
 run to run, more than the 2.0 asked. PR #409's two runs: −2.9 and −3.0 min on
 the tests it changed, −0.5 min on the whole suite each time.)*
 
+### ☐ 0.18 `next dev` leaves nothing untracked in the tree · S
+
+*From 5.38 (TASK-223, PR #446).* `next dev`, and so every local browser-spec
+run (`scripts/e2e.mjs` starts it), writes an untracked `AGENTS.md` (the Next.js
+agent-upgrade reminder, `experimental.agentUpgrade`) into the repo root. The
+kit's test-auditor refuses to start on a tree with any untracked file, so after
+any local UI run it stops until the file is deleted by hand, and the next dev
+server writes it again.
+
+- **Stop the file being written, or ignore it**, whichever the guide in
+  `node_modules/next/dist/docs/` supports for this Next version: a config key,
+  else a `.gitignore` line. It is generated, never the repo's own.
+- **Not chosen:** having the auditor skip untracked files (a kit change that
+  would hide a task's own stray files).
+
+**Check:** In a clean checkout, `npm run dev` started and one page served, then
+a browser spec run with `node scripts/test-files.mjs test/e2e/settings.spec.ts`,
+leave `git status --porcelain` printing nothing; `test/e2e-guard.test.ts` (or a
+new test) pins the config key or the ignore line. *(Check proposed by Claude at
+TASK-223's close-out; the owner agrees it by merging or edits it first.)*
+
 ---
 
 ## Phase 1 — Daily use (build before anything clever)
@@ -6332,7 +6353,7 @@ it is converted.
     list, each button works by keyboard, nothing resolves to `--danger`, axe
     passes.
 
-- ☐ 5.38 **Suggestions from authors you've read lately** · S. Owner intake,
+- ☑ 5.38 **Suggestions from authors you've read lately** · S. Owner intake,
   2026-12-07: *continue authors*; rewritten 2026-12-08 at TASK-219's plan
   gate, where the owner widened it into a *Recommended* list (D-220, which
   **amends D-218**'s two-or-more-or-a-top-ten rule; D-218 amended D-108 for
