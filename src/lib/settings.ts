@@ -17,11 +17,14 @@ export interface ReadingSettings {
 export type SettingKey = keyof ReadingSettings;
 /**
  * A write may also name the parked review's cadence (task 5.15, TASK-110), a choice rather than a number, and
- * *Open the next quarter: N weeks before* (task 5.34, TASK-209), which has no stepper among the pace's until TASK-211.
+ * *Open the next quarter: N weeks before* (task 5.34, TASK-209), which has no stepper among the pace's until TASK-211,
+ * and how many years back *From authors you've read* looks (task 5.38, TASK-219), whose field TASK-223 draws.
  */
-export type SettingsPatch = Partial<ReadingSettings> & { parkedReview?: ParkedCadence; planOpensWeeks?: number };
-/** What a settings write answers: the pace, the cadence and the weeks, as stored. */
-export type SavedSettings = ReadingSettings & { parkedReview: ParkedCadence; planOpensWeeks: number };
+export type SettingsPatch = Partial<ReadingSettings> & {
+  parkedReview?: ParkedCadence; planOpensWeeks?: number; suggestAuthorYears?: number;
+};
+/** What a settings write answers: the pace, the cadence, the weeks and the years, as stored. */
+export type SavedSettings = ReadingSettings & { parkedReview: ParkedCadence; planOpensWeeks: number; suggestAuthorYears: number };
 
 export const DEFAULT_SETTINGS: ReadingSettings = {
   minutesPerDay: 45,
@@ -38,14 +41,22 @@ export const SETTING_BOUNDS = {
 
 export const SETTING_KEYS = Object.keys(SETTING_BOUNDS) as SettingKey[];
 
+/**
+ * *From authors you've read* (task 5.38, TASK-219, D-220): the planning suggestions list the unread books of an
+ * author read in the past N years. The default is the column's (`reading_settings.suggest_author_years`), the
+ * bounds its CHECK.
+ */
+export const DEFAULT_SUGGEST_AUTHOR_YEARS = 3;
+export const SUGGEST_AUTHOR_YEARS_BOUNDS = { min: 1, max: 20, step: 1 } as const;
+
 /** A novel's length for the card's *roughly N average novels*. */
 export const WORDS_PER_NOVEL = 100_000;
 
 /**
  * What `PATCH /api/settings` accepts: an object naming at least one setting, each pace setting an
  * integer inside its bound, `parkedReview` one of the three cadences, `planOpensWeeks` a whole number
- * of weeks from 0 to 12 (task 5.34), and nothing else. One bad
- * field refuses the lot, so a write is all or nothing.
+ * of weeks from 0 to 12 (task 5.34), `suggestAuthorYears` a whole number of years from 1 to 20 (task
+ * 5.38), and nothing else. One bad field refuses the lot, so a write is all or nothing.
  */
 export function parseSettingsPatch(body: unknown): { patch: SettingsPatch } | { error: string } {
   if (body === null || typeof body !== "object" || Array.isArray(body)) return { error: "send an object of settings" };
@@ -64,6 +75,14 @@ export function parseSettingsPatch(body: unknown): { patch: SettingsPatch } | { 
         return { error: `planOpensWeeks is a whole number from ${min} to ${max}` };
       }
       patch.planOpensWeeks = value;
+      continue;
+    }
+    if (key === "suggestAuthorYears") {
+      const { min, max } = SUGGEST_AUTHOR_YEARS_BOUNDS;
+      if (typeof value !== "number" || !Number.isInteger(value) || value < min || value > max) {
+        return { error: `suggestAuthorYears is a whole number from ${min} to ${max}` };
+      }
+      patch.suggestAuthorYears = value;
       continue;
     }
     if (!(SETTING_KEYS as string[]).includes(key)) return { error: `${key} is not a setting` };

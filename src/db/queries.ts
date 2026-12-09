@@ -5,7 +5,9 @@ import { FRESH_DAYS } from "@/lib/metron";
 import { DEFAULT_WORDS_PER_PAGE } from "@/lib/book-add";
 import { parseSort, type Dir, type Sort } from "@/lib/library-sort";
 import { decisionState, type RailBook } from "@/lib/plan-rail";
-import { DEFAULT_SETTINGS, periodCapacity, type ReadingSettings, type SavedSettings } from "@/lib/settings";
+import {
+  DEFAULT_SETTINGS, DEFAULT_SUGGEST_AUTHOR_YEARS, periodCapacity, type ReadingSettings, type SavedSettings,
+} from "@/lib/settings";
 import { DEFAULT_PLAN_OPENS_WEEKS, quarterAfter, quarterOf, reminderQuarter } from "@/lib/plan-open";
 import { today } from "@/lib/finish-date";
 import { endedQuarter, quarterStart } from "@/lib/quarter-close";
@@ -1928,16 +1930,24 @@ export async function wordsPerPage(userId: string): Promise<number> {
  * Your reading pace (task 2.0): the row, or the column defaults when you have none yet. Never
  * cached: another screen reads an edit on its next render, with no redeploy. It carries the parked
  * review's cadence too (task 5.15, TASK-110), so Settings draws its row with no query of its own, and
- * the weeks before the next quarter opens (task 5.34, TASK-209), for TASK-211's row.
+ * the weeks before the next quarter opens (task 5.34, TASK-209), for TASK-211's row, and the years
+ * *From authors you've read* looks back (task 5.38, TASK-219), for TASK-223's.
  */
 export async function readingSettings(userId: string): Promise<SavedSettings> {
   const [row] = await sql<{
     minutesPerDay: number; wordsPerMinute: number; wordsPerPage: number; parkedReview: string; planOpensWeeks: number;
+    suggestAuthorYears: number;
   }[]>`
     SELECT minutes_per_day AS "minutesPerDay", words_per_minute AS "wordsPerMinute", words_per_page AS "wordsPerPage",
-           parked_review AS "parkedReview", plan_opens_weeks AS "planOpensWeeks"
+           parked_review AS "parkedReview", plan_opens_weeks AS "planOpensWeeks",
+           suggest_author_years AS "suggestAuthorYears"
     FROM reading_settings WHERE user_id = ${userId}`;
-  if (!row) return { ...DEFAULT_SETTINGS, parkedReview: DEFAULT_PARKED_CADENCE, planOpensWeeks: DEFAULT_PLAN_OPENS_WEEKS };
+  if (!row) {
+    return {
+      ...DEFAULT_SETTINGS, parkedReview: DEFAULT_PARKED_CADENCE, planOpensWeeks: DEFAULT_PLAN_OPENS_WEEKS,
+      suggestAuthorYears: DEFAULT_SUGGEST_AUTHOR_YEARS,
+    };
+  }
   return { ...row, parkedReview: isParkedCadence(row.parkedReview) ? row.parkedReview : DEFAULT_PARKED_CADENCE };
 }
 
@@ -2759,7 +2769,7 @@ export async function keepGoing(userId: string, period: string, limit: number) {
 
 /** The planning sheet's groups, in the order it shows them (the roadmap entry 2.10b's). */
 export const SUGGESTION_REASONS = [
-  "next_in_series", "next_on_shelf", "from_author", "on_deck",
+  "next_in_series", "next_on_shelf", "from_author", "from_read_author", "on_deck",
   "coming_out", "recently_added", "fits_room", "genre_change",
 ] as const;
 export type SuggestionReason = (typeof SUGGESTION_REASONS)[number];
@@ -2776,8 +2786,8 @@ export type PlanSuggestion = {
   detail: string;
   /** 1… within its group. */
   rank: number;
-  /** Its status now: groups 1–3 also list Unlisted books and books with no status row, and On deck a Read
-   * book's reread there (task 5.39). */
+  /** Its status now: groups 1–4 also list Unlisted books and books with no status row (*From authors you've read*
+   * since task 5.38), and On deck a Read book's reread there (task 5.39). */
   status: "to_read" | "unlisted" | "read" | null;
   /** A Read book, so placing it plans or moves its reread (tasks 5.26, 5.39): in the suggestions, its reread On
    * deck (D-218), which placing moves; the row tags it *Reread*. */
@@ -2799,7 +2809,8 @@ const TARGET = /^(19|2\d)\d\d(-Q[1-4])?$/;
  * (etl/views.sql): run when the sheet opens, never stored (hard rule 2). The room *Fits the room
  * left* fills is the target's capacity less its planned words, as `planCapacity` reads them, so
  * the sheet's budget line and this agree. `today` is the Eastern day (`YYYY-MM-DD`): *Recently
- * added* counts 90 days back from it, *A change of genre* reads its year. Groups come in
+ * added* counts 90 days back from it, *A change of genre* reads its year, and *From authors you've
+ * read* counts back your `suggest_author_years` from it (task 5.38). Groups come in
  * `SUGGESTION_REASONS` order, each by rank; a book is in one group only.
  */
 export async function planSuggestions(userId: string, target: string, today: string): Promise<PlanSuggestion[]> {

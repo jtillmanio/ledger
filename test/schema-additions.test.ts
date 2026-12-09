@@ -305,6 +305,8 @@ describe("reading_settings", () => {
       parked_review: "quarterly", parked_reviewed_on: null,
       // Task 5.34 (TASK-209, D-210): the next quarter opens two weeks before it starts.
       plan_opens_weeks: 2,
+      // Task 5.38 (TASK-219, D-220): *From authors you've read* looks three years back.
+      suggest_author_years: 3,
     });
     expect(await sqlstate(() => sql`
       UPDATE reading_settings SET theme = 'sepia' WHERE user_id = ${USER}`)).toBe(CHECK);

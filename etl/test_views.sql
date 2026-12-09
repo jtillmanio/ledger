@@ -1422,8 +1422,11 @@ END $$;
 -- plan_suggestions (task 2.10b, D-104, D-108), on follow_next's fixture above:
 -- groups 1-3 are follow_next's books, each once, the series kinds first (the
 -- follow most recently read in first, then by name), then the shelf, then every
--- unread book of the author (earliest published first). zz-fn has no plan, no
--- release, no date added, no genre and no room, so groups 4-8 are empty; the
+-- unread book of the author (earliest published first). Group 4 (task 5.38,
+-- D-220) is zz-fn-b, unfollowed and last read 2026-03-05, inside three years of
+-- 2026-11-10: its unread books no earlier group took and the series order
+-- doesn't hold (s4 waits on s3; x2 and y2 are removed). zz-fn has no plan, no
+-- release, no date added, no genre and no room, so groups 5-9 are empty; the
 -- unlisted l2 is flagged. The test suite's test/plan-suggestions.test.ts holds
 -- the roadmap Check's fixture.
 DO $$
@@ -1435,13 +1438,16 @@ BEGIN
     RAISE EXCEPTION 'plan_suggestions columns wrong: %', got;
   END IF;
   SELECT string_agg(reason || ':' || book_id || ':' || rank || CASE WHEN unlisted THEN ':unlisted' ELSE '' END, ' '
-                    ORDER BY array_position(ARRAY['next_in_series', 'next_on_shelf', 'from_author'], reason), rank)
+                    ORDER BY array_position(ARRAY['next_in_series', 'next_on_shelf', 'from_author', 'from_read_author'],
+                                            reason), rank)
     INTO got
   FROM plan_suggestions('zz-fn', '2027-Q2', 0, '2026-11-10');
   IF got IS DISTINCT FROM 'next_in_series:zz-fn-s3:1 next_in_series:zz-fn-l2:2:unlisted '
                        || 'next_in_series:zz-fn-x3:3 next_in_series:zz-fn-d3:4 next_in_series:zz-fn-sub2:5 '
                        || 'next_in_series:zz-fn-v3:6 next_on_shelf:zz-fn-h3:1 '
-                       || 'from_author:zz-fn-a3:1 from_author:zz-fn-a2:2 from_author:zz-fn-a4:3' THEN
+                       || 'from_author:zz-fn-a3:1 from_author:zz-fn-a2:2 from_author:zz-fn-a4:3 '
+                       || 'from_read_author:zz-fn-h2:1 from_read_author:zz-fn-o1:2 from_read_author:zz-fn-r3:3 '
+                       || 'from_read_author:zz-fn-t2:4 from_read_author:zz-fn-u3:5 from_read_author:zz-fn-v2:6' THEN
     RAISE EXCEPTION 'plan_suggestions wrong: %', got;
   END IF;
   SELECT detail INTO got FROM plan_suggestions('zz-fn', '2027-Q2', 0, '2026-11-10') WHERE book_id = 'zz-fn-s3';

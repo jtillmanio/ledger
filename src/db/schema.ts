@@ -608,10 +608,15 @@ export const readingSettings = pgTable("reading_settings", {
   // *Open the next quarter: N weeks before* (task 5.34, TASK-209, D-210): the next quarter takes books from N
   // weeks before its first day, 0 meaning on it. Which quarters are open is derived (src/lib/plan-open.ts), never stored.
   planOpensWeeks: smallint("plan_opens_weeks").notNull().default(2),
+  // *From authors you've read* (task 5.38, TASK-219, D-220): the planning suggestions list the unread books of an
+  // author read in the past N years, counting back from the Eastern day the sheet is opened on (D-67). Which
+  // authors qualify is derived in plan_suggestions (etl/views.sql), never stored (hard rule 2).
+  suggestAuthorYears: smallint("suggest_author_years").notNull().default(3),
 }, (t) => ({
   theme: check("reading_settings_theme_check", sql`${t.theme} IN ('system', 'light', 'dark')`),
   parkedReview: check("reading_settings_parked_review_check", sql`${t.parkedReview} IN ('monthly', 'quarterly', 'never')`),
   planOpensWeeks: check("reading_settings_plan_opens_weeks_check", sql`${t.planOpensWeeks} BETWEEN 0 AND 12`),
+  suggestAuthorYears: check("reading_settings_suggest_author_years_check", sql`${t.suggestAuthorYears} BETWEEN 1 AND 20`),
 }));
 
 // A shelf is the user's own grouping, typed rather than polymorphic
