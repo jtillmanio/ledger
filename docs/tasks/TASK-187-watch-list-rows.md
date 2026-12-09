@@ -78,6 +78,8 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 - The row's title opens the film or show sheet once 8.4 builds it: today it is plain text (approved at plan)
 - The row's director or creator links to their person page once 8.10 builds it: today it is plain text (approved at plan)
 - `TitleRow` and `TitleStatus` are only the watch routes' components but aren't named in `MEDIUM_COMPONENTS` (`scripts/lib/ci-scope.mjs`), so a later PR touching only them runs every area of the browser suite
+- The watch list's own frame in `design/mockups.html` (and its `design/mockups-index.md` row), owed by 8.3 (mockups-index § Nov 2026, mediums review: "— (new) the watch list and saved views … B16–B19 · 8.3"), isn't drawn here: the list is still gaining its filters (TASK-188) and saved views (TASK-189, TASK-190), so the last of them draws it once, B16–B19 whole (spec-reviewer R1)
+- `watchTracksAny()` (`src/db/watch-queries.ts`) has no caller in the app now that the list's one read decides the first run; it stays, with its test, because TASK-196's dashboard on `/watch` needs exactly that check again once the list moves to `/watch/list` (spec-reviewer R1)
 
 ## Plan
 
