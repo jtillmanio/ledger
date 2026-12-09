@@ -173,13 +173,15 @@ describe("the settled state is read, never stored (AC-1, AC-3)", () => {
     const by = (t: string) => cols.filter((c) => c.table_name === t).map((c) => c.column_name);
     expect(by("plan_acceptance")).toEqual(["year", "accepted_at", "accepted_total"]);
     // `reread` (task 5.26) is a planned reread, the owner's intent, not a settled year: it decides nothing here.
-    expect(by("reading_plan")).toEqual(["user_id", "book_id", "period", "ordinal", "reread"]);
+    // `added_at` (task 5.38c) is when the row entered its period, a fact about the row; the ranking it feeds is derived.
+    expect(by("reading_plan")).toEqual(["user_id", "book_id", "period", "ordinal", "reread", "added_at"]);
     // The parked review's cadence and last review (task 5.15, TASK-110) are settings, not a plan flag; so is how many
     // weeks ahead the next quarter opens (task 5.34, TASK-209): which quarters are open is derived from it, never stored;
-    // and how many years back *From authors you've read* looks (task 5.38, TASK-219): which authors is derived too.
+    // and how many years back *From authors you've read* looks (task 5.38, TASK-219): which authors is derived too; and
+    // the planning sheet's view (task 5.38c, TASK-225): what either view lists is derived.
     expect(by("reading_settings")).toEqual([
       "user_id", "minutes_per_day", "words_per_minute", "words_per_page", "theme", "show_covers", "parked_review", "parked_reviewed_on",
-      "plan_opens_weeks", "suggest_author_years",
+      "plan_opens_weeks", "suggest_author_years", "plan_view",
     ]);
   });
 });

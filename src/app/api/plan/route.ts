@@ -5,7 +5,8 @@ import { planBook, planCapacity, planYears, readingSettings, unplacedBooks } fro
 import { today } from "@/lib/finish-date";
 import { closedUntil, type Opens } from "@/lib/plan-open";
 import {
-  ClosedQuarter, moveInQuarter, planMove, previewPlanMove, undoPlanMove, type PlanEnd, type PlanMove, type PlanPrior, type PreviewAsk,
+  ClosedQuarter, isStamp, moveInQuarter, planMove, previewPlanMove, undoPlanMove, type PlanEnd, type PlanMove, type PlanPrior,
+  type PreviewAsk,
 } from "@/db/writes";
 
 export const runtime = "nodejs";
@@ -168,11 +169,13 @@ function parseMove(raw: unknown): PlanMove | undefined {
   const rows: PlanPrior[] = [];
   for (const p of prior) {
     if (!p || typeof p !== "object") return undefined;
-    const { period, ordinal, reread: again } = p as Record<string, unknown>;
+    const { period, ordinal, reread: again, addedAt } = p as Record<string, unknown>;
     if (!isPeriod(period)) return undefined;
     if (ordinal !== null && !(Number.isInteger(ordinal) && (ordinal as number) >= 1)) return undefined;
     if (again !== undefined && typeof again !== "boolean") return undefined;
-    rows.push({ period, ordinal: ordinal as number | null, ...(again === true && { reread: true }) });
+    // The row's date added (task 5.38c), which the undo puts back; missing for a row that had none, or before 5.38c.
+    if (addedAt !== undefined && !isStamp(addedAt)) return undefined;
+    rows.push({ period, ordinal: ordinal as number | null, ...(again === true && { reread: true }), ...(addedAt !== undefined && { addedAt }) });
   }
   return { bookId, from, to, placed, prior: rows, ...(reread === true && { reread: true }) };
 }

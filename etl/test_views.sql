@@ -1434,7 +1434,8 @@ DECLARE got text;
 BEGIN
   SELECT pg_get_function_result('plan_suggestions(text,text,bigint,date)'::regprocedure) INTO got;
   IF got IS DISTINCT FROM 'TABLE(book_id text, reason text, detail text, rank integer, status text, '
-                       || 'unlisted boolean, period text, words integer, word_source text)' THEN
+                       || 'unlisted boolean, period text, words integer, word_source text, '
+                       || 'rec_rank integer, rec_reason text, rec_detail text)' THEN
     RAISE EXCEPTION 'plan_suggestions columns wrong: %', got;
   END IF;
   SELECT string_agg(reason || ':' || book_id || ':' || rank || CASE WHEN unlisted THEN ':unlisted' ELSE '' END, ' '
@@ -1453,6 +1454,17 @@ BEGIN
   SELECT detail INTO got FROM plan_suggestions('zz-fn', '2027-Q2', 0, '2026-11-10') WHERE book_id = 'zz-fn-s3';
   IF got IS DISTINCT FROM 'Next in Zz Fn Series · you''ve read 2 of 6' THEN
     RAISE EXCEPTION 'plan_suggestions detail wrong: %', got;
+  END IF;
+  -- Recommended (task 5.38c, D-220): every book of groups 1-4 above is ranked,
+  -- once each, 1..16 with no gap; nothing else is.
+  SELECT count(*) FILTER (WHERE rec_rank IS NOT NULL) || '/' || count(DISTINCT rec_rank) || '/'
+         || COALESCE(min(rec_rank), 0) || '-' || COALESCE(max(rec_rank), 0)
+         || '/' || count(*) FILTER (WHERE (rec_rank IS NULL) <> (reason NOT IN
+              ('next_in_series', 'next_on_shelf', 'from_author', 'from_read_author', 'on_deck')))
+    INTO got
+  FROM plan_suggestions('zz-fn', '2027-Q2', 0, '2026-11-10');
+  IF got IS DISTINCT FROM '16/16/1-16/0' THEN
+    RAISE EXCEPTION 'plan_suggestions rec_rank wrong: %', got;
   END IF;
 END $$;
 

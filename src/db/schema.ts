@@ -517,6 +517,11 @@ export const readingPlan = pgTable("reading_plan", {
   // planned there and finished; this is the owner's intent, so it is stored (hard rule 2). One per book (the
   // index below); the read that finishes it takes the row out (saveBookStatus). No user_id beside it (D-91).
   reread: boolean("reread").notNull().default(false),
+  // When the row entered its period (task 5.38c, TASK-225, D-220): stamped by the plan helpers in src/db/writes.ts as a
+  // book joins a period, never on a reorder within one, and put back by every undo. No default: a loaded row (load.ps1's
+  // \copy names its columns) has none, and sorts last in *Recommended*, which reads it for On deck. A fact about the
+  // row, not a ranking: the order is derived in plan_suggestions (hard rule 2). No user_id beside it (D-91).
+  addedAt: timestamp("added_at", { withTimezone: true }),
 }, (t) => ({
   pk: primaryKey({ columns: [t.userId, t.bookId, t.period] }),
   oneReread: uniqueIndex("reading_plan_one_reread").on(t.bookId).where(sql`${t.reread}`),
@@ -612,11 +617,15 @@ export const readingSettings = pgTable("reading_settings", {
   // author read in the past N years, counting back from the Eastern day the sheet is opened on (D-67). Which
   // authors qualify is derived in plan_suggestions (etl/views.sql), never stored (hard rule 2).
   suggestAuthorYears: smallint("suggest_author_years").notNull().default(3),
+  // The planning sheet's view (task 5.38c, TASK-225, D-220): *Recommended*, one ranked list, or *By reason*, the
+  // headings. A choice, so stored; what either lists is derived in plan_suggestions (hard rule 2).
+  planView: text("plan_view").notNull().default("recommended"),           // recommended | by_reason
 }, (t) => ({
   theme: check("reading_settings_theme_check", sql`${t.theme} IN ('system', 'light', 'dark')`),
   parkedReview: check("reading_settings_parked_review_check", sql`${t.parkedReview} IN ('monthly', 'quarterly', 'never')`),
   planOpensWeeks: check("reading_settings_plan_opens_weeks_check", sql`${t.planOpensWeeks} BETWEEN 0 AND 12`),
   suggestAuthorYears: check("reading_settings_suggest_author_years_check", sql`${t.suggestAuthorYears} BETWEEN 1 AND 20`),
+  planView: check("reading_settings_plan_view_check", sql`${t.planView} IN ('recommended', 'by_reason')`),
 }));
 
 // A shelf is the user's own grouping, typed rather than polymorphic

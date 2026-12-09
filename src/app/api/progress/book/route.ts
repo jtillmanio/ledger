@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import {
-  BOOK_STATUSES, IN_PROGRESS, RefusedStatus, SETTABLE_STATUSES, isAutoKind, isDecked, isRankExit, saveBookStatus, undoBookStatus,
+  BOOK_STATUSES, IN_PROGRESS, RefusedStatus, SETTABLE_STATUSES, isAutoKind, isDecked, isRankExit, isStamp, saveBookStatus,
+  undoBookStatus,
   type BookStatusChange, type NoteChange,
 } from "@/db/writes";
 import { finishOffer } from "@/db/queries";
@@ -146,9 +147,10 @@ function validFollow(f: unknown): boolean {
  * place, a positive ordinal or none, and whether it was a planned reread (missing before 5.26: it wasn't). */
 function validPlanRow(p: unknown): boolean {
   if (typeof p !== "object" || p === null) return false;
-  const { period, ordinal, reread } = p as Record<string, unknown>;
+  const { period, ordinal, reread, addedAt } = p as Record<string, unknown>;
+  // `addedAt`: the row's date added (task 5.38c), which the undo puts back; missing for a row that had none.
   return typeof period === "string" && PLAN_PERIOD.test(period) && (ordinal === null || isId(ordinal))
-    && (reread === undefined || typeof reread === "boolean");
+    && (reread === undefined || typeof reread === "boolean") && (addedAt === undefined || isStamp(addedAt));
 }
 
 function validChange(c: unknown): c is BookStatusChange {

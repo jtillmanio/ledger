@@ -18,13 +18,26 @@ export type SettingKey = keyof ReadingSettings;
 /**
  * A write may also name the parked review's cadence (task 5.15, TASK-110), a choice rather than a number, and
  * *Open the next quarter: N weeks before* (task 5.34, TASK-209), which has no stepper among the pace's until TASK-211,
- * and how many years back *From authors you've read* looks (task 5.38, TASK-219), whose field TASK-223 draws.
+ * and how many years back *From authors you've read* looks (task 5.38, TASK-219), whose field TASK-223 draws,
+ * and the planning sheet's view (task 5.38c, TASK-225), whose switch TASK-226 draws.
  */
 export type SettingsPatch = Partial<ReadingSettings> & {
-  parkedReview?: ParkedCadence; planOpensWeeks?: number; suggestAuthorYears?: number;
+  parkedReview?: ParkedCadence; planOpensWeeks?: number; suggestAuthorYears?: number; planView?: PlanView;
 };
-/** What a settings write answers: the pace, the cadence, the weeks and the years, as stored. */
-export type SavedSettings = ReadingSettings & { parkedReview: ParkedCadence; planOpensWeeks: number; suggestAuthorYears: number };
+/** What a settings write answers: the pace, the cadence, the weeks, the years and the view, as stored. */
+export type SavedSettings = ReadingSettings & {
+  parkedReview: ParkedCadence; planOpensWeeks: number; suggestAuthorYears: number; planView: PlanView;
+};
+
+/**
+ * The planning sheet's two views (task 5.38c, TASK-225, D-220): *Recommended*, one ranked list of what you follow,
+ * authors you've read lately and On deck, or *By reason*, the headings. Remembered in `reading_settings.plan_view`,
+ * whose default and CHECK these are.
+ */
+export const PLAN_VIEWS = ["recommended", "by_reason"] as const;
+export type PlanView = (typeof PLAN_VIEWS)[number];
+export const DEFAULT_PLAN_VIEW: PlanView = "recommended";
+export const isPlanView = (v: unknown): v is PlanView => (PLAN_VIEWS as readonly unknown[]).includes(v);
 
 export const DEFAULT_SETTINGS: ReadingSettings = {
   minutesPerDay: 45,
@@ -56,7 +69,8 @@ export const WORDS_PER_NOVEL = 100_000;
  * What `PATCH /api/settings` accepts: an object naming at least one setting, each pace setting an
  * integer inside its bound, `parkedReview` one of the three cadences, `planOpensWeeks` a whole number
  * of weeks from 0 to 12 (task 5.34), `suggestAuthorYears` a whole number of years from 1 to 20 (task
- * 5.38), and nothing else. One bad field refuses the lot, so a write is all or nothing.
+ * 5.38), `planView` one of `PLAN_VIEWS` (task 5.38c), and nothing else. One bad field refuses the lot, so a
+ * write is all or nothing.
  */
 export function parseSettingsPatch(body: unknown): { patch: SettingsPatch } | { error: string } {
   if (body === null || typeof body !== "object" || Array.isArray(body)) return { error: "send an object of settings" };
@@ -83,6 +97,11 @@ export function parseSettingsPatch(body: unknown): { patch: SettingsPatch } | { 
         return { error: `suggestAuthorYears is a whole number from ${min} to ${max}` };
       }
       patch.suggestAuthorYears = value;
+      continue;
+    }
+    if (key === "planView") {
+      if (!isPlanView(value)) return { error: `planView is ${PLAN_VIEWS.join(" or ")}` };
+      patch.planView = value;
       continue;
     }
     if (!(SETTING_KEYS as string[]).includes(key)) return { error: `${key} is not a setting` };

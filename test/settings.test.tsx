@@ -13,7 +13,8 @@ import { UndoProvider } from "../src/components/Undo";
 import { DEFAULT_PARKED_CADENCE } from "../src/lib/parked";
 import { DEFAULT_PLAN_OPENS_WEEKS } from "../src/lib/plan-open";
 import {
-  DEFAULT_SETTINGS, DEFAULT_SUGGEST_AUTHOR_YEARS, SETTING_BOUNDS, SUGGEST_AUTHOR_YEARS_BOUNDS, wordsPerYear,
+  DEFAULT_PLAN_VIEW, DEFAULT_SETTINGS, DEFAULT_SUGGEST_AUTHOR_YEARS, PLAN_VIEWS, SETTING_BOUNDS, SUGGEST_AUTHOR_YEARS_BOUNDS,
+  wordsPerYear,
 } from "../src/lib/settings";
 import { testSql, truncateAll } from "./db";
 
@@ -70,7 +71,7 @@ describe("a user with no row (AC-1, AC-2)", () => {
     expect(await rows()).toHaveLength(0);
     expect(await q.readingSettings(USER)).toEqual({
       minutesPerDay: 45, wordsPerMinute: 185, wordsPerPage: 275, parkedReview: "quarterly", planOpensWeeks: 2,
-      suggestAuthorYears: 3,
+      suggestAuthorYears: 3, planView: "recommended",
     });
     const cols = await sql`
       SELECT column_name, column_default FROM information_schema.columns
@@ -95,7 +96,7 @@ describe("PATCH /api/settings", () => {
     expect(await res.json()).toEqual({
       ok: true, settings: {
         minutesPerDay: 60, wordsPerMinute: 185, wordsPerPage: 275, parkedReview: "quarterly", planOpensWeeks: 2,
-        suggestAuthorYears: 3,
+        suggestAuthorYears: 3, planView: "recommended",
       },
     });
     expect(await rows()).toEqual([{ minutes_per_day: 60, words_per_minute: 185, words_per_page: 275 }]);
@@ -225,6 +226,50 @@ describe("Suggest authors read in the past N years (task 5.38, TASK-219, AC-5)",
       await expect(sql`INSERT INTO reading_settings (user_id, suggest_author_years) VALUES (${USER}, ${n})`)
         .rejects.toMatchObject({ code: "23514" });
     }
+  });
+});
+
+describe("The planning sheet's view: Recommended or By reason (task 5.38c, TASK-225, AC-4)", () => {
+  const stored = async () =>
+    (await sql`SELECT plan_view FROM reading_settings WHERE user_id = ${USER}`).map((r) => r.plan_view);
+
+  it("reads recommended when nothing was set, the column's default and the code's, text NOT NULL", async () => {
+    expect((await q.readingSettings(USER)).planView).toBe("recommended");
+    expect(DEFAULT_PLAN_VIEW).toBe("recommended");
+    expect(PLAN_VIEWS).toEqual(["recommended", "by_reason"]);
+    const [col] = await sql`
+      SELECT column_default, data_type, is_nullable FROM information_schema.columns
+      WHERE table_name = 'reading_settings' AND column_name = 'plan_view'`;
+    expect(col).toEqual({ column_default: `'${DEFAULT_PLAN_VIEW}'::text`, data_type: "text", is_nullable: "NO" });
+    // A row written for another setting carries the default too.
+    await patch({ minutesPerDay: 60 });
+    expect(await stored()).toEqual(["recommended"]);
+  });
+
+  it("PATCH with by_reason saves it and a read answers it; recommended puts it back", async () => {
+    for (const view of ["by_reason", "recommended", "by_reason"]) {
+      const res = await patch({ planView: view });
+      expect(res.status, view).toBe(200);
+      expect((await res.json()).settings.planView).toBe(view);
+      expect(await stored()).toEqual([view]);
+      expect((await q.readingSettings(USER)).planView).toBe(view);
+    }
+  });
+
+  it("any other value answers 400 and saves nothing", async () => {
+    for (const view of ["byReason", "Recommended", "by reason", "", 1, true, null, ["by_reason"]]) {
+      const res = await patch({ planView: view });
+      expect(res.status, JSON.stringify(view)).toBe(400);
+      expect(await res.json(), JSON.stringify(view)).toEqual({ error: "planView is recommended or by_reason" });
+    }
+    // One good field never carries a bad view.
+    expect((await patch({ minutesPerDay: 60, planView: "list" })).status).toBe(400);
+    expect(await rows()).toHaveLength(0);
+  });
+
+  it("the database refuses any other value too (its CHECK)", async () => {
+    await expect(sql`INSERT INTO reading_settings (user_id, plan_view) VALUES (${USER}, 'list')`)
+      .rejects.toMatchObject({ code: "23514" });
   });
 });
 

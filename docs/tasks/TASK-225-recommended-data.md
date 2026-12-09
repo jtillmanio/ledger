@@ -1,14 +1,14 @@
 ---
 id: TASK-225
 title: 5.38c Recommended, or by reason (1 of 2) — On deck's date added, the view setting and the ranked order
-status: Ready
+status: In progress
 depends_on: [TASK-219, TASK-224]
 size: M
 model: opus
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 9fb2aec9
 ---
 
 # TASK-225 — 5.38c Recommended, or by reason (1 of 2) — On deck's date added, the view setting and the ranked order
@@ -76,7 +76,74 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved by the owner 2026-12-09 ("approve plan with recommendations"): the three plan-gate questions take the
+recommended answers below.
+
+**Answers at the gate**
+
+- **The columns** (approved): `reading_plan.added_at timestamptz`, nullable, no default (`\copy reading_plan(...)`
+  names its columns, so a loaded row stays NULL); `reading_settings.plan_view text NOT NULL DEFAULT 'recommended'`,
+  `CHECK (plan_view IN ('recommended', 'by_reason'))`. Migration 0048 adds columns only: no down file.
+- **Which helpers stamp `added_at`** (approved): a row *entering a period* is stamped `now()`: `placeInPlan`
+  (`insertPlan`: 2.3's move from Someday, 1.4c's add, 5.36's `deckNext`), `movePlan` into a period the book isn't in
+  (`shiftPlan`'s update), and 5.35's carry into the quarter you're in. A move onto a period it is already in leaves
+  that row's stamp. Within a period nothing restamps (`reorderQuarter`, `moveInQuarter`, `moveToTop`, `closeGap`),
+  and *Even out* (`layOut`) is a redistribution of the same books, not a placement: it keeps each row's stamp, so
+  its undo needs none. Every undo that puts a row back puts back the stamp it took: `PlanPrior` and 5.36's
+  `Decked` carry `addedAt` (only when the row had one, as `reread`; a token answered before 5.38c restores NULL),
+  `restoreToPlan` writes it, and the three parsers (`parseMove` in `src/app/api/plan/route.ts`, `parsePlanMove`,
+  `validPlanRow`/`isDecked` in `src/app/api/progress/book/route.ts`) accept an ISO timestamp or nothing.
+- **How the order reaches the sheet** (approved): `plan_suggestions` gains `rec_rank int`, `rec_reason text`,
+  `rec_detail text`: NULL for a book in no ranked source (groups 6–9 only); for the others, the book's most recent
+  source among its surviving group 1–5 candidates (after 2.10c's series hold, as `picked`), each source dated by
+  its Eastern day (`follow_next.last_read_on`, `follow_queue.last_read_on` for a followed author, `read_author`'s
+  latest read, an On deck row's `added_at AT TIME ZONE 'America/New_York'`), NULL last; ties in the groups' order
+  (and 2.10c's narrowest follow), then each group's own order. The by-reason columns are unchanged. The returned
+  columns change, so `etl/views.sql` runs `DROP FUNCTION IF EXISTS plan_suggestions(text, text, bigint, date)
+  CASCADE` first (D-203; nothing depends on it, and it is idempotent on a lagging production), and
+  `etl/test_views.sql`'s column assertion names the three. One SQL call answers both views:
+  `planSuggestionViews()` in `src/db/queries.ts` → `{ byReason, recommended }`, `planSuggestions` its
+  `byReason` (type and order unchanged). `GET /api/plan/suggestions` answers `{ suggestions, recommended, view }`,
+  `view` your `plan_view`, so the sheet (TASK-226) opens on it after a reload.
+
+**Steps**
+
+1. Tests first (fail for the expected reason): `test/plan-recommended.test.ts` (AC-1's `npm test` half, AC-2,
+   AC-5's ranked exclusions, AC-6's column check), `test/plan-added-at.test.ts` (AC-3, the undo tokens' parsers),
+   `test/settings.test.tsx` (AC-4: default, PATCH `by_reason` saves and reads, any other value 400 and saves nothing).
+2. `src/db/schema.ts` the two columns; `npm run db:generate` → `drizzle/0048_*.sql` + `drizzle/meta/*`.
+3. `etl/views.sql`: the DROP, the `rec_*` columns and their CTE; header comment. `etl/test_views.sql`: the column
+   assertion and one ranked-order assertion on its fixture.
+4. `src/db/writes.ts`: stamping and restoring as above; `saveReadingSettings` answers `planView`.
+5. `src/lib/settings.ts` (`PLAN_VIEWS`, `PlanView`, `parseSettingsPatch`), `src/db/queries.ts` (`readingSettings`
+   answers `planView`; `planSuggestionViews`), `src/app/api/settings/route.ts` (doc),
+   `src/app/api/plan/suggestions/route.ts`, `src/app/api/plan/route.ts`, `src/app/api/progress/book/route.ts`.
+6. `npm run test:db:reset`, then the touched suites, then `verify.full`.
+
+**Files** (14 incl. tests and generated meta; schema, no UI; flagged beyond "Files likely touched":
+`src/app/api/plan/suggestions/route.ts` (named in Context), `src/app/api/plan/route.ts`,
+`src/app/api/progress/book/route.ts` (the undo tokens' parsers), `docs/03-data-model.md` § 4.1's 5.38c row →
+Built). Size check: over 8 files with schema, but already the data half of a split (`splitPolicy: split`); a
+further split would separate `added_at` from its only reader, so kept whole.
+
+**Test strategy**
+
+- AC-1 (npm half), AC-2, AC-5 (ranked exclusions): `test/plan-recommended.test.ts`. AC-5's by-reason half: the
+  existing suites, unchanged (`plan-suggestions`, `on-deck-rank`, `parked`, `plan-page`, `capacity`,
+  `follow-started-migration`).
+- AC-3: `test/plan-added-at.test.ts` (place stamps, reorder keeps, Q1 → On deck restamps, the move's Undo restores,
+  a quarter row stamps, a raw-inserted "loaded" row is NULL).
+- AC-4: `test/settings.test.tsx`.
+- AC-6: `npm run test:db:reset`, `etl/test_views.sql` (run by the suite), and a `pg_get_function_result` check.
+
+**Plan revision 1 (implementation, 2026-12-09)**: two files beyond the list. `src/app/api/plan/decked/route.ts`
+rebuilds the `Decked` it was sent field by field, so it passes `addedAt` through too, or the take-back's undo
+would lose the stamp the plan carries for it. `test/plan-acceptance.test.ts` pins `reading_plan`'s and
+`reading_settings`' columns (nothing derived stored): it names `added_at` and `plan_view`, each with why it is
+allowed.
+
+**Risks**: an existing test asserting an undo token with `toEqual` on a row placed through a helper gains
+`addedAt` (asserted as a timestamp, never dropped); a `toEqual` on a raw-inserted row is unchanged.
 
 ## Review log
 

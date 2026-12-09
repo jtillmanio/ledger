@@ -15,7 +15,7 @@ import { evenQuarters } from "@/lib/plan-rail";
 import { closedReason, DEFAULT_PLAN_OPENS_WEEKS, isQuarterOpen, quarterAfter, quarterOf, quarterOpensOn } from "@/lib/plan-open";
 import { endedQuarter } from "@/lib/quarter-close";
 import type { ParkedCadence } from "@/lib/parked";
-import { DEFAULT_SETTINGS, periodCapacity, type SavedSettings, type SettingsPatch } from "@/lib/settings";
+import { DEFAULT_SETTINGS, periodCapacity, type PlanView, type SavedSettings, type SettingsPatch } from "@/lib/settings";
 
 /** Every `book_status.status` value. `unlisted` is the level below Someday (task 1.21, D-86): a
  * book you have but haven't put on your list. `listening` is Reading by ear (task 1.23, D-85).
@@ -105,19 +105,33 @@ export type BookStatusChange = {
 /** The status a book a finish put On deck had (task 5.36): To read at Someday, Unlisted, or no row (`null`). */
 export type DeckedPrior = "to_read" | "unlisted" | null;
 /** A book a finish put On deck (task 5.36), at `ordinal`, and the status it had; the take-back's answer says the
- * same of where it was taken from. */
-export type Decked = { bookId: string; ordinal: number; prior: DeckedPrior };
+ * same of where it was taken from, and the row's date added (`addedAt`, task 5.38c) when it had one, which the
+ * take-back's undo puts back. */
+export type Decked = { bookId: string; ordinal: number; prior: DeckedPrior; addedAt?: string };
 /** The placed book as the finish's response names it, for the toast's chip (TASK-216). */
 export type OnDeck = { id: string; title: string };
 
 /** A `Decked` as a route was sent it: a book id, a positive ordinal, one of the three priors. */
 export function isDecked(u: unknown): u is Decked {
   if (typeof u !== "object" || u === null) return false;
-  const { bookId, ordinal, prior } = u as Record<string, unknown>;
+  const { bookId, ordinal, prior, addedAt } = u as Record<string, unknown>;
   return typeof bookId === "string" && bookId.length > 0 && bookId.length <= 200
     && Number.isInteger(ordinal) && (ordinal as number) >= 1 && (ordinal as number) <= 2147483647
-    && (prior === null || prior === "to_read" || prior === "unlisted");
+    && (prior === null || prior === "to_read" || prior === "unlisted")
+    && (addedAt === undefined || isStamp(addedAt));
 }
+
+/**
+ * A plan row's date added as an undo token carries it (task 5.38c, TASK-225): an ISO 8601 time with its zone, as
+ * `toISOString` writes one. Missing from a token answered before 5.38c, or for a row that had none (a loaded one).
+ */
+export function isStamp(v: unknown): v is string {
+  return typeof v === "string" && v.length <= 40
+    && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$/.test(v) && !Number.isNaN(Date.parse(v));
+}
+
+/** A plan row's `added_at` for its undo token: the ISO time, or nothing when the row has none (task 5.38c). */
+const stampOf = (addedAt: Date | null) => (addedAt ? { addedAt: addedAt.toISOString() } : {});
 
 /** One follow a finish set to `reading`, and what it was before (task 2.2h). */
 export type FinishFollow = { kind: AutoKind; id: string; prior: "tracking" | null };
@@ -407,11 +421,9 @@ export async function saveBookStatusIn(
   const placed = deck && finishedReading ? await deckNext(tx, userId, bookId) : null;
   // Parking takes the book out of its plan (task 5.15): every row, each quarter closing up, kept for the undo.
   let unplanned: PlanPrior[] = [];
-  const asPrior = (r: { period: Period; ordinal: number | null; reread: boolean }): PlanPrior =>
-    ({ period: r.period, ordinal: r.ordinal, ...(r.reread && { reread: true }) });
   if (status === "parked") {
     unplanned = await inPlan(userId, tx, async () => {
-      const rows = await tx.select({ period: readingPlan.period, ordinal: readingPlan.ordinal, reread: readingPlan.reread })
+      const rows = await tx.select(PRIOR_FIELDS)
         .from(readingPlan)
         .where(and(eq(readingPlan.userId, userId), eq(readingPlan.bookId, bookId))).orderBy(readingPlan.period);
       await moveToSomeday(userId, bookId, tx);
@@ -423,7 +435,7 @@ export async function saveBookStatusIn(
   // already Read: the reread is the read this write finished.
   if (appended !== null && before?.status !== "read") {
     unplanned = await inPlan(userId, tx, async () => {
-      const rows = await tx.select({ period: readingPlan.period, ordinal: readingPlan.ordinal, reread: readingPlan.reread })
+      const rows = await tx.select(PRIOR_FIELDS)
         .from(readingPlan)
         .where(and(eq(readingPlan.userId, userId), eq(readingPlan.bookId, bookId), eq(readingPlan.reread, true)));
       for (const r of rows) await takeOutOfPlan(userId, bookId, r.period, tx);
@@ -435,7 +447,7 @@ export async function saveBookStatusIn(
   // row when started (5.26): that is where the read is planned to happen.
   if (before?.status === "read" && inProgress) {
     unplanned = await inPlan(userId, tx, async () => {
-      const [r] = await tx.select({ period: readingPlan.period, ordinal: readingPlan.ordinal, reread: readingPlan.reread })
+      const [r] = await tx.select(PRIOR_FIELDS)
         .from(readingPlan).where(and(planRow(userId, bookId, "on_deck"), eq(readingPlan.reread, true)));
       if (!r) return [];
       await takeOutOfPlan(userId, bookId, r.period, tx);
@@ -626,7 +638,7 @@ export async function undoBookStatus(userId: string, change: BookStatusChange, n
     // move down one.
     if (unplanned.length > 0) {
       await inPlan(userId, tx, async () => {
-        for (const p of unplanned) await restoreToPlan(userId, bookId, p.period, p.ordinal, tx, p.reread === true);
+        for (const p of unplanned) await restoreToPlan(userId, bookId, p.period, p.ordinal, tx, p.reread === true, p.addedAt ?? null);
       });
     }
     // Back on the listen queue where it was (task 5.14), moved there if it was queued again since.
@@ -1798,6 +1810,15 @@ async function inPlan<T>(userId: string, outer: Tx | undefined, fn: (tx: Tx) => 
 const planRow = (userId: string, bookId: string, period: Period) =>
   and(eq(readingPlan.userId, userId), eq(readingPlan.bookId, bookId), eq(readingPlan.period, period));
 
+/** What an undo needs of a plan row it takes away: its period, place, kind and date added (task 5.38c). */
+const PRIOR_FIELDS = {
+  period: readingPlan.period, ordinal: readingPlan.ordinal, reread: readingPlan.reread, addedAt: readingPlan.addedAt,
+};
+
+/** A plan row as its undo token carries it: `reread` and `addedAt` only when it has them, as tokens did before. */
+const asPrior = (r: { period: Period; ordinal: number | null; reread: boolean; addedAt: Date | null }): PlanPrior =>
+  ({ period: r.period, ordinal: r.ordinal, ...(r.reread && { reread: true }), ...stampOf(r.addedAt) });
+
 /** The ordinal a book joining `period` takes: the end of a quarter or of On deck (task 5.33), NULL in a bare year. */
 const nextOrdinal = (userId: string, period: Period) => sql`CASE WHEN ${period} ~ '-Q' OR ${period} = 'on_deck' THEN (
   SELECT COALESCE(MAX(q.ordinal), 0) + 1 FROM reading_plan q WHERE q.user_id = ${userId} AND q.period = ${period}
@@ -1862,8 +1883,9 @@ async function insertPlan(userId: string, bookId: string, period: Period, outer:
     if (check && !(await tx.select({ bookId: readingPlan.bookId }).from(readingPlan).where(planRow(userId, bookId, period))).length) {
       await assertOpen(tx, userId, period);
     }
+    // A book joining a period is stamped (task 5.38c): *Recommended* ranks an On deck book by it.
     return (await tx.insert(readingPlan)
-      .values({ userId, bookId, period, ordinal: nextOrdinal(userId, period), reread })
+      .values({ userId, bookId, period, ordinal: nextOrdinal(userId, period), reread, addedAt: sql`now()` })
       .onConflictDoNothing({ target: [readingPlan.userId, readingPlan.bookId, readingPlan.period] })
       .returning({ bookId: readingPlan.bookId })).length > 0;
   });
@@ -1879,15 +1901,21 @@ export async function movePlan(userId: string, bookId: string, from: Period, to:
   return shiftPlan(userId, bookId, from, to, outer, true);
 }
 
-/** `movePlan`, with the open-quarter check (`check`) or without it, for an undo putting a book back (task 5.34). */
-async function shiftPlan(userId: string, bookId: string, from: Period, to: Period, outer: Tx | undefined, check: boolean) {
+/**
+ * `movePlan`, with the open-quarter check (`check`) or without it, for an undo putting a book back (task 5.34). A book
+ * joining `to` is stamped (`stamp`, task 5.38c), unless the move is *Even out*'s or its undo's, which redistribute the
+ * same books and keep each row's date added; a book already in `to` keeps that row's.
+ */
+async function shiftPlan(
+  userId: string, bookId: string, from: Period, to: Period, outer: Tx | undefined, check: boolean, stamp = true,
+) {
   if (from === to) return false;
   return inPlan(userId, outer, async (tx) => {
     const [there] = await tx.select({ bookId: readingPlan.bookId }).from(readingPlan).where(planRow(userId, bookId, to));
     if (!there && check) await assertOpen(tx, userId, to);
     const moved = there
       ? await tx.delete(readingPlan).where(planRow(userId, bookId, from)).returning({ bookId: readingPlan.bookId })
-      : await tx.update(readingPlan).set({ period: to, ordinal: nextOrdinal(userId, to) })
+      : await tx.update(readingPlan).set({ period: to, ordinal: nextOrdinal(userId, to), ...(stamp && { addedAt: sql`now()` }) })
         .where(planRow(userId, bookId, from)).returning({ bookId: readingPlan.bookId });
     if (moved.length === 0) return false;
     await closeGap(tx, userId, from);
@@ -1983,18 +2011,21 @@ const isRanked = (period: Period) => isQuarter(period) || period === "on_deck";
  * In a quarter or On deck (task 5.33) the books from that place on move down
  * one, so it stays 1…N; past the end it joins the end. A bare year takes no
  * place. False, writing nothing, when the book is there already, or `reread` (task 5.26) and the
- * book has its one planned reread elsewhere.
+ * book has its one planned reread elsewhere. `addedAt` is the date added the row had (task 5.38c), put
+ * back as it was: none for a row that had none, or a token answered before 5.38c.
  */
 export async function restoreToPlan(
   userId: string, bookId: string, period: Period, ordinal: number | null, outer?: Tx, reread = false,
+  addedAt: string | null = null,
 ): Promise<boolean> {
+  const stamped = addedAt === null ? null : new Date(addedAt);
   return inPlan(userId, outer, async (tx) => {
     const [there] = await tx.select({ bookId: readingPlan.bookId }).from(readingPlan)
       .where(and(eq(readingPlan.userId, userId), eq(readingPlan.bookId, bookId),
         reread ? or(eq(readingPlan.period, period), eq(readingPlan.reread, true)) : eq(readingPlan.period, period)));
     if (there) return false;
     if (!isRanked(period)) {
-      await tx.insert(readingPlan).values({ userId, bookId, period, ordinal: null, reread });
+      await tx.insert(readingPlan).values({ userId, bookId, period, ordinal: null, reread, addedAt: stamped });
       return true;
     }
     const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(readingPlan)
@@ -2002,7 +2033,7 @@ export async function restoreToPlan(
     const at = Math.min(Math.max(1, Math.trunc(ordinal ?? n + 1)), n + 1);
     await tx.update(readingPlan).set({ ordinal: sql`${readingPlan.ordinal} + 1` })
       .where(and(eq(readingPlan.userId, userId), eq(readingPlan.period, period), gte(readingPlan.ordinal, at)));
-    await tx.insert(readingPlan).values({ userId, bookId, period, ordinal: at, reread });
+    await tx.insert(readingPlan).values({ userId, bookId, period, ordinal: at, reread, addedAt: stamped });
     return true;
   });
 }
@@ -2011,8 +2042,9 @@ export async function restoreToPlan(
 export type PlanEnd = Period | "someday";
 
 /** A plan row as it was before a move, which the move's undo puts back. `reread`: it was a planned
- * reread (task 5.26); missing, as in an undo answered before 5.26, it was not. */
-export type PlanPrior = { period: Period; ordinal: number | null; reread?: boolean };
+ * reread (task 5.26); missing, as in an undo answered before 5.26, it was not. `addedAt`: its date added
+ * (task 5.38c), an ISO time; missing for a row that had none, or in an undo answered before 5.38c. */
+export type PlanPrior = { period: Period; ordinal: number | null; reread?: boolean; addedAt?: string };
 
 /** What a move did, and all its undo needs. */
 export type PlanMove = {
@@ -2053,7 +2085,7 @@ export async function planMove(userId: string, bookId: string, from: PlanEnd, to
 async function movePlanEnd(userId: string, bookId: string, from: PlanEnd, to: PlanEnd, outer: Tx | undefined, check: boolean) {
   if (from === to) return null;
   return inPlan(userId, outer, async (tx) => {
-    const all = await tx.select({ period: readingPlan.period, ordinal: readingPlan.ordinal, reread: readingPlan.reread })
+    const all = await tx.select(PRIOR_FIELDS)
       .from(readingPlan).where(and(eq(readingPlan.userId, userId), eq(readingPlan.bookId, bookId)));
     if (from === "someday") {
       const [waiting] = await tx.select({ status: bookStatus.status }).from(bookStatus)
@@ -2072,7 +2104,7 @@ async function movePlanEnd(userId: string, bookId: string, from: PlanEnd, to: Pl
     if (!left) return null;
     const { reread } = left;
     const flag = reread ? { reread } : {};
-    const prior = (r: typeof left): PlanPrior => ({ period: r.period, ordinal: r.ordinal, ...(r.reread && { reread: true }) });
+    const prior = asPrior;
     if (to === "someday") {
       // Someday is no plan row (D-37): every row goes, each kept with its kind for the undo; a reread only its own.
       if (reread) await takeOutOfPlan(userId, bookId, from, tx);
@@ -2143,7 +2175,7 @@ async function undoMoveIn(tx: Tx, userId: string, move: PlanMove, refused: symbo
     if (!row || row.reread !== reread || !(await takeOutOfPlan(userId, bookId, to, tx))) throw refused;
   }
   for (const p of prior) {
-    if (!(await restoreToPlan(userId, bookId, p.period, p.ordinal, tx, p.reread === true))) throw refused;
+    if (!(await restoreToPlan(userId, bookId, p.period, p.ordinal, tx, p.reread === true, p.addedAt ?? null))) throw refused;
   }
 }
 
@@ -2272,7 +2304,7 @@ export type QuarterCarry = { quarter: Period; into: Period; moves: PlanMove[] };
 
 /** The ended quarter's books in hand (Reading or Listening, a planned reread being read included), in plan order. */
 const inHandIn = (reader: Tx, userId: string, period: Period) =>
-  reader.select({ bookId: readingPlan.bookId, ordinal: readingPlan.ordinal, reread: readingPlan.reread })
+  reader.select({ bookId: readingPlan.bookId, ordinal: readingPlan.ordinal, reread: readingPlan.reread, addedAt: readingPlan.addedAt })
     .from(readingPlan)
     .innerJoin(bookStatus, and(eq(bookStatus.userId, readingPlan.userId), eq(bookStatus.bookId, readingPlan.bookId)))
     .innerJoin(books, eq(books.id, readingPlan.bookId))
@@ -2305,7 +2337,7 @@ export async function carryEndedQuarter(userId: string, day = today()): Promise<
     const fresh = hand.filter((r) => !already.has(r.bookId));
     const moves: PlanMove[] = hand.map((r, i) => ({
       bookId: r.bookId, from: quarter, to: into, placed: !already.has(r.bookId),
-      prior: [{ period: quarter, ordinal: (r.ordinal ?? 0) - i, ...(r.reread && { reread: true }) }],
+      prior: [{ period: quarter, ordinal: (r.ordinal ?? 0) - i, ...(r.reread && { reread: true }), ...stampOf(r.addedAt) }],
       ...(r.reread && { reread: true }),
     }));
     await tx.delete(readingPlan).where(and(eq(readingPlan.userId, userId), eq(readingPlan.period, quarter), inArray(readingPlan.bookId, ids)));
@@ -2314,8 +2346,9 @@ export async function carryEndedQuarter(userId: string, day = today()): Promise<
       // The quarter's own books make room at the top (its UNIQUE is deferred to commit), then the carried take 1…k.
       await tx.update(readingPlan).set({ ordinal: sql`${readingPlan.ordinal} + ${fresh.length}` })
         .where(and(eq(readingPlan.userId, userId), eq(readingPlan.period, into), isNotNull(readingPlan.ordinal)));
+      // Each joins the quarter you're in, so it is stamped (task 5.38c); the undo puts back the ended quarter's.
       await tx.insert(readingPlan).values(fresh.map((r, i) => ({
-        userId, bookId: r.bookId, period: into, ordinal: i + 1, reread: r.reread,
+        userId, bookId: r.bookId, period: into, ordinal: i + 1, reread: r.reread, addedAt: sql`now()`,
       })));
     }
     return { quarter, into, moves };
@@ -2446,7 +2479,8 @@ async function layOut(
   const was = new Map(now.map((r) => [r.bookId, r.period]));
   for (const { bookId, period } of wanted) {
     const from = was.get(bookId)!;
-    if (from !== period && !(await shiftPlan(userId, bookId, from, period, tx, check))) {
+    // The same books redistributed: each keeps its date added (task 5.38c).
+    if (from !== period && !(await shiftPlan(userId, bookId, from, period, tx, check, false))) {
       throw new Error(`layOut: ${bookId} couldn't move from ${from} to ${period}`);
     }
   }
@@ -2517,11 +2551,13 @@ export function parsePlanMove(raw: unknown, isEnd: (v: unknown) => v is PlanEnd)
   const rows: PlanPrior[] = [];
   for (const p of prior) {
     if (!p || typeof p !== "object") return undefined;
-    const { period, ordinal, reread: again } = p as Record<string, unknown>;
+    const { period, ordinal, reread: again, addedAt } = p as Record<string, unknown>;
     if (!isEnd(period) || period === "someday") return undefined;
     if (ordinal !== null && !(Number.isInteger(ordinal) && (ordinal as number) >= 1)) return undefined;
     if (again !== undefined && typeof again !== "boolean") return undefined;
-    rows.push({ period, ordinal: ordinal as number | null, ...(again === true && { reread: true }) });
+    // The row's date added (task 5.38c); missing from a token answered before it, or for a row that had none.
+    if (addedAt !== undefined && !isStamp(addedAt)) return undefined;
+    rows.push({ period, ordinal: ordinal as number | null, ...(again === true && { reread: true }), ...(addedAt !== undefined && { addedAt }) });
   }
   return { bookId, from, to, placed, prior: rows, ...(reread === true && { reread: true }) };
 }
@@ -3971,8 +4007,9 @@ export async function saveReadingSettings(userId: string, patch: SettingsPatch):
       minutesPerDay: readingSettings.minutesPerDay, wordsPerMinute: readingSettings.wordsPerMinute,
       wordsPerPage: readingSettings.wordsPerPage, parkedReview: readingSettings.parkedReview,
       planOpensWeeks: readingSettings.planOpensWeeks, suggestAuthorYears: readingSettings.suggestAuthorYears,
+      planView: readingSettings.planView,
     });
-  return { ...row, parkedReview: row.parkedReview as ParkedCadence };
+  return { ...row, parkedReview: row.parkedReview as ParkedCadence, planView: row.planView as PlanView };
 }
 
 /** A *Done reviewing* as `markParkedReviewed` made it: the last review before and the day written. */
@@ -4288,17 +4325,19 @@ async function placeDecked(tx: Tx, userId: string, bookId: string): Promise<Deck
 /**
  * Is a book a finish put On deck still where it left it (task 5.36): To read, and its one plan row On deck (not a
  * reread's)? Started, parked, read, off On deck or planned somewhere too, it has moved on. Takes the book's lock,
- * its status row and the plan lock, in a status write's order. Answers its place On deck now, or null.
+ * its status row and the plan lock, in a status write's order. Answers its place On deck now and the row's date added
+ * (task 5.38c), or null.
  */
-async function stillDecked(tx: Tx, userId: string, bookId: string): Promise<number | null> {
+async function stillDecked(tx: Tx, userId: string, bookId: string): Promise<{ ordinal: number; addedAt: Date | null } | null> {
   if (!(await lockBook(tx, bookId))) return null;
   const [row] = await tx.select({ status: bookStatus.status }).from(bookStatus)
     .where(and(eq(bookStatus.userId, userId), eq(bookStatus.bookId, bookId))).for("update");
   if (row?.status !== "to_read") return null;
   return inPlan(userId, tx, async () => {
-    const rows = await tx.select({ period: readingPlan.period, ordinal: readingPlan.ordinal, reread: readingPlan.reread })
+    const rows = await tx.select(PRIOR_FIELDS)
       .from(readingPlan).where(and(eq(readingPlan.userId, userId), eq(readingPlan.bookId, bookId)));
-    return rows.length === 1 && rows[0].period === "on_deck" && !rows[0].reread ? rows[0].ordinal : null;
+    return rows.length === 1 && rows[0].period === "on_deck" && !rows[0].reread
+      ? { ordinal: rows[0].ordinal!, addedAt: rows[0].addedAt } : null;
   });
 }
 
@@ -4325,10 +4364,11 @@ async function undeck(tx: Tx, userId: string, bookId: string, prior: DeckedPrior
  */
 export async function takeBackDecked(userId: string, decked: Decked): Promise<Decked | null> {
   return db.transaction(async (tx) => {
-    const ordinal = await stillDecked(tx, userId, decked.bookId);
-    if (ordinal === null) return null;
+    const still = await stillDecked(tx, userId, decked.bookId);
+    if (still === null) return null;
     const prior = await undeck(tx, userId, decked.bookId, decked.prior);
-    return { bookId: decked.bookId, ordinal, prior };
+    // The row's date added goes with the answer (task 5.38c), so the undo puts it back as it was.
+    return { bookId: decked.bookId, ordinal: still.ordinal, prior, ...stampOf(still.addedAt) };
   });
 }
 
@@ -4352,7 +4392,7 @@ export async function undoTakeBack(userId: string, decked: Decked): Promise<bool
       else if (row.status !== "to_read") await tx.update(bookStatus).set({ status: "to_read" }).where(mine);
       // It has no plan row (read above, under the plan lock), so this can't refuse; if it ever did, the status written
       // above must not commit without it.
-      if (!(await restoreToPlan(userId, bookId, "on_deck", decked.ordinal, tx))) throw new Error("undoTakeBack: the book is planned");
+      if (!(await restoreToPlan(userId, bookId, "on_deck", decked.ordinal, tx, false, decked.addedAt ?? null))) throw new Error("undoTakeBack: the book is planned");
       return true;
     });
   });

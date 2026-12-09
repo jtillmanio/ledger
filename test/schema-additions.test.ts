@@ -307,6 +307,8 @@ describe("reading_settings", () => {
       plan_opens_weeks: 2,
       // Task 5.38 (TASK-219, D-220): *From authors you've read* looks three years back.
       suggest_author_years: 3,
+      // Task 5.38c (TASK-225, D-220): the planning sheet opens on Recommended.
+      plan_view: "recommended",
     });
     expect(await sqlstate(() => sql`
       UPDATE reading_settings SET theme = 'sepia' WHERE user_id = ${USER}`)).toBe(CHECK);

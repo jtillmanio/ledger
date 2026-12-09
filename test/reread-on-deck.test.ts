@@ -9,6 +9,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";
 import { testSql, truncateAll } from "./db";
 
+/** A plan row's date added in an undo token (task 5.38c): an ISO time, as toISOString writes it. */
+const STAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+
 const USER = "test-user";
 /** The roadmap Check's day: 2027-Q1 is open (5.34: the next quarter opens two weeks before it starts). */
 const DAY = "2026-12-20";
@@ -208,7 +211,7 @@ describe("Read again (AC-4)", () => {
     const res = await statusPost({ bookId: "r", status });
     expect(res.status).toBe(200);
     const { change } = await res.json();
-    expect(change.unplanned).toEqual([{ period: "on_deck", ordinal: 3, reread: true }]);
+    expect(change.unplanned).toEqual([{ period: "on_deck", ordinal: 3, reread: true, addedAt: expect.stringMatching(STAMP) }]);
     expect(await rows()).toEqual([kilo, ...deck]);
 
     expect((await statusDelete(change)).status).toBe(200);

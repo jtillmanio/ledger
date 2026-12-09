@@ -337,6 +337,13 @@
       "when": 1796794141422,
       "tag": "0047_follow_started_series",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1796823957256,
+      "tag": "0048_plan_view_added_at",
+      "breakpoints": true
     }
   ]
 }

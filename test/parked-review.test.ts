@@ -191,6 +191,7 @@ describe("the cadence (AC-3, AC-4)", () => {
     expect(res.status).toBe(200);
     expect((await res.json()).settings).toEqual({
       minutesPerDay: 45, wordsPerMinute: 185, wordsPerPage: 275, parkedReview: "monthly", planOpensWeeks: 2, suggestAuthorYears: 3,
+      planView: "recommended",
     });
     expect((await q.parkedReview(USER, NOW)).cadence).toBe("monthly");
     expect((await patch({ parkedReview: "never" })).status).toBe(200);
