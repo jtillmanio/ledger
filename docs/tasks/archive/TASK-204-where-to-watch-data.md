@@ -1,7 +1,7 @@
 ---
 id: TASK-204
 title: 8.9 Refresh shows (2 of 3) — where to watch: the providers snapshot and its refresh
-status: Review
+status: Done
 depends_on: [TASK-183]
 size: M
 model: opus
