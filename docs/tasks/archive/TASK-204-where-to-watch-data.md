@@ -79,7 +79,7 @@ and the recommended record of a check, a second table rather than a `titles` col
    written on every refresh, so an empty answer is recorded (AC-3). No `user_id` (D-91). Chosen over
    a `titles.providers_fetched_at` column: `titles` stays TMDB's detail read (its own `fetched_at`),
    the record carries the region as the rows do, and TASK-205 reads one date per snapshot.
-   Migration `0048_title_providers` (`npm run db:generate`); it only adds tables, so no down file.
+   Migration `0049_title_providers` (0048 until the rebase on 5.38c's migration) (`npm run db:generate`); it only adds tables, so no down file.
 2. `src/db/export-tables.ts`: both in `CATALOG_TABLES`. The table lists pinned in
    `test/watch-schema.test.ts` and `test/comics-load.test.ts` (every table is placed) gain both.
 3. `src/lib/tmdb.ts`: `toProviders(body, region)` parses `results[region]` into `{ provider, kind }`
@@ -97,7 +97,7 @@ and the recommended record of a check, a second table rather than a `titles` col
    `{ titleIds }` (1–50) → `{ ok, total, refreshed, failed, remaining, retryIn? }`.
 6. Docs: `docs/03-data-model.md` § 4.1's 8.9 row and § 4.2's note say what was built.
 
-**Files**: `src/db/schema.ts`; `drizzle/0048_title_providers.sql` + `drizzle/meta/*` (generated);
+**Files**: `src/db/schema.ts`; `drizzle/0049_title_providers.sql` + `drizzle/meta/*` (generated);
 `src/db/export-tables.ts`; `src/lib/tmdb.ts`; `src/db/watch-providers.ts` (new, not in the list:
 replaces `writes.ts`); `src/app/api/watch/providers/route.ts` (new); `test/where-to-watch.test.ts`,
 `test/fixtures/tmdb-providers-max-appletv.json`, `test/fixtures/tmdb-providers-none.json` (new);
