@@ -555,7 +555,7 @@ with the task that first reads it.
 | ✅ | 5.36 → TASK-215, TASK-216 | Finishing a book puts the next one On deck | M | _Owner intake, 2026-12-07 (D-218); not a cutover gate; Check proposed_ | 2.2h, 2.2d, 5.33 |
 | ✅ | 5.37 → TASK-217, TASK-218 | The series you were partway through: one review, to On deck | M | _Owner intake, 2026-12-07 (D-218); not a cutover gate; Check proposed_ | 5.36, 5.33, 1.15 |
 |  | 5.38 → TASK-219, TASK-223 | Suggestions from authors you've read lately | S | _Owner intake, 2026-12-07 (D-218); rewritten 2026-12-08 (D-220); not a cutover gate; Check proposed_ | 2.10b, 2.10c |
-|  | 5.38b → TASK-224 | The series you've started follow themselves, once | S | _Owner, 2026-12-08, at TASK-219's plan gate (D-220); not a cutover gate; Check proposed_ | 2.2h, 1.15 |
+| ✅ | 5.38b → TASK-224 | The series you've started follow themselves, once | S | _Owner, 2026-12-08, at TASK-219's plan gate (D-220); not a cutover gate; Check proposed_ | 2.2h, 1.15 |
 |  | 5.38c → TASK-225, TASK-226 | Recommended, or by reason: the planning sheet's two views | M | _Owner, 2026-12-08, at TASK-219's plan gate (D-220); not a cutover gate; Check proposed_ | 5.38, 5.38b, 5.33, 5.34 |
 | ✅ | 5.39 → TASK-220, TASK-221 | A reread can go On deck | S | _Owner intake, 2026-12-07 (D-218); not a cutover gate; Check proposed_ | 5.26, 5.33 |
 | ✅ | 5.40 → TASK-222 | The Library search finds a series and a universe | S | _Owner intake, 2026-12-07 (D-218); not a cutover gate; Check proposed_ | 5.24, 5.23 |

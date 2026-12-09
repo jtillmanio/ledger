@@ -1,7 +1,7 @@
 ---
 id: TASK-224
 title: 5.38b The series you've started follow themselves, once
-status: In progress
+status: Review
 depends_on: []
 size: S
 model: opus
@@ -32,7 +32,7 @@ Every series, subseries and universe you've read some of and haven't finished is
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim): (proposed; the owner agrees it by merging or edits it first)
+- [x] AC-1 (roadmap **Check:**, verbatim): (proposed; the owner agrees it by merging or edits it first)
 `npm test`: with series A (book 1 read, book 2 To read, no follow), B
 (`off`, book 1 read, book 2 To read), C (`tracking`, book 1 read, book 2
 To read), D (books 1–2 read, nothing left), E (nothing read, books To
@@ -42,10 +42,10 @@ read), subseries S1 (book 1 read, book 2 To read, no follow) and universe U
 a second run writes nothing; no `book_status`, `read_events` or
 `reading_plan` row changes; afterwards `plan_suggestions` lists A's book 2
 under *Next in a series you're reading*.
-- [ ] AC-2: A series whose only read book is soft-deleted gets no follow, and neither does one whose only unread book is soft-deleted. A series whose read came from a listen (`read_events.format = 'audio'`) is followed. A series whose remaining book is DNF gets no follow; one whose remaining book is Reading is followed.
-- [ ] AC-3: A series read only through a `read` status with no `read_events` row (a loaded read, `book_reads`' second half) is followed.
-- [ ] AC-4: The row counts in `book_status`, `read_events`, `reading_plan` and `author_follows` are the same before and after the backfill, and so is every existing follow row's state.
-- [ ] AC-5: `npm run test:db:reset` applies it cleanly to an empty database, writing no follow row; `npx drizzle-kit migrate` run a second time applies nothing.
+- [x] AC-2: A series whose only read book is soft-deleted gets no follow, and neither does one whose only unread book is soft-deleted. A series whose read came from a listen (`read_events.format = 'audio'`) is followed. A series whose remaining book is DNF gets no follow; one whose remaining book is Reading is followed.
+- [x] AC-3: A series read only through a `read` status with no `read_events` row (a loaded read, `book_reads`' second half) is followed.
+- [x] AC-4: The row counts in `book_status`, `read_events`, `reading_plan` and `author_follows` are the same before and after the backfill, and so is every existing follow row's state.
+- [x] AC-5: `npm run test:db:reset` applies it cleanly to an empty database, writing no follow row; `npx drizzle-kit migrate` run a second time applies nothing.
 
 ## Out of scope
 
@@ -66,7 +66,10 @@ under *Next in a series you're reading*.
 
 ## Follow-ups
 
-_Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+- Candidate decision: a one-off backfill of production data ships as a drizzle data migration (Release applies it once), `ON CONFLICT DO NOTHING`, base tables only, no down file or undo when nothing is dropped or retyped; settles D-220's *how the backfill runs* (approved by the owner at close-out) → docs/review/decisions.md § D-221
+- A book being reread (a `read_events` row, status Reading, Listening or To read) counts as read and as left, so on its own it follows its series; `followFinish` never sees that case (schema-reviewer, minor) → not tracked: raised at the plan gate and accepted with the plan; recorded in the Plan's Risks
+- `.claude/rules/schema.md` said 5.38b's backfill was *planned, not built* → not tracked: done in this PR (approved at plan)
+- CI on this branch failed two date-dependent browser tests that fail identically on `main` (`books-dashboard.spec.ts:422` and `:514`: Q4's capacity fell under the fixture's 222k on 2026-12-09; `main` also fails `calibre-page.spec.ts:390`, 8 vs 9 days) → not tracked: fixed on its own branch, PR #447 (`fix/e2e-date-dependent-specs`)
 
 ## Plan
 
@@ -95,7 +98,7 @@ Approved by the owner, 2026-12-09: the backfill runs as a **data migration** (Re
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 FAIL (tsc: test typing) → R2 PASS | Spec R1 APPROVE | Schema R1 APPROVE (1 minor: a reread book counts as read and left, accepted at the plan gate) | Audit R1 PASS | UI n/a (ui: false, no UI files) | CI R1 FAIL (books-dashboard.spec.ts:422, :514, w390-light; the same on main's run 48232475171, date-dependent) → fixed in PR #447
 
 ## Blocked
 
@@ -103,7 +106,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0

@@ -6371,7 +6371,7 @@ it is converted.
     deck*; no book is listed twice. In the browser (0.11) at 390px the group's
     heading and reason line show, Settings saves X, axe passes.
 
-- ☐ 5.38b **The series you've started follow themselves, once** · S. Owner,
+- ☑ 5.38b **The series you've started follow themselves, once** · S. Owner,
   2026-12-08, at TASK-219's plan gate (D-220, **amends D-117**'s *past reads
   are not backfilled* and D-108). A finish in the app follows its series,
   subseries and universe (2.2h), but almost every read came in through the
