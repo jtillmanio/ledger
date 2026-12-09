@@ -1,7 +1,7 @@
 ---
 id: TASK-187
 title: 8.3 Lists and season progress (2 of 5) — the watch list: rows with their facts, derived progress, inline status
-status: Review
+status: Done
 depends_on: [TASK-186, TASK-185]
 size: M
 model: sonnet
