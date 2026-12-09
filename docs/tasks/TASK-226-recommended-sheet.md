@@ -1,7 +1,7 @@
 ---
 id: TASK-226
 title: 5.38c Recommended, or by reason (2 of 2) — the switch, the ranked list and the frames
-status: In progress
+status: Review
 depends_on: [TASK-225, TASK-223]
 size: M
 model: sonnet
@@ -41,7 +41,7 @@ The planning sheet opens with a switch, *Recommended · By reason*. *Recommended
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim. This part proves the browser half. TASK-225 proves the `npm test` half): (proposed; the owner agrees it by merging or edits it first)
+- [x] AC-1 (roadmap **Check:**, verbatim. This part proves the browser half. TASK-225 proves the `npm test` half): (proposed; the owner agrees it by merging or edits it first)
 `npm test`: with series S followed `reading` and last read 2026-10-01,
 unfollowed author A last read 2026-06-01 (X at 3), and To read book D put
 On deck on 2026-11-01, *Recommended* lists D, then S's next book, then A's
@@ -51,11 +51,11 @@ gets `added_at`, and a loaded On deck row has none; the view chosen is kept
 in `reading_settings` and the sheet opens on it after a reload. In the
 browser (0.11) at 390 and 1280px: the switch is a labelled group of two
 that works by keyboard, nothing resolves to `--danger`, axe passes.
-- [ ] AC-2: Given AC-1's fixture with `plan_view` `recommended`, the sheet at 390px shows a *Recommended* section whose rows are D, S's next book and A's book in that order, each with its reason line, and a *Coming out in this period* heading below it when a release falls in the target.
-- [ ] AC-3: Choosing *By reason* by keyboard (focus the group, arrow key) shows today's headings with D under *On deck*, S's book under *Next in a series you're reading* and A's under *From authors you've read*; after a reload the sheet opens on *By reason*.
-- [ ] AC-4: On the reminder's quarter, *By reason* still puts *On deck* first, and *Left from Q4* comes first in both views when a quarter has just closed.
-- [ ] AC-5: `design/mockups.html` § `plan` draws the switch and both views at phone, 834px and desktop; `design/mockups-index.md` row `plan` notes it (task 5.38c, D-220).
-- [ ] AC-6: The switch and the *Recommended* section meet the UX floor (`docs/04-design.md` § 10): the switch is a real radio group with a visible label and each option ≥ 44px on a phone; *Recommended* is an `h3` like the other headings; every *Put in* button is named for its book; contrast holds in light and dark; nothing resolves to `--danger`; screenshots at each `ui.viewports` width.
+- [x] AC-2: Given AC-1's fixture with `plan_view` `recommended`, the sheet at 390px shows a *Recommended* section whose rows are D, S's next book and A's book in that order, each with its reason line, and a *Coming out in this period* heading below it when a release falls in the target.
+- [x] AC-3: Choosing *By reason* by keyboard (focus the group, arrow key) shows today's headings with D under *On deck*, S's book under *Next in a series you're reading* and A's under *From authors you've read*; after a reload the sheet opens on *By reason*.
+- [x] AC-4: On the reminder's quarter, *By reason* still puts *On deck* first, and *Left from Q4* comes first in both views when a quarter has just closed.
+- [x] AC-5: `design/mockups.html` § `plan` draws the switch and both views at phone, 834px and desktop; `design/mockups-index.md` row `plan` notes it (task 5.38c, D-220).
+- [x] AC-6: The switch and the *Recommended* section meet the UX floor (`docs/04-design.md` § 10): the switch is a real radio group with a visible label and each option ≥ 44px on a phone; *Recommended* is an `h3` like the other headings; every *Put in* button is named for its book; contrast holds in light and dark; nothing resolves to `--danger`; screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -80,11 +80,14 @@ that works by keyboard, nothing resolves to `--danger`, axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- Decision (approved at plan): 5.38c's switch is *View*, two native radios after the search (the search stays the sheet's first control); a choice saves at once with no Undo toast (the switch is its own undo), and a failed save puts the view back with a neutral line; *By reason* is unchanged, so a book both next in a followed series and On deck stays under *Next in a series* there (group 1 wins, 2.10b), answering D-220's "On deck book stays under On deck (proposed)" left to the plan gates.
+- Decision (approved at plan): 5.38c's switch is *View*, two native radios after the search (the search stays the sheet's first control); a choice saves at once with no Undo toast (the switch is its own undo), and a failed save puts the view back with a neutral line; *By reason* is unchanged, so a book both next in a followed series and On deck stays under *Next in a series* there (group 1 wins, 2.10b), answering D-220's "On deck book stays under On deck (proposed)" left to the plan gates. → docs/review/decisions.md § D-222 (approved at plan; D-220 notes "Amended by D-222")
+- The development database lacks TASK-225's migration (`reading_settings.plan_view`), so `/books/plan` fails in `npm run dev` there and ui-verifier could not walk the sheet. → not tracked: an environment step, not work: the owner migrates the development database (`npm run db:refresh` or `db:migrate`, each asks first); the browser suite covered AC-6 at every width, light and dark, and the PR says so
 
 ## Plan
 
 Approved 2026-12-09 (owner: "approve plan with recommendations"). Open questions settled by the recommendations: the switch after the search; *By reason* unchanged (no `plan_suggestions` change, TASK-225's ground).
+
+*As built (not a revision):* the switch is a `div[role="radiogroup"]` labelled by a visible `span.ps-view-label` *View* (the `FollowOptions` pattern the step cites, as the mockup draws it), not a `fieldset` and `legend`; the lede's four sentences are whole strings (`LEDE`), as the copy pass's test cites them.
 
 **Steps**
 1. `src/components/PlanSheet.tsx`: read `recommended` and `view` from `GET /api/plan/suggestions` (missing → `[]`, `recommended`). An exported `ViewSwitch`: a `fieldset.opts.ps-view` with a visible legend *View* and two native radios, *Recommended* and *By reason* (arrow keys move the choice natively; the `FollowOptions` pattern). A choice shows the view at once and writes `PATCH /api/settings { planView }`, queued so an older answer never lands over a newer; a failure puts the prior view back and says *× Couldn't save the view. It's back to <view>.* (`neutral-error`, `role="alert"`). No Undo toast.
@@ -118,13 +121,17 @@ Approved 2026-12-09 (owner: "approve plan with recommendations"). Open questions
 
 _Filled by /implement-task. One line per round._
 
+- Verify R1 FAIL(1: `test/copy-pass.test.ts`, the lede split across two strings) → fixed (`LEDE`, whole strings) | Verify R2 PASS (touched specs at w390-light, w360-light and w1280-light: 85 + 24 passed)
+- CI R1 PASS (`check`; e2e full 1–10/10, every project)
+- Spec R1 APPROVE | Audit R1 PASS (every new test fails on 215bf728) | UI R1 NOT RUN (the development database lacks TASK-225's `plan_view`, so `/books/plan` errors there; AC-6's every-width, two-theme run is the browser suite's) | Close-out check APPROVE
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0 (one as-built note: the switch's markup and the lede's whole strings)
