@@ -25,6 +25,14 @@ A title shows where it streams with the date that was checked, greyed when it's 
 - **On the list:** *Refresh where to watch · N titles* (TASK-204's bulk refresh) and a *Where to watch* filter beside TASK-188's, reading the latest snapshot; a saved view (TASK-189) can hold it.
 - **Attribution:** JustWatch's beside TMDB's at the foot (TASK-183's `TmdbCredit`): the data comes from JustWatch, and attribution is its condition.
 - Decisions: D-74, MR-Q22. Design: B22; `docs/04-design.md` § 11. Interface.
+- *From TASK-204 (8.9, PR #448):* the data is built. `POST /api/watch/providers` takes `{ titleId }` →
+  `{ ok, titleId, region, fetchedAt, providers: [{ provider, kind }] }` (404 no such live title; TMDB's 429
+  with `Retry-After`, 404, 502, 503 change nothing), or `{ titleIds }` (1–50) → `{ ok, total, refreshed,
+  failed, remaining, retryIn? }`: a bulk refresh stops at TMDB's rate, so the list sends `remaining` again
+  after `retryIn` seconds, or says how many it did. A snapshot's date is `title_provider_checks.fetched_at`
+  (one row per title and region), which exists even when TMDB lists nothing (*Not streaming · checked 3 Oct*);
+  no check row means never checked. A soft-deleted title keeps its `title_providers` rows, so every reader
+  (the sheet, the filter) joins `titles` with `deleted_at IS NULL` (hard rule 4).
 
 ## Acceptance criteria
 

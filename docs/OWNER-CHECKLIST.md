@@ -521,6 +521,14 @@ Planning-doc edits and candidate decisions waiting for your yes
 session, and that session or the next `/track-follow-ups` run makes the change
 and notes where it went.
 
+- [ ] Record a decision in `docs/review/decisions.md` (next free D-n) (from TASK-204, 8.9, PR #448): where
+      to watch records each refresh in `title_provider_checks(title_id, region, fetched_at)` beside
+      `title_providers`, both stamped with the refresh's one `now()`, so a title TMDB lists nowhere is dated
+      too, and a snapshot's date is its check's. Rejected: a `titles.providers_fetched_at` column (`titles`
+      keeps TMDB's detail read, with its own `fetched_at`, and has no region) and a sentinel provider row.
+      An answer with no `results` object is a failure and empties no snapshot.
+      *after the switch:* a line in the decisions log; the code, migration 0048 and data model § 4.1 already
+      say it, and no load depends on it.
 - [ ] Record a decision in `docs/review/decisions.md` (next free D-n, amending D-183) (from TASK-216,
       5.36, PR #442): when a finish puts the series' next book On deck (D-218), the finish toast's one chip
       is *On deck: <title>* and every *Now reading* chip goes behind *+N · Follow…*; taking the book back

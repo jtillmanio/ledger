@@ -1,7 +1,7 @@
 ---
 id: TASK-204
 title: 8.9 Refresh shows (2 of 3) — where to watch: the providers snapshot and its refresh
-status: In progress
+status: Review
 depends_on: [TASK-183]
 size: M
 model: opus
@@ -27,7 +27,7 @@ Where each film or show streams, rents or sells in the US is kept as a dated sna
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves, with recorded fixtures: a provider refresh replaces that title's rows and stamps `fetched_at`. TASK-203 proves new seasons, TASK-205 the filter and the attribution; TASK-205's merge ticks 8.9):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves, with recorded fixtures: a provider refresh replaces that title's rows and stamps `fetched_at`. TASK-203 proves new seasons, TASK-205 the filter and the attribution; TASK-205's merge ticks 8.9):
 with recorded fixtures:
   - a show TMDB now lists with 3 seasons, where 2 were stored, gains one
     `seasons` row, keeps its season statuses, and goes from `caught_up` to
@@ -35,9 +35,9 @@ with recorded fixtures:
   - a provider refresh replaces that title's rows and stamps `fetched_at`;
   - the *Netflix* filter shows only titles whose latest snapshot lists Netflix;
   - no page render calls TMDB, and the JustWatch attribution renders.
-- [ ] AC-2: Given a title with a stored Netflix row from 40 days ago and a fixture now listing Max (`flatrate`) and Apple TV (`rent`), a refresh leaves exactly those two rows with today's `fetched_at`.
-- [ ] AC-3: Given a fixture with no US providers, the refresh leaves the title no provider rows and a record that it was checked (how an empty answer is recorded is the plan's).
-- [ ] AC-4: `title_providers` carries no `user_id` and is in `src/db/export-tables.ts`.
+- [x] AC-2: Given a title with a stored Netflix row from 40 days ago and a fixture now listing Max (`flatrate`) and Apple TV (`rent`), a refresh leaves exactly those two rows with today's `fetched_at`.
+- [x] AC-3: Given a fixture with no US providers, the refresh leaves the title no provider rows and a record that it was checked (how an empty answer is recorded is the plan's).
+- [x] AC-4: `title_providers` carries no `user_id` and is in `src/db/export-tables.ts`.
 
 ## Out of scope
 
@@ -60,6 +60,11 @@ with recorded fixtures:
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- TASK-205 needs the route's shapes, the check table as the snapshot's date (an empty snapshot is dated too), and the soft-delete filter on every reader of `title_providers` (schema review R1) → docs/tasks/TASK-205-where-to-watch-screen.md § Context
+- Candidate decision: each refresh is recorded in `title_provider_checks`, not a `titles` column or a sentinel row; an answer with no `results` empties nothing → docs/OWNER-CHECKLIST.md § Approvals from follow-ups (queued; `workflow.decisions` is `propose`)
+- The single-title refresh still lets a failed save throw (a title hard-deleted mid-refresh answers 500, writing nothing; schema review R2) → not tracked: the app only soft-deletes, so only a hand `DELETE` races it, and nothing is written
+- `docs/06-tasklist.md`'s entity table still says `title_providers | 8.9 (proposed)` → not tracked: its `(proposed)` markers lag for 8.1 and 8.6 too (built in 0043); a `/milestones --coverage` pass refreshes the table as a whole
 
 ## Plan
 
@@ -119,13 +124,15 @@ of a split, so kept whole.
 
 _Filled by /implement-task. One line per round._
 
+Verify R1 PASS | CI R1 PASS | Spec R1 APPROVE | Schema R1 APPROVE (3 MINOR: 1 fixed, 1 accepted as sound by reading, 1 to TASK-205) | Verify R2 PASS | Audit R1 PASS | Schema R2 APPROVE | Spec R2 APPROVE
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 2
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0
