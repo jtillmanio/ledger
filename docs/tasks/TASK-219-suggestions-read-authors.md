@@ -1,7 +1,7 @@
 ---
 id: TASK-219
 title: 5.38 Suggestions from authors you've read lately (1 of 2) — the window setting and the group
-status: In progress
+status: Review
 depends_on: []
 size: M
 model: opus
@@ -33,7 +33,7 @@ When you plan a quarter or a year, the suggestions include the next unread books
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim. This part proves the `npm test` half, the settings route standing in for Settings' field. TASK-223 proves the browser half): (proposed; the owner agrees it by merging or edits it first)
+- [x] AC-1 (roadmap **Check:**, verbatim. This part proves the `npm test` half, the settings route standing in for Settings' field. TASK-223 proves the browser half): (proposed; the owner agrees it by merging or edits it first)
 `npm test`: with X at 3 and today 2026-12-08, unfollowed author A with a
 read finished 2025-03-01 (book 1 of series S) and books 2 and 3 of S To
 read is listed under *From authors you've read* with book 2, not book 3,
@@ -43,11 +43,11 @@ is under *From authors you're reading* only; an Unlisted book of A is
 tagged; a Parked book is never listed; A's book On deck stays under *On
 deck*; no book is listed twice. In the browser (0.11) at 390px the group's
 heading and reason line show, Settings saves X, axe passes.
-- [ ] AC-2: With X at 3 and today 2026-12-08, an author whose latest read finished 2023-12-08 is listed and one whose latest finished 2023-12-07 is not; an author whose only read has no date is not; an author whose only read is a listen (`format = 'audio'`) is listed.
-- [ ] AC-3: Given author A read last on 2026-05-01 and author C read last on 2025-01-01, both with unread books, A's suggestions come before C's in the group, and within A, a standalone published in 2010 comes before one published in 2015. An author with one book read twice reads *You've read 1 by …*, and with a text read and a listen of two books, *You've read 2 by …*.
-- [ ] AC-4: An Unlisted unread book of A is listed with `unlisted` set. A's book 2 of S is listed under *Next in a series you're reading* instead, and not under the new group, once S is followed `reading`. Per the plan gate's answer on books with no status row (proposed: listed, as group 3 lists them), a status-less book of A is listed under the new group.
-- [ ] AC-5: `reading_settings.suggest_author_years` defaults to 3; `PATCH /api/settings` with a value inside the range the plan gate sets saves it and `plan_suggestions` uses it on the next call; one outside the range answers 400 and saves nothing. `plan_suggestions`' returned columns are unchanged (`etl/test_views.sql`'s column assertion passes untouched).
-- [ ] AC-6: `test/plan-suggestions.test.ts`, `test/plan-search.test.ts` and the other suites that call `planSuggestions` pass with their assertions unchanged apart from the new group's position (fixture changes listed in the PR); the *On deck* group is still exempt from the series order (2.10c's Check still holds); `etl/test_views.sql` passes with the new group's rows in its pinned list.
+- [x] AC-2: With X at 3 and today 2026-12-08, an author whose latest read finished 2023-12-08 is listed and one whose latest finished 2023-12-07 is not; an author whose only read has no date is not; an author whose only read is a listen (`format = 'audio'`) is listed.
+- [x] AC-3: Given author A read last on 2026-05-01 and author C read last on 2025-01-01, both with unread books, A's suggestions come before C's in the group, and within A, a standalone published in 2010 comes before one published in 2015. An author with one book read twice reads *You've read 1 by …*, and with a text read and a listen of two books, *You've read 2 by …*.
+- [x] AC-4: An Unlisted unread book of A is listed with `unlisted` set. A's book 2 of S is listed under *Next in a series you're reading* instead, and not under the new group, once S is followed `reading`. Per the plan gate's answer on books with no status row (proposed: listed, as group 3 lists them), a status-less book of A is listed under the new group.
+- [x] AC-5: `reading_settings.suggest_author_years` defaults to 3; `PATCH /api/settings` with a value inside the range the plan gate sets saves it and `plan_suggestions` uses it on the next call; one outside the range answers 400 and saves nothing. `plan_suggestions`' returned columns are unchanged (`etl/test_views.sql`'s column assertion passes untouched).
+- [x] AC-6: `test/plan-suggestions.test.ts`, `test/plan-search.test.ts` and the other suites that call `planSuggestions` pass with their assertions unchanged apart from the new group's position (fixture changes listed in the PR); the *On deck* group is still exempt from the series order (2.10c's Check still holds); `etl/test_views.sql` passes with the new group's rows in its pinned list.
 
 ## Out of scope
 
@@ -78,9 +78,18 @@ heading and reason line show, Settings saves X, axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- TASK-223 can build on what this part adds: `GROUP_NAMES.from_read_author` exists, and
-  `readingSettings()` / `PATCH /api/settings` carry `suggestAuthorYears` with `SUGGEST_AUTHOR_YEARS_BOUNDS`
-  (approved at plan)
+- TASK-223 can build on what this part adds: the range 1–20 (`SUGGEST_AUTHOR_YEARS_BOUNDS`,
+  `DEFAULT_SUGGEST_AUTHOR_YEARS`), `suggestAuthorYears` in `readingSettings()` and the PATCH answer, the 400
+  text, `GROUP_NAMES.from_read_author` and the detail line's form (approved at plan)
+  → docs/tasks/TASK-223-read-authors-sheet-settings.md § Context
+- `plan_suggestions` costs about 30–40 ms more per call with the new group full. That's 87 → 117–126 ms median on a
+  synthetic library of 1,400 books, 301 authors and 700 reads in the TEST database, with 322 rows in the group. The
+  new CTE alone takes 2.4 ms; the rest is the extra candidates going through `picked` and the series-order filter.
+  A direct `reading_plan` check in place of `listed_level` measured within noise. The sheet calls it once per
+  open, and no budget test covers it → not tracked: measured and accepted as is; the numbers are in PR #443
+- ui-verifier didn't run: the only UI change is one heading string in `GROUP_NAMES`. The sheet draws it through
+  the existing group markup, and TASK-223 draws the group, its frames and the Settings field, and walks them
+  → not tracked: TASK-223 owns the screen and its walk (its ACs)
 
 ## Plan
 
@@ -120,7 +129,9 @@ under *On deck*, never the new group.
 settings), `src/app/api/settings/route.ts`, `src/components/PlanSheet.tsx`, `test/plan-suggestions.test.ts`,
 `test/settings.test.tsx`, `test/schema-additions.test.ts` (not in the list: pins the row), `etl/test_views.sql`,
 `docs/03-data-model.md`. Over 8 files, but this is already split half 1 of 2 and touches no UI beyond one
-name: kept whole.
+name: kept whole. Found in verify R1, not in this list: `test/parked-review.test.ts` and
+`test/plan-acceptance.test.ts` pin the PATCH answer and `reading_settings`' columns, so each gains the new key
+(pin updates, like `test/schema-additions.test.ts`'s).
 
 **Test strategy:** AC-1–AC-4 and AC-6 in `test/plan-suggestions.test.ts` (*From authors you've read (task
 5.38)*); AC-5 in `test/settings.test.tsx` (*Suggest authors read in the past N years*) and
@@ -131,7 +142,12 @@ reads count in N but never date the window.
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Red first: 12 new or pinned tests failed for the expected reason (no column, no reason) | Verify R1 FAIL(1:
+`test/plan-acceptance.test.ts` pins `reading_settings`' columns) → fixed | Verify R2 PASS (171 files, 3441
+tests; `etl/test_views.sql` ok) | Schema R1 APPROVE (minors: timing unmeasured → measured, see Follow-ups; Feb 29
+clamps one day wide; views needs the migration first, as every path does) | Spec R1 CHANGES (one Follow-ups bullet
+had no destination) → placed at close-out | Audit R1 PASS (every AC PROVEN; mutating `c.grp = 5` to 4 fails five
+tests) | UI not run (one heading string; TASK-223 owns the screen) | CI R1 see PR #443
 
 ## Blocked
 
@@ -139,7 +155,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 1 (spec, schema), plus the close-out follow-ups check
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0 (two pinned test files added to Files, found in verify R1)

@@ -26,6 +26,7 @@ The planning sheet shows *From authors you've read* with each book's reason line
 - Design: `design/mockups.html` § `plan` (the planning sheet's 2.10b frames at phone, 834px and desktop) gains the group with a reason line, after *From authors you're reading*; § `settings` gains the field. `design/mockups-index.md` rows `plan` and `settings` note it (task 5.38, D-220). Screen inventory: `design/mockups-index.md`.
 - UX floor: `docs/04-design.md` § 10. The UX floor. Interface rules: `.claude/rules/ui.md`.
 - Decisions: D-220, D-104, D-210. Hard rule 6.
+- *From TASK-219 (5.38, PR #443):* the range is 1–20 (`SUGGEST_AUTHOR_YEARS_BOUNDS` and `DEFAULT_SUGGEST_AUTHOR_YEARS` = 3 in `src/lib/settings.ts`; the column's CHECK matches). `readingSettings()` and the `PATCH /api/settings` answer carry `suggestAuthorYears`, so the Settings page can pass it to the field as `PlanOpensSetting` takes `planOpensWeeks`. A value out of range answers 400 `suggestAuthorYears is a whole number from 1 to 20`. `GROUP_NAMES.from_read_author` already reads *From authors you’ve read*. The detail line is *You've read N by <author> · last in <year>*, with a straight apostrophe as the other details have.
 
 ## Acceptance criteria
 
