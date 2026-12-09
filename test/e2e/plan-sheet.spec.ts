@@ -580,6 +580,7 @@ test("5.38 AC-1, AC-2, AC-6: From authors you've read lists the next book of an 
   await expect(put).toHaveAccessibleName(new RegExp(`^Put in Q${NOW_Q}\\s*:\\s*Sheet Readlately 2$`));
   if (page.viewportSize()!.width < 768) expect((await put.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await noDanger(page, read);
+  await expectNoAxeViolations(page, AXE);
 
   // Put in Q… places it in the quarter you're in.
   await put.click();
