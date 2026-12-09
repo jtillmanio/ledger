@@ -3970,7 +3970,7 @@ export async function saveReadingSettings(userId: string, patch: SettingsPatch):
     .returning({
       minutesPerDay: readingSettings.minutesPerDay, wordsPerMinute: readingSettings.wordsPerMinute,
       wordsPerPage: readingSettings.wordsPerPage, parkedReview: readingSettings.parkedReview,
-      planOpensWeeks: readingSettings.planOpensWeeks,
+      planOpensWeeks: readingSettings.planOpensWeeks, suggestAuthorYears: readingSettings.suggestAuthorYears,
     });
   return { ...row, parkedReview: row.parkedReview as ParkedCadence };
 }

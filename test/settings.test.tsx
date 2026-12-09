@@ -12,7 +12,9 @@ import Stepper from "../src/components/Stepper";
 import { UndoProvider } from "../src/components/Undo";
 import { DEFAULT_PARKED_CADENCE } from "../src/lib/parked";
 import { DEFAULT_PLAN_OPENS_WEEKS } from "../src/lib/plan-open";
-import { DEFAULT_SETTINGS, SETTING_BOUNDS, wordsPerYear } from "../src/lib/settings";
+import {
+  DEFAULT_SETTINGS, DEFAULT_SUGGEST_AUTHOR_YEARS, SETTING_BOUNDS, SUGGEST_AUTHOR_YEARS_BOUNDS, wordsPerYear,
+} from "../src/lib/settings";
 import { testSql, truncateAll } from "./db";
 
 const USER = "test-user";
@@ -68,6 +70,7 @@ describe("a user with no row (AC-1, AC-2)", () => {
     expect(await rows()).toHaveLength(0);
     expect(await q.readingSettings(USER)).toEqual({
       minutesPerDay: 45, wordsPerMinute: 185, wordsPerPage: 275, parkedReview: "quarterly", planOpensWeeks: 2,
+      suggestAuthorYears: 3,
     });
     const cols = await sql`
       SELECT column_name, column_default FROM information_schema.columns
@@ -90,7 +93,10 @@ describe("PATCH /api/settings", () => {
     const res = await patch({ minutesPerDay: 60 });
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
-      ok: true, settings: { minutesPerDay: 60, wordsPerMinute: 185, wordsPerPage: 275, parkedReview: "quarterly", planOpensWeeks: 2 },
+      ok: true, settings: {
+        minutesPerDay: 60, wordsPerMinute: 185, wordsPerPage: 275, parkedReview: "quarterly", planOpensWeeks: 2,
+        suggestAuthorYears: 3,
+      },
     });
     expect(await rows()).toEqual([{ minutes_per_day: 60, words_per_minute: 185, words_per_page: 275 }]);
     expect((await q.readingSettings(USER)).minutesPerDay).toBe(60);
@@ -166,6 +172,59 @@ describe("Open the next quarter: N weeks before (task 5.34, TASK-209, AC-3)", ()
   it("the database refuses 13 too (its CHECK)", async () => {
     await expect(sql`INSERT INTO reading_settings (user_id, plan_opens_weeks) VALUES (${USER}, 13)`)
       .rejects.toMatchObject({ code: "23514" });
+  });
+});
+
+describe("Suggest authors read in the past N years (task 5.38, TASK-219, AC-5)", () => {
+  const stored = async () =>
+    (await sql`SELECT suggest_author_years FROM reading_settings WHERE user_id = ${USER}`).map((r) => r.suggest_author_years);
+
+  it("reads 3 when nothing was set, the column's default and the code's, a smallint from 1 to 20", async () => {
+    expect((await q.readingSettings(USER)).suggestAuthorYears).toBe(3);
+    const [col] = await sql`
+      SELECT column_default, data_type, is_nullable FROM information_schema.columns
+      WHERE table_name = 'reading_settings' AND column_name = 'suggest_author_years'`;
+    expect(col).toEqual({ column_default: String(DEFAULT_SUGGEST_AUTHOR_YEARS), data_type: "smallint", is_nullable: "NO" });
+    expect(SUGGEST_AUTHOR_YEARS_BOUNDS).toMatchObject({ min: 1, max: 20 });
+    await patch({ minutesPerDay: 60 });
+    expect(await stored()).toEqual([3]);
+  });
+
+  it("PATCH with 1, 5 and 20 saves and reads back, and the next suggestions use it", async () => {
+    // An author last read on 2022-06-01, with one book To read: outside 3 years of 2026-12-08, inside 5.
+    await sql`INSERT INTO authors (id, name) VALUES ('b', 'B')`;
+    await sql`INSERT INTO books (id, title, author_id) VALUES ('b-1', 'B One', 'b'), ('b-2', 'B Two', 'b')`;
+    await sql`INSERT INTO book_status (user_id, book_id, status, finished_on, finished_on_precision)
+      VALUES (${USER}, 'b-1', 'read', '2022-06-01', 'exact')`;
+    await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${USER}, 'b-2', 'to_read')`;
+    const listed = async () => (await q.planSuggestions(USER, "2027-Q2", "2026-12-08"))
+      .filter((r) => r.reason === "from_read_author").map((r) => r.id);
+    expect(await listed()).toEqual([]);
+
+    for (const n of [1, 20, 5]) {
+      const res = await patch({ suggestAuthorYears: n });
+      expect(res.status, String(n)).toBe(200);
+      expect((await res.json()).settings.suggestAuthorYears).toBe(n);
+      expect(await stored()).toEqual([n]);
+      expect((await q.readingSettings(USER)).suggestAuthorYears).toBe(n);
+    }
+    expect(await listed()).toEqual(["b-2"]);
+  });
+
+  it("0, 21, 2.5, text and null answer 400 and write nothing", async () => {
+    for (const n of [0, 21, 2.5, "3", null]) {
+      const res = await patch({ suggestAuthorYears: n });
+      expect(res.status, String(n)).toBe(400);
+      expect(await res.json(), String(n)).toEqual({ error: "suggestAuthorYears is a whole number from 1 to 20" });
+    }
+    expect(await rows()).toHaveLength(0);
+  });
+
+  it("the database refuses 0 and 21 too (its CHECK)", async () => {
+    for (const n of [0, 21]) {
+      await expect(sql`INSERT INTO reading_settings (user_id, suggest_author_years) VALUES (${USER}, ${n})`)
+        .rejects.toMatchObject({ code: "23514" });
+    }
   });
 });
 

@@ -1,6 +1,6 @@
 // Task 2.10b, part 1 (TASK-071; F-65, D-104, D-108): what the planning sheet suggests for a year or a
 // quarter, read against the TEST database. planSuggestions(userId, target, today) calls the SQL
-// function plan_suggestions (etl/views.sql), derived on every call and never stored: eight groups in
+// function plan_suggestions (etl/views.sql), derived on every call and never stored: nine groups (eight before task 5.38) in
 // the entry's order, a book in the first that lists it only, groups 1–3 read from what you follow as
 // Reading (follow_next), Unlisted books there flagged, and *Fits the room left* within the room the
 // target has left at your settings. books.added_at (approved at the plan gate) feeds *Recently added*.
@@ -14,7 +14,7 @@ const USER = "test-user";
 const Q2 = "2027-Q2";
 const TODAY = "2026-11-10";
 const REASONS = [
-  "next_in_series", "next_on_shelf", "from_author", "on_deck",
+  "next_in_series", "next_on_shelf", "from_author", "from_read_author", "on_deck",
   "coming_out", "recently_added", "fits_room", "genre_change",
 ] as const;
 
@@ -41,8 +41,16 @@ beforeEach(async () => {
   // truncateAll leaves the universes and subseries, as follow-next.test.ts does.
   await sql`TRUNCATE book_universes, book_subseries CASCADE`;
   await sql`INSERT INTO users (id, name) VALUES (${USER}, 'Reader')`;
-  await sql`INSERT INTO authors (id, name) VALUES ('au', 'Author'), ('af', 'Followed Author')`;
+  await sql`INSERT INTO authors (id, name) VALUES ('au', 'Author'), ('af', 'Followed Author'), ('ar', 'Read Author')`;
 });
+
+/**
+ * Gives read books author `ar`, which has nothing unread, so `au`'s To read books stay out of *From authors you've
+ * read* (task 5.38) and in the group a test is about. Fixture only: the books, statuses and reads are as before.
+ */
+async function byReadAuthor(...ids: string[]) {
+  await sql`UPDATE books SET author_id = 'ar' WHERE id IN ${sql(ids)}`;
+}
 
 type Extra = { author?: string; words?: number; genre?: string; series?: string; position?: number };
 
@@ -113,6 +121,8 @@ async function checkFixture() {
   await book("dnf", { words: 50_000, genre: "Horror" });
   await status("dnf", "dnf");
   await sql`INSERT INTO releases (book_id, release_date) VALUES ('dnf', '2027-05-04')`;
+
+  await byReadAuthor("s-1", "s-2", "sh-1", "u-1", "u-2", "n-1", "n-2");
 }
 
 const groupOf = (rows: { id: string; reason: string }[], id: string) => rows.filter((r) => r.id === id).map((r) => r.reason);
@@ -177,7 +187,7 @@ describe("the Check's fixture, for 2027 Q2 (AC-1)", () => {
 });
 
 describe("reasons, details and the groups' order (AC-2)", () => {
-  it("gives every row one of the eight reasons and a detail, the groups in the entry's order", async () => {
+  it("gives every row one of the nine reasons and a detail, the groups in the entry's order", async () => {
     await checkFixture();
     // Something for groups 5–8 too: a release in Q2, a book added last week, one that fits, one in an unread genre.
     await book("rel"); await status("rel", "to_read");
@@ -186,6 +196,8 @@ describe("reasons, details and the groups' order (AC-2)", () => {
     await sql`UPDATE books SET added_at = '2026-11-03T15:00:00Z' WHERE id = 'new'`;
     await book("fit", { words: 80_000 }); await status("fit", "to_read");
     await book("gen", { genre: "Romance" }); await status("gen", "to_read");
+    // And for group 4 (task 5.38): a book by the author of the fixture's reads.
+    await book("ar-n", { author: "ar" }); await status("ar-n", "to_read");
 
     const rows = await q.planSuggestions(USER, Q2, TODAY);
     expect(new Set(rows.map((r) => r.reason))).toEqual(new Set(REASONS));
@@ -204,6 +216,7 @@ describe("reasons, details and the groups' order (AC-2)", () => {
     expect(detail("s-3")).toBe("Next in Series s · you've read 2 of 4");
     expect(detail("sh-2")).toBe("Next on Shelf sh · you've read 1 of 2");
     expect(detail("af-1")).toBe("More from Followed Author · you've read 0 of 1");
+    expect(detail("ar-n")).toBe("You've read 7 by Read Author · last in 2026");
     expect(detail("od")).toBe("On deck");
     expect(detail("rel")).toBe("Out May 4, 2027");
     expect(detail("new")).toBe("Added Nov 3, 2026");
@@ -226,6 +239,7 @@ describe("planned and in-hand books (AC-3)", () => {
     await series("s", 4, "reading");
     await read("s-1"); await status("s-2", "reading");
     for (const id of ["s-3", "s-4"]) await status(id, "to_read");
+    await byReadAuthor("s-1");
     await book("q3", { words: 40_000 }); await status("q3", "to_read"); await plan("q3", "2027-Q3", 1);
     for (const [id, s] of [["rd", "reading"], ["ls", "listening"]] as const) {
       await book(id, { words: 40_000, genre: "Horror" }); await status(id, s);
@@ -277,6 +291,7 @@ describe("coming out, a change of genre (AC-4)", () => {
     // Read last year only: Horror is a change this year.
     await book("r-hor"); await read("r-hor", "2025-06-01");
     await sql`INSERT INTO book_genres (book_id, genre) VALUES ('r-hor', 'Horror')`;
+    await byReadAuthor("r-fan", "r-mys", "r-hor");
 
     await book("fan"); await status("fan", "to_read");
     await sql`INSERT INTO book_genres (book_id, genre) VALUES ('fan', 'Fantasy.Urban Fantasy')`;
@@ -485,6 +500,7 @@ describe("series order in every group but On deck (TASK-154, 2.10c)", () => {
     await sql`INSERT INTO book_series (id, name) VALUES ('p', 'Series p')`;
     await book("p-1", { series: "p", position: 1 }); await book("p-2", { series: "p", position: 2 });
     await read("p-1"); await read("p-2");
+    await byReadAuthor("p-1", "p-2");
     await sql`INSERT INTO book_subseries (id, name, series_id) VALUES ('ps', 'Subseries ps', 'p')`;
     for (const i of [1, 2]) {
       await sql`INSERT INTO books (id, title, author_id, series_id, subseries_id, subseries_position, word_count, word_count_source)
@@ -531,10 +547,149 @@ describe("series order in every group but On deck (TASK-154, 2.10c)", () => {
     await book("x-n", { series: "x", words: 50_000 }); await status("x-n", "to_read");
     // y: the unread book with no position holds nothing; book 1 is read, so book 2 is next.
     await book("y-n", { series: "y", words: 50_000 }); await status("y-n", "to_read");
-    await book("y-1", { series: "y", position: 1 }); await read("y-1");
+    await book("y-1", { series: "y", position: 1 }); await read("y-1"); await byReadAuthor("y-1");
     await book("y-2", { series: "y", position: 2, words: 50_000 }); await status("y-2", "to_read");
     const rows = await q.planSuggestions(USER, Q2, TODAY);
     for (const id of ["x-1", "x-n", "y-n", "y-2"]) expect(groupOf(rows, id), id).toEqual(["fits_room"]);
     expect(ids(rows)).not.toContain("x-2");
+  });
+});
+
+// Task 5.38, part 1 (TASK-219; F-65, D-220, amending D-218's (3)): *From authors you've read*, straight after *From
+// authors you're reading*. Its authors are those not followed Reading with a read finished in the past X years
+// (reading_settings.suggest_author_years, 3 by default), counting back from the Eastern day the sheet is opened on;
+// their unread books (To read, Unlisted or no status, never Parked) under 2.10c's series order, a book On deck staying
+// under *On deck*.
+describe("From authors you've read (task 5.38, TASK-219)", () => {
+  /** The roadmap Check's day. */
+  const DAY = "2026-12-08";
+
+  async function author(id: string, name = id.toUpperCase()) {
+    await sql`INSERT INTO authors (id, name) VALUES (${id}, ${name})`;
+  }
+
+  /** A read logged on `on` (NULL: undated), `format` text or audio, the status Read at the latest finish. */
+  async function logRead(id: string, on: string | null, format: "text" | "audio" = "text") {
+    await sql`INSERT INTO read_events (user_id, book_id, finished_on, finished_on_precision, format)
+      VALUES (${USER}, ${id}, ${on}, ${on ? "exact" : "none"}, ${format})`;
+    await sql`INSERT INTO book_status (user_id, book_id, status, finished_on, finished_on_precision)
+      SELECT ${USER}, ${id}, 'read', finished_on, finished_on_precision FROM read_events
+      WHERE user_id = ${USER} AND book_id = ${id} ORDER BY finished_on DESC NULLS LAST, id DESC LIMIT 1
+      ON CONFLICT (user_id, book_id) DO UPDATE SET status = 'read', finished_on = EXCLUDED.finished_on,
+        finished_on_precision = EXCLUDED.finished_on_precision`;
+  }
+
+  async function years(n: number) {
+    await sql`INSERT INTO reading_settings (user_id, suggest_author_years) VALUES (${USER}, ${n})
+      ON CONFLICT (user_id) DO UPDATE SET suggest_author_years = EXCLUDED.suggest_author_years`;
+  }
+
+  /**
+   * The roadmap Check's fixture: A read book 1 of series S on 2025-03-01, books 2 and 3 of S To read, and an
+   * Unlisted, a Parked and an On deck book; B last read 2022-06-01, one book To read; W followed Reading, one read
+   * this year and one To read.
+   */
+  async function checkFixture538() {
+    for (const id of ["a", "b", "w"]) await author(id);
+    await sql`INSERT INTO book_series (id, name) VALUES ('sa', 'Series S')`;
+    for (const i of [1, 2, 3]) await book(`sa-${i}`, { author: "a", series: "sa", position: i });
+    await logRead("sa-1", "2025-03-01");
+    await status("sa-2", "to_read"); await status("sa-3", "to_read");
+    await book("a-unl", { author: "a" }); await status("a-unl", "unlisted");
+    await book("a-park", { author: "a" });
+    await sql`INSERT INTO book_status (user_id, book_id, status, parked_on) VALUES (${USER}, 'a-park', 'parked', '2026-11-01')`;
+    await book("a-deck", { author: "a" }); await status("a-deck", "to_read"); await plan("a-deck", "on_deck");
+
+    await book("b-1", { author: "b" }); await logRead("b-1", "2022-06-01");
+    await book("b-2", { author: "b" }); await status("b-2", "to_read");
+
+    await book("w-1", { author: "w" }); await logRead("w-1", "2026-01-01");
+    await book("w-2", { author: "w" }); await status("w-2", "to_read");
+    await sql`INSERT INTO author_follows (user_id, author_id, state) VALUES (${USER}, 'w', 'reading')`;
+  }
+
+  it("lists A's next book of S with its reason, not B (X 3) until X is 5, W only under its follow (AC-1)", async () => {
+    await checkFixture538();
+    const rows = await q.planSuggestions(USER, Q2, DAY);
+    const group = idsIn(rows, "from_read_author");
+
+    expect(group).toContain("sa-2");
+    expect(rows.map((r) => r.id)).not.toContain("sa-3");
+    expect(rows.find((r) => r.id === "sa-2")).toMatchObject({ reason: "from_read_author", detail: "You've read 1 by A · last in 2025" });
+    // B's last read is more than three years back.
+    expect(rows.map((r) => r.id)).not.toContain("b-2");
+    // W is followed Reading: group 3 only.
+    expect(groupOf(rows, "w-2")).toEqual(["from_author"]);
+    // A's Unlisted book is tagged; the Parked one never listed; the On deck one stays under On deck.
+    expect(rows.find((r) => r.id === "a-unl")).toMatchObject({ reason: "from_read_author", unlisted: true, status: "unlisted" });
+    expect(rows.map((r) => r.id)).not.toContain("a-park");
+    expect(groupOf(rows, "a-deck")).toEqual(["on_deck"]);
+    expect(new Set(rows.map((r) => r.id)).size).toBe(rows.length);
+
+    await years(5);
+    const wider = await q.planSuggestions(USER, Q2, DAY);
+    expect(groupOf(wider, "b-2")).toEqual(["from_read_author"]);
+    expect(wider.find((r) => r.id === "b-2")?.detail).toBe("You've read 1 by B · last in 2022");
+    expect(new Set(wider.map((r) => r.id)).size).toBe(wider.length);
+  });
+
+  it("counts back exactly X years from today; an undated read counts in no window; a listen counts (AC-2)", async () => {
+    for (const id of ["e1", "e2", "e3", "e4"]) {
+      await author(id);
+      await book(`${id}-r`, { author: id });
+      await book(`${id}-n`, { author: id }); await status(`${id}-n`, "to_read");
+    }
+    await logRead("e1-r", "2023-12-08");
+    await logRead("e2-r", "2023-12-07");
+    await logRead("e3-r", null);
+    await logRead("e4-r", "2026-06-01", "audio");
+    const group = idsIn(await q.planSuggestions(USER, Q2, DAY), "from_read_author");
+    expect(group.sort()).toEqual(["e1-n", "e4-n"]);
+  });
+
+  it("puts the author read most recently first, a standalone earliest published first; a reread counts once (AC-3)", async () => {
+    for (const id of ["a", "c", "r", "t"]) await author(id);
+    await book("a-r", { author: "a" }); await logRead("a-r", "2026-05-01");
+    await book("a-2015", { author: "a" }); await status("a-2015", "to_read");
+    await book("a-2010", { author: "a" }); await status("a-2010", "to_read");
+    await sql`UPDATE books SET published_year = 2015 WHERE id = 'a-2015'`;
+    await sql`UPDATE books SET published_year = 2010 WHERE id = 'a-2010'`;
+    await book("c-r", { author: "c" }); await logRead("c-r", "2025-01-01");
+    await book("c-n", { author: "c" }); await status("c-n", "to_read");
+    // R read one book twice; T read one book and listened to another.
+    await book("r-r", { author: "r" }); await logRead("r-r", "2024-02-01"); await logRead("r-r", "2025-06-01");
+    await book("r-n", { author: "r" }); await status("r-n", "to_read");
+    await book("t-1", { author: "t" }); await logRead("t-1", "2024-01-01");
+    await book("t-2", { author: "t" }); await logRead("t-2", "2024-03-01", "audio");
+    await book("t-n", { author: "t" }); await status("t-n", "to_read");
+
+    const rows = await q.planSuggestions(USER, Q2, DAY);
+    expect(idsIn(rows, "from_read_author")).toEqual(["a-2010", "a-2015", "r-n", "c-n", "t-n"]);
+    expect(rows.filter((r) => r.reason === "from_read_author").map((r) => r.rank)).toEqual([1, 2, 3, 4, 5]);
+    expect(rows.find((r) => r.id === "a-2010")?.detail).toBe("You've read 1 by A · last in 2026");
+    expect(rows.find((r) => r.id === "r-n")?.detail).toBe("You've read 1 by R · last in 2025");
+    expect(rows.find((r) => r.id === "t-n")?.detail).toBe("You've read 2 by T · last in 2024");
+  });
+
+  it("tags an Unlisted book, lists a book with no status, and leaves S's book 2 to the series once S is followed (AC-4)", async () => {
+    await checkFixture538();
+    await book("a-none", { author: "a" });
+    let rows = await q.planSuggestions(USER, Q2, DAY);
+    expect(rows.find((r) => r.id === "a-unl")).toMatchObject({ reason: "from_read_author", unlisted: true });
+    expect(rows.find((r) => r.id === "a-none")).toMatchObject({ reason: "from_read_author", status: null, unlisted: false });
+
+    await sql`INSERT INTO series_follows (user_id, series_id, state) VALUES (${USER}, 'sa', 'reading')`;
+    rows = await q.planSuggestions(USER, Q2, DAY);
+    expect(groupOf(rows, "sa-2")).toEqual(["next_in_series"]);
+    expect(rows.map((r) => r.id)).not.toContain("sa-3");
+  });
+
+  it("keeps On deck exempt from the series order after the renumbering (AC-6)", async () => {
+    await checkFixture538();
+    // Book 3 of S is held by book 2, yet put On deck it is listed there.
+    await plan("sa-3", "on_deck");
+    const rows = await q.planSuggestions(USER, Q2, DAY);
+    expect(groupOf(rows, "sa-3")).toEqual(["on_deck"]);
+    expect(groupOf(rows, "sa-2")).toEqual(["from_read_author"]);
   });
 });

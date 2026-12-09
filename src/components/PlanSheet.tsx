@@ -20,6 +20,7 @@ export const GROUP_NAMES: Record<SuggestionReason, string> = {
   next_in_series: "Next in a series you’re reading",
   next_on_shelf: "Next on a shelf you’re reading",
   from_author: "From authors you’re reading",
+  from_read_author: "From authors you’ve read",
   on_deck: "On deck",
   coming_out: "Coming out in this period",
   recently_added: "Recently added",

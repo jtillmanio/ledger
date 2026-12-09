@@ -1,14 +1,14 @@
 ---
 id: TASK-219
 title: 5.38 Suggestions from authors you've read lately (1 of 2) — the window setting and the group
-status: Ready
+status: In progress
 depends_on: []
 size: M
 model: opus
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: b4f47e40
 ---
 
 # TASK-219 — 5.38 Suggestions from authors you've read lately (1 of 2) — the window setting and the group
@@ -78,9 +78,56 @@ heading and reason line show, Settings saves X, axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- TASK-223 can build on what this part adds: `GROUP_NAMES.from_read_author` exists, and
+  `readingSettings()` / `PATCH /api/settings` carry `suggestAuthorYears` with `SUGGEST_AUTHOR_YEARS_BOUNDS`
+  (approved at plan)
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved 2026-12-08 (owner: "use all recommendations for plan and approve plan"). The plan gate's questions,
+answered with the recommendations: the column is `reading_settings.suggest_author_years smallint NOT NULL
+DEFAULT 3`, CHECK 1–20; books with no status row are listed (as group 3 lists them); a book On deck stays
+under *On deck*, never the new group.
+
+1. **Schema.** `readingSettings.suggestAuthorYears` (`smallint`, default 3) and
+   `reading_settings_suggest_author_years_check` (`BETWEEN 1 AND 20`) in `src/db/schema.ts`; `npm run
+   db:generate` writes `drizzle/0046_*.sql` and its meta. Only adds a column: no down file.
+2. **Settings.** `SUGGEST_AUTHOR_YEARS_BOUNDS` (1–20) and `DEFAULT_SUGGEST_AUTHOR_YEARS` (3) in
+   `src/lib/settings.ts`; `parseSettingsPatch` takes `suggestAuthorYears` (a whole number in the bounds, 400
+   otherwise); `SettingsPatch`/`SavedSettings` carry it; `saveReadingSettings` (`src/db/writes.ts`) and
+   `readingSettings` (`src/db/queries.ts`) return it; the route's comment names it.
+3. **`plan_suggestions`** (`etl/views.sql`): a new group 4, `from_read_author`: authors not followed
+   `reading` whose latest dated read (`book_reads`, live books) is on or after `p_today − X years`, X from
+   `reading_settings` (COALESCE 3); their books To read, Unlisted or with no status, not held (2.10c), not
+   On deck (`listed_level`); ordered by the author's latest read (newest first), the author's name, then
+   `published_year` (missing last), title. Detail `You've read N by <author> · last in <year>`, N the
+   author's distinct live books read. On deck becomes group 5 and keeps its exemption (`c.grp = 5`); the
+   reasons array gains the reason; the header comment the rule. Signature and returned columns unchanged.
+4. `SUGGESTION_REASONS` (`src/db/queries.ts`) and `GROUP_NAMES` (`src/components/PlanSheet.tsx`, *From
+   authors you’ve read*) gain it in the same place.
+5. **Tests.** `test/plan-suggestions.test.ts`: `REASONS` gains it; new describe for AC-1 to AC-4 (today
+   2026-12-08); fixture-only fixes where a test's read books share `au` with books expected in later groups
+   (the read books get author `ar`, which has nothing unread). `test/settings.test.tsx`: AC-5's describe;
+   the exact-equality expectations of `readingSettings` and the PATCH answer gain `suggestAuthorYears: 3`.
+   `test/schema-additions.test.ts`: the row gains `suggest_author_years: 3`. `etl/test_views.sql`: the
+   pinned list gains the new group's rows (column assertion untouched). Run the other suites that call
+   `planSuggestions` (capacity, on-deck-rank, parked, releases, reread-on-deck, plan-page).
+6. **Docs.** `docs/03-data-model.md` § 3 `plan_suggestions` row (nine groups); § 4's 5.38 row Built and
+   approved.
+
+**Files:** `src/db/schema.ts`, `drizzle/0046_*.sql` + `drizzle/meta/*`, `etl/views.sql`, `src/db/queries.ts`,
+`src/lib/settings.ts`, `src/db/writes.ts` (not in the list: `saveReadingSettings` returns the stored
+settings), `src/app/api/settings/route.ts`, `src/components/PlanSheet.tsx`, `test/plan-suggestions.test.ts`,
+`test/settings.test.tsx`, `test/schema-additions.test.ts` (not in the list: pins the row), `etl/test_views.sql`,
+`docs/03-data-model.md`. Over 8 files, but this is already split half 1 of 2 and touches no UI beyond one
+name: kept whole.
+
+**Test strategy:** AC-1–AC-4 and AC-6 in `test/plan-suggestions.test.ts` (*From authors you've read (task
+5.38)*); AC-5 in `test/settings.test.tsx` (*Suggest authors read in the past N years*) and
+`etl/test_views.sql`'s column assertion; AC-6 also by the other `planSuggestions` suites unchanged.
+
+**Risks:** production's settings row predates the column (the default fills it); an author's undated
+reads count in N but never date the window.
 
 ## Review log
 

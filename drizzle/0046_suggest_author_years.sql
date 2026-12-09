@@ -1,0 +1,2 @@
+ALTER TABLE "reading_settings" ADD COLUMN "suggest_author_years" smallint DEFAULT 3 NOT NULL;--> statement-breakpoint
+ALTER TABLE "reading_settings" ADD CONSTRAINT "reading_settings_suggest_author_years_check" CHECK ("reading_settings"."suggest_author_years" BETWEEN 1 AND 20);
