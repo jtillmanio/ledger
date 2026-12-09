@@ -165,6 +165,15 @@ async function seed({ heavy = false, yearRoom = false } = {}) {
     await series("n", "Sheet Unfollowed", 3, false);
     await status("n-1", "read"); await status("n-2", "read"); await status("n-3", "to_read");
 
+    // An author you haven't followed, read a year ago (task 5.38, TASK-223): book 1 of her series is read, 2 and 3 are
+    // to read. *From authors you've read* lists book 2, not book 3 (an earlier unread book of its series holds it).
+    await sql`INSERT INTO authors (id, name) VALUES (${id("ra")}, 'Sheet Read Author')`;
+    await series("ra", "Sheet Readlately", 3, false);
+    await sql`UPDATE books SET author_id = ${id("ra")} WHERE series_id = ${id("ra")}`;
+    await status("ra-1", "read"); await status("ra-2", "to_read"); await status("ra-3", "to_read");
+    await sql`INSERT INTO read_events (user_id, book_id, finished_on, finished_on_precision)
+      VALUES (${E2E_USER}, ${id("ra-1")}, (${today()}::date - interval '1 year')::date, 'exact')`;
+
     await book("dnf", "Sheet Abandoned", { words: 50_000 }); await status("dnf", "dnf");
 
     await series("m", "Sheet Moving", 2, true);
@@ -539,6 +548,43 @@ test("AC-6: the empty state is a panel with one action", async ({ page }) => {
   const empty = panel(page).locator(".ps-empty");
   await expect(empty.locator(".ps-empty-line")).toHaveText(`Nothing to suggest for ${QT_NAME}.`);
   await expect(empty.getByRole("link", { name: "Open the Library" })).toHaveAttribute("href", "/books/list");
+  // Task 5.38 (TASK-223, AC-4): the line names authors you've read among where suggestions come from.
+  await expect(empty.locator(".ps-empty-sub")).toHaveText(
+    "Suggestions come from what you follow as Reading, authors you’ve read, On deck, releases and your to-read list.",
+  );
+});
+
+// --- Task 5.38, 2 of 2 (TASK-223; F-65, D-220): From authors you've read ----------------------------------------------
+test("5.38 AC-1, AC-2, AC-6: From authors you've read lists the next book of an unfollowed author read last year, with its reason, after From authors you're reading; Put in places it", async ({ page }) => {
+  await seed();
+  const p = await open(page);
+  const read = group(p, "from_read_author");
+  // An h3 like every group's, after From authors you're reading in the page's order.
+  await expect(read.getByRole("heading", { level: 3, name: "From authors you’ve read" })).toBeVisible();
+  const order = await p.locator("section.ps-group").evaluateAll((els) => els.map((el) => el.getAttribute("data-reason")));
+  expect(order.indexOf("from_author")).toBeGreaterThanOrEqual(0);
+  expect(order.indexOf("from_read_author")).toBeGreaterThan(order.indexOf("from_author"));
+  // Book 2 of her series, not book 3; and it is in no other group.
+  await expect(row(read, "ra-2")).toBeVisible();
+  await expect(row(p, "ra-3")).toHaveCount(0);
+  await expect(row(p, "ra-2")).toHaveCount(1);
+  // The reason line: one book read, her name, the year of that read. The year is the fixture's, one before today's.
+  const year = Number(today().slice(0, 4)) - 1;
+  await expect(row(read, "ra-2").locator(".ps-why")).toHaveText(`You've read 1 by Sheet Read Author · last in ${year}`);
+  // The followed author's group still lists only her own book.
+  await expect(row(group(p, "from_author"), "af-1")).toBeVisible();
+  await expect(row(group(p, "from_author"), "ra-2")).toHaveCount(0);
+
+  // The floor: a real button named for its book, 44px on a phone; nothing resolves to --danger.
+  const put = row(read, "ra-2").getByRole("button", { name: /^Put in/ });
+  await expect(put).toHaveAccessibleName(new RegExp(`^Put in Q${NOW_Q}\\s*:\\s*Sheet Readlately 2$`));
+  if (page.viewportSize()!.width < 768) expect((await put.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await noDanger(page, read);
+
+  // Put in Q… places it in the quarter you're in.
+  await put.click();
+  await expect(row(read, "ra-2").locator(".ps-done")).toHaveText(new RegExp(`^✓ In Q${NOW_Q} ·`));
+  expect((await planOf("ra-2")).map(([period]) => period)).toEqual([QT]);
 });
 
 // --- Task 5.9b, 1 of 3 (TASK-140; F-38, D-134): the plan screens link a book's names ---------------------------------

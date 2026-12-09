@@ -1022,3 +1022,174 @@ test.describe("Open the next quarter (TASK-211)", () => {
     }
   });
 });
+
+// ---- Task 5.38, 2 of 2 (TASK-223, D-220): Suggest authors read in the past N years ----------------------------------
+// The row under *Open the next quarter*: a stepper 1–20, 3 until you choose. A change saves once and survives a reload,
+// and the planning sheet's *From authors you've read* follows it: an author last read four years ago is out at 3 and in
+// at 5. The stepper clamps, so a typed 25 commits 20 and a typed 0 at 1 changes nothing: its bound reason is the
+// field's error, and no value outside 1–20 is ever sent (what the route refuses is test/settings.test.tsx).
+
+const YEARS = "Years back for authors you've read";
+const YEAR_AUTHOR = { author: "e2e-st-yr-author", read: "e2e-st-yr-read", book: "e2e-st-yr-book" };
+
+async function storedYears() {
+  const sql = testSql();
+  try {
+    const [row] = await sql`SELECT suggest_author_years FROM reading_settings WHERE user_id = ${E2E_USER}`;
+    return (row?.suggest_author_years ?? null) as number | null;
+  } finally {
+    await sql.end();
+  }
+}
+
+const yearsRow = (page: Page) => page.locator(".frow", { has: group(page, YEARS) });
+
+/** The sheet's suggestions for the quarter you're in: the books *From authors you've read* lists. */
+async function readAuthorIds(page: Page) {
+  const quarter = `${easternYear()}-Q${Math.floor((Number(today().slice(5, 7)) - 1) / 3) + 1}`;
+  const res = await page.request.get(`/api/plan/suggestions?target=${quarter}`);
+  const all = (await res.json()).suggestions as { id: string; reason: string }[];
+  return all.filter((s) => s.reason === "from_read_author").map((s) => s.id);
+}
+
+test.describe("Suggest authors read in the past (TASK-223)", () => {
+  test.beforeEach(async () => { await reset(); });
+  test.afterEach(async () => {
+    await reset();
+    const sql = testSql();
+    try {
+      await sql`DELETE FROM books WHERE id IN (${YEAR_AUTHOR.read}, ${YEAR_AUTHOR.book})`;
+      await sql`DELETE FROM authors WHERE id = ${YEAR_AUTHOR.author}`;
+    } finally { await sql.end(); }
+  });
+
+  test("reads 3 years; typing 5 saves one value, survives a reload, and an author read four years ago joins the sheet's group (AC-3)", ONCE, async ({ page }) => {
+    const sql = testSql();
+    try {
+      // An unfollowed author with one book read four years ago and one To read: past 3 years, within 5.
+      await sql`INSERT INTO authors (id, name) VALUES (${YEAR_AUTHOR.author}, 'E2E Four Years Author')`;
+      await sql`INSERT INTO books (id, title, author_id) VALUES
+        (${YEAR_AUTHOR.read}, 'E2E Four Years Read', ${YEAR_AUTHOR.author}), (${YEAR_AUTHOR.book}, 'E2E Four Years Book', ${YEAR_AUTHOR.author})`;
+      await sql`INSERT INTO book_status (user_id, book_id, status) VALUES
+        (${E2E_USER}, ${YEAR_AUTHOR.read}, 'read'), (${E2E_USER}, ${YEAR_AUTHOR.book}, 'to_read')`;
+      await sql`INSERT INTO read_events (user_id, book_id, finished_on, finished_on_precision)
+        VALUES (${E2E_USER}, ${YEAR_AUTHOR.read}, (${today()}::date - interval '4 years')::date, 'exact')`;
+    } finally { await sql.end(); }
+
+    await open(page);
+    await expect(page.getByRole("heading", { level: 2, name: "Plan" })).toBeVisible();
+    await hydrated(press(page, "Decrease", YEARS));
+    await expect(yearsRow(page).locator(".k")).toHaveText("Suggest authors read in the past");
+    await expect(yearsRow(page)).toContainText("3 years");
+    await expect(output(page, YEARS)).toHaveText("3");
+    // Read four years ago, past the 3-year window: not listed.
+    expect(await readAuthorIds(page)).not.toContain(YEAR_AUTHOR.book);
+
+    const saves: string[] = [];
+    page.on("request", (r) => { if (r.method() === "PATCH" && r.url().endsWith("/api/settings")) saves.push(r.postData() ?? ""); });
+    await edit(page, YEARS).click();
+    await field(page, YEARS).fill("5");
+    await field(page, YEARS).press("Enter");
+    await expect(output(page, YEARS)).toHaveText("5");
+    await expect(yearsRow(page)).toContainText("5 years");
+    await expect.poll(storedYears).toBe(5);
+    expect(saves).toEqual(['{"suggestAuthorYears":5}']);
+    await expect(page.locator(".toast")).toContainText("Suggest authors read in the past 5 years");
+
+    await page.reload();
+    await hydrated(press(page, "Decrease", YEARS));
+    await expect(output(page, YEARS)).toHaveText("5");
+    // At 5 the same book is in the group.
+    expect(await readAuthorIds(page)).toContain(YEAR_AUTHOR.book);
+  });
+
+  test("a value outside 1–20 shows the field's reason and saves nothing out of range (AC-3)", ONCE, async ({ page }) => {
+    const saves: string[] = [];
+    page.on("request", (r) => { if (r.method() === "PATCH" && r.url().endsWith("/api/settings")) saves.push(r.postData() ?? ""); });
+    await open(page);
+    await hydrated(press(page, "Decrease", YEARS));
+
+    // 25 commits the highest, 20, and says so.
+    await edit(page, YEARS).click();
+    await field(page, YEARS).fill("25");
+    await field(page, YEARS).press("Enter");
+    await expect(output(page, YEARS)).toHaveText("20");
+    await expect(page.getByText("The highest is 20")).toBeVisible();
+    await expect.poll(storedYears).toBe(20);
+
+    // 0 settles on the lowest, 1, with its reason, and 0 is never sent.
+    await edit(page, YEARS).click();
+    await field(page, YEARS).fill("0");
+    await field(page, YEARS).press("Enter");
+    await expect(output(page, YEARS)).toHaveText("1");
+    await expect(page.getByText("The lowest is 1")).toBeVisible();
+    await expect.poll(storedYears).toBe(1);
+
+    // Typed again at the bound, 0 changes nothing and sends nothing.
+    await edit(page, YEARS).click();
+    await field(page, YEARS).fill("0");
+    await field(page, YEARS).press("Enter");
+    await expect(output(page, YEARS)).toHaveText("1");
+    await page.waitForTimeout(700);
+    expect(saves).toEqual(['{"suggestAuthorYears":20}', '{"suggestAuthorYears":1}']);
+    for (const body of saves) {
+      const n = JSON.parse(body).suggestAuthorYears as number;
+      expect(n).toBeGreaterThanOrEqual(1);
+      expect(n).toBeLessThanOrEqual(20);
+    }
+  });
+
+  test("meets the floor: a visible label, a named stepper of real buttons on a 44px row, 4.5:1 text, axe clean, no sideways scroll (AC-6)", FLOOR, async ({ page }) => {
+    await open(page);
+    await expect(yearsRow(page).locator(".k")).toBeVisible();
+    await expect(group(page, YEARS).getByRole("button")).toHaveCount(3);
+    for (const b of await group(page, YEARS).getByRole("button").all()) {
+      const box = (await b.boundingBox())!;
+      expect(box.height).toBeGreaterThanOrEqual(24);
+      expect(box.width).toBeGreaterThanOrEqual(24);
+    }
+    expect((await yearsRow(page).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    // Nothing in the row resolves to --danger at the default (at the bound is the next test).
+    const danger = await tokenColour(page, "--danger");
+    const painted = () => yearsRow(page).evaluate((row) => [row, ...row.querySelectorAll("*")].flatMap((el) => {
+      const s = getComputedStyle(el);
+      return [s.color, s.backgroundColor, s.borderTopColor, s.outlineColor];
+    }));
+    expect(await painted()).not.toContain(danger);
+    expect(await contrastFailures(page)).toEqual([]);
+    await expectNoAxeViolations(page, AXE);
+    await expectNoHorizontalScroll(page);
+  });
+
+  test("at 1 the row says why, and still nothing is red (AC-6)", ONCE, async ({ page }) => {
+    const sql = testSql();
+    try { await sql`INSERT INTO reading_settings (user_id, suggest_author_years) VALUES (${E2E_USER}, 1)`; } finally { await sql.end(); }
+    await open(page);
+    await expect(yearsRow(page)).toContainText("1 year");
+    await expect(press(page, "Decrease", YEARS)).toHaveAttribute("aria-disabled", "true");
+    await expect(press(page, "Decrease", YEARS)).toHaveAccessibleDescription("The lowest is 1");
+    const danger = await tokenColour(page, "--danger");
+    const painted = await yearsRow(page).evaluate((row) => [row, ...row.querySelectorAll("*")].flatMap((el) => {
+      const s = getComputedStyle(el);
+      return [s.color, s.backgroundColor, s.borderTopColor, s.outlineColor];
+    }));
+    expect(painted).not.toContain(danger);
+    expect(await contrastFailures(page)).toEqual([]);
+  });
+
+  // Sets its own viewports and themes: runs once, in w390-light.
+  test("Settings with Suggest authors read in the past at every width, light and dark (AC-6)", ONCE, async ({ page }, info) => {
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      for (const [width, height] of [[360, 780], [390, 844], [412, 915], [768, 1024], [1024, 768], [1280, 800]]) {
+        await page.setViewportSize({ width, height });
+        await open(page);
+        await hydrated(press(page, "Decrease", YEARS));
+        await expectNoHorizontalScroll(page);
+        expect(await contrastFailures(page), `${width}px ${colorScheme}`).toEqual([]);
+        await yearsRow(page).scrollIntoViewIfNeeded();
+        await screenshot(page, info, `settings-suggest-years-${width}-${colorScheme}`);
+      }
+    }
+  });
+});

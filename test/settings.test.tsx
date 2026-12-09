@@ -382,6 +382,23 @@ describe("the screen reads the row live (AC-2)", () => {
     expect(await render()).toContain("The lowest is 0");
   });
 
+  it("draws Suggest authors read in the past under Open the next quarter: 3 years, a stepper of 1-20, and what is stored after (task 5.38, TASK-223, AC-3)", async () => {
+    const Page = (await import("../src/app/settings/page")).default;
+    const render = async () => renderToStaticMarkup(<UndoProvider>{await Page()}</UndoProvider>);
+    const first = await render();
+    expect(first).toContain('<span class="k">Suggest authors read in the past</span><span class="small faint">3 years</span>');
+    expect(first).toMatch(/role="group" aria-label="Years back for authors you(&#x27;|')ve read"/);
+    // Under Open the next quarter, in the same group.
+    expect(first.indexOf("Suggest authors read in the past")).toBeGreaterThan(first.indexOf("Open the next quarter"));
+    expect(first.indexOf("Suggest authors read in the past")).toBeLessThan(first.indexOf(">Appearance</h2>"));
+
+    expect((await patch({ suggestAuthorYears: 1 })).status).toBe(200);
+    const after = await render();
+    expect(after).toContain('<span class="small faint">1 year</span>');
+    // At the bound the stepper says why it goes no lower, in sight.
+    expect(after).toContain("The lowest is 1");
+  });
+
   it("draws the volume map line and Export everything as a plain link", async () => {
     await sql`INSERT INTO volume_rules (series, year) VALUES ('X-Men', 1991), ('X-Men', 2019), ('Avengers', 2018)`;
     const Page = (await import("../src/app/settings/page")).default;
