@@ -1,7 +1,7 @@
 ---
 id: TASK-224
 title: 5.38b The series you've started follow themselves, once
-status: Review
+status: Done
 depends_on: []
 size: S
 model: opus
@@ -98,7 +98,7 @@ Approved by the owner, 2026-12-09: the backfill runs as a **data migration** (Re
 
 ## Review log
 
-Verify R1 FAIL (tsc: test typing) → R2 PASS | Spec R1 APPROVE | Schema R1 APPROVE (1 minor: a reread book counts as read and left, accepted at the plan gate) | Audit R1 PASS | UI n/a (ui: false, no UI files) | CI R1 FAIL (books-dashboard.spec.ts:422, :514, w390-light; the same on main's run 48232475171, date-dependent) → fixed in PR #447
+Verify R1 FAIL (tsc: test typing) → R2 PASS | Spec R1 APPROVE | Schema R1 APPROVE (1 minor: a reread book counts as read and left, accepted at the plan gate) | Audit R1 PASS | UI n/a (ui: false, no UI files) | CI R1 FAIL (books-dashboard.spec.ts:422, :514, w390-light; the same on main's run 48232475171, date-dependent) → fixed in PR #447 | Drift R1 merge as-is; rebased on main for #447's fix | Verify R3 PASS (+ books-dashboard, calibre-page specs)
 
 ## Blocked
 
