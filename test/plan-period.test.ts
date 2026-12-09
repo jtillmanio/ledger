@@ -10,6 +10,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";
 import { testSql, truncateAll } from "./db";
 
+/** A plan row's date added in an undo token (task 5.38c): an ISO time, as toISOString writes it. */
+const STAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+
 const USER = "test-user";
 const CHECK = "23514";
 
@@ -552,7 +555,8 @@ describe("Someday from the plan (AC-4)", () => {
     const status = await sql`SELECT * FROM book_status WHERE book_id = 'b'`;
 
     const moved = await move("b", "2027-Q1", "someday");
-    expect(moved.prior).toEqual([{ period: "2027-Q1", ordinal: 2 }]);
+    // placeInPlan stamped the row (task 5.38c): the token carries it for the undo.
+    expect(moved.prior).toEqual([{ period: "2027-Q1", ordinal: 2, addedAt: expect.stringMatching(STAMP) }]);
     expect(await rowOf("b")).toEqual([]);
     expect(await quarter("2027-Q1")).toEqual([["a", 1], ["c", 2]]);
     expect(await sql`SELECT * FROM book_status WHERE book_id = 'b'`).toEqual(status);

@@ -8,6 +8,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";
 import { testSql, truncateAll } from "./db";
 
+/** A plan row's date added in an undo token (task 5.38c): an ISO time, as toISOString writes it. */
+const STAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+
 const USER = "test-user";
 const DAY = "2026-12-03";
 /** *Read again* on a fixed day (its start), so the 2027 finish below always comes after it. */
@@ -131,7 +134,7 @@ describe("a Read book planned for a reread (AC-1, data)", () => {
     expect(again?.unplanned).toEqual([]);
     expect(await rows()).toContain("r:2027-Q2:1:reread");
     const done = await w.saveBookStatus(USER, { bookId: "r", status: "read", finish: { on: "2027-05-10", precision: "exact" } });
-    expect(done?.unplanned).toEqual([{ period: "2027-Q2", ordinal: 1, reread: true }]);
+    expect(done?.unplanned).toEqual([{ period: "2027-Q2", ordinal: 1, reread: true, addedAt: expect.stringMatching(STAMP) }]);
 
     const reads = await sql`SELECT id, finished_on::text AS finished_on, year_rank, reread_of FROM read_events
                             WHERE book_id = 'r' ORDER BY id`;
@@ -166,7 +169,7 @@ describe("a Read book planned for a reread (AC-1, data)", () => {
     const res = await statusPost({ bookId: "r", status: "read", finish: { mode: "today" } });
     expect(res.status).toBe(200);
     const { change } = await res.json();
-    expect(change.unplanned).toEqual([{ period: "2027-Q2", ordinal: 1, reread: true }]);
+    expect(change.unplanned).toEqual([{ period: "2027-Q2", ordinal: 1, reread: true, addedAt: expect.stringMatching(STAMP) }]);
     expect(await rows()).not.toContain("r:2027-Q2:1:reread");
 
     expect((await statusDelete(change)).status).toBe(200);
@@ -326,7 +329,8 @@ describe("what a planned reread refuses", () => {
     await w.saveBookStatus(USER, { bookId: "r", status: "reading" });
     const parked = await w.saveBookStatus(USER, { bookId: "r", status: "parked" });
     expect(parked?.unplanned).toEqual([
-      { period: "2027-Q1", ordinal: 1 }, { period: "2027-Q2", ordinal: 3, reread: true },
+      // The fixture's Q1 row was loaded, with no date added, so its token names none; the reread placed in Q2 has one.
+      { period: "2027-Q1", ordinal: 1 }, { period: "2027-Q2", ordinal: 3, reread: true, addedAt: expect.stringMatching(STAMP) },
     ]);
     expect(await w.undoBookStatus(USER, parked!)).toBe(true);
     expect(await rows()).toEqual(["r:2027-Q1:1", "t:2027-Q2:1", "u:2027-Q2:2", "r:2027-Q2:3:reread"]);

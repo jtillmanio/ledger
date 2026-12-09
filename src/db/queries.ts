@@ -6,7 +6,8 @@ import { DEFAULT_WORDS_PER_PAGE } from "@/lib/book-add";
 import { parseSort, type Dir, type Sort } from "@/lib/library-sort";
 import { decisionState, type RailBook } from "@/lib/plan-rail";
 import {
-  DEFAULT_SETTINGS, DEFAULT_SUGGEST_AUTHOR_YEARS, periodCapacity, type ReadingSettings, type SavedSettings,
+  DEFAULT_PLAN_VIEW, DEFAULT_SETTINGS, DEFAULT_SUGGEST_AUTHOR_YEARS, isPlanView, periodCapacity, type ReadingSettings,
+  type SavedSettings,
 } from "@/lib/settings";
 import { DEFAULT_PLAN_OPENS_WEEKS, quarterAfter, quarterOf, reminderQuarter } from "@/lib/plan-open";
 import { today } from "@/lib/finish-date";
@@ -1931,24 +1932,29 @@ export async function wordsPerPage(userId: string): Promise<number> {
  * cached: another screen reads an edit on its next render, with no redeploy. It carries the parked
  * review's cadence too (task 5.15, TASK-110), so Settings draws its row with no query of its own, and
  * the weeks before the next quarter opens (task 5.34, TASK-209), for TASK-211's row, and the years
- * *From authors you've read* looks back (task 5.38, TASK-219), for TASK-223's.
+ * *From authors you've read* looks back (task 5.38, TASK-219), for TASK-223's, and the planning sheet's view
+ * (task 5.38c, TASK-225), which `GET /api/plan/suggestions` answers.
  */
 export async function readingSettings(userId: string): Promise<SavedSettings> {
   const [row] = await sql<{
     minutesPerDay: number; wordsPerMinute: number; wordsPerPage: number; parkedReview: string; planOpensWeeks: number;
-    suggestAuthorYears: number;
+    suggestAuthorYears: number; planView: string;
   }[]>`
     SELECT minutes_per_day AS "minutesPerDay", words_per_minute AS "wordsPerMinute", words_per_page AS "wordsPerPage",
            parked_review AS "parkedReview", plan_opens_weeks AS "planOpensWeeks",
-           suggest_author_years AS "suggestAuthorYears"
+           suggest_author_years AS "suggestAuthorYears", plan_view AS "planView"
     FROM reading_settings WHERE user_id = ${userId}`;
   if (!row) {
     return {
       ...DEFAULT_SETTINGS, parkedReview: DEFAULT_PARKED_CADENCE, planOpensWeeks: DEFAULT_PLAN_OPENS_WEEKS,
-      suggestAuthorYears: DEFAULT_SUGGEST_AUTHOR_YEARS,
+      suggestAuthorYears: DEFAULT_SUGGEST_AUTHOR_YEARS, planView: DEFAULT_PLAN_VIEW,
     };
   }
-  return { ...row, parkedReview: isParkedCadence(row.parkedReview) ? row.parkedReview : DEFAULT_PARKED_CADENCE };
+  return {
+    ...row,
+    parkedReview: isParkedCadence(row.parkedReview) ? row.parkedReview : DEFAULT_PARKED_CADENCE,
+    planView: isPlanView(row.planView) ? row.planView : DEFAULT_PLAN_VIEW,
+  };
 }
 
 /** The parked review as the app reads it (task 5.15, TASK-110): its state and whether it is due. */
@@ -2814,18 +2820,40 @@ const TARGET = /^(19|2\d)\d\d(-Q[1-4])?$/;
  * `SUGGESTION_REASONS` order, each by rank; a book is in one group only.
  */
 export async function planSuggestions(userId: string, target: string, today: string): Promise<PlanSuggestion[]> {
+  return (await planSuggestionViews(userId, target, today)).byReason;
+}
+
+/** The planning sheet's two views of one call (task 5.38c, TASK-225, D-220). */
+export type SuggestionViews = {
+  /** *By reason*: `planSuggestions`' rows, in its order. */
+  byReason: PlanSuggestion[];
+  /**
+   * *Recommended*: every book of the first five groups once, the source you touched most recently first (a follow's
+   * or an author's latest read, an On deck book's date added; none last), ties in the groups' order. Each row's
+   * `reason` and `detail` are that source's and `rank` its place, 1… over the whole list. Never *Coming out*,
+   * *Recently added*, *Fits the room left* or *A change of genre*, which stay headings in both views.
+   */
+  recommended: PlanSuggestion[];
+};
+
+/**
+ * `planSuggestions` and *Recommended* (task 5.38c) from one `plan_suggestions` call: the ranked place, reason and
+ * line are its `rec_*` columns, worked out in SQL, so neither the route nor the sheet sorts anything.
+ */
+export async function planSuggestionViews(userId: string, target: string, today: string): Promise<SuggestionViews> {
   if (!TARGET.test(target)) throw new Error(`not a year or a quarter: ${target}`);
   const year = Number(target.slice(0, 4));
   const quarter = target.length > 4 ? Number(target.slice(-1)) : null;
   const cap = await planCapacity(userId, year, undefined, today);
   const period = quarter === null ? cap.year : cap.quarters[quarter - 1];
   const room = Math.floor(period.capacity - period.plannedWords);
-  return sql<PlanSuggestion[]>`
+  const rows = await sql<(PlanSuggestion & { recRank: number | null; recReason: SuggestionReason | null; recDetail: string | null })[]>`
     SELECT s.book_id AS id, b.title, a.name AS author,
            u.name AS universe, bs.name AS series, b.series_position AS "seriesPosition",
            a.id AS "authorId", bs.id AS "seriesId", u.id AS "universeId",
            s.reason, s.detail, s.rank, s.status, s.unlisted, (s.status = 'read') IS TRUE AS reread,
-           s.period, s.words, COALESCE(s.word_source = 'estimated', false) AS estimated
+           s.period, s.words, COALESCE(s.word_source = 'estimated', false) AS estimated,
+           s.rec_rank AS "recRank", s.rec_reason AS "recReason", s.rec_detail AS "recDetail"
     FROM plan_suggestions(${userId}, ${target}, ${room}::bigint, ${today}::date) s
     JOIN books b ON b.id = s.book_id
     LEFT JOIN authors a ON a.id = b.author_id
@@ -2833,6 +2861,14 @@ export async function planSuggestions(userId: string, target: string, today: str
     LEFT JOIN book_universes u ON u.id = b.universe_id
     ORDER BY array_position(${[...SUGGESTION_REASONS]}::text[], s.reason), s.rank
   `;
+  // Each row is its by-reason suggestion and, for the first five groups, its place in the ranked list.
+  const split = rows.map(({ recRank, recReason, recDetail, ...row }) => ({ row, rec: { recRank, recReason, recDetail } }));
+  const byReason: PlanSuggestion[] = split.map((s) => s.row);
+  const recommended: PlanSuggestion[] = split
+    .filter((s) => s.rec.recRank !== null)
+    .map(({ row, rec }) => ({ ...row, reason: rec.recReason!, detail: rec.recDetail!, rank: rec.recRank! }))
+    .sort((a, b) => a.rank - b.rank);
+  return { byReason, recommended };
 }
 
 /** One of the planning sheet's search matches (task 2.10c, F-65): a book the sheet can place in its target. */

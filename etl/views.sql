@@ -1088,9 +1088,25 @@ $$;
 -- where both books have one, so a book with none is never held and never holds.
 -- On deck is the owner's own pick (D-37), listed as it is. Universe order isn't
 -- used: a universe's later series start fresh.
+-- *Recommended* (task 5.38c, D-220, amending D-104): rec_rank, rec_reason and
+-- rec_detail place each book of groups 1-5 in one ranked list, each book once,
+-- beside its by-reason row (reason, detail, rank unchanged); NULL for a book
+-- only groups 6-9 list, which stay headings in both views. Each of a book's
+-- candidate rows in groups 1-5 that 2.10c's hold leaves (as picked's) is
+-- dated by the source you last touched: a followed subseries', series',
+-- universe's or shelf's latest read (follow_next.last_read_on), a followed
+-- author's (follow_queue's), an author read lately's (read_author's), an On
+-- deck row's date added (reading_plan.added_at, its Eastern day, D-67; a
+-- loaded row has none). The book takes its most recent source's reason and
+-- line; the list runs most recent first, an undated source last, ties in the
+-- groups' order (and the narrowest follow), then each group's own order.
+-- Derived on every call (hard rule 2). A function body records no pg_depend,
+-- and CREATE OR REPLACE can't change a function's columns: the DROP below
+-- runs first on every load, finding nothing to cascade to (D-203).
+DROP FUNCTION IF EXISTS plan_suggestions(text, text, bigint, date) CASCADE;
 CREATE OR REPLACE FUNCTION plan_suggestions(p_user text, p_target text, p_room bigint, p_today date)
 RETURNS TABLE (book_id text, reason text, detail text, rank int, status text, unlisted boolean,
-               period text, words int, word_source text)
+               period text, words int, word_source text, rec_rank int, rec_reason text, rec_detail text)
 LANGUAGE sql STABLE AS $$
 WITH span AS (
   SELECT t.year, t.quarter, t.starts,
@@ -1162,29 +1178,35 @@ WITH span AS (
            (SELECT rs.suggest_author_years FROM reading_settings rs WHERE rs.user_id = p_user), 3))
 ), cand AS (
   -- grp is the group; narrow picks the narrowest follow of a book next in
-  -- several; ord is the place in its group before a book lands elsewhere.
+  -- several; ord is the place in its group before a book lands elsewhere;
+  -- since is the day of the source Recommended ranks by (5.38c), groups 1-5 only.
   SELECT 1 AS grp, f.book_id, 'Next in ' || f.name || ' · you''ve read ' || f.read || ' of ' || f.total AS detail,
          array_position(ARRAY['subseries', 'series', 'universe'], f.kind) AS narrow,
-         row_number() OVER (ORDER BY f.last_read_on DESC NULLS LAST, f.name, f.entity_id) AS ord
+         row_number() OVER (ORDER BY f.last_read_on DESC NULLS LAST, f.name, f.entity_id) AS ord,
+         f.last_read_on::date AS since
   FROM follow_next f WHERE f.user_id = p_user AND f.kind IN ('subseries', 'series', 'universe')
   UNION ALL
   SELECT 2, f.book_id, 'Next on ' || f.name || ' · you''ve read ' || f.read || ' of ' || f.total, 0,
-         row_number() OVER (ORDER BY f.last_read_on DESC NULLS LAST, f.name, f.entity_id)
+         row_number() OVER (ORDER BY f.last_read_on DESC NULLS LAST, f.name, f.entity_id), f.last_read_on::date
   FROM follow_next f WHERE f.user_id = p_user AND f.kind = 'shelf'
   UNION ALL
   SELECT 3, f.book_id, 'More from ' || f.name || ' · you''ve read ' || f.read || ' of ' || f.total, 0,
-         row_number() OVER (ORDER BY f.last_read_on DESC NULLS LAST, f.name, f.entity_id, f.rank)
+         row_number() OVER (ORDER BY f.last_read_on DESC NULLS LAST, f.name, f.entity_id, f.rank), f.last_read_on::date
   FROM follow_queue f
   WHERE f.user_id = p_user AND f.kind = 'author' AND (f.status IS NULL OR f.status IN ('to_read', 'unlisted'))
   UNION ALL
   SELECT 4, b.id, 'You''ve read ' || ra.n || ' by ' || ra.name || ' · last in ' || extract(year FROM ra.last_read_on), 0,
-         row_number() OVER (ORDER BY ra.last_read_on DESC, ra.name, ra.author_id, b.published_year NULLS LAST, b.title, b.id)
+         row_number() OVER (ORDER BY ra.last_read_on DESC, ra.name, ra.author_id, b.published_year NULLS LAST, b.title, b.id),
+         ra.last_read_on::date
   FROM book b JOIN read_author ra ON ra.author_id = b.author_id
   WHERE (b.status IS NULL OR b.status IN ('to_read', 'unlisted'))
     AND NOT EXISTS (SELECT 1 FROM listed_level l WHERE l.user_id = p_user AND l.book_id = b.id AND l.level = 'on_deck')
   UNION ALL
-  SELECT 5, b.id, 'On deck', 0, row_number() OVER (ORDER BY l.ordinal, b.id)
+  -- An On deck row's day added is its Eastern day (D-67), so it ties with a read finished that day.
+  SELECT 5, b.id, 'On deck', 0, row_number() OVER (ORDER BY l.ordinal, b.id),
+         (rp.added_at AT TIME ZONE 'America/New_York')::date
   FROM book b JOIN listed_level l ON l.user_id = p_user AND l.book_id = b.id
+  LEFT JOIN reading_plan rp ON rp.user_id = p_user AND rp.book_id = b.id AND rp.period = 'on_deck'
   WHERE l.level = 'on_deck' AND b.status = CASE WHEN l.reread THEN 'read' ELSE 'to_read' END
   UNION ALL
   -- release_date is ISO text (5.7); it is compared and printed as text, never
@@ -1192,26 +1214,26 @@ WITH span AS (
   SELECT 6, b.id, 'Out ' || (ARRAY['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'])
                               [substr(r.release_date, 6, 2)::int]
                   || ' ' || substr(r.release_date, 9, 2)::int || ', ' || left(r.release_date, 4), 0,
-         row_number() OVER (ORDER BY r.release_date, b.title, b.id)
+         row_number() OVER (ORDER BY r.release_date, b.title, b.id), NULL::date
   FROM book b JOIN releases r ON r.book_id = b.id CROSS JOIN span s
   WHERE b.status = 'to_read' AND r.release_date ~ '^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$'
     AND r.release_date >= to_char(s.starts, 'YYYY-MM-DD') AND r.release_date < to_char(s.ends, 'YYYY-MM-DD')
   UNION ALL
   -- The last 90 days are today and the 89 before it, Eastern.
   SELECT 7, b.id, 'Added ' || to_char(b.added_at AT TIME ZONE 'America/New_York', 'FMMon FMDD, YYYY'), 0,
-         row_number() OVER (ORDER BY b.added_at DESC, b.title, b.id)
+         row_number() OVER (ORDER BY b.added_at DESC, b.title, b.id), NULL::date
   FROM book b
   WHERE b.status = 'to_read'
     AND b.added_at >= (p_today - 89)::timestamp AT TIME ZONE 'America/New_York'
     AND b.added_at < (p_today + 1)::timestamp AT TIME ZONE 'America/New_York'
   UNION ALL
   SELECT 8, b.id, round(b.words / 1000.0) || 'k words · fits the ' || floor(p_room / 1000.0) || 'k left', 0,
-         row_number() OVER (ORDER BY b.words DESC, b.title, b.id)
+         row_number() OVER (ORDER BY b.words DESC, b.title, b.id), NULL::date
   FROM book b
   WHERE b.status = 'to_read' AND b.words <= p_room
   UNION ALL
   SELECT 9, g.book_id, g.genres || ' · none read in ' || extract(year FROM p_today), 0,
-         row_number() OVER (ORDER BY g.genres, g.title, g.book_id)
+         row_number() OVER (ORDER BY g.genres, g.title, g.book_id), NULL::date
   FROM (
     SELECT b.id AS book_id, b.title, string_agg(t.genre, ', ' ORDER BY t.genre) AS genres
     FROM book b JOIN top_genre t ON t.book_id = b.id
@@ -1219,23 +1241,40 @@ WITH span AS (
     GROUP BY b.id, b.title
     HAVING NOT bool_or(lower(t.genre) IN (SELECT genre FROM read_genre))
   ) g
-), picked AS (
+), live AS (
   -- A held book is dropped before its group is picked, so one also On deck
   -- lands there (group 5, on_deck, is exempt).
-  SELECT DISTINCT ON (c.book_id) c.*
+  SELECT c.*
   FROM cand c JOIN book b ON b.id = c.book_id
   WHERE c.grp = 5 OR NOT EXISTS (SELECT 1 FROM held h WHERE h.id = c.book_id)
+), picked AS (
+  SELECT DISTINCT ON (c.book_id) c.*
+  FROM live c
   ORDER BY c.book_id, c.grp, c.narrow, c.ord
+), rec_source AS (
+  -- Recommended (5.38c): each book's most recent source among groups 1-5.
+  SELECT DISTINCT ON (c.book_id) c.*
+  FROM live c
+  WHERE c.grp <= 5
+  ORDER BY c.book_id, c.since DESC NULLS LAST, c.grp, c.narrow, c.ord
+), rec AS (
+  SELECT r.book_id, r.grp, r.detail,
+         row_number() OVER (ORDER BY r.since DESC NULLS LAST, r.grp, r.ord, r.book_id)::int AS rec_rank
+  FROM rec_source r
 )
 SELECT p.book_id,
        (ARRAY['next_in_series', 'next_on_shelf', 'from_author', 'from_read_author', 'on_deck',
               'coming_out', 'recently_added', 'fits_room', 'genre_change'])[p.grp],
        p.detail,
        row_number() OVER (PARTITION BY p.grp ORDER BY p.ord)::int,
-       b.status, COALESCE(b.status = 'unlisted', false), l.period, b.words, b.word_source
+       b.status, COALESCE(b.status = 'unlisted', false), l.period, b.words, b.word_source,
+       r.rec_rank,
+       (ARRAY['next_in_series', 'next_on_shelf', 'from_author', 'from_read_author', 'on_deck'])[r.grp],
+       r.detail
 FROM picked p
 JOIN book b ON b.id = p.book_id
 LEFT JOIN listed_level l ON l.user_id = p_user AND l.book_id = p.book_id
+LEFT JOIN rec r ON r.book_id = p.book_id
 ORDER BY p.grp, p.ord
 $$;
 

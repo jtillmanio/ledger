@@ -41,7 +41,10 @@ export async function DELETE(req: Request) {
 async function parse(req: Request): Promise<Decked | null> {
   try {
     const { decked } = await req.json();
-    return isDecked(decked) ? { bookId: decked.bookId, ordinal: decked.ordinal, prior: decked.prior } : null;
+    // The row's date added rides with a take-back's answer (task 5.38c), so its undo puts it back.
+    return isDecked(decked)
+      ? { bookId: decked.bookId, ordinal: decked.ordinal, prior: decked.prior, ...(decked.addedAt !== undefined && { addedAt: decked.addedAt }) }
+      : null;
   } catch {
     return null;
   }
