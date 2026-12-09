@@ -780,6 +780,22 @@ test.describe("next in what you follow as Reading (2.2d)", () => {
     await expect(page).toHaveURL(new RegExp(`/book/${sagaId(3)}$`));
   });
 
+  test("✓ finished puts book 3 On deck and its toast says so: a chip named for the book, which takes it back off (task 5.36, AC-4)", ONCE, async ({ page }) => {
+    await seed({ reading: true });
+    await seedSaga({ twoInHand: true });
+    await open(page);
+    await verbs(page).getByRole("button", { name: `Finished ${SAGA[1]}` }).click();
+    await expect(page.locator(".toast-label").first()).toHaveText(`${SAGA[1]}: read`);
+    const chip = page.locator(".toast").getByRole("button", { name: `Take off On deck: ${SAGA[2]}` });
+    await expect(chip).toBeVisible();
+    await expect.poll(() => withSql((sql) => sql`SELECT period FROM reading_plan WHERE user_id = ${E2E_USER} AND book_id = ${sagaId(3)}`))
+      .toEqual([{ period: "on_deck" }]);
+    await chip.click();
+    await expect(page.locator(".toast-label").first()).toHaveText(`${SAGA[2]}: off On deck`);
+    await expect.poll(() => withSql((sql) => sql`SELECT period FROM reading_plan WHERE user_id = ${E2E_USER} AND book_id = ${sagaId(3)}`))
+      .toEqual([]);
+  });
+
   test("with nothing followed as Reading, there is no Next in and no Or keep going", ONCE, async ({ page }) => {
     await seed({ between: true });
     await seedSaga({ twoInHand: false });

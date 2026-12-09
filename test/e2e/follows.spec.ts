@@ -94,6 +94,11 @@ test.beforeEach(async () => {
     for (const b of [...BOOKS.slice(1), LOOSE]) {
       await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${E2E_USER}, ${b.id}, 'to_read')`;
     }
+    // Book Three is planned in 2027-Q1, so finishing Book Two puts nothing On deck and its toast is the 6.24 one
+    // (task 5.36, D-218: a finish puts the next book On deck only if nobody has placed it; on-deck-next.spec.ts has that case).
+    await sql`DELETE FROM reading_plan WHERE user_id = ${E2E_USER} AND book_id = ANY(${IDS}::text[])`;
+    await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${E2E_USER}, ${BOOKS[2].id}, '2027-Q1',
+      (SELECT COALESCE(MAX(ordinal), 0) + 1 FROM reading_plan WHERE user_id = ${E2E_USER} AND period = '2027-Q1'))`;
     await sql`DELETE FROM series_follows WHERE series_id = ${SERIES.id}`;
     await sql`DELETE FROM subseries_follows WHERE subseries_id = ${SUBSERIES.id}`;
     await sql`DELETE FROM author_follows WHERE author_id = ${AUTHOR.id}`;

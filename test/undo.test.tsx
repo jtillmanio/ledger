@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { UNDO_MS, UndoProvider, useUndo, type OfferChip, type UndoEntry } from "../src/components/Undo";
 import { FollowOfferProvider, useFollowOffer } from "../src/components/FollowOffer";
 import RunSpine from "../src/components/IssueRow";
-import { offerChips } from "../src/lib/follow-offer";
+import { deckChip, offerChips } from "../src/lib/follow-offer";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -993,5 +993,99 @@ describe("a finish's offer as chips (follow-offer)", () => {
     expect(show).toHaveBeenLastCalledWith("reading");
     await entry.undo();
     expect(show).toHaveBeenLastCalledWith(null);
+  });
+});
+
+describe("the finish toast's On deck chip (task 5.36, TASK-216, D-218)", () => {
+  const onDeck = { id: "book-3", title: "The Hero of Ages" };
+  const decked = { bookId: "book-3", ordinal: 3, prior: "to_read" as const };
+  const g = (kind: "series" | "subseries" | "author", id: string, name: string) =>
+    ({ kind, id, name, read: 0, total: 1, unread: 1, state: null });
+  const answer = (prior: "to_read" | "unlisted" | null, ordinal = 3) =>
+    new Response(JSON.stringify({ ok: true, decked: { bookId: "book-3", ordinal, prior } }));
+  const bodies = () => fetchMock.mock.calls.map(([url, init]) =>
+    [String(url), (init as RequestInit).method, JSON.parse((init as RequestInit).body as string)]);
+
+  it("takes the book off On deck with the finish's decked, and its toast reads off On deck, back to the status it had; its Undo sends the answer back", async () => {
+    const then = vi.fn();
+    const chip = deckChip(onDeck, decked, then);
+    expect([chip.label, chip.row, chip.of]).toEqual(["On deck: The Hero of Ages", "deck", undefined]);
+    fetchMock.mockResolvedValueOnce(answer("to_read"));
+    const entry = await chip.take();
+    expect(bodies().at(-1)).toEqual(["/api/plan/decked", "POST", { decked }]);
+    expect([entry.label, entry.detail]).toEqual(["The Hero of Ages: off On deck", "back to Someday"]);
+    expect(then).toHaveBeenCalledTimes(1);
+    // The Undo sends the place it was taken from (the answer), not the finish's own.
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ ok: true })));
+    await entry.undo();
+    expect(bodies().at(-1)).toEqual(["/api/plan/decked", "DELETE", { decked: { bookId: "book-3", ordinal: 3, prior: "to_read" } }]);
+    expect(then).toHaveBeenCalledTimes(2);
+  });
+
+  it("names where the book goes back to: Someday, Unlisted, or no status", async () => {
+    for (const [prior, words] of [["to_read", "back to Someday"], ["unlisted", "back to Unlisted"], [null, "back to no status"]] as const) {
+      fetchMock.mockResolvedValueOnce(answer(prior));
+      expect((await deckChip(onDeck, { ...decked, prior }).take()).detail).toBe(words);
+    }
+  });
+
+  it("rejects, changing nothing, when the book has moved since (409), and so does its Undo", async () => {
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ error: "moved" }), { status: 409 }));
+    await expect(deckChip(onDeck, decked).take()).rejects.toThrow();
+    const entry = await (async () => { fetchMock.mockResolvedValueOnce(answer("to_read")); return deckChip(onDeck, decked).take(); })();
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ error: "moved" }), { status: 409 }));
+    await expect(entry.undo()).rejects.toThrow();
+  });
+
+  it("takes the toast's one slot: every Now reading chip, the narrowest too, is behind +N, ahead of the rest", async () => {
+    const { toastShare } = await import("../src/lib/follow-offer");
+    const chips = [
+      deckChip(onDeck, decked),
+      ...offerChips({ now: [g("series", "mistborn", "Mistborn"), g("subseries", "era1", "Era One")], done: [], take: [g("author", "sanderson", "Brandon Sanderson")] }),
+    ];
+    const share = toastShare(chips);
+    expect(share.kept?.row).toBe("deck");
+    expect(share.hidden.map((c) => c.label)).toEqual(["Mistborn", "Era One", "Brandon Sanderson"]);
+    // Without it nothing changes: the narrowest Now reading chip is kept.
+    expect(toastShare(chips.slice(1)).kept?.label).toBe("Era One");
+    // With only the deck chip there is nothing behind +N.
+    expect(toastShare([chips[0]])).toMatchObject({ kept: { row: "deck" }, hidden: [] });
+  });
+
+  it("draws on the toast as On deck: <title> × with no Now reading label, named Take off On deck: <title>; taking it pushes its own toast with the chips left, capped again", async () => {
+    const era = offerChips({ now: [g("subseries", "era1", "Era One")], done: [], take: [] });
+    const finishUndo = vi.fn(async () => {});
+    act(() => root.render(<UndoProvider>
+      <Pusher entry={{ label: "The Well of Ascension: read", undo: finishUndo,
+        offer: [deckChip(onDeck, decked), ...era, { row: "follow", open: vi.fn() }] }} />
+    </UndoProvider>));
+    await push();
+    for (let i = 0; i < 40 && !container.querySelector(".toast-offer"); i++) {
+      await act(async () => { await new Promise((r) => setTimeout(r, 5)); });
+    }
+    const chips = [...container.querySelectorAll<HTMLButtonElement>(".toast-chip")];
+    expect(chips.map((b) => b.textContent)).toEqual(["Take off On deck: The Hero of Ages ×", "+1 · Follow…"]);
+    expect(container.querySelector('.toast-offer[role="group"]')).toBeNull();
+    expect(toast()!.textContent).not.toContain("Now reading");
+    // Taking it writes the take-back and replaces the toast; Era One is the toast's chip again.
+    fetchMock.mockResolvedValueOnce(answer("to_read"));
+    await act(async () => chips[0].click());
+    expect(bodies().at(-1)).toEqual(["/api/plan/decked", "POST", { decked }]);
+    expect(finishUndo).not.toHaveBeenCalled();
+    expect(lines()).toEqual(["The Hero of Ages: off On deck", "back to Someday"]);
+    expect([...container.querySelectorAll(".toast-chip")].map((b) => b.textContent)).toEqual(["Stop following Era One · subseries ×"]);
+  });
+
+  it("a failed take-back says so and leaves the finish's toast", async () => {
+    act(() => root.render(<UndoProvider>
+      <Pusher entry={{ label: "x: read", undo: async () => {}, offer: [deckChip(onDeck, decked), { row: "follow", open: vi.fn() }] }} />
+    </UndoProvider>));
+    await push();
+    for (let i = 0; i < 40 && !container.querySelector(".toast-offer"); i++) {
+      await act(async () => { await new Promise((r) => setTimeout(r, 5)); });
+    }
+    fetchMock.mockResolvedValueOnce(new Response("{}", { status: 409 }));
+    await act(async () => container.querySelector<HTMLButtonElement>(".toast-chip")!.click());
+    expect(toast()!.textContent).toContain("Couldn't save On deck: The Hero of Ages.");
   });
 });

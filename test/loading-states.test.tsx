@@ -45,7 +45,8 @@ const holds: [string, string, string[], string[]][] = [
   ["/books/list", "../src/app/books/list/loading", [pieces.bookRows], [pieces.runRows, pieces.telecard, pieces.seasonRows, pieces.loadedBookRow]],
   // The books status rows draw a cover (task 6.37), so their skeleton draws its box.
   ["/books/status", "../src/app/books/status/loading", [pieces.bookRows, pieces.coverBox], [pieces.runRows, pieces.telecard, pieces.seasonRows, pieces.loadedBookRow]],
-  ["/watch", "../src/app/watch/loading", [pieces.seasonRows], [pieces.telecard, pieces.runRows]],
+  // The watch list (task 8.3, TASK-187): its rows draw a cover, so the skeleton draws its box.
+  ["/watch", "../src/app/watch/loading", [pieces.bookRows, pieces.coverBox], [pieces.telecard, pieces.runRows, pieces.seasonRows, pieces.loadedBookRow]],
   ["/books", "../src/app/books/loading", [pieces.booksNow, pieces.quarter], [pieces.telecard, pieces.runRows, pieces.seasonRows]],
 ];
 
