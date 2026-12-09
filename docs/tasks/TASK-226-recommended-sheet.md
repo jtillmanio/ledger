@@ -26,6 +26,18 @@ The planning sheet opens with a switch, *Recommended · By reason*. *Recommended
 - Design: `design/mockups.html` § `plan` draws both views at phone, 834px and desktop (the 2.10b sheet frames, plus the switch), **before** the code; `design/mockups-index.md` row `plan` notes it (task 5.38c, D-220). Screen inventory: `design/mockups-index.md`.
 - UX floor: `docs/04-design.md` § 10. The UX floor. Interface rules: `.claude/rules/ui.md`.
 - Decisions: D-220, D-104, D-210, D-189. Hard rule 6.
+- *From TASK-225 (5.38c, PR #449):* what the sheet reads. `GET /api/plan/suggestions?target=…` answers
+  `{ suggestions, recommended, view }`: `suggestions` is today's by-reason list, unchanged; `recommended` is the
+  ranked list, already in order, each row a `PlanSuggestion` whose `reason`, `detail` and `rank` are its ranked
+  source's (`rank` 1… over the whole list; only `next_in_series`, `next_on_shelf`, `from_author`,
+  `from_read_author` and `on_deck` occur); `view` is `reading_settings.plan_view`, `recommended` or `by_reason`.
+  The sheet needs no second call to switch views, and sorts nothing. Choosing writes `PATCH /api/settings`
+  `{ planView }` (400 for any other value). `planSuggestionViews` (`src/db/queries.ts`) is the server-side reader.
+- *From TASK-225 (5.38c, PR #449), open question for the plan:* D-220 left "in *By reason*, an On deck book stays
+  under *On deck* (proposed)" to the plan gates. *By reason* is unchanged by TASK-225 (its AC-5), so a book that is
+  both next in a followed series and On deck still lists under *Next in a series* there (group 1 wins, 2.10b),
+  while *Recommended* lists it once with the On deck reason when that was the later touch. Keep it, or move such a
+  book under *On deck* in *By reason* (a change to `plan_suggestions`' pick, and to the by-reason suites)?
 
 ## Acceptance criteria
 

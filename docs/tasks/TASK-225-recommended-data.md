@@ -1,7 +1,7 @@
 ---
 id: TASK-225
 title: 5.38c Recommended, or by reason (1 of 2) — On deck's date added, the view setting and the ranked order
-status: In progress
+status: Review
 depends_on: [TASK-219, TASK-224]
 size: M
 model: opus
@@ -41,11 +41,11 @@ gets `added_at`, and a loaded On deck row has none; the view chosen is kept
 in `reading_settings` and the sheet opens on it after a reload. In the
 browser (0.11) at 390 and 1280px: the switch is a labelled group of two
 that works by keyboard, nothing resolves to `--danger`, axe passes.
-- [ ] AC-2: A book next in followed series S (last read 2026-10-01) that is also On deck with `added_at` 2026-11-01 appears once in the ranked list, with the On deck reason. Two sources with the same date keep the headings' order. An On deck row with no `added_at` sorts after every dated source.
-- [ ] AC-3: `placeInPlan` on On deck stamps `added_at` with the time of the write; a reorder within On deck leaves it; moving a book from 2027-Q1 to On deck stamps it anew; the move's Undo restores the old value. A quarter row stamps it too.
-- [ ] AC-4: `reading_settings.plan_view` defaults to `recommended`; `PATCH /api/settings` with `by_reason` saves it and a read answers it; any other value answers 400 and saves nothing.
-- [ ] AC-5: The by-reason rows are unchanged: `test/plan-suggestions.test.ts` and the other suites that call `planSuggestions` pass with their assertions unchanged, and *Coming out*, *Recently added*, *Fits the room left* and *A change of genre* never appear in the ranked list.
-- [ ] AC-6: `npm run test:db:reset` applies the migration and loads `etl/views.sql` cleanly; if the function's columns change, `etl/views.sql` drops it first and `etl/test_views.sql`'s column assertion names the new column.
+- [x] AC-2: A book next in followed series S (last read 2026-10-01) that is also On deck with `added_at` 2026-11-01 appears once in the ranked list, with the On deck reason. Two sources with the same date keep the headings' order. An On deck row with no `added_at` sorts after every dated source.
+- [x] AC-3: `placeInPlan` on On deck stamps `added_at` with the time of the write; a reorder within On deck leaves it; moving a book from 2027-Q1 to On deck stamps it anew; the move's Undo restores the old value. A quarter row stamps it too.
+- [x] AC-4: `reading_settings.plan_view` defaults to `recommended`; `PATCH /api/settings` with `by_reason` saves it and a read answers it; any other value answers 400 and saves nothing.
+- [x] AC-5: The by-reason rows are unchanged: `test/plan-suggestions.test.ts` and the other suites that call `planSuggestions` pass with their assertions unchanged, and *Coming out*, *Recently added*, *Fits the room left* and *A change of genre* never appear in the ranked list.
+- [x] AC-6: `npm run test:db:reset` applies the migration and loads `etl/views.sql` cleanly; if the function's columns change, `etl/views.sql` drops it first and `etl/test_views.sql`'s column assertion names the new column.
 
 ## Out of scope
 
@@ -72,7 +72,12 @@ that works by keyboard, nothing resolves to `--danger`, axe passes.
 
 ## Follow-ups
 
-_Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+- TASK-226 reads `GET /api/plan/suggestions`'s new `recommended` and `view`, and writes `PATCH /api/settings` `{ planView }`: the shape, for its plan → docs/tasks/TASK-226-recommended-sheet.md § Context
+- D-220 left "in *By reason*, an On deck book stays under *On deck* (proposed)" to the plan gates; *By reason* is unchanged here (AC-5), so such a book next in a followed series still lists under *Next in a series* there. An open question for TASK-226's plan → docs/tasks/TASK-226-recommended-sheet.md § Context
+- `.claude/rules/schema.md` doesn't yet say when `reading_plan.added_at` is stamped, kept and restored (a planning-doc edit, needs the owner's yes) → docs/OWNER-CHECKLIST.md § Approvals from follow-ups
+- Schema review: the bare `CASCADE` on `DROP FUNCTION plan_suggestions` would drop a view that ever called the function → not tracked: nothing depends on it (a function body records no pg_depend), and D-203 chose the pattern; a future dependant would be built by views.sql after the DROP anyway
+- Undo tokens carry `added_at` to the millisecond (`toISOString`), the column holds microseconds → not tracked: the ranked list compares Eastern days, so a restored row ranks exactly as before
+- Test audit: `etl/test_views.sql`'s rec_rank check (every group 1–5 book ranked once, 1…N) was never run against a wrong ranking, since the base run stops at the column assertion → not tracked: `test/plan-recommended.test.ts` asserts exact ranked orders across five fixtures and discriminates
 
 ## Plan
 
@@ -147,7 +152,10 @@ allowed.
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+- Verify R1 FAIL (lint: 3 unused names in `planSuggestionViews`) → fixed | Verify R2 FAIL(8: exact-object assertions on undo tokens and full settings rows now carrying `addedAt` / `planView`) → extended | Verify R3 PASS (176 files, 3,497 tests)
+- Spec R1 APPROVE (3 non-blocking notes: a route test on the real day; carry, Even out and the status route's token untested) → fixed in 9d0db121 | Schema R1 APPROVE | UI n/a (`ui: false`, no UI file)
+- Audit R1 PASS (every AC PROVEN; 42 vitest failures and the SQL check at base; writes.ts-only revert fails 11 of 16 stamping tests)
+- CI R1 (02fb2ee4) superseded by the 9d0db121 push | Verify R4 PASS (176 files, 3,500 tests) | CI R2 PASS (9d0db121: check, tests, e2e full 1-10/10) | Vercel preview PASS (02fb2ee4 built and migrated its branch; 9d0db121 skipped, tests only) | Lighthouse skipped (LIGHTHOUSE_MODE unset, D-158) | Close-out follow-ups check APPROVE | Drift R1 merge as-is (0 behind)
 
 ## Blocked
 
@@ -155,7 +163,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 4 (R1 lint, R2 8 extended assertions, R3 PASS, R4 on the reviewed head)
+- Review rounds: 1 (spec, schema, audit each round 1; spec's notes taken as a test commit)
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 1 (`src/app/api/plan/decked/route.ts`, `test/plan-acceptance.test.ts`)

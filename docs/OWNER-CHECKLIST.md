@@ -673,6 +673,14 @@ and notes where it went.
       fails the search.
       *after the switch:* a line in the decisions log; the code and 8.2's entry already say it, and no load
       depends on it.
+- [ ] Update `.claude/rules/schema.md` § *A to-read book sits at one of four levels* (from TASK-225, 5.38c,
+      PR #449; D-220): `reading_plan.added_at` is when a row entered its period, stamped `now()` by the plan
+      helpers as a book joins a period (`placeInPlan`, `movePlan` into a period it isn't in, 5.35's carry),
+      never by a reorder or *Even out*, and put back by every undo through its token's `addedAt`; a loaded row
+      has none. *Recommended* reads it (`plan_suggestions`' `rec_*`). The rule the owner approved at TASK-225's
+      plan gate is in `docs/03-data-model.md` § 4.1 and the task's Plan; the rules file is where the next
+      writer of a plan row will look.
+      *after the switch:* one sentence in the rules file; the code and the data model already say it.
 
 ---
 
