@@ -35,9 +35,12 @@ const AXE = [
 ];
 
 const LOOSE = "E2E Calibre Loose Book";
-const DAY = today();
-/** A moment `n` Eastern days ago at noon-ish Eastern (17:00Z is 12 or 1 p.m. there): its Eastern day is DAY − n. */
-const daysAgo = (n: number) => new Date(Date.parse(`${DAY}T17:00:00Z`) - n * 86_400_000).toISOString();
+/**
+ * A moment `n` Eastern days ago at noon-ish Eastern (17:00Z is 12 or 1 p.m. there): its Eastern day is today − n.
+ * Today is read when the run is seeded, not when the spec loads: a worker that loads at 23:58 Eastern and seeds after
+ * midnight would otherwise write a run a day older than the page counts it (main's CI, 2026-12-09: "9 days ago").
+ */
+const daysAgo = (n: number) => new Date(Date.parse(`${today()}T17:00:00Z`) - n * 86_400_000).toISOString();
 
 const report = (over: Partial<SyncReport> = {}): SyncReport => ({
   in: [], out: [], waiting: [], gone: [], skipped: [], skippedColumns: [], notes: [], ...over,

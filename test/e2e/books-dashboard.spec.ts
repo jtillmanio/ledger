@@ -14,6 +14,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { E2E_USER } from "../../scripts/lib/e2e.mjs";
 import Loading from "../../src/app/books/loading";
 import { today } from "../../src/lib/finish-date";
+import { kWords } from "../../src/lib/plan-rail";
 import { testSql, type TestSql } from "../db";
 import {
   FEEL, computedStyle, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, routeCovers, screenshot,
@@ -53,6 +54,19 @@ async function withSql<T>(work: (sql: TestSql) => Promise<T>): Promise<T> {
     await sql.end();
   }
 }
+
+/**
+ * The strip's figure as the page draws it: the words planned and, past this quarter's capacity, the amber badge with
+ * what is over (`QuarterStrip`). Capacity is what is read plus what the quarter's days left hold (5.21, D-203), so a
+ * fixed plan runs over late in a quarter (222k did on 2026-12-09); a test expects what plan_capacity says today.
+ */
+const figure = (planned: number, capacity: number) =>
+  `${kWords(planned)} planned${planned > capacity ? `${kWords(planned - capacity)} over` : ""}`;
+/** The strip's name ends as `QuarterStrip` writes it: the plan against capacity, and what is over past it. */
+const against = (planned: number, capacity: number) =>
+  `${kWords(planned)} of ${kWords(capacity)} words planned${planned > capacity ? `, ${kWords(planned - capacity)} over` : ""}`;
+const capacityNow = () => withSql(async (sql) => (await sql<{ capacity: number }[]>`
+  SELECT capacity FROM plan_capacity WHERE user_id = ${E2E_USER} AND period = ${PERIOD}`)[0].capacity);
 
 const clean = () => withSql(async (sql) => {
   await sql`DELETE FROM books WHERE id LIKE 'e2e-dash-%'`;
@@ -425,7 +439,7 @@ test.describe("reading", () => {
     await open(page);
     const k = (n: number) => `${Math.round(n / 1000)}k`;
     await expect(page.locator(".qhead")).toHaveText(`Q${Q} ${YEAR}${cap.read_books} of ${cap.books} read`);
-    await expect(page.locator(".qfig")).toHaveText(`${k(cap.planned_words)} planned`);
+    await expect(page.locator(".qfig")).toHaveText(figure(cap.planned_words, cap.capacity));
     await expect(page.locator(".qfigs > :last-child")).toHaveText(`${k(cap.capacity)} this quarter`);
     // The hero is reading, unplanned; One, Two (read) and Three: 92k + 30k + 100k.
     expect(cap.planned_words).toBe(222_000);
@@ -512,9 +526,10 @@ test.describe("reading", () => {
   // Out of the quarter into next year (no quarter yet): since task 5.34 (D-210) next year's quarters take no book
   // until two weeks before each starts.
   test("moving a block out of the quarter redraws the strip with the new total; Undo puts the book and the strip back (AC-4)", ONCE, async ({ page }) => {
+    // Moving an unread book out changes what is planned, not what is read, so capacity holds through the test.
+    const capacity = await capacityNow();
     await open(page);
-    const k = (n: number) => `${Math.round(n / 1000)}k`;
-    await expect(page.locator(".qfig")).toHaveText(`${k(222_000)} planned`);
+    await expect(page.locator(".qfig")).toHaveText(figure(222_000, capacity));
     await expect(page.locator(".qhead")).toContainText("1 of 3 read");
     const before = await ordersOf();
     expect(before).toEqual([["e2e-dash-1", 1], ["e2e-dash-2", 2], ["e2e-dash-3", 3]]);
@@ -530,16 +545,16 @@ test.describe("reading", () => {
     await expect(page.locator(".toast-label").first()).toHaveText(`Moved to ${YEAR + 1}`);
     await expect(sheet).toBeHidden();
     // The strip is drawn again without it: 130k of the quarter's 222k, two books, the block gone.
-    await expect(page.locator(".qfig")).toHaveText(`${k(130_000)} planned`);
+    await expect(page.locator(".qfig")).toHaveText(figure(130_000, capacity));
     await expect(page.locator(".qhead")).toContainText("1 of 2 read");
     await expect(one).toHaveCount(0);
     // The block that held focus is gone: focus lands on the strip, whose name carries the new summary.
     await expect(strip(page)).toBeFocused();
-    await expect(strip(page)).toHaveAccessibleName(/: 1 of 2 books read, 130k of \d+k words planned$/);
+    await expect(strip(page)).toHaveAccessibleName(new RegExp(`: 1 of 2 books read, ${against(130_000, capacity)}$`));
     expect(await ordersOf()).toEqual([["e2e-dash-2", 1], ["e2e-dash-3", 2]]);
 
     await page.locator(".toast").getByRole("button", { name: "Undo" }).click();
-    await expect(page.locator(".qfig")).toHaveText(`${k(222_000)} planned`);
+    await expect(page.locator(".qfig")).toHaveText(figure(222_000, capacity));
     await expect(one).toHaveCount(1);
     expect(await ordersOf()).toEqual(before);
   });
