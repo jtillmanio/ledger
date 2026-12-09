@@ -27,6 +27,7 @@ Every director, creator and cast member has a page listing the titles in your wa
 - Nothing creates a person page: every credited person has one. To keep one on hand, save 8.3's person filter as a view (TASK-190) or copy the page into a shelf: 8.6 says *Add these to a shelf…* reaches a person page *once 8.10 lands*, and 8.6 lands first, so this task adds it (TASK-201's bulk add).
 - Studios and networks get 8.3's filters and saved views, not pages (data model 2.5d).
 - Decisions: D-74; data model 2.5d, 2.20. Design: B31.
+- *From TASK-187 (8.3, PR #444):* the watch list's row names a film's director and a show's creator on its second line (*Directed by …*, *Created by …*; `src/components/TitleRow.tsx`, `watchList()`'s `person`) as plain text: this task makes the name the link to that person's page, and the read would then carry the person's id beside the name.
 
 ## Acceptance criteria
 

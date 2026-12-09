@@ -502,6 +502,17 @@ tick them.
       `npm run db:views`; each asks first (CLAUDE.md) (from TASK-221, 5.39, PR #433; and TASK-185, 8.2, PR #437).
       *after the switch:* the development database is disposable and nothing
       the final load carries depends on it → 1.26b.
+- [ ] **Redraw frame B16's runtimes in the design tool**: `design/MR-B2-Watch-screens-1.dc.html`
+      (protected) writes a film's length *1 h 49*, *2 h 0*, while roadmap 8.3 and the app write *2h 49m*
+      (other frames already draw *2h 46m*), so the frame reads the roadmap's form (from TASK-187, 8.3,
+      PR #444). *after the switch:* a design-tool change to a protected file; nothing the final load
+      carries depends on it → 8.3.
+- [ ] **Decide what to do with the `AGENTS.md` that `next dev` writes**: Next 16.5's
+      `experimental.agentUpgrade` writes an untracked `AGENTS.md` (upgrade reminders) at the root of
+      any checkout that runs `next dev`, so each new worktree shows it as an untracked file, and the
+      test auditor refuses to start on a tree that isn't clean. Either set `experimental.agentUpgrade: false`
+      in `next.config.ts`, or add `/AGENTS.md` to `.gitignore` (from TASK-187, 8.3, PR #444).
+      *after the switch:* tooling only; nothing the final load carries depends on it → 1.26b.
 
 ## Approvals from follow-ups
 

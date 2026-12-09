@@ -1,7 +1,7 @@
 ---
 id: TASK-187
 title: 8.3 Lists and season progress (2 of 5) — the watch list: rows with their facts, derived progress, inline status
-status: In progress
+status: Review
 depends_on: [TASK-186, TASK-185]
 size: M
 model: sonnet
@@ -31,7 +31,7 @@ The watchlist lists every film and show with its year, network or studio, length
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves, in the browser: a show row shows its season and episode totals from `show_progress`. TASK-186 proves the writes, TASK-188 the filters, TASK-189 and TASK-190 the views):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves, in the browser: a show row shows its season and episode totals from `show_progress`. TASK-186 proves the writes, TASK-188 the filters, TASK-189 and TASK-190 the views):
 test that marking every season watched flips the show's derived state
 to `watched` with nothing written to `title_status`; that marking one of three
 gives `watching` with `next_season = 2`; and that a film with no seasons still
@@ -47,10 +47,10 @@ in it with an *added* tag, though no filter matches it. A matching film
 removed from the view is absent there, still appears on the unfiltered list,
 and *Put back* restores it. A view with no filters shows exactly its
 additions.
-- [ ] AC-2: Given a show with 1 of 3 seasons watched and 28 episodes in all, its row reads *1 of 3 seasons*, *3 seasons · 28 episodes* and next *S2*; given a 169-minute film, its row reads *2h 49m*.
-- [ ] AC-3: Choosing *Watched* on a season from the list writes it without a reload, the row's progress moves on, and the toast's Undo puts both back.
-- [ ] AC-4: A film's director shows on its second line, and a show's creator on its.
-- [ ] AC-5: The watch list meets the UX floor (`docs/04-design.md` § 10. The UX floor): empty (TASK-185's first run), loading skeleton and error states drawn, the status control a real control with a name and ≥ 24px (44px on a phone row), contrast in light and dark, screenshots at each `ui.viewports` width.
+- [x] AC-2: Given a show with 1 of 3 seasons watched and 28 episodes in all, its row reads *1 of 3 seasons*, *3 seasons · 28 episodes* and next *S2*; given a 169-minute film, its row reads *2h 49m*.
+- [x] AC-3: Choosing *Watched* on a season from the list writes it without a reload, the row's progress moves on, and the toast's Undo puts both back.
+- [x] AC-4: A film's director shows on its second line, and a show's creator on its.
+- [x] AC-5: The watch list meets the UX floor (`docs/04-design.md` § 10. The UX floor): empty (TASK-185's first run), loading skeleton and error states drawn, the status control a real control with a name and ≥ 24px (44px on a phone row), contrast in light and dark, screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -74,12 +74,15 @@ additions.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- Frame B16 writes a film's runtime *1 h 49*, the roadmap and AC-2 *2h 49m* (other frames use *2h 46m*): the list follows the roadmap; the frame is redrawn in the design tool (approved at plan)
-- The row's title opens the film or show sheet once 8.4 builds it: today it is plain text (approved at plan)
-- The row's director or creator links to their person page once 8.10 builds it: today it is plain text (approved at plan)
-- `TitleRow` and `TitleStatus` are only the watch routes' components but aren't named in `MEDIUM_COMPONENTS` (`scripts/lib/ci-scope.mjs`), so a later PR touching only them runs every area of the browser suite
-- The watch list's own frame in `design/mockups.html` (and its `design/mockups-index.md` row), owed by 8.3 (mockups-index § Nov 2026, mediums review: "— (new) the watch list and saved views … B16–B19 · 8.3"), isn't drawn here: the list is still gaining its filters (TASK-188) and saved views (TASK-189, TASK-190), so the last of them draws it once, B16–B19 whole (spec-reviewer R1)
-- `watchTracksAny()` (`src/db/watch-queries.ts`) has no caller in the app now that the list's one read decides the first run; it stays, with its test, because TASK-196's dashboard on `/watch` needs exactly that check again once the list moves to `/watch/list` (spec-reviewer R1)
+- Frame B16 writes a film's runtime *1 h 49*, the roadmap and AC-2 *2h 49m* (other frames use *2h 46m*): the list follows the roadmap; the frame is redrawn in the design tool (approved at plan) → docs/OWNER-CHECKLIST.md § Actions from follow-ups
+- The row's title opens the film or show sheet once 8.4 builds it: today it is plain text (approved at plan) → docs/tasks/TASK-191-watch-title-sheets.md § Context
+- The row's director or creator links to their person page once 8.10 builds it: today it is plain text (approved at plan) → docs/tasks/TASK-206-watch-person-pages.md § Context
+- `TitleRow` and `TitleStatus` are only the watch routes' components but aren't named in `MEDIUM_COMPONENTS` (`scripts/lib/ci-scope.mjs`), so a later PR touching only them runs every area of the browser suite → docs/tasks/TASK-188-watch-list-filters.md § Context
+- The watch list's own frame in `design/mockups.html` (and its `design/mockups-index.md` row), owed by 8.3 (mockups-index § Nov 2026, mediums review: "— (new) the watch list and saved views … B16–B19 · 8.3"), isn't drawn here: the list is still gaining its filters (TASK-188) and saved views (TASK-189, TASK-190), so the last of them draws it once, B16–B19 whole (spec-reviewer R1) → docs/tasks/TASK-190-watch-saved-views-screen.md § Context
+- `watchTracksAny()` (`src/db/watch-queries.ts`) has no caller in the app now that the list's one read decides the first run; it stays, with its test, because TASK-196's dashboard on `/watch` needs exactly that check again once the list moves to `/watch/list` (spec-reviewer R1); the move's other files are named there too → docs/tasks/TASK-196-watch-dashboard-page.md § Context
+- The control's *Watched on* input is the day the next Watched mark sends (today by default), not the stored day, which shows as text (*Watched 1 Dec 2026*); ui-verifier read it as the saved day not showing. Showing and re-dating each watch's day is the history sheet's (D-214 (2)) → docs/tasks/TASK-191-watch-title-sheets.md § Context
+- `next dev` (Next 16.5's `experimental.agentUpgrade`) writes an untracked `AGENTS.md` in each new worktree, which stopped the test auditor's clean-tree check once; moved out of the tree by hand here → docs/OWNER-CHECKLIST.md § Actions from follow-ups
+- The UI walk's two adds (Interstellar, Severance) were taken back with their Undo, which soft-deletes the `titles` rows, so two soft-deleted titles remain in the development database → not tracked: the development database is disposable (`npm run db:refresh` replaces it), and no screen shows a soft-deleted title
 
 ## Plan
 
@@ -110,7 +113,9 @@ _Approved 2026-12-08 (owner: "use all recommendations for plan and approve plan"
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+- Verify R1 FAIL (2: `reading-log.test.tsx` counts the `.date-line` rules, a redundant one of mine removed; `e2e-shards.test.ts` 10-shard balance, the new spec's time added: plan revision 1) → R2 PASS | touched specs PASS (21, w390-light and w360-light)
+- CI R1 PASS (every area, e2e full 1–10/10, `tests`, `check`, Vercel) | Claude PR review: no issues
+- Spec R1 CHANGES (follow-ups only: the owed mockup frame unrecorded; `watchTracksAny` unsettled) → bullets added; re-checked in the close-out follow-ups check | Schema R1 APPROVE | Audit R1 NOT RUN (tree not clean: the task-file bullets, and `next dev`'s `AGENTS.md`) → R2 PASS | UI R1 PASS (all six widths, light and dark; no console errors)
 
 ## Blocked
 
@@ -118,7 +123,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 1 (spec-reviewer's follow-ups re-checked at close-out)
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 1 (`test/e2e/shard-times.json`)

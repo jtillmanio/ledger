@@ -26,6 +26,7 @@ From the watch list you can save the current filters as a named view, open it ag
 - The owner's examples (*Disney Animated*, *DCOM*, *Nolan*) are illustrations; any combination of TASK-188's filters can be saved.
 - *Add these to a shelf…* (B18) is 8.6's (TASK-202).
 - Decisions: D-177. Design: B16–B18; `docs/04-design.md` § 11. Interface.
+- *From TASK-187 (8.3, PR #444):* the watch list's own frame in `design/mockups.html`, and its `design/mockups-index.md` row, are owed by 8.3 (mockups-index § Nov 2026, mediums review: "— (new) the watch list and saved views … B16–B19 · 8.3") and not drawn yet: TASK-187 left it to the last 8.3 part, so B16–B19 (rows, filters, views, *added*, *Removed*) are drawn once, whole, from what TASK-187, TASK-188 and this task build (standing rule 6). The list's runtime reads *2h 49m* (the roadmap's wording), not B16's *1 h 49*.
 
 ## Acceptance criteria
 
