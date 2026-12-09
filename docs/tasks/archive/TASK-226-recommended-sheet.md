@@ -1,7 +1,7 @@
 ---
 id: TASK-226
 title: 5.38c Recommended, or by reason (2 of 2) — the switch, the ranked list and the frames
-status: Review
+status: Done
 depends_on: [TASK-225, TASK-223]
 size: M
 model: sonnet
