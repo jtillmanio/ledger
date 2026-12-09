@@ -1,7 +1,7 @@
 ---
 id: TASK-225
 title: 5.38c Recommended, or by reason (1 of 2) — On deck's date added, the view setting and the ranked order
-status: Review
+status: Done
 depends_on: [TASK-219, TASK-224]
 size: M
 model: opus
