@@ -205,6 +205,15 @@ describe("a refresh that fails changes nothing", () => {
     expect(await check(SHOW)).toEqual(before);
   });
 
+  it("an answer with no results object is a failure, not an empty snapshot", async () => {
+    await stored(SHOW, "Netflix", "flatrate", 40);
+    const before = await check(SHOW);
+    answers[`tv/${MAX_APPLE.id}/watch/providers`] = { id: MAX_APPLE.id };
+    expect((await refresh({ titleId: SHOW })).status).toBe(502);
+    expect(await rows(SHOW)).toEqual([{ provider: "Netflix", kind: "flatrate", today: false }]);
+    expect(await check(SHOW)).toEqual(before);
+  });
+
   it("a 429 answers rate_limited with Retry-After and writes nothing", async () => {
     answer = () => new Response("{}", { status: 429, headers: { "Retry-After": "7" } });
     const a = await refresh({ titleId: SHOW });
@@ -290,6 +299,22 @@ describe("a bulk refresh reports how many it did and stops cleanly at the rate",
       ],
     });
     expect(providerPaths()).toEqual([`/3/tv/${many[0].slice(3)}/watch/providers`, `/3/tv/${MAX_APPLE.id}/watch/providers`]);
+  });
+
+  it("a title whose save fails is reported failed, and the titles saved stay reported", async () => {
+    // The title is hard-deleted while TMDB answers, so its save breaks the foreign key.
+    const inner = answer;
+    answer = async (call) => {
+      if (call.url.pathname.includes(`/${many[1].slice(3)}/`)) await sql`DELETE FROM titles WHERE id = ${many[1]}`;
+      return inner(call);
+    };
+    const a = await refresh({ titleIds: many.slice(0, 3) });
+    expect(a.status).toBe(200);
+    expect(a.body).toEqual({
+      ok: true, total: 3, refreshed: [many[0], many[2]], remaining: [],
+      failed: [{ titleId: many[1], reason: "failed" }],
+    });
+    expect(await check(many[2])).toMatchObject({ today: true });
   });
 });
 

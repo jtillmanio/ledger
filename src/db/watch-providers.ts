@@ -91,8 +91,14 @@ export async function refreshProviders(titleIds: string[], region = PROVIDER_REG
     for (const [j, a] of answers.entries()) {
       const t = batch[j];
       if (a.status === "ok") {
-        await saveProviders(t.id, region, a.providers);
-        refreshed.push(t.id);
+        // A save that fails (the title hard-deleted meanwhile) is that title's failure, not the whole run's:
+        // the titles already saved stay reported.
+        try {
+          await saveProviders(t.id, region, a.providers);
+          refreshed.push(t.id);
+        } catch {
+          failed.push({ titleId: t.id, reason: "failed" });
+        }
       } else if (a.status === "rate_limited") {
         remaining.push(t.id);
         retryIn = Math.max(retryIn ?? 0, a.retryIn);
