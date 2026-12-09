@@ -1,7 +1,7 @@
 ---
 id: TASK-219
 title: 5.38 Suggestions from authors you've read lately (1 of 2) — the window setting and the group
-status: Review
+status: Done
 depends_on: []
 size: M
 model: opus
