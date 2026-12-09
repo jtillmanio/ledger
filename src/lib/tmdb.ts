@@ -9,7 +9,8 @@
  * come from one call. Each answer is parsed into the rows `src/db/watch-catalog.ts` writes:
  * `titles`, `seasons`, and the credits (cast capped at the top ten billed; a film's directors from
  * its crew; a show's creators from `created_by`). Nothing is cached in the database (D-213 (4)):
- * a title is read once, on the add or a refresh, and then lives in `titles`. TMDB allows about 50
+ * a title is read once, on the add or a refresh, and then lives in `titles`. Where to watch is
+ * `/{movie|tv}/{id}/watch/providers` (8.9), written by `src/db/watch-providers.ts`. TMDB allows about 50
  * requests a second; its 429 answers `rate_limited` with its `Retry-After`.
  *
  * `/configuration` is read once per server instance for the image base URL, kept in memory, and
@@ -219,6 +220,49 @@ export async function readTitle(kind: TitleKind, tmdbId: number): Promise<TitleA
   if (a.status !== "ok") return a;
   const title = toTitle(kind, a.body);
   return title ? { status: "ok", title } : { status: "error", reason: "failed" };
+}
+
+/** The kinds of availability `title_providers` keeps, in the order TMDB's answer lists them (8.9, D-74). */
+export const PROVIDER_KINDS = ["flatrate", "free", "ads", "rent", "buy"] as const;
+export type ProviderKind = (typeof PROVIDER_KINDS)[number];
+/** One `title_providers` row as TMDB gives it: the provider by name, and how it offers the title. */
+export type ProviderRow = { provider: string; kind: ProviderKind };
+export type ProvidersAnswer = { status: "ok"; providers: ProviderRow[] } | Failure;
+/** The one region where to watch is kept for (8.9): the US. */
+export const PROVIDER_REGION = "US";
+
+/**
+ * Where a `/{movie|tv}/{id}/watch/providers` answer says the title is offered in one region (task 8.9,
+ * TASK-204): its five kinds' providers, each provider and kind once, in the kinds' order and TMDB's order
+ * within each. An answer without the region lists nothing: the title is offered nowhere there.
+ */
+export function toProviders(body: unknown, region: string): ProviderRow[] {
+  const results = (body as { results?: unknown } | null)?.results;
+  const r = results && typeof results === "object" ? (results as Record<string, unknown>)[region] : null;
+  if (!r || typeof r !== "object") return [];
+  const seen = new Set<string>();
+  return PROVIDER_KINDS.flatMap((kind) => list<{ provider_name?: unknown }>((r as Record<string, unknown>)[kind])
+    .flatMap((p) => {
+      const provider = str(p.provider_name);
+      const key = `${kind}\u0000${provider}`;
+      if (!provider || seen.has(key)) return [];
+      seen.add(key);
+      return [{ provider, kind }];
+    }));
+}
+
+/**
+ * Where a film or a show is offered in a region, from TMDB's `/watch/providers` (JustWatch's data;
+ * task 8.9, TASK-204). Asked only on a refresh the owner starts, never on a render.
+ */
+export async function readProviders(kind: TitleKind, tmdbId: number, region = PROVIDER_REGION): Promise<ProvidersAnswer> {
+  if (!whole(tmdbId)) return { status: "error", reason: "not_found" };
+  const a = await get(`${kind}/${tmdbId}/watch/providers`, {});
+  if (a.status !== "ok") return a;
+  // An answer with no results object is a broken one, not "offered nowhere": it must not empty a snapshot.
+  const results = (a.body as { results?: unknown } | null)?.results;
+  if (!results || typeof results !== "object" || Array.isArray(results)) return { status: "error", reason: "failed" };
+  return { status: "ok", providers: toProviders(a.body, region) };
 }
 
 /** Shows whose season count one search asks for: TMDB allows about 50 requests a second, and a search lists at most 20 hits. */

@@ -1,14 +1,14 @@
 ---
 id: TASK-204
 title: 8.9 Refresh shows (2 of 3) — where to watch: the providers snapshot and its refresh
-status: Ready
+status: In progress
 depends_on: [TASK-183]
 size: M
 model: opus
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 9fb2aec9
 ---
 
 # TASK-204 — 8.9 Refresh shows (2 of 3) — where to watch: the providers snapshot and its refresh
@@ -63,7 +63,57 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved by the owner 2026-12-09 ("approve plan with recommendations"): the table as data model § 4.2,
+and the recommended record of a check, a second table rather than a `titles` column.
+
+**Steps**
+1. Schema: `title_providers(title_id → titles ON DELETE CASCADE, region DEFAULT 'US', provider, kind
+   CHECK IN ('flatrate', 'free', 'ads', 'rent', 'buy'), fetched_at NOT NULL, PK (title_id, region,
+   provider, kind))` as § 4.2, and `title_provider_checks(title_id → titles ON DELETE CASCADE, region
+   DEFAULT 'US', fetched_at NOT NULL, PK (title_id, region))`: when a title's snapshot was last taken,
+   written on every refresh, so an empty answer is recorded (AC-3). No `user_id` (D-91). Chosen over
+   a `titles.providers_fetched_at` column: `titles` stays TMDB's detail read (its own `fetched_at`),
+   the record carries the region as the rows do, and TASK-205 reads one date per snapshot.
+   Migration `0048_title_providers` (`npm run db:generate`); it only adds tables, so no down file.
+2. `src/db/export-tables.ts`: both in `CATALOG_TABLES`. The table lists pinned in
+   `test/watch-schema.test.ts` and `test/comics-load.test.ts` (every table is placed) gain both.
+3. `src/lib/tmdb.ts`: `toProviders(body, region)` parses `results[region]` into `{ provider, kind }`
+   rows (the five kinds only, each pair once, provider by name), and `readProviders(kind, tmdbId)`
+   reads `/{movie|tv}/{id}/watch/providers`, answering TMDB's failures as `readTitle` does.
+4. `src/db/watch-providers.ts` (new; the watch writes live in their own modules, not `writes.ts`):
+   `saveProviders(titleId, region, rows)` deletes the title's rows for the region, inserts the new
+   ones and upserts its check, all stamped with one `now()`, in one transaction.
+   `refreshProviders(titleIds)` reads the live titles (`deleted_at IS NULL`), asks TMDB ten at a
+   time (TMDB allows about 50 a second), saves each answer, and stops at the first 429: it answers
+   `{ refreshed, failed, remaining, retryIn? }`. A failed or rate-limited title keeps its old rows.
+5. `src/app/api/watch/providers/route.ts` (new), POST inside the gate, never a render:
+   `{ titleId }` → `{ ok, titleId, fetchedAt, providers }`, or 404 (no such live title) and TMDB's
+   failures through `failureStatus` (429 with `Retry-After`, 404, 502, 503), writing nothing;
+   `{ titleIds }` (1–50) → `{ ok, total, refreshed, failed, remaining, retryIn? }`.
+6. Docs: `docs/03-data-model.md` § 4.1's 8.9 row and § 4.2's note say what was built.
+
+**Files**: `src/db/schema.ts`; `drizzle/0048_title_providers.sql` + `drizzle/meta/*` (generated);
+`src/db/export-tables.ts`; `src/lib/tmdb.ts`; `src/db/watch-providers.ts` (new, not in the list:
+replaces `writes.ts`); `src/app/api/watch/providers/route.ts` (new); `test/where-to-watch.test.ts`,
+`test/fixtures/tmdb-providers-max-appletv.json`, `test/fixtures/tmdb-providers-none.json` (new);
+`test/watch-schema.test.ts`, `test/comics-load.test.ts` (pinned table lists; not in the list);
+`docs/03-data-model.md` (not in the list).
+
+**Test strategy** (`test/where-to-watch.test.ts`, TMDB a stubbed fetch, TEST database)
+- AC-1 (provider line): "a provider refresh replaces that title's rows and stamps fetched_at".
+- AC-2: "a Netflix row from 40 days ago becomes exactly Max (flatrate) and Apple TV (rent), today".
+- AC-3: "an answer with no US providers leaves no rows and a check stamped today".
+- AC-4: "title_providers has no user_id and is exported" (information_schema + `CATALOG_TABLES`);
+  `test/export-tables.test.ts` already fails on a table left out.
+- Also: a TMDB failure leaves the old rows and check as they were; a bulk refresh stops at the first
+  429 and reports how many it did and which remain; a soft-deleted title is not refreshed; the parse
+  keeps only the five kinds and each pair once.
+
+**Risks**: a bulk refresh of 50 within one function's time (10 in parallel, 10 s timeout each); TMDB's
+providers answer has no `US` key when a title streams nowhere (AC-3's fixture).
+
+**Size**: 12 files counting generated meta, tests and fixtures; schema and API, no UI; already a third
+of a split, so kept whole.
 
 ## Review log
 

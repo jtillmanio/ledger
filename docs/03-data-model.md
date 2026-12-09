@@ -763,7 +763,7 @@ the same PR (hard rule 7).
 | 7.8 | A placement's drafted note, with provenance | Asked at 7.8's plan gate |
 | 8.1 | `titles`, `seasons`, `franchises`, `franchise_titles`, `title_status`, `season_status`, `watch_events`, `people`, `title_credits`, `shelf_titles`; the `show_progress` and `franchise_progress` views. None has a `user_id` (D-91): `title_status` keys on `title_id` and carries `kind`, held to the title's by a `(title_id, kind)` foreign key so one CHECK enforces a film's `to_watch \| watching \| watched \| dropped \| parked` and a show's NULL `\| dropped \| parked`. Parked is a status value with `parked_on` (books' shape, D-105); `titles.added_at` (`NOT NULL DEFAULT now()`) orders Up next (D-179); `season_status.started_on` lets 8.7 derive *Paused*; `watched_on` and `started_on` are Eastern days (D-67), NULL when unknown. Season 0 (Specials) is not counted. No `tmdb_cache` (TASK-183's own, if it wants one). All exported with the catalog tables. No down file: the migration only adds tables | Built (migration 0043, TASK-182); approved by the owner 2026-12-07; §4.2, 2.20, D-74, D-91, D-105, D-179 |
 | 8.3 | Saved views, with their hand-added and removed titles | Where those live is asked at 8.3's plan gate |
-| 8.9 | `title_providers` | Where to watch, a dated snapshot (D-74) |
+| 8.9 | `title_providers`, `title_provider_checks` | Where to watch, a dated snapshot (D-74): `title_providers` as §4.2 drafts it (US only, PK `(title_id, region, provider, kind)`), and `title_provider_checks(title_id, region, fetched_at)`, when each title's snapshot was last taken, so an answer listing nothing is recorded as checked. Both stamped with one `now()` by every refresh, neither has a `user_id` (D-91), both exported with the catalog. No down file: the migration only adds tables | Built (migration 0048, TASK-204); approved by the owner 2026-12-09 |
 | 6.18 | Drops `user_id` from the 12 tables that have it; each key becomes its entity id | D-91; ships `drizzle/down/<tag>.sql` |
 | 9.1, 9.4 | `artists`, `albums`, `tracks`, `artist_follows`, `album_status`, `listen_events`, the song ranking | 2.21, D-75 |
 
@@ -789,7 +789,8 @@ and gains `started_on`. `titles.added_at` is added; image columns are TMDB paths
 the base URL coming from `/configuration`; `franchises.hue` (1–8) is added; a
 cast credit's `ordinal` is 1–10. `show_progress` counts seasons 1 and up and has a
 seventh state, `parked`; `titles_by_year` is not built (no task asks for it yet).
-`title_providers` stays 8.9's.
+`title_providers` stays 8.9's: built 2026-12-09 (migration 0048, TASK-204) as drafted below, beside
+`title_provider_checks(title_id, region, fetched_at)`, the record that a title was checked.
 
 ```sql
 -- Films and shows. One row per title; seasons live below.
