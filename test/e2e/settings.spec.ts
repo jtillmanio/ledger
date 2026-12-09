@@ -1044,9 +1044,35 @@ async function storedYears() {
 
 const yearsRow = (page: Page) => page.locator(".frow", { has: group(page, YEARS) });
 
+/** The quarter you're in, the one quarter open on every day (task 5.34, D-210): the sheet's quarter here. */
+const THIS_QUARTER = `${easternYear()}-Q${Math.floor((Number(today().slice(5, 7)) - 1) / 3) + 1}`;
+
+/**
+ * Opens the planning sheet on the quarter you're in and says whether *From authors you've read* holds the fixture's
+ * book: the group as the browser draws it, which only draws that book once Settings' years reach back to its read.
+ */
+async function sheetHoldsFixtureBook(page: Page) {
+  await page.goto(`/books/plan?year=${easternYear()}`);
+  const opener = page.locator(`button[data-plan-target="${THIS_QUARTER}"]`).first();
+  await hydrated(opener);
+  await opener.click();
+  const sheet = page.locator('.sheet[role="dialog"], aside.plan-side');
+  // Loaded: with nothing else to suggest (at 3 years here) the sheet draws its empty state, not rows.
+  await expect(sheet).toBeVisible();
+  await expect(sheet.locator(".ps-loading")).toHaveCount(0);
+  await expect(sheet.locator("li.ps-row, .ps-empty").first()).toBeVisible();
+  const held = await sheet.locator(`section.ps-group[data-reason="from_read_author"] li.ps-row[data-book="${YEAR_AUTHOR.book}"]`).count();
+  if (held > 0) {
+    await expect(sheet.getByRole("heading", { level: 3, name: "From authors you’ve read" })).toBeVisible();
+    await expect(sheet.locator(`li.ps-row[data-book="${YEAR_AUTHOR.book}"] .ps-why`))
+      .toHaveText(`You've read 1 by E2E Four Years Author · last in ${Number(today().slice(0, 4)) - 4}`);
+  }
+  return held > 0;
+}
+
 /** The sheet's suggestions for the quarter you're in: the books *From authors you've read* lists. */
 async function readAuthorIds(page: Page) {
-  const quarter = `${easternYear()}-Q${Math.floor((Number(today().slice(5, 7)) - 1) / 3) + 1}`;
+  const quarter = THIS_QUARTER;
   const res = await page.request.get(`/api/plan/suggestions?target=${quarter}`);
   const all = (await res.json()).suggestions as { id: string; reason: string }[];
   return all.filter((s) => s.reason === "from_read_author").map((s) => s.id);
@@ -1084,6 +1110,9 @@ test.describe("Suggest authors read in the past (TASK-223)", () => {
     await expect(output(page, YEARS)).toHaveText("3");
     // Read four years ago, past the 3-year window: not listed.
     expect(await readAuthorIds(page)).not.toContain(YEAR_AUTHOR.book);
+    expect(await sheetHoldsFixtureBook(page), "at 3 years the sheet's group lacks the author read four years ago").toBe(false);
+    await open(page);
+    await hydrated(press(page, "Decrease", YEARS));
 
     const saves: string[] = [];
     page.on("request", (r) => { if (r.method() === "PATCH" && r.url().endsWith("/api/settings")) saves.push(r.postData() ?? ""); });
@@ -1099,8 +1128,9 @@ test.describe("Suggest authors read in the past (TASK-223)", () => {
     await page.reload();
     await hydrated(press(page, "Decrease", YEARS));
     await expect(output(page, YEARS)).toHaveText("5");
-    // At 5 the same book is in the group.
+    // At 5 the same book is in the group, in the data and in the sheet the browser draws, with its reason line.
     expect(await readAuthorIds(page)).toContain(YEAR_AUTHOR.book);
+    expect(await sheetHoldsFixtureBook(page), "at 5 years the sheet's group holds the author read four years ago").toBe(true);
   });
 
   test("a value outside 1–20 shows the field's reason and saves nothing out of range (AC-3)", ONCE, async ({ page }) => {
