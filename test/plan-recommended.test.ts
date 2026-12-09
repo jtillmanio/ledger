@@ -14,6 +14,11 @@ const USER = "test-user";
 const TARGET = "2027-Q1";
 const TODAY = "2026-12-09";
 
+// The route reads the Eastern day itself: fixed here, so the fixture's reads stay inside the window on any day (#447).
+vi.mock("@/lib/finish-date", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/lib/finish-date")>()),
+  today: () => TODAY,
+}));
 vi.mock("@/lib/auth", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/lib/auth")>()),
   apiUserId: async () => USER,

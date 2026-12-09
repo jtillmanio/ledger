@@ -5,14 +5,19 @@
 // default and load.ps1's \copy names its columns. *Recommended* reads it (test/plan-recommended.test.ts).
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";
-import { today } from "../src/lib/finish-date";
 import { quarterOf } from "../src/lib/plan-open";
 import { testSql, truncateAll } from "./db";
 
 const USER = "test-user";
+/** The Eastern day the writes run on, fixed so which quarters are open (task 5.34) never depends on the clock. */
+const DAY = "2026-12-09";
 /** An earlier stamp, as a row placed on 2026-10-01 has. */
 const EARLIER = "2026-10-01T16:00:00.000Z";
 
+vi.mock("@/lib/finish-date", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/lib/finish-date")>()),
+  today: () => DAY,
+}));
 vi.mock("@/lib/auth", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/lib/auth")>()),
   apiUserId: async () => USER,
@@ -23,6 +28,7 @@ const sql = testSql();
 let w: typeof import("../src/db/writes");
 let planRoute: typeof import("../src/app/api/plan/route");
 let deckedRoute: typeof import("../src/app/api/plan/decked/route");
+let progressRoute: typeof import("../src/app/api/progress/book/route");
 let appSql: { end: () => Promise<void> };
 
 beforeAll(async () => {
@@ -31,6 +37,7 @@ beforeAll(async () => {
   w = await import("../src/db/writes");
   planRoute = await import("../src/app/api/plan/route");
   deckedRoute = await import("../src/app/api/plan/decked/route");
+  progressRoute = await import("../src/app/api/progress/book/route");
   appSql = (await import("../src/db")).sql;
 });
 
@@ -86,7 +93,7 @@ describe("the plan helpers stamp a book joining a period (AC-3)", () => {
   });
 
   it("a quarter row is stamped too", async () => {
-    const quarter = quarterOf(today());
+    const quarter = quarterOf(DAY);
     const before = await dbNow();
     expect(await w.placeInPlan(USER, "a", quarter)).toBe(true);
     expect(new Date((await stamp("a", quarter))!).getTime()).toBeGreaterThanOrEqual(before);
@@ -194,9 +201,50 @@ describe("the other undos put back the stamp they took (AC-3)", () => {
     expect(await stamp("a", "on_deck")).toBe(EARLIER);
   });
 
+  it("through the status route: a park answers each row's stamp, and its undo puts them back", async () => {
+    await row("a", "on_deck", 1, EARLIER);
+    const call = (method: "POST" | "DELETE", body: unknown) =>
+      progressRoute[method](new Request("http://test/api/progress/book", { method, body: JSON.stringify(body) }));
+    const res = await call("POST", { bookId: "a", status: "parked" });
+    expect(res.status).toBe(200);
+    const { change } = await res.json();
+    expect(change.unplanned).toEqual([{ period: "on_deck", ordinal: 1, addedAt: EARLIER }]);
+    expect((await call("DELETE", { change: { ...change, unplanned: [{ period: "on_deck", ordinal: 1, addedAt: "soon" }] } })).status)
+      .toBe(400);
+    expect((await call("DELETE", { change })).status).toBe(200);
+    expect(await stamp("a", "on_deck")).toBe(EARLIER);
+  });
+
   it("isDecked keeps a stamp and refuses one that isn't a time", () => {
     expect(w.isDecked({ bookId: "a", ordinal: 1, prior: null, addedAt: EARLIER })).toBe(true);
     expect(w.isDecked({ bookId: "a", ordinal: 1, prior: null })).toBe(true);
     for (const addedAt of ["soon", 5, ""]) expect(w.isDecked({ bookId: "a", ordinal: 1, prior: null, addedAt })).toBe(false);
+  });
+});
+
+describe("the carry and Even out (AC-3)", () => {
+  it("5.35's carry stamps a book joining the quarter you're in; its undo puts back the ended quarter's stamp", async () => {
+    await sql`UPDATE book_status SET status = 'reading' WHERE book_id = 'a'`;
+    await row("a", "2026-Q3", 1, EARLIER);
+    const before = await dbNow();
+    const carry = (await w.carryEndedQuarter(USER, DAY))!;
+    expect(carry).toMatchObject({ quarter: "2026-Q3", into: "2026-Q4" });
+    expect(carry.moves[0].prior).toEqual([{ period: "2026-Q3", ordinal: 1, addedAt: EARLIER }]);
+    expect(new Date((await stamp("a", "2026-Q4"))!).getTime()).toBeGreaterThanOrEqual(before);
+    expect(await w.undoPlanMoves(USER, carry.moves)).toBe(true);
+    expect([await stamp("a", "2026-Q3"), await stamp("a", "2026-Q4")]).toEqual([EARLIER, undefined]);
+  });
+
+  it("Even out moves books between quarters and each keeps its stamp; so does its undo", async () => {
+    await sql`UPDATE books SET word_count = 300000, word_count_source = 'stated' WHERE id IN ('a', 'b')`;
+    await row("a", "2026-Q1", 1, EARLIER);
+    await row("b", "2026-Q1", 2, null);
+    const layout = (await w.evenOutQuarters(USER, 2026))!;
+    const now = await sql`SELECT book_id, period, added_at FROM reading_plan WHERE user_id = ${USER} ORDER BY book_id`;
+    // Two books of 300k over four quarters: a's midpoint lands in Q2, b's in Q4, so both moved.
+    expect(now.map((r) => [r.book_id, r.period])).toEqual([["a", "2026-Q2"], ["b", "2026-Q4"]]);
+    expect([await stamp("a", "2026-Q2"), await stamp("b", "2026-Q4")]).toEqual([EARLIER, null]);
+    expect(await w.undoEvenOut(USER, layout)).toBe(true);
+    expect([await stamp("a", "2026-Q1"), await stamp("b", "2026-Q1")]).toEqual([EARLIER, null]);
   });
 });
