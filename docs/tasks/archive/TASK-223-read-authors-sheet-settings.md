@@ -1,7 +1,7 @@
 ---
 id: TASK-223
 title: 5.38 Suggestions from authors you've read lately (2 of 2) — the group in the sheet, Settings' field and the frames
-status: Review
+status: Done
 depends_on: [TASK-219]
 size: M
 model: sonnet
