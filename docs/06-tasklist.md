@@ -359,6 +359,7 @@ with the task that first reads it.
 |  | 0.16 | An area run takes the shards its plan needs | S | _From TASK-136 (PR #329; D-174); Phase 0's, listed here beside 0.15; not a cutover gate; Check proposed_ | 0.15 |
 | ✅ | 0.17 → TASK-180 | The floor runs once per phone layout | S | _Owner, 2026-12-04 (amends D-161, D-167); Phase 0's, listed here beside 0.16; not a cutover gate; Check proposed_ | 0.15 |
 | ✅ | 0.17b → TASK-181 | The heaviest floor tests stop repeating their flows | M | _From 0.17 (owner, 2026-12-04); Phase 0's, listed here beside 0.17; not a cutover gate; Check proposed_ | 0.17 |
+|  | 0.18 | `next dev` leaves nothing untracked in the tree | S | _From 5.38 (TASK-223, PR #446); Phase 0's, listed here beside 0.17b; not a cutover gate; Check proposed_ | — |
 | ✅ | 1.31 → TASK-115 | Settle the Owner checklist before the books cutover | S | _Owner, 2026-11-14 (from TASK-084, PR #255); Check proposed_ | — |
 | ✅ | 1.26 → TASK-061 | Cut the books over from the Sheets | M | _The books cutover since 2026-11-08 (D-128)_ | 1.25, 1.14c, 1.17b, 1.29, 1.31, and every open entry 1.25 names for `Books.xlsx`, with 4.4 and 5.17 (D-132, D-133) and what D-139 and D-172 pulled ahead |
 |  | 1.26b | After the books cutover: the owner items that waited | S | _Owner, 2026-11-30, at 1.31's walk (from TASK-115); after the switch; Check proposed_ | 1.26 |
@@ -554,7 +555,7 @@ with the task that first reads it.
 |  | 5.35b | A planned reread left in a quarter that ended is reviewed too | S | _From TASK-214 (PR #420); not a cutover gate; Check proposed_ | 5.35 |
 | ✅ | 5.36 → TASK-215, TASK-216 | Finishing a book puts the next one On deck | M | _Owner intake, 2026-12-07 (D-218); not a cutover gate; Check proposed_ | 2.2h, 2.2d, 5.33 |
 | ✅ | 5.37 → TASK-217, TASK-218 | The series you were partway through: one review, to On deck | M | _Owner intake, 2026-12-07 (D-218); not a cutover gate; Check proposed_ | 5.36, 5.33, 1.15 |
-|  | 5.38 → TASK-219, TASK-223 | Suggestions from authors you've read lately | S | _Owner intake, 2026-12-07 (D-218); rewritten 2026-12-08 (D-220); not a cutover gate; Check proposed_ | 2.10b, 2.10c |
+| ✅ | 5.38 → TASK-219, TASK-223 | Suggestions from authors you've read lately | S | _Owner intake, 2026-12-07 (D-218); rewritten 2026-12-08 (D-220); not a cutover gate; Check proposed_ | 2.10b, 2.10c |
 | ✅ | 5.38b → TASK-224 | The series you've started follow themselves, once | S | _Owner, 2026-12-08, at TASK-219's plan gate (D-220); not a cutover gate; Check proposed_ | 2.2h, 1.15 |
 |  | 5.38c → TASK-225, TASK-226 | Recommended, or by reason: the planning sheet's two views | M | _Owner, 2026-12-08, at TASK-219's plan gate (D-220); not a cutover gate; Check proposed_ | 5.38, 5.38b, 5.33, 5.34 |
 | ✅ | 5.39 → TASK-220, TASK-221 | A reread can go On deck | S | _Owner intake, 2026-12-07 (D-218); not a cutover gate; Check proposed_ | 5.26, 5.33 |

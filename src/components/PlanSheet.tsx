@@ -472,7 +472,7 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
       {!matching && Array.isArray(rows) && rows.length === 0 && (
         <div className="ps-empty">
           <p className="ps-empty-line">Nothing to suggest for {periodName(target)}.</p>
-          <p className="ps-empty-sub">Suggestions come from what you follow as Reading, On deck, releases and your to-read list.</p>
+          <p className="ps-empty-sub">Suggestions come from what you follow as Reading, authors you’ve read, On deck, releases and your to-read list.</p>
           <Link href="/books/list" prefetch={false} className="btn sm">Open the Library</Link>
         </div>
       )}
