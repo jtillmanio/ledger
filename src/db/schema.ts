@@ -965,6 +965,29 @@ export const titleProviderChecks = pgTable("title_provider_checks", {
   fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull(),
 }, (t) => ({ pk: primaryKey({ columns: [t.titleId, t.region] }) }));
 
+// A saved view of the watch list (8.3, TASK-189): a name and the list's filters,
+// src/lib/watch-filters.ts's WatchFilter as parseWatchFilter leaves it, never the
+// titles they match, so a title added later that matches joins on its own. id is
+// the name's slug, never regenerated (shelves' rule). A name in use among views is
+// refused by the write, not by an index (5.1's rule). No user_id (D-91).
+export const watchViews = pgTable("watch_views", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  filters: jsonb("filters").notNull().default({}),
+});
+
+// The titles a view holds by hand: `added` though no filter matches, or `removed`
+// though one does; one row per title, so never both. Members are derived on read
+// (filter ∪ added − removed, hard rule 2), never stored: src/db/watch-queries.ts.
+export const watchViewTitles = pgTable("watch_view_titles", {
+  viewId: text("view_id").notNull().references(() => watchViews.id, { onDelete: "cascade" }),
+  titleId: text("title_id").notNull().references(() => titles.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),             // added | removed
+}, (t) => ({
+  pk: primaryKey({ columns: [t.viewId, t.titleId] }),
+  kind: check("watch_view_titles_kind_check", sql`${t.kind} IN ('added', 'removed')`),
+}));
+
 /* ------------------------------------------------------------------ *
  * Live API cache
  * ------------------------------------------------------------------ */
