@@ -6,7 +6,9 @@
 // list, writes it in place, moves the row's progress on, and the toast's Undo puts both back (AC-3); a watched
 // film's Watched does nothing, and *Watched again* logs the rewatch. The list meets the UX floor at every width,
 // light and dark, with its loading and error states (AC-5). The read and the wording are test/watch-list.test.ts's;
-// the writes TASK-186's. Each test sets its own widths and themes, so each runs once, at w390-light.
+// the writes TASK-186's. The filters (task 8.3, part 3 of 5, TASK-188) are the tests from "Film and a studio" down:
+// the chips, the person field, the URL and the reload (AC-3, AC-4), the empty state and the floor (AC-5); their
+// reads are test/watch-filters.test.ts's. Each test sets its own widths and themes, so each runs once, at w390-light.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test, type Page } from "@playwright/test";
@@ -30,7 +32,7 @@ const SHOW = "tv-870001";
 const FILM = "movie-870002";
 const WATCHED = "movie-870003";
 const TITLES = [SHOW, FILM, WATCHED];
-const PEOPLE = ["person-870101", "person-870102", "person-870103"];
+const PEOPLE = ["person-870101", "person-870102", "person-870103", "person-870104"];
 
 async function db<T>(fn: (sql: TestSql) => Promise<T>): Promise<T> {
   const sql = testSql();
@@ -68,10 +70,15 @@ async function seed() {
     await sql`INSERT INTO watch_events (title_id, watched_on) VALUES (${WATCHED}, '2026-02-01')`;
     await sql`INSERT INTO people (id, tmdb_id, name) VALUES
       ('person-870101', 870101, 'Jesse Armstrong'), ('person-870102', 870102, 'Christopher Nolan'),
-      ('person-870103', 870103, 'Denis Villeneuve')`;
+      ('person-870103', 870103, 'Denis Villeneuve'), ('person-870104', 870104, 'Actor Ten')`;
+    // Actor Ten is the show's tenth-billed cast: the last the add stores (CAST_LIMIT).
     await sql`INSERT INTO title_credits (title_id, person_id, role, ordinal) VALUES
       (${SHOW}, 'person-870101', 'creator', NULL), (${FILM}, 'person-870102', 'director', NULL),
-      (${WATCHED}, 'person-870103', 'director', NULL)`;
+      (${WATCHED}, 'person-870103', 'director', NULL), (${SHOW}, 'person-870104', 'cast', 10)`;
+    // The filters' fixtures (TASK-188): genres, so the chips have something to offer.
+    await sql`UPDATE titles SET genres = ARRAY['Drama'] WHERE id = ${SHOW}`;
+    await sql`UPDATE titles SET genres = ARRAY['Science Fiction', 'Drama'] WHERE id = ${FILM}`;
+    await sql`UPDATE titles SET genres = ARRAY['Science Fiction'] WHERE id = ${WATCHED}`;
   });
 }
 
@@ -269,4 +276,206 @@ test("the loading skeleton paints the list's rows: a cover's box, a title, a sub
     expect(Math.abs(skCover.height - loadedCover.height)).toBeLessThanOrEqual(1);
     await screenshot(page, info, `watch-list-loading-${width}`);
   }
+});
+
+// --- the filters (task 8.3, part 3 of 5, TASK-188; frames B16 and B19) ----------------------------------------
+// The phone's chips, each a dropdown of links; every choice is in the URL, so a reload keeps it. The read behind
+// each filter is test/watch-filters.test.ts's; here are the clicks, the URL and the floor.
+
+const titles = (page: Page) => page.locator(".title-row .row-title");
+const chip = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+const choose = (page: Page, group: string, name: string) => page.getByRole("group", { name: group, exact: true }).getByRole("link", { name, exact: true });
+
+/** Opens a dropdown chip once its handlers are on, and picks one choice: a link, so the URL follows. */
+async function pick(page: Page, chipName: string, name: string) {
+  await hydrated(chip(page, chipName));
+  await chip(page, chipName).click();
+  // The list is a group named for the filter, not for the chip's current text (*Genre · 1*, *Length: Under 2h*).
+  await choose(page, chipName.split(/[:·]/)[0].trim(), name).click();
+}
+
+test("Film and a studio from the chips narrow the list, the URL carries both, a reload keeps them (AC-3)", ONCE, async ({ page }) => {
+  await page.goto("/watch");
+  await expect(titles(page)).toHaveText(["Arrival", "Interstellar", "Succession"]);
+  const kinds = page.getByRole("group", { name: "Film or TV" });
+  await expect(kinds.getByRole("link", { name: "All" })).toHaveAttribute("aria-current", "true");
+  await hydrated(chip(page, "Studio"));
+  await kinds.getByRole("link", { name: "Film", exact: true }).click();
+  await expect(page).toHaveURL(/\/watch\?kind=movie$/);
+  await expect(titles(page)).toHaveText(["Arrival", "Interstellar"]);
+
+  await pick(page, "Studio", "Paramount");
+  await expect(page).toHaveURL(/\/watch\?kind=movie&studio=Paramount$/);
+  await expect(titles(page)).toHaveText(["Interstellar"]);
+  await expect(page.locator(".watch-count")).toHaveText("1 of 3 match.");
+  await expect(chip(page, "Studio: Paramount")).toBeVisible();
+
+  await page.reload();
+  await expect(page).toHaveURL(/\/watch\?kind=movie&studio=Paramount$/);
+  await expect(titles(page)).toHaveText(["Interstellar"]);
+  await expect(kinds.getByRole("link", { name: "Film", exact: true })).toHaveAttribute("aria-current", "true");
+  await expect(chip(page, "Studio: Paramount")).toBeVisible();
+  // The dropdown marks the studio chosen, and Any takes it off again, leaving the kind.
+  await chip(page, "Studio: Paramount").click();
+  await expect(choose(page, "Studio", "Paramount")).toHaveAttribute("aria-current", "true");
+  await choose(page, "Studio", "Any").click();
+  await expect(page).toHaveURL(/\/watch\?kind=movie$/);
+});
+
+test("the network HBO and a genre narrow the show list; a length band belongs to the kind chosen (the Check, AC-2)", ONCE, async ({ page }) => {
+  await page.goto("/watch");
+  await hydrated(chip(page, "Network"));
+  // No Length until a kind is chosen.
+  await expect(chip(page, "Length")).toHaveCount(0);
+  await pick(page, "Network", "HBO");
+  await expect(page).toHaveURL(/\/watch\?network=HBO$/);
+  await expect(titles(page)).toHaveText(["Succession"]);
+
+  await page.goto("/watch");
+  await pick(page, "Genre", "Science Fiction");
+  await expect(titles(page)).toHaveText(["Arrival", "Interstellar"]);
+  await expect(chip(page, "Genre · 1")).toBeVisible();
+  await pick(page, "Genre · 1", "Drama");
+  await expect(page).toHaveURL(/\/watch\?genre=Science\+Fiction&genre=Drama$/);
+  await expect(titles(page)).toHaveText(["Interstellar"]);
+  await expect(chip(page, "Genre · 2")).toBeVisible();
+
+  // Interstellar is 169 minutes, Arrival 116: under 2h is Arrival, 2–3h Interstellar.
+  await page.goto("/watch?kind=movie");
+  await pick(page, "Length", "Under 2h");
+  await expect(page).toHaveURL(/\/watch\?kind=movie&length=under-2h$/);
+  await expect(titles(page)).toHaveText(["Arrival"]);
+  await pick(page, "Length: Under 2h", "2–3h");
+  await expect(titles(page)).toHaveText(["Interstellar"]);
+  // Succession has three seasons: 2–4.
+  await page.goto("/watch?kind=tv");
+  await pick(page, "Length", "2–4 seasons");
+  await expect(titles(page)).toHaveText(["Succession"]);
+  await page.goto("/watch?kind=tv");
+  await pick(page, "Length", "One season");
+  await expect(page.locator(".watch-empty")).toBeVisible();
+  // Switching the kind drops a band that isn't the new kind's.
+  await page.goto("/watch?kind=tv&length=2-4");
+  await page.getByRole("group", { name: "Film or TV" }).getByRole("link", { name: "Film", exact: true }).click();
+  await expect(page).toHaveURL(/\/watch\?kind=movie$/);
+});
+
+test("a director from the person field lists their titles; typing an actor offers the tenth-billed one and lists the show (AC-4, the Check)", ONCE, async ({ page }) => {
+  await page.goto("/watch");
+  await hydrated(chip(page, "Person"));
+  await chip(page, "Person").click();
+  const field = page.getByRole("combobox", { name: "Person" });
+  await field.fill("nol");
+  const options = page.getByRole("listbox", { name: "Person matches" }).getByRole("option");
+  await expect(options).toHaveText(["Christopher Nolan · director1"]);
+  await options.first().click();
+  await expect(page).toHaveURL(/\/watch\?person=person-870102&role=director$/);
+  await expect(titles(page)).toHaveText(["Interstellar"]);
+  const chosen = page.locator(".wf-chosen:visible");
+  await expect(chosen).toContainText("Christopher Nolan · director");
+  await page.reload();
+  await expect(titles(page)).toHaveText(["Interstellar"]);
+  await expect(chosen).toContainText("Christopher Nolan · director");
+  // The named control takes the person off again.
+  await page.getByRole("link", { name: "Clear person filter: Christopher Nolan · director" }).click();
+  await expect(page).toHaveURL(/\/watch$/);
+  await expect(titles(page)).toHaveCount(3);
+
+  await hydrated(chip(page, "Person"));
+  await chip(page, "Person").click();
+  await page.getByRole("combobox", { name: "Person" }).fill("Actor Te");
+  const actor = page.getByRole("option", { name: /Actor Ten · cast/ });
+  await expect(actor).toBeVisible();
+  await page.getByRole("combobox", { name: "Person" }).press("ArrowDown");
+  await page.getByRole("combobox", { name: "Person" }).press("Enter");
+  await expect(page).toHaveURL(/\/watch\?person=person-870104&role=cast$/);
+  await expect(titles(page)).toHaveText(["Succession"]);
+
+  // Nobody by that name: a line says so, and there is no listbox.
+  await page.goto("/watch");
+  await hydrated(chip(page, "Person"));
+  await chip(page, "Person").click();
+  await page.getByRole("combobox", { name: "Person" }).fill("Zzzz");
+  await expect(page.getByRole("status").filter({ hasText: "No one by that name" })).toBeVisible();
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+});
+
+test("a filter with no matches draws the empty state and Clear filters brings the list back (AC-5)", ONCE, async ({ page }) => {
+  await page.goto("/watch?kind=tv&studio=Paramount");
+  await expect(page.locator(".watch-count")).toHaveText("0 of 3 match.");
+  const empty = page.locator(".watch-empty");
+  await expect(empty).toContainText("Nothing matches these filters.");
+  await expect(titles(page)).toHaveCount(0);
+  // The filters stay, so one can be changed.
+  await expect(chip(page, "Studio: Paramount")).toBeVisible();
+  const clear = empty.getByRole("link", { name: "Clear filters" });
+  expect((await clear.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await clear.click();
+  await expect(page).toHaveURL(/\/watch$/);
+  await expect(titles(page)).toHaveCount(3);
+  await expect(page.locator(".watch-count")).toHaveText("3 tracked: 2 films, 1 show.");
+  // A hand-edited link with values it doesn't know still opens the list.
+  await page.goto("/watch?kind=book&length=huge&person=nobody&genre=");
+  await expect(titles(page)).toHaveCount(3);
+});
+
+/** The visible controls under `selector` as `{ label, height }`: a hidden layout is not drawn, so not asked. */
+function drawn(page: Page, selector: string) {
+  return page.evaluate((sel) => [...document.querySelectorAll<HTMLElement>(sel)]
+    .filter((el) => el.getClientRects().length > 0)
+    .map((el) => ({ label: (el.getAttribute("aria-label") ?? el.textContent ?? "").trim().slice(0, 40), height: el.getBoundingClientRect().height })), selector);
+}
+
+test("the filters meet the floor at every width, light and dark: real named controls, 44px on a phone, axe and contrast clean, nothing --danger (AC-5)", ONCE, async ({ page }, info) => {
+  const state = "/watch?kind=movie&genre=Drama&person=person-870102&role=director&length=2-3h";
+  for (const [width, height] of VIEWPORTS) {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.goto(state);
+    await expect(titles(page)).toHaveText(["Interstellar"]);
+    const min = width < 768 ? 44 : 24;
+    const rail = width >= 1024;
+    // One layout is drawn at a width: the chips below 1024px, the rail from it.
+    await expect(page.locator(rail ? ".wf-rail" : ".wf-chips")).toBeVisible();
+    await expect(page.locator(rail ? ".wf-chips" : ".wf-rail")).toBeHidden();
+    const controls = await drawn(page, rail
+      ? ".watch-filters .seg a, .wf-rail .chip, .wf-rail .wf-x, .wf-rail input"
+      : ".watch-filters .seg a, .wf-chips .chip, .wf-chips .wf-x");
+    expect(controls.length, `${width}px controls`).toBeGreaterThan(rail ? 8 : 6);
+    for (const c of controls) expect(c.height, `${c.label} at ${width}px`).toBeGreaterThanOrEqual(min);
+    // Every control is named: a button or link with text or a label, the field a combobox.
+    for (const c of controls) expect(c.label, `a control at ${width}px has a name`).not.toBe("");
+    await expect(page.getByRole("link", { name: "Clear person filter: Christopher Nolan · director" })).toBeVisible();
+    await expect(page.getByRole("group", { name: "Film or TV" }).getByRole("link", { name: "Film", exact: true })).toHaveAttribute("aria-current", "true");
+    if (rail) {
+      await expect(page.getByRole("group", { name: "Length band" }).getByRole("link", { name: "2–3h" })).toHaveAttribute("aria-current", "true");
+      await expect(page.locator(".wf-rail").getByRole("link", { name: "Drama", exact: true })).toHaveAttribute("aria-current", "true");
+    }
+    await expectNoHorizontalScroll(page);
+    await expectNoDanger(page);
+    if (width === 360 || width === 768 || width === 1280) {
+      await expectNoAxeViolations(page, AXE);
+      for (const scheme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme: scheme });
+        expect(await contrastFailures(page), `${width}px ${scheme}`).toEqual([]);
+        await expectNoDanger(page);
+      }
+      await page.emulateMedia({ colorScheme: "light" });
+    }
+    await screenshot(page, info, `watch-filters-${width}`);
+  }
+
+  // An open dropdown and the person field's matches stay inside the screen at the narrowest width.
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto("/watch");
+  await hydrated(chip(page, "Genre"));
+  await chip(page, "Genre").click();
+  const menu = page.getByRole("group", { name: "Genre", exact: true });
+  await expect(menu.getByRole("link")).toHaveText(["Drama", "Science Fiction"]);
+  for (const link of await menu.getByRole("link").all()) expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  const box = (await menu.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(360);
+  await expectNoAxeViolations(page, AXE);
+  await screenshot(page, info, "watch-filters-menu-360");
 });

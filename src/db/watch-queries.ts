@@ -1,5 +1,6 @@
 import { sql } from "./index";
 import { today } from "@/lib/finish-date";
+import { bandRange, type WatchFilter } from "@/lib/watch-filters";
 
 /*
  * The watch dashboard's reads (task 8.7, TASK-195; F-53; D-40, D-65, D-179, D-213, FP-D12, MR-Q7). Raw SQL
@@ -266,9 +267,24 @@ export type ListRow = {
  * a removed show, the film half says so), by name. One statement: the credit and the seasons are subqueries,
  * so a show with ten seasons is still one row. The first director or creator is the lowest billing ordinal,
  * then the name (TMDB bills no ordinal for crew, so the name decides). Season 0, TMDB's Specials, is not
- * listed, as show_progress doesn't count it. Filters are TASK-188's.
+ * listed, as show_progress doesn't count it.
+ *
+ * `filter` (TASK-188, `src/lib/watch-filters.ts`) narrows it in the same statement: the kind; every genre
+ * named (`genres @>`), the network and the studio (`@>`, each on its GIN index); a person, through `EXISTS` on
+ * `title_credits` (in `role` when one is given); and a length band, on a film's `runtime` or a show's
+ * `show_progress.total_seasons`, so a title with no figure is in no band. A value that is NULL here is no filter.
  */
-export async function watchList(): Promise<ListRow[]> {
+export async function watchList(filter: WatchFilter = {}): Promise<ListRow[]> {
+  const kind = filter.kind ?? null;
+  const genres = filter.genres?.length ? filter.genres : null;
+  const network = filter.network ? [filter.network] : null;
+  const studio = filter.studio ? [filter.studio] : null;
+  const person = filter.person ?? null;
+  const role = filter.person ? (filter.role ?? null) : null;
+  const band = filter.kind && filter.length ? bandRange(filter.kind, filter.length) : null;
+  const banded = band !== null;
+  const min = band?.min ?? null;
+  const max = band?.max ?? null;
   return sql<ListRow[]>`
     SELECT t.kind, t.id, t.name, t.release_year,
            CASE WHEN t.kind = 'tv' THEN t.networks[1] ELSE t.studios[1] END AS place,
@@ -291,6 +307,16 @@ export async function watchList(): Promise<ListRow[]> {
     LEFT JOIN title_status ts  ON ts.title_id = t.id
     LEFT JOIN show_progress sp ON sp.title_id = t.id
     WHERE t.deleted_at IS NULL AND (t.kind = 'movie' OR sp.title_id IS NOT NULL)
+      AND (${kind}::text IS NULL OR t.kind = ${kind}::text)
+      AND (${genres}::text[] IS NULL OR t.genres @> ${genres}::text[])
+      AND (${network}::text[] IS NULL OR t.networks @> ${network}::text[])
+      AND (${studio}::text[] IS NULL OR t.studios @> ${studio}::text[])
+      AND (${person}::text IS NULL OR EXISTS (
+        SELECT 1 FROM title_credits c
+        WHERE c.title_id = t.id AND c.person_id = ${person}::text AND (${role}::text IS NULL OR c.role = ${role}::text)))
+      AND (NOT ${banded}::boolean OR (
+        CASE WHEN t.kind = 'movie' THEN t.runtime ELSE sp.total_seasons END >= COALESCE(${min}::int, 0)
+        AND CASE WHEN t.kind = 'movie' THEN t.runtime ELSE sp.total_seasons END <= COALESCE(${max}::int, 2147483647)))
     ORDER BY lower(t.name), t.name, t.id
   `;
 }
@@ -413,6 +439,83 @@ export async function watchTitle(id: string): Promise<TitleDetail | null> {
     LEFT JOIN show_progress sp ON sp.title_id = t.id
   `;
   return row ?? null;
+}
+
+/** A chip's choice: a genre, network or studio, and how many listed titles carry it. */
+export type FacetCount = { name: string; titles: number };
+
+/** What the filter chips offer, and the counts the lede and the empty state read. */
+export type WatchFacets = {
+  total: number;
+  films: number;
+  shows: number;
+  genres: FacetCount[];
+  networks: FacetCount[];
+  studios: FacetCount[];
+  /** The chosen person's name (`filter.person`), null with none or when no such person is stored. */
+  person: string | null;
+};
+
+/** Each chip lists at most this many names, the most common first: the page's payload stays bounded (D-175). */
+export const FACET_LIMIT = 200;
+
+/**
+ * The watch list's facets (task 8.3, TASK-188): over the whole list, not the filtered one, so choosing a chip
+ * never hides the others. One statement: the live films and shows (the list's own rule), the genres, networks
+ * and studios they carry, most titles first then by name, and the chosen person's name. A removed title is in
+ * nothing (hard rule 4).
+ */
+export async function watchFacets(person?: string): Promise<WatchFacets> {
+  const [row] = await sql<WatchFacets[]>`
+    WITH listed AS (
+      SELECT t.id, t.kind, t.genres, t.networks, t.studios
+      FROM titles t LEFT JOIN show_progress sp ON sp.title_id = t.id
+      WHERE t.deleted_at IS NULL AND (t.kind = 'movie' OR sp.title_id IS NOT NULL)
+    )
+    SELECT
+      (SELECT COUNT(*)::int FROM listed) AS total,
+      (SELECT COUNT(*)::int FROM listed WHERE kind = 'movie') AS films,
+      (SELECT COUNT(*)::int FROM listed WHERE kind = 'tv') AS shows,
+      (SELECT COALESCE(json_agg(json_build_object('name', c.name, 'titles', c.titles) ORDER BY c.titles DESC, c.name), '[]'::json)
+       FROM (SELECT g AS name, COUNT(DISTINCT listed.id)::int AS titles FROM listed, unnest(listed.genres) g
+             GROUP BY g ORDER BY 2 DESC, 1 LIMIT ${FACET_LIMIT}) c) AS genres,
+      (SELECT COALESCE(json_agg(json_build_object('name', c.name, 'titles', c.titles) ORDER BY c.titles DESC, c.name), '[]'::json)
+       FROM (SELECT n AS name, COUNT(DISTINCT listed.id)::int AS titles FROM listed, unnest(listed.networks) n
+             GROUP BY n ORDER BY 2 DESC, 1 LIMIT ${FACET_LIMIT}) c) AS networks,
+      (SELECT COALESCE(json_agg(json_build_object('name', c.name, 'titles', c.titles) ORDER BY c.titles DESC, c.name), '[]'::json)
+       FROM (SELECT s AS name, COUNT(DISTINCT listed.id)::int AS titles FROM listed, unnest(listed.studios) s
+             GROUP BY s ORDER BY 2 DESC, 1 LIMIT ${FACET_LIMIT}) c) AS studios,
+      (SELECT name FROM people WHERE id = ${person ?? null}::text) AS person
+  `;
+  return row;
+}
+
+/** One match of the person field: a person in one role, with the live titles crediting them in it. */
+export type PersonMatch = { id: string; name: string; role: "director" | "creator" | "cast"; titles: number };
+
+/** The person field offers at most this many (person, role) pairs. */
+export const PEOPLE_LIMIT = 8;
+
+/**
+ * The person field's matches (task 8.3, TASK-188): up to `PEOPLE_LIMIT` pairs whose name contains `q`, a name
+ * that starts with it first, then the most titles. They come from `title_credits`, so only what the add stored:
+ * a show's or film's director or creator, and its cast as TMDB bills it, capped at ten (`CAST_LIMIT`). A removed
+ * title counts for nothing. `q` is matched as typed: `%` and `_` are not wildcards.
+ */
+export async function watchPeople(q: string): Promise<PersonMatch[]> {
+  const text = q.trim().toLowerCase();
+  if (text === "") return [];
+  const escaped = text.replace(/[\\%_]/g, (c) => `\\${c}`);
+  return sql<PersonMatch[]>`
+    SELECT p.id, p.name, c.role, COUNT(DISTINCT t.id)::int AS titles
+    FROM people p
+    JOIN title_credits c ON c.person_id = p.id
+    JOIN titles t        ON t.id = c.title_id AND t.deleted_at IS NULL
+    WHERE lower(p.name) LIKE ${`%${escaped}%`}
+    GROUP BY p.id, p.name, c.role
+    ORDER BY (lower(p.name) LIKE ${`${escaped}%`}) DESC, COUNT(DISTINCT t.id) DESC, p.name, p.id, c.role
+    LIMIT ${PEOPLE_LIMIT}
+  `;
 }
 
 /**

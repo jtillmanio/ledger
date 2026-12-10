@@ -1,14 +1,14 @@
 ---
 id: TASK-188
 title: 8.3 Lists and season progress (3 of 5) — filters: film or TV, genre, network, studio, person, length
-status: Ready
+status: In progress
 depends_on: [TASK-187]
 size: M
 model: sonnet
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: e02074fb
 ---
 
 # TASK-188 — 8.3 Lists and season progress (3 of 5) — filters: film or TV, genre, network, studio, person, length
@@ -73,7 +73,66 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved 2026-12-09 with the recommendations below (owner: "approve plan with recommendations").
+
+**The URL shape** (`src/lib/watch-filters.ts`, the one parser, D-110; TASK-189 stores this `WatchFilter` as its `filters`):
+`kind=movie|tv` · `genre=<name>` (repeatable; all must match, `genres @> ARRAY[…]`; B16 draws *Genre · 2*, B19 two
+genre chips on) · `network=<name>` · `studio=<name>` (each `@>` on its GIN index) · `person=<people.id>` with
+optional `role=director|creator|cast` (no role: any credit) · `length=` a band that belongs to the kind:
+`under-2h | 2-3h | over-3h` (film runtime < 120 · 120–180 · > 180 min) or `1 | 2-4 | 5-plus` (show
+`show_progress.total_seasons`). Unknown values are dropped, never an error; a band without its kind is ignored.
+`parseWatchFilter(searchParams)`, `watchFilterHref(filter)` (fixed key order, empty = the bare path),
+`toggleGenre`, `WATCH_LIST_PATH = "/watch"` (TASK-196 moves the list to /watch/list: one constant).
+
+**Steps**
+1. `src/lib/watch-filters.ts`: the type, parse, build, band table, words for each chip. Unit-tested pure.
+2. `src/db/watch-queries.ts`: `watchList(filter = {})` gains the WHERE clauses in its one statement (person through
+   `EXISTS` on `title_credits`, role when given; length on `runtime` / `sp.total_seasons`); `watchFacets(person?)`,
+   one statement: tracked total, films, shows, the genres, networks and studios in the live catalog (most titles
+   first), and the chosen person's name; `watchPeople(q)`: up to 8 (person, role) pairs whose name matches, with
+   their title count, from `title_credits` (so only what the add path stored: cast is TMDB's top ten, `CAST_LIMIT`).
+3. `src/app/api/watch/people/route.ts` (new): GET `?q=` (2+ characters) → `watchPeople`, inside the gate.
+4. `src/components/WatchFilters.tsx` (new, client): from the facets and the current filter, builds every link in the
+   browser (the Library's byte-budget pattern, D-175). Phone and tablet: *All · Film · TV* segment, then
+   `ChipMenu` chips *Genre*, *Network*, *Studio*, *Person*, *Length* (length only once a kind is chosen), in a
+   `GenreRow`-style scroll row. Desktop ≥ 1024: B19's rail in an aside (*Film or TV* segment, genre chips that
+   wrap, *Network or studio* dropdown with a divider, *Person* field, *Length* segment). The person field is a
+   combobox over `/api/watch/people` (3+ characters per ui.md's add rule is for external APIs; this one is ours:
+   2); a chosen person shows as *Christopher Nolan · director* with a named clear button.
+5. `src/app/watch/page.tsx`: reads `searchParams`, runs `watchList(filter)` and `watchFacets` together (one wave);
+   lede *4 of 12 match.* when filtered; no match → the empty state, one line and *Clear filters* (a link to the
+   bare path); no titles at all → the first-run search, as now. Desktop grid as `.dash-cols` (`--aside-w`).
+6. `src/app/watch/loading.tsx`: a filter-row placeholder at the loaded height, so the skeleton spec still matches.
+7. `src/app/globals.css`: the rail and chip row, tokens only.
+8. `scripts/lib/ci-scope.mjs`: `watch: ["WatchFilters", "TitleRow", "TitleStatus"]` and the `src/app/api/watch/`
+   routes under the watch area (TASK-187's note), with `test/ci-scope.test.ts`.
+9. `test/query-budget.test.ts`: `/watch` becomes 2 queries, 1 wave.
+
+**Files**: the nine above plus the tests. Not in "likely touched": `watch-queries.ts` (not `queries.ts`: the watch
+reads live there since TASK-187), the people route, `loading.tsx`, `globals.css`, `ci-scope.mjs`, `query-budget`.
+
+**Test strategy**
+- AC-1 (the Check's two clauses): `test/watch-filters.test.ts` › "a person filter with role director lists only
+  titles crediting them as director" (the same person cast elsewhere is left out) and › "network HBO lists only
+  titles listing HBO".
+- AC-2: `test/watch-filters.test.ts` › "length bands: 1h50/2h30/3h10 films, 1/3/6-season shows".
+- AC-3: unit › "film + studio"; `test/e2e/watch-list.spec.ts` › "Film and a studio from the chips narrow the list,
+  the URL carries both, a reload keeps them".
+- AC-4: unit › "watchPeople offers a show's tenth-billed actor and the filter lists the show; an eleventh in TMDB's
+  answer is never stored, so never offered" (through `src/lib/tmdb.ts`'s mapper and the add writer);
+  e2e › "typing an actor offers them; choosing one lists the show".
+- AC-5: e2e › "a filter with no matches draws the empty state and Clear filters"; › "the filters meet the floor at
+  every width, light and dark" (real named controls, ≥ 24px, 44px on a phone chip, axe, contrast, screenshots per
+  `ui.viewports`, the rail at 1024/1280).
+- Parse/build round trip and bad values: unit.
+
+**Risks**: other specs that open `/watch` (skeletons, shell, thumb-bar, markup) see the new chip row: run them in the
+touched-spec pass. Facets add a query: budget updated, still one wave.
+
+**Size check**: 7 source files plus tests, no schema: kept whole.
+
+**Follow-ups (approved at plan)**: TASK-189 gets the `WatchFilter` shape and function names; TASK-196 gets
+`WATCH_LIST_PATH` (moving the list is one constant).
 
 ## Review log
 

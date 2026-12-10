@@ -78,8 +78,9 @@ const BUDGET: Record<string, { queries: number; waves: number }> = {
   // newest run's waiting books (one read, whatever is waiting), together.
   "/settings/calibre": { queries: 5, waves: 1 },
   // Task 8.2 (TASK-185): one read chooses the first run's search or the header; from task 8.3 (TASK-187) that read
-  // is the watch list itself, every title with its facts, credit and seasons: no rows is the first run.
-  "/watch": { queries: 1, waves: 1 },
+  // is the watch list itself, every title with its facts, credit and seasons. Task 8.3 (TASK-188) adds the facets:
+  // the whole list's counts and what the filter chips offer, in the list's own wave. No titles is the first run.
+  "/watch": { queries: 2, waves: 1 },
   // The add screen (task 8.2): the page asks nothing; TMDB is asked by the route when you search.
   "/watch/add": { queries: 0, waves: 0 },
   // A film's or show's page and sheet (task 8.4, TASK-191): its facts, credits, record, seasons and history, one read.
@@ -202,7 +203,7 @@ const pages: [string, () => Promise<unknown>][] = [
   ["/books/started", async () => (await import("../src/app/books/started/page")).default()],
   ["/settings", async () => (await import("../src/app/settings/page")).default()],
   ["/settings/calibre", async () => (await import("../src/app/settings/calibre/page")).default()],
-  ["/watch", async () => (await import("../src/app/watch/page")).default()],
+  ["/watch", async () => (await import("../src/app/watch/page")).default({ searchParams: Promise.resolve({}) })],
   ["/watch/add", async () =>
     (await import("../src/app/watch/add/page")).default({ searchParams: Promise.resolve({}) })],
   ["/watch/title/[id]", async () =>

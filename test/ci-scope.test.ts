@@ -287,6 +287,15 @@ describe("prAreas: the paths a PR changed select the areas its browser suite run
     expect(areas(["src/app/watch/page.tsx"])).toEqual(["watch"]);
   });
 
+  it("the watch list's row, status control and filters, and the watch API routes, select watch alone (task 8.3, TASK-188)", () => {
+    expect(areas(["src/components/TitleRow.tsx", "src/components/TitleStatus.tsx", "src/components/WatchFilters.tsx"])).toEqual(["watch"]);
+    expect(areas(["src/app/api/watch/people/route.ts", "src/app/api/watch/status/route.ts"])).toEqual(["watch"]);
+    // A shared component the filters borrow is still shared: the dropdown chip serves the Library too.
+    expect(areas(["src/components/WatchFilters.tsx", "src/components/ChipMenu.tsx"])).toBeNull();
+    // The Library's dropdown route is not the watch one.
+    expect(areas(["src/app/api/books/search/route.ts"])).toBeNull();
+  });
+
   it("changes under both comics and books select books and comics, and no other medium (AC-2)", () => {
     const both = areas(["src/app/comics/runs/page.tsx", "src/app/books/list/page.tsx"]);
     expect(both).toEqual(["books", "comics"]);
