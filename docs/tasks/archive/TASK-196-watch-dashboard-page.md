@@ -1,7 +1,7 @@
 ---
 id: TASK-196
 title: 8.7 Watch dashboard (2 of 3) — /watch becomes the dashboard, the list moves to /watch/list
-status: Review
+status: Done
 depends_on: [TASK-195, TASK-187]
 size: M
 model: sonnet
