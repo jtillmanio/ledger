@@ -1,7 +1,7 @@
 ---
 id: TASK-189
 title: 8.3 Lists and season progress (4 of 5) — saved views: storage and membership, filter ∪ added − removed
-status: In progress
+status: Review
 depends_on: [TASK-188]
 size: M
 model: opus
@@ -30,7 +30,7 @@ A named view keeps its filters and the titles you added or removed by hand, and 
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves, with `npm test`: a view saved as studio + film reopens with both filters set and includes a matching film added after it was saved; deleting the view changes no title; a film added by hand is a member though no filter matches it; a matching film removed from the view is absent there and still on the unfiltered list, and *Put back* restores it; a view with no filters holds exactly its additions. TASK-190 proves the screen and ticks 8.3):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves, with `npm test`: a view saved as studio + film reopens with both filters set and includes a matching film added after it was saved; deleting the view changes no title; a film added by hand is a member though no filter matches it; a matching film removed from the view is absent there and still on the unfiltered list, and *Put back* restores it; a view with no filters holds exactly its additions. TASK-190 proves the screen and ticks 8.3):
 test that marking every season watched flips the show's derived state
 to `watched` with nothing written to `title_status`; that marking one of three
 gives `watching` with `next_season = 2`; and that a film with no seasons still
@@ -46,9 +46,9 @@ in it with an *added* tag, though no filter matches it. A matching film
 removed from the view is absent there, still appears on the unfiltered list,
 and *Put back* restores it. A view with no filters shows exactly its
 additions.
-- [ ] AC-2: No new table carries a `user_id`; both are in `src/db/export-tables.ts`; a title soft-deleted after it was added by hand is a member of no view.
-- [ ] AC-3: Renaming a view to a name already in use among views (case and spacing aside) is refused with 409 and writes nothing, as 5.1 refuses a shelf name.
-- [ ] AC-4: Adding a title the filter already matches stores no `added` row (or the plan's equivalent), so removing it later hides it.
+- [x] AC-2: No new table carries a `user_id`; both are in `src/db/export-tables.ts`; a title soft-deleted after it was added by hand is a member of no view.
+- [x] AC-3: Renaming a view to a name already in use among views (case and spacing aside) is refused with 409 and writes nothing, as 5.1 refuses a shelf name.
+- [x] AC-4: Adding a title the filter already matches stores no `added` row (or the plan's equivalent), so removing it later hides it.
 
 ## Out of scope
 
@@ -73,10 +73,14 @@ additions.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- Data model § 4.1's 8.3 row says storage is asked at the plan gate: record what was built (approved at plan) → `docs/03-data-model.md` § 4.1
-- The storage decision and AC-4's equivalent (approved at plan) → `docs/review/decisions.md` (a new D-n)
-- 2.9 reuse: what it can take from watch's views, and that storage is per list (approved at plan) → `docs/05-roadmap.md` § 2.9
+- Data model § 4.1's 8.3 row said storage was asked at the plan gate; it now records what was built (approved at plan) → `docs/03-data-model.md` § 4.1 By task (8.3 row)
+- The storage decision and AC-4's equivalent (approved at plan) → `docs/review/decisions.md` § D-224
+- 2.9 reuse: what it can take from watch's views, and that storage is per list (approved at plan) → `docs/05-roadmap.md` § 2.9 Run list, grouped track → block
 - TASK-190: the read and write API it renders, and `watchViewList`'s two sequential reads for `/watch`'s query budget (approved at plan) → `docs/tasks/TASK-190-watch-saved-views-screen.md` § Context
+- No index on `watch_view_titles.title_id` (schema-reviewer R1, minor) → not tracked: `shelf_titles` has none either, the table holds a handful of rows, and titles are only soft-deleted, so the cascade's scan never runs; adding one is a schema change for the owner to ask for
+- An undo of a delete can recreate a view under any id the payload names (schema-reviewer R1, minor) → not tracked: a renamed view keeps its first slug, so checking the id against the name would refuse a real undo; single user, behind the passcode gate
+- `test/eslint-ignores.test.ts` timed out at 5 s under the full local suite's load (Verify R2) and passed alone in 1.6 s → not tracked: the third local-only occurrence (TASK-195, TASK-220), never in CI; a test this task doesn't touch
+- CI `e2e-budget`: main's own suite already projects 6.0 min a shard, over the 6.0 min ceiling (main's run 48498199173 warns the same), so every full-scope PR fails the gate; this PR adds no browser test → not tracked: the owner's call (the `e2e-growth` label for this PR, or the suite trim, TASK-181 / 0.17b), asked in the final report
 
 ## Plan
 
@@ -111,7 +115,9 @@ Approved by the owner 2026-12-10 ("approve plan with recommendations"), storage 
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+- Verify R1 FAIL (`test/comics-load.test.ts`: the two tables unclassified → plan revision 1) | Verify R2 PASS (`test/eslint-ignores.test.ts` timed out under load, passed alone) | PR #456 opened ready
+- Spec R1 APPROVE | Schema R1 CHANGES (MAJOR: delete and create's undo took the row lock before the table lock, deadlock with a rename → fixed, a test reproduces the 40P01; two MINORs not changed, see Follow-ups) | CI R1: every job green but `e2e-budget` (main's suite is at the 6.0 min/shard ceiling; owner)
+- Verify R3 PASS | Spec R2 APPROVE | Schema R2 APPROVE | Audit R1 PASS (watch-views fails to load on base; export-tables discriminates; comics-load fails on base)
 
 ## Blocked
 
@@ -119,7 +125,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 3
+- Review rounds: 2
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 1
