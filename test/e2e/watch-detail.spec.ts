@@ -234,7 +234,7 @@ test("a missing or removed title renders the not-found page, at either address (
   }
 });
 
-test("Search's Open is a link to the sheet, and /watch/add beside it is never caught by the sheet (D-157)", async ({ page }) => {
+test("/watch/add, beside the sheet's route, is never caught by it (D-157; Search's Open link is watch-add.spec.ts's)", async ({ page }) => {
   await page.goto("/watch");
   const add = page.locator('a[href="/watch/add"]:visible').first();
   await hydrated(add);

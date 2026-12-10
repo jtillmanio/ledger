@@ -99,6 +99,14 @@ describe("watchTitle: a film (AC-2)", () => {
     });
   });
 
+  it("cast billed on one ordinal reads in a stable order, by ordinal and then name, and the cut at five follows it", async () => {
+    await film(sql, "movie-2", { name: "Tied" });
+    for (const [i, [name, ordinal]] of ([["Zoe", 1], ["Abe", 1], ["Cat", 2], ["Dan", 3], ["Fay", 4], ["Eve", 4]] as const).entries()) {
+      await credit("movie-2", `person-${40 + i}`, name, "cast", ordinal);
+    }
+    expect((await w.watchTitle("movie-2"))!.cast).toEqual(["Abe", "Zoe", "Cat", "Dan", "Eve"]);
+  });
+
   it("a watched film with no logged watch on its stored day reads that day as its first watch, and writes nothing", async () => {
     // A seed or an import: the status row says watched on 5 May 2025, the log has only a later rewatch, which the
     // write gave no rewatch_of because it found no watch before it.
@@ -154,10 +162,14 @@ describe("watchTitle: a show (AC-3)", () => {
     ]);
   });
 
-  it("a show's season 0, TMDB's Specials, is not listed, as show_progress doesn't count it", async () => {
+  it("a show's season 0, TMDB's Specials, is not listed, nor its watches in the history, as show_progress doesn't count it", async () => {
     await seedSuccession();
     await sql`INSERT INTO seasons (id, title_id, season_number, episode_count) VALUES ('tv-2-s0', 'tv-2', 0, 3)`;
-    expect((await w.watchTitle("tv-2"))!.seasons.map((s) => s.number)).toEqual([1, 2, 3]);
+    // Watched, with a logged watch and a stored day: neither may reach the history.
+    await season(sql, "tv-2", 0, "watched", { watched: "2024-12-24" });
+    const t = (await w.watchTitle("tv-2"))!;
+    expect(t.seasons.map((s) => s.number)).toEqual([1, 2, 3]);
+    expect(t.history.map((h) => [h.season_number, h.watched_on])).toEqual([[1, "2025-01-10"], [1, "2026-04-02"]]);
   });
 });
 

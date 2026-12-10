@@ -345,8 +345,10 @@ export const SHEET_CAST = 5;
  * The history is every `watch_events` row of the film or the show's seasons, oldest first, an undated watch
  * before a dated one (the status write's order, `watchBefore`), then as logged. A film or season that is
  * `watched` with no logged watch on its stored day (a seed or an import, TASK-186's note) reads that day as
- * its first watch, as `book_reads` reads a read status with no log row: nothing is backfilled. Each item's first
- * watch is its first; every later one a rewatch.
+ * a watch, and so as its first when it is the oldest: nothing is backfilled. Like `book_reads` reading a read
+ * status with no log row, but stricter about the day: `book_reads` adds the status's day only when the book has
+ * no log row at all, this adds it unless a logged watch carries it, so a seeded watch with a later rewatch keeps
+ * both. Each item's first watch is its first; every later one a rewatch.
  */
 export async function watchTitle(id: string): Promise<TitleDetail | null> {
   const [row] = await sql<TitleDetail[]>`
@@ -384,9 +386,10 @@ export async function watchTitle(id: string): Promise<TitleDetail | null> {
                      FROM title_credits c JOIN people p ON p.id = c.person_id
                      WHERE c.title_id = t.id AND c.role = CASE WHEN t.kind = 'tv' THEN 'creator' ELSE 'director' END),
                     '{}') AS people,
-           COALESCE((SELECT array_agg(x.name ORDER BY x.ordinal) FROM (
-                       SELECT p.name, c.ordinal FROM title_credits c JOIN people p ON p.id = c.person_id
-                       WHERE c.title_id = t.id AND c.role = 'cast' ORDER BY c.ordinal LIMIT ${SHEET_CAST}) x),
+           COALESCE((SELECT array_agg(x.name ORDER BY x.ordinal, x.name, x.id) FROM (
+                       SELECT p.name, p.id, c.ordinal FROM title_credits c JOIN people p ON p.id = c.person_id
+                       WHERE c.title_id = t.id AND c.role = 'cast'
+                       ORDER BY c.ordinal, p.name, p.id LIMIT ${SHEET_CAST}) x),
                     '{}') AS "cast",
            CASE WHEN t.kind = 'tv' THEN COALESCE(sp.state, 'unknown') ELSE COALESCE(ts.status, 'to_watch') END AS status,
            ts.rating, ts.notes,

@@ -25,6 +25,7 @@ A franchise has a page listing its films and shows in release or story order wit
 - **Making one:** create, name, nest, add a title (from its sheet), reorder; and the offer after an add (TASK-185's screen shows TASK-193's offer).
 - Where the page lives (proposed `/watch/franchise/[id]`) and how a sheet reaches it: the plan says.
 - Decisions: D-177. Design: B28–B29; `docs/04-design.md` § 11. Interface.
+- *From TASK-191 (8.4, PR #451):* a title's sheet is at `/watch/title/[id]` (D-223), not `/watch/[id]`, which only redirects: the child rows link to `/watch/title/[id]` (`titleHref` in `src/components/TitleRow.tsx`), with `scroll={false}` as the list's do, so a tap opens the sheet over the page.
 
 ## Acceptance criteria
 

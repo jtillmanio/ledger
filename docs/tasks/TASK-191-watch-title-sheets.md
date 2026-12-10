@@ -1,7 +1,7 @@
 ---
 id: TASK-191
 title: 8.4 Detail sheets — film, show, season (1 of 2) — film and show sheets, over the list or as a page
-status: In progress
+status: Review
 depends_on: [TASK-187]
 size: M
 model: sonnet
@@ -32,14 +32,14 @@ Opening a film or a show from the list shows its detail as a sheet over the list
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves, in the browser: the back button dismisses the sheet and restores list scroll position; a direct visit to `/watch/tv-1396` renders the full page; the sheet renders from cached `titles` and `seasons` with no TMDB call. TASK-192 adds the season sheet and ticks 8.4):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves, in the browser: the back button dismisses the sheet and restores list scroll position; a direct visit to `/watch/tv-1396` renders the full page; the sheet renders from cached `titles` and `seasons` with no TMDB call. TASK-192 adds the season sheet and ticks 8.4):
 test that the back button dismisses the sheet and restores list
 scroll position; that a direct visit to `/watch/tv-1396` renders the full page;
 and that the sheet renders from cached `titles` and `seasons` with no TMDB call.
-- [ ] AC-2: Given a film watched twice, its sheet lists both watches with their dates, the second marked as a rewatch.
-- [ ] AC-3: Given a show with three seasons, its sheet lists them with their statuses, and changing one there shows on the list row once the sheet closes.
-- [ ] AC-4: A missing or soft-deleted id renders the not-found state, as a missing book does.
-- [ ] AC-5: The sheets meet the UX floor (`docs/04-design.md` § 10. The UX floor): loading and error states drawn, focus moves into the sheet and back on close, Escape closes it, every control has a name and is ≥ 24px, contrast in light and dark, reduced motion respected, screenshots at each `ui.viewports` width.
+- [x] AC-2: Given a film watched twice, its sheet lists both watches with their dates, the second marked as a rewatch.
+- [x] AC-3: Given a show with three seasons, its sheet lists them with their statuses, and changing one there shows on the list row once the sheet closes.
+- [x] AC-4: A missing or soft-deleted id renders the not-found state, as a missing book does.
+- [x] AC-5: The sheets meet the UX floor (`docs/04-design.md` § 10. The UX floor): loading and error states drawn, focus moves into the sheet and back on close, Escape closes it, every control has a name and is ≥ 24px, contrast in light and dark, reduced motion respected, screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -65,9 +65,13 @@ and that the sheet renders from cached `titles` and `seasons` with no TMDB call.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- Re-dating a watch, the first or a rewatch (D-214 (2)): no AC here asks for it, and it is a write, a route and tests of its own (a re-date can change which watch is the first, and so the status row's day). A new roadmap item, 8.4b, with a proposed Check (approved at plan)
-- The title route is `/watch/title/[id]` (D-157's rule; frame B24), the Check's `/watch/tv-1396` redirecting there: a candidate decision, and `docs/04-design.md` § 13's `/watch/[id]` corrected (approved at plan)
-- TASK-192: its season route is `/watch/title/[id]/season/[n]`, under this one; and B21's 44px tick column on the season rows, which this task draws without (the status control writes each season), is the season rows' to add when they open the season sheet (approved at plan)
+- Re-dating a watch, the first or a rewatch (D-214 (2)): no AC here asks for it, and it is a write, a route and tests of its own (a re-date can change which watch is the first, and so the status row's day). A new roadmap item with a proposed Check, its build-order row, and the list control's *Watched on* input (TASK-187's note) folded into it → docs/05-roadmap.md § 8.4b (new) (approved at plan)
+- The title route is `/watch/title/[id]` (D-157's rule; frame B24), the Check's `/watch/tv-1396` redirecting there, and re-dating's move to 8.4b amending D-214 (2): a decision, `docs/04-design.md` § 13's `/watch/[id]` corrected, and a note in roadmap 8.4's body naming the routes → docs/review/decisions.md § D-223 (approved at plan)
+- TASK-192: its season route is `/watch/title/[id]/season/[n]`, under this one; B21's 44px tick column on the season rows is theirs to add; and two open questions for its plan: its AC-3's `/watch/tv-1396/season/2` needs a redirect of its own, and whether the sheets follow B20–B22's segmented status row under the hero (ui-verifier) → docs/tasks/TASK-192-watch-season-sheet.md § Context (approved at plan; the questions added at review)
+- TASK-194's franchise rows are to link `/watch/title/[id]`, not `/watch/[id]` (spec-reviewer) → docs/tasks/TASK-194-franchise-page.md § Context
+- TASK-196's move of the list to `/watch/list` takes `watch-detail.spec.ts`'s `goto("/watch")` with it, and `/watch/title/[id]` is to be measured once live holds titles (listed unmeasured in `test/perf.test.ts`) → docs/tasks/TASK-196-watch-dashboard-page.md § Context
+- `watch_events` has no index on `title_id` or `season_id`, so the sheet's history (and the list) scan it per item (schema-reviewer, MINOR; from 8.1's migration 0043) → not tracked: negligible at one person's volume, as TASK-023 left the follows' columns; add one if a watch route shows in the performance budget
+- ui-verifier's walk added Breaking Bad (`tv-1396`) and Arrival (`movie-329865`) to the development database through the app, set back to *to watch*, with their watches left in the log (the app has no remove yet) → not tracked: the development database is disposable; `npm run db:refresh` resets it
 
 ## Plan
 
@@ -103,10 +107,11 @@ _Approved 2026-12-09 at e02074fb ("approve plan with recommendations")._
 
 1. `TitleDetailSkeleton` lives in its own file, `src/components/TitleDetailSkeleton.tsx` (new): `TitleDetail` imports `src/lib/tmdb.ts`, which is `server-only`, so the browser spec could not import the skeleton beside it for the loading-state swap.
 2. `test/perf.test.ts` lists the three new pages as unmeasured with their reasons (task 0.14c: the live database has no titles until the owner adds some, and `/watch/[id]` is a redirect), and `test/e2e/shard-times.json` gets the new spec's times so the shard plan stays balanced: neither was in the plan's file list.
+3. `test/loading-states.test.tsx` lists only the page's loading file, not the sheet's: that test asserts a `<main aria-busy>` shell, which a sheet's loading has no reason to draw (the book sheet's isn't listed either). The browser spec's loading swap covers the sheet's.
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 FAIL(3: query budget fixture, unmeasured pages, shard balance) → R2 PASS | Audit R1 PASS | Spec R1 CHANGES (plan gap: the sheet's loading file) → fixed | Schema R1 APPROVE (4 MINOR: cast tiebreak, comment, season 0 history test fixed; index not tracked) | UI R1 PASS | Verify R3 after the review fixes
 
 ## Blocked
 
@@ -114,7 +119,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 3
+- Review rounds: 1 (spec, schema, UI in parallel), plus the close-out check
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 3 (the skeleton's own file; perf.test.ts and shard-times.json; loading-states lists the page only)
