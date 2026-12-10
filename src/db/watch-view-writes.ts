@@ -41,7 +41,8 @@ export const viewName = shelfName;
 
 /**
  * Name writes take this lock first, so two can't both find a name free (5.1's rule: refused in the write, not
- * by an index). It doesn't block reads or the title writes' row locks.
+ * by an index). So does every write that deletes a view, before the view's row lock: a delete that took the
+ * row first would deadlock with a rename of the same view. It doesn't block reads or the title writes.
  */
 async function nameLock(tx: Tx) {
   await tx.execute(sql`LOCK TABLE watch_views IN SHARE ROW EXCLUSIVE MODE`);
@@ -107,6 +108,7 @@ export async function renameWatchView(id: string, rawName: string): Promise<Name
 /** Delete a view and the titles it held by hand. No title, status or watch changes. Null when there is none. */
 export async function deleteWatchView(id: string): Promise<ViewChange | null> {
   return db.transaction(async (tx) => {
+    await nameLock(tx); // before the row: a rename takes them in this order (no deadlock between the two)
     const view = await lockView(tx, id);
     if (!view) return null;
     const held = await tx.select({ titleId: watchViewTitles.titleId, hand: watchViewTitles.kind }).from(watchViewTitles)
@@ -165,6 +167,7 @@ export async function undoWatchView(change: ViewChange): Promise<boolean> {
   return db.transaction(async (tx) => {
     switch (change.kind) {
       case "create": {
+        await nameLock(tx); // a delete: the table before the row, as every write that deletes or renames a view
         const view = await lockView(tx, change.view.id);
         if (!view || view.name !== change.view.name || !sameFilters(view.filters, change.view.filters)) return false;
         const [held] = await tx.select({ titleId: watchViewTitles.titleId }).from(watchViewTitles)

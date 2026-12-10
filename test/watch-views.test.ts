@@ -16,6 +16,7 @@ vi.mock("@/lib/auth", async (importOriginal) => ({
 }));
 
 const sql = testSql();
+type Sql = typeof sql;
 let q: typeof import("../src/db/watch-queries");
 let views: typeof import("../src/app/api/watch/views/route");
 let one: typeof import("../src/app/api/watch/views/[id]/route");
@@ -298,6 +299,35 @@ describe("undo", () => {
     await write(id, { titleId: "movie-1", add: true }); // moved on since `removed`
     expect((await undo(removed)).status).toBe(409);
     expect(await handRows()).toEqual([{ view_id: id, title_id: "movie-1", kind: "added" }]);
+  });
+});
+
+describe("locks", () => {
+  /** Until some lock on watch_views is waiting: the write under test has reached its lock. Asked on the open
+   * transaction's connection, since the test pool has one. */
+  async function untilWaiting(tx: Sql) {
+    for (let i = 0; i < 200; i++) {
+      const [w] = await tx<{ n: number }[]>`
+        SELECT count(*)::int AS n FROM pg_locks l JOIN pg_class c ON c.oid = l.relation
+        WHERE c.relname = 'watch_views' AND NOT l.granted`;
+      if (w.n > 0) return;
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    throw new Error("the write never waited on watch_views");
+  }
+
+  it("a delete waits behind a name write's table lock instead of deadlocking with it", async () => {
+    const { id } = await save("Disney Animated");
+    let deleting: Promise<Response> | undefined;
+    // A rename's order, held open here: the table lock, then the view's row.
+    await sql.begin(async (tx) => {
+      await tx`LOCK TABLE watch_views IN SHARE ROW EXCLUSIVE MODE`;
+      deleting = del(id);
+      await untilWaiting(tx as unknown as Sql);
+      await tx`SELECT id FROM watch_views WHERE id = ${id} FOR UPDATE`;
+    });
+    expect((await deleting!).status).toBe(200);
+    expect(await viewRows()).toEqual([]);
   });
 });
 
