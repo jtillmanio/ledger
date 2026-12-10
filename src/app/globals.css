@@ -895,6 +895,15 @@ body:has(.actionbar){--actionbar-h:68px}               /* 12 + 44 + 12 */
 .read-again{margin-top:.75rem}
 .detail-error{margin:.75rem 0;color:var(--ink-2)}
 .detail-error span{color:var(--muted)}
+/* A film's or show's detail (task 8.4, TASK-191; frames B20–B21): the book's one layout. A show's seasons and
+   the watch history are rows like the reads: the season or *S1* in the key column, the status a glyph beside
+   its word and the day, your rating as a grey badge at the row's end. */
+.title-seasons{list-style:none;margin:0;padding:0}
+.title-season{flex-wrap:wrap}
+.title-season .k{flex:0 0 4.5rem}
+.title-season .v{flex:1 1 10rem}
+.title-history .k{flex:0 0 2.5rem}
+.title-what{font-weight:600;color:var(--ink)}
 /* --- The issue sheet (task 3.5, TASK-080; mockup `issuedetail`) ----------
    Dates are grey catalogue facts. *Your record* is one row per run that places
    the issue: the run, its position, *this run*, and a toggle whose glyph is a
@@ -2904,5 +2913,6 @@ h3.deck-genre .n{font-size:.6875rem;font-weight:500;color:var(--muted)}
 .title-panel [aria-disabled="true"]{cursor:progress}
 @media (max-width:767px){
   .title-rating select,.title-day input{min-height:44px}
-  .title-row .status-toggle{min-height:44px;min-width:44px;padding-inline:.75rem}
+  /* The list row's badge, and the same control on the title's sheet and page (task 8.4). */
+  .title-row .status-toggle,.title-detail .status-toggle{min-height:44px;min-width:44px;padding-inline:.75rem}
 }

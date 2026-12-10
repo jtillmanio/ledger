@@ -8441,6 +8441,7 @@ body[data-vp="phone"] .screen[data-id="status"] .frame.fin-f[data-w="p360"]{disp
 
 <div class="notes"><h3>Show detail — seasons</h3>
   <ul>
+    <li><span class="chg">Dec 2026, task 8.4 (TASK-191).</span> <b>Superseded by frames B20–B22</b> in <code>design/MR-B2-Watch-screens-1.dc.html</code> (D-177), which the film and show sheets are built from (<code>src/components/TitleDetail.tsx</code>); this frame is kept, not redrawn. Built: the book sheet's one layout (hero, About, Details, a show's Seasons, Your record with the list's status control open, Watch history, each watch <i>First watch</i> or <i>Rewatch</i> with its day), a sheet over the list and a full page at <code>/watch/title/[id]</code> (D-157: never beside <code>/watch/add</code>; <code>/watch/[id]</code> redirects there). Still to come: the season sheet and its <i>‹ Show</i> (8.4, TASK-192), the franchise line (8.5), shelves (8.6), Park (8.8), where to watch and <i>Check for new seasons</i> (8.9), person links (8.10), re-dating a watch (8.4b).</li>
     <li><b>Desktop:</b> Hero and seasons on the left, everything reference-shaped on the right. Seasons are what you act on; About and Details are what you read once.</li>
     <li><b>The season list is the point.</b> Same checkbox control as the comics spine, at 52px rows — two to ten of them per show instead of hundreds of episodes.</li>
     <li><b>"2 of 2" in the header is derived</b>, from <code>show_progress</code> over <code>season_status</code>. Nothing writes a show-level status; it's a view, exactly like run progress over issues.</li>

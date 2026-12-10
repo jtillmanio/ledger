@@ -1,8 +1,12 @@
+import Link from "next/link";
 import { bookInitials, RowCover } from "@/components/Cover";
 import TitleStatus from "@/components/TitleStatus";
 import type { ListRow } from "@/db/watch-queries";
 import { runtimeWords, seasonProgress, seasonsWords } from "@/lib/format";
 import { DEFAULT_IMAGE_BASE } from "@/lib/tmdb";
+
+/** A film's or show's sheet (task 8.4, TASK-191): `/watch/title/{id}` (D-157: never beside `/watch/add`). */
+export const titleHref = (id: string) => `/watch/title/${id}`;
 
 /** A poster is `${imageBase}${size}${posterPath}`: w185, as the add screen's, sharp at 2× in the row's box. */
 const POSTER_SIZE = "w185";
@@ -30,8 +34,8 @@ export function titleProgress(row: ListRow): string | null {
  * One title on the watch list (task 8.3, TASK-187; frame B16, design/MR-B2-Watch-screens-1.dc.html): its
  * poster (the documented TMDB image base, so the page calls no API, ui.md), the title, the director (a film)
  * or creator (a show) on the second line, the facts in grey, a show's derived progress, and the status control
- * (`TitleStatus`), which writes the status, day and rating in place. The title opens the sheet once 8.4 builds
- * it; the name links to the person page with 8.10.
+ * (`TitleStatus`), which writes the status, day and rating in place. The title opens its sheet over the list, a
+ * full page on a direct load (task 8.4, `/watch/title/[id]`); the name links to the person page with 8.10.
  */
 export default function TitleRow({ row }: { row: ListRow }) {
   const facts = titleFacts(row);
@@ -41,7 +45,12 @@ export default function TitleRow({ row }: { row: ListRow }) {
     <article className="row cover-row title-row" data-title-id={row.id}>
       <RowCover url={poster} text={bookInitials(row.name)} />
       <div className="rb row-text">
-        <span className="row-head"><span className="row-title">{row.name}</span></span>
+        <span className="row-head">
+          <span className="row-title">
+            {/* No scroll: the list stays where it was under the sheet, and Back finds it there (task 8.4, AC-1). */}
+            <Link href={titleHref(row.id)} scroll={false} prefetch={false} className="book-link">{row.name}</Link>
+          </span>
+        </span>
         {row.person && (
           <span className="row-sub title-person">{row.kind === "tv" ? "Created by" : "Directed by"} {row.person}</span>
         )}

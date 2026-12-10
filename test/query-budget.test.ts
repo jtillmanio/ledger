@@ -82,6 +82,8 @@ const BUDGET: Record<string, { queries: number; waves: number }> = {
   "/watch": { queries: 1, waves: 1 },
   // The add screen (task 8.2): the page asks nothing; TMDB is asked by the route when you search.
   "/watch/add": { queries: 0, waves: 0 },
+  // A film's or show's page and sheet (task 8.4, TASK-191): its facts, credits, record, seasons and history, one read.
+  "/watch/title/[id]": { queries: 1, waves: 1 },
   "/login": { queries: 0, waves: 0 },
 };
 
@@ -149,6 +151,9 @@ beforeEach(async () => {
   await sql`INSERT INTO authors (id, name) VALUES ('au', 'Author')`;
   await sql`INSERT INTO book_universes (id, name) VALUES ('uni', 'Universe')`;
   await sql`UPDATE books SET author_id = 'au', universe_id = 'uni', universe_position = 1 WHERE id = 'b'`;
+  // A show with a season, for its page (task 8.4).
+  await sql`INSERT INTO titles (id, tmdb_id, kind, name) VALUES ('tv-1', 1, 'tv', 'Show')`;
+  await sql`INSERT INTO seasons (id, title_id, season_number, name) VALUES ('tv-1-s1', 'tv-1', 1, 'Season 1')`;
 });
 
 async function measure(render: () => Promise<unknown>) {
@@ -200,6 +205,8 @@ const pages: [string, () => Promise<unknown>][] = [
   ["/watch", async () => (await import("../src/app/watch/page")).default()],
   ["/watch/add", async () =>
     (await import("../src/app/watch/add/page")).default({ searchParams: Promise.resolve({}) })],
+  ["/watch/title/[id]", async () =>
+    (await import("../src/app/watch/title/[id]/page")).default({ params: Promise.resolve({ id: "tv-1" }) })],
   ["/login", async () =>
     (await import("../src/app/login/page")).default({ searchParams: Promise.resolve({}) })],
 ];

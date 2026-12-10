@@ -1062,6 +1062,11 @@ const UNMEASURED: Record<string, string> = {
     "the issue sheet, an intercept with no URL of its own: the issue route's tap opens it from a run's spine (task 3.5)",
   "/books/started":
     "the started-series review (task 5.37, TASK-218): its only links, the Inbox row and the Series list's line, are drawn only while it lists a series, so no tap has a link that is always there to start from; once every series is decided it is the caught-up slate",
+  "/@modal/(.)watch/title/[id]":
+    "the film and show sheet, an intercept with no URL of its own: a watch list row's title opens it (task 8.4, TASK-191)",
+  "/watch/title/[id]":
+    "a film's or show's page (task 8.4, TASK-191): its id is the owner's data, resolved from the watch list, and a preview's branch is a copy of live, which holds titles only once the owner adds them in the app (D-28: no import), so the route would fail every run until then",
+  "/watch/[id]": "a redirect to /watch/title/[id] (task 8.4, D-157): it draws nothing of its own",
 };
 
 
@@ -1229,11 +1234,13 @@ describe("the route list (scripts/perf/routes.mjs)", () => {
     }
   });
 
-  it("lists as unmeasured only the two intercept sheets (task 0.14e) and the started-series review (task 5.37)", () => {
+  it("lists as unmeasured only the intercept sheets (task 0.14e, 8.4), the started-series review (task 5.37) and the title page and its redirect (task 8.4)", () => {
     // The review's links (the Inbox row, the Series list's line) go once every series is decided, so a tap from them
-    // would fail every run after; its rows are the parked review's, which is measured.
+    // would fail every run after; its rows are the parked review's, which is measured. A title page waits for live to
+    // hold a title, and /watch/[id] only redirects to it.
     expect(Object.keys(UNMEASURED).sort())
-      .toEqual(["/@modal/(.)book/[id]", "/@modal/(.)comics/[runId]/issue/[issueId]", "/books/started"]);
+      .toEqual(["/@modal/(.)book/[id]", "/@modal/(.)comics/[runId]/issue/[issueId]", "/@modal/(.)watch/title/[id]",
+        "/books/started", "/watch/[id]", "/watch/title/[id]"]);
   });
 
   it("follows the 1.8c moves: the dashboard, the run list, and run taps that start from the list", () => {

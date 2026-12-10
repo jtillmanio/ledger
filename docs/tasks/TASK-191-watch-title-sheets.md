@@ -1,14 +1,14 @@
 ---
 id: TASK-191
 title: 8.4 Detail sheets — film, show, season (1 of 2) — film and show sheets, over the list or as a page
-status: Ready
+status: In progress
 depends_on: [TASK-187]
 size: M
 model: sonnet
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: e02074fb
 ---
 
 # TASK-191 — 8.4 Detail sheets — film, show, season (1 of 2) — film and show sheets, over the list or as a page
@@ -65,9 +65,44 @@ and that the sheet renders from cached `titles` and `seasons` with no TMDB call.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- Re-dating a watch, the first or a rewatch (D-214 (2)): no AC here asks for it, and it is a write, a route and tests of its own (a re-date can change which watch is the first, and so the status row's day). A new roadmap item, 8.4b, with a proposed Check (approved at plan)
+- The title route is `/watch/title/[id]` (D-157's rule; frame B24), the Check's `/watch/tv-1396` redirecting there: a candidate decision, and `docs/04-design.md` § 13's `/watch/[id]` corrected (approved at plan)
+- TASK-192: its season route is `/watch/title/[id]/season/[n]`, under this one; and B21's 44px tick column on the season rows, which this task draws without (the status control writes each season), is the season rows' to add when they open the season sheet (approved at plan)
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+_Approved 2026-12-09 at e02074fb ("approve plan with recommendations")._
+
+**Steps**
+
+1. **Read** (`src/db/watch-queries.ts`): `watchTitle(id)`, one statement, null for a missing or soft-deleted title. The title's facts (year, runtime, TMDB status, genres, network or studio, overview, poster), its directors or creators and its top five cast (billing order), its record (a film's `title_status` or a show's `show_progress` state; the title's rating and notes; a film's first-watch day), a show's totals, watched count and next season, its seasons from 1 (number, name, episodes, air year, status, started and watched days, rating), and the history: every `watch_events` row of the film or of the show's seasons, with its season number, oldest first (an undated watch first, as `watchBefore` orders them), then id; plus, for a film or season whose status is `watched` and none of whose events carries the status row's day, that day as its first watch (no backfill, no write: as `book_reads` reads a read status with no log row). Each item's first is *First watch*, the rest *Rewatch*. A season `watching` adds *Watching since {day}*.
+2. **Component** (`src/components/TitleDetail.tsx`): `TitleDetail` and `TitleDetailSkeleton`, the book sheet's one layout (design § 13, frames B20–B21): the hero (poster from `DEFAULT_IMAGE_BASE`, the title in Newsreader, *Directed by* / *Created by*, the facts line, genre tags, a show's progress), About (overview, or *No overview yet.*), Details (released, runtime or seasons and episodes, studio or network, directors or creators, cast, TMDB status), Seasons (a show: each season with episodes, year, status as glyph and text, its day and rating), *Your record* (the list's `TitleStatus`, open; the notes as text), *Watch history* (the list, or *Not watched yet*).
+3. **`TitleStatus`** takes `expanded` (open on first render), so the sheet draws it open as `BookDetail` draws `BookStatus`.
+4. **Routes**: `src/app/@modal/(.)watch/title/[id]/` `layout.tsx` (`RouteSheet`, labelled *Film* or *Show* by the id's prefix), `page.tsx`, `loading.tsx`, `error.tsx`; `src/app/watch/title/[id]/` `page.tsx` (with `generateMetadata`), `loading.tsx`, `error.tsx`; `src/app/watch/[id]/page.tsx` redirects a `movie-n` / `tv-n` id to `/watch/title/{id}`, anything else not found.
+5. **Links**: `TitleRow`'s title links to `/watch/title/{id}`; `WatchSearch`'s *Open* on a tracked result is a link there, its reason dropped.
+6. **Styles** in `src/app/globals.css` (tokens only) for what `.detail` doesn't already draw: the poster box, the season rows, the history rows.
+7. **Mockup**: `design/mockups.html` § `titledetail` and `design/mockups-index.md` point at B20–B22 as built by 8.4 (the frame kept as superseded, not redrawn).
+8. **Tests**, written first (below), then `verify.full` and the touched specs.
+
+**Files**: the eight route files above (new); `src/components/TitleDetail.tsx` (new); `src/db/watch-queries.ts` (the read; the task said `queries.ts`, but the watch reads live here); `src/components/TitleRow.tsx`, `src/components/WatchSearch.tsx` (links; **not in Files likely touched**, named by the task's Context notes); `src/components/TitleStatus.tsx` (`expanded`; **not listed**); `src/app/globals.css` (**not listed**); `design/mockups.html`, `design/mockups-index.md`; `test/watch-detail.test.tsx` (new), `test/e2e/watch-detail.spec.ts` (new), `test/e2e/watch-add.spec.ts`, `test/query-budget.test.ts`, `test/loading-states.test.tsx` (**not listed**: each pins a route list or the old *Open*).
+
+**Test strategy**
+
+- AC-1: `test/e2e/watch-detail.spec.ts` — "Back closes the sheet with the list's scroll and focus where they were"; "a direct visit to /watch/tv-1396, and a refresh, render the full page"; "the sheet asks TMDB nothing" (every `api.themoviedb.org` request from the page fails the test; the content is the seeded rows). `test/watch-detail.test.tsx` — "the sheet and the page render from the stored rows with fetch failing the test" (the server's half: both route pages rendered with `fetch` stubbed to throw and record).
+- AC-2: `test/watch-detail.test.tsx` "a film watched twice lists both, the second a rewatch"; spec "a film watched twice shows both watches, the second a rewatch".
+- AC-3: `test/watch-detail.test.tsx` "a show with three seasons lists each with its status"; spec "changing a season on the sheet shows on the list row once it closes".
+- AC-4: `test/watch-detail.test.tsx` "a missing or soft-deleted id reads null"; spec "a missing or removed title renders the not-found page".
+- AC-5: spec "the floor": focus on the heading and back on the row link by Esc, the close and Back; named controls ≥ 24px (44px on a phone); axe; contrast light and dark; no movement under reduced motion; screenshots at each `ui.viewports` width, light and dark; the loading and error states drawn (`swapMain`, as `watch-list.spec.ts`). `test/loading-states.test.tsx` adds both loading files; `test/query-budget.test.ts` budgets `/watch/title/[id]` at one query.
+- D-157: spec "/watch/add is not caught by the sheet".
+
+**Risks**: `router.refresh()` from the sheet must re-render the list behind it (AC-3); the book sheet's writes show it does, and the spec proves it here. `/watch/[id]` as a redirect is a dynamic segment beside static ones, but with no intercept on it (D-157's clash was the intercept's rewrite).
+
+**Size**: about 20 files, 8 of them thin route files copied from the book's; already the first half of a split, so kept whole.
+
+**Revisions after approval**
+
+1. `TitleDetailSkeleton` lives in its own file, `src/components/TitleDetailSkeleton.tsx` (new): `TitleDetail` imports `src/lib/tmdb.ts`, which is `server-only`, so the browser spec could not import the skeleton beside it for the loading-state swap.
+2. `test/perf.test.ts` lists the three new pages as unmeasured with their reasons (task 0.14c: the live database has no titles until the owner adds some, and `/watch/[id]` is a redirect), and `test/e2e/shard-times.json` gets the new spec's times so the shard plan stays balanced: neither was in the plan's file list.
 
 ## Review log
 

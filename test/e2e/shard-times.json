@@ -92,6 +92,7 @@
  "w1280-light|universes.spec.ts": 9000,
  "w1280-light|unlisted.spec.ts": 1900,
  "w1280-light|watch-add.spec.ts": 9000,
+ "w1280-light|watch-detail.spec.ts": 16000,
  "w360-dark|harness.spec.ts": 200,
  "w360-light|add-books-loading.spec.ts": 1100,
  "w360-light|add-books-owned.spec.ts": 2000,
@@ -195,6 +196,7 @@
  "w390-light|universes.spec.ts": 2700,
  "w390-light|unlisted.spec.ts": 1600,
  "w390-light|watch-add.spec.ts": 22000,
+ "w390-light|watch-detail.spec.ts": 76000,
  "w390-light|watch-list.spec.ts": 20000,
  "w390-reduced-motion|audiobooks.spec.ts": 400,
  "w390-reduced-motion|book-detail.spec.ts": 14400,
@@ -223,6 +225,7 @@
  "w390-reduced-motion|top-books.spec.ts": 700,
  "w390-reduced-motion|unlisted.spec.ts": 400,
  "w390-reduced-motion|watch-add.spec.ts": 3000,
+ "w390-reduced-motion|watch-detail.spec.ts": 18000,
  "w390-touch|audiobooks.spec.ts": 400,
  "w390-touch|book-detail.spec.ts": 23000,
  "w390-touch|book-list-search.spec.ts": 8300,
@@ -248,6 +251,7 @@
  "w390-touch|thumb-bar.spec.ts": 4000,
  "w390-touch|top-books.spec.ts": 1100,
  "w390-touch|unlisted.spec.ts": 700,
+ "w390-touch|watch-detail.spec.ts": 16000,
  "w412-light|author-universe.spec.ts": 5400,
  "w412-light|books-dashboard.spec.ts": 44100,
  "w412-light|dashboard-covers.spec.ts": 21300,
@@ -312,5 +316,6 @@
  "w768-light|top-books.spec.ts": 4900,
  "w768-light|universes.spec.ts": 6200,
  "w768-light|unlisted.spec.ts": 1700,
- "w768-light|watch-add.spec.ts": 9000
+ "w768-light|watch-add.spec.ts": 9000,
+ "w768-light|watch-detail.spec.ts": 16000
 }

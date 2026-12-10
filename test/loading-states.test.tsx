@@ -22,6 +22,8 @@ const routes: [string, string][] = [
   ["/parked", "../src/app/parked/loading"],
   ["/settings", "../src/app/settings/loading"],
   ["/watch", "../src/app/watch/loading"],
+  // A film's or show's page (task 8.4, TASK-191): the title's geometry, as the book page's.
+  ["/watch/title/[id]", "../src/app/watch/title/[id]/loading"],
 ];
 
 // What each dashboard route paints, by the piece's own markup (task 1.8d).

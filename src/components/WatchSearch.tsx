@@ -40,7 +40,7 @@ const rowName = (r: WatchSearchResult) => (r.year ? `${r.name} (${r.year})` : r.
  * Add a film or a show, the *Search* (task 8.2, TASK-185; F-51; frames B25–B27; D-28, D-64, D-177). One box
  * searches films and shows together through `POST /api/watch/search` (`useSearch`: 3 characters and a 500 ms
  * pause, or Enter at once). Each result is a poster, title, year and kind, so same-named titles are told
- * apart; a title you track shows its status and **Open**, not **Add**; a show carries *Watched through*, one
+ * apart; a title you track shows its status and **Open** (its sheet, task 8.4), not **Add**; a show carries *Watched through*, one
  * choice per season. **Add** writes through `POST /api/watch/titles` and its toast's **Undo** takes it back.
  *
  * Loading, rate-limited (a countdown, one retry at 0) and error are each a `role="status"` line, the error a
@@ -326,9 +326,8 @@ export default function WatchSearch({ initialQuery = "", note = null, first = fa
                   {here && badge ? (
                     <>
                       <span className={`bdg ${badge.tone}`}>{badge.glyph && <span aria-hidden="true">{badge.glyph}</span>}{badge.text}</span>
-                      {/* The title's page is 8.4's (TASK-191): drawn, aria-disabled, with its reason, as the bar's verbs wait. */}
-                      <button type="button" className="btn sec sm res-add" aria-disabled="true" aria-label={`Open ${rowName(r)}`}
-                        title="A title's page arrives with 8.4">Open</button>
+                      {/* The title's sheet (task 8.4, TASK-191): over this screen, a full page on a direct load. */}
+                      <Link className="btn sec sm res-add" href={`/watch/title/${here.titleId}`} aria-label={`Open ${rowName(r)}`}>Open</Link>
                     </>
                   ) : (
                     <button type="button" className="btn sm res-add" aria-label={`Add ${rowName(r)}`}
