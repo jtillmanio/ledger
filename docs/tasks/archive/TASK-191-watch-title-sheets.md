@@ -1,7 +1,7 @@
 ---
 id: TASK-191
 title: 8.4 Detail sheets — film, show, season (1 of 2) — film and show sheets, over the list or as a page
-status: Review
+status: Done
 depends_on: [TASK-187]
 size: M
 model: sonnet
