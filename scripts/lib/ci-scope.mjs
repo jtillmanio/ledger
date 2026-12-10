@@ -99,8 +99,12 @@ const MEDIUM_ROUTES = [
   [/^src\/app\/(?:books|book|parked|settings\/calibre)\//, "books", "a books route"],
   [/^src\/app\/@modal\/\(\.\)book\//, "books", "a books route"],
   [/^src\/app\/@modal\/\(\.\)comics\//, "comics", "a comics route"],
+  [/^src\/app\/@modal\/\(\.\)watch\//, "watch", "a watch route"],
   [/^src\/app\/api\/(?:calibre|follows|listen-queue|parked|plan)\//, "books", "a books API route"],
   [/^src\/app\/watch\//, "watch", "a watch route"],
+  // The watch routes' own API: the status write, the add's search and titles, the person field's matches.
+  // No spec outside the watch area calls them (test/ci-scope.test.ts).
+  [/^src\/app\/api\/watch\//, "watch", "a watch API route"],
 ];
 
 /**
@@ -119,6 +123,8 @@ export const MEDIUM_COMPONENTS = {
     "PlanShelf", "QuarterStrip", "QueueListen", "RailDrag", "RailStackSheet", "ReadAgain", "RebalanceSheet", "ReleaseDate",
     "SeriesBooks", "SeriesList", "SheetLinks", "ShelfBooks", "ShelfList", "TopBooks", "UniversesList", "YearDecision",
   ],
+  // The watch list's row, its status control and its filters (task 8.3, TASK-187, TASK-188): only /watch's.
+  watch: ["TitleRow", "TitleStatus", "WatchFilters"],
 };
 
 /** Shared paths, named so the scope job can say which one chose every area. */
