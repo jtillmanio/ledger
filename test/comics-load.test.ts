@@ -30,6 +30,8 @@ const BOOK_TABLES = [
   // Watch (task 8.1, TASK-182): nothing in it points at the comics, so the load leaves it as it was.
   "titles", "seasons", "franchises", "franchise_titles", "title_status", "season_status", "watch_events",
   "people", "title_credits", "shelf_titles", "title_providers", "title_provider_checks",
+  // Saved views (task 8.3, TASK-189): a view's filters and the titles it holds by hand.
+  "watch_views", "watch_view_titles",
 ];
 // Two tables hold both media. Their books rows are books-side; their comics
 // rows go with the comics.

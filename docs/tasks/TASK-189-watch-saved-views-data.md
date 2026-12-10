@@ -1,14 +1,14 @@
 ---
 id: TASK-189
 title: 8.3 Lists and season progress (4 of 5) — saved views: storage and membership, filter ∪ added − removed
-status: Ready
+status: In progress
 depends_on: [TASK-188]
 size: M
 model: opus
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 04c1434d
 ---
 
 # TASK-189 — 8.3 Lists and season progress (4 of 5) — saved views: storage and membership, filter ∪ added − removed
@@ -73,9 +73,41 @@ additions.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- Data model § 4.1's 8.3 row says storage is asked at the plan gate: record what was built (approved at plan) → `docs/03-data-model.md` § 4.1
+- The storage decision and AC-4's equivalent (approved at plan) → `docs/review/decisions.md` (a new D-n)
+- 2.9 reuse: what it can take from watch's views, and that storage is per list (approved at plan) → `docs/05-roadmap.md` § 2.9
+- TASK-190: the read and write API it renders, and `watchViewList`'s two sequential reads for `/watch`'s query budget (approved at plan) → `docs/tasks/TASK-190-watch-saved-views-screen.md` § Context
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved by the owner 2026-12-10 ("approve plan with recommendations"), storage included (the entry's stop-and-ask).
+
+**Storage** (migration 0050, generated): `watch_views(id text PK, name text NOT NULL, filters jsonb NOT NULL DEFAULT '{}')` and `watch_view_titles(view_id → watch_views ON DELETE CASCADE, title_id → titles ON DELETE CASCADE, kind text CHECK IN ('added','removed'), PK (view_id, title_id))`, so a title is added or removed, never both. No `user_id` (D-91); both in `CATALOG_TABLES`. `id` is the name's slug, `-2`… while taken, never regenerated (shelves' rule). `filters` is the canonical `WatchFilter`, normalised on write and on read through `parseWatchFilter` (unknown values dropped, never an error). A name in use among views (case and spacing aside, `shelfName`'s normalisation) is refused in the write under a table lock, not by an index (5.1's rule). No down file: only new tables.
+
+**Membership, derived on read** (hard rule 2): member = live title AND NOT removed AND ((filters non-empty AND filters match) OR added). The *added* tag = an `added` row AND the filters don't match it. *Removed* lists live titles with a `removed` row that the filters match.
+
+**AC-4's equivalent** (the AC allows one): *Add* always upserts `added`, *Remove* always upserts `removed` (replacing `added`), *Put back* deletes the `removed` row. So a matching title added by hand carries no tag (derived), and removing it later hides it, with no filter match run inside a write (one copy of the filter SQL, in `watchList`).
+
+1. Schema + `npm run db:generate` → `drizzle/0050_*.sql`; `export-tables.ts`. Verify: `test/export-tables.test.ts`, `test/watch-views.test.ts` AC-2.
+2. Reads in `src/db/watch-queries.ts`: `watchList`'s statement gains an optional view (still one statement, no fragment, so `/watch`'s query budget holds); `watchViews()` (id, name, filters, by name); `watchViewList(id)` → `{ view, rows: (ListRow & { added })[], removed: ListRow[] }` or null (two statements: the view, then its list).
+3. Writes in `src/db/watch-view-writes.ts` (new): `createWatchView`, `renameWatchView`, `deleteWatchView` (rows go with it; no title, status or event touched), `setWatchViewTitle(add | remove | put_back)`, each returning a change; `undoWatchView(change)` refusing (false) once anything moved since.
+4. Routes: `POST /api/watch/views` `{ name, filters? }` (create) or `{ undo: change }` (every undo, a deleted view's included, since its id is gone); `PATCH /api/watch/views/[id]` `{ name }` | `{ titleId, add: true }` | `{ titleId, remove: true }` | `{ titleId, putBack: true }`; `DELETE /api/watch/views/[id]`. 400 malformed, 404 no view or no live title, 409 name taken or undo stale; nothing written on any refusal.
+
+**Files**: `src/db/schema.ts`, `drizzle/0050_*.sql` + `drizzle/meta/*` (generated), `src/db/export-tables.ts`, `src/db/watch-queries.ts`, `src/db/watch-view-writes.ts` (new; not in the list: watch writes live beside `watch-writes.ts`, not in `writes.ts`), `src/app/api/watch/views/route.ts`, `src/app/api/watch/views/[id]/route.ts`, `test/watch-views.test.ts`. `src/db/queries.ts` and `src/db/writes.ts` are not changed (watch reads are `watch-queries.ts`'s).
+
+**Tests** (`test/watch-views.test.ts`, TEST database, routes called with `apiUserId` mocked):
+
+- AC-1: "a view saved as studio + film reopens with both filters set and takes a matching film added later"; "deleting a view changes no title"; "a film added by hand is a member, tagged added, though no filter matches it"; "a removed matching film is absent there, still on the unfiltered list, and Put back restores it"; "a view with no filters holds exactly its additions".
+- AC-2: no `user_id` column on either table (information_schema); both in `CATALOG_TABLES` (and `test/export-tables.test.ts`); a hand-added title soft-deleted afterwards is in no view.
+- AC-3: renaming (and creating) with a name in use, case and spacing aside, answers 409 and writes nothing.
+- AC-4: a matching title added then removed is hidden; while it matches it carries no *added* tag.
+- Undo: each write's change undone puts the rows back; a stale undo is 409 and writes nothing.
+
+*Revision 1 (Phase 3):* `test/comics-load.test.ts` pins every table as comics, books, mixed or a cache (task 1.29); the two tables join its watch list, as 8.9's did.
+
+**Risks**: none in data. `watchViewList` is two sequential reads; TASK-190's page budget accounts for it (follow-up below).
+
+**2.9 reuse**: the storage is watch's own (its hand rows are foreign keys to `titles`; a polymorphic member table is what data model 2.5e rules out). What 2.9 can reuse: the name rule, the slug id, the change/undo route shape, and the stored filters as the list's own parsed URL shape. The component is TASK-190's to shape.
 
 ## Review log
 
