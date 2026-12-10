@@ -1,7 +1,7 @@
 ---
 id: TASK-188
 title: 8.3 Lists and season progress (3 of 5) — filters: film or TV, genre, network, studio, person, length
-status: In progress
+status: Review
 depends_on: [TASK-187]
 size: M
 model: sonnet
@@ -29,7 +29,7 @@ You can narrow the watchlist to films or shows, a genre, a network, a studio, a 
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves: the person filter for a director narrows the list to titles crediting them as director, and the network filter *HBO* to titles listing HBO. TASK-189 and TASK-190 prove the views):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves: the person filter for a director narrows the list to titles crediting them as director, and the network filter *HBO* to titles listing HBO. TASK-189 and TASK-190 prove the views):
 test that marking every season watched flips the show's derived state
 to `watched` with nothing written to `title_status`; that marking one of three
 gives `watching` with `next_season = 2`; and that a film with no seasons still
@@ -45,10 +45,10 @@ in it with an *added* tag, though no filter matches it. A matching film
 removed from the view is absent there, still appears on the unfiltered list,
 and *Put back* restores it. A view with no filters shows exactly its
 additions.
-- [ ] AC-2: Given films of 1h50, 2h30 and 3h10, *under 2h* shows only the first and *over 3h* only the last; given shows of 1, 3 and 6 seasons, *2–4* shows only the second.
-- [ ] AC-3: Choosing film and a studio shows only that studio's films; reloading keeps both filters set.
-- [ ] AC-4: A person filter offers an actor billed in a show's top ten and lists that show; an actor billed eleventh is not offered (cast capped at ten).
-- [ ] AC-5: The filters meet the UX floor (`docs/04-design.md` § 10. The UX floor): a filter with no matches draws the empty state with a way to clear it, every chip and rail control a real control with a name and ≥ 24px, contrast in light and dark, screenshots at each `ui.viewports` width.
+- [x] AC-2: Given films of 1h50, 2h30 and 3h10, *under 2h* shows only the first and *over 3h* only the last; given shows of 1, 3 and 6 seasons, *2–4* shows only the second.
+- [x] AC-3: Choosing film and a studio shows only that studio's films; reloading keeps both filters set.
+- [x] AC-4: A person filter offers an actor billed in a show's top ten and lists that show; an actor billed eleventh is not offered (cast capped at ten).
+- [x] AC-5: The filters meet the UX floor (`docs/04-design.md` § 10. The UX floor): a filter with no matches draws the empty state with a way to clear it, every chip and rail control a real control with a name and ≥ 24px, contrast in light and dark, screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -70,6 +70,11 @@ additions.
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- TASK-189 stores `WatchFilter` as a view's `filters`: its shape, the parser and builder, and `watchList(filter)` (approved at plan) → docs/tasks/TASK-189-watch-saved-views-data.md § Context
+- TASK-196 moves the list to /watch/list: `WATCH_LIST_PATH` is the one constant, and the page, its loading state and the specs move together (approved at plan) → docs/tasks/TASK-196-watch-dashboard-page.md § Context
+- B19 draws the rail's *Filter* heading above the *All · Film · TV* segment; the page draws the segment first, then the heading above the rest of the rail. For the owner's preview walk → not tracked: cosmetic, the owner's call on the walk
+- watchPeople folds case in JS (`toLowerCase`) and in Postgres (`lower`), and does no accent folding, so *Penelope* won't find *Penélope* (schema-reviewer, minor) → not tracked: accepted as is; a few thousand people, revisit if a miss is reported
 
 ## Plan
 
@@ -134,9 +139,15 @@ touched-spec pass. Facets add a query: budget updated, still one wave.
 **Follow-ups (approved at plan)**: TASK-189 gets the `WatchFilter` shape and function names; TASK-196 gets
 `WATCH_LIST_PATH` (moving the list is one constant).
 
+**Plan revisions after approval (2, in the checkpoint commit)**:
+- Step 4: the phone and tablet chips wrap in a row (`.filters`, as B16 draws them) instead of scrolling in a
+  `GenreRow`-style row: a dropdown inside an `overflow-x` container is clipped.
+- Step 4: the rail has a *Network* and a *Studio* dropdown, not one *Network or studio* dropdown with a divider:
+  `ChipMenu` keys a choice on its label, and a network and a studio can share a name (Netflix, HBO).
+
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 PASS | Audit R1 PASS | Spec R1 APPROVE | Schema R1 APPROVE | UI: not run by ui-verifier (screenshots of the 360, 390 and 1280 states read by hand from the spec's run; not independent) | CI R1 pending
 
 ## Blocked
 
@@ -144,7 +155,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 1
+- Review rounds: 1
+- First-pass AC FAILs: 0 (one browser-spec failure on the way: *Clear filters* was 41px, fixed to 44px before the first push)
+- Plan revisions after approval: 2

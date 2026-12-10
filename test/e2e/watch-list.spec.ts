@@ -461,6 +461,9 @@ test("the filters meet the floor at every width, light and dark: real named cont
         await expectNoDanger(page);
       }
       await page.emulateMedia({ colorScheme: "light" });
+      // A fresh load, so the screenshot isn't taken mid-way through the colours' transition back to light.
+      await page.reload();
+      await expect(titles(page)).toHaveText(["Interstellar"]);
     }
     await screenshot(page, info, `watch-filters-${width}`);
   }

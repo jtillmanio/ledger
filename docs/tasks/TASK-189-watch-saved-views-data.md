@@ -26,6 +26,7 @@ A named view keeps its filters and the titles you added or removed by hand, and 
 - **2.9 is not built** (`docs/05-roadmap.md` § 2.9 owns saved views for the run list and the master list, *the same component and storage*). This task stores watch's views first; the plan says whether the API and component are shaped for 2.9 to reuse, and that note goes to 2.9 as a follow-up.
 - **Writes:** create, rename, delete (deleting a view changes no title), add, remove, put back; each with an Undo payload.
 - Decisions: D-91, D-110. Data model § 4.1's 8.3 row. Rules: `.claude/rules/schema.md`.
+- *From TASK-188 (8.3, PR #453):* `filters` is `src/lib/watch-filters.ts`'s `WatchFilter`: `{ kind?: "movie" | "tv"; genres?: string[] (every one must match); network?; studio?; person?: people.id; role?: "director" | "creator" | "cast"; length?: band }`, where a band belongs to the kind (films `under-2h | 2-3h | over-3h`, shows `1 | 2-4 | 5-plus`) and a band with no kind is dropped. Read a stored one through `parseWatchFilter(new URLSearchParams(watchFilterHref(filters).split("?")[1]))`, or store the object and run it through `watchList(filter)` (`src/db/watch-queries.ts`), which already takes it; `watchFilterHref(filter)` builds the link that reopens it, and `toggleGenre`, `withKind`, `withValue` and `withPerson` change one key. Validate `filters` on write with the parser's rules: unknown values are dropped, never an error.
 
 ## Acceptance criteria
 
