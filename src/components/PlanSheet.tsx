@@ -13,6 +13,7 @@ import type { PlanMove } from "@/db/writes";
 import { placeTag, quarterName, subParts } from "@/lib/format";
 import { opensLabel, type Opens } from "@/lib/plan-open";
 import { kWords } from "@/lib/plan-rail";
+import { DEFAULT_PLAN_VIEW, isPlanView, PLAN_VIEWS, type PlanView } from "@/lib/settings";
 import { useSearch } from "@/lib/use-search";
 
 /** The groups' headings, in `SUGGESTION_REASONS` order (the roadmap entry 2.10b's). */
@@ -30,6 +31,25 @@ export const GROUP_NAMES: Record<SuggestionReason, string> = {
 
 /** A group shows this many rows, then *More*. */
 export const GROUP_SHOWS = 5;
+
+/** The sheet's two views (task 5.38c, D-220), as its switch names them. */
+export const VIEW_NAMES: Record<PlanView, string> = { recommended: "Recommended", by_reason: "By reason" };
+
+/** The groups *Recommended* ranks into one list (TASK-225's sources): the rest stay headings below it. */
+const RANKED: readonly SuggestionReason[] = ["next_in_series", "next_on_shelf", "from_author", "from_read_author", "on_deck"];
+const BELOW = (Object.keys(GROUP_NAMES) as SuggestionReason[]).filter((r) => !RANKED.includes(r));
+
+/** The sheet's lede, by view and by target: each whole, as the copy pass (6.27) cites them. */
+const LEDE: Record<PlanView, { year: string; quarter: string }> = {
+  recommended: {
+    year: "Ranked by what you’ve read or put On deck most recently. Add a book to the year or to a specific quarter.",
+    quarter: "Ranked by what you’ve read or put On deck most recently. Tap each book to add it.",
+  },
+  by_reason: {
+    year: "Grouped by reason. Add a book to the year or to a specific quarter.",
+    quarter: "Grouped by reason. Tap each book to add it.",
+  },
+};
 
 /** Where a placement goes, as a row says it: `Q2` for a quarter, the bare year for a year. */
 const short = (period: string) => (period.includes("-Q") ? period.slice(5) : period);
@@ -197,6 +217,66 @@ function groupOrder(deckFirst: boolean): SuggestionReason[] {
   return deckFirst ? ["on_deck", ...all.filter((r) => r !== "on_deck")] : all;
 }
 
+async function saveView(view: PlanView) {
+  const res = await fetch("/api/settings", {
+    method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ planView: view }),
+  });
+  if (!res.ok) throw new Error(`settings PATCH ${res.status}`);
+}
+
+/**
+ * *Recommended · By reason* (task 5.38c, TASK-226, D-220; mockup `plan`): the sheet's view, a radio group labelled
+ * *View* of two native radios, so the arrow keys move the choice. A choice shows its view at once and is kept in
+ * `reading_settings.plan_view` (`PATCH /api/settings { planView }`), so the sheet opens on it next time. Choices go out
+ * one at a time, so an older answer never lands over a newer one; a save that fails puts the view before back and
+ * says so in the neutral error style. No Undo toast: the switch is its own undo.
+ */
+export function ViewSwitch({ view, onView }: { view: PlanView; onView: (view: PlanView) => void }) {
+  const id = useId();
+  const shown = useRef(view);
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  const [failed, setFailed] = useState<PlanView | null>(null);
+
+  function choose(next: PlanView) {
+    const prior = shown.current;
+    if (next === prior) return;
+    setFailed(null);
+    shown.current = next;
+    onView(next);
+    queue.current = queue.current.then(async () => {
+      try {
+        await saveView(next);
+      } catch {
+        if (shown.current !== next) return;
+        shown.current = prior;
+        onView(prior);
+        setFailed(prior);
+      }
+    });
+  }
+
+  return (
+    <div className="ps-view">
+      <div className="ps-view-row" role="radiogroup" aria-labelledby={`${id}k`}>
+        <span id={`${id}k`} className="ps-view-label">View</span>
+        <span className="opts">
+          {PLAN_VIEWS.map((v) => (
+            <label key={v} className="opt">
+              <input type="radio" name={`${id}view`} value={v} checked={view === v} onChange={() => choose(v)} />
+              {VIEW_NAMES[v]}
+            </label>
+          ))}
+        </span>
+      </div>
+      {failed && (
+        <p className="neutral-error small" role="alert">
+          <span aria-hidden="true">×</span> Couldn’t save the view. It’s back to {VIEW_NAMES[failed]}.
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** *Done planning*'s refusal, under the foot: the server's line, in the neutral error style (never red on a dashboard). */
 function PlanningError({ line }: { line: string }) {
   return <p className="neutral-error small" role="alert"><span aria-hidden="true">×</span> {line}</p>;
@@ -265,6 +345,11 @@ const SEARCH_FROM = 2;
  * `GET /api/plan/search` lists your books by title or author that can go in the target, in place of the groups,
  * each placed as a suggestion is. No match is one line with the groups kept below; Esc in a field with text clears
  * it (and only then, so Esc in an empty field still closes the sheet); an empty field shows the groups again.
+ *
+ * Two views (task 5.38c, TASK-226, D-220), switched under the search and remembered (`ViewSwitch`): *Recommended*, one
+ * ranked section of what you follow, authors you've read lately and On deck (the answer's `recommended`, already in
+ * order, each row with its own reason line), then *Coming out*, *Recently added*, *Fits the room left* and *A change of
+ * genre* as headings; or *By reason*, the groups above. *Left from Q4* (5.35) comes first in both.
  */
 function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFigures; onDone: () => void }) {
   const router = useRouter();
@@ -282,6 +367,9 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
     search.change(text);
   };
   const [rows, setRows] = useState<PlanSuggestion[] | "failed" | null>(null);
+  // *Recommended*'s ranked rows and the view the sheet shows (task 5.38c): both from the same answer as `rows`.
+  const [ranked, setRanked] = useState<PlanSuggestion[]>([]);
+  const [view, setView] = useState<PlanView | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const [more, setMore] = useState<ReadonlySet<string>>(new Set());
@@ -298,7 +386,13 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
     let live = true;
     fetch(`/api/plan/suggestions?target=${target}`, { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error("suggestions failed"))))
-      .then((body: { suggestions: PlanSuggestion[] }) => { if (live) setRows(body.suggestions); })
+      .then((body: { suggestions: PlanSuggestion[]; recommended?: PlanSuggestion[]; view?: unknown }) => {
+        if (!live) return;
+        setRows(body.suggestions);
+        setRanked(body.recommended ?? []);
+        // A view chosen in this sitting stands through a *Try again*.
+        setView((v) => v ?? (isPlanView(body.view) ? body.view : DEFAULT_PLAN_VIEW));
+      })
       .catch(() => { if (live) setRows("failed"); });
     return () => { live = false; };
   }, [target, attempt]);
@@ -416,12 +510,15 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
   const matches = (found.phase === "answered" || found.phase === "loading") && hits
     ? hits.filter((h) => !hidden.has(h.id)) : [];
   const matching = matches.length > 0;
+  const loaded = Array.isArray(rows) && rows.length > 0 ? rows : null;
+  const shownView = view ?? DEFAULT_PLAN_VIEW;
+  // *Recommended*: one ranked section, then the headings it doesn't rank; *By reason*: today's groups (task 5.38c).
+  const sections: ("recommended" | SuggestionReason)[] = shownView === "recommended"
+    ? ["recommended", ...BELOW] : groupOrder(target === figures.due);
 
   return (
     <div className="ps">
-      <p className="lede ps-lede">
-        {isYear ? "Grouped by reason. Add a book to the year or to a specific quarter." : "Grouped by reason. Tap each book to add it."}
-      </p>
+      <p className="lede ps-lede">{LEDE[shownView][isYear ? "year" : "quarter"]}</p>
       <form className="ps-search" role="search" aria-label="Find a book to plan"
         onSubmit={(e) => { e.preventDefault(); if (search.q.trim().length >= SEARCH_FROM) search.submit(); }}>
         <label htmlFor={`${searchId}q`} className="ps-search-label">Title or author</label>
@@ -447,6 +544,8 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
           <button type="button" className="btn sec sm" onClick={() => search.run(found.q)}>Try again</button>
         </div>
       )}
+      {/* The view's switch (task 5.38c): after the search, which stays the first control; gone while matches stand in. */}
+      {!matching && loaded && view && <ViewSwitch view={view} onView={setView} />}
       <Budget target={target} figures={figures} />
       {leftFrom && target === figures.due && <LeftFrom quarter={leftFrom} onDecided={() => router.refresh()} />}
       {matching && (
@@ -476,15 +575,17 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
           <Link href="/books/list" prefetch={false} className="btn sm">Open the Library</Link>
         </div>
       )}
-      {!matching && Array.isArray(rows) && rows.length > 0 && groupOrder(target === figures.due).map((reason) => {
-        const group = rows.filter((r) => r.reason === reason && !hidden.has(r.id));
+      {!matching && loaded && sections.map((reason) => {
+        const group = (reason === "recommended" ? ranked : loaded.filter((r) => r.reason === reason))
+          .filter((r) => !hidden.has(r.id));
         if (group.length === 0) return null;
         const open = more.has(reason);
         const shown = open ? group : group.slice(0, GROUP_SHOWS);
         const headingId = `ps-${reason}`;
+        const name = reason === "recommended" ? VIEW_NAMES.recommended : GROUP_NAMES[reason];
         return (
           <section key={reason} className="ps-group" data-reason={reason} aria-labelledby={headingId}>
-            <h3 id={headingId} className="ps-k">{GROUP_NAMES[reason]}</h3>
+            <h3 id={headingId} className="ps-k">{name}</h3>
             <ul className="ps-rows">{shown.map(rowOf)}</ul>
             {!open && group.length > GROUP_SHOWS && (
               <button type="button" className="btn sec sm ps-more" onClick={(e) => {
@@ -494,7 +595,7 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
                 setTimeout(() => list?.children[GROUP_SHOWS]?.querySelector<HTMLElement>("button")?.focus(), 0);
               }}>
                 More<span className="mono"> ({group.length - GROUP_SHOWS})</span>
-                <span className="sr-only"> in {GROUP_NAMES[reason]}</span>
+                <span className="sr-only"> in {name}</span>
               </button>
             )}
           </section>

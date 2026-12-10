@@ -73,12 +73,20 @@ const clean = () => withSql(async (sql) => {
 let savedSettings: Record<string, unknown> | undefined;
 let savedAcceptance: Record<string, unknown> | undefined;
 
-/** This file's settings: PACE, and `weeks` before the next quarter opens. */
+/**
+ * This file's settings: PACE, and `weeks` before the next quarter opens. The sheet opens on *By reason*: the tests
+ * written before task 5.38c are about its groups; 5.38c's own tests choose *Recommended* (`setView`).
+ */
 const setPace = (weeks = 2) => withSql(async (sql) => {
   await sql`DELETE FROM reading_settings WHERE user_id = ${E2E_USER}`;
-  await sql`INSERT INTO reading_settings (user_id, minutes_per_day, words_per_minute, plan_opens_weeks)
-            VALUES (${E2E_USER}, ${PACE.minutes}, ${PACE.wpm}, ${weeks})`;
+  await sql`INSERT INTO reading_settings (user_id, minutes_per_day, words_per_minute, plan_opens_weeks, plan_view)
+            VALUES (${E2E_USER}, ${PACE.minutes}, ${PACE.wpm}, ${weeks}, 'by_reason')`;
 });
+/** The sheet's view as `reading_settings` keeps it (task 5.38c). */
+const setView = (view: "recommended" | "by_reason") =>
+  withSql((sql) => sql`UPDATE reading_settings SET plan_view = ${view} WHERE user_id = ${E2E_USER}`);
+const planView = () => withSql(async (sql) =>
+  (await sql<{ plan_view: string }[]>`SELECT plan_view FROM reading_settings WHERE user_id = ${E2E_USER}`)[0]?.plan_view);
 
 test.beforeAll(async () => {
   await withSql(async (sql) => {
@@ -830,4 +838,177 @@ test("AC-5: the search at every width, light and dark: a labelled field, named 4
       await expect(p).toHaveCount(0);
     }
   }
+});
+
+// --- Task 5.38c, 2 of 2 (TASK-226; F-65, D-220): Recommended, or by reason -----------------------------------------
+// The sheet opens with a switch, *View*: *Recommended*, one ranked section of what you follow, authors you've read
+// lately and On deck (TASK-225's order), then today's other headings; or *By reason*, today's headings. The choice is
+// kept in reading_settings.plan_view, so the sheet opens on it after a reload. The fixture is the roadmap Check's, its
+// days counted back from today so it holds on any day: series S followed Reading, last read 10 days ago; author A, not
+// followed, last read 100 days ago (inside the default 3 years); To read book D put On deck yesterday; and a To read
+// book coming out today, which only *Coming out* lists.
+
+const RANKED_AGO = { s: 10, a: 100 };
+/** The year of the day `days` before today: A's reason line names it. */
+const yearAgo = (days: number) => new Date(Date.parse(`${today()}T12:00:00Z`) - days * 86_400_000).toISOString().slice(0, 4);
+
+async function seedRanked() {
+  await clean();
+  await withSql(async (sql) => {
+    const book = (key: string, title: string, x: { series?: string; position?: number; author?: string } = {}) =>
+      sql`INSERT INTO books (id, title, author_id, series_id, series_position)
+        VALUES (${id(key)}, ${title}, ${x.author ? id(x.author) : null}, ${x.series ? id(x.series) : null}, ${x.position ?? null})`;
+    const toRead = (key: string) => sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${E2E_USER}, ${id(key)}, 'to_read')`;
+    const read = (key: string, ago: number) => sql`INSERT INTO book_status (user_id, book_id, status, finished_on, finished_on_precision)
+      VALUES (${E2E_USER}, ${id(key)}, 'read', (${today()}::date - ${ago}::int), 'exact')`;
+
+    await sql`INSERT INTO book_series (id, name) VALUES (${id("rs")}, 'Sheet Ranked Saga')`;
+    await book("rs-1", "Sheet Ranked Saga 1", { series: "rs", position: 1 });
+    await book("rs-2", "Sheet Ranked Saga 2", { series: "rs", position: 2 });
+    await sql`INSERT INTO series_follows (user_id, series_id, state) VALUES (${E2E_USER}, ${id("rs")}, 'reading')`;
+    await read("rs-1", RANKED_AGO.s); await toRead("rs-2");
+
+    await sql`INSERT INTO authors (id, name) VALUES (${id("rau")}, 'Sheet Ranked Author')`;
+    await book("ra-1", "Sheet Ranked Author One", { author: "rau" });
+    await book("ra-2", "Sheet Ranked Author Two", { author: "rau" });
+    await read("ra-1", RANKED_AGO.a); await toRead("ra-2");
+
+    await book("rd", "Sheet Ranked Deck"); await toRead("rd");
+    await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal, added_at) VALUES (${E2E_USER}, ${id("rd")}, 'on_deck',
+      (SELECT COALESCE(MAX(ordinal), 0) + 1 FROM reading_plan WHERE user_id = ${E2E_USER} AND period = 'on_deck'),
+      now() - interval '1 day')`;
+
+    await book("rrel", "Sheet Ranked Release"); await toRead("rrel");
+    await sql`INSERT INTO releases (book_id, release_date) VALUES (${id("rrel")}, ${today()})`;
+  });
+}
+const RANKED_IDS = ["rd", "rs-2", "ra-2"];
+
+/** Opens the sheet on the quarter you're in, on `view`, with the fixture's books loaded. */
+async function openRanked(page: Page, view: "recommended" | "by_reason" = "recommended") {
+  await setView(view);
+  const p = await open(page);
+  await expect(p.getByRole("radiogroup", { name: "View" })).toBeVisible();
+  return p;
+}
+/** The *Recommended* section's books, every one (*More* opened if it is there). */
+async function rankedBooks(p: Locator) {
+  const ranked = group(p, "recommended");
+  const more = ranked.getByRole("button", { name: /^More/ });
+  if (await more.count()) await more.click();
+  return ranked.locator("li.ps-row").evaluateAll((els) => els.map((el) => el.getAttribute("data-book")));
+}
+
+test.describe("5.38c: Recommended, or by reason", () => {
+  test.beforeEach(async () => { await seedRanked(); });
+  // The rest of the file reads By reason (setPace).
+  test.afterEach(async () => { await setView("by_reason"); });
+
+  test("Check, AC-2: Recommended lists D, then S's next book, then A's book, each once with its reason line; Coming out stays its own heading below", async ({ page }) => {
+    const p = await openRanked(page);
+    const ranked = group(p, "recommended");
+    await expect(ranked.getByRole("heading", { level: 3, name: "Recommended" })).toBeVisible();
+    await expect(p.getByRole("radio", { name: "Recommended" })).toBeChecked();
+    // In that order (the E2E user's other books may rank among them), each once on the sheet.
+    const ours = RANKED_IDS.map(id);
+    expect((await rankedBooks(p)).filter((b) => ours.includes(b!))).toEqual(ours);
+    for (const key of RANKED_IDS) await expect(row(p, key)).toHaveCount(1);
+    await expect(row(ranked, "rd").locator(".ps-why")).toHaveText("On deck");
+    await expect(row(ranked, "rs-2").locator(".ps-why")).toHaveText("Next in Sheet Ranked Saga · you've read 1 of 2");
+    await expect(row(ranked, "ra-2").locator(".ps-why"))
+      .toHaveText(`You've read 1 by Sheet Ranked Author · last in ${yearAgo(RANKED_AGO.a)}`);
+    // Coming out: its own heading, after Recommended, holding the release.
+    const coming = group(p, "coming_out");
+    await expect(coming.getByRole("heading", { level: 3, name: "Coming out in this period" })).toBeVisible();
+    await expect(row(coming, "rrel")).toBeVisible();
+    const order = await p.locator("section.ps-group").evaluateAll((els) => els.map((el) => el.getAttribute("data-reason")));
+    expect(order[0]).toBe("recommended");
+    expect(order.indexOf("coming_out")).toBeGreaterThan(0);
+    // The ranked sources have no headings of their own in this view.
+    for (const reason of ["next_in_series", "next_on_shelf", "from_author", "from_read_author", "on_deck"]) {
+      await expect(group(p, reason)).toHaveCount(0);
+    }
+  });
+
+  for (const at of ["w390-light", "w1280-light"]) {
+    test(`Check, AC-1, AC-3 (${at}): the switch is a labelled group of two that works by keyboard; By reason lists them under today's headings and the sheet opens on it after a reload; nothing red, axe clean`, { tag: `@at-${at}` }, async ({ page }) => {
+      let p = await openRanked(page);
+      const view = p.getByRole("radiogroup", { name: "View" });
+      await expect(view.getByRole("radio")).toHaveCount(2);
+      const recommended = view.getByRole("radio", { name: "Recommended" });
+      const byReason = view.getByRole("radio", { name: "By reason" });
+      await expect(recommended).toBeChecked();
+      await noDanger(page, p);
+      await expectNoAxeViolations(page, AXE);
+
+      // Focus the group (its checked radio), then the arrow key moves the choice.
+      await recommended.focus();
+      await page.keyboard.press("ArrowRight");
+      await expect(byReason).toBeChecked();
+      await expect(byReason).toBeFocused();
+      await expect(group(p, "recommended")).toHaveCount(0);
+      await expect(row(group(p, "on_deck"), "rd")).toBeVisible();
+      await expect(row(group(p, "next_in_series"), "rs-2")).toBeVisible();
+      await expect(row(group(p, "from_read_author"), "ra-2")).toBeVisible();
+      await expect(row(group(p, "coming_out"), "rrel")).toBeVisible();
+      await expect.poll(planView).toBe("by_reason");
+      await noDanger(page, p);
+      await expectNoAxeViolations(page, AXE);
+
+      // After a reload the sheet opens on By reason.
+      await page.reload();
+      p = await open(page);
+      await expect(p.getByRole("radio", { name: "By reason" })).toBeChecked();
+      await expect(row(group(p, "next_in_series"), "rs-2")).toBeVisible();
+      await expect(group(p, "recommended")).toHaveCount(0);
+
+      // And back by keyboard.
+      await p.getByRole("radio", { name: "By reason" }).focus();
+      await page.keyboard.press("ArrowLeft");
+      await expect(p.getByRole("radio", { name: "Recommended" })).toBeChecked();
+      await expect(row(group(p, "recommended"), "rd")).toBeVisible();
+      await expect.poll(planView).toBe("recommended");
+    });
+  }
+
+  test("AC-6: the switch and Recommended at every width, light and dark: a labelled radio group, 44px options on a phone, an h3, Put in named for its book, contrast, nothing red, axe, screenshots", { tag: "@at-w390-light" }, async ({ page }, info) => {
+    for (const scheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      for (const [width, height] of [[360, 780], [390, 844], [412, 915], [768, 1024], [1024, 768], [1280, 800]]) {
+        await page.setViewportSize({ width, height });
+        const p = await openRanked(page);
+        const view = p.getByRole("radiogroup", { name: "View" });
+        await expect(view.getByRole("radio")).toHaveCount(2);
+        await expect(p.locator(".ps-view-label")).toBeVisible();
+        const min = width < 768 ? 44 : 24;
+        for (const box of await view.locator("label.opt").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height))) {
+          expect(box, `a View option at ${width}px`).toBeGreaterThanOrEqual(min);
+        }
+        const ranked = group(p, "recommended");
+        await expect(ranked.getByRole("heading", { level: 3, name: "Recommended" })).toBeVisible();
+        // Every Put in on the ranked rows names its book (an On deck row's verb is Move here, also named for it).
+        const puts = (await ranked.locator("li.ps-row").evaluateAll((els) => els.map((el) => ({
+          title: el.querySelector(".ps-title")?.textContent ?? "",
+          name: [...el.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Put in"))?.textContent ?? "",
+        })))).filter((r) => r.name !== "");
+        expect(puts.length).toBeGreaterThanOrEqual(2);
+        await expect(row(ranked, "rd").getByRole("button", { name: /^Move here/ }))
+          .toHaveAccessibleName(new RegExp(`^Move here\\s*:\\s*Sheet Ranked Deck to Q${NOW_Q} ${THIS}$`));
+        for (const { title, name } of puts) expect(name).toMatch(new RegExp(`^Put in Q${NOW_Q}: ${title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`));
+        await expectNoHorizontalScroll(page);
+        expect(await contrastFailures(page), `recommended ${width}px ${scheme}`).toEqual([]);
+        await noDanger(page, p);
+        await expectNoAxeViolations(page, AXE);
+        await screenshot(page, info, `5.38c-plan-sheet-recommended-${width}-${scheme}`);
+
+        await view.getByRole("radio", { name: "By reason" }).check();
+        await expect(group(p, "next_in_series")).toBeVisible();
+        expect(await contrastFailures(page), `by reason ${width}px ${scheme}`).toEqual([]);
+        await noDanger(page, p);
+        await screenshot(page, info, `5.38c-plan-sheet-by-reason-${width}-${scheme}`);
+        await page.keyboard.press("Escape");
+        await expect(p).toHaveCount(0);
+      }
+    }
+  });
 });

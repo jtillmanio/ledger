@@ -345,7 +345,8 @@ test("the planning sheet's On deck group tags the reread; Move here puts it in t
   await opener.click();
   const panel = page.locator('.sheet[role="dialog"], aside.plan-side');
   await expect(panel).toBeVisible();
-  const match = panel.locator(`section.ps-group[data-reason="on_deck"] li.ps-row[data-book="${READ.id}"]`);
+  // Under *On deck* in *By reason*, in the ranked section in *Recommended* (task 5.38c): either is the sheet's view.
+  const match = panel.locator(`section.ps-group:is([data-reason="on_deck"], [data-reason="recommended"]) li.ps-row[data-book="${READ.id}"]`);
   await expect(match.locator(".ps-tag")).toHaveText("Reread");
   // Every On deck row's target is On deck (TASK-220), so the verb is Move here.
   await match.getByRole("button", { name: /^Move here/ }).click();

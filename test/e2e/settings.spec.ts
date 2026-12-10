@@ -1052,6 +1052,12 @@ const THIS_QUARTER = `${easternYear()}-Q${Math.floor((Number(today().slice(5, 7)
  * book: the group as the browser draws it, which only draws that book once Settings' years reach back to its read.
  */
 async function sheetHoldsFixtureBook(page: Page) {
+  // The group and its heading are *By reason*'s (task 5.38c, TASK-226): the sheet is set to open on it.
+  const sql = testSql();
+  try {
+    await sql`INSERT INTO reading_settings (user_id, plan_view) VALUES (${E2E_USER}, 'by_reason')
+              ON CONFLICT (user_id) DO UPDATE SET plan_view = 'by_reason'`;
+  } finally { await sql.end(); }
   await page.goto(`/books/plan?year=${easternYear()}`);
   const opener = page.locator(`button[data-plan-target="${THIS_QUARTER}"]`).first();
   await hydrated(opener);

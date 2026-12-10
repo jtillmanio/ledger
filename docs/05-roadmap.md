@@ -6428,7 +6428,7 @@ it is converted.
     `reading_plan` row changes; afterwards `plan_suggestions` lists A's book 2
     under *Next in a series you're reading*.
 
-- ☐ 5.38c **Recommended, or by reason: the planning sheet's two views** · M.
+- ☑ 5.38c **Recommended, or by reason: the planning sheet's two views** · M.
   Owner, 2026-12-08, at TASK-219's plan gate (D-220, **amends D-104**'s
   groups as the one view). The owner asked for *a good Recommended list*:
   what you follow, the series and universes you're in the middle of (5.38b

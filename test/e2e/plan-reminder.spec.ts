@@ -59,8 +59,9 @@ test.beforeAll(async () => {
     [savedSettings] = await sql`SELECT * FROM reading_settings WHERE user_id = ${E2E_USER}`;
     savedPlanned = await sql<{ period: string; planned_at: Date }[]>`SELECT period, planned_at FROM quarter_planned`;
     await sql`DELETE FROM reading_settings WHERE user_id = ${E2E_USER}`;
-    await sql`INSERT INTO reading_settings (user_id, minutes_per_day, words_per_minute, plan_opens_weeks)
-              VALUES (${E2E_USER}, 60, 185, ${WEEKS})`;
+    // *By reason*: the sheet's On deck first on the reminder's quarter is that view's (task 5.38c, TASK-226, AC-4).
+    await sql`INSERT INTO reading_settings (user_id, minutes_per_day, words_per_minute, plan_opens_weeks, plan_view)
+              VALUES (${E2E_USER}, 60, 185, ${WEEKS}, 'by_reason')`;
   });
 });
 test.afterAll(async () => {

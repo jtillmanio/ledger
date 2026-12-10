@@ -1363,6 +1363,13 @@ body:has(.actionbar){--actionbar-h:68px}               /* 12 + 44 + 12 */
 .ps-search-label{display:block;font-size:.8125rem;font-weight:600;color:var(--ink-2);margin:0 0 .375rem}
 .ps-search input.txt{width:100%;box-sizing:border-box;min-height:44px}
 .ps-search-line p{margin:.375rem 0 0;font-size:.8125rem;color:var(--ink-2)}
+/* The view's switch (task 5.38c, TASK-226): *View*, then Recommended · By reason as .opts radios; 44px on a phone. */
+.ps-view{margin:.625rem 0 0}
+.ps-view-row{display:flex;flex-wrap:wrap;align-items:center;gap:.375rem .625rem}
+.ps-view-label{font-size:.8125rem;font-weight:600;color:var(--ink-2)}
+.ps-view .opts{margin:0}
+.ps-view .neutral-error{margin:.375rem 0 0}
+@media (max-width:767px){ .ps-view .opt{min-height:44px;padding:0 .875rem} }
 .ps-matches .ps-k{margin-top:.75rem}
 .ps-budget{margin:.5rem 0 .25rem;border-radius:var(--r-lg);background:var(--raise);padding:.625rem .875rem}
 .ps-line{display:flex;flex-wrap:wrap;gap:.25rem .75rem;align-items:baseline;justify-content:space-between;margin:0;
