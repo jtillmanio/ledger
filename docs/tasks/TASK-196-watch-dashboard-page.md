@@ -1,7 +1,7 @@
 ---
 id: TASK-196
 title: 8.7 Watch dashboard (2 of 3) — /watch becomes the dashboard, the list moves to /watch/list
-status: In progress
+status: Review
 depends_on: [TASK-195, TASK-187]
 size: M
 model: sonnet
@@ -33,17 +33,17 @@ Watch opens on a dashboard like comics and books: what you're watching now with 
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves, in the browser: the Now and Up next slots for the seeded shows, *Paused* in grey, and the feel-pass screenshots. TASK-195 proves the reads, TASK-197 the franchise rail; TASK-197's merge ticks 8.7):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves, in the browser: the Now and Up next slots for the seeded shows, *Paused* in grey, and the feel-pass screenshots. TASK-195 proves the reads, TASK-197 the franchise rail; TASK-197's merge ticks 8.7):
 test that a show with season 1 watched and season 2 watching appears
 once in Now and not in Up next; that a show with every season watched appears in
 neither; that the genre filter narrows the queue without changing its order; and
 that the franchise rail renders 7 of 14 for a seeded Star Wars franchise.
 A show untouched for 29 days renders under *Paused* in grey, and one touched
 yesterday does not. The feel-pass screenshots.
-- [ ] AC-2: Given a show with season 2 watching, Now shows it once with **Mark S2 watched**, and pressing it marks season 2 watched with an Undo toast.
-- [ ] AC-3: **Start S3** on an Up next show navigates to its season 3 and writes nothing; **Start** on a film opens its sheet.
-- [ ] AC-4: `/watch/list` shows the list with its filters and views, and no link in the app still sends the list to `/watch`.
-- [ ] AC-5: The dashboard meets the UX floor (`docs/04-design.md` § 10. The UX floor): the empty dashboard (B27), loading skeleton and error drawn, no computed colour equal to `--danger`, every verb a real button with a name (≥ 44px in the thumb bar), contrast in light and dark, reduced motion respected, screenshots at each `ui.viewports` width, light and dark.
+- [x] AC-2: Given a show with season 2 watching, Now shows it once with **Mark S2 watched**, and pressing it marks season 2 watched with an Undo toast.
+- [x] AC-3: **Start S3** on an Up next show navigates to its season 3 and writes nothing; **Start** on a film opens its sheet.
+- [x] AC-4: `/watch/list` shows the list with its filters and views, and no link in the app still sends the list to `/watch`.
+- [x] AC-5: The dashboard meets the UX floor (`docs/04-design.md` § 10. The UX floor): the empty dashboard (B27), loading skeleton and error drawn, no computed colour equal to `--danger`, every verb a real button with a name (≥ 44px in the thumb bar), contrast in light and dark, reduced motion respected, screenshots at each `ui.viewports` width, light and dark.
 
 ## Out of scope
 
@@ -68,9 +68,10 @@ yesterday does not. The feel-pass screenshots.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- *Where to watch* on the Now hero (frame B1) needs the hero title's provider snapshot, a read this plan leaves out (approved at plan)
-- *Start S{n}* links to the show sheet's season row until the season sheet exists; repoint it to `/watch/title/[id]/season/[n]` (approved at plan)
-- The list now lives at `/watch/list`, which the saved views' screen builds on (approved at plan)
+- *Where to watch* on the Now hero (frame B1) needs the hero title's provider snapshot, a read this plan leaves out (approved at plan) → docs/tasks/TASK-197-watch-position-telescope.md § Context
+- *Start S{n}* links to the show sheet's season row until the season sheet exists; repoint it to `/watch/title/[id]/season/[n]` (approved at plan) → docs/tasks/TASK-192-watch-season-sheet.md § Context
+- The list now lives at `/watch/list`, which the saved views' screen builds on, and `watchFilterHref` now builds `/watch/list?…` (approved at plan) → docs/tasks/TASK-190-watch-saved-views-screen.md § Context (TASK-189 merged first, PR #456: its reads take a filter and build no link, so it needed no note)
+- `main`'s browser suite is over D-161's 6.0-minute ceiling again (run 48498199173: 60.3 min, 6.03 a shard at ten), so every full-scope PR fails `e2e-budget` before its own tests count; this PR adds 0.2 min and asks for `e2e-growth` (found at the ready gates; new work, Check proposed) → docs/05-roadmap.md § 0.19, docs/06-tasklist.md § 0.19
 
 ## Plan
 
@@ -146,13 +147,19 @@ check may rebase. The *Where to watch* line B1 draws on the hero needs a provide
 
 _Filled by /implement-task. One line per round._
 
+- Verify R1 FAIL(2: e2e-shards balance 1.0357 > 1.03 with the new spec unpriced; eslint-ignores 5s timeout under load) → R2 PASS | Browser (touched specs, local) R1 FAIL(3: skeleton read before paint, error swap waited on the hidden bar at 1280, watch-detail hydration race) → R2 PASS
+- Spec R1 CHANGES (AC-3 UNTESTED: `scroll={false}` dropped the `#season-3` hash; AC-4 PLAN GAP: the planned unit check; out-of-plan files unrecorded) → R2 APPROVE (one nit, fixed)
+- Audit R1 PASS (notes: the B27 first-run test is a guard, it passes at base; `/watch`'s query budget is a ceiling)
+- UI R1 NOT RUN: the ui-verifier could not sign in (the permission system refused its read of APP_PASSCODE); the floor at the six widths, light and dark, is covered by watch-dashboard.spec.ts, and the owner's preview walk stands
+- CI R1 (331f5c30, full scope): tests, scope and all ten e2e shards green; `e2e-budget` FAIL, the suite projected at 6.0 min a shard because `main` alone is at 6.03 (+0.2 min from this PR): needs the owner's `e2e-growth` label (roadmap 0.19 placed)
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 2 (spec), 1 (audit), 1 not run (UI)
+- First-pass AC FAILs: 2 (AC-3 untested, AC-4 plan gap)
+- Plan revisions after approval: 1 (SeasonAnchor, after spec R1)

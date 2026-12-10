@@ -592,6 +592,29 @@ a browser spec run with `node scripts/test-files.mjs test/e2e/settings.spec.ts`,
 leave `git status --porcelain` printing nothing; `test/e2e-guard.test.ts` (or a
 new test) pins the config key or the ignore line. *(Check proposed by Claude at
 TASK-223's close-out; the owner agrees it by merging or edits it first.)*
+### ☐ 0.19 The browser suite is back under its ceiling · M
+
+*From 8.7 (TASK-196, PR #457).* `main`'s run 48498199173 (068caf5d) took 60.3
+minutes over 2,202 test runs: 6.03 minutes a shard at ten, over D-161's 6.0
+ceiling, up from about 5.5 after 0.17b's trim (PR #409) as later tasks added
+their tests. `e2e-budget` counts every test `main` also ran at `main`'s time, so any
+PR that runs the whole suite now fails it before its own tests are counted:
+PR #457 added 0.2 minutes and needs the owner's `e2e-growth` label. Area runs
+(0.15) pass until an area's shards reach the ceiling too.
+
+- **Trim as 0.17b did**: the costliest tests first, from a `main` run's
+  `e2e-times` artifact, each split into its floor half and its flow half, or a
+  flow repeated across projects run once `@at-w390-light`. No assertion is
+  dropped.
+- **Not chosen here:** raising the ceiling (D-161 is the owner's) or more
+  shards (each adds about a minute of setup).
+
+**Check:** On the PR's full CI run, the tests the PR changes are at least 3.0
+minutes under `main`'s same tests, with every assertion kept and no test
+dropped, and `e2e-budget` passes without the `e2e-growth` label; the PR lists
+each change with its time before and after, and `test/e2e/shard-times.json`
+is refreshed from that run. *(Check proposed by Claude at TASK-196's
+close-out; the owner agrees it by merging or edits it first.)*
 
 ---
 
