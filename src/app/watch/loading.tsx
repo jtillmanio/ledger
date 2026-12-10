@@ -10,7 +10,7 @@ export default function Loading() {
       <Bar w="6rem" className="sk-h1" />
       <div className="dash-cols watch-cols">
         <div className="dash-side watch-side" aria-hidden="true">
-          <span className="sk sk-seg" />
+          <span className="sk sk-kindseg" />
           <div className="filters">
             {[5, 6.5, 5.5, 5].map((w, n) => <Bar key={n} w={`${w}rem`} className="sk-chip sk-dd" />)}
           </div>

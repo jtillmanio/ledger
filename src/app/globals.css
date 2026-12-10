@@ -2957,8 +2957,8 @@ h3.deck-genre .n{font-size:.6875rem;font-weight:500;color:var(--muted)}
 .watch-empty b{margin:0}
 .watch-empty .btn{display:inline-flex;align-items:center;min-height:44px}
 @media (min-width:768px){ .watch-empty .btn{min-height:32px} }
-.sk-seg{display:block;height:46px;width:100%;margin:0 0 .75rem;border-radius:var(--r-md)}
-@media (min-width:768px){ .sk-seg{height:34px} }
+.sk-kindseg{display:block;height:46px;width:100%;margin:0 0 .75rem;border-radius:var(--r-md)}
+@media (min-width:768px){ .sk-kindseg{height:34px} }
 @media (min-width:1024px){
   .watch-cols .watch-side{grid-column:2;grid-row:1;position:static;margin-bottom:0}
   .watch-cols .dash-main{grid-column:1;grid-row:1}

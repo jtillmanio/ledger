@@ -147,7 +147,7 @@ touched-spec pass. Facets add a query: budget updated, still one wave.
 
 ## Review log
 
-Verify R1 PASS | Audit R1 PASS | Spec R1 APPROVE | Schema R1 APPROVE | UI: not run by ui-verifier (screenshots of the 360, 390 and 1280 states read by hand from the spec's run; not independent) | CI R1 pending
+Verify R1 PASS | Audit R1 PASS | Spec R1 APPROVE | Schema R1 APPROVE | UI: not run by ui-verifier (screenshots of the 360, 390 and 1280 states read by hand from the spec's run; not independent) | Drift R1 update first (behind 2; conflicts in globals.css, watch-queries.ts, TASK-196) → rebased | Verify R2 PASS | CI R1 FAIL (settings.spec.ts:256, w390-light: my .sk-seg rule overrode Settings' skeleton) → renamed .sk-kindseg | Verify R3 PASS (touched specs, 70)
 
 ## Blocked
 
@@ -155,7 +155,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds: 1
+- Verify rounds: 3
 - Review rounds: 1
 - First-pass AC FAILs: 0 (one browser-spec failure on the way: *Clear filters* was 41px, fixed to 44px before the first push)
 - Plan revisions after approval: 2
