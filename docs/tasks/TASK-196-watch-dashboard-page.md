@@ -116,6 +116,15 @@ list), `src/lib/watch-filters.ts`, `src/components/nav/items.ts` (+ an icon), `s
 `scripts/perf/routes.mjs`, `scripts/lib/ci-scope.mjs` (the new components' area), `design/mockups.html`,
 `design/mockups-index.md`; tests below.
 
+Outside that list, each a consequence of the move or of a test: `src/components/nav/Icons.tsx` (the List item's
+icon); `scripts/perf/budget.json` and `docs/02-architecture.md` § Performance budget (`/watch/list`'s ceiling,
+the one `/watch` had, which a test holds the table equal to); `test/e2e/shard-times.json` (the new spec's
+measured time: unpriced, it put the 10-shard plan out of balance); `test/e2e/watch-detail.spec.ts` (its loading
+test swapped `<main>` before hydration and raced). **Revision after spec review R1** (AC-3): `scroll={false}` on
+*Start S3* made the router drop the `#season-3` hash, and nothing scrolled a sheet to it, so
+`src/components/SeasonAnchor.tsx` (new) scrolls `#season-n` into view on the show's sheet and page, as
+`IssueRow` does for `#p-n`.
+
 **Test strategy**
 
 - AC-1: `test/e2e/watch-dashboard.spec.ts` "a show mid-way is in Now once and not in Up next; a finished one in

@@ -224,6 +224,8 @@ test("Start S3 opens Lost's season 3 and writes nothing; a film's Start opens it
   const before = await db((sql) => sql`SELECT season_id, status FROM season_status ss JOIN seasons s ON s.id = ss.season_id
     WHERE s.title_id = ANY(${TITLES}::text[]) ORDER BY season_id`);
 
+  // A phone, where season 3 sits below the fold of Lost's sheet: Start S3 must bring it into view.
+  await page.setViewportSize({ width: 360, height: 780 });
   await page.goto("/watch");
   const start = nextSlot(page).getByRole("link", { name: "Start S3, Lost" });
   await expect(start).toHaveText("Start S3");
@@ -231,6 +233,7 @@ test("Start S3 opens Lost's season 3 and writes nothing; a film's Start opens it
   await start.click();
   await expect(page).toHaveURL(new RegExp(`/watch/title/${LOST}#season-3$`));
   await expect(page.locator("#season-3")).toContainText("Season 3");
+  await expect(page.locator("#season-3")).toBeInViewport();
 
   await page.goto("/watch");
   const dune = nextSlot(page).getByRole("link", { name: "Start, Dune: Part Two" });

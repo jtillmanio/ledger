@@ -91,7 +91,7 @@ export default function WatchUpNext({ upNext, filter, imageBase }: {
                     <Link href={titleHref(r.id)} scroll={false} prefetch={false} className="card-link">{r.name}</Link>
                   </span>
                   <span className="card-meta mono">{meta(r)}</span>
-                  <Link href={startHref(r)} scroll={false} prefetch={false} className="btn sec start" aria-label={verb.name}>
+                  <Link href={startHref(r)} prefetch={false} className="btn sec start" aria-label={verb.name}>
                     {verb.label}
                   </Link>
                 </li>

@@ -9,6 +9,7 @@ import {
   WATCH_LIST_PATH, bandRange, countedLabel, isFiltered, lengthBands, parseWatchFilter, toggleGenre, watchFilterHref,
   withKind, withPerson, withValue, type WatchFilter,
 } from "../src/lib/watch-filters";
+import { NAV_ITEMS } from "../src/components/nav/items";
 import { testSql, truncateAll } from "./db";
 import { film, show } from "./watch-fixtures";
 
@@ -37,6 +38,16 @@ afterAll(async () => {
 });
 
 const params = (qs: string) => new URLSearchParams(qs);
+
+describe("the list's address (task 8.7, TASK-196, AC-4)", () => {
+  it("is /watch/list: the constant, the nav's List item, and no other watch item sends the list to /watch", () => {
+    expect(WATCH_LIST_PATH).toBe("/watch/list");
+    const watch = NAV_ITEMS.filter((i) => i.medium === "watch");
+    expect(watch.find((i) => i.id === "watch-list")).toMatchObject({ href: WATCH_LIST_PATH, enabled: true });
+    // Only the media link and the dashboard are /watch itself; the dashboard is the watch dashboard now.
+    expect(watch.filter((i) => i.href === "/watch").map((i) => i.id).sort()).toEqual(["watch", "watch-dash"]);
+  });
+});
 
 describe("the URL: one parser, one builder (D-110)", () => {
   it("every key reads and writes back as the same link, in one fixed order", () => {
