@@ -1,7 +1,7 @@
 ---
 id: TASK-188
 title: 8.3 Lists and season progress (3 of 5) — filters: film or TV, genre, network, studio, person, length
-status: Review
+status: Done
 depends_on: [TASK-187]
 size: M
 model: sonnet
