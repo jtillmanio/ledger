@@ -1,7 +1,7 @@
 ---
 id: TASK-189
 title: 8.3 Lists and season progress (4 of 5) — saved views: storage and membership, filter ∪ added − removed
-status: Review
+status: Done
 depends_on: [TASK-188]
 size: M
 model: opus
@@ -80,7 +80,7 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 - No index on `watch_view_titles.title_id` (schema-reviewer R1, minor) → not tracked: `shelf_titles` has none either, the table holds a handful of rows, and titles are only soft-deleted, so the cascade's scan never runs; adding one is a schema change for the owner to ask for
 - An undo of a delete can recreate a view under any id the payload names (schema-reviewer R1, minor) → not tracked: a renamed view keeps its first slug, so checking the id against the name would refuse a real undo; single user, behind the passcode gate
 - `test/eslint-ignores.test.ts` timed out at 5 s under the full local suite's load (Verify R2) and passed alone in 1.6 s → not tracked: the third local-only occurrence (TASK-195, TASK-220), never in CI; a test this task doesn't touch
-- CI `e2e-budget`: main's own suite already projects 6.0 min a shard, over the 6.0 min ceiling (main's run 48498199173 warns the same), so every full-scope PR fails the gate; this PR adds no browser test → not tracked: the owner's call (the `e2e-growth` label for this PR, or the suite trim, TASK-181 / 0.17b), asked in the final report
+- CI `e2e-budget`: main's own suite already projects 6.0 min a shard, over the 6.0 min ceiling (main's run 48498199173 warns the same), so every full-scope PR fails the gate; this PR adds no browser test. Main's recorded times (run 48498199173) total 60.28 min, 6.03 min a shard at ten: 1.7 s a shard, 17 s in all, over. Trimming that means editing browser specs, another task's branch → not tracked: the owner asked to lower it if possible, else label it; it can't be lowered in this PR, so PR #456 carries `e2e-growth` (owner, 2026-12-10). A trim like 0.17's (D-208; TASK-181 is Done) is the owner's to schedule
 
 ## Plan
 
