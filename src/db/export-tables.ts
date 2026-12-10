@@ -15,6 +15,8 @@ export const CATALOG_TABLES = [
   // Watch (task 8.1, TASK-182): no user_id (D-91), so exported whole.
   "titles", "seasons", "franchises", "franchise_titles", "title_status", "season_status", "watch_events",
   "people", "title_credits", "shelf_titles",
+  // Where to watch (task 8.9, TASK-204): a dated snapshot and when it was taken.
+  "title_providers", "title_provider_checks",
 ] as const;
 
 /** Tables with a `user_id` column: exported for the signed-in user only. */

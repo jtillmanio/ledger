@@ -1,0 +1,20 @@
+{
+  "id": 95396,
+  "results": {
+    "GB": {
+      "link": "https://www.themoviedb.org/tv/95396-severance/watch?locale=GB",
+      "flatrate": [
+        { "logo_path": "/9BgaNQRMDvVlji1JBZi6tcfxpKx.jpg", "provider_id": 8, "provider_name": "Netflix", "display_priority": 0 }
+      ]
+    },
+    "US": {
+      "link": "https://www.themoviedb.org/tv/95396-severance/watch?locale=US",
+      "flatrate": [
+        { "logo_path": "/fksCUZ9QDWZMUwL2LgMtLckROUN.jpg", "provider_id": 1899, "provider_name": "Max", "display_priority": 3 }
+      ],
+      "rent": [
+        { "logo_path": "/9ghgSC0MA082EL6HLCW3GalykFD.jpg", "provider_id": 2, "provider_name": "Apple TV", "display_priority": 4 }
+      ]
+    }
+  }
+}

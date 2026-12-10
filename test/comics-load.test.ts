@@ -29,7 +29,7 @@ const BOOK_TABLES = [
   "plan_acceptance", "quarter_keep", "quarter_planned", "owned_copies", "series_reviewed", "calibre_syncs", "calibre_decisions", "calibre_sync_reads", "listen_queue",
   // Watch (task 8.1, TASK-182): nothing in it points at the comics, so the load leaves it as it was.
   "titles", "seasons", "franchises", "franchise_titles", "title_status", "season_status", "watch_events",
-  "people", "title_credits", "shelf_titles",
+  "people", "title_credits", "shelf_titles", "title_providers", "title_provider_checks",
 ];
 // Two tables hold both media. Their books rows are books-side; their comics
 // rows go with the comics.

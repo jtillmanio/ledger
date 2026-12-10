@@ -12,7 +12,7 @@ const sql = testSql();
 
 const WATCH_TABLES = [
   "titles", "seasons", "franchises", "franchise_titles", "title_status", "season_status",
-  "watch_events", "people", "title_credits", "shelf_titles",
+  "watch_events", "people", "title_credits", "shelf_titles", "title_providers", "title_provider_checks",
 ];
 
 beforeEach(async () => {

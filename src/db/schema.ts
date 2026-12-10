@@ -941,6 +941,30 @@ export const shelfTitles = pgTable("shelf_titles", {
   note: text("note"),
 }, (t) => ({ pk: primaryKey({ columns: [t.shelfId, t.titleId] }) }));
 
+// Where to watch (8.9, D-74, data model 2.20): a dated snapshot of where a title
+// streams, rents or sells in a region (the US only, for now), from TMDB's
+// /watch/providers (JustWatch's data). Refreshed only when asked, never on a page
+// render; a refresh replaces the title's rows for the region in one transaction.
+export const titleProviders = pgTable("title_providers", {
+  titleId: text("title_id").notNull().references(() => titles.id, { onDelete: "cascade" }),
+  region: text("region").notNull().default("US"),
+  provider: text("provider").notNull(),     // TMDB's provider name: Netflix, Max, Apple TV
+  kind: text("kind").notNull(),             // flatrate | free | ads | rent | buy
+  fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull(),
+}, (t) => ({
+  pk: primaryKey({ columns: [t.titleId, t.region, t.provider, t.kind] }),
+  kind: check("title_providers_kind_check", sql`${t.kind} IN ('flatrate', 'free', 'ads', 'rent', 'buy')`),
+}));
+
+// When a title's where-to-watch snapshot was last taken, one row per title and
+// region, written by every refresh: an answer listing nothing leaves no
+// title_providers rows, and this row says it was checked (TASK-204).
+export const titleProviderChecks = pgTable("title_provider_checks", {
+  titleId: text("title_id").notNull().references(() => titles.id, { onDelete: "cascade" }),
+  region: text("region").notNull().default("US"),
+  fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull(),
+}, (t) => ({ pk: primaryKey({ columns: [t.titleId, t.region] }) }));
+
 /* ------------------------------------------------------------------ *
  * Live API cache
  * ------------------------------------------------------------------ */
