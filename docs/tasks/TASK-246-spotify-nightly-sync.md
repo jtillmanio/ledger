@@ -1,7 +1,7 @@
 ---
 id: TASK-246
 title: 9.7 Follow from Spotify (2 of 3) — the nightly sync: coming albums into To listen, and the job that runs it
-status: Draft
+status: Ready
 depends_on: [TASK-245]
 size: M
 model: opus

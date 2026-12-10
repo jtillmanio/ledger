@@ -1,7 +1,7 @@
 ---
 id: TASK-229
 title: 9.1 Schema and MusicBrainz client (2 of 2) — the paced MusicBrainz client, Cover Art, and the catalog rows from its answers
-status: Draft
+status: Ready
 depends_on: [TASK-228]
 size: M
 model: opus

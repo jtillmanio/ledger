@@ -1,7 +1,7 @@
 ---
 id: TASK-228
 title: 9.1 Schema and MusicBrainz client (1 of 2) — the music tables, the progress views and the export
-status: Draft
+status: Ready
 depends_on: [TASK-227]
 size: M
 model: opus

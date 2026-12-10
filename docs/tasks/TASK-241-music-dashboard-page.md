@@ -1,7 +1,7 @@
 ---
 id: TASK-241
 title: 9.6 Music dashboard and status (2 of 5) — /music becomes the dashboard: Now with the album lens, Up next, artists to get into, the year
-status: Draft
+status: Ready
 depends_on: [TASK-240, TASK-231, TASK-196]
 size: M
 model: sonnet

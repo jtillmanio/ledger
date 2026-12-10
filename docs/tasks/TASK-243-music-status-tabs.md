@@ -1,7 +1,7 @@
 ---
 id: TASK-243
 title: 9.6 Music dashboard and status (4 of 5) — /music/status: In flight · Up next · Done
-status: Draft
+status: Ready
 depends_on: [TASK-240, TASK-241, TASK-198]
 size: M
 model: sonnet

@@ -1,7 +1,7 @@
 ---
 id: TASK-245
 title: 9.7 Follow from Spotify (1 of 3) — the Spotify client, matching follows by MusicBrainz's Spotify link, and the review list
-status: Draft
+status: Ready
 depends_on: [TASK-230, TASK-232]
 size: M
 model: opus

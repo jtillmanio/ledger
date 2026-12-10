@@ -1,7 +1,7 @@
 ---
 id: TASK-235
 title: 9.4 Rank an artist's songs (1 of 3) — the stored ranking, placing, moving and unranking a song
-status: Draft
+status: Ready
 depends_on: [TASK-230]
 size: M
 model: opus

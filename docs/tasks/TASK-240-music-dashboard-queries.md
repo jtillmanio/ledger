@@ -1,7 +1,7 @@
 ---
 id: TASK-240
 title: 9.6 Music dashboard and status (1 of 5) — the reads: Now, Up next, artists to get into, the year, and the three tabs
-status: Draft
+status: Ready
 depends_on: [TASK-232, TASK-234]
 size: M
 model: opus

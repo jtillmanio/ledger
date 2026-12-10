@@ -1,7 +1,7 @@
 ---
 id: TASK-233
 title: 9.3 Albums: listened, rated, logged (2 of 3) — the artist page by year and the album sheet
-status: Draft
+status: Ready
 depends_on: [TASK-232, TASK-231]
 size: M
 model: sonnet

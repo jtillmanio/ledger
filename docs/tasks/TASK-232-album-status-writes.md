@@ -1,7 +1,7 @@
 ---
 id: TASK-232
 title: 9.3 Albums: listened, rated, logged (1 of 3) — the album and track writes, the listen log and relistens
-status: Draft
+status: Ready
 depends_on: [TASK-230]
 size: M
 model: opus

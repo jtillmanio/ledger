@@ -1,7 +1,7 @@
 ---
 id: TASK-234
 title: 9.3 Albums: listened, rated, logged (3 of 3) — Park an album, and music's group in the parked review
-status: Draft
+status: Ready
 depends_on: [TASK-233, TASK-200]
 size: M
 model: opus

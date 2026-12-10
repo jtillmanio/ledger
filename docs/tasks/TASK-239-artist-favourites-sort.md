@@ -1,7 +1,7 @@
 ---
 id: TASK-239
 title: 9.5 Which albums you favour (2 of 2) — the artist page sorted by Favourites
-status: Draft
+status: Ready
 depends_on: [TASK-238, TASK-233]
 size: S
 model: sonnet

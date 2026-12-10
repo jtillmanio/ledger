@@ -1,7 +1,7 @@
 ---
 id: TASK-230
 title: 9.2 Search and add an artist (1 of 2) — the search and follow routes, the discography write, Not for me, tracks on first open, and the inbox's Music kind
-status: Draft
+status: Ready
 depends_on: [TASK-229]
 size: M
 model: opus

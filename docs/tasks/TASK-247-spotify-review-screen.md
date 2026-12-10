@@ -1,7 +1,7 @@
 ---
 id: TASK-247
 title: 9.7 Follow from Spotify (3 of 3) — Spotify follows to review, Added from your Spotify follows, and coming albums on Up next
-status: Draft
+status: Ready
 depends_on: [TASK-246, TASK-241, TASK-243]
 size: M
 model: sonnet

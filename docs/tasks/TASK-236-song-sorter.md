@@ -1,7 +1,7 @@
 ---
 id: TASK-236
 title: 9.4 Rank an artist's songs (2 of 3) — This or that for songs, and resuming a half-ranked album
-status: Draft
+status: Ready
 depends_on: [TASK-235, TASK-233]
 size: M
 model: sonnet

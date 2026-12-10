@@ -1,7 +1,7 @@
 ---
 id: TASK-238
 title: 9.5 Which albums you favour (1 of 2) — the album_rank view
-status: Draft
+status: Ready
 depends_on: [TASK-235]
 size: S
 model: opus

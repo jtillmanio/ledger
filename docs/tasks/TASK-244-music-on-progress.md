@@ -1,7 +1,7 @@
 ---
 id: TASK-244
 title: 9.6 Music dashboard and status (5 of 5) — artists on /progress
-status: Draft
+status: Ready
 depends_on: [TASK-243, TASK-199]
 size: M
 model: sonnet

@@ -1,7 +1,7 @@
 ---
 id: TASK-237
 title: 9.4 Rank an artist's songs (3 of 3) — the ranked songs, by artist or year, with handles and Move to…
-status: Draft
+status: Ready
 depends_on: [TASK-236]
 size: M
 model: sonnet

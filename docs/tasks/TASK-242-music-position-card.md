@@ -1,7 +1,7 @@
 ---
 id: TASK-242
 title: 9.6 Music dashboard and status (3 of 5) — Position: the discography over the album's tracks
-status: Draft
+status: Ready
 depends_on: [TASK-241, TASK-197]
 size: M
 model: opus
