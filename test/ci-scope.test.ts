@@ -290,6 +290,8 @@ describe("prAreas: the paths a PR changed select the areas its browser suite run
   it("the watch list's row, status control and filters, and the watch API routes, select watch alone (task 8.3, TASK-188)", () => {
     expect(areas(["src/components/TitleRow.tsx", "src/components/TitleStatus.tsx", "src/components/WatchFilters.tsx"])).toEqual(["watch"]);
     expect(areas(["src/app/api/watch/people/route.ts", "src/app/api/watch/status/route.ts"])).toEqual(["watch"]);
+    // The title sheet over the list (task 8.4) is an intercepted route, as the books' and comics' are.
+    expect(areas(["src/app/@modal/(.)watch/title/[id]/page.tsx", "src/app/watch/title/[id]/page.tsx"])).toEqual(["watch"]);
     // A shared component the filters borrow is still shared: the dropdown chip serves the Library too.
     expect(areas(["src/components/WatchFilters.tsx", "src/components/ChipMenu.tsx"])).toBeNull();
     // The Library's dropdown route is not the watch one.

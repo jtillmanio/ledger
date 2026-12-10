@@ -99,6 +99,7 @@ const MEDIUM_ROUTES = [
   [/^src\/app\/(?:books|book|parked|settings\/calibre)\//, "books", "a books route"],
   [/^src\/app\/@modal\/\(\.\)book\//, "books", "a books route"],
   [/^src\/app\/@modal\/\(\.\)comics\//, "comics", "a comics route"],
+  [/^src\/app\/@modal\/\(\.\)watch\//, "watch", "a watch route"],
   [/^src\/app\/api\/(?:calibre|follows|listen-queue|parked|plan)\//, "books", "a books API route"],
   [/^src\/app\/watch\//, "watch", "a watch route"],
   // The watch routes' own API: the status write, the add's search and titles, the person field's matches.
