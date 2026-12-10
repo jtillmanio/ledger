@@ -163,7 +163,11 @@ test("Dune lists two films and a show, each with its year and kind; the tracked 
   await expect(rows.nth(0).getByRole("button", { name: "Add Dune (1984)" })).toBeVisible();
   await expect(rows.nth(1).getByRole("button", { name: /^Add/ })).toHaveCount(0);
   await expect(rows.nth(1).locator(".bdg")).toHaveText("✓watched");
-  await expect(rows.nth(1).getByRole("button", { name: "Open Dune (2021)" })).toHaveAttribute("aria-disabled", "true");
+  // Open is the title's sheet (task 8.4, TASK-191), a real link: no reason, nothing disabled.
+  const open = rows.nth(1).getByRole("link", { name: "Open Dune (2021)" });
+  await expect(open).toHaveAttribute("href", "/watch/title/movie-438631");
+  await expect(open).not.toHaveAttribute("aria-disabled");
+  await expect(open).not.toHaveAttribute("title");
   await expect(rows.nth(2).getByRole("button", { name: "Add Dune: Prophecy (2024)" })).toBeVisible();
   // A film has no Watched through.
   await expect(rows.nth(0).getByRole("group")).toHaveCount(0);
@@ -190,6 +194,7 @@ test("Watched through S2 on a three-season show adds it with watchedThrough 2; t
   expect(sent.adds).toEqual([{ kind: "tv", tmdbId: 95396, watchedThrough: 2 }]);
   // The row is the title's now: its status and Open, no Add, no choice left to make.
   await expect(row.locator(".bdg")).toHaveText("◐watching");
+  await expect(row.getByRole("link", { name: "Open Severance (2022)" })).toHaveAttribute("href", "/watch/title/tv-95396");
   await expect(row.getByRole("button", { name: /^Add/ })).toHaveCount(0);
   await expect(row.getByRole("group")).toHaveCount(0);
 

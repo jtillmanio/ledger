@@ -688,6 +688,7 @@ with the task that first reads it.
 | ✅ | 8.2 → TASK-184, TASK-185 | Search and add | M |  | — |
 |  | 8.3 → TASK-186, TASK-187, TASK-188, TASK-189, TASK-190 | Lists and season progress | M |  | — |
 |  | 8.4 → TASK-191, TASK-192 | Detail sheets — film, show, season | M |  | — |
+|  | 8.4b | Re-date a watch | S | _From TASK-191 (PR #451, D-223); Check proposed_ | 8.4 |
 |  | 8.5 → TASK-193, TASK-194 | Franchises | M |  | — |
 
 ## M24: Watch, every day — Later

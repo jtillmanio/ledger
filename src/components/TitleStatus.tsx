@@ -50,7 +50,7 @@ type Body = { titleId: string } | { seasonId: string };
  * toast's Undo sends the server's own account of the change back (`DELETE { change }`). A write that fails says
  * so in the toast with *Retry*; one the server refuses shows its reason under the control.
  */
-export default function TitleStatus({ titleId, kind, name, status, rating, watchedOn, seasons }: {
+export default function TitleStatus({ titleId, kind, name, status, rating, watchedOn, seasons, expanded = false }: {
   titleId: string;
   kind: "movie" | "tv";
   name: string;
@@ -60,10 +60,12 @@ export default function TitleStatus({ titleId, kind, name, status, rating, watch
   /** A film's first watch day; shown once watched. */
   watchedOn: string | null;
   seasons: ListSeason[];
+  /** Open on first render, as the sheet draws it (task 8.4), the badge still closing it. */
+  expanded?: boolean;
 }) {
   const router = useRouter();
   const { push, fail } = useUndo();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(expanded);
   const [busy, setBusy] = useState(false);
   const [refreshing, startRefresh] = useTransition();
   const [refused, setRefused] = useState<string | null>(null);

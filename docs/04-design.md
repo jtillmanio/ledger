@@ -1092,7 +1092,9 @@ This gets three things a modal component cannot:
 3. **Refresh doesn't lose you.** You get the full page, not the list.
 
 Same pattern for the issue (TASK-080, which picks a route clear of
-`/comics/[runId]/add`, D-157) and `/watch/[id]`. Runs keep a
+`/comics/[runId]/add`, D-157) and the film or show, `/watch/title/[id]`
+(task 8.4, D-223: clear of `/watch/add` and the other watch screens, with
+`/watch/[id]` redirecting there; its season sheet goes under it). Runs keep a
 full page of their own — they're too dense for a sheet and you navigate to them
 deliberately.
 

@@ -7574,9 +7574,31 @@ shows its rewatch history from 8.3's `watch_events`. design §13; mockups "Show 
 the season sheet opening in place with *‹ Show*, and a stale *Where to watch*.
 The status control's *Dropped* and *Park* fill grey when chosen (MR-D24). They
 supersede `titledetail`.
+
+*From 8.4 part 1 (TASK-191, PR #451, D-223):* the routes are
+`/watch/title/[id]` and `/watch/title/[id]/season/[n]`, clear of `/watch/add`
+and the other watch screens (D-157); `/watch/[id]` redirects a title id to
+`/watch/title/[id]`. Re-dating a watch is 8.4b's.
 **Check:** test that the back button dismisses the sheet and restores list
 scroll position; that a direct visit to `/watch/tv-1396` renders the full page;
 and that the sheet renders from cached `titles` and `seasons` with no TMDB call.
+
+### ☐ 8.4b Re-date a watch · S
+Depends on 8.4. *From 8.4 part 1 (TASK-191, PR #451, D-223, amending D-214
+(2)):* the film and show sheets show each watch's day in *Watch history*, but
+a day can't be changed there yet. A history row's day can be edited, the first
+watch or a rewatch, on its `watch_events` row, with an Undo toast. A re-date
+that moves a watch before or after another re-chains `rewatch_of` and changes
+which watch is the first, and the status row's `watched_on` (`title_status` or
+`season_status`) follows the first watch, as a book's finish follows its
+latest read (D-191). A watch read from the status row alone (a seed or an
+import, with no `watch_events` row) gets its row on its first re-date. Once it
+exists, the list's status control (`TitleStatus`) can drop its *Watched on*
+input or name it for the mark it serves (TASK-187's note).
+**Check:** test that re-dating a film's rewatch to before its first watch makes
+it the *First watch* on the sheet and moves `title_status.watched_on` to its
+day; that re-dating a status-only watch writes one `watch_events` row; and that
+Undo puts back every row the re-date changed.
 
 ### ☐ 8.5 Franchises · M
 Create, nest one level, and add titles. Films auto-populate from TMDB

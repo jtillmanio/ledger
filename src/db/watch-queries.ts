@@ -295,6 +295,126 @@ export async function watchList(): Promise<ListRow[]> {
   `;
 }
 
+/** A show's season on its sheet: the list's, with the days its status row keeps. */
+export type DetailSeason = ListSeason & { name: string | null; started_on: string | null; watched_on: string | null };
+
+/** One watch in a title's history: a film's, or a season's (`season_number`). `id` is the `watch_events` row,
+ * null for a status row's day no logged watch carries; `rewatch` is every watch of the item after its first. */
+export type HistoryWatch = { id: number | null; season_number: number | null; watched_on: string | null; rewatch: boolean };
+
+/**
+ * A film or a show on its sheet (task 8.4, TASK-191). `places` is a show's networks or a film's studios;
+ * `people` its creators or directors, by billing, then name; `cast` the top five billed. `status` is a film's
+ * `title_status` (`to_watch` with no row) or a show's `show_progress` state, derived, never stored (2.20);
+ * `watched_on` a film's first watch day. The totals, watched count and next season are show_progress's, NULL on
+ * a film, whose `seasons` is empty.
+ */
+export type TitleDetail = {
+  kind: "movie" | "tv";
+  id: string;
+  name: string;
+  overview: string | null;
+  release_year: number | null;
+  runtime: number | null;
+  tmdb_status: string | null;
+  genres: string[];
+  places: string[];
+  poster_path: string | null;
+  people: string[];
+  cast: string[];
+  status: string;
+  rating: number | null;
+  notes: string | null;
+  watched_on: string | null;
+  total_seasons: number | null;
+  total_episodes: number | null;
+  watched_seasons: number | null;
+  next_season: number | null;
+  seasons: DetailSeason[];
+  history: HistoryWatch[];
+};
+
+/** The top billed a sheet names (frame B20: *top cast*). */
+export const SHEET_CAST = 5;
+
+/**
+ * A film's or a show's sheet (task 8.4, TASK-191; F-29, design § 13): its facts, credits, record, a show's
+ * seasons (season 0, TMDB's Specials, aside, as show_progress counts it) and its history, in one statement from
+ * what is stored: no TMDB call (ui.md). Null for a missing or soft-deleted title (hard rule 4).
+ *
+ * The history is every `watch_events` row of the film or the show's seasons, oldest first, an undated watch
+ * before a dated one (the status write's order, `watchBefore`), then as logged. A film or season that is
+ * `watched` with no logged watch on its stored day (a seed or an import, TASK-186's note) reads that day as
+ * a watch, and so as its first when it is the oldest: nothing is backfilled. Like `book_reads` reading a read
+ * status with no log row, but stricter about the day: `book_reads` adds the status's day only when the book has
+ * no log row at all, this adds it unless a logged watch carries it, so a seeded watch with a later rewatch keeps
+ * both. Each item's first watch is its first; every later one a rewatch.
+ */
+export async function watchTitle(id: string): Promise<TitleDetail | null> {
+  const [row] = await sql<TitleDetail[]>`
+    WITH t AS (
+      SELECT * FROM titles WHERE id = ${id} AND deleted_at IS NULL
+    ), items AS (
+      SELECT t.id AS item, NULL::int AS season_number FROM t WHERE t.kind = 'movie'
+      UNION ALL
+      SELECT s.id, s.season_number FROM seasons s JOIN t ON s.title_id = t.id WHERE s.season_number >= 1
+    ), stored AS (
+      SELECT i.item, i.season_number, COALESCE(ts.watched_on, ss.watched_on) AS watched_on
+      FROM items i
+      LEFT JOIN title_status ts  ON ts.title_id = i.item AND ts.status = 'watched'
+      LEFT JOIN season_status ss ON ss.season_id = i.item AND ss.status = 'watched'
+      WHERE ts.title_id IS NOT NULL OR ss.season_id IS NOT NULL
+    ), watches AS (
+      SELECT e.id, i.item, i.season_number, e.watched_on
+      FROM items i JOIN watch_events e ON e.title_id = i.item OR e.season_id = i.item
+      UNION ALL
+      SELECT NULL, st.item, st.season_number, st.watched_on
+      FROM stored st
+      WHERE NOT EXISTS (
+        SELECT 1 FROM watch_events e
+        WHERE (e.title_id = st.item OR e.season_id = st.item) AND e.watched_on IS NOT DISTINCT FROM st.watched_on)
+    ), ranked AS (
+      SELECT w.*, row_number() OVER (
+               PARTITION BY w.item ORDER BY w.watched_on ASC NULLS FIRST, w.id ASC NULLS FIRST) > 1 AS rewatch
+      FROM watches w
+    )
+    SELECT t.kind, t.id, t.name, t.overview, t.release_year, t.runtime, t.tmdb_status,
+           COALESCE(t.genres, '{}') AS genres,
+           COALESCE(CASE WHEN t.kind = 'tv' THEN t.networks ELSE t.studios END, '{}') AS places,
+           t.poster_path,
+           COALESCE((SELECT array_agg(p.name ORDER BY c.ordinal NULLS LAST, p.name, p.id)
+                     FROM title_credits c JOIN people p ON p.id = c.person_id
+                     WHERE c.title_id = t.id AND c.role = CASE WHEN t.kind = 'tv' THEN 'creator' ELSE 'director' END),
+                    '{}') AS people,
+           COALESCE((SELECT array_agg(x.name ORDER BY x.ordinal, x.name, x.id) FROM (
+                       SELECT p.name, p.id, c.ordinal FROM title_credits c JOIN people p ON p.id = c.person_id
+                       WHERE c.title_id = t.id AND c.role = 'cast'
+                       ORDER BY c.ordinal, p.name, p.id LIMIT ${SHEET_CAST}) x),
+                    '{}') AS "cast",
+           CASE WHEN t.kind = 'tv' THEN COALESCE(sp.state, 'unknown') ELSE COALESCE(ts.status, 'to_watch') END AS status,
+           ts.rating, ts.notes,
+           CASE WHEN t.kind = 'movie' THEN ts.watched_on::text END AS watched_on,
+           sp.total_seasons, sp.total_episodes, sp.watched_seasons, sp.next_season,
+           COALESCE((
+             SELECT json_agg(json_build_object(
+                      'id', s.id, 'number', s.season_number, 'name', s.name, 'episodes', s.episode_count,
+                      'air_year', s.air_year, 'status', COALESCE(ss.status, 'to_watch'), 'rating', ss.rating,
+                      'started_on', ss.started_on, 'watched_on', ss.watched_on)
+                    ORDER BY s.season_number)
+             FROM seasons s LEFT JOIN season_status ss ON ss.season_id = s.id
+             WHERE s.title_id = t.id AND s.season_number >= 1), '[]'::json) AS seasons,
+           COALESCE((
+             SELECT json_agg(json_build_object(
+                      'id', r.id, 'season_number', r.season_number, 'watched_on', r.watched_on, 'rewatch', r.rewatch)
+                    ORDER BY r.watched_on ASC NULLS FIRST, r.season_number NULLS FIRST, r.id ASC NULLS FIRST)
+             FROM ranked r), '[]'::json) AS history
+    FROM t
+    LEFT JOIN title_status ts  ON ts.title_id = t.id
+    LEFT JOIN show_progress sp ON sp.title_id = t.id
+  `;
+  return row ?? null;
+}
+
 /**
  * Whether anything is tracked (task 8.2, TASK-185): a live `titles` row, a film or a show. With none, /watch
  * opens on the TMDB search, never a *no items* message (frame B27); a removed title doesn't count (hard rule 4).
