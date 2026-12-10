@@ -2971,3 +2971,75 @@ h3.deck-genre .n{font-size:.6875rem;font-weight:500;color:var(--muted)}
   .wf-rail .chips.wrap{display:flex;flex-wrap:wrap;gap:.375rem}
   .wf-rail .chip{display:inline-flex;align-items:center;min-height:28px}
 }
+
+/* --- The watch dashboard (task 8.7, TASK-196; D-40, D-179, FP-D12; STYLE_GUIDE §14.1; frames B1–B6) ---------
+   Now is the one hero (--r-hero): on a phone the 16:9 still on top and the lines under it, from the tablet the
+   still at the left and the lines beside it (B4, B5). The unit, *S4*, is mono and large, the season being what
+   is counted (D-179). *Also* rows are 44px lines under the band with their own secondary verb. Up next is the
+   comics shelf's row with its segment in the head and grey genre chips under it. Paused is grey rows on a card,
+   no colour at all (it has no meaning to carry), and *2026 so far* three counts side by side. Tokens only;
+   nothing red, nothing amber. */
+.watch-dash .dash-lede{margin:.25rem 0 0;font-size:.9375rem;line-height:1.375rem;color:var(--ink-2)}
+.watch-dash .dash-main>section:first-child{margin-top:1.5rem}
+.watch-hero .watch-band{display:flex;flex-direction:column}
+.watch-still{display:block;width:100%;aspect-ratio:16/9;background:var(--sunk);overflow:hidden}
+.watch-still img{display:block;width:100%;height:100%;object-fit:cover}
+.watch-still.none img{opacity:0}
+.watch-still .sk-fill{display:block;width:100%;height:100%}
+.watch-body{display:flex;flex-direction:column;gap:6px;min-width:0;padding:16px}
+.watch-titleline{display:flex;align-items:flex-start;gap:12px}
+.watch-hero .now-name{flex:1;min-width:0;margin:8px 0 0}
+.watch-hero .now-name a{color:inherit;text-decoration:none}
+.watch-hero .now-name a:hover{text-decoration:underline;text-decoration-color:var(--faint-deco);text-underline-offset:4px}
+.watch-hero .now-name a:focus-visible{outline:2px solid transparent;box-shadow:var(--focus-ring);border-radius:var(--r-sm)}
+.watch-unit{flex:none;font:500 44px/48px var(--mono);letter-spacing:-.03em;color:var(--ink)}
+.watch-facts{max-width:none;margin:0;font:var(--fs-body-sm) var(--sans);color:var(--ink-2)}
+.watch-progress{max-width:none;margin:0;display:flex;flex-wrap:wrap;column-gap:12px;font:var(--fs-body-sm) var(--sans);color:var(--muted)}
+.watch-progress b{font-weight:600;color:var(--ink)}
+.watch-started::before{content:"· ";content:"· " / ""}
+.watch-hero.none{padding:20px}
+.watch-hero.none .now-name{margin:0;font:500 var(--fs-hero-name) var(--display)}
+.watch-also{list-style:none;margin:0;padding:0}
+.watch-also-row{display:flex;align-items:center;gap:12px;min-height:44px;padding:8px 16px;border-top:1px solid var(--line);
+  font:var(--fs-body-sm) var(--sans)}
+.watch-also-row .cv{flex:none;width:28px;aspect-ratio:2/3;border-radius:var(--r-cover);background:var(--sunk);box-shadow:var(--sh-cover)}
+.watch-also-row .now-also-kick{flex:none;font:500 var(--fs-kicker) var(--mono);letter-spacing:.08em;text-transform:uppercase}
+.watch-also-text{flex:1;min-width:0;display:flex;flex-direction:column}
+.watch-also-name{align-self:flex-start;display:inline-flex;align-items:center;min-height:24px;font-weight:600;color:var(--ink);text-decoration:none}
+.watch-also-name:hover{text-decoration:underline;text-decoration-color:var(--faint-deco);text-underline-offset:3px}
+.watch-also-sub{color:var(--muted);overflow-wrap:anywhere}
+.watch-also-mark{flex:none;min-height:44px;white-space:nowrap}
+.watch-also-mark[aria-disabled="true"]{cursor:progress}
+.watch-next .slot-head{flex-wrap:wrap}
+.watch-genres{display:flex;flex-wrap:wrap;gap:.375rem;margin:0 0 .75rem}
+.watch-genres .chip{display:inline-flex;align-items:center;min-height:44px}
+.watch-shelf .card-meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shelf-foot{max-width:none;margin:.5rem 0 0;font-size:.8125rem}
+.shelf-foot a{display:inline-flex;align-items:center;min-height:44px;color:var(--ink-2);text-decoration:underline;
+  text-decoration-color:var(--faint-deco);text-underline-offset:3px}
+.shelf-foot a:hover{color:var(--ink);text-decoration-color:currentColor}
+.watch-paused{margin-top:2.25rem}
+.watch-paused .slot-head{margin-top:0}
+.paused-list{border-radius:var(--r-xl);background:var(--surface);box-shadow:inset 0 0 0 1px var(--rule),var(--sh-1);overflow:hidden}
+.paused-list ul{list-style:none;margin:0;padding:0}
+.paused-row{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.paused-row .cv{flex:none;width:36px;aspect-ratio:2/3;border-radius:var(--r-cover);background:var(--sunk);box-shadow:var(--sh-cover)}
+.paused-text{flex:1;min-width:0;display:flex;flex-direction:column}
+.paused-name{align-self:flex-start;display:inline-flex;align-items:center;min-height:24px;font-weight:600;color:var(--ink-2);text-decoration:none}
+.paused-name:hover{color:var(--ink);text-decoration:underline;text-decoration-color:var(--faint-deco);text-underline-offset:3px}
+.paused-sub{font-size:.8125rem;line-height:1.125rem;color:var(--muted)}
+.paused-note{max-width:none;margin:0;padding:12px 14px;font-size:.8125rem;line-height:1.125rem;color:var(--muted)}
+.watch-year dl{flex-direction:row;gap:0}
+.watch-year dl>div{flex:1 1 0;min-width:0}
+.watch-side-col .tmdb-credit{margin-top:1.5rem}
+@media (min-width:768px){
+  .watch-hero .watch-band{flex-direction:row;gap:20px;padding:20px}
+  .watch-hero .watch-still{flex:0 0 48%;width:auto;border-radius:var(--r-cover);box-shadow:var(--sh-cover)}
+  .watch-body{flex:1;padding:4px 0 0}
+  .watch-genres .chip{min-height:28px}
+  .shelf-foot a{min-height:24px}
+}
+@media (min-width:1024px){
+  .watch-dash .dash-side>section:first-child{margin-top:1.5rem}
+}
+.watch-shelf .card-link{min-height:24px}

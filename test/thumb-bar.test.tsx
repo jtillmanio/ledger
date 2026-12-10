@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import RunSpine from "../src/components/IssueRow";
 import { HeaderVerbs, ThumbBar, VerbsProvider, DashboardVerbs, type BarConfig, type Upcoming } from "../src/components/ThumbBar";
 import { UndoProvider } from "../src/components/Undo";
+import { nowMark } from "../src/lib/watch-mark";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -42,6 +43,12 @@ const krakoa = [up(3, "X-Men (2019) #8"), up(4, "Excalibur (2019) #1")];
 
 const comics = (over: Partial<Extract<BarConfig, { kind: "comics" }>> = {}): BarConfig => ({
   kind: "comics", runId: "r", title: "Uncanny X-Men", read: 3, total: 10, upcoming: uncanny, single: true, ...over,
+});
+
+/** The watch dashboard (task 8.7, TASK-196): Andor's season 2 in Now, Lost's S1 first in Up next. */
+const andorS2 = { kind: "tv" as const, id: "tv-1", name: "Andor", season_id: "tv-1-s2", season_number: 2 };
+const watching = (over: Partial<Extract<BarConfig, { kind: "watch" }>> = {}): BarConfig => ({
+  kind: "watch", mark: nowMark(andorS2), start: { label: "Start S1", name: "Start S1, Lost", href: "/watch/title/tv-2#season-1" }, ...over,
 });
 
 const reading: BarConfig = { kind: "books", book: { id: "fifth", title: "The Fifth Season", status: "reading" }, next: null };
@@ -90,7 +97,9 @@ describe("the slots are fixed (AC-2)", () => {
       [reading, "Log progress"],
       [{ kind: "books", book: null, next: { id: "lhd", title: "The Left Hand of Darkness" } }, "Start The Left Hand of Darkness"],
       [{ kind: "books", book: null, next: null }, "Pick a book"],
-      [{ kind: "watch" }, "Mark S2 watched"],
+      [watching(), "Mark S2 watched"],
+      [watching({ mark: null }), "Start S1, Lost"],
+      [watching({ mark: null, start: null }), "+ Add"],
     ];
     for (const [config, verb] of dashboards) {
       draw(config);
@@ -109,7 +118,9 @@ describe("the slots are fixed (AC-2)", () => {
       [reading, ["Finished The Fifth Season", "Log pages"]],
       [{ kind: "books", book: null, next: { id: "lhd", title: "The Left Hand of Darkness" } }, ["Start The Left Hand of Darkness"]],
       [{ kind: "books", book: null, next: null }, ["Pick a book"]],
-      [{ kind: "watch" }, ["+ Add", "Mark S2 watched"]],
+      [watching(), ["+ Add", "Mark S2 watched"]],
+      [watching({ mark: null }), ["+ Add", "Start S1, Lost"]],
+      [watching({ mark: null, start: null }), ["+ Add"]],
     ];
     for (const [config, expected] of dashboards) {
       draw(config);
@@ -173,18 +184,12 @@ describe("the slots are fixed (AC-2)", () => {
     expect(container.querySelector(".actionbar a")!.getAttribute("href")).toBe("/books/status?tab=next");
   });
 
-  it("watch: Mark S2 watched · + Add", () => {
-    draw({ kind: "watch" });
+  it("watch: Mark S2 watched · + Add, and no slot 3 (D-178, D-180)", () => {
+    draw(watching());
     expect(bar()).toEqual(["Mark S2 watched", "+ Add"]);
   });
 
   it("a verb whose screen isn't built is drawn, aria-disabled, with its reason as a title", () => {
-    draw({ kind: "watch" });
-    for (const el of container.querySelectorAll<HTMLElement>(".actionbar > *")) {
-      expect(el.tagName).toBe("BUTTON");
-      expect(el.getAttribute("aria-disabled")).toBe("true");
-      expect(el.title).not.toBe("");
-    }
     draw(reading);
     const log = container.querySelector<HTMLElement>(".actionbar > :first-child")!;
     expect(log.getAttribute("aria-disabled")).toBe("true");
@@ -195,6 +200,41 @@ describe("the slots are fixed (AC-2)", () => {
     draw(comics({ upcoming: [], single: false }));
     expect(bar()[0]).toBe("All read");
     expect(mark().getAttribute("aria-disabled")).toBe("true");
+  });
+});
+
+describe("watch's verbs (task 8.7, TASK-196, AC-2, AC-3)", () => {
+  it("Mark S2 watched sends the season, watched, to the watch status write, and its Undo sends the change back", async () => {
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify({ ok: true, change: { seasonId: "tv-1-s2", before: null } })));
+    act(() => root.render(
+      <UndoProvider>
+        <DashboardVerbs config={watching()}><ThumbBar variant="dash" /></DashboardVerbs>
+      </UndoProvider>,
+    ));
+    await act(async () => mark().click());
+    expect(sent()).toEqual([["/api/watch/status", { seasonId: "tv-1-s2", status: "watched" }]]);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(toastLines()[0]).toBe("Andor S2 watched");
+    await act(async () => document.querySelector<HTMLButtonElement>(".toast-undo")!.click());
+    expect(fetchMock.mock.calls[1][1]).toMatchObject({ method: "DELETE" });
+    expect(sent()[1]).toEqual(["/api/watch/status", { change: { seasonId: "tv-1-s2", before: null } }]);
+    expect(refresh).toHaveBeenCalledTimes(2);
+  });
+
+  it("a film in Now reads Mark watched and sends the title", async () => {
+    draw(watching({ mark: nowMark({ kind: "movie", id: "movie-9", name: "Dune", season_id: null, season_number: null }) }));
+    expect(bar()[0]).toBe("Mark watched");
+    await act(async () => mark().click());
+    expect(sent()).toEqual([["/api/watch/status", { titleId: "movie-9", status: "watched" }]]);
+  });
+
+  it("with nothing in Now, Start is a link to Up next's first and writes nothing; + Add opens the add screen", () => {
+    draw(watching({ mark: null }));
+    const start = container.querySelector<HTMLAnchorElement>(".actionbar > :first-child")!;
+    expect(start.tagName).toBe("A");
+    expect(start.getAttribute("href")).toBe("/watch/title/tv-2#season-1");
+    expect(container.querySelector(".actionbar > :nth-child(2)")!.getAttribute("href")).toBe("/watch/add");
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 

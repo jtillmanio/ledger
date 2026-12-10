@@ -9,7 +9,7 @@ import { addHref } from "@/lib/last-run";
 export type NavGroup = "media" | "medium" | "global" | "foot";
 export type IconName =
   | "layout-dashboard" | "list-checks" | "layers" | "route" | "plus" | "calendar-range" | "library"
-  | "list-ordered" | "calendar-clock" | "book-open" | "book" | "book-copy" | "book-marked" | "tv" | "inbox" | "download" | "search"
+  | "list" | "list-ordered" | "calendar-clock" | "book-open" | "book" | "book-copy" | "book-marked" | "tv" | "inbox" | "download" | "search"
   | "settings" | "film" | "chart-no-axes-gantt"
   // The phone's medium button and its Switch medium sheet, the icon rail's switch and the sidebar's media rows (6.25, D-178).
   | "chevron-down" | "chevron-right" | "check";
@@ -79,6 +79,9 @@ export const NAV_ITEMS: NavItem[] = [
 
   { id: "watch-dash", label: "Dashboard", href: "/watch", icon: "layout-dashboard", enabled: true, group: "medium", medium: "watch", dash: true },
   { id: "watch-status", label: "Status", href: "/watch/status", icon: "list-checks", enabled: false, group: "medium", medium: "watch" },
+  // Every film and show, with the filters (task 8.3), on its own page since 8.7 made /watch the dashboard (TASK-196, frame B1).
+  // It holds the title sheets, which open from its rows (8.4).
+  { id: "watch-list", label: "List", href: "/watch/list", icon: "list", enabled: true, group: "medium", medium: "watch", holdsDetail: true },
   { id: "watch-franchises", label: "Franchises", href: "/watch/franchises", icon: "film", enabled: false, group: "medium", medium: "watch" },
   { id: "watch-add", label: "Add", href: "/watch/add", icon: "plus", enabled: true, group: "medium", medium: "watch" },
 

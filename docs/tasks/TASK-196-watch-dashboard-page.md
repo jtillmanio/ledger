@@ -1,14 +1,14 @@
 ---
 id: TASK-196
 title: 8.7 Watch dashboard (2 of 3) — /watch becomes the dashboard, the list moves to /watch/list
-status: Ready
+status: In progress
 depends_on: [TASK-195, TASK-187]
 size: M
 model: sonnet
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 04c1434d
 ---
 
 # TASK-196 — 8.7 Watch dashboard (2 of 3) — /watch becomes the dashboard, the list moves to /watch/list
@@ -68,9 +68,70 @@ yesterday does not. The feel-pass screenshots.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- *Where to watch* on the Now hero (frame B1) needs the hero title's provider snapshot, a read this plan leaves out (approved at plan)
+- *Start S{n}* links to the show sheet's season row until the season sheet exists; repoint it to `/watch/title/[id]/season/[n]` (approved at plan)
+- The list now lives at `/watch/list`, which the saved views' screen builds on (approved at plan)
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved by the owner up front at /implement-task ("approve plan with recommendations", 2026-12-10). Kept whole
+rather than split (`workflow.splitPolicy`): a split's first half would need a temporary `/watch` → `/watch/list`
+redirect, and most of the file count is the move's mechanical test-path updates. The task is `model: sonnet`; the
+owner asked this Opus session to run it to the end.
+
+**Steps**
+
+1. **Move the list.** `git mv` `src/app/watch/page.tsx` and `loading.tsx` to `src/app/watch/list/`;
+   `WATCH_LIST_PATH = "/watch/list"`; a *List* nav item (`watch-list`, `/watch/list`, frame B1's tab row); every
+   spec, unit test and perf route that reaches the list through `/watch` follows (watch-list, watch-detail,
+   watch-add, loading-states, query-budget, watch-filters, `scripts/perf/routes.mjs`). `error.tsx` stays at
+   `/watch` and covers both (its copy fits both).
+2. **The dashboard** (`src/app/watch/page.tsx`): one wave of `watchTracksAny`, `watchNow`, `watchUpNext({ kind,
+   genre })` from `?kind=&genre=`, `watchPaused`, `watchYearSoFar`. Nothing tracked: B27, the first run as today
+   (`WatchSearch first`, *Save to inbox* in the bar). The TMDB credit at the foot.
+3. **`src/components/WatchNow.tsx`**: the one hero (`--r-hero`): a 16:9 still (the backdrop, the neutral box
+   without one), *Up now*, the name (a link to its sheet), **S{n}** (a film: none), facts *network · N episodes ·
+   year*, *k of N seasons watched · Started {day}*; the other Now rows as *Also* lines, each with its own
+   *Mark S{n} watched* (a film: *Mark watched*).
+4. **`src/components/WatchUpNext.tsx`**: a shelf of posters (the comics shelf's `.shelf` classes and
+   `useShelfPager`; `QueueShelf` stays comics'), the *All · Film · TV* segment and grey genre chips as links
+   (`?kind=&genre=`), *Oldest added first · All N*, no Reorder. Each card's **Start S{n}** links to
+   `/watch/title/[id]#season-n` (an `id` on each season row in `TitleDetail`), a film's **Start** to its sheet;
+   neither writes (R1-08).
+5. **Paused** (grey rows: poster, name, *S3 · last watched 14 Sep*; *Still here when you want them.*) and
+   **2026 so far** (films, seasons, shows finished) in the side column, beside main from 1024px as books'.
+6. **ThumbBar**: `{ kind: "watch", mark, start }`: slot 1 *Mark S{n} watched* for Now's first row (a film *Mark
+   watched*), or, with nothing in Now, *Start S{n}* / *Start* for Up next's first (a link), or *+ Add* alone;
+   slot 2 *+ Add*. No slot 3: D-178 retired the thumb bar's search slot (search is the phone bar's). The mark is
+   `POST /api/watch/status` with an Undo toast (`DELETE { change }`) in `src/lib/watch-mark.ts`, shared with the
+   *Also* rows.
+7. **Loading and error**: `src/app/watch/loading.tsx` draws the hero, the shelf and the side column at their
+   loaded size; nothing red; CSS in `globals.css` from tokens.
+8. **Mockup**: `design/mockups.html` § `watchlist` and `design/mockups-index.md` point at B1–B6 and B27 (D-177).
+
+**Files**: `src/app/watch/page.tsx`, `loading.tsx`, `list/page.tsx` + `list/loading.tsx` (moved),
+`src/components/WatchNow.tsx` (new), `WatchUpNext.tsx` (new, in place of changing `QueueShelf.tsx`),
+`ThumbBar.tsx`, `TitleDetail.tsx` (season anchors, not in the list), `src/lib/watch-mark.ts` (new, not in the
+list), `src/lib/watch-filters.ts`, `src/components/nav/items.ts` (+ an icon), `src/app/globals.css`,
+`scripts/perf/routes.mjs`, `scripts/lib/ci-scope.mjs` (the new components' area), `design/mockups.html`,
+`design/mockups-index.md`; tests below.
+
+**Test strategy**
+
+- AC-1: `test/e2e/watch-dashboard.spec.ts` "a show mid-way is in Now once and not in Up next; a finished one in
+  neither", "the genre chip narrows Up next without reordering it", "a show untouched 29 days is under Paused in
+  grey; yesterday's is not".
+- AC-2: same spec, "Mark S2 watched marks season 2 with an Undo toast" (the DB row, then Undo puts it back).
+- AC-3: same spec, "Start S3 navigates to season 3 and writes nothing; Start on a film opens its sheet".
+- AC-4: same spec, "/watch/list shows the list with its filters"; `test/e2e/watch-list.spec.ts` at its new path;
+  a unit check that no `NAV_ITEMS`/`WATCH_LIST_PATH` link is `/watch` for the list (`test/watch-filters.test.ts`).
+- AC-5: same spec, the floor: B27, loading and error markup, no `--danger`, named verbs ≥ 44px in the bar, axe,
+  contrast light and dark, reduced motion, screenshots at the six `ui.viewports`, light and dark;
+  `test/loading-states.test.tsx` and `test/query-budget.test.ts` (`/watch` 5 queries, 1 wave; `/watch/list` 2, 1).
+  `test/thumb-bar.test.tsx` for the watch configuration.
+
+**Risks**: `task/8.3-watch-saved-views` (TASK-189/190) is in flight against the list page: the close-out drift
+check may rebase. The *Where to watch* line B1 draws on the hero needs a providers read: a follow-up.
 
 ## Review log
 

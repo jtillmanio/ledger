@@ -231,7 +231,7 @@ The feel pass is drawn in `design/Ledger Feel Review.dc.html`, not here, and eve
 | `home` | §2 comics, §3 the mark, §11 desktop (the 834 frame is already redrawn, roadmap 1.8e) | 2.4 (with 1.10's shelf and 1.8b's mark; 1.8 for the desktop shell) |
 | `states` (empty dashboard) | §10a *All caught up* | 2.4 |
 | `bdash` | §4 books, reading and *Between books*, §11 desktop (the 834 frame is already redrawn, roadmap 1.8e) | 2.2 (**redrawn**, TASK-049); the past-capacity strip, 2.2b (**redrawn**, TASK-051); 2.2d adds *Next in* and *Or keep going* (TASK-050) |
-| `watchlist` | §5 watch (open questions: roadmap 8.7) | 8.7 |
+| `watchlist` | §5 watch (open questions: roadmap 8.7) | 8.7 (**pointed** at B1–B6 by TASK-196: the mediums review below drew it) |
 | `spine`, `krakoa` (hero only) | §6 run detail (art band, telescope above the spine) | 4.3 (band), 2.5b (telescope) |
 | — (new) | §7 run complete, §10b block complete, §11 desktop | 2.12 |
 | `dashextras` (*Since Tuesday* line) | §2 (*Since Tuesday* is a cover stack in the hero) | 2.4 |
@@ -261,8 +261,8 @@ The second design review is drawn in `design/MR-Main.dc.html` and the sixteen `d
 | The phone media bar and tab row on every phone frame | A5–A7, `MR-A-Navigation-1`: the medium button, the *Switch medium* sheet, search left of the gear, *Activity* after *Progress* (D-178); redrawn (task 6.25, TASK-148): every phone bar reads *Ledger* · the medium button · search · the gear (a screen under no medium names the one its screens follow), and every tab row ends with the divider, *Inbox* (count) and *Progress*; the sheet itself stays A6's (its *Now* lines and counts are a later item), *Activity* waits for 6.17, and the phone frames drawn without a tab row before 2.2i still have none | 6.25 |
 | The tablet rail and the desktop sidebar and icon rail on every 834px and desktop frame | A8–A10, `MR-A-Navigation-2` (D-178); redrawn (task 6.25, TASK-149): every 834px rail's `--sunk` well names every medium (the frame's own the raised pill), books' rails list A8's nine screens, and every rail ends with Inbox (count) and Progress before Search and Settings; every desktop sidebar has *Search · Ctrl K* under the wordmark, *Media* with the frame's medium open and its screens nested under it (the others one-line links) and *Across media* (Inbox, Progress), and a screen under no medium opens Comics, as the app does. The desktop `bdash` headers drop their *Search* verb (MR-D4) and the dashboards' thumb bars their search slot (MR-D2, which TASK-148 left drawn): search is in the bar, the rail and the sidebar. No frame here draws the 1024px icon rail, so A10 stays its drawing; *Activity* waits for 6.17 | 6.25 (**redrawn**) |
 | `palette` (phone) | F16, `MR-F-Unbuilt-2`: search from the phone bar; the bar's search button redrawn (task 6.25, TASK-148) as the palette's opener (`aria-expanded`) | 6.1 (the bar's search button: 6.25, **redrawn**) |
-| `watchlist` | B1–B6, `MR-B1-Watch-dashboard-1`: the season as the unit, no Reorder, franchise → seasons (D-179) | 8.7 |
-| `watchempty` | B27, `MR-B2-Watch-screens-2` | 8.7 |
+| `watchlist` | B1–B6, `MR-B1-Watch-dashboard-1`: the season as the unit, no Reorder, franchise → seasons (D-179) | 8.7 (**pointed**, TASK-196: the frame's notes name B1–B6 as the drawing and say what changed; Position, franchise → seasons, is TASK-197's) |
+| `watchempty` | B27, `MR-B2-Watch-screens-2` | 8.7 (**pointed**, TASK-196: B27 is the first run on `/watch`) |
 | `status` (watch notes), `states` (watch's empty slates) | B7–B15, `MR-B1-Watch-dashboard-2` | 8.8 |
 | `titledetail` | B20–B24, `MR-B2-Watch-screens-1`: film, show and season sheets; a stale *Where to watch* | 8.4 (*Where to watch*, *Check for new seasons*: 8.9) |
 | `watchadd` | B25–B27, `MR-B2-Watch-screens-2` (D-177): *Watched through*; the TMDB error as a grey × with *Save to inbox*; `watchempty` is the first run | 8.2 |
