@@ -17,6 +17,8 @@ export const CATALOG_TABLES = [
   "people", "title_credits", "shelf_titles",
   // Where to watch (task 8.9, TASK-204): a dated snapshot and when it was taken.
   "title_providers", "title_provider_checks",
+  // Saved views (task 8.3, TASK-189): a view's filters and the titles it holds by hand.
+  "watch_views", "watch_view_titles",
 ] as const;
 
 /** Tables with a `user_id` column: exported for the signed-in user only. */

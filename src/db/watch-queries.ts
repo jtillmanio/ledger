@@ -1,6 +1,6 @@
 import { sql } from "./index";
 import { today } from "@/lib/finish-date";
-import { bandRange, type WatchFilter } from "@/lib/watch-filters";
+import { bandRange, isFiltered, parseWatchFilter, type WatchFilter } from "@/lib/watch-filters";
 
 /*
  * The watch dashboard's reads (task 8.7, TASK-195; F-53; D-40, D-65, D-179, D-213, FP-D12, MR-Q7). Raw SQL
@@ -275,6 +275,29 @@ export type ListRow = {
  * `show_progress.total_seasons`, so a title with no figure is in no band. A value that is NULL here is no filter.
  */
 export async function watchList(filter: WatchFilter = {}): Promise<ListRow[]> {
+  return (await listRows(filter, null)).map(listRow);
+}
+
+/** A list row with what a saved view adds: `hand` is its `watch_view_titles` kind in the view (NULL with none,
+ * and always without a view), `matched` whether the filters match it. */
+type HandRow = ListRow & { hand: "added" | "removed" | null; matched: boolean };
+
+/** A list row as `watchList` answers it, without the view's two columns. */
+function listRow({ hand: _h, matched: _m, ...row }: HandRow): ListRow {
+  void _h;
+  void _m;
+  return row;
+}
+
+/**
+ * The list's one statement (TASK-187, TASK-188), for `watchList` and, with `viewId`, for a saved view
+ * (TASK-189). Without a view, the rows the filters match. With one, the live titles the view could hold: the
+ * filters' matches when it has any (a view with none matches nothing: it is all hand-picked), and its `added`
+ * titles, each with its `hand` row and whether the filters match it; `watchViewList` splits members from
+ * removed. One statement and no fragment either way, so `/watch`'s query budget is unchanged.
+ */
+async function listRows(filter: WatchFilter, viewId: string | null): Promise<HandRow[]> {
+  const filtered = isFiltered(filter);
   const kind = filter.kind ?? null;
   const genres = filter.genres?.length ? filter.genres : null;
   const network = filter.network ? [filter.network] : null;
@@ -285,7 +308,7 @@ export async function watchList(filter: WatchFilter = {}): Promise<ListRow[]> {
   const banded = band !== null;
   const min = band?.min ?? null;
   const max = band?.max ?? null;
-  return sql<ListRow[]>`
+  return sql<HandRow[]>`
     SELECT t.kind, t.id, t.name, t.release_year,
            CASE WHEN t.kind = 'tv' THEN t.networks[1] ELSE t.studios[1] END AS place,
            t.runtime, t.poster_path,
@@ -302,12 +325,14 @@ export async function watchList(filter: WatchFilter = {}): Promise<ListRow[]> {
                       'status', COALESCE(ss.status, 'to_watch'), 'rating', ss.rating)
                     ORDER BY s.season_number)
              FROM seasons s LEFT JOIN season_status ss ON ss.season_id = s.id
-             WHERE s.title_id = t.id AND s.season_number >= 1), '[]'::json) AS seasons
+             WHERE s.title_id = t.id AND s.season_number >= 1), '[]'::json) AS seasons,
+           vt.kind AS hand, m.matched
     FROM titles t
     LEFT JOIN title_status ts  ON ts.title_id = t.id
     LEFT JOIN show_progress sp ON sp.title_id = t.id
-    WHERE t.deleted_at IS NULL AND (t.kind = 'movie' OR sp.title_id IS NOT NULL)
-      AND (${kind}::text IS NULL OR t.kind = ${kind}::text)
+    LEFT JOIN watch_view_titles vt ON vt.view_id = ${viewId}::text AND vt.title_id = t.id
+    CROSS JOIN LATERAL (SELECT (
+          (${kind}::text IS NULL OR t.kind = ${kind}::text)
       AND (${genres}::text[] IS NULL OR t.genres @> ${genres}::text[])
       AND (${network}::text[] IS NULL OR t.networks @> ${network}::text[])
       AND (${studio}::text[] IS NULL OR t.studios @> ${studio}::text[])
@@ -317,8 +342,70 @@ export async function watchList(filter: WatchFilter = {}): Promise<ListRow[]> {
       AND (NOT ${banded}::boolean OR (
         CASE WHEN t.kind = 'movie' THEN t.runtime ELSE sp.total_seasons END >= COALESCE(${min}::int, 0)
         AND CASE WHEN t.kind = 'movie' THEN t.runtime ELSE sp.total_seasons END <= COALESCE(${max}::int, 2147483647)))
+    ) AS matched) m
+    WHERE t.deleted_at IS NULL AND (t.kind = 'movie' OR sp.title_id IS NOT NULL)
+      AND CASE WHEN ${viewId}::text IS NULL THEN m.matched
+               ELSE (${filtered}::boolean AND m.matched) OR vt.kind IS NOT DISTINCT FROM 'added' END
     ORDER BY lower(t.name), t.name, t.id
   `;
+}
+
+/** A saved view (task 8.3, TASK-189): its name and its filters, as `parseWatchFilter` leaves them. */
+export type WatchView = { id: string; name: string; filters: WatchFilter };
+
+/**
+ * A view's stored `filters` (or a request's) as a `WatchFilter`, by the URL parser's rules
+ * (`src/lib/watch-filters.ts`): a value it doesn't know is dropped, never an error, so a hand-edited row still
+ * opens. Anything that isn't an object is no filter.
+ */
+export function storedFilter(raw: unknown): WatchFilter {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const o = raw as Record<string, unknown>;
+  const text = (v: unknown) => (typeof v === "string" ? v : undefined);
+  const texts = (v: unknown) => (Array.isArray(v) ? v.filter((g): g is string => typeof g === "string") : undefined);
+  return parseWatchFilter({
+    kind: text(o.kind), genre: texts(o.genres), network: text(o.network), studio: text(o.studio),
+    person: text(o.person), role: text(o.role), length: text(o.length),
+  });
+}
+
+/** Every saved view, by name (the toolbar's row), each with its filters. */
+export async function watchViews(): Promise<WatchView[]> {
+  const rows = await sql<{ id: string; name: string; filters: unknown }[]>`
+    SELECT id, name, filters FROM watch_views ORDER BY lower(name), name, id
+  `;
+  return rows.map((r) => ({ id: r.id, name: r.name, filters: storedFilter(r.filters) }));
+}
+
+/** A list row in a view: `added` when it is there by hand, an `added` row the view's filters don't match (or
+ * the view has none). */
+export type ViewRow = ListRow & { added: boolean };
+
+/** A view's list: its members, and the titles removed from it that the filters would show (*Removed · 2*). */
+export type ViewList = { view: WatchView; rows: ViewRow[]; removed: ListRow[] };
+
+/**
+ * A saved view's list (task 8.3, TASK-189; F-51): its members are worked out here, on every read, never stored
+ * (hard rule 2): the filters' matches, plus its `added` titles, minus its `removed` ones (*filter ∪ added −
+ * removed*). A view with no filters holds exactly its additions; a title added to the catalog later that
+ * matches joins on its own; a removed title (soft-deleted) is in no view (hard rule 4). Sorted as the list.
+ * Two statements, one after the other: the view's filters, then its list. Null when there is no such view.
+ */
+export async function watchViewList(id: string): Promise<ViewList | null> {
+  const [row] = await sql<{ id: string; name: string; filters: unknown }[]>`
+    SELECT id, name, filters FROM watch_views WHERE id = ${id}
+  `;
+  if (!row) return null;
+  const view = { id: row.id, name: row.name, filters: storedFilter(row.filters) };
+  const rows = await listRows(view.filters, view.id);
+  // No filters match nothing here (an empty filter is the whole list to `watchList`): every addition is by hand.
+  const filtered = isFiltered(view.filters);
+  return {
+    view,
+    rows: rows.filter((r) => r.hand !== "removed")
+      .map((r) => ({ ...listRow(r), added: r.hand === "added" && !(filtered && r.matched) })),
+    removed: rows.filter((r) => r.hand === "removed").map(listRow),
+  };
 }
 
 /** A show's season on its sheet: the list's, with the days its status row keeps. */

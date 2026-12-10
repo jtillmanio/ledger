@@ -3500,6 +3500,16 @@ A toolbar row above the controls holds **saved views** — named URL-param filte
 (*Ready · owned · under 60 issues · X-Men or Thor*) — with *Save view* in the
 desktop filter rail. This task owns saved views for both lists; 6.10 adds only
 the master list's *Fits Q2* chip and *Pick one* and does not rebuild them.
+*From 8.3 (TASK-189, PR #456, D-224):* the watch list's saved views were built
+first, and their storage is watch's own (`watch_views`, `watch_view_titles`:
+the hand-picked titles are real foreign keys to `titles`, so no table is shared
+across lists, data model 2.5e). What this task can reuse: a name in use refused
+in the write under a table lock (5.1's rule), the name's slug as a never
+regenerated id, filters stored as the list's own parsed URL shape (as
+`storedFilter` does), and the routes' shape, where every write answers a change
+that `POST … { undo: change }` puts back. The toolbar component is TASK-190's
+to shape; this task decides at its plan gate whether to store URLs or follow
+that pattern.
 Block bands use the `.emeter` meter, which must render at 5px on desktop. Rows
 carry the five-state badge from 2.4.
 
