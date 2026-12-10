@@ -6550,9 +6550,10 @@ it is converted.
   the same section: the sheet loaded Discworld and Cosmere at `tracking`
   (*On hold*, D-118) and 5.38b followed the subseries `reading`. Not a
   cutover gate. Depends on 5.12, 2.2h, 5.38b.
-  - **A finish follows only the narrowest level** its book is in: the
-    subseries, else the series, else the universe (a standalone such as
-    *Warbreaker*). The toast's *Now reading* chip names it (D-183), and
+  - **A finish follows only the narrowest level** its book is in that still
+    has a live book neither read nor DNF (2.2h's test): the subseries, else
+    the series, else the universe (a standalone such as *Warbreaker*). The
+    toast's *Now reading* chip names it (D-183), and
     *Follow…* still offers the others. A series or a universe stays
     followable by hand, from its page.
   - **The row is the outermost holder.** Each `/progress` row is the
@@ -6644,10 +6645,11 @@ it is converted.
   *All*, and on the phone nothing says the page is global like Inbox, so its
   *Comics* chip reads as a mistake. The dashboard's own link already opens
   it on Books. Not a cutover gate. Depends on 5.12, 6.25.
-  - **Set apart.** The phone's nav, the tablet's rail and the desktop
-    sidebar put Progress and Inbox under a divider with a heading (proposed
-    *Across everything*). The mockup draws it at 390, 768 and 1280px before
-    it is built.
+  - **Set apart in words.** The desktop sidebar already heads Progress and
+    Inbox *Across media* (6.25, D-178); the phone's tab row (`TabRow`'s
+    `tabdiv`) and the tablet's rail set them apart only with a bare rule.
+    Each names *Across media* in text at its rule, as the mockup draws it at
+    390 and 768px before it is built.
   - **Opens on your medium.** The nav's *Progress* opens on the medium you
     came from (the last medium the shell already keeps, so from Inbox too),
     *All* when it keeps none; the chips stay, and the page's heading names
@@ -6655,10 +6657,43 @@ it is converted.
   - **Check:** (proposed; the owner agrees it by merging or edits it first)
     in the browser (0.11) at 390, 768 and 1280px: from `/books` the nav's
     *Progress* opens `/progress?medium=books` with *Books* chosen, from
-    `/comics` *Comics*, from `/inbox` after a books page *Books*; Progress
-    and Inbox sit under a divider with a visible heading in the phone's nav,
-    the rail and the sidebar; the heading names the chosen medium; axe
-    passes.
+    `/comics` *Comics*, from `/inbox` after a books page *Books*; the
+    phone's tab row and the tablet's rail name *Across media* in visible
+    text before Inbox and Progress, and the sidebar keeps its heading; the
+    page's heading names the chosen medium; axe passes.
+
+- ☐ 5.45 **A book in hand you didn't plan takes room in the quarter you're
+  in** · S. Owner intake, 2026-12-10 (D-224). *Or keep going*'s **Start**
+  (2.2d) and every other start write no plan row, and `plan_book_words`
+  (`etl/views.sql`) counts only books with one, so a book you're reading
+  that you never planned takes no room: the days already spent on it come
+  out of the quarter's time (5.21, D-203), but the words still ahead of you
+  in it don't, and the room left reads larger than it is. Not a cutover
+  gate. Depends on 5.21, 1.9b.
+  - **Counted where you are.** A book Reading (text; a listen takes no
+    reading time, as `plan_book_words` already reads it) with no
+    `reading_plan` row in a quarter or a year counts against the quarter
+    you're in and its year, in `plan_capacity_on` and `plan_overage_on`:
+    its words left (1.9b's `book_position`) where a position is stored,
+    else its words as a planned book's are (stated, else estimated from
+    pages). Derived, never stored (hard rule 2); nothing is planned for
+    you.
+  - It takes room ahead of the quarter's ranked books, being read now, so
+    the overage (2.7) is still the books ranked last. On deck counts
+    against nothing (D-37), so a book started from On deck with no other
+    plan row is counted this way. **Stop and ask at plan time:** whether a
+    planned book in hand also moves to its words left (proposed no: one
+    change at a time), and whether the rail draws the unplanned book
+    (proposed a grey row at the top of the quarter you're in).
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: with today 2026-11-15, Q4 2026 planned with one To read book
+    of 100,000 words, and book U Reading at 40% of 200,000 words with no plan
+    row, `plan_capacity_on('2026-11-15')` gives 2026-Q4 and 2026
+    `planned_words` 220,000 (100,000 + U's 120,000 left) where they gave
+    100,000 before; with U's position cleared, 300,000; with U Listening
+    instead, 100,000; with U planned in 2027-Q1, 2026-Q4 is 100,000 and
+    2027-Q1 counts U as now; `plan_overage_on` puts U's words ahead of the
+    planned book's in the running total; no `reading_plan` row is written.
 
 ---
 
