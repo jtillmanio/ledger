@@ -8038,7 +8038,7 @@ current endpoint list and terms at plan time**: they changed twice in 2026.
 *From 6.23 (2026-11-24, D-177):* frames C20 and C7 draw the review list of
 Spotify follows, where nothing is guessed, and *Added from your Spotify
 follows*.
-**Check (proposed):** against recorded fixtures: a followed Spotify artist
+**Check:** against recorded fixtures: a followed Spotify artist
 whose MusicBrainz record links to it becomes one `want` follow, and one with
 no link lands in the review list with no follow. A release group dated after
 today is added once as to-listen with its date, and a second run adds

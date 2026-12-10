@@ -718,14 +718,14 @@ with the task that first reads it.
 
 | Done | # | Task | Size | Notes | Depends on |
 |---|---|---|---|---|---|
-|  | 9.0 | Music in the shell, designed | M |  | 6.25 |
-|  | 9.1 | Schema and MusicBrainz client | M |  | 9.0 |
-|  | 9.2 | Search and add an artist, with the discography | M |  | 9.1 |
-|  | 9.3 | Albums: listened, rated, logged | S |  | 9.2 |
-|  | 9.4 | Rank an artist's songs | M |  | 9.2 |
-|  | 9.5 | Which albums you favour | S |  | 9.4 |
-|  | 9.6 | Music dashboard and status | M |  | 9.0, 9.3, 1.9 |
-|  | 9.7 | Follow from Spotify: new albums into To listen | M |  | 9.2, 9.3 |
+|  | 9.0 → TASK-227 | Music in the shell, designed | M |  | 6.25 |
+|  | 9.1 → TASK-228, TASK-229 | Schema and MusicBrainz client | M |  | 9.0 |
+|  | 9.2 → TASK-230, TASK-231 | Search and add an artist, with the discography | M |  | 9.1 |
+|  | 9.3 → TASK-232, TASK-233, TASK-234 | Albums: listened, rated, logged | S |  | 9.2 |
+|  | 9.4 → TASK-235, TASK-236, TASK-237 | Rank an artist's songs | M |  | 9.2 |
+|  | 9.5 → TASK-238, TASK-239 | Which albums you favour | S |  | 9.4 |
+|  | 9.6 → TASK-240, TASK-241, TASK-242, TASK-243, TASK-244 | Music dashboard and status | M |  | 9.0, 9.3, 1.9 |
+|  | 9.7 → TASK-245, TASK-246, TASK-247 | Follow from Spotify: new albums into To listen | M |  | 9.2, 9.3 |
 
 ## M26: Games — Later
 
