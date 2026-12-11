@@ -1,7 +1,7 @@
 ---
 id: TASK-257
 title: 0.19 The browser suite is back under its ceiling
-status: Review
+status: Done
 depends_on: [TASK-196]
 size: M
 model: opus
