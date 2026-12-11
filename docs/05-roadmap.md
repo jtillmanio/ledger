@@ -6676,7 +6676,7 @@ it is converted.
     collapsed group under *In the middle of* that opens by keyboard, nothing
     resolves to `--danger`, axe passes.
 
-- ☐ 5.44 **Progress says it's for every medium, and opens on yours** · S.
+- ☑ 5.44 **Progress says it's for every medium, and opens on yours** · S.
   Owner intake, 2026-12-10 (D-224, **amends D-109**'s *All* as the nav's
   default). From the books section the nav's *Progress* opens `/progress` on
   *All*, and on the phone nothing says the page is global like Inbox, so its
