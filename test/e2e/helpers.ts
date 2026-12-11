@@ -133,11 +133,18 @@ export const E2E_RELEASE_MONTH_TITLE = "E2E Book 2";
  * sits behind it, which target-size counts against those links, not the toast.
  * When `rules` holds `color-contrast`, that rule runs in the other theme too
  * (`inOtherTheme`); no other rule depends on the theme.
+ *
+ * Each run is in legacy mode, `axe.run()` in the page itself (0.19, TASK-257).
+ * The default finishes every run in a new blank page, injected with axe and
+ * closed again: about 310 ms before a rule runs, paid twice by a contrast check,
+ * and the largest single cost in the browser suite. That page exists for
+ * `axe.runPartial` across cross-origin frames, which the app has none of; a
+ * spec that loads one would need the default back for that check.
  */
 export async function expectNoAxeViolations(page: Page, rules: string[], include?: string) {
   if (rules.length === 0) throw new Error("expectNoAxeViolations needs the rules the check names.");
   const run = async (ids: string[], theme: string) => {
-    const builder = new AxeBuilder({ page }).withRules(ids);
+    const builder = new AxeBuilder({ page }).withRules(ids).setLegacyMode();
     const results = await (include ? builder.include(include) : builder).analyze();
     return results.violations.map(
       (v) => `${theme}${v.id} (${v.impact ?? "n/a"}): ${v.help}\n` + v.nodes.map((n) => `    ${n.target.join(" ")}`).join("\n"),
