@@ -592,7 +592,7 @@ a browser spec run with `node scripts/test-files.mjs test/e2e/settings.spec.ts`,
 leave `git status --porcelain` printing nothing; `test/e2e-guard.test.ts` (or a
 new test) pins the config key or the ignore line. *(Check proposed by Claude at
 TASK-223's close-out; the owner agrees it by merging or edits it first.)*
-### ☐ 0.19 The browser suite is back under its ceiling · M
+### ☑ 0.19 The browser suite is back under its ceiling · M
 
 *From 8.7 (TASK-196, PR #457).* `main`'s run 48498199173 (068caf5d) took 60.3
 minutes over 2,202 test runs: 6.03 minutes a shard at ten, over D-161's 6.0

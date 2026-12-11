@@ -360,7 +360,7 @@ with the task that first reads it.
 | ✅ | 0.17 → TASK-180 | The floor runs once per phone layout | S | _Owner, 2026-12-04 (amends D-161, D-167); Phase 0's, listed here beside 0.16; not a cutover gate; Check proposed_ | 0.15 |
 | ✅ | 0.17b → TASK-181 | The heaviest floor tests stop repeating their flows | M | _From 0.17 (owner, 2026-12-04); Phase 0's, listed here beside 0.17; not a cutover gate; Check proposed_ | 0.17 |
 |  | 0.18 | `next dev` leaves nothing untracked in the tree | S | _From 5.38 (TASK-223, PR #446); Phase 0's, listed here beside 0.17b; not a cutover gate; Check proposed_ | — |
-|  | 0.19 | The browser suite is back under its ceiling | M | _From 8.7 (TASK-196, PR #457); Phase 0's, listed here beside 0.18; not a cutover gate; Check proposed_ | 0.17b |
+| ✅ | 0.19 → TASK-257 | The browser suite is back under its ceiling | M | _From 8.7 (TASK-196, PR #457); Phase 0's, listed here beside 0.18; not a cutover gate; Check proposed_ | 0.17b |
 | ✅ | 1.31 → TASK-115 | Settle the Owner checklist before the books cutover | S | _Owner, 2026-11-14 (from TASK-084, PR #255); Check proposed_ | — |
 | ✅ | 1.26 → TASK-061 | Cut the books over from the Sheets | M | _The books cutover since 2026-11-08 (D-128)_ | 1.25, 1.14c, 1.17b, 1.29, 1.31, and every open entry 1.25 names for `Books.xlsx`, with 4.4 and 5.17 (D-132, D-133) and what D-139 and D-172 pulled ahead |
 |  | 1.26b | After the books cutover: the owner items that waited | S | _Owner, 2026-11-30, at 1.31's walk (from TASK-115); after the switch; Check proposed_ | 1.26 |

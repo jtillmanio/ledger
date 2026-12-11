@@ -1,7 +1,7 @@
 ---
 id: TASK-257
 title: 0.19 The browser suite is back under its ceiling
-status: In progress
+status: Review
 depends_on: [TASK-196]
 size: M
 model: opus
@@ -29,14 +29,14 @@ A PR that runs the whole browser suite passes `e2e-budget` again without the own
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim, as reworded in PR #457 before merge): On the PR's full CI run, the tests the PR changes, or whose shared
+- [x] AC-1 (roadmap **Check:**, verbatim, as reworded in PR #457 before merge): On the PR's full CI run, the tests the PR changes, or whose shared
 helpers it changes, are at least 3.0 minutes under `main`'s same tests, with
 every assertion kept and no test dropped; the PR lists each change with its
 time before and after, and `test/e2e/shard-times.json` is refreshed from that
 run.
-- [ ] AC-2: Every check a changed test made is still made: each axe, contrast, size, `--danger`, focus and screenshot assertion, and each write and Undo, is in the changed test or in one of its halves, at the projects the original ran it in (the PR maps each moved assertion).
-- [ ] AC-3: A changed helper wait still waits for what its callers need: a harness test (`test/e2e/harness.spec.ts`) that fails before the change pins the new behaviour, as TASK-181's did for `settled()`.
-- [ ] AC-4: Every changed spec passes locally (`node scripts/test-files.mjs <spec>`), and the PR's full CI run passes at every project.
+- [x] AC-2: Every check a changed test made is still made: each axe, contrast, size, `--danger`, focus and screenshot assertion, and each write and Undo, is in the changed test or in one of its halves, at the projects the original ran it in (the PR maps each moved assertion).
+- [x] AC-3: A changed helper wait still waits for what its callers need: a harness test (`test/e2e/harness.spec.ts`) that fails before the change pins the new behaviour, as TASK-181's did for `settled()`.
+- [x] AC-4: Every changed spec passes locally (`node scripts/test-files.mjs <spec>`), and the PR's full CI run passes at every project.
 
 ## Out of scope
 
@@ -59,6 +59,10 @@ run.
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- `hydrated()`'s `expect.poll` starts at a 100 ms interval (51 s over the four profiled specs); a tighter one could save more → not tracked: the suite is now 4.8 min a shard, 1.2 under D-161's ceiling, and a timing test for it would be flaky; worth it only if the suite nears the ceiling again
+- A runner that injects axe once per document (step 3, about 53 s more over the four specs) → not tracked: under the plan's bar, and the saving here is 9.9 min without it; the measurement is in the Plan for whoever needs the next lever
+- `test/e2e/mockup-tablet.spec.ts:282` builds its own `AxeBuilder` without legacy mode (spec review R1) → not tracked: about 20 axe runs a test run, some 6 s; outside this plan's files
 
 ## Plan
 
@@ -101,13 +105,18 @@ Approved 2026-12-11 (owner: "yes … can do task 257"). From a local profile of 
 
 _Filled by /implement-task. One line per round._
 
+- Verify R1 PASS (tsc, lint, 3,574 passed; harness 10 passed; harness at every project 32 passed)
+- Spec R1 APPROVE (AC-1 and AC-4 pending CI; nit: a comment left over the wrong test, fixed)
+- Audit R1 PASS (the new harness test fails at base with 3 pages opened; the existing axe tests guard detection)
+- CI R1 (eb8dfb3d, full scope): every shard and `e2e-budget` green. The same 2,202 tests: 48.2 min against `main`'s 58.1 (run 48731313385, c06f8134): **9.9 min saved**, 4.8 min a shard; `shard-times.json` refreshed from it (one run, 1.00x balance)
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 1
+- Review rounds: 1 (spec), 1 (audit); UI not applicable
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0 (step 3 measured and not taken, as the plan allowed)
