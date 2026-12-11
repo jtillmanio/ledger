@@ -1,0 +1,87 @@
+---
+id: TASK-248
+title: 5.41 Follow the narrowest thing you're reading (1 of 2) — a finish follows only the narrowest level
+status: Ready
+depends_on: []
+size: S
+model: opus
+autonomy: attended
+ui: false
+plan_status: none
+planned_at_commit:
+---
+
+# TASK-248 — 5.41 Follow the narrowest thing you're reading (1 of 2) — a finish follows only the narrowest level
+
+## Goal
+
+Finishing a book follows only the narrowest thing it belongs to that still has a book left (its subseries, else its series, else its universe), not all three.
+
+## Context
+
+- Roadmap: `docs/05-roadmap.md` § 5.41 Follow the narrowest thing you're reading; what holds it rolls up (M17; owner intake 2026-12-10). D-224 (1), **amends D-117**'s three follows at a finish. Depends on 5.12, 2.2h, 5.38b (all done). Feature F-69. Its **Check:** is the contract; the owner agrees it by merging or edits it first. TASK-249 is the other half (the `/progress` roll-up).
+- **Today:** `followFinish` (`src/db/writes.ts`, inside `saveBookStatus`'s transaction) loops `AUTO_KINDS` (series, subseries, universe) and sets each to `reading` while it has a live book neither read nor DNF: no row or `tracking` is raised, `reading` is left, `off` stays off. It answers each follow it set, with its prior state, for the finish's Undo.
+- **The change:** walk subseries → series → universe and follow only the first level that has a book left, applying today's rules to that one level (`off` stays off and stops the walk: stepping away from the narrowest is not a reason to follow a wider level; proposed at the plan gate). A level with nothing left is skipped, so finishing a subseries' last book can follow its series.
+- The toast's *Now reading* chip already names the narrowest follow (D-183, `src/lib/follow-offer.ts`, `src/components/ToastOffer.tsx`); *Follow…* still offers the other levels as *Keep going?* (`finishOffer`, `src/db/queries.ts`), which stays as it is.
+- 5.36's *a finish puts the next book On deck* (`deckNext`) reads the narrowest followed level and is not changed.
+- Follow rows already stored are left as they are (D-224): no migration, no backfill.
+- Data model: `.claude/rules/schema.md` (follows stay stored, never inferred from reads). Decisions: D-224, D-117, D-127, D-183, D-108.
+
+## Acceptance criteria
+
+- [ ] AC-1 (roadmap **Check:**, verbatim. This part proves the finish half of the `npm test` clause. TASK-249 proves the `progressRows` half and the browser half): (proposed; the owner agrees it by merging or edits it first)
+`npm test`: with universe U `tracking` holding series S followed
+`reading` (book 1 read, book 2 To read), and series D `tracking` holding
+subseries W followed `reading` (one book read, one To read),
+`progressRows` lists U under *In the middle of* with S nested beneath it,
+and D with W nested beneath it, and neither S nor W stands alone;
+finishing a book in subseries W2 of series D2 in universe U2, none
+followed, writes a `reading` follow for W2 only; finishing a standalone
+in U2 follows U2; a series followed by hand keeps its follow through a
+finish in its subseries. In the browser (0.11) at 390 and 1280px: each
+row names its kind in text, a nested row sits inside its parent's row,
+axe passes.
+- [ ] AC-2: Given subseries W2 (2 books) in series D2 (4 books) in universe U2, nothing followed, when the last unread book of W2 is finished and D2 still has an unread book, then D2 gets a `reading` follow and W2 and U2 get none.
+- [ ] AC-3: Given W2 stored `off`, when a book of W2 is finished with W2 still having a book left, then no follow row is written for W2, D2 or U2.
+- [ ] AC-4: The finish's Undo removes or restores exactly the one follow it wrote (its prior `tracking` or no row), and `saveBookStatus`' answer lists that one follow.
+
+## Out of scope
+
+- The `/progress` roll-up and the kind labels (TASK-249).
+- Changing or deleting follow rows already stored; any migration.
+- *Keep going?* chips and `finishOffer`; *Or keep going* on the dashboard (5.42, TASK-250).
+- Following authors or shelves at a finish (D-117 keeps them manual).
+
+## Files likely touched
+
+- `src/db/writes.ts`: `followFinish`, and its doc comment
+- `test/follows.test.ts`: AC-1's finish clauses, AC-2 to AC-4
+- `src/lib/follow-offer.ts`: only if its comment mirroring `AUTO_KINDS` needs the new rule
+
+## Verification
+
+- Automated: `test/follows.test.ts` (the finish cases above); `test/follow-next.test.ts` and the 5.36 deck tests still pass.
+- Manual: in `npm run dev`, finish a book in a Discworld subseries with nothing followed → the toast's *Now reading* names the subseries only; the Discworld series page's follow control is unchanged.
+
+## Follow-ups
+
+_Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+## Plan
+
+_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+
+## Review log
+
+_Filled by /implement-task. One line per round._
+
+## Blocked
+
+_Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
+
+## Metrics
+
+- Verify rounds:
+- Review rounds:
+- First-pass AC FAILs:
+- Plan revisions after approval:

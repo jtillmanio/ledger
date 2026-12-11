@@ -4958,6 +4958,29 @@ library without `#listened_date` is named and skipped, and the run succeeds.
 With `CALIBRE_SYNC_READS` off, a changed Calibre date writes nothing to
 `read_events`.
 
+### ☐ 4.4d The Calibre sync runs nightly · S
+Owner intake, 2026-12-10 (D-224, **amends D-133**'s *once a week*). The owner
+expected a nightly sync and found the last on Sunday 2026-12-06: 4.4's
+`scripts/calibre-sync-schedule.ps1` registers *Ledger Calibre sync* weekly,
+Sunday 09:00. Not a cutover gate. Depends on 4.4.
+
+- **Daily**, at an hour the script takes (proposed `-Time 03:00` by default),
+  and **a missed run runs when the PC is next on**: schtasks' `/SC DAILY` has
+  no such setting, so the plan picks between `Register-ScheduledTask` with
+  `-StartWhenAvailable` and a schtasks XML definition. `-Day` goes.
+- Registering again still replaces the task, never adds a second, and the
+  desktop shortcut is unchanged. Nothing else runs in the background (D-133
+  stands).
+- The owner re-runs the script once to replace the weekly task: an Owner
+  checklist item, and `docs/COMMANDS.md` and START-HERE say nightly.
+
+**Check:** (proposed; the owner agrees it by merging or edits it first)
+`npm test` (`test/calibre-sync-schedule.test.ts`, the scheduler faked as
+now): registering asks for a daily run at 03:00 set to start when available
+after a missed start, `-Time 21:30` asks for 21:30, registering twice leaves
+one task, and `-WhatIf` registers nothing; the real scheduler is never
+touched by the test.
+
 ### ☑ 4.5 Calibre's genres on every screen · M
 *Pulled ahead of 1.26 by the owner (D-139).*
 
@@ -6527,6 +6550,161 @@ it is converted.
     typing a series' name on `/books/list` lists its books, tapping *Read*
     keeps only its read ones, axe passes.
 
+- ☐ 5.41 **Follow the narrowest thing you're reading; what holds it rolls up**
+  · M. Owner intake, 2026-12-10 (D-224, **amends D-117**'s three follows at
+  a finish and **D-119**'s same-section nesting). On `/progress` the owner
+  saw Discworld's subseries without Discworld, no Cosmere, and Stormlight
+  kept open by Elsecaller. Each of universe, series and subseries carries its
+  own follow, and `progressRows` (`src/db/queries.ts`) lists a level only
+  when its own follow is `reading` and nests it only under a parent listed in
+  the same section: the sheet loaded Discworld and Cosmere at `tracking`
+  (*On hold*, D-118) and 5.38b followed the subseries `reading`. Not a
+  cutover gate. Depends on 5.12, 2.2h, 5.38b.
+  - **A finish follows only the narrowest level** its book is in that still
+    has a live book neither read nor DNF (2.2h's test): the subseries, else
+    the series, else the universe (a standalone such as *Warbreaker*). The
+    toast's *Now reading* chip names it (D-183), and
+    *Follow…* still offers the others. A series or a universe stays
+    followable by hand, from its page.
+  - **The row is the outermost holder.** Each `/progress` row is the
+    outermost thing holding something you follow *Reading*: a universe holds
+    its series (the majority rule `progressRows` already uses), a series its
+    subseries. What it holds is nested beneath it with its own `read / total`,
+    whatever its own follow; a parent's section is the most active of what it
+    holds (*In the middle of*, then *On hold*, then *Completed*). Derived from
+    the follows beneath it, never from reads (D-108 stands), and never stored
+    (hard rule 2). A parent's own follow decides only what it offers next
+    (`follow_next`).
+  - **Each row names its kind in text**: *Universe*, *Series*, *Series · 6
+    subseries*, never on hover alone (design § 10). The mockup draws the
+    nested rows at 390, 768 and 1280px before it is built.
+  - Follow rows already stored are left as they are; the follow control on
+    each page still changes them. **Stop and ask at plan time:** whether a
+    parent set *Not following* (`off`) still shows as the row holding a child
+    (proposed yes: it is structure, not a suggestion).
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: with universe U `tracking` holding series S followed
+    `reading` (book 1 read, book 2 To read), and series D `tracking` holding
+    subseries W followed `reading` (one book read, one To read),
+    `progressRows` lists U under *In the middle of* with S nested beneath it,
+    and D with W nested beneath it, and neither S nor W stands alone;
+    finishing a book in subseries W2 of series D2 in universe U2, none
+    followed, writes a `reading` follow for W2 only; finishing a standalone
+    in U2 follows U2; a series followed by hand keeps its follow through a
+    finish in its subseries. In the browser (0.11) at 390 and 1280px: each
+    row names its kind in text, a nested row sits inside its parent's row,
+    axe passes.
+
+- ☐ 5.42 **Or keep going, top down** · S. Owner intake, 2026-12-10 (D-224).
+  *Or keep going* (2.2d, `BetweenBooks`) lists one row per *Reading* follow,
+  *Next in The Stormlight Archive · 5 of 8 read*, so the universe a series
+  sits in isn't named, and two levels that point at one book list it twice.
+  Not a cutover gate. Depends on 2.2d, 5.41.
+  - Each book is listed once, named by its whole path, outermost first:
+    *Next in Cosmere › The Stormlight Archive*; a series in no universe reads
+    its own name, as now. Each name links to its page (5.9b); a subseries,
+    with no page, stays text. The count is the narrowest level's.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: with universe C and series S in it both followed `reading`
+    and both next on book X, the keep-going list holds X once with the path
+    C › S; a series in no universe is listed with its own name. In the
+    browser (0.11) at 390 and 1280px: with nothing in hand, the row reads
+    *Next in Cosmere › The Stormlight Archive*, each name opens its page,
+    axe passes.
+
+- ☐ 5.43 **Caught up: waiting for the next one** · M. Owner intake,
+  2026-12-10 (D-224). A series you have read every book of is either done or
+  still being written, and the app tells them apart only by its stated
+  total, `book_series.total_books`, which extract reads from the workbook's
+  Series tab and nothing in the app can edit: any series since has none.
+  Not a cutover gate. Depends on 5.41, 4.2.
+  - **Waiting for the next one.** A series followed *Reading* whose every
+    main book you have (a whole-number position) is read, and that Hardcover
+    doesn't call complete, is listed in a collapsed group, *Waiting for the
+    next one*, under *In the middle of*, as *On hold* is (D-118). Derived,
+    never stored (hard rule 2).
+  - **Completed** is every main book read and Hardcover calling the series
+    complete. An unread novella (*Elsecaller*, #2.1) keeps a series out of
+    neither; `follow_next` may still offer it.
+  - **Hardcover says when it's done.** The Hardcover client reads the
+    series' count of main books and whether it is complete, alongside the
+    series it already reads per book (`etl/enrich_books.py`, 4.2's backfill),
+    refreshed by the sync's backfill (4.4, 4.4d). The workbook's stated total
+    stays the fallback where Hardcover has nothing. **Stop and ask at plan
+    time:** the fields, checked with a dry run against the API first, and
+    the columns (proposed `book_series.hardcover_main_books`,
+    `book_series.hardcover_complete`); a series Hardcover calls complete with
+    main books not in the Library (proposed *Waiting*, saying how many).
+  - A completed series that gains a live book is back under *In the middle
+    of* through its follow (5.41), with that book next.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: with series S followed `reading` at positions 1, 2, 2.1 and
+    3, where 1, 2 and 3 are read and 2.1 is To read, and Hardcover giving 5
+    main books, not complete, S is under *Waiting for the next one* and in
+    neither *In the middle of* nor *Completed*; with Hardcover giving 3 main
+    books, complete, S is *Completed*; with no Hardcover data and a stated
+    total of 3, *Completed*; with neither, *Waiting*; a live book added at
+    position 4, To read, puts S under *In the middle of* with it next. In the
+    browser (0.11) at 390 and 1280px: *Waiting for the next one* is a
+    collapsed group under *In the middle of* that opens by keyboard, nothing
+    resolves to `--danger`, axe passes.
+
+- ☐ 5.44 **Progress says it's for every medium, and opens on yours** · S.
+  Owner intake, 2026-12-10 (D-224, **amends D-109**'s *All* as the nav's
+  default). From the books section the nav's *Progress* opens `/progress` on
+  *All*, and on the phone nothing says the page is global like Inbox, so its
+  *Comics* chip reads as a mistake. The dashboard's own link already opens
+  it on Books. Not a cutover gate. Depends on 5.12, 6.25.
+  - **Set apart in words.** The desktop sidebar already heads Progress and
+    Inbox *Across media* (6.25, D-178); the phone's tab row (`TabRow`'s
+    `tabdiv`) and the tablet's rail set them apart only with a bare rule.
+    Each names *Across media* in text at its rule, as the mockup draws it at
+    390 and 768px before it is built.
+  - **Opens on your medium.** The nav's *Progress* opens on the medium you
+    came from (the last medium the shell already keeps, so from Inbox too),
+    *All* when it keeps none; the chips stay, and the page's heading names
+    the medium chosen.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    in the browser (0.11) at 390, 768 and 1280px: from `/books` the nav's
+    *Progress* opens `/progress?medium=books` with *Books* chosen, from
+    `/comics` *Comics*, from `/inbox` after a books page *Books*; the
+    phone's tab row and the tablet's rail name *Across media* in visible
+    text before Inbox and Progress, and the sidebar keeps its heading; the
+    page's heading names the chosen medium; axe passes.
+
+- ☐ 5.45 **A book in hand you didn't plan takes room in the quarter you're
+  in** · S. Owner intake, 2026-12-10 (D-224). *Or keep going*'s **Start**
+  (2.2d) and every other start write no plan row, and `plan_book_words`
+  (`etl/views.sql`) counts only books with one, so a book you're reading
+  that you never planned takes no room: the days already spent on it come
+  out of the quarter's time (5.21, D-203), but the words still ahead of you
+  in it don't, and the room left reads larger than it is. Not a cutover
+  gate. Depends on 5.21, 1.9b.
+  - **Counted where you are.** A book Reading (text; a listen takes no
+    reading time, as `plan_book_words` already reads it) with no
+    `reading_plan` row in a quarter or a year counts against the quarter
+    you're in and its year, in `plan_capacity_on` and `plan_overage_on`:
+    its words left (1.9b's `book_position`) where a position is stored,
+    else its words as a planned book's are (stated, else estimated from
+    pages). Derived, never stored (hard rule 2); nothing is planned for
+    you.
+  - It takes room ahead of the quarter's ranked books, being read now, so
+    the overage (2.7) is still the books ranked last. On deck counts
+    against nothing (D-37), so a book started from On deck with no other
+    plan row is counted this way. **Stop and ask at plan time:** whether a
+    planned book in hand also moves to its words left (proposed no: one
+    change at a time), and whether the rail draws the unplanned book
+    (proposed a grey row at the top of the quarter you're in).
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: with today 2026-11-15, Q4 2026 planned with one To read book
+    of 100,000 words, and book U Reading at 40% of 200,000 words with no plan
+    row, `plan_capacity_on('2026-11-15')` gives 2026-Q4 and 2026
+    `planned_words` 220,000 (100,000 + U's 120,000 left) where they gave
+    100,000 before; with U's position cleared, 300,000; with U Listening
+    instead, 100,000; with U planned in 2027-Q1, 2026-Q4 is 100,000 and
+    2027-Q1 counts U as now; `plan_overage_on` puts U's words ahead of the
+    planned book's in the running total; no `reading_plan` row is written.
+
 ---
 
 ## Phase 6 — Polish, in any order
@@ -7205,6 +7383,27 @@ it is converted.
     in the browser (0.11) at 390px, with touch: with an owned toggle's toast
     up, the row's `⋯` menu opens and each of its items takes a tap at once
     (no element over it); at 1280px nothing changes; axe passes.
+
+- ☐ 6.42 **A lifted row travels with the pointer** · S. Owner intake,
+  2026-12-10 (D-224): *the row should travel with the mouse, like reordering
+  a playlist*. `ReorderList` (1.10), behind On deck, the book quarters, a
+  shelf, Top books and the comics queue, moves a lifted row only in whole
+  steps, as the pointer passes another row's middle; nothing follows the
+  pointer between steps.
+  - The lifted row follows the pointer, raised (the style guide's elevation
+    and motion tokens), and the others slide aside to open its place; the
+    drop settles it there and writes once, as now. Touch, after its long
+    press, does the same.
+  - With `prefers-reduced-motion`, rows swap in whole steps with no slide,
+    as today. Keyboard lifting and the `⋯` moves are unchanged.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    in the browser (0.11) at 1280px with a mouse: lifting the first of a
+    shelf's three rows and moving the pointer 30px down moves that row's box
+    30px (±2) while the others stay put, and moving on past the second row's
+    middle slides the second row up into the first place; dropping writes
+    one move and Undo puts it back; with reduced motion the row moves only
+    in whole steps; at 390px with touch, the long press lifts the row and it
+    follows the finger; axe passes.
 
 - ☐ 6.9 **Revisit the theme** — do this near the end, once every screen exists
   and you have lived with it on a phone for a few weeks · M
