@@ -690,6 +690,20 @@ describe("Where the book sits (2.2g): the rows' markup", () => {
   });
 });
 
+/** Markup of an element under the providers a dashboard has, parsed back to a document. */
+async function draw(build: (c: typeof import("react").createElement) => import("react").ReactElement) {
+  const { createElement } = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { Window } = await import("happy-dom");
+  const { UndoProvider } = await import("../src/components/Undo");
+  const doc = new Window().document;
+  doc.body.innerHTML = renderToStaticMarkup(createElement(UndoProvider, null, build(createElement)));
+  return doc;
+}
+type Anchored = { querySelectorAll(s: string): Iterable<{ textContent: string | null; getAttribute(n: string): string | null }> };
+const links = (root: Anchored | null | undefined) =>
+  [...(root?.querySelectorAll("a") ?? [])].map((a) => [a.textContent, a.getAttribute("href")]);
+
 // Task 5.9b, 1 of 3 (TASK-140, F-38, D-134): the names on the Up next cards, Now's *Next in*, *Or keep going*'s
 // reasons and the status screen's Up next quarter rows are links, as the Library's are (5.9). The queries carry
 // the ids; the components draw them through `BookPlace` (`FollowName` for a followed thing's name). The plan
@@ -711,19 +725,6 @@ describe("Place links on the dashboard (task 5.9b, TASK-140, AC-2, AC-3, AC-4)",
     await sql`INSERT INTO series_follows (user_id, series_id, state) VALUES (${USER}, 'mistborn', 'reading')`;
   });
 
-  /** Markup of an element under the providers a dashboard has, parsed back to a document. */
-  async function draw(build: (c: typeof import("react").createElement) => import("react").ReactElement) {
-    const { createElement } = await import("react");
-    const { renderToStaticMarkup } = await import("react-dom/server");
-    const { Window } = await import("happy-dom");
-    const { UndoProvider } = await import("../src/components/Undo");
-    const doc = new Window().document;
-    doc.body.innerHTML = renderToStaticMarkup(createElement(UndoProvider, null, build(createElement)));
-    return doc;
-  }
-  type Anchored = { querySelectorAll(s: string): Iterable<{ textContent: string | null; getAttribute(n: string): string | null }> };
-  const links = (root: Anchored | null | undefined) =>
-    [...(root?.querySelectorAll("a") ?? [])].map((a) => [a.textContent, a.getAttribute("href")]);
   const MIST_LINKS = [
     ["Author A", "/books/authors/a"], ["Cosmere", "/books/universes/cosmere"], ["Mistborn", "/books/series/mistborn"],
   ];
@@ -803,11 +804,130 @@ describe("Place links on the dashboard (task 5.9b, TASK-140, AC-2, AC-3, AC-4)",
       (await draw((c) => c(BetweenBooks, { last: null, offer: null, quarter: "Q4", today: "2026-11-20", keep: list })))
         .querySelector(".keep-why")!;
     const why = await draw1(keep);
-    expect(why.textContent).toBe("Next in Mistborn · 1 of 2 read");
-    expect(links(why)).toEqual([["Mistborn", "/books/series/mistborn"]]);
-    const shelf = await draw1([{ ...keep[0], kind: "shelf", entityId: "sh", name: "Fantasy shelf" }]);
+    // 5.42: Mistborn is in Cosmere, so its universe leads the path, a link too.
+    expect(why.textContent).toBe("Next in Cosmere › Mistborn · 1 of 2 read");
+    expect(links(why)).toEqual([["Cosmere", "/books/universes/cosmere"], ["Mistborn", "/books/series/mistborn"]]);
+    const shelf = await draw1([{ ...keep[0], kind: "shelf", entityId: "sh", name: "Fantasy shelf",
+      path: [{ kind: "shelf", id: "sh", name: "Fantasy shelf" }] }]);
     expect(shelf.textContent).toBe("Next in Fantasy shelf · 1 of 2 read");
     expect(links(shelf)).toEqual([]);
+  });
+});
+
+// Task 5.42 (TASK-250, F-68, D-224 (2)): *Or keep going* lists each book once, its reason named by its whole
+// path, outermost first: the narrowest follow it is next in (2.2d's reason), with every wider level the book is
+// in above it, followed or not. Each name with a page is a link (5.9b); a subseries is text. The count is the
+// reason's, the narrowest level's.
+describe("Or keep going, top down (task 5.42, TASK-250)", () => {
+  beforeEach(async () => { await sql`TRUNCATE book_universes, book_subseries CASCADE`; });
+
+  /** Books in series `series`, at positions 1…n, the first read on `on`, the rest To read. */
+  async function inSeries(series: string, ids: string[], on: string, set: { universe?: string; subseries?: string } = {}) {
+    for (const [i, id] of ids.entries()) {
+      await books({ id, author: "a" });
+      await sql`UPDATE books SET series_id = ${series}, series_position = ${i + 1}, universe_id = ${set.universe ?? null},
+        universe_position = ${set.universe ? i + 1 : null}, subseries_id = ${set.subseries ?? null},
+        subseries_position = ${set.subseries ? i + 1 : null} WHERE id = ${id}`;
+      if (i === 0) await read(id, on);
+      else await status(id, "to_read");
+    }
+  }
+  const followSeries = (id: string) => sql`INSERT INTO series_follows (user_id, series_id, state) VALUES (${USER}, ${id}, 'reading')`;
+  const keepWhy = async (keep: import("../src/db/queries").KeepGoing[]) => {
+    const { default: BetweenBooks } = await import("../src/components/BetweenBooks");
+    const doc = await draw((c) => c(BetweenBooks, { last: null, offer: null, quarter: "Q4", today: "2026-11-20", keep }));
+    return [...doc.querySelectorAll(".keep-why")];
+  };
+  const shape = (rows: import("../src/db/queries").KeepGoing[]) =>
+    rows.map((r) => [r.id, r.path.map((p) => `${p.kind}:${p.id}:${p.name}`), `${r.read} of ${r.total}`]);
+
+  it("a universe and a series in it, both Reading and both next on X: X once, Cosmere › The Stormlight Archive, the series' count; a series in no universe reads its own name (AC-1)", async () => {
+    await sql`INSERT INTO book_universes (id, name) VALUES ('cosmere', 'Cosmere')`;
+    await sql`INSERT INTO book_series (id, name, author_id) VALUES ('sa', 'The Stormlight Archive', 'a'), ('rr', 'Red Rising', 'b')`;
+    // Elantris, read, is in Cosmere and no series, so the universe counts 2 of 3 while the series counts 1 of 2.
+    await books({ id: "elantris", author: "a" });
+    await sql`UPDATE books SET universe_id = 'cosmere', universe_position = 0 WHERE id = 'elantris'`;
+    await read("elantris", "2026-08-01");
+    await inSeries("sa", ["sa-1", "sa-2"], "2026-10-01", { universe: "cosmere" });
+    await inSeries("rr", ["rr-1", "rr-2"], "2026-09-01");
+    await followSeries("sa");
+    await followSeries("rr");
+    await sql`INSERT INTO universe_follows (user_id, universe_id, state) VALUES (${USER}, 'cosmere', 'reading')`;
+    // Both levels point at sa-2 (follow_next has a row for each).
+    expect((await sql`SELECT kind FROM follow_next WHERE book_id = 'sa-2' ORDER BY kind`).map((r) => r.kind)).toEqual(["series", "universe"]);
+
+    const keep = await q.keepGoing(USER, "2026-Q3", 3);
+    expect(shape(keep)).toEqual([
+      ["sa-2", ["universe:cosmere:Cosmere", "series:sa:The Stormlight Archive"], "1 of 2"],
+      ["rr-2", ["series:rr:Red Rising"], "1 of 2"],
+    ]);
+    const [stormlight, redRising] = await keepWhy(keep);
+    expect(stormlight.textContent).toBe("Next in Cosmere › The Stormlight Archive · 1 of 2 read");
+    expect(links(stormlight)).toEqual([["Cosmere", "/books/universes/cosmere"], ["The Stormlight Archive", "/books/series/sa"]]);
+    expect(redRising.textContent).toBe("Next in Red Rising · 1 of 2 read");
+    expect(links(redRising)).toEqual([["Red Rising", "/books/series/rr"]]);
+
+    // A series followed alone still names the universe it sits in: the path is where the book is, not what you follow.
+    await sql`UPDATE universe_follows SET state = 'tracking'`;
+    expect(shape(await q.keepGoing(USER, "2026-Q3", 3))[0]).toEqual(
+      ["sa-2", ["universe:cosmere:Cosmere", "series:sa:The Stormlight Archive"], "1 of 2"]);
+  });
+
+  it("a series and its subseries, both Reading and next on Y: Y once, S › W, W as text and W's count (AC-2)", async () => {
+    await sql`INSERT INTO book_series (id, name, author_id) VALUES ('sw', 'Series S', 'a')`;
+    await sql`INSERT INTO book_subseries (id, name, series_id) VALUES ('w', 'Subseries W', 'sw')`;
+    // s-0, read, opens the series outside W: the series counts 2 of 3, W 1 of 2.
+    await books({ id: "s-0", author: "a" });
+    await sql`UPDATE books SET series_id = 'sw', series_position = 0 WHERE id = 's-0'`;
+    await read("s-0", "2026-07-01");
+    await inSeries("sw", ["w-1", "w-2"], "2026-10-01", { subseries: "w" });
+    await followSeries("sw");
+    await sql`INSERT INTO subseries_follows (subseries_id, state) VALUES ('w', 'reading')`;
+
+    const keep = await q.keepGoing(USER, "2026-Q3", 3);
+    expect(shape(keep)).toEqual([["w-2", ["series:sw:Series S", "subseries:w:Subseries W"], "1 of 2"]]);
+    const [why] = await keepWhy(keep);
+    expect(why.textContent).toBe("Next in Series S › Subseries W · 1 of 2 read");
+    expect(links(why)).toEqual([["Series S", "/books/series/sw"]]);
+  });
+
+  it("a subseries in a universe reads U › S › W; a universe or an author reason stands alone, nothing narrower added", async () => {
+    await sql`INSERT INTO book_universes (id, name) VALUES ('u', 'Universe U'), ('v', 'Universe V')`;
+    await sql`INSERT INTO book_series (id, name, author_id) VALUES ('sw', 'Series S', 'a'), ('vs', 'Series VS', 'a')`;
+    await sql`INSERT INTO book_subseries (id, name, series_id) VALUES ('w', 'Subseries W', 'sw')`;
+    await inSeries("sw", ["w-1", "w-2"], "2026-10-03", { universe: "u", subseries: "w" });
+    await sql`INSERT INTO subseries_follows (subseries_id, state) VALUES ('w', 'reading')`;
+    // Universe V followed alone: its next book sits in Series VS, which the reason doesn't name.
+    await inSeries("vs", ["v-1", "v-2"], "2026-10-02", { universe: "v" });
+    await sql`INSERT INTO universe_follows (user_id, universe_id, state) VALUES (${USER}, 'v', 'reading')`;
+    // Author B followed: the next book is in Universe U, which an author reason doesn't name either.
+    await books({ id: "b-1", author: "b" }, { id: "b-2", author: "b" });
+    await sql`UPDATE books SET universe_id = 'u', published_year = 2000 + right(id, 1)::int WHERE id IN ('b-1', 'b-2')`;
+    await read("b-1", "2026-10-01");
+    await status("b-2", "to_read");
+    await sql`INSERT INTO author_follows (user_id, author_id, state) VALUES (${USER}, 'b', 'reading')`;
+
+    expect(shape(await q.keepGoing(USER, "2026-Q3", 3))).toEqual([
+      ["w-2", ["universe:u:Universe U", "series:sw:Series S", "subseries:w:Subseries W"], "1 of 2"],
+      ["v-2", ["universe:v:Universe V"], "1 of 2"],
+      ["b-2", ["author:b:Author B"], "1 of 2"],
+    ]);
+  });
+
+  it("four follows on four books with the limit 3: three distinct books, the follow most recently read in first (AC-3)", async () => {
+    await sql`INSERT INTO book_universes (id, name) VALUES ('u', 'Universe U')`;
+    await sql`INSERT INTO book_series (id, name, author_id) VALUES ('p', 'Series P', 'a'), ('m', 'Series M', 'a'), ('r', 'Series R', 'a'), ('s', 'Series S', 'a')`;
+    await inSeries("p", ["p-1", "p-2"], "2026-10-04", { universe: "u" });
+    await inSeries("m", ["m-1", "m-2"], "2026-10-03");
+    await inSeries("r", ["r-1", "r-2"], "2026-10-02");
+    await inSeries("s", ["s-1", "s-2"], "2026-10-01");
+    for (const id of ["p", "m", "r", "s"]) await followSeries(id);
+    // Universe U's next is p-2 too: a fifth follow, still one row for p-2.
+    await sql`INSERT INTO universe_follows (user_id, universe_id, state) VALUES (${USER}, 'u', 'reading')`;
+    const keep = await q.keepGoing(USER, "2026-Q3", 3);
+    expect(keep.map((r) => r.id)).toEqual(["p-2", "m-2", "r-2"]);
+    expect(new Set(keep.map((r) => r.id)).size).toBe(3);
+    expect(keep[0].path.map((p) => p.name)).toEqual(["Universe U", "Series P"]);
   });
 });
 

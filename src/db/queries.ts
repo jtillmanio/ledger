@@ -2726,24 +2726,35 @@ export async function yearSoFar(userId: string, year: number): Promise<YearSoFar
  * Read from follow_next (etl/views.sql), each follow's next book. Now's *Next in* is
  * booksInHand's, from follow_queue. A book's reason names the narrowest thing it is next in. */
 
+/** One level of a keep-going reason's path: a thing the book is in, named so it links to its page. */
+export type KeepLevel = { kind: FollowKind; id: string; name: string };
+
 /** One *Or keep going* row: a book next in something you follow as Reading, and why. */
 export type KeepGoing = {
   id: string; title: string; author: string | null;
   /** Its status now, which an undo of **Start** goes back to; null with no status row. */
   status: "to_read" | "unlisted" | null;
+  /** The reason: the narrowest follow the book is next in, and that follow's count. */
   kind: FollowKind; name: string; read: number; total: number;
   /** The followed thing's own id, so its name links to its page (task 5.9b, TASK-140). */
   entityId: string;
+  /** The reason's whole path, outermost first, ending with the reason (task 5.42, D-224): a series
+   * reason under its book's universe, a subseries under its book's universe and series. */
+  path: KeepLevel[];
 };
 
 /**
  * *Or keep going* (task 2.2d): up to `limit` of `follow_next`'s books, one row per book with its
  * narrowest reason, the follow most recently read in first (its latest dated finish; none last),
  * then by name. The offer above it, the top of `period`'s plan, is never listed again: found
- * here by `quarterShelf`'s own rule, so the dashboard reads both in one wave.
+ * here by `quarterShelf`'s own rule, so the dashboard reads both in one wave. Each reason carries
+ * its path (task 5.42, D-224): every wider level the book is in, followed or not (D-119), then the
+ * reason; nothing narrower than the reason. An author or a shelf stands alone.
  */
-export async function keepGoing(userId: string, period: string, limit: number) {
-  return sql<KeepGoing[]>`
+export async function keepGoing(userId: string, period: string, limit: number): Promise<KeepGoing[]> {
+  const rows = await sql<(Omit<KeepGoing, "path"> & {
+    universeId: string | null; universeName: string | null; seriesId: string | null; seriesName: string | null;
+  })[]>`
     WITH offer AS (
       -- quarterShelf's first row: the quarter's lowest-ordinal book still to read.
       SELECT pp.book_id
@@ -2761,14 +2772,28 @@ export async function keepGoing(userId: string, period: string, limit: number) {
       ORDER BY f.book_id, array_position(${REASON_ORDER}::text[], f.kind), f.name, f.entity_id
     )
     SELECT n.book_id AS id, b.title, a.name AS author, st.status, n.kind, n.name, n.read, n.total,
-           n.entity_id AS "entityId"
+           n.entity_id AS "entityId",
+           bu.id AS "universeId", bu.name AS "universeName", bs.id AS "seriesId", bs.name AS "seriesName"
     FROM n
     JOIN books b ON b.id = n.book_id
     LEFT JOIN authors a ON a.id = b.author_id
     LEFT JOIN book_status st ON st.user_id = n.user_id AND st.book_id = n.book_id
+    -- The levels above the reason: a series' universe (the book's), a subseries' universe and the series
+    -- that holds the subseries.
+    LEFT JOIN book_universes bu ON n.kind IN ('series', 'subseries') AND bu.id = b.universe_id
+    LEFT JOIN book_subseries ss ON n.kind = 'subseries' AND ss.id = n.entity_id
+    LEFT JOIN book_series bs ON bs.id = ss.series_id
     ORDER BY n.last_read_on DESC NULLS LAST, n.name, n.kind, n.book_id
     LIMIT ${limit}
   `;
+  return rows.map(({ universeId, universeName, seriesId, seriesName, ...row }) => ({
+    ...row,
+    path: [
+      ...(universeId ? [{ kind: "universe" as const, id: universeId, name: universeName! }] : []),
+      ...(seriesId ? [{ kind: "series" as const, id: seriesId, name: seriesName! }] : []),
+      { kind: row.kind, id: row.entityId, name: row.name },
+    ],
+  }));
 }
 
 /* ── Plan a year or a quarter: the suggestions (task 2.10b, F-65, D-104, D-108) ──────────── */
