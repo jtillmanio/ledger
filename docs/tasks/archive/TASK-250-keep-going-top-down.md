@@ -1,7 +1,7 @@
 ---
 id: TASK-250
 title: 5.42 Or keep going, top down
-status: Review
+status: Done
 depends_on: [TASK-248]
 size: M
 model: sonnet
