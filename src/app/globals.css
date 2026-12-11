@@ -2975,6 +2975,47 @@ h3.deck-genre .n{font-size:.6875rem;font-weight:500;color:var(--muted)}
   .wf-rail .chip{display:inline-flex;align-items:center;min-height:28px}
 }
 
+/* Saved views (task 8.3, TASK-190; frames B16–B18): the toolbar row above the controls, grey chips as every chip
+   (the open view --ink and aria-current, never colour alone); a row there by hand carries a grey *added* badge
+   (a level, not a state); the titles taken out fold under *Removed from this view* at the foot, each with *Put
+   back*. 44px on a phone, 32px from the tablet up (the UX floor). Nothing red but *Delete view* in its menu. */
+.view-chips{display:flex;flex-wrap:wrap;gap:.5rem;margin:0 0 1rem}
+.view-chips .chip{display:inline-flex;align-items:center;min-height:32px;font:inherit;font-size:.8125rem;cursor:pointer}
+.view-chips .view-more{justify-content:center;min-width:32px}
+.view-chips .view-add{color:var(--ink-2)}
+.view-chips .chip:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.title-rows .title-row.has-more{position:relative;padding-right:3.25rem}
+.added-tag{margin-left:.375rem;align-self:center}
+.view-empty{display:flex;flex-direction:column;align-items:flex-start;gap:.5rem;margin-top:.25rem}
+.view-empty b{color:var(--ink);font-weight:600}
+.view-empty p{margin:0;font-size:.8125rem}
+.view-removed{margin-top:1rem;border-top:1px solid var(--rule)}
+.view-removed summary{display:flex;align-items:center;gap:.375rem;min-height:32px;cursor:pointer;list-style:none;
+  font-size:.875rem;font-weight:500;color:var(--ink-2)}
+.view-removed summary::-webkit-details-marker{display:none}
+/* The chevron is a glyph with no alt text, so the summary's name stays its words and count. */
+.view-removed summary::before{content:"›";content:"›" / "";display:inline-block;width:1rem;text-align:center;
+  transition:transform var(--dur-1)}
+.view-removed[open] summary::before{transform:rotate(90deg)}
+.view-removed summary .n{font-family:var(--mono);font-size:.75rem;color:var(--muted)}
+.view-removed summary:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.view-removed-list{list-style:none;margin:0;padding:0}
+.view-removed-row{display:flex;align-items:center;gap:.75rem;padding:.625rem 0;border-top:1px solid var(--rule)}
+.view-removed-row .rb{flex:1;min-width:0;display:flex;flex-direction:column}
+.put-back{flex:0 0 auto;min-height:32px}
+.view-name .add-label{margin-top:0}
+.view-name input.txt{width:100%;box-sizing:border-box}
+.view-name .btnrow{margin-top:.75rem}
+.view-picks{list-style:none;margin:0 0 .25rem;padding:0;display:flex;flex-direction:column;gap:.375rem}
+.view-pick{width:100%;min-height:44px;padding:.5rem .75rem;text-align:left;font:inherit;color:var(--ink);cursor:pointer;
+  background:var(--surface);border:1px solid var(--faint-deco);border-radius:var(--r-md)}
+.view-pick:hover{background:var(--raise)}
+.view-pick:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+@media (max-width:767px){
+  .view-chips .chip,.view-removed summary,.put-back{min-height:44px}
+  .view-chips .view-more{min-width:44px}
+}
+
 /* --- The watch dashboard (task 8.7, TASK-196; D-40, D-179, FP-D12; STYLE_GUIDE §14.1; frames B1–B6) ---------
    Now is the one hero (--r-hero): on a phone the 16:9 still on top and the lines under it, from the tablet the
    still at the left and the lines beside it (B4, B5). The unit, *S4*, is mono and large, the season being what

@@ -293,8 +293,9 @@ function listRow({ hand: _h, matched: _m, ...row }: HandRow): ListRow {
  * The list's one statement (TASK-187, TASK-188), for `watchList` and, with `viewId`, for a saved view
  * (TASK-189). Without a view, the rows the filters match. With one, the live titles the view could hold: the
  * filters' matches when it has any (a view with none matches nothing: it is all hand-picked), and its `added`
- * titles, each with its `hand` row and whether the filters match it; `watchViewList` splits members from
- * removed. One statement and no fragment either way, so `/watch`'s query budget is unchanged.
+ * titles, each with its `hand` row and whether the filters match it; `watchViewRows` splits members from
+ * removed. One statement and no fragment either way, so `/watch/list` reads its list in one query, a view's
+ * included (test/query-budget.test.ts).
  */
 async function listRows(filter: WatchFilter, viewId: string | null): Promise<HandRow[]> {
   const filtered = isFiltered(filter);
@@ -396,7 +397,15 @@ export async function watchViewList(id: string): Promise<ViewList | null> {
     SELECT id, name, filters FROM watch_views WHERE id = ${id}
   `;
   if (!row) return null;
-  const view = { id: row.id, name: row.name, filters: storedFilter(row.filters) };
+  return watchViewRows({ id: row.id, name: row.name, filters: storedFilter(row.filters) });
+}
+
+/**
+ * `watchViewList`'s list for a view already read (`watchViews()` answers each one's filters): one statement, so
+ * the list page, which reads `watchViews()` for its toolbar row anyway, opens a view in two waves, not three
+ * (task 8.3, TASK-190; `test/query-budget.test.ts`).
+ */
+export async function watchViewRows(view: WatchView): Promise<ViewList> {
   const rows = await listRows(view.filters, view.id);
   // No filters match nothing here (an empty filter is the whole list to `watchList`): every addition is by hand.
   const filtered = isFiltered(view.filters);

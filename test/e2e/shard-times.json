@@ -203,6 +203,7 @@
  "w390-light|watch-dashboard.spec.ts": 13000,
  "w390-light|watch-detail.spec.ts": 43700,
  "w390-light|watch-list.spec.ts": 17800,
+ "w390-light|watch-views.spec.ts": 30000,
  "w390-reduced-motion|audiobooks.spec.ts": 400,
  "w390-reduced-motion|book-detail.spec.ts": 16400,
  "w390-reduced-motion|book-list-search.spec.ts": 8200,

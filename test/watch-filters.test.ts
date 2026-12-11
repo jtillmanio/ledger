@@ -6,7 +6,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";
 import {
-  WATCH_LIST_PATH, bandRange, countedLabel, isFiltered, lengthBands, parseWatchFilter, toggleGenre, watchFilterHref,
+  WATCH_LIST_PATH, bandRange, countedLabel, filterWords, isFiltered, lengthBands, parseWatchFilter, toggleGenre, watchFilterHref,
   withKind, withPerson, withValue, type WatchFilter,
 } from "../src/lib/watch-filters";
 import { NAV_ITEMS } from "../src/components/nav/items";
@@ -288,5 +288,17 @@ describe("watchPeople: the person field's matches (AC-4)", () => {
     expect(await sql`SELECT count(*)::int AS n FROM title_credits WHERE role = 'cast'`).toEqual([{ n: 10 }]);
     // "Actor 1" matches Actor 1 and Actor 10, and not Actor 11.
     expect((await w.watchPeople("Actor 1")).map((p) => p.name)).toEqual(["Actor 1", "Actor 10"]);
+  });
+});
+
+describe("filterWords: a saved view's filters as its lede reads them (task 8.3, 5 of 5)", () => {
+  it("joins kind, genres, network, studio, person and length in the chips' order, and says nothing for no filter", () => {
+    expect(filterWords({})).toBeNull();
+    expect(filterWords({ kind: "movie", studio: "Pixar" })).toBe("Film · Pixar");
+    expect(filterWords({ kind: "tv", genres: ["Drama", "Crime"], network: "HBO", length: "1" })).toBe("TV · Drama, Crime · HBO · One season");
+    expect(filterWords({ kind: "movie", person: "person-1", role: "director", length: "under-2h" }, "Greta Gerwig")).toBe("Film · Greta Gerwig · Under 2h");
+    // A person whose name didn't load is left out rather than shown as an id; a length without a kind has no words.
+    expect(filterWords({ person: "person-1", role: "cast" }, null)).toBeNull();
+    expect(filterWords({ genres: ["Comedy"], length: "under-2h" })).toBe("Comedy");
   });
 });

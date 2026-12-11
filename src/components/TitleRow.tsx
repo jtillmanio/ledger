@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { bookInitials, RowCover } from "@/components/Cover";
 import TitleStatus from "@/components/TitleStatus";
+import { TitleViewMenu } from "@/components/WatchViews";
 import type { ListRow } from "@/db/watch-queries";
 import { runtimeWords, seasonProgress, seasonsWords } from "@/lib/format";
 import { DEFAULT_IMAGE_BASE } from "@/lib/tmdb";
@@ -36,13 +37,17 @@ export function titleProgress(row: ListRow): string | null {
  * or creator (a show) on the second line, the facts in grey, a show's derived progress, and the status control
  * (`TitleStatus`), which writes the status, day and rating in place. The title opens its sheet over the list, a
  * full page on a direct load (task 8.4, `/watch/title/[id]`); the name links to the person page with 8.10.
+ *
+ * In a saved view (task 8.3, TASK-190; frame B16) a row there by hand carries a grey *added* tag (`added`: the
+ * badge vocabulary for a level, never a state colour), and `menu` puts the row's ⋯ (`TitleViewMenu`: *Add to
+ * view…*, *Remove from this view*) top right, as the Library's rows keep theirs.
  */
-export default function TitleRow({ row }: { row: ListRow }) {
+export default function TitleRow({ row, added = false, menu = false }: { row: ListRow; added?: boolean; menu?: boolean }) {
   const facts = titleFacts(row);
   const progress = titleProgress(row);
   const poster = row.poster_path ? `${DEFAULT_IMAGE_BASE}${POSTER_SIZE}${row.poster_path}` : null;
   return (
-    <article className="row cover-row title-row" data-title-id={row.id}>
+    <article className={menu ? "row cover-row title-row has-more" : "row cover-row title-row"} data-title-id={row.id}>
       <RowCover url={poster} text={bookInitials(row.name)} />
       <div className="rb row-text">
         <span className="row-head">
@@ -50,6 +55,7 @@ export default function TitleRow({ row }: { row: ListRow }) {
             {/* No scroll: the list stays where it was under the sheet, and Back finds it there (task 8.4, AC-1). */}
             <Link href={titleHref(row.id)} scroll={false} prefetch={false} className="book-link">{row.name}</Link>
           </span>
+          {added && <span className="bdg dn added-tag">added</span>}
         </span>
         {row.person && (
           <span className="row-sub title-person">{row.kind === "tv" ? "Created by" : "Directed by"} {row.person}</span>
@@ -61,6 +67,7 @@ export default function TitleRow({ row }: { row: ListRow }) {
             watchedOn={row.watched_on} seasons={row.seasons} />
         </div>
       </div>
+      {menu && <TitleViewMenu titleId={row.id} name={row.name} />}
     </article>
   );
 }
