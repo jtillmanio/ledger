@@ -1,7 +1,7 @@
 ---
 id: TASK-198
 title: 8.8 Watch status: In flight · Up next · Done (1 of 3) — /watch/status for films and shows
-status: In progress
+status: Review
 depends_on: [TASK-187]
 size: M
 model: sonnet
@@ -28,16 +28,16 @@ Watch has the same status screen as comics and books: what you're in the middle 
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves the whole Check. TASK-199 adds watch's rows to `/progress` and TASK-200 parking; TASK-200's merge ticks 8.8):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves the whole Check. TASK-199 adds watch's rows to `/progress` and TASK-200 parking; TASK-200's merge ticks 8.8):
 a show with 1 of 3 seasons watched is in In flight only; a show with
 all seasons watched is in Done with nothing written to `title_status`; a
 dropped film appears only under Stopped; the genre filter narrows Up next
 without reordering it. A returning show with every season watched is under
 *Waiting for a new season*, not in Done.
-- [ ] AC-2: Given a show with 1 of 3 seasons watched, In flight lists it with its next season *S2*; given a caught-up returning show, it is under *Waiting for a new season*, grey, with its last season, and not in Done.
-- [ ] AC-3: Given a dropped film and a dropped show, Done's *Stopped* is collapsed, and opening it lists both with grey `dropped` badges.
-- [ ] AC-4: Each tab with nothing in it shows its empty slate with one primary action.
-- [ ] AC-5: `/watch/status` meets the UX floor (`docs/04-design.md` § 10. The UX floor): every tab's empty slate, loading and error drawn, the tabs real with `aria-selected`, chips ≥ 24px, nothing `--danger`, contrast in light and dark, screenshots at each `ui.viewports` width.
+- [x] AC-2: Given a show with 1 of 3 seasons watched, In flight lists it with its next season *S2*; given a caught-up returning show, it is under *Waiting for a new season*, grey, with its last season, and not in Done.
+- [x] AC-3: Given a dropped film and a dropped show, Done's *Stopped* is collapsed, and opening it lists both with grey `dropped` badges.
+- [x] AC-4: Each tab with nothing in it shows its empty slate with one primary action.
+- [x] AC-5: `/watch/status` meets the UX floor (`docs/04-design.md` § 10. The UX floor): every tab's empty slate, loading and error drawn, the tabs real with `aria-selected`, chips ≥ 24px, nothing `--danger`, contrast in light and dark, screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -62,6 +62,12 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 - *Waiting for a new season*'s foot, *Checked 3 days ago · Check now* (frames B7, B8, B15), is 8.9's check; `/watch/status` draws the group without it → docs/tasks/TASK-203-check-for-new-seasons.md § Context (approved at plan)
 - B7 and B10 draw a film's start day (*started 20 Nov*) and a drop's month and reason (*Dropped after S6 · Mar 2026*, a grey reason line); nothing stores a film's start, or when or why a title was dropped, so the rows leave them out. Drawing them needs columns (a schema change, the owner's call) → docs/OWNER-CHECKLIST.md § Decisions waiting on you (approved at plan)
+- Schema review: *Watching*'s next season is `show_progress.next_season` (the lowest unwatched), while the dashboard's Paused (`watchPaused`) prefers the lowest season marked `watching`; with S1 watched, S2 `to_watch` and S3 `watching` the two screens name different seasons. R3 says "its next season", so this conforms; one rule should win → docs/tasks/TASK-199-watch-on-progress.md § Context
+- Schema review: the `touch` CTE in `watchInFlight` aggregates every show's seasons and events, not only the watching ones → not tracked: the same expression as `watchNow` and `watchPaused`, fine at a personal library's size, and the route's perf budget (`scripts/perf/budget.json`) would catch a regression
+- Reviews: a few cases the reads handle are not asserted (a soft-deleted show on any tab, a parked or `unknown` show, season 0, R1's year headings) → not tracked: optional coverage on top of tests the audit judged PROVEN for every AC
+- UI walk: Up next's filtered-empty slate (*Nothing up next here.* / **Show all**) isn't drawn in design § 14 → not tracked: it reuses the dashboard's own filtered-empty copy (`src/components/WatchUpNext.tsx`)
+- UI walk: Done's empty slate says *Finished seasons and films land here* though R1 makes Done titles → not tracked: the copy is frame B13's, verbatim
+- UI walk: at 360px the top bar's *Inbox* is cut at the right edge → not tracked: the shared tab row scrolls sideways at narrow widths by design (TASK-052), not this task's screen
 
 ## Plan
 
@@ -92,7 +98,7 @@ Approved by the owner (2026-12-11, "approve plan with recommendations").
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 PASS (touched: 98 vitest, watch-status.spec 3/3 at w390-light) | CI R1 PASS (e2e full 10/10, every area; e2e-budget pass) | Schema R1 APPROVE (3 MINOR, none blocking) | Spec R1 APPROVE | Audit R1 PASS (every AC PROVEN) | UI R1 PASS (6 widths, light and dark; Waiting group not buildable from dev data, covered by the spec) | Claude PR review: no issues
 
 ## Blocked
 
@@ -100,7 +106,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 1
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0
