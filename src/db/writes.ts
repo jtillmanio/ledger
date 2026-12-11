@@ -250,9 +250,10 @@ async function keepFinishInStep(tx: Tx, userId: string, bookId: string) {
  * - A start after its finish throws `StartAfterFinish`, and `read` with no
  *   finish to keep throws `RefusedStatus`: nothing is written.
  *
- * A finish from Reading or Listening also follows the book's series, subseries
- * and universe (task 2.2h, D-117; `followFinish`), in this transaction, so a
- * follow that can't be written leaves the book as it was.
+ * A finish from Reading or Listening also follows the narrowest of the book's
+ * subseries, series and universe that has a book left (task 2.2h, D-117; task
+ * 5.41, D-224; `followFinish`), in this transaction, so a follow that can't be
+ * written leaves the book as it was.
  *
  * Entering Listening, Read or DNF takes the book off the listen queue (task
  * 5.14) in this transaction, the books after it closing the gap; `unqueued` is
@@ -4198,20 +4199,25 @@ export async function setFollow(
 /** The book's column naming each level a finish follows. */
 const LEVEL = { series: books.seriesId, subseries: books.subseriesId, universe: books.universeId } as const;
 
+/** The levels a finish walks, the narrowest first (task 5.41, D-224): a subseries is inside its series, a series
+ * inside its universe. */
+const FINISH_LEVELS = ["subseries", "series", "universe"] as const satisfies readonly AutoKind[];
+
 /**
- * What a finish follows (task 2.2h, D-117), inside `saveBookStatus`'s transaction,
- * after the book is saved as read: its series, subseries and universe, in that
- * order, each set to `reading` while it still has a live book that is neither
- * read nor DNF (2.2d's `follow_next` skips a DNF too). No row, or `tracking`, is
- * raised (owner, at 2.2h's plan gate); `reading` is left, and `off` (*Not
- * following*) stays off. Authors and shelves are never followed here. Answers
- * each follow it set and what it was, for the undo.
+ * What a finish follows (task 2.2h, D-117; task 5.41, D-224), inside `saveBookStatus`'s transaction, after the
+ * book is saved as read: only the narrowest level its book is in that still has a live book neither read nor DNF
+ * (2.2d's `follow_next` skips a DNF too), walking its subseries, then its series, then its universe (a standalone
+ * has only the last). A level with nothing left is skipped, whatever its follow. At the first with a book left
+ * the walk stops: no row, or `tracking`, is raised to `reading` (owner, at 2.2h's plan gate), `reading` is left,
+ * and `off` (*Not following*) stays off with nothing wider followed in its place (owner, at 5.41's plan gate:
+ * stepping away from the narrowest is no reason to follow what holds it). A wider level is followed only by hand,
+ * and a follow set by hand is never lowered. Authors and shelves are never followed here. Answers the follow it
+ * set and what it was, for the undo: at most one.
  */
 async function followFinish(tx: Tx, userId: string, bookId: string): Promise<FinishFollow[]> {
   const [book] = await tx.select({ series: books.seriesId, subseries: books.subseriesId, universe: books.universeId })
     .from(books).where(eq(books.id, bookId));
-  const followed: FinishFollow[] = [];
-  for (const kind of AUTO_KINDS) {
+  for (const kind of FINISH_LEVELS) {
     const id = book?.[kind];
     if (!id) continue;
     const [left] = await tx.select({ id: books.id }).from(books)
@@ -4224,11 +4230,11 @@ async function followFinish(tx: Tx, userId: string, bookId: string): Promise<Fin
     if (!left) continue;
     const row = followRow(tx, userId, kind, id);
     const [had] = await row.get();
-    if (had?.state === "off" || had?.state === "reading") continue;
+    if (had?.state === "off" || had?.state === "reading") return [];
     await row.put("reading");
-    followed.push({ kind, id, prior: had ? "tracking" : null });
+    return [{ kind, id, prior: had ? "tracking" : null }];
   }
-  return followed;
+  return [];
 }
 
 /** The narrowest first: a finish puts the next book of a subseries before its series' (task 5.36). Never a universe's
@@ -4247,8 +4253,10 @@ const DECK_LEVELS = [
  * nothing, and never the book after it. Answers the placement and the book's title, or null.
  *
  * It runs before `followFinish`, which takes the follow rows after the plan lock as every undo does, so it reads
- * the follow without its lock and judges what `followFinish` will leave: a level with a book left is `reading`
- * afterwards unless it is `off` (no row and `tracking` are raised, `reading` stays).
+ * the follow without its lock and judges what `followFinish` will leave: the first of these levels with a book
+ * left is `reading` afterwards unless it is `off` (no row and `tracking` are raised, `reading` stays). Since 5.41
+ * `followFinish` stops at an `off` subseries with a book left, where this still falls through to the series' next
+ * book, as it did before (left as it was at 5.41's plan gate).
  */
 async function deckNext(tx: Tx, userId: string, bookId: string): Promise<{ decked: Decked; onDeck: OnDeck } | null> {
   const [book] = await tx.select({ series: books.seriesId, subseries: books.subseriesId }).from(books).where(eq(books.id, bookId));

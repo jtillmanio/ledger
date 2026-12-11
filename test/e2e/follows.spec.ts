@@ -6,10 +6,10 @@
 // with its read / total; a change saves with an Undo live over the sheet.
 // Finishing a book offers *Keep going?* chips in its toast, reached by keyboard
 // (F6, Tab, Enter); a chip writes Reading, and its Undo leaves the finish.
-// Task 2.2h (D-117, D-118): a finish from Reading follows the series, subseries
-// and universe itself, and the toast's *Now reading* row has a chip each that
-// turns that one off; the finish's Undo restores every follow; the middle
-// option reads *On hold* on something part-read. Task 6.24 (TASK-143, MR-D17):
+// Task 2.2h (D-117, D-118): a finish from Reading follows for you, since task
+// 5.41 (D-224) only the narrowest level with a book left (here the subseries),
+// and the toast's *Now reading* chip turns it off; the finish's Undo restores
+// it; the middle option reads *On hold* on something part-read. Task 6.24 (TASK-143, MR-D17):
 // the toast is capped at one *Now reading* chip, the narrowest followed, and
 // *+N · Follow…*, which opens the *Follow…* sheet holding the other follows and
 // *Keep going?*; each chip there writes what it wrote in the toast. The books are made here,
@@ -350,8 +350,9 @@ test.describe("a finish from Reading follows (2.2h)", () => {
   test("the toast shows one Now reading chip, the subseries, and +3 · Follow…, reached by F6 and Tab; the chip turns it off and its Undo restores reading (AC-1, AC-3, AC-6; 6.24 AC-2)", FLOOR, async ({ page }, info) => {
     await openLibrary(page);
     await finishInLibrary(page);
-    await expect.poll(follows).toEqual({ series: "reading", subseries: "reading", universe: "reading", author: "reading" });
-    // The narrowest followed is the subseries; the series, the universe and the shelf are behind +3.
+    // Only the narrowest level is followed (5.41): the subseries; the series stays Tracking.
+    await expect.poll(follows).toEqual({ series: "tracking", subseries: "reading", author: "reading" });
+    // The series, the universe and the shelf, offered under Keep going?, are behind +3.
     await expect(nowRow(page).getByRole("button")).toHaveText([`Stop following ${SUBSERIES.name} · subseries ×`, "+3 · Follow…"]);
     await expect(nowRow(page).getByRole("button").first()).toHaveAccessibleName(`Stop following ${SUBSERIES.name} · subseries`);
     await expect(toast(page)).not.toContainText("Keep going?");
@@ -377,33 +378,35 @@ test.describe("a finish from Reading follows (2.2h)", () => {
     await page.keyboard.press("Enter");
     await expect(toast(page).locator(".toast-label")).toHaveText(`Not following ${SUBSERIES.name}`);
     await expect(toast(page).locator(".toast-detail")).toHaveText("subseries · was reading");
-    await expect.poll(follows).toEqual({ series: "reading", subseries: "off", universe: "reading", author: "reading" });
-    // The chips left ride along, capped again: the series is now the one shown, *Rank it* first, with focus on it.
+    await expect.poll(follows).toEqual({ series: "tracking", subseries: "off", author: "reading" });
+    // The chips left ride along, capped again: nothing is Now reading, the three offers behind +3, *Rank it* first, with focus on it.
     await expect(rankChip(page)).toBeFocused();
-    await expect(nowRow(page).getByRole("button")).toHaveText([`Stop following ${SERIES.name} · series ×`, "+2 · Follow…"]);
+    await expect(nowRow(page)).toHaveCount(0);
+    await expect(toast(page).locator(".toast-chip")).toHaveText([/^Rank it in \d{4}$/, "+3 · Follow…"]);
 
     await toast(page).getByRole("button", { name: "Undo" }).click();
     await expect.poll(follows).toMatchObject({ subseries: "reading" });
     expect(await statusOf(TWO.id)).toBe("read");
   });
 
-  test("+3 · Follow… lists the other follows under Now reading and the shelf under Keep going?; a Now reading chip there turns that one off (6.24 AC-2, AC-4)", async ({ page }) => {
+  test("+3 · Follow… holds no other Now reading and offers the series, the universe and the shelf under Keep going?; a chip there writes Reading (6.24 AC-2, AC-4; 5.41)", async ({ page }) => {
     await openLibrary(page);
     await finishInLibrary(page);
     await hydrated(more(page));
     await more(page).click();
     await expect(finishSheet(page)).toBeVisible();
-    await expect(sheetGroup(page, "Now reading").getByRole("button"))
-      .toHaveText([`Stop following ${SERIES.name} · series ×`, `Stop following ${UNIVERSE.name} ×`]);
-    await expect(sheetGroup(page, "Keep going?").getByRole("button")).toHaveText([`${SHELF.name} · shelf`]);
-    await sheetGroup(page, "Now reading").getByRole("button", { name: `Stop following ${UNIVERSE.name}` }).click();
-    await expect(toast(page).locator(".toast-label")).toHaveText(`Not following ${UNIVERSE.name}`);
-    await expect.poll(follows).toEqual({ series: "reading", subseries: "reading", universe: "off", author: "reading" });
+    // The finish followed the subseries alone, and the toast shows it: the sheet has no Now reading.
+    await expect(sheetGroup(page, "Now reading")).toHaveCount(0);
+    await expect(sheetGroup(page, "Keep going?").getByRole("button"))
+      .toHaveText([`${SERIES.name} · series`, UNIVERSE.name, `${SHELF.name} · shelf`]);
+    await sheetGroup(page, "Keep going?").getByRole("button", { name: UNIVERSE.name, exact: true }).click();
+    await expect(toast(page).locator(".toast-label")).toHaveText(`Reading ${UNIVERSE.name}`);
+    await expect.poll(follows).toEqual({ series: "tracking", subseries: "reading", universe: "reading", author: "reading" });
     // Its row says so, and the finish is committed: the toast's Undo takes back the follow alone.
-    await expect(finishSheet(page).getByRole("radiogroup", { name: `Following ${UNIVERSE.name}` }).getByRole("radio", { name: "Not following" }))
+    await expect(finishSheet(page).getByRole("radiogroup", { name: `Following ${UNIVERSE.name}` }).getByRole("radio", { name: "Reading" }))
       .toBeChecked();
     await toast(page).getByRole("button", { name: "Undo" }).click();
-    await expect.poll(follows).toMatchObject({ universe: "reading" });
+    await expect.poll(async () => (await follows()).universe).toBeUndefined();
     expect(await statusOf(TWO.id)).toBe("read");
   });
 
@@ -426,7 +429,7 @@ test.describe("a finish from Reading follows (2.2h)", () => {
     await hydrated(button);
     await button.click();
     await expect(nowRow(page).getByRole("button")).toHaveText([`Stop following ${SUBSERIES.name} · subseries ×`, "+3 · Follow…"]);
-    await expect.poll(follows).toEqual({ series: "reading", subseries: "reading", universe: "reading", author: "reading" });
+    await expect.poll(follows).toEqual({ series: "tracking", subseries: "reading", author: "reading" });
   });
 
   test("on the last book left in a Reading series, Done with is in the sheet and writes tracking; nothing else followed, no Now reading (AC-3)", async ({ page }) => {
@@ -492,7 +495,7 @@ test.describe("a finish from Reading follows (2.2h)", () => {
       await more(page).focus();
       await page.keyboard.press("Enter");
       await expect(finishSheet(page).getByRole("heading", { name: TWO.title })).toBeFocused();
-      await expect(sheetGroup(page, "Keep going?").getByRole("button")).toHaveText([`${SHELF.name} · shelf`]);
+      await expect(sheetGroup(page, "Keep going?").getByRole("button")).toHaveText([`${SERIES.name} · series`, UNIVERSE.name, `${SHELF.name} · shelf`]);
       await expect(finishSheet(page).getByRole("radiogroup").first()).toBeVisible();
       await atLeast(finishSheet(page).locator(".offer-chip"), 44);
       await expectNoHorizontalScroll(page);
@@ -564,6 +567,7 @@ test.describe("the sheet a finish's toast opens (5.9b)", () => {
     await expect(finishSheet(page)).toHaveCount(0);
     // Nothing is left inert behind it: the page takes a click.
     await expect(page.locator("[inert]")).toHaveCount(0);
-    expect(await follows()).toMatchObject({ series: "reading", author: "reading" });
+    // The finish followed the subseries alone (5.41); following the series' link changed nothing.
+    expect(await follows()).toEqual({ series: "tracking", subseries: "reading", author: "reading" });
   });
 });

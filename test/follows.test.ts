@@ -2,9 +2,10 @@
 // author, a universe or a shelf; finishing a book offers to follow what it
 // belongs to. The route writes the follow and answers its prior state, which
 // the undo sends back; the finish's route answers the offer. Task 2.2h (D-117):
-// a finish from Reading or Listening follows the series, subseries and universe
-// itself, in its own transaction, and its undo puts them back; *Not following*
-// on one of those is a stored `off` that no finish overrides. The views are
+// a finish from Reading or Listening follows for you, in its own transaction,
+// and its undo puts it back; since task 5.41 (D-224) only the narrowest of the
+// subseries, series and universe with a book left. *Not following* on one of
+// those is a stored `off` that no finish overrides. The views are
 // etl/test_views.sql (shelf_progress, subseries_progress, off as NULL); the
 // screens are test/e2e/follows.spec.ts; the toast is test/undo.test.tsx.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -397,18 +398,18 @@ describe("a past read logged from To read follows nothing and offers what the bo
   });
 });
 
-describe("a finish from Reading follows the series, subseries and universe (roadmap 2.2h check)", () => {
-  it("finishing book 2 of 4 of an unfollowed series, in a subseries and a universe with books left, writes reading for all three and no author or shelf follow", async () => {
+describe("a finish from Reading follows for you (roadmap 2.2h check; 5.41)", () => {
+  it("finishing book 2 of 4 of an unfollowed series, in a subseries and a universe with books left, writes reading for the subseries alone and no author or shelf follow", async () => {
     const offer = await finish("mb2", "reading");
-    expect(await states()).toEqual(["series:reading", "subseries:reading", "universe:reading"]);
-    // The toast's Now reading names them; Keep going? keeps the author and the shelf.
-    expect(kinds(offer!.now)).toEqual(["series:mistborn", "subseries:era1", "universe:cosmere"]);
-    expect(kinds(offer!.take)).toEqual(["author:sanderson", "shelf:epic"]);
+    expect(await states()).toEqual(["subseries:reading"]);
+    // The toast's Now reading names it; Keep going? offers the series and the Cosmere beside the author and the shelf.
+    expect(kinds(offer!.now)).toEqual(["subseries:era1"]);
+    expect([...kinds(offer!.take)].sort()).toEqual(["author:sanderson", "series:mistborn", "shelf:epic", "universe:cosmere"]);
   });
 
   it("the finish's Undo restores the book and leaves no follow row", async () => {
     const { change } = await finished("mb2", "reading");
-    expect(change.follows).toHaveLength(3);
+    expect(change.follows).toHaveLength(1);
     expect((await undo(change)).status).toBe(200);
     expect(await statusOf("mb2")).toBe("reading");
     expect(await readsOf("mb2")).toBe(0);
@@ -421,45 +422,46 @@ describe("a finish from Reading follows the series, subseries and universe (road
     expect(await states()).toEqual(["universe:reading"]);
   });
 
-  it("a series at tracking is raised to reading, and Undo restores tracking", async () => {
-    await follow("series", "tracking");
+  it("a subseries at tracking is raised to reading, and Undo restores tracking", async () => {
+    await follow("subseries", "tracking");
     const { change } = await finished("mb2", "reading");
-    expect(await stateOf("series")).toEqual(["reading"]);
+    expect(await stateOf("subseries")).toEqual(["reading"]);
     await undo(change);
-    expect(await states()).toEqual(["series:tracking"]);
+    expect(await states()).toEqual(["subseries:tracking"]);
   });
 
   it("a series set to Not following stays out at the next finish, and no chip offers it", async () => {
     await follow("series", "off");
     const offer = await finish("mb2", "reading");
-    expect(await states()).toEqual(["series:off", "subseries:reading", "universe:reading"]);
+    expect(await states()).toEqual(["series:off", "subseries:reading"]);
     expect(kinds(offer!.now)).not.toContain("series:mistborn");
     expect(kinds(offer!.take)).not.toContain("series:mistborn");
   });
 
   it("a follow already Reading is left alone, and its undo leaves it reading", async () => {
-    await follow("universe", "reading");
+    await follow("subseries", "reading");
     const { change, offer } = await finished("mb2", "reading");
-    expect(kinds(offer.now)).toEqual(["series:mistborn", "subseries:era1"]);
+    expect(change.follows).toEqual([]);
+    expect(kinds(offer.now)).toEqual([]);
     await undo(change);
-    expect(await states()).toEqual(["universe:reading"]);
+    expect(await states()).toEqual(["subseries:reading"]);
   });
 
-  it("a chip turns one follow off and leaves the others; its undo puts reading back", async () => {
+  it("the chip turns the follow off; its undo puts reading back", async () => {
     const offer = await finish("mb2", "reading");
-    const universe = offer!.now.find((g) => g.kind === "universe")!;
-    const prior = await follow("universe", "off", universe.id);
+    const subseries = offer!.now.find((g) => g.kind === "subseries")!;
+    const prior = await follow("subseries", "off", subseries.id);
     expect(prior).toBe("reading");
-    expect(await states()).toEqual(["series:reading", "subseries:reading", "universe:off"]);
-    await follow("universe", prior, universe.id);
-    expect(await states()).toEqual(["series:reading", "subseries:reading", "universe:reading"]);
+    expect(await states()).toEqual(["subseries:off"]);
+    await follow("subseries", prior, subseries.id);
+    expect(await states()).toEqual(["subseries:reading"]);
   });
 
   it("the finish's undo after a follow was changed by hand leaves that follow as it was set", async () => {
     const { change } = await finished("mb2", "reading");
-    await follow("series", "tracking");
+    await follow("subseries", "tracking");
     await undo(change);
-    expect(await states()).toEqual(["series:tracking"]);
+    expect(await states()).toEqual(["subseries:tracking"]);
   });
 
   it("a DNF writes no follow", async () => {
@@ -479,16 +481,16 @@ describe("a finish from Reading follows the series, subseries and universe (road
 });
 
 describe("only a finish from Reading or Listening follows (2.2h AC-2)", () => {
-  it("the same finish from Listening writes the same follows", async () => {
+  it("the same finish from Listening writes the same follow", async () => {
     const offer = await finish("mb2", "listening");
-    expect(await states()).toEqual(["series:reading", "subseries:reading", "universe:reading"]);
-    expect(kinds(offer!.now)).toEqual(["series:mistborn", "subseries:era1", "universe:cosmere"]);
+    expect(await states()).toEqual(["subseries:reading"]);
+    expect(kinds(offer!.now)).toEqual(["subseries:era1"]);
   });
 
-  it("a subseries with no live book left writes none for that level and still writes the others", async () => {
+  it("a subseries with no live book left writes none for that level and follows the series instead", async () => {
     await readAll("mb3");
     await finish("mb2", "reading");
-    expect(await states()).toEqual(["series:reading", "universe:reading"]);
+    expect(await states()).toEqual(["series:reading"]);
   });
 
   it("a series whose only books left are DNF has no book left: no series or subseries follow", async () => {
@@ -498,12 +500,12 @@ describe("only a finish from Reading or Listening follows (2.2h AC-2)", () => {
     expect(await states()).toEqual(["universe:reading"]);
   });
 
-  it("a universe with nothing left writes none and still writes the series and subseries", async () => {
-    // The Cosmere's other books are read, and The Hero of Ages, left in Era One, is out of it.
-    await sql`UPDATE books SET universe_id = NULL WHERE id = 'mb3'`;
-    await readAll("elantris", "mb4");
-    await finish("mb2", "reading");
-    expect(await states()).toEqual(["series:reading", "subseries:reading"]);
+  it("a book whose subseries and series are finished and whose universe has nothing left writes no follow", async () => {
+    // Every other book of Mistborn and the Cosmere is read.
+    await readAll("mb3", "mb4", "elantris");
+    const { change } = await finished("mb2", "reading");
+    expect(change.follows).toEqual([]);
+    expect(await rows()).toEqual([]);
   });
 
   it("a re-date of a book already read writes no follow", async () => {
@@ -539,7 +541,7 @@ describe("only a finish from Reading or Listening follows (2.2h AC-2)", () => {
     }
     expect(await statusOf("mb2")).toBe("reading");
     expect(await readsOf("mb2")).toBe(0);
-    // The series follow written before the subseries' failed went with the transaction.
+    // The subseries' follow, the finish's only one, failed: the read went with the transaction.
     expect(await rows()).toEqual([]);
   });
 
@@ -552,7 +554,7 @@ describe("only a finish from Reading or Listening follows (2.2h AC-2)", () => {
     ]) {
       expect((await undo({ ...change, follows })).status).toBe(400);
     }
-    expect(await states()).toEqual(["series:reading", "subseries:reading", "universe:reading"]);
+    expect(await states()).toEqual(["subseries:reading"]);
   });
 });
 
@@ -566,5 +568,88 @@ describe("Done with on a finish from Reading (2.2h AC-3)", () => {
     expect(kinds(offer!.now)).toEqual(["universe:cosmere"]);
     await follow("series", "tracking");
     expect(await stateOf("series")).toEqual(["tracking"]);
+  });
+});
+
+// Task 5.41 (D-224, amends D-117): a finish follows only the narrowest level its book is in that still has a live
+// book neither read nor DNF: the subseries, else the series, else the universe. That level set to Not following
+// (`off`) stops the walk (owner, at the plan gate); a level with nothing left is skipped, whatever its follow.
+describe("a finish follows only the narrowest level (roadmap 5.41)", () => {
+  // The Check's names: subseries W2 (books 1 and 2) of series D2 (4 books) in universe U2, and a standalone in U2.
+  beforeEach(async () => {
+    await sql`INSERT INTO book_universes (id, name) VALUES ('u2', 'Universe Two')`;
+    await sql`INSERT INTO book_series (id, name, author_id, total_books) VALUES ('d2', 'Series Two', 'sanderson', 4)`;
+    await sql`INSERT INTO book_subseries (id, name, series_id) VALUES ('w2', 'Subseries Two', 'd2')`;
+    await sql`
+      INSERT INTO books (id, title, author_id, series_id, series_position, universe_id, subseries_id, subseries_position) VALUES
+        ('d2b1', 'Two One', 'sanderson', 'd2', 1, 'u2', 'w2', 1),
+        ('d2b2', 'Two Two', 'sanderson', 'd2', 2, 'u2', 'w2', 2),
+        ('d2b3', 'Two Three', 'sanderson', 'd2', 3, 'u2', NULL, NULL),
+        ('d2b4', 'Two Four', 'sanderson', 'd2', 4, 'u2', NULL, NULL),
+        ('u2s', 'Standalone Two', 'sanderson', NULL, NULL, 'u2', NULL, NULL)`;
+  });
+
+  /** The follow rows as `kind:id:state`. */
+  const held = async () => (await rows()).map((r) => `${r.kind}:${r.id}:${r.state}`);
+
+  it("finishing a book in subseries W2 of series D2 in universe U2, none followed, writes a reading follow for W2 only (Check)", async () => {
+    const { change, offer } = await finished("d2b1", "reading");
+    expect(await held()).toEqual(["subseries:w2:reading"]);
+    expect(change.follows).toEqual([{ kind: "subseries", id: "w2", prior: null }]);
+    // The toast's Now reading names W2 alone; D2 and U2, with books left, are offered under Keep going?.
+    expect(kinds(offer.now)).toEqual(["subseries:w2"]);
+    expect(kinds(offer.take)).toEqual(expect.arrayContaining(["series:d2", "universe:u2"]));
+  });
+
+  it("finishing a standalone in U2 follows U2 (Check)", async () => {
+    await finish("u2s", "reading");
+    expect(await held()).toEqual(["universe:u2:reading"]);
+  });
+
+  it.each(["reading", "tracking"])("a series followed %s by hand keeps its follow through a finish in its subseries, and through its Undo (Check)", async (state) => {
+    await follow("series", state, "d2");
+    const { change } = await finished("d2b1", "reading");
+    expect(await held()).toEqual([`series:d2:${state}`, "subseries:w2:reading"]);
+    expect(change.follows).toEqual([{ kind: "subseries", id: "w2", prior: null }]);
+    expect((await undo(change)).status).toBe(200);
+    expect(await held()).toEqual([`series:d2:${state}`]);
+  });
+
+  it("finishing W2's last unread book, with D2 holding one left, follows D2 and neither W2 nor U2 (AC-2)", async () => {
+    await readAll("d2b1");
+    const { change } = await finished("d2b2", "reading");
+    expect(await held()).toEqual(["series:d2:reading"]);
+    expect(change.follows).toEqual([{ kind: "series", id: "d2", prior: null }]);
+  });
+
+  it("W2 set to Not following, with a book left, stops the walk: no follow row is written for W2, D2 or U2 (AC-3)", async () => {
+    await follow("subseries", "off", "w2");
+    const { change } = await finished("d2b1", "reading");
+    expect(await held()).toEqual(["subseries:w2:off"]);
+    expect(change.follows).toEqual([]);
+  });
+
+  it("W2 set to Not following with nothing left is skipped like any finished level: D2 is followed", async () => {
+    await follow("subseries", "off", "w2");
+    await readAll("d2b2");
+    await finish("d2b1", "reading");
+    expect(await held()).toEqual(["series:d2:reading", "subseries:w2:off"]);
+  });
+
+  it("the finish's Undo removes the one follow it wrote, with no row before (AC-4)", async () => {
+    const { change } = await finished("d2b1", "reading");
+    expect(change.follows).toHaveLength(1);
+    expect((await undo(change)).status).toBe(200);
+    expect(await statusOf("d2b1")).toBe("reading");
+    expect(await held()).toEqual([]);
+  });
+
+  it("the finish's Undo restores the one follow it raised from tracking (AC-4)", async () => {
+    await follow("subseries", "tracking", "w2");
+    const { change } = await finished("d2b1", "reading");
+    expect(change.follows).toEqual([{ kind: "subseries", id: "w2", prior: "tracking" }]);
+    expect(await held()).toEqual(["subseries:w2:reading"]);
+    expect((await undo(change)).status).toBe(200);
+    expect(await held()).toEqual(["subseries:w2:tracking"]);
   });
 });

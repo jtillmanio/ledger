@@ -39,9 +39,10 @@ const STORED: readonly string[] = BOOK_STATUSES;
  * also answers `offer`, what the toast's *Keep going?* offers to follow (task
  * 2.2c, `finishOffer`); any other write answers `offer: null`. It is read after
  * the finish is saved, so it never holds the finish up. A finish from Reading or
- * Listening has already followed the book's series, subseries and universe
- * (task 2.2h, D-117): `change.follows` says which, and `offer.now` names them
- * for the toast's *Now reading*. The undo puts them back with the finish.
+ * Listening has already followed the narrowest of the book's subseries, series
+ * and universe with a book left (task 2.2h, D-117; task 5.41, D-224):
+ * `change.follows` says which, and `offer.now` names it for the toast's *Now
+ * reading*. The undo puts it back with the finish.
  *
  * A finish from Reading or Listening also puts the next book of the series it
  * follows On deck, when nobody has placed it (task 5.36, D-218): `change.decked`

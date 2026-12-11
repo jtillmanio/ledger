@@ -1,14 +1,14 @@
 ---
 id: TASK-248
 title: 5.41 Follow the narrowest thing you're reading (1 of 2) — a finish follows only the narrowest level
-status: Ready
+status: In progress
 depends_on: []
 size: S
 model: opus
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: c75b9fde
 ---
 
 # TASK-248 — 5.41 Follow the narrowest thing you're reading (1 of 2) — a finish follows only the narrowest level
@@ -67,9 +67,48 @@ axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- `docs/01-product.md` B29 (and its narrative near line 970) still says a finish follows the series, subseries and universe: add *amended by D-224 (5.41)* to B29's notes (approved at plan)
+- With the narrowest level `off` and a book left, `deckNext` (5.36, unchanged here) still puts the series' next book On deck though the finish no longer follows the series; unchanged from today, and the owner chose to leave it out of this task (plan gate, 2026-12-11)
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved 2026-12-11. Owner's answer at the gate: a narrowest level set to *Not following* (`off`) with a book left
+**stops the walk** and nothing is followed (option A, as AC-3 says); a level with nothing left is skipped.
+
+**Steps**
+1. Tests first in `test/follows.test.ts`: a 5.41 block with its own fixture (subseries W2, 2 books, in series D2,
+   4 books, in universe U2, plus a standalone in U2) for AC-1's finish clauses and AC-2 to AC-4; confirm it fails
+   on today's code. Rewrite the 2.2h cases that expect three follows to the new rule.
+2. `followFinish` (`src/db/writes.ts`): walk subseries → series → universe; skip a level with no live book neither
+   read nor DNF; at the first level with one, no row or `tracking` → `reading`, `reading` left, `off` writes
+   nothing; then stop. `change.follows` holds at most one follow.
+3. Comments that would now be wrong, no behaviour change: `saveBookStatus` and `deckNext` (`src/db/writes.ts`),
+   `finishOffer` (`src/db/queries.ts`: the wider levels now reach *Keep going?*), the route
+   (`src/app/api/progress/book/route.ts`), and the 2.2h sentence in `.claude/rules/schema.md`.
+4. `test/e2e/follows.spec.ts`: the 2.2h toast cases expect the series and universe under *Now reading* after a
+   finish; they move to *Keep going?*. Run in w390-light and w360-light.
+
+**Files**
+- `src/db/writes.ts`: `followFinish`, its doc comment, `saveBookStatus`' and `deckNext`'s comments
+- `test/follows.test.ts`: the 5.41 cases; the 2.2h cases rewritten
+- `test/e2e/follows.spec.ts` (not in Files likely touched): the toast cases pinned three follows
+- `src/db/queries.ts` (not listed): `finishOffer`'s comment only
+- `src/app/api/progress/book/route.ts` (not listed): its comment only
+- `.claude/rules/schema.md` (not listed): the rule's text, its one home
+- `src/lib/follow-offer.ts` is not touched: its comment mirroring `AUTO_KINDS` stays true
+
+**Test strategy** (`test/follows.test.ts`, describe "a finish follows only the narrowest level (roadmap 5.41)")
+- AC-1: a W2 book from Reading → only `subseries:w2:reading`; the standalone → only `universe:u2:reading`; D2
+  followed `reading` by hand (and `tracking`) keeps it through a W2 finish and its Undo
+- AC-2: W2's last book with D2 holding one left → only `series:d2:reading`
+- AC-3: W2 `off` → only W2's `off` row
+- AC-4: no prior row → `follows` has one entry and Undo leaves no row; W2 `tracking` → one entry, prior
+  `tracking`, Undo restores it
+- Regression: `test/on-deck-next.test.ts`, `test/follow-next.test.ts` unchanged and passing
+- Manual: the Discworld check under Verification
+
+**Risks**
+- `deckNext` with an `off` subseries holding a book left still decks the series' next book (see Follow-ups).
 
 ## Review log
 
