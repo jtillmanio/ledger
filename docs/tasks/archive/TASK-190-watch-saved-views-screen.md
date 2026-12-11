@@ -1,7 +1,7 @@
 ---
 id: TASK-190
 title: 8.3 Lists and season progress (5 of 5) — saved views on the list: save, rename, add by hand, remove, put back
-status: Review
+status: Done
 depends_on: [TASK-189]
 size: M
 model: sonnet
@@ -107,12 +107,12 @@ Approved by the owner with the recommendations below (2026-12-11, `/implement-ta
 
 _Filled by /implement-task. One line per round._
 
-- Verify R1 FAIL(2: copy-pass had no `watchlistpage` section; e2e-shards balance 1.0308 with the new spec unpriced) → R2 PASS → R3 invalid (read page.tsx mid-edit) → R4 FAIL(1: axe target-size on `.view-add`, the sticky media bar over the views row after the row-menu step) → R5 PASS but 9 deadlocks in `test/follows.test.ts` from a test file run beside it on the same database (alone: 88/88) → R6 clean (see the PR)
-- CI R1 PASS (2e422cc4, run 48812134746)
+- Verify R1 FAIL(2: copy-pass had no `watchlistpage` section; e2e-shards balance 1.0308 with the new spec unpriced) → R2 PASS → R3 invalid (read page.tsx mid-edit) → R4 FAIL(1: axe target-size on `.view-add`, the sticky media bar over the views row after the row-menu step) → R5 PASS but 9 deadlocks in `test/follows.test.ts` from a test file run beside it on the same database (alone: 88/88) → R6 PASS (rebased on main at a33a715e, head 9138dab5: 181 files, 3605 tests; the spec 5/5)
+- CI R1 PASS (2e422cc4, run 48812134746) → R2 PASS (9138dab5: every e2e shard, e2e-budget, check, tests, Vercel)
 - Audit R1 PASS
 - Spec R1 APPROVE (note: the lede counted *added by hand* twice) → R2 APPROVE (lede fixed; notes taken: plan step 5 pointer, a `filterWords` unit test)
 - Schema R1 APPROVE (minor: a stale `listRows` comment, fixed)
-- UI R1 NOT RUN (development lacked migration 0050; `npm run db:migrate`) → R2 CHANGES (AC-2–AC-5 PASS at every width, light and dark; the lede defect) → fixed in 8f37bdeb
+- UI R1 NOT RUN (development lacked migration 0050; `npm run db:migrate`) → R2 CHANGES (AC-2–AC-5 PASS at every width, light and dark; the lede defect) → fixed in 8f37bdeb → R3 APPROVE (the lede with filters, plus added by hand, and with none, at 360 and 1280, light and dark; no console errors; development left as found)
 
 ## Blocked
 
