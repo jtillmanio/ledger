@@ -1677,15 +1677,22 @@ def fold_series_facts(idx: "BookIndex", books: list[dict]) -> None:
     it is complete. A tie, or no book with a pick, leaves both empty: the
     stated total (`total_books`) is the fallback. src/db/backfill.ts keeps
     them current in the app by the same rule."""
-    picks: dict[str, Counter] = {}
+    # Votes go by the Hardcover series' name, as the app's pickSeries counts
+    # by series: two books cached on different days with different counts
+    # are still one series, and it takes the facts most of them give.
+    names: dict[str, Counter] = {}
+    facts: dict[tuple[str, str], Counter] = {}
     for b in books:
         if b.get("series_id") and b.get("hardcover_series"):
-            picks.setdefault(b["series_id"], Counter())[b["hardcover_series"]] += 1
+            name, main, complete = b["hardcover_series"]
+            names.setdefault(b["series_id"], Counter())[name] += 1
+            facts.setdefault((b["series_id"], name), Counter())[(main, complete)] += 1
     for sid, s in idx.series.items():
-        ranked = picks.get(sid, Counter()).most_common(2)
+        ranked = names.get(sid, Counter()).most_common(2)
         won = ranked[0][0] if ranked and (len(ranked) == 1 or ranked[0][1] > ranked[1][1]) else None
-        s["hardcover_main_books"] = won[1] if won else None
-        s["hardcover_complete"] = ("true" if won[2] else "false") if won else None
+        main, complete = facts[(sid, won)].most_common(1)[0][0] if won else (None, None)
+        s["hardcover_main_books"] = main
+        s["hardcover_complete"] = ("true" if complete else "false") if won else None
 
 
 def read_sidecar(path, columns: list[str]) -> list[dict]:

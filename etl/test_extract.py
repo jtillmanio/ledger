@@ -1167,6 +1167,21 @@ class BookDetails(BookCase):
         got = {s["name"]: (s["hardcover_main_books"], s["hardcover_complete"]) for s in read(self.out, "book_series")}
         self.assertEqual(got, {"The Stormlight Archive": ("10", "false"), "Mistborn": ("", "")})
 
+    def test_one_hardcover_series_cached_on_two_days_is_still_one_vote(self):
+        """Two books of The Stormlight Archive cached a week apart give it 10
+        and 11 main books: one series by name (as the app counts by series),
+        not a tie with the third book's other series."""
+        self.write_details([
+            self.hc_row("The Way of Kings", 1, "The Stormlight Archive", "10", "false"),
+            self.hc_row("Words of Radiance", 2, "The Stormlight Archive", "11", "false"),
+            self.hc_row("Oathbringer", 3, "The Stormlight Archive", "11", "false"),
+            self.hc_row("Rhythm of War", 4, "Stormlight (Collector's)", "4", "true"),
+            self.hc_row("Dawnshard", 5, "Stormlight (Collector's)", "4", "true")])
+        self.extract(build_books([(t, "Brandon Sanderson", "The Stormlight Archive", None, None) for t in (
+            "The Way of Kings", "Words of Radiance", "Oathbringer", "Rhythm of War", "Dawnshard")]))
+        self.assertEqual([(s["hardcover_main_books"], s["hardcover_complete"]) for s in read(self.out, "book_series")],
+                         [("11", "false")])
+
     def test_a_sidecar_without_the_series_columns_gives_every_series_empty_cells(self):
         self.write_details([self.WOK])
         self.extract(build_books([("The Way of Kings", "Brandon Sanderson", "The Stormlight Archive", None, None)]))
