@@ -2606,6 +2606,9 @@ p.muted[id^="dnd-help"]{margin:.5rem 0 0}
 .prog-glyph{flex:0 0 auto;display:grid;place-items:center;width:20px;height:24px;color:var(--muted)}
 .prog-name{min-height:24px;line-height:24px;overflow-wrap:anywhere}
 .prog-kind{flex:0 0 auto;align-self:center}
+/* The kind in words (task 5.41) can be long (*Series · 6 subseries*): rather than squeeze a nested row's name, the
+   kind and the count wrap beneath it. */
+.prog-item .rh{flex-wrap:wrap;row-gap:.125rem}
 .prog-item .emeter{display:block;height:5px;border-radius:var(--r-full);background:var(--sunk);margin-top:.4375rem;overflow:hidden}
 .prog-item .emeter i{display:block;height:100%;border-radius:var(--r-full);background:var(--ready)}
 .prog-next{overflow-wrap:anywhere}

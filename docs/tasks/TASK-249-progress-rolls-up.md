@@ -102,6 +102,8 @@ Approved 2026-12-11 (owner: "approve plan with recommendations"; the plan-gate q
 - AC-4: `progress-page.test.ts` "subseries counts live subseries"; `progress-rows.test.tsx` "each row names its kind in text".
 - AC-5: `progress.spec.ts` FLOOR tests (axe, contrast, targets, nothing red, screenshots at each width); `progress-rows.test.tsx` link vs text.
 
+**Plan revision 1 (after review):** `src/app/globals.css` (named in Files likely touched, "only if the nested row needs a rule it lacks"): `.prog-item .rh` wraps, so a long kind (*Series · 1 subseries*) drops beneath a nested row's name at 360px instead of squeezing it onto three lines. Found when the browser fixture's PART gained a subseries (the spec review's note that no fixture drew the longest kind); the skeleton-size test now measures the run and the shelf, whose headers stay on one line. A unit test for a subseries skipping an undrawn series to nest under the universe (the schema review's note) joined `test/progress-page.test.ts`.
+
 **Risks**: a completed series inside a universe that is on hold or in the middle now sits under it, off the *Completed* tab (the roadmap's "whatever its own follow" and "most active of what it holds"). Size: 9 files, no schema; kept whole (four are tests, two the mandated redraw).
 
 ## Review log

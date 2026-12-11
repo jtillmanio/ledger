@@ -48,6 +48,7 @@ const HOLD: SeriesFx = { id: "e2e-pg-hold", name: "E2E Pg Hold", total: 5, read:
 // 5 of 5 read, never followed: completed, finished in March.
 const DONE: SeriesFx = { id: "e2e-pg-done", name: "E2E Pg Done", total: 5, read: 5, on: "2026-03-10", follow: null };
 const SERIES = [PART, HOLD, DONE];
+const PART_SUB = "e2e-pg-part-sub";
 // A shelf of 3 books, 1 read, followed reading.
 const SHELF = { id: "e2e-pg-shelf", name: "E2E Pg Shelf", total: 3, read: 1 };
 // Runs: 3 of 10 read (in the middle) and 10 of 10 (completed, finished in February).
@@ -75,6 +76,7 @@ const clean = () => withSql(async (sql) => {
   await sql`DELETE FROM books WHERE id LIKE 'e2e-pg-%'`;
   // Follows go with their series, universe and shelf (ON DELETE CASCADE).
   await sql`DELETE FROM shelves WHERE id = ${SHELF.id}`;
+  await sql`DELETE FROM book_subseries WHERE id = ${PART_SUB}`;
   await sql`DELETE FROM book_series WHERE id = ANY(${SERIES.map((s) => s.id)}::text[])`;
   await sql`DELETE FROM book_universes WHERE id = ${UNI.id}`;
   await sql`DELETE FROM authors WHERE id = ${AUTHOR.id}`;
@@ -101,6 +103,10 @@ test.beforeAll(async () => {
       }
       if (s.follow) await sql`INSERT INTO series_follows (user_id, series_id, state) VALUES (${E2E_USER}, ${s.id}, ${s.follow})`;
     }
+    // PART's books are one subseries, unfollowed and part-read, so not a row: PART reads *Series · 1 subseries*,
+    // the longest kind text, which the floor's no-sideways-scroll then checks at every width (task 5.41).
+    await sql`INSERT INTO book_subseries (id, name, series_id) VALUES (${PART_SUB}, 'E2E Pg Part Sub', ${PART.id})`;
+    await sql`UPDATE books SET subseries_id = ${PART_SUB}, subseries_position = series_position WHERE series_id = ${PART.id}`;
     await sql`INSERT INTO shelves (id, name, user_id, kind) VALUES (${SHELF.id}, ${SHELF.name}, ${E2E_USER}, 'books')`;
     for (let n = 1; n <= SHELF.total; n++) {
       const id = `${SHELF.id}-${n}`;
@@ -164,7 +170,7 @@ test("opens on In the middle of with the series, the shelf and the run: kind, re
   await expect(tablist(page).getByRole("tab", { name: /^In the middle of/ })).toHaveAttribute("aria-selected", "true");
 
   const part = item(page, PART.name);
-  await expect(part.locator(".prog-kind")).toHaveText("Series");
+  await expect(part.locator(".prog-kind")).toHaveText("Series · 1 subseries");
   await expect(part.locator(".rm")).toHaveText("2 / 5");
   await expect(part.locator(".prog-next")).toHaveText(`Next: ${title("part", 3)}`);
   // The meter fills with --ready, to the share read.
@@ -199,13 +205,16 @@ test("a series followed Reading nests inside the universe holding it at Tracking
   await expect(page.locator(".prog-rows[aria-label='In the middle of'] > .prog-li > .prog-item .prog-name", { hasText: UNI.name }))
     .toHaveCount(1);
   await expect(page.locator("#hold-rows .prog-name", { hasText: UNI.name })).toHaveCount(0);
-  await expect(item(page, PART.name).locator(".prog-kind")).toHaveText("Series");
+  await expect(item(page, PART.name).locator(".prog-kind")).toHaveText("Series · 1 subseries");
   const inside = page.locator(".prog-li").filter({ has: uni }).locator("> .prog-kids").locator(".prog-item");
   await expect(inside.filter({ has: page.locator(".prog-name", { hasText: PART.name }) })).toHaveCount(1);
   // It is a list of its own, named for its parent, and drawn indented from the universe's own row.
   await expect(page.locator(".prog-li").filter({ has: uni }).locator("> .prog-kids")).toHaveAccessibleName(`In ${UNI.name}`);
   const [outer, nested] = [(await uni.boundingBox())!, (await item(page, PART.name).boundingBox())!];
   expect(nested.x - outer.x).toBeGreaterThanOrEqual(20);
+  // The long kind never squeezes the name: the name stays on one line, the kind wrapping beneath it if it must.
+  const name = (await item(page, PART.name).locator(".prog-name").boundingBox())!;
+  expect(name.height).toBeLessThanOrEqual(26);
   // The series is not also a row of its own at the top level.
   await expect(page.locator(".prog-rows > .prog-li > .prog-item .prog-name", { hasText: PART.name })).toHaveCount(0);
 });
@@ -431,11 +440,12 @@ test("the error state: a neutral line and a real Try again; the floor; screensho
 
 test("the loading skeleton's row is the loaded row's size, within 2px (AC-6)", FLOOR, async ({ page }, info) => {
   await open(page);
-  const loaded = (await item(page, PART.name).boundingBox())!;
+  const loaded = (await item(page, RUN.name).boundingBox())!;
   const shelf = (await item(page, SHELF.name).boundingBox())!;
   await swapMain(page, renderToStaticMarkup(createElement(ProgressLoading)));
   const sk = (await page.locator(".prog-item").first().boundingBox())!;
-  // A series and a shelf each have a name line, the meter and one Next line: the skeleton's size.
+  // A run and a shelf each have a name line, the meter and one Next line: the skeleton's size. (PART's longer
+  // kind, *Series · 1 subseries*, wraps beneath its name in the nested column at the narrowest widths.)
   expect(Math.abs(loaded.height - shelf.height), "loaded rows differ").toBeLessThanOrEqual(2);
   expect(Math.abs(sk.height - loaded.height), `skeleton ${sk.height}px, loaded ${loaded.height}px`).toBeLessThanOrEqual(2);
   await screenshot(page, info, "progress-loading");

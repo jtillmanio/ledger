@@ -418,6 +418,19 @@ describe("the outermost holder of a Reading follow is the row (task 5.41, D-224;
     expect(keys(p.completed)).not.toContain("series:fin");
   });
 
+  it("a subseries whose series isn't drawn nests under the series' universe, the nearest drawn holder", async () => {
+    // The universe is pulled in by a series followed reading; disc, unfollowed and part-read, is not drawn; its
+    // subseries, followed tracking and part-read, is on hold by its own follow and joins the universe's tree.
+    await series("s", 3, 1, { universe: "u", follow: "reading" });
+    await series("disc", 4, 1, { subseries: "watch", universe: "u" });
+    await follow("subseries", "watch", "tracking");
+    const p = await q.progressRows(USER);
+    expect([...p.middle, ...p.onHold, ...p.completed].map(key)).not.toContain("series:disc");
+    expect(find(p.middle, "subseries", "watch")).toMatchObject({ parentKind: "universe", parentId: "u", next: null });
+    expect(keys(p.onHold)).not.toContain("subseries:watch");
+    expect(tree(p.middle)).toEqual([{ "universe:u": expect.arrayContaining([{ "series:s": [] }, { "subseries:watch": [] }]) }]);
+  });
+
   it("only Reading pulls a holder in: a series on hold in an unfollowed universe stands alone, the universe unlisted", async () => {
     await series("hold", 3, 1, { universe: "u", follow: "tracking" });
     const p = await q.progressRows(USER);
