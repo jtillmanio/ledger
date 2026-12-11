@@ -161,18 +161,28 @@ async function seed({ reading = false, between = false }: Seed) {
 const SAGA_NAME = "E2E Dash Saga";
 const SAGA = ["E2E Dash Saga One", "E2E Dash Saga Two", "E2E Dash Saga Three", "E2E Dash Saga Four"];
 const sagaId = (n: number) => `e2e-dash-saga-${n}`;
+/** 5.42's path, as the roadmap's Check reads it. */
+const PATH_UNIVERSE = "Cosmere";
+const PATH_SERIES = "The Stormlight Archive";
 
 /**
  * 2.2d's fixture, on top of `seed`: a series followed as Reading, books 1–4 at positions 1–4.
  * One is read (40 days back); Two is read (20 days back), or, `twoInHand`, Reading since 3 days
  * back, the newest start, so the hero; Three and Four are to read. Its reads are older than
- * `seed`'s, so *Between books* still names Two of the quarter.
+ * `seed`'s, so *Between books* still names Two of the quarter. `series` names the series (`SAGA_NAME`
+ * by default); `universe` puts the four books in a universe of that name, followed as Reading too (5.42).
  */
-async function seedSaga({ twoInHand }: { twoInHand: boolean }) {
+async function seedSaga({ twoInHand, universe, series = SAGA_NAME }: { twoInHand: boolean; universe?: string; series?: string }) {
   await withSql(async (sql) => {
-    await sql`INSERT INTO book_series (id, name) VALUES ('e2e-dash-saga', ${SAGA_NAME})`;
+    await sql`INSERT INTO book_series (id, name) VALUES ('e2e-dash-saga', ${series})`;
+    if (universe) {
+      await sql`INSERT INTO book_universes (id, name) VALUES ('e2e-dash-saga-uni', ${universe})`;
+      await sql`INSERT INTO universe_follows (user_id, universe_id, state) VALUES (${E2E_USER}, 'e2e-dash-saga-uni', 'reading')`;
+    }
     for (const [i, title] of SAGA.entries()) {
-      await sql`INSERT INTO books (id, title, series_id, series_position, page_count) VALUES (${sagaId(i + 1)}, ${title}, 'e2e-dash-saga', ${i + 1}, 320)`;
+      await sql`INSERT INTO books (id, title, series_id, series_position, universe_id, universe_position, page_count)
+                VALUES (${sagaId(i + 1)}, ${title}, 'e2e-dash-saga', ${i + 1}, ${universe ? "e2e-dash-saga-uni" : null},
+                        ${universe ? i + 1 : null}, 320)`;
     }
     const read = async (n: number, on: string) => {
       await sql`INSERT INTO read_events (user_id, book_id, finished_on, finished_on_precision, format)
@@ -722,19 +732,26 @@ test.describe("between books", () => {
 // every project (each width, light and dark, reduced motion), so their screenshots are the
 // feel pass's; reduced transparency is the describe at the end of this file.
 test.describe("next in what you follow as Reading (2.2d)", () => {
-  test("between books, Or keep going lists book 3 with its reason and a named, 44px Start (AC-1, AC-4)", FEEL, async ({ page }, info) => {
+  test("between books, Or keep going lists book 3 once, its reason the whole path, and a named, 44px Start (AC-1, AC-4; 5.42 AC-1, AC-4)", FEEL, async ({ page }, info) => {
     await seed({ between: true });
-    await seedSaga({ twoInHand: false });
+    // 5.42: the universe and the series in it are both followed Reading and both next on book 3.
+    await seedSaga({ twoInHand: false, universe: PATH_UNIVERSE, series: PATH_SERIES });
     await open(page);
     const keep = page.locator(".keep-going");
     await expect(keep.locator(".offer-kick")).toHaveText("Or keep going");
     await expect(keep.getByRole("list", { name: "Or keep going" }).getByRole("listitem")).toHaveCount(1);
     await expect(keep.locator(".keep-title")).toHaveText([SAGA[2]]);
-    await expect(keep.locator(".keep-why")).toHaveText([`Next in ${SAGA_NAME} · 2 of 4 read`]);
-    // 5.9b: the reason's name is a link to its page, named by the name alone; the Start button stays a button.
-    await expect(keep.locator(".keep-why").getByRole("link", { name: SAGA_NAME, exact: true }))
-      .toHaveAttribute("href", "/books/series/e2e-dash-saga");
-    await expect(keep.getByRole("link")).toHaveCount(1);
+    await expect(keep.locator(".keep-why")).toHaveText([`Next in ${PATH_UNIVERSE} › ${PATH_SERIES} · 2 of 4 read`]);
+    // 5.9b, 5.42: each name on the path is a link to its page, named by the name alone; Start stays a button.
+    const why = keep.locator(".keep-why");
+    await expect(why.getByRole("link", { name: PATH_UNIVERSE, exact: true })).toHaveAttribute("href", "/books/universes/e2e-dash-saga-uni");
+    await expect(why.getByRole("link", { name: PATH_SERIES, exact: true })).toHaveAttribute("href", "/books/series/e2e-dash-saga");
+    await expect(keep.getByRole("link")).toHaveCount(2);
+    // The reason wraps rather than truncating, at 360px too: nothing clipped, no ellipsis.
+    expect(await why.evaluate((el) => {
+      const s = getComputedStyle(el);
+      return { clipped: el.scrollWidth > el.clientWidth, nowrap: s.whiteSpace === "nowrap", ellipsis: s.textOverflow === "ellipsis" };
+    })).toEqual({ clipped: false, nowrap: false, ellipsis: false });
     const start = keep.getByRole("button", { name: `Start ${SAGA[2]}` });
     await expect(start).toBeVisible();
     expect((await start.boundingBox())!.height, "Start is 44px or more").toBeGreaterThanOrEqual(44);
@@ -763,6 +780,22 @@ test.describe("next in what you follow as Reading (2.2d)", () => {
     await expect(page.locator(".between-title")).toHaveText("Between books.");
     await expect(page.locator(".keep-going .keep-title")).toHaveText([SAGA[2]]);
     expect(await status()).toEqual([{ status: "to_read", started_on_precision: "none" }]);
+  });
+
+  test("each name on Or keep going's path opens its page (5.42 AC-1)", ONCE, async ({ page }) => {
+    await seed({ between: true });
+    await seedSaga({ twoInHand: false, universe: PATH_UNIVERSE, series: PATH_SERIES });
+    await open(page);
+    for (const [name, url] of [
+      [PATH_UNIVERSE, /\/books\/universes\/e2e-dash-saga-uni$/],
+      [PATH_SERIES, /\/books\/series\/e2e-dash-saga$/],
+    ] as const) {
+      await page.locator(".keep-why").getByRole("link", { name, exact: true }).click();
+      await expect(page).toHaveURL(url);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
+      await page.goBack();
+      await hydrated(primary(page));
+    }
   });
 
   test("reading book 2, Now shows one Next in line: the series' name and book 3's title, two links (AC-1, AC-4; 5.9b)", FEEL, async ({ page }, info) => {

@@ -1,14 +1,14 @@
 ---
 id: TASK-250
 title: 5.42 Or keep going, top down
-status: Ready
+status: In progress
 depends_on: [TASK-248]
 size: M
 model: sonnet
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 75c42cd5
 ---
 
 # TASK-250 — 5.42 Or keep going, top down
@@ -63,7 +63,44 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved by the owner at invocation ("approve plan with recommendations", 2026-12-11).
+
+**Reading of the spec (the recommendation approved):** a row's reason stays `keepGoing`'s narrowest
+follow (`REASON_ORDER`, one row per book as today); its path is that reason with every wider level of
+the book above it, outermost first, followed or not (D-119: position is a fact, not a follow). A
+subseries reason is preceded by the book's series and universe, a series reason by its universe, a
+universe, author or shelf reason stands alone. No level narrower than the reason is added. The count
+stays the reason's (the narrowest level's) `read / total` from `follow_next`. Order and `LIMIT` are
+unchanged (AC-3).
+
+**Steps**
+1. Tests first (they fail on main): `test/books-dashboard.test.ts`, a describe *Or keep going, top
+   down (5.42)*: AC-1 (C and S both Reading, next on X: one row, path C › S, S's count; a series in
+   no universe: its name alone; the drawn line reads *Next in Cosmere › The Stormlight Archive · …*
+   with both names links), AC-2 (S › W, W text, W's count), AC-3 (four follows, four books, limit 3:
+   three distinct ids in the existing order). Update 2.2d/5.9b's keep-going render test (Mistborn is
+   in Cosmere, so it now reads *Cosmere › Mistborn*).
+2. `src/db/queries.ts`: `KeepGoing` gains `path: { kind; id; name }[]` (outermost first, the reason
+   last); `keepGoing` left-joins the book's universe (reason subseries or series) and series (reason
+   subseries) and maps them to `path`. Still one query, one wave.
+3. `src/components/BetweenBooks.tsx`: the reason line draws `path`, names joined by ` › `, each a
+   `FollowName` (a subseries text), then ` · n of m read`. `.keep-why` already wraps (no nowrap).
+4. `test/e2e/books-dashboard.spec.ts`: `seedSaga` takes an optional universe and series name; the
+   existing FEEL keep-going test seeds *Cosmere › The Stormlight Archive* (both followed Reading),
+   asserts the text, two links with their hrefs, the reason not truncated (scrollWidth ≤ clientWidth),
+   axe (`floor`), screenshots at every width; one small ONCE test clicks each name to its page.
+5. `design/mockups.html` (`bdash`'s four *Or keep going* frames: *Next in Cosmere › Mistborn*, plus a
+   notes entry) and `design/mockups-index.md` (the `bdash` row).
+
+**Files:** the five in *Files likely touched*, plus `test/follow-next.test.ts` only if its rows need
+`path` (they read id, kind and name, which stay).
+
+**Test strategy:** AC-1 npm half, AC-2, AC-3 → `test/books-dashboard.test.ts` (new describe);
+AC-1 browser half, AC-4 → `test/e2e/books-dashboard.spec.ts` (*between books, Or keep going…*, FEEL,
+every width; *each path name opens its page*, ONCE).
+
+**Risks:** the e2e budget (memory: grow only on the owner's word): the browser half extends an existing
+FEEL test and adds one ONCE test. A pinned list in `etl/test_views.sql` is untouched (no view changes).
 
 ## Review log
 
