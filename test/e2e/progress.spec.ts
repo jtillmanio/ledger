@@ -406,6 +406,8 @@ test("the nav's Progress opens on your medium: from Books, from Comics and from 
   }
   await expectNoAxeViolations(page, AXE, nav);
   await expectNoHorizontalScroll(page);
+  // The label's own contrast, as a ratio against the colour behind it (4.5:1), in this theme and the other (AC-4).
+  expect((await contrastFailures(page)).filter((line) => /\.(tabhead|rail-across)\b|Across media/.test(line))).toEqual([]);
   await screenshot(page, info, "progress-across-media");
 });
 
