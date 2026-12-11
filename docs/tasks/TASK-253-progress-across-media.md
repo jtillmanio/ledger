@@ -112,7 +112,7 @@ _Approved by the owner in a previous chat (pasted into this session, 2026-12-11)
 
 _Filled by /implement-task. One line per round._
 
-Verify R1 FAIL (tsc: progress.spec.ts offsetHeight) → R2 PASS | Touched specs R1 FAIL(1: progress.spec.ts "current on /progress" pinned the bare href; the cookie names comics) → fixed, PASS | Spec R1 CHANGES (MediaBar.tsx and tab-row.spec.ts outside the plan; the cookie path untested) → plan updated, `progressMedium` tested → not re-run (a fix in files it read, no new behaviour) | Audit R1 CHANGES (AC-4 contrast only implied by the token) → `contrastFailures` asserted, checked by mutation | UI NOT RUN (sign-in refused by the permission check; e2e screenshots at 360, 768 and 1280px read instead, not independent) | CI: pending at close-out
+Verify R1 FAIL (tsc: progress.spec.ts offsetHeight) → R2 PASS | Touched specs R1 FAIL(1: progress.spec.ts "current on /progress" pinned the bare href; the cookie names comics) → fixed, PASS | Spec R1 CHANGES (MediaBar.tsx and tab-row.spec.ts outside the plan; the cookie path untested) → plan updated, `progressMedium` tested → not re-run (a fix in files it read, no new behaviour) | Audit R1 CHANGES (AC-4 contrast only implied by the token) → `contrastFailures` asserted, checked by mutation | UI NOT RUN (sign-in refused by the permission check; e2e screenshots at 360, 768 and 1280px read instead, not independent) | CI R1 FAIL (mockup-tablet.spec.ts:510, w1280-light, shard 1: it pins the mockup tab row's markup; the local run of touched specs skips w1280-light) → fixed | CI R2 PASS (every shard, e2e-budget) | Drift R1 merge as-is
 
 ## Blocked
 
@@ -120,7 +120,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds: 2
+- Verify rounds: 2 (and CI round 2)
 - Review rounds: 1
 - First-pass AC FAILs: 0
 - Plan revisions after approval: 1 (tab-row.spec.ts, MediaBar.tsx, progressMedium helper)
