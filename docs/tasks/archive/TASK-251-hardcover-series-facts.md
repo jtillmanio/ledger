@@ -1,7 +1,7 @@
 ---
 id: TASK-251
 title: 5.43 Caught up (1 of 2) — Hardcover's main-book count and completion for each series
-status: Review
+status: Done
 depends_on: []
 size: M
 model: opus
