@@ -1,7 +1,7 @@
 ---
 id: TASK-248
 title: 5.41 Follow the narrowest thing you're reading (1 of 2) — a finish follows only the narrowest level
-status: Review
+status: Done
 depends_on: []
 size: S
 model: opus
