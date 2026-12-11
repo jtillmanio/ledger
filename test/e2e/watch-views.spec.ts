@@ -123,7 +123,8 @@ test("a view saved as studio + film reopens with both filters set and survives a
   await expect(page.getByRole("group", { name: "Film or TV" }).getByRole("link", { name: "Film", exact: true })).toHaveAttribute("aria-current", "true");
   await expect(page.getByRole("button", { name: `Studio: ${STUDIO}`, exact: true })).toBeVisible();
   await expect(titles(page)).toHaveText(["Frozen", "Moana"]);
-  await expect(page.locator(".watch-count")).toHaveText("2 in Disney Animated.");
+  // B16's line: the count, then the view's definition, its filters in words.
+  await expect(page.locator(".watch-count")).toHaveText(`2 in Disney Animated: Film · ${STUDIO}.`);
   expect(await db((sql) => sql`SELECT name, filters FROM watch_views WHERE id = 'disney-animated'`))
     .toEqual([{ name: "Disney Animated", filters: { kind: "movie", studio: STUDIO } }]);
 
@@ -147,7 +148,7 @@ test("a view saved as studio + film reopens with both filters set and survives a
   await expect(tag).toHaveText("added");
   expect(await tag.evaluate((el) => getComputedStyle(el).color)).toBe(await tokenColour(page, "--muted"));
   await expect(row(page, MOANA).locator(".added-tag")).toHaveCount(0);
-  await expect(page.locator(".watch-count")).toHaveText("3 in Disney Animated, plus 1 added by hand.");
+  await expect(page.locator(".watch-count")).toHaveText(`3 in Disney Animated: Film · ${STUDIO}, plus 1 added by hand.`);
 
   // A matching film removed from the view is absent there, collapsed under *Removed*, and still on the whole list.
   await rowItem(page, "Moana", "Remove from this view");
@@ -209,6 +210,8 @@ test("Add to view… on a row no filter matches puts it in Nolan, added; Remove 
   await rowItem(page, "Frozen", "Remove from this view");
   await expect(page.locator(".view-empty")).toBeVisible();
   await expect(removed(page).locator("summary")).toHaveText("Removed from this view 1");
+  await removed(page).locator("summary").click();
+  await expect(removed(page).locator(".view-removed-row .row-title")).toHaveText(["Tenet"]);
 });
 
 test("New view named Favourites shows its empty state until a title is added, then exactly that title; rename and delete each undo (AC-4)", ONCE, async ({ page }) => {
@@ -239,7 +242,9 @@ test("New view named Favourites shows its empty state until a title is added, th
   await page.goto(viewHref("favourites"));
   await expect(titles(page)).toHaveText(["Tenet"]);
   await expect(row(page, TENET).locator(".added-tag")).toHaveText("added");
-  await expect(page.locator(".watch-count")).toHaveText("1 in Favourites, plus 1 added by hand.");
+  // No filters: every title is there by hand, which its tag says, so the line is the count alone (never "1,
+  // plus 1 added by hand", which reads as two).
+  await expect(page.locator(".watch-count")).toHaveText("1 in Favourites.");
 
   // Rename, from the open view's ⋯; the toast's Undo puts the old name back.
   const options = page.getByRole("button", { name: "Options for Favourites", exact: true });
@@ -300,6 +305,9 @@ test("the views meet the floor at every width, light and dark: the empty view an
     }
     await page.keyboard.press("Escape");
     await expectNoHorizontalScroll(page);
+    // Opening the row's menu scrolled the page, and the sticky media bar then sits over the views row: axe would
+    // measure a chip the bar hides, not the page as it opens.
+    await page.evaluate(() => window.scrollTo(0, 0));
     if (width === 360 || width === 768 || width === 1280) {
       await expectNoAxeViolations(page, AXE);
       for (const scheme of ["light", "dark"] as const) {

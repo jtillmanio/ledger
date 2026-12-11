@@ -8,7 +8,7 @@ import { PutBack, ViewsRow, WatchViewsProvider } from "@/components/WatchViews";
 import WatchSearch from "@/components/WatchSearch";
 import { watchFacets, watchList, watchViewRows, watchViews, type ListRow, type ViewRow, type WatchFacets, type WatchView } from "@/db/watch-queries";
 import { requireUserId } from "@/lib/auth";
-import { WATCH_LIST_PATH, isFiltered, parseViewId, parseWatchFilter } from "@/lib/watch-filters";
+import { WATCH_LIST_PATH, filterWords, isFiltered, parseViewId, parseWatchFilter } from "@/lib/watch-filters";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Watch list · Ledger" };
@@ -57,6 +57,7 @@ export default async function WatchList({ searchParams }: { searchParams: Promis
   const names = views.map((v) => ({ id: v.id, name: v.name }));
   const current = view ? { id: view.id, name: view.name } : null;
   const byHand = rows.filter((r) => "added" in r && r.added).length;
+  const words = view ? filterWords(view.filters, facets.person) : null;
   // A row's ⋯ has something to offer: a view to add to, or the view to take it out of.
   const menu = current !== null || names.length > 0;
   return (
@@ -78,9 +79,11 @@ export default async function WatchList({ searchParams }: { searchParams: Promis
               </aside>
               <div className="dash-main">
                 {view ? (
+                  // B16's line: the view's definition after its count, its filters and then what it holds by
+                  // hand. A view with no filters is all by hand, which its rows' tags say, so it has neither.
                   <p className="lede watch-count">
                     <span className="mono">{rows.length}</span> in <b>{view.name}</b>
-                    {byHand > 0 && <>, plus <span className="mono">{byHand}</span> added by hand</>}.
+                    {words && <>: {words}{byHand > 0 && <>, plus <span className="mono">{byHand}</span> added by hand</>}</>}.
                   </p>
                 ) : filtered ? (
                   <p className="lede watch-count">

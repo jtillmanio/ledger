@@ -148,6 +148,23 @@ export const isFiltered = (filter: WatchFilter): boolean => watchFilterHref(filt
  */
 export const watchViewHref = (id: string) => `${WATCH_LIST_PATH}?view=${encodeURIComponent(id)}`;
 
+/**
+ * A view's filters in words, for its count line (frame B16: *9 in Sunday films: Film · Drama, Thriller · under
+ * 2 h, plus 2 added by hand.*): the kind, the genres, the network, the studio, the person (by `personName`, the
+ * facets' read of the id) and the length band, in the link's order; null when nothing filters.
+ */
+export function filterWords(filter: WatchFilter, personName?: string | null): string | null {
+  const parts = [
+    filter.kind === "movie" ? "Film" : filter.kind === "tv" ? "TV" : null,
+    filter.genres?.length ? filter.genres.join(", ") : null,
+    filter.network ?? null,
+    filter.studio ?? null,
+    filter.person ? (personName ?? null) : null,
+    filter.kind && filter.length ? (lengthBands(filter.kind).find((b) => b.band === filter.length)?.words ?? null) : null,
+  ].filter((p): p is string => Boolean(p));
+  return parts.length ? parts.join(" · ") : null;
+}
+
 /** The id `?view=` names, or undefined: the first non-empty value, within the id's cap (`MAX_ID`'s 300). */
 export function parseViewId(params: ParamsLike): string | undefined {
   const v = all(params, "view").map((s) => s.trim()).find((s) => s !== "");
