@@ -609,12 +609,16 @@ PR #457 added 0.2 minutes and needs the owner's `e2e-growth` label. Area runs
 - **Not chosen here:** raising the ceiling (D-161 is the owner's) or more
   shards (each adds about a minute of setup).
 
-**Check:** On the PR's full CI run, the tests the PR changes are at least 3.0
-minutes under `main`'s same tests, with every assertion kept and no test
-dropped, and `e2e-budget` passes without the `e2e-growth` label; the PR lists
-each change with its time before and after, and `test/e2e/shard-times.json`
-is refreshed from that run. *(Check proposed by Claude at TASK-196's
-close-out; the owner agrees it by merging or edits it first.)*
+**Check:** On the PR's full CI run, the tests the PR changes, or whose shared
+helpers it changes, are at least 3.0 minutes under `main`'s same tests, with
+every assertion kept and no test dropped; the PR lists each change with its
+time before and after, and `test/e2e/shard-times.json` is refreshed from that
+run. *(Check proposed by Claude at TASK-196's close-out, reworded before
+merge: `e2e-budget` prices every test `main` also ran at `main`'s time, so a
+PR that speeds up existing tests, in a helper or a wait, cannot show it there
+or pass without the label; the saving reaches every later PR once the first
+`main` run after the merge becomes their baseline. The owner agrees it by
+merging or edits it first.)*
 
 ---
 
