@@ -1,14 +1,14 @@
 ---
 id: TASK-249
 title: 5.41 Follow the narrowest thing you're reading (2 of 2) — Progress rolls up to the outermost holder
-status: Ready
+status: In progress
 depends_on: []
 size: M
 model: opus
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: e575a5d1
 ---
 
 # TASK-249 — 5.41 Follow the narrowest thing you're reading (2 of 2) — Progress rolls up to the outermost holder
@@ -72,9 +72,37 @@ axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- `docs/02-architecture.md`'s `/progress` route row still says rows nest under a parent (D-119) without the roll-up: name the outermost holder of a *Reading* follow as the row (D-224) (approved at plan)
+- TASK-252 (*Waiting for the next one*) reads `progressRows`, whose sections are now a tree's (the most active of what the outermost holder holds): it decides where a waiting series inside a rolled-up universe goes (approved at plan)
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved 2026-12-11 (owner: "approve plan with recommendations"; the plan-gate question answered as proposed: a parent set *Not following* still shows as the row holding a child).
+
+**Steps**
+1. `progressRows` (`src/db/queries.ts`), still one read-only statement: each books level keeps today's own section (`book_rows`). Each hierarchy row carries its holders: a series its universe (`series_universe`, the majority rule), a subseries its series and that series' universe. A row whose own section is *middle* pulls its holders in, whatever their follow (`off` included). Every shown row's parent is its nearest shown holder (no same-section condition, amending D-119 per D-224), its root the outermost shown holder; the tree's section is the most active of its members' own sections (middle, then on hold, then completed) and every member takes it. `next` only from `follow_next` and only when the section is *middle*; `finishedMonth` only when *completed*. New `ProgressRow.subseries`: a series' live subseries (a `book_subseries` with a live book), 0 for any other kind. Authors, shelves, runs and tracks unchanged.
+2. `kindLabel(row)` in `src/lib/progress.ts`: *Universe*, *Series*, *Series · n subseries*, *Subseries*, *Author*, *Shelf*, *Run*, *Track*. `ProgressRows.tsx` draws it in the grey `.prog-kind` badge; the nesting markup (`li > ul.prog-kids > li`) is unchanged.
+3. `design/mockups.html` § `progress`: the phone, tablet and desktop frames draw the rolled-up tree (a universe at *Tracking* holding a series at *Reading*, a series holding a subseries) with the kind text; the notes say the outermost holder is the row (D-224). `design/mockups-index.md` § `progress` the same.
+4. Tests, written first (below), then `verify.full`.
+
+**Files**
+- `src/db/queries.ts`: `progressRows`' roll-up, `ProgressRow.subseries`
+- `src/lib/progress.ts`: `kindLabel`
+- `src/components/ProgressRows.tsx`: the kind text
+- `design/mockups.html`, `design/mockups-index.md`: the `progress` frames redrawn (`ui.redrawFiles`)
+- `test/progress-page.test.ts`: AC-1 (`progressRows` clauses), AC-2, AC-3, AC-4's count; the two D-119 same-section tests rewritten to the roll-up
+- `test/progress-rows.test.tsx`: AC-4's text per kind
+- `test/progress-lib.test.ts` (not in Files likely touched): its row helper gains `subseries`
+- `test/e2e/progress.spec.ts`: the fixture universe moves to *Tracking* so the nest test proves the roll-up; kind text; AC-1's browser half and AC-5 through the existing FLOOR tests (every width, axe) and screenshots. No new browser tests (the suite budget).
+
+**Test strategy**
+- AC-1: `progress-page.test.ts` "the Check: U tracking holds S reading, D tracking holds W reading…"; browser: `progress.spec.ts` "a series nests beneath the universe…" and the FLOOR floor test (390 and 1280 in CI's full run).
+- AC-2: `progress-page.test.ts` "a tracking series beside a reading one nests under the universe, not On hold".
+- AC-3: `progress-page.test.ts` "a universe whose only series is completed, nothing reading: both Completed, as today".
+- AC-4: `progress-page.test.ts` "subseries counts live subseries"; `progress-rows.test.tsx` "each row names its kind in text".
+- AC-5: `progress.spec.ts` FLOOR tests (axe, contrast, targets, nothing red, screenshots at each width); `progress-rows.test.tsx` link vs text.
+
+**Risks**: a completed series inside a universe that is on hold or in the middle now sits under it, off the *Completed* tab (the roadmap's "whatever its own follow" and "most active of what it holds"). Size: 9 files, no schema; kept whole (four are tests, two the mandated redraw).
 
 ## Review log
 

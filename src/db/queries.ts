@@ -3348,13 +3348,16 @@ export type ProgressRow = {
   /** In the middle of only: `follow_next`'s book (null while a book in hand is next), or a run's resume
    * pointer; a track names none. Null on *On hold* (D-118) and *Completed*. */
   next: ProgressNext | null;
-  /** The row it nests under (D-119), only when that row is listed in the same section: a series under the
-   * universe most of its books in a universe are in, a subseries under its series. Null otherwise. */
+  /** The row it nests under (D-119, D-224): its nearest holder that is drawn, a series under the universe most
+   * of its books in a universe are in, a subseries under its series (else that series' universe). Always in the
+   * same list, since a tree takes one section. Null for a root. */
   parentKind: "universe" | "series" | null; parentId: string | null;
   /** The latest dated read in it, its Eastern day (`YYYY-MM-DD`); null with none. Each list sorts on it. */
   lastOn: string | null;
   /** *Completed* only: the month of the last finish, `YYYY-MM`; null with no dated read. */
   finishedMonth: string | null;
+  /** A series' subseries that hold a live book (*Series · 6 subseries*, task 5.41); 0 for every other kind. */
+  subseries: number;
 };
 
 export type ProgressRows = { middle: ProgressRow[]; onHold: ProgressRow[]; completed: ProgressRow[] };
@@ -3367,6 +3370,11 @@ export type ProgressRows = { middle: ProgressRow[]; onHold: ProgressRow[]; compl
  *   `tracking` follow with a read book and one neither read nor DNF, the follow control's own rule (D-118).
  *   *Completed* needs no follow (D-109): two live books or more, every one read (a series also its stated
  *   total, so one still being written isn't done), and an author only when followed, with every book read.
+ * - The row is the outermost holder of a *Reading* follow (task 5.41, D-224): a level in the middle draws what
+ *   holds it (a series its universe, a subseries its series and that universe) whatever their own follow, `off`
+ *   included. Each drawn level nests under its nearest drawn holder, whatever section its own follow would give
+ *   it, and a whole tree takes the most active section of its members' own: In the middle of, then On hold,
+ *   then Completed. Derived from the follows, never from reads (D-108), and never stored.
  * - Comics need no follow: a run part-read (`run_progress`'s `reading`, 1.9's In flight) or a track with some
  *   of its issues read is in the middle; every issue read is completed. Placeholders are on no tab.
  * Each list is the latest read first (`book_reads.finished_on` over the thing's live books, as
@@ -3411,28 +3419,41 @@ export async function progressRows(userId: string): Promise<ProgressRows> {
       WHERE b.deleted_at IS NULL AND b.series_id IS NOT NULL AND b.universe_id IS NOT NULL
       GROUP BY b.series_id, b.universe_id
       ORDER BY b.series_id, COUNT(*) DESC, b.universe_id
+    ), live_subseries AS (
+      -- A series' subseries that still hold a live book (the kind text's *Series · n subseries*, task 5.41).
+      SELECT bs.series_id, COUNT(*)::int AS n
+      FROM book_subseries bs
+      WHERE EXISTS (SELECT 1 FROM books b WHERE b.subseries_id = bs.id AND b.deleted_at IS NULL)
+      GROUP BY bs.series_id
     ), groupings AS (
+      -- up_series and up_universe are what holds the level (task 5.41, D-224): a series its universe (the
+      -- majority rule above), a subseries its series and that series' universe.
       SELECT 'series'::text AS kind, p.series_id AS id, p.name, p.books_read::int AS read, p.total_books::int AS total,
-             p.books_listed::int AS listed, p.follow_state, 'universe'::text AS parent_kind, su.universe_id AS parent_id
-      FROM series_progress p LEFT JOIN series_universe su ON su.series_id = p.series_id
+             p.books_listed::int AS listed, p.follow_state, NULL::text AS up_series, su.universe_id AS up_universe,
+             COALESCE(ls.n, 0) AS subseries
+      FROM series_progress p
+      LEFT JOIN series_universe su ON su.series_id = p.series_id
+      LEFT JOIN live_subseries ls ON ls.series_id = p.series_id
       WHERE p.user_id = ${userId}
       UNION ALL
       SELECT 'subseries', p.subseries_id, p.name, p.books_read::int, p.books_listed::int, p.books_listed::int,
-             p.follow_state, 'series', p.series_id
-      FROM subseries_progress p WHERE p.user_id = ${userId}
+             p.follow_state, p.series_id, su.universe_id, 0
+      FROM subseries_progress p LEFT JOIN series_universe su ON su.series_id = p.series_id
+      WHERE p.user_id = ${userId}
       UNION ALL
       SELECT 'universe', p.universe_id, p.name, p.books_read::int, p.books_listed::int, p.books_listed::int,
-             p.follow_state, NULL, NULL
+             p.follow_state, NULL, NULL, 0
       FROM universe_progress p WHERE p.user_id = ${userId}
       UNION ALL
       SELECT 'author', p.author_id, p.name, p.books_read::int, p.books_listed::int, p.books_listed::int,
-             p.follow_state, NULL, NULL
+             p.follow_state, NULL, NULL, 0
       FROM author_progress p WHERE p.user_id = ${userId}
       UNION ALL
       SELECT 'shelf', p.shelf_id, p.name, p.books_read::int, p.books_listed::int, p.books_listed::int,
-             p.follow_state, NULL, NULL
+             p.follow_state, NULL, NULL, 0
       FROM shelf_progress p WHERE p.user_id = ${userId}
     ), book_rows AS (
+      -- Each level's own section, from its own follow (D-108, D-109, D-118).
       SELECT g.*, t.last_on,
              CASE
                WHEN g.follow_state = 'reading' AND t.unread > 0 THEN 'middle'
@@ -3440,9 +3461,39 @@ export async function progressRows(userId: string): Promise<ProgressRows> {
                WHEN g.read = g.listed AND g.read >= g.total
                     AND CASE WHEN g.kind = 'author' THEN g.follow_state IS NOT NULL AND g.listed > 0
                              ELSE g.listed >= 2 END THEN 'completed'
-             END AS section
+             END AS own_section
       FROM groupings g
       LEFT JOIN tally t ON t.kind = g.kind AND t.id = g.id
+    ), pulled AS (
+      -- What holds a level in the middle is drawn whatever its own follow, Not following included (task 5.41).
+      SELECT 'series'::text AS kind, br.up_series AS id FROM book_rows br
+      WHERE br.own_section = 'middle' AND br.up_series IS NOT NULL
+      UNION
+      SELECT 'universe', br.up_universe FROM book_rows br
+      WHERE br.own_section = 'middle' AND br.up_universe IS NOT NULL
+    ), shown AS (
+      SELECT br.* FROM book_rows br
+      WHERE br.own_section IS NOT NULL
+         OR (br.kind IN ('series', 'universe') AND EXISTS (SELECT 1 FROM pulled pu WHERE pu.kind = br.kind AND pu.id = br.id))
+    ), placed AS (
+      -- A row's parent is its nearest drawn holder, its root the outermost; no same-section condition (D-224
+      -- amends D-119's). Authors and shelves hold nothing and are held by nothing.
+      SELECT s.*,
+             CASE WHEN hs.id IS NOT NULL THEN 'series' WHEN hu.id IS NOT NULL THEN 'universe' END AS parent_kind,
+             COALESCE(hs.id, hu.id) AS parent_id,
+             CASE WHEN hu.id IS NOT NULL THEN 'universe' WHEN hs.id IS NOT NULL THEN 'series' ELSE s.kind END AS root_kind,
+             COALESCE(hu.id, hs.id, s.id) AS root_id
+      FROM shown s
+      LEFT JOIN shown hs ON hs.kind = 'series' AND hs.id = s.up_series
+      LEFT JOIN shown hu ON hu.kind = 'universe' AND hu.id = s.up_universe
+    ), book_rows_placed AS (
+      -- The tree's section is the most active of what it holds: In the middle of, then On hold, then Completed.
+      SELECT pl.*,
+             CASE MIN(CASE pl.own_section WHEN 'middle' THEN 1 WHEN 'on_hold' THEN 2 WHEN 'completed' THEN 3 END)
+                    OVER (PARTITION BY pl.root_kind, pl.root_id)
+               WHEN 1 THEN 'middle' WHEN 2 THEN 'on_hold' WHEN 3 THEN 'completed'
+             END AS section
+      FROM placed pl
     ), book_next AS (
       -- Each Reading follow's next book, read once rather than once per row (follow_next is one per follow).
       SELECT fn.kind, fn.entity_id, fn.book_id, nb.title
@@ -3490,27 +3541,26 @@ export async function progressRows(userId: string): Promise<ProgressRows> {
       ) lr ON true
       WHERE tp.user_id = ${userId} AND tp.read_issues > 0
     ), listed AS (
+      -- A row's own follow decides only its next (follow_next has Reading follows alone), and only in the middle.
       SELECT br.section, 'books'::text AS medium, br.kind, br.id, br.name, br.read, br.total,
              CASE WHEN br.section = 'middle' AND nx.book_id IS NOT NULL THEN
                json_build_object('id', nx.book_id, 'label', nx.title, 'ordinal', NULL) END AS next,
-             br.parent_kind, br.parent_id, br.last_on
-      FROM book_rows br
+             br.parent_kind, br.parent_id, br.last_on, br.subseries
+      FROM book_rows_placed br
       LEFT JOIN book_next nx ON nx.kind = br.kind AND nx.entity_id = br.id
-      WHERE br.section IS NOT NULL
       UNION ALL
-      SELECT rr.section, 'comics', 'run', rr.id, rr.name, rr.read, rr.total, rr.next, NULL, NULL, rr.last_on
+      SELECT rr.section, 'comics', 'run', rr.id, rr.name, rr.read, rr.total, rr.next, NULL, NULL, rr.last_on, 0
       FROM run_rows rr
       UNION ALL
-      SELECT tr.section, 'comics', 'track', tr.id, tr.name, tr.read, tr.total, NULL, NULL, NULL, tr.last_on
+      SELECT tr.section, 'comics', 'track', tr.id, tr.name, tr.read, tr.total, NULL, NULL, NULL, tr.last_on, 0
       FROM track_rows tr
     )
     SELECT l.section, l.medium, l.kind, l.id, l.name, l.read, l.total, l.next,
-           p.kind AS "parentKind", p.id AS "parentId",
+           l.parent_kind AS "parentKind", l.parent_id AS "parentId",
            l.last_on::text AS "lastOn",
-           CASE WHEN l.section = 'completed' THEN to_char(l.last_on, 'YYYY-MM') END AS "finishedMonth"
+           CASE WHEN l.section = 'completed' THEN to_char(l.last_on, 'YYYY-MM') END AS "finishedMonth",
+           l.subseries
     FROM listed l
-    -- A parent counts only when it is listed in the same section (D-119); otherwise the row stands alone.
-    LEFT JOIN listed p ON p.section = l.section AND p.kind = l.parent_kind AND p.id = l.parent_id
     ORDER BY l.last_on DESC NULLS LAST, l.name, l.kind, l.id
   `;
   const out: ProgressRows = { middle: [], onHold: [], completed: [] };

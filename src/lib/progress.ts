@@ -89,6 +89,19 @@ export function rowHref(row: ProgressRow, tab: ProgressTab): string | null {
   }
 }
 
+const KIND_NAME = {
+  series: "Series", subseries: "Subseries", universe: "Universe", author: "Author", shelf: "Shelf", run: "Run", track: "Track",
+} as const;
+
+/**
+ * What a row is, in words (task 5.41, D-224; design § 10, never on hover alone): *Universe*, *Series*, or a
+ * series holding subseries as *Series · 6 subseries*.
+ */
+export function kindLabel(row: Pick<ProgressRow, "kind" | "subseries">): string {
+  const name = KIND_NAME[row.kind];
+  return row.kind === "series" && row.subseries > 0 ? `${name} · ${row.subseries} subseries` : name;
+}
+
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** `2026-03` as *finished Mar 2026*; null with no dated read. The month is already the Eastern one (TASK-104). */
