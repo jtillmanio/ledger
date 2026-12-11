@@ -4,10 +4,12 @@
 // recounting nothing: every `read / total` is its progress view's (hard rule 2). Books are in the middle only
 // through a *Reading* follow (D-108); *On hold* is `tracking` on something part-read (D-118); *Completed* needs
 // no follow, but two live books or more (D-109), and an author only when followed. A series nests under the
-// universe its books are in, a subseries under its series, when that parent is listed beside it (D-119).
-// TASK-105 draws the page.
+// universe its books are in, a subseries under its series (D-119). Since task 5.41 (TASK-249, D-224) the row is
+// the outermost holder of a Reading follow, pulled in whatever its own follow, everything it holds nested beneath
+// it whatever theirs, and the tree's section the most active of its members'. TASK-105 draws the page.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";
+import { nestRows, type ProgressNode } from "../src/lib/progress";
 import { markRead, testSql, truncateAll } from "./db";
 
 const USER = "test-user";
@@ -287,16 +289,17 @@ describe("rows nest under a listed parent (D-119; AC-3)", () => {
     expect(find(p.middle, "series", "mist")).toMatchObject({ parentKind: "universe", parentId: "cos" });
   });
 
-  it("a series whose universe is not listed, or listed in another section, has no parent", async () => {
+  it("a series followed reading pulls in its universe, unfollowed or tracking, which holds it in the middle (D-224)", async () => {
     await series("mist", 3, 1, { universe: "cos", follow: "reading" });
-    let row = find((await q.progressRows(USER)).middle, "series", "mist");
-    expect(row).toMatchObject({ parentKind: null, parentId: null });
+    let p = await q.progressRows(USER);
+    expect(find(p.middle, "universe", "cos")).toMatchObject({ read: 1, total: 3, parentKind: null, next: null });
+    expect(find(p.middle, "series", "mist")).toMatchObject({ parentKind: "universe", parentId: "cos" });
 
     await follow("universe", "cos", "tracking");
-    const p = await q.progressRows(USER);
-    expect(keys(p.onHold)).toContain("universe:cos");
-    row = find(p.middle, "series", "mist");
-    expect(row).toMatchObject({ parentKind: null, parentId: null });
+    p = await q.progressRows(USER);
+    expect(keys(p.onHold)).not.toContain("universe:cos");
+    expect(find(p.middle, "universe", "cos")).toMatchObject({ parentKind: null, next: null });
+    expect(find(p.middle, "series", "mist")).toMatchObject({ parentKind: "universe", parentId: "cos" });
   });
 
   it("a series with books in two universes nests under the one holding most of them", async () => {
@@ -322,6 +325,131 @@ describe("rows nest under a listed parent (D-119; AC-3)", () => {
     expect(find(p.middle, "subseries", "watch")).toMatchObject({ read: 1, total: 4, parentKind: "series", parentId: "disc" });
     expect(find(p.completed, "subseries", "fin-sub")).toMatchObject({ parentKind: "series", parentId: "fin" });
     expect(find(p.completed, "series", "fin")).toMatchObject({ parentKind: "universe", parentId: "cos" });
+  });
+});
+
+describe("the outermost holder of a Reading follow is the row (task 5.41, D-224; TASK-249)", () => {
+  beforeEach(async () => {
+    await sql`INSERT INTO book_universes (id, name) VALUES ('u', 'Universe u'), ('v', 'Universe v'), ('u2', 'Universe u2')`;
+  });
+
+  /** Mark book `id` To read, as the Check's fixtures have their unread books. */
+  const toRead = (id: string) => sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${USER}, ${id}, 'to_read')`;
+  /** The tree a list draws, as `kind:id` with its children: what the page nests. */
+  const tree = (rows: import("../src/db/queries").ProgressRow[]) => {
+    const walk = (n: ProgressNode): unknown => ({ [key(n.row)]: n.children.map(walk) });
+    return nestRows(rows).map(walk);
+  };
+
+  /** The Check's fixture: U tracking holds S reading; D tracking holds W reading; each one read, one To read. */
+  async function checkFixture() {
+    await series("s", 2, 1, { universe: "u", follow: "reading" });
+    await toRead("s-2");
+    await follow("universe", "u", "tracking");
+    await series("d", 2, 1, { subseries: "w", follow: "tracking" });
+    await toRead("d-2");
+    await follow("subseries", "w", "reading");
+  }
+
+  it("the Check: U is in the middle with S beneath it, D with W beneath it, and neither S nor W stands alone (AC-1)", async () => {
+    await checkFixture();
+    const p = await q.progressRows(USER);
+    expect(find(p.middle, "universe", "u")).toMatchObject({ read: 1, total: 2, parentKind: null, parentId: null });
+    expect(find(p.middle, "series", "s")).toMatchObject({ read: 1, total: 2, parentKind: "universe", parentId: "u" });
+    expect(find(p.middle, "series", "d")).toMatchObject({ read: 1, total: 2, parentKind: null, parentId: null });
+    expect(find(p.middle, "subseries", "w")).toMatchObject({ read: 1, total: 2, parentKind: "series", parentId: "d" });
+    expect(keys(p.onHold)).toEqual([]);
+    expect(tree(p.middle)).toEqual(expect.arrayContaining([{ "universe:u": [{ "series:s": [] }] }, { "series:d": [{ "subseries:w": [] }] }]));
+    expect(tree(p.middle)).toHaveLength(2);
+  });
+
+  it("a parent's own follow decides only its next: the tracking holders name none, the reading rows theirs (AC-1)", async () => {
+    await checkFixture();
+    const p = await q.progressRows(USER);
+    expect(find(p.middle, "universe", "u")!.next).toBeNull();
+    expect(find(p.middle, "series", "d")!.next).toBeNull();
+    expect(find(p.middle, "series", "s")!.next).toMatchObject({ id: "s-2" });
+    expect(find(p.middle, "subseries", "w")!.next).toMatchObject({ id: "d-2" });
+  });
+
+  it("a series tracking beside a reading one nests under the universe too, not On hold; U is in the middle (AC-2)", async () => {
+    await checkFixture();
+    await series("t", 2, 1, { universe: "u", follow: "tracking" });
+    await toRead("t-2");
+    const p = await q.progressRows(USER);
+    expect(find(p.middle, "series", "t")).toMatchObject({ read: 1, total: 2, parentKind: "universe", parentId: "u", next: null });
+    expect(keys(p.onHold)).not.toContain("series:t");
+    expect(find(p.middle, "universe", "u")).toMatchObject({ read: 2, total: 4, parentKind: null });
+  });
+
+  it("a universe whose only series is completed, nothing in it reading, is Completed with the series beneath it, as before (AC-3)", async () => {
+    await series("r", 2, 2, { universe: "v" });
+    const p = await q.progressRows(USER);
+    expect(find(p.completed, "universe", "v")).toMatchObject({ read: 2, total: 2, parentKind: null });
+    expect(find(p.completed, "series", "r")).toMatchObject({ read: 2, total: 2, parentKind: "universe", parentId: "v" });
+    expect([...p.middle, ...p.onHold].map(key)).not.toContain("universe:v");
+    expect([...p.middle, ...p.onHold].map(key)).not.toContain("series:r");
+  });
+
+  it("a universe set Not following still holds a series followed reading (the plan gate's answer)", async () => {
+    await series("s2", 3, 1, { universe: "u2", follow: "reading" });
+    await follow("universe", "u2", "off");
+    const p = await q.progressRows(USER);
+    expect(find(p.middle, "universe", "u2")).toMatchObject({ parentKind: null, next: null });
+    expect(find(p.middle, "series", "s2")).toMatchObject({ parentKind: "universe", parentId: "u2" });
+  });
+
+  it("a subseries followed reading pulls in its series and that series' universe, none followed: three levels deep", async () => {
+    await series("d2", 3, 1, { subseries: "w2", universe: "u2" });
+    await follow("subseries", "w2", "reading");
+    const p = await q.progressRows(USER);
+    expect(tree(p.middle)).toEqual([{ "universe:u2": [{ "series:d2": [{ "subseries:w2": [] }] }] }]);
+    expect(find(p.middle, "series", "d2")).toMatchObject({ read: 1, total: 3, next: null });
+  });
+
+  it("a completed series inside a universe on hold sits beneath it in On hold, its finish month dropped", async () => {
+    await series("hold", 3, 1, { universe: "u", follow: "tracking" });
+    await follow("universe", "u", "tracking");
+    await series("fin", 2, 2, { universe: "u" });
+    const p = await q.progressRows(USER);
+    expect(find(p.onHold, "universe", "u")).toMatchObject({ parentKind: null });
+    expect(find(p.onHold, "series", "fin")).toMatchObject({ parentKind: "universe", parentId: "u", finishedMonth: null });
+    expect(find(p.onHold, "series", "hold")).toMatchObject({ parentKind: "universe", parentId: "u" });
+    expect(keys(p.completed)).not.toContain("series:fin");
+  });
+
+  it("a subseries whose series isn't drawn nests under the series' universe, the nearest drawn holder", async () => {
+    // The universe is pulled in by a series followed reading; disc, unfollowed and part-read, is not drawn; its
+    // subseries, followed tracking and part-read, is on hold by its own follow and joins the universe's tree.
+    await series("s", 3, 1, { universe: "u", follow: "reading" });
+    await series("disc", 4, 1, { subseries: "watch", universe: "u" });
+    await follow("subseries", "watch", "tracking");
+    const p = await q.progressRows(USER);
+    expect([...p.middle, ...p.onHold, ...p.completed].map(key)).not.toContain("series:disc");
+    expect(find(p.middle, "subseries", "watch")).toMatchObject({ parentKind: "universe", parentId: "u", next: null });
+    expect(keys(p.onHold)).not.toContain("subseries:watch");
+    expect(tree(p.middle)).toEqual([{ "universe:u": expect.arrayContaining([{ "series:s": [] }, { "subseries:watch": [] }]) }]);
+  });
+
+  it("only Reading pulls a holder in: a series on hold in an unfollowed universe stands alone, the universe unlisted", async () => {
+    await series("hold", 3, 1, { universe: "u", follow: "tracking" });
+    const p = await q.progressRows(USER);
+    expect(find(p.onHold, "series", "hold")).toMatchObject({ parentKind: null, parentId: null });
+    expect([...p.middle, ...p.onHold, ...p.completed].map(key)).not.toContain("universe:u");
+  });
+
+  it("a series counts its live subseries; any other row counts none (AC-4)", async () => {
+    await series("many", 4, 1, { subseries: "a", follow: "reading" });
+    await sql`INSERT INTO book_subseries (id, name, series_id) VALUES ('b', 'Sub b', 'many'), ('c', 'Sub c', 'many'), ('e', 'Sub e', 'many')`;
+    await sql`UPDATE books SET subseries_id = 'b' WHERE id = 'many-3'`;
+    await sql`UPDATE books SET subseries_id = 'c' WHERE id = 'many-4'`;
+    await sql`UPDATE books SET deleted_at = now() WHERE id = 'many-4'`;
+    await series("plain", 3, 1, { universe: "u", follow: "reading" });
+    const p = await q.progressRows(USER);
+    // a and b have live books; c's only book is removed and e has none.
+    expect(find(p.middle, "series", "many")!.subseries).toBe(2);
+    expect(find(p.middle, "series", "plain")!.subseries).toBe(0);
+    expect(find(p.middle, "universe", "u")!.subseries).toBe(0);
   });
 });
 

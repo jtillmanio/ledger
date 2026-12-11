@@ -8,7 +8,7 @@ import type { ProgressRow } from "../src/db/queries";
 
 const row = (over: Partial<ProgressRow> & Pick<ProgressRow, "kind" | "id">): ProgressRow => ({
   medium: "books", name: over.id, read: 1, total: 4, next: null, parentKind: null, parentId: null,
-  lastOn: null, finishedMonth: null, ...over,
+  lastOn: null, finishedMonth: null, subseries: 0, ...over,
 });
 
 const html = (rows: ProgressRow[], tab: "middle" | "completed" = "middle") =>
@@ -44,6 +44,37 @@ describe("a row's meter (D-26, D-29)", () => {
     const out = html([row({ kind: "track", id: "t", medium: "comics" }), row({ kind: "series", id: "s" })]);
     expect(item(out, "series")).toContain("emeter");
     expect(item(out, "track")).not.toContain("emeter");
+  });
+});
+
+describe("each row names its kind in text (task 5.41, D-224; TASK-249 AC-4)", () => {
+  const kindText = (markup: string, kind: string) => /<span class="bdg dn prog-kind">([^<]*)<\/span>/.exec(item(markup, kind))![1];
+
+  it("a universe reads Universe, a series with subseries Series · n subseries, one with none Series", () => {
+    const out = html([
+      row({ kind: "universe", id: "cos" }),
+      row({ kind: "series", id: "disc", subseries: 6, parentKind: "universe", parentId: "cos" }),
+    ]);
+    expect(kindText(out, "universe")).toBe("Universe");
+    expect(kindText(out, "series")).toBe("Series · 6 subseries");
+    expect(kindText(html([row({ kind: "series", id: "plain" })]), "series")).toBe("Series");
+  });
+
+  it("every other kind names itself, capitalised, in the badge's text", () => {
+    const out = html([
+      row({ kind: "subseries", id: "sub" }), row({ kind: "author", id: "a" }), row({ kind: "shelf", id: "sh" }),
+      row({ kind: "run", id: "r", medium: "comics" }), row({ kind: "track", id: "t", medium: "comics" }),
+    ]);
+    expect(["subseries", "author", "shelf", "run", "track"].map((k) => kindText(out, k)))
+      .toEqual(["Subseries", "Author", "Shelf", "Run", "Track"]);
+  });
+
+  it("a nested row sits inside its parent's list item, in a list named for the parent", () => {
+    const out = html([
+      row({ kind: "universe", id: "cos", name: "Cosmere" }),
+      row({ kind: "series", id: "storm", name: "Stormlight", parentKind: "universe", parentId: "cos" }),
+    ]);
+    expect(out).toMatch(/<li class="prog-li" data-kind="universe"[^>]*>.*<ul class="prog-kids" aria-label="In Cosmere"><li class="prog-li" data-kind="series"/);
   });
 });
 

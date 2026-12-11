@@ -2,8 +2,8 @@
 // Task 5.12, 2 of 2 (TASK-105; F-69, D-108, D-109, D-118, D-119): the /progress page in a real browser, on the TEST
 // database. One page beside Inbox with two tabs, *In the middle of · Completed*, and a chip per medium
 // (*All · Books · Comics*). A series followed Reading with 2 of 5 read, a shelf followed Reading with 1 of 3 and a run
-// with 3 of 10 read are in the middle, each with its kind, `read / total` and next thing; the series nests under its
-// universe, which is listed beside it; *On hold* is a collapsed button that opens onto the series followed Tracking;
+// with 3 of 10 read are in the middle, each with its kind in words, `read / total` and next thing; the series nests
+// inside the universe that holds it, whose own follow is Tracking (task 5.41, D-224); *On hold* is a collapsed button that opens onto the series followed Tracking;
 // *Completed* holds the 5-of-5 series and the 10-of-10 run with the month they finished. The *Books* chip hides the
 // run, *Comics* the books rows; the tab and the chip are in the URL and survive a reload; nothing is written. The UX
 // floor: axe, contrast, 24px targets, no sideways scroll, nothing red, each tab's empty state, the error state, the
@@ -35,6 +35,8 @@ const ONCE = { tag: "@at-w390-light" };
 // What the page does (rows, chips, On hold, Completed) is checked once; how it fits and looks (D-161) runs at every layout:
 // the nesting's indent, the floor, the skeleton's size and the nav's current item are `@floor`, the states `@feel`.
 const AUTHOR = { id: "e2e-pg-author", name: "E2E Pg Author" };
+// Followed Tracking with 2 of 5 read, on hold by its own follow: it holds PART, followed Reading, so it is the row
+// in the middle with PART beneath it (task 5.41, D-224).
 const UNI = { id: "e2e-pg-uni", name: "E2E Pg Universe" };
 
 type SeriesFx = { id: string; name: string; total: number; read: number; on: string; follow: "reading" | "tracking" | null; universe?: string };
@@ -46,6 +48,7 @@ const HOLD: SeriesFx = { id: "e2e-pg-hold", name: "E2E Pg Hold", total: 5, read:
 // 5 of 5 read, never followed: completed, finished in March.
 const DONE: SeriesFx = { id: "e2e-pg-done", name: "E2E Pg Done", total: 5, read: 5, on: "2026-03-10", follow: null };
 const SERIES = [PART, HOLD, DONE];
+const PART_SUB = "e2e-pg-part-sub";
 // A shelf of 3 books, 1 read, followed reading.
 const SHELF = { id: "e2e-pg-shelf", name: "E2E Pg Shelf", total: 3, read: 1 };
 // Runs: 3 of 10 read (in the middle) and 10 of 10 (completed, finished in February).
@@ -73,6 +76,7 @@ const clean = () => withSql(async (sql) => {
   await sql`DELETE FROM books WHERE id LIKE 'e2e-pg-%'`;
   // Follows go with their series, universe and shelf (ON DELETE CASCADE).
   await sql`DELETE FROM shelves WHERE id = ${SHELF.id}`;
+  await sql`DELETE FROM book_subseries WHERE id = ${PART_SUB}`;
   await sql`DELETE FROM book_series WHERE id = ANY(${SERIES.map((s) => s.id)}::text[])`;
   await sql`DELETE FROM book_universes WHERE id = ${UNI.id}`;
   await sql`DELETE FROM authors WHERE id = ${AUTHOR.id}`;
@@ -88,7 +92,7 @@ test.beforeAll(async () => {
   await withSql(async (sql) => {
     await sql`INSERT INTO authors (id, name) VALUES (${AUTHOR.id}, ${AUTHOR.name})`;
     await sql`INSERT INTO book_universes (id, name) VALUES (${UNI.id}, ${UNI.name})`;
-    await sql`INSERT INTO universe_follows (user_id, universe_id, state) VALUES (${E2E_USER}, ${UNI.id}, 'reading')`;
+    await sql`INSERT INTO universe_follows (user_id, universe_id, state) VALUES (${E2E_USER}, ${UNI.id}, 'tracking')`;
     for (const s of SERIES) {
       await sql`INSERT INTO book_series (id, name, author_id, total_books) VALUES (${s.id}, ${s.name}, ${AUTHOR.id}, ${s.total})`;
       for (let n = 1; n <= s.total; n++) {
@@ -99,6 +103,10 @@ test.beforeAll(async () => {
       }
       if (s.follow) await sql`INSERT INTO series_follows (user_id, series_id, state) VALUES (${E2E_USER}, ${s.id}, ${s.follow})`;
     }
+    // PART's books are one subseries, unfollowed and part-read, so not a row: PART reads *Series · 1 subseries*,
+    // the longest kind text, which the floor's no-sideways-scroll then checks at every width (task 5.41).
+    await sql`INSERT INTO book_subseries (id, name, series_id) VALUES (${PART_SUB}, 'E2E Pg Part Sub', ${PART.id})`;
+    await sql`UPDATE books SET subseries_id = ${PART_SUB}, subseries_position = series_position WHERE series_id = ${PART.id}`;
     await sql`INSERT INTO shelves (id, name, user_id, kind) VALUES (${SHELF.id}, ${SHELF.name}, ${E2E_USER}, 'books')`;
     for (let n = 1; n <= SHELF.total; n++) {
       const id = `${SHELF.id}-${n}`;
@@ -162,7 +170,7 @@ test("opens on In the middle of with the series, the shelf and the run: kind, re
   await expect(tablist(page).getByRole("tab", { name: /^In the middle of/ })).toHaveAttribute("aria-selected", "true");
 
   const part = item(page, PART.name);
-  await expect(part.locator(".prog-kind")).toHaveText("series");
+  await expect(part.locator(".prog-kind")).toHaveText("Series · 1 subseries");
   await expect(part.locator(".rm")).toHaveText("2 / 5");
   await expect(part.locator(".prog-next")).toHaveText(`Next: ${title("part", 3)}`);
   // The meter fills with --ready, to the share read.
@@ -172,12 +180,12 @@ test("opens on In the middle of with the series, the shelf and the run: kind, re
   expect(Math.abs(bar.width / track.width - 0.4)).toBeLessThan(0.02);
 
   const shelf = item(page, SHELF.name);
-  await expect(shelf.locator(".prog-kind")).toHaveText("shelf");
+  await expect(shelf.locator(".prog-kind")).toHaveText("Shelf");
   await expect(shelf.locator(".rm")).toHaveText("1 / 3");
   await expect(shelf.locator(".prog-next")).toContainText("Next: E2E Pg shelf Book");
 
   const run = item(page, RUN.name);
-  await expect(run.locator(".prog-kind")).toHaveText("run");
+  await expect(run.locator(".prog-kind")).toHaveText("Run");
   await expect(run.locator(".rm")).toHaveText("3 / 10");
   await expect(run.locator(".prog-next")).toHaveText(`Next: ${RUN.name} (2020) #4`);
 
@@ -187,17 +195,26 @@ test("opens on In the middle of with the series, the shelf and the run: kind, re
   await expect(item(page, RUN_DONE.name)).toHaveCount(0);
 });
 
-test("a series nests beneath the universe listed beside it, indented (AC-1, D-119)", FLOOR, async ({ page }) => {
+test("a series followed Reading nests inside the universe holding it at Tracking, each kind in words, indented (AC-1, D-224)", FLOOR, async ({ page }) => {
   await open(page);
   const uni = item(page, UNI.name);
-  await expect(uni.locator(".prog-kind")).toHaveText("universe");
+  await expect(uni.locator(".prog-kind")).toHaveText("Universe");
   await expect(uni.locator(".rm")).toHaveText("2 / 5");
+  // Its own follow (Tracking) names no next and alone would put it On hold; what it holds puts it in the middle.
+  await expect(uni.locator(".prog-next")).toHaveCount(0);
+  await expect(page.locator(".prog-rows[aria-label='In the middle of'] > .prog-li > .prog-item .prog-name", { hasText: UNI.name }))
+    .toHaveCount(1);
+  await expect(page.locator("#hold-rows .prog-name", { hasText: UNI.name })).toHaveCount(0);
+  await expect(item(page, PART.name).locator(".prog-kind")).toHaveText("Series · 1 subseries");
   const inside = page.locator(".prog-li").filter({ has: uni }).locator("> .prog-kids").locator(".prog-item");
   await expect(inside.filter({ has: page.locator(".prog-name", { hasText: PART.name }) })).toHaveCount(1);
   // It is a list of its own, named for its parent, and drawn indented from the universe's own row.
   await expect(page.locator(".prog-li").filter({ has: uni }).locator("> .prog-kids")).toHaveAccessibleName(`In ${UNI.name}`);
   const [outer, nested] = [(await uni.boundingBox())!, (await item(page, PART.name).boundingBox())!];
   expect(nested.x - outer.x).toBeGreaterThanOrEqual(20);
+  // The long kind never squeezes the name: the name stays on one line, the kind wrapping beneath it if it must.
+  const name = (await item(page, PART.name).locator(".prog-name").boundingBox())!;
+  expect(name.height).toBeLessThanOrEqual(26);
   // The series is not also a row of its own at the top level.
   await expect(page.locator(".prog-rows > .prog-li > .prog-item .prog-name", { hasText: PART.name })).toHaveCount(0);
 });
@@ -245,7 +262,7 @@ test("On hold is a collapsed button with its count; it opens onto the series fol
   const held = item(page, HOLD.name);
   await expect(held).toBeVisible();
   await expect(held.locator(".rm")).toHaveText("2 / 5");
-  await expect(held.locator(".prog-kind")).toHaveText("series");
+  await expect(held.locator(".prog-kind")).toHaveText("Series");
   // The count is the rows it draws, and the series is not above it.
   const shown = await page.locator("#hold-rows .prog-item").count();
   await expect(hold.locator(".n")).toHaveText(String(shown));
@@ -423,11 +440,12 @@ test("the error state: a neutral line and a real Try again; the floor; screensho
 
 test("the loading skeleton's row is the loaded row's size, within 2px (AC-6)", FLOOR, async ({ page }, info) => {
   await open(page);
-  const loaded = (await item(page, PART.name).boundingBox())!;
+  const loaded = (await item(page, RUN.name).boundingBox())!;
   const shelf = (await item(page, SHELF.name).boundingBox())!;
   await swapMain(page, renderToStaticMarkup(createElement(ProgressLoading)));
   const sk = (await page.locator(".prog-item").first().boundingBox())!;
-  // A series and a shelf each have a name line, the meter and one Next line: the skeleton's size.
+  // A run and a shelf each have a name line, the meter and one Next line: the skeleton's size. (PART's longer
+  // kind, *Series · 1 subseries*, wraps beneath its name in the nested column at the narrowest widths.)
   expect(Math.abs(loaded.height - shelf.height), "loaded rows differ").toBeLessThanOrEqual(2);
   expect(Math.abs(sk.height - loaded.height), `skeleton ${sk.height}px, loaded ${loaded.height}px`).toBeLessThanOrEqual(2);
   await screenshot(page, info, "progress-loading");

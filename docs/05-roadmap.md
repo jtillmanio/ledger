@@ -6577,7 +6577,7 @@ it is converted.
     typing a series' name on `/books/list` lists its books, tapping *Read*
     keeps only its read ones, axe passes.
 
-- ☐ 5.41 **Follow the narrowest thing you're reading; what holds it rolls up**
+- ☑ 5.41 **Follow the narrowest thing you're reading; what holds it rolls up**
   · M. Owner intake, 2026-12-10 (D-224, **amends D-117**'s three follows at
   a finish and **D-119**'s same-section nesting). On `/progress` the owner
   saw Discworld's subseries without Discworld, no Cosmere, and Stormlight
