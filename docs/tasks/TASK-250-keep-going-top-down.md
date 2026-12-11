@@ -1,7 +1,7 @@
 ---
 id: TASK-250
 title: 5.42 Or keep going, top down
-status: In progress
+status: Review
 depends_on: [TASK-248]
 size: M
 model: sonnet
@@ -27,16 +27,16 @@ Between books, *Or keep going* lists each next book once and names where it sits
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim): (proposed; the owner agrees it by merging or edits it first)
+- [x] AC-1 (roadmap **Check:**, verbatim): (proposed; the owner agrees it by merging or edits it first)
 `npm test`: with universe C and series S in it both followed `reading`
 and both next on book X, the keep-going list holds X once with the path
 C › S; a series in no universe is listed with its own name. In the
 browser (0.11) at 390 and 1280px: with nothing in hand, the row reads
 *Next in Cosmere › The Stormlight Archive*, each name opens its page,
 axe passes.
-- [ ] AC-2: Given series S with subseries W, both followed `reading` and next on book Y, the list holds Y once, its path S › W, W as text (no link), and its count W's `read / total`.
-- [ ] AC-3: Given four distinct next books from four follows and the limit 3, the list holds three distinct books, in `keepGoing`'s existing order.
-- [ ] AC-4: *Or keep going* meets the UX floor (`docs/04-design.md` § 10): each path name a real link with an accessible name, **Start** still named *Start <title>*, the reason line wraps rather than truncating at 360px, screenshots at 360, 390 and 1280px.
+- [x] AC-2: Given series S with subseries W, both followed `reading` and next on book Y, the list holds Y once, its path S › W, W as text (no link), and its count W's `read / total`.
+- [x] AC-3: Given four distinct next books from four follows and the limit 3, the list holds three distinct books, in `keepGoing`'s existing order.
+- [x] AC-4: *Or keep going* meets the UX floor (`docs/04-design.md` § 10): each path name a real link with an accessible name, **Start** still named *Start <title>*, the reason line wraps rather than truncating at 360px, screenshots at 360, 390 and 1280px.
 
 ## Out of scope
 
@@ -59,7 +59,9 @@ axe passes.
 
 ## Follow-ups
 
-_Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+- How the path reads (the reason plus every wider level the book is in, followed or not; nothing narrower) → not tracked: it applies D-224 (2) and D-119 rather than deciding anew; recorded in this task's Plan, `keepGoing`'s comment and the `bdash` notes entry in `design/mockups.html`.
+- The new test doesn't tell `book_subseries.series_id` from the book's own `series_id` (schema-reviewer R2, spec-reviewer R2) → not tracked: extract keeps a book's subseries under its series, so the two agree on every loaded row; the join is correct by inspection.
+- At 412px a path link's 0.25rem hit-box bleed overflows `.keep-why` by 2px; at 360px a `›` can end a line (ui-verifier) → not tracked: cosmetic, nothing is clipped and the page doesn't scroll sideways.
 
 ## Plan
 
@@ -104,7 +106,11 @@ FEEL test and adds one ONCE test. A pinned list in `etl/test_views.sql` is untou
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+- Verify R1 PASS (touched specs w390/w360/w1280 PASS) | CI R1 PASS (a56345ee)
+- Spec R1 APPROVE (note: click-through at 390 only) | Schema R1 APPROVE (2 MINOR: subseries' series from its own row; untested reason kinds) → fixed | Verify R2 PASS
+- Spec R2 APPROVE | Schema R2 APPROVE | CI R2 not run: the PR was CONFLICTING (main took #465)
+- Drift R1 update first (conflict in design/mockups-index.md, both sides' `bdash`/`status` rows) → rebased, main's rows kept plus 5.42's clause | Verify R3 PASS | CI R3 PASS (76e497a4, e2e full 10/10)
+- Audit R1 PASS (every automated AC proven against main's code) | UI R1 PASS (dev data: *Next in Cosmere › The Stormlight Archive · 7 of 8 read*; 360–1280; axe 0; no console errors)
 
 ## Blocked
 
@@ -112,7 +118,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 3
+- Review rounds: 2
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0 (round 1's notes were fixed inside the planned files)

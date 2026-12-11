@@ -6622,7 +6622,7 @@ it is converted.
     row names its kind in text, a nested row sits inside its parent's row,
     axe passes.
 
-- ☐ 5.42 **Or keep going, top down** · S. Owner intake, 2026-12-10 (D-224).
+- ☑ 5.42 **Or keep going, top down** · S. Owner intake, 2026-12-10 (D-224).
   *Or keep going* (2.2d, `BetweenBooks`) lists one row per *Reading* follow,
   *Next in The Stormlight Archive · 5 of 8 read*, so the universe a series
   sits in isn't named, and two levels that point at one book list it twice.
