@@ -25,7 +25,6 @@ test("axe refuses an empty rule list and a rule id axe does not know", FLOOR, as
   await expect(expectNoAxeViolations(page, ["buton-name"])).rejects.toThrow(/unknown rule `buton-name`/);
 });
 
-// The fixture is built to overflow at 360px.
 test("axe checks in the page itself: no blank page opens for a run, in either theme (0.19)", FLOOR, async ({ page }) => {
   // @axe-core/playwright's default finishes every run in a new blank page, about 310 ms each, twice for a
   // check that names color-contrast (TASK-257); legacy mode runs axe.run() in the page instead.
@@ -37,6 +36,7 @@ test("axe checks in the page itself: no blank page opens for a run, in either th
   expect(opened, "pages opened by axe").toBe(0);
 });
 
+// The fixture is built to overflow at 360px.
 test("no-scroll fails on a page that overflows at 360px", { tag: ["@at-w360-light", "@at-w360-dark"] }, async ({ page }) => {
   await page.setContent(fixture("overflow-360.html"));
   await expect(expectNoHorizontalScroll(page)).rejects.toThrow(/horizontal scroll[\s\S]*viewport 360px/);
