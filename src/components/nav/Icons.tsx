@@ -34,6 +34,9 @@ const PATHS: Record<IconName, React.ReactNode> = {
     <path d="M3 10h5" /><path d="M8 2v4" /><circle cx="16" cy="16" r="6" />
   </>),
   library: (<><path d="m16 6 4 14" /><path d="M12 6v14" /><path d="M8 8v12" /><path d="M4 4v16" /></>),
+  list: (<>
+    <path d="M3 5h.01" /><path d="M3 12h.01" /><path d="M3 19h.01" /><path d="M8 5h13" /><path d="M8 12h13" /><path d="M8 19h13" />
+  </>),
   "list-ordered": (<>
     <path d="M11 5h10" /><path d="M11 12h10" /><path d="M11 19h10" /><path d="M4 4h1v5" /><path d="M4 9h2" />
     <path d="M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02" />

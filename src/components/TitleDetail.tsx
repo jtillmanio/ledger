@@ -1,5 +1,6 @@
 import { bookInitials } from "@/components/Cover";
 import { SheetHeading } from "@/components/RouteSheet";
+import SeasonAnchor from "@/components/SeasonAnchor";
 import TitleStatus from "@/components/TitleStatus";
 import type { DetailSeason, HistoryWatch, TitleDetail as Title } from "@/db/watch-queries";
 import { dayWhen, runtimeWords, seasonProgress, seasonsWords } from "@/lib/format";
@@ -136,7 +137,8 @@ export default function TitleDetail({ title: t, as }: { title: Title; as: "sheet
               : (
                 <ol className="title-seasons" aria-label={`Seasons of ${t.name}`}>
                   {t.seasons.map((s) => (
-                    <li key={s.id} className="frow title-season" data-status={s.status}>
+                    // `#season-3` is where the dashboard's *Start S3* lands (task 8.7, TASK-196) until the season sheet is built.
+                    <li key={s.id} id={`season-${s.number}`} className="frow title-season" data-status={s.status}>
                       <span className="k">Season {s.number}</span>
                       <span className="v plain">{seasonLine(s)}</span>
                       {s.rating !== null && <span className="bdg dn mono">{ratingWords(s.rating)}</span>}
@@ -144,6 +146,7 @@ export default function TitleDetail({ title: t, as }: { title: Title; as: "sheet
                   ))}
                 </ol>
               )}
+            {t.seasons.length > 0 && <SeasonAnchor />}
           </div>
         </>
       )}

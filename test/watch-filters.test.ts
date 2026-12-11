@@ -9,6 +9,7 @@ import {
   WATCH_LIST_PATH, bandRange, countedLabel, isFiltered, lengthBands, parseWatchFilter, toggleGenre, watchFilterHref,
   withKind, withPerson, withValue, type WatchFilter,
 } from "../src/lib/watch-filters";
+import { NAV_ITEMS } from "../src/components/nav/items";
 import { testSql, truncateAll } from "./db";
 import { film, show } from "./watch-fixtures";
 
@@ -38,6 +39,16 @@ afterAll(async () => {
 
 const params = (qs: string) => new URLSearchParams(qs);
 
+describe("the list's address (task 8.7, TASK-196, AC-4)", () => {
+  it("is /watch/list: the constant, the nav's List item, and no other watch item sends the list to /watch", () => {
+    expect(WATCH_LIST_PATH).toBe("/watch/list");
+    const watch = NAV_ITEMS.filter((i) => i.medium === "watch");
+    expect(watch.find((i) => i.id === "watch-list")).toMatchObject({ href: WATCH_LIST_PATH, enabled: true });
+    // Only the media link and the dashboard are /watch itself; the dashboard is the watch dashboard now.
+    expect(watch.filter((i) => i.href === "/watch").map((i) => i.id).sort()).toEqual(["watch", "watch-dash"]);
+  });
+});
+
 describe("the URL: one parser, one builder (D-110)", () => {
   it("every key reads and writes back as the same link, in one fixed order", () => {
     const filter = parseWatchFilter(params("length=2-4&role=creator&person=person-525&studio=A24&network=HBO&genre=Drama&genre=Thriller&kind=tv"));
@@ -45,7 +56,7 @@ describe("the URL: one parser, one builder (D-110)", () => {
       kind: "tv", genres: ["Drama", "Thriller"], network: "HBO", studio: "A24", person: "person-525", role: "creator", length: "2-4",
     });
     const href = watchFilterHref(filter);
-    expect(href).toBe("/watch?kind=tv&genre=Drama&genre=Thriller&network=HBO&studio=A24&person=person-525&role=creator&length=2-4");
+    expect(href).toBe("/watch/list?kind=tv&genre=Drama&genre=Thriller&network=HBO&studio=A24&person=person-525&role=creator&length=2-4");
     expect(parseWatchFilter(params(href.split("?")[1]))).toEqual(filter);
   });
 
@@ -71,8 +82,8 @@ describe("the URL: one parser, one builder (D-110)", () => {
     expect(parseWatchFilter(params("kind=movie&length=5-plus"))).toEqual({ kind: "movie" });
     expect(parseWatchFilter(params("kind=movie&length=under-2h"))).toEqual({ kind: "movie", length: "under-2h" });
     // The builder leaves out what the parser would drop.
-    expect(watchFilterHref({ length: "2-4", role: "cast" })).toBe("/watch");
-    expect(watchFilterHref({ kind: "movie", length: "2-4" })).toBe("/watch?kind=movie");
+    expect(watchFilterHref({ length: "2-4", role: "cast" })).toBe("/watch/list");
+    expect(watchFilterHref({ kind: "movie", length: "2-4" })).toBe("/watch/list?kind=movie");
     // Not a property of the bands table itself.
     expect(bandRange("movie", "toString" as never)).toBeNull();
   });

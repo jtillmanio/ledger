@@ -22,6 +22,7 @@ const routes: [string, string][] = [
   ["/parked", "../src/app/parked/loading"],
   ["/settings", "../src/app/settings/loading"],
   ["/watch", "../src/app/watch/loading"],
+  ["/watch/list", "../src/app/watch/list/loading"],
   // A film's or show's page (task 8.4, TASK-191): the title's geometry, as the book page's.
   ["/watch/title/[id]", "../src/app/watch/title/[id]/loading"],
 ];
@@ -40,6 +41,10 @@ const pieces = {
   // The books dashboard (task 2.2): Now, the shelf and the quarter strip.
   booksNow: 'class="now-hero sk-now"',
   quarter: 'class="sk planrail strip"',
+  // The watch dashboard (task 8.7, TASK-196): Now's hero with its 16:9 still, and the Up next shelf.
+  watchNow: 'class="now-hero watch-hero sk-now"',
+  watchStill: 'class="watch-still"',
+  shelf: 'class="shelf"',
 };
 const holds: [string, string, string[], string[]][] = [
   ["/comics", "../src/app/comics/(dash)/loading", [pieces.telecard, pieces.runRows], [pieces.seasonRows]],
@@ -48,7 +53,9 @@ const holds: [string, string, string[], string[]][] = [
   // The books status rows draw a cover (task 6.37), so their skeleton draws its box.
   ["/books/status", "../src/app/books/status/loading", [pieces.bookRows, pieces.coverBox], [pieces.runRows, pieces.telecard, pieces.seasonRows, pieces.loadedBookRow]],
   // The watch list (task 8.3, TASK-187): its rows draw a cover, so the skeleton draws its box.
-  ["/watch", "../src/app/watch/loading", [pieces.bookRows, pieces.coverBox], [pieces.telecard, pieces.runRows, pieces.seasonRows, pieces.loadedBookRow]],
+  ["/watch/list", "../src/app/watch/list/loading", [pieces.bookRows, pieces.coverBox], [pieces.telecard, pieces.runRows, pieces.seasonRows, pieces.loadedBookRow]],
+  // The watch dashboard (task 8.7, TASK-196): the hero and the shelf; the list's rows are /watch/list's.
+  ["/watch", "../src/app/watch/loading", [pieces.watchNow, pieces.watchStill, pieces.shelf], [pieces.bookRows, pieces.telecard, pieces.booksNow]],
   ["/books", "../src/app/books/loading", [pieces.booksNow, pieces.quarter], [pieces.telecard, pieces.runRows, pieces.seasonRows]],
 ];
 

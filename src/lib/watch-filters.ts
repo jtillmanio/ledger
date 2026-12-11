@@ -16,8 +16,10 @@
  * A value this file doesn't know is dropped, never an error: a stale or hand-edited link still opens the list.
  */
 
-/** Where the list is. TASK-196 (8.7) gives /watch the dashboard and moves the list to /watch/list: one constant. */
-export const WATCH_LIST_PATH = "/watch";
+import type { UpNextFilter, UpNextRow } from "@/db/watch-queries";
+
+/** Where the list is: /watch/list, since 8.7 (TASK-196) made /watch the dashboard. Every list link reads it. */
+export const WATCH_LIST_PATH = "/watch/list";
 
 export type WatchKind = "movie" | "tv";
 export const WATCH_ROLES = ["director", "creator", "cast"] as const;
@@ -176,3 +178,38 @@ export function withPerson(filter: WatchFilter, person?: { id: string; role: Wat
 
 /** A chip's text with its count: *Genre · 2* when two are on, the bare label when none. */
 export const countedLabel = (label: string, n: number): string => (n > 0 ? `${label} · ${n}` : label);
+
+// --- The dashboard's Up next (task 8.7, TASK-196): its own two keys on /watch, and where its verbs go. ---
+
+/** Where a title's sheet is (D-223). */
+export const titleHref = (id: string) => `/watch/title/${encodeURIComponent(id)}`;
+
+/** The dashboard's own link for a filter of Up next: `/watch?kind=tv&genre=Drama`, the bare `/watch` for none. */
+export function upNextHref(filter: UpNextFilter): string {
+  const qs = new URLSearchParams();
+  if (filter.kind) qs.set("kind", filter.kind);
+  if (filter.genre) qs.set("genre", filter.genre);
+  const search = qs.toString();
+  return search ? `/watch?${search}` : "/watch";
+}
+
+/** Reads `?kind=&genre=` as Up next takes them; anything else is dropped, never an error. */
+export function parseUpNext(params: Record<string, string | string[] | undefined>): UpNextFilter {
+  const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)?.trim() || undefined;
+  const kind = one(params.kind);
+  const genre = one(params.genre);
+  return {
+    ...(kind === "movie" || kind === "tv" ? { kind } : {}),
+    ...(genre && genre.length <= 80 ? { genre } : {}),
+  };
+}
+
+/** *Start S3* opens the show's season 3 on its sheet (its row, until the season sheet exists); a film's *Start* its sheet. */
+export const startHref = (row: Pick<UpNextRow, "kind" | "id" | "next_season">) =>
+  row.kind === "tv" && row.next_season !== null ? `${titleHref(row.id)}#season-${row.next_season}` : titleHref(row.id);
+
+/** The verb's words and its name, which holds them and the title (axe's label-content-name-mismatch). */
+export function startVerb(row: Pick<UpNextRow, "kind" | "name" | "next_season">) {
+  const label = row.kind === "tv" && row.next_season !== null ? `Start S${row.next_season}` : "Start";
+  return { label, name: `${label}, ${row.name}` };
+}

@@ -13,6 +13,7 @@ import { Icon } from "@/components/nav/Icons";
 import { issueName } from "@/lib/format";
 import { BOOKS_NEXT_HREF } from "@/lib/status-tabs";
 import { markPlacement, markRangeRead } from "@/lib/mark";
+import { markWatched, type WatchMark } from "@/lib/watch-mark";
 
 export type { Upcoming };
 
@@ -40,8 +41,12 @@ export type BarConfig =
    * (*Between books*): Start {the top of the plan}, or Pick a book with nothing planned.
    */
   | { kind: "books"; book: BookRef & { status: "reading" | "listening" } | null; next: BookRef | null }
-  /** Watch (8.7): Mark S2 watched · + Add. Built here, drawn by the dashboard that 8.7 adds. */
-  | { kind: "watch" };
+  /**
+   * The watch dashboard (task 8.7, TASK-196; D-179, D-180): *Mark S2 watched* for Now's first row (a film's
+   * *Mark watched*) · *+ Add*. With nothing in Now, Up next's first *Start S1* or *Start*, which navigates and
+   * never writes (R1-08); with nothing there either, *+ Add* alone. No slot 3: D-178 retired the search slot.
+   */
+  | { kind: "watch"; mark: WatchMark | null; start: { label: string; name: string; href: string } | null };
 
 type BookRef = { id: string; title: string };
 type Sheet = { start: "batch" | "through"; opener: HTMLElement | null };
@@ -248,12 +253,37 @@ export function VerbsProvider({ config, refresh = () => {}, children }: {
           second: null,
           third: null,
         };
-      case "watch":
+      case "watch": {
+        // No prefetch: the add screen waits for the tap, as comics' does (task 1.3c).
+        const add = (primary: boolean) => (
+          <Link href="/watch/add" prefetch={false} className={primary ? "btn" : "btn sec"}>
+            <span className="verb-text">+ Add</span>
+          </Link>
+        );
+        const { mark, start } = config;
+        if (mark) {
+          return {
+            // MarkButton holds the label it was pressed with through its confirmation, as comics' does.
+            primary: (
+              <MarkButton idle={mark.verb} done={`✓ ${mark.verb.replace(/^Mark /, "")}`}
+                onMark={() => markWatched(mark, undo, refresh)} />
+            ),
+            second: add(false),
+            third: null,
+          };
+        }
         return {
-          primary: <Waiting label="Mark S2 watched" reason="Watch arrives in 8.7" />,
-          second: <Waiting secondary label="+ Add" reason="Watch arrives in 8.7" />,
+          primary: start
+            ? (
+              <Link href={start.href} prefetch={false} className="btn" aria-label={start.name} title={start.name}>
+                <span className="verb-text">{start.label}</span>
+              </Link>
+            )
+            : add(true),
+          second: start ? add(false) : null,
           third: null,
         };
+      }
     }
   };
 

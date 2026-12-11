@@ -123,8 +123,9 @@ export const MEDIUM_COMPONENTS = {
     "PlanShelf", "QuarterStrip", "QueueListen", "RailDrag", "RailStackSheet", "ReadAgain", "RebalanceSheet", "ReleaseDate",
     "SeriesBooks", "SeriesList", "SheetLinks", "ShelfBooks", "ShelfList", "TopBooks", "UniversesList", "YearDecision",
   ],
-  // The watch list's row, its status control and its filters (task 8.3, TASK-187, TASK-188): only /watch's.
-  watch: ["TitleRow", "TitleStatus", "WatchFilters"],
+  // The watch list's row, its status control and its filters (task 8.3, TASK-187, TASK-188), and the dashboard's
+  // Now and Up next (task 8.7, TASK-196): only the watch routes'.
+  watch: ["TitleRow", "TitleStatus", "WatchFilters", "WatchNow", "WatchUpNext", "SeasonAnchor"],
 };
 
 /** Shared paths, named so the scope job can say which one chose every area. */

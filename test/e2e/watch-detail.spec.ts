@@ -137,7 +137,7 @@ async function expectNoDanger(page: Page) {
 
 test("Back closes the sheet with the list's scroll and focus where they were; it draws the stored rows and asks TMDB nothing (AC-1)", async ({ page }) => {
   const asked = noTmdb(page);
-  await page.goto("/watch");
+  await page.goto("/watch/list");
   const link = rowLink(page, SHOW.name);
   await hydrated(link);
   // The list is by name, so the fillers follow the film and the show: open one well down it, scrolled into view.
@@ -158,7 +158,7 @@ test("Back closes the sheet with the list's scroll and focus where they were; it
 
   await page.goBack();
   await expect(dialog).toBeHidden();
-  await expect(page).toHaveURL(/\/watch$/);
+  await expect(page).toHaveURL(/\/watch\/list$/);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(before);
   await expect(far).toBeFocused();
 
@@ -184,14 +184,14 @@ test("a direct visit to /watch/tv-1396, and a refresh, render the full page with
     await expect(page.locator(".title-season"), visit).toHaveCount(3);
   }
   // The same sections as the sheet a list opens.
-  await page.goto("/watch");
+  await page.goto("/watch/list");
   await openFrom(page, SHOW.name);
   await expect(sheet(page).locator(".detail h3.s")).toHaveText(["About", "Details", "Seasons", "Your record", "Watch history"]);
   expect(asked).toEqual([]);
 });
 
 test("a film watched twice lists both watches with their days, the second a rewatch (AC-2)", async ({ page }) => {
-  await page.goto("/watch");
+  await page.goto("/watch/list");
   await openFrom(page, FILM.name);
   const history = sheet(page).getByRole("list", { name: `Watches of ${FILM.name}` }).getByRole("listitem");
   await expect(history).toHaveText(["First watch · 1 Feb 2025", "Rewatch · 3 Mar 2025"]);
@@ -202,7 +202,7 @@ test("a film watched twice lists both watches with their days, the second a rewa
 });
 
 test("a show's three seasons show their statuses; changing one on the sheet shows on the list row once it closes (AC-3)", async ({ page }) => {
-  await page.goto("/watch");
+  await page.goto("/watch/list");
   await expect(row(page, SHOW.id).locator(".title-progress")).toHaveText("1 of 3 seasons · next S2");
   await openFrom(page, SHOW.name);
   const seasons = sheet(page).locator(".title-season");
@@ -222,7 +222,7 @@ test("a show's three seasons show their statuses; changing one on the sheet show
 
   await page.keyboard.press("Escape");
   await expect(sheet(page)).toBeHidden();
-  await expect(page).toHaveURL(/\/watch$/);
+  await expect(page).toHaveURL(/\/watch\/list$/);
   await expect(row(page, SHOW.id).locator(".title-progress")).toHaveText("2 of 3 seasons · next S3");
 });
 
@@ -235,7 +235,7 @@ test("a missing or removed title renders the not-found page, at either address (
 });
 
 test("/watch/add, beside the sheet's route, is never caught by it (D-157; Search's Open link is watch-add.spec.ts's)", async ({ page }) => {
-  await page.goto("/watch");
+  await page.goto("/watch/list");
   const add = page.locator('a[href="/watch/add"]:visible').first();
   await hydrated(add);
   await add.click();
@@ -254,7 +254,7 @@ test("the floor at every width, light and dark: focus in and back, Esc, named co
       const at = `${width}px ${colorScheme}`;
       await page.setViewportSize({ width, height });
       await page.emulateMedia({ colorScheme });
-      await page.goto("/watch");
+      await page.goto("/watch/list");
       await openFrom(page, SHOW.name);
       const dialog = sheet(page);
       await expect(dialog.getByRole("heading", { level: 2, name: SHOW.name }), at).toBeFocused();
@@ -307,7 +307,7 @@ test("the floor at every width, light and dark: focus in and back, Esc, named co
 });
 
 test("reduced motion opens and closes the sheet with no movement at all (AC-5, UX-N01)", { tag: "@at-w390-reduced-motion" }, async ({ page }) => {
-  await page.goto("/watch");
+  await page.goto("/watch/list");
   const link = rowLink(page, FILM.name);
   await hydrated(link);
   await link.click();
@@ -332,6 +332,8 @@ test("the loading and error states: the title's geometry in --sunk, and a neutra
       await page.goto(`/watch/title/${FILM.id}`);
       await expect(page.locator(".detail:not([aria-busy]) .detail-title")).toBeVisible();
       const loadedCover = (await page.locator(".detail-cover").boundingBox())!;
+      // After hydration: a swap before it is a mismatch, and React draws its own tree back over it.
+      await hydrated(page.locator(".detail .status-toggle").first());
       await page.evaluate((m) => { document.querySelector("main")!.outerHTML = m; }, markup);
       if (state === "loading") {
         await expect(page.locator("main[aria-busy=true] .detail[aria-busy=true]")).toBeVisible();
@@ -351,7 +353,7 @@ test("the loading and error states: the title's geometry in --sunk, and a neutra
       ["loading", renderToStaticMarkup(createElement(TitleSheetLoading))],
       ["error", renderToStaticMarkup(TitleSheetError({ error: new Error("boom"), reset: () => {} }))],
     ] as const) {
-      await page.goto("/watch");
+      await page.goto("/watch/list");
       await openFrom(page, FILM.name);
       await page.evaluate((m) => { document.querySelector(".rsheet-body")!.innerHTML = m; }, markup);
       if (state === "loading") await expect(sheet(page).locator(".detail[aria-busy=true]")).toBeVisible();

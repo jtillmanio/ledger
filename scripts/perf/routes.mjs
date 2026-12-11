@@ -50,8 +50,11 @@ export const ROUTES = [
   { id: "parked", path: "/parked", signedIn: true, tap: { from: "/books/list?status=parked", selector: 'a[href="/parked"]' } },
   // Settings (task 2.0): the rail's and sidebar's foot and the phone bar's gear; the tap clicks the first match, the gear's on a phone.
   { id: "settings", path: "/settings", signedIn: true, tap: { from: "/comics", selector: 'a[href="/settings"]' } },
-  // The watch shell (task 1.8): the nav's link, with the slate and nothing more until 8.x.
+  // The watch dashboard (task 8.7, TASK-196; the watch shell of task 1.8 until then): the media nav's link.
   { id: "watch", path: "/watch", signedIn: true, tap: { from: "/comics", selector: 'nav a[href="/watch"]' } },
+  // The watch list (task 8.3), on its own page since 8.7 (TASK-196): the watch nav's List item, from the dashboard.
+  // It keeps the ceiling it had at /watch, where it was measured until then (live holds no titles, so both draw the first run).
+  { id: "watch-list", path: "/watch/list", signedIn: true, tap: { from: "/watch", selector: 'a[href="/watch/list"]' } },
   // Watch's add search (task 8.2): the watch nav's Add item. It reads nothing on load; TMDB is asked only by a search.
   { id: "watch-add", path: "/watch/add", signedIn: true, tap: { from: "/watch", selector: 'a[href="/watch/add"]' } },
   // Task 0.14c: the pages drawn under /books, /book, a run and /settings that the top-level check never saw.
