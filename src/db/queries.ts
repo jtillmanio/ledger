@@ -2778,9 +2778,11 @@ export async function keepGoing(userId: string, period: string, limit: number): 
     JOIN books b ON b.id = n.book_id
     LEFT JOIN authors a ON a.id = b.author_id
     LEFT JOIN book_status st ON st.user_id = n.user_id AND st.book_id = n.book_id
-    -- The levels above the reason: a series' universe, a subseries' universe and series (the book's own).
+    -- The levels above the reason: a series' universe (the book's), a subseries' universe and the series
+    -- that holds the subseries.
     LEFT JOIN book_universes bu ON n.kind IN ('series', 'subseries') AND bu.id = b.universe_id
-    LEFT JOIN book_series bs ON n.kind = 'subseries' AND bs.id = b.series_id
+    LEFT JOIN book_subseries ss ON n.kind = 'subseries' AND ss.id = n.entity_id
+    LEFT JOIN book_series bs ON bs.id = ss.series_id
     ORDER BY n.last_read_on DESC NULLS LAST, n.name, n.kind, n.book_id
     LIMIT ${limit}
   `;

@@ -891,6 +891,29 @@ describe("Or keep going, top down (task 5.42, TASK-250)", () => {
     expect(links(why)).toEqual([["Series S", "/books/series/sw"]]);
   });
 
+  it("a subseries in a universe reads U › S › W; a universe or an author reason stands alone, nothing narrower added", async () => {
+    await sql`INSERT INTO book_universes (id, name) VALUES ('u', 'Universe U'), ('v', 'Universe V')`;
+    await sql`INSERT INTO book_series (id, name, author_id) VALUES ('sw', 'Series S', 'a'), ('vs', 'Series VS', 'a')`;
+    await sql`INSERT INTO book_subseries (id, name, series_id) VALUES ('w', 'Subseries W', 'sw')`;
+    await inSeries("sw", ["w-1", "w-2"], "2026-10-03", { universe: "u", subseries: "w" });
+    await sql`INSERT INTO subseries_follows (subseries_id, state) VALUES ('w', 'reading')`;
+    // Universe V followed alone: its next book sits in Series VS, which the reason doesn't name.
+    await inSeries("vs", ["v-1", "v-2"], "2026-10-02", { universe: "v" });
+    await sql`INSERT INTO universe_follows (user_id, universe_id, state) VALUES (${USER}, 'v', 'reading')`;
+    // Author B followed: the next book is in Universe U, which an author reason doesn't name either.
+    await books({ id: "b-1", author: "b" }, { id: "b-2", author: "b" });
+    await sql`UPDATE books SET universe_id = 'u', published_year = 2000 + right(id, 1)::int WHERE id IN ('b-1', 'b-2')`;
+    await read("b-1", "2026-10-01");
+    await status("b-2", "to_read");
+    await sql`INSERT INTO author_follows (user_id, author_id, state) VALUES (${USER}, 'b', 'reading')`;
+
+    expect(shape(await q.keepGoing(USER, "2026-Q3", 3))).toEqual([
+      ["w-2", ["universe:u:Universe U", "series:sw:Series S", "subseries:w:Subseries W"], "1 of 2"],
+      ["v-2", ["universe:v:Universe V"], "1 of 2"],
+      ["b-2", ["author:b:Author B"], "1 of 2"],
+    ]);
+  });
+
   it("four follows on four books with the limit 3: three distinct books, the follow most recently read in first (AC-3)", async () => {
     await sql`INSERT INTO book_universes (id, name) VALUES ('u', 'Universe U')`;
     await sql`INSERT INTO book_series (id, name, author_id) VALUES ('p', 'Series P', 'a'), ('m', 'Series M', 'a'), ('r', 'Series R', 'a'), ('s', 'Series S', 'a')`;

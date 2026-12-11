@@ -782,7 +782,8 @@ test.describe("next in what you follow as Reading (2.2d)", () => {
     expect(await status()).toEqual([{ status: "to_read", started_on_precision: "none" }]);
   });
 
-  test("each name on Or keep going's path opens its page (5.42 AC-1)", ONCE, async ({ page }) => {
+  // The Check names 390 and 1280px: the click-through runs at both.
+  test("each name on Or keep going's path opens its page (5.42 AC-1)", { tag: ["@at-w390-light", "@at-w1280-light"] }, async ({ page }) => {
     await seed({ between: true });
     await seedSaga({ twoInHand: false, universe: PATH_UNIVERSE, series: PATH_SERIES });
     await open(page);
