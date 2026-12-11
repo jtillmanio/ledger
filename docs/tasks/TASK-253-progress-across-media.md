@@ -85,6 +85,9 @@ _Approved by the owner in a previous chat (pasted into this session, 2026-12-11)
 - `design/mockups.html`, `design/mockups-index.md`
 - `test/nav-items.test.tsx`, `test/e2e/progress.spec.ts`
 - ⚑ `test/e2e/shell.spec.ts`: pins the tab row's last three children and the sidebar's `/progress` href.
+- ⚑ `test/e2e/tab-row.spec.ts` (plan revision 1, found in implementation): its row-tail and Progress-URL assertions change with the label and the href.
+- ⚑ `MediaBar.tsx` (plan revision 1): the gear's current check uses `itemPath` too, step 3 applied for consistency.
+- Plan revision 1: `progressMedium(here, visited, cookie)` in `items.ts` holds step 2's choice as a pure function, so a unit test can prove a cookie that named none gives *All* (`renderToString` never runs the effect that hands the cookie over).
 
 **Tests**
 
@@ -114,4 +117,4 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 - Verify rounds:
 - Review rounds:
 - First-pass AC FAILs:
-- Plan revisions after approval:
+- Plan revisions after approval: 1 (tab-row.spec.ts, MediaBar.tsx, progressMedium helper)

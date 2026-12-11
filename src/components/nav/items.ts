@@ -112,6 +112,13 @@ export function withLastRun(items: NavItem[], runId: string | null): NavItem[] {
 export const progressNavHref = (medium: Medium | null): string =>
   progressHref("middle", medium === "books" || medium === "comics" ? medium : "all");
 
+/**
+ * The medium the nav's Progress opens on (5.44): this screen's own, else the last one visited since the page
+ * loaded, else the one the cookie named. A cookie that named none (a fresh device) is no medium, so *All*.
+ */
+export const progressMedium = (here: Medium | null, visited: Medium | null, cookie: { medium: Medium; named: boolean } | null): Medium | null =>
+  here ?? visited ?? (cookie?.named ? cookie.medium : null);
+
 /** The items with Progress aimed at `medium`'s chip (5.44). */
 export function withProgressMedium(items: NavItem[], medium: Medium | null): NavItem[] {
   const href = progressNavHref(medium);

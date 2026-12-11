@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { mediumOf, type Medium } from "@/lib/last-medium";
 import { IconSprite } from "./Icons";
-import { NAV_ITEMS, withLastRun, withProgressMedium } from "./items";
+import { NAV_ITEMS, progressMedium, withLastRun, withProgressMedium } from "./items";
 import MediaBar from "./MediaBar";
 import NavRail from "./NavRail";
 import Sidebar from "./Sidebar";
@@ -64,10 +64,9 @@ export default function ShellFrame({ inbox, lastRun, lastMedium, children }: {
   const remembered = useCallback((id: string) => setRun((r) => (r.added ? r : { id, added: false })), []);
   const added = useCallback((id: string) => setRun({ id, added: true }), []);
   const api = useMemo(() => ({ remembered, added }), [remembered, added]);
-  // Progress opens on the medium you came from (5.44): this screen's own, else the last one visited since the
-  // page loaded, else the one the cookie named. None of them is *All*.
-  const progressMedium = here ?? visited ?? (cookie?.named ? cookie.medium : null);
-  const items = useMemo(() => withProgressMedium(withLastRun(NAV_ITEMS, run.id), progressMedium), [run.id, progressMedium]);
+  // Progress opens on the medium you came from (5.44); none of the three is *All*.
+  const opensOn = progressMedium(here, visited, cookie);
+  const items = useMemo(() => withProgressMedium(withLastRun(NAV_ITEMS, run.id), opensOn), [run.id, opensOn]);
   return (
     <LastRunContext.Provider value={api}>
       <LastMediumContext.Provider value={setCookieMedium}>

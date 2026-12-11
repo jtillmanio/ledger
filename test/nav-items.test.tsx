@@ -13,7 +13,7 @@ import NavRail from "../src/components/nav/NavRail";
 import Sidebar from "../src/components/nav/Sidebar";
 import ShellFrame from "../src/components/nav/ShellFrame";
 import {
-  currentItem, mediumItems, NAV_ITEMS, progressNavHref, tabRowItems, visibleItems, withLastRun, withProgressMedium, type NavItem,
+  currentItem, mediumItems, NAV_ITEMS, progressMedium, progressNavHref, tabRowItems, visibleItems, withLastRun, withProgressMedium, type NavItem,
 } from "../src/components/nav/items";
 
 const inGroupGlobal = (items: NavItem[]) => visibleItems(items).filter((i) => i.group === "global");
@@ -634,6 +634,17 @@ describe("Progress opens on your medium, and says it spans media (task 5.44, TAS
       const html = renderToString(<ShellFrame inbox={null}><main>page</main></ShellFrame>);
       expect(html.split(`href="${href}"`).length - 1, path).toBe(3);
     }
+  });
+
+  it("opens on this screen's medium, else the last one visited, else the one the cookie named, and on All for a cookie that named none (AC-1)", () => {
+    const named = (medium: "comics" | "books" | "watch") => ({ medium, named: true });
+    expect(progressMedium("books", "comics", named("comics"))).toBe("books");
+    expect(progressMedium(null, "books", named("comics"))).toBe("books");
+    expect(progressMedium(null, null, named("books"))).toBe("books");
+    // No cookie reads as comics for the tab row, but names no medium: a fresh device opens Progress on All.
+    expect(progressMedium(null, null, { medium: "comics", named: false })).toBeNull();
+    expect(progressMedium(null, null, null)).toBeNull();
+    expect(progressNavHref(progressMedium(null, null, { medium: "comics", named: false }))).toBe("/progress");
   });
 
   it("is still current on /progress, with the books href, in the tab row, the rail and the sidebar (AC-3)", () => {
