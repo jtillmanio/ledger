@@ -1,7 +1,7 @@
 ---
 id: TASK-253
 title: 5.44 Progress says it's for every medium, and opens on yours
-status: Review
+status: Done
 depends_on: []
 size: M
 model: sonnet
