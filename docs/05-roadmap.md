@@ -7746,7 +7746,7 @@ supersede `watchadd`.
 duplicating. With TMDB mocked to fail, *Save to inbox* writes one inbox row of
 kind Watch whose text is the query, and no `titles` row.
 
-### ☐ 8.3 Lists and season progress · M
+### ☑ 8.3 Lists and season progress · M
 To-watch, watching, watched, dropped. Show rows display derived progress from
 `show_progress` — "2 of 3 seasons" and the next unwatched season — never a
 stored status. Inline status, date, and rating at both title and season level.

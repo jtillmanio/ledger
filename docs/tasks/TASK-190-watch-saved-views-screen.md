@@ -1,7 +1,7 @@
 ---
 id: TASK-190
 title: 8.3 Lists and season progress (5 of 5) — saved views on the list: save, rename, add by hand, remove, put back
-status: In progress
+status: Review
 depends_on: [TASK-189]
 size: M
 model: sonnet
@@ -32,7 +32,7 @@ From the watch list you can save the current filters as a named view, open it ag
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves, in the browser: a view saved as studio + film reopens with both filters set and survives a reload; a film added by hand appears with an *added* tag; a removed film is absent from the view and *Put back* restores it. TASK-186 to TASK-189 prove the rest; this part's merge ticks 8.3):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves, in the browser: a view saved as studio + film reopens with both filters set and survives a reload; a film added by hand appears with an *added* tag; a removed film is absent from the view and *Put back* restores it. TASK-186 to TASK-189 prove the rest; this part's merge ticks 8.3):
 test that marking every season watched flips the show's derived state
 to `watched` with nothing written to `title_status`; that marking one of three
 gives `watching` with `next_season = 2`; and that a film with no seasons still
@@ -48,10 +48,10 @@ in it with an *added* tag, though no filter matches it. A matching film
 removed from the view is absent there, still appears on the unfiltered list,
 and *Put back* restores it. A view with no filters shows exactly its
 additions.
-- [ ] AC-2: *Save view* with a studio and film chosen, named *Disney Animated*, adds the view to the toolbar row; opening it after a reload sets both filters.
-- [ ] AC-3: *Add to view…* on a row that no filter of *Nolan* matches puts it in *Nolan* with a grey *added* tag; *Remove from this view* on a matching row moves it under *Removed · 1*, and *Put back* returns it; each toast's Undo reverses its write.
-- [ ] AC-4: *New view* named *Favourites* shows its empty state until a title is added, then exactly that title.
-- [ ] AC-5: The views meet the UX floor (`docs/04-design.md` § 10. The UX floor): an empty view and the collapsed *Removed* drawn, every view, menu item and *Put back* a real control with a name and ≥ 24px, contrast in light and dark, screenshots at each `ui.viewports` width.
+- [x] AC-2: *Save view* with a studio and film chosen, named *Disney Animated*, adds the view to the toolbar row; opening it after a reload sets both filters.
+- [x] AC-3: *Add to view…* on a row that no filter of *Nolan* matches puts it in *Nolan* with a grey *added* tag; *Remove from this view* on a matching row moves it under *Removed · 1*, and *Put back* returns it; each toast's Undo reverses its write.
+- [x] AC-4: *New view* named *Favourites* shows its empty state until a title is added, then exactly that title.
+- [x] AC-5: The views meet the UX floor (`docs/04-design.md` § 10. The UX floor): an empty view and the collapsed *Removed* drawn, every view, menu item and *Put back* a real control with a name and ≥ 24px, contrast in light and dark, screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -73,6 +73,13 @@ additions.
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- B18's *Add these to a shelf…* on the filtered list is 8.6's, not this part's → docs/tasks/TASK-202-title-shelves-screen.md § Context (already there)
+- After a toast's *Undo*, focus falls back to the action bar rather than the control that made the write: the shared toast's behaviour (`src/components/Undo.tsx`), the same on every screen → not tracked: not this task's code, and no screen's floor asks otherwise
+- `truncateAll` (`test/db.ts`) doesn't empty `watch_views` → not tracked: the two suites that seed views (`test/watch-views.test.ts`, `test/query-budget.test.ts`) empty it themselves
+- The development database lacked migration 0050 (TASK-189's `watch_views`), so the first UI walk couldn't run → not tracked: fixed in this session with `npm run db:migrate` against development
+- `filterWords` uses the chips' own words, so a length reads *Under 2h* mid-line where B16 writes *under 2 h*, and a person filter shows the name without its role → not tracked: cosmetic, no AC or frame asks for it (spec-reviewer round 2, non-blocking)
+- A filter chip changed inside a view leaves the view for the plain filtered list (there is no PATCH for a view's filters) → not tracked: by design, written in the `watchlistpage` frame's notes (`design/mockups.html`)
 
 ## Plan
 
@@ -100,13 +107,20 @@ Approved by the owner with the recommendations below (2026-12-11, `/implement-ta
 
 _Filled by /implement-task. One line per round._
 
+- Verify R1 FAIL(2: copy-pass had no `watchlistpage` section; e2e-shards balance 1.0308 with the new spec unpriced) → R2 PASS → R3 invalid (read page.tsx mid-edit) → R4 FAIL(1: axe target-size on `.view-add`, the sticky media bar over the views row after the row-menu step) → R5 PASS but 9 deadlocks in `test/follows.test.ts` from a test file run beside it on the same database (alone: 88/88) → R6 clean (see the PR)
+- CI R1 PASS (2e422cc4, run 48812134746)
+- Audit R1 PASS
+- Spec R1 APPROVE (note: the lede counted *added by hand* twice) → R2 APPROVE (lede fixed; notes taken: plan step 5 pointer, a `filterWords` unit test)
+- Schema R1 APPROVE (minor: a stale `listRows` comment, fixed)
+- UI R1 NOT RUN (development lacked migration 0050; `npm run db:migrate`) → R2 CHANGES (AC-2–AC-5 PASS at every width, light and dark; the lede defect) → fixed in 8f37bdeb
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 6 (R3 invalid)
+- Review rounds: 2
+- First-pass AC FAILs: 0 (one copy defect, the lede, found in review)
+- Plan revisions after approval: 4
