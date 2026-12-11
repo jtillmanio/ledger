@@ -92,8 +92,8 @@ describe("the Check: a saved view (AC-1)", () => {
 
     const [view] = await q.watchViews();
     expect(view).toEqual({ id, name: "Disney Animated", filters: { kind: "movie", studio: DISNEY } });
-    // The link that reopens it has both filters set.
-    expect(watchFilterHref(view.filters)).toBe(`/watch?kind=movie&studio=${encodeURIComponent(DISNEY).replace(/%20/g, "+")}`);
+    // The link that reopens it, on the list's page (task 8.7), has both filters set.
+    expect(watchFilterHref(view.filters)).toBe(`/watch/list?kind=movie&studio=${encodeURIComponent(DISNEY).replace(/%20/g, "+")}`);
     expect(await memberIds(id)).toEqual(["movie-2", "movie-1"]); // Encanto, Frozen: by name
 
     await studioFilm("movie-6", "Moana", [DISNEY]); // added to the catalog after the view was saved
