@@ -1,14 +1,14 @@
 ---
 id: TASK-253
 title: 5.44 Progress says it's for every medium, and opens on yours
-status: Ready
+status: In progress
 depends_on: []
 size: M
 model: sonnet
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 4fdec191
 ---
 
 # TASK-253 — 5.44 Progress says it's for every medium, and opens on yours
@@ -66,7 +66,40 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+_Approved by the owner in a previous chat (pasted into this session, 2026-12-11)._
+
+**Steps**
+
+1. **The href.** Add `progressNavHref(medium)` to `items.ts`: `/progress?medium=books` or `?medium=comics`, and `/progress` for no medium or for `watch` (no chip yet). Add `withProgressMedium(items, medium)` beside `withLastRun`.
+2. **Which medium.** `ShellFrame` uses `visited ?? cookie`. The cookie read falls back to comics when there is no cookie, so `LastMedium` also says whether the cookie really named a medium: a fresh device gets *All*, and the tab row still draws comics as today.
+3. **Progress stays current with a query.** `currentItem`, and the rail's and sidebar's `pathname === i.href` checks, compare against the href's path (AC-3).
+4. **The label.** Phone: after the `.tabdiv` rule, a plain `<span class="tabhead">Across media</span>`: visible text, not a link, not hidden from screen readers. Tablet rail: the global group becomes `role="group" aria-labelledby`, the words under its rule in 11px `--faint`, centred, wrapping to two lines. The sidebar is unchanged. The 1024px icon rail keeps its bare rule: its group already has the name *Across media* for screen readers, and the Check does not name that width.
+5. **The heading.** `/progress` reads *Progress · Books* or *Progress · Comics*, and just *Progress* on *All*. The chips stay.
+6. **The mockup.** One script puts the *Across media* label after each `tabdiv` and each `rrule` in every phone tab row and tablet rail, with its CSS. The `progress` screen gets an 834px frame with Books chosen and Progress current, and its notes change. `mockups-index.md`'s `progress` row is updated to match.
+
+**Files** (⚑ = not in "Files likely touched")
+
+- `items.ts`, `TabRow.tsx`, `NavRail.tsx`, `Sidebar.tsx`
+- ⚑ `ShellFrame.tsx`, ⚑ `LastMedium.tsx` (step 2), ⚑ `src/lib/last-medium.ts` (export `isMedium`, step 2)
+- `globals.css`, `progress/page.tsx`
+- `design/mockups.html`, `design/mockups-index.md`
+- `test/nav-items.test.tsx`, `test/e2e/progress.spec.ts`
+- ⚑ `test/e2e/shell.spec.ts`: pins the tab row's last three children and the sidebar's `/progress` href.
+
+**Tests**
+
+- AC-2 (`nav-items.test.tsx`): `progressNavHref` for books, comics, null and watch. A `ShellFrame` render on `/books` puts the books href in all three bars.
+- AC-3 (`nav-items.test.tsx`): on `/progress` with the books href, Progress still carries `aria-current="page"` in the tab row, the rail and the sidebar.
+- AC-1 (`progress.spec.ts`, `@floor`, every width): from `/books` the nav's Progress opens `?medium=books` with Books chosen and the heading *Progress · Books*; the same from `/comics`; from `/books`, then Inbox, then Progress opens on Books. *Across media* is visible in the tab row at 390px and in the rail at 768px; the sidebar keeps its heading at 1280px; axe passes.
+- AC-4 (`progress.spec.ts`): the label is not a link or an image, its contrast passes in light and dark, the tab row scrolls sideways with no scrollbar at 360px, screenshots at 390, 768 and 1280px are attached.
+
+**Risks**
+
+- On `/progress` the nav's Progress link points at your medium even when *All* is chosen: the intent of D-224 (4).
+- The phone's tab row gets about 90px wider; it already scrolls sideways.
+- Size: 13 files, over the split threshold of 8, but only 8 are source files. Kept as one task (a split would be 5.44a, the label and the mockup, and 5.44b, the href and the heading).
+
+**Follow-ups found while planning:** none.
 
 ## Review log
 

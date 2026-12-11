@@ -12,7 +12,7 @@
 //
 // The fixtures are made here under E2E ids no other spec uses, and removed after the last test. The database holds
 // real rows too, so rows are found by name, never by index on the whole list.
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { E2E_USER } from "../../scripts/lib/e2e.mjs";
@@ -136,7 +136,7 @@ const chips = (page: Page) => main(page).getByRole("group", { name: "Medium" });
 
 async function open(page: Page, query = "") {
   await page.goto(`/progress${query}`);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Progress");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Progress( · \w+)?$/);
   await hydrated(tablist(page).getByRole("tab").first());
 }
 
@@ -321,13 +321,92 @@ test("opening the page writes nothing: every follow and progress table is as it 
 
 test("Progress is current on /progress in the tab row, the rail and the sidebar, whichever this width draws (AC-5)", FLOOR, async ({ page }) => {
   await open(page);
-  const current = page.locator('a[aria-current="page"][href="/progress"]').filter({ visible: true });
+  const current = page.locator('a[aria-current="page"][href^="/progress"]').filter({ visible: true });
   await expect(current).toHaveCount(1);
   await expect(current).toContainText("Progress");
   await expect(page.locator('a[aria-current="page"][href="/inbox"]').filter({ visible: true })).toHaveCount(0);
   // Beside Inbox, after it.
-  const links = await page.locator('nav[aria-label="Screens"] a, nav[aria-label="Main"] a').and(page.locator('[href="/inbox"], [href="/progress"]')).filter({ visible: true }).evaluateAll((els) => els.map((e) => e.getAttribute("href")));
+  const links = await page.locator('nav[aria-label="Screens"] a, nav[aria-label="Main"] a').and(page.locator('[href="/inbox"], [href^="/progress"]')).filter({ visible: true }).evaluateAll((els) => els.map((e) => e.getAttribute("href")?.split("?")[0]));
+  // The path: the nav's Progress opens on the medium the cookie names (5.44), so its href may carry a query.
   expect(links).toEqual(["/inbox", "/progress"]);
+});
+
+// Task 5.44 (TASK-253, D-224 (4)): the nav's Progress opens on the medium you came from, and the nav says in words that
+// Inbox and Progress are for every medium. The nav this width draws is the one clicked: the phone's tab row (360), the
+// tablet's rail (768), the 64px icon rail (1024: a bare rule, its group named *Across media* for screen readers) or the
+// sidebar (1280, which keeps its heading).
+const navProgress = (page: Page) => page.locator('nav[aria-label="Screens"] a[href^="/progress"], nav[aria-label="Main"] a[href^="/progress"]').filter({ visible: true });
+const navInbox = (page: Page) => page.locator('nav[aria-label="Screens"] a[href="/inbox"], nav[aria-label="Main"] a[href="/inbox"]').filter({ visible: true });
+const heading = (page: Page) => page.getByRole("heading", { level: 1 });
+
+test("the nav's Progress opens on your medium: from Books, from Comics and from Inbox after a books page; the heading names it; the nav says Across media (AC-1, AC-4)", FLOOR, async ({ page }, info) => {
+  const width = page.viewportSize()!.width;
+  await page.goto("/books");
+  await hydrated(navProgress(page));
+  await expect(navProgress(page)).toHaveAttribute("href", "/progress?medium=books");
+  await navProgress(page).click();
+  await expect(page).toHaveURL(/\/progress\?medium=books$/);
+  await expect(chips(page).getByRole("link", { name: "Books", exact: true })).toHaveAttribute("aria-current", "true");
+  await expect(heading(page)).toHaveText("Progress · Books");
+  // Still current on it, with a query (AC-3), and its link keeps naming Books.
+  await expect(navProgress(page)).toHaveAttribute("aria-current", "page");
+
+  await page.goto("/comics");
+  await hydrated(navProgress(page));
+  await navProgress(page).click();
+  await expect(page).toHaveURL(/\/progress\?medium=comics$/);
+  await expect(chips(page).getByRole("link", { name: "Comics", exact: true })).toHaveAttribute("aria-current", "true");
+  await expect(heading(page)).toHaveText("Progress · Comics");
+
+  // Inbox is under no medium: Progress there opens on the one you came from. A client navigation, so the shell keeps it.
+  await page.goto("/books");
+  await hydrated(navInbox(page));
+  await navInbox(page).click();
+  await expect(page).toHaveURL(/\/inbox$/);
+  await expect(navProgress(page)).toHaveAttribute("href", "/progress?medium=books");
+  await navProgress(page).click();
+  await expect(page).toHaveURL(/\/progress\?medium=books$/);
+  await expect(heading(page)).toHaveText("Progress · Books");
+  // The chips stay: All is one tap away, and the heading follows it.
+  await chips(page).getByRole("link", { name: "All" }).click();
+  await expect(page).toHaveURL(/\/progress$/);
+  await expect(heading(page)).toHaveText("Progress");
+
+  // Across media, in words, where this width draws the pages that span media (AC-1, AC-4).
+  await page.goto("/books");
+  const nav = width < 768 ? "header.bar" : width < 1024 ? "nav.rail" : "nav.side";
+  await hydrated(navProgress(page));
+  if (width < 1024) {
+    const label = page.locator(width < 768 ? ".tabrow .tabhead" : ".rail-across");
+    await expect(label).toHaveText("Across media");
+    await expect(label).toBeVisible();
+    // Text, not a link or an image: no link or image holds it or is it, and it is not hidden from screen readers.
+    expect(await label.evaluate((el) => ({ link: !!el.closest("a"), img: !!el.closest("img, svg"), hidden: !!el.closest("[aria-hidden='true']"), tag: el.tagName }))).toEqual({ link: false, img: false, hidden: false, tag: "SPAN" });
+    expect(await label.evaluate((el) => getComputedStyle(el).color)).toBe(await tokenColour(page, "--faint"));
+    if (width < 768) {
+      // The row scrolls sideways inside itself and shows no scrollbar; the label comes before Inbox and Progress.
+      const row = page.locator("header.bar nav.tabrow");
+      await row.evaluate((r) => { r.scrollLeft = r.scrollWidth; });
+      const box = async (l: Locator) => (await l.boundingBox())!;
+      expect((await box(label)).x).toBeLessThan((await box(navInbox(page))).x);
+      expect((await box(navInbox(page))).x).toBeLessThan((await box(navProgress(page))).x);
+      expect(await row.evaluate((r) => ({ wider: r.scrollWidth > r.clientWidth, bar: (r as HTMLElement).offsetHeight - r.clientHeight, width: getComputedStyle(r).scrollbarWidth }))).toEqual({ wider: true, bar: 0, width: "none" });
+    } else {
+      const box = async (l: Locator) => (await l.boundingBox())!;
+      expect((await box(page.locator(".rail-rule"))).y).toBeLessThan((await box(label)).y);
+      expect((await box(label)).y).toBeLessThan((await box(navInbox(page))).y);
+      await expect(page.locator("nav.rail").getByRole("group", { name: "Across media" })).toHaveCount(1);
+    }
+  } else if (width < 1280) {
+    // The 64px icon rail keeps its bare rule: no room for the words; the group is named for screen readers.
+    await expect(page.locator("nav.side").getByRole("group", { name: "Across media" })).toHaveCount(1);
+    await expect(page.locator("nav.side .side-head").filter({ hasText: "Across media" })).toBeHidden();
+  } else {
+    await expect(page.locator("nav.side .side-head").filter({ hasText: "Across media" })).toBeVisible();
+  }
+  await expectNoAxeViolations(page, AXE, nav);
+  await expectNoHorizontalScroll(page);
+  await screenshot(page, info, "progress-across-media");
 });
 
 test("the books and comics dashboards' rollups link to Progress with the chip chosen (AC-5)", ONCE, async ({ page }) => {

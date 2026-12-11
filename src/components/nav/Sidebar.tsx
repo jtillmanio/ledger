@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useId, useState } from "react";
 import type { Medium } from "@/lib/last-medium";
 import { Icon } from "./Icons";
-import { currentItem, inGroup, mediumFor, mediumItems, NAV_ITEMS, type NavItem } from "./items";
+import { currentItem, inGroup, itemPath, mediumFor, mediumItems, NAV_ITEMS, type NavItem } from "./items";
 import MediumMenu from "./MediumMenu";
 import { NavLink } from "./NavLink";
 import SearchButton from "./SearchButton";
@@ -87,11 +87,11 @@ export default function Sidebar({ items = NAV_ITEMS, inbox, lastMedium = null }:
       <div role="group" aria-labelledby={ids.across} className="side-across">
         <span className="side-head" id={ids.across}>Across media</span>
         <div className="side-rule" aria-hidden="true" />
-        {inGroup(items, "global").map((i) => item(i, pathname === i.href))}
+        {inGroup(items, "global").map((i) => item(i, pathname === itemPath(i)))}
       </div>
       <span className="grow" />
       {/* Search is the button under the wordmark, built or not: the item never draws a second one. */}
-      {inGroup(items, "foot").filter((i) => i.id !== "search").map((i) => item(i, pathname === i.href))}
+      {inGroup(items, "foot").filter((i) => i.id !== "search").map((i) => item(i, pathname === itemPath(i)))}
       <SyncPill />
     </nav>
   );

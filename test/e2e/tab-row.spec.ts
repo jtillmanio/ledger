@@ -37,7 +37,8 @@ const barHeight = (page: Page) =>
 async function tap(page: Page, href: string, label: string) {
   const here = new URL(page.url()).pathname;
   await row(page).getByRole("link", label === "Inbox" ? { name: INBOX } : { name: label, exact: true }).click();
-  if (here !== href) await page.waitForURL(`**${href}`);
+  // Progress opens on your medium (5.44), so its URL may carry a query: compare the path.
+  if (here !== href) await page.waitForURL((url) => url.pathname === href);
   return new URL(page.url()).pathname;
 }
 
@@ -62,7 +63,7 @@ for (const media of MEDIA) {
       expect(expected, `${item.label} is current somewhere`).toBeDefined();
     }
     // The last tap was Progress (task 5.12): the row still lists this medium's screens.
-    await expect(page).toHaveURL(/\/progress$/);
+    await expect(page).toHaveURL(/\/progress(\?medium=\w+)?$/);
     await expect(row(page).getByRole("link")).toHaveText(texts(list));
 
     // Settings is the gear; the row stays and marks none of its items.
@@ -74,14 +75,14 @@ for (const media of MEDIA) {
   });
 }
 
-test("the row ends with a 1px --rule-2 divider, then Inbox with its count and Progress (6.25, D-178, AC-1)", ONCE, async ({ page }) => {
+test("the row ends with a 1px --rule-2 divider, the words Across media, then Inbox with its count and Progress (6.25, D-178, 5.44, AC-1)", ONCE, async ({ page }) => {
   await size(page, 360);
   for (const media of MEDIA) {
     await page.goto(media.href);
     await hydrated(page.locator("header.bar"));
     const tail = await row(page).evaluate((nav) =>
-      [...nav.children].slice(-3).map((el) => (el.classList.contains("tabdiv") ? "divider" : el.getAttribute("href"))));
-    expect(tail, media.label).toEqual(["divider", "/inbox", "/progress"]);
+      [...nav.children].slice(-4).map((el) => (el.classList.contains("tabdiv") ? "divider" : el.classList.contains("tabhead") ? el.textContent : el.getAttribute("href")?.split("?")[0])));
+    expect(tail, media.label).toEqual(["divider", "Across media", "/inbox", "/progress"]);
     const divider = row(page).locator(".tabdiv");
     await expect(divider).toHaveCount(1);
     await expect(divider).toHaveAttribute("aria-hidden", "true");

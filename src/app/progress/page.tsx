@@ -19,7 +19,7 @@ const CHIP_NAMES: Record<MediumChip, string> = { all: "All", books: "Books", com
  * Progress (task 5.12; mockup `progress`; F-69, D-109): everything you are in the middle of and everything you
  * have completed, books and comics together or one medium at a time (*All · Books · Comics*), the bigger things
  * with their parts nested beneath them (D-119). The tab (`?tab=`) and the chip (`?medium=`) are real links, so a
- * reload keeps both. *On hold* (D-118) is a collapsed group under *In the middle of*. One read, nothing stored
+ * reload keeps both, and the heading names the medium chosen (5.44: the nav's Progress opens on yours). *On hold* (D-118) is a collapsed group under *In the middle of*. One read, nothing stored
  * (hard rule 2): the rows are `progressRows`, each `read / total` its progress view's.
  */
 export default async function ProgressPage({ searchParams }: {
@@ -40,7 +40,7 @@ export default async function ProgressPage({ searchParams }: {
   return (
     <main className="progress-page">
       <div className="series-head">
-        <h1>Progress</h1>
+        <h1>{medium === "all" ? "Progress" : `Progress · ${CHIP_NAMES[medium]}`}</h1>
         <p className="lede">What you are in the middle of, and what you have finished</p>
       </div>
       <Tablist tabs={tabs} selected={tab} label="Progress" panelId="progress-panel">

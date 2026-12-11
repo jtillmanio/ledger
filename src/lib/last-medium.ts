@@ -8,7 +8,7 @@ export const MEDIUM_MAX_AGE = 60 * 60 * 24 * 365;
 export const MEDIA = ["comics", "books", "watch"] as const;
 export type Medium = (typeof MEDIA)[number];
 
-const isMedium = (v: string | undefined): v is Medium => MEDIA.some((m) => m === v);
+export const isMedium = (v: string | undefined): v is Medium => MEDIA.some((m) => m === v);
 
 /** The medium a path is under (`/comics`, `/books/list`), or null for any other. */
 export function mediumOf(pathname: string): Medium | null {

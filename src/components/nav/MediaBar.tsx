@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { mediumOf, type Medium } from "@/lib/last-medium";
 import { Icon } from "./Icons";
-import { inGroup, NAV_ITEMS, type NavItem } from "./items";
+import { inGroup, itemPath, NAV_ITEMS, type NavItem } from "./items";
 import { NavLink } from "./NavLink";
 import SearchButton from "./SearchButton";
 import TabRow from "./TabRow";
@@ -41,7 +41,7 @@ export default function MediaBar({ items = NAV_ITEMS, lastMedium = null, inbox =
       <MediumButton items={items} medium={medium} pathname={pathname} />
       <SearchButton className="iconbtn search" />
       {settings && (
-        <NavLink item={settings} current={pathname === settings.href} className="iconbtn gear">
+        <NavLink item={settings} current={pathname === itemPath(settings)} className="iconbtn gear">
           <Icon name="settings" />
           <span className="sr-only">{settings.label}</span>
         </NavLink>
