@@ -1,7 +1,7 @@
 ---
 id: TASK-198
 title: 8.8 Watch status: In flight · Up next · Done (1 of 3) — /watch/status for films and shows
-status: Review
+status: Done
 depends_on: [TASK-187]
 size: M
 model: sonnet
