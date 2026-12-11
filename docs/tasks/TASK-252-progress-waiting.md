@@ -26,6 +26,7 @@ A series you're reading and have caught up on shows under *Waiting for the next 
 - **Drawn as *On hold* is:** a collapsed group under *In the middle of* with its count (`src/components/OnHold.tsx` is the pattern), opened by keyboard. With TASK-249's roll-up, a waiting series nested under its universe keeps its parent's place; a waiting row names its state in text.
 - Design: `design/mockups.html` § `progress` (*On hold* a collapsed group, closed and open); the mockup draws *Waiting for the next one* at 360, 834 and desktop before it is built (`ui.redrawFiles`). Grey, calm: no amber, no red (STYLE_GUIDE §14.2).
 - Decisions: D-224, D-118, D-119, D-109. Hard rules 2, 4, 6.
+- *From TASK-249 (5.41, PR #462):* `progressRows` now works out each books level's `own_section` (`book_rows`, from its own follow), pulls in the holders of a level in the middle (`pulled`), and gives every member of a tree its root's section, the most active of the members' own (`book_rows_placed`: middle 1, on hold 2, completed 3, `MIN` over the root). A waiting series is a fourth `own_section`: decide where it ranks, so a waiting series under a universe with something in the middle sits in the middle tree, and whether a tree whose only active member is waiting goes to *Waiting* as a whole. `ProgressRow` also gained `subseries` (the kind text, `kindLabel` in `src/lib/progress.ts`).
 
 ## Acceptance criteria
 

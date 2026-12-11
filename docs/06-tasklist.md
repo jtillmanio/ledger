@@ -562,7 +562,7 @@ with the task that first reads it.
 | ✅ | 5.38c → TASK-225, TASK-226 | Recommended, or by reason: the planning sheet's two views | M | _Owner, 2026-12-08, at TASK-219's plan gate (D-220); not a cutover gate; Check proposed_ | 5.38, 5.38b, 5.33, 5.34 |
 | ✅ | 5.39 → TASK-220, TASK-221 | A reread can go On deck | S | _Owner intake, 2026-12-07 (D-218); not a cutover gate; Check proposed_ | 5.26, 5.33 |
 | ✅ | 5.40 → TASK-222 | The Library search finds a series and a universe | S | _Owner intake, 2026-12-07 (D-218); not a cutover gate; Check proposed_ | 5.24, 5.23 |
-|  | 5.41 → TASK-248, TASK-249 | Follow the narrowest thing you're reading; what holds it rolls up | M | _Owner intake, 2026-12-10 (D-224, amends D-117, D-119); not a cutover gate; Check proposed_ | 5.12, 2.2h, 5.38b |
+| ✅ | 5.41 → TASK-248, TASK-249 | Follow the narrowest thing you're reading; what holds it rolls up | M | _Owner intake, 2026-12-10 (D-224, amends D-117, D-119); not a cutover gate; Check proposed_ | 5.12, 2.2h, 5.38b |
 |  | 5.42 → TASK-250 | Or keep going, top down | S | _Owner intake, 2026-12-10 (D-224); not a cutover gate; Check proposed_ | 2.2d, 5.41 |
 |  | 5.43 → TASK-251, TASK-252 | Caught up: waiting for the next one | M | _Owner intake, 2026-12-10 (D-224); not a cutover gate; Check proposed_ | 5.41, 4.2 |
 |  | 5.44 → TASK-253 | Progress says it's for every medium, and opens on yours | S | _Owner intake, 2026-12-10 (D-224, amends D-109); not a cutover gate; Check proposed_ | 5.12, 6.25 |

@@ -1,7 +1,7 @@
 ---
 id: TASK-249
 title: 5.41 Follow the narrowest thing you're reading (2 of 2) — Progress rolls up to the outermost holder
-status: In progress
+status: Review
 depends_on: []
 size: M
 model: opus
@@ -29,7 +29,7 @@ On `/progress`, everything you're reading appears under the universe or series t
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim. This part proves the `progressRows` half of the `npm test` clause and the browser half. TASK-248 proves the finish clauses): (proposed; the owner agrees it by merging or edits it first)
+- [x] AC-1 (roadmap **Check:**, verbatim. This part proves the `progressRows` half of the `npm test` clause and the browser half. TASK-248 proves the finish clauses): (proposed; the owner agrees it by merging or edits it first)
 `npm test`: with universe U `tracking` holding series S followed
 `reading` (book 1 read, book 2 To read), and series D `tracking` holding
 subseries W followed `reading` (one book read, one To read),
@@ -41,10 +41,10 @@ in U2 follows U2; a series followed by hand keeps its follow through a
 finish in its subseries. In the browser (0.11) at 390 and 1280px: each
 row names its kind in text, a nested row sits inside its parent's row,
 axe passes.
-- [ ] AC-2: Given AC-1's fixture plus series T in U, `tracking` with one book read and one To read, then T is nested under U (not in *On hold*), and U's section is *In the middle of*.
-- [ ] AC-3: Given universe V whose only series R is completed (every book read) and nothing in V followed `reading`, then V and R are under *Completed* exactly as today.
-- [ ] AC-4: A series holding subseries reads *Series · n subseries* with n its live subseries; a universe reads *Universe*; a series in no universe with no subseries reads *Series*.
-- [ ] AC-5: `/progress` meets the UX floor (`docs/04-design.md` § 10): the nested rows are inside their parent's list item, every row's name is a link where it has a page and text where it hasn't (a subseries), contrast and targets as the page has them, nothing resolves to `--danger`, screenshots at 390, 768 and 1280px.
+- [x] AC-2: Given AC-1's fixture plus series T in U, `tracking` with one book read and one To read, then T is nested under U (not in *On hold*), and U's section is *In the middle of*.
+- [x] AC-3: Given universe V whose only series R is completed (every book read) and nothing in V followed `reading`, then V and R are under *Completed* exactly as today.
+- [x] AC-4: A series holding subseries reads *Series · n subseries* with n its live subseries; a universe reads *Universe*; a series in no universe with no subseries reads *Series*.
+- [x] AC-5: `/progress` meets the UX floor (`docs/04-design.md` § 10): the nested rows are inside their parent's list item, every row's name is a link where it has a page and text where it hasn't (a subseries), contrast and targets as the page has them, nothing resolves to `--danger`, screenshots at 390, 768 and 1280px.
 
 ## Out of scope
 
@@ -72,8 +72,11 @@ axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- `docs/02-architecture.md`'s `/progress` route row still says rows nest under a parent (D-119) without the roll-up: name the outermost holder of a *Reading* follow as the row (D-224) (approved at plan)
-- TASK-252 (*Waiting for the next one*) reads `progressRows`, whose sections are now a tree's (the most active of what the outermost holder holds): it decides where a waiting series inside a rolled-up universe goes (approved at plan)
+- `docs/02-architecture.md`'s `/progress` route row still says rows nest under a parent (D-119) without the roll-up: name the outermost holder of a *Reading* follow as the row (D-224) (approved at plan) → docs/02-architecture.md § 5. Routes and data access
+- TASK-252 (*Waiting for the next one*) reads `progressRows`, whose sections are now a tree's (the most active of what the outermost holder holds): it decides where a waiting series inside a rolled-up universe goes (approved at plan) → docs/tasks/TASK-252-progress-waiting.md § Context
+- The development copy has no *Reading* follow, so the manual step's Cosmere › Stormlight and Discworld › subseries can't be seen there (ui-verifier; the dev copy shows Cosmere, Discworld and the rest in *On hold*, correctly) → not tracked: the owner's preview walk reads production's follows; `npm run db:refresh` brings them to development when the owner wants
+- A nested subseries row has no chevron column, so its meter and `read / total` sit about 14px further right than its parent's (ui-verifier, at 768 and 1280) → not tracked: unchanged by this task (a row with no page has never drawn a chevron, task 5.12), and the mockup draws it so
+- *Series · 1 subseries* reads with the plural noun (ui-verifier) → not tracked: "subseries" is its own plural
 
 ## Plan
 
@@ -110,13 +113,21 @@ Approved 2026-12-11 (owner: "approve plan with recommendations"; the plan-gate q
 
 _Filled by /implement-task. One line per round._
 
+- Verify R1 PASS (3602 tests; progress.spec.ts w390/w360 19 passed) | CI R1 PASS (4a2ac46c, every shard) | Claude PR review: no issues
+- Spec R1 CHANGES (close-out only: Follow-ups bullets lacked destinations; every AC PASS) | Schema R1 APPROVE (3 MINOR: no skip-level test, taken; no index on books.subseries_id, negligible; own section not exposed, intended)
+- Plan revision 1 (the long kind wraps beneath the name; skip-level unit test) | progress.spec.ts R2 FAIL (skeleton size at w360: PART's name squeezed) → fixed | Verify R2 PASS (3603) | CI R2 PASS (1fedec1d, every shard)
+- Audit R1 PASS (every AC PROVEN; AC-3 and "only Reading pulls" GUARD by design; the wrap's name-height check DISCRIMINATING, 72px at base)
+- UI R1 PASS on what the dev copy shows (360–1280: kind words, nesting, links, no scroll, wrap, axe 0, ~0.5 s); the manual step's Reading case not showable there (no Reading follow in development) → owner's preview walk
+- Spec R2 APPROVE (the round-2 diff, plus the close-out follow-ups check: 2 placed, 3 not tracked, no ticks due); schema not re-run (no `src/db/` change since its APPROVE)
+- Drift R1 update first (behind 2; main changed test/e2e/helpers.ts) → rebased on 88b3272d, which accepted TASK-248 (#461): 5.41 ticked in the roadmap and the task list | Verify R3 PASS (3603; progress.spec.ts 19 passed) on the rebased head
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 2 (spec), 1 (schema, audit, UI)
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 1
