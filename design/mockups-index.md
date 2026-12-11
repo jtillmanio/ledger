@@ -62,7 +62,7 @@ line numbers below drift after an edit.
 | `rebalance` | Rebalance sheet and the settled stretch year, on Plan (task 2.7); 834px frame, the sheet over Plan (task 6.24, TASK-146; E15); the quarter you're in on Plan with its pace line, kept and not, and the sheet on the quarter (task 5.27, TASK-174) | 8542–8608 |
 | `planmonth` | Plan rail — estimates, stacks, drag (month retired, D-38) | 8022–8071 |
 | `watchempty` | Watch — first run | 8072–8117 |
-| `watchlistpage` | Watch list — rows, filters and saved views: a view open, an *added* row, *Removed from this view* open (task 8.3, TASK-190; drawn from B16–B19) | 9652–9701 |
+| `watchlistpage` | Watch list — rows, filters and saved views: a view open, an *added* row, *Removed from this view* open (task 8.3, TASK-190; drawn from B16–B19) | 9656–9705 |
 | `palette` | Ctrl K — search and verbs | 8118–8168 |
 
 ### Viewport frames (roadmap 1.8)
