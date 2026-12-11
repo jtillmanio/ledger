@@ -5,6 +5,7 @@
 // the flip). Hue identifies data, never navigation: icons are neutral.
 import { mediumOf, type Medium } from "@/lib/last-medium";
 import { addHref } from "@/lib/last-run";
+import { progressHref } from "@/lib/progress";
 
 export type NavGroup = "media" | "medium" | "global" | "foot";
 export type IconName =
@@ -103,6 +104,30 @@ export function withLastRun(items: NavItem[], runId: string | null): NavItem[] {
   return items.map((i) => (i.id === "comics-add" ? { ...i, href: addHref(runId) } : i));
 }
 
+/**
+ * Where the nav's Progress opens (task 5.44, D-224 (4), amending D-109's *All*): on the medium you came from,
+ * as the page's chip spells it. Comics and books have a chip; watch has none until its rows (8.8), and no
+ * medium at all (a fresh device on /inbox) is *All*.
+ */
+export const progressNavHref = (medium: Medium | null): string =>
+  progressHref("middle", medium === "books" || medium === "comics" ? medium : "all");
+
+/**
+ * The medium the nav's Progress opens on (5.44): this screen's own, else the last one visited since the page
+ * loaded, else the one the cookie named. A cookie that named none (a fresh device) is no medium, so *All*.
+ */
+export const progressMedium = (here: Medium | null, visited: Medium | null, cookie: { medium: Medium; named: boolean } | null): Medium | null =>
+  here ?? visited ?? (cookie?.named ? cookie.medium : null);
+
+/** The items with Progress aimed at `medium`'s chip (5.44). */
+export function withProgressMedium(items: NavItem[], medium: Medium | null): NavItem[] {
+  const href = progressNavHref(medium);
+  return items.map((i) => (i.id === "progress" ? { ...i, href } : i));
+}
+
+/** An item's path: its href without a query, which is what a screen's pathname is compared with. */
+export const itemPath = (i: NavItem): string => i.href.split("?")[0];
+
 /** What every bar draws: the enabled items, in order. */
 export function visibleItems(items: NavItem[] = NAV_ITEMS): NavItem[] {
   return items.filter((i) => i.enabled);
@@ -136,11 +161,11 @@ export const tabRowItems = (items: NavItem[], medium: Medium | null): NavItem[] 
  * that holds the medium's detail pages.
  */
 export function currentItem(list: NavItem[], pathname: string): NavItem | undefined {
-  const exact = list.find((i) => i.href === pathname) ?? list.find((i) => i.currentOn?.test(pathname));
+  const exact = list.find((i) => itemPath(i) === pathname) ?? list.find((i) => i.currentOn?.test(pathname));
   if (exact) return exact;
   const under = list
-    .filter((i) => !i.dash && pathname.startsWith(`${i.href}/`))
-    .sort((a, b) => b.href.length - a.href.length)[0];
+    .filter((i) => !i.dash && pathname.startsWith(`${itemPath(i)}/`))
+    .sort((a, b) => itemPath(b).length - itemPath(a).length)[0];
   if (under) return under;
   return list.find((i) => i.holdsDetail && mediumOf(pathname) === i.medium);
 }

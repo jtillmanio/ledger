@@ -12,7 +12,11 @@ import { SheetCloseProvider } from "../src/components/Sheet";
 import NavRail from "../src/components/nav/NavRail";
 import Sidebar from "../src/components/nav/Sidebar";
 import ShellFrame from "../src/components/nav/ShellFrame";
-import { currentItem, mediumItems, NAV_ITEMS, tabRowItems, visibleItems, withLastRun, type NavItem } from "../src/components/nav/items";
+import {
+  currentItem, mediumItems, NAV_ITEMS, progressMedium, progressNavHref, tabRowItems, visibleItems, withLastRun, withProgressMedium, type NavItem,
+} from "../src/components/nav/items";
+
+const inGroupGlobal = (items: NavItem[]) => visibleItems(items).filter((i) => i.group === "global");
 
 const nav = vi.hoisted(() => ({ pathname: "/comics" }));
 vi.mock("next/navigation", () => ({
@@ -594,6 +598,94 @@ describe("Progress (task 5.12, AC-5)", () => {
     for (const medium of ["comics", "books", "watch"] as const) {
       expect(mediumItems(NAV_ITEMS, medium).map((i) => i.id)).not.toContain("progress");
     }
+  });
+});
+
+describe("Progress opens on your medium, and says it spans media (task 5.44, TASK-253, D-224)", () => {
+  const progress = (items: NavItem[]) => items.find((i) => i.id === "progress")!;
+  const current = (html: string) => [...html.matchAll(/<a [^>]*aria-current="page"[^>]*>(?:(?!<\/a>).)*<\/a>/g)].map((m) => m[0]);
+
+  it("the href names books or comics, and nothing for no medium or for watch, which has no chip yet (AC-2)", () => {
+    expect(progressNavHref("books")).toBe("/progress?medium=books");
+    expect(progressNavHref("comics")).toBe("/progress?medium=comics");
+    expect(progressNavHref(null)).toBe("/progress");
+    expect(progressNavHref("watch")).toBe("/progress");
+  });
+
+  it("withProgressMedium changes the Progress item's href and no other item (AC-2)", () => {
+    for (const [medium, href] of [["books", "/progress?medium=books"], ["comics", "/progress?medium=comics"], ["watch", "/progress"], [null, "/progress"]] as const) {
+      const items = withProgressMedium(NAV_ITEMS, medium);
+      expect(progress(items).href, String(medium)).toBe(href);
+      expect(items.filter((i) => i.id !== "progress"), String(medium)).toEqual(NAV_ITEMS.filter((i) => i.id !== "progress"));
+    }
+  });
+
+  it("every bar draws the books href, and not the bare one, from a books page (AC-2)", () => {
+    nav.pathname = "/books/list";
+    for (const [name, html] of Object.entries(bars(withProgressMedium(NAV_ITEMS, "books")))) {
+      expect(html, name).toContain('href="/progress?medium=books"');
+      expect(html, name).not.toContain('href="/progress"');
+    }
+  });
+
+  it("the frame hands the page's own medium to all three bars, and none from a screen under none (AC-1, AC-2)", () => {
+    for (const [path, href] of [["/books/list", "/progress?medium=books"], ["/comics/runs", "/progress?medium=comics"], ["/watch", "/progress"], ["/inbox", "/progress"]] as const) {
+      nav.pathname = path;
+      const html = renderToString(<ShellFrame inbox={null}><main>page</main></ShellFrame>);
+      expect(html.split(`href="${href}"`).length - 1, path).toBe(3);
+    }
+  });
+
+  it("opens on this screen's medium, else the last one visited, else the one the cookie named, and on All for a cookie that named none (AC-1)", () => {
+    const named = (medium: "comics" | "books" | "watch") => ({ medium, named: true });
+    expect(progressMedium("books", "comics", named("comics"))).toBe("books");
+    expect(progressMedium(null, "books", named("comics"))).toBe("books");
+    expect(progressMedium(null, null, named("books"))).toBe("books");
+    // No cookie reads as comics for the tab row, but names no medium: a fresh device opens Progress on All.
+    expect(progressMedium(null, null, { medium: "comics", named: false })).toBeNull();
+    expect(progressMedium(null, null, null)).toBeNull();
+    expect(progressNavHref(progressMedium(null, null, { medium: "comics", named: false }))).toBe("/progress");
+  });
+
+  it("is still current on /progress, with the books href, in the tab row, the rail and the sidebar (AC-3)", () => {
+    nav.pathname = "/progress";
+    const items = withProgressMedium(NAV_ITEMS, "books");
+    for (const [name, html] of Object.entries(bars(items))) {
+      const links = current(name === "the phone bar" ? tabRow(html) : html);
+      expect(links.filter((a) => a.includes('href="/progress?medium=books"')), name).toHaveLength(1);
+      expect(links.filter((a) => a.includes('href="/inbox"')), name).toHaveLength(0);
+    }
+    expect(currentItem(tabRowItems(items, "books"), "/progress")?.id).toBe("progress");
+    expect(currentItem(inGroupGlobal(items), "/progress")?.id).toBe("progress");
+    nav.pathname = "/inbox";
+    for (const html of Object.values(bars(items))) expect(current(html).filter((a) => a.includes("/progress"))).toHaveLength(0);
+  });
+
+  it("the tab row names Across media in text before Inbox, as a span that is no link and is not hidden (AC-1, AC-4)", () => {
+    const label = '<span class="tabhead">Across media</span>';
+    // In a medium: the divider, then the label, then Inbox. With no medium yet there is no divider, and the label still leads.
+    for (const [path, last, divider] of [["/books/list", null, true], ["/settings", "books", true], ["/settings", null, false]] as const) {
+      nav.pathname = path;
+      const row = tabRow(renderToString(<MediaBar lastMedium={last} />));
+      expect(row, path).toContain(label);
+      expect(row.indexOf(label), path).toBeLessThan(row.indexOf('href="/inbox"'));
+      expect(row.replace(/<a [^>]*>.*?<\/a>/g, ""), path).toContain(label);
+      expect(row.includes('class="tabdiv"'), path).toBe(divider);
+      if (divider) expect(row.indexOf('class="tabdiv"'), path).toBeLessThan(row.indexOf(label));
+      expect(row.match(/aria-hidden/g) ?? [], path).toHaveLength(divider ? 1 : 0);
+    }
+  });
+
+  it("the tablet rail names Across media in text under its rule, a group named by it (AC-1, AC-4)", () => {
+    nav.pathname = "/books/list";
+    const html = renderToString(<NavRail inbox={null} />);
+    const group = /<div role="group" aria-labelledby="([^"]+)" class="rail-group">/.exec(html.slice(html.indexOf('class="rail-rule"')));
+    expect(group).not.toBeNull();
+    const label = `<span id="${group![1]}" class="rail-across">Across media</span>`;
+    expect(html).toContain(label);
+    expect(html.indexOf('class="rail-rule"')).toBeLessThan(html.indexOf(label));
+    expect(html.indexOf(label)).toBeLessThan(html.indexOf('href="/inbox"'));
+    expect(html.slice(html.indexOf(label) - 20, html.indexOf(label))).not.toContain("<a ");
   });
 });
 

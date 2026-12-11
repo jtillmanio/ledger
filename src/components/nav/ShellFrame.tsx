@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { mediumOf, type Medium } from "@/lib/last-medium";
 import { IconSprite } from "./Icons";
-import { NAV_ITEMS, withLastRun } from "./items";
+import { NAV_ITEMS, progressMedium, withLastRun, withProgressMedium } from "./items";
 import MediaBar from "./MediaBar";
 import NavRail from "./NavRail";
 import Sidebar from "./Sidebar";
@@ -31,12 +31,14 @@ export function RememberRun({ runId }: { runId: string }) {
 // The medium the tab row draws on a screen with none (/inbox, /settings; 2.2i). The server's
 // cookie read streams in (`RememberMedium`); the medium you visited since the page loaded wins
 // over it, because the root layout isn't drawn again on a client navigation.
-const LastMediumContext = createContext<(medium: Medium) => void>(() => {});
+// `named` says whether the cookie really named a medium: the tab row falls back to comics without one, but
+// the nav's Progress must not (5.44), so a fresh device opens it on *All*.
+const LastMediumContext = createContext<(medium: Medium, named: boolean) => void>(() => {});
 
 /** The server's last medium, handed to the nav once it streams in. Draws nothing. */
-export function RememberMedium({ medium }: { medium: Medium }) {
+export function RememberMedium({ medium, named = true }: { medium: Medium; named?: boolean }) {
   const remember = useContext(LastMediumContext);
-  useEffect(() => remember(medium), [remember, medium]);
+  useEffect(() => remember(medium, named), [remember, medium, named]);
   return null;
 }
 
@@ -52,7 +54,9 @@ export default function ShellFrame({ inbox, lastRun, lastMedium, children }: {
   inbox: React.ReactNode; lastRun?: React.ReactNode; lastMedium?: React.ReactNode; children: React.ReactNode;
 }) {
   const pathname = usePathname();
-  const [cookieMedium, setCookieMedium] = useState<Medium | null>(null);
+  const [cookie, setCookie] = useState<{ medium: Medium; named: boolean } | null>(null);
+  const setCookieMedium = useCallback((medium: Medium, named: boolean) => setCookie({ medium, named }), []);
+  const cookieMedium = cookie?.medium ?? null;
   const [visited, setVisited] = useState<Medium | null>(null);
   const here = mediumOf(pathname);
   if (here && here !== visited) setVisited(here);
@@ -60,7 +64,9 @@ export default function ShellFrame({ inbox, lastRun, lastMedium, children }: {
   const remembered = useCallback((id: string) => setRun((r) => (r.added ? r : { id, added: false })), []);
   const added = useCallback((id: string) => setRun({ id, added: true }), []);
   const api = useMemo(() => ({ remembered, added }), [remembered, added]);
-  const items = useMemo(() => withLastRun(NAV_ITEMS, run.id), [run.id]);
+  // Progress opens on the medium you came from (5.44); none of the three is *All*.
+  const opensOn = progressMedium(here, visited, cookie);
+  const items = useMemo(() => withProgressMedium(withLastRun(NAV_ITEMS, run.id), opensOn), [run.id, opensOn]);
   return (
     <LastRunContext.Provider value={api}>
       <LastMediumContext.Provider value={setCookieMedium}>

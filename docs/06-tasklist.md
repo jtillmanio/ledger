@@ -566,7 +566,7 @@ with the task that first reads it.
 | ✅ | 5.41 → TASK-248, TASK-249 | Follow the narrowest thing you're reading; what holds it rolls up | M | _Owner intake, 2026-12-10 (D-224, amends D-117, D-119); not a cutover gate; Check proposed_ | 5.12, 2.2h, 5.38b |
 | ✅ | 5.42 → TASK-250 | Or keep going, top down | S | _Owner intake, 2026-12-10 (D-224); not a cutover gate; Check proposed_ | 2.2d, 5.41 |
 |  | 5.43 → TASK-251, TASK-252 | Caught up: waiting for the next one | M | _Owner intake, 2026-12-10 (D-224); not a cutover gate; Check proposed_ | 5.41, 4.2 |
-|  | 5.44 → TASK-253 | Progress says it's for every medium, and opens on yours | S | _Owner intake, 2026-12-10 (D-224, amends D-109); not a cutover gate; Check proposed_ | 5.12, 6.25 |
+| ✅ | 5.44 → TASK-253 | Progress says it's for every medium, and opens on yours | S | _Owner intake, 2026-12-10 (D-224, amends D-109); not a cutover gate; Check proposed_ | 5.12, 6.25 |
 |  | 5.45 → TASK-254 | A book in hand you didn't plan takes room in the quarter you're in | S | _Owner intake, 2026-12-10 (D-224); not a cutover gate; Check proposed_ | 5.21, 1.9b |
 |  | 5.46 | A finish puts nothing On deck past a subseries you aren't following | S | _From TASK-248 (PR #458; D-226); not a cutover gate; Check proposed_ | 5.36, 5.41 |
 | ✅ | 1.17c → TASK-151, TASK-152 | Log a past read of a book already read | S | _Owner intake, 2026-11-24; Phase 1's, listed here with the book surfaces; not a cutover gate; Check proposed_ | 1.17b |

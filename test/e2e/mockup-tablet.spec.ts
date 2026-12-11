@@ -507,11 +507,11 @@ test.describe("6.25 AC-6 · the phone bars and tab rows from A5–A7", ONCE, () 
     expect(bar).toContain(`d="${chevron}"`);
   });
 
-  test("every phone tab row ends with the divider, Inbox with its count, and Progress", () => {
+  test("every phone tab row ends with the divider, the words Across media (task 5.44), Inbox with its count, and Progress", () => {
     const rows = [...MOCKUP.matchAll(/<nav class="tabrow"[^>]*>([\s\S]*?)<\/nav>/g)].map((m) => m[1]);
     expect(rows.length).toBeGreaterThan(30);
     for (const row of rows) {
-      expect(row).toMatch(/<span class="tabdiv" aria-hidden="true"><\/span><a( aria-current="page")?>Inbox <span class="count">\d+<\/span><\/a><a>Progress<\/a>$/);
+      expect(row).toMatch(/<span class="tabdiv" aria-hidden="true"><\/span><span class="tabhead">Across media<\/span><a( aria-current="page")?>Inbox <span class="count">\d+<\/span><\/a><a>Progress<\/a>$/);
       expect(row.match(/class="tabdiv"/g)).toHaveLength(1);
     }
   });

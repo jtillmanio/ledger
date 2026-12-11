@@ -463,10 +463,10 @@ test.describe("the phone's medium button, search and gear (6.25)", () => {
       await expect(thumb).toBeVisible();
       await expect(thumb.getByRole("button", { name: /search/i })).toHaveCount(0);
       await expect(thumb.getByRole("link", { name: /search/i })).toHaveCount(0);
-      // The tab row ends with the divider, Inbox and Progress.
+      // The tab row ends with the divider, the words Across media (5.44), Inbox and Progress.
       const tail = await page.locator(".bar .tabrow").evaluate((nav) =>
-        [...nav.children].slice(-3).map((el) => (el.classList.contains("tabdiv") ? "divider" : el.getAttribute("href"))));
-      expect(tail, media.label).toEqual(["divider", "/inbox", "/progress"]);
+        [...nav.children].slice(-4).map((el) => (el.classList.contains("tabdiv") ? "divider" : el.classList.contains("tabhead") ? el.textContent : el.getAttribute("href")?.split("?")[0])));
+      expect(tail, media.label).toEqual(["divider", "Across media", "/inbox", "/progress"]);
       await expectNoAxeViolations(page, RULES, "header.bar");
       await screenshot(page, testInfo, `medium-bar-360${media.href.replace("/", "-")}`);
 
@@ -609,7 +609,7 @@ test.describe("the tablet rail, the icon rail's menu and the sidebar (6.25)", ()
       const y = async (sel: string) => (await rail.locator(sel).first().boundingBox())!.y;
       const order = [
         await y(".rail-well"), await y('a[href="/books/add"]'), await y(".rail-rule"), await y('a[href="/inbox"]'),
-        await y('a[href="/progress"]'), await y('button[aria-label="Search (Ctrl K)"]'), await y('a[href="/settings"]'),
+        await y('a[href^="/progress"]'), await y('button[aria-label="Search (Ctrl K)"]'), await y('a[href="/settings"]'),
       ];
       expect(order, `${width}: in order`).toEqual([...order].sort((a, b) => a - b));
       await expect(rail.getByRole("link", { name: /^Inbox/ })).toContainText(`${E2E_INBOX_COUNT}`);
@@ -818,7 +818,7 @@ test.describe("the tablet rail, the icon rail's menu and the sidebar (6.25)", ()
     await expect(across.getByRole("link")).toHaveCount(2);
     await expect(across.getByRole("link").first()).toHaveAttribute("href", "/inbox");
     await expect(across.getByRole("link").first()).toContainText(`${E2E_INBOX_COUNT}`);
-    await expect(across.getByRole("link").last()).toHaveAttribute("href", "/progress");
+    await expect(across.getByRole("link").last()).toHaveAttribute("href", /^\/progress(\?medium=\w+)?$/);
     expect(await at(list)).toBeLessThan(await at(across));
 
     expect(await small(page, "nav.side", 24), "every target").toEqual([]);
