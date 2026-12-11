@@ -98,7 +98,7 @@ Approved by the owner (2026-12-11, "approve plan with recommendations").
 
 ## Review log
 
-Verify R1 PASS (touched: 98 vitest, watch-status.spec 3/3 at w390-light) | CI R1 PASS (e2e full 10/10, every area; e2e-budget pass) | Schema R1 APPROVE (3 MINOR, none blocking) | Spec R1 APPROVE | Audit R1 PASS (every AC PROVEN) | UI R1 PASS (6 widths, light and dark; Waiting group not buildable from dev data, covered by the spec) | Claude PR review: no issues
+Verify R1 PASS (touched: 98 vitest, watch-status.spec 3/3 at w390-light) | CI R1 PASS (e2e full 10/10, every area; e2e-budget pass) | Schema R1 APPROVE (3 MINOR, none blocking) | Spec R1 APPROVE | Audit R1 PASS (every AC PROVEN) | UI R1 PASS (6 widths, light and dark; Waiting group not buildable from dev data, covered by the spec) | Claude PR review: no issues | Drift R1 update first (behind 2, #463; conflicts in shard-times.json and query-budget.test.ts, both appends) → rebased | Verify R2 FAIL (owner-checklist.test.ts: the new box lacked *after the switch:*) → fixed | Verify R2b PASS
 
 ## Blocked
 
@@ -106,7 +106,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds: 1
+- Verify rounds: 2
 - Review rounds: 1
 - First-pass AC FAILs: 0
 - Plan revisions after approval: 0

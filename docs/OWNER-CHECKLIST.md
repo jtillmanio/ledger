@@ -114,6 +114,8 @@ blocked on it: 2.4, 2.6 and 2.9 assert relationships, not counts.
       leaves them out. Drawing them needs columns on `title_status` (a start
       date, a dropped date, a reason), a schema change that is your call.
       Should they be stored, and which task builds them?
+      *after the switch:* watch isn't part of either cutover, and its rows
+      draw without these three facts.
 
 ## Actions from follow-ups
 
