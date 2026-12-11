@@ -1,7 +1,7 @@
 ---
 id: TASK-251
 title: 5.43 Caught up (1 of 2) — Hardcover's main-book count and completion for each series
-status: In progress
+status: Review
 depends_on: []
 size: M
 model: opus
@@ -28,7 +28,7 @@ Each series knows, from Hardcover, how many main books it has and whether it is 
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim. This part proves the Hardcover data behind the `npm test` clause's fixtures (*Hardcover giving 5 main books, not complete*). TASK-252 proves the sections and the browser half): (proposed; the owner agrees it by merging or edits it first)
+- [x] AC-1 (roadmap **Check:**, verbatim. This part proves the Hardcover data behind the `npm test` clause's fixtures (*Hardcover giving 5 main books, not complete*). TASK-252 proves the sections and the browser half): (proposed; the owner agrees it by merging or edits it first)
 `npm test`: with series S followed `reading` at positions 1, 2, 2.1 and
 3, where 1, 2 and 3 are read and 2.1 is To read, and Hardcover giving 5
 main books, not complete, S is under *Waiting for the next one* and in
@@ -39,9 +39,9 @@ position 4, To read, puts S under *In the middle of* with it next. In the
 browser (0.11) at 390 and 1280px: *Waiting for the next one* is a
 collapsed group under *In the middle of* that opens by keyboard, nothing
 resolves to `--danger`, axe passes.
-- [ ] AC-2: Given a recorded Hardcover response (fixture) for a book whose featured series reports 5 main books and not complete, the parser in `src/lib/hardcover.ts` answers `{ mainBooks: 5, complete: false }` for that series, and `etl/enrich_books.py`'s parser answers the same from the same fixture.
-- [ ] AC-3: Given the backfill run against a mocked Hardcover, a series with a live book gets `hardcover_main_books` and `hardcover_complete` written; a series Hardcover doesn't know keeps NULL; a series' `total_books` is never changed.
-- [ ] AC-4: Given `etl/data/book_details.csv` carrying the two fields for a series, `etl/extract.py` writes them into `seed/book_series.csv`, and a series without them gets empty cells; `npm run db:generate` produces one migration adding the two nullable columns.
+- [x] AC-2: Given a recorded Hardcover response (fixture) for a book whose featured series reports 5 main books and not complete, the parser in `src/lib/hardcover.ts` answers `{ mainBooks: 5, complete: false }` for that series, and `etl/enrich_books.py`'s parser answers the same from the same fixture.
+- [x] AC-3: Given the backfill run against a mocked Hardcover, a series with a live book gets `hardcover_main_books` and `hardcover_complete` written; a series Hardcover doesn't know keeps NULL; a series' `total_books` is never changed.
+- [x] AC-4: Given `etl/data/book_details.csv` carrying the two fields for a series, `etl/extract.py` writes them into `seed/book_series.csv`, and a series without them gets empty cells; `npm run db:generate` produces one migration adding the two nullable columns.
 
 ## Out of scope
 
@@ -66,7 +66,13 @@ resolves to `--danger`, axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- Two `book_details.csv` matches are wrong: *Guards! Guards!* matched Hardcover 469704, "Guards! Guards!: The Play", and *The Eye of the World* matched 474308, "The Eye of the World, Part 2 of 2: To The Blight". 1.14b's `: subtitle` rule (D-99) takes a stage adaptation or a split volume as the book, which skews its page count and cover → new roadmap item (approved at plan)
+- Two `book_details.csv` matches are wrong: *Guards! Guards!* matched Hardcover 469704, "Guards! Guards!: The Play", and *The Eye of the World* matched 474308, "The Eye of the World, Part 2 of 2: To The Blight". 1.14b's `: subtitle` rule (D-99) takes a stage adaptation or a split volume as the book, which skews its page count and cover → docs/05-roadmap.md § 4.7 (new; approved at plan), placed in docs/06-tasklist.md § M16
+- What TASK-252 needs to know of the columns: NULL both = no Hardcover data (test `hardcover_complete IS NULL`, since Hardcover sends complete or nothing); `hardcover_main_books` counts announced books (Stormlight 10, five published), so "how many aren't in the Library" is honest only for a complete series; when the columns fill on production and development → docs/tasks/TASK-252-progress-waiting.md § Context
+- `.claude/rules/schema.md`'s backfill bullet said "nothing runs it on a schedule", but the Calibre sync calls it after each run (4.4) → .claude/rules/schema.md § A book with no Hardcover id is backfilled in the app (fixed in this PR; approved at close-out)
+- Schema review R1 (MINOR): a book Hardcover's answer omits is cached as no series for a week → not tracked: the ids are the Ledger's own matched Hardcover ids, so an omission means Hardcover no longer has the book, not a transient gap
+- Schema review R1 (MINOR): a series that loses its pick (a tie, a renamed series) keeps its last facts, and the refresh's write doesn't re-check the stored values → not tracked: documented behaviour ("left as it is"); the values are source facts and the write is idempotent
+- Spec and schema review R2 (info): when one Hardcover series' books disagree on its count, extract takes the most common facts and the app the first book's; two Hardcover series of one name count as one in extract → not tracked: only between two refreshes, and the nightly backfill settles the live data
+- `seed/book_series.csv`'s new columns are empty until the owner's next `npm run enrich:books` (book_details.csv carries no series facts yet); production fills at the sync's first backfill after Release → not tracked: in the PR's How it was verified and the final report
 
 ## Plan
 
@@ -96,7 +102,7 @@ Approved 2026-12-11 (owner, at the plan gate: the columns as proposed, the task 
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 PASS (3636 tests; `test/e2e-guard.test.ts` failed once writing Playwright's shared transform cache in %TEMP%, environment, and passed on rerun) | CI R1 PASS (4d13263a, every area) | Schema R1 APPROVE (3 MINOR, not tracked) | Spec R1 APPROVE (2 advisories: tie rule → fixed in 1ee5f56b; re-extract both workbooks → done, only seed/book_series.csv differs) | Verify R2 PASS (3641 tests) | CI R2 PASS (1ee5f56b) | Schema R2 APPROVE | Spec R2 APPROVE | Audit R1 PASS (every AC PROVEN; "runs only on the last page" a guard) | UI not run (no UI)
 
 ## Blocked
 
@@ -104,7 +110,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 2
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0 (the tie rule's fix stayed inside step 5)

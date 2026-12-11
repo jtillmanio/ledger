@@ -227,8 +227,9 @@ Release, test isolation) and the Hard rules a reviewer checks.
   author, still live. Series and position
   fill nothing (D-87); a differing `series_position` is reported. A proposal or
   two matches fill nothing and are listed. It writes straight into `books`, so
-  it reaches the live database only through the deployed app (D-18); nothing
-  runs it on a schedule.
+  it reaches the live database only through the deployed app (D-18). The
+  Calibre sync calls it after each run (4.4, D-133: by hand or weekly; nightly
+  once 4.4d is built); nothing else runs it.
 - **Hardcover says how many main books a series has and whether it is
   complete** (task 5.43, D-224). `book_series.hardcover_main_books` (its
   `primary_books_count`: whole-number positions, announced books included)
