@@ -396,7 +396,15 @@ export async function watchViewList(id: string): Promise<ViewList | null> {
     SELECT id, name, filters FROM watch_views WHERE id = ${id}
   `;
   if (!row) return null;
-  const view = { id: row.id, name: row.name, filters: storedFilter(row.filters) };
+  return watchViewRows({ id: row.id, name: row.name, filters: storedFilter(row.filters) });
+}
+
+/**
+ * `watchViewList`'s list for a view already read (`watchViews()` answers each one's filters): one statement, so
+ * the list page, which reads `watchViews()` for its toolbar row anyway, opens a view in two waves, not three
+ * (task 8.3, TASK-190; `test/query-budget.test.ts`).
+ */
+export async function watchViewRows(view: WatchView): Promise<ViewList> {
   const rows = await listRows(view.filters, view.id);
   // No filters match nothing here (an empty filter is the whole list to `watchList`): every addition is by hand.
   const filtered = isFiltered(view.filters);

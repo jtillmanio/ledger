@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DashboardVerbs, HeaderVerbs, ThumbBar } from "@/components/ThumbBar";
-import TitleRow from "@/components/TitleRow";
+import TitleRow, { titleFacts } from "@/components/TitleRow";
 import { TmdbCredit } from "@/components/TmdbCredit";
 import WatchFilters from "@/components/WatchFilters";
+import { PutBack, ViewsRow, WatchViewsProvider } from "@/components/WatchViews";
 import WatchSearch from "@/components/WatchSearch";
-import { watchFacets, watchList } from "@/db/watch-queries";
+import { watchFacets, watchList, watchViewRows, watchViews, type ListRow, type ViewRow, type WatchFacets, type WatchView } from "@/db/watch-queries";
 import { requireUserId } from "@/lib/auth";
-import { WATCH_LIST_PATH, isFiltered, parseWatchFilter } from "@/lib/watch-filters";
+import { WATCH_LIST_PATH, isFiltered, parseViewId, parseWatchFilter } from "@/lib/watch-filters";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Watch list · Ledger" };
@@ -19,14 +20,45 @@ export const metadata: Metadata = { title: "Watch list · Ledger" };
 // facts, a show's derived progress, and the status, day and rating in place. The facets (the whole list's
 // counts, and what the chips offer) say whether anything is tracked, so the list may come back empty under a
 // filter (TASK-188): then the filters stay and the page says nothing matches, with a way to clear them. The
-// filters are `?kind=…&genre=…` (`src/lib/watch-filters.ts`); the list and the facets are one wave. TMDB is
-// credited at the foot of every /watch page (8.1, its free tier's condition).
+// filters are `?kind=…&genre=…` (`src/lib/watch-filters.ts`). TMDB is credited at the foot of every /watch page
+// (8.1, its free tier's condition).
+//
+// Saved views (task 8.3, TASK-190; frames B16–B18): the toolbar row above the controls lists them, and
+// `?view=<id>` opens one. Its filters set the chips, its members are `watchViewRows`' (*filter ∪ added −
+// removed*, TASK-189): a row there by hand carries a grey *added* tag, and the titles taken out list under a
+// collapsed *Removed from this view*, each with *Put back*. A view with nothing in it is an empty slate whose one
+// action opens the whole list, where every row's ⋯ has *Add to view…*. An id that names no view opens the plain
+// list. Reads: without a view, the list, the facets and the views together (one wave); with one, the views first
+// (the open view's filters are among them), then its list and the facets (two waves; test/query-budget.test.ts).
 export default async function WatchList({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requireUserId();
-  const filter = parseWatchFilter(await searchParams);
-  const [rows, facets] = await Promise.all([watchList(filter), watchFacets(filter.person)]);
+  const params = await searchParams;
+  const viewId = parseViewId(params);
+  const known = viewId ? await watchViews() : null;
+  const view: WatchView | null = known?.find((v) => v.id === viewId) ?? null;
+  const filter = view ? view.filters : parseWatchFilter(params);
+  let views: WatchView[];
+  let rows: (ListRow | ViewRow)[];
+  let removed: ListRow[] = [];
+  let facets: WatchFacets;
+  if (view) {
+    let list;
+    [list, facets] = await Promise.all([watchViewRows(view), watchFacets(filter.person)]);
+    ({ rows, removed } = list);
+    views = known!;
+  } else if (known) {
+    [rows, facets] = await Promise.all([watchList(filter), watchFacets(filter.person)]);
+    views = known;
+  } else {
+    [rows, facets, views] = await Promise.all([watchList(filter), watchFacets(filter.person), watchViews()]);
+  }
   const tracking = facets.total > 0;
   const filtered = isFiltered(filter);
+  const names = views.map((v) => ({ id: v.id, name: v.name }));
+  const current = view ? { id: view.id, name: view.name } : null;
+  const byHand = rows.filter((r) => "added" in r && r.added).length;
+  // A row's ⋯ has something to offer: a view to add to, or the view to take it out of.
+  const menu = current !== null || names.length > 0;
   return (
     <DashboardVerbs config={{ kind: "empty", verb: tracking ? { label: "+ Add", href: "/watch/add" } : { label: "Save to inbox", href: "/inbox" } }}>
       <main>
@@ -38,33 +70,67 @@ export default async function WatchList({ searchParams }: { searchParams: Promis
           <HeaderVerbs />
         </header>
         {tracking ? (
-          <div className="dash-cols watch-cols">
-            <aside className="dash-side watch-side" aria-label="Filters">
-              <WatchFilters filter={filter} facets={facets} />
-            </aside>
-            <div className="dash-main">
-              {filtered ? (
-                <p className="lede watch-count">
-                  <span className="mono">{rows.length}</span> of <span className="mono">{facets.total}</span> match.
-                </p>
-              ) : (
-                <p className="lede watch-count">
-                  <span className="mono">{facets.total}</span> tracked: <span className="mono">{facets.films}</span> {facets.films === 1 ? "film" : "films"},{" "}
-                  <span className="mono">{facets.shows}</span> {facets.shows === 1 ? "show" : "shows"}.
-                </p>
-              )}
-              {rows.length > 0 ? (
-                <div className="rows title-rows">
-                  {rows.map((row) => <TitleRow key={row.id} row={row} />)}
-                </div>
-              ) : (
-                <div className="empty watch-empty">
-                  <b>Nothing matches these filters.</b>
-                  <Link href={WATCH_LIST_PATH} prefetch={false} className="btn sec">Clear filters</Link>
-                </div>
-              )}
+          <WatchViewsProvider views={names} current={current}>
+            <ViewsRow views={names} current={current} filter={filter} filtered={filtered} />
+            <div className="dash-cols watch-cols">
+              <aside className="dash-side watch-side" aria-label="Filters">
+                <WatchFilters filter={filter} facets={facets} />
+              </aside>
+              <div className="dash-main">
+                {view ? (
+                  <p className="lede watch-count">
+                    <span className="mono">{rows.length}</span> in <b>{view.name}</b>
+                    {byHand > 0 && <>, plus <span className="mono">{byHand}</span> added by hand</>}.
+                  </p>
+                ) : filtered ? (
+                  <p className="lede watch-count">
+                    <span className="mono">{rows.length}</span> of <span className="mono">{facets.total}</span> match.
+                  </p>
+                ) : (
+                  <p className="lede watch-count">
+                    <span className="mono">{facets.total}</span> tracked: <span className="mono">{facets.films}</span> {facets.films === 1 ? "film" : "films"},{" "}
+                    <span className="mono">{facets.shows}</span> {facets.shows === 1 ? "show" : "shows"}.
+                  </p>
+                )}
+                {rows.length > 0 ? (
+                  <div className="rows title-rows">
+                    {rows.map((row) => <TitleRow key={row.id} row={row} added={"added" in row && row.added} menu={menu} />)}
+                  </div>
+                ) : view ? (
+                  <div className="slate view-empty">
+                    <b>{filtered ? `Nothing in ${view.name} now.` : `Nothing in ${view.name} yet.`}</b>
+                    <p>Add titles to it with <i>Add to view…</i> on any title&rsquo;s ⋯ in the whole list.</p>
+                    <Link href={WATCH_LIST_PATH} prefetch={false} className="btn">Open the whole list</Link>
+                  </div>
+                ) : (
+                  <div className="empty watch-empty">
+                    <b>Nothing matches these filters.</b>
+                    <Link href={WATCH_LIST_PATH} prefetch={false} className="btn sec">Clear filters</Link>
+                  </div>
+                )}
+                {removed.length > 0 && (
+                  <details className="view-removed">
+                    <summary>Removed from this view <span className="n">{removed.length}</span></summary>
+                    <ul className="view-removed-list">
+                      {removed.map((r) => {
+                        const facts = titleFacts(r);
+                        return (
+                          <li key={r.id} className="view-removed-row" data-title-id={r.id}>
+                            <span className="rb">
+                              <span className="row-title">{r.name}</span>
+                              {r.person && <span className="row-sub">{r.kind === "tv" ? "Created by" : "Directed by"} {r.person}</span>}
+                              {facts && <span className="row-sub">{facts}</span>}
+                            </span>
+                            <PutBack titleId={r.id} name={r.name} />
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </details>
+                )}
+              </div>
             </div>
-          </div>
+          </WatchViewsProvider>
         ) : (
           <WatchSearch first />
         )}

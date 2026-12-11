@@ -62,6 +62,7 @@ line numbers below drift after an edit.
 | `rebalance` | Rebalance sheet and the settled stretch year, on Plan (task 2.7); 834px frame, the sheet over Plan (task 6.24, TASK-146; E15); the quarter you're in on Plan with its pace line, kept and not, and the sheet on the quarter (task 5.27, TASK-174) | 8542–8608 |
 | `planmonth` | Plan rail — estimates, stacks, drag (month retired, D-38) | 8022–8071 |
 | `watchempty` | Watch — first run | 8072–8117 |
+| `watchlistpage` | Watch list — rows, filters and saved views: a view open, an *added* row, *Removed from this view* open (task 8.3, TASK-190; drawn from B16–B19) | 9650–9697 |
 | `palette` | Ctrl K — search and verbs | 8118–8168 |
 
 ### Viewport frames (roadmap 1.8)
@@ -267,7 +268,7 @@ The second design review is drawn in `design/MR-Main.dc.html` and the sixteen `d
 | `titledetail` | B20–B24, `MR-B2-Watch-screens-1`: film, show and season sheets; a stale *Where to watch* | 8.4 (*Where to watch*, *Check for new seasons*: 8.9) |
 | `watchadd` | B25–B27, `MR-B2-Watch-screens-2` (D-177): *Watched through*; the TMDB error as a grey × with *Save to inbox*; `watchempty` is the first run | 8.2 |
 | `franchise` | B28–B29, `MR-B2-Watch-screens-2` | 8.5 |
-| — (new) the watch list and saved views; shelves; the person page | B16–B19 · B30, B18 · B31 | 8.3 · 8.6 · 8.10 |
+| — (new) the watch list and saved views; shelves; the person page | B16–B19 · B30, B18 · B31; the watch list and its saved views drawn as `watchlistpage` (task 8.3, TASK-190: the rows, the filters, the views row, *added* and *Removed* open; B18's *Add these to a shelf…* and B19's desktop rail stay B's drawing) | 8.3 (**drawn**) · 8.6 · 8.10 |
 | — (new) music | C1–C20, `MR-C-Music-1`, `-2` | 9.0 (the mockup frames), then 9.2–9.7 |
 | — (new) games; `settings`' *Your platforms* | D1–D18, `MR-D-Games-1`, `-2` | 10.0 (the mockup frames), then 10.2–10.6 |
 | `bdash` (*where the book sits*) | E1–E6, `MR-E-Review-1`: the kind keys, an indent per level, fixed meter and count columns (MR-D19) | 6.21 (**redrawn**, TASK-137) |

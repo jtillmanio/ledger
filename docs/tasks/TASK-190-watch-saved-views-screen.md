@@ -1,14 +1,14 @@
 ---
 id: TASK-190
 title: 8.3 Lists and season progress (5 of 5) — saved views on the list: save, rename, add by hand, remove, put back
-status: Ready
+status: In progress
 depends_on: [TASK-189]
 size: M
 model: sonnet
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 88b3272d
 ---
 
 # TASK-190 — 8.3 Lists and season progress (5 of 5) — saved views on the list: save, rename, add by hand, remove, put back
@@ -76,7 +76,25 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved by the owner with the recommendations below (2026-12-11, `/implement-task TASK-190 (approve plan with recommendations)`).
+
+**Steps**
+1. `src/lib/watch-filters.ts`: `?view=<id>` is the one key a saved view takes (`watchViewHref(id)`, `parseViewId(params)`); a view's link is `/watch/list?view=<id>`, and a filter chip changed inside a view goes to the plain filtered list (the view's filters are its own; no PATCH for filters exists).
+2. `src/db/watch-queries.ts`: export `watchViewRows(view)` (the second half of `watchViewList`, which now calls it), so the page reads `watchViews()` once for the toolbar and the open view's filters, then the view's rows with the facets: no view, one wave (list, facets, views: 3 queries); a view, two waves (views, then rows and facets: 3 queries). `test/query-budget.test.ts` adds a `/watch/list?view` route at `{ queries: 3, waves: 2 }` with its reason, and `/watch/list` rises to 3 queries, 1 wave.
+3. `src/components/WatchViews.tsx` (new, client): the toolbar row `role="group" aria-label="Saved views"` as B16: *All* and each view are links (`aria-current` on the open one), then *+ Save view* when the list is filtered and no view is open, otherwise *+ New view* (a view with no filters); the open view gets a `⋯` menu (*Rename…*, *Delete view*). One name sheet (the shared `Sheet`) serves save, new and rename, a 409's reason under the field (`field-err`). Also `TitleViewMenu` (a row's `⋯`: *Add to view…*, which opens a sheet listing the other views; *Remove from this view* in a view) and `PutBack`. Every write pushes an Undo (`POST /api/watch/views { undo }`) and refreshes or navigates (save/new → the view; delete → the plain list; their undo back). The sheets load lazily, as `ToastOffer` does, to keep `/watch/list`'s own JS near its ceiling. *(Revision 1, in Phase 2: the lazy sheets need a module of their own, so they are `src/components/WatchViewSheets.tsx` (new), an eleventh file.)* *(Revision 2, in Phase 3: two suites pin what the branch adds. `test/e2e/shard-times.json` gets the new spec's time (the shard plan's balance, as #457 did), and `docs/review/copy-pass.md` a `watchlistpage` section (every screen in the index has one).)*
+4. `src/components/TitleRow.tsx`: the grey `added` badge (`bdg kind`, B16) beside the title, and an optional row menu slot.
+5. `src/app/watch/list/page.tsx`: reads the view; the chips show its filters (AC-2); the lede reads *N in **View**, plus M added by hand.* (B19's wording); an empty view is a `--raise` empty slate (*Nothing in Favourites yet.* with one action, *Open the whole list*); *Removed from this view · N* is a native `<details>` at the foot (collapsed, B16; open, B17), each row with *Put back*. An unknown `?view=` opens the plain list.
+6. `src/app/globals.css`: the views row, the `added` badge, the fold and the row `⋯` (tokens only, 44px targets).
+7. `test/e2e/watch-views.spec.ts` (new, `@area: watch`, run once at w390-light): the Check's browser clauses and AC-2 to AC-5, including the floor's screenshots at every `ui.viewports` width, light and dark.
+8. `design/mockups.html` + `design/mockups-index.md`: a new `watchlistpage` frame (phone 360) drawn from what 8.3 built (rows, the filters, the views row, *added*, *Removed* open), its notes naming B16–B19 and what differs (*2h 49m*, the views as links, *+ New view*, the view's `⋯`); the index's "— (new) the watch list and saved views" row marked **drawn** for 8.3.
+
+**Test strategy**: AC-1 (browser clauses), AC-2, AC-3, AC-4 and AC-5 → `test/e2e/watch-views.spec.ts` (one test per AC, plus a floor test); the two-wave read → `test/query-budget.test.ts`. The Check's non-browser clauses are TASK-186–189's tests, already merged.
+
+**Size check**: 10 files (8 code and tests, 2 for the mockup redraw `ui.redrawFiles` requires). Kept whole on the recommendation: this is already the 5th part of a split, and the redraw belongs in the same PR (standing rule 6).
+
+**Risks**: `/watch/list`'s JS ceiling (12,400 B; Lighthouse only while `LIGHTHOUSE_MODE` is on); the e2e budget (main is over D-161's ceiling: an `e2e-growth` label is the owner's word, asked, never assumed).
+
+**Follow-ups (approved at plan)**: none found at planning.
 
 ## Review log
 

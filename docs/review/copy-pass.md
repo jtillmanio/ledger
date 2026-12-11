@@ -478,6 +478,14 @@ No strings to change. The live-API lines (searching, busy, no answer) are the ad
 
 *Applied:* TASK-165 (2026-11-30).
 
+## `watchlistpage` — Watch list and saved views
+
+No strings to change.
+
+Drawn and built after the pass (task 8.3, TASK-190): the saved views' strings were written to the rules above (`src/components/WatchViews.tsx`, `src/components/WatchViewSheets.tsx`, `src/app/watch/list/page.tsx`, `src/components/TitleRow.tsx`). A failure states itself and stops (*Couldn't add Frozen to Nolan.*), and the toasts state the result (*Added Frozen to Nolan*, *Deleted Nolan* · *no title changed*). The list's own rows and filters (TASK-187, TASK-188) are `watchlist`'s, below, not reviewed by the pass.
+
+*Reviewed:* 41 strings in 4 files; none to change.
+
 ## `shared` — Navigation, the undo toast and the other shared parts (no screen id)
 
 | # | String | Where | Proposal | Specs | Mark |

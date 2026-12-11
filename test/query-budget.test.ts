@@ -81,7 +81,12 @@ const BUDGET: Record<string, { queries: number; waves: number }> = {
   // is the watch list itself, every title with its facts, credit and seasons. Task 8.3 (TASK-188) adds the facets:
   // the whole list's counts and what the filter chips offer, in the list's own wave. No titles is the first run.
   // Task 8.7 (TASK-196) moved the list here from /watch.
-  "/watch/list": { queries: 2, waves: 1 },
+  // 3: task 8.3 (TASK-190) adds the saved views (one read, by name) for the toolbar row, in the same wave.
+  "/watch/list": { queries: 3, waves: 1 },
+  // A saved view open (task 8.3, TASK-190; `?view=<id>`): the views first, since the open view's filters are
+  // among them and its list needs them; then its list (`watchViewRows`, one statement) and the facets, together.
+  // Two waves rather than three: `watchViewList(id)` would read the view again before its list.
+  "/watch/list?view": { queries: 3, waves: 2 },
   // The watch dashboard (task 8.7, TASK-196): whether anything is tracked (the first run), Now, Up next with its
   // chips, Paused and *2026 so far*, TASK-195's reads, one statement each and all in one wave.
   "/watch": { queries: 5, waves: 1 },
@@ -159,6 +164,11 @@ beforeEach(async () => {
   // A show with a season, for its page (task 8.4).
   await sql`INSERT INTO titles (id, tmdb_id, kind, name) VALUES ('tv-1', 1, 'tv', 'Show')`;
   await sql`INSERT INTO seasons (id, title_id, season_number, name) VALUES ('tv-1-s1', 'tv-1', 1, 'Season 1')`;
+  // A saved view holding the show by hand, for the list with a view open (task 8.3, TASK-190). truncateAll leaves
+  // watch_views (no title cascades to it), so the last test's view goes first.
+  await sql`DELETE FROM watch_views`;
+  await sql`INSERT INTO watch_views (id, name, filters) VALUES ('v', 'View', '{"kind":"tv"}')`;
+  await sql`INSERT INTO watch_view_titles (view_id, title_id, kind) VALUES ('v', 'tv-1', 'added')`;
 });
 
 async function measure(render: () => Promise<unknown>) {
@@ -209,6 +219,8 @@ const pages: [string, () => Promise<unknown>][] = [
   ["/settings/calibre", async () => (await import("../src/app/settings/calibre/page")).default()],
   ["/watch", async () => (await import("../src/app/watch/page")).default({ searchParams: Promise.resolve({}) })],
   ["/watch/list", async () => (await import("../src/app/watch/list/page")).default({ searchParams: Promise.resolve({}) })],
+  ["/watch/list?view", async () =>
+    (await import("../src/app/watch/list/page")).default({ searchParams: Promise.resolve({ view: "v" }) })],
   ["/watch/add", async () =>
     (await import("../src/app/watch/add/page")).default({ searchParams: Promise.resolve({}) })],
   ["/watch/title/[id]", async () =>

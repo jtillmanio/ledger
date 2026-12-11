@@ -141,6 +141,19 @@ export function watchFilterHref(filter: WatchFilter): string {
 /** Whether anything narrows the list. */
 export const isFiltered = (filter: WatchFilter): boolean => watchFilterHref(filter) !== WATCH_LIST_PATH;
 
+/**
+ * A saved view's link (task 8.3, TASK-190): `?view=<id>` and nothing else, since the view holds its own filters
+ * (TASK-189). A filter chip changed inside a view links to the plain list with that filter (`watchFilterHref`):
+ * a view's filters change only by saving another view.
+ */
+export const watchViewHref = (id: string) => `${WATCH_LIST_PATH}?view=${encodeURIComponent(id)}`;
+
+/** The id `?view=` names, or undefined: the first non-empty value, within the id's cap (`MAX_ID`'s 300). */
+export function parseViewId(params: ParamsLike): string | undefined {
+  const v = all(params, "view").map((s) => s.trim()).find((s) => s !== "");
+  return v && v.length <= 300 ? v : undefined;
+}
+
 /** The filter with `genre` added when it isn't on, taken off when it is. */
 export function toggleGenre(filter: WatchFilter, genre: string): WatchFilter {
   const on = filter.genres ?? [];
