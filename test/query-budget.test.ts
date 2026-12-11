@@ -90,6 +90,9 @@ const BUDGET: Record<string, { queries: number; waves: number }> = {
   // The watch dashboard (task 8.7, TASK-196): whether anything is tracked (the first run), Now, Up next with its
   // chips, Paused and *2026 so far*, TASK-195's reads, one statement each and all in one wave.
   "/watch": { queries: 5, waves: 1 },
+  // Watch status (task 8.8, TASK-198): In flight, Up next with its chips, and Done with Stopped, one statement
+  // each and all in one wave, so the counts on the strip are the rows.
+  "/watch/status": { queries: 3, waves: 1 },
   // The add screen (task 8.2): the page asks nothing; TMDB is asked by the route when you search.
   "/watch/add": { queries: 0, waves: 0 },
   // A film's or show's page and sheet (task 8.4, TASK-191): its facts, credits, record, seasons and history, one read.
@@ -221,6 +224,8 @@ const pages: [string, () => Promise<unknown>][] = [
   ["/watch/list", async () => (await import("../src/app/watch/list/page")).default({ searchParams: Promise.resolve({}) })],
   ["/watch/list?view", async () =>
     (await import("../src/app/watch/list/page")).default({ searchParams: Promise.resolve({ view: "v" }) })],
+  ["/watch/status", async () =>
+    (await import("../src/app/watch/status/page")).default({ searchParams: Promise.resolve({}) })],
   ["/watch/add", async () =>
     (await import("../src/app/watch/add/page")).default({ searchParams: Promise.resolve({}) })],
   ["/watch/title/[id]", async () =>

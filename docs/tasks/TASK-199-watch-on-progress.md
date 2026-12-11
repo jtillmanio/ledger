@@ -24,6 +24,7 @@ The *In the middle of* and *Completed* page includes the shows and franchises yo
 - `/progress` (`src/app/progress/page.tsx`, `src/lib/progress.ts`, `src/components/ProgressRows.tsx`, built by 5.12) has *In the middle of · Completed* and a chip per medium. Watch adds shows (*in the middle of*: `watching`; *completed*: `watched`) and franchises (from `franchise_progress`: some but not all watched; all watched); films only if the plan says so. Frame E9 (`design/MR-E-Review-*.dc.html`, MR-D23) draws them.
 - `rowHref` links each row to its sheet or franchise page; `byMedium` and `MediumChip` gain *Watch*.
 - Decisions: D-109, MR-D23. Design: E9; mockup `progress`.
+- *From TASK-198 (8.8, PR #465), open question for the plan:* which season is a show's "next"? `/watch/status`'s *Watching* (`watchInFlight`, `src/db/watch-queries.ts`) uses `show_progress.next_season`, the lowest unwatched season. The dashboard's Paused (`watchPaused`) prefers the lowest season whose status is `watching`. With S1 watched, S2 `to_watch` and S3 `watching`, the status tab says *S2 next* while the dashboard says S3. `/progress`'s watch rows should pick one rule, and the other screen follow it.
 
 ## Acceptance criteria
 

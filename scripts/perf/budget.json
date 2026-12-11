@@ -18,6 +18,7 @@
     "settings": { "docRscBytes": 10000, "jsBytes": 21400, "requests": 25, "a11y": 100 },
     "watch": { "docRscBytes": 8400, "jsBytes": 12400, "requests": 22, "a11y": 100 },
     "watch-list": { "docRscBytes": 8400, "jsBytes": 12400, "requests": 22, "a11y": 100 },
+    "watch-status": { "docRscBytes": 9300, "jsBytes": 9600, "requests": 23, "a11y": 100 },
     "watch-add": { "docRscBytes": 11200, "jsBytes": 23300, "requests": 23, "a11y": 100 },
     "releases": { "docRscBytes": 10100, "jsBytes": 8000, "requests": 23, "a11y": 100 },
     "shelves": { "docRscBytes": 10300, "jsBytes": 5300, "requests": 23, "a11y": 100 },

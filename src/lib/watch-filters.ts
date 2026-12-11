@@ -223,6 +223,20 @@ export function upNextHref(filter: UpNextFilter): string {
   return search ? `/watch?${search}` : "/watch";
 }
 
+/** The watch status screen (task 8.8, TASK-198): its three tabs are `?tab=`, as comics' and books' are. */
+export const WATCH_STATUS_PATH = "/watch/status";
+
+/**
+ * The status screen's Up next with a filter (task 8.8, TASK-198): `/watch/status?tab=next&kind=tv&genre=Drama`,
+ * the same two keys as the dashboard's (`upNextHref`), so `parseUpNext` reads both.
+ */
+export function statusNextHref(filter: UpNextFilter): string {
+  const qs = new URLSearchParams({ tab: "next" });
+  if (filter.kind) qs.set("kind", filter.kind);
+  if (filter.genre) qs.set("genre", filter.genre);
+  return `${WATCH_STATUS_PATH}?${qs}`;
+}
+
 /** Reads `?kind=&genre=` as Up next takes them; anything else is dropped, never an error. */
 export function parseUpNext(params: Record<string, string | string[] | undefined>): UpNextFilter {
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)?.trim() || undefined;

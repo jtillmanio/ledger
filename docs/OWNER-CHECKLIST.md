@@ -106,6 +106,16 @@ blocked on it: 2.4, 2.6 and 2.9 assert relationships, not counts.
       32px with a 44px hit area? Your answer becomes a small fix task.
       *Settled 2026-11-30 at 1.31 (TASK-115): 32px with a 44px hit area on
       the phone → roadmap 6.34.*
+- [ ] **A film's start, and when and why a title was dropped (from TASK-198,
+      8.8, PR #465).** Frames B7 and B10 (`design/MR-B1-Watch-dashboard-2.dc.html`)
+      draw a film's start day (*started 20 Nov*) on In flight, and a drop's
+      month and reason (*Dropped after S6 · Mar 2026*, a grey reason line)
+      under Stopped. Nothing stores any of the three, so `/watch/status`
+      leaves them out. Drawing them needs columns on `title_status` (a start
+      date, a dropped date, a reason), a schema change that is your call.
+      Should they be stored, and which task builds them?
+      *after the switch:* watch isn't part of either cutover, and its rows
+      draw without these three facts.
 
 ## Actions from follow-ups
 

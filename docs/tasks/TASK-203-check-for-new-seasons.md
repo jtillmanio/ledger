@@ -25,6 +25,7 @@ When you ask, the app re-reads every show that is still running, adds any new se
 - **The pattern** is 5.8's *Checked 3 days ago · Check now* (the entry): a grey line with its date, refreshed only on the press, never on a page render (MR-Q22; `.claude/rules/ui.md`).
 - A daily cron for it is a later option, with 7.6.
 - Decisions: D-74, MR-Q8, MR-Q22. Design: B8.
+- *From TASK-198 (8.8, PR #465):* `/watch/status`'s In flight draws *Waiting for a new season* (caught-up returning shows, `WatchStatusPanel.tsx`) without its foot, *Checked 3 days ago · Check now* (frames B7, B8, B15). That foot is this task's check: it belongs under the Waiting group too, alongside the dashboard and the show's sheet.
 
 ## Acceptance criteria
 

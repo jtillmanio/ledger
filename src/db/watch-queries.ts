@@ -622,3 +622,211 @@ export async function watchTracksAny(): Promise<boolean> {
   const [row] = await sql<{ any: boolean }[]>`SELECT EXISTS (SELECT 1 FROM titles WHERE deleted_at IS NULL) AS any`;
   return row.any;
 }
+
+// --- /watch/status (task 8.8, TASK-198; F-12; D-177, D-179, MR-D15; frames B7–B15): the three tabs' reads. ---
+// Each tab is one statement, and the page reads all three in one wave, so every tab's count on the strip is the
+// rows that tab draws (task 1.9). A show's tab follows its show_progress state, derived from its seasons and
+// never written (2.20); a film's its title_status (none reads `to_watch`, as watch-writes' blank row is).
+// `parked` (TASK-200) and `unknown` (no season known) are on no tab, and a removed title is in nothing.
+
+/** A show under *Watching*: the season its verb marks is its next one, the first not watched. */
+export type FlightShow = {
+  id: string;
+  name: string;
+  network: string | null;
+  poster_path: string | null;
+  season_id: string;
+  next_season: number;
+  watched_seasons: number;
+  total_seasons: number;
+};
+
+/** A film under *Films*: being watched. Nothing stores the day a film was started. */
+export type FlightFilm = { id: string; name: string; release_year: number | null; runtime: number | null; poster_path: string | null };
+
+/** A show under *Waiting for a new season* (MR-D15): every season out watched, the show still running. */
+export type WaitingShow = { id: string; name: string; network: string | null; poster_path: string | null; last_season: number };
+
+export type InFlight = { watching: FlightShow[]; films: FlightFilm[]; waiting: WaitingShow[] };
+
+/**
+ * In flight (frames B7, B15): *Watching*, every show in state `watching`, the dashboard's Paused ones too (Paused
+ * is the dashboard's situation, not a status), the most recently touched first (its last touch as `watchNow`
+ * derives it, D-213 (3)), the undated last; *Films*, each film `watching`, oldest added first; and *Waiting for a
+ * new season*, each `caught_up` show (returning or in production with every season out watched), by name.
+ */
+export async function watchInFlight(): Promise<InFlight> {
+  const [row] = await sql<InFlight[]>`
+    WITH touch AS (
+      SELECT s.title_id, GREATEST(MAX(ss.watched_on), MAX(ss.started_on), MAX(e.watched_on)) AS last_touched
+      FROM seasons s
+      LEFT JOIN season_status ss ON ss.season_id = s.id
+      LEFT JOIN watch_events e   ON e.season_id = s.id
+      GROUP BY s.title_id
+    ), watching AS (
+      SELECT t.id, t.name, t.networks[1] AS network, t.poster_path, s.id AS season_id, sp.next_season,
+             sp.watched_seasons, sp.total_seasons, tc.last_touched
+      FROM show_progress sp
+      JOIN titles t      ON t.id = sp.title_id
+      JOIN seasons s     ON s.title_id = t.id AND s.season_number = sp.next_season
+      LEFT JOIN touch tc ON tc.title_id = t.id
+      WHERE sp.state = 'watching'
+    ), films AS (
+      SELECT t.id, t.name, t.release_year, t.runtime, t.poster_path, t.added_at
+      FROM titles t
+      JOIN title_status ts ON ts.title_id = t.id AND ts.status = 'watching'
+      WHERE t.kind = 'movie' AND t.deleted_at IS NULL
+    ), waiting AS (
+      SELECT t.id, t.name, t.networks[1] AS network, t.poster_path,
+             (SELECT MAX(s.season_number) FROM seasons s WHERE s.title_id = t.id AND s.season_number >= 1) AS last_season
+      FROM show_progress sp
+      JOIN titles t ON t.id = sp.title_id
+      WHERE sp.state = 'caught_up'
+    )
+    SELECT
+      (SELECT COALESCE(json_agg(json_build_object(
+                'id', id, 'name', name, 'network', network, 'poster_path', poster_path, 'season_id', season_id,
+                'next_season', next_season, 'watched_seasons', watched_seasons, 'total_seasons', total_seasons)
+              ORDER BY last_touched DESC NULLS LAST, lower(name), id), '[]'::json) FROM watching) AS watching,
+      (SELECT COALESCE(json_agg(json_build_object(
+                'id', id, 'name', name, 'release_year', release_year, 'runtime', runtime, 'poster_path', poster_path)
+              ORDER BY added_at, id), '[]'::json) FROM films) AS films,
+      (SELECT COALESCE(json_agg(json_build_object(
+                'id', id, 'name', name, 'network', network, 'poster_path', poster_path, 'last_season', last_season)
+              ORDER BY lower(name), id), '[]'::json) FROM waiting) AS waiting
+  `;
+  return row;
+}
+
+/** An Up next row on the status screen: `place` is a show's first network or a film's first studio, and
+ * `added_on` the Eastern day it was added, which orders the tab. */
+export type StatusNextRow = {
+  kind: "tv" | "movie";
+  id: string;
+  name: string;
+  next_season: number | null;
+  place: string | null;
+  release_year: number | null;
+  runtime: number | null;
+  total_seasons: number | null;
+  poster_path: string | null;
+  added_on: string;
+};
+
+export type StatusNext = { rows: StatusNextRow[]; genres: UpNextGenre[] };
+
+/**
+ * Up next (frames B9, B14; D-179: no stored order, no Reorder): every film `to_watch` and every show in state
+ * `to_watch` (nothing started), oldest added first. Unlike the dashboard's Up next, a started show waiting on its
+ * next season isn't here: it is In flight (the Check: a show with 1 of 3 seasons watched is in In flight only).
+ * The kind narrows the tab and the genre narrows it again without reordering it; the chips count the tab for
+ * the kind before the genre narrows it, so choosing one never hides the others. Most titles first, then by name.
+ */
+export async function watchStatusNext(filter: UpNextFilter = {}): Promise<StatusNext> {
+  const kind = filter.kind ?? null;
+  const genre = filter.genre ?? null;
+  const [row] = await sql<StatusNext[]>`
+    WITH queue AS (
+      SELECT 'tv' AS kind, t.id, t.name, sp.next_season, t.networks[1] AS place, t.release_year, t.runtime,
+             sp.total_seasons, t.poster_path, t.genres, t.added_at
+      FROM show_progress sp
+      JOIN titles t ON t.id = sp.title_id
+      WHERE sp.state = 'to_watch'
+      UNION ALL
+      SELECT 'movie', t.id, t.name, NULL, t.studios[1], t.release_year, t.runtime, NULL, t.poster_path, t.genres,
+             t.added_at
+      FROM titles t
+      LEFT JOIN title_status ts ON ts.title_id = t.id
+      WHERE t.kind = 'movie' AND t.deleted_at IS NULL AND COALESCE(ts.status, 'to_watch') = 'to_watch'
+    ), kinds AS (
+      SELECT * FROM queue WHERE ${kind}::text IS NULL OR kind = ${kind}::text
+    ), shown AS (
+      SELECT * FROM kinds WHERE ${genre}::text IS NULL OR ${genre}::text = ANY (genres)
+    )
+    SELECT
+      (SELECT COALESCE(json_agg(json_build_object(
+                'kind', kind, 'id', id, 'name', name, 'next_season', next_season, 'place', place,
+                'release_year', release_year, 'runtime', runtime, 'total_seasons', total_seasons,
+                'poster_path', poster_path, 'added_on', (added_at AT TIME ZONE 'America/New_York')::date::text)
+              ORDER BY added_at, id), '[]'::json) FROM shown) AS rows,
+      (SELECT COALESCE(json_agg(json_build_object('genre', c.genre, 'titles', c.titles)
+              ORDER BY c.titles DESC, c.genre), '[]'::json)
+       FROM (SELECT g AS genre, COUNT(DISTINCT kinds.id)::int AS titles
+             FROM kinds, unnest(kinds.genres) g GROUP BY g) c) AS genres
+  `;
+  return row;
+}
+
+/** A Done row: a film's latest watch day, or a show's last season finished (`last_season`, NULL on a film);
+ * `year` is that day's, NULL when it is unknown. `rating` is the title's own. */
+export type DoneRow = {
+  kind: "tv" | "movie";
+  id: string;
+  name: string;
+  poster_path: string | null;
+  watched_on: string | null;
+  year: number | null;
+  last_season: number | null;
+  rating: number | null;
+};
+
+/** A *Stopped* row: a dropped film or show; a show's `watched_seasons` says how far it got (NULL on a film). */
+export type StoppedRow = {
+  kind: "tv" | "movie";
+  id: string;
+  name: string;
+  poster_path: string | null;
+  release_year: number | null;
+  watched_seasons: number | null;
+};
+
+export type WatchDone = { done: DoneRow[]; stopped: StoppedRow[] };
+
+/**
+ * Done (frame B10): every film `watched` and every show in state `watched` (every season watched, the show over),
+ * most recent first and the undated last. A film's day is its latest logged watch, else its stored day (a seed or
+ * an import logged none); a show's the latest of its seasons'. A caught-up show isn't here: it waits In flight.
+ * *Stopped* is every `dropped` film and show, by name.
+ */
+export async function watchDone(): Promise<WatchDone> {
+  const [row] = await sql<WatchDone[]>`
+    WITH done AS (
+      SELECT 'movie' AS kind, t.id, t.name, t.poster_path,
+             COALESCE((SELECT MAX(e.watched_on) FROM watch_events e WHERE e.title_id = t.id), ts.watched_on) AS watched_on,
+             NULL::int AS last_season, ts.rating
+      FROM titles t
+      JOIN title_status ts ON ts.title_id = t.id AND ts.status = 'watched'
+      WHERE t.kind = 'movie' AND t.deleted_at IS NULL
+      UNION ALL
+      SELECT 'tv', t.id, t.name, t.poster_path,
+             (SELECT MAX(ss.watched_on) FROM seasons s JOIN season_status ss ON ss.season_id = s.id
+              WHERE s.title_id = t.id AND s.season_number >= 1),
+             (SELECT MAX(s.season_number) FROM seasons s WHERE s.title_id = t.id AND s.season_number >= 1),
+             ts.rating
+      FROM show_progress sp
+      JOIN titles t ON t.id = sp.title_id
+      LEFT JOIN title_status ts ON ts.title_id = t.id
+      WHERE sp.state = 'watched'
+    ), stopped AS (
+      SELECT 'movie' AS kind, t.id, t.name, t.poster_path, t.release_year, NULL::int AS watched_seasons
+      FROM titles t
+      JOIN title_status ts ON ts.title_id = t.id AND ts.status = 'dropped'
+      WHERE t.kind = 'movie' AND t.deleted_at IS NULL
+      UNION ALL
+      SELECT 'tv', t.id, t.name, t.poster_path, t.release_year, sp.watched_seasons
+      FROM show_progress sp
+      JOIN titles t ON t.id = sp.title_id
+      WHERE sp.state = 'dropped'
+    )
+    SELECT
+      (SELECT COALESCE(json_agg(json_build_object(
+                'kind', kind, 'id', id, 'name', name, 'poster_path', poster_path, 'watched_on', watched_on::text,
+                'year', extract(year FROM watched_on)::int, 'last_season', last_season, 'rating', rating)
+              ORDER BY watched_on DESC NULLS LAST, lower(name), id), '[]'::json) FROM done) AS done,
+      (SELECT COALESCE(json_agg(json_build_object(
+                'kind', kind, 'id', id, 'name', name, 'poster_path', poster_path, 'release_year', release_year,
+                'watched_seasons', watched_seasons)
+              ORDER BY lower(name), id), '[]'::json) FROM stopped) AS stopped
+  `;
+  return row;
+}

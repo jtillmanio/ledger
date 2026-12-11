@@ -78,7 +78,8 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "books-add", label: "Add", href: "/books/add", icon: "plus", enabled: true, group: "medium", medium: "books" },
 
   { id: "watch-dash", label: "Dashboard", href: "/watch", icon: "layout-dashboard", enabled: true, group: "medium", medium: "watch", dash: true },
-  { id: "watch-status", label: "Status", href: "/watch/status", icon: "list-checks", enabled: false, group: "medium", medium: "watch" },
+  // In flight · Up next · Done for films and shows (task 8.8, TASK-198), the 1.9 screen comics and books have.
+  { id: "watch-status", label: "Status", href: "/watch/status", icon: "list-checks", enabled: true, group: "medium", medium: "watch" },
   // Every film and show, with the filters (task 8.3), on its own page since 8.7 made /watch the dashboard (TASK-196, frame B1).
   // It holds the title sheets, which open from its rows (8.4).
   { id: "watch-list", label: "List", href: "/watch/list", icon: "list", enabled: true, group: "medium", medium: "watch", holdsDetail: true },

@@ -91,13 +91,12 @@ describe("NAV_ITEMS (AC-2)", () => {
     expect(current(sheet(NAV_ITEMS, "books")).filter((a) => a.includes('href="/books"'))).toHaveLength(1);
   });
 
-  it("turns on Status for comics and books (task 1.9); Watch's waits for 8.8", () => {
-    for (const id of ["comics-status", "books-status"]) {
+  it("turns on Status for comics and books (task 1.9) and watch (task 8.8)", () => {
+    for (const id of ["comics-status", "books-status", "watch-status"]) {
       const item = NAV_ITEMS.find((i) => i.id === id)!;
       expect(item.enabled, id).toBe(true);
       expect(visibleItems(), id).toContain(item);
     }
-    expect(NAV_ITEMS.find((i) => i.id === "watch-status")?.enabled).toBe(false);
     const all = bars();
     for (const name of ["the tablet rail", "the sidebar"] as const) {
       expect(all[name], name).toContain('href="/comics/status"');
