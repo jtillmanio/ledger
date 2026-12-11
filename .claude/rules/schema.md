@@ -459,11 +459,12 @@ Release, test isolation) and the Hard rules a reviewer checks.
   have no `user_id` (D-91). `state` is `tracking` or `reading`: authored and
   stored, never derived from reads, and never a column on the catalog table.
   A finish in the app from Reading or Listening (`saveBookStatus`; task 2.2h,
-  D-117, D-127; task 5.41, D-224) sets only the narrowest of the book's
+  D-117, D-127; task 5.41, D-224, D-226) sets only the narrowest of the book's
   subseries, series and universe that has a live book neither read nor DNF
   to `reading`, in the finish's transaction: a level with nothing left is
-  skipped, and that level set `off` follows nothing wider in its place; a
-  wider level is followed by hand. Nothing else follows for you (no extract, load or sync),
+  skipped, whatever its follow; if the narrowest level with a book left is
+  set `off`, nothing wider is followed in its place; a wider level is
+  followed by hand. Nothing else follows for you (no extract, load or sync),
   except 5.38b's one-off backfill of what you had started, run once at a
   Release (D-220; migration `0047_follow_started_series`, base tables only,
   `ON CONFLICT DO NOTHING`, so a stored `off` or `tracking` stays).

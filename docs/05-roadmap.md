@@ -6704,6 +6704,24 @@ it is converted.
     instead, 100,000; with U planned in 2027-Q1, 2026-Q4 is 100,000 and
     2027-Q1 counts U as now; `plan_overage_on` puts U's words ahead of the
     planned book's in the running total; no `reading_plan` row is written.
+- ☐ 5.46 **A finish puts nothing On deck past a subseries you aren't
+  following** · S. From TASK-248 (5.41, PR #458; owner, 2026-12-11, D-226).
+  Since 5.41 a finish follows only the narrowest level with a book left, and
+  that level set *Not following* (`off`) follows nothing wider (D-226). 5.36's
+  `deckNext` (`src/db/writes.ts`) still skips an `off` subseries and puts the
+  series' next book On deck, though the finish leaves the series unfollowed,
+  and that book may be the next one of the subseries you stepped away from.
+  `deckNext` should stop where `followFinish` stops: at the first of the
+  subseries and the series with a book left, an `off` one places nothing. A
+  series followed `reading` by hand is still the level whose next book goes On
+  deck only when the subseries has nothing left (5.36's order). Not a cutover
+  gate. Depends on 5.36, 5.41.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: with subseries W (books 1 and 2) of series D (books 1 to 4),
+    nothing planned, book 1 Reading and W followed `off`, finishing book 1
+    places no book On deck and writes no follow; with W not followed, the same
+    finish follows W and puts book 2 On deck, as before; with W `off` and book
+    2 read, finishing book 1 follows D and puts book 3 On deck.
 
 ---
 

@@ -1,7 +1,7 @@
 ---
 id: TASK-248
 title: 5.41 Follow the narrowest thing you're reading (1 of 2) — a finish follows only the narrowest level
-status: In progress
+status: Review
 depends_on: []
 size: S
 model: opus
@@ -29,7 +29,7 @@ Finishing a book follows only the narrowest thing it belongs to that still has a
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim. This part proves the finish half of the `npm test` clause. TASK-249 proves the `progressRows` half and the browser half): (proposed; the owner agrees it by merging or edits it first)
+- [x] AC-1 (roadmap **Check:**, verbatim. This part proves the finish half of the `npm test` clause. TASK-249 proves the `progressRows` half and the browser half): (proposed; the owner agrees it by merging or edits it first)
 `npm test`: with universe U `tracking` holding series S followed
 `reading` (book 1 read, book 2 To read), and series D `tracking` holding
 subseries W followed `reading` (one book read, one To read),
@@ -41,9 +41,9 @@ in U2 follows U2; a series followed by hand keeps its follow through a
 finish in its subseries. In the browser (0.11) at 390 and 1280px: each
 row names its kind in text, a nested row sits inside its parent's row,
 axe passes.
-- [ ] AC-2: Given subseries W2 (2 books) in series D2 (4 books) in universe U2, nothing followed, when the last unread book of W2 is finished and D2 still has an unread book, then D2 gets a `reading` follow and W2 and U2 get none.
-- [ ] AC-3: Given W2 stored `off`, when a book of W2 is finished with W2 still having a book left, then no follow row is written for W2, D2 or U2.
-- [ ] AC-4: The finish's Undo removes or restores exactly the one follow it wrote (its prior `tracking` or no row), and `saveBookStatus`' answer lists that one follow.
+- [x] AC-2: Given subseries W2 (2 books) in series D2 (4 books) in universe U2, nothing followed, when the last unread book of W2 is finished and D2 still has an unread book, then D2 gets a `reading` follow and W2 and U2 get none.
+- [x] AC-3: Given W2 stored `off`, when a book of W2 is finished with W2 still having a book left, then no follow row is written for W2, D2 or U2.
+- [x] AC-4: The finish's Undo removes or restores exactly the one follow it wrote (its prior `tracking` or no row), and `saveBookStatus`' answer lists that one follow.
 
 ## Out of scope
 
@@ -67,8 +67,14 @@ axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- `docs/01-product.md` B29 (and its narrative near line 970) still says a finish follows the series, subseries and universe: add *amended by D-224 (5.41)* to B29's notes (approved at plan)
-- With the narrowest level `off` and a book left, `deckNext` (5.36, unchanged here) still puts the series' next book On deck though the finish no longer follows the series; unchanged from today, and the owner chose to leave it out of this task (plan gate, 2026-12-11)
+- `docs/01-product.md` B29 still said a finish follows the series, subseries and universe: *Amended by D-224 (roadmap 5.41)* added to its notes → docs/01-product.md § B29 (approved at plan)
+- With the narrowest level `off` and a book left, `deckNext` (5.36, unchanged here) still puts the series' next book On deck though the finish no longer follows the series; left out of this task at the plan gate, a roadmap item at close-out (owner, 2026-12-11) → docs/05-roadmap.md § 5.46 (new; Check proposed), docs/06-tasklist.md § M17 (and § Coverage, § Features → milestones: F-68)
+- Candidate decision: the narrowest level set *Not following* follows nothing wider at a finish (the plan gate's choice) → docs/review/decisions.md § D-226 (approved at close-out; D-224 marked *Amended by D-226*)
+- The `finishoffer` mockup's Follow… sheet drew Mistborn and Cosmere under *Now reading*, and its notes and `design/mockups-index.md`'s row said a finish follows all three → not tracked: done in this PR (plan revision, approved at close-out; `design/mockups.html` § finishoffer, § follow, `design/mockups-index.md` § finishoffer)
+- `.claude/rules/schema.md`'s new sentence read as if a skipped level's `off` stopped the walk (schema-reviewer, minor) → not tracked: done in this PR (reworded)
+- `test/undo.test.tsx`'s comment describes E10's toast with three follows → not tracked: a component test on mocked data, where the cap it checks holds for any number of follows
+- Two finishes at the same moment of a level's last two books can each follow that level (the `left` read is unlocked; schema-reviewer, minor) → not tracked: unchanged by this diff, and needs two concurrent finishes from the one reader
+- CI R1 failed `books-dashboard.spec.ts:653` (the loading geometry), a date-dependent test that fails on main's code too from 2026-12-11 → not tracked: fixed by PR #459 (another session, fix/books-loading-test-date); this branch rebases on it once merged
 
 ## Plan
 
@@ -110,9 +116,17 @@ Approved 2026-12-11. Owner's answer at the gate: a narrowest level set to *Not f
 **Risks**
 - `deckNext` with an `off` subseries holding a book left still decks the series' next book (see Follow-ups).
 
+**Revision 1 (close-out, owner, 2026-12-11):** redraw `design/mockups.html` § `finishoffer`'s fifth frame (the
+Follow… sheet: Era One alone under *Now reading*; Mistborn and Cosmere under *Keep going?*, in `bookGroupings`'
+order; every count unchanged) and add a *Changed (task 5.41)* note there and in § `follow`; reword
+`design/mockups-index.md` § `finishoffer`. Files added: `design/mockups.html`, `design/mockups-index.md`.
+
 ## Review log
 
-_Filled by /implement-task. One line per round._
+- Verify R1 PASS | touched spec R1 FAIL(1) (follows.spec.ts:559, the 5.9b case pinned the series `reading`) → fixed → R2 PASS
+- Spec R1 APPROVE | Schema R1 APPROVE (2 minor: the `deckNext` gap → 5.46; `schema.md` wording → reworded) | Audit R1 PASS (standalone clause a guard of unchanged behaviour) | UI n/a (`ui: false`, no screen or component changed)
+- Close-out check R1 CHANGES (mockups.html notes 5401 and 5404 still gave the old rule) → fixed; nit (5.46 in the task list's Coverage and Features rows) → added | R2 CHANGES (the fifth frame's Mistborn and Cosmere rows still drawn at *Reading*) → set to *Not following*
+- CI R1 FAIL (books-dashboard.spec.ts:653, w390-light: `.qcard` 13px over its skeleton; fails on main's code too from 2026-12-11, date-dependent) → PR #459 (another session) fixes it; rebase on main once merged
 
 ## Blocked
 
@@ -120,7 +134,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2 (R1 PASS; the touched spec R2 after one fix)
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 1 (the `finishoffer` mockup redraw)

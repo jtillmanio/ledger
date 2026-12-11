@@ -4209,8 +4209,8 @@ const FINISH_LEVELS = ["subseries", "series", "universe"] as const satisfies rea
  * (2.2d's `follow_next` skips a DNF too), walking its subseries, then its series, then its universe (a standalone
  * has only the last). A level with nothing left is skipped, whatever its follow. At the first with a book left
  * the walk stops: no row, or `tracking`, is raised to `reading` (owner, at 2.2h's plan gate), `reading` is left,
- * and `off` (*Not following*) stays off with nothing wider followed in its place (owner, at 5.41's plan gate:
- * stepping away from the narrowest is no reason to follow what holds it). A wider level is followed only by hand,
+ * and `off` (*Not following*) stays off with nothing wider followed in its place (D-226: stepping away from the
+ * narrowest is no reason to follow what holds it). A wider level is followed only by hand,
  * and a follow set by hand is never lowered. Authors and shelves are never followed here. Answers the follow it
  * set and what it was, for the undo: at most one.
  */
@@ -4256,7 +4256,7 @@ const DECK_LEVELS = [
  * the follow without its lock and judges what `followFinish` will leave: the first of these levels with a book
  * left is `reading` afterwards unless it is `off` (no row and `tracking` are raised, `reading` stays). Since 5.41
  * `followFinish` stops at an `off` subseries with a book left, where this still falls through to the series' next
- * book, as it did before (left as it was at 5.41's plan gate).
+ * book, as it did before (left as it was at 5.41's plan gate; roadmap 5.46 makes it stop there too).
  */
 async function deckNext(tx: Tx, userId: string, bookId: string): Promise<{ decked: Decked; onDeck: OnDeck } | null> {
   const [book] = await tx.select({ series: books.seriesId, subseries: books.subseriesId }).from(books).where(eq(books.id, bookId));
