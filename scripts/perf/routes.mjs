@@ -55,6 +55,9 @@ export const ROUTES = [
   // The watch list (task 8.3), on its own page since 8.7 (TASK-196): the watch nav's List item, from the dashboard.
   // It keeps the ceiling it had at /watch, where it was measured until then (live holds no titles, so both draw the first run).
   { id: "watch-list", path: "/watch/list", signedIn: true, tap: { from: "/watch", selector: 'a[href="/watch/list"]' } },
+  // Watch status (task 8.8, TASK-198): In flight, the tab a bare visit opens; the watch nav's Status item, from the
+  // dashboard. Its ceiling is a placeholder, comics status's (the same 1.9 screen), until a run measures it.
+  { id: "watch-status", path: "/watch/status", signedIn: true, tap: { from: "/watch", selector: 'a[href="/watch/status"]' } },
   // Watch's add search (task 8.2): the watch nav's Add item. It reads nothing on load; TMDB is asked only by a search.
   { id: "watch-add", path: "/watch/add", signedIn: true, tap: { from: "/watch", selector: 'a[href="/watch/add"]' } },
   // Task 0.14c: the pages drawn under /books, /book, a run and /settings that the top-level check never saw.

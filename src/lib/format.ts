@@ -68,6 +68,12 @@ export function releaseMonth(ym: string): string {
   return y ? `${MONTH_NAMES[Number(m) - 1]} ${y}` : ym;
 }
 
+/** A day's month as a row says it, `Mar 2024` (task 8.8: when a title was added); a malformed day prints as stored. */
+export function monthWhen(on: string): string {
+  const [, y, m] = /^(\d{4})-(0[1-9]|1[0-2])-\d{2}$/.exec(on) ?? [];
+  return y ? `${MONTHS[Number(m) - 1]} ${y}` : on;
+}
+
 /** A release date as a row says it, `17 Nov` (`17 Nov 2027` outside this year): a well-formed day through `dayWhen`, else as stored. */
 export function releaseDay(on: string, now = new Date()): string {
   return /^\d{4}-\d{2}-\d{2}$/.test(on) ? (dayWhen(on, "exact", now) ?? on) : on;

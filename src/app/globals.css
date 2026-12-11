@@ -3076,6 +3076,13 @@ h3.deck-genre .n{font-size:.6875rem;font-weight:500;color:var(--muted)}
 .watch-year dl{flex-direction:row;gap:0}
 .watch-year dl>div{flex:1 1 0;min-width:0}
 .watch-side-col .tmdb-credit{margin-top:1.5rem}
+/* Watch status (task 8.8, TASK-198; frames B7, B9): Up next's All · Film · TV over its grey genre chips, and the
+   shows waiting for a new season in grey (MR-D15): in flight, with nothing to start, so no verb and no colour. */
+.watch-status-filters{display:flex;flex-direction:column;align-items:flex-start;gap:.75rem;margin:1rem 0 0}
+.watch-status-filters .watch-genres{margin:0}
+.flight-waiting .row-title{color:var(--muted);font-weight:400}
+.watch-status-row .row-verbs .btn{display:inline-flex;align-items:center;min-height:44px;white-space:nowrap}
+.watch-status-row .row-verbs .btn[aria-disabled="true"]{cursor:progress}
 @media (min-width:768px){
   .watch-hero .watch-band{flex-direction:row;gap:20px;padding:20px}
   .watch-hero .watch-still{flex:0 0 48%;width:auto;border-radius:var(--r-cover);box-shadow:var(--sh-cover)}

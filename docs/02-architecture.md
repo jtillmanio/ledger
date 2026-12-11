@@ -183,7 +183,7 @@ tables.
 | F-09 Add issues by typing | `bulk` | `/comics/[runId]/add`, `/api/runs/[runId]/issues`, `src/lib/bulk-parse.ts` | `issues`, `run_issues`, `volume_rules` |
 | F-10 Add from Metron | `addsearch`, `apistates` | `/api/metron/search`, `src/lib/metron.ts` | `issues`, `metron_cache` |
 | F-11 Up next queue | `queue`, `home` | `/comics/status?tab=next` | `run_queue`, `run_queue_state` (1.10) |
-| F-12 Status screens | `status` | `/comics/status`, `/books/status` | `run_progress`, `run_readiness`, `book_status`, `plan_period` |
+| F-12 Status screens | `status` | `/comics/status`, `/books/status`, `/watch/status` (8.8) | `run_progress`, `run_readiness`, `book_status`, `plan_period`, `show_progress`, `title_status` |
 | F-13 Volume map | `settings` | `etl/extract.py`, `/settings/volumes` (3.9) | `volume_rules` |
 | F-14 No cycles | `path` | `etl/extract.py`'s cycle report (2.11a), `/comics/[runId]/path` | `prereqs`, `run_ancestors()` |
 | F-15 Add books | `add`, `blist` | `/books/add`, `/api/books`, `/api/books/bulk`, `/api/books/search` | `books`, `authors`, `book_series`, `hardcover_cache` |
@@ -355,6 +355,7 @@ tables.
     | `/settings` | 10,000 | 21,400 | 25 | 100 |
     | `/watch` | 8,400 | 12,400 | 22 | 100 |
     | `/watch/list` | 8,400 | 12,400 | 22 | 100 |
+    | `/watch/status` | 9,300 | 9,600 | 23 | 100 |
     | `/watch/add` | 11,200 | 23,300 | 23 | 100 |
     | `/books/releases` | 10,100 | 8,000 | 23 | 100 |
     | `/books/shelves` | 10,300 | 5,300 | 23 | 100 |

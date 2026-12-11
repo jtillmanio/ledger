@@ -1,14 +1,14 @@
 ---
 id: TASK-198
 title: 8.8 Watch status: In flight · Up next · Done (1 of 3) — /watch/status for films and shows
-status: Ready
+status: In progress
 depends_on: [TASK-187]
 size: M
 model: sonnet
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 652b4719
 ---
 
 # TASK-198 — 8.8 Watch status: In flight · Up next · Done (1 of 3) — /watch/status for films and shows
@@ -60,9 +60,35 @@ without reordering it. A returning show with every season watched is under
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- *Waiting for a new season*'s foot, *Checked 3 days ago · Check now* (frames B7, B8, B15), is 8.9's check; `/watch/status` draws the group without it → docs/tasks/TASK-203-check-for-new-seasons.md § Context (approved at plan)
+- B7 and B10 draw a film's start day (*started 20 Nov*) and a drop's month and reason (*Dropped after S6 · Mar 2026*, a grey reason line); nothing stores a film's start, or when or why a title was dropped, so the rows leave them out. Drawing them needs columns (a schema change, the owner's call) → docs/OWNER-CHECKLIST.md § Decisions waiting on you (approved at plan)
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved by the owner (2026-12-11, "approve plan with recommendations").
+
+**Recommendations taken (the spec left these open):**
+- **R1. Done is titles, not seasons**: `watched` films and shows whose derived state is `watched`, grouped by the year they were finished (a film's `title_status.watched_on`, a show's latest season `watched_on`), most recent first, the undated under *No year* last; each year's heading counts its rows (*2026 · 2 films · 1 show*). B10 draws season rows, Severance's among them, but the Check puts a mid-way show "in In flight only" and a caught-up one "not in Done": the Check wins, and the mockup's notes say so.
+- **R2. Up next** is `to_watch` films (a film with no status row reads `to_watch`) and shows whose `show_progress.state` is `to_watch`, oldest added first; the dashboard's started shows waiting on their next season are In flight here. An `unknown` show (no season known) is on no tab, as the spec says.
+- **R3. Rows (B7, B9, B10)**: *Watching* `S4 next · 3 of 5 seasons · Apple TV+` with **Mark S4 watched** (its next season, `markWatched`, with Undo), every `watching` show including the dashboard's Paused; *Films* `Film · 2025 · 2h 17m` with **Mark watched**; *Waiting for a new season* grey, `S2 watched · returning`, a grey `returning` badge, no verb; *Up next* `Show · ABC · 2004 · 6 seasons`, `added Mar 2024`, **Start S1** / **Start** (links, writing nothing); *Done* its date and the rating in mono; *Stopped* a grey `dropped` badge, a show's `Dropped after S6`. A film's start and a drop's date and reason aren't stored, so they are left out (Follow-ups).
+- **R4. Up next's** *All · Film · TV* and genre chips are links (`/watch/status?tab=next&kind=&genre=`), chips counted for the kind; each tab's count is the rows it draws.
+
+**Steps**
+1. Tests first: `test/watch-status-tabs.test.ts`, the three reads against the TEST database (the Check's data clauses, R1–R2's orders) and the panel's three empty slates rendered with no rows; confirm they fail.
+2. `src/db/watch-queries.ts`: `watchInFlight()`, `watchStatusNext(filter)`, `watchDone()`, one statement each, one wave (the task file names `src/db/queries.ts`; every watch read lives in `watch-queries.ts`, TASK-195).
+3. `src/components/WatchStatusPanel.tsx` (new): each tab's groups, rows and empty slate (B11–B13: *Nothing on.* / **Open Up next** · *Nothing to watch next.* / **Add a title** · *Nothing watched yet.* / **Go to In flight**), with a small client mark button for *Mark S4 watched* / *Mark watched*.
+4. `src/app/watch/status/page.tsx` and `loading.tsx` (new): the 1.9 `StatusTabs`; the error state is `/watch/error.tsx`, the segment's.
+5. `src/lib/watch-filters.ts`: `statusNextHref`, `parseUpNext` reused; `src/app/globals.css`: the grey Waiting rows.
+6. `src/components/nav/items.ts`: `watch-status` on; `test/nav-items.test.tsx` follows.
+7. What a new route needs: `test/query-budget.test.ts` (`/watch/status`: 3 queries, 1 wave), `scripts/perf/routes.mjs` + `scripts/perf/budget.json` (a placeholder ceiling, as 8.2's) + `docs/02-architecture.md` (its perf row, and F-12's row naming the route), `scripts/lib/ci-scope.mjs` (the panel is watch's), `test/e2e/shard-times.json` (the new spec's estimate).
+8. `design/mockups.html`: watch's three slates in the `states` frame, a `status` notes entry (R1's departure from B10); `design/mockups-index.md` item 6.
+9. `test/e2e/watch-status.spec.ts`, once at w390-light: the Check's clauses, Stopped collapsed then open, Mark with Undo; the floor at every width, light and dark, with the empty, loading and error states swapped in.
+
+**Test strategy**: AC-1/2/3 → `test/watch-status-tabs.test.ts` (reads) + `test/e2e/watch-status.spec.ts` (the Check in the browser, Stopped's badges); AC-4 → the reads test's panel render + the e2e floor swap; AC-5 → the e2e floor test (axe, contrast both themes, chips ≥ 24px, `aria-selected`, nothing `--danger`, loading and error) + ui-verifier's screenshots at every `ui.viewports` width.
+
+**Size**: ~17 files, past 8; most are the registrations every new route carries, two tests and two mockup files. Already 1 of 3; a further split would leave a page without its tabs, so it stays whole. No schema change.
+
+**Risks**: the browser suite sits near D-161's ceiling; if `e2e-budget` fails, `e2e-growth` is asked of the owner, never added unasked.
 
 ## Review log
 
