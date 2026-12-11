@@ -3297,9 +3297,10 @@ export type FinishOffer = { now: Grouping[]; take: Grouping[]; done: Grouping[] 
  * those are `now`. A grouping already *Reading* with no live book left is `done`: the app asks,
  * it never sets it back itself (D-43). One not *Reading* is offered (`take`) when it is the
  * author, or still has a live book left, unless you set it to *Not following* (`off`), which
- * stays out. After a finish from Reading the series, subseries and universe are never in
- * `take`: each was followed, is already *Reading* or `off`, or has nothing left. A past read
- * logged from To read follows nothing, so they are offered as 2.2c did.
+ * stays out. A finish from Reading follows only the narrowest level with a book left (task 5.41,
+ * D-224), so a wider series or universe with books left, not *Reading* and not `off`, is in
+ * `take` (*Keep going?*). A past read logged from To read follows nothing, so they are offered
+ * as 2.2c did.
  */
 export async function finishOffer(
   userId: string, bookId: string, followed: { kind: string; id: string }[] = [],
