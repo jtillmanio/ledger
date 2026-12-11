@@ -60,7 +60,9 @@ Release, test isolation) and the Hard rules a reviewer checks.
   several. A title cell is read as the text typed: a cell Excel stored as a
   date is `m/d/yy` (*11/22/63*), a number has no `.0` (task 1.14).
   `etl/data/book_details.csv` (title, author → `hardcover_id`, `page_count`,
-  `edition_page_count`, `cover_url`, `published_year`; `source` hardcover|hand; 1.14's
+  `edition_page_count`, `cover_url`, `published_year`; `source` hardcover|hand;
+  `hardcover_series`, `hardcover_main_books`, `hardcover_complete` for a book
+  in a series, task 5.43; 1.14's
   `open_library_id` and `openlibrary` rows until a run replaces them) is
   written by `npm run enrich:books` (task 1.14b, D-94, D-99) from Hardcover,
   found by the book's Calibre ISBN, else one title-and-author search, and
@@ -227,6 +229,26 @@ Release, test isolation) and the Hard rules a reviewer checks.
   two matches fill nothing and are listed. It writes straight into `books`, so
   it reaches the live database only through the deployed app (D-18); nothing
   runs it on a schedule.
+- **Hardcover says how many main books a series has and whether it is
+  complete** (task 5.43, D-224). `book_series.hardcover_main_books` (its
+  `primary_books_count`: whole-number positions, announced books included)
+  and `hardcover_complete` (its `is_completed`, which is true or null: a series
+  Hardcover knows is `false` unless it says so) are facts from a source, never
+  derived; NULL both means Hardcover doesn't know the series, and
+  `total_books`, the workbook's stated total, stays the fallback (set only by
+  extract). A Ledger series takes the Hardcover series of its own name, never
+  the featured one alone: each book's pick is the series of that name (case
+  aside), else the same `seriesKey` (no leading *The*, trailing *Saga*,
+  *Series* or *Trilogy*, `&`, punctuation), two such taking the featured one;
+  the series takes the pick most of its books share, a tie none
+  (`pickBookSeries`, `pickSeries` in `src/lib/hardcover.ts`;
+  `pick_book_series` in `etl/enrich_books.py`, the majority in extract's
+  `fold_series_facts`). The backfill's last page refreshes every series with
+  a live book that has a `hardcover_id`, each book asked at most once a week
+  (`hardcover_cache` `book:<id>`), writing only what differs and leaving a
+  series with no pick as it is; `enrich:books` writes the three columns into
+  `book_details.csv` (`book:<id>` in its cache, a week too) and extract folds
+  them into `seed/book_series.csv`, in the table's column order for `\copy`.
 - **One issue row per comic.** `issues` is what exists — one row per label, id a
   slug of the label, never a run position. `run_issues(id, run_id, sequence,
   issue_id, type, notes)` is where it sits in a run; `type` and `notes` belong to

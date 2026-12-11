@@ -121,7 +121,7 @@ beforeEach(async () => {
   await book({ id: "deleted", title: "Gone Book", author: "Filler Author", deleted: true });
   await book({ id: "known", title: "Known Book", author: "Filler Author", hardcoverId: 777 });
 
-  const recorded = Object.entries(RECORDED).filter(([k]) => k !== "_about");
+  const recorded = Object.entries(RECORDED).filter(([k]) => !k.startsWith("_about"));
   for (let n = 1; n <= FILLERS; n++) {
     recorded.push([`search:${filler(n).toLowerCase()} filler author`, hit(600000 + n, filler(n), "Filler Author", 200 + n)]);
   }
@@ -361,6 +361,142 @@ describe("rate limits, resuming and the token (AC-4)", () => {
     expect((await res.json()).error).toMatch(/HARDCOVER_API_TOKEN/);
     expect(await dump()).toEqual(before);
     expect(calls).toEqual([]);
+  });
+});
+
+// Task 5.43 (TASK-251 AC-3, D-224): the run's last page refreshes each series
+// with a live book Hardcover knows from the Hardcover series of its own name.
+describe("the series refresh (5.43, TASK-251 AC-3)", () => {
+  const seriesRow = async (id: string) => (await sql`
+    SELECT total_books, hardcover_main_books, hardcover_complete FROM book_series WHERE id = ${id}`)[0];
+  type SeriesEntry = { position: number; featured: boolean; series: { id: number; name: string; primary_books_count: number; is_completed: boolean | null } };
+  /** Hardcover's books-by-id answer: each id in `entries`, the rest missing, as Hardcover leaves a book it lacks. */
+  const booksAnswer = (variables: Record<string, unknown>, entries: Record<number, SeriesEntry[]>) =>
+    Response.json({ data: { books: (variables.ids as number[]).filter((id) => entries[id]).map((id) => ({ id, book_series: entries[id] })) } });
+
+  beforeEach(async () => {
+    // A stated total the refresh must never touch, and a series Hardcover has under another name only.
+    await sql`UPDATE book_series SET total_books = 4 WHERE id = 'broken-earth'`;
+    await series("discworld", "Discworld");
+    await book({ id: "guards-guards", title: "Guards! Guards!", author: "Terry Pratchett", seriesId: "discworld", position: 8, hardcoverId: 469704 });
+    await sql`INSERT INTO hardcover_cache (key, body) VALUES ('book:469704', ${sql.json([
+      { position: 3, featured: true, series: { id: 5638, name: "Discworld Stage Adaptations", primary_books_count: 33, is_completed: null } },
+    ] as never)})`;
+    // A series whose only book with an id is deleted: not looked at.
+    await series("gone", "Gone Series");
+    await book({ id: "gone-book", title: "Gone Two", author: "Filler Author", seriesId: "gone", hardcoverId: 888, deleted: true });
+  });
+
+  it("writes Hardcover's main books and completion to each series, keeps an unknown one NULL, and never touches total_books", async () => {
+    const report = await run({ limit: 100 });
+    if (report.status === "refused") throw new Error(report.reason);
+    expect(report.next).toBeNull();
+    // Every book's series came from the cache: the refresh asked nothing and waited for nothing.
+    expect(calls).toEqual([]);
+    expect(slept).toEqual([]);
+
+    expect(await seriesRow("broken-earth")).toEqual({ total_books: 4, hardcover_main_books: 3, hardcover_complete: true });
+    // The Stormlight Archive, not The Cosmere beside it; Hardcover's null is "not complete".
+    expect(await seriesRow("stormlight")).toEqual({ total_books: null, hardcover_main_books: 10, hardcover_complete: false });
+    // Hardcover has Guards! Guards! only in a series of another name: nothing is guessed.
+    expect(await seriesRow("discworld")).toEqual({ total_books: null, hardcover_main_books: null, hardcover_complete: null });
+    expect(await seriesRow("gone")).toEqual({ total_books: null, hardcover_main_books: null, hardcover_complete: null });
+
+    expect(report.series).toEqual({
+      looked: 3, matched: 2, written: 2, failed: 0,
+      changed: [
+        { id: "broken-earth", name: "The Broken Earth", hardcoverSeries: "The Broken Earth", mainBooks: 3, complete: true },
+        { id: "stormlight", name: "The Stormlight Archive", hardcoverSeries: "The Stormlight Archive", mainBooks: 10, complete: false },
+      ],
+    });
+
+    // A second run finds nothing changed and writes nothing.
+    const again = await run({ limit: 100 });
+    if (again.status === "refused") throw new Error(again.reason);
+    expect(again.series).toMatchObject({ looked: 3, matched: 2, changed: [], written: 0 });
+  });
+
+  it("a dry run reports what would change and writes nothing", async () => {
+    await sql`UPDATE books SET hardcover_id = 555003 WHERE id = 'way-of-kings'`;
+    const before = await dump();
+    const report = await run({ dryRun: true, limit: 100 });
+    if (report.status === "refused") throw new Error(report.reason);
+    expect(await dump()).toEqual(before);
+    expect(report.series).toMatchObject({
+      looked: 2, matched: 1, written: 0,
+      changed: [{ id: "stormlight", mainBooks: 10, complete: false }],
+    });
+  });
+
+  it("runs only on the last page", async () => {
+    const first = await run({ limit: 50 });
+    if (first.status === "refused") throw new Error(first.reason);
+    expect(first.next).not.toBeNull();
+    expect(first.series).toBeUndefined();
+    expect(await seriesRow("discworld")).toMatchObject({ hardcover_main_books: null });
+  });
+
+  it("asks again for a book cached over 7 days, 50 books to a request, a second apart", async () => {
+    // Every filler book is in one series; none of them is cached, and the three recorded ones are stale.
+    await series("fillers", "The Filler Saga");
+    await sql`UPDATE books SET series_id = 'fillers' WHERE id LIKE 'filler-%'`;
+    await sql`UPDATE hardcover_cache SET fetched_at = now() - interval '8 days' WHERE key LIKE 'book:%'`;
+    const entries: Record<number, SeriesEntry[]> = {
+      ...Object.fromEntries(Array.from({ length: FILLERS }, (_, i) => [600001 + i, [
+        { position: i + 1, featured: true, series: { id: 9100, name: "Filler Saga", primary_books_count: 95, is_completed: null } }]])),
+      555001: RECORDED["book:555001"], 555009: RECORDED["book:555009"], 555003: RECORDED["book:555003"],
+      // Hardcover finished Discworld's adaptations since: still not Discworld.
+      469704: [{ position: 3, featured: true, series: { id: 5638, name: "Discworld Stage Adaptations", primary_books_count: 33, is_completed: true } }],
+    };
+    hardcover = (variables) => booksAnswer(variables, entries);
+    const report = await run({ limit: 100 });
+    if (report.status === "refused") throw new Error(report.reason);
+
+    const asked = calls.map((v) => v.ids as number[]);
+    expect(asked.map((ids) => ids.length)).toEqual([50, FILLERS + 3 + 1 - 50]);
+    expect(asked.flat().sort()).toEqual([469704, 555001, 555003, 555009,
+      ...Array.from({ length: FILLERS }, (_, i) => 600001 + i)].sort());
+    expect(slept).toEqual([1000]);
+    // "The Filler Saga" is Hardcover's "Filler Saga" once the leading The goes.
+    expect(await seriesRow("fillers")).toEqual({ total_books: null, hardcover_main_books: 95, hardcover_complete: false });
+    expect(await seriesRow("broken-earth")).toMatchObject({ total_books: 4, hardcover_main_books: 3 });
+
+    calls = [];
+    const again = await run({ limit: 100 });
+    if (again.status === "refused") throw new Error(again.reason);
+    expect(calls).toEqual([]);
+  });
+
+  it("leaves a series as it is when Hardcover couldn't answer for its books, and changes it when it can", async () => {
+    await sql`UPDATE book_series SET hardcover_main_books = 2, hardcover_complete = false WHERE id = 'broken-earth'`;
+    await sql`DELETE FROM hardcover_cache WHERE key IN ('book:555001', 'book:555009')`;
+    hardcover = () => new Response("down", { status: 503 });
+    const report = await run({ limit: 100 });
+    if (report.status === "refused") throw new Error(report.reason);
+    expect(report.series).toMatchObject({ looked: 3, failed: 1, matched: 1 });
+    expect(await seriesRow("broken-earth")).toEqual({ total_books: 4, hardcover_main_books: 2, hardcover_complete: false });
+
+    hardcover = (variables) => booksAnswer(variables, { 555001: RECORDED["book:555001"], 555009: RECORDED["book:555009"] });
+    const later = await run({ limit: 100 });
+    if (later.status === "refused") throw new Error(later.reason);
+    expect(await seriesRow("broken-earth")).toEqual({ total_books: 4, hardcover_main_books: 3, hardcover_complete: true });
+  });
+
+  it("stops at a 429 in the refresh that outlasts the deadline, and the next run finishes it", async () => {
+    await sql`DELETE FROM hardcover_cache WHERE key = 'book:555003'`;
+    hardcover = () => new Response("slow down", { status: 429, headers: { "Retry-After": "60" } });
+    const stopped = await run({ limit: 100, deadline: Date.now() + 5_000 });
+    if (stopped.status === "refused") throw new Error(stopped.reason);
+    expect(stopped).toMatchObject({ status: "stopped", retryIn: 60 });
+    expect(stopped.next).toBe(stopped.books.at(-1)!.id);
+    expect(await seriesRow("stormlight")).toMatchObject({ hardcover_main_books: null });
+
+    await sleep(60_000);
+    hardcover = (variables) => booksAnswer(variables, { 555003: RECORDED["book:555003"] });
+    const done = await run({ limit: 100, after: stopped.next });
+    if (done.status === "refused") throw new Error(done.reason);
+    expect(done).toMatchObject({ status: "done", looked: 0, next: null });
+    expect(await seriesRow("stormlight")).toEqual({ total_books: null, hardcover_main_books: 10, hardcover_complete: false });
   });
 });
 

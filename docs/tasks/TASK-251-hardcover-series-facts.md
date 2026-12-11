@@ -1,14 +1,14 @@
 ---
 id: TASK-251
 title: 5.43 Caught up (1 of 2) — Hardcover's main-book count and completion for each series
-status: Ready
+status: In progress
 depends_on: []
 size: M
 model: opus
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 4fdec191
 ---
 
 # TASK-251 — 5.43 Caught up (1 of 2) — Hardcover's main-book count and completion for each series
@@ -66,9 +66,33 @@ resolves to `--danger`, axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- Two `book_details.csv` matches are wrong: *Guards! Guards!* matched Hardcover 469704, "Guards! Guards!: The Play", and *The Eye of the World* matched 474308, "The Eye of the World, Part 2 of 2: To The Blight". 1.14b's `: subtitle` rule (D-99) takes a stage adaptation or a split volume as the book, which skews its page count and cover → new roadmap item (approved at plan)
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved 2026-12-11 (owner, at the plan gate: the columns as proposed, the task kept whole, the follow-up as a new roadmap item).
+
+**The dry run (2026-12-11, one GraphQL call; nothing written).** Hardcover's `series` type has `primary_books_count` and `is_completed` (also `books_count`, `canonical_id`). `is_completed` is `true` or `null`, never `false`: The Stormlight Archive and A Song of Ice and Fire are `null`; The Lord of the Rings, The Wheel of Time and The Mistborn Saga: The Original Trilogy are `true`. `primary_books_count` counts announced books too (Stormlight 10, five published). A book is in several Hardcover series (*The Final Empire*: The Mistborn Saga, The Original Trilogy, The Cosmere), so a Ledger series takes the Hardcover series whose name is its own: over the enrich cache, 627 of the 729 series with data match a name exactly and 53 more once normalized; the 49 left differ for real and keep NULL, falling back to `total_books`.
+
+**Steps**
+1. `src/db/schema.ts`: `book_series.hardcover_main_books integer` and `hardcover_complete boolean`, both nullable; `npm run db:generate` → `drizzle/0051_*.sql` + meta. NULL = Hardcover doesn't know the series; a known series: `mainBooks = primary_books_count`, `complete = is_completed === true` (false, never NULL). `etl/test_views.sql`'s catalog-columns pin gains both.
+2. `src/lib/hardcover.ts`: a books-by-id query (`books(where: {id: {_in: $ids}}) { id book_series { position featured series { id name primary_books_count is_completed } } }`); each book's answer cached as `book:<id>`, fresh 7 days; the parser `seriesOf()` → `{ seriesId, name, position, featured, mainBooks, complete }`, and the pick rule the ETL shares: per book, an exact name match (case-insensitive) beats a normalized one (`&`→and, punctuation, a leading *The*, a trailing *Series*/*Saga*/*Trilogy*), several → the featured one, else none; per series, the Hardcover series most of its books picked, a tie → none.
+3. `src/db/backfill.ts`: on a run's last page (`next` null), refresh every series with a live book that has a `hardcover_id`: the stale books asked 50 to a request through the same pacing and 429 handling (`Stop` resumes as now); write the two columns only where they differ, never `total_books`; a series with no pick is left as it is. A dry run reports (`report.series`) and writes nothing. The sync and the route are unchanged: the sync already pages to the end.
+4. `etl/enrich_books.py`: the same query for every matched book (cache `book:<id>`, re-asked after 7 days), each book's pick against its Ledger series name (`seed/books.csv` → `seed/book_series.csv`; a held book's `series`), written as `hardcover_series`, `hardcover_main_books`, `hardcover_complete` in `book_details.csv`; a dry run prints each series' facts.
+5. `etl/extract.py`: `BOOK_DETAILS_COLUMNS` gains the three; each series takes its books' majority pick into `seed/book_series.csv` (`id,name,author_id,total_books,hardcover_main_books,hardcover_complete`, table order, so `\copy … CSV HEADER` loads it); none → empty cells.
+6. `.claude/rules/schema.md`: the backfill and `book_details.csv` bullets say what fills the two columns.
+
+**Files**: `src/db/schema.ts`, `drizzle/0051_*.sql` + `drizzle/meta/*` (generated), `src/lib/hardcover.ts`, `src/db/backfill.ts`, `etl/enrich_books.py`, `etl/extract.py`, `etl/test_views.sql` (the pin), `.claude/rules/schema.md` (not in Files likely touched: the rule's home), `test/fixtures/hardcover-series.json` (new), `test/hardcover-series.test.ts` (new), `test/hardcover-backfill.test.ts`, `etl/test_enrich_books.py`, `etl/test_extract.py`.
+
+**Test strategy**
+- AC-1: this task's half is the Hardcover data its fixtures name (5 main books not complete; 3 complete): AC-2's and AC-3's tests. TASK-252 proves the sections.
+- AC-2: `test/fixtures/hardcover-series.json`, one recorded-shape books-by-id answer; `test/hardcover-series.test.ts` "reads 5 main books, not complete, for the featured series" and the pick rule; `etl/test_enrich_books.py` the same answer from the same file.
+- AC-3: `test/hardcover-backfill.test.ts` "the series refresh": writes both columns for a series with a live book, a series Hardcover doesn't know keeps NULL, `total_books` unchanged, a fresh `book:` row isn't asked again, a dry run writes nothing.
+- AC-4: `etl/test_extract.py`: the fold into `seed/book_series.csv`, empty cells without data; the migration's SQL is two `ADD COLUMN`s (checked on the diff; `npm run test:db:reset` applies it).
+
+**Size**: ~11 hand-written files + 3 generated, over 8; kept whole at the owner's word (no UI; the seed CSV must match the table to load).
+
+**Risks**: the counts are Hardcover's cached counters and can be stale (Discworld Stage Adaptations: 33 primary, 23 books); a series renamed later keeps its last facts until a name matches again.
 
 ## Review log
 

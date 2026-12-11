@@ -1,0 +1,35 @@
+{
+  "_about": "Task 5.43 (TASK-251, D-224): Hardcover's answer to the books-by-id series query (`books(where: {id: {_in: $ids}}) { id book_series { position featured series { id name primary_books_count is_completed } } }`), in the shape it gave on 2026-12-11. Read by test/hardcover-series.test.ts (src/lib/hardcover.ts) and etl/test_enrich_books.py (etl/enrich_books.py), so both parsers answer from one file. Books 2270949 (Elsecaller) and 369692 (The Final Empire) are as recorded; 9001 and 9002 carry the Check's numbers: Series S with 5 main books, not complete (Hardcover sends is_completed null, never false), and a 3-book series Hardcover calls complete. A book is in several Hardcover series; the featured flag is Hardcover's own.",
+  "data": {
+    "books": [
+      {
+        "id": 9001,
+        "book_series": [
+          { "position": 3, "featured": false, "series": { "id": 5497, "name": "The Cosmere", "primary_books_count": 36, "is_completed": null } },
+          { "position": 1, "featured": true, "series": { "id": 7001, "name": "Series S", "primary_books_count": 5, "is_completed": null } }
+        ]
+      },
+      {
+        "id": 9002,
+        "book_series": [
+          { "position": 1, "featured": true, "series": { "id": 1130, "name": "The Lord of the Rings", "primary_books_count": 3, "is_completed": true } },
+          { "position": 2, "featured": false, "series": { "id": 127396, "name": "Middle Earth", "primary_books_count": 4, "is_completed": null } }
+        ]
+      },
+      {
+        "id": 2270949,
+        "book_series": [
+          { "position": 2.1, "featured": true, "series": { "id": 997, "name": "The Stormlight Archive", "primary_books_count": 10, "is_completed": null } }
+        ]
+      },
+      {
+        "id": 369692,
+        "book_series": [
+          { "position": 1, "featured": false, "series": { "id": 5452, "name": "The Mistborn Saga", "primary_books_count": 10, "is_completed": null } },
+          { "position": 3, "featured": false, "series": { "id": 5497, "name": "The Cosmere", "primary_books_count": 36, "is_completed": null } },
+          { "position": 1, "featured": true, "series": { "id": 10001, "name": "The Mistborn Saga: The Original Trilogy", "primary_books_count": 3, "is_completed": true } }
+        ]
+      }
+    ]
+  }
+}

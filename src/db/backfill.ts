@@ -22,11 +22,22 @@
  * says when to come back. A rerun skips every book already filled. Runs inside
  * the app (`POST /api/books/backfill`), never from a local command, so it
  * reaches the live database only through the deployed app (D-18).
+ *
+ * The run's last page (`next` null) then refreshes each series (task 5.43,
+ * D-224): every series with a live book Hardcover knows takes Hardcover's count
+ * of its main books and whether it is complete, from the Hardcover series of
+ * its own name (`pickBookSeries`, `pickSeries`). Each book is asked at most
+ * once a week (`hardcover_cache`'s `book:` rows), 50 to a request. Only what
+ * differs is written; `total_books`, the workbook's stated total, never is; a
+ * series no Hardcover series of its name is found for is left as it is.
  */
 import { and, asc, eq, gt, isNotNull, isNull, sql } from "drizzle-orm";
 import { authors, books, bookSeries, db } from "@/db";
 import { decideMatch } from "@/lib/book-match";
-import { hardcoverConfigured, isbnOf, searchHardcover, type HardcoverAnswer, type HardcoverBook } from "@/lib/hardcover";
+import {
+  cachedSeriesOfBooks, hardcoverConfigured, isbnOf, pickBookSeries, pickSeries, searchHardcover, seriesOfBooks,
+  SERIES_BATCH, type HardcoverAnswer, type HardcoverBook, type HardcoverSeries,
+} from "@/lib/hardcover";
 
 /** Books one run looks up at most. */
 export const MAX_LIMIT = 100;
@@ -61,6 +72,28 @@ export type SeriesConflict = {
   hardcoverSeries: string | null; hardcoverPosition: number;
 };
 
+/** A series whose Hardcover facts differ from those stored (task 5.43). */
+export type SeriesFact = {
+  id: string; name: string;
+  /** The Hardcover series its facts are from. */
+  hardcoverSeries: string;
+  mainBooks: number | null; complete: boolean;
+};
+
+/** The series refresh, on a run's last page (task 5.43). */
+export type SeriesReport = {
+  /** Series with a live book Hardcover knows. */
+  looked: number;
+  /** Of those, the ones a Hardcover series of their own name was found for. */
+  matched: number;
+  /** Matched series whose stored facts differ: written, unless a dry run. */
+  changed: SeriesFact[];
+  /** Series written: 0 in a dry run. */
+  written: number;
+  /** Series left as they are because Hardcover couldn't answer for a book of theirs. */
+  failed: number;
+};
+
 export type BackfillReport = {
   /** `stopped`: a 429 outlasted the deadline; come back in `retryIn` seconds with `after: next`. */
   status: "done" | "stopped";
@@ -77,6 +110,8 @@ export type BackfillReport = {
   /** The last book looked up, when more wait after it (or, stopped, where to resume); else null. */
   next: string | null;
   retryIn?: number;
+  /** The series refresh: only on a run's last page, once it has run. */
+  series?: SeriesReport;
 };
 
 export type BackfillResult = { status: "refused"; reason: string } | BackfillReport;
@@ -113,21 +148,77 @@ export const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(re
  */
 export function hardcoverAsker(sleep: (ms: number) => Promise<void> = wait, deadline = Infinity) {
   let pace = false;
-  return async function ask(q: string): Promise<HardcoverAnswer> {
+  /** Any Hardcover call, paced and with its 429 waited out: a search, or a batch of books' series (task 5.43). */
+  async function paced<A extends Paceable>(call: () => Promise<A>): Promise<A> {
     for (let waits = 0; ; waits++) {
       if (pace) {
         await sleep(PACE_MS);
         pace = false;
       }
-      const answer = await searchHardcover(q);
-      if (answer.status !== "rate_limited") {
-        pace = answer.status !== "ok" || !answer.cached;
+      const answer = await call();
+      const a: Paceable = answer;
+      if (a.status !== "rate_limited") {
+        pace = a.status !== "ok" || !a.cached;
         return answer;
       }
-      if (waits >= MAX_WAITS || Date.now() + answer.retryIn * 1000 > deadline) throw new Stop(answer.retryIn);
-      await sleep(answer.retryIn * 1000);
+      if (waits >= MAX_WAITS || Date.now() + a.retryIn * 1000 > deadline) throw new Stop(a.retryIn);
+      await sleep(a.retryIn * 1000);
     }
-  };
+  }
+  const ask = (q: string): Promise<HardcoverAnswer> => paced(() => searchHardcover(q));
+  return Object.assign(ask, { paced });
+}
+
+/** What `paced` needs of an answer: whether it was a real request, or a 429. */
+type Paceable = { status: "ok"; cached: boolean } | { status: "rate_limited"; retryIn: number }
+  | { status: "error" } | { status: "unconfigured" };
+
+/**
+ * Refresh every series with a live book Hardcover knows (task 5.43): read each
+ * book's series from the cache, ask for the rest 50 to a request, pick the
+ * Hardcover series of the Ledger series' own name, and write its main-book
+ * count and completion where they differ (not in a dry run). A series with a
+ * book Hardcover couldn't answer for is left as it is; `total_books` is never
+ * written.
+ */
+async function refreshSeries(paced: ReturnType<typeof hardcoverAsker>["paced"], dryRun: boolean): Promise<SeriesReport> {
+  const rows = await db.select({
+    id: bookSeries.id, name: bookSeries.name, mainBooks: bookSeries.hardcoverMainBooks,
+    complete: bookSeries.hardcoverComplete, hardcoverId: books.hardcoverId,
+  }).from(bookSeries)
+    .innerJoin(books, eq(books.seriesId, bookSeries.id))
+    .where(and(isNull(books.deletedAt), isNotNull(books.hardcoverId)))
+    .orderBy(asc(bookSeries.id), asc(books.hardcoverId));
+
+  const { byBook, todo } = await cachedSeriesOfBooks(rows.map((r) => r.hardcoverId!));
+  for (let at = 0; at < todo.length; at += SERIES_BATCH) {
+    const answer = await paced(() => seriesOfBooks(todo.slice(at, at + SERIES_BATCH)));
+    if (answer.status === "ok") for (const [id, s] of answer.byBook) byBook.set(id, s);
+  }
+
+  const report: SeriesReport = { looked: 0, matched: 0, changed: [], written: 0, failed: 0 };
+  const bySeries = Map.groupBy(rows, (r) => r.id);
+  for (const [id, ofSeries] of bySeries) {
+    const stored = ofSeries[0];
+    report.looked++;
+    const answered = ofSeries.map((r) => byBook.get(r.hardcoverId!));
+    if (answered.some((s) => s === undefined)) {
+      report.failed++;
+      continue;
+    }
+    const fact = pickSeries((answered as HardcoverSeries[][]).map((s) => pickBookSeries(stored.name, s)));
+    if (!fact) continue;
+    report.matched++;
+    if (fact.mainBooks === stored.mainBooks && fact.complete === stored.complete) continue;
+    report.changed.push({ id, name: stored.name, hardcoverSeries: fact.name, mainBooks: fact.mainBooks, complete: fact.complete });
+    if (!dryRun) {
+      const written = await db.update(bookSeries)
+        .set({ hardcoverMainBooks: fact.mainBooks, hardcoverComplete: fact.complete })
+        .where(eq(bookSeries.id, id)).returning({ id: bookSeries.id });
+      report.written += written.length;
+    }
+  }
+  return report;
 }
 
 /** What one book's lookup found: the match (`isbn`, `title`), else why there is none. */
@@ -242,6 +333,8 @@ export async function backfillBooks(opts: BackfillOptions): Promise<BackfillResu
       report.books.push(entry);
       lastDone = row.id;
     }
+    // The last page: every book this run could fill is filled, so each series sees them.
+    if (report.next === null) report.series = await refreshSeries(ask.paced, opts.dryRun);
   } catch (e) {
     if (!(e instanceof Stop)) throw e;
     report.status = "stopped";

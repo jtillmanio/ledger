@@ -12,7 +12,11 @@ Calibre ISBN (etl/data/calibre_books.csv, found by the book's Calibre id, else
 by its title and author), asks Hardcover, and writes etl/data/book_details.csv,
 keyed by title and author: Hardcover's book id, two page counts (the book's,
 its default edition's, usually print; and the matched edition's), a cover URL
-and the book's release year. `npm run extract` folds it into books (task 1.14b,
+and the book's release year; and, for a book in a series, the Hardcover series
+of that series' name with its count of main books and whether Hardcover calls
+it complete (task 5.43, D-224: `book:<id>` in the cache, asked again after a
+week; extract gives each series its books' majority, and the app's backfill
+keeps it current). `npm run extract` folds it into books (task 1.14b,
 D-94, replacing 1.14's lookup, D-44): the page count is the book's, else
 the edition's, else Calibre's #pages (1.14c, D-130), and the year fills only
 where the workbook has none. The report says how many matched books' page
@@ -71,6 +75,7 @@ import re
 import sqlite3
 import sys
 import time
+import unicodedata
 import urllib.error
 import urllib.request
 from collections import Counter
@@ -114,6 +119,17 @@ EDITIONS_QUERY = """query Editions($isbn13: [String!], $isbn10: [String!]) {
 SEARCH_QUERY = """query Search($query: String!, $per_page: Int!) {
   search(query: $query, query_type: "Book", per_page: $per_page) { results }
 }"""
+# Each matched book's series, with Hardcover's count of its main books and
+# whether it calls it complete (task 5.43, D-224; src/lib/hardcover.ts's
+# BOOK_SERIES_QUERY, the fields checked against the API on 2026-12-11). A book
+# Hardcover lacks is missing from the answer.
+BOOK_SERIES_QUERY = """query BookSeries($ids: [Int!]) {
+  books(where: {id: {_in: $ids}}) {
+    id book_series { position featured series { id name primary_books_count is_completed } }
+  }
+}"""
+SERIES_BATCH = 50       # books in one series request, as the app asks
+SERIES_FRESH_DAYS = 7   # a book's series are asked again after a week, as the app's cache
 
 
 class StopRun(Exception):
@@ -186,6 +202,81 @@ def isbn_books(editions: list[dict]) -> list[dict]:
         else:
             out[r["id"]] = r
     return list(out.values())
+
+
+def series_of(entries) -> list[dict]:
+    """One book's `book_series` as the series it is in (task 5.43): an entry
+    with no series id or name is dropped. Hardcover's `is_completed` is true or
+    null, never false, so a series it knows is complete only when it says so.
+    src/lib/hardcover.ts's seriesOf() is the same."""
+    out = []
+    for e in entries if isinstance(entries, list) else []:
+        s = e.get("series") if isinstance(e, dict) else None
+        s = s if isinstance(s, dict) else {}
+        sid = whole(s.get("id"))
+        name = s["name"].strip() if isinstance(s.get("name"), str) else ""
+        if not sid or not name:
+            continue
+        pos = e.get("position")
+        out.append({"series_id": sid, "name": name,
+                    "position": pos if isinstance(pos, (int, float)) and not isinstance(pos, bool) and pos >= 0 else None,
+                    "featured": e.get("featured") is True,
+                    "main_books": whole(s.get("primary_books_count")), "complete": s.get("is_completed") is True})
+    return out
+
+
+def series_by_book(data) -> dict[int, list[dict]]:
+    """Each book's series, by Hardcover id, from a BOOK_SERIES_QUERY answer's `data`."""
+    books = data.get("books") if isinstance(data, dict) else None
+    out = {}
+    for b in books if isinstance(books, list) else []:
+        bid = whole(b.get("id")) if isinstance(b, dict) else None
+        if bid:
+            out[bid] = series_of(b.get("book_series"))
+    return out
+
+
+def whole(v) -> int | None:
+    """A positive whole number, as Hardcover gives an id or a count; else None."""
+    if isinstance(v, str) and v.isdigit():
+        v = int(v)
+    return v if isinstance(v, int) and not isinstance(v, bool) and 0 < v <= 2_147_483_647 else None
+
+
+def series_key(name: str) -> str:
+    """A series name as the pick compares it when the names aren't the same:
+    lower case, accents and punctuation gone, `&` as `and`, a leading `The`
+    and a trailing `Saga`, `Series` or `Trilogy` dropped. src/lib/hardcover.ts's
+    seriesKey() is the same."""
+    s = re.sub("[̀-ͯ]", "", unicodedata.normalize("NFKD", name)).lower().replace("&", " and ")
+    s = re.sub(r"[^a-z0-9]+", " ", s).strip()
+    return re.sub(r" (saga|series|trilogy)$", "", re.sub(r"^the ", "", s))
+
+
+def pick_book_series(name: str, series: list[dict]) -> dict | None:
+    """Which of a book's Hardcover series is its own series, `name`: the one
+    of that name (case aside), else the one whose series_key() is the same;
+    two that qualify take the featured one, else none. Never the featured
+    series alone: a book is in its universe and reading orders too.
+    src/lib/hardcover.ts's pickBookSeries() is the same."""
+    exact = [s for s in series if s["name"].strip().lower() == name.strip().lower()]
+    k = series_key(name)
+    named = exact or ([s for s in series if series_key(s["name"]) == k] if k else [])
+    if len({s["series_id"] for s in named}) == 1:
+        return named[0]
+    featured = [s for s in named if s["featured"]]
+    return featured[0] if len(featured) == 1 else None
+
+
+def series_columns(pick: dict | None) -> dict:
+    """A details row's series columns for one pick: all empty when there is none."""
+    if not pick:
+        return {"hardcover_series": "", "hardcover_main_books": "", "hardcover_complete": ""}
+    return {"hardcover_series": pick["name"], "hardcover_main_books": str(pick["main_books"] or ""),
+            "hardcover_complete": "true" if pick["complete"] else "false"}
+
+
+SERIES_COLUMNS = ("hardcover_series", "hardcover_main_books", "hardcover_complete")
 
 
 def normal_isbn(v: str | None) -> str:
@@ -352,9 +443,40 @@ class Hardcover:
         self.last = 0.0
         self.until = 0.0    # no request before this, when a RateLimit bucket is empty
 
-    def cached_body(self, key: str) -> str | None:
-        row = self.db.execute("SELECT body FROM responses WHERE key = ?", (key,)).fetchone()
+    def cached_body(self, key: str, fresh_days: int | None = None) -> str | None:
+        """The cached answer, or None. With `fresh_days`, one older than that
+        is None too, except offline, when any cached answer serves."""
+        if fresh_days is None or self.offline:
+            row = self.db.execute("SELECT body FROM responses WHERE key = ?", (key,)).fetchone()
+        else:
+            row = self.db.execute("SELECT body FROM responses WHERE key = ? AND fetched_at > datetime('now', ?)",
+                                  (key, f"-{fresh_days} days")).fetchone()
         return row[0] if row else None
+
+    def series(self, ids: list[int]) -> dict[int, list[dict]]:
+        """Each book's series (task 5.43), by Hardcover id: cached as
+        `book:<id>`, asked again after SERIES_FRESH_DAYS, the rest
+        SERIES_BATCH to a request; a book Hardcover lacks has none. Each
+        batch is committed as it comes, so a stopped run resumes."""
+        out, todo = {}, []
+        for hid in dict.fromkeys(i for i in ids if i):
+            body = self.cached_body(f"book:{hid}", SERIES_FRESH_DAYS)
+            if body is None:
+                todo.append(hid)
+            else:
+                self.cached += 1
+                out[hid] = series_of(json.loads(body))
+        for at in range(0, len(todo), SERIES_BATCH):
+            batch = todo[at:at + SERIES_BATCH]
+            books = self.query(BOOK_SERIES_QUERY, {"ids": batch}).get("books")
+            raw = {whole(b.get("id")): b.get("book_series") or []
+                   for b in (books if isinstance(books, list) else []) if isinstance(b, dict)}
+            for hid in batch:
+                entries = raw.get(hid) if isinstance(raw.get(hid), list) else []
+                self.keep(f"book:{hid}", json.dumps(entries, sort_keys=True))
+                out[hid] = series_of(entries)
+            self.db.commit()
+        return out
 
     def keep(self, key: str, body: str) -> None:
         self.db.execute("INSERT OR REPLACE INTO responses VALUES (?, ?, datetime('now'))", (key, body))
@@ -511,6 +633,7 @@ def run(args) -> int:
     calibre_pages = read_calibre_pages(Path(args.calibre_books), review)
     loaded = read_loaded(Path(args.books), Path(args.authors))
     books = read_books(Path(args.books), Path(args.authors))
+    series_names = read_series_names(Path(args.books), Path(args.authors))
     total = len(books)
     if args.limit:
         books = books[:args.limit]
@@ -559,6 +682,7 @@ def run(args) -> int:
                 missed.append((status[k], title, author, cands or api_top(api, title, author)))
             if n % 100 == 0:
                 print(f"  {n}/{len(todo)} books · {api.network} requests, {api.cached} from cache")
+        fill_series(api, fresh, existing, series_names)
     except StopRun as e:
         stopped = str(e)
     except KeyboardInterrupt:
@@ -568,6 +692,8 @@ def run(args) -> int:
 
     report(status, how, proposals, missed, notes, api, stopped,
            page_counts(fresh, loaded, {(ex.key(t), ex.key(a)): c for t, a, c in books}, calibre_pages))
+    for line in series_report(fresh, series_names, every=args.dry_run):
+        print(line)
     if args.dry_run:
         return 0
 
@@ -609,6 +735,48 @@ def run(args) -> int:
     if stopped:
         print("Re-run the same command to continue; cached lookups cost nothing.")
     return 0
+
+
+def fill_series(api: Hardcover, fresh: dict[tuple, dict], existing: dict[tuple, dict],
+                names: dict[tuple, str]) -> None:
+    """The series columns of each matched book in a series (task 5.43,
+    D-224): Hardcover's series of the book's own series' name
+    (pick_book_series), its main-book count and completion. A book first keeps
+    what its row had for the same Hardcover id, so a run stopped before its
+    series were asked loses nothing; a book in no series has none."""
+    for k, row in fresh.items():
+        old = existing.get(k) or {}
+        keep = bool(names.get(k)) and old.get("hardcover_id") == str(row["hardcover_id"])
+        row.update({c: old.get(c, "") if keep else "" for c in SERIES_COLUMNS})
+    want = {k: whole(row["hardcover_id"]) for k, row in fresh.items() if names.get(k)}
+    found = api.series([hid for hid in want.values() if hid])
+    for k, hid in want.items():
+        if hid in found:
+            fresh[k].update(series_columns(pick_book_series(names[k], found[hid])))
+
+
+def series_report(fresh: dict[tuple, dict], names: dict[tuple, str], every: bool) -> list[str]:
+    """How many series the matched books found a Hardcover series of their
+    name for; with `every` (a dry run), each series' facts, one line each."""
+    by_series: dict[str, Counter] = {}
+    for k, row in fresh.items():
+        if names.get(k):
+            picks = by_series.setdefault(names[k], Counter())
+            if row.get("hardcover_series"):
+                picks[(row["hardcover_series"], row["hardcover_main_books"], row["hardcover_complete"])] += 1
+    if not by_series:
+        return []
+    found = sum(1 for picks in by_series.values() if picks)
+    lines = [f"\nseries: {found} of {len(by_series)} found a Hardcover series of their name"]
+    for name in sorted(by_series, key=str.lower) if every else []:
+        top = by_series[name].most_common(1)
+        if top:
+            (hc_name, main, complete), _ = top[0]
+            lines.append(f"  {name}: Hardcover's {hc_name}, {main or '?'} main books, "
+                         f"{'complete' if complete == 'true' else 'not complete'}")
+        else:
+            lines.append(f"  {name}: no Hardcover series of that name")
+    return lines
 
 
 def api_top(api: Hardcover, title: str, author: str) -> list[dict]:
@@ -718,6 +886,33 @@ def read_books(books: Path, authors: Path) -> list[tuple[str, str, str]]:
             seen.add((ex.key(r["title"]), ex.key(r["author"])))
             out.append((r["title"], r["author"], ""))
     return out
+
+
+def read_series_names(books: Path, authors: Path) -> dict[tuple, str]:
+    """Each book's series name by its (title, author) key (task 5.43): its
+    seed/books.csv series id through seed/book_series.csv beside it, and a
+    held book's `series` (held_books.csv). A book in no series isn't listed."""
+    names = {}
+    if authors.exists():
+        with authors.open(newline="", encoding="utf-8") as fh:
+            names = {r["id"]: r["name"] for r in csv.DictReader(fh)}
+    series = {r["id"]: r["name"] for r in read_rows_by(books.parent / "book_series.csv", "id")}
+    out = {}
+    for r in read_rows_by(books, "title"):
+        if series.get(r.get("series_id") or ""):
+            out[(ex.key(r["title"]), ex.key(names.get(r["author_id"], "")))] = series[r["series_id"]]
+    for r in read_rows(books.parent / "held_books.csv", ex.HELD_BOOKS_COLUMNS):
+        if r["series"]:
+            out.setdefault((ex.key(r["title"]), ex.key(r["author"])), r["series"])
+    return out
+
+
+def read_rows_by(path: Path, required: str) -> list[dict]:
+    """A CSV's rows as written, those with `required` set; none when there is no file."""
+    if not path.exists():
+        return []
+    with path.open(newline="", encoding="utf-8-sig") as fh:
+        return [r for r in csv.DictReader(fh) if (r.get(required) or "").strip()]
 
 
 def read_loaded(books: Path, authors: Path) -> dict[tuple, tuple[int | None, int | None]]:

@@ -112,29 +112,51 @@ ISBNS = {"1": "978-0-7653-2635-5", "2": "0765311780",
          "4": "9780765391162"}
 
 
+# Task 5.43 (TASK-251, D-224): Hardcover's answer to the books-by-id series
+# query, shared with test/hardcover-series.test.ts (src/lib/hardcover.ts) so
+# both parsers read one recording.
+SERIES_FIXTURE = json.loads((Path(__file__).parent.parent / "test" / "fixtures" / "hardcover-series.json")
+                            .read_text(encoding="utf-8"))
+# Each book's series as the fake answers them: the fixture's, and The Way of
+# Kings (386446) as recorded on 2026-12-11.
+BOOK_SERIES = {**{b["id"]: b["book_series"] for b in SERIES_FIXTURE["data"]["books"]},
+               386446: [{"position": 1, "featured": True, "series": {"id": 997, "name": "The Stormlight Archive",
+                                                                       "primary_books_count": 10, "is_completed": None}},
+                        {"position": 7, "featured": False, "series": {"id": 5497, "name": "The Cosmere",
+                                                                        "primary_books_count": 36, "is_completed": None}}]}
+
+
 class FakeHardcover:
     """What the faked `Hardcover._fetch` answers from, and what it was asked."""
 
-    def __init__(self, editions=None, searches=None):
+    def __init__(self, editions=None, searches=None, book_series=None):
         self.editions = EDITIONS if editions is None else editions
         self.searches = SEARCHES if searches is None else searches
+        self.book_series = BOOK_SERIES if book_series is None else book_series
         self.calls: list[tuple[str, dict]] = []
         self.fail_at: int | None = None
 
     def kinds(self, kind):
         return [v for k, v in self.calls if k == kind]
 
+    @staticmethod
+    def kind(query) -> str:
+        return "editions" if "editions(" in query else "books" if "books(" in query else "search"
+
     def body(self, query, variables) -> str:
-        if "editions(" in query:
+        if self.kind(query) == "editions":
             wanted = (variables.get("isbn13") or []) + (variables.get("isbn10") or [])
             eds = {e["id"]: e for i in wanted for e in self.editions.get(i, [])}
             return json.dumps({"data": {"editions": list(eds.values())}})
+        if self.kind(query) == "books":
+            return json.dumps({"data": {"books": [{"id": i, "book_series": self.book_series[i]}
+                                                  for i in variables["ids"] if i in self.book_series]}})
         return json.dumps({"data": {"search": {"results": self.searches.get(variables["query"], results())}}})
 
     def fetch(self, query, variables, attempt=1):
         if self.fail_at is not None and len(self.calls) == self.fail_at:
             raise KeyboardInterrupt
-        self.calls.append(("editions" if "editions(" in query else "search", variables))
+        self.calls.append((self.kind(query), variables))
         return self.body(query, variables)
 
 
@@ -147,7 +169,10 @@ class Fake(unittest.TestCase):
         self.write_calibre(ISBNS)
         self.hc = FakeHardcover()
 
-    def write_books(self, books):
+    def write_books(self, books, series=None):
+        """seed/books.csv and authors.csv; `series` (title -> series name) also
+        writes seed/book_series.csv and each book's series id (task 5.43)."""
+        series = series or {}
         authors = {}
         with (self.dir / "books.csv").open("w", newline="", encoding="utf-8") as fh:
             w = csv.writer(fh)
@@ -157,8 +182,12 @@ class Fake(unittest.TestCase):
                 aid = ex.slug(author) if author else ""
                 if author:
                     authors[aid] = author
-                w.writerow([ex.slug(title, author or ""), title, aid, "", "", "Novel", "", "", "",
-                            cid[0] if cid else ""])
+                w.writerow([ex.slug(title, author or ""), title, aid, ex.slug(series[title]) if title in series else "", "",
+                            "Novel", "", "", "", cid[0] if cid else ""])
+        with (self.dir / "book_series.csv").open("w", newline="", encoding="utf-8") as fh:
+            w = csv.writer(fh)
+            w.writerow(ex.BOOK_SERIES_COLUMNS)
+            w.writerows([ex.slug(name), name, "", "", "", ""] for name in sorted(set(series.values())))
         with (self.dir / "authors.csv").open("w", newline="", encoding="utf-8") as fh:
             w = csv.writer(fh)
             w.writerow(["id", "name"])
@@ -229,11 +258,16 @@ class Fake(unittest.TestCase):
         return [v["query"] for v in self.hc.kinds("search")]
 
 
+# A details row's series columns for a book in no series (task 5.43): written empty.
+NO_SERIES = {"hardcover_series": "", "hardcover_main_books": "", "hardcover_complete": ""}
+
+
 def row(title, hid, pages, cover, year, author="Brandon Sanderson", edition=None):
     """A `hardcover` details row: `pages` the book's count, `edition` the matched edition's (1.14c)."""
     return {"title": title, "author": author, "hardcover_id": str(hid),
             "page_count": str(pages), "edition_page_count": str(edition or ""), "cover_url": cover,
-            "published_year": str(year), "source": "hardcover"}
+            "published_year": str(year), "source": "hardcover",
+            **NO_SERIES}
 
 
 class Check(Fake):
@@ -291,7 +325,7 @@ class Check(Fake):
         self.write_details([hand])
         self.run_once()
         self.run_once()
-        self.assertEqual(self.details()["The Way of Kings"], hand)
+        self.assertEqual(self.details()["The Way of Kings"], {**hand, **NO_SERIES})
         asked = [i for v in self.hc.kinds("editions") for i in v["isbn13"] + v["isbn10"]]
         self.assertNotIn("9780765326355", asked)
         self.assertNotIn("The Way of Kings Brandon Sanderson", self.searched())
@@ -422,7 +456,7 @@ COUNT_BOOKS = [("Print First", "11", "9780000000011", "600", "90000", "600", "90
                ("By Title", "", "", "", "", "288", "")]
 HAND_KEPT_ROW = {"title": "Hand Kept", "author": WRITER, "hardcover_id": "",
                  "page_count": "900", "edition_page_count": "", "cover_url": "", "published_year": "",
-                 "source": "hand"}
+                 "source": "hand", **NO_SERIES}
 
 
 class PageCounts(Fake):
@@ -615,9 +649,9 @@ class Requests(Fake):
 
 
 # book_details.csv's header since 6.19 (TASK-131), spelled out: the old id
-# column is gone (1.14c added edition_page_count).
+# column is gone (1.14c added edition_page_count; 5.43 the series columns).
 DETAIL_HEADER = ["title", "author", "hardcover_id", "page_count", "edition_page_count", "cover_url",
-                 "published_year", "source"]
+                 "published_year", "source", "hardcover_series", "hardcover_main_books", "hardcover_complete"]
 
 
 class Replace(Fake):
@@ -702,7 +736,7 @@ class Replace(Fake):
         self.run_once()
         details = self.details()
         self.assertNotIn("Edgedancer Novella", details)
-        self.assertEqual(details["Edgedancer"], {**hand, "title": "Edgedancer"})
+        self.assertEqual(details["Edgedancer"], {**hand, "title": "Edgedancer", **NO_SERIES})
 
 
 class Ambiguous(Fake):
@@ -895,6 +929,145 @@ class Clock:
                 return False
 
         return Both()
+
+
+# --------------------------------------------------------------------------
+# a series' main books and completion (task 5.43, TASK-251)
+# --------------------------------------------------------------------------
+
+class SeriesParser(unittest.TestCase):
+    """AC-2: the parser and the pick rule on the recording src/lib/hardcover.ts
+    reads too (test/fixtures/hardcover-series.json), answering as it does."""
+
+    def by_book(self):
+        return eb.series_by_book(SERIES_FIXTURE["data"])
+
+    def featured(self, bid):
+        return next(s for s in self.by_book()[bid] if s["featured"])
+
+    def test_a_featured_series_of_5_main_books_not_complete(self):
+        s = self.featured(9001)
+        self.assertEqual((s["series_id"], s["name"]), (7001, "Series S"))
+        self.assertEqual({"mainBooks": s["main_books"], "complete": s["complete"]}, {"mainBooks": 5, "complete": False})
+
+    def test_a_complete_series_and_every_series_a_book_is_in(self):
+        self.assertEqual((self.featured(9002)["main_books"], self.featured(9002)["complete"]), (3, True))
+        self.assertEqual([(s["name"], s["position"], s["featured"], s["main_books"], s["complete"])
+                          for s in self.by_book()[369692]], [
+            ("The Mistborn Saga", 1, False, 10, False),
+            ("The Cosmere", 3, False, 36, False),
+            ("The Mistborn Saga: The Original Trilogy", 1, True, 3, True)])
+        self.assertEqual((self.featured(2270949)["position"], self.featured(2270949)["main_books"]), (2.1, 10))
+
+    def test_an_entry_with_no_id_or_name_goes_and_no_count_is_none(self):
+        parsed = eb.series_by_book({"books": [{"id": 5, "book_series": [
+            {"position": 1, "featured": True, "series": {"id": 1, "name": "Kept", "primary_books_count": None,
+                                                          "is_completed": None}},
+            {"position": 2, "featured": False, "series": {"id": None, "name": "No Id"}},
+            {"position": 3, "featured": False, "series": {"id": 2, "name": "  "}},
+            {"position": 4, "featured": False, "series": None}]}, {"id": "x", "book_series": []}]})
+        self.assertEqual(parsed, {5: [{"series_id": 1, "name": "Kept", "position": 1, "featured": True,
+                                       "main_books": None, "complete": False}]})
+        self.assertEqual(eb.series_by_book(None), {})
+
+    def pick(self, name, bid):
+        s = eb.pick_book_series(name, self.by_book()[bid])
+        return s["name"] if s else None
+
+    def test_the_series_of_the_ledgers_own_name_not_the_featured_one(self):
+        self.assertEqual(self.pick("Series S", 9001), "Series S")
+        self.assertEqual(self.pick("The Cosmere", 9001), "The Cosmere")
+        self.assertEqual(self.pick("series s", 9001), "Series S")
+
+    def test_a_name_matches_once_the_and_saga_and_punctuation_go(self):
+        self.assertEqual(self.pick("Lord of the Rings", 9002), "The Lord of the Rings")
+        self.assertEqual(self.pick("Mistborn", 369692), "The Mistborn Saga")
+        self.assertEqual(self.pick("Cosmere", 369692), "The Cosmere")
+        self.assertEqual(self.pick("Stormlight Archive", 2270949), "The Stormlight Archive")
+        self.assertEqual(eb.series_key("The Witch & the Wolf: Series"), "witch and the wolf")
+
+    def test_no_name_of_its_own_matches_nothing(self):
+        self.assertIsNone(self.pick("Discworld", 9001))
+        self.assertIsNone(self.pick("Mistborn Era One", 369692))
+        self.assertIsNone(eb.pick_book_series("Anything", []))
+
+    def test_exact_beats_near_and_two_of_one_name_take_the_featured(self):
+        def s(sid, name, featured):
+            return {"series_id": sid, "name": name, "position": 1, "featured": featured, "main_books": 3,
+                    "complete": False}
+        self.assertEqual(eb.pick_book_series("The Expanse", [s(1, "Expanse", True), s(2, "The Expanse", False)])
+                         ["series_id"], 2)
+        self.assertEqual(eb.pick_book_series("Expanse", [s(1, "The Expanse", False), s(2, "Expanse Saga", True)])
+                         ["series_id"], 2)
+        self.assertIsNone(eb.pick_book_series("Expanse", [s(1, "The Expanse", False), s(2, "Expanse Saga", False)]))
+
+
+class SeriesStep(Fake):
+    """AC-2's other half: enrich:books writes each matched book's series
+    columns into book_details.csv, cached a week, one request for the lot."""
+
+    SERIES = {"The Way of Kings": "The Stormlight Archive", "Mistborn": "Mistborn", "Elantris": "Elantris"}
+
+    def setUp(self):
+        super().setUp()
+        self.write_books(BOOKS, self.SERIES)
+
+    def cols(self, title):
+        return tuple(self.details()[title][c] for c in eb.SERIES_COLUMNS)
+
+    def test_a_matched_book_in_a_series_gets_its_series_main_books_and_completion(self):
+        self.assertEqual(self.run_once(), 0)
+        self.assertEqual(self.cols("The Way of Kings"), ("The Stormlight Archive", "10", "false"))
+        # Mistborn (369692) is in three Hardcover series: its own name's, not the featured trilogy.
+        self.assertEqual(self.cols("Mistborn"), ("The Mistborn Saga", "10", "false"))
+        # Hardcover has no series for Elantris: empty, the stated total stays the fallback.
+        self.assertEqual(self.cols("Elantris"), ("", "", ""))
+        # A matched book in no series asks for none.
+        self.assertEqual(self.cols("Warbreaker"), ("", "", ""))
+        self.assertEqual(self.hc.kinds("books"), [{"ids": [386446, 369692, 31581]}])
+
+    def test_a_book_is_asked_again_after_a_week_and_not_before(self):
+        self.run_once()
+        self.hc.calls.clear()
+        self.run_once()
+        self.assertEqual(self.hc.kinds("books"), [])
+        self.assertEqual(self.cols("The Way of Kings"), ("The Stormlight Archive", "10", "false"))
+        db = eb.sqlite3.connect(self.dir / "cache.sqlite")
+        db.execute("UPDATE responses SET fetched_at = datetime('now', '-8 days') WHERE key = 'book:386446'")
+        db.commit()
+        db.close()
+        self.hc.book_series = {**BOOK_SERIES, 386446: [{"position": 1, "featured": True, "series": {
+            "id": 997, "name": "The Stormlight Archive", "primary_books_count": 10, "is_completed": True}}]}
+        self.run_once()
+        self.assertEqual(self.hc.kinds("books"), [{"ids": [386446]}])
+        self.assertEqual(self.cols("The Way of Kings"), ("The Stormlight Archive", "10", "true"))
+
+    def test_the_dry_run_prints_each_series_and_writes_nothing(self):
+        out = io.StringIO()
+        self.assertEqual(self.run_once("--dry-run", stdout=out), 0)
+        self.assertFalse((self.dir / "book_details.csv").exists())
+        text = out.getvalue()
+        self.assertIn("series: 2 of 3 found a Hardcover series of their name", text)
+        self.assertIn("The Stormlight Archive: Hardcover's The Stormlight Archive, 10 main books, not complete", text)
+        self.assertIn("Elantris: no Hardcover series of that name", text)
+
+    def test_an_offline_rerun_keeps_the_series_columns_byte_for_byte(self):
+        self.run_once()
+        before = self.sidecars()
+        self.hc.calls.clear()
+        self.run_once("--offline", token=None)
+        self.assertEqual(self.hc.calls, [])
+        self.assertEqual(self.sidecars(), before)
+
+    def test_a_run_stopped_before_the_series_keeps_what_each_row_had(self):
+        self.run_once()
+        db = eb.sqlite3.connect(self.dir / "cache.sqlite")
+        db.execute("DELETE FROM responses WHERE key LIKE 'book:%'")
+        db.commit()
+        db.close()
+        # Offline, every book is decided from the cache, but its series can't be asked.
+        self.run_once("--offline", token=None)
+        self.assertEqual(self.cols("The Way of Kings"), ("The Stormlight Archive", "10", "false"))
 
 
 class Response:

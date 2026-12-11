@@ -81,5 +81,16 @@
         "featured_series": { "position": 2, "series": { "name": "The Broken Earth" } }, "series_names": ["The Broken Earth"] } }
     ]
   },
-  "search:nothing here no one": { "found": 0, "page": 1, "hits": [] }
+  "search:nothing here no one": { "found": 0, "page": 1, "hits": [] },
+  "_about_book": "Task 5.43: `book:<hardcover id>` is a book's series as the books-by-id query gives them (BOOK_SERIES_QUERY), for the three matched books in a series: The Broken Earth, 3 main books and complete; The Stormlight Archive, 10 and not complete (Hardcover sends is_completed null, never false), with The Cosmere beside it.",
+  "book:555001": [
+    { "position": 1, "featured": true, "series": { "id": 8001, "name": "The Broken Earth", "primary_books_count": 3, "is_completed": true } }
+  ],
+  "book:555009": [
+    { "position": 2, "featured": true, "series": { "id": 8001, "name": "The Broken Earth", "primary_books_count": 3, "is_completed": true } }
+  ],
+  "book:555003": [
+    { "position": 1, "featured": true, "series": { "id": 997, "name": "The Stormlight Archive", "primary_books_count": 10, "is_completed": null } },
+    { "position": 7, "featured": false, "series": { "id": 5497, "name": "The Cosmere", "primary_books_count": 36, "is_completed": null } }
+  ]
 }
