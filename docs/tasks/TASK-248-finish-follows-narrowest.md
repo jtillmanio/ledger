@@ -74,7 +74,7 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 - `.claude/rules/schema.md`'s new sentence read as if a skipped level's `off` stopped the walk (schema-reviewer, minor) → not tracked: done in this PR (reworded)
 - `test/undo.test.tsx`'s comment describes E10's toast with three follows → not tracked: a component test on mocked data, where the cap it checks holds for any number of follows
 - Two finishes at the same moment of a level's last two books can each follow that level (the `left` read is unlocked; schema-reviewer, minor) → not tracked: unchanged by this diff, and needs two concurrent finishes from the one reader
-- CI R1 failed `books-dashboard.spec.ts:653` (the loading geometry), a date-dependent test that fails on main's code too from 2026-12-11 → not tracked: fixed by PR #459 (another session, fix/books-loading-test-date); this branch rebases on it once merged
+- CI R1 failed `books-dashboard.spec.ts:653` (the loading geometry), a date-dependent test that fails on main's code too from 2026-12-11 → not tracked: fixed on main by PR #459 (another session, fix/books-loading-test-date, merged 2026-12-11); CI on this PR tests its merge with main, so no rebase (drift: merge as-is)
 
 ## Plan
 
@@ -126,7 +126,7 @@ order; every count unchanged) and add a *Changed (task 5.41)* note there and in 
 - Verify R1 PASS | touched spec R1 FAIL(1) (follows.spec.ts:559, the 5.9b case pinned the series `reading`) → fixed → R2 PASS
 - Spec R1 APPROVE | Schema R1 APPROVE (2 minor: the `deckNext` gap → 5.46; `schema.md` wording → reworded) | Audit R1 PASS (standalone clause a guard of unchanged behaviour) | UI n/a (`ui: false`, no screen or component changed)
 - Close-out check R1 CHANGES (mockups.html notes 5401 and 5404 still gave the old rule) → fixed; nit (5.46 in the task list's Coverage and Features rows) → added | R2 CHANGES (the fifth frame's Mistborn and Cosmere rows still drawn at *Reading*) → set to *Not following*
-- CI R1 FAIL (books-dashboard.spec.ts:653, w390-light: `.qcard` 13px over its skeleton; fails on main's code too from 2026-12-11, date-dependent) → PR #459 (another session) fixes it; rebase on main once merged
+- CI R1 FAIL (books-dashboard.spec.ts:653, w390-light: `.qcard` 13px over its skeleton; fails on main's code too from 2026-12-11, date-dependent) → fixed on main by PR #459 (merged); CI R2 on the merge with main
 
 ## Blocked
 
