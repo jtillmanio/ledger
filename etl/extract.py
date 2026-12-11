@@ -18,7 +18,7 @@ import numbers
 import re
 import sys
 import unicodedata
-from collections import OrderedDict
+from collections import Counter, OrderedDict
 from pathlib import Path
 
 import pandas as pd
@@ -1081,8 +1081,15 @@ HARDCOVER = "hardcover"
 # Calibre ISBN matched (none for a title search); on a `hand` row page_count is
 # the owner's. A file written before 6.19 has one more column, the retired
 # lookup's id, which nothing reads: the next enrich:books run writes it without.
+# Since 5.43 (TASK-251, D-224) a `hardcover` row also carries the Hardcover
+# series of the book's own series' name (`hardcover_series`, empty when none
+# is), with its count of main books and whether Hardcover calls it complete
+# (`true`/`false`); extract gives each series its books' majority pick.
 BOOK_DETAILS_COLUMNS = ["title", "author", "hardcover_id", "page_count",
-                        "edition_page_count", "cover_url", "published_year", "source"]
+                        "edition_page_count", "cover_url", "published_year", "source",
+                        "hardcover_series", "hardcover_main_books", "hardcover_complete"]
+# seed/book_series.csv, in the table's column order: load's \copy reads it by position.
+BOOK_SERIES_COLUMNS = ["id", "name", "author_id", "total_books", "hardcover_main_books", "hardcover_complete"]
 WORKBOOK_READS_COLUMNS = ["title", "year", "genre", "tab", "rank"]
 # The Calibre sidecar etl/calibre.py writes (task 1.18, D-73, D-83, D-87), keyed
 # by Calibre's title and author. Calibre is the source of truth for what it
@@ -1645,7 +1652,7 @@ def fold_book_details(idx: BookIndex, details: list[dict]) -> None:
     print. A retired row's count is no source: 1.14's lookup is gone (D-94);
     its cover and year still fold."""
     for b in idx.by_key.values():
-        b.update(hardcover_id=None, page_count=b.get("calibre_pages"), cover_url=None)
+        b.update(hardcover_id=None, page_count=b.get("calibre_pages"), cover_url=None, hardcover_series=None)
     for row in details:
         b = idx.by_key.get((key(clean(row["title"])), key(clean(row["author"]))))
         if b is None:
@@ -1658,6 +1665,34 @@ def fold_book_details(idx: BookIndex, details: list[dict]) -> None:
         b["cover_url"] = clean(row["cover_url"])
         if b["published_year"] is None:
             b["published_year"] = as_int(row["published_year"])
+        if row["hardcover_series"] and row["source"] in MATCH_SOURCES:
+            b["hardcover_series"] = (row["hardcover_series"], as_int(row["hardcover_main_books"]),
+                                     row["hardcover_complete"].lower() == "true")
+
+
+def fold_series_facts(idx: "BookIndex", books: list[dict]) -> None:
+    """Each series' Hardcover facts (task 5.43, D-224): the Hardcover series
+    most of its loaded books picked in book_details.csv (enrich:books picks
+    each book's by its series' name), with its count of main books and whether
+    it is complete. A tie, or no book with a pick, leaves both empty: the
+    stated total (`total_books`) is the fallback. src/db/backfill.ts keeps
+    them current in the app by the same rule."""
+    # Votes go by the Hardcover series' name, as the app's pickSeries counts
+    # by series: two books cached on different days with different counts
+    # are still one series, and it takes the facts most of them give.
+    names: dict[str, Counter] = {}
+    facts: dict[tuple[str, str], Counter] = {}
+    for b in books:
+        if b.get("series_id") and b.get("hardcover_series"):
+            name, main, complete = b["hardcover_series"]
+            names.setdefault(b["series_id"], Counter())[name] += 1
+            facts.setdefault((b["series_id"], name), Counter())[(main, complete)] += 1
+    for sid, s in idx.series.items():
+        ranked = names.get(sid, Counter()).most_common(2)
+        won = ranked[0][0] if ranked and (len(ranked) == 1 or ranked[0][1] > ranked[1][1]) else None
+        main, complete = facts[(sid, won)].most_common(1)[0][0] if won else (None, None)
+        s["hardcover_main_books"] = main
+        s["hardcover_complete"] = ("true" if complete else "false") if won else None
 
 
 def read_sidecar(path, columns: list[str]) -> list[dict]:
@@ -2494,8 +2529,8 @@ def extract_books(path: Path, out: Path, with_plan: bool = False,
     plan = [r for r in plan if r["book_id"] not in held]
     releases = [r for r in releases if r["book_id"] not in held]
     write(out, "authors", list(idx.authors.values()), ["id", "name"])
-    write(out, "book_series", list(idx.series.values()),
-          ["id", "name", "author_id", "total_books"])
+    fold_series_facts(idx, loaded)
+    write(out, "book_series", list(idx.series.values()), BOOK_SERIES_COLUMNS)
     write(out, "book_universes", list(idx.universes.values()), ["id", "name"])
     write(out, "book_subseries", list(idx.subseries.values()), ["id", "name", "series_id"])
     write(out, "books", books, BOOK_COLUMNS)

@@ -358,6 +358,13 @@
       "when": 1796930779576,
       "tag": "0050_watch_views",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1797022793488,
+      "tag": "0051_hardcover_series_facts",
+      "breakpoints": true
     }
   ]
 }

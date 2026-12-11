@@ -14,8 +14,14 @@
  * A compilation is never listed (D-94, D-99), nor a book with no author (a book
  * is its title and author, D-61). Books list by readers, most first, as the ETL
  * ranks them (`etl/enrich_books.py`); ties keep Hardcover's order.
+ *
+ * The series a book is in (task 5.43, D-224): `seriesOfBooks` asks for books by
+ * their Hardcover id, each series with its count of main books and whether
+ * Hardcover calls it complete, and caches each book as `book:<id>`. The
+ * backfill refreshes `book_series` from it (`src/db/backfill.ts`), and
+ * `etl/enrich_books.py` reads the same fields with the same pick rule.
  */
-import { and, eq, gt, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, sql } from "drizzle-orm";
 import { db, hardcoverCache } from "@/db";
 
 export const HARDCOVER_API = "https://api.hardcover.app/v1/graphql";
@@ -23,7 +29,7 @@ export const HARDCOVER_API = "https://api.hardcover.app/v1/graphql";
 export const COVERS = "https://assets.hardcover.app/";
 /** A cached answer is served this long, then asked again (D-62, as D-53). */
 export const FRESH_DAYS = 7;
-/** The 429's row. Every other key starts with `search:` or `isbn:`. */
+/** The 429's row. Every other key starts with `search:`, `isbn:` or `book:`. */
 export const HOLD_KEY = "hold";
 /** Results a search asks for. */
 export const LIMIT = 10;
@@ -44,6 +50,19 @@ const EDITIONS_QUERY = `query Edition($isbn13: [String!], $isbn10: [String!]) {
     }
   }
 }`;
+/**
+ * Each book's series with its count of main books (whole-number positions,
+ * announced ones included) and whether Hardcover calls it complete (task 5.43;
+ * the fields checked against the API on 2026-12-11). A book Hardcover lacks
+ * is missing from the answer.
+ */
+export const BOOK_SERIES_QUERY = `query BookSeries($ids: [Int!]) {
+  books(where: {id: {_in: $ids}}) {
+    id book_series { position featured series { id name primary_books_count is_completed } }
+  }
+}`;
+/** Books one series request asks for at most. */
+export const SERIES_BATCH = 50;
 
 /** One book, as Add books shows and saves it. */
 export type HardcoverBook = {
@@ -172,6 +191,83 @@ export function toBooks(key: string, body: unknown): HardcoverBook[] {
   }));
 }
 
+/** One series a book is in, as Hardcover gives it (task 5.43, D-224). */
+export type HardcoverSeries = {
+  seriesId: number;
+  name: string;
+  /** The book's position in it. */
+  position: number | null;
+  featured: boolean;
+  /** Its main books (whole-number positions), announced ones included; null when Hardcover gives none. */
+  mainBooks: number | null;
+  /** Hardcover calls it complete. Its `is_completed` is true or null, never false: a series it knows is false unless it says so. */
+  complete: boolean;
+};
+
+type SeriesEntry = { position?: unknown; featured?: unknown; series?: {
+  id?: unknown; name?: unknown; primary_books_count?: unknown; is_completed?: unknown } | null };
+
+/** The series one book's `book_series` names; an entry with no series id or name is dropped. */
+function seriesOf(entries: unknown): HardcoverSeries[] {
+  return (Array.isArray(entries) ? entries as SeriesEntry[] : []).flatMap((e) => {
+    const seriesId = whole(e?.series?.id);
+    const name = str(e?.series?.name);
+    if (!seriesId || !name) return [];
+    return [{
+      seriesId, name, position: position(e.position), featured: e.featured === true,
+      mainBooks: whole(e.series?.primary_books_count), complete: e.series?.is_completed === true,
+    }];
+  });
+}
+
+/** Each book's series, by its Hardcover id, from a books-by-id answer's `data` (BOOK_SERIES_QUERY). */
+export function seriesByBook(data: unknown): Map<number, HardcoverSeries[]> {
+  const list = (data as { books?: unknown } | null)?.books;
+  const out = new Map<number, HardcoverSeries[]>();
+  for (const b of Array.isArray(list) ? list as { id?: unknown; book_series?: unknown }[] : []) {
+    const id = whole(b?.id);
+    if (id) out.set(id, seriesOf(b.book_series));
+  }
+  return out;
+}
+
+/**
+ * A series name as the pick compares it when the names aren't the same:
+ * lower case, accents and punctuation gone, `&` as *and*, a leading *The* and
+ * a trailing *Saga*, *Series* or *Trilogy* dropped. `etl/enrich_books.py`'s
+ * `series_key` is the same.
+ */
+export function seriesKey(name: string): string {
+  return name.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/&/g, " and ")
+    .replace(/[^a-z0-9]+/g, " ").trim().replace(/^the /, "").replace(/ (saga|series|trilogy)$/, "");
+}
+
+/**
+ * Which of a book's Hardcover series is the Ledger series `name`: the one of
+ * that name (case aside), else the one whose `seriesKey` is the same; when
+ * two series qualify, the featured one, else none. Never the featured series
+ * alone: a book is in its universe and its reading orders too (*The Final
+ * Empire* is in The Mistborn Saga, its Original Trilogy and The Cosmere).
+ */
+export function pickBookSeries(name: string, series: HardcoverSeries[]): HardcoverSeries | null {
+  const exact = series.filter((s) => s.name.trim().toLowerCase() === name.trim().toLowerCase());
+  const key = seriesKey(name);
+  const named = exact.length ? exact : key ? series.filter((s) => seriesKey(s.name) === key) : [];
+  if (new Set(named.map((s) => s.seriesId)).size === 1) return named[0];
+  const featured = named.filter((s) => s.featured);
+  return featured.length === 1 ? featured[0] : null;
+}
+
+/** A Ledger series' Hardcover series: the one most of its books picked; a tie, or none picked, is none. */
+export function pickSeries(picks: (HardcoverSeries | null)[]): HardcoverSeries | null {
+  const counts = new Map<number, { s: HardcoverSeries; n: number }>();
+  for (const p of picks) {
+    if (p) counts.set(p.seriesId, { s: counts.get(p.seriesId)?.s ?? p, n: (counts.get(p.seriesId)?.n ?? 0) + 1 });
+  }
+  const ranked = [...counts.values()].sort((a, b) => b.n - a.n);
+  return ranked.length && (ranked.length === 1 || ranked[0].n > ranked[1].n) ? ranked[0].s : null;
+}
+
 /** Seconds until a 429's hold ends, or 0 when there is none. */
 async function heldFor(): Promise<number> {
   const [row] = await db.select({
@@ -227,6 +323,18 @@ export async function searchHardcover(q: string): Promise<HardcoverAnswer> {
   const request = isbn
     ? { query: EDITIONS_QUERY, variables: { isbn13: isbn.length === 13 ? [isbn] : [], isbn10: isbn.length === 10 ? [isbn] : [] } }
     : { query: SEARCH_QUERY, variables: { query: key.slice("search:".length), per_page: LIMIT } };
+  const answer = await post(auth, request);
+  if (answer.status !== "ok") return answer;
+  const body = bodyOf(key, answer.data);
+  if (body === undefined) return { status: "error" };
+  await keep(key, body);
+  return { status: "ok", books: toBooks(key, body), cached: false };
+}
+
+type Posted = { status: "ok"; data: unknown } | { status: "rate_limited"; retryIn: number } | { status: "error" };
+
+/** One request to Hardcover. A 429 writes the `hold` row; a failure or an `errors` answer is `error`. */
+async function post(auth: string, request: { query: string; variables: Record<string, unknown> }): Promise<Posted> {
   let res: Response;
   try {
     res = await fetch(HARDCOVER_API, {
@@ -246,8 +354,66 @@ export async function searchHardcover(q: string): Promise<HardcoverAnswer> {
   }
   const answer = res.ok ? await res.json().catch(() => null) as { data?: unknown; errors?: unknown } | null : null;
   if (!answer || answer.errors) return { status: "error" };
-  const body = bodyOf(key, answer.data);
-  if (body === undefined) return { status: "error" };
-  await keep(key, body);
-  return { status: "ok", books: toBooks(key, body), cached: false };
+  return { status: "ok", data: answer.data };
+}
+
+export type SeriesAnswer =
+  /** `cached`: every book was served from `hardcover_cache`, no request made. */
+  | { status: "ok"; byBook: Map<number, HardcoverSeries[]>; cached: boolean }
+  | { status: "rate_limited"; retryIn: number }
+  | { status: "error" }
+  | { status: "unconfigured" };
+
+const bookKey = (id: number) => `book:${id}`;
+
+/**
+ * What the cache holds fresh for these books (one read, no request): their
+ * series, and `todo`, the books to ask for. The backfill reads it first so a
+ * run whose books are all cached asks, and waits, for nothing.
+ */
+export async function cachedSeriesOfBooks(ids: number[]): Promise<{ byBook: Map<number, HardcoverSeries[]>; todo: number[] }> {
+  const wanted = [...new Set(ids)];
+  const byBook = new Map<number, HardcoverSeries[]>();
+  if (!wanted.length) return { byBook, todo: [] };
+  const fresh = await db.select({ key: hardcoverCache.key, body: hardcoverCache.body }).from(hardcoverCache)
+    .where(and(inArray(hardcoverCache.key, wanted.map(bookKey)),
+      gt(hardcoverCache.fetchedAt, sql`now() - make_interval(days => ${FRESH_DAYS})`)));
+  const cachedBody = new Map(fresh.map((r) => [r.key, r.body]));
+  const todo: number[] = [];
+  for (const id of wanted) {
+    if (cachedBody.has(bookKey(id))) byBook.set(id, seriesOf(cachedBody.get(bookKey(id))));
+    else todo.push(id);
+  }
+  return { byBook, todo };
+}
+
+/**
+ * The series of each book, by Hardcover id (task 5.43): from the cache while a
+ * book's row is fresh (7 days, so each series is refreshed at most once a
+ * week), the rest in one request (callers send at most SERIES_BATCH). Each
+ * book is cached on its own, a book Hardcover lacks as none.
+ */
+export async function seriesOfBooks(ids: number[]): Promise<SeriesAnswer> {
+  const auth = authorization();
+  if (!auth) return { status: "unconfigured" };
+  const { byBook, todo } = await cachedSeriesOfBooks(ids);
+  if (!todo.length) return { status: "ok", byBook, cached: true };
+
+  const held = await heldFor();
+  if (held > 0) return { status: "rate_limited", retryIn: held };
+  const answer = await post(auth, { query: BOOK_SERIES_QUERY, variables: { ids: todo } });
+  if (answer.status !== "ok") return answer;
+  const list = (answer.data as { books?: unknown } | null)?.books;
+  if (!Array.isArray(list)) return { status: "error" };
+  const raw = new Map<number, unknown>();
+  for (const b of list as { id?: unknown; book_series?: unknown }[]) {
+    const id = whole(b?.id);
+    if (id) raw.set(id, Array.isArray(b.book_series) ? b.book_series : []);
+  }
+  for (const id of todo) {
+    const entries = raw.get(id) ?? [];
+    await keep(bookKey(id), entries);
+    byBook.set(id, seriesOf(entries));
+  }
+  return { status: "ok", byBook, cached: false };
 }

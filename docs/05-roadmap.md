@@ -5121,6 +5121,33 @@ page marks the first *new author* beside its author and not the second; a stored
 run whose `created` entries have no `newAuthor` key shows no mark and no error.
 At 360px the mark has contrast 4.5:1 in both themes and axe reports no violation.
 
+### ☐ 4.7 A Hardcover match is the book, not its adaptation or a part of it · S
+*From task 5.43 (TASK-251, PR #467), found at its plan gate's dry run against the API (2026-12-11). The Check is a proposal: agreed when merged, or edit it first.*
+Two books in `etl/data/book_details.csv` are matched to the wrong Hardcover
+book: *Guards! Guards!* (Terry Pratchett) to 469704, *Guards! Guards!: The
+Play*, and *The Eye of the World* (Robert Jordan) to 474308, *The Eye of the
+World, Part 2 of 2: To The Blight*. A wrong match brings the wrong page count
+and cover (D-130), and since 5.43 the wrong series (the play is in *Discworld
+Stage Adaptations*). Not a cutover gate.
+
+- **Find how each matched** (its ISBN, a title search through 1.14b's
+  `: subtitle` rule, D-99, or a `pick` in `hardcover_review.csv`) before
+  changing a rule, and fix it where it happens: in `etl/enrich_books.py`'s
+  `decide` and its port, `src/lib/book-match.ts` (4.2), together, so the
+  backfill can't make the same match.
+- **A part or an adaptation is never the book**: a Hardcover title that is the
+  book's title plus *The Play*, *Part n of m* or a boxed set is no match by
+  title, and is not proposed. A genuine `: subtitle` (*Piranesi: …*) still
+  matches as now.
+
+**Check:** `npm test`: `decide` and `decideMatch`, given a search whose results
+are *Guards! Guards!: The Play* and *Guards! Guards!* by Terry Pratchett, match
+*Guards! Guards!*; given only *The Eye of the World, Part 2 of 2: To The
+Blight*, they match nothing and propose nothing; 1.14b's subtitle tests still
+pass. After `npm run enrich:books` and `npm run extract`, `book_details.csv`'s
+rows for *Guards! Guards!* and *The Eye of the World* name Hardcover books
+whose titles carry neither *The Play* nor *Part 2 of 2*.
+
 ---
 
 ## Phase 5 — Remaining surfaces

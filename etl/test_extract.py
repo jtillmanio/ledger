@@ -1118,6 +1118,76 @@ class BookDetails(BookCase):
         mistborn = books["mistborn-brandon-sanderson"]
         self.assertEqual((mistborn["hardcover_id"], mistborn["page_count"], mistborn["cover_url"]), ("", "", ""))
 
+    # Task 5.43 (TASK-251 AC-4, D-224): a `hardcover` row's series columns,
+    # as enrich:books writes them for a book in a series.
+    @staticmethod
+    def hc_row(title, hid, series="", main="", complete=""):
+        return {"title": title, "author": "Brandon Sanderson", "hardcover_id": str(hid), "page_count": "",
+                "edition_page_count": "", "cover_url": "", "published_year": "", "source": "hardcover",
+                "hardcover_series": series, "hardcover_main_books": main, "hardcover_complete": complete}
+
+    def test_each_series_takes_hardcovers_main_books_and_completion_and_one_without_gets_empty_cells(self):
+        self.write_details([
+            self.hc_row("The Way of Kings", 1, "The Stormlight Archive", "10", "false"),
+            self.hc_row("Words of Radiance", 2, "The Stormlight Archive", "10", "false"),
+            self.hc_row("The Final Empire", 3, "The Mistborn Saga: The Original Trilogy", "3", "true"),
+            # Elantris's series found no Hardcover series of its name: no columns.
+            self.hc_row("Elantris", 4)])
+        self.extract(build_books([("The Way of Kings", "Brandon Sanderson", "The Stormlight Archive", None, None),
+                                  ("Words of Radiance", "Brandon Sanderson", "The Stormlight Archive", None, None),
+                                  ("The Final Empire", "Brandon Sanderson", "Mistborn", None, None),
+                                  ("Elantris", "Brandon Sanderson", "Elantris", None, None),
+                                  ("Warbreaker", "Brandon Sanderson", "Nightblood", None, None)],
+                                 series=[("Elantris", 3)]))
+        with (self.out / "book_series.csv").open(newline="", encoding="utf-8") as fh:
+            header = next(csv.reader(fh))
+        # The table's column order: load's \copy reads the file by position.
+        self.assertEqual(header, ["id", "name", "author_id", "total_books", "hardcover_main_books", "hardcover_complete"])
+        got = {s["name"]: (s["total_books"], s["hardcover_main_books"], s["hardcover_complete"])
+               for s in read(self.out, "book_series")}
+        self.assertEqual(got, {
+            "The Stormlight Archive": ("", "10", "false"),
+            "Mistborn": ("", "3", "true"),
+            # The stated total stays the fallback, untouched.
+            "Elantris": ("3", "", ""),
+            "Nightblood": ("", "", ""),
+        })
+
+    def test_a_series_takes_its_books_majority_and_a_tie_takes_none(self):
+        self.write_details([
+            self.hc_row("The Way of Kings", 1, "The Stormlight Archive", "10", "false"),
+            self.hc_row("Words of Radiance", 2, "The Stormlight Archive", "10", "false"),
+            self.hc_row("Oathbringer", 3, "Stormlight Archive (Collector's)", "4", "true"),
+            self.hc_row("Mistborn", 4, "The Mistborn Saga", "10", "false"),
+            self.hc_row("The Well of Ascension", 5, "Mistborn Era One", "3", "true")])
+        self.extract(build_books([(t, "Brandon Sanderson", s, None, None) for t, s in (
+            ("The Way of Kings", "The Stormlight Archive"), ("Words of Radiance", "The Stormlight Archive"),
+            ("Oathbringer", "The Stormlight Archive"), ("Mistborn", "Mistborn"),
+            ("The Well of Ascension", "Mistborn"))]))
+        got = {s["name"]: (s["hardcover_main_books"], s["hardcover_complete"]) for s in read(self.out, "book_series")}
+        self.assertEqual(got, {"The Stormlight Archive": ("10", "false"), "Mistborn": ("", "")})
+
+    def test_one_hardcover_series_cached_on_two_days_is_still_one_vote(self):
+        """Two books of The Stormlight Archive cached a week apart give it 10
+        and 11 main books: one series by name (as the app counts by series),
+        not a tie with the third book's other series."""
+        self.write_details([
+            self.hc_row("The Way of Kings", 1, "The Stormlight Archive", "10", "false"),
+            self.hc_row("Words of Radiance", 2, "The Stormlight Archive", "11", "false"),
+            self.hc_row("Oathbringer", 3, "The Stormlight Archive", "11", "false"),
+            self.hc_row("Rhythm of War", 4, "Stormlight (Collector's)", "4", "true"),
+            self.hc_row("Dawnshard", 5, "Stormlight (Collector's)", "4", "true")])
+        self.extract(build_books([(t, "Brandon Sanderson", "The Stormlight Archive", None, None) for t in (
+            "The Way of Kings", "Words of Radiance", "Oathbringer", "Rhythm of War", "Dawnshard")]))
+        self.assertEqual([(s["hardcover_main_books"], s["hardcover_complete"]) for s in read(self.out, "book_series")],
+                         [("11", "false")])
+
+    def test_a_sidecar_without_the_series_columns_gives_every_series_empty_cells(self):
+        self.write_details([self.WOK])
+        self.extract(build_books([("The Way of Kings", "Brandon Sanderson", "The Stormlight Archive", None, None)]))
+        self.assertEqual([(s["hardcover_main_books"], s["hardcover_complete"]) for s in read(self.out, "book_series")],
+                         [("", "")])
+
     def test_no_word_count_from_page_count(self):
         self.write_details([self.WOK])
         self.extract(build_books([("The Way of Kings", "Brandon Sanderson", None, None, None)]))

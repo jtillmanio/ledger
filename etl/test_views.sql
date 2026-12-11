@@ -1273,6 +1273,8 @@ END $$;
 -- 1.18b (D-90, D-91) adds Calibre's id and groupings: facts about the book.
 -- 2.10b adds added_at, when the book was added in the app: a fact about the book.
 -- 3.5 (TASK-078) adds summary and subjects, Calibre's comments and tags: facts about the book.
+-- 5.43 (TASK-251, D-224) adds hardcover_main_books and hardcover_complete,
+-- Hardcover's count of a series' main books and whether it is complete: facts about the series.
 DO $$
 DECLARE got text;
 BEGIN
@@ -1281,7 +1283,8 @@ BEGIN
     FROM information_schema.columns
     WHERE table_schema = 'public' AND table_name IN ('books', 'authors', 'book_series', 'book_universes')
     GROUP BY table_name) t;
-  IF got IS DISTINCT FROM 'authors(id,name) book_series(author_id,id,name,total_books) '
+  IF got IS DISTINCT FROM 'authors(id,name) '
+                       || 'book_series(author_id,hardcover_complete,hardcover_main_books,id,name,total_books) '
                        || 'book_universes(id,name) books(added_at,author_id,book_type,calibre_id,cover_url,'
                        || 'deleted_at,hardcover_id,id,page_count,published_year,'
                        || 'series_id,series_position,subjects,subseries_id,subseries_position,summary,title,universe_id,'

@@ -251,7 +251,15 @@ export const bookSeries = pgTable("book_series", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
   authorId: text("author_id").references(() => authors.id),
+  // The workbook's stated total (extract only): the fallback where Hardcover has nothing (D-224).
   totalBooks: integer("total_books"),
+  // Hardcover's count of the series' main books (whole-number positions,
+  // announced ones included) and whether it calls the series complete (task
+  // 5.43, D-224): facts from a source, refreshed by the backfill and seeded by
+  // extract. NULL both: Hardcover doesn't know the series; a series it knows
+  // is complete only when it says so (false otherwise).
+  hardcoverMainBooks: integer("hardcover_main_books"),
+  hardcoverComplete: boolean("hardcover_complete"),
 });
 
 // A universe spans series and sometimes authors: Cosmere, the Riordanverse
