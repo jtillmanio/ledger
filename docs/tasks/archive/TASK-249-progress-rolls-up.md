@@ -1,7 +1,7 @@
 ---
 id: TASK-249
 title: 5.41 Follow the narrowest thing you're reading (2 of 2) — Progress rolls up to the outermost holder
-status: Review
+status: Done
 depends_on: []
 size: M
 model: opus
@@ -119,7 +119,8 @@ _Filled by /implement-task. One line per round._
 - Audit R1 PASS (every AC PROVEN; AC-3 and "only Reading pulls" GUARD by design; the wrap's name-height check DISCRIMINATING, 72px at base)
 - UI R1 PASS on what the dev copy shows (360–1280: kind words, nesting, links, no scroll, wrap, axe 0, ~0.5 s); the manual step's Reading case not showable there (no Reading follow in development) → owner's preview walk
 - Spec R2 APPROVE (the round-2 diff, plus the close-out follow-ups check: 2 placed, 3 not tracked, no ticks due); schema not re-run (no `src/db/` change since its APPROVE)
-- Drift R1 update first (behind 2; main changed test/e2e/helpers.ts) → rebased on 88b3272d, which accepted TASK-248 (#461): 5.41 ticked in the roadmap and the task list | Verify R3 PASS (3603; progress.spec.ts 19 passed) on the rebased head
+- Drift R1 update first (behind 2; main changed test/e2e/helpers.ts) → rebased on 88b3272d, which accepted TASK-248 (#461): 5.41 ticked in the roadmap and the task list | Verify R3 PASS (3603; progress.spec.ts 19 passed) on the rebased head | CI R3 PASS (c052d6c6, every shard) | Drift R2 merge as-is
+- Accepted 2026-12-11 on the owner's standing instruction for this run ("run accepted flow once PR is green"); the owner's preview walk is still theirs before merging
 
 ## Blocked
 
