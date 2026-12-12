@@ -529,7 +529,7 @@ tick them.
       (`-Time HH:mm` for another hour) that runs a night missed while the PC was asleep or off as
       soon as it's on again. Then `schtasks /Query /TN "Ledger Calibre sync" /V /FO LIST` reads
       *Schedule Type: Daily* and *Start Time: 3:00:00 AM* (from TASK-255, 4.4d,
-      task/4.4d-calibre-sync-nightly).
+      PR #473).
       *after the switch:* only when the sync runs on your PC changes; nothing the final load
       carries depends on it → 4.4d.
 

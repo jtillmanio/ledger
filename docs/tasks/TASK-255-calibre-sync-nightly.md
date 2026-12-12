@@ -1,7 +1,7 @@
 ---
 id: TASK-255
 title: 4.4d The Calibre sync runs nightly
-status: In progress
+status: Review
 depends_on: []
 size: S
 model: sonnet
@@ -27,15 +27,15 @@ The scheduled Calibre sync runs every night, and a night the PC was asleep or of
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim): (proposed; the owner agrees it by merging or edits it first)
+- [x] AC-1 (roadmap **Check:**, verbatim): (proposed; the owner agrees it by merging or edits it first)
 `npm test` (`test/calibre-sync-schedule.test.ts`, the scheduler faked as
 now): registering asks for a daily run at 03:00 set to start when available
 after a missed start, `-Time 21:30` asks for 21:30, registering twice leaves
 one task, and `-WhatIf` registers nothing; the real scheduler is never
 touched by the test.
-- [ ] AC-2: `-Day` is no longer a parameter: passing it fails with PowerShell's unknown-parameter error, and the script's help says *nightly*.
-- [ ] AC-3: `-Run` still appends `=== <time> npm run calibre:sync` to the log and exits with the sync's exit code (the test's existing case still passes).
-- [ ] AC-4: `docs/COMMANDS.md`, `docs/START-HERE.md` and `docs/OWNER-CHECKLIST.md` name the nightly run, and the checklist has an unticked item to re-run the script once.
+- [x] AC-2: `-Day` is no longer a parameter: passing it fails with PowerShell's unknown-parameter error, and the script's help says *nightly*.
+- [x] AC-3: `-Run` still appends `=== <time> npm run calibre:sync` to the log and exits with the sync's exit code (the test's existing case still passes).
+- [x] AC-4: `docs/COMMANDS.md`, `docs/START-HERE.md` and `docs/OWNER-CHECKLIST.md` name the nightly run, and the checklist has an unticked item to re-run the script once.
 
 ## Out of scope
 
@@ -58,8 +58,11 @@ touched by the test.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- `docs/01-product.md` says the sync runs "by hand or weekly" (the brief's Calibre line and B42's row), wrong since D-224 (5): say nightly (approved at plan)
-- The dashboard's stale-sync threshold (`STALE_DAYS = 7`, `src/lib/calibre-log.ts`) stays at 7 days with a nightly run: owner, at the plan gate (2026-12-12), so a weekend with the PC off isn't flagged
+- `docs/01-product.md` says the sync runs "by hand or weekly" (the brief's Calibre line and B42's row), wrong since D-224 (5): say nightly → docs/01-product.md § Product brief, § The owner's list (approved at plan)
+- The dashboard's stale-sync threshold (`STALE_DAYS = 7`, `src/lib/calibre-log.ts`) stays at 7 days with a nightly run: owner, at the plan gate (2026-12-12), so a weekend with the PC off isn't flagged → not tracked: accepted as is by the owner
+- `etl/calibre_sync.py`'s docstring said the sync runs "once a week" (spec-reviewer R1) → not tracked: done in this PR (plan revision, owner 2026-12-12)
+- The owner re-registers the task once on the PC to replace the weekly one → docs/OWNER-CHECKLIST.md § Actions from follow-ups
+- `.claude/rules/schema.md` already says the backfill runs "nightly once 4.4d is built", true once this merges → not tracked: nothing to change
 
 ## Plan
 
@@ -79,9 +82,13 @@ Approved 2026-12-12 (owner: "approve"; keep 7 days; battery settings left at the
 
 **Risks:** schtasks' XML encoding (UTF-16 file and declaration); a real `/XML` registration can't be tested here, so the owner's manual `schtasks /Query` check is the proof.
 
+**Revision 1 (owner, 2026-12-12, at close-out):** `etl/calibre_sync.py`'s docstring says nightly, not "once a week" (a comment only; spec-reviewer R1 found it).
+
 ## Review log
 
-_Filled by /implement-task. One line per round._
+- Verify R1 FAIL(1: `test/owner-checklist.test.ts`, the new open box lacked *after the switch:*) → fixed | Verify R2 PASS (every test naming the checklist; the fix was that one doc line) | CI R1 PASS (run 49017206621: `tests` ran `test/calibre-sync-schedule.test.ts` under Linux pwsh, 6 passed and the Windows-only case skipped; e2e full 10/10; Vercel preview deployed) | Claude PR review: no issues
+- Spec R1 APPROVE (noted the `etl/calibre_sync.py` docstring → revision 1) | Audit R1 PASS (4 tests discriminating, 3 guards by design) | Schema: not run, the only `etl/` change is a docstring | UI: n/a (no UI)
+- Revision 1: `etl/test_calibre_sync.py` 30 tests PASS
 
 ## Blocked
 
@@ -89,7 +96,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 1 (the `etl/calibre_sync.py` docstring)

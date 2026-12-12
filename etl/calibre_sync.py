@@ -5,8 +5,9 @@ calibre_sync.py — the Calibre sync, both ways: `npm run calibre:sync` (task 4.
     npm run calibre:sync                 # the app in CALIBRE_SYNC_URL, the library in CALIBRE_LIBRARY
     py etl/calibre_sync.py --env <file>  # settings from another env file
 
-One run, on the owner's PC, by hand (a desktop shortcut) or once a week (Task
-Scheduler; scripts/calibre-sync-schedule.ps1):
+One run, on the owner's PC, by hand (a desktop shortcut) or nightly (Task
+Scheduler, a missed night made up when the PC is next on, task 4.4d;
+scripts/calibre-sync-schedule.ps1):
 
 1. Reads a temp copy of the library's metadata.db (calibre.py's reading; the
    library's own file is only copied, never opened).
