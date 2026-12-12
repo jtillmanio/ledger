@@ -1,7 +1,7 @@
 ---
 id: TASK-256
 title: 6.42 A lifted row travels with the pointer
-status: Review
+status: Done
 depends_on: []
 size: S
 model: sonnet
