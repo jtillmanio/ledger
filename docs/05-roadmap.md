@@ -6666,7 +6666,7 @@ it is converted.
     *Next in Cosmere › The Stormlight Archive*, each name opens its page,
     axe passes.
 
-- ☐ 5.43 **Caught up: waiting for the next one** · M. Owner intake,
+- ☑ 5.43 **Caught up: waiting for the next one** · M. Owner intake,
   2026-12-10 (D-224). A series you have read every book of is either done or
   still being written, and the app tells them apart only by its stated
   total, `book_series.total_books`, which extract reads from the workbook's

@@ -1,7 +1,7 @@
 ---
 id: TASK-252
 title: 5.43 Caught up (2 of 2) — Waiting for the next one, on Progress
-status: In progress
+status: Review
 depends_on: [TASK-251, TASK-249]
 size: M
 model: opus
@@ -31,7 +31,7 @@ A series you're reading and have caught up on shows under *Waiting for the next 
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim. This part proves the sections and the browser half. TASK-251 proves the Hardcover data its fixtures name): (proposed; the owner agrees it by merging or edits it first)
+- [x] AC-1 (roadmap **Check:**, verbatim. This part proves the sections and the browser half. TASK-251 proves the Hardcover data its fixtures name): (proposed; the owner agrees it by merging or edits it first)
 `npm test`: with series S followed `reading` at positions 1, 2, 2.1 and
 3, where 1, 2 and 3 are read and 2.1 is To read, and Hardcover giving 5
 main books, not complete, S is under *Waiting for the next one* and in
@@ -42,9 +42,9 @@ position 4, To read, puts S under *In the middle of* with it next. In the
 browser (0.11) at 390 and 1280px: *Waiting for the next one* is a
 collapsed group under *In the middle of* that opens by keyboard, nothing
 resolves to `--danger`, axe passes.
-- [ ] AC-2: Given S as in AC-1 but followed `tracking`, S is under *On hold* only while a main book is unread, and appears in neither *On hold* nor *Waiting* once every main book is read and it isn't complete (only a *Reading* follow waits).
-- [ ] AC-3: `progressRows` answers the waiting rows as their own list (beside `middle`, `onHold`, `completed`), each with `read / total` counted over main books and `next` from `follow_next` (the novella, when one is unread).
-- [ ] AC-4: `/progress` meets the UX floor (`docs/04-design.md` § 10): the group's toggle is a real button with its count in its name and `aria-expanded`, the empty group is not drawn, contrast and targets as *On hold*'s, screenshots at 390, 768 and 1280px.
+- [x] AC-2: Given S as in AC-1 but followed `tracking`, S is under *On hold* only while a main book is unread, and appears in neither *On hold* nor *Waiting* once every main book is read and it isn't complete (only a *Reading* follow waits).
+- [x] AC-3: `progressRows` answers the waiting rows as their own list (beside `middle`, `onHold`, `completed`), each with `read / total` counted over main books and `next` from `follow_next` (the novella, when one is unread).
+- [x] AC-4: `/progress` meets the UX floor (`docs/04-design.md` § 10): the group's toggle is a real button with its count in its name and `aria-expanded`, the empty group is not drawn, contrast and targets as *On hold*'s, screenshots at 390, 768 and 1280px.
 
 ## Out of scope
 
@@ -71,9 +71,12 @@ resolves to `--danger`, axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- Candidate decision: main books are whole-number positions (a book with none counts as main); *done* is Hardcover's complete with its main books read, else the stated total reached, else not done; *Waiting* ranks between On hold and Completed in a tree; only the middle pulls holders in (approved at plan)
-- Candidate decision: in `progressRows`, a novella passed over (positioned below the last main book read) yields next to the open main books; `follow_next` unchanged (approved at plan)
-- The dashboard's *Or keep going* (`follow_next`) still offers a passed-over novella first; whether it should take the same rule is its own question (approved at plan)
+- Candidate decision: main books are whole-number positions (a book with none counts as main); *done* is Hardcover's complete with its main books read, else the stated total reached, else not done; *Waiting* ranks between On hold and Completed in a tree; only the middle pulls holders in (approved at plan) → docs/review/decisions.md § D-228
+- Candidate decision: in `progressRows`, a novella passed over (positioned below the last main book read) yields next to the open main books; `follow_next` unchanged (approved at plan) → docs/review/decisions.md § D-228
+- The dashboard's *Or keep going* (`follow_next`) still offers a passed-over novella first; whether it should take the same rule is its own question (approved at plan) → not tracked: recorded as the known difference in D-228 (4); the dashboard's order changes only if the owner asks
+- Schema review, accepted edges: a series with a DNF main book and the rest read waits rather than completing; a series whose every book is at a fractional position has no main books → not tracked: accepted as is, recorded in D-228
+- The manual step's Stormlight Archive sits in the Cosmere tree under *In the middle of* on the development copy (Cosmere has a series in the middle), its row reading *Waiting for the next one* with *Next: Elsecaller*, not in the Waiting group → not tracked: the planned nesting (D-228 (3)); the PR's manual step says so
+- The development database lacked TASK-251's migration (0051), so `/progress` failed there until `npm run db:migrate` (run in this session, with the owner's pre-approval) → not tracked: done on development; production takes 0051 at its next Release (D-18)
 
 ## Plan
 
@@ -92,7 +95,7 @@ Approved 2026-12-12 (owner pre-approved with the recommendations). Main book = w
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 PASS | CI R1 PASS (every area) | Spec R1 CHANGES (Check's 1280 keyboard UNTESTED; AC-4 empty group UNTESTED; follow-ups without destinations) | Schema R1 APPROVE (4 minor: done's NULL-count fallback and next by own section fixed, 2 edges accepted) → Verify R2 PASS | CI R2 PASS | Audit R1 PASS | Spec R2 APPROVE | UI R1 NOT RUN (dev DB lacked migration 0051) → migrated → UI R2 PASS (all six widths) | Drift R1 update first (main's D-227 docs commit; both touch docs/review/decisions.md) → rebased | Verify R3 PASS
 
 ## Blocked
 
@@ -100,7 +103,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 3 (R3 after the rebase)
+- Review rounds: 2
+- First-pass AC FAILs: 0 (2 UNTESTED clauses: the Check's 1280 keyboard, AC-4's empty group)
+- Plan revisions after approval: 0 (`test/progress-lib.test.ts` took the two new row fields, a one-line type change)
