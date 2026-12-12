@@ -1,14 +1,14 @@
 ---
 id: TASK-254
 title: 5.45 A book in hand you didn't plan takes room in the quarter you're in
-status: Ready
+status: In progress
 depends_on: []
 size: S
 model: opus
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: bb88131a
 ---
 
 # TASK-254 — 5.45 A book in hand you didn't plan takes room in the quarter you're in
@@ -63,9 +63,38 @@ planned book's in the running total; no `reading_plan` row is written.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- (approved at plan) The plan rail, the dashboard strip, the planning page's quarter rows and the even-out preview (`quarterBlocks`, `planRail`, the rebalance route's `even`) don't draw the unplanned book: their figures (words, and `books`: the strip's *1 of 4 read*, Plan's *4 books*) include it, their rows and `even` don't, and once finished it leaves the quarter's count without joining its reads. The gate question answered "no, a follow-up": draw it as a grey row at the top of the quarter you're in, and have *Even out*'s delta line count it → docs/05-roadmap.md § 5.45b (new)
+- (approved at plan) `docs/03-data-model.md` § Views names `plan_book_words` and `plan_capacity` as counting planned books only → docs/03-data-model.md § 4 views table (rows `plan_capacity`, and a row for the new function)
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+_Re-planned on Opus 2026-12-12 and approved by the owner at the invocation ("redo the plan … approving the plan with recommendations"). planned_at_commit is main's head (origin/main has nothing newer). Changes from the first draft: the counts AC-3/AC-4 fix (`books`, `unknown_books`) are explicit, and `test/e2e/books-dashboard.spec.ts` is added: its "reading" fixture holds the hero Reading with no plan row (146k), so its hard-coded 222k strip figures become 368k._
+
+**Approach.** One new SQL function, `plan_hand_on(p_today)` in `etl/views.sql`: the books *in hand and unplanned*, as rows shaped like `plan_book_words` (same columns, `reread` false), all in the quarter and year `p_today` is in. Derived, never stored (hard rule 2); no schema column, no `reading_plan` write, no migration (views.sql only; the functions keep their columns, so no `DROP FUNCTION … CASCADE`).
+
+A row is: `book_status.status = 'reading'` (text only; `listening` stays out), book live (`deleted_at IS NULL`), and **no `reading_plan` row with `period <> 'on_deck'`** (so an On deck row doesn't count as planned, D-37; a book planned in any quarter or year, 2027-Q1 included, is `plan_book_words`'s and not here). Its words are `plan_book_words`'s own rule (stated, else a stored estimate, else pages ≥ 50 × `words_per_page` default 275, else NULL / unknown); with a stored position, that figure × (100 − `position_percent`) / 100, rounded: for a stated count exactly `book_position.words_left`.
+
+**Steps.**
+1. Tests first (`test/capacity.test.ts`, a new describe, fixed day 2026-11-15): AC-1 (every clause: 220,000; position cleared 300,000; Listening 100,000; planned 2027-Q1 gives 2026-Q4 100,000 and 2027-Q1 counts it as now; `plan_overage_on` end_words 220,000 for the planned book; `reading_plan` row count unchanged), AC-2 (On deck row only), AC-3 (nothing planned: 2026-Q4 and 2026 rows, 120,000, books 1), AC-4 (no words: 0 words, `unknown_books` 1). Plus: `quarter_pace_on` left_words includes it with fits_words unchanged, and `quarter_rest_on` runs its books after its words; a soft-deleted book counts nothing. Confirm each fails first.
+2. `plan_hand_on` in `etl/views.sql`, placed after `book_position`/`plan_book_words`.
+3. `plan_capacity_on`: the years are `plan_book_words`' years plus the year of `p_today` while `plan_hand_on` has a row for the reader; its lateral sum reads `plan_book_words UNION ALL plan_hand_on(p_today)`. Keep the year pushdown (the two EXPLAIN tests in `test/capacity.test.ts` must still pass).
+4. `plan_overage_on`: `end_words` gains the in-hand words of that reader's quarter (the offset, not a row), so the ranked books are still the ones offered to move; the unplanned book is never listed.
+5. `quarter_pace_on`: `left_words` reads the same union (its `capacity − (planned − left)` stays right, since the book is in both). `quarter_rest_on`: running `end_words` gains the same offset. Update the four comments (views.sql's own note on what counts).
+6. `test/e2e/books-dashboard.spec.ts` ("reading" describe): the strip's figure test and the move-a-block test expect the hero's 146k too (222k → 368k, 130k → 276k, *1 of 3 read* → *1 of 4*, *1 of 2* → *1 of 3*), which also proves the change in the browser. Run the plan-reading specs locally in w390-light (books-dashboard, quarter-pace, plan-sheet, plan-rail, rebalance, place-them, plan-picker, book-position, on-deck-next) before pushing; most read `plan_capacity` live and adjust themselves.
+7. Grep `test/`, `etl/test_*` for the consumers (done: `plan-period`, `plan-reread`, `plan-search`, `plan-suggestions`, `reread-on-deck`, `plan-acceptance` (its overage EXPLAIN), rebalance/pace tests); `etl/test_views.sql` reads per reader and no fixture reader has an unplanned book Reading, so it is unchanged unless the audit asks for a SQL-level pin.
+8. `docs/03-data-model.md` views table (rows `plan_book_words`/`plan_capacity`/`plan_overage` and one for `plan_hand_on`), approved at plan. Roadmap tick for 5.45, follow-up 5.45b, and the task list Done cell at close-out.
+
+**Files.** `etl/views.sql`, `test/capacity.test.ts` (listed); `test/e2e/books-dashboard.spec.ts` (not listed: its fixture is the case); `docs/03-data-model.md`, `docs/05-roadmap.md` (follow-up, tick), `docs/06-tasklist.md` (Done cell). No `src/` change: `capacityRows`, `planOverage`, `quarterPace`, `quarterRest` read the functions as they are, so the dashboard's *This quarter* room, the plan sheet's and the rail's footers move with it.
+
+**Test strategy.** AC-1…AC-4 → the new describe in `test/capacity.test.ts` (one `it` per AC, AC-1's clauses each asserted). Plus the pace/rest consistency and a soft-deleted book. Browser: books-dashboard's strip figure. Manual: start an unplanned book from *Or keep going* on the dev server; room left drops by its words left; Undo restores it.
+
+**Decisions taken with the recommendations.** (a) A planned book in hand stays at its planned words: no. (b) The rail doesn't draw the unplanned book here; follow-up 5.45b. (c) With a stored position and only an estimated count, apply the percent to the estimate, so a position never makes the book count *more* than its words left would; the Check's cases are stated counts and unchanged. (d) It counts in `books` and, unknown, in `unknown_books`, as AC-3/AC-4 say; it is never `read_books`.
+
+**Risks.** The strip's *N of M read*, Plan's quarter *N books* and the rail's Q4 footer count the book in hand while no row draws it, and *Even out*'s delta line reads `plannedWords` (with it) beside `even` (without): off by that one book in the quarter you're in, until 5.45b. `quarter_pace_on` now has a row for a reader with only a book in hand (the pace line may appear where nothing is planned): its warn is the same arithmetic as before. `plan_capacity_on`'s year pushdown through the union is the one performance risk: the two EXPLAIN tests (and plan-acceptance's overage one) catch it.
+
+**Size check.** 5 files with docs, no schema, no `src/`: fine whole.
+
+**Plan revision 1 (2026-12-12, after the first local browser run).** The dashboard strip scaled to `max(plannedWords, capacity)` but draws only the planned books, so the hero's 146k in the figure shrank every block: books-dashboard's two `@feel` floor tests failed at w360 (Two's 30k block 23.98px wide, under the 24px floor), and its hatching no longer matched `plan_overage_on`. Fix: `stripFrame(cap, drawn)` in `src/lib/plan-rail.ts` lays the strip's blocks against the capacity left after the undrawn in-hand words (`plannedWords − drawn`, exact because `quarterBlocks` adds up to the rest of `plan_capacity`) and scales to the larger of the plan and that room; `PlanRail`'s strip branch uses it. With nothing unplanned in hand the strip is unchanged. Unit test: `test/plan-rail.test.ts` › *the strip runs after a book in hand you didn't plan*; the two floor tests are the browser proof. Files added: `src/lib/plan-rail.ts`, `src/components/PlanRail.tsx`, `test/plan-rail.test.ts`; this makes the task touch UI, so ui-verifier and the owner's preview walk apply. Taken under the owner's standing approval at the invocation; the column rail (fixed scale, no floor risk) is left to 5.45b.
 
 ## Review log
 

@@ -160,6 +160,20 @@ export function labelFit(size: number): { phone: Fit; desk: Fit } {
   return { phone: at(size), desk: at(size * DESK_SCALE) };
 }
 
+/**
+ * The words the dashboard strip is drawn against (task 2.2b; task 5.45, D-224). `plannedWords` counts a book in hand
+ * you didn't plan (`plan_hand_on`, etl/views.sql), which no block draws yet (roadmap 5.45b): its words are what the
+ * quarter's figure holds beyond the drawn books (`drawn`, whose words add up to the rest of it, `quarterBlocks`).
+ * They take room first, as `plan_overage_on` runs them, so the blocks are laid against the capacity left after them,
+ * and the strip holds the plan or that room, whichever is more. `rule` is where the dashed rule falls, 0–1. With
+ * nothing unplanned in hand it is the strip as before: the plan or capacity, the rule at capacity.
+ */
+export function stripFrame(cap: { plannedWords: number; capacity: number }, drawn: number): { capacity: number; scale: number; rule: number } {
+  const capacity = cap.capacity - Math.max(0, cap.plannedWords - drawn);
+  const scale = Math.max(drawn, capacity) || 1;
+  return { capacity, scale, rule: Math.min(1, Math.max(0, capacity) / scale) };
+}
+
 /** The shape of a `plan_capacity` quarter that the room line reads. */
 export type QuarterRoom = { quarter: number | null; capacity: number; plannedWords: number; books: number };
 

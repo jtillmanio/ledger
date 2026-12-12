@@ -293,6 +293,113 @@ describe("the period you're in counts from today (task 5.21, D-203)", () => {
   });
 });
 
+describe("a book in hand you didn't plan takes room in the quarter you're in (task 5.45, D-224)", () => {
+  // The roadmap's Check: today 2026-11-15, 2026-Q4 holds one 100k book to read; U is 200k, Reading at 40%, with no
+  // plan row, so 120k left. The file's fixture plans 2027 only, so 2026 is "nothing planned" until P goes in.
+  const DAY = "2026-11-15";
+  type Cap = { planned_words: number; books: number; read_books: number; unknown_books: number; capacity: number };
+  const cap = async (period: string) => (await sql<Cap[]>`
+    SELECT planned_words, books, read_books, unknown_books, capacity FROM plan_capacity_on(${DAY}::date)
+    WHERE user_id = ${USER} AND period = ${period}`)[0];
+  const words = async (...periods: string[]) => Promise.all(periods.map(async (p) => (await cap(p))?.planned_words));
+  const planRows = async () => (await sql`SELECT count(*)::int AS n FROM reading_plan`)[0].n;
+
+  async function plannedP() {
+    await sql`INSERT INTO books (id, title, word_count, word_count_source) VALUES ('p', 'P', 100000, 'stated')`;
+    await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${USER}, 'p', 'to_read')`;
+    await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${USER}, 'p', '2026-Q4', 1)`;
+  }
+  /** U, 200k (or `count` words, null for none), in `status`, at `percent` (null: no position). */
+  async function inHand(status = "reading", percent: number | null = 40, count: number | null = 200_000) {
+    await sql`INSERT INTO books (id, title, word_count, word_count_source) VALUES ('u', 'U', ${count}, ${count === null ? null : "stated"})`;
+    await sql`INSERT INTO book_status (user_id, book_id, status, started_on, started_on_precision, position_percent)
+      VALUES (${USER}, 'u', ${status}, '2026-11-01', 'exact', ${percent})`;
+  }
+
+  it("Check (AC-1): 2026-Q4 and 2026 count U's 120k left beside the planned 100k; cleared 300k; Listening 100k; planned in 2027-Q1, there and not here; it runs ahead of the planned book; nothing is planned for you", async () => {
+    await plannedP();
+    expect(await words("2026-Q4", "2026")).toEqual([100_000, 100_000]);
+
+    await inHand();
+    const before = await planRows();
+    expect(await words("2026-Q4", "2026")).toEqual([220_000, 220_000]);
+    // book_position's own figure: the Check's 120k is 1.9b's words left, not a second rule.
+    expect((await sql`SELECT words_left FROM book_position WHERE book_id = 'u'`)[0].words_left).toBe(120_000);
+    // It takes room ahead of the quarter's ranked books: the planned book's running end is U's 120k + its 100k,
+    // and U itself is no row of the overage, so *move the overage* never offers it.
+    const overage = await sql`SELECT book_id, end_words FROM plan_overage_on(${DAY}::date) WHERE user_id = ${USER} AND period = '2026-Q4'`;
+    expect(overage.map((o) => [o.book_id, Number(o.end_words)])).toEqual([["p", 220_000]]);
+    expect(await planRows()).toBe(before);
+
+    await sql`UPDATE book_status SET position_percent = NULL WHERE book_id = 'u'`;
+    expect(await words("2026-Q4", "2026")).toEqual([300_000, 300_000]);
+
+    await sql`UPDATE book_status SET status = 'listening', position_percent = 40 WHERE book_id = 'u'`;
+    expect(await words("2026-Q4", "2026")).toEqual([100_000, 100_000]);
+
+    // Planned in 2027-Q1, U is plan_book_words' book, at its words as a planned book's are (a planned book in hand
+    // keeps its planned words: the plan gate's answer).
+    await sql`UPDATE book_status SET status = 'reading' WHERE book_id = 'u'`;
+    const q1Before = (await cap("2027-Q1")).planned_words;
+    await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${USER}, 'u', '2027-Q1', 1)`;
+    expect(await words("2026-Q4", "2026")).toEqual([100_000, 100_000]);
+    expect((await cap("2027-Q1")).planned_words).toBe(q1Before + 200_000);
+    expect((await sql`SELECT period, words FROM plan_book_words WHERE book_id = 'u'`).map((r) => [r.period, r.words]))
+      .toEqual([["2027-Q1", 200_000]]);
+  });
+
+  it("an On deck row is no plan (AC-2): U On deck and Reading at 40% counts its 120k in 2026-Q4", async () => {
+    await plannedP();
+    await inHand();
+    await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${USER}, 'u', 'on_deck', 1)`;
+    expect(await words("2026-Q4", "2026")).toEqual([220_000, 220_000]);
+  });
+
+  it("a year with nothing planned gets its rows (AC-3): 2026-Q4 and 2026 at 120k, one book, none read", async () => {
+    expect(await cap("2026")).toBeUndefined();
+    await inHand();
+    for (const period of ["2026-Q4", "2026"]) {
+      expect(await cap(period), period).toMatchObject({ planned_words: 120_000, books: 1, read_books: 0, unknown_books: 0 });
+    }
+    // The other quarters are there at 0, as for any year the view holds.
+    expect(await words("2026-Q1", "2026-Q2", "2026-Q3")).toEqual([0, 0, 0]);
+    // Its capacity is still its days left, 47 of 2026-Q4 at the defaults, today included: U takes room, not time.
+    expect((await cap("2026-Q4")).capacity).toBe(47 * 45 * 185);
+  });
+
+  it("a book in hand of unknown words adds 0 and counts in unknown_books (AC-4), as a planned one does", async () => {
+    await plannedP();
+    await inHand("reading", 40, null);
+    expect(await cap("2026-Q4")).toMatchObject({ planned_words: 100_000, books: 2, unknown_books: 1 });
+    // Pages give it words as they give a planned book (275 a page by default), its position applied.
+    await sql`UPDATE books SET page_count = 400 WHERE id = 'u'`;
+    expect(await cap("2026-Q4")).toMatchObject({ planned_words: 100_000 + 400 * 275 * 0.6, books: 2, unknown_books: 0 });
+  });
+
+  it("the pace line counts it as left with the days left unchanged, and the rest of the quarter runs after it", async () => {
+    await plannedP();
+    const pace = async () => (await sql`SELECT left_words, fits_words FROM quarter_pace_on(${DAY}::date) WHERE user_id = ${USER}`)[0];
+    const without = await pace();
+    expect(without.left_words).toBe(100_000);
+    await inHand();
+    const withU = await pace();
+    expect(withU.left_words).toBe(220_000);
+    expect(withU.fits_words).toBe(without.fits_words);
+    const rest = await sql`SELECT book_id, end_words FROM quarter_rest_on(${DAY}::date) WHERE user_id = ${USER}`;
+    expect(rest.map((r) => [r.book_id, Number(r.end_words)])).toEqual([["p", 220_000]]);
+  });
+
+  it("a removed book and a finished one take no room", async () => {
+    await plannedP();
+    await inHand();
+    await sql`UPDATE books SET deleted_at = now() WHERE id = 'u'`;
+    expect(await words("2026-Q4")).toEqual([100_000]);
+    await sql`UPDATE books SET deleted_at = NULL WHERE id = 'u'`;
+    await sql`UPDATE book_status SET status = 'read', finished_on = ${DAY}, finished_on_precision = 'exact', position_percent = NULL WHERE book_id = 'u'`;
+    expect(await words("2026-Q4")).toEqual([100_000]);
+  });
+});
+
 type PlanNode = { "Node Type": string; "Relation Name"?: string; "Index Cond"?: string; Filter?: string; Plans?: PlanNode[] };
 const nodes = (n: PlanNode): PlanNode[] => [n, ...(n.Plans ?? []).flatMap(nodes)];
 

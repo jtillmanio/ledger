@@ -622,6 +622,43 @@ WHERE pp.level <> 'on_deck'
       AND (e.year < pp.year
            OR e.year = pp.year AND e.quarter IS NOT NULL AND (pp.quarter IS NULL OR e.quarter < pp.quarter)));
 
+-- Each book in hand you didn't plan, on the day p_today (task 5.45, D-224):
+-- rows shaped like plan_book_words', all in the quarter p_today is in, so the
+-- readers below count them against that quarter and its year. A book counts
+-- while it is Reading (a listen takes no reading time, as above) with no
+-- reading_plan row in a quarter or a year: an On deck row is no plan (it
+-- counts against nothing, D-37), and a book planned anywhere else is
+-- plan_book_words', at its planned words. Its words are plan_book_words' rule
+-- (stated, a stored estimate, else pages x your words per page from 50 pages,
+-- else NULL, unknown), with a stored position the share still to read, rounded:
+-- for a stated count exactly book_position's words_left (1.9b). Derived, never
+-- stored (hard rule 2): nothing is planned for you. reread is false; the period
+-- is never a reading_plan row's, so the overage below takes these words as room
+-- already spent, never as a book it could move.
+CREATE OR REPLACE FUNCTION plan_hand_on(p_today date)
+RETURNS TABLE (user_id text, book_id text, period text, year int, quarter int, status text,
+               word_source text, words int, reread boolean)
+LANGUAGE sql STABLE AS $$
+SELECT s.user_id, s.book_id,
+       to_char(p_today, 'YYYY') || '-Q' || to_char(p_today, 'Q')               AS period,
+       extract(year FROM p_today)::int                                          AS year,
+       extract(quarter FROM p_today)::int                                       AS quarter,
+       s.status,
+       CASE WHEN b.word_count IS NOT NULL THEN b.word_count_source
+            WHEN b.page_count >= 50 THEN 'estimated' END                        AS word_source,
+       round(COALESCE(b.word_count,
+                      CASE WHEN b.page_count >= 50 THEN b.page_count * COALESCE(rs.words_per_page, 275) END)::numeric
+             * (100 - COALESCE(s.position_percent, 0)) / 100)::int              AS words,
+       false                                                                     AS reread
+FROM book_status s
+JOIN books b ON b.id = s.book_id AND b.deleted_at IS NULL
+LEFT JOIN reading_settings rs ON rs.user_id = s.user_id
+WHERE s.status = 'reading'
+  AND NOT EXISTS (
+    SELECT 1 FROM reading_plan p
+    WHERE p.user_id = s.user_id AND p.book_id = s.book_id AND p.period <> 'on_deck')
+$$;
+
 -- How full each planned year and quarter is (task 2.1, F-21, D-37, D-115),
 -- on the day p_today: one row per year a counted book is planned in, period
 -- '2027', and one for each of its quarters, '2027-Q1'…'2027-Q4', an empty
@@ -637,6 +674,10 @@ WHERE pp.level <> 'on_deck'
 -- read books included; unknown_books are counted in books but in no word
 -- total; load is planned / capacity (1.18 is 118%); estimated_share is the
 -- share of planned_words that rests on estimates, NULL when nothing is planned.
+-- A book in hand you didn't plan (plan_hand_on, task 5.45, D-224) counts its
+-- words left in the quarter p_today is in and its year, in planned_words and
+-- books as a planned book does (never read_books), and gives that year its
+-- rows when nothing is planned in it.
 -- A function, so a test or a caller names the day (src/db/queries.ts passes
 -- the Eastern day it renders for); plan_capacity, below, reads it at today.
 -- SQL and STABLE, so the planner inlines it and a read for one year still
@@ -653,7 +694,9 @@ SELECT y.user_id,
        a.books, a.read_books, a.unknown_books,
        a.planned_words / c.capacity                                           AS load,
        a.estimated_words::float8 / NULLIF(a.planned_words, 0)                 AS estimated_share
-FROM (SELECT DISTINCT w.user_id, w.year FROM plan_book_words w) y
+FROM (SELECT w.user_id, w.year FROM plan_book_words w
+      UNION
+      SELECT h.user_id, h.year FROM plan_hand_on(p_today) h) y
 CROSS JOIN (VALUES (NULL::int), (1), (2), (3), (4)) q(quarter)
 LEFT JOIN reading_settings rs ON rs.user_id = y.user_id
 CROSS JOIN LATERAL (
@@ -664,7 +707,9 @@ CROSS JOIN LATERAL (
          COUNT(*)::int                                                       AS books,
          COUNT(*) FILTER (WHERE w.status = 'read')::int                      AS read_books,
          COUNT(*) FILTER (WHERE w.word_source IS NULL)::int                  AS unknown_books
-  FROM plan_book_words w
+  FROM (SELECT b.user_id, b.year, b.quarter, b.status, b.word_source, b.words FROM plan_book_words b
+        UNION ALL
+        SELECT h.user_id, h.year, h.quarter, h.status, h.word_source, h.words FROM plan_hand_on(p_today) h) w
   WHERE w.user_id = y.user_id AND w.year = y.year AND (q.quarter IS NULL OR w.quarter = q.quarter)
 ) a
 CROSS JOIN LATERAL (
@@ -704,7 +749,10 @@ SELECT * FROM plan_capacity_on((now() AT TIME ZONE 'America/New_York')::date);
 -- quarter's order, so *move the overage* offers the books ranked last.
 -- Partitioned by year and quarter, so a read for one year filters before the
 -- window runs. On the day p_today, as plan_capacity_on (task 5.21, D-203):
--- the quarter you're in has the room its days left hold.
+-- the quarter you're in has the room its days left hold. A book in hand you
+-- didn't plan (plan_hand_on, task 5.45, D-224) takes its words left ahead of
+-- that quarter's ranked books, being read now: each running end starts from
+-- them, and it is no row here, so the overage is still the books ranked last.
 CREATE OR REPLACE FUNCTION plan_overage_on(p_today date)
 RETURNS TABLE (user_id text, book_id text, period text, year int, quarter int, ordinal int, status text,
                words int, end_words bigint, capacity float8, past_rule boolean)
@@ -713,8 +761,10 @@ SELECT o.user_id, o.book_id, o.period, o.year, o.quarter, o.ordinal, o.status, o
        o.end_words, o.capacity, o.end_words > o.capacity AS past_rule
 FROM (
   SELECT w.user_id, w.book_id, w.period, w.year, w.quarter, p.ordinal, w.status, w.words,
-         SUM(COALESCE(w.words, 0)) OVER (PARTITION BY w.user_id, w.year, w.quarter
-                                         ORDER BY p.ordinal, w.book_id)::bigint AS end_words,
+         (SUM(COALESCE(w.words, 0)) OVER (PARTITION BY w.user_id, w.year, w.quarter
+                                          ORDER BY p.ordinal, w.book_id)
+          + COALESCE((SELECT SUM(COALESCE(h.words, 0)) FROM plan_hand_on(p_today) h
+                      WHERE h.user_id = w.user_id AND h.year = w.year AND h.quarter = w.quarter), 0))::bigint AS end_words,
          c.capacity
   FROM plan_book_words w
   JOIN reading_plan p ON p.user_id = w.user_id AND p.book_id = w.book_id AND p.period = w.period
@@ -730,7 +780,8 @@ SELECT * FROM plan_overage_on((now() AT TIME ZONE 'America/New_York')::date);
 -- Whether the quarter you're in will fit the time left (task 5.27, D-204), on
 -- the day p_today: one row per reader whose year counts a book
 -- (plan_capacity_on's rows), for the quarter p_today is in. left_words is what
--- its counted books still to read hold (to read or in hand; an unknown count
+-- its counted books still to read hold (to read or in hand, a book in hand you
+-- didn't plan by its words left, plan_hand_on, task 5.45; an unknown count
 -- takes nothing); fits_words is what its days left hold, today included
 -- (5.21's capacity less the words already read there, D-203); warn is more
 -- left than fits; kept is a quarter_keep row for the quarter (*Keep it*), so
@@ -746,7 +797,9 @@ SELECT c.user_id, c.period, l.left_words,
 FROM plan_capacity_on(p_today) c
 CROSS JOIN LATERAL (
   SELECT COALESCE(SUM(w.words) FILTER (WHERE w.status <> 'read'), 0)::int  AS left_words
-  FROM plan_book_words w
+  FROM (SELECT b.user_id, b.year, b.quarter, b.status, b.words FROM plan_book_words b
+        UNION ALL
+        SELECT h.user_id, h.year, h.quarter, h.status, h.words FROM plan_hand_on(p_today) h) w
   WHERE w.user_id = c.user_id AND w.year = c.year AND w.quarter = c.quarter
 ) l
 WHERE c.year = extract(year FROM p_today)::int AND c.quarter = extract(quarter FROM p_today)::int
@@ -757,14 +810,18 @@ $$;
 -- past when that end passes what the days left hold (quarter_pace_on's
 -- fits_words): the warning's own rule, so a Read book takes no room wherever
 -- it sits. *Move the rest…* moves the past ones still to read; one in hand
--- stays. A book of unknown words takes no room (0).
+-- stays. A book of unknown words takes no room (0). A book in hand you didn't
+-- plan (plan_hand_on, task 5.45) runs first, as in plan_overage_on: each end
+-- starts from its words left, and it is no row here.
 CREATE OR REPLACE FUNCTION quarter_rest_on(p_today date)
 RETURNS TABLE (user_id text, book_id text, period text, ordinal int, status text, words int, end_words bigint, past boolean)
 LANGUAGE sql STABLE AS $$
 SELECT r.user_id, r.book_id, r.period, r.ordinal, r.status, r.words, r.end_words, r.end_words > r.fits AS past
 FROM (
   SELECT w.user_id, w.book_id, w.period, p.ordinal, w.status, w.words, q.fits_words AS fits,
-         SUM(COALESCE(w.words, 0)) OVER (PARTITION BY w.user_id ORDER BY p.ordinal, w.book_id)::bigint AS end_words
+         (SUM(COALESCE(w.words, 0)) OVER (PARTITION BY w.user_id ORDER BY p.ordinal, w.book_id)
+          + COALESCE((SELECT SUM(COALESCE(h.words, 0)) FROM plan_hand_on(p_today) h
+                      WHERE h.user_id = w.user_id AND h.period = w.period), 0))::bigint AS end_words
   FROM quarter_pace_on(p_today) q
   JOIN plan_book_words w ON w.user_id = q.user_id AND w.period = q.period AND w.status <> 'read'
   JOIN reading_plan p ON p.user_id = w.user_id AND p.book_id = w.book_id AND p.period = w.period

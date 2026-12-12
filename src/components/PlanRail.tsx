@@ -9,7 +9,7 @@ import type { PeriodCapacity } from "@/db/queries";
 import { opensLabel, type Opens } from "@/lib/plan-open";
 import {
   COLUMN_WORDS, MIN_HIT, PHONE_COLUMN, STRIP_LENGTH, genreHue, kWords, labelFit, layoutColumn, layoutLane, railName,
-  stackLabelParts, stackName,
+  stackLabelParts, stackName, stripFrame,
   type DropTarget, type Fit, type RailBook, type RailItem, type RailStack,
 } from "@/lib/plan-rail";
 
@@ -135,8 +135,9 @@ export default function PlanRail({ year, books, quarters, axis = "column", inHan
 
   if (axis === "row") {
     const cap = quarters[0];
-    const scale = Math.max(cap.plannedWords, cap.capacity) || 1;
-    const items = layoutColumn(inPeriod(cap.period), { length: STRIP_LENGTH, scale, capacity: cap.capacity });
+    // A book in hand you didn't plan is in the figure but draws no block yet (5.45, D-224): the blocks run after it.
+    const frame = stripFrame(cap, total(inPeriod(cap.period)));
+    const items = layoutColumn(inPeriod(cap.period), { length: STRIP_LENGTH, scale: frame.scale, capacity: frame.capacity });
     return (
       <>
       <div ref={root} tabIndex={-1} className="planrail strip" role="group" aria-label={label ?? `Plan ${cap.period}`}
@@ -147,7 +148,7 @@ export default function PlanRail({ year, books, quarters, axis = "column", inHan
               <Item key={itemKey(item)} item={item} length={STRIP_LENGTH} axis="row" inHand={inHand} onPress={press} />
             ))}
           </div>
-          <i className="caprule" style={{ "--cap": num(cap.capacity / scale) } as CSSProperties} aria-hidden="true" />
+          <i className="caprule" style={{ "--cap": num(frame.rule) } as CSSProperties} aria-hidden="true" />
         </div>
       </div>
       {sheets}
