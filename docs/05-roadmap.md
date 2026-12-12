@@ -6726,7 +6726,7 @@ it is converted.
     text before Inbox and Progress, and the sidebar keeps its heading; the
     page's heading names the chosen medium; axe passes.
 
-- ☐ 5.45 **A book in hand you didn't plan takes room in the quarter you're
+- ☑ 5.45 **A book in hand you didn't plan takes room in the quarter you're
   in** · S. Owner intake, 2026-12-10 (D-224). *Or keep going*'s **Start**
   (2.2d) and every other start write no plan row, and `plan_book_words`
   (`etl/views.sql`) counts only books with one, so a book you're reading

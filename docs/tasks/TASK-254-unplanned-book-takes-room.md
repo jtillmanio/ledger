@@ -1,7 +1,7 @@
 ---
 id: TASK-254
 title: 5.45 A book in hand you didn't plan takes room in the quarter you're in
-status: In progress
+status: Review
 depends_on: []
 size: S
 model: opus
@@ -28,7 +28,7 @@ A book you're reading that you never planned counts its words left against the q
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim): (proposed; the owner agrees it by merging or edits it first)
+- [x] AC-1 (roadmap **Check:**, verbatim): (proposed; the owner agrees it by merging or edits it first)
 `npm test`: with today 2026-11-15, Q4 2026 planned with one To read book
 of 100,000 words, and book U Reading at 40% of 200,000 words with no plan
 row, `plan_capacity_on('2026-11-15')` gives 2026-Q4 and 2026
@@ -37,9 +37,9 @@ row, `plan_capacity_on('2026-11-15')` gives 2026-Q4 and 2026
 instead, 100,000; with U planned in 2027-Q1, 2026-Q4 is 100,000 and
 2027-Q1 counts U as now; `plan_overage_on` puts U's words ahead of the
 planned book's in the running total; no `reading_plan` row is written.
-- [ ] AC-2: Given U On deck (an `on_deck` row only) and Reading at 40%, `plan_capacity_on('2026-11-15')` counts U's 120,000 in 2026-Q4 as in AC-1.
-- [ ] AC-3: Given nothing planned in 2026 and U Reading at 40%, `plan_capacity_on('2026-11-15')` has a 2026-Q4 row and a 2026 row, each with `planned_words` 120,000 and `books` 1.
-- [ ] AC-4: Given U Reading with no word count and no page count, U adds 0 words and counts in `unknown_books`, as a planned book of unknown words does.
+- [x] AC-2: Given U On deck (an `on_deck` row only) and Reading at 40%, `plan_capacity_on('2026-11-15')` counts U's 120,000 in 2026-Q4 as in AC-1.
+- [x] AC-3: Given nothing planned in 2026 and U Reading at 40%, `plan_capacity_on('2026-11-15')` has a 2026-Q4 row and a 2026 row, each with `planned_words` 120,000 and `books` 1.
+- [x] AC-4: Given U Reading with no word count and no page count, U adds 0 words and counts in `unknown_books`, as a planned book of unknown words does.
 
 ## Out of scope
 
@@ -65,6 +65,7 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 - (approved at plan) The plan rail, the dashboard strip, the planning page's quarter rows and the even-out preview (`quarterBlocks`, `planRail`, the rebalance route's `even`) don't draw the unplanned book: their figures (words, and `books`: the strip's *1 of 4 read*, Plan's *4 books*) include it, their rows and `even` don't, and once finished it leaves the quarter's count without joining its reads. The gate question answered "no, a follow-up": draw it as a grey row at the top of the quarter you're in, and have *Even out*'s delta line count it → docs/05-roadmap.md § 5.45b (new); docs/06-tasklist.md § M17 (and § Coverage counts, § Features → milestones: F-21)
 - (approved at plan) `docs/03-data-model.md` § Views names `plan_book_words` and `plan_capacity` as counting planned books only → docs/03-data-model.md § 3. Views (rows `plan_capacity`, `plan_overage`, and a new `plan_hand_on(day)` row)
+- The test auditor's minor: AC-1's *Listening 100k* and *planned in 2027-Q1* clauses sit in the same `it` as the discriminating ones, so on the pre-task views they never ran → not tracked: they are negative controls (the pre-task views give the same figures), and they pass on the branch
 
 ## Plan
 
@@ -100,13 +101,22 @@ A row is: `book_status.status = 'reading'` (text only; `listening` stays out), b
 
 _Filled by /implement-task. One line per round._
 
+- Re-planned on Opus 2026-12-12 (the first plan was Sonnet's; approved with recommendations at the invocation).
+- Local browser R1 (10 plan-reading specs, w390/w360-light): 3 FAIL (books-dashboard :577 and :1467 @feel at w360, a strip block 23.98px under the 24px floor; plan-sheet :811 timeout) → plan revision 1 (`stripFrame`) | R2 books-dashboard + plan-sheet 85 PASS (the plan-sheet timeout didn't reproduce).
+- Verify R1 PASS | PR #470 opened ready (D-145).
+- Spec R1 CHANGES (ui: true; two follow-up bullets' destinations; `PR #<n>`) | Schema R1 APPROVE (2 minors: the in-hand offset as one grouped join; NULL position comment) → both taken.
+- Drift R1 update first (behind 1; conflict in docs/06-tasklist.md's two count lines, both sides prepended) → rebased, resolved keeping both | Verify R2 PASS | Spec R2 APPROVE.
+- CI R1 (127915aa, every area, every width and theme) PASS | Vercel PASS | Lighthouse skipped (`LIGHTHOUSE_MODE` off, D-158).
+- Audit R1 CHANGES (1 NON-DISCRIMINATING: *a removed book and a finished one take no room*) → it now asserts U's 220k before each change, which the audit's base run gives as 100k; every AC PROVEN and discriminating.
+- UI R1 PASS (360, 390, 768, 1280: Elsecaller, unplanned, started → strip +20,759 words and *0 of 2 read*, no new block, no scroll, nothing red; Undo restores; data left as found). The dev data has one planned block, so the floor is proven by the unit test and the CI @feel tests, not the walk. Development database: `npm run db:views` applied this branch's views (the owner's standing approval at the invocation).
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2 (and 2 local browser rounds)
+- Review rounds: spec 2, schema 1, audit 1 (+ fix), UI 1
+- First-pass AC FAILs: 0 (one floor failure in the browser, outside the ACs: plan revision 1)
+- Plan revisions after approval: 1
