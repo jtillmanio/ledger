@@ -451,8 +451,11 @@ test.describe("reading", () => {
     await expect(page.locator(".qhead")).toHaveText(`Q${Q} ${YEAR}${cap.read_books} of ${cap.books} read`);
     await expect(page.locator(".qfig")).toHaveText(figure(cap.planned_words, cap.capacity));
     await expect(page.locator(".qfigs > :last-child")).toHaveText(`${k(cap.capacity)} this quarter`);
-    // The hero is reading, unplanned; One, Two (read) and Three: 92k + 30k + 100k.
-    expect(cap.planned_words).toBe(222_000);
+    // One, Two (read) and Three, 92k + 30k + 100k, and the hero, Reading with no plan row and no position, by its
+    // 146k: a book in hand you didn't plan takes room in the quarter you're in (task 5.45, D-224). It counts as a
+    // book there, never as read.
+    expect(cap.planned_words).toBe(368_000);
+    expect([cap.books, cap.read_books]).toEqual([4, 1]);
 
     const year = page.locator('[data-slot="rollup"]');
     await expect(year.locator("h2")).toHaveText(`${YEAR} so far`);
@@ -537,10 +540,11 @@ test.describe("reading", () => {
   // until two weeks before each starts.
   test("moving a block out of the quarter redraws the strip with the new total; Undo puts the book and the strip back (AC-4)", ONCE, async ({ page }) => {
     // Moving an unread book out changes what is planned, not what is read, so capacity holds through the test.
+    // The hero, Reading with no plan row, counts its 146k and one book here too (task 5.45): it stays as the block moves.
     const capacity = await capacityNow();
     await open(page);
-    await expect(page.locator(".qfig")).toHaveText(figure(222_000, capacity));
-    await expect(page.locator(".qhead")).toContainText("1 of 3 read");
+    await expect(page.locator(".qfig")).toHaveText(figure(368_000, capacity));
+    await expect(page.locator(".qhead")).toContainText("1 of 4 read");
     const before = await ordersOf();
     expect(before).toEqual([["e2e-dash-1", 1], ["e2e-dash-2", 2], ["e2e-dash-3", 3]]);
 
@@ -554,17 +558,17 @@ test.describe("reading", () => {
 
     await expect(page.locator(".toast-label").first()).toHaveText(`Moved to ${YEAR + 1}`);
     await expect(sheet).toBeHidden();
-    // The strip is drawn again without it: 130k of the quarter's 222k, two books, the block gone.
-    await expect(page.locator(".qfig")).toHaveText(figure(130_000, capacity));
-    await expect(page.locator(".qhead")).toContainText("1 of 2 read");
+    // The strip is drawn again without it: 276k of the quarter's 368k, three books, the block gone.
+    await expect(page.locator(".qfig")).toHaveText(figure(276_000, capacity));
+    await expect(page.locator(".qhead")).toContainText("1 of 3 read");
     await expect(one).toHaveCount(0);
     // The block that held focus is gone: focus lands on the strip, whose name carries the new summary.
     await expect(strip(page)).toBeFocused();
-    await expect(strip(page)).toHaveAccessibleName(new RegExp(`: 1 of 2 books read, ${against(130_000, capacity)}$`));
+    await expect(strip(page)).toHaveAccessibleName(new RegExp(`: 1 of 3 books read, ${against(276_000, capacity)}$`));
     expect(await ordersOf()).toEqual([["e2e-dash-2", 1], ["e2e-dash-3", 2]]);
 
     await page.locator(".toast").getByRole("button", { name: "Undo" }).click();
-    await expect(page.locator(".qfig")).toHaveText(figure(222_000, capacity));
+    await expect(page.locator(".qfig")).toHaveText(figure(368_000, capacity));
     await expect(one).toHaveCount(1);
     expect(await ordersOf()).toEqual(before);
   });
