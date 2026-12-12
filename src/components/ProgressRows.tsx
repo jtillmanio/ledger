@@ -9,13 +9,19 @@ import {
 
 const MEDIUM_NAME = { books: "Books", comics: "Comics" } as const;
 
+/** A waiting series' state in words (task 5.43): caught up, or caught up on what the Library holds. */
+export function waitingLabel(missing: number): string {
+  return missing > 0 ? `Waiting · ${missing} not in the Library` : "Waiting for the next one";
+}
+
 /**
  * One row of /progress (task 5.12, D-109): the medium's glyph, the kind in words (`kindLabel`, task 5.41), the
  * name, `read / total` in mono, a meter filled with --ready (D-26; a track has none, D-29) and, on *In the middle of*, the next thing named or, on *Completed*, the
  * finish's month. The name is a link where the thing has a page (`rowHref`), and its `row-link` overlay makes
  * the whole row the target; a row with no page yet is text. The figure is the visible text, so the meter says
  * nothing to a screen reader. What a row holds nests beneath it, inside its list item, in a list of its own
- * (D-119, D-224).
+ * (D-119, D-224). A series waiting for the next one says so in grey text wherever its tree sits (task 5.43), with
+ * how many main books aren't in the Library when Hardcover calls it complete; an unread novella is still its next.
  */
 function Node({ node, tab }: { node: ProgressNode; tab: ProgressTab }) {
   const { row } = node;
@@ -40,6 +46,7 @@ function Node({ node, tab }: { node: ProgressNode; tab: ProgressTab }) {
           {row.kind !== "track" && (
             <span className="emeter" aria-hidden="true"><i style={{ width: `${fillShare(row.read, row.total) * 100}%` }} /></span>
           )}
+          {row.waiting && <div className="rs prog-state">{waitingLabel(row.missing)}</div>}
           {tab === "middle" && row.next && <div className="rs prog-next">Next: {row.next.label}</div>}
           {when && <div className="rs prog-next">{when}</div>}
         </div>

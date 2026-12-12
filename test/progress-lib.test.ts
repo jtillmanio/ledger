@@ -9,7 +9,7 @@ import {
 
 const row = (over: Partial<ProgressRow> & Pick<ProgressRow, "kind" | "id">): ProgressRow => ({
   medium: "books", name: over.id, read: 1, total: 3, next: null, parentKind: null, parentId: null,
-  lastOn: null, finishedMonth: null, subseries: 0, ...over,
+  lastOn: null, finishedMonth: null, subseries: 0, waiting: false, missing: 0, ...over,
 });
 
 describe("the tab and the chip", () => {

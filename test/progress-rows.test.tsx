@@ -8,7 +8,7 @@ import type { ProgressRow } from "../src/db/queries";
 
 const row = (over: Partial<ProgressRow> & Pick<ProgressRow, "kind" | "id">): ProgressRow => ({
   medium: "books", name: over.id, read: 1, total: 4, next: null, parentKind: null, parentId: null,
-  lastOn: null, finishedMonth: null, subseries: 0, ...over,
+  lastOn: null, finishedMonth: null, subseries: 0, waiting: false, missing: 0, ...over,
 });
 
 const html = (rows: ProgressRow[], tab: "middle" | "completed" = "middle") =>
@@ -86,5 +86,22 @@ describe("where a row opens", () => {
     expect(item(out, "subseries")).not.toContain("<a ");
     expect(item(out, "track")).not.toContain("<a ");
     expect(item(out, "series")).toContain('href="/books/series/s"');
+  });
+});
+
+describe("a waiting series names its state in text (task 5.43, D-224; TASK-252 AC-3)", () => {
+  const state = (markup: string, kind: string) => /<div class="rs prog-state">([^<]*)<\/div>/.exec(item(markup, kind))?.[1];
+
+  it("waiting reads Waiting for the next one, its unread novella still next; Hardcover complete with books missing says how many", () => {
+    const out = html([row({ kind: "series", id: "sa", read: 3, total: 5, waiting: true, next: { id: "sa-2.1", label: "Edgedancer", ordinal: null } })]);
+    expect(state(out, "series")).toBe("Waiting for the next one");
+    expect(item(out, "series")).toContain("Next: Edgedancer");
+    expect(item(out, "series")).toContain("3 / 5");
+    expect(state(html([row({ kind: "series", id: "m", waiting: true, missing: 2 })]), "series")).toBe("Waiting · 2 not in the Library");
+  });
+
+  it("a row that isn't waiting draws no state line, nested in another list or not", () => {
+    const out = html([row({ kind: "universe", id: "u" }), row({ kind: "series", id: "s", parentKind: "universe", parentId: "u" })]);
+    expect(out).not.toContain("prog-state");
   });
 });
