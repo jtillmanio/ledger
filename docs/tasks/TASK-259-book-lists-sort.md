@@ -1,0 +1,86 @@
+---
+id: TASK-259
+title: 5.48 The book lists sort, as the Library does
+status: Ready
+depends_on: [TASK-258]
+size: M
+model: sonnet
+autonomy: attended
+ui: true
+plan_status: none
+planned_at_commit:
+---
+
+# TASK-259 — 5.48 The book lists sort, as the Library does
+
+## Goal
+
+Status' *In flight* and *Done*, an author's page and *Coming out* can each be sorted with the Library's sorts, and each list's own order stays the default, one choice away.
+
+## Context
+
+- Roadmap: `docs/05-roadmap.md` § 5.48 The book lists sort, as the Library does (M17; owner intake 2026-12-12). D-227 (2). Depends on 2.2e (done) and 5.47 (TASK-258, which shares the dropdown). Feature F-70. Its **Check:** is the contract; the owner agrees it by merging or edits it first.
+- **Today:** `booksInFlight` (Reading before Listening, then title), `booksDone` (Read before DNF, the latest finish first), `authorPage` (the books by year, drawn by `GroupingBooks`) and `wantedReleases` (*Out now*, a group per month, *No date yet*) in `src/db/queries.ts` each have one `ORDER BY`. The Library's order is `libraryOrder(sort, dir)` over `LIBRARY_KEYS` (same file), with `SORTS`/`SORT_INFO` in `src/lib/library-sort.ts` and the dropdown in `src/components/BookSort.tsx` (made general by TASK-258).
+- **The change:** each of the four takes the dropdown with the Library's sorts that apply (`series`, `title`, `author`, `length`, `published`, `finished`), less one every row shares (*Author* on an author's page), and its order today first as the named default: *Reading first*, *Latest finish*, *By year*, *Release date*. Any other sort lists one flat list (no month or year headings), each row keeping its date; the default puts the groups back. In the URL beside `?tab=`; nothing stored (hard rule 2). Reuse `libraryOrder`'s keys rather than writing a second ordering.
+- **Not sorted** (D-227): *Up next*, *Listen next*, a series page, Top books, a shelf's books.
+- Design: `design/mockups.html` § `status` (In flight, Done), § `author`, § `releases`; the Library's *Sort* in § `blist` is the pattern. The mockup draws the dropdown on the four lists at 390 and 1280px before it is built (`ui.redrawFiles`).
+- Decisions: D-227, D-110. Hard rules 2, 6.
+
+## Acceptance criteria
+
+- [ ] AC-1 (roadmap **Check:**, verbatim): (proposed; the owner agrees it by merging or edits it first)
+`npm test`: `booksInFlight`, `booksDone`, `authorPage` and
+`wantedReleases` sorted by *Title* list A–Z and by *Length* longest
+first, as `libraryOrder` orders them; an author's page offers no
+*Author* sort; with no sort named each returns today's order. In the
+browser (0.11) at 390 and 1280px: on Status' *In flight* and *Done*, an
+author's page and `/books/releases` the *Sort* dropdown names the list's
+default first; choosing *Title* lists the rows A–Z and puts `sort=title`
+in the URL, and *Coming out* then has no month headings; choosing the
+default puts back today's order and its groups; *Up next* has no *Sort*;
+axe passes.
+- [ ] AC-2: Given Status on *Done* sorted by *Title*, switching to *In flight* opens it on its own default (a sort belongs to the tab it was chosen on), and the *Listened* chip (`format=audio`) keeps the sort.
+- [ ] AC-3: The four lists meet the UX floor (`docs/04-design.md` § 10), as TASK-258's AC-4: the chip names the sort and its direction in text, opens and chooses by keyboard, a 44px target on the phone, nothing resolves to `--danger`.
+
+## Out of scope
+
+- The group lists (TASK-258).
+- *Up next* and *Listen next* (your order, D-227).
+- A sort on a series page, Top books or a shelf's books.
+
+## Files likely touched
+
+- `src/db/queries.ts`: `booksInFlight`, `booksDone`, `authorPage`, `wantedReleases` take a sort
+- `src/lib/library-sort.ts`: which sorts each list offers, its default's name
+- `src/app/books/status/page.tsx`, `src/components/StatusTabs.tsx`: the dropdown on *In flight* and *Done*
+- `src/app/books/authors/[id]/page.tsx`, `src/components/GroupingBooks.tsx`: the author page's dropdown, flat when sorted
+- `src/app/books/releases/page.tsx`: the dropdown, flat when sorted
+- `design/mockups.html`, `design/mockups-index.md`: the dropdown on the four lists
+
+## Verification
+
+- Automated: `test/status.test.ts`, `test/author-universe-pages.test.ts`, `test/releases.test.ts` (the sorts on each query); `test/e2e/status.spec.ts`, `test/e2e/author-universe.spec.ts`, `test/e2e/releases.spec.ts` (the dropdown at w390-light and w1280-light, axe).
+- Manual: in `npm run dev`, on *Done* choose *Title* → A–Z; on Coming out choose *Title* → one list, then *Release date* → the months come back.
+
+## Follow-ups
+
+_Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+## Plan
+
+_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+
+## Review log
+
+_Filled by /implement-task. One line per round._
+
+## Blocked
+
+_Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
+
+## Metrics
+
+- Verify rounds:
+- Review rounds:
+- First-pass AC FAILs:
+- Plan revisions after approval:
