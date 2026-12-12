@@ -1,7 +1,7 @@
 ---
 id: TASK-256
 title: 6.42 A lifted row travels with the pointer
-status: In progress
+status: Review
 depends_on: []
 size: S
 model: sonnet
@@ -29,7 +29,7 @@ Dragging a row in any reorderable list (On deck, a quarter, a shelf, Top books, 
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim): (proposed; the owner agrees it by merging or edits it first)
+- [x] AC-1 (roadmap **Check:**, verbatim): (proposed; the owner agrees it by merging or edits it first)
 in the browser (0.11) at 1280px with a mouse: lifting the first of a
 shelf's three rows and moving the pointer 30px down moves that row's box
 30px (±2) while the others stay put, and moving on past the second row's
@@ -40,9 +40,9 @@ row at the screen's bottom edge scrolls the page down with the row still
 under the pointer, and dropping it there writes one move to that place;
 at 390px with touch, the long press lifts the row and it follows the
 finger, and holding it at the bottom edge scrolls the page; axe passes.
-- [ ] AC-2: The same lift and move on the comics Up next queue and a books quarter on Status → *Up next* moves the row with the pointer (the engine is shared; one spec per list is enough to show it).
-- [ ] AC-3: Dropping outside the list's box drops the row at the place it last showed, and Esc during a drag puts every row back with no write.
-- [ ] AC-4: The lists meet the UX floor (`docs/04-design.md` § 10): under reduced motion no transition runs (computed `transition-duration` 0s on the rows), the handle keeps its accessible name and 44px target on the phone, nothing resolves to `--danger`.
+- [x] AC-2: The same lift and move on the comics Up next queue and a books quarter on Status → *Up next* moves the row with the pointer (the engine is shared; one spec per list is enough to show it).
+- [x] AC-3: Dropping outside the list's box drops the row at the place it last showed, and Esc during a drag puts every row back with no write.
+- [x] AC-4: The lists meet the UX floor (`docs/04-design.md` § 10): under reduced motion no transition runs (computed `transition-duration` 0s on the rows), the handle keeps its accessible name and 44px target on the phone, nothing resolves to `--danger`.
 
 ## Out of scope
 
@@ -63,6 +63,13 @@ finger, and holding it at the bottom edge scrolls the page; axe passes.
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- Keyboard arrow moves during a lift now slide the other rows too: plan step 4 slides on any reorder during a lift. Keys and announcements are unchanged, but it is a visible change the owner may want to see (spec review) → not tracked: deliberate (plan step 4); listed in PR #472's manual steps
+- The edge scroll under reduced motion has no test (the Context asks for it; no AC or Check line does) (test audit) → not tracked: the same code runs with and without reduced motion (`carry`'s loop doesn't read `reduced`), and the ui-verifier saw it scroll under emulated reduced motion; the browser suite is over its time budget
+- Scrolling a scrolling ancestor (`scroller()`), and the list-end stop inside one, have no test; no reorderable list sits in a scrolling box today (spec review) → not tracked: the Check names the page only
+- A release in the same frame as the lift leaves the live region saying *… grabbed*, and that test asserts no scroll and no lifted row but no write count (spec review round 2) → not tracked: only a same-frame release reaches it, the next lift or move rewrites the region, and the path calls no write
+- Once the scroll stops, the edge-scroll loop idles until the drop instead of stopping (spec review) → not tracked: it reads one rect a frame, only while a row is carried
+- Top books' Undo sends a DELETE to `/api/progress/book/rank` after the drop's POST (ui-verifier) → not tracked: existing Top books behaviour (3.4b), not this task's
 
 ## Plan
 
@@ -110,7 +117,10 @@ Approved 2026-12-12 (owner, attended; implemented in the Opus session at the own
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+- Red first: `reorder-drag.spec.ts` 5 of 8 FAIL on the old engine, as planned (the reduced-motion and phone-floor tests are guards and pass on both)
+- Verify R1 FAIL (`e2e-shards.test.ts` 8-shard balance 1.0303 against 1.03, the new spec unpriced) → shard-times estimates (R2) → the 3 tests that read the file PASS; touched specs PASS (98 + 77) | CI R1 PASS (e2e full 10/10, e2e-budget, Vercel)
+- Spec R1 APPROVE | Audit R1 PASS (5 discriminating, 2 guards accepted) | UI R1 PASS (no shelves in the dev data; On deck, Top books, the comics queue, a 59-row list, reduced motion, touch, dark) | Claude PR review R1: 1 finding (an early release leaves the carry running) → fixed (R3)
+- UI R1 observation (the scroll ran past the list's end) → fixed (R3) | Verify R2 PASS (tsc, lint, 183 vitest files, 445 ETL tests; touched specs 98 + 78) | CI R2 PASS (e2e full 10/10, e2e-budget, Vercel) | Spec R2 APPROVE | UI R2 PASS (the scroll stops once the list's end is on screen, at the bottom and top edges, with the row under the pointer; a quick drag and a plain click unchanged; 0 console errors) | Close-out check APPROVE
 
 ## Blocked
 
@@ -118,7 +128,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 2
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 3
