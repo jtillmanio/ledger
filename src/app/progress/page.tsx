@@ -19,7 +19,8 @@ const CHIP_NAMES: Record<MediumChip, string> = { all: "All", books: "Books", com
  * Progress (task 5.12; mockup `progress`; F-69, D-109): everything you are in the middle of and everything you
  * have completed, books and comics together or one medium at a time (*All · Books · Comics*), the bigger things
  * with their parts nested beneath them (D-119). The tab (`?tab=`) and the chip (`?medium=`) are real links, so a
- * reload keeps both, and the heading names the medium chosen (5.44: the nav's Progress opens on yours). *On hold* (D-118) is a collapsed group under *In the middle of*. One read, nothing stored
+ * reload keeps both, and the heading names the medium chosen (5.44: the nav's Progress opens on yours). *On hold* (D-118)
+ * and *Waiting for the next one* (5.43, D-224) are collapsed groups under *In the middle of*, each absent when empty. One read, nothing stored
  * (hard rule 2): the rows are `progressRows`, each `read / total` its progress view's.
  */
 export default async function ProgressPage({ searchParams }: {
@@ -31,6 +32,7 @@ export default async function ProgressPage({ searchParams }: {
   const all = await progressRows(userId);
   const middle = byMedium(all.middle, medium);
   const onHold = byMedium(all.onHold, medium);
+  const waiting = byMedium(all.waiting, medium);
   const completed = byMedium(all.completed, medium);
 
   const tabs = (["middle", "completed"] as const).map((t) => ({
@@ -62,6 +64,11 @@ export default async function ProgressPage({ searchParams }: {
             {onHold.length > 0 && (
               <OnHold count={onHold.length}>
                 <ProgressRows rows={onHold} tab="middle" label="On hold" />
+              </OnHold>
+            )}
+            {waiting.length > 0 && (
+              <OnHold count={waiting.length} name="Waiting for the next one" id="waiting">
+                <ProgressRows rows={waiting} tab="middle" label="Waiting for the next one" />
               </OnHold>
             )}
           </>
