@@ -1,17 +1,61 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Menu, { type MenuItem } from "@/components/Menu";
 import { useUndo } from "@/components/Undo";
 
 /** How long a touch holds the handle before the row lifts. */
 const LONG_PRESS_MS = 500;
 const FINE = "(hover:hover) and (pointer:fine)";
+const REDUCE = "(prefers-reduced-motion: reduce)";
+/** How near the scrolling box's top or bottom a carried row starts scrolling it, and its fastest step a frame. */
+const EDGE = 48;
+const MAX_STEP = 12;
 /** `focusNext`'s mark for the empty state. */
 const EMPTY = Symbol("empty");
 
 type Lift = { id: string; from: number };
+/** A row carried by a pointer: where on it the pointer took it, the pointer's last y, and the edge scroll's loop. */
+type Drag = { id: string; grab: number; y: number; reduced: boolean; frame?: number; stop?: () => void };
+
+/**
+ * A row's top where the layout puts it, in viewport pixels, ignoring any transform on it: the list's box
+ * plus the row's offset in it. The drag's offset, the place test and the slide all measure from here, so
+ * they stay right while rows slide and the page scrolls.
+ */
+function layoutTop(li: HTMLElement) {
+  const ol = li.parentElement!;
+  const top = ol.getBoundingClientRect().top;
+  return li.offsetParent === ol ? top + ol.clientTop + li.offsetTop : top + li.offsetTop - ol.offsetTop;
+}
+
+/** Puts a carried row under the pointer: a transform, vertical only, kept inside the list's box. */
+function putUnder(li: HTMLElement | null | undefined, d: Drag) {
+  if (!li || d.reduced) return;
+  const ol = li.parentElement!;
+  const first = ol.firstElementChild as HTMLElement;
+  const last = ol.lastElementChild as HTMLElement;
+  const top = Math.min(Math.max(d.y - d.grab, layoutTop(first)), layoutTop(last) + last.offsetHeight - li.offsetHeight);
+  li.style.transition = "box-shadow var(--dur-1) var(--ease-out)";
+  li.style.transform = `translateY(${top - layoutTop(li)}px)`;
+}
+
+/** The nearest ancestor that scrolls vertically, or null for the page. */
+function scroller(el: HTMLElement): HTMLElement | null {
+  for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+    const { overflowY } = getComputedStyle(p);
+    if ((overflowY === "auto" || overflowY === "scroll") && p.scrollHeight > p.clientHeight) return p;
+  }
+  return null;
+}
+
+/** The edge scroll's step for a pointer at `y` in a box from `top` to `bottom`: faster the nearer the edge, 0 outside the bands. */
+function edgeStep(y: number, top: number, bottom: number) {
+  if (y < top + EDGE) return -Math.ceil(MAX_STEP * Math.min(1, (top + EDGE - y) / EDGE));
+  if (y > bottom - EDGE) return Math.ceil(MAX_STEP * Math.min(1, (y - bottom + EDGE) / EDGE));
+  return 0;
+}
 
 /** What a reorderable row needs: a stable id, the name its handle and toasts use, and its stored place. */
 export type ReorderRow = { id: string; title: string; ordinal: number };
@@ -28,7 +72,10 @@ export const REORDER_HELP = "Space lifts a row, arrows move it, Space drops it, 
  * handle, `<button class="drag">` named *Reorder <title>, position n of N*:
  * Space lifts it, the arrows move it, Space drops it, Esc puts it back, and each
  * step is announced in the live region. A fine pointer drags the handle; touch
- * long-presses it first. The ⋯ menu has *Move to top · Move up · Move down*, and
+ * long-presses it first. A carried row travels under the pointer while the
+ * others slide aside (task 6.42, D-224), and near the screen's top or bottom
+ * edge it scrolls the page (D-227); under reduced motion rows swap in whole
+ * steps, with no slide. The ⋯ menu has *Move to top · Move up · Move down*, and
  * the *Remove* the caller offers. A drop or a menu move writes once and pushes
  * its inverse on the undo stack (task 1.2).
  *
@@ -88,7 +135,11 @@ export default function ReorderList<R extends ReorderRow>({
   const [lift, setLift] = useState<Lift | null>(null);
   const [said, setSaid] = useState("");
   const handles = useRef(new Map<string, HTMLButtonElement>());
-  const press = useRef<{ id: string; timer?: ReturnType<typeof setTimeout>; x: number; y: number } | null>(null);
+  // A pressed handle: where it was pressed, where the pointer took its row (`grab`), and the pointer's last y.
+  const press = useRef<{ id: string; timer?: ReturnType<typeof setTimeout>; x: number; y: number; grab: number; last: number } | null>(null);
+  const drag = useRef<Drag | null>(null);
+  // Each row's top on screen just before the order changes, for the slide (FLIP); null when nothing slides.
+  const slideFrom = useRef<Map<string, number> | null>(null);
   // Where focus goes once the order on screen changes: a row's ⋯, or the empty state.
   const focusNext = useRef<string | typeof EMPTY | null>(null);
   const emptyEl = useRef<HTMLDivElement>(null);
@@ -105,6 +156,42 @@ export default function ReorderList<R extends ReorderRow>({
   useLayoutEffect(() => {
     if (lift) handles.current.get(lift.id)?.focus();
   }, [lift, order]);
+
+  // Before the browser paints a new order (or a drop), the carried row goes back under the pointer, and
+  // every other row starts from where it was on screen and slides to its new place on the motion tokens
+  // (FLIP). The drop and Esc slide the carried row too: into its slot, or back to its place.
+  useLayoutEffect(() => {
+    const d = drag.current;
+    if (d) putUnder(handles.current.get(d.id)?.closest("li"), d);
+    const from = slideFrom.current;
+    slideFrom.current = null;
+    if (!from) return;
+    const moved: HTMLElement[] = [];
+    for (const [id, el] of handles.current) {
+      const li = el.closest("li");
+      const was = from.get(id);
+      if (!li || was === undefined || d?.id === id) continue;
+      const delta = was - layoutTop(li);
+      if (Math.abs(delta) < 0.5) {
+        // Already in its place (a carried row dropped right on its slot): only its carry's styles go.
+        li.style.transition = "";
+        li.style.transform = "";
+        continue;
+      }
+      li.style.transition = "none";
+      li.style.transform = `translateY(${delta}px)`;
+      moved.push(li);
+    }
+    if (moved.length === 0) return;
+    void moved[0].offsetHeight; // the inverted places are laid out before the slide starts
+    for (const li of moved) {
+      li.style.transition = "";
+      li.style.transform = "";
+    }
+  }, [lift, order]);
+
+  // A list that goes away mid-drag stops its edge scroll.
+  useEffect(() => () => { drag.current?.stop?.(); }, []);
 
   // After a removal or its Undo, before the browser paints.
   useLayoutEffect(() => {
@@ -190,6 +277,18 @@ export default function ReorderList<R extends ReorderRow>({
     }
   }
 
+  // --- the slide: rows move on the motion tokens, except under reduced motion ---
+
+  /** Notes each row's top on screen before the order changes, so the next layout slides it from there. */
+  function slideNext(reduced: boolean) {
+    if (reduced) return;
+    slideFrom.current = new Map([...handles.current].flatMap(([id, el]) => {
+      const li = el.closest("li");
+      return li ? [[id, li.getBoundingClientRect().top] as const] : [];
+    }));
+  }
+  const reducedNow = () => matchMedia(REDUCE).matches;
+
   // --- the keyboard: Space lifts and drops, arrows move, Esc cancels ---
 
   function pickUp(id: string) {
@@ -197,8 +296,18 @@ export default function ReorderList<R extends ReorderRow>({
     setSaid(`${title(id)} grabbed. Position ${at(id) + 1} of ${n}. Arrow keys move it, Space drops it, Esc cancels.`);
   }
 
+  /** Ends a pointer's carry, if there is one: its edge scroll stops. Answers it. */
+  function endDrag() {
+    const d = drag.current;
+    d?.stop?.();
+    drag.current = null;
+    return d;
+  }
+
   function drop() {
     if (!lift) return;
+    const d = endDrag();
+    slideNext(d ? d.reduced : reducedNow());
     const to = at(lift.id);
     const before = moveLocal(lift.id, lift.from);
     setSaid(`${title(lift.id)} dropped. Position ${to + 1} of ${n}.`);
@@ -208,6 +317,11 @@ export default function ReorderList<R extends ReorderRow>({
 
   function cancel() {
     if (!lift) return;
+    const d = endDrag();
+    // A pointer still down after Esc lifts nothing more.
+    if (press.current?.timer) clearTimeout(press.current.timer);
+    press.current = null;
+    slideNext(d ? d.reduced : reducedNow());
     setOrder(moveLocal(lift.id, lift.from));
     setSaid(`Reorder cancelled. ${title(lift.id)} is back at position ${lift.from + 1} of ${n}.`);
     setLift(null);
@@ -226,6 +340,7 @@ export default function ReorderList<R extends ReorderRow>({
       e.preventDefault();
       const to = at(id) + (e.key === "ArrowDown" ? 1 : -1);
       if (to < 0 || to >= n) return;
+      slideNext(reducedNow());
       setOrder(moveLocal(id, to));
       setSaid(`${title(id)}, position ${to + 1} of ${n}.`);
     } else if (lift?.id === id && e.key === "Escape") {
@@ -248,12 +363,14 @@ export default function ReorderList<R extends ReorderRow>({
   // A press is followed on the window, not by pointer capture: moving the row
   // in the DOM releases a capture, and the drag would lose its moves and its drop.
   // The listeners call the latest render's handlers.
-  const pointer = useRef<{ move: (e: PointerEvent, id: string) => void; up: (id: string) => void } | null>(null);
+  const pointer = useRef<{ move: (e: PointerEvent, id: string) => void; up: (id: string) => void; follow: (id: string) => void } | null>(null);
 
   function onPointerDown(e: React.PointerEvent<HTMLButtonElement>, id: string) {
     if (e.button !== 0) return;
     const fine = e.pointerType === "mouse" || (e.pointerType === "pen" && matchMedia(FINE).matches);
-    press.current = { id, x: e.clientX, y: e.clientY };
+    const li = e.currentTarget.closest("li");
+    const grab = li ? e.clientY - layoutTop(li) : 0;
+    press.current = { id, x: e.clientX, y: e.clientY, grab, last: e.clientY };
     const move = (ev: PointerEvent) => pointer.current?.move(ev, id);
     const up = () => {
       window.removeEventListener("pointermove", move);
@@ -266,28 +383,73 @@ export default function ReorderList<R extends ReorderRow>({
     window.addEventListener("pointercancel", up);
     if (!fine) {
       press.current.timer = setTimeout(() => {
-        if (press.current?.id === id) pickUp(id);
+        if (press.current?.id === id) carry(id, press.current.last);
       }, LONG_PRESS_MS);
     }
+  }
+
+  /**
+   * Lifts a pressed row under the pointer at `y`. While it is carried, a pointer in the band at the
+   * scrolling box's top or bottom (the page's, or a scrolling list's) scrolls it each frame, faster the
+   * nearer the edge, and the row follows each step. Reduced motion still scrolls: the scroll is the move.
+   */
+  function carry(id: string, y: number) {
+    const p = press.current;
+    if (!p || p.id !== id) return;
+    const d: Drag = { id, grab: p.grab, y, reduced: reducedNow() };
+    const onScroll = () => pointer.current?.follow(id);
+    const tick = () => {
+      if (drag.current !== d) return;
+      d.frame = requestAnimationFrame(tick);
+      const li = handles.current.get(id)?.closest("li");
+      if (!li) return;
+      const box = scroller(li);
+      const edges = box ? box.getBoundingClientRect() : { top: 0, bottom: window.innerHeight };
+      const step = edgeStep(d.y, edges.top, edges.bottom);
+      if (step === 0) return;
+      const target = box ?? document.scrollingElement ?? document.documentElement;
+      const was = target.scrollTop;
+      target.scrollBy({ top: step, behavior: "instant" });
+      if (target.scrollTop !== was) pointer.current?.follow(id);
+    };
+    d.stop = () => {
+      if (d.frame !== undefined) cancelAnimationFrame(d.frame);
+      window.removeEventListener("scroll", onScroll, true);
+    };
+    window.addEventListener("scroll", onScroll, true);
+    d.frame = requestAnimationFrame(tick);
+    drag.current = d;
+    pickUp(id);
   }
 
   function onPointerMove(e: PointerEvent, id: string) {
     const p = press.current;
     if (!p || p.id !== id) return;
+    p.last = e.clientY;
     if (!lift) {
       // A mouse lifts once it has moved a little; touch waits for the long press.
       if (e.pointerType !== "mouse" || Math.hypot(e.clientX - p.x, e.clientY - p.y) < 4) return;
-      pickUp(id);
+      carry(id, e.clientY);
       return;
     }
-    // The row goes to whichever row's middle the pointer has passed.
-    const list = [...handles.current.entries()]
-      .map(([rid, el]) => ({ rid, box: el.closest("li")!.getBoundingClientRect() }))
-      .sort((a, b) => a.box.top - b.box.top);
-    let to = list.findIndex(({ box }) => e.clientY < box.top + box.height / 2);
+    if (drag.current?.id === id) drag.current.y = e.clientY;
+    follow(id);
+  }
+
+  /** The carried row goes under the pointer, and to whichever row's middle the pointer has passed. */
+  function follow(id: string) {
+    const d = drag.current;
+    if (!d || d.id !== id || lift?.id !== id) return;
+    putUnder(handles.current.get(id)?.closest("li"), d);
+    const list = [...handles.current.values()]
+      .map((el) => el.closest("li")!)
+      .map((li) => ({ top: layoutTop(li), height: li.offsetHeight }))
+      .sort((a, b) => a.top - b.top);
+    let to = list.findIndex(({ top, height }) => d.y < top + height / 2);
     if (to < 0) to = list.length - 1;
     else if (to > at(id)) to -= 1;
     if (to !== at(id)) {
+      slideNext(d.reduced);
       setOrder(moveLocal(id, to));
       setSaid(`${title(id)}, position ${to + 1} of ${n}.`);
     }
@@ -299,7 +461,7 @@ export default function ReorderList<R extends ReorderRow>({
     press.current = null;
     if (lift?.id === id) drop();
   }
-  useLayoutEffect(() => { pointer.current = { move: onPointerMove, up: onPointerUp }; });
+  useLayoutEffect(() => { pointer.current = { move: onPointerMove, up: onPointerUp, follow }; });
 
   const items = (r: R, i: number): MenuItem[] => [
     ...(i > 0 ? [

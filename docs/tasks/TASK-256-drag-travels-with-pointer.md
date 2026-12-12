@@ -1,14 +1,14 @@
 ---
 id: TASK-256
 title: 6.42 A lifted row travels with the pointer
-status: Ready
+status: In progress
 depends_on: []
 size: S
 model: sonnet
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 7a11472a
 ---
 
 # TASK-256 — 6.42 A lifted row travels with the pointer
@@ -66,7 +66,44 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved 2026-12-12 (owner, attended; implemented in the Opus session at the owner's word).
+
+**Steps**
+
+1. Spec first: `test/e2e/reorder-drag.spec.ts` (`// @area: shared`, seeds its own shelves, runs and a quarter under `e2e-rd-*` ids); confirm each test fails on today's whole-step engine.
+2. Layout measure independent of transforms: a row's layout top is the `ol`'s top + `li.offsetTop` (`.queue{position:relative}`), so the place test and the drag offset stay right during slides and scrolls.
+3. Follow the pointer: at pointerdown record the grab offset (pointer y − row's layout top); while a pointer drag is lifted, set the row's `style.transform = translateY(pointerY − grab − layoutTop)` imperatively (no re-render per move). Vertical only, clamped inside the list's box (so the page never grows under it: that is what stops the scroll at the page's end). The place test is today's (the pointer passing a row's middle), read from layout boxes.
+4. The others slide (FLIP): before each reorder during a lift, snapshot every row's visual top; a layout effect inverts each row (transform, no transition) and lets the CSS transition play it to its place. The same runs on drop (the row settles into its slot) and on Esc (every row slides back).
+5. Edge scroll: a rAF loop while a pointer drag is lifted. With the pointer inside a 48px band at the nearest scrolling ancestor's (else the viewport's) top or bottom, scroll that way, faster nearer the edge; re-run step 3 after each step and on any scroll event. It stops when nothing scrolls, on drop or Esc. Reduced motion still scrolls.
+6. Reduced motion (`matchMedia` at lift): no translate and no slide, so whole steps as today (the tokens are 0ms anyway).
+7. Esc mid-drag also clears `press`, so a later mouse move can't lift the row again. Keyboard lifting, the live region, the `⋯` moves and Undo are unchanged.
+8. `globals.css`: `.qrow` transitions `transform var(--dur-3) var(--ease-out)` beside its box-shadow (no-preference block); the lifted row keeps `--sh-2`, the style guide's drag-ghost elevation. No literal colours.
+
+**Files**
+
+- `src/components/ReorderList.tsx`: pointer offset, FLIP slide, edge scroll, reduced motion, the Esc fix
+- `src/app/globals.css`: the transform transition, `.queue{position:relative}`
+- `test/e2e/reorder-drag.spec.ts` (new)
+
+**Test strategy** (each test runs in one project)
+
+- AC-1 mouse (`@at-w1280-light`, a shelf of 3): 30px down → the row's box moves 30±2, the other two don't; past row 2's middle → a `transitionrun` on row 2's transform, and it ends in slot 1; the drop → exactly one PATCH and the stored order; Undo restores it; axe while lifted.
+- AC-1 reduced motion (same project, `emulateMedia`): 30px → the box moves 0; past the middle → one whole step, no `transitionrun`; every row's computed `transition-duration` is `0s` (also AC-4).
+- AC-1 scroll (w1280, a shelf of 20): holding at the bottom edge → `scrollY` climbs and the pointer stays inside the row's box; the drop → one PATCH, stored at the place shown.
+- AC-1 touch (`@at-w390-touch`): the long press lifts it, +30 follows (±2), holding at the bottom edge scrolls.
+- AC-2 (w1280): the comics queue and a 2027-Q3 books quarter on Status → Up next, 30px → ±2 each.
+- AC-3 (w1280): the drop with the pointer right of the list, past row 2's middle → stored at place 2; Esc mid-drag → the order is back, no PATCH, and a further move doesn't lift.
+- AC-4 (`@at-w390-light`): the handle's name and its 44px or more; nothing resolves to `--danger` while lifted.
+- Regression: the queue, status and top-books specs (w390-light and w360-light locally, all in CI), then `verify.full`.
+
+**Risks:** rows of different heights can flip near a middle (as today); no hysteresis unless the tests show it. The touch tests use synthetic PointerEvents, as `queue.spec` does.
+
+**Size:** 3 files, UI only, S. **Follow-ups:** none found at plan.
+
+**Revisions after approval**
+
+- R1 (Phase 2): `layoutTop` measures against the list's own `offsetTop` when the list isn't the row's offset parent, so `.queue{position:relative}` isn't needed and `globals.css` changes only the transition (nothing positioned inside a row, like the `⋯` menu, changes its anchor).
+- R2 (Phase 3): `test/e2e/shard-times.json` gets the new spec's estimated time in each project it runs in (w1280-light, w390-light, w390-touch), as #463 and #465 did for theirs; without it `test/e2e-shards.test.ts`'s 8-shard balance check read 1.0303 against its 1.03.
 
 ## Review log
 
