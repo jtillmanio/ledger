@@ -936,6 +936,8 @@ GROUP BY u.id, ss.id, ss.name, ss.series_id, f.state;
 -- Shelf completion (task 2.2c, D-108), in universe_progress's shape: the live
 -- books on a books shelf and how many are read. A shelf is already its owner's,
 -- so user_id is the shelf's, and shelf_follows has none (D-91). 5.12 reads it.
+-- A deleted shelf (task 5.49, D-227) is no row, so follow_queue, follow_next and
+-- plan_suggestions, which read the shelf's follow from here, leave it out too.
 CREATE OR REPLACE VIEW shelf_progress AS
 SELECT
   s.user_id, s.id AS shelf_id, s.name,
@@ -949,7 +951,7 @@ LEFT JOIN shelf_books sb ON sb.shelf_id = s.id
 LEFT JOIN books b       ON b.id = sb.book_id AND b.deleted_at IS NULL
 LEFT JOIN book_status st ON st.book_id = b.id AND st.user_id = s.user_id
 LEFT JOIN shelf_follows f ON f.shelf_id = s.id
-WHERE s.kind = 'books'
+WHERE s.kind = 'books' AND s.deleted_at IS NULL
 GROUP BY s.user_id, s.id, s.name, f.state;
 
 -- What is next in what you follow as Reading (task 2.2d, D-108). follow_queue

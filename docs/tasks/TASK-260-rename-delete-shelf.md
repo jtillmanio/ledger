@@ -1,14 +1,14 @@
 ---
 id: TASK-260
 title: 5.49 Rename a shelf, and delete one
-status: Ready
+status: In progress
 depends_on: []
 size: M
 model: opus
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 7a11472a
 ---
 
 # TASK-260 — 5.49 Rename a shelf, and delete one
@@ -72,9 +72,35 @@ with its books in order; axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- `docs/03-data-model.md` § 4.1 By task: a 5.49 row for `shelves.deleted_at` (approved at plan)
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+**Steps**
+
+1. Schema: `shelves.deletedAt` (`timestamptz`, nullable, commented as the other soft deletes); `npm run db:generate` writes `drizzle/<tag>.sql` + meta. An added column: no down file.
+2. Writes (`src/db/writes.ts`): `lockShelf(tx, userId, id, { deleted })` locks a live shelf by default (so every existing write, and `undoCreateShelf`, refuses a deleted shelf as missing), a deleted one only for the delete's undo. `shelfNamed` reads live shelves and can skip one id. `ownShelf` (an add's shelf) reads live shelves. New, each under `addLock` (a name is checked and taken in one step): `renameShelf` → `ShelfRename { shelfId, prior, name }` or `{ taken }`; `undoShelfRename` (refused when the name changed since or a live shelf has the old name); `deleteShelf` → `ShelfDelete { shelfId, deletedAt }` (the stored stamp as text, so the undo knows it is this delete's); `undoDeleteShelf` (refused unless it is still that delete, and when a live shelf has the name now). `shelf_books`, `shelf_follows` untouched.
+3. Route (`src/app/api/shelves/[id]/route.ts`): `PATCH { name }` (400 empty or over `MAX_FIELD`, 409 `You already have a shelf called X.` with `name`), `PATCH { delete: true }`, and their undos through `PATCH { undo }` (`{ shelfId, prior, name }`, `{ shelfId, deletedAt }`). `DELETE` stays *+ New shelf*'s undo, unchanged.
+4. Readers filter `deleted_at IS NULL`: `shelf_progress` (`etl/views.sql`; `follow_queue`, `follow_next` and `plan_suggestions`' shelf members read it), `shelfList`/`shelfDetail` (through it), `bookShelves`, `shelfFor`, `followable`, a book's shelves and shelf ids (`bookDetail`), the search's *on N shelves*, `progressRows`' `members`, `shelfDetail`'s books read.
+5. UI: `ShelfHeading` holds `InlineText` (single line, required, `Rename shelf`, Esc cancels, Enter saves, toast *Renamed to Cozy* with Undo; a 409 says the name in use, not *Couldn't save*). Inside the `h1` the button reads only the name (no sr-only prefix; named *Rename shelf* by `aria-describedby`), so the heading's text stays the shelf's name. `InlineText` gains `required`, `describedBy`, a `saved` function, and a refusal message. A `⋯` *More for <shelf>* `Menu` beside the heading holds *Delete shelf* (not `danger`): delete → `router.replace("/books/shelves")` + toast *Deleted <shelf>*; Undo → back to the shelf's page (as it was), its books in order.
+6. Mockup: `design/mockups.html` § `shelves` draws the heading being renamed and the menu's *Delete shelf* at 390 and 1280px, plus the list with the toast; `design/mockups-index.md` row updated.
+7. Tests first, then code; `verify.full`, the touched spec at w390-light, w360-light (and w1280-light for its tag).
+
+**Files**: `src/db/schema.ts`, `drizzle/00xx_*.sql` + `drizzle/meta/*` (generated), `src/db/writes.ts`, `src/db/queries.ts`, `etl/views.sql`, `src/app/api/shelves/[id]/route.ts`, `src/app/books/shelves/[id]/page.tsx`, `src/components/ShelfBooks.tsx`, `src/components/InlineText.tsx` (not in the list: the heading needs required/describedBy), `src/app/globals.css` (not listed: the heading's edit field and the menu's place), `design/mockups.html`, `design/mockups-index.md`, `test/shelves.test.ts`, `test/e2e/shelves.spec.ts`.
+
+**Test strategy**
+- AC-1 (database half): `test/shelves.test.ts` § *rename and delete (task 5.49)*: rename *Comfort reads* → *Cozy* keeps id, books, notes, follow; Undo puts it back; a taken name (other case) is 409 with that name and changes nothing; delete sets `deleted_at`, keeps `shelf_books`/`shelf_follows`; `shelfList`, `shelfDetail`, `GET /api/shelves`, `bookDetail`'s shelves, `shelf_progress`, `progressRows` leave it out, and list it again after Undo; a new shelf takes the name, a new id, and the delete's Undo is then 409 with nothing changed.
+- AC-1 (browser): `test/e2e/shelves.spec.ts`, one test tagged `@at-w390-light` and `@at-w1280-light`: rename in place on Enter (URL unchanged), Esc cancels, *Delete shelf* by keyboard from the menu → `/books/shelves` without it + toast, axe and nothing red with the toast up, Undo → back with its books in order. The note test's blur click moves off the heading (now a button).
+- AC-2: vitest: a deleted shelf followed Reading with an unread book: `plan_suggestions`' `next_on_shelf` and `followNext` omit its book and `progressRows` has no row; after Undo both do.
+- AC-3: vitest: `DELETE` on a bare shelf still removes the row; rename/delete of a titles shelf, another reader's or a missing one is 404 writing nothing; a write (note, move, rename) to a deleted shelf is 404.
+- AC-4: in the e2e test: textbox named *Rename shelf*, Esc restores the name, menu reached by Tab + Enter + arrow keys, the floor's no-`--danger` check.
+
+**Risks**: the heading as a button changes what a click on it does (one existing test clicks it to blur). Production lags: the migration only adds a column, and the views rebuild after it.
+
+**Size check**: 14 files, schema and UI together: over the split threshold. Recommended **whole**, not split: the roadmap entry has one Check spanning both halves, the schema half is one nullable column D-227 already approved, and a split would ship a delete with no screen (or a screen with no write) in between. `autonomy: attended` already.
+
+**Follow-ups (planned)**
+- `docs/03-data-model.md` § 4.1 By task: a 5.49 row (`shelves.deleted_at`, built, migration tag, TASK-260, D-227): planning-doc update (approved at plan).
 
 ## Review log
 

@@ -1170,11 +1170,11 @@ export async function bookDetail(userId: string, bookId: string): Promise<BookDe
            COALESCE(tl.level, op.level) AS plan_level, COALESCE(tl.period, op.period) AS plan_period,
            COALESCE((SELECT array_agg(sh.name ORDER BY lower(sh.name), sh.id)
                      FROM shelf_books sb
-                     JOIN shelves sh ON sh.id = sb.shelf_id AND sh.kind = 'books' AND sh.user_id = ${userId}
+                     JOIN shelves sh ON sh.id = sb.shelf_id AND sh.kind = 'books' AND sh.user_id = ${userId} AND sh.deleted_at IS NULL
                      WHERE sb.book_id = b.id), '{}') AS shelves,
            COALESCE((SELECT array_agg(sh.id ORDER BY lower(sh.name), sh.id)
                      FROM shelf_books sb
-                     JOIN shelves sh ON sh.id = sb.shelf_id AND sh.kind = 'books' AND sh.user_id = ${userId}
+                     JOIN shelves sh ON sh.id = sb.shelf_id AND sh.kind = 'books' AND sh.user_id = ${userId} AND sh.deleted_at IS NULL
                      WHERE sb.book_id = b.id), '{}') AS shelf_ids,
            array_remove(ARRAY[CASE WHEN EXISTS (SELECT 1 FROM owned_copies oc WHERE oc.book_id = b.id AND oc.format = 'physical')
                                    THEN 'physical' END,
@@ -1902,7 +1902,7 @@ export async function librarySearch(
            (b.hardcover_id IS NULL) AS pending,
            st.status, tl.level, tl.period, (b.calibre_id IS NOT NULL) AS calibre, EXISTS (SELECT 1 FROM read_events e WHERE e.user_id = ${userId} AND e.book_id = b.id AND e.format = 'audio') AS listened,
            (SELECT COUNT(*) FROM shelf_books sb JOIN shelves sh ON sh.id = sb.shelf_id
-            WHERE sb.book_id = b.id AND sh.user_id = ${userId})::int AS shelves
+            WHERE sb.book_id = b.id AND sh.user_id = ${userId} AND sh.deleted_at IS NULL)::int AS shelves
     FROM books b
     LEFT JOIN authors a ON a.id = b.author_id
     LEFT JOIN book_series bs ON bs.id = b.series_id
@@ -3066,17 +3066,17 @@ export async function notInCalibre(): Promise<{ id: string; title: string; autho
     ORDER BY lower(b.title), b.id`;
 }
 
-/** One of your book shelves, for Add books opened from it (task 1.4c), or null. */
+/** One of your live book shelves, for Add books opened from it (task 1.4c), or null (a deleted one too, task 5.49). */
 export async function shelfFor(userId: string, shelfId: string) {
   const [row] = await sql<{ id: string; name: string }[]>`
-    SELECT id, name FROM shelves WHERE id = ${shelfId} AND user_id = ${userId} AND kind = 'books'`;
+    SELECT id, name FROM shelves WHERE id = ${shelfId} AND user_id = ${userId} AND kind = 'books' AND deleted_at IS NULL`;
   return row ?? null;
 }
 
-/** Your book shelves, for *Add to*'s *Shelf…* (task 1.4c). */
+/** Your live book shelves, for *Add to*’s *Shelf…* (task 1.4c); a deleted one is left out (task 5.49). */
 export async function bookShelves(userId: string) {
   return sql<{ id: string; name: string }[]>`
-    SELECT id, name FROM shelves WHERE user_id = ${userId} AND kind = 'books' ORDER BY lower(name), id`;
+    SELECT id, name FROM shelves WHERE user_id = ${userId} AND kind = 'books' AND deleted_at IS NULL ORDER BY lower(name), id`;
 }
 
 /** A book a shelf names next (task 5.1). */
@@ -3145,7 +3145,7 @@ export async function shelfDetail(userId: string, shelfId: string): Promise<Shel
     sql<ShelfRow[]>`
       SELECT b.id, b.title, a.name AS author, st.status, b.cover_url AS "coverUrl", sb.note
       FROM shelf_books sb
-      JOIN shelves s ON s.id = sb.shelf_id AND s.user_id = ${userId} AND s.kind = 'books'
+      JOIN shelves s ON s.id = sb.shelf_id AND s.user_id = ${userId} AND s.kind = 'books' AND s.deleted_at IS NULL
       JOIN books b ON b.id = sb.book_id AND b.deleted_at IS NULL
       LEFT JOIN authors a ON a.id = b.author_id
       LEFT JOIN book_status st ON st.book_id = b.id AND st.user_id = ${userId}
@@ -3295,7 +3295,7 @@ const BOOK_COLUMN = { series: "series_id", subseries: "subseries_id", author: "a
  */
 export async function followable(userId: string, kind: FollowKind, id: string): Promise<boolean> {
   const [row] = kind === "shelf"
-    ? await sql`SELECT 1 FROM shelves WHERE id = ${id} AND user_id = ${userId} AND kind = 'books'`
+    ? await sql`SELECT 1 FROM shelves WHERE id = ${id} AND user_id = ${userId} AND kind = 'books' AND deleted_at IS NULL`
     : await sql`SELECT 1 FROM books WHERE deleted_at IS NULL AND ${sql(BOOK_COLUMN[kind])} = ${id} LIMIT 1`;
   return Boolean(row);
 }
@@ -3437,7 +3437,7 @@ export async function progressRows(userId: string): Promise<ProgressRows> {
       UNION ALL
       SELECT 'shelf', sb.shelf_id, b.id
       FROM shelf_books sb
-      JOIN shelves s ON s.id = sb.shelf_id AND s.user_id = ${userId} AND s.kind = 'books'
+      JOIN shelves s ON s.id = sb.shelf_id AND s.user_id = ${userId} AND s.kind = 'books' AND s.deleted_at IS NULL
       JOIN books b ON b.id = sb.book_id AND b.deleted_at IS NULL
     ), last_read AS (
       SELECT r.book_id, MAX(r.finished_on) AS last_on

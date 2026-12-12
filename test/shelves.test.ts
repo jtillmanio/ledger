@@ -593,3 +593,211 @@ describe("the routes refuse what they can't write (AC-6)", () => {
     }
   });
 });
+
+// Task 5.49 (TASK-260, D-227): a shelf is renamed in place, keeping its id, and deleted softly
+// (`shelves.deleted_at`), its books, notes, order and follow kept for the Undo; every reader leaves
+// a deleted shelf out, and its name is free.
+describe("rename and delete a shelf (task 5.49)", () => {
+  const TODAY = "2026-11-10";
+  const TARGET = "2027-Q2";
+
+  // Comfort reads: dt5 read, dt6 to read (with a note), followed Reading; dune is on another reader's shelf.
+  beforeEach(async () => {
+    await sql`INSERT INTO shelves (id, name, user_id, kind) VALUES ('comfort-reads', 'Comfort reads', ${USER}, 'books')`;
+    await sql`INSERT INTO shelf_books (shelf_id, book_id, ordinal, note) VALUES
+              ('comfort-reads', 'dt5', 1, NULL), ('comfort-reads', 'dt6', 2, 'For a rainy week')`;
+    await sql`INSERT INTO shelf_follows (shelf_id, state) VALUES ('comfort-reads', 'reading')`;
+    await sql`INSERT INTO book_status (user_id, book_id, status, finished_on, finished_on_precision)
+              VALUES (${USER}, 'dt5', 'read', '2026-01-15', 'exact')`;
+    await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${USER}, 'dt6', 'to_read')`;
+  });
+
+  /** Everything a rename or delete could touch, deleted_at and follows included. */
+  async function everything() {
+    return {
+      shelves: await sql`SELECT id, name, user_id, kind, description, deleted_at FROM shelves ORDER BY id`,
+      shelfBooks: await sql`SELECT shelf_id, book_id, ordinal, note FROM shelf_books ORDER BY shelf_id, book_id`,
+      follows: await sql`SELECT shelf_id, state FROM shelf_follows ORDER BY shelf_id`,
+    };
+  }
+  const comfortRows = () => sql`SELECT book_id, ordinal, note FROM shelf_books WHERE shelf_id = 'comfort-reads' ORDER BY ordinal`;
+  const deletedAt = async () => (await sql<{ d: Date | null }[]>`SELECT deleted_at AS d FROM shelves WHERE id = 'comfort-reads'`)[0].d;
+
+  /** Whether each reader the roadmap's Check names lists Comfort reads. */
+  async function listedBy() {
+    const shelvesRes = await list.GET();
+    const addShelves = (await shelvesRes.json() as { shelves: { id: string }[] }).shelves;
+    const detail = await q.bookDetail(USER, "dt6");
+    const [progress] = await sql`SELECT 1 FROM shelf_progress WHERE shelf_id = 'comfort-reads'`;
+    const rows = await q.progressRows(USER);
+    const everyRow = [...rows.middle, ...rows.onHold, ...rows.waiting, ...rows.completed];
+    return {
+      shelfList: (await q.shelfList(USER)).some((s) => s.id === "comfort-reads"),
+      shelfPage: (await q.shelfDetail(USER, "comfort-reads")) !== null,
+      addBooks: addShelves.some((s) => s.id === "comfort-reads"),
+      bookShelves: detail!.shelf_ids.includes("comfort-reads"),
+      shelfProgress: Boolean(progress),
+      progressRows: everyRow.some((r) => r.kind === "shelf" && r.id === "comfort-reads"),
+    };
+  }
+  const ALL = { shelfList: true, shelfPage: true, addBooks: true, bookShelves: true, shelfProgress: true, progressRows: true };
+  const NONE = { shelfList: false, shelfPage: false, addBooks: false, bookShelves: false, shelfProgress: false, progressRows: false };
+
+  it("renaming Comfort reads to Cozy keeps its id, books, notes and follow, and its Undo puts Comfort reads back (AC-1)", async () => {
+    const books = await comfortRows();
+    const res = await patch("comfort-reads", { name: "  Cozy  " });
+    expect(res.status).toBe(200);
+    const { change } = await res.json();
+    expect(change).toEqual({ shelfId: "comfort-reads", prior: "Comfort reads", name: "Cozy" });
+    expect(await sql`SELECT id, name FROM shelves WHERE id = 'comfort-reads'`).toEqual([{ id: "comfort-reads", name: "Cozy" }]);
+    expect(await comfortRows()).toEqual(books);
+    expect(await sql`SELECT state FROM shelf_follows WHERE shelf_id = 'comfort-reads'`).toEqual([{ state: "reading" }]);
+    expect((await q.shelfDetail(USER, "comfort-reads"))!.name).toBe("Cozy");
+
+    expect((await patch("comfort-reads", { undo: change })).status).toBe(200);
+    expect(await sql`SELECT name FROM shelves WHERE id = 'comfort-reads'`).toEqual([{ name: "Comfort reads" }]);
+    expect(await comfortRows()).toEqual(books);
+  });
+
+  it("a shelf may take its own name in another case", async () => {
+    const res = await patch("comfort-reads", { name: "COMFORT READS" });
+    expect(res.status).toBe(200);
+    expect(await sql`SELECT name FROM shelves WHERE id = 'comfort-reads'`).toEqual([{ name: "COMFORT READS" }]);
+  });
+
+  it("renaming to another live shelf's name, case and spacing aside, is a 409 with that name and changes nothing (AC-1)", async () => {
+    const before = await everything();
+    const res = await patch("comfort-reads", { name: " dark   TOWER " });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ name: "Dark Tower", error: "You already have a shelf called Dark Tower." });
+    expect(await everything()).toEqual(before);
+  });
+
+  it("a rename's Undo is a 409, changing nothing, once a live shelf has taken the old name, or the name has changed again", async () => {
+    const { change } = await (await patch("comfort-reads", { name: "Cozy" })).json();
+    await post({ name: "comfort reads" });
+    let before = await everything();
+    expect((await patch("comfort-reads", { undo: change })).status).toBe(409);
+    expect(await everything()).toEqual(before);
+
+    await sql`DELETE FROM shelves WHERE name = 'comfort reads'`;
+    await patch("comfort-reads", { name: "Snug" });
+    before = await everything();
+    expect((await patch("comfort-reads", { undo: change })).status).toBe(409);
+    expect(await everything()).toEqual(before);
+  });
+
+  it("an empty name is a 400 and writes nothing", async () => {
+    const before = await everything();
+    for (const name of ["", "   ", 7, "x".repeat(301)]) expect((await patch("comfort-reads", { name })).status).toBe(400);
+    expect(await everything()).toEqual(before);
+  });
+
+  it("deleting sets deleted_at and keeps its shelf_books and shelf_follows; every reader leaves it out, and Undo lists it again (AC-1)", async () => {
+    const books = await comfortRows();
+    expect(await listedBy()).toEqual(ALL);
+
+    const res = await patch("comfort-reads", { delete: true });
+    expect(res.status).toBe(200);
+    const { change } = await res.json();
+    expect(change).toMatchObject({ shelfId: "comfort-reads", deletedAt: expect.any(String) });
+    expect(await deletedAt()).not.toBeNull();
+    expect(await comfortRows()).toEqual(books);
+    expect(await sql`SELECT state FROM shelf_follows WHERE shelf_id = 'comfort-reads'`).toEqual([{ state: "reading" }]);
+    expect(await listedBy()).toEqual(NONE);
+    // The book's sheet names its other shelves only; the search counts only live shelves.
+    expect((await q.bookDetail(USER, "dt6"))!.shelves).toEqual([]);
+
+    expect((await patch("comfort-reads", { undo: change })).status).toBe(200);
+    expect(await deletedAt()).toBeNull();
+    expect(await comfortRows()).toEqual(books);
+    expect(await listedBy()).toEqual(ALL);
+  });
+
+  it("a new shelf may take a deleted shelf's name, with a new id, and that delete's Undo is then a 409 with nothing changed (AC-1)", async () => {
+    const { change } = await (await patch("comfort-reads", { delete: true })).json();
+    const made = await post({ name: "Comfort Reads" });
+    expect(made.status).toBe(200);
+    expect((await made.json()).shelf).toEqual({ id: "comfort-reads-2", name: "Comfort Reads" });
+
+    const before = await everything();
+    expect((await patch("comfort-reads", { undo: change })).status).toBe(409);
+    expect(await everything()).toEqual(before);
+    // A rename to that name is refused the same way while the new shelf has it.
+    expect((await patch("dark-tower", { name: "comfort reads" })).status).toBe(409);
+  });
+
+  it("a delete's Undo after it was undone and deleted again is a 409 and changes nothing", async () => {
+    const first = (await (await patch("comfort-reads", { delete: true })).json()).change;
+    await patch("comfort-reads", { undo: first });
+    await patch("comfort-reads", { undo: first }).then((r) => expect(r.status).toBe(409));
+    await patch("comfort-reads", { delete: true });
+    await sql`UPDATE shelves SET deleted_at = deleted_at + interval '1 second' WHERE id = 'comfort-reads'`;
+    const before = await everything();
+    expect((await patch("comfort-reads", { undo: first })).status).toBe(409);
+    expect(await everything()).toEqual(before);
+  });
+
+  it("a deleted shelf followed Reading: the plan sheet's Next on shelf and /progress leave its book out, and after Undo both have it (AC-2)", async () => {
+    const nextOnShelf = async () =>
+      (await q.planSuggestions(USER, TARGET, TODAY)).filter((r) => r.reason === "next_on_shelf").map((r) => r.id);
+    const inMiddle = async () => (await q.progressRows(USER)).middle.some((r) => r.kind === "shelf" && r.id === "comfort-reads");
+    const keepGoing = async () => (await q.keepGoing(USER, TARGET, 10)).filter((r) => r.kind === "shelf").map((r) => r.id);
+    expect(await nextOnShelf()).toEqual(["dt6"]);
+    expect(await inMiddle()).toBe(true);
+    expect(await keepGoing()).toEqual(["dt6"]);
+
+    const { change } = await (await patch("comfort-reads", { delete: true })).json();
+    expect(await nextOnShelf()).toEqual([]);
+    expect(await inMiddle()).toBe(false);
+    expect(await keepGoing()).toEqual([]);
+
+    await patch("comfort-reads", { undo: change });
+    expect(await nextOnShelf()).toEqual(["dt6"]);
+    expect(await inMiddle()).toBe(true);
+    expect(await keepGoing()).toEqual(["dt6"]);
+  });
+
+  it("+ New shelf's Undo (DELETE on a bare shelf) still removes the row outright (AC-3)", async () => {
+    await post({ name: "Tie-ins" });
+    expect((await del("tie-ins")).status).toBe(200);
+    expect(await sql`SELECT id FROM shelves WHERE id = 'tie-ins'`).toEqual([]);
+  });
+
+  it.each([
+    ["a titles shelf", "films"],
+    ["another reader's shelf", "theirs"],
+    ["a missing shelf", "nowhere"],
+  ])("a rename or delete of %s is a 404 that writes nothing (AC-3)", async (_name, id) => {
+    const before = await everything();
+    expect((await patch(id, { name: "Cozy" })).status).toBe(404);
+    expect((await patch(id, { delete: true })).status).toBe(404);
+    expect((await patch(id, { undo: { shelfId: id, prior: "Cozy", name: "Snug" } })).status).toBe(404);
+    expect((await patch(id, { undo: { shelfId: id, deletedAt: "2026-12-12 10:00:00+00" } })).status).toBe(404);
+    expect(await everything()).toEqual(before);
+  });
+
+  it("a deleted shelf takes no write: a rename, a note, a move, a description, a book added or a follow is refused and writes nothing", async () => {
+    await patch("comfort-reads", { delete: true });
+    const before = await everything();
+    for (const body of [{ name: "Cozy" }, { bookId: "dt6", note: "x" }, { bookId: "dt6", to: 1 }, { description: "x" }, { delete: true }]) {
+      expect((await patch("comfort-reads", body)).status).toBe(404);
+    }
+    expect((await del("comfort-reads")).status).toBe(404);
+    expect(await w.addBook(USER, { use: "dt7" }, { kind: "shelf", shelfId: "comfort-reads" })).toMatchObject({ ok: false });
+    expect(await q.followable(USER, "shelf", "comfort-reads")).toBe(false);
+    expect(await q.shelfFor(USER, "comfort-reads")).toBeNull();
+    expect(await everything()).toEqual(before);
+  });
+
+  it.each([
+    ["a delete that isn't true", { delete: "yes" }],
+    ["a rename undo whose name isn't stored form", { undo: { shelfId: "comfort-reads", prior: "Comfort reads", name: " Cozy" } }],
+    ["a delete undo with no stamp", { undo: { shelfId: "comfort-reads", deletedAt: "" } }],
+    ["a rename and a delete at once", { name: "Cozy", delete: true }],
+  ])("PATCH answers 400 for %s and writes nothing", async (_name, body) => {
+    const before = await everything();
+    expect((await patch("comfort-reads", body)).status).toBe(400);
+    expect(await everything()).toEqual(before);
+  });
+});

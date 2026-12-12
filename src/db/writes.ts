@@ -2903,10 +2903,10 @@ export async function addLock(tx: Tx) {
   await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('ledger:add-books'))`);
 }
 
-/** The shelf, when it is this user's and holds books. */
+/** The shelf, when it is this user's, holds books and isn't deleted (task 5.49). */
 async function ownShelf(tx: Tx, userId: string, shelfId: string) {
   const [shelf] = await tx.select({ id: shelves.id }).from(shelves)
-    .where(and(eq(shelves.id, shelfId), eq(shelves.userId, userId), eq(shelves.kind, "books")));
+    .where(and(eq(shelves.id, shelfId), eq(shelves.userId, userId), eq(shelves.kind, "books"), isNull(shelves.deletedAt)));
   return shelf ?? null;
 }
 
@@ -3744,10 +3744,15 @@ export function shelfName(name: string): string {
 /** A new shelf, or the refusal: `name` is the shelf of yours that has the name already. */
 export type NewShelf = { ok: true; shelf: { id: string; name: string } } | { ok: false; reason: "taken"; name: string };
 
-/** Your book shelf already called `name` (as `shelfName` writes it), case and spacing aside; null when none is. */
-async function shelfNamed(tx: Tx, userId: string, name: string): Promise<string | null> {
+/**
+ * Your live book shelf already called `name` (as `shelfName` writes it), case and spacing aside;
+ * null when none is. A deleted shelf's name is free (task 5.49, D-227); `except` is the shelf a
+ * rename is renaming, which may keep its own name in another case.
+ */
+async function shelfNamed(tx: Tx, userId: string, name: string, except?: string): Promise<string | null> {
   const [row] = await tx.select({ name: shelves.name }).from(shelves).where(and(
-    eq(shelves.userId, userId), eq(shelves.kind, "books"),
+    eq(shelves.userId, userId), eq(shelves.kind, "books"), isNull(shelves.deletedAt),
+    except === undefined ? undefined : ne(shelves.id, except),
     sql`lower(regexp_replace(btrim(${shelves.name}), '\\s+', ' ', 'g')) = lower(${name})`,
   )).orderBy(shelves.id).limit(1);
   return row?.name ?? null;
@@ -3780,10 +3785,19 @@ export async function createShelf(userId: string, name: string): Promise<NewShel
   });
 }
 
-/** One of your book shelves, locked for this write; null when it is missing, another reader's or a titles shelf. */
-async function lockShelf(tx: Tx, userId: string, shelfId: string) {
-  const [shelf] = await tx.select({ id: shelves.id, description: shelves.description }).from(shelves)
-    .where(and(eq(shelves.id, shelfId), eq(shelves.userId, userId), eq(shelves.kind, "books"))).for("update");
+/**
+ * One of your book shelves, locked for this write; null when it is missing, another reader's, a
+ * titles shelf or deleted (task 5.49: a deleted shelf takes no write). `deleted` locks a deleted
+ * one instead, for the delete's undo alone. `deletedAt` is the stamp as Postgres prints it, so
+ * comparing it is exact (a JS Date would drop the microseconds).
+ */
+async function lockShelf(tx: Tx, userId: string, shelfId: string, { deleted = false } = {}) {
+  const [shelf] = await tx.select({
+    id: shelves.id, name: shelves.name, description: shelves.description,
+    deletedAt: sql<string | null>`${shelves.deletedAt}::text`,
+  }).from(shelves)
+    .where(and(eq(shelves.id, shelfId), eq(shelves.userId, userId), eq(shelves.kind, "books"),
+      deleted ? isNotNull(shelves.deletedAt) : isNull(shelves.deletedAt))).for("update");
   return shelf ?? null;
 }
 
@@ -3991,6 +4005,88 @@ export async function undoShelfDescription(userId: string, change: ShelfDescript
     if (!shelf) return null;
     if (shelf.description !== change.description) return false;
     await tx.update(shelves).set({ description: change.prior }).where(eq(shelves.id, change.shelfId));
+    return true;
+  });
+}
+
+/** A rename, as `renameShelf` made it: the name before and the name written (both as `shelfName` stores them). */
+export type ShelfRename = { shelfId: string; prior: string; name: string };
+
+/** A rename refused: `name` is your live shelf that has the name already (5.1's rule). */
+export type RenameRefused = { taken: string };
+
+/**
+ * *Rename* (task 5.49, D-227): the shelf's name, stored as `shelfName` writes it. The id stays:
+ * it is the slug made at creation, never regenerated. Under `addLock`, as `newShelf`, so a name
+ * is checked and taken in one step. Refused, writing nothing, when another live shelf of yours
+ * has the name, case and spacing aside; the shelf may keep its own name in another case. Null,
+ * writing nothing, when the shelf isn't one of your live book shelves. `raw` must not be empty
+ * once stored (the route answers that 400).
+ */
+export async function renameShelf(userId: string, shelfId: string, raw: string): Promise<ShelfRename | RenameRefused | null> {
+  const name = shelfName(raw);
+  if (!name) throw new Error("renameShelf: a shelf needs a name");
+  return db.transaction(async (tx) => {
+    await addLock(tx);
+    const shelf = await lockShelf(tx, userId, shelfId);
+    if (!shelf) return null;
+    const taken = await shelfNamed(tx, userId, name, shelfId);
+    if (taken !== null) return { taken };
+    await tx.update(shelves).set({ name }).where(eq(shelves.id, shelfId));
+    return { shelfId, prior: shelf.name, name };
+  });
+}
+
+/**
+ * A rename's undo: the name before comes back, unless the name has changed since, or another live
+ * shelf of yours has taken the old name meanwhile (false, changing nothing). Null when the shelf
+ * isn't one of your live book shelves.
+ */
+export async function undoShelfRename(userId: string, change: ShelfRename): Promise<boolean | null> {
+  return db.transaction(async (tx) => {
+    await addLock(tx);
+    const shelf = await lockShelf(tx, userId, change.shelfId);
+    if (!shelf) return null;
+    if (shelf.name !== change.name) return false;
+    if ((await shelfNamed(tx, userId, change.prior, change.shelfId)) !== null) return false;
+    await tx.update(shelves).set({ name: change.prior }).where(eq(shelves.id, change.shelfId));
+    return true;
+  });
+}
+
+/** A delete, as `deleteShelf` made it: the stamp it wrote, as Postgres prints it, so its undo knows it is this delete. */
+export type ShelfDelete = { shelfId: string; deletedAt: string };
+
+/**
+ * *Delete shelf* (task 5.49, D-227): a soft delete (hard rule 4). `deleted_at` is set and nothing
+ * else: its `shelf_books` rows (order and notes) and its follow stay, so the undo brings the shelf
+ * back exactly as it was, and every read leaves it out meanwhile. Its name is free from now on.
+ * Null, writing nothing, when the shelf isn't one of your live book shelves.
+ */
+export async function deleteShelf(userId: string, shelfId: string): Promise<ShelfDelete | null> {
+  return db.transaction(async (tx) => {
+    await addLock(tx);
+    if (!(await lockShelf(tx, userId, shelfId))) return null;
+    const [row] = await tx.update(shelves).set({ deletedAt: sql`now()` }).where(eq(shelves.id, shelfId))
+      .returning({ deletedAt: sql<string>`${shelves.deletedAt}::text` });
+    return { shelfId, deletedAt: row.deletedAt };
+  });
+}
+
+/**
+ * A delete's undo: `deleted_at` is cleared, while the shelf is still deleted by this delete and no
+ * live shelf of yours has taken its name meanwhile (false, changing nothing: a new shelf may take a
+ * deleted shelf's name). Under `addLock`, so the name is checked and taken back in one step. Null
+ * when it isn't one of your book shelves.
+ */
+export async function undoDeleteShelf(userId: string, change: ShelfDelete): Promise<boolean | null> {
+  return db.transaction(async (tx) => {
+    await addLock(tx);
+    const shelf = await lockShelf(tx, userId, change.shelfId, { deleted: true });
+    if (!shelf) return (await lockShelf(tx, userId, change.shelfId)) ? false : null;
+    if (shelf.deletedAt !== change.deletedAt) return false;
+    if ((await shelfNamed(tx, userId, shelf.name, change.shelfId)) !== null) return false;
+    await tx.update(shelves).set({ deletedAt: null }).where(eq(shelves.id, change.shelfId));
     return true;
   });
 }

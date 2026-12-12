@@ -1,11 +1,15 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useId, useRef } from "react";
 import Cover from "@/components/Cover";
-import InlineText, { type TextSave } from "@/components/InlineText";
+import InlineText, { Refused, type TextSave } from "@/components/InlineText";
+import Menu from "@/components/Menu";
 import { MADE_SHELF } from "@/components/NewShelf";
 import ReorderList, { type MoveResult, type ReorderRow } from "@/components/ReorderList";
+import { useUndo } from "@/components/Undo";
 import type { ShelfRow } from "@/db/queries";
+import { MAX_FIELD } from "@/lib/book-parse";
 
 /**
  * A shelf's page, its client parts (task 5.1; TASK-095's routes). Every write
@@ -20,6 +24,11 @@ async function shelfWrite(shelfId: string, body: unknown): Promise<{ undo: () =>
     const res = await fetch(`/api/shelves/${encodeURIComponent(shelfId)}`, {
       method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b),
     });
+    // A rename to a name another shelf has (task 5.49): the route's words, *You already have a shelf called X.*
+    if (res.status === 409 && !(b as { undo?: unknown }).undo) {
+      const { error } = await res.json().catch(() => ({ error: "" })) as { error?: string };
+      if (error) throw new Refused(error);
+    }
     if (!res.ok) throw new Error(`shelf PATCH ${res.status}`);
     return res.json() as Promise<{ change?: unknown }>;
   };
@@ -102,9 +111,16 @@ export default function ShelfBooks({ shelfId, shelfName, books, empty }: {
 /**
  * The shelf's name, its page's heading. Arriving from *+ New shelf*'s *Create* (task 5.25), it takes
  * focus, once: `NewShelf` leaves the shelf's id under `MADE_SHELF`, and this clears it.
+ *
+ * *Rename* (task 5.49, D-227): the name edits in place, as the description does (`InlineText`, one
+ * line): Enter saves with an Undo toast, Esc leaves it as it was, an empty name puts it back, and a
+ * name another shelf has is refused in the toast, in the route's words. The id, and so the URL,
+ * stays. At rest the heading reads the name alone; its button is described as *Rename shelf*, and
+ * the field is named so. Beside it, the page's own ⋯ (`ShelfMenu`) holds *Delete shelf*.
  */
 export function ShelfHeading({ shelfId, name }: { shelfId: string; name: string }) {
   const heading = useRef<HTMLHeadingElement>(null);
+  const hint = useId();
   useEffect(() => {
     let made: string | null = null;
     try {
@@ -115,7 +131,67 @@ export function ShelfHeading({ shelfId, name }: { shelfId: string; name: string 
     }
     if (made === shelfId) heading.current?.focus();
   }, [shelfId]);
-  return <h1 ref={heading} tabIndex={-1}>{name}</h1>;
+  return (
+    <div className="shelf-title">
+      <h1 ref={heading} tabIndex={-1}>
+        <InlineText
+          value={name}
+          label="Rename shelf"
+          add={{ text: "Rename shelf" }}
+          saved={(text) => `Renamed to ${text}`}
+          multiline={false}
+          required
+          describedBy={hint}
+          maxLength={MAX_FIELD}
+          save={(text) => shelfWrite(shelfId, { name: text })}
+        />
+      </h1>
+      <span id={hint} hidden>Rename shelf</span>
+      <ShelfMenu shelfId={shelfId} name={name} />
+    </div>
+  );
+}
+
+/**
+ * The shelf page's own ⋯ (task 5.49): *Delete shelf*, a soft delete whose Undo brings the shelf back
+ * as it was, so it is no warning and nothing about it is red. After it, Shelves replaces this page
+ * in the history (Back can't land on a shelf that is gone) with the toast; Undo puts the shelf back
+ * and opens it again, its books in their order. Keyboard: the ⋯ opens with Enter or Space, the
+ * arrows move, Esc closes (`Menu`).
+ */
+function ShelfMenu({ shelfId, name }: { shelfId: string; name: string }) {
+  const router = useRouter();
+  const undo = useUndo();
+  const url = `/api/shelves/${encodeURIComponent(shelfId)}`;
+  const send = (body: unknown) =>
+    fetch(url, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
+  async function remove() {
+    let change: unknown;
+    try {
+      const res = await send({ delete: true });
+      if (!res.ok) throw new Error(`shelf delete ${res.status}`);
+      ({ change } = await res.json() as { change: unknown });
+    } catch {
+      undo.fail({ label: `Couldn't delete ${name}. It is as it was.`, retry: () => void remove() });
+      return;
+    }
+    router.replace("/books/shelves");
+    undo.push({
+      label: `Deleted ${name}`,
+      undo: async () => {
+        const res = await send({ undo: change });
+        if (!res.ok) throw new Error(`shelf undelete ${res.status}`);
+        router.push(`/books/shelves/${encodeURIComponent(shelfId)}`);
+      },
+    });
+  }
+
+  return (
+    <Menu label={`More for ${name}`} className="shelf-more" items={[{ label: "Delete shelf", onSelect: () => void remove() }]}>
+      <span aria-hidden="true">⋯</span>
+    </Menu>
+  );
 }
 
 /**

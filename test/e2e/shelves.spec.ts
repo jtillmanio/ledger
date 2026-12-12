@@ -99,6 +99,9 @@ const noteOf = (shelf: string, book: string) => withSql(async (sql) =>
   (await sql<{ note: string | null }[]>`SELECT note FROM shelf_books WHERE shelf_id = ${shelf} AND book_id = ${book}`)[0]?.note ?? null);
 const descriptionOf = (shelf: string) => withSql(async (sql) =>
   (await sql<{ description: string | null }[]>`SELECT description FROM shelves WHERE id = ${shelf}`)[0]?.description ?? null);
+const shelfRow = (shelf: string) => withSql(async (sql) =>
+  (await sql<{ name: string; deleted: boolean }[]>`
+    SELECT name, deleted_at IS NOT NULL AS deleted FROM shelves WHERE id = ${shelf}`)[0]);
 
 const listRow = (page: Page, name: string) => page.locator(".shelf-rows > li").filter({ has: page.getByRole("link", { name, exact: true }) });
 const bookRows = (page: Page) => page.locator(".shelf-books ol.queue > li");
@@ -162,8 +165,8 @@ test("a note saves in place, survives a reload and renders under its row; the sh
   const field = page.getByRole("textbox", { name: `Note on ${B2.title}` });
   await expect(field).toBeFocused();
   await field.fill("After Book One: sets up the Wolves");
-  // Blur saves: no Save button.
-  await page.getByRole("heading", { level: 1 }).click();
+  // Blur saves: no Save button. (Not on the heading: its name is a button since task 5.49.)
+  await page.locator(".shelf-sum").click();
   await expect(two.locator(".shelf-note")).toHaveText("After Book One: sets up the Wolves");
   await expect.poll(() => noteOf(FIVE.id, B2.id)).toBe("After Book One: sets up the Wolves");
   await expect(page.locator(".toast")).toContainText(`Saved the note on ${B2.title}`);
@@ -434,6 +437,69 @@ test("each loading skeleton's row is the loaded row's size, within 2px (AC-6)", 
     expect(Math.abs(sk.width - loaded.width), `${c.url} width`).toBeLessThanOrEqual(2);
   }
 });
+
+// Task 5.49 (TASK-260, D-227): the name edits in place and saves on Enter, keeping the URL; Esc
+// cancels; *Delete shelf*, reached by keyboard from the page's own ⋯ and not red, opens Shelves
+// without it, with an Undo toast (the floor and axe with the toast up); Undo brings it back with its
+// books in order. At the phone and the desktop widths the Check names.
+test("a shelf renamed in place on Enter, Esc cancelling; Delete shelf from its menu opens Shelves without it, and Undo brings it back in order (task 5.49 AC-1, AC-4)",
+  { tag: ["@at-w390-light", "@at-w1280-light"] }, async ({ page }) => {
+    const RENAMED = "E2E Sh Renamed";
+    await open(page, `/books/shelves/${FIVE.id}`);
+    const heading = page.getByRole("heading", { level: 1 });
+    await expect(heading).toHaveText(FIVE.name);
+    const name = heading.getByRole("button");
+    await expect(name).toHaveAccessibleName(FIVE.name);
+    await expect(name).toHaveAccessibleDescription("Rename shelf");
+    await hydrated(name);
+
+    // Esc leaves the name as it was and focus on it.
+    await name.click();
+    const field = page.getByRole("textbox", { name: "Rename shelf" });
+    await expect(field).toBeFocused();
+    await field.fill("Not this");
+    await field.press("Escape");
+    await expect(heading).toHaveText(FIVE.name);
+    await expect(name).toBeFocused();
+    expect((await shelfRow(FIVE.id)).name).toBe(FIVE.name);
+
+    // Enter saves, the id (and the URL) stays, and the toast says so.
+    await name.click();
+    await field.fill(RENAMED);
+    await field.press("Enter");
+    await expect(heading).toHaveText(RENAMED);
+    await expect.poll(async () => (await shelfRow(FIVE.id)).name).toBe(RENAMED);
+    await expect(page.locator(".toast")).toContainText(`Renamed to ${RENAMED}`);
+    await expect(page).toHaveURL(new RegExp(`/books/shelves/${FIVE.id}$`));
+
+    // Delete shelf, by keyboard from the page's ⋯; the item is no warning.
+    const more = page.getByRole("button", { name: `More for ${RENAMED}` });
+    await hydrated(more);
+    await more.focus();
+    await page.keyboard.press("Enter");
+    const item = page.getByRole("menuitem", { name: "Delete shelf" });
+    await expect(item).toBeFocused();
+    await expect(item).not.toHaveCSS("color", await tokenColour(page, "--danger"));
+    await page.keyboard.press("Enter");
+
+    await expect(page).toHaveURL(/\/books\/shelves$/);
+    await expect(heading).toHaveText("Shelves");
+    await expect(page.getByRole("link", { name: RENAMED, exact: true })).toHaveCount(0);
+    await expect(listRow(page, DONE.name)).toHaveCount(1);
+    const toast = page.locator(".toast");
+    await expect(toast).toContainText(`Deleted ${RENAMED}`);
+    expect(await shelfRow(FIVE.id)).toEqual({ name: RENAMED, deleted: true });
+    expect(await stored(FIVE.id)).toEqual(FIVE.books.map((b) => b.id));
+    // Hover holds the toast for the floor's checks.
+    await toast.hover();
+    await floor(page);
+
+    await toast.getByRole("button", { name: "Undo" }).click();
+    await expect(page).toHaveURL(new RegExp(`/books/shelves/${FIVE.id}$`));
+    await expect(heading).toHaveText(RENAMED);
+    await expect(bookRows(page).locator(".qtitle")).toHaveText(FIVE.books.map((b) => b.title));
+    expect(await shelfRow(FIVE.id)).toEqual({ name: RENAMED, deleted: false });
+  });
 
 // The page streams behind its loading.tsx, so the status is sent before the lookup: the page is Next's not-found.
 test("a shelf that isn't one renders the not-found page", ONCE, async ({ page }) => {
