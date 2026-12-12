@@ -1,14 +1,14 @@
 ---
 id: TASK-252
 title: 5.43 Caught up (2 of 2) — Waiting for the next one, on Progress
-status: Ready
+status: In progress
 depends_on: [TASK-251, TASK-249]
 size: M
 model: opus
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: bb88131a
 ---
 
 # TASK-252 — 5.43 Caught up (2 of 2) — Waiting for the next one, on Progress
@@ -71,9 +71,24 @@ resolves to `--danger`, axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- Candidate decision: main books are whole-number positions (a book with none counts as main); *done* is Hardcover's complete with its main books read, else the stated total reached, else not done; *Waiting* ranks between On hold and Completed in a tree; only the middle pulls holders in (approved at plan)
+- Candidate decision: in `progressRows`, a novella passed over (positioned below the last main book read) yields next to the open main books; `follow_next` unchanged (approved at plan)
+- The dashboard's *Or keep going* (`follow_next`) still offers a passed-over novella first; whether it should take the same rule is its own question (approved at plan)
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved 2026-12-12 (owner pre-approved with the recommendations). Main book = whole-number `series_position`, or none.
+
+1. Tests first (`test/progress-page.test.ts`): the Check's sequence (Hardcover 5 not complete → Waiting, in neither middle nor completed; 3 complete → Completed; no Hardcover, stated 3 → Completed; neither → Waiting; book at 4 To read → middle, next it), AC-2 (tracking), AC-3 (waiting list, main-book read/total, next the novella; complete with main books missing → Waiting with `missing`), a waiting series in a universe tree. Earlier fixtures that relied on "no stated total = complete" get a stated total.
+2. `src/db/queries.ts` `progressRows`: per series `main_listed`, `main_read`, `main_unread`, the highest read main position; a series' own section: middle (reading, main unread), on hold (tracking, read, main unread), completed (main all read, ≥ 2, done), waiting (reading, main read > 0, none unread, not done). done = `hardcover_complete IS NOT NULL` ? complete and main read ≥ `hardcover_main_books` : `total_books` stated and reached. Tree rank middle 1, on hold 2, waiting 3, completed 4; only the middle pulls holders. `ProgressRows.waiting`; `ProgressRow.waiting` (own section) and `missing` (Hardcover complete, main books not in the Library). An own-waiting or own-completed series counts main books: read = main read, total = max(main read, Hardcover's count, else stated, else main listed). Next on middle and waiting rows; a series' next is follow_queue's order with a passed-over novella last while a main book is open, listed only when unread (follow_next's rule).
+3. `src/components/OnHold.tsx` takes `name` and `id`; `src/app/progress/page.tsx` draws *Waiting for the next one* after *On hold*, absent when empty.
+4. `src/components/ProgressRows.tsx` (not in Files likely touched): a waiting row's state in grey text, *Waiting for the next one*, or *Waiting · n not in the Library*.
+5. `design/mockups.html` § `progress` (phone, tablet, desktop frames) and `design/mockups-index.md`: the Waiting group drawn.
+6. `test/progress-rows.test.tsx`: the state line. `test/e2e/progress.spec.ts`: a waiting fixture; one `@at-w390-light` test (collapsed, count in its name, `aria-expanded`, opens by keyboard, the row's state text); the existing floor test opens Waiting too. No new floor test (D-161 budget).
+
+**Test strategy:** AC-1 npm half, AC-2, AC-3 → `test/progress-page.test.ts` (describe "Waiting for the next one (task 5.43)"); AC-1 browser half and AC-4 → `test/e2e/progress.spec.ts` (the keyboard test once, the floor at every floor project with screenshots); the state text → `test/progress-rows.test.tsx`.
+
+**Risks:** Completed drops series with neither Hardcover data nor a stated total until the backfill fills them; the AC-5 "count is its view's" test now excludes own-waiting and own-completed series.
 
 ## Review log
 

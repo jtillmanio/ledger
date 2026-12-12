@@ -3,7 +3,8 @@
 // database. One page beside Inbox with two tabs, *In the middle of · Completed*, and a chip per medium
 // (*All · Books · Comics*). A series followed Reading with 2 of 5 read, a shelf followed Reading with 1 of 3 and a run
 // with 3 of 10 read are in the middle, each with its kind in words, `read / total` and next thing; the series nests
-// inside the universe that holds it, whose own follow is Tracking (task 5.41, D-224); *On hold* is a collapsed button that opens onto the series followed Tracking;
+// inside the universe that holds it, whose own follow is Tracking (task 5.41, D-224); *On hold* is a collapsed button that opens onto the series followed Tracking,
+// and *Waiting for the next one* (task 5.43) one below it that opens by keyboard onto a series caught up on its main books;
 // *Completed* holds the 5-of-5 series and the 10-of-10 run with the month they finished. The *Books* chip hides the
 // run, *Comics* the books rows; the tab and the chip are in the URL and survive a reload; nothing is written. The UX
 // floor: axe, contrast, 24px targets, no sideways scroll, nothing red, each tab's empty state, the error state, the
@@ -48,6 +49,10 @@ const HOLD: SeriesFx = { id: "e2e-pg-hold", name: "E2E Pg Hold", total: 5, read:
 // 5 of 5 read, never followed: completed, finished in March.
 const DONE: SeriesFx = { id: "e2e-pg-done", name: "E2E Pg Done", total: 5, read: 5, on: "2026-03-10", follow: null };
 const SERIES = [PART, HOLD, DONE];
+// Task 5.43: followed reading at 1, 2, 2.1 and 3, the three main books read and the novella To read, Hardcover
+// giving 5 main books, not complete: caught up, so under *Waiting for the next one*, 3 / 5, the novella next.
+const WAIT = { id: "e2e-pg-wait", name: "E2E Pg Wait", positions: [1, 2, 2.1, 3], on: "2026-01-16" };
+const waitBook = (pos: number) => `${WAIT.id}-${String(pos).replace(".", "-")}`;
 const PART_SUB = "e2e-pg-part-sub";
 // A shelf of 3 books, 1 read, followed reading.
 const SHELF = { id: "e2e-pg-shelf", name: "E2E Pg Shelf", total: 3, read: 1 };
@@ -77,7 +82,7 @@ const clean = () => withSql(async (sql) => {
   // Follows go with their series, universe and shelf (ON DELETE CASCADE).
   await sql`DELETE FROM shelves WHERE id = ${SHELF.id}`;
   await sql`DELETE FROM book_subseries WHERE id = ${PART_SUB}`;
-  await sql`DELETE FROM book_series WHERE id = ANY(${SERIES.map((s) => s.id)}::text[])`;
+  await sql`DELETE FROM book_series WHERE id = ANY(${[...SERIES.map((s) => s.id), WAIT.id]}::text[])`;
   await sql`DELETE FROM book_universes WHERE id = ${UNI.id}`;
   await sql`DELETE FROM authors WHERE id = ${AUTHOR.id}`;
 });
@@ -107,6 +112,15 @@ test.beforeAll(async () => {
     // the longest kind text, which the floor's no-sideways-scroll then checks at every width (task 5.41).
     await sql`INSERT INTO book_subseries (id, name, series_id) VALUES (${PART_SUB}, 'E2E Pg Part Sub', ${PART.id})`;
     await sql`UPDATE books SET subseries_id = ${PART_SUB}, subseries_position = series_position WHERE series_id = ${PART.id}`;
+    await sql`INSERT INTO book_series (id, name, author_id, hardcover_main_books, hardcover_complete)
+              VALUES (${WAIT.id}, ${WAIT.name}, ${AUTHOR.id}, 5, false)`;
+    for (const pos of WAIT.positions) {
+      await sql`INSERT INTO books (id, title, author_id, series_id, series_position)
+                VALUES (${waitBook(pos)}, ${title("wait", pos)}, ${AUTHOR.id}, ${WAIT.id}, ${pos})`;
+      if (Number.isInteger(pos)) await read(sql, waitBook(pos), WAIT.on);
+      else await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${E2E_USER}, ${waitBook(pos)}, 'to_read')`;
+    }
+    await sql`INSERT INTO series_follows (user_id, series_id, state) VALUES (${E2E_USER}, ${WAIT.id}, 'reading')`;
     await sql`INSERT INTO shelves (id, name, user_id, kind) VALUES (${SHELF.id}, ${SHELF.name}, ${E2E_USER}, 'books')`;
     for (let n = 1; n <= SHELF.total; n++) {
       const id = `${SHELF.id}-${n}`;
@@ -273,6 +287,35 @@ test("On hold is a collapsed button with its count; it opens onto the series fol
   await expect(held.filter({ visible: true })).toHaveCount(0);
 });
 
+test("Waiting for the next one is a collapsed group below On hold; it opens by keyboard onto the caught-up series, 3 / 5, its novella next (TASK-252 AC-1, AC-4)", ONCE, async ({ page }) => {
+  await open(page);
+  // A real button, its count in its name, closed: the caught-up series is in no list drawn.
+  const wait = page.getByRole("button", { name: /^Waiting for the next one \d+$/ });
+  await expect(wait).toHaveAttribute("aria-expanded", "false");
+  await expect(wait).toHaveAttribute("aria-controls", "waiting-rows");
+  const [hold, below] = [(await page.getByRole("button", { name: /^On hold/ }).boundingBox())!, (await wait.boundingBox())!];
+  expect(below.y).toBeGreaterThan(hold.y);
+  await expect(item(page, WAIT.name).filter({ visible: true })).toHaveCount(0);
+  await expect(page.locator(".prog-rows[aria-label='In the middle of'] .prog-name", { hasText: WAIT.name })).toHaveCount(0);
+
+  await wait.focus();
+  await page.keyboard.press("Enter");
+  await expect(wait).toHaveAttribute("aria-expanded", "true");
+  const row = item(page, WAIT.name);
+  await expect(row).toBeVisible();
+  await expect(row.locator(".rm")).toHaveText("3 / 5");
+  // Its state in words, grey, and the unread novella still its next.
+  await expect(row.locator(".prog-state")).toHaveText("Waiting for the next one");
+  await expect(row.locator(".prog-state")).toHaveCSS("color", await tokenColour(page, "--muted"));
+  await expect(row.locator(".prog-next")).toHaveText(`Next: ${title("wait", 2.1)}`);
+  const shown = await page.locator("#waiting-rows .prog-item").count();
+  await expect(wait.locator(".n")).toHaveText(String(shown));
+
+  await page.keyboard.press("Space");
+  await expect(wait).toHaveAttribute("aria-expanded", "false");
+  await expect(row.filter({ visible: true })).toHaveCount(0);
+});
+
 test("Completed lists the 5-of-5 series and the 10-of-10 run with their finish's month; a row with a page is a link (AC-4)", ONCE, async ({ page }) => {
   await open(page, "?tab=completed");
   const done = item(page, DONE.name);
@@ -286,7 +329,7 @@ test("Completed lists the 5-of-5 series and the 10-of-10 run with their finish's
   // The meters are full, and the rows part-read are not here.
   const [bar, track] = [(await done.locator(".emeter i").boundingBox())!, (await done.locator(".emeter").boundingBox())!];
   expect(Math.abs(bar.width - track.width)).toBeLessThanOrEqual(1);
-  for (const name of [PART.name, HOLD.name, SHELF.name, RUN.name]) await expect(item(page, name)).toHaveCount(0);
+  for (const name of [PART.name, HOLD.name, SHELF.name, RUN.name, WAIT.name]) await expect(item(page, name)).toHaveCount(0);
   // Completed names no next thing.
   await expect(page.locator(".prog-next", { hasText: /^Next:/ })).toHaveCount(0);
 });
@@ -468,15 +511,16 @@ test("each tab's count is the rows it draws under the chip (AC-2)", ONCE, async 
   await expect(tablist(page).getByRole("tab", { name: /^Completed/ }).locator(".n")).toHaveText(String(completed));
 });
 
-test("the floor on In the middle of, On hold open: axe, contrast, 24px targets, nothing red, no sideways scroll; screenshots (AC-1, AC-6)", FLOOR, async ({ page }, info) => {
+test("the floor on In the middle of, On hold and Waiting open: axe, contrast, 24px targets, nothing red, no sideways scroll; screenshots (AC-1, AC-6; TASK-252 AC-1, AC-4)", FLOOR, async ({ page }, info) => {
   await open(page);
-  await floor(page);
-  await screenshot(page, info, "progress-middle");
+  // Both groups open first: one floor pass then covers everything the closed page draws, plus the open buttons and
+  // their rows (the waiting row's grey state line among them), without a second contrast pass (D-161's budget).
   await page.getByRole("button", { name: /^On hold/ }).click();
   await expect(item(page, HOLD.name)).toBeVisible();
-  // Open adds a button state and rows: axe and sideways scroll again, not a second contrast and screenshot pass.
-  await expectNoHorizontalScroll(page);
-  await expectNoAxeViolations(page, AXE);
+  await page.getByRole("button", { name: /^Waiting for the next one/ }).click();
+  await expect(item(page, WAIT.name)).toBeVisible();
+  await floor(page);
+  await screenshot(page, info, "progress-middle");
 });
 
 test("the floor on Completed; screenshots (AC-4, AC-6)", ONCE, async ({ page }, info) => {

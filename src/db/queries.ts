@@ -3364,14 +3364,17 @@ export type ProgressNext = { id: string; label: string; ordinal: number | null }
 
 /** One `/progress` row (task 5.12). `read` and `total` are its progress view's, never recounted: a series'
  * total is its stated `total_books` (as `follow_queue` reads it), every other books kind its live books, a run
- * or a track its distinct issues. */
+ * or a track its distinct issues. A series that is waiting or completed by its own follow counts its main books
+ * instead (task 5.43): read the main books read, total Hardcover's count of them, else the stated total, else the
+ * main books listed, never below what is read. */
 export type ProgressRow = {
   medium: "books" | "comics";
   kind: ProgressKind;
   id: string; name: string;
   read: number; total: number;
-  /** In the middle of only: `follow_next`'s book (null while a book in hand is next), or a run's resume
-   * pointer; a track names none. Null on *On hold* (D-118) and *Completed*. */
+  /** In the middle of and *Waiting* only: `follow_next`'s book (null while a book in hand is next), or a run's
+   * resume pointer; a track names none. Null on *On hold* (D-118) and *Completed*. A series in the middle passes
+   * over a novella it is past (below the last main book read) while a main book is open (task 5.43). */
   next: ProgressNext | null;
   /** The row it nests under (D-119, D-224): its nearest holder that is drawn, a series under the universe most
    * of its books in a universe are in, a subseries under its series (else that series' universe). Always in the
@@ -3383,9 +3386,14 @@ export type ProgressRow = {
   finishedMonth: string | null;
   /** A series' subseries that hold a live book (*Series · 6 subseries*, task 5.41); 0 for every other kind. */
   subseries: number;
+  /** A series waiting for the next one by its own follow (task 5.43), whichever list its tree is in, so the row
+   * can say so; false for every other row. */
+  waiting: boolean;
+  /** A waiting series Hardcover calls complete: its main books not in the Library (task 5.43); else 0. */
+  missing: number;
 };
 
-export type ProgressRows = { middle: ProgressRow[]; onHold: ProgressRow[]; completed: ProgressRow[] };
+export type ProgressRows = { middle: ProgressRow[]; onHold: ProgressRow[]; waiting: ProgressRow[]; completed: ProgressRow[] };
 
 /**
  * Everything you are in the middle of, on hold and have completed (task 5.12), in one statement: derived
@@ -3393,13 +3401,21 @@ export type ProgressRows = { middle: ProgressRow[]; onHold: ProgressRow[]; compl
  * - Books are *in the middle* only through a follow set to *Reading* (D-108, D-117): a series, subseries,
  *   universe, author or shelf followed `reading` with a live book neither read nor DNF. *On hold* is a
  *   `tracking` follow with a read book and one neither read nor DNF, the follow control's own rule (D-118).
- *   *Completed* needs no follow (D-109): two live books or more, every one read (a series also its stated
- *   total, so one still being written isn't done), and an author only when followed, with every book read.
+ *   *Completed* needs no follow (D-109): two live books or more, every one read, and an author only when
+ *   followed, with every book read.
+ * - A series reads its main books, those at a whole-number position or none (task 5.43, D-224): in the middle
+ *   or on hold only while a main book is neither read nor DNF, so an unread novella (#2.1) keeps it in neither.
+ *   It is done when Hardcover calls it complete and its main books read reach Hardcover's count, else, with no
+ *   Hardcover data (`hardcover_complete IS NULL`), when a stated total is reached; with neither it is not done.
+ *   *Completed* is two main books or more, every one read, and done. *Waiting for the next one* is a series
+ *   followed `reading` with a main book read, none unread, and not done (Hardcover complete with main books not
+ *   in the Library waits, `missing` saying how many).
  * - The row is the outermost holder of a *Reading* follow (task 5.41, D-224): a level in the middle draws what
  *   holds it (a series its universe, a subseries its series and that universe) whatever their own follow, `off`
  *   included. Each drawn level nests under its nearest drawn holder, whatever section its own follow would give
  *   it, and a whole tree takes the most active section of its members' own: In the middle of, then On hold,
- *   then Completed. Derived from the follows, never from reads (D-108), and never stored.
+ *   then Waiting, then Completed. Only a level in the middle pulls its holders in. Derived from the follows, never
+ *   from reads (D-108), and never stored.
  * - Comics need no follow: a run part-read (`run_progress`'s `reading`, 1.9's In flight) or a track with some
  *   of its issues read is in the middle; every issue read is completed. Placeholders are on no tab.
  * Each list is the latest read first (`book_reads.finished_on` over the thing's live books, as
@@ -3407,7 +3423,7 @@ export type ProgressRows = { middle: ProgressRow[]; onHold: ProgressRow[]; compl
  * then by name. TASK-105 draws it.
  */
 export async function progressRows(userId: string): Promise<ProgressRows> {
-  const rows = await sql<(ProgressRow & { section: "middle" | "on_hold" | "completed" })[]>`
+  const rows = await sql<(ProgressRow & { section: "middle" | "on_hold" | "waiting" | "completed" })[]>`
     WITH members AS (
       -- Each books grouping's live books.
       SELECT 'series'::text AS kind, b.series_id AS id, b.id AS book_id FROM books b
@@ -3450,6 +3466,46 @@ export async function progressRows(userId: string): Promise<ProgressRows> {
       FROM book_subseries bs
       WHERE EXISTS (SELECT 1 FROM books b WHERE b.subseries_id = bs.id AND b.deleted_at IS NULL)
       GROUP BY bs.series_id
+    ), series_books AS (
+      -- A series' live books (task 5.43): a main book is at a whole-number position, or at none; open is
+      -- follow_queue's list of the statuses that count.
+      SELECT b.series_id, b.id AS book_id, b.title, b.series_position AS pos,
+             (b.series_position IS NULL OR b.series_position = floor(b.series_position)) AS main,
+             st.status,
+             (st.status IS NULL OR st.status IN ('to_read', 'unlisted', 'reading', 'listening')) AS open
+      FROM books b
+      LEFT JOIN book_status st ON st.user_id = ${userId} AND st.book_id = b.id
+      WHERE b.deleted_at IS NULL AND b.series_id IS NOT NULL
+    ), series_main AS (
+      -- unread is the follow control's, as in tally: neither read nor DNF.
+      SELECT sb.series_id,
+             COUNT(*) FILTER (WHERE sb.main)::int AS main_listed,
+             COUNT(*) FILTER (WHERE sb.main AND sb.status = 'read')::int AS main_read,
+             COUNT(*) FILTER (WHERE sb.main AND (sb.status IS NULL OR sb.status NOT IN ('read', 'dnf')))::int AS main_unread,
+             COUNT(*) FILTER (WHERE sb.main AND sb.open)::int AS main_open,
+             MAX(sb.pos) FILTER (WHERE sb.main AND sb.status = 'read') AS read_to
+      FROM series_books sb
+      GROUP BY sb.series_id
+    ), series_facts AS (
+      -- Done: Hardcover calls it complete and its main books are read (NULL is no Hardcover data, not false),
+      -- else a stated total reached. The total a waiting or completed row draws, and what Hardcover counts
+      -- that isn't in the Library.
+      SELECT sm.*,
+             CASE WHEN bs.hardcover_complete IS NOT NULL
+                  THEN bs.hardcover_complete AND sm.main_read >= COALESCE(bs.hardcover_main_books, 0)
+                  ELSE bs.total_books IS NOT NULL AND sm.main_read >= bs.total_books END AS done,
+             GREATEST(sm.main_read, COALESCE(bs.hardcover_main_books, bs.total_books, sm.main_listed)) AS main_total,
+             CASE WHEN bs.hardcover_complete
+                  THEN GREATEST(COALESCE(bs.hardcover_main_books, 0) - sm.main_listed, 0) ELSE 0 END AS missing
+      FROM series_main sm JOIN book_series bs ON bs.id = sm.series_id
+    ), series_next AS (
+      -- A series' first open book in follow_queue's order, except that a novella you are past (below the last
+      -- main book read) goes behind the open main books. With no main book open (waiting) it is follow_queue's.
+      SELECT DISTINCT ON (sb.series_id) sb.series_id, sb.book_id, sb.title, sb.status
+      FROM series_books sb JOIN series_main sm ON sm.series_id = sb.series_id
+      WHERE sb.open
+      ORDER BY sb.series_id, COALESCE(NOT sb.main AND sm.main_open > 0 AND sb.pos < sm.read_to, false),
+               sb.pos NULLS LAST, sb.title, sb.book_id
     ), groupings AS (
       -- up_series and up_universe are what holds the level (task 5.41, D-224): a series its universe (the
       -- majority rule above), a subseries its series and that series' universe.
@@ -3478,9 +3534,15 @@ export async function progressRows(userId: string): Promise<ProgressRows> {
              p.follow_state, NULL, NULL, 0
       FROM shelf_progress p WHERE p.user_id = ${userId}
     ), book_rows AS (
-      -- Each level's own section, from its own follow (D-108, D-109, D-118).
-      SELECT g.*, t.last_on,
+      -- Each level's own section, from its own follow (D-108, D-109, D-118); a series by its main books (5.43).
+      SELECT g.*, t.last_on, sf.main_read, sf.main_total, sf.missing,
              CASE
+               WHEN g.kind = 'series' THEN CASE
+                 WHEN g.follow_state = 'reading' AND sf.main_unread > 0 THEN 'middle'
+                 WHEN g.follow_state = 'tracking' AND g.read > 0 AND sf.main_unread > 0 THEN 'on_hold'
+                 WHEN sf.main_read = sf.main_listed AND sf.main_listed >= 2 AND sf.done THEN 'completed'
+                 WHEN g.follow_state = 'reading' AND sf.main_read > 0 AND sf.main_unread = 0 AND NOT sf.done THEN 'waiting'
+               END
                WHEN g.follow_state = 'reading' AND t.unread > 0 THEN 'middle'
                WHEN g.follow_state = 'tracking' AND g.read > 0 AND t.unread > 0 THEN 'on_hold'
                WHEN g.read = g.listed AND g.read >= g.total
@@ -3489,6 +3551,7 @@ export async function progressRows(userId: string): Promise<ProgressRows> {
              END AS own_section
       FROM groupings g
       LEFT JOIN tally t ON t.kind = g.kind AND t.id = g.id
+      LEFT JOIN series_facts sf ON g.kind = 'series' AND sf.series_id = g.id
     ), pulled AS (
       -- What holds a level in the middle is drawn whatever its own follow, Not following included (task 5.41).
       SELECT 'series'::text AS kind, br.up_series AS id FROM book_rows br
@@ -3512,11 +3575,12 @@ export async function progressRows(userId: string): Promise<ProgressRows> {
       LEFT JOIN shown hs ON hs.kind = 'series' AND hs.id = s.up_series
       LEFT JOIN shown hu ON hu.kind = 'universe' AND hu.id = s.up_universe
     ), book_rows_placed AS (
-      -- The tree's section is the most active of what it holds: In the middle of, then On hold, then Completed.
+      -- The tree's section is the most active of what it holds: In the middle of, then On hold, then Waiting
+      -- (nothing to read until the next one), then Completed.
       SELECT pl.*,
-             CASE MIN(CASE pl.own_section WHEN 'middle' THEN 1 WHEN 'on_hold' THEN 2 WHEN 'completed' THEN 3 END)
+             CASE MIN(CASE pl.own_section WHEN 'middle' THEN 1 WHEN 'on_hold' THEN 2 WHEN 'waiting' THEN 3 WHEN 'completed' THEN 4 END)
                     OVER (PARTITION BY pl.root_kind, pl.root_id)
-               WHEN 1 THEN 'middle' WHEN 2 THEN 'on_hold' WHEN 3 THEN 'completed'
+               WHEN 1 THEN 'middle' WHEN 2 THEN 'on_hold' WHEN 3 THEN 'waiting' WHEN 4 THEN 'completed'
              END AS section
       FROM placed pl
     ), book_next AS (
@@ -3566,29 +3630,41 @@ export async function progressRows(userId: string): Promise<ProgressRows> {
       ) lr ON true
       WHERE tp.user_id = ${userId} AND tp.read_issues > 0
     ), listed AS (
-      -- A row's own follow decides only its next (follow_next has Reading follows alone), and only in the middle.
-      SELECT br.section, 'books'::text AS medium, br.kind, br.id, br.name, br.read, br.total,
-             CASE WHEN br.section = 'middle' AND nx.book_id IS NOT NULL THEN
-               json_build_object('id', nx.book_id, 'label', nx.title, 'ordinal', NULL) END AS next,
-             br.parent_kind, br.parent_id, br.last_on, br.subseries
+      -- A row's own follow decides only its next (follow_next has Reading follows alone), and only in the middle
+      -- and Waiting; a series' next is series_next's, listed by follow_next's rule (unread, not in hand).
+      SELECT br.section, 'books'::text AS medium, br.kind, br.id, br.name,
+             CASE WHEN br.own_section IN ('waiting', 'completed') AND br.kind = 'series' THEN br.main_read ELSE br.read END AS read,
+             CASE WHEN br.own_section IN ('waiting', 'completed') AND br.kind = 'series' THEN br.main_total ELSE br.total END AS total,
+             CASE WHEN br.section NOT IN ('middle', 'waiting') THEN NULL
+                  WHEN br.kind = 'series' THEN
+                    CASE WHEN br.follow_state = 'reading' AND sn.book_id IS NOT NULL
+                              AND (sn.status IS NULL OR sn.status IN ('to_read', 'unlisted')) THEN
+                      json_build_object('id', sn.book_id, 'label', sn.title, 'ordinal', NULL) END
+                  WHEN nx.book_id IS NOT NULL THEN
+                    json_build_object('id', nx.book_id, 'label', nx.title, 'ordinal', NULL)
+             END AS next,
+             br.parent_kind, br.parent_id, br.last_on, br.subseries,
+             br.own_section = 'waiting' AS waiting,
+             CASE WHEN br.own_section = 'waiting' THEN br.missing ELSE 0 END AS missing
       FROM book_rows_placed br
       LEFT JOIN book_next nx ON nx.kind = br.kind AND nx.entity_id = br.id
+      LEFT JOIN series_next sn ON br.kind = 'series' AND sn.series_id = br.id
       UNION ALL
-      SELECT rr.section, 'comics', 'run', rr.id, rr.name, rr.read, rr.total, rr.next, NULL, NULL, rr.last_on, 0
+      SELECT rr.section, 'comics', 'run', rr.id, rr.name, rr.read, rr.total, rr.next, NULL, NULL, rr.last_on, 0, false, 0
       FROM run_rows rr
       UNION ALL
-      SELECT tr.section, 'comics', 'track', tr.id, tr.name, tr.read, tr.total, NULL, NULL, NULL, tr.last_on, 0
+      SELECT tr.section, 'comics', 'track', tr.id, tr.name, tr.read, tr.total, NULL, NULL, NULL, tr.last_on, 0, false, 0
       FROM track_rows tr
     )
     SELECT l.section, l.medium, l.kind, l.id, l.name, l.read, l.total, l.next,
            l.parent_kind AS "parentKind", l.parent_id AS "parentId",
            l.last_on::text AS "lastOn",
            CASE WHEN l.section = 'completed' THEN to_char(l.last_on, 'YYYY-MM') END AS "finishedMonth",
-           l.subseries
+           l.subseries, COALESCE(l.waiting, false) AS waiting, l.missing::int AS missing
     FROM listed l
     ORDER BY l.last_on DESC NULLS LAST, l.name, l.kind, l.id
   `;
-  const out: ProgressRows = { middle: [], onHold: [], completed: [] };
+  const out: ProgressRows = { middle: [], onHold: [], waiting: [], completed: [] };
   for (const { section, ...row } of rows) out[section === "on_hold" ? "onHold" : section].push(row);
   return out;
 }
