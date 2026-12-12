@@ -1,7 +1,7 @@
 ---
 id: TASK-252
 title: 5.43 Caught up (2 of 2) — Waiting for the next one, on Progress
-status: Review
+status: Done
 depends_on: [TASK-251, TASK-249]
 size: M
 model: opus
