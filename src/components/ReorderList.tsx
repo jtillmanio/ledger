@@ -395,7 +395,8 @@ export default function ReorderList<R extends ReorderRow>({
    */
   function carry(id: string, y: number) {
     const p = press.current;
-    if (!p || p.id !== id) return;
+    // One carry a press: a second move before the lift is drawn mustn't start another.
+    if (!p || p.id !== id || drag.current) return;
     const d: Drag = { id, grab: p.grab, y, reduced: reducedNow() };
     const onScroll = () => pointer.current?.follow(id);
     const tick = () => {
@@ -407,6 +408,12 @@ export default function ReorderList<R extends ReorderRow>({
       const edges = box ? box.getBoundingClientRect() : { top: 0, bottom: window.innerHeight };
       const step = edgeStep(d.y, edges.top, edges.bottom);
       if (step === 0) return;
+      // Only while the list goes on past that edge: once its end is on screen the row is at its last
+      // place, and scrolling on would carry the page away from the row.
+      const ol = li.parentElement!;
+      const first = ol.firstElementChild as HTMLElement;
+      const last = ol.lastElementChild as HTMLElement;
+      if (step > 0 ? layoutTop(last) + last.offsetHeight <= edges.bottom : layoutTop(first) >= edges.top) return;
       const target = box ?? document.scrollingElement ?? document.documentElement;
       const was = target.scrollTop;
       target.scrollBy({ top: step, behavior: "instant" });
@@ -426,7 +433,7 @@ export default function ReorderList<R extends ReorderRow>({
     const p = press.current;
     if (!p || p.id !== id) return;
     p.last = e.clientY;
-    if (!lift) {
+    if (!lift && !drag.current) {
       // A mouse lifts once it has moved a little; touch waits for the long press.
       if (e.pointerType !== "mouse" || Math.hypot(e.clientX - p.x, e.clientY - p.y) < 4) return;
       carry(id, e.clientY);
@@ -460,6 +467,11 @@ export default function ReorderList<R extends ReorderRow>({
     if (p?.timer) clearTimeout(p.timer);
     press.current = null;
     if (lift?.id === id) drop();
+    else if (drag.current?.id === id) {
+      // Let go before the lift was drawn: nothing moved, so the carry just ends, with no write.
+      endDrag();
+      setLift(null);
+    }
   }
   useLayoutEffect(() => { pointer.current = { move: onPointerMove, up: onPointerUp, follow }; });
 

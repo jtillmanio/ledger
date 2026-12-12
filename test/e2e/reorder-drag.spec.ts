@@ -226,14 +226,45 @@ test("held at the screen's bottom edge, the lifted row scrolls the page and stay
   expect(py).toBeGreaterThanOrEqual(box.y);
   expect(py).toBeLessThanOrEqual(box.y + box.height);
 
+  // Held on, the scroll stops once the list's end is on screen, short of the page's end, with the row
+  // (now last) still under the pointer: it never leaves the pointer for the page below the list.
+  const settled = async () => {
+    const a = await page.evaluate(() => scrollY);
+    await page.waitForTimeout(250);
+    return a === (await page.evaluate(() => scrollY));
+  };
+  await expect.poll(settled, { timeout: 10_000 }).toBe(true);
+  expect(await page.evaluate(() => scrollY)).toBeLessThan(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight - 1));
+  const end = (await r1.boundingBox())!;
+  expect(py).toBeGreaterThanOrEqual(end.y);
+  expect(py).toBeLessThanOrEqual(end.y + end.height);
+
   await page.mouse.up();
   await expect(r1).not.toHaveAttribute("data-lifted");
   const shown = await list.locator(".qtitle").allTextContents();
-  expect(shown.indexOf(B1.title)).toBeGreaterThan(4);
+  expect(shown.indexOf(B1.title)).toBe(BOOKS.length - 1);
   const byTitle = new Map(BOOKS.map((b) => [b.title, b.id]));
   await expect.poll(() => stored(TALL.id)).toEqual(shown.map((t) => byTitle.get(t)));
   await expect(page.locator(".toast")).toContainText(`Moved ${B1.title}`);
   expect(sent.n).toBe(1);
+});
+
+test("a mouse let go before its lift reaches the screen leaves nothing lifted and scrolls nothing (PR #472 review)", MOUSE, async ({ page }) => {
+  await openShelf(page, TALL);
+  const list = page.locator(".shelf-books ol.queue");
+  const handle = rowOf(list, B1.title).locator(".drag");
+  await hydrated(handle);
+  const b = (await handle.boundingBox())!;
+  // Down, a move into the bottom edge band and up, in one task: React hasn't drawn the lift when the up comes.
+  await handle.evaluate((el, at) => {
+    const ev = (type: string, y: number) => new PointerEvent(type, { bubbles: true, pointerId: 11, pointerType: "mouse", isPrimary: true, button: 0, clientX: at.x, clientY: y });
+    el.dispatchEvent(ev("pointerdown", at.y));
+    window.dispatchEvent(ev("pointermove", innerHeight - 10));
+    window.dispatchEvent(ev("pointerup", innerHeight - 10));
+  }, { x: b.x + b.width / 2, y: b.y + b.height / 2 });
+  await page.waitForTimeout(600);
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+  await expect(list.locator("li[data-lifted]")).toHaveCount(0);
 });
 
 test("at 390px with touch, the long press lifts the row, it follows the finger, and held at the bottom edge it scrolls the page (Check, AC-1)", { tag: "@at-w390-touch" }, async ({ page }) => {

@@ -79,7 +79,7 @@
  "w1280-light|queue.spec.ts": 13200,
  "w1280-light|rebalance.spec.ts": 5500,
  "w1280-light|releases.spec.ts": 14300,
- "w1280-light|reorder-drag.spec.ts": 16000,
+ "w1280-light|reorder-drag.spec.ts": 20000,
  "w1280-light|routes.spec.ts": 1600,
  "w1280-light|series.spec.ts": 12800,
  "w1280-light|settings.spec.ts": 13000,

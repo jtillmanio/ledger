@@ -104,6 +104,9 @@ Approved 2026-12-12 (owner, attended; implemented in the Opus session at the own
 
 - R1 (Phase 2): `layoutTop` measures against the list's own `offsetTop` when the list isn't the row's offset parent, so `.queue{position:relative}` isn't needed and `globals.css` changes only the transition (nothing positioned inside a row, like the `⋯` menu, changes its anchor).
 - R2 (Phase 3): `test/e2e/shard-times.json` gets the new spec's estimated time in each project it runs in (w1280-light, w390-light, w390-touch), as #463 and #465 did for theirs; without it `test/e2e-shards.test.ts`'s 8-shard balance check read 1.0303 against its 1.03.
+- R3 (Phase 5, review round 1): two fixes in `ReorderList.tsx`, each with a test in `reorder-drag.spec.ts`.
+  - **Release before the lift renders.** Claude's PR review on #472 found that a pointer let go before the lift rendered left the carry running, and its edge scroll could scroll the page with nothing pressed. Now `carry` starts once per press, and `onPointerUp` ends a carry whose lift hasn't rendered yet. Test: *a mouse let go before its lift reaches the screen…*.
+  - **Scrolling past the list's end.** The ui-verifier found the edge scroll kept going to the page's end after the row stopped at the list's end, leaving the row off-screen. It now stops once the list's end in that direction is on screen. The edge-scroll test holds until the scroll stops, then asserts the page stopped short of its end, the row is still under the pointer, and the drop lands it last.
 
 ## Review log
 
