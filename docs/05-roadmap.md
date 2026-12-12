@@ -6777,6 +6777,213 @@ it is converted.
     finish follows W and puts book 2 On deck, as before; with W `off` and book
     2 read, finishing book 1 follows D and puts book 3 On deck.
 
+- ☐ 5.47 **A holder you don't follow isn't a row, and the group lists sort**
+  · M. Owner intake, 2026-12-12 (D-227, **amends D-224 (1)** as TASK-249's
+  plan gate settled it). The owner set a universe to *Not following* and
+  still saw it on `/progress`, holding a series they follow *Reading*: since
+  5.41, `progressRows` (`src/db/queries.ts`, its `pulled` step) draws what
+  holds a level in the middle whatever its own follow, `off` included. And
+  only the Library sorts (2.2e): Progress lists the latest read first, the
+  Series and Universes lists in progress first, the Shelves list by name,
+  with no way to change any of them. Not a cutover gate. Depends on 5.41,
+  5.43, 2.2e.
+  - **A holder set *Not following* isn't drawn.** A universe or series whose
+    follow is stored `off` is not pulled in as a holder: what it held is a
+    root, or nests under the next holder out that is drawn (a subseries under
+    its series' universe). A holder with no follow row, or `tracking`, still
+    rolls up as 5.41 built. The progress views read `off` as `follow_state`
+    NULL, as they read no follow, so the rule reads the follow tables
+    themselves. An `off` level is still listed by its own section
+    (*Completed* needs no follow, D-109).
+  - **Sort the group lists.** `/progress`, `/books/series`,
+    `/books/universes` and `/books/shelves` each get a *Sort* dropdown in
+    the Library's pattern (`BookSort`, `src/lib/library-sort.ts`). The
+    list's order today comes first, by name, as its default (*Recently read*
+    on Progress, *In progress first* on Series and Universes, *Name* on
+    Shelves), then *Recently read*, *Name* (A–Z), *Most read* (read ÷ total,
+    highest first) and *Fewest left* (total less read, fewest first), each
+    reversible as the Library's are. Progress sorts each section's rows, and
+    a parent's nested rows among themselves. The choice lives in the URL
+    (`?sort=`, `?dir=`) beside the list's own parameters (`?medium=`,
+    `?show=`); nothing is stored, and each order is worked out in its list's
+    query (hard rule 2).
+  - The mockup draws the dropdown on the four lists at 390 and 1280px before
+    it is built.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: with universe U set *Not following* (`off`) holding series S
+    followed `reading` (book 1 read, book 2 To read), `progressRows` lists S
+    under *In the middle of* as a root and lists no U row; with U `tracking`
+    instead, U holds S as 5.41 built; with series D `off` in universe C
+    `tracking`, D's subseries W followed `reading` nests under C and no D row
+    is listed. `progressRows`, `seriesList`, `universesList` and `shelfList`
+    sorted by *Name* list their rows A–Z, by *Fewest left* by total less
+    read, ascending, by *Most read* by read ÷ total, descending, and with no
+    sort named in today's order. In the browser (0.11) at 390 and 1280px: on
+    `/progress`, `/books/series`, `/books/universes` and `/books/shelves`
+    the *Sort* dropdown names the list's default first; choosing *Name*
+    reorders the rows and puts `sort=name` in the URL; choosing the default
+    puts back today's order; axe passes.
+
+- ☐ 5.48 **The book lists sort, as the Library does** · M. Owner intake,
+  2026-12-12 (D-227). Status' *In flight* (Reading before Listening, then by
+  title) and *Done* (Read before DNF, the latest finish first), an author's
+  page (by year) and *Coming out* (*Out now*, a group per month, *No date
+  yet*; `wantedReleases`) each have one order. Not a cutover gate. Depends on
+  2.2e, 5.47 (the shared dropdown).
+  - Each list takes the Library's *Sort* dropdown (`BookSort`) with the
+    Library's sorts that apply to it (`SORTS`: series, title, author,
+    length, published, finished), less one every row shares (*Author* on an
+    author's page). The list's order today comes first, by name, as its
+    default: *Reading first*, *Latest finish*, *By year*, *Release date*. Any
+    other sort lists the rows as one list, each keeping its date; the default
+    puts *Coming out*'s month groups and an author's year groups back. The
+    choice lives in the URL beside the tab (`?tab=`); nothing is stored.
+  - Not sorted (D-227): *Up next* and *Listen next* (your order), a series
+    page (reading order), Top books (your ranks), a shelf's books (your
+    order).
+  - The mockup draws the dropdown on the four lists at 390 and 1280px before
+    it is built.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: `booksInFlight`, `booksDone`, `authorPage` and
+    `wantedReleases` sorted by *Title* list A–Z and by *Length* longest
+    first, as `libraryOrder` orders them; an author's page offers no
+    *Author* sort; with no sort named each returns today's order. In the
+    browser (0.11) at 390 and 1280px: on Status' *In flight* and *Done*, an
+    author's page and `/books/releases` the *Sort* dropdown names the list's
+    default first; choosing *Title* lists the rows A–Z and puts `sort=title`
+    in the URL, and *Coming out* then has no month headings; choosing the
+    default puts back today's order and its groups; *Up next* has no *Sort*;
+    axe passes.
+
+- ☐ 5.49 **Rename a shelf, and delete one** · M. Owner intake, 2026-12-12
+  (D-227; **schema approved**: `shelves.deleted_at`). A shelf's name is set
+  once, by *+ New shelf* (5.1), and the only delete is that button's own
+  undo, refused once the shelf has a book, a description or a follow
+  (`dropBareShelf`). Not a cutover gate. Depends on 5.1, 5.1b, 5.25.
+  - **Rename.** The shelf page's heading edits in place, as its description
+    does (`InlineText`), saving on Enter with an Undo toast. The name is
+    stored as `shelfName` writes it, and a name another live shelf of yours
+    has, case and spacing aside, is refused with that name (409), changing
+    nothing (5.1's rule, in the write). The id stays: it is the slug made at
+    creation, never regenerated. Its undo puts the old name back, refused
+    (409) when another shelf has taken it since.
+  - **Delete.** *Delete shelf*, in the shelf page's own menu, sets
+    `shelves.deleted_at` and opens `/books/shelves` with an Undo toast. Its
+    `shelf_books` rows (order and notes) and its follow stay, so Undo
+    (clearing `deleted_at`) brings the shelf back as it was. Every read of a
+    shelf filters `deleted_at IS NULL` (hard rule 4): the Shelves list, the
+    shelf page (a 404), Add books' *Shelf…*, a book's shelves,
+    `shelf_progress`, `follow_queue` and `progressRows`. A deleted shelf's
+    name is free: a new shelf may take it, and the delete's Undo is then
+    refused (409) with nothing changed. A new shelf's id never reuses a
+    deleted shelf's (the slug check already sees every row).
+  - Migration: `shelves.deleted_at timestamptz`, NULL for every shelf there
+    is. An added column, so no down file. The export already has `shelves`.
+  - The mockup's `shelves` frames (a shelf's page) draw *Rename* and *Delete
+    shelf* at 390 and 1280px before it is built.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test` on the test database: renaming shelf *Comfort reads* to
+    *Cozy* keeps its id, books, notes and follow, and its Undo puts *Comfort
+    reads* back; renaming it to another live shelf's name, case aside, is
+    refused with that name and changes nothing; deleting it sets
+    `shelves.deleted_at` and keeps its `shelf_books` and `shelf_follows`
+    rows, and then `shelfList`, the shelf page's query, the Add books shelf
+    list, a book's shelves, `shelf_progress` and `progressRows` leave it out;
+    Undo clears `deleted_at` and each lists it again; a new shelf may take a
+    deleted shelf's name, and that delete's Undo is then refused (409) with
+    nothing changed. In the browser (0.11) at 390 and 1280px: on a shelf's
+    page the name edits in place and saves on Enter; *Delete shelf* opens
+    `/books/shelves` without it, with an Undo toast; Undo brings it back
+    with its books in order; axe passes.
+
+- ☐ 5.50 **Reread a series, a subseries or a universe** · M. Owner intake,
+  2026-12-12 (D-227; **schema approved**: the pass's day on
+  `series_follows`, `subseries_follows` and `universe_follows`). To reread
+  *Harry Potter* or *A Song of Ice and Fire*, the follow has nothing to
+  offer: every book is read, so the series is *Completed* (or, still being
+  written, *Waiting*, 5.43) with nothing next, and a reread is tracked only
+  per book (5.26, 5.39). Not a cutover gate. Depends on 2.2c, 2.2h, 5.43,
+  5.47.
+  - **Start a pass.** A series, subseries or universe with a live book Read
+    offers *Reread* in its follow control (2.2c, wherever that control is).
+    Choosing it follows the level *Reading* and stores the Eastern day the
+    pass began (D-67) on its follow row. A pass covers every live book in
+    the level, an unread one included.
+  - **Count the pass.** While a pass is on, a book counts as reread when it
+    has a read finished on or after the pass's day (`book_reads`; a listen
+    counts, an undated read doesn't). The level's progress view adds the
+    pass's count beside `books_read`, NULL with no pass, so a series page's
+    own count is unchanged. Progress lists the level under *In the middle
+    of*, named *Rereading* in text with the pass's `read / total`, and its
+    next book is the first in the level's order not reread in the pass and
+    not DNF. Derived, never stored (hard rule 2).
+  - **End it.** A pass is over once every live book not DNF has such a
+    read, which is derived: the row is then where it would be without the
+    pass (*Completed*, or *Waiting*), and the control offers *Reread* again,
+    which stores a new day. *Not following* clears the day. **Stop and ask
+    at plan time:** the column's name (proposed `reread_from date`, NULL
+    with no pass) and whether *On hold* during a pass keeps its day
+    (proposed yes: a paused pass).
+  - What the pass offers next in *Or keep going* and the plan sheet is
+    5.51.
+  - The mockup draws *Reread* in the follow control and a *Rereading* row
+    on `/progress` at 390 and 1280px before it is built.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: with series S of books 1 to 3, each Read with a finish in
+    2024, and S followed `tracking`, *Reread* sets S's follow `reading` with
+    the pass's day today (Eastern); `series_progress` then gives S's pass 0
+    of 3 and `books_read` 3, and `progressRows` lists S under *In the middle
+    of* as *Rereading* with book 1 next; book 1 read again today makes the
+    pass 1 of 3 with book 2 next; a read of book 2 dated before the pass's
+    day, or undated, doesn't count; once all three have a read on or after
+    the day, S is *Completed* and not *Rereading*; *Not following* clears
+    the day; the same holds for a subseries and a universe. In the browser
+    (0.11) at 390 and 1280px: a finished series' page offers *Reread* in its
+    follow control, after which `/progress` shows the series as *Rereading ·
+    0 of 3* with book 1 next; axe passes.
+
+- ☐ 5.51 **Planning keeps offering what's next in a follow** · M. Owner
+  intake, 2026-12-12 (D-227): *while planning, suggest next books in
+  follows, and if I pick one, continue suggesting the next book*. The plan
+  sheet's *Next in series* (2.10b) takes `follow_next`, the follow's first
+  open book, and 2.10c's series order holds back any book with an earlier
+  book of its series or subseries still To read. So once book 1 is planned,
+  it stays the follow's next, book 2 is held behind it, and the sheet offers
+  nothing more from that follow. The sheet fetches its suggestions once,
+  when it opens. Not a cutover gate. Depends on 2.10b, 2.10c, 5.38c, 5.50.
+  - **A planned book is placed.** For the series order, an earlier book
+    planned in the target, in an earlier quarter or year, or On deck no
+    longer holds a later one. A bare year counts as after its own quarters
+    (the order `/books/status` draws it in), so a book planned in bare 2027
+    holds its next book back from 2027-Q2 but not from 2028-Q1. *Next in
+    series* then names each follow's first open book not already placed for
+    the target. `follow_next` itself, which *Or keep going* reads, is
+    unchanged: a planned book you haven't started is still what you would
+    start next.
+  - **The next one follows the pick.** Placing a *Next in series* or *Next
+    on shelf* book in the sheet asks for that follow's next book and lists
+    it beneath the placed row, with its own reason, so a series can be
+    planned book by book; its Undo takes the later suggestion away again
+    while that one isn't placed.
+  - **In a reread pass** (5.50), the follow's next book is the pass's: *Or
+    keep going* offers it, and its *Start* begins the reread (1.5's *Read
+    again*); the plan sheet offers it as a reread, and placing it writes
+    5.26's reread row.
+  - The mockup draws the plan sheet's next suggestion beneath a placed row
+    at 390 and 1280px before it is built.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: with series S followed `reading`, books 1 to 3 To read and
+    none planned, `plan_suggestions` for 2027-Q1 lists book 1 under *Next in
+    series* and not book 2; with book 1 planned in 2027-Q1 it lists book 2;
+    with book 1 planned in 2027-Q2 it doesn't list book 2; with book 1 On
+    deck it lists book 2; with book 1 planned in bare 2027 it lists book 2
+    for 2028-Q1 but not for 2027-Q2; `follow_next` still names book 1 in
+    every case. With S in a reread pass (5.50), all three Read and none
+    reread, `plan_suggestions` lists book 1 as a reread and `follow_next`
+    names book 1. In the browser (0.11) at 390 and 1280px: in the plan
+    sheet, placing a *Next in series* book lists that series' next book
+    beneath it, and placing that one lists the one after; axe passes.
+
 ---
 
 ## Phase 6 — Polish, in any order
@@ -7458,7 +7665,7 @@ it is converted.
 
 - ☐ 6.42 **A lifted row travels with the pointer** · S. Owner intake,
   2026-12-10 (D-224): *the row should travel with the mouse, like reordering
-  a playlist*. `ReorderList` (1.10), behind On deck, the book quarters, a
+  a playlist*; widened 2026-12-12 (D-227) to scroll the page. `ReorderList` (1.10), behind On deck, the book quarters, a
   shelf, Top books and the comics queue, moves a lifted row only in whole
   steps, as the pointer passes another row's middle; nothing follows the
   pointer between steps.
@@ -7468,14 +7675,24 @@ it is converted.
     press, does the same.
   - With `prefers-reduced-motion`, rows swap in whole steps with no slide,
     as today. Keyboard lifting and the `⋯` moves are unchanged.
+  - **The page scrolls under a lifted row** (owner intake, 2026-12-12,
+    D-227: *if moving a row, scroll the page*). Carried near the screen's
+    top or bottom edge, a lifted row scrolls the page that way (or the
+    scrolling list it is in), faster the nearer the edge, and stays under
+    the pointer while the page moves, so a row can be carried past the end
+    of the screen. Reduced motion still scrolls: the scroll is the move, not
+    decoration.
   - **Check:** (proposed; the owner agrees it by merging or edits it first)
     in the browser (0.11) at 1280px with a mouse: lifting the first of a
     shelf's three rows and moving the pointer 30px down moves that row's box
     30px (±2) while the others stay put, and moving on past the second row's
     middle slides the second row up into the first place; dropping writes
     one move and Undo puts it back; with reduced motion the row moves only
-    in whole steps; at 390px with touch, the long press lifts the row and it
-    follows the finger; axe passes.
+    in whole steps; with a list taller than the screen, holding the lifted
+    row at the screen's bottom edge scrolls the page down with the row still
+    under the pointer, and dropping it there writes one move to that place;
+    at 390px with touch, the long press lifts the row and it follows the
+    finger, and holding it at the bottom edge scrolls the page; axe passes.
 
 - ☐ 6.9 **Revisit the theme** — do this near the end, once every screen exists
   and you have lived with it on a phone for a few weeks · M
