@@ -1,7 +1,7 @@
 ---
 id: TASK-255
 title: 4.4d The Calibre sync runs nightly
-status: Review
+status: Done
 depends_on: []
 size: S
 model: sonnet
