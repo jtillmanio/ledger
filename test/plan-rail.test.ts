@@ -16,7 +16,7 @@ import { acceptedDay } from "../src/lib/format";
 vi.mock("@/lib/finish-date", async (orig) => ({ ...(await orig<typeof import("../src/lib/finish-date")>()), today: () => "2026-06-15" }));
 import {
   decisionState, dropReadout, evenQuarters, genreHue, HIT_SLACK, hitLift, kWords, labelFit, layoutColumn, layoutLane, periodName, planYear, quarterGroups, railName, roomAhead, stackLabel,
-  stackName, type RailBook,
+  stackName, stripFrame, type RailBook,
 } from "../src/lib/plan-rail";
 import { testSql, truncateAll } from "./db";
 
@@ -698,6 +698,32 @@ describe("the strip's stacks", () => {
     // Five 40k books at 760k scale are 15.6px each: one 78px stack, wide enough for '+5 · 200k'.
     const doc = await strip([book("a", 100_000), ...["s1", "s2", "s3", "s4", "s5"].map((id) => book(id, 40_000)), book("z", 120_000)]);
     expect(doc.querySelector("button.stack .ql")?.textContent).toBe("+5 · 200k");
+  });
+});
+
+describe("the strip runs after a book in hand you didn't plan (task 5.45, D-224)", () => {
+  it("with nothing unplanned in hand, the plan or capacity, the rule at capacity, as before", () => {
+    expect(stripFrame({ plannedWords: 222_000, capacity: 300_000 }, 222_000)).toEqual({ capacity: 300_000, scale: 300_000, rule: 1 });
+    expect(stripFrame({ plannedWords: 400_000, capacity: 300_000 }, 400_000)).toEqual({ capacity: 300_000, scale: 400_000, rule: 0.75 });
+  });
+
+  it("the hero's 146k counted in the figure but drawn by no block takes room first: the blocks keep their size", () => {
+    // The dashboard's "reading" fixture: One, Two and Three draw 222k; the figure is 368k with the hero in hand.
+    const frame = stripFrame({ plannedWords: 368_000, capacity: 300_000 }, 222_000);
+    expect(frame).toEqual({ capacity: 154_000, scale: 222_000, rule: 154_000 / 222_000 });
+    // Two's 30k at the strip's 296px is the size it was with no hero (scale 300k), not smaller (scale 368k, under 24px).
+    const two = layoutColumn([book("one", 92_000), book("two", 30_000)], { length: 296, scale: frame.scale, capacity: frame.capacity });
+    expect(two[1].size).toBeGreaterThanOrEqual(24);
+    // The block whose running end, after the hero's words, passes capacity is the one over: plan_overage_on's rule.
+    expect(two.map((i) => i.over)).toEqual([false, false]);
+    const three = layoutColumn([book("one", 92_000), book("two", 30_000), book("three", 100_000)],
+      { length: 296, scale: frame.scale, capacity: frame.capacity });
+    expect(three.map((i) => i.over)).toEqual([false, false, true]);
+  });
+
+  it("a book in hand past the whole room puts every block past the rule, the rule at the strip's start", () => {
+    expect(stripFrame({ plannedWords: 500_000, capacity: 100_000 }, 100_000)).toEqual({ capacity: -300_000, scale: 100_000, rule: 0 });
+    expect(stripFrame({ plannedWords: 0, capacity: 0 }, 0)).toEqual({ capacity: 0, scale: 1, rule: 0 });
   });
 });
 

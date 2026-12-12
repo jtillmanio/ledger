@@ -6726,7 +6726,7 @@ it is converted.
     text before Inbox and Progress, and the sidebar keeps its heading; the
     page's heading names the chosen medium; axe passes.
 
-- ☐ 5.45 **A book in hand you didn't plan takes room in the quarter you're
+- ☑ 5.45 **A book in hand you didn't plan takes room in the quarter you're
   in** · S. Owner intake, 2026-12-10 (D-224). *Or keep going*'s **Start**
   (2.2d) and every other start write no plan row, and `plan_book_words`
   (`etl/views.sql`) counts only books with one, so a book you're reading
@@ -6758,6 +6758,31 @@ it is converted.
     instead, 100,000; with U planned in 2027-Q1, 2026-Q4 is 100,000 and
     2027-Q1 counts U as now; `plan_overage_on` puts U's words ahead of the
     planned book's in the running total; no `reading_plan` row is written.
+- ☐ 5.45b **The book in hand you didn't plan is drawn where it takes room**
+  · M. From TASK-254 (5.45, PR #470), the plan gate's answer to *whether the
+  rail draws the unplanned book* (D-224). 5.45 counts it in the quarter
+  you're in (`plan_hand_on`, `etl/views.sql`), so every figure that reads
+  `plan_capacity` has its words and its book: the dashboard strip's *1 of 4
+  read* and words planned, the planning page's quarter *4 books*, the plan
+  rail's footer. No row draws it: `quarterBlocks`, `planRail` and the
+  planning page's quarter list read `plan_book_words`, and *Even out*'s
+  `even` (the rebalance route) is the rail's books, so its delta line is off
+  by that book in the quarter you're in. Not a cutover gate. Depends on 5.45.
+  - A grey row at the top of the quarter you're in, on the strip, the rail
+    and the quarter list: its words left, first in the running total as
+    `plan_overage_on` already counts it, never draggable, never offered to
+    move, never ranked; tapping it opens the book. *Even out* counts it in
+    the quarter you're in. **Stop and ask at plan time:** whether a book
+    finished unplanned in the quarter joins that quarter's *read* count
+    (today it leaves the count when it is finished, as it was never planned).
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm run test:e2e`: with this quarter holding One (92k), Two (read, 30k)
+    and Three (100k), and the hero Reading with no plan row (146k), the
+    dashboard strip draws four blocks, the hero's first, grey and not a
+    button, and *1 of 4 read*; the plan rail's column for the quarter lists
+    the hero first and it can't be dragged; the planning page's quarter
+    lists four rows; *Even out*'s delta line counts the hero's 146k in the
+    quarter; nothing writes a `reading_plan` row.
 - ☐ 5.46 **A finish puts nothing On deck past a subseries you aren't
   following** · S. From TASK-248 (5.41, PR #458; owner, 2026-12-11, D-226).
   Since 5.41 a finish follows only the narrowest level with a book left, and
