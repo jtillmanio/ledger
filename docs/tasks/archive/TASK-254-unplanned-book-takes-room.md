@@ -1,7 +1,7 @@
 ---
 id: TASK-254
 title: 5.45 A book in hand you didn't plan takes room in the quarter you're in
-status: Review
+status: Done
 depends_on: []
 size: S
 model: opus
