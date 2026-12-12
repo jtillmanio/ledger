@@ -389,12 +389,14 @@ describe("a book in hand you didn't plan takes room in the quarter you're in (ta
     expect(rest.map((r) => [r.book_id, Number(r.end_words)])).toEqual([["p", 220_000]]);
   });
 
-  it("a removed book and a finished one take no room", async () => {
+  it("a removed book and a finished one take no room: each change takes its 120k back out", async () => {
     await plannedP();
     await inHand();
+    expect(await words("2026-Q4")).toEqual([220_000]);
     await sql`UPDATE books SET deleted_at = now() WHERE id = 'u'`;
     expect(await words("2026-Q4")).toEqual([100_000]);
     await sql`UPDATE books SET deleted_at = NULL WHERE id = 'u'`;
+    expect(await words("2026-Q4")).toEqual([220_000]);
     await sql`UPDATE book_status SET status = 'read', finished_on = ${DAY}, finished_on_precision = 'exact', position_percent = NULL WHERE book_id = 'u'`;
     expect(await words("2026-Q4")).toEqual([100_000]);
   });
