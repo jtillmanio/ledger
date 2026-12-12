@@ -1,14 +1,14 @@
 ---
 id: TASK-255
 title: 4.4d The Calibre sync runs nightly
-status: Ready
+status: In progress
 depends_on: []
 size: S
 model: sonnet
 autonomy: unattended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 7a11472a
 ---
 
 # TASK-255 — 4.4d The Calibre sync runs nightly
@@ -58,9 +58,26 @@ touched by the test.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- `docs/01-product.md` says the sync runs "by hand or weekly" (the brief's Calibre line and B42's row), wrong since D-224 (5): say nightly (approved at plan)
+- The dashboard's stale-sync threshold (`STALE_DAYS = 7`, `src/lib/calibre-log.ts`) stays at 7 days with a nightly run: owner, at the plan gate (2026-12-12), so a weekend with the PC off isn't flagged
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved 2026-12-12 (owner: "approve"; keep 7 days; battery settings left at the defaults, the PC is a desktop).
+
+**Approach:** `schtasks /Create /XML`, not `Register-ScheduledTask`: CI runs the test under pwsh on Linux, which has no ScheduledTasks module, and the XML keeps the `-Schtasks` fake, so the real scheduler is never touched by a test.
+
+1. `test/fixtures/fake-schtasks.ps1`: answer `/Create /TN <n> /XML <file> /F` (refuse `/XML` with `/SC`, as schtasks does); read the XML and record `schedule` (`DAILY` from a `ScheduleByDay` with `DaysInterval` 1), `time` (`StartBoundary`'s HH:mm), `startWhenAvailable`, `run` (`Command` + `Arguments`). A name already there without `/F` is still refused.
+2. Tests first, `test/calibre-sync-schedule.test.ts`, each seen failing for the expected reason:
+   - AC-1: the default registration asks for DAILY 03:00 with start-when-available; `-Time 21:30` asks for 21:30; registering twice leaves one task running `…calibre-sync-schedule.ps1 -Run`; `-WhatIf registers nothing` kept.
+   - AC-2: `-Day WED` fails with PowerShell's unknown-parameter error ("parameter name 'Day'") and registers nothing; `Get-Help` on the script says *nightly*, never *weekly*.
+   - AC-3: the existing `-Run -WhatIf` case kept; a new Windows-only case puts a fake `npm.cmd` (exit 7) first on PATH and `LOCALAPPDATA` in a temp folder: `-Run` appends `=== <time> npm run calibre:sync` to the log and exits 7 (a regression guard; it passes before the change too).
+3. `scripts/calibre-sync-schedule.ps1`: drop `-Day`, `-Time` defaults to `03:00`; build the task XML (a daily `CalendarTrigger` whose `StartBoundary` is the next occurrence of `-Time`, so registering in the evening doesn't start a catch-up run; `StartWhenAvailable`; an interactive, least-privilege principal as schtasks makes now; the same `-Run` action); write it as a UTF-16 temp file, `schtasks /Create /TN … /XML … /F`, delete the file; help and messages say nightly.
+4. AC-4: `docs/COMMANDS.md`, START-HERE (the two weekly-task mentions in the Calibre lines) say nightly; `docs/OWNER-CHECKLIST.md` § Actions from follow-ups gets an unticked item to re-run the script once, with the `schtasks /Query` check. The ticked items that say weekly stay (they record what was done).
+
+**Files:** `scripts/calibre-sync-schedule.ps1`, `test/calibre-sync-schedule.test.ts`, `test/fixtures/fake-schtasks.ps1` (not in *Files likely touched*: the XML route needs it), `docs/COMMANDS.md`, `docs/START-HERE.md`, `docs/OWNER-CHECKLIST.md`; at close-out `docs/01-product.md` (approved follow-up). No schema, no UI.
+
+**Risks:** schtasks' XML encoding (UTF-16 file and declaration); a real `/XML` registration can't be tested here, so the owner's manual `schtasks /Query` check is the proof.
 
 ## Review log
 
