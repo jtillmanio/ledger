@@ -631,7 +631,8 @@ WHERE pp.level <> 'on_deck'
 -- plan_book_words', at its planned words. Its words are plan_book_words' rule
 -- (stated, a stored estimate, else pages x your words per page from 50 pages,
 -- else NULL, unknown), with a stored position the share still to read, rounded:
--- for a stated count exactly book_position's words_left (1.9b). Derived, never
+-- for a stated count exactly book_position's words_left (1.9b); with no
+-- position, the whole book (book_position has NULL there). Derived, never
 -- stored (hard rule 2): nothing is planned for you. reread is false; the period
 -- is never a reading_plan row's, so the overage below takes these words as room
 -- already spent, never as a book it could move.
@@ -763,12 +764,14 @@ FROM (
   SELECT w.user_id, w.book_id, w.period, w.year, w.quarter, p.ordinal, w.status, w.words,
          (SUM(COALESCE(w.words, 0)) OVER (PARTITION BY w.user_id, w.year, w.quarter
                                           ORDER BY p.ordinal, w.book_id)
-          + COALESCE((SELECT SUM(COALESCE(h.words, 0)) FROM plan_hand_on(p_today) h
-                      WHERE h.user_id = w.user_id AND h.year = w.year AND h.quarter = w.quarter), 0))::bigint AS end_words,
+          + COALESCE(h.words, 0))::bigint                                   AS end_words,
          c.capacity
   FROM plan_book_words w
   JOIN reading_plan p ON p.user_id = w.user_id AND p.book_id = w.book_id AND p.period = w.period
   JOIN plan_capacity_on(p_today) c ON c.user_id = w.user_id AND c.year = w.year AND c.quarter = w.quarter
+  LEFT JOIN (SELECT hh.user_id, hh.period, SUM(COALESCE(hh.words, 0)) AS words
+             FROM plan_hand_on(p_today) hh GROUP BY hh.user_id, hh.period) h
+    ON h.user_id = w.user_id AND h.period = w.period
   WHERE w.quarter IS NOT NULL
 ) o
 $$;
@@ -820,11 +823,12 @@ SELECT r.user_id, r.book_id, r.period, r.ordinal, r.status, r.words, r.end_words
 FROM (
   SELECT w.user_id, w.book_id, w.period, p.ordinal, w.status, w.words, q.fits_words AS fits,
          (SUM(COALESCE(w.words, 0)) OVER (PARTITION BY w.user_id ORDER BY p.ordinal, w.book_id)
-          + COALESCE((SELECT SUM(COALESCE(h.words, 0)) FROM plan_hand_on(p_today) h
-                      WHERE h.user_id = w.user_id AND h.period = w.period), 0))::bigint AS end_words
+          + COALESCE(h.words, 0))::bigint                                   AS end_words
   FROM quarter_pace_on(p_today) q
   JOIN plan_book_words w ON w.user_id = q.user_id AND w.period = q.period AND w.status <> 'read'
   JOIN reading_plan p ON p.user_id = w.user_id AND p.book_id = w.book_id AND p.period = w.period
+  LEFT JOIN (SELECT hh.user_id, SUM(COALESCE(hh.words, 0)) AS words
+             FROM plan_hand_on(p_today) hh GROUP BY hh.user_id) h ON h.user_id = w.user_id
 ) r
 $$;
 

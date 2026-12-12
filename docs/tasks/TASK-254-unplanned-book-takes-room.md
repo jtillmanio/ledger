@@ -6,7 +6,7 @@ depends_on: []
 size: S
 model: opus
 autonomy: attended
-ui: false
+ui: true
 plan_status: approved
 planned_at_commit: bb88131a
 ---
@@ -63,8 +63,8 @@ planned book's in the running total; no `reading_plan` row is written.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- (approved at plan) The plan rail, the dashboard strip, the planning page's quarter rows and the even-out preview (`quarterBlocks`, `planRail`, the rebalance route's `even`) don't draw the unplanned book: their figures (words, and `books`: the strip's *1 of 4 read*, Plan's *4 books*) include it, their rows and `even` don't, and once finished it leaves the quarter's count without joining its reads. The gate question answered "no, a follow-up": draw it as a grey row at the top of the quarter you're in, and have *Even out*'s delta line count it → docs/05-roadmap.md § 5.45b (new)
-- (approved at plan) `docs/03-data-model.md` § Views names `plan_book_words` and `plan_capacity` as counting planned books only → docs/03-data-model.md § 4 views table (rows `plan_capacity`, and a row for the new function)
+- (approved at plan) The plan rail, the dashboard strip, the planning page's quarter rows and the even-out preview (`quarterBlocks`, `planRail`, the rebalance route's `even`) don't draw the unplanned book: their figures (words, and `books`: the strip's *1 of 4 read*, Plan's *4 books*) include it, their rows and `even` don't, and once finished it leaves the quarter's count without joining its reads. The gate question answered "no, a follow-up": draw it as a grey row at the top of the quarter you're in, and have *Even out*'s delta line count it → docs/05-roadmap.md § 5.45b (new); docs/06-tasklist.md § M17 (and § Coverage counts, § Features → milestones: F-21)
+- (approved at plan) `docs/03-data-model.md` § Views names `plan_book_words` and `plan_capacity` as counting planned books only → docs/03-data-model.md § 3. Views (rows `plan_capacity`, `plan_overage`, and a new `plan_hand_on(day)` row)
 
 ## Plan
 

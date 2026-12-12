@@ -568,7 +568,7 @@ with the task that first reads it.
 |  | 5.43 → TASK-251, TASK-252 | Caught up: waiting for the next one | M | _Owner intake, 2026-12-10 (D-224); not a cutover gate; Check proposed_ | 5.41, 4.2 |
 | ✅ | 5.44 → TASK-253 | Progress says it's for every medium, and opens on yours | S | _Owner intake, 2026-12-10 (D-224, amends D-109); not a cutover gate; Check proposed_ | 5.12, 6.25 |
 |  | 5.45 → TASK-254 | A book in hand you didn't plan takes room in the quarter you're in | S | _Owner intake, 2026-12-10 (D-224); not a cutover gate; Check proposed_ | 5.21, 1.9b |
-|  | 5.45b | The book in hand you didn't plan is drawn where it takes room | M | _From TASK-254 (PR #<n>; D-224); not a cutover gate; Check proposed_ | 5.45 |
+|  | 5.45b | The book in hand you didn't plan is drawn where it takes room | M | _From TASK-254 (PR #470; D-224); not a cutover gate; Check proposed_ | 5.45 |
 |  | 5.46 | A finish puts nothing On deck past a subseries you aren't following | S | _From TASK-248 (PR #458; D-226); not a cutover gate; Check proposed_ | 5.36, 5.41 |
 |  | 5.47 → TASK-258 | A holder you don't follow isn't a row, and the group lists sort | M | _Owner intake, 2026-12-12 (D-227, amends D-224 (1)); not a cutover gate; Check proposed_ | 5.41, 5.43, 2.2e |
 |  | 5.48 → TASK-259 | The book lists sort, as the Library does | M | _Owner intake, 2026-12-12 (D-227); not a cutover gate; Check proposed_ | 2.2e, 5.47 |

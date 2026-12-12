@@ -6759,7 +6759,7 @@ it is converted.
     2027-Q1 counts U as now; `plan_overage_on` puts U's words ahead of the
     planned book's in the running total; no `reading_plan` row is written.
 - ☐ 5.45b **The book in hand you didn't plan is drawn where it takes room**
-  · M. From TASK-254 (5.45, PR #<n>), the plan gate's answer to *whether the
+  · M. From TASK-254 (5.45, PR #470), the plan gate's answer to *whether the
   rail draws the unplanned book* (D-224). 5.45 counts it in the quarter
   you're in (`plan_hand_on`, `etl/views.sql`), so every figure that reads
   `plan_capacity` has its words and its book: the dashboard strip's *1 of 4
