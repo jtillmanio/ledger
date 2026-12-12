@@ -630,6 +630,22 @@ describe("Waiting for the next one: caught up on the main books, the series not 
     expect(find(p.completed, "series", "s")).toMatchObject({ read: 3, total: 3, waiting: false, next: null });
   });
 
+  it("Hardcover complete with no count of main books: done only once the stated total, else the main books listed, are read", async () => {
+    await seriesAt("s", S, { follow: "reading", stated: 5, hardcover: null });
+    await sql`UPDATE book_series SET hardcover_complete = true WHERE id = 's'`;
+    expect((await where("s")).at).toEqual(["waiting"]);
+    await sql`UPDATE book_series SET total_books = NULL WHERE id = 's'`;
+    expect((await where("s")).at).toEqual(["completed"]);
+  });
+
+  it("a series completed by its own follow, its novella unread, names no next even in a tree in the middle", async () => {
+    await sql`INSERT INTO book_universes (id, name) VALUES ('u', 'Universe u')`;
+    await seriesAt("s", S, { follow: "reading", universe: "u", hardcover: { main: 3, complete: true } });
+    await seriesAt("m", [[1, "read"], [2, "to_read"]], { follow: "reading", universe: "u" });
+    const p = await q.progressRows(USER);
+    expect(find(p.middle, "series", "s")).toMatchObject({ parentKind: "universe", parentId: "u", waiting: false, next: null });
+  });
+
   it("a book with no position is a main book: a series with none read waits on nothing it hasn't read", async () => {
     await seriesAt("s", [[1, "read"], [2, "read"]], { follow: "reading" });
     await sql`INSERT INTO books (id, title, author_id, series_id) VALUES ('s-x', 'Book s-x', 'anon', 's')`;

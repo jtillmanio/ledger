@@ -3492,7 +3492,8 @@ export async function progressRows(userId: string): Promise<ProgressRows> {
       -- that isn't in the Library.
       SELECT sm.*,
              CASE WHEN bs.hardcover_complete IS NOT NULL
-                  THEN bs.hardcover_complete AND sm.main_read >= COALESCE(bs.hardcover_main_books, 0)
+                  THEN bs.hardcover_complete
+                       AND sm.main_read >= COALESCE(bs.hardcover_main_books, bs.total_books, sm.main_listed)
                   ELSE bs.total_books IS NOT NULL AND sm.main_read >= bs.total_books END AS done,
              GREATEST(sm.main_read, COALESCE(bs.hardcover_main_books, bs.total_books, sm.main_listed)) AS main_total,
              CASE WHEN bs.hardcover_complete
@@ -3637,7 +3638,8 @@ export async function progressRows(userId: string): Promise<ProgressRows> {
              CASE WHEN br.own_section IN ('waiting', 'completed') AND br.kind = 'series' THEN br.main_total ELSE br.total END AS total,
              CASE WHEN br.section NOT IN ('middle', 'waiting') THEN NULL
                   WHEN br.kind = 'series' THEN
-                    CASE WHEN br.follow_state = 'reading' AND sn.book_id IS NOT NULL
+                    -- Its own section, not only its tree's: a series completed with a novella unread names none.
+                    CASE WHEN br.own_section IN ('middle', 'waiting') AND br.follow_state = 'reading' AND sn.book_id IS NOT NULL
                               AND (sn.status IS NULL OR sn.status IN ('to_read', 'unlisted')) THEN
                       json_build_object('id', sn.book_id, 'label', sn.title, 'ordinal', NULL) END
                   WHEN nx.book_id IS NOT NULL THEN

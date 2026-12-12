@@ -248,6 +248,8 @@ test("the Books chip hides the run, Comics the books rows; the chip and the tab 
   await expect(page).toHaveURL(/\/progress\?medium=comics$/);
   await expect(item(page, RUN.name)).toHaveCount(1);
   for (const name of [PART.name, SHELF.name, UNI.name]) await expect(item(page, name)).toHaveCount(0);
+  // Comics have no Waiting (a run is never still being written here): the empty group is not drawn (TASK-252 AC-4).
+  await expect(page.getByRole("button", { name: /^Waiting for the next one/ })).toHaveCount(0);
 
   // The tab keeps the chip, and the chip keeps the tab.
   await tablist(page).getByRole("tab", { name: /^Completed/ }).click();
@@ -517,7 +519,12 @@ test("the floor on In the middle of, On hold and Waiting open: axe, contrast, 24
   // their rows (the waiting row's grey state line among them), without a second contrast pass (D-161's budget).
   await page.getByRole("button", { name: /^On hold/ }).click();
   await expect(item(page, HOLD.name)).toBeVisible();
-  await page.getByRole("button", { name: /^Waiting for the next one/ }).click();
+  // Collapsed, then opened by keyboard, at every floor width (the Check's 1280 among them).
+  const wait = page.getByRole("button", { name: /^Waiting for the next one/ });
+  await expect(wait).toHaveAttribute("aria-expanded", "false");
+  await wait.focus();
+  await page.keyboard.press("Enter");
+  await expect(wait).toHaveAttribute("aria-expanded", "true");
   await expect(item(page, WAIT.name)).toBeVisible();
   await floor(page);
   await screenshot(page, info, "progress-middle");
