@@ -1,7 +1,7 @@
 ---
 id: TASK-261
 title: 5.50 Reread a series, a subseries or a universe
-status: Review
+status: Done
 depends_on: [TASK-252, TASK-258]
 size: M
 model: opus
