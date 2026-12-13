@@ -1,7 +1,7 @@
 ---
 id: TASK-260
 title: 5.49 Rename a shelf, and delete one
-status: Review
+status: Done
 depends_on: []
 size: M
 model: opus
@@ -111,7 +111,7 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 _Filled by /implement-task. One line per round._
 
-Verify R1 PASS (183 files, 3690 tests; 445 Python; shelves.spec.ts at w390-light + w360-light 17/17, the 5.49 test at w1280-light) | CI R1 PASS (every project, e2e-budget pass) | Claude PR review: no issues | Spec R1 APPROVE (resumed after a rate limit) | Schema R1 APPROVE | Audit R1 PASS (every AC proven; restoration OK) | UI R1 PASS (360, 390, 412, 768, 1024, 1280; on the worktree's TEST database)
+Verify R1 PASS (183 files, 3690 tests; 445 Python; shelves.spec.ts at w390-light + w360-light 17/17, the 5.49 test at w1280-light) | CI R1 PASS (every project, e2e-budget pass) | Claude PR review: no issues | Spec R1 APPROVE (resumed after a rate limit) | Schema R1 APPROVE | Audit R1 PASS (every AC proven; restoration OK) | UI R1 PASS (360, 390, 412, 768, 1024, 1280; on the worktree's TEST database) | Drift R1 update first (behind 2; both changed src/app/globals.css) → rebased | Verify R2 PASS (3694 tests; shelves.spec.ts 17/17 + the 5.49 test at w1280-light) | CI R2 PASS on 0f196d40 (every project, e2e-budget pass) | Drift R2 merge as-is | Lighthouse skipped (LIGHTHOUSE_MODE unset, D-158)
 
 ## Blocked
 
