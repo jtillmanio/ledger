@@ -7688,7 +7688,7 @@ it is converted.
     up, the row's `⋯` menu opens and each of its items takes a tap at once
     (no element over it); at 1280px nothing changes; axe passes.
 
-- ☐ 6.42 **A lifted row travels with the pointer** · S. Owner intake,
+- ☑ 6.42 **A lifted row travels with the pointer** · S. Owner intake,
   2026-12-10 (D-224): *the row should travel with the mouse, like reordering
   a playlist*; widened 2026-12-12 (D-227) to scroll the page. `ReorderList` (1.10), behind On deck, the book quarters, a
   shelf, Top books and the comics queue, moves a lifted row only in whole
