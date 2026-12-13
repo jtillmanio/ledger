@@ -743,7 +743,10 @@ describe("a reread pass: the series, subseries or universe reread from a day (ro
     w = await import("../src/db/writes");
     const fd = await import("../src/lib/finish-date");
     today = fd.today();
-    yesterday = fd.today(new Date(Date.now() - 24 * 3600 * 1000));
+    // The Eastern day before today, from the day itself: 24 hours back is still today on the fall-back Sunday.
+    const d = new Date(`${today}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - 1);
+    yesterday = d.toISOString().slice(0, 10);
   });
 
   /** Three books, each Read with a finish in 2024, in a level of `kind`, followed tracking. Answers its id. */
