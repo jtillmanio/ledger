@@ -572,7 +572,7 @@ with the task that first reads it.
 |  | 5.46 | A finish puts nothing On deck past a subseries you aren't following | S | _From TASK-248 (PR #458; D-226); not a cutover gate; Check proposed_ | 5.36, 5.41 |
 |  | 5.47 → TASK-258 | A holder you don't follow isn't a row, and the group lists sort | M | _Owner intake, 2026-12-12 (D-227, amends D-224 (1)); not a cutover gate; Check proposed_ | 5.41, 5.43, 2.2e |
 |  | 5.48 → TASK-259 | The book lists sort, as the Library does | M | _Owner intake, 2026-12-12 (D-227); not a cutover gate; Check proposed_ | 2.2e, 5.47 |
-|  | 5.49 → TASK-260 | Rename a shelf, and delete one | M | _Owner intake, 2026-12-12 (D-227; schema approved); not a cutover gate; Check proposed_ | 5.1, 5.1b, 5.25 |
+| ✅ | 5.49 → TASK-260 | Rename a shelf, and delete one | M | _Owner intake, 2026-12-12 (D-227; schema approved); not a cutover gate; Check proposed_ | 5.1, 5.1b, 5.25 |
 |  | 5.50 → TASK-261 | Reread a series, a subseries or a universe | M | _Owner intake, 2026-12-12 (D-227; schema approved); not a cutover gate; Check proposed_ | 2.2c, 2.2h, 5.43, 5.47 |
 |  | 5.51 → TASK-262 | Planning keeps offering what's next in a follow | M | _Owner intake, 2026-12-12 (D-227); not a cutover gate; Check proposed_ | 2.10b, 2.10c, 5.38c, 5.50 |
 | ✅ | 1.17c → TASK-151, TASK-152 | Log a past read of a book already read | S | _Owner intake, 2026-11-24; Phase 1's, listed here with the book surfaces; not a cutover gate; Check proposed_ | 1.17b |

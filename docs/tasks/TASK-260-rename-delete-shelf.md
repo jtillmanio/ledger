@@ -1,7 +1,7 @@
 ---
 id: TASK-260
 title: 5.49 Rename a shelf, and delete one
-status: In progress
+status: Review
 depends_on: []
 size: M
 model: opus
@@ -29,7 +29,7 @@ A shelf can be renamed in place on its page, and deleted with an Undo that bring
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim): (proposed; the owner agrees it by merging or edits it first)
+- [x] AC-1 (roadmap **Check:**, verbatim): (proposed; the owner agrees it by merging or edits it first)
 `npm test` on the test database: renaming shelf *Comfort reads* to
 *Cozy* keeps its id, books, notes and follow, and its Undo puts *Comfort
 reads* back; renaming it to another live shelf's name, case aside, is
@@ -43,9 +43,9 @@ nothing changed. In the browser (0.11) at 390 and 1280px: on a shelf's
 page the name edits in place and saves on Enter; *Delete shelf* opens
 `/books/shelves` without it, with an Undo toast; Undo brings it back
 with its books in order; axe passes.
-- [ ] AC-2: Given a deleted shelf that was followed *Reading* with an unread book, the plan sheet's *Next on shelf* doesn't offer its book and `/progress` has no row for it, and after Undo both do again.
-- [ ] AC-3: Given *+ New shelf*'s Undo (`DELETE` on a bare shelf), it still removes the row outright as before, and a rename or delete of a titles shelf, another reader's shelf or a missing one is a 404 that writes nothing.
-- [ ] AC-4: The shelf page meets the UX floor (`docs/04-design.md` § 10): the name's edit control has an accessible name (*Rename shelf*), Esc cancels the edit, *Delete shelf* is reachable by keyboard from the page's menu, nothing resolves to `--danger` (a delete with Undo is no warning).
+- [x] AC-2: Given a deleted shelf that was followed *Reading* with an unread book, the plan sheet's *Next on shelf* doesn't offer its book and `/progress` has no row for it, and after Undo both do again.
+- [x] AC-3: Given *+ New shelf*'s Undo (`DELETE` on a bare shelf), it still removes the row outright as before, and a rename or delete of a titles shelf, another reader's shelf or a missing one is a 404 that writes nothing.
+- [x] AC-4: The shelf page meets the UX floor (`docs/04-design.md` § 10): the name's edit control has an accessible name (*Rename shelf*), Esc cancels the edit, *Delete shelf* is reachable by keyboard from the page's menu, nothing resolves to `--danger` (a delete with Undo is no warning).
 
 ## Out of scope
 
@@ -72,7 +72,12 @@ with its books in order; axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- `docs/03-data-model.md` § 4.1 By task: a 5.49 row for `shelves.deleted_at` (approved at plan)
+- The data model lists every added column by task: a 5.49 row for `shelves.deleted_at` → docs/03-data-model.md § 4.1 By task (approved at plan)
+- The page's Undo after *Delete shelf* opens the shelf again rather than staying on Shelves (a choice the Check leaves open) → not tracked: recorded in the mockup's notes (§ shelves, the task 5.49 bullet) and `ShelfMenu`'s comment
+- `shelfWrite` raises the refusal toast for any non-undo PATCH answering 409; today only a rename does (spec-review note) → not tracked: no other shelf PATCH answers 409, and the comment names the rename
+- The five 400-validation tests also pass on the pre-task code, which answers 400 to any body it doesn't know (test-audit note) → not tracked: they guard the new validation and map to no AC
+- `deleteShelf` stamps `now()` (the transaction's start); `clock_timestamp()` would make two deletes' stamps differ in every case (schema-review MINOR) → not tracked: two deletes are separate transactions, so their stamps differ; accepted
+- `design/mockups-index.md`'s line ranges are stale for every screen but `shelves` (corrected here) → not tracked: `scripts/screen.ps1` finds a screen by its `data-id`, not by the range
 
 ## Plan
 
@@ -106,13 +111,15 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 _Filled by /implement-task. One line per round._
 
+Verify R1 PASS (183 files, 3690 tests; 445 Python; shelves.spec.ts at w390-light + w360-light 17/17, the 5.49 test at w1280-light) | CI R1 PASS (every project, e2e-budget pass) | Claude PR review: no issues | Spec R1 APPROVE (resumed after a rate limit) | Schema R1 APPROVE | Audit R1 PASS (every AC proven; restoration OK) | UI R1 PASS (360, 390, 412, 768, 1024, 1280; on the worktree's TEST database)
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 1
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0
