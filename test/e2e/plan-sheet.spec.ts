@@ -1071,6 +1071,14 @@ test("5.51 Check, AC-2, AC-4: placing a Next in series book lists the next benea
   await expect(row(series, "bb-3")).toBeVisible();
   expect((await planOf("bb-2")).map(([period]) => period)).toEqual([QT]);
 
+  // Book 1 placed once more: book 2's placed row, and book 3 beneath it, stay once the next is asked for.
+  const asked = page.waitForResponse((r) => r.url().includes("/api/plan/suggestions") && r.url().includes("next="));
+  await putIn(series, "bb-1");
+  await asked;
+  await expect(beneath(series, "bb-1", "bb-2")).toBeVisible();
+  await expect(row(series, "bb-2").locator(".ps-done")).toHaveText(new RegExp(`^✓ In Q${NOW_Q} ·`));
+  await expect(beneath(series, "bb-2", "bb-3")).toBeVisible();
+
   await noDanger(page, p);
   await expectNoAxeViolations(page, AXE);
 });

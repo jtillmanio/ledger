@@ -472,7 +472,13 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
         ...Object.entries(after).flatMap(([id, list]) => (id === s.id ? [] : list)),
       ].map((r) => r.id));
       const fresh = next.filter((n) => n.id !== s.id && !shown.has(n.id));
-      setAfter((a) => ({ ...a, [s.id]: fresh }));
+      // Merged, never replaced: a row already beneath `s` that is placed, or holds one placed, stays where it is
+      // (book 1 undone and placed again keeps book 2's placed row, and book 3 beneath it).
+      setAfter((a) => {
+        const kept = (a[s.id] ?? []).filter(keeps);
+        const ids = new Set(kept.map((n) => n.id));
+        return { ...a, [s.id]: [...kept, ...fresh.filter((n) => !ids.has(n.id))] };
+      });
       if (fresh.length > 0) setSaid(`Next: ${fresh.map((n) => `${n.title}, ${n.detail}`).join("; ")}`);
     } catch {
       // Nothing listed beneath; the placement itself stands.

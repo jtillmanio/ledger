@@ -776,3 +776,45 @@ describe("5.51: a planned book is placed, so the follow's next is offered", () =
     expect(await followNext()).toEqual(["s-1"]);
   });
 });
+// Task 5.51, from the schema review: a pass passes over a Parked book (on no suggestion, D-105) and a Read book its
+// target can't list (a done row there), and a book in hand that is planned counts as placed.
+describe("5.51: what a follow's next passes over", () => {
+  const Q1 = "2027-Q1";
+  const nextIn = async (target: string) => idsIn(await q.planSuggestions(USER, target, TODAY), "next_in_series");
+  const followNext = async () => (await sql<{ book_id: string }[]>`
+    SELECT book_id FROM follow_next WHERE user_id = ${USER} AND kind = 'series' AND entity_id = 's'`).map((r) => r.book_id);
+
+  it("5.51: in a reread pass a Parked book is passed over: follow_next names the next, which the parked book holds (2.10c)", async () => {
+    await series("s", 3, "reading");
+    await sql`INSERT INTO book_status (user_id, book_id, status, parked_on) VALUES (${USER}, 's-1', 'parked', '2026-05-01')`;
+    await read("s-2", "2026-03-01"); await read("s-3", "2026-03-01");
+    await sql`UPDATE series_follows SET reread_from = '2026-06-01' WHERE series_id = 's'`;
+    // A Parked book still holds the books after it (2.10c), in a pass as off one, so the sheet
+    // offers nothing; it never offers the Parked book itself.
+    expect(await nextIn(Q1)).toEqual([]);
+    expect(await followNext()).toEqual(["s-2"]);
+    expect((await q.planSuggestions(USER, Q1, TODAY)).map((r) => r.id)).not.toContain("s-1");
+  });
+
+  it("5.51: in a reread pass a Read book with a done row in the target is passed over, so the next is offered", async () => {
+    await series("s", 3, "reading");
+    for (const i of [1, 2, 3]) await read(`s-${i}`, "2026-03-01");
+    // Book 1 was read where it was planned: its done row sits in Q1.
+    await plan("s-1", Q1, 1);
+    await sql`UPDATE series_follows SET reread_from = '2026-06-01' WHERE series_id = 's'`;
+    expect(await nextIn(Q1)).toEqual(["s-2"]);
+    // Elsewhere the done row places nothing: Q2 still offers book 1's reread.
+    expect(await nextIn("2027-Q2")).toEqual(["s-1"]);
+  });
+
+  it("5.51: a book in hand holds the follow unless it is planned at or before the target, which places it", async () => {
+    await series("s", 3, "reading");
+    await status("s-1", "reading");
+    await status("s-2", "to_read"); await status("s-3", "to_read");
+    expect(await nextIn(Q1)).toEqual([]);
+    await plan("s-1", Q1, 1);
+    expect(await nextIn(Q1)).toEqual(["s-2"]);
+    expect(await nextIn("2026-Q4")).toEqual([]);
+    expect(await followNext()).toEqual([]);
+  });
+});

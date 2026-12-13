@@ -1008,7 +1008,10 @@ GROUP BY s.user_id, s.id, s.name, f.state;
 -- or universe followed Reading with a pass on holds instead every live book
 -- not DNF with no read (book_reads, a listen included) finished on or after
 -- the pass's day, a Read book included, in the same order: reread_next's rule,
--- so its first book is reread_next's. read and total are then the pass's
+-- so its first book is reread_next's, except that a Parked book is skipped
+-- here as it is off a pass (put away on purpose: on no dashboard or
+-- suggestion, D-105), where reread_next, for /progress, names it. read and
+-- total are then the pass's
 -- (pass_read, pass_total), and pass, the last column, is true; false off a
 -- pass, where the queue is as it was. A pass that is over holds nothing.
 -- Nothing is stored (hard rule 2).
@@ -1061,7 +1064,7 @@ WITH follows AS (
   LEFT JOIN book_status st ON st.user_id = m.user_id AND st.book_id = m.book_id
   WHERE CASE WHEN f.reread_from IS NULL
              THEN st.status IS NULL OR st.status IN ('to_read', 'unlisted', 'reading', 'listening')
-             ELSE st.status IS DISTINCT FROM 'dnf'
+             ELSE (st.status IS NULL OR st.status NOT IN ('dnf', 'parked'))
                   AND NOT EXISTS (SELECT 1 FROM book_reads r
                                   WHERE r.user_id = m.user_id AND r.book_id = m.book_id
                                     AND r.finished_on >= f.reread_from) END
@@ -1344,11 +1347,17 @@ WITH span AS (
   -- target (task 5.51): its first follow_queue book not placed, offered unless
   -- it is in hand (reading, listening), as follow_next does. In a reread pass a
   -- Read book, the pass's next. Off the plan this is follow_next's book.
+  -- A book in hand that is planned at or before the target is placed like any
+  -- planned book, so the one after it is offered: it is already in the plan.
+  -- A book the target can't list (`book`: already in the target, a Read
+  -- book's done row there included) is passed over too, so the follow moves
+  -- on to its next rather than offering nothing.
   SELECT n.* FROM (
     SELECT DISTINCT ON (q.kind, q.entity_id) q.*
     FROM follow_queue q
     WHERE q.user_id = p_user AND q.kind IN ('subseries', 'series', 'universe', 'shelf')
       AND NOT EXISTS (SELECT 1 FROM placed pl WHERE pl.book_id = q.book_id)
+      AND EXISTS (SELECT 1 FROM book bk WHERE bk.id = q.book_id)
     ORDER BY q.kind, q.entity_id, q.rank
   ) n
   WHERE n.status IS NULL OR n.status NOT IN ('reading', 'listening')
