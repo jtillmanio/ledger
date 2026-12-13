@@ -6880,7 +6880,7 @@ it is converted.
     default puts back today's order and its groups; *Up next* has no *Sort*;
     axe passes.
 
-- ☐ 5.49 **Rename a shelf, and delete one** · M. Owner intake, 2026-12-12
+- ☑ 5.49 **Rename a shelf, and delete one** · M. Owner intake, 2026-12-12
   (D-227; **schema approved**: `shelves.deleted_at`). A shelf's name is set
   once, by *+ New shelf* (5.1), and the only delete is that button's own
   undo, refused once the shelf has a book, a description or a follow

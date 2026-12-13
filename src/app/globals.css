@@ -2448,6 +2448,17 @@ p.muted[id^="dnd-help"]{margin:.5rem 0 0}
 .shelf-back a{display:inline-flex;align-items:center;min-height:24px;color:var(--muted);text-decoration:none}
 .shelf-back a:focus-visible{outline:2px solid var(--brand);outline-offset:2px;border-radius:var(--r-sm)}
 .shelf-headtext{margin:.125rem 0 0}
+/* The name edits in place (task 5.49): the heading's button and field keep the heading's type, and the
+   page's own ⋯ sits beside it, always shown (a row's ⋯ waits for hover on desktop; this one doesn't). */
+.shelf-title{display:flex;align-items:flex-start;gap:.5rem}
+.shelf-title h1{flex:1;min-width:0;overflow-wrap:anywhere}
+.shelf-title .inline-field{font-size:inherit;line-height:1.2;resize:none;padding:.25rem .5rem}
+.shelf-more{flex:none;min-width:44px;min-height:44px;display:grid;place-items:center;border:0;background:none;
+  color:var(--muted);font:inherit;font-size:1.25rem;border-radius:var(--r-md);cursor:pointer}
+.shelf-more:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.shelf-more[aria-expanded="true"]{background:var(--raise);color:var(--ink)}
+@media (hover:hover) and (pointer:fine){ .shelf-more:hover{background:var(--raise);color:var(--ink)} }
+@media (min-width:1024px){ .shelf-more{min-width:32px;min-height:32px} }
 .shelf-side{margin:.75rem 0 1rem;display:flex;flex-direction:column;align-items:flex-start;gap:.5rem}
 .shelf-side .meter{align-self:stretch;margin-top:0}
 .shelf-sum{margin:0;font-size:.8125rem;color:var(--muted)}

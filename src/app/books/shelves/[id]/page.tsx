@@ -21,7 +21,9 @@ const UNREAD_DONE = new Set(["read", "dnf"]);
  * *Follow…* sheet draws it (2.2c), and *+ Add to shelf*, which opens Add books
  * with this shelf chosen (`/books/add?shelf=<id>`, task 1.4c), in this page's place
  * in the history (task 5.25: Add books' *Back to <shelf>* replaces it in turn, so Back
- * from the shelf is Shelves). The heading takes focus after *+ New shelf* (`ShelfHeading`). Then its books in
+ * from the shelf is Shelves). The heading takes focus after *+ New shelf* (`ShelfHeading`); it is
+ * edited in place to rename the shelf, and the page's own ⋯ beside it holds *Delete shelf* (task 5.49,
+ * D-227; a deleted shelf is a 404 here, as `shelfDetail` leaves it out). Then its books in
  * shelf order, each with its note under it, edited in place, and the reorder
  * controls (`ShelfBooks`), whose ⋯ takes a book off (task 5.1b). A shelf with
  * no books is an empty slate whose one action is *+ Add to shelf*, drawn by

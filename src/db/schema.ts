@@ -647,6 +647,9 @@ export const shelves = pgTable("shelves", {
   // What the shelf is for (task 5.1, TASK-095): authored, NULL when there is none. A
   // name in use is refused by the write (createShelf), not by an index (owner, 2026-11-16).
   description: text("description"),
+  // *Delete shelf* (task 5.49, D-227): a soft delete, so its books, notes, order and follow
+  // stay for the Undo; every read filters it (hard rule 4) and a deleted shelf's name is free.
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
 }, (t) => ({
   kind: check("shelves_kind_check", sql`${t.kind} IN ('books', 'titles')`),
 }));

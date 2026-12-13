@@ -8,6 +8,12 @@ import { useUndo } from "@/components/Undo";
 export type TextSave = (text: string) => Promise<{ undo: () => Promise<void> }>;
 
 /**
+ * A save the server refused for a reason a retry won't change (a shelf's name in use, task 5.49):
+ * the toast says `message`, with no *Retry*, and the old text comes back.
+ */
+export class Refused extends Error {}
+
+/**
  * A text edited where it is shown (task 5.1, written to 3.1's pattern: click
  * the text, type, blur saves; no modal, no Save button). At rest it is a button
  * holding the text, named *<label>: <text>*, or, with no text, a quiet
@@ -21,18 +27,31 @@ export type TextSave = (text: string) => Promise<{ undo: () => Promise<void> }>;
  * `textClass` is the class of the at-rest text itself (`shelf-note`,
  * `shelf-desc`), so a screen styles it as its own line and a test reads only
  * the visible words. 3.1 can use this for its allow-listed fields.
+ *
+ * A shelf's name (task 5.49) is `required`: an empty field puts the name back,
+ * writing nothing. Inside a heading, `describedBy` names the at-rest button by
+ * its text alone (no *<label>:* prefix, so the heading reads only the name) and
+ * points its description at the element saying what it does (*Rename shelf*).
  */
-export default function InlineText({ value, label, add, save, saved, textClass = "", multiline = true }: {
+export default function InlineText({
+  value, label, add, save, saved, textClass = "", multiline = true, required = false, describedBy, maxLength = 10_000,
+}: {
   value: string | null;
   /** The field's name: *Note on Wizard and Glass*. */
   label: string;
   /** The button with no text: *Add a note on Wizard and Glass* (visible *Add a note*, the rest for screen readers). */
   add: { text: string; context?: string };
   save: TextSave;
-  /** The toast's line: *Saved the note on Wizard and Glass*. */
-  saved: string;
+  /** The toast's line: *Saved the note on Wizard and Glass*; or made from the text saved, *Renamed to Cozy*. */
+  saved: string | ((text: string) => string);
   textClass?: string;
   multiline?: boolean;
+  /** An empty text is no text to save: the field closes with the old one (a shelf's name). */
+  required?: boolean;
+  /** The id of the element describing the at-rest button; it then reads as its text alone. */
+  describedBy?: string;
+  /** The longest text the write takes (a shelf name, 300). */
+  maxLength?: number;
 }) {
   const router = useRouter();
   const undo = useUndo();
@@ -66,7 +85,7 @@ export default function InlineText({ value, label, add, save, saved, textClass =
     try {
       const own = await save(text ?? "");
       undo.push({
-        label: saved,
+        label: typeof saved === "string" ? saved : saved(text ?? ""),
         undo: async () => {
           await own.undo();
           setShown(prior);
@@ -74,9 +93,10 @@ export default function InlineText({ value, label, add, save, saved, textClass =
         },
       });
       router.refresh();
-    } catch {
+    } catch (e) {
       setShown(prior);
-      undo.fail({ label: `Couldn't save. ${label} is as it was.`, retry: () => void commit(text, prior) });
+      if (e instanceof Refused) undo.notify(e.message);
+      else undo.fail({ label: `Couldn't save. ${label} is as it was.`, retry: () => void commit(text, prior) });
     }
   }
 
@@ -87,7 +107,7 @@ export default function InlineText({ value, label, add, save, saved, textClass =
     const text = typed === "" ? null : typed;
     refocus.current = focusBack;
     setEditing(false);
-    if (keep && text !== shown) void commit(text, shown);
+    if (keep && text !== shown && (text !== null || !required)) void commit(text, shown);
   }
 
   if (editing) {
@@ -98,7 +118,7 @@ export default function InlineText({ value, label, add, save, saved, textClass =
         aria-label={label}
         defaultValue={shown ?? ""}
         rows={multiline ? 2 : 1}
-        maxLength={10_000}
+        maxLength={maxLength}
         onBlur={() => finish(true, false)}
         onKeyDown={(e) => {
           if (e.key === "Escape") {
@@ -120,8 +140,8 @@ export default function InlineText({ value, label, add, save, saved, textClass =
   }
 
   return shown ? (
-    <button ref={rest} type="button" className="inline-text" onClick={open}>
-      <span className="sr-only">{label}: </span><span className={textClass || undefined}>{shown}</span>
+    <button ref={rest} type="button" className="inline-text" onClick={open} aria-describedby={describedBy}>
+      {!describedBy && <span className="sr-only">{label}: </span>}<span className={textClass || undefined}>{shown}</span>
     </button>
   ) : (
     <button ref={rest} type="button" className="inline-add" onClick={open}>
