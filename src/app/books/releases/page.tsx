@@ -1,5 +1,6 @@
 import Link from "next/link";
 import AddBooksButton from "@/components/AddBooksButton";
+import { BookListSort } from "@/components/BookSort";
 import EmptySlate from "@/components/EmptySlate";
 import GotIt from "@/components/GotIt";
 import BookPlace from "@/components/BookPlace";
@@ -9,6 +10,7 @@ import { wantedReleases, type WantedRelease } from "@/db/queries";
 import { requireUserId } from "@/lib/auth";
 import { today } from "@/lib/finish-date";
 import { bookSub, releaseDay, releaseMonth, subParts } from "@/lib/format";
+import { parseBookListSort } from "@/lib/library-sort";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +21,7 @@ const COMING_OUT = { kind: "release" } as const;
 const headingOf = (grp: string) => (grp === "out" ? "Out now" : grp === "none" ? "No date yet" : releaseMonth(grp));
 
 /** The query's order, cut into its groups: *Out now*, each month, *No date yet*. */
-function grouped(rows: WantedRelease[]): { grp: string; rows: WantedRelease[] }[] {
+function grouped(rows: WantedRelease[]): { grp: string | null; rows: WantedRelease[] }[] {
   const groups: { grp: string; rows: WantedRelease[] }[] = [];
   for (const r of rows) {
     const last = groups[groups.length - 1];
@@ -35,11 +37,17 @@ function grouped(rows: WantedRelease[]): { grp: string; rows: WantedRelease[] }[
  * has a release and no status of any kind; *Got it* moves it to Someday (`GotIt`). No month grid is drawn.
  * *Add a book* (task 5.28) opens Add books over the page on *Coming out*: beside the heading, secondary, since each
  * row's *Got it* is the primary verb; with nothing listed it is the empty slate's one action instead.
+ *
+ * The books take the Library's *Sort* (task 5.48, D-227 (2); `?sort=`, `?dir=`, nothing stored), *Release date* first,
+ * its own order with its groups; any other sort is one list with no headings, each row keeping its date.
  */
-export default async function ComingOutPage() {
-  const userId = await requireUserId();
+export default async function ComingOutPage({ searchParams }: {
+  searchParams: Promise<{ sort?: string | string[]; dir?: string | string[] }>;
+}) {
+  const [asked, userId] = await Promise.all([searchParams, requireUserId()]);
   const day = today();
-  const rows = await wantedReleases(userId, day);
+  const sort = parseBookListSort("releases", asked.sort, asked.dir);
+  const rows = await wantedReleases(userId, day, sort?.sort, sort?.dir);
   // The Eastern day as a moment, so "this year" in a row's date is the Eastern one (task 1.16).
   const now = new Date(`${day}T12:00:00Z`);
 
@@ -61,11 +69,16 @@ export default async function ComingOutPage() {
         <h1>Coming out</h1>
         <AddBooksButton target={COMING_OUT} label="Add a book" className="btn sec sm rel-add" />
       </div>
-      {grouped(rows).map(({ grp, rows: books }) => (
-        <section key={grp} aria-labelledby={`rel-${grp}`}>
-          <h2 id={`rel-${grp}`} className="group-head">
-            {headingOf(grp)} <span className="n mono">{books.length}</span>
-          </h2>
+      <div className="filters list-sort" role="group" aria-label="Order">
+        <BookListSort base="/books/releases" list="releases" order={sort} />
+      </div>
+      {(sort ? [{ grp: null, rows }] : grouped(rows)).map(({ grp, rows: books }) => (
+        <section key={grp ?? "sorted"} aria-labelledby={grp ? `rel-${grp}` : undefined} aria-label={grp ? undefined : "Coming out"}>
+          {grp && (
+            <h2 id={`rel-${grp}`} className="group-head">
+              {headingOf(grp)} <span className="n mono">{books.length}</span>
+            </h2>
+          )}
           <div className="rows">
             {books.map((b) => (
               <GotIt key={b.id} bookId={b.id} title={b.title}>

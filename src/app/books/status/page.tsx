@@ -1,6 +1,7 @@
 import Link from "next/link";
 import AddBooksButton from "@/components/AddBooksButton";
 import BookPosition from "@/components/BookPosition";
+import { BookListSort } from "@/components/BookSort";
 import BookStatus from "@/components/BookStatus";
 import EmptySlate from "@/components/EmptySlate";
 import FinishBook from "@/components/FinishBook";
@@ -15,6 +16,7 @@ import {
 } from "@/db/queries";
 import { today } from "@/lib/finish-date";
 import { bookDates, quarterName, type Precision } from "@/lib/format";
+import { bookListHref, parseBookListSort, type BookListOrder } from "@/lib/library-sort";
 import { deckHref, deckSections, NO_GENRE } from "@/lib/on-deck";
 import { LISTEN_NEXT, listenedOnly, parseFormat, parseTab, upNextCount } from "@/lib/status-tabs";
 
@@ -47,6 +49,14 @@ const kWords = (books: PlannedBook[]) => {
 };
 /** The Done tab, *All*: its *Listened* chip adds `&format=audio` (task 5.14). */
 const DONE_HREF = "/books/status?tab=done";
+const FLIGHT_HREF = "/books/status?tab=inflight";
+
+/** The tab's *Sort* row (task 5.48): in its own row, as the group lists' (5.47), since a chip row scrolls sideways. */
+const sortRow = (base: string, list: "inflight" | "done", order: BookListOrder) => (
+  <div className="filters list-sort" role="group" aria-label="Order">
+    <BookListSort base={base} list={list} order={order} />
+  </div>
+);
 
 const nBooks = (n: number) => `${n.toLocaleString()} ${n === 1 ? "book" : "books"}`;
 
@@ -86,16 +96,28 @@ function control(b: StatusBook & {
  * by year finished, the undated last, with the stopped ones folded under *Stopped*, and its chips
  * *All · Listened* (`?format=audio`, task 5.14) keep every book or only those with an audio read.
  * Each tab's count is the books it draws; a book on the plan and the queue counts once.
+ *
+ * *In flight* and *Done* each take the Library's *Sort* (task 5.48, D-227 (2); `?sort=`, `?dir=`, nothing stored),
+ * their own order first (*Reading first*, *Latest finish*). Any other sort draws one list: *In flight* with no
+ * Reading and Listening headings (each row's control still names Listening), *Done*'s Read books with no year
+ * headings, *Stopped* still folded under them in the same order. A sort belongs to the tab it was chosen on: the
+ * tabs drop it, *Done*'s chips keep it. *Up next* is your order and has none.
  */
 export default async function BooksStatus({ searchParams }: {
-  searchParams: Promise<{ tab?: string; genre?: string; format?: string | string[] }>;
+  searchParams: Promise<{ tab?: string; genre?: string; format?: string | string[]; sort?: string | string[]; dir?: string | string[] }>;
 }) {
-  const [{ tab: asked, genre: askedGenre, format: askedFormat }, userId] = await Promise.all([searchParams, requireUserId()]);
+  const [{ tab: asked, genre: askedGenre, format: askedFormat, sort, dir }, userId] = await Promise.all([searchParams, requireUserId()]);
   const tab = parseTab(asked);
   const format = parseFormat(askedFormat);
+  // The sort is the open tab's only: the other tab's query keeps its own order (its count doesn't change).
+  const flightOrder = tab === "inflight" ? parseBookListSort("inflight", sort, dir) : null;
+  const doneOrder = tab === "done" ? parseBookListSort("done", sort, dir) : null;
   const [flying, { planned, someday }, listenNext, done] = await Promise.all([
-    booksInFlight(userId), booksUpNext(userId), booksListenNext(userId), booksDone(userId),
+    booksInFlight(userId, flightOrder?.sort, flightOrder?.dir), booksUpNext(userId), booksListenNext(userId),
+    booksDone(userId, doneOrder?.sort, doneOrder?.dir),
   ]);
+  // The Done chips' address, the sort kept (task 5.48).
+  const doneBase = format === "audio" ? `${DONE_HREF}&format=audio` : DONE_HREF;
   const groups = groupPlan(planned);
   // On deck by genre (task 4.5b): the chips, the sections and the books they draw. The tab counts the
   // distinct books it draws, so a book in two genre sections counts once and a chosen genre counts its own.
@@ -106,13 +128,14 @@ export default async function BooksStatus({ searchParams }: {
   const drawn = upNextCount([...planned.filter((b) => b.level !== "on_deck").map((b) => b.id), ...deckIds], listenNext);
   // Done's *Listened* chip (task 5.14) keeps the books with an audio read, the years and Stopped alike.
   const finished = listenedOnly(done, format);
-  const inFlight = [
+  const inFlight = flightOrder ? [{ key: "sorted", name: null, books: flying }] : [
     { key: "reading", name: "Reading", books: flying.filter((b) => b.status === "reading") },
     { key: "listening", name: "Listening", books: flying.filter((b) => b.status === "listening") },
   ].filter((g) => g.books.length > 0);
   const stopped = finished.filter((b) => b.status === "dnf");
   const years = new Map<string, DoneBook[]>();
-  for (const b of finished.filter((f) => f.status === "read")) {
+  const readBooks = finished.filter((f) => f.status === "read");
+  for (const b of doneOrder ? [] : readBooks) {
     const key = b.year === null ? "No year" : String(b.year);
     years.set(key, [...(years.get(key) ?? []), b]);
   }
@@ -131,20 +154,26 @@ export default async function BooksStatus({ searchParams }: {
               Books you start land here.
             </EmptySlate>
           ) : (
-            inFlight.map((g) => (
-              <section key={g.key} aria-labelledby={`flight-${g.key}`} data-flight={g.key}>
-                <h2 id={`flight-${g.key}`} className="group-head">
-                  {g.name} <span className="mono n">{nBooks(g.books.length)}</span>
-                </h2>
-                <div className="rows">
-                  {g.books.map((b) => (
-                    <StatusBookRow key={b.id} book={b} meta={flightMeta(b)}
-                      action={<FinishBook bookId={b.id} title={b.title} />}
-                      control={<>{control(b)}<BookPosition bookId={b.id} title={b.title} percent={b.position_percent} /></>} />
-                  ))}
-                </div>
-              </section>
-            ))
+            <>
+              {sortRow(FLIGHT_HREF, "inflight", flightOrder)}
+              {inFlight.map((g) => (
+                <section key={g.key} aria-labelledby={g.name ? `flight-${g.key}` : undefined}
+                  aria-label={g.name ? undefined : "In flight"} data-flight={g.key}>
+                  {g.name && (
+                    <h2 id={`flight-${g.key}`} className="group-head">
+                      {g.name} <span className="mono n">{nBooks(g.books.length)}</span>
+                    </h2>
+                  )}
+                  <div className="rows">
+                    {g.books.map((b) => (
+                      <StatusBookRow key={b.id} book={b} meta={flightMeta(b)}
+                        action={<FinishBook bookId={b.id} title={b.title} />}
+                        control={<>{control(b)}<BookPosition bookId={b.id} title={b.title} percent={b.position_percent} /></>} />
+                    ))}
+                  </div>
+                </section>
+              ))}
+            </>
           )
         )}
 
@@ -247,14 +276,24 @@ export default async function BooksStatus({ searchParams }: {
             <>
               {/* Real links, so the chip is in the URL and a reload keeps it; the chosen one carries aria-current (task 5.14). */}
               <div className="filters genre-row done-format" role="group" aria-label="Done by format">
-                <Link prefetch={false} href={DONE_HREF} className="chip" aria-current={format === null || undefined}>All</Link>
-                <Link prefetch={false} href={`${DONE_HREF}&format=audio`} className="chip"
+                <Link prefetch={false} href={bookListHref(DONE_HREF, "done", doneOrder)} className="chip"
+                      aria-current={format === null || undefined}>All</Link>
+                <Link prefetch={false} href={bookListHref(`${DONE_HREF}&format=audio`, "done", doneOrder)} className="chip"
                       aria-current={format === "audio" || undefined}>Listened</Link>
               </div>
+              {finished.length > 0 && sortRow(doneBase, "done", doneOrder)}
               {finished.length === 0 && (
                 <EmptySlate title="Nothing listened to yet." href={DONE_HREF} label="Show all">
                   A book you finish from Listening lands here.
                 </EmptySlate>
+              )}
+              {doneOrder && readBooks.length > 0 && (
+                // Sorted (task 5.48): one list, each row keeping its dates.
+                <section aria-label="Done" data-done="sorted">
+                  <div className="rows">
+                    {readBooks.map((b) => <StatusBookRow key={b.id} book={b} dates={bookDates(b)} control={control(b)} />)}
+                  </div>
+                </section>
               )}
               {[...years.entries()].map(([year, books]) => (
                 <section key={year} aria-labelledby={`done-${year.replace(/\s/g, "-")}`}>

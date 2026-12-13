@@ -1370,3 +1370,101 @@ test.describe("On deck ranked (5.33)", () => {
     });
   });
 });
+
+// Task 5.48 (TASK-259, D-227 (2)): *In flight* and *Done* take the Library's *Sort*, their own order first. Own books,
+// own describe: the titles don't sort as the default does, so *Title* is seen to reorder.
+test.describe("the book tabs' Sort (5.48)", () => {
+  const prefix = "e2e-st-so-";
+  const books: [string, string, string, string | null][] = [
+    // id, title, status, finished_on
+    ["zulu", "E2E So Zulu", "reading", null],
+    ["mike", "E2E So Mike", "reading", null],
+    ["alpha", "E2E So Alpha", "listening", null],
+    ["yankee", "E2E So Yankee", "read", "2026-05-01"],
+    ["bravo", "E2E So Bravo", "read", "2024-03-01"],
+    ["kilo", "E2E So Kilo", "read", null],
+    ["echo", "E2E So Echo", "dnf", "2025-01-01"],
+  ];
+  test.beforeAll(() => db(async (sql) => {
+    for (const [id, title, status, finished] of books) {
+      await sql`INSERT INTO books (id, title) VALUES (${prefix + id}, ${title})`;
+      await sql`INSERT INTO book_status (user_id, book_id, status, finished_on, finished_on_precision)
+                VALUES (${E2E_USER}, ${prefix + id}, ${status}, ${finished}, ${finished ? "exact" : "none"})`;
+    }
+  }));
+  test.afterAll(() => db((sql) => sql`DELETE FROM books WHERE id LIKE ${prefix + "%"}`));
+
+  const titles = (page: Page) => panel(page).locator("section .rows article.row .row-title");
+  const sortChip = (page: Page) => panel(page).getByRole("group", { name: "Order" }).getByRole("button");
+  const menu = (page: Page) => panel(page).getByRole("group", { name: "Sort" });
+  /** Whatever in the panel resolves to --danger (a list of books is no error): its markup, empty when none. */
+  const dangerIn = async (page: Page) => {
+    const danger = await tokenColour(page, "--danger");
+    return panel(page).evaluate((root, d) => [...root.querySelectorAll("*")].filter((el) => {
+      const s = getComputedStyle(el);
+      return [s.color, s.backgroundColor, s.borderTopColor].includes(d);
+    }).map((el) => el.outerHTML.slice(0, 80)), danger);
+  };
+
+  test("Sort names the tab's own order first; Title lists one list A–Z with sort=title in the URL; the default puts the groups back; a sort stays on its tab, the Listened chip keeps it; Up next has none (5.48 AC-1, AC-2, AC-3)",
+    { tag: ["@at-w390-light", "@at-w1280-light"] }, async ({ page }, info) => {
+      await open(page, "/books/status?tab=done");
+      const sort = sortChip(page);
+      await expect(sort).toHaveText("Sort: Latest finish");
+      await expect(sort).toHaveAccessibleName("Sort: Latest finish");
+      if ((page.viewportSize()?.width ?? 0) < 768) expect((await sort.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText([/^2026/, /^2024/, /^No year/]);
+      await expect(titles(page)).toHaveText(["E2E So Yankee", "E2E So Bravo", "E2E So Kilo"]);
+      // The floor before the panel opens: open, it covers the rows under it, whose targets axe then counts as crowded.
+      await floor(page);
+
+      // By keyboard: Enter opens it on the current choice, the default, listed first.
+      await hydrated(sort);
+      await sort.focus();
+      await page.keyboard.press("Enter");
+      await expect(menu(page).getByRole("link").first()).toHaveText("Latest finish");
+      await expect(menu(page).getByRole("link", { name: "Latest finish" })).toBeFocused();
+      await screenshot(page, info, "books-done-sort-open");
+      await page.keyboard.press("ArrowDown");
+      await page.keyboard.press("ArrowDown");
+      await expect(menu(page).getByRole("link", { name: "Title" })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(/\?tab=done&sort=title$/);
+      await expect(sort).toHaveAccessibleName("Sort: Title, A–Z");
+      // One list, no year headings, A–Z; Stopped still folded under it.
+      await expect(panel(page).getByRole("heading", { level: 2 })).toHaveCount(0);
+      await expect(titles(page)).toHaveText(["E2E So Bravo", "E2E So Kilo", "E2E So Yankee"]);
+      await expect(panel(page).locator("details.stopped summary")).toHaveText(/^Stopped\s*1$/);
+      await floor(page);
+      expect(await dangerIn(page)).toEqual([]);
+      // The Listened chip keeps the sort (AC-2).
+      await expect(panel(page).getByRole("link", { name: "Listened" })).toHaveAttribute("href", "/books/status?tab=done&format=audio&sort=title");
+
+      // The default puts the year groups back.
+      await sort.click();
+      await menu(page).getByRole("link", { name: "Latest finish" }).click();
+      await expect(page).toHaveURL(/\?tab=done&sort=latest-finish$/);
+      await expect(sort).toHaveText("Sort: Latest finish");
+      await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText([/^2026/, /^2024/, /^No year/]);
+
+      // A sort belongs to its tab: In flight opens on its own default (AC-2).
+      await page.goto("/books/status?tab=done&sort=title");
+      await tab(page, "In flight").click();
+      await expect(page).toHaveURL(/\?tab=inflight$/);
+      await expect(sortChip(page)).toHaveText("Sort: Reading first");
+      await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText([/^Reading/, /^Listening/]);
+      await expect(titles(page)).toHaveText(["E2E So Mike", "E2E So Zulu", "E2E So Alpha"]);
+      await hydrated(sortChip(page));
+      await sortChip(page).click();
+      await menu(page).getByRole("link", { name: "Title" }).click();
+      await expect(page).toHaveURL(/\?tab=inflight&sort=title$/);
+      await expect(panel(page).getByRole("heading", { level: 2 })).toHaveCount(0);
+      await expect(titles(page)).toHaveText(["E2E So Alpha", "E2E So Mike", "E2E So Zulu"]);
+      await floor(page);
+
+      // Up next is your order: no Sort.
+      await tab(page, "Up next").click();
+      await expect(page).toHaveURL(/\?tab=next$/);
+      await expect(panel(page).getByRole("group", { name: "Order" })).toHaveCount(0);
+    });
+});

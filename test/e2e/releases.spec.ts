@@ -590,3 +590,63 @@ test("5.28 AC-4: Add a book is a real, named button, 44px on a phone; the empty 
   expect(await contrastFailures(page)).toEqual([]);
   await screenshot(page, info, "5.28-releases-empty");
 });
+
+/** Whatever in `main` resolves to --danger (a list of books is no error): its markup, empty when none. */
+async function dangerIn(page: Page) {
+  const danger = await tokenColour(page, "--danger");
+  return page.locator("main").evaluate((main, d) => [...main.querySelectorAll("*")].filter((el) => {
+    const s = getComputedStyle(el);
+    return [s.color, s.backgroundColor, s.borderTopColor].includes(d);
+  }).map((el) => el.outerHTML.slice(0, 80)), danger);
+}
+
+// Task 5.48 (TASK-259, D-227 (2)): Coming out takes the Library's *Sort*, *Release date* first. A third wanted book,
+// next year and first by title, so *Title* is seen to reorder.
+test("Sort names Release date first; Title lists one list A–Z with no month headings and sort=title in the URL; Release date puts the groups back; by keyboard; the floor (5.48 AC-1, AC-3)",
+  TWO, async ({ page }, info) => {
+    const LATE = { id: "e2e-rel-so-late", title: "E2E A Release Later" };
+    const sql = testSql();
+    try {
+      await sql`INSERT INTO books (id, title) VALUES (${LATE.id}, ${LATE.title})`;
+      await sql`INSERT INTO releases (book_id, release_date) VALUES (${LATE.id}, ${`${new Date().getUTCFullYear() + 2}-06-01`})`;
+      await page.goto("/books/releases");
+      const sort = page.locator("main").getByRole("group", { name: "Order" }).getByRole("button");
+      await expect(sort).toHaveText("Sort: Release date");
+      await expect(sort).toHaveAccessibleName("Sort: Release date");
+      if ((page.viewportSize()?.width ?? 0) < 768) expect((await sort.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await expect(page.getByRole("heading", { level: 2 }).first()).toHaveText(/^Out now/);
+      await expect(rowTitles(page)).toHaveText([E2E_RELEASE_OUT_TITLE, E2E_RELEASE_MONTH_TITLE, LATE.title]);
+
+      await hydrated(sort);
+      await sort.focus();
+      await page.keyboard.press("Enter");
+      const menu = page.locator("main").getByRole("group", { name: "Sort" });
+      await expect(menu.getByRole("link").first()).toHaveText("Release date");
+      await expect(menu.getByRole("link", { name: "Release date" })).toBeFocused();
+      await expectNoAxeViolations(page, AXE);
+      await screenshot(page, info, "releases-sort-open");
+      await page.keyboard.press("ArrowDown");
+      await page.keyboard.press("ArrowDown");
+      await expect(menu.getByRole("link", { name: "Title" })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(/\/books\/releases\?sort=title$/);
+      await expect(sort).toHaveAccessibleName("Sort: Title, A–Z");
+      // One list: no Out now, no month, each row keeping its date.
+      await expect(page.getByRole("heading", { level: 2 })).toHaveCount(0);
+      await expect(rowTitles(page)).toHaveText([LATE.title, E2E_RELEASE_OUT_TITLE, E2E_RELEASE_MONTH_TITLE]);
+      await expect(page.locator(".book-row .row-meta")).toHaveCount(3);
+      await expectNoHorizontalScroll(page);
+      await expectNoAxeViolations(page, AXE);
+      expect(await contrastFailures(page)).toEqual([]);
+      expect(await dangerIn(page)).toEqual([]);
+
+      await sort.click();
+      await menu.getByRole("link", { name: "Release date" }).click();
+      await expect(page).toHaveURL(/\/books\/releases\?sort=release-date$/);
+      await expect(page.getByRole("heading", { level: 2 }).first()).toHaveText(/^Out now/);
+      await expect(rowTitles(page)).toHaveText([E2E_RELEASE_OUT_TITLE, E2E_RELEASE_MONTH_TITLE, LATE.title]);
+    } finally {
+      await sql`DELETE FROM books WHERE id = ${LATE.id}`;
+      await sql.end();
+    }
+  });

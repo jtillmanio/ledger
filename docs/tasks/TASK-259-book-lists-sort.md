@@ -1,14 +1,14 @@
 ---
 id: TASK-259
 title: 5.48 The book lists sort, as the Library does
-status: Ready
+status: In progress
 depends_on: [TASK-258]
 size: M
 model: sonnet
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 85940cb3
 ---
 
 # TASK-259 — 5.48 The book lists sort, as the Library does
@@ -69,7 +69,25 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved by the owner, recommendations included (2026-12-13, "approve plan with recommendations").
+
+**Steps**
+1. **The sorts each list offers**, in `src/lib/library-sort.ts` beside the Library's `SORTS`/`SORT_INFO` (so the labels and directions are `blist`'s): `BookList` (`inflight`, `done`, `author`, `releases`); each list's default by name (*Reading first* `reading-first`, *Latest finish* `latest-finish`, *By year* `by-year`, *Release date* `release-date`); the Library sorts that apply (In flight: series, title, author, length, published; Done: those and finished; an author's page: series, title, length, published, finished, no *Author*; Coming out: series, title, author, length, published, no *Finished*, a wanted book having no status); `parseBookListSort(list, sort, dir)` (a sort the list doesn't offer or an unknown `dir` is the default); `bookListHref`, `bookListChoices`, `bookListChipText`/`bookListChipName`. The default has no direction to reverse; each Library sort reverses as on `blist`. A dropdown choice names its sort in the URL, the default too (5.47's choice).
+2. **The order in SQL.** `booksInFlight`, `booksDone`, `authorPage` and `wantedReleases` take `sort?, dir?`, parse them for their list, and order by `libraryOrder(sort, dir)` (the Library's keys; no second ordering). No sort named is today's exact `ORDER BY`.
+3. **The dropdown**: `BookListSort`, a named export of `src/components/BookSort.tsx` through the same `ChipMenu` (`ci-scope` maps `BookSort` to books; the four lists are books routes). In its own `div.filters` row (role group *Order*), as 5.47's; not drawn on an empty slate.
+4. **Pages.** Status reads `?sort=`/`?dir=` for *In flight* and *Done* only: sorted, *In flight* is one list (no Reading/Listening headings; each row's control still names Listening), *Done* is the Read books as one list (no year headings) with *Stopped* still folded below in the same order. The *All · Listened* chips keep the sort; the tab links already drop it (AC-2). No *Sort* on *Up next*. The author page draws the row above its books, each keeping its year as the lead; the universe page is unchanged. Coming out sorted is one list with no headings, each row keeping its date.
+5. **Skeletons** of the three routes draw the row only if the skeleton-size tests measure it there.
+6. **Mockup**: the *Sort* row on books *In flight* and *Done*, `author` and `releases`, phone and desktop frames; the notes; `mockups-index.md`'s three lines.
+
+**Files**: `src/lib/library-sort.ts`, `src/db/queries.ts`, `src/components/BookSort.tsx`, `src/app/books/status/page.tsx`, `src/app/books/authors/[id]/page.tsx`, `src/components/GroupingBooks.tsx`, `src/app/books/releases/page.tsx`, `design/mockups.html`, `design/mockups-index.md`; perhaps the three `loading.tsx` (not listed); `docs/02-architecture.md` (follow-up, not listed). `StatusTabs.tsx` likely unchanged. Tests: `test/status.test.ts`, `test/author-universe-pages.test.ts`, `test/releases.test.ts`, `test/book-list-sort.test.ts` (new), `test/e2e/status.spec.ts`, `test/e2e/author-universe.spec.ts`, `test/e2e/releases.spec.ts`.
+
+**Test strategy**
+- AC-1 (`npm test`): a describe in each of `test/status.test.ts`, `test/author-universe-pages.test.ts`, `test/releases.test.ts`: by *Title* A–Z, by *Length* longest first, as `libraryOrder`; `authorPage` asked for *Author* returns *By year*; no sort is today's order. `test/book-list-sort.test.ts`: each list's choices (no *Author* on an author's page), defaults first, parse fallbacks, hrefs.
+- AC-1 (browser), AC-2, AC-3: one test each in `status.spec.ts`, `author-universe.spec.ts`, `releases.spec.ts` at `@at-w390-light` and `@at-w1280-light`: the chip names the default first; opened by keyboard, *Title* → `sort=title` and A–Z (Coming out with no month headings); the default → today's order and groups; 44px on the phone; nothing `--danger`; axe. The status test also: no *Sort* on *Up next*; *Done* by *Title* → *In flight* opens on *Reading first*; *Listened* keeps `sort=title`.
+
+**Risks / open questions** (recommendations taken): ~10 files, over the split line; kept whole as one roadmap item with one **Check:** (as 5.47). The dropdown adds client JS to three routes (route byte budget, D-175); the browser suite is near its ceiling (no `e2e-growth` without the owner's word). The task is `model: sonnet`; the owner asked for this session to run it through.
+
+**Follow-ups** (approved at plan): `docs/02-architecture.md` § Routes, the `/books/status`, `/books/releases` and `/books/authors/[id]` rows name the *Sort* (in this PR).
 
 ## Review log
 

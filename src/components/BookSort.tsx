@@ -2,7 +2,8 @@
 
 import ChipMenu from "@/components/ChipMenu";
 import {
-  ownedChipText, ownedChoices, sortChipName, sortChipText, sortChoices, type Dir, type LibraryParams, type Sort,
+  bookListChipName, bookListChipText, bookListChoices, ownedChipText, ownedChoices, sortChipName, sortChipText, sortChoices,
+  type BookList, type BookListOrder, type Dir, type LibraryParams, type Sort,
 } from "@/lib/library-sort";
 
 /**
@@ -25,4 +26,17 @@ export default function BookSort({ params, sort, dir }: { params: LibraryParams;
  */
 export function BookOwned({ params }: { params: LibraryParams }) {
   return <ChipMenu text={ownedChipText(params.owned)} group="Owned" choices={ownedChoices(params)} />;
+}
+
+/**
+ * A book list's *Sort* (task 5.48, D-227 (2)): the Library's dropdown chip on Status' *In flight* and *Done*, an author's
+ * page and *Coming out*, its own order first (*Sort: Latest finish*), then the Library's sorts that apply
+ * (`BOOK_LIST_SORTS`). Every choice is a link through `bookListHref` on `base`, the list's address with its own
+ * parameters (`?tab=`, `?format=`), so they stay and a reload keeps the order. Built here, in the browser (D-175).
+ */
+export function BookListSort({ base, list, order }: { base: string; list: BookList; order: BookListOrder }) {
+  return (
+    <ChipMenu text={bookListChipText(list, order)} name={bookListChipName(list, order)} group="Sort"
+      choices={bookListChoices(base, list, order)} />
+  );
 }
