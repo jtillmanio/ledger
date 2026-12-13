@@ -141,6 +141,39 @@ describe("the head and the follow control (AC-5)", () => {
   });
 });
 
+// Task 5.50 (D-227 (4)): Reread is a real, labelled button under the radiogroup once a book is Read; a pass on
+// is grey text with its count in place of the button, Reread on hold when the follow is tracking.
+describe("Reread and the pass (task 5.50, AC-3, AC-4)", () => {
+  const reread = /<button type="button" class="btn sec sm follow-reread" aria-label="Reread Stormlight">Reread<\/button>/;
+
+  it("a series with no book Read offers no Reread", () => {
+    const html = render(data({ read: 0, unread: 4, followState: "tracking" }));
+    expect(html).not.toContain("follow-reread");
+    expect(html).not.toContain("follow-pass");
+  });
+
+  it("a series with a book Read offers Reread as a labelled button, not a radio", () => {
+    const html = render(data({ read: 4, unread: 0, followState: "tracking" }));
+    expect(html).toMatch(reread);
+    expect(html).not.toMatch(/<input type="radio"[^>]*\/>\s*Reread/);
+  });
+
+  it("a pass on reads Rereading · 1 of 3 in text, and offers no Reread", () => {
+    const html = render(data({ read: 3, total: 3, unread: 0, followState: "reading", pass: { read: 1, total: 3 } }));
+    expect(text(html)).toContain("Rereading · 1 of 3");
+    expect(html).toContain('class="small muted follow-pass"');
+    expect(html).not.toContain("follow-reread");
+  });
+
+  it("a pass on hold reads Reread on hold; a pass done offers Reread again", () => {
+    expect(text(render(data({ read: 3, total: 3, unread: 0, followState: "tracking", pass: { read: 1, total: 3 } }))))
+      .toContain("Reread on hold · 1 of 3");
+    const done = render(data({ read: 3, total: 3, unread: 0, followState: "reading", pass: { read: 3, total: 3 } }));
+    expect(done).toMatch(reread);
+    expect(done).not.toContain("follow-pass");
+  });
+});
+
 describe("a series with no live books (AC-6)", () => {
   it("is one slate with one action, Add a book, to Add books with the series named; no list, no gap rows", () => {
     const html = render(data({ books: [], gaps: [1, 2, 3, 4], nextId: null, read: 0, unread: 0 }));
