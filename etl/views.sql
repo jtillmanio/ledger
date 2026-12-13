@@ -883,7 +883,7 @@ SELECT
   NULLIF(f.state, 'off')                                AS follow_state,
   CASE WHEN f.state <> 'off' THEN f.reread_from END     AS reread_from,
   CASE WHEN f.state <> 'off' AND f.reread_from IS NOT NULL THEN
-    COUNT(b.id) FILTER (WHERE st.status IS DISTINCT FROM 'dnf' AND EXISTS (
+    COUNT(b.id) FILTER (WHERE f.reread_from IS NOT NULL AND st.status IS DISTINCT FROM 'dnf' AND EXISTS (
       SELECT 1 FROM book_reads r
       WHERE r.user_id = u.id AND r.book_id = b.id AND r.finished_on >= f.reread_from))
   END                                                   AS pass_read,
@@ -927,7 +927,7 @@ SELECT
   -- A reread pass, as series_progress counts it (task 5.50).
   CASE WHEN f.state <> 'off' THEN f.reread_from END     AS reread_from,
   CASE WHEN f.state <> 'off' AND f.reread_from IS NOT NULL THEN
-    COUNT(b.id) FILTER (WHERE st.status IS DISTINCT FROM 'dnf' AND EXISTS (
+    COUNT(b.id) FILTER (WHERE f.reread_from IS NOT NULL AND st.status IS DISTINCT FROM 'dnf' AND EXISTS (
       SELECT 1 FROM book_reads r
       WHERE r.user_id = u.id AND r.book_id = b.id AND r.finished_on >= f.reread_from))
   END                                                   AS pass_read,
@@ -956,7 +956,7 @@ SELECT
   -- A reread pass, as series_progress counts it (task 5.50).
   CASE WHEN f.state <> 'off' THEN f.reread_from END     AS reread_from,
   CASE WHEN f.state <> 'off' AND f.reread_from IS NOT NULL THEN
-    COUNT(b.id) FILTER (WHERE st.status IS DISTINCT FROM 'dnf' AND EXISTS (
+    COUNT(b.id) FILTER (WHERE f.reread_from IS NOT NULL AND st.status IS DISTINCT FROM 'dnf' AND EXISTS (
       SELECT 1 FROM book_reads r
       WHERE r.user_id = u.id AND r.book_id = b.id AND r.finished_on >= f.reread_from))
   END                                                   AS pass_read,

@@ -739,6 +739,10 @@ describe("a reread pass's day (roadmap 5.50)", () => {
       expect((await post({ kind, id: ID[kind], state: "reading", rereadFrom: "2025-01-01" })).status, kind).toBe(400);
     }
     expect((await post({ kind: "series", id: "mistborn", state: "reading", rereadFrom: "1 Jan" })).status).toBe(400);
+    // A day's shape is not enough: no 13th month, no 30 February (a 400, never the database's 500).
+    for (const rereadFrom of ["2026-13-45", "2025-02-30"]) {
+      expect((await post({ kind: "series", id: "mistborn", state: "reading", rereadFrom })).status, rereadFrom).toBe(400);
+    }
     expect((await post({ kind: "series", id: "mistborn", reread: "yes" })).status).toBe(400);
     expect(await rows()).toEqual([]);
   });

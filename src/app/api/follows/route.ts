@@ -62,7 +62,7 @@ export async function POST(req: Request) {
   }
   if (state === "off" && !isAutoKind(kind as string)) return bad(`a ${kind} has no off: Not following is null`);
   if (reread !== undefined && reread !== true) return bad("reread must be true");
-  if (rereadFrom !== undefined && rereadFrom !== null && !(typeof rereadFrom === "string" && DAY.test(rereadFrom))) {
+  if (rereadFrom !== undefined && rereadFrom !== null && !isDay(rereadFrom)) {
     return bad("rereadFrom must be a day, YYYY-MM-DD, or null");
   }
   if (reread === true && rereadFrom !== undefined) return bad("reread and rereadFrom can't go together");
@@ -83,8 +83,13 @@ export async function POST(req: Request) {
   return NextResponse.json({ ok: true, prior, priorFrom, pass: now?.pass ?? null });
 }
 
-/** A calendar day as the pass stores it. */
+/** A calendar day as the pass stores it, and one that exists: 2026-13-45 is no day (a 400, not a 500). */
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
+function isDay(v: unknown): v is string {
+  if (typeof v !== "string" || !DAY.test(v)) return false;
+  const d = new Date(`${v}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+}
 
 function bad(error: string) {
   return NextResponse.json({ error }, { status: 400 });
