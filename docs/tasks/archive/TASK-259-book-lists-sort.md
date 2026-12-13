@@ -1,7 +1,7 @@
 ---
 id: TASK-259
 title: 5.48 The book lists sort, as the Library does
-status: Review
+status: Done
 depends_on: [TASK-258]
 size: M
 model: sonnet
