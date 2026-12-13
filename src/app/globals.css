@@ -2376,7 +2376,11 @@ h2.group-head{margin:2.25rem 0 .75rem}
 .qrow[data-lifted]{position:relative;z-index:2;background:var(--surface);border-radius:var(--r-md);
   box-shadow:var(--sh-2),inset 0 0 0 1px var(--brand)}
 .qrow[data-lifted] .drag{color:var(--brand);cursor:grabbing}
-@media (prefers-reduced-motion:no-preference){ .qrow{transition:box-shadow var(--dur-1) var(--ease-out)} }
+/* A carried row follows the pointer by a transform ReorderList sets (task 6.42); the others slide aside on
+   this transition (FLIP). Under reduced motion there is none: rows swap in whole steps. */
+@media (prefers-reduced-motion:no-preference){
+  .qrow{transition:box-shadow var(--dur-1) var(--ease-out),transform var(--dur-3) var(--ease-out)}
+}
 @media (hover:hover) and (pointer:fine){
   .drag:hover{background:var(--raise);color:var(--ink)}
   /* The ⋯ is a hover reveal like a spine row's: shown on row hover or focus, always shown on touch. */
