@@ -1,7 +1,7 @@
 ---
 id: TASK-258
 title: 5.47 A holder you don't follow isn't a row, and the group lists sort
-status: Review
+status: Done
 depends_on: [TASK-252]
 size: M
 model: opus
