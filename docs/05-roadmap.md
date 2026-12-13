@@ -6921,7 +6921,7 @@ it is converted.
     `/books/shelves` without it, with an Undo toast; Undo brings it back
     with its books in order; axe passes.
 
-- ☐ 5.50 **Reread a series, a subseries or a universe** · M. Owner intake,
+- ☑ 5.50 **Reread a series, a subseries or a universe** · M. Owner intake,
   2026-12-12 (D-227; **schema approved**: the pass's day on
   `series_follows`, `subseries_follows` and `universe_follows`). To reread
   *Harry Potter* or *A Song of Ice and Fire*, the follow has nothing to

@@ -497,7 +497,16 @@ Release, test isolation) and the Hard rules a reviewer checks.
   part-read, derived at display (D-118). How much is read, and whether it is
   done, come from `series_progress`, `author_progress`, `universe_progress`,
   `subseries_progress` and `shelf_progress`, each with the follow's
-  `follow_state`. Extract makes a
+  `follow_state`. **A reread pass is a day on the follow** (task 5.50,
+  D-227 (4)): `reread_from` on `series_follows`, `subseries_follows` and
+  `universe_follows`, the Eastern day *Reread* began it (D-67), NULL with no
+  pass; written only through `setFollowPass` (`src/db/writes.ts`), which
+  sets it with `reading`, keeps it through *On hold* (a paused pass) and
+  clears it with `off`. The pass's count is derived, never stored: the
+  three views add `reread_from`, `pass_read` (live books not DNF with a
+  `book_reads` finish on or after the day; an undated read never counts)
+  and `pass_total` (live books not DNF), and `reread_next` names each pass's
+  next book. Extract makes a
   Series-tab group a universe only through `UNIVERSE_GROUPS` (owner,
   2026-10-26) or a Calibre superseries of that name; any other group naming
   nothing is reported, never guessed. Which books are in a universe is

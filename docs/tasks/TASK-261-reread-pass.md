@@ -1,7 +1,7 @@
 ---
 id: TASK-261
 title: 5.50 Reread a series, a subseries or a universe
-status: In progress
+status: Review
 depends_on: [TASK-252, TASK-258]
 size: M
 model: opus
@@ -32,7 +32,7 @@ Starting a reread of a finished series (Harry Potter, A Song of Ice and Fire), s
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim): (proposed; the owner agrees it by merging or edits it first)
+- [x] AC-1 (roadmap **Check:**, verbatim): (proposed; the owner agrees it by merging or edits it first)
 `npm test`: with series S of books 1 to 3, each Read with a finish in
 2024, and S followed `tracking`, *Reread* sets S's follow `reading` with
 the pass's day today (Eastern); `series_progress` then gives S's pass 0
@@ -45,9 +45,9 @@ the day; the same holds for a subseries and a universe. In the browser
 (0.11) at 390 and 1280px: a finished series' page offers *Reread* in its
 follow control, after which `/progress` shows the series as *Rereading ·
 0 of 3* with book 1 next; axe passes.
-- [ ] AC-2: Given *Reread*'s Undo, the follow's state and day go back to what they were (a stored day included), in one write.
-- [ ] AC-3: Given a level with no book Read, the follow control offers no *Reread*; given a series in a pass rolled up under its universe (5.41), the universe row holds it and the series' row reads *Rereading*.
-- [ ] AC-4: The follow control and the row meet the UX floor (`docs/04-design.md` § 10): *Reread* is a real, labelled control reachable by keyboard, *Rereading* is text, never colour alone or a hover, nothing resolves to `--danger`.
+- [x] AC-2: Given *Reread*'s Undo, the follow's state and day go back to what they were (a stored day included), in one write.
+- [x] AC-3: Given a level with no book Read, the follow control offers no *Reread*; given a series in a pass rolled up under its universe (5.41), the universe row holds it and the series' row reads *Rereading*.
+- [x] AC-4: The follow control and the row meet the UX floor (`docs/04-design.md` § 10): *Reread* is a real, labelled control reachable by keyboard, *Rereading* is text, never colour alone or a hover, nothing resolves to `--danger`.
 
 ## Out of scope
 
@@ -75,8 +75,9 @@ follow control, after which `/progress` shows the series as *Rereading ·
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- A finish during a pass still walks 5.41's levels: rereading a book of a finished series in a universe with unread books follows that universe *Reading*. Open question for 5.51's plan: should a level in a pass with a book not yet reread count as having a book left, so the walk stops at it? (approved at plan)
-- `.claude/rules/schema.md` (the follow paragraph) and `docs/03-data-model.md` (the follows' decision) say nothing of the pass's day: add a sentence each. (approved at plan)
+- A finish during a pass still walks 5.41's levels: rereading a book of a finished series in a universe with unread books follows that universe *Reading*. Open question for 5.51's plan: should a level in a pass with a book not yet reread count as having a book left, so the walk stops at it? (approved at plan) → `docs/tasks/TASK-262-plan-keeps-offering-next.md` § Context
+- `.claude/rules/schema.md` (the follow paragraph) and `docs/03-data-model.md` (the follows' decision) say nothing of the pass's day: add a sentence each. (approved at plan) → `.claude/rules/schema.md` § the follows paragraph (*A reread pass is a day on the follow*); `docs/03-data-model.md` § 4.1 By task, row 5.50
+- The *Follow…* sheet's *Reread* (the subseries path, `FollowSheet.tsx`) and the universe page's (`GroupingBooks.tsx`) have no render or browser test of their own (test audit advisory); the series page's button is the same `FollowOptions` and is tested at both widths, and the database half covers all three kinds → not tracked: the shared component is covered, and a spec per surface would grow the e2e budget for no new behaviour
 
 ## Plan
 
@@ -107,13 +108,18 @@ Approved 2026-12-13 (owner's standing instruction: approve the plan with its rec
 
 _Filled by /implement-task. One line per round._
 
+- Verify R1 FAIL(4: 0011's down file dropped `book_reads` under the new views; plan revision 1) → R2 PASS (3758 passed, 11 skipped) → R3 PASS on the head after the review fixes
+- Schema R1 APPROVE (2 minors fixed: the pass sub-select skipped with no pass; `rereadFrom` must be a real day, a 400 not a 500) | Spec R1 APPROVE (notes: `FollowSheet.tsx` recorded in the plan's files; step 4's `rereadable` folded into `followPass`)
+- Audit R1 PASS (24 tests fail on the base; advisory fixed: the test's *yesterday* from the Eastern day; the per-surface render advisory → Follow-ups)
+- UI R1 PASS at 390, 834 and 1280 (light, dark at 390), axe 0, nothing red, on the TEST database (the dev database lacks 0053 until it is migrated); its note fixed: focus moves to the pass line after *Reread* (asserted in the browser test). The walk's Undo was not exercised in the browser (it navigated away from the toast); the Undo's write is `test/follows.test.ts`' and its post `test/undo.test.tsx`'s
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 3 (1 FAIL)
+- Review rounds: 1 (schema, spec, audit, UI each R1)
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 1
