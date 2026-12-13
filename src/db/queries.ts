@@ -802,7 +802,8 @@ type GroupCols = {
  * two-valued direction, so nothing the user typed reaches it. A key that can be NULL is `(key IS NULL), key <dir>`,
  * so a row never read (or with nothing on it) is last in either direction; then the list's tie-break, A to Z
  * whichever way the key runs. *Recently read* descending and *In progress first* ascending are each list's order
- * today, key for key. A sort the list has no column for is its default, as `parseListSort` makes it.
+ * today, key for key. `parseListSort` passes only the list's own sorts, so *In progress first* never reaches a
+ * list with no bucket; if it did, it would read as *Recently read*.
  */
 function listOrder(sort: ListSort, dir: Dir, c: GroupCols): string {
   const d = dir === "asc" ? "ASC" : "DESC";
