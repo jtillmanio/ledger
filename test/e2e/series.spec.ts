@@ -732,6 +732,8 @@ test("a finished series offers Reread, by keyboard; it follows it Reading from t
     await expect(page.locator(".toast .toast-label").last()).toHaveText(`Rereading ${s.name}`);
     await expect(control.locator(".follow-pass")).toHaveText("Rereading · 0 of 3");
     await expect(reread).toHaveCount(0);
+    // The button is gone, so focus moves to the line in its place, never back to the page (UI walk R1).
+    await expect(control.locator(".follow-pass")).toBeFocused();
     await expect(control.getByRole("radiogroup", { name: `Following ${s.name}` }).getByRole("radio", { name: "Reading" })).toBeChecked();
     await expect.poll(() => withSql((sql) => sql<{ state: string; from: string }[]>`
       SELECT state, reread_from::text AS "from" FROM series_follows WHERE series_id = ${s.id}`.then((r) => r[0]))).toEqual({ state: "reading", from: today });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useUndo } from "@/components/Undo";
 import type { FollowPassCount, Grouping } from "@/db/queries";
 import type { FollowKind, FollowState } from "@/db/writes";
@@ -34,6 +34,17 @@ export function FollowOptions({ g, onChange, onReread }: {
   g: Grouping; onChange: (state: FollowState | null) => void; onReread?: () => void;
 }) {
   const rereads = onReread && PASS_KINDS.includes(g.kind);
+  const passText = useRef<HTMLParagraphElement>(null);
+  const pressed = useRef(false);
+  const showsPass = !!rereads && passOn(g.pass);
+  // Reread unmounts its own button; focus moves to the line that takes its place, so a keyboard user
+  // stays in the control and hears the pass (the UX floor: focus never falls back to the page).
+  useEffect(() => {
+    if (showsPass && pressed.current) {
+      pressed.current = false;
+      passText.current?.focus();
+    }
+  }, [showsPass]);
   return (
     <>
       <div className="opts" role="radiogroup" aria-label={`Following ${g.name}`}>
@@ -45,12 +56,13 @@ export function FollowOptions({ g, onChange, onReread }: {
           </label>
         ))}
       </div>
-      {rereads && passOn(g.pass) ? (
-        <p className="small muted follow-pass">
+      {showsPass && g.pass ? (
+        <p className="small muted follow-pass" ref={passText} tabIndex={-1}>
           {g.state === "tracking" ? "Reread on hold" : "Rereading"} · <span className="mono">{g.pass.read} of {g.pass.total}</span>
         </p>
       ) : rereads && g.read > 0 ? (
-        <button type="button" className="btn sec sm follow-reread" aria-label={`Reread ${g.name}`} onClick={onReread}>
+        <button type="button" className="btn sec sm follow-reread" aria-label={`Reread ${g.name}`}
+          onClick={() => { pressed.current = true; onReread?.(); }}>
           Reread
         </button>
       ) : null}
