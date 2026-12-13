@@ -2,6 +2,7 @@
 // URL; a row's page where one exists; the nesting; the finish's month. Nothing here reads the database: the rows
 // are `progressRows` (TASK-104).
 import type { ProgressRow } from "@/db/queries";
+import { listHref, type Dir, type ListSort } from "@/lib/list-sort";
 
 export const PROGRESS_TABS = ["middle", "completed"] as const;
 export type ProgressTab = (typeof PROGRESS_TABS)[number];
@@ -22,13 +23,10 @@ export function parseMedium(value: string | string[] | undefined): MediumChip {
   return MEDIUMS.find((m) => m === first(value)) ?? "all";
 }
 
-/** `/progress` with the tab and the chip, each named only when it isn't the default, so a link keeps the other. */
-export function progressHref(tab: ProgressTab, medium: MediumChip): string {
-  const params = new URLSearchParams();
-  if (tab !== "middle") params.set("tab", tab);
-  if (medium !== "all") params.set("medium", medium);
-  const query = params.toString();
-  return query ? `/progress?${query}` : "/progress";
+/** `/progress` with the tab, the chip and the order (task 5.47), each named only when it isn't the default, so a
+ * link keeps the others. */
+export function progressHref(tab: ProgressTab, medium: MediumChip, sort?: ListSort, dir?: Dir): string {
+  return listHref("progress", { tab, medium }, sort, dir);
 }
 
 /** The rows the chip keeps: *All* every one, *Books* the books rows, *Comics* the comics rows. */

@@ -1,10 +1,12 @@
 import Link from "next/link";
 import BookListTabs from "@/components/BookListTabs";
+import ListSort from "@/components/ListSort";
 import { seriesHref } from "@/components/BookPlace";
 import EmptySlate from "@/components/EmptySlate";
 import { fillShare } from "@/components/WhereItSits";
 import type { SeriesShow, SeriesSummary } from "@/db/queries";
 import { STARTED_HREF } from "@/lib/inbox";
+import { listHref, type Dir, type ListSort as ListSortName } from "@/lib/list-sort";
 
 // A series' own page (task 5.9): its address lives with the place line that links to it (TASK-125).
 export { seriesHref };
@@ -43,17 +45,19 @@ function SeriesRowItem({ s }: { s: SeriesSummary }) {
   );
 }
 
-/** The address of each cut: *Started* is the bare page, *All* is `?show=all` (task 5.9c). */
-export const SERIES_HREF: Record<SeriesShow, string> = { started: "/books/series", all: "/books/series?show=all" };
+/** The address of each cut: *Started* is the bare page, *All* is `?show=all` (task 5.9c), the order kept (5.47). */
+const cutHref = (show: SeriesShow, sort: ListSortName, dir: Dir) => listHref("series", { show }, sort, dir);
 
 const plural = (n: number) => `${n} series`;
 
 /** *Started 4 · All 5*: real links, so a reload and Back keep the cut; the open one carries `aria-current`. */
-function SeriesChips({ show, counts }: { show: SeriesShow; counts: { started: number; all: number } }) {
+function SeriesChips({ show, counts, sort, dir }: {
+  show: SeriesShow; counts: { started: number; all: number }; sort: ListSortName; dir: Dir;
+}) {
   return (
     <div className="filters genre-row series-chips" role="group" aria-label="Show">
       {(["started", "all"] as const).map((k) => (
-        <Link key={k} prefetch={false} href={SERIES_HREF[k]} className="chip" aria-current={k === show || undefined}
+        <Link key={k} prefetch={false} href={cutHref(k, sort, dir)} className="chip" aria-current={k === show || undefined}
               aria-label={`${k === "started" ? "Started" : "All"}, ${plural(counts[k])}`}>
           {k === "started" ? "Started" : "All"} <span className="n">{counts[k]}</span>
         </Link>
@@ -70,11 +74,12 @@ function SeriesChips({ show, counts }: { show: SeriesShow; counts: { started: nu
  * started it names *All* and its count, never a blank page (the chips stay, so the way out is a tap). The
  * *Series · Universes* row (task 5.11b) is under the title in every state. While `started` (the series you were
  * partway through still waiting for their one review, task 5.37, TASK-218, D-218) is above 0, a grey *Review 84
- * series you've started →* under the list links to that review.
+ * series you've started →* under the list links to that review. *Sort* (task 5.47, D-227 (2)) sits in its own row
+ * under the chips while there are rows to sort, *In progress first* by default; the chips keep it.
  */
-export default function SeriesList({ series, show, counts, started = 0 }: {
+export default function SeriesList({ series, show, counts, started = 0, sort = "in-progress", dir = "asc" }: {
   series: SeriesSummary[]; show: SeriesShow; counts: { started: number; all: number; universes: number };
-  started?: number;
+  started?: number; sort?: ListSortName; dir?: Dir;
 }) {
   const tabs = <BookListTabs current="series" counts={{ series: counts.all, universes: counts.universes }} />;
   if (counts.all === 0) {
@@ -97,10 +102,15 @@ export default function SeriesList({ series, show, counts, started = 0 }: {
         <p className="lede">{SERIES_LEDE}</p>
       </div>
       {tabs}
-      <SeriesChips show={show} counts={counts} />
+      <SeriesChips show={show} counts={counts} sort={sort} dir={dir} />
+      {series.length > 0 && (
+        <div className="filters list-sort" role="group" aria-label="Order">
+          <ListSort list="series" params={{ show }} sort={sort} dir={dir} />
+        </div>
+      )}
       {series.length === 0 ? (
         <div className="series-list">
-          <EmptySlate title="Nothing started yet" href={SERIES_HREF.all} label={`All ${plural(counts.all)}`}>
+          <EmptySlate title="Nothing started yet" href={cutHref("all", sort, dir)} label={`All ${plural(counts.all)}`}>
             A series shows here once you read or start a book in it, or follow it.
           </EmptySlate>
         </div>

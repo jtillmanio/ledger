@@ -61,7 +61,8 @@ function Node({ node, tab }: { node: ProgressNode; tab: ProgressTab }) {
   );
 }
 
-/** The rows of one list, nested by their parents (D-119) in the order the query gave (newest read first). */
+/** The rows of one list, nested by their parents (D-119) in the order the query gave (the page's *Sort*, task 5.47;
+ * newest read first by default), so a parent's rows are sorted among themselves too. */
 export default function ProgressRows({ rows, tab, label }: { rows: ProgressRow[]; tab: ProgressTab; label: string }) {
   return (
     <ul className="group prog-rows" aria-label={label}>

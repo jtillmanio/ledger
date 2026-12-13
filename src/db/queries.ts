@@ -4,6 +4,7 @@ import { readWhen, runSpan, type Precision } from "@/lib/format";
 import { FRESH_DAYS } from "@/lib/metron";
 import { DEFAULT_WORDS_PER_PAGE } from "@/lib/book-add";
 import { parseSort, type Dir, type Sort } from "@/lib/library-sort";
+import type { ListSort } from "@/lib/list-sort";
 import { decisionState, type RailBook } from "@/lib/plan-rail";
 import {
   DEFAULT_PLAN_VIEW, DEFAULT_SETTINGS, DEFAULT_SUGGEST_AUTHOR_YEARS, isPlanView, periodCapacity, type ReadingSettings,
@@ -783,6 +784,39 @@ function libraryOrder(sort: Sort, dir: Dir): string {
   return [...(lead ? [lead] : []), ...keys.map((k) => `(${k} IS NULL), ${k} ${d}`), `b.id ${d}`].join(", ");
 }
 
+/** What a group list's rows are sorted on (task 5.47): its columns as SQL, from the query itself, never typed. */
+type GroupCols = {
+  read: string; total: string;
+  /** The latest dated read, NULL with none. */
+  last: string;
+  /** *Name*'s keys, each run in the chosen direction. */
+  name: string[];
+  /** *In progress first*'s bucket (Series and Universes): 0 in progress, 1 not started, 2 complete. */
+  bucket?: string;
+  /** The list's tie-break today, after every other sort's key: its exact order with no sort named. */
+  tie: string;
+};
+
+/**
+ * A group list's ORDER BY (task 5.47, D-227 (2)), built as `libraryOrder` is: from the list's columns and a
+ * two-valued direction, so nothing the user typed reaches it. A key that can be NULL is `(key IS NULL), key <dir>`,
+ * so a row never read (or with nothing on it) is last in either direction; then the list's tie-break, A to Z
+ * whichever way the key runs. *Recently read* descending and *In progress first* ascending are each list's order
+ * today, key for key. `parseListSort` passes only the list's own sorts, so *In progress first* never reaches a
+ * list with no bucket; if it did, it would read as *Recently read*.
+ */
+function listOrder(sort: ListSort, dir: Dir, c: GroupCols): string {
+  const d = dir === "asc" ? "ASC" : "DESC";
+  const nullable = (k: string) => `(${k} IS NULL), ${k} ${d}`;
+  switch (sort) {
+    case "in-progress": return c.bucket ? `${c.bucket} ${d}, ${c.tie}` : listOrder("recent", "desc", c);
+    case "name": return c.name.map((k) => `${k} ${d}`).join(", ");
+    case "most-read": return `${nullable(`${c.read}::numeric / NULLIF(${c.total}, 0)`)}, ${c.tie}`;
+    case "fewest-left": return `GREATEST(${c.total} - ${c.read}, 0) ${d}, ${c.tie}`;
+    default: return `${nullable(c.last)}, ${c.tie}`;
+  }
+}
+
 /** The four places a to-read book sits (D-37): `to_read_level`'s `level`, Someday being no plan row. */
 export const TO_READ_LEVELS = ["quarter", "year", "on_deck", "someday"] as const;
 export type ToReadLevel = (typeof TO_READ_LEVELS)[number];
@@ -1288,12 +1322,30 @@ export type SeriesSummary = {
  * stated total (4 / 3) is complete. All derived here, never stored (hard rule 2). The only list that reads
  * `series_progress` now: the Library's own Series section and its `seriesProgress` were removed in task 5.9's
  * third part (TASK-125).
+ *
+ * `sort` and `dir` are the list's *Sort* (task 5.47, D-227 (2); `listOrder`): *In progress first* (the order above,
+ * the default), *Recently read* (the latest dated finish over its live books, `book_reads`), *Name*, *Most read*
+ * (read ÷ total) or *Fewest left* (total less read), on the row's own `read / total`.
  */
-export async function seriesList(userId: string, show: SeriesShow = "all"): Promise<SeriesSummary[]> {
+export async function seriesList(
+  userId: string, show: SeriesShow = "all", sort: ListSort = "in-progress", dir: Dir = "asc",
+): Promise<SeriesSummary[]> {
+  const order = listOrder(sort, dir, {
+    read: "p.books_read", total: "p.total_books", last: "lr.last_on",
+    name: [`lower(p.name COLLATE "default")`, "p.series_id"],
+    bucket: "CASE WHEN p.books_read >= p.total_books THEN 2 WHEN p.books_read = 0 THEN 1 ELSE 0 END",
+    tie: `lower(p.name COLLATE "default"), p.series_id`,
+  });
   return sql<SeriesSummary[]>`
     SELECT p.series_id AS id, p.name, p.author, p.books_read::int AS read, p.total_books::int AS total,
            CASE WHEN p.books_read >= p.total_books THEN NULL ELSE n.next END AS next
     FROM series_progress p
+    -- The latest dated finish over its live books, read only for *Recently read*.
+    LEFT JOIN LATERAL (
+      SELECT MAX(r.finished_on) AS last_on
+      FROM books lb JOIN book_reads r ON r.book_id = lb.id AND r.user_id = ${userId}
+      WHERE ${sort === "recent"}::boolean AND lb.series_id = p.series_id AND lb.deleted_at IS NULL
+    ) lr ON true
     LEFT JOIN LATERAL (
       SELECT json_build_object('id', b.id, 'title', b.title, 'position', b.series_position) AS next
       FROM books b
@@ -1308,8 +1360,7 @@ export async function seriesList(userId: string, show: SeriesShow = "all"): Prom
         SELECT 1 FROM books sb JOIN book_status ss ON ss.book_id = sb.id AND ss.user_id = ${userId}
         WHERE sb.series_id = p.series_id AND sb.deleted_at IS NULL
           AND ss.status IN ('read', 'reading', 'listening', 'dnf')))
-    ORDER BY CASE WHEN p.books_read >= p.total_books THEN 2 WHEN p.books_read = 0 THEN 1 ELSE 0 END,
-             lower(p.name COLLATE "default"), p.series_id`;
+    ORDER BY ${sql.unsafe(order)}`;
 }
 
 /** The Series list's two cuts (task 5.9c): *Started* (the default) or *All*. */
@@ -1362,9 +1413,17 @@ export type UniverseSummary = {
  * `universePage` reads it. A universe is *started* when you follow it (`tracking` or `reading`; a stored `off`
  * already reads NULL) or a live book in it is read, in hand (reading, listening) or a DNF, the cut `seriesList`
  * makes of a series; Calibre's `#superseries` alone says which books are in one (D-90). All derived here,
- * never stored (hard rule 2).
+ * never stored (hard rule 2). `sort` and `dir` are the list's *Sort*, as `seriesList`'s (task 5.47).
  */
-export async function universesList(userId: string, show: SeriesShow = "all"): Promise<UniverseSummary[]> {
+export async function universesList(
+  userId: string, show: SeriesShow = "all", sort: ListSort = "in-progress", dir: Dir = "asc",
+): Promise<UniverseSummary[]> {
+  const order = listOrder(sort, dir, {
+    read: "p.books_read", total: "p.books_listed", last: "lr.last_on",
+    name: [`lower(p.name COLLATE "default")`, "p.universe_id"],
+    bucket: "CASE WHEN p.books_read >= p.books_listed THEN 2 WHEN p.books_read = 0 THEN 1 ELSE 0 END",
+    tie: `lower(p.name COLLATE "default"), p.universe_id`,
+  });
   return sql<UniverseSummary[]>`
     SELECT p.universe_id AS id, p.name, p.books_read::int AS read, p.books_listed::int AS total,
            p.follow_state AS "followState",
@@ -1375,13 +1434,17 @@ export async function universesList(userId: string, show: SeriesShow = "all"): P
            (SELECT COUNT(DISTINCT k.series_id)::int FROM books k
             WHERE k.universe_id = p.universe_id AND k.deleted_at IS NULL) AS series
     FROM universe_progress p
+    LEFT JOIN LATERAL (
+      SELECT MAX(r.finished_on) AS last_on
+      FROM books lb JOIN book_reads r ON r.book_id = lb.id AND r.user_id = ${userId}
+      WHERE ${sort === "recent"}::boolean AND lb.universe_id = p.universe_id AND lb.deleted_at IS NULL
+    ) lr ON true
     WHERE p.user_id = ${userId} AND p.books_listed > 0
       AND (${show === "all"}::boolean OR p.follow_state IN ('tracking', 'reading') OR EXISTS (
         SELECT 1 FROM books sb JOIN book_status ss ON ss.book_id = sb.id AND ss.user_id = ${userId}
         WHERE sb.universe_id = p.universe_id AND sb.deleted_at IS NULL
           AND ss.status IN ('read', 'reading', 'listening', 'dnf')))
-    ORDER BY CASE WHEN p.books_read >= p.books_listed THEN 2 WHEN p.books_read = 0 THEN 1 ELSE 0 END,
-             lower(p.name COLLATE "default"), p.universe_id`;
+    ORDER BY ${sql.unsafe(order)}`;
 }
 
 /**
@@ -3096,13 +3159,26 @@ export type ShelfSummary = {
  * Your book shelves, by name (task 5.1), each with `shelf_progress`'s counts,
  * how you follow it, and its next three unread in shelf order. Derived here,
  * never stored (hard rule 2); a removed book is on no count or list (hard rule 4).
+ * `sort` and `dir` are the list's *Sort* (task 5.47, D-227 (2); `listOrder`): *Name* (the default, the order
+ * above), *Recently read* (the latest dated finish over its live books), *Most read* or *Fewest left*.
  */
-export async function shelfList(userId: string): Promise<ShelfSummary[]> {
+export async function shelfList(userId: string, sort: ListSort = "name", dir: Dir = "asc"): Promise<ShelfSummary[]> {
+  const order = listOrder(sort, dir, {
+    read: "p.books_read", total: "p.books_listed", last: "lr.last_on",
+    name: ["lower(p.name)", "p.shelf_id"], tie: "lower(p.name), p.shelf_id",
+  });
   return sql<ShelfSummary[]>`
     SELECT p.shelf_id AS id, p.name, s.description, p.books_read::int AS read, p.books_listed::int AS total,
            p.follow_state AS "followState", COALESCE(n.next, '[]'::json) AS next
     FROM shelf_progress p
     JOIN shelves s ON s.id = p.shelf_id
+    LEFT JOIN LATERAL (
+      SELECT MAX(r.finished_on) AS last_on
+      FROM shelf_books lsb
+      JOIN books lb ON lb.id = lsb.book_id AND lb.deleted_at IS NULL
+      JOIN book_reads r ON r.book_id = lb.id AND r.user_id = ${userId}
+      WHERE ${sort === "recent"}::boolean AND lsb.shelf_id = p.shelf_id
+    ) lr ON true
     LEFT JOIN LATERAL (
       SELECT json_agg(json_build_object('id', x.id, 'title', x.title, 'author', x.author) ORDER BY x.ordinal, x.id) AS next
       FROM (
@@ -3117,7 +3193,7 @@ export async function shelfList(userId: string): Promise<ShelfSummary[]> {
       ) x
     ) n ON true
     WHERE p.user_id = ${userId}
-    ORDER BY lower(p.name), p.shelf_id`;
+    ORDER BY ${sql.unsafe(order)}`;
 }
 
 /** A book on a shelf's page (task 5.1): your status for it, and why it is on this shelf. */
@@ -3411,18 +3487,28 @@ export type ProgressRows = { middle: ProgressRow[]; onHold: ProgressRow[]; waiti
  *   followed `reading` with a main book read, none unread, and not done (Hardcover complete with main books not
  *   in the Library waits, `missing` saying how many).
  * - The row is the outermost holder of a *Reading* follow (task 5.41, D-224): a level in the middle draws what
- *   holds it (a series its universe, a subseries its series and that universe) whatever their own follow, `off`
- *   included. Each drawn level nests under its nearest drawn holder, whatever section its own follow would give
- *   it, and a whole tree takes the most active section of its members' own: In the middle of, then On hold,
- *   then Waiting, then Completed. Only a level in the middle pulls its holders in. Derived from the follows, never
- *   from reads (D-108), and never stored.
+ *   holds it (a series its universe, a subseries its series and that universe) whatever their own follow, except
+ *   a holder set *Not following* (task 5.47, D-227 (1), amending D-224 (1)): a stored `off`, read from the follow
+ *   tables since the views read it as no follow. What an `off` holder held is then a root, or nests under the next
+ *   holder out that is drawn (a subseries under its series' universe); the `off` level is still listed by its own
+ *   section (*Completed* needs no follow). Each drawn level nests under its nearest drawn holder, whatever section
+ *   its own follow would give it, and a whole tree takes the most active section of its members' own: In the
+ *   middle of, then On hold, then Waiting, then Completed. Only a level in the middle pulls its holders in.
+ *   Derived from the follows, never from reads (D-108), and never stored.
  * - Comics need no follow: a run part-read (`run_progress`'s `reading`, 1.9's In flight) or a track with some
  *   of its issues read is in the middle; every issue read is completed. Placeholders are on no tab.
  * Each list is the latest read first (`book_reads.finished_on` over the thing's live books, as
  * `follow_queue.last_read_on`; the latest `issue_progress.completed_at`, its Eastern day), an undated one last,
- * then by name. TASK-105 draws it.
+ * then by name. TASK-105 draws it. `sort` and `dir` are the page's *Sort* (task 5.47, D-227 (2); `listOrder`):
+ * *Recently read* (that order, the default), *Name*, *Most read* or *Fewest left*, on each row's own `read /
+ * total`. One ORDER BY over books and comics rows together, so each section's roots, and each parent's nested rows
+ * among themselves (`nestRows` keeps the list's order), are sorted.
  */
-export async function progressRows(userId: string): Promise<ProgressRows> {
+export async function progressRows(userId: string, sort: ListSort = "recent", dir: Dir = "desc"): Promise<ProgressRows> {
+  const order = listOrder(sort, dir, {
+    read: "l.read", total: "l.total", last: "l.last_on",
+    name: ["lower(l.name)", "l.name", "l.kind", "l.id"], tie: "l.name, l.kind, l.id",
+  });
   const rows = await sql<(ProgressRow & { section: "middle" | "on_hold" | "waiting" | "completed" })[]>`
     WITH members AS (
       -- Each books grouping's live books.
@@ -3554,12 +3640,17 @@ export async function progressRows(userId: string): Promise<ProgressRows> {
       LEFT JOIN tally t ON t.kind = g.kind AND t.id = g.id
       LEFT JOIN series_facts sf ON g.kind = 'series' AND sf.series_id = g.id
     ), pulled AS (
-      -- What holds a level in the middle is drawn whatever its own follow, Not following included (task 5.41).
+      -- What holds a level in the middle is drawn whatever its own follow (task 5.41), but for a stored Not
+      -- following (task 5.47, D-227): the views read off as no follow, so the follow tables are read here.
       SELECT 'series'::text AS kind, br.up_series AS id FROM book_rows br
       WHERE br.own_section = 'middle' AND br.up_series IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM series_follows f
+                        WHERE f.series_id = br.up_series AND f.user_id = ${userId} AND f.state = 'off')
       UNION
       SELECT 'universe', br.up_universe FROM book_rows br
       WHERE br.own_section = 'middle' AND br.up_universe IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM universe_follows f
+                        WHERE f.universe_id = br.up_universe AND f.user_id = ${userId} AND f.state = 'off')
     ), shown AS (
       SELECT br.* FROM book_rows br
       WHERE br.own_section IS NOT NULL
@@ -3664,7 +3755,7 @@ export async function progressRows(userId: string): Promise<ProgressRows> {
            CASE WHEN l.section = 'completed' THEN to_char(l.last_on, 'YYYY-MM') END AS "finishedMonth",
            l.subseries, COALESCE(l.waiting, false) AS waiting, l.missing::int AS missing
     FROM listed l
-    ORDER BY l.last_on DESC NULLS LAST, l.name, l.kind, l.id
+    ORDER BY ${sql.unsafe(order)}
   `;
   const out: ProgressRows = { middle: [], onHold: [], waiting: [], completed: [] };
   for (const { section, ...row } of rows) out[section === "on_hold" ? "onHold" : section].push(row);

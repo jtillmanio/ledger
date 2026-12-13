@@ -12,6 +12,8 @@ export default function Loading() {
         <div className="filters genre-row prog-chips">
           {["3rem", "4rem", "4.5rem"].map((w) => <Bar key={w} w={w} className="sk-chip" />)}
         </div>
+        {/* The *Sort* row (task 5.47): one dropdown chip, 44px below 768px. */}
+        <div className="filters list-sort"><Bar w="9.5rem" className="sk-chip sk-dd" /></div>
         <ul className="group prog-rows">
           {Array.from({ length: 4 }, (_, i) => (
             <li key={i} className="prog-li">

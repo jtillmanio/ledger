@@ -7,7 +7,11 @@ export default function Loading() {
   return (
     <LoadingMain>
       <div className="shelves-page" aria-hidden="true">
-        <div className="shelves-head"><Bar w="7rem" className="sk-h1" /><Bar w="14rem" className="sk-line" /></div>
+        <div className="shelves-head">
+          <Bar w="7rem" className="sk-h1" /><Bar w="14rem" className="sk-line" />
+          {/* The *Sort* row under the lede (task 5.47): one dropdown chip. */}
+          <div className="filters list-sort"><Bar w="7rem" className="sk-chip sk-dd" /></div>
+        </div>
         <ul className="group shelf-rows shelves-list">
           {Array.from({ length: 4 }, (_, i) => (
             <li key={i} className="row shelf-row">

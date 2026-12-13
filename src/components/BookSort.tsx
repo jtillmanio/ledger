@@ -9,7 +9,8 @@ import {
  * The Library's *Sort* (task 2.2e, D-110; a dropdown chip since task 6.24, MR-D20): a chip that says how the list
  * runs (*Sort: Length*, named *Sort: Length, longest first*) and opens the seven sorts and the sort's two
  * directions. Every choice is a link through `libraryHref`, so every filter and the search stay in the URL and the
- * order survives a reload. A new sort opens in its own direction; a direction keeps the sort.
+ * order survives a reload. A new sort opens in its own direction; a direction keeps the sort. The group lists'
+ * *Sort* (task 5.47) is `ListSort`, the same dropdown chip over their own sorts.
  */
 export default function BookSort({ params, sort, dir }: { params: LibraryParams; sort: Sort; dir: Dir }) {
   return (

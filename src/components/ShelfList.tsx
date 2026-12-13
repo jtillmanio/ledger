@@ -1,7 +1,9 @@
 import Link from "next/link";
+import ListSort from "@/components/ListSort";
 import EmptySlate from "@/components/EmptySlate";
 import NewShelf from "@/components/NewShelf";
 import type { ShelfSummary } from "@/db/queries";
+import type { Dir, ListSort as ListSortName } from "@/lib/list-sort";
 
 export const SHELVES_LEDE = "Sets of books you read in your own order";
 export const SHELVES_ABOUT =
@@ -44,8 +46,11 @@ function ShelfRowItem({ s }: { s: ShelfSummary }) {
  * next one. A shelf with every book read says so and names none. *+ New shelf*
  * makes an empty one; at 1024px and up it and the explainer sit in the rail.
  * With no shelves it is an empty slate whose one action is *New shelf*.
+ * *Sort* (task 5.47, D-227 (2)) sits under the lede, *Name* by default.
  */
-export default function ShelfList({ shelves }: { shelves: ShelfSummary[] }) {
+export default function ShelfList({ shelves, sort = "name", dir = "asc" }: {
+  shelves: ShelfSummary[]; sort?: ListSortName; dir?: Dir;
+}) {
   if (shelves.length === 0) {
     return (
       <main className="shelves-page">
@@ -61,6 +66,10 @@ export default function ShelfList({ shelves }: { shelves: ShelfSummary[] }) {
       <div className="shelves-head">
         <h1>Shelves</h1>
         <p className="lede">{SHELVES_LEDE}</p>
+        {/* Inside the head, so the desktop grid keeps its areas (task 5.47). */}
+        <div className="filters list-sort" role="group" aria-label="Order">
+          <ListSort list="shelves" params={{}} sort={sort} dir={dir} />
+        </div>
       </div>
       <ul className="group shelf-rows shelves-list" aria-label="Your shelves">
         {shelves.map((s) => <ShelfRowItem key={s.id} s={s} />)}

@@ -306,3 +306,54 @@ test("the loading skeleton is the loaded size: the tab row, the chips and a row,
   expect(Math.abs(sk.height - loaded.height), `skeleton ${sk.height}px, loaded ${loaded.height}px`).toBeLessThanOrEqual(2);
   expect(Math.abs(sk.width - loaded.width), "width").toBeLessThanOrEqual(2);
 });
+
+// Task 5.47 (TASK-258, D-227 (2)): the *Sort* dropdown, on *All*. The fixtures run the same way in progress first
+// and by name, so this test adds a complete universe, last in progress first and first by name, and takes it away.
+const ABLE = { id: "e2e-un-able", name: "E2E Un Able" };
+test("Sort names In progress first first; Name reorders the rows and puts sort=name in the URL; the default puts them back; by keyboard; the floor (5.47 AC-1, AC-4)",
+  { tag: ["@at-w390-light", "@at-w1280-light"] }, async ({ page }, info) => {
+    await withSql(async (sql) => {
+      await sql`INSERT INTO book_universes (id, name) VALUES (${ABLE.id}, ${ABLE.name})`;
+      for (const n of [1, 2]) {
+        await sql`INSERT INTO books (id, title, universe_id, universe_position) VALUES (${`${ABLE.id}-${n}`}, ${`E2E Un able Book ${n}`}, ${ABLE.id}, ${n})`;
+        await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${E2E_USER}, ${`${ABLE.id}-${n}`}, 'read')`;
+      }
+    });
+    try {
+      const ours = [ABLE, ...UNIS].map((u) => u.name);
+      const order = async () => (await rows(page).locator(".rt").allTextContents()).filter((n) => ours.includes(n));
+      await open(page, true);
+      const sort = page.locator("main").getByRole("group", { name: "Order" }).getByRole("button");
+      await expect(sort).toHaveText("Sort: In progress first");
+      if ((page.viewportSize()?.width ?? 0) < 768) expect((await sort.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      const today = [HOLD.name, READ.name, TODO.name, TRACK.name, ABLE.name];
+      expect(await order()).toEqual(today);
+
+      await hydrated(sort);
+      await sort.focus();
+      await page.keyboard.press("ArrowDown");
+      const menu = page.locator("main").getByRole("group", { name: "Sort" });
+      await expect(menu.getByRole("link").first()).toHaveText("In progress first");
+      await expect(menu.getByRole("link", { name: "In progress first" })).toBeFocused();
+      await floor(page);
+      await screenshot(page, info, "universes-sort-open");
+      await menu.getByRole("link", { name: "Name" }).focus();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(/\?show=all&sort=name$/);
+      await expect(sort).toHaveAccessibleName("Sort: Name, A to Z");
+      expect(await order()).toEqual([ABLE.name, HOLD.name, READ.name, TODO.name, TRACK.name]);
+      await expect(chip(page, "Started")).toHaveAttribute("href", "/books/universes?sort=name");
+
+      await sort.click();
+      await menu.getByRole("link", { name: "In progress first" }).click();
+      await expect(page).toHaveURL(/\/books\/universes\?show=all&sort=in-progress$/);
+      await expect(sort).toHaveText("Sort: In progress first");
+      expect(await order()).toEqual(today);
+    } finally {
+      await withSql(async (sql) => {
+        await sql`DELETE FROM book_status WHERE book_id LIKE ${`${ABLE.id}-%`}`;
+        await sql`DELETE FROM books WHERE universe_id = ${ABLE.id}`;
+        await sql`DELETE FROM book_universes WHERE id = ${ABLE.id}`;
+      });
+    }
+  });

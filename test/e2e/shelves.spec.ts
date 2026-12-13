@@ -507,3 +507,41 @@ test("a shelf that isn't one renders the not-found page", ONCE, async ({ page })
   await expect(page.getByText("This page could not be found.")).toBeVisible();
   await expect(page.locator(".shelf-page")).toHaveCount(0);
 });
+
+// Task 5.47 (TASK-258, D-227 (2)): the *Sort* dropdown. *Name* is the list's default, so the test sorts by *Most
+// read* first; choosing *Name* then reorders the rows A to Z and names it in the URL.
+test("Sort names Name first; Most read reorders; Name puts sort=name in the URL and today's order back; by keyboard; the floor (5.47 AC-1, AC-4)",
+  { tag: ["@at-w390-light", "@at-w1280-light"] }, async ({ page }, info) => {
+    const ours = SHELVES.map((s) => s.name);
+    const order = async () => (await page.locator(".shelf-rows > li .rt").allTextContents()).filter((n) => ours.includes(n));
+    const today = [BARE.name, DONE.name, EMPTY.name, FIVE.name];
+    await open(page, "/books/shelves");
+    const sort = page.locator("main").getByRole("group", { name: "Order" }).getByRole("button");
+    await expect(sort).toHaveText("Sort: Name");
+    await expect(sort).toHaveAccessibleName("Sort: Name, A to Z");
+    if ((page.viewportSize()?.width ?? 0) < 768) expect((await sort.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect(await order()).toEqual(today);
+
+    await hydrated(sort);
+    await sort.focus();
+    await page.keyboard.press("Enter");
+    const menu = page.locator("main").getByRole("group", { name: "Sort" });
+    await expect(menu.getByRole("link").first()).toHaveText("Name");
+    await expect(menu.getByRole("link", { name: "Name" })).toBeFocused();
+    await floor(page);
+    await screenshot(page, info, "shelves-sort-open");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    await expect(menu.getByRole("link", { name: "Most read" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/books\/shelves\?sort=most-read$/);
+    await expect(sort).toHaveAccessibleName("Sort: Most read, most read first");
+    // Read ÷ total, highest first; a shelf with nothing on it last.
+    expect(await order()).toEqual([DONE.name, FIVE.name, BARE.name, EMPTY.name]);
+
+    await sort.click();
+    await menu.getByRole("link", { name: "Name" }).click();
+    await expect(page).toHaveURL(/\/books\/shelves\?sort=name$/);
+    await expect(sort).toHaveAccessibleName("Sort: Name, A to Z");
+    expect(await order()).toEqual(today);
+  });

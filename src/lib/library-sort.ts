@@ -51,7 +51,7 @@ export const otherDir = (dir: Dir): Dir => (dir === "asc" ? "desc" : "asc");
 export const dirWords = (sort: Sort, dir: Dir) => SORT_INFO[sort].words[dir];
 
 /** "Shortest first" reads mid-sentence in lower case; "A–Z" keeps its capitals. */
-const midSentence = (words: string) => (/^[A-Z][a-z]/.test(words) ? words.charAt(0).toLowerCase() + words.slice(1) : words);
+export const midSentence = (words: string) => (/^[A-Z][a-z]/.test(words) ? words.charAt(0).toLowerCase() + words.slice(1) : words);
 
 /** The reverse link's name: it says which way the list runs now and where it would go. */
 export function reverseName(sort: Sort, dir: Dir): string {

@@ -13,6 +13,8 @@ export default function Loading() {
           {/* `sk-dd` is 44px below 768px and 1.85rem above, as the loaded chips are. */}
           {["5.5rem", "4.5rem"].map((w) => <Bar key={w} w={w} className="sk-chip sk-dd" />)}
         </div>
+        {/* The *Sort* row (task 5.47): one dropdown chip. */}
+        <div className="filters list-sort"><Bar w="11rem" className="sk-chip sk-dd" /></div>
         <ul className="group series-rows series-list">
           {Array.from({ length: 4 }, (_, i) => (
             <li key={i} className="row series-row">

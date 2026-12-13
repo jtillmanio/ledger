@@ -1,15 +1,18 @@
 import Link from "next/link";
 import BookListTabs from "@/components/BookListTabs";
 import { universeHref } from "@/components/BookPlace";
+import ListSort from "@/components/ListSort";
 import EmptySlate from "@/components/EmptySlate";
 import { fillShare } from "@/components/WhereItSits";
 import type { SeriesShow, UniverseSummary } from "@/db/queries";
 import { middle } from "@/lib/follow-offer";
+import { listHref, type Dir, type ListSort as ListSortName } from "@/lib/list-sort";
 
 export const UNIVERSES_LEDE = "Every universe you have books in, and how far through each you are";
 
-/** The address of each cut: *Started* is the bare page, *All* is `?show=all` (as the Series list's, task 5.9c). */
-export const UNIVERSES_HREF: Record<SeriesShow, string> = { started: "/books/universes", all: "/books/universes?show=all" };
+/** The address of each cut: *Started* is the bare page, *All* is `?show=all` (as the Series list's, task 5.9c), the
+ * order kept (task 5.47). */
+const cutHref = (show: SeriesShow, sort: ListSortName, dir: Dir) => listHref("universes", { show }, sort, dir);
 
 const plural = (n: number) => `${n} universe${n === 1 ? "" : "s"}`;
 
@@ -48,11 +51,13 @@ function UniverseRowItem({ u }: { u: UniverseSummary }) {
 }
 
 /** *Started 4 · All 5*: real links, so a reload and Back keep the cut; the open one carries `aria-current`. */
-function UniverseChips({ show, counts }: { show: SeriesShow; counts: { started: number; all: number } }) {
+function UniverseChips({ show, counts, sort, dir }: {
+  show: SeriesShow; counts: { started: number; all: number }; sort: ListSortName; dir: Dir;
+}) {
   return (
     <div className="filters genre-row series-chips" role="group" aria-label="Show">
       {(["started", "all"] as const).map((k) => (
-        <Link key={k} prefetch={false} href={UNIVERSES_HREF[k]} className="chip" aria-current={k === show || undefined}
+        <Link key={k} prefetch={false} href={cutHref(k, sort, dir)} className="chip" aria-current={k === show || undefined}
               aria-label={`${k === "started" ? "Started" : "All"}, ${plural(counts[k])}`}>
           {k === "started" ? "Started" : "All"} <span className="n">{counts[k]}</span>
         </Link>
@@ -68,9 +73,12 @@ function UniverseChips({ show, counts }: { show: SeriesShow; counts: { started: 
  * started, then complete (the query's order). With no universes at all it is an empty slate saying they come
  * from a book's superseries in Calibre (`#superseries`, D-90); with none started it names *All* and its count,
  * never a blank page (the chips stay, so the way out is a tap). The *Series · Universes* row heads every state.
+ * *Sort* (task 5.47, D-227 (2)) sits in its own row under the chips while there are rows to sort, *In progress
+ * first* by default; the chips keep it.
  */
-export default function UniversesList({ universes, show, counts, seriesCount }: {
+export default function UniversesList({ universes, show, counts, seriesCount, sort = "in-progress", dir = "asc" }: {
   universes: UniverseSummary[]; show: SeriesShow; counts: { started: number; all: number }; seriesCount: number;
+  sort?: ListSortName; dir?: Dir;
 }) {
   const tabs = <BookListTabs current="universes" counts={{ series: seriesCount, universes: counts.all }} />;
   if (counts.all === 0) {
@@ -93,10 +101,15 @@ export default function UniversesList({ universes, show, counts, seriesCount }: 
         <p className="lede">{UNIVERSES_LEDE}</p>
       </div>
       {tabs}
-      <UniverseChips show={show} counts={counts} />
+      <UniverseChips show={show} counts={counts} sort={sort} dir={dir} />
+      {universes.length > 0 && (
+        <div className="filters list-sort" role="group" aria-label="Order">
+          <ListSort list="universes" params={{ show }} sort={sort} dir={dir} />
+        </div>
+      )}
       {universes.length === 0 ? (
         <div className="series-list">
-          <EmptySlate title="Nothing started yet" href={UNIVERSES_HREF.all} label={`All ${plural(counts.all)}`}>
+          <EmptySlate title="Nothing started yet" href={cutHref("all", sort, dir)} label={`All ${plural(counts.all)}`}>
             A universe shows here once you read or start a book in it, or follow it.
           </EmptySlate>
         </div>
