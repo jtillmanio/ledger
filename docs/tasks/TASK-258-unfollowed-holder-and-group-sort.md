@@ -1,7 +1,7 @@
 ---
 id: TASK-258
 title: 5.47 A holder you don't follow isn't a row, and the group lists sort
-status: In progress
+status: Review
 depends_on: [TASK-252]
 size: M
 model: opus
@@ -29,7 +29,7 @@ A universe or series you set to *Not following* stops appearing on Progress just
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim): (proposed; the owner agrees it by merging or edits it first)
+- [x] AC-1 (roadmap **Check:**, verbatim): (proposed; the owner agrees it by merging or edits it first)
 `npm test`: with universe U set *Not following* (`off`) holding series S
 followed `reading` (book 1 read, book 2 To read), `progressRows` lists S
 under *In the middle of* as a root and lists no U row; with U `tracking`
@@ -43,9 +43,9 @@ sort named in today's order. In the browser (0.11) at 390 and 1280px: on
 the *Sort* dropdown names the list's default first; choosing *Name*
 reorders the rows and puts `sort=name` in the URL; choosing the default
 puts back today's order; axe passes.
-- [ ] AC-2: Given U `off` with no followed level under it and every book read, U is still listed under *Completed* (its own section), and given U with no follow row holding S as in AC-1, U holds S (only a stored `off` stops the roll-up).
-- [ ] AC-3: Given Progress sorted by *Name*, a parent's nested rows are A–Z among themselves under it, and *Waiting for the next one* (TASK-252) and *On hold* sort the same way; a sort name the list doesn't know falls back to its default, as `parseSort` does for the Library.
-- [ ] AC-4: The four lists meet the UX floor (`docs/04-design.md` § 10): the dropdown's chip names the sort and its direction in text (*Sort: Name, A to Z*), opens and chooses by keyboard, has a 44px target on the phone, and nothing resolves to `--danger`.
+- [x] AC-2: Given U `off` with no followed level under it and every book read, U is still listed under *Completed* (its own section), and given U with no follow row holding S as in AC-1, U holds S (only a stored `off` stops the roll-up).
+- [x] AC-3: Given Progress sorted by *Name*, a parent's nested rows are A–Z among themselves under it, and *Waiting for the next one* (TASK-252) and *On hold* sort the same way; a sort name the list doesn't know falls back to its default, as `parseSort` does for the Library.
+- [x] AC-4: The four lists meet the UX floor (`docs/04-design.md` § 10): the dropdown's chip names the sort and its direction in text (*Sort: Name, A to Z*), opens and chooses by keyboard, has a 44px target on the phone, and nothing resolves to `--danger`.
 
 ## Out of scope
 
@@ -70,6 +70,14 @@ puts back today's order; axe passes.
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- The group lists' dropdown landed in its own `ListSort.tsx`, driven by `list-sort.ts` and `listOrder`, not in `BookSort.tsx` as TASK-259's Context says; two URL and label choices 5.48 can take or leave → docs/tasks/TASK-259-book-lists-sort.md § Context
+- The `/progress` row says D-227's holder rule and the *Sort* (approved at plan) → docs/02-architecture.md § 5. Routes and data access (done in this PR)
+- The `/books/series` and `/books/shelves` rows could say their *Sort* too (not approved at plan; the follow-ups check) → docs/OWNER-CHECKLIST.md § Approvals from follow-ups (queued for approval)
+- `test/progress-lib.test.ts` was listed in the plan but needed no change (spec-reviewer) → not tracked: `progressHref` now calls `listHref`, which `test/list-sort.test.ts` covers
+- AC-3's unknown sort is asserted on `parseListSort`, not through a page (test-auditor) → not tracked: every page parses through it, and ui-verifier checked `?sort=bogus` and `?dir=bogus` in the browser
+- *Recently read*'s lateral per row on Series, Universes and Shelves (schema-reviewer) → not tracked: it runs only when that sort is chosen, and `test/query-budget.test.ts` passes
+- A universe set *On hold* that holds a series being read is drawn under *In the middle of* (ui-verifier) → not tracked: 5.41's rule (D-224), a tree takes the most active section of what it holds
 
 ## Plan
 
@@ -103,7 +111,7 @@ Approved by the owner, recommendations included (2026-12-12, "approve plan with 
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 FAIL(3: ci-scope mapped `BookSort` to books, two skeleton chip counts) → R2 PASS | Browser R1 FAIL(2: *In progress first* listed twice in the menu) → R2 PASS | Schema R1 APPROVE (2 MINOR: a comment, answered; the laterals, not tracked) | Spec R1 APPROVE | Audit R1 PASS (21 of 30 sort cases and every e2e test fail on base; the AC-2 tests are guards) | UI R1 PASS (6 viewports; Shelves' chip by e2e only, the dev data has no shelves) | CI run 49072324673 green | Claude PR review: no issues
 
 ## Blocked
 
@@ -111,7 +119,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 1
+- First-pass AC FAILs: 1 (AC-1 browser: the duplicate menu label on Series and Universes)
+- Plan revisions after approval: 4

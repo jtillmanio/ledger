@@ -708,6 +708,12 @@ and notes where it went.
       plan gate is in `docs/03-data-model.md` § 4.1 and the task's Plan; the rules file is where the next
       writer of a plan row will look.
       *after the switch:* one sentence in the rules file; the code and the data model already say it.
+- [ ] Update `docs/02-architecture.md` § 5. Routes and data access (from TASK-258, 5.47, PR #475; D-227 (2)):
+      the `/books/shelves` row gains "a *Sort* dropdown, *Name* first, in `?sort=` (task 5.47)", and the
+      `/books/series` row "a *Sort* dropdown, *In progress first* first, in `?sort=` beside `?show=` (task
+      5.47; `/books/universes` the same)". The plan approved only the `/progress` row, which PR #475 carries.
+      *after the switch:* two sentences in the architecture doc; the code, the mockup and `mockups-index.md`
+      already say it.
 
 ---
 

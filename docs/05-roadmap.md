@@ -6802,7 +6802,7 @@ it is converted.
     finish follows W and puts book 2 On deck, as before; with W `off` and book
     2 read, finishing book 1 follows D and puts book 3 On deck.
 
-- ☐ 5.47 **A holder you don't follow isn't a row, and the group lists sort**
+- ☑ 5.47 **A holder you don't follow isn't a row, and the group lists sort**
   · M. Owner intake, 2026-12-12 (D-227, **amends D-224 (1)** as TASK-249's
   plan gate settled it). The owner set a universe to *Not following* and
   still saw it on `/progress`, holding a series they follow *Reading*: since

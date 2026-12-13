@@ -25,6 +25,7 @@ Status' *In flight* and *Done*, an author's page and *Coming out* can each be so
 - **Not sorted** (D-227): *Up next*, *Listen next*, a series page, Top books, a shelf's books.
 - Design: `design/mockups.html` § `status` (In flight, Done), § `author`, § `releases`; the Library's *Sort* in § `blist` is the pattern. The mockup draws the dropdown on the four lists at 390 and 1280px before it is built (`ui.redrawFiles`).
 - Decisions: D-227, D-110. Hard rules 2, 6.
+- *From TASK-258 (5.47, PR #475):* the group lists' dropdown is not in `BookSort.tsx` after all: it is `src/components/ListSort.tsx` (its own file, since `test/ci-scope.test.ts` maps `BookSort` to the books area and `/progress` is shared, D-173), driven by `src/lib/list-sort.ts` (`LIST_SORTS`, `LIST_SORT_INFO`, `LIST_CHOICES` per list, `parseListSort`, `listHref`, `listSortChoices`, `listSortChipText`/`listSortChipName`), and ordered in SQL by `listOrder(sort, dir, cols)` in `src/db/queries.ts` beside `libraryOrder`. The Library's `BookSort` is unchanged; `library-sort.ts` now exports `midSentence`. Two choices 5.48 can take or leave: a dropdown choice names its sort in the URL even when it is the default (so choosing the default is visible as `?sort=<default>`; tabs and chips leave it out), and a direction whose words equal a sort's label (*In progress first*) is not listed twice.
 
 ## Acceptance criteria
 
