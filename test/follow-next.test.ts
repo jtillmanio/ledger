@@ -188,3 +188,51 @@ describe("Next in, under Now (AC-3)", () => {
     expect(await nextIn("s-1")).toBeNull();
   });
 });
+
+// Task 5.51 (TASK-262, D-227 (5)): in a reread pass (5.50) a follow's next is the pass's: the first live book not DNF
+// and not reread since the pass's day. follow_next names it for *Or keep going*, whose *Start* is 1.5's *Read again*.
+describe("5.51: a reread pass's next in Or keep going", () => {
+  /** Logs a finished read through the status write, so each read's reread_of is the one before it. */
+  async function logRead(id: string, on: string) {
+    const w = await import("../src/db/writes");
+    await w.saveBookStatus(USER, { bookId: id, status: "reading", start: { on, precision: "exact" } });
+    await w.saveBookStatus(USER, { bookId: id, status: "read", finish: { on, precision: "exact" } });
+  }
+
+  it("5.51 AC-3: with book 1 reread and book 2 not, Or keep going names book 2 (Read) with the pass's count; Start is Read again, and its finish's read is a reread of book 2's last", async () => {
+    await series("s", 3);
+    for (const i of [1, 2, 3]) await logRead(`s-${i}`, "2026-03-01");
+    await sql`UPDATE series_follows SET reread_from = '2026-06-01' WHERE series_id = 's'`;
+    await logRead("s-1", "2026-07-01");
+
+    const [row] = await q.keepGoing(USER, PERIOD, 3);
+    expect(row).toMatchObject({ id: "s-2", kind: "series", name: "Series s", status: "read", pass: true, read: 1, total: 3 });
+    expect((await sql`SELECT book_id FROM follow_next WHERE user_id = ${USER} AND entity_id = 's'`).map((r) => r.book_id))
+      .toEqual(["s-2"]);
+
+    // *Start*: the row's write (StartBook, useBookVerb), Read to Reading. It writes no read; book 2 is in hand, so
+    // the pass names nothing next.
+    const w = await import("../src/db/writes");
+    await w.saveBookStatus(USER, { bookId: "s-2", status: "reading" });
+    expect(await sql`SELECT 1 FROM follow_next WHERE user_id = ${USER} AND entity_id = 's'`).toHaveLength(0);
+    const [prev] = await sql<{ id: number }[]>`SELECT id FROM read_events WHERE book_id = 's-2' ORDER BY id`;
+    // Its start is today's, stamped by the Start above, so it finishes today.
+    const { today } = await import("../src/lib/finish-date");
+    await w.saveBookStatus(USER, { bookId: "s-2", status: "read", finish: { on: today(), precision: "exact" } });
+    const reads = await sql<{ id: number; reread_of: number | null }[]>`
+      SELECT id, reread_of FROM read_events WHERE book_id = 's-2' ORDER BY id`;
+    expect(reads).toHaveLength(2);
+    expect(reads[1].reread_of).toBe(prev.id);
+    expect((await q.keepGoing(USER, PERIOD, 3)).map((r) => r.id)).toEqual(["s-3"]);
+  });
+
+  it("5.51: off a pass a Read book is never next, and a pass skips a DNF book", async () => {
+    await series("s", 3);
+    await read("s-1", "2026-03-01");
+    await status("s-2", "dnf");
+    await status("s-3", "to_read");
+    expect((await q.keepGoing(USER, PERIOD, 3)).map((r) => [r.id, r.pass])).toEqual([["s-3", false]]);
+    await sql`UPDATE series_follows SET reread_from = '2026-06-01' WHERE series_id = 's'`;
+    expect((await q.keepGoing(USER, PERIOD, 3)).map((r) => [r.id, r.status, r.pass])).toEqual([["s-1", "read", true]]);
+  });
+});

@@ -30,7 +30,7 @@ const FIGURES: PlanFigures = {
 const suggestion = (id: string, reason: SuggestionReason, detail: string, rank: number): PlanSuggestion => ({
   id, title: `Title ${id}`, author: null, universe: null, series: null, seriesPosition: null,
   authorId: null, seriesId: null, universeId: null, reason, detail, rank, status: "to_read", reread: false,
-  unlisted: false, period: null, words: 90_000, estimated: false,
+  unlisted: false, period: null, words: 90_000, estimated: false, follows: [],
 });
 
 // The roadmap Check's fixture as TASK-225's answer has it: D On deck, S's next book, A's book, and a release.

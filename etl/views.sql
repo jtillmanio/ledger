@@ -1004,23 +1004,33 @@ GROUP BY s.user_id, s.id, s.name, f.state;
 -- total are the progress view's (a series' stated total_books); last_read_on
 -- is the follow's latest dated finish over its live books (book_reads), NULL
 -- with none: the dashboard lists the follow most recently read in first.
+-- A reread pass (task 5.51, D-227 (5); 5.50's reread_from): a subseries, series
+-- or universe followed Reading with a pass on holds instead every live book
+-- not DNF with no read (book_reads, a listen included) finished on or after
+-- the pass's day, a Read book included, in the same order: reread_next's rule,
+-- so its first book is reread_next's. read and total are then the pass's
+-- (pass_read, pass_total), and pass, the last column, is true; false off a
+-- pass, where the queue is as it was. A pass that is over holds nothing.
 -- Nothing is stored (hard rule 2).
 CREATE OR REPLACE VIEW follow_queue AS
 WITH follows AS (
   SELECT p.user_id, 'subseries'::text AS kind, p.subseries_id AS entity_id, p.name,
-         p.books_read::int AS read, p.books_listed::int AS total
+         COALESCE(p.pass_read, p.books_read)::int AS read, COALESCE(p.pass_total, p.books_listed)::int AS total,
+         p.reread_from
   FROM subseries_progress p WHERE p.follow_state = 'reading'
   UNION ALL
-  SELECT p.user_id, 'series', p.series_id, p.name, p.books_read::int, p.total_books::int
+  SELECT p.user_id, 'series', p.series_id, p.name,
+         COALESCE(p.pass_read, p.books_read)::int, COALESCE(p.pass_total, p.total_books)::int, p.reread_from
   FROM series_progress p WHERE p.follow_state = 'reading'
   UNION ALL
-  SELECT p.user_id, 'universe', p.universe_id, p.name, p.books_read::int, p.books_listed::int
+  SELECT p.user_id, 'universe', p.universe_id, p.name,
+         COALESCE(p.pass_read, p.books_read)::int, COALESCE(p.pass_total, p.books_listed)::int, p.reread_from
   FROM universe_progress p WHERE p.follow_state = 'reading'
   UNION ALL
-  SELECT p.user_id, 'author', p.author_id, p.name, p.books_read::int, p.books_listed::int
+  SELECT p.user_id, 'author', p.author_id, p.name, p.books_read::int, p.books_listed::int, NULL::date
   FROM author_progress p WHERE p.follow_state = 'reading'
   UNION ALL
-  SELECT p.user_id, 'shelf', p.shelf_id, p.name, p.books_read::int, p.books_listed::int
+  SELECT p.user_id, 'shelf', p.shelf_id, p.name, p.books_read::int, p.books_listed::int, NULL::date
   FROM shelf_progress p WHERE p.follow_state = 'reading'
 ), members AS (
   -- Each follow's live books, with the place its kind orders them by.
@@ -1045,28 +1055,36 @@ WITH follows AS (
   WHERE r.finished_on IS NOT NULL
   GROUP BY m.user_id, m.kind, m.entity_id
 ), open AS (
-  SELECT m.*, st.status
+  SELECT m.*, st.status, f.reread_from IS NOT NULL AS pass
   FROM members m
+  JOIN follows f ON f.user_id = m.user_id AND f.kind = m.kind AND f.entity_id = m.entity_id
   LEFT JOIN book_status st ON st.user_id = m.user_id AND st.book_id = m.book_id
-  WHERE st.status IS NULL OR st.status IN ('to_read', 'unlisted', 'reading', 'listening')
+  WHERE CASE WHEN f.reread_from IS NULL
+             THEN st.status IS NULL OR st.status IN ('to_read', 'unlisted', 'reading', 'listening')
+             ELSE st.status IS DISTINCT FROM 'dnf'
+                  AND NOT EXISTS (SELECT 1 FROM book_reads r
+                                  WHERE r.user_id = m.user_id AND r.book_id = m.book_id
+                                    AND r.finished_on >= f.reread_from) END
 )
 SELECT o.user_id, o.kind, o.entity_id, f.name, o.book_id, o.status,
        row_number() OVER (PARTITION BY o.user_id, o.kind, o.entity_id
                           ORDER BY o.pos NULLS LAST, o.title, o.book_id)::int AS rank,
-       f.read, f.total, lr.last_read_on
+       f.read, f.total, lr.last_read_on, o.pass
 FROM open o
 JOIN follows f ON f.user_id = o.user_id AND f.kind = o.kind AND f.entity_id = o.entity_id
 LEFT JOIN last_read lr ON lr.user_id = o.user_id AND lr.kind = o.kind AND lr.entity_id = o.entity_id;
 
--- Each follow's next book (task 2.2d, D-108): its first open book, listed only
--- when it is unread (to read, unlisted, or no status). One in hand (reading or
--- listening) means you are already on it: no row. A follow with nothing open
--- has none either. The dashboard's *Or keep going* reads it, and so will
--- 2.10b's plan sheet, so the two can't disagree.
+-- Each follow's next book (task 2.2d, D-108): its first open book, unless it is
+-- in hand (reading or listening): you are already on it, so no row. Off a pass
+-- that leaves only an unread one (to read, unlisted, or no status); in a reread
+-- pass (task 5.51) a Read book too, the pass's next (reread_next's), and pass is
+-- true. A follow with nothing open has none either. The dashboard's *Or keep
+-- going* reads it, and so does 2.10b's plan sheet (from follow_queue, past what
+-- is placed, 5.51), so the two can't disagree.
 CREATE OR REPLACE VIEW follow_next AS
-SELECT q.user_id, q.kind, q.entity_id, q.name, q.book_id, q.read, q.total, q.last_read_on
+SELECT q.user_id, q.kind, q.entity_id, q.name, q.book_id, q.read, q.total, q.last_read_on, q.pass
 FROM follow_queue q
-WHERE q.rank = 1 AND (q.status IS NULL OR q.status IN ('to_read', 'unlisted'));
+WHERE q.rank = 1 AND (q.status IS NULL OR q.status NOT IN ('reading', 'listening'));
 
 -- A reread pass's next book (task 5.50, D-227 (4)): for each subseries, series
 -- and universe with a pass on (its progress view's reread_from, so an 'off'
@@ -1180,10 +1198,14 @@ $$;
 -- place); p_today is the Eastern day. STABLE and SQL, so it cannot write:
 -- nothing is stored or cached (hard rule 2). One row per book, in its first
 -- group, in this order (rank 1… within each):
---   next_in_series  follow_next for each subseries, series and universe followed
---                   Reading; a book next in several names the narrowest. The
---                   follow most recently read in first, then by name.
---   next_on_shelf   follow_next for each shelf followed Reading, likewise.
+--   next_in_series  for each subseries, series and universe followed Reading,
+--                   its first follow_queue book not placed for the target (task
+--                   5.51: placed below), unless it is in hand: off the plan,
+--                   follow_next's book. In a reread pass a Read book, the pass's
+--                   next, its line *you've reread n of N*. A book next in several
+--                   names the narrowest. The follow most recently read in first,
+--                   then by name.
+--   next_on_shelf   the same for each shelf followed Reading.
 --   from_author     every unread book of an author followed Reading, in
 --                   follow_queue's order (earliest published first), so
 --                   follow_next's book leads.
@@ -1214,7 +1236,7 @@ $$;
 -- Groups 1-4 take what follow_next does (to read, Unlisted, no status), flagged
 -- `unlisted` for the sheet's tag (1.22); groups 5-9 take to_read only. So a read,
 -- reading, listening or DNF book never appears, nor any later status (5.15's
--- parking). A book already planned in the target is left out (for a year, a
+-- parking), except a reread pass's Read book in groups 1-2 and a reread On deck. A book already planned in the target is left out (for a year, a
 -- book planned anywhere in it); one planned elsewhere carries its period
 -- (to_read_level's, or a reread On deck's: 'on_deck'), for the sheet's *Move
 -- here*. For a year, a Read book's done rows (reads finished where they were
@@ -1224,8 +1246,15 @@ $$;
 -- an earlier live book still unread: no status, to_read, unlisted or parked.
 -- Reading, listening, read and DNF count as started. A position compares only
 -- where both books have one, so a book with none is never held and never holds.
+-- A placed book (task 5.51, D-227 (5)) never holds either: one On deck, or
+-- planned at or before the target, a bare year after its own quarters (book 1
+-- in bare 2027 holds book 2 back from 2027-Q2, not from 2028-Q1).
 -- On deck is the owner's own pick (D-37), listed as it is. Universe order isn't
 -- used: a universe's later series start fresh.
+-- follows (5.51) lists, for a book of groups 1-2, every follow (`series:<id>`,
+-- `subseries:…`, `universe:…`, `shelf:…`) it is the next of for the target,
+-- NULL for any other: placing it, the sheet asks for that follow's next
+-- (planNext), which this same call answers once the book is planned.
 -- *Recommended* (task 5.38c, D-220, amending D-104): rec_rank, rec_reason and
 -- rec_detail place each book of groups 1-5 in one ranked list, each book once,
 -- beside its by-reason row (reason, detail, rank unchanged); NULL for a book
@@ -1244,7 +1273,8 @@ $$;
 DROP FUNCTION IF EXISTS plan_suggestions(text, text, bigint, date) CASCADE;
 CREATE OR REPLACE FUNCTION plan_suggestions(p_user text, p_target text, p_room bigint, p_today date)
 RETURNS TABLE (book_id text, reason text, detail text, rank int, status text, unlisted boolean,
-               period text, words int, word_source text, rec_rank int, rec_reason text, rec_detail text)
+               period text, words int, word_source text, rec_rank int, rec_reason text, rec_detail text,
+               follows text[])
 LANGUAGE sql STABLE AS $$
 WITH span AS (
   SELECT t.year, t.quarter, t.starts,
@@ -1272,8 +1302,25 @@ WITH span AS (
                       AND (pp.period = p_target
                            OR s.quarter IS NULL AND pp.year = s.year
                               AND (st.status IS DISTINCT FROM 'read' OR pp.reread)))
+), placed AS (
+  -- Books placed for the target (task 5.51, D-227 (5)): On deck, or planned in a
+  -- period at or before it, periods ordered by (year, quarter), a bare year
+  -- after its own quarters (as 5): so for 2027-Q2 a book in 2027-Q1, 2027-Q2,
+  -- 2026 or 2026-Q4 is placed and one in bare 2027 is not; for the year 2027,
+  -- anything in 2027 is. A Read book counts only its planned reread, never the
+  -- done rows of reads finished where they were planned.
+  SELECT DISTINCT pp.book_id
+  FROM plan_period pp
+  CROSS JOIN span s
+  LEFT JOIN book_status st ON st.user_id = pp.user_id AND st.book_id = pp.book_id
+  WHERE pp.user_id = p_user
+    AND (st.status IS DISTINCT FROM 'read' OR pp.reread)
+    AND (pp.level = 'on_deck'
+         OR (pp.year, COALESCE(pp.quarter, 5)) <= (s.year, COALESCE(s.quarter, 5)))
 ), held AS (
-  -- Books waiting on an earlier unread book of their series or subseries (2.10c).
+  -- Books waiting on an earlier unread book of their series or subseries (2.10c)
+  -- that isn't placed (5.51): book 1 planned in the target, earlier or On deck
+  -- no longer holds book 2.
   -- Two EXISTS, not one with an OR inside: the series probe then uses
   -- books_live_series_idx, and the call costs what it did before the filter
   -- (~26 ms at 1.4k books; one OR'd probe took ~71).
@@ -1284,12 +1331,27 @@ WITH span AS (
                  LEFT JOIN book_status es ON es.user_id = p_user AND es.book_id = e.id
                  WHERE e.deleted_at IS NULL
                    AND e.series_id = b.series_id AND e.series_position < b.series_position
-                   AND (es.status IS NULL OR es.status IN ('to_read', 'unlisted', 'parked')))
+                   AND (es.status IS NULL OR es.status IN ('to_read', 'unlisted', 'parked'))
+                   AND NOT EXISTS (SELECT 1 FROM placed pl WHERE pl.book_id = e.id))
          OR EXISTS (SELECT 1 FROM books e
                     LEFT JOIN book_status es ON es.user_id = p_user AND es.book_id = e.id
                     WHERE e.deleted_at IS NULL
                       AND e.subseries_id = b.subseries_id AND e.subseries_position < b.subseries_position
-                      AND (es.status IS NULL OR es.status IN ('to_read', 'unlisted', 'parked'))))
+                      AND (es.status IS NULL OR es.status IN ('to_read', 'unlisted', 'parked'))
+                      AND NOT EXISTS (SELECT 1 FROM placed pl WHERE pl.book_id = e.id)))
+), follow_next_for AS (
+  -- Each Reading subseries', series', universe's and shelf's next book for the
+  -- target (task 5.51): its first follow_queue book not placed, offered unless
+  -- it is in hand (reading, listening), as follow_next does. In a reread pass a
+  -- Read book, the pass's next. Off the plan this is follow_next's book.
+  SELECT n.* FROM (
+    SELECT DISTINCT ON (q.kind, q.entity_id) q.*
+    FROM follow_queue q
+    WHERE q.user_id = p_user AND q.kind IN ('subseries', 'series', 'universe', 'shelf')
+      AND NOT EXISTS (SELECT 1 FROM placed pl WHERE pl.book_id = q.book_id)
+    ORDER BY q.kind, q.entity_id, q.rank
+  ) n
+  WHERE n.status IS NULL OR n.status NOT IN ('reading', 'listening')
 ), top_genre AS (
   -- Each live book's top-level genres, Calibre's (book_genre_levels, task
   -- 4.5); one spelling of each whatever its case, so
@@ -1317,32 +1379,37 @@ WITH span AS (
 ), cand AS (
   -- grp is the group; narrow picks the narrowest follow of a book next in
   -- several; ord is the place in its group before a book lands elsewhere;
-  -- since is the day of the source Recommended ranks by (5.38c), groups 1-5 only.
-  SELECT 1 AS grp, f.book_id, 'Next in ' || f.name || ' · you''ve read ' || f.read || ' of ' || f.total AS detail,
+  -- since is the day of the source Recommended ranks by (5.38c), groups 1-5 only;
+  -- follow is the follow (kind:id) whose next book it is, groups 1-2 only (5.51).
+  SELECT 1 AS grp, f.book_id,
+         'Next in ' || f.name || ' · you''ve ' || CASE WHEN f.pass THEN 'reread ' ELSE 'read ' END
+           || f.read || ' of ' || f.total AS detail,
          array_position(ARRAY['subseries', 'series', 'universe'], f.kind) AS narrow,
          row_number() OVER (ORDER BY f.last_read_on DESC NULLS LAST, f.name, f.entity_id) AS ord,
-         f.last_read_on::date AS since
-  FROM follow_next f WHERE f.user_id = p_user AND f.kind IN ('subseries', 'series', 'universe')
+         f.last_read_on::date AS since, f.kind || ':' || f.entity_id AS follow
+  FROM follow_next_for f WHERE f.kind IN ('subseries', 'series', 'universe')
   UNION ALL
   SELECT 2, f.book_id, 'Next on ' || f.name || ' · you''ve read ' || f.read || ' of ' || f.total, 0,
-         row_number() OVER (ORDER BY f.last_read_on DESC NULLS LAST, f.name, f.entity_id), f.last_read_on::date
-  FROM follow_next f WHERE f.user_id = p_user AND f.kind = 'shelf'
+         row_number() OVER (ORDER BY f.last_read_on DESC NULLS LAST, f.name, f.entity_id), f.last_read_on::date,
+         f.kind || ':' || f.entity_id
+  FROM follow_next_for f WHERE f.kind = 'shelf'
   UNION ALL
   SELECT 3, f.book_id, 'More from ' || f.name || ' · you''ve read ' || f.read || ' of ' || f.total, 0,
-         row_number() OVER (ORDER BY f.last_read_on DESC NULLS LAST, f.name, f.entity_id, f.rank), f.last_read_on::date
+         row_number() OVER (ORDER BY f.last_read_on DESC NULLS LAST, f.name, f.entity_id, f.rank), f.last_read_on::date,
+         NULL
   FROM follow_queue f
   WHERE f.user_id = p_user AND f.kind = 'author' AND (f.status IS NULL OR f.status IN ('to_read', 'unlisted'))
   UNION ALL
   SELECT 4, b.id, 'You''ve read ' || ra.n || ' by ' || ra.name || ' · last in ' || extract(year FROM ra.last_read_on), 0,
          row_number() OVER (ORDER BY ra.last_read_on DESC, ra.name, ra.author_id, b.published_year NULLS LAST, b.title, b.id),
-         ra.last_read_on::date
+         ra.last_read_on::date, NULL
   FROM book b JOIN read_author ra ON ra.author_id = b.author_id
   WHERE (b.status IS NULL OR b.status IN ('to_read', 'unlisted'))
     AND NOT EXISTS (SELECT 1 FROM listed_level l WHERE l.user_id = p_user AND l.book_id = b.id AND l.level = 'on_deck')
   UNION ALL
   -- An On deck row's day added is its Eastern day (D-67), so it ties with a read finished that day.
   SELECT 5, b.id, 'On deck', 0, row_number() OVER (ORDER BY l.ordinal, b.id),
-         (rp.added_at AT TIME ZONE 'America/New_York')::date
+         (rp.added_at AT TIME ZONE 'America/New_York')::date, NULL
   FROM book b JOIN listed_level l ON l.user_id = p_user AND l.book_id = b.id
   LEFT JOIN reading_plan rp ON rp.user_id = p_user AND rp.book_id = b.id AND rp.period = 'on_deck'
   WHERE l.level = 'on_deck' AND b.status = CASE WHEN l.reread THEN 'read' ELSE 'to_read' END
@@ -1352,26 +1419,26 @@ WITH span AS (
   SELECT 6, b.id, 'Out ' || (ARRAY['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'])
                               [substr(r.release_date, 6, 2)::int]
                   || ' ' || substr(r.release_date, 9, 2)::int || ', ' || left(r.release_date, 4), 0,
-         row_number() OVER (ORDER BY r.release_date, b.title, b.id), NULL::date
+         row_number() OVER (ORDER BY r.release_date, b.title, b.id), NULL::date, NULL
   FROM book b JOIN releases r ON r.book_id = b.id CROSS JOIN span s
   WHERE b.status = 'to_read' AND r.release_date ~ '^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$'
     AND r.release_date >= to_char(s.starts, 'YYYY-MM-DD') AND r.release_date < to_char(s.ends, 'YYYY-MM-DD')
   UNION ALL
   -- The last 90 days are today and the 89 before it, Eastern.
   SELECT 7, b.id, 'Added ' || to_char(b.added_at AT TIME ZONE 'America/New_York', 'FMMon FMDD, YYYY'), 0,
-         row_number() OVER (ORDER BY b.added_at DESC, b.title, b.id), NULL::date
+         row_number() OVER (ORDER BY b.added_at DESC, b.title, b.id), NULL::date, NULL
   FROM book b
   WHERE b.status = 'to_read'
     AND b.added_at >= (p_today - 89)::timestamp AT TIME ZONE 'America/New_York'
     AND b.added_at < (p_today + 1)::timestamp AT TIME ZONE 'America/New_York'
   UNION ALL
   SELECT 8, b.id, round(b.words / 1000.0) || 'k words · fits the ' || floor(p_room / 1000.0) || 'k left', 0,
-         row_number() OVER (ORDER BY b.words DESC, b.title, b.id), NULL::date
+         row_number() OVER (ORDER BY b.words DESC, b.title, b.id), NULL::date, NULL
   FROM book b
   WHERE b.status = 'to_read' AND b.words <= p_room
   UNION ALL
   SELECT 9, g.book_id, g.genres || ' · none read in ' || extract(year FROM p_today), 0,
-         row_number() OVER (ORDER BY g.genres, g.title, g.book_id), NULL::date
+         row_number() OVER (ORDER BY g.genres, g.title, g.book_id), NULL::date, NULL
   FROM (
     SELECT b.id AS book_id, b.title, string_agg(t.genre, ', ' ORDER BY t.genre) AS genres
     FROM book b JOIN top_genre t ON t.book_id = b.id
@@ -1399,20 +1466,34 @@ WITH span AS (
   SELECT r.book_id, r.grp, r.detail,
          row_number() OVER (ORDER BY r.since DESC NULLS LAST, r.grp, r.ord, r.book_id)::int AS rec_rank
   FROM rec_source r
+), follows AS (
+  -- Every follow a book is the next of for the target (5.51), so the sheet can
+  -- ask for that follow's next once the book is placed (planNext).
+  SELECT c.book_id, array_agg(DISTINCT c.follow ORDER BY c.follow) AS follows
+  FROM live c WHERE c.follow IS NOT NULL
+  GROUP BY c.book_id
 )
 SELECT p.book_id,
        (ARRAY['next_in_series', 'next_on_shelf', 'from_author', 'from_read_author', 'on_deck',
               'coming_out', 'recently_added', 'fits_room', 'genre_change'])[p.grp],
        p.detail,
        row_number() OVER (PARTITION BY p.grp ORDER BY p.ord)::int,
-       b.status, COALESCE(b.status = 'unlisted', false), l.period, b.words, b.word_source,
+       b.status, COALESCE(b.status = 'unlisted', false), COALESCE(l.period, rr.period), b.words, b.word_source,
        r.rec_rank,
        (ARRAY['next_in_series', 'next_on_shelf', 'from_author', 'from_read_author', 'on_deck'])[r.grp],
-       r.detail
+       r.detail, fo.follows
 FROM picked p
 JOIN book b ON b.id = p.book_id
 LEFT JOIN listed_level l ON l.user_id = p_user AND l.book_id = p.book_id
+-- A pass's Read book (5.51) carries its planned reread's period, if any, for *Move here*.
+LEFT JOIN LATERAL (
+  SELECT pp.period FROM plan_period pp
+  WHERE b.status = 'read' AND pp.user_id = p_user AND pp.book_id = p.book_id AND pp.reread
+  ORDER BY pp.level = 'on_deck', pp.year, pp.quarter NULLS LAST
+  LIMIT 1
+) rr ON true
 LEFT JOIN rec r ON r.book_id = p.book_id
+LEFT JOIN follows fo ON fo.book_id = p.book_id
 ORDER BY p.grp, p.ord
 $$;
 

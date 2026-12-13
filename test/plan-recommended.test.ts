@@ -228,6 +228,8 @@ describe("the function's columns (AC-6)", () => {
     const [{ cols }] = await sql`
       SELECT pg_get_function_result('plan_suggestions(text,text,bigint,date)'::regprocedure) AS cols`;
     expect(cols).toBe("TABLE(book_id text, reason text, detail text, rank integer, status text, unlisted boolean, "
-      + "period text, words integer, word_source text, rec_rank integer, rec_reason text, rec_detail text)");
+      + "period text, words integer, word_source text, rec_rank integer, rec_reason text, rec_detail text, "
+      // follows (task 5.51): the follows a book of groups 1-2 is the next of, for the sheet's ask after a placement.
+      + "follows text[])");
   });
 });

@@ -1384,7 +1384,8 @@ DECLARE got text;
 BEGIN
   SELECT string_agg(column_name, ',' ORDER BY ordinal_position) INTO got
   FROM information_schema.columns WHERE table_name = 'follow_next';
-  IF got IS DISTINCT FROM 'user_id,kind,entity_id,name,book_id,read,total,last_read_on' THEN
+  -- pass (task 5.51): the follow is in a reread pass, last so CREATE OR REPLACE adds it to a live view.
+  IF got IS DISTINCT FROM 'user_id,kind,entity_id,name,book_id,read,total,last_read_on,pass' THEN
     RAISE EXCEPTION 'follow_next columns wrong: %', got;
   END IF;
   -- AC-1, AC-2: one row per follow at reading with a next book, and only those.
@@ -1440,7 +1441,7 @@ BEGIN
   SELECT pg_get_function_result('plan_suggestions(text,text,bigint,date)'::regprocedure) INTO got;
   IF got IS DISTINCT FROM 'TABLE(book_id text, reason text, detail text, rank integer, status text, '
                        || 'unlisted boolean, period text, words integer, word_source text, '
-                       || 'rec_rank integer, rec_reason text, rec_detail text)' THEN
+                       || 'rec_rank integer, rec_reason text, rec_detail text, follows text[])' THEN
     RAISE EXCEPTION 'plan_suggestions columns wrong: %', got;
   END IF;
   SELECT string_agg(reason || ':' || book_id || ':' || rank || CASE WHEN unlisted THEN ':unlisted' ELSE '' END, ' '

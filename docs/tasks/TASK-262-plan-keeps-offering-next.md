@@ -1,14 +1,14 @@
 ---
 id: TASK-262
 title: 5.51 Planning keeps offering what's next in a follow
-status: Ready
+status: In progress
 depends_on: [TASK-261]
 size: M
 model: opus
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: db84f67b
 ---
 
 # TASK-262 — 5.51 Planning keeps offering what's next in a follow
@@ -45,7 +45,7 @@ names book 1. In the browser (0.11) at 390 and 1280px: in the plan
 sheet, placing a *Next in series* book lists that series' next book
 beneath it, and placing that one lists the one after; axe passes.
 - [ ] AC-2: Given the sheet after placing book 1 and seeing book 2 beneath it, Undo on book 1 takes book 2's row away; given book 2 placed too, Undo on book 1 leaves book 2's row and its placement as they are.
-- [ ] AC-3: Given a reread pass with book 1 reread and book 2 not, *Or keep going* with nothing in hand reads *Next in* the series with book 2, and its *Start* writes a `read_events` row with `reread_of` set to book 2's previous read.
+- [ ] AC-3 (reworded by the owner, 2026-12-13: a start writes no read; the finish does): Given a reread pass with book 1 reread and book 2 not, *Or keep going* with nothing in hand reads *Next in* the series with book 2, and its *Start* moves book 2 from Read to Reading (1.5's *Read again*), whose finish appends a `read_events` row with `reread_of` set to book 2's previous read.
 - [ ] AC-4: The plan sheet meets the UX floor (`docs/04-design.md` § 10): the new row is announced to screen readers (a polite live region names it), focus stays on the placed row's Undo, nothing resolves to `--danger`.
 
 ## Out of scope
@@ -72,9 +72,32 @@ beneath it, and placing that one lists the one after; axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- TASK-261's open question (a finish during a reread pass walks 5.41's levels, so rereading a book of a finished series inside a universe with unread books follows that universe *Reading*), and Now's *Next in* (`booksInHand`) skipping a pass's Read books: both are the finish's and Now's, not planning's. A new roadmap item with a proposed Check (approved at plan)
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved 2026-12-13 (owner pre-approved the plan with its recommendations). Stacked on 5.50's branch (`task/5.50-reread-pass`, PR #477, accepted, not yet merged); rebased on `main` once, at the end.
+
+**Steps**
+
+1. `etl/views.sql` `follow_queue`: a Reading follow in a reread pass (its progress view's `reread_from`) has as open every live book not DNF with no read finished on or after the day (`reread_next`'s rule), `read`/`total` the pass's (`pass_read`, `pass_total`); appended column `pass boolean`. `follow_next`: rank 1 unless in hand (reading, listening); appended `pass`. Off a pass, both are as today.
+2. `etl/views.sql` `plan_suggestions`: a `placed` set, the books placed for the target: On deck, or a period at or before the target, ordered by (year, quarter, a bare year as 5, after its own quarters); a Read book's reread rows only. `held` no longer counts a placed earlier book. Groups 1 and 2 take each follow's first `follow_queue` book not placed (none while that one is in hand); a pass's row is status `read` with *Next in S · you've reread 1 of 3*. Appended column `follows text[]`: every follow (`kind:id`) whose group 1-2 book it is. Its notes say so.
+3. `src/db/queries.ts`: `PlanSuggestion.follows`; `planNext(userId, target, today, follows)`, the rows whose `follows` meet the asked ones; `KeepGoing.status` gains `read`, and `pass`.
+4. `src/app/api/plan/suggestions/route.ts`: `?target=…&next=series:a,universe:b` answers `{ next }` (400 for a malformed follow).
+5. `src/components/PlanSheet.tsx`: placing a row with `follows` asks for the next and lists it beneath the placed row (skipping a book the sheet already shows), recursively; a polite live region names it; focus stays on the placed row's Undo; the row's Undo and the toast's take away the rows beneath it that aren't placed.
+6. `src/components/BetweenBooks.tsx`, `src/components/StartBook.tsx`: a pass's row reads *Next in S · 1 of 3 reread*; *Start* is already 1.5's *Read again* write (Read to Reading), its Undo back to Read.
+7. `design/mockups.html` § `plan`: a placed row with its next beneath, at 390 and 1280px (`ui.redrawFiles`). `src/app/globals.css` for the row beneath, if it needs a rule.
+
+**Files**: the seven above, plus `etl/test_views.sql` (pins `follow_next`'s columns), `test/plan-suggestions.test.ts`, `test/follow-next.test.ts`, `test/e2e/plan-sheet.spec.ts`. `StartBook.tsx` and `globals.css` are not in *Files likely touched*.
+
+**Test strategy**
+
+- AC-1 database half: `test/plan-suggestions.test.ts` › "5.51 Check: …" (every case of the Check, the pass included, `follow_next` book 1 throughout).
+- AC-1 browser half, AC-2, AC-4: `test/e2e/plan-sheet.spec.ts` › "5.51 …" at w390-light, and one tagged `@at-w1280-light`; axe in both.
+- AC-3: `test/follow-next.test.ts` › "5.51 AC-3: …" (`keepGoing` names book 2 with status `read`; `saveBookStatus` to reading, then read, writes `reread_of`).
+- `/api/plan/suggestions?next=` through the e2e and a queries test of `planNext`.
+
+**Risks**: `plan_suggestions`' cost (timed in the test database before and after); a book planned earlier or On deck no longer shows under *Next in series* with *Move here*, its next book does (the Check's intent); new browser tests against the e2e budget (ask before `e2e-growth`).
 
 ## Review log
 

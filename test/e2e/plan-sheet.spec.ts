@@ -1012,3 +1012,82 @@ test.describe("5.38c: Recommended, or by reason", () => {
     }
   });
 });
+
+// Task 5.51 (TASK-262, D-227 (5)): planning keeps offering what's next in a follow. Placing a *Next in series* book
+// lists that series' next book beneath it, and placing that one lists the one after.
+/** A followed series of four books, all To read, none planned: *Sheet Book By Book 1…4*. */
+const seedBookByBook = () => withSql(async (sql) => {
+  await sql`INSERT INTO book_series (id, name) VALUES (${id("bb")}, 'Sheet Book By Book')`;
+  for (let i = 1; i <= 4; i++) {
+    await sql`INSERT INTO books (id, title, series_id, series_position)
+      VALUES (${id(`bb-${i}`)}, ${`Sheet Book By Book ${i}`}, ${id("bb")}, ${i})`;
+    await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${E2E_USER}, ${id(`bb-${i}`)}, 'to_read')`;
+  }
+  await sql`INSERT INTO series_follows (user_id, series_id, state) VALUES (${E2E_USER}, ${id("bb")}, 'reading')`;
+});
+/** `key`'s row listed directly beneath `above`'s, set in (5.51). */
+const beneath = (scope: Locator, above: string, key: string) =>
+  scope.locator(`li.ps-row[data-book="${id(above)}"] + li.ps-row[data-beneath="true"][data-book="${id(key)}"]`);
+const putIn = (scope: Locator, key: string) => row(scope, key).getByRole("button", { name: /^Put in/ }).click();
+const undoIn = (scope: Locator, key: string) => row(scope, key).locator(".ps-done").getByRole("button", { name: /^Undo/ });
+
+test("5.51 Check, AC-2, AC-4: placing a Next in series book lists the next beneath it, and that one's the one after; Undo on book 1 takes an unplaced book 2 away and leaves a placed one; announced, focus kept, axe clean", async ({ page }) => {
+  await seed();
+  await seedBookByBook();
+  const p = await open(page);
+  const series = group(p, "next_in_series");
+  await expect(row(series, "bb-1")).toBeVisible();
+  await expect(row(p, "bb-2")).toHaveCount(0);
+  // Bad follows are refused.
+  expect((await page.request.get(`/api/plan/suggestions?target=${QT}&next=bogus`)).status()).toBe(400);
+
+  // Book 1 placed: book 2 beneath it, its own reason line, named in the live region; focus stays on book 1's Undo.
+  await putIn(series, "bb-1");
+  await expect(beneath(series, "bb-1", "bb-2")).toBeVisible();
+  await expect(row(series, "bb-2").locator(".ps-why")).toHaveText("Next in Sheet Book By Book · you've read 0 of 4");
+  await expect(p.locator('p.sr-only[role="status"]')).toHaveText("Next: Sheet Book By Book 2, Next in Sheet Book By Book · you've read 0 of 4");
+  await expect(undoIn(series, "bb-1")).toBeFocused();
+  await expect(row(p, "bb-3")).toHaveCount(0);
+
+  // AC-2: Undo on book 1 takes the unplaced book 2 away.
+  await undoIn(series, "bb-1").click();
+  await expect(row(series, "bb-1").getByRole("button", { name: /^Put in/ })).toBeVisible();
+  await expect(row(p, "bb-2")).toHaveCount(0);
+  expect(await planOf("bb-1")).toEqual([]);
+
+  // Book 1 again, then book 2: book 3 beneath book 2.
+  await putIn(series, "bb-1");
+  await expect(beneath(series, "bb-1", "bb-2")).toBeVisible();
+  await putIn(series, "bb-2");
+  await expect(beneath(series, "bb-2", "bb-3")).toBeVisible();
+  await expect(undoIn(series, "bb-2")).toBeFocused();
+  await expect(p.locator('p.sr-only[role="status"]')).toHaveText(/^Next: Sheet Book By Book 3, /);
+  expect((await planOf("bb-2")).map(([period]) => period)).toEqual([QT]);
+
+  // AC-2: with book 2 placed, Undo on book 1 leaves book 2's row and its placement as they are.
+  await undoIn(series, "bb-1").click();
+  await expect(row(series, "bb-1").getByRole("button", { name: /^Put in/ })).toBeVisible();
+  await expect(row(series, "bb-2").locator(".ps-done")).toHaveText(new RegExp(`^✓ In Q${NOW_Q} ·`));
+  await expect(row(series, "bb-3")).toBeVisible();
+  expect((await planOf("bb-2")).map(([period]) => period)).toEqual([QT]);
+
+  await noDanger(page, p);
+  await expectNoAxeViolations(page, AXE);
+});
+
+test("5.51 Check: at 1280px the side rail lists the next beneath a placed Next in series book, and the one after; axe clean", { tag: "@at-w1280-light" }, async ({ page }) => {
+  await seed();
+  await seedBookByBook();
+  const p = await open(page);
+  await expect(page.locator("aside.plan-side")).toBeVisible();
+  const series = group(p, "next_in_series");
+  await putIn(series, "bb-1");
+  await expect(beneath(series, "bb-1", "bb-2")).toBeVisible();
+  await putIn(series, "bb-2");
+  await expect(beneath(series, "bb-2", "bb-3")).toBeVisible();
+  // Set in by its rule, inside the rail: no horizontal scroll.
+  const [top, under] = await Promise.all([row(series, "bb-1").boundingBox(), row(series, "bb-2").boundingBox()]);
+  expect(under!.x).toBeGreaterThan(top!.x);
+  await expectNoHorizontalScroll(page);
+  await expectNoAxeViolations(page, AXE);
+});
