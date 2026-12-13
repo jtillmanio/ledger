@@ -652,3 +652,39 @@ test("nothing started: chips and a slate that names All and its count, never a b
   await floor(page);
   await screenshot(page, info, "series-nothing-started");
 });
+
+// Task 5.47 (TASK-258, D-227 (2)): the *Sort* dropdown, on *All* (NONE is not started).
+test("Sort names In progress first first; Name reorders the rows and puts sort=name in the URL; the default puts them back; by keyboard; the floor (5.47 AC-1, AC-4)",
+  { tag: ["@at-w390-light", "@at-w1280-light"] }, async ({ page }, info) => {
+    const order = async () => (await rows(page).locator(".rt").allTextContents()).filter((n) => n.startsWith("E2E Se "));
+    await open(page, true);
+    const sort = page.locator("main").getByRole("group", { name: "Order" }).getByRole("button");
+    await expect(sort).toHaveText("Sort: In progress first");
+    await expect(sort).toHaveAccessibleName("Sort: In progress first");
+    if ((page.viewportSize()?.width ?? 0) < 768) expect((await sort.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect(await order()).toEqual([PART.name, NONE.name, DONE.name, OVER.name]);
+
+    await hydrated(sort);
+    await sort.focus();
+    await page.keyboard.press("Enter");
+    const menu = page.locator("main").getByRole("group", { name: "Sort" });
+    await expect(menu.getByRole("link").first()).toHaveText("In progress first");
+    await expect(menu.getByRole("link", { name: "In progress first" })).toBeFocused();
+    await floor(page);
+    await screenshot(page, info, "series-sort-open");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    await expect(menu.getByRole("link", { name: "Name" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\?show=all&sort=name$/);
+    await expect(sort).toHaveAccessibleName("Sort: Name, A to Z");
+    expect(await order()).toEqual([DONE.name, NONE.name, OVER.name, PART.name]);
+    // The cut's chips keep the order.
+    await expect(page.locator(".series-chips").getByRole("link", { name: /^Started/ })).toHaveAttribute("href", "/books/series?sort=name");
+
+    await sort.click();
+    await menu.getByRole("link", { name: "In progress first" }).click();
+    await expect(page).toHaveURL(/\/books\/series\?show=all&sort=in-progress$/);
+    await expect(sort).toHaveText("Sort: In progress first");
+    expect(await order()).toEqual([PART.name, NONE.name, DONE.name, OVER.name]);
+  });

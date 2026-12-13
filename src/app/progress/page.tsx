@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import ListSort from "@/components/ListSort";
 import OnHold from "@/components/OnHold";
 import ProgressRows, { ProgressEmpty } from "@/components/ProgressRows";
 import Tablist from "@/components/Tablist";
 import { progressRows } from "@/db/queries";
 import { requireUserId } from "@/lib/auth";
+import { parseListSort } from "@/lib/list-sort";
 import {
   byMedium, MEDIUMS, parseMedium, parseProgressTab, progressHref, type MediumChip, type ProgressTab,
 } from "@/lib/progress";
@@ -21,23 +23,27 @@ const CHIP_NAMES: Record<MediumChip, string> = { all: "All", books: "Books", com
  * with their parts nested beneath them (D-119). The tab (`?tab=`) and the chip (`?medium=`) are real links, so a
  * reload keeps both, and the heading names the medium chosen (5.44: the nav's Progress opens on yours). *On hold* (D-118)
  * and *Waiting for the next one* (5.43, D-224) are collapsed groups under *In the middle of*, each absent when empty. One read, nothing stored
- * (hard rule 2): the rows are `progressRows`, each `read / total` its progress view's.
+ * (hard rule 2): the rows are `progressRows`, each `read / total` its progress view's. *Sort* (task 5.47, D-227 (2))
+ * orders each section and each parent's nested rows, *Recently read* by default, in the URL beside the chip
+ * (`?sort=`, `?dir=`); the tabs and chips keep it.
  */
 export default async function ProgressPage({ searchParams }: {
-  searchParams: Promise<{ tab?: string | string[]; medium?: string | string[] }>;
+  searchParams: Promise<{ tab?: string | string[]; medium?: string | string[]; sort?: string | string[]; dir?: string | string[] }>;
 }) {
-  const [{ tab: askedTab, medium: askedMedium }, userId] = await Promise.all([searchParams, requireUserId()]);
-  const tab = parseProgressTab(askedTab);
-  const medium = parseMedium(askedMedium);
-  const all = await progressRows(userId);
+  const [asked, userId] = await Promise.all([searchParams, requireUserId()]);
+  const tab = parseProgressTab(asked.tab);
+  const medium = parseMedium(asked.medium);
+  const { sort, dir } = parseListSort("progress", asked.sort, asked.dir);
+  const all = await progressRows(userId, sort, dir);
   const middle = byMedium(all.middle, medium);
   const onHold = byMedium(all.onHold, medium);
   const waiting = byMedium(all.waiting, medium);
   const completed = byMedium(all.completed, medium);
 
   const tabs = (["middle", "completed"] as const).map((t) => ({
-    key: t, name: TAB_NAMES[t], href: progressHref(t, medium), count: t === "middle" ? middle.length : completed.length,
+    key: t, name: TAB_NAMES[t], href: progressHref(t, medium, sort, dir), count: t === "middle" ? middle.length : completed.length,
   }));
+  const anyRows = tab === "middle" ? middle.length + onHold.length + waiting.length > 0 : completed.length > 0;
 
   return (
     <main className="progress-page">
@@ -49,11 +55,18 @@ export default async function ProgressPage({ searchParams }: {
         {/* Real links, so the chip is in the URL and keeps the tab; the chosen one carries aria-current. */}
         <div className="filters genre-row prog-chips" role="group" aria-label="Medium">
           {MEDIUMS.map((m) => (
-            <Link key={m} prefetch={false} href={progressHref(tab, m)} className="chip" aria-current={m === medium || undefined}>
+            <Link key={m} prefetch={false} href={progressHref(tab, m, sort, dir)} className="chip" aria-current={m === medium || undefined}>
               {CHIP_NAMES[m]}
             </Link>
           ))}
         </div>
+        {/* The order (task 5.47): its own row, since the chip row scrolls sideways and would clip the dropdown. It
+            sorts each section and each parent's rows among themselves; absent with nothing to sort. */}
+        {anyRows && (
+          <div className="filters list-sort" role="group" aria-label="Order">
+            <ListSort list="progress" params={{ tab, medium }} sort={sort} dir={dir} />
+          </div>
+        )}
         {tab === "middle" && (
           <>
             {middle.length === 0 ? (

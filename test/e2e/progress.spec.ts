@@ -82,7 +82,7 @@ const clean = () => withSql(async (sql) => {
   // Follows go with their series, universe and shelf (ON DELETE CASCADE).
   await sql`DELETE FROM shelves WHERE id = ${SHELF.id}`;
   await sql`DELETE FROM book_subseries WHERE id = ${PART_SUB}`;
-  await sql`DELETE FROM book_series WHERE id = ANY(${[...SERIES.map((s) => s.id), WAIT.id]}::text[])`;
+  await sql`DELETE FROM book_series WHERE id = ANY(${[...SERIES.map((s) => s.id), WAIT.id, "e2e-pg-aard"]}::text[])`;
   await sql`DELETE FROM book_universes WHERE id = ${UNI.id}`;
   await sql`DELETE FROM authors WHERE id = ${AUTHOR.id}`;
 });
@@ -582,3 +582,62 @@ test("the loading skeleton's row is the loaded row's size, within 2px (AC-6)", F
   expect(Math.abs(sk.height - loaded.height), `skeleton ${sk.height}px, loaded ${loaded.height}px`).toBeLessThanOrEqual(2);
   await screenshot(page, info, "progress-loading");
 });
+
+// Task 5.47 (TASK-258, D-227 (2)): the *Sort* dropdown. The fixtures' roots in the middle run the same way by date
+// and by name, so this test adds one more, oldest read and first by name, and takes it away after.
+const AARD = { id: "e2e-pg-aard", name: "E2E Pg Aardvark" };
+test("Sort names Recently read first; Name reorders the rows and puts sort=name in the URL; the default puts them back; by keyboard; the floor (5.47 AC-1, AC-4)",
+  { tag: ["@at-w390-light", "@at-w1280-light"] }, async ({ page }, info) => {
+    await withSql(async (sql) => {
+      await sql`INSERT INTO book_series (id, name, author_id) VALUES (${AARD.id}, ${AARD.name}, ${AUTHOR.id})`;
+      for (const n of [1, 2]) {
+        await sql`INSERT INTO books (id, title, author_id, series_id, series_position)
+                  VALUES (${`${AARD.id}-${n}`}, ${title("aard", n)}, ${AUTHOR.id}, ${AARD.id}, ${n})`;
+      }
+      await read(sql, `${AARD.id}-1`, "2025-12-01");
+      await sql`INSERT INTO series_follows (user_id, series_id, state) VALUES (${E2E_USER}, ${AARD.id}, 'reading')`;
+    });
+    try {
+      const ours = [AARD.name, RUN.name, SHELF.name, UNI.name];
+      /** The fixtures' roots in the middle, in the order the page draws them (the database holds real rows too). */
+      const order = async () => (await main(page).locator('.prog-rows[aria-label="In the middle of"] > li > .prog-item .prog-name')
+        .allTextContents()).filter((n) => ours.includes(n));
+      await open(page);
+      const sort = main(page).getByRole("group", { name: "Order" }).getByRole("button");
+      await expect(sort).toHaveText("Sort: Recently read");
+      await expect(sort).toHaveAccessibleName("Sort: Recently read, most recent first");
+      if ((page.viewportSize()?.width ?? 0) < 768) expect((await sort.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      expect(await order()).toEqual([RUN.name, SHELF.name, UNI.name, AARD.name]);
+
+      // Opened by keyboard, the list's default first, focus on the sort now chosen; the floor with it open.
+      await hydrated(sort);
+      await sort.focus();
+      await page.keyboard.press("Enter");
+      const menu = main(page).getByRole("group", { name: "Sort" });
+      await expect(menu.getByRole("link").first()).toHaveText("Recently read");
+      await expect(menu.getByRole("link", { name: "Recently read" })).toBeFocused();
+      await floor(page);
+      await screenshot(page, info, "progress-sort-open");
+      await page.keyboard.press("ArrowDown");
+      await expect(menu.getByRole("link", { name: "Name" })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(/[?&]sort=name(&|$)/);
+      await expect(sort).toHaveAccessibleName("Sort: Name, A to Z");
+      expect(await order()).toEqual([AARD.name, RUN.name, SHELF.name, UNI.name]);
+
+      // The medium chip keeps the order.
+      await expect(chips(page).getByRole("link", { name: "Books" })).toHaveAttribute("href", "/progress?medium=books&sort=name");
+
+      await sort.click();
+      await menu.getByRole("link", { name: "Recently read" }).click();
+      await expect(page).toHaveURL(/\/progress\?sort=recent$/);
+      await expect(sort).toHaveText("Sort: Recently read");
+      expect(await order()).toEqual([RUN.name, SHELF.name, UNI.name, AARD.name]);
+    } finally {
+      await withSql(async (sql) => {
+        await sql`DELETE FROM book_status WHERE book_id LIKE ${`${AARD.id}-%`}`;
+        await sql`DELETE FROM books WHERE id LIKE ${`${AARD.id}-%`}`;
+        await sql`DELETE FROM book_series WHERE id = ${AARD.id}`;
+      });
+    }
+  });

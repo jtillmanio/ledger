@@ -310,7 +310,9 @@ describe("the loading and error states", () => {
     expect(html).toContain('aria-hidden="true"');
     expect(html).toContain("sk-tabs");
     expect(html).toContain("filters genre-row series-chips");
-    expect(html.match(/sk-chip/g)).toHaveLength(2);
+    // The two cut chips and the *Sort* chip in its own row (task 5.47).
+    expect(html.match(/sk-chip/g)).toHaveLength(3);
+    expect(html).toContain("filters list-sort");
     expect(html.match(/class="row series-row"/g)).toHaveLength(4);
     expect(html.match(/<span class="chev">/g)).toHaveLength(4);
   });

@@ -198,7 +198,7 @@ const pages: [string, () => Promise<unknown>][] = [
   ["/books/top", async () =>
     (await import("../src/app/books/top/page")).default({ searchParams: Promise.resolve({}) })],
   ["/books/releases", async () => (await import("../src/app/books/releases/page")).default()],
-  ["/books/shelves", async () => (await import("../src/app/books/shelves/page")).default()],
+  ["/books/shelves", async () => (await import("../src/app/books/shelves/page")).default({ searchParams: Promise.resolve({}) })],
   ["/books/shelves/[id]", async () =>
     (await import("../src/app/books/shelves/[id]/page")).default({ params: Promise.resolve({ id: "s" }) })],
   ["/books/series", async () =>

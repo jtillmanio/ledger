@@ -3,6 +3,7 @@ import SeriesList from "@/components/SeriesList";
 import { parseSeriesShow, seriesCounts, seriesList, startedSeriesCount } from "@/db/queries";
 import { requireUserId } from "@/lib/auth";
 import { today } from "@/lib/finish-date";
+import { parseListSort } from "@/lib/list-sort";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Series · Ledger" };
@@ -13,14 +14,16 @@ export const metadata: Metadata = { title: "Series · Ledger" };
  * a real link, so a reload and Back keep it). Any other `?show=` reads as *Started*. Nothing here is stored:
  * the counts come from `series_progress` and the next unread from the books themselves (hard rule 2). While any series
  * you were partway through waits for its one review, a grey line leads to it (task 5.37, TASK-218, D-218).
+ * *Sort* (task 5.47, D-227 (2)) is `?sort=` and `?dir=` beside `?show=`; one it doesn't know is *In progress first*.
  */
 export default async function SeriesPage({ searchParams }: {
-  searchParams: Promise<{ show?: string | string[] }>;
+  searchParams: Promise<{ show?: string | string[]; sort?: string | string[]; dir?: string | string[] }>;
 }) {
-  const [{ show: asked }, userId] = await Promise.all([searchParams, requireUserId()]);
-  const show = parseSeriesShow(asked);
+  const [asked, userId] = await Promise.all([searchParams, requireUserId()]);
+  const show = parseSeriesShow(asked.show);
+  const { sort, dir } = parseListSort("series", asked.sort, asked.dir);
   const [series, counts, started] = await Promise.all([
-    seriesList(userId, show), seriesCounts(userId), startedSeriesCount(userId, today()),
+    seriesList(userId, show, sort, dir), seriesCounts(userId), startedSeriesCount(userId, today()),
   ]);
-  return <SeriesList series={series} show={show} counts={counts} started={started} />;
+  return <SeriesList series={series} show={show} counts={counts} started={started} sort={sort} dir={dir} />;
 }

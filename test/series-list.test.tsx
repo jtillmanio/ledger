@@ -113,7 +113,9 @@ describe("the chips (5.9c AC-4)", () => {
   it("the skeleton draws the same chip row, so the list does not jump", () => {
     const html = renderToStaticMarkup(createElement(Loading));
     expect(html).toContain("filters genre-row series-chips");
-    expect(html.match(/sk-chip/g)).toHaveLength(2);
+    // The two cut chips and the *Sort* chip in its own row (task 5.47).
+    expect(html.match(/sk-chip/g)).toHaveLength(3);
+    expect(html).toContain("filters list-sort");
   });
 });
 

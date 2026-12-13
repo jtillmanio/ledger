@@ -1644,6 +1644,10 @@ p{margin:0 0 .75rem;max-width:66ch}
 .chip.dd[aria-expanded="true"]{border-color:var(--ink);color:var(--ink)}
 .chipmenu{left:0;right:auto}
 .chipmenu.end{left:auto;right:0}
+/* A group list's *Sort* (task 5.47): its own row under the list's chips (they scroll sideways and would clip the
+   panel), or under the Shelves lede; the panel opens from the chip's left edge. */
+.filters.list-sort{margin:0 0 1rem}
+.shelves-head .filters.list-sort{margin:.75rem 0 0}
 .chipmenu .opt{min-height:44px;text-decoration:none}
 @media (min-width:768px){ .chipmenu .opt{min-height:36px} }
 .chipmenu .opt[aria-current="true"]{color:var(--ink);font-weight:600}
