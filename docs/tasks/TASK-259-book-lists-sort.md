@@ -1,7 +1,7 @@
 ---
 id: TASK-259
 title: 5.48 The book lists sort, as the Library does
-status: In progress
+status: Review
 depends_on: [TASK-258]
 size: M
 model: sonnet
@@ -29,7 +29,7 @@ Status' *In flight* and *Done*, an author's page and *Coming out* can each be so
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim): (proposed; the owner agrees it by merging or edits it first)
+- [x] AC-1 (roadmap **Check:**, verbatim): (proposed; the owner agrees it by merging or edits it first)
 `npm test`: `booksInFlight`, `booksDone`, `authorPage` and
 `wantedReleases` sorted by *Title* list A–Z and by *Length* longest
 first, as `libraryOrder` orders them; an author's page offers no
@@ -40,8 +40,8 @@ default first; choosing *Title* lists the rows A–Z and puts `sort=title`
 in the URL, and *Coming out* then has no month headings; choosing the
 default puts back today's order and its groups; *Up next* has no *Sort*;
 axe passes.
-- [ ] AC-2: Given Status on *Done* sorted by *Title*, switching to *In flight* opens it on its own default (a sort belongs to the tab it was chosen on), and the *Listened* chip (`format=audio`) keeps the sort.
-- [ ] AC-3: The four lists meet the UX floor (`docs/04-design.md` § 10), as TASK-258's AC-4: the chip names the sort and its direction in text, opens and chooses by keyboard, a 44px target on the phone, nothing resolves to `--danger`.
+- [x] AC-2: Given Status on *Done* sorted by *Title*, switching to *In flight* opens it on its own default (a sort belongs to the tab it was chosen on), and the *Listened* chip (`format=audio`) keeps the sort.
+- [x] AC-3: The four lists meet the UX floor (`docs/04-design.md` § 10), as TASK-258's AC-4: the chip names the sort and its direction in text, opens and chooses by keyboard, a 44px target on the phone, nothing resolves to `--danger`.
 
 ## Out of scope
 
@@ -65,7 +65,12 @@ axe passes.
 
 ## Follow-ups
 
-_Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+- The `/books/status`, `/books/releases` and `/books/authors/[id]` rows name the *Sort* (approved at plan) → docs/02-architecture.md § 5. Routes and data access (done in PR #476)
+- The mockup's status screen has no books *Done* frame at desktop, so *Done*'s *Sort* is drawn on its 360 frames and *In flight*'s at 360, 834 and desktop (ui-verifier: placement matches) → not tracked: drawing a new desktop frame is the design tool's, and the built page is walked at every width
+- At 360px *Coming out*'s rows break a long title mid-word (*Welco / me to / Rosha / r*) in its default order too (ui-verifier) → not tracked: there before 5.48, seen on the dev data only; named in the PR for the owner's preview walk
+- `wantedReleases`' own `ORDER BY` is now `release_date NULLS LAST, title, id`, the same order as the old CASE (spec-reviewer, schema-reviewer) → not tracked: argued equivalent by both reviewers, and the unchanged no-sort tests hold it
+- *In flight*'s browser test doesn't choose *Reading first* back from the dropdown, as the other three lists' do (spec-reviewer) → not tracked: the same `parseBookListSort` path, unit-tested, and the suite is at its time ceiling
+- A page grouping by adjacent rows would split under a Library sort (schema-reviewer) → not tracked: each page draws its groups only in its own order (`grouped()` and the year map run with no sort named)
 
 ## Plan
 
@@ -91,7 +96,7 @@ Approved by the owner, recommendations included (2026-12-13, "approve plan with 
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 PASS (185 files, 3754 tests; Python 445) | Specs R1 FAIL (the 5.48 status test's axe at 1280, panel open over a row target → floor moved before it opens; `status` skeleton test failed once cold, passed on rerun) → R2 PASS | CI R1 PASS (run 49086989380, e2e full 10 shards, e2e-budget pass) | Spec R1 APPROVE | Schema R1 APPROVE (1 minor, answered) | Audit R1 PASS | UI R1 PASS at 360–1280 (In flight rows, Stopped and No date yet not in the dev data: the e2e tests carry them)
 
 ## Blocked
 
@@ -99,7 +104,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 1 (specs 2)
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0 (wantedReleases' default written as the equivalent `release_date NULLS LAST`; the three `loading.tsx`, `test/place-links.test.tsx` and `test/query-budget.test.ts` as the plan allowed)
