@@ -1480,7 +1480,7 @@ frozen and kept only to compare numbers during the month.
       it replaced the comics and left every books table as it was.
 - [ ] **Calibre syncs both ways** (4.4, D-133): `npm run calibre:sync` ran by
       hand against development with your real library, its log reads right,
-      and the weekly task is registered. From the switch on it is how
+      and the nightly task is registered (4.4d). From the switch on it is how
       Calibre's changes reach the Ledger.
 - [ ] **The old wishlist is settled** (1.27, D-111; once 1.27 is built): the
       fresh `npm run extract` reports no undecided row in
@@ -1551,7 +1551,7 @@ migrate, so it promotes `main`'s build and its smoke check passes.
 6. Put the app URL in a note at the top of the archived sheet.
 7. Point the Calibre sync (4.4) at production and **run it once by hand with
    the reads still held**. In `.env`, the file `npm run calibre:sync` and the
-   weekly task read, set `CALIBRE_SYNC_URL` to the production URL (the
+   nightly task read, set `CALIBRE_SYNC_URL` to the production URL (the
    `PRODUCTION_URL` repo variable: `gh variable get PRODUCTION_URL`),
    `APP_PASSCODE` to production's passcode (your local `npm run dev` then
    takes that passcode too) and `VERCEL_AUTOMATION_BYPASS_SECRET` to the

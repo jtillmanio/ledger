@@ -132,7 +132,8 @@ npm run calibre:sync        # etl/calibre_sync.py (task 4.4, D-133): the sync, b
                             # Then asks the app's Hardcover backfill (4.2) with Calibre's ISBNs. Exits non-zero,
                             # writing nothing to Calibre, when the app is down or refuses the passcode.
                             # `-- --env <file>` for other settings, `-- --no-backfill`. Talks only to the app's
-                            # URL. Weekly and a desktop shortcut: scripts/calibre-sync-schedule.ps1 (-Shortcut)
+                            # URL. Nightly at 03:00 (-Time HH:mm), a missed night run when the PC is next on,
+                            # and a desktop shortcut: scripts/calibre-sync-schedule.ps1 (-Shortcut)
 npm run sidecars            # etl/check_sidecars.py: validate the issue sidecars, write etl/data/metadata_todo.md
                             # and etl/data/creator_review.csv (close creator names to accept or reject);
                             # an issue fandom_skipped.csv says has a blank Fandom title isn't listed as

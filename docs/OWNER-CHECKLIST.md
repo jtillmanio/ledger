@@ -523,6 +523,15 @@ tick them.
       test auditor refuses to start on a tree that isn't clean. Either set `experimental.agentUpgrade: false`
       in `next.config.ts`, or add `/AGENTS.md` to `.gitignore` (from TASK-187, 8.3, PR #444).
       *after the switch:* tooling only; nothing the final load carries depends on it → 1.26b.
+- [ ] **Re-register the Calibre sync as a nightly run** once 4.4d is merged (D-224): run
+      `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/calibre-sync-schedule.ps1`
+      once on your PC. It replaces the weekly *Ledger Calibre sync* task with a nightly one at 03:00
+      (`-Time HH:mm` for another hour) that runs a night missed while the PC was asleep or off as
+      soon as it's on again. Then `schtasks /Query /TN "Ledger Calibre sync" /V /FO LIST` reads
+      *Schedule Type: Daily* and *Start Time: 3:00:00 AM* (from TASK-255, 4.4d,
+      PR #473).
+      *after the switch:* only when the sync runs on your PC changes; nothing the final load
+      carries depends on it → 4.4d.
 
 ## Approvals from follow-ups
 

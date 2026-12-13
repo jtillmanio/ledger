@@ -4985,7 +4985,7 @@ library without `#listened_date` is named and skipped, and the run succeeds.
 With `CALIBRE_SYNC_READS` off, a changed Calibre date writes nothing to
 `read_events`.
 
-### ☐ 4.4d The Calibre sync runs nightly · S
+### ☑ 4.4d The Calibre sync runs nightly · S
 Owner intake, 2026-12-10 (D-224, **amends D-133**'s *once a week*). The owner
 expected a nightly sync and found the last on Sunday 2026-12-06: 4.4's
 `scripts/calibre-sync-schedule.ps1` registers *Ledger Calibre sync* weekly,

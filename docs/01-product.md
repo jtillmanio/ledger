@@ -79,7 +79,7 @@ record (1.26). The comics cut over later, after the books work of Next
 - Everything the owner still does in the Sheets has a home in the app: 1.25's
   parity audit maps each tab's uses to a ticked entry or a *won't carry*, and
   any entry it names from a later phase is built first (D-95).
-- Calibre syncs both ways, by hand or weekly (4.4, D-133), since extract
+- Calibre syncs both ways, by hand or nightly (4.4, D-133; nightly since 4.4d, D-224), since extract
   no longer loads books after the switch; page counts come from Hardcover
   (1.14c), and what you own on paper or as an audiobook is recorded (5.17).
 - The books work the owner pulled ahead (D-139) is built: the plan can be
@@ -267,7 +267,7 @@ B, C, W and M numbers are cited across the docs and stay.
 | B39 | Page counts from Hardcover, words still from Calibre | planned | 2026-11-08. Calibre's pages are ebook estimates, far above print. roadmap 1.14c, D-130 |
 | B40 | Edit a read's start and finish any time, and be asked when setting Reading or Read | planned | 2026-11-08. Every read, rereads included; the Library, Now and the status screens. roadmap 1.17b, D-131 |
 | B41 | Own a book on paper, as an audiobook, both or neither, apart from the Calibre library | planned | 2026-11-08. roadmap 5.17, D-132 |
-| B42 | Sync with Calibre automatically, both ways | planned | 2026-11-08. One command, run by hand or weekly: Calibre's books and metadata in, the Ledger's reads, status and owned formats out. roadmap 4.4, D-133 |
+| B42 | Sync with Calibre automatically, both ways | planned | 2026-11-08. One command, run by hand or nightly (4.4d, D-224): Calibre's books and metadata in, the Ledger's reads, status and owned formats out. roadmap 4.4, D-133 |
 | B43 | On deck shows a book's series, subseries or universe, whichever makes sense | planned | 2026-11-09. The universe, then the series (*Cosmere · Mistborn #4*); also Up next, the status tabs, the Library and the plan sheet. roadmap 2.2j, D-134 |
 | B37 | Paste a list with more columns | later | 2026-11-05. Probably not needed. roadmap *Later* § L-11, D-125 |
 
