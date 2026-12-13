@@ -6849,7 +6849,7 @@ it is converted.
     reorders the rows and puts `sort=name` in the URL; choosing the default
     puts back today's order; axe passes.
 
-- ☐ 5.48 **The book lists sort, as the Library does** · M. Owner intake,
+- ☑ 5.48 **The book lists sort, as the Library does** · M. Owner intake,
   2026-12-12 (D-227). Status' *In flight* (Reading before Listening, then by
   title) and *Done* (Read before DNF, the latest finish first), an author's
   page (by year) and *Coming out* (*Out now*, a group per month, *No date

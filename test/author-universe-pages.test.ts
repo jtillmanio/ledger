@@ -225,3 +225,36 @@ describe("what it never does (hard rules 2 and 4)", () => {
     ]);
   });
 });
+
+// Task 5.48 (D-227 (2)): an author's page sorts as the Library does, *By year* first and no *Author*.
+describe("an author's page sorted (roadmap 5.48 check)", () => {
+  beforeEach(async () => {
+    await sql`INSERT INTO books (id, title, author_id, published_year, word_count, word_count_source) VALUES
+      ('c', 'Carrie', 'king', 1974, 60000, 'stated'), ('s', 'The Stand', 'king', 1978, 500000, 'stated'),
+      ('a', 'Annotated', 'king', NULL, 90000, 'stated'), ('m', 'Misery', 'king', 1987, 120000, 'stated')`;
+  });
+  const order = async (sort?: string, dir?: string) => (await q.authorPage(USER, "king", sort, dir))!.books.map((b) => b.id);
+
+  it("with no sort, by year; by Title A–Z; by Length longest first, as libraryOrder", async () => {
+    expect(await order()).toEqual(["c", "s", "m", "a"]);
+    expect(await order("title")).toEqual(["a", "c", "m", "s"]);
+    expect(await order("length")).toEqual(["s", "m", "a", "c"]);
+    expect(await order("length", "asc")).toEqual(["c", "a", "m", "s"]);
+    for (const sort of ["title", "length"]) {
+      expect(await order(sort), sort).toEqual((await q.listBooks(USER, { q: "king", sort })).map((b) => b.id));
+    }
+  });
+
+  it("offers no Author sort: asked for one, it keeps its own order", async () => {
+    const { BOOK_LIST_SORTS } = await import("../src/lib/library-sort");
+    expect(BOOK_LIST_SORTS.author).not.toContain("author");
+    expect(await order("author")).toEqual(["c", "s", "m", "a"]);
+    expect(await order("author", "desc")).toEqual(["c", "s", "m", "a"]);
+  });
+
+  it("the next unread is the first unread in the order drawn", async () => {
+    await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${USER}, 'c', 'read')`;
+    expect((await q.authorPage(USER, "king"))!.nextId).toBe("s");
+    expect((await q.authorPage(USER, "king", "title"))!.nextId).toBe("a");
+  });
+});

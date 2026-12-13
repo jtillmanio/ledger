@@ -197,7 +197,7 @@ const pages: [string, () => Promise<unknown>][] = [
     (await import("../src/app/books/plan/page")).default({ searchParams: Promise.resolve({}) })],
   ["/books/top", async () =>
     (await import("../src/app/books/top/page")).default({ searchParams: Promise.resolve({}) })],
-  ["/books/releases", async () => (await import("../src/app/books/releases/page")).default()],
+  ["/books/releases", async () => (await import("../src/app/books/releases/page")).default({ searchParams: Promise.resolve({}) })],
   ["/books/shelves", async () => (await import("../src/app/books/shelves/page")).default({ searchParams: Promise.resolve({}) })],
   ["/books/shelves/[id]", async () =>
     (await import("../src/app/books/shelves/[id]/page")).default({ params: Promise.resolve({ id: "s" }) })],
@@ -208,7 +208,9 @@ const pages: [string, () => Promise<unknown>][] = [
   ["/books/universes", async () =>
     (await import("../src/app/books/universes/page")).default({ searchParams: Promise.resolve({}) })],
   ["/books/authors/[id]", async () =>
-    (await import("../src/app/books/authors/[id]/page")).default({ params: Promise.resolve({ id: "au" }) })],
+    (await import("../src/app/books/authors/[id]/page")).default({
+      params: Promise.resolve({ id: "au" }), searchParams: Promise.resolve({}),
+    })],
   ["/books/universes/[id]", async () =>
     (await import("../src/app/books/universes/[id]/page")).default({
       params: Promise.resolve({ id: "uni" }), searchParams: Promise.resolve({}),

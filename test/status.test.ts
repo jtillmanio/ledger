@@ -538,3 +538,48 @@ describe("books Listen next and Listened (roadmap 5.14 check)", () => {
     for (const v of [undefined, "", "text", "AUDIO", ["text"]]) expect(parseFormat(v)).toBeNull();
   });
 });
+// Task 5.48 (D-227 (2)): *In flight* and *Done* sort as the Library does. With no sort each is its order today; a
+// Library sort orders the rows as `libraryOrder` orders the Library's (the same rows through `listBooks` agree).
+describe("books In flight and Done sorted (roadmap 5.48 check)", () => {
+  const titled = (id: string, title: string, words: number) =>
+    sql`INSERT INTO books (id, title, word_count, word_count_source) VALUES (${id}, ${title}, ${words}, 'stated')`;
+
+  beforeEach(async () => {
+    // In flight: Reading Zed (short) and Mid, Listening Alpha (long).
+    await titled("zed", "Zed", 100); await status("zed", "reading");
+    await titled("mid", "Mid", 200); await status("mid", "reading");
+    await titled("alpha", "Alpha", 300); await status("alpha", "listening");
+    // Done: Read Bravo (2024, long), Yankee (2026, short), Kilo (undated); Stopped Echo (2025, middling).
+    await titled("bravo", "Bravo", 900); await status("bravo", "read", "2024-03-01");
+    await titled("yankee", "Yankee", 150); await status("yankee", "read", "2026-05-01");
+    await titled("kilo", "Kilo", 500); await status("kilo", "read");
+    await titled("echo", "Echo", 600); await status("echo", "dnf", "2025-01-01");
+  });
+
+  it("In flight: with no sort, Reading first then by title; by Title A–Z; by Length longest first, as libraryOrder", async () => {
+    expect(ids(await q.booksInFlight(USER))).toEqual(["mid", "zed", "alpha"]);
+    expect(ids(await q.booksInFlight(USER, "title"))).toEqual(["alpha", "mid", "zed"]);
+    expect(ids(await q.booksInFlight(USER, "title", "desc"))).toEqual(["zed", "mid", "alpha"]);
+    expect(ids(await q.booksInFlight(USER, "length"))).toEqual(["alpha", "mid", "zed"]);
+    // The Library orders the same books the same way (its Reading chip is both, task 1.23).
+    for (const sort of ["title", "length"]) {
+      expect(ids(await q.booksInFlight(USER, sort)), sort).toEqual(ids(await q.listBooks(USER, { status: "reading", sort })));
+    }
+  });
+
+  it("Done: with no sort, the latest finish first and Stopped last; by Title A–Z; by Length longest first", async () => {
+    expect(ids(await q.booksDone(USER))).toEqual(["yankee", "bravo", "kilo", "echo"]);
+    expect(ids(await q.booksDone(USER, "title"))).toEqual(["bravo", "echo", "kilo", "yankee"]);
+    expect(ids(await q.booksDone(USER, "length"))).toEqual(["bravo", "echo", "kilo", "yankee"]);
+    expect(ids(await q.booksDone(USER, "length", "asc"))).toEqual(["yankee", "kilo", "echo", "bravo"]);
+    // Finished, which Done offers: the newest finish first and the undated last, Stopped among them.
+    expect(ids(await q.booksDone(USER, "finished"))).toEqual(["yankee", "echo", "bravo", "kilo"]);
+  });
+
+  it("a sort the list doesn't offer, or an unknown direction, is its own order", async () => {
+    expect(ids(await q.booksInFlight(USER, "plan"))).toEqual(["mid", "zed", "alpha"]);
+    expect(ids(await q.booksInFlight(USER, "finished"))).toEqual(["mid", "zed", "alpha"]);
+    expect(ids(await q.booksDone(USER, "title", "sideways"))).toEqual(["yankee", "bravo", "kilo", "echo"]);
+    expect(ids(await q.booksDone(USER, "bogus"))).toEqual(["yankee", "bravo", "kilo", "echo"]);
+  });
+});

@@ -305,7 +305,7 @@ describe("the page (AC-2, AC-6)", () => {
   async function page() {
     const { default: Releases } = await import("../src/app/books/releases/page");
     const { UndoProvider } = await import("../src/components/Undo");
-    const html = renderToStaticMarkup(createElement(UndoProvider, null, await Releases()));
+    const html = renderToStaticMarkup(createElement(UndoProvider, null, await Releases({ searchParams: Promise.resolve({}) })));
     const window = new Window();
     window.document.body.innerHTML = html;
     return window.document;
@@ -385,5 +385,31 @@ describe("the page (AC-2, AC-6)", () => {
     expect(doc.querySelector('[role="alert"]')?.textContent).toMatch(/Couldn.t load what.s coming out/);
     expect(doc.querySelector("button")?.textContent).toBe("Try again");
     expect(doc.body.innerHTML).not.toMatch(/danger/);
+  });
+});
+
+// Task 5.48 (D-227 (2)): Coming out sorts as the Library does, *Release date* first. Each row keeps its group, the
+// page draws the groups only in their own order.
+describe("wantedReleases sorted (roadmap 5.48 check)", () => {
+  const WANTED = ["out-long-ago", "out-yesterday", "due-today", "tomorrow", "in-three-months", "same-month-later", "next-year", "undated"];
+  beforeEach(async () => {
+    // Titles that don't sort as the ids do, and lengths that don't run as the dates.
+    for (const [n, id] of WANTED.entries()) {
+      await sql`UPDATE books SET title = ${`${"HGFEDCBA"[n]} ${id}`}, word_count = ${(n % 3) * 1000 + n}, word_count_source = 'stated' WHERE id = ${id}`;
+    }
+  });
+
+  it("with no sort, Out now, each month, No date yet; by Title A–Z; by Length longest first, as libraryOrder", async () => {
+    expect(ids(await q.wantedReleases(USER, TODAY))).toEqual(WANTED);
+    expect(ids(await q.wantedReleases(USER, TODAY, "title"))).toEqual([...WANTED].reverse());
+    const long = [...WANTED].sort((a, b) => ((WANTED.indexOf(b) % 3) * 1000 + WANTED.indexOf(b)) - ((WANTED.indexOf(a) % 3) * 1000 + WANTED.indexOf(a)));
+    expect(ids(await q.wantedReleases(USER, TODAY, "length"))).toEqual(long);
+    // Each row still carries its group, whatever the order.
+    expect((await q.wantedReleases(USER, TODAY, "title")).find((r) => r.id === "tomorrow")?.grp).toBe("2026-11");
+  });
+
+  it("a sort it doesn't offer (Finished: a wanted book has no status) is its own order", async () => {
+    expect(ids(await q.wantedReleases(USER, TODAY, "finished"))).toEqual(WANTED);
+    expect(ids(await q.wantedReleases(USER, TODAY, "plan"))).toEqual(WANTED);
   });
 });

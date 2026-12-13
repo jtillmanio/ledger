@@ -117,7 +117,7 @@ describe("a book's place line on the status rows, lists and Coming out (AC-2)", 
 
   it("Coming out draws the same links", async () => {
     const { default: Releases } = await import("../src/app/books/releases/page");
-    const d = await render(Releases, {});
+    const d = await render(Releases, { searchParams: Promise.resolve({}) });
     expect(placeLinks(d, ".row", "Serial release")).toEqual(SERIAL);
     expect(placeLinks(d, ".row", "Lone release")).toEqual(LONE);
   });

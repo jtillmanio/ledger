@@ -324,3 +324,39 @@ test("the loading skeleton's row is a loaded book row's size, within 2px (AC-6)"
   expect(Math.abs(sk.height - loaded.height), `skeleton ${sk.height}px, loaded ${loaded.height}px`).toBeLessThanOrEqual(2);
   expect(Math.abs(sk.width - loaded.width), "width").toBeLessThanOrEqual(2);
 });
+
+// Task 5.48 (TASK-259, D-227 (2)): an author's books take the Library's *Sort*, *By year* first and no *Author*.
+test("Sort names By year first and offers no Author; Title lists the books A–Z with sort=title in the URL; By year puts them back; by keyboard; the floor (5.48 AC-1, AC-3)",
+  { tag: ["@at-w390-light", "@at-w1280-light"] }, async ({ page }, info) => {
+    await openPage(page, authorHref, AUTHOR.name);
+    const sort = page.locator("main").getByRole("group", { name: "Order" }).getByRole("button");
+    await expect(sort).toHaveText("Sort: By year");
+    await expect(sort).toHaveAccessibleName("Sort: By year");
+    if ((page.viewportSize()?.width ?? 0) < 768) expect((await sort.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await expect(bookRows(page).locator(".book-link")).toHaveText([A_READ.title, A_NEXT.title, A_LATE.title]);
+
+    await hydrated(sort);
+    await sort.focus();
+    await page.keyboard.press("Enter");
+    const menu = page.locator("main").getByRole("group", { name: "Sort" });
+    await expect(menu.getByRole("link")).toHaveText(["By year", "Series", "Title", "Length", "Published", "Finished"]);
+    await expect(menu.getByRole("link", { name: "By year" })).toBeFocused();
+    await floor(page);
+    await screenshot(page, info, "author-sort-open");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    await expect(menu.getByRole("link", { name: "Title" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(new RegExp(`${authorHref}\\?sort=title$`));
+    await expect(sort).toHaveAccessibleName("Sort: Title, A–Z");
+    // A–Z, each book keeping its year.
+    await expect(bookRows(page).locator(".book-link")).toHaveText([A_LATE.title, A_NEXT.title, A_READ.title]);
+    await expect(bookRows(page).locator(".sp-pos")).toHaveText(["1999", "1982", "1975"]);
+    await floor(page);
+
+    await sort.click();
+    await menu.getByRole("link", { name: "By year" }).click();
+    await expect(page).toHaveURL(new RegExp(`${authorHref}\\?sort=by-year$`));
+    await expect(sort).toHaveText("Sort: By year");
+    await expect(bookRows(page).locator(".book-link")).toHaveText([A_READ.title, A_NEXT.title, A_LATE.title]);
+  });

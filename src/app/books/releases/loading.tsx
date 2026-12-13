@@ -12,6 +12,8 @@ export default function Loading() {
         <Bar w="9rem" className="sk-h1" />
         <span className="sk rel-sk-add" />
       </div>
+      {/* The *Sort* row (task 5.48): one dropdown chip. */}
+      <div className="filters list-sort" aria-hidden="true"><Bar w="10rem" className="sk-chip sk-dd" /></div>
       {[3, 2].map((rows, g) => (
         <section key={g} aria-hidden="true">
           <Bar w={g === 0 ? "5rem" : "7rem"} className="sk-head rel-sk-head" />

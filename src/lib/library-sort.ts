@@ -168,3 +168,96 @@ export const sortChipText = (sort: Sort) => `Sort: ${SORT_INFO[sort].name}`;
 
 /** The *Sort* chip's name for assistive tech: its text and the way the list runs, *Sort: Length, longest first*. */
 export const sortChipName = (sort: Sort, dir: Dir) => `${sortChipText(sort)}, ${midSentence(dirWords(sort, dir))}`;
+
+/* ------------------------------------------------------------ the book lists (task 5.48) */
+
+/**
+ * The book lists that sort as the Library does (task 5.48, D-227 (2)): Status' *In flight* and *Done*, an author's
+ * page and *Coming out*. Each keeps its order today as its default, by name, first in the dropdown; then the
+ * Library's sorts that apply to it, in `SORTS`' order, with `SORT_INFO`'s names and directions. Not *Plan order*
+ * (the plan's lists are *Up next*), not *Author* on an author's page (every row shares it), not *Finished* where no
+ * row has a finish (a book in flight, a wanted book). The order is SQL in each list's query (`libraryOrder` in
+ * `src/db/queries.ts`); nothing here touches a row and nothing is stored (hard rule 2): the URL is the only memory.
+ */
+export type BookList = "inflight" | "done" | "author" | "releases";
+
+/** A list's own order: its key in the URL (`?sort=latest-finish`) and its name in the dropdown. */
+export const BOOK_LIST_DEFAULT: Record<BookList, { key: string; name: string }> = {
+  inflight: { key: "reading-first", name: "Reading first" },
+  done: { key: "latest-finish", name: "Latest finish" },
+  author: { key: "by-year", name: "By year" },
+  releases: { key: "release-date", name: "Release date" },
+};
+
+/** The Library's sorts each list offers after its default. */
+export const BOOK_LIST_SORTS: Record<BookList, readonly Sort[]> = {
+  inflight: ["series", "title", "author", "length", "published"],
+  done: ["series", "title", "author", "length", "published", "finished"],
+  author: ["series", "title", "length", "published", "finished"],
+  releases: ["series", "title", "author", "length", "published"],
+};
+
+/** A list's order as it reads it: `null` is its own (the default, which has no direction), else a Library sort. */
+export type BookListOrder = { sort: Sort; dir: Dir } | null;
+
+const firstOf = (v: unknown) => (Array.isArray(v) ? v[0] : v);
+
+/**
+ * `?sort=` and `?dir=` as a book list reads them (task 5.48): its default's key, or nothing, is its own order; one of
+ * its Library sorts opens in that sort's direction unless `dir` names one. A sort the list doesn't offer (*Author*
+ * on an author's page, a hand-edited link) or an unknown `dir` is the default, never an error, as `parseSort`. An
+ * array (a repeated parameter) reads its first value.
+ */
+export function parseBookListSort(list: BookList, sort?: unknown, dir?: unknown): BookListOrder {
+  const s = firstOf(sort);
+  const d = firstOf(dir);
+  const known = BOOK_LIST_SORTS[list].find((k) => k === s);
+  if (!known) return null;
+  if (d !== undefined && d !== "asc" && d !== "desc") return null;
+  return { sort: known, dir: (d as Dir | undefined) ?? SORT_INFO[known].dir };
+}
+
+/**
+ * A link to a book list in an order: `base` is the list's own address with its own parameters (`/books/status?tab=done
+ * &format=audio`), then the sort and the direction, the direction only when it isn't the sort's own. The default is
+ * left out, so a tab, a chip or a plain link stays as it was; `named` keeps it (a choice in the dropdown names the sort
+ * chosen, `?sort=latest-finish`, as 5.47's lists do).
+ */
+export function bookListHref(base: string, list: BookList, order: BookListOrder, named = false): string {
+  const [path, search = ""] = base.split("?");
+  const qs = new URLSearchParams(search);
+  if (order) {
+    qs.set("sort", order.sort);
+    if (order.dir !== SORT_INFO[order.sort].dir) qs.set("dir", order.dir);
+  } else if (named) {
+    qs.set("sort", BOOK_LIST_DEFAULT[list].key);
+  }
+  const out = qs.toString();
+  return out ? `${path}?${out}` : path;
+}
+
+/**
+ * The *Sort* dropdown's choices on a book list: its own order first, then its Library sorts, each opening in its own
+ * direction, then (with a Library sort chosen) that sort's two directions, as the Library's dropdown has them. The
+ * default has no direction, so it lists none. Each choice names its sort in the URL, the default too.
+ */
+export function bookListChoices(base: string, list: BookList, order: BookListOrder): Choice[] {
+  const own = { label: BOOK_LIST_DEFAULT[list].name, href: bookListHref(base, list, null, true), current: order === null };
+  const sorts = BOOK_LIST_SORTS[list].map((s) => ({
+    label: SORT_INFO[s].name, href: bookListHref(base, list, { sort: s, dir: SORT_INFO[s].dir }, true), current: order?.sort === s,
+  }));
+  if (!order) return [own, ...sorts];
+  const dirs = ([SORT_INFO[order.sort].dir, otherDir(SORT_INFO[order.sort].dir)] as Dir[]).map((d, n) => ({
+    label: dirWords(order.sort, d), href: bookListHref(base, list, { sort: order.sort, dir: d }, true),
+    current: d === order.dir, ...(n === 0 && { divider: true }),
+  }));
+  return [own, ...sorts, ...dirs];
+}
+
+/** The *Sort* chip's text on a book list: *Sort: Latest finish*, *Sort: Title*. */
+export const bookListChipText = (list: BookList, order: BookListOrder) =>
+  order ? sortChipText(order.sort) : `Sort: ${BOOK_LIST_DEFAULT[list].name}`;
+
+/** The chip's name for assistive tech: a Library sort says its direction (*Sort: Title, A–Z*); the default is its name. */
+export const bookListChipName = (list: BookList, order: BookListOrder) =>
+  order ? sortChipName(order.sort, order.dir) : bookListChipText(list, order);

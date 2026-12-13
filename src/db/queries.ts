@@ -3,7 +3,7 @@ import type { AutoKind, FollowKind, FollowState, OwnedFormat } from "./writes";
 import { readWhen, runSpan, type Precision } from "@/lib/format";
 import { FRESH_DAYS } from "@/lib/metron";
 import { DEFAULT_WORDS_PER_PAGE } from "@/lib/book-add";
-import { parseSort, type Dir, type Sort } from "@/lib/library-sort";
+import { parseBookListSort, parseSort, type BookList, type Dir, type Sort } from "@/lib/library-sort";
 import type { ListSort } from "@/lib/list-sort";
 import { decisionState, type RailBook } from "@/lib/plan-rail";
 import {
@@ -784,6 +784,17 @@ function libraryOrder(sort: Sort, dir: Dir): string {
   return [...(lead ? [lead] : []), ...keys.map((k) => `(${k} IS NULL), ${k} ${d}`), `b.id ${d}`].join(", ");
 }
 
+/**
+ * A book list's ORDER BY (task 5.48, D-227 (2)): its own order (`own`, the query's `ORDER BY` today) with no sort
+ * named, else the Library's for the sort chosen (`libraryOrder`, the same keys, so each list reads `b`, `a`, `s` and,
+ * where it offers *Finished*, `st`). `parseBookListSort` passes only the list's own sorts, so a sort the list doesn't
+ * offer, or an unknown direction, is `own`; nothing the user typed reaches the text.
+ */
+function bookListOrder(list: BookList, own: string, sort?: unknown, dir?: unknown): string {
+  const order = parseBookListSort(list, sort, dir);
+  return order ? libraryOrder(order.sort, order.dir) : own;
+}
+
 /** What a group list's rows are sorted on (task 5.47): its columns as SQL, from the query itself, never typed. */
 type GroupCols = {
   read: string; total: string;
@@ -844,8 +855,10 @@ export type FlyingBook = StatusBook & {
 };
 
 /** *In flight* for books (task 1.9): what you are reading, by eye and then by
- * ear (task 1.23), each with where you are in it and the words left (task 1.9b). */
-export async function booksInFlight(userId: string) {
+ * ear (task 1.23), each with where you are in it and the words left (task 1.9b). `sort` and `dir` are the tab's
+ * *Sort* (task 5.48; `bookListOrder`): with none, *Reading first*, Reading before Listening, then by title. */
+export async function booksInFlight(userId: string, sort?: unknown, dir?: unknown) {
+  const order = bookListOrder("inflight", "(st.status = 'listening'), b.title, b.id", sort, dir);
   return sql<FlyingBook[]>`
     SELECT b.id, b.title, a.name AS author, s.name AS series, b.series_position, u.name AS universe, b.word_count,
            a.id AS author_id, s.id AS series_id, u.id AS universe_id,
@@ -859,7 +872,7 @@ export async function booksInFlight(userId: string) {
     LEFT JOIN book_series s ON s.id = b.series_id
     LEFT JOIN book_universes u ON u.id = b.universe_id
     WHERE st.user_id = ${userId} AND st.status IN ('reading', 'listening')
-    ORDER BY (st.status = 'listening'), b.title, b.id
+    ORDER BY ${sql.unsafe(order)}
   `;
 }
 
@@ -958,9 +971,11 @@ export type DoneBook = StatusBook & {
  * *Done* for books (task 1.9): `read` books, newest finish first and the undated
  * last (S-14), plus the `dnf` ones the screen folds under *Stopped*. The year is
  * the finish year, `extract(year FROM finished_on)`, never a stored column (D-21).
- * A stopped book carries its note as `reason` (task 5.5): the closing card writes it.
+ * A stopped book carries its note as `reason` (task 5.5): the closing card writes it. `sort` and `dir` are the
+ * tab's *Sort* (task 5.48; `bookListOrder`): with none, *Latest finish*, the order above.
  */
-export async function booksDone(userId: string) {
+export async function booksDone(userId: string, sort?: unknown, dir?: unknown) {
+  const order = bookListOrder("done", "(st.status = 'dnf'), st.finished_on DESC NULLS LAST, b.title, b.id", sort, dir);
   return sql<DoneBook[]>`
     SELECT b.id, b.title, a.name AS author, s.name AS series, b.series_position, u.name AS universe, b.word_count,
            a.id AS author_id, s.id AS series_id, u.id AS universe_id,
@@ -990,7 +1005,7 @@ export async function booksDone(userId: string) {
       LIMIT 1
     ) lr ON st.status = 'read'
     WHERE st.user_id = ${userId} AND st.status IN ('read', 'dnf')
-    ORDER BY (st.status = 'dnf'), st.finished_on DESC NULLS LAST, b.title, b.id
+    ORDER BY ${sql.unsafe(order)}
   `;
 }
 
@@ -1595,9 +1610,12 @@ function groupingNext(row: Omit<GroupingPageData, "nextId">): GroupingPageData {
  * One author's page (task 5.11; mockup `author`), or null when there is no such author. One read, as
  * `seriesPage`: the counts and follow from `author_progress` (your row), and the live books in
  * `follow_queue`'s order for an author, `published_year` (none last), then title, then id. A soft-deleted
- * book is on no count and no list (hard rule 4). Everything is derived; nothing is stored (hard rule 2).
+ * book is on no count and no list (hard rule 4). Everything is derived; nothing is stored (hard rule 2). `sort` and
+ * `dir` are the page's *Sort* (task 5.48; `bookListOrder`): with none, *By year*, the order above; the next unread
+ * is the first unread in the order drawn.
  */
-export async function authorPage(userId: string, authorId: string): Promise<GroupingPageData | null> {
+export async function authorPage(userId: string, authorId: string, sort?: unknown, dir?: unknown): Promise<GroupingPageData | null> {
+  const order = bookListOrder("author", "b.published_year NULLS LAST, b.title, b.id", sort, dir);
   const [row] = await sql<(Omit<GroupingPageData, "nextId">)[]>`
     SELECT 'author' AS kind, p.author_id AS id, p.name, p.books_read::int AS read, p.books_listed::int AS total,
            p.follow_state AS "followState",
@@ -1618,7 +1636,7 @@ export async function authorPage(userId: string, authorId: string): Promise<Grou
                'finished_on_precision', COALESCE(st.finished_on_precision, 'none'),
                'days_taken', CASE WHEN lr.started_on_precision = 'exact' AND lr.finished_on_precision = 'exact'
                                   THEN lr.finished_on - lr.started_on END)
-               ORDER BY b.published_year NULLS LAST, b.title, b.id)
+               ORDER BY ${sql.unsafe(order)})
              FROM books b
              LEFT JOIN book_series s     ON s.id = b.series_id
              LEFT JOIN book_universes u  ON u.id = b.universe_id
@@ -1698,9 +1716,14 @@ export type WantedRelease = {
  * row and no `book_status` row at all, so a book you have put anywhere (Someday, Reading, Read, DNF, even
  * Unlisted) is not wanted. The page's order: *Out now* (a date on or before `today`), then each month
  * ascending, then *No date yet*; inside a group by date, then title. `today` is the Eastern day
- * (`today()`, task 1.16), a parameter so a test pins it. Dates compare as the text they are stored in.
+ * (`today()`, task 1.16), a parameter so a test pins it. Dates compare as the text they are stored in. `sort` and
+ * `dir` are the page's *Sort* (task 5.48; `bookListOrder`): with none, *Release date*, the order above; `grp` is
+ * each row's group whatever the order, and the page draws the groups only in their own order.
  */
-export async function wantedReleases(userId: string, today: string) {
+export async function wantedReleases(userId: string, today: string, sort?: unknown, dir?: unknown) {
+  // Its own order needs no `today`: the dates compare as text, so every date on or before today sorts before every date
+  // after it, and the date alone puts *Out now*, then each month, then *No date yet* (NULL last), as the groups run.
+  const order = bookListOrder("releases", "rl.release_date NULLS LAST, b.title, b.id", sort, dir);
   return sql<WantedRelease[]>`
     SELECT b.id, b.title, a.name AS author, s.name AS series, b.series_position, u.name AS universe, b.cover_url,
            a.id AS author_id, s.id AS series_id, u.id AS universe_id,
@@ -1714,8 +1737,7 @@ export async function wantedReleases(userId: string, today: string) {
     LEFT JOIN book_series s    ON s.id = b.series_id
     LEFT JOIN book_universes u ON u.id = b.universe_id
     WHERE NOT EXISTS (SELECT 1 FROM book_status st WHERE st.book_id = b.id AND st.user_id = ${userId})
-    ORDER BY CASE WHEN rl.release_date IS NULL THEN 2 WHEN rl.release_date <= ${today} THEN 0 ELSE 1 END,
-             rl.release_date, b.title, b.id
+    ORDER BY ${sql.unsafe(order)}
   `;
 }
 

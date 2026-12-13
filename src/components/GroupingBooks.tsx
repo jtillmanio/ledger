@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { authorHref, seriesHref, universeHref, type UniverseOrder } from "@/components/BookPlace";
+import { BookListSort } from "@/components/BookSort";
 import EmptySlate from "@/components/EmptySlate";
 import { FollowControl } from "@/components/FollowOptions";
 import { BookRowItem, positionText, seriesAddHref } from "@/components/SeriesBooks";
@@ -7,6 +8,7 @@ import { Bar, LoadingMain } from "@/components/Skeleton";
 import { fillShare } from "@/components/WhereItSits";
 import type { Grouping, GroupingBook, GroupingPageData } from "@/db/queries";
 import { bookPlace } from "@/lib/format";
+import type { BookListOrder } from "@/lib/library-sort";
 
 // The pages' addresses live with the place line that links to them (task 5.9, TASK-125), so a client row can
 // build them without loading this page; re-exported for the routes and tests that import them from here.
@@ -57,8 +59,13 @@ const universeWhere = (b: GroupingBook) =>
  * (*By series*, each heading a link to the series' page) or in universe order (*In order*, `#n` the universe
  * position and the series below). With no live books, an empty state. At 1024px and up the count, meter and
  * follow sit in the rail beside the list, as on a series page.
+ *
+ * An author's books take the Library's *Sort* above them (task 5.48, D-227 (2); `sort`, the query's order already):
+ * *By year* first, its own; any other sort is the same one list in that order, each book keeping its year.
  */
-export default function GroupingBooks({ page, order = "series" }: { page: GroupingPageData; order?: UniverseOrder }) {
+export default function GroupingBooks({ page, order = "series", sort = null }: {
+  page: GroupingPageData; order?: UniverseOrder; sort?: BookListOrder;
+}) {
   const grouping: Grouping = {
     kind: page.kind, id: page.id, name: page.name, read: page.read, total: page.total,
     unread: page.unread, state: page.followState,
@@ -79,12 +86,17 @@ export default function GroupingBooks({ page, order = "series" }: { page: Groupi
       </div>
       <div className="sp-main">
         {empty ? <Empty page={page} /> : page.kind === "author" ? (
-          <ul className="group series-rows sp-rows" aria-label={`Books by ${page.name}`}>
-            {page.books.map((b) => (
-              <BookRowItem key={b.id} book={b} next={b.id === page.nextId}
-                lead={b.year === null ? null : String(b.year)} where={authorWhere(b)} />
-            ))}
-          </ul>
+          <>
+            <div className="filters list-sort" role="group" aria-label="Order">
+              <BookListSort base={authorHref(page.id)} list="author" order={sort} />
+            </div>
+            <ul className="group series-rows sp-rows" aria-label={`Books by ${page.name}`}>
+              {page.books.map((b) => (
+                <BookRowItem key={b.id} book={b} next={b.id === page.nextId}
+                  lead={b.year === null ? null : String(b.year)} where={authorWhere(b)} />
+              ))}
+            </ul>
+          </>
         ) : (
           <>
             <nav className="filters gp-order" aria-label="Order">
@@ -137,6 +149,8 @@ export function GroupingSkeleton() {
           <Bar w="18rem" className="sk-shelfopts" />
         </div>
         <div className="sp-main">
+          {/* The row above the books: an author's *Sort* (task 5.48), a universe's *By series · In order*. */}
+          <div className="filters list-sort"><Bar w="8rem" className="sk-chip sk-dd" /></div>
           <ul className="group series-rows sp-rows">
             {Array.from({ length: 6 }, (_, i) => (
               <li key={i} className="row sp-row">
