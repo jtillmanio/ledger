@@ -864,6 +864,14 @@ JOIN run_readiness rr ON rr.run_id = q.run_id AND rr.user_id = q.user_id;
 -- stored 'off' (*Not following*, kept so no later finish follows it again;
 -- task 2.2h, D-117) is no follow: NULL here, as in universe_progress and
 -- subseries_progress.
+-- A reread pass (task 5.50, D-227 (4)): reread_from is the follow's stored day,
+-- NULL with no pass (or an 'off' follow); pass_total is every live book not DNF,
+-- an unread one included, and pass_read those with a read (book_reads, a listen
+-- included) finished on or after the day, an undated one never. Both NULL with
+-- no pass, so books_read, the series' own count, is unchanged. The pass is over
+-- once pass_read = pass_total: derived, never stored (hard rule 2). The three
+-- columns are last, after follow_state, so CREATE OR REPLACE adds them to a live
+-- view; subseries_progress and universe_progress carry the same three.
 CREATE OR REPLACE VIEW series_progress AS
 SELECT
   u.id AS user_id, bs.id AS series_id, bs.name, a.name AS author,
@@ -872,14 +880,23 @@ SELECT
   COUNT(*) FILTER (WHERE st.status = 'read')            AS books_read,
   COUNT(*) FILTER (WHERE st.status = 'read')::float8
     / NULLIF(COALESCE(bs.total_books, COUNT(b.id)), 0)  AS pct,
-  NULLIF(f.state, 'off')                                AS follow_state
+  NULLIF(f.state, 'off')                                AS follow_state,
+  CASE WHEN f.state <> 'off' THEN f.reread_from END     AS reread_from,
+  CASE WHEN f.state <> 'off' AND f.reread_from IS NOT NULL THEN
+    COUNT(b.id) FILTER (WHERE st.status IS DISTINCT FROM 'dnf' AND EXISTS (
+      SELECT 1 FROM book_reads r
+      WHERE r.user_id = u.id AND r.book_id = b.id AND r.finished_on >= f.reread_from))
+  END                                                   AS pass_read,
+  CASE WHEN f.state <> 'off' AND f.reread_from IS NOT NULL THEN
+    COUNT(b.id) FILTER (WHERE st.status IS DISTINCT FROM 'dnf')
+  END                                                   AS pass_total
 FROM book_series bs
 CROSS JOIN users u
 LEFT JOIN authors a     ON a.id = bs.author_id
 LEFT JOIN books b       ON b.series_id = bs.id AND b.deleted_at IS NULL
 LEFT JOIN book_status st ON st.book_id = b.id AND st.user_id = u.id
 LEFT JOIN series_follows f ON f.series_id = bs.id AND f.user_id = u.id
-GROUP BY u.id, bs.id, bs.name, a.name, bs.total_books, f.state;
+GROUP BY u.id, bs.id, bs.name, a.name, bs.total_books, f.state, f.reread_from;
 
 -- Author and universe completion (task 1.15, D-42), in series_progress's shape:
 -- live books only, and a book with no status counts as unread. Neither has a
@@ -906,13 +923,23 @@ SELECT
   COUNT(*) FILTER (WHERE st.status = 'read')            AS books_read,
   COUNT(*) FILTER (WHERE st.status = 'read')::float8
     / NULLIF(COUNT(b.id), 0)                            AS pct,
-  NULLIF(f.state, 'off')                                AS follow_state
+  NULLIF(f.state, 'off')                                AS follow_state,
+  -- A reread pass, as series_progress counts it (task 5.50).
+  CASE WHEN f.state <> 'off' THEN f.reread_from END     AS reread_from,
+  CASE WHEN f.state <> 'off' AND f.reread_from IS NOT NULL THEN
+    COUNT(b.id) FILTER (WHERE st.status IS DISTINCT FROM 'dnf' AND EXISTS (
+      SELECT 1 FROM book_reads r
+      WHERE r.user_id = u.id AND r.book_id = b.id AND r.finished_on >= f.reread_from))
+  END                                                   AS pass_read,
+  CASE WHEN f.state <> 'off' AND f.reread_from IS NOT NULL THEN
+    COUNT(b.id) FILTER (WHERE st.status IS DISTINCT FROM 'dnf')
+  END                                                   AS pass_total
 FROM book_universes bu
 CROSS JOIN users u
 LEFT JOIN books b       ON b.universe_id = bu.id AND b.deleted_at IS NULL
 LEFT JOIN book_status st ON st.book_id = b.id AND st.user_id = u.id
 LEFT JOIN universe_follows f ON f.universe_id = bu.id AND f.user_id = u.id
-GROUP BY u.id, bu.id, bu.name, f.state;
+GROUP BY u.id, bu.id, bu.name, f.state, f.reread_from;
 
 -- Subseries completion (task 2.2h, D-117), in universe_progress's shape: the
 -- live books in a subseries (Calibre's #subseries, D-90) and how many are read.
@@ -925,13 +952,23 @@ SELECT
   COUNT(*) FILTER (WHERE st.status = 'read')            AS books_read,
   COUNT(*) FILTER (WHERE st.status = 'read')::float8
     / NULLIF(COUNT(b.id), 0)                            AS pct,
-  NULLIF(f.state, 'off')                                AS follow_state
+  NULLIF(f.state, 'off')                                AS follow_state,
+  -- A reread pass, as series_progress counts it (task 5.50).
+  CASE WHEN f.state <> 'off' THEN f.reread_from END     AS reread_from,
+  CASE WHEN f.state <> 'off' AND f.reread_from IS NOT NULL THEN
+    COUNT(b.id) FILTER (WHERE st.status IS DISTINCT FROM 'dnf' AND EXISTS (
+      SELECT 1 FROM book_reads r
+      WHERE r.user_id = u.id AND r.book_id = b.id AND r.finished_on >= f.reread_from))
+  END                                                   AS pass_read,
+  CASE WHEN f.state <> 'off' AND f.reread_from IS NOT NULL THEN
+    COUNT(b.id) FILTER (WHERE st.status IS DISTINCT FROM 'dnf')
+  END                                                   AS pass_total
 FROM book_subseries ss
 CROSS JOIN users u
 LEFT JOIN books b       ON b.subseries_id = ss.id AND b.deleted_at IS NULL
 LEFT JOIN book_status st ON st.book_id = b.id AND st.user_id = u.id
 LEFT JOIN subseries_follows f ON f.subseries_id = ss.id
-GROUP BY u.id, ss.id, ss.name, ss.series_id, f.state;
+GROUP BY u.id, ss.id, ss.name, ss.series_id, f.state, f.reread_from;
 
 -- Shelf completion (task 2.2c, D-108), in universe_progress's shape: the live
 -- books on a books shelf and how many are read. A shelf is already its owner's,
@@ -1030,6 +1067,44 @@ CREATE OR REPLACE VIEW follow_next AS
 SELECT q.user_id, q.kind, q.entity_id, q.name, q.book_id, q.read, q.total, q.last_read_on
 FROM follow_queue q
 WHERE q.rank = 1 AND (q.status IS NULL OR q.status IN ('to_read', 'unlisted'));
+
+-- A reread pass's next book (task 5.50, D-227 (4)): for each subseries, series
+-- and universe with a pass on (its progress view's reread_from, so an 'off'
+-- follow has none), the first live book in follow_queue's order (the level's
+-- position, a missing one last, then title and id) that is not DNF and has no
+-- read finished on or after the pass's day. status is that book's, so a reader
+-- can tell one in hand (reading, listening) from one to start; follow_state is
+-- the follow's. A pass whose every book is reread has no row: it is over.
+-- /progress reads it for a Rereading row's next; 5.51's offers will too, so
+-- they can't disagree. Nothing is stored (hard rule 2).
+CREATE OR REPLACE VIEW reread_next AS
+WITH passes AS (
+  SELECT p.user_id, 'subseries'::text AS kind, p.subseries_id AS entity_id, p.reread_from, p.follow_state
+  FROM subseries_progress p WHERE p.reread_from IS NOT NULL
+  UNION ALL
+  SELECT p.user_id, 'series', p.series_id, p.reread_from, p.follow_state
+  FROM series_progress p WHERE p.reread_from IS NOT NULL
+  UNION ALL
+  SELECT p.user_id, 'universe', p.universe_id, p.reread_from, p.follow_state
+  FROM universe_progress p WHERE p.reread_from IS NOT NULL
+), members AS (
+  SELECT pa.*, b.id AS book_id, b.title, b.subseries_position::float8 AS pos
+  FROM passes pa JOIN books b ON pa.kind = 'subseries' AND b.subseries_id = pa.entity_id AND b.deleted_at IS NULL
+  UNION ALL
+  SELECT pa.*, b.id, b.title, b.series_position::float8
+  FROM passes pa JOIN books b ON pa.kind = 'series' AND b.series_id = pa.entity_id AND b.deleted_at IS NULL
+  UNION ALL
+  SELECT pa.*, b.id, b.title, b.universe_position::float8
+  FROM passes pa JOIN books b ON pa.kind = 'universe' AND b.universe_id = pa.entity_id AND b.deleted_at IS NULL
+)
+SELECT DISTINCT ON (m.user_id, m.kind, m.entity_id)
+       m.user_id, m.kind, m.entity_id, m.book_id, st.status, m.follow_state
+FROM members m
+LEFT JOIN book_status st ON st.user_id = m.user_id AND st.book_id = m.book_id
+WHERE st.status IS DISTINCT FROM 'dnf'
+  AND NOT EXISTS (SELECT 1 FROM book_reads r
+                  WHERE r.user_id = m.user_id AND r.book_id = m.book_id AND r.finished_on >= m.reread_from)
+ORDER BY m.user_id, m.kind, m.entity_id, m.pos NULLS LAST, m.title, m.book_id;
 
 -- The series you were partway through, for their one review (task 5.37, D-218, F-68), on the day p_today: each
 -- series with a live book Read whose next book (its first live book neither read nor DNF, in series_position

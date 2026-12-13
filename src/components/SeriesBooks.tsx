@@ -92,7 +92,7 @@ function GapRowItem({ n, series }: { n: number; series: string }) {
 export default function SeriesBooks({ series }: { series: SeriesPageData }) {
   const grouping: Grouping = {
     kind: "series", id: series.id, name: series.name, read: series.read, total: series.total,
-    unread: series.unread, state: series.followState,
+    unread: series.unread, state: series.followState, pass: series.pass,
   };
   const entries = seriesEntries(series.books, series.gaps);
   return (

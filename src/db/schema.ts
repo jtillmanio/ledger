@@ -477,10 +477,16 @@ export const readEvents = pgTable("read_events", {
 // series and a universe for you (task 2.2h, D-117), so *Not following* on one
 // is kept as 'off', which every reader treats as no follow: no later finish
 // follows it again. An author is never followed for you, and has no 'off'.
+// reread_from (task 5.50, D-227 (4)): the Eastern day a reread pass of the whole
+// level began (D-67), NULL with no pass, on series, subseries and universe
+// follows alone. *On hold* keeps it (a paused pass) and *Not following* clears
+// it. Which books the pass has reread, and whether it is over, stay derived in
+// the progress views (hard rule 2). No user_id of its own (D-91).
 export const seriesFollows = pgTable("series_follows", {
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   seriesId: text("series_id").notNull().references(() => bookSeries.id, { onDelete: "cascade" }),
   state: text("state").notNull().default("tracking"), // tracking | reading | off
+  rereadFrom: date("reread_from", { mode: "string" }),
 }, (t) => ({
   pk: primaryKey({ columns: [t.userId, t.seriesId] }),
   state: check("series_follows_state_check", sql`${t.state} IN ('tracking', 'reading', 'off')`),
@@ -511,6 +517,7 @@ export const universeFollows = pgTable("universe_follows", {
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   universeId: text("universe_id").notNull().references(() => bookUniverses.id, { onDelete: "cascade" }),
   state: text("state").notNull().default("tracking"), // tracking | reading | off
+  rereadFrom: date("reread_from", { mode: "string" }), // a reread pass's day, as on series_follows (task 5.50)
 }, (t) => ({
   pk: primaryKey({ columns: [t.userId, t.universeId] }),
   state: check("universe_follows_state_check", sql`${t.state} IN ('tracking', 'reading', 'off')`),
@@ -745,6 +752,7 @@ export const calibreSyncReads = pgTable("calibre_sync_reads", {
 export const subseriesFollows = pgTable("subseries_follows", {
   subseriesId: text("subseries_id").primaryKey().references(() => bookSubseries.id, { onDelete: "cascade" }),
   state: text("state").notNull().default("tracking"), // tracking | reading | off
+  rereadFrom: date("reread_from", { mode: "string" }), // a reread pass's day, as on series_follows (task 5.50)
 }, (t) => ({
   state: check("subseries_follows_state_check", sql`${t.state} IN ('tracking', 'reading', 'off')`),
 }));

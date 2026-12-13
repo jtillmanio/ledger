@@ -1,14 +1,14 @@
 ---
 id: TASK-261
 title: 5.50 Reread a series, a subseries or a universe
-status: Ready
+status: In progress
 depends_on: [TASK-252, TASK-258]
 size: M
 model: opus
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 85940cb3
 ---
 
 # TASK-261 — 5.50 Reread a series, a subseries or a universe
@@ -75,9 +75,33 @@ follow control, after which `/progress` shows the series as *Rereading ·
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- A finish during a pass still walks 5.41's levels: rereading a book of a finished series in a universe with unread books follows that universe *Reading*. Open question for 5.51's plan: should a level in a pass with a book not yet reread count as having a book left, so the walk stops at it? (approved at plan)
+- `.claude/rules/schema.md` (the follow paragraph) and `docs/03-data-model.md` (the follows' decision) say nothing of the pass's day: add a sentence each. (approved at plan)
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved 2026-12-13 (owner's standing instruction: approve the plan with its recommendations). Plan-gate answers, by recommendation: the column is `reread_from date`; *On hold* during a pass keeps the day (a paused pass); *Reread* is a button beside the radiogroup (an action, not a state); the task stays whole although it touches more than 8 files and schema with UI, because its one Check spans both halves and the column has no path without the control (`autonomy: attended` already).
+
+**Steps**
+1. `src/db/schema.ts`: nullable `reread_from date` (mode string) on `series_follows`, `subseries_follows`, `universe_follows`; `npm run db:generate` → `drizzle/0053_*.sql` (three ADD COLUMNs; no down file, no table, export unchanged).
+2. `etl/views.sql`: `series_progress`, `subseries_progress`, `universe_progress` append `reread_from`, `pass_read`, `pass_total` (last, so CREATE OR REPLACE takes them on a live view), NULL with no pass or an `off` follow: `pass_total` the live books not DNF, `pass_read` those with a `book_reads` finish on or after the day. New view `reread_next`: each pass's first live book in the level's order (`follow_queue`'s positions, NULLS last, title, id) neither DNF nor reread in the pass, with its status.
+3. `src/db/writes.ts`: `setFollowPass(userId, kind, id, state, pass?)`, `pass` `"start"` (today, Eastern, D-67) or `{ from }` (the undo's exact day), omitted to keep the day; `off` clears it, `null` drops the row; answers `{ prior, priorFrom }` in one transaction. `setFollow` keeps its signature and answer (callers unchanged).
+4. `src/app/api/follows/route.ts` + `src/db/queries.ts` (`rereadable`, `followPass`): `reread: true` writes `reading` and today, refused (400) on an author or shelf or a level with no live book Read, and answers the new pass; `rereadFrom` (a day or null) restores a day for the undo, refused on an author or shelf; every answer carries `priorFrom`.
+5. `src/lib/follow-offer.ts`, `src/components/FollowOptions.tsx`: `postFollow` sends and answers the day; `followEntry`'s Undo puts back state and day; a real **Reread** button (`btn sec sm`) below the radios on a series, subseries or universe with a book Read; during a pass grey text instead, *Rereading · 1 of 3* (*Reread on hold · 1 of 3* while On hold). `Grouping.pass` (optional) from `bookGroupings`, `seriesPage` and `groupingPage`; `SeriesBooks.tsx`, `GroupingBooks.tsx` pass it on.
+6. `progressRows`: a level with a pass on, followed Reading, and a book not reread is `middle`, its `read / total` the pass's, `rereading: true`, its next `reread_next`'s book unless in hand; once every book is reread, as without the pass. `ProgressRows.tsx`: the grey line *Rereading · 0 of 3*.
+7. `design/mockups.html` § `series` (the series page's phone and desktop frames: **Reread**) and § `progress` (a *Rereading* row in the phone and desktop frames), notes entries; `design/mockups-index.md` rows.
+
+**Files**: the above, plus `drizzle/meta/*` (generated), `.claude/rules/schema.md` and `docs/03-data-model.md` (approved follow-up), and possibly `src/app/globals.css` (a class for the pass line, tokens only). Not in "Files likely touched": `src/lib/follow-offer.ts`, `src/components/SeriesBooks.tsx`, `src/components/GroupingBooks.tsx`, `design/mockups-index.md`.
+
+**Test strategy**
+- AC-1 (database half): `test/progress-page.test.ts` › *a reread pass* (series, subseries, universe: 0 of 3 with book 1 next, 1 of 3 with book 2, an earlier or undated read not counting, Completed once all three, Not following clears).
+- AC-1 (browser half), AC-4: `test/e2e/series.spec.ts` › *Reread* at w390-light and w1280-light: the button by role and name, then `/progress` *Rereading · 0 of 3* with book 1 next; axe.
+- AC-2: `test/follows.test.ts` › the Reread undo puts back state and day (a stored day included), and *Not following*'s undo puts the day back.
+- AC-3: `test/follows.test.ts` › Reread refused with no book Read, on an author and on a shelf; `test/progress-page.test.ts` › a series in a pass under its universe.
+
+**Plan revision 1 (Verify R1)**: the progress views now read `book_reads`, and `drizzle/down/0011_dated_reading_log.sql` drops `book_reads` with its dependents named first, so 0007's and 0011's up → down → up tests failed (`cannot drop view book_reads`). The down file names `reread_next` and the three progress views before it, as 2.1, 2.2d and 2.7 each added theirs (nothing but `follow_queue` and `reread_next` reads those views). Also `etl/test_views.sql`, which pins `series_progress`' column list. Neither file was in the plan.
+
+**Risks**: a pass that ended reopens if a new live book joins the level (it covers every live book); derived, as specified. Production lags `main`: the migration only adds columns, and views.sql appends, so an older production is fine.
 
 ## Review log
 

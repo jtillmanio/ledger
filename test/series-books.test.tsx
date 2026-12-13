@@ -18,7 +18,7 @@ const book = (id: string, position: number | null, over: Partial<SeriesBook> = {
   started_on: null, started_on_precision: "none", finished_on: null, finished_on_precision: "none", days_taken: null, ...over,
 });
 const data = (over: Partial<SeriesPageData> = {}): SeriesPageData => ({
-  id: "s", name: "Stormlight", author: "Brandon Sanderson", read: 1, total: 4, unread: 3, followState: null,
+  id: "s", name: "Stormlight", author: "Brandon Sanderson", read: 1, total: 4, unread: 3, followState: null, pass: null,
   books: [book("b1", 1, { status: "read" }), book("b2", 2, { status: "reading" }), book("b4", 4)],
   gaps: [3], nextId: "b4", ...over,
 });

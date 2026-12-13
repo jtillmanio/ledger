@@ -964,6 +964,34 @@ describe("a finish's offer as chips (follow-offer)", () => {
     expect(sent().at(-1)).toEqual({ kind: "universe", id: "cosmere", state: "off" });
   });
 
+  it("Reread posts reread; its toast says Rereading, and its Undo posts the state and the day back (task 5.50, AC-2)", async () => {
+    const { followEntry, postReread } = await import("../src/lib/follow-offer");
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({
+      ok: true, prior: "tracking", priorFrom: "2025-01-05", pass: { read: 0, total: 3 },
+    })));
+    const answer = await postReread({ kind: "series", id: "hp" });
+    expect(sent().at(-1)).toEqual({ kind: "series", id: "hp", state: "reading", reread: true });
+    expect(answer).toEqual({ prior: "tracking", priorFrom: "2025-01-05", pass: { read: 0, total: 3 } });
+    const entry = followEntry(g("series", "hp", "Harry Potter"), "reading", answer.prior, undefined,
+      { reread: true, priorFrom: answer.priorFrom });
+    expect([entry.label, entry.detail]).toEqual(["Rereading Harry Potter", "series · was tracking"]);
+    await entry.undo();
+    expect(sent().at(-1)).toEqual({ kind: "series", id: "hp", state: "tracking", rereadFrom: "2025-01-05" });
+
+    // From no follow, the Undo clears the day it stored with the row.
+    const fresh = followEntry(g("universe", "ww", "Wizarding World"), "reading", null, undefined, { reread: true, priorFrom: null });
+    await fresh.undo();
+    expect(sent().at(-1)).toEqual({ kind: "universe", id: "ww", state: null, rereadFrom: null });
+  });
+
+  it("Not following over a pass: its Undo puts the day back; a write that kept the day sends none (task 5.50)", async () => {
+    const { followEntry } = await import("../src/lib/follow-offer");
+    await followEntry(g("subseries", "era1", "Era One"), "off", "reading", undefined, { priorFrom: "2025-06-30" }).undo();
+    expect(sent().at(-1)).toEqual({ kind: "subseries", id: "era1", state: "reading", rereadFrom: "2025-06-30" });
+    await followEntry(g("series", "hp", "Harry Potter"), "tracking", "reading", undefined, { priorFrom: "2025-06-30" }).undo();
+    expect(sent().at(-1)).toEqual({ kind: "series", id: "hp", state: "reading" });
+  });
+
   it("the toast keeps the narrowest Now reading chip, subseries, then series, then universe; the sheet gets the rest, follows first (6.24)", async () => {
     const { offerChips, toastShare } = await import("../src/lib/follow-offer");
     const series = g("series", "mistborn", "Mistborn"), era = g("subseries", "era1", "Era One");

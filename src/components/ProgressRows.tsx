@@ -14,6 +14,11 @@ export function waitingLabel(missing: number): string {
   return missing > 0 ? `Waiting · ${missing} not in the Library` : "Waiting for the next one";
 }
 
+/** A reread pass's state in words (task 5.50, D-227 (4)): *Rereading · 2 of 7*, the pass's own count. */
+export function rereadingLabel(read: number, total: number): string {
+  return `Rereading · ${read} of ${total}`;
+}
+
 /**
  * One row of /progress (task 5.12, D-109): the medium's glyph, the kind in words (`kindLabel`, task 5.41), the
  * name, `read / total` in mono, a meter filled with --ready (D-26; a track has none, D-29) and, on *In the middle of*, the next thing named or, on *Completed*, the
@@ -22,6 +27,8 @@ export function waitingLabel(missing: number): string {
  * nothing to a screen reader. What a row holds nests beneath it, inside its list item, in a list of its own
  * (D-119, D-224). A series waiting for the next one says so in grey text wherever its tree sits (task 5.43), with
  * how many main books aren't in the Library when Hardcover calls it complete; an unread novella is still its next.
+ * A level in a reread pass says so in grey text, *Rereading · 2 of 7* (task 5.50): its figure and meter are the
+ * pass's, and its next is the pass's next. Words, never colour alone (design § 10).
  */
 function Node({ node, tab }: { node: ProgressNode; tab: ProgressTab }) {
   const { row } = node;
@@ -46,6 +53,7 @@ function Node({ node, tab }: { node: ProgressNode; tab: ProgressTab }) {
           {row.kind !== "track" && (
             <span className="emeter" aria-hidden="true"><i style={{ width: `${fillShare(row.read, row.total) * 100}%` }} /></span>
           )}
+          {row.rereading && <div className="rs prog-state">{rereadingLabel(row.read, row.total)}</div>}
           {row.waiting && <div className="rs prog-state">{waitingLabel(row.missing)}</div>}
           {tab === "middle" && row.next && <div className="rs prog-next">Next: {row.next.label}</div>}
           {when && <div className="rs prog-next">{when}</div>}

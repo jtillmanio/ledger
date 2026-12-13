@@ -727,3 +727,131 @@ describe("Waiting for the next one: caught up on the main books, the series not 
     expect(find((await q.progressRows(USER)).middle, "series", "s")!.next).toMatchObject({ id: "s-2.1" });
   });
 });
+
+// Task 5.50 (D-227 (4)): a reread pass. *Reread* follows a series, subseries or universe Reading with the pass's
+// Eastern day (setFollowPass's `start`, the write the route makes; test/follows.test.ts has the route). Its
+// progress view counts the live books not DNF read again on or after the day beside books_read, and
+// progressRows lists the level in the middle as *Rereading*, the pass's read / total and its next book, until
+// every book has such a read; then it is where it would be without the pass. Derived, never stored.
+describe("a reread pass: the series, subseries or universe reread from a day (roadmap 5.50 Check)", () => {
+  type PassKind = "series" | "subseries" | "universe";
+  const VIEW = { series: "series_progress", subseries: "subseries_progress", universe: "universe_progress" } as const;
+  const VIEW_KEY = { series: "series_id", subseries: "subseries_id", universe: "universe_id" } as const;
+  let w: typeof import("../src/db/writes");
+  let today: string, yesterday: string;
+  beforeAll(async () => {
+    w = await import("../src/db/writes");
+    const fd = await import("../src/lib/finish-date");
+    today = fd.today();
+    yesterday = fd.today(new Date(Date.now() - 24 * 3600 * 1000));
+  });
+
+  /** Three books, each Read with a finish in 2024, in a level of `kind`, followed tracking. Answers its id. */
+  async function level(kind: PassKind): Promise<{ id: string; books: string[] }> {
+    const readOn = ["2024-03-01", "2024-06-01", "2024-09-01"];
+    if (kind === "series") {
+      // Stated 3, so it is done once read (task 5.43): Completed, as the Check has it.
+      await series("s", 3, 3, { readOn, stated: 3, follow: "tracking" });
+      return { id: "s", books: ["s-1", "s-2", "s-3"] };
+    }
+    if (kind === "subseries") {
+      await series("p", 3, 3, { readOn, subseries: "ps" });
+      await follow("subseries", "ps", "tracking");
+      return { id: "ps", books: ["p-1", "p-2", "p-3"] };
+    }
+    await sql`INSERT INTO book_universes (id, name) VALUES ('un', 'Universe un')`;
+    await series("u", 3, 3, { readOn, universe: "un" });
+    await follow("universe", "un", "tracking");
+    return { id: "un", books: ["u-1", "u-2", "u-3"] };
+  }
+  /** A read of `book` logged beside its first, finished `on` (`null`: undated), as *Read again* or a past read logs one. */
+  async function readAgain(book: string, on: string | null) {
+    // The first read as a log row too, so the book keeps it once it has a second (book_reads, D-65).
+    await sql`INSERT INTO read_events (user_id, book_id, finished_on, finished_on_precision)
+              SELECT user_id, book_id, finished_on, finished_on_precision FROM book_status
+              WHERE user_id = ${USER} AND book_id = ${book}
+                AND NOT EXISTS (SELECT 1 FROM read_events e WHERE e.user_id = ${USER} AND e.book_id = ${book})`;
+    await sql`INSERT INTO read_events (user_id, book_id, finished_on, finished_on_precision)
+              VALUES (${USER}, ${book}, ${on}, ${on ? "exact" : "none"})`;
+  }
+  /** The level's progress view row: its own count, the pass's and the follow. */
+  async function viewOf(kind: PassKind, id: string) {
+    const [r] = await sql`
+      SELECT books_read::int AS read, pass_read::int AS "passRead", pass_total::int AS "passTotal",
+             reread_from::text AS "from", follow_state AS state
+      FROM ${sql(VIEW[kind])} WHERE user_id = ${USER} AND ${sql(VIEW_KEY[kind])} = ${id}`;
+    return r;
+  }
+  const all = (p: Awaited<ReturnType<typeof q.progressRows>>) => [...p.middle, ...p.onHold, ...p.waiting, ...p.completed];
+
+  it.each(["series", "subseries", "universe"] as const)("%s: Reread counts the pass from today, names its next, ends once every book is reread; Not following clears it", async (kind) => {
+    const { id, books } = await level(kind);
+    // Before: every book read, so it is Completed and in nobody's middle.
+    expect(find((await q.progressRows(USER)).completed, kind, id)).toBeDefined();
+
+    await w.setFollowPass(USER, kind, id, "reading", "start");
+    expect(await viewOf(kind, id)).toEqual({ read: 3, passRead: 0, passTotal: 3, from: today, state: "reading" });
+    let p = await q.progressRows(USER);
+    expect(find(p.middle, kind, id)).toMatchObject({
+      rereading: true, read: 0, total: 3, next: { id: books[0], label: `Book ${books[0]}`, ordinal: null },
+    });
+    expect(find(p.completed, kind, id)).toBeUndefined();
+
+    await readAgain(books[0], today);
+    expect(await viewOf(kind, id)).toMatchObject({ read: 3, passRead: 1, passTotal: 3 });
+    expect(find((await q.progressRows(USER)).middle, kind, id)).toMatchObject({
+      rereading: true, read: 1, total: 3, next: { id: books[1] },
+    });
+
+    // A read of book 2 before the pass's day, or undated, doesn't count.
+    await readAgain(books[1], yesterday);
+    await readAgain(books[1], null);
+    expect(await viewOf(kind, id)).toMatchObject({ passRead: 1, passTotal: 3 });
+    expect(find((await q.progressRows(USER)).middle, kind, id)).toMatchObject({ read: 1, next: { id: books[1] } });
+
+    await readAgain(books[1], today);
+    await readAgain(books[2], today);
+    expect(await viewOf(kind, id)).toMatchObject({ read: 3, passRead: 3, passTotal: 3, from: today });
+    p = await q.progressRows(USER);
+    expect(find(p.middle, kind, id)).toBeUndefined();
+    expect(find(p.completed, kind, id)).toMatchObject({ rereading: false, read: 3, total: 3 });
+
+    await w.setFollowPass(USER, kind, id, "off");
+    expect(await viewOf(kind, id)).toEqual({ read: 3, passRead: null, passTotal: null, from: null, state: null });
+    const table = { series: "series_follows", subseries: "subseries_follows", universe: "universe_follows" }[kind];
+    expect((await sql`SELECT reread_from FROM ${sql(table)}`).map((r) => r.reread_from)).toEqual([null]);
+  });
+
+  it("the pass's next is in hand while being reread, so none is named; a DNF book is out of the pass", async () => {
+    await series("d", 4, 3, { readOn: ["2024-01-01", "2024-02-01", "2024-03-01"], dnf: 1, follow: "tracking" });
+    await w.setFollowPass(USER, "series", "d", "reading", "start");
+    expect(await viewOf("series", "d")).toMatchObject({ passRead: 0, passTotal: 3 });
+    await sql`UPDATE book_status SET status = 'reading' WHERE book_id = 'd-1'`;
+    expect(find((await q.progressRows(USER)).middle, "series", "d")).toMatchObject({ rereading: true, next: null });
+  });
+
+  it("a pass On hold is paused: the day stays and the row is where it would be without it", async () => {
+    await series("h", 3, 3, { readOn: ["2024-01-01", "2024-02-01", "2024-03-01"], stated: 3, follow: "tracking" });
+    await w.setFollowPass(USER, "series", "h", "reading", "start");
+    await w.setFollowPass(USER, "series", "h", "tracking");
+    expect(await viewOf("series", "h")).toMatchObject({ from: today, passRead: 0, state: "tracking" });
+    const p = await q.progressRows(USER);
+    expect(find(p.middle, "series", "h")).toBeUndefined();
+    expect(find(p.completed, "series", "h")).toMatchObject({ rereading: false });
+  });
+
+  it("a series in a pass under its universe: the universe row holds it, and the series' row reads Rereading (AC-3)", async () => {
+    await sql`INSERT INTO book_universes (id, name) VALUES ('cu', 'Universe cu')`;
+    await series("cs", 3, 3, { readOn: ["2024-01-01", "2024-02-01", "2024-03-01"], universe: "cu" });
+    await sql`INSERT INTO books (id, title, author_id, universe_id, universe_position) VALUES ('cu-x', 'Book cu-x', 'anon', 'cu', 9)`;
+    await w.setFollowPass(USER, "series", "cs", "reading", "start");
+    const p = await q.progressRows(USER);
+    expect(find(p.middle, "universe", "cu")).toMatchObject({ rereading: false, parentKind: null });
+    expect(find(p.middle, "series", "cs")).toMatchObject({
+      rereading: true, read: 0, total: 3, parentKind: "universe", parentId: "cu", next: { id: "cs-1" },
+    });
+    expect(nestRows(p.middle).map((n) => [key(n.row), n.children.map((c) => key(c.row))]))
+      .toContainEqual(["universe:cu", ["series:cs"]]);
+    expect(all(p).filter((r) => r.rereading).map(key)).toEqual(["series:cs"]);
+  });
+});
