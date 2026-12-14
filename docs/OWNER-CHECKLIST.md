@@ -540,6 +540,15 @@ Planning-doc edits and candidate decisions waiting for your yes
 session, and that session or the next `/track-follow-ups` run makes the change
 and notes where it went.
 
+- [ ] Record a decision in `docs/review/decisions.md` (next free D-n, amending `docs/04-design.md` § 5's
+      "Cells are links") (from TASK-197, 8.7, PR #484): a telescope cell narrower than the UX floor's 24px
+      target is not a link. The watch dashboard's Position card draws each rail as an ordered list whose
+      cells carry a screen-reader name ("Andor, watching now, 1 of 2 seasons watched"), and the ladder
+      under the rails carries the one link (the show). Rejected: cells as `<a href>` (a 14–18px cell fails
+      axe's target-size and § 10's floor) and a hit area wider than the cell (it overlaps the next cell).
+      Roadmap 2.5b's comics telescope draws its cells as links, so its plan settles the same question.
+      *after the switch:* a line in the decisions log and § 5's sentence; the code and the 2.5 note in
+      `docs/05-roadmap.md` already say it, and no load depends on it.
 - [ ] Record a decision in `docs/review/decisions.md` (next free D-n) (from TASK-204, 8.9, PR #448): where
       to watch records each refresh in `title_provider_checks(title_id, region, fetched_at)` beside
       `title_providers`, both stamped with the refresh's one `now()`, so a title TMDB lists nowhere is dated

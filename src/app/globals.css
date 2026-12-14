@@ -1546,13 +1546,8 @@ body:has(.actionbar){--actionbar-h:68px}               /* 12 + 44 + 12 */
 .sk-qd{height:.75rem;margin:.197rem 0;border-radius:var(--r-sm)}
 /* The no-quarter column's footer wraps to a second line in the loaded rail, and the tallest column sets the rail's height. */
 .sk-planrail .qfoot{padding-bottom:.893rem}
-.sk-cover{flex:0 0 50px;width:50px;height:75px;border-radius:var(--r-cover)}
-.sk-rb{display:flex;flex-direction:column;align-items:flex-start}
 .sk-rt{height:.9375rem;margin:.234rem 0}
 .sk-rs{height:.8125rem;margin:.203rem 0}
-.sk-rs.first{margin-top:.328rem}
-.sk-tag{height:.6875rem;margin:.734rem 0 .359rem}
-.sk-verb{flex:0 0 auto;width:4.43rem;height:2.094rem;border-radius:var(--r-sm)}
 @keyframes sk-pulse{50%{opacity:.55}}
 .empty{padding:1.25rem .875rem;color:var(--muted);font-size:.8125rem}
 .empty b{display:block;color:var(--ink);font-weight:600;margin-bottom:.25rem;font-size:.875rem}
@@ -3122,6 +3117,56 @@ h3.deck-genre .n{font-size:.6875rem;font-weight:500;color:var(--muted)}
 .paused-name:hover{color:var(--ink);text-decoration:underline;text-decoration-color:var(--faint-deco);text-underline-offset:3px}
 .paused-sub{font-size:.8125rem;line-height:1.125rem;color:var(--muted)}
 .paused-note{max-width:none;margin:0;padding:12px 14px;font-size:.8125rem;line-height:1.125rem;color:var(--muted)}
+
+/* --- Position, *Where you are* (task 8.7, TASK-197; D-179, MR-D10; STYLE_GUIDE §2.1, §2.7, §17.3; design § 5;
+   frames B1, B2): the 2-rail telescope, franchise → seasons, or the 1-rail variant for a show in no franchise.
+   The geometry is the telescope's tokens; a cell's width is set from src/components/telescope/layout.ts once
+   its rail is measured, and before that flex draws the same widths (basis --tele-min, grow its units). The
+   franchise's hue is --pos-hue, set on the card: its stripe and swatch, never state. No motion. --- */
+.watch-pos{margin-top:2.25rem}
+.watch-pos .slot-head{margin-top:0}
+.pos-card{position:relative;display:flex;flex-direction:column;gap:14px;padding:16px;border-radius:var(--r-xl);
+  background:var(--surface);box-shadow:inset 0 0 0 1px var(--rule),var(--sh-1);overflow:hidden}
+.pos-stripe{position:absolute;inset:0 auto 0 0;width:3px;background:var(--pos-hue)}
+.pos-top{display:flex;align-items:center;gap:8px}
+.pos-swatch{flex:none;width:10px;height:10px;border-radius:var(--r-cell);background:var(--pos-hue)}
+.pos-kick{flex:1;min-width:0;font:500 11px/14px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--faint)}
+.pos-unit{flex:none;display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:var(--r-sm);
+  box-shadow:inset 0 0 0 1px var(--rule-2);font:500 11px/14px var(--mono);color:var(--muted)}
+.pos-grid{display:grid;grid-template-columns:var(--tele-gutter) minmax(0,1fr);align-items:center}
+.pos-key{font:500 11px/14px var(--mono);letter-spacing:.06em;color:var(--muted)}
+.pos-rail{display:flex;gap:var(--tele-gap);min-width:0;margin:0;padding:0;list-style:none}
+.pos-rail:not([data-measured]){overflow:hidden}
+.pos-rail[data-rail="fran"]{height:var(--tele-rail)}
+.pos-rail[data-rail="show"]{height:var(--tele-run)}
+.pos-cell{position:relative;flex:none;min-width:var(--tele-min);display:flex;align-items:center;justify-content:center;
+  overflow:hidden;border-radius:var(--r-cell);background:var(--sunk);box-shadow:inset 0 0 0 1px var(--faint-deco);
+  color:var(--muted);font:500 11px/1 var(--mono);white-space:nowrap}
+.pos-rail[data-measured] .pos-cell{min-width:0}
+.pos-cell>i{position:absolute;inset:0 auto 0 0;background:var(--ready)}
+.pos-cell>span[aria-hidden]{position:relative}
+.pos-cell.r{background:var(--ready);box-shadow:none;color:var(--on-ready)}
+.pos-cell.h{box-shadow:inset 0 0 0 1.5px var(--brand),var(--halo);color:var(--brand-ink)}
+.pos-cell.stub{background:var(--surface);box-shadow:none;border:1px dashed var(--faint-deco)}
+.pos-dot{position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:var(--muted)}
+.pos-cell.r .pos-dot{background:var(--on-ready)}
+.pos-bracket{display:block;width:100%;height:var(--tele-bracket)}
+.pos-bracket polygon{fill:color-mix(in oklch,var(--brand) 8%,transparent)}
+.pos-bracket line{stroke:color-mix(in oklch,var(--brand) 50%,transparent);stroke-width:1;vector-effect:non-scaling-stroke}
+.pos-ladder{list-style:none;margin:0;padding:6px 0 0;border-top:1px solid var(--line)}
+.pos-ladder li{display:grid;grid-template-columns:76px minmax(0,1fr);align-items:baseline;gap:8px;min-height:28px;
+  padding:4px 0;font-size:13px;line-height:18px;color:var(--ink-2)}
+.pos-ladder b,.pos-name{font-weight:600;color:var(--ink)}
+.pos-name{display:inline-flex;align-items:center;min-height:24px;text-decoration:none}
+.pos-name:hover{text-decoration:underline;text-decoration-color:var(--faint-deco);text-underline-offset:3px}
+.pos-none{color:var(--muted)}
+.pos-ladder .mono{white-space:nowrap}
+/* Paused's rows as they load (SeasonRowsSkeleton, TASK-197): each bar its text's size, margins making up the
+   line it stands in for (the name's 24px link box, the 18px sub and note lines). */
+.sk-pcover{flex:none;width:36px;aspect-ratio:2/3;border-radius:var(--r-cover)}
+.sk-paused .paused-text{align-items:flex-start}
+.sk-pname{height:.9375rem;margin:4.5px 0}
+.sk-psub{height:.8125rem;margin:2.5px 0}
 .watch-year dl{flex-direction:row;gap:0}
 .watch-year dl>div{flex:1 1 0;min-width:0}
 .watch-side-col .tmdb-credit{margin-top:1.5rem}

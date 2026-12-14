@@ -226,6 +226,102 @@ export async function watchYearSoFar(year: number): Promise<WatchYear> {
   return row;
 }
 
+/** A season on Position's show rail: its number and its own status (`to_watch` when it has no row). */
+export type PositionSeason = { number: number; status: "to_watch" | "watching" | "watched" };
+
+/** A franchise title on Position's coarse rail: a film is one unit, a show its seasons (D-179). */
+export type PositionTitle = {
+  id: string;
+  name: string;
+  kind: "tv" | "movie";
+  units: number;
+  /** As `franchise_progress` counts it: a film `watched`, a show `watched` or `caught_up`. */
+  watched: boolean;
+  /** A show's seasons watched and its seasons, for the share its cell fills; NULL on a film. */
+  watched_seasons: number | null;
+  total_seasons: number | null;
+};
+
+export type PositionFranchise = {
+  id: string;
+  name: string;
+  hue: number | null;
+  /** `franchise_progress`: its live titles, and those watched. */
+  total: number;
+  watched: number;
+  /** Its live titles in release order. */
+  titles: PositionTitle[];
+};
+
+/** One show's Position: the season under way (Now's), every season, and its franchise, NULL when in none. */
+export type WatchPositionRow = {
+  id: string;
+  name: string;
+  season_number: number;
+  seasons: PositionSeason[];
+  franchise: PositionFranchise | null;
+};
+
+/**
+ * Position (task 8.7, TASK-197; D-179, MR-D10; STYLE_GUIDE §17.3, frames B1 and B2): for each show Now holds (the
+ * same shows, by Now's own filter), franchise → seasons. The coarse rail is the franchise's live titles in release
+ * order, with the count `franchise_progress` gives; the fine rail is the show's seasons. A show in two franchises
+ * (a nested one and its parent, 2.5d) takes the nested one, the narrower position, then the first by id. One
+ * statement, so it joins the dashboard's one wave; the page draws the first show in Now.
+ */
+export async function watchPosition(day = today()): Promise<WatchPositionRow[]> {
+  return sql<WatchPositionRow[]>`
+    WITH touch AS (
+      SELECT s.title_id, GREATEST(MAX(ss.watched_on), MAX(ss.started_on), MAX(e.watched_on)) AS last_touched
+      FROM seasons s
+      LEFT JOIN season_status ss ON ss.season_id = s.id
+      LEFT JOIN watch_events e   ON e.season_id = s.id
+      GROUP BY s.title_id
+    ), shows AS (
+      SELECT DISTINCT ON (t.id) t.id, t.name, s.season_number
+      FROM show_progress sp
+      JOIN titles t         ON t.id = sp.title_id
+      JOIN seasons s        ON s.title_id = t.id AND s.season_number >= 1
+      JOIN season_status ss ON ss.season_id = s.id AND ss.status = 'watching'
+      LEFT JOIN touch tc    ON tc.title_id = t.id
+      WHERE sp.state = 'watching'
+        AND NOT (tc.last_touched IS NOT NULL AND tc.last_touched < ${day}::date - ${PAUSED_AFTER_DAYS}::int)
+      ORDER BY t.id, s.season_number
+    ), fr AS (
+      SELECT DISTINCT ON (ft.title_id) ft.title_id, f.id, f.name, f.hue
+      FROM franchise_titles ft
+      JOIN franchises f ON f.id = ft.franchise_id
+      WHERE ft.title_id IN (SELECT id FROM shows)
+      ORDER BY ft.title_id, (f.parent_id IS NULL), f.id
+    )
+    SELECT sh.id, sh.name, sh.season_number,
+      (SELECT COALESCE(json_agg(json_build_object('number', s.season_number, 'status', COALESCE(ss.status, 'to_watch'))
+                                ORDER BY s.season_number), '[]'::json)
+       FROM seasons s LEFT JOIN season_status ss ON ss.season_id = s.id
+       WHERE s.title_id = sh.id AND s.season_number >= 1) AS seasons,
+      CASE WHEN fr.id IS NULL THEN NULL ELSE json_build_object(
+        'id', fr.id, 'name', fr.name, 'hue', fr.hue, 'total', fp.total_titles, 'watched', fp.watched_titles,
+        'titles', (
+          SELECT COALESCE(json_agg(json_build_object(
+                   'id', t.id, 'name', t.name, 'kind', t.kind,
+                   'units', CASE WHEN t.kind = 'tv' THEN GREATEST(COALESCE(p.total_seasons, 0), 1) ELSE 1 END,
+                   'watched', COALESCE((t.kind = 'movie' AND ts.status = 'watched')
+                                       OR (t.kind = 'tv' AND p.state IN ('watched', 'caught_up')), false),
+                   'watched_seasons', p.watched_seasons, 'total_seasons', p.total_seasons)
+                 ORDER BY ft.release_ordinal NULLS LAST, t.id), '[]'::json)
+          FROM franchise_titles ft
+          JOIN titles t              ON t.id = ft.title_id AND t.deleted_at IS NULL
+          LEFT JOIN title_status ts  ON ts.title_id = t.id
+          LEFT JOIN show_progress p  ON p.title_id = t.id
+          WHERE ft.franchise_id = fr.id)
+      ) END AS franchise
+    FROM shows sh
+    LEFT JOIN fr                    ON fr.title_id = sh.id
+    LEFT JOIN franchise_progress fp ON fp.franchise_id = fr.id
+    ORDER BY sh.id
+  `;
+}
+
 /** A show's season on the watch list: its own status (`to_watch` when it has no row) and rating. */
 export type ListSeason = {
   id: string;

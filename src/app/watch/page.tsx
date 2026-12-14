@@ -1,17 +1,19 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { ArtCover } from "@/components/Cover";
 import { DashboardVerbs, HeaderVerbs, ThumbBar, type BarConfig } from "@/components/ThumbBar";
 import { TmdbCredit } from "@/components/TmdbCredit";
 import WatchNow from "@/components/WatchNow";
+import WatchPaused from "@/components/WatchPaused";
+import WatchPosition from "@/components/WatchPosition";
 import WatchSearch from "@/components/WatchSearch";
 import WatchUpNext from "@/components/WatchUpNext";
-import { watchNow, watchPaused, watchTracksAny, watchUpNext, watchYearSoFar, type WatchNowRow } from "@/db/watch-queries";
+import {
+  watchNow, watchPaused, watchPosition, watchTracksAny, watchUpNext, watchYearSoFar, type WatchNowRow,
+} from "@/db/watch-queries";
 import { requireUserId } from "@/lib/auth";
 import { today } from "@/lib/finish-date";
 import { dayWhen } from "@/lib/format";
 import { DEFAULT_IMAGE_BASE } from "@/lib/tmdb";
-import { parseUpNext, startHref, startVerb, titleHref } from "@/lib/watch-filters";
+import { parseUpNext, startHref, startVerb } from "@/lib/watch-filters";
 import { nowMark } from "@/lib/watch-mark";
 
 export const dynamic = "force-dynamic";
@@ -30,10 +32,11 @@ function nowLede(row: WatchNowRow | undefined): string {
  * B1–B6 and B27). The slots in the order every dashboard keeps: **Now** (the one hero, the season as the unit),
  * **Up next** (a shelf of posters, *All · Film · TV* and genre chips, no Reorder), then the situation, **Paused**
  * (shows untouched for more than four weeks, grey rows with no nudge), and **2026 so far** (three counts). From
- * 1024px the last two are the side column, the DOM order unchanged. Position, the franchise telescope, is
- * TASK-197's; there is no *What's reachable* (D-216 (1)). The thumb bar: *Mark S2 watched · + Add* (D-180).
+ * 1024px the last two are the side column, the DOM order unchanged. **Position** (TASK-197) follows Up next in
+ * main, in slot order (D-179): the first show in Now, franchise → seasons; with no show in Now there is none.
+ * There is no *What's reachable* (D-216 (1)). The thumb bar: *Mark S2 watched · + Add* (D-180).
  *
- * The reads are TASK-195's, one statement each and all one wave, on the Eastern day. With nothing tracked the
+ * The reads are TASK-195's and Position's, one statement each and all one wave, on the Eastern day. With nothing tracked the
  * page is the first run (B27): the TMDB search at full width, as /watch was before (task 8.2), never a *no
  * items* slate. The list is /watch/list. TMDB is credited at the foot (8.1).
  */
@@ -42,8 +45,9 @@ export default async function Watch({ searchParams }: { searchParams: Promise<Re
   const filter = parseUpNext(await searchParams);
   const day = today();
   const year = Number(day.slice(0, 4));
-  const [tracking, now, upNext, paused, soFar] = await Promise.all([
+  const [tracking, now, upNext, paused, soFar, positions] = await Promise.all([
     watchTracksAny(), watchNow(day), watchUpNext(filter, undefined, day), watchPaused(day), watchYearSoFar(year),
+    watchPosition(day),
   ]);
 
   if (!tracking) {
@@ -67,6 +71,8 @@ export default async function Watch({ searchParams }: { searchParams: Promise<Re
 
   const hero = now[0];
   const next = upNext.rows[0];
+  const show = now.find((r) => r.kind === "tv");
+  const position = show ? positions.find((p) => p.id === show.id) : undefined;
   const config: BarConfig = {
     kind: "watch",
     mark: hero ? nowMark(hero) : null,
@@ -86,31 +92,11 @@ export default async function Watch({ searchParams }: { searchParams: Promise<Re
           <div className="dash-main">
             <WatchNow rows={now} imageBase={DEFAULT_IMAGE_BASE} />
             <WatchUpNext upNext={upNext} filter={filter} imageBase={DEFAULT_IMAGE_BASE} />
+            {position && <WatchPosition row={position} />}
           </div>
 
           <aside className="dash-side watch-side-col" aria-label="Paused and this year">
-            {paused.length > 0 && (
-              <section className="watch-paused" aria-labelledby="paused-head" data-slot="situation">
-                <div className="slot-head">
-                  <h2 id="paused-head">Paused</h2>
-                  <span className="mono n">{paused.length}</span>
-                </div>
-                <div className="paused-list">
-                  <ul>
-                    {paused.map((p) => (
-                      <li key={p.id} className="paused-row" data-title-id={p.id}>
-                        <ArtCover url={p.poster_path ? `${DEFAULT_IMAGE_BASE}w185${p.poster_path}` : null} w={36} />
-                        <span className="paused-text">
-                          <Link href={titleHref(p.id)} scroll={false} prefetch={false} className="paused-name">{p.name}</Link>
-                          <span className="paused-sub">S{p.season_number} · last watched {dayWhen(p.last_touched, "exact")}</span>
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                  <p className="paused-note">Still here when you want them.</p>
-                </div>
-              </section>
-            )}
+            <WatchPaused rows={paused} imageBase={DEFAULT_IMAGE_BASE} />
 
             {/* Three counts, all this year (§14.1 Rollup; D-216 (4): each watch counts, a rewatch in its own year). */}
             <section className="year-so-far watch-year" aria-labelledby="year-head" data-slot="rollup">

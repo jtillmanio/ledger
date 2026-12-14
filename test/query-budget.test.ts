@@ -88,8 +88,9 @@ const BUDGET: Record<string, { queries: number; waves: number }> = {
   // Two waves rather than three: `watchViewList(id)` would read the view again before its list.
   "/watch/list?view": { queries: 3, waves: 2 },
   // The watch dashboard (task 8.7, TASK-196): whether anything is tracked (the first run), Now, Up next with its
-  // chips, Paused and *2026 so far*, TASK-195's reads, one statement each and all in one wave.
-  "/watch": { queries: 5, waves: 1 },
+  // chips, Paused and *2026 so far*, TASK-195's reads, and Position's franchise → seasons (TASK-197), one
+  // statement each and all in one wave.
+  "/watch": { queries: 6, waves: 1 },
   // Watch status (task 8.8, TASK-198): In flight, Up next with its chips, and Done with Stopped, one statement
   // each and all in one wave, so the counts on the strip are the rows.
   "/watch/status": { queries: 3, waves: 1 },

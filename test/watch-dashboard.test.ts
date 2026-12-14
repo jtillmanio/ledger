@@ -324,3 +324,72 @@ describe("watchTracksAny: the first run is the search until a title is added (ta
     expect(await w.watchTracksAny()).toBe(true);
   });
 });
+
+// TASK-197 (8.7, part 3 of 3; D-179, MR-D10): Position reads franchise → seasons for each show Now holds.
+describe("Position: the franchise → seasons telescope's read", () => {
+  it("gives Andor its two seasons and Star Wars' 14 titles in release order, 7 of 14 watched, in its hue", async () => {
+    await seedStarWars(sql, DAY);
+    const [row, ...rest] = await w.watchPosition(DAY);
+    expect(rest).toEqual([]);
+    expect(row).toMatchObject({ id: STAR_WARS.andor, name: "Andor", season_number: 2 });
+    expect(row.seasons).toEqual([{ number: 1, status: "watched" }, { number: 2, status: "watching" }]);
+    const f = row.franchise!;
+    expect(f).toMatchObject({ id: STAR_WARS.id, name: "Star Wars", hue: 3, total: STAR_WARS.total, watched: STAR_WARS.watched });
+    expect(f.titles.map((t) => t.name)).toEqual([
+      "A New Hope", "The Empire Strikes Back", "Return of the Jedi", "The Phantom Menace", "Attack of the Clones",
+      "Revenge of the Sith", "The Force Awakens", "Rogue One", "The Last Jedi", "Solo", "The Mandalorian",
+      "The Rise of Skywalker", "Andor", "Ahsoka",
+    ]);
+    // A film is one unit, a show its seasons; watched as franchise_progress counts it.
+    expect(f.titles.filter((t) => t.watched)).toHaveLength(STAR_WARS.watched);
+    expect(f.titles.find((t) => t.name === "The Mandalorian")).toMatchObject({ kind: "tv", units: 3, watched: true });
+    expect(f.titles.find((t) => t.name === "Andor")).toMatchObject({
+      kind: "tv", units: 2, watched: false, watched_seasons: 1, total_seasons: 2,
+    });
+    expect(f.titles.find((t) => t.name === "Rogue One")).toMatchObject({ kind: "movie", units: 1, watched: false });
+  });
+
+  it("gives a show in no franchise its seasons and a null franchise (the 1-rail variant)", async () => {
+    await show(sql, "tv-1", 5, { name: "Slow Horses" });
+    for (const n of [1, 2, 3]) await season(sql, "tv-1", n, "watched", { watched: daysBefore(DAY, 20 - n) });
+    await season(sql, "tv-1", 4, "watching", { started: daysBefore(DAY, 2) });
+    const [row] = await w.watchPosition(DAY);
+    expect(row).toMatchObject({ id: "tv-1", name: "Slow Horses", season_number: 4, franchise: null });
+    expect(row.seasons.map((s) => s.status)).toEqual(["watched", "watched", "watched", "watching", "to_watch"]);
+  });
+
+  it("holds only the shows Now holds: not a Paused show, a show not started, or a film", async () => {
+    await show(sql, "tv-1", 2);
+    await season(sql, "tv-1", 1, "watching", { started: daysBefore(DAY, 35) });
+    await show(sql, "tv-2", 2);
+    await film(sql, "movie-3", { status: "watching" });
+    expect(await w.watchPosition(DAY)).toEqual([]);
+  });
+
+  it("holds exactly the shows Now holds, at Now's season, beside a Paused one", async () => {
+    for (const [id, started] of [["tv-1", 2], ["tv-2", 20], ["tv-3", 35]] as const) {
+      await show(sql, id, 3);
+      await season(sql, id, 1, "watched", { watched: daysBefore(DAY, started + 1) });
+      await season(sql, id, 2, "watching", { started: daysBefore(DAY, started) });
+    }
+    await film(sql, "movie-4", { status: "watching" });
+    const now = (await w.watchNow(DAY)).filter((r) => r.kind === "tv");
+    const position = await w.watchPosition(DAY);
+    expect(position.map((p) => [p.id, p.season_number]).sort()).toEqual(now.map((r) => [r.id, r.season_number]).sort());
+    expect(position.map((p) => p.id).sort()).toEqual(["tv-1", "tv-2"]);
+  });
+
+  it("takes the nested franchise over its parent, and leaves a removed title out of the rail", async () => {
+    await show(sql, "tv-1", 2, { name: "Andor" });
+    await season(sql, "tv-1", 1, "watching", { started: daysBefore(DAY, 1) });
+    await film(sql, "movie-2", { name: "Rogue One" });
+    await film(sql, "movie-3", { name: "Gone", deleted: true });
+    await sql`INSERT INTO franchises (id, name) VALUES ('sw', 'Star Wars')`;
+    await sql`INSERT INTO franchises (id, name, parent_id) VALUES ('rebels', 'The Rebellion', 'sw')`;
+    await sql`INSERT INTO franchise_titles (franchise_id, title_id, release_ordinal) VALUES
+      ('sw', 'tv-1', 1), ('rebels', 'movie-2', 1), ('rebels', 'movie-3', 2), ('rebels', 'tv-1', 3)`;
+    const [row] = await w.watchPosition(DAY);
+    expect(row.franchise).toMatchObject({ id: "rebels", hue: null, total: 2, watched: 0 });
+    expect(row.franchise!.titles.map((t) => t.id)).toEqual(["movie-2", "tv-1"]);
+  });
+});

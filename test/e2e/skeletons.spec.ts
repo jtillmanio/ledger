@@ -3,11 +3,11 @@
 // each skeleton is measured against the loaded geometry, within 2px, and the
 // shimmer stops under prefers-reduced-motion.
 //
-// Run rows are measured against the real /comics/runs, and the plan rail against the real
-// PlanRail component (task 2.2b) drawn from a fixed set of books. The telecard and season
-// rows have no loaded component yet (2.5b, 8.7), so they are measured against
-// test/e2e/fixtures/*.html, the mockup's markup on globals.css; the task that builds each
-// one re-measures. A skeleton is rendered to static
+// Run rows are measured against the real /comics/runs, the plan rail against the real
+// PlanRail component (task 2.2b) drawn from a fixed set of books, and the season rows against
+// the real WatchPaused, the watch dashboard's season rows (task 8.7, TASK-197). The telecard has
+// no loaded component yet (2.5b), so it is measured against test/e2e/fixtures/telecard.html,
+// the mockup's markup on globals.css; 2.5b re-measures. A skeleton is rendered to static
 // markup and put into a signed-in page's <main>, so it gets the real CSS, fonts
 // and width, and no navigation has to be caught mid-flight.
 import { expect, test, type Page } from "@playwright/test";
@@ -16,6 +16,7 @@ import { join } from "node:path";
 import { createElement, type ComponentType } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import PlanRail from "../../src/components/PlanRail";
+import WatchPaused from "../../src/components/WatchPaused";
 import {
   BookRowsSkeleton, PlanRailSkeleton, RunRowsSkeleton, SeasonRowsSkeleton, TelecardSkeleton,
 } from "../../src/components/Skeleton";
@@ -141,13 +142,23 @@ test.describe("at 360px", { tag: "@at-w390-light" }, () => {
     expectClose(skeleton, loaded, "plan rail");
   });
 
-  test("the season rows skeleton is a season row's size, row for row (AC-1)", async ({ page }) => {
+  test("the season rows skeleton is Paused's rows' size, row for row (TASK-197 AC-4)", async ({ page }) => {
     await open(page, "/watch", "main:not([aria-busy])");
-    await stage(page, fixture("season-rows.html"));
-    const loaded = [...(await boxes(page, ".group")), ...(await boxes(page, ".group .row"))];
-    await stage(page, render(SeasonRowsSkeleton, { rows: 3 }));
-    const skeleton = [...(await boxes(page, ".group")), ...(await boxes(page, ".group .row"))];
-    expectClose(skeleton, loaded, "season rows");
+    // The dashboard's season rows as WatchPaused draws them (a show at its season, last watched a day).
+    const paused = (id: string, name: string, n: number, day: string) => ({
+      id, name, season_id: `${id}-s${n}`, season_number: n, network: null, poster_path: null, last_touched: day,
+    });
+    await stage(page, `<div class="dash-side">${render(WatchPaused, { imageBase: "", rows: [
+      paused("tv-1", "The Expanse", 3, "2026-09-14"), paused("tv-2", "Mr. Robot", 2, "2026-08-30"),
+    ] })}</div>`);
+    const measure = async () => [
+      ...(await boxes(page, ".paused-list")), ...(await boxes(page, ".paused-list .paused-row")),
+      ...(await boxes(page, ".paused-list .paused-note")),
+    ];
+    const loaded = await measure();
+    expect(loaded.length, "a list, two rows and the note").toBe(4);
+    await stage(page, `<div class="dash-side">${render(SeasonRowsSkeleton, { rows: 2 })}</div>`);
+    expectClose(await measure(), loaded, "season rows");
   });
 });
 
