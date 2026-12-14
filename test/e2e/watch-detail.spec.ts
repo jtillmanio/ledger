@@ -433,7 +433,7 @@ test("the floor at every width, light and dark: focus in and back, Esc, named co
       const min = width < 768 ? 44 : 24;
       const close = (await dialog.getByRole("button", { name: "Close", exact: true }).boundingBox())!;
       expect(Math.min(close.width, close.height), `close ${at}`).toBeGreaterThanOrEqual(44);
-      for (const c of await dialog.locator(".detail button:visible, .detail select:visible, .detail input:visible").all()) {
+      for (const c of await dialog.locator(".detail button:visible, .detail select:visible, .detail input:visible, .title-season a:visible").all()) {
         const b = (await c.boundingBox())!;
         expect(b.height, `${await c.evaluate((el) => el.outerHTML.slice(0, 80))} ${at}`).toBeGreaterThanOrEqual(min);
       }

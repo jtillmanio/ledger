@@ -63,7 +63,7 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 - B20–B22's segmented status row under the hero (with *Park*) on the film and show sheets, which keep TitleStatus in *Your record*: the season sheet has it here → docs/tasks/TASK-200-watch-parked.md § Context (approved at plan)
 - B21's 44px tick column on the show sheet's season rows, and B23's *Change* on a season's days, are not added: the season sheet and *Your record* write a season, and re-dating is 8.4b's → docs/05-roadmap.md § 8.4b (approved at plan)
 - Frame B23 draws *Dropped* on a season; a season takes three statuses only (D-213, D-214 (3)), so it is not drawn → not tracked: the schema decides (D-1), and D-213 already says so
-- Candidate decision: the season sheet is a route under the title's, drawn in the same sheet; a route opened inside a route sheet is a hop (a push), Back and *‹ show* unwind one, every close unwinds all (`RouteSheet` `scope`); a pane stays D-171's → docs/review/decisions.md § D-228 (approved at plan)
+- Candidate decision: the season sheet is a route under the title's, drawn in the same sheet; a route opened inside a route sheet is a hop (a push), Back and *‹ show* unwind one, every close unwinds all (`RouteSheet` `scope`); a pane stays D-171's → docs/review/decisions.md § D-229 (approved at plan)
 
 ## Plan
 

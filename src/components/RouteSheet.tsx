@@ -25,7 +25,7 @@ export function useRoutePane() {
 }
 
 /**
- * What a route opened inside the route sheet needs of it (task 8.4, TASK-192; D-34, D-228): `hop` says the next
+ * What a route opened inside the route sheet needs of it (task 8.4, TASK-192; D-34, D-229): `hop` says the next
  * path change is a push the sheet made (a link in it), `hops` is how many such entries are open above the sheet's
  * first, and `barSlot` is where the sheetbar takes a back control while the path is deeper than the sheet's scope.
  * Null outside a route sheet (a full page).
@@ -88,7 +88,7 @@ export function SheetHeading({ className, children }: { className?: string; chil
  * open, so Back finds the list where it was. One sheet at a time (D-34): a
  * route opened from inside it replaces it.
  *
- * A route that lives under the sheet's (`scope`; the show's sheet and its season's, task 8.4, TASK-192, D-228)
+ * A route that lives under the sheet's (`scope`; the show's sheet and its season's, task 8.4, TASK-192, D-229)
  * is drawn in the same sheet, its content swapped: the sheet stays while the path is the scope or under it, and
  * on a deeper path the sheetbar's label gives way to a slot the route portals its back control into
  * (`useSheetNav`). Each such open is a push (a *hop*): Back and the back control unwind one, and every close
