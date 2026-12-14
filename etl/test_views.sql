@@ -1072,6 +1072,8 @@ END $$;
 -- series_progress keeps every row and column it had before 1.15 and gains only
 -- follow_state, last (AC-2): its pre-1.15 SELECT, run here, matches the view's
 -- old columns row for row on every series, the followed fixture one included.
+-- Task 5.50 (D-227 (4)) appends a reread pass's three after it, so CREATE OR
+-- REPLACE still takes the view on a live database.
 DO $$
 DECLARE diff int; cols text;
 BEGIN
@@ -1101,7 +1103,7 @@ BEGIN
   END IF;
   SELECT string_agg(column_name, ',' ORDER BY ordinal_position) INTO cols
   FROM information_schema.columns WHERE table_name = 'series_progress';
-  IF cols IS DISTINCT FROM 'user_id,series_id,name,author,books_listed,total_books,books_read,pct,follow_state' THEN
+  IF cols IS DISTINCT FROM 'user_id,series_id,name,author,books_listed,total_books,books_read,pct,follow_state,reread_from,pass_read,pass_total' THEN
     RAISE EXCEPTION 'series_progress columns wrong: %', cols;
   END IF;
 END $$;

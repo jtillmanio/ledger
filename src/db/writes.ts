@@ -4210,11 +4210,20 @@ export type FollowState = (typeof FOLLOW_STATES)[number];
 /** A follow as stored: a chosen state, or `off` on an `AUTO_KINDS` kind (2.2h). No row is `null`. */
 export type FollowValue = FollowState | "off";
 
+/** A reread pass's day as a follow write sets it (task 5.50): `start` is today (Eastern, D-67); `{ from }` is
+ * an exact day, or none, which is how an undo puts back the one it had. Left out, the day stays as it is. */
+export type FollowPass = "start" | { from: string | null };
+
 type FollowRow = {
-  get: () => Promise<{ state: string }[]>;
-  put: (state: FollowValue) => Promise<unknown>;
+  get: () => Promise<{ state: string; rereadFrom: string | null }[]>;
+  /** Writes the state; `rereadFrom` too when given (an author or a shelf has no pass and ignores it). */
+  put: (state: FollowValue, rereadFrom?: string | null) => Promise<unknown>;
   drop: () => Promise<unknown>;
 };
+
+/** The columns a write sets: the state, and the pass's day only when the write names one. */
+const followSet = (state: FollowValue, rereadFrom: string | null | undefined) =>
+  (rereadFrom === undefined ? { state } : { state, rereadFrom });
 
 /** The row a follow of `kind` lives in, and how to find, write and remove it. */
 function followRow(tx: Tx, userId: string, kind: FollowKind, id: string): FollowRow {
@@ -4222,16 +4231,18 @@ function followRow(tx: Tx, userId: string, kind: FollowKind, id: string): Follow
     case "series": {
       const where = and(eq(seriesFollows.userId, userId), eq(seriesFollows.seriesId, id));
       return {
-        get: () => tx.select({ state: seriesFollows.state }).from(seriesFollows).where(where).for("update"),
-        put: (state: FollowValue) => tx.insert(seriesFollows).values({ userId, seriesId: id, state })
-          .onConflictDoUpdate({ target: [seriesFollows.userId, seriesFollows.seriesId], set: { state } }),
+        get: () => tx.select({ state: seriesFollows.state, rereadFrom: seriesFollows.rereadFrom })
+          .from(seriesFollows).where(where).for("update"),
+        put: (state, rereadFrom) => tx.insert(seriesFollows).values({ userId, seriesId: id, ...followSet(state, rereadFrom) })
+          .onConflictDoUpdate({ target: [seriesFollows.userId, seriesFollows.seriesId], set: followSet(state, rereadFrom) }),
         drop: () => tx.delete(seriesFollows).where(where),
       };
     }
     case "author": {
       const where = and(eq(authorFollows.userId, userId), eq(authorFollows.authorId, id));
       return {
-        get: () => tx.select({ state: authorFollows.state }).from(authorFollows).where(where).for("update"),
+        get: () => tx.select({ state: authorFollows.state, rereadFrom: sql<string | null>`NULL` })
+          .from(authorFollows).where(where).for("update"),
         put: (state: FollowValue) => tx.insert(authorFollows).values({ userId, authorId: id, state })
           .onConflictDoUpdate({ target: [authorFollows.userId, authorFollows.authorId], set: { state } }),
         drop: () => tx.delete(authorFollows).where(where),
@@ -4240,9 +4251,10 @@ function followRow(tx: Tx, userId: string, kind: FollowKind, id: string): Follow
     case "universe": {
       const where = and(eq(universeFollows.userId, userId), eq(universeFollows.universeId, id));
       return {
-        get: () => tx.select({ state: universeFollows.state }).from(universeFollows).where(where).for("update"),
-        put: (state: FollowValue) => tx.insert(universeFollows).values({ userId, universeId: id, state })
-          .onConflictDoUpdate({ target: [universeFollows.userId, universeFollows.universeId], set: { state } }),
+        get: () => tx.select({ state: universeFollows.state, rereadFrom: universeFollows.rereadFrom })
+          .from(universeFollows).where(where).for("update"),
+        put: (state, rereadFrom) => tx.insert(universeFollows).values({ userId, universeId: id, ...followSet(state, rereadFrom) })
+          .onConflictDoUpdate({ target: [universeFollows.userId, universeFollows.universeId], set: followSet(state, rereadFrom) }),
         drop: () => tx.delete(universeFollows).where(where),
       };
     }
@@ -4250,7 +4262,8 @@ function followRow(tx: Tx, userId: string, kind: FollowKind, id: string): Follow
       // No user_id (D-91): the route has already checked the shelf is yours.
       const where = eq(shelfFollows.shelfId, id);
       return {
-        get: () => tx.select({ state: shelfFollows.state }).from(shelfFollows).where(where).for("update"),
+        get: () => tx.select({ state: shelfFollows.state, rereadFrom: sql<string | null>`NULL` })
+          .from(shelfFollows).where(where).for("update"),
         put: (state: FollowValue) => tx.insert(shelfFollows).values({ shelfId: id, state })
           .onConflictDoUpdate({ target: shelfFollows.shelfId, set: { state } }),
         drop: () => tx.delete(shelfFollows).where(where),
@@ -4260,9 +4273,10 @@ function followRow(tx: Tx, userId: string, kind: FollowKind, id: string): Follow
       // No user_id (D-91), as a shelf's: the Ledger has one reader.
       const where = eq(subseriesFollows.subseriesId, id);
       return {
-        get: () => tx.select({ state: subseriesFollows.state }).from(subseriesFollows).where(where).for("update"),
-        put: (state: FollowValue) => tx.insert(subseriesFollows).values({ subseriesId: id, state })
-          .onConflictDoUpdate({ target: subseriesFollows.subseriesId, set: { state } }),
+        get: () => tx.select({ state: subseriesFollows.state, rereadFrom: subseriesFollows.rereadFrom })
+          .from(subseriesFollows).where(where).for("update"),
+        put: (state, rereadFrom) => tx.insert(subseriesFollows).values({ subseriesId: id, ...followSet(state, rereadFrom) })
+          .onConflictDoUpdate({ target: subseriesFollows.subseriesId, set: followSet(state, rereadFrom) }),
         drop: () => tx.delete(subseriesFollows).where(where),
       };
     }
@@ -4283,12 +4297,35 @@ function followRow(tx: Tx, userId: string, kind: FollowKind, id: string): Follow
 export async function setFollow(
   userId: string, kind: FollowKind, id: string, state: FollowValue | null,
 ): Promise<FollowValue | null> {
+  return (await setFollowPass(userId, kind, id, state)).prior;
+}
+
+/** What a follow was before a write: its state (`null` for no row) and its reread pass's day (`null` for none). */
+export type FollowPrior = { prior: FollowValue | null; priorFrom: string | null };
+
+/**
+ * `setFollow` with a reread pass (task 5.50, D-227 (4)): as `setFollow`, and `pass` sets the pass's day on a
+ * series, subseries or universe follow: `start` stores today (Eastern, D-67), which *Reread* writes with
+ * `reading`; `{ from }` stores that day or none, which is how an undo puts back the one it had. Left out, the
+ * day stays as it is: *Reading* keeps it, and *On hold* (`tracking`) keeps it too, a paused pass. `off` (*Not
+ * following*) always clears it, ending the pass; `null` drops the row and its day with it. Answers the state
+ * and the day it had, the undo's `setFollowPass(…, prior, { from: priorFrom })`, in one transaction. A pass on
+ * an author or a shelf is the caller's to refuse (the route); here it is ignored, as those tables have none.
+ */
+export async function setFollowPass(
+  userId: string, kind: FollowKind, id: string, state: FollowValue | null, pass?: FollowPass,
+): Promise<FollowPrior> {
   return db.transaction(async (tx) => {
     const row = followRow(tx, userId, kind, id);
     const [had] = await row.get();
     if (state === null) await row.drop();
-    else await row.put(state);
-    return (had?.state as FollowValue | undefined) ?? null;
+    else {
+      const from = state === "off" ? null
+        : pass === "start" ? today()
+          : pass === undefined ? undefined : pass.from;
+      await row.put(state, isAutoKind(kind) ? from : undefined);
+    }
+    return { prior: (had?.state as FollowValue | undefined) ?? null, priorFrom: had?.rereadFrom ?? null };
   });
 }
 

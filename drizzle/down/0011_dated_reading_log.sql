@@ -16,6 +16,12 @@
 -- etl/views.sql's follow views (task 2.2d) read this view too: they go first.
 DROP VIEW IF EXISTS "follow_next";
 DROP VIEW IF EXISTS "follow_queue";
+-- A reread pass (task 5.50) reads it too: reread_next, and the pass's count in
+-- the three progress views (reread_next reads those, so it goes first).
+DROP VIEW IF EXISTS "reread_next";
+DROP VIEW IF EXISTS "series_progress";
+DROP VIEW IF EXISTS "universe_progress";
+DROP VIEW IF EXISTS "subseries_progress";
 -- etl/views.sql's capacity views (task 2.1) read this view, and plan_overage
 -- (task 2.7) reads them: they go first.
 DROP VIEW IF EXISTS "plan_overage";

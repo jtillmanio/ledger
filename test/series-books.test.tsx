@@ -18,7 +18,7 @@ const book = (id: string, position: number | null, over: Partial<SeriesBook> = {
   started_on: null, started_on_precision: "none", finished_on: null, finished_on_precision: "none", days_taken: null, ...over,
 });
 const data = (over: Partial<SeriesPageData> = {}): SeriesPageData => ({
-  id: "s", name: "Stormlight", author: "Brandon Sanderson", read: 1, total: 4, unread: 3, followState: null,
+  id: "s", name: "Stormlight", author: "Brandon Sanderson", read: 1, total: 4, unread: 3, followState: null, pass: null,
   books: [book("b1", 1, { status: "read" }), book("b2", 2, { status: "reading" }), book("b4", 4)],
   gaps: [3], nextId: "b4", ...over,
 });
@@ -138,6 +138,39 @@ describe("the head and the follow control (AC-5)", () => {
     const html = render(data({ read: 0, unread: 4, followState: null }));
     expect(text(html)).toMatch(/Reading\s+Tracking\s+Not following/);
     expect(html).toMatch(/<input type="radio" name="follow-series-s" checked=""[^>]*\/>\s*Not following/);
+  });
+});
+
+// Task 5.50 (D-227 (4)): Reread is a real, labelled button under the radiogroup once a book is Read; a pass on
+// is grey text with its count in place of the button, Reread on hold when the follow is tracking.
+describe("Reread and the pass (task 5.50, AC-3, AC-4)", () => {
+  const reread = /<button type="button" class="btn sec sm follow-reread" aria-label="Reread Stormlight">Reread<\/button>/;
+
+  it("a series with no book Read offers no Reread", () => {
+    const html = render(data({ read: 0, unread: 4, followState: "tracking" }));
+    expect(html).not.toContain("follow-reread");
+    expect(html).not.toContain("follow-pass");
+  });
+
+  it("a series with a book Read offers Reread as a labelled button, not a radio", () => {
+    const html = render(data({ read: 4, unread: 0, followState: "tracking" }));
+    expect(html).toMatch(reread);
+    expect(html).not.toMatch(/<input type="radio"[^>]*\/>\s*Reread/);
+  });
+
+  it("a pass on reads Rereading · 1 of 3 in text, and offers no Reread", () => {
+    const html = render(data({ read: 3, total: 3, unread: 0, followState: "reading", pass: { read: 1, total: 3 } }));
+    expect(text(html)).toContain("Rereading · 1 of 3");
+    expect(html).toContain('class="small muted follow-pass"');
+    expect(html).not.toContain("follow-reread");
+  });
+
+  it("a pass on hold reads Reread on hold; a pass done offers Reread again", () => {
+    expect(text(render(data({ read: 3, total: 3, unread: 0, followState: "tracking", pass: { read: 1, total: 3 } }))))
+      .toContain("Reread on hold · 1 of 3");
+    const done = render(data({ read: 3, total: 3, unread: 0, followState: "reading", pass: { read: 3, total: 3 } }));
+    expect(done).toMatch(reread);
+    expect(done).not.toContain("follow-pass");
   });
 });
 

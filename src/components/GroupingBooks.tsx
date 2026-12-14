@@ -68,7 +68,7 @@ export default function GroupingBooks({ page, order = "series", sort = null }: {
 }) {
   const grouping: Grouping = {
     kind: page.kind, id: page.id, name: page.name, read: page.read, total: page.total,
-    unread: page.unread, state: page.followState,
+    unread: page.unread, state: page.followState, pass: page.pass,
   };
   const empty = page.books.length === 0;
   return (

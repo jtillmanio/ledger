@@ -1503,6 +1503,8 @@ export type SeriesPageData = {
   unread: number;
   /** `follow_state`: null for no follow and for a stored `off`. */
   followState: FollowState | null;
+  /** Its reread pass's count (task 5.50), null with no pass: the follow control reads it. */
+  pass: FollowPassCount | null;
   /** Live books by `series_position`, a book with none after every positioned one, then title, then id. */
   books: SeriesBook[];
   /** The whole numbers 1…the stated total no live book holds, ascending; empty with no stated total. */
@@ -1525,7 +1527,7 @@ export type SeriesPageData = {
 export async function seriesPage(userId: string, seriesId: string): Promise<SeriesPageData | null> {
   const [row] = await sql<(Omit<SeriesPageData, "nextId">)[]>`
     SELECT p.series_id AS id, p.name, p.author, p.books_read::int AS read, p.total_books::int AS total,
-           p.follow_state AS "followState",
+           p.follow_state AS "followState", ${sql.unsafe(PASS_JSON)} AS pass,
            (SELECT COUNT(*)::int FROM books k
             LEFT JOIN book_status ks ON ks.book_id = k.id AND ks.user_id = ${userId}
             WHERE k.series_id = p.series_id AND k.deleted_at IS NULL
@@ -1591,6 +1593,8 @@ export type GroupingPageData = {
   unread: number;
   /** `follow_state`: null for no follow, and for a universe's stored `off` (D-117, D-127). */
   followState: FollowState | null;
+  /** A universe's reread pass's count (task 5.50), null with no pass; always null for an author, who has none. */
+  pass: FollowPassCount | null;
   books: GroupingBook[];
   /** The book the page marks *Next up*; null when everything is read. */
   nextId: string | null;
@@ -1618,7 +1622,7 @@ export async function authorPage(userId: string, authorId: string, sort?: unknow
   const order = bookListOrder("author", "b.published_year NULLS LAST, b.title, b.id", sort, dir);
   const [row] = await sql<(Omit<GroupingPageData, "nextId">)[]>`
     SELECT 'author' AS kind, p.author_id AS id, p.name, p.books_read::int AS read, p.books_listed::int AS total,
-           p.follow_state AS "followState",
+           p.follow_state AS "followState", NULL::json AS pass,
            (SELECT COUNT(*)::int FROM books k
             LEFT JOIN book_status ks ON ks.book_id = k.id AND ks.user_id = ${userId}
             WHERE k.author_id = p.author_id AND k.deleted_at IS NULL
@@ -1664,7 +1668,7 @@ export async function authorPage(userId: string, authorId: string, sort?: unknow
 export async function universePage(userId: string, universeId: string): Promise<GroupingPageData | null> {
   const [row] = await sql<(Omit<GroupingPageData, "nextId">)[]>`
     SELECT 'universe' AS kind, p.universe_id AS id, p.name, p.books_read::int AS read, p.books_listed::int AS total,
-           p.follow_state AS "followState",
+           p.follow_state AS "followState", ${sql.unsafe(PASS_JSON)} AS pass,
            (SELECT COUNT(*)::int FROM books k
             LEFT JOIN book_status ks ON ks.book_id = k.id AND ks.user_id = ${userId}
             WHERE k.universe_id = p.universe_id AND k.deleted_at IS NULL
@@ -3334,7 +3338,18 @@ export type Grouping = {
    * `follow_next` skips a DNF too). The offer, *Done with* and *On hold* read this. */
   unread: number;
   state: FollowState | null;
+  /** A series, subseries or universe's reread pass (task 5.50): its progress view's `pass_read / pass_total`,
+   * null with no pass. Left out where no follow control draws it (a shelf's page, a finish's offer). The pass is
+   * on while `read < total`; once they meet it is over, and the control offers *Reread* again. */
+  pass?: FollowPassCount | null;
 };
+
+/** A reread pass's count (task 5.50): the live books not DNF reread since its day, of all of them. */
+export type FollowPassCount = { read: number; total: number };
+
+/** A progress view's pass as `Grouping.pass`: an object, or NULL with no pass. */
+const PASS_JSON = `CASE WHEN p.reread_from IS NOT NULL
+  THEN json_build_object('read', p.pass_read::int, 'total', p.pass_total::int) END`;
 
 /**
  * What a live book belongs to (task 2.2c, the *Follow…* sheet): its series, its subseries
@@ -3355,26 +3370,29 @@ export async function bookGroupings(userId: string, bookId: string): Promise<{ t
       FROM books k LEFT JOIN book_status st ON st.book_id = k.id AND st.user_id = ${userId}
       WHERE k.deleted_at IS NULL AND (st.status IS NULL OR st.status NOT IN ('read', 'dnf'))
     )
-    SELECT kind, id, name, read, total, unread, state FROM (
+    SELECT kind, id, name, read, total, unread, state, pass FROM (
       SELECT 'series' AS kind, p.series_id AS id, p.name, p.books_read::int AS read, p.total_books::int AS total,
-             (SELECT count(*) FROM left_ l WHERE l.series_id = p.series_id)::int AS unread, p.follow_state AS state, 1 AS ord
+             (SELECT count(*) FROM left_ l WHERE l.series_id = p.series_id)::int AS unread, p.follow_state AS state,
+             ${sql.unsafe(PASS_JSON)} AS pass, 1 AS ord
       FROM b JOIN series_progress p ON p.series_id = b.series_id AND p.user_id = ${userId}
       UNION ALL
       SELECT 'subseries', p.subseries_id, p.name, p.books_read::int, p.books_listed::int,
-             (SELECT count(*) FROM left_ l WHERE l.subseries_id = p.subseries_id)::int, p.follow_state, 2
+             (SELECT count(*) FROM left_ l WHERE l.subseries_id = p.subseries_id)::int, p.follow_state,
+             ${sql.unsafe(PASS_JSON)}, 2
       FROM b JOIN subseries_progress p ON p.subseries_id = b.subseries_id AND p.user_id = ${userId}
       UNION ALL
       SELECT 'author', p.author_id, p.name, p.books_read::int, p.books_listed::int,
-             (SELECT count(*) FROM left_ l WHERE l.author_id = p.author_id)::int, p.follow_state, 3
+             (SELECT count(*) FROM left_ l WHERE l.author_id = p.author_id)::int, p.follow_state, NULL, 3
       FROM b JOIN author_progress p ON p.author_id = b.author_id AND p.user_id = ${userId}
       UNION ALL
       SELECT 'universe', p.universe_id, p.name, p.books_read::int, p.books_listed::int,
-             (SELECT count(*) FROM left_ l WHERE l.universe_id = p.universe_id)::int, p.follow_state, 4
+             (SELECT count(*) FROM left_ l WHERE l.universe_id = p.universe_id)::int, p.follow_state,
+             ${sql.unsafe(PASS_JSON)}, 4
       FROM b JOIN universe_progress p ON p.universe_id = b.universe_id AND p.user_id = ${userId}
       UNION ALL
       SELECT 'shelf', p.shelf_id, p.name, p.books_read::int, p.books_listed::int,
              (SELECT count(*) FROM left_ l JOIN shelf_books x ON x.book_id = l.id WHERE x.shelf_id = p.shelf_id)::int,
-             p.follow_state, 5
+             p.follow_state, NULL, 5
       FROM shelf_books sb JOIN shelf_progress p ON p.shelf_id = sb.shelf_id AND p.user_id = ${userId}
       WHERE sb.book_id = ${bookId}
     ) g
@@ -3406,6 +3424,23 @@ export async function followTargetExists(kind: AutoKind, id: string): Promise<bo
   const table = { series: "book_series", subseries: "book_subseries", universe: "book_universes" }[kind];
   const [row] = await sql`SELECT 1 FROM ${sql(table)} WHERE id = ${id}`;
   return Boolean(row);
+}
+
+/**
+ * A series, subseries or universe's reread pass as its progress view counts it (task 5.50, D-227 (4)): `read` is
+ * its live books Read (*Reread* is offered only when one is, and the route refuses it otherwise), `pass` the
+ * pass's count, null with no pass. Null when the level doesn't exist.
+ */
+export async function followPass(
+  userId: string, kind: AutoKind, id: string,
+): Promise<{ read: number; pass: FollowPassCount | null } | null> {
+  const view = { series: "series_progress", subseries: "subseries_progress", universe: "universe_progress" }[kind];
+  const key = { series: "series_id", subseries: "subseries_id", universe: "universe_id" }[kind];
+  const [row] = await sql<{ read: number; pass: FollowPassCount | null }[]>`
+    SELECT p.books_read::int AS read, ${sql.unsafe(PASS_JSON)} AS pass
+    FROM ${sql(view)} p WHERE p.user_id = ${userId} AND ${sql(key)} = ${id}
+  `;
+  return row ?? null;
 }
 
 /**
@@ -3489,6 +3524,10 @@ export type ProgressRow = {
   waiting: boolean;
   /** A waiting series Hardcover calls complete: its main books not in the Library (task 5.43); else 0. */
   missing: number;
+  /** A series, subseries or universe in a reread pass (task 5.50, D-227 (4)): followed *Reading* with a book not yet
+   * reread since the pass's day. Its row is in the middle, `read / total` is the pass's and `next` the pass's next
+   * (none while that book is in hand); false for every other row, and once the pass is over. */
+  rereading: boolean;
 };
 
 export type ProgressRows = { middle: ProgressRow[]; onHold: ProgressRow[]; waiting: ProgressRow[]; completed: ProgressRow[] };
@@ -3620,32 +3659,39 @@ export async function progressRows(userId: string, sort: ListSort = "recent", di
       -- majority rule above), a subseries its series and that series' universe.
       SELECT 'series'::text AS kind, p.series_id AS id, p.name, p.books_read::int AS read, p.total_books::int AS total,
              p.books_listed::int AS listed, p.follow_state, NULL::text AS up_series, su.universe_id AS up_universe,
-             COALESCE(ls.n, 0) AS subseries
+             COALESCE(ls.n, 0) AS subseries, p.pass_read::int AS pass_read, p.pass_total::int AS pass_total
       FROM series_progress p
       LEFT JOIN series_universe su ON su.series_id = p.series_id
       LEFT JOIN live_subseries ls ON ls.series_id = p.series_id
       WHERE p.user_id = ${userId}
       UNION ALL
       SELECT 'subseries', p.subseries_id, p.name, p.books_read::int, p.books_listed::int, p.books_listed::int,
-             p.follow_state, p.series_id, su.universe_id, 0
+             p.follow_state, p.series_id, su.universe_id, 0, p.pass_read::int, p.pass_total::int
       FROM subseries_progress p LEFT JOIN series_universe su ON su.series_id = p.series_id
       WHERE p.user_id = ${userId}
       UNION ALL
       SELECT 'universe', p.universe_id, p.name, p.books_read::int, p.books_listed::int, p.books_listed::int,
-             p.follow_state, NULL, NULL, 0
+             p.follow_state, NULL, NULL, 0, p.pass_read::int, p.pass_total::int
       FROM universe_progress p WHERE p.user_id = ${userId}
       UNION ALL
       SELECT 'author', p.author_id, p.name, p.books_read::int, p.books_listed::int, p.books_listed::int,
-             p.follow_state, NULL, NULL, 0
+             p.follow_state, NULL, NULL, 0, NULL, NULL
       FROM author_progress p WHERE p.user_id = ${userId}
       UNION ALL
       SELECT 'shelf', p.shelf_id, p.name, p.books_read::int, p.books_listed::int, p.books_listed::int,
-             p.follow_state, NULL, NULL, 0
+             p.follow_state, NULL, NULL, 0, NULL, NULL
       FROM shelf_progress p WHERE p.user_id = ${userId}
+    ), passing AS (
+      -- A reread pass in progress (task 5.50, D-227 (4)): followed Reading, with a live book not DNF still to
+      -- reread. A pass that is over, or paused (On hold), leaves the level where it would be without one.
+      SELECT g.*, COALESCE(g.follow_state = 'reading' AND g.pass_read < g.pass_total, false) AS rereading
+      FROM groupings g
     ), book_rows AS (
       -- Each level's own section, from its own follow (D-108, D-109, D-118); a series by its main books (5.43).
+      -- A level rereading is in the middle, whatever it would be without the pass (task 5.50).
       SELECT g.*, t.last_on, sf.main_read, sf.main_total, sf.missing,
              CASE
+               WHEN g.rereading THEN 'middle'
                WHEN g.kind = 'series' THEN CASE
                  WHEN g.follow_state = 'reading' AND sf.main_unread > 0 THEN 'middle'
                  WHEN g.follow_state = 'tracking' AND g.read > 0 AND sf.main_unread > 0 THEN 'on_hold'
@@ -3658,7 +3704,7 @@ export async function progressRows(userId: string, sort: ListSort = "recent", di
                     AND CASE WHEN g.kind = 'author' THEN g.follow_state IS NOT NULL AND g.listed > 0
                              ELSE g.listed >= 2 END THEN 'completed'
              END AS own_section
-      FROM groupings g
+      FROM passing g
       LEFT JOIN tally t ON t.kind = g.kind AND t.id = g.id
       LEFT JOIN series_facts sf ON g.kind = 'series' AND sf.series_id = g.id
     ), pulled AS (
@@ -3702,6 +3748,12 @@ export async function progressRows(userId: string, sort: ListSort = "recent", di
       SELECT fn.kind, fn.entity_id, fn.book_id, nb.title
       FROM follow_next fn JOIN books nb ON nb.id = fn.book_id
       WHERE fn.user_id = ${userId}
+    ), pass_next AS (
+      -- A reread pass's next book (task 5.50): reread_next's, named unless it is in hand (reading or listening),
+      -- as follow_next names none then. A book read before the pass is the usual next, so Read is named.
+      SELECT rn.kind, rn.entity_id, rn.book_id, nb.title
+      FROM reread_next rn JOIN books nb ON nb.id = rn.book_id
+      WHERE rn.user_id = ${userId} AND (rn.status IS NULL OR rn.status NOT IN ('reading', 'listening'))
     ), run_rows AS (
       SELECT r.id, r.title AS name, rp.read_issues::int AS read, rp.total_issues::int AS total,
              CASE rp.state WHEN 'reading' THEN 'middle' ELSE 'completed' END AS section,
@@ -3746,10 +3798,15 @@ export async function progressRows(userId: string, sort: ListSort = "recent", di
     ), listed AS (
       -- A row's own follow decides only its next (follow_next has Reading follows alone), and only in the middle
       -- and Waiting; a series' next is series_next's, listed by follow_next's rule (unread, not in hand).
+      -- A level rereading counts its pass and names the pass's next (task 5.50).
       SELECT br.section, 'books'::text AS medium, br.kind, br.id, br.name,
-             CASE WHEN br.own_section IN ('waiting', 'completed') AND br.kind = 'series' THEN br.main_read ELSE br.read END AS read,
-             CASE WHEN br.own_section IN ('waiting', 'completed') AND br.kind = 'series' THEN br.main_total ELSE br.total END AS total,
+             CASE WHEN br.rereading THEN br.pass_read
+                  WHEN br.own_section IN ('waiting', 'completed') AND br.kind = 'series' THEN br.main_read ELSE br.read END AS read,
+             CASE WHEN br.rereading THEN br.pass_total
+                  WHEN br.own_section IN ('waiting', 'completed') AND br.kind = 'series' THEN br.main_total ELSE br.total END AS total,
              CASE WHEN br.section NOT IN ('middle', 'waiting') THEN NULL
+                  WHEN br.rereading THEN
+                    CASE WHEN pn.book_id IS NOT NULL THEN json_build_object('id', pn.book_id, 'label', pn.title, 'ordinal', NULL) END
                   WHEN br.kind = 'series' THEN
                     -- Its own section, not only its tree's: a series completed with a novella unread names none.
                     CASE WHEN br.own_section IN ('middle', 'waiting') AND br.follow_state = 'reading' AND sn.book_id IS NOT NULL
@@ -3760,22 +3817,25 @@ export async function progressRows(userId: string, sort: ListSort = "recent", di
              END AS next,
              br.parent_kind, br.parent_id, br.last_on, br.subseries,
              br.own_section = 'waiting' AS waiting,
-             CASE WHEN br.own_section = 'waiting' THEN br.missing ELSE 0 END AS missing
+             CASE WHEN br.own_section = 'waiting' THEN br.missing ELSE 0 END AS missing,
+             br.rereading
       FROM book_rows_placed br
       LEFT JOIN book_next nx ON nx.kind = br.kind AND nx.entity_id = br.id
       LEFT JOIN series_next sn ON br.kind = 'series' AND sn.series_id = br.id
+      LEFT JOIN pass_next pn ON br.rereading AND pn.kind = br.kind AND pn.entity_id = br.id
       UNION ALL
-      SELECT rr.section, 'comics', 'run', rr.id, rr.name, rr.read, rr.total, rr.next, NULL, NULL, rr.last_on, 0, false, 0
+      SELECT rr.section, 'comics', 'run', rr.id, rr.name, rr.read, rr.total, rr.next, NULL, NULL, rr.last_on, 0, false, 0, false
       FROM run_rows rr
       UNION ALL
-      SELECT tr.section, 'comics', 'track', tr.id, tr.name, tr.read, tr.total, NULL, NULL, NULL, tr.last_on, 0, false, 0
+      SELECT tr.section, 'comics', 'track', tr.id, tr.name, tr.read, tr.total, NULL, NULL, NULL, tr.last_on, 0, false, 0, false
       FROM track_rows tr
     )
     SELECT l.section, l.medium, l.kind, l.id, l.name, l.read, l.total, l.next,
            l.parent_kind AS "parentKind", l.parent_id AS "parentId",
            l.last_on::text AS "lastOn",
            CASE WHEN l.section = 'completed' THEN to_char(l.last_on, 'YYYY-MM') END AS "finishedMonth",
-           l.subseries, COALESCE(l.waiting, false) AS waiting, l.missing::int AS missing
+           l.subseries, COALESCE(l.waiting, false) AS waiting, l.missing::int AS missing,
+           COALESCE(l.rereading, false) AS rereading
     FROM listed l
     ORDER BY ${sql.unsafe(order)}
   `;

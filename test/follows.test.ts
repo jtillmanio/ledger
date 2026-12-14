@@ -274,11 +274,11 @@ describe("what a book belongs to (AC-3; 2.2h AC-5)", () => {
     const found = await q.bookGroupings(USER, "mb2");
     expect(found?.title).toBe("The Well of Ascension");
     expect(found?.groupings).toEqual([
-      { kind: "series", id: "mistborn", name: "Mistborn", read: 1, total: 4, unread: 3, state: "tracking" },
-      { kind: "subseries", id: "era1", name: "Era One", read: 1, total: 3, unread: 2, state: null },
-      { kind: "author", id: "sanderson", name: "Brandon Sanderson", read: 1, total: 5, unread: 4, state: "reading" },
-      { kind: "universe", id: "cosmere", name: "Cosmere", read: 1, total: 5, unread: 4, state: null },
-      { kind: "shelf", id: "epic", name: "Epic fantasy", read: 0, total: 2, unread: 2, state: null },
+      { kind: "series", id: "mistborn", name: "Mistborn", read: 1, total: 4, unread: 3, state: "tracking", pass: null },
+      { kind: "subseries", id: "era1", name: "Era One", read: 1, total: 3, unread: 2, state: null, pass: null },
+      { kind: "author", id: "sanderson", name: "Brandon Sanderson", read: 1, total: 5, unread: 4, state: "reading", pass: null },
+      { kind: "universe", id: "cosmere", name: "Cosmere", read: 1, total: 5, unread: 4, state: null, pass: null },
+      { kind: "shelf", id: "epic", name: "Epic fantasy", read: 0, total: 2, unread: 2, state: null, pass: null },
     ]);
     // Each count is its view's.
     const [sp] = await sql`SELECT books_read::int AS r, total_books::int AS t FROM series_progress WHERE user_id = ${USER} AND series_id = 'mistborn'`;
@@ -651,5 +651,99 @@ describe("a finish follows only the narrowest level (roadmap 5.41)", () => {
     expect(await held()).toEqual(["subseries:w2:reading"]);
     expect((await undo(change)).status).toBe(200);
     expect(await held()).toEqual(["subseries:w2:tracking"]);
+  });
+});
+
+// Task 5.50 (D-227 (4)): *Reread* follows a series, subseries or universe Reading
+// and stores the Eastern day its pass began, on the follow row. *On hold* keeps
+// the day, *Not following* clears it, and every write answers the day it had
+// (`priorFrom`), which its Undo sends back. The pass's count is
+// test/progress-page.test.ts's; the control is test/e2e/series.spec.ts's.
+describe("a reread pass's day (roadmap 5.50)", () => {
+  /** Every live book in Mistborn, Era One and the Cosmere: the fixture's pass totals (none is DNF). */
+  const TOTAL = { series: 4, subseries: 3, universe: 5 } as const;
+  const PASS: Kind[] = ["series", "subseries", "universe"];
+  const TABLE = { series: "series_follows", subseries: "subseries_follows", universe: "universe_follows" } as const;
+  const KEY = { series: "series_id", subseries: "subseries_id", universe: "universe_id" } as const;
+  /** The follow row's state and day, `null` with no row. */
+  const followOf = async (kind: Kind): Promise<{ state: string; from: string | null } | null> => {
+    const k = kind as keyof typeof TABLE;
+    const [r] = await sql`SELECT state, reread_from::text AS "from" FROM ${sql(TABLE[k])} WHERE ${sql(KEY[k])} = ${ID[kind]}`;
+    return r ? { state: r.state, from: r.from } : null;
+  };
+  /** Stores a follow by hand, its day included, as an earlier write would have. */
+  const store = (kind: Kind, state: string, from: string | null) => {
+    const k = kind as keyof typeof TABLE;
+    const row = { [KEY[k]]: ID[kind], state, reread_from: from, ...(kind === "subseries" ? {} : { user_id: USER }) };
+    return sql`INSERT INTO ${sql(TABLE[k])} ${sql(row)}`;
+  };
+  let today: string;
+  beforeAll(async () => { today = (await import("../src/lib/finish-date")).today(); });
+
+  it.each(PASS)("%s: Reread follows it reading with today's day, and answers the pass and what it had", async (kind) => {
+    const res = await post({ kind, id: ID[kind], reread: true });
+    expect(res.status, JSON.stringify(await res.clone().json())).toBe(200);
+    // Mistborn 1 is Read with no finish date, so nothing is reread yet.
+    expect(await res.json()).toEqual({ ok: true, prior: null, priorFrom: null, pass: { read: 0, total: TOTAL[kind as keyof typeof TOTAL] } });
+    expect(await followOf(kind)).toEqual({ state: "reading", from: today });
+  });
+
+  it.each(PASS)("%s: Reading and On hold keep the day; Not following clears it", async (kind) => {
+    await store(kind, "reading", "2025-03-01");
+    await follow(kind, "tracking");
+    expect(await followOf(kind)).toEqual({ state: "tracking", from: "2025-03-01" });
+    await follow(kind, "reading");
+    expect(await followOf(kind)).toEqual({ state: "reading", from: "2025-03-01" });
+    const res = await post({ kind, id: ID[kind], state: "off" });
+    expect(await res.json()).toMatchObject({ prior: "reading", priorFrom: "2025-03-01" });
+    expect(await followOf(kind)).toEqual({ state: "off", from: null });
+  });
+
+  it("Reread again after a pass stores a new day", async () => {
+    await store("series", "reading", "2024-01-01");
+    expect((await post({ kind: "series", id: "mistborn", reread: true })).status).toBe(200);
+    expect(await followOf("series")).toEqual({ state: "reading", from: today });
+  });
+
+  it.each(PASS)("%s: Reread's Undo puts back the state and the day it had, a stored day included (AC-2)", async (kind) => {
+    await store(kind, "tracking", "2025-01-05");
+    const res = await post({ kind, id: ID[kind], reread: true });
+    const { prior, priorFrom } = await res.json();
+    expect({ prior, priorFrom }).toEqual({ prior: "tracking", priorFrom: "2025-01-05" });
+    expect(await followOf(kind)).toEqual({ state: "reading", from: today });
+    expect((await post({ kind, id: ID[kind], state: prior, rereadFrom: priorFrom })).status).toBe(200);
+    expect(await followOf(kind)).toEqual({ state: "tracking", from: "2025-01-05" });
+  });
+
+  it("Reread's Undo from no follow leaves no row; Not following's Undo puts the day back (AC-2)", async () => {
+    const first = await (await post({ kind: "universe", id: "cosmere", reread: true })).json();
+    await post({ kind: "universe", id: "cosmere", state: first.prior, rereadFrom: first.priorFrom });
+    expect(await followOf("universe")).toBeNull();
+
+    await store("series", "reading", "2025-06-30");
+    const off = await (await post({ kind: "series", id: "mistborn", state: "off" })).json();
+    expect(await followOf("series")).toEqual({ state: "off", from: null });
+    await post({ kind: "series", id: "mistborn", state: off.prior, rereadFrom: off.priorFrom });
+    expect(await followOf("series")).toEqual({ state: "reading", from: "2025-06-30" });
+  });
+
+  it("Reread is refused, writing nothing, on a level with no book Read, an author or a shelf (AC-3)", async () => {
+    await sql`UPDATE book_status SET status = 'to_read' WHERE book_id = 'mb1'`;
+    for (const kind of PASS) {
+      const res = await post({ kind, id: ID[kind], reread: true });
+      expect(res.status, kind).toBe(400);
+    }
+    await readAll("mb1");
+    for (const kind of ["author", "shelf"] as const) {
+      expect((await post({ kind, id: ID[kind], reread: true })).status, kind).toBe(400);
+      expect((await post({ kind, id: ID[kind], state: "reading", rereadFrom: "2025-01-01" })).status, kind).toBe(400);
+    }
+    expect((await post({ kind: "series", id: "mistborn", state: "reading", rereadFrom: "1 Jan" })).status).toBe(400);
+    // A day's shape is not enough: no 13th month, no 30 February (a 400, never the database's 500).
+    for (const rereadFrom of ["2026-13-45", "2025-02-30"]) {
+      expect((await post({ kind: "series", id: "mistborn", state: "reading", rereadFrom })).status, rereadFrom).toBe(400);
+    }
+    expect((await post({ kind: "series", id: "mistborn", reread: "yes" })).status).toBe(400);
+    expect(await rows()).toEqual([]);
   });
 });

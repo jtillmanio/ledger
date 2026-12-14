@@ -1,5 +1,5 @@
 import type { FollowChip, UndoEntry } from "@/components/Undo";
-import type { FinishOffer, Grouping } from "@/db/queries";
+import type { FinishOffer, FollowPassCount, Grouping } from "@/db/queries";
 import type { Decked, DeckedPrior, FollowKind, FollowState, FollowValue, OnDeck } from "@/db/writes";
 
 /**
@@ -16,16 +16,30 @@ const AUTO: readonly FollowKind[] = ["series", "subseries", "universe"];
  * no row (`null`) for an author or a shelf. */
 export const notFollowing = (kind: FollowKind): FollowValue | null => (AUTO.includes(kind) ? "off" : null);
 
-/** Sets a follow (`null` deletes its row) and answers the state it had. Rejects when it didn't save. */
-export async function postFollow(kind: FollowKind, id: string, state: FollowValue | null): Promise<FollowValue | null> {
+/** What a follow write answers: the state it had (`null` for no row), the reread pass's day it had (task 5.50,
+ * `null` for none), and, after *Reread*, the new pass's count. */
+export type FollowAnswer = { prior: FollowValue | null; priorFrom: string | null; pass?: FollowPassCount | null };
+
+/** A write to a reread pass (task 5.50): *Reread* (`reread`), or an exact day put back (`rereadFrom`). */
+export type PassWrite = { reread: true } | { rereadFrom: string | null };
+
+/** Sets a follow (`null` deletes its row), or starts a reread pass, and answers what it had. Rejects when it
+ * didn't save. */
+export async function postFollow(
+  kind: FollowKind, id: string, state: FollowValue | null, pass?: PassWrite,
+): Promise<FollowAnswer> {
   const res = await fetch("/api/follows", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ kind, id, state }),
+    body: JSON.stringify({ kind, id, state, ...pass }),
   });
   if (!res.ok) throw new Error("follow failed");
-  return ((await res.json()) as { prior: FollowValue | null }).prior;
+  const body = (await res.json()) as Partial<FollowAnswer>;
+  return { prior: body.prior ?? null, priorFrom: body.priorFrom ?? null, pass: body.pass };
 }
+
+/** Starts a reread pass (task 5.50, D-227 (4)): follows `g` *Reading* from today. */
+export const postReread = (g: Pick<Grouping, "kind" | "id">) => postFollow(g.kind, g.id, "reading", { reread: true });
 
 /**
  * The middle option's words (task 2.2h, D-118): *On hold* while the thing is part-read, at least one book read
@@ -45,17 +59,24 @@ export const shown = (s: FollowValue | null): FollowState | null => (s === "off"
 /**
  * A follow write's toast: *Reading Mistborn*, *series · was not followed*. Its Undo
  * puts `prior` back; `then` runs after either way, for a screen that shows the state.
+ * `pass` is a reread pass's part (task 5.50): `reread` names the write *Reread*
+ * (*Rereading Harry Potter*), and `priorFrom` is the day the follow had, which the
+ * Undo puts back wherever the write changed it: after *Reread*, or after *Not
+ * following* (`off`) cleared a stored day. Any other write keeps the day, so its
+ * Undo sends none.
  */
 export function followEntry(
   g: Pick<Grouping, "kind" | "id" | "name">, state: FollowValue | null, prior: FollowValue | null,
   then?: (state: FollowState | null) => void,
+  pass?: { reread?: boolean; priorFrom: string | null },
 ): UndoEntry {
   const to = shown(state);
+  const putBack = AUTO.includes(g.kind) && pass && (pass.reread || (state === "off" && pass.priorFrom !== null));
   return {
-    label: to ? `${WORDS[to]} ${g.name}` : `Not following ${g.name}`,
+    label: pass?.reread ? `Rereading ${g.name}` : to ? `${WORDS[to]} ${g.name}` : `Not following ${g.name}`,
     detail: `${g.kind} · ${was(prior)}`,
     undo: async () => {
-      await postFollow(g.kind, g.id, prior);
+      await postFollow(g.kind, g.id, prior, putBack ? { rereadFrom: pass.priorFrom } : undefined);
       then?.(shown(prior));
     },
   };
@@ -77,9 +98,9 @@ export function offerChips(offer: FinishOffer | null | undefined): FollowChip[] 
   const chip = (g: Grouping, state: FollowValue, label: string, kind?: string, row?: "now"): FollowChip => ({
     label, kind, row, of: { kind: g.kind, id: g.id },
     take: async (show) => {
-      const prior = await postFollow(g.kind, g.id, state);
+      const answer = await postFollow(g.kind, g.id, state);
       show?.(shown(state));
-      return followEntry(g, state, prior, show);
+      return followEntry(g, state, answer.prior, show, { priorFrom: answer.priorFrom });
     },
   });
   return [

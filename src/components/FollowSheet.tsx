@@ -4,11 +4,11 @@ import { useEffect, useId, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { FollowName } from "@/components/BookPlace";
 import type { SheetOffer } from "@/components/FollowOffer";
-import { FollowOptions, useFollowChange } from "@/components/FollowOptions";
+import { FollowOptions, useFollowChange, useReread } from "@/components/FollowOptions";
 import Sheet, { useSheetClose } from "@/components/Sheet";
 import { ChipText } from "@/components/ToastOffer";
 import type { FollowChip } from "@/components/Undo";
-import type { Grouping } from "@/db/queries";
+import type { FollowPassCount, Grouping } from "@/db/queries";
 import type { FollowState } from "@/db/writes";
 
 /**
@@ -21,7 +21,8 @@ import type { FollowState } from "@/db/writes";
  * stays live over the sheet (D-63). *Not following* on a series, subseries or
  * universe is a stored `off`, so no finish follows it again (D-117); on an
  * author or a shelf it deletes the row. Only *Reading* means reading: nothing
- * here infers it.
+ * here infers it. A series, subseries or universe with a book Read also offers
+ * **Reread**, a pass of the whole level (task 5.50, D-227 (4); `FollowOptions`).
  *
  * Opened from a finish's toast (*+N · Follow…*, task 6.24, MR-D17; `FollowOffer`), it
  * holds above its rows what the capped toast doesn't show: *Now reading*, the other
@@ -67,10 +68,12 @@ function FollowList({ bookId, offer }: { bookId: string; offer?: SheetOffer }) {
     return () => { live = false; };
   }, [bookId]);
 
-  /** Shows `state` on one row, as saved or as an undo put it back. */
-  const draw = (of: { kind: string; id: string }, state: FollowState | null) =>
-    setGroupings((gs) => gs?.map((x) => (x.kind === of.kind && x.id === of.id ? { ...x, state } : x)) ?? gs);
+  /** Shows `state` on one row, as saved or as an undo put it back, and its reread pass when given (task 5.50). */
+  const draw = (of: { kind: string; id: string }, state: FollowState | null, pass?: FollowPassCount | null) =>
+    setGroupings((gs) => gs?.map((x) => (x.kind === of.kind && x.id === of.id
+      ? { ...x, state, ...(pass === undefined ? {} : { pass }) } : x)) ?? gs);
   const change = useFollowChange(draw);
+  const reread = useReread(draw);
 
   return (
     <>
@@ -92,6 +95,9 @@ function FollowList({ bookId, offer }: { bookId: string; offer?: SheetOffer }) {
               <FollowOptions g={g} onChange={(state) => {
                 offer?.drop(g);
                 void change(g, state);
+              }} onReread={() => {
+                offer?.drop(g);
+                void reread(g);
               }} />
             </div>
           ))}

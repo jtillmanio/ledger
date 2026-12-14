@@ -953,6 +953,10 @@ body:has(.actionbar){--actionbar-h:68px}               /* 12 + 44 + 12 */
 .follow-row{padding:.75rem .875rem;border-bottom:1px solid var(--line)}
 .follow-row:last-child{border-bottom:0}
 .follow-row .opts{margin-top:.5rem}
+/* A reread pass (task 5.50, D-227 (4)): *Reread* below the radios, a grey secondary button as tall as
+   an option; while the pass is on, grey text in its place (*Rereading · 1 of 3*), never a colour. */
+.follow-reread{display:inline-flex;align-items:center;min-height:32px;margin-top:.5rem}
+.follow-pass{margin:.5rem 0 0}
 .follow-head{display:flex;align-items:baseline;gap:.5rem;margin:0}
 .follow-name{font-size:.9375rem;font-weight:600;min-width:0;overflow-wrap:anywhere}
 /* A finish's chips in the sheet (task 6.24, MR-D17): what the capped toast doesn't show,

@@ -102,13 +102,14 @@ async function withSql<T>(work: (sql: TestSql) => Promise<T>): Promise<T> {
 }
 
 const clean = () => withSql(async (sql) => {
-  // The books a gap row's Add made (TASK-142) are in these series under ids the add chose.
-  const seriesIds = ALL.map((s) => s.id);
+  // The books a gap row's Add made (TASK-142) are in these series under ids the add chose; the reread test's
+  // series (task 5.50) are made by the test itself, one per project. Their reads go with the books (CASCADE).
+  const seriesIds = [...ALL.map((s) => s.id), ...REREAD_PROJECTS.map((p) => rereadSeries(p).id)];
   await sql`DELETE FROM book_status WHERE book_id = ANY(${IDS}::text[])
     OR book_id IN (SELECT id FROM books WHERE series_id = ANY(${seriesIds}::text[]))`;
   await sql`DELETE FROM books WHERE id = ANY(${IDS}::text[]) OR series_id = ANY(${seriesIds}::text[])`;
   // Follows go with their series (ON DELETE CASCADE).
-  await sql`DELETE FROM book_series WHERE id = ANY(${ALL.map((s) => s.id)}::text[])`;
+  await sql`DELETE FROM book_series WHERE id = ANY(${seriesIds}::text[])`;
   await sql`DELETE FROM authors WHERE id = ${AUTHOR.id}`;
 });
 
@@ -687,4 +688,66 @@ test("Sort names In progress first first; Name reorders the rows and puts sort=n
     await expect(page).toHaveURL(/\/books\/series\?show=all&sort=in-progress$/);
     await expect(sort).toHaveText("Sort: In progress first");
     expect(await order()).toEqual([PART.name, NONE.name, DONE.name, OVER.name]);
+  });
+// Task 5.50 (TASK-261, D-227 (4)): a finished series' page offers *Reread* in its follow control, a real button
+// reached by keyboard; it follows the series Reading with a pass from today (Eastern), the control then says
+// *Rereading · 0 of 3* in text, and /progress lists the series in the middle as *Rereading · 0 of 3* with book 1
+// next. The floor on both pages. One series per project, so the two widths never write the same follow.
+const rereadSeries = (project: string) => {
+  const id = `e2e-sr-${project}`;
+  return {
+    id, name: `E2E Sr ${project}`,
+    books: [1, 2, 3].map((n) => ({ id: `${id}-${n}`, title: `E2E Sr ${project} Book ${n}`, pos: n, on: `2024-0${n * 3}-01` })),
+  };
+};
+/** The projects the reread test runs in; `clean` removes each one's series. */
+const REREAD_PROJECTS = ["w390-light", "w1280-light"];
+
+test("a finished series offers Reread, by keyboard; it follows it Reading from today and /progress shows Rereading · 0 of 3 with book 1 next; the floor (5.50 AC-1, AC-4)",
+  { tag: ["@at-w390-light", "@at-w1280-light"] }, async ({ page }, info) => {
+    const s = rereadSeries(info.project.name);
+    await withSql(async (sql) => {
+      await sql`DELETE FROM book_status WHERE book_id IN (SELECT id FROM books WHERE series_id = ${s.id})`;
+      await sql`DELETE FROM books WHERE series_id = ${s.id}`;
+      await sql`DELETE FROM book_series WHERE id = ${s.id}`;
+      await sql`INSERT INTO book_series (id, name, author_id, total_books) VALUES (${s.id}, ${s.name}, ${AUTHOR.id}, 3)`;
+      for (const b of s.books) {
+        await sql`INSERT INTO books (id, title, author_id, series_id, series_position) VALUES (${b.id}, ${b.title}, ${AUTHOR.id}, ${s.id}, ${b.pos})`;
+        await sql`INSERT INTO book_status (user_id, book_id, status, finished_on, finished_on_precision)
+                  VALUES (${E2E_USER}, ${b.id}, 'read', ${b.on}, 'exact')`;
+      }
+      await sql`INSERT INTO series_follows (user_id, series_id, state) VALUES (${E2E_USER}, ${s.id}, 'tracking')`;
+    });
+    const today = (await import("../../src/lib/finish-date")).today();
+
+    await openPage(page, s);
+    const control = page.locator(".sp-side");
+    const reread = control.getByRole("button", { name: `Reread ${s.name}` });
+    await expect(reread).toHaveText("Reread");
+    await hydrated(reread);
+    await floor(page);
+    await reread.focus();
+    await page.keyboard.press("Enter");
+
+    await expect(page.locator(".toast .toast-label").last()).toHaveText(`Rereading ${s.name}`);
+    await expect(control.locator(".follow-pass")).toHaveText("Rereading · 0 of 3");
+    await expect(reread).toHaveCount(0);
+    // The button is gone, so focus moves to the line in its place, never back to the page (UI walk R1).
+    await expect(control.locator(".follow-pass")).toBeFocused();
+    await expect(control.getByRole("radiogroup", { name: `Following ${s.name}` }).getByRole("radio", { name: "Reading" })).toBeChecked();
+    await expect.poll(() => withSql((sql) => sql<{ state: string; from: string }[]>`
+      SELECT state, reread_from::text AS "from" FROM series_follows WHERE series_id = ${s.id}`.then((r) => r[0]))).toEqual({ state: "reading", from: today });
+    await floor(page);
+    await screenshot(page, info, "series-reread");
+
+    await page.goto("/progress");
+    const row = page.locator(".prog-rows[aria-label='In the middle of'] .prog-item").filter({
+      has: page.locator(".prog-name", { hasText: new RegExp(`^${s.name}$`) }),
+    });
+    await expect(row).toHaveCount(1);
+    await expect(row.locator(".prog-state")).toHaveText("Rereading · 0 of 3");
+    await expect(row.locator(".rm")).toHaveText("0 / 3");
+    await expect(row.locator(".prog-next")).toHaveText(`Next: ${s.books[0].title}`);
+    await floor(page);
+    await screenshot(page, info, "progress-rereading");
   });
