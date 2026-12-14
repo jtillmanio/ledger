@@ -417,8 +417,15 @@ export async function watchViewRows(view: WatchView): Promise<ViewList> {
   };
 }
 
-/** A show's season on its sheet: the list's, with the days its status row keeps. */
-export type DetailSeason = ListSeason & { name: string | null; started_on: string | null; watched_on: string | null };
+/** A show's season on its sheet: the list's, with the days its status row keeps, and (for the season's own sheet,
+ * task 8.4, TASK-192) TMDB's overview of it and your note. */
+export type DetailSeason = ListSeason & {
+  name: string | null;
+  started_on: string | null;
+  watched_on: string | null;
+  overview: string | null;
+  notes: string | null;
+};
 
 /** One watch in a title's history: a film's, or a season's (`season_number`). `id` is the `watch_events` row,
  * null for a status row's day no logged watch carries; `rewatch` is every watch of the item after its first. */
@@ -521,7 +528,8 @@ export async function watchTitle(id: string): Promise<TitleDetail | null> {
              SELECT json_agg(json_build_object(
                       'id', s.id, 'number', s.season_number, 'name', s.name, 'episodes', s.episode_count,
                       'air_year', s.air_year, 'status', COALESCE(ss.status, 'to_watch'), 'rating', ss.rating,
-                      'started_on', ss.started_on, 'watched_on', ss.watched_on)
+                      'started_on', ss.started_on, 'watched_on', ss.watched_on,
+                      'overview', s.overview, 'notes', ss.notes)
                     ORDER BY s.season_number)
              FROM seasons s LEFT JOIN season_status ss ON ss.season_id = s.id
              WHERE s.title_id = t.id AND s.season_number >= 1), '[]'::json) AS seasons,
@@ -535,6 +543,24 @@ export async function watchTitle(id: string): Promise<TitleDetail | null> {
     LEFT JOIN show_progress sp ON sp.title_id = t.id
   `;
   return row ?? null;
+}
+
+/** One season of a show on its own sheet (task 8.4, TASK-192): the show it belongs to, the season, and its watches. */
+export type SeasonSheet = { title: { id: string; name: string }; season: DetailSeason; history: HistoryWatch[] };
+
+/**
+ * A season's sheet (task 8.4, TASK-192; F-29, design § 13, frames B23–B24): `watchTitle` narrowed to one season,
+ * so its watches follow the show sheet's rules exactly (oldest first, an undated one first, a stored day no logged
+ * watch carries read as the first, each item's first a *First watch*). One statement, nothing from TMDB (ui.md).
+ * Null for a missing or removed show, a film, and a season number the show doesn't have (season 0, TMDB's
+ * Specials, is not one: show_progress doesn't count it).
+ */
+export async function watchSeason(id: string, number: number): Promise<SeasonSheet | null> {
+  const t = await watchTitle(id);
+  if (!t || t.kind !== "tv") return null;
+  const season = t.seasons.find((s) => s.number === number);
+  if (!season) return null;
+  return { title: { id: t.id, name: t.name }, season, history: t.history.filter((h) => h.season_number === number) };
 }
 
 /** A chip's choice: a genre, network or studio, and how many listed titles carry it. */

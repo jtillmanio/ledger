@@ -3123,3 +3123,20 @@ h3.deck-genre .n{font-size:.6875rem;font-weight:500;color:var(--muted)}
   .watch-dash .dash-side>section:first-child{margin-top:1.5rem}
 }
 .watch-shelf .card-link{min-height:24px}
+/* A show's season (task 8.4, TASK-192; frames B21, B23–B24): the row's name is the link that opens it, 44px on a
+   phone; the season's back control sits in the sheetbar where the label was (`.rsheet-bar-slot`), or leads the
+   full page; the one verb is a footer that stays at the foot of the sheet while the page scrolls. Tokens only. */
+.title-season .k .season-link{display:inline-flex;align-items:center;min-height:24px;color:var(--brand);text-decoration:none}
+.title-season .k .season-link:hover{text-decoration:underline}
+.rsheet-bar-slot{display:flex;align-items:center;min-width:0;flex:1 1 auto}
+.rsheet-bar-slot .rsheet-back{max-width:100%}
+.season-back{margin:0 0 .5rem}
+.season-back .rsheet-back{max-width:100%}
+.season-detail .detail-meta{margin-bottom:.5rem}
+.season-caption{margin:.75rem 0 0}
+.season-foot{position:sticky;bottom:0;margin-top:.75rem;padding:.75rem 0 calc(.75rem + env(safe-area-inset-bottom));background:var(--overlay)}
+.season-foot .btn{width:100%;min-height:44px}
+.title-page .season-foot{background:var(--page)}
+@media (max-width:767px){
+  .title-season .k .season-link{min-height:44px}
+}

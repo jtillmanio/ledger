@@ -1,14 +1,14 @@
 ---
 id: TASK-192
 title: 8.4 Detail sheets — film, show, season (2 of 2) — the season sheet, opening in place with ‹ Show
-status: Ready
+status: In progress
 depends_on: [TASK-191]
 size: M
 model: sonnet
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: b3f984d0
 ---
 
 # TASK-192 — 8.4 Detail sheets — film, show, season (2 of 2) — the season sheet, opening in place with ‹ Show
@@ -60,9 +60,47 @@ and that the sheet renders from cached `titles` and `seasons` with no TMDB call.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- B20–B22's segmented status row under the hero (with *Park*) on the film and show sheets, which keep TitleStatus in *Your record*: the season sheet has it here → docs/tasks/TASK-200-watch-parked.md § Context (approved at plan)
+- B21's 44px tick column on the show sheet's season rows, and B23's *Change* on a season's days, are not added: the season sheet and *Your record* write a season, and re-dating is 8.4b's → docs/05-roadmap.md § 8.4b (approved at plan)
+- Frame B23 draws *Dropped* on a season; a season takes three statuses only (D-213, D-214 (3)), so it is not drawn → not tracked: the schema decides (D-1), and D-213 already says so
+- Candidate decision: the season sheet is a route under the title's, drawn in the same sheet; a route opened inside a route sheet is a hop (a push), Back and *‹ show* unwind one, every close unwinds all (`RouteSheet` `scope`); a pane stays D-171's → docs/review/decisions.md § D-228 (approved at plan)
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+_Approved 2026-12-14 at b3f984d0 ("approve plan with recommendations", given with the invocation): every recommendation below is adopted._
+
+**Open questions, answered**
+
+- **`/watch/tv-1396/season/2`** (TASK-191's question 1): add `src/app/watch/[id]/season/[n]/page.tsx`, a redirect beside `/watch/[id]` (D-223 (2)): a `tv-n` id and a whole season number go to `/watch/title/{id}/season/{n}`, anything else is not found. AC-3 stays verbatim.
+- **Segmented status row** (question 2): the season sheet draws B23's row (*To watch · Watching · Watched*; *Dropped* is not drawn, a season takes three only: `season_status` CHECK, D-213, D-214 (3)). The film and show sheets keep their accepted order (`TitleStatus`, open, in *Your record*): reordering them is a restyle of shipped screens that no AC here asks for, and *Park* (TASK-200) joins that row.
+- **`‹` label**: B23 and D-34 name where you came from, so the link reads *‹ {show name}* with the name *Back to {show name}* (as `RouteSheet`'s panes). The task's *‹ Show* is that control.
+
+**Steps**
+
+1. **Read** (`src/db/watch-queries.ts`, where the watch reads live; the task said `queries.ts`): `watchSeason(id, n)` is `watchTitle(id)` narrowed (one statement, the same history rules): null for a missing or removed title, a film, or a season the show doesn't have (season 0, Specials, included). `DetailSeason` gains `overview` and `notes`.
+2. **Routes**: `src/app/@modal/(.)watch/title/[id]/season/[n]/` `page.tsx`, `loading.tsx`; `src/app/watch/title/[id]/season/[n]/` `page.tsx` (`generateMetadata`), `loading.tsx`; `src/app/watch/[id]/season/[n]/page.tsx` (the redirect). The title's `error.tsx` files already catch the season's (neutral, *Try again*).
+3. **`RouteSheet`** (`src/components/RouteSheet.tsx`): the sheet takes `scope` (`/watch/title/{id}`) and stays while the path is the scope or under it, so show and season swap in one sheet. A route opened inside it is a **hop** (D-34: a route push, Back unwinds one level): the sheet counts hops (an in-sheet link says so first; any other path change inside the scope is a traversal) and every close goes back `hops + 1` entries (plus a pane's). On a deeper path the sheetbar's label gives way to a slot the back link is portaled into.
+4. **Components**: `SeasonDetail` (server: heading, facts line, overview, *Your record*, History, as the page and the sheet), `SeasonDetailSkeleton`; client `SeasonStatus` (the segmented row, a rating select, the footer *Mark season N watched*, which reads *Mark season N watched again* once watched); `SeasonLink` (the show's season row opens the season: a real link, one hop) and `SeasonBack` (*‹ show*: in a sheet one hop deep it is `router.back()`, so the history unwinds; otherwise a push; on the full page an ordinary link). `useWatchWrite` and `RatingSelect` are lifted out of `TitleStatus` into `src/components/WatchWrite.tsx` so both controls share one write path (status POST, undo toast, refusal); `TitleStatus` behaves as before.
+5. **`TitleDetail`**: each season row's name is a `SeasonLink` (≥ 44px on a phone); `#season-n` ids and `SeasonAnchor` go. **`startHref`** points *Start S{n}* at `/watch/title/{id}/season/{n}`.
+6. **Styles** (`globals.css`, tokens only): the back slot, the season sheet's footer bar, the row links. **Mockup**: `design/mockups.html` § `titledetail` stays as superseded; `design/mockups-index.md` names B23–B24 as built.
+7. **Tests, first**, then `verify.full` and the touched specs.
+
+**Files**: the six route files and `SeasonDetail`, `SeasonDetailSkeleton`, `SeasonStatus`, `SeasonLink`, `SeasonBack`, `WatchWrite` (new); `RouteSheet.tsx`, `TitleStatus.tsx`, `TitleDetail.tsx`, `watch-queries.ts`, `watch-filters.ts`, `globals.css`, `scripts/lib/ci-scope.mjs` (the new components named `watch`, `SeasonAnchor` out), `design/mockups-index.md`; deleted `SeasonAnchor.tsx`. **Not in Files likely touched**: all but the routes, `SeasonDetail` and the spec (named by the Context notes or needed by the above). Tests: `test/watch-detail.test.tsx`, `test/e2e/watch-detail.spec.ts`, `test/e2e/watch-dashboard.spec.ts` and `test/thumb-bar.test.tsx` (the Start link), `test/query-budget.test.ts`, `test/loading-states.test.tsx`, `test/perf.test.ts` (unmeasured routes), `test/e2e/shard-times.json`.
+
+**Test strategy**
+
+- AC-1: spec "the season sheet asks TMDB nothing, and Back returns to the show's sheet"; `watch-detail.test.tsx` "the season sheet and page render with fetch failing the test".
+- AC-2: spec "opening Season 2 replaces the sheet's content, ‹ show returns, Back too, and Close from the season goes to the list" (the hop count).
+- AC-3: spec "/watch/tv-1396/season/2 renders the full page; season 9, 0, `x` and a film's id are not found"; `watchSeason` null cases in `watch-detail.test.tsx`.
+- AC-4: spec "marking the season watched appends one watch_events row, and the show's sheet moves on" (a DB count, then back to *2 of 3 seasons · next S3*).
+- AC-5: spec "the floor": focus on the heading on open, on the season's row link back, Esc, named controls ≥ 24px (44px on a phone), axe, contrast light and dark, nothing `--danger`, screenshots at each `ui.viewports` width; loading drawn (`swapMain`).
+- Start link: `watch-dashboard.spec.ts` asserts `/season/3` and the season sheet; `thumb-bar.test.tsx` the new href.
+
+**Risks**: the intercept must catch a soft navigation from the show's sheet (the spec proves it); the show's sheet must be fresh after a season write (`router.refresh()` clears the client cache; if Back still shows the old one, `SeasonBack` refreshes after it). **Size**: about 28 files; the second half of a split, mostly thin route files copied from TASK-191's, so kept whole as it was.
+
+**Revisions after approval**
+
+_None yet._
 
 ## Review log
 

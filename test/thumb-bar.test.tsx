@@ -48,7 +48,7 @@ const comics = (over: Partial<Extract<BarConfig, { kind: "comics" }>> = {}): Bar
 /** The watch dashboard (task 8.7, TASK-196): Andor's season 2 in Now, Lost's S1 first in Up next. */
 const andorS2 = { kind: "tv" as const, id: "tv-1", name: "Andor", season_id: "tv-1-s2", season_number: 2 };
 const watching = (over: Partial<Extract<BarConfig, { kind: "watch" }>> = {}): BarConfig => ({
-  kind: "watch", mark: nowMark(andorS2), start: { label: "Start S1", name: "Start S1, Lost", href: "/watch/title/tv-2#season-1" }, ...over,
+  kind: "watch", mark: nowMark(andorS2), start: { label: "Start S1", name: "Start S1, Lost", href: "/watch/title/tv-2/season/1" }, ...over,
 });
 
 const reading: BarConfig = { kind: "books", book: { id: "fifth", title: "The Fifth Season", status: "reading" }, next: null };
@@ -232,7 +232,7 @@ describe("watch's verbs (task 8.7, TASK-196, AC-2, AC-3)", () => {
     draw(watching({ mark: null }));
     const start = container.querySelector<HTMLAnchorElement>(".actionbar > :first-child")!;
     expect(start.tagName).toBe("A");
-    expect(start.getAttribute("href")).toBe("/watch/title/tv-2#season-1");
+    expect(start.getAttribute("href")).toBe("/watch/title/tv-2/season/1");
     expect(container.querySelector(".actionbar > :nth-child(2)")!.getAttribute("href")).toBe("/watch/add");
     expect(fetchMock).not.toHaveBeenCalled();
   });

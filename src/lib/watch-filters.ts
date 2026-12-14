@@ -248,9 +248,17 @@ export function parseUpNext(params: Record<string, string | string[] | undefined
   };
 }
 
-/** *Start S3* opens the show's season 3 on its sheet (its row, until the season sheet exists); a film's *Start* its sheet. */
+/** A show's season on its own sheet or page (task 8.4, TASK-192), under the title's (D-223). */
+export const seasonHref = (id: string, n: number | string) => `${titleHref(id)}/season/${n}`;
+
+/** A season number from a route's `[n]`: a whole number from 1 (no sign, no leading zero, no fraction), else null. */
+export function parseSeasonNumber(raw: string): number | null {
+  return /^[1-9]\d{0,5}$/.test(raw) ? Number(raw) : null;
+}
+
+/** *Start S3* opens the show's season 3 on its own sheet (task 8.4, TASK-192); a film's *Start* its sheet. */
 export const startHref = (row: Pick<UpNextRow, "kind" | "id" | "next_season">) =>
-  row.kind === "tv" && row.next_season !== null ? `${titleHref(row.id)}#season-${row.next_season}` : titleHref(row.id);
+  row.kind === "tv" && row.next_season !== null ? seasonHref(row.id, row.next_season) : titleHref(row.id);
 
 /** The verb's words and its name, which holds them and the title (axe's label-content-name-mismatch). */
 export function startVerb(row: Pick<UpNextRow, "kind" | "name" | "next_season">) {
