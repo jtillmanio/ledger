@@ -1,7 +1,7 @@
 ---
 id: TASK-201
 title: 8.6 Title shelves (1 of 2) — the writes, the kind guard, and Add these to a shelf as one write
-status: Review
+status: Done
 depends_on: [TASK-182, TASK-188]
 size: M
 model: sonnet
@@ -97,7 +97,7 @@ _Approved by the owner in the `/implement-task` invocation ("approve plan with r
 
 ## Review log
 
-Verify R1 PASS (186 files, 3825 tests) | Spec R1 CHANGES (Check's list sliced from four titles; bulk route's 400 untested) → fixed, test-only | Schema R1 APPROVE | Audit R1 PASS (one tautological test dropped) | CI R1 cancelled by the review-fix push → CI R2 PASS (b79003f) | Verify R2 PASS (close-out head) | Follow-ups check R1 APPROVE | Drift pending
+Verify R1 PASS (186 files, 3825 tests) | Spec R1 CHANGES (Check's list sliced from four titles; bulk route's 400 untested) → fixed, test-only | Schema R1 APPROVE | Audit R1 PASS (one tautological test dropped) | CI R1 cancelled by the review-fix push → CI R2 PASS (b79003f) | Verify R2 PASS (close-out head) | Follow-ups check R1 APPROVE | Drift exit 0 after one rebase | Verify R3 PASS (3834 tests) | CI red twice on main's series.spec.ts:706 (task 5.50, fixed by #481) → rebased → CI PASS
 
 ## Blocked
 
