@@ -24,6 +24,9 @@ npm run drift               # before merging a PR that is behind main: "merge as
                             # (exit 1) with why: a conflict, a file both changed, a migration on each side, a
                             # dependency bump or shared code on main. `-- <PR number>` checks that PR without
                             # checking it out; `-- --base <ref> --no-fetch` works offline
+npm run prune:merged        # list the local branches whose PR merged (its head holds the branch's tip) and their
+                            # worktrees; `-- --apply` deletes them. A worktree with uncommitted or untracked files,
+                            # a locked one and a branch with no merged PR stay; remote branches and test databases too
 npm run test:db:reset       # rebuild the TEST database: drizzle-kit migrate, then etl/views.sql
 node scripts/worktree-slot.mjs  # worktree setup runs it: this worktree's own test database and e2e port
                             # in .env.worktree (ledger_test_2 / 3200, ...), loaded before .env; no-op in the main checkout
