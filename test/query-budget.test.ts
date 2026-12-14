@@ -99,6 +99,10 @@ const BUDGET: Record<string, { queries: number; waves: number }> = {
   "/watch/title/[id]": { queries: 1, waves: 1 },
   // A show's season (task 8.4, TASK-192): the title's read, narrowed to one season, still one statement.
   "/watch/title/[id]/season/[n]": { queries: 1, waves: 1 },
+  // Watch Shelves (task 8.6, TASK-202): your title shelves with their counts, one statement; a shelf's page is the
+  // shelf and its titles, two statements in one wave (`titleShelfDetail`).
+  "/watch/shelves": { queries: 1, waves: 1 },
+  "/watch/shelves/[id]": { queries: 2, waves: 1 },
   "/login": { queries: 0, waves: 0 },
 };
 
@@ -174,6 +178,9 @@ beforeEach(async () => {
   await sql`DELETE FROM watch_views`;
   await sql`INSERT INTO watch_views (id, name, filters) VALUES ('v', 'View', '{"kind":"tv"}')`;
   await sql`INSERT INTO watch_view_titles (view_id, title_id, kind) VALUES ('v', 'tv-1', 'added')`;
+  // A title shelf holding the show, for watch Shelves and its page (task 8.6, TASK-202).
+  await sql`INSERT INTO shelves (id, name, user_id, kind) VALUES ('ts', 'Title shelf', ${USER}, 'titles')`;
+  await sql`INSERT INTO shelf_titles (shelf_id, title_id, ordinal) VALUES ('ts', 'tv-1', 1)`;
 });
 
 async function measure(render: () => Promise<unknown>) {
@@ -236,6 +243,9 @@ const pages: [string, () => Promise<unknown>][] = [
     (await import("../src/app/watch/title/[id]/page")).default({ params: Promise.resolve({ id: "tv-1" }) })],
   ["/watch/title/[id]/season/[n]", async () =>
     (await import("../src/app/watch/title/[id]/season/[n]/page")).default({ params: Promise.resolve({ id: "tv-1", n: "1" }) })],
+  ["/watch/shelves", async () => (await import("../src/app/watch/shelves/page")).default()],
+  ["/watch/shelves/[id]", async () =>
+    (await import("../src/app/watch/shelves/[id]/page")).default({ params: Promise.resolve({ id: "ts" }) })],
   ["/login", async () =>
     (await import("../src/app/login/page")).default({ searchParams: Promise.resolve({}) })],
 ];

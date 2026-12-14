@@ -484,6 +484,14 @@ No strings to change.
 
 Drawn and built after the pass (task 8.3, TASK-190): the saved views' strings were written to the rules above (`src/components/WatchViews.tsx`, `src/components/WatchViewSheets.tsx`, `src/app/watch/list/page.tsx`, `src/components/TitleRow.tsx`). A failure states itself and stops (*Couldn't add Frozen to Nolan.*), and the toasts state the result (*Added Frozen to Nolan*, *Deleted Nolan* · *no title changed*). The list's own rows and filters (TASK-187, TASK-188) are `watchlist`'s, below, not reviewed by the pass.
 
+## `watchshelves` — Watch shelves
+
+No strings to change.
+
+Drawn and built after the pass (task 8.6, TASK-202): the strings were written to the rules above, and the screen's words are the book shelves' where it shares them (`src/app/watch/shelves/page.tsx`, `src/app/watch/shelves/[id]/page.tsx`, `src/components/ShelfTitles.tsx`, `src/components/AddToTitleShelf.tsx`, `src/components/TitleShelfSheet.tsx`, `src/lib/title-shelves.ts`). A failure states itself and stops (*Couldn't add to the shelf. Nothing changed.*), and the toast states the result (*Added 3 titles to Nolan* · *1 already on it*).
+
+*Reviewed:* the strings in those 6 files, when written; none to change.
+
 *Reviewed:* 41 strings in 4 files; none to change.
 
 ## `shared` — Navigation, the undo toast and the other shared parts (no screen id)

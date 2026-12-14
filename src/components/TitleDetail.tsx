@@ -1,3 +1,4 @@
+import AddToTitleShelf from "@/components/AddToTitleShelf";
 import { bookInitials } from "@/components/Cover";
 import { SheetHeading } from "@/components/RouteSheet";
 import SeasonLink from "@/components/SeasonLink";
@@ -72,7 +73,9 @@ function Fact({ k, children }: { k: string; children: React.ReactNode }) {
  * - **Seasons** (a show): each season's episodes, year, status (glyph and word), its day and your rating; its name
  *   is a link that opens the season in this sheet (task 8.4, TASK-192).
  * - **Your record**: the list's own status control, open (`TitleStatus`, one write path; design § 13 *What this
- *   changes* 2), so a season changed here shows on the list row behind it; your note, as text.
+ *   changes* 2), so a season changed here shows on the list row behind it; your note, as text; and *Add to
+ *   shelf…* (task 8.6, TASK-202), the title shelves' picker for this one title (`AddToTitleShelf`): title
+ *   shelves only, never a book shelf (D-229).
  * - **Watch history**: every watch, oldest first, each the item's *First watch* or a *Rewatch*, with its day; a
  *   season under way closes it, *Watching since*. Re-dating a watch is 8.4b's.
  */
@@ -163,6 +166,10 @@ export default function TitleDetail({ title: t, as }: { title: Title; as: "sheet
         {t.notes && (
           <div className="frow detail-notes"><span className="k">Notes</span><p className="lede">{t.notes}</p></div>
         )}
+        <div className="frow detail-shelves">
+          <span className="k">Shelves</span>
+          <AddToTitleShelf titleIds={[t.id]} one={t.name} className="btn sec sm" />
+        </div>
       </div>
 
       <H className="s">Watch history</H>

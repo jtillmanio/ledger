@@ -1,11 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef } from "react";
+import { useId, useRef } from "react";
 import Cover from "@/components/Cover";
 import InlineText, { Refused, type TextSave } from "@/components/InlineText";
 import Menu from "@/components/Menu";
-import { MADE_SHELF } from "@/components/NewShelf";
+import { useMadeShelfFocus } from "@/components/NewShelf";
 import ReorderList, { type MoveResult, type ReorderRow } from "@/components/ReorderList";
 import { useUndo } from "@/components/Undo";
 import type { ShelfRow } from "@/db/queries";
@@ -18,10 +18,16 @@ import { MAX_FIELD } from "@/lib/book-parse";
  * since), so each Undo is the write's own.
  */
 
-/** A write to the shelf, answered with its own undo; rejects when it didn't save. */
-async function shelfWrite(shelfId: string, body: unknown): Promise<{ undo: () => Promise<void> }> {
+/** A book shelf's routes (TASK-095); a title shelf's are `/api/watch/shelves` (task 8.6, D-229). */
+export const BOOK_SHELVES_API = "/api/shelves";
+
+/**
+ * A write to the shelf, answered with its own undo; rejects when it didn't save. `api` is the shelf's routes:
+ * a title shelf (task 8.6, TASK-202) sends the same bodies on `titleId` to `/api/watch/shelves/<id>`.
+ */
+export async function shelfWrite(shelfId: string, body: unknown, api = BOOK_SHELVES_API): Promise<{ undo: () => Promise<void> }> {
   const call = async (b: unknown) => {
-    const res = await fetch(`/api/shelves/${encodeURIComponent(shelfId)}`, {
+    const res = await fetch(`${api}/${encodeURIComponent(shelfId)}`, {
       method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b),
     });
     // A rename to a name another shelf has (task 5.49): the route's words, *You already have a shelf called X.*
@@ -121,16 +127,7 @@ export default function ShelfBooks({ shelfId, shelfName, books, empty }: {
 export function ShelfHeading({ shelfId, name }: { shelfId: string; name: string }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const hint = useId();
-  useEffect(() => {
-    let made: string | null = null;
-    try {
-      made = sessionStorage.getItem(MADE_SHELF);
-      if (made === shelfId) sessionStorage.removeItem(MADE_SHELF);
-    } catch {
-      return;
-    }
-    if (made === shelfId) heading.current?.focus();
-  }, [shelfId]);
+  useMadeShelfFocus(shelfId, heading);
   return (
     <div className="shelf-title">
       <h1 ref={heading} tabIndex={-1}>
@@ -196,9 +193,12 @@ function ShelfMenu({ shelfId, name }: { shelfId: string; name: string }) {
 
 /**
  * What the shelf is for, under its name: drawn only when there is one, else a
- * quiet *Add a description*, never an empty line (the roadmap's Check).
+ * quiet *Add a description*, never an empty line (the roadmap's Check). A title
+ * shelf passes its routes as `api` (task 8.6).
  */
-export function ShelfDescription({ shelfId, name, description }: { shelfId: string; name: string; description: string | null }) {
+export function ShelfDescription({ shelfId, name, description, api }: {
+  shelfId: string; name: string; description: string | null; api?: string;
+}) {
   return (
     <InlineText
       value={description}
@@ -206,7 +206,7 @@ export function ShelfDescription({ shelfId, name, description }: { shelfId: stri
       add={{ text: "Add a description", context: `of ${name}` }}
       saved={`Saved the description of ${name}`}
       textClass="shelf-desc"
-      save={(text) => shelfWrite(shelfId, { description: text })}
+      save={(text) => shelfWrite(shelfId, { description: text }, api)}
     />
   );
 }

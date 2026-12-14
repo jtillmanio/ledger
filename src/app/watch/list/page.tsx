@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import AddToTitleShelf from "@/components/AddToTitleShelf";
 import { DashboardVerbs, HeaderVerbs, ThumbBar } from "@/components/ThumbBar";
 import TitleRow, { titleFacts } from "@/components/TitleRow";
 import { TmdbCredit } from "@/components/TmdbCredit";
@@ -30,6 +31,10 @@ export const metadata: Metadata = { title: "Watch list · Ledger" };
 // action opens the whole list, where every row's ⋯ has *Add to view…*. An id that names no view opens the plain
 // list. Reads: without a view, the list, the facets and the views together (one wave); with one, the views first
 // (the open view's filters are among them), then its list and the facets (two waves; test/query-budget.test.ts).
+//
+// *Add these N to a shelf…* (task 8.6, TASK-202; frames B16, B18): under the rows of a saved view or a filtered list,
+// it puts every title shown onto a title shelf in the list's order (`AddToTitleShelf`). The shelf doesn't follow
+// the filter afterwards (D-229 (4)). The whole list has none: a filter or a view says what *these* are.
 export default async function WatchList({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requireUserId();
   const params = await searchParams;
@@ -96,9 +101,12 @@ export default async function WatchList({ searchParams }: { searchParams: Promis
                   </p>
                 )}
                 {rows.length > 0 ? (
-                  <div className="rows title-rows">
-                    {rows.map((row) => <TitleRow key={row.id} row={row} added={"added" in row && row.added} menu={menu} />)}
-                  </div>
+                  <>
+                    <div className="rows title-rows">
+                      {rows.map((row) => <TitleRow key={row.id} row={row} added={"added" in row && row.added} menu={menu} />)}
+                    </div>
+                    {(view || filtered) && <AddToTitleShelf titleIds={rows.map((r) => r.id)} />}
+                  </>
                 ) : view ? (
                   <div className="slate view-empty">
                     <b>{filtered ? `Nothing in ${view.name} now.` : `Nothing in ${view.name} yet.`}</b>

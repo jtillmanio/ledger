@@ -9790,6 +9790,8 @@ body[data-vp="phone"] .screen[data-id="status"] .frame.fin-f[data-w="p360"]{disp
           <div class="opts" role="radiogroup" aria-label="Status of Paperman"><b role="radio" aria-checked="true" tabindex="0" data-on>To watch</b><b role="radio" aria-checked="false" tabindex="0">Watching</b><b role="radio" aria-checked="false" tabindex="0">Watched</b></div></div>
         <button class="iconbtn" aria-label="More for Paperman" style="margin-left:auto;align-self:flex-start">&#8943;</button></div>
     </div>
+    <!-- Task 8.6 (TASK-202; B16, B18): every title the view shows onto a title shelf, in this order. -->
+    <button class="btn sec" style="margin-top:.75rem">Add these 3 to a shelf&hellip;</button>
     <!-- Task 8.3 (TASK-190; B17): the titles taken out, folded at the foot; open here. -->
     <div class="group">
       <button class="row" aria-expanded="true" style="width:100%;font-weight:500">&#8964; Removed from this view <span class="mono muted">1</span></button>
@@ -9799,7 +9801,7 @@ body[data-vp="phone"] .screen[data-id="status"] .frame.fin-f[data-w="p360"]{disp
 </div></div></div>
 
 <div class="notes"><h3>Watch list and saved views</h3>
-  <p><span class="chg">Dec 2026, task 8.3 (TASK-187, TASK-188, TASK-190; D-177).</span> <b>Drawn from frames B16&ndash;B19</b> (<code>design/MR-B2-Watch-screens-1.dc.html</code>), from what 8.3 built at <code>/watch/list</code>; B16&ndash;B19 stay the drawing for what this frame leaves out (B18's <i>Add these to a shelf&hellip;</i> is 8.6's; B19 is the desktop rail).</p>
+  <p><span class="chg">Dec 2026, task 8.3 (TASK-187, TASK-188, TASK-190; D-177).</span> <b>Drawn from frames B16&ndash;B19</b> (<code>design/MR-B2-Watch-screens-1.dc.html</code>), from what 8.3 built at <code>/watch/list</code>; B16&ndash;B19 stay the drawing for what this frame leaves out (B19 is the desktop rail). <span class="chg">Task 8.6 (TASK-202):</span> <i>Add these 3 to a shelf&hellip;</i> under the rows of a view or a filtered list; its sheet is drawn in <code>watchshelves</code>.</p>
   <ul>
     <li>Each row: the title, <i>Directed by</i> (or <i>Created by</i> for a show) on the second line, the grey facts (year &middot; studio or network &middot; length) and the status in place. A film's length reads <i>1h 42m</i>, the roadmap's wording, not B16's <i>1 h 42</i>.</li>
     <li>The saved views sit in the toolbar row above the controls, as links: <i>All</i>, then each view by name, the open one current. Opening a view sets its filters on the chips; changing a chip there goes to the plain list with that filter, since a view's filters are its own.</li>
@@ -9807,6 +9809,70 @@ body[data-vp="phone"] .screen[data-id="status"] .frame.fin-f[data-w="p360"]{disp
     <li>A row's &#8943; has <i>Add to view&hellip;</i> (a sheet of the other views) and, in a view, <i>Remove from this view</i>. A row there by hand carries the grey <i>added</i> badge. The removed titles fold at the foot under <i>Removed from this view</i> with a count, collapsed until opened, each with <i>Put back</i>.</li>
     <li>The count line is B16&rsquo;s: the count, then the view&rsquo;s definition, its filters in words and <i>plus N added by hand</i>. A view with no filters reads the count alone, since its rows&rsquo; tags say they are there by hand.</li>
     <li>An empty view is a raised slate, <i>Nothing in Favourites yet.</i>, whose one action opens the whole list.</li>
+  </ul></div>
+</section>
+<section class="screen" data-id="watchshelves">
+<div class="frame" data-w="phone"><div class="frame-in"><div class="app" data-theme="light" data-medium="watch">
+  <nav class="bar" aria-label="Media"><span class="home">Ledger</span><button class="medbtn" data-medium="watch" aria-label="Watch, switch medium" aria-haspopup="dialog" aria-expanded="false">Watch<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" style="fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="m6 9 6 6 6-6"/></svg></button><a class="iconbtn search" aria-label="Search (Ctrl K)"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></a><a class="iconbtn" aria-label="Settings"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></a></nav>
+  <div class="wrap">
+    <h1 class="t">Shelves</h1>
+    <p class="lede">Films and shows together, in your order.</p>
+    <div class="group" style="margin-top:.75rem">
+      <article class="row"><a class="row-link" href="#" aria-label="Open Comfort rewatches"></a>
+        <div class="rb"><span class="rh"><span class="rt">Comfort rewatches</span></span>
+          <div class="rs">6 titles &middot; 4 films, 2 shows</div></div><span class="chev">&#8250;</span></article>
+      <article class="row"><a class="row-link" href="#" aria-label="Open Nolan"></a>
+        <div class="rb"><span class="rh"><span class="rt">Nolan</span></span>
+          <div class="rs">3 titles &middot; 3 films</div></div><span class="chev">&#8250;</span></article>
+      <article class="row"><a class="row-link" href="#" aria-label="Open Best of 2026"></a>
+        <div class="rb"><span class="rh"><span class="rt">Best of 2026</span></span>
+          <div class="rs">9 titles &middot; 7 films, 2 shows</div></div><span class="chev">&#8250;</span></article>
+    </div>
+    <button class="btn sec wide" style="margin-top:.875rem">+ New shelf</button>
+    <p class="lede" style="margin-top:.625rem">A shelf is yours: it changes only when you change it. A saved view on the list keeps itself current instead.</p>
+  </div>
+</div></div></div>
+<div class="frame" data-w="phone"><div class="frame-in"><div class="app" data-theme="light" data-medium="watch">
+  <nav class="bar" aria-label="Media"><span class="home">Ledger</span><button class="medbtn" data-medium="watch" aria-label="Watch, switch medium" aria-haspopup="dialog" aria-expanded="false">Watch<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" style="fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="m6 9 6 6 6-6"/></svg></button><a class="iconbtn search" aria-label="Search (Ctrl K)"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></a><a class="iconbtn" aria-label="Settings"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></a></nav>
+  <div class="wrap">
+    <p class="lede" style="margin:0 0 .25rem"><a href="#">&lsaquo; Shelves</a></p>
+    <h1 class="t">Comfort rewatches</h1>
+    <p style="margin:.125rem 0 0;font-size:.9375rem;color:var(--ink-2)">For a slow Sunday.</p>
+    <p class="lede" style="margin-top:.75rem"><span class="mono" style="color:var(--ink)">6</span> titles</p>
+    <button class="btn sec">+ Add to shelf</button>
+    <div class="group" style="margin-top:1rem"><ol class="queue">
+      <li><button class="drag" aria-label="Reorder Sh&#333;gun, position 1 of 6" aria-describedby="dnd-help-ws">&#8942;&#8942;</button><span class="cv s ph">SHO</span><div class="rb"><span class="rt" style="font-size:.875rem">Sh&#333;gun</span><div class="rs">show &middot; 2024</div><div class="rs" style="font-size:.8125rem;font-style:italic;color:var(--ink-2)">The one to show someone who &ldquo;doesn&rsquo;t do subtitles&rdquo;.</div></div><button class="menubtn" aria-label="More for Sh&#333;gun">&#8943;</button></li>
+      <li><button class="drag" aria-label="Reorder Arrival, position 2 of 6" aria-describedby="dnd-help-ws">&#8942;&#8942;</button><span class="cv s ph">ARR</span><div class="rb"><span class="rt" style="font-size:.875rem">Arrival</span><div class="rs">film &middot; 2016</div><div class="rs" style="font-size:.8125rem;font-style:italic;color:var(--ink-2)">Rainy Sunday. Every time.</div></div><button class="menubtn" aria-label="More for Arrival">&#8943;</button></li>
+      <li><button class="drag" aria-label="Reorder The Bear, position 3 of 6" aria-describedby="dnd-help-ws">&#8942;&#8942;</button><span class="cv s ph">BEA</span><div class="rb"><span class="rt" style="font-size:.875rem">The Bear</span><div class="rs">show &middot; 2022</div><div class="rs" style="font-size:.8125rem;color:var(--muted)">Add a note</div></div><button class="menubtn" aria-label="More for The Bear">&#8943;</button></li>
+    </ol></div>
+    <p id="dnd-help-ws" class="lede" style="margin:.5rem 0 0;font-size:.75rem">Space lifts a row, arrows move it, Space drops it, Esc cancels. The long-press and drag work too.</p>
+  </div>
+</div></div></div>
+<div class="frame" data-w="phone"><div class="frame-in"><div class="app" data-theme="light" data-medium="watch" style="position:relative">
+  <nav class="bar" aria-label="Media"><span class="home">Ledger</span><button class="medbtn" data-medium="watch" aria-label="Watch, switch medium" aria-haspopup="dialog" aria-expanded="false">Watch<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" style="fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="m6 9 6 6 6-6"/></svg></button><a class="iconbtn search" aria-label="Search (Ctrl K)"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></a><a class="iconbtn" aria-label="Settings"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></a></nav>
+  <div class="wrap">
+    <h1 class="t">Watch</h1>
+    <p class="lede"><span class="mono">3</span> of <span class="mono">212</span> match.</p>
+    <div class="sheet"><h4>Add 3 titles to a shelf</h4>
+      <p class="lede">The 3 titles shown join the end of the shelf you pick, in this order. Titles already on it stay where they are. A shelf is yours: unlike a saved view, it won&rsquo;t follow this filter.</p>
+      <div class="group">
+        <label class="row" style="gap:.75rem"><input type="radio" name="ws-pick"><span class="rb"><span class="rt">Best of 2026</span><span class="rs">9 titles</span></span></label>
+        <label class="row" style="gap:.75rem"><input type="radio" name="ws-pick"><span class="rb"><span class="rt">Comfort rewatches</span><span class="rs">6 titles</span></span></label>
+        <label class="row" style="gap:.75rem"><input type="radio" name="ws-pick" checked><span class="rb"><span class="rt">New shelf&hellip;</span></span></label>
+      </div>
+      <label class="add-label" style="display:block;margin-top:.75rem">Shelf name</label>
+      <input class="txt" value="Nolan" aria-label="Shelf name" style="width:100%">
+      <div class="btnrow"><button class="btn">Add 3 to Nolan</button><button class="btn sec" style="flex:0 0 auto">Cancel</button></div>
+    </div>
+    <div class="toast" role="status" aria-live="polite"><span class="tl"><span>Added 3 titles to Nolan</span><span class="t2">a new shelf</span></span><u>Undo</u></div>
+  </div>
+</div></div></div>
+<div class="notes"><h3>Watch shelves</h3>
+  <p><span class="chg">Dec 2026, task 8.6 (TASK-201, TASK-202; D-229; F-34).</span> <b>Drawn from frames B30 and B18</b> (<code>design/MR-B2-Watch-screens-2.dc.html</code>, <code>-1.dc.html</code>), from what 8.6 built at <code>/watch/shelves</code>. The book shelves' screen (<code>shelves</code>) for films and shows together.</p>
+  <ul>
+    <li>Watch's nav gains <i>Shelves</i>, after Franchises. Each shelf's row reads its count, and how many are films and how many shows (counted on the read, never stored). No shelves: a raised slate whose one action is <i>+ New shelf</i>.</li>
+    <li>A shelf's page: its name (no rename or delete for title shelves, D-229), the description in place, the count, <i>+ Add to shelf</i> (which opens the watch list, where a title's sheet has <i>Add to shelf&hellip;</i> and a filtered list <i>Add these N to a shelf&hellip;</i>), then the titles in your order, each with <i>film</i> or <i>show</i> and its year, its note under it, the reorder handle and &#8943; (<i>Move to top &middot; Move up &middot; Move down &middot; Remove from shelf</i>, not red). An empty shelf is a slate whose one action is <i>+ Add to shelf</i>.</li>
+    <li>The picker (B18): your title shelves as radio rows with their counts, then <i>New shelf&hellip;</i> with its name field; never a book shelf. The caption says the shelf won&rsquo;t follow the filter, as a saved view would. The button names the count and the shelf. One toast, one Undo, which takes every title it added back off (and a shelf it made). B18's <i>4 of these already on it</i> per shelf is left for later: the toast says how many were already there.</li>
   </ul></div>
 </section>
 <section class="screen" data-id="palette">

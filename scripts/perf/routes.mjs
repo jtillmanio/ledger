@@ -60,6 +60,10 @@ export const ROUTES = [
   { id: "watch-status", path: "/watch/status", signedIn: true, tap: { from: "/watch", selector: 'a[href="/watch/status"]' } },
   // Watch's add search (task 8.2): the watch nav's Add item. It reads nothing on load; TMDB is asked only by a search.
   { id: "watch-add", path: "/watch/add", signedIn: true, tap: { from: "/watch", selector: 'a[href="/watch/add"]' } },
+  // Watch shelves (task 8.6, TASK-202): the watch nav's Shelves item, from the dashboard. Live with no title shelf
+  // draws the empty slate, which is still the page. Its ceiling is a placeholder, the book shelves', until a run
+  // measures it. A shelf's page is unmeasured (test/perf.test.ts): live holds no title shelf to resolve one from.
+  { id: "watch-shelves", path: "/watch/shelves", signedIn: true, tap: { from: "/watch", selector: 'a[href="/watch/shelves"]' } },
   // Task 0.14c: the pages drawn under /books, /book, a run and /settings that the top-level check never saw.
   // Each books item below is the books medium's nav: the tab row's on a phone, the rail's or the sidebar's
   // from 768px, so the tap starts on the dashboard, as the Library's does.

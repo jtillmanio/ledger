@@ -119,7 +119,9 @@ Every page. One dashboard per medium, with the lists one level down (design §11
 | `/settings/volumes` | The volume map: which volume year a bare series label means, per run or any run (task 3.9) |
 | `/watch` | Films and shows, mid-show progress computed from seasons |
 | `/watch/status` | In flight · Up next · Done, for films and shows |
-| `/watch/list` | Films and shows in one list, with mid-show progress computed from seasons |
+| `/watch/list` | Films and shows in one list, with mid-show progress computed from seasons; under a view or a filter, *Add these N to a shelf…* (task 8.6) |
+| `/watch/shelves` | Your title shelves, films and shows together in your order, each with its count (task 8.6, F-34, D-229) |
+| `/watch/shelves/[id]` | One title shelf: its description, its titles in your order with a note each, reorderable; *+ Add to shelf* opens the list (task 8.6) |
 | `/watch/franchise/[id]` | Franchises |
 | `/watch/person/[id]` | A director's or actor's titles in your watchlist, by role (task 8.10) |
 | `/music` | Music dashboard (Phase 9; its layout is 9.0's design) |
@@ -357,6 +359,7 @@ tables.
     | `/watch/list` | 8,400 | 12,400 | 22 | 100 |
     | `/watch/status` | 9,300 | 9,600 | 23 | 100 |
     | `/watch/add` | 11,200 | 23,300 | 23 | 100 |
+    | `/watch/shelves` | 10,300 | 5,300 | 23 | 100 |
     | `/books/releases` | 10,100 | 8,000 | 23 | 100 |
     | `/books/shelves` | 10,300 | 5,300 | 23 | 100 |
     | `/books/shelves/[id]` | 11,400 | 12,000 | 25 | 100 |
