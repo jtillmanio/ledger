@@ -1,10 +1,9 @@
 import { NextResponse } from "next/server";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { MAX_FIELD } from "@/lib/book-parse";
-import { MAX_ID } from "@/lib/book-add";
 import { failureStatus } from "@/lib/tmdb";
 import {
-  RefusedFranchise, acceptOffer, createFranchise, franchiseName, isFranchiseChange, undoFranchise,
+  RefusedFranchise, isText, acceptOffer, createFranchise, franchiseName, isFranchiseChange, undoFranchise,
 } from "@/db/franchise-writes";
 
 export const runtime = "nodejs";
@@ -41,7 +40,7 @@ export async function POST(req: Request) {
     }
 
     if (keys.length === 1 && keys[0] === "fromTitle") {
-      if (!isId(b.fromTitle)) return bad("fromTitle is a film's id");
+      if (!isText(b.fromTitle)) return bad("fromTitle is a film's id");
       const answer = await acceptOffer(userId, b.fromTitle);
       if (!answer) return notFound("no such film");
       if (answer.status !== "ok") {
@@ -54,9 +53,9 @@ export async function POST(req: Request) {
 
     if (keys.includes("name") && keys.every((k) => k === "name" || k === "parentId")) {
       const name = typeof b.name === "string" ? franchiseName(b.name) : "";
-      if (!name || name.length > MAX_FIELD) return bad(`name is 1 to ${MAX_FIELD} characters`);
+      if (!isText(name)) return bad(`name is 1 to ${MAX_FIELD} characters`);
       const parentId = b.parentId ?? null;
-      if (!(parentId === null || isId(parentId))) return bad("parentId is a franchise's id");
+      if (!(parentId === null || isText(parentId))) return bad("parentId is a franchise's id");
       const change = await createFranchise(name, parentId);
       if (!change || change.kind !== "create") return notFound("no such parent franchise");
       return NextResponse.json({ ok: true, id: change.franchise.id, change });
@@ -70,7 +69,6 @@ export async function POST(req: Request) {
 
 const USAGE = "the body is one of { name, parentId? }, { fromTitle } or { undo }";
 
-const isId = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= MAX_ID;
 
 function bad(error: string) {
   return NextResponse.json({ error }, { status: 400 });

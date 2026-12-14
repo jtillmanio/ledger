@@ -324,7 +324,7 @@ const WATCHED_AT_ADD: WatchRow = { status: "watched", watchedOn: null, startedOn
 
 /** One add or undo of a title at a time: two adds of a new title must not both think they made it. A write
  * that removes a title (none yet) takes it too, or an add could read it live and restore nothing. */
-const lockAdd = (tx: Tx, titleId: string) =>
+export const lockAdd = (tx: Tx, titleId: string) =>
   tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`ledger:add-title:${titleId}`}))`);
 
 /** How many status rows (the title's own and its seasons') and watches a title holds. */

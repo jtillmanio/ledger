@@ -1,7 +1,8 @@
 import { and, asc, eq, inArray, isNull, like, or, sql } from "drizzle-orm";
 import { db, franchises, franchiseTitles, titles } from "./index";
 import { shelfName, type Tx } from "./writes";
-import { isAddChange, undoAddIn, writeAdd, type AddChange } from "./watch-writes";
+import { upsertPeople } from "./watch-catalog";
+import { isAddChange, lockAdd, undoAddIn, writeAdd, type AddChange } from "./watch-writes";
 import { slug } from "@/lib/issue-slug";
 import {
   readCollection, readTitle, type CollectionRef, type TmdbFailure, type TmdbTitle,
@@ -232,10 +233,17 @@ export async function acceptOffer(userId: string, titleId: string): Promise<Acce
     await lockCollection(tx, collectionId);
     const now = await existing(tx); // made while TMDB answered: join it
     if (now) return join(tx, now);
+    await lockTree(tx); // freeId's slug, as createFranchise reads it
     if (!(await liveTitle(tx, titleId))) return null;
 
+    // Every film's add lock in id order, then every person they credit in one tmdb_id-ordered upsert, before
+    // any film is written: an add takes its lock and then its people, so no order here can cross it (and two
+    // Creates take both in the same order). Each writeAdd then re-enters a lock this transaction holds.
+    const sorted = [...parsed].sort((a, b) => a.title.id.localeCompare(b.title.id));
+    for (const t of sorted) await lockAdd(tx, t.title.id);
+    await upsertPeople(tx, sorted.flatMap((t) => t.credits));
     const adds: AddChange[] = [];
-    for (const t of [...parsed].sort((a, b) => a.title.id.localeCompare(b.title.id))) {
+    for (const t of sorted) {
       adds.push((await writeAdd(tx, userId, t, { kind: "movie", tmdbId: t.title.tmdbId })).change);
     }
     const name = franchiseName(collection.name);
@@ -359,7 +367,9 @@ const MAX_TEXT = 300;
 const MAX_MEMBERS = 500;
 const INT_MAX = 2_147_483_647;
 
-const isText = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= MAX_TEXT;
+/** An id or a name: 1 to 300 characters, never a NUL (Postgres text refuses one: a 500, not a 400). */
+export const isText = (v: unknown): v is string =>
+  typeof v === "string" && v.length > 0 && v.length <= MAX_TEXT && !v.includes("\u0000");
 const isParent = (v: unknown) => v === null || isText(v);
 const isPositive = (n: unknown): n is number => Number.isInteger(n) && (n as number) > 0 && (n as number) <= INT_MAX;
 

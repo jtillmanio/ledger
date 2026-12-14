@@ -206,6 +206,22 @@ describe("accepting the offer (AC-3)", () => {
     expect(await counts()).toEqual({ franchises: 0, members: 0, titles: 1 });
   });
 
+  it("two accepts of one collection at once: one creates, the other joins, and neither fails", async () => {
+    await add({ kind: "movie", tmdbId: MOVIE.id });
+    const both = await Promise.all([post({ fromTitle: `movie-${MOVIE.id}` }), post({ fromTitle: `movie-${MOVIE.id}` })]);
+    expect(both.map((a) => a.status)).toEqual([200, 200]);
+    expect(both.map((a) => a.body.joined).sort()).toEqual([false, true]);
+    expect(await counts()).toEqual({ franchises: 1, members: 3, titles: 3 });
+  });
+
+  it("a Create and an add of a film sharing its cast, at once, both succeed (people locked in one order)", async () => {
+    await add({ kind: "movie", tmdbId: MOVIE.id });
+    const [accepted, added] = await Promise.all([post({ fromTitle: `movie-${MOVIE.id}` }), add({ kind: "movie", tmdbId: LONE.id })]);
+    expect([accepted.status, added.status]).toEqual([200, 200]);
+    expect((await sql`SELECT count(*)::int AS n FROM people`)[0].n).toBeGreaterThan(0);
+    expect(await counts()).toEqual({ franchises: 1, members: 3, titles: 4 });
+  });
+
   it("a film in no collection is a 400, a missing film a 404, and neither writes", async () => {
     await add({ kind: "movie", tmdbId: LONE.id });
     expect((await post({ fromTitle: `movie-${LONE.id}` })).status).toBe(400);
@@ -364,5 +380,10 @@ describe("a franchise's titles in release and story order, and each write's undo
     expect((await post({ name: "" })).status).toBe(400);
     expect((await patch(id, { titleId: "movie-1", add: true, remove: true })).status).toBe(400);
     expect((await patch(id, { titleId: "movie-1", release: 0 })).status).toBe(400);
+    // A NUL byte, which Postgres text refuses, is a 400 too, never a 500.
+    expect((await patch(id, { name: "Saga\u0000" })).status).toBe(400);
+    expect((await post({ name: "Saga\u0000" })).status).toBe(400);
+    expect((await undo({ kind: "rename", id, before: "a\u0000", after: "Saga One" })).status).toBe(400);
+    expect((await sql`SELECT name FROM franchises WHERE id = ${id}`)[0].name).toBe("Saga One");
   });
 });

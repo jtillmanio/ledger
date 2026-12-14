@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { MAX_FIELD } from "@/lib/book-parse";
-import { MAX_ID } from "@/lib/book-add";
 import {
-  RefusedFranchise, franchiseName, nestFranchise, renameFranchise, writeMember, type MemberVerb,
+  RefusedFranchise, isText, franchiseName, nestFranchise, renameFranchise, writeMember, type MemberVerb,
 } from "@/db/franchise-writes";
 
 export const runtime = "nodejs";
@@ -31,7 +30,7 @@ export async function PATCH(req: Request, { params }: Params) {
   if (!(await apiUserId())) return unauthorized();
   const { id } = await params;
   const body = await req.json().catch(() => null);
-  const ask = isId(id) ? parse(body) : undefined;
+  const ask = isText(id) ? parse(body) : undefined;
   if (!ask) return NextResponse.json({ error: USAGE }, { status: 400 });
 
   try {
@@ -54,7 +53,6 @@ type Ask =
   | { kind: "parent"; parentId: string | null }
   | { kind: "member"; titleId: string; member: MemberVerb };
 
-const isId = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= MAX_ID;
 const isPosition = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 10_000;
 
 /** The write a body asks for, or undefined when it names none, or more than one. */
@@ -64,12 +62,12 @@ function parse(body: unknown): Ask | undefined {
   const keys = Object.keys(b);
   if (keys.length === 1 && keys[0] === "name") {
     const name = typeof b.name === "string" ? franchiseName(b.name) : "";
-    return name && name.length <= MAX_FIELD ? { kind: "name", name } : undefined;
+    return isText(name) ? { kind: "name", name } : undefined;
   }
   if (keys.length === 1 && keys[0] === "parentId") {
-    return b.parentId === null || isId(b.parentId) ? { kind: "parent", parentId: b.parentId } : undefined;
+    return b.parentId === null || isText(b.parentId) ? { kind: "parent", parentId: b.parentId } : undefined;
   }
-  if (keys.length !== 2 || !keys.includes("titleId") || !isId(b.titleId)) return undefined;
+  if (keys.length !== 2 || !keys.includes("titleId") || !isText(b.titleId)) return undefined;
   const verb = keys.find((k) => k !== "titleId");
   const titleId = b.titleId;
   if (verb === "add" && b.add === true) return { kind: "member", titleId, member: { verb: "add" } };
