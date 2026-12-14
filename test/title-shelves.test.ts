@@ -167,12 +167,6 @@ describe("the kind guard (AC-1)", () => {
     }
     expect(await snapshot()).toEqual(before);
   });
-
-  it("the shelf's own kind is what holds the row: a shelf_titles row for a books shelf is refused by no index, so the write is the guard", async () => {
-    // Nothing but the write keeps a title off a books shelf (2.5e: two narrow tables, no polymorphic key).
-    await tw.addTitlesToShelf(USER, { shelfId: "noir" }, ["movie-1"]);
-    expect(await sql`SELECT 1 FROM shelf_titles st JOIN shelves s ON s.id = st.shelf_id WHERE s.kind <> 'titles'`).toEqual([]);
-  });
 });
 
 describe("a shelf of films and shows (AC-1)", () => {

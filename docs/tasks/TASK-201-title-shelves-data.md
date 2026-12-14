@@ -1,7 +1,7 @@
 ---
 id: TASK-201
 title: 8.6 Title shelves (1 of 2) — the writes, the kind guard, and Add these to a shelf as one write
-status: In progress
+status: Review
 depends_on: [TASK-182, TASK-188]
 size: M
 model: sonnet
@@ -29,15 +29,15 @@ Shelves can hold films and shows in your own order with a note each, a book can'
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves, with `npm test`: a book cannot be added to a title shelf, and vice versa; *Add these to a shelf…* for three titles adds three `shelf_titles` rows in list order, Undo removes all three, and a title added to the catalog afterwards does not join the shelf. TASK-202 proves the screen and ticks 8.6):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves, with `npm test`: a book cannot be added to a title shelf, and vice versa; *Add these to a shelf…* for three titles adds three `shelf_titles` rows in list order, Undo removes all three, and a title added to the catalog afterwards does not join the shelf. TASK-202 proves the screen and ticks 8.6):
 test that a book cannot be added to a title shelf, and vice versa.
 A shelf holding a film and a show renders both, in shelf order, each with its
 note. *Add these to a shelf…* on a list filtered to three titles adds three
 `shelf_titles` rows in list order, Undo removes all three, and a title added
 to the catalog afterwards does not join the shelf.
-- [ ] AC-2: Adding a title already on the shelf records no second row; the bulk add skips it and keeps the others in list order.
-- [ ] AC-3: Moving a title on a three-title shelf keeps ordinals 1–3 contiguous; removing the second closes the gap.
-- [ ] AC-4: A title soft-deleted after it was shelved is on no shelf's read.
+- [x] AC-2: Adding a title already on the shelf records no second row; the bulk add skips it and keeps the others in list order.
+- [x] AC-3: Moving a title on a three-title shelf keeps ordinals 1–3 contiguous; removing the second closes the gap.
+- [x] AC-4: A title soft-deleted after it was shelved is on no shelf's read.
 
 ## Out of scope
 
@@ -60,8 +60,9 @@ to the catalog afterwards does not join the shelf.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- (approved at plan) Decision: a shelf name in use is refused within title shelves only; a shelf of the other kind that a write is given is a 400 `wrong-kind`.
-- (approved at plan) TASK-202 reads the `/api/watch/shelves` routes; rename and delete (5.49) are not written for title shelves.
+- (approved at plan) Decision: a shelf name in use is refused within title shelves only; a shelf of the other kind that a write is given is a 400 `wrong-kind`; the routes are `/api/watch/shelves`. → docs/review/decisions.md § D-229
+- (approved at plan) TASK-202 reads the `/api/watch/shelves` routes; rename and delete (5.49) are not written for title shelves. → docs/tasks/TASK-202-title-shelves-screen.md § Context
+- One optional note from the schema review, parity with the book side, not changed: an add's undo can't tell that a row it added was removed and re-added by hand with no note in between, as the book add's undo can't. → not tracked: same limit as the book add's undo, accepted as is
 
 ## Plan
 
@@ -96,7 +97,7 @@ _Approved by the owner in the `/implement-task` invocation ("approve plan with r
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 PASS (186 files, 3825 tests) | Spec R1 CHANGES (Check's list sliced from four titles; bulk route's 400 untested) → fixed, test-only | Schema R1 APPROVE | Audit R1 PASS (one tautological test dropped) | CI R1 cancelled by the review-fix push → CI R2 PASS (b79003f) | Verify R2 PASS (close-out head) | Follow-ups check R1 APPROVE | Drift pending
 
 ## Blocked
 
@@ -104,7 +105,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 1 (PASS), plus one on the close-out head
+- Review rounds: 1 (spec CHANGES for two test gaps, fixed; schema APPROVE)
+- First-pass AC FAILs: 0 (the test run caught one undo bug before the first push: a created shelf's undo deleted rows before refusing)
+- Plan revisions after approval: 0
