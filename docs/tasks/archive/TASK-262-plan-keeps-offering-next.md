@@ -1,7 +1,7 @@
 ---
 id: TASK-262
 title: 5.51 Planning keeps offering what's next in a follow
-status: Review
+status: Done
 depends_on: [TASK-261]
 size: M
 model: opus
