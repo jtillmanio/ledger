@@ -26,6 +26,8 @@ A franchise has a page listing its films and shows in release or story order wit
 - Where the page lives (proposed `/watch/franchise/[id]`) and how a sheet reaches it: the plan says.
 - Decisions: D-177. Design: B28–B29; `docs/04-design.md` § 11. Interface.
 - *From TASK-191 (8.4, PR #451):* a title's sheet is at `/watch/title/[id]` (D-223), not `/watch/[id]`, which only redirects: the child rows link to `/watch/title/[id]` (`titleHref` in `src/components/TitleRow.tsx`), with `scroll={false}` as the list's do, so a tap opens the sheet over the page.
+- *From TASK-193 (8.5, PR #483):* the writes are in `src/db/franchise-writes.ts` and the routes `POST /api/watch/franchises` (`{ name, parentId? }`, `{ fromTitle }` to accept the add's `offer`, `{ undo }`) and `PATCH /api/watch/franchises/[id]` (`{ name }`, `{ parentId }`, `{ titleId, add | remove: true }`, `{ titleId, release: n }`, `{ titleId, chronology: n | null }`). Each answers a `change` for the Undo (D-231). Two things the page's read must handle. First, `franchise_titles` keeps the row of a title removed (soft-deleted) since, so filter `titles.deleted_at`, as `franchise_progress` does. Second, `franchise_progress` counts a franchise's own titles only, not its children's.
+- *From TASK-193 (8.5, PR #483), open question for the plan:* should a parent's progress include its children's titles? If so, it is a view change in `etl/views.sql`, never a stored count.
 
 ## Acceptance criteria
 

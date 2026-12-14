@@ -23,8 +23,10 @@ import {
  * answers false and changes nothing (the route's 409).
  *
  * Locks, always in this order: a collection's (`lockCollection`), the tree's (`lockTree`: every write that
- * sets or reads a parent for nesting), then a franchise's row (`FOR UPDATE`), then a title's add lock
- * (`writeAdd` / `undoAddIn`, in title id order).
+ * sets or reads a parent for nesting, or picks a new franchise's id), then a franchise's row (`FOR UPDATE`),
+ * then a title's add lock (`writeAdd` / `undoAddIn`, in title id order), then the people a title credits (in
+ * tmdb_id order). A collection's *Create* takes its films' add locks and people before it inserts its
+ * franchise row, which no other write can see, let alone lock, until it commits.
  */
 
 /** A write refused by what it asks or what is stored: nothing is written, and the route answers 400. */

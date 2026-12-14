@@ -69,7 +69,6 @@ export async function POST(req: Request) {
 
 const USAGE = "the body is one of { name, parentId? }, { fromTitle } or { undo }";
 
-
 function bad(error: string) {
   return NextResponse.json({ error }, { status: 400 });
 }

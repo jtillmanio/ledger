@@ -1,7 +1,7 @@
 ---
 id: TASK-193
 title: 8.5 Franchises (1 of 2) — the writes, the TMDB collection offer, and combined progress
-status: In progress
+status: Review
 depends_on: [TASK-184]
 size: M
 model: opus
@@ -29,14 +29,14 @@ Franchises can be made by hand or from a film's TMDB collection, nest one level,
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves, with `npm test`: adding a film in a TMDB collection offers to create or join that franchise (the add's answer carries the offer); a hand-made franchise accepts both a film and a show; `franchise_progress` counts a fully-watched show as watched via `show_progress`. TASK-194 proves the screen and ticks 8.5):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves, with `npm test`: adding a film in a TMDB collection offers to create or join that franchise (the add's answer carries the offer); a hand-made franchise accepts both a film and a show; `franchise_progress` counts a fully-watched show as watched via `show_progress`. TASK-194 proves the screen and ticks 8.5):
 test that adding a film in a TMDB collection offers to create or join
 that franchise; that a hand-made franchise accepts both a film and a show; and
 that `franchise_progress` counts a fully-watched show as watched via
 `show_progress`.
-- [ ] AC-2: Nesting a franchise under one that already has a parent answers 400 and writes nothing.
-- [ ] AC-3: Joining a collection's franchise with a film already in it records no second row; accepting the offer for a new collection creates the franchise with its films in release order.
-- [ ] AC-4: Given a franchise of two films and a show, with one film watched and every season of the show watched, `franchise_progress` reads 2 of 3.
+- [x] AC-2: Nesting a franchise under one that already has a parent answers 400 and writes nothing.
+- [x] AC-3: Joining a collection's franchise with a film already in it records no second row; accepting the offer for a new collection creates the franchise with its films in release order.
+- [x] AC-4: Given a franchise of two films and a show, with one film watched and every season of the show watched, `franchise_progress` reads 2 of 3.
 
 ## Out of scope
 
@@ -60,9 +60,11 @@ that `franchise_progress` counts a fully-watched show as watched via
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- Candidate decision: accepting a collection's *Create* offer adds every film of the collection (each a `to_watch` add), in release order; the accept names the title, never the collection (approved at plan)
-- `franchise_progress` counts a franchise's own titles only, not its children's: TASK-194's page decides whether a parent shows its children's progress (approved at plan)
-- The reverse keys this task doesn't read (`shelf_titles.title_id`, `watch_events.title_id` / `season_id` / `rewatch_of`) stay unindexed: TASK-182's open question for whichever task reads them (approved at plan)
+- Candidate decision: accepting a collection's *Create* offer adds every film of the collection (each a `to_watch` add), in release order, unplaced in story order; the accept names the title, never the collection; with the schema rule it implies → docs/review/decisions.md § D-231 and .claude/rules/schema.md § Schema and data-model rules (the franchises bullet) (approved at plan)
+- `franchise_progress` counts a franchise's own titles only, not its children's, and a franchise keeps the row of a title removed since (spec review R1): TASK-194's page read filters `titles.deleted_at` and decides whether a parent shows its children's progress → docs/tasks/TASK-194-franchise-page.md § Context (approved at plan)
+- The reverse keys this task doesn't read (`shelf_titles.title_id`, `watch_events.title_id` / `season_id` / `rewatch_of`) stay unindexed → not tracked: no planned read uses them from the title's side; a task whose read does adds its index, as this one did (approved at plan)
+- No deferred UNIQUE on `(franchise_id, release_ordinal)`, as `listen_queue` has (schema review R1, optional) → not tracked: every writer renumbers under the franchise row's lock (`setMembers`), the rule now in .claude/rules/schema.md; the reviewer accepted it
+- A SQL assertion of `franchise_progress` alone in `etl/test_views.sql` (test audit, optional) → not tracked: the view is TASK-182's and unchanged here; `test/franchises.test.ts` proves it through the writes, as the Check asks
 
 ## Plan
 
@@ -86,7 +88,7 @@ Approved by the owner at the plan gate with its recommendations ("approve plan w
 6. `src/app/api/watch/franchises/route.ts` (new): POST `{ name, parentId? }` (create by hand), `{ fromTitle }` (accept the offer; TMDB's failures as the add answers them), `{ undo: change }`. `src/app/api/watch/franchises/[id]/route.ts` (new): PATCH `{ name }`, `{ parentId }`, `{ titleId, add|remove: true }`, `{ titleId, release: n }`, `{ titleId, chronology: n | null }`. A malformed body is 400, as is a forged undo (never a 500).
 7. `test/franchises.test.ts` (new) and `test/fixtures/tmdb-collection-illustrative.json` (new; collection 999001, which `tmdb-movie.json` belongs to; three parts, one of them that film).
 
-**Files**: `src/lib/tmdb.ts`, `src/db/schema.ts`, `drizzle/0054_*.sql` + `drizzle/meta/*` (generated), `src/db/watch-writes.ts`, `src/db/franchise-writes.ts` (new, *not in Files likely touched*: replaces `src/db/writes.ts`), the three routes, `test/franchises.test.ts`, `test/tmdb.test.ts`, the fixture.
+**Files**: `src/db/watch-catalog.ts` (*plan revision after schema review R1*: `upsertPeople` split out of `writeTitle` so a *Create* locks every film's people in one order), `src/lib/tmdb.ts`, `src/db/schema.ts`, `drizzle/0054_*.sql` + `drizzle/meta/*` (generated), `src/db/watch-writes.ts`, `src/db/franchise-writes.ts` (new, *not in Files likely touched*: replaces `src/db/writes.ts`), the three routes, `test/franchises.test.ts`, `test/tmdb.test.ts`, the fixture.
 
 **Test strategy** (`test/franchises.test.ts` unless named)
 - AC-1: "adding a film in a TMDB collection answers a Create offer, then Join once its franchise exists"; "a hand-made franchise holds a film and a show"; "franchise_progress counts a show with every season watched as watched (and caught_up too)".
@@ -103,13 +105,17 @@ Approved by the owner at the plan gate with its recommendations ("approve plan w
 
 _Filled by /implement-task. One line per round._
 
+- Verify R1 PASS | CI R1 PASS (every area, 10/10 shards) | Spec R1 APPROVE | Schema R1 CHANGES (MAJOR people-row deadlock in a multi-film Create; MINOR id race, NUL bytes) → fixed in 225cfc3b
+- Verify R2 PASS | CI R2 PASS | Spec R2 APPROVE | Schema R2 APPROVE (two cosmetic nits → fixed at close-out) | Audit R1 PASS (franchises.test.ts fails to load at base; 3 tmdb tests DISCRIMINATING)
+- Close-out check APPROVE | Verify R3 1 failure: `test/eslint-ignores.test.ts` timed out at 5 s while the machine was loaded (a 963 s run); passes alone, and the diff touches no lint config
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 3
+- Review rounds: 2
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 1 (`src/db/watch-catalog.ts`: `upsertPeople`, from schema review R1)
