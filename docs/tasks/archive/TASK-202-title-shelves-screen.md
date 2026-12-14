@@ -1,7 +1,7 @@
 ---
 id: TASK-202
 title: 8.6 Title shelves (2 of 2) — watch shelves on screen, and Add these to a shelf… on the list
-status: Review
+status: Done
 depends_on: [TASK-201, TASK-190, TASK-191]
 size: M
 model: sonnet
