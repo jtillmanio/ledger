@@ -2821,8 +2821,11 @@ export type KeepLevel = { kind: FollowKind; id: string; name: string };
 /** One *Or keep going* row: a book next in something you follow as Reading, and why. */
 export type KeepGoing = {
   id: string; title: string; author: string | null;
-  /** Its status now, which an undo of **Start** goes back to; null with no status row. */
-  status: "to_read" | "unlisted" | null;
+  /** Its status now, which an undo of **Start** goes back to; null with no status row. `read` only in a reread pass
+   * (task 5.51), where **Start** is 1.5's *Read again*. */
+  status: "to_read" | "unlisted" | "read" | null;
+  /** Its follow is in a reread pass (tasks 5.50, 5.51): `read` and `total` are the pass's, and the line says *reread*. */
+  pass: boolean;
   /** The reason: the narrowest follow the book is next in, and that follow's count. */
   kind: FollowKind; name: string; read: number; total: number;
   /** The followed thing's own id, so its name links to its page (task 5.9b, TASK-140). */
@@ -2860,7 +2863,7 @@ export async function keepGoing(userId: string, period: string, limit: number): 
       -- Two followed shelves can hold one book: the reason is then the first by name, every time.
       ORDER BY f.book_id, array_position(${REASON_ORDER}::text[], f.kind), f.name, f.entity_id
     )
-    SELECT n.book_id AS id, b.title, a.name AS author, st.status, n.kind, n.name, n.read, n.total,
+    SELECT n.book_id AS id, b.title, a.name AS author, st.status, n.kind, n.name, n.read, n.total, n.pass,
            n.entity_id AS "entityId",
            bu.id AS "universeId", bu.name AS "universeName", bs.id AS "seriesId", bs.name AS "seriesName"
     FROM n
@@ -2919,6 +2922,9 @@ export type PlanSuggestion = {
   /** Its words as `plan_book_words` counts them, or null when unknown. */
   words: number | null;
   estimated: boolean;
+  /** The follows it is the next book of for the target (task 5.51): `series:<id>`, `subseries:<id>`, `universe:<id>`
+   * or `shelf:<id>`. Placing it asks `planNext` for theirs; empty outside *Next in series* and *Next on shelf*. */
+  follows: string[];
 };
 
 /** A year from 1900 to 2999, or one of its quarters: `make_date` has no year 0, and no plan reaches further. */
@@ -2955,26 +2961,7 @@ export type SuggestionViews = {
  * line are its `rec_*` columns, worked out in SQL, so neither the route nor the sheet sorts anything.
  */
 export async function planSuggestionViews(userId: string, target: string, today: string): Promise<SuggestionViews> {
-  if (!TARGET.test(target)) throw new Error(`not a year or a quarter: ${target}`);
-  const year = Number(target.slice(0, 4));
-  const quarter = target.length > 4 ? Number(target.slice(-1)) : null;
-  const cap = await planCapacity(userId, year, undefined, today);
-  const period = quarter === null ? cap.year : cap.quarters[quarter - 1];
-  const room = Math.floor(period.capacity - period.plannedWords);
-  const rows = await sql<(PlanSuggestion & { recRank: number | null; recReason: SuggestionReason | null; recDetail: string | null })[]>`
-    SELECT s.book_id AS id, b.title, a.name AS author,
-           u.name AS universe, bs.name AS series, b.series_position AS "seriesPosition",
-           a.id AS "authorId", bs.id AS "seriesId", u.id AS "universeId",
-           s.reason, s.detail, s.rank, s.status, s.unlisted, (s.status = 'read') IS TRUE AS reread,
-           s.period, s.words, COALESCE(s.word_source = 'estimated', false) AS estimated,
-           s.rec_rank AS "recRank", s.rec_reason AS "recReason", s.rec_detail AS "recDetail"
-    FROM plan_suggestions(${userId}, ${target}, ${room}::bigint, ${today}::date) s
-    JOIN books b ON b.id = s.book_id
-    LEFT JOIN authors a ON a.id = b.author_id
-    LEFT JOIN book_series bs ON bs.id = b.series_id
-    LEFT JOIN book_universes u ON u.id = b.universe_id
-    ORDER BY array_position(${[...SUGGESTION_REASONS]}::text[], s.reason), s.rank
-  `;
+  const rows = await suggestionRows(userId, target, today);
   // Each row is its by-reason suggestion and, for the first five groups, its place in the ranked list.
   const split = rows.map(({ recRank, recReason, recDetail, ...row }) => ({ row, rec: { recRank, recReason, recDetail } }));
   const byReason: PlanSuggestion[] = split.map((s) => s.row);
@@ -2985,8 +2972,54 @@ export async function planSuggestionViews(userId: string, target: string, today:
   return { byReason, recommended };
 }
 
+type SuggestionRow = PlanSuggestion & { recRank: number | null; recReason: SuggestionReason | null; recDetail: string | null };
+
+/** One `plan_suggestions` call for `target`, with the room `planCapacity` leaves it; `follows` narrows it to the
+ * rows next in any of those follows (task 5.51), in the same order. */
+async function suggestionRows(userId: string, target: string, today: string, follows?: string[]): Promise<SuggestionRow[]> {
+  if (!TARGET.test(target)) throw new Error(`not a year or a quarter: ${target}`);
+  const year = Number(target.slice(0, 4));
+  const quarter = target.length > 4 ? Number(target.slice(-1)) : null;
+  const cap = await planCapacity(userId, year, undefined, today);
+  const period = quarter === null ? cap.year : cap.quarters[quarter - 1];
+  const room = Math.floor(period.capacity - period.plannedWords);
+  return sql<SuggestionRow[]>`
+    SELECT s.book_id AS id, b.title, a.name AS author,
+           u.name AS universe, bs.name AS series, b.series_position AS "seriesPosition",
+           a.id AS "authorId", bs.id AS "seriesId", u.id AS "universeId",
+           s.reason, s.detail, s.rank, s.status, s.unlisted, (s.status = 'read') IS TRUE AS reread,
+           s.period, s.words, COALESCE(s.word_source = 'estimated', false) AS estimated,
+           s.rec_rank AS "recRank", s.rec_reason AS "recReason", s.rec_detail AS "recDetail",
+           COALESCE(s.follows, '{}') AS follows
+    FROM plan_suggestions(${userId}, ${target}, ${room}::bigint, ${today}::date) s
+    JOIN books b ON b.id = s.book_id
+    LEFT JOIN authors a ON a.id = b.author_id
+    LEFT JOIN book_series bs ON bs.id = b.series_id
+    LEFT JOIN book_universes u ON u.id = b.universe_id
+    ${follows ? sql`WHERE s.follows && ${follows}::text[]` : sql``}
+    ORDER BY array_position(${[...SUGGESTION_REASONS]}::text[], s.reason), s.rank
+  `;
+}
+
+/** A follow as the plan sheet names it (task 5.51): `<kind>:<id>`, the kinds *Next in series* and *Next on shelf* read. */
+export const FOLLOW_REF = /^(subseries|series|universe|shelf):[^,:]{1,200}$/;
+
+/**
+ * What comes next in the follows a placed book was next in (task 5.51, D-227 (5)): run once the placement is written,
+ * `plan_suggestions`' rows for `target` that are the next book of any of `follows` (`series:<id>`, …), each with its
+ * own reason and line, as the sheet's *Next in series* and *Next on shelf* list them. The server picks them: the book
+ * just placed counts as placed, so the follow's first book not placed is the one after it. Empty when the follow has
+ * nothing more to offer. Derived on every call (hard rule 2).
+ */
+export async function planNext(userId: string, target: string, today: string, follows: string[]): Promise<PlanSuggestion[]> {
+  if (follows.length === 0) return [];
+  const rows = await suggestionRows(userId, target, today, follows);
+  // *Recommended*'s columns belong to the whole sheet's ranking, not to a row listed beneath another.
+  return rows.map((row) => ({ ...row, recRank: undefined, recReason: undefined, recDetail: undefined }));
+}
+
 /** One of the planning sheet's search matches (task 2.10c, F-65): a book the sheet can place in its target. */
-export type PlanSearchHit = Omit<PlanSuggestion, "reason" | "detail" | "rank" | "status"> & {
+export type PlanSearchHit = Omit<PlanSuggestion, "reason" | "detail" | "rank" | "status" | "follows"> & {
   /** Its status now: a book with none, To read, Unlisted, Parked or Read. Placing an Unlisted or Parked one, or one
    * with none, writes `to_read`; placing a Read one plans a reread and leaves it Read (task 5.26). */
   status: "to_read" | "unlisted" | "parked" | "read" | null;

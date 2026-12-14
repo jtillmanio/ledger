@@ -6967,7 +6967,7 @@ it is converted.
     follow control, after which `/progress` shows the series as *Rereading ·
     0 of 3* with book 1 next; axe passes.
 
-- ☐ 5.51 **Planning keeps offering what's next in a follow** · M. Owner
+- ☑ 5.51 **Planning keeps offering what's next in a follow** · M. Owner
   intake, 2026-12-12 (D-227): *while planning, suggest next books in
   follows, and if I pick one, continue suggesting the next book*. The plan
   sheet's *Next in series* (2.10b) takes `follow_next`, the follow's first
@@ -7008,6 +7008,35 @@ it is converted.
     names book 1. In the browser (0.11) at 390 and 1280px: in the plan
     sheet, placing a *Next in series* book lists that series' next book
     beneath it, and placing that one lists the one after; axe passes.
+
+- ☐ 5.52 **A reread pass carries through a finish and Now** · S. From
+  TASK-261 and TASK-262 (5.50, 5.51; PR #477, PR #478; D-227). During a reread pass three
+  places still read the follow as if there were no pass. A finish walks
+  5.41's levels (`saveBookStatus`) and skips a level with no book neither
+  read nor DNF, so rereading a book of a finished series inside a universe
+  with unread books follows that universe *Reading*, though the series'
+  pass has books left. Now's *Next in* (`booksInHand`'s `next_in`, 5.42)
+  takes `follow_queue` but keeps only a To read, Unlisted or no-status
+  book, so during a pass it names no next book after a reread. And
+  `/progress`'s pass row names its next from `reread_next`, which still
+  counts a Parked book, while *Or keep going* and the plan sheet
+  (`follow_queue`, 5.51) skip it. Not a cutover gate. Depends on 5.50,
+  5.51.
+  - **The finish stops at a pass.** A level in a reread pass with a live
+    book not DNF and not reread since the pass's day counts as having a
+    book left, so the finish's walk stops there and follows nothing wider.
+  - **Now names the pass's next.** After a reread finished from Reading,
+    Now's *Next in* names the pass's next book, as *Or keep going* does.
+  - **One next for a pass.** `reread_next` skips a Parked book, as
+    `follow_queue` does, so `/progress` and *Or keep going* name the same
+    book.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: with series S of books 1 to 3 inside universe U, every book
+    of S Read and U with an unread book, S followed `reading` in a pass and
+    U not followed, finishing book 1 from Reading (a reread) leaves U with
+    no follow row and S `reading`; after book 1's reread, book 2 started
+    and finished, `booksInHand` names book 3 as *Next in* S; with book 2 Parked
+    in the pass, `reread_next` and `follow_next` both name book 3.
 
 ---
 

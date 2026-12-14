@@ -1,6 +1,8 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import {
+  createContext, Fragment, type ReactNode, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore,
+} from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import BookPlace from "@/components/BookPlace";
@@ -327,8 +329,11 @@ function LeftFrom({ quarter, onDecided }: { quarter: string; onDecided: () => vo
 /** A placement as it stands on its row: where it went, and its undo. */
 type Placed = { to: string; undo: () => Promise<void> };
 
-/** A row's book: a suggestion, or a search match with its place tag as its line (task 2.10c). */
-type SheetBook = Omit<PlanSuggestion, "reason" | "rank" | "status"> & { status: PlanSearchHit["status"] };
+/** A row's book: a suggestion, or a search match with its place tag as its line (task 2.10c). A match is next in no
+ * follow, so it has no `follows` (task 5.51). */
+type SheetBook = Omit<PlanSuggestion, "reason" | "rank" | "status" | "follows"> & {
+  status: PlanSearchHit["status"]; follows?: string[];
+};
 
 /** The sheet's search starts at two letters: your own books only, never an API (task 2.10c, amending D-84's 3). */
 const SEARCH_FROM = 2;
@@ -350,6 +355,13 @@ const SEARCH_FROM = 2;
  * ranked section of what you follow, authors you've read lately and On deck (the answer's `recommended`, already in
  * order, each row with its own reason line), then *Coming out*, *Recently added*, *Fits the room left* and *A change of
  * genre* as headings; or *By reason*, the groups above. *Left from Q4* (5.35) comes first in both.
+ *
+ * Book by book (task 5.51, D-227 (5)): placing a row that is a follow's next book (*Next in series*, *Next on shelf*;
+ * its `follows`) asks `GET /api/plan/suggestions?next=` for those follows' next book now, and lists it beneath the
+ * placed row, set in, with its own reason line, unless the sheet already shows it; placing that one does the same. A
+ * polite live region names the new row, and focus stays on the placed row's Undo. A row beneath stays while the row
+ * above it is placed, or while it (or one beneath it) is placed itself: Undo on the row above takes an unplaced one
+ * away and leaves a placed one as it is.
  */
 function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFigures; onDone: () => void }) {
   const router = useRouter();
@@ -374,6 +386,9 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const [more, setMore] = useState<ReadonlySet<string>>(new Set());
   const [placed, setPlaced] = useState<Readonly<Record<string, Placed>>>({});
+  // Book by book (task 5.51): the rows listed beneath each placed row, by its id, and the live region's line.
+  const [after, setAfter] = useState<Readonly<Record<string, PlanSuggestion[]>>>({});
+  const [said, setSaid] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
   const [planning, setPlanning] = useState<string | null>(null);
@@ -432,10 +447,41 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
         },
       });
       router.refresh();
+      if (s.follows?.length) void followOn(s);
     } catch {
       setError(s.id, "Couldn’t place it.");
     } finally {
       setBusy(null);
+    }
+  }
+
+  /**
+   * The next book of the follows `s` was next in (task 5.51): asked once its placement is written, so the server
+   * counts it placed and answers the book after it. Listed beneath `s` unless the sheet already shows it elsewhere,
+   * and named in the live region. A refused ask lists nothing: the sheet still works without it.
+   */
+  async function followOn(s: SheetBook) {
+    try {
+      const res = await fetch(
+        `/api/plan/suggestions?target=${target}&next=${s.follows!.map(encodeURIComponent).join(",")}`, { cache: "no-store" },
+      );
+      if (!res.ok) return;
+      const { next } = await res.json() as { next: PlanSuggestion[] };
+      const shown = new Set([
+        ...(Array.isArray(rows) ? rows : []), ...ranked,
+        ...Object.entries(after).flatMap(([id, list]) => (id === s.id ? [] : list)),
+      ].map((r) => r.id));
+      const fresh = next.filter((n) => n.id !== s.id && !shown.has(n.id));
+      // Merged, never replaced: a row already beneath `s` that is placed, or holds one placed, stays where it is
+      // (book 1 undone and placed again keeps book 2's placed row, and book 3 beneath it).
+      setAfter((a) => {
+        const kept = (a[s.id] ?? []).filter(keeps);
+        const ids = new Set(kept.map((n) => n.id));
+        return { ...a, [s.id]: [...kept, ...fresh.filter((n) => !ids.has(n.id))] };
+      });
+      if (fresh.length > 0) setSaid(`Next: ${fresh.map((n) => `${n.title}, ${n.detail}`).join("; ")}`);
+    } catch {
+      // Nothing listed beneath; the placement itself stands.
     }
   }
 
@@ -499,11 +545,17 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
     }
   }
 
-  const rowOf = (s: SheetBook) => (
-    <Row key={s.id} s={s} target={target} year={year} isYear={isYear} placed={placed[s.id]}
-      busy={busy !== null} error={errors[s.id]} opensOn={figures.quarters.map((q) => q.opensOn ?? null)}
-      onPlace={(to) => void place(s, to)} onUndo={() => void undoRow(s)}
-      onHide={() => setHidden((h) => new Set(h).add(s.id))} />
+  // A row beneath stays while the row above is placed, or while it or one beneath it is placed (task 5.51).
+  const keeps = (n: PlanSuggestion): boolean => Boolean(placed[n.id]) || (after[n.id] ?? []).some(keeps);
+  const beneathOf = (id: string) => (after[id] ?? []).filter((n) => !hidden.has(n.id) && (placed[id] || keeps(n)));
+  const rowOf = (s: SheetBook, beneath = false): ReactNode => (
+    <Fragment key={s.id}>
+      <Row s={s} target={target} year={year} isYear={isYear} placed={placed[s.id]} beneath={beneath}
+        busy={busy !== null} error={errors[s.id]} opensOn={figures.quarters.map((q) => q.opensOn ?? null)}
+        onPlace={(to) => void place(s, to)} onUndo={() => void undoRow(s)}
+        onHide={() => setHidden((h) => new Set(h).add(s.id))} />
+      {beneathOf(s.id).map((n) => rowOf(n, true))}
+    </Fragment>
   );
   const found = search.state;
   // The last answer stays while a newer query loads, so the matches don't flicker back to the groups.
@@ -586,7 +638,7 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
         return (
           <section key={reason} className="ps-group" data-reason={reason} aria-labelledby={headingId}>
             <h3 id={headingId} className="ps-k">{name}</h3>
-            <ul className="ps-rows">{shown.map(rowOf)}</ul>
+            <ul className="ps-rows">{shown.map((r) => rowOf(r))}</ul>
             {!open && group.length > GROUP_SHOWS && (
               <button type="button" className="btn sec sm ps-more" onClick={(e) => {
                 // *More* goes once it is used: focus moves to the first row it showed.
@@ -601,6 +653,8 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
           </section>
         );
       })}
+      {/* Names the row a placement listed beneath it (task 5.51); always drawn, so a screen reader hears each change. */}
+      <p className="sr-only" role="status" aria-live="polite">{said}</p>
       {planning && <PlanningError line={planning} />}
       <div className="btnrow ps-foot">
         <button type="button" className="btn sec" onClick={onDone}>Done</button>
@@ -661,8 +715,10 @@ async function write(s: SheetBook, to: string): Promise<(() => Promise<void>) | 
  * One suggestion's or search match's row (exported for test/plan-page.test.tsx: the sheet's rows are fetched in
  * the browser). Its line is the suggestion's reason, or a match's place tag (*Someday*, *Q3 2027*, *Parked*).
  */
-export function Row({ s, target, year, isYear, placed, busy, error, opensOn = [], onPlace, onUndo, onHide }: {
-  s: SheetBook; target: string; year: number; isYear: boolean; placed: Placed | undefined; busy: boolean;
+export function Row({ s, target, year, isYear, placed, beneath = false, busy, error, opensOn = [], onPlace, onUndo, onHide }: {
+  s: SheetBook; target: string; year: number; isYear: boolean; placed: Placed | undefined;
+  /** Listed beneath the row just placed, as its follow's next book (task 5.51): set in. */
+  beneath?: boolean; busy: boolean;
   error: string | undefined; /** Per quarter, the day it opens while it is closed (task 5.34, TASK-211): drawn disabled. */
   opensOn?: readonly (string | null)[]; onPlace: (to: string) => void; onUndo: () => void; onHide: () => void;
 }) {
@@ -692,7 +748,8 @@ export function Row({ s, target, year, isYear, placed, busy, error, opensOn = []
     setTimeout(() => next?.focus(), 0);
   }
   return (
-    <li ref={li} className="ps-row" data-book={s.id} data-placed={placed ? "true" : undefined}>
+    <li ref={li} className={beneath ? "ps-row ps-beneath" : "ps-row"} data-book={s.id}
+      data-placed={placed ? "true" : undefined} data-beneath={beneath ? "true" : undefined}>
       <div className="ps-head">
         <span className="ps-title">{s.title}</span>
         {s.unlisted && <span className="bdg dn ps-tag">Unlisted</span>}

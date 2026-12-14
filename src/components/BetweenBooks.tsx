@@ -62,7 +62,8 @@ export function finishLine(last: LastFinish, today: string, now = new Date()): {
  * starts the offer by name. *Or keep going* (2.2d, D-108) lists, under the offer, up to three
  * books next in what you follow as Reading, each once with its reason named by its whole path, outermost
  * first, *Next in Cosmere › The Stormlight Archive* (task 5.42, D-224; each name a link to its page, a
- * subseries text, task 5.9b), and **Start**; none, no block.
+ * subseries text, task 5.9b), and **Start**; none, no block. In a reread pass (task 5.51) the row is the pass's next
+ * book, Read, its count the pass's (*1 of 3 reread*), and **Start** is 1.5's *Read again*.
  * Below 768px it sits between the offer and *Pick something else*; from 768 under their row.
  * Grey and calm: no nudge, nothing amber or red.
  */
@@ -114,7 +115,7 @@ export default function BetweenBooks({ last, offer, quarter, today, keep = [] }:
                     <span className="keep-why">
                       Next in {k.path.map((p, i) => (
                         <Fragment key={`${p.kind}:${p.id}`}>{i > 0 && " › "}<FollowName kind={p.kind} id={p.id} name={p.name} /></Fragment>
-                      ))} · <span className="mono">{k.read} of {k.total}</span> read
+                      ))} · <span className="mono">{k.read} of {k.total}</span> {k.pass ? "reread" : "read"}
                     </span>
                   </span>
                   <StartBook book={k} />
