@@ -1,7 +1,7 @@
 ---
 id: TASK-192
 title: 8.4 Detail sheets — film, show, season (2 of 2) — the season sheet, opening in place with ‹ Show
-status: Review
+status: Done
 depends_on: [TASK-191]
 size: M
 model: sonnet
