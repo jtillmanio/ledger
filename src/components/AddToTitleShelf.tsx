@@ -31,12 +31,16 @@ export default function AddToTitleShelf({ titleIds, one, className = "btn sec ad
   const undo = useUndo();
   const [opener, setOpener] = useState<HTMLElement | null>(null);
   const n = titleIds.length;
-  const label = one ? "Add to shelf…" : `Add these ${n} to a shelf…`;
+  // A filter can leave one title shown: *Add this one…*, never *Add these 1…*.
+  const label = one ? "Add to shelf…" : n === 1 ? "Add this one to a shelf…" : `Add these ${n} to a shelf…`;
   const heading = one ? `Add ${one} to a shelf` : `Add ${titlesWord(n)} to a shelf`;
   const caption = one
     ? `${one} joins the end of the shelf you pick. A shelf is yours: it changes only when you change it.`
-    : `The ${titlesWord(n)} shown join the end of the shelf you pick, in this order. Titles already on it stay where `
-      + "they are. A shelf is yours: unlike a saved view, it won't follow this filter.";
+    : n === 1
+      ? "The 1 title shown joins the end of the shelf you pick, or stays where it is if it's already on it. "
+        + "A shelf is yours: unlike a saved view, it won't follow this filter."
+      : `The ${titlesWord(n)} shown join the end of the shelf you pick, in this order. Titles already on it stay `
+        + "where they are. A shelf is yours: unlike a saved view, it won't follow this filter.";
 
   const send: Send = async (to) => {
     let res: Response;
