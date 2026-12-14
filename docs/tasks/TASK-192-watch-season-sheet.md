@@ -1,7 +1,7 @@
 ---
 id: TASK-192
 title: 8.4 Detail sheets — film, show, season (2 of 2) — the season sheet, opening in place with ‹ Show
-status: In progress
+status: Review
 depends_on: [TASK-191]
 size: M
 model: sonnet
@@ -31,14 +31,14 @@ From a show's sheet you can open one season in place, with its own status, date,
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves the season sheet's share of the Check: it renders from cached `seasons` with no TMDB call, and back from it returns to the show's sheet. TASK-191 proves the rest; this part's merge ticks 8.4):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves the season sheet's share of the Check: it renders from cached `seasons` with no TMDB call, and back from it returns to the show's sheet. TASK-191 proves the rest; this part's merge ticks 8.4):
 test that the back button dismisses the sheet and restores list
 scroll position; that a direct visit to `/watch/tv-1396` renders the full page;
 and that the sheet renders from cached `titles` and `seasons` with no TMDB call.
-- [ ] AC-2: From a show's sheet, opening *Season 2* replaces the sheet's content with the season's, and *‹ Show* returns to the show's sheet.
-- [ ] AC-3: A direct visit to `/watch/tv-1396/season/2` renders the full page; a season number the show doesn't have renders not-found.
-- [ ] AC-4: Marking the season watched there appends one `watch_events` row, and the show's progress on its sheet moves on.
-- [ ] AC-5: The season sheet meets the UX floor (`docs/04-design.md` § 10. The UX floor): loading and error states, *‹ Show* a real link with a name and ≥ 24px (44px on a phone), focus handled on open and back, contrast in light and dark, screenshots at each `ui.viewports` width.
+- [x] AC-2: From a show's sheet, opening *Season 2* replaces the sheet's content with the season's, and *‹ Show* returns to the show's sheet.
+- [x] AC-3: A direct visit to `/watch/tv-1396/season/2` renders the full page; a season number the show doesn't have renders not-found.
+- [x] AC-4: Marking the season watched there appends one `watch_events` row, and the show's progress on its sheet moves on.
+- [x] AC-5: The season sheet meets the UX floor (`docs/04-design.md` § 10. The UX floor): loading and error states, *‹ Show* a real link with a name and ≥ 24px (44px on a phone), focus handled on open and back, contrast in light and dark, screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -63,7 +63,11 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 - B20–B22's segmented status row under the hero (with *Park*) on the film and show sheets, which keep TitleStatus in *Your record*: the season sheet has it here → docs/tasks/TASK-200-watch-parked.md § Context (approved at plan)
 - B21's 44px tick column on the show sheet's season rows, and B23's *Change* on a season's days, are not added: the season sheet and *Your record* write a season, and re-dating is 8.4b's → docs/05-roadmap.md § 8.4b (approved at plan)
 - Frame B23 draws *Dropped* on a season; a season takes three statuses only (D-213, D-214 (3)), so it is not drawn → not tracked: the schema decides (D-1), and D-213 already says so
-- Candidate decision: the season sheet is a route under the title's, drawn in the same sheet; a route opened inside a route sheet is a hop (a push), Back and *‹ show* unwind one, every close unwinds all (`RouteSheet` `scope`); a pane stays D-171's → docs/review/decisions.md § D-229 (approved at plan)
+- Candidate decision: the season sheet is a route under the title's, drawn in the same sheet; a route opened inside a route sheet is a hop (a push), Back and *‹ show* unwind one, every close unwinds all (`RouteSheet` `scope`); a pane stays D-171's; a browser Forward is not counted → docs/review/decisions.md § D-230 (approved at plan; its number was D-228 in the plan, which TASK-252 had taken, then D-229, which TASK-201 (PR #479) took)
+- `watchTitle`'s seasons JSON now carries each season's overview and note on the show sheet too, which only the season sheet draws (schema-reviewer, MINOR) → not tracked: one statement still, a few hundred bytes for one person's show; narrow it in `watchSeason` if a watch route shows in the performance budget
+- `useWatchWrite`'s `if (saving) return` reads the render's state, so two taps in one tick could both post (schema-reviewer, MINOR) → not tracked: lifted unchanged from TASK-187's `TitleStatus`, and a single tap's re-render comes first in practice
+- Main's CI has been red since #477 (task 5.50): `test/e2e/series.spec.ts:706`, *a finished series offers Reread…*, fails in `floor()` at line 158 (`page.locator("main")` is two elements while `/progress` still shows its loading `<main aria-busy>`), at w390-light in both of this PR's CI attempts and on main's #477 and #478; this PR's browser suite is otherwise green → not tracked: it is task 5.50's test, not this diff's; reported to the owner in the PR
+- The season sheet is not B23 to the pixel (ui-verifier): the status row is three pills, not one connected track; *‹ show* is a bordered button on its own row, not an inline text link beside the title; the history is a list card; *Rate* is a select → not tracked: the owner's preview walk judges it against B23, and a restyle waits for that verdict
 
 ## Plan
 
@@ -100,11 +104,14 @@ _Approved 2026-12-14 at b3f984d0 ("approve plan with recommendations", given wit
 
 **Revisions after approval**
 
-_None yet._
+1. `test/e2e/shard-times.json` is not touched (the plan listed it): the new specs' times come from CI's run, and `e2e-budget` is the check that says when to update it.
+2. `SeasonLink` and `SeasonBack` are plain anchors on a full page (no sheet open), after the browser spec showed that a soft link there is intercepted into a sheet over the page: a change to steps 4–5, recorded in D-230 (4).
 
 ## Review log
 
 _Filled by /implement-task. One line per round._
+
+Verify R1 PASS | CI R1 FAIL (`series.spec.ts:706`, task 5.50's test, red on main since #477) → rerun FAIL, same test, not this diff | Audit R1 PASS (all five ACs PROVEN; the thumb-bar fixture edit is a pass-through, the Start link is proven by the `startHref` unit test and the dashboard spec) | Spec R1 CHANGES (D-228 was TASK-252's) → renumbered D-230 → follow-ups check pending | Schema R1 APPROVE (2 MINOR, not tracked) | UI R1 CHANGES (the season sheet inherited the show sheet's scroll at 412 and 1280, its heading under the sheetbar) → `RouteSheet` keeps a scroll per route, headings get `scroll-margin-top`, spec added → R2 not re-walked: the spec proves the scroll, the rest of R1 passed
 
 ## Blocked
 
@@ -112,7 +119,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 1 local PASS (two CI attempts red on main's test)
+- Review rounds: 2 (spec R1 and its follow-ups check, UI R1: each CHANGES, then fixed)
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 2

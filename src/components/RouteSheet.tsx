@@ -25,7 +25,7 @@ export function useRoutePane() {
 }
 
 /**
- * What a route opened inside the route sheet needs of it (task 8.4, TASK-192; D-34, D-229): `hop` says the next
+ * What a route opened inside the route sheet needs of it (task 8.4, TASK-192; D-34, D-230): `hop` says the next
  * path change is a push the sheet made (a link in it), `hops` is how many such entries are open above the sheet's
  * first, and `barSlot` is where the sheetbar takes a back control while the path is deeper than the sheet's scope.
  * Null outside a route sheet (a full page).
@@ -88,7 +88,7 @@ export function SheetHeading({ className, children }: { className?: string; chil
  * open, so Back finds the list where it was. One sheet at a time (D-34): a
  * route opened from inside it replaces it.
  *
- * A route that lives under the sheet's (`scope`; the show's sheet and its season's, task 8.4, TASK-192, D-229)
+ * A route that lives under the sheet's (`scope`; the show's sheet and its season's, task 8.4, TASK-192, D-230)
  * is drawn in the same sheet, its content swapped: the sheet stays while the path is the scope or under it, and
  * on a deeper path the sheetbar's label gives way to a slot the route portals its back control into
  * (`useSheetNav`). Each such open is a push (a *hop*): Back and the back control unwind one, and every close
@@ -152,6 +152,15 @@ function OpenSheet({ label, path, deeper, children }: { label: string; path: str
     } else {
       hopsRef.current = Math.max(0, hopsRef.current - 1);
     }
+  }, [path]);
+  // One sheet, several routes: each keeps its own scroll. A route arrives at its top (not the one before's, clamped, with
+  // its heading under the sticky bar), and Back finds the show where it was left (ui-verifier, TASK-192).
+  const scrolls = useRef(new Map<string, number>());
+  const shown = useRef(path);
+  useLayoutEffect(() => {
+    if (shown.current === path) return;
+    shown.current = path;
+    if (panel.current) panel.current.scrollTop = scrolls.current.get(path) ?? 0;
   }, [path]);
   const [barSlot, setBarSlot] = useState<HTMLElement | null>(null);
   const nav = useMemo<SheetNav>(() => ({
@@ -306,6 +315,7 @@ function OpenSheet({ label, path, deeper, children }: { label: string; path: str
         aria-modal="true"
         aria-labelledby={pane ? paneHeadingId : headingId}
         onKeyDown={onKeyDown}
+        onScroll={(e) => { scrolls.current.set(shown.current, e.currentTarget.scrollTop); }}
       >
         <div className="rsheet-top" onPointerDown={onPointerDown} onPointerMove={onPointerMove}
           onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>

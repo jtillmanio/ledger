@@ -286,6 +286,32 @@ test("a season opens in the show's sheet, in place, and ‹ show, Back and a clo
   expect(asked).toEqual([]);
 });
 
+test("a season arrives at its top, its heading clear of the sheetbar, and ‹ show finds the show scrolled where it was (TASK-192, AC-5)", async ({ page }) => {
+  // Next scrolls a new route into view only when its top is out of view, so the old scroll survives a swap when it is
+  // small: the window is cut to leave the show's sheet 50px of scroll (ui-verifier found it at 1280 and 412).
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/watch/list");
+  await openFrom(page, SHOW.name);
+  const dialog = sheet(page);
+  const full = await dialog.evaluate((el) => el.scrollHeight);
+  await page.setViewportSize({ width: 1280, height: full + 96 - 50 });
+  await expect.poll(() => dialog.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(30);
+  const scrolled = await dialog.evaluate((el) => { el.scrollTop = el.scrollHeight; return el.scrollTop; });
+  expect(scrolled).toBeGreaterThan(30);
+  await openSeason(page, 2);
+  const heading = dialog.getByRole("heading", { level: 2, name: "Season 2" });
+  await expect(heading).toBeFocused();
+  await expect.poll(() => dialog.evaluate((el) => el.scrollTop)).toBe(0);
+  const clear = await page.evaluate(() => {
+    const top = document.querySelector(".rsheet-top")!.getBoundingClientRect().bottom;
+    return document.querySelector("[data-sheet-heading]")!.getBoundingClientRect().top - top;
+  });
+  expect(clear).toBeGreaterThanOrEqual(0);
+  await dialog.getByRole("link", { name: `Back to ${SHOW.name}` }).click();
+  await expect(dialog.getByRole("heading", { level: 2, name: SHOW.name })).toBeAttached();
+  await expect.poll(() => dialog.evaluate((el) => el.scrollTop)).toBeGreaterThan(30);
+});
+
 test("a close from the season, by Esc or its button, closes the whole sheet in one step, and Back does not bring the show back (TASK-192, AC-2)", async ({ page }) => {
   await page.goto("/watch/list");
   for (const how of ["Escape", "Close"] as const) {

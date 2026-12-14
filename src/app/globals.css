@@ -3128,6 +3128,7 @@ h3.deck-genre .n{font-size:.6875rem;font-weight:500;color:var(--muted)}
    full page; the one verb is a footer that stays at the foot of the sheet while the page scrolls. Tokens only. */
 .title-season .k .season-link{display:inline-flex;align-items:center;min-height:24px;color:var(--brand);text-decoration:none}
 .title-season .k .season-link:hover{text-decoration:underline}
+.rsheet [data-sheet-heading]{scroll-margin-top:4.5rem}
 .rsheet-bar-slot{display:flex;align-items:center;min-width:0;flex:1 1 auto}
 .rsheet-bar-slot .rsheet-back{max-width:100%}
 .season-back{margin:0 0 .5rem}

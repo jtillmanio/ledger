@@ -27,6 +27,7 @@ You can park a film or a show to put it away on purpose; it leaves every watch t
 - Decisions: D-105, D-182, MR-D24. Design: F1–F4; mockup `parked`.
 - *From TASK-182 (8.1, PR #421):* parked is stored as `title_status.status = 'parked'` with `title_status.parked_on` (the Eastern day), set exactly while parked (`title_status_parked_on_check`), for a film or a show, never a season (D-213 (1)). `show_progress.state` is `parked` for a parked show, read before the seasons.
 - *From TASK-195 (8.7, PR #426):* the dashboard's reads (`src/db/watch-queries.ts`) already leave parked titles out. Now, Up next and *Paused* take a show by its `show_progress.state` (`watching`, or `to_watch` for Up next), so `parked` is never one of them. Now takes a film whose status is `watching`, and Up next one whose status is `to_watch` or has no status row. So *TASK-195's reads gain the filter* needs no new code: prove it here (AC-2's dashboard half), with a parked film and a parked show in `test/watch-dashboard.test.ts`.
+- *From TASK-192 (8.4, PR #480):* frames B20–B22 draw the status as one segmented row under the hero (*To watch · Watching · Watched · Dropped · Park*), which the film and show sheets don't yet follow: they keep TASK-191's `TitleStatus`, open, in *Your record* (the season sheet, new in 8.4, has the segmented row, three statuses). *Park* is this task's to add to the sheets; match the frames' row there, or keep `TitleStatus`'s order, in its plan.
 
 ## Acceptance criteria
 
