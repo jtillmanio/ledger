@@ -324,6 +324,15 @@ test("Position: the franchise rail renders 7 of 14 for a seeded Star Wars franch
       expect(await contrastFailures(page), `390px ${scheme}`).toEqual([]);
     }
     await page.emulateMedia({ colorScheme: "light" });
+    // Reduced motion has nothing to stop: no part of the card animates or transitions, in either preference.
+    const moving = () => card.evaluate((root) => [root, ...root.querySelectorAll("*")].filter((el) => {
+      const cs = getComputedStyle(el);
+      return cs.animationName !== "none" || cs.transitionDuration.split(",").some((d) => parseFloat(d) > 0);
+    }).map((el) => `${el.tagName.toLowerCase()}.${el.getAttribute("class") ?? ""}`));
+    expect(await moving()).toEqual([]);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    expect(await moving()).toEqual([]);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
     for (const [width, height] of VIEWPORTS) {
       await page.setViewportSize({ width, height });
       await expectNoHorizontalScroll(page);

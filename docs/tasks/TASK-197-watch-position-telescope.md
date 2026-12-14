@@ -123,12 +123,14 @@ Approved by the owner with the recommendations below (2026-12-14, "approve plan 
 
 **Test strategy**
 
-- AC-1, AC-2: `watch-dashboard.spec.ts` › *the franchise rail reads 7 of 14, marks Andor, and carries the franchise's
-  hue*; the read in `watch-dashboard.test.ts` › *Position*.
-- AC-3: `watch-dashboard.spec.ts` › *a show in no franchise draws one rail of its seasons*; the read's null franchise.
-- AC-4: `skeletons.spec.ts` › *the season rows skeleton is a season row's size*.
-- AC-5: the floor test in `watch-dashboard.spec.ts` (axe, contrast light and dark, screenshots at every
-  `ui.viewports` width, no motion); `allocate()` in `telescope-layout.test.ts` (§5.3's numbers).
+- AC-1, AC-2: `watch-dashboard.spec.ts` › *Position: the franchise rail renders 7 of 14 for a seeded Star Wars franchise,
+  marks Andor, and carries the franchise's hue*; the read in `watch-dashboard.test.ts` › *Position: the franchise →
+  seasons telescope's read*.
+- AC-3: `watch-dashboard.spec.ts` › *Position: a show in no franchise draws one rail of its seasons and no franchise
+  heading*; the read's null franchise.
+- AC-4: `skeletons.spec.ts` › *the season rows skeleton is Paused's rows' size, row for row*.
+- AC-5: the Position franchise test in `watch-dashboard.spec.ts` (axe, contrast light and dark, no motion in either
+  preference, screenshots at every `ui.viewports` width; the 1-rail card in the dashboard's floor test); `allocate()` in `telescope-layout.test.ts` (§5.3's numbers).
 
 **Risks**
 
