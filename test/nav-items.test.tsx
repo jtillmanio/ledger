@@ -107,6 +107,13 @@ describe("NAV_ITEMS (AC-2)", () => {
     }
   });
 
+  it("gives watch Shelves at /watch/shelves, after Franchises and before Add, as B30 draws (task 8.6, TASK-202)", () => {
+    const watch = NAV_ITEMS.filter((i) => i.medium === "watch").map((i) => i.id);
+    expect(NAV_ITEMS.find((i) => i.id === "watch-shelves")).toMatchObject({ href: "/watch/shelves", enabled: true, group: "medium" });
+    expect(watch.indexOf("watch-shelves")).toBe(watch.indexOf("watch-franchises") + 1);
+    expect(watch.indexOf("watch-add")).toBe(watch.indexOf("watch-shelves") + 1);
+  });
+
   it("turns on the Library (task 2.2e): after Status in the rail and the sidebar, current on /books/list", () => {
     const library = NAV_ITEMS.find((i) => i.id === "books-library")!;
     expect(library).toMatchObject({ label: "Library", href: "/books/list", enabled: true, group: "medium", medium: "books" });

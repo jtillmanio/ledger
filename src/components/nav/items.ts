@@ -85,6 +85,8 @@ export const NAV_ITEMS: NavItem[] = [
   // It holds the title sheets, which open from its rows (8.4).
   { id: "watch-list", label: "List", href: "/watch/list", icon: "list", enabled: true, group: "medium", medium: "watch", holdsDetail: true },
   { id: "watch-franchises", label: "Franchises", href: "/watch/franchises", icon: "film", enabled: false, group: "medium", medium: "watch" },
+  // Your title shelves, films and shows together in your order, and each shelf's page under it (task 8.6, TASK-202; B30).
+  { id: "watch-shelves", label: "Shelves", href: "/watch/shelves", icon: "library", enabled: true, group: "medium", medium: "watch" },
   { id: "watch-add", label: "Add", href: "/watch/add", icon: "plus", enabled: true, group: "medium", medium: "watch" },
 
   { id: "inbox", label: "Inbox", href: "/inbox", icon: "inbox", enabled: true, group: "global" },

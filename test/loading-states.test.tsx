@@ -23,6 +23,9 @@ const routes: [string, string][] = [
   ["/settings", "../src/app/settings/loading"],
   ["/watch", "../src/app/watch/loading"],
   ["/watch/list", "../src/app/watch/list/loading"],
+  // Watch shelves and a title shelf (task 8.6, TASK-202): the book shelves' geometry, for films and shows.
+  ["/watch/shelves", "../src/app/watch/shelves/loading"],
+  ["/watch/shelves/[id]", "../src/app/watch/shelves/[id]/loading"],
   // A film's or show's page (task 8.4, TASK-191): the title's geometry, as the book page's.
   ["/watch/title/[id]", "../src/app/watch/title/[id]/loading"],
   // A show's season page (task 8.4, TASK-192): the season's geometry.

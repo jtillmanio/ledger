@@ -118,16 +118,20 @@ export const MEDIUM_COMPONENTS = {
   comics: ["AddIssues", "InsertPreview", "IssueDetail", "IssueRecord", "IssueRow", "IssueSearch", "NextStrip", "QueueBadge", "QueueButton", "QueueList", "QueueShelf", "RunChip"],
   books: [
     "BetweenBooks", "BlockPopover", "BookDetail", "BookListSearch", "BookListTabs", "BookNote", "BookSheetActions", "BookShelves", "BookSort",
-    "CalibreSyncLine", "ComingOutLine", "FinishBook", "GotIt", "GroupingBooks", "InlineText", "ListenNext", "OnDeckRow",
+    "CalibreSyncLine", "ComingOutLine", "FinishBook", "GotIt", "GroupingBooks", "ListenNext", "OnDeckRow",
     "ParkedDone", "ParkedReviewLine", "ParkedRow", "PlaceThem", "PlanQuarter", "PlanQuarterRows", "PlanRail", "PlanSheet",
     "PlanShelf", "QuarterStrip", "QueueListen", "RailDrag", "RailStackSheet", "ReadAgain", "RebalanceSheet", "ReleaseDate",
-    "SeriesBooks", "SeriesList", "SheetLinks", "ShelfBooks", "ShelfList", "TopBooks", "UniversesList", "YearDecision",
+    "SeriesBooks", "SeriesList", "SheetLinks", "ShelfList", "TopBooks", "UniversesList", "YearDecision",
   ],
+  // InlineText and ShelfBooks left the books list with task 8.6 (TASK-202): a title shelf's page uses both, so
+  // they are shared.
   // The watch list's row, its status control and its filters (task 8.3, TASK-187, TASK-188), and the dashboard's
   // Now and Up next (task 8.7, TASK-196), and the status screen's panel and mark (task 8.8, TASK-198), and the season
   // sheet's parts and the write path its control shares with the list's (task 8.4, TASK-192): only the watch routes'.
   watch: ["TitleRow", "TitleStatus", "WatchFilters", "WatchNow", "WatchUpNext", "WatchStatusPanel", "WatchMarkButton",
-    "SeasonBack", "SeasonDetail", "SeasonDetailSkeleton", "SeasonLink", "SeasonStatus", "WatchWrite"],
+    "SeasonBack", "SeasonDetail", "SeasonDetailSkeleton", "SeasonLink", "SeasonStatus", "WatchWrite",
+    // Title shelves' rows, heading and picker (task 8.6, TASK-202): only the watch routes'.
+    "AddToTitleShelf", "ShelfTitles", "TitleShelfHeading", "TitleShelfSheet"],
 };
 
 /** Shared paths, named so the scope job can say which one chose every area. */

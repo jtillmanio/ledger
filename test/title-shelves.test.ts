@@ -426,7 +426,7 @@ describe("a title that is gone (AC-4)", () => {
   it("a title soft-deleted after it was shelved is on no shelf's read, and its row keeps its place", async () => {
     await sql`UPDATE titles SET deleted_at = now() WHERE id = 'tv-3'`;
     expect((await q.titleShelfDetail(USER, "noir"))!.rows.map((r) => r.id)).toEqual(["movie-1", "movie-2"]);
-    expect((await q.titleShelves(USER)).find((s) => s.id === "noir")).toMatchObject({ titles: 2 });
+    expect((await q.titleShelves(USER)).find((s) => s.id === "noir")).toMatchObject({ titles: 2, films: 2, shows: 0 });
     expect(await rows()).toEqual(["noir:movie-1:1", "noir:tv-3:2", "noir:movie-2:3"]); // the row stays, for a restore
     await sql`UPDATE titles SET deleted_at = NULL WHERE id = 'tv-3'`;
     expect((await q.titleShelfDetail(USER, "noir"))!.rows.map((r) => r.id)).toEqual(["movie-1", "tv-3", "movie-2"]);
@@ -453,12 +453,12 @@ describe("what a read answers", () => {
   it("lists your title shelves by name with a live count, never another reader's or a book shelf", async () => {
     await tw.addTitlesToShelf(USER, { shelfId: "noir" }, ["movie-1", "tv-3"]);
     await sql`UPDATE shelves SET deleted_at = now() WHERE id = 'crime-nights'`;
-    expect(await q.titleShelves(USER)).toEqual([{ id: "noir", name: "Noir", titles: 2 }]);
+    expect(await q.titleShelves(USER)).toEqual([{ id: "noir", name: "Noir", titles: 2, films: 1, shows: 1 }]);
     expect(await q.titleShelfDetail(USER, "fiction")).toBeNull();
     expect(await q.titleShelfDetail(USER, "their-films")).toBeNull();
     expect(await q.titleShelfDetail(USER, "crime-nights")).toBeNull();
     const res = await list.GET();
-    expect(await res.json()).toEqual({ shelves: [{ id: "noir", name: "Noir", titles: 2 }] });
+    expect(await res.json()).toEqual({ shelves: [{ id: "noir", name: "Noir", titles: 2, films: 1, shows: 1 }] });
   });
 
   it("no title shelf reaches the book shelves' reads", async () => {

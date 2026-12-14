@@ -10,6 +10,8 @@ import { UndoProvider } from "../src/components/Undo";
 import ShelfList from "../src/components/ShelfList";
 import ShelvesError from "../src/app/books/shelves/error";
 import ShelfError from "../src/app/books/shelves/[id]/error";
+import WatchShelvesError from "../src/app/watch/shelves/error";
+import TitleShelfError from "../src/app/watch/shelves/[id]/error";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/books/shelves",
@@ -45,6 +47,9 @@ describe("the error states (AC-6)", () => {
   for (const [name, Error_, line] of [
     ["the list", ShelvesError, "Couldn't load your shelves.</p>"],
     ["a shelf's page", ShelfError, "Couldn't load this shelf.</p>"],
+    // Watch shelves and a title shelf (task 8.6, TASK-202, AC-5): the same states.
+    ["watch Shelves", WatchShelvesError, "Couldn't load your shelves.</p>"],
+    ["a title shelf's page", TitleShelfError, "Couldn't load this shelf.</p>"],
   ] as const) {
     it(`${name}: a grey × line, a real Try again that calls reset, nothing red`, () => {
       const reset = vi.fn();

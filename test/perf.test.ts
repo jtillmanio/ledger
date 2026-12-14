@@ -1072,6 +1072,8 @@ const UNMEASURED: Record<string, string> = {
   "/watch/title/[id]/season/[n]":
     "a show's season page (task 8.4, TASK-192): its show is the owner's data, resolved from the watch list, and a preview's branch is a copy of live, which holds titles only once the owner adds them in the app (D-28: no import), so the route would fail every run until then",
   "/watch/[id]/season/[n]": "a redirect to /watch/title/[id]/season/[n] (task 8.4, D-223): it draws nothing of its own",
+  "/watch/shelves/[id]":
+    "a title shelf's page (task 8.6, TASK-202): its id is the owner's data, resolved from /watch/shelves, and a preview's branch is a copy of live, which holds no title shelf until the owner makes one in the app, so the route would fail every run until then",
 };
 
 
@@ -1239,14 +1241,14 @@ describe("the route list (scripts/perf/routes.mjs)", () => {
     }
   });
 
-  it("lists as unmeasured only the intercept sheets (task 0.14e, 8.4), the started-series review (task 5.37) and the title and season pages and their redirects (task 8.4)", () => {
+  it("lists as unmeasured only the intercept sheets (task 0.14e, 8.4), the started-series review (task 5.37) , the title and season pages and their redirects (task 8.4) and a title shelf's page (task 8.6)", () => {
     // The review's links (the Inbox row, the Series list's line) go once every series is decided, so a tap from them
     // would fail every run after; its rows are the parked review's, which is measured. A title page waits for live to
     // hold a title, and /watch/[id] only redirects to it; the season page and its redirect are the same.
     expect(Object.keys(UNMEASURED).sort())
       .toEqual(["/@modal/(.)book/[id]", "/@modal/(.)comics/[runId]/issue/[issueId]", "/@modal/(.)watch/title/[id]",
         "/@modal/(.)watch/title/[id]/season/[n]", "/books/started", "/watch/[id]", "/watch/[id]/season/[n]",
-        "/watch/title/[id]", "/watch/title/[id]/season/[n]"]);
+        "/watch/shelves/[id]", "/watch/title/[id]", "/watch/title/[id]/season/[n]"]);
   });
 
   it("follows the 1.8c moves: the dashboard, the run list, and run taps that start from the list", () => {

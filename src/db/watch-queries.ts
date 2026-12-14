@@ -857,20 +857,28 @@ export async function watchDone(): Promise<WatchDone> {
   return row;
 }
 
-/** A title shelf for the picker (*Add these to a shelf…*): its name and how many live titles it holds. */
-export type TitleShelfSummary = { id: string; name: string; titles: number };
+/**
+ * A title shelf for the picker (*Add these to a shelf…*) and the Shelves page (B30): its name, how many live
+ * titles it holds, and how many of them are films and how many shows.
+ */
+export type TitleShelfSummary = { id: string; name: string; titles: number; films: number; shows: number };
 
 /**
- * Your title shelves, by name (task 8.6, TASK-201), each with the live titles on it: counted here on every
- * read, never stored (hard rule 2), and a soft-deleted title or shelf is left out (hard rule 4). A book shelf
- * and another reader's shelf are no part of it.
+ * Your title shelves, by name (task 8.6, TASK-201; TASK-202 adds the films and shows), each with the live titles
+ * on it: counted here on every read, never stored (hard rule 2), and a soft-deleted title or shelf is left out
+ * (hard rule 4). A book shelf and another reader's shelf are no part of it.
  */
 export async function titleShelves(userId: string): Promise<TitleShelfSummary[]> {
   return sql<TitleShelfSummary[]>`
-    SELECT s.id, s.name,
-           (SELECT COUNT(*)::int FROM shelf_titles st JOIN titles t ON t.id = st.title_id AND t.deleted_at IS NULL
-            WHERE st.shelf_id = s.id) AS titles
+    SELECT s.id, s.name, COALESCE(c.titles, 0) AS titles, COALESCE(c.films, 0) AS films, COALESCE(c.shows, 0) AS shows
     FROM shelves s
+    LEFT JOIN LATERAL (
+      SELECT COUNT(*)::int AS titles,
+             (COUNT(*) FILTER (WHERE t.kind = 'movie'))::int AS films,
+             (COUNT(*) FILTER (WHERE t.kind = 'tv'))::int AS shows
+      FROM shelf_titles st JOIN titles t ON t.id = st.title_id AND t.deleted_at IS NULL
+      WHERE st.shelf_id = s.id
+    ) c ON true
     WHERE s.user_id = ${userId} AND s.kind = 'titles' AND s.deleted_at IS NULL
     ORDER BY lower(s.name), s.id
   `;

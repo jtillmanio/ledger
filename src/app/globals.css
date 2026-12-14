@@ -3040,6 +3040,26 @@ h3.deck-genre .n{font-size:.6875rem;font-weight:500;color:var(--muted)}
   background:var(--surface);border:1px solid var(--faint-deco);border-radius:var(--r-md)}
 .view-pick:hover{background:var(--raise)}
 .view-pick:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+/* Title shelves (task 8.6, TASK-202; frames B16, B18, B30): *Add these N to a shelf…* under the list's rows, the
+   picker's radio rows (each with its count, then *New shelf…*), and the sheet's *Shelves* row. */
+.add-these{margin-top:.75rem;min-height:44px}
+.shelf-picker-cap{margin:0 0 .75rem}
+.shelf-picks{margin:0;padding:0;border:0;min-inline-size:0;display:flex;flex-direction:column;gap:.375rem}
+.shelf-pick{display:flex;align-items:center;gap:.75rem;min-height:44px;padding:.5rem .75rem;cursor:pointer;
+  background:var(--surface);border:1px solid var(--faint-deco);border-radius:var(--r-md)}
+.shelf-pick:hover{background:var(--raise)}
+.shelf-pick:has(input:checked){border-color:var(--brand)}
+.shelf-pick:has(input:focus-visible){outline:2px solid var(--brand);outline-offset:2px}
+.shelf-pick input{flex:0 0 auto;width:20px;height:20px;margin:0;accent-color:var(--brand)}
+.shelf-pick-text{display:flex;flex-direction:column;min-width:0}
+.shelf-pick-name{font-weight:600;overflow-wrap:anywhere}
+.shelf-pick-count{font-size:.8125rem;color:var(--muted)}
+.shelf-picker-name{margin-top:.75rem}
+.shelf-picker-name input.txt{width:100%;box-sizing:border-box}
+.shelf-picker .btnrow{margin-top:.75rem}
+.shelf-picker-why{margin:.375rem 0 0}
+.detail-shelves{align-items:center}
+@media (max-width:767px){ .detail-shelves .btn.sm{min-height:44px} }
 @media (max-width:767px){
   .view-chips .chip,.view-removed summary,.put-back{min-height:44px}
   .view-chips .view-more{min-width:44px}
