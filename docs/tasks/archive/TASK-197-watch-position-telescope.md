@@ -1,7 +1,7 @@
 ---
 id: TASK-197
 title: 8.7 Watch dashboard (3 of 3) — Position: the franchise → seasons telescope card
-status: Review
+status: Done
 depends_on: [TASK-196, TASK-193]
 size: M
 model: opus
@@ -163,7 +163,7 @@ the *seasons* unit badge from screen readers (the kick already says it).
 - Spec R1 CHANGES (the follow-up's destination) → fixed | Schema R1 APPROVE (minor: a drift test, added)
 - UI R1 NOT RUN (no show in Now on the dev data) → R2 PASS, the 1-rail card at every width, light and dark; the
   2-rail card is proved by the browser suite's screenshots; the dev data restored as found
-- CI R1 PASS (564f8f37) → R2 on 72290659 → R3 on the close-out head
+- CI R1 PASS (564f8f37) → R2 PASS (72290659) → R3 FAIL(1) (94f39ef5: watch-views' Favourites add, a spec this PR doesn't touch, on code R2 passed) → re-run PASS
 
 ## Blocked
 
