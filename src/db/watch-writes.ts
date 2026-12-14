@@ -3,7 +3,8 @@ import { db, seasons, seasonStatus, titles, titleStatus, watchEvents } from "./i
 import { writeTitle } from "./watch-catalog";
 import { reopenNote, resolveNote, type Tx } from "./writes";
 import { isFuture, today } from "@/lib/finish-date";
-import { readTitle, type TitleAnswer, type TitleKind } from "@/lib/tmdb";
+import { noteId } from "@/lib/inbox";
+import { readTitle, type CollectionRef, type TitleAnswer, type TitleKind, type TmdbTitle } from "@/lib/tmdb";
 
 /*
  * Watch status writes (task 8.3, TASK-186; data model 2.5b, 2.17, 2.20; D-67, D-91, D-213). A film's
@@ -272,15 +273,58 @@ export type AddChange = {
   note: number | null;
 };
 
-export type Added = { titleId: string; kind: TitleKind; name: string; created: boolean; note: number | null; change: AddChange };
+/** `collection`: the film's TMDB collection, which the route turns into a *Create* or *Join* offer (task 8.5). */
+export type Added = {
+  titleId: string; kind: TitleKind; name: string; created: boolean; note: number | null; change: AddChange;
+  collection: CollectionRef | null;
+};
 export type AddAnswer = { status: "ok"; added: Added } | Exclude<TitleAnswer, { status: "ok" }>;
+
+/** Postgres' integer: a serial id, a count. */
+const INT_MAX = 2_147_483_647;
+/** More seasons than any show has: a bound on what an undo may name. */
+const MAX_SEASONS = 500;
+const isSerial = (n: unknown): n is number => Number.isInteger(n) && (n as number) > 0 && (n as number) <= INT_MAX;
+const isCount = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= INT_MAX;
+
+/**
+ * An add's change as the add could have written it, so a forged undo is a 400, never a 500 (task 8.2; also a
+ * collection *Create*'s adds, task 8.5): a film's row is one of the rows an add writes (a status it takes, every
+ * other field empty), with its watch exactly when it is `watched`; seasons are the title's own, a show's alone.
+ */
+export function isAddChange(c: unknown): c is AddChange {
+  if (typeof c !== "object" || c === null) return false;
+  const { titleId, kind, created, had, film, seasons, note } = c as Record<string, unknown>;
+  if (kind !== "movie" && kind !== "tv") return false;
+  if (typeof titleId !== "string" || !new RegExp(`^${kind}-\\d{1,10}$`).test(titleId)) return false;
+  if (typeof created !== "boolean" || !(note === null || noteId(note) !== undefined)) return false;
+  if (typeof had !== "object" || had === null) return false;
+  const { rows, events } = had as Record<string, unknown>;
+  if (!isCount(rows) || !isCount(events)) return false;
+
+  if (film !== null) {
+    if (kind !== "movie" || typeof film !== "object") return false;
+    const { row, event } = film as Record<string, unknown>;
+    if (typeof row !== "object" || row === null) return false;
+    const { status, watchedOn, startedOn, rating, notes, parkedOn } = row as Record<string, unknown>;
+    if (typeof status !== "string" || !ADD_FILM_STATUSES.includes(status)) return false;
+    if ([watchedOn, startedOn, rating, notes, parkedOn].some((v) => v !== null)) return false;
+    if (status === "watched" ? !isSerial(event) : event !== null) return false;
+  }
+  if (!Array.isArray(seasons) || seasons.length > MAX_SEASONS || (kind === "movie" && seasons.length > 0)) return false;
+  return seasons.every((s) => {
+    if (typeof s !== "object" || s === null) return false;
+    const { seasonId, event } = s as Record<string, unknown>;
+    return typeof seasonId === "string" && new RegExp(`^${titleId}-s\\d{1,4}$`).test(seasonId) && isSerial(event);
+  });
+}
 
 /** A season or a film marked watched at the add: seen before, its day unknown (D-217). */
 const WATCHED_AT_ADD: WatchRow = { status: "watched", watchedOn: null, startedOn: null, rating: null, notes: null, parkedOn: null };
 
 /** One add or undo of a title at a time: two adds of a new title must not both think they made it. A write
  * that removes a title (none yet) takes it too, or an add could read it live and restore nothing. */
-const lockAdd = (tx: Tx, titleId: string) =>
+export const lockAdd = (tx: Tx, titleId: string) =>
   tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`ledger:add-title:${titleId}`}))`);
 
 /** How many status rows (the title's own and its seasons') and watches a title holds. */
@@ -320,7 +364,7 @@ async function logUnknownWatch(tx: Tx, found: Found): Promise<number> {
  * A TMDB failure is answered as `readTitle` answers it, and nothing is written.
  */
 export async function addTitle(userId: string, input: AddInput): Promise<AddAnswer> {
-  const { kind, tmdbId, status, watchedThrough = 0, note } = input;
+  const { kind, tmdbId, status, watchedThrough = 0 } = input;
   if (kind === "tv" && status !== undefined) throw new RefusedWatch("a show's status at the add is its Watched through");
   if (kind === "movie" && watchedThrough !== 0) throw new RefusedWatch("only a show is watched through a season");
   if (status !== undefined && !ADD_FILM_STATUSES.includes(status)) {
@@ -334,40 +378,47 @@ export async function addTitle(userId: string, input: AddInput): Promise<AddAnsw
   const last = Math.max(0, ...parsed.seasons.map((s) => s.seasonNumber));
   if (watchedThrough > last) throw new RefusedWatch(`this show has ${last} season${last === 1 ? "" : "s"}`);
 
-  return db.transaction(async (tx) => {
-    await lockAdd(tx, parsed.title.id);
-    const [before] = await tx.select({ deletedAt: titles.deletedAt }).from(titles)
-      .where(and(eq(titles.tmdbId, parsed.title.tmdbId), eq(titles.kind, kind)));
-    const titleId = await writeTitle(tx, parsed);
-    const created = !before || before.deletedAt !== null;
-    if (before?.deletedAt) await tx.update(titles).set({ deletedAt: null }).where(eq(titles.id, titleId));
-    const had = created ? await held(tx, titleId) : { rows: 0, events: 0 };
+  return db.transaction(async (tx) => ({ status: "ok", added: await writeAdd(tx, userId, parsed, input) }) as const);
+}
 
-    let film: AddChange["film"] = null;
-    const marked: AddChange["seasons"] = [];
-    if (kind === "movie") {
-      const found: Found = { kind, titleId, seasonId: null };
-      if (!(await readRow(tx, found))) {
-        const row = status === "watched" ? WATCHED_AT_ADD : { ...blank(kind), status: status ?? "to_watch" };
-        await writeRow(tx, found, row);
-        film = { row, event: row.status === "watched" ? await logUnknownWatch(tx, found) : null };
-      }
-    } else if (watchedThrough > 0) {
-      const empty = await tx.select({ id: seasons.id }).from(seasons)
-        .leftJoin(seasonStatus, eq(seasonStatus.seasonId, seasons.id))
-        .where(and(eq(seasons.titleId, titleId), between(seasons.seasonNumber, 1, watchedThrough), isNull(seasonStatus.seasonId)))
-        .orderBy(asc(seasons.seasonNumber));
-      for (const { id } of empty) {
-        const found: Found = { kind: "season", titleId: null, seasonId: id };
-        await writeRow(tx, found, WATCHED_AT_ADD);
-        marked.push({ seasonId: id, event: await logUnknownWatch(tx, found) });
-      }
+/**
+ * An add's writes inside the caller's transaction (`addTitle`'s, and a collection's *Create*, task 8.5): the
+ * input already checked and the title already read. Takes the title's add lock first.
+ */
+export async function writeAdd(tx: Tx, userId: string, parsed: TmdbTitle, input: AddInput): Promise<Added> {
+  const { kind, status, watchedThrough = 0, note } = input;
+  await lockAdd(tx, parsed.title.id);
+  const [before] = await tx.select({ deletedAt: titles.deletedAt }).from(titles)
+    .where(and(eq(titles.tmdbId, parsed.title.tmdbId), eq(titles.kind, kind)));
+  const titleId = await writeTitle(tx, parsed);
+  const created = !before || before.deletedAt !== null;
+  if (before?.deletedAt) await tx.update(titles).set({ deletedAt: null }).where(eq(titles.id, titleId));
+  const had = created ? await held(tx, titleId) : { rows: 0, events: 0 };
+
+  let film: AddChange["film"] = null;
+  const marked: AddChange["seasons"] = [];
+  if (kind === "movie") {
+    const found: Found = { kind, titleId, seasonId: null };
+    if (!(await readRow(tx, found))) {
+      const row = status === "watched" ? WATCHED_AT_ADD : { ...blank(kind), status: status ?? "to_watch" };
+      await writeRow(tx, found, row);
+      film = { row, event: row.status === "watched" ? await logUnknownWatch(tx, found) : null };
     }
+  } else if (watchedThrough > 0) {
+    const empty = await tx.select({ id: seasons.id }).from(seasons)
+      .leftJoin(seasonStatus, eq(seasonStatus.seasonId, seasons.id))
+      .where(and(eq(seasons.titleId, titleId), between(seasons.seasonNumber, 1, watchedThrough), isNull(seasonStatus.seasonId)))
+      .orderBy(asc(seasons.seasonNumber));
+    for (const { id } of empty) {
+      const found: Found = { kind: "season", titleId: null, seasonId: id };
+      await writeRow(tx, found, WATCHED_AT_ADD);
+      marked.push({ seasonId: id, event: await logUnknownWatch(tx, found) });
+    }
+  }
 
-    const resolved = note === undefined ? null : await resolveNote(tx, userId, note, { titleId });
-    const change: AddChange = { titleId, kind, created, had, film, seasons: marked, note: resolved };
-    return { status: "ok", added: { titleId, kind, name: parsed.title.name, created, note: resolved, change } } as const;
-  });
+  const resolved = note === undefined ? null : await resolveNote(tx, userId, note, { titleId });
+  const change: AddChange = { titleId, kind, created, had, film, seasons: marked, note: resolved };
+  return { titleId, kind, name: parsed.title.name, created, note: resolved, change, collection: parsed.collection };
 }
 
 /**
@@ -380,43 +431,49 @@ export async function addTitle(userId: string, input: AddInput): Promise<AddAnsw
  * status row or a watch the add didn't write.
  */
 export async function undoAddTitle(userId: string, change: AddChange): Promise<boolean> {
-  return db.transaction(async (tx) => {
-    await lockAdd(tx, change.titleId);
-    const [title] = await tx.select({ kind: titles.kind }).from(titles)
-      .where(and(eq(titles.id, change.titleId), isNull(titles.deletedAt))).for("no key update");
-    if (!title || title.kind !== change.kind) return false;
+  return db.transaction((tx) => undoAddIn(tx, userId, change));
+}
 
-    const filmFound: Found = { kind: change.kind, titleId: change.titleId, seasonId: null };
-    if (change.film) {
-      const now = await readRow(tx, filmFound);
-      if (!now || !sameRow(now, change.film.row)) return false;
-      if (change.film.event !== null && (await newestEvent(tx, filmFound)) !== change.film.event) return false;
-    }
-    const seasonIds = change.seasons.map((s) => s.seasonId);
-    const own = seasonIds.length === 0 ? [] : await tx.select({ id: seasons.id }).from(seasons)
-      .where(and(inArray(seasons.id, seasonIds), eq(seasons.titleId, change.titleId)));
-    if (own.length !== new Set(seasonIds).size || own.length !== seasonIds.length) return false;
-    for (const { seasonId, event } of change.seasons) {
-      const found: Found = { kind: "season", titleId: null, seasonId };
-      const now = await readRow(tx, found);
-      if (!now || !sameRow(now, WATCHED_AT_ADD) || (await newestEvent(tx, found)) !== event) return false;
-    }
+/**
+ * An add's undo inside the caller's transaction (`undoAddTitle`'s, and a collection *Create*'s undo, task 8.5).
+ * It reads everything before it writes anything, so a refusal (false) has changed nothing.
+ */
+export async function undoAddIn(tx: Tx, userId: string, change: AddChange): Promise<boolean> {
+  await lockAdd(tx, change.titleId);
+  const [title] = await tx.select({ kind: titles.kind }).from(titles)
+    .where(and(eq(titles.id, change.titleId), isNull(titles.deletedAt))).for("no key update");
+  if (!title || title.kind !== change.kind) return false;
 
-    const events = [
-      ...(change.film && change.film.event !== null ? [change.film.event] : []), ...change.seasons.map((s) => s.event),
-    ];
-    if (change.created) {
-      // A title the add made goes again only while it holds nothing but what it held before and the add wrote.
-      const now = await held(tx, change.titleId);
-      const wrote = change.seasons.length + (change.film ? 1 : 0);
-      if (now.rows !== change.had.rows + wrote || now.events !== change.had.events + events.length) return false;
-    }
+  const filmFound: Found = { kind: change.kind, titleId: change.titleId, seasonId: null };
+  if (change.film) {
+    const now = await readRow(tx, filmFound);
+    if (!now || !sameRow(now, change.film.row)) return false;
+    if (change.film.event !== null && (await newestEvent(tx, filmFound)) !== change.film.event) return false;
+  }
+  const seasonIds = change.seasons.map((s) => s.seasonId);
+  const own = seasonIds.length === 0 ? [] : await tx.select({ id: seasons.id }).from(seasons)
+    .where(and(inArray(seasons.id, seasonIds), eq(seasons.titleId, change.titleId)));
+  if (own.length !== new Set(seasonIds).size || own.length !== seasonIds.length) return false;
+  for (const { seasonId, event } of change.seasons) {
+    const found: Found = { kind: "season", titleId: null, seasonId };
+    const now = await readRow(tx, found);
+    if (!now || !sameRow(now, WATCHED_AT_ADD) || (await newestEvent(tx, found)) !== event) return false;
+  }
 
-    if (events.length) await tx.delete(watchEvents).where(inArray(watchEvents.id, events));
-    if (seasonIds.length) await tx.delete(seasonStatus).where(inArray(seasonStatus.seasonId, seasonIds));
-    if (change.film) await deleteRow(tx, filmFound);
-    if (change.created) await tx.update(titles).set({ deletedAt: sql`now()` }).where(eq(titles.id, change.titleId));
-    if (change.note !== null) await reopenNote(tx, userId, change.note, { titleId: change.titleId });
-    return true;
-  });
+  const events = [
+    ...(change.film && change.film.event !== null ? [change.film.event] : []), ...change.seasons.map((s) => s.event),
+  ];
+  if (change.created) {
+    // A title the add made goes again only while it holds nothing but what it held before and the add wrote.
+    const now = await held(tx, change.titleId);
+    const wrote = change.seasons.length + (change.film ? 1 : 0);
+    if (now.rows !== change.had.rows + wrote || now.events !== change.had.events + events.length) return false;
+  }
+
+  if (events.length) await tx.delete(watchEvents).where(inArray(watchEvents.id, events));
+  if (seasonIds.length) await tx.delete(seasonStatus).where(inArray(seasonStatus.seasonId, seasonIds));
+  if (change.film) await deleteRow(tx, filmFound);
+  if (change.created) await tx.update(titles).set({ deletedAt: sql`now()` }).where(eq(titles.id, change.titleId));
+  if (change.note !== null) await reopenNote(tx, userId, change.note, { titleId: change.titleId });
+  return true;
 }

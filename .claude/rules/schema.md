@@ -472,7 +472,18 @@ Release, test isolation) and the Hard rules a reviewer checks.
   No watch table has a `user_id` (D-91). A watch date (`watched_on`,
   `started_on`) is the Eastern day (D-67), NULL when unknown.
 - Franchises are facts about the work (TMDB collections plus curation); shelves
-  are the user's opinion. Different tables, don't merge them.
+  are the user's opinion. Different tables, don't merge them. **Write a
+  franchise only through `src/db/franchise-writes.ts`** (task 8.5, D-231):
+  `parent_id` nests one level (a parent with a parent, or a franchise with
+  children, is refused); one franchise per TMDB collection; a collection's
+  *Create* holds every film of it, in release order, adding the ones the
+  Ledger lacks as `to_watch`. `franchise_titles.release_ordinal` is
+  contiguous 1…N and `chronology_ordinal` 1…M over the titles placed, NULL
+  *unplaced*; both are kept so under the franchise row's lock
+  (`setMembers`), not by a constraint. Taking a title out deletes its row
+  (D-168's rule for shelves). A franchise keeps the row of a title removed
+  since, so a reader that lists its titles filters `titles.deleted_at`, as
+  `franchise_progress` does.
 - **A universe is a fact about the work; following is the user's choice**
   (task 1.15, D-42, D-43). `book_universes` and `books.universe_id` are
   catalog, like franchises; a book is in one universe at most. Following a

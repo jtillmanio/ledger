@@ -4,7 +4,8 @@
  * Server-only: it alone reads `TMDB_API_KEY`, which never leaves the server; a client component
  * importing this module fails the build (`server-only`) and `test/tmdb.test.ts`.
  *
- * It reads `/search/multi` (films and shows; people are dropped) and `/movie/{id}` or `/tv/{id}`
+ * It reads `/search/multi` (films and shows; people are dropped), `/collection/{id}` (a franchise's films, 8.5)
+ * and `/movie/{id}` or `/tv/{id}`
  * with credits appended, so a show's seasons, networks, companies, status, runtimes and credits
  * come from one call. Each answer is parsed into the rows `src/db/watch-catalog.ts` writes:
  * `titles`, `seasons`, and the credits (cast capped at the top ten billed; a film's directors from
@@ -34,8 +35,10 @@ export type TitleRow = Omit<typeof titles.$inferInsert, "addedAt" | "fetchedAt" 
 export type SeasonRow = typeof seasons.$inferInsert;
 /** One credit: the person by TMDB id, written to `people` and `title_credits`. */
 export type CreditRow = { tmdbId: number; name: string; role: "director" | "creator" | "cast"; ordinal: number };
-/** One `/movie/{id}` or `/tv/{id}` answer, parsed. A film has no seasons. */
-export type TmdbTitle = { title: TitleRow; seasons: SeasonRow[]; credits: CreditRow[] };
+/** A film's TMDB collection as `belongs_to_collection` names it (task 8.5): the franchise the add offers. */
+export type CollectionRef = { id: number; name: string };
+/** One `/movie/{id}` or `/tv/{id}` answer, parsed. A film has no seasons; a show has no collection. */
+export type TmdbTitle = { title: TitleRow; seasons: SeasonRow[]; credits: CreditRow[]; collection: CollectionRef | null };
 
 type Failure =
   | { status: "rate_limited"; retryIn: number }
@@ -63,7 +66,7 @@ type Raw = {
   release_date?: unknown; first_air_date?: unknown; poster_path?: unknown; backdrop_path?: unknown;
   runtime?: unknown; episode_run_time?: unknown; last_episode_to_air?: { runtime?: unknown } | null;
   status?: unknown; genres?: unknown; networks?: unknown; production_companies?: unknown;
-  imdb_id?: unknown; belongs_to_collection?: { id?: unknown } | null; genre_ids?: unknown;
+  imdb_id?: unknown; belongs_to_collection?: { id?: unknown; name?: unknown } | null; genre_ids?: unknown;
   seasons?: unknown; created_by?: unknown; credits?: { cast?: unknown; crew?: unknown } | null;
 };
 
@@ -162,7 +165,52 @@ export function toTitle(kind: TitleKind, body: unknown): TmdbTitle | null {
       : credited(list<Person>(r.created_by), "creator")),
     ...credited(cast, "cast", CAST_LIMIT),
   ];
-  return { title, seasons: seasonRows, credits };
+  const collectionName = str(r.belongs_to_collection?.name);
+  const collection = title.tmdbCollectionId && collectionName ? { id: title.tmdbCollectionId, name: collectionName } : null;
+  return { title, seasons: seasonRows, credits, collection };
+}
+
+/** Films a collection's *Create* reads at most (task 8.5): more than any TMDB collection holds. */
+export const COLLECTION_PARTS = 50;
+
+/** One film of a collection, as `/collection/{id}` lists it. `releaseDate` is TMDB's `YYYY-MM-DD`, null when unknown. */
+export type CollectionPart = { tmdbId: number; name: string; releaseDate: string | null };
+/** A `/collection/{id}` answer, parsed: its films in release order. */
+export type TmdbCollection = { id: number; name: string; posterPath: string | null; parts: CollectionPart[] };
+export type CollectionAnswer = { status: "ok"; collection: TmdbCollection } | Failure;
+
+/**
+ * One `/collection/{id}` answer (task 8.5, TASK-193) as its name, poster and films, or null when it has no id
+ * or name. The films are in release order: by `release_date`, an undated film last, a tie in TMDB's order
+ * (the sort is stable); each film once, at most `COLLECTION_PARTS`.
+ */
+export function toCollection(body: unknown): TmdbCollection | null {
+  const r = (body ?? {}) as { id?: unknown; name?: unknown; poster_path?: unknown; parts?: unknown };
+  const id = whole(r.id);
+  const name = str(r.name);
+  if (!id || !name) return null;
+  const seen = new Set<number>();
+  const parts = list<{ id?: unknown; title?: unknown; release_date?: unknown }>(r.parts).flatMap((p) => {
+    const tmdbId = whole(p.id);
+    const title = str(p.title);
+    if (!tmdbId || !title || seen.has(tmdbId)) return [];
+    seen.add(tmdbId);
+    const date = typeof p.release_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(p.release_date) ? p.release_date : null;
+    return [{ tmdbId, name: title, releaseDate: date }];
+  });
+  // Stable: ISO dates compare as text, and an undated film sorts after every dated one.
+  parts.sort((a, b) => (a.releaseDate === b.releaseDate ? 0 : a.releaseDate === null ? 1 : b.releaseDate === null ? -1
+    : a.releaseDate < b.releaseDate ? -1 : 1));
+  return { id, name, posterPath: str(r.poster_path), parts: parts.slice(0, COLLECTION_PARTS) };
+}
+
+/** A TMDB collection's films in release order (task 8.5): read when the owner accepts a *Create* offer, never on a render. */
+export async function readCollection(collectionId: number): Promise<CollectionAnswer> {
+  if (!whole(collectionId)) return { status: "error", reason: "not_found" };
+  const a = await get(`collection/${collectionId}`, { language: "en-US" });
+  if (a.status !== "ok") return a;
+  const collection = toCollection(a.body);
+  return collection ? { status: "ok", collection } : { status: "error", reason: "failed" };
 }
 
 /** `TMDB_API_KEY` as TMDB takes it: a v4 read token (a JWT) as a Bearer header, a v3 key as `api_key`. */

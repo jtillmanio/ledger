@@ -51,16 +51,27 @@ export async function writeTitle(tx: Tx, { title, seasons: seasonRows, credits }
 
   await tx.delete(titleCredits).where(eq(titleCredits.titleId, id));
   if (credits.length) {
-    // In tmdb_id order, so two writes sharing people lock their rows in one order and never deadlock.
-    const persons = [...new Map(credits.map((c) => [c.tmdbId, c.name])).entries()].sort(([x], [y]) => x - y);
-    await tx.insert(people)
-      .values(persons.map(([tmdbId, name]) => ({ id: `person-${tmdbId}`, tmdbId, name })))
-      .onConflictDoUpdate({ target: people.tmdbId, set: { name: sql`excluded.name` } });
+    const persons = await upsertPeople(tx, credits);
     const ids = new Map((await tx.select({ id: people.id, tmdbId: people.tmdbId }).from(people)
-      .where(inArray(people.tmdbId, persons.map(([tmdbId]) => tmdbId)))).map((p) => [p.tmdbId, p.id]));
+      .where(inArray(people.tmdbId, persons))).map((p) => [p.tmdbId, p.id]));
     await tx.insert(titleCredits).values(credits.map((c) => ({
       titleId: id, personId: ids.get(c.tmdbId)!, role: c.role, ordinal: c.ordinal,
     })));
   }
   return id;
+}
+
+/**
+ * Upsert the people these credits name, in one statement, in tmdb_id order, so two writes sharing people lock
+ * their rows in one order and never deadlock. A write of several titles in one transaction (a collection's
+ * *Create*, task 8.5) calls it once with every title's credits before writing any of them, so each title's own
+ * upsert then touches only rows it already holds. Answers the people's tmdb ids.
+ */
+export async function upsertPeople(tx: Tx, credits: TmdbTitle["credits"]): Promise<number[]> {
+  const persons = [...new Map(credits.map((c) => [c.tmdbId, c.name])).entries()].sort(([x], [y]) => x - y);
+  if (persons.length === 0) return [];
+  await tx.insert(people)
+    .values(persons.map(([tmdbId, name]) => ({ id: `person-${tmdbId}`, tmdbId, name })))
+    .onConflictDoUpdate({ target: people.tmdbId, set: { name: sql`excluded.name` } });
+  return persons.map(([tmdbId]) => tmdbId);
 }
