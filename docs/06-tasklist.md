@@ -718,7 +718,7 @@ with the task that first reads it.
 
 | Done | # | Task | Size | Notes | Depends on |
 |---|---|---|---|---|---|
-|  | 8.7 → TASK-195, TASK-196, TASK-197 | Watch dashboard | M |  | 8.3 |
+| ✅ | 8.7 → TASK-195, TASK-196, TASK-197 | Watch dashboard | M |  | 8.3 |
 |  | 8.8 → TASK-198, TASK-199, TASK-200 | Watch status: In flight · Up next · Done | S |  | 1.9, 8.3 |
 | ✅ | 8.6 → TASK-201, TASK-202 | Title shelves | S |  | — |
 |  | 8.9 → TASK-203, TASK-204, TASK-205 | Refresh shows: new seasons and where to watch | M |  | 8.1, 8.3 |

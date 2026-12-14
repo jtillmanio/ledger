@@ -33,6 +33,11 @@ A title shows where it streams with the date that was checked, greyed when it's 
   (one row per title and region), which exists even when TMDB lists nothing (*Not streaming · checked 3 Oct*);
   no check row means never checked. A soft-deleted title keeps its `title_providers` rows, so every reader
   (the sheet, the filter) joins `titles` with `deleted_at IS NULL` (hard rule 4).
+- *From TASK-197 (8.7, PR #484):* *Where to watch* on the watch dashboard's Now hero (frame B1, a grey link:
+  *Where to watch: Disney+ · as of 3 Nov*) isn't drawn: it needs the hero title's snapshot with its check's
+  date, one more read on `/watch` (`src/app/watch/page.tsx`, one `Promise.all` wave; the hero is
+  `src/components/WatchNow.tsx`). Draw it with this task's states (not checked, nothing listed, older than
+  30 days), and raise `test/query-budget.test.ts`'s `/watch` entry from 6 queries to 7 (still one wave).
 
 ## Acceptance criteria
 

@@ -3183,6 +3183,14 @@ at rest.
 
 *From 1.8a (task/1.8a-tokens-control-states):* in `design/mockups.html` the telescope frame's stub label overlaps the run-rail end label (`+10 runs · 244` over `244`, `+11 runs · 238` over `641`), phone and desktop. It predates 1.8a's 11px floor; the real geometry (`layout.ts`) should fold or drop the label, never overlap it.
 
+*From TASK-197 (8.7, PR #484):* `src/components/telescope/layout.ts` exists, built for the watch dashboard's
+Position card in the shape below: `allocate`, `overflow(counts, head, W, gap, min)`, `layoutRail` (one or the
+other, by § 5.1), `fitLabel` and `isStub`, with `test/telescope-layout.test.ts` holding § 5.3's numbers. This
+item adds `niceStep` and its own Check's tests to it rather than writing it again. One open question for 2.5b's
+plan: the watch card's rail cells are not links, because a 14–18px cell is under the UX floor's 24px target
+(axe's target-size); its rails are lists a screen reader reads and the ladder carries the link. The comics cells
+are `<a href>` here (and design § 5), so 2.5b settles how a cell under 24px meets the floor.
+
 Split (R3-12): **2.5 is `layout.ts` and its unit tests** (pure geometry, no DOM);
 **2.5b** draws the rails and the ladder from it. The comics "now" slot: three
 **horizontal** rails stacked top to bottom — the track's blocks, the block's runs,
@@ -8177,7 +8185,7 @@ that franchise; that a hand-made franchise accepts both a film and a show; and
 that `franchise_progress` counts a fully-watched show as watched via
 `show_progress`.
 
-### ☐ 8.7 Watch dashboard · M
+### ☑ 8.7 Watch dashboard · M
 `/watch` becomes a dashboard and the list moves to `/watch/list`. Same five
 slots as comics and books. Depends on 8.3.
 

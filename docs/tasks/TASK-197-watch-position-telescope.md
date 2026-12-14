@@ -1,7 +1,7 @@
 ---
 id: TASK-197
 title: 8.7 Watch dashboard (3 of 3) — Position: the franchise → seasons telescope card
-status: In progress
+status: Review
 depends_on: [TASK-196, TASK-193]
 size: M
 model: opus
@@ -30,17 +30,17 @@ The watch dashboard shows where the show you're watching sits: its franchise's t
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves, in the browser: the franchise rail renders 7 of 14 for a seeded Star Wars franchise. TASK-195 and TASK-196 prove the rest; this part's merge ticks 8.7):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves, in the browser: the franchise rail renders 7 of 14 for a seeded Star Wars franchise. TASK-195 and TASK-196 prove the rest; this part's merge ticks 8.7):
 test that a show with season 1 watched and season 2 watching appears
 once in Now and not in Up next; that a show with every season watched appears in
 neither; that the genre filter narrows the queue without changing its order; and
 that the franchise rail renders 7 of 14 for a seeded Star Wars franchise.
 A show untouched for 29 days renders under *Paused* in grey, and one touched
 yesterday does not. The feel-pass screenshots.
-- [ ] AC-2: Given the seeded 14-title franchise with 7 watched, the coarse rail reads *7 of 14* and marks the current show, and the card's stripe is the franchise's hue.
-- [ ] AC-3: Given a show in no franchise, the card draws one rail of its seasons and no franchise heading.
-- [ ] AC-4: `SeasonRowsSkeleton` at 360px is within 2px of the drawn season rows' height.
-- [ ] AC-5: The Position card meets the UX floor (`docs/04-design.md` § 10. The UX floor): its counts and names are text a screen reader reads, not colour alone, contrast in light and dark, reduced motion respected, screenshots at each `ui.viewports` width.
+- [x] AC-2: Given the seeded 14-title franchise with 7 watched, the coarse rail reads *7 of 14* and marks the current show, and the card's stripe is the franchise's hue.
+- [x] AC-3: Given a show in no franchise, the card draws one rail of its seasons and no franchise heading.
+- [x] AC-4: `SeasonRowsSkeleton` at 360px is within 2px of the drawn season rows' height.
+- [x] AC-5: The Position card meets the UX floor (`docs/04-design.md` § 10. The UX floor): its counts and names are text a screen reader reads, not colour alone, contrast in light and dark, reduced motion respected, screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -68,6 +68,19 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
   one more read on `/watch` (`title_providers` with its `title_provider_checks` date) and the query budget's `/watch`
   entry raised by one. It belongs with TASK-205, which builds the snapshot's reads and its stale, empty and pending
   states. (approved at plan) → docs/tasks/TASK-205-where-to-watch-screen.md § Context
+- `src/components/telescope/layout.ts` already exists in roadmap 2.5's shape (allocate, overflow, layoutRail,
+  fitLabel, isStub, with § 5.3's numbers in `test/telescope-layout.test.ts`); 2.5 adds `niceStep` to it, and 2.5b
+  settles how a comics cell under 24px meets the floor while being a link → docs/05-roadmap.md § 2.5
+- Candidate decision: a telescope cell under 24px is not a link; each rail is a named list and the ladder carries the
+  link (differs from `docs/04-design.md` § 5's "Cells are links") → docs/OWNER-CHECKLIST.md § Approvals from follow-ups
+- `watchPosition` builds the card's data for every show Now holds, though the page draws the first (schema-reviewer's
+  minor) → not tracked: Now holds a handful of shows for one user; the extra rows cost nothing measurable
+- B1's design caption *A show in no franchise draws one rail: its seasons.* → not tracked: an annotation on the frame,
+  not copy the card shows
+- A film as the Now hero gets no Position card → not tracked: no frame draws one, and a film has no seasons rail
+- `test/e2e/skeletons.spec.ts`'s run-rows and plan-rail tests fail together on a cold local `next dev` (a hydration
+  redraw over the staged markup) and pass alone → not tracked: local dev server only; CI runs against a build and is
+  green
 
 ## Plan
 
@@ -137,9 +150,20 @@ Approved by the owner with the recommendations below (2026-12-14, "approve plan 
 - The browser suite's budget (D-161) is over on main; new browser tests are kept to two plus the reworked floor.
   If `e2e-budget` fails, the `e2e-growth` label is the owner's call.
 
+**Revision 1 (close-out).** `layout.ts` takes roadmap 2.5's API, so 2.5 extends it rather than rewriting it:
+`allocate(counts, W, gap, min)` returns `{i, x, w, floored}`, `overflow(counts, head, W, gap, min)` returns cells and
+`{stub, side, from, to, count, sum, x, w}` stubs, `fitLabel` returns `""` when nothing fits, plus `isStub` and
+`layoutRail` (one or the other by § 5.1). The 1-rail card also keeps the ladder's counts on one line at 360px and hides
+the *seasons* unit badge from screen readers (the kick already says it).
+
 ## Review log
 
-_Filled by /implement-task. One line per round._
+- Verify R1 FAIL(1) (control-states: literal radii) → R2 PASS → R3 PASS (after revision 1)
+- Audit R1 PASS (advisories taken: the motion assertion; the plan's test names)
+- Spec R1 CHANGES (the follow-up's destination) → fixed | Schema R1 APPROVE (minor: a drift test, added)
+- UI R1 NOT RUN (no show in Now on the dev data) → R2 PASS, the 1-rail card at every width, light and dark; the
+  2-rail card is proved by the browser suite's screenshots; the dev data restored as found
+- CI R1 PASS (564f8f37) → R2 on 72290659 → R3 on the close-out head
 
 ## Blocked
 
@@ -147,7 +171,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 3
+- Review rounds: 1 (spec, schema, audit), 2 (UI)
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 1
