@@ -741,6 +741,9 @@ test("a finished series offers Reread, by keyboard; it follows it Reading from t
     await screenshot(page, info, "series-reread");
 
     await page.goto("/progress");
+    // The loading skeleton streams first and is swapped out: until it goes there are two <main>s, and floor's
+    // locator('main') is ambiguous (the rows below are matched in the hidden streamed content before the swap).
+    await expect(page.locator("main[aria-busy]")).toHaveCount(0);
     const row = page.locator(".prog-rows[aria-label='In the middle of'] .prog-item").filter({
       has: page.locator(".prog-name", { hasText: new RegExp(`^${s.name}$`) }),
     });
