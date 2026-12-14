@@ -71,6 +71,9 @@ export async function POST(req: Request) {
       // In `POST /api/shelves`'s words: the screen puts it under the name field.
       return NextResponse.json({ reason: "taken", error: `You already have a shelf called ${result.name}.` }, { status: 409 });
     }
+    if (result.reason === "wrong-kind") {
+      return NextResponse.json({ reason: "wrong-kind", error: "That is a titles shelf. Books go on a book shelf." }, { status: 400 });
+    }
     return result.reason === "gone"
       ? NextResponse.json(
         { error: "A matched book is no longer in your library. Review your list and try again.", missing: result.missing },

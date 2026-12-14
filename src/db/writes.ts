@@ -2869,8 +2869,11 @@ export type AddedEntry = {
   newShelf?: boolean;
 };
 
-/** An add refused before it wrote anything: the shelf isn't yours, or a new shelf's name is in use (`name`: the shelf that has it). */
-type Refused = { ok: false; reason: "no-shelf" } | { ok: false; reason: "taken"; name: string };
+/**
+ * An add refused before it wrote anything: the shelf isn't yours, or is a titles shelf (`wrong-kind`, task 8.6: a
+ * shelf holds books or titles, never both, 2.5e), or a new shelf's name is in use (`name`: the shelf that has it).
+ */
+type Refused = { ok: false; reason: "no-shelf" | "wrong-kind" } | { ok: false; reason: "taken"; name: string };
 
 export type AddBooksResult =
   | ({
@@ -2912,11 +2915,14 @@ async function ownShelf(tx: Tx, userId: string, shelfId: string) {
 
 /**
  * Refuses an add before it writes anything (called under `addLock`): a shelf
- * that isn't one of your book shelves, or a new shelf's name already in use.
+ * that isn't one of your book shelves (one of your titles shelves is `wrong-kind`, task 8.6),
+ * or a new shelf's name already in use.
  */
 async function refuseDestination(tx: Tx, userId: string, destination: Destination): Promise<Refused | null> {
   if (destination.kind === "shelf" && !(await ownShelf(tx, userId, destination.shelfId))) {
-    return { ok: false, reason: "no-shelf" };
+    const [other] = await tx.select({ id: shelves.id }).from(shelves).where(and(
+      eq(shelves.id, destination.shelfId), eq(shelves.userId, userId), eq(shelves.kind, "titles"), isNull(shelves.deletedAt)));
+    return { ok: false, reason: other ? "wrong-kind" : "no-shelf" };
   }
   if (destination.kind === "new_shelf") {
     const taken = await shelfNamed(tx, userId, shelfName(destination.name));
