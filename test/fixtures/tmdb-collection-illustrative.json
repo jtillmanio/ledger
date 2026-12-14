@@ -1,0 +1,30 @@
+{
+  "id": 999001,
+  "name": "Illustrative Collection",
+  "overview": "An illustrative TMDB /collection/{id} answer (task 8.5): three films, listed out of release order, the collection tmdb-movie.json belongs to.",
+  "poster_path": "/illustrative-collection.jpg",
+  "backdrop_path": null,
+  "parts": [
+    {
+      "id": 999101,
+      "title": "Illustrative Two",
+      "media_type": "movie",
+      "release_date": "2024-05-01",
+      "poster_path": null
+    },
+    {
+      "id": 545611,
+      "title": "Everything Everywhere All at Once",
+      "media_type": "movie",
+      "release_date": "2022-03-24",
+      "poster_path": null
+    },
+    {
+      "id": 999100,
+      "title": "Illustrative Prequel",
+      "media_type": "movie",
+      "release_date": "2019-01-10",
+      "poster_path": null
+    }
+  ]
+}

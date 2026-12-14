@@ -379,6 +379,13 @@
       "when": 1797148112592,
       "tag": "0053_follow_reread_from",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1797258513344,
+      "tag": "0054_franchise_indexes",
+      "breakpoints": true
     }
   ]
 }

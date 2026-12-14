@@ -860,14 +860,24 @@ export const franchises = pgTable("franchises", {
 }, (t) => ({
   parent: foreignKey({ name: "franchises_parent_id_franchises_id_fk", columns: [t.parentId], foreignColumns: [t.id] }),
   hue: check("franchises_hue_check", sql`${t.hue} BETWEEN 1 AND 8`),
+  // One franchise per TMDB collection (task 8.5): an add's *Join* names it, and two *Create*s can't both win.
+  collection: unique("franchises_tmdb_collection_id_key").on(t.tmdbCollectionId),
+  // A franchise's children: nesting refuses a franchise that has some (one level, 2.5d).
+  byParent: index("franchises_parent_id_idx").on(t.parentId),
 }));
 
+// release_ordinal is contiguous 1…N in a franchise; chronology_ordinal 1…M over the titles placed in story
+// order, NULL for one unplaced (task 8.5). Written only through src/db/franchise-writes.ts.
 export const franchiseTitles = pgTable("franchise_titles", {
   franchiseId: text("franchise_id").notNull().references(() => franchises.id, { onDelete: "cascade" }),
   titleId: text("title_id").notNull().references(() => titles.id, { onDelete: "cascade" }),
   releaseOrdinal: integer("release_ordinal"),       // release order
   chronologyOrdinal: integer("chronology_ordinal"), // in-universe order, optional
-}, (t) => ({ pk: primaryKey({ columns: [t.franchiseId, t.titleId] }) }));
+}, (t) => ({
+  pk: primaryKey({ columns: [t.franchiseId, t.titleId] }),
+  // A title's franchises (the add's offer, its sheet), read from the title's side (TASK-182's open question).
+  byTitle: index("franchise_titles_title_id_idx").on(t.titleId),
+}));
 
 // A person TMDB credits, one row however many titles credit them (2.12, 2.20).
 export const people = pgTable("people", {

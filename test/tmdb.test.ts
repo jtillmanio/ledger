@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";
 import { testSql, truncateAll } from "./db";
+import COLLECTION from "./fixtures/tmdb-collection-illustrative.json";
 import MOVIE from "./fixtures/tmdb-movie.json";
 import SEARCH from "./fixtures/tmdb-search-dune.json";
 import TV from "./fixtures/tmdb-tv-two-seasons.json";
@@ -129,6 +130,9 @@ describe("/tv/{id} populates the full seasons array in one call (AC-1)", () => {
       imdbId: "tt6710474", tmdbCollectionId: 999001,
     });
     expect(t.seasons).toEqual([]);
+    expect(t.collection).toEqual({ id: 999001, name: "Illustrative Collection" });
+    expect(tmdb.toTitle("movie", { ...MOVIE, belongs_to_collection: null })?.collection).toBeNull();
+    expect(tmdb.toTitle("tv", TV)?.collection).toBeNull();
     expect(t.credits.filter((c) => c.role === "director").map((c) => [c.name, c.ordinal]))
       .toEqual([["Daniel Kwan", 1], ["Daniel Scheinert", 2]]);
     expect(t.credits.filter((c) => c.role === "cast").map((c) => c.name)).toEqual(["Film Cast One", "Film Cast Two"]);
@@ -142,6 +146,30 @@ describe("/tv/{id} populates the full seasons array in one call (AC-1)", () => {
 
   it("a title TMDB doesn't have answers not_found", async () => {
     expect(await tmdb.readTitle("tv", 1)).toEqual({ status: "error", reason: "not_found" });
+  });
+});
+
+describe("/collection/{id} lists a collection's films in release order (task 8.5, TASK-193)", () => {
+  it("one request; the films by release date whatever TMDB's order, each once, an undated one last", async () => {
+    answer = ({ url }) => (url.pathname === `/3/collection/${COLLECTION.id}` ? Response.json(COLLECTION) : fromFixtures({ url, authorization: null }));
+    const a = await tmdb.readCollection(COLLECTION.id);
+    expect(calls.map((c) => c.url.pathname)).toEqual([`/3/collection/${COLLECTION.id}`]);
+    expect(a).toEqual({ status: "ok", collection: {
+      id: 999001, name: "Illustrative Collection", posterPath: "/illustrative-collection.jpg",
+      parts: [
+        { tmdbId: 999100, name: "Illustrative Prequel", releaseDate: "2019-01-10" },
+        { tmdbId: 545611, name: "Everything Everywhere All at Once", releaseDate: "2022-03-24" },
+        { tmdbId: 999101, name: "Illustrative Two", releaseDate: "2024-05-01" },
+      ],
+    } });
+    const parts = [{ id: 3, title: "Undated", release_date: "" }, { id: 2, title: "B", release_date: "2001-01-01" },
+      { id: 2, title: "B again", release_date: "2001-01-01" }, { id: 1, title: "A", release_date: "2000-01-01" }];
+    expect(tmdb.toCollection({ id: 7, name: "X", parts })?.parts.map((p) => p.tmdbId)).toEqual([1, 2, 3]);
+    expect(tmdb.toCollection({ id: 7, parts })).toBeNull();
+  });
+
+  it("a collection TMDB doesn't have answers not_found", async () => {
+    expect(await tmdb.readCollection(5)).toEqual({ status: "error", reason: "not_found" });
   });
 });
 
