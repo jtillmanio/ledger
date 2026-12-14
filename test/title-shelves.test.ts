@@ -26,6 +26,7 @@ let bq: typeof import("../src/db/queries");
 let list: typeof import("../src/app/api/watch/shelves/route");
 let one: typeof import("../src/app/api/watch/shelves/[id]/route");
 let books: typeof import("../src/app/api/books/route");
+let bulk: typeof import("../src/app/api/books/bulk/route");
 let appSql: { end: () => Promise<void> };
 
 beforeAll(async () => {
@@ -38,6 +39,7 @@ beforeAll(async () => {
   list = await import("../src/app/api/watch/shelves/route");
   one = await import("../src/app/api/watch/shelves/[id]/route");
   books = await import("../src/app/api/books/route");
+  bulk = await import("../src/app/api/books/bulk/route");
   appSql = (await import("../src/db")).sql;
 });
 
@@ -46,8 +48,8 @@ afterAll(async () => {
   await sql.end();
 });
 
-// Four thrillers (Zodiac a film, Alien a film, Mindhunter a show, Fargo a film), added to the catalog in that
-// order, which is not the list's order (by name); Heat is a crime film. Three shelves of yours: Noir (a
+// Three thrillers (Zodiac a film, Alien a film, Mindhunter a show), added to the catalog in that order, which is
+// not the list's order (by name); Fargo and Heat are crime films. Three shelves of yours: Noir (a
 // titles shelf), Fiction (a books shelf) and Crime nights (a titles shelf); a book shelf and a titles shelf
 // belong to someone else; and a book, dt1.
 beforeEach(async () => {
@@ -60,7 +62,7 @@ beforeEach(async () => {
   await film(sql, "movie-1", { name: "Zodiac", genres: ["Thriller"], year: 2007 });
   await film(sql, "movie-2", { name: "Alien", genres: ["Thriller"], year: 1979 });
   await show(sql, "tv-3", 2, { name: "Mindhunter", genres: ["Thriller"], year: 2017 });
-  await film(sql, "movie-4", { name: "Fargo", genres: ["Thriller"], year: 1996 });
+  await film(sql, "movie-4", { name: "Fargo", genres: ["Crime"], year: 1996 });
   await film(sql, "movie-5", { name: "Heat", genres: ["Crime"], year: 1995 });
   await sql`
     INSERT INTO shelves (id, name, user_id, kind) VALUES
@@ -85,6 +87,9 @@ function patch(id: string, body: unknown) {
 function del(id: string) {
   return one.DELETE(new Request(`http://ledger.test/api/watch/shelves/${id}`, { method: "DELETE" }),
     { params: Promise.resolve({ id }) });
+}
+function pasteTo(destination: unknown) {
+  return bulk.POST(new Request("http://ledger.test/api/books/bulk", json({ items: [{ use: "dt1" }, { use: "dt2" }], destination }, "POST")));
 }
 function addBookTo(destination: unknown) {
   return books.POST(new Request("http://ledger.test/api/books", json({ item: { use: "dt1" }, destination }, "POST")));
@@ -113,12 +118,22 @@ async function snapshot() {
   };
 }
 
-/** What the list shows for the Thriller filter, in the list's order (by name). */
+/** What the list shows for the Thriller filter: three titles, in the list's order (by name). */
 async function thrillers() {
   return (await q.watchList({ genres: ["Thriller"] })).map((r) => r.id);
 }
 
 describe("the kind guard (AC-1)", () => {
+  it("a pasted list can't go on a title shelf either: 400, and nothing is written", async () => {
+    const before = await snapshot();
+    const res = await pasteTo({ kind: "shelf", shelfId: "noir" });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ reason: "wrong-kind" });
+    expect(await w.addBooks(USER, [{ use: "dt1" }, { use: "dt2" }], { kind: "shelf", shelfId: "noir" })).toEqual({ ok: false, reason: "wrong-kind" });
+    expect((await pasteTo({ kind: "shelf", shelfId: "nowhere" })).status).toBe(409);
+    expect(await snapshot()).toEqual(before);
+  });
+
   it("a book can't be added to a title shelf: 400, and nothing is written", async () => {
     const before = await snapshot();
     const res = await addBookTo({ kind: "shelf", shelfId: "noir" });
@@ -230,13 +245,13 @@ describe("a shelf of films and shows (AC-1)", () => {
 describe("Add these to a shelf… (AC-1, AC-2)", () => {
   it("a list filtered to titles adds a row each, in the list's order; Undo removes them; a later title doesn't join", async () => {
     const shown = await thrillers();
-    expect(shown).toEqual(["movie-2", "movie-4", "tv-3", "movie-1"]); // Alien, Fargo, Mindhunter, Zodiac: by name
-    const three = shown.slice(0, 3);
+    expect(shown).toEqual(["movie-2", "tv-3", "movie-1"]); // Alien, Mindhunter, Zodiac: by name, not as added
+    const three = shown;
     const res = await post({ titleIds: three, shelfId: "noir" });
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body).toMatchObject({ ok: true, change: { shelfId: "noir", created: false, added: three } });
-    expect(await rows()).toEqual(["noir:movie-2:1", "noir:movie-4:2", "noir:tv-3:3"]);
+    expect(await rows()).toEqual(["noir:movie-2:1", "noir:tv-3:2", "noir:movie-1:3"]);
 
     // A title added to the catalog afterwards, matching the filter, is not on the shelf: it doesn't follow.
     await film(sql, "movie-6", { name: "Brazil", genres: ["Thriller"], year: 1985 });
@@ -250,7 +265,8 @@ describe("Add these to a shelf… (AC-1, AC-2)", () => {
   });
 
   it("adds to a new shelf in the same write, and its undo removes the shelf too", async () => {
-    const three = (await thrillers()).slice(0, 3);
+    const three = await thrillers();
+    expect(three).toHaveLength(3);
     const res = await post({ titleIds: three, newShelf: "  Rainy  nights " });
     expect(res.status).toBe(200);
     const body = await res.json();
