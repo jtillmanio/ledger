@@ -366,6 +366,19 @@ describe("Position: the franchise → seasons telescope's read", () => {
     expect(await w.watchPosition(DAY)).toEqual([]);
   });
 
+  it("holds exactly the shows Now holds, at Now's season, beside a Paused one", async () => {
+    for (const [id, started] of [["tv-1", 2], ["tv-2", 20], ["tv-3", 35]] as const) {
+      await show(sql, id, 3);
+      await season(sql, id, 1, "watched", { watched: daysBefore(DAY, started + 1) });
+      await season(sql, id, 2, "watching", { started: daysBefore(DAY, started) });
+    }
+    await film(sql, "movie-4", { status: "watching" });
+    const now = (await w.watchNow(DAY)).filter((r) => r.kind === "tv");
+    const position = await w.watchPosition(DAY);
+    expect(position.map((p) => [p.id, p.season_number]).sort()).toEqual(now.map((r) => [r.id, r.season_number]).sort());
+    expect(position.map((p) => p.id).sort()).toEqual(["tv-1", "tv-2"]);
+  });
+
   it("takes the nested franchise over its parent, and leaves a removed title out of the rail", async () => {
     await show(sql, "tv-1", 2, { name: "Andor" });
     await season(sql, "tv-1", 1, "watching", { started: daysBefore(DAY, 1) });

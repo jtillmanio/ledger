@@ -67,7 +67,7 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 - *Where to watch* on the Now hero (frame B1: *Where to watch: Disney+ · as of 3 Nov*, a grey link), TASK-196's note:
   one more read on `/watch` (`title_providers` with its `title_provider_checks` date) and the query budget's `/watch`
   entry raised by one. It belongs with TASK-205, which builds the snapshot's reads and its stale, empty and pending
-  states. (approved at plan)
+  states. (approved at plan) → docs/tasks/TASK-205-where-to-watch-screen.md § Context
 
 ## Plan
 
