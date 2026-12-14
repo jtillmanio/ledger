@@ -856,3 +856,57 @@ export async function watchDone(): Promise<WatchDone> {
   `;
   return row;
 }
+
+/** A title shelf for the picker (*Add these to a shelf…*): its name and how many live titles it holds. */
+export type TitleShelfSummary = { id: string; name: string; titles: number };
+
+/**
+ * Your title shelves, by name (task 8.6, TASK-201), each with the live titles on it: counted here on every
+ * read, never stored (hard rule 2), and a soft-deleted title or shelf is left out (hard rule 4). A book shelf
+ * and another reader's shelf are no part of it.
+ */
+export async function titleShelves(userId: string): Promise<TitleShelfSummary[]> {
+  return sql<TitleShelfSummary[]>`
+    SELECT s.id, s.name,
+           (SELECT COUNT(*)::int FROM shelf_titles st JOIN titles t ON t.id = st.title_id AND t.deleted_at IS NULL
+            WHERE st.shelf_id = s.id) AS titles
+    FROM shelves s
+    WHERE s.user_id = ${userId} AND s.kind = 'titles' AND s.deleted_at IS NULL
+    ORDER BY lower(s.name), s.id
+  `;
+}
+
+/** A title on a shelf's page: what the list shows of it, and why it is on this shelf. */
+export type ShelfTitleRow = {
+  kind: "movie" | "tv";
+  id: string;
+  name: string;
+  release_year: number | null;
+  poster_path: string | null;
+  /** This placement's note: the same title on another shelf has its own. */
+  note: string | null;
+};
+
+/** One of your title shelves with its live titles in shelf order. */
+export type TitleShelfDetail = { id: string; name: string; description: string | null; rows: ShelfTitleRow[] };
+
+/**
+ * One of your title shelves with its live titles in shelf order (task 8.6, TASK-201), films and shows together,
+ * each with its note; null when it isn't one of your live title shelves. A title soft-deleted after it was
+ * shelved keeps its row (and its place) and is left out here. Two statements, one wave.
+ */
+export async function titleShelfDetail(userId: string, shelfId: string): Promise<TitleShelfDetail | null> {
+  const [[shelf], rows] = await Promise.all([
+    sql<{ id: string; name: string; description: string | null }[]>`
+      SELECT id, name, description FROM shelves
+      WHERE id = ${shelfId} AND user_id = ${userId} AND kind = 'titles' AND deleted_at IS NULL`,
+    sql<ShelfTitleRow[]>`
+      SELECT t.kind, t.id, t.name, t.release_year, t.poster_path, st.note
+      FROM shelf_titles st
+      JOIN shelves s ON s.id = st.shelf_id AND s.user_id = ${userId} AND s.kind = 'titles' AND s.deleted_at IS NULL
+      JOIN titles t ON t.id = st.title_id AND t.deleted_at IS NULL
+      WHERE st.shelf_id = ${shelfId}
+      ORDER BY st.ordinal, t.id`,
+  ]);
+  return shelf ? { ...shelf, rows } : null;
+}

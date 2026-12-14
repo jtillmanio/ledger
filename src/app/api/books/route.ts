@@ -74,6 +74,10 @@ export async function POST(req: Request) {
     if (result.reason === "taken") {
       return NextResponse.json({ reason: "taken", error: `You already have a shelf called ${result.name}.` }, { status: 409 });
     }
+    // A titles shelf holds titles, never books (task 8.6): not a shelf that is gone, so a 400, not a 409.
+    if (result.reason === "wrong-kind") {
+      return NextResponse.json({ reason: "wrong-kind", error: "That is a titles shelf. Books go on a book shelf." }, { status: 400 });
+    }
     return NextResponse.json({
       error: result.reason === "gone"
         ? "That book is no longer in your library. Search again."
