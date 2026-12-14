@@ -28,6 +28,7 @@ Every director, creator and cast member has a page listing the titles in your wa
 - Studios and networks get 8.3's filters and saved views, not pages (data model 2.5d).
 - Decisions: D-74; data model 2.5d, 2.20. Design: B31.
 - *From TASK-187 (8.3, PR #444):* the watch list's row names a film's director and a show's creator on its second line (*Directed by …*, *Created by …*; `src/components/TitleRow.tsx`, `watchList()`'s `person`) as plain text: this task makes the name the link to that person's page, and the read would then carry the person's id beside the name.
+- *From TASK-202 (8.6, PR #485):* *Add these to a shelf…* is `src/components/AddToTitleShelf.tsx`: pass it `titleIds` in the page's order. It opens `TitleShelfSheet` (B18) and makes one write with one undo. B18's per-shelf *N of these already on it*, and a submit that counts only the new titles (*Add 5 to …*), need each shelf's member ids in `GET /api/watch/shelves`. 8.6 doesn't do that: its button counts every title shown, and its toast says how many were already on the shelf. This page's picker would show the same thing, so this task may add the member ids.
 
 ## Acceptance criteria
 

@@ -8279,7 +8279,7 @@ dropped film appears only under Stopped; the genre filter narrows Up next
 without reordering it. A returning show with every season watched is under
 *Waiting for a new season*, not in Done.
 
-### ☐ 8.6 Title shelves · S
+### ☑ 8.6 Title shelves · S
 `shelves.kind = 'titles'` with `shelf_titles`. Same UI as book shelves.
 Distinct from franchises: a franchise is a fact about the work, a shelf is your
 opinion.

@@ -1,7 +1,7 @@
 ---
 id: TASK-202
 title: 8.6 Title shelves (2 of 2) — watch shelves on screen, and Add these to a shelf… on the list
-status: In progress
+status: Review
 depends_on: [TASK-201, TASK-190, TASK-191]
 size: M
 model: sonnet
@@ -29,16 +29,16 @@ You can see your watch shelves, open one with its films and shows in your order 
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves, in the browser: a shelf holding a film and a show renders both, in shelf order, each with its note. TASK-201 proves the data; this part's merge ticks 8.6):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves, in the browser: a shelf holding a film and a show renders both, in shelf order, each with its note. TASK-201 proves the data; this part's merge ticks 8.6):
 test that a book cannot be added to a title shelf, and vice versa.
 A shelf holding a film and a show renders both, in shelf order, each with its
 note. *Add these to a shelf…* on a list filtered to three titles adds three
 `shelf_titles` rows in list order, Undo removes all three, and a title added
 to the catalog afterwards does not join the shelf.
-- [ ] AC-2: On the list filtered to three titles, *Add these to a shelf…* → *New shelf…* named *Nolan* makes the shelf with the three in list order, and the toast's Undo removes them.
-- [ ] AC-3: *Add to shelf…* on a title's sheet lists title shelves only, never book shelves.
-- [ ] AC-4: Reordering a shelf's titles keeps the new order after a reload.
-- [ ] AC-5: Watch shelves meet the UX floor (`docs/04-design.md` § 10. The UX floor): no shelves and an empty shelf drawn, loading and error, reorder by keyboard as well as drag, every control real with a name and ≥ 24px, contrast in light and dark, screenshots at each `ui.viewports` width.
+- [x] AC-2: On the list filtered to three titles, *Add these to a shelf…* → *New shelf…* named *Nolan* makes the shelf with the three in list order, and the toast's Undo removes them.
+- [x] AC-3: *Add to shelf…* on a title's sheet lists title shelves only, never book shelves.
+- [x] AC-4: Reordering a shelf's titles keeps the new order after a reload.
+- [x] AC-5: Watch shelves meet the UX floor (`docs/04-design.md` § 10. The UX floor): no shelves and an empty shelf drawn, loading and error, reorder by keyboard as well as drag, every control real with a name and ≥ 24px, contrast in light and dark, screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -60,7 +60,8 @@ to the catalog afterwards does not join the shelf.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- B18's *N of these already on it* per shelf, and the submit's count of only the new ones (*Add 5 to …*), need each shelf's member ids in `GET /api/watch/shelves`; this task's button counts what is shown and the toast says how many were already on it (approved at plan)
+- B18's *N of these already on it* per shelf, and the submit's count of only the new ones (*Add 5 to …*), need each shelf's member ids in `GET /api/watch/shelves`; this task's button counts what is shown and the toast says how many were already on it (approved at plan) → docs/tasks/TASK-206-watch-person-pages.md § Context
+- The development database lacks migration 0052 (`shelves.deleted_at`, task 5.49), so `/watch/shelves` errors there until it is migrated; the UI walk ran against this worktree's test database instead → not tracked: the owner's `npm run db:refresh` (or a migrate of `.env`'s database) brings it up to date; nothing in this PR causes it
 
 ## Plan
 
@@ -107,6 +108,8 @@ ShelfBooks, watch-queries, nav, globals.css, query-budget and the mockups are.
   live holds no title shelf), the budget and route rows in `docs/02-architecture.md`, `scripts/lib/ci-scope.mjs`
   (`InlineText` and `ShelfBooks` now shared; the four new components watch's), `test/e2e/shard-times.json` (the
   spec's measured time, as 8.8 did), and `docs/review/copy-pass.md` (a `watchshelves` section).
+- The UI walk found *Add these 1 to a shelf…* when a filter leaves one title: it reads *Add this one to a
+  shelf…*, and its sheet says the title *joins* (`AddToTitleShelf`, `test/add-to-title-shelf.test.tsx`).
 
 **Test strategy**
 - AC-1: `title-shelves.spec.ts` › *a shelf renders a film and a show in shelf order with notes* and › *Add these to
@@ -129,13 +132,15 @@ the button counts what is shown and the toast says how many were already on it (
 
 _Filled by /implement-task. One line per round._
 
+Verify R1 FAIL(3: ci-scope, e2e-shards, perf registers) → R2 PASS → R3 PASS (after the 1-title copy fix) | Audit R1 PASS | Spec R1 CHANGES (AC-5 loading/error UNTESTED; copy-pass line moved) → R2 APPROVE | Schema R1 APPROVE | UI R1 NOT RUN (dev DB lacks migration 0052) → R2 PASS on the worktree's test DB (one copy nit fixed: *Add these 1*) | CI R1 green (run 49367768808, all 10 shards)
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 3
+- Review rounds: 2
+- First-pass AC FAILs: 0 (AC-5's loading and error states UNTESTED at spec R1)
+- Plan revisions after approval: 5
