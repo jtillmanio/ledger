@@ -1,7 +1,7 @@
 ---
 id: TASK-193
 title: 8.5 Franchises (1 of 2) — the writes, the TMDB collection offer, and combined progress
-status: Review
+status: Done
 depends_on: [TASK-184]
 size: M
 model: opus
