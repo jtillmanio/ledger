@@ -108,6 +108,7 @@ _Filled by /implement-task. One line per round._
 - Verify R1 PASS | CI R1 PASS (every area, 10/10 shards) | Spec R1 APPROVE | Schema R1 CHANGES (MAJOR people-row deadlock in a multi-film Create; MINOR id race, NUL bytes) → fixed in 225cfc3b
 - Verify R2 PASS | CI R2 PASS | Spec R2 APPROVE | Schema R2 APPROVE (two cosmetic nits → fixed at close-out) | Audit R1 PASS (franchises.test.ts fails to load at base; 3 tmdb tests DISCRIMINATING)
 - Close-out check APPROVE | Verify R3 1 failure: `test/eslint-ignores.test.ts` timed out at 5 s while the machine was loaded (a 963 s run); passes alone, and the diff touches no lint config
+- Drift R1 update first (behind 2: 8.6's title-shelf writes changed `src/db/`, and `package.json` gained a script) → rebased, no conflict | Verify R4 PASS (188 files, 3881 tests)
 
 ## Blocked
 
