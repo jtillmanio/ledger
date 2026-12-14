@@ -6,8 +6,10 @@
 // a show untouched for 29 days is under Paused in grey and one touched yesterday is not (AC-1). Mark S2 watched
 // marks the season with an Undo toast (AC-2); Start S3 and a film's Start navigate and write nothing (AC-3); the
 // list is /watch/list (AC-4); the floor at every width, light and dark, with the loading and error states
-// (AC-5). The reads are test/watch-dashboard.test.ts's (TASK-195); the franchise rail is TASK-197's. Each test
-// sets its own widths and themes, so each runs once, at w390-light.
+// (AC-5). The reads are test/watch-dashboard.test.ts's (TASK-195). Task 8.7, part 3 of 3 (TASK-197; D-179, MR-D10):
+// Position, *Where you are*, reads 7 of 14 for the seeded Star Wars franchise, marks Andor and wears the franchise's
+// hue (AC-1, AC-2), draws one rail for a show in no franchise (AC-3), and joins the floor (AC-5). Each test sets
+// its own widths and themes, so each runs once, at w390-light.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test, type Page } from "@playwright/test";
@@ -15,7 +17,7 @@ import WatchError from "../../src/app/watch/error";
 import WatchLoading from "../../src/app/watch/loading";
 import { today } from "../../src/lib/finish-date";
 import { testSql, type TestSql } from "../db";
-import { daysBefore, film, season, show } from "../watch-fixtures";
+import { STAR_WARS, daysBefore, film, season, seedStarWars, show } from "../watch-fixtures";
 import {
   contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, screenshot, tokenColour,
 } from "./helpers";
@@ -85,6 +87,7 @@ test.afterAll(clean);
 const nowSlot = (page: Page) => page.locator('[data-slot="now"]');
 const nextSlot = (page: Page) => page.locator('[data-slot="next"]');
 const pausedSlot = (page: Page) => page.locator('[data-slot="situation"]');
+const positionSlot = (page: Page) => page.locator('[data-slot="position"]');
 /** Up next's cards that are this spec's, in the order drawn. */
 const cards = (page: Page) => nextSlot(page).locator(".card").evaluateAll(
   (els, ours) => els.map((el) => el.getAttribute("data-title-id")!).filter((id) => ours.includes(id)), TITLES);
@@ -259,6 +262,96 @@ test("Start S3 opens Lost's season 3 and writes nothing; a film's Start opens it
   expect(await db((sql) => sql`SELECT count(*)::int AS n FROM title_status WHERE title_id = ${DUNE}`)).toEqual([{ n: 0 }]);
 });
 
+// The seeded franchise's ids (test/watch-fixtures.ts): its films and shows, gone with the franchise after the test.
+const STAR_WARS_TITLES = [...Array.from({ length: 12 }, (_, i) => `movie-${9001 + i}`), "tv-9011", STAR_WARS.andor, "tv-9014"];
+const cleanStarWars = () => db(async (sql) => {
+  await sql`DELETE FROM franchises WHERE id = ${STAR_WARS.id}`;
+  await sql`DELETE FROM titles WHERE id = ANY(${STAR_WARS_TITLES}::text[])`;
+});
+
+test("Position: the franchise rail renders 7 of 14 for a seeded Star Wars franchise, marks Andor, and carries the franchise's hue (TASK-197 AC-1, AC-2, AC-5)", ONCE, async ({ page }, info) => {
+  // Star Wars' Andor alone in Now: this spec's own Andor goes, so the hero is the seeded one.
+  await clean();
+  await cleanStarWars();
+  await db((sql) => seedStarWars(sql, today()));
+  try {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/watch");
+    await expect(nowSlot(page).locator(".now-name")).toHaveText("Andor");
+    const card = positionSlot(page).locator(".pos-card");
+    await expect(positionSlot(page).getByRole("heading", { level: 2 })).toHaveText("Where you are");
+    await expect(card).toHaveAttribute("data-rails", "2");
+    await expect(card.locator(".pos-kick")).toHaveText("Franchise · release order");
+    await expect(card.locator(".pos-unit")).toHaveText("seasons");
+    // The ladder: the count as text, never the fill alone.
+    await expect(card.locator(".pos-ladder li")).toHaveText([
+      "FRANCHISE Star Wars · 7 of 14 watched", "SHOW Andor · season 2 of 2",
+    ]);
+    // The coarse rail: 14 titles in release order, a screen reader's list; 7 watched; Andor the head, half filled.
+    const fran = card.getByRole("list", { name: "Star Wars in release order" });
+    await expect(fran.getByRole("listitem")).toHaveCount(STAR_WARS.total);
+    await expect(fran.locator(".pos-cell.r")).toHaveCount(STAR_WARS.watched);
+    await expect(fran.locator("[data-head]")).toHaveCount(1);
+    const head = fran.getByRole("listitem").nth(12);
+    await expect(head).toHaveAttribute("data-head", "true");
+    await expect(head).toHaveText("Andor, watching now, 1 of 2 seasons watched");
+    await expect(fran.getByRole("listitem").first()).toHaveText("A New Hope, watched");
+    await expect(fran.getByRole("listitem").nth(6)).toHaveText("The Force Awakens, not watched");
+    // Laid out by allocate() once measured: a film one unit, Andor two, The Mandalorian three.
+    await expect(fran).toHaveAttribute("data-measured", "");
+    const w = async (n: number) => (await fran.getByRole("listitem").nth(n).boundingBox())!.width;
+    const [film1, mando, andor] = [await w(0), await w(10), await w(12)];
+    expect(andor).toBeGreaterThan(film1 + 1);
+    expect(mando).toBeGreaterThan(andor + 1);
+    const fill = (await head.locator("i").boundingBox())!;
+    expect(Math.abs(fill.width - andor / 2)).toBeLessThanOrEqual(1);
+    // The bracket runs from Andor's cell down to the whole show rail.
+    await expect(card.locator(".pos-bracket polygon")).toHaveCount(1);
+    // The show rail: its seasons, S1 watched, S2 under way.
+    const seasons = card.getByRole("list", { name: "Andor, its seasons" }).getByRole("listitem");
+    await expect(seasons).toHaveText(["S1Season 1, watched", "S2Season 2, watching"]);
+    await expect(seasons.nth(0)).toHaveClass(/\br\b/);
+    await expect(seasons.nth(1)).toHaveAttribute("data-head", "true");
+    // The stripe and the swatch are the franchise's hue (hue 3: --t3), the same colour the franchise has everywhere.
+    const hue = await tokenColour(page, "--t3");
+    for (const part of [".pos-stripe", ".pos-swatch"]) {
+      expect(await card.locator(part).evaluate((el) => getComputedStyle(el).backgroundColor), part).toBe(hue);
+    }
+    // The floor, with the two rails drawn: axe and contrast in both themes, then the card at every width.
+    await expectNoAxeViolations(page, AXE);
+    for (const scheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      expect(await contrastFailures(page), `390px ${scheme}`).toEqual([]);
+    }
+    await page.emulateMedia({ colorScheme: "light" });
+    for (const [width, height] of VIEWPORTS) {
+      await page.setViewportSize({ width, height });
+      await expectNoHorizontalScroll(page);
+      await expect.poll(async () => Math.round((await fran.boundingBox())!.width) - Math.round(
+        (await card.getByRole("list", { name: "Andor, its seasons" }).boundingBox())!.width), { message: `rails at ${width}px` }).toBe(0);
+      await screenshot(page, info, `watch-position-franchise-${width}`);
+    }
+  } finally {
+    await cleanStarWars();
+  }
+});
+
+test("Position: a show in no franchise draws one rail of its seasons and no franchise heading (TASK-197 AC-3)", ONCE, async ({ page }) => {
+  await page.goto("/watch");
+  const card = positionSlot(page).locator(".pos-card");
+  await expect(card).toHaveAttribute("data-rails", "1");
+  await expect(card.locator(".pos-rail")).toHaveCount(1);
+  await expect(card.locator('[data-rail="fran"], .pos-bracket, .pos-stripe, .pos-swatch')).toHaveCount(0);
+  await expect(card).not.toContainText("Franchise");
+  await expect(card.locator(".pos-kick")).toHaveText("Andor · seasons");
+  await expect(card.getByRole("list", { name: "Andor, its seasons" }).getByRole("listitem"))
+    .toHaveText(["S1Season 1, watched", "S2Season 2, watching"]);
+  await expect(card.locator(".pos-ladder li")).toHaveText(["SHOW Andor · season 2 of 2", "FRAN In no franchise"]);
+  // Position follows Up next (now → next → position, D-179), and the situation follows it.
+  const order = await page.locator("[data-slot]").evaluateAll((els) => els.map((el) => el.getAttribute("data-slot")));
+  expect(order.slice(0, 3)).toEqual(["now", "next", "position"]);
+});
+
 test("/watch/list is the list, with its filters, and every link to it goes there (AC-4)", ONCE, async ({ page }) => {
   await page.goto("/watch");
   // The nav's List item, and Up next's *All N*, open /watch/list.
@@ -302,7 +395,7 @@ test("the dashboard meets the floor at every width, light and dark: named verbs,
         name: (el.getAttribute("aria-label") ?? el.textContent ?? "").trim(),
         height: el.getBoundingClientRect().height,
         // A title's name, in its text (the hero's, a card's, an Also line's, a Paused row's): 24px, the floor for a link in text.
-        text: el.matches(".card-link, .now-name a, .watch-also-name, .paused-name, .tmdb-credit a"),
+        text: el.matches(".card-link, .now-name a, .watch-also-name, .paused-name, .pos-name, .tmdb-credit a"),
       })));
     expect(controls.length).toBeGreaterThan(10);
     for (const c of controls) {

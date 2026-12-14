@@ -8,10 +8,10 @@
  * Task 1.8d adds the pieces a dashboard is drawn from: `TelecardSkeleton`,
  * `RunRowsSkeleton`, `PlanRailSkeleton` and `SeasonRowsSkeleton`. They are
  * aria-hidden; the route's `loading.tsx` wraps them in `LoadingMain`, which is
- * busy for assistive tech and announces once. The telecard, plan rail and
- * season rows have no loaded component yet (2.5b, 2.2b, 8.7), so these are
- * measured against test/e2e/fixtures/*.html; the task that builds each one
- * re-measures its skeleton.
+ * busy for assistive tech and announces once. The telecard has no loaded
+ * component yet (2.5b), so it is measured against test/e2e/fixtures/telecard.html;
+ * the plan rail (2.2b) and the season rows (8.7, Paused's) are measured against
+ * their loaded components.
  */
 import { Fragment } from "react";
 import RailLegend from "@/components/RailLegend";
@@ -148,22 +148,23 @@ export function PlanRailSkeleton() {
   );
 }
 
-/** Watch season rows: a 50×75 cover, a title, its line and a tag, and the verb. */
-export function SeasonRowsSkeleton({ rows = 3 }: { rows?: number }) {
+/** The watch dashboard's season rows, Paused's (`WatchPaused`, task 8.7): a 36×54 cover, the show's name and
+ * its *S3 · last watched* line, then the note under the list. Re-measured against the loaded rows by TASK-197. */
+export function SeasonRowsSkeleton({ rows = 2 }: { rows?: number }) {
   return (
-    <div className="group" aria-hidden="true">
-      {Array.from({ length: rows }, (_, n) => (
-        <div key={n} className="row">
-          <span className="sk sk-cover" />
-          <div className="rb sk-rb">
-            <Bar w={`${45 + ((n * 19) % 30)}%`} className="sk-rt" />
-            <Bar w="90%" className="sk-rs first" />
-            <Bar w={`${40 + ((n * 13) % 25)}%`} className="sk-rs" />
-            <Bar w="4rem" className="sk-tag" />
-          </div>
-          <span className="sk sk-verb" />
-        </div>
-      ))}
+    <div className="paused-list sk-paused" aria-hidden="true">
+      <ul>
+        {Array.from({ length: rows }, (_, n) => (
+          <li key={n} className="paused-row">
+            <span className="sk sk-pcover" />
+            <span className="paused-text">
+              <Bar w={`${40 + ((n * 19) % 30)}%`} className="sk-pname" />
+              <Bar w={`${55 + ((n * 13) % 25)}%`} className="sk-psub" />
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="paused-note"><Bar w="12rem" className="sk-psub" /></p>
     </div>
   );
 }

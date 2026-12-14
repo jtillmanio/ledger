@@ -42,7 +42,8 @@ const pieces = {
   // Not the loaded row's class: the browser suite counts `.book-row`s on /books/list the moment it loads,
   // and a skeleton still on the page would be counted with them (markup.spec.ts, AC-4).
   loadedBookRow: 'book-row',
-  seasonRows: 'class="sk sk-cover"',
+  // The watch dashboard's season rows, Paused's (TASK-197).
+  seasonRows: 'class="sk sk-pcover"',
   // The books dashboard (task 2.2): Now, the shelf and the quarter strip.
   booksNow: 'class="now-hero sk-now"',
   quarter: 'class="sk planrail strip"',

@@ -1,7 +1,8 @@
 // Watch fixtures for the TEST database (task 8.7, TASK-195): titles, seasons and their status rows written
 // straight in, as the add flow and the status writes would leave them. Shared by test/watch-dashboard.test.ts
-// and, from TASK-197, the browser seed (`seedStarWars`, the Check's *7 of 14*). testSql() is on
-// TEST_DATABASE_URL only (R3-02).
+// and test/e2e/watch-dashboard.spec.ts, whose Position test seeds `seedStarWars` (the Check's *7 of 14*) for
+// itself and removes it after (TASK-197): a global seed would change every watch spec's first run and Up next.
+// testSql() is on TEST_DATABASE_URL only (R3-02).
 import type { testSql } from "./db";
 
 type Sql = ReturnType<typeof testSql>;

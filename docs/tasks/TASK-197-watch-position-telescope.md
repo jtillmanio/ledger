@@ -1,14 +1,14 @@
 ---
 id: TASK-197
 title: 8.7 Watch dashboard (3 of 3) — Position: the franchise → seasons telescope card
-status: Ready
+status: In progress
 depends_on: [TASK-196, TASK-193]
 size: M
 model: opus
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: ed33fc7b
 ---
 
 # TASK-197 — 8.7 Watch dashboard (3 of 3) — Position: the franchise → seasons telescope card
@@ -64,9 +64,76 @@ yesterday does not. The feel-pass screenshots.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- *Where to watch* on the Now hero (frame B1: *Where to watch: Disney+ · as of 3 Nov*, a grey link), TASK-196's note:
+  one more read on `/watch` (`title_providers` with its `title_provider_checks` date) and the query budget's `/watch`
+  entry raised by one. It belongs with TASK-205, which builds the snapshot's reads and its stale, empty and pending
+  states. (approved at plan)
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved by the owner with the recommendations below (2026-12-14, "approve plan with recommendations").
+
+**Steps**
+
+1. `src/components/telescope/layout.ts` (new): the pure geometry of design §5, `allocate(counts, W, gap, min)` and
+   `overflow()` (head ± 2 kept, at most two stubs), plus the label-fit rule (STYLE_GUIDE §2.4). The shared part 2.5
+   reuses; this card draws only what it needs (no scrub, no ticks, no head pill: B2 draws none of them).
+   *Open question at plan time, answered: build the shared geometry, draw only the card.*
+2. `watchPosition(day)` in `src/db/watch-queries.ts`: one statement. For each show Now holds (Now's own filter), its
+   seasons (number, status) and its franchise: id, name, hue, `franchise_progress`'s total and watched, and its live
+   titles in release order (a film 1 unit, a show its seasons; watched as `franchise_progress` counts it; a show's
+   watched share of seasons). A show in two franchises takes the nested one (it has a `parent_id`), then by id.
+3. `src/components/WatchPosition.tsx` (new, client): *Where you are* (B1, B2). Franchise: the 3px stripe and swatch in
+   `franchiseHue`, *Franchise · release order*, the unit badge *seasons*, the FRAN rail (the show is the head cell,
+   its watched share filled), the bracket to the SHOW rail of its seasons (watched filled, the season under way the
+   head), then the ladder (*Star Wars · 7 of 14 watched*, *Andor · season 2 of 2*, the name a link to its sheet). No
+   franchise: the 1-rail variant, kick *{show} · seasons*, the ladder's FRAN row *In no franchise*. The rail's width is
+   measured (ResizeObserver) and laid out by `allocate()`; before that, flex draws the same widths (basis `--tele-min`,
+   grow the count), so nothing moves. Floored cells carry the dot; overflow folds into stubs.
+4. `src/app/watch/page.tsx`: the read joins the one wave; the card follows Up next in `.dash-main` (B1/B2 and the five
+   slots' order: now → next → position; TASK-196's note said between Now and Up next, the frames win). It draws the
+   first show in Now; with no show in Now there is no card.
+5. AC-4: the dashboard's season rows are Paused's (a show at its season). Move them into
+   `src/components/WatchPaused.tsx`, reshape `SeasonRowsSkeleton` to them, and measure it against the component in
+   `test/e2e/skeletons.spec.ts`; delete `test/e2e/fixtures/season-rows.html`.
+6. Styles in `src/app/globals.css` under `.watch-pos` (the old `.tele`/`.ladder` classes are the comics mockup's).
+
+**Recommendations taken (deviations from the task text)**
+
+- Rail cells are not links: 14–18px cells fail the UX floor (nothing interactive under 24px) and axe's target-size.
+  Each rail is an `<ol>` a screen reader reads (*A New Hope, watched*), the ladder names both, the show links.
+- The Star Wars seed goes in the Position test itself, not `test/e2e/global-setup.ts` (TASK-195's note): the browser
+  suite is one serial worker, and a global seed breaks the first-run tests (watch-add, watch-dashboard) and Up next's
+  order in the other watch specs.
+- *Where to watch* on the hero (TASK-196's note) moves to TASK-205, which builds the snapshot's reads and states.
+- Size: about 12 files, most of them tests; kept whole, as it is already the third part of a split.
+
+**Files**
+
+- `src/components/telescope/layout.ts` (new) — the geometry
+- `src/components/WatchPosition.tsx` (new) — the card
+- `src/components/WatchPaused.tsx` (new, not in the likely list) — Paused's rows, for the skeleton's measure
+- `src/db/watch-queries.ts` — `watchPosition` (the task listed `queries.ts`; watch's reads live here)
+- `src/app/watch/page.tsx` — the slot
+- `src/app/globals.css` — the card (not in the likely list)
+- `src/components/Skeleton.tsx` — the re-measure
+- `test/telescope-layout.test.ts` (new), `test/watch-dashboard.test.ts`, `test/query-budget.test.ts` (`/watch` 6, 1 wave)
+- `test/e2e/watch-dashboard.spec.ts`, `test/e2e/skeletons.spec.ts`, `test/e2e/fixtures/season-rows.html` (deleted)
+- `test/watch-fixtures.ts` — its header's note on the browser seed
+
+**Test strategy**
+
+- AC-1, AC-2: `watch-dashboard.spec.ts` › *the franchise rail reads 7 of 14, marks Andor, and carries the franchise's
+  hue*; the read in `watch-dashboard.test.ts` › *Position*.
+- AC-3: `watch-dashboard.spec.ts` › *a show in no franchise draws one rail of its seasons*; the read's null franchise.
+- AC-4: `skeletons.spec.ts` › *the season rows skeleton is a season row's size*.
+- AC-5: the floor test in `watch-dashboard.spec.ts` (axe, contrast light and dark, screenshots at every
+  `ui.viewports` width, no motion); `allocate()` in `telescope-layout.test.ts` (§5.3's numbers).
+
+**Risks**
+
+- The browser suite's budget (D-161) is over on main; new browser tests are kept to two plus the reworked floor.
+  If `e2e-budget` fails, the `e2e-growth` label is the owner's call.
 
 ## Review log
 
