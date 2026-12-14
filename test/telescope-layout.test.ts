@@ -1,13 +1,15 @@
 // Task 8.7, part 3 of 3 (TASK-197; D-31, D-179): the telescope's geometry, a pure function (docs/04-design.md
-// § 5. The telescope, § 5.3 Worked numbers; STYLE_GUIDE §2.2, §2.4, §2.5). The worked numbers are allocate()'s
-// outputs for given inputs, so they are asserted here to the tenth the docs print; 2.5 reuses the module.
+// § 5. The telescope, § 5.3 Worked numbers; STYLE_GUIDE §2.2, §2.4, §2.5), in the shape roadmap 2.5 names. The
+// worked numbers are allocate()'s outputs for given inputs, so they are asserted here to the tenth the docs print;
+// 2.5 adds niceStep and its own Check.
 import { describe, expect, it } from "vitest";
-import { allocate, fitLabel, layoutRail, type RailItem } from "../src/components/telescope/layout";
+import { allocate, fitLabel, isStub, layoutRail, overflow, type RailItem } from "../src/components/telescope/layout";
 
 const tenth = (n: number) => Math.round(n * 10) / 10;
 const widths = (items: RailItem[]) => items.map((i) => tenth(i.w));
 /** Widths plus gaps: the rail's width, within 0.5px (§5). */
 const span = (items: RailItem[], gap = 2) => items.reduce((t, i) => t + i.w, 0) + gap * (items.length - 1);
+const shape = (items: RailItem[]) => items.map((i) => (isStub(i) ? `stub ${i.side} ${i.count}` : i.i));
 
 describe("allocate() (§5.3)", () => {
   it.each([
@@ -20,7 +22,7 @@ describe("allocate() (§5.3)", () => {
   ])("%j on a %ipx rail, min %i: the docs' widths, floored where the share is under min", (counts, W, min, want, floored) => {
     const items = allocate(counts, W, 2, min);
     expect(widths(items)).toEqual(want);
-    if (floored) expect(items.map((i) => i.kind === "cell" && i.floored)).toEqual(floored);
+    if (floored) expect(items.map((i) => i.floored)).toEqual(floored);
     expect(Math.abs(span(items) - W)).toBeLessThan(0.5);
   });
 
@@ -37,40 +39,41 @@ describe("allocate() (§5.3)", () => {
 
 describe("overflow (§2.5)", () => {
   const sixty = Array.from({ length: 60 }, (_, i) => 10 + (i % 7) * 9);
+  const total = (a: number, b: number) => sixty.slice(a, b + 1).reduce((t, c) => t + c, 0);
 
   it("keeps the head and two either side, folding the rest into a stub before and after, each min wide", () => {
-    const items = layoutRail(sixty, 282, { gap: 2, min: 14, head: 27 });
-    expect(items.map((i) => (i.kind === "stub" ? `stub ${i.side} ${i.count}` : i.index))).toEqual(
-      ["stub before 25", 25, 26, 27, 28, 29, "stub after 30"]);
+    const items = overflow(sixty, 27, 282, 2, 14);
+    expect(shape(items)).toEqual(["stub before 25", 25, 26, 27, 28, 29, "stub after 30"]);
     const [before, , , , , , after] = items;
     expect([before.w, after.w]).toEqual([14, 14]);
-    // A stub carries what it folds: the count and the units summed, for its accessible name.
-    expect(before.kind === "stub" && before.units).toBe(sixty.slice(0, 25).reduce((t, c) => t + c, 0));
+    // A stub carries what it folds: the count and the counts summed, for its accessible name.
+    expect(isStub(before) && before.sum).toBe(total(0, 24));
+    expect(isStub(after) && after.sum).toBe(total(30, 59));
     expect(Math.abs(span(items) - 282)).toBeLessThan(0.5);
-    for (const i of items) if (i.kind === "cell") expect(i.w).toBeGreaterThanOrEqual(14);
+    for (const i of items) expect(i.w).toBeGreaterThanOrEqual(14);
+    expect(tenth(after.x)).toBe(268);
   });
 
   it("shifts the window at an edge so five cells are always kept, with one stub", () => {
-    const first = layoutRail(sixty, 282, { gap: 2, min: 14, head: 0 });
-    expect(first.map((i) => (i.kind === "stub" ? `stub ${i.side} ${i.count}` : i.index))).toEqual([0, 1, 2, 3, 4, "stub after 55"]);
-    const last = layoutRail(sixty, 282, { gap: 2, min: 14, head: 59 });
-    expect(last.map((i) => (i.kind === "stub" ? `stub ${i.side} ${i.count}` : i.index))).toEqual(["stub before 55", 55, 56, 57, 58, 59]);
+    expect(shape(overflow(sixty, 0, 282, 2, 14))).toEqual([0, 1, 2, 3, 4, "stub after 55"]);
+    const last = overflow(sixty, 59, 282, 2, 14);
+    expect(shape(last)).toEqual(["stub before 55", 55, 56, 57, 58, 59]);
     expect(Math.abs(span(last) - 282)).toBeLessThan(0.5);
   });
 
-  it("draws every cell when they fit, the head changing nothing", () => {
+  it("layoutRail draws every cell when they fit, the head changing nothing, and overflows when they don't", () => {
     const fourteen = [...Array(10).fill(1), 3, 1, 2, 1];
-    const items = layoutRail(fourteen, 250, { gap: 2, min: 14, head: 12 });
-    expect(items.every((i) => i.kind === "cell")).toBe(true);
-    expect(widths(items)).toEqual(widths(allocate(fourteen, 250, 2, 14)));
+    expect(widths(layoutRail(fourteen, 250, 2, 14, 12))).toEqual(widths(allocate(fourteen, 250, 2, 14)));
+    expect(shape(layoutRail(sixty, 282, 2, 14, 27))).toEqual(shape(overflow(sixty, 27, 282, 2, 14)));
   });
 });
 
 describe("fitLabel() (§2.4)", () => {
-  it("takes the longest candidate that fits, chars × 6.7 + 12 in mono", () => {
+  it("takes the longest candidate that fits (chars × 5.9 sans, 6.7 mono, + 12), else the empty string", () => {
+    expect(fitLabel(["1 · Foundations", "1"], 120)).toBe("1 · Foundations");
+    expect(fitLabel(["1 · Foundations", "1"], 20)).toBe("1");
+    expect(fitLabel(["1 · Foundations", "1"], 12)).toBe("");
     expect(fitLabel(["S12"], 32.1, true)).toBe("S12");
-    expect(fitLabel(["S12"], 32, true)).toBeNull();
-    expect(fitLabel(["1 · Foundations", "1"], 40, false)).toBe("1");
-    expect(fitLabel(["1 · Foundations", "1"], 200, false)).toBe("1 · Foundations");
+    expect(fitLabel(["S12"], 32, true)).toBe("");
   });
 });

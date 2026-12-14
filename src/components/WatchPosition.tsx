@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
-import { fitLabel, layoutRail, type RailItem } from "@/components/telescope/layout";
+import { fitLabel, isStub, layoutRail, type RailItem } from "@/components/telescope/layout";
 import type { PositionTitle, WatchPositionRow } from "@/db/watch-queries";
 import { franchiseHue } from "@/lib/franchise-hue";
 import { titleHref } from "@/lib/watch-filters";
@@ -64,7 +64,7 @@ function Rail({ kind, label, units, head, foldWord, onLayout }: {
 }) {
   const ref = useRef<HTMLOListElement>(null);
   const m = useMeasure(ref);
-  const items = m ? layoutRail(units.map((u) => u.units), m.W, { gap: GAP, min: m.min, head }) : null;
+  const items = m ? layoutRail(units.map((u) => u.units), m.W, GAP, m.min, head) : null;
   useEffect(() => onLayout?.(items, m?.W ?? 0));
   const cell = (u: Unit, style: CSSProperties, w: number | null, floored = false) => {
     const label = u.labels ? (w === null ? u.labels[u.labels.length - 1] : fitLabel(u.labels, w, true)) : null;
@@ -80,12 +80,12 @@ function Rail({ kind, label, units, head, foldWord, onLayout }: {
   return (
     <ol ref={ref} className="pos-rail" data-rail={kind} data-measured={items ? "" : undefined} aria-label={label}>
       {items
-        ? items.map((it) => it.kind === "cell"
-          ? cell(units[it.index], { width: it.w }, it.w, it.floored)
+        ? items.map((it) => !isStub(it)
+          ? cell(units[it.i], { width: it.w }, it.w, it.floored)
           : (
             <li key={`stub-${it.side}`} className="pos-cell stub" style={{ width: it.w }}>
               <span className="sr-only">
-                {`+${plural(it.count, ...foldWord)}${kind === "fran" ? ` · ${plural(it.units, "season or film", "seasons and films")}` : ""} ${it.side === "before" ? "before" : "after"}`}
+                {`+${plural(it.count, ...foldWord)}${kind === "fran" ? ` · ${plural(it.sum, "season or film", "seasons and films")}` : ""} ${it.side === "before" ? "before" : "after"}`}
               </span>
             </li>
           ))
@@ -164,7 +164,8 @@ export default function WatchPosition({ row }: { row: WatchPositionRow }) {
         <div className="pos-top">
           {f && <span className="pos-swatch" aria-hidden="true" />}
           <span className="pos-kick">{f ? "Franchise · release order" : `${row.name} · seasons`}</span>
-          <span className="pos-unit">seasons</span>
+          {/* The 1-rail kick already says *seasons*: the badge is read once. */}
+          <span className="pos-unit" aria-hidden={f ? undefined : true}>seasons</span>
         </div>
         <div className="pos-grid">
           {f && (
@@ -173,7 +174,7 @@ export default function WatchPosition({ row }: { row: WatchPositionRow }) {
               <Rail kind="fran" label={`${f.name} in release order`} units={titles} head={franchiseHead}
                 foldWord={["title", "titles"]}
                 onLayout={(items, W) => {
-                  const head = items?.find((i) => i.kind === "cell" && i.index === franchiseHead) ?? null;
+                  const head = items?.find((i) => !isStub(i) && i.i === franchiseHead) ?? null;
                   if (head?.x !== coarse.head?.x || head?.w !== coarse.head?.w || W !== coarse.W) setCoarse({ head, W });
                 }} />
               <span aria-hidden="true" />

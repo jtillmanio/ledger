@@ -356,6 +356,15 @@ test("Position: a show in no franchise draws one rail of its seasons and no fran
   await expect(card.getByRole("list", { name: "Andor, its seasons" }).getByRole("listitem"))
     .toHaveText(["S1Season 1, watched", "S2Season 2, watching"]);
   await expect(card.locator(".pos-ladder li")).toHaveText(["SHOW Andor · season 2 of 2", "FRAN In no franchise"]);
+  // The kick already says *seasons*: the badge isn't read twice. At 360px the ladder's count stays on one line.
+  await expect(card.locator(".pos-unit")).toHaveAttribute("aria-hidden", "true");
+  await page.setViewportSize({ width: 360, height: 780 });
+  for (const count of await card.locator(".pos-ladder .mono").all()) {
+    // A long name (Breaking Bad at 360px) wrapped *season 1 of / 5*; the count is never broken.
+    expect(await count.evaluate((el) => getComputedStyle(el).whiteSpace), await count.innerText()).toBe("nowrap");
+    // One line: an inline box over two lines spans both (the ladder's line is 18px).
+    expect((await count.boundingBox())!.height, await count.innerText()).toBeLessThan(24);
+  }
   // Position follows Up next (now → next → position, D-179), and the situation follows it.
   const order = await page.locator("[data-slot]").evaluateAll((els) => els.map((el) => el.getAttribute("data-slot")));
   expect(order.slice(0, 3)).toEqual(["now", "next", "position"]);
