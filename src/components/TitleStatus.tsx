@@ -1,9 +1,8 @@
 "use client";
 
-import { useId, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useId, useState } from "react";
 import { localToday } from "@/components/FinishDate";
-import { useUndo } from "@/components/Undo";
+import { ratedWords, RatingSelect, useWatchWrite } from "@/components/WatchWrite";
 import type { ListSeason } from "@/db/watch-queries";
 
 /** A film's choices, books' order (`BookStatus`): *Dropped* is the grey stop, not a warning (MR-D24). */
@@ -26,11 +25,6 @@ const WORDS: Record<string, string> = {
 /** States drawn as the grey badge, as a Read or DNF book's is: done with, or put down. */
 const GREY = new Set(["watched", "caught_up", "dropped", "parked"]);
 
-/** 0.5 to 5 in half steps (D-214 (1)). */
-const RATINGS = Array.from({ length: 10 }, (_, i) => (i + 1) / 2);
-
-type Body = { titleId: string } | { seasonId: string };
-
 /**
  * A film's or show's status, day and rating, in place on the watch list (task 8.3, TASK-187; F-51). Shaped like
  * books' control (`BookStatus`): collapsed, the row carries its status as a badge, which is the button that
@@ -46,9 +40,9 @@ type Body = { titleId: string } | { seasonId: string };
  *   open control (D-214 (2)); re-dating a watch is the history sheet's (8.4).
  * - **The rating**: 0.5 to 5 in half steps, *—* clears it.
  *
- * Every write is `POST /api/watch/status` (TASK-186), then the list is read again in place (no reload), and the
- * toast's Undo sends the server's own account of the change back (`DELETE { change }`). A write that fails says
- * so in the toast with *Retry*; one the server refuses shows its reason under the control.
+ * Every write is `useWatchWrite`'s (`POST /api/watch/status`, TASK-186), then the list is read again in place (no
+ * reload), and the toast's Undo sends the server's own account of the change back. A write that fails says so in
+ * the toast with *Retry*; one the server refuses shows its reason under the control.
  */
 export default function TitleStatus({ titleId, kind, name, status, rating, watchedOn, seasons, expanded = false }: {
   titleId: string;
@@ -63,58 +57,17 @@ export default function TitleStatus({ titleId, kind, name, status, rating, watch
   /** Open on first render, as the sheet draws it (task 8.4), the badge still closing it. */
   expanded?: boolean;
 }) {
-  const router = useRouter();
-  const { push, fail } = useUndo();
+  const { write, saving, refused } = useWatchWrite();
   const [open, setOpen] = useState(expanded);
-  const [busy, setBusy] = useState(false);
-  const [refreshing, startRefresh] = useTransition();
-  const [refused, setRefused] = useState<string | null>(null);
   const [day, setDay] = useState(localToday);
   const panelId = useId();
   const dayId = useId();
   const reasonId = useId();
-  const saving = busy || refreshing;
-
-  const refresh = () => startRefresh(() => router.refresh());
 
   /** The day a Watched mark sends: left out for today (the server's Eastern today), `null` when cleared. */
   const watchedDay = (): { watchedOn?: string | null } => (day === localToday() ? {} : { watchedOn: day === "" ? null : day });
 
-  async function write(target: Body, fields: Record<string, unknown>, label: string) {
-    if (saving) return;
-    setRefused(null);
-    setBusy(true);
-    try {
-      const res = await fetch("/api/watch/status", {
-        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...target, ...fields }),
-      });
-      if (res.status === 400) {
-        const { error } = (await res.json()) as { error?: string };
-        setRefused(error ? `That wasn't saved: ${error}.` : "That wasn't saved.");
-        return;
-      }
-      if (!res.ok) throw new Error(`status ${res.status}`);
-      const { change } = (await res.json()) as { change: unknown };
-      refresh();
-      push({
-        label,
-        undo: async () => {
-          const back = await fetch("/api/watch/status", {
-            method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ change }),
-          });
-          if (!back.ok) throw new Error(back.status === 409 ? "it has changed since" : "undo failed");
-          refresh();
-        },
-      });
-    } catch {
-      fail({ label: `${label} didn't save`, retry: () => void write(target, fields, label) });
-    } finally {
-      setBusy(false);
-    }
-  }
-
   const badge = WORDS[status] ?? status.replace(/_/g, " ");
-  const rated = (r: number | null) => (r === null ? "rating cleared" : `rated ${r}`);
 
   return (
     <>
@@ -185,8 +138,8 @@ export default function TitleStatus({ titleId, kind, name, status, rating, watch
                         </button>
                       )}
                     </div>
-                    <Rating label={label} value={s.rating} disabled={saving}
-                      onChange={(r) => void write({ seasonId: s.id }, { rating: r }, `${label}: ${rated(r)}`)} />
+                    <RatingSelect label={label} value={s.rating} disabled={saving}
+                      onChange={(r) => void write({ seasonId: s.id }, { rating: r }, `${label}: ${ratedWords(r)}`)} />
                   </li>
                 );
               })}
@@ -202,8 +155,8 @@ export default function TitleStatus({ titleId, kind, name, status, rating, watch
                 </button>
               </div>
             )}
-            <Rating label={name} value={rating} disabled={saving}
-              onChange={(r) => void write({ titleId }, { rating: r }, `${name}: ${rated(r)}`)} />
+            <RatingSelect label={name} value={rating} disabled={saving}
+              onChange={(r) => void write({ titleId }, { rating: r }, `${name}: ${ratedWords(r)}`)} />
             <span className="title-day">
               <label htmlFor={dayId}>Watched on</label>
               <input id={dayId} type="date" value={day} max={localToday()} aria-describedby={reasonId}
@@ -217,27 +170,6 @@ export default function TitleStatus({ titleId, kind, name, status, rating, watch
         </div>
       )}
     </>
-  );
-}
-
-/** A rating select, *—* for none: its name says whose. */
-function Rating({ label, value, disabled, onChange }: {
-  label: string; value: number | null; disabled: boolean; onChange: (r: number | null) => void;
-}) {
-  const id = useId();
-  return (
-    <span className="title-rating">
-      <label htmlFor={id}>Rating<span className="sr-only"> for {label}</span></label>
-      <select id={id} value={value === null ? "" : String(value)} aria-disabled={disabled || undefined}
-        onChange={(e) => {
-          if (disabled) return;
-          const v = e.currentTarget.value;
-          onChange(v === "" ? null : Number(v));
-        }}>
-        <option value="">—</option>
-        {RATINGS.map((r) => <option key={r} value={String(r)}>{r}</option>)}
-      </select>
-    </span>
   );
 }
 

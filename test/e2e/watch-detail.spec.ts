@@ -10,6 +10,10 @@
 // width, light and dark, with the loading and error states (AC-5). /watch/add, beside the route, is never caught
 // by the sheet (D-157). The read is test/watch-detail.test.tsx's, with the server's half of "no TMDB call".
 // The titles are made here, under ids no other spec uses, and removed after the last test.
+// Part 2 (TASK-192): a show's season opens in the show's sheet, in place, at /watch/title/[id]/season/[n] with
+// *‹ show* (frames B23–B24, D-34): Back and the link unwind one level, a close unwinds all of them (AC-1, AC-2);
+// /watch/tv-1396/season/2 is the full page and a season the show doesn't have is not found (AC-3); marking the
+// season watched appends one watch_events row and moves the show's progress on (AC-4); and the UX floor (AC-5).
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test, type Page } from "@playwright/test";
@@ -17,6 +21,8 @@ import TitlePageError from "../../src/app/watch/title/[id]/error";
 import TitlePageLoading from "../../src/app/watch/title/[id]/loading";
 import TitleSheetError from "../../src/app/@modal/(.)watch/title/[id]/error";
 import TitleSheetLoading from "../../src/app/@modal/(.)watch/title/[id]/loading";
+import SeasonPageLoading from "../../src/app/watch/title/[id]/season/[n]/loading";
+import SeasonSheetLoading from "../../src/app/@modal/(.)watch/title/[id]/season/[n]/loading";
 import { testSql, type TestSql } from "../db";
 import {
   contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, screenshot, tokenColour,
@@ -66,6 +72,7 @@ async function seed() {
       await sql`INSERT INTO seasons (id, title_id, season_number, episode_count, air_year)
         VALUES (${`${SHOW.id}-s${n}`}, ${SHOW.id}, ${n}, ${episodes}, ${year})`;
     }
+    await sql`UPDATE seasons SET overview = 'Walt takes a partner.' WHERE id = ${`${SHOW.id}-s2`}`;
     await sql`INSERT INTO season_status (season_id, status, watched_on, rating) VALUES (${`${SHOW.id}-s1`}, 'watched', '2025-01-10', 4.5)`;
     await sql`INSERT INTO watch_events (season_id, watched_on) VALUES (${`${SHOW.id}-s1`}, '2025-01-10')`;
     await sql`INSERT INTO season_status (season_id, status, started_on) VALUES (${`${SHOW.id}-s2`}, 'watching', '2025-11-02')`;
@@ -113,6 +120,17 @@ async function openFrom(page: Page, name: string) {
   await expect.poll(() => sheet(page).evaluate((el) =>
     el.getAnimations().filter((a) => a.playState === "running").length)).toBe(0);
 }
+
+/** From a show's open sheet, open one of its seasons in place: the link in its Seasons list. */
+async function openSeason(page: Page, n = 2) {
+  const link = sheet(page).getByRole("link", { name: `Season ${n}`, exact: true });
+  await hydrated(link);
+  await link.click();
+  await expect(sheet(page).getByRole("heading", { level: 2, name: `Season ${n}` })).toBeVisible();
+}
+
+const seasonWatches = (id: string) => db((sql) => sql<{ rewatch_of: number | null }[]>`
+  SELECT rewatch_of FROM watch_events WHERE season_id = ${id} ORDER BY id`);
 
 /** Every element's drawn colours: none is --danger's (Dropped is grey, MR-D24; an error is neutral). */
 async function expectNoDanger(page: Page) {
@@ -226,6 +244,175 @@ test("a show's three seasons show their statuses; changing one on the sheet show
   await expect(row(page, SHOW.id).locator(".title-progress")).toHaveText("2 of 3 seasons · next S3");
 });
 
+test("a season opens in the show's sheet, in place, and ‹ show, Back and a close each unwind it; it asks TMDB nothing (TASK-192, AC-1, AC-2)", async ({ page }) => {
+  const asked = noTmdb(page);
+  await page.goto("/watch/list");
+  await openFrom(page, SHOW.name);
+  const dialog = sheet(page);
+  // The sheet is one element: what is drawn in it changes, it does not rise again.
+  await dialog.evaluate((el) => { el.setAttribute("data-kept", "yes"); });
+  await openSeason(page, 2);
+  await expect(page).toHaveURL(new RegExp(`/watch/title/${SHOW.id}/season/2$`));
+  await expect(dialog).toHaveAttribute("data-kept", "yes");
+  await expect(dialog).toHaveAccessibleName("Season 2");
+  await expect(dialog.getByRole("heading", { level: 2, name: "Season 2" })).toBeFocused();
+  await expect(dialog.locator(".title-detail")).toHaveCount(0);
+  await expect(dialog.locator(".detail-place")).toHaveText("13 episodes · 2009");
+  await expect(dialog.locator(".detail-about")).toContainText("Walt takes a partner.");
+  // The list is still drawn behind it.
+  await expect(row(page, SHOW.id)).toHaveCount(1);
+
+  // *‹ show*: a real link, named for where it goes, in the sheetbar; it is a step back, so the show's sheet is
+  // the same entry it was, with focus on the season's row.
+  const back = dialog.getByRole("link", { name: `Back to ${SHOW.name}` });
+  await expect(back).toHaveAttribute("href", `/watch/title/${SHOW.id}`);
+  await expect(back).toHaveText(`‹ ${SHOW.name}`);
+  await back.click();
+  await expect(page).toHaveURL(new RegExp(`/watch/title/${SHOW.id}$`));
+  await expect(dialog.getByRole("heading", { level: 2, name: SHOW.name })).toBeVisible();
+  await expect(dialog).toHaveAttribute("data-kept", "yes");
+  await expect(dialog.getByRole("link", { name: "Season 2", exact: true })).toBeFocused();
+  await expect(dialog.locator(".season-detail")).toHaveCount(0);
+
+  // The browser's Back unwinds one level at a time: season, show, then the list.
+  await openSeason(page, 3);
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`/watch/title/${SHOW.id}$`));
+  await expect(dialog.getByRole("heading", { level: 2, name: SHOW.name })).toBeVisible();
+  await page.goBack();
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(/\/watch\/list$/);
+  await expect(rowLink(page, SHOW.name)).toBeFocused();
+  expect(asked).toEqual([]);
+});
+
+test("a season arrives at its top, its heading clear of the sheetbar, and ‹ show finds the show scrolled where it was (TASK-192, AC-5)", async ({ page }) => {
+  // Next scrolls a new route into view only when its top is out of view, so the old scroll survives a swap when it is
+  // small: the window is cut to leave the show's sheet 50px of scroll (ui-verifier found it at 1280 and 412).
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/watch/list");
+  await openFrom(page, SHOW.name);
+  const dialog = sheet(page);
+  const full = await dialog.evaluate((el) => el.scrollHeight);
+  await page.setViewportSize({ width: 1280, height: full + 96 - 50 });
+  await expect.poll(() => dialog.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(30);
+  const scrolled = await dialog.evaluate((el) => { el.scrollTop = el.scrollHeight; return el.scrollTop; });
+  expect(scrolled).toBeGreaterThan(30);
+  await openSeason(page, 2);
+  const heading = dialog.getByRole("heading", { level: 2, name: "Season 2" });
+  await expect(heading).toBeFocused();
+  await expect.poll(() => dialog.evaluate((el) => el.scrollTop)).toBe(0);
+  const clear = await page.evaluate(() => {
+    const top = document.querySelector(".rsheet-top")!.getBoundingClientRect().bottom;
+    return document.querySelector("[data-sheet-heading]")!.getBoundingClientRect().top - top;
+  });
+  expect(clear).toBeGreaterThanOrEqual(0);
+  await dialog.getByRole("link", { name: `Back to ${SHOW.name}` }).click();
+  await expect(dialog.getByRole("heading", { level: 2, name: SHOW.name })).toBeAttached();
+  await expect.poll(() => dialog.evaluate((el) => el.scrollTop)).toBeGreaterThan(30);
+});
+
+test("a close from the season, by Esc or its button, closes the whole sheet in one step, and Back does not bring the show back (TASK-192, AC-2)", async ({ page }) => {
+  await page.goto("/watch/list");
+  for (const how of ["Escape", "Close"] as const) {
+    await openFrom(page, SHOW.name);
+    await openSeason(page, 2);
+    if (how === "Escape") await page.keyboard.press("Escape");
+    else await sheet(page).getByRole("button", { name: "Close", exact: true }).click();
+    await expect(sheet(page), how).toBeHidden();
+    await expect(page, how).toHaveURL(/\/watch\/list$/);
+    await expect(rowLink(page, SHOW.name), how).toBeFocused();
+  }
+  // A season opened, ‹ show pressed, then closed from the show: the same one step.
+  await openFrom(page, SHOW.name);
+  await openSeason(page, 2);
+  await sheet(page).getByRole("link", { name: `Back to ${SHOW.name}` }).click();
+  await expect(sheet(page).getByRole("heading", { level: 2, name: SHOW.name })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(sheet(page)).toBeHidden();
+  await expect(page).toHaveURL(/\/watch\/list$/);
+  // Only the list is behind it: the entries the sheet pushed were all taken.
+  await page.goBack();
+  await expect(page).not.toHaveURL(/\/watch\/title\//);
+});
+
+test("/watch/tv-1396/season/2 renders the full page, and a season the show doesn't have, or a film's, is not found (TASK-192, AC-3)", async ({ page }) => {
+  const asked = noTmdb(page);
+  for (const visit of ["load", "refresh"] as const) {
+    if (visit === "load") await page.goto(`/watch/${SHOW.id}/season/2`);
+    else await page.reload();
+    await expect(page, visit).toHaveURL(new RegExp(`/watch/title/${SHOW.id}/season/2$`));
+    await expect(page.getByRole("dialog"), visit).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1, name: "Season 2" }), visit).toBeVisible();
+    await expect(page.locator(".detail:not([aria-busy]) h2.s"), visit).toHaveText(["About", "Your record", "Watch history"]);
+    await expect(page.locator(".detail-place"), visit).toHaveText("13 episodes · 2009");
+  }
+  // On the page, ‹ show is the first line and goes to the show's page: a plain link, never a sheet over this one.
+  const back = page.getByRole("link", { name: `Back to ${SHOW.name}` });
+  await back.click();
+  await expect(page).toHaveURL(new RegExp(`/watch/title/${SHOW.id}$`));
+  await expect(page.getByRole("heading", { level: 1, name: SHOW.name })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(asked).toEqual([]);
+  for (const path of [
+    `/watch/title/${SHOW.id}/season/9`, `/watch/title/${SHOW.id}/season/0`, `/watch/title/${SHOW.id}/season/x`,
+    `/watch/${SHOW.id}/season/9`, `/watch/${SHOW.id}/season/02`, `/watch/title/${FILM.id}/season/1`,
+    `/watch/${FILM.id}/season/1`, `/watch/title/${GONE.id}/season/1`,
+  ]) {
+    await page.goto(path);
+    await expect(page.getByText("This page could not be found."), path).toBeVisible();
+    await expect(page.locator(".detail"), path).toHaveCount(0);
+  }
+});
+
+test("marking the season watched appends one watch_events row and the show's sheet moves on; again logs a rewatch (TASK-192, AC-4)", async ({ page }) => {
+  expect(await seasonWatches(`${SHOW.id}-s2`)).toEqual([]);
+  await page.goto("/watch/list");
+  await openFrom(page, SHOW.name);
+  await expect(sheet(page).locator(".title-progress")).toHaveText("1 of 3 seasons · next S2");
+  await openSeason(page, 2);
+  const dialog = sheet(page);
+  const mark = dialog.getByRole("button", { name: "Mark season 2 watched", exact: true });
+  await hydrated(mark);
+  await expect(dialog.getByRole("group", { name: `Status of ${SHOW.name} season 2` }).getByRole("button", { name: "Watching" }))
+    .toHaveAttribute("aria-pressed", "true");
+  await expect(dialog.getByRole("list", { name: `Watches of ${SHOW.name} season 2` }).getByRole("listitem")).toHaveText([/^Watching · since 2 Nov/]);
+  await mark.click();
+  await expect(toast(page)).toContainText(`${SHOW.name} S2: watched`);
+  // One row, the season's, and the status row says watched (today, by the server).
+  expect(await seasonWatches(`${SHOW.id}-s2`)).toEqual([{ rewatch_of: null }]);
+  expect(await db((sql) => sql`SELECT status FROM season_status WHERE season_id = ${`${SHOW.id}-s2`}`)).toEqual([{ status: "watched" }]);
+  await expect(dialog.getByRole("button", { name: "Mark season 2 watched again", exact: true })).toBeVisible();
+  await expect(dialog.getByRole("list", { name: `Watches of ${SHOW.name} season 2` }).getByRole("listitem")).toHaveText([/^First watch · /]);
+
+  // Back on the show's sheet, its progress and its row have moved on.
+  await dialog.getByRole("link", { name: `Back to ${SHOW.name}` }).click();
+  await expect(dialog.getByRole("heading", { level: 2, name: SHOW.name })).toBeVisible();
+  await expect(dialog.locator(".title-progress")).toHaveText("2 of 3 seasons · next S3");
+  await expect(dialog.locator(".title-season").nth(1)).toContainText("✓ watched");
+
+  // Again, from the season's sheet: a second row, a rewatch of the first.
+  await openSeason(page, 2);
+  const again = dialog.getByRole("button", { name: "Mark season 2 watched again", exact: true });
+  await hydrated(again);
+  await again.click();
+  await expect(toast(page)).toContainText(`${SHOW.name} S2: watched again`);
+  const rows = await seasonWatches(`${SHOW.id}-s2`);
+  expect(rows).toHaveLength(2);
+  expect(rows[0].rewatch_of).toBeNull();
+  expect(rows[1].rewatch_of).not.toBeNull();
+  await expect(dialog.getByRole("list", { name: `Watches of ${SHOW.name} season 2` }).getByRole("listitem"))
+    .toHaveText([/^First watch · /, /^Rewatch · /]);
+
+  // A status and a rating are the season's too; its rating shows on the show's row.
+  await dialog.getByRole("button", { name: "To watch", exact: true }).click();
+  await expect.poll(async () => (await db((sql) => sql`SELECT status FROM season_status WHERE season_id = ${`${SHOW.id}-s2`}`))[0]?.status).toBe("to_watch");
+  await dialog.getByRole("combobox", { name: `Rating for ${SHOW.name} S2` }).selectOption("3.5");
+  await expect.poll(async () => (await db((sql) => sql`SELECT rating FROM season_status WHERE season_id = ${`${SHOW.id}-s2`}`))[0]?.rating).toBe(3.5);
+  await dialog.getByRole("link", { name: `Back to ${SHOW.name}` }).click();
+  await expect(dialog.locator(".title-season").nth(1)).toContainText("3.5 / 5");
+});
+
 test("a missing or removed title renders the not-found page, at either address (AC-4)", async ({ page }) => {
   for (const path of [`/watch/title/movie-871999`, `/watch/title/${GONE.id}`, `/watch/${GONE.id}`, "/watch/not-a-title"]) {
     await page.goto(path);
@@ -272,7 +459,7 @@ test("the floor at every width, light and dark: focus in and back, Esc, named co
       const min = width < 768 ? 44 : 24;
       const close = (await dialog.getByRole("button", { name: "Close", exact: true }).boundingBox())!;
       expect(Math.min(close.width, close.height), `close ${at}`).toBeGreaterThanOrEqual(44);
-      for (const c of await dialog.locator(".detail button:visible, .detail select:visible, .detail input:visible").all()) {
+      for (const c of await dialog.locator(".detail button:visible, .detail select:visible, .detail input:visible, .title-season a:visible").all()) {
         const b = (await c.boundingBox())!;
         expect(b.height, `${await c.evaluate((el) => el.outerHTML.slice(0, 80))} ${at}`).toBeGreaterThanOrEqual(min);
       }
@@ -361,5 +548,87 @@ test("the loading and error states: the title's geometry in --sunk, and a neutra
       await expectNoDanger(page);
       await screenshot(page, info, `watch-sheet-${state}-${width}`);
     }
+  }
+});
+
+test("the season sheet's floor at every width, light and dark: focus in and back, Esc, a named ‹ link, controls at size, axe, contrast, nothing --danger, screenshots (TASK-192, AC-5)", ONCE, async ({ page }, info) => {
+  test.setTimeout(240_000);
+  for (const [width, height] of VIEWPORTS) {
+    const full = width === 360 || width === 768 || width === 1280;
+    for (const colorScheme of ["light", "dark"] as const) {
+      const at = `${width}px ${colorScheme}`;
+      await page.setViewportSize({ width, height });
+      await page.emulateMedia({ colorScheme });
+      await page.goto("/watch/list");
+      await openFrom(page, SHOW.name);
+      await openSeason(page, 2);
+      const dialog = sheet(page);
+      await expect(dialog, at).toHaveAccessibleName("Season 2");
+      await expect(dialog.getByRole("heading", { level: 2, name: "Season 2" }), at).toBeFocused();
+      expect(await page.locator("main").evaluate((el) => Boolean(el.closest("[inert]"))), at).toBe(true);
+      // Every control a real, named button, select, input or link, 44px on a phone and never under 24px.
+      const min = width < 768 ? 44 : 24;
+      for (const c of await dialog.locator(".rsheet-bar-slot a:visible, .detail button:visible, .detail select:visible").all()) {
+        const b = (await c.boundingBox())!;
+        expect(b.height, `${await c.evaluate((el) => el.outerHTML.slice(0, 90))} ${at}`).toBeGreaterThanOrEqual(min);
+      }
+      const back = (await dialog.getByRole("link", { name: `Back to ${SHOW.name}` }).boundingBox())!;
+      expect(Math.min(back.width, back.height), `back ${at}`).toBeGreaterThanOrEqual(min);
+      const close = (await dialog.getByRole("button", { name: "Close", exact: true }).boundingBox())!;
+      expect(Math.min(close.width, close.height), `close ${at}`).toBeGreaterThanOrEqual(44);
+      // The one verb is at the foot of the sheet, inside it, and the page behind is as wide as ever.
+      const foot = (await dialog.getByRole("button", { name: "Mark season 2 watched", exact: true }).boundingBox())!;
+      const box = (await dialog.boundingBox())!;
+      expect(foot.y + foot.height, `footer ${at}`).toBeLessThanOrEqual(box.y + box.height + 1);
+      await expectNoHorizontalScroll(page);
+      if (full) {
+        await expectNoAxeViolations(page, AXE, '[role="dialog"]');
+        expect(await contrastFailures(page), at).toEqual([]);
+      }
+      await expectNoDanger(page);
+      await screenshot(page, info, `watch-season-sheet-${width}-${colorScheme}`);
+      // ‹ show, then the show's sheet, then Esc puts focus on the row link that opened it all.
+      await dialog.getByRole("link", { name: `Back to ${SHOW.name}` }).click();
+      await expect(dialog.getByRole("link", { name: "Season 2", exact: true }), at).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(dialog, at).toBeHidden();
+      await expect(rowLink(page, SHOW.name), at).toBeFocused();
+
+      // The season's full page at the same width and theme.
+      await page.goto(`/watch/title/${SHOW.id}/season/2`);
+      await expect(page.locator(".detail:not([aria-busy]) .detail-title"), at).toBeVisible();
+      await expectNoHorizontalScroll(page);
+      if (full) {
+        await expectNoAxeViolations(page, AXE);
+        expect(await contrastFailures(page), `page ${at}`).toEqual([]);
+      }
+      await expectNoDanger(page);
+      await screenshot(page, info, `watch-season-page-${width}-${colorScheme}`);
+    }
+  }
+});
+
+test("the season's loading state: its geometry in --sunk, in the page and in the show's sheet, never red (TASK-192, AC-5)", ONCE, async ({ page }, info) => {
+  for (const [width, height] of [[360, 780], [1280, 800]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto(`/watch/title/${SHOW.id}/season/2`);
+    await expect(page.locator(".detail:not([aria-busy]) .detail-title")).toBeVisible();
+    const loaded = (await page.locator(".detail-title").boundingBox())!;
+    await hydrated(page.getByRole("button", { name: "Mark season 2 watched", exact: true }));
+    await page.evaluate((m) => { document.querySelector("main")!.outerHTML = m; }, renderToStaticMarkup(createElement(SeasonPageLoading)));
+    await expect(page.locator("main[aria-busy=true] .detail[aria-busy=true]")).toBeVisible();
+    // The same place for the heading, to the line.
+    const skeleton = (await page.locator(".detail-title").boundingBox())!;
+    expect(Math.abs(skeleton.x - loaded.x)).toBeLessThanOrEqual(1);
+    await expectNoDanger(page);
+    await screenshot(page, info, `watch-season-page-loading-${width}`);
+
+    await page.goto("/watch/list");
+    await openFrom(page, SHOW.name);
+    await openSeason(page, 2);
+    await page.evaluate((m) => { document.querySelector(".rsheet-body")!.innerHTML = m; }, renderToStaticMarkup(createElement(SeasonSheetLoading)));
+    await expect(sheet(page).locator(".detail[aria-busy=true]")).toBeVisible();
+    await expectNoDanger(page);
+    await screenshot(page, info, `watch-season-sheet-loading-${width}`);
   }
 });

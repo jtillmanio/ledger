@@ -8115,7 +8115,7 @@ removed from the view is absent there, still appears on the unfiltered list,
 and *Put back* restores it. A view with no filters shows exactly its
 additions.
 
-### ☐ 8.4 Detail sheets — film, show, season · M
+### ☑ 8.4 Detail sheets — film, show, season · M
 `/watch/[id]` and `/watch/[id]/season/[n]` as intercepted routes: a sheet over
 the list when arrived at from the list, a full page on direct load or refresh.
 Show detail includes the season list with per-season status, and every sheet
@@ -8146,7 +8146,12 @@ which watch is the first, and the status row's `watched_on` (`title_status` or
 latest read (D-191). A watch read from the status row alone (a seed or an
 import, with no `watch_events` row) gets its row on its first re-date. Once it
 exists, the list's status control (`TitleStatus`) can drop its *Watched on*
-input or name it for the mark it serves (TASK-187's note).
+input or name it for the mark it serves (TASK-187's note). *From 8.4 part 2
+(TASK-192, PR #480):* the season sheet draws *Started* and *Finished* as text,
+without frame B23's *Change* link, and the show sheet's season rows are links
+without B21's 44px tick column (the season sheet's *Mark season N watched* and
+the show's *Your record* write a season); re-dating a season's days is this
+item's, and the tick column is a separate question for it to settle.
 **Check:** test that re-dating a film's rewatch to before its first watch makes
 it the *First watch* on the sheet and moves `title_status.watched_on` to its
 day; that re-dating a status-only watch writes one `watch_events` row; and that

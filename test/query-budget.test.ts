@@ -97,6 +97,8 @@ const BUDGET: Record<string, { queries: number; waves: number }> = {
   "/watch/add": { queries: 0, waves: 0 },
   // A film's or show's page and sheet (task 8.4, TASK-191): its facts, credits, record, seasons and history, one read.
   "/watch/title/[id]": { queries: 1, waves: 1 },
+  // A show's season (task 8.4, TASK-192): the title's read, narrowed to one season, still one statement.
+  "/watch/title/[id]/season/[n]": { queries: 1, waves: 1 },
   "/login": { queries: 0, waves: 0 },
 };
 
@@ -232,6 +234,8 @@ const pages: [string, () => Promise<unknown>][] = [
     (await import("../src/app/watch/add/page")).default({ searchParams: Promise.resolve({}) })],
   ["/watch/title/[id]", async () =>
     (await import("../src/app/watch/title/[id]/page")).default({ params: Promise.resolve({ id: "tv-1" }) })],
+  ["/watch/title/[id]/season/[n]", async () =>
+    (await import("../src/app/watch/title/[id]/season/[n]/page")).default({ params: Promise.resolve({ id: "tv-1", n: "1" }) })],
   ["/login", async () =>
     (await import("../src/app/login/page")).default({ searchParams: Promise.resolve({}) })],
 ];

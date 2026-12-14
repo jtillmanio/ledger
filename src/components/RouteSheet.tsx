@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
 import { SheetCloseProvider, useSheetFocus } from "@/components/Sheet";
@@ -22,6 +22,20 @@ const PaneContext = createContext<((pane: Pane) => void) | null>(null);
  */
 export function useRoutePane() {
   return useContext(PaneContext);
+}
+
+/**
+ * What a route opened inside the route sheet needs of it (task 8.4, TASK-192; D-34, D-230): `hop` says the next
+ * path change is a push the sheet made (a link in it), `hops` is how many such entries are open above the sheet's
+ * first, and `barSlot` is where the sheetbar takes a back control while the path is deeper than the sheet's scope.
+ * Null outside a route sheet (a full page).
+ */
+export type SheetNav = { hop: () => void; hops: () => number; barSlot: HTMLElement | null };
+
+const NavContext = createContext<SheetNav | null>(null);
+
+export function useSheetNav() {
+  return useContext(NavContext);
 }
 
 /** Below this a route sheet rises from the bottom and follows a drag; from it, a centred modal (D-33). */
@@ -74,6 +88,12 @@ export function SheetHeading({ className, children }: { className?: string; chil
  * open, so Back finds the list where it was. One sheet at a time (D-34): a
  * route opened from inside it replaces it.
  *
+ * A route that lives under the sheet's (`scope`; the show's sheet and its season's, task 8.4, TASK-192, D-230)
+ * is drawn in the same sheet, its content swapped: the sheet stays while the path is the scope or under it, and
+ * on a deeper path the sheetbar's label gives way to a slot the route portals its back control into
+ * (`useSheetNav`). Each such open is a push (a *hop*): Back and the back control unwind one, and every close
+ * (the close, the grab, the scrim, Esc, a drag) goes back past all of them, and a pane's, in one step.
+ *
  * A sheet opened from inside it (*Move*, *Shelves Edit*; task 3.5b, D-34) is a
  * pane (`useRoutePane`): it takes the body's place in the same dialog, which
  * it labels with its own heading (focused on open), and the sheetbar's label
@@ -85,15 +105,21 @@ export function SheetHeading({ className, children }: { className?: string; chil
  * whole sheet from either level, popping both entries. A pane's own Cancel or
  * confirm (`useSheetClose()`) steps back too.
  */
-export default function RouteSheet({ label, children }: { label: string; children: React.ReactNode }) {
+export default function RouteSheet({ label, scope, children }: {
+  label: string;
+  /** The path the sheet belongs to with everything under it, e.g. `/watch/title/tv-1`; default, only the path it opened on. */
+  scope?: string;
+  children: React.ReactNode;
+}) {
   // A soft navigation keeps a slot's last page drawn: the sheet belongs to the
-  // path it opened on, and goes (its page back, focus returned) on any other.
+  // path it opened on (or its scope), and goes (its page back, focus returned) on any other.
   const path = usePathname();
   const [home] = useState(path);
-  return path === home ? <OpenSheet label={label}>{children}</OpenSheet> : null;
+  const within = scope ? path === scope || path.startsWith(`${scope}/`) : path === home;
+  return within ? <OpenSheet label={label} path={path} deeper={scope !== undefined && path !== scope}>{children}</OpenSheet> : null;
 }
 
-function OpenSheet({ label, children }: { label: string; children: React.ReactNode }) {
+function OpenSheet({ label, path, deeper, children }: { label: string; path: string; deeper: boolean; children: React.ReactNode }) {
   const router = useRouter();
   const headingId = useId();
   const host = useRef<HTMLDivElement>(null);
@@ -112,9 +138,41 @@ function OpenSheet({ label, children }: { label: string; children: React.ReactNo
   const bodyScroll = useRef(0);
   const stepped = useRef<"in" | "out" | null>(null);
 
-  /** Leave once: Back, the route's own entry, and the pane's above it when one is open. */
+  // Hops: the entries a link inside the sheet pushed above its first. A path change the sheet's own link made
+  // adds one; any other (Back, the back control) is a step back through history and takes one off.
+  const hopsRef = useRef(0);
+  const hopping = useRef(false);
+  const lastPath = useRef(path);
+  useEffect(() => {
+    if (lastPath.current === path) return;
+    lastPath.current = path;
+    if (hopping.current) {
+      hopping.current = false;
+      hopsRef.current += 1;
+    } else {
+      hopsRef.current = Math.max(0, hopsRef.current - 1);
+    }
+  }, [path]);
+  // One sheet, several routes: each keeps its own scroll. A route arrives at its top (not the one before's, clamped, with
+  // its heading under the sticky bar), and Back finds the show where it was left (ui-verifier, TASK-192).
+  const scrolls = useRef(new Map<string, number>());
+  const shown = useRef(path);
+  useLayoutEffect(() => {
+    if (shown.current === path) return;
+    shown.current = path;
+    if (panel.current) panel.current.scrollTop = scrolls.current.get(path) ?? 0;
+  }, [path]);
+  const [barSlot, setBarSlot] = useState<HTMLElement | null>(null);
+  const nav = useMemo<SheetNav>(() => ({
+    hop: () => { hopping.current = true; },
+    hops: () => hopsRef.current,
+    barSlot,
+  }), [barSlot]);
+
+  /** Leave once: Back, the route's own entry, and every hop's and the pane's above it. */
   const back = useCallback(() => {
-    if (paneNow.current) history.go(-2);
+    const n = hopsRef.current + (paneNow.current ? 1 : 0);
+    if (n > 0) history.go(-(n + 1));
     else router.back();
   }, [router]);
   const close = useCallback(() => {
@@ -257,6 +315,7 @@ function OpenSheet({ label, children }: { label: string; children: React.ReactNo
         aria-modal="true"
         aria-labelledby={pane ? paneHeadingId : headingId}
         onKeyDown={onKeyDown}
+        onScroll={(e) => { scrolls.current.set(shown.current, e.currentTarget.scrollTop); }}
       >
         <div className="rsheet-top" onPointerDown={onPointerDown} onPointerMove={onPointerMove}
           onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
@@ -267,7 +326,7 @@ function OpenSheet({ label, children }: { label: string; children: React.ReactNo
               <button type="button" className="btn sec sm rsheet-back" aria-label={`Back to ${pane.back}`} onClick={backPane}>
                 <span aria-hidden="true">‹</span> <span className="rsheet-back-name">{pane.back}</span>
               </button>
-            ) : <span className="lede">{label}</span>}
+            ) : deeper ? <div ref={setBarSlot} className="rsheet-bar-slot" /> : <span className="lede">{label}</span>}
             <button type="button" className="x" aria-label="Close" onClick={close}>
               <span aria-hidden="true">✕</span>
             </button>
@@ -275,7 +334,9 @@ function OpenSheet({ label, children }: { label: string; children: React.ReactNo
         </div>
         <div className="rsheet-body" hidden={pane !== null}>
           <PaneContext.Provider value={openPane}>
-            <HeadingId.Provider value={headingId}>{children}</HeadingId.Provider>
+            <NavContext.Provider value={nav}>
+              <HeadingId.Provider value={headingId}>{children}</HeadingId.Provider>
+            </NavContext.Provider>
           </PaneContext.Provider>
         </div>
         {pane && (

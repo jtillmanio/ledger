@@ -224,16 +224,26 @@ test("Start S3 opens Lost's season 3 and writes nothing; a film's Start opens it
   const before = await db((sql) => sql`SELECT season_id, status FROM season_status ss JOIN seasons s ON s.id = ss.season_id
     WHERE s.title_id = ANY(${TITLES}::text[]) ORDER BY season_id`);
 
-  // A phone, where season 3 sits below the fold of Lost's sheet: Start S3 must bring it into view.
+  // A phone: Start S3 opens the season's own sheet over the dashboard (task 8.4, TASK-192), never the show's.
   await page.setViewportSize({ width: 360, height: 780 });
   await page.goto("/watch");
   const start = nextSlot(page).getByRole("link", { name: "Start S3, Lost" });
   await expect(start).toHaveText("Start S3");
   await hydrated(start);
   await start.click();
-  await expect(page).toHaveURL(new RegExp(`/watch/title/${LOST}#season-3$`));
-  await expect(page.locator("#season-3")).toContainText("Season 3");
-  await expect(page.locator("#season-3")).toBeInViewport();
+  await expect(page).toHaveURL(new RegExp(`/watch/title/${LOST}/season/3$`));
+  const season = page.getByRole("dialog");
+  await expect(season.getByRole("heading", { level: 2, name: "Season 3" })).toBeVisible();
+  // The sheet opened on the season, so ‹ Lost is a push (one hop): the show's sheet, in the same dialog.
+  const back = season.getByRole("link", { name: "Back to Lost" });
+  await expect(back).toHaveAttribute("href", `/watch/title/${LOST}`);
+  await back.click();
+  await expect(page).toHaveURL(new RegExp(`/watch/title/${LOST}$`));
+  await expect(season.getByRole("heading", { level: 2, name: "Lost" })).toBeVisible();
+  // A close from there is one step to the dashboard, past both entries the sheet made.
+  await page.keyboard.press("Escape");
+  await expect(season).toBeHidden();
+  await expect(page).toHaveURL(/\/watch$/);
 
   await page.goto("/watch");
   const dune = nextSlot(page).getByRole("link", { name: "Start, Dune: Part Two" });

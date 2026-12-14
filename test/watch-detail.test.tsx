@@ -5,6 +5,9 @@
 // (a seed or an import) reads that day as its first watch, with no backfill. Both routes render from the stored
 // rows with `fetch` failing the test, so neither asks TMDB anything (AC-1's server half; the browser half, Back,
 // the direct visit and the floor, is test/e2e/watch-detail.spec.ts).
+// Part 2 (TASK-192): the season sheet's read, `watchSeason`, is `watchTitle` narrowed to one season (AC-1, AC-3):
+// that season's own watches with the same first-and-rewatch rules, null for a number the show doesn't have, a
+// film or a removed show; its sheet, page and `/watch/{id}/season/{n}` redirect render with fetch failing the test.
 import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -183,6 +186,44 @@ describe("watchTitle: not found (AC-4)", () => {
   });
 });
 
+describe("watchSeason: one season of a show (TASK-192, AC-1, AC-3)", () => {
+  it("reads the season's facts and record, and only its own watches, the first a first watch and the rest rewatches", async () => {
+    await seedSuccession();
+    await sql`UPDATE seasons SET name = 'Season 1', overview = 'The family fights for the company.' WHERE id = 'tv-2-s1'`;
+    await sql`UPDATE season_status SET notes = 'The funeral.' WHERE season_id = 'tv-2-s1'`;
+    const s1 = (await w.watchSeason("tv-2", 1))!;
+    expect(s1.title).toMatchObject({ id: "tv-2", name: "Succession" });
+    expect(s1.season).toMatchObject({
+      id: "tv-2-s1", number: 1, episodes: 8, status: "watched", watched_on: "2025-01-10", started_on: null, rating: 4.5,
+      overview: "The family fights for the company.", notes: "The funeral.",
+    });
+    expect(s1.history.map((h) => [h.season_number, h.watched_on, h.rewatch])).toEqual([[1, "2025-01-10", false], [1, "2026-04-02", true]]);
+    // Season 2, under way: no watch, its start on the record; season 3, never started: a to_watch with nothing.
+    const s2 = (await w.watchSeason("tv-2", 2))!;
+    expect(s2.season).toMatchObject({ number: 2, status: "watching", started_on: "2026-11-02", rating: null, notes: null });
+    expect(s2.history).toEqual([]);
+    const s3 = (await w.watchSeason("tv-2", 3))!;
+    expect(s3.season).toMatchObject({ number: 3, status: "to_watch", started_on: null, watched_on: null });
+  });
+
+  it("a season watched with no logged watch reads its stored day as its first watch, and writes nothing", async () => {
+    await show(sql, "tv-5", 2, { name: "Imported" });
+    await season(sql, "tv-5", 2, "watched", { watched: "2026-08-08", event: false });
+    expect((await w.watchSeason("tv-5", 2))!.history).toEqual([{ id: null, season_number: 2, watched_on: "2026-08-08", rewatch: false }]);
+    expect(await sql`SELECT count(*)::int AS n FROM watch_events WHERE season_id = 'tv-5-s2'`).toEqual([{ n: 0 }]);
+  });
+
+  it("reads null for a season the show doesn't have, season 0, a film, a missing id and a removed show", async () => {
+    await seedSuccession();
+    await sql`INSERT INTO seasons (id, title_id, season_number, episode_count) VALUES ('tv-2-s0', 'tv-2', 0, 3)`;
+    await seedArrival();
+    await show(sql, "tv-8", 2, { name: "Gone too", deleted: true });
+    for (const [id, n] of [["tv-2", 4], ["tv-2", 0], ["tv-2", -1], ["movie-1", 1], ["tv-404", 1], ["tv-8", 1]] as const) {
+      expect(await w.watchSeason(id, n), `${id} S${n}`).toBeNull();
+    }
+  });
+});
+
 describe("the sheet and the page render from the stored rows, asking TMDB nothing (AC-1)", () => {
   const calls: string[] = [];
   beforeEach(() => {
@@ -235,6 +276,60 @@ describe("the sheet and the page render from the stored rows, asking TMDB nothin
     await expect(redirect(params("movie-27205"))).rejects.toMatchObject({ digest: expect.stringMatching(/^NEXT_REDIRECT;\w+;\/watch\/title\/movie-27205;/) });
     for (const id of ["nope", "tv-", "person-1", "tv-1396x"]) {
       await expect(redirect(params(id)), id).rejects.toThrow(/NEXT_HTTP_ERROR_FALLBACK;404/);
+    }
+    expect(calls).toEqual([]);
+  });
+
+  const seasonParams = (id: string, n: string) => ({ params: Promise.resolve({ id, n }) });
+
+  it("the season sheet and its full page draw the season, its watches and its way back from the stored rows (TASK-192, AC-1)", async () => {
+    await seedSuccession();
+    await sql`UPDATE seasons SET overview = 'The family fights.' WHERE id = 'tv-2-s1'`;
+    const sheet = (await import("../src/app/@modal/(.)watch/title/[id]/season/[n]/page")).default;
+    const page = (await import("../src/app/watch/title/[id]/season/[n]/page")).default;
+    for (const out of [await html(sheet(seasonParams("tv-2", "1"))), await html(page(seasonParams("tv-2", "1")))]) {
+      expect(out).toContain("Season 1");
+      expect(out).toContain("8 episodes");
+      expect(out).toContain("The family fights.");
+      expect(out).toContain("First watch");
+      expect(out).toContain("Rewatch");
+      expect(out).toContain("10 Jan 2025");
+      // The way back is a real link to the show, named for it.
+      expect(out).toMatch(/<a (?=[^>]*href="\/watch\/title\/tv-2")(?=[^>]*aria-label="Back to Succession")[^>]*>/);
+      // The write is the season's, with its own button.
+      expect(out).toContain("Mark season 1 watched again");
+    }
+    expect(calls).toEqual([]);
+  });
+
+  it("a season under way has no watch yet, and its footer marks it watched", async () => {
+    await seedSuccession();
+    const page = (await import("../src/app/watch/title/[id]/season/[n]/page")).default;
+    const out = await html(page(seasonParams("tv-2", "2")));
+    expect(out).toContain("since 2 Nov");
+    expect(out).toContain("Mark season 2 watched");
+    expect(out).not.toContain("Mark season 2 watched again");
+    expect(calls).toEqual([]);
+  });
+
+  it("a season the show doesn't have, a number that isn't one and a film are not found, on the sheet and the page", async () => {
+    await seedSuccession();
+    await seedArrival();
+    const sheet = (await import("../src/app/@modal/(.)watch/title/[id]/season/[n]/page")).default;
+    const page = (await import("../src/app/watch/title/[id]/season/[n]/page")).default;
+    for (const [id, n] of [["tv-2", "9"], ["tv-2", "0"], ["tv-2", "x"], ["tv-2", "1.5"], ["tv-2", "02x"], ["movie-1", "1"]] as const) {
+      await expect(sheet(seasonParams(id, n)), `sheet ${id}/${n}`).rejects.toThrow(/NEXT_HTTP_ERROR_FALLBACK;404/);
+      await expect(page(seasonParams(id, n)), `page ${id}/${n}`).rejects.toThrow(/NEXT_HTTP_ERROR_FALLBACK;404/);
+    }
+    expect(calls).toEqual([]);
+  });
+
+  it("/watch/{id}/season/{n} sends a show's id and a season number on, and anything else is not found", async () => {
+    const redirect = (await import("../src/app/watch/[id]/season/[n]/page")).default;
+    await expect(redirect(seasonParams("tv-1396", "2"))).rejects
+      .toMatchObject({ digest: expect.stringMatching(/^NEXT_REDIRECT;\w+;\/watch\/title\/tv-1396\/season\/2;/) });
+    for (const [id, n] of [["movie-27205", "1"], ["nope", "1"], ["tv-1396", "x"], ["tv-1396", "2x"], ["tv-1396", ""]] as const) {
+      await expect(redirect(seasonParams(id, n)), `${id}/${n}`).rejects.toThrow(/NEXT_HTTP_ERROR_FALLBACK;404/);
     }
     expect(calls).toEqual([]);
   });

@@ -6,8 +6,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";
 import {
-  WATCH_LIST_PATH, bandRange, countedLabel, filterWords, isFiltered, lengthBands, parseWatchFilter, toggleGenre, watchFilterHref,
-  withKind, withPerson, withValue, type WatchFilter,
+  WATCH_LIST_PATH, bandRange, countedLabel, filterWords, isFiltered, lengthBands, parseSeasonNumber, parseWatchFilter, seasonHref,
+  startHref, toggleGenre, watchFilterHref, withKind, withPerson, withValue, type WatchFilter,
 } from "../src/lib/watch-filters";
 import { NAV_ITEMS } from "../src/components/nav/items";
 import { testSql, truncateAll } from "./db";
@@ -46,6 +46,22 @@ describe("the list's address (task 8.7, TASK-196, AC-4)", () => {
     expect(watch.find((i) => i.id === "watch-list")).toMatchObject({ href: WATCH_LIST_PATH, enabled: true });
     // Only the media link and the dashboard are /watch itself; the dashboard is the watch dashboard now.
     expect(watch.filter((i) => i.href === "/watch").map((i) => i.id).sort()).toEqual(["watch", "watch-dash"]);
+  });
+});
+
+describe("a season's address (task 8.4, TASK-192)", () => {
+  it("*Start S3* opens the season's own sheet, under the title's (D-223); a film's, or a show with no next season, its sheet", () => {
+    expect(startHref({ kind: "tv", id: "tv-1396", next_season: 3 })).toBe("/watch/title/tv-1396/season/3");
+    expect(seasonHref("tv-1396", 2)).toBe("/watch/title/tv-1396/season/2");
+    expect(startHref({ kind: "movie", id: "movie-27205", next_season: null })).toBe("/watch/title/movie-27205");
+    expect(startHref({ kind: "tv", id: "tv-1396", next_season: null })).toBe("/watch/title/tv-1396");
+  });
+
+  it("a route's [n] is a whole number from 1 and nothing else: no sign, zero, leading zero, fraction or text", () => {
+    expect(["1", "2", "10", "123456"].map(parseSeasonNumber)).toEqual([1, 2, 10, 123456]);
+    for (const bad of ["", "0", "02", "-1", "+1", "1.5", "1e3", "x", "2x", " 2", "1234567"]) {
+      expect(parseSeasonNumber(bad), JSON.stringify(bad)).toBeNull();
+    }
   });
 });
 

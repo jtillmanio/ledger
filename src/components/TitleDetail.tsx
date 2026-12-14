@@ -1,10 +1,11 @@
 import { bookInitials } from "@/components/Cover";
 import { SheetHeading } from "@/components/RouteSheet";
-import SeasonAnchor from "@/components/SeasonAnchor";
+import SeasonLink from "@/components/SeasonLink";
 import TitleStatus from "@/components/TitleStatus";
 import type { DetailSeason, HistoryWatch, TitleDetail as Title } from "@/db/watch-queries";
 import { dayWhen, runtimeWords, seasonProgress, seasonsWords } from "@/lib/format";
 import { DEFAULT_IMAGE_BASE } from "@/lib/tmdb";
+import { seasonHref } from "@/lib/watch-filters";
 
 /** The hero's poster: w342, sharp at 2× in its 112px box; the documented base, so rendering asks TMDB nothing. */
 const POSTER_SIZE = "w342";
@@ -68,7 +69,8 @@ function Fact({ k, children }: { k: string; children: React.ReactNode }) {
  * - **About** is the overview, or a one-line placeholder at the same place.
  * - **Details**: released, runtime or seasons and episodes, studio or network, director or creator, the top five
  *   cast and TMDB's status. A fact the title doesn't have is left out, never a `—`.
- * - **Seasons** (a show): each season's episodes, year, status (glyph and word), its day and your rating.
+ * - **Seasons** (a show): each season's episodes, year, status (glyph and word), its day and your rating; its name
+ *   is a link that opens the season in this sheet (task 8.4, TASK-192).
  * - **Your record**: the list's own status control, open (`TitleStatus`, one write path; design § 13 *What this
  *   changes* 2), so a season changed here shows on the list row behind it; your note, as text.
  * - **Watch history**: every watch, oldest first, each the item's *First watch* or a *Rewatch*, with its day; a
@@ -137,16 +139,14 @@ export default function TitleDetail({ title: t, as }: { title: Title; as: "sheet
               : (
                 <ol className="title-seasons" aria-label={`Seasons of ${t.name}`}>
                   {t.seasons.map((s) => (
-                    // `#season-3` is where the dashboard's *Start S3* lands (task 8.7, TASK-196) until the season sheet is built.
-                    <li key={s.id} id={`season-${s.number}`} className="frow title-season" data-status={s.status}>
-                      <span className="k">Season {s.number}</span>
+                    <li key={s.id} className="frow title-season" data-status={s.status}>
+                      <span className="k"><SeasonLink href={seasonHref(t.id, s.number)}>Season {s.number}</SeasonLink></span>
                       <span className="v plain">{seasonLine(s)}</span>
                       {s.rating !== null && <span className="bdg dn mono">{ratingWords(s.rating)}</span>}
                     </li>
                   ))}
                 </ol>
               )}
-            {t.seasons.length > 0 && <SeasonAnchor />}
           </div>
         </>
       )}
