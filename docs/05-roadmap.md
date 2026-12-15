@@ -8334,7 +8334,7 @@ the filtered list and the person page both gain it.
 <shelf>*; submitting writes 3 `shelf_titles` rows and Undo removes those 3
 only.
 
-### ☐ 8.9 Refresh shows: new seasons and where to watch · M
+### ☑ 8.9 Refresh shows: new seasons and where to watch · M
 Backlog intake, 2026-10-20; D-74. Depends on 8.1 and 8.3. Two TMDB facts change
 after a title is added: a returning show gains seasons, and where a title
 streams moves. Both refresh only when you ask, because no page render calls

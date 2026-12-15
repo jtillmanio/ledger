@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { bookInitials, RowCover } from "@/components/Cover";
+import CheckNewSeasons from "@/components/CheckNewSeasons";
 import EmptySlate from "@/components/EmptySlate";
 import WatchMarkButton from "@/components/WatchMarkButton";
-import type { DoneRow, InFlight, StatusNext, StatusNextRow, StoppedRow, UpNextFilter, WatchDone } from "@/db/watch-queries";
+import type { DoneRow, InFlight, SeasonsCheck, StatusNext, StatusNextRow, StoppedRow, UpNextFilter, WatchDone } from "@/db/watch-queries";
 import { dayWhen, monthWhen, runtimeWords, seasonProgress } from "@/lib/format";
 import type { StatusTab } from "@/lib/status-tabs";
 import { statusNextHref, startHref, startVerb, titleHref, WATCH_STATUS_PATH } from "@/lib/watch-filters";
@@ -18,7 +19,11 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString
 const parts = (...xs: (string | number | null | undefined)[]) => xs.filter((x) => x !== null && x !== undefined && x !== "").join(" · ");
 
 /** The panel's rows, all read in the page's one wave. */
-export type WatchStatusData = { inFlight: InFlight; next: StatusNext; done: WatchDone; filter: UpNextFilter };
+export type WatchStatusData = {
+  inFlight: InFlight; next: StatusNext; done: WatchDone; filter: UpNextFilter;
+  /** *Waiting for a new season*'s foot: when the running shows were last read (task 8.9, TASK-203). */
+  seasons?: SeasonsCheck;
+};
 
 /** Each tab's count on the strip: the rows that tab draws (task 1.9). */
 export function watchCounts({ inFlight, next, done }: WatchStatusData): Record<StatusTab, number> {
@@ -55,18 +60,22 @@ function Row({ id, name, cover, badge, sub, meta, action }: {
 }
 
 /** A group on a tab: its heading with its count in mono, then its rows. */
-function Group({ id, name, count, className, children, data }: {
+function Group({ id, name, count, className, children, data, foot }: {
   id: string; name: string; count: string; className?: string; children: React.ReactNode; data: Record<string, string>;
+  foot?: React.ReactNode;
 }) {
   return (
     <section aria-labelledby={id} className={className} {...data}>
       <h2 id={id} className="group-head">{name} <span className="mono n">{count}</span></h2>
       <div className="rows">{children}</div>
+      {foot}
     </section>
   );
 }
 
-function InFlightTab({ inFlight: { watching, films, waiting }, base }: { inFlight: InFlight; base: string }) {
+function InFlightTab({ inFlight: { watching, films, waiting }, base, seasons }: {
+  inFlight: InFlight; base: string; seasons?: SeasonsCheck;
+}) {
   if (watching.length + films.length + waiting.length === 0) {
     return (
       <EmptySlate title="Nothing on." href={`${WATCH_STATUS_PATH}?tab=next`} label="Open Up next">
@@ -97,7 +106,11 @@ function InFlightTab({ inFlight: { watching, films, waiting }, base }: { inFligh
       {waiting.length > 0 && (
         // In flight with nothing to start (MR-D15): grey, a grey *returning* badge, and no verb.
         <Group id="flight-waiting" name="Waiting for a new season" count={waiting.length.toLocaleString()}
-          className="flight-waiting" data={{ "data-flight": "waiting" }}>
+          className="flight-waiting" data={{ "data-flight": "waiting" }}
+          foot={seasons && (
+            // The foot of B7, B8 and B15: *Checked 3 days ago · Check now*. The check runs only when asked (task 8.9, TASK-203).
+            <CheckNewSeasons shows={seasons.shows} checkedAt={seasons.checked_at} now={new Date().toISOString()} />
+          )}>
           {waiting.map((s) => (
             <Row key={s.id} id={s.id} name={s.name} cover={poster(base, s.poster_path)} badge="returning"
               sub={`S${s.last_season} watched · returning`} />
@@ -237,5 +250,5 @@ function DoneTab({ done: { done, stopped }, base }: { done: WatchDone; base: str
 export default function WatchStatusPanel({ tab, imageBase, ...data }: WatchStatusData & { tab: StatusTab; imageBase: string }) {
   if (tab === "next") return <UpNextTab next={data.next} filter={data.filter} base={imageBase} />;
   if (tab === "done") return <DoneTab done={data.done} base={imageBase} />;
-  return <InFlightTab inFlight={data.inFlight} base={imageBase} />;
+  return <InFlightTab inFlight={data.inFlight} base={imageBase} seasons={data.seasons} />;
 }

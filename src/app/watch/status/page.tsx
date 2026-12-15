@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import StatusTabs from "@/components/StatusTabs";
 import WatchStatusPanel, { watchCounts } from "@/components/WatchStatusPanel";
-import { watchDone, watchInFlight, watchStatusNext } from "@/db/watch-queries";
+import { seasonsCheck, watchDone, watchInFlight, watchStatusNext } from "@/db/watch-queries";
 import { requireUserId } from "@/lib/auth";
 import { parseTab } from "@/lib/status-tabs";
 import { DEFAULT_IMAGE_BASE } from "@/lib/tmdb";
@@ -25,8 +25,10 @@ export default async function WatchStatus({ searchParams }: {
   const [params] = await Promise.all([searchParams, requireUserId()]);
   const tab = parseTab(params.tab);
   const filter = parseUpNext(params);
-  const [inFlight, next, done] = await Promise.all([watchInFlight(), watchStatusNext(filter), watchDone()]);
-  const data = { inFlight, next, done, filter };
+  const [inFlight, next, done, seasons] = await Promise.all([
+    watchInFlight(), watchStatusNext(filter), watchDone(), seasonsCheck(),
+  ]);
+  const data = { inFlight, next, done, filter, seasons };
   return (
     <main>
       <h1>Watch by status</h1>

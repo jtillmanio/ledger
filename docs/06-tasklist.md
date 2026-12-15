@@ -722,7 +722,7 @@ with the task that first reads it.
 |  | 8.8 → TASK-198, TASK-199, TASK-200 | Watch status: In flight · Up next · Done | S |  | 1.9, 8.3 |
 | ✅ | 8.6 → TASK-201, TASK-202 | Title shelves | S |  | — |
 |  | 8.6b | The shelf picker counts what each shelf already holds | S | _From TASK-206 (PR #489; handed over from TASK-202); Check proposed_ | 8.6 |
-|  | 8.9 → TASK-203, TASK-204, TASK-205 | Refresh shows: new seasons and where to watch | M |  | 8.1, 8.3 |
+| ✅ | 8.9 → TASK-203, TASK-204, TASK-205 | Refresh shows: new seasons and where to watch | M |  | 8.1, 8.3 |
 | ✅ | 8.10 → TASK-206 | People: director and cast pages | S |  | 8.1, 8.3 |
 |  | 8.11 | Watching a film series or a shelf | S | _Owner, 2026-12-07, at TASK-195's plan gate (D-216); Check proposed_ | 8.5, 8.6, 8.7 |
 

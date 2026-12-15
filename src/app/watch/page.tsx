@@ -7,8 +7,9 @@ import WatchPaused from "@/components/WatchPaused";
 import WatchPosition from "@/components/WatchPosition";
 import WatchSearch from "@/components/WatchSearch";
 import WatchUpNext from "@/components/WatchUpNext";
+import CheckNewSeasons from "@/components/CheckNewSeasons";
 import {
-  watchNow, watchPaused, watchPosition, watchTracksAny, watchUpNext, watchYearSoFar, type WatchNowRow,
+  seasonsCheck, watchNow, watchPaused, watchPosition, watchTracksAny, watchUpNext, watchYearSoFar, type WatchNowRow,
 } from "@/db/watch-queries";
 import { parkedReview } from "@/db/queries";
 import { requireUserId } from "@/lib/auth";
@@ -47,9 +48,9 @@ export default async function Watch({ searchParams }: { searchParams: Promise<Re
   const filter = parseUpNext(await searchParams);
   const day = today();
   const year = Number(day.slice(0, 4));
-  const [tracking, now, upNext, paused, soFar, positions, review] = await Promise.all([
+  const [tracking, now, upNext, paused, soFar, positions, review, seasons] = await Promise.all([
     watchTracksAny(), watchNow(day), watchUpNext(filter, undefined, day), watchPaused(day), watchYearSoFar(year),
-    watchPosition(day), parkedReview(userId),
+    watchPosition(day), parkedReview(userId), seasonsCheck(),
   ]);
 
   if (!tracking) {
@@ -111,6 +112,9 @@ export default async function Watch({ searchParams }: { searchParams: Promise<Re
               {/* The one parked review, while it is due and a film or show is parked (task 8.8, TASK-200, D-182, F4). */}
               <ParkedReviewLine due={review.due} count={review.watch} href="/parked#parked-watch" />
             </section>
+            {/* *Checked 3 days ago · Check for new seasons* while a show is running (task 8.9, TASK-203, MR-Q22). */}
+            <CheckNewSeasons shows={seasons.shows} checkedAt={seasons.checked_at} now={new Date().toISOString()}
+              label="Check for new seasons" />
             <TmdbCredit />
           </aside>
         </div>

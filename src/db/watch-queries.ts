@@ -1,6 +1,7 @@
 import { sql } from "./index";
 import { today } from "@/lib/finish-date";
 import { PROVIDER_KINDS, PROVIDER_REGION } from "@/lib/tmdb";
+import { ENDED_STATUSES } from "@/lib/watch-seasons";
 import { bandRange, isFiltered, parseWatchFilter, type WatchFilter } from "@/lib/watch-filters";
 import { STREAM_KINDS, type WhereSnapshot } from "@/lib/where-to-watch";
 
@@ -8,6 +9,8 @@ import { STREAM_KINDS, type WhereSnapshot } from "@/lib/where-to-watch";
 const KIND_ORDER = [...PROVIDER_KINDS];
 /** The kinds the list's *Where to watch* filter and its choices read: streaming, never rent or buy (TASK-205). */
 const STREAMS = [...STREAM_KINDS];
+/** The TMDB statuses of a show that will not gain a season: *Check for new seasons* skips them (TASK-203). */
+const ENDED = [...ENDED_STATUSES];
 
 /*
  * The watch dashboard's reads (task 8.7, TASK-195; F-53; D-40, D-65, D-179, D-213, FP-D12, MR-Q7). Raw SQL
@@ -592,6 +595,8 @@ export type TitleDetail = {
   history: HistoryWatch[];
   /** Where to watch (task 8.9, TASK-205): the US snapshot, its check's time and its rows. */
   where: WhereSnapshot;
+  /** When TMDB last answered for this title (`titles.fetched_at`): *Check for new seasons*'s date (TASK-203). */
+  fetched_at: string | null;
 };
 
 /** The top billed a sheet names (frame B20: *top cast*). */
@@ -676,7 +681,8 @@ export async function watchTitle(id: string): Promise<TitleDetail | null> {
                SELECT json_agg(json_build_object('provider', tp.provider, 'kind', tp.kind)
                                ORDER BY array_position(${KIND_ORDER}::text[], tp.kind), tp.provider)
                FROM title_providers tp WHERE tp.title_id = t.id AND tp.region = ${PROVIDER_REGION}), '[]'::json)
-           ) AS "where"
+           ) AS "where",
+           to_json(t.fetched_at) AS fetched_at
     FROM t
     LEFT JOIN title_status ts  ON ts.title_id = t.id
     LEFT JOIN show_progress sp ON sp.title_id = t.id
@@ -844,6 +850,25 @@ export async function personTmdbId(id: string): Promise<number | null> {
 export async function watchTracksAny(): Promise<boolean> {
   const [row] = await sql<{ any: boolean }[]>`SELECT EXISTS (SELECT 1 FROM titles WHERE deleted_at IS NULL) AS any`;
   return row.any;
+}
+
+/** The shows *Check for new seasons* would read, and when the oldest of them was last read. */
+export type SeasonsCheck = { shows: number; checked_at: string | null };
+
+/**
+ * The line before *Check now* (task 8.9, TASK-203; MR-Q22): how many live shows are still running (`tmdb_status`
+ * not *Ended* or *Canceled*, an unknown status counting as running) and the oldest `titles.fetched_at` among
+ * them, NULL when one was never read. The oldest, so *Checked 3 days ago* is true of every show it names. Stored
+ * facts only: no TMDB call on a render (ui.md).
+ */
+export async function seasonsCheck(): Promise<SeasonsCheck> {
+  const [row] = await sql<SeasonsCheck[]>`
+    SELECT count(*)::int AS shows,
+           to_json(CASE WHEN count(*) FILTER (WHERE fetched_at IS NULL) > 0 THEN NULL ELSE min(fetched_at) END) AS checked_at
+    FROM titles
+    WHERE kind = 'tv' AND deleted_at IS NULL AND (tmdb_status IS NULL OR tmdb_status <> ALL(${ENDED}::text[]))
+  `;
+  return row;
 }
 
 // --- /watch/status (task 8.8, TASK-198; F-12; D-177, D-179, MR-D15; frames B7–B15): the three tabs' reads. ---

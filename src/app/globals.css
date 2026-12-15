@@ -3199,6 +3199,18 @@ h3.deck-genre .n{font-size:.6875rem;font-weight:500;color:var(--muted)}
 .watch-status-filters{display:flex;flex-direction:column;align-items:flex-start;gap:.75rem;margin:1rem 0 0}
 .watch-status-filters .watch-genres{margin:0}
 .flight-waiting .row-title{color:var(--muted);font-weight:400}
+/* Check for new seasons (task 8.9, TASK-203; frames B7, B8, B15): a grey line with its date and a real button; the
+   note under it is the live region and takes no height while empty. The button is 32px, 44px on a phone. */
+.seasons-check{display:flex;flex-direction:column;align-items:flex-start;gap:.25rem;margin-top:1rem}
+.seasons-line{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem .5rem;max-width:none;margin:0;font:var(--fs-caption) var(--sans);color:var(--muted)}
+.seasons-msg{max-width:none;margin:0;color:var(--muted)}
+.seasons-msg:empty{display:none}
+.seasons-check-btn{min-height:32px}
+.seasons-check-btn[aria-disabled="true"]{cursor:progress}
+@media (max-width:767px){ .seasons-check-btn{min-height:44px} }
+.detail-seasons{align-items:flex-start}
+.detail-seasons .k{flex:0 0 auto;padding-top:.125rem}
+.flight-waiting .seasons-check{padding:0 1rem}
 .watch-status-row .row-verbs .btn{display:inline-flex;align-items:center;min-height:44px;white-space:nowrap}
 .watch-status-row .row-verbs .btn[aria-disabled="true"]{cursor:progress}
 @media (min-width:768px){

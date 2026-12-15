@@ -5,8 +5,10 @@ import { bookInitials } from "@/components/Cover";
 import { SheetHeading } from "@/components/RouteSheet";
 import SeasonLink from "@/components/SeasonLink";
 import TitleStatus from "@/components/TitleStatus";
+import CheckNewSeasons from "@/components/CheckNewSeasons";
 import WhereToWatch from "@/components/WhereToWatch";
 import type { Credited, DetailSeason, HistoryWatch, TitleDetail as Title } from "@/db/watch-queries";
+import { stillRunning } from "@/lib/watch-seasons";
 import { dayWhen, runtimeWords, seasonProgress, seasonsWords } from "@/lib/format";
 import { DEFAULT_IMAGE_BASE } from "@/lib/tmdb";
 import { seasonHref } from "@/lib/watch-filters";
@@ -190,6 +192,11 @@ export default function TitleDetail({ title: t, as }: { title: Title; as: "sheet
           <AddToTitleShelf titleIds={[t.id]} one={t.name} className="btn sec sm" />
         </div>
         <WhereToWatch titleId={t.id} name={t.name} snapshot={t.where} now={rendered.toISOString()} />
+        {/* A show still running: when TMDB last answered for it, and *Check now* for a new season (task 8.9, TASK-203). */}
+        {tv && stillRunning(t.tmdb_status) && (
+          <CheckNewSeasons variant="row" shows={1} checkedAt={t.fetched_at ?? null} now={rendered.toISOString()}
+            titleIds={[t.id]} name={t.name} />
+        )}
       </div>
 
       <H className="s">Watch history</H>
