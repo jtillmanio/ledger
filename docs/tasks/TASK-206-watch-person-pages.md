@@ -1,7 +1,7 @@
 ---
 id: TASK-206
 title: 8.10 People: director and cast pages
-status: In progress
+status: Review
 depends_on: [TASK-201, TASK-191]
 size: M
 model: sonnet
@@ -32,15 +32,15 @@ Every director, creator and cast member has a page listing the titles in your wa
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this task proves the whole Check):
+- [x] AC-1 (roadmap **Check:**, verbatim; this task proves the whole Check):
 a person credited as director on two listed films and as cast on
 one show renders three rows under two roles. A name on a film's sheet links to
 the page. Opening the page makes no TMDB call, and *Their other work* makes
 one.
-- [ ] AC-2: Given a person credited as director on two listed films, one watched, that role's count reads `1 / 2` in mono, with each film's status.
-- [ ] AC-3: *Their other work* lists results not already in the watchlist, each with *Add*; adding one puts it on the page under its role.
-- [ ] AC-4: *Add these to a shelf…* on the page puts its titles on a title shelf in page order, with one Undo.
-- [ ] AC-5: The person page meets the UX floor (`docs/04-design.md` § 10. The UX floor): loading and error drawn, and *Their other work*'s pending and error, every name link and *Add* a real control with a name and ≥ 24px, contrast in light and dark, screenshots at each `ui.viewports` width.
+- [x] AC-2: Given a person credited as director on two listed films, one watched, that role's count reads `1 / 2` in mono, with each film's status.
+- [x] AC-3: *Their other work* lists results not already in the watchlist, each with *Add*; adding one puts it on the page under its role.
+- [x] AC-4: *Add these to a shelf…* on the page puts its titles on a title shelf in page order, with one Undo.
+- [x] AC-5: The person page meets the UX floor (`docs/04-design.md` § 10. The UX floor): loading and error drawn, and *Their other work*'s pending and error, every name link and *Add* a real control with a name and ≥ 24px, contrast in light and dark, screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -63,6 +63,11 @@ one.
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- B18's per-shelf *N of these already on it* and a submit that counts only the new titles need each title shelf's member ids in `GET /api/watch/shelves` (Context, from TASK-202). This page uses 8.6's picker as it stands, which counts every title shown and reports what was already there in the toast; the picker is shared, so the change is its own item, not this page's. Check proposed → `docs/05-roadmap.md` § 8.6b (new), with a row in `docs/06-tasklist.md` § M24
+- B31's deviations (other work lists on the page rather than opening Add; no *Writer* group; the back link is *‹ Watch list*; a show's cast is never offered) → not tracked: recorded in the `watchperson` frame's notes, `design/mockups.html`, where the next redraw reads them
+- Schema review's minors: `generateMetadata` and the page each call `watchPerson` (two reads of one person per load) → not tracked: accepted at review, one indexed statement each
+- Test audit's minors: the e2e counts only browser-side TMDB requests (the server side is `test/person.test.ts`'s fetch stub), and one `not.toContain("Other")` leans on case → not tracked: no defect, both covered elsewhere
 
 ## Plan
 
@@ -125,13 +130,19 @@ new spec's time).
 
 _Filled by /implement-task. One line per round._
 
+- Verify R1 FAIL(2: copy-pass needed a `watchperson` section; shard balance 1.0399 > 1.03) → R2 PASS → R3 PASS (after the spec fixes)
+- Spec R1 CHANGES (AC-3: a show's cast offered as other work; the saved view's *Removed* rows unlinked; name the pin-forced files) → R2 APPROVE (note: pin a cast add landing under Cast, done in bf424a0e) | Schema R1 APPROVE (two minors, accepted)
+- Audit R1 PASS (every AC fails at 95e509c8; restoration OK)
+- UI R1 PASS on AC-1, AC-2, AC-3, AC-5 at all six widths; AC-4's picker opened but its write could not be walked: the development database lacks 8.6's shelves migration (`s.deleted_at`), so `GET /api/watch/shelves` answers 500 there. AC-4 is proven on the test database by `test/e2e/person.spec.ts` and CI
+- CI R1 FAIL (`books-dashboard.spec.ts:667`, the date-dependent quarter card, red on `main` since 15 Dec; fixed by #490) → R2 PASS (5346c564, every width, light and dark)
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 3
+- Review rounds: 2
+- First-pass AC FAILs: 1 (AC-3)
+- Plan revisions after approval: 1
