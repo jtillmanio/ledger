@@ -273,6 +273,27 @@ describe("GET /api/watch/person/{id}: their other work (AC-1, AC-3)", () => {
     expect((await other(`person-${KWAN}`)).body.results.map((r: { id: string }) => r.id)).toEqual(["movie-777"]);
   });
 
+  it("a film offered for their billed role lands under Cast, and leaves the offer", async () => {
+    await seedKwan();
+    // Billed Fourth as the add reads it: Kwan fourth in its cast, as the combined credits have them (order 3).
+    answers["movie/777"] = {
+      ...MOVIE, id: 777, title: "Billed Fourth", release_date: "2019-05-01", belongs_to_collection: null,
+      credits: {
+        cast: [...MOVIE.credits.cast, { adult: false, gender: 2, id: KWAN, name: "Daniel Kwan", character: "Him", credit_id: "k9", order: 3 }],
+        crew: [],
+      },
+    };
+    const req = new Request("http://localhost/api/watch/titles", {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: "movie", tmdbId: 777 }),
+    });
+    expect((await addApi.POST(req)).status).toBe(200);
+    const p = (await w.watchPerson(`person-${KWAN}`))!;
+    expect(p.titles.map((t) => [t.role, t.id, t.status])).toEqual([
+      ["director", "movie-4040", "watched"], ["cast", "movie-777", "to_watch"],
+    ]);
+    expect((await other(`person-${KWAN}`)).body.results.map((r: { id: string }) => r.id)).toEqual([`movie-${MOVIE.id}`]);
+  });
+
   it("no such person is a 404 that asks TMDB nothing; no key is a 503; TMDB failing a 502", async () => {
     expect((await other("person-404")).status).toBe(404);
     expect(calls).toEqual([]);
