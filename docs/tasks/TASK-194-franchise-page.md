@@ -1,7 +1,7 @@
 ---
 id: TASK-194
 title: 8.5 Franchises (2 of 2) — the franchise page: Release · Chronological, the tree, and making one by hand
-status: In progress
+status: Review
 depends_on: [TASK-193, TASK-185, TASK-191]
 size: M
 model: sonnet
@@ -31,15 +31,15 @@ A franchise has a page listing its films and shows in release or story order wit
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves, in the browser: adding a film in a TMDB collection offers to create or join that franchise; a hand-made franchise accepts both a film and a show. TASK-193 proves the data; this part's merge ticks 8.5):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves, in the browser: adding a film in a TMDB collection offers to create or join that franchise; a hand-made franchise accepts both a film and a show. TASK-193 proves the data; this part's merge ticks 8.5):
 test that adding a film in a TMDB collection offers to create or join
 that franchise; that a hand-made franchise accepts both a film and a show; and
 that `franchise_progress` counts a fully-watched show as watched via
 `show_progress`.
-- [ ] AC-2: Given a franchise with three films, one with no chronology, *Chronological* lists two in story order and the third under *unplaced in chronology*; *Release* lists all three by release.
-- [ ] AC-3: Each child row is a link to its title's sheet; the page's progress reads `watched / total` from `franchise_progress`.
-- [ ] AC-4: Adding a film in a collection shows *Create* or *Join*, and accepting puts it on the franchise page.
-- [ ] AC-5: The franchise page meets the UX floor (`docs/04-design.md` § 10. The UX floor): an empty franchise, loading and error drawn, the toggle a real control (a tablist or `aria-pressed`) ≥ 24px, nothing told by the hue alone, contrast in light and dark, screenshots at each `ui.viewports` width.
+- [x] AC-2: Given a franchise with three films, one with no chronology, *Chronological* lists two in story order and the third under *unplaced in chronology*; *Release* lists all three by release.
+- [x] AC-3: Each child row is a link to its title's sheet; the page's progress reads `watched / total` from `franchise_progress`.
+- [x] AC-4: Adding a film in a collection shows *Create* or *Join*, and accepting puts it on the franchise page.
+- [x] AC-5: The franchise page meets the UX floor (`docs/04-design.md` § 10. The UX floor): an empty franchise, loading and error drawn, the toggle a real control (a tablist or `aria-pressed`) ≥ 24px, nothing told by the hue alone, contrast in light and dark, screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -62,6 +62,13 @@ that `franchise_progress` counts a fully-watched show as watched via
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- Record a decision (D-n, extending D-231): the page's progress is a parent's own plus its children's titles, each once, from `franchise_tree_progress`; `franchise_progress` is unchanged; the offer is an inline line, not a toast → docs/OWNER-CHECKLIST.md § Approvals from follow-ups (queued, `decisions: propose`)
+- `docs/03-data-model.md` § 2.5b and the views table name `franchise_tree_progress` → docs/OWNER-CHECKLIST.md § Approvals from follow-ups (queued)
+- AC-3 reads "from `franchise_progress`"; the page headline reads `franchise_tree_progress` (equal for a franchise with no children; each child group reads its own `franchise_progress`) → not tracked: the approved plan (recommendation 2) chose it, and the test checks the equality
+- The offer's "Open it" link is on the inline offer line, not the toast (`useUndo().push` has no link field) → not tracked: noted in the Review log, behaviour covered by the e2e
+- Deleting a franchise and naming eras are not built (roadmap 8.5 asks for neither) → not tracked: not in the roadmap entry; the owner can add an item if wanted
+- `test/e2e/franchise.spec.ts` runs `DELETE FROM franchises` on the test database in its floor test (safe at `workers: 1`) → not tracked: accepted; other specs seed their own franchises
 
 ## Plan
 
@@ -94,13 +101,15 @@ _Approved by the owner with the recommendations below (2026-12-15, "approve plan
 
 _Filled by /implement-task. One line per round._
 
+Verify R1 FAIL(2: perf architecture row, shard-times pricing) → R2 PASS (an accidental second concurrent run on the same test DB failed 20 files; re-run alone: 20/20 pass) | Audit R1 PASS | Spec R1 APPROVE | Schema R1 APPROVE (1 MINOR: the view runs a LATERAL DISTINCT per franchise; fine at this count, the `/watch/franchises` perf budget would show it) | UI: ui-verifier not run (the development database lacks `franchise_tree_progress`; applying views there asks first); the e2e floor test is the walk (6 widths, light and dark, axe, contrast, loading/error/empty) | CI: see PR #493
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0

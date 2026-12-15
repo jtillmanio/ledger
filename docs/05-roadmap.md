@@ -8165,7 +8165,7 @@ it the *First watch* on the sheet and moves `title_status.watched_on` to its
 day; that re-dating a status-only watch writes one `watch_events` row; and that
 Undo puts back every row the re-date changed.
 
-### ☐ 8.5 Franchises · M
+### ☑ 8.5 Franchises · M
 Create, nest one level, and add titles. Films auto-populate from TMDB
 `belongs_to_collection` via `/collection/{id}`; **cross-media franchises are
 hand-curated**, since TMDB has no TV equivalent and nothing links films to
