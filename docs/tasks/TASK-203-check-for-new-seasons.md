@@ -1,14 +1,14 @@
 ---
 id: TASK-203
 title: 8.9 Refresh shows (1 of 3) — Check for new seasons, on the dashboard and a show's sheet
-status: Ready
+status: In progress
 depends_on: [TASK-196, TASK-191]
 size: M
 model: sonnet
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 2716b7b1
 ---
 
 # TASK-203 — 8.9 Refresh shows (1 of 3) — Check for new seasons, on the dashboard and a show's sheet
@@ -65,7 +65,62 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved 2026-12-15 (owner: "approve plan with recommendations"). No schema change: *last checked* is the
+stamp `writeTitle` already puts on `titles.fetched_at` at every re-read.
+
+**Steps**
+1. Fixture `test/fixtures/tmdb-tv-three-seasons.json`: `tmdb-tv-two-seasons.json`'s Severance with season 3
+   added and season 1's overview rewritten. Write `test/watch-refresh.test.ts` first (fails: no route).
+2. `src/lib/watch-seasons.ts` (client-safe): `ENDED_STATUSES` (`Ended`, `Canceled`), `stillRunning(status)`,
+   `checkedWords(at, now)` (*Not checked yet* · *Checked just now* (< 1 h) · *today* · *yesterday* · *n days
+   ago*, by the Eastern day, D-67) and `foundWords(found)` (the toast: B8's *Severance season 3 is out.* /
+   *Severance is back in Watching · S3 next*; several shows *New seasons for 3 shows.* naming each).
+3. `src/db/watch-seasons.ts`: `checkSeasons(titleIds?)`: the live shows whose `tmdb_status` isn't Ended or
+   Canceled (NULL counts as running), optionally narrowed to ids; `readTitle('tv', …)` ten at a time (TMDB's
+   rate, as `refreshProviders`); a 429 stops cleanly with `remaining` + `retryIn`. Each answer in its own
+   transaction: lock the live title row, read its stored season numbers (≥ 1) and `show_progress.state`,
+   `writeTitle` (catalog only: no status row touched, no season deleted), read the state again. Answers
+   `{ total, checked, found: [{ titleId, name, seasons, back, next }], failed, remaining, retryIn? }`. A failed
+   read writes nothing.
+4. `src/db/watch-queries.ts`: `seasonsCheck()` → `{ shows, checked_at }` (running live shows; the oldest
+   `fetched_at`, NULL if any was never read); `watchTitle` adds `fetched_at`.
+5. `src/app/api/watch/seasons/route.ts` (flag: the file list said `api/watch/refresh`; `seasons` sits beside
+   `providers` and says what it refreshes): POST `{}` (every running show) or `{ titleIds }` (1–50: the
+   sheet's one show, or `remaining` after a wait). 503 without a key (asks nothing), 400 otherwise.
+6. `src/components/CheckNewSeasons.tsx` (client): the grey line with its date and a real button (`btn sec sm`,
+   ≥ 24px, named *Check now for new seasons* where the visible text is *Check now*); pending (*Checking
+   TMDB…*, `aria-busy`), done (*Checked just now*, *No new seasons.* or the toast via `useUndo().notify`, which
+   is the `aria-live` region; no Undo, B8), error (*TMDB didn't answer. Try again.*, the old date kept);
+   waits out a 429 and resends `remaining`; `router.refresh()` after.
+7. Placements: the dashboard's side column after *2026 so far*, while any show is running (*Checked 3 days ago
+   · Check for new seasons*); `/watch/status` In flight, the foot of *Waiting for a new season* (B7/B8, the
+   TASK-198 note); a running show's sheet, *Your record* (*New seasons · Checked 3 days ago · Check now*, B2).
+   CSS in `globals.css`, tokens only.
+8. `design/mockups.html` + `design/mockups-index.md`: the built note (as 8.8 and TASK-205 did).
+9. `test/check-new-seasons.test.tsx` (words, line, states) and `test/e2e/check-new-seasons.spec.ts` (kept small,
+   the e2e budget: one flow, the POST answered from the fixture with the row written to TEST so the show
+   moves to Watching; one floor test pinned to `@at-w390-light` over the six widths, light and dark).
+
+**Files**: the 2 new lib/db files, the route, the component, `watch-queries.ts`, `watch/page.tsx`,
+`watch/status/page.tsx`, `WatchStatusPanel.tsx`, `TitleDetail.tsx`, `globals.css`, the mockups pair, the fixture
+and 3 test files. Over 8: kept whole on purpose (recommendation): this is already 1 of 3, and the press is useless
+without its three placements; no schema.
+
+**Test strategy**
+- AC-1 (Check clause): `watch-refresh.test.ts` › "a show TMDB lists with 3 seasons gains one season row, keeps
+  its statuses and goes from caught_up to watching"; › "no page render calls TMDB" (renders `/watch`,
+  `/watch/status`, `/watch/title/[id]` with the key set and fetch counting: zero calls); the e2e flow adds a
+  `page.route` guard on `api.themoviedb.org`.
+- AC-2: › "only the returning show is requested, never the Ended or Canceled one".
+- AC-3: › "a refresh rewriting season 1's overview keeps its season_status row and rating".
+- AC-4: `check-new-seasons.test.tsx` › the line's words and grey class; `watch-refresh.test.ts` › "TMDB failing
+  writes nothing" (seasons, `fetched_at` unchanged); e2e › the error line.
+- AC-5: e2e floor test (axe incl. `button-name`/`target-size`/`label-content-name-mismatch`, contrast, the
+  `aria-live` toast, screenshots at each `ui.viewports` width, light and dark, pending/done/error).
+
+**Risks**: the toast copy follows B8 (*Severance season 3 is out.*), not the task's *Severance S3 is listed*
+(B8 is the drawn copy, D-177); the dashboard placement isn't drawn in B1–B6, so it is the quietest line the
+side column holds; the dashboard and status reads gain one query each (check the query-budget tests).
 
 ## Review log
 
