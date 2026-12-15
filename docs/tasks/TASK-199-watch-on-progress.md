@@ -1,7 +1,7 @@
 ---
 id: TASK-199
 title: 8.8 Watch status: In flight · Up next · Done (2 of 3) — shows and franchises on /progress
-status: In progress
+status: Review
 depends_on: [TASK-198, TASK-193]
 size: M
 model: sonnet
@@ -28,16 +28,16 @@ The *In the middle of* and *Completed* page includes the shows and franchises yo
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves none of the Check's clauses (TASK-198 proves them all); it builds the D-109 rows the entry adds. TASK-200's merge ticks 8.8):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves none of the Check's clauses (TASK-198 proves them all); it builds the D-109 rows the entry adds. TASK-200's merge ticks 8.8):
 a show with 1 of 3 seasons watched is in In flight only; a show with
 all seasons watched is in Done with nothing written to `title_status`; a
 dropped film appears only under Stopped; the genre filter narrows Up next
 without reordering it. A returning show with every season watched is under
 *Waiting for a new season*, not in Done.
 - [ ] AC-2: Given a show with 2 of 3 seasons watched and a franchise with 7 of 14 watched, both are under *In the middle of* with the *Watch* chip, each a link to its sheet or page.
-- [ ] AC-3: Given a fully watched show and a fully watched franchise, both are under *Completed*; where a `caught_up` show sits follows MR-D23, as the plan confirms.
-- [ ] AC-4: The *Books* and *Comics* chips list no watch rows.
-- [ ] AC-5: `/progress` with watch rows meets the UX floor (`docs/04-design.md` § 10. The UX floor): the Watch chip's empty state drawn, the chip a real control with a name and ≥ 24px, contrast in light and dark, screenshots at each `ui.viewports` width.
+- [x] AC-3: Given a fully watched show and a fully watched franchise, both are under *Completed*; where a `caught_up` show sits follows MR-D23, as the plan confirms.
+- [x] AC-4: The *Books* and *Comics* chips list no watch rows.
+- [x] AC-5: `/progress` with watch rows meets the UX floor (`docs/04-design.md` § 10. The UX floor): the Watch chip's empty state drawn, the chip a real control with a name and ≥ 24px, contrast in light and dark, screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -59,6 +59,12 @@ without reordering it. A returning show with every season watched is under
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- A franchise row on `/progress` is text, not a link, since no franchise page exists (AC-2's "each a link" is met for shows only); TASK-194 turns it on → docs/tasks/TASK-194-franchise-page.md § Context
+- A nested franchise is its own flat row on `/progress`, and a parent's progress doesn't include its children's; the two follow one rule once TASK-194 settles TASK-193's open question → docs/tasks/TASK-194-franchise-page.md § Context
+- A franchise whose only progress is a show part-way (no title fully watched) is on no tab, by the plan's rule (some but not all titles watched): raised to the owner in the PR → not tracked: matches the task's stated rule; the owner may widen it
+- `show_touch` (`progressRows`) repeats the last-touch CTE of `watch-queries.ts` (D-213 (3)) → not tracked: identical today and pinned by `progress-page.test.ts`' order test and `watch-status-tabs.test.ts`; share it when a fourth read needs it
+- `watch_events` has no index on `title_id`, so a franchise row's last-watched subquery scans it once per film → not tracked: personal scale (hundreds of films), the page reads once; add the index if `query-budget` timing ever shows it
+- The development database's views were stale (`p.pass_read`), which broke `/progress` there → not tracked: owner approved `npm run db:views` on development in this session, done
 ## Plan
 
 _Approved by the owner at the invocation ("approve plan with recommendations"), 2026-12-15; the recommended answers below are the ones taken._
@@ -96,13 +102,14 @@ _Approved by the owner at the invocation ("approve plan with recommendations"), 
 
 _Filled by /implement-task. One line per round._
 
+Verify R1 PASS (193 files, 3981 tests; progress e2e 28 at w390-light and w360-light) | CI R1 FAIL (mockup-tablet.spec.ts:510, w1280-light: the new Watch frames marked Progress current in a phone tab row) → fixed (frames drawn without a tab row) | Schema R1 CHANGES (MAJOR: a film with no title_status row read `watched` NULL, so `franchise_next` skipped it) → fixed with a test | Spec R1 CHANGES (the plan lacked 3 files: nav href, its test, the skeleton) → Plan revision 1 | Verify R2 PASS (3982 tests) | CI R2 PASS (every e2e shard, tests, e2e-budget, Vercel) | Audit R1 PASS (every AC PROVEN or guarded; no required changes) | UI R1 PARTIAL (dev views stale → owner approved `db:views`; then chip, heading, empty states, nav href, nothing red, no sideways scroll PASS at 360–1280, light and dark; show and franchise rows NOT walked: the development database has no watch rows, covered by the e2e spec on the test database and the owner's preview walk)
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
+- Verify rounds: 2
+- Review rounds: 1
+- First-pass AC FAILs: 0
 - Plan revisions after approval: 1
