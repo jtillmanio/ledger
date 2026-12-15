@@ -114,6 +114,16 @@ describe("NAV_ITEMS (AC-2)", () => {
     expect(watch.indexOf("watch-add")).toBe(watch.indexOf("watch-shelves") + 1);
   });
 
+  it("turns on watch Franchises at /watch/franchises, current on a franchise's own page (task 8.5, TASK-194)", () => {
+    expect(NAV_ITEMS.find((i) => i.id === "watch-franchises")).toMatchObject({ href: "/watch/franchises", enabled: true, group: "medium" });
+    const watch = mediumItems(NAV_ITEMS, "watch");
+    expect(visibleItems()).toContain(NAV_ITEMS.find((i) => i.id === "watch-franchises"));
+    expect(currentItem(watch, "/watch/franchises")?.id).toBe("watch-franchises");
+    expect(currentItem(watch, "/watch/franchise/star-wars")?.id).toBe("watch-franchises");
+    // The sheet over the list is still the list's.
+    expect(currentItem(watch, "/watch/title/movie-1")?.id).toBe("watch-list");
+  });
+
   it("turns on the Library (task 2.2e): after Status in the rail and the sidebar, current on /books/list", () => {
     const library = NAV_ITEMS.find((i) => i.id === "books-library")!;
     expect(library).toMatchObject({ label: "Library", href: "/books/list", enabled: true, group: "medium", medium: "books" });

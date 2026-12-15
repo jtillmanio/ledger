@@ -155,6 +155,7 @@
  "w390-light|dashboard-covers.spec.ts": 7900,
  "w390-light|dnf-reason.spec.ts": 6600,
  "w390-light|follows.spec.ts": 18200,
+ "w390-light|franchise.spec.ts": 90000,
  "w390-light|harness.spec.ts": 500,
  "w390-light|issue-detail.spec.ts": 21100,
  "w390-light|issue-search.spec.ts": 1300,

@@ -84,7 +84,12 @@ export const NAV_ITEMS: NavItem[] = [
   // Every film and show, with the filters (task 8.3), on its own page since 8.7 made /watch the dashboard (TASK-196, frame B1).
   // It holds the title sheets, which open from its rows (8.4).
   { id: "watch-list", label: "List", href: "/watch/list", icon: "list", enabled: true, group: "medium", medium: "watch", holdsDetail: true },
-  { id: "watch-franchises", label: "Franchises", href: "/watch/franchises", icon: "film", enabled: false, group: "medium", medium: "watch" },
+  // Your franchises, and each one's page under it (task 8.5, TASK-194; B28–B29): /watch/franchise/[id], singular, so
+  // `currentOn` claims it (the prefix rule would not: it is not under /watch/franchises).
+  {
+    id: "watch-franchises", label: "Franchises", href: "/watch/franchises", icon: "film", enabled: true, group: "medium", medium: "watch",
+    currentOn: /^\/watch\/franchise\/[^/]+$/,
+  },
   // Your title shelves, films and shows together in your order, and each shelf's page under it (task 8.6, TASK-202; B30).
   { id: "watch-shelves", label: "Shelves", href: "/watch/shelves", icon: "library", enabled: true, group: "medium", medium: "watch" },
   { id: "watch-add", label: "Add", href: "/watch/add", icon: "plus", enabled: true, group: "medium", medium: "watch" },

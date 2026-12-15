@@ -1,14 +1,14 @@
 ---
 id: TASK-194
 title: 8.5 Franchises (2 of 2) — the franchise page: Release · Chronological, the tree, and making one by hand
-status: Ready
+status: In progress
 depends_on: [TASK-193, TASK-185, TASK-191]
 size: M
 model: sonnet
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: b3509686
 ---
 
 # TASK-194 — 8.5 Franchises (2 of 2) — the franchise page: Release · Chronological, the tree, and making one by hand
@@ -65,7 +65,30 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+_Approved by the owner with the recommendations below (2026-12-15, "approve plan with recommendations"), in a worktree `task-8.5-franchise-page` on `task/8.5-franchise-page`._
+
+**Recommendations taken (the open questions):**
+1. **Where it lives:** the page is `/watch/franchise/[id]`; the index `/watch/franchises` (the disabled *Franchises* nav item, B28's *‹ Franchises* back link, the `franchise` mockup's list) is turned on, with *+ New franchise*, and is the only place a franchise is made by hand. A sheet reaches a franchise through a *Franchises* row (a link per franchise the title is in, and *Add to franchise…*).
+2. **A parent's progress includes its children's titles,** as a **new** view `franchise_tree_progress` (distinct live titles over the franchise and its children, the same watched rule as `franchise_progress`), never a stored count. `franchise_progress` is untouched, so Position and the dashboard keep their counts; a child's group header reads its own `franchise_progress`; a franchise with no children reads the same from both.
+3. **Groups:** nothing stores an era name, so B28/B29's named groups are the franchise's **children** (one level of nesting, 2.5d), each with its titles under its name, and *unplaced in chronology* is the one extra group. Order toggle is client state (initial `?order=chronological`), both orders sorted from one read.
+4. **Edit order** (B29's button) is one mode: rename, *Part of…* (nest), per-row *Move up/down*, *Remove*, and *Place it* on an unplaced row (to the end of story order). Every write answers a change and pushes the Undo (D-231).
+5. **The offer** is an inline line under the add's result row (a toast would expire before it is read): *Create the Dune franchise* / *Join Dune*, `POST /api/watch/franchises { fromTitle }`; its toast has Undo and the page link.
+6. Reads go in a new `src/db/franchise-queries.ts` (watch reads are already 1,161 lines in `watch-queries.ts`), not `queries.ts`; the title sheet's franchises ride in `watchTitle`'s statement (no extra query).
+7. Size: more than 8 files, but one screen family and the second half of a split already; kept whole on the owner's approval, not split again.
+
+**Steps** (tests first, each fails before the code):
+1. `etl/views.sql`: `franchise_tree_progress`. `test/franchise-page.test.ts`: tree read (own titles + children, both orders, unplaced), a removed title left out, tree progress incl. a title in parent and child counted once and a show counted via `show_progress`, a franchise with no children equal to `franchise_progress`.
+2. `src/db/franchise-queries.ts`: `franchiseDetail(id)`, `franchiseList()`; `watchTitle` gets `franchises`; `GET /api/watch/franchises` (the picker's list).
+3. Pages: `franchise/[id]` (+ loading, error), `franchises` (+ loading, error); nav item on, current on both routes.
+4. Components: `FranchiseTree` (toggle, tree, edit mode), `NewFranchise`, `AddToFranchise` (+ sheet), the offer in `WatchSearch`, *Franchises* row in `TitleDetail`; styles in `globals.css` from tokens.
+5. `test/e2e/franchise.spec.ts`; mockups `franchise` frame pointed at B28–B29 (as 8.7's was), `mockups-index.md`.
+
+**Files:** `etl/views.sql`; `src/db/franchise-queries.ts` (new), `src/db/watch-queries.ts` (`watchTitle`); `src/app/api/watch/franchises/route.ts` (GET); `src/app/watch/franchise/[id]/{page,loading,error}.tsx`, `src/app/watch/franchises/{page,loading,error}.tsx` (new); `src/components/{FranchiseTree,NewFranchise,AddToFranchise,FranchiseSheet}.tsx` (new), `WatchSearch.tsx`, `TitleDetail.tsx`, `nav/items.ts`; `src/app/globals.css`; `design/mockups.html`, `design/mockups-index.md`; tests: `test/franchise-page.test.ts`, `test/e2e/franchise.spec.ts`, `test/nav-items.test.tsx`, `test/query-budget.test.ts` (if it pins the title sheet).
+
+**Test strategy:** AC-1 → e2e (the offer's *Create* and *Join*; a hand-made franchise holding a film and a show) + `franchises.test.ts`'s existing show_progress test; AC-2 → `franchise-page.test.ts` (order) + e2e (toggle); AC-3 → e2e (links, `watched / total` equals the view); AC-4 → e2e (*Join* accepted, the film on the page; *Create*'s label and body); AC-5 → e2e floor test (empty, loading, error, toggle ≥ 24px with `aria-pressed`, axe, shots at each width, light and dark).
+
+**Risks:** the toggle reorders rows client-side, so the page needs no refetch; *Create* writes need TMDB, so e2e routes that POST and the data half stays TASK-193's tests; a new view reaches production only through Release (`views.sql`), and the page reads it, so a deploy before Release isn't a case: Release runs views.
+
 
 ## Review log
 

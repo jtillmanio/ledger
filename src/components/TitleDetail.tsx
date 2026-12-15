@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Fragment } from "react";
+import AddToFranchise from "@/components/AddToFranchise";
 import AddToTitleShelf from "@/components/AddToTitleShelf";
 import { bookInitials } from "@/components/Cover";
 import { SheetHeading } from "@/components/RouteSheet";
@@ -9,6 +10,7 @@ import CheckNewSeasons from "@/components/CheckNewSeasons";
 import WhereToWatch from "@/components/WhereToWatch";
 import type { Credited, DetailSeason, HistoryWatch, TitleDetail as Title } from "@/db/watch-queries";
 import { stillRunning } from "@/lib/watch-seasons";
+import { franchiseHref } from "@/lib/franchises";
 import { dayWhen, runtimeWords, seasonProgress, seasonsWords } from "@/lib/format";
 import { DEFAULT_IMAGE_BASE } from "@/lib/tmdb";
 import { seasonHref } from "@/lib/watch-filters";
@@ -93,7 +95,8 @@ function People({ people }: { people: Credited[] }) {
  * - **Your record**: the list's own status control, open (`TitleStatus`, one write path; design § 13 *What this
  *   changes* 2), so a season changed here shows on the list row behind it; your note, as text; and *Add to
  *   shelf…* (task 8.6, TASK-202), the title shelves' picker for this one title (`AddToTitleShelf`): title
- *   shelves only, never a book shelf (D-229); and *Where to watch* (task 8.9, TASK-205; frame B22), the stored US
+ *   shelves only, never a book shelf (D-229); *Franchises* (task 8.5, TASK-194), each franchise it is in as a link
+ *   to its page, and *Add to franchise…* (`AddToFranchise`), for a film and a show alike; and *Where to watch* (task 8.9, TASK-205; frame B22), the stored US
  *   snapshot with its date, greyed and struck through after 30 days, and *Check now* (`WhereToWatch`).
  * - **Watch history**: every watch, oldest first, each the item's *First watch* or a *Rewatch*, with its day; a
  *   season under way closes it, *Watching since*. Re-dating a watch is 8.4b's.
@@ -190,6 +193,18 @@ export default function TitleDetail({ title: t, as }: { title: Title; as: "sheet
         <div className="frow detail-shelves">
           <span className="k">Shelves</span>
           <AddToTitleShelf titleIds={[t.id]} one={t.name} className="btn sec sm" />
+        </div>
+        <div className="frow detail-franchises">
+          <span className="k">Franchises</span>
+          <span className="v plain detail-franchise-links">
+            {t.franchises.length > 0
+              ? t.franchises.map((f, i) => (
+                // A link leaves the sheet (its scope is the title), so the franchise page opens in full.
+                <Fragment key={f.id}>{i > 0 && ", "}<Link href={franchiseHref(f.id)} prefetch={false}>{f.name}</Link></Fragment>
+              ))
+              : "None"}
+          </span>
+          <AddToFranchise titleId={t.id} name={t.name} className="btn sec sm detail-act" />
         </div>
         <WhereToWatch titleId={t.id} name={t.name} snapshot={t.where} now={rendered.toISOString()} />
         {/* A show still running: when TMDB last answered for it, and *Check now* for a new season (task 8.9, TASK-203). */}

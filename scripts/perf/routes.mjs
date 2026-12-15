@@ -64,6 +64,10 @@ export const ROUTES = [
   // draws the empty slate, which is still the page. Its ceiling is a placeholder, the book shelves', until a run
   // measures it. A shelf's page is unmeasured (test/perf.test.ts): live holds no title shelf to resolve one from.
   { id: "watch-shelves", path: "/watch/shelves", signedIn: true, tap: { from: "/watch", selector: 'a[href="/watch/shelves"]' } },
+  // Watch franchises (task 8.5, TASK-194): the watch nav's Franchises item, from the dashboard. Live with no franchise
+  // draws the empty slate, which is still the page. Its ceiling is Shelves', the same list shape, until a run measures
+  // it. A franchise's page is unmeasured (test/perf.test.ts): live holds no franchise to resolve one from.
+  { id: "watch-franchises", path: "/watch/franchises", signedIn: true, tap: { from: "/watch", selector: 'a[href="/watch/franchises"]' } },
   // Task 0.14c: the pages drawn under /books, /book, a run and /settings that the top-level check never saw.
   // Each books item below is the books medium's nav: the tab row's on a phone, the rail's or the sidebar's
   // from 768px, so the tap starts on the dashboard, as the Library's does.

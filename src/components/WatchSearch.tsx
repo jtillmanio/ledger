@@ -4,7 +4,10 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import type { WatchSearchAnswer, WatchSearchResult } from "@/app/api/watch/search/route";
 import Cover from "@/components/Cover";
+import type { Offer } from "@/db/franchise-writes";
 import { useUndo } from "@/components/Undo";
+import { franchiseWrite, undoFranchiseChange } from "@/lib/franchise-client";
+import { FRANCHISES_API, franchiseHref } from "@/lib/franchises";
 import { useSearch } from "@/lib/use-search";
 import { statusBadge } from "@/lib/watch-badge";
 
@@ -15,6 +18,9 @@ type Answer =
   | { status: "error"; reason: "failed" | "unconfigured" | "not_found" };
 
 type Tracked = NonNullable<WatchSearchResult["tracked"]>;
+
+/** A film's franchise offer after its add (task 8.5, TASK-194): *Create* or *Join* until it is taken, then what it did. */
+type Offering = { titleId: string; offer: Offer; done: { franchiseId: string; name: string; joined: boolean } | null };
 
 /** TMDB's example queries on the first run (roadmap 8.2): a show, a film with many same-named titles, a show. */
 const EXAMPLES = ["Severance", "Dune", "The Bear"];
@@ -36,13 +42,20 @@ const rowName = (r: WatchSearchResult) => (r.year ? `${r.name} (${r.year})` : r.
  * query as a Watch note. `initialQuery` (an inbox note's text) fills the box and searches nothing until
  * submitted; `note` rides with the first add, which resolves it (D-64). `first` is /watch's first run: a
  * big box, with example queries.
+ *
+ * A film in a TMDB collection answers its add with an `offer` (task 8.5, TASK-194; D-231): a line under its row,
+ * *Create* (the collection has no franchise: it is made with every film of the collection) or *Join* (it has one),
+ * which `POST /api/watch/franchises { fromTitle }` takes. The line stays until it is taken or the add is undone, so
+ * it is read at the reader's pace, which a toast's eight seconds are not. Taken, it reads *Created Dune* or
+ * *Joined Dune* with a link to the page, and the toast's Undo puts the offer back. TMDB's busy answer or a failed
+ * one writes nothing and keeps the offer, with a toast saying so.
  */
 export default function WatchSearch({ initialQuery = "", note = null, first = false }: {
   initialQuery?: string;
   note?: number | null;
   first?: boolean;
 }) {
-  const { push, fail } = useUndo();
+  const { push, fail, notify } = useUndo();
   const uid = useId();
   const [left, setLeft] = useState(0);
   const retried = useRef(false);
@@ -56,6 +69,9 @@ export default function WatchSearch({ initialQuery = "", note = null, first = fa
   const [through, setThrough] = useState<Record<string, number>>({});
   const [tracked, setTracked] = useState<Record<string, Tracked | null>>({});
   const [busy, setBusy] = useState<string | null>(null);
+  /** The franchise offers of the films just added, by result, and the one being taken. */
+  const [offers, setOffers] = useState<Record<string, Offering>>({});
+  const [taking, setTaking] = useState<string | null>(null);
   /** The note rides with the first add that resolves it; an undo reopens it, so the next add sends it again. */
   const noteSent = useRef(false);
   /** *Save to inbox*: the query kept, once it has been; or why it wasn't. */
@@ -167,6 +183,7 @@ export default function WatchSearch({ initialQuery = "", note = null, first = fa
       }
       if (body.note != null) noteSent.current = true;
       setTracked((t) => ({ ...t, [r.id]: { titleId: body.titleId, status: body.status ?? null } }));
+      if (body.offer) setOffers((o) => ({ ...o, [r.id]: { titleId: body.titleId, offer: body.offer as Offer, done: null } }));
       push({
         label: `${body.name ?? r.name} added`,
         detail: watchedThrough > 0 ? `Watched through S${watchedThrough}` : undefined,
@@ -177,12 +194,40 @@ export default function WatchSearch({ initialQuery = "", note = null, first = fa
           if (!back.ok) throw new Error((await back.json().catch(() => null))?.error ?? "Couldn't undo");
           if (body.note != null) noteSent.current = false;
           setTracked((t) => ({ ...t, [r.id]: null }));
+          setOffers((o) => { const { [r.id]: _gone, ...rest } = o; void _gone; return rest; });
         },
       });
     } catch {
       fail({ label: `Couldn't add ${r.name}. Nothing was added.`, retry: () => void add(r) });
     } finally {
       setBusy(null);
+    }
+  }
+
+  /** *Create* or *Join*: the franchise write of an add's offer. TMDB's busy or failed answer writes nothing. */
+  async function accept(r: WatchSearchResult) {
+    const one = offers[r.id];
+    if (!one || one.done || taking) return;
+    setTaking(r.id);
+    try {
+      const res = await franchiseWrite(FRANCHISES_API, "POST", { fromTitle: one.titleId });
+      if (!res.ok) {
+        notify(res.status === 429 ? "TMDB is busy. No franchise was made; try again in a moment." : `Couldn't ${one.offer.kind} the ${one.offer.name} franchise: ${res.error ?? "nothing changed"}.`);
+        return;
+      }
+      const { franchiseId, name, joined, change } = res.body as { franchiseId: string; name: string; joined: boolean; change: unknown };
+      setOffers((o) => ({ ...o, [r.id]: { ...one, done: { franchiseId, name, joined } } }));
+      push({
+        label: `${joined ? "Joined" : "Created"} ${name}`,
+        undo: async () => {
+          await undoFranchiseChange(change);
+          setOffers((o) => ({ ...o, [r.id]: { ...one, done: null } }));
+        },
+      });
+    } catch {
+      fail({ label: `Couldn't ${one.offer.kind} the ${one.offer.name} franchise. Nothing changed.`, retry: () => void accept(r) });
+    } finally {
+      setTaking(null);
     }
   }
 
@@ -309,6 +354,32 @@ export default function WatchSearch({ initialQuery = "", note = null, first = fa
                       </span>
                     </div>
                   )}
+                  {offers[r.id] && (() => {
+                    const { offer, done } = offers[r.id];
+                    const create = offer.kind === "create";
+                    return (
+                      <div className="wfr" role="group" aria-label={`Franchise, ${rowName(r)}`} data-offer={done ? "taken" : offer.kind}>
+                        {done ? (
+                          <p role="status" className="wfr-text">
+                            <span aria-hidden="true">✓</span> {done.joined ? "Joined" : "Created"} <b>{done.name}</b>.{" "}
+                            <Link href={franchiseHref(done.franchiseId)} prefetch={false}>Open it</Link>
+                          </p>
+                        ) : (
+                          <>
+                            <p className="wfr-text">
+                              {create
+                                ? <>Part of the <b>{offer.name}</b> collection. Make it a franchise with every film in it?</>
+                                : <>Part of your <b>{offer.name}</b> franchise. Add this film to it?</>}
+                            </p>
+                            <button type="button" className="btn sec sm" aria-label={`${create ? "Create" : "Join"} the ${offer.name} franchise`}
+                              aria-disabled={taking !== null ? true : undefined} onClick={() => void accept(r)}>
+                              {taking === r.id ? (create ? "Creating…" : "Joining…") : create ? "Create" : "Join"}
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
                 <div className="wact">
                   {here && badge ? (

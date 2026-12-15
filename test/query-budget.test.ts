@@ -109,6 +109,10 @@ const BUDGET: Record<string, { queries: number; waves: number }> = {
   // shelf and its titles, two statements in one wave (`titleShelfDetail`).
   "/watch/shelves": { queries: 1, waves: 1 },
   "/watch/shelves/[id]": { queries: 2, waves: 1 },
+  // Watch Franchises (task 8.5, TASK-194): every franchise with its tree progress and counts, one statement; a
+  // franchise's page is the franchise with its progress and its children, and its titles, two statements in one wave.
+  "/watch/franchises": { queries: 1, waves: 1 },
+  "/watch/franchise/[id]": { queries: 2, waves: 1 },
   // A person's page (task 8.10, TASK-206): the person and their titles in one statement (`watchPerson`); opening it
   // asks TMDB nothing, so nothing else.
   "/watch/person/[id]": { queries: 1, waves: 1 },
@@ -190,6 +194,9 @@ beforeEach(async () => {
   // A title shelf holding the show, for watch Shelves and its page (task 8.6, TASK-202).
   await sql`INSERT INTO shelves (id, name, user_id, kind) VALUES ('ts', 'Title shelf', ${USER}, 'titles')`;
   await sql`INSERT INTO shelf_titles (shelf_id, title_id, ordinal) VALUES ('ts', 'tv-1', 1)`;
+  // A franchise holding the show, for watch Franchises and its page (task 8.5, TASK-194).
+  await sql`INSERT INTO franchises (id, name) VALUES ('fr', 'Franchise')`;
+  await sql`INSERT INTO franchise_titles (franchise_id, title_id, release_ordinal) VALUES ('fr', 'tv-1', 1)`;
   // The show's creator, for their page (task 8.10, TASK-206).
   await sql`INSERT INTO people (id, tmdb_id, name) VALUES ('person-1', 1, 'Creator')`;
   await sql`INSERT INTO title_credits (title_id, person_id, role) VALUES ('tv-1', 'person-1', 'creator')`;
@@ -256,6 +263,9 @@ const pages: [string, () => Promise<unknown>][] = [
   ["/watch/title/[id]/season/[n]", async () =>
     (await import("../src/app/watch/title/[id]/season/[n]/page")).default({ params: Promise.resolve({ id: "tv-1", n: "1" }) })],
   ["/watch/shelves", async () => (await import("../src/app/watch/shelves/page")).default()],
+  ["/watch/franchises", async () => (await import("../src/app/watch/franchises/page")).default()],
+  ["/watch/franchise/[id]", async () =>
+    (await import("../src/app/watch/franchise/[id]/page")).default({ params: Promise.resolve({ id: "fr" }), searchParams: Promise.resolve({}) })],
   ["/watch/shelves/[id]", async () =>
     (await import("../src/app/watch/shelves/[id]/page")).default({ params: Promise.resolve({ id: "ts" }) })],
   ["/watch/person/[id]", async () =>

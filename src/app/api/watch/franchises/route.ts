@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { MAX_FIELD } from "@/lib/book-parse";
+import { franchiseList } from "@/db/franchise-queries";
 import { failureStatus } from "@/lib/tmdb";
 import {
   RefusedFranchise, isText, acceptOffer, createFranchise, franchiseName, isFranchiseChange, undoFranchise,
@@ -12,6 +13,10 @@ export const runtime = "nodejs";
  * Franchises (task 8.5, TASK-193; F-52; data model 2.5d). Every write answers `{ ok, change }`, which
  * `{ undo: change }` here sends back to put things as they were; `/api/watch/franchises/<id>` answers the rest.
  *
+ * - GET: every franchise by name, `{ franchises: [{ id, name, parentId, parentName, titles, nestable }] }`, which
+ *   the title sheet's *Add to franchise…* and the page's *Part of…* read when they open (never while a page
+ *   loads, task 0.9). `nestable` is whether another franchise may be nested under it (one level: a top-level
+ *   franchise with no parent; a child can't be a parent).
  * - POST `{ name, parentId? }`: make a franchise by hand, nested under `parentId` when given (one level only).
  *   Answers `{ ok, id, change }`.
  * - POST `{ fromTitle }`: accept the offer an add made for that film (`POST /api/watch/titles`' `offer`): *Join*
@@ -22,6 +27,17 @@ export const runtime = "nodejs";
  *
  * 400 for a malformed body, a refused nesting or a film in no collection; 404 for a missing parent or title.
  */
+export async function GET() {
+  if (!(await apiUserId())) return unauthorized();
+  const list = await franchiseList();
+  return NextResponse.json({
+    franchises: list.map((f) => ({
+      id: f.id, name: f.name, parentId: f.parentId, parentName: f.parentName, titles: f.films + f.shows,
+      nestable: f.parentId === null,
+    })),
+  });
+}
+
 export async function POST(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
