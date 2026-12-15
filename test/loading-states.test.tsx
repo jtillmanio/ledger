@@ -30,6 +30,8 @@ const routes: [string, string][] = [
   ["/watch/title/[id]", "../src/app/watch/title/[id]/loading"],
   // A show's season page (task 8.4, TASK-192): the season's geometry.
   ["/watch/title/[id]/season/[n]", "../src/app/watch/title/[id]/season/[n]/loading"],
+  // A person's page (task 8.10, TASK-206): the name, the figure, a role's head and its rows.
+  ["/watch/person/[id]", "../src/app/watch/person/[id]/loading"],
 ];
 
 // What each dashboard route paints, by the piece's own markup (task 1.8d).

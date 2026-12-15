@@ -1,13 +1,16 @@
+import Link from "next/link";
+import { Fragment } from "react";
 import AddToTitleShelf from "@/components/AddToTitleShelf";
 import { bookInitials } from "@/components/Cover";
 import { SheetHeading } from "@/components/RouteSheet";
 import SeasonLink from "@/components/SeasonLink";
 import TitleStatus from "@/components/TitleStatus";
 import WhereToWatch from "@/components/WhereToWatch";
-import type { DetailSeason, HistoryWatch, TitleDetail as Title } from "@/db/watch-queries";
+import type { Credited, DetailSeason, HistoryWatch, TitleDetail as Title } from "@/db/watch-queries";
 import { dayWhen, runtimeWords, seasonProgress, seasonsWords } from "@/lib/format";
 import { DEFAULT_IMAGE_BASE } from "@/lib/tmdb";
 import { seasonHref } from "@/lib/watch-filters";
+import { personHref } from "@/lib/watch-person";
 
 /** The hero's poster: w342, sharp at 2× in its 112px box; the documented base, so rendering asks TMDB nothing. */
 const POSTER_SIZE = "w342";
@@ -59,6 +62,17 @@ function Fact({ k, children }: { k: string; children: React.ReactNode }) {
   return <div className="frow"><span className="k">{k}</span>{children}</div>;
 }
 
+/** People as the sheet names them, each a link to their page (task 8.10, TASK-206), comma-separated. A link leaves
+ * the sheet (its scope is the title), so the person page opens in full. */
+function People({ people }: { people: Credited[] }) {
+  return people.map((p, i) => (
+    <Fragment key={p.id}>
+      {i > 0 && ", "}
+      <Link href={personHref(p.id)} prefetch={false} className="person-link">{p.name}</Link>
+    </Fragment>
+  ));
+}
+
 /**
  * A film's or a show's detail (task 8.4, TASK-191; F-29; docs/04-design.md § 13, frames B20–B21 in
  * design/MR-B2-Watch-screens-1.dc.html): the book sheet's one layout, the hero, About, Details, a show's Seasons,
@@ -70,7 +84,8 @@ function Fact({ k, children }: { k: string; children: React.ReactNode }) {
  *   show's derived progress.
  * - **About** is the overview, or a one-line placeholder at the same place.
  * - **Details**: released, runtime or seasons and episodes, studio or network, director or creator, the top five
- *   cast and TMDB's status. A fact the title doesn't have is left out, never a `—`.
+ *   cast and TMDB's status. A fact the title doesn't have is left out, never a `—`. Every name, here and in the
+ *   hero, links to the person's page (task 8.10, TASK-206).
  * - **Seasons** (a show): each season's episodes, year, status (glyph and word), its day and your rating; its name
  *   is a link that opens the season in this sheet (task 8.4, TASK-192).
  * - **Your record**: the list's own status control, open (`TitleStatus`, one write path; design § 13 *What this
@@ -105,7 +120,7 @@ export default function TitleDetail({ title: t, as }: { title: Title; as: "sheet
         </span>
         <div className="detail-meta">
           <SheetHeading className="detail-title">{t.name}</SheetHeading>
-          {t.people.length > 0 && <p className="detail-by">{tv ? "Created by" : "Directed by"} {t.people.join(", ")}</p>}
+          {t.people.length > 0 && <p className="detail-by">{tv ? "Created by" : "Directed by"} <People people={t.people} /></p>}
           {facts && <p className="detail-place">{facts}</p>}
           {t.genres.length > 0 && (
             <p className="detail-tags">{t.genres.map((g) => <span key={g} className="tag">{g}</span>)}</p>
@@ -127,8 +142,8 @@ export default function TitleDetail({ title: t, as }: { title: Title; as: "sheet
         {t.release_year ? <Fact k={tv ? "First aired" : "Released"}><span className="v mono">{t.release_year}</span></Fact> : null}
         {length && <Fact k={tv ? "Length" : "Runtime"}><span className="v mono">{length}</span></Fact>}
         {t.places.length > 0 && <Fact k={tv ? "Network" : "Studio"}><span className="v plain">{t.places.join(", ")}</span></Fact>}
-        {t.people.length > 0 && <Fact k={tv ? "Created by" : "Director"}><span className="v plain">{t.people.join(", ")}</span></Fact>}
-        {t.cast.length > 0 && <Fact k="Cast"><span className="v plain">{t.cast.join(", ")}</span></Fact>}
+        {t.people.length > 0 && <Fact k={tv ? "Created by" : "Director"}><span className="v plain"><People people={t.people} /></span></Fact>}
+        {t.cast.length > 0 && <Fact k="Cast"><span className="v plain"><People people={t.cast} /></span></Fact>}
         {t.tmdb_status && <Fact k="Status on TMDB"><span className="v plain">{t.tmdb_status}</span></Fact>}
       </div>
 

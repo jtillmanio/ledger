@@ -208,6 +208,7 @@
  "w390-light|watch-views.spec.ts": 30000,
  "w390-light|watch-status.spec.ts": 25000,
  "w390-light|title-shelves.spec.ts": 42200,
+ "w390-light|person.spec.ts": 30000,
  "w390-reduced-motion|audiobooks.spec.ts": 400,
  "w390-reduced-motion|book-detail.spec.ts": 16400,
  "w390-reduced-motion|book-list-search.spec.ts": 8200,

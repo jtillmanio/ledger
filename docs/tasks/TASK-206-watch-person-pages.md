@@ -1,14 +1,14 @@
 ---
 id: TASK-206
 title: 8.10 People: director and cast pages
-status: Ready
+status: In progress
 depends_on: [TASK-201, TASK-191]
 size: M
 model: sonnet
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 95e509c8
 ---
 
 # TASK-206 — 8.10 People: director and cast pages
@@ -66,7 +66,54 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved by the owner with the invocation (2026-12-15: "approve plan with recommendations"). Kept whole, as Context
+says (not split), about fifteen files; the session ran on Opus by the owner's say-so.
+
+**Steps**
+1. `watchPerson(id)` (`src/db/watch-queries.ts`): one statement, the person and every live title crediting them
+   (`title_credits`), each (title, role) once, grouped Director · Creator · Cast, newest first (B31's order; undated
+   last, then name), each with kind, year, poster and its status (a film's `title_status`, `to_watch` with none; a
+   show's `show_progress.state`). Null for no such person. Counts are derived on the read (a film `watched`, a show
+   `watched`/`caught_up`, as `franchise_progress`), never stored. `ListRow` gains `person_id` (one lateral join for
+   name and id); `TitleDetail.people` and `.cast` become `{ id, name }[]`.
+2. `src/lib/tmdb.ts`: `toPersonCredits(body)` and `readPersonCredits(tmdbId)` over `/person/{id}/combined_credits`:
+   only the roles the add stores (a film's crew job *Director* → director, a show's *Creator* → creator, cast billed
+   in the top ten or unbilled → cast), each (role, title) once, newest first.
+3. `GET /api/watch/person/[id]` (new): inside the gate; 404 for no such person; exactly one TMDB call (the
+   documented image base, never `/configuration`); drops titles live in the watchlist; TMDB failures as the search
+   answers them (`failureStatus`).
+4. `/watch/person/[id]` (new `page.tsx`, `loading.tsx`, `error.tsx`; B31): *‹ Watch list*, the name (`h1`), a lede
+   naming the roles, `watched / listed` in mono, a group per role with its own count, rows (poster, title link to its
+   page, `2021 · film`, the status badge), *Add these to a shelf…* (`AddToTitleShelf`, distinct titles in page
+   order), *Find their other work* (`PersonOtherWork`), TMDB's credit. Renders from the database alone.
+5. `src/components/PersonOtherWork.tsx` (new, client): the button, a pending state, a neutral error with *Try
+   again*, results grouped by role, each with *Add* (`POST /api/watch/titles`, the undo toast as Search's); an add
+   refreshes the page, so the title appears under its role.
+6. Links: `TitleRow`'s *Directed by / Created by* name, the sheet's hero line, Director/Creator and Cast facts link
+   to `/watch/person/{id}` (`personHref`), each a ≥ 24px target.
+7. `statusBadge` moves from `WatchSearch.tsx` to `src/lib/watch-badge.ts` (a server page can't call a client
+   module's function); styles in `src/app/globals.css`.
+8. Route pins: `test/query-budget.test.ts` (1 query, 1 wave), `test/perf.test.ts` UNMEASURED (the id is the
+   owner's data), `test/loading-states.test.tsx`; fixtures in `test/watch-detail.test.tsx`, `test/watch-list.test.ts`.
+9. `design/mockups.html` gains `watchperson` (drawn from B31 and what was built), `design/mockups-index.md` marks
+   8.10 drawn.
+
+**Deviations from B31 (roadmap wins on behaviour):** results list on the page, not *Opens Add*; no *Writer* group
+(roles are director, creator, cast); the back link is *‹ Watch list* (the page doesn't know the title you came from).
+
+**Test strategy**
+- AC-1: `test/person.test.ts` *three rows under two roles*, *the page read asks TMDB nothing*, *their other work
+  makes one TMDB call*; `test/e2e/person.spec.ts` *three rows under two roles*, *a film sheet's name opens the page*,
+  *no request on open, one on Find their other work*.
+- AC-2: `test/person.test.ts` *a role's count is watched / listed*; e2e *1 / 2 in mono with each status*.
+- AC-3: `test/person.test.ts` *drops titles already listed*, *an added title appears under its role*; e2e *results
+  with Add, an add posts and refreshes*.
+- AC-4: e2e *Add these to a shelf puts the titles in page order, one Undo* (real write on the test database).
+- AC-5: e2e floor: loading and error drawn, pending and error of their other work, axe (names, target size),
+  contrast light and dark, screenshots at each `ui.viewports` width.
+
+**Risks:** a show's cast is billed per its latest season, so an actor's added show may not credit them in the top
+ten (documented in the caption, not a bug); the route list pins (perf, query budget) fail only in the full suites.
 
 ## Review log
 

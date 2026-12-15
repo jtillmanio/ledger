@@ -3230,3 +3230,25 @@ h3.deck-genre .n{font-size:.6875rem;font-weight:500;color:var(--muted)}
 @media (max-width:767px){
   .title-season .k .season-link{min-height:44px}
 }
+
+/* A person's page (task 8.10, TASK-206; frame B31): the name, the lede, the page's watched / listed in mono, a group
+   per role (its head and count, then rows: the 36px cover, the title with its year and kind, the status badge), then
+   *Add these to a shelf…* and *Their other work* (Search's result rows, `.wres`). Tokens only. */
+.person-name{margin:.25rem 0 .125rem}
+.person-total{display:flex;align-items:baseline;gap:.625rem;flex-wrap:wrap;margin:.875rem 0 0}
+.person-figure{font-size:1.375rem;line-height:1.625rem;font-weight:500;color:var(--ink)}
+.person-role-head{display:flex;align-items:baseline;gap:.5rem;margin:1.5rem 0 .5rem}
+.person-role-head h2.s,.person-role-head h3.s,.person-other>h2.s{font:600 .8125rem/1.25rem var(--sans);color:var(--muted);margin:0}
+.person-other>h2.s{margin:1.75rem 0 .5rem}
+.person-titles,.person-other .results{list-style:none;margin:0;padding:0}
+.person-row .cv{flex:0 0 var(--cover-row);width:var(--cover-row);aspect-ratio:2/3;border-radius:var(--r-cover);background:var(--sunk);
+  box-shadow:var(--sh-cover)}
+.person-row .rb{display:flex;flex-direction:column;align-items:flex-start}
+.person-row .row-sub{margin-top:0}
+.person-row .bdg{flex:0 0 auto;white-space:nowrap}
+.person-row .sk-in{display:inline-block;vertical-align:middle;height:.75em;max-width:100%}
+.person-shelf .add-these{margin-top:.875rem}
+.person-find{min-height:44px}
+.person-find[aria-disabled="true"]{color:var(--muted);cursor:progress}
+.person-find-cap{margin:.5rem 0 0}
+.person-other-status .neutral-error,.person-other-status .lede{margin:.5rem 0}

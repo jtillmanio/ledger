@@ -5,6 +5,7 @@ import { TitleViewMenu } from "@/components/WatchViews";
 import type { ListRow } from "@/db/watch-queries";
 import { runtimeWords, seasonProgress, seasonsWords } from "@/lib/format";
 import { DEFAULT_IMAGE_BASE } from "@/lib/tmdb";
+import { personHref } from "@/lib/watch-person";
 
 /** A film's or show's sheet (task 8.4, TASK-191): `/watch/title/{id}` (D-157: never beside `/watch/add`). */
 export const titleHref = (id: string) => `/watch/title/${id}`;
@@ -36,7 +37,8 @@ export function titleProgress(row: ListRow): string | null {
  * poster (the documented TMDB image base, so the page calls no API, ui.md), the title, the director (a film)
  * or creator (a show) on the second line, the facts in grey, a show's derived progress, and the status control
  * (`TitleStatus`), which writes the status, day and rating in place. The title opens its sheet over the list, a
- * full page on a direct load (task 8.4, `/watch/title/[id]`); the name links to the person page with 8.10.
+ * full page on a direct load (task 8.4, `/watch/title/[id]`); the director's or creator's name opens their page
+ * (task 8.10, TASK-206; `/watch/person/[id]`).
  *
  * In a saved view (task 8.3, TASK-190; frame B16) a row there by hand carries a grey *added* tag (`added`: the
  * badge vocabulary for a level, never a state colour), and `menu` puts the row's ⋯ (`TitleViewMenu`: *Add to
@@ -58,7 +60,12 @@ export default function TitleRow({ row, added = false, menu = false }: { row: Li
           {added && <span className="bdg dn added-tag">added</span>}
         </span>
         {row.person && (
-          <span className="row-sub title-person">{row.kind === "tv" ? "Created by" : "Directed by"} {row.person}</span>
+          <span className="row-sub title-person">
+            {row.kind === "tv" ? "Created by" : "Directed by"}{" "}
+            {row.person_id
+              ? <Link href={personHref(row.person_id)} prefetch={false} className="person-link">{row.person}</Link>
+              : row.person}
+          </span>
         )}
         {facts && <span className="row-sub title-facts">{facts}</span>}
         {progress && <span className="row-sub title-progress">{progress}</span>}
