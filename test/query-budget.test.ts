@@ -106,6 +106,9 @@ const BUDGET: Record<string, { queries: number; waves: number }> = {
   // shelf and its titles, two statements in one wave (`titleShelfDetail`).
   "/watch/shelves": { queries: 1, waves: 1 },
   "/watch/shelves/[id]": { queries: 2, waves: 1 },
+  // A person's page (task 8.10, TASK-206): the person and their titles in one statement (`watchPerson`); opening it
+  // asks TMDB nothing, so nothing else.
+  "/watch/person/[id]": { queries: 1, waves: 1 },
   "/login": { queries: 0, waves: 0 },
 };
 
@@ -184,6 +187,9 @@ beforeEach(async () => {
   // A title shelf holding the show, for watch Shelves and its page (task 8.6, TASK-202).
   await sql`INSERT INTO shelves (id, name, user_id, kind) VALUES ('ts', 'Title shelf', ${USER}, 'titles')`;
   await sql`INSERT INTO shelf_titles (shelf_id, title_id, ordinal) VALUES ('ts', 'tv-1', 1)`;
+  // The show's creator, for their page (task 8.10, TASK-206).
+  await sql`INSERT INTO people (id, tmdb_id, name) VALUES ('person-1', 1, 'Creator')`;
+  await sql`INSERT INTO title_credits (title_id, person_id, role) VALUES ('tv-1', 'person-1', 'creator')`;
 });
 
 async function measure(render: () => Promise<unknown>) {
@@ -249,6 +255,8 @@ const pages: [string, () => Promise<unknown>][] = [
   ["/watch/shelves", async () => (await import("../src/app/watch/shelves/page")).default()],
   ["/watch/shelves/[id]", async () =>
     (await import("../src/app/watch/shelves/[id]/page")).default({ params: Promise.resolve({ id: "ts" }) })],
+  ["/watch/person/[id]", async () =>
+    (await import("../src/app/watch/person/[id]/page")).default({ params: Promise.resolve({ id: "person-1" }) })],
   ["/login", async () =>
     (await import("../src/app/login/page")).default({ searchParams: Promise.resolve({}) })],
 ];

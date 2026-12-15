@@ -353,7 +353,8 @@ export type ListSeason = {
 
 /**
  * One watch list row (task 8.3, TASK-187). `place` is a show's first network or a film's first studio;
- * `person` the first director (a film) or creator (a show). `status` is a film's `title_status` (`to_watch`
+ * `person` the first director (a film) or creator (a show), and `person_id` theirs, which the row's name links to
+ * (the person page, task 8.10). `status` is a film's `title_status` (`to_watch`
  * with no row) or a show's `show_progress` state, derived from its seasons, never stored (2.20). `rating` is
  * the title's own; `watched_on` a film's first watch day (NULL on a show). The totals, watched count and next
  * season are show_progress's, NULL on a film, and `seasons` is empty on one.
@@ -367,6 +368,7 @@ export type ListRow = {
   runtime: number | null;
   poster_path: string | null;
   person: string | null;
+  person_id: string | null;
   status: string;
   rating: number | null;
   watched_on: string | null;
@@ -431,10 +433,7 @@ async function listRows(filter: WatchFilter, viewId: string | null): Promise<Han
   return sql<HandRow[]>`
     SELECT t.kind, t.id, t.name, t.release_year,
            CASE WHEN t.kind = 'tv' THEN t.networks[1] ELSE t.studios[1] END AS place,
-           t.runtime, t.poster_path,
-           (SELECT p.name FROM title_credits c JOIN people p ON p.id = c.person_id
-            WHERE c.title_id = t.id AND c.role = CASE WHEN t.kind = 'tv' THEN 'creator' ELSE 'director' END
-            ORDER BY c.ordinal NULLS LAST, p.name, p.id LIMIT 1) AS person,
+           t.runtime, t.poster_path, pc.name AS person, pc.id AS person_id,
            CASE WHEN t.kind = 'tv' THEN sp.state ELSE COALESCE(ts.status, 'to_watch') END AS status,
            ts.rating,
            CASE WHEN t.kind = 'movie' THEN ts.watched_on::text END AS watched_on,
@@ -451,6 +450,10 @@ async function listRows(filter: WatchFilter, viewId: string | null): Promise<Han
     LEFT JOIN title_status ts  ON ts.title_id = t.id
     LEFT JOIN show_progress sp ON sp.title_id = t.id
     LEFT JOIN watch_view_titles vt ON vt.view_id = ${viewId}::text AND vt.title_id = t.id
+    LEFT JOIN LATERAL (
+      SELECT p.id, p.name FROM title_credits c JOIN people p ON p.id = c.person_id
+      WHERE c.title_id = t.id AND c.role = CASE WHEN t.kind = 'tv' THEN 'creator' ELSE 'director' END
+      ORDER BY c.ordinal NULLS LAST, p.name, p.id LIMIT 1) pc ON true
     CROSS JOIN LATERAL (SELECT (
           (${kind}::text IS NULL OR t.kind = ${kind}::text)
       AND (${genres}::text[] IS NULL OR t.genres @> ${genres}::text[])
@@ -554,6 +557,9 @@ export type DetailSeason = ListSeason & {
  * null for a status row's day no logged watch carries; `rewatch` is every watch of the item after its first. */
 export type HistoryWatch = { id: number | null; season_number: number | null; watched_on: string | null; rewatch: boolean };
 
+/** A person a sheet names, with the id their name links to (the person page, task 8.10). */
+export type Credited = { id: string; name: string };
+
 /**
  * A film or a show on its sheet (task 8.4, TASK-191). `places` is a show's networks or a film's studios;
  * `people` its creators or directors, by billing, then name; `cast` the top five billed. `status` is a film's
@@ -572,8 +578,8 @@ export type TitleDetail = {
   genres: string[];
   places: string[];
   poster_path: string | null;
-  people: string[];
-  cast: string[];
+  people: Credited[];
+  cast: Credited[];
   status: string;
   rating: number | null;
   notes: string | null;
@@ -636,15 +642,15 @@ export async function watchTitle(id: string): Promise<TitleDetail | null> {
            COALESCE(t.genres, '{}') AS genres,
            COALESCE(CASE WHEN t.kind = 'tv' THEN t.networks ELSE t.studios END, '{}') AS places,
            t.poster_path,
-           COALESCE((SELECT array_agg(p.name ORDER BY c.ordinal NULLS LAST, p.name, p.id)
+           COALESCE((SELECT json_agg(json_build_object('id', p.id, 'name', p.name) ORDER BY c.ordinal NULLS LAST, p.name, p.id)
                      FROM title_credits c JOIN people p ON p.id = c.person_id
                      WHERE c.title_id = t.id AND c.role = CASE WHEN t.kind = 'tv' THEN 'creator' ELSE 'director' END),
-                    '{}') AS people,
-           COALESCE((SELECT array_agg(x.name ORDER BY x.ordinal, x.name, x.id) FROM (
+                    '[]'::json) AS people,
+           COALESCE((SELECT json_agg(json_build_object('id', x.id, 'name', x.name) ORDER BY x.ordinal, x.name, x.id) FROM (
                        SELECT p.name, p.id, c.ordinal FROM title_credits c JOIN people p ON p.id = c.person_id
                        WHERE c.title_id = t.id AND c.role = 'cast'
                        ORDER BY c.ordinal, p.name, p.id LIMIT ${SHEET_CAST}) x),
-                    '{}') AS "cast",
+                    '[]'::json) AS "cast",
            CASE WHEN t.kind = 'tv' THEN COALESCE(sp.state, 'unknown') ELSE COALESCE(ts.status, 'to_watch') END AS status,
            ts.rating, ts.notes,
            CASE WHEN t.kind = 'movie' THEN ts.watched_on::text END AS watched_on,
@@ -779,6 +785,56 @@ export async function watchPeople(q: string): Promise<PersonMatch[]> {
     ORDER BY (lower(p.name) LIKE ${`${escaped}%`}) DESC, COUNT(DISTINCT t.id) DESC, p.name, p.id, c.role
     LIMIT ${PEOPLE_LIMIT}
   `;
+}
+
+/** One title on a person's page, in one role: `status` as the list reads it (a film's `title_status`, `to_watch`
+ * with none; a show's `show_progress` state). A title crediting the person in two roles is a row in each. */
+export type PersonTitle = {
+  role: "director" | "creator" | "cast";
+  id: string;
+  kind: "movie" | "tv";
+  name: string;
+  release_year: number | null;
+  poster_path: string | null;
+  status: string;
+};
+
+/** A person's page (task 8.10): who, and the titles in your watchlist crediting them. */
+export type PersonPage = { id: string; tmdb_id: number; name: string; titles: PersonTitle[] };
+
+/**
+ * A person's page (task 8.10, TASK-206; F-54, frame B31): the person and every live title in the watchlist that
+ * credits them (`title_credits`), by role (director, creator, then cast), newest first, an undated title last, then
+ * by name. One statement from what is stored: opening the page asks TMDB nothing (ui.md). The counts the page shows
+ * are worked out from these rows on each read, never stored (`src/lib/watch-person.ts`). A removed title is on no
+ * page (hard rule 4), and a show is listed as the watch list lists it, through `show_progress`. Null for no such
+ * person; a person whose titles are all removed has a page with none.
+ */
+export async function watchPerson(id: string): Promise<PersonPage | null> {
+  const [row] = await sql<PersonPage[]>`
+    SELECT p.id, p.tmdb_id, p.name,
+           COALESCE((
+             SELECT json_agg(json_build_object(
+                      'role', c.role, 'id', t.id, 'kind', t.kind, 'name', t.name, 'release_year', t.release_year,
+                      'poster_path', t.poster_path,
+                      'status', CASE WHEN t.kind = 'tv' THEN COALESCE(sp.state, 'unknown') ELSE COALESCE(ts.status, 'to_watch') END)
+                    ORDER BY array_position(ARRAY['director', 'creator', 'cast'], c.role),
+                             t.release_year DESC NULLS LAST, lower(t.name), t.id)
+             FROM title_credits c
+             JOIN titles t              ON t.id = c.title_id AND t.deleted_at IS NULL
+             LEFT JOIN title_status ts  ON ts.title_id = t.id
+             LEFT JOIN show_progress sp ON sp.title_id = t.id
+             WHERE c.person_id = p.id AND (t.kind = 'movie' OR sp.title_id IS NOT NULL)), '[]'::json) AS titles
+    FROM people p
+    WHERE p.id = ${id}
+  `;
+  return row ?? null;
+}
+
+/** A stored person's TMDB id, for *Their other work* (task 8.10); null for no such person. */
+export async function personTmdbId(id: string): Promise<number | null> {
+  const [row] = await sql<{ tmdb_id: number }[]>`SELECT tmdb_id FROM people WHERE id = ${id}`;
+  return row?.tmdb_id ?? null;
 }
 
 /**

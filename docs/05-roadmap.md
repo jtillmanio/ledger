@@ -8320,6 +8320,20 @@ note. *Add these to a shelf…* on a list filtered to three titles adds three
 `shelf_titles` rows in list order, Undo removes all three, and a title added
 to the catalog afterwards does not join the shelf.
 
+### ☐ 8.6b The shelf picker counts what each shelf already holds · S
+*From 8.10 (TASK-206, PR #489; handed over from TASK-202, 8.6, PR #485).*
+Frame B18 (`design/MR-B2-Watch-screens-*.dc.html`) draws *Add these to a
+shelf…*'s picker with *N of these already on it* beside each shelf, and a
+submit that counts only the new titles (*Add 3 to …*). Both need each title
+shelf's member ids in `GET /api/watch/shelves`, which neither 8.6 nor 8.10
+added: the button counts every title shown, and the toast says afterwards how
+many were already on the shelf. The picker (`TitleShelfSheet`) is shared, so
+the filtered list and the person page both gain it.
+**Check:** with a title shelf holding 2 of 5 listed titles, the picker shows
+*2 of these already on it* beside that shelf and its submit reads *Add 3 to
+<shelf>*; submitting writes 3 `shelf_titles` rows and Undo removes those 3
+only.
+
 ### ☐ 8.9 Refresh shows: new seasons and where to watch · M
 Backlog intake, 2026-10-20; D-74. Depends on 8.1 and 8.3. Two TMDB facts change
 after a title is added: a returning show gains seasons, and where a title
@@ -8356,7 +8370,7 @@ TMDB (ui.md). The pattern is 5.8's *Checked 3 days ago · Check now*.
 - the *Netflix* filter shows only titles whose latest snapshot lists Netflix;
 - no page render calls TMDB, and the JustWatch attribution renders.
 
-### ☐ 8.10 People: director and cast pages · S
+### ☑ 8.10 People: director and cast pages · S
 Backlog intake, 2026-10-20 (the owner's shelf ideas *Christopher Nolan* and
 *Spielberg*). Depends on 8.1 and 8.3. A director's films are a fact about the
 work, so they get a page that keeps itself up to date, not a shelf you

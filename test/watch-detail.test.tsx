@@ -97,7 +97,12 @@ describe("watchTitle: a film (AC-2)", () => {
     expect(t).toMatchObject({
       id: "movie-1", name: "Arrival", release_year: 2016, runtime: 120, overview: "A linguist is recruited.",
       places: ["FilmNation", "Lava Bear"], genres: ["Drama", "Science Fiction"], tmdb_status: "Released",
-      people: ["Denis Villeneuve"], cast: ["Amy Adams", "Jeremy Renner", "Forest Whitaker", "Michael Stuhlbarg", "Tzi Ma"],
+      people: [{ id: "person-1", name: "Denis Villeneuve" }],
+      cast: [
+        { id: "person-10", name: "Amy Adams" }, { id: "person-11", name: "Jeremy Renner" },
+        { id: "person-12", name: "Forest Whitaker" }, { id: "person-13", name: "Michael Stuhlbarg" },
+        { id: "person-14", name: "Tzi Ma" },
+      ],
       seasons: [], total_seasons: null,
     });
   });
@@ -107,7 +112,7 @@ describe("watchTitle: a film (AC-2)", () => {
     for (const [i, [name, ordinal]] of ([["Zoe", 1], ["Abe", 1], ["Cat", 2], ["Dan", 3], ["Fay", 4], ["Eve", 4]] as const).entries()) {
       await credit("movie-2", `person-${40 + i}`, name, "cast", ordinal);
     }
-    expect((await w.watchTitle("movie-2"))!.cast).toEqual(["Abe", "Zoe", "Cat", "Dan", "Eve"]);
+    expect((await w.watchTitle("movie-2"))!.cast.map((p) => p.name)).toEqual(["Abe", "Zoe", "Cat", "Dan", "Eve"]);
   });
 
   it("a watched film with no logged watch on its stored day reads that day as its first watch, and writes nothing", async () => {
@@ -145,7 +150,7 @@ describe("watchTitle: a show (AC-3)", () => {
       [3, "to_watch", null, null, null, 8],
     ]);
     expect(t).toMatchObject({
-      kind: "tv", status: "watching", places: ["HBO"], people: ["Jesse Armstrong"],
+      kind: "tv", status: "watching", places: ["HBO"], people: [{ id: "person-2", name: "Jesse Armstrong" }],
       total_seasons: 3, total_episodes: 24, watched_seasons: 1, next_season: 2, watched_on: null,
     });
     // Derived (2.20): the show has no status row of its own.

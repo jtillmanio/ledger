@@ -6,6 +6,7 @@ import type { WatchSearchAnswer, WatchSearchResult } from "@/app/api/watch/searc
 import Cover from "@/components/Cover";
 import { useUndo } from "@/components/Undo";
 import { useSearch } from "@/lib/use-search";
+import { statusBadge } from "@/lib/watch-badge";
 
 /** What the search route answers: its rows, or TMDB's failure (the route's 429, 502 and 503 bodies). */
 type Answer =
@@ -20,19 +21,6 @@ const EXAMPLES = ["Severance", "Dune", "The Bear"];
 
 /** A poster is `${imageBase}${size}${posterPath}`: w185 is the smallest TMDB size that stays sharp at 2× in 40px. */
 const POSTER_SIZE = "w185";
-
-/** A tracked title's status as a badge: glyph plus text, never colour alone (design §11). */
-function statusBadge(status: string | null): { glyph: string; text: string; tone: string } {
-  switch (status) {
-    case "watched": return { glyph: "✓", text: "watched", tone: "rd" };
-    case "caught_up": return { glyph: "✓", text: "caught up", tone: "rd" };
-    case "watching": return { glyph: "◐", text: "watching", tone: "rg" };
-    case "to_watch": return { glyph: "", text: "to watch", tone: "dn" };
-    case "dropped": return { glyph: "", text: "dropped", tone: "dn" };
-    case "parked": return { glyph: "", text: "parked", tone: "dn" };
-    default: return { glyph: "", text: "tracked", tone: "dn" };
-  }
-}
 
 const rowName = (r: WatchSearchResult) => (r.year ? `${r.name} (${r.year})` : r.name);
 

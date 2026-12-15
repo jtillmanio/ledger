@@ -83,7 +83,7 @@ describe("watchList: the rows and their facts (AC-1, AC-2, AC-4)", () => {
     expect(row).toMatchObject({
       kind: "tv", id: "tv-1", name: "Succession", release_year: 2018, place: "HBO",
       total_seasons: 3, total_episodes: 28, watched_seasons: 1, next_season: 2, status: "watching",
-      person: "Jesse Armstrong",
+      person: "Jesse Armstrong", person_id: "person-1",
     });
     expect(row.seasons.map((s) => [s.number, s.episodes, s.status])).toEqual([
       [1, 10, "watched"], [2, 10, "to_watch"], [3, 8, "to_watch"],

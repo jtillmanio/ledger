@@ -4,8 +4,8 @@
  * Server-only: it alone reads `TMDB_API_KEY`, which never leaves the server; a client component
  * importing this module fails the build (`server-only`) and `test/tmdb.test.ts`.
  *
- * It reads `/search/multi` (films and shows; people are dropped), `/collection/{id}` (a franchise's films, 8.5)
- * and `/movie/{id}` or `/tv/{id}`
+ * It reads `/search/multi` (films and shows; people are dropped), `/collection/{id}` (a franchise's films, 8.5),
+ * `/person/{id}/combined_credits` (a person's other work, 8.10) and `/movie/{id}` or `/tv/{id}`
  * with credits appended, so a show's seasons, networks, companies, status, runtimes and credits
  * come from one call. Each answer is parsed into the rows `src/db/watch-catalog.ts` writes:
  * `titles`, `seasons`, and the credits (cast capped at the top ten billed; a film's directors from
@@ -268,6 +268,59 @@ export async function readTitle(kind: TitleKind, tmdbId: number): Promise<TitleA
   if (a.status !== "ok") return a;
   const title = toTitle(kind, a.body);
   return title ? { status: "ok", title } : { status: "error", reason: "failed" };
+}
+
+/** A person's role as `title_credits` keeps it (2.20): a film's director, a show's creator, or cast. */
+export type CreditRole = CreditRow["role"];
+
+/** One title of a person's other work (task 8.10): the title as a search hit, in the role TMDB credits them. */
+export type PersonCredit = { role: CreditRole; kind: TitleKind; tmdbId: number; name: string; year: number | null; posterPath: string | null };
+export type PersonCreditsAnswer = { status: "ok"; credits: PersonCredit[] } | Failure;
+
+type RawCredit = Raw & { job?: unknown; order?: unknown };
+
+/**
+ * A `/person/{id}/combined_credits` answer (task 8.10, TASK-206) as the titles it credits the person on, in the
+ * roles the add stores (`toTitle`), so each one added lands on their page: a film's crew job *Director*, a show's
+ * *Creator*, and a film's cast billed in the top ten (`CAST_LIMIT`). A show's cast is left out: the add stores the
+ * cast `/tv/{id}` bills now (its latest season's), which this answer can't tell, so an actor's guest spot would be
+ * added and credit them nowhere. Every other job (writer, producer) is left out for the same reason. Each (role,
+ * title) once, newest first, an undated title last, a tie in TMDB's order (the sort is stable).
+ */
+export function toPersonCredits(body: unknown): PersonCredit[] {
+  const r = (body ?? {}) as { cast?: unknown; crew?: unknown };
+  const seen = new Set<string>();
+  const out: PersonCredit[] = [];
+  const take = (role: CreditRole, c: RawCredit) => {
+    const kind = c.media_type === "movie" || c.media_type === "tv" ? c.media_type : null;
+    const row = kind && baseRow(kind, c);
+    if (!kind || !row) return;
+    const key = `${role}\u0000${row.id}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push({ role, kind, tmdbId: row.tmdbId, name: row.name, year: row.releaseYear ?? null, posterPath: row.posterPath ?? null });
+  };
+  for (const c of list<RawCredit>(r.crew)) {
+    if (c.media_type === "movie" && c.job === "Director") take("director", c);
+    else if (c.media_type === "tv" && c.job === "Creator") take("creator", c);
+  }
+  for (const c of list<RawCredit>(r.cast)) {
+    if (c.media_type === "movie" && typeof c.order === "number" && c.order < CAST_LIMIT) take("cast", c);
+  }
+  return out.sort((a, b) => (a.year === b.year ? 0 : a.year === null ? 1 : b.year === null ? -1 : b.year - a.year));
+}
+
+/**
+ * A person's films and shows on TMDB (task 8.10, TASK-206): one `/person/{id}/combined_credits` call, asked only
+ * when the owner taps *Find their other work*, never on a render.
+ */
+export async function readPersonCredits(tmdbId: number): Promise<PersonCreditsAnswer> {
+  if (!whole(tmdbId)) return { status: "error", reason: "not_found" };
+  const a = await get(`person/${tmdbId}/combined_credits`, { language: "en-US" });
+  if (a.status !== "ok") return a;
+  const body = a.body as { cast?: unknown; crew?: unknown } | null;
+  if (!body || (!Array.isArray(body.cast) && !Array.isArray(body.crew))) return { status: "error", reason: "failed" };
+  return { status: "ok", credits: toPersonCredits(body) };
 }
 
 /** The kinds of availability `title_providers` keeps, in the order TMDB's answer lists them (8.9, D-74). */

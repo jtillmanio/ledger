@@ -494,6 +494,14 @@ Drawn and built after the pass (task 8.6, TASK-202): the strings were written to
 
 *Reviewed:* the strings in those 6 files, when written; none to change.
 
+## `watchperson` — A person's page
+
+No strings to change.
+
+Drawn and built after the pass (task 8.10, TASK-206): the strings were written to the rules above, and the add's words are Search's where it shares them (`src/app/watch/person/[id]/page.tsx`, `src/app/watch/person/[id]/error.tsx`, `src/components/PersonOtherWork.tsx`, `src/lib/watch-person.ts`). A failure states itself and stops (*Couldn't reach TMDB. Nothing was looked up.*, *Couldn't load this person.*), and the toast states the result (*Enemy added*); *Add these to a shelf…* is `watchshelves`' picker.
+
+*Reviewed:* the strings in those 4 files, when written; none to change.
+
 ## `shared` — Navigation, the undo toast and the other shared parts (no screen id)
 
 | # | String | Where | Proposal | Specs | Mark |
