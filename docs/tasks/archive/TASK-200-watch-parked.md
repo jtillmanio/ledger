@@ -1,7 +1,7 @@
 ---
 id: TASK-200
 title: 8.8 Watch status: In flight · Up next · Done (3 of 3) — Parked for films and shows, and the review
-status: Review
+status: Done
 depends_on: [TASK-198, TASK-191]
 size: M
 model: opus
@@ -106,6 +106,7 @@ _Filled by /implement-task. One line per round._
 - Schema R1 APPROVE (3 minors fixed: `removedAt` normalised, `for no key update`, a stale-undo test; 1 by design, D-233)
 - Spec R1 CHANGES (follow-up destinations, close-out work) → close-out check CHANGES (D-232 taken on main by TASK-205; renumbered D-233) → fixed
 - Audit R1 CHANGES (1 NON-DISCRIMINATING: the park refusal test passed at base) → strengthened, checked against base's message by hand (not an independent re-audit)
+- CI R2 FAIL (books-dashboard date bomb, on main too; fixed in #490) → R3 PASS (rebased on #490, e2e:full, every shard)
 - UI R1 PASS (360–1280, light; dark at 390, 1280); AC-3's aged order and `/books`' line not reproducible on dev data (`/books` fails on dev's lagging views), both proven by `test/e2e/parked-review.spec.ts`
 
 ## Blocked
