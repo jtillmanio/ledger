@@ -224,6 +224,24 @@ describe("the review's Watch group (AC-3)", () => {
     expect((await call(parked, "DELETE", { change: res.body.change })).status).toBe(409);
   });
 
+  it("an Undo of Off the watchlist refuses once the title was brought back and removed again since, changing nothing", async () => {
+    await film(sql, "movie-1", { name: "Arrival" });
+    await sql`INSERT INTO title_status (title_id, kind, status, parked_on) VALUES ('movie-1', 'movie', 'parked', ${daysBefore(DAY, 60)})`;
+    const first = await call(parked, "POST", { titleId: "movie-1" });
+    expect(first.status).toBe(200);
+    // An add brings the title back (writeAdd clears deleted_at); it is taken off the watchlist again.
+    await sql`UPDATE titles SET deleted_at = NULL WHERE id = 'movie-1'`;
+    const second = await call(parked, "POST", { titleId: "movie-1" });
+    expect(second.status).toBe(200);
+    const removedAt = (await sql`SELECT deleted_at FROM titles WHERE id = 'movie-1'`)[0].deleted_at;
+
+    expect((await call(parked, "DELETE", { change: first.body.change })).status).toBe(409);
+    expect((await sql`SELECT deleted_at FROM titles WHERE id = 'movie-1'`)[0].deleted_at).toEqual(removedAt);
+    // The latest remove's own Undo still works.
+    expect((await call(parked, "DELETE", { change: second.body.change })).status).toBe(200);
+    expect((await sql`SELECT deleted_at FROM titles WHERE id = 'movie-1'`)[0].deleted_at).toBeNull();
+  });
+
   it("Off the watchlist refuses a title that isn't parked (400) and one that is missing or removed (404), writing nothing", async () => {
     await film(sql, "movie-1", { status: "to_watch" });
     await film(sql, "movie-2", { deleted: true });

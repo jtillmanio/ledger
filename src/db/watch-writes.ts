@@ -299,11 +299,13 @@ export async function removeParkedTitle(titleId: string, now = new Date()): Prom
  * title is still removed by that write (an add since brought it back, or it was removed again) and still parked.
  */
 export async function undoRemoveParkedTitle(change: RemoveChange): Promise<boolean> {
+  // The moment as the remove wrote it (ISO, milliseconds): any string Date.parse took reaches Postgres in one form.
+  const removedAt = new Date(change.removedAt).toISOString();
   return db.transaction(async (tx) => {
     await lockAdd(tx, change.titleId);
     const [title] = await tx.select({ id: titles.id }).from(titles)
-      .where(and(eq(titles.id, change.titleId), sql`${titles.deletedAt} = ${change.removedAt}::timestamptz`))
-      .for("update");
+      .where(and(eq(titles.id, change.titleId), sql`${titles.deletedAt} = ${removedAt}::timestamptz`))
+      .for("no key update");
     if (!title) return false;
     const [own] = await tx.select({ status: titleStatus.status }).from(titleStatus).where(eq(titleStatus.titleId, change.titleId));
     if (own?.status !== "parked") return false;
