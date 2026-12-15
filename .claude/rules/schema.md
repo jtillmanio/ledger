@@ -329,7 +329,11 @@ Release, test isolation) and the Hard rules a reviewer checks.
   preview's rolled-back move are never refused, and a book already in a now-closed quarter stays.
   *Done planning* is a `quarter_planned(period)` row (task 5.34, TASK-210, D-212), written only for an
   open quarter (`markQuarterPlanned`); whether *Plan the next quarter* is due is derived (`reminderQuarter`,
-  read through `planReminder`), never stored. **Below Someday sits Unlisted** (task 1.21, D-83, D-86):
+  read through `planReminder`), never stored. **`reading_plan.added_at` is when a row entered its
+  period** (task 5.38c, D-220): the plan helpers stamp `now()` as a book joins a period (`placeInPlan`,
+  `movePlan` into a period it isn't in, 5.35's carry), never on a reorder or *Even out*, and every undo
+  puts it back through its token's `addedAt`; a loaded row has none. *Recommended* reads it
+  (`plan_suggestions`' `rec_*`). **Below Someday sits Unlisted** (task 1.21, D-83, D-86):
   `book_status.status = 'unlisted'`, a book you have but haven't put on your
   list. It is not a to-read level: `to_read_level` reads only `to_read`, so it has no level and
   is on no plan, status screen, dashboard or year total, and the master list's

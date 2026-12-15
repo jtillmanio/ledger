@@ -303,7 +303,11 @@ allocate(counts: number[], W: number, gap = 2, min = 14): Item[]
   `--focus-ring`; each rail is also a `role="slider"` (`aria-valuemin/max/now`)
   that scrubs by drag or arrow keys and navigates to `/comics/[runId]#p-[ordinal]`
   on release. While scrubbing, a dashed ghost head and a live `n / N · label`
-  readout move; the real head moves only on a mark.
+  readout move; the real head moves only on a mark. **A cell narrower than § 10's
+  24px target is not a link** (D-234): its rail is an ordered list whose cells
+  carry a screen-reader name, and the ladder under the rails carries the link,
+  as the watch dashboard's Position card does (8.7). 2.5b's plan settles which
+  comics cells stay links.
 - **The head is the one glow.** The head cell carries a `--brand` ring plus
   `--halo`, and nothing else in the app glows: a halo means *you are here*.
 - **Inline labels are fitted, never squeezed.** The longest candidate that fits
