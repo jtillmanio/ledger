@@ -1,7 +1,7 @@
 ---
 id: TASK-194
 title: 8.5 Franchises (2 of 2) — the franchise page: Release · Chronological, the tree, and making one by hand
-status: Review
+status: Done
 depends_on: [TASK-193, TASK-185, TASK-191]
 size: M
 model: sonnet
