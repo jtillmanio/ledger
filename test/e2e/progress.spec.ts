@@ -380,7 +380,7 @@ test("a row opens its page where one exists: series, universe, shelf and a run a
 });
 
 // Task 8.8 (TASK-199; D-109, MR-D23, frame E9): the Watch chip.
-test("the Watch chip lists the shows and franchises in the middle: kind, read / total, next; a show opens its sheet, a franchise is text; Books and Comics list none (TASK-199 AC-2, AC-4)", ONCE, async ({ page }) => {
+test("the Watch chip lists the shows and franchises in the middle: kind, read / total, next; a show opens its sheet, a franchise its page; Books and Comics list none (TASK-199 AC-2, AC-4)", ONCE, async ({ page }) => {
   await open(page);
   await expect(chips(page).getByRole("link")).toHaveText(["All", "Books", "Comics", "Watch"]);
   await chips(page).getByRole("link", { name: "Watch", exact: true }).click();
@@ -401,8 +401,7 @@ test("the Watch chip lists the shows and franchises in the middle: kind, read / 
   await expect(fr.locator(".prog-kind")).toHaveText("Franchise");
   await expect(fr.locator(".rm")).toHaveText("1 / 3");
   await expect(fr.locator(".prog-next")).toHaveText(`Next: ${filmName(W.frMid.films[1])}`);
-  // No franchise page yet (TASK-194's): text, not a link.
-  await expect(fr.getByRole("link")).toHaveCount(0);
+  await expect(fr.getByRole("link", { name: W.frMid.name, exact: true })).toHaveAttribute("href", `/watch/franchise/${W.frMid.id}`);
 
   // A finished show and a returning one are not in the middle.
   for (const name of [W.done.name, W.wait.name, W.frDone.name]) await expect(item(page, name).filter({ visible: true })).toHaveCount(0);

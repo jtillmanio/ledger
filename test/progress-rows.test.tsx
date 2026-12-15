@@ -129,11 +129,12 @@ describe("Watch rows (task 8.8, TASK-199; D-109, E9)", () => {
     expect(item(out, "show")).toContain('href="#i-tv"');
   });
 
-  it("a show links to its sheet; a franchise, with no page yet, is text (AC-2)", () => {
+  it("a show links to its sheet and a franchise to its page (AC-2)", () => {
     const out = html([franchise, show]);
     expect(item(out, "show")).toContain('href="/watch/title/tv-1"');
     expect(item(out, "show")).toContain("chev");
-    expect(item(out, "franchise")).not.toContain("<a ");
+    expect(item(out, "franchise")).toContain('href="/watch/franchise/star-wars"');
+    expect(item(out, "franchise")).toContain("chev");
   });
 
   it("a waiting show says Waiting for a new season, with no next and no bar of the wrong colour (AC-3)", () => {

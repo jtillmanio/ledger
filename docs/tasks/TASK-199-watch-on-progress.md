@@ -34,7 +34,7 @@ all seasons watched is in Done with nothing written to `title_status`; a
 dropped film appears only under Stopped; the genre filter narrows Up next
 without reordering it. A returning show with every season watched is under
 *Waiting for a new season*, not in Done.
-- [ ] AC-2: Given a show with 2 of 3 seasons watched and a franchise with 7 of 14 watched, both are under *In the middle of* with the *Watch* chip, each a link to its sheet or page.
+- [x] AC-2: Given a show with 2 of 3 seasons watched and a franchise with 7 of 14 watched, both are under *In the middle of* with the *Watch* chip, each a link to its sheet or page.
 - [x] AC-3: Given a fully watched show and a fully watched franchise, both are under *Completed*; where a `caught_up` show sits follows MR-D23, as the plan confirms.
 - [x] AC-4: The *Books* and *Comics* chips list no watch rows.
 - [x] AC-5: `/progress` with watch rows meets the UX floor (`docs/04-design.md` § 10. The UX floor): the Watch chip's empty state drawn, the chip a real control with a name and ≥ 24px, contrast in light and dark, screenshots at each `ui.viewports` width.
@@ -59,12 +59,12 @@ without reordering it. A returning show with every season watched is under
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- A franchise row on `/progress` is text, not a link, since no franchise page exists (AC-2's "each a link" is met for shows only); TASK-194 turns it on → docs/tasks/TASK-194-franchise-page.md § Context
-- A nested franchise is its own flat row on `/progress`, and a parent's progress doesn't include its children's; the two follow one rule once TASK-194 settles TASK-193's open question → docs/tasks/TASK-194-franchise-page.md § Context
+- A nested franchise is its own flat row on `/progress` and a parent's count there is its own titles only, while the franchise page's count (`franchise_tree_progress`, TASK-194) adds its children's, so a parent's row can read fewer titles than its page → not tracked: TASK-194 is merged and archived, so no open task reads it; the owner decides in the PR whether the row should use `franchise_tree_progress` (one CTE change in `progressRows`)
 - A franchise whose only progress is a show part-way (no title fully watched) is on no tab, by the plan's rule (some but not all titles watched): raised to the owner in the PR → not tracked: matches the task's stated rule; the owner may widen it
 - `show_touch` (`progressRows`) repeats the last-touch CTE of `watch-queries.ts` (D-213 (3)) → not tracked: identical today and pinned by `progress-page.test.ts`' order test and `watch-status-tabs.test.ts`; share it when a fourth read needs it
 - `watch_events` has no index on `title_id`, so a franchise row's last-watched subquery scans it once per film → not tracked: personal scale (hundreds of films), the page reads once; add the index if `query-budget` timing ever shows it
 - The development database's views were stale (`p.pass_read`), which broke `/progress` there → not tracked: owner approved `npm run db:views` on development in this session, done
+
 ## Plan
 
 _Approved by the owner at the invocation ("approve plan with recommendations"), 2026-12-15; the recommended answers below are the ones taken._
@@ -90,6 +90,8 @@ _Approved by the owner at the invocation ("approve plan with recommendations"), 
 
 **Plan revision 1 (spec review R1, 2026-12-15):** three files beyond the list above, each for a reason the plan left out. `src/components/nav/items.ts` and `test/nav-items.test.tsx`: D-224 (4) opens the nav's *Progress* on the medium you came from, and `progressNavHref` said watch had no chip "until its rows (8.8)"; with the chip, a Watch screen opens it. `src/app/progress/loading.tsx`: the skeleton draws the chips, so it draws four, at the loaded size. Counted in Metrics.
 
+**Plan revision 2 (rebase onto main, 2026-12-15):** TASK-194 merged (#493) while this PR was open and shipped the franchise page, `/watch/franchise/[id]` (`franchiseHref`, `src/lib/franchises.ts`). Decision 4 above (a franchise row is text until the page exists) no longer holds: `rowHref` now links a franchise to its page, so AC-2's "each a link" is met for shows and franchises. Files: `src/lib/progress.ts` (one case and one import), `test/progress-lib.test.ts`, `test/progress-rows.test.tsx`, `test/e2e/progress.spec.ts` (the three assertions that pinned text), and `design/mockups.html` and `design/mockups-index.md` (the Star Wars row gets its chevron and the two notes stop saying "text"). Counted in Metrics. The nested-franchise question is open in Follow-ups: the page counts a parent's children, the row does not.
+
 **Test strategy:** AC-1 → `progress-page.test.ts` "the Check: 1 of 3 watched is in the middle only, all watched Completed, nothing written to `title_status`, a dropped film on no tab, a caught-up show waiting" (the filter and Up next clauses are TASK-198's). AC-2 → `progress-page.test.ts` + `progress-rows.test.tsx` (show a link; franchise text, see 4). AC-3 → `progress-page.test.ts` completed + caught_up. AC-4 → `progress-page.test.ts`/`progress-lib.test.ts` `byMedium`. AC-5 → `e2e/progress.spec.ts`.
 
 **Risks:** the shared next-season rule changes which season `/watch/status`'s verb marks when a later season is under way (intended); `etl/views.sql` is untouched (no catalog-column pin). Size: 6 source files + docs, no schema, under the split limit.
@@ -112,4 +114,4 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 - Verify rounds: 2
 - Review rounds: 1
 - First-pass AC FAILs: 0
-- Plan revisions after approval: 1
+- Plan revisions after approval: 2

@@ -121,8 +121,9 @@ describe("where a row opens", () => {
     expect(rowHref(row({ kind: "show", id: "tv-1399", medium: "watch" }), "completed")).toBe("/watch/title/tv-1399");
   });
 
-  it("a franchise has no page yet (TASK-194's): text, not a link", () => {
-    expect(rowHref(row({ kind: "franchise", id: "star-wars", medium: "watch" }), "middle")).toBeNull();
+  it("a franchise opens its page (AC-2; TASK-194's /watch/franchise/[id])", () => {
+    expect(rowHref(row({ kind: "franchise", id: "star-wars", medium: "watch" }), "middle")).toBe("/watch/franchise/star-wars");
+    expect(rowHref(row({ kind: "franchise", id: "a b", medium: "watch" }), "completed")).toBe("/watch/franchise/a%20b");
   });
 
   it("a subseries and a track have no page yet: not links", () => {

@@ -2,6 +2,7 @@
 // URL; a row's page where one exists; the nesting; the finish's month. Nothing here reads the database: the rows
 // are `progressRows` (TASK-104).
 import type { ProgressRow } from "@/db/queries";
+import { franchiseHref } from "@/lib/franchises";
 import { listHref, type Dir, type ListSort } from "@/lib/list-sort";
 
 export const PROGRESS_TABS = ["middle", "completed"] as const;
@@ -72,8 +73,8 @@ function isUnder(of: ProgressNode, node: ProgressNode, nodes: Map<string, Progre
 }
 
 /**
- * Where a row opens, or null where no page exists yet (5.2's track page, a subseries' page, a franchise's, which
- * TASK-194 builds): such a row is text, not a link. A show opens its sheet (task 8.8). A run opens at its resume pointer's row on *In the middle of* (`#p-n`, task 1.6).
+ * Where a row opens, or null where no page exists yet (5.2's track page, a subseries' page): such a row is text, not a
+ * link. A show opens its sheet and a franchise its page (task 8.8, TASK-194's `/watch/franchise/[id]`). A run opens at its resume pointer's row on *In the middle of* (`#p-n`, task 1.6).
  */
 export function rowHref(row: ProgressRow, tab: ProgressTab): string | null {
   const id = encodeURIComponent(row.id);
@@ -84,6 +85,7 @@ export function rowHref(row: ProgressRow, tab: ProgressTab): string | null {
     case "shelf": return `/books/shelves/${id}`;
     case "run": return tab === "middle" && row.next?.ordinal != null ? `/comics/${id}#p-${row.next.ordinal}` : `/comics/${id}`;
     case "show": return `/watch/title/${id}`;
+    case "franchise": return franchiseHref(row.id);
     default: return null;
   }
 }
