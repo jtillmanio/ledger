@@ -28,7 +28,9 @@ these. Tick them here; START-HERE has the commands.
       needs.*
 - [x] **One dry run of Release** is green (Actions → Release → Dry run). *Done:
       run 36625396477, 2026-09-29: CI success, no migrations to apply.*
-- [ ] At Step 14, set the `LEDGER_LIVE` variable to `true` alongside `.env.live`.
+- [x] At Step 14, set the `LEDGER_LIVE` variable to `true` alongside `.env.live`.
+      *Done, verified 2026-12-15: `gh variable list` shows `LEDGER_LIVE` `true`,
+      set 2026-12-01 at the books cutover (1.26, TASK-061).*
 - [x] **Preview databases (10f):** `DATABASE_URL` out of Vercel's Preview
       scope, `LEDGER_LIVE_DB_HOST` in it, Neon's Vercel integration installed.
       Until then, previews of branches that include this change fail to build.
@@ -286,12 +288,15 @@ tick them.
       *+ Add issues* (D-107). The Check line is yours to change.
       *Settled 2026-11-30 at 1.31 (TASK-115): reworded to the tablet rail and
       the sidebar → PR #373.*
-- [ ] In the design tool, change `design/STYLE_GUIDE.md` § 9 (*a number you step*):
+- [x] In the design tool, change `design/STYLE_GUIDE.md` § 9 (*a number you step*):
       the number is typed as well as stepped (a button that opens a numeric
       input), and a held − or + repeats. It still says "rather than type"; D-123
       governs until you do (from TASK-053, PR #202).
       *after the switch:* a design-tool change to a protected file; D-123
       governs meanwhile and nothing the final load carries depends on it → 1.26b.
+      *Done, verified 2026-12-15: § 9's Stepper was rewritten in the design tool
+      (MR-D18, task 2.0b), "typed or stepped: both are first-class", with a held
+      − or + repeating; "rather than type" is gone. One of 1.26b's four.*
 - [x] Run `npm run enrich:books` (the real run), then `npm run extract`, and
       commit the sidecars on a branch: until then the committed
       `book_details.csv` holds 1.14b's edition-first counts in `page_count`
@@ -517,13 +522,15 @@ tick them.
       (other frames already draw *2h 46m*), so the frame reads the roadmap's form (from TASK-187, 8.3,
       PR #444). *after the switch:* a design-tool change to a protected file; nothing the final load
       carries depends on it → 8.3.
-- [ ] **Decide what to do with the `AGENTS.md` that `next dev` writes**: Next 16.5's
+- [x] **Decide what to do with the `AGENTS.md` that `next dev` writes**: Next 16.5's
       `experimental.agentUpgrade` writes an untracked `AGENTS.md` (upgrade reminders) at the root of
       any checkout that runs `next dev`, so each new worktree shows it as an untracked file, and the
       test auditor refuses to start on a tree that isn't clean. Either set `experimental.agentUpgrade: false`
       in `next.config.ts`, or add `/AGENTS.md` to `.gitignore` (from TASK-187, 8.3, PR #444).
       *after the switch:* tooling only; nothing the final load carries depends on it → 1.26b.
-- [ ] **Re-register the Calibre sync as a nightly run** once 4.4d is merged (D-224): run
+      *Done, verified 2026-12-15: `next.config.ts` sets `experimental.agentUpgrade: false`
+      (PR #452). Roadmap 0.18 stays open: its Check also wants a test that pins the key.*
+- [x] **Re-register the Calibre sync as a nightly run** once 4.4d is merged (D-224): run
       `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/calibre-sync-schedule.ps1`
       once on your PC. It replaces the weekly *Ledger Calibre sync* task with a nightly one at 03:00
       (`-Time HH:mm` for another hour) that runs a night missed while the PC was asleep or off as
@@ -532,6 +539,8 @@ tick them.
       PR #473).
       *after the switch:* only when the sync runs on your PC changes; nothing the final load
       carries depends on it → 4.4d.
+      *Done, verified 2026-12-15: `schtasks` reads Schedule Type *Daily*, Start Time *3:00:00 AM*;
+      its last run, 2026-12-15 03:00, returned 0.*
 
 - [ ] **Draw the dashboard's check-for-new-seasons line in the design tool** (from TASK-203, 8.9,
   PR #491): frames B1–B6 omit the grey *Checked 3 days ago · Check for new seasons* line, so it is
@@ -789,7 +798,7 @@ designed, and the reason the SQL and vitest suites could not be re-run here.
       the rule that stops an agent believing FEATURES over `schema.ts`. Paste
       D-1 into CLAUDE.md as its own short section.
 
-- [ ] **16 duplicate issue rows from case-only label variants (one-way door).**
+- [x] **16 duplicate issue rows from case-only label variants (one-way door).**
       `seed/unresolved.csv` flags 16 `labels share a slug` rows and every one is
       the same comic spelled two ways: *Journey Into Mystery (2011)* #623–#636
       vs *Journey into Mystery*, *Marvel NOW! Point One* vs *Marvel Now!*, and
@@ -799,6 +808,10 @@ designed, and the reason the SQL and vitest suites could not be re-run here.
       `Comics.xlsx`, re-extract, confirm the 16 flags are gone); after cutover
       it means hand-moving `issue_progress` rows with no script to do it. This
       is R2's `issues.id` door, still marked **unsure — owner call**.
+      *Done, verified 2026-12-15: the door is D-15, and the 2026-12-02 comics
+      extract (from the 2026-12-01 `Comics.xlsx`) writes no `labels share a slug`
+      row to `seed/comics_unresolved.csv`; `seed/issues.csv` has one
+      `journey-into-mystery-2011-623` and one *Marvel NOW! Point One (2012) #1*.*
 
 - [x] **Confirm the three remaining one-way doors in `decisions.md` (R2 pass
       criterion, unmet).** R2's register has ten doors; `reading_plan`'s PK and
@@ -871,7 +884,7 @@ D-16 and D-17; the UI audit is triaged at the foot of LEDGER.md; the drift in
 
 ## The duplicates are not fixed in the file the ETL reads
 
-- [ ] **Re-download the workbook, then re-extract.** `seed/unresolved.csv` was
+- [x] **Re-download the workbook, then re-extract.** `seed/unresolved.csv` was
       last written 2026-09-21 02:04, but every other file in `seed/` is from the
       2026-09-20 15:18 extract, and `etl/data/Comics.xlsx` has not changed since
       14:12 the day before. The local workbook still holds both spellings —
@@ -882,6 +895,8 @@ D-16 and D-17; the UI audit is triaged at the foot of LEDGER.md; the drift in
       `.xlsx` here is stale, or `unresolved.csv` was tidied by hand. Either way
       the fix is unverified until `npm run extract` runs against a freshly
       downloaded workbook and prints no `labels share a slug` rows.
+      *Done, verified 2026-12-15: the comics extract of 2026-12-02, from the
+      `Comics.xlsx` downloaded 2026-12-01, prints none (see the item above).*
 
 ## The two genuine collisions
 
@@ -890,15 +905,17 @@ the primary key** (`issues.id` is its slug — now D-15). Two different comics m
 not share a label, so one of each pair has to be spelled differently in the
 sheet. Neither is a reread, so neither is an 0.8a case.
 
-- [ ] **`X-23 (2010) #1`, twice in `liu-x-23` at sequences 1 and 2.** Your own
+- [x] **`X-23 (2010) #1`, twice in `liu-x-23` at sequences 1 and 2.** Your own
       Notes cell already settles it: sequence 1 is *"A separate one-shot, also
       numbered #1, that reconnects Laura to the NYX cast and sets up the
       ongoing"*, `Recommended`; sequence 2 is the ongoing's #1, `Core`. Rename
       the first to **`X-23: One-Shot (2010) #1`** — or whatever Metron's series
       name for it is, which is the better arbiter — and leave the ongoing alone.
       The note stays useful either way.
+      *Done in the sheet (third pass, below): `X-23 (2010) #1 (May)` and
+      `#1 (Nov)`, both in `seed/issues.csv` on 2026-12-15.*
 
-- [ ] **`X-Men Annual (2023) #1`, twice in `hickman-krakoa` at sequences 411 and
+- [x] **`X-Men Annual (2023) #1`, twice in `hickman-krakoa` at sequences 411 and
       457.** This one has no note and no type, and 46 placements separate them,
       which is consistent with two different annuals rather than a paste error.
       Look both up in Metron, take each one's canonical series name, and write
@@ -906,6 +923,8 @@ sheet. Neither is a reread, so neither is an 0.8a case.
       comic in two places, it is a genuine reread instead, and task 0.8a's
       `run_issues.reread` marker is the right home for it — say so and 0.8a will
       drop the UNIQUE deliberately rather than by accident.
+      *Done in the sheet (D-19; third pass, below): `X-Men Annual (2023) #1 (Feb)`
+      and `#1 (Nov)`, both in `seed/issues.csv` on 2026-12-15.*
 
   Two riders on both. A hand-disambiguated label will not match Metron exactly,
   so `enrich_comics.py` may later propose renaming it back — reject that
@@ -922,9 +941,10 @@ reports the disagreement. Task 0.8a keys progress on the placement and the flag
 disappears by construction. It is the cleanest fixture in the workbook for that
 task, so I would name it in 0.8a's acceptance check:
 
-- [ ] **Add to task 0.8a's check:** after `npm run rebuild`, *Dark Reign: The
+- [x] **Add to task 0.8a's check:** after `npm run rebuild`, *Dark Reign: The
       Cabal* reads as read in `hickman-ff` and unread in `bendis-dark-reign`,
       and `issue_read_runs` returns `{hickman-ff}` for it.
+      *Done: D-26, in 0.8a's Check (roadmap 0.8a, ticked).*
 
 ## The two you asked about
 
@@ -1014,15 +1034,20 @@ of gates**. The items below are the ones only you can do.
       fresh download with `npm run extract -- --fail-on-cycle` (exit 0), then
       record the ready / blocked counts in HANDOFF. **Done 2026-10-25:** the
       fresh download passes, and the counts are in HANDOFF § Migrated data.
-- [ ] **Answer `etl/data/book_review.csv`** (from task 1.13). For each pair,
+- [x] **Answer `etl/data/book_review.csv`** (from task 1.13). For each pair,
       decide `merge` (and pick the `keep` spelling) or `separate`. An
       undecided pair loads as two rows. On the 2026-10-08 workbook, expect
       about 110 book, 40 author and 60 series pairs, a one-time pass: a
       decision survives every re-extract. Fixing a typo in the sheet itself
       works too.
-- [ ] **Run `npm run enrich:books -- --dry-run`, then without it** (from task
+      *Done, verified 2026-12-15: all 211 rows carry a decision; the final
+      books load used them (1.26, TASK-061).*
+- [x] **Run `npm run enrich:books -- --dry-run`, then without it** (from task
       1.14). Then answer the `open library` rows it adds to `book_review.csv`
       and re-extract.
+      *Done, verified 2026-12-15: Hardcover took Open Library's place (D-99);
+      `etl/data/book_details.csv` holds 4,204 `hardcover` rows, and its
+      `hardcover` review rows are decided.*
 
 ## Before Step 14
 
@@ -1055,11 +1080,13 @@ of gates**. The items below are the ones only you can do.
       1.4c and 1.5; a book never on the master list is added by search. The
       top-10 ranks wait for 3.4.
 
-- [ ] Settle the old wishlist before the final load (1.27, D-111, amending
+- [x] Settle the old wishlist before the final load (1.27, D-111, amending
       D-39; START-HERE Step 14, *Before the switch*): once 1.27 is built,
       decide every row of `etl/data/wishlist_review.csv` (`create`, `link` or
       `drop`) until `npm run extract` reports none undecided. 1.27 also drops
       the `wishlist` table and the `/books/add?from=wishlist` screen.
+      *Done, verified 2026-12-15: all 374 rows carry a decision, and
+      `src/db/schema.ts` has no `wishlist` table.*
 
 ## Small questions for later, when their task starts
 
@@ -1072,10 +1099,12 @@ of gates**. The items below are the ones only you can do.
       collision at the root rather than by relabelling in the sheet, and changes
       exactly two issue ids, harmlessly before cutover. It is an identity rule
       (D-15), so it waits for your yes. **Yes (D-24): done in extract, tested.**
-- [ ] **9 orphaned sidecar rows** (new `unresolved.csv` reason, *sidecar row for
+- [x] **9 orphaned sidecar rows** (new `unresolved.csv` reason, *sidecar row for
       a label not in the sheet*; none hand-typed): 4 in `cover_dates.csv`, 5 in
       `issue_details.csv`, for labels such as `Punisher: The End` and `Tales to
       Astonish (1959) #90`. Delete them if those comics are gone for good.
+      *Done, verified 2026-12-15: the 2026-12-02 comics extract reports no
+      sidecar row for a label not in the sheet.*
 - [x] **Constraints R2 suggested** (schema changes, so they need your OK):
       `CHECK (type IN ('hard','soft'))` on `prereqs` before 3.3 lets you type
       edges, and the same kind of check on `events.verdict` and `runs.tier`.
