@@ -667,11 +667,15 @@ test.describe("reading", () => {
   test("the loading state is the loaded geometry in --sunk (AC-5)", ONCE, async ({ page }) => {
     // Task 2.2j: a card now carries the author's line, which the skeleton draws as one bar. Give the
     // shelf's books an author (a place of one line) so the loaded card is the skeleton's height.
-    // The quarter's capacity is what is read plus what its days left hold (D-203), so late in a quarter One and
-    // Three's 192k unread no longer fit, the card grows an *over* badge the skeleton cannot know, and its height
-    // drifts from the skeleton's (from 11 Dec 2026). 6k unread fits even on a quarter's last day (one day at the
-    // default 45 min x 185 wpm, 8,325 words), so the card is the same whatever the date.
-    await withSql((sql) => sql`UPDATE books SET author_id = 'e2e-dash-a1', word_count = 3000 WHERE id IN ('e2e-dash-1', 'e2e-dash-3')`);
+    // The quarter's capacity is what is read plus what its days left hold (D-203), so late in a quarter its unread
+    // no longer fits, the card grows an *over* badge the skeleton cannot know, and its height drifts from the
+    // skeleton's. The unread is One, Three *and the Reading hero* (146k, which alone broke it from 15 Dec 2026, 17
+    // days left), so all three shrink: 6k unread fits even on a quarter's last day (one day at the default 45 min x
+    // 185 wpm, 8,325 words), so the card is the same whatever the date.
+    await withSql(async (sql) => {
+      await sql`UPDATE books SET author_id = 'e2e-dash-a1', word_count = 2000 WHERE id IN ('e2e-dash-1', 'e2e-dash-3')`;
+      await sql`UPDATE books SET word_count = 2000 WHERE id = 'e2e-dash-hero'`;
+    });
     await page.setViewportSize({ width: 360, height: 780 });
     await open(page);
     await expect(page.locator(".shelf .card-sub").first()).toBeVisible();
