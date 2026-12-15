@@ -21,6 +21,7 @@ import ProgressError from "../../src/app/progress/error";
 import ProgressLoading from "../../src/app/progress/loading";
 import { ProgressEmpty } from "../../src/components/ProgressRows";
 import { markRead, testSql, type TestSql } from "../db";
+import { film, season, show } from "../watch-fixtures";
 import {
   FEEL, FLOOR, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, screenshot, tokenColour,
 } from "./helpers";
@@ -60,6 +61,19 @@ const SHELF = { id: "e2e-pg-shelf", name: "E2E Pg Shelf", total: 3, read: 1 };
 const RUN = { id: "e2e-pg-run", name: "E2E Pg Run", total: 10, read: 3, at: "2026-02-10T12:00:00Z" };
 const RUN_DONE = { id: "e2e-pg-rundone", name: "E2E Pg RunDone", total: 10, read: 10, at: "2026-02-12T12:00:00Z" };
 const RUNS = [RUN, RUN_DONE];
+// Task 8.8 (TASK-199): watch's rows under ids no other spec uses (a title's TMDB id is the digits of its id). A show
+// with 2 of 3 seasons watched is in the middle, a finished one Completed (April), a returning one with every season
+// out watched is *Waiting for the next one*; a franchise of three films, one watched, is in the middle, one of two
+// films both watched is Completed (March).
+const W = {
+  mid: { id: "tv-98101", name: "E2E Pg Watch Mid" },
+  done: { id: "tv-98102", name: "E2E Pg Watch Done" },
+  wait: { id: "tv-98103", name: "E2E Pg Watch Wait" },
+  frMid: { id: "e2e-pg-frmid", name: "E2E Pg Franchise Mid", films: ["movie-98104", "movie-98105", "movie-98106"] },
+  frDone: { id: "e2e-pg-frdone", name: "E2E Pg Franchise Done", films: ["movie-98107", "movie-98108"] },
+};
+const WATCH_TITLES = [W.mid.id, W.done.id, W.wait.id, ...W.frMid.films, ...W.frDone.films];
+const filmName = (id: string) => `E2E Pg Film ${id.slice(6)}`;
 
 async function withSql<T>(work: (sql: TestSql) => Promise<T>): Promise<T> {
   const sql = testSql();
@@ -85,6 +99,9 @@ const clean = () => withSql(async (sql) => {
   await sql`DELETE FROM book_series WHERE id = ANY(${[...SERIES.map((s) => s.id), WAIT.id, "e2e-pg-aard"]}::text[])`;
   await sql`DELETE FROM book_universes WHERE id = ${UNI.id}`;
   await sql`DELETE FROM authors WHERE id = ${AUTHOR.id}`;
+  // Seasons, statuses, watch events and franchise members go with their title (ON DELETE CASCADE).
+  await sql`DELETE FROM franchises WHERE id = ANY(${[W.frMid.id, W.frDone.id]}::text[])`;
+  await sql`DELETE FROM titles WHERE id = ANY(${WATCH_TITLES}::text[])`;
 });
 
 async function read(sql: TestSql, bookId: string, on: string) {
@@ -136,6 +153,21 @@ test.beforeAll(async () => {
         await sql`INSERT INTO run_issues (run_id, sequence, issue_id) VALUES (${r.id}, ${n}, ${`${r.id}-${n}`})`;
       }
       for (let n = 1; n <= r.read; n++) await markRead(sql, E2E_USER, r.id, `${r.id}-${n}`, { at: r.at });
+    }
+    await show(sql, W.mid.id, 3, { name: W.mid.name });
+    await season(sql, W.mid.id, 1, "watched", { watched: "2026-05-01" });
+    await season(sql, W.mid.id, 2, "watched", { watched: "2026-05-20" });
+    await show(sql, W.done.id, 2, { name: W.done.name, tmdbStatus: "Ended" });
+    await season(sql, W.done.id, 1, "watched", { watched: "2026-04-02" });
+    await season(sql, W.done.id, 2, "watched", { watched: "2026-04-10" });
+    await show(sql, W.wait.id, 1, { name: W.wait.name, tmdbStatus: "Returning Series" });
+    await season(sql, W.wait.id, 1, "watched", { watched: "2026-03-15" });
+    for (const [fr, watched] of [[W.frMid, 1], [W.frDone, 2]] as const) {
+      await sql`INSERT INTO franchises (id, name, hue) VALUES (${fr.id}, ${fr.name}, 3)`;
+      for (const [i, id] of fr.films.entries()) {
+        await film(sql, id, { name: filmName(id), year: 2000 + i, ...(i < watched ? { status: "watched", watched: [i === 0 ? "2026-02-14" : "2026-03-14"] } : { status: "to_watch" }) });
+        await sql`INSERT INTO franchise_titles (franchise_id, title_id, release_ordinal) VALUES (${fr.id}, ${id}, ${i + 1})`;
+      }
     }
   });
 });
@@ -347,16 +379,89 @@ test("a row opens its page where one exists: series, universe, shelf and a run a
   await expect(page).toHaveURL(new RegExp(`/books/series/${PART.id}$`));
 });
 
+// Task 8.8 (TASK-199; D-109, MR-D23, frame E9): the Watch chip.
+test("the Watch chip lists the shows and franchises in the middle: kind, read / total, next; a show opens its sheet, a franchise its page; Books and Comics list none (TASK-199 AC-2, AC-4)", ONCE, async ({ page }) => {
+  await open(page);
+  await expect(chips(page).getByRole("link")).toHaveText(["All", "Books", "Comics", "Watch"]);
+  await chips(page).getByRole("link", { name: "Watch", exact: true }).click();
+  await expect(page).toHaveURL(/\/progress\?medium=watch$/);
+  await expect(chips(page).getByRole("link", { name: "Watch", exact: true })).toHaveAttribute("aria-current", "true");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Progress · Watch");
+
+  const mid = item(page, W.mid.name);
+  await expect(mid.locator(".prog-kind")).toHaveText("Show");
+  await expect(mid.locator(".rm")).toHaveText("2 / 3");
+  await expect(mid.locator(".prog-next")).toHaveText("Next: season 3");
+  await expect(mid.getByRole("link", { name: W.mid.name, exact: true })).toHaveAttribute("href", `/watch/title/${W.mid.id}`);
+  await expect(mid.locator(".sr-only")).toHaveText("Watch");
+  const fill = mid.locator(".emeter i");
+  await expect(fill).toHaveCSS("background-color", await tokenColour(page, "--ready"));
+
+  const fr = item(page, W.frMid.name);
+  await expect(fr.locator(".prog-kind")).toHaveText("Franchise");
+  await expect(fr.locator(".rm")).toHaveText("1 / 3");
+  await expect(fr.locator(".prog-next")).toHaveText(`Next: ${filmName(W.frMid.films[1])}`);
+  await expect(fr.getByRole("link", { name: W.frMid.name, exact: true })).toHaveAttribute("href", `/watch/franchise/${W.frMid.id}`);
+
+  // A finished show and a returning one are not in the middle.
+  for (const name of [W.done.name, W.wait.name, W.frDone.name]) await expect(item(page, name).filter({ visible: true })).toHaveCount(0);
+  for (const name of [PART.name, RUN.name, SHELF.name]) await expect(item(page, name)).toHaveCount(0);
+
+  // Books and Comics list no watch row; All lists them beside the rest.
+  for (const medium of ["books", "comics"]) {
+    await open(page, `?medium=${medium}`);
+    for (const name of [W.mid.name, W.frMid.name]) await expect(item(page, name)).toHaveCount(0);
+  }
+  await open(page);
+  await expect(item(page, W.mid.name)).toHaveCount(1);
+  await expect(item(page, RUN.name)).toHaveCount(1);
+});
+
+test("the Watch chip's Completed holds the finished show and franchise with their month; the returning show waits, its state in words (TASK-199 AC-3)", ONCE, async ({ page }) => {
+  await open(page, "?tab=completed&medium=watch");
+  const done = item(page, W.done.name);
+  await expect(done.locator(".rm")).toHaveText("2 / 2");
+  await expect(done.locator(".prog-next")).toHaveText("finished Apr 2026");
+  await expect(done.getByRole("link", { name: W.done.name, exact: true })).toHaveAttribute("href", `/watch/title/${W.done.id}`);
+  const fr = item(page, W.frDone.name);
+  await expect(fr.locator(".rm")).toHaveText("2 / 2");
+  await expect(fr.locator(".prog-next")).toHaveText("finished Mar 2026");
+  for (const name of [W.mid.name, W.frMid.name, W.wait.name]) await expect(item(page, name)).toHaveCount(0);
+
+  await open(page, "?medium=watch");
+  const wait = page.getByRole("button", { name: /^Waiting for the next one \d+$/ });
+  await expect(item(page, W.wait.name).filter({ visible: true })).toHaveCount(0);
+  await wait.focus();
+  await page.keyboard.press("Enter");
+  await expect(wait).toHaveAttribute("aria-expanded", "true");
+  const row = item(page, W.wait.name);
+  await expect(row).toBeVisible();
+  await expect(row.locator(".rm")).toHaveText("1 / 1");
+  await expect(row.locator(".prog-state")).toHaveText("Waiting for a new season");
+  await expect(row.locator(".prog-state")).toHaveCSS("color", await tokenColour(page, "--muted"));
+  await expect(row.locator(".prog-next")).toHaveCount(0);
+});
+
+test("the nav's Progress opens on the Watch chip from a Watch screen (TASK-199)", ONCE, async ({ page }) => {
+  await page.goto("/watch");
+  await hydrated(navProgress(page));
+  await expect(navProgress(page)).toHaveAttribute("href", "/progress?medium=watch");
+  await navProgress(page).click();
+  await expect(page).toHaveURL(/\/progress\?medium=watch$/);
+  await expect(chips(page).getByRole("link", { name: "Watch", exact: true })).toHaveAttribute("aria-current", "true");
+});
+
 test("opening the page writes nothing: every follow and progress table is as it was (AC-1)", ONCE, async ({ page }) => {
   const counts = () => withSql(async (sql) => {
     const out: Record<string, number> = {};
-    for (const t of ["series_follows", "universe_follows", "author_follows", "shelf_follows", "book_status", "issue_progress", "reading_plan"]) {
+    for (const t of ["series_follows", "universe_follows", "author_follows", "shelf_follows", "book_status", "issue_progress", "reading_plan",
+      "title_status", "season_status", "watch_events", "franchise_titles"]) {
       out[t] = Number((await sql.unsafe(`SELECT count(*)::int AS n FROM ${t}`))[0].n);
     }
     return out;
   });
   const before = await counts();
-  for (const query of ["", "?tab=completed", "?medium=books", "?tab=completed&medium=comics"]) {
+  for (const query of ["", "?tab=completed", "?medium=books", "?tab=completed&medium=comics", "?medium=watch", "?tab=completed&medium=watch"]) {
     await open(page, query);
     // Opening On hold is a client toggle, not a write; it is checked where it is drawn.
     if (query === "") await page.getByRole("button", { name: /^On hold/ }).click();
@@ -537,6 +642,26 @@ test("the floor on Completed; screenshots (AC-4, AC-6)", ONCE, async ({ page }, 
   await screenshot(page, info, "progress-completed");
 });
 
+test("the floor on the Watch chip, In the middle of and Completed: axe, contrast, 24px targets, nothing red, no sideways scroll; screenshots (TASK-199 AC-5)", FLOOR, async ({ page }, info) => {
+  await open(page, "?medium=watch");
+  await expect(item(page, W.mid.name)).toBeVisible();
+  await expect(item(page, W.frMid.name)).toBeVisible();
+  // The chip is a real, named link, 24px or more, and the four chips fit their row at this width or scroll inside it.
+  const chip = chips(page).getByRole("link", { name: "Watch", exact: true });
+  expect((await chip.boundingBox())!.height).toBeGreaterThanOrEqual(24);
+  const wait = page.getByRole("button", { name: /^Waiting for the next one/ });
+  await wait.focus();
+  await page.keyboard.press("Enter");
+  await expect(item(page, W.wait.name)).toBeVisible();
+  await floor(page);
+  await screenshot(page, info, "progress-watch-middle");
+
+  await open(page, "?tab=completed&medium=watch");
+  await expect(item(page, W.done.name)).toBeVisible();
+  await floor(page);
+  await screenshot(page, info, "progress-watch-completed");
+});
+
 // A state is rendered to static markup and put in place of the loaded page's <main>, so it gets the real CSS, fonts
 // and width. An empty state is a feel-pass surface (design § 10): the first runs `@feel`, at every width including 412px;
 // the others, drawn by the same component with other copy, run once (D-161's suite-time budget).
@@ -544,6 +669,8 @@ const EMPTIES = [
   { name: "the middle", tab: "middle", medium: "all", title: "Nothing in the middle.", action: "Open the Library", href: "/books/list", tags: FEEL },
   { name: "the middle of Comics", tab: "middle", medium: "comics", title: "Nothing in the middle.", action: "Open Runs", href: "/comics/runs", tags: ONCE },
   { name: "Completed", tab: "completed", medium: "all", title: "Nothing completed yet.", action: "Open the Library", href: "/books/list", tags: ONCE },
+  { name: "the middle of Watch", tab: "middle", medium: "watch", title: "Nothing in the middle.", action: "Open Watch", href: "/watch", tags: ONCE },
+  { name: "Completed on Watch", tab: "completed", medium: "watch", title: "Nothing completed yet.", action: "Open Watch", href: "/watch", tags: ONCE },
 ] as const;
 for (const e of EMPTIES) {
   test(`the empty state of ${e.name}: calm, one action, ${e.action}; the floor; screenshots (AC-6)`, e.tags, async ({ page }, info) => {

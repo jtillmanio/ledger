@@ -29,6 +29,18 @@ const ENDED = [...ENDED_STATUSES];
 /** Paused is a started show untouched for more than four weeks (FP-D12): 29 days is Paused, 28 is not. */
 export const PAUSED_AFTER_DAYS = 28;
 
+/**
+ * A show's next season number, one rule on every screen (task 8.8, TASK-199; TASK-198's open question): the season
+ * under way, the lowest whose status is `watching`, else `show_progress.next_season`, the first not watched. With S1
+ * watched, S2 not begun and S3 watching, it is S3: the dashboard's Paused, `/watch/status`'s *Watching* and
+ * `/progress`'s row all say so. A SQL expression, taking the show's id and its `show_progress` alias, so each read
+ * keeps its one statement (test/query-budget.test.ts counts every `sql` call); pass it through `sql.unsafe`, never
+ * a user's text.
+ */
+export const nextSeasonSql = (titleId: string, progress: string): string => `COALESCE((
+  SELECT MIN(w.season_number) FROM seasons w JOIN season_status ws ON ws.season_id = w.id
+  WHERE w.title_id = ${titleId} AND w.season_number >= 1 AND ws.status = 'watching'), ${progress}.next_season)`;
+
 /** Up next's slot shows five (frames B1–B6); the total counts the rest. */
 export const UP_NEXT_ROWS = 5;
 
@@ -212,9 +224,7 @@ export async function watchPaused(day = today()): Promise<PausedRow[]> {
     FROM show_progress sp
     JOIN titles t  ON t.id = sp.title_id
     JOIN touch tc  ON tc.title_id = t.id
-    JOIN seasons s ON s.title_id = t.id AND s.season_number = COALESCE((
-      SELECT MIN(w.season_number) FROM seasons w JOIN season_status ws ON ws.season_id = w.id
-      WHERE w.title_id = t.id AND w.season_number >= 1 AND ws.status = 'watching'), sp.next_season)
+    JOIN seasons s ON s.title_id = t.id AND s.season_number = ${sql.unsafe(nextSeasonSql("t.id", "sp"))}
     WHERE sp.state = 'watching' AND tc.last_touched < ${day}::date - ${PAUSED_AFTER_DAYS}::int
     ORDER BY tc.last_touched DESC, t.id
   `;
@@ -882,7 +892,8 @@ export async function seasonsCheck(): Promise<SeasonsCheck> {
 // never written (2.20); a film's its title_status (none reads `to_watch`, as watch-writes' blank row is).
 // `parked` (TASK-200) and `unknown` (no season known) are on no tab, and a removed title is in nothing.
 
-/** A show under *Watching*: the season its verb marks is its next one, the first not watched. */
+/** A show under *Watching*: the season its verb marks is its next one, the season under way, else the first not
+ * watched (`nextSeasonSql`). */
 export type FlightShow = {
   id: string;
   name: string;
@@ -917,11 +928,11 @@ export async function watchInFlight(): Promise<InFlight> {
       LEFT JOIN watch_events e   ON e.season_id = s.id
       GROUP BY s.title_id
     ), watching AS (
-      SELECT t.id, t.name, t.networks[1] AS network, t.poster_path, s.id AS season_id, sp.next_season,
+      SELECT t.id, t.name, t.networks[1] AS network, t.poster_path, s.id AS season_id, s.season_number AS next_season,
              sp.watched_seasons, sp.total_seasons, tc.last_touched
       FROM show_progress sp
       JOIN titles t      ON t.id = sp.title_id
-      JOIN seasons s     ON s.title_id = t.id AND s.season_number = sp.next_season
+      JOIN seasons s     ON s.title_id = t.id AND s.season_number = ${sql.unsafe(nextSeasonSql("t.id", "sp"))}
       LEFT JOIN touch tc ON tc.title_id = t.id
       WHERE sp.state = 'watching'
     ), films AS (

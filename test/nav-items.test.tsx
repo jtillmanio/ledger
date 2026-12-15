@@ -622,15 +622,15 @@ describe("Progress opens on your medium, and says it spans media (task 5.44, TAS
   const progress = (items: NavItem[]) => items.find((i) => i.id === "progress")!;
   const current = (html: string) => [...html.matchAll(/<a [^>]*aria-current="page"[^>]*>(?:(?!<\/a>).)*<\/a>/g)].map((m) => m[0]);
 
-  it("the href names books or comics, and nothing for no medium or for watch, which has no chip yet (AC-2)", () => {
+  it("the href names books, comics or watch (task 8.8 gave it its chip), and nothing for no medium (AC-2)", () => {
     expect(progressNavHref("books")).toBe("/progress?medium=books");
     expect(progressNavHref("comics")).toBe("/progress?medium=comics");
     expect(progressNavHref(null)).toBe("/progress");
-    expect(progressNavHref("watch")).toBe("/progress");
+    expect(progressNavHref("watch")).toBe("/progress?medium=watch");
   });
 
   it("withProgressMedium changes the Progress item's href and no other item (AC-2)", () => {
-    for (const [medium, href] of [["books", "/progress?medium=books"], ["comics", "/progress?medium=comics"], ["watch", "/progress"], [null, "/progress"]] as const) {
+    for (const [medium, href] of [["books", "/progress?medium=books"], ["comics", "/progress?medium=comics"], ["watch", "/progress?medium=watch"], [null, "/progress"]] as const) {
       const items = withProgressMedium(NAV_ITEMS, medium);
       expect(progress(items).href, String(medium)).toBe(href);
       expect(items.filter((i) => i.id !== "progress"), String(medium)).toEqual(NAV_ITEMS.filter((i) => i.id !== "progress"));
@@ -646,7 +646,7 @@ describe("Progress opens on your medium, and says it spans media (task 5.44, TAS
   });
 
   it("the frame hands the page's own medium to all three bars, and none from a screen under none (AC-1, AC-2)", () => {
-    for (const [path, href] of [["/books/list", "/progress?medium=books"], ["/comics/runs", "/progress?medium=comics"], ["/watch", "/progress"], ["/inbox", "/progress"]] as const) {
+    for (const [path, href] of [["/books/list", "/progress?medium=books"], ["/comics/runs", "/progress?medium=comics"], ["/watch", "/progress?medium=watch"], ["/inbox", "/progress"]] as const) {
       nav.pathname = path;
       const html = renderToString(<ShellFrame inbox={null}><main>page</main></ShellFrame>);
       expect(html.split(`href="${href}"`).length - 1, path).toBe(3);

@@ -3,7 +3,7 @@
 // row keeps the count as text and has no meter. A row with no page (a subseries, a track) is text, not a link.
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import ProgressRows from "../src/components/ProgressRows";
+import ProgressRows, { ProgressEmpty } from "../src/components/ProgressRows";
 import type { ProgressRow } from "../src/db/queries";
 
 const row = (over: Partial<ProgressRow> & Pick<ProgressRow, "kind" | "id">): ProgressRow => ({
@@ -103,5 +103,69 @@ describe("a waiting series names its state in text (task 5.43, D-224; TASK-252 A
   it("a row that isn't waiting draws no state line, nested in another list or not", () => {
     const out = html([row({ kind: "universe", id: "u" }), row({ kind: "series", id: "s", parentKind: "universe", parentId: "u" })]);
     expect(out).not.toContain("prog-state");
+  });
+});
+
+describe("Watch rows (task 8.8, TASK-199; D-109, E9)", () => {
+  const show = row({ kind: "show", id: "tv-1", medium: "watch", name: "Andor", read: 1, total: 2, next: { id: "tv-1-s2", label: "season 2", ordinal: null } });
+  const franchise = row({ kind: "franchise", id: "star-wars", medium: "watch", name: "Star Wars", read: 7, total: 14, next: { id: "movie-9007", label: "Andor S2", ordinal: null } });
+  const kindText = (markup: string, kind: string) => /<span class="bdg dn prog-kind">([^<]*)<\/span>/.exec(item(markup, kind))![1];
+
+  it("a show and a franchise read as E9 draws them: the kind in words, read / total, a --ready meter and the next thing (AC-2)", () => {
+    const out = html([franchise, show]);
+    expect(kindText(out, "franchise")).toBe("Franchise");
+    expect(kindText(out, "show")).toBe("Show");
+    expect(item(out, "franchise")).toContain("7 / 14");
+    expect(item(out, "franchise")).toContain("width:50%");
+    expect(item(out, "franchise")).toContain("Next: Andor S2");
+    expect(item(out, "show")).toContain("1 / 2");
+    expect(item(out, "show")).toContain("Next: season 2");
+  });
+
+  it("the medium is named in text beside the glyph, never by the glyph alone (design § 10)", () => {
+    const out = html([show]);
+    expect(item(out, "show")).toContain('<span class="sr-only">Watch</span>');
+    expect(out).toContain('data-medium="watch"');
+    expect(item(out, "show")).toContain('href="#i-tv"');
+  });
+
+  it("a show links to its sheet and a franchise to its page (AC-2)", () => {
+    const out = html([franchise, show]);
+    expect(item(out, "show")).toContain('href="/watch/title/tv-1"');
+    expect(item(out, "show")).toContain("chev");
+    expect(item(out, "franchise")).toContain('href="/watch/franchise/star-wars"');
+    expect(item(out, "franchise")).toContain("chev");
+  });
+
+  it("a waiting show says Waiting for a new season, with no next and no bar of the wrong colour (AC-3)", () => {
+    const out = html([row({ kind: "show", id: "tv-3", medium: "watch", read: 2, total: 2, waiting: true })]);
+    expect(/<div class="rs prog-state">([^<]*)<\/div>/.exec(item(out, "show"))?.[1]).toBe("Waiting for a new season");
+    expect(item(out, "show")).not.toContain("Next:");
+  });
+
+  it("a completed show carries the month it was finished (AC-3)", () => {
+    const out = html([row({ kind: "show", id: "tv-2", medium: "watch", read: 2, total: 2, finishedMonth: "2026-04" })], "completed");
+    expect(item(out, "show")).toContain("finished Apr 2026");
+  });
+});
+
+describe("the Watch chip's empty state (TASK-199 AC-5; design § 10)", () => {
+  it("In the middle of is calm, says how a row gets here and offers the one action: open Watch", () => {
+    const out = renderToStaticMarkup(<ProgressEmpty tab="middle" medium="watch" />);
+    expect(out).toContain("Nothing in the middle.");
+    expect(out).toContain("A show you have started, or a franchise part-watched, lands here.");
+    expect(out).toMatch(/<a [^>]*href="\/watch"[^>]*>[^<]*Open Watch/);
+  });
+
+  it("Completed says what lands there", () => {
+    const out = renderToStaticMarkup(<ProgressEmpty tab="completed" medium="watch" />);
+    expect(out).toContain("Nothing completed yet.");
+    expect(out).toContain("A show or franchise with every season or title watched lands here.");
+    expect(out).toContain('href="/watch"');
+  });
+
+  it("the other chips' empty states are unchanged", () => {
+    expect(renderToStaticMarkup(<ProgressEmpty tab="middle" medium="comics" />)).toContain('href="/comics/runs"');
+    expect(renderToStaticMarkup(<ProgressEmpty tab="middle" medium="books" />)).toContain('href="/books/list"');
   });
 });

@@ -247,3 +247,36 @@ describe("each tab's empty slate (AC-4)", () => {
     }
   });
 });
+
+// TASK-199 (the plan's decision 1, TASK-198's open question): which season is a show's "next". One rule on every
+// screen: the season under way, else the first not watched. The status tab, the dashboard's Paused and /progress.
+describe("a show's next season is one rule on every screen (TASK-199)", () => {
+  it("S1 watched, S2 not begun, S3 watching: In flight says S3, as Paused does, with the season its verb marks", async () => {
+    await show(sql, "tv-skip", 4, { name: "Skip" });
+    await season(sql, "tv-skip", 1, "watched", { watched: "2026-01-01" });
+    await season(sql, "tv-skip", 3, "watching", { started: "2026-01-15" });
+
+    const [row] = (await w.watchInFlight()).watching;
+    expect(row).toMatchObject({ id: "tv-skip", next_season: 3, season_id: "tv-skip-s3", watched_seasons: 1, total_seasons: 4 });
+    const [paused] = await w.watchPaused("2026-12-01");
+    expect(paused).toMatchObject({ id: "tv-skip", season_number: 3, season_id: "tv-skip-s3" });
+    const html = renderToStaticMarkup(await Page({ searchParams: Promise.resolve({}) }));
+    expect(html).toContain("S3 next · 1 of 4 seasons");
+    expect(html).not.toContain("S2 next");
+  });
+
+  it("with no season under way it is the first not watched, as before", async () => {
+    await show(sql, "tv-plain", 3, { name: "Plain" });
+    await season(sql, "tv-plain", 1, "watched", { watched: "2026-01-01" });
+    await season(sql, "tv-plain", 2, "watched", { watched: "2026-02-01" });
+    const [row] = (await w.watchInFlight()).watching;
+    expect(row).toMatchObject({ next_season: 3, season_id: "tv-plain-s3" });
+  });
+
+  it("the lowest season under way wins when two are", async () => {
+    await show(sql, "tv-two", 4, { name: "Two" });
+    await season(sql, "tv-two", 2, "watching", { started: "2026-01-15" });
+    await season(sql, "tv-two", 4, "watching", { started: "2026-01-20" });
+    expect((await w.watchInFlight()).watching[0]).toMatchObject({ next_season: 2 });
+  });
+});

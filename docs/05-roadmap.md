@@ -8250,7 +8250,7 @@ that the franchise rail renders 7 of 14 for a seeded Star Wars franchise.
 A show untouched for 29 days renders under *Paused* in grey, and one touched
 yesterday does not. The feel-pass screenshots.
 
-### ☐ 8.8 Watch status: In flight · Up next · Done · S
+### ☑ 8.8 Watch status: In flight · Up next · Done · S
 `/watch/status`, the 1.9 component with film and TV rows. Depends on 1.9 and
 8.3. *From the second 2026-11-02 intake (D-109):* this task also adds watch's
 rows to 5.12's `/progress` (shows and franchises in the middle of and
