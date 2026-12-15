@@ -82,6 +82,8 @@ _Approved by the owner at the invocation ("approve plan with recommendations"), 
 
 **Files:** `src/db/queries.ts`, `src/db/watch-queries.ts`, `src/lib/progress.ts`, `src/components/ProgressRows.tsx`, `src/app/progress/page.tsx`, `design/mockups.html`, `design/mockups-index.md`, `test/progress-lib.test.ts`, `test/progress-page.test.ts`, `test/progress-rows.test.tsx`, `test/watch-status-tabs.test.ts`, `test/e2e/progress.spec.ts` (all but the last two and the mockups are in or beside "Files likely touched"; `watch-queries.ts`, `watch-status-tabs.test.ts` come from TASK-198's open question).
 
+**Plan revision 1 (spec review R1, 2026-12-15):** three files beyond the list above, each for a reason the plan left out. `src/components/nav/items.ts` and `test/nav-items.test.tsx`: D-224 (4) opens the nav's *Progress* on the medium you came from, and `progressNavHref` said watch had no chip "until its rows (8.8)"; with the chip, a Watch screen opens it. `src/app/progress/loading.tsx`: the skeleton draws the chips, so it draws four, at the loaded size. Counted in Metrics.
+
 **Test strategy:** AC-1 → `progress-page.test.ts` "the Check: 1 of 3 watched is in the middle only, all watched Completed, nothing written to `title_status`, a dropped film on no tab, a caught-up show waiting" (the filter and Up next clauses are TASK-198's). AC-2 → `progress-page.test.ts` + `progress-rows.test.tsx` (show a link; franchise text, see 4). AC-3 → `progress-page.test.ts` completed + caught_up. AC-4 → `progress-page.test.ts`/`progress-lib.test.ts` `byMedium`. AC-5 → `e2e/progress.spec.ts`.
 
 **Risks:** the shared next-season rule changes which season `/watch/status`'s verb marks when a later season is under way (intended); `etl/views.sql` is untouched (no catalog-column pin). Size: 6 source files + docs, no schema, under the split limit.
@@ -103,4 +105,4 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 - Verify rounds:
 - Review rounds:
 - First-pass AC FAILs:
-- Plan revisions after approval:
+- Plan revisions after approval: 1

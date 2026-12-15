@@ -977,6 +977,17 @@ describe("Watch: franchises (task 8.8, TASK-199; E9)", () => {
     });
   });
 
+  it("a film with no title_status row is not watched: it is the franchise's next, as watch-writes' undo leaves it (schema review R1)", async () => {
+    await film(sql, "movie-1", {});
+    await watchedFilm("movie-2");
+    await film(sql, "movie-3", { status: "to_watch" });
+    await franchise("f", ["movie-1", "movie-2", "movie-3"]);
+    expect(await sql`SELECT 1 FROM title_status WHERE title_id = 'movie-1'`).toEqual([]);
+    expect(find((await q.progressRows(USER)).middle, "franchise", "f")).toMatchObject({
+      read: 1, total: 3, next: { id: "movie-1", label: "movie-1" },
+    });
+  });
+
   it("every title watched, two or more: Completed with the month of the last; one title, or none watched, is on no tab (AC-3)", async () => {
     await watchedFilm("movie-1", "2026-02-10");
     await watchedFilm("movie-2", "2026-03-20");

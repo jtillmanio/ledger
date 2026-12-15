@@ -3867,7 +3867,8 @@ export async function progressRows(userId: string, sort: ListSort = "recent", di
       -- A franchise's live titles, each watched as franchise_progress counts it (a film watched, a show watched
       -- or caught up), with the day it was last watched or touched and, for a show, its next season.
       SELECT ft.franchise_id, t.id AS title_id, t.name, ft.release_ordinal,
-             ((t.kind = 'movie' AND ts.status = 'watched') OR (t.kind = 'tv' AND sp.state IN ('watched', 'caught_up'))) AS watched,
+             -- A film with no title_status row is to_watch (watch-writes' undo deletes the row): never NULL here.
+             COALESCE((t.kind = 'movie' AND ts.status = 'watched') OR (t.kind = 'tv' AND sp.state IN ('watched', 'caught_up')), false) AS watched,
              COALESCE(ts.status, sp.state, 'to_watch') IN ('dropped', 'parked') AS set_aside,
              COALESCE(sp.state = 'caught_up', false) AS caught_up,
              CASE WHEN t.kind = 'tv' THEN ${sql.unsafe(nextSeasonSql("t.id", "sp"))} END AS next_season,
