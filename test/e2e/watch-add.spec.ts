@@ -275,7 +275,7 @@ test("with nothing tracked, /watch is the search, three example queries and the 
   await expect(page.getByText("Films and shows, by the season.")).toBeVisible();
   const examples = page.getByRole("group", { name: "Example searches" }).getByRole("button");
   await expect(examples).toHaveText(["Severance", "Dune", "The Bear"]);
-  await expect(page.locator("main p.tmdb-credit")).toHaveText("This product uses the TMDB API but is not endorsed or certified by TMDB.");
+  await expect(page.locator("main p.tmdb-credit")).toHaveText("This product uses the TMDB API but is not endorsed or certified by TMDB. Where to watch: JustWatch.");
   await expect(page.getByText(/no items|nothing to watch yet/i)).toHaveCount(0);
   await expect(page.locator(".slate")).toHaveCount(0);
   // The bar's one verb is the fallback; the search is the page.

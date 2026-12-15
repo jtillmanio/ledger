@@ -9,6 +9,8 @@
  * - `kind=movie|tv`: films or shows.
  * - `genre=<name>`, repeatable: a title must carry every genre named (`genres @> …`).
  * - `network=<name>`, `studio=<name>`: a title lists it (`networks @> …`, `studios @> …`).
+ * - `provider=<name>`: a title streams there in its latest US snapshot (task 8.9, TASK-205; flatrate, free or
+ *   ads, never rent or buy).
  * - `person=<people.id>` with an optional `role=director|creator|cast`: a title credits that person, in that
  *   role when one is given (cast is TMDB's top ten, `CAST_LIMIT`).
  * - `length=<band>`: a band that belongs to the kind, so it needs a `kind`.
@@ -49,6 +51,8 @@ export type WatchFilter = {
   genres?: string[];
   network?: string;
   studio?: string;
+  /** A service where to watch says it streams on: *Netflix*. */
+  provider?: string;
   /** A `people.id`, `person-525`. */
   person?: string;
   role?: WatchRole;
@@ -105,6 +109,8 @@ export function parseWatchFilter(params: ParamsLike): WatchFilter {
   if (network) filter.network = network;
   const studio = name(params, "studio");
   if (studio) filter.studio = studio;
+  const provider = name(params, "provider");
+  if (provider) filter.provider = provider;
 
   const person = all(params, "person").find((p) => PERSON_ID.test(p));
   if (person) {
@@ -129,6 +135,7 @@ export function watchFilterHref(filter: WatchFilter): string {
   for (const g of filter.genres ?? []) qs.append("genre", g);
   if (filter.network) qs.set("network", filter.network);
   if (filter.studio) qs.set("studio", filter.studio);
+  if (filter.provider) qs.set("provider", filter.provider);
   if (filter.person) {
     qs.set("person", filter.person);
     if (filter.role) qs.set("role", filter.role);
@@ -150,7 +157,7 @@ export const watchViewHref = (id: string) => `${WATCH_LIST_PATH}?view=${encodeUR
 
 /**
  * A view's filters in words, for its count line (frame B16: *9 in Sunday films: Film · Drama, Thriller · under
- * 2 h, plus 2 added by hand.*): the kind, the genres, the network, the studio, the person (by `personName`, the
+ * 2 h, plus 2 added by hand.*): the kind, the genres, the network, the studio, the service, the person (by `personName`, the
  * facets' read of the id) and the length band, in the link's order; null when nothing filters.
  */
 export function filterWords(filter: WatchFilter, personName?: string | null): string | null {
@@ -159,6 +166,7 @@ export function filterWords(filter: WatchFilter, personName?: string | null): st
     filter.genres?.length ? filter.genres.join(", ") : null,
     filter.network ?? null,
     filter.studio ?? null,
+    filter.provider ?? null,
     filter.person ? (personName ?? null) : null,
     filter.kind && filter.length ? (lengthBands(filter.kind).find((b) => b.band === filter.length)?.words ?? null) : null,
   ].filter((p): p is string => Boolean(p));
@@ -192,7 +200,7 @@ export function withKind(filter: WatchFilter, kind: WatchKind | undefined): Watc
 }
 
 /** The filter with one key set, or taken off when `value` is undefined. */
-export function withValue<K extends "network" | "studio" | "length">(filter: WatchFilter, key: K, value: WatchFilter[K] | undefined): WatchFilter {
+export function withValue<K extends "network" | "studio" | "provider" | "length">(filter: WatchFilter, key: K, value: WatchFilter[K] | undefined): WatchFilter {
   const { [key]: _gone, ...rest } = filter;
   void _gone;
   return value === undefined ? rest : { ...rest, [key]: value };

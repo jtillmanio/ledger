@@ -3,6 +3,7 @@ import { bookInitials } from "@/components/Cover";
 import { SheetHeading } from "@/components/RouteSheet";
 import SeasonLink from "@/components/SeasonLink";
 import TitleStatus from "@/components/TitleStatus";
+import WhereToWatch from "@/components/WhereToWatch";
 import type { DetailSeason, HistoryWatch, TitleDetail as Title } from "@/db/watch-queries";
 import { dayWhen, runtimeWords, seasonProgress, seasonsWords } from "@/lib/format";
 import { DEFAULT_IMAGE_BASE } from "@/lib/tmdb";
@@ -75,7 +76,8 @@ function Fact({ k, children }: { k: string; children: React.ReactNode }) {
  * - **Your record**: the list's own status control, open (`TitleStatus`, one write path; design § 13 *What this
  *   changes* 2), so a season changed here shows on the list row behind it; your note, as text; and *Add to
  *   shelf…* (task 8.6, TASK-202), the title shelves' picker for this one title (`AddToTitleShelf`): title
- *   shelves only, never a book shelf (D-229).
+ *   shelves only, never a book shelf (D-229); and *Where to watch* (task 8.9, TASK-205; frame B22), the stored US
+ *   snapshot with its date, greyed and struck through after 30 days, and *Check now* (`WhereToWatch`).
  * - **Watch history**: every watch, oldest first, each the item's *First watch* or a *Rewatch*, with its day; a
  *   season under way closes it, *Watching since*. Re-dating a watch is 8.4b's.
  */
@@ -89,6 +91,8 @@ export default function TitleDetail({ title: t, as }: { title: Title; as: "sheet
   const length = tv ? seasonsWords(t.total_seasons ?? 0, t.total_episodes ?? 0) : runtimeWords(t.runtime);
   const known = Boolean(t.release_year || length || t.places.length || t.people.length || t.cast.length || t.tmdb_status);
   const empty = t.history.length === 0 && watching.length === 0;
+  // Where to watch is dated against this render's moment, which the row is handed so its first client render agrees.
+  const rendered = new Date();
 
   return (
     <div className="detail title-detail" data-detail={as} data-kind={t.kind}>
@@ -170,6 +174,7 @@ export default function TitleDetail({ title: t, as }: { title: Title; as: "sheet
           <span className="k">Shelves</span>
           <AddToTitleShelf titleIds={[t.id]} one={t.name} className="btn sec sm" />
         </div>
+        <WhereToWatch titleId={t.id} name={t.name} snapshot={t.where} now={rendered.toISOString()} />
       </div>
 
       <H className="s">Watch history</H>

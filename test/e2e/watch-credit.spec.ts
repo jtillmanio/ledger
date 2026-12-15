@@ -10,7 +10,7 @@ import {
   computedStyle, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, FLOOR, screenshot, tokenColour,
 } from "./helpers";
 
-const CREDIT = "This product uses the TMDB API but is not endorsed or certified by TMDB.";
+const CREDIT = "This product uses the TMDB API but is not endorsed or certified by TMDB. Where to watch: JustWatch.";
 const AXE = ["color-contrast", "landmark-unique", "link-name", "button-name", "target-size"];
 
 test("the TMDB attribution is the foot of /watch: real grey text under a rule, legible in both themes", FLOOR, async ({ page }, testInfo) => {

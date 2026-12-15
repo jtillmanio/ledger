@@ -307,6 +307,81 @@ describe("watchPeople: the person field's matches (AC-4)", () => {
   });
 });
 
+/** A title's US snapshot as a refresh leaves it (TASK-204): its check row, and a row per provider and kind. */
+async function snapshot(titleId: string, providers: [string, string][], region = "US") {
+  await sql`INSERT INTO title_provider_checks (title_id, region, fetched_at) VALUES (${titleId}, ${region}, now())`;
+  for (const [provider, kind] of providers) {
+    await sql`INSERT INTO title_providers (title_id, region, provider, kind, fetched_at)
+      VALUES (${titleId}, ${region}, ${provider}, ${kind}, now())`;
+  }
+}
+
+describe("where to watch: the list's filter (task 8.9, TASK-205; AC-1, AC-4)", () => {
+  it("the URL's provider key reads and writes back, a saved view's stored filters hold it, and it says its name", () => {
+    const filter = parseWatchFilter(params("provider=Netflix&kind=movie&studio=A24"));
+    expect(filter).toEqual({ kind: "movie", studio: "A24", provider: "Netflix" });
+    expect(watchFilterHref(filter)).toBe("/watch/list?kind=movie&studio=A24&provider=Netflix");
+    expect(parseWatchFilter(params(`provider=${"x".repeat(200)}`))).toEqual({});
+    expect(parseWatchFilter(params("provider=%20"))).toEqual({});
+    expect(withValue({ kind: "tv" }, "provider", "Max")).toEqual({ kind: "tv", provider: "Max" });
+    expect(withValue({ provider: "Max" }, "provider", undefined)).toEqual({});
+    expect(isFiltered({ provider: "Max" })).toBe(true);
+    expect(w.storedFilter({ kind: "tv", provider: "Max" })).toEqual({ kind: "tv", provider: "Max" });
+    expect(filterWords({ kind: "movie", studio: "A24", provider: "Netflix", length: "under-2h" })).toBe("Film · A24 · Netflix · Under 2h");
+  });
+
+  it("the Netflix filter shows only titles whose latest snapshot lists Netflix (the Check)", async () => {
+    await film(sql, "movie-1", { name: "Glass Onion" });
+    await film(sql, "movie-2", { name: "Rent Only" });
+    await show(sql, "tv-3", 2, { name: "Stranger Things" });
+    await show(sql, "tv-4", 2, { name: "Severance" });
+    await film(sql, "movie-5", { name: "Gone", deleted: true });
+    await film(sql, "movie-6", { name: "Never Checked" });
+    await film(sql, "movie-7", { name: "Ad tier" });
+    await snapshot("movie-1", [["Netflix", "flatrate"], ["Apple TV", "rent"]]);
+    // Netflix rents it, but streams nothing: the filter is where it streams (flatrate, free, ads).
+    await snapshot("movie-2", [["Netflix", "rent"], ["Netflix", "buy"]]);
+    await snapshot("tv-3", [["Netflix", "flatrate"]]);
+    await snapshot("tv-4", [["Apple TV+", "flatrate"]]);
+    // A removed title keeps its rows (TASK-204), and is in nothing (hard rule 4).
+    await snapshot("movie-5", [["Netflix", "flatrate"]]);
+    await snapshot("movie-7", [["Netflix", "ads"]]);
+    // A snapshot for another region is not the US one.
+    await snapshot("movie-6", [["Netflix", "flatrate"]], "GB");
+    expect(await ids({ provider: "Netflix" })).toEqual(["movie-7", "movie-1", "tv-3"]);
+    expect(await ids({ provider: "Apple TV+" })).toEqual(["tv-4"]);
+    expect(await ids({ provider: "netflix" })).toEqual([]);
+    // It combines with film or TV.
+    expect(await ids({ provider: "Netflix", kind: "movie" })).toEqual(["movie-7", "movie-1"]);
+    expect(await ids({ provider: "Netflix", kind: "tv" })).toEqual(["tv-3"]);
+  });
+
+  it("a refresh that drops Netflix takes the title out: the filter reads the latest snapshot, not an old one", async () => {
+    await film(sql, "movie-1", { name: "Moved" });
+    await snapshot("movie-1", [["Netflix", "flatrate"]]);
+    expect(await ids({ provider: "Netflix" })).toEqual(["movie-1"]);
+    const { saveProviders } = await import("../src/db/watch-providers");
+    await saveProviders("movie-1", "US", [{ provider: "Max", kind: "flatrate" }]);
+    expect(await ids({ provider: "Netflix" })).toEqual([]);
+    expect(await ids({ provider: "Max" })).toEqual(["movie-1"]);
+  });
+
+  it("the filter offers only providers some live title streams on in the US, most titles first", async () => {
+    await film(sql, "movie-1", { name: "A" });
+    await film(sql, "movie-2", { name: "B" });
+    await show(sql, "tv-3", 2, { name: "C" });
+    await film(sql, "movie-4", { name: "Gone", deleted: true });
+    await film(sql, "movie-5", { name: "Elsewhere" });
+    await snapshot("movie-1", [["Netflix", "flatrate"], ["Apple TV", "buy"]]);
+    await snapshot("movie-2", [["Netflix", "flatrate"], ["Tubi", "free"]]);
+    await snapshot("tv-3", [["Max", "flatrate"], ["Amazon Video", "rent"]]);
+    await snapshot("movie-4", [["Peacock", "flatrate"]]);
+    await snapshot("movie-5", [["BBC iPlayer", "flatrate"]], "GB");
+    const f = await w.watchFacets();
+    expect(f.providers).toEqual([{ name: "Netflix", titles: 2 }, { name: "Max", titles: 1 }, { name: "Tubi", titles: 1 }]);
+  });
+});
+
 describe("filterWords: a saved view's filters as its lede reads them (task 8.3, 5 of 5)", () => {
   it("joins kind, genres, network, studio, person and length in the chips' order, and says nothing for no filter", () => {
     expect(filterWords({})).toBeNull();

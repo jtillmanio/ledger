@@ -1,6 +1,13 @@
 import { sql } from "./index";
 import { today } from "@/lib/finish-date";
+import { PROVIDER_KINDS, PROVIDER_REGION } from "@/lib/tmdb";
 import { bandRange, isFiltered, parseWatchFilter, type WatchFilter } from "@/lib/watch-filters";
+import { STREAM_KINDS, type WhereSnapshot } from "@/lib/where-to-watch";
+
+/** The provider kinds in TMDB's order, which a snapshot's rows are listed in (streaming first). */
+const KIND_ORDER = [...PROVIDER_KINDS];
+/** The kinds the list's *Where to watch* filter and its choices read: streaming, never rent or buy (TASK-205). */
+const STREAMS = [...STREAM_KINDS];
 
 /*
  * The watch dashboard's reads (task 8.7, TASK-195; F-53; D-40, D-65, D-179, D-213, FP-D12, MR-Q7). Raw SQL
@@ -40,12 +47,16 @@ export type WatchNowRow = {
   runtime: number | null;
   backdrop_path: string | null;
   poster_path: string | null;
+  /** The title's US where-to-watch snapshot, for the hero's *Where to watch* line (task 8.9, TASK-205; B1). */
+  where: WhereSnapshot;
 };
 
 /**
  * Now (D-179: the season is the unit): one row per show with a season `watching`, its lowest such season,
  * while the show's state is `watching` and it isn't Paused; then each film whose status is `watching`. The
- * most recently started first; a film has no start, so it follows the seasons, oldest added first.
+ * most recently started first; a film has no start, so it follows the seasons, oldest added first. Each row
+ * carries its title's US where-to-watch snapshot (task 8.9, TASK-205) in this statement, so the hero's line
+ * costs the dashboard no read of its own.
  */
 export async function watchNow(day = today()): Promise<WatchNowRow[]> {
   return sql<WatchNowRow[]>`
@@ -80,7 +91,15 @@ export async function watchNow(day = today()): Promise<WatchNowRow[]> {
       WHERE t.kind = 'movie' AND t.deleted_at IS NULL
     )
     SELECT kind, id, name, season_id, season_number, network, episodes, air_year, watched_seasons, total_seasons,
-           started_on::text AS started_on, release_year, runtime, backdrop_path, poster_path
+           started_on::text AS started_on, release_year, runtime, backdrop_path, poster_path,
+           json_build_object(
+             'checked_at', (SELECT pc.fetched_at FROM title_provider_checks pc
+                            WHERE pc.title_id = now.id AND pc.region = ${PROVIDER_REGION}),
+             'providers', COALESCE((
+               SELECT json_agg(json_build_object('provider', tp.provider, 'kind', tp.kind)
+                               ORDER BY array_position(${KIND_ORDER}::text[], tp.kind), tp.provider)
+               FROM title_providers tp WHERE tp.title_id = now.id AND tp.region = ${PROVIDER_REGION}), '[]'::json)
+           ) AS "where"
     FROM now
     ORDER BY started_on DESC NULLS LAST, added_at, id
   `;
@@ -367,8 +386,11 @@ export type ListRow = {
  *
  * `filter` (TASK-188, `src/lib/watch-filters.ts`) narrows it in the same statement: the kind; every genre
  * named (`genres @>`), the network and the studio (`@>`, each on its GIN index); a person, through `EXISTS` on
- * `title_credits` (in `role` when one is given); and a length band, on a film's `runtime` or a show's
- * `show_progress.total_seasons`, so a title with no figure is in no band. A value that is NULL here is no filter.
+ * `title_credits` (in `role` when one is given); a length band, on a film's `runtime` or a show's
+ * `show_progress.total_seasons`, so a title with no figure is in no band; and where to watch (task 8.9,
+ * TASK-205), through `EXISTS` on the title's latest US snapshot (`title_providers`, which every refresh
+ * replaces), streaming kinds only: a title Netflix only rents is not *on Netflix*. A value that is NULL here is
+ * no filter.
  */
 export async function watchList(filter: WatchFilter = {}): Promise<ListRow[]> {
   return (await listRows(filter, null)).map(listRow);
@@ -399,6 +421,7 @@ async function listRows(filter: WatchFilter, viewId: string | null): Promise<Han
   const genres = filter.genres?.length ? filter.genres : null;
   const network = filter.network ? [filter.network] : null;
   const studio = filter.studio ? [filter.studio] : null;
+  const provider = filter.provider ?? null;
   const person = filter.person ?? null;
   const role = filter.person ? (filter.role ?? null) : null;
   const band = filter.kind && filter.length ? bandRange(filter.kind, filter.length) : null;
@@ -433,6 +456,10 @@ async function listRows(filter: WatchFilter, viewId: string | null): Promise<Han
       AND (${genres}::text[] IS NULL OR t.genres @> ${genres}::text[])
       AND (${network}::text[] IS NULL OR t.networks @> ${network}::text[])
       AND (${studio}::text[] IS NULL OR t.studios @> ${studio}::text[])
+      AND (${provider}::text IS NULL OR EXISTS (
+        SELECT 1 FROM title_providers tp
+        WHERE tp.title_id = t.id AND tp.region = ${PROVIDER_REGION} AND tp.provider = ${provider}::text
+          AND tp.kind = ANY(${STREAMS}::text[])))
       AND (${person}::text IS NULL OR EXISTS (
         SELECT 1 FROM title_credits c
         WHERE c.title_id = t.id AND c.person_id = ${person}::text AND (${role}::text IS NULL OR c.role = ${role}::text)))
@@ -462,7 +489,7 @@ export function storedFilter(raw: unknown): WatchFilter {
   const texts = (v: unknown) => (Array.isArray(v) ? v.filter((g): g is string => typeof g === "string") : undefined);
   return parseWatchFilter({
     kind: text(o.kind), genre: texts(o.genres), network: text(o.network), studio: text(o.studio),
-    person: text(o.person), role: text(o.role), length: text(o.length),
+    provider: text(o.provider), person: text(o.person), role: text(o.role), length: text(o.length),
   });
 }
 
@@ -557,6 +584,8 @@ export type TitleDetail = {
   next_season: number | null;
   seasons: DetailSeason[];
   history: HistoryWatch[];
+  /** Where to watch (task 8.9, TASK-205): the US snapshot, its check's time and its rows. */
+  where: WhereSnapshot;
 };
 
 /** The top billed a sheet names (frame B20: *top cast*). */
@@ -633,7 +662,15 @@ export async function watchTitle(id: string): Promise<TitleDetail | null> {
              SELECT json_agg(json_build_object(
                       'id', r.id, 'season_number', r.season_number, 'watched_on', r.watched_on, 'rewatch', r.rewatch)
                     ORDER BY r.watched_on ASC NULLS FIRST, r.season_number NULLS FIRST, r.id ASC NULLS FIRST)
-             FROM ranked r), '[]'::json) AS history
+             FROM ranked r), '[]'::json) AS history,
+           json_build_object(
+             'checked_at', (SELECT pc.fetched_at FROM title_provider_checks pc
+                            WHERE pc.title_id = t.id AND pc.region = ${PROVIDER_REGION}),
+             'providers', COALESCE((
+               SELECT json_agg(json_build_object('provider', tp.provider, 'kind', tp.kind)
+                               ORDER BY array_position(${KIND_ORDER}::text[], tp.kind), tp.provider)
+               FROM title_providers tp WHERE tp.title_id = t.id AND tp.region = ${PROVIDER_REGION}), '[]'::json)
+           ) AS "where"
     FROM t
     LEFT JOIN title_status ts  ON ts.title_id = t.id
     LEFT JOIN show_progress sp ON sp.title_id = t.id
@@ -670,6 +707,8 @@ export type WatchFacets = {
   genres: FacetCount[];
   networks: FacetCount[];
   studios: FacetCount[];
+  /** The services some listed title streams on in its latest US snapshot (task 8.9, TASK-205). */
+  providers: FacetCount[];
   /** The chosen person's name (`filter.person`), null with none or when no such person is stored. */
   person: string | null;
 };
@@ -680,7 +719,8 @@ export const FACET_LIMIT = 200;
 /**
  * The watch list's facets (task 8.3, TASK-188): over the whole list, not the filtered one, so choosing a chip
  * never hides the others. One statement: the live films and shows (the list's own rule), the genres, networks
- * and studios they carry, most titles first then by name, and the chosen person's name. A removed title is in
+ * and studios they carry and the services they stream on (their latest US snapshot, task 8.9, TASK-205), most
+ * titles first then by name, and the chosen person's name. A removed title is in
  * nothing (hard rule 4).
  */
 export async function watchFacets(person?: string): Promise<WatchFacets> {
@@ -703,6 +743,11 @@ export async function watchFacets(person?: string): Promise<WatchFacets> {
       (SELECT COALESCE(json_agg(json_build_object('name', c.name, 'titles', c.titles) ORDER BY c.titles DESC, c.name), '[]'::json)
        FROM (SELECT s AS name, COUNT(DISTINCT listed.id)::int AS titles FROM listed, unnest(listed.studios) s
              GROUP BY s ORDER BY 2 DESC, 1 LIMIT ${FACET_LIMIT}) c) AS studios,
+      (SELECT COALESCE(json_agg(json_build_object('name', c.name, 'titles', c.titles) ORDER BY c.titles DESC, c.name), '[]'::json)
+       FROM (SELECT tp.provider AS name, COUNT(DISTINCT listed.id)::int AS titles
+             FROM listed JOIN title_providers tp ON tp.title_id = listed.id
+             WHERE tp.region = ${PROVIDER_REGION} AND tp.kind = ANY(${STREAMS}::text[])
+             GROUP BY tp.provider ORDER BY 2 DESC, 1 LIMIT ${FACET_LIMIT}) c) AS providers,
       (SELECT name FROM people WHERE id = ${person ?? null}::text) AS person
   `;
   return row;

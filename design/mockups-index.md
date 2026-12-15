@@ -62,7 +62,7 @@ line numbers below drift after an edit.
 | `rebalance` | Rebalance sheet and the settled stretch year, on Plan (task 2.7); 834px frame, the sheet over Plan (task 6.24, TASK-146; E15); the quarter you're in on Plan with its pace line, kept and not, and the sheet on the quarter (task 5.27, TASK-174) | 8542–8608 |
 | `planmonth` | Plan rail — estimates, stacks, drag (month retired, D-38) | 8022–8071 |
 | `watchempty` | Watch — first run | 8072–8117 |
-| `watchlistpage` | Watch list — rows, filters and saved views: a view open, an *added* row, *Removed from this view* open (task 8.3, TASK-190; drawn from B16–B19); *Add these 3 to a shelf…* under the view's rows (task 8.6, TASK-202; B16, B18) | 9656–9705 |
+| `watchlistpage` | Watch list — rows, filters and saved views: a view open, an *added* row, *Removed from this view* open (task 8.3, TASK-190; drawn from B16–B19); *Add these 3 to a shelf…* under the view's rows (task 8.6, TASK-202; B16, B18); the *Where to watch* chip and *Refresh where to watch · 3 titles* under the rows (task 8.9, TASK-205) | 9656–9705 |
 | `watchshelves` | Watch shelves — the list (each shelf's count, films and shows), a shelf in your order with its notes, the reorder row and *+ Add to shelf*, and *Add these to a shelf…*'s sheet with *New shelf…* chosen and its toast (task 8.6, TASK-202; drawn from B30, B18) | 9814–9877 |
 | `palette` | Ctrl K — search and verbs | 8118–8168 |
 

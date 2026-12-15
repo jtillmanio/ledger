@@ -124,8 +124,10 @@ test("a show mid-way is in Now once and not in Up next; a show with every season
   await expect(hero.locator(".watch-unit")).toHaveText("Season S2");
   await expect(hero.locator(".watch-facts")).toHaveText("Disney+ · 8 episodes · 2023");
   await expect(hero.locator(".watch-progress")).toContainText("1 of 2 seasons watched");
-  // Once: the hero is Andor, and no Also line repeats it.
-  await expect(hero.locator(`a[href="/watch/title/${ANDOR}"]`)).toHaveCount(1);
+  // Once: the hero is Andor, and no Also line repeats it. Its *Where to watch* line also opens its sheet (task 8.9,
+  // TASK-205; B1), and Andor's US snapshot has never been taken.
+  await expect(hero.locator(`a[href="/watch/title/${ANDOR}"]:not(.where-hero)`)).toHaveCount(1);
+  await expect(hero.locator(`a.where-hero[href="/watch/title/${ANDOR}"]`)).toHaveText("Where to watch: Not checked yet");
   await expect(hero.locator(".watch-also-row")).toHaveCount(0);
 
   expect(await cards(page)).toEqual(UP_NEXT);

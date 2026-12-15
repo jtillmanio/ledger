@@ -3055,6 +3055,30 @@ h3.deck-genre .n{font-size:.6875rem;font-weight:500;color:var(--muted)}
 .shelf-picker-why{margin:.375rem 0 0}
 .detail-shelves{align-items:center}
 @media (max-width:767px){ .detail-shelves .btn.sm{min-height:44px} }
+/* Where to watch (task 8.9, TASK-205; frames B1, B20, B22): the stored snapshot with its date. Out of date (more than
+   30 days) it is --faint (text-safe) and struck through in --faint-deco, and says so in words. */
+.detail-where{align-items:flex-start}
+.detail-where .k{flex:0 0 auto;padding-top:.125rem}
+.where-body{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:.375rem}
+.where-line,.where-paid{max-width:none;margin:0;font-size:.875rem;color:var(--ink);overflow-wrap:anywhere}
+.where-paid{font-size:.8125rem;color:var(--muted)}
+.detail-where[data-stale] .where-line,.detail-where[data-stale] .where-paid{color:var(--faint)}
+.where-old{text-decoration-line:line-through;text-decoration-color:var(--faint-deco);text-decoration-thickness:1px}
+/* Always drawn, so the live region is in the tree before it speaks; empty, it takes no height. */
+.where-msg{max-width:none;margin:0;color:var(--muted)}
+.where-body .where-msg:empty,.where-refresh .where-msg:empty{margin-top:-.375rem}
+.where-check{min-height:32px}
+@media (max-width:767px){ .where-check,.where-refresh .btn{min-height:44px} }
+.where-refresh{display:flex;flex-direction:column;align-items:flex-start;gap:.375rem;margin-top:1rem}
+.watch-where{max-width:none;margin:0}
+.where-hero{display:inline-flex;align-items:center;min-height:24px;font:var(--fs-caption) var(--sans);color:var(--muted);
+  text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.2em;text-decoration-color:var(--faint-deco);
+  border-radius:var(--r-sm)}
+.where-hero:hover{text-decoration-color:currentColor}
+.where-hero:focus-visible{outline:2px solid var(--brand);outline-offset:0}
+.where-hero[data-stale]{color:var(--faint)}
+/* A link on its own line, not in running text: the phone's 44px target. */
+@media (max-width:767px){ .where-hero{min-height:44px} }
 @media (max-width:767px){
   .view-chips .chip,.view-removed summary,.put-back{min-height:44px}
   .view-chips .view-more{min-width:44px}

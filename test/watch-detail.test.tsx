@@ -186,6 +186,26 @@ describe("watchTitle: not found (AC-4)", () => {
   });
 });
 
+describe("watchTitle: where to watch (task 8.9, TASK-205)", () => {
+  it("reads the US snapshot, its rows and its check's time; nothing listed is checked with no rows; never checked has neither", async () => {
+    await seedSuccession();
+    await seedArrival();
+    await film(sql, "movie-3", { name: "Unchecked" });
+    await sql`INSERT INTO title_provider_checks (title_id, region, fetched_at) VALUES
+      ('tv-2', 'US', '2026-10-03T16:00:00Z'), ('movie-1', 'US', '2026-11-01T16:00:00Z'), ('movie-3', 'GB', now())`;
+    await sql`INSERT INTO title_providers (title_id, region, provider, kind, fetched_at) VALUES
+      ('tv-2', 'US', 'Max', 'flatrate', '2026-10-03T16:00:00Z'), ('tv-2', 'US', 'Apple TV', 'buy', '2026-10-03T16:00:00Z'),
+      ('movie-3', 'GB', 'Netflix', 'flatrate', now())`;
+    const succession = (await w.watchTitle("tv-2"))!;
+    expect(new Date(succession.where.checked_at!).toISOString()).toBe("2026-10-03T16:00:00.000Z");
+    expect(succession.where.providers).toEqual([{ provider: "Max", kind: "flatrate" }, { provider: "Apple TV", kind: "buy" }]);
+    expect((await w.watchTitle("movie-1"))!.where).toMatchObject({ providers: [] });
+    expect((await w.watchTitle("movie-1"))!.where.checked_at).not.toBeNull();
+    // Another region's snapshot isn't the US one.
+    expect((await w.watchTitle("movie-3"))!.where).toEqual({ checked_at: null, providers: [] });
+  });
+});
+
 describe("watchSeason: one season of a show (TASK-192, AC-1, AC-3)", () => {
   it("reads the season's facts and record, and only its own watches, the first a first watch and the rest rewatches", async () => {
     await seedSuccession();
@@ -254,6 +274,20 @@ describe("the sheet and the page render from the stored rows, asking TMDB nothin
       expect(out).toContain("Jesse Armstrong");
       expect(out).toContain("Rewatch");
     }
+    expect(calls).toEqual([]);
+  });
+
+  it("the sheet draws where to watch from the stored snapshot, with its date and *Check now*, asking TMDB nothing (TASK-205)", async () => {
+    await seedSuccession();
+    await sql`INSERT INTO title_provider_checks (title_id, region, fetched_at) VALUES ('tv-2', 'US', now() - interval '1 day')`;
+    await sql`INSERT INTO title_providers (title_id, region, provider, kind, fetched_at)
+      VALUES ('tv-2', 'US', 'Max', 'flatrate', now() - interval '1 day')`;
+    const sheet = (await import("../src/app/@modal/(.)watch/title/[id]/page")).default;
+    const out = await html(sheet(params("tv-2")));
+    expect(out).toContain("Where to watch");
+    expect(out).toContain("Max");
+    expect(out).toMatch(/as of \d{1,2} [A-Z][a-z]{2}/);
+    expect(out).toContain(">Check now</button>");
     expect(calls).toEqual([]);
   });
 
