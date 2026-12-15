@@ -1,7 +1,7 @@
 ---
 id: TASK-203
 title: 8.9 Refresh shows (1 of 3) — Check for new seasons, on the dashboard and a show's sheet
-status: Review
+status: Done
 depends_on: [TASK-196, TASK-191]
 size: M
 model: sonnet
