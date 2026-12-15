@@ -92,10 +92,13 @@ const BUDGET: Record<string, { queries: number; waves: number }> = {
   // chips, Paused and *2026 so far*, TASK-195's reads, and Position's franchise → seasons (TASK-197), one
   // statement each and all in one wave.
   // 7: task 8.8 (TASK-200) adds the parked review (one row) for the rollup's *Review N parked →*, in the same wave.
-  "/watch": { queries: 7, waves: 1 },
+  // 8: task 8.9 (TASK-203) adds the running shows' count and the oldest check (`seasonsCheck`, one row) for *Checked
+  // 3 days ago · Check for new seasons*, in the same wave. A press asks TMDB; a render never does.
+  "/watch": { queries: 8, waves: 1 },
   // Watch status (task 8.8, TASK-198): In flight, Up next with its chips, and Done with Stopped, one statement
   // each and all in one wave, so the counts on the strip are the rows.
-  "/watch/status": { queries: 3, waves: 1 },
+  // 4: task 8.9 (TASK-203) adds `seasonsCheck` for *Waiting for a new season*'s foot, in the same wave.
+  "/watch/status": { queries: 4, waves: 1 },
   // The add screen (task 8.2): the page asks nothing; TMDB is asked by the route when you search.
   "/watch/add": { queries: 0, waves: 0 },
   // A film's or show's page and sheet (task 8.4, TASK-191): its facts, credits, record, seasons and history, one read.
