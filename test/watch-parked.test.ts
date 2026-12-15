@@ -146,18 +146,18 @@ describe("Park (AC-2)", () => {
     await season(sql, "tv-2", 1, "watched");
     await show(sql, "tv-3", 0);
     await show(sql, "tv-4", 2);
-    for (const body of [
-      { titleId: "movie-1", status: "parked" },
-      { titleId: "movie-2", status: "parked" },
-      { titleId: "tv-1", status: "parked" },
-      { titleId: "tv-2", status: "parked" },
-      { titleId: "tv-3", status: "parked" },
-      { seasonId: "tv-4-s1", status: "parked" },
-    ]) {
-      const res = await call(status, "POST", body);
-      expect(res.status, JSON.stringify(body)).toBe(400);
+    // Each title is refused by the park rule itself (its message), not by "parked" being no status at all.
+    for (const titleId of ["movie-1", "movie-2", "tv-1", "tv-2", "tv-3"]) {
+      const res = await call(status, "POST", { titleId, status: "parked" });
+      expect(res.status, titleId).toBe(400);
+      expect(res.body.error, titleId).toBe("only a film or a show to watch or being watched can be parked");
     }
+    const season1 = await call(status, "POST", { seasonId: "tv-4-s1", status: "parked" });
+    expect(season1.status).toBe(400);
     expect((await sql`SELECT title_id FROM title_status WHERE status = 'parked'`).length).toBe(0);
+    // The refusal is selective: the same show as a whole, to watch, parks.
+    await write({ titleId: "tv-4", status: "parked" });
+    expect(await row("tv-4")).toEqual({ status: "parked", parked_on: DAY });
   });
 
   it("the browser's Park offer is the server's rule (titleParkable = TITLE_PARKS_FROM)", () => {
