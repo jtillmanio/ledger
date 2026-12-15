@@ -588,6 +588,18 @@ and notes where it went.
       included, plus the words already read there (`plan_capacity_on(p_today)`; `plan_overage_on` likewise)".
       The row still describes the whole-period rule only.
       *after the switch:* a line of prose; the code and D-203 already say it, and no load depends on it.
+- [ ] Record a decision in `docs/review/decisions.md` (next free D-n, extending D-231) (from TASK-194, 8.5,
+      PR #493): the franchise page's progress is a parent's own titles plus its children's, each title
+      counted once, read from a new view `franchise_tree_progress`; `franchise_progress` keeps counting a
+      franchise's own titles only, so Position (D-179) and a child group's own header are unchanged. The
+      *Create* / *Join* offer on adding a film is an inline line under the added film (not a toast), with
+      Undo restoring the offer. Deleting a franchise and naming eras are not built (roadmap 8.5 has neither).
+      *after the switch:* watch isn't part of either cutover; the code and the task file already say it,
+      and no load depends on the record.
+- [ ] Update `docs/03-data-model.md` § 2.5b and § the views table (from TASK-194, 8.5, PR #493): name
+      `franchise_tree_progress` beside `franchise_progress` ("a franchise and its children, each title once;
+      the franchise page's headline"). The code (`etl/views.sql`) already says it.
+      *after the switch:* a line of prose; the view is code, and no load depends on the note.
 - [x] Amend TASK-123's AC-5 (from TASK-123, 5.17b, PR #313; owner, 2026-11-20, kept 32px at
       the gate): "the chips are named toggles of at least 44px on a phone" becomes "at least
       32px tall on a phone (design § 10, small buttons), 24px elsewhere". The build and its

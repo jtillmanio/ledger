@@ -122,7 +122,8 @@ Every page. One dashboard per medium, with the lists one level down (design §11
 | `/watch/list` | Films and shows in one list, with mid-show progress computed from seasons; under a view or a filter, *Add these N to a shelf…* (task 8.6) |
 | `/watch/shelves` | Your title shelves, films and shows together in your order, each with its count (task 8.6, F-34, D-229) |
 | `/watch/shelves/[id]` | One title shelf: its description, its titles in your order with a note each, reorderable; *+ Add to shelf* opens the list (task 8.6) |
-| `/watch/franchise/[id]` | Franchises |
+| `/watch/franchises` | Your franchises: the top-level ones, each with its progress, and *+ New franchise* (task 8.5, F-52, D-231) |
+| `/watch/franchise/[id]` | One franchise: its titles in *Release* or *Chronological* order, its child franchises as named groups with their own counts, *Unplaced in chronology*, and *Edit order* (task 8.5) |
 | `/watch/person/[id]` | A director's or actor's titles in your watchlist, by role (task 8.10) |
 | `/music` | Music dashboard (Phase 9; its layout is 9.0's design) |
 | `/music/status` | In flight · Up next · Done, for albums (task 9.6) |
@@ -360,6 +361,7 @@ tables.
     | `/watch/status` | 9,300 | 9,600 | 23 | 100 |
     | `/watch/add` | 11,200 | 23,300 | 23 | 100 |
     | `/watch/shelves` | 10,300 | 5,300 | 23 | 100 |
+    | `/watch/franchises` | 10,300 | 5,300 | 23 | 100 |
     | `/books/releases` | 10,100 | 8,000 | 23 | 100 |
     | `/books/shelves` | 10,300 | 5,300 | 23 | 100 |
     | `/books/shelves/[id]` | 11,400 | 12,000 | 25 | 100 |

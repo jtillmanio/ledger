@@ -1570,6 +1570,30 @@ LEFT JOIN title_status ts     ON ts.title_id = t.id
 LEFT JOIN show_progress sp    ON sp.title_id = t.id
 GROUP BY f.id, f.name;
 
+-- A franchise's progress with its children's titles in it (task 8.5, TASK-194): franchise_progress counts a
+-- franchise's own titles only, so a parent that holds its titles in children (one level, 2.5d) would read 0 of 0.
+-- Each live title is counted once however many of the franchise and its children hold it, by the rule above.
+-- Only the franchise page and the index read it: Position keeps franchise_progress (D-179), so its count is unchanged.
+CREATE OR REPLACE VIEW franchise_tree_progress AS
+SELECT
+  f.id AS franchise_id, f.name,
+  COUNT(t.id)::int AS total_titles,
+  COUNT(t.id) FILTER (
+    WHERE (t.kind = 'movie' AND ts.status = 'watched')
+       OR (t.kind = 'tv' AND sp.state IN ('watched', 'caught_up'))
+  )::int AS watched_titles
+FROM franchises f
+LEFT JOIN LATERAL (
+  SELECT DISTINCT ft.title_id
+  FROM franchise_titles ft
+  JOIN franchises m ON m.id = ft.franchise_id
+  WHERE m.id = f.id OR m.parent_id = f.id
+) held ON true
+LEFT JOIN titles t         ON t.id = held.title_id AND t.deleted_at IS NULL
+LEFT JOIN title_status ts  ON ts.title_id = t.id
+LEFT JOIN show_progress sp ON sp.title_id = t.id
+GROUP BY f.id, f.name;
+
 -- Indexes that matter at 10k issues.
 CREATE INDEX IF NOT EXISTS runs_block_seq   ON runs (block_id, sequence);
 CREATE INDEX IF NOT EXISTS progress_user    ON issue_progress (user_id);

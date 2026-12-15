@@ -597,6 +597,8 @@ export type TitleDetail = {
   where: WhereSnapshot;
   /** When TMDB last answered for this title (`titles.fetched_at`): *Check for new seasons*'s date (TASK-203). */
   fetched_at: string | null;
+  /** The franchises it is in (task 8.5, TASK-194), by name: the sheet's *Franchises* row. A removed title keeps none. */
+  franchises: { id: string; name: string }[];
 };
 
 /** The top billed a sheet names (frame B20: *top cast*). */
@@ -682,7 +684,10 @@ export async function watchTitle(id: string): Promise<TitleDetail | null> {
                                ORDER BY array_position(${KIND_ORDER}::text[], tp.kind), tp.provider)
                FROM title_providers tp WHERE tp.title_id = t.id AND tp.region = ${PROVIDER_REGION}), '[]'::json)
            ) AS "where",
-           to_json(t.fetched_at) AS fetched_at
+           to_json(t.fetched_at) AS fetched_at,
+           COALESCE((SELECT json_agg(json_build_object('id', f.id, 'name', f.name) ORDER BY lower(f.name), f.id)
+                     FROM franchise_titles ft JOIN franchises f ON f.id = ft.franchise_id
+                     WHERE ft.title_id = t.id), '[]'::json) AS franchises
     FROM t
     LEFT JOIN title_status ts  ON ts.title_id = t.id
     LEFT JOIN show_progress sp ON sp.title_id = t.id

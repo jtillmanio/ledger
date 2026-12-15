@@ -3264,3 +3264,66 @@ h3.deck-genre .n{font-size:.6875rem;font-weight:500;color:var(--muted)}
 .person-find[aria-disabled="true"]{color:var(--muted);cursor:progress}
 .person-find-cap{margin:.5rem 0 0}
 .person-other-status .neutral-error,.person-other-status .lede{margin:.5rem 0}
+
+/* --- Franchises (task 8.5, TASK-194; frames B28 and B29, design/MR-B2-Watch-screens-2.dc.html) ---
+   The franchise page reuses the shelf page's frame (`.shelf-page`: head, side and main, the rail at 1024px and up)
+   and the index the Shelves list's (`.shelves-page`). The hue is a swatch and a 3px stripe, always beside its name
+   and its token (`--t4`): data identity, never the only way to tell one franchise from another. Every meter fills
+   with --ready (D-26); nothing here is red but a validation line (`.field-err`). */
+.fr-title{display:flex;align-items:center;gap:.625rem;overflow-wrap:anywhere}
+.fr-swatch{display:inline-block;flex:0 0 auto;width:12px;height:12px;border-radius:var(--r-cell)}
+.fr-progress .cap,.fr-about .kv{font-size:.8125rem;color:var(--muted)}
+.fr-progress{align-self:stretch}
+.fr-progress .meter{display:block}
+.fr-progress p.cap{margin:.5rem 0 0}
+.fr-count{display:flex;align-items:baseline;gap:.5rem;flex-wrap:wrap}
+.fr-ratio{font-size:1.25rem;font-weight:600;color:var(--ink)}
+.fr-count .cap{font-size:.8125rem;color:var(--muted)}
+.fr-about{display:none}
+.fr-about h2.s{margin:1rem 0 .375rem}
+.fr-kv{display:grid;grid-template-columns:auto 1fr;gap:.375rem .75rem;margin:0;font-size:.8125rem}
+.fr-kv dt{color:var(--muted)}
+.fr-kv dd{margin:0;display:flex;align-items:center;gap:.375rem;color:var(--ink)}
+@media (min-width:1024px){ .fr-about{display:block;align-self:stretch} }
+
+.fr-controls{display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin:0 0 .75rem;flex-wrap:wrap}
+.fr-controls .seg button{min-height:32px;min-width:44px}
+.fr-controls .fr-edit{min-height:32px}
+.fr-edit-panel{margin:0 0 .75rem;padding:.25rem .875rem .875rem;background:var(--surface);border:1px solid var(--rule);
+  border-radius:var(--r-lg);box-shadow:var(--sh-1)}
+.fr-rename .isearch-row{display:flex;gap:.5rem}
+.fr-part select{display:block;width:100%;font:inherit;font-size:.9375rem;min-height:44px;padding:.25rem .625rem;color:var(--ink);
+  background:var(--surface);border:1px solid var(--faint-deco);border-radius:var(--r-md);cursor:pointer}
+.fr-part select:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.fr-part select[aria-disabled="true"],.fr-part select:disabled{cursor:not-allowed;color:var(--muted)}
+.fr-part .small{margin:.375rem 0 0}
+
+.fr-group{margin-top:.75rem}
+.fr-group:first-of-type{margin-top:0}
+.fr-group .ghead{margin:0;font-size:.8125rem}
+.fr-group-link{color:inherit;text-decoration:none;min-height:24px;display:inline-flex;align-items:center}
+.fr-group-link:hover{text-decoration:underline}
+.fr-group-link:focus-visible{outline:2px solid var(--brand);outline-offset:2px;border-radius:var(--r-sm)}
+.fr-list{list-style:none;margin:0;padding:0}
+.fr-none{margin:0;padding:.75rem .875rem}
+.fr-row{flex-wrap:wrap}
+.fr-row .rb{flex:1 1 0}
+.fr-row .rt{overflow-wrap:anywhere}
+.fr-row .row-link{min-height:24px;line-height:1.5}
+.fr-meta{display:block}
+.fr-place{flex:0 0 auto;min-height:32px}
+.fr-verbs{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:.5rem;justify-content:flex-end;position:relative;z-index:1}
+.fr-verbs .btn{min-height:32px}
+@media (max-width:767px){ .fr-verbs .btn,.fr-place,.fr-controls .seg button,.fr-controls .fr-edit{min-height:44px} }
+.fr-index-row .rm{margin-left:auto}
+.fr-index-row .meter{display:block}
+.fr-index-row .edge{background:var(--t8)}
+
+/* The offer under a film just added (WatchSearch): a grey line with the one verb, never a state colour. */
+.wfr{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .75rem;margin-top:.5rem;padding:.5rem .625rem;
+  background:var(--raise);border-radius:var(--r-md);font-size:.8125rem}
+.wfr-text{margin:0;color:var(--ink-2);flex:1 1 12rem}
+.wfr .btn{min-height:32px;flex:0 0 auto}
+@media (max-width:767px){ .wfr .btn{min-height:44px} }
+.detail-franchises{align-items:center}
+.detail-franchise-links{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}

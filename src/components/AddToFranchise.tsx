@@ -1,0 +1,52 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { lazy, Suspense, useState } from "react";
+import { useUndo } from "@/components/Undo";
+import { franchiseUrl, franchiseWrite, undoFranchiseChange } from "@/lib/franchise-client";
+
+const FranchiseSheet = lazy(() => import("@/components/FranchiseSheet"));
+
+/**
+ * *Add to franchise…* on a film's or a show's sheet (task 8.5, TASK-194; F-52): the button and the picker it
+ * opens (`FranchiseSheet`, loaded only when it opens). A hand-made franchise holds films and shows together, so
+ * the same button is on both. The write is `PATCH /api/watch/franchises/<id> { titleId, add: true }`: the title
+ * joins at its place in release order, unplaced in story order, and one already in it adds no second row (the
+ * toast says so). One toast, one Undo, which puts the franchise's titles back as they were (D-231). The sheet's
+ * *Franchises* row then reads again (`router.refresh`).
+ */
+export default function AddToFranchise({ titleId, name, className = "btn sec sm" }: { titleId: string; name: string; className?: string }) {
+  const router = useRouter();
+  const undo = useUndo();
+  const [opener, setOpener] = useState<HTMLElement | null>(null);
+
+  /** Answers the route's refusal, or null once it is done or has failed and said so in a toast. */
+  async function add(franchise: { id: string; name: string }): Promise<{ refused: string } | null> {
+    try {
+      const res = await franchiseWrite(franchiseUrl(franchise.id), "PATCH", { titleId, add: true });
+      if (!res.ok) return { refused: res.error ?? "Couldn't add it there." };
+      const change = res.body.change as { before?: unknown[]; after?: unknown[] } | undefined;
+      const already = change?.before && change.after && change.before.length === change.after.length;
+      undo.push({
+        label: already ? `${name} is already in ${franchise.name}` : `Added ${name} to ${franchise.name}`,
+        undo: async () => { await undoFranchiseChange(res.body.change); router.refresh(); },
+      });
+      router.refresh();
+      return null;
+    } catch {
+      undo.fail({ label: `Couldn't add ${name} to ${franchise.name}. Nothing changed.`, retry: () => void add(franchise) });
+      return null;
+    }
+  }
+
+  return (
+    <>
+      <button type="button" className={className} onClick={(e) => setOpener(e.currentTarget)}>Add to franchise…</button>
+      {opener && (
+        <Suspense fallback={null}>
+          <FranchiseSheet name={name} opener={opener} onClose={() => setOpener(null)} add={add} />
+        </Suspense>
+      )}
+    </>
+  );
+}
