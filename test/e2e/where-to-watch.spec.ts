@@ -8,7 +8,7 @@
 // how many it refreshed (AC-3, AC-4). The UX floor at every ui.viewports width, light and dark, with the four
 // states, pending and error (AC-5). The words and the reads are test/where-to-watch-screen.test.tsx's and
 // test/watch-filters.test.ts's. The titles are made here, under ids no other spec uses, and removed after.
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { testSql, type TestSql } from "../db";
 import {
   computedStyle, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, screenshot, tokenColour,
@@ -73,6 +73,20 @@ test.beforeAll(seed);
 test.afterAll(clean);
 
 const row = (page: Page) => page.locator(".detail-where");
+
+/**
+ * Axe, contrast and a screenshot in light and then dark. The floor test is pinned to one project, where the
+ * helpers don't switch the theme in place (helpers.ts), so it sets each scheme itself and puts light back.
+ */
+async function bothThemes(page: Page, info: TestInfo, name: string) {
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await expectNoAxeViolations(page, AXE);
+    expect(await contrastFailures(page), `${name} ${scheme}`).toEqual([]);
+    await screenshot(page, info, `${name}.${scheme}`);
+  }
+  await page.emulateMedia({ colorScheme: "light" });
+}
 
 /** Answers the browser's refresh of `titleId` as the route would (TASK-204): a snapshot taken now. */
 async function answerCheck(page: Page, providers: { provider: string; kind: string }[], delay = 0) {
@@ -148,16 +162,25 @@ test("the *Where to watch* filter offers only what some title streams on, combin
   await expect(page).toHaveURL(/\/watch\/list\?kind=movie&provider=Netflix$/);
   await expect(names).toHaveText([FRESH.name, STALE.name]);
 
+  // TMDB's rate stops the first request after one title; the other is sent again after retryIn and can't be checked.
+  const sent: string[][] = [];
   await page.route("**/api/watch/providers", async (route) => {
     const { titleIds } = route.request().postDataJSON() as { titleIds: string[] };
-    await route.fulfill({ json: { ok: true, total: titleIds.length, refreshed: titleIds, failed: [], remaining: [] } });
+    sent.push(titleIds);
+    const [first, ...rest] = titleIds;
+    await route.fulfill({ json: sent.length === 1
+      ? { ok: true, total: titleIds.length, refreshed: [first], failed: [], remaining: rest, retryIn: 1 }
+      : { ok: true, total: titleIds.length, refreshed: [], failed: titleIds.map((titleId) => ({ titleId, reason: "failed" })), remaining: [] } });
   });
   const refresh = page.getByRole("button", { name: "Refresh where to watch · 2 titles" });
   await hydrated(refresh);
-  const asked = page.waitForRequest((r) => r.url().endsWith("/api/watch/providers"));
   await refresh.click();
-  expect(((await asked).postDataJSON() as { titleIds: string[] }).titleIds.sort()).toEqual([FRESH.id, STALE.id].sort());
-  await expect(page.locator(".where-refresh").getByRole("status")).toHaveText("Refreshed 2 titles.");
+  const status = page.locator(".where-refresh").getByRole("status");
+  await expect(status).toHaveText("Refreshed 1 of 2. TMDB asked us to wait; going on in 1 s.");
+  await expect(status).toHaveText("Refreshed 1 title · 1 couldn't be checked.");
+  expect(sent.length).toBe(2);
+  expect([...sent[0]].sort()).toEqual([FRESH.id, STALE.id].sort());
+  expect(sent[1]).toEqual(sent[0].slice(1));
 });
 
 test("the floor at every width, light and dark: each state, pending and error, named controls at size, axe, contrast, screenshots (AC-5)", ONCE, async ({ page }, info) => {
@@ -178,10 +201,8 @@ test("the floor at every width, light and dark: each state, pending and error, n
       expect(box.height, at).toBeGreaterThanOrEqual(width < 768 ? 44 : 24);
       expect(box.width, at).toBeGreaterThanOrEqual(24);
       if (state === "stale" || width === 390) {
-        await expectNoAxeViolations(page, AXE);
-        expect(await contrastFailures(page), at).toEqual([]);
         await expectNoHorizontalScroll(page);
-        await screenshot(page, info, `where-to-watch-${state}-${width}`);
+        await bothThemes(page, info, `where-to-watch-${state}-${width}`);
       }
     }
   }
@@ -200,19 +221,14 @@ test("the floor at every width, light and dark: each state, pending and error, n
   await check.click();
   await expect(check).toHaveAttribute("aria-busy", "true");
   await expect(row(page).getByRole("status")).toHaveText("Checking TMDB…");
-  expect(await contrastFailures(page)).toEqual([]);
-  await screenshot(page, info, "where-to-watch-pending");
+  await bothThemes(page, info, "where-to-watch-pending");
   release();
   await expect(row(page).getByRole("status")).toHaveText("TMDB didn't answer. Try again.");
   await expect(row(page).locator(".where-line")).toHaveText("Not checked yet");
-  await expectNoAxeViolations(page, AXE);
-  expect(await contrastFailures(page)).toEqual([]);
-  await screenshot(page, info, "where-to-watch-error");
+  await bothThemes(page, info, "where-to-watch-error");
 
   // The list's filter chip and its bulk refresh.
   await page.goto("/watch/list?provider=Netflix");
   await expect(page.getByRole("button", { name: /^Refresh where to watch/ })).toBeVisible();
-  await expectNoAxeViolations(page, AXE);
-  expect(await contrastFailures(page)).toEqual([]);
-  await screenshot(page, info, "where-to-watch-list");
+  await bothThemes(page, info, "where-to-watch-list");
 });
