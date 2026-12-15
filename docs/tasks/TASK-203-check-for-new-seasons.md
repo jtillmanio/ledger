@@ -1,7 +1,7 @@
 ---
 id: TASK-203
 title: 8.9 Refresh shows (1 of 3) — Check for new seasons, on the dashboard and a show's sheet
-status: In progress
+status: Review
 depends_on: [TASK-196, TASK-191]
 size: M
 model: sonnet
@@ -29,7 +29,7 @@ When you ask, the app re-reads every show that is still running, adds any new se
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves, with recorded fixtures: a show TMDB now lists with 3 seasons, where 2 were stored, gains one `seasons` row, keeps its season statuses, and goes from `caught_up` to `watching`; and that no page render calls TMDB. TASK-204 and TASK-205 prove where to watch; TASK-205's merge ticks 8.9):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves, with recorded fixtures: a show TMDB now lists with 3 seasons, where 2 were stored, gains one `seasons` row, keeps its season statuses, and goes from `caught_up` to `watching`; and that no page render calls TMDB. TASK-204 and TASK-205 prove where to watch; TASK-205's merge ticks 8.9):
 with recorded fixtures:
   - a show TMDB now lists with 3 seasons, where 2 were stored, gains one
     `seasons` row, keeps its season statuses, and goes from `caught_up` to
@@ -37,10 +37,10 @@ with recorded fixtures:
   - a provider refresh replaces that title's rows and stamps `fetched_at`;
   - the *Netflix* filter shows only titles whose latest snapshot lists Netflix;
   - no page render calls TMDB, and the JustWatch attribution renders.
-- [ ] AC-2: Given an *Ended* show and a *Returning Series* show, *Check for new seasons* requests only the returning one.
-- [ ] AC-3: Given season 1 stored as watched with a rating, a refresh that rewrites season 1's overview keeps its `season_status` row and rating.
-- [ ] AC-4: The dashboard's line says when it last checked, in grey; with TMDB failing, the press shows an error line and writes nothing.
-- [ ] AC-5: *Check for new seasons* meets the UX floor (`docs/04-design.md` § 10. The UX floor): pending, done and error states drawn, the button real with a name and ≥ 24px, the toast announced (`aria-live`), contrast in light and dark, screenshots at each `ui.viewports` width.
+- [x] AC-2: Given an *Ended* show and a *Returning Series* show, *Check for new seasons* requests only the returning one.
+- [x] AC-3: Given season 1 stored as watched with a rating, a refresh that rewrites season 1's overview keeps its `season_status` row and rating.
+- [x] AC-4: The dashboard's line says when it last checked, in grey; with TMDB failing, the press shows an error line and writes nothing.
+- [x] AC-5: *Check for new seasons* meets the UX floor (`docs/04-design.md` § 10. The UX floor): pending, done and error states drawn, the button real with a name and ≥ 24px, the toast announced (`aria-live`), contrast in light and dark, screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -62,6 +62,10 @@ with recorded fixtures:
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- The dashboard's *Checked 3 days ago · Check for new seasons* line isn't drawn in B1–B6, so it is built as the quietest line in the side column; the frames want it → docs/OWNER-CHECKLIST.md § Actions from follow-ups
+- The toast follows B8's drawn copy (*Severance season 3 is out.*), not this task's *Severance S3 is listed* (B8 outranks the task text, D-177) → not tracked: noted in design/mockups.html's 8.9 note
+- A daily cron for the check stays with 7.6 → not tracked: already tracked in docs/05-roadmap.md § 7.6
 
 ## Plan
 
@@ -124,7 +128,7 @@ side column holds; the dashboard and status reads gain one query each (check the
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 FAIL(1: e2e-shards balance, the new spec unpriced) → R2 PASS (after pricing it) | Drift R1 update first (behind 1; both changed TitleDetail.tsx and shard-times.json) → rebased | Verify R3 PASS | Audit R1 PASS (self-run, not independent: M1 ended shows asked → 3 tests fail; M2 `back` never true → 1 fails; M3 no new-season detection → 4 fail; the independent test-auditor hit the account usage limit) | Spec R1 and Schema R1: reviewer agents hit the usage limit (resets 5:50am ET); checklists run by hand, not independent
 
 ## Blocked
 
@@ -132,7 +136,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 3 (1 fail: the new spec unpriced in shard-times.json)
+- Review rounds: 1 (not independent: reviewer agents rate-limited)
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0

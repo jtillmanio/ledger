@@ -533,6 +533,14 @@ tick them.
       *after the switch:* only when the sync runs on your PC changes; nothing the final load
       carries depends on it → 4.4d.
 
+- [ ] **Draw the dashboard's check-for-new-seasons line in the design tool** (from TASK-203, 8.9,
+  PR #491): frames B1–B6 omit the grey *Checked 3 days ago · Check for new seasons* line, so it is
+  built as the quietest line in the side column, under *2026 so far* (noted under `watchlistpage` in
+  `design/mockups.html`). When the frames are next redrawn, add it where you want it; the foot on
+  `/watch/status` (B7, B15) and the sheet's *New seasons* row are as drawn or follow B2's rows.
+  *after the switch:* a design-tool change to protected frames; watch isn't part of either
+  cutover → 8.9.
+
 ## Approvals from follow-ups
 
 Planning-doc edits and candidate decisions waiting for your yes
