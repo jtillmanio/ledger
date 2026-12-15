@@ -11,7 +11,7 @@
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { testSql, type TestSql } from "../db";
 import {
-  contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, screenshot, toastSettled,
+  computedStyle, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, screenshot, toastSettled, tokenColour,
 } from "./helpers";
 
 const ONCE = { tag: "@at-w390-light" };
@@ -99,6 +99,8 @@ test("a caught-up show waits; *Check now* finds season 3, the toast names it and
   await page.goto("/watch");
   const dash = page.locator(".seasons-check");
   await expect(dash.locator(".seasons-line")).toHaveText(/^Checked .+ · Check for new seasons$/);
+  // The line is grey (--muted), the pattern's *Checked 3 days ago* (MR-Q22): a fact, never a state colour.
+  expect((await computedStyle(dash.locator(".seasons-line"), ["color"])).color).toBe(await tokenColour(page, "--muted"));
 
   // The sheet's row: this show's own date.
   await page.goto(`/watch/title/${SHOW.id}`);
