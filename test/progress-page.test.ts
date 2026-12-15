@@ -12,6 +12,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";
 import { nestRows, type ProgressNode } from "../src/lib/progress";
 import { markRead, testSql, truncateAll } from "./db";
+import { film, season, seedStarWars, show } from "./watch-fixtures";
 
 const USER = "test-user";
 
@@ -566,6 +567,8 @@ describe("nothing is written, and every count is its view's (AC-5)", () => {
       shelf: sql`SELECT books_read::int AS read, books_listed::int AS total, shelf_id AS id FROM shelf_progress WHERE user_id = ${USER}`,
       run: sql`SELECT read_issues::int AS read, total_issues::int AS total, run_id AS id FROM run_progress WHERE user_id = ${USER}`,
       track: sql`SELECT read_issues::int AS read, total_issues::int AS total, track_id AS id FROM track_progress WHERE user_id = ${USER}`,
+      show: sql`SELECT watched_seasons AS read, total_seasons AS total, title_id AS id FROM show_progress`,
+      franchise: sql`SELECT watched_titles AS read, total_titles AS total, franchise_id AS id FROM franchise_progress`,
     };
     for (const r of rows) {
       const v = (await VIEW[r.kind]).find((x) => x.id === r.id);
@@ -856,5 +859,180 @@ describe("a reread pass: the series, subseries or universe reread from a day (ro
     expect(nestRows(p.middle).map((n) => [key(n.row), n.children.map((c) => key(c.row))]))
       .toContainEqual(["universe:cu", ["series:cs"]]);
     expect(all(p).filter((r) => r.rereading).map(key)).toEqual(["series:cs"]);
+  });
+});
+// --- Watch's rows (task 8.8, TASK-199; D-109, MR-D23, frame E9): shows and franchises. ---
+// A show is in the middle while its show_progress state is `watching`, waits while `caught_up` (a returning show
+// with every season out watched) and is completed when `watched`; a franchise by its own titles, over
+// `franchise_progress`'s count. Films are rows nowhere; `dropped`, `parked` and `to_watch` titles are on no tab.
+
+/** A franchise of these titles, in release order. */
+async function franchise(id: string, titles: string[]) {
+  await sql`INSERT INTO franchises (id, name, hue) VALUES (${id}, ${`Franchise ${id}`}, 3)`;
+  for (const [i, t] of titles.entries()) {
+    await sql`INSERT INTO franchise_titles (franchise_id, title_id, release_ordinal) VALUES (${id}, ${t}, ${i + 1})`;
+  }
+}
+
+/** A film watched on `on`. */
+const watchedFilm = (id: string, on = "2026-02-01") => film(sql, id, { status: "watched", watched: [on] });
+
+describe("Watch: shows (task 8.8, TASK-199; roadmap 8.8 Check, D-109)", () => {
+  it("the Check: 1 of 3 seasons watched is in the middle only; every season of a finished show is Completed, nothing written to title_status (AC-1)", async () => {
+    await show(sql, "tv-1", 3, { name: "Andor" });
+    await season(sql, "tv-1", 1, "watched", { watched: "2026-06-01" });
+    await show(sql, "tv-2", 2, { name: "Fleabag", tmdbStatus: "Ended" });
+    await season(sql, "tv-2", 1, "watched", { watched: "2026-03-01" });
+    await season(sql, "tv-2", 2, "watched", { watched: "2026-04-10" });
+
+    const p = await q.progressRows(USER);
+    expect(keys(p.middle)).toEqual(["show:tv-1"]);
+    expect(keys(p.completed)).toEqual(["show:tv-2"]);
+    expect([...p.onHold, ...p.waiting]).toEqual([]);
+    expect(find(p.middle, "show", "tv-1")).toMatchObject({
+      medium: "watch", name: "Andor", read: 1, total: 3, parentKind: null, parentId: null, waiting: false, rereading: false,
+    });
+    expect(find(p.completed, "show", "tv-2")).toMatchObject({ medium: "watch", read: 2, total: 2, next: null, finishedMonth: "2026-04" });
+    // Derived from the seasons (2.20): reading the page leaves no show-level status.
+    expect(await sql`SELECT * FROM title_status`).toEqual([]);
+  });
+
+  it("a returning show with every season watched is under Waiting, not Completed, naming no next (AC-3)", async () => {
+    await show(sql, "tv-3", 2, { name: "Severance", tmdbStatus: "Returning Series" });
+    await season(sql, "tv-3", 1, "watched", { watched: "2026-01-01" });
+    await season(sql, "tv-3", 2, "watched", { watched: "2026-02-01" });
+
+    const p = await q.progressRows(USER);
+    expect(keys(p.waiting)).toEqual(["show:tv-3"]);
+    expect(find(p.waiting, "show", "tv-3")).toMatchObject({ read: 2, total: 2, waiting: true, next: null, finishedMonth: null });
+    expect([...p.middle, ...p.onHold, ...p.completed]).toEqual([]);
+  });
+
+  it("films, a dropped or parked show, a show not begun and a show with no seasons are on no tab (AC-1)", async () => {
+    await film(sql, "movie-1", { status: "watching" });
+    await film(sql, "movie-2", { status: "dropped" });
+    await film(sql, "movie-3", { status: "watched", watched: ["2026-01-01"] });
+    await show(sql, "tv-4", 3, { dropped: true });
+    await season(sql, "tv-4", 1, "watched", { watched: "2026-01-01" });
+    await show(sql, "tv-5", 3);
+    await sql`INSERT INTO title_status (title_id, kind, status, parked_on) VALUES ('tv-5', 'tv', 'parked', '2026-01-01')`;
+    await season(sql, "tv-5", 1, "watched", { watched: "2026-01-01" });
+    await show(sql, "tv-6", 3);
+    await show(sql, "tv-7", 0);
+    await show(sql, "tv-8", 2, { name: "Removed", deleted: true });
+    await season(sql, "tv-8", 1, "watched", { watched: "2026-01-01" });
+
+    const p = await q.progressRows(USER);
+    expect([...p.middle, ...p.onHold, ...p.waiting, ...p.completed]).toEqual([]);
+  });
+
+  it("the next season is the one under way, else the first not watched: S1 watched, S2 not begun, S3 watching is S3 (decision 1)", async () => {
+    await show(sql, "tv-9", 4, { name: "Skip" });
+    await season(sql, "tv-9", 1, "watched", { watched: "2026-01-01" });
+    await season(sql, "tv-9", 3, "watching", { started: "2026-02-01" });
+    await show(sql, "tv-10", 3, { name: "Plain" });
+    await season(sql, "tv-10", 1, "watched", { watched: "2026-01-01" });
+    await show(sql, "tv-11", 3, { name: "Begun" });
+    await season(sql, "tv-11", 1, "watching", { started: "2026-02-01" });
+
+    const { middle } = await q.progressRows(USER);
+    expect(middle.map((r) => [r.id, r.next?.label, r.next?.id]).sort()).toEqual([
+      ["tv-10", "season 2", "tv-10-s2"], ["tv-11", "season 1", "tv-11-s1"], ["tv-9", "season 3", "tv-9-s3"],
+    ]);
+  });
+
+  it("a show's order is its last touch, a completed one's month the month it was finished; the undated last (AC-1)", async () => {
+    await show(sql, "tv-21", 2, { name: "Alpha" });
+    await season(sql, "tv-21", 1, "watched", { watched: "2026-01-05" });
+    await show(sql, "tv-22", 2, { name: "Zulu" });
+    await season(sql, "tv-22", 1, "watched", { watched: "2026-05-05" });
+    await show(sql, "tv-23", 2, { name: "Mid" });
+    await season(sql, "tv-23", 1, "watched", { watched: null });
+    expect((await q.progressRows(USER)).middle.map((r) => r.id)).toEqual(["tv-22", "tv-21", "tv-23"]);
+    expect((await q.progressRows(USER, "name", "asc")).middle.map((r) => r.id)).toEqual(["tv-21", "tv-23", "tv-22"]);
+  });
+});
+
+describe("Watch: franchises (task 8.8, TASK-199; E9)", () => {
+  it("Star Wars, 7 of 14 watched, is in the middle with its next title; Andor 1 of 2 is beside it, The Mandalorian waits (AC-2)", async () => {
+    await seedStarWars(sql, "2026-12-01");
+    const p = await q.progressRows(USER);
+    expect(find(p.middle, "franchise", "star-wars")).toMatchObject({
+      medium: "watch", name: "Star Wars", read: 7, total: 14, parentKind: null, parentId: null,
+      next: { id: "movie-9007", label: "The Force Awakens", ordinal: null },
+    });
+    expect(find(p.middle, "show", "tv-9013")).toMatchObject({ read: 1, total: 2, next: { id: "tv-9013-s2", label: "season 2" } });
+    expect(keys(p.waiting)).toEqual(["show:tv-9011"]);
+  });
+
+  it("a franchise's next is its first title not watched in release order, a show named with its season, a dropped title skipped", async () => {
+    await watchedFilm("movie-1");
+    await film(sql, "movie-2", { status: "dropped" });
+    await show(sql, "tv-1", 3, { name: "Andor" });
+    await season(sql, "tv-1", 1, "watched", { watched: "2026-01-01" });
+    await film(sql, "movie-3", { status: "to_watch" });
+    await franchise("f", ["movie-1", "movie-2", "tv-1", "movie-3"]);
+    expect(find((await q.progressRows(USER)).middle, "franchise", "f")).toMatchObject({
+      read: 1, total: 4, next: { id: "tv-1", label: "Andor S2" },
+    });
+  });
+
+  it("every title watched, two or more: Completed with the month of the last; one title, or none watched, is on no tab (AC-3)", async () => {
+    await watchedFilm("movie-1", "2026-02-10");
+    await watchedFilm("movie-2", "2026-03-20");
+    await franchise("done", ["movie-1", "movie-2"]);
+    await watchedFilm("movie-3");
+    await franchise("solo", ["movie-3"]);
+    await film(sql, "movie-4", { status: "to_watch" });
+    await film(sql, "movie-5", { status: "watching" });
+    await franchise("none", ["movie-4", "movie-5"]);
+
+    const p = await q.progressRows(USER);
+    expect(keys(p.completed)).toEqual(["franchise:done"]);
+    expect(find(p.completed, "franchise", "done")).toMatchObject({ read: 2, total: 2, next: null, finishedMonth: "2026-03" });
+    expect([...p.middle, ...p.onHold, ...p.waiting]).toEqual([]);
+  });
+
+  it("a franchise holding a caught-up show is not done: it waits, as the show does (AC-3)", async () => {
+    await watchedFilm("movie-1");
+    await show(sql, "tv-1", 1, { tmdbStatus: "Returning Series" });
+    await season(sql, "tv-1", 1, "watched", { watched: "2026-01-01" });
+    await franchise("f", ["movie-1", "tv-1"]);
+    const p = await q.progressRows(USER);
+    expect(keys(p.waiting)).toEqual(["franchise:f", "show:tv-1"]);
+    expect(find(p.waiting, "franchise", "f")).toMatchObject({ read: 2, total: 2, waiting: true, next: null });
+    expect(p.completed).toEqual([]);
+  });
+
+  it("a removed title is in no count, and each row's read and total are franchise_progress's and show_progress's", async () => {
+    await watchedFilm("movie-1");
+    await film(sql, "movie-2", { status: "to_watch" });
+    await film(sql, "movie-3", { status: "to_watch", deleted: true });
+    await show(sql, "tv-1", 3);
+    await season(sql, "tv-1", 1, "watched", { watched: "2026-01-01" });
+    await franchise("f", ["movie-1", "movie-2", "movie-3", "tv-1"]);
+    const p = await q.progressRows(USER);
+    const [fp] = await sql`SELECT watched_titles, total_titles FROM franchise_progress WHERE franchise_id = 'f'`;
+    const [sp] = await sql`SELECT watched_seasons, total_seasons FROM show_progress WHERE title_id = 'tv-1'`;
+    expect(find(p.middle, "franchise", "f")).toMatchObject({ read: fp.watched_titles, total: fp.total_titles });
+    expect(find(p.middle, "franchise", "f")).toMatchObject({ read: 1, total: 3 });
+    expect(find(p.middle, "show", "tv-1")).toMatchObject({ read: sp.watched_seasons, total: sp.total_seasons });
+  });
+
+  it("rows beside books and comics are one statement and a read: nothing in the watch tables changes (AC-4)", async () => {
+    await seedStarWars(sql, "2026-12-01");
+    await series("s", 5, 2, { follow: "reading" });
+    await run("r3", 10, 3);
+    const TABLES = ["titles", "seasons", "season_status", "title_status", "watch_events", "franchises", "franchise_titles"] as const;
+    const snapshot = async () =>
+      Promise.all(TABLES.map(async (t) =>
+        (await sql`SELECT count(*)::int AS n, md5(COALESCE(string_agg(x::text, '|' ORDER BY x::text), '')) AS h FROM ${sql(t)} x`)[0]));
+    const before = await snapshot();
+    sent.length = 0;
+    const p = await q.progressRows(USER);
+    expect(sent).toHaveLength(1);
+    expect(await snapshot()).toEqual(before);
+    // The books and comics rows are the same as without watch's.
+    expect(keys(p.middle)).toEqual(["franchise:star-wars", "run:r3", "series:s", "show:tv-9013"]);
   });
 });

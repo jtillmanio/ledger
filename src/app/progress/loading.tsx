@@ -1,7 +1,7 @@
 import { Bar, LoadingMain } from "@/components/Skeleton";
 
 // Painted the moment a tap lands (task 0.9): the loaded geometry in --sunk, so nothing jumps when the rows
-// arrive. The title and its line, the tab strip, the three chips, then rows as `ProgressRows` draws them: the
+// arrive. The title and its line, the tab strip, the four chips, then rows as `ProgressRows` draws them: the
 // glyph, the name and the count, the meter and the next line.
 export default function Loading() {
   return (
@@ -10,7 +10,7 @@ export default function Loading() {
         <div className="series-head"><Bar w="6rem" className="sk-h1" /><Bar w="19rem" className="sk-line" /></div>
         <span className="sk sk-tabs" />
         <div className="filters genre-row prog-chips">
-          {["3rem", "4rem", "4.5rem"].map((w) => <Bar key={w} w={w} className="sk-chip" />)}
+          {["3rem", "4rem", "4.5rem", "3.5rem"].map((w) => <Bar key={w} w={w} className="sk-chip" />)}
         </div>
         {/* The *Sort* row (task 5.47): one dropdown chip, 44px below 768px. */}
         <div className="filters list-sort"><Bar w="9.5rem" className="sk-chip sk-dd" /></div>

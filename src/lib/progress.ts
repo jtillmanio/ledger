@@ -7,8 +7,8 @@ import { listHref, type Dir, type ListSort } from "@/lib/list-sort";
 export const PROGRESS_TABS = ["middle", "completed"] as const;
 export type ProgressTab = (typeof PROGRESS_TABS)[number];
 
-/** The chips *All · Books · Comics*; *Watch*, *Music* and *Games* join with their rows (8.8, 9.6, 10.3). */
-export const MEDIUMS = ["all", "books", "comics"] as const;
+/** The chips *All · Books · Comics · Watch* (E9's order); *Music* and *Games* join with their rows (9.6, 10.3). */
+export const MEDIUMS = ["all", "books", "comics", "watch"] as const;
 export type MediumChip = (typeof MEDIUMS)[number];
 
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -29,7 +29,7 @@ export function progressHref(tab: ProgressTab, medium: MediumChip, sort?: ListSo
   return listHref("progress", { tab, medium }, sort, dir);
 }
 
-/** The rows the chip keeps: *All* every one, *Books* the books rows, *Comics* the comics rows. */
+/** The rows the chip keeps: *All* every one, else the rows of that medium (*Books*, *Comics*, *Watch*). */
 export function byMedium(rows: ProgressRow[], medium: MediumChip): ProgressRow[] {
   return medium === "all" ? rows : rows.filter((r) => r.medium === medium);
 }
@@ -72,8 +72,8 @@ function isUnder(of: ProgressNode, node: ProgressNode, nodes: Map<string, Progre
 }
 
 /**
- * Where a row opens, or null where no page exists yet (5.2's track page, a subseries' page): such a row is
- * text, not a link. A run opens at its resume pointer's row on *In the middle of* (`#p-n`, task 1.6).
+ * Where a row opens, or null where no page exists yet (5.2's track page, a subseries' page, a franchise's, which
+ * TASK-194 builds): such a row is text, not a link. A show opens its sheet (task 8.8). A run opens at its resume pointer's row on *In the middle of* (`#p-n`, task 1.6).
  */
 export function rowHref(row: ProgressRow, tab: ProgressTab): string | null {
   const id = encodeURIComponent(row.id);
@@ -83,12 +83,14 @@ export function rowHref(row: ProgressRow, tab: ProgressTab): string | null {
     case "author": return `/books/authors/${id}`;
     case "shelf": return `/books/shelves/${id}`;
     case "run": return tab === "middle" && row.next?.ordinal != null ? `/comics/${id}#p-${row.next.ordinal}` : `/comics/${id}`;
+    case "show": return `/watch/title/${id}`;
     default: return null;
   }
 }
 
 const KIND_NAME = {
   series: "Series", subseries: "Subseries", universe: "Universe", author: "Author", shelf: "Shelf", run: "Run", track: "Track",
+  show: "Show", franchise: "Franchise",
 } as const;
 
 /**

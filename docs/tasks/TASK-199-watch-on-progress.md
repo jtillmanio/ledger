@@ -1,14 +1,14 @@
 ---
 id: TASK-199
 title: 8.8 Watch status: In flight · Up next · Done (2 of 3) — shows and franchises on /progress
-status: Ready
+status: In progress
 depends_on: [TASK-198, TASK-193]
 size: M
 model: sonnet
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: b3509686
 ---
 
 # TASK-199 — 8.8 Watch status: In flight · Up next · Done (2 of 3) — shows and franchises on /progress
@@ -61,7 +61,34 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+_Approved by the owner at the invocation ("approve plan with recommendations"), 2026-12-15; the recommended answers below are the ones taken._
+
+**Decisions the plan takes (recommendations)**
+
+1. **A show's "next" season is the season under way, else the first unwatched** (the dashboard's Paused rule: S1 watched, S2 `to_watch`, S3 `watching` → S3). One SQL rule in `src/db/watch-queries.ts` is used by `watchPaused`, `watchInFlight` (so `/watch/status` follows it) and `progressRows`. No view change.
+2. **Rows:** a show is a row (`kind: show`, `medium: watch`), read/total = seasons watched / seasons (1 and up); a franchise is a row (`kind: franchise`), read/total = `franchise_progress` watched/total titles, flat (no nesting; `franchise_progress` counts own titles only, nested franchises are TASK-194's question). Films are not rows (a film has no fraction; E9 draws franchise and show only).
+3. **Sections (MR-D23, E9):** show `watching` → *In the middle of*; `caught_up` → the existing collapsed *Waiting for the next one* group, its row saying *Waiting for a new season*; `watched` → *Completed*; `dropped`, `parked`, `to_watch`, `unknown` on no tab. Franchise with some but not all titles watched → in the middle; all watched and two titles or more → *Completed*, except a franchise holding a `caught_up` show, which waits (a returning show is not done, the Check's last sentence). A franchise's next is its first unwatched title in release order, not dropped or parked (*Andor S2*, or a film's name).
+4. **Links:** a show opens `/watch/title/<id>`. **A franchise has no page yet** (TASK-194 builds it, proposed `/watch/franchise/[id]`; nav `/watch/franchises` is disabled), so by `rowHref`'s own rule (null where no page exists) a franchise row is text for now. AC-2's "each a link" is therefore met for shows only; TASK-194 gets a follow-up to turn the franchise's href on, in one line in `rowHref`. Flagged to the owner in the final report.
+5. **Chip:** `MEDIUMS` gains `watch` after `comics` (E9's order; *Music*, *Games* join with 9.6, 10.3). Glyph `tv`; empty state per chip: *Nothing in the middle.* / *Nothing completed yet.* with *Open Watch* → `/watch`.
+6. Sorting and the finish month: a show's `last_on` is its last touch (`watchInFlight`'s rule), a franchise's the latest over its titles; completed rows carry that month.
+
+**Steps**
+1. Tests first (red): `test/progress-page.test.ts` (rows per section, counts = views, Check's fixtures, caught_up, dropped/parked/film absent, franchise sections and next, read-only), `test/progress-lib.test.ts` (chip, `byMedium`, `rowHref`, `kindLabel`), `test/progress-rows.test.tsx` (glyph, badge, no link on a franchise, empty state), `test/watch-status-tabs.test.ts` (the S1/S2/S3 case, one rule on both screens).
+2. `watch-queries.ts`: the shared next-season rule; `watchInFlight` and `watchPaused` use it.
+3. `queries.ts`: `ProgressRow` gains `watch` / `show` / `franchise`; two CTEs, `show_rows` and `franchise_rows`, in `progressRows`.
+4. `lib/progress.ts`, `components/ProgressRows.tsx`, `app/progress/page.tsx`: the chip, hrefs, kind words, glyph, waiting label, empty state.
+5. `test/e2e/progress.spec.ts`: Watch chip, rows, empty state, the floor (axe, 24px chip, contrast, screenshots at each width) via the spec's existing helpers.
+6. Redraw `design/mockups.html` § `progress` and `design/mockups-index.md` (the Watch chip and E9's two rows), as `ui.redrawFiles` asks.
+
+**Files:** `src/db/queries.ts`, `src/db/watch-queries.ts`, `src/lib/progress.ts`, `src/components/ProgressRows.tsx`, `src/app/progress/page.tsx`, `design/mockups.html`, `design/mockups-index.md`, `test/progress-lib.test.ts`, `test/progress-page.test.ts`, `test/progress-rows.test.tsx`, `test/watch-status-tabs.test.ts`, `test/e2e/progress.spec.ts` (all but the last two and the mockups are in or beside "Files likely touched"; `watch-queries.ts`, `watch-status-tabs.test.ts` come from TASK-198's open question).
+
+**Test strategy:** AC-1 → `progress-page.test.ts` "the Check: 1 of 3 watched is in the middle only, all watched Completed, nothing written to `title_status`, a dropped film on no tab, a caught-up show waiting" (the filter and Up next clauses are TASK-198's). AC-2 → `progress-page.test.ts` + `progress-rows.test.tsx` (show a link; franchise text, see 4). AC-3 → `progress-page.test.ts` completed + caught_up. AC-4 → `progress-page.test.ts`/`progress-lib.test.ts` `byMedium`. AC-5 → `e2e/progress.spec.ts`.
+
+**Risks:** the shared next-season rule changes which season `/watch/status`'s verb marks when a later season is under way (intended); `etl/views.sql` is untouched (no catalog-column pin). Size: 6 source files + docs, no schema, under the split limit.
+
+**Follow-ups (planned)**
+- TASK-194: link the franchise row once the page exists → `docs/tasks/TASK-194-franchise-page.md` § Context.
+- A nested franchise's rows on `/progress` and a parent's progress (TASK-193's open question) → TASK-194 § Context.
 
 ## Review log
 

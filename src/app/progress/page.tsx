@@ -15,11 +15,11 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Progress · Ledger" };
 
 const TAB_NAMES: Record<ProgressTab, string> = { middle: "In the middle of", completed: "Completed" };
-const CHIP_NAMES: Record<MediumChip, string> = { all: "All", books: "Books", comics: "Comics" };
+const CHIP_NAMES: Record<MediumChip, string> = { all: "All", books: "Books", comics: "Comics", watch: "Watch" };
 
 /**
  * Progress (task 5.12; mockup `progress`; F-69, D-109): everything you are in the middle of and everything you
- * have completed, books and comics together or one medium at a time (*All · Books · Comics*), the bigger things
+ * have completed, books, comics and watch together or one medium at a time (*All · Books · Comics · Watch*), the bigger things
  * with their parts nested beneath them (D-119). The tab (`?tab=`) and the chip (`?medium=`) are real links, so a
  * reload keeps both, and the heading names the medium chosen (5.44: the nav's Progress opens on yours). *On hold* (D-118)
  * and *Waiting for the next one* (5.43, D-224) are collapsed groups under *In the middle of*, each absent when empty. One read, nothing stored

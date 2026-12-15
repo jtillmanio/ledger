@@ -113,11 +113,11 @@ export function withLastRun(items: NavItem[], runId: string | null): NavItem[] {
 
 /**
  * Where the nav's Progress opens (task 5.44, D-224 (4), amending D-109's *All*): on the medium you came from,
- * as the page's chip spells it. Comics and books have a chip; watch has none until its rows (8.8), and no
- * medium at all (a fresh device on /inbox) is *All*.
+ * as the page's chip spells it. Books, comics and (since its rows, task 8.8) watch have a chip, and no medium at
+ * all (a fresh device on /inbox) is *All*.
  */
 export const progressNavHref = (medium: Medium | null): string =>
-  progressHref("middle", medium === "books" || medium === "comics" ? medium : "all");
+  progressHref("middle", medium === "books" || medium === "comics" || medium === "watch" ? medium : "all");
 
 /**
  * The medium the nav's Progress opens on (5.44): this screen's own, else the last one visited since the page

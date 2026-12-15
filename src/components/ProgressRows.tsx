@@ -7,10 +7,13 @@ import {
   finishedLabel, kindLabel, nestRows, rowHref, type MediumChip, type ProgressNode, type ProgressTab,
 } from "@/lib/progress";
 
-const MEDIUM_NAME = { books: "Books", comics: "Comics" } as const;
+const MEDIUM_NAME = { books: "Books", comics: "Comics", watch: "Watch" } as const;
+const MEDIUM_ICON = { books: "book", comics: "book-open", watch: "tv" } as const;
 
-/** A waiting series' state in words (task 5.43): caught up, or caught up on what the Library holds. */
-export function waitingLabel(missing: number): string {
+/** A waiting series' state in words (task 5.43): caught up, or caught up on what the Library holds. A show (or a
+ * franchise holding one) caught up on a returning show says so as the status tab does (task 8.8, MR-D15). */
+export function waitingLabel(missing: number, medium: ProgressRow["medium"] = "books"): string {
+  if (medium === "watch") return "Waiting for a new season";
   return missing > 0 ? `Waiting · ${missing} not in the Library` : "Waiting for the next one";
 }
 
@@ -38,7 +41,7 @@ function Node({ node, tab }: { node: ProgressNode; tab: ProgressTab }) {
     <li className="prog-li" data-kind={row.kind} data-medium={row.medium}>
       <div className="row prog-item">
         <span className="prog-glyph">
-          <Icon name={row.medium === "comics" ? "book-open" : "book"} />
+          <Icon name={MEDIUM_ICON[row.medium]} />
           <span className="sr-only">{MEDIUM_NAME[row.medium]}</span>
         </span>
         <div className="rb">
@@ -54,7 +57,7 @@ function Node({ node, tab }: { node: ProgressNode; tab: ProgressTab }) {
             <span className="emeter" aria-hidden="true"><i style={{ width: `${fillShare(row.read, row.total) * 100}%` }} /></span>
           )}
           {row.rereading && <div className="rs prog-state">{rereadingLabel(row.read, row.total)}</div>}
-          {row.waiting && <div className="rs prog-state">{waitingLabel(row.missing)}</div>}
+          {row.waiting && <div className="rs prog-state">{waitingLabel(row.missing, row.medium)}</div>}
           {tab === "middle" && row.next && <div className="rs prog-next">Next: {row.next.label}</div>}
           {when && <div className="rs prog-next">{when}</div>}
         </div>
@@ -85,14 +88,19 @@ export default function ProgressRows({ rows, tab, label }: { rows: ProgressRow[]
  * action is the Library, or the run list on *Comics*; *Completed* says what lands there.
  */
 export function ProgressEmpty({ tab, medium }: { tab: ProgressTab; medium: MediumChip }) {
-  const action = medium === "comics" ? { href: "/comics/runs", label: "Open Runs" } : { href: "/books/list", label: "Open the Library" };
+  const action = medium === "comics" ? { href: "/comics/runs", label: "Open Runs" }
+    : medium === "watch" ? { href: "/watch", label: "Open Watch" }
+    : { href: "/books/list", label: "Open the Library" };
   return tab === "middle" ? (
     <EmptySlate title="Nothing in the middle." href={action.href} label={action.label}>
-      {medium === "comics" ? "Runs you start land here." : "Follow a series as Reading to see it here."}
+      {medium === "comics" ? "Runs you start land here."
+        : medium === "watch" ? "A show you have started, or a franchise part-watched, lands here."
+        : "Follow a series as Reading to see it here."}
     </EmptySlate>
   ) : (
     <EmptySlate title="Nothing completed yet." href={action.href} label={action.label}>
-      A series, shelf or run with every book or issue read lands here.
+      {medium === "watch" ? "A show or franchise with every season or title watched lands here."
+        : "A series, shelf or run with every book or issue read lands here."}
     </EmptySlate>
   );
 }

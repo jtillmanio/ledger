@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import type { ProgressRow } from "../src/db/queries";
 import {
-  byMedium, finishedLabel, nestRows, parseMedium, parseProgressTab, progressHref, rowHref,
+  byMedium, finishedLabel, kindLabel, MEDIUMS, nestRows, parseMedium, parseProgressTab, progressHref, rowHref,
 } from "../src/lib/progress";
 
 const row = (over: Partial<ProgressRow> & Pick<ProgressRow, "kind" | "id">): ProgressRow => ({
@@ -20,12 +20,20 @@ describe("the tab and the chip", () => {
     expect(parseProgressTab("nonsense")).toBe("middle");
   });
 
-  it("parses ?medium=: All unless Books or Comics is asked for", () => {
+  it("parses ?medium=: All unless Books, Comics or Watch is asked for", () => {
     expect(parseMedium(undefined)).toBe("all");
     expect(parseMedium("books")).toBe("books");
     expect(parseMedium("comics")).toBe("comics");
     expect(parseMedium(["comics"])).toBe("comics");
-    expect(parseMedium("watch")).toBe("all");
+    expect(parseMedium("watch")).toBe("watch");
+    expect(parseMedium(["watch", "books"])).toBe("watch");
+    expect(parseMedium("music")).toBe("all");
+  });
+
+  it("the chips run All, Books, Comics, Watch (E9's order); Music and Games join with 9.6 and 10.3 (AC-4)", () => {
+    expect(MEDIUMS).toEqual(["all", "books", "comics", "watch"]);
+    expect(progressHref("middle", "watch")).toBe("/progress?medium=watch");
+    expect(progressHref("completed", "watch")).toBe("/progress?tab=completed&medium=watch");
   });
 
   it("a link names only what differs from the default, and keeps the other choice", () => {
@@ -40,6 +48,17 @@ describe("the tab and the chip", () => {
     expect(byMedium(rows, "all").map((r) => r.id)).toEqual(["s", "r"]);
     expect(byMedium(rows, "books").map((r) => r.id)).toEqual(["s"]);
     expect(byMedium(rows, "comics").map((r) => r.id)).toEqual(["r"]);
+  });
+
+  it("the Watch chip keeps the watch rows alone, and Books and Comics list none of them (AC-4)", () => {
+    const rows = [
+      row({ kind: "series", id: "s" }), row({ kind: "run", id: "r", medium: "comics" }),
+      row({ kind: "show", id: "tv", medium: "watch" }), row({ kind: "franchise", id: "f", medium: "watch" }),
+    ];
+    expect(byMedium(rows, "watch").map((r) => r.id)).toEqual(["tv", "f"]);
+    expect(byMedium(rows, "books").map((r) => r.id)).toEqual(["s"]);
+    expect(byMedium(rows, "comics").map((r) => r.id)).toEqual(["r"]);
+    expect(byMedium(rows, "all")).toHaveLength(4);
   });
 });
 
@@ -97,9 +116,26 @@ describe("where a row opens", () => {
     expect(rowHref(row({ kind: "run", id: "r", medium: "comics", next }), "completed")).toBe("/comics/r");
   });
 
+  it("a show opens its sheet (AC-2)", () => {
+    expect(rowHref(row({ kind: "show", id: "tv-1399", medium: "watch" }), "middle")).toBe("/watch/title/tv-1399");
+    expect(rowHref(row({ kind: "show", id: "tv-1399", medium: "watch" }), "completed")).toBe("/watch/title/tv-1399");
+  });
+
+  it("a franchise has no page yet (TASK-194's): text, not a link", () => {
+    expect(rowHref(row({ kind: "franchise", id: "star-wars", medium: "watch" }), "middle")).toBeNull();
+  });
+
   it("a subseries and a track have no page yet: not links", () => {
     expect(rowHref(row({ kind: "subseries", id: "x" }), "middle")).toBeNull();
     expect(rowHref(row({ kind: "track", id: "t", medium: "comics" }), "middle")).toBeNull();
+  });
+});
+
+describe("what a row is, in words", () => {
+  it("names a show and a franchise as E9 does", () => {
+    expect(kindLabel({ kind: "show", subseries: 0 })).toBe("Show");
+    expect(kindLabel({ kind: "franchise", subseries: 0 })).toBe("Franchise");
+    expect(kindLabel({ kind: "series", subseries: 6 })).toBe("Series · 6 subseries");
   });
 });
 
