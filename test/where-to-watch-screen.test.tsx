@@ -13,7 +13,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {}, push:
 
 import { TMDB_CREDIT, TmdbCredit } from "../src/components/TmdbCredit";
 import WhereToWatch, { RefreshWhereToWatch, WhereLine } from "../src/components/WhereToWatch";
-import { STALE_AFTER_DAYS, whereLine, whereToWatch, type WhereSnapshot } from "../src/lib/where-to-watch";
+import { STALE_AFTER_DAYS, whereToWatch, type WhereSnapshot } from "../src/lib/where-to-watch";
 
 /** Noon Eastern on 14 Dec 2026: the tests' "now". */
 const NOW = new Date("2026-12-14T17:00:00Z");
@@ -48,12 +48,14 @@ describe("whereToWatch: a snapshot in words (AC-2)", () => {
     expect(v.paid).toEqual(["Apple TV", "Amazon Video"]);
   });
 
-  it("the hero's one line: names and date, nothing listed, never checked, out of date", () => {
-    expect(whereLine(whereToWatch(snap(ago(1), [["Disney+", "flatrate"]]), NOW))).toBe("Disney+ · as of 13 Dec");
-    expect(whereLine(whereToWatch(snap(ago(1), [["Apple TV", "buy"]]), NOW))).toBe("Rent or buy · as of 13 Dec");
-    expect(whereLine(whereToWatch(snap(ago(1)), NOW))).toBe("Not streaming · checked 13 Dec");
-    expect(whereLine(whereToWatch(snap(null), NOW))).toBe("Not checked yet");
-    expect(whereLine(whereToWatch(snap(ago(40), [["Disney+", "flatrate"]]), NOW))).toBe("Disney+ · as of 4 Nov · out of date");
+  it("the hero's one line, as drawn: names and date, rent or buy, nothing listed, never checked, out of date", () => {
+    const line = (s: WhereSnapshot) => renderToStaticMarkup(createElement(WhereLine, { titleId: "tv-1", snapshot: s, now: NOW.toISOString() }))
+      .replace(/<[^>]+>/g, "");
+    expect(line(snap(ago(1), [["Disney+", "flatrate"]]))).toBe("Where to watch: Disney+ · as of 13 Dec");
+    expect(line(snap(ago(1), [["Apple TV", "buy"]]))).toBe("Where to watch: Rent or buy · as of 13 Dec");
+    expect(line(snap(ago(1)))).toBe("Where to watch: Not streaming · checked 13 Dec");
+    expect(line(snap(null))).toBe("Where to watch: Not checked yet");
+    expect(line(snap(ago(40), [["Disney+", "flatrate"]]))).toBe("Where to watch: Disney+ · as of 4 Nov · out of date");
   });
 });
 

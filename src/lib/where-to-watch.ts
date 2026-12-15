@@ -48,16 +48,3 @@ export function whereToWatch(s: WhereSnapshot, now: Date = new Date()): WhereVie
 
 /** Whether the snapshot lists anything at all. */
 export const listed = (v: WhereView) => v.streams.length + v.paid.length > 0;
-
-/**
- * The hero's one line (B1: *Where to watch: Disney+ · as of 3 Nov*, after its label): the streaming services, or
- * *Rent or buy* when it only rents or sells; *Not streaming · checked 3 Nov*; *Not checked yet*; and
- * *· out of date* after a check more than 30 days old.
- */
-export function whereLine(v: WhereView): string {
-  if (!v.checked) return "Not checked yet";
-  const words = v.streams.length ? `${v.streams.join(", ")} · as of ${v.asOf}`
-    : v.paid.length ? `Rent or buy · as of ${v.asOf}`
-      : `Not streaming · checked ${v.asOf}`;
-  return v.stale ? `${words} · out of date` : words;
-}
