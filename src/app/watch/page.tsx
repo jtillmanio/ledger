@@ -90,7 +90,7 @@ export default async function Watch({ searchParams }: { searchParams: Promise<Re
 
         <div className="dash-cols">
           <div className="dash-main">
-            <WatchNow rows={now} imageBase={DEFAULT_IMAGE_BASE} />
+            <WatchNow rows={now} imageBase={DEFAULT_IMAGE_BASE} now={new Date().toISOString()} />
             <WatchUpNext upNext={upNext} filter={filter} imageBase={DEFAULT_IMAGE_BASE} />
             {position && <WatchPosition row={position} />}
           </div>

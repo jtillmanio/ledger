@@ -238,6 +238,24 @@ describe("Now", () => {
     }
     expect(await nowIds()).toEqual(["tv-2", "tv-3", "tv-1"]);
   });
+
+  it("each row carries its title's US where-to-watch snapshot in the same statement (task 8.9, TASK-205)", async () => {
+    await show(sql, "tv-1", 2, { name: "Andor" });
+    await season(sql, "tv-1", 1, "watching", { started: daysBefore(DAY, 1) });
+    await film(sql, "movie-2", { name: "Dune", status: "watching" });
+    await film(sql, "movie-3", { name: "Unchecked", status: "watching" });
+    await sql`INSERT INTO title_provider_checks (title_id, region, fetched_at) VALUES
+      ('tv-1', 'US', '2026-06-01T16:00:00Z'), ('movie-2', 'US', '2026-06-02T16:00:00Z'), ('movie-3', 'GB', now())`;
+    await sql`INSERT INTO title_providers (title_id, region, provider, kind, fetched_at) VALUES
+      ('tv-1', 'US', 'Disney+', 'flatrate', '2026-06-01T16:00:00Z'), ('movie-3', 'GB', 'Netflix', 'flatrate', now())`;
+    const now = await w.watchNow(DAY);
+    const by = new Map(now.map((r) => [r.id, r.where]));
+    expect(by.get("tv-1")!.providers).toEqual([{ provider: "Disney+", kind: "flatrate" }]);
+    expect(new Date(by.get("tv-1")!.checked_at!).toISOString()).toBe("2026-06-01T16:00:00.000Z");
+    expect(by.get("movie-2")!.providers).toEqual([]);
+    expect(by.get("movie-2")!.checked_at).not.toBeNull();
+    expect(by.get("movie-3")).toEqual({ checked_at: null, providers: [] });
+  });
 });
 
 describe("dropped and removed titles (AC-3)", () => {

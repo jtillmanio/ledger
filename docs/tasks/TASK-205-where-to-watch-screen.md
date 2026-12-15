@@ -1,14 +1,14 @@
 ---
 id: TASK-205
 title: 8.9 Refresh shows (3 of 3) — where to watch on screen: dated providers, the filter, JustWatch's credit
-status: Ready
+status: In progress
 depends_on: [TASK-204, TASK-190, TASK-191]
 size: M
 model: sonnet
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 429428f3
 ---
 
 # TASK-205 — 8.9 Refresh shows (3 of 3) — where to watch on screen: dated providers, the filter, JustWatch's credit
@@ -75,9 +75,69 @@ with recorded fixtures:
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- The *Where to watch* filter offers and matches streaming kinds only (flatrate, free, ads), never rent or buy:
+  a candidate decision (approved at plan)
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved by the owner, 2026-12-14 ("approve plan with recommendations"). Run in an Opus session though the task
+is `model: sonnet`: the owner asked for the whole flow in this session.
+
+**Steps**
+
+1. `src/lib/where-to-watch.ts` (new): one pure helper reads a snapshot (`checked_at`, the provider rows, `now`)
+   as `never` (no check row), `none` (checked, nothing listed: *Not streaming · checked 3 Oct*), `fresh`, or
+   `stale` (checked more than 30 days ago); the names, streaming first (flatrate, free, ads), then *Rent or buy:
+   …*; the check's Eastern day, *as of 3 Oct* (`easternDay`, `dayWhen`).
+2. `src/db/watch-queries.ts`: `watchTitle` and `watchNow` read the snapshot (the US check's `fetched_at` and the
+   rows) inside their own statement, so no page gains a query: `/watch` stays 6 queries in one wave, not the 7
+   TASK-197's note expected, and `/watch/title/[id]` stays 1. `watchFacets` adds `providers` (streaming kinds,
+   live listed titles, most titles first); `listRows` adds `provider` as an `EXISTS` on `title_providers`
+   (US, streaming kinds).
+3. The filter offers and matches streaming kinds only (flatrate, free, ads): with rent and buy nearly every film
+   is on Apple TV and Amazon (recommendation, approved; a candidate decision at close-out).
+4. `src/lib/watch-filters.ts`: `provider=<name>` in `WatchFilter`, `parseWatchFilter`, `watchFilterHref`,
+   `withValue`, `filterWords`; `storedFilter` in watch-queries reads it, so a saved view holds it.
+   `src/components/WatchFilters.tsx`: a *Where to watch* chip (phone, tablet) and dropdown (rail), as Network's.
+5. `src/components/WhereToWatch.tsx` (new, client): the sheet's row (names, *as of*, greyed `--faint` and struck
+   `--faint-deco` with *out of date* in words when stale) and *Check where to watch* / *Check now* (`POST
+   /api/watch/providers { titleId }`), which updates the row in place, with pending (`aria-busy`) and error
+   states (rate-limited with its wait, no key, failed); and `RefreshWhereToWatch`, the list's *Refresh where to
+   watch · N titles* over the rows shown, sent 50 at a time, waiting out `retryIn`, then *Refreshed 38 titles ·
+   2 couldn't be checked*, and `router.refresh()`.
+6. `src/components/TitleDetail.tsx`: a *Where to watch* row in *Your record* (B22). `src/components/WatchNow.tsx`:
+   the hero's grey link *Where to watch: Disney+ · as of 3 Nov* (B1) in the same states.
+   `src/app/watch/list/page.tsx`: the bulk refresh under the rows.
+7. `src/components/TmdbCredit.tsx`: *Where to watch: JustWatch.* after TMDB's sentence, as B1, B20 and B22 draw it.
+   `src/app/globals.css`: the row, the stale state, the hero link.
+8. `design/mockups.html` `watchlistpage` frame and `design/mockups-index.md`: the *Where to watch* chip and the
+   bulk refresh, redrawn (ui.redrawFiles).
+
+**Files**: the eight steps' files; not in *Files likely touched*: `src/lib/where-to-watch.ts`,
+`src/db/watch-queries.ts` (where the reads are; `queries.ts` has none), `src/components/WatchNow.tsx` (TASK-197's
+note), `src/app/globals.css`, the two design files, and the tests below.
+
+**Test strategy**
+
+- AC-1: `test/watch-filters.test.ts` *the Netflix filter shows only titles whose latest snapshot lists Netflix*
+  (a removed title and a rent-only one left out); `test/e2e/watch-credit.spec.ts` and
+  `test/e2e/watch-add.spec.ts`'s credit text with JustWatch's sentence; `test/where-to-watch-screen.test.tsx`
+  renders `TmdbCredit` with it.
+- AC-2: `test/where-to-watch-screen.test.tsx` (31 days stale, yesterday fresh, the words); the e2e (greyed and
+  struck at 31 days, normal at 1).
+- AC-3: `test/e2e/where-to-watch.spec.ts` with the POST fulfilled from a recorded answer: the date updates
+  without a reload; the bulk refresh says how many it refreshed.
+- AC-4: `test/watch-filters.test.ts` (the facets offer only providers some live title lists; provider + kind
+  combine; the key round-trips through the URL and `storedFilter`); the e2e chooses Netflix with Film.
+- AC-5: the e2e's floor test (axe, contrast in light and dark, the four states, screenshots at each
+  `ui.viewports` width); `test/watch-detail.test.tsx` and `test/watch-dashboard.test.ts` for the reads.
+
+**Risks**: about 12 files besides tests, over the split threshold; kept whole (owner-approved recommendation):
+it is already the last of a three-way split, every piece reads the one helper, and there is no schema change.
+The new spec may trip `e2e-budget`; `e2e-growth` needs the owner's word, so ask.
+
+**Follow-ups**: the streaming-only filter, a candidate decision → `docs/review/decisions.md` (propose at
+close-out).
 
 ## Review log
 

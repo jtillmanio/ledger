@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArtCover } from "@/components/Cover";
 import CoverImage from "@/components/CoverImage";
 import { useUndo } from "@/components/Undo";
+import { WhereLine } from "@/components/WhereToWatch";
 import type { WatchNowRow } from "@/db/watch-queries";
 import { dayWhen, runtimeWords } from "@/lib/format";
 import { titleHref } from "@/lib/watch-filters";
@@ -33,10 +34,11 @@ function facts(row: WatchNowRow): string {
  * the first row of `watchNow` as the hero, on `--r-hero`, led by a 16:9 still (the title's backdrop; the neutral
  * box without one), *Up now*, its name (a link to its sheet, which agrees on its state), the season as the unit,
  * **S2**, and its facts; a show's *1 of 2 seasons watched · Started 2 Nov*. Every other row is an *Also* line
- * under it, each with its own *Mark S4 watched*; the hero's own verb is the thumb bar's (the header's from
+ * under it, each with its own *Mark S4 watched*; under the hero's facts, *Where to watch: Disney+ · as of 3 Nov* (task
+ * 8.9, TASK-205; B1), a grey link to its sheet, dated against `now`, the page's render; the hero's own verb is the thumb bar's (the header's from
  * 1024px), never drawn twice. A film reads *Mark watched*. With nothing under way, a calm line, never blank.
  */
-export default function WatchNow({ rows, imageBase }: { rows: WatchNowRow[]; imageBase: string }) {
+export default function WatchNow({ rows, imageBase, now }: { rows: WatchNowRow[]; imageBase: string; now: string }) {
   const [hero, ...others] = rows;
   if (!hero) {
     return (
@@ -73,6 +75,7 @@ export default function WatchNow({ rows, imageBase }: { rows: WatchNowRow[]; ima
                 {day && <span className="watch-started">Started {day}</span>}
               </p>
             )}
+            <p className="watch-where"><WhereLine titleId={hero.id} snapshot={hero.where} now={now} /></p>
           </div>
         </div>
         {others.length > 0 && (

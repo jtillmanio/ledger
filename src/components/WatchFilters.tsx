@@ -14,9 +14,11 @@ import {
 
 /**
  * The watch list's filters (task 8.3, TASK-188; F-51; frames B16 and B19): *All · Film · TV*, then on a phone
- * and a tablet the chips *Genre*, *Network*, *Studio*, *Person* and (once a kind is chosen) *Length*, each a
- * dropdown of links as the Library's (`ChipMenu`); from 1024px the rail: genre chips that wrap, a *Network* and
- * a *Studio* dropdown, the *Person* field and the *Length* segment. Every choice is a link to the list with
+ * and a tablet the chips *Genre*, *Network*, *Studio*, *Where to watch*, *Person* and (once a kind is chosen)
+ * *Length*, each a dropdown of links as the Library's (`ChipMenu`); from 1024px the rail: genre chips that wrap, a
+ * *Network*, a *Studio* and a *Where to watch* dropdown, the *Person* field and the *Length* segment. *Where to
+ * watch* (task 8.9, TASK-205) offers only the services some title streams on in its latest snapshot, and is drawn
+ * only once one does. Every choice is a link to the list with
  * that filter (`watchFilterHref`), so the URL carries it and a reload keeps it. The links are built here, in
  * the browser, from `facets` and `filter`, not in the page's markup (the Library's byte budget, D-175); a
  * dropdown draws its choices only while it is open.
@@ -40,7 +42,7 @@ export default function WatchFilters({ filter, facets }: { filter: WatchFilter; 
     if (!facets.genres.some((f) => f.name === g)) genreChoices.unshift({ label: g, href: href(toggleGenre(filter, g)), current: true });
   }
 
-  const valueChoices = (key: "network" | "studio", names: { name: string }[]): Choice[] => {
+  const valueChoices = (key: "network" | "studio" | "provider", names: { name: string }[]): Choice[] => {
     const now = filter[key];
     const list = names.map((n) => ({ label: n.name, href: href(withValue(filter, key, n.name)), current: n.name === now }));
     if (now && !names.some((n) => n.name === now)) list.unshift({ label: now, href: href(withValue(filter, key, undefined)), current: true });
@@ -48,6 +50,9 @@ export default function WatchFilters({ filter, facets }: { filter: WatchFilter; 
   };
   const networkChoices = valueChoices("network", facets.networks);
   const studioChoices = valueChoices("studio", facets.studios);
+  const providerChoices = valueChoices("provider", facets.providers);
+  // Nothing has been checked yet, and no filter says otherwise: no *Where to watch* control at all.
+  const offerProvider = facets.providers.length > 0 || filter.provider !== undefined;
 
   const bands = filter.kind ? lengthBands(filter.kind) : [];
   const lengthChoices: Choice[] = [
@@ -79,6 +84,10 @@ export default function WatchFilters({ filter, facets }: { filter: WatchFilter; 
           <ChipMenu text={countedLabel("Genre", chosen.length)} group="Genre" choices={genreChoices} />
           <ChipMenu text={filter.network ? `Network: ${filter.network}` : "Network"} group="Network" choices={networkChoices} />
           <ChipMenu text={filter.studio ? `Studio: ${filter.studio}` : "Studio"} group="Studio" choices={studioChoices} />
+          {offerProvider && (
+            <ChipMenu text={filter.provider ? `Where to watch: ${filter.provider}` : "Where to watch"} group="Where to watch"
+              choices={providerChoices} />
+          )}
           {person ? (
             <ChosenPerson words={personWords} clear={person.clear} />
           ) : (
@@ -113,6 +122,13 @@ export default function WatchFilters({ filter, facets }: { filter: WatchFilter; 
           <span className="wf-label">Studio</span>
           <ChipMenu text={filter.studio ?? "Any"} name={`Studio: ${filter.studio ?? "Any"}`} group="Studio" choices={studioChoices} />
         </div>
+        {offerProvider && (
+          <div className="wf-field">
+            <span className="wf-label">Where to watch</span>
+            <ChipMenu text={filter.provider ?? "Any"} name={`Where to watch: ${filter.provider ?? "Any"}`} group="Where to watch"
+              choices={providerChoices} />
+          </div>
+        )}
         <div className="wf-field">
           <span className="wf-label">Person</span>
           {person ? <ChosenPerson words={personWords} clear={person.clear} /> : <PersonField label="Person" filter={filter} />}

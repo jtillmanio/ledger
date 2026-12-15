@@ -7,6 +7,7 @@ import { TmdbCredit } from "@/components/TmdbCredit";
 import WatchFilters from "@/components/WatchFilters";
 import { PutBack, ViewsRow, WatchViewsProvider } from "@/components/WatchViews";
 import WatchSearch from "@/components/WatchSearch";
+import { RefreshWhereToWatch } from "@/components/WhereToWatch";
 import { watchFacets, watchList, watchViewRows, watchViews, type ListRow, type ViewRow, type WatchFacets, type WatchView } from "@/db/watch-queries";
 import { requireUserId } from "@/lib/auth";
 import { WATCH_LIST_PATH, filterWords, isFiltered, parseViewId, parseWatchFilter } from "@/lib/watch-filters";
@@ -35,6 +36,10 @@ export const metadata: Metadata = { title: "Watch list · Ledger" };
 // *Add these N to a shelf…* (task 8.6, TASK-202; frames B16, B18): under the rows of a saved view or a filtered list,
 // it puts every title shown onto a title shelf in the list's order (`AddToTitleShelf`). The shelf doesn't follow
 // the filter afterwards (D-229 (4)). The whole list has none: a filter or a view says what *these* are.
+//
+// Where to watch (task 8.9, TASK-205; D-74, MR-Q22): *Refresh where to watch · N titles* under the rows asks TMDB
+// for the titles shown, only on that tap; the *Where to watch* filter (`provider=`) reads each title's latest
+// snapshot, and a saved view can hold it.
 export default async function WatchList({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requireUserId();
   const params = await searchParams;
@@ -106,6 +111,7 @@ export default async function WatchList({ searchParams }: { searchParams: Promis
                       {rows.map((row) => <TitleRow key={row.id} row={row} added={"added" in row && row.added} menu={menu} />)}
                     </div>
                     {(view || filtered) && <AddToTitleShelf titleIds={rows.map((r) => r.id)} />}
+                    <RefreshWhereToWatch titleIds={rows.map((r) => r.id)} />
                   </>
                 ) : view ? (
                   <div className="slate view-empty">
