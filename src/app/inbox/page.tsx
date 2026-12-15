@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import CarriedNotice from "@/components/CarriedNotice";
@@ -9,7 +10,7 @@ import { requireUserId } from "@/lib/auth";
 import { today } from "@/lib/finish-date";
 import { quarterName } from "@/lib/format";
 import {
-  jotted, parkedReviewLine, planReminderHref, planReminderLine, resolveHref, STARTED_HREF, startedSeriesLine,
+  jotted, parkedMedia, parkedReviewLine, planReminderHref, planReminderLine, resolveHref, STARTED_HREF, startedSeriesLine,
 } from "@/lib/inbox";
 import { folds, leftFrom } from "@/lib/quarter-close";
 
@@ -89,9 +90,10 @@ export default async function Inbox({ searchParams }: { searchParams?: Promise<{
                 <li className="row note parked-review">
                   <span className="rb">
                     <span className="rh"><span className="rt">Parked review</span></span>
-                    <span className="rs"><span className="bdg dn">books</span> {parkedReviewLine(review)}</span>
+                    {/* Every medium's count, a badge for each with something parked (task 8.8, TASK-200, D-182, F3). */}
+                    <span className="rs">{parkedMedia(review).map((m) => <Fragment key={m}><span className="bdg dn">{m}</span>{" "}</Fragment>)}{parkedReviewLine(review)}</span>
                   </span>
-                  <Link prefetch={false} href="/parked" className="btn sec sm" aria-label="Review parked books">Review</Link>
+                  <Link prefetch={false} href="/parked" className="btn sec sm" aria-label="Review parked items">Review</Link>
                 </li>
               )}
               {started > 0 && (

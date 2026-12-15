@@ -68,7 +68,8 @@ const BUDGET: Record<string, { queries: number; waves: number }> = {
   // 7: task 5.37 (TASK-218) adds the started-series count for the *Series you’ve started* row, in the same wave.
   "/inbox": { queries: 7, waves: 2 },
   // The parked review (task 5.15, TASK-111): the parked books and the review's state, together.
-  "/parked": { queries: 2, waves: 1 },
+  // 3: task 8.8 (TASK-200) adds the parked films and shows (`parkedTitles`) for the *Watch* group, in the same wave.
+  "/parked": { queries: 3, waves: 1 },
   // The started-series review (task 5.37, TASK-218): every series it lists, one read.
   "/books/started": { queries: 1, waves: 1 },
   // Task 4.4 adds the last Calibre sync (one scalar row) for the *Calibre* row, in the same wave.
@@ -90,7 +91,8 @@ const BUDGET: Record<string, { queries: number; waves: number }> = {
   // The watch dashboard (task 8.7, TASK-196): whether anything is tracked (the first run), Now, Up next with its
   // chips, Paused and *2026 so far*, TASK-195's reads, and Position's franchise → seasons (TASK-197), one
   // statement each and all in one wave.
-  "/watch": { queries: 6, waves: 1 },
+  // 7: task 8.8 (TASK-200) adds the parked review (one row) for the rollup's *Review N parked →*, in the same wave.
+  "/watch": { queries: 7, waves: 1 },
   // Watch status (task 8.8, TASK-198): In flight, Up next with its chips, and Done with Stopped, one statement
   // each and all in one wave, so the counts on the strip are the rows.
   "/watch/status": { queries: 3, waves: 1 },

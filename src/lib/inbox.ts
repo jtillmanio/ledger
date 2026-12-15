@@ -1,6 +1,6 @@
 import { ZONE } from "@/lib/finish-date";
 import { releaseDay } from "@/lib/format";
-import { reviewDueOn, type ParkedReviewState } from "@/lib/parked";
+import { reviewDueOn, type ParkedMedia, type ParkedReviewState } from "@/lib/parked";
 import { opensLabel } from "@/lib/plan-open";
 
 /**
@@ -73,12 +73,21 @@ export function jotted(at: Date | string, now: Date = new Date()): string {
 /**
  * The *Parked review* row's line (task 5.15, TASK-111, D-105): *3 parked · due since 15 Oct*, or *3 parked*
  * before the first review, when it fell due as soon as something was parked. A plain fact, no nudge copy.
- * `now` fixes "this year" for the day, as every date the app shows (task 1.16).
+ * The count is every medium's (D-182), and says *across two media* when more than one has something parked
+ * (frame F3). `now` fixes "this year" for the day, as every date the app shows (task 1.16).
  */
-export function parkedReviewLine(review: ParkedReviewState, now: Date = new Date()): string {
+export function parkedReviewLine(review: ParkedReviewState & Partial<ParkedMedia>, now: Date = new Date()): string {
   const since = reviewDueOn(review);
-  const n = `${review.parked.toLocaleString("en-US")} parked`;
+  const media = parkedMedia(review).length;
+  const n = `${review.parked.toLocaleString("en-US")} parked${media > 1 ? ` across ${MEDIA_WORDS[media] ?? media} media` : ""}`;
   return since ? `${n} · due since ${releaseDay(since, now)}` : n;
+}
+
+const MEDIA_WORDS: Record<number, string> = { 2: "two", 3: "three", 4: "four", 5: "five" };
+
+/** The media with something parked, in navigation order: the *Parked review* row's badges. */
+export function parkedMedia(review: Partial<ParkedMedia>): ("books" | "watch")[] {
+  return (["books", "watch"] as const).filter((m) => (review[m] ?? 0) > 0);
 }
 
 /**

@@ -218,7 +218,7 @@ test("the list meets the floor at every width, light and dark: real named contro
       expect(box.height, `${await o.evaluate((el) => el.outerHTML.slice(0, 80))} at ${width}px`).toBeGreaterThanOrEqual(min);
     }
     await expect(row(page, FILM).getByRole("group", { name: "Status of Interstellar" }).getByRole("button"))
-      .toHaveText(["To watch", "Watching", "Watched", "Dropped"]);
+      .toHaveText(["To watch", "Watching", "Watched", "Dropped", "Park"]); // Park: task 8.8, TASK-200
     await expect(row(page, SHOW).getByRole("combobox", { name: "Rating for Succession S3" })).toBeVisible();
     await expectNoHorizontalScroll(page);
     await expectNoDanger(page);

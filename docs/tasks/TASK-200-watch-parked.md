@@ -1,14 +1,14 @@
 ---
 id: TASK-200
 title: 8.8 Watch status: In flight · Up next · Done (3 of 3) — Parked for films and shows, and the review
-status: Ready
+status: In progress
 depends_on: [TASK-198, TASK-191]
 size: M
 model: opus
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 429428f3
 ---
 
 # TASK-200 — 8.8 Watch status: In flight · Up next · Done (3 of 3) — Parked for films and shows, and the review
@@ -65,9 +65,34 @@ without reordering it. A returning show with every season watched is under
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- Settings' *Review parked items* becomes *Review parked items, every medium* (E17; `mockups-index.md` gives it to 8.8, 9.3, 10.3); `test/e2e/settings.spec.ts` pins the label. (approved at plan)
+- The task's Context names the frames `design/MR-E-Review-*.dc.html`; F1–F4 are in `design/MR-F-Unbuilt-1.dc.html`. (approved at plan)
+- Candidate decision: watch's review verbs are the roadmap's (*To watch*, *Off the watchlist*), and *Off the watchlist* is a soft delete of the title, history kept. (approved at plan)
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved by the owner, 2026-12-14 ("approve plan with recommendations"). Recommendations taken: the verbs are the roadmap's and AC-3's (*Keep parked · To watch · Off the watchlist*; the roadmap outranks F1's *Up next · Off my list*), with F1's *Pick it back up* in *To watch*'s place for a show parked mid-way (the same write); *Off the watchlist* is a soft delete of the title (F4's "removed, history kept"), no schema change; *Park* follows *Dropped* in `TitleStatus`'s order (B20's segmented row is not this task's); each dashboard's line counts its own medium (F4); kept whole though over 8 files (part 3 of a split, no schema; Park without its review would strand a parked title).
+
+**Steps**
+1. `src/db/watch-writes.ts`: `parked` joins a film's and a show's settable statuses. Park from a film `to_watch`/`watching` (no row reads `to_watch`), a show whose `show_progress` state is `to_watch`/`watching` (`TITLE_PARKS_FROM`); else `RefusedWatch`. Entering parked stamps `parked_on` with the Eastern today; leaving clears it (existing), the undo puts back the row (existing). New `removeParkedTitle(titleId)` (soft delete, parked only, under `lockAdd`) and `undoRemoveParkedTitle(change)` (refuses once changed).
+2. `src/lib/parked.ts`: `titleParkable(state)`, the browser's twin of `TITLE_PARKS_FROM`.
+3. `src/db/watch-queries.ts`: `parkedTitles()`, longest parked first, with what the row says (film year; a show's seasons, last watched, mid-way). `src/db/queries.ts`: `parkedReview` gains `books` and `watch`; `parked` is their sum (the due rule reads it).
+4. `src/components/TitleStatus.tsx`: *Park* after *Dropped*, `opt dnf` (grey), shown while parkable or parked; for a show a second press clears it (NULL).
+5. `src/app/parked/page.tsx` + new `src/components/ParkedTitleRow.tsx`: a *Watch* group (`#parked-watch`) after *Books*, verbs *Keep parked* (no write, folds), *To watch* / *Pick it back up* (`POST /api/watch/status`: a film `to_watch`, a show NULL) and *Off the watchlist*, each with Undo; the empty slate only with nothing parked; *Done reviewing* counts both.
+6. New `src/app/api/parked/watch/route.ts`: POST `{ titleId }` → *Off the watchlist*; DELETE `{ change }` → its undo.
+7. `src/components/ParkedReviewLine.tsx` takes `count` and `href`; `src/app/books/page.tsx` passes the books' count; `src/app/watch/page.tsx` draws *Review N parked →* in the rollup (`/parked#parked-watch`); `src/lib/inbox.ts` + `src/app/inbox/page.tsx`: the row counts every medium, a badge per medium, *across two media* when both.
+8. `design/mockups.html` + `design/mockups-index.md`: `parked` gains the Watch group, `capture`'s row its watch badge (`ui.redrawFiles`).
+
+**Files**: the 13 source files above (new: `ParkedTitleRow.tsx`, `api/parked/watch/route.ts`; not in *Files likely touched*: `watch-writes.ts` (the watch writes live there, not `writes.ts`), `watch-queries.ts`, `ParkedReviewLine.tsx`, `books/page.tsx`, `inbox/page.tsx`, the route, the mockup), `src/app/globals.css` if the rollup line needs a rule; tests below.
+
+**Test strategy**
+- AC-1: TASK-198's tests (`test/watch-status-tabs.test.ts`) stay green; nothing here changes the tabs' reads.
+- AC-2: `test/watch-parked.test.ts` "parking a to_watch film takes it off Up next on /watch/status and the dashboard; its Undo puts it back in the same place"; `test/watch-dashboard.test.ts` a parked film and a parked show in none of Now, Up next, Paused.
+- AC-3: `test/watch-parked.test.ts` (order, To watch + undo, Off the watchlist + undo, the park-from rules, the twin); `test/e2e/parked-review.spec.ts` "Books then Watch, each with its age; To watch returns the film to Up next with an Undo".
+- AC-4: `test/watch-parked.test.ts` (counts, due); e2e: Inbox row 1, watch rollup *Review 1 parked →*, gone after *Done reviewing*.
+- AC-5: e2e: Park grey and named, the watch verbs ≥ 44px on a phone and ≥ 24px, no `--danger`, contrast light and dark, screenshots at each `ui.viewports` width (folded into the AC-3/AC-4 tests to spare the e2e budget).
+
+**Risks**: a removed title re-added comes back parked (a re-add fills only what is empty, D-217); a season mark on a parked show leaves it parked (`show_progress` reads parked first); the e2e budget (D-161).
 
 ## Review log
 

@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { localToday } from "@/components/FinishDate";
 import { ratedWords, RatingSelect, useWatchWrite } from "@/components/WatchWrite";
 import type { ListSeason } from "@/db/watch-queries";
+import { titleParkable } from "@/lib/parked";
 
 /** A film's choices, books' order (`BookStatus`): *Dropped* is the grey stop, not a warning (MR-D24). */
 const FILM_CHOICES = [
@@ -15,6 +16,9 @@ const FILM_CHOICES = [
 
 /** A season's: never dropped or parked, a show is (D-213, D-214 (3)). */
 const SEASON_CHOICES = FILM_CHOICES.slice(0, 3);
+
+/** *Park* (task 8.8, TASK-200, D-105): after *Dropped*, grey like it (MR-D24), offered while parkable or parked. */
+const PARK = { status: "parked", label: "Park" } as const;
 
 /** The badge's words: a film's stored status, or a show's state derived in show_progress (2.20). */
 const WORDS: Record<string, string> = {
@@ -36,6 +40,9 @@ const GREY = new Set(["watched", "caught_up", "dropped", "parked"]);
  * - **A show**: one line per season (the season is the unit, D-179), each with *To watch · Watching · Watched*,
  *   *Watched again* once watched, and its own rating; then the show's own *Dropped*, which a second press takes
  *   back (a show's row stores only `dropped`, 2.20), and the show's rating.
+ * - **Park** (task 8.8, TASK-200, D-105): after *Dropped*, grey as it is (MR-D24), on a film or show To watch or
+ *   Watching (`titleParkable`), and pressed while parked. A film leaves it by any other status; a show's second
+ *   press takes it back, as *Dropped*'s does. A parked title leaves every tab and slot until the review (`/parked`).
  * - **The day**: *Watched on* (today, never after; cleared, unknown) goes with each Watched mark made from the
  *   open control (D-214 (2)); re-dating a watch is the history sheet's (8.4).
  * - **The rating**: 0.5 to 5 in half steps, *—* clears it.
@@ -68,6 +75,8 @@ export default function TitleStatus({ titleId, kind, name, status, rating, watch
   const watchedDay = (): { watchedOn?: string | null } => (day === localToday() ? {} : { watchedOn: day === "" ? null : day });
 
   const badge = WORDS[status] ?? status.replace(/_/g, " ");
+  // *Park* while it can be parked (`titleParkable`, the server's TITLE_PARKS_FROM) or is: pressed, it shows why.
+  const parkOffered = titleParkable(status) || status === "parked";
 
   return (
     <>
@@ -82,8 +91,8 @@ export default function TitleStatus({ titleId, kind, name, status, rating, watch
           {kind === "movie" ? (
             <>
               <div className="opts status-group" role="group" aria-label={`Status of ${name}`}>
-                {FILM_CHOICES.map((c) => (
-                  <button key={c.status} type="button" className={`opt${c.status === "dropped" ? " dnf" : ""}`}
+                {(parkOffered ? [...FILM_CHOICES, PARK] : FILM_CHOICES).map((c) => (
+                  <button key={c.status} type="button" className={`opt${c.status === "dropped" || c.status === "parked" ? " dnf" : ""}`}
                     aria-pressed={status === c.status} aria-disabled={saving || undefined}
                     onClick={() => {
                       if (status === c.status) return;
@@ -153,6 +162,13 @@ export default function TitleStatus({ titleId, kind, name, status, rating, watch
                     status === "dropped" ? `${name}: not dropped` : `${name}: dropped`)}>
                   Dropped
                 </button>
+                {parkOffered && (
+                  <button type="button" className="opt dnf" aria-pressed={status === "parked"} aria-disabled={saving || undefined}
+                    onClick={() => void write({ titleId }, { status: status === "parked" ? null : "parked" },
+                      status === "parked" ? `${name}: not parked` : `${name}: parked`)}>
+                    {PARK.label}
+                  </button>
+                )}
               </div>
             )}
             <RatingSelect label={name} value={rating} disabled={saving}

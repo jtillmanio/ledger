@@ -14,6 +14,14 @@
 export const parkable = (status: string | null | undefined): boolean =>
   status === "to_read" || status === "reading" || status === "listening";
 
+/**
+ * Whether a film or a show is offered *Park* (task 8.8, TASK-200, D-213 (1)): a film's status, or a show's
+ * `show_progress` state, To watch or Watching. The browser's twin of `TITLE_PARKS_FROM` in
+ * `src/db/watch-writes.ts`, which refuses any other (test/watch-parked.test.ts keeps the two equal).
+ */
+export const titleParkable = (status: string | null | undefined): boolean =>
+  status === "to_watch" || status === "watching";
+
 export function isParkedMidRead(row: { status: string; started_on_precision: string }): boolean {
   return row.status === "parked" && row.started_on_precision !== "none";
 }
@@ -68,7 +76,10 @@ export function parkedAge(parkedOn: string, today: string): string {
   return `Parked ${plural(Math.floor(days / 7), "week")}`;
 }
 
-/** What the due rule reads: the cadence, the last review (null before the first) and how many books are parked. */
+/** How many of each medium are parked (task 8.8, TASK-200, D-182), in navigation order. */
+export type ParkedMedia = { books: number; watch: number };
+
+/** What the due rule reads: the cadence, the last review (null before the first) and how many things are parked, every medium. */
 export interface ParkedReviewState {
   cadence: ParkedCadence;
   reviewedOn: string | null;

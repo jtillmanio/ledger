@@ -304,7 +304,7 @@ describe("the Parked review row (task 5.15, TASK-111, AC-4)", () => {
     const html = await inbox();
     expect(rows(html)).toEqual(["Parked review", "a note"]);
     expect(html).toMatch(/<li class="row note parked-review">.*1 parked.*<a [^>]*href="\/parked"[^>]*>Review<\/a><\/li>/);
-    expect(html).toMatch(/<a [^>]*aria-label="Review parked books"[^>]*>Review<\/a>/);
+    expect(html).toMatch(/<a [^>]*aria-label="Review parked items"[^>]*>Review<\/a>/);
     expect(heading(html)).toBe("2");
     expect(html).not.toMatch(/danger/);
     // The dashboards' inbox chip still counts notes only (owner, at the plan gate).

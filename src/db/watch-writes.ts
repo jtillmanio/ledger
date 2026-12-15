@@ -15,17 +15,24 @@ import { readTitle, type CollectionRef, type TitleAnswer, type TitleKind, type T
  * is the previous watch, and leaves the status row as it is. Nothing here carries a user_id (D-91).
  */
 
-/** What a film's status write may set (parking is 8.8's, TASK-200). */
-export const FILM_STATUSES: readonly string[] = ["to_watch", "watching", "watched", "dropped"];
+/** What a film's status write may set: `parked` only from `TITLE_PARKS_FROM` (task 8.8, TASK-200). */
+export const FILM_STATUSES: readonly string[] = ["to_watch", "watching", "watched", "dropped", "parked"];
 /** A season's: never dropped or parked, which a show is (D-213). */
 export const SEASON_STATUSES: readonly string[] = ["to_watch", "watching", "watched"];
-/** A show's own row: `dropped`, or NULL to clear it. Its other states are its seasons' (2.20). */
-export const SHOW_STATUSES: readonly (string | null)[] = ["dropped", null];
+/** A show's own row: `dropped`, `parked`, or NULL to clear it. Its other states are its seasons' (2.20). */
+export const SHOW_STATUSES: readonly (string | null)[] = ["dropped", "parked", null];
+/**
+ * What a title may be parked from (task 8.8, TASK-200, D-105, D-213 (1)): a film's status, or a show's
+ * `show_progress` state, To watch or Watching (frame F4: *Park on To watch, Watching*). Not a title watched,
+ * caught up, dropped or with no season known; never a season. `titleParkable` in `src/lib/parked.ts` is the
+ * browser's twin (test/watch-parked.test.ts keeps the two equal).
+ */
+export const TITLE_PARKS_FROM: readonly string[] = ["to_watch", "watching"];
 
-/** Every status a stored row may hold, by kind, for an undo's prior row (`parked` included: 8.8 writes it). */
+/** Every status a stored row may hold, by kind, for an undo's prior row. */
 export const STORED_STATUSES: Record<WatchKind, readonly (string | null)[]> = {
-  movie: [...FILM_STATUSES, "parked"],
-  tv: [...SHOW_STATUSES, "parked"],
+  movie: FILM_STATUSES,
+  tv: SHOW_STATUSES,
   season: SEASON_STATUSES,
 };
 
@@ -156,6 +163,12 @@ const blank = (kind: WatchKind): WatchRow => ({
   status: kind === "tv" ? null : "to_watch", watchedOn: null, startedOn: null, rating: null, notes: null, parkedOn: null,
 });
 
+/** A show's state as `show_progress` derives it (2.20), read under the title's lock. */
+async function showState(tx: Tx, titleId: string): Promise<string | null> {
+  const [row] = await tx.execute<{ state: string }>(sql`SELECT state FROM show_progress WHERE title_id = ${titleId}`);
+  return row?.state ?? null;
+}
+
 /**
  * Set a film's, a show's or a season's status, watch day, rating or notes, in one transaction.
  *
@@ -164,8 +177,10 @@ const blank = (kind: WatchKind): WatchRow => ({
  * - `watched` on something already watched is a rewatch: the event is appended the same way, and the
  *   status and `watched_on` stay as they are. Re-dating a watch is 8.4's sheet (TASK-191).
  * - A season entering `watching` stamps `started_on` with today, Eastern (D-213 (3)); staying keeps it.
- * - A title's status change clears `parked_on` (its CHECK): parking is 8.8's.
- * - A show takes only `dropped` or NULL; a status its kind doesn't take, a watch day without `watched`
+ * - `parked` (task 8.8, TASK-200) stamps `parked_on` with today, Eastern, on a film or a show To watch or
+ *   Watching (`TITLE_PARKS_FROM`, a show's by its `show_progress` state); from anything else it throws
+ *   `RefusedWatch`. Any other status change clears `parked_on` (its CHECK); the undo puts back the day.
+ * - A show takes only `dropped`, `parked` or NULL; a status its kind doesn't take, a watch day without `watched`
  *   or after today, or a rating off the scale throws `RefusedWatch`, and nothing is written.
  *
  * Answers null for a missing or soft-deleted title, or a season of one; otherwise the change.
@@ -189,6 +204,12 @@ export async function saveWatchStatus(input: WatchInput, now = new Date()): Prom
     const prior = await readRow(tx, found);
     const after: WatchRow = { ...(prior ?? blank(found.kind)) };
     let appended: number | null = null;
+    if (status === "parked" && after.status !== "parked") {
+      const from = found.kind === "tv" ? await showState(tx, found.titleId!) : after.status;
+      if (!TITLE_PARKS_FROM.includes(from as string)) {
+        throw new RefusedWatch("only a film or a show to watch or being watched can be parked");
+      }
+    }
 
     if (status === "watched") {
       const on = watchedOn === undefined ? today(now) : watchedOn;
@@ -205,7 +226,10 @@ export async function saveWatchStatus(input: WatchInput, now = new Date()): Prom
       if (found.kind === "season" && status === "watching" && prior?.status !== "watching") after.startedOn = today(now);
       after.status = status;
     }
-    if (found.kind !== "season" && after.status !== (prior ?? blank(found.kind)).status) after.parkedOn = null;
+    // Set exactly while parked (title_status_parked_on_check): stamped on entering it, cleared on leaving it.
+    if (found.kind !== "season" && after.status !== (prior ?? blank(found.kind)).status) {
+      after.parkedOn = after.status === "parked" ? today(now) : null;
+    }
     if (rating !== undefined) after.rating = rating;
     if (notes !== undefined) after.notes = notes;
 
@@ -234,6 +258,56 @@ export async function undoWatchStatus(change: WatchChange): Promise<boolean> {
     if (change.appended !== null) await tx.delete(watchEvents).where(eq(watchEvents.id, change.appended));
     if (change.prior) await writeRow(tx, found, change.prior);
     else await deleteRow(tx, found);
+    return true;
+  });
+}
+
+/* ------------------------------------------------------------------
+ * The parked review's *Off the watchlist* (task 8.8, TASK-200, D-182; frame F4: "removed, history kept")
+ * ------------------------------------------------------------------ */
+
+/** What *Off the watchlist* did: the title it removed and the moment, which its undo must still find. */
+export type RemoveChange = { titleId: string; removedAt: string };
+
+export function isRemoveChange(c: unknown): c is RemoveChange {
+  if (!c || typeof c !== "object") return false;
+  const { titleId, removedAt } = c as Record<string, unknown>;
+  return typeof titleId === "string" && titleId.length > 0 && typeof removedAt === "string"
+    && !Number.isNaN(Date.parse(removedAt));
+}
+
+/**
+ * *Off the watchlist*: a parked film or show leaves the Ledger as a soft delete (hard rule 4), so it is in no
+ * list, tab, slot, shelf, view or count, while its status row, ratings, notes and watches stay for its Undo
+ * and its history. Only a parked title: any other throws `RefusedWatch`. Takes the title's add lock, so an
+ * add can't read it live meanwhile. Null for a missing or already removed title.
+ */
+export async function removeParkedTitle(titleId: string, now = new Date()): Promise<RemoveChange | null> {
+  return db.transaction(async (tx) => {
+    await lockAdd(tx, titleId);
+    const found = await lockTarget(tx, { titleId });
+    if (!found) return null;
+    const row = await readRow(tx, found);
+    if (row?.status !== "parked") throw new RefusedWatch("only a parked title can be taken off the watchlist");
+    await tx.update(titles).set({ deletedAt: now }).where(eq(titles.id, titleId));
+    return { titleId, removedAt: now.toISOString() };
+  });
+}
+
+/**
+ * *Off the watchlist*'s undo: the title is live again, parked as it was. Refuses, changing nothing, unless the
+ * title is still removed by that write (an add since brought it back, or it was removed again) and still parked.
+ */
+export async function undoRemoveParkedTitle(change: RemoveChange): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    await lockAdd(tx, change.titleId);
+    const [title] = await tx.select({ id: titles.id }).from(titles)
+      .where(and(eq(titles.id, change.titleId), sql`${titles.deletedAt} = ${change.removedAt}::timestamptz`))
+      .for("update");
+    if (!title) return false;
+    const [own] = await tx.select({ status: titleStatus.status }).from(titleStatus).where(eq(titleStatus.titleId, change.titleId));
+    if (own?.status !== "parked") return false;
+    await tx.update(titles).set({ deletedAt: null }).where(eq(titles.id, change.titleId));
     return true;
   });
 }

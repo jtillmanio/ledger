@@ -279,7 +279,7 @@ describe("refused writes (AC-4)", () => {
     await film("movie-1");
     await show("tv-1", 1);
     for (const body of [
-      { titleId: "movie-1", status: "parked" },
+      { seasonId: "tv-1-s1", status: "parked" },
       { titleId: "movie-1", status: null },
       { titleId: "movie-1", status: "caught_up" },
       { seasonId: "tv-1-s1", status: "dropped" },
