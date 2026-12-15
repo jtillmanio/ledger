@@ -1,7 +1,7 @@
 ---
 id: TASK-200
 title: 8.8 Watch status: In flight · Up next · Done (3 of 3) — Parked for films and shows, and the review
-status: In progress
+status: Review
 depends_on: [TASK-198, TASK-191]
 size: M
 model: opus
@@ -31,16 +31,16 @@ You can park a film or a show to put it away on purpose; it leaves every watch t
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves none of the Check's clauses (TASK-198 proves them all); it builds the entry's *Parked* paragraph, and its merge ticks 8.8):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves none of the Check's clauses (TASK-198 proves them all); it builds the entry's *Parked* paragraph, and its merge ticks 8.8):
 a show with 1 of 3 seasons watched is in In flight only; a show with
 all seasons watched is in Done with nothing written to `title_status`; a
 dropped film appears only under Stopped; the genre filter narrows Up next
 without reordering it. A returning show with every season watched is under
 *Waiting for a new season*, not in Done.
-- [ ] AC-2: Parking a `to_watch` film takes it off Up next on `/watch/status` and the dashboard, and its Undo puts it back in the same place.
-- [ ] AC-3: Given a film parked four months ago and a book parked two weeks ago, `/parked` lists *Books* then *Watch*, each with its age; *To watch* returns the film to Up next, with an Undo.
-- [ ] AC-4: With the review due and only a parked show, the Inbox's *Parked review* row counts 1 and the watch dashboard's rollup shows *Review 1 parked →*; after *Done reviewing* both are gone.
-- [ ] AC-5: *Park* and the watch group meet the UX floor (`docs/04-design.md` § 10. The UX floor): grey, never `--danger`, every verb a real button naming its title, ≥ 24px (44px on a phone row), contrast in light and dark, screenshots at each `ui.viewports` width.
+- [x] AC-2: Parking a `to_watch` film takes it off Up next on `/watch/status` and the dashboard, and its Undo puts it back in the same place.
+- [x] AC-3: Given a film parked four months ago and a book parked two weeks ago, `/parked` lists *Books* then *Watch*, each with its age; *To watch* returns the film to Up next, with an Undo.
+- [x] AC-4: With the review due and only a parked show, the Inbox's *Parked review* row counts 1 and the watch dashboard's rollup shows *Review 1 parked →*; after *Done reviewing* both are gone.
+- [x] AC-5: *Park* and the watch group meet the UX floor (`docs/04-design.md` § 10. The UX floor): grey, never `--danger`, every verb a real button naming its title, ≥ 24px (44px on a phone row), contrast in light and dark, screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -65,9 +65,12 @@ without reordering it. A returning show with every season watched is under
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- Settings' *Review parked items* becomes *Review parked items, every medium* (E17; `mockups-index.md` gives it to 8.8, 9.3, 10.3); `test/e2e/settings.spec.ts` pins the label. (approved at plan)
-- The task's Context names the frames `design/MR-E-Review-*.dc.html`; F1–F4 are in `design/MR-F-Unbuilt-1.dc.html`. (approved at plan)
-- Candidate decision: watch's review verbs are the roadmap's (*To watch*, *Off the watchlist*), and *Off the watchlist* is a soft delete of the title, history kept. (approved at plan)
+- Settings' *Review parked items* becomes *Review parked items, every medium* (E17; `mockups-index.md` gives it to 8.8, 9.3, 10.3); `test/e2e/settings.spec.ts` pins the label. (approved at plan) → `docs/tasks/TASK-234-music-parked.md` § Context
+- The task's Context named the frames `design/MR-E-Review-*.dc.html`; F1–F4 are in `design/MR-F-Unbuilt-1.dc.html`. (approved at plan) → not tracked: corrected in this task file's Context
+- Candidate decision: watch's review verbs are the roadmap's (*To watch*, *Off the watchlist*), and *Off the watchlist* is a soft delete of the title, history kept. (approved at plan) → `docs/review/decisions.md` § D-233
+- A title taken *Off the watchlist* and added again comes back parked (schema-reviewer): a re-add fills only what is empty. → not tracked: by design under D-217, recorded in D-233
+- The Inbox row's *Review* button is 34px high on a phone, and the dashboards' *Review N parked →* line 24px (ui-verifier). → not tracked: both sizes predate this task (unchanged in its diff) and meet the 24px floor; the phone row target is the shared `btn sec sm`
+- A parked show's sheet still reads "0 of 5 seasons · next S1" in its header (ui-verifier). → not tracked: F1–F4 draw no parked sheet header; the pressed *Park* shows the state, and the start stays as a parked book's does (D-105)
 
 ## Plan
 
@@ -98,13 +101,20 @@ Approved by the owner, 2026-12-14 ("approve plan with recommendations"). Recomme
 
 _Filled by /implement-task. One line per round._
 
+- Verify R1 FAIL(3: ci-scope map, 2 query budgets) → R2 PASS → R3 PASS (after the schema fixes)
+- CI R1 PASS (2953e215, every e2e shard, Vercel)
+- Schema R1 APPROVE (3 minors fixed: `removedAt` normalised, `for no key update`, a stale-undo test; 1 by design, D-233)
+- Spec R1 CHANGES (follow-up destinations, close-out work) → close-out check CHANGES (D-232 taken on main by TASK-205; renumbered D-233) → fixed
+- Audit R1 CHANGES (1 NON-DISCRIMINATING: the park refusal test passed at base) → strengthened, checked against base's message by hand (not an independent re-audit)
+- UI R1 PASS (360–1280, light; dark at 390, 1280); AC-3's aged order and `/books`' line not reproducible on dev data (`/books` fails on dev's lagging views), both proven by `test/e2e/parked-review.spec.ts`
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 3
+- Review rounds: 1 (schema, spec, audit, UI), plus the close-out check
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0
