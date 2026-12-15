@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { DashboardVerbs, HeaderVerbs, ThumbBar, type BarConfig } from "@/components/ThumbBar";
+import ParkedReviewLine from "@/components/ParkedReviewLine";
 import { TmdbCredit } from "@/components/TmdbCredit";
 import WatchNow from "@/components/WatchNow";
 import WatchPaused from "@/components/WatchPaused";
@@ -9,6 +10,7 @@ import WatchUpNext from "@/components/WatchUpNext";
 import {
   watchNow, watchPaused, watchPosition, watchTracksAny, watchUpNext, watchYearSoFar, type WatchNowRow,
 } from "@/db/watch-queries";
+import { parkedReview } from "@/db/queries";
 import { requireUserId } from "@/lib/auth";
 import { today } from "@/lib/finish-date";
 import { dayWhen } from "@/lib/format";
@@ -31,7 +33,7 @@ function nowLede(row: WatchNowRow | undefined): string {
  * The watch dashboard (task 8.7, TASK-196; F-53; D-40, D-179, D-180, D-216, FP-D12; STYLE_GUIDE §14.1, frames
  * B1–B6 and B27). The slots in the order every dashboard keeps: **Now** (the one hero, the season as the unit),
  * **Up next** (a shelf of posters, *All · Film · TV* and genre chips, no Reorder), then the situation, **Paused**
- * (shows untouched for more than four weeks, grey rows with no nudge), and **2026 so far** (three counts). From
+ * (shows untouched for more than four weeks, grey rows with no nudge), and **2026 so far** (three counts, then *Review N parked →* while the parked review is due, task 8.8). From
  * 1024px the last two are the side column, the DOM order unchanged. **Position** (TASK-197) follows Up next in
  * main, in slot order (D-179): the first show in Now, franchise → seasons; with no show in Now there is none.
  * There is no *What's reachable* (D-216 (1)). The thumb bar: *Mark S2 watched · + Add* (D-180).
@@ -41,13 +43,13 @@ function nowLede(row: WatchNowRow | undefined): string {
  * items* slate. The list is /watch/list. TMDB is credited at the foot (8.1).
  */
 export default async function Watch({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  await requireUserId();
+  const userId = await requireUserId();
   const filter = parseUpNext(await searchParams);
   const day = today();
   const year = Number(day.slice(0, 4));
-  const [tracking, now, upNext, paused, soFar, positions] = await Promise.all([
+  const [tracking, now, upNext, paused, soFar, positions, review] = await Promise.all([
     watchTracksAny(), watchNow(day), watchUpNext(filter, undefined, day), watchPaused(day), watchYearSoFar(year),
-    watchPosition(day),
+    watchPosition(day), parkedReview(userId),
   ]);
 
   if (!tracking) {
@@ -106,6 +108,8 @@ export default async function Watch({ searchParams }: { searchParams: Promise<Re
                 <div><dt>{soFar.seasons === 1 ? "season" : "seasons"}</dt><dd className="mono">{soFar.seasons.toLocaleString()}</dd></div>
                 <div><dt>{soFar.shows === 1 ? "show finished" : "shows finished"}</dt><dd className="mono">{soFar.shows.toLocaleString()}</dd></div>
               </dl>
+              {/* The one parked review, while it is due and a film or show is parked (task 8.8, TASK-200, D-182, F4). */}
+              <ParkedReviewLine due={review.due} count={review.watch} href="/parked#parked-watch" />
             </section>
             <TmdbCredit />
           </aside>

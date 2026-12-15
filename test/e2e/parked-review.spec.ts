@@ -1,5 +1,6 @@
 // @area: books
 // Task 5.15, part 5 of 5 (TASK-111, F-66, D-105): the parked review in a real browser, on the TEST database.
+// Task 8.8 (TASK-200, D-182) adds films and shows at the end: the *Watch* group, *Park* and the watch rollup line.
 // `/parked` lists every parked book, the one parked longest first, each with its age; *Plan…* opens 2.3's
 // picker and a quarter puts the book at its end and off the review, its Undo back to Parked with no plan
 // row; a book parked mid-read offers *Pick it back up* in its place, which puts it back in In flight with
@@ -269,7 +270,7 @@ test("due: the dashboard's Review N parked → and the Inbox's first row, Parked
   const first = page.getByRole("list", { name: "Unresolved notes" }).getByRole("listitem").first();
   await expect(first.locator(".rt")).toHaveText("Parked review");
   await expect(first).toContainText(`${n} parked`);
-  await first.getByRole("link", { name: "Review parked books" }).click();
+  await first.getByRole("link", { name: "Review parked items" }).click();
   await expect(page).toHaveURL(/\/parked$/);
 
   const done = page.getByRole("button", { name: "Done reviewing", exact: true });
@@ -457,4 +458,192 @@ test("5.9b AC-1, AC-3: Plan…'s picker header links the names too, each 24px, a
   await by.getByRole("link", { name: "Pr Cycle", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/books/series/${PL.se}$`));
   expect(await stored(NEW.id)).toMatchObject({ status: "parked", plan: [] });
+});
+
+// --- Task 8.8, part 3 of 3 (TASK-200; F-66, D-105, D-182, D-213; frames F1–F4): films and shows join the review ---
+// The titles are made in each test under ids the rest of the suite doesn't use and removed after it, so the books'
+// tests above (three rows, the empty slate) never see them.
+
+const W_FILM = { id: "movie-884001", name: "E2E Pw Arrival", parkedOn: addMonths(DAY, -4), age: "Parked 4 months" };
+const W_SHOW = { id: "tv-884002", name: "E2E Pw Twin Peaks" };
+const W_IDS = [W_FILM.id, W_SHOW.id];
+
+/** The film (to watch, added first) and the show (two seasons, none started), with no status but what `park` gives. */
+const seedTitles = () => db(async (sql) => {
+  await sql`INSERT INTO titles (id, tmdb_id, kind, name, release_year, added_at)
+            VALUES (${W_FILM.id}, 884001, 'movie', ${W_FILM.name}, 2016, now() - interval '3 years')`;
+  await sql`INSERT INTO title_status (title_id, kind, status) VALUES (${W_FILM.id}, 'movie', 'to_watch')`;
+  await sql`INSERT INTO titles (id, tmdb_id, kind, name, tmdb_status) VALUES (${W_SHOW.id}, 884002, 'tv', ${W_SHOW.name}, 'Ended')`;
+  for (const n of [1, 2]) {
+    await sql`INSERT INTO seasons (id, title_id, season_number, episode_count) VALUES (${`${W_SHOW.id}-s${n}`}, ${W_SHOW.id}, ${n}, 8)`;
+  }
+});
+const cleanTitles = () => db(async (sql) => {
+  await sql`DELETE FROM title_status WHERE title_id = ANY(${W_IDS})`;
+  await sql`DELETE FROM titles WHERE id = ANY(${W_IDS})`;
+});
+const parkTitle = (id: string, kind: "movie" | "tv", on: string) => db((sql) => sql`
+  INSERT INTO title_status (title_id, kind, status, parked_on) VALUES (${id}, ${kind}, 'parked', ${on})
+  ON CONFLICT (title_id) DO UPDATE SET status = 'parked', parked_on = EXCLUDED.parked_on`);
+const titleRow = (id: string) => db(async (sql) => {
+  const [r] = await sql`SELECT ts.status, ts.parked_on::text AS parked_on, t.deleted_at IS NOT NULL AS removed
+                        FROM titles t LEFT JOIN title_status ts ON ts.title_id = t.id WHERE t.id = ${id}`;
+  return { status: r?.status as string | null, parkedOn: r?.parked_on as string | null, removed: r?.removed as boolean };
+});
+/** Everything parked, every medium, live: the suite's own rows are all of it. */
+const parkedEverywhere = () => db(async (sql) => (await sql`
+  SELECT (SELECT count(*)::int FROM book_status st JOIN books b ON b.id = st.book_id AND b.deleted_at IS NULL
+          WHERE st.user_id = ${E2E_USER} AND st.status = 'parked')
+       + (SELECT count(*)::int FROM title_status ts JOIN titles t ON t.id = ts.title_id AND t.deleted_at IS NULL
+          WHERE ts.status = 'parked') AS n`)[0].n as number);
+
+test("8.8 AC-3, AC-5: /parked lists Books then Watch, each with its age; the watch verbs meet the floor at every width; To watch returns the film to Up next, with an Undo", ONCE, async ({ page }, info) => {
+  await cleanTitles();
+  await seedTitles();
+  try {
+    await parkTitle(W_FILM.id, "movie", W_FILM.parkedOn);
+    await review("monthly", daysAgo(40));
+    for (const [width, height] of VIEWPORTS) {
+      await page.setViewportSize({ width, height });
+      await page.emulateMedia({ colorScheme: "light" });
+      await page.goto("/parked");
+      await expect(page.locator("h2.group-head")).toHaveText([/^Books/, /^Watch/]);
+      await expect(row(page, NEW.title).locator(".row-dates")).toHaveText(NEW.age);
+      const film = row(page, W_FILM.name);
+      await expect(film.locator(".row-dates")).toHaveText(W_FILM.age);
+      await expect(film.locator(".row-sub").first()).toHaveText("Film · 2016");
+      const verbs = film.locator(".parked-verbs button");
+      await expect(verbs).toHaveText(["Keep parked", "To watch", "Off the watchlist"]);
+      for (const verb of await verbs.all()) {
+        const name = `${await verb.getAttribute("aria-label")} at ${width}px`;
+        expect(name).toContain(W_FILM.name);
+        expect(await verb.evaluate((el) => el.tagName), name).toBe("BUTTON");
+        await expect(verb, name).toBeVisible();
+        expect((await verb.boundingBox())!.height, name).toBeGreaterThanOrEqual(width < 768 ? 44 : 24);
+      }
+      await expectNoHorizontalScroll(page);
+      await expectNoDanger(page);
+      if (width === 360 || width === 1280) {
+        await expectNoAxeViolations(page, AXE);
+        expect(await contrastFailures(page), `${width}px`).toEqual([]);
+      }
+      await screenshot(page, info, `8.8-parked-watch-${width}`);
+    }
+
+    // To watch: the row leaves, the film is to_watch; Undo parks it again on its day.
+    const toWatch = row(page, W_FILM.name).getByRole("button", { name: `To watch: ${W_FILM.name}`, exact: true });
+    await hydrated(toWatch);
+    await toWatch.click();
+    await expect(toast(page).locator(".toast-label")).toHaveText("Back to watch");
+    await expect(row(page, W_FILM.name)).toHaveCount(0);
+    expect(await titleRow(W_FILM.id)).toEqual({ status: "to_watch", parkedOn: null, removed: false });
+    await toast(page).getByRole("button", { name: "Undo" }).click();
+    await expect(row(page, W_FILM.name)).toHaveCount(1);
+    expect(await titleRow(W_FILM.id)).toEqual({ status: "parked", parkedOn: W_FILM.parkedOn, removed: false });
+
+    // Again, and the film is back on Up next.
+    await hydrated(toWatch);
+    await toWatch.click();
+    await expect(row(page, W_FILM.name)).toHaveCount(0);
+    await page.goto("/watch/status?tab=next");
+    await expect(page.getByRole("link", { name: W_FILM.name, exact: true })).toBeVisible();
+  } finally {
+    await cleanTitles();
+  }
+});
+
+test("8.8 AC-4: with only a parked show due, the Inbox row counts 1 and the watch rollup reads Review 1 parked →; Done reviewing takes both away", ONCE, async ({ page }, info) => {
+  await cleanTitles();
+  await seedTitles();
+  try {
+    await db((sql) => sql`UPDATE book_status SET status = 'to_read', parked_on = NULL WHERE user_id = ${E2E_USER} AND book_id LIKE ${P + "%"}`);
+    await parkTitle(W_SHOW.id, "tv", daysAgo(60));
+    expect(await parkedEverywhere(), "only this test's show is parked").toBe(1);
+    await review("monthly", daysAgo(40));
+
+    await page.goto("/inbox");
+    const first = page.getByRole("list", { name: "Unresolved notes" }).getByRole("listitem").first();
+    await expect(first.locator(".rt")).toHaveText("Parked review");
+    await expect(first.locator(".bdg")).toHaveText(["watch"]);
+    await expect(first).toContainText("1 parked");
+
+    for (const width of [390, 1280]) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 800 });
+      await page.goto("/watch");
+      const watchLine = line(page);
+      await expect(watchLine).toBeVisible();
+      await expect(watchLine).toHaveText("Review 1 parked →");
+      await expect(watchLine).toHaveAttribute("href", "/parked#parked-watch");
+      expect((await watchLine.boundingBox())!.height).toBeGreaterThanOrEqual(24);
+      expect(await watchLine.evaluate((el) => getComputedStyle(el).color)).toBe(await tokenColour(page, "--muted"));
+      await expectNoAxeViolations(page, AXE, '[data-slot="rollup"]');
+      expect(await contrastFailures(page), `/watch ${width}px`).toEqual([]);
+      await expectNoDanger(page);
+      await screenshot(page, info, `8.8-parked-line-watch-${width}`);
+    }
+    // The books dashboard has nothing of its own parked: no line.
+    await page.goto("/books");
+    await expect(page.locator('[data-slot="rollup"]')).toBeVisible();
+    await expect(line(page)).toHaveCount(0);
+
+    await page.goto("/parked#parked-watch");
+    await expect(page.locator("h2.group-head")).toHaveText([/^Watch/]);
+    await expect(row(page, W_SHOW.name).locator(".row-sub").first()).toHaveText("Show · 2 seasons");
+    const done = page.getByRole("button", { name: "Done reviewing", exact: true });
+    await hydrated(done);
+    await done.click();
+    await expect(toast(page).locator(".toast-label")).toHaveText("Review done");
+    expect(await reviewedOn()).toBe(DAY);
+
+    await page.goto("/watch");
+    await expect(page.locator('[data-slot="rollup"]')).toBeVisible();
+    await expect(line(page)).toHaveCount(0);
+    await page.goto("/inbox");
+    await expect(page.getByText("Parked review")).toHaveCount(0);
+  } finally {
+    await cleanTitles();
+  }
+});
+
+test("8.8 AC-2, AC-5: Park on a title's status control is grey and saves, with an Undo; Off the watchlist removes a parked show and its Undo brings it back", ONCE, async ({ page }, info) => {
+  await cleanTitles();
+  await seedTitles();
+  try {
+    for (const [width, height] of VIEWPORTS) {
+      await page.setViewportSize({ width, height });
+      await page.goto(`/watch/title/${W_FILM.id}`);
+      const park = page.getByRole("group", { name: `Status of ${W_FILM.name}` }).getByRole("button", { name: "Park", exact: true });
+      await expect(park).toBeVisible();
+      await expect(park).toHaveAttribute("aria-pressed", "false");
+      expect((await park.boundingBox())!.height, `Park at ${width}px`).toBeGreaterThanOrEqual(24);
+      await expectNoDanger(page);
+      if (width === 360 || width === 1280) expect(await contrastFailures(page), `${width}px`).toEqual([]);
+      await screenshot(page, info, `8.8-park-control-${width}`);
+    }
+    const park = page.getByRole("group", { name: `Status of ${W_FILM.name}` }).getByRole("button", { name: "Park", exact: true });
+    await hydrated(park);
+    await park.click();
+    await expect(toast(page).locator(".toast-label")).toHaveText(`${W_FILM.name}: parked`);
+    await expect(park).toHaveAttribute("aria-pressed", "true");
+    expect(await titleRow(W_FILM.id)).toEqual({ status: "parked", parkedOn: DAY, removed: false });
+    await expectNoDanger(page);
+    await toast(page).getByRole("button", { name: "Undo" }).click();
+    await expect(park).toHaveAttribute("aria-pressed", "false");
+    expect(await titleRow(W_FILM.id)).toEqual({ status: "to_watch", parkedOn: null, removed: false });
+
+    // Off the watchlist: a parked show is removed, its row kept for the Undo.
+    await parkTitle(W_SHOW.id, "tv", daysAgo(30));
+    await page.goto("/parked");
+    const off = row(page, W_SHOW.name).getByRole("button", { name: `Off the watchlist: ${W_SHOW.name}`, exact: true });
+    await hydrated(off);
+    await off.click();
+    await expect(toast(page).locator(".toast-label")).toHaveText("Off the watchlist");
+    await expect(row(page, W_SHOW.name)).toHaveCount(0);
+    expect(await titleRow(W_SHOW.id)).toEqual({ status: "parked", parkedOn: daysAgo(30), removed: true });
+    await toast(page).getByRole("button", { name: "Undo" }).click();
+    await expect(row(page, W_SHOW.name)).toHaveCount(1);
+    expect(await titleRow(W_SHOW.id)).toEqual({ status: "parked", parkedOn: daysAgo(30), removed: false });
+  } finally {
+    await cleanTitles();
+  }
 });

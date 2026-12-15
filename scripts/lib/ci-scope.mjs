@@ -119,12 +119,12 @@ export const MEDIUM_COMPONENTS = {
   books: [
     "BetweenBooks", "BlockPopover", "BookDetail", "BookListSearch", "BookListTabs", "BookNote", "BookSheetActions", "BookShelves", "BookSort",
     "CalibreSyncLine", "ComingOutLine", "FinishBook", "GotIt", "GroupingBooks", "ListenNext", "OnDeckRow",
-    "ParkedDone", "ParkedReviewLine", "ParkedRow", "PlaceThem", "PlanQuarter", "PlanQuarterRows", "PlanRail", "PlanSheet",
+    "ParkedDone", "ParkedRow", "PlaceThem", "PlanQuarter", "PlanQuarterRows", "PlanRail", "PlanSheet",
     "PlanShelf", "QuarterStrip", "QueueListen", "RailDrag", "RailStackSheet", "ReadAgain", "RebalanceSheet", "ReleaseDate",
     "SeriesBooks", "SeriesList", "SheetLinks", "ShelfList", "TopBooks", "UniversesList", "YearDecision",
   ],
   // InlineText and ShelfBooks left the books list with task 8.6 (TASK-202): a title shelf's page uses both, so
-  // they are shared.
+  // they are shared. ParkedReviewLine left it with task 8.8 (TASK-200): the watch dashboard draws it too.
   // The watch list's row, its status control and its filters (task 8.3, TASK-187, TASK-188), and the dashboard's
   // Now and Up next (task 8.7, TASK-196), and the status screen's panel and mark (task 8.8, TASK-198), and the season
   // sheet's parts and the write path its control shares with the list's (task 8.4, TASK-192): only the watch routes'.

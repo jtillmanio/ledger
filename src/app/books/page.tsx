@@ -160,7 +160,7 @@ export default async function Books({ searchParams }: { searchParams?: Promise<{
             {!folded && <QuarterCloseLine close={close} />}
             <PlanReminderLine period={planDue} close={folded ? close : null} />
             {/* The parked review, when it is due (task 5.15, D-105): grey, a link, after Coming out's line. */}
-            <ParkedReviewLine review={review} />
+            <ParkedReviewLine due={review.due} count={review.books} />
             {/* Everything in the middle of and everything finished (task 5.12): a grey link, as *Coming out*'s line. */}
             <p className="progress-link">
               <Link href="/progress?medium=books" prefetch={false}>In the middle of · Completed <span aria-hidden="true">→</span></Link>

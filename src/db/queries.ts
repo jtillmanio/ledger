@@ -13,7 +13,7 @@ import {
 import { DEFAULT_PLAN_OPENS_WEEKS, quarterAfter, quarterOf, reminderQuarter } from "@/lib/plan-open";
 import { today } from "@/lib/finish-date";
 import { endedQuarter, quarterStart } from "@/lib/quarter-close";
-import { DEFAULT_PARKED_CADENCE, isParkedCadence, reviewDue, type ParkedReviewState } from "@/lib/parked";
+import { DEFAULT_PARKED_CADENCE, isParkedCadence, reviewDue, type ParkedMedia, type ParkedReviewState } from "@/lib/parked";
 
 /* Raw SQL against the views in etl/views.sql. Drizzle's query builder is used
  * for writes; reads that join three or four views are clearer as SQL. */
@@ -2046,30 +2046,35 @@ export async function readingSettings(userId: string): Promise<SavedSettings> {
   };
 }
 
-/** The parked review as the app reads it (task 5.15, TASK-110): its state and whether it is due. */
-export type ParkedReview = ParkedReviewState & { due: boolean };
+/** The parked review as the app reads it (task 5.15, TASK-110): its state, each medium's count and whether it is due. */
+export type ParkedReview = ParkedReviewState & ParkedMedia & { due: boolean };
 
 /**
- * The parked review (task 5.15, TASK-110, D-105): the cadence and the last review from your settings
- * row (the column defaults when you have none), how many live books are Parked, and whether the
- * review is due on the Eastern day of `now`, decided only by `reviewDue`. Never cached. TASK-111's
- * dashboard line, Inbox row and `/parked` read this.
+ * The parked review (task 5.15, TASK-110, D-105; every medium, task 8.8, TASK-200, D-182): the cadence and the
+ * last review from your settings row (the column defaults when you have none), how many live books and live
+ * films and shows are Parked (`books`, `watch`, and `parked` their sum, which the due rule reads), and whether
+ * the review is due on the Eastern day of `now`, decided only by `reviewDue`. Never cached. The dashboards'
+ * lines (each its own medium's count), the Inbox row (every medium's) and `/parked` read this.
  */
 export async function parkedReview(userId: string, now = new Date()): Promise<ParkedReview> {
-  const [row] = await sql<{ cadence: string | null; reviewedOn: string | null; parked: number }[]>`
+  const [row] = await sql<{ cadence: string | null; reviewedOn: string | null; books: number; watch: number }[]>`
     SELECT
       (SELECT parked_review FROM reading_settings WHERE user_id = ${userId}) AS cadence,
       (SELECT parked_reviewed_on::text FROM reading_settings WHERE user_id = ${userId}) AS "reviewedOn",
       (SELECT COUNT(*)::int
        FROM book_status st
        JOIN books b ON b.id = st.book_id AND b.deleted_at IS NULL
-       WHERE st.user_id = ${userId} AND st.status = 'parked') AS parked`;
+       WHERE st.user_id = ${userId} AND st.status = 'parked') AS books,
+      (SELECT COUNT(*)::int
+       FROM title_status ts
+       JOIN titles t ON t.id = ts.title_id AND t.deleted_at IS NULL
+       WHERE ts.status = 'parked') AS watch`;
   const state: ParkedReviewState = {
     cadence: isParkedCadence(row.cadence) ? row.cadence : DEFAULT_PARKED_CADENCE,
     reviewedOn: row.reviewedOn,
-    parked: row.parked,
+    parked: row.books + row.watch,
   };
-  return { ...state, due: reviewDue(state, today(now)) };
+  return { ...state, books: row.books, watch: row.watch, due: reviewDue(state, today(now)) };
 }
 
 /**

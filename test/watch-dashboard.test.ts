@@ -271,6 +271,30 @@ describe("dropped and removed titles (AC-3)", () => {
     expect(await pausedIds()).toEqual([]);
   });
 
+  it("a parked film and a parked show are in none of Now, Up next and Paused (task 8.8, TASK-200 AC-2)", async () => {
+    const park = (id: string, kind: "movie" | "tv") =>
+      sql`INSERT INTO title_status (title_id, kind, status, parked_on) VALUES (${id}, ${kind}, 'parked', ${daysBefore(DAY, 9)})
+          ON CONFLICT (title_id) DO UPDATE SET status = 'parked', parked_on = EXCLUDED.parked_on`;
+    // Each would be in a slot unparked: a film to watch (Up next), a show mid-season (Now), a show not started
+    // (Up next), and a show untouched for 60 days (Paused).
+    await film(sql, "movie-1", { status: "to_watch" });
+    await show(sql, "tv-2", 3);
+    await season(sql, "tv-2", 1, "watched", { watched: daysBefore(DAY, 20) });
+    await season(sql, "tv-2", 2, "watching", { started: daysBefore(DAY, 1) });
+    await show(sql, "tv-3", 2);
+    await show(sql, "tv-4", 3);
+    await season(sql, "tv-4", 1, "watched", { watched: daysBefore(DAY, 60) });
+    expect(await nowIds()).toEqual(["tv-2"]);
+    expect((await nextIds()).sort()).toEqual(["movie-1", "tv-3"]);
+    expect(await pausedIds()).toEqual(["tv-4"]);
+
+    await park("movie-1", "movie");
+    for (const id of ["tv-2", "tv-3", "tv-4"]) await park(id, "tv");
+    expect(await nowIds()).toEqual([]);
+    expect(await nextIds()).toEqual([]);
+    expect(await pausedIds()).toEqual([]);
+  });
+
   it("a soft-deleted title is in nothing", async () => {
     await film(sql, "movie-1", { deleted: true });
     await film(sql, "movie-2", { deleted: true, status: "watching" });

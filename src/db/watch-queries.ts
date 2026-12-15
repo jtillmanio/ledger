@@ -999,6 +999,50 @@ export async function watchDone(): Promise<WatchDone> {
 }
 
 /**
+ * One row of the parked review's *Watch* group (task 8.8, TASK-200, D-182; frame F1): a parked film or show,
+ * with what its row says. `mid_way` is a show with a season watched or under way (derived, never stored, as a
+ * book's *parked mid-read* is): its review offers *Pick it back up* where a title not begun has *To watch*.
+ */
+export type ParkedTitle = {
+  id: string;
+  kind: "movie" | "tv";
+  name: string;
+  release_year: number | null;
+  poster_path: string | null;
+  /** The Eastern day it was parked, for *Parked 4 months*. */
+  parked_on: string;
+  /** A show's seasons (1 and up); null for a film. */
+  total_seasons: number | null;
+  /** A show's highest season watched; null for a film or a show with none watched. */
+  last_watched: number | null;
+  mid_way: boolean;
+};
+
+/**
+ * Every parked film and show (task 8.8, TASK-200, D-182), for `/parked`: the one parked longest first, then by
+ * name. A removed title is in nothing (hard rule 4).
+ */
+export async function parkedTitles(): Promise<ParkedTitle[]> {
+  return sql<ParkedTitle[]>`
+    SELECT t.id, t.kind, t.name, t.release_year, t.poster_path, ts.parked_on::text AS parked_on,
+           CASE WHEN t.kind = 'tv' THEN COALESCE(sp.total_seasons, 0) END AS total_seasons,
+           m.last_watched,
+           (t.kind = 'tv' AND (m.last_watched IS NOT NULL OR m.under_way)) AS mid_way
+    FROM title_status ts
+    JOIN titles t ON t.id = ts.title_id AND t.deleted_at IS NULL
+    LEFT JOIN show_progress sp ON sp.title_id = t.id
+    LEFT JOIN LATERAL (
+      SELECT MAX(s.season_number) FILTER (WHERE ss.status = 'watched') AS last_watched,
+             COALESCE(bool_or(ss.status = 'watching'), false) AS under_way
+      FROM seasons s
+      JOIN season_status ss ON ss.season_id = s.id
+      WHERE s.title_id = t.id AND s.season_number >= 1
+    ) m ON true
+    WHERE ts.status = 'parked'
+    ORDER BY ts.parked_on, lower(t.name), t.id`;
+}
+
+/**
  * A title shelf for the picker (*Add these to a shelf…*) and the Shelves page (B30): its name, how many live
  * titles it holds, and how many of them are films and how many shows.
  */

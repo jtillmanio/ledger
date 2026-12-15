@@ -83,7 +83,7 @@ describe("when the review is due (AC-1, AC-2)", () => {
   it("monthly, one parked book and a last review 40 days ago: due", async () => {
     await parkOne();
     await settle("monthly", ago(40));
-    expect(await q.parkedReview(USER, NOW)).toEqual({ cadence: "monthly", reviewedOn: ago(40), parked: 1, due: true });
+    expect(await q.parkedReview(USER, NOW)).toEqual({ cadence: "monthly", reviewedOn: ago(40), parked: 1, books: 1, watch: 0, due: true });
   });
 
   it("monthly with nothing parked: not due, a removed parked book counting for nothing", async () => {
@@ -111,7 +111,7 @@ describe("when the review is due (AC-1, AC-2)", () => {
 
   it("no review yet and one parked book: due, on the quarterly default with no settings row", async () => {
     await parkOne();
-    expect(await q.parkedReview(USER, NOW)).toEqual({ cadence: "quarterly", reviewedOn: null, parked: 1, due: true });
+    expect(await q.parkedReview(USER, NOW)).toEqual({ cadence: "quarterly", reviewedOn: null, parked: 1, books: 1, watch: 0, due: true });
     expect(await sql`SELECT 1 FROM reading_settings`).toHaveLength(0);
   });
 
