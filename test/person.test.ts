@@ -181,15 +181,31 @@ describe("the page, the sheet and the row render from the stored rows, asking TM
     const rowHtml = await html(Promise.resolve(createElement(TitleRow, { row })));
     expect(rowHtml).toMatch(/Directed by <a [^>]*href="\/watch\/person\/person-1"[^>]*>Denis Villeneuve<\/a>/);
   });
+
+  it("a saved view's Removed from this view row links its director too", async () => {
+    await seedVilleneuve();
+    await sql`DELETE FROM watch_views`;
+    await sql`INSERT INTO watch_views (id, name, filters) VALUES ('v', 'Films', '{"kind":"movie"}')`;
+    await sql`INSERT INTO watch_view_titles (view_id, title_id, kind) VALUES ('v', 'movie-1', 'removed')`;
+    const list = (await import("../src/app/watch/list/page")).default;
+    const out = await html(list({ searchParams: Promise.resolve({ view: "v" }) }));
+    expect(calls).toEqual([]);
+    const removed = out.slice(out.indexOf('class="view-removed"'));
+    expect(removed).toMatch(/data-title-id="movie-1"[\s\S]*?Directed by <a [^>]*href="\/watch\/person\/person-1"[^>]*>Denis Villeneuve<\/a>/);
+    await sql`DELETE FROM watch_views`;
+  });
 });
 
-/** Daniel Kwan, who directs the fixture film; a writer credit, an eleventh-billed role and a TV cameo besides. */
+/** Daniel Kwan, who directs the fixture film and acts in a film billed fourth; a writer credit, a fifteenth-billed
+ * role, and a show's cast credit, billed or not, besides: none of those last would land on his page once added. */
 const KWAN = 910101;
 const KWAN_CREDITS = {
   id: KWAN,
   cast: [
-    { id: 777, media_type: "tv", name: "Cameo Show", first_air_date: "2019-05-01", poster_path: "/c.jpg", order: 3 },
+    { id: 777, media_type: "movie", title: "Billed Fourth", release_date: "2019-05-01", poster_path: "/c.jpg", order: 3 },
     { id: 888, media_type: "movie", title: "Far Down The Bill", release_date: "2018-01-01", order: 14 },
+    { id: 666, media_type: "tv", name: "Guest Spot", first_air_date: "2020-01-01" },
+    { id: 555, media_type: "tv", name: "Billed Show", first_air_date: "2021-01-01", order: 1 },
   ],
   crew: [
     { id: MOVIE.id, media_type: "movie", title: MOVIE.title, release_date: MOVIE.release_date, poster_path: "/e.jpg", job: "Director" },
@@ -200,12 +216,12 @@ const KWAN_CREDITS = {
 };
 
 describe("toPersonCredits: a combined-credits answer, in the roles the add stores (AC-3)", () => {
-  it("keeps a film's Director, a show's Creator and the top ten cast, each once, newest first", () => {
+  it("keeps a film's Director, a show's Creator and a film's top ten cast, each once, newest first; never a show's cast", () => {
     const tv = { id: 1, media_type: "tv", name: "Their Show", first_air_date: "2025-01-01", job: "Creator" };
     expect(tmdb.toPersonCredits({ ...KWAN_CREDITS, crew: [...KWAN_CREDITS.crew, tv] }).map((c) => [c.role, c.name, c.year])).toEqual([
       ["creator", "Their Show", 2025],
       ["director", MOVIE.title, 2022],
-      ["cast", "Cameo Show", 2019],
+      ["cast", "Billed Fourth", 2019],
       ["director", "Swiss Army Man", 2016],
     ]);
   });
@@ -237,7 +253,7 @@ describe("GET /api/watch/person/{id}: their other work (AC-1, AC-3)", () => {
       status: "ok", imageBase: "https://image.tmdb.org/t/p/",
       results: [
         { id: `movie-${MOVIE.id}`, role: "director", kind: "movie", tmdbId: MOVIE.id, name: MOVIE.title, year: 2022, posterPath: "/e.jpg" },
-        { id: "tv-777", role: "cast", kind: "tv", tmdbId: 777, name: "Cameo Show", year: 2019, posterPath: "/c.jpg" },
+        { id: "movie-777", role: "cast", kind: "movie", tmdbId: 777, name: "Billed Fourth", year: 2019, posterPath: "/c.jpg" },
       ],
     });
     expect(JSON.stringify(a.body)).not.toContain(KEY);
@@ -254,7 +270,7 @@ describe("GET /api/watch/person/{id}: their other work (AC-1, AC-3)", () => {
     expect(p.titles.map((t) => [t.role, t.id, t.status])).toEqual([
       ["director", `movie-${MOVIE.id}`, "to_watch"], ["director", "movie-4040", "watched"],
     ]);
-    expect((await other(`person-${KWAN}`)).body.results.map((r: { id: string }) => r.id)).toEqual(["tv-777"]);
+    expect((await other(`person-${KWAN}`)).body.results.map((r: { id: string }) => r.id)).toEqual(["movie-777"]);
   });
 
   it("no such person is a 404 that asks TMDB nothing; no key is a 503; TMDB failing a 502", async () => {

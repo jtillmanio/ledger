@@ -11,6 +11,7 @@ import { RefreshWhereToWatch } from "@/components/WhereToWatch";
 import { watchFacets, watchList, watchViewRows, watchViews, type ListRow, type ViewRow, type WatchFacets, type WatchView } from "@/db/watch-queries";
 import { requireUserId } from "@/lib/auth";
 import { WATCH_LIST_PATH, filterWords, isFiltered, parseViewId, parseWatchFilter } from "@/lib/watch-filters";
+import { personHref } from "@/lib/watch-person";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Watch list · Ledger" };
@@ -135,7 +136,12 @@ export default async function WatchList({ searchParams }: { searchParams: Promis
                           <li key={r.id} className="view-removed-row" data-title-id={r.id}>
                             <span className="rb">
                               <span className="row-title">{r.name}</span>
-                              {r.person && <span className="row-sub">{r.kind === "tv" ? "Created by" : "Directed by"} {r.person}</span>}
+                              {r.person && (
+                                <span className="row-sub">
+                                  {r.kind === "tv" ? "Created by" : "Directed by"}{" "}
+                                  {r.person_id ? <Link href={personHref(r.person_id)} prefetch={false}>{r.person}</Link> : r.person}
+                                </span>
+                              )}
                               {facts && <span className="row-sub">{facts}</span>}
                             </span>
                             <PutBack titleId={r.id} name={r.name} />

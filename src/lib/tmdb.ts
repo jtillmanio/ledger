@@ -281,10 +281,11 @@ type RawCredit = Raw & { job?: unknown; order?: unknown };
 
 /**
  * A `/person/{id}/combined_credits` answer (task 8.10, TASK-206) as the titles it credits the person on, in the
- * roles the add stores (`toTitle`): a film's crew job *Director*, a show's *Creator*, and cast billed in the top
- * ten (`CAST_LIMIT`; a credit TMDB bills no order stays, as a show's often has none). Every other job (writer,
- * producer) is left out, since adding that title would credit the person nowhere. Each (role, title) once, newest
- * first, an undated title last, a tie in TMDB's order (the sort is stable).
+ * roles the add stores (`toTitle`), so each one added lands on their page: a film's crew job *Director*, a show's
+ * *Creator*, and a film's cast billed in the top ten (`CAST_LIMIT`). A show's cast is left out: the add stores the
+ * cast `/tv/{id}` bills now (its latest season's), which this answer can't tell, so an actor's guest spot would be
+ * added and credit them nowhere. Every other job (writer, producer) is left out for the same reason. Each (role,
+ * title) once, newest first, an undated title last, a tie in TMDB's order (the sort is stable).
  */
 export function toPersonCredits(body: unknown): PersonCredit[] {
   const r = (body ?? {}) as { cast?: unknown; crew?: unknown };
@@ -304,7 +305,7 @@ export function toPersonCredits(body: unknown): PersonCredit[] {
     else if (c.media_type === "tv" && c.job === "Creator") take("creator", c);
   }
   for (const c of list<RawCredit>(r.cast)) {
-    if (typeof c.order !== "number" || c.order < CAST_LIMIT) take("cast", c);
+    if (c.media_type === "movie" && typeof c.order === "number" && c.order < CAST_LIMIT) take("cast", c);
   }
   return out.sort((a, b) => (a.year === b.year ? 0 : a.year === null ? 1 : b.year === null ? -1 : b.year - a.year));
 }

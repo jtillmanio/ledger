@@ -111,8 +111,8 @@ export default function PersonOtherWork({ personId, name }: { personId: string; 
           </button>
           {state.phase === "idle" && (
             <p className="lede person-find-cap">
-              A TMDB search for {name}&rsquo;s films and shows that aren&rsquo;t in your watchlist. Nothing is looked
-              up until you tap it.
+              A TMDB search for the films {name} directed or starred in and the shows they created, if they
+              aren&rsquo;t in your watchlist. Nothing is looked up until you tap it.
             </p>
           )}
         </>

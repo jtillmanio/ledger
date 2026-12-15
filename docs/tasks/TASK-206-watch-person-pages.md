@@ -112,8 +112,14 @@ says (not split), about fifteen files; the session ran on Opus by the owner's sa
 - AC-5: e2e floor: loading and error drawn, pending and error of their other work, axe (names, target size),
   contrast light and dark, screenshots at each `ui.viewports` width.
 
-**Risks:** a show's cast is billed per its latest season, so an actor's added show may not credit them in the top
-ten (documented in the caption, not a bug); the route list pins (perf, query budget) fail only in the full suites.
+**Risks:** the route list pins (perf, query budget) fail only in the full suites.
+
+**Plan revision 1 (spec review R1):** a show's cast is billed per its latest season, so an actor's added show
+could credit them nowhere and AC-3 would fail: *Their other work* offers a film's top-ten cast, a film's director
+and a show's creator, never a show's cast (`toPersonCredits`, the caption says so). Step 6 also links a saved
+view's *Removed from this view* rows (`src/app/watch/list/page.tsx`), which name the director as a row does. The
+repo's pins also took `docs/review/copy-pass.md` (a `watchperson` section) and `test/e2e/shard-times.json` (the
+new spec's time).
 
 ## Review log
 

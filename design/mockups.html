@@ -9938,17 +9938,17 @@ body[data-vp="phone"] .screen[data-id="status"] .frame.fin-f[data-w="p360"]{disp
     <button class="btn sec" style="margin-top:.875rem">Add these 7 to a shelf&hellip;</button>
     <p class="lede" style="margin:1.75rem 0 .5rem;font-weight:600">Their other work</p>
     <button class="btn sec">Find their other work</button>
-    <p class="lede" style="margin-top:.5rem">A TMDB search for Denis Villeneuve&rsquo;s films and shows that aren&rsquo;t in your watchlist. Nothing is looked up until you tap it.</p>
+    <p class="lede" style="margin-top:.5rem">A TMDB search for the films Denis Villeneuve directed or starred in and the shows they created, if they aren&rsquo;t in your watchlist. Nothing is looked up until you tap it.</p>
     <p class="lede" style="margin-top:1.5rem;padding-top:.25rem;border-top:1px solid var(--line)">This product uses the TMDB API but is not endorsed or certified by TMDB. Where to watch: JustWatch.</p>
   </div>
 </div></div></div>
 <div class="notes"><h3>A person&rsquo;s page</h3>
   <p><span class="chg">Dec 2026, task 8.10 (TASK-206; F-54).</span> <b>Drawn from frame B31</b> (<code>design/MR-B2-Watch-screens-2.dc.html</code>), from what 8.10 built at <code>/watch/person/[id]</code>. Every director, creator and cast member has one; nothing creates it.</p>
   <ul>
-    <li>Reached from a name: a list row&rsquo;s <i>Directed by</i> or <i>Created by</i>, and on a sheet the hero&rsquo;s line, <i>Director</i> or <i>Created by</i>, and <i>Cast</i>. Each name is a link with a 24px box.</li>
+    <li>Reached from a name: a list row&rsquo;s <i>Directed by</i> or <i>Created by</i> (a saved view&rsquo;s <i>Removed</i> rows too), and on a sheet the hero&rsquo;s line, <i>Director</i> or <i>Created by</i>, and <i>Cast</i>. Each name is a link with a 24px box.</li>
     <li>The titles in your watchlist crediting them, a group per role (<i>Director</i>, <i>Creator</i>, <i>Cast</i>), newest first, each with its year and kind and its status as a badge (glyph and word). <code>watched / listed</code> in mono for the page (each title once) and for each role, worked out on the read, never stored. Opening it asks TMDB nothing.</li>
     <li><i>Add these N to a shelf&hellip;</i> is 8.6&rsquo;s picker: the page&rsquo;s titles in its order, one write, one Undo. A shelf keeps them; the page keeps itself current.</li>
-    <li><i>Find their other work</i> is the search you start, one TMDB call (<code>/person/{id}/combined_credits</code>): its pending, a neutral error with <i>Try again</i>, then the films and shows TMDB credits them on, in the roles the add stores, that your watchlist lacks, grouped by role, each with <i>Add</i> and its Undo. An add lands on the page under its role. Not B31&rsquo;s <i>Opens Add with a TMDB search</i>, and no <i>Writer</i> group: the add stores director, creator and cast.</li>
+    <li><i>Find their other work</i> is the search you start, one TMDB call (<code>/person/{id}/combined_credits</code>): its pending, a neutral error with <i>Try again</i>, then what your watchlist lacks of the films they directed or are billed in the top ten of and the shows they created, grouped by role, each with <i>Add</i> and its Undo. An add lands on the page under its role. A show&rsquo;s cast is never offered: the add credits a show&rsquo;s current cast, which TMDB&rsquo;s list of their work can&rsquo;t tell, so a guest spot would land nowhere. Not B31&rsquo;s <i>Opens Add with a TMDB search</i>, and no <i>Writer</i> group: the add stores director, creator and cast.</li>
     <li>The way back is <i>&lsaquo; Watch list</i>, not B31&rsquo;s title: the page doesn&rsquo;t know where you came from.</li>
   </ul></div>
 </section>
