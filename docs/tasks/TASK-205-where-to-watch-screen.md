@@ -1,7 +1,7 @@
 ---
 id: TASK-205
 title: 8.9 Refresh shows (3 of 3) — where to watch on screen: dated providers, the filter, JustWatch's credit
-status: In progress
+status: Review
 depends_on: [TASK-204, TASK-190, TASK-191]
 size: M
 model: sonnet
@@ -41,7 +41,7 @@ A title shows where it streams with the date that was checked, greyed when it's 
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves, with recorded fixtures: the *Netflix* filter shows only titles whose latest snapshot lists Netflix; the JustWatch attribution renders. TASK-203 and TASK-204 prove the rest; this part's merge ticks 8.9):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves, with recorded fixtures: the *Netflix* filter shows only titles whose latest snapshot lists Netflix; the JustWatch attribution renders. TASK-203 and TASK-204 prove the rest; this part's merge ticks 8.9):
 with recorded fixtures:
   - a show TMDB now lists with 3 seasons, where 2 were stored, gains one
     `seasons` row, keeps its season statuses, and goes from `caught_up` to
@@ -49,10 +49,10 @@ with recorded fixtures:
   - a provider refresh replaces that title's rows and stamps `fetched_at`;
   - the *Netflix* filter shows only titles whose latest snapshot lists Netflix;
   - no page render calls TMDB, and the JustWatch attribution renders.
-- [ ] AC-2: Given a provider row fetched 31 days ago, the sheet shows it greyed and struck through with its date; fetched yesterday, in normal text.
-- [ ] AC-3: *Check where to watch* on a sheet refreshes that title and the date updates without a reload; the list's bulk refresh says how many titles it refreshed.
-- [ ] AC-4: The filter offers only providers present in some title's latest snapshot, and combines with film or TV.
-- [ ] AC-5: Where to watch meets the UX floor (`docs/04-design.md` § 10. The UX floor): no providers, stale, pending and error states drawn, staleness said in text as well as grey, every control real with a name and ≥ 24px, contrast in light and dark, screenshots at each `ui.viewports` width.
+- [x] AC-2: Given a provider row fetched 31 days ago, the sheet shows it greyed and struck through with its date; fetched yesterday, in normal text.
+- [x] AC-3: *Check where to watch* on a sheet refreshes that title and the date updates without a reload; the list's bulk refresh says how many titles it refreshed.
+- [x] AC-4: The filter offers only providers present in some title's latest snapshot, and combines with film or TV.
+- [x] AC-5: Where to watch meets the UX floor (`docs/04-design.md` § 10. The UX floor): no providers, stale, pending and error states drawn, staleness said in text as well as grey, every control real with a name and ≥ 24px, contrast in light and dark, screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -76,7 +76,15 @@ with recorded fixtures:
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
 - The *Where to watch* filter offers and matches streaming kinds only (flatrate, free, ads), never rent or buy:
-  a candidate decision (approved at plan)
+  a candidate decision (approved at plan) → docs/review/decisions.md § D-232
+- B22 draws *Check now* as an inline link at the end of the row; it is built as a secondary button under it, so
+  its target meets the UX floor (44px on a phone) and it can say pending and busy → not tracked: deliberate, the
+  UX floor's target rule; said in PR #487
+- 8.9 stays unticked: its Check's new-seasons clause is TASK-203's, still Ready; the roadmap sweep ticks 8.9 when
+  TASK-203 is accepted → not tracked: `list-roadmap-ticks.ps1` reports 8.9 partial until then
+- The dashboard hero's *Where to watch* line was not walked in a browser on the development database (nothing in
+  Now there); it is unit-tested and asserted in `test/e2e/watch-dashboard.spec.ts` → not tracked: the owner's
+  preview walk (ready gate *Preview walked at 360–412px*) covers it
 
 ## Plan
 
@@ -143,13 +151,23 @@ close-out).
 
 _Filled by /implement-task. One line per round._
 
+- Verify R1 PASS (f715151e) | CI R1 PASS (all ten e2e shards, e2e-budget, tests, Vercel; run 49437558938)
+- Schema R1 APPROVE | Spec R1 APPROVE (note: `whereLine` unused outside its test → removed, 356fb1cb)
+- Audit R1 CHANGES (AC-5 UNPROVEN: the pinned floor test checked light only; bulk refresh's retry and failed count
+  untested) → fixed (b87a2fbb) → Audit R2 PASS
+- UI R1 PASS (all six widths, light and dark; the hero's line not walked: nothing in Now on the development
+  database; one real bulk refresh wrote snapshots for movie-329865 and tv-1396 there)
+- Close-out check R1 CHANGES (decisions.md's *next new decision* pointer still named D-232) → R2 APPROVE
+- Spec, schema: not re-run after 356fb1cb and b87a2fbb (a test-only change and a removed unused export; no file
+  either reviewed for its verdict changed behaviour)
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 1 (plus the touched specs after each fix)
+- Review rounds: spec 1, schema 1, audit 2, UI 1
+- First-pass AC FAILs: 1 (AC-5's dark contrast unproven)
+- Plan revisions after approval: 0
