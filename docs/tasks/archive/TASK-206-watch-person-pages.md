@@ -1,7 +1,7 @@
 ---
 id: TASK-206
 title: 8.10 People: director and cast pages
-status: Review
+status: Done
 depends_on: [TASK-201, TASK-191]
 size: M
 model: sonnet
