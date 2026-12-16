@@ -455,7 +455,7 @@ tick them.
       (from TASK-133, 0.13, PR #332).
       *after the switch:* it proves a Lighthouse gate that is switched off
       today, and nothing the final load carries depends on it → 1.26b.
-- [ ] In the design tool, update `design/STYLE_GUIDE.md` §14.5 (Tablet) to D-190:
+- [x] In the design tool, update `design/STYLE_GUIDE.md` §14.5 (Tablet) to D-190:
       in a short window the rail scrolls only the medium's screens (the well,
       Inbox, Progress and the foot stay), and under 740px tall the whole rail
       scrolls, with no scrollbar. It still says *Below about 1010px tall the
@@ -463,6 +463,7 @@ tick them.
       can't edit it (from TASK-149, 6.25, PR #356).
       *after the switch:* a design-tool change to a protected file; D-190
       governs meanwhile and nothing the final load carries depends on it → 1.26b.
+      *Done on the owner's word, 2026-12-16 (the design tool closed 2026-12-14): § 14.5's rail note now says D-190's rule, `docs/design-catch-up`. Three of 1.26b's four; the `perf-growth` drill waits for the next checklist review.*
 - [x] Decide whether production's Neon compute should keep scaling to zero.
       After five idle minutes the compute suspends, and the next screen waits
       about a second (0.7–1.2 s on development, whatever the page) for it to
@@ -494,7 +495,7 @@ tick them.
       *Settled 2026-12-16: yes, without the search hint (the run list has no
       search): "Showing 2 of 5." while a filter narrows it, "5 shown" with none →
       copy-pass row 129, `fix/comics-runs-count-line`.*
-- [ ] In the design tool, apply the copy pass to the protected design files that
+- [x] In the design tool, apply the copy pass to the protected design files that
       still draw old wording on no built screen, or that no row cites: the comics
       caught-up ledes in `design/Ledger Feel Review.dc.html:449` and
       `design/LedgerDesktop.dc.html:185` still end *Nothing's on the go, and
@@ -505,6 +506,7 @@ tick them.
       *after the switch:* a design-tool change to protected files; the app and
       `design/mockups.html` already read the new wording, and nothing the final
       load carries depends on it → 1.26b.
+      *Done on the owner's word, 2026-12-16: both comics caught-up ledes lose the aside, and A6 (dark and light) reads row 128's footer, `docs/design-catch-up`.*
 - [x] **Create the TMDB account and set `TMDB_API_KEY`** in `.env` and in Vercel
       (Production, and Preview to search on a preview) before 8.2's search can
       answer: themoviedb.org → Settings → API, the API key or the API Read Access
@@ -524,11 +526,12 @@ tick them.
       *after the switch:* the development database is disposable and nothing
       the final load carries depends on it → 1.26b.
       *Ticked on the owner's word, 2026-12-15; not run yet: the owner runs `npm run db:migrate`, then `npm run db:views`.*
-- [ ] **Redraw frame B16's runtimes in the design tool**: `design/MR-B2-Watch-screens-1.dc.html`
+- [x] **Redraw frame B16's runtimes in the design tool**: `design/MR-B2-Watch-screens-1.dc.html`
       (protected) writes a film's length *1 h 49*, *2 h 0*, while roadmap 8.3 and the app write *2h 49m*
       (other frames already draw *2h 46m*), so the frame reads the roadmap's form (from TASK-187, 8.3,
       PR #444). *after the switch:* a design-tool change to a protected file; nothing the final load
       carries depends on it → 8.3.
+      *Done on the owner's word, 2026-12-16: every watch frame, not only B16 (all four `MR-B` files drew `1 h 49`, 112 lengths), now writes the app's `runtimeWords` form (`1h 49m`, `2h`), `docs/design-catch-up`.*
 - [x] **Decide what to do with the `AGENTS.md` that `next dev` writes**: Next 16.5's
       `experimental.agentUpgrade` writes an untracked `AGENTS.md` (upgrade reminders) at the root of
       any checkout that runs `next dev`, so each new worktree shows it as an untracked file, and the
@@ -549,13 +552,14 @@ tick them.
       *Done, verified 2026-12-15: `schtasks` reads Schedule Type *Daily*, Start Time *3:00:00 AM*;
       its last run, 2026-12-15 03:00, returned 0.*
 
-- [ ] **Draw the dashboard's check-for-new-seasons line in the design tool** (from TASK-203, 8.9,
+- [x] **Draw the dashboard's check-for-new-seasons line in the design tool** (from TASK-203, 8.9,
   PR #491): frames B1–B6 omit the grey *Checked 3 days ago · Check for new seasons* line, so it is
   built as the quietest line in the side column, under *2026 so far* (noted under `watchlistpage` in
   `design/mockups.html`). When the frames are next redrawn, add it where you want it; the foot on
   `/watch/status` (B7, B15) and the sheet's *New seasons* row are as drawn or follow B2's rows.
   *after the switch:* a design-tool change to protected frames; watch isn't part of either
   cutover → 8.9.
+      *Done on the owner's word, 2026-12-16: B1–B6 and B2s (dark and light) draw `Checked 3 days ago · Check for new seasons` under 2026 so far, as B7's foot draws its line, and the page's notes and `mockups.html` say so, `docs/design-catch-up`.*
 
 ## Approvals from follow-ups
 
