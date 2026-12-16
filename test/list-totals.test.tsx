@@ -43,6 +43,15 @@ describe("list totals (AC-1)", () => {
     const { default: Runs } = await import("../src/app/comics/runs/page");
     // The run list's rows carry + Up next (task 1.10), which pushes onto the undo stack.
     const html = renderToStaticMarkup(createElement(UndoProvider, null, await Runs({ searchParams: Promise.resolve({ state: "reading" }) })));
-    expect(html).toContain("2 of 5 shown");
+    // The Library's words (copy pass row 129), with no *Search or filter…* hint: the run list has no search.
+    expect(html).toContain("Showing 2 of 5.");
+    expect(html).not.toContain("shown");
+  });
+
+  it("/comics/runs with no filter prints the one count, as the Library does", async () => {
+    const { default: Runs } = await import("../src/app/comics/runs/page");
+    const html = renderToStaticMarkup(createElement(UndoProvider, null, await Runs({ searchParams: Promise.resolve({}) })));
+    expect(html).toContain("5 shown");
+    expect(html).not.toContain("5 of 5");
   });
 });

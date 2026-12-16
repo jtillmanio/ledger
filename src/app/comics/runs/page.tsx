@@ -22,7 +22,10 @@ export default async function Comics({
   return (
     <main>
       <h1>Runs</h1>
-      <p className="muted small mono">{runs.length} of {all.length} shown</p>
+      {/* The Library's words (copy pass row 129): a filter that narrows the list keeps the whole list as its denominator. */}
+      <p className="muted small mono">
+        {runs.length === all.length ? `${all.length} shown` : `Showing ${runs.length} of ${all.length}.`}
+      </p>
 
       {/* A query-string chip is not prefetched: Next 16.4 fetches each one on
           load, about 40 requests here, and a tap re-renders this same route. */}

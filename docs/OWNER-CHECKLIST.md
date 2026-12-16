@@ -476,7 +476,7 @@ tick them.
       block (from TASK-165, 6.27, PR #371).
       *Settled 2026-11-30 at 1.31 (TASK-115): done, the permission rule, as
       the item above says.*
-- [ ] Decide whether the comics run list's count line should match the books
+- [x] Decide whether the comics run list's count line should match the books
       Library's. It still reads *2 of 5 shown* (`src/app/comics/runs/page.tsx:25`,
       which the copy pass marked as nothing to change), while the Library now reads
       *Showing 2 of 5. Search or filter to narrow the list.* (copy-pass row 51). If
@@ -484,6 +484,9 @@ tick them.
       (from TASK-166, 6.27, PR #411).
       *after the switch:* a wording choice on a comics screen; nothing the final
       load carries depends on it → 1.26b.
+      *Settled 2026-12-16: yes, without the search hint (the run list has no
+      search): "Showing 2 of 5." while a filter narrows it, "5 shown" with none →
+      copy-pass row 129, `fix/comics-runs-count-line`.*
 - [ ] In the design tool, apply the copy pass to the protected design files that
       still draw old wording on no built screen, or that no row cites: the comics
       caught-up ledes in `design/Ledger Feel Review.dc.html:449` and
