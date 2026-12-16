@@ -63,9 +63,13 @@ without a row are already plain.
 
 ## `runs` — Run list
 
-No strings to change.
+| # | String | Where | Proposal | Specs | Mark |
+|---|---|---|---|---|---|
+| 129 | … of … shown | `src/app/comics/runs/page.tsx:25` | Showing … of …. | `list-totals.test.tsx` | take |
 
-*Reviewed:* 12 strings in 1 file; none to change.
+*Reviewed:* 12 strings in 1 file; none to change. Row 129 came after (owner, 2026-12-16, from the Owner checklist): the run list takes row 51's *Showing … of ….* while a filter narrows it, and *… shown* with none, as the Library does. Not row 51's *Search or filter to narrow the list.*: the run list has no search, and its denominator is the whole list, not a capped page.
+
+*Applied:* `fix/comics-runs-count-line` (2026-12-16).
 
 ## `spine` — Run detail
 
