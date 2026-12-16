@@ -728,6 +728,7 @@ with the task that first reads it.
 | ✅ | 8.9 → TASK-203, TASK-204, TASK-205 | Refresh shows: new seasons and where to watch | M |  | 8.1, 8.3 |
 | ✅ | 8.10 → TASK-206 | People: director and cast pages | S |  | 8.1, 8.3 |
 |  | 8.11 | Watching a film series or a shelf | S | _Owner, 2026-12-07, at TASK-195's plan gate (D-216); Check proposed_ | 8.5, 8.6, 8.7 |
+|  | 8.12 | A film's start, and when and why a title was dropped | S | _Owner, 2026-12-15, from the Owner checklist (TASK-198, PR #465); schema asked at plan time; Check proposed_ | 8.8 |
 
 ## M25: Music — Later
 

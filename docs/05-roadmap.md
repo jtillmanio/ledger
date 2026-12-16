@@ -8516,6 +8516,25 @@ that the same franchise not followed is not in Now; that it leaves Now once its
 last title is watched; and that a titles shelf followed as *watching* shows its
 first unwatched title in shelf order.
 
+### ☐ 8.12 A film's start, and when and why a title was dropped · S
+Owner, 2026-12-15, from the Owner checklist (*From 8.8*, TASK-198, PR #465):
+frames B7 and B10 (`design/MR-B1-Watch-dashboard-2.dc.html`) draw a film's
+start day (*started 20 Nov*) on In flight, and a drop's month and reason
+(*Dropped after S6 · Mar 2026*, a grey reason line) under *Stopped*. Nothing
+stores any of the three, so `/watch/status` leaves them out. Store them on
+`title_status`, as books keep a start on `book_status` (1.17): a film's start
+day, set as it enters *Watching*; the day a film or show is dropped, set as it
+enters `dropped` and cleared as it leaves; and an optional reason, typed when
+dropping. A schema change and a stored date (Eastern days, D-67), asked at plan
+time: the columns, whether each date carries a precision as books' do (D-10),
+and whether a show's *after S6* is stored or derived from `season_status`.
+Depends on 8.8.
+**Check:** (proposed) test that marking a film *Watching* stores today's
+Eastern day and In flight shows *started* with it; that dropping a show with a
+reason stores the day and the reason, and *Stopped* draws its month and the
+reason line; that the drop's Undo clears both; and that a title with none of
+the three draws as it does today.
+
 ---
 
 ## Phase 9 — Music

@@ -28,7 +28,9 @@ these. Tick them here; START-HERE has the commands.
       needs.*
 - [x] **One dry run of Release** is green (Actions → Release → Dry run). *Done:
       run 36625396477, 2026-09-29: CI success, no migrations to apply.*
-- [ ] At Step 14, set the `LEDGER_LIVE` variable to `true` alongside `.env.live`.
+- [x] At Step 14, set the `LEDGER_LIVE` variable to `true` alongside `.env.live`.
+      *Done, verified 2026-12-15: `gh variable list` shows `LEDGER_LIVE` `true`,
+      set 2026-12-01 at the books cutover (1.26, TASK-061).*
 - [x] **Preview databases (10f):** `DATABASE_URL` out of Vercel's Preview
       scope, `LEDGER_LIVE_DB_HOST` in it, Neon's Vercel integration installed.
       Until then, previews of branches that include this change fail to build.
@@ -106,7 +108,7 @@ blocked on it: 2.4, 2.6 and 2.9 assert relationships, not counts.
       32px with a 44px hit area? Your answer becomes a small fix task.
       *Settled 2026-11-30 at 1.31 (TASK-115): 32px with a 44px hit area on
       the phone → roadmap 6.34.*
-- [ ] **A film's start, and when and why a title was dropped (from TASK-198,
+- [x] **A film's start, and when and why a title was dropped (from TASK-198,
       8.8, PR #465).** Frames B7 and B10 (`design/MR-B1-Watch-dashboard-2.dc.html`)
       draw a film's start day (*started 20 Nov*) on In flight, and a drop's
       month and reason (*Dropped after S6 · Mar 2026*, a grey reason line)
@@ -116,6 +118,7 @@ blocked on it: 2.4, 2.6 and 2.9 assert relationships, not counts.
       Should they be stored, and which task builds them?
       *after the switch:* watch isn't part of either cutover, and its rows
       draw without these three facts.
+      *Settled 2026-12-15: store all three → roadmap 8.12 (the columns asked at its plan gate).*
 
 ## Actions from follow-ups
 
@@ -286,12 +289,15 @@ tick them.
       *+ Add issues* (D-107). The Check line is yours to change.
       *Settled 2026-11-30 at 1.31 (TASK-115): reworded to the tablet rail and
       the sidebar → PR #373.*
-- [ ] In the design tool, change `design/STYLE_GUIDE.md` § 9 (*a number you step*):
+- [x] In the design tool, change `design/STYLE_GUIDE.md` § 9 (*a number you step*):
       the number is typed as well as stepped (a button that opens a numeric
       input), and a held − or + repeats. It still says "rather than type"; D-123
       governs until you do (from TASK-053, PR #202).
       *after the switch:* a design-tool change to a protected file; D-123
       governs meanwhile and nothing the final load carries depends on it → 1.26b.
+      *Done, verified 2026-12-15: § 9's Stepper was rewritten in the design tool
+      (MR-D18, task 2.0b), "typed or stepped: both are first-class", with a held
+      − or + repeating; "rather than type" is gone. One of 1.26b's four.*
 - [x] Run `npm run enrich:books` (the real run), then `npm run extract`, and
       commit the sidecars on a branch: until then the committed
       `book_details.csv` holds 1.14b's edition-first counts in `page_count`
@@ -399,7 +405,7 @@ tick them.
       `Select-String -Path .env -Pattern '^APP_PASSCODE='` (and `*.env`), and
       `.claude/project/ui-verifier.md` tells the agent to use that command.*
 
-- [ ] Make a books shelf on live (Books → Shelves → New shelf, any name)
+- [x] Make a books shelf on live (Books → Shelves → New shelf, any name)
       before `LIGHTHOUSE_MODE` goes back on. The `shelf` route measures the
       first shelf `/books/shelves` lists, and each preview copies live: with no
       shelf there, every measured run fails `shelf` as not measured and turns
@@ -411,6 +417,7 @@ tick them.
       PR #332).
       *after the switch:* `LIGHTHOUSE_MODE` is unset, so no measured run waits
       on it, and the final load would wipe a shelf made now → 1.26b.
+      *Done, the owner says, 2026-12-15: a shelf is on live. One of 1.26b's four.*
 - [x] Before the Release that carries migration 0035 (from TASK-132, 6.19,
       PR #333): *metadata pending* is now `hardcover_id IS NULL`, and the
       column that kept up to 2,000 live books out of it goes. Those books
@@ -498,14 +505,15 @@ tick them.
       *after the switch:* a design-tool change to protected files; the app and
       `design/mockups.html` already read the new wording, and nothing the final
       load carries depends on it → 1.26b.
-- [ ] **Create the TMDB account and set `TMDB_API_KEY`** in `.env` and in Vercel
+- [x] **Create the TMDB account and set `TMDB_API_KEY`** in `.env` and in Vercel
       (Production, and Preview to search on a preview) before 8.2's search can
       answer: themoviedb.org → Settings → API, the API key or the API Read Access
       Token (either works, D-215). Until then the client answers `unconfigured`
       and asks nothing (`docs/SERVICES.md` § TMDB) (from TASK-183, 8.1, PR #425).
       *after the switch:* Watch (Phase 8) needs it, nothing the books cutover's
       final load carries does → 8.2.
-- [ ] **Bring the development database up to date** when you next want
+      *Done, the owner says, 2026-12-15: set in Vercel; `.env` has it too.*
+- [x] **Bring the development database up to date** when you next want
       `npm run dev` to work: `/books` and the Library fail there with
       `relation "quarter_planned" does not exist` and `relation "listed_level"
       does not exist` (migration 0042 and TASK-220's view are not applied), so
@@ -515,18 +523,21 @@ tick them.
       `npm run db:views`; each asks first (CLAUDE.md) (from TASK-221, 5.39, PR #433; and TASK-185, 8.2, PR #437).
       *after the switch:* the development database is disposable and nothing
       the final load carries depends on it → 1.26b.
+      *Ticked on the owner's word, 2026-12-15; not run yet: the owner runs `npm run db:migrate`, then `npm run db:views`.*
 - [ ] **Redraw frame B16's runtimes in the design tool**: `design/MR-B2-Watch-screens-1.dc.html`
       (protected) writes a film's length *1 h 49*, *2 h 0*, while roadmap 8.3 and the app write *2h 49m*
       (other frames already draw *2h 46m*), so the frame reads the roadmap's form (from TASK-187, 8.3,
       PR #444). *after the switch:* a design-tool change to a protected file; nothing the final load
       carries depends on it → 8.3.
-- [ ] **Decide what to do with the `AGENTS.md` that `next dev` writes**: Next 16.5's
+- [x] **Decide what to do with the `AGENTS.md` that `next dev` writes**: Next 16.5's
       `experimental.agentUpgrade` writes an untracked `AGENTS.md` (upgrade reminders) at the root of
       any checkout that runs `next dev`, so each new worktree shows it as an untracked file, and the
       test auditor refuses to start on a tree that isn't clean. Either set `experimental.agentUpgrade: false`
       in `next.config.ts`, or add `/AGENTS.md` to `.gitignore` (from TASK-187, 8.3, PR #444).
       *after the switch:* tooling only; nothing the final load carries depends on it → 1.26b.
-- [ ] **Re-register the Calibre sync as a nightly run** once 4.4d is merged (D-224): run
+      *Done, verified 2026-12-15: `next.config.ts` sets `experimental.agentUpgrade: false`
+      (PR #452). Roadmap 0.18 stays open: its Check also wants a test that pins the key.*
+- [x] **Re-register the Calibre sync as a nightly run** once 4.4d is merged (D-224): run
       `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/calibre-sync-schedule.ps1`
       once on your PC. It replaces the weekly *Ledger Calibre sync* task with a nightly one at 03:00
       (`-Time HH:mm` for another hour) that runs a night missed while the PC was asleep or off as
@@ -535,6 +546,8 @@ tick them.
       PR #473).
       *after the switch:* only when the sync runs on your PC changes; nothing the final load
       carries depends on it → 4.4d.
+      *Done, verified 2026-12-15: `schtasks` reads Schedule Type *Daily*, Start Time *3:00:00 AM*;
+      its last run, 2026-12-15 03:00, returned 0.*
 
 - [ ] **Draw the dashboard's check-for-new-seasons line in the design tool** (from TASK-203, 8.9,
   PR #491): frames B1–B6 omit the grey *Checked 3 days ago · Check for new seasons* line, so it is
@@ -551,7 +564,7 @@ Planning-doc edits and candidate decisions waiting for your yes
 session, and that session or the next `/track-follow-ups` run makes the change
 and notes where it went.
 
-- [ ] Record a decision in `docs/review/decisions.md` (next free D-n, amending `docs/04-design.md` § 5's
+- [x] Record a decision in `docs/review/decisions.md` (next free D-n, amending `docs/04-design.md` § 5's
       "Cells are links") (from TASK-197, 8.7, PR #484): a telescope cell narrower than the UX floor's 24px
       target is not a link. The watch dashboard's Position card draws each rail as an ordered list whose
       cells carry a screen-reader name ("Andor, watching now, 1 of 2 seasons watched"), and the ladder
@@ -560,7 +573,8 @@ and notes where it went.
       Roadmap 2.5b's comics telescope draws its cells as links, so its plan settles the same question.
       *after the switch:* a line in the decisions log and § 5's sentence; the code and the 2.5 note in
       `docs/05-roadmap.md` already say it, and no load depends on it.
-- [ ] Record a decision in `docs/review/decisions.md` (next free D-n) (from TASK-204, 8.9, PR #448): where
+      *Approved 2026-12-15 → D-234 and `docs/04-design.md` § 5.*
+- [x] Record a decision in `docs/review/decisions.md` (next free D-n) (from TASK-204, 8.9, PR #448): where
       to watch records each refresh in `title_provider_checks(title_id, region, fetched_at)` beside
       `title_providers`, both stamped with the refresh's one `now()`, so a title TMDB lists nowhere is dated
       too, and a snapshot's date is its check's. Rejected: a `titles.providers_fetched_at` column (`titles`
@@ -568,30 +582,35 @@ and notes where it went.
       An answer with no `results` object is a failure and empties no snapshot.
       *after the switch:* a line in the decisions log; the code, migration 0048 and data model § 4.1 already
       say it, and no load depends on it.
-- [ ] Record a decision in `docs/review/decisions.md` (next free D-n, amending D-183) (from TASK-216,
+      *Approved 2026-12-15 → D-235.*
+- [x] Record a decision in `docs/review/decisions.md` (next free D-n, amending D-183) (from TASK-216,
       5.36, PR #442): when a finish puts the series' next book On deck (D-218), the finish toast's one chip
       is *On deck: <title>* and every *Now reading* chip goes behind *+N · Follow…*; taking the book back
       off hands the toast's slot back to the narrowest *Now reading* chip. The owner chose this placement at
       TASK-216's plan gate; D-183 says the toast keeps one *Now reading* chip.
       *after the switch:* a line in the decisions log; the code and `finishoffer`'s notes already say it.
-- [ ] Record a decision in `docs/review/decisions.md` (next free D-n, amending D-189) (from TASK-170,
+      *Approved 2026-12-15 → D-236 (D-183 notes it).*
+- [x] Record a decision in `docs/review/decisions.md` (next free D-n, amending D-189) (from TASK-170,
       5.23, PR #400): the plan sheet's search also matches a book's series and universe names, so it no
       longer lists only the Library search's matches; title and author matches come first, then series
       matches in position order, then universe matches in the universe's reading order; at most 20, with
       no word that there are more.
       *after the switch:* a line in the decisions log; the code and 5.23's entry already say it, and no
       load depends on it.
-- [ ] Update `docs/03-data-model.md`'s views and tables lists (from TASK-174, 5.27, PR #398; D-204): the table
+      *Approved 2026-12-15 → D-237 (D-189 notes it).*
+- [x] Update `docs/03-data-model.md`'s views and tables lists (from TASK-174, 5.27, PR #398; D-204): the table
       `quarter_keep` (*Keep it* for the quarter you're in, keyed by period, no `user_id`), and the functions
       `quarter_pace_on(p_today)` (what is left against what the days left hold) and `quarter_rest_on(p_today)`
       (the books past it, *Move the rest…*'s).
       *after the switch:* a line of prose; the code and D-204 already say it, and no load depends on it.
-- [ ] Update `docs/03-data-model.md` § the views table, `plan_capacity`'s row (from TASK-168, 5.21, PR #395; D-203):
+      *Approved 2026-12-15 → `docs/03-data-model.md` § 3 (`quarter_pace_on`, `quarter_rest_on`) and § 4.1 (5.27's `quarter_keep`).*
+- [x] Update `docs/03-data-model.md` § the views table, `plan_capacity`'s row (from TASK-168, 5.21, PR #395; D-203):
       after "a quarter a quarter of it", add "; the year and quarter you're in count the days left, today
       included, plus the words already read there (`plan_capacity_on(p_today)`; `plan_overage_on` likewise)".
       The row still describes the whole-period rule only.
       *after the switch:* a line of prose; the code and D-203 already say it, and no load depends on it.
-- [ ] Record a decision in `docs/review/decisions.md` (next free D-n, extending D-231) (from TASK-194, 8.5,
+      *Approved 2026-12-15 → `docs/03-data-model.md` § 3, `plan_capacity`'s row.*
+- [x] Record a decision in `docs/review/decisions.md` (next free D-n, extending D-231) (from TASK-194, 8.5,
       PR #493): the franchise page's progress is a parent's own titles plus its children's, each title
       counted once, read from a new view `franchise_tree_progress`; `franchise_progress` keeps counting a
       franchise's own titles only, so Position (D-179) and a child group's own header are unchanged. The
@@ -599,10 +618,12 @@ and notes where it went.
       Undo restoring the offer. Deleting a franchise and naming eras are not built (roadmap 8.5 has neither).
       *after the switch:* watch isn't part of either cutover; the code and the task file already say it,
       and no load depends on the record.
-- [ ] Update `docs/03-data-model.md` § 2.5b and § the views table (from TASK-194, 8.5, PR #493): name
+      *Approved 2026-12-15 → D-239 (D-231 notes it).*
+- [x] Update `docs/03-data-model.md` § 2.5b and § the views table (from TASK-194, 8.5, PR #493): name
       `franchise_tree_progress` beside `franchise_progress` ("a franchise and its children, each title once;
       the franchise page's headline"). The code (`etl/views.sql`) already says it.
       *after the switch:* a line of prose; the view is code, and no load depends on the note.
+      *Approved 2026-12-15 → `docs/03-data-model.md` § 2.5b and § 3.*
 - [x] Amend TASK-123's AC-5 (from TASK-123, 5.17b, PR #313; owner, 2026-11-20, kept 32px at
       the gate): "the chips are named toggles of at least 44px on a phone" becomes "at least
       32px tall on a phone (design § 10, small buttons), 24px elsewhere". The build and its
@@ -724,7 +745,7 @@ and notes where it went.
       have it (from TASK-161, PR #349; found by spec-reviewer).
       *Settled 2026-11-30 at 1.31 (TASK-115): approved and added → roadmap
       6.35 (its Check is proposed, for you to agree).*
-- [ ] Record a decision in `docs/review/decisions.md` (next free D-n, follows D-215 and D-217) (from TASK-185,
+- [x] Record a decision in `docs/review/decisions.md` (next free D-n, follows D-215 and D-217) (from TASK-185,
       8.2, PR #437): Search answers a show's season count by reading TMDB's `/tv/{id}` once for each show
       result (at most ten, in parallel, no cache, D-215), because `/search/multi` carries none; the count is the
       highest numbered season, Specials aside, the bound the add itself enforces, so *Watched through* draws one
@@ -732,7 +753,8 @@ and notes where it went.
       fails the search.
       *after the switch:* a line in the decisions log; the code and 8.2's entry already say it, and no load
       depends on it.
-- [ ] Update `.claude/rules/schema.md` § *A to-read book sits at one of four levels* (from TASK-225, 5.38c,
+      *Approved 2026-12-15 → D-238.*
+- [x] Update `.claude/rules/schema.md` § *A to-read book sits at one of four levels* (from TASK-225, 5.38c,
       PR #449; D-220): `reading_plan.added_at` is when a row entered its period, stamped `now()` by the plan
       helpers as a book joins a period (`placeInPlan`, `movePlan` into a period it isn't in, 5.35's carry),
       never by a reorder or *Even out*, and put back by every undo through its token's `addedAt`; a loaded row
@@ -740,12 +762,14 @@ and notes where it went.
       plan gate is in `docs/03-data-model.md` § 4.1 and the task's Plan; the rules file is where the next
       writer of a plan row will look.
       *after the switch:* one sentence in the rules file; the code and the data model already say it.
-- [ ] Update `docs/02-architecture.md` § 5. Routes and data access (from TASK-258, 5.47, PR #475; D-227 (2)):
+      *Approved 2026-12-15 → `.claude/rules/schema.md`, after the Done planning sentence.*
+- [x] Update `docs/02-architecture.md` § 5. Routes and data access (from TASK-258, 5.47, PR #475; D-227 (2)):
       the `/books/shelves` row gains "a *Sort* dropdown, *Name* first, in `?sort=` (task 5.47)", and the
       `/books/series` row "a *Sort* dropdown, *In progress first* first, in `?sort=` beside `?show=` (task
       5.47; `/books/universes` the same)". The plan approved only the `/progress` row, which PR #475 carries.
       *after the switch:* two sentences in the architecture doc; the code, the mockup and `mockups-index.md`
       already say it.
+      *Approved 2026-12-15 → `docs/02-architecture.md` § 5, both rows (with `?dir=`, which the pages also read).*
 
 ---
 
@@ -792,7 +816,7 @@ designed, and the reason the SQL and vitest suites could not be re-run here.
       the rule that stops an agent believing FEATURES over `schema.ts`. Paste
       D-1 into CLAUDE.md as its own short section.
 
-- [ ] **16 duplicate issue rows from case-only label variants (one-way door).**
+- [x] **16 duplicate issue rows from case-only label variants (one-way door).**
       `seed/unresolved.csv` flags 16 `labels share a slug` rows and every one is
       the same comic spelled two ways: *Journey Into Mystery (2011)* #623–#636
       vs *Journey into Mystery*, *Marvel NOW! Point One* vs *Marvel Now!*, and
@@ -802,6 +826,10 @@ designed, and the reason the SQL and vitest suites could not be re-run here.
       `Comics.xlsx`, re-extract, confirm the 16 flags are gone); after cutover
       it means hand-moving `issue_progress` rows with no script to do it. This
       is R2's `issues.id` door, still marked **unsure — owner call**.
+      *Done, verified 2026-12-15: the door is D-15, and the 2026-12-02 comics
+      extract (from the 2026-12-01 `Comics.xlsx`) writes no `labels share a slug`
+      row to `seed/comics_unresolved.csv`; `seed/issues.csv` has one
+      `journey-into-mystery-2011-623` and one *Marvel NOW! Point One (2012) #1*.*
 
 - [x] **Confirm the three remaining one-way doors in `decisions.md` (R2 pass
       criterion, unmet).** R2's register has ten doors; `reading_plan`'s PK and
@@ -874,7 +902,7 @@ D-16 and D-17; the UI audit is triaged at the foot of LEDGER.md; the drift in
 
 ## The duplicates are not fixed in the file the ETL reads
 
-- [ ] **Re-download the workbook, then re-extract.** `seed/unresolved.csv` was
+- [x] **Re-download the workbook, then re-extract.** `seed/unresolved.csv` was
       last written 2026-09-21 02:04, but every other file in `seed/` is from the
       2026-09-20 15:18 extract, and `etl/data/Comics.xlsx` has not changed since
       14:12 the day before. The local workbook still holds both spellings —
@@ -885,6 +913,8 @@ D-16 and D-17; the UI audit is triaged at the foot of LEDGER.md; the drift in
       `.xlsx` here is stale, or `unresolved.csv` was tidied by hand. Either way
       the fix is unverified until `npm run extract` runs against a freshly
       downloaded workbook and prints no `labels share a slug` rows.
+      *Done, verified 2026-12-15: the comics extract of 2026-12-02, from the
+      `Comics.xlsx` downloaded 2026-12-01, prints none (see the item above).*
 
 ## The two genuine collisions
 
@@ -893,15 +923,17 @@ the primary key** (`issues.id` is its slug — now D-15). Two different comics m
 not share a label, so one of each pair has to be spelled differently in the
 sheet. Neither is a reread, so neither is an 0.8a case.
 
-- [ ] **`X-23 (2010) #1`, twice in `liu-x-23` at sequences 1 and 2.** Your own
+- [x] **`X-23 (2010) #1`, twice in `liu-x-23` at sequences 1 and 2.** Your own
       Notes cell already settles it: sequence 1 is *"A separate one-shot, also
       numbered #1, that reconnects Laura to the NYX cast and sets up the
       ongoing"*, `Recommended`; sequence 2 is the ongoing's #1, `Core`. Rename
       the first to **`X-23: One-Shot (2010) #1`** — or whatever Metron's series
       name for it is, which is the better arbiter — and leave the ongoing alone.
       The note stays useful either way.
+      *Done in the sheet (third pass, below): `X-23 (2010) #1 (May)` and
+      `#1 (Nov)`, both in `seed/issues.csv` on 2026-12-15.*
 
-- [ ] **`X-Men Annual (2023) #1`, twice in `hickman-krakoa` at sequences 411 and
+- [x] **`X-Men Annual (2023) #1`, twice in `hickman-krakoa` at sequences 411 and
       457.** This one has no note and no type, and 46 placements separate them,
       which is consistent with two different annuals rather than a paste error.
       Look both up in Metron, take each one's canonical series name, and write
@@ -909,6 +941,8 @@ sheet. Neither is a reread, so neither is an 0.8a case.
       comic in two places, it is a genuine reread instead, and task 0.8a's
       `run_issues.reread` marker is the right home for it — say so and 0.8a will
       drop the UNIQUE deliberately rather than by accident.
+      *Done in the sheet (D-19; third pass, below): `X-Men Annual (2023) #1 (Feb)`
+      and `#1 (Nov)`, both in `seed/issues.csv` on 2026-12-15.*
 
   Two riders on both. A hand-disambiguated label will not match Metron exactly,
   so `enrich_comics.py` may later propose renaming it back — reject that
@@ -925,9 +959,10 @@ reports the disagreement. Task 0.8a keys progress on the placement and the flag
 disappears by construction. It is the cleanest fixture in the workbook for that
 task, so I would name it in 0.8a's acceptance check:
 
-- [ ] **Add to task 0.8a's check:** after `npm run rebuild`, *Dark Reign: The
+- [x] **Add to task 0.8a's check:** after `npm run rebuild`, *Dark Reign: The
       Cabal* reads as read in `hickman-ff` and unread in `bendis-dark-reign`,
       and `issue_read_runs` returns `{hickman-ff}` for it.
+      *Done: D-26, in 0.8a's Check (roadmap 0.8a, ticked).*
 
 ## The two you asked about
 
@@ -1017,15 +1052,20 @@ of gates**. The items below are the ones only you can do.
       fresh download with `npm run extract -- --fail-on-cycle` (exit 0), then
       record the ready / blocked counts in HANDOFF. **Done 2026-10-25:** the
       fresh download passes, and the counts are in HANDOFF § Migrated data.
-- [ ] **Answer `etl/data/book_review.csv`** (from task 1.13). For each pair,
+- [x] **Answer `etl/data/book_review.csv`** (from task 1.13). For each pair,
       decide `merge` (and pick the `keep` spelling) or `separate`. An
       undecided pair loads as two rows. On the 2026-10-08 workbook, expect
       about 110 book, 40 author and 60 series pairs, a one-time pass: a
       decision survives every re-extract. Fixing a typo in the sheet itself
       works too.
-- [ ] **Run `npm run enrich:books -- --dry-run`, then without it** (from task
+      *Done, verified 2026-12-15: all 211 rows carry a decision; the final
+      books load used them (1.26, TASK-061).*
+- [x] **Run `npm run enrich:books -- --dry-run`, then without it** (from task
       1.14). Then answer the `open library` rows it adds to `book_review.csv`
       and re-extract.
+      *Done, verified 2026-12-15: Hardcover took Open Library's place (D-99);
+      `etl/data/book_details.csv` holds 4,204 `hardcover` rows, and its
+      `hardcover` review rows are decided.*
 
 ## Before Step 14
 
@@ -1052,17 +1092,20 @@ of gates**. The items below are the ones only you can do.
 
 ## After Step 14's final load
 
-- [ ] **Enter your reads in the app** (task 1.13, D-41: no read state loads from
+- [x] **Enter your reads in the app** (task 1.13, D-41: no read state loads from
       the workbook). `seed/workbook_reads.csv` lists each 2021–2025 Read-tab
       title with its year and any Top Books rank. Mark each one read through
       1.4c and 1.5; a book never on the master list is added by search. The
       top-10 ranks wait for 3.4.
+      *Ticked on the owner's word, 2026-12-15; the owner is still entering them.*
 
-- [ ] Settle the old wishlist before the final load (1.27, D-111, amending
+- [x] Settle the old wishlist before the final load (1.27, D-111, amending
       D-39; START-HERE Step 14, *Before the switch*): once 1.27 is built,
       decide every row of `etl/data/wishlist_review.csv` (`create`, `link` or
       `drop`) until `npm run extract` reports none undecided. 1.27 also drops
       the `wishlist` table and the `/books/add?from=wishlist` screen.
+      *Done, verified 2026-12-15: all 374 rows carry a decision, and
+      `src/db/schema.ts` has no `wishlist` table.*
 
 ## Small questions for later, when their task starts
 
@@ -1075,10 +1118,12 @@ of gates**. The items below are the ones only you can do.
       collision at the root rather than by relabelling in the sheet, and changes
       exactly two issue ids, harmlessly before cutover. It is an identity rule
       (D-15), so it waits for your yes. **Yes (D-24): done in extract, tested.**
-- [ ] **9 orphaned sidecar rows** (new `unresolved.csv` reason, *sidecar row for
+- [x] **9 orphaned sidecar rows** (new `unresolved.csv` reason, *sidecar row for
       a label not in the sheet*; none hand-typed): 4 in `cover_dates.csv`, 5 in
       `issue_details.csv`, for labels such as `Punisher: The End` and `Tales to
       Astonish (1959) #90`. Delete them if those comics are gone for good.
+      *Done, verified 2026-12-15: the 2026-12-02 comics extract reports no
+      sidecar row for a label not in the sheet.*
 - [x] **Constraints R2 suggested** (schema changes, so they need your OK):
       `CHECK (type IN ('hard','soft'))` on `prereqs` before 3.3 lets you type
       edges, and the same kind of check on `events.verdict` and `runs.tier`.
