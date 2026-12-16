@@ -107,7 +107,7 @@ milestone._
 | F-30 Eras and spine v2 | Next | 3.6, 3.6b, 3.6c | M14 |
 | F-31 Ratings, notes and DNF | MVP (3.4, 5.5; D-139), then Later (5.4) | 3.4, 5.4, 5.5 | M14, M18, M17 |
 | F-32 Adding at scale | Next | 3.10, 3.11, 3.12 | M15 |
-| F-33 Metadata backfill and covers | MVP (4.2, 4.4; D-133, D-139), then Later (4.1, 4.3) | 4.1, 4.2, 4.3, 4.3b, 4.4, 4.4b, 4.6, 4.6b, 4.2b, 4.4d, 4.7 | M16 |
+| F-33 Metadata backfill and covers | MVP (4.2, 4.4; D-133, D-139), then Later (4.1, 4.3) | 4.1, 4.2, 4.3, 4.3b, 4.4, 4.4b, 4.6, 4.6b, 4.2b, 4.4d, 4.7, 4.8, 4.9, 4.10 | M16 |
 | F-34 Shelves with context | MVP (5.1, D-139), then Later (8.6) | 5.1, 8.6, 5.1b, 5.25, 5.49 | M17, M24 |
 | F-35 Tracks page | Later | 5.2 | M18 |
 | F-36 Editions: collected in | Later | 5.6, 5.10 | M18 |
@@ -505,6 +505,9 @@ with the task that first reads it.
 | ✅ | 4.2 → TASK-084 | Open Library and Hardcover backfill | M | _Pulled ahead of 1.26 (D-139)_ | — |
 |  | 4.2b | A title-only search after a miss, and authors without _Jr._ | S | _Owner, 2026-11-30, at 1.31's walk (from TASK-115; D-194); not a cutover gate; Check proposed_ | 4.2 |
 |  | 4.7 | A Hardcover match is the book, not its adaptation or a part of it | S | _From TASK-251 (PR #467), 2026-12-11; not a cutover gate; Check proposed_ | 4.2 |
+|  | 4.8 → TASK-263 | A Calibre book waiting for a decision shows in the Inbox | M | _Owner, 2026-12-16; not a cutover gate; Check proposed_ | 4.6, 5.15 |
+|  | 4.9 → TASK-264 | A book the sync matches for the first time keeps Calibre's read | S | _Owner, 2026-12-16 (D-234); not a cutover gate; Check proposed_ | 4.4c, 5.7b |
+|  | 4.10 → TASK-265 | A Calibre book by an author you're waiting on waits for a look | M | _Owner, 2026-12-16 (D-235); not a cutover gate; Check proposed_ | 4.6, 4.8, 5.7 |
 | ✅ | 4.3 → TASK-085, TASK-086, TASK-087 | Covers in the UI | S |  | — |
 | ✅ | 4.3b → TASK-156 | Covers load small, behind their placeholder | S | _Owner intake, 2026-11-24; Check proposed_ | 4.3 |
 | ✅ | 4.5 → TASK-088, TASK-089 | Calibre's genres on every screen | M | _Pulled ahead of 1.26 (D-139)_ | 1.18c |
