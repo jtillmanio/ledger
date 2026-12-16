@@ -5156,6 +5156,109 @@ pass. After `npm run enrich:books` and `npm run extract`, `book_details.csv`'s
 rows for *Guards! Guards!* and *The Eye of the World* name Hardcover books
 whose titles carry neither *The Play* nor *Part 2 of 2*.
 
+### ☐ 4.8 A Calibre book waiting for a decision shows in the Inbox · M
+*Owner, 2026-12-16, reviewing how the sync finds a book you were waiting for. Not a cutover gate. The Check is a proposal: agreed when merged, or edit it first.*
+The sync holds a near spelling, one title under another author, or two Calibre
+books on one Ledger book until the owner acts (4.4, 4.6), and a held book takes
+none of Calibre's changes meanwhile. Only the *Calibre* page lists them, and
+nothing sends the owner there: its one pointer, the books dashboard's grey
+*Calibre last synced …* line, shows only when the last sync is more than seven
+days old, which the nightly sync (4.4d) never lets happen.
+
+- **One row in the Inbox's *Unresolved*** while the newest sync run waits on
+  anything, beside *Parked review* and *Series you've started* (5.15, 5.37) and
+  built as they are: *Calibre*, a *books* badge, *3 books waiting for a
+  decision* (*1 book* for one), and **Review**, a link to `/settings/calibre`
+  named *Review Calibre books waiting*. The heading counts the row once; the
+  dashboards' inbox chip still counts notes only.
+- **The count is derived, never stored:** the newest run's `waiting` entries,
+  less each near spelling or same-title entry `calibre_decisions` has decided
+  (read as `waitingDecisions` reads it, so a merge into a removed book is
+  still waiting). A *two Calibre books* entry has no answer in the app and
+  counts until a sync no longer lists it. No run, or a newest run waiting on
+  nothing, shows no row.
+- Its query joins the Inbox's one wave (task 0.9). Nothing on the *Calibre*
+  page changes.
+
+**Check:** with the test database, a newest sync run whose report waits on two
+near spellings and one *two Calibre books* entry: the Inbox's *Unresolved*
+shows one *Calibre* row reading *3 books waiting for a decision*, its
+**Review** links to `/settings/calibre`, and the heading counts it once.
+*Merge* on one near spelling makes it *2 books waiting for a decision*; a
+newer run waiting on nothing removes the row and the heading drops by one; no
+run at all shows no row. At 360px **Review** is 44px in both themes, and axe
+reports no violation.
+
+### ☐ 4.9 A book the sync matches for the first time keeps Calibre's read · S
+*Owner, 2026-12-16, the same review (D-234). Not a cutover gate. The Check is a proposal: agreed when merged, or edit it first.*
+A matched book with no `calibre_sync_reads` record takes nothing in (4.4c's
+AC-4), and the run sends the Ledger's read out. For a book the Ledger has no
+read of, that writes *not read* over Calibre's read: a wanted book you finish
+before its first sync loses its read in Calibre, and the next run, seeing it
+unread, makes it Unlisted (5.7b). The read is then gone from both sides.
+
+- **A first match reads as if the last run left neither side a read**
+  (D-234): `takeReads` (`src/db/calibre-sync.ts`) treats a matched book with no
+  record as one whose record says the Ledger had no read and no listen, so
+  4.4c's first-read and new-listen branches run for it in the same run, and the
+  write-back sends only what still differs. Only those two branches: a book
+  the Ledger has a read of keeps today's rule (the Ledger's goes out).
+- **A wanted book Calibre marks read becomes Read, not Unlisted**, and leaves
+  Coming out; one Calibre doesn't mark read is Unlisted, as now.
+- Two tests change with it: 5.7b's AC-2 (`test/calibre-sync.test.ts`, *a
+  wanted book Calibre marks read*) and 4.4c's *not on the first run, with no
+  record* (a book with no Ledger read) both now expect Calibre's read to come
+  in.
+
+**Check:** with the test database, a wanted book (a `releases` row, no status,
+no Calibre id) and a To read book, each matched for the first time by a
+payload that marks it read on 2026-12-10, `exact`: after one sync each is Read
+with one `read_events` row (2026-12-10, `exact`, `text`) and listed under *in*
+(status and read), the wanted book has left Coming out, and the run's *out*
+has no `#read` or `#date_read` write for either. The same payload dating a
+listen on 2026-12-12 also logs an `audio` read on that day. A second identical
+sync writes nothing for them. A first-matched wanted book Calibre doesn't mark
+read is Unlisted, and a first-matched book with a Ledger read sends that read
+out, as before.
+
+### ☐ 4.10 A Calibre book by an author you're waiting on waits for a look · M
+*Owner, 2026-12-16, the same review (D-235). Not a cutover gate. The Check is a proposal: agreed when merged, or edit it first.*
+The sync holds a near spelling (same author, titles at least half alike, or a
+`: subtitle`) and a same title under another author (4.4, D-89). Anything else
+is created. A wanted book whose title changed before release (*Book Three*,
+then its real name), or arrives with extras (*Wind and Truth (The Stormlight
+Archive, Book 5)*), is neither: the sync creates a second book, Unlisted, and
+the wanted one sits on Coming out under *Out now* with nothing to say why.
+
+- **A new waiting kind, *maybe the book you're waiting for*** (D-235): when
+  the plan for a record is *create* and one of its authors, after `cleanKey`,
+  has a wanted book released on or before 30 days after the run's Eastern day,
+  the record waits instead, proposing that book: the closest title by
+  `trigramSimilarity`, then the earliest release date. A stored `separate`
+  creates it, as for every held pair. The pure matcher
+  (`src/lib/calibre-match.ts`, kept with `etl/calibre.py` by
+  `test/fixtures/calibre-match.json`) does not change: the rule sits in the
+  sync's plan (`planRun`), which reads the wanted books with the Ledger.
+- **Decided as 4.6's are:** *Merge* and *Keep separate* on the *Calibre* page,
+  through `decideCalibrePair`; a merge renames the wanted book to Calibre's
+  spelling and gives it the id on the next sync, which then makes it Unlisted,
+  or Read under 4.9. The page words the entry *Maybe the book you're waiting
+  for:* and the wanted book's title, and 4.8's Inbox row counts it as
+  decidable.
+- An undated wanted book, or one due later, holds nothing: the book is created
+  as now.
+
+**Check:** with the test database and today 2026-12-16, a wanted book *Book
+Three* by an author, releasing 2026-12-20, and a payload with *The Hollow
+Crown* by the same author: the run creates no book for it and lists it under
+*Waiting* as *Maybe the book you're waiting for: Book Three*, with *Merge* and
+*Keep separate*. *Merge*, then a sync: *Book Three* is renamed *The Hollow
+Crown*, takes the Calibre id, is Unlisted and has left Coming out. *Keep
+separate*, then a sync: *The Hollow Crown* is created Unlisted and *Book
+Three* stays on Coming out. With the wanted book releasing 2027-03-01, or
+undated, the first sync creates *The Hollow Crown* as today. 4.8's Inbox row
+counts the waiting entry. At 360px axe reports no violation.
+
 ---
 
 ## Phase 5 — Remaining surfaces
