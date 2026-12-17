@@ -8547,7 +8547,9 @@ season. The catalog comes from MusicBrainz (free, CC0 core data, one request a
 second, a real User-Agent): its release groups are albums and its recordings
 are songs. Covers come from the Cover Art Archive. It starts empty, like
 watch. No playback or scrobbling. The one streaming-service sync is 9.7's:
-Spotify says which artists you follow (D-103, amending D-75).
+Spotify says which artists you follow (D-103, amending D-75). Where
+MusicBrainz has no artist or album, 9.9 fills it from Spotify, or you type it
+(D-246).
 
 The owner asked for three things: artists to listen to, those artists' albums
 to listen to, and a ranking of each song for some artists, with which albums
@@ -8621,6 +8623,10 @@ Depends on 9.1.
 *From 6.23 (2026-11-24, D-177):* frames C17–C19 in `design/MR-C-Music-2.dc.html`
 draw artists with MusicBrainz's disambiguation, trimming the albums on follow,
 and the error with *Save to inbox*.
+
+*From the second 2026-12-17 intake (D-246):* 9.9 adds *From Spotify* and *By
+hand* beside *Save to inbox* when MusicBrainz has nothing. This entry is built
+as written, with no freeform path.
 **Check:** adding an artist with 12 release groups creates 12 albums and makes
 no recording requests; adding them again updates without duplicating; a
 mocked failure offers *Save to inbox*.
@@ -8706,6 +8712,10 @@ days by any artist you follow, not already under Continue, newest first; and
 **Start next**, which 9.8 adds. *All · New* stay, *New* showing the New group
 alone. A to-listen album of an artist you aren't listening to, and not new, is
 in no tab: it waits on the artist page, its artist in a 9.8 list or Someday.
+
+*From the second 2026-12-17 intake (D-247):* once 9.9 lands, *Continue* takes
+each artist's albums in the order you set, which is release order until you
+move one.
 **Check:** an album with one listen is in Done, not Up next; an artist
 followed as `listening` with two albums to listen shows in In flight and both
 albums in Up next; tab counts equal row counts; the feel-pass screenshots.
@@ -8752,6 +8762,13 @@ current endpoint list and terms at plan time**: they changed twice in 2026.
 *From 6.23 (2026-11-24, D-177):* frames C20 and C7 draw the review list of
 Spotify follows, where nothing is guessed, and *Added from your Spotify
 follows*.
+
+*From the second 2026-12-17 intake (D-246):* the job runs **weekly** to start,
+not nightly. An album only Spotify has is stored with its Spotify id and its
+source, as 9.9's adds are, which answers TASK-246's schema question about
+whether to store it. 9.9's refresh re-reads those albums in the same weekly run.
+The repo is public, so the Spotify fixtures are answers in Spotify's shape with
+invented artists and albums, never captured from the live API.
 **Check:** against recorded fixtures: a followed Spotify artist
 whose MusicBrainz record links to it becomes one `want` follow, and one with
 no link lands in the review list with no follow. A release group dated after
@@ -8821,6 +8838,93 @@ suggested *Metal* and has no genre until it is accepted; once accepted,
 artist on a list keeps the ordinals contiguous, the export test passes with the
 new tables, and at 360px the list screen's controls are 44px in both themes
 with no axe violation.
+
+### ☐ 9.9 Albums from Spotify or by hand, and in your order · L
+*Owner, 2026-12-17, the second music intake (D-246, D-247). The Check is a proposal: agreed when merged, or edit it first.*
+Depends on 9.2, 9.3, 9.6, and 9.7's Spotify client and migration (TASK-245).
+The owner asked for each artist's albums and EPs when they add the artist,
+with the albums and their order editable, and a way to add albums by hand
+when nothing comes back, ideally from what Spotify has.
+
+**MusicBrainz stays the main source** (D-246). Its release groups tell an EP
+from a single (Spotify's API types are only *album*, *single* and
+*compilation*). They group the editions into one album, where Spotify lists
+the original, the deluxe and the remaster as three albums. They carry
+announced albums with their dates, which Spotify shows only from release day,
+and they name a song once across albums for 9.4. Spotify fills in where
+MusicBrainz has nothing, and you type in what neither has. **Revisit once 9.2
+is in use:** if MusicBrainz often lacks the artists or albums the owner adds,
+Spotify becomes the main source, and the types, editions and coming dates are
+reworked.
+
+- **When MusicBrainz has nothing.** When search finds no artist, or an
+  artist's albums are missing, the screen offers *From Spotify* beside 9.2's
+  *Save to inbox*. It lists the artist's albums from Spotify
+  (`GET /artists/{id}/albums`, the artist found through Spotify's search, at
+  most 10 results since February 2026). One tap adds an album with its title,
+  type, release date, cover and tracks, its Spotify id, and *from Spotify* as
+  its source. An artist MusicBrainz lacks is added from Spotify the same way.
+  *By hand* (title, type, release year; tracks optional) is the last resort.
+  The add-flow rules in `.claude/rules/ui.md` and `.claude/rules/schema.md`
+  then name music as search plus freeform, in the same PR.
+- **A Spotify single can be an EP.** Spotify's app labels some releases EP,
+  but its API calls them singles. Proposed: a single of 4 to 6 tracks under 30
+  minutes is offered as an EP (Spotify's own rule for its labels; confirm it at
+  plan time), and the type can be changed before it is added.
+- **Your type, on any album.** An album's type can be changed (a 6-track
+  *single* to *EP*), and your type is kept over the source's when the album
+  is refreshed. The release types an artist's page shows and counts read it.
+- **Which albums are on.** The artist page lists the releases its type
+  toggles leave out, and any one of them can be added to To listen on its own
+  (one live album, one single) without turning its type on. An album hidden
+  with *Not for me* can be brought back.
+- **Edit what you added.** An album added by hand or from Spotify can have its
+  title, type, date, cover and tracks edited. A MusicBrainz album's details
+  stay MusicBrainz's, except its type and its edition.
+- **Pick the edition.** The album sheet lists the MusicBrainz releases of the
+  album (original, deluxe, remaster), and choosing one loads its tracks and
+  cover. A refresh keeps your choice (`albums.release_mbid` holds the earliest
+  official release today). Asked at plan time: what happens to track marks and
+  ranked songs when the tracks change (proposed: they follow the recording).
+- **Your order, per artist.** An artist's to-listen albums start in release
+  order and can be reordered with handles under a fine pointer, and with *Move
+  to…* on touch and keyboard, as 9.4's ranking and 9.8's lists are. The order is
+  stored and contiguous from 1, an album added later joins the end, and Up
+  next's *Continue* (9.6, D-245) follows it.
+- **The weekly refresh** (D-246). 9.7's job, which runs weekly, also re-reads
+  every album sourced from Spotify by its Spotify id:
+  - a change to a field you haven't edited is applied and listed in the run's
+    summary;
+  - a field you edited keeps your value;
+  - an album Spotify no longer has is reported, never removed;
+  - a refused token fails the run (non-zero), so GitHub's failure email says
+    the token needs renewing.
+- **Spotify's data is never published** (D-246). The repo is public, so the
+  Spotify fixtures are answers in Spotify's shape with invented artists and
+  albums, never captured from the live API. The backups go to R2, not the
+  repo.
+- **Design first** (standing rule 6): *From Spotify*, *By hand*, the type
+  change, adding one release, bringing one back, the edition picker and the
+  reorder are drawn in the mockup at phone, tablet and desktop before they are
+  built, in the style of frames C1–C20 (`design/MR-C-Music-1.dc.html`, `-2`).
+- **Stop and ask at plan time** (new columns): your type, the chosen edition,
+  the per-artist order, an album's source (MusicBrainz, Spotify or by hand) and
+  which of its fields you edited, and what identifies a song with no recording
+  MBID for ranking (Spotify's tracks carry an ISRC). Every new table joins
+  `src/db/export-tables.ts`, and a migration that drops or retypes a column
+  ships its down file.
+
+**Check:** with the test database and invented Spotify fixtures: an artist
+MusicBrainz lacks, added from Spotify, has its albums with their Spotify ids
+and Spotify as their source, and a 5-track single of 22 minutes is offered as
+an EP. A MusicBrainz album whose type is changed to EP keeps it through a
+catalog refresh, and so does a chosen edition, whose tracks replace the
+album's. Reordering an artist's three to-listen albums to C, A, B makes Up
+next's *Continue* read C, A, B, with ordinals 1 to 3. A weekly run whose
+fixture renames an album you haven't edited updates it and reports it; one you
+renamed keeps your title; an album gone from Spotify is reported and kept; a
+refused token exits non-zero, writing nothing. At 360px the reorder's controls
+are 44px in both themes, with no axe violation.
 
 ---
 

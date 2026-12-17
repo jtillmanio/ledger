@@ -809,6 +809,7 @@ the same PR (hard rule 7).
 | 9.1 | `artists`, `albums`, `album_tracks`, `artist_follows` (`want \| listening`, `release_types`), `album_status` (`to_listen \| listened \| skipped \| parked \| not_for_me`, `parked_on`, rating 0.5–5 in half steps), `album_track_status`, `listen_events`, `musicbrainz_cache` (not exported); the `album_progress` and `artist_progress` views. No `user_id` (D-91); every table but the cache exported with the catalog. No down file: the migration only adds tables | Built (migration 0055, TASK-228); approved by the owner 2026-12-17; 2.21, D-75, D-91, D-105, D-244, D-245 |
 | 9.4 | The song ranking | 2.21, D-75 |
 | 9.8 | The genre lists and their artists in order (one list per artist at most), an artist's approved genres, and the mapping from a MusicBrainz genre to yours. The backlog and Someday are derived, never stored. No `user_id` (D-91); all exported | Asked at 9.8's plan gate; D-242, D-243 |
+| 9.9 | An album's own type (kept over the source's on refresh), its chosen MusicBrainz edition, each artist's to-listen order (contiguous from 1), an album's source (MusicBrainz, Spotify or by hand) and which fields you edited; what names a song with no recording MBID (Spotify's ISRC). Builds on 9.7's migration, which makes `artists.mbid` and `albums.mbid` nullable and adds the Spotify ids | Asked at 9.9's plan gate; D-246, D-247 |
 
 ### 4.2 The watch schema draft
 

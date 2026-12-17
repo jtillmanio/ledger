@@ -1,7 +1,7 @@
 ---
 id: TASK-267
 title: 9.8 Artist lists by genre, Someday, and genres you approve (2 of 6) — the tables, the backlog and Someday reads, and the list writes
-status: Draft
+status: Ready
 depends_on: [TASK-266, TASK-230]
 size: M
 model: opus

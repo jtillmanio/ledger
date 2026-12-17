@@ -1,7 +1,7 @@
 ---
 id: TASK-270
 title: 9.8 Artist lists by genre, Someday, and genres you approve (5 of 6) — the genre suggestion on screen, and Settings' mapping
-status: Draft
+status: Ready
 depends_on: [TASK-268, TASK-231, TASK-233]
 size: M
 model: sonnet

@@ -30,6 +30,7 @@ Following an artist from a MusicBrainz result saves them with their whole discog
 - Decisions: D-28, D-43, D-64, D-75, D-217; data model 2.15, 2.21. Rules: `.claude/rules/schema.md`. Design (for the shapes the screen needs): C17–C19, `design/MR-C-Music-2.dc.html`.
 - *From TASK-228 and TASK-229:* the plan-gate answers on *Not for me*, release types and the cache land in their Follow-ups; read them before planning.
 - *From TASK-228 (9.1, PR #500):* *Not for me* is `album_status.status = 'not_for_me'`, left out of the artist's count (`artist_progress`); the release types are `artist_follows.release_types text[]`, default `{studio}`, a subset of `studio, ep, single, live, compilation` (`artist_follows_release_types_check`). That CHECK accepts an empty array, which reads as 0 of 0 on the meter: the follow write should refuse one (schema review).
+- *From the second 2026-12-17 intake (roadmap 9.9; D-246, D-247):* this task keeps *no freeform path* and *Save to inbox*. 9.9 adds *From Spotify* and *By hand* beside them later, along with your own type on an album, adding one release without its type, bringing back a *Not for me* album, and an order per artist. Keep the follow write's album rows easy to extend; build none of it here.
 
 ## Acceptance criteria
 

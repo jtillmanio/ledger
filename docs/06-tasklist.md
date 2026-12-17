@@ -129,7 +129,7 @@ milestone._
 | F-52 Franchises | Later | 8.5 | M23 |
 | F-53 Watch dashboard | Later | 8.7 | M24 |
 | F-54 New seasons, where to watch, people | Later | 8.9, 8.10 | M24 |
-| F-55 Artists and albums | Later | 9.0, 9.1, 9.2, 9.3, 9.8 | M25 |
+| F-55 Artists and albums | Later | 9.0, 9.1, 9.2, 9.3, 9.8, 9.9 | M25 |
 | F-56 Song ranking and favourite albums | Later | 9.4, 9.5 | M25 |
 | F-57 Music dashboard and status | Later | 9.6 | M25 |
 | F-58 Audiobooks | MVP | 1.23, 4.4c | M9, M16 |
@@ -177,6 +177,7 @@ milestone._
 | `title_providers` | 8.9 (proposed) |
 | `artists`, `albums`, `tracks` (music), `artist_follows`, `album_status`, `listen_events`, song rankings | 9.1, 9.4 (proposed) |
 | Music's genre lists, an artist's approved genres, the MusicBrainz genre mapping | 9.8 (proposed) |
+| An album's own type, chosen edition, per-artist order, source and edited fields; a song with no recording MBID | 9.9 (proposed) |
 | `listen_queue` | 5.14 (`0032`) |
 | `games`, `game_genres`, `platforms`, `game_releases`, `owned_platforms`, `game_status`, `play_events`, the IGDB cache; `game_queue` | 10.1; 10.2 (proposed) |
 | `run_parked` | 5.16 (proposed) |
@@ -737,7 +738,7 @@ with the task that first reads it.
 **Demo at exit:** Follow an artist, mark albums listened, rank an artist's songs with *This or that*, see the music dashboard, and find a coming album from an artist you follow on Spotify already on To listen.  
 **Features:** F-55, F-56, F-57, F-61  
 **Depends on:** M24 (after Phase 8)  
-**Order:** 9.0 first: a fourth medium changes the phone media bar every screen shares, so it is designed before it is built. 9.7 last: it adds to 9.2's lists through 9.3's statuses. 9.8 after 9.6: it adds Up next's third group (D-245); it may land before 9.7, whose follows then land in its Someday.
+**Order:** 9.0 first: a fourth medium changes the phone media bar every screen shares, so it is designed before it is built. 9.7 last: it adds to 9.2's lists through 9.3's statuses. 9.8 after 9.6: it adds Up next's third group (D-245); it may land before 9.7, whose follows then land in its Someday. 9.9 after 9.7's Spotify client and migration (TASK-245): it adds from Spotify, and its weekly refresh runs in 9.7's job.
 
 | Done | # | Task | Size | Notes | Depends on |
 |---|---|---|---|---|---|
@@ -750,6 +751,7 @@ with the task that first reads it.
 |  | 9.6 → TASK-240, TASK-241, TASK-242, TASK-243, TASK-244 | Music dashboard and status | M |  | 9.0, 9.3, 1.9 |
 |  | 9.7 → TASK-245, TASK-246, TASK-247 | Follow from Spotify: new albums into To listen | M |  | 9.2, 9.3 |
 |  | 9.8 → TASK-266, TASK-267, TASK-268, TASK-269, TASK-270, TASK-271 | Artist lists by genre, Someday, and genres you approve | M | _Owner, 2026-12-17 (D-242, D-243); Check proposed_ | 9.2, 9.6 |
+|  | 9.9 → TASK-272, TASK-273, TASK-274, TASK-275, TASK-276, TASK-277 | Albums from Spotify or by hand, and in your order | L | _Owner, 2026-12-17, the second music intake (D-246, D-247); Check proposed_ | 9.2, 9.3, 9.6, 9.7 (TASK-245) |
 
 ## M26: Games — Later
 

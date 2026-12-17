@@ -1,7 +1,7 @@
 ---
 id: TASK-269
 title: 9.8 Artist lists by genre, Someday, and genres you approve (4 of 6) — the backlog, a list, Someday and Add from Someday on screen
-status: Draft
+status: Ready
 depends_on: [TASK-267, TASK-268, TASK-233]
 size: M
 model: sonnet
