@@ -8553,7 +8553,7 @@ The owner asked for three things: artists to listen to, those artists' albums
 to listen to, and a ranking of each song for some artists, with which albums
 are the favourites read off the ranking.
 
-### ☐ 9.0 Music in the shell, designed · M
+### ☑ 9.0 Music in the shell, designed · M
 The feel pass and the mockups draw no music, and a fourth medium changes rules
 that every dashboard shares, so the design comes first (standing rule 6). The
 phone media bar is `Comics · Books · Watch` (a UX-floor rule). Settle with the

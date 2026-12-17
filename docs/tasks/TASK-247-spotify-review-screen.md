@@ -27,6 +27,7 @@ You can settle the Spotify follows the sync couldn't match, by choosing the righ
 - **Reported unfollows** (TASK-245) are shown as the plan says, never applied.
 - New browser specs carry the `music` area.
 - Decisions: D-28, D-103, D-177. Design: C7, C20; `design/STYLE_GUIDE.md` § 17.4 Music.
+- *From TASK-227 (9.0, PR #499):* C20 (the Spotify review) is not in the mockup; redraw it from the boards.
 
 ## Acceptance criteria
 
