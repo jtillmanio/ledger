@@ -26,9 +26,9 @@ const answers: Record<string, unknown> = {
   "artist?query=genesis&limit=10": fixture("search-genesis"),
   [`artist/${FLEET_FOXES}`]: fixture("artist-fleet-foxes"),
   [`release-group?artist=${FLEET_FOXES}&limit=100&offset=0`]: fixture("release-groups-fleet-foxes"),
-  [`release?release-group=${DEBUT}&inc=media&limit=100`]: fixture("releases-fleet-foxes"),
+  [`release?release-group=${DEBUT}&inc=media&limit=100&offset=0`]: fixture("releases-fleet-foxes"),
   [`release/${TWO_DISC}?inc=recordings`]: fixture("release-fleet-foxes-two-disc"),
-  [`release?release-group=${SUN_GIANT}&inc=media&limit=100`]: fixture("releases-sun-giant"),
+  [`release?release-group=${SUN_GIANT}&inc=media&limit=100&offset=0`]: fixture("releases-sun-giant"),
   [`release/${SUN_GIANT_RELEASE}?inc=recordings`]: fixture("release-sun-giant"),
 };
 
@@ -43,12 +43,18 @@ let calls: { key: string; userAgent: string | null; at: number; signal: boolean 
 let respond: (key: string) => Response | Promise<Response>;
 const replay = (key: string) => (key in answers ? Response.json(answers[key]) : Response.json({ artists: [] }));
 
-/** The stubbed clock: sleeping moves it on, nothing else does. */
+/**
+ * The stubbed clock: nothing moves it but a sleep, which ends `ms` after the time it began, as a timer
+ * does. Sleeps that overlap don't add up: one that began at t and one that began at t + 1,000 both end
+ * when the later one is due, so the spacing measured is the pace's, not the stub's arithmetic.
+ */
 let now: number;
 const clock = {
   now: () => now,
   sleep: async (ms: number) => {
-    now += ms;
+    const due = now + ms;
+    await Promise.resolve();
+    now = Math.max(now, due);
   },
 };
 
@@ -137,6 +143,30 @@ describe("the parse (AC-1, the roadmap Check)", () => {
     expect(mb.pickRelease({ releases: [r(a, "Bootleg", "1999"), r(b, "Official", "2001")] })).toBe(b);
     expect(mb.pickRelease({ releases: [r(a, "Bootleg", "2001"), r(b, "Promotion", "1999")] })).toBe(b);
     expect(mb.pickRelease({ releases: [r(a, "Official", ""), r(b, "Official", "2001")] })).toBe(b);
+    // Out the same day, the plain edition wins over the one with a bonus disc, whatever their mbids.
+    const deluxe = { id: a, status: "Official", date: "2001-05-01", media: [{ "track-count": 10 }, { "track-count": 6 }] };
+    const plain = { id: b, status: "Official", date: "2001-05-01", media: [{ "track-count": 10 }] };
+    expect(mb.pickRelease({ releases: [deluxe, plain] })).toBe(b);
+  });
+
+  it("reads every page of an album's releases before picking: the earliest can be on the last", async () => {
+    const group = "00000000-0000-4000-8000-0000000000aa";
+    const release = (i: number, date: string) => ({
+      id: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`, status: "Official", date, media: [{ "track-count": 9 }],
+    });
+    const earliest = release(500, "1990-01-01");
+    answers[`release?release-group=${group}&inc=media&limit=100&offset=0`] = {
+      "release-count": 101, releases: Array.from({ length: 100 }, (_, i) => release(i + 1, "2000-01-01")),
+    };
+    answers[`release?release-group=${group}&inc=media&limit=100&offset=100`] = { "release-count": 101, releases: [earliest] };
+    answers[`release/${earliest.id}?inc=recordings`] = fixture("release-sun-giant");
+    const read = await mb.readAlbumTracks(group);
+    expect(read).toMatchObject({ status: "ok", releaseMbid: earliest.id });
+    expect(calls.map((c) => c.key)).toEqual([
+      `release?release-group=${group}&inc=media&limit=100&offset=0`,
+      `release?release-group=${group}&inc=media&limit=100&offset=100`,
+      `release/${earliest.id}?inc=recordings`,
+    ]);
   });
 
   it("a search parses into artists with their disambiguation, best match first", () => {
@@ -190,8 +220,30 @@ describe("the artist and albums write (AC-2)", () => {
 
     await sql`INSERT INTO artists (id, mbid, name, sort_name) VALUES ('other', '00000000-0000-4000-8000-000000000001', 'Other', 'Other')`;
     await sql`UPDATE albums SET artist_id = 'other' WHERE mbid = ${SUN_GIANT}`;
-    await addFleetFoxes();
+    const again = await addFleetFoxes();
     expect(await sql`SELECT artist_id FROM albums WHERE mbid = ${SUN_GIANT}`).toEqual([{ artist_id: "other" }]);
+    // The add answers only the albums that are the artist's: Sun Giant is the other artist's now.
+    const [sunGiant] = await sql`SELECT id FROM albums WHERE mbid = ${SUN_GIANT}`;
+    expect(albumIds).toContain(sunGiant.id);
+    expect(again.albumIds).toHaveLength(44);
+    expect(again.albumIds).not.toContain(sunGiant.id);
+  });
+
+  it("names an artist or an album written wholly in another script by its mbid, and a later add of more such albums still writes", async () => {
+    const artist = {
+      mbid: "00000000-0000-4000-8000-0000000000b1", name: "キノ", sortName: "キノ", disambiguation: null, area: null, beginYear: null,
+    };
+    const album = (n: number, title: string, firstReleaseDate: string | null) => ({
+      mbid: `00000000-0000-4000-8000-0000000000c${n}`, title, primaryType: "Album", secondaryTypes: [], firstReleaseDate,
+      coverUrl: `https://coverartarchive.org/release-group/x${n}/front-500`,
+    });
+    const first = await catalog.saveArtist(artist, [album(1, "日本語", null)]);
+    expect(first.artistId).toBe("artist-00000000");
+    expect(first.albumIds).toEqual(["artist-00000000-00000000"]);
+    // A second add lists more of them: each must take a free id, or the write fails on the primary key.
+    const second = await catalog.saveArtist(artist, [album(1, "日本語", null), album(2, "Группа крови", null), album(3, "Ελλάδα", "1988")]);
+    expect(second.albumIds).toEqual(["artist-00000000-00000000", "artist-00000000-00000000-x", "artist-00000000-00000000-x-x"]);
+    expect(await count("albums")).toBe(3);
   });
 
   it("an artist whose name another artist's id holds gets an id of their own", async () => {

@@ -5,7 +5,7 @@
  * `test/musicbrainz.test.ts`.
  *
  * It reads `/artist?query=` (a search), `/artist/{mbid}` (one artist), `/release-group?artist=` (an
- * artist's albums, paged), `/release?release-group=` (an album's releases, to pick the canonical one)
+ * artist's albums, paged), `/release?release-group=` (an album's releases, paged, to pick the canonical one)
  * and `/release/{mbid}?inc=recordings` (that release's tracks). Each answer is parsed into the rows
  * `src/db/music-catalog.ts` writes. Covers are the Cover Art Archive's release-group front image, named
  * by URL and never fetched here.
@@ -35,7 +35,7 @@ export const FRESH_DAYS = 7;
 export const PACE_KEY = "pace";
 /** Release groups asked per page (MusicBrainz's most). */
 export const PAGE = 100;
-/** Pages read for one artist at most: 2,000 release groups. */
+/** Pages read for one artist or one album at most: 2,000 release groups or releases. */
 const MAX_PAGES = 20;
 /** Artists one search lists. */
 export const SEARCH_LIMIT = 10;
@@ -303,9 +303,19 @@ export async function readAlbumTracks(releaseGroupMbid: string, releaseMbid: str
   if (!mbid(releaseGroupMbid) || (releaseMbid !== null && !mbid(releaseMbid))) return { status: "error", reason: "not_found" };
   let release = releaseMbid;
   if (!release) {
-    const browse = await get(`release?release-group=${releaseGroupMbid}&inc=media&limit=${PAGE}`);
-    if (browse.status !== "ok") return browse;
-    release = pickRelease(browse.body);
+    // Every page: a popular album has hundreds of releases, and the earliest can be on any of them.
+    const releases: unknown[] = [];
+    for (let offset = 0, n = 0; n < MAX_PAGES; n++) {
+      const page = await get(`release?release-group=${releaseGroupMbid}&inc=media&limit=${PAGE}&offset=${offset}`);
+      if (page.status !== "ok") return page;
+      const found = (page.body as { releases?: unknown }).releases;
+      if (!Array.isArray(found)) return { status: "error", reason: "failed" };
+      releases.push(...found);
+      offset += found.length;
+      const total = (page.body as { "release-count"?: unknown })["release-count"];
+      if (found.length === 0 || typeof total !== "number" || offset >= total) break;
+    }
+    release = pickRelease({ releases });
     if (!release) return { status: "error", reason: "not_found" };
   }
   const read = await get(`release/${release}?inc=recordings`);

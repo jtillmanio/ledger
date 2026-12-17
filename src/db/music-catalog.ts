@@ -26,20 +26,34 @@ function freeId(candidates: string[], taken: ReadonlySet<string>): string {
   return id;
 }
 
-/** Every id in `table` that starts with `prefix` (slugs hold only a-z, 0-9 and hyphens, so LIKE needs no escape). */
+/**
+ * Whether a name has anything `slug` keeps. A name wholly in another script (日本語, Кино) slugs to nothing, so
+ * its id is built from the mbid instead: otherwise an album's would be its artist's id alone, and an artist's
+ * `unknown`.
+ */
+const sluggable = (s: string) => /[a-zA-Z0-9]/.test(s.normalize("NFKD").replace(/[^\x00-\x7f]/g, ""));
+
+/** Every id in `table` that is `prefix` or starts with it (slugs hold only a-z, 0-9 and hyphens, so LIKE needs no escape). */
 async function idsLike(tx: Tx, table: typeof artists | typeof albums, prefix: string): Promise<Set<string>> {
   const rows = await tx.select({ id: table.id }).from(table).where(like(table.id, `${prefix}%`));
   return new Set(rows.map((r) => r.id));
 }
 
-/** `saveArtist` inside a transaction the caller holds, so an add (TASK-230) writes the catalog and the follow as one. */
+/**
+ * `saveArtist` inside a transaction the caller holds, so an add (TASK-230) writes the catalog and the follow as
+ * one. Answers the artist's id and the ids of the albums that are theirs: a release group already in the
+ * catalog under another artist stays there (its `artist_id` never moves) and is left out of `albumIds`.
+ */
 export async function writeArtist(tx: Tx, artist: MbArtist, albumRows: MbAlbum[]): Promise<{ artistId: string; albumIds: string[] }> {
+  // New ids are chosen by reading which are taken, so two adds at once must not choose together.
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('music-catalog'))`);
   const fields = {
     name: artist.name, sortName: artist.sortName, disambiguation: artist.disambiguation,
     area: artist.area, beginYear: artist.beginYear,
   };
   const [known] = await tx.select({ id: artists.id }).from(artists).where(eq(artists.mbid, artist.mbid));
-  const newId = known ? known.id : freeId([slug(artist.name)], await idsLike(tx, artists, slug(artist.name)));
+  const base = sluggable(artist.name) ? slug(artist.name) : `artist-${artist.mbid.slice(0, 8)}`;
+  const newId = known ? known.id : freeId([base], await idsLike(tx, artists, base));
   const [{ id: artistId }] = await tx.insert(artists)
     .values({ id: newId, mbid: artist.mbid, ...fields })
     .onConflictDoUpdate({ target: artists.mbid, set: fields })
@@ -48,12 +62,14 @@ export async function writeArtist(tx: Tx, artist: MbArtist, albumRows: MbAlbum[]
   if (albumRows.length === 0) return { artistId, albumIds: [] };
   const existing = new Map((await tx.select({ id: albums.id, mbid: albums.mbid }).from(albums)
     .where(inArray(albums.mbid, albumRows.map((a) => a.mbid)))).map((r) => [r.mbid, r.id]));
-  const taken = await idsLike(tx, albums, `${artistId}-`);
+  const taken = await idsLike(tx, albums, artistId);
   const rows = albumRows.map((a) => {
     let id = existing.get(a.mbid);
     if (!id) {
       const year = a.firstReleaseDate?.slice(0, 4);
-      id = freeId([slug(artistId, a.title), ...(year ? [slug(artistId, a.title, year)] : [])], taken);
+      id = freeId(sluggable(a.title)
+        ? [slug(artistId, a.title), ...(year ? [slug(artistId, a.title, year)] : [])]
+        : [`${artistId}-${a.mbid.slice(0, 8)}`], taken);
       taken.add(id);
     }
     return {
@@ -69,9 +85,9 @@ export async function writeArtist(tx: Tx, artist: MbArtist, albumRows: MbAlbum[]
         firstReleaseDate: sql`excluded.first_release_date`, coverUrl: sql`excluded.cover_url`,
       },
     })
-    .returning({ id: albums.id, mbid: albums.mbid });
-  const ids = new Map(written.map((r) => [r.mbid, r.id]));
-  return { artistId, albumIds: albumRows.map((a) => ids.get(a.mbid)!) };
+    .returning({ id: albums.id, mbid: albums.mbid, artistId: albums.artistId });
+  const ids = new Map(written.filter((r) => r.artistId === artistId).map((r) => [r.mbid, r.id]));
+  return { artistId, albumIds: albumRows.flatMap((a) => ids.get(a.mbid) ?? []) };
 }
 
 /** Write one artist and all their albums, in its own transaction. */
@@ -82,7 +98,9 @@ export async function saveArtist(artist: MbArtist, albumRows: MbAlbum[]) {
 /**
  * One album's tracks from its canonical release, in place: each position's row is updated (its marks
  * stay), new positions are added, and positions past the release's last track go. The release picked is
- * kept in `albums.release_mbid`, so a re-read reads the same one.
+ * kept in `albums.release_mbid`, so a re-read reads the same one. Marks follow the position, so this is for
+ * the release already stored (or the first pick): moving an album to another release would need its marks
+ * mapped by recording, which nothing does yet.
  */
 export async function writeAlbumTracks(tx: Tx, albumId: string, releaseMbid: string, tracks: MbTrack[]): Promise<void> {
   if (tracks.length === 0) return;

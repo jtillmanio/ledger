@@ -92,6 +92,8 @@ Approved 2026-12-17 in advance ("approve plan with recommendations").
 
 **Tests:** AC-1 parse (fixtures → albums with types; two-disc → tracks 1…n); AC-2 write twice (same counts, no `release` URL fetched); AC-3 tracks across discs and a shared recording; AC-4 fake clock (three at once ≥ 1,000 ms apart), cache fresh/stale, 503 and timeout; AC-5 User-Agent on every request and the `"use client"` guard.
 
+*Revision 1 (review round 1, same files):* answer 5's tie rule is written down: releases out the same day go to the fewest tracks (the plain edition, not the one with a bonus disc), then the lowest mbid; the release browse reads every page (by `release-count`) before picking. Answer 4 gains a fallback: a name wholly in another script, which `slug` empties, takes its id from the mbid (`artist-<8>`, `<artist>-<8>`), the taken-id scan includes the bare artist id, and `writeArtist` takes a transaction advisory lock while it chooses ids. `albumIds` answers only the artist's own albums.
+
 **Manual:** no route exists before 9.2, so the *Genesis* search runs through TASK-230's search route (a follow-up there).
 
 ## Review log
