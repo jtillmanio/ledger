@@ -169,7 +169,7 @@ Priority comes from the milestone that builds it: **MVP** is the books cutover (
 | F-52 | **Franchises** (Watch) | As a viewer, I want films and shows grouped into franchises across media | Later | 8.5 | `franchise` |
 | F-53 | **Watch dashboard** (Watch) | As a viewer, I want the five-slot dashboard for what I am watching | Later | 8.7 | `watchlist` |
 | F-54 | **New seasons, where to watch, people** (Watch) | As a viewer, I want to know when a show I am current on has a new season, where to watch it, and a page per director or actor | Later | 8.9, 8.10 | `titledetail` |
-| F-55 | **Artists and albums** (Music) | As a listener, I want the artists I mean to listen to and their albums, from MusicBrainz | Later | 9.0, 9.1, 9.2, 9.3 | — |
+| F-55 | **Artists and albums** (Music) | As a listener, I want the artists I mean to listen to, in ordered lists by genre with the rest in Someday, and their albums, from MusicBrainz | Later | 9.0, 9.1, 9.2, 9.3, 9.8 | — |
 | F-56 | **Song ranking and favourite albums** (Music) | As a listener, I want to rank an artist's songs by picking between two, and see which albums I favour | Later | 9.4, 9.5 | — |
 | F-57 | **Music dashboard and status** (Music) | As a listener, I want the music dashboard and its status tabs | Later | 9.6 | — |
 | F-58 | **Audiobooks** (Books) | As a reader, I want to mark a book I'm listening to, have a finished listen count as a read, and see listens apart from reads, with an icon | MVP | 1.23, 4.4c | `blist`, `status`, `bookdetail` |

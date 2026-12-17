@@ -774,6 +774,7 @@ the same PR (hard rule 7).
 | 8.9 | `title_providers`, `title_provider_checks` | Where to watch, a dated snapshot (D-74): `title_providers` as §4.2 drafts it (US only, PK `(title_id, region, provider, kind)`), and `title_provider_checks(title_id, region, fetched_at)`, when each title's snapshot was last taken, so an answer listing nothing is recorded as checked. Both stamped with one `now()` by every refresh, neither has a `user_id` (D-91), both exported with the catalog. No down file: the migration only adds tables | Built (migration 0049, TASK-204); approved by the owner 2026-12-09 |
 | 6.18 | Drops `user_id` from the 12 tables that have it; each key becomes its entity id | D-91; ships `drizzle/down/<tag>.sql` |
 | 9.1, 9.4 | `artists`, `albums`, `tracks`, `artist_follows`, `album_status`, `listen_events`, the song ranking | 2.21, D-75 |
+| 9.8 | The genre lists and their artists in order (one list per artist at most), an artist's approved genres, and the mapping from a MusicBrainz genre to yours. The backlog and Someday are derived, never stored. No `user_id` (D-91); all exported | Asked at 9.8's plan gate; D-242, D-243 |
 
 ### 4.2 The watch schema draft
 

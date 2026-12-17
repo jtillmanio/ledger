@@ -35,7 +35,7 @@ marking an album listened twice appends two events and leaves one
 status row, and `artist_progress` counts the album once.
 - [ ] AC-2: Given an album listened once, marking it listened again appends a `listen_events` row whose relisten link names the first; the first has none.
 - [ ] AC-3: Given an 11-track album with track 4 skipped and tracks 1–3 listened, marking the album listened leaves track 4 skipped and marks tracks 5–11 listened; its Undo puts tracks 5–11 back unmarked and removes the event.
-- [ ] AC-4: A rating outside the approved range and a status outside the approved values answer 400 and write nothing; an Undo sent after a later write to the same album answers 409 and changes nothing (route tests).
+- [ ] AC-4: A rating outside the approved range (0.5 to 5 in half steps, D-244) and a status outside the approved values answer 400 and write nothing; an Undo sent after a later write to the same album answers 409 and changes nothing (route tests).
 
 ## Out of scope
 
