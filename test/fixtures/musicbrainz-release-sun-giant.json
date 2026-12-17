@@ -1,0 +1,129 @@
+{
+  "release-events": [
+    {
+      "area": {
+        "disambiguation": "",
+        "sort-name": "United Kingdom",
+        "name": "United Kingdom",
+        "id": "8a754a16-0027-3a29-b6d7-2b40ea0481ed",
+        "type-id": null,
+        "iso-3166-1-codes": [
+          "GB"
+        ],
+        "type": null
+      },
+      "date": "2008-03-09"
+    }
+  ],
+  "disambiguation": "",
+  "country": "GB",
+  "id": "a1cdc0b6-8792-3b96-9cbe-0cd7f6508f46",
+  "text-representation": {
+    "script": "Latn",
+    "language": "eng"
+  },
+  "title": "Sun Giant",
+  "status-id": "4e304316-386d-3409-af2e-78857eec5cfe",
+  "barcode": null,
+  "quality": "normal",
+  "packaging-id": null,
+  "media": [
+    {
+      "format": "Digital Media",
+      "tracks": [
+        {
+          "position": 1,
+          "recording": {
+            "video": false,
+            "length": 134320,
+            "title": "Sun Giant",
+            "first-release-date": "2008-03-09",
+            "id": "0b2b0fde-ed5d-4905-8347-44c5ada90672",
+            "disambiguation": ""
+          },
+          "length": 134000,
+          "id": "0da6c6b2-4921-3328-bd64-2e95e8c5ac83",
+          "title": "Sun Giant",
+          "number": "1"
+        },
+        {
+          "position": 2,
+          "recording": {
+            "video": false,
+            "length": 253080,
+            "first-release-date": "2008-03-09",
+            "id": "8bd9a830-4322-4a5c-ac56-e2a391c33e20",
+            "title": "Drops in the River",
+            "disambiguation": ""
+          },
+          "length": 253000,
+          "id": "da598933-03cc-3ae3-9530-74638dbbb922",
+          "title": "Drops in the River",
+          "number": "2"
+        },
+        {
+          "title": "English House",
+          "id": "cca02501-0f7f-3600-832a-98c1cde9609f",
+          "number": "3",
+          "recording": {
+            "video": false,
+            "length": 281200,
+            "id": "df973b7e-9b3a-4e27-bcc9-b21d41fde083",
+            "first-release-date": "2008-03-09",
+            "title": "English House",
+            "disambiguation": ""
+          },
+          "length": 281000,
+          "position": 3
+        },
+        {
+          "id": "ad804a4b-c8c7-3f0d-bb52-90961c311403",
+          "title": "Mykonos",
+          "number": "4",
+          "position": 4,
+          "length": 275000,
+          "recording": {
+            "disambiguation": "",
+            "first-release-date": "2008-03-09",
+            "id": "a9915135-8a30-4e14-a4ac-eb6366d80608",
+            "title": "Mykonos",
+            "video": false,
+            "length": 275000
+          }
+        },
+        {
+          "title": "Innocent Son",
+          "id": "c77c0d48-1b64-3626-a38e-522da91e6811",
+          "number": "5",
+          "length": 187000,
+          "recording": {
+            "disambiguation": "",
+            "title": "Innocent Son",
+            "id": "15ed1482-1e0d-40c5-a95d-509ac02b40b2",
+            "first-release-date": "2008-03-09",
+            "video": false,
+            "length": 187453
+          },
+          "position": 5
+        }
+      ],
+      "position": 1,
+      "track-offset": 0,
+      "format-id": "907a28d9-b3b2-3ef6-89a8-7b18d91d4794",
+      "track-count": 5,
+      "id": "57be4474-2e1c-3d1b-ae97-2590b9b99f45",
+      "title": ""
+    }
+  ],
+  "date": "2008-03-09",
+  "cover-art-archive": {
+    "back": false,
+    "count": 1,
+    "artwork": true,
+    "front": true,
+    "darkened": false
+  },
+  "packaging": null,
+  "status": "Official",
+  "asin": null
+}

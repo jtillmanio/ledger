@@ -1,14 +1,14 @@
 ---
 id: TASK-229
 title: 9.1 Schema and MusicBrainz client (2 of 2) — the paced MusicBrainz client, Cover Art, and the catalog rows from its answers
-status: Ready
+status: In progress
 depends_on: [TASK-228]
 size: M
 model: opus
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 04643fa5
 ---
 
 # TASK-229 — 9.1 Schema and MusicBrainz client (2 of 2) — the paced MusicBrainz client, Cover Art, and the catalog rows from its answers
@@ -63,9 +63,36 @@ tables.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- Set `MUSICBRAINZ_CONTACT` in `.env` and Vercel (approved at plan)
+- A release group without cover art makes `cover_url` answer 404: the screens need a fallback (approved at plan)
+- The manual *Genesis* search runs through 9.2's search route (approved at plan)
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved 2026-12-17 in advance ("approve plan with recommendations").
+
+**Answers (the recommendations):**
+
+1. **Contact:** `MUSICBRAINZ_CONTACT` (`.env`, Vercel); User-Agent `Ledger/1.0 ( <contact> )`. Unset answers `unconfigured` and asks nothing; no default, since the repo is public.
+2. **Pacing:** a `pace` row in `musicbrainz_cache` holds the next send slot. Each request claims one in a single statement, `fetched_at = greatest(fetched_at + 1 s, $now)`, so instances never share a slot, then sleeps until it. A slot more than 10 s off answers `rate_limited`. A 503 moves the row on by its `Retry-After` (default 1 s) and answers `rate_limited`. The clock is swappable (`setClock`) for the test.
+3. **Cache:** one row per request, served 7 days (D-53's window); a failure writes nothing.
+4. **Ids:** artist `slug(name)`; album `slug(artist id, title)`, then with its year when taken, then `-x` as `bookId`. A row found by `mbid` keeps its id.
+5. **Canonical release:** the earliest official release (partial date compared as text, undated last), else the earliest of any status; a stored `release_mbid` is reused on a re-read.
+6. **Cover:** `https://coverartarchive.org/release-group/<mbid>/front-500`, never fetched.
+
+**Steps**
+
+1. Record fixtures from MusicBrainz, trimmed to the fields read: an artist search, a release-group browse (studio, EP, live, compilation), a release browse, a two-disc release, and a second album's release sharing a recording.
+2. `test/musicbrainz.test.ts`, one block per AC; see it fail.
+3. `src/lib/musicbrainz.ts`: `searchArtists`, `readArtist` (lookup + paged release-group browse), `readAlbumTracks` (release browse + `inc=recordings`), and the pure parsers `toArtist`, `toAlbums`, `pickRelease`, `toTracks`.
+4. `src/db/music-catalog.ts`: `writeArtist` (artists + albums on `mbid`, `artist_id` never moved, no recording request) and `writeAlbumTracks` (in place by `(album_id, position)`, positions past the end removed, `release_mbid` set).
+5. `docs/SERVICES.md` (MusicBrainz in use), `.env.example` (`MUSICBRAINZ_CONTACT=""`).
+
+**Files:** `src/lib/musicbrainz.ts`, `src/db/music-catalog.ts`, `test/musicbrainz.test.ts`, `test/fixtures/musicbrainz-*.json`, `docs/SERVICES.md`, `.env.example`.
+
+**Tests:** AC-1 parse (fixtures → albums with types; two-disc → tracks 1…n); AC-2 write twice (same counts, no `release` URL fetched); AC-3 tracks across discs and a shared recording; AC-4 fake clock (three at once ≥ 1,000 ms apart), cache fresh/stale, 503 and timeout; AC-5 User-Agent on every request and the `"use client"` guard.
+
+**Manual:** no route exists before 9.2, so the *Genesis* search runs through TASK-230's search route (a follow-up there).
 
 ## Review log
 

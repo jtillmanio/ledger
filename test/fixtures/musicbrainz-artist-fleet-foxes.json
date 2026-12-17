@@ -1,0 +1,40 @@
+{
+  "isnis": [
+    "0000000087224525"
+  ],
+  "life-span": {
+    "end": null,
+    "ended": false,
+    "begin": "2006"
+  },
+  "country": "US",
+  "type-id": "e431f5f6-b5d2-343d-8b36-72607fffb74b",
+  "type": "Group",
+  "begin-area": {
+    "id": "10adc6b5-63bf-4b4e-993e-ed83b05c22fc",
+    "type-id": null,
+    "type": null,
+    "name": "Seattle",
+    "disambiguation": "",
+    "sort-name": "Seattle"
+  },
+  "ipis": [],
+  "gender": null,
+  "name": "Fleet Foxes",
+  "gender-id": null,
+  "disambiguation": "",
+  "area": {
+    "sort-name": "United States",
+    "iso-3166-1-codes": [
+      "US"
+    ],
+    "disambiguation": "",
+    "name": "United States",
+    "type-id": null,
+    "id": "489ce91b-6658-3307-9877-795b68554c98",
+    "type": null
+  },
+  "sort-name": "Fleet Foxes",
+  "id": "fa97dd36-1b82-43d7-a6e4-2adeafd59cef",
+  "end-area": null
+}
