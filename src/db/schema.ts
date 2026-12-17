@@ -1018,6 +1018,123 @@ export const watchViewTitles = pgTable("watch_view_titles", {
 }));
 
 /* ------------------------------------------------------------------ *
+ * Music (task 9.1, TASK-228; data model 2.21; F-55)
+ * ------------------------------------------------------------------ */
+
+// An artist, from MusicBrainz (D-75). Nothing on it is yours: following is
+// artist_follows. area and begin_year are the artist page's lede (MusicBrainz's
+// area and life-span begin). No user_id (D-91).
+export const artists = pgTable("artists", {
+  id: text("id").primaryKey(),              // a slug of the name, never regenerated
+  mbid: text("mbid").notNull().unique(),
+  name: text("name").notNull(),
+  sortName: text("sort_name").notNull(),
+  disambiguation: text("disambiguation"),
+  area: text("area"),
+  beginYear: integer("begin_year"),
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
+});
+
+// An album is a MusicBrainz release group (mbid). Its types are MusicBrainz's as
+// given (primary Album | EP | Single | Broadcast | Other; secondary Live,
+// Compilation, Soundtrack …); album_progress names the release type from them.
+// first_release_date is MusicBrainz's partial date, YYYY, YYYY-MM or YYYY-MM-DD,
+// so its precision is its length; the year is derived, never stored.
+// release_mbid is the canonical release the tracks came from: the earliest
+// official one, chosen at add (TASK-229). No added date (D-245).
+export const albums = pgTable("albums", {
+  id: text("id").primaryKey(),
+  mbid: text("mbid").notNull().unique(),
+  artistId: text("artist_id").notNull().references(() => artists.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  primaryType: text("primary_type"),
+  secondaryTypes: text("secondary_types").array().notNull().default(sql`'{}'::text[]`),
+  firstReleaseDate: text("first_release_date"),
+  releaseMbid: text("release_mbid"),
+  coverUrl: text("cover_url"),
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
+}, (t) => ({
+  byArtist: index("albums_artist_id_idx").on(t.artistId),
+  released: check("albums_first_release_date_check",
+    sql`${t.firstReleaseDate} ~ '^[0-9]{4}(-[0-9]{2}(-[0-9]{2})?)?$'`),
+}));
+
+// An album's tracks, from its canonical release, in position order. A song is a
+// recording (recording_mbid): one on several albums is one song for ranking
+// (9.4). Named album_tracks because `tracks` is the comics' table.
+export const albumTracks = pgTable("album_tracks", {
+  id: serial("id").primaryKey(),
+  albumId: text("album_id").notNull().references(() => albums.id, { onDelete: "cascade" }),
+  position: integer("position").notNull(),
+  recordingMbid: text("recording_mbid").notNull(),
+  title: text("title").notNull(),
+  lengthMs: integer("length_ms"),
+}, (t) => ({
+  position: unique("album_tracks_album_id_position_key").on(t.albumId, t.position),
+  positive: check("album_tracks_position_check", sql`${t.position} >= 1`),
+}));
+
+// Following an artist (D-43's pattern): `want` or `listening`, authored, never
+// derived from listens; Someday is derived from it (D-242). Not following
+// deletes the row. release_types are the kinds of release the artist's meter
+// counts and its page lists (9.2), studio albums by default.
+export const artistFollows = pgTable("artist_follows", {
+  artistId: text("artist_id").primaryKey().references(() => artists.id, { onDelete: "cascade" }),
+  state: text("state").notNull(),
+  releaseTypes: text("release_types").array().notNull().default(sql`'{studio}'::text[]`),
+}, (t) => ({
+  state: check("artist_follows_state_check", sql`${t.state} IN ('want', 'listening')`),
+  types: check("artist_follows_release_types_check",
+    sql`${t.releaseTypes} <@ ARRAY['studio', 'ep', 'single', 'live', 'compilation']::text[]`),
+}));
+
+// An album's status: what you've done with it. `not_for_me` hides it and leaves
+// it out of the artist's count; `skipped` stays in. parked_on is the Eastern day
+// it was parked (D-67), set exactly while parked, as book_status.parked_on
+// (D-105). The rating is 0.5 to 5 in half steps, NULL for none (D-244). A listen's
+// date lives only in listen_events.
+export const albumStatus = pgTable("album_status", {
+  albumId: text("album_id").primaryKey().references(() => albums.id, { onDelete: "cascade" }),
+  status: text("status").notNull().default("to_listen"), // to_listen | listened | skipped | parked | not_for_me
+  rating: doublePrecision("rating"),
+  notes: text("notes"),
+  parkedOn: date("parked_on", { mode: "string" }),
+}, (t) => ({
+  status: check("album_status_status_check",
+    sql`${t.status} IN ('to_listen', 'listened', 'skipped', 'parked', 'not_for_me')`),
+  parked: check("album_status_parked_on_check", sql`(${t.parkedOn} IS NOT NULL) = (${t.status} = 'parked')`),
+  rating: check("album_status_rating_check",
+    sql`${t.rating} IS NULL OR (${t.rating} BETWEEN 0.5 AND 5 AND ${t.rating} * 2 = floor(${t.rating} * 2))`),
+}));
+
+// A track's mark (9.3): listened or skipped; no row is unmarked, and *next* is
+// derived, never stored.
+export const albumTrackStatus = pgTable("album_track_status", {
+  trackId: integer("track_id").primaryKey().references(() => albumTracks.id, { onDelete: "cascade" }),
+  status: text("status").notNull(),
+}, (t) => ({
+  status: check("album_track_status_status_check", sql`${t.status} IN ('listened', 'skipped')`),
+}));
+
+// The listen log, read_events' and watch_events' pattern: a relisten appends,
+// never overwrites; relisten_of is the album's previous listen. listened_on is
+// the Eastern day (D-67), NULL when unknown.
+export const listenEvents = pgTable("listen_events", {
+  id: serial("id").primaryKey(),
+  albumId: text("album_id").notNull().references(() => albums.id, { onDelete: "cascade" }),
+  listenedOn: date("listened_on", { mode: "string" }),
+  relistenOf: integer("relisten_of"),
+  note: text("note"),
+}, (t) => ({
+  relistenOf: foreignKey({
+    name: "listen_events_relisten_of_listen_events_id_fk",
+    columns: [t.relistenOf],
+    foreignColumns: [t.id],
+  }).onDelete("set null"),
+  byAlbum: index("listen_events_album_id_idx").on(t.albumId),
+}));
+
+/* ------------------------------------------------------------------ *
  * Live API cache
  * ------------------------------------------------------------------ */
 
@@ -1036,6 +1153,15 @@ export const metronCache = pgTable("metron_cache", {
 // Retry-After is kept as the `hold` row. Rebuildable, so not exported.
 export const hardcoverCache = pgTable("hardcover_cache", {
   key: text("key").primaryKey(),            // "search:piranesi", "isbn:9781526622426"
+  body: jsonb("body").notNull(),
+  fetchedAt: timestamp("fetched_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+// MusicBrainz's answers (task 9.1, D-53), metron_cache's shape, one row per
+// request. Shared by every serverless instance, so it also paces MusicBrainz's
+// one request a second (TASK-229). Rebuildable, so not exported.
+export const musicbrainzCache = pgTable("musicbrainz_cache", {
+  key: text("key").primaryKey(),            // "release-group/<mbid>", "release/<mbid>"
   body: jsonb("body").notNull(),
   fetchedAt: timestamp("fetched_at", { withTimezone: true }).defaultNow().notNull(),
 });

@@ -386,6 +386,13 @@
       "when": 1797258513344,
       "tag": "0054_franchise_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1797534093174,
+      "tag": "0055_music_schema",
+      "breakpoints": true
     }
   ]
 }

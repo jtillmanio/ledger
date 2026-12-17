@@ -27,6 +27,7 @@ The artists you follow on Spotify can be read and matched to MusicBrainz only wh
 - **Stop and ask at plan time** (new tables and columns; CLAUDE.md *Stop and ask*): where an artist's Spotify id lives (`artists.spotify_id`, unless TASK-228's plan gate added it, answer (7)); the review list's table (the Spotify id and name, why it waits: no link or several, and when it was seen) and what *Choose* or *Search* (frame C20) writes when you settle one; where a reported unfollow is kept. Every new table joins `src/db/export-tables.ts` (hard rule 7); no `user_id` (D-91).
 - **Fixtures** are recorded Spotify and MusicBrainz answers in `test/fixtures/` (followed artists over two pages; a MusicBrainz URL lookup with one artist, one with none, one with two).
 - Decisions: D-28, D-43, D-75, D-91, D-103. Rules: `.claude/rules/schema.md`. Design (for the review list's shape): C20, `design/MR-C-Music-2.dc.html`.
+- *From TASK-228 (9.1, PR #500):* `albums.mbid` (and `artists.mbid`) is NOT NULL, so an album MusicBrainz lacks, added from Spotify, needs this task's migration to relax it, beside the Spotify ids.
 
 ## Acceptance criteria
 

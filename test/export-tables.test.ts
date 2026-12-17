@@ -114,4 +114,32 @@ describe("GET /api/export table list", () => {
     expect(body.calibre_decisions.map((r) => `${r.calibre_id}:${r.decision}:${r.book_id}`).sort())
       .toEqual(["7:merge:dune", "8:separate:null"]);
   });
+
+  it("exports the music tables whole and leaves the MusicBrainz cache out (task 9.1, TASK-228, D-53, D-91, AC-1)", async () => {
+    const music = ["artists", "albums", "album_tracks", "artist_follows", "album_status", "album_track_status", "listen_events"];
+    for (const t of music) expect(CATALOG_TABLES).toContain(t);
+    expect(NOT_EXPORTED).toContain("musicbrainz_cache");
+
+    await truncateAll(sql);
+    await sql`INSERT INTO users (id, name) VALUES (${USER}, 'Test')`;
+    await sql`INSERT INTO artists (id, mbid, name, sort_name) VALUES ('radiohead', 'mb-r', 'Radiohead', 'Radiohead')`;
+    await sql`INSERT INTO albums (id, mbid, artist_id, title, primary_type, first_release_date)
+      VALUES ('ok-computer', 'mb-ok', 'radiohead', 'OK Computer', 'Album', '1997-05-21')`;
+    const [track] = await sql`INSERT INTO album_tracks (album_id, position, recording_mbid, title)
+      VALUES ('ok-computer', 1, 'rec-1', 'Airbag') RETURNING id`;
+    await sql`INSERT INTO artist_follows (artist_id, state) VALUES ('radiohead', 'listening')`;
+    await sql`INSERT INTO album_status (album_id, status, rating) VALUES ('ok-computer', 'listened', 4.5)`;
+    await sql`INSERT INTO album_track_status (track_id, status) VALUES (${track.id}, 'listened')`;
+    await sql`INSERT INTO listen_events (album_id, listened_on) VALUES ('ok-computer', '2026-12-01')`;
+    await sql`INSERT INTO musicbrainz_cache (key, body) VALUES ('release-group/mb-ok', ${sql.json({ id: "mb-ok" })})`;
+
+    const res = await exportRoute.GET();
+    expect(res.status).toBe(200);
+    const body = await res.json() as Record<string, Record<string, unknown>[]>;
+    for (const t of music) expect([t, body[t]?.length]).toEqual([t, 1]);
+    expect(body.albums[0]).toMatchObject({ id: "ok-computer", artist_id: "radiohead", first_release_date: "1997-05-21" });
+    expect(body.album_status[0]).toMatchObject({ album_id: "ok-computer", status: "listened", rating: 4.5 });
+    expect(body.artist_follows[0]).toMatchObject({ artist_id: "radiohead", state: "listening", release_types: ["studio"] });
+    expect(body).not.toHaveProperty("musicbrainz_cache");
+  });
 });

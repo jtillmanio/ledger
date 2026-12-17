@@ -32,6 +32,8 @@ const BOOK_TABLES = [
   "people", "title_credits", "shelf_titles", "title_providers", "title_provider_checks",
   // Saved views (task 8.3, TASK-189): a view's filters and the titles it holds by hand.
   "watch_views", "watch_view_titles",
+  // Music (task 9.1, TASK-228): nothing in it points at the comics either.
+  "artists", "albums", "album_tracks", "artist_follows", "album_status", "album_track_status", "listen_events",
 ];
 // Two tables hold both media. Their books rows are books-side; their comics
 // rows go with the comics.
@@ -39,7 +41,7 @@ const MIXED = {
   read_events: { books: "book_id IS NOT NULL", comics: "placement_id IS NOT NULL" },
   inbox: { books: "kind IS DISTINCT FROM 'comics'", comics: "kind = 'comics'" },
 } as const;
-const CACHES = ["metron_cache", "hardcover_cache"];
+const CACHES = ["metron_cache", "hardcover_cache", "musicbrainz_cache"];
 
 type Rows = (string | number | boolean | null)[][];
 type Seed = Record<string, { header: string[]; rows: Rows }>;

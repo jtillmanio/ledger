@@ -1594,6 +1594,67 @@ LEFT JOIN title_status ts  ON ts.title_id = t.id
 LEFT JOIN show_progress sp ON sp.title_id = t.id
 GROUP BY f.id, f.name;
 
+-- An album's progress (task 9.1, TASK-228; data model 2.21): its release type,
+-- year, status and track counts, derived from the catalog and the status rows,
+-- never stored (hard rule 2). One row per live album of a live artist (hard
+-- rule 4), no user_id (D-91). release_type reads MusicBrainz's types, case aside:
+-- a Compilation secondary type first, then Live, then any other secondary type
+-- (Soundtrack, Remix …) is `other`; with none, the primary type: Album is
+-- `studio`, EP `ep`, Single `single`, anything else or none `other`. The year is
+-- first_release_date's first four characters. An album with no status row is
+-- `to_listen`. A track with no album_track_status row is unmarked.
+CREATE OR REPLACE VIEW album_progress AS
+SELECT
+  al.id AS album_id,
+  al.artist_id,
+  CASE
+    WHEN EXISTS (SELECT 1 FROM unnest(al.secondary_types) s WHERE lower(s) = 'compilation') THEN 'compilation'
+    WHEN EXISTS (SELECT 1 FROM unnest(al.secondary_types) s WHERE lower(s) = 'live')        THEN 'live'
+    WHEN cardinality(al.secondary_types) > 0                  THEN 'other'
+    WHEN lower(al.primary_type) = 'album'                     THEN 'studio'
+    WHEN lower(al.primary_type) = 'ep'                        THEN 'ep'
+    WHEN lower(al.primary_type) = 'single'                    THEN 'single'
+    ELSE 'other'
+  END AS release_type,
+  left(al.first_release_date, 4)::int AS release_year,
+  COALESCE(st.status, 'to_listen') AS status,
+  COALESCE(tr.total_tracks, 0)    AS total_tracks,
+  COALESCE(tr.listened_tracks, 0) AS listened_tracks,
+  COALESCE(tr.skipped_tracks, 0)  AS skipped_tracks
+FROM albums al
+JOIN artists ar ON ar.id = al.artist_id AND ar.deleted_at IS NULL
+LEFT JOIN album_status st ON st.album_id = al.id
+LEFT JOIN LATERAL (
+  SELECT
+    COUNT(*)::int                                          AS total_tracks,
+    COUNT(*) FILTER (WHERE ts.status = 'listened')::int    AS listened_tracks,
+    COUNT(*) FILTER (WHERE ts.status = 'skipped')::int     AS skipped_tracks
+  FROM album_tracks t
+  LEFT JOIN album_track_status ts ON ts.track_id = t.id
+  WHERE t.album_id = al.id
+) tr ON true
+WHERE al.deleted_at IS NULL;
+
+-- An artist's progress (task 9.1, TASK-228): how many of the artist's live
+-- albums count, and how many of those are listened. An album counts when its
+-- release type is one the follow chose (studio albums alone with no follow,
+-- the follow's default) and it isn't `not_for_me`; `skipped` and `parked` still
+-- count. Listened is the album's status, so an album listened twice (two
+-- listen_events rows) counts once. One row per live artist, no user_id (D-91).
+CREATE OR REPLACE VIEW artist_progress AS
+SELECT
+  ar.id AS artist_id,
+  COUNT(ap.album_id)::int                                    AS listed_albums,
+  COUNT(ap.album_id) FILTER (WHERE ap.status = 'listened')::int AS listened_albums
+FROM artists ar
+LEFT JOIN artist_follows af ON af.artist_id = ar.id
+LEFT JOIN album_progress ap
+  ON ap.artist_id = ar.id
+ AND ap.status <> 'not_for_me'
+ AND ap.release_type = ANY (COALESCE(af.release_types, ARRAY['studio']::text[]))
+WHERE ar.deleted_at IS NULL
+GROUP BY ar.id;
+
 -- Indexes that matter at 10k issues.
 CREATE INDEX IF NOT EXISTS runs_block_seq   ON runs (block_id, sequence);
 CREATE INDEX IF NOT EXISTS progress_user    ON issue_progress (user_id);

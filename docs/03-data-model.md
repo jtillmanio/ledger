@@ -624,6 +624,37 @@ A song is a MusicBrainz recording, ranked once however many albums carry it.
 An album's tracklist comes from one canonical release, the earliest official
 one, so editions and remasters don't multiply songs.
 
+*Built 2026-12-17 (migration 0055, task 9.1, TASK-228), with these changes to the
+draft, answered at its plan gate:*
+
+- **No `user_id`** (D-91): `artist_follows` keys on `artist_id` and
+  `album_status` on `album_id`, as watch's tables do.
+- **The tracks are `album_tracks`**: `tracks` is the comics' table.
+  `UNIQUE (album_id, position)`, position from 1.
+- **Track marks are `album_track_status(track_id, status IN ('listened',
+  'skipped'))`** (9.3): no row is unmarked, and *next* is derived.
+- **`album_status.status`** is `to_listen | listened | skipped | parked |
+  not_for_me`. Parked carries `parked_on`, set exactly while parked (books'
+  shape, D-105); *Not for me* hides an album and leaves it out of the
+  artist's count, where `skipped` stays in. The rating is 0.5 to 5 in half
+  steps, NULL for none (D-244), by CHECK. A listen's date lives only in
+  `listen_events.listened_on`, the Eastern day (D-67), NULL when unknown.
+- **`artist_follows.release_types text[]`**, default `{studio}`, a subset of
+  `studio, ep, single, live, compilation`: the releases an artist's meter
+  counts (9.2).
+- **`albums.first_release_date text`** replaces `first_release_year`:
+  MusicBrainz's partial date, `YYYY`, `YYYY-MM` or `YYYY-MM-DD` (CHECK), its
+  length its precision; the year is derived. `albums.release_mbid` keeps
+  the canonical release. `artists.area` and `artists.begin_year` are the
+  artist page's lede. `artists` and `albums` soft-delete (`deleted_at`).
+- **No added date** (D-245): Up next orders by release date and listens.
+- **`musicbrainz_cache(key, body, fetched_at)`**, `metron_cache`'s shape,
+  not exported (D-53). Spotify's ids are 9.7's own migration.
+- **Views**: `album_progress` (release type, year, status, track counts per
+  live album of a live artist) and `artist_progress` (listed and listened
+  albums, by the follow's release types, `not_for_me` out). The song ranking
+  is 9.4's (TASK-235).
+
 **2.22 A listen is a read, and the log says it was a listen.** *Oct 2026,
 D-85; task 1.23, settled at its plan gate (owner, 2026-10-31 and 2026-11-03;
 migration 0021).* An audiobook finished is a book read: it counts in series,
@@ -720,10 +751,12 @@ filters by that run before it aggregates (architecture § Operational posture).
 | `started_series(p_today)` | The series you were partway through, for their one review (5.37, D-218, 2.23): each series with a live book Read whose next book nobody has placed, not followed `off` and not in `series_reviewed`, with read and total, the next book's words, whether it is Unlisted, and its group by the latest dated finish against `p_today` (*This year*, *Last year*, *Earlier*, *No date*) |
 | `plan_suggestions(user, target, room, today)` | What to plan in a year or a quarter, one row per book in the first of nine groups that lists it: next in a series, on a shelf, from an author you follow as Reading (from `follow_next` and `follow_queue`, Unlisted flagged); from an author you don't follow as Reading whose latest dated read is within `reading_settings.suggest_author_years` of today (5.38, D-220; `book_reads`, a book On deck staying under On deck); On deck; coming out in the target (`releases`); added in the last 90 days (`books.added_at`); fits the room left (words as `plan_book_words` counts them); a top-level genre with no read in today's year (`book_genre_levels`, Calibre's). A book whose series (`series_position`) or subseries (`subseries_position`) has an earlier live book still unread (no status, To read, Unlisted or Parked) is listed only under On deck (2.10c, TASK-154). Each book of the first five groups also carries its place in *Recommended* (`rec_rank`, `rec_reason`, `rec_detail`; 5.38c, D-220): one ranked list, each book once, by the day of the source you touched most recently (a follow's or an author's latest read, an On deck row's `added_at`, its Eastern day), none last, ties in the groups' order. A STABLE function, as the target, its room and today are arguments; the room is `plan_capacity`'s, read by the caller. Nothing stored (2.10b, D-104, D-108) |
 | `franchise_progress`, `franchise_tree_progress` | Titles watched and total per franchise, live titles only (a film watched, a show watched or caught up). `franchise_progress` counts a franchise's own titles, as Position reads it (D-179); `franchise_tree_progress` counts a franchise and its children, each title once: the franchise page's headline (8.5, D-239) |
+| `album_progress` | Per live album of a live artist: its release type (`compilation`, `live`, `other` for any other MusicBrainz secondary type, else `studio`, `ep` or `single` by its primary type, else `other`), its year from `first_release_date`, its status (`to_listen` with no row) and its tracks, listened and skipped (9.1, 2.21) |
+| `artist_progress` | Per live artist: the live albums its follow's release types count (`{studio}` with no follow), `not_for_me` left out, and how many of those are listened; two listens of an album count once (9.1, 2.21) |
 
 Views a task proposes (`run_queue_state` 1.10,
 `run_unlock_cost` and `run_opens` 2.6, `show_progress` and `franchise_progress`
-8.1, `artist_progress` and `album_progress` 9.1) land with that task.
+8.1) land with that task.
 
 ## 4. Proposed additions
 
@@ -773,7 +806,8 @@ the same PR (hard rule 7).
 | 8.3 | Saved views: `watch_views(id, name, filters jsonb)` and `watch_view_titles(view_id, title_id, kind IN ('added', 'removed'))`, primary key `(view_id, title_id)`, both cascading from their parent. `filters` is the watch list's `WatchFilter`, normalised by its parser; members are *filter ∪ added − removed*, worked out on every read, never stored. A name in use among views (case and spacing aside) is refused in the write, not by an index. No `user_id` (D-91), both exported with the catalog. No down file: the migration only adds tables | Built (migration 0050, TASK-189); approved by the owner 2026-12-10; D-224 |
 | 8.9 | `title_providers`, `title_provider_checks` | Where to watch, a dated snapshot (D-74): `title_providers` as §4.2 drafts it (US only, PK `(title_id, region, provider, kind)`), and `title_provider_checks(title_id, region, fetched_at)`, when each title's snapshot was last taken, so an answer listing nothing is recorded as checked. Both stamped with one `now()` by every refresh, neither has a `user_id` (D-91), both exported with the catalog. No down file: the migration only adds tables | Built (migration 0049, TASK-204); approved by the owner 2026-12-09 |
 | 6.18 | Drops `user_id` from the 12 tables that have it; each key becomes its entity id | D-91; ships `drizzle/down/<tag>.sql` |
-| 9.1, 9.4 | `artists`, `albums`, `tracks`, `artist_follows`, `album_status`, `listen_events`, the song ranking | 2.21, D-75 |
+| 9.1 | `artists`, `albums`, `album_tracks`, `artist_follows` (`want \| listening`, `release_types`), `album_status` (`to_listen \| listened \| skipped \| parked \| not_for_me`, `parked_on`, rating 0.5–5 in half steps), `album_track_status`, `listen_events`, `musicbrainz_cache` (not exported); the `album_progress` and `artist_progress` views. No `user_id` (D-91); every table but the cache exported with the catalog. No down file: the migration only adds tables | Built (migration 0055, TASK-228); approved by the owner 2026-12-17; 2.21, D-75, D-91, D-105, D-244, D-245 |
+| 9.4 | The song ranking | 2.21, D-75 |
 | 9.8 | The genre lists and their artists in order (one list per artist at most), an artist's approved genres, and the mapping from a MusicBrainz genre to yours. The backlog and Someday are derived, never stored. No `user_id` (D-91); all exported | Asked at 9.8's plan gate; D-242, D-243 |
 
 ### 4.2 The watch schema draft

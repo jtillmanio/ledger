@@ -19,6 +19,8 @@ export const CATALOG_TABLES = [
   "title_providers", "title_provider_checks",
   // Saved views (task 8.3, TASK-189): a view's filters and the titles it holds by hand.
   "watch_views", "watch_view_titles",
+  // Music (task 9.1, TASK-228): no user_id (D-91), so exported whole.
+  "artists", "albums", "album_tracks", "artist_follows", "album_status", "album_track_status", "listen_events",
 ] as const;
 
 /** Tables with a `user_id` column: exported for the signed-in user only. */
@@ -30,4 +32,4 @@ export const USER_TABLES = [
 
 /** Deliberately left out: the export is the owner's data, not the account (D-17), nor a
  * rebuildable copy of a third-party API (D-53, D-62). */
-export const NOT_EXPORTED = ["users", "metron_cache", "hardcover_cache"] as const;
+export const NOT_EXPORTED = ["users", "metron_cache", "hardcover_cache", "musicbrainz_cache"] as const;

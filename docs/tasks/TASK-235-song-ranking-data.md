@@ -29,6 +29,7 @@ Your song ranking is kept as an order you authored: a song can be placed at a ra
 - **The writes** reuse 3.4b's pattern (`src/lib/rank-insert.ts`, D-101, its comment names 9.4): *place* a song at rank r shifts the ranks at and below r down by one; *move* reorders; *unrank* removes the row and closes the gap. Each is one transaction, written at once, so stopping the sorter loses only the song in progress; each has an Undo.
 - **Routes**: `POST /api/music/rankings` (place, move, unrank) and a read of the ranked and unranked songs for an artist (or an album, for the sorter), loading the album's tracks first through TASK-230's helper when it has none.
 - Decisions: D-91, D-101, D-177 (MR-Q12); data model 2.16, 2.21. Rules: `.claude/rules/schema.md`. Hard rules 2, 3 and 7.
+- *From TASK-228 (9.1, PR #500):* `album_tracks.recording_mbid` has no index. The ranking joins songs across albums on it, so this task's migration adds one (schema review).
 
 ## Acceptance criteria
 
