@@ -740,7 +740,7 @@ with the task that first reads it.
 
 | Done | # | Task | Size | Notes | Depends on |
 |---|---|---|---|---|---|
-|  | 9.0 → TASK-227 | Music in the shell, designed | M |  | 6.25 |
+| ✅ | 9.0 → TASK-227 | Music in the shell, designed | M |  | 6.25 |
 |  | 9.1 → TASK-228, TASK-229 | Schema and MusicBrainz client | M |  | 9.0 |
 |  | 9.2 → TASK-230, TASK-231 | Search and add an artist, with the discography | M |  | 9.1 |
 |  | 9.3 → TASK-232, TASK-233, TASK-234 | Albums: listened, rated, logged | S |  | 9.2 |

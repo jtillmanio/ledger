@@ -1,7 +1,7 @@
 ---
 id: TASK-227
 title: 9.0 Music in the shell, designed — the mockup's music frames and their index rows
-status: In progress
+status: Review
 depends_on: []
 size: M
 model: sonnet
@@ -30,14 +30,14 @@ The mockup draws every music screen the later Phase 9 tasks build, at phone, tab
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim):
+- [x] AC-1 (roadmap **Check:**, verbatim):
 the mockup gains each screen at phone, tablet and desktop widths,
 `design/mockups-index.md` lists them, and the media-bar decision is in the
 decisions log.
-- [ ] AC-2: `design/mockups.html` has a frame at a phone width (390 or 360px), at the mockup's 834px tablet and at its desktop frame (1120px, with the sidebar) for each of the five screens the entry names (the `/music` dashboard, the artist page, the album sheet, the song ranker, the empty first screen), each matching its C frame's slots and copy (C1–C5, C9–C14), with square album covers and `--m-music` as the accent; `scripts/screen.ps1 <data-id>` prints each.
-- [ ] AC-3: `design/mockups-index.md` has one row per new `data-id` with its line range, its C frames and the roadmap entry that builds it (9.2–9.7), and the `— (new) music` row in *Nov 2026, mediums review (D-177)* points at those ids; every C frame from C1 to C20 is named in some row.
-- [ ] AC-4: The music rows cite D-178 for the four-media navigation, and the frames draw the phone bar as D-178 does (*Ledger* and the current medium as a button), not as a four-tab media bar.
-- [ ] AC-5: No file under `protectedPaths` changes, and the mockup's frames use only tokens that `src/app/globals.css` defines (no literal hex): `git diff --stat main` names only `design/mockups.html`, `design/mockups-index.md`, `docs/review/copy-pass.md`, `test/e2e/mockup-tablet.spec.ts`, `test/mockup-music.test.ts` and this task's file.
+- [x] AC-2: `design/mockups.html` has a frame at a phone width (390 or 360px), at the mockup's 834px tablet and at its desktop frame (1120px, with the sidebar) for each of the five screens the entry names (the `/music` dashboard, the artist page, the album sheet, the song ranker, the empty first screen), each matching its C frame's slots and copy (C1–C5, C9–C14), with square album covers and `--m-music` as the accent; `scripts/screen.ps1 <data-id>` prints each.
+- [x] AC-3: `design/mockups-index.md` has one row per new `data-id` with its line range, its C frames and the roadmap entry that builds it (9.2–9.7), and the `— (new) music` row in *Nov 2026, mediums review (D-177)* points at those ids; every C frame from C1 to C20 is named in some row.
+- [x] AC-4: The music rows cite D-178 for the four-media navigation, and the frames draw the phone bar as D-178 does (*Ledger* and the current medium as a button), not as a four-tab media bar.
+- [x] AC-5: No file under `protectedPaths` changes, and the mockup's frames use only tokens that `src/app/globals.css` defines (no literal hex): `git diff --stat main` names only `design/mockups.html`, `design/mockups-index.md`, `docs/review/copy-pass.md`, `test/e2e/mockup-tablet.spec.ts`, `test/mockup-music.test.ts` and this task's file.
 
 ## Out of scope
 
@@ -62,7 +62,13 @@ decisions log.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- When music joins the navigation (9.2), the other frames' bars, wells and sidebars gain Music, and `test/e2e/mockup-tablet.spec.ts`'s media list becomes four for every frame, not only music's (approved at plan) → `docs/tasks/TASK-231-music-add-screen.md` § Context (written at close-out). No decisions row: the frames follow D-178.
+- When music joins the navigation (9.2), the other frames' bars, wells and sidebars gain Music, and `test/e2e/mockup-tablet.spec.ts`'s media list becomes four for every frame, not only music's (approved at plan). No decisions row: the frames follow D-178 → `docs/tasks/TASK-231-music-add-screen.md` § Context
+- C17–C19 (add) are not drawn in the mockup → `docs/tasks/TASK-231-music-add-screen.md` § Context
+- No board frame or 9.0–9.7 task was found that builds the *Artists* screen D-178 puts in music's navigation; 9.8 is the likely home → `docs/tasks/TASK-231-music-add-screen.md` § Context
+- C15–C16 (the song list) are not drawn in the mockup → `docs/tasks/TASK-237-ranked-songs-list.md` § Context
+- C6–C8 (music status) are not drawn in the mockup → `docs/tasks/TASK-243-music-status-tabs.md` § Context
+- C20 (the Spotify review) is not drawn in the mockup → `docs/tasks/TASK-247-spotify-review-screen.md` § Context
+- `scripts/screen.ps1 bdash` stops at that screen's first inner `</section>` and prints 22 lines of it (on `main` before this task; no other screen does) → not tracked: only that one screen, readable directly from `design/mockups.html`; a `fix/` branch if the owner wants it
 
 ## Plan
 
@@ -90,13 +96,18 @@ Six files: the task file and the two design files AC-5 always named, plus `docs/
 
 _Filled by /implement-task. One line per round._
 
+- Verify R1 PASS (a first run from a lowercase `c:\` drive failed every file: the shell, not the code)
+- Spec R1 CHANGES (one Follow-ups bullet without a destination; every AC PASS)
+- Audit R1 CHANGES (AC-1, AC-2, AC-5 UNPROVEN: blank frames passed) → R2 PASS (27 of 27 mutations fail)
+- Claude PR review: no issues
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 1
+- Review rounds: 2
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0

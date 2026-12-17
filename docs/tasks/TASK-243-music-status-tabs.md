@@ -27,6 +27,7 @@ Music has the same status screen as every other medium: what you're in the middl
 - **Empty slates**: each tab's empty state has one action (*Follow an artist*, *Open Up next*, …); if the mockup lacks music's, draw them (`ui.redrawFiles`), as TASK-198 did watch's.
 - New browser specs carry the `music` area.
 - Decisions: D-109, D-177 (MR-D12, MR-D15, MR-Q10). Design: C6–C8; mockup `status`.
+- *From TASK-227 (9.0, PR #499):* C6–C8 (music status) are not in the mockup; redraw them from the boards.
 
 ## Acceptance criteria
 
