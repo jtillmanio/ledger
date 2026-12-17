@@ -536,3 +536,8 @@ These screens have no strings in the app yet, so nothing is proposed (task 6.27 
 - `session` — Reading sessions
 - `watchempty` — Watch
 - `palette` — Ctrl K
+- `musicdash` — Music dashboard
+- `musicartist` — Artist page
+- `musicalbum` — Album sheet
+- `musicrank` — Song ranker
+- `musicempty` — Music, first run
