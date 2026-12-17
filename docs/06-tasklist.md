@@ -751,7 +751,7 @@ with the task that first reads it.
 |  | 9.6 → TASK-240, TASK-241, TASK-242, TASK-243, TASK-244 | Music dashboard and status | M |  | 9.0, 9.3, 1.9 |
 |  | 9.7 → TASK-245, TASK-246, TASK-247 | Follow from Spotify: new albums into To listen | M |  | 9.2, 9.3 |
 |  | 9.8 → TASK-266, TASK-267, TASK-268, TASK-269, TASK-270, TASK-271 | Artist lists by genre, Someday, and genres you approve | M | _Owner, 2026-12-17 (D-242, D-243); Check proposed_ | 9.2, 9.6 |
-|  | 9.9 | Albums from Spotify or by hand, and in your order | L | _Owner, 2026-12-17, the second music intake (D-246, D-247); Check proposed; tasks by `/new-task 9.9`_ | 9.2, 9.3, 9.6, 9.7 (TASK-245) |
+|  | 9.9 → TASK-272, TASK-273, TASK-274, TASK-275, TASK-276, TASK-277 | Albums from Spotify or by hand, and in your order | L | _Owner, 2026-12-17, the second music intake (D-246, D-247); Check proposed_ | 9.2, 9.3, 9.6, 9.7 (TASK-245) |
 
 ## M26: Games — Later
 

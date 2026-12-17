@@ -1,7 +1,7 @@
 ---
 id: TASK-268
 title: 9.8 Artist lists by genre, Someday, and genres you approve (3 of 6) — MusicBrainz suggests genres, you accept them, and the mapping
-status: Draft
+status: Ready
 depends_on: [TASK-267, TASK-229]
 size: M
 model: opus
