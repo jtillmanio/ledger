@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 
 const MOCKUP = readFileSync("design/mockups.html", "utf8");
 const INDEX = readFileSync("design/mockups-index.md", "utf8");
+const GLOBALS = readFileSync("src/app/globals.css", "utf8");
 
 const SCREENS = ["musicdash", "musicempty", "musicartist", "musicalbum", "musicrank"] as const;
 type Screen = (typeof SCREENS)[number];
@@ -23,10 +24,14 @@ function frames(id: Screen, w: "phone" | "p360" | "tab" | "desk"): string[] {
   return own.split(/(?=<div class="frame" data-w=")/).filter((f) => f.startsWith(`<div class="frame" data-w="${w}">`));
 }
 
-/** The text of every frame of a screen, tags and entities out, one space between words. */
-function text(id: Screen): string {
-  return section(id)
-    .split('<div class="notes">')[0]
+/** A screen's frames, every width, without the notes. */
+function drawing(id: Screen): string {
+  return section(id).split('<div class="notes">')[0];
+}
+
+/** Markup as its text, the navigation left out: tags and entities out, one space between words. */
+function text(html: string): string {
+  return html
     .replace(/<nav[\s\S]*?<\/nav>|<aside[\s\S]*?<\/aside>/g, " ")
     .replace(/<[^>]+>/g, " ")
     .replace(/&middot;/g, "·").replace(/&rsquo;/g, "’").replace(/&hellip;/g, "…").replace(/&amp;/g, "&")
@@ -67,6 +72,15 @@ const COPY: Record<Screen, string[]> = {
   ],
 };
 
+// What every frame of a screen says, whatever its width (the check above is the whole screen's).
+const FRAME_COPY: Record<Screen, string[]> = {
+  musicdash: ["Mark Sempiternal listened", "Up next"],
+  musicempty: ["Find an artist", "Connect Spotify"],
+  musicartist: ["studio albums listened"],
+  musicalbum: ["Can You Feel My Heart", "Mark Sempiternal listened"],
+  musicrank: ["Your ranking, across every artist."],
+};
+
 const HEX = /(?<![&%\w])#[0-9a-f]{3,8}\b/i;
 
 describe("9.0 · the mockup's music frames", () => {
@@ -86,12 +100,27 @@ describe("9.0 · the mockup's music frames", () => {
       });
 
       it("carries its C frames' copy", () => {
-        const all = text(id);
+        const all = text(drawing(id));
         for (const s of COPY[id]) expect(all, s).toContain(s);
       });
 
+      it("draws the screen in every frame, with the tablet's rail and the desktop's sidebar", () => {
+        for (const w of ["phone", "tab", "desk"] as const) {
+          for (const f of frames(id, w)) {
+            const own = text(f);
+            for (const s of FRAME_COPY[id]) expect(own, `${w}: ${s}`).toContain(s);
+            // The ranker's frames are a comparison or the resume prompt; only a comparison has covers.
+            if (id === "musicrank") expect(own, w).toMatch(/Which do you like more\?|Pick up where you left off\?/);
+            const covered = id !== "musicempty" && !own.includes("Pick up where you left off?");
+            if (covered) expect(f, `${w}: a square cover`).toContain('class="sq-cv"');
+            if (w === "tab") expect(f, "the tablet rail").toContain('<nav class="rail"');
+            if (w === "desk") expect(f, "the desktop sidebar").toContain('<aside class="side">');
+          }
+        }
+      });
+
       it("uses tokens only, and draws no cover in a portrait shape", () => {
-        const own = section(id).split('<div class="notes">')[0];
+        const own = drawing(id);
         for (const [, style] of own.matchAll(/\s(?:style|fill|stroke)="([^"]*)"/g)) expect(style).not.toMatch(HEX);
         expect(own).not.toContain("--danger");
         // MR-D12: album covers are square. Every cover is .sq, and none the portrait .cv / .tb-cv.
@@ -122,7 +151,20 @@ describe("9.0 · the mockup's music frames", () => {
     expect(css).toContain('.app[data-medium="music"]{--m:var(--m-music)}');
     expect(css).toContain('.bar .medbtn[data-medium="music"]{--mb:var(--m-music)}');
     const sq = /\n\.sq-cv\{([^}]*)\}/.exec(css)?.[1];
-    expect(sq, ".sq-cv").toContain("aspect-ratio:1");
+    expect(sq, ".sq-cv").toMatch(/(^|;)aspect-ratio:1(;|$)/);
+  });
+
+  it("uses only custom properties src/app/globals.css defines, and no literal hex", () => {
+    const from = MOCKUP.indexOf("/* ══ Task 9.0 — music");
+    const start = MOCKUP.indexOf("<!-- ══ MUSIC (task 9.0) ══ -->");
+    const end = MOCKUP.indexOf("<!-- ══ /MUSIC ══ -->");
+    expect(Math.min(from, start, end), "the task's CSS block and its screens").toBeGreaterThan(-1);
+    const block = MOCKUP.slice(from, MOCKUP.indexOf("</style>", from));
+    expect(block.replace(/\/\*[\s\S]*?\*\//g, "")).not.toMatch(HEX);
+    const defined = new Set([...GLOBALS.matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]));
+    const used = [...(block + MOCKUP.slice(start, end)).matchAll(/var\(\s*(--[\w-]+)/g)].map((m) => m[1]);
+    expect(used.length).toBeGreaterThan(0);
+    expect([...new Set(used)].filter((v) => !defined.has(v))).toEqual([]);
   });
 });
 
