@@ -665,6 +665,91 @@ stateDiagram-v2
     end note
 ```
 
+## 8c. Music data model
+
+Artist → album → track, the watch shape again (data model 2.21). Built in
+migration 0055 (task 9.1, TASK-228). Single-user (D-91): no table here has a
+`user_id`; follows and statuses key on their entity. An album is a MusicBrainz
+release group; its tracks come from one canonical release (`release_mbid`), and a
+song is a recording (`recording_mbid`), one song however many albums carry it.
+Every count is a view (`album_progress`, `artist_progress`), never stored.
+`musicbrainz_cache` holds the client's answers and is not exported (D-53).
+
+```mermaid
+erDiagram
+    ARTISTS      ||--o{ ALBUMS : "release groups"
+    ALBUMS       ||--o{ ALBUM_TRACKS : "canonical release, in order"
+    ARTISTS      ||--o| ARTIST_FOLLOWS : "want | listening"
+    ALBUMS       ||--o| ALBUM_STATUS : "your status"
+    ALBUM_TRACKS ||--o| ALBUM_TRACK_STATUS : "listened | skipped"
+    ALBUMS       ||--o{ LISTEN_EVENTS : "the log"
+
+    ARTISTS {
+        text id PK
+        text mbid UK
+        text name
+        text sort_name
+        text disambiguation
+        text area
+        int  begin_year
+        ts   deleted_at
+    }
+    ALBUMS {
+        text id PK
+        text mbid UK "release group"
+        text artist_id FK
+        text title
+        text primary_type "Album | EP | Single | ..."
+        text_array secondary_types "Live, Compilation, ..."
+        text first_release_date "YYYY | YYYY-MM | YYYY-MM-DD"
+        text release_mbid "the canonical release"
+        text cover_url
+        ts   deleted_at
+    }
+    ALBUM_TRACKS {
+        int  id PK
+        text album_id FK
+        int  position "UNIQUE per album, from 1"
+        text recording_mbid "the song"
+        text title
+        int  length_ms
+    }
+    ARTIST_FOLLOWS {
+        text artist_id PK
+        text state "want | listening"
+        text_array release_types "default {studio}"
+    }
+    ALBUM_STATUS {
+        text album_id PK
+        text status "to_listen | listened | skipped | parked | not_for_me"
+        real rating "0.5-5, half steps"
+        text notes
+        date parked_on "set exactly while parked"
+    }
+    ALBUM_TRACK_STATUS {
+        int  track_id PK
+        text status "listened | skipped"
+    }
+    LISTEN_EVENTS {
+        int  id PK
+        text album_id FK
+        date listened_on "Eastern day, NULL when unknown"
+        int  relisten_of FK
+        text note
+    }
+```
+
+```mermaid
+flowchart LR
+    AL[albums<br/>primary_type · secondary_types<br/>first_release_date] --> AP[album_progress<br/>release_type · release_year · status<br/>total · listened · skipped tracks]
+    AT[album_tracks] --> AP
+    ATS[album_track_status] --> AP
+    AS[album_status] --> AP
+    AP --> ARP[artist_progress<br/>listed_albums · listened_albums]
+    AF[artist_follows<br/>release_types] --> ARP
+    LE[listen_events] -.-> UP([Up next, the rollup:<br/>latest listen per artist])
+```
+
 ## 9. Where metadata comes from
 
 The catalogue is authored by you for comics; fetched for everything else. The

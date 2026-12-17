@@ -1,14 +1,14 @@
 ---
 id: TASK-228
 title: 9.1 Schema and MusicBrainz client (1 of 2) — the music tables, the progress views and the export
-status: Ready
+status: In progress
 depends_on: [TASK-227]
 size: M
 model: opus
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 4f6190d0
 ---
 
 # TASK-228 — 9.1 Schema and MusicBrainz client (1 of 2) — the music tables, the progress views and the export
@@ -78,9 +78,70 @@ tables.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- The catalog writes update `album_tracks` in place by `(album_id, position)` (a delete and re-insert would cascade the track marks), never move `albums.artist_id`, store `first_release_date` as MusicBrainz's partial string, and fill `release_mbid`, `area` and `begin_year` → docs/tasks/TASK-229-musicbrainz-client.md § Context (approved at plan)
+- *Not for me* is `album_status.status = 'not_for_me'`; release types are `artist_follows.release_types` → docs/tasks/TASK-230-music-follow-write.md § Context (approved at plan)
+- Track marks are `album_track_status`; listen dates live only in `listen_events`; parking sets `parked_on` → docs/tasks/TASK-232-album-status-writes.md § Context (approved at plan)
+- The mockup draws ratings as `8/10` (D-244 is 0.5 to 5 in half steps), and track counts and lengths are unknown until an album's tracks load → docs/tasks/TASK-233-artist-page-and-album-sheet.md § Context (approved at plan)
+- No added date is stored: the rollup's *new artists* derives from `listen_events` → docs/tasks/TASK-240-music-dashboard-queries.md § Context (approved at plan)
+- `albums.mbid` is NOT NULL, so an album MusicBrainz lacks, added from Spotify, needs 9.7's migration to relax it and add the Spotify ids → docs/tasks/TASK-245-spotify-follows-matching.md § Context (approved at plan)
+
 ## Plan
 
 _Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+
+Approved 2026-12-17 in advance ("approve plan with recommendations").
+
+**Plan-gate answers** (Context's numbered questions; each recommendation is the answer):
+
+1. Track marks: `album_track_status(track_id PK, status IN ('listened', 'skipped'))`; no row is unmarked, and *next* is derived.
+2. Parked: `album_status.status = 'parked'` with `parked_on`, set exactly while parked (CHECK), as books and watch.
+3. Added date: none. D-245's orders use release dates and listens; *new artists* derives from `listen_events`.
+4. *Not for me*: an `album_status.status` value, `not_for_me`; out of the count. `skipped` stays in it.
+5. Release types: `artist_follows.release_types text[]`, default `{studio}`, a subset of `studio, ep, single, live, compilation`.
+6. First release: `albums.first_release_date text`, MusicBrainz's `YYYY`, `YYYY-MM` or `YYYY-MM-DD`; replaces the draft's `first_release_year`, which the view derives.
+7. Spotify ids: 9.7's own migration.
+8. Cache: `musicbrainz_cache(key, body, fetched_at)`, not exported.
+9. `listen_events.listened_on`: the Eastern day, `date`, NULL when unknown, no precision column; `album_status` carries no date.
+10. Also asked: the draft's `tracks` is already the comics table, so music's is `album_tracks`; `albums.release_mbid` keeps the canonical release picked; `artists.area` and `artists.begin_year` for the mockup's artist lede.
+
+**Schema** (`drizzle/0055_*`, adds tables only, no down file)
+
+- `artists(id text PK, mbid UNIQUE NOT NULL, name NOT NULL, sort_name NOT NULL, disambiguation, area, begin_year, deleted_at)`
+- `albums(id text PK, mbid UNIQUE NOT NULL, artist_id NOT NULL → artists, title NOT NULL, primary_type, secondary_types text[] NOT NULL '{}', first_release_date, release_mbid, cover_url, deleted_at)`
+- `album_tracks(id serial PK, album_id → albums, position ≥ 1, recording_mbid NOT NULL, title NOT NULL, length_ms)`, UNIQUE `(album_id, position)`
+- `artist_follows(artist_id PK → artists, state IN ('want', 'listening'), release_types)`
+- `album_status(album_id PK → albums, status NOT NULL 'to_listen' IN ('to_listen', 'listened', 'skipped', 'parked', 'not_for_me'), rating 0.5–5 half steps (D-244), notes, parked_on)`
+- `album_track_status(track_id PK → album_tracks, status)`
+- `listen_events(id serial PK, album_id NOT NULL → albums, listened_on, relisten_of → listen_events SET NULL, note)`
+- `musicbrainz_cache(key PK, body jsonb, fetched_at)`
+
+**Views** (live albums of live artists)
+
+- `album_progress(album_id, artist_id, release_type, release_year, status, total_tracks, listened_tracks, skipped_tracks)`; `release_type` is `compilation`, else `live`, else `other` for any other secondary type, else `studio` / `ep` / `single` by primary type, else `other`.
+- `artist_progress(artist_id, listed_albums, listened_albums)`: the follow's release types (`{studio}` with no follow), `not_for_me` left out; `listened` is the status, so two listen events count once.
+
+**Steps**
+
+1. Write the tests; run them and see them fail.
+2. `src/db/schema.ts`, then `npm run db:generate`.
+3. `etl/views.sql`: the two views.
+4. `src/db/export-tables.ts`.
+5. `npm run test:db:reset`; run the tests.
+6. `docs/03-data-model.md` § 2.21 and § 4.1, `docs/DIAGRAMS.md`.
+
+**Files:** `src/db/schema.ts`, `drizzle/0055_*` + `drizzle/meta/*` (generated), `etl/views.sql`, `src/db/export-tables.ts`, `test/music-schema.test.ts` (new), `test/export-tables.test.ts`, `test/db.ts` (not in the likely list: `truncateAll` needs the new roots), `docs/03-data-model.md`, `docs/DIAGRAMS.md` (a new § 8c beside watch's: § 1 is the comics model only).
+
+*Revision 1 (Phase 2):* `test/comics-load.test.ts` too. It pins every table in the database (the load leaves the non-comics tables as they were, and a table it doesn't know fails), so the music tables join `BOOK_TABLES` and `musicbrainz_cache` joins `CACHES`. The test changes only its lists.
+
+**Tests**
+
+- AC-1 (export clause): `test/export-tables.test.ts`, the table list and a new "exports the music tables" case.
+- AC-2: `test/music-schema.test.ts`, `artist_progress` / `album_progress`.
+- AC-3: `test/music-schema.test.ts`, the refusals by CHECK and foreign key.
+- AC-4: `test/music-schema.test.ts`, no `user_id` column; `test/export-tables.test.ts`.
+- AC-5: `npm run test:db:reset`, `test/migrations-check.test.ts`; the § 4.1 row read by hand.
+
+**Risks:** the migration number moves if another branch lands one first (regenerate, don't renumber by hand). A release group credited to two artists has one `artist_id`. Size: one schema concern, already split from 9.1; kept whole.
 
 ## Review log
 

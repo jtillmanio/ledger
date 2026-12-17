@@ -34,5 +34,5 @@ export async function truncateAll(sql: TestSql) {
              runs, blocks, tracks, releases, external_lists,
              books, book_series, book_universes, authors, users, inbox, metron_cache, hardcover_cache,
              calibre_syncs, calibre_sync_reads,
-             titles, people, franchises RESTART IDENTITY CASCADE`);
+             titles, people, franchises, artists, musicbrainz_cache RESTART IDENTITY CASCADE`);
 }
