@@ -27,6 +27,7 @@ Each album can be marked to listen, listened or skipped, with a date and a ratin
 - **Undo** puts back exactly what a write changed (the status row, the event, the track marks), and is a 409 once something else has changed, as watch's and books' undos are.
 - `artist_progress` and `album_progress` (TASK-228) count an album once however many listens it has: the Check's last clause.
 - Decisions: D-65 (each listen counts in its own year), D-67, D-75, D-213; data model 2.21. Rules: `.claude/rules/schema.md`.
+- *From TASK-228 (9.1, PR #500):* track marks are `album_track_status(track_id, status IN ('listened', 'skipped'))`, no row being unmarked; a listen's date lives only in `listen_events.listened_on` (the Eastern day, NULL when unknown), and `album_status` carries no date; parking sets `album_status.parked_on`, which `album_status_parked_on_check` holds set exactly while `parked`.
 
 ## Acceptance criteria
 

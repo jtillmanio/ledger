@@ -29,6 +29,7 @@ Following an artist from a MusicBrainz result saves them with their whole discog
 - **The inbox has no Music kind** (`src/db/schema.ts`: `inbox_kind_check` allows `books | comics | watch`; `inbox_one_link_check` counts `book_id`, `run_id`, `title_id`). The entry makes it a schema question for this task: **stop and ask at plan time** for a `music` kind, an `artist_id` link column and the two CHECKs' new terms (the precedent is TASK-184's `title_id`, D-217). `?note=` then resolves the note in the follow's transaction and the follow's undo reopens it (`resolveNote`, `reopenNote` in `src/db/writes.ts`, D-64).
 - Decisions: D-28, D-43, D-64, D-75, D-217; data model 2.15, 2.21. Rules: `.claude/rules/schema.md`. Design (for the shapes the screen needs): C17–C19, `design/MR-C-Music-2.dc.html`.
 - *From TASK-228 and TASK-229:* the plan-gate answers on *Not for me*, release types and the cache land in their Follow-ups; read them before planning.
+- *From TASK-228 (9.1, PR #500):* *Not for me* is `album_status.status = 'not_for_me'`, left out of the artist's count (`artist_progress`); the release types are `artist_follows.release_types text[]`, default `{studio}`, a subset of `studio, ep, single, live, compilation` (`artist_follows_release_types_check`). That CHECK accepts an empty array, which reads as 0 of 0 on the meter: the follow write should refuse one (schema review).
 
 ## Acceptance criteria
 

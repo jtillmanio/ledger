@@ -31,6 +31,7 @@ The music dashboard and status tabs can be filled from what is already stored: t
 - **Which album is Now** when several are started (the most recently touched, presumably) is the plan's question, as watch's Now was (D-216 (3)).
 - Add the route's query budget in `test/query-budget.test.ts` for `/music` and `/music/status`.
 - Decisions: D-65, D-67, D-109, D-177 (MR-D13, MR-D15, MR-Q10, MR-Q11), D-216; data model 2.21. Rules: `.claude/rules/schema.md`.
+- *From TASK-228 (9.1, PR #500):* no added date is stored on an album or an artist (D-245): the rollup's *new artists* derives from `listen_events`, an artist's first listen.
 
 ## Acceptance criteria
 

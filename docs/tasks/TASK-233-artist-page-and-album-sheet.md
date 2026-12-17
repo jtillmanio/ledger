@@ -27,6 +27,7 @@ An artist's page lists their discography by year with each album's status and ho
 - Pages read through `src/db/music-queries.ts` (new), never call MusicBrainz on render (the track load is the user opening an album that has none yet, through the route).
 - New browser specs carry the `music` area.
 - Decisions: D-75, D-177; MR-D12, MR-Q9. Design: C9, C11, C12; `design/STYLE_GUIDE.md` § 17.4 Music; `docs/04-design.md` § 13. Detail sheets.
+- *From TASK-228 (9.1, PR #500):* the mockup draws ratings as `8/10`, but an album's rating is 0.5 to 5 in half steps (D-244, `album_status_rating_check`); and an album's track count and length are unknown until its tracks load (`album_progress.total_tracks` is 0 until then).
 
 ## Acceptance criteria
 

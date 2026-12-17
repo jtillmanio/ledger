@@ -27,6 +27,7 @@ The server can search MusicBrainz for artists and read an artist's release group
 - **Fixtures** are recorded MusicBrainz answers in `test/fixtures/` (a release-group browse for an artist with studio albums, EPs, a live album and a compilation; a release with two discs), as `test/fixtures/metron-thor-337-340.json` is. The pacing test stubs `fetch` and a clock.
 - **The new service**: `docs/SERVICES.md`'s MusicBrainz rows move from *Later* to in use, naming the User-Agent's contact setting if the plan adds one to `.env.example` (CLAUDE.md: names only, never values).
 - Decisions: D-53, D-75, D-215; data model 2.15, 2.21.
+- *From TASK-228 (9.1, PR #500):* the catalog writes update `album_tracks` in place by `(album_id, position)` (a delete and re-insert would cascade the track marks in `album_track_status`), never move `albums.artist_id`, store `albums.first_release_date` as MusicBrainz's partial string (`YYYY`, `YYYY-MM` or `YYYY-MM-DD`; a CHECK refuses anything else), and fill `albums.release_mbid` (the canonical release), `artists.area` and `artists.begin_year`. The cache is `musicbrainz_cache(key, body, fetched_at)`, `metron_cache`'s shape (migration 0055).
 
 ## Acceptance criteria
 

@@ -1,7 +1,7 @@
 ---
 id: TASK-228
 title: 9.1 Schema and MusicBrainz client (1 of 2) — the music tables, the progress views and the export
-status: In progress
+status: Review
 depends_on: [TASK-227]
 size: M
 model: opus
@@ -43,15 +43,15 @@ The database can hold artists, their albums and tracks, which artists you follow
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves the export clause: the export test passes with the new tables. TASK-229 proves the fixture and pacing clauses and ticks 9.1):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves the export clause: the export test passes with the new tables. TASK-229 proves the fixture and pacing clauses and ticks 9.1):
 a recorded release-group fixture parses into albums with their
 types, and a release fixture into tracks in position order. The client never
 sends two requests within a second, and the export test passes with the new
 tables.
-- [ ] AC-2: Given an artist with two live albums, one `listened` and one `to_listen`, `artist_progress` reports 1 listened of 2; soft-deleting the `to_listen` album makes it 1 of 1; an album with two `listen_events` rows counts once (`npm test`).
-- [ ] AC-3: `album_status.status` outside the approved values, `artist_follows.state` outside `want | listening`, and a `listen_events` row for an album that doesn't exist are each refused by the database (CHECK or foreign key; `npm test`).
-- [ ] AC-4: No new table or column carries a `user_id`, and every new table except a cache is listed in `src/db/export-tables.ts` (`test/export-tables.test.ts` passes).
-- [ ] AC-5: `npm run test:db:reset` applies the migration and `etl/views.sql` to an empty test database, `test/migrations-check.test.ts` passes, and `docs/03-data-model.md` § 4.1's 9.1 row says *Built* with the migration number.
+- [x] AC-2: Given an artist with two live albums, one `listened` and one `to_listen`, `artist_progress` reports 1 listened of 2; soft-deleting the `to_listen` album makes it 1 of 1; an album with two `listen_events` rows counts once (`npm test`).
+- [x] AC-3: `album_status.status` outside the approved values, `artist_follows.state` outside `want | listening`, and a `listen_events` row for an album that doesn't exist are each refused by the database (CHECK or foreign key; `npm test`).
+- [x] AC-4: No new table or column carries a `user_id`, and every new table except a cache is listed in `src/db/export-tables.ts` (`test/export-tables.test.ts` passes).
+- [x] AC-5: `npm run test:db:reset` applies the migration and `etl/views.sql` to an empty test database, `test/migrations-check.test.ts` passes, and `docs/03-data-model.md` § 4.1's 9.1 row says *Built* with the migration number.
 
 ## Out of scope
 
@@ -84,6 +84,10 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 - The mockup draws ratings as `8/10` (D-244 is 0.5 to 5 in half steps), and track counts and lengths are unknown until an album's tracks load → docs/tasks/TASK-233-artist-page-and-album-sheet.md § Context (approved at plan)
 - No added date is stored: the rollup's *new artists* derives from `listen_events` → docs/tasks/TASK-240-music-dashboard-queries.md § Context (approved at plan)
 - `albums.mbid` is NOT NULL, so an album MusicBrainz lacks, added from Spotify, needs 9.7's migration to relax it and add the Spotify ids → docs/tasks/TASK-245-spotify-follows-matching.md § Context (approved at plan)
+- Schema review: `artist_follows.release_types` accepts an empty array (a meter of 0 of 0); the follow write should refuse one → docs/tasks/TASK-230-music-follow-write.md § Context
+- Schema review: `album_tracks.recording_mbid` has no index, which 9.4's cross-album ranking joins on → docs/tasks/TASK-235-song-ranking-data.md § Context
+- Schema review: `listen_events.relisten_of` has no index for its `SET NULL` → not tracked: an album's listens stay few, as `read_events.reread_of`, which has none either
+- Spec review: `docs/DIAGRAMS.md` § 8c draws `album_status.rating` as `real` (it is `double precision`) → not tracked: § 8 draws watch's ratings the same way, the diagram's shorthand
 
 ## Plan
 
@@ -147,13 +151,15 @@ Approved 2026-12-17 in advance ("approve plan with recommendations").
 
 _Filled by /implement-task. One line per round._
 
+- Verify R1 PASS (198 vitest files, 4088 tests; 445 Python) | Spec R1 APPROVE | Schema R1 APPROVE (3 MINOR, placed as follow-ups) | Audit R1 PASS (export test DISCRIMINATING; music-schema FAILS-TO-LOAD at base, accepted for new tables) | UI not run (ui: false, no UI files)
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 1
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 1 (`test/comics-load.test.ts`'s table lists)
