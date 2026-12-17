@@ -20,14 +20,15 @@ The artists you follow on Spotify can be read and matched to MusicBrainz only wh
 ## Context
 
 - Roadmap: `docs/05-roadmap.md` § 9.7 Follow from Spotify: new albums into To listen (M25; owner intake 2026-11-01). Feature F-61. Depends on 9.2 and 9.3 (TASK-230, TASK-232). Its **Check:** is AC-1, verbatim (agreed by the owner 2026-12-10, when this task was written).
-- **Split, 1 of 3** (a Spotify client, matching and its table; a nightly job that writes production; and two screens are a client with schema, a scheduled job, and UI). This part is the client, the matching and the review list's storage; TASK-246 is the nightly sync and its job; TASK-247 the screens, and its merge ticks 9.7.
+- **Split, 1 of 3** (a Spotify client, matching and its table; a weekly job that writes production (D-246); and two screens are a client with schema, a scheduled job, and UI). This part is the client, the matching and the review list's storage; TASK-246 is the weekly sync and its job; TASK-247 the screens, and its merge ticks 9.7.
 - **Spotify says who you follow; MusicBrainz says what is coming** (D-103, amending D-75). **Read Spotify's current endpoint list and terms at plan time**: they changed twice in 2026; its February 2026 changes took `browse/new-releases` away from Development Mode apps, while `GET /me/following?type=artist` and `GET /artists/{id}/albums` were not on the removed list. **A Development Mode app works only while its owner has Spotify Premium: confirm that with the owner before the plan** (the entry).
 - **The client** is server-only, modelled on `src/lib/tmdb.ts` and TASK-229's `src/lib/musicbrainz.ts`: one Spotify app with a refresh token from a single sign-in, exchanged for an access token per run; typed answers (`ok | rate_limited | error`); paging through every followed artist. **No Spotify token reaches a client component** (the Check): a test fails if any `"use client"` module imports it, as 8.1's key guard does.
 - **Matching** (D-103): each followed Spotify artist is matched to MusicBrainz **by the artist's Spotify link in MusicBrainz's URL relations** (a lookup of the `open.spotify.com/artist/<id>` URL with its artist relations, through TASK-229's paced client), never by name. Exactly one MusicBrainz artist → followed at `want` through TASK-230's follow (or left as it is if already followed). None, or more than one → the **review list**, with no follow. **Unfollowing on Spotify is reported, never applied**: a follow in the Ledger is yours.
 - **Stop and ask at plan time** (new tables and columns; CLAUDE.md *Stop and ask*): where an artist's Spotify id lives (`artists.spotify_id`, unless TASK-228's plan gate added it, answer (7)); the review list's table (the Spotify id and name, why it waits: no link or several, and when it was seen) and what *Choose* or *Search* (frame C20) writes when you settle one; where a reported unfollow is kept. Every new table joins `src/db/export-tables.ts` (hard rule 7); no `user_id` (D-91).
-- **Fixtures** are recorded Spotify and MusicBrainz answers in `test/fixtures/` (followed artists over two pages; a MusicBrainz URL lookup with one artist, one with none, one with two).
+- **Fixtures** are recorded Spotify and MusicBrainz answers in `test/fixtures/` (followed artists over two pages; a MusicBrainz URL lookup with one artist, one with none, one with two). *From the second 2026-12-17 intake (D-246):* the repo is public, so the Spotify fixtures are written in Spotify's answer shape with invented artists, never captured from the live API; MusicBrainz's (CC0) can be captured.
 - Decisions: D-28, D-43, D-75, D-91, D-103. Rules: `.claude/rules/schema.md`. Design (for the review list's shape): C20, `design/MR-C-Music-2.dc.html`.
 - *From TASK-228 (9.1, PR #500):* `albums.mbid` (and `artists.mbid`) is NOT NULL, so an album MusicBrainz lacks, added from Spotify, needs this task's migration to relax it, beside the Spotify ids.
+- *From the second 2026-12-17 intake (roadmap 9.9; D-246, D-247):* albums and artists sourced from Spotify are stored (D-246 settles that they are), and 9.9 adds artists MusicBrainz lacks from Spotify. Ask at this plan gate whether the migration also takes an album's source and `album_tracks.recording_mbid` nullable now, or leaves both to 9.9's migration. The client gains 9.9's calls later (an artist search, an artist's albums, one album by id); keep it open to them.
 
 ## Acceptance criteria
 
@@ -46,7 +47,7 @@ reaches a client component.
 
 ## Out of scope
 
-- Release groups, the Spotify album list, and the nightly job (TASK-246).
+- Release groups, the Spotify album list, and the weekly job (TASK-246).
 - The review list's screen and *Added from your Spotify follows* (TASK-247).
 - Playback, scrobbling or listening history from Spotify (D-75, D-103: never).
 
