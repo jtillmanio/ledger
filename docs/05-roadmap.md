@@ -8637,6 +8637,9 @@ value is asked with `album_status` at 9.1's plan gate.
 draws the album sheet. Marking an album listened marks every unmarked track
 listened, and skipped tracks stay skipped (MR-Q9). *Park* joins the one parked
 review (D-182).
+
+*From the 2026-12-17 intake (D-244):* an album's rating is 0.5 to 5 in half
+steps, NULL for none, as watch's is (TASK-186).
 **Check:** marking an album listened twice appends two events and leaves one
 status row, and `artist_progress` counts the album once.
 
@@ -8693,6 +8696,16 @@ Nothing is stored beyond what 9.1 defines.
 draw the dashboard, with square covers (MR-D12) and a lens of one cell per track
 (MR-D13), Up next's *All · New* (MR-Q10), a grey discography rail (MR-Q11), and
 status with *Artists · listening* (MR-D15). Progress gains artists (MR-D23).
+
+*From the 2026-12-17 intake (D-245):* Up next is worked out from what you are
+listening to, not from when an album was added, and is still never stored
+(MR-Q10). In order: **Continue**, the to-listen albums of each artist followed
+as `listening`, in release order, the artist listened to most recently first
+(one with no listen yet last); **New**, to-listen albums released in the last 90
+days by any artist you follow, not already under Continue, newest first; and
+**Start next**, which 9.8 adds. *All · New* stay, *New* showing the New group
+alone. A to-listen album of an artist you aren't listening to, and not new, is
+in no tab: it waits on the artist page, its artist in a 9.8 list or Someday.
 **Check:** an album with one listen is in Done, not Up next; an artist
 followed as `listening` with two albums to listen shows in In flight and both
 albums in Up next; tab counts equal row counts; the feel-pass screenshots.
@@ -8746,6 +8759,68 @@ today is added once as to-listen with its date, and a second run adds
 nothing. An album hidden with *Not for me* is not re-added. The job exits
 non-zero, writing nothing, when a secret is missing, and no Spotify token
 reaches a client component.
+
+### ☐ 9.8 Artist lists by genre, Someday, and genres you approve · M
+*Owner, 2026-12-17, checking that Phase 9 fits how they listen (D-242, D-243). The Check is a proposal: agreed when merged, or edit it first.*
+The owner works through one artist's discography at a time, rating each album
+as they go, and keeps the artists to come in ordered lists by genre. Artists
+they mean to get to, but not soon, wait in Someday until a list needs
+refilling. 9.1's `artist_follows` says only `want` or `listening`: nothing
+orders artists, groups them by genre, or tells the next ones from the someday
+ones.
+
+- **Genre lists, each in your order** (D-242). A list is named for one of your
+  genres (*Metal*, *Hip hop*) and holds followed artists in an authored order,
+  contiguous from 1, written only through its helpers, as `listen_queue` is
+  (5.14). An artist is on one list at most. Adding to a list joins its end;
+  handles with a fine pointer and *Move to…* on touch and keyboard reorder it,
+  as 9.4's ranking does.
+- **The backlog is the lists together, never stored** (hard rule 2): each list
+  in its order, its first artist marked *next*.
+- **Starting an artist takes them off their list.** Following them as
+  `listening` removes the list row in the same transaction, and its Undo puts
+  the artist back where they were, as entering Listening takes a book off
+  `listen_queue`.
+- **Someday is derived** (D-242): an artist followed at `want` and on no list,
+  as books' Someday is a To read book with no plan row (D-37). Following adds an
+  artist to it; putting them on a list, starting them or unfollowing takes them
+  off. The artists 9.7 follows from Spotify land there.
+- **Refill a list from Someday:** a list's *Add from Someday* shows the Someday
+  artists carrying that list's genre, then those with no approved genre, and
+  the ones picked join the end of the list.
+- **Genres: MusicBrainz suggests, you approve** (D-243). Your genres are your
+  lists' names; MusicBrainz's are finer (*progressive metal*, *djent*) and only
+  suggest. Adding an artist (9.2) reads their MusicBrainz genres through 9.1's
+  client and cache, and suggests yours: from your mapping (a MusicBrainz genre →
+  one of yours), else a name match (your genre's name is a word of theirs).
+  Nothing is stored on the artist until you accept a suggestion or pick a genre
+  by hand, as no AI or API label reaches the database without an explicit
+  accept. An artist can carry several genres. The MusicBrainz genres on your
+  artists that have no mapping are listed in Settings, where you map each one
+  once or ignore it.
+- **Up next's *Start next*** (D-245): 9.6's Up next gains its third group, the
+  next artist of each list, with *Start*. The dashboard's Situation slot
+  (*Artists to get into*) reads the backlog: each list's next artist, in list
+  order.
+- **Design first** (standing rule 6): the lists, the backlog, Someday, *Add from
+  Someday*, the genre suggestion and the mapping are drawn in the mockup at
+  phone, tablet and desktop before they are built, from frames C1–C20's style
+  (`design/MR-C-Music-1.dc.html`, `-2`).
+- **Stop and ask at plan time** (new tables: the lists, their artists, an
+  artist's approved genres, the mapping). Every table joins
+  `src/db/export-tables.ts`; an artist soft-deleted keeps its list row and
+  every read filters it out (hard rule 4).
+
+**Check:** with the test database: three artists followed at `want`, two put on
+*Metal* in the order B, A. The backlog shows *Metal* with B then A, B marked
+*next*; Someday holds C alone. Starting B takes it off *Metal* (A is first,
+ordinal 1), and its Undo puts B first again. An artist whose MusicBrainz genre
+is *progressive metal*, with the mapping *progressive metal → Metal*, is
+suggested *Metal* and has no genre until it is accepted; once accepted,
+*Metal*'s *Add from Someday* lists it before an artist with no genre. Moving an
+artist on a list keeps the ordinals contiguous, the export test passes with the
+new tables, and at 360px the list screen's controls are 44px in both themes
+with no axe violation.
 
 ---
 
