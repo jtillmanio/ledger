@@ -1,7 +1,7 @@
 ---
 id: TASK-227
 title: 9.0 Music in the shell, designed — the mockup's music frames and their index rows
-status: Review
+status: Done
 depends_on: []
 size: M
 model: sonnet
