@@ -1,7 +1,7 @@
 ---
 id: TASK-229
 title: 9.1 Schema and MusicBrainz client (2 of 2) — the paced MusicBrainz client, Cover Art, and the catalog rows from its answers
-status: In progress
+status: Review
 depends_on: [TASK-228]
 size: M
 model: opus
@@ -31,15 +31,15 @@ The server can search MusicBrainz for artists and read an artist's release group
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves the parse and pacing clauses: a recorded release-group fixture parses into albums with their types, a release fixture into tracks in position order, and the client never sends two requests within a second. TASK-228 proves the export clause; this part's merge ticks 9.1):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves the parse and pacing clauses: a recorded release-group fixture parses into albums with their types, a release fixture into tracks in position order, and the client never sends two requests within a second. TASK-228 proves the export clause; this part's merge ticks 9.1):
 a recorded release-group fixture parses into albums with their
 types, and a release fixture into tracks in position order. The client never
 sends two requests within a second, and the export test passes with the new
 tables.
-- [ ] AC-2: Given the recorded release-group fixture, the catalog write produces one `artists` row and one `albums` row per release group with its `primary_type` and `secondary_types` (a live album's `Live`, a compilation's `Compilation`), and writing the same fixture again leaves the same row counts and makes no recording request.
-- [ ] AC-3: Given the recorded two-disc release fixture, the album's `tracks` rows run 1…n across both discs in order, each with its `recording_mbid` and `length_ms`; the same recording on a second album's release is a second `tracks` row with the same `recording_mbid`.
-- [ ] AC-4: With `fetch` stubbed and a fake clock, three calls issued at once are sent at least 1,000 ms apart; a cached answer younger than the plan's expiry is served with no call; a 503 answers `rate_limited` and a timeout answers `error` (`npm test`).
-- [ ] AC-5: Every request carries the User-Agent header naming the app, and no `"use client"` module imports the client (a test fails if one does).
+- [x] AC-2: Given the recorded release-group fixture, the catalog write produces one `artists` row and one `albums` row per release group with its `primary_type` and `secondary_types` (a live album's `Live`, a compilation's `Compilation`), and writing the same fixture again leaves the same row counts and makes no recording request.
+- [x] AC-3: Given the recorded two-disc release fixture, the album's `tracks` rows run 1…n across both discs in order, each with its `recording_mbid` and `length_ms`; the same recording on a second album's release is a second `tracks` row with the same `recording_mbid`.
+- [x] AC-4: With `fetch` stubbed and a fake clock, three calls issued at once are sent at least 1,000 ms apart; a cached answer younger than the plan's expiry is served with no call; a 503 answers `rate_limited` and a timeout answers `error` (`npm test`).
+- [x] AC-5: Every request carries the User-Agent header naming the app, and no `"use client"` module imports the client (a test fails if one does).
 
 ## Out of scope
 
@@ -63,9 +63,11 @@ tables.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- Set `MUSICBRAINZ_CONTACT` in `.env` and Vercel (approved at plan)
-- A release group without cover art makes `cover_url` answer 404: the screens need a fallback (approved at plan)
-- The manual *Genesis* search runs through 9.2's search route (approved at plan)
+- Set `MUSICBRAINZ_CONTACT` in `.env` and Vercel (approved at plan) → docs/OWNER-CHECKLIST.md § Actions from follow-ups
+- A release group without cover art makes `cover_url` answer 404: the screens need a fallback (approved at plan) → docs/tasks/TASK-231-music-add-screen.md § Context
+- The manual *Genesis* search runs through 9.2's search route (approved at plan), with the client's entry points, the advisory lock (take no row lock before `writeArtist`; schema review R2) and `albumIds` being only the artist's own → docs/tasks/TASK-230-music-follow-write.md § Context
+- Test audit: one surviving mutant is equivalent (an existing artist keeps its id however the new one is chosen) → not tracked: no behaviour to test
+- Spec review: the client guard catches `@/` imports only, as `test/tmdb.test.ts`'s does; `import "server-only"` fails the build on any path → not tracked: accepted as the precedent
 
 ## Plan
 
@@ -100,13 +102,15 @@ Approved 2026-12-17 in advance ("approve plan with recommendations").
 
 _Filled by /implement-task. One line per round._
 
+Verify R1 PASS | CI R1 PASS | Spec R1 CHANGES (release browse read one page; tie rule untested) | Schema R1 CHANGES (MAJOR: non-Latin title slugs to the bare artist id, PK clash on a later add; 4 MINOR) → fixed (Plan revision 1) | Verify R2 PASS | CI R2 PASS | Spec R2 APPROVE | Schema R2 APPROVE | Audit R1 PASS (35 of 38 mutants killed; 2 survivors covered by new tests, 1 equivalent) | Verify R3 PASS (close-out, with the two audit tests) | Follow-ups check APPROVE | Drift R1 update first (behind 1, #501; both appended to TASK-230 § Context) → rebased, both bullets kept | Verify R4 PASS
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 3
+- Review rounds: 2
+- First-pass AC FAILs: 0 (two spec gaps and one MAJOR outside the ACs)
+- Plan revisions after approval: 1

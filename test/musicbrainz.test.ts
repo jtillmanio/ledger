@@ -147,6 +147,8 @@ describe("the parse (AC-1, the roadmap Check)", () => {
     const deluxe = { id: a, status: "Official", date: "2001-05-01", media: [{ "track-count": 10 }, { "track-count": 6 }] };
     const plain = { id: b, status: "Official", date: "2001-05-01", media: [{ "track-count": 10 }] };
     expect(mb.pickRelease({ releases: [deluxe, plain] })).toBe(b);
+    // The same day and the same tracks: the lowest mbid, whatever order the answer lists them in.
+    expect(mb.pickRelease({ releases: [{ ...plain, id: b }, { ...plain, id: a }] })).toBe(a);
   });
 
   it("reads every page of an album's releases before picking: the earliest can be on the last", async () => {
@@ -325,6 +327,27 @@ describe("the pace, the cache and the failures (AC-4, D-53, D-75)", () => {
     const at = calls.map((c) => c.at).sort((a, b) => a - b);
     expect(at[1] - at[0]).toBeGreaterThanOrEqual(1000);
     expect(at[2] - at[1]).toBeGreaterThanOrEqual(1000);
+  });
+
+  it("an artist read follows the release-group browse page by page, until its count is read", async () => {
+    const artist = "00000000-0000-4000-8000-0000000000d1";
+    const group = (i: number) => ({
+      id: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`, title: `Album ${i}`,
+      "primary-type": "Album", "secondary-types": [], "first-release-date": "2001",
+    });
+    answers[`artist/${artist}`] = { id: artist, name: "Paged", "sort-name": "Paged" };
+    answers[`release-group?artist=${artist}&limit=100&offset=0`] = {
+      "release-group-count": 102, "release-groups": Array.from({ length: 100 }, (_, i) => group(i + 1)),
+    };
+    answers[`release-group?artist=${artist}&limit=100&offset=100`] = { "release-group-count": 102, "release-groups": [group(101), group(102)] };
+    const read = await mb.readArtist(artist);
+    expect(read.status === "ok" && read.albums.map((a) => a.title).slice(-2)).toEqual(["Album 101", "Album 102"]);
+    expect(read.status === "ok" && read.albums).toHaveLength(102);
+    expect(calls.map((c) => c.key)).toEqual([
+      `artist/${artist}`,
+      `release-group?artist=${artist}&limit=100&offset=0`,
+      `release-group?artist=${artist}&limit=100&offset=100`,
+    ]);
   });
 
   it("an artist read of a lookup and a page is two requests a second apart", async () => {
