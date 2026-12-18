@@ -129,7 +129,7 @@ Priority comes from the milestone that builds it: **MVP** is the books cutover (
 | F-12 | **In flight · Up next · Done** (Every medium) | As the owner, I want one screen per medium showing everything in flight, next and finished | MVP (then Later) | 1.9, 2.2f, 8.8, 6.37 | `status`, `queue` |
 | F-13 | **The volume map** (Comics) | As the curator, I want a bare series label to resolve to the right volume year, by rules I can edit | MVP (then Next) | 1.12, 3.9 | `settings` |
 | F-14 | **A prerequisite graph without cycles** (Comics) | As the curator, I want the prerequisite graph checked for cycles and edited safely, so readiness means something | MVP (then Next) | 2.11a, 3.3 | `path` |
-| F-15 | **Add books by search, paste or hand** (Books) | As a reader, I want to add a book from Hardcover, a pasted list or by hand, straight to where it belongs, with results as I type and each one's source shown | MVP | 1.4, 1.4c, 1.4e, 1.22, 1.4f | `add`, `blist` |
+| F-15 | **Add books by search, paste or hand** (Books) | As a reader, I want to add a book from Hardcover, a pasted list or by hand, straight to where it belongs, with results as I type and each one's source shown, several at once or a whole series, and under my own title if I want | MVP | 1.4, 1.4c, 1.4e, 1.22, 1.4f, 5.55, 5.56 | `add`, `blist` |
 | F-16 | **Quick-capture inbox** (Every medium) | As the owner, I want to jot a title in two seconds with nothing required and resolve it later | MVP | 1.4b | `capture`, `dashextras` |
 | F-17 | **A dated reading log** (Books) | As a reader, I want when I started and finished each read kept, rereads included, in my time zone, asked as it happens and editable on any read | MVP | 1.5, 1.16, 1.17, 1.17b, 1.17c, 5.30 | `blist` |
 | F-18 | **To-read levels** (Books) | As a reader, I want each to-read book at a quarter, a year, On deck or Someday, with my old wishlist promoted into it, and the books I have but haven't listed kept at Unlisted, out of the way | MVP | 1.7, 1.4d, 1.21, 5.33 | `blist`, `moveplan` |
@@ -151,7 +151,7 @@ Priority comes from the milestone that builds it: **MVP** is the books cutover (
 | F-34 | **Shelves with context** (Every medium) | As a reader, I want my own ordered lists, with a note on why each item is on them | MVP (5.1, D-139), then Later (8.6) | 5.1, 8.6, 5.1b, 5.25 | `shelves` |
 | F-35 | **Tracks page** (Comics) | As a reader, I want every track drawn as a row of its blocks | Later | 5.2 | `tracks` |
 | F-36 | **Editions: collected in** (Comics) | As a collector, I want to know which trade collects an issue and which I own and have read | Later | 5.6, 5.10 | — |
-| F-37 | **Coming out** (Every medium) | As a reader, I want the books I want listed when they come out, and new issues in series I follow offered for my runs | Later | 5.7, 5.7b, 5.8, 5.28 | `releases` |
+| F-37 | **Coming out** (Every medium) | As a reader, I want the books I want listed when they come out, with Hardcover's dates kept current, and new issues in series I follow offered for my runs | Later | 5.7, 5.7b, 5.8, 5.28, 5.57 | `releases` |
 | F-38 | **Series pages** (Every medium) | As a reader, I want a page per book series and per comic volume, in order, with gaps | Later | 5.9, 5.13, 5.9b, 5.9c | `series` |
 | F-39 | **Search and the verb palette** (Every medium) | As the owner, I want one `Ctrl+K` box across everything, which also runs commands | Later | 6.1 | `search`, `palette` |
 | F-40 | **Stats and the activity log** (Every medium) | As a reader, I want a year in review and a log of everything I finished | Later | 6.2, 6.17 | `stats` |
@@ -172,14 +172,14 @@ Priority comes from the milestone that builds it: **MVP** is the books cutover (
 | F-55 | **Artists and albums** (Music) | As a listener, I want the artists I mean to listen to, in ordered lists by genre with the rest in Someday, and their albums in my order, from MusicBrainz, or from Spotify or by hand when it has none | Later | 9.0, 9.1, 9.2, 9.3, 9.8, 9.9 | — |
 | F-56 | **Song ranking and favourite albums** (Music) | As a listener, I want to rank an artist's songs by picking between two, and see which albums I favour | Later | 9.4, 9.5 | — |
 | F-57 | **Music dashboard and status** (Music) | As a listener, I want the music dashboard and its status tabs | Later | 9.6 | — |
-| F-58 | **Audiobooks** (Books) | As a reader, I want to mark a book I'm listening to, have a finished listen count as a read, and see listens apart from reads, with an icon | MVP | 1.23, 4.4c | `blist`, `status`, `bookdetail` |
+| F-58 | **Audiobooks** (Books) | As a reader, I want to mark a book I'm listening to, have a finished listen count as a read, and see listens apart from reads, with an icon, and which of my copies I listened to | MVP | 1.23, 4.4c, 5.53 | `blist`, `status`, `bookdetail` |
 | F-59 | **A queue to listen next** (Books) | As a listener, I want the audiobooks I mean to listen to next in my order, beside what I'm listening to and what I've listened to | MVP (D-139) | 5.14 | `status` |
 | F-60 | **Rank a book as I finish it, and every year's top ten** (Books) | As a reader, I want to place each book I finish among that year's, and see any year's top ten | MVP (D-139) | 3.4b, 3.4c, 6.36 | `top`, `thisorthat` |
 | F-61 | **New albums from the artists I follow on Spotify** (Music) | As a listener, I want the artists I follow on Spotify followed here, and their coming albums on To listen without adding them | Later | 9.7 | — |
 | F-62 | **Games: search, a queue, by my platforms** (Games) | As a player, I want to add a game for the platform I'll play it on, say whether I play it through or in rotation, and keep a queue | Later | 10.0, 10.1, 10.2, 10.3 | — |
 | F-63 | **Games coming out** (Games) | As a player, I want the games I'm waiting for, with their release dates on my platforms, and to know when a date moves | Later | 10.4 | — |
 | F-64 | **Games dashboard** (Games) | As a player, I want the games dashboard: what I'm playing, what's next, and what's coming | Later | 10.5 | — |
-| F-65 | **Plan a year or a quarter, with suggestions** (Books) | As a reader, I want to fill a year or a quarter in one sitting, from suggestions like the next book of a series I'm reading, with the budget in view | MVP (D-139) | 2.10b, 2.10c, 5.23, 5.38, 5.38b, 5.38c | `plan` |
+| F-65 | **Plan a year or a quarter, with suggestions** (Books) | As a reader, I want to fill a year or a quarter in one sitting, from suggestions like the next book of a series I'm reading, with the budget in view, filtered by mood, drafted for me, and to the mix I want | MVP (D-139) | 2.10b, 2.10c, 5.23, 5.38, 5.38b, 5.38c, 5.58, 5.59, 5.60, 5.61, 5.62, 5.63, 5.64 | `plan` |
 | F-66 | **Parked, and its review** (every medium) | As a reader, I want to put something away on purpose, off my lists and my plan, and be reminded on a schedule to keep it there, plan it, or let it go | MVP (5.15, D-139), then Later (5.16, 8.8, 9.3, 10.1) | 5.15, 5.16, 8.8, 9.3, 10.1, 5.18 | `parked` |
 | F-67 | **Game shelves** (Games) | As a player, I want my games grouped by platform and by genre, and on shelves of my own | Later | 10.6 | — |
 | F-68 | **Follow what I'm reading, and see what's next in it** (Books) | As a reader, I want to say I'm reading a series, author, universe or shelf myself, be offered that when I finish a book, and see its next book on the dashboard and in plan suggestions | MVP (D-139) | 2.2c, 2.2h, 2.2d, 2.10b, 5.36, 5.37 | `finishoffer` |
@@ -187,7 +187,7 @@ Priority comes from the milestone that builds it: **MVP** is the books cutover (
 | F-70 | **The Library, sorted** (Books) | As a reader, I want the library to be a page of its own, not the books home, and to sort it as well as filter it | Next | 2.2e, 5.24, 5.40 | `blist` |
 | F-71 | **Every screen from a phone** (every medium) | As the owner on a phone, I want to reach every screen by tapping, never by typing a URL | Next | 2.2i | — |
 | F-72 | **Where the book sits** (Books) | As a reader, I want to see how far along the book in hand's universe, series and subseries I am | Next (then Later) | 2.2g, 6.21 | `bdash` |
-| F-73 | **What I own** (Books) | As a book owner, I want to mark what I own on paper and as an audiobook, tell both from my ebook library, and see just those books | MVP (D-132) | 5.17, 5.17b | `blist` |
+| F-73 | **What I own, and what I want** (Books) | As a book owner, I want to mark what I own on paper and as an audiobook, tell both from my ebook library, and see just those books; to name my copies, and keep a list of the ones I want | MVP (D-132) | 5.17, 5.17b, 5.53, 5.54 | `blist` |
 | F-74 | **On deck by genre** (Books) | As a reader, I want to see what's next in a genre, without ranking On deck by hand | MVP (D-139) | 4.5b, 4.5 | `status` |
 | F-75 | **The universe and series on every book row** (Books) | As a reader, I want each book in a list to say which universe and series it belongs to, the same way on every screen | MVP (D-139) | 2.2j, 2.2l | `bdash`, `status`, `blist` |
 
@@ -269,6 +269,12 @@ B, C, W and M numbers are cited across the docs and stay.
 | B41 | Own a book on paper, as an audiobook, both or neither, apart from the Calibre library | planned | 2026-11-08. roadmap 5.17, D-132 |
 | B42 | Sync with Calibre automatically, both ways | planned | 2026-11-08. One command, run by hand or nightly (4.4d, D-224): Calibre's books and metadata in, the Ledger's reads, status and owned formats out. roadmap 4.4, D-133 |
 | B43 | On deck shows a book's series, subseries or universe, whichever makes sense | planned | 2026-11-09. The universe, then the series (*Cosmere · Mistborn #4*); also Up next, the status tabs, the Library and the plan sheet. roadmap 2.2j, D-134 |
+| B44 | A page of the books I want physically and the ones I own | planned | 2026-12-18. Want and own, paper and audiobook, grouped by series with the gaps. roadmap 5.54, D-249 |
+| B45 | Own the full-cast *Harry Potter* audiobooks beside the ones I have | planned | 2026-12-18. One book with named copies; a listen says which. roadmap 5.53, D-249 |
+| B46 | Check several search results and add them at once; a whole series or author | planned | 2026-12-18. One transaction, one Undo. roadmap 5.55, D-250 |
+| B47 | Use Hardcover's data under my own title or author | planned | 2026-12-18. Your name stays through a sync, and the app says when a source's differs, until you hide it. roadmap 5.56, D-251 |
+| B48 | Coming out takes Hardcover's release date, and says when there is none | planned | 2026-12-18. Filled at the add, rechecked weekly, a moved date marked. roadmap 5.57, D-252 |
+| B49 | Plan a quarter more easily, with more fun and better results | planned | 2026-12-18. Filters, better reasons, a recipe, a draft, a look back, finish a series, surprise me. roadmap 5.58 to 5.64, D-253 |
 | B37 | Paste a list with more columns | later | 2026-11-05. Probably not needed. roadmap *Later* § L-11, D-125 |
 
 ### Comics

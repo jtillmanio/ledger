@@ -1,0 +1,92 @@
+---
+id: TASK-290
+title: 5.56 Your own title or author on a Hardcover book (3 of 3) — told when a source's name differs
+status: Draft
+depends_on: [TASK-288, TASK-289]
+size: M
+model: sonnet
+autonomy: attended
+ui: true
+plan_status: none
+planned_at_commit:
+---
+
+# TASK-290 — 5.56 Your own title or author on a Hardcover book (3 of 3) — told when a source's name differs
+
+## Goal
+
+When Calibre or Hardcover calls a book something else, the app tells you once, and you can hide it or take their name.
+
+## Context
+
+- Roadmap: `docs/05-roadmap.md` § 5.56 Your own title or author on a Hardcover book (M17; owner intake 2026-12-18). Feature F-15. D-251. Its **Check:** is AC-1, verbatim; the owner agrees it by merging or edits it first.
+- **Split, 3 of 3** (`workflow.splitPolicy: split`). Its merge ticks 5.56.
+- **What differs is derived** (hard rule 2) from your name, the source's and `hidden`: one query both places read.
+- **On the sheet:** a grey line, *Calibre calls this “…”*, with *Keep mine* and *Use Calibre's*.
+- **In the Inbox:** one row in *Unresolved* for all of them (*2 books are named differently in Calibre*), as *Parked review* and *Series you've started* have (`src/app/inbox/page.tsx`, `src/lib/inbox.ts`). TASK-263 adds a *Calibre* row for held books: keep the two lines apart and worded so they can't be confused. Its **Review** opens the list: ask at plan time whether that is a section of `/settings/calibre` (proposed) or a page.
+- The query joins the Inbox's one wave (`test/query-budget.test.ts` holds its count). The dashboards' inbox chip counts notes only and stays so.
+- **Draw it first:** the `capture`, `calibre` and `bookdetail` frames.
+- The browser suite is near its ceiling (D-161, 6 min a shard): prove in vitest what vitest can, keep new specs to what needs a browser, and read CI's `e2e-budget` summary.
+- Decisions: D-251, D-87, D-105, D-133. Rules: `.claude/rules/ui.md`. Design: `design/mockups.html` § `capture`, `calibre`, `bookdetail`. Hard rules 2 and 6.
+
+## Acceptance criteria
+
+- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves listing, hiding, returning and *Use Calibre's*, and the browser half's Inbox row):
+(proposed; the owner agrees it by merging or edits it first)
+`npm test`: adding Hardcover's *Harry Potter and the Philosopher's Stone*
+under *Harry Potter and the Sorcerer's Stone* saves your title with
+Hardcover's id, cover and pages. A sync carrying the book under
+Hardcover's title links its Calibre id to that book, creates none and
+leaves your title. The difference is listed until *Keep mine*, is not
+listed after the next sync with the same name, and is listed again when
+Calibre's title changes. *Use Calibre's* takes Calibre's title, and later
+syncs update it as they do today; its Undo puts yours back. A book whose
+name you never typed follows Calibre as now. In the browser (0.11) at 390
+and 1280px: the title is edited before the add and on the sheet, the
+Inbox row opens the list and goes once it is empty; axe passes.
+- [ ] AC-2: Given a book both sources name differently, the sheet shows a line for each and the Inbox counts the book once.
+- [ ] AC-3: Given *Keep mine* on the last one listed, the Inbox row goes and the heading's count drops by one; Undo brings both back.
+- [ ] AC-4: Given a soft-deleted book with a difference, it is not counted.
+- [ ] AC-5: The list, the Inbox row and the sheet's line: the UX floor (`docs/04-design.md` § 10) is met: grey, 44px verbs on the phone named for their book, an empty list that says so; contrast holds in light and dark; nothing resolves to `--danger`; screenshots at each `ui.viewports` width.
+
+## Out of scope
+
+- Bulk *Use Calibre's* for every book.
+- Differences in series, pages or words (the sync's log has Calibre's).
+
+## Files likely touched
+
+- `src/db/queries.ts`: the differences
+- `src/app/inbox/page.tsx`, `src/lib/inbox.ts`: the row
+- `src/app/settings/calibre/page.tsx`: the list, if the plan keeps it there
+- `src/components/BookDetail.tsx`: the line
+- `design/mockups.html`, `design/mockups-index.md`
+- `test/own-title.test.ts`, `test/calibre-page.test.tsx`, `test/e2e/calibre-page.spec.ts`
+
+## Verification
+
+- Automated: `test/own-title.test.ts` (listed, hidden, returned), `test/calibre-page.test.tsx`, one flow in `test/e2e/calibre-page.spec.ts` with axe.
+- Manual: after a sync with a book you renamed → expected: one Inbox row; *Keep mine* clears it, and the next sync doesn't bring it back.
+
+## Follow-ups
+
+_Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+## Plan
+
+_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+
+## Review log
+
+_Filled by /implement-task. One line per round._
+
+## Blocked
+
+_Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
+
+## Metrics
+
+- Verify rounds:
+- Review rounds:
+- First-pass AC FAILs:
+- Plan revisions after approval:

@@ -58,7 +58,7 @@ Document names in short form: *product* is [01-product.md](01-product.md),
 | [9 Music](#phase-9--music) | A fourth medium, last (D-75). | M25 | 0 / 8 |
 | [10 Games](#phase-10--games) | A fifth medium, a planning tool for what to play: search, a queue by the platform you'll play on, and the games you're waiting for (D-102). | M26 | 0 / 7 |
 
-Unscheduled ideas, each behind an open question, are under *Later*. The 2026-10-20 intake placed 25 owner additions across these phases, and the 2026-10-26 books intake added 1.21–1.23, 4.4 and L-4 and amended 1.18 and 5.1 (product § Owner additions). The 2026-10-27 review of 1.18 added 1.18b, 1.18c, 6.18 and L-5 (D-90, D-91). The switch to Hardcover (2026-10-28, D-94) added 1.14b, 1.4f and 6.19 and amended 1.18b, 1.20, 1.22, 2.1, 4.2, 4.3, 4.4, 5.1 and 7.7. Cutover became an entry of its own the same day (D-95): 1.25 audits the Sheets for parity, and 1.26 is the switch. The 2026-11-01 intake added 3.4b, 5.14, 9.7, Phase 10 (games) and L-6–L-7 (D-101–D-103); none of them is a cutover gate. The 2026-11-02 intake added 2.10b, 5.15, 5.16, 10.6 and L-8 and amended 2.10, 7.6, 8.8, 9.3 and 10.1 (D-104–D-106); none of them is a cutover gate either. A second 2026-11-02 intake added 2.2c, 2.2d, 2.2e, L-9 and L-10, rewrote 5.12 as one page for every medium, and amended 2.2, 2.10b, 5.11, 6.10 and L-1 (D-108–D-110): only a follow you set to *Reading* counts as reading. Later that day the wishlist moved into extract (D-111): 1.27 settles it before the final load, 1.24 is removed, and 1.26 no longer promotes it on production. The 2026-11-05 intake added 2.0b, 2.2f–2.2i, 4.5b, 5.17, 6.21 and L-11, and amended 2.2c, 2.2d, 3.4b and 5.12 (D-117–D-125): a finish follows a book's series, subseries and universe, the phone gets a tab row, and the Top books page replaces the Library's year chips; none of them is a cutover gate. The 2026-11-08 intake split the cutover, books first (D-128, D-129): 1.26 is the books cutover and 1.28 the comics cutover, with 1.29's comics-only load between them. It added 1.14c (page counts from Hardcover, words from Calibre, D-130) and 1.17b (dates asked when they happen, and every read re-datable, D-131), widened 5.17 to physical and audiobook copies (D-132), made 4.4 a two-way sync run by hand or weekly (D-133), and pulled 1.14c, 1.17b, 1.29, 4.4 and 5.17 ahead of 1.26. The 2026-11-09 intake added 2.2j (a book row names its universe and series, D-134); it is not a cutover gate.
+Unscheduled ideas, each behind an open question, are under *Later*. The 2026-10-20 intake placed 25 owner additions across these phases, and the 2026-10-26 books intake added 1.21–1.23, 4.4 and L-4 and amended 1.18 and 5.1 (product § Owner additions). The 2026-10-27 review of 1.18 added 1.18b, 1.18c, 6.18 and L-5 (D-90, D-91). The switch to Hardcover (2026-10-28, D-94) added 1.14b, 1.4f and 6.19 and amended 1.18b, 1.20, 1.22, 2.1, 4.2, 4.3, 4.4, 5.1 and 7.7. Cutover became an entry of its own the same day (D-95): 1.25 audits the Sheets for parity, and 1.26 is the switch. The 2026-11-01 intake added 3.4b, 5.14, 9.7, Phase 10 (games) and L-6–L-7 (D-101–D-103); none of them is a cutover gate. The 2026-11-02 intake added 2.10b, 5.15, 5.16, 10.6 and L-8 and amended 2.10, 7.6, 8.8, 9.3 and 10.1 (D-104–D-106); none of them is a cutover gate either. A second 2026-11-02 intake added 2.2c, 2.2d, 2.2e, L-9 and L-10, rewrote 5.12 as one page for every medium, and amended 2.2, 2.10b, 5.11, 6.10 and L-1 (D-108–D-110): only a follow you set to *Reading* counts as reading. Later that day the wishlist moved into extract (D-111): 1.27 settles it before the final load, 1.24 is removed, and 1.26 no longer promotes it on production. The 2026-11-05 intake added 2.0b, 2.2f–2.2i, 4.5b, 5.17, 6.21 and L-11, and amended 2.2c, 2.2d, 3.4b and 5.12 (D-117–D-125): a finish follows a book's series, subseries and universe, the phone gets a tab row, and the Top books page replaces the Library's year chips; none of them is a cutover gate. The 2026-11-08 intake split the cutover, books first (D-128, D-129): 1.26 is the books cutover and 1.28 the comics cutover, with 1.29's comics-only load between them. It added 1.14c (page counts from Hardcover, words from Calibre, D-130) and 1.17b (dates asked when they happen, and every read re-datable, D-131), widened 5.17 to physical and audiobook copies (D-132), made 4.4 a two-way sync run by hand or weekly (D-133), and pulled 1.14c, 1.17b, 1.29, 4.4 and 5.17 ahead of 1.26. The 2026-11-09 intake added 2.2j (a book row names its universe and series, D-134); it is not a cutover gate. The 2026-12-18 books intake added 5.53 to 5.64 (named copies and the Collection page, adding several at once, your own titles, Hardcover's release dates, and seven ways to plan a quarter better, D-249 to D-253).
 
 ---
 
@@ -3896,6 +3896,11 @@ It has the idle, editing and error behaviour but not the hover pencil, the
 saving spinner, the saved ✓ or the red error ring; this task can grow it into
 `.editable` rather than build a second one.
 
+*From the 2026-12-18 intake (5.56, D-251):* a book's `title` edited inline is a
+name you typed, so it goes through 5.56's write (marked yours, kept by the sync,
+with what the sources call it), not a plain column update; the author is edited
+there too. Whichever lands second reuses the first.
+
 **Check:** test asserts a failed PATCH restores the prior value in the DOM and
 renders the error state with a working Retry; that Esc while editing restores the
 value without a request; and that no `.editable` inside a dashboard route renders
@@ -7148,6 +7153,400 @@ it is converted.
     no follow row and S `reading`; after book 1's reread, book 2 started
     and finished, `booksInHand` names book 3 as *Next in* S; with book 2 Parked
     in the pass, `reread_next` and `follow_next` both name book 3.
+
+- ☐ 5.53 **Name your copies, and say which one you listened to** · M. Owner
+  intake, 2026-12-18: *How to handle owning the full cast edition of the Harry
+  Potter audiobooks?* (D-249, **amends D-132 and D-152**). A book holds one
+  audiobook copy at most today (`owned_copies`' key is the book and the
+  format), so Jim Dale's reading and the full-cast edition can't both be
+  recorded. The owner chose one book with several named copies, not a second
+  book: *Harry Potter* stays seven books in every count, list and plan. Not a
+  cutover gate. Depends on 5.17, 1.23 and 3.5.
+  - **A copy has a format and, if you want, a name** (*Full cast*, *Jim
+    Dale*, *Folio Society*). Two copies of one format are told apart by name;
+    a book with one unnamed copy looks as it does today. **Stop and ask at
+    plan time** (schema): proposed `book_copies(id, book_id, format, name,
+    state)` in place of `owned_copies`, `state` `own` or `want` (5.54 uses
+    *want*), unique on book, format and name (case aside, no name counting as
+    one), no `user_id` (D-91), exported. Every `owned_copies` row becomes an
+    unnamed `own` row. The migration ships its down file and the up → down →
+    up test.
+  - **No ISBN is stored** (owner): it finds a book in Search, as today.
+  - **Which copy a listen was.** Finishing from Listening, when you own more
+    than one audiobook copy of the book, asks which; *Not sure* leaves it
+    empty. With one copy nothing is asked. Proposed: a nullable
+    `read_events.copy_id`, emptied if the copy is deleted. The book's sheet
+    lists it on the read (*Listened · Full cast*). It can be set or changed
+    later from *All reads*.
+  - **Nothing else counts copies.** A second listen is a reread, as any is
+    (1.5, 1.23). Going through the whole full-cast series is 5.50's *Reread*
+    on the series. The Library's *Owned* filter, the row's line and Calibre's
+    `#owned` (4.4) still read one answer per format, from `own` copies alone.
+  - **Not drawn yet.** The mockup gains a book's copies on its sheet, the row
+    menu with two audiobook copies, and the finish's question, before they are
+    built.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: a book with an unnamed `audio` copy from before the migration
+    keeps it, and up → down → up leaves every book with the formats it had.
+    *The Sorcerer's Stone* given audiobook copies *Jim Dale* and *Full cast*
+    has two copies; a second *full cast* is refused. The Library's *Audiobook*
+    filter lists the book once and the sync's `#owned` names `audio` once. A
+    finish from Listening with *Full cast* chosen stores that copy on the
+    read; its Undo removes the read. Deleting the copy keeps the read with no
+    copy, and the delete's Undo puts both back. In the browser (0.11) at 390
+    and 1280px: the sheet adds, renames and removes a copy, each with Undo;
+    finishing a listen of that book asks which copy, and finishing one with a
+    single copy doesn't; axe passes.
+
+- ☐ 5.54 **Collection: the copies you want and the ones you own** · M. Owner
+  intake, 2026-12-18: *Track books I want physically and what I actually own
+  (new page)* (D-249, **amends D-121**'s *not a page of its own*). Owning is
+  recorded since 5.17, but only as a Library filter, and nothing says you want
+  a copy. Not a cutover gate. Depends on 5.53, 5.17b and 5.7.
+  - **The page.** Proposed `/books/collection`, *Collection* in the books
+    nav (the name is asked when it is drawn), with two tabs, *Want · Own*, and
+    a *Paper · Audiobook · Both* choice, in the URL. A list, never a
+    dashboard: no meter.
+  - **Own, by series.** Each series with a copy says how much of it you own
+    (*Stormlight Archive · 3 of 5 on paper*) and opens to its books in order,
+    the ones you lack shown as gaps with *Want it*. The total is the series'
+    live books in the Ledger; it is derived (hard rule 2). Books in no series
+    follow, by author.
+  - **Want.** The wanted copies, grouped the same way, each with its format,
+    its name and, while a book isn't out yet, its release date (5.7).
+    **Got it** makes the copy owned, with Undo; *Remove* takes it off the
+    list, with Undo.
+  - **Wanting a copy isn't wanting to read it.** It changes no status, plan or
+    count. A book you want and own in one format at once is allowed when the
+    names differ (a nicer edition). A new book added only as a wanted copy
+    gets no status (proposed), so it isn't Unlisted, which means a book you
+    have; *Got it* then makes it Unlisted, as adding an owned copy does
+    (D-152). **Stop and ask at plan time.**
+  - **Adding.** Add books' *Add to* gains *Want on paper* and *Want the
+    audiobook* beside *Physical copy* and *Audiobook*, in Search, *By hand*
+    and *Paste a list*. The book's row menu and sheet gain *I want it on
+    paper* and *I want the audiobook*.
+  - **Not drawn yet.** The mockup gains the page, both tabs and their empty
+    states, and the new destinations, at phone, tablet and desktop widths.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: with a series of five live books, 1 to 3 owned on paper and 4
+    wanted on paper, *Own* on *Paper* answers the series with 3 of 5 and books
+    4 and 5 as gaps, 4 marked wanted; *Want* answers book 4 alone. *Got it* on
+    4 makes it 4 of 5 and empties *Want*, and Undo restores both. Wanting a
+    copy changes no `book_status` or `reading_plan` row, and no wanted copy is
+    in the Library's *Physical* filter or in the sync's `#owned`. A Hardcover
+    result added to *Want on paper* creates one book with no status and one
+    wanted copy, and Undo removes both. In the browser (0.11) at 390 and
+    1280px: the page is reached from the books nav, the tab and the format
+    survive a reload, *Want it* on a gap moves it to *Want*; axe passes.
+
+- ☐ 5.55 **Add several at once, and a whole series or author** · M. Owner
+  intake, 2026-12-18: *allow in search to check multiple at once (ex: search a
+  series or author then add all physical)* (D-250, **amends D-94**'s ten
+  results for this). Search adds one result at a time, and answers ten. Not a
+  cutover gate. Depends on 1.4f, 5.17b and 1.4.
+  - **Check any results.** Every result, yours or Hardcover's, has a
+    checkbox. With one checked, a bar says *Add 4 to Physical copy*. The
+    single *Add to …* button stays. The choice survives another search in the
+    same sitting, so books from three searches can go in one add.
+  - **One add, one Undo.** The checked books are written in one transaction to
+    any destination *Add to* offers, reusing a book you have (D-61) and
+    creating the rest with Hardcover's details, and one Undo takes it all
+    back.
+  - **A whole series or author.** Above the results, *Whole series: Discworld*
+    and *Everything by Terry Pratchett*, named from the results themselves so
+    a search still makes one Hardcover request. Opening one asks Hardcover
+    once (cached 7 days, D-62) and lists its books: a series in order, its
+    main books first and its novellas and extras under their own heading; an
+    author by year. A compilation, a part of a book and a second record of one
+    book are left out. Books you have say so, with what you own.
+  - **Select all** checks every main book that doesn't have the destination
+    yet, and says how many (*38 of 41*). An add takes 100 books at most.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`, with invented Hardcover answers: a series of five main books,
+    one novella, one boxed set and a second record of book 2 lists five books
+    in order and the novella apart, and neither the boxed set nor the second
+    record; asking again makes no request. With book 1 owned on paper and book
+    2 in the library unowned, adding all five to *Physical copy* creates three
+    books, writes four copies and answers book 1 as already owned; one Undo
+    removes the three books and the four copies and leaves books 1 and 2 as
+    they were. 101 books is a 400 that writes nothing. In the browser (0.11)
+    at 390 and 1280px: two results checked in one search and one in the next
+    add together; *Whole series* then *Select all* checks only what isn't
+    owned; each checkbox is named for its book and 44px on the phone; axe
+    passes.
+
+- ☐ 5.56 **Your own title or author on a Hardcover book** · M. Owner intake,
+  2026-12-18: *a way to use Hardcover data but change the title or author*
+  (D-251, **amends D-87** for a name you typed). An add from Search saves
+  Hardcover's title as it is, and once Calibre has the book the sync replaces
+  it with Calibre's (`calibre-sync.ts`). Not a cutover gate. Depends on 1.4f,
+  4.4 and 3.5.
+  - **At the add.** A Hardcover result has *Edit title or author*: two fields,
+    filled in, saved with the add. The book keeps its Hardcover id, cover,
+    pages and year.
+  - **Later.** The book's sheet edits the same two, for any book, with Undo,
+    and *Use Hardcover's* or *Use Calibre's* goes back to a source's name.
+  - **Yours stays.** No sync, backfill or refresh replaces a name you typed.
+    **Stop and ask at plan time** (schema): proposed a mark on `books` for a
+    title and for an author typed by you, and
+    `book_source_names(book_id, source, title, author, hidden)` for what
+    Hardcover and Calibre call it.
+  - **It still finds its match.** The sync also matches a Calibre book on the
+    name Hardcover gave (`book_source_names`), so your title never makes a
+    second book when the real one lands in Calibre. Calibre's id matches first,
+    as now.
+  - **Told when they differ.** When Calibre's or Hardcover's name differs from
+    yours, the book's sheet says so and the Inbox has one row for all of them
+    (*2 books are named differently in Calibre*), each with *Keep mine*, which
+    hides it, and *Use Calibre's*, both with Undo. A hidden one comes back
+    only if the source's name changes again. Grey, never `--danger`.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: adding Hardcover's *Harry Potter and the Philosopher's Stone*
+    under *Harry Potter and the Sorcerer's Stone* saves your title with
+    Hardcover's id, cover and pages. A sync carrying the book under
+    Hardcover's title links its Calibre id to that book, creates none and
+    leaves your title. The difference is listed until *Keep mine*, is not
+    listed after the next sync with the same name, and is listed again when
+    Calibre's title changes. *Use Calibre's* takes Calibre's title, and later
+    syncs update it as they do today; its Undo puts yours back. A book whose
+    name you never typed follows Calibre as now. In the browser (0.11) at 390
+    and 1280px: the title is edited before the add and on the sheet, the
+    Inbox row opens the list and goes once it is empty; axe passes.
+
+- ☐ 5.57 **Coming out takes Hardcover's release date, and keeps it current** ·
+  M. Owner intake, 2026-12-18: *when adding to coming out from Hardcover, use
+  Hardcover release date (and make it clear if one doesn't exist and is
+  needed)* (D-252, **amends 5.7**'s typed date). Adding to *Coming out* asks
+  you to type a date Hardcover often has. Not a cutover gate. Depends on 5.7,
+  5.28, 1.4f and 4.4d.
+  - **Filled in at the add.** With *Coming out* chosen, each Hardcover result
+    shows its date (*Out 4 May 2027 · Hardcover*), and adding it saves that
+    date. You can change it first.
+  - **Missing is said plainly.** A result with no date reads *No release date
+    on Hardcover*, and its add asks for one: type it, or choose *No date yet*.
+    Nothing is saved as undated without that choice. Adding several (5.55)
+    names how many have no date before it writes.
+  - **Kept current.** After the nightly Calibre sync, each book on Coming out
+    with a Hardcover id is asked again at most once a week. A moved date is
+    saved and its row says *was 4 Mar*; a missing date is filled in. A date
+    you typed is never replaced; when Hardcover's differs, the row says so
+    with *Use Hardcover's date*. *Check dates* on the page runs the same thing
+    by hand. No page render asks Hardcover.
+  - **Stop and ask at plan time** (schema, and how a date is written):
+    proposed on `releases` a source (`hardcover` or `hand`), the date before
+    the last move and the day it moved. The dates there today count as typed.
+    Also asked: what a date Hardcover gives as 1 January or 31 December
+    means, since it may stand for a year alone; the plan counts them in a dry
+    run first.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`, with invented Hardcover answers: adding a result dated
+    2027-05-04 to *Coming out* writes that date with source `hardcover`; a
+    date typed over it writes `hand`; a result with no date and no choice is a
+    400 that writes nothing. A check that answers 2027-06-01 saves it and
+    keeps 2027-05-04 as the old date; one that fills an empty date marks no
+    move; a `hand` date is unchanged and the difference is reported; a book
+    asked less than 7 days ago makes no request; a 429 stops the run and keeps
+    every date. In the browser (0.11) at 390 and 1280px: the date shows before
+    the add; the dateless result asks for a date or *No date yet*; a moved
+    book's row reads *was 4 May*; nothing resolves to `--danger`; axe passes.
+
+- ☐ 5.58 **Filter the planning sheet by genre, tag, length and what you own** ·
+  M. Owner intake, 2026-12-18: *improve planning a quarter; one idea is search
+  by genre/tag* (D-253). The sheet finds a book only by its title, author,
+  series or universe, so a mood (*something short*, *some horror*) can't be
+  looked for. First of the planning entries 5.58 to 5.64. Not a cutover gate.
+  Depends on 2.10c, 5.23 and 5.38c.
+  - **The filters.** *Genre* (Calibre's, at any level, through
+    `book_genre_levels`), *Tag* (`books.subjects`), *Length* (*Short* under
+    80k words, *Medium* to 150k, *Long* above; proposed), *Own it* (*Paper ·
+    Audiobook · Ebook*), and *Standalone · In a series*. They combine, and
+    each choice shows how many To read books it leaves.
+  - **They narrow everything on the sheet:** the search's matches and every
+    suggestion group. With a filter on and nothing typed, *Everything that
+    matches* lists the rest of your To read and Unlisted books under the
+    groups, 20 at a time, in series order (2.10c's hold applies, so book 3 of
+    an unread series isn't offered).
+  - A filter lasts until the sheet closes (proposed); none is stored.
+  - **Drawn first, with 5.59 to 5.64.** The seven planning entries share one
+    sheet, so the mockup draws it whole, at phone, tablet and desktop widths,
+    before any is built: what shows on opening, what is one tap away.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`, with To read books A (`Fantasy.Epic Fantasy`, 60k words, owned
+    on paper, standalone), B (`Horror`, 200k, book 1 of a series) and C
+    (`Fantasy`, 200k, tag *heist*): *Genre: Fantasy* leaves A and C in the
+    suggestions and the matches; adding *Short* leaves A; *Tag: heist* leaves
+    C; *Own it: Paper* leaves A; *In a series* leaves B, and not its unread
+    book 2. Each choice's count equals the books it leaves. A book of unknown
+    length is in no length. In the browser (0.11) at 390 and 1280px: choosing
+    a genre with nothing typed lists *Everything that matches*, clearing it
+    brings the groups back, placing a filtered book writes one `reading_plan`
+    row with Undo; axe passes.
+
+- ☐ 5.59 **Better reasons: catch up, owned and unread, waiting longest, like
+  your favourites** · M. Owner intake, 2026-12-18 (D-253). Four suggestion
+  groups `plan_suggestions` lacks. Not a cutover gate. Depends on 5.58 and
+  5.53.
+  - **Catch up before the next one:** a series with a book on Coming out dated
+    up to six months after the target ends (proposed) and earlier books
+    unread: its next unread book, *Catch up: book 4 is out 4 May · 2 to go*,
+    the soonest date first. It is the sheet's first group, since it has a
+    date, and it joins *Recommended* too.
+  - **Owned and unread:** a To read or Unlisted book you own on paper or as an
+    audiobook (5.53's `own` copies; an ebook alone doesn't count, since
+    Calibre holds most of the library).
+  - **Waiting longest:** To read books by when you added them, the oldest
+    first. A book loaded at the cutover has no date, so it reads *On your list
+    since before the app* and sorts before every dated one (proposed).
+  - **Like your favourites:** unread books sharing an author or a narrowest
+    genre with a book in any year's top ten, the reason naming it (*Like
+    Piranesi, #2 in 2025*). Rules over your own data, no AI; learning from
+    the whole history and mood stays *Later* (L-14).
+  - Every group keeps 2.10c's series order, the one-group-per-book rule and
+    5.58's filters. Where the other three sit in the order is asked at plan
+    time (proposed: after *On deck*).
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`, target 2027-Q1: series S with book 1 read, 2 and 3 To read and
+    book 4 on Coming out for 2027-05-04 suggests book 2 under *Catch up*, with
+    *2 to go*, and not book 3; with book 4 undated it isn't in that group. A
+    To read book owned on paper that no earlier group lists is under *Owned
+    and unread*; one only in Calibre isn't; a wanted copy doesn't count.
+    *Waiting longest* lists a book with no added date before one added
+    2026-12-05. With a Horror book ranked 2nd in 2025, an unread Horror book
+    is under *Like your favourites* naming it, and with it ranked 11th it
+    isn't. No book is listed twice, and none of the four lists a Read, DNF or
+    Parked book.
+
+- ☐ 5.60 **A quarter recipe: the mix you want** · M. Owner intake, 2026-12-18
+  (D-253). A budget in words says how much fits, not whether the quarter is
+  any good. A recipe says the mix: *one long, two short, one reread, one new
+  author, one from my shelf*. Not a cutover gate. Depends on 5.58.
+  - **A recipe is a short list of slots**, each a kind and a count: a length,
+    a genre, *A reread*, *A new author* (none of theirs read), *Owned on
+    paper*, *An audiobook*. One recipe, kept until you change it; there is no
+    default, and the sheet works as today without one. **Stop and ask at plan
+    time** where it is kept (proposed a small table, no `user_id`, exported).
+  - **The sheet shows what's filled.** Each slot names the planned book that
+    fills it, or reads as open; tapping an open slot sets 5.58's filters to
+    it. Which book fills which slot is derived (hard rule 2): slots in the
+    recipe's order, books in the quarter's order, a book filling one slot.
+  - A recipe never blocks a placement and never reads as a failure: an open
+    slot is grey, and nothing says *behind*.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: with the recipe *1 long, 2 short, 1 new author* and a 2027-Q1
+    holding a 200k and a 50k book by authors you've read and a 60k book by one
+    you haven't, in that order, the long slot and both short slots are
+    filled and *new author* is open; a second book by an unread author fills
+    it; a 60k book fills one slot, never two. Taking the 200k book out of the
+    quarter reopens the long slot. The recipe is the same for 2027-Q2, and
+    with none saved the sheet draws no slots. In the browser (0.11) at 390 and
+    1280px: a recipe is made and changed by keyboard, an open slot sets the
+    filters; nothing resolves to `--danger`; axe passes.
+
+- ☐ 5.61 **Draft my quarter** · M. Owner intake, 2026-12-18 (D-253). One tap
+  proposes a whole quarter to argue with, instead of a blank one. Not a
+  cutover gate. Depends on 5.58, 5.59 and 5.60.
+  - **The draft** fills the room left from your suggestions and To read books,
+    keeps every book already planned, and follows, in order: the recipe's open
+    slots, then *Recommended*'s order, with no more than two books of one
+    series and one of one author outside a series (proposed), never over the
+    budget. Filters in force hold. Each pick says why it is there.
+  - **Yours to change.** Each pick has *Keep*, *Swap* (the next book that fits
+    its slot and the room) and *Drop*; *Reshuffle* redraws the ones you
+    haven't kept. The total against the budget follows along.
+  - **Nothing is saved until *Add these 6*,** one transaction with one Undo. A
+    draft is worked out on request and lives only in the open sheet.
+  - It drafts an open quarter only (5.34). Rules, not AI.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: with 500k of room and a recipe of one long and two short, the
+    draft fills those slots first, totals at most 500k, holds no book twice,
+    none already planned, Read (but a reread slot's), DNF or Parked, and no
+    book whose series has an earlier unread one outside the draft. The same
+    seed gives the same draft; another seed with two books kept returns both.
+    *Swap* answers a book not in the draft that fits the room. With too few
+    books the slot stays open and the draft says so. Drafting writes nothing;
+    accepting six writes six plan rows at the quarter's end in the draft's
+    order, promoting an Unlisted one, and one Undo restores the quarter and
+    the status. A closed quarter is a 409. In the browser (0.11) at 390 and
+    1280px: draft, keep two, reshuffle, swap one, accept, Undo; the changes
+    are announced; axe passes.
+
+- ☐ 5.62 **Look back before you plan** · M. Owner intake, 2026-12-18 (D-253).
+  Planning the next quarter starts without saying how the last one went, so
+  the same overfull plan gets made again. Not a cutover gate. Depends on 5.35
+  and 2.1.
+  - **The card** opens the next quarter's planning, under the *Plan the next
+    quarter* reminder's sheet: books and words planned and read, what was
+    carried over, the genres read, and the pace: *You read about 31 minutes a
+    day; your setting is 45*. It folds away, and stays folded for that
+    quarter.
+  - **A budget you'll really read.** *Plan at 31 minutes a day* changes the
+    reading pace setting (2.0), which every budget reads, with Undo. *Keep 45*
+    does nothing. Never red, never *behind*.
+  - **What was planned has to be kept.** Closing a quarter (5.35) moves books
+    out of it, so the plan as made can't be read back later. **Stop and ask at
+    plan time** (schema): proposed, *Done planning* records the books and
+    words planned then on its `quarter_planned` row, a fact about that day, as
+    2.7's accepted total is. A quarter without one shows what was read only.
+  - The pace is the words finished in the quarter over its days and your words
+    a minute, derived; a book of unknown length is named as left out.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: with 6 books and 600k words recorded at *Done planning* for
+    2027-Q1, 4 of them (400k) finished in the quarter and 2 carried, the look
+    back for 2027-Q2 says 6 planned, 4 read, 400k of 600k and 2 carried, and
+    the minutes a day 400k words come to over 90 days at your words a minute.
+    Moving the carried books afterwards changes no figure. A quarter with no
+    record answers its reads and no planned figure. Choosing the pace saves it
+    and the target's capacity follows; Undo restores it. In the browser (0.11)
+    at 390 and 1280px: the card shows first, folds, and stays folded after a
+    reload; nothing resolves to `--danger`; axe passes.
+
+- ☐ 5.63 **Finish a series: what's left, and how long it takes** · M. Owner
+  intake, 2026-12-18 (D-253). 5.51 plans a series one book at a time; nothing
+  says what the rest of it costs. Not a cutover gate. Depends on 5.51 and
+  5.61.
+  - **From a series' page and from the sheet** (a suggestion's ⋯, and a search
+    match's series): *Finish this series* lists its unread books in order with
+    their words, the total, and about how many quarters that is at your budget
+    if you read nothing else.
+  - **One tap plans it.** *Put 2 in Q1 and 3 in 2027*: the first unread books
+    that fit the room left go in the open quarter, in order, and the rest in
+    the bare year, since a later quarter isn't open yet (5.34). For a fourth
+    quarter the rest go in the next year. You can move the line between the
+    two first. One transaction, one Undo. A book already planned stays where
+    it is and says so, and the sheet names any book that would then be planned
+    after a later one of the series.
+  - A book of unknown length is listed as that and goes with the rest. A
+    series waiting for a book that isn't out (5.43) says so.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: a series of six 100k books, 1 read and 5 planned in bare 2027,
+    with 250k of room in 2027-Q1: four books and 400k words are left to plan;
+    the offer is 2 and 3 in 2027-Q1 and 4 and 6 in 2027. Accepting writes
+    those four rows, leaves 5's as it was, and one Undo removes the four. With
+    none of them planned and 2027-Q4 the target, the rest go in 2028. With no
+    room, all go in the year. In the
+    browser (0.11) at 390 and 1280px: it opens from the series page and from
+    the sheet, moving the line by keyboard changes both figures; axe passes.
+
+- ☐ 5.64 **Surprise me** · M. Owner intake, 2026-12-18 (D-253). When every
+  choice looks the same, the sheet picks. Not a cutover gate. Depends on 5.58
+  and 5.61.
+  - *Surprise me* on the planning sheet shows one To read or Unlisted book, at
+    random, that fits the filters and the room left and breaks no series
+    order, with its cover, its line and why it fits (*62k words · fits the
+    180k left · a genre you haven't read this year*). *Put in Q1* places it,
+    with Undo; *Another* draws again and doesn't repeat until every fitting
+    book has been shown.
+  - With nothing that fits, it says which filter or limit to loosen.
+  - No animation that motion settings would have to undo; the pick is
+    announced.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: with three fitting books and one too long for the room, three
+    draws in one sitting answer the three, each once, and never the long one;
+    a book held by an unread earlier one is never drawn; with a filter that
+    leaves none the answer is empty and names the filter; drawing writes
+    nothing. In the browser (0.11) at 390px: *Surprise me*, *Another*, *Put in
+    Q1*, Undo, by keyboard, with the pick announced; axe passes.
 
 ---
 

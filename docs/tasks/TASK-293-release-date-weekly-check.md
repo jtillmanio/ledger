@@ -1,0 +1,92 @@
+---
+id: TASK-293
+title: 5.57 Coming out takes Hardcover's release date, and keeps it current (3 of 3) — the weekly check, and what the page says
+status: Draft
+depends_on: [TASK-291, TASK-292]
+size: M
+model: opus
+autonomy: attended
+ui: true
+plan_status: none
+planned_at_commit:
+---
+
+# TASK-293 — 5.57 Coming out takes Hardcover's release date, and keeps it current (3 of 3) — the weekly check, and what the page says
+
+## Goal
+
+Release dates on Coming out follow Hardcover's, and a date that moved says what it was.
+
+## Context
+
+- Roadmap: `docs/05-roadmap.md` § 5.57 Coming out takes Hardcover's release date, and keeps it current (M17; owner intake 2026-12-18). Feature F-37. D-252. Its **Check:** is AC-1, verbatim; the owner agrees it by merging or edits it first.
+- **Split, 3 of 3** (`workflow.splitPolicy: split`). Its merge ticks 5.57.
+- **What runs it:** nothing in the app runs on a schedule; the owner's PC runs `etl/calibre_sync.py` nightly (4.4d), which calls `POST /api/books/backfill` after the sync. Proposed: that run's last page checks the dates, beside the series facts it already refreshes weekly (5.43, `src/db/backfill.ts`), so `etl/` needs no change. *Check dates* calls the same function.
+- **What it asks:** each wanted book (`wantedReleases`' rule) with a `hardcover_id`, up to 50 a request, at most once a week through the cache. `book:<id>` rows hold series answers: the plan says whether the date joins that query or has a key of its own. A book with no Hardcover id gets one from the backfill first.
+- **What it writes:** a moved date (the old one kept, the day it moved), or a missing one. A typed date is never written; its difference is shown, derived from what Hardcover last said: the plan says where that is read from, since a page never asks Hardcover.
+- **How long *was …* shows:** proposed 30 days after the move.
+- **The page** (`/books/releases`): the row's date line, *was 4 Mar*, *Use Hardcover's date* with Undo, and *Check dates* with when it last ran. **Draw it first** in the `releases` frame.
+- The browser suite is near its ceiling (D-161, 6 min a shard): prove in vitest what vitest can, keep new specs to what needs a browser, and read CI's `e2e-budget` summary.
+- Decisions: D-252, D-62, D-67, D-185, D-224. Rules: `.claude/rules/schema.md`, `.claude/rules/ui.md`. Design: `design/mockups.html` § `releases`. Hard rules 2 and 6.
+
+## Acceptance criteria
+
+- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves the check's clauses and the browser half's moved row):
+(proposed; the owner agrees it by merging or edits it first)
+`npm test`, with invented Hardcover answers: adding a result dated
+2027-05-04 to *Coming out* writes that date with source `hardcover`; a
+date typed over it writes `hand`; a result with no date and no choice is a
+400 that writes nothing. A check that answers 2027-06-01 saves it and
+keeps 2027-05-04 as the old date; one that fills an empty date marks no
+move; a `hand` date is unchanged and the difference is reported; a book
+asked less than 7 days ago makes no request; a 429 stops the run and keeps
+every date. In the browser (0.11) at 390 and 1280px: the date shows before
+the add; the dateless result asks for a date or *No date yet*; a moved
+book's row reads *was 4 May*; nothing resolves to `--danger`; axe passes.
+- [ ] AC-2: Given a date that moved twice, the row says the date before the last move.
+- [ ] AC-3: Given Hardcover now answering no date for a dated book, the date is kept.
+- [ ] AC-4: Given a typed date that differs, *Use Hardcover's date* saves it with source `hardcover` and Undo puts yours back, typed.
+- [ ] AC-5: Given a book you *Got* or removed, it is not asked; a dry run of the backfill changes no `releases` row.
+- [ ] AC-6: The Coming out page: the UX floor (`docs/04-design.md` § 10) is met: *was …* readable without colour, *Check dates* 44px on the phone with its result announced, the busy and failed states; contrast holds in light and dark; nothing resolves to `--danger`; screenshots at each `ui.viewports` width.
+
+## Out of scope
+
+- A push or email when a date moves (7.6).
+- Dates for books that aren't on Coming out.
+
+## Files likely touched
+
+- `src/db/backfill.ts`, `src/lib/hardcover.ts`: the check
+- `src/app/api/releases/route.ts`, `src/app/api/books/backfill/route.ts`
+- `src/db/queries.ts`, `src/app/books/releases/page.tsx`, `src/components/GotIt.tsx`: the row
+- `design/mockups.html`, `design/mockups-index.md`
+- `test/releases.test.ts`, `test/hardcover-backfill.test.ts`, `test/e2e/releases.spec.ts`
+- `.claude/rules/schema.md`, `docs/COMMANDS.md`: what the nightly run now does
+
+## Verification
+
+- Automated: `test/releases.test.ts`, `test/hardcover-backfill.test.ts` with a counted mock client, one browser test in `test/e2e/releases.spec.ts` with axe.
+- Manual: in `npm run dev`, *Check dates* → expected: what changed is said, and a second tap makes no request.
+
+## Follow-ups
+
+_Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+## Plan
+
+_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+
+## Review log
+
+_Filled by /implement-task. One line per round._
+
+## Blocked
+
+_Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
+
+## Metrics
+
+- Verify rounds:
+- Review rounds:
+- First-pass AC FAILs:
+- Plan revisions after approval:
