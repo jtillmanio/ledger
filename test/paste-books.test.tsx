@@ -501,8 +501,8 @@ describe("the mockup's add frame (task 1.4e, AC-5)", () => {
     const start = html.indexOf('<section class="screen" data-id="add">');
     expect(start).toBeGreaterThan(-1);
     const frame = html.slice(start, html.indexOf("</section>", start));
-    // The phone frame, the desktop frame and the Paste a list frame (task 5.17) all carry it.
-    expect(frame.split("One book per line: Title - Author, or paste two columns (title, author)")).toHaveLength(4);
+    // The phone frame, the desktop frame and the two Paste a list frames (tasks 5.17 and 5.54) all carry it.
+    expect(frame.split("One book per line: Title - Author, or paste two columns (title, author)")).toHaveLength(5);
   });
 
   it("draws Physical copy and Audiobook in Add to, Physical copy chosen, and the confirm naming it (task 5.17, AC-5)", async () => {
@@ -527,8 +527,8 @@ describe("the mockup's add frame (task 1.4e, AC-5)", () => {
     const start = html.indexOf('<section class="screen" data-id="add">');
     const frame = html.slice(start, html.indexOf("</section>", start));
     expect(frame).toContain('<button class="btn sm">Add to Physical copy</button>');
-    // Every frame's Add to row offers both formats now, not Paste a list's alone: seven frames (the seventh is By hand opened from a gap row, task 5.9b).
-    expect(frame.split('tabindex="0">Audiobook</span>').length - 1 + frame.split('tabindex="0" data-on>Audiobook</span>').length - 1).toBe(7);
+    // Every frame's Add to row offers both formats now, not Paste a list's alone: nine frames (the seventh is By hand opened from a gap row, task 5.9b; the last two choose a Want, task 5.54).
+    expect(frame.split('tabindex="0">Audiobook</span>').length - 1 + frame.split('tabindex="0" data-on>Audiobook</span>').length - 1).toBe(9);
     const row = readFileSync("design/mockups-index.md", "utf8").split("\n").find((l) => l.startsWith("| `add` |"))!;
     expect(row).toContain("task 5.17b");
     expect(row).toContain("*Already owned on paper.*");

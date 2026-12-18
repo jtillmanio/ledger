@@ -27,6 +27,8 @@ A page in the books nav lists the copies you want and the ones you own, by serie
 - It is a new page, so it is measured: `docs/02-architecture.md`'s route table, `scripts/perf/budget.json` and the Lighthouse paths gain it (0.14c), and the browser suite's area map (D-173).
 - The browser suite is near its ceiling (D-161, 6 min a shard): prove in vitest what vitest can, keep new specs to what needs a browser, and read CI's `e2e-budget` summary.
 - Decisions: D-249, D-121, D-120, D-173. Rules: `.claude/rules/ui.md`. Design: TASK-278's Collection frames. Hard rules 4 and 6.
+- *From TASK-278 (5.53, PR #508):* the page is *Collection*, `/books/collection`, in the books nav after *Coming out* and before *Add*; it opens on *Want* and *Both*. *Want it* asks the format on *Both* only, and is one tap on *Paper* or *Audiobook*. The format row goes only when a tab is empty on *Both*. *Add a copy* on the sheet gains *I own it · I want it*, which is how you want a nicer edition of a book you own.
+- *From TASK-278 (5.53, PR #508):* the other screens' frames don't have *Collection* in their rail, sidebar or tab row yet; add it when the nav item lands. On the mockup's 1024px tablet a tenth books item makes the rail 1094px tall (nine were already 1036px), so *Settings* falls off the frame. The app's `.rail-mid` scrolls: check at 834px that *Search* and *Settings* stay reachable.
 
 ## Acceptance criteria
 
