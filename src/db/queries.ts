@@ -2018,7 +2018,8 @@ export type LibraryMatch = { id: string; title: string; status: string | null; o
  * Which books of a long Hardcover list you have (task 5.55, D-250), by their
  * Hardcover id, in one query: matched as `addBook` matches one, by
  * `hardcover_id`, else by the title and the first listed author who has it
- * (D-61). A book you don't have is missing from the answer.
+ * (D-61). Each has at least one author, as every listed book does. A book you
+ * don't have is missing from the answer.
  */
 export async function libraryMatches(
   userId: string, books: { hardcoverId: number; title: string; authors: string[] }[],

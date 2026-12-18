@@ -181,6 +181,16 @@ describe("the ids of a result's series and authors (TASK-285, AC-5)", () => {
     expect(calls[0].query).toMatch(/series \{ id name \}/);
   });
 
+  it("a body cached before the ids were asked for still lists, with none", async () => {
+    await sql`INSERT INTO hardcover_cache (key, body) VALUES ('search:old', ${sql.json({ hits: [{ document: {
+      id: "6", title: "Kept", author_names: ["Ada Quill"], users_count: 1, image: {}, featured_series: { position: 2, series: { name: "The Lantern Cycle" } } } }] })}),
+      ('isbn:9781526622426', ${sql.json([{ book: { id: 7, title: "Kept Too", contributions: [{ contribution: "Author", author: { name: "Ada Quill" } }],
+        book_series: [{ position: 3, featured: true, series: { name: "The Lantern Cycle" } }] } }])})`;
+    expect((await find("old")).hardcover).toMatchObject([{ title: "Kept", authorIds: [null], series: "The Lantern Cycle", seriesId: null, position: 2 }]);
+    expect((await find("9781526622426")).hardcover).toMatchObject([{ title: "Kept Too", authorIds: [null], series: "The Lantern Cycle", seriesId: null, position: 3 }]);
+    expect(calls).toEqual([]);
+  });
+
   it("a series known only by its name has no id", async () => {
     hardcover = () => Response.json({ data: { search: { results: { hits: [{ document: {
       id: "5", title: "Alone", author_names: ["Ada Quill"], users_count: 1, image: {}, featured_series: {}, series_names: ["Some Cycle"] } }] } } } });
