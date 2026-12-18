@@ -354,7 +354,9 @@ describe("what your library has of the list (TASK-285, AC-3)", () => {
     await libraryBook("flame", "A Small Flame", "Ada Quill");
     await libraryBook("third-other", "The Third Lantern", "A Different Writer");
     await libraryBook("fifth-removed", "The Fifth Lantern", "Ada Quill", { hardcoverId: 7105, deleted: true });
-    await sql`INSERT INTO owned_copies (book_id, format) VALUES ('first', 'audio'), ('first', 'physical'), ('flame', 'audio')`;
+    // Two audiobooks of one book say audio once, and a copy only wanted isn't owned (5.53, D-249).
+    await sql`INSERT INTO book_copies (book_id, format, name, state) VALUES ('first', 'audio', NULL, 'own'), ('first', 'audio', 'Full cast', 'own'),
+      ('first', 'physical', NULL, 'own'), ('flame', 'audio', NULL, 'own'), ('flame', 'physical', NULL, 'want')`;
     await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${USER}, 'first', 'read'), (${USER}, 'fourth', 'reading')`;
 
     const { books, extras } = await list({ series: 7001 });
