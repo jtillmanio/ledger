@@ -2045,9 +2045,11 @@ export async function libraryMatches(
       ORDER BY m.asked, m.rank, m.id
     )
     SELECT mine.asked, b.id, b.title, st.status,
-           array_remove(ARRAY[CASE WHEN EXISTS (SELECT 1 FROM owned_copies oc WHERE oc.book_id = b.id AND oc.format = 'physical')
+           array_remove(ARRAY[CASE WHEN EXISTS (SELECT 1 FROM book_copies oc
+                                                WHERE oc.book_id = b.id AND oc.format = 'physical' AND oc.state = 'own')
                                    THEN 'physical' END,
-                              CASE WHEN EXISTS (SELECT 1 FROM owned_copies oc WHERE oc.book_id = b.id AND oc.format = 'audio')
+                              CASE WHEN EXISTS (SELECT 1 FROM book_copies oc
+                                                WHERE oc.book_id = b.id AND oc.format = 'audio' AND oc.state = 'own')
                                    THEN 'audio' END,
                               CASE WHEN b.calibre_id IS NOT NULL THEN 'ebook' END], NULL) AS owned
     FROM mine
