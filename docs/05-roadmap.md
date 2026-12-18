@@ -7242,7 +7242,7 @@ it is converted.
 
 - ☐ 5.55 **Add several at once, and a whole series or author** · M. Owner
   intake, 2026-12-18: *allow in search to check multiple at once (ex: search a
-  series or author then add all physical)* (D-250, **amends D-94**'s ten
+  series or author then add all physical)* (D-250, **amends 1.4f**'s ten
   results for this). Search adds one result at a time, and answers ten. Not a
   cutover gate. Depends on 1.4f, 5.17b and 1.4.
   - **Check any results.** Every result, yours or Hardcover's, has a

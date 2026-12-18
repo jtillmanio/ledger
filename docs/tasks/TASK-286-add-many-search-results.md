@@ -2,7 +2,7 @@
 id: TASK-286
 title: 5.55 Add several at once, and a whole series or author (2 of 3) — many books in one add
 status: Draft
-depends_on: [TASK-279]
+depends_on: []
 size: M
 model: opus
 autonomy: attended
@@ -23,6 +23,7 @@ Any mix of library books and Hardcover results can be added to one place in one 
 - **Split, 2 of 3** (`workflow.splitPolicy: split`). TASK-285 lists a series, TASK-287 is the screen.
 - **Today** `POST /api/books` adds one `AddBookItem` (`use`, `hardcover` or `hand`; `addBook`), and `POST /api/books/bulk` adds many `BookItem`s from a paste (`addBooks`), which carry no Hardcover details. Both end in `writeDestination`, and one `AddedEntry` undoes either through `DELETE /api/books`.
 - **Extend the bulk add to take Hardcover items**, matched as `addBook` matches one (D-61) and created with its details, all under the one `addLock`. Ask at plan time whether `addBook` becomes the one-item case of it (proposed, if the diff stays small).
+- 5.53 (TASK-279) is not waited for: read what you own from `owned_copies` as it is, or from `own` copies if TASK-279 has landed. `writeDestination` writes a copy either way.
 - **Limits:** 100 for this path; a paste keeps `MAX_LINES` (500). *Coming out* takes one date today: here each item carries its own (5.57 fills it), and the plan says what the undo checks, since `undoRelease` compares one date.
 - Two items that turn out to be one book (the same Hardcover id, or title and author) are written once.
 - Decisions: D-250, D-61, D-94, D-152, D-211. Rules: `.claude/rules/schema.md`. Hard rules 3 and 4.

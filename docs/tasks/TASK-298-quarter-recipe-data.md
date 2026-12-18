@@ -23,7 +23,7 @@ The app keeps the mix you want in a quarter and can say which planned book fills
 - **Split, 1 of 2** (`workflow.splitPolicy: split`). TASK-299 is the screen and ticks 5.60.
 - **Stop and ask at plan time** (schema). Proposed: `plan_recipe(position, kind, value, count)`, positions contiguous from 1, `kind` in `length`, `genre`, `reread`, `new_author`, `owned_paper`, `owned_audio`; no `user_id` (D-91), exported. The other way is one `jsonb` on `reading_settings`.
 - **Filling** is derived (hard rule 2), for a target quarter: slots in order, each taking the first planned book, in quarter order, that meets it and fills no other. Read books planned and finished in the quarter count, so a slot doesn't reopen as you read. A pure function over the quarter's books is easiest to test, and TASK-300 uses it on a draft.
-- **The kinds:** lengths are TASK-295's bands; a genre matches at any level; *a reread* is a `reread` plan row; *a new author* is one with no read in `book_reads` before this quarter, so reading the book doesn't empty its own slot; *owned* is an `own` copy.
+- **The kinds:** lengths are TASK-295's bands; a genre matches at any level; *a reread* is a `reread` plan row; *a new author* is one with no read in `book_reads` before this quarter, so reading the book doesn't empty its own slot; *owned* is TASK-295's rule.
 - Writes replace the whole recipe at once, with one Undo. At most 12 books in all (proposed).
 - Decisions: D-253, D-91, D-98, D-206, D-249. Rules: `.claude/rules/schema.md`. Hard rules 2, 3 and 7.
 

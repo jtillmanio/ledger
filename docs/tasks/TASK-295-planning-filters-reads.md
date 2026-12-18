@@ -2,7 +2,7 @@
 id: TASK-295
 title: 5.58 Filter the planning sheet by genre, tag, length and what you own (2 of 3) — the filtered reads and their counts
 status: Draft
-depends_on: [TASK-279]
+depends_on: []
 size: M
 model: opus
 autonomy: attended
@@ -22,7 +22,8 @@ Suggestions, search and the rest of your list can be asked for by genre, tag, le
 - Roadmap: `docs/05-roadmap.md` § 5.58 Filter the planning sheet by genre, tag, length and what you own (M17; owner intake 2026-12-18). Feature F-65. D-253. Its **Check:** is AC-1, verbatim; the owner agrees it by merging or edits it first.
 - **Split, 2 of 3** (`workflow.splitPolicy: split`). TASK-294 drew it; TASK-296 builds the controls and ticks 5.58.
 - **Reads today:** `planSuggestionViews` and `planSearch` (`src/db/queries.ts`). The filters narrow both, and `planNext`, before *five, then More* cuts a group. One filter shape is parsed in one place and refused with a 400 when malformed.
-- **Where each comes from:** genre through `book_genre_levels` at any level (`Fantasy` finds `Fantasy.Epic Fantasy`, D-98), tag from `books.subjects`, length from the words the sheet counts (`plan_book_words`' rule, estimates included), owned from 5.53's `own` copies and `calibre_id`, series from `books.series_id`.
+- **Where each comes from:** genre through `book_genre_levels` at any level (`Fantasy` finds `Fantasy.Epic Fantasy`, D-98), tag from `books.subjects`, length from the words the sheet counts (`plan_book_words`' rule, estimates included), owned from `owned_copies` and `calibre_id`, series from `books.series_id`.
+- 5.53 (TASK-279) is not waited for: read what you own from `owned_copies` as it is, or from `own` copies if TASK-279 has landed.
 - ***Everything that matches*:** To read and Unlisted books the groups don't list, not planned in the target, under 2.10c's `held` rule, 20 at a time. `held` lives inside `plan_suggestions`: the plan says how both share it rather than copy it.
 - **Counts:** each choice's count is what would be left with the other filters as they are. Many tags have one book, so ask at plan time how the list of tags is kept short (proposed: the 30 with most To read books, the rest by typing).
 - **Length bands** are constants in one module the recipe (5.60) and the draft (5.61) share.
