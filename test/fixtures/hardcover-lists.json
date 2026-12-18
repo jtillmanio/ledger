@@ -1,0 +1,449 @@
+{
+ "_readme": "Invented answers, never recorded ones (TASK-285): the shapes of src/lib/hardcover.ts's SERIES_QUERY and AUTHOR_QUERY, checked against the live API on 2026-12-18. Out of order on purpose. 7190 is a boxed set, 7192 a second record of book 2, 7125 a novella.",
+ "series": {
+  "data": {
+   "series": [
+    {
+     "id": 7001,
+     "name": "The Lantern Cycle",
+     "book_series": [
+      {
+       "position": 3,
+       "compilation": false,
+       "book": {
+        "id": 7103,
+        "title": "The Third Lantern",
+        "subtitle": null,
+        "pages": 300,
+        "release_year": 2005,
+        "users_count": 700,
+        "compilation": false,
+        "is_partial_book": false,
+        "canonical_id": null,
+        "image": {
+         "url": "https://assets.hardcover.app/edition/7103/cover.jpeg"
+        },
+        "contributions": [
+         {
+          "contribution": "Author",
+          "author": {
+           "id": 8001,
+           "name": "Ada Quill"
+          }
+         }
+        ],
+        "book_series": []
+       }
+      },
+      {
+       "position": 1,
+       "compilation": true,
+       "book": {
+        "id": 7190,
+        "title": "The Lantern Cycle, Books 1-5",
+        "subtitle": null,
+        "pages": 300,
+        "release_year": 2012,
+        "users_count": 5000,
+        "compilation": true,
+        "is_partial_book": false,
+        "canonical_id": null,
+        "image": {
+         "url": "https://assets.hardcover.app/edition/7190/cover.jpeg"
+        },
+        "contributions": [
+         {
+          "contribution": "Author",
+          "author": {
+           "id": 8001,
+           "name": "Ada Quill"
+          }
+         }
+        ],
+        "book_series": []
+       }
+      },
+      {
+       "position": 1,
+       "compilation": false,
+       "book": {
+        "id": 7101,
+        "title": "The First Lantern",
+        "subtitle": "Book One of the Lantern Cycle",
+        "pages": 300,
+        "release_year": 2001,
+        "users_count": 1200,
+        "compilation": false,
+        "is_partial_book": false,
+        "canonical_id": null,
+        "image": {
+         "url": "https://assets.hardcover.app/edition/7101/cover.jpeg"
+        },
+        "contributions": [
+         {
+          "contribution": "Author",
+          "author": {
+           "id": 8001,
+           "name": "Ada Quill"
+          }
+         }
+        ],
+        "book_series": []
+       }
+      },
+      {
+       "position": 2.5,
+       "compilation": false,
+       "book": {
+        "id": 7125,
+        "title": "A Small Flame",
+        "subtitle": null,
+        "pages": 90,
+        "release_year": 2004,
+        "users_count": 400,
+        "compilation": false,
+        "is_partial_book": false,
+        "canonical_id": null,
+        "image": {
+         "url": "https://assets.hardcover.app/edition/7125/cover.jpeg"
+        },
+        "contributions": [
+         {
+          "contribution": "Author",
+          "author": {
+           "id": 8001,
+           "name": "Ada Quill"
+          }
+         }
+        ],
+        "book_series": []
+       }
+      },
+      {
+       "position": 2,
+       "compilation": false,
+       "book": {
+        "id": 7192,
+        "title": "Die zweite Laterne",
+        "subtitle": null,
+        "pages": 300,
+        "release_year": 2003,
+        "users_count": 3,
+        "compilation": false,
+        "is_partial_book": false,
+        "canonical_id": null,
+        "image": {
+         "url": "https://assets.hardcover.app/edition/7192/cover.jpeg"
+        },
+        "contributions": [
+         {
+          "contribution": "Author",
+          "author": {
+           "id": 8001,
+           "name": "Ada Quill"
+          }
+         }
+        ],
+        "book_series": []
+       }
+      },
+      {
+       "position": 2,
+       "compilation": false,
+       "book": {
+        "id": 7102,
+        "title": "The Second Lantern",
+        "subtitle": null,
+        "pages": 300,
+        "release_year": 2003,
+        "users_count": 900,
+        "compilation": false,
+        "is_partial_book": false,
+        "canonical_id": null,
+        "image": {
+         "url": "https://assets.hardcover.app/edition/7102/cover.jpeg"
+        },
+        "contributions": [
+         {
+          "contribution": "Author",
+          "author": {
+           "id": 8001,
+           "name": "Ada Quill"
+          }
+         }
+        ],
+        "book_series": []
+       }
+      },
+      {
+       "position": 5,
+       "compilation": false,
+       "book": {
+        "id": 7105,
+        "title": "The Fifth Lantern",
+        "subtitle": null,
+        "pages": 300,
+        "release_year": 2011,
+        "users_count": 500,
+        "compilation": false,
+        "is_partial_book": false,
+        "canonical_id": null,
+        "image": {
+         "url": "https://assets.hardcover.app/edition/7105/cover.jpeg"
+        },
+        "contributions": [
+         {
+          "contribution": "Author",
+          "author": {
+           "id": 8001,
+           "name": "Ada Quill"
+          }
+         }
+        ],
+        "book_series": []
+       }
+      },
+      {
+       "position": 4,
+       "compilation": false,
+       "book": {
+        "id": 7104,
+        "title": "The Fourth Lantern",
+        "subtitle": null,
+        "pages": 300,
+        "release_year": 2008,
+        "users_count": 600,
+        "compilation": false,
+        "is_partial_book": false,
+        "canonical_id": null,
+        "image": {
+         "url": "https://assets.hardcover.app/edition/7104/cover.jpeg"
+        },
+        "contributions": [
+         {
+          "contribution": "Author",
+          "author": {
+           "id": 8001,
+           "name": "Ada Quill"
+          }
+         },
+         {
+          "contribution": "Narrator",
+          "author": {
+           "id": 8009,
+           "name": "Nell Voice"
+          }
+         },
+         {
+          "contribution": null,
+          "author": {
+           "id": 8002,
+           "name": "Bo Inkwell"
+          }
+         }
+        ],
+        "book_series": []
+       }
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "author": {
+  "data": {
+   "authors": [
+    {
+     "id": 8001,
+     "name": "Ada Quill"
+    }
+   ],
+   "books": [
+    {
+     "id": 7190,
+     "title": "The Lantern Cycle, Books 1-5",
+     "subtitle": null,
+     "pages": 300,
+     "release_year": 2012,
+     "users_count": 5000,
+     "compilation": true,
+     "is_partial_book": false,
+     "canonical_id": null,
+     "image": {
+      "url": "https://assets.hardcover.app/edition/7190/cover.jpeg"
+     },
+     "contributions": [
+      {
+       "contribution": "Author",
+       "author": {
+        "id": 8001,
+        "name": "Ada Quill"
+       }
+      }
+     ],
+     "book_series": []
+    },
+    {
+     "id": 7101,
+     "title": "The First Lantern",
+     "subtitle": null,
+     "pages": 300,
+     "release_year": 2001,
+     "users_count": 1200,
+     "compilation": false,
+     "is_partial_book": false,
+     "canonical_id": null,
+     "image": {
+      "url": "https://assets.hardcover.app/edition/7101/cover.jpeg"
+     },
+     "contributions": [
+      {
+       "contribution": "Author",
+       "author": {
+        "id": 8001,
+        "name": "Ada Quill"
+       }
+      }
+     ],
+     "book_series": [
+      {
+       "position": 1,
+       "featured": true,
+       "series": {
+        "id": 7001,
+        "name": "The Lantern Cycle"
+       }
+      }
+     ]
+    },
+    {
+     "id": 7301,
+     "title": "Salt Roads",
+     "subtitle": null,
+     "pages": 300,
+     "release_year": 1998,
+     "users_count": 800,
+     "compilation": false,
+     "is_partial_book": false,
+     "canonical_id": null,
+     "image": {
+      "url": "https://assets.hardcover.app/edition/7301/cover.jpeg"
+     },
+     "contributions": [
+      {
+       "contribution": "Author",
+       "author": {
+        "id": 8001,
+        "name": "Ada Quill"
+       }
+      }
+     ],
+     "book_series": []
+    },
+    {
+     "id": 7302,
+     "title": "Unwritten",
+     "subtitle": null,
+     "pages": 300,
+     "release_year": null,
+     "users_count": 650,
+     "compilation": false,
+     "is_partial_book": false,
+     "canonical_id": null,
+     "image": {
+      "url": "https://assets.hardcover.app/edition/7302/cover.jpeg"
+     },
+     "contributions": [
+      {
+       "contribution": "Author",
+       "author": {
+        "id": 8001,
+        "name": "Ada Quill"
+       }
+      }
+     ],
+     "book_series": []
+    },
+    {
+     "id": 7303,
+     "title": "Fenlight",
+     "subtitle": null,
+     "pages": 300,
+     "release_year": 2015,
+     "users_count": 640,
+     "compilation": false,
+     "is_partial_book": false,
+     "canonical_id": null,
+     "image": {
+      "url": "https://assets.hardcover.app/edition/7303/cover.jpeg"
+     },
+     "contributions": [
+      {
+       "contribution": "Author",
+       "author": {
+        "id": 8002,
+        "name": "Bo Inkwell"
+       }
+      },
+      {
+       "contribution": "Author",
+       "author": {
+        "id": 8001,
+        "name": "Ada Quill"
+       }
+      }
+     ],
+     "book_series": []
+    },
+    {
+     "id": 7304,
+     "title": "An Anthology She Edited",
+     "subtitle": null,
+     "pages": 300,
+     "release_year": 1990,
+     "users_count": 610,
+     "compilation": false,
+     "is_partial_book": false,
+     "canonical_id": null,
+     "image": {
+      "url": "https://assets.hardcover.app/edition/7304/cover.jpeg"
+     },
+     "contributions": [
+      {
+       "contribution": "Editor",
+       "author": {
+        "id": 8001,
+        "name": "Ada Quill"
+       }
+      }
+     ],
+     "book_series": []
+    },
+    {
+     "id": 7391,
+     "title": "salt roads",
+     "subtitle": null,
+     "pages": 300,
+     "release_year": 1999,
+     "users_count": 12,
+     "compilation": false,
+     "is_partial_book": false,
+     "canonical_id": null,
+     "image": {
+      "url": "https://assets.hardcover.app/edition/7391/cover.jpeg"
+     },
+     "contributions": [
+      {
+       "contribution": "Author",
+       "author": {
+        "id": 8001,
+        "name": "Ada Quill"
+       }
+      }
+     ],
+     "book_series": []
+    }
+   ]
+  }
+ }
+}

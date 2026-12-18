@@ -5152,6 +5152,13 @@ Stage Adaptations*). Not a cutover gate.
   book's title plus *The Play*, *Part n of m* or a boxed set is no match by
   title, and is not proposed. A genuine `: subtitle` (*Piranesi: …*) still
   matches as now.
+- **The title test is started** (from TASK-285, 5.55, PR #510):
+  `partOrAdaptation` in `src/lib/book-match.ts` knows *: The Play*, *Part n of
+  m*, *(n of m)*, *[Dramatized Adaptation]* and a boxed set, for the series and
+  author lists; `decideMatch` doesn't ask it yet. It reads the title only:
+  *Lords and Ladies*, the novel, has the subtitle *Play*. Hardcover's own
+  `is_partial_book` and `canonical_id` (a second record names the one it
+  repeats) also say it, for a request that asks for them.
 
 **Check:** `npm test`: `decide` and `decideMatch`, given a search whose results
 are *Guards! Guards!: The Play* and *Guards! Guards!* by Terry Pratchett, match

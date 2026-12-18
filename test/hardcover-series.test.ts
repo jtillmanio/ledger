@@ -5,14 +5,32 @@
 // same file), and the request that asks for them: each book cached as
 // `book:<id>` for 7 days, one request for the books not cached, a 429 held as
 // every Hardcover request is. Against the TEST database with a stubbed fetch.
+//
+// Task 5.55 (TASK-285, D-250): a whole series, or everything by an author, from
+// POST /api/books/search/list. What lists and in what order (AC-1, AC-2), what
+// your library has of it in one query (AC-3), and the cache, the hold and the
+// failures (AC-4), with the invented answers in test/fixtures/hardcover-lists.json.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";
+import type { BookListAnswer } from "../src/app/api/books/search/list/route";
+import { partOrAdaptation } from "../src/lib/book-match";
 import { testSql, truncateAll } from "./db";
+import LISTS from "./fixtures/hardcover-lists.json";
 import RECORDED from "./fixtures/hardcover-series.json";
 
 const HC = "https://api.hardcover.app/v1/graphql";
+const USER = "test-user";
+const TOKEN = "hc-test-token";
+
+vi.mock("@/lib/auth", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/lib/auth")>()),
+  apiUserId: async () => USER,
+}));
+
 const sql = testSql();
 let hc: typeof import("../src/lib/hardcover");
+let queries: typeof import("../src/db/queries");
+let route: typeof import("../src/app/api/books/search/list/route");
 let appSql: { end: () => Promise<void> };
 
 /** The variables of every request that reached Hardcover. */
@@ -23,6 +41,8 @@ beforeAll(async () => {
   // src/db reads DATABASE_URL at import time: point it at the TEST database before anything imports it.
   process.env.DATABASE_URL = requireTestUrl();
   hc = await import("../src/lib/hardcover");
+  queries = await import("../src/db/queries");
+  route = await import("../src/app/api/books/search/list/route");
   appSql = (await import("../src/db")).sql;
 });
 
@@ -34,7 +54,7 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  process.env.HARDCOVER_API_TOKEN = "hc-test-token";
+  process.env.HARDCOVER_API_TOKEN = TOKEN;
   calls = [];
   hardcover = () => Response.json(RECORDED);
   vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
@@ -43,6 +63,7 @@ beforeEach(async () => {
     return hardcover();
   }));
   await truncateAll(sql);
+  await sql`INSERT INTO users (id, name) VALUES (${USER}, 'Test')`;
 });
 
 const byBook = () => hc.seriesByBook(RECORDED.data);
@@ -163,5 +184,259 @@ describe("asking Hardcover for books' series", () => {
     delete process.env.HARDCOVER_API_TOKEN;
     expect(await hc.seriesOfBooks([9001])).toEqual({ status: "unconfigured" });
     expect(calls).toEqual([]);
+  });
+});
+
+const post = (body: unknown) => route.POST(new Request("http://test/api/books/search/list", {
+  method: "POST", body: JSON.stringify(body), headers: { "content-type": "application/json" } }));
+async function list(body: unknown): Promise<BookListAnswer> {
+  const res = await post(body);
+  expect(res.status).toBe(200);
+  return await res.json() as BookListAnswer;
+}
+const titles = (books: { title: string }[]) => books.map((b) => b.title);
+const cacheRows = () => sql<{ key: string; body: unknown }[]>`SELECT key, body FROM hardcover_cache ORDER BY key`;
+
+type RawBook = Record<string, unknown> & { id: number; title: string };
+type RawEntry = { position: number | null; compilation: boolean; book: RawBook };
+const entries = LISTS.series.data.series[0].book_series as unknown as RawEntry[];
+const written = LISTS.author.data.books as unknown as RawBook[];
+/** The invented series with these entries in place of its own. */
+const seriesAnswer = (book_series: RawEntry[]) => () =>
+  Response.json({ data: { series: [{ id: 7001, name: "The Lantern Cycle", book_series }] } });
+const authorAnswer = (books: RawBook[]) => () =>
+  Response.json({ data: { authors: [{ id: 8001, name: "Ada Quill" }], books } });
+/** An entry like book 1's, with its own id, title, position and whatever else differs. */
+const entry = (id: number, title: string, position: number | null, more: Record<string, unknown> = {}): RawEntry =>
+  ({ position, compilation: false, book: { ...entries.find((e) => e.book.id === 7101)!.book, subtitle: null, id, title, ...more } });
+
+describe("a whole series (TASK-285, AC-1)", () => {
+  beforeEach(() => { hardcover = () => Response.json(LISTS.series); });
+
+  it("lists its five main books in order and the novella apart, with no boxed set and no second record", async () => {
+    const answer = await list({ series: 7001 });
+    expect(answer).toMatchObject({ status: "ok", name: "The Lantern Cycle", more: false });
+    expect(answer.books.map((b) => [b.position, b.hardcoverId, b.title])).toEqual([
+      [1, 7101, "The First Lantern"], [2, 7102, "The Second Lantern"], [3, 7103, "The Third Lantern"],
+      [4, 7104, "The Fourth Lantern"], [5, 7105, "The Fifth Lantern"]]);
+    expect(answer.extras.map((b) => [b.position, b.title])).toEqual([[2.5, "A Small Flame"]]);
+  });
+
+  it("gives each book as a search result has it, in the series asked for, a narrator no author", async () => {
+    const { books } = await list({ series: 7001 });
+    expect(books[0]).toEqual({
+      hardcoverId: 7101, title: "The First Lantern", subtitle: "Book One of the Lantern Cycle", authors: ["Ada Quill"], authorIds: [8001],
+      series: "The Lantern Cycle", seriesId: 7001, position: 1, year: 2001, pages: 300,
+      coverUrl: "https://assets.hardcover.app/edition/7101/cover.jpeg", library: null,
+    });
+    expect(books[3]).toMatchObject({ authors: ["Ada Quill", "Bo Inkwell"], authorIds: [8001, 8002] });
+  });
+
+  it("asks Hardcover once, for that series, and again only after 7 days", async () => {
+    const first = await list({ series: 7001 });
+    expect(calls).toHaveLength(1);
+    expect(calls[0].variables).toMatchObject({ id: 7001 });
+    expect((await cacheRows()).map((r) => r.key)).toEqual(["series:7001"]);
+    expect(await list({ series: 7001 })).toEqual(first);
+    expect(calls).toHaveLength(1);
+
+    await sql`UPDATE hardcover_cache SET fetched_at = now() - interval '8 days'`;
+    await list({ series: 7001 });
+    expect(calls).toHaveLength(2);
+  });
+
+  it("leaves out a part, a dramatization, a play and a record Hardcover marks as another's", async () => {
+    hardcover = seriesAnswer([...entries,
+      entry(7201, "Die erste Laterne, erster Band", 1.1, { is_partial_book: true }),
+      entry(7202, "The First Lantern, Part 1 of 2", 1.2, { is_partial_book: null }),
+      entry(7203, "The Third Lantern: The Play", null),
+      entry(7204, "La troisième lanterne", null, { canonical_id: 7103 }),
+      entry(7205, "The Lantern Cycle Boxed Set", null),
+    ]);
+    const answer = await list({ series: 7001 });
+    expect(answer.books).toHaveLength(5);
+    expect(titles(answer.extras)).toEqual(["A Small Flame"]);
+  });
+
+  it("lists extras by position, one with none last, two at one position both, and no title twice", async () => {
+    hardcover = seriesAnswer([
+      entry(7211, "A Lantern Companion", null), entry(7212, "Wick", 2.5), ...entries,
+      entry(7213, "The Third Lantern", null), entry(7214, "A Small Flame", null, { users_count: 1 }), entry(7215, "Before the Lantern", 0.5),
+    ]);
+    const { books, extras } = await list({ series: 7001 });
+    expect(books).toHaveLength(5);
+    expect(titles(extras)).toEqual(["Before the Lantern", "Wick", "A Small Flame", "A Lantern Companion"]);
+  });
+
+  it("says there is more when the series is longer than one request asks for", async () => {
+    const long = Array.from({ length: 201 }, (_, i) => entry(9000 + i, `Issue ${i + 1}`, i + 1));
+    hardcover = seriesAnswer(long);
+    const answer = await list({ series: 7001 });
+    expect(answer.books).toHaveLength(200);
+    expect(answer.more).toBe(true);
+    expect(calls[0].variables).toEqual({ id: 7001, limit: 201 });
+  });
+
+  it("a series Hardcover doesn't have lists nothing", async () => {
+    hardcover = () => Response.json({ data: { series: [] } });
+    expect(await list({ series: 4242 })).toMatchObject({ status: "ok", name: null, books: [], extras: [], more: false });
+  });
+});
+
+describe("a title that is a part or an adaptation (4.7's, AC-1)", () => {
+  it.each(["Guards! Guards!: The Play", "The Eye of the World, Part 2 of 2: To The Blight", "Words of Radiance (5 of 5) [Dramatized Adaptation]",
+    "The Lantern Cycle Boxed Set", "Lanterns Box Set: Books 1-3"])("%s is one", (title) => expect(partOrAdaptation(title)).toBe(true));
+
+  it.each(["Guards! Guards!", "The Playbook", "Henry IV, Part 1", "Piranesi: The Complete Etchings", "The Player of Games", "Part of the Furniture",
+    "Small Gods: A Discworld Graphic Novel"])("%s is not", (title) => expect(partOrAdaptation(title)).toBe(false));
+
+  it("a novel whose subtitle is Play still lists", async () => {
+    hardcover = seriesAnswer([entry(7221, "Lords of Lanterns", 1, { subtitle: "Play" })]);
+    expect(titles((await list({ series: 7001 })).books)).toEqual(["Lords of Lanterns"]);
+  });
+});
+
+describe("the request leaves out what a list never shows, so its limit counts real books (TASK-285)", () => {
+  it.each([["series", 7001, LISTS.series], ["author", 8001, LISTS.author]])("%s", async (kind, id, body) => {
+    hardcover = () => Response.json(body);
+    await list({ [kind]: id });
+    for (const rule of ["compilation: {_eq: false}", "canonical_id: {_is_null: true}", "{is_partial_book: {_eq: false}}"]) {
+      expect(calls[0].query).toContain(rule);
+    }
+  });
+});
+
+describe("everything by an author (TASK-285, AC-2)", () => {
+  beforeEach(() => { hardcover = () => Response.json(LISTS.author); });
+
+  it("lists each real book once, by year, a missing year last", async () => {
+    const answer = await list({ author: 8001 });
+    expect(answer).toMatchObject({ status: "ok", name: "Ada Quill", extras: [], more: false });
+    // Salt Roads is the most read of its two records; the compilation and the anthology with no author are out.
+    expect(answer.books.map((b) => [b.year, b.hardcoverId, b.title])).toEqual([
+      [1998, 7301, "Salt Roads"], [2001, 7101, "The First Lantern"], [2015, 7303, "Fenlight"], [null, 7302, "Unwritten"]]);
+    expect(answer.books[1]).toMatchObject({ series: "The Lantern Cycle", seriesId: 7001, position: 1 });
+    expect(answer.books[0]).toMatchObject({ series: null, seriesId: null, position: null });
+  });
+
+  it("asks once, for the 100 most read, caches it under the author, and says when there are more", async () => {
+    hardcover = authorAnswer(Array.from({ length: 101 }, (_, i) => ({ ...written[2], id: 9000 + i, title: `Novel ${i + 1}`, users_count: 500 - i })));
+    const answer = await list({ author: 8001 });
+    expect(answer.books).toHaveLength(100);
+    expect(titles(answer.books)).not.toContain("Novel 101");
+    expect(answer.more).toBe(true);
+    await list({ author: 8001 });
+    expect(calls).toHaveLength(1);
+    expect(calls[0].variables).toEqual({ id: 8001, limit: 101 });
+    expect(calls[0].query).toMatch(/order_by: \[\{users_count: desc/);
+    expect((await cacheRows()).map((r) => r.key)).toEqual(["author:8001"]);
+  });
+
+  it("two books whose titles have no Latin letter are two books", async () => {
+    hardcover = authorAnswer([{ ...written[2], id: 7401, title: "Слова" }, { ...written[2], id: 7402, title: "Клятва" }]);
+    expect((await list({ author: 8001 })).books).toHaveLength(2);
+  });
+});
+
+describe("what your library has of the list (TASK-285, AC-3)", () => {
+  async function libraryBook(id: string, title: string, author: string, more: { hardcoverId?: number; calibreId?: number; deleted?: boolean } = {}) {
+    const authorId = author.toLowerCase().replace(/[^a-z]+/g, "-");
+    await sql`INSERT INTO authors (id, name) VALUES (${authorId}, ${author}) ON CONFLICT DO NOTHING`;
+    await sql`INSERT INTO books (id, title, author_id, hardcover_id, calibre_id, deleted_at)
+      VALUES (${id}, ${title}, ${authorId}, ${more.hardcoverId ?? null}, ${more.calibreId ?? null}, ${more.deleted ? new Date() : null})`;
+  }
+  beforeEach(() => { hardcover = () => Response.json(LISTS.series); });
+
+  it("says which you have, by Hardcover's id or by title and any author, with its status and the formats you own", async () => {
+    await libraryBook("first", "Lantern the First", "Someone Else", { hardcoverId: 7101, calibreId: 12 });
+    await libraryBook("second", "The Second Lantern", "Ada Quill");
+    await libraryBook("fourth", "the fourth lantern", "Bo Inkwell");
+    await libraryBook("flame", "A Small Flame", "Ada Quill");
+    await libraryBook("third-other", "The Third Lantern", "A Different Writer");
+    await libraryBook("fifth-removed", "The Fifth Lantern", "Ada Quill", { hardcoverId: 7105, deleted: true });
+    await sql`INSERT INTO owned_copies (book_id, format) VALUES ('first', 'audio'), ('first', 'physical'), ('flame', 'audio')`;
+    await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${USER}, 'first', 'read'), (${USER}, 'fourth', 'reading')`;
+
+    const { books, extras } = await list({ series: 7001 });
+    expect(books.map((b) => b.library)).toEqual([
+      { id: "first", title: "Lantern the First", status: "read", owned: ["physical", "audio", "ebook"] },
+      { id: "second", title: "The Second Lantern", status: null, owned: [] },
+      null,
+      { id: "fourth", title: "the fourth lantern", status: "reading", owned: [] },
+      null,
+    ]);
+    expect(extras[0].library).toEqual({ id: "flame", title: "A Small Flame", status: null, owned: ["audio"] });
+  });
+
+  it("a book with Hardcover's id is yours before one with the title", async () => {
+    await libraryBook("a-by-title", "The First Lantern", "Ada Quill");
+    await libraryBook("z-by-id", "Lantern One", "Ada Quill", { hardcoverId: 7101 });
+    expect((await list({ series: 7001 })).books[0].library?.id).toBe("z-by-id");
+  });
+
+  it("takes one query however long the list is", async () => {
+    await libraryBook("second", "The Second Lantern", "Ada Quill");
+    const seen: string[] = [];
+    const logged = (await import("../src/db")).sql as unknown as { options: { debug: unknown } };
+    const before = logged.options.debug;
+    logged.options.debug = (_c: number, query: string) => { seen.push(query); };
+    try {
+      const books = Array.from({ length: 60 }, (_, i) => ({ hardcoverId: 7101 + i, title: i === 1 ? "The Second Lantern" : `T${i}`, authors: ["Ada Quill", "Bo Inkwell"] }));
+      const mine = await queries.libraryMatches(USER, books);
+      expect([...mine.keys()]).toEqual([7102]);
+    } finally {
+      logged.options.debug = before;
+    }
+    expect(seen).toHaveLength(1);
+  });
+});
+
+describe("when Hardcover can't answer (TASK-285, AC-4)", () => {
+  it.each([{ series: 7001 }, { author: 8001 }])("%o: no token asks nothing and answers unconfigured", async (asked) => {
+    delete process.env.HARDCOVER_API_TOKEN;
+    expect(await list(asked)).toMatchObject({ status: "unconfigured", name: null, books: [], extras: [] });
+    expect(calls).toEqual([]);
+    expect(await cacheRows()).toEqual([]);
+  });
+
+  it("a 429 is kept as the hold, shared with every other request, and answers the seconds left", async () => {
+    hardcover = () => new Response("slow down", { status: 429, headers: { "Retry-After": "30" } });
+    expect(await list({ series: 7001 })).toMatchObject({ status: "rate_limited", retryIn: 30, books: [] });
+    expect(await cacheRows()).toEqual([{ key: "hold", body: { retryAfter: 30 } }]);
+    const held = await list({ author: 8001 });
+    expect(held.status).toBe("rate_limited");
+    expect(held.retryIn).toBeGreaterThan(0);
+    expect(held.retryIn).toBeLessThanOrEqual(30);
+    expect(calls).toHaveLength(1);
+  });
+
+  it("a request that throws, a 500, GraphQL errors or an answer of another shape is error, and writes no row", async () => {
+    const failures: (() => Response)[] = [
+      () => { throw new TypeError("fetch failed"); },
+      () => new Response("down", { status: 500 }),
+      () => Response.json({ errors: [{ message: "bad query" }] }),
+      () => Response.json({ data: {} }),
+    ];
+    for (const failure of failures) {
+      for (const asked of [{ series: 7001 }, { author: 8001 }]) {
+        hardcover = failure;
+        expect(await list(asked)).toMatchObject({ status: "error", books: [], extras: [] });
+      }
+    }
+    expect(calls).toHaveLength(8);
+    expect(await cacheRows()).toEqual([]);
+  });
+
+  it("anything but one whole id is a 400 that asks nothing", async () => {
+    for (const body of [null, {}, { series: 0 }, { series: "7001" }, { author: 1.5 }, { series: 2 ** 31 }, { series: 7001, author: 8001 }]) {
+      expect((await post(body)).status).toBe(400);
+    }
+    expect(calls).toEqual([]);
+  });
+
+  it("no answer carries the token", async () => {
+    hardcover = () => Response.json(LISTS.series);
+    const res = await post({ series: 7001 });
+    expect(await res.text() + [...res.headers].join()).not.toContain(TOKEN);
   });
 });

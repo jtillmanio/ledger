@@ -2014,6 +2014,49 @@ export async function librarySearch(
   `;
 }
 
+/** Your library's book for one Hardcover lists (task 5.55): your status for it, and the formats you own, as `bookList` gives them. */
+export type LibraryMatch = { id: string; title: string; status: string | null; owned: ("physical" | "audio" | "ebook")[] };
+
+/**
+ * Which books of a long Hardcover list you have (task 5.55, D-250), by their
+ * Hardcover id, in one query: matched as `addBook` matches one, by
+ * `hardcover_id`, else by the title and the first listed author who has it
+ * (D-61). Each has at least one author, as every listed book does. A book you
+ * don't have is missing from the answer.
+ */
+export async function libraryMatches(
+  userId: string, books: { hardcoverId: number; title: string; authors: string[] }[],
+): Promise<Map<number, LibraryMatch>> {
+  if (books.length === 0) return new Map();
+  const pairs = books.flatMap((b) => b.authors.map((author) => ({ id: b.hardcoverId, title: b.title, author })));
+  const rows = await sql<(LibraryMatch & { asked: number })[]>`
+    WITH q AS (
+      SELECT * FROM unnest(${pairs.map((p) => p.id)}::int[], ${pairs.map((p) => p.title)}::text[], ${pairs.map((p) => p.author)}::text[])
+        WITH ORDINALITY AS q(asked, title, author, i)
+    ), mine AS (
+      SELECT DISTINCT ON (m.asked) m.asked, m.id
+      FROM (
+        SELECT q.asked, b.id, 0 AS rank FROM q JOIN books b ON b.hardcover_id = q.asked AND b.deleted_at IS NULL
+        UNION ALL
+        SELECT q.asked, b.id, q.i FROM q
+        JOIN books b ON lower(b.title) = lower(q.title) AND b.deleted_at IS NULL
+        JOIN authors a ON a.id = b.author_id AND lower(a.name) = lower(q.author)
+      ) m
+      ORDER BY m.asked, m.rank, m.id
+    )
+    SELECT mine.asked, b.id, b.title, st.status,
+           array_remove(ARRAY[CASE WHEN EXISTS (SELECT 1 FROM owned_copies oc WHERE oc.book_id = b.id AND oc.format = 'physical')
+                                   THEN 'physical' END,
+                              CASE WHEN EXISTS (SELECT 1 FROM owned_copies oc WHERE oc.book_id = b.id AND oc.format = 'audio')
+                                   THEN 'audio' END,
+                              CASE WHEN b.calibre_id IS NOT NULL THEN 'ebook' END], NULL) AS owned
+    FROM mine
+    JOIN books b ON b.id = mine.id
+    LEFT JOIN book_status st ON st.book_id = b.id AND st.user_id = ${userId}
+  `;
+  return new Map(rows.map(({ asked, ...book }) => [asked, book]));
+}
+
 /** Your words per page (architecture § Metadata sources), or the column's default when you have no settings yet. */
 export async function wordsPerPage(userId: string): Promise<number> {
   const [row] = await sql<{ wpp: number }[]>`

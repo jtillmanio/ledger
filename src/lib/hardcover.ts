@@ -20,19 +20,26 @@
  * Hardcover calls it complete, and caches each book as `book:<id>`. The
  * backfill refreshes `book_series` from it (`src/db/backfill.ts`), and
  * `etl/enrich_books.py` reads the same fields with the same pick rule.
+ *
+ * A whole series, or everything by an author (task 5.55, D-250):
+ * `listHardcover`, for `POST /api/books/search/list`, asks once by the id a
+ * result carries and caches the answer as `series:<id>` or `author:<id>`.
  */
 import { and, eq, gt, inArray, sql } from "drizzle-orm";
 import { db, hardcoverCache } from "@/db";
+import { cleanKey, partOrAdaptation } from "./book-match";
 
 export const HARDCOVER_API = "https://api.hardcover.app/v1/graphql";
 /** Where Hardcover's covers live: the add saves no cover from anywhere else. */
 export const COVERS = "https://assets.hardcover.app/";
 /** A cached answer is served this long, then asked again (D-62, as D-53). */
 export const FRESH_DAYS = 7;
-/** The 429's row. Every other key starts with `search:`, `isbn:` or `book:`. */
+/** The 429's row. Every other key starts with `search:`, `isbn:`, `book:`, `series:` or `author:`. */
 export const HOLD_KEY = "hold";
 /** Results a search asks for. */
 export const LIMIT = 10;
+/** Books a whole series or author lists at most: an author's most read (D-250). One more is asked for, to know there are more. */
+export const LIST_LIMIT = { series: 200, author: 100 } as const;
 const TIMEOUT_MS = 10_000;
 const USER_AGENT = "Ledger/1.0 (personal reading ledger; add flow)";
 
@@ -45,9 +52,35 @@ const EDITIONS_QUERY = `query Edition($isbn13: [String!], $isbn10: [String!]) {
     pages image { url }
     book {
       id title subtitle pages release_year compilation users_count image { url }
-      contributions { contribution author { name } }
-      book_series { position featured series { name } }
+      contributions { contribution author { id name } }
+      book_series { position featured series { id name } }
     }
+  }
+}`;
+// What a list never shows, left out by the request so its limit counts real books: Hardcover has 285 entries for
+// Discworld, most of them translations that name the record they repeat (`canonical_id`). `is_partial_book` can be null.
+const REAL_BOOK = "compilation: {_eq: false}, canonical_id: {_is_null: true}, _or: [{is_partial_book: {_is_null: true}}, {is_partial_book: {_eq: false}}]";
+const LISTED = `id title subtitle pages release_year users_count compilation is_partial_book canonical_id image { url }
+      contributions { contribution author { id name } }`;
+/** A series' entries, in order (the fields of both lists checked against the API on 2026-12-18). */
+const SERIES_QUERY = `query Series($id: Int!, $limit: Int!) {
+  series(where: {id: {_eq: $id}}) {
+    id name
+    book_series(where: {compilation: {_eq: false}, book: {${REAL_BOOK}}},
+      order_by: [{position: asc_nulls_last}, {book: {users_count: desc}}], limit: $limit) {
+      position compilation
+      book { ${LISTED} }
+    }
+  }
+}`;
+/** The books an author wrote, most read first. */
+const AUTHOR_QUERY = `query Author($id: Int!, $limit: Int!) {
+  authors(where: {id: {_eq: $id}}) { id name }
+  books(where: {${REAL_BOOK},
+      contributions: {author_id: {_eq: $id}, _or: [{contribution: {_is_null: true}}, {contribution: {_eq: "Author"}}]}},
+    order_by: [{users_count: desc}, {id: asc}], limit: $limit) {
+    ${LISTED}
+    book_series { position featured series { id name } }
   }
 }`;
 /**
@@ -72,7 +105,11 @@ export type HardcoverBook = {
   subtitle: string | null;
   /** Every author Hardcover names, at least one; the add saves the first (D-61). */
   authors: string[];
+  /** Each author's Hardcover id, in `authors`' order; null for a narrator a search names, or where the answer has none (cached before task 5.55). */
+  authorIds: (number | null)[];
   series: string | null;
+  /** The id of `series`; null with no series, or where the answer has none. */
+  seriesId: number | null;
   position: number | null;
   year: number | null;
   pages: number | null;
@@ -103,14 +140,15 @@ type Ranked = HardcoverBook & { readers: number; compilation: boolean };
 type Img = { image?: { url?: unknown } | null };
 type SearchDoc = Img & {
   id?: unknown; title?: unknown; subtitle?: unknown; author_names?: unknown; compilation?: unknown;
-  users_count?: unknown; release_year?: unknown; pages?: unknown;
-  featured_series?: { position?: unknown; series?: { name?: unknown } | null } | null; series_names?: unknown;
+  users_count?: unknown; release_year?: unknown; pages?: unknown; contributions?: unknown;
+  featured_series?: { position?: unknown; series?: { id?: unknown; name?: unknown } | null } | null; series_names?: unknown;
 };
+type Contribution = { contribution?: unknown; author?: { id?: unknown; name?: unknown } | null };
 type EditionBook = Img & {
   id?: unknown; title?: unknown; subtitle?: unknown; pages?: unknown; release_year?: unknown;
-  compilation?: unknown; users_count?: unknown;
-  contributions?: { contribution?: unknown; author?: { name?: unknown } | null }[] | null;
-  book_series?: { position?: unknown; featured?: unknown; series?: { name?: unknown } | null }[] | null;
+  compilation?: unknown; users_count?: unknown; is_partial_book?: unknown; canonical_id?: unknown;
+  contributions?: Contribution[] | null;
+  book_series?: { position?: unknown; featured?: unknown; series?: { id?: unknown; name?: unknown } | null }[] | null;
 };
 type Edition = Img & { pages?: unknown; book?: EditionBook | null };
 
@@ -131,18 +169,44 @@ const image = (o: Img | null | undefined) => {
   return url && url.startsWith(COVERS) ? url : null;
 };
 
+/** The authors among a book's contributions, with their ids. */
+const authorsOf = (contributions: Contribution[] | null | undefined) => (contributions ?? []).flatMap((c) => {
+  const name = isAuthor(c?.contribution) ? str(c?.author?.name) : null;
+  return name ? [{ name, id: whole(c.author?.id) }] : [];
+});
+
 function fromSearch(d: SearchDoc): Ranked | null {
   const hardcoverId = whole(d.id);
   const title = str(d.title);
   if (!hardcoverId || !title) return null;
   const featured = str(d.featured_series?.series?.name);
   const named = Array.isArray(d.series_names) ? d.series_names.map(str).find(Boolean) ?? null : null;
+  const authors = Array.isArray(d.author_names) ? d.author_names.flatMap((a) => str(a) ?? []) : [];
+  const wrote = authorsOf(Array.isArray(d.contributions) ? d.contributions : []);
   return {
     hardcoverId, title, subtitle: subtitleOf(title, d.subtitle),
-    authors: Array.isArray(d.author_names) ? d.author_names.flatMap((a) => str(a) ?? []) : [],
-    series: featured ?? named, position: featured ? position(d.featured_series?.position) : null,
+    authors, authorIds: authors.map((name) => wrote.find((a) => a.name === name)?.id ?? null),
+    series: featured ?? named, seriesId: featured ? whole(d.featured_series?.series?.id) : null,
+    position: featured ? position(d.featured_series?.position) : null,
     year: whole(d.release_year), pages: whole(d.pages), coverUrl: image(d),
     readers: whole(d.users_count) ?? 0, compilation: d.compilation === true,
+  };
+}
+
+/** A book record, with the series Hardcover features for it, else its first. */
+function fromBook(b: EditionBook | null | undefined): Ranked | null {
+  const hardcoverId = whole(b?.id);
+  const title = str(b?.title);
+  if (!b || !hardcoverId || !title) return null;
+  const series = [...(b.book_series ?? [])].sort((x, y) => Number(y.featured === true) - Number(x.featured === true))
+    .find((s) => str(s.series?.name));
+  const authors = authorsOf(b.contributions);
+  return {
+    hardcoverId, title, subtitle: subtitleOf(title, b.subtitle),
+    authors: authors.map((a) => a.name), authorIds: authors.map((a) => a.id),
+    series: str(series?.series?.name), seriesId: whole(series?.series?.id), position: series ? position(series.position) : null,
+    year: whole(b.release_year), pages: whole(b.pages), coverUrl: image(b),
+    readers: whole(b.users_count) ?? 0, compilation: b.compilation === true,
   };
 }
 
@@ -152,20 +216,15 @@ function fromSearch(d: SearchDoc): Ranked | null {
  * whose count runs high (1.14c, D-130). The cover is the edition's first.
  */
 function fromEdition(e: Edition): Ranked | null {
-  const b = e.book;
-  const hardcoverId = whole(b?.id);
-  const title = str(b?.title);
-  if (!b || !hardcoverId || !title) return null;
-  const series = [...(b.book_series ?? [])].sort((x, y) => Number(y.featured === true) - Number(x.featured === true))
-    .find((s) => str(s.series?.name));
-  return {
-    hardcoverId, title, subtitle: subtitleOf(title, b.subtitle),
-    authors: (b.contributions ?? []).flatMap((c) => (isAuthor(c.contribution) ? str(c.author?.name) ?? [] : [])),
-    series: str(series?.series?.name), position: series ? position(series.position) : null,
-    year: whole(b.release_year), pages: whole(b.pages) ?? whole(e.pages), coverUrl: image(e) ?? image(b),
-    readers: whole(b.users_count) ?? 0, compilation: b.compilation === true,
-  };
+  const book = fromBook(e.book);
+  return book && { ...book, pages: book.pages ?? whole(e.pages), coverUrl: image(e) ?? book.coverUrl };
 }
+
+/** A book as it is shown: without what only ranks and filters it. */
+const shown = (r: Ranked): HardcoverBook => ({
+  hardcoverId: r.hardcoverId, title: r.title, subtitle: r.subtitle, authors: r.authors, authorIds: r.authorIds,
+  series: r.series, seriesId: r.seriesId, position: r.position, year: r.year, pages: r.pages, coverUrl: r.coverUrl,
+});
 
 /**
  * The books a cached body holds, by its key: a search's `results` (its
@@ -185,10 +244,77 @@ export function toBooks(key: string, body: unknown): HardcoverBook[] {
     return true;
   });
   // Array.prototype.sort is stable: equal readers keep Hardcover's order.
-  return kept.sort((a, b) => b.readers - a.readers).map((r) => ({
-    hardcoverId: r.hardcoverId, title: r.title, subtitle: r.subtitle, authors: r.authors,
-    series: r.series, position: r.position, year: r.year, pages: r.pages, coverUrl: r.coverUrl,
+  return kept.sort((a, b) => b.readers - a.readers).map(shown);
+}
+
+export type ListKind = keyof typeof LIST_LIMIT;
+
+/** A whole series, or everything by an author (task 5.55, D-250). */
+export type HardcoverList = {
+  /** The series' or author's name; null when Hardcover has no such id. */
+  name: string | null;
+  /** A series' main books (whole-number positions) in order; an author's books by year, a missing year last. */
+  books: HardcoverBook[];
+  /** A series' novellas and extras: a fractional position, then none. Always empty for an author. */
+  extras: HardcoverBook[];
+  /** Hardcover has more than LIST_LIMIT: these are the first of a series, the most read of an author. */
+  more: boolean;
+};
+
+type SeriesRow = { id?: unknown; name?: unknown; book_series?: { position?: unknown; compilation?: unknown; book?: EditionBook | null }[] | null };
+type AuthorData = { authors?: { id?: unknown; name?: unknown }[] | null; books?: EditionBook[] | null };
+
+/** A record a list may show: one whole book, with an author, and not a second record Hardcover has tied to the first. */
+function listed(b: EditionBook | null | undefined): Ranked | null {
+  const book = fromBook(b);
+  if (!book || book.compilation || b?.is_partial_book === true || b?.canonical_id != null) return null;
+  return book.authors.length && !partOrAdaptation(book.title) ? book : null;
+}
+
+/** Ascending, what has no number last. The sort is stable, so ties stay most read first. */
+const lastIfNone = (a: number | null, b: number | null) => (a ?? Infinity) === (b ?? Infinity) ? 0 : (a ?? Infinity) - (b ?? Infinity);
+
+/** A title as two records of one book share it (D-61); one with no Latin letter or digit has no key of its own. */
+const titleKey = (b: Ranked) => cleanKey(b.title) || b.title.toLowerCase();
+
+/** The first book of each key, so the most read of a list in readers order; none whose key is `taken`. */
+function firstOfEach<K>(books: Ranked[], key: (b: Ranked) => K, taken: K[] = []): Ranked[] {
+  const seen = new Set(taken);
+  return books.filter((b) => !seen.has(key(b)) && seen.add(key(b)));
+}
+
+/**
+ * The list a cached `series:` or `author:` body holds. Two records at one
+ * whole-number position of a series are one book, the most read kept (a
+ * translation Hardcover hasn't tied to its book yet); anywhere else, two of
+ * one title are.
+ */
+export function toList(kind: ListKind, body: unknown): HardcoverList {
+  const limit = LIST_LIMIT[kind];
+  const byReaders = (books: (Ranked | null)[]) => books.flatMap((b) => b ?? []).sort((a, b) => b.readers - a.readers);
+  if (kind === "author") {
+    const { authors, books } = body as AuthorData;
+    const mine = byReaders((books ?? []).slice(0, limit).map(listed));
+    return {
+      name: str(authors?.[0]?.name), extras: [], more: (books ?? []).length > limit,
+      books: firstOfEach(mine, titleKey).sort((a, b) => lastIfNone(a.year, b.year)).map(shown),
+    };
+  }
+  const series = (body as { series: SeriesRow[] }).series[0];
+  const name = str(series?.name);
+  const entries = series?.book_series ?? [];
+  const all = byReaders(entries.slice(0, limit).map((e) => {
+    const book = e.compilation === true ? null : listed(e.book);
+    return book && { ...book, series: name, seriesId: whole(series.id), position: position(e.position) };
   }));
+  const isMain = (b: Ranked) => Number.isInteger(b.position);
+  const main = firstOfEach(all.filter(isMain), (b) => b.position);
+  const extras = firstOfEach(all.filter((b) => !isMain(b)), titleKey, main.map(titleKey));
+  const order = (a: Ranked, b: Ranked) => lastIfNone(a.position, b.position);
+  return {
+    name, more: entries.length > limit,
+    books: main.sort(order).map(shown), extras: extras.sort(order).map(shown),
+  };
 }
 
 /** One series a book is in, as Hardcover gives it (task 5.43, D-224). */
@@ -296,8 +422,10 @@ function authorization(): string | null {
 
 /** What one answer's `data` holds for its key, or undefined when it isn't that. */
 function bodyOf(key: string, data: unknown): unknown {
-  const d = data as { search?: { results?: unknown }; editions?: unknown } | null;
+  const d = data as { search?: { results?: unknown }; editions?: unknown; series?: unknown; authors?: unknown; books?: unknown } | null;
   if (key.startsWith("isbn:")) return Array.isArray(d?.editions) ? d.editions : undefined;
+  if (key.startsWith("series:")) return Array.isArray(d?.series) ? d : undefined;
+  if (key.startsWith("author:")) return Array.isArray(d?.authors) && Array.isArray(d.books) ? d : undefined;
   let results = d?.search?.results;
   if (typeof results === "string") {
     try { results = JSON.parse(results); } catch { return undefined; }
@@ -305,30 +433,48 @@ function bodyOf(key: string, data: unknown): unknown {
   return Array.isArray((results as { hits?: unknown })?.hits) ? results : undefined;
 }
 
-/** Hardcover's books for a query: from the cache when it is fresh, else asked once. */
-export async function searchHardcover(q: string): Promise<HardcoverAnswer> {
+type Failed = Exclude<HardcoverAnswer, { status: "ok" }>;
+
+/** The body a key holds: from the cache when it is fresh, else asked once and kept. */
+async function bodyFor(
+  key: string, request: { query: string; variables: Record<string, unknown> },
+): Promise<{ status: "ok"; body: unknown; cached: boolean } | Failed> {
   const auth = authorization();
   if (!auth) return { status: "unconfigured" };
 
-  const key = queryKey(q);
   const [cached] = await db.select({ body: hardcoverCache.body }).from(hardcoverCache)
     .where(and(eq(hardcoverCache.key, key),
       gt(hardcoverCache.fetchedAt, sql`now() - make_interval(days => ${FRESH_DAYS})`)));
-  if (cached) return { status: "ok", books: toBooks(key, cached.body), cached: true };
+  if (cached) return { status: "ok", body: cached.body, cached: true };
 
   const held = await heldFor();
   if (held > 0) return { status: "rate_limited", retryIn: held };
 
-  const isbn = isbnOf(q);
-  const request = isbn
-    ? { query: EDITIONS_QUERY, variables: { isbn13: isbn.length === 13 ? [isbn] : [], isbn10: isbn.length === 10 ? [isbn] : [] } }
-    : { query: SEARCH_QUERY, variables: { query: key.slice("search:".length), per_page: LIMIT } };
   const answer = await post(auth, request);
   if (answer.status !== "ok") return answer;
   const body = bodyOf(key, answer.data);
   if (body === undefined) return { status: "error" };
   await keep(key, body);
-  return { status: "ok", books: toBooks(key, body), cached: false };
+  return { status: "ok", body, cached: false };
+}
+
+/** Hardcover's books for a query. */
+export async function searchHardcover(q: string): Promise<HardcoverAnswer> {
+  const key = queryKey(q);
+  const isbn = isbnOf(q);
+  const request = isbn
+    ? { query: EDITIONS_QUERY, variables: { isbn13: isbn.length === 13 ? [isbn] : [], isbn10: isbn.length === 10 ? [isbn] : [] } }
+    : { query: SEARCH_QUERY, variables: { query: key.slice("search:".length), per_page: LIMIT } };
+  const answer = await bodyFor(key, request);
+  return answer.status === "ok" ? { status: "ok", books: toBooks(key, answer.body), cached: answer.cached } : answer;
+}
+
+/** A whole series, or everything by an author, by its Hardcover id (task 5.55). */
+export async function listHardcover(kind: ListKind, id: number): Promise<({ status: "ok" } & HardcoverList) | Failed> {
+  const answer = await bodyFor(`${kind}:${id}`, {
+    query: kind === "series" ? SERIES_QUERY : AUTHOR_QUERY, variables: { id, limit: LIST_LIMIT[kind] + 1 },
+  });
+  return answer.status === "ok" ? { status: "ok", ...toList(kind, answer.body) } : answer;
 }
 
 type Posted = { status: "ok"; data: unknown } | { status: "rate_limited"; retryIn: number } | { status: "error" };

@@ -28,6 +28,8 @@ In Add books you tick the books you want, or open a whole series and tick it all
 - Add books opens on several pages, so load the list as the plan picker is loaded, only when opened (`PlanPickerBody`'s `dynamic`, the JS budget).
 - The browser suite is near its ceiling (D-161, 6 min a shard): prove in vitest what vitest can, keep new specs to what needs a browser, and read CI's `e2e-budget` summary.
 - Decisions: D-250, D-84, D-94, D-144. Rules: `.claude/rules/ui.md` (a search is a submit or a pause, never a render). Design: `design/mockups.html` § `add`. Hard rule 6.
+- *From TASK-285 (5.55, PR #510):* the list is `POST /api/books/search/list` with `{ series: id }` or `{ author: id }`, the ids a search result carries (`seriesId`; `authorIds`, one per author, null for a narrator; either is null too in a search cached before this: offer no list for a null). It answers `{ status, retryIn?, name, books, extras, more, wordsPerPage }`; each book has `library: { id, title, status, owned } | null`. `more` is true when the list was cut (200 of a series, an author's 100 most read), so the screen should say so. `name: null` with `ok` means Hardcover has no such id.
+- *From TASK-285 (5.55, PR #510), open question for the plan:* announced books are listed with their year (*Untitled Stormlight Archive #6*, 2031; Hardcover counts them as main books, D-224). Should *Select all* leave out a book not out yet? Proposed: yes for a copy (you can't own it), and say so in the count.
 
 ## Acceptance criteria
 
