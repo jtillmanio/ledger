@@ -1,7 +1,7 @@
 ---
 id: TASK-294
 title: 5.58 Filter the planning sheet by genre, tag, length and what you own (1 of 3) — the whole planning sheet drawn, for 5.58 to 5.64
-status: In progress
+status: Review
 depends_on: []
 size: M
 model: sonnet
@@ -43,10 +43,10 @@ length is in no length. In the browser (0.11) at 390 and 1280px: choosing
 a genre with nothing typed lists *Everything that matches*, clearing it
 brings the groups back, placing a filtered book writes one `reading_plan`
 row with Undo; axe passes.
-- [ ] AC-2: `design/mockups.html` draws the opened sheet at the mockup's phone, 834px tablet and desktop widths with the parts above in the agreed order, and one frame for each part opened (the filters, the recipe's editor, the draft, the look back, *Finish this series*, *Surprise me*).
-- [ ] AC-3: Each state named in the Context is drawn in at least one phone frame.
-- [ ] AC-4: Every control on a phone frame is at least 44px, nothing is red, no line says *behind*, and the frames use only tokens `src/app/globals.css` defines.
-- [ ] AC-5: `design/mockups-index.md` row `plan` names each new frame with the task that builds it; no file under `protectedPaths` changes.
+- [x] AC-2: `design/mockups.html` draws the opened sheet at the mockup's phone, 834px tablet and desktop widths with the parts above in the agreed order, and one frame for each part opened (the filters, the recipe's editor, the draft, the look back, *Finish this series*, *Surprise me*).
+- [x] AC-3: Each state named in the Context is drawn in at least one phone frame.
+- [x] AC-4: Every control on a phone frame is at least 44px, nothing is red, no line says *behind*, and the frames use only tokens `src/app/globals.css` defines.
+- [x] AC-5: `design/mockups-index.md` row `plan` names each new frame with the task that builds it; no file under `protectedPaths` changes.
 
 ## Out of scope
 
@@ -67,8 +67,9 @@ row with Undo; axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- Decision: the planning sheet's order on opening and what is one tap away (approved at plan)
-- 5.31: the new frames already draw its label (approved at plan)
+- Decision: the planning sheet's order on opening and what is one tap away, amending D-222 → docs/review/decisions.md § D-254 (approved at plan)
+- 5.31: the new frames already draw its label → docs/05-roadmap.md § 5.31 (approved at plan)
+- The phone's tab row draws *Top* 43px wide in every other mockup frame; these frames hold it at 44px → not tracked: the mockup's shared markup, and the app's tab row has its own tests
 
 ## Plan
 
@@ -105,7 +106,9 @@ One tap away, opening in place: the filters, the recipe's editor, the look back,
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 FAIL (no test ran: vitest can't find its runner from a lowercase `c:\`; the first push went out on it, and PR #507 was a draft until R2) → R2 PASS; not run again after the later frame fix, the close-out and the rebase (owner, 2026-12-18): the mockup tests only, and CI | Spec R1 CHANGES (a book outside the filters in `surprise-none`, an impossible swap in `draft-slot`, filled slots unnamed, the left-out book missing in `lookback-none`) → R2 APPROVE | Audit R1 PASS (57 of 57 fail on the old mockup; 66 of 70 mutations caught) | Schema, UI reviewers n/a (no app code) | Follow-ups check APPROVE | Drift R1 update first (a conflict in `design/mockups-index.md` with TASK-278's line ranges, #508) → rebased, the ranges recomputed | CI R1 PASS (core projects: the push came while the PR was a draft)
+
+Measured by hand in Chromium, 390 and 360px, light and dark: every phone control at least 44 × 44px, none overlapping, no sideways scroll; axe reports nothing inside the sheets (its hits are the mockup's shared nav, links drawn without an href).
 
 ## Blocked
 
@@ -113,7 +116,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 2
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0

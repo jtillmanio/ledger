@@ -6256,6 +6256,9 @@ it is converted.
   `PlanBody`'s doc comment (`src/components/PlanSheet.tsx`) says the same,
   though it now finds a book by its series or universe too. The mockup's
   frame is redrawn in the same PR. Not a cutover gate. Depends on 5.23.
+  - *From TASK-294 (5.58, PR #507):* the frames of the whole sheet already
+    draw this label; only the frames of today's sheet, above them, still read
+    *Title or author*.
   - **Check:** (proposed; the owner agrees it by merging or edits it first)
     in the browser (0.11) at 390 and 1280px: on `/books/plan`, *Plan this
     quarter…* shows its search box labelled *Title, author, series or

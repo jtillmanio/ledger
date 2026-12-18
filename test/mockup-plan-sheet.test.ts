@@ -213,7 +213,7 @@ describe("AC-3 · the states that carry the rules, on a phone frame", () => {
     expect(text(sheet("lookback-none", "phone"))).not.toMatch(/\d+ planned|carried/);
   });
   it("an open slot or an empty answer is grey, never amber", () => {
-    for (const [p, w] of FRAMES) expect(sheet(p, w), `${p} ${w}`).not.toMatch(/--blocked|class="decide"|bdg bl/);
+    for (const [p, w] of FRAMES) expect(sheet(p, w), `${p} ${w}`).not.toMatch(/--blocked|class="[^"]*\b(?:decide|bl)\b/);
   });
 });
 
@@ -237,7 +237,8 @@ describe("AC-4 · targets, colour, words and tokens", () => {
       const f = frame(p, w);
       expect(f, `${p} ${w}`).not.toContain("--danger");
       expect(f, `${p} ${w}`).not.toMatch(/class="[^"]*\b(?:dg|dgr|no)\b/);
-      expect(text(f), `${p} ${w}`).not.toMatch(/\bbehind\b/i);
+      const read = [text(f), ...[...f.matchAll(/\saria-label="([^"]*)"/g)].map((m) => m[1])].join(" ");
+      expect(read, `${p} ${w}`).not.toMatch(/\bbehind\b/i);
     }
     expect(css).not.toContain("--danger");
   });
