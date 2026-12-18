@@ -10,8 +10,8 @@ import {
 export const runtime = "nodejs";
 
 const FORMATS: readonly string[] = OWNED_FORMATS;
-/** A copy as a refusal names it. */
-const COPY_OF: Record<OwnedFormat, string> = { physical: "a paper copy", audio: "an audiobook copy" };
+/** A copy as a refusal names it, in the mockup's words (`bookdetail`, TASK-278). */
+const COPY_OF: Record<OwnedFormat, string> = { physical: "a paper copy", audio: "an audiobook" };
 const COPIES_OF: Record<OwnedFormat, string> = { physical: "paper copies", audio: "audiobook copies" };
 /** More reads than one copy will have: an undo naming more is not one this route answered. */
 const MAX_READS = 1_000;
@@ -115,7 +115,7 @@ function answer(result: CopyChange | CopyTaken | null, gone: string) {
   if ("taken" in result) {
     const { format, name } = result.taken;
     return NextResponse.json({
-      error: `This book already has ${COPY_OF[format]} ${name === null ? "with no name" : `called ${name}`}.`, name,
+      error: `You already have ${COPY_OF[format]} ${name === null ? "with no name" : `called ${name}`}.`, name,
     }, { status: 409 });
   }
   return NextResponse.json({ ok: true, change: result });

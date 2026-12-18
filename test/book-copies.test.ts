@@ -98,7 +98,7 @@ describe("two copies of one format (AC-1)", () => {
     const before = await rows();
     const again = await add(HP, "audio", "full cast");
     expect(again.status).toBe(409);
-    expect(again.body).toEqual({ error: "This book already has an audiobook copy called Full cast.", name: "Full cast" });
+    expect(again.body).toEqual({ error: "You already have an audiobook called Full cast.", name: "Full cast" });
     expect(await rows()).toEqual(before);
   });
 
@@ -152,7 +152,7 @@ describe("adding a copy", () => {
     await added(HP, "audio", null);
     const again = await add(HP, "audio", null);
     expect(again.status).toBe(409);
-    expect(again.body).toEqual({ error: "This book already has an audiobook copy with no name.", name: null });
+    expect(again.body).toEqual({ error: "You already have an audiobook with no name.", name: null });
     expect(await named()).toEqual([`${HP}:audio:Full cast`, `${HP}:audio:-`]);
   });
 
@@ -189,7 +189,7 @@ describe("renaming a copy (AC-3)", () => {
     const before = await rows();
     const res = await rename(full, "jim dale");
     expect(res.status).toBe(409);
-    expect(res.body).toEqual({ error: "This book already has an audiobook copy called Jim Dale.", name: "Jim Dale" });
+    expect(res.body).toEqual({ error: "You already have an audiobook called Jim Dale.", name: "Jim Dale" });
     expect(await rows()).toEqual(before);
   });
 
