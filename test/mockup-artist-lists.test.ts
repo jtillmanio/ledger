@@ -200,6 +200,30 @@ describe("9.8 · the mockup's artist-list frames (TASK-266)", () => {
     expect(text(menu)).toMatch(/Move to top.*Move up.*Move down.*Put on another list….*Take off Metal/);
   });
 
+  // ReorderList leaves out the moves a row can't make, rather than greying them.
+  it("leaves out the moves a row can't make", () => {
+    expect(drawing("musiclist")).not.toContain("aria-disabled");
+    const from = MOCKUP.indexOf("/* ══ Task 9.8 — artist lists");
+    expect(MOCKUP.slice(from, MOCKUP.indexOf("</style>", from)), "no style for a disabled move").not.toContain("aria-disabled");
+    expect(text(section("musiclist").split('<div class="notes">')[1]), "the notes say so").toMatch(/left out.*ReorderList/);
+  });
+
+  // The frames agree with each other: the lists in one order, Someday's counts with Add from Someday's groups.
+  it("draws the lists in one order everywhere, and Someday's counts as Add from Someday groups them", () => {
+    const lists = [...new Set([...frames("musicbacklog", "phone")[0].matchAll(/<a class="al-lname" href="#">([^<]+)</g)].map((m) => m[1]))];
+    expect(lists, "by name").toEqual([...lists].sort());
+    expect(lists.length).toBeGreaterThan(1);
+    const order = (s: string) => lists.filter((l) => s.includes(l)).sort((a, b) => s.indexOf(a) - s.indexOf(b));
+    const chips = /<div class="chips" role="group" aria-label="Genre">([\s\S]*?)<\/div>/.exec(drawing("musicsomeday"))![1];
+    expect(order(text(chips)), "Someday's chips").toEqual(lists);
+    const next = text(frames("musicupnext", "phone")[0]);
+    expect(order(next.slice(next.indexOf("Start next"))).slice(0, lists.length), "Start next").toEqual(lists);
+    const count = (label: string) => Number(new RegExp(`${label} (\\d+)`).exec(text(chips))![1]);
+    const group = (label: string) => Number(new RegExp(`<div class="ghead">${label}<span class="n">(\\d+)</span>`).exec(drawing("musicaddsomeday"))![1]);
+    expect(group("Carrying Metal")).toBe(count("Metal"));
+    expect(group("No genre yet")).toBe(count("No genre"));
+  });
+
   // D-243: nothing is stored until you accept, so the suggestion never reads as a genre you hold.
   it("draws the suggestion as a suggestion, and its accept with an Undo", () => {
     const own = text(drawing("musicgenre"));
