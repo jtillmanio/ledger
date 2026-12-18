@@ -1,7 +1,7 @@
 ---
 id: TASK-230
 title: 9.2 Search and add an artist (1 of 2) — the search and follow routes, the discography write, Not for me, tracks on first open, and the inbox's Music kind
-status: In progress
+status: Review
 depends_on: [TASK-229]
 size: M
 model: opus
@@ -35,14 +35,14 @@ Following an artist from a MusicBrainz result saves them with their whole discog
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves, with `npm test`: adding an artist with 12 release groups creates 12 albums and makes no recording requests, and adding them again updates without duplicating. TASK-231 proves *Save to inbox* in the browser, and its merge ticks 9.2):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves, with `npm test`: adding an artist with 12 release groups creates 12 albums and makes no recording requests, and adding them again updates without duplicating. TASK-231 proves *Save to inbox* in the browser, and its merge ticks 9.2):
 adding an artist with 12 release groups creates 12 albums and makes
 no recording requests; adding them again updates without duplicating; a
 mocked failure offers *Save to inbox*.
-- [ ] AC-2: Given an artist whose fixture holds 8 studio albums, 2 EPs and 2 live albums, following with the defaults writes one `want` follow and 8 to-listen albums; following with *EPs* on as well writes 10; the follow's Undo removes the follow and every status row it wrote, and leaves the catalog rows.
-- [ ] AC-3: *Not for me* on a to-listen album takes it off the artist's to-listen list and its Undo puts it back; re-following the artist does not bring a hidden album back.
-- [ ] AC-4: The first request for an album's tracks makes one release read and writes its `tracks`; a second request makes no call.
-- [ ] AC-5: Given an open Music note, a follow sent with its id stamps `resolved_at` and links the artist in the same transaction, and the follow's Undo reopens it; MusicBrainz failing answers an error status with no row written, and rate-limited answers 429 with the retry seconds (route tests with the client stubbed).
+- [x] AC-2: Given an artist whose fixture holds 8 studio albums, 2 EPs and 2 live albums, following with the defaults writes one `want` follow and 8 to-listen albums; following with *EPs* on as well writes 10; the follow's Undo removes the follow and every status row it wrote, and leaves the catalog rows.
+- [x] AC-3: *Not for me* on a to-listen album takes it off the artist's to-listen list and its Undo puts it back; re-following the artist does not bring a hidden album back.
+- [x] AC-4: The first request for an album's tracks makes one release read and writes its `tracks`; a second request makes no call.
+- [x] AC-5: Given an open Music note, a follow sent with its id stamps `resolved_at` and links the artist in the same transaction, and the follow's Undo reopens it; MusicBrainz failing answers an error status with no row written, and rate-limited answers 429 with the retry seconds (route tests with the client stubbed).
 
 ## Out of scope
 
@@ -67,12 +67,16 @@ mocked failure offers *Save to inbox*.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- The routes' contracts (search, follow and its undo, *Not for me* and its undo, tracks) for the add screen, and Music in the capture's kind chip and the Unsure note's resolve menu (UI) (approved at plan)
-- The tracks route (`POST /api/music/tracks`) for the album sheet and the ranker (approved at plan)
-- Data model 2.21's *Built* note gains `inbox.artist_id` and the Music kind (approved at plan)
-- Candidate decision: a Music note links its artist; a re-follow fills only what is empty and keeps the follow's state and types; *Not for me* only from to listen (approved at plan)
-- Schema review R1: a follow of a soft-deleted artist writes a follow nothing shows (`writeArtist` never clears `deleted_at`)
-- Schema review R1: an undo token is shape-checked, not signed, so a forged one can name another plain `to_listen` row of the same artist
+- The routes' contracts (search, follow and its undo, *Not for me* and its undo), the Music kind on `POST /api/inbox`, and Music missing from the capture's kind chip and the Unsure note's resolve menu (UI) (approved at plan) → docs/tasks/TASK-231-music-add-screen.md § Context
+- The tracks route (`POST /api/music/tracks`) for the album sheet, with its failure states (approved at plan) → docs/tasks/TASK-233-artist-page-and-album-sheet.md § Context
+- The ranker loads an unopened album's tracks through `loadAlbumTracks`, never MusicBrainz itself (approved at plan) → docs/tasks/TASK-235-song-ranking-data.md § Context
+- Data model 2.21 gains the follow's note: `inbox.artist_id`, the Music kind, the bare `to_listen` rows (approved at plan) → docs/03-data-model.md § 2. Decisions (2.21)
+- Candidate decision: a Music note links its artist; a re-follow fills only what is empty and keeps the follow's state and types; *Not for me* only from to listen (approved at plan) → docs/review/decisions.md § D-248
+- Schema review R1: album status writes should take the artist's follow lock, as the follow, its undo and *Not for me* do → docs/tasks/TASK-232-album-status-writes.md § Context
+- Schema review R1: a follow of a soft-deleted artist writes a follow nothing shows (`writeArtist` never clears `deleted_at`) → not tracked: nothing soft-deletes an artist yet; whichever task first does decides between reviving and refusing
+- Schema review R1: an undo token is shape-checked, not signed, so a forged one can name another plain `to_listen` row of the same artist → not tracked: the undo-token pattern every add uses (watch, books), one owner behind the passcode gate
+- Schema review R1: `undoHide` deleted a row it created along with a rating or notes written since → not tracked: done in this PR (refuses now; test *the undo refuses, keeping the row, once a hidden album that had no row has been rated or noted since*)
+- Schema review R1: `InboxNote.kind` in `src/db/queries.ts` omitted `music` → not tracked: done in this PR (plan revision 1)
 
 ## Plan
 
@@ -112,13 +116,15 @@ Approved 2026-12-18 (owner: "approve plan with recommendations"; the schema answ
 
 _Filled by /implement-task. One line per round._
 
+Verify R1 PASS | CI R1 PASS (every area, 10 shards) | Spec R1 APPROVE | Schema R1 CHANGES (MAJOR undoHide drops a rating or notes; 2 MINOR) → fixed, plan revision 1 | Verify R2 PASS | CI R2 PASS | Spec R2 APPROVE | Schema R2 APPROVE | Audit R1 PASS (inbox case discriminating; music-add fails to load without the task) | Close-out follow-ups check APPROVE
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 2
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 1

@@ -28,6 +28,7 @@ An artist's page lists their discography by year with each album's status and ho
 - New browser specs carry the `music` area.
 - Decisions: D-75, D-177; MR-D12, MR-Q9. Design: C9, C11, C12; `design/STYLE_GUIDE.md` § 17.4 Music; `docs/04-design.md` § 13. Detail sheets.
 - *From TASK-228 (9.1, PR #500):* the mockup draws ratings as `8/10`, but an album's rating is 0.5 to 5 in half steps (D-244, `album_status_rating_check`); and an album's track count and length are unknown until its tracks load (`album_progress.total_tracks` is 0 until then).
+- *From TASK-230 (9.2, PR #504):* the album sheet loads its tracks on open with `POST /api/music/tracks { albumId }` → `{ ok, albumId, releaseMbid, tracks: [{ id, position, title, lengthMs, recordingMbid }], loaded }` (`loadAlbumTracks` in `src/db/music-writes.ts`): the first open makes one MusicBrainz release read and writes the tracks, later ones answer from the database with no call. 404 for an album that isn't there; 429 with `Retry-After`, 502 or 503 when MusicBrainz fails, writing nothing, so the sheet needs those states.
 
 ## Acceptance criteria
 

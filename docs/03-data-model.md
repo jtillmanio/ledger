@@ -655,6 +655,17 @@ draft, answered at its plan gate:*
   albums, by the follow's release types, `not_for_me` out). The song ranking
   is 9.4's (TASK-235).
 
+*The follow, 2026-12-18 (migration 0056, task 9.2, TASK-230, D-248):*
+
+- **A Music note links its artist.** `inbox.artist_id` (FK `artists`,
+  `ON DELETE SET NULL`) beside `book_id`, `run_id` and `title_id`;
+  `inbox.kind` takes `music`, and the one-link and linked-means-resolved
+  CHECKs count the new column (2.15's capture, D-217's pattern).
+- **A follow writes a bare `to_listen` row** in `album_status` for each of
+  the artist's albums of a kept release type that has none, so its Undo
+  deletes exactly what it wrote; a re-follow writes no row over one already
+  there. *Not for me* is set only on an album still to listen.
+
 **2.22 A listen is a read, and the log says it was a listen.** *Oct 2026,
 D-85; task 1.23, settled at its plan gate (owner, 2026-10-31 and 2026-11-03;
 migration 0021).* An audiobook finished is a book read: it counts in series,

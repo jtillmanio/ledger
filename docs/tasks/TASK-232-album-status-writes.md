@@ -28,6 +28,7 @@ Each album can be marked to listen, listened or skipped, with a date and a ratin
 - `artist_progress` and `album_progress` (TASK-228) count an album once however many listens it has: the Check's last clause.
 - Decisions: D-65 (each listen counts in its own year), D-67, D-75, D-213; data model 2.21. Rules: `.claude/rules/schema.md`.
 - *From TASK-228 (9.1, PR #500):* track marks are `album_track_status(track_id, status IN ('listened', 'skipped'))`, no row being unmarked; a listen's date lives only in `listen_events.listened_on` (the Eastern day, NULL when unknown), and `album_status` carries no date; parking sets `album_status.parked_on`, which `album_status_parked_on_check` holds set exactly while `parked`.
+- *From TASK-230 (9.2, PR #504):* every write to an artist's follow or its albums' `album_status` in `src/db/music-writes.ts` takes the artist's follow lock first (`lockFollow`, an advisory lock, after the catalog's when it takes both), so a follow, its undo and *Not for me* never interleave; this task's status writes should take it too (schema review). The follow writes bare `to_listen` rows and its undo refuses once one has changed; *Not for me* is set only from to listen, and its undo refuses once a row it created has a rating or notes.
 
 ## Acceptance criteria
 
