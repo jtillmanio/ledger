@@ -1,6 +1,6 @@
 // @area: books
 // Task 5.17, part 2 of 3 (TASK-093, D-121, D-132, D-152): what you own, in the Library, in a browser.
-// A row's `⋯` carries *I own it on paper* and *I own the audiobook*: each writes one owned_copies row of its
+// A row's `⋯` carries *I own it on paper* and *I own the audiobook*: each writes one book_copies row of its
 // format, the sub-line says so without a reload, and the toast's Undo removes the row. The *Owned* dropdown chip
 // (task 6.24, MR-D20: *Any · Physical · Audiobook · Ebook · Not owned*) lists exactly its books, combines with a
 // status chip and a sort, keeps the search, and survives a reload; every other link keeps `owned`, and
@@ -47,9 +47,9 @@ async function withSql<T>(work: (sql: TestSql) => Promise<T>): Promise<T> {
 }
 
 const ids = BOOKS.map((b) => b.id);
-// What references the book first: owned_copies and book_status.
+// What references the book first: book_copies and book_status.
 const clean = () => withSql(async (sql) => {
-  await sql`DELETE FROM owned_copies WHERE book_id = ANY(${ids}::text[])`;
+  await sql`DELETE FROM book_copies WHERE book_id = ANY(${ids}::text[])`;
   await sql`DELETE FROM book_status WHERE book_id = ANY(${ids}::text[])`;
   await sql`DELETE FROM books WHERE id = ANY(${ids}::text[])`;
 });
@@ -61,14 +61,14 @@ test.beforeAll(async () => {
       await sql`INSERT INTO books (id, title, calibre_id, deleted_at)
                 VALUES (${b.id}, ${b.title}, ${b.calibre ?? null}, ${b.gone ? new Date() : null})`;
       await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${E2E_USER}, ${b.id}, ${b.status})`;
-      for (const f of b.owned ?? []) await sql`INSERT INTO owned_copies (book_id, format) VALUES (${b.id}, ${f})`;
+      for (const f of b.owned ?? []) await sql`INSERT INTO book_copies (book_id, format) VALUES (${b.id}, ${f})`;
     }
   });
 });
 test.afterAll(clean);
 
 const ownedRows = (bookId: string) =>
-  withSql((sql) => sql<{ format: string }[]>`SELECT format FROM owned_copies WHERE book_id = ${bookId} ORDER BY format`)
+  withSql((sql) => sql<{ format: string }[]>`SELECT format FROM book_copies WHERE book_id = ${bookId} ORDER BY format`)
     .then((rows) => rows.map((r) => r.format));
 
 // The Owned dropdown chip (task 6.24): named by its choice, it opens a group of links.
@@ -177,7 +177,7 @@ test("the audiobook toggle, both at once, and one taken off alone each write the
   expect(await stayed(page)).toBe(true);
 
   // Leave the book as found.
-  await withSql((sql) => sql`DELETE FROM owned_copies WHERE book_id = ${TOGGLE.id}`);
+  await withSql((sql) => sql`DELETE FROM book_copies WHERE book_id = ${TOGGLE.id}`);
 });
 
 test("a book with an ebook, a paper copy and an audiobook names all three (AC-2)", async ({ page }) => {

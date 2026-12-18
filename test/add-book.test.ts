@@ -480,7 +480,7 @@ describe("a year or quarter (task 2.3, AC-5; the Check's Flip, R3-08)", () => {
 
 describe("Physical copy and Audiobook from Search and By hand (task 5.17b, TASK-122: AC-1, AC-2, AC-3)", () => {
   const owned = async () => (await sql<{ book_id: string; format: string }[]>`
-    SELECT book_id, format FROM owned_copies ORDER BY book_id, format`).map((r) => [r.book_id, r.format]);
+    SELECT book_id, format FROM book_copies ORDER BY book_id, format`).map((r) => [r.book_id, r.format]);
   const plan = () => sql`SELECT book_id, period, ordinal FROM reading_plan ORDER BY book_id, period`;
 
   for (const format of ["physical", "audio"] as const) {
@@ -542,7 +542,7 @@ describe("Physical copy and Audiobook from Search and By hand (task 5.17b, TASK-
   }
 
   it("a library book that already had the row: the add writes nothing and its undo deletes nothing; the other format still writes", async () => {
-    await sql`INSERT INTO owned_copies (book_id, format) VALUES ('the-blade-itself-joe-abercrombie', 'physical')`;
+    await sql`INSERT INTO book_copies (book_id, format) VALUES ('the-blade-itself-joe-abercrombie', 'physical')`;
     const again = await add({ use: "the-blade-itself-joe-abercrombie" }, { kind: "owned", format: "physical" });
     expect(again.status).toBe(200);
     expect(again.body).toMatchObject({ ok: true, reused: true, status: "read", created: [], added: [], statused: [] });

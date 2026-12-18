@@ -898,7 +898,9 @@ async function holdingsFor(tx: Tx, userId: string, calibreIds: number[]): Promis
            lr.finished_on::text AS lr_on, lr.finished_on_precision AS lr_p, lr.id IS NOT NULL AS has_lr,
            ll.finished_on::text AS ll_on, ll.finished_on_precision AS ll_p,
            bs.finished_on::text AS bs_on, bs.finished_on_precision AS bs_p,
-           coalesce((SELECT array_agg(o.format ORDER BY o.format) FROM owned_copies o WHERE o.book_id = b.id), '{}') AS owned
+           -- A format once, however many copies of it you own, and never a wanted one (task 5.53, D-249).
+           coalesce((SELECT array_agg(DISTINCT c.format ORDER BY c.format) FROM book_copies c
+                     WHERE c.book_id = b.id AND c.state = 'own'), '{}') AS owned
     FROM books b
     LEFT JOIN book_status bs ON bs.book_id = b.id AND bs.user_id = ${userId}
     -- The latest read: the latest finish, an undated one last (task 1.17c, as latestRead in writes.ts).

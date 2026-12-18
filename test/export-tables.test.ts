@@ -56,22 +56,23 @@ describe("GET /api/export table list", () => {
     expect(CATALOG_TABLES).toContain("plan_acceptance");
   });
 
-  it("exports owned_copies whole: what you own carries no user_id (task 5.17, D-91, D-132, AC-4)", async () => {
+  it("exports book_copies whole: your copies carry no user_id, and neither does a read's copy (tasks 5.17, 5.53, D-91, D-249)", async () => {
     const cols = await sql<{ column_name: string }[]>`
       SELECT column_name FROM information_schema.columns
-      WHERE table_schema = 'public' AND table_name = 'owned_copies'`;
-    expect(cols.map((c) => c.column_name).sort()).toEqual(["book_id", "format"]);
-    expect(CATALOG_TABLES).toContain("owned_copies");
+      WHERE table_schema = 'public' AND table_name = 'book_copies'`;
+    expect(cols.map((c) => c.column_name).sort()).toEqual(["book_id", "format", "id", "name", "state"]);
+    expect(CATALOG_TABLES).toContain("book_copies");
 
     await truncateAll(sql);
     await sql`INSERT INTO users (id, name) VALUES (${USER}, 'Test')`;
     await sql`INSERT INTO books (id, title) VALUES ('dune', 'Dune'), ('emma', 'Emma')`;
-    await sql`INSERT INTO owned_copies (book_id, format) VALUES ('dune', 'physical'), ('dune', 'audio'), ('emma', 'audio')`;
+    await sql`INSERT INTO book_copies (book_id, format) VALUES ('dune', 'physical'), ('dune', 'audio'), ('emma', 'audio')`;
+    await sql`INSERT INTO book_copies (book_id, format, name, state) VALUES ('emma', 'audio', 'Full cast', 'want')`;
     const res = await exportRoute.GET();
     expect(res.status).toBe(200);
-    const body = await res.json() as Record<string, { book_id: string; format: string }[]>;
-    const rows = body.owned_copies.map((r) => `${r.book_id}:${r.format}`).sort();
-    expect(rows).toEqual(["dune:audio", "dune:physical", "emma:audio"]);
+    const body = await res.json() as Record<string, { book_id: string; format: string; name: string | null; state: string }[]>;
+    const rows = body.book_copies.map((r) => `${r.book_id}:${r.format}:${r.name ?? "-"}:${r.state}`).sort();
+    expect(rows).toEqual(["dune:audio:-:own", "dune:physical:-:own", "emma:audio:-:own", "emma:audio:Full cast:want"]);
   });
 
   it("exports listen_queue whole: the listen order carries no user_id (task 5.14, D-91, AC-4)", async () => {

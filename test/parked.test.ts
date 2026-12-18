@@ -342,7 +342,7 @@ describe("the readers that leave a parked book out, and the filter that lists it
   });
 
   it("the Owned filters list a parked book you own, as they list Unlisted; Not owned leaves it out", async () => {
-    await sql`INSERT INTO owned_copies (book_id, format) VALUES ('b', 'physical')`;
+    await sql`INSERT INTO book_copies (book_id, format) VALUES ('b', 'physical')`;
     await park("b");
     await park("d");
     expect((await q.listBooks(USER, { owned: "physical" })).map((r) => r.id)).toEqual(["b"]);

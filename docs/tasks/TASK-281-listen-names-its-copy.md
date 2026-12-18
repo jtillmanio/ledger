@@ -29,6 +29,7 @@ Finishing an audiobook you own twice asks which one you listened to, and the rea
 - Decisions: D-249, D-85, D-131, D-191, D-184. Rules: `.claude/rules/schema.md` § Reads are a log, `.claude/rules/ui.md`. Design: TASK-278's frames. Hard rules 3 and 6.
 - *From TASK-278 (5.53, PR #508):* the question is drawn as the third field of the finish's step, after *Started* and *Finished*: a radio group with *Not sure* first and chosen (`blist`). *In flight*'s one-tap *Finished* saves no copy.
 - *From TASK-278 (5.53, PR #508), open question for the plan:* *Add a past read* naming a copy (this Context's proposal) isn't drawn: either use the same field there, or leave it to *All reads*.
+- *From TASK-279 (5.53, PR #509):* `read_events.copy_id` exists, with no writer. Removing a copy empties it and the removal's Undo names the copy again on each read that names none since. Write it under the book's lock (`lockBook`), as `saveBookStatus` does, so a copy's removal can't slip in. `undoOwned` refuses once a read names the copy it wrote, but locks only the books it created: with a writer of `copy_id` it should lock the books in `added` too, before that check.
 
 ## Acceptance criteria
 

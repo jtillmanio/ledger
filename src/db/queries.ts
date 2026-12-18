@@ -612,7 +612,8 @@ export type BookRow = {
   /** Its reads by eye and its listens (task 1.23, D-85), from book_reads: *Read 2× · Listened 1×*. */
   reads: number; listens: number;
   /** What you own of it (task 5.17, D-132), in this order: `physical` and `audio` from
-   * owned_copies, `ebook` when Calibre has it (`calibre_id`, D-90); empty for none. */
+   * the copies you own (book_copies, 5.53; once each, however many), `ebook` when Calibre has it (`calibre_id`,
+   * D-90); empty for none. */
   owned: OwnedKind[];
   /** A Read book with its reread On deck (task 5.39, D-218), which the row tags; the plan sort ranks it there. */
   reread: boolean;
@@ -630,8 +631,8 @@ export type OwnedKind = Exclude<OwnedFilter, "none">;
  * chips leave it out. `genre` is a whole path at any level, any case: a
  * book is under it when `book_genre_levels` puts it there (task 4.5, D-98), so
  * `Fantasy` finds a book tagged only `Fantasy.Epic Fantasy`. `owned` is what you
- * own of it (task 5.17, D-132): `physical` and `audio` read owned_copies, `ebook`
- * is a `calibre_id`, `none` is none of the three; anything else filters nothing.
+ * own of it (task 5.17, D-132): `physical` and `audio` read the copies you own (book_copies,
+ * never a wanted one, D-249), `ebook` is a `calibre_id`, `none` is none of the three; anything else filters nothing.
  * Physical, Audiobook and Ebook list Unlisted books too, as a search does (they
  * are books you have); Not owned leaves them out, as *Everything* does (owner, at
  * TASK-092's plan gate). A Parked book (task 5.15, D-105) is listed as an
@@ -716,12 +717,12 @@ export async function listBooks(
       SELECT MIN(pp.year) AS plan_year FROM plan_period pp
       WHERE pp.book_id = b.id AND pp.user_id = ${userId}
     ) pl ON true
-    -- What you own on paper and by ear (task 5.17): primary-key probes, never stored on the book.
+    -- What you own on paper and by ear (tasks 5.17, 5.53): index probes, one answer per format, never stored on the book.
     LEFT JOIN LATERAL (
       SELECT COALESCE(bool_or(oc.format = 'physical'), false) AS physical,
              COALESCE(bool_or(oc.format = 'audio'), false) AS audio
-      FROM owned_copies oc
-      WHERE oc.book_id = b.id
+      FROM book_copies oc
+      WHERE oc.book_id = b.id AND oc.state = 'own'
     ) own ON true
     WHERE b.deleted_at IS NULL
       -- The Reading chip is every read in progress, by eye or by ear (task 1.23).
@@ -1227,9 +1228,11 @@ export async function bookDetail(userId: string, bookId: string): Promise<BookDe
                      FROM shelf_books sb
                      JOIN shelves sh ON sh.id = sb.shelf_id AND sh.kind = 'books' AND sh.user_id = ${userId} AND sh.deleted_at IS NULL
                      WHERE sb.book_id = b.id), '{}') AS shelf_ids,
-           array_remove(ARRAY[CASE WHEN EXISTS (SELECT 1 FROM owned_copies oc WHERE oc.book_id = b.id AND oc.format = 'physical')
+           array_remove(ARRAY[CASE WHEN EXISTS (SELECT 1 FROM book_copies oc
+                                                WHERE oc.book_id = b.id AND oc.format = 'physical' AND oc.state = 'own')
                                    THEN 'physical' END,
-                              CASE WHEN EXISTS (SELECT 1 FROM owned_copies oc WHERE oc.book_id = b.id AND oc.format = 'audio')
+                              CASE WHEN EXISTS (SELECT 1 FROM book_copies oc
+                                                WHERE oc.book_id = b.id AND oc.format = 'audio' AND oc.state = 'own')
                                    THEN 'audio' END,
                               CASE WHEN b.calibre_id IS NOT NULL THEN 'ebook' END], NULL) AS owned,
            (SELECT COUNT(*) FILTER (WHERE r.format = 'text') FROM book_reads r
@@ -3327,11 +3330,11 @@ export async function bookMatches(userId: string, lines: { title: string; author
     )
     SELECT q.i,
            m.id AS match_id, m.title AS match_title, m.author AS match_author, m.status AS match_status,
-           ARRAY(SELECT o.format FROM owned_copies o WHERE o.book_id = m.id
-                 ORDER BY o.format = 'audio', o.format) AS match_owned,
+           ARRAY(SELECT o.format FROM book_copies o WHERE o.book_id = m.id AND o.state = 'own'
+                 GROUP BY o.format ORDER BY o.format = 'audio', o.format) AS match_owned,
            n.id AS near_id, n.title AS near_title, n.author AS near_author, n.status AS near_status,
-           ARRAY(SELECT o.format FROM owned_copies o WHERE o.book_id = n.id
-                 ORDER BY o.format = 'audio', o.format) AS near_owned,
+           ARRAY(SELECT o.format FROM book_copies o WHERE o.book_id = n.id AND o.state = 'own'
+                 GROUP BY o.format ORDER BY o.format = 'audio', o.format) AS near_owned,
            n.similarity AS near_similarity
     FROM q
     LEFT JOIN LATERAL (

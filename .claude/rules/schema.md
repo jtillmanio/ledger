@@ -425,22 +425,36 @@ Release, test isolation) and the Hard rules a reviewer checks.
   same PR (`USER_TABLES` if it has a `user_id`, which no new table does after
   D-91; `users` stays out, D-17);
   `test/export-tables.test.ts` fails on any table left out.
-- **What you own is a fact about your copy** (task 5.17, D-132, D-152).
-  `owned_copies(book_id, format)`, `format` `physical` or `audio`, one row per
-  format you own, whatever the book's status (owning an audiobook is not
-  listening to it); no `user_id`, never a column on `books`. The ebook is
-  `books.calibre_id` being set (D-90), never a row. Written through
-  `setOwned` in `src/db/writes.ts`, and by an add to *Physical copy* or
-  *Audiobook*, from *Paste a list* (`addBooks`, task 5.17) or *Search* and *By
-  hand* (`addBook`, task 5.17b), both through `writeDestination`: a row once,
-  a book that has the format keeps its row and it isn't the add's, a created
-  book is Unlisted. Its undo is `undoOwned`, which deletes only the rows the
-  add wrote. The dry run (`bookMatches`) answers each match's owned formats,
-  so the paste's review counts a book that has the row as already owned. Not
-  owning a format any more deletes its
-  row (it is no catalog row), and a soft-deleted book takes no writes and is
-  in no owned filter. `load` empties it through `books`' `CASCADE`; extract
-  writes nothing to it.
+- **What you own is a fact about your copy, and a book can have several**
+  (tasks 5.17, 5.53; D-132, D-152, D-249, D-255). `book_copies(id, book_id,
+  format, name, state)`: a row is one copy, `format` `physical` or `audio`,
+  whatever the book's status (owning an audiobook is not listening to it), with
+  a `name` (*Full cast*; `shelfName`'s form) or NULL; no `user_id`, never a
+  column on `books`. Two copies of one format are told apart by name: unique on
+  book, format and name, case aside, no name counting as one, whatever the
+  state. The ebook is `books.calibre_id` being set (D-90), never a row.
+  **What you own counts `state = 'own'` alone, one answer per format** however
+  many copies: `listBooks`' filter and line, `bookDetail`, `bookMatches`
+  (a paste's *already owned*) and the sync's `#owned`. `want` (5.54) has no
+  writer yet, and the copy writes touch `own` rows only.
+  Written in `src/db/writes.ts` under the book's lock, so a soft-deleted book
+  takes no writes: `addCopy`, `renameCopy` and `removeCopy`, each answering a
+  `change` for `undoCopyChange`, and the toggle, `setOwned`, which adds an
+  unnamed copy only when the format isn't owned under any name and refuses to
+  drop a format with several copies. An add to *Physical copy* or *Audiobook*,
+  from *Paste a list* (`addBooks`) or *Search* and *By hand* (`addBook`, task
+  5.17b), goes through `writeDestination`: an unnamed copy, once; a book that
+  owns the format keeps what it has and it isn't the add's; a created book is
+  Unlisted. Its undo is `undoOwned`, which deletes only the copies the add
+  wrote and refuses once one is named or a read names it. It and `undoRelease`
+  treat any other copy on a book the add created, a wanted one too, as added
+  since, and refuse.
+  Removing a copy deletes its row (it is no catalog row).
+  **A read can name its copy**: `read_events.copy_id`, NULL when not said,
+  emptied when the copy goes (`ON DELETE SET NULL`), so the read stays; the
+  removal's undo puts back the copy, its id and the reads that named it.
+  `load` empties the copies through `books`' `CASCADE`; extract writes
+  nothing to them.
 - **Soft delete only.** `deleted_at IS NULL` on every read. A hard delete on
   `runs` cascades to issues and prereq edges. That includes `run_issues`
   (R3-06): removing an issue from a run soft-deletes the placement, because a

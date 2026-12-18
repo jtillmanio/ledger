@@ -59,7 +59,7 @@ async function clean() {
       await sql`INSERT INTO books (id, title, author_id) VALUES (${b.id}, ${b.title}, 'e2e-owned-paste-author')`;
       await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${E2E_USER}, ${b.id}, ${b.status})`;
     }
-    for (const b of [OWNED_READ.kept, OWNED_WRITE.kept]) await sql`INSERT INTO owned_copies (book_id, format) VALUES (${b.id}, 'physical')`;
+    for (const b of [OWNED_READ.kept, OWNED_WRITE.kept]) await sql`INSERT INTO book_copies (book_id, format) VALUES (${b.id}, 'physical')`;
     for (const [id, title, status] of OWN_HAVE) {
       await sql`INSERT INTO books (id, title, author_id) VALUES (${id}, ${title}, 'e2e-own-author')`;
       if (status) await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${E2E_USER}, ${id}, ${status})`;
@@ -190,7 +190,7 @@ test("three lines to Physical copy, two matched and one new, write three rows an
   try {
     const rows = async () => (await sql<{ title: string; format: string; status: string | null; deleted: boolean }[]>`
       SELECT b.title, oc.format, s.status, b.deleted_at IS NOT NULL AS deleted
-      FROM books b LEFT JOIN owned_copies oc ON oc.book_id = b.id
+      FROM books b LEFT JOIN book_copies oc ON oc.book_id = b.id
       LEFT JOIN book_status s ON s.book_id = b.id AND s.user_id = ${E2E_USER}
       WHERE b.title LIKE 'E2E Own%' ORDER BY b.title`)
       .map((r) => [r.title, r.format, r.status, r.deleted]);
@@ -241,7 +241,7 @@ test("that paste adds 2 books and its toast counts 2; the book that had its copy
   try {
     const rows = (await sql<{ title: string; formats: string[]; status: string | null }[]>`
       SELECT b.title, COALESCE(array_agg(oc.format ORDER BY oc.format) FILTER (WHERE oc.format IS NOT NULL), '{}') AS formats, s.status
-      FROM books b LEFT JOIN owned_copies oc ON oc.book_id = b.id
+      FROM books b LEFT JOIN book_copies oc ON oc.book_id = b.id
       LEFT JOIN book_status s ON s.book_id = b.id AND s.user_id = ${E2E_USER}
       WHERE b.title = ANY(${[OWNED_WRITE.kept.title, OWNED_WRITE.fresh.title, OWNED_WRITE.added]}::text[]) AND b.deleted_at IS NULL GROUP BY b.title, s.status ORDER BY b.title`)
       .map((r) => [r.title, r.formats, r.status]);
