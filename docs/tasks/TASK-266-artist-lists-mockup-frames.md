@@ -1,7 +1,7 @@
 ---
 id: TASK-266
 title: 9.8 Artist lists by genre, Someday, and genres you approve (1 of 6) — the mockup's frames
-status: In progress
+status: Review
 depends_on: [TASK-227]
 size: M
 model: sonnet
@@ -37,7 +37,7 @@ The mockup draws the genre lists, the backlog, Someday, *Add from Someday*, the 
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves none of the Check's clauses, which TASK-267 to TASK-271 prove; it draws what they build):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves none of the Check's clauses, which TASK-267 to TASK-271 prove; it draws what they build):
 with the test database: three artists followed at `want`, two put on
 *Metal* in the order B, A. The backlog shows *Metal* with B then A, B marked
 *next*; Someday holds C alone. Starting B takes it off *Metal* (A is first,
@@ -48,10 +48,10 @@ suggested *Metal* and has no genre until it is accepted; once accepted,
 artist on a list keeps the ordinals contiguous, the export test passes with the
 new tables, and at 360px the list screen's controls are 44px in both themes
 with no axe violation.
-- [ ] AC-2: `design/mockups.html` has a frame at a phone width (360–412px), at 768px and at 1280px for each of: the backlog, one list, Someday, *Add from Someday*, the genre suggestion and Settings' genre mapping; `scripts/screen.ps1 <data-id>` prints each.
-- [ ] AC-3: The music dashboard's frames show Up next as *Continue*, *New*, *Start next* (D-245) and Situation as each list's next artist, either redrawn in place or as a variant frame named in the index.
-- [ ] AC-4: Each frame draws its empty state (no lists yet; Someday empty; no suggestion because MusicBrainz has no genre or failed) and every control at least 44px on the phone frames.
-- [ ] AC-5: `design/mockups-index.md` has one row per new `data-id` with its line range and the part that builds it (TASK-269, TASK-270, TASK-271); no file under `protectedPaths` changes, and the frames use only tokens `src/app/globals.css` defines (no literal hex).
+- [x] AC-2: `design/mockups.html` has a frame at a phone width (360–412px), at 768px and at 1280px for each of: the backlog, one list, Someday, *Add from Someday*, the genre suggestion and Settings' genre mapping; `scripts/screen.ps1 <data-id>` prints each.
+- [x] AC-3: The music dashboard's frames show Up next as *Continue*, *New*, *Start next* (D-245) and Situation as each list's next artist, either redrawn in place or as a variant frame named in the index.
+- [x] AC-4: Each frame draws its empty state (no lists yet; Someday empty; no suggestion because MusicBrainz has no genre or failed) and every control at least 44px on the phone frames.
+- [x] AC-5: `design/mockups-index.md` has one row per new `data-id` with its line range and the part that builds it (TASK-269, TASK-270, TASK-271); no file under `protectedPaths` changes, and the frames use only tokens `src/app/globals.css` defines (no literal hex).
 
 ## Out of scope
 
@@ -73,10 +73,12 @@ with no axe violation.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- The frames draw *+ New list* (a list is a new genre of yours), but no 9.8 part names the write that creates, renames or deletes a list (approved at plan) → TASK-267 § Context
-- The routes the frames name: the *Artists* tab opens the backlog at `/music/lists` (*Lists · Someday*), `/music/lists/[id]`, `/music/someday`, *Add from Someday* a sheet (approved at plan) → TASK-269 § Context
-- The mapping's route the frames name, `/settings/music-genres`, and the suggestion's place on the add screen and the artist page (approved at plan) → TASK-270 § Context
-- `musicdash` keeps 9.0's Up next and Situation; the variant `musicupnext` draws D-245's, and the part that builds it redraws `musicdash` from it (approved at plan) → TASK-271 § Context
+- The frames draw *+ New list* (a list is a new genre of yours), but no 9.8 part names the write that creates, renames or deletes a list (approved at plan) → docs/tasks/TASK-267-artist-lists-schema-and-writes.md § Context
+- The routes the frames name: the *Artists* tab opens the backlog at `/music/lists` (*Lists · Someday*), `/music/lists/[id]`, `/music/someday`, *Add from Someday* a sheet; the ⋯ menu leaves out impossible moves as `ReorderList` does (approved at plan) → docs/tasks/TASK-269-artist-list-screens.md § Context
+- The mapping's route the frames name, `/settings/music-genres`, and the suggestion's place on the add screen and the artist page (approved at plan) → docs/tasks/TASK-270-artist-genre-screens.md § Context
+- `musicdash` keeps 9.0's Up next and Situation; the variant `musicupnext` draws D-245's, and the part that builds it redraws `musicdash` from it (approved at plan) → docs/tasks/TASK-271-music-start-next.md § Context
+- The 44px check is static (the `.al` rule and class); the computed sizes were measured once by a script not committed, since growing the browser suite is the owner's call → not tracked: accepted as is (test audit R1, non-blocking)
+- The dashboard variant's new slots sit below the fold of its phone frames, as 9.0's dashboard frames do → not tracked: the frames scroll, as every dashboard frame in the mockup does
 
 ## Plan
 
@@ -117,13 +119,19 @@ Approved by the owner 2026-12-18 ("approve plan with recommendations"), with AC-
 
 _Filled by /implement-task. One line per round._
 
+- Verify R1 PASS (200 files, 4174 tests; `mockup-tablet.spec.ts` 57 in w1280-light; the one-off 44px, overflow and axe pass at every width, light and dark: no findings) | CI R1 PASS (every area, 10 shards)
+- Spec R1 CHANGES (4 contradictions between frames: list order, Someday counts, a missing chip, greyed moves `ReorderList` leaves out) → Verify R2 PASS (4176 tests; measurement clean) → Spec R2 CHANGES (the Someday index row's chips) → Spec R3 APPROVE
+- Audit R1 PASS (60 of 60 fail at base, pass at HEAD)
+- UI: not run (`ui: false`; no app screen changes, only `design/`), the browser measurement stands in for the mockup
+- Schema: not applicable (no data-layer change)
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 3 (spec)
+- First-pass AC FAILs: 0 (4 consistency findings, no AC FAIL)
+- Plan revisions after approval: 0

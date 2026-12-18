@@ -32,6 +32,7 @@ The database holds your genre lists with their artists in your order, an artist'
 - No `user_id` (D-91, hard rule 3). Every new table joins `src/db/export-tables.ts` (hard rule 7). A soft-deleted artist keeps its list row and every read filters it out (hard rule 4). The migration only adds tables, so no down file; it is the next free number when the plan is written. Production is only as new as the last Release: views that depend on others are dropped by `pg_depend`, and the migration is tested against the oldest live `etl/views.sql`.
 - `docs/03-data-model.md` § 4.1's 9.8 row says *Built* with the migration number, and § 2.21 gains the lists (D-242, D-243); `docs/DIAGRAMS.md` § 1 is redrawn.
 - Decisions: D-37, D-91, D-227, D-242, D-243. Rules: `.claude/rules/schema.md`. Hard rules 2, 3, 4 and 7.
+- *From TASK-266 (9.8, PR #505):* the frames draw *+ New list* (`musicbacklog`, and *+ New list…* in Someday's *Put on a list* and the genre picker): a list is a new genre of yours (D-243), but no 9.8 part names the write that creates, renames or deletes a list. The frames draw the lists by name (Hip hop, Metal, Post-hardcore) pending question 2.
 
 ## Acceptance criteria
 

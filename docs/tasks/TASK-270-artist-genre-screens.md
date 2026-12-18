@@ -24,6 +24,7 @@ After adding an artist, and on their page, you see the genres MusicBrainz sugges
 - **The frames** are TASK-266's (the genre suggestion beside C17–C18's add and on the artist page, C9 and C12; Settings' mapping), which win on layout and copy. The add screen is TASK-231's (`src/app/music/add/page.tsx`, `src/components/MusicSearch.tsx`), the artist page TASK-233's (`src/app/music/artist/[id]/page.tsx`, `src/components/ArtistAlbums.tsx`), Settings is `src/app/settings/page.tsx`.
 - **The rule** (D-243): nothing is stored on the artist until you accept a suggestion or pick a genre by hand; accepting writes no mapping, which only Settings writes. A suggestion reads as one (*Suggested: Metal*), never as a stored genre. Every write has an Undo (`.claude/rules/ui.md`).
 - Decisions: D-243. Design: `docs/04-design.md` § 10. The UX floor; `.claude/rules/ui.md`. Hard rule 6.
+- *From TASK-266 (9.8, PR #505):* the frames (`musicgenre`, `musicgenremap`) put the suggestion card under the add's confirmation on `/music/add` and under the follow control on the artist page (in the rail on the desktop), and the mapping at `/settings/music-genres`, a Settings page reached from a *Music genres* row under *Data*, with *‹ Settings* above the title as Calibre's page has.
 
 ## Acceptance criteria
 
