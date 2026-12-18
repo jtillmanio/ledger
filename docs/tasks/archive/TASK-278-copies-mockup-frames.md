@@ -1,7 +1,7 @@
 ---
 id: TASK-278
 title: 5.53 Name your copies, and say which one you listened to (1 of 4) — the frames, for 5.53 and 5.54
-status: Review
+status: Done
 depends_on: []
 size: M
 model: sonnet
