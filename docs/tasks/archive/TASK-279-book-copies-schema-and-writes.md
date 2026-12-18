@@ -1,7 +1,7 @@
 ---
 id: TASK-279
 title: 5.53 Name your copies, and say which one you listened to (2 of 4) — the table, the copy writes and every reader
-status: Review
+status: Done
 depends_on: [TASK-278]
 size: M
 model: opus
