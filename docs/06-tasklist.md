@@ -184,8 +184,8 @@ milestone._
 | `shelf_games` | 10.6 (proposed) |
 | `shelf_follows` | 2.2c (approved 2026-11-04; built: TASK-048, migration 0022) |
 | `subseries_follows` | 2.2h (`0023`); the reread pass's day by 5.50 (approved, D-227) |
-| `owned_copies` | 5.17 (`0028`; replaces the proposed `physical_copies`, D-132) |
-| `book_copies` (replaces `owned_copies`), `read_events.copy_id` | 5.53 (proposed, D-249) |
+| `owned_copies` | 5.17 (`0028`; replaces the proposed `physical_copies`, D-132); replaced by 5.53's `book_copies` (`0057`) |
+| `book_copies` (replaces `owned_copies`), `read_events.copy_id` | 5.53 (`0057`, D-249, D-255) |
 | `book_source_names`, the marks for a name you typed | 5.56 (proposed, D-251) |
 | A release date's source and last move; the quarter recipe; the figures *Done planning* records | 5.57, 5.60, 5.62 (proposed, D-252, D-253) |
 

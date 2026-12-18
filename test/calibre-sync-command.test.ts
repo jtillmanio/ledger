@@ -256,7 +256,7 @@ async function ledgerSnapshot() {
     books: await sql`SELECT id, title, author_id, calibre_id, word_count, word_count_source, summary, subjects, deleted_at FROM books ORDER BY id`,
     status: await sql`SELECT book_id, status, finished_on::text, finished_on_precision FROM book_status ORDER BY book_id`,
     reads: await sql`SELECT book_id, finished_on::text, finished_on_precision, format FROM read_events ORDER BY id`,
-    owned: await sql`SELECT book_id, format FROM owned_copies ORDER BY book_id, format`,
+    owned: await sql`SELECT book_id, format FROM book_copies ORDER BY book_id, format`,
   };
 }
 
@@ -285,7 +285,7 @@ async function seedLedger() {
     (${OWNER}, 'gideon-the-ninth', 'read', '2023-10-10', 'exact')`;
   await sql`INSERT INTO read_events (user_id, book_id, finished_on, finished_on_precision) VALUES
     (${OWNER}, 'piranesi', '2024-06-01', 'exact'), (${OWNER}, 'gideon-the-ninth', '2023-10-10', 'exact')`;
-  await sql`INSERT INTO owned_copies (book_id, format) VALUES ('gideon-the-ninth', 'physical')`;
+  await sql`INSERT INTO book_copies (book_id, format) VALUES ('gideon-the-ninth', 'physical')`;
 }
 
 beforeEach(async () => {

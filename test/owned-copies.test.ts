@@ -1,5 +1,5 @@
 // Task 5.17, part 1 of 3 (TASK-092, F-73, D-132) against the TEST database:
-// what you own on paper or as an audiobook is a row in owned_copies, one per
+// what you own on paper or as an audiobook is a row in book_copies, one per
 // format, written and undone through POST /api/books/owned as the follow toggle
 // is (the answer's `prior` is what the undo posts back). The ebook side is
 // derived from books.calibre_id (D-90), never stored. listBooks filters by any
@@ -52,7 +52,7 @@ function post(body: unknown) {
 
 async function owned() {
   const rows = await sql<{ book_id: string; format: string }[]>`
-    SELECT book_id, format FROM owned_copies ORDER BY book_id, format`;
+    SELECT book_id, format FROM book_copies ORDER BY book_id, format`;
   return rows.map((r) => `${r.book_id}:${r.format}`);
 }
 
@@ -104,7 +104,7 @@ describe("refusals (AC-3)", () => {
   beforeEach(async () => {
     await sql`INSERT INTO books (id, title) VALUES ('dune', 'Dune')`;
     await sql`INSERT INTO books (id, title, deleted_at) VALUES ('gone', 'Gone', now())`;
-    await sql`INSERT INTO owned_copies (book_id, format) VALUES ('dune', 'audio'), ('gone', 'physical')`;
+    await sql`INSERT INTO book_copies (book_id, format) VALUES ('dune', 'audio'), ('gone', 'physical')`;
   });
   const before = ["dune:audio", "gone:physical"];
 
@@ -170,7 +170,7 @@ describe("the Owned filter through listBooks (AC-5, AC-1)", () => {
         ('idle',   'Golf',    NULL, NULL),
         ('lost',   'Hotel',   NULL, NULL)`;
     await sql`
-      INSERT INTO owned_copies (book_id, format) VALUES
+      INSERT INTO book_copies (book_id, format) VALUES
         ('paper', 'physical'), ('ear', 'audio'), ('all3', 'physical'), ('all3', 'audio'),
         ('gone', 'physical'), ('gone', 'audio'), ('stray', 'physical'), ('shelfy', 'physical')`;
     await sql`

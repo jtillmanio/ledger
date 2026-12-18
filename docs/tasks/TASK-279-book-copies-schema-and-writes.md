@@ -1,14 +1,14 @@
 ---
 id: TASK-279
 title: 5.53 Name your copies, and say which one you listened to (2 of 4) — the table, the copy writes and every reader
-status: Ready
+status: In progress
 depends_on: [TASK-278]
 size: M
 model: opus
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 21fd3716
 ---
 
 # TASK-279 — 5.53 Name your copies, and say which one you listened to (2 of 4) — the table, the copy writes and every reader
@@ -74,11 +74,42 @@ single copy doesn't; axe passes.
 
 ## Follow-ups
 
+- What the plan gate settled on the table's shape, the refusals and the down file → docs/review/decisions.md § D-255 (approved at plan)
+- TASK-280 needs the route's shapes, the 409 of a toggle with several copies, and the `change` a toggle answers → docs/tasks/TASK-280-book-copies-screens.md § Context (approved at plan)
+- TASK-281: `read_events.copy_id` exists; a copy's undos already keep or refuse on the reads that name it → docs/tasks/TASK-281-listen-names-its-copy.md § Context (approved at plan)
+- TASK-282: owning a format whose unnamed copy is wanted writes nothing yet, and the copy writes touch `own` copies only → docs/tasks/TASK-282-collection-reads-and-want-writes.md § Context (approved at plan)
+- `docs/DIAGRAMS.md` draws the books in § 2, not § 1, and still shows `books.genre`, dropped by 4.5 → docs/DIAGRAMS.md § 2 (approved at plan)
+
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+_Approved by the owner with its recommendations, 2026-12-18._
+
+**Settled at the gate** (the Context's *Stop and ask*): a new table with the rows copied over, then `owned_copies` dropped; `read_events.copy_id` lands here, in the same migration.
+
+Steps
+
+1. **Schema**, migration `0057_book_copies`: `book_copies(id serial, book_id → books cascade, format, name NULL, state DEFAULT 'own')`; CHECKs on `format`, `state` and `name <> ''`; unique on `(book_id, format, lower(coalesce(name, '')))`; `read_events.copy_id` → `book_copies`, `ON DELETE SET NULL`. Every `owned_copies` row becomes an unnamed `own` row; the old table goes.
+2. **Down**, `drizzle/down/0057_book_copies.sql`: one `owned_copies` row per book and format with an `own` copy. Lossy, since the old table can't hold them: a second copy, names, *want* rows and the reads' links go.
+3. **Readers** (`own` only, one answer per format): `listBooks`, `bookDetail`, `bookMatches`, the sync's `#owned`.
+4. **Existing writes**: `setOwned` true writes an unnamed copy unless the format is owned under any name; false removes the one copy, and is refused (409) with several, since it can't say which. Removing a copy that had a name or a read naming it also answers a `change` its undo can send back; the answer is otherwise as before. `writeDestination` writes an unnamed copy for a book with none of the format. `undoOwned` takes back only that row, and refuses once it is named or a read names it. The undos' *nothing else* guards (`undoOwned`, `undoRelease`) count any copy, a wanted one too: it is something added since.
+5. **New writes** in `src/db/writes.ts`: `addCopy`, `renameCopy`, `removeCopy` and `undoCopyChange`, under the book's lock. A taken name is refused, naming the copy that has it. The delete's undo puts back the copy, its id and its links.
+6. **Route** `src/app/api/books/owned/route.ts`: `POST { bookId, format, name }` adds; `PATCH { copyId, name }` renames, `{ copyId, remove: true }` removes, `{ undo: change }` undoes. The toggle's `POST { bookId, format, owned }` stays.
+7. **Docs**: `.claude/rules/schema.md`, `docs/03-data-model.md`, `docs/DIAGRAMS.md` § 2, `docs/06-tasklist.md`'s entity map, D-255.
+
+Files: `src/db/schema.ts`, `drizzle/0057_book_copies.sql` with its meta and down file, `src/db/writes.ts`, `src/db/queries.ts`, `src/db/calibre-sync.ts`, `src/db/export-tables.ts`, `src/app/api/books/owned/route.ts`, the docs above; `test/book-copies.test.ts` and `test/book-copies-migration.test.ts` (new); every test and browser spec that names `owned_copies` (the table's name only).
+
+Test strategy
+
+- AC-1 (this part), AC-3: `test/book-copies.test.ts` (two named copies, the refused duplicate, the filter, the sync, the read through a delete and its Undo; rename and unnamed beside named). The migration half: `test/book-copies-migration.test.ts`.
+- AC-2: `test/book-copies-migration.test.ts`, up → down → up in a rolled-back transaction, with `listBooks` run inside it.
+- AC-4: `test/book-copies.test.ts`, a `want` row against each reader.
+- AC-5: `test/owned-copies.test.ts`, the table's name changed only.
+- AC-6: `test/export-tables.test.ts`.
+- By hand: the migration against the last released commit's schema and `etl/views.sql` (594ff2ba); `npm run test:db:reset`.
+
+Risks: the old code errors on `owned_copies` for the minute between Release's migration and its promote (START-HERE Step 13 accepts this for a drop). Over 8 files, already one part of a split, no UI.
 
 ## Review log
 

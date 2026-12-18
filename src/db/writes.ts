@@ -1,8 +1,8 @@
-import { and, between, desc, eq, gt, gte, inArray, isNotNull, isNull, like, ne, notInArray, or, sql } from "drizzle-orm";
+import { and, between, desc, eq, gt, gte, inArray, isNotNull, isNull, like, ne, not, notInArray, or, sql } from "drizzle-orm";
 import {
   db, authors, books, bookSeries, bookStatus, calibreDecisions, inbox, issueProgress, issues, listenQueue, readEvents, readingPlan,
   readingSettings, runIssues,
-  ownedCopies, planAcceptance, quarterKeep, quarterPlanned, releases, runQueue, runs, shelfBooks, seriesFollows, seriesReviewed, authorFollows, universeFollows, shelfFollows, subseriesFollows,
+  bookCopies, planAcceptance, quarterKeep, quarterPlanned, releases, runQueue, runs, shelfBooks, seriesFollows, seriesReviewed, authorFollows, universeFollows, shelfFollows, subseriesFollows,
   shelves, sql as pg, volumeRules,
 } from "./index";
 import { DEFAULT_WORDS_PER_PAGE } from "@/lib/book-add";
@@ -2833,7 +2833,7 @@ export type BookItem = NewBook | { use: string };
  * plan row; a shelf is a `shelf_books` row. A year or quarter (task 2.3) is a
  * `to_read` book with that period's plan row, one value (`2027-Q1` or `2027`,
  * D-38), at the end of a quarter. A format you own (task 5.17, D-132; *Paste a
- * list* only) is an `owned_copies` row, and a book the paste created is
+ * list* only) is an unnamed `book_copies` row, and a book the paste created is
  * Unlisted (D-152); it touches no plan and no status a book already had. A new
  * shelf (task 5.1, *New shelf…*) is a `shelves` row made in the add's own
  * transaction, then a shelf like any other: the entry the add answers names it
@@ -3047,8 +3047,9 @@ async function promote(tx: Tx, userId: string, ids: string[]): Promise<{ promote
  * is kept), at a quarter's end (one read, reading or set aside keeps its
  * status and gets none); a shelf is a `shelf_books` row at the
  * end of the shelf, and leaves an Unlisted book Unlisted. A format you own
- * (task 5.17) is that format's `owned_copies` row, once (a book that has it
- * keeps its row, and it isn't counted as this add's), and each book in
+ * (task 5.17) is an unnamed `book_copies` row in it, once (a book that owns the
+ * format, under any name, keeps what it has, and it isn't counted as this add's;
+ * 5.53), and each book in
  * `created` is Unlisted (D-152); no other status, and no plan row. *Coming
  * out* (task 5.7) is a `releases` row for a book with no status at all: a
  * book you have put anywhere is not wanted, so it gets none (owner, at
@@ -3063,8 +3064,11 @@ async function writeDestination(
   if (ids.length === 0) return { added: [], statused: [], promoted: [], unparked: [] };
   if (destination.kind === "owned") {
     const { format } = destination;
-    const wrote = new Set((await tx.insert(ownedCopies).values(ids.map((bookId) => ({ bookId, format })))
-      .onConflictDoNothing().returning({ bookId: ownedCopies.bookId })).map((r) => r.bookId));
+    const has = new Set((await tx.select({ bookId: bookCopies.bookId }).from(bookCopies)
+      .where(and(inArray(bookCopies.bookId, ids), eq(bookCopies.format, format), eq(bookCopies.state, "own")))).map((r) => r.bookId));
+    const without = ids.filter((id) => !has.has(id));
+    const wrote = new Set(without.length === 0 ? [] : (await tx.insert(bookCopies).values(without.map((bookId) => ({ bookId, format })))
+      .onConflictDoNothing().returning({ bookId: bookCopies.bookId })).map((r) => r.bookId));
     const statused = created.length === 0 ? [] : (await tx.insert(bookStatus)
       .values(created.map((bookId) => ({ userId, bookId, status: "unlisted" })))
       .onConflictDoNothing().returning({ bookId: bookStatus.bookId })).map((r) => r.bookId);
@@ -3607,7 +3611,8 @@ async function undoRelease(
       tx.select({ bookId: shelfBooks.bookId }).from(shelfBooks).where(inArray(shelfBooks.bookId, created)).limit(1),
       tx.select({ bookId: readingPlan.bookId }).from(readingPlan).where(inArray(readingPlan.bookId, created)).limit(1),
       tx.select({ id: readEvents.id }).from(readEvents).where(inArray(readEvents.bookId, created)).limit(1),
-      tx.select({ bookId: ownedCopies.bookId }).from(ownedCopies).where(inArray(ownedCopies.bookId, created)).limit(1),
+      // Any copy, a wanted one too (task 5.53): it is the owner's since.
+      tx.select({ bookId: bookCopies.bookId }).from(bookCopies).where(inArray(bookCopies.bookId, created)).limit(1),
     ]);
     if (later.some((r) => r.length)) return false;
   }
@@ -3679,13 +3684,15 @@ export async function undoRemoveWanted(userId: string, bookId: string): Promise<
 }
 
 /**
- * A paste to a format you own, undone (task 5.17, D-132): the `owned_copies`
- * rows it wrote go, and the books it created lose the Unlisted status it gave
+ * A paste to a format you own, undone (task 5.17, D-132): the unnamed copies
+ * it wrote go, and the books it created lose the Unlisted status it gave
  * them and are soft-deleted (Hard rule 4). A row a book had before the paste
  * was never in `added`, so it stays. Refuses, changing nothing, when a row it
- * wrote is gone, a book it created is no longer a bare `unlisted` (a status, a
- * rating, a note or a finish since), or has gained anything else: the other
- * format, a shelf, a plan row, a read or a Calibre id. Called inside `undoInside`'s lock.
+ * wrote is gone, has a name now or is the copy a read names (task 5.53), or
+ * when a book it created is no longer a bare `unlisted` (a status, a rating, a
+ * note or a finish since) or has gained anything else: another copy (a wanted
+ * one too), a shelf, a plan row, a read or a Calibre id. Called inside
+ * `undoInside`'s lock.
  */
 async function undoOwned(
   tx: Tx, userId: string, entry: AddedEntry & { destination: { kind: "owned"; format: OwnedFormat } }, refused: symbol,
@@ -3694,15 +3701,19 @@ async function undoOwned(
   // Its statuses are exactly the books it created, and it promotes nothing.
   const made = new Set(created);
   if (entry.promoted?.length || entry.unparked?.length || statused.length !== made.size || statused.some((id) => !made.has(id))) return false;
-  const rows = and(eq(ownedCopies.format, format), inArray(ownedCopies.bookId, added));
+  const written = and(eq(bookCopies.format, format), isNull(bookCopies.name), eq(bookCopies.state, "own"));
+  const rows = and(written, inArray(bookCopies.bookId, added));
   const unlisted = and(eq(bookStatus.userId, userId), inArray(bookStatus.bookId, created), eq(bookStatus.status, "unlisted"),
     isNull(bookStatus.rating), isNull(bookStatus.notes), isNull(bookStatus.finishedOn));
   if (added.length) {
-    const ours = await tx.select({ bookId: ownedCopies.bookId }).from(ownedCopies).where(rows);
+    const ours = await tx.select({ id: bookCopies.id }).from(bookCopies).where(rows);
     if (ours.length !== new Set(added).size) return false;
+    const listened = await tx.select({ id: readEvents.id }).from(readEvents)
+      .where(inArray(readEvents.copyId, ours.map((r) => r.id))).limit(1);
+    if (listened.length) return false;
   }
   if (made.size) {
-    // FOR UPDATE: setOwned reads the book FOR SHARE without the add lock, so it waits here and then finds it gone.
+    // FOR UPDATE: a copy's write locks the book (lockBook) without the add lock, so it waits here and then finds it gone.
     // A book Calibre has linked since (4.4's sync, by title and author) is Calibre's now: removing it would make
     // the sync skip it for good.
     const live = await tx.select({ id: books.id }).from(books)
@@ -3714,8 +3725,8 @@ async function undoOwned(
     const later = await Promise.all([
       tx.select({ bookId: bookStatus.bookId }).from(bookStatus)
         .where(and(inArray(bookStatus.bookId, created), ne(bookStatus.userId, userId))).limit(1),
-      tx.select({ bookId: ownedCopies.bookId }).from(ownedCopies)
-        .where(and(inArray(ownedCopies.bookId, created), ne(ownedCopies.format, format))).limit(1),
+      tx.select({ bookId: bookCopies.bookId }).from(bookCopies)
+        .where(and(inArray(bookCopies.bookId, created), not(written!))).limit(1),
       tx.select({ bookId: shelfBooks.bookId }).from(shelfBooks).where(inArray(shelfBooks.bookId, created)).limit(1),
       tx.select({ bookId: readingPlan.bookId }).from(readingPlan).where(inArray(readingPlan.bookId, created)).limit(1),
       tx.select({ id: readEvents.id }).from(readEvents).where(inArray(readEvents.bookId, created)).limit(1),
@@ -3725,7 +3736,7 @@ async function undoOwned(
 
   // Something else wrote between a check and its delete: roll it all back.
   if (added.length) {
-    const gone = await tx.delete(ownedCopies).where(rows).returning({ bookId: ownedCopies.bookId });
+    const gone = await tx.delete(bookCopies).where(rows).returning({ bookId: bookCopies.bookId });
     if (gone.length !== new Set(added).size) throw refused;
   }
   if (made.size) {
@@ -3915,7 +3926,7 @@ export type ShelfRemoval = { shelfId: string; bookId: string; note: string | nul
 /**
  * *Remove from shelf* (task 5.1b, TASK-124): the book's `shelf_books` row is
  * deleted and the rows after it close up, so the shelf stays 1…N. A
- * placement is the owner's opinion, not a catalog row (as `owned_copies` and
+ * placement is the owner's opinion, not a catalog row (as `book_copies` and
  * a plan row), so it goes rather than being soft-deleted; the book, its
  * status, its plan and its place on any other shelf are untouched. Null,
  * writing nothing, when the shelf isn't one of your book shelves or the book
@@ -4153,25 +4164,169 @@ export async function undoParkedReviewed(userId: string, change: ParkedReviewCha
 export const OWNED_FORMATS = ["physical", "audio"] as const;
 export type OwnedFormat = (typeof OWNED_FORMATS)[number];
 
+/** One copy of a book you own (task 5.53, D-249, D-255); `name` is null when it has none. */
+export type BookCopy = { id: number; bookId: string; format: OwnedFormat; name: string | null };
+
+/**
+ * What a copy's write changed, which its undo (`undoCopyChange`) takes back. A
+ * remove carries the reads that named the copy, so they can name it again.
+ */
+export type CopyChange =
+  | { kind: "add"; copy: BookCopy }
+  | { kind: "rename"; copyId: number; prior: string | null; name: string | null }
+  | { kind: "remove"; copy: BookCopy; reads: number[] };
+
+/** A copy's write refused: the book has a copy of that format called `name` (null: one with no name) already. */
+export type CopyTaken = { taken: { format: OwnedFormat; name: string | null } };
+
+const COPY = { id: bookCopies.id, bookId: bookCopies.bookId, format: sql<OwnedFormat>`${bookCopies.format}`, name: bookCopies.name };
+
+/** A copy's name as stored (task 5.53): a shelf's form (`shelfName`), and none when that leaves nothing. */
+export const copyName = (raw: string | null): string | null => (raw === null ? null : shelfName(raw) || null);
+
+/** The book's copy of this format with this name, case aside and no name counting as one, wanted or owned; null when
+ * none has it. The unique index holds the same rule. `except` is the copy a rename is renaming. */
+async function copyNamed(tx: Tx, bookId: string, format: OwnedFormat, name: string | null, except?: number) {
+  const [row] = await tx.select(COPY).from(bookCopies).where(and(
+    eq(bookCopies.bookId, bookId), eq(bookCopies.format, format),
+    sql`lower(coalesce(${bookCopies.name}, '')) = lower(coalesce(${name}::text, ''))`,
+    except === undefined ? undefined : ne(bookCopies.id, except))).limit(1);
+  return row ?? null;
+}
+
+/** A copy you own, read under its book's lock; null when it is gone, only wanted, or the book is soft-deleted. */
+async function lockCopy(tx: Tx, copyId: number): Promise<BookCopy | null> {
+  const mine = and(eq(bookCopies.id, copyId), eq(bookCopies.state, "own"));
+  const [at] = await tx.select({ bookId: bookCopies.bookId }).from(bookCopies).where(mine);
+  if (!at || !(await lockBook(tx, at.bookId))) return null;
+  const [copy] = await tx.select(COPY).from(bookCopies).where(mine);
+  return copy ?? null;
+}
+
+/** Delete the copy's row: it is no catalog row (D-152). Every read that named it stays, naming none. */
+async function dropCopy(tx: Tx, copy: BookCopy): Promise<CopyChange & { kind: "remove" }> {
+  const reads = (await tx.select({ id: readEvents.id }).from(readEvents).where(eq(readEvents.copyId, copy.id))
+    .orderBy(readEvents.id)).map((r) => r.id);
+  await tx.delete(bookCopies).where(eq(bookCopies.id, copy.id));
+  return { kind: "remove", copy, reads };
+}
+
 /**
  * I own it on paper / I own the audiobook (task 5.17, D-132): one toggle is one
- * write, `owned` true adds the format's row (once: a second add changes
- * nothing) and false deletes it, leaving the book's other format alone.
- * Answers whether the book had the format before, which the undo sends back as
- * `owned`; `null`, writing nothing, when the book is missing or soft-deleted.
- * The book is read FOR SHARE so a removal can't land between the check and the
- * write. Touches no status, plan or capacity.
+ * write. `owned` true adds an unnamed copy unless you own the format already,
+ * under any name (5.53), so a second add changes nothing; false deletes the
+ * format's one copy, leaving the other format alone. `prior` is whether the
+ * book had the format before, which the undo sends back as `owned`; that would
+ * put back only an unnamed copy, so dropping one that had a name or a read
+ * naming it answers its `change` too, for `undoCopyChange`. With several
+ * copies a toggle can't say which to drop: `copies` is how many, and nothing
+ * is written. `null`, writing nothing, when the book is missing or
+ * soft-deleted. Under the book's lock, as every copy write. Touches no status,
+ * plan or capacity.
  */
-export async function setOwned(bookId: string, format: OwnedFormat, owned: boolean): Promise<boolean | null> {
+export async function setOwned(
+  bookId: string, format: OwnedFormat, owned: boolean,
+): Promise<{ prior: boolean; change?: CopyChange } | { copies: number } | null> {
   return db.transaction(async (tx) => {
-    const [book] = await tx.select({ id: books.id }).from(books)
-      .where(and(eq(books.id, bookId), isNull(books.deletedAt))).for("share");
-    if (!book) return null;
-    const row = and(eq(ownedCopies.bookId, bookId), eq(ownedCopies.format, format));
-    const [had] = await tx.select({ bookId: ownedCopies.bookId }).from(ownedCopies).where(row);
-    if (owned) await tx.insert(ownedCopies).values({ bookId, format }).onConflictDoNothing();
-    else await tx.delete(ownedCopies).where(row);
-    return had !== undefined;
+    if (!(await lockBook(tx, bookId))) return null;
+    const have = await tx.select(COPY).from(bookCopies)
+      .where(and(eq(bookCopies.bookId, bookId), eq(bookCopies.format, format), eq(bookCopies.state, "own")));
+    const prior = have.length > 0;
+    if (owned) {
+      if (!prior) await tx.insert(bookCopies).values({ bookId, format }).onConflictDoNothing();
+      return { prior };
+    }
+    if (have.length > 1) return { copies: have.length };
+    if (!prior) return { prior };
+    const change = await dropCopy(tx, have[0]);
+    return change.copy.name === null && change.reads.length === 0 ? { prior } : { prior, change };
+  });
+}
+
+/**
+ * *Add a copy* (task 5.53, D-249): a copy you own of one format, its name
+ * stored as `copyName` writes it. Refused, writing nothing, when the book has a
+ * copy of that format with the name; one with no name may sit beside a named
+ * one. Null, writing nothing, when the book is missing or soft-deleted.
+ */
+export async function addCopy(bookId: string, format: OwnedFormat, raw: string | null): Promise<CopyChange | CopyTaken | null> {
+  const name = copyName(raw);
+  return db.transaction(async (tx) => {
+    if (!(await lockBook(tx, bookId))) return null;
+    const taken = await copyNamed(tx, bookId, format, name);
+    if (taken) return { taken };
+    const [copy] = await tx.insert(bookCopies).values({ bookId, format, name }).returning(COPY);
+    return { kind: "add" as const, copy };
+  });
+}
+
+/**
+ * Rename a copy you own (task 5.53), or take its name off (null): refused,
+ * writing nothing, when another copy of the format has the name; it may keep
+ * its own in another case. Its id stays, so a read that names it still does.
+ * Null, writing nothing, when it isn't a copy you own of a live book.
+ */
+export async function renameCopy(copyId: number, raw: string | null): Promise<CopyChange | CopyTaken | null> {
+  const name = copyName(raw);
+  return db.transaction(async (tx) => {
+    const copy = await lockCopy(tx, copyId);
+    if (!copy) return null;
+    const taken = await copyNamed(tx, copy.bookId, copy.format, name, copyId);
+    if (taken) return { taken };
+    await tx.update(bookCopies).set({ name }).where(eq(bookCopies.id, copyId));
+    return { kind: "rename" as const, copyId, prior: copy.name, name };
+  });
+}
+
+/** Remove a copy you own (task 5.53): `dropCopy`. Null, writing nothing, when it isn't a copy you own of a live book. */
+export async function removeCopy(copyId: number): Promise<CopyChange | null> {
+  return db.transaction(async (tx) => {
+    const copy = await lockCopy(tx, copyId);
+    return copy && dropCopy(tx, copy);
+  });
+}
+
+/**
+ * Undo one copy's write (task 5.53). Null when there is nothing to put back (a
+ * renamed copy has gone, or a removed one's book has); false, changing nothing,
+ * when something moved on:
+ * - an add's copy goes, unless it is gone, renamed or named by a read since;
+ * - a rename's earlier name comes back, unless the copy has been renamed again
+ *   or another has taken the name;
+ * - a removed copy comes back with its id, and each read that named it names it
+ *   again unless it names another copy now or has gone. Refused when the copy
+ *   is there already, its name has been taken, or no copy has had that id yet
+ *   (it would collide with a later one).
+ */
+export async function undoCopyChange(userId: string, change: CopyChange): Promise<boolean | null> {
+  return db.transaction(async (tx) => {
+    if (change.kind === "remove") {
+      const { copy, reads } = change;
+      if (!(await lockBook(tx, copy.bookId))) return null;
+      const [{ last }] = await tx.execute<{ last: number }>(
+        sql`SELECT coalesce(pg_sequence_last_value(pg_get_serial_sequence('book_copies', 'id')::regclass), 0)::int AS last`);
+      if (copy.id > last || (await copyNamed(tx, copy.bookId, copy.format, copy.name))) return false;
+      const back = await tx.insert(bookCopies).values(copy).onConflictDoNothing().returning({ id: bookCopies.id });
+      if (back.length === 0) return false;
+      if (reads.length) {
+        await tx.update(readEvents).set({ copyId: copy.id }).where(and(
+          inArray(readEvents.id, reads), eq(readEvents.userId, userId), eq(readEvents.bookId, copy.bookId), isNull(readEvents.copyId)));
+      }
+      return true;
+    }
+    const copy = await lockCopy(tx, change.kind === "add" ? change.copy.id : change.copyId);
+    if (change.kind === "add") {
+      if (!copy || copy.name !== change.copy.name) return false;
+      const listened = await tx.select({ id: readEvents.id }).from(readEvents).where(eq(readEvents.copyId, copy.id)).limit(1);
+      if (listened.length) return false;
+      await dropCopy(tx, copy);
+      return true;
+    }
+    if (!copy) return null;
+    if (copy.name !== change.name) return false;
+    if (await copyNamed(tx, copy.bookId, copy.format, change.prior, copy.id)) return false;
+    await tx.update(bookCopies).set({ name: change.prior }).where(eq(bookCopies.id, copy.id));
+    return true;
   });
 }
 

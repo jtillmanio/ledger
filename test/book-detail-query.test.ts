@@ -62,7 +62,7 @@ describe("bookDetail (AC-3, AC-4)", () => {
     await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${USER}, 'wok', '2027-Q1', 1)`;
     await sql`INSERT INTO shelves (id, name, user_id, kind) VALUES ('sh2', 'cosmere', ${USER}, 'books'), ('sh1', 'Comfort', ${USER}, 'books')`;
     await sql`INSERT INTO shelf_books (shelf_id, book_id, ordinal) VALUES ('sh2', 'wok', 1), ('sh1', 'wok', 1)`;
-    await sql`INSERT INTO owned_copies (book_id, format) VALUES ('wok', 'physical')`;
+    await sql`INSERT INTO book_copies (book_id, format) VALUES ('wok', 'physical')`;
 
     const d = await q.bookDetail(USER, "wok");
     expect(d).toMatchObject({

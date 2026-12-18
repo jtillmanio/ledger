@@ -400,6 +400,13 @@
       "when": 1797570574439,
       "tag": "0056_inbox_artist",
       "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1797618171505,
+      "tag": "0057_book_copies",
+      "breakpoints": true
     }
   ]
 }

@@ -74,14 +74,14 @@ test.beforeAll(async () => {
       await sql`INSERT INTO books (id, title, author_id) VALUES (${b.id}, ${b.title}, ${AUTHOR_ID})`;
       await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${E2E_USER}, ${b.id}, ${b.status})`;
     }
-    await sql`INSERT INTO owned_copies (book_id, format) VALUES (${HAS.id}, 'physical')`;
+    await sql`INSERT INTO book_copies (book_id, format) VALUES (${HAS.id}, 'physical')`;
   });
 });
 test.afterAll(clean);
 
 /** What the library says a book owns, by id or by title. */
 const copiesOf = (bookId: string) =>
-  withSql((sql) => sql<{ format: string }[]>`SELECT format FROM owned_copies WHERE book_id = ${bookId} ORDER BY format`)
+  withSql((sql) => sql<{ format: string }[]>`SELECT format FROM book_copies WHERE book_id = ${bookId} ORDER BY format`)
     .then((rows) => rows.map((r) => r.format));
 const statusOf = (bookId: string) =>
   withSql((sql) => sql<{ status: string }[]>`SELECT status FROM book_status WHERE user_id = ${E2E_USER} AND book_id = ${bookId}`)
@@ -91,7 +91,7 @@ const madeBook = (title: string) => withSql((sql) => sql<{ id: string; gone: boo
   SELECT b.id, b.deleted_at IS NOT NULL AS gone, s.status,
          COALESCE(array_agg(oc.format ORDER BY oc.format) FILTER (WHERE oc.format IS NOT NULL), '{}') AS copies
   FROM books b LEFT JOIN book_status s ON s.book_id = b.id AND s.user_id = ${E2E_USER}
-  LEFT JOIN owned_copies oc ON oc.book_id = b.id
+  LEFT JOIN book_copies oc ON oc.book_id = b.id
   WHERE b.title = ${title} GROUP BY b.id, s.status`);
 
 const addTo = (page: Page) => page.getByRole("group", { name: "Add to" });

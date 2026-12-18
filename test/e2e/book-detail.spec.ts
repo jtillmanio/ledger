@@ -12,7 +12,7 @@
 // Task 3.5b, 1 of 3 (TASK-118): the sheet's own writes. Saving a note writes
 // book_status.notes once and its Undo puts the old note back; a book with no
 // status row is refused and nothing is written (AC-1, AC-2); each owned toggle
-// writes or deletes exactly one owned_copies row and its Undo reverses it, and
+// writes or deletes exactly one book_copies row and its Undo reverses it, and
 // the ebook has none (AC-1, AC-3); and the editor and toggles meet the UX floor (AC-5).
 // Task 3.5b, 2 of 3 (TASK-119): *Move* and *Shelves Edit* open their sheet in
 // place of the book's, one dialog the whole way, with a back control naming the
@@ -395,7 +395,7 @@ const storedNote = (bookId: string) =>
   withSql((sql) => sql<{ notes: string | null }[]>`SELECT notes FROM book_status WHERE user_id = ${E2E_USER} AND book_id = ${bookId}`)
     .then((rows) => rows.map((r) => ({ notes: r.notes })));
 const ownedRows = (bookId: string) =>
-  withSql((sql) => sql<{ format: string }[]>`SELECT format FROM owned_copies WHERE book_id = ${bookId} ORDER BY format`)
+  withSql((sql) => sql<{ format: string }[]>`SELECT format FROM book_copies WHERE book_id = ${bookId} ORDER BY format`)
     .then((rows) => rows.map((r) => r.format));
 const setNote = (bookId: string, note: string | null) =>
   withSql((sql) => sql`UPDATE book_status SET notes = ${note} WHERE user_id = ${E2E_USER} AND book_id = ${bookId}`);
@@ -465,8 +465,8 @@ test("a book with no status row: saving its note shows the route's refusal, keep
   expect(await storedNote(BARE.id)).toEqual([]);
 });
 
-test("each owned toggle on the sheet writes or deletes exactly one owned_copies row, the Owned line says so, and Undo reverses it; the ebook has no toggle (AC-1, AC-3)", async ({ page }) => {
-  await withSql((sql) => sql`DELETE FROM owned_copies WHERE book_id = ${OWN.id}`);
+test("each owned toggle on the sheet writes or deletes exactly one book_copies row, the Owned line says so, and Undo reverses it; the ebook has no toggle (AC-1, AC-3)", async ({ page }) => {
+  await withSql((sql) => sql`DELETE FROM book_copies WHERE book_id = ${OWN.id}`);
   await openOwn(page, OWN);
   const owned = recordRow(sheet(page), page, "Owned");
   const line = owned.locator(".v");
@@ -497,7 +497,7 @@ test("each owned toggle on the sheet writes or deletes exactly one owned_copies 
   }
 
   // Turning off a format the book had deletes only that row, and its Undo writes it back.
-  await withSql((sql) => sql`INSERT INTO owned_copies (book_id, format) VALUES (${OWN.id}, 'physical'), (${OWN.id}, 'audio')`);
+  await withSql((sql) => sql`INSERT INTO book_copies (book_id, format) VALUES (${OWN.id}, 'physical'), (${OWN.id}, 'audio')`);
   await openOwn(page, OWN);
   const again = recordRow(sheet(page), page, "Owned");
   const paper = again.getByRole("button", { name: "I own it on paper", exact: true });
@@ -514,7 +514,7 @@ test("each owned toggle on the sheet writes or deletes exactly one owned_copies 
   await expect.poll(() => ownedRows(OWN.id)).toEqual(["audio", "physical"]);
 
   // Leave the book as found.
-  await withSql((sql) => sql`DELETE FROM owned_copies WHERE book_id = ${OWN.id}`);
+  await withSql((sql) => sql`DELETE FROM book_copies WHERE book_id = ${OWN.id}`);
 });
 
 test("the note editor and the owned toggles meet the UX floor at 360 and 1280px, light and dark: names, 44px, a failed save kept, axe, contrast, no --danger, screenshots (AC-5)", ONCE, async ({ page }, info) => {

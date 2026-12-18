@@ -112,7 +112,7 @@ async function snapshot() {
     status: await sql`SELECT book_id, status, finished_on::text, finished_on_precision FROM book_status ORDER BY book_id`,
     reads: await sql`SELECT book_id, finished_on::text, finished_on_precision, format FROM read_events ORDER BY id`,
     genres: await sql`SELECT * FROM book_genres ORDER BY book_id, genre`,
-    owned: await sql`SELECT * FROM owned_copies ORDER BY book_id, format`,
+    owned: await sql`SELECT * FROM book_copies ORDER BY book_id, format`,
   };
 }
 
@@ -137,7 +137,7 @@ describe("the Check's Ledger side (AC-1)", () => {
     await book({ id: "warbreaker", title: "Warbreaker", authorId: "brandon-sanderson", calibreId: 4 });
     await read("warbreaker", "2022-05-01");
     await status("warbreaker", "read", "2022-05-01");
-    await sql`INSERT INTO owned_copies (book_id, format) VALUES ('warbreaker', 'physical')`;
+    await sql`INSERT INTO book_copies (book_id, format) VALUES ('warbreaker', 'physical')`;
   });
 
   it("creates the new book with its one read, renames and recounts the matched book, and keeps the Ledger's reads", async () => {

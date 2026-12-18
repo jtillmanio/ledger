@@ -451,6 +451,9 @@ export const readEvents = pgTable("read_events", {
   // not the book, lets a book reread in another year rank in both. NULL is
   // unranked (*Not ranked yet*). Written only through rankRead in writes.ts.
   yearRank: integer("year_rank"),
+  // Which of your copies this listen was (task 5.53, D-249), NULL when not said or
+  // the book has one. Removing the copy empties it and keeps the read.
+  copyId: integer("copy_id").references(() => bookCopies.id, { onDelete: "set null" }),
 }, (t) => ({
   byBook: index("read_events_user_book_idx").on(t.userId, t.bookId),
   byPlacement: index("read_events_user_placement_idx").on(t.userId, t.placementId),
@@ -680,19 +683,28 @@ export const shelfFollows = pgTable("shelf_follows", {
   state: check("shelf_follows_state_check", sql`${t.state} IN ('tracking', 'reading')`),
 }));
 
-// What you own (task 5.17, D-132): a row is a copy of the book you own, on
-// paper or as an audiobook; a book can have neither, either or both, whatever
-// its status (owning an audiobook is not listening to it). The ebook side is
-// books.calibre_id being set (D-90), never stored here (hard rule 2). A fact
-// about your copy, not a column on books (hard rule 3), with no user_id
-// (D-91). Not owning it any more deletes the row: it is no catalog row, so
-// soft delete is the book's, and a soft-deleted book takes no writes.
-export const ownedCopies = pgTable("owned_copies", {
+// Your copies of a book (task 5.17, D-132; named and several to a format since task
+// 5.53, D-249, D-255): a row is one copy, on paper or as an audiobook, with a name
+// if you gave it one (*Full cast*, *Jim Dale*), whatever the book's status (owning an
+// audiobook is not listening to it). `own` is a copy you have, `want` one you'd like
+// (5.54): every reader of what you own counts `own` rows alone and answers once per
+// format. Two copies of one format are told apart by name, case aside, no name
+// counting as one, wanted or owned. The ebook side is books.calibre_id being set
+// (D-90), never stored here (hard rule 2). A fact about your copy, not a column on
+// books (hard rule 3), with no user_id (D-91). Not having it any more deletes the
+// row: it is no catalog row, so soft delete is the book's, and a soft-deleted book
+// takes no writes.
+export const bookCopies = pgTable("book_copies", {
+  id: serial("id").primaryKey(),
   bookId: text("book_id").notNull().references(() => books.id, { onDelete: "cascade" }),
   format: text("format").notNull(), // physical | audio
+  name: text("name"), // as shelfName writes it; NULL is no name
+  state: text("state").notNull().default("own"), // own | want
 }, (t) => ({
-  pk: primaryKey({ columns: [t.bookId, t.format] }),
-  format: check("owned_copies_format_check", sql`${t.format} IN ('physical', 'audio')`),
+  oneName: uniqueIndex("book_copies_book_format_name_idx").on(t.bookId, t.format, sql`lower(coalesce(${t.name}, ''))`),
+  format: check("book_copies_format_check", sql`${t.format} IN ('physical', 'audio')`),
+  state: check("book_copies_state_check", sql`${t.state} IN ('own', 'want')`),
+  name: check("book_copies_name_check", sql`${t.name} <> ''`),
 }));
 
 // The Calibre sync's log (task 4.4, D-133): one row per run of

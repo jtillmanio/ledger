@@ -322,7 +322,7 @@ describe("where the books land (AC-4)", () => {
 });
 
 // Task 5.17 (3 of 3, D-132, D-152): *Physical copy* and *Audiobook*. A matched
-// book gets its owned_copies row, a new one is created at Unlisted with its
+// book gets its book_copies row, a new one is created at Unlisted with its
 // row; neither touches a plan or a status the book had; one Undo takes back
 // exactly the rows this paste wrote and the books it created.
 describe("Physical copy and Audiobook (task 5.17)", () => {
@@ -334,7 +334,7 @@ describe("Physical copy and Audiobook (task 5.17)", () => {
   });
 
   const owned = async () => (await sql<{ book_id: string; format: string }[]>`
-    SELECT book_id, format FROM owned_copies ORDER BY book_id, format`).map((r) => [r.book_id, r.format]);
+    SELECT book_id, format FROM book_copies ORDER BY book_id, format`).map((r) => [r.book_id, r.format]);
   const statusOf = async (id: string) =>
     (await sql<{ status: string }[]>`SELECT status FROM book_status WHERE book_id = ${id}`)[0]?.status ?? null;
   /** The paste's undo, exactly what the screen sends back (src/lib/book-add.ts undoAdd). */
@@ -375,7 +375,7 @@ describe("Physical copy and Audiobook (task 5.17)", () => {
   });
 
   it("a row the book already had stays: the paste writes one for the other book, and Undo removes only that one (AC-2)", async () => {
-    await sql`INSERT INTO owned_copies (book_id, format) VALUES ('dune-frank-herbert', 'physical')`;
+    await sql`INSERT INTO book_copies (book_id, format) VALUES ('dune-frank-herbert', 'physical')`;
     const r = await review("Dune - Frank Herbert\nHyperion - Dan Simmons", {}, "physical");
     const { status, body } = await post({ items: r.writes, destination: PHYSICAL });
     expect(status).toBe(200);
@@ -426,7 +426,7 @@ describe("Physical copy and Audiobook (task 5.17)", () => {
   });
 
   it("the check answers each match's owned formats, physical then audio, and an ebook is not one (task 5.17b, AC-4)", async () => {
-    await sql`INSERT INTO owned_copies (book_id, format) VALUES ('dune-frank-herbert', 'audio'), ('dune-frank-herbert', 'physical'),
+    await sql`INSERT INTO book_copies (book_id, format) VALUES ('dune-frank-herbert', 'audio'), ('dune-frank-herbert', 'physical'),
               ('hyperion-dan-simmons', 'audio')`;
     await sql`UPDATE books SET calibre_id = 77 WHERE id = 'dune-frank-herbert'`;
     await sql`UPDATE books SET calibre_id = 78 WHERE id = 'red-rising-pierce-brown'`;
@@ -442,7 +442,7 @@ describe("Physical copy and Audiobook (task 5.17)", () => {
   });
 
   it("a paste whose matched book already has the row counts it as already owned, and writes what it counted (task 5.17b, AC-4)", async () => {
-    await sql`INSERT INTO owned_copies (book_id, format) VALUES ('dune-frank-herbert', 'physical')`;
+    await sql`INSERT INTO book_copies (book_id, format) VALUES ('dune-frank-herbert', 'physical')`;
     const r = await review("Dune - Frank Herbert\nRed Rising - Pierce Brown\nThe Fifth Season - N. K. Jemisin", {}, "physical");
     expect(r.rows[0].why).toBe("Already owned on paper.");
     expect(r.rows[0].groups[0].choice).toBe("skip");
@@ -467,10 +467,10 @@ describe("Physical copy and Audiobook (task 5.17)", () => {
     expect(await owned()).toEqual([["dune-frank-herbert", "physical"], [fresh, "physical"]].sort());
     await sql`UPDATE book_status SET status = 'unlisted' WHERE book_id = ${fresh}`;
 
-    await sql`INSERT INTO owned_copies (book_id, format) VALUES (${fresh}, 'audio')`;
+    await sql`INSERT INTO book_copies (book_id, format) VALUES (${fresh}, 'audio')`;
     expect(await undo(body)).toBe(409);
     expect(await statusOf(fresh)).toBe("unlisted");
-    await sql`DELETE FROM owned_copies WHERE book_id = ${fresh} AND format = 'audio'`;
+    await sql`DELETE FROM book_copies WHERE book_id = ${fresh} AND format = 'audio'`;
 
     // A book it created that has gained a shelf, a plan row or a read since, or that Calibre has linked
     // since (4.4's sync takes it by title and author, and would skip a removed book for good).
@@ -491,10 +491,10 @@ describe("Physical copy and Audiobook (task 5.17)", () => {
     }
 
     // A row this paste wrote, removed since by the Library's toggle: nothing to take back as written.
-    await sql`DELETE FROM owned_copies WHERE book_id = 'dune-frank-herbert'`;
+    await sql`DELETE FROM book_copies WHERE book_id = 'dune-frank-herbert'`;
     expect(await undo(body)).toBe(409);
     expect(await sql`SELECT 1 FROM books WHERE id = ${fresh} AND deleted_at IS NULL`).toHaveLength(1);
-    await sql`INSERT INTO owned_copies (book_id, format) VALUES ('dune-frank-herbert', 'physical')`;
+    await sql`INSERT INTO book_copies (book_id, format) VALUES ('dune-frank-herbert', 'physical')`;
 
     // Put back as the paste left it, the same undo goes through.
     expect(await undo(body)).toBe(200);

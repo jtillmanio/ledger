@@ -168,6 +168,8 @@ erDiagram
     USERS       ||--o{ READ_EVENTS : "reading log"
     BOOKS       ||--o{ READ_EVENTS : "each read"
     READ_EVENTS |o--o{ READ_EVENTS : "reread_of"
+    BOOKS       ||--o{ BOOK_COPIES : "owned or wanted as"
+    BOOK_COPIES |o--o{ READ_EVENTS : "which copy it was"
 
     READING_SETTINGS {
         text user_id PK
@@ -190,7 +192,6 @@ erDiagram
         text author_id FK
         text series_id FK
         real series_position
-        text genre
         int  word_count
         text word_count_source "stated|estimated"
         int  page_count
@@ -244,7 +245,15 @@ erDiagram
         date finished_on
         text finished_on_precision "exact|approximate|none"
         int  reread_of FK "the item's previous read"
+        int  copy_id FK "set null; which copy a listen was (5.53)"
         int  year_rank "place in its finish year, contiguous from 1 (3.4b, D-101)"
+    }
+    BOOK_COPIES {
+        int  id PK
+        text book_id FK
+        text format "physical|audio; the ebook is books.calibre_id"
+        text name "Full cast, or NULL; unique per book and format, case aside"
+        text state "own|want; only own counts as owned"
     }
 ```
 
