@@ -1,7 +1,7 @@
 ---
 id: TASK-302
 title: 5.62 Look back before you plan (1 of 2) — what was planned, what was read, and your real pace
-status: In progress
+status: Review
 depends_on: []
 size: M
 model: opus
@@ -30,7 +30,7 @@ The app can say how last quarter went against its plan, and at what pace you rea
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves the `npm test` half):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves the `npm test` half):
 (proposed; the owner agrees it by merging or edits it first)
 `npm test`: with 6 books and 600k words recorded at *Done planning* for
 2027-Q1, 4 of them (400k) finished in the quarter and 2 carried, the look
@@ -41,11 +41,11 @@ record answers its reads and no planned figure. Choosing the pace saves it
 and the target's capacity follows; Undo restores it. In the browser (0.11)
 at 390 and 1280px: the card shows first, folds, and stays folded after a
 reload; nothing resolves to `--danger`; axe passes.
-- [ ] AC-2: Given *Done planning* undone and tapped again after two more books, the figures are the later ones; undone, they are gone with the row.
-- [ ] AC-3: Given a reread finished in the quarter, it counts as a read and its words count.
-- [ ] AC-4: Given a quarter with no reads, the answer says so and offers no pace.
-- [ ] AC-5: Given a read with an `approximate` date in the quarter, it is left out and counted in *1 with no exact day*.
-- [ ] AC-6: Given a pace outside the setting's bounds, the answer offers the nearest one allowed.
+- [x] AC-2: Given *Done planning* undone and tapped again after two more books, the figures are the later ones; undone, they are gone with the row.
+- [x] AC-3: Given a reread finished in the quarter, it counts as a read and its words count.
+- [x] AC-4: Given a quarter with no reads, the answer says so and offers no pace.
+- [x] AC-5: Given a read with an `approximate` date in the quarter, it is left out and counted in *1 with no exact day*.
+- [x] AC-6: Given a pace outside the setting's bounds, the answer offers the nearest one allowed.
 
 ## Out of scope
 
@@ -82,7 +82,7 @@ _Approved by the owner 2026-12-18 ("approve plan with recommendations"), the sch
 **Steps**
 
 1. `quarter_planned` gains `books` (integer), `words` (bigint) and `carried` (integer), all NULL or all set (a CHECK). Migration 0058 adds them and fills nothing in, so a quarter recorded before it stays NULL. No down file: it only adds columns.
-2. `markQuarterPlanned` writes the quarter's `books` and `planned_words` from `plan_capacity_on` (the sheet's budget), under the plan lock, with `carried` 0. A second press still changes nothing; the Undo deletes the row.
+2. `markQuarterPlanned` writes the quarter's `books` and `planned_words` from `plan_capacity_on` (the sheet's budget), under the plan lock, with `carried` 0. A second press still changes nothing; the Undo deletes the row. *Revised after the schema review, not at the owner's gate:* a quarter already over keeps NULL figures, since its close has moved books out and the plan as made can't be read; the owner agrees it by merging.
 3. **Carried is a third recorded figure**: `carryEndedQuarter` adds the books it moves and `decideLeftover`'s *Next quarter* adds one, in the same transaction, only on a row that has figures. Their Undo (`DELETE /api/plan/close`, through a new `undoClose`) takes the count back. Not planned less read: every read counts, so a book you read without planning it would hide one that was carried.
 4. `src/lib/look-back.ts` (pure): the quarter's days, and the pace with the nearest pace the setting allows (`SETTING_BOUNDS`).
 5. `quarterLookBack(userId, period, day)` in `src/db/queries.ts`, for the quarter before `period`: planned, read, carried, genres, the books with no word count by title, reads with no exact day, and the pace. No route: TASK-303 chooses it.
@@ -102,7 +102,7 @@ _Approved by the owner 2026-12-18 ("approve plan with recommendations"), the sch
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 FAIL (genre guard matched a sort variable → fixed; `hardcover-series.test.ts` fails on `main` too, #511; two environmental, passed alone) | Spec R1 APPROVE | Schema R1 APPROVE (a quarter already over kept figures → fixed) | Audit R1 PASS | Close-out check CHANGES (D-256 held a rule the owner hadn't settled → taken out, recorded as a plan revision)
 
 ## Blocked
 
@@ -110,7 +110,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 1
+- Review rounds: 1, and a close-out check
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 1
