@@ -1,0 +1,94 @@
+---
+id: TASK-300
+title: 5.61 Draft my quarter (1 of 2) — the draft, and placing many at once
+status: Ready
+depends_on: [TASK-295, TASK-297, TASK-298]
+size: M
+model: opus
+autonomy: attended
+ui: false
+plan_status: none
+planned_at_commit:
+---
+
+# TASK-300 — 5.61 Draft my quarter (1 of 2) — the draft, and placing many at once
+
+## Goal
+
+The app can propose a quarter that fits your budget and your recipe, and put a whole list of books in it in one step.
+
+## Context
+
+- Roadmap: `docs/05-roadmap.md` § 5.61 Draft my quarter (M17; owner intake 2026-12-18). Feature F-65. D-253. Its **Check:** is AC-1, verbatim; the owner agrees it by merging or edits it first.
+- **Split, 1 of 2** (`workflow.splitPolicy: split`). TASK-301 is the screen and ticks 5.61.
+- **The draft** is a function of the target, the filters, the recipe, the books kept, the books dropped and a seed. Its pool is the suggestions and *Everything that matches* (TASK-295). Worked out on request, never stored (hard rule 2). The seed orders books within a tie and picks among the top few of a group; the plan says how many, so *Reshuffle* changes something and still reads as *recommended*.
+- **Limits, in order:** the room left (a book of unknown length is never drafted), series order with the draft's own books counted as placed (5.51's `placed`), two books a series, one an author outside a series. Slots come first: one that can't be filled stays open and is reported.
+- **Swap** answers the next book for one pick's place, same slot, fitting the room the pick leaves.
+- **Placing many** is a new write TASK-304 reuses: each book to a period, under the one plan lock, in one transaction, promoting an Unlisted or Parked one as the sheet does now (through an add, `write()` in `PlanSheet.tsx`), a reread as 5.26's row. One answer undoes it all. `undoPlanMoves` undoes a list of moves and `undoAddBooks` an add: the plan says how one undo covers both.
+- A book placed or started since the draft was made is reported and nothing is written, so the sheet can redraw.
+- `plan_suggestions` is a function: changed columns need its `DROP FUNCTION` (the file's note, D-203). Keep its cost near today's (about 26 ms at 1.4k books, by the `held` note in `etl/views.sql`) and say the new figure in the PR.
+- Decisions: D-253, D-37, D-104, D-206, D-211, D-220. Rules: `.claude/rules/schema.md` § A to-read book sits at one of four levels (write periods only through the plan helpers). Hard rules 2 and 3.
+
+## Acceptance criteria
+
+- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves the `npm test` half):
+(proposed; the owner agrees it by merging or edits it first)
+`npm test`: with 500k of room and a recipe of one long and two short, the
+draft fills those slots first, totals at most 500k, holds no book twice,
+none already planned, Read (but a reread slot's), DNF or Parked, and no
+book whose series has an earlier unread one outside the draft. The same
+seed gives the same draft; another seed with two books kept returns both.
+*Swap* answers a book not in the draft that fits the room. With too few
+books the slot stays open and the draft says so. Drafting writes nothing;
+accepting six writes six plan rows at the quarter's end in the draft's
+order, promoting an Unlisted one, and one Undo restores the quarter and
+the status. A closed quarter is a 409. In the browser (0.11) at 390 and
+1280px: draft, keep two, reshuffle, swap one, accept, Undo; the changes
+are announced; axe passes.
+- [ ] AC-2: Given two kept books over the room between them, the draft holds those two, adds none and says it is over.
+- [ ] AC-3: Given a series with books 2, 3 and 4 unread and next, the draft may hold 2 and 3, in that order, and never 3 without 2.
+- [ ] AC-4: Given *Genre: Horror* in force, every pick is Horror, and a slot for another genre stays open.
+- [ ] AC-5: Given an Unlisted book, a To read book On deck and a reread accepted together, all are in the quarter, and one Undo puts back the Unlisted status, the On deck place and no reread row.
+- [ ] AC-6: Given an accepted list where one book was planned elsewhere since, it is a 409 that names the book and writes nothing.
+
+## Out of scope
+
+- The screen (TASK-301).
+- Drafting a year.
+- AI picks (D-104; L-14).
+
+## Files likely touched
+
+- `src/lib/plan-draft.ts` (new): the draft
+- `src/db/queries.ts`: its pool
+- `src/db/writes.ts`: placing many, and its undo
+- `src/app/api/plan/draft/route.ts` (new)
+- `test/plan-draft.test.ts`, `test/plan-place-many.test.ts` (new)
+
+## Verification
+
+- Automated: `test/plan-draft.test.ts`, `test/plan-place-many.test.ts`, `test/plan-closed-writes.test.ts`.
+- Manual: none beyond the tests: no screen yet.
+
+## Follow-ups
+
+_Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+## Plan
+
+_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+
+## Review log
+
+_Filled by /implement-task. One line per round._
+
+## Blocked
+
+_Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
+
+## Metrics
+
+- Verify rounds:
+- Review rounds:
+- First-pass AC FAILs:
+- Plan revisions after approval:

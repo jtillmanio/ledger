@@ -1,0 +1,91 @@
+---
+id: TASK-280
+title: 5.53 Name your copies, and say which one you listened to (3 of 4) — your copies on the sheet and in the row menu
+status: Ready
+depends_on: [TASK-279]
+size: M
+model: sonnet
+autonomy: attended
+ui: true
+plan_status: none
+planned_at_commit:
+---
+
+# TASK-280 — 5.53 Name your copies, and say which one you listened to (3 of 4) — your copies on the sheet and in the row menu
+
+## Goal
+
+On a book's sheet you can name a copy, add a second one, and remove one, each with Undo.
+
+## Context
+
+- Roadmap: `docs/05-roadmap.md` § 5.53 Name your copies, and say which one you listened to (M17; owner intake 2026-12-18). Feature F-73, F-58. D-249. Its **Check:** is AC-1, verbatim; the owner agrees it by merging or edits it first.
+- **Split, 3 of 4** (`workflow.splitPolicy: split`). TASK-279 built the writes; TASK-281 asks which copy a listen was and ticks 5.53.
+- **Today:** `src/components/OwnedToggles.tsx` draws two toggles on the sheet (`BookDetail.tsx`) and shares its write with the Library row's `⋯` (`BookRowMenu.tsx`, `useOwnedToggle`).
+- **The sheet** lists the book's copies by format, each with its name and a menu to rename or remove it, and *Add a copy*. With one unnamed copy or none it reads as today. `InlineText` is the app's edit-in-place pattern.
+- **The row menu** stays two toggles. For a book with several copies of a format, its toggle can't say which one to remove, so it opens the sheet instead (as TASK-278 drew it).
+- The sheet follows its own writes: 3.5c (`docs/05-roadmap.md` § 3.5c) is open, so check what it has settled before adding local state.
+- The browser suite is near its ceiling (D-161, 6 min a shard): prove in vitest what vitest can, keep new specs to what needs a browser, and read CI's `e2e-budget` summary.
+- Decisions: D-249, D-132, D-152, D-157. Rules: `.claude/rules/ui.md`. Design: `design/mockups.html` § `bookdetail`, `blist` (TASK-278). Hard rule 6.
+
+## Acceptance criteria
+
+- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves the browser half's adding, renaming and removing. TASK-279 proves the data half, TASK-281 the finish):
+(proposed; the owner agrees it by merging or edits it first)
+`npm test`: a book with an unnamed `audio` copy from before the migration
+keeps it, and up → down → up leaves every book with the formats it had.
+*The Sorcerer's Stone* given audiobook copies *Jim Dale* and *Full cast*
+has two copies; a second *full cast* is refused. The Library's *Audiobook*
+filter lists the book once and the sync's `#owned` names `audio` once. A
+finish from Listening with *Full cast* chosen stores that copy on the
+read; its Undo removes the read. Deleting the copy keeps the read with no
+copy, and the delete's Undo puts both back. In the browser (0.11) at 390
+and 1280px: the sheet adds, renames and removes a copy, each with Undo;
+finishing a listen of that book asks which copy, and finishing one with a
+single copy doesn't; axe passes.
+- [ ] AC-2: Given a book with one unnamed audiobook copy, *Add a copy* named *Full cast* lists two audiobook copies; Undo leaves one.
+- [ ] AC-3: Given a name another audiobook copy of the book has, the field says so beneath it and nothing is saved.
+- [ ] AC-4: Given a book with two audiobook copies, its Library `⋯` opens the sheet at its copies and writes nothing; with one, the toggle works as before.
+- [ ] AC-5: The sheet's copies: the UX floor (`docs/04-design.md` § 10) is met: each rename and remove control is named for its copy, targets are 44px on the phone, Esc cancels a rename and leaves the sheet open, focus returns to the copy's control; contrast holds in light and dark; nothing resolves to `--danger`; screenshots at each `ui.viewports` width.
+
+## Out of scope
+
+- The finish's question and *All reads* (TASK-281).
+- *I want it …* (TASK-284).
+- Changing the Library's *Owned* filter or its line.
+
+## Files likely touched
+
+- `src/components/OwnedToggles.tsx`: the copies
+- `src/components/BookDetail.tsx`, `src/components/BookRowMenu.tsx`: where they are drawn
+- `src/db/queries.ts`: `bookDetail` answers the copies
+- `src/app/globals.css`: their styles, tokens only
+- `test/book-detail.test.tsx`, `test/e2e/book-detail.spec.ts`
+
+## Verification
+
+- Automated: `test/book-detail.test.tsx` (states and the refused name), `test/e2e/book-detail.spec.ts` (add, rename, remove, Undo at w390-light and w1280-light, axe).
+- Manual: in `npm run dev`, open *Harry Potter and the Sorcerer's Stone* → add *Full cast* beside the copy you have → expected: both listed; Undo removes it.
+
+## Follow-ups
+
+_Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+## Plan
+
+_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+
+## Review log
+
+_Filled by /implement-task. One line per round._
+
+## Blocked
+
+_Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
+
+## Metrics
+
+- Verify rounds:
+- Review rounds:
+- First-pass AC FAILs:
+- Plan revisions after approval:

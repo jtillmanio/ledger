@@ -1,0 +1,89 @@
+---
+id: TASK-281
+title: 5.53 Name your copies, and say which one you listened to (4 of 4) — which copy a listen was
+status: Ready
+depends_on: [TASK-279, TASK-280]
+size: M
+model: opus
+autonomy: attended
+ui: true
+plan_status: none
+planned_at_commit:
+---
+
+# TASK-281 — 5.53 Name your copies, and say which one you listened to (4 of 4) — which copy a listen was
+
+## Goal
+
+Finishing an audiobook you own twice asks which one you listened to, and the read remembers it.
+
+## Context
+
+- Roadmap: `docs/05-roadmap.md` § 5.53 Name your copies, and say which one you listened to (M17; owner intake 2026-12-18). Feature F-73, F-58. D-249. Its **Check:** is AC-1, verbatim; the owner agrees it by merging or edits it first.
+- **Split, 4 of 4** (`workflow.splitPolicy: split`). Its merge ticks 5.53.
+- **The write:** a finish goes through `saveBookStatus` (`src/db/writes.ts`), which appends the `read_events` row with `format = 'audio'` from Listening. The copy is the read's, so it is written there and undone with it (`undoBookStatus` deletes the appended read). A copy must be an owned audiobook copy of that book, else 400.
+- **The question** shows only when the book has more than one owned audiobook copy. It belongs to the finish's step (`FinishBook.tsx`, 1.17b's date fields) and never blocks: *Not sure* saves no copy. Finishing from a place with no sheet saves with no copy; it can be set later.
+- **Later:** *All reads* (`AllReads.tsx`, `useReads.tsx`) shows and changes a listen's copy, with Undo. A text read has none.
+- The Calibre sync brings in a listen with no copy (4.4c), and `logPastRead` may name one (ask at plan time; proposed yes, the same field).
+- The browser suite is near its ceiling (D-161, 6 min a shard): prove in vitest what vitest can, keep new specs to what needs a browser, and read CI's `e2e-budget` summary.
+- Decisions: D-249, D-85, D-131, D-191, D-184. Rules: `.claude/rules/schema.md` § Reads are a log, `.claude/rules/ui.md`. Design: TASK-278's frames. Hard rules 3 and 6.
+
+## Acceptance criteria
+
+- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves the finish with a copy chosen, its Undo, and the browser half's question):
+(proposed; the owner agrees it by merging or edits it first)
+`npm test`: a book with an unnamed `audio` copy from before the migration
+keeps it, and up → down → up leaves every book with the formats it had.
+*The Sorcerer's Stone* given audiobook copies *Jim Dale* and *Full cast*
+has two copies; a second *full cast* is refused. The Library's *Audiobook*
+filter lists the book once and the sync's `#owned` names `audio` once. A
+finish from Listening with *Full cast* chosen stores that copy on the
+read; its Undo removes the read. Deleting the copy keeps the read with no
+copy, and the delete's Undo puts both back. In the browser (0.11) at 390
+and 1280px: the sheet adds, renames and removes a copy, each with Undo;
+finishing a listen of that book asks which copy, and finishing one with a
+single copy doesn't; axe passes.
+- [ ] AC-2: Given *Jim Dale* and *Full cast* owned, finishing from Listening with *Full cast* stores that copy on the new read, the book's reads count goes up by one, and the series' progress total doesn't change.
+- [ ] AC-3: Given a copy of another book, a wanted copy or a paper copy, the write is a 400 and nothing changes.
+- [ ] AC-4: Given *Not sure*, the read has no copy, and *All reads* can then set *Jim Dale*, with Undo back to none.
+- [ ] AC-5: The question and *All reads*' copy control: the UX floor (`docs/04-design.md` § 10) is met: the choice is a labelled radio group worked by keyboard, 44px on the phone, with *Not sure* chosen at first; contrast holds in light and dark; nothing resolves to `--danger`; screenshots at each `ui.viewports` width.
+
+## Out of scope
+
+- Which copy you are listening to before you finish.
+- Ranking two versions apart: a rank is the read's (D-101) and already can differ.
+
+## Files likely touched
+
+- `src/db/writes.ts`: the finish, its undo, and setting a read's copy
+- `src/app/api/progress/book/route.ts`, `src/app/api/progress/book/read/route.ts`: the field
+- `src/components/FinishBook.tsx`, `src/components/AllReads.tsx`, `src/components/useReads.tsx`
+- `test/reading-log.test.ts`, `test/reading-log.test.tsx`, `test/e2e/audiobooks.spec.ts`
+
+## Verification
+
+- Automated: `test/reading-log.test.ts` (the write, the refusals, the Undo), `test/reading-log.test.tsx` (the question shows for two copies and not for one), `test/e2e/audiobooks.spec.ts` (one finish, axe).
+- Manual: in `npm run dev`, finish a listen of a book with two audiobook copies → expected: asked which; *All reads* says it.
+
+## Follow-ups
+
+_Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+## Plan
+
+_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+
+## Review log
+
+_Filled by /implement-task. One line per round._
+
+## Blocked
+
+_Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
+
+## Metrics
+
+- Verify rounds:
+- Review rounds:
+- First-pass AC FAILs:
+- Plan revisions after approval:
