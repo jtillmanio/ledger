@@ -1,14 +1,14 @@
 ---
 id: TASK-278
 title: 5.53 Name your copies, and say which one you listened to (1 of 4) — the frames, for 5.53 and 5.54
-status: Ready
+status: In progress
 depends_on: []
 size: M
 model: sonnet
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 7b5444fb
 ---
 
 # TASK-278 — 5.53 Name your copies, and say which one you listened to (1 of 4) — the frames, for 5.53 and 5.54
@@ -66,9 +66,46 @@ single copy doesn't; axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- What the sheet's frames settle: one unnamed copy keeps today's line and toggles, *Name or add a copy* opens the list, the list's `⋯` is *Rename · Remove this copy*, the menu item is *Audiobook copies (2)…* (approved at plan) → docs/tasks/TASK-280-book-copies-screens.md § Context
+- Where the question is drawn (third field of the finish's step), and that *In flight*'s one-tap *Finished* saves no copy (approved at plan) → docs/tasks/TASK-281-listen-names-its-copy.md § Context
+- *Add to* is drawn as two rows, *Add to* and *Or a copy* (approved at plan) → docs/tasks/TASK-283-add-to-want-destinations.md § Context
+- The page's name, route and nav place; the rails, sidebars and tab rows of the other frames still lack *Collection*; *Want it* on *Both* asks the format; *I own it · I want it* in *Add a copy* (approved at plan) → docs/tasks/TASK-284-collection-page.md § Context
+- Open question: owning a format you want unnamed should turn the wanted copy into the owned one, as *Got it* does (approved at plan) → docs/tasks/TASK-282-collection-reads-and-want-writes.md § Context
+
 ## Plan
 
 _Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+
+Approved by the owner 2026-12-18 ("approve plan with recommendations"). Worktree `.claude/worktrees/task-278`, branch `task/5.53-copies-mockup-frames`.
+
+**Recommendations taken at approval** (the Context's plan questions, then what the frames had to settle)
+
+1. **The page is *Collection*, `/books/collection`**, in the books nav after *Coming out* and before *Add*: the two pages about books you don't have yet sit together, and no item you use daily moves along the phone's tab row. It opens on *Want* and *Both*.
+2. **One unnamed copy looks as it does today**: the *Owned* line and its two toggles. One grey button under them, *Name or add a copy*, opens the list in place. The list replaces the toggles once a copy has a name or a format has two: by format, each copy with its name (*No name* without one) and a `⋯` (*Rename · Remove this copy*), then *Add a copy*.
+3. **Add books' *Add to* becomes two rows**: *Add to* (Someday to Coming out), then *Or a copy* (*Physical copy · Audiobook · Want on paper · Want the audiobook*). Still one choice, no extra tap, and the four copies don't run on from the plan's chips on a phone.
+4. **The question is a third field of the finish's step** on the status control, after *Started* and *Finished*: a radio group with *Not sure* first and chosen.
+5. ***Want it* asks the format only on *Both***; on *Paper* or *Audiobook* it is one tap.
+6. **A wanted nicer edition** (5.54: wanting and owning one format at once, when the names differ) goes through *Add a copy*, whose form gains *I own it · I want it*. No part names a way in.
+7. **Place links stay inline text links** on the phone, as on every books row: AC-4's 44px is every button, chip, radio, tab, menu item and link that stands alone.
+
+**Steps**
+
+1. **Test first**: `test/mockup-copies.test.ts` (vitest, the files as text, modelled on `test/mockup-artist-lists.test.ts`). It fails before the change.
+2. **CSS**: a `Task 5.53, 5.54` block, tokens only, with one `.cp` rule holding every phone control at 44px.
+3. **`bookdetail`**: the first phone and desktop frames gain *Name or add a copy* and *Want*; new frames draw the copies listed with a `⋯` open, *Add a copy* with a name refused, and a rename with the Undo toast (phone), and the list at 834px and desktop.
+4. **`blist`**: the `⋯` of a book with two audiobook copies, the `⋯` with *I want it on paper* and *I want the audiobook*, the listen question, and *All reads* with *Listened · Full cast* (phone); the menu and the question on the desktop.
+5. **`add`**: the two rows in all seven frames; new phone frames for Search on *Want on paper* and *Paste a list* on *Want the audiobook*.
+6. **`collection`** (new): *Want*, *Own*, and each one's empty state at phone, 834px and desktop; two more phone frames (after *Got it*, with `⋯` open; *Own* on *Both* with *Want it*'s choice open).
+7. **`design/mockups-index.md`**: the new row, the three changed rows, and the music rows' line ranges (a test pins them). **`docs/review/copy-pass.md`**: `collection` under *Not built*.
+8. **Verify**: the new test, the other tests that read the mockup, `verify.full`, `npm run verify:docs`, `test/e2e/mockup-tablet.spec.ts`, and a one-off Playwright pass (not committed) measuring 44px, sideways scroll and axe on every changed frame, light and dark.
+
+**Files**: `design/mockups.html`, `design/mockups-index.md` (listed); not listed: `test/mockup-copies.test.ts` (the merge rule), `docs/review/copy-pass.md` (its test fails on an index id it doesn't list), `test/paste-books.test.tsx` (it counts `add`'s frames), this task file. Nothing under `protectedPaths`, no code.
+
+**Test strategy**: AC-1 none (TASK-279 to TASK-284 prove it). AC-2 to AC-5: `test/mockup-copies.test.ts`; AC-4's 44px also measured once in a browser.
+
+**Size**: design and docs only, one sitting; no split.
+
+**Risks**: another branch drawing in `design/mockups.html` takes an append conflict. The other screens' rails, sidebars and tab rows don't gain *Collection* here: TASK-284 adds the nav item and redraws them.
 
 ## Review log
 
