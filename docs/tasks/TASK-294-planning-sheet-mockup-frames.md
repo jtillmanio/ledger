@@ -1,14 +1,14 @@
 ---
 id: TASK-294
 title: 5.58 Filter the planning sheet by genre, tag, length and what you own (1 of 3) — the whole planning sheet drawn, for 5.58 to 5.64
-status: Ready
+status: In progress
 depends_on: []
 size: M
 model: sonnet
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 7b5444fb
 ---
 
 # TASK-294 — 5.58 Filter the planning sheet by genre, tag, length and what you own (1 of 3) — the whole planning sheet drawn, for 5.58 to 5.64
@@ -67,9 +67,41 @@ row with Undo; axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- Decision: the planning sheet's order on opening and what is one tap away (approved at plan)
+- 5.31: the new frames already draw its label (approved at plan)
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+_Approved by the owner in advance, 2026-12-18 ("approve plan with recommendations"): each question below takes its recommendation._
+
+**The order on opening** (the question the Context leaves to plan time), drawn for Q1 2027 on 2 Jan, with the plan due and Q4 closed:
+
+1. The look back, folded to one line. Only on the quarter the plan is due for; 5.62's Check has it show first. It comes before the search there; on any other sheet the search stays the first control (D-222).
+2. The search, labelled *Title, author, series or universe* (5.31), then *View*, as D-222 places them.
+3. The budget line.
+4. The recipe: what is filled in one line of text, each open slot a button. *Change recipe* opens the editor in place.
+5. One row: *Draft my quarter* · *Surprise me* · *Filter*.
+6. *Left from Q4* when due, then the groups (*Catch up* first, then *On deck*, the other three new ones, the rest), then the foot.
+
+One tap away, opening in place: the filters, the recipe's editor, the look back, *Surprise me*. The draft stands in for the groups, and its foot replaces the sheet's. *Finish this series* replaces the sheet's body, with *Back to planning*.
+
+**Steps**
+
+1. `test/mockup-plan-sheet.test.ts`, failing: the frames, their order, the states, the 44px rule, tokens, no red, no *behind*, the index row.
+2. A `Task 5.58` CSS block in `design/mockups.html`, tokens only, with one rule holding every phone control at 44px.
+3. The frames, after 5.35's and before the notes, each with a `data-part`: the opened sheet at phone, 834px and desktop; each part opened, on a phone; the draft on the desktop and the filters at 834px too, where the width changes them.
+4. The states: no recipe yet, a draft that couldn't fill a slot, no book that fits, a quarter with no look back figures, a book of unknown length.
+5. Notes: one entry per part, with the task that builds it.
+6. `design/mockups-index.md`: row `plan`, and the pinned line ranges that move.
+7. Measure every phone control at 390 and 360px, axe, both themes, in a browser.
+
+**Files**: `design/mockups.html`, `design/mockups-index.md`, `test/mockup-plan-sheet.test.ts` (not in *Files likely touched*: no task merges without a test that failed before it), this file; at close-out `docs/review/decisions.md` and `docs/05-roadmap.md` § 5.31 (a note).
+
+**Test strategy**: AC-1 proves nothing here, by its own words. AC-2 to AC-5: `test/mockup-plan-sheet.test.ts`, one `describe` each. AC-4's 44px is also measured in a browser by hand, once.
+
+**Risks**: `design/mockups.html` is shared with TASK-278's branch (another section). Sample figures must agree across the frames, so the test checks the draft's and the series' sums.
+
+**Size**: 6 files, no schema, no app code. No split.
 
 ## Review log
 
