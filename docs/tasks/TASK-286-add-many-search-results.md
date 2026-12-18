@@ -1,7 +1,7 @@
 ---
 id: TASK-286
 title: 5.55 Add several at once, and a whole series or author (2 of 3) — many books in one add
-status: Draft
+status: Ready
 depends_on: []
 size: M
 model: opus

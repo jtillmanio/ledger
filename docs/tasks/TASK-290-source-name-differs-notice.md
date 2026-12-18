@@ -1,7 +1,7 @@
 ---
 id: TASK-290
 title: 5.56 Your own title or author on a Hardcover book (3 of 3) — told when a source's name differs
-status: Draft
+status: Ready
 depends_on: [TASK-288, TASK-289]
 size: M
 model: sonnet

@@ -1,7 +1,7 @@
 ---
 id: TASK-292
 title: 5.57 Coming out takes Hardcover's release date, and keeps it current (2 of 3) — the add shows the date, or says there is none
-status: Draft
+status: Ready
 depends_on: [TASK-287, TASK-291]
 size: M
 model: sonnet

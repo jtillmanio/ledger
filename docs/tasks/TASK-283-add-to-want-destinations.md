@@ -1,7 +1,7 @@
 ---
 id: TASK-283
 title: 5.54 Collection: the copies you want and the ones you own (2 of 3) — Add books adds to *Want*
-status: Draft
+status: Ready
 depends_on: [TASK-278, TASK-282]
 size: M
 model: sonnet

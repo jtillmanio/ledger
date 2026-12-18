@@ -1,7 +1,7 @@
 ---
 id: TASK-280
 title: 5.53 Name your copies, and say which one you listened to (3 of 4) — your copies on the sheet and in the row menu
-status: Draft
+status: Ready
 depends_on: [TASK-279]
 size: M
 model: sonnet

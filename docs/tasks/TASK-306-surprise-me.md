@@ -1,7 +1,7 @@
 ---
 id: TASK-306
 title: 5.64 Surprise me
-status: Draft
+status: Ready
 depends_on: [TASK-294, TASK-296, TASK-300]
 size: M
 model: sonnet

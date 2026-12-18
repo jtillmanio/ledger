@@ -1,7 +1,7 @@
 ---
 id: TASK-294
 title: 5.58 Filter the planning sheet by genre, tag, length and what you own (1 of 3) — the whole planning sheet drawn, for 5.58 to 5.64
-status: Draft
+status: Ready
 depends_on: []
 size: M
 model: sonnet

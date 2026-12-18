@@ -1,7 +1,7 @@
 ---
 id: TASK-300
 title: 5.61 Draft my quarter (1 of 2) — the draft, and placing many at once
-status: Draft
+status: Ready
 depends_on: [TASK-295, TASK-297, TASK-298]
 size: M
 model: opus

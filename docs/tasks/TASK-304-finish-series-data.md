@@ -1,7 +1,7 @@
 ---
 id: TASK-304
 title: 5.63 Finish a series: what's left, and how long it takes (1 of 2) — what's left, and planning it
-status: Draft
+status: Ready
 depends_on: [TASK-300]
 size: M
 model: opus

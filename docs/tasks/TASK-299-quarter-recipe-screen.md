@@ -1,7 +1,7 @@
 ---
 id: TASK-299
 title: 5.60 A quarter recipe: the mix you want (2 of 2) — making a recipe, and its slots on the sheet
-status: Draft
+status: Ready
 depends_on: [TASK-296, TASK-298]
 size: M
 model: sonnet

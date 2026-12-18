@@ -1,7 +1,7 @@
 ---
 id: TASK-305
 title: 5.63 Finish a series: what's left, and how long it takes (2 of 2) — the sheet, from a series and from planning
-status: Draft
+status: Ready
 depends_on: [TASK-294, TASK-301, TASK-304]
 size: M
 model: sonnet

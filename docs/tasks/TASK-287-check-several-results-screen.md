@@ -1,7 +1,7 @@
 ---
 id: TASK-287
 title: 5.55 Add several at once, and a whole series or author (3 of 3) — check several, and the whole series or author
-status: Draft
+status: Ready
 depends_on: [TASK-285, TASK-286]
 size: M
 model: sonnet

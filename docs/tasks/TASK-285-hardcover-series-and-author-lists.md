@@ -1,7 +1,7 @@
 ---
 id: TASK-285
 title: 5.55 Add several at once, and a whole series or author (1 of 3) — Hardcover's series and author lists
-status: Draft
+status: Ready
 depends_on: []
 size: M
 model: opus

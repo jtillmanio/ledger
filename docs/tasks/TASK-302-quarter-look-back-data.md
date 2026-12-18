@@ -1,7 +1,7 @@
 ---
 id: TASK-302
 title: 5.62 Look back before you plan (1 of 2) — what was planned, what was read, and your real pace
-status: Draft
+status: Ready
 depends_on: []
 size: M
 model: opus

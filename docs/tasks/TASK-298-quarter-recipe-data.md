@@ -1,7 +1,7 @@
 ---
 id: TASK-298
 title: 5.60 A quarter recipe: the mix you want (1 of 2) — the recipe, and which book fills which slot
-status: Draft
+status: Ready
 depends_on: [TASK-294, TASK-295]
 size: M
 model: opus

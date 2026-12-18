@@ -1,7 +1,7 @@
 ---
 id: TASK-284
 title: 5.54 Collection: the copies you want and the ones you own (3 of 3) — the Collection page
-status: Draft
+status: Ready
 depends_on: [TASK-280, TASK-282, TASK-283]
 size: M
 model: sonnet

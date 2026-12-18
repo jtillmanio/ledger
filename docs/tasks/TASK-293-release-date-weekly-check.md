@@ -1,7 +1,7 @@
 ---
 id: TASK-293
 title: 5.57 Coming out takes Hardcover's release date, and keeps it current (3 of 3) — the weekly check, and what the page says
-status: Draft
+status: Ready
 depends_on: [TASK-291, TASK-292]
 size: M
 model: opus

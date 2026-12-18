@@ -1,7 +1,7 @@
 ---
 id: TASK-282
 title: 5.54 Collection: the copies you want and the ones you own (1 of 3) — the reads, and wanting a copy
-status: Draft
+status: Ready
 depends_on: [TASK-279]
 size: M
 model: opus
