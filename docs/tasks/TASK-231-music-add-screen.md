@@ -33,6 +33,7 @@ Music is a medium you can switch to: you can search MusicBrainz for an artist, t
 - Decisions: D-28, D-64, D-84, D-177, D-178. Design: C3, C17–C19; `docs/04-design.md` § 10. The UX floor, § 11. Interface; `.claude/rules/ui.md`.
 - *From TASK-227 (9.0, PR #499):* the mockup's other frames don't list Music yet. When it joins the navigation here, their bars, wells and sidebars gain it, and `test/e2e/mockup-tablet.spec.ts`'s media list becomes four for every frame (`MUSIC_MEDIA` today applies to the `music…` frames only). C17–C19 (add) are not in the mockup either: 9.0 drew the first run (`musicempty`), and `musicdash`, `musicartist`, `musicalbum`, `musicrank`.
 - *From TASK-227 (9.0, PR #499), open question for the plan:* D-178's music items are Dashboard · Status · Artists · Songs · Add (`design/STYLE_GUIDE.md` § 17.1), and the 9.0 frames draw them. No board frame or 9.0–9.7 task was found that builds an *Artists* screen. Roadmap 9.8 (TASK-266, TASK-269: artist lists and Someday) is the likely home but does not name the item: does *Artists* open 9.8's screens, and is it left out of `NAV_ITEMS` until then?
+- *From TASK-229 (9.1, PR #502):* `albums.cover_url` is the Cover Art Archive's release-group front (`https://coverartarchive.org/release-group/<mbid>/front-500`), stored without asking whether art exists, so a release group with none answers 404. Every screen that shows a cover needs the no-cover fallback, as books' and Watch's covers have.
 
 ## Acceptance criteria
 

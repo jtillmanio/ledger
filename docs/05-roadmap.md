@@ -8582,7 +8582,7 @@ values).
 `design/mockups-index.md` lists them, and the media-bar decision is in the
 decisions log.
 
-### ☐ 9.1 Schema and MusicBrainz client · M
+### ☑ 9.1 Schema and MusicBrainz client · M
 Depends on 9.0. **Stop and ask at plan time** (new tables).
 - **Catalog:** `artists(id, mbid UNIQUE, name, sort_name, disambiguation)`,
   `albums(id, mbid UNIQUE, artist_id, title, primary_type, secondary_types

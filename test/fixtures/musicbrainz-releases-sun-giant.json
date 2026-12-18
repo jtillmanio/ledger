@@ -1,0 +1,312 @@
+{
+  "releases": [
+    {
+      "cover-art-archive": {
+        "count": 1,
+        "back": false,
+        "artwork": true,
+        "front": true,
+        "darkened": false
+      },
+      "barcode": "098787078169",
+      "quality": "normal",
+      "country": "XW",
+      "title": "Sun Giant",
+      "packaging-id": "119eba76-b343-3e02-a292-f0f00644bb9b",
+      "date": "2018-10-12",
+      "disambiguation": "",
+      "text-representation": {
+        "script": "Latn",
+        "language": "eng"
+      },
+      "asin": null,
+      "id": "35d2d748-2d53-4c3f-9abf-aac70af2de4d",
+      "media": [
+        {
+          "position": 1,
+          "format-id": "907a28d9-b3b2-3ef6-89a8-7b18d91d4794",
+          "title": "",
+          "id": "1ec0da84-ebd7-322f-a9c3-f2643c6b0c42",
+          "track-count": 5,
+          "format": "Digital Media"
+        }
+      ],
+      "status": "Official",
+      "release-events": [
+        {
+          "area": {
+            "sort-name": "[Worldwide]",
+            "type": null,
+            "iso-3166-1-codes": [
+              "XW"
+            ],
+            "type-id": null,
+            "disambiguation": "",
+            "name": "[Worldwide]",
+            "id": "525d4e18-3d00-31b9-a58b-a146a916de8f"
+          },
+          "date": "2018-10-12"
+        }
+      ],
+      "packaging": "None",
+      "status-id": "4e304316-386d-3409-af2e-78857eec5cfe"
+    },
+    {
+      "packaging": null,
+      "status-id": "4e304316-386d-3409-af2e-78857eec5cfe",
+      "status": "Official",
+      "release-events": [
+        {
+          "area": {
+            "id": "489ce91b-6658-3307-9877-795b68554c98",
+            "type": null,
+            "iso-3166-1-codes": [
+              "US"
+            ],
+            "type-id": null,
+            "sort-name": "United States",
+            "name": "United States",
+            "disambiguation": ""
+          },
+          "date": "2008-04-08"
+        }
+      ],
+      "asin": "B0014DBZX8",
+      "id": "44346661-bdfe-44db-b31c-2b5cdc582dce",
+      "media": [
+        {
+          "title": "",
+          "id": "3f5db664-7fb7-3e0e-a013-7ed06fbbacde",
+          "position": 1,
+          "format-id": "9712d52a-4509-3d4b-a1a2-67c88c643e31",
+          "format": "CD",
+          "track-count": 5
+        }
+      ],
+      "text-representation": {
+        "script": "Latn",
+        "language": "eng"
+      },
+      "title": "Sun Giant",
+      "packaging-id": null,
+      "disambiguation": "",
+      "date": "2008-04-08",
+      "quality": "normal",
+      "country": "US",
+      "cover-art-archive": {
+        "darkened": false,
+        "front": true,
+        "artwork": true,
+        "back": false,
+        "count": 1
+      },
+      "barcode": "098787078121"
+    },
+    {
+      "status-id": "4e304316-386d-3409-af2e-78857eec5cfe",
+      "packaging": null,
+      "release-events": [
+        {
+          "date": "2008-05-05",
+          "area": {
+            "id": "8a754a16-0027-3a29-b6d7-2b40ea0481ed",
+            "disambiguation": "",
+            "name": "United Kingdom",
+            "sort-name": "United Kingdom",
+            "iso-3166-1-codes": [
+              "GB"
+            ],
+            "type": null,
+            "type-id": null
+          }
+        }
+      ],
+      "status": "Official",
+      "asin": "B0015N95WK",
+      "id": "5132fd24-74a4-3d16-935a-1f0b77238f82",
+      "media": [
+        {
+          "track-count": 5,
+          "format": "CD",
+          "format-id": "9712d52a-4509-3d4b-a1a2-67c88c643e31",
+          "position": 1,
+          "id": "87dec818-3b9d-34f0-91c3-fb57e978349e",
+          "title": ""
+        }
+      ],
+      "text-representation": {
+        "language": "eng",
+        "script": "Latn"
+      },
+      "packaging-id": null,
+      "date": "2008-05-05",
+      "disambiguation": "",
+      "title": "Sun Giant",
+      "quality": "normal",
+      "country": "GB",
+      "cover-art-archive": {
+        "artwork": true,
+        "back": false,
+        "darkened": false,
+        "front": true,
+        "count": 4
+      },
+      "barcode": "5060139950299"
+    },
+    {
+      "quality": "normal",
+      "country": "XE",
+      "title": "Sun Giant",
+      "packaging-id": "8f931351-d2e2-310f-afc6-37b89ddba246",
+      "date": "2008-04-08",
+      "disambiguation": "",
+      "cover-art-archive": {
+        "darkened": false,
+        "front": true,
+        "artwork": true,
+        "back": true,
+        "count": 2
+      },
+      "barcode": "5033197510125",
+      "status": "Official",
+      "release-events": [
+        {
+          "date": "2008-04-08",
+          "area": {
+            "type-id": null,
+            "iso-3166-1-codes": [
+              "XE"
+            ],
+            "type": null,
+            "sort-name": "Europe",
+            "name": "Europe",
+            "disambiguation": "",
+            "id": "89a675c2-3e37-3518-b83c-418bad59a85a"
+          }
+        }
+      ],
+      "packaging": "Digipak",
+      "status-id": "4e304316-386d-3409-af2e-78857eec5cfe",
+      "text-representation": {
+        "language": "eng",
+        "script": "Latn"
+      },
+      "asin": "B00186LVWQ",
+      "id": "595e3dd5-8fa7-4bbb-b293-28b3dbbae95d",
+      "media": [
+        {
+          "title": "",
+          "id": "330f2118-2ff8-320d-b07a-690c3b4d88af",
+          "position": 1,
+          "format-id": "9712d52a-4509-3d4b-a1a2-67c88c643e31",
+          "format": "CD",
+          "track-count": 5
+        }
+      ]
+    },
+    {
+      "release-events": [
+        {
+          "date": "2016-09-23",
+          "area": {
+            "id": "489ce91b-6658-3307-9877-795b68554c98",
+            "type": null,
+            "iso-3166-1-codes": [
+              "US"
+            ],
+            "type-id": null,
+            "sort-name": "United States",
+            "name": "United States",
+            "disambiguation": ""
+          }
+        }
+      ],
+      "status": "Official",
+      "status-id": "4e304316-386d-3409-af2e-78857eec5cfe",
+      "packaging": "Cassette Case",
+      "text-representation": {
+        "language": "eng",
+        "script": "Latn"
+      },
+      "asin": "B01L7JFICM",
+      "id": "8e0b7aac-524c-4bb5-af90-8f3ccb9c9bd1",
+      "media": [
+        {
+          "title": "",
+          "id": "5c057d06-04c8-3374-9ebb-61d3b872d534",
+          "position": 1,
+          "format-id": "f5e6e254-8f39-331c-936b-9c69d686dc47",
+          "format": "Cassette",
+          "track-count": 5
+        }
+      ],
+      "quality": "normal",
+      "country": "US",
+      "packaging-id": "c70b737a-0114-39a9-88f7-82843e54f906",
+      "date": "2016-09-23",
+      "disambiguation": "",
+      "title": "Sun Giant",
+      "cover-art-archive": {
+        "count": 0,
+        "back": false,
+        "artwork": false,
+        "darkened": false,
+        "front": false
+      },
+      "barcode": "098787078145"
+    },
+    {
+      "country": "GB",
+      "quality": "normal",
+      "title": "Sun Giant",
+      "date": "2008-03-09",
+      "disambiguation": "",
+      "packaging-id": null,
+      "barcode": null,
+      "cover-art-archive": {
+        "darkened": false,
+        "front": true,
+        "back": false,
+        "artwork": true,
+        "count": 1
+      },
+      "status": "Official",
+      "release-events": [
+        {
+          "date": "2008-03-09",
+          "area": {
+            "id": "8a754a16-0027-3a29-b6d7-2b40ea0481ed",
+            "type-id": null,
+            "iso-3166-1-codes": [
+              "GB"
+            ],
+            "type": null,
+            "sort-name": "United Kingdom",
+            "name": "United Kingdom",
+            "disambiguation": ""
+          }
+        }
+      ],
+      "packaging": null,
+      "status-id": "4e304316-386d-3409-af2e-78857eec5cfe",
+      "text-representation": {
+        "language": "eng",
+        "script": "Latn"
+      },
+      "media": [
+        {
+          "id": "57be4474-2e1c-3d1b-ae97-2590b9b99f45",
+          "title": "",
+          "format-id": "907a28d9-b3b2-3ef6-89a8-7b18d91d4794",
+          "position": 1,
+          "format": "Digital Media",
+          "track-count": 5
+        }
+      ],
+      "id": "a1cdc0b6-8792-3b96-9cbe-0cd7f6508f46",
+      "asin": null
+    }
+  ],
+  "release-offset": 0,
+  "release-count": 6
+}

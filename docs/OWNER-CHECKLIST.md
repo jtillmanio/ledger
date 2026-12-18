@@ -561,6 +561,13 @@ tick them.
   cutover → 8.9.
       *Done on the owner's word, 2026-12-16: B1–B6 and B2s (dark and light) draw `Checked 3 days ago · Check for new seasons` under 2026 so far, as B7's foot draws its line, and the page's notes and `mockups.html` say so, `docs/design-catch-up`.*
 
+- [ ] **Set `MUSICBRAINZ_CONTACT`** in `.env` and in Vercel (Production, and Preview to search on a
+      preview) before 9.2's search can answer: an email address or a URL MusicBrainz can reach you at,
+      which its User-Agent rule requires. It isn't secret, but the repo is public, so it is a setting
+      and not code. Until then the client answers `unconfigured` and asks nothing
+      (`docs/SERVICES.md` § MusicBrainz) (from TASK-229, 9.1, PR #502).
+      *after the switch:* Music (Phase 9) needs it; nothing either cutover carries depends on it → 9.2.
+
 ## Approvals from follow-ups
 
 Planning-doc edits and candidate decisions waiting for your yes

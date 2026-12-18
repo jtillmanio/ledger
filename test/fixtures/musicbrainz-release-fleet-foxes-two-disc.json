@@ -1,0 +1,305 @@
+{
+  "barcode": "5033197507644",
+  "packaging": "Other",
+  "status-id": "4e304316-386d-3409-af2e-78857eec5cfe",
+  "status": "Official",
+  "asin": "B001BYBAQC",
+  "id": "c7b8c819-13f1-3593-85e8-0435990df7a8",
+  "country": "XE",
+  "date": "2008-08-25",
+  "quality": "normal",
+  "media": [
+    {
+      "tracks": [
+        {
+          "number": "1",
+          "recording": {
+            "first-release-date": "2008-06-03",
+            "length": 191493,
+            "video": false,
+            "id": "e7683202-ac4b-4381-9eaf-546be6214d61",
+            "title": "Sun It Rises",
+            "disambiguation": ""
+          },
+          "id": "7e798f34-bb54-3742-9ba3-d7da266ff43a",
+          "position": 1,
+          "title": "Sun It Rises",
+          "length": 191493
+        },
+        {
+          "length": 147026,
+          "id": "92731866-0a9b-332f-9da4-8696c57724e6",
+          "recording": {
+            "title": "White Winter Hymnal",
+            "disambiguation": "",
+            "id": "c835a61b-dcdb-41be-82d8-e52b4a1c8d0b",
+            "length": 147026,
+            "video": false,
+            "first-release-date": "2008-04-19"
+          },
+          "number": "2",
+          "title": "White Winter Hymnal",
+          "position": 2
+        },
+        {
+          "id": "0842fe44-da9d-3686-b3b0-b0aaa82c4926",
+          "number": "3",
+          "recording": {
+            "id": "95a65991-79d6-41d1-811e-46937efb453b",
+            "title": "Ragged Wood",
+            "disambiguation": "",
+            "first-release-date": "2008-06-03",
+            "length": 307213,
+            "video": false
+          },
+          "title": "Ragged Wood",
+          "position": 3,
+          "length": 307213
+        },
+        {
+          "position": 4,
+          "title": "Tiger Mountain Peasant Song",
+          "recording": {
+            "video": false,
+            "length": 208973,
+            "first-release-date": "2008-06-03",
+            "disambiguation": "",
+            "title": "Tiger Mountain Peasant Song",
+            "id": "bb867084-3236-4de9-b6f0-8f0b1591a38d"
+          },
+          "number": "4",
+          "id": "84de14a2-dde8-3e33-9597-afc6f39fdf4b",
+          "length": 208973
+        },
+        {
+          "length": 212253,
+          "title": "Quiet Houses",
+          "position": 5,
+          "id": "3377d01a-505b-3e1e-bc4a-94519245c187",
+          "recording": {
+            "id": "3bd362c5-3b6d-4202-9897-2d38b3b4da8c",
+            "title": "Quiet Houses",
+            "disambiguation": "",
+            "first-release-date": "2008-06-03",
+            "length": 212253,
+            "video": false
+          },
+          "number": "5"
+        },
+        {
+          "title": "He Doesn't Know Why",
+          "position": 6,
+          "id": "d59e1188-f68d-3e37-a78f-c6008cae3b78",
+          "number": "6",
+          "recording": {
+            "id": "7f12b334-a7f3-4169-a234-b2b3e06f489c",
+            "disambiguation": "",
+            "title": "He Doesn’t Know Why",
+            "first-release-date": "2008-06-03",
+            "video": false,
+            "length": 200493
+          },
+          "length": 200493
+        },
+        {
+          "id": "caff33c4-e475-3c3c-a494-7b22c8945a72",
+          "recording": {
+            "id": "8e9e4b7b-76e3-42f1-8ad7-d61f67d46517",
+            "disambiguation": "",
+            "title": "Heard Them Stirring",
+            "first-release-date": "2008-06-03",
+            "video": false,
+            "length": 182266
+          },
+          "number": "7",
+          "title": "Heard Them Stirring",
+          "position": 7,
+          "length": 182266
+        },
+        {
+          "length": 249706,
+          "title": "Your Protector",
+          "position": 8,
+          "id": "a54f2a36-6587-3588-b3c3-2c84c01badbd",
+          "recording": {
+            "first-release-date": "2008-06-03",
+            "video": false,
+            "length": 249706,
+            "id": "1c86f998-a136-45f1-a766-c32d8da3e050",
+            "disambiguation": "",
+            "title": "Your Protector"
+          },
+          "number": "8"
+        },
+        {
+          "position": 9,
+          "title": "Meadowlarks",
+          "number": "9",
+          "recording": {
+            "first-release-date": "2008-06-03",
+            "length": 191573,
+            "video": false,
+            "id": "0cb8b935-99a6-4aa3-a3a7-d568caec2117",
+            "title": "Meadowlarks",
+            "disambiguation": ""
+          },
+          "id": "d1c004b2-2a32-3183-895e-1b8d6b211343",
+          "length": 191573
+        },
+        {
+          "length": 265773,
+          "title": "Blue Ridge Mountains",
+          "position": 10,
+          "id": "5864564a-ee4e-3e77-b299-9098835f37ef",
+          "recording": {
+            "id": "310fa155-f188-46bb-b39a-f5ab8ac048df",
+            "title": "Blue Ridge Mountains",
+            "disambiguation": "",
+            "first-release-date": "2008-06-03",
+            "length": 265773,
+            "video": false
+          },
+          "number": "10"
+        },
+        {
+          "length": 203880,
+          "number": "11",
+          "recording": {
+            "disambiguation": "",
+            "title": "Oliver James",
+            "id": "30098f22-ab0a-4b1f-8ea8-55e7f50233f2",
+            "video": false,
+            "length": 203880,
+            "first-release-date": "2008-06-03"
+          },
+          "id": "471e3df7-6ecd-3854-b3ef-da7256860106",
+          "position": 11,
+          "title": "Oliver James"
+        }
+      ],
+      "format-id": "9712d52a-4509-3d4b-a1a2-67c88c643e31",
+      "id": "3064cb5e-0828-3b72-bcc1-4a0070430241",
+      "track-count": 11,
+      "title": "Fleet Foxes",
+      "format": "CD",
+      "track-offset": 0,
+      "position": 1
+    },
+    {
+      "tracks": [
+        {
+          "length": 135413,
+          "title": "Sun Giant",
+          "position": 1,
+          "id": "b223069c-b742-3027-8951-fd15bb35c74b",
+          "recording": {
+            "id": "0b2b0fde-ed5d-4905-8347-44c5ada90672",
+            "title": "Sun Giant",
+            "disambiguation": "",
+            "first-release-date": "2008-03-09",
+            "length": 134320,
+            "video": false
+          },
+          "number": "1"
+        },
+        {
+          "length": 254386,
+          "title": "Drops in the River",
+          "position": 2,
+          "id": "54b066b5-01e1-3527-b027-cf78b9e73355",
+          "number": "2",
+          "recording": {
+            "video": false,
+            "length": 253080,
+            "first-release-date": "2008-03-09",
+            "disambiguation": "",
+            "title": "Drops in the River",
+            "id": "8bd9a830-4322-4a5c-ac56-e2a391c33e20"
+          }
+        },
+        {
+          "id": "7f9e3f8f-8d9d-3907-9f58-1eba374474e8",
+          "recording": {
+            "video": false,
+            "length": 281200,
+            "first-release-date": "2008-03-09",
+            "disambiguation": "",
+            "title": "English House",
+            "id": "df973b7e-9b3a-4e27-bcc9-b21d41fde083"
+          },
+          "number": "3",
+          "title": "English House",
+          "position": 3,
+          "length": 282360
+        },
+        {
+          "length": 219053,
+          "title": "Mykonos (alternative version)",
+          "position": 4,
+          "id": "863e980d-1355-30ca-bef7-1b3cc4821f66",
+          "number": "4",
+          "recording": {
+            "video": false,
+            "length": 218000,
+            "first-release-date": "2008-08-25",
+            "disambiguation": "",
+            "title": "Mykonos (alternative version)",
+            "id": "918b45a8-aded-4a06-b633-49eff235f456"
+          }
+        },
+        {
+          "length": 186173,
+          "recording": {
+            "first-release-date": "2008-08-25",
+            "video": false,
+            "length": 186173,
+            "id": "f457a8a5-ae95-482b-8076-338e37026d7a",
+            "disambiguation": "",
+            "title": "Isles"
+          },
+          "number": "5",
+          "id": "6ab81be3-b70d-3afd-89cc-fb13684082f7",
+          "position": 5,
+          "title": "Isles"
+        }
+      ],
+      "format": "CD",
+      "track-offset": 0,
+      "position": 2,
+      "title": "Sun Giant EP",
+      "track-count": 5,
+      "format-id": "9712d52a-4509-3d4b-a1a2-67c88c643e31",
+      "id": "e2450ad6-e735-3787-a008-7953906672f6"
+    }
+  ],
+  "disambiguation": "",
+  "title": "Fleet Foxes",
+  "packaging-id": "815b7785-8284-3926-8f04-e48bc6c4d102",
+  "cover-art-archive": {
+    "darkened": false,
+    "front": true,
+    "back": true,
+    "artwork": true,
+    "count": 5
+  },
+  "release-events": [
+    {
+      "date": "2008-08-25",
+      "area": {
+        "id": "89a675c2-3e37-3518-b83c-418bad59a85a",
+        "iso-3166-1-codes": [
+          "XE"
+        ],
+        "type-id": null,
+        "type": null,
+        "name": "Europe",
+        "disambiguation": "",
+        "sort-name": "Europe"
+      }
+    }
+  ],
+  "text-representation": {
+    "language": "eng",
+    "script": "Latn"
+  }
+}
