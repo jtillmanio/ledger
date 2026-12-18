@@ -8,7 +8,7 @@ import { opensLabel } from "@/lib/plan-open";
  * **Resolve** leads. No database: safe in the browser.
  */
 
-export const KINDS = ["books", "comics", "watch"] as const;
+export const KINDS = ["books", "comics", "watch", "music"] as const;
 /** What a note is about; null is *Unsure*. */
 export type Kind = (typeof KINDS)[number];
 
@@ -128,10 +128,13 @@ export function planReminderHref(period: string): string {
  *   Run* joins it at 3.2). Null when there is no run to add to.
  * - watch: `/watch/add` (D-28); the add resolves the note into the title it wrote (`inbox.title_id`, 8.2,
  *   D-217). TASK-185 builds the screen.
+ * - music: `/music/add`; the follow resolves the note into the artist it wrote (`inbox.artist_id`, 9.2,
+ *   TASK-230). TASK-231 builds the screen.
  */
 export function resolveHref(note: { id: number; text: string }, kind: Kind, lastRun: string | null): string | null {
   const q = new URLSearchParams({ q: note.text, note: String(note.id) }).toString();
   if (kind === "books") return `/books/add?${q}`;
   if (kind === "watch") return `/watch/add?${q}`;
+  if (kind === "music") return `/music/add?${q}`;
   return lastRun === null ? null : `/comics/${encodeURIComponent(lastRun)}/add?${q}`;
 }

@@ -30,6 +30,7 @@ Your song ranking is kept as an order you authored: a song can be placed at a ra
 - **Routes**: `POST /api/music/rankings` (place, move, unrank) and a read of the ranked and unranked songs for an artist (or an album, for the sorter), loading the album's tracks first through TASK-230's helper when it has none.
 - Decisions: D-91, D-101, D-177 (MR-Q12); data model 2.16, 2.21. Rules: `.claude/rules/schema.md`. Hard rules 2, 3 and 7.
 - *From TASK-228 (9.1, PR #500):* `album_tracks.recording_mbid` has no index. The ranking joins songs across albums on it, so this task's migration adds one (schema review).
+- *From TASK-230 (9.2, PR #504):* an album's tracks are stored only once it has been opened or ranked (D-75's request budget); `loadAlbumTracks` (`src/db/music-writes.ts`, and `POST /api/music/tracks { albumId }`) loads one album's the first time and answers from the database after, so the ranker calls it for an album with no `album_tracks` rows rather than reading MusicBrainz itself.
 
 ## Acceptance criteria
 

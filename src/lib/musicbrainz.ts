@@ -57,6 +57,15 @@ export type MbFailure =
   /** `unconfigured`: no `MUSICBRAINZ_CONTACT`, nothing was asked. `not_found`: MusicBrainz has no such id. */
   | { status: "error"; reason: "unconfigured" | "failed" | "not_found" };
 
+/**
+ * The HTTP status a route answers a failure with (task 9.2, TASK-230), as 1.3b's and 8.2's (D-217): 429 rate
+ * limited (with `Retry-After`), 404 no such id, 503 no contact set, 502 MusicBrainz failed.
+ */
+export function failureStatus(f: MbFailure): number {
+  if (f.status === "rate_limited") return 429;
+  return f.reason === "not_found" ? 404 : f.reason === "unconfigured" ? 503 : 502;
+}
+
 /** An artist as the catalog write takes it; the id is the write's. */
 export type MbArtist = {
   mbid: string; name: string; sortName: string; disambiguation: string | null;
