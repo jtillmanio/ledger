@@ -24,6 +24,7 @@ let q: typeof import("../src/db/queries");
 let w: typeof import("../src/db/writes");
 let owned: typeof import("../src/app/api/books/owned/route");
 let bulk: typeof import("../src/app/api/books/bulk/route");
+let single: typeof import("../src/app/api/books/route");
 let calibre: typeof import("../src/app/api/calibre/sync/route");
 let appSql: { end: () => Promise<void> };
 
@@ -34,6 +35,7 @@ beforeAll(async () => {
   w = await import("../src/db/writes");
   owned = await import("../src/app/api/books/owned/route");
   bulk = await import("../src/app/api/books/bulk/route");
+  single = await import("../src/app/api/books/route");
   calibre = await import("../src/app/api/calibre/sync/route");
   appSql = (await import("../src/db")).sql;
 });
@@ -346,6 +348,27 @@ describe("a paste to a format you own", () => {
   });
 });
 
+describe("a new book added to Coming out", () => {
+  const item = { hand: { title: "Brand New", author: "Someone New", series: null, position: null, pages: null, words: null } };
+
+  it.each(["own", "want"])("its undo is refused, changing nothing, once the book gains a copy (%s)", async (state) => {
+    const res = await single.POST(new Request("http://ledger.test/api/books", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ item, destination: { kind: "release", date: "2027-03-01" } }),
+    }));
+    expect(res.status).toBe(200);
+    const { destination, created, added: placed, statused } = await res.json() as AddedEntry;
+    const entry = { destination, created, added: placed, statused };
+    const [fresh] = created;
+    const [copy] = await sql`INSERT INTO book_copies (book_id, format, state) VALUES (${fresh}, 'physical', ${state}) RETURNING id`;
+    expect(await w.undoAddBooks(USER, entry)).toBe(false);
+    expect(await sql`SELECT 1 FROM books JOIN releases ON book_id = id WHERE id = ${fresh} AND deleted_at IS NULL`).toHaveLength(1);
+    // Nothing else was in the way: without the copy the same undo goes through.
+    await sql`DELETE FROM book_copies WHERE id = ${copy.id}`;
+    expect(await w.undoAddBooks(USER, entry)).toBe(true);
+  });
+});
+
 describe("a wanted copy is not one you own (AC-4)", () => {
   beforeEach(async () => {
     await sql`INSERT INTO book_copies (book_id, format, name, state) VALUES
@@ -368,6 +391,14 @@ describe("a wanted copy is not one you own (AC-4)", () => {
     expect(exact.match).toMatchObject({ bookId: "other", owned: [] });
     expect(near.near).toMatchObject({ bookId: HP, owned: [] });
     expect((await sync()).holdings.find((h) => h.calibreId === 7)!.owned).toEqual([]);
+  });
+
+  it("still holds its name: a copy you own can't be added under it or renamed to it", async () => {
+    expect(await add(HP, "audio", "full cast")).toMatchObject({ status: 409, body: { name: "Full cast" } });
+    const dale = await added(HP, "audio", "Jim Dale");
+    const before = await rows();
+    expect(await rename(dale, "Full Cast")).toMatchObject({ status: 409, body: { name: "Full cast" } });
+    expect(await rows()).toEqual(before);
   });
 
   it("the copy writes leave it alone: it can be neither renamed nor removed as one you own", async () => {

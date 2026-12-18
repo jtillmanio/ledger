@@ -1,7 +1,7 @@
 ---
 id: TASK-279
 title: 5.53 Name your copies, and say which one you listened to (2 of 4) — the table, the copy writes and every reader
-status: In progress
+status: Review
 depends_on: [TASK-278]
 size: M
 model: opus
@@ -32,7 +32,7 @@ A book can hold several named copies of one format, and everything that asks wha
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves the migration, the two named copies, the refused duplicate, the filter, the sync's `#owned`, and the read keeping or losing its copy on a delete and its Undo. TASK-281 proves the finish, TASK-280 and TASK-281 the browser half):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves the migration, the two named copies, the refused duplicate, the filter, the sync's `#owned`, and the read keeping or losing its copy on a delete and its Undo. TASK-281 proves the finish, TASK-280 and TASK-281 the browser half):
 (proposed; the owner agrees it by merging or edits it first)
 `npm test`: a book with an unnamed `audio` copy from before the migration
 keeps it, and up → down → up leaves every book with the formats it had.
@@ -45,11 +45,11 @@ copy, and the delete's Undo puts both back. In the browser (0.11) at 390
 and 1280px: the sheet adds, renames and removes a copy, each with Undo;
 finishing a listen of that book asks which copy, and finishing one with a
 single copy doesn't; axe passes.
-- [ ] AC-2: Given books with paper, audiobook, both and no copies before the migration, up → down → up leaves each with the formats it had, and the Library's four *Owned* filters list the same books before and after.
-- [ ] AC-3: Given *Jim Dale* and *Full cast* on one book, renaming *Full cast* to *jim dale* is refused (409, naming the copy that has it) and changes nothing; an unnamed copy beside a named one of the same format is allowed.
-- [ ] AC-4: Given a `want` copy inserted by the test, no *Owned* filter, `owned` line, paste review or `#owned` value counts it.
-- [ ] AC-5: Existing callers of `POST /api/books/owned` and its undo behave as before for a book with at most one copy per format (`test/owned-copies.test.ts` passes, changed only where it names the table).
-- [ ] AC-6: No new column or table has a `user_id`; `test/export-tables.test.ts` passes with the new table.
+- [x] AC-2: Given books with paper, audiobook, both and no copies before the migration, up → down → up leaves each with the formats it had, and the Library's four *Owned* filters list the same books before and after.
+- [x] AC-3: Given *Jim Dale* and *Full cast* on one book, renaming *Full cast* to *jim dale* is refused (409, naming the copy that has it) and changes nothing; an unnamed copy beside a named one of the same format is allowed.
+- [x] AC-4: Given a `want` copy inserted by the test, no *Owned* filter, `owned` line, paste review or `#owned` value counts it.
+- [x] AC-5: Existing callers of `POST /api/books/owned` and its undo behave as before for a book with at most one copy per format (`test/owned-copies.test.ts` passes, changed only where it names the table).
+- [x] AC-6: No new column or table has a `user_id`; `test/export-tables.test.ts` passes with the new table.
 
 ## Out of scope
 
@@ -78,6 +78,8 @@ single copy doesn't; axe passes.
 - TASK-280 needs the route's shapes, the 409 of a toggle with several copies, and the `change` a toggle answers → docs/tasks/TASK-280-book-copies-screens.md § Context (approved at plan)
 - TASK-281: `read_events.copy_id` exists; a copy's undos already keep or refuse on the reads that name it → docs/tasks/TASK-281-listen-names-its-copy.md § Context (approved at plan)
 - TASK-282: owning a format whose unnamed copy is wanted writes nothing yet, and the copy writes touch `own` copies only → docs/tasks/TASK-282-collection-reads-and-want-writes.md § Context (approved at plan)
+- The undo of an add to Someday, a plan period or a shelf ignores copies a created book has gained since (so since 5.17) → docs/tasks/TASK-283-add-to-want-destinations.md § Context
+- `read_events.copy_id` has no index (schema review) → not tracked: the log is small, recorded in D-255
 - `docs/DIAGRAMS.md` draws the books in § 2, not § 1, and still shows `books.genre`, dropped by 4.5 → docs/DIAGRAMS.md § 2 (approved at plan)
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
@@ -115,13 +117,15 @@ Risks: the old code errors on `owned_copies` for the minute between Release's mi
 
 _Filled by /implement-task. One line per round._
 
+Verify R1 PASS | Touched specs R1 56 of 57 (book-detail.spec.ts:259, a 0.0001 layout shift under `next dev`; passed alone, and in CI) | Migration from the last release (594ff2ba) with its views: PASS, 38 views kept, rows carried over | Spec R1 APPROVE (3 notes: the refusal's wording → matched to the mockup) | Schema R1 APPROVE (5 MINOR: 3 → notes in TASK-280, 281 and 282; no index on `copy_id` and the drop's `CASCADE` kept, the preview having run 0057) | Claude PR review: no issues | CI R1 and R2: runners could not reach github.com, no test failed | CI R2 rerun PASS (every area, 10 shards, on ac30701) | Audit R1 PASS (33 mutations; one survivor, `undoRelease`'s copies guard → tests added, which fail without it) | Verify R2 PASS | Follow-ups check APPROVE (2 notes: D-255 and TASK-282's note reworded)
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0

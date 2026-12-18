@@ -27,6 +27,7 @@ From Add books, a book from Search, by hand or a pasted list can go straight ont
 - The browser suite is near its ceiling (D-161, 6 min a shard): prove in vitest what vitest can, keep new specs to what needs a browser, and read CI's `e2e-budget` summary.
 - Decisions: D-249, D-132, D-152, D-61. Rules: `.claude/rules/ui.md`, `.claude/rules/schema.md`. Design: `design/mockups.html` § `add` (TASK-278). Hard rule 6.
 - *From TASK-278 (5.53, PR #508):* *Add to* is drawn as two rows (`add`): *Add to*, the plan's places, then *Or a copy*, *Physical copy · Audiobook · Want on paper · Want the audiobook*. It is still one choice across both. The pasted list's review says *Already own the audiobook.* (today's string) and *Already want the audiobook.*
+- *From TASK-279 (5.53, PR #509), open question for the plan:* the undo of an add to Someday, a plan period or a shelf doesn't look at the created book's copies (`undoInside`; so since 5.17), though the undos of an owned add and of *Coming out* refuse once it has another. Marking the new book owned or wanted and then undoing the add removes the book with its copy. Should it refuse too (proposed yes)?
 
 ## Acceptance criteria
 
