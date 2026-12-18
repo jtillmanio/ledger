@@ -1,7 +1,7 @@
 ---
 id: TASK-266
 title: 9.8 Artist lists by genre, Someday, and genres you approve (1 of 6) — the mockup's frames
-status: Review
+status: Done
 depends_on: [TASK-227]
 size: M
 model: sonnet
