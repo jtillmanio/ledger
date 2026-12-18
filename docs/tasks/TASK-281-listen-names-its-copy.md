@@ -27,6 +27,8 @@ Finishing an audiobook you own twice asks which one you listened to, and the rea
 - The Calibre sync brings in a listen with no copy (4.4c), and `logPastRead` may name one (ask at plan time; proposed yes, the same field).
 - The browser suite is near its ceiling (D-161, 6 min a shard): prove in vitest what vitest can, keep new specs to what needs a browser, and read CI's `e2e-budget` summary.
 - Decisions: D-249, D-85, D-131, D-191, D-184. Rules: `.claude/rules/schema.md` § Reads are a log, `.claude/rules/ui.md`. Design: TASK-278's frames. Hard rules 3 and 6.
+- *From TASK-278 (5.53, PR #508):* the question is drawn as the third field of the finish's step, after *Started* and *Finished*: a radio group with *Not sure* first and chosen (`blist`). *In flight*'s one-tap *Finished* saves no copy.
+- *From TASK-278 (5.53, PR #508), open question for the plan:* *Add a past read* naming a copy (this Context's proposal) isn't drawn: either use the same field there, or leave it to *All reads*.
 
 ## Acceptance criteria
 

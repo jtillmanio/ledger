@@ -27,6 +27,7 @@ On a book's sheet you can name a copy, add a second one, and remove one, each wi
 - The sheet follows its own writes: 3.5c (`docs/05-roadmap.md` § 3.5c) is open, so check what it has settled before adding local state.
 - The browser suite is near its ceiling (D-161, 6 min a shard): prove in vitest what vitest can, keep new specs to what needs a browser, and read CI's `e2e-budget` summary.
 - Decisions: D-249, D-132, D-152, D-157. Rules: `.claude/rules/ui.md`. Design: `design/mockups.html` § `bookdetail`, `blist` (TASK-278). Hard rule 6.
+- *From TASK-278 (5.53, PR #508):* what the frames settle (`bookdetail`, `blist`): one unnamed copy keeps today's *Owned* line and its two toggles, with a grey *Name or add a copy* under them that opens the list in place. The list replaces the toggles once a copy has a name or a format has two: by format, each copy with its name (*No name* without one) and a `⋯` holding *Rename · Remove this copy*, then *Add a copy*. The Library row's menu item for a format with several copies is *Audiobook copies (2)…*, which opens the sheet.
 
 ## Acceptance criteria
 

@@ -26,6 +26,7 @@ The app can record that you want a copy, turn it into one you own, and say how m
 - **Reads:** by series, *owned of total* for a format, the books in order with `own`, `want` or neither; then the books in no series by author. Totals are live books, derived (hard rule 2). Only series with a copy or a wanted copy are listed. *Both* counts a book owned in either format (proposed).
 - Page the lists and keep the queries in one wave (`docs/02-architecture.md` § 7; `test/query-budget.test.ts`): the owner may mark hundreds of books.
 - Decisions: D-249, D-121, D-132, D-152, D-185, D-35. Rules: `.claude/rules/schema.md`. Hard rules 2, 3 and 4.
+- *From TASK-278 (5.53, PR #508), open question for the plan:* you want an unnamed audiobook, then mark the format owned from the row menu, the sheet or the sync. Should that turn the wanted copy into the owned one, as *Got it* does? The frames assume so: *I want the audiobook* is gone once the format is owned (proposed yes).
 
 ## Acceptance criteria
 

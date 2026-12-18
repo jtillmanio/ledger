@@ -1,7 +1,7 @@
 ---
 id: TASK-278
 title: 5.53 Name your copies, and say which one you listened to (1 of 4) — the frames, for 5.53 and 5.54
-status: In progress
+status: Review
 depends_on: []
 size: M
 model: sonnet
@@ -42,10 +42,10 @@ copy, and the delete's Undo puts both back. In the browser (0.11) at 390
 and 1280px: the sheet adds, renames and removes a copy, each with Undo;
 finishing a listen of that book asks which copy, and finishing one with a
 single copy doesn't; axe passes.
-- [ ] AC-2: `design/mockups.html` draws the Collection page's *Want* and *Own* tabs, each with its empty state, at the mockup's phone, 834px tablet and desktop widths, and `scripts/screen.ps1` prints it.
-- [ ] AC-3: The `bookdetail`, `blist` and `add` frames draw the copies, the row menu and the *Want* destinations above, and a frame draws the listen question.
-- [ ] AC-4: Every control on a phone frame is at least 44px, the frames use only tokens `src/app/globals.css` defines, and no file under `protectedPaths` changes.
-- [ ] AC-5: `design/mockups-index.md` names each new or changed frame with the task that builds it (TASK-280, TASK-281, TASK-283, TASK-284).
+- [x] AC-2: `design/mockups.html` draws the Collection page's *Want* and *Own* tabs, each with its empty state, at the mockup's phone, 834px tablet and desktop widths, and `scripts/screen.ps1` prints it.
+- [x] AC-3: The `bookdetail`, `blist` and `add` frames draw the copies, the row menu and the *Want* destinations above, and a frame draws the listen question.
+- [x] AC-4: Every control on a phone frame is at least 44px, the frames use only tokens `src/app/globals.css` defines, and no file under `protectedPaths` changes.
+- [x] AC-5: `design/mockups-index.md` names each new or changed frame with the task that builds it (TASK-280, TASK-281, TASK-283, TASK-284).
 
 ## Out of scope
 
@@ -67,9 +67,9 @@ single copy doesn't; axe passes.
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
 - What the sheet's frames settle: one unnamed copy keeps today's line and toggles, *Name or add a copy* opens the list, the list's `⋯` is *Rename · Remove this copy*, the menu item is *Audiobook copies (2)…* (approved at plan) → docs/tasks/TASK-280-book-copies-screens.md § Context
-- Where the question is drawn (third field of the finish's step), and that *In flight*'s one-tap *Finished* saves no copy (approved at plan) → docs/tasks/TASK-281-listen-names-its-copy.md § Context
+- Where the question is drawn (third field of the finish's step), and that *In flight*'s one-tap *Finished* saves no copy (approved at plan); the spec review added that *Add a past read* naming a copy isn't drawn, an open question for its plan → docs/tasks/TASK-281-listen-names-its-copy.md § Context
 - *Add to* is drawn as two rows, *Add to* and *Or a copy* (approved at plan) → docs/tasks/TASK-283-add-to-want-destinations.md § Context
-- The page's name, route and nav place; the rails, sidebars and tab rows of the other frames still lack *Collection*; *Want it* on *Both* asks the format; *I own it · I want it* in *Add a copy* (approved at plan) → docs/tasks/TASK-284-collection-page.md § Context
+- The page's name, route and nav place; the rails, sidebars and tab rows of the other frames still lack *Collection*; *Want it* on *Both* asks the format; *I own it · I want it* in *Add a copy* (approved at plan); a tenth books item makes the mockup's tablet rail 1094px tall against 1024 → docs/tasks/TASK-284-collection-page.md § Context
 - Open question: owning a format you want unnamed should turn the wanted copy into the owned one, as *Got it* does (approved at plan) → docs/tasks/TASK-282-collection-reads-and-want-writes.md § Context
 
 ## Plan
@@ -109,7 +109,9 @@ Approved by the owner 2026-12-18 ("approve plan with recommendations"). Worktree
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 PASS (4,235 vitest, 445 Python; `mockup-tablet.spec.ts` 57) | Spec R1 CHANGES (*Want*'s series names 26px on the phone; a pasted-list string the app doesn't use; no way back from a tab empty on one format) → fixed, Verify R2 PASS (4,236) | Spec R2 APPROVE, recommending the tablet's series names at 32px → done | Audit R1 PASS (37 of 61 fail on the pre-task files) | PR review: no issues | CI R1 and R2 PASS | Verify R3 PASS on the close-out tree (4,236) | Follow-ups check APPROVE
+
+Schema reviewer and ui-verifier: not applicable (no schema, no app UI). Every changed frame was measured once in Chromium, light and dark (44px, sideways scroll, axe). The author line in the sheet's header, drawn before this task, is 26px on the phone and stays: the floor for a text link is 24px (`docs/04-design.md` § 10).
 
 ## Blocked
 
@@ -117,7 +119,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 3
+- Review rounds: 2 (spec), 1 (audit)
+- First-pass AC FAILs: 1 (AC-4)
+- Plan revisions after approval: 0
