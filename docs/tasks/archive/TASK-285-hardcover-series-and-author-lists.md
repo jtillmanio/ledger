@@ -1,7 +1,7 @@
 ---
 id: TASK-285
 title: 5.55 Add several at once, and a whole series or author (1 of 3) — Hardcover's series and author lists
-status: Review
+status: Done
 depends_on: []
 size: M
 model: opus
@@ -126,7 +126,7 @@ as Hardcover counts it (D-224); a graphic novel is listed; `more` says the list 
 
 ## Review log
 
-Verify R1 FAIL(1: a 5 s timeout in `test/music-schema.test.ts` while another session ran its suite on the same Postgres; 7 s alone) → R2 PASS (4,328 vitest, 445 Python) | CI R1 FAIL (GitHub refused connections: two shards, the PR review and the preview link failed in `git fetch`; every shard that ran and `tests` passed) → superseded by the next push | Spec R1 APPROVE, suggesting a test of an old cached body → added | Schema R1 APPROVE, with a doc note on `libraryMatches` → added | Audit R1 PASS (the new tests fail without the change; each rule broken on its own was caught), noting that nothing pinned the request's filters → added | Verify R3 PASS on the close-out tree (4,331) | Follow-ups check APPROVE
+Verify R1 FAIL(1: a 5 s timeout in `test/music-schema.test.ts` while another session ran its suite on the same Postgres; 7 s alone) → R2 PASS (4,328 vitest, 445 Python) | CI R1 FAIL (GitHub refused connections: two shards, the PR review and the preview link failed in `git fetch`; every shard that ran and `tests` passed) → superseded by the next push | Spec R1 APPROVE, suggesting a test of an old cached body → added | Schema R1 APPROVE, with a doc note on `libraryMatches` → added | Audit R1 PASS (the new tests fail without the change; each rule broken on its own was caught), noting that nothing pinned the request's filters → added | Verify R3 PASS on the close-out tree (4,331) | Follow-ups check APPROVE | Drift: merge as-is | CI R2 PASS | PR review: no issues
 
 ui-verifier: not applicable (no screen). AC-1 is ticked for its series list, the part this task proves; TASK-286 and TASK-287 prove the rest, and 5.55 stays open. Two test files outside the plan's list (`test/add-book-sheet.test.tsx`, `test/hardcover-backfill.test.ts`) gained the two new fields in their typed fixtures.
 
