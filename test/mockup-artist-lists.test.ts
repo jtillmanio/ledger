@@ -216,6 +216,9 @@ describe("9.8 · the mockup's artist-list frames (TASK-266)", () => {
     const order = (s: string) => lists.filter((l) => s.includes(l)).sort((a, b) => s.indexOf(a) - s.indexOf(b));
     const chips = /<div class="chips" role="group" aria-label="Genre">([\s\S]*?)<\/div>/.exec(drawing("musicsomeday"))![1];
     expect(order(text(chips)), "Someday's chips").toEqual(lists);
+    // The index row TASK-269 reads first names the same chips.
+    const indexRow = INDEX.split("\n").find((l) => l.startsWith("| `musicsomeday` |"))!;
+    expect(/the genre chips \(\*([^)]*)\*\)/.exec(indexRow)?.[1], "the index row's chips").toBe(["All", ...lists, "No genre"].join(" · "));
     const next = text(frames("musicupnext", "phone")[0]);
     expect(order(next.slice(next.indexOf("Start next"))).slice(0, lists.length), "Start next").toEqual(lists);
     const count = (label: string) => Number(new RegExp(`${label} (\\d+)`).exec(text(chips))![1]);
