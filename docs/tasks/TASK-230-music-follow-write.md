@@ -1,14 +1,14 @@
 ---
 id: TASK-230
 title: 9.2 Search and add an artist (1 of 2) — the search and follow routes, the discography write, Not for me, tracks on first open, and the inbox's Music kind
-status: Ready
+status: In progress
 depends_on: [TASK-229]
 size: M
 model: opus
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 4ee90cca
 ---
 
 # TASK-230 — 9.2 Search and add an artist (1 of 2) — the search and follow routes, the discography write, Not for me, tracks on first open, and the inbox's Music kind
@@ -67,9 +67,42 @@ mocked failure offers *Save to inbox*.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- The routes' contracts (search, follow and its undo, *Not for me* and its undo, tracks) for the add screen, and Music in the capture's kind chip and the Unsure note's resolve menu (UI) (approved at plan)
+- The tracks route (`POST /api/music/tracks`) for the album sheet and the ranker (approved at plan)
+- Data model 2.21's *Built* note gains `inbox.artist_id` and the Music kind (approved at plan)
+- Candidate decision: a Music note links its artist; a re-follow fills only what is empty and keeps the follow's state and types; *Not for me* only from to listen (approved at plan)
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved 2026-12-18 (owner: "approve plan with recommendations"; the schema answer below is the recommendation taken).
+
+**Schema answer (the Context's plan-gate question; D-217's precedent):** `inbox.artist_id` (text, FK `artists`, `ON DELETE SET NULL`) is a Music note's link; `inbox_kind_check` adds `'music'`; `inbox_one_link_check` becomes `num_nonnulls(book_id, run_id, title_id, artist_id) <= 1` and `inbox_linked_resolved_check` covers it. Migration 0056 adds a column only, so no down file (as 0044).
+
+**Steps**
+
+1. `src/db/schema.ts`: the column and the three CHECKs; `npm run db:generate` → `drizzle/0056_*.sql` and its meta.
+2. `src/db/writes.ts`: `NoteLink` gains `{ artistId }`; `resolveNote` and `reopenNote` set, clear and match it.
+3. `src/lib/inbox.ts`: `KINDS` gains `music` (so `POST /api/inbox` takes it); `resolveHref` sends a Music note to `/music/add?q=…&note=…`. The capture's chip and the Unsure note's menu are UI: TASK-231.
+4. `src/lib/musicbrainz.ts`: `failureStatus` (429 rate-limited, 404 not found, 503 unconfigured, 502 failed), as `tmdb.ts`'s.
+5. `src/db/music-writes.ts` (new):
+   - `followArtist(userId, { mbid, types?, note? })`: `readArtist` (release groups only), then one transaction: `writeArtist` (its advisory lock first; no row lock before it), the artist's follow lock, the follow upserted (a new one `want` with `types` or `{studio}`; a re-follow keeps its state, and its types unless `types` is sent), a `to_listen` `album_status` row for each of the artist's albums of a kept type that has no row (types read through `album_progress.release_type`, never mapped twice; `ON CONFLICT DO NOTHING`, so a hidden or listened album stays as it is), and the note (`resolveNote { artistId }`). An empty or unknown type is refused before any call. A MusicBrainz failure writes nothing.
+   - `undoFollow(userId, change)`: refuses (false → 409) unless the follow is as the follow left it and every status row it wrote is still a bare `to_listen`; then deletes those rows, puts the follow back as it was (or deletes it), and reopens the note. Catalog rows stay.
+   - `hideAlbums(albumIds)` (*Not for me*, one or several: C18's trim, C9's ⋯ later): only a live album that is to listen (a `to_listen` row or none); `undoHide` puts each back as it was, refusing once one is no longer `not_for_me`.
+   - `loadAlbumTracks(albumId)`: an album with tracks answers them with no call; otherwise one `readAlbumTracks(mbid, release_mbid)` and `writeAlbumTracks`.
+   - `isFollowChange`, `isHideChange`: a forged undo is a 400, never a 500.
+6. Routes (inside the gate, `apiUserId`): `POST /api/music/search { q }` (artists with disambiguation, area, begin year, and `followed: { artistId, state }` when followed); `POST /api/music/artists { mbid, types?, note? }` / `DELETE { change }`; `POST /api/music/not-for-me { albumIds }` / `DELETE { change }`; `POST /api/music/tracks { albumId }`. Failures: 429 `{ status: "rate_limited", retryIn }` with `Retry-After`, 502, 404, 503.
+7. `test/music-add.test.ts` (new; MusicBrainz a stubbed fetch, the clock stubbed); `test/inbox.test.ts` gains the Music `resolveHref` case.
+
+**Files**: `src/db/schema.ts`, `drizzle/0056_*.sql` + `drizzle/meta/*` (generated), `src/db/writes.ts`, `src/lib/inbox.ts`, `src/lib/musicbrainz.ts` (not in Files likely touched: `failureStatus`), `src/db/music-writes.ts`, `src/app/api/music/{search,artists,not-for-me,tracks}/route.ts`, `test/music-add.test.ts`, `test/inbox.test.ts`.
+
+**Test strategy** (all `test/music-add.test.ts` unless named):
+- AC-1: *12 release groups make 12 albums and no recording request*; *a re-follow updates without duplicating* (same ids, a retitled album updated, 12 rows). *Save to inbox* in the browser is TASK-231's; here *a MusicBrainz failure answers 502 and writes nothing*.
+- AC-2: *the defaults write one want follow and 8 to-listen rows*; *EPs on writes 10*; *the undo removes the follow and its rows and keeps the catalog*.
+- AC-3: *Not for me takes an album off the to-listen list and its undo puts it back*; *a re-follow leaves a hidden album hidden*.
+- AC-4: *the first tracks request makes one release read and writes the tracks; the second makes no call*.
+- AC-5: *a follow with a note resolves and links it; the undo reopens it*; *a failure writes no row*; *rate-limited answers 429 with Retry-After*. `test/inbox.test.ts`: *a Music note resolves into /music/add*.
+
+**Risks**: more than 8 files (four thin routes and generated meta); kept whole since this is already the split half and has no UI. Writing a `to_listen` row matches what the view assumes for no row; the row exists so that the undo removes exactly what the follow wrote.
 
 ## Review log
 

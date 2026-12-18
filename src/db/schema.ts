@@ -762,26 +762,29 @@ export const subseriesFollows = pgTable("subseries_follows", {
 // links the row the add wrote and stamps resolved_at in the add's own
 // transaction; the add's undo reopens it. NULL kind is *Unsure*. A Watch note
 // resolves into /watch/add and links the `titles` row its add wrote (8.2,
-// TASK-184, D-217). Books, runs and titles are soft-deleted, so SET NULL only
-// ever fires on a hard delete, and keeps the note.
+// TASK-184, D-217). A Music note resolves into /music/add and links the
+// `artists` row its follow wrote (9.2, TASK-230). Books, runs, titles and
+// artists are soft-deleted, so SET NULL only ever fires on a hard delete, and
+// keeps the note.
 export const inbox = pgTable("inbox", {
   id: serial("id").primaryKey(),
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   rawText: text("raw_text").notNull(),
-  kind: text("kind"),                       // books | comics | watch; null = Unsure
+  kind: text("kind"),                       // books | comics | watch | music; null = Unsure
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   resolvedAt: timestamp("resolved_at", { withTimezone: true }),
   bookId: text("book_id").references(() => books.id, { onDelete: "set null" }),
   runId: text("run_id").references(() => runs.id, { onDelete: "set null" }),
   titleId: text("title_id").references(() => titles.id, { onDelete: "set null" }),
+  artistId: text("artist_id").references(() => artists.id, { onDelete: "set null" }),
 }, (t) => ({
   open: index("inbox_open_idx").on(t.userId, t.createdAt.desc()).where(sql`${t.resolvedAt} IS NULL`),
-  kind: check("inbox_kind_check", sql`${t.kind} IS NULL OR ${t.kind} IN ('books', 'comics', 'watch')`),
+  kind: check("inbox_kind_check", sql`${t.kind} IS NULL OR ${t.kind} IN ('books', 'comics', 'watch', 'music')`),
   rawText: check("inbox_raw_text_check", sql`btrim(${t.rawText}) <> ''`),
   // A note becomes one thing, and a link means it was resolved.
-  oneLink: check("inbox_one_link_check", sql`num_nonnulls(${t.bookId}, ${t.runId}, ${t.titleId}) <= 1`),
+  oneLink: check("inbox_one_link_check", sql`num_nonnulls(${t.bookId}, ${t.runId}, ${t.titleId}, ${t.artistId}) <= 1`),
   linkedResolved: check("inbox_linked_resolved_check",
-    sql`(${t.bookId} IS NULL AND ${t.runId} IS NULL AND ${t.titleId} IS NULL) OR ${t.resolvedAt} IS NOT NULL`),
+    sql`(${t.bookId} IS NULL AND ${t.runId} IS NULL AND ${t.titleId} IS NULL AND ${t.artistId} IS NULL) OR ${t.resolvedAt} IS NOT NULL`),
 }));
 
 /* ------------------------------------------------------------------ *

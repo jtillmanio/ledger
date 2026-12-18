@@ -393,6 +393,13 @@
       "when": 1797534093174,
       "tag": "0055_music_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1797570574439,
+      "tag": "0056_inbox_artist",
+      "breakpoints": true
     }
   ]
 }

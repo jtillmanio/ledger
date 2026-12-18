@@ -241,6 +241,13 @@ describe("where Resolve leads (AC-1, AC-3)", () => {
     expect(url.searchParams.get("q")).toBe("Andor — season 2");
   });
 
+  it("a Music note resolves into a /music/add URL carrying its text (task 9.2, TASK-230)", () => {
+    const url = new URL(resolveHref({ id: 9, text: "Genesis — the Gabriel years" }, "music", null)!, "http://x");
+    expect(url.pathname).toBe("/music/add");
+    expect(url.searchParams.get("q")).toBe("Genesis — the Gabriel years");
+    expect(url.searchParams.get("note")).toBe("9");
+  });
+
   it("a comics note goes to the run of the most recent dated read, else the first run by title", async () => {
     expect(await queries.lastTouchedRun(USER)).toBe("byrne-ff");
     await markRead(sql, USER, "waid-ff", "fantastic-four-1998-60", { at: "2026-10-01T00:00:00Z" });
