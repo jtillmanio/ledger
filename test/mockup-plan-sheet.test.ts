@@ -167,8 +167,15 @@ describe("AC-2 · each part, opened", () => {
     expect(text(sheet("draft", "phone"))).toContain("swapped in for");
     expect(text(sheet("draft-slot", "phone"))).not.toContain("swapped in");
   });
-  it("with filters nothing fits or matches, no group is listed", () => {
-    for (const p of ["surprise-none", "filter-none"]) expect(sheet(p, "phone"), p).not.toContain('<li class="row"');
+  it("with nothing matching no group is listed; with nothing fitting, only what matches and is too long", () => {
+    expect(sheet("filter-none", "phone")).not.toContain('<li class="row"');
+    const own = sheet("surprise-none", "phone");
+    const room = Number(/(\d+)k room/.exec(text(own))![1]);
+    const rows = own.match(/<li class="row">[\s\S]*?<\/li>/g)!;
+    for (const r of rows) {
+      expect(text(r), "owned on paper, as the filter asks").toContain("On your shelf in paper");
+      expect(words(r)[0], "longer than the room").toBeGreaterThan(room);
+    }
   });
   it("Finish this series: the books in order, the line between the two, and both halves in the button", () => {
     const own = sheet("series", "phone");
