@@ -98,6 +98,7 @@ describe("5.54 · the Collection page (TASK-278, AC-2)", () => {
       expect(books.map((b) => /#(\d)/.exec(text(b))![1])).toEqual(["1", "2", "3", "4", "5"]);
       expect(books.map((b) => (/data-gap/.test(b) ? "gap" : "own"))).toEqual(["own", "own", "own", "gap", "gap"]);
       expect(text(books[3])).toMatch(/Rhythm of War.*Wanted.*Got it/);
+      expect(books[3], "a wanted gap can be unwanted here too").toContain('class="menubtn"');
       expect(text(books[4])).toMatch(/Wind and Truth.*Not owned.*Want it/);
     });
   }
@@ -223,7 +224,7 @@ describe("5.54 · Add books' Want destinations (TASK-278, AC-3)", () => {
     const search = frames("add", "phone").find((f) => /data-on>Want on paper</.test(f))!;
     expect(text(search)).toMatch(/From Hardcover.*Add to Want on paper/);
     const paste = frames("add", "phone").find((f) => /data-on>Want the audiobook</.test(f))!;
-    for (const s of ["Already wanted as an audiobook.", "Already owned as an audiobook.", "New: creates the book, with no status.", "1 will be added", "Add 1 book to Want the audiobook"]) {
+    for (const s of ["Already want the audiobook.", "Already own the audiobook.", "New: creates the book, with no status.", "1 will be added", "Add 1 book to Want the audiobook"]) {
       expect(text(paste), s).toContain(s);
     }
   });
@@ -247,6 +248,13 @@ describe("AC-4 · 44px, tokens, nothing red (TASK-278)", () => {
       expect(rule![1].split(",").map((s) => s.trim()), sel).toContain(sel);
     }
     expect(rule![2]).toMatch(/(^|;)min-height:44px(;|$)/);
+  });
+
+  it("a series name that stands alone is 44px on the phone, in Want's headings and Own's", () => {
+    expect(css()).toMatch(/\.frame:is\(\[data-w="phone"\],\[data-w="p360"\]\) \.cp :is\(\.cp-sh,\.ghead\) a\.cp-sname\{min-height:44px\}/);
+    const heads = frames("collection", "phone").flatMap((f) => f.match(/<h2[\s\S]*?<\/h2>/g) ?? []).filter((h) => h.includes("<a "));
+    expect(heads.length).toBeGreaterThan(8);
+    for (const h of heads) expect(h).toMatch(/<a class="plink cp-sname"/);
   });
 
   it("every phone frame this task draws or changes keeps its controls under that rule", () => {
