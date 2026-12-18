@@ -1,7 +1,7 @@
 ---
 id: TASK-285
 title: 5.55 Add several at once, and a whole series or author (1 of 3) — Hardcover's series and author lists
-status: In progress
+status: Review
 depends_on: []
 size: M
 model: opus
@@ -30,7 +30,7 @@ The app can list every book of a series or author on Hardcover, cleaned of boxed
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves the series list: order, the novella apart, the boxed set and second record left out, and no second request):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves the series list: order, the novella apart, the boxed set and second record left out, and no second request):
 (proposed; the owner agrees it by merging or edits it first)
 `npm test`, with invented Hardcover answers: a series of five main books,
 one novella, one boxed set and a second record of book 2 lists five books
@@ -44,10 +44,10 @@ at 390 and 1280px: two results checked in one search and one in the next
 add together; *Whole series* then *Select all* checks only what isn't
 owned; each checkbox is named for its book and 44px on the phone; axe
 passes.
-- [ ] AC-2: Given an invented author answer with a compilation, two records of one book and a book with no author, the list holds each real book once, by year, a missing year last.
-- [ ] AC-3: Each listed book says whether your library has it (by `hardcover_id`, else title and any author, D-61), its status and the formats you own, in one query for the list.
-- [ ] AC-4: Given no token, a 429 or a failed request, the route answers `unconfigured`, `rate_limited` with the seconds left, or `error`, as `POST /api/books/search` does, and writes no cache row but the hold.
-- [ ] AC-5: The existing search and ISBN answers are unchanged but for the new ids (`test/hardcover-search.test.ts`); an old cached body without them still lists.
+- [x] AC-2: Given an invented author answer with a compilation, two records of one book and a book with no author, the list holds each real book once, by year, a missing year last.
+- [x] AC-3: Each listed book says whether your library has it (by `hardcover_id`, else title and any author, D-61), its status and the formats you own, in one query for the list.
+- [x] AC-4: Given no token, a 429 or a failed request, the route answers `unconfigured`, `rate_limited` with the seconds left, or `error`, as `POST /api/books/search` does, and writes no cache row but the hold.
+- [x] AC-5: The existing search and ISBN answers are unchanged but for the new ids (`test/hardcover-search.test.ts`); an old cached body without them still lists.
 
 ## Out of scope
 
@@ -70,7 +70,11 @@ passes.
 
 ## Follow-ups
 
-_Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+- A Hardcover result added today saves no series, which TASK-286's AC-2 needs → docs/tasks/TASK-286-add-many-search-results.md § Context
+- The list's request and answer, for the screen that calls it → docs/tasks/TASK-287-check-several-results-screen.md § Context
+- Whether *Select all* leaves out announced books (*Untitled Stormlight Archive #6*) → docs/tasks/TASK-287-check-several-results-screen.md § Context
+- The title test for plays, parts and boxed sets, for 4.7's matcher to take over, with the *Lords and Ladies* trap → docs/05-roadmap.md § 4.7
+- `hardcover_cache` is never pruned, and a list's row is larger than a search's (about 70 KB for an author) → not tracked: a cache that can be emptied at any time; a weekly re-ask replaces the row
 
 ## Plan
 
@@ -122,7 +126,9 @@ as Hardcover counts it (D-224); a graphic novel is listed; `more` says the list 
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 FAIL(1: a 5 s timeout in `test/music-schema.test.ts` while another session ran its suite on the same Postgres; 7 s alone) → R2 PASS (4,328 vitest, 445 Python) | CI R1 FAIL (GitHub refused connections: two shards, the PR review and the preview link failed in `git fetch`; every shard that ran and `tests` passed) → superseded by the next push | Spec R1 APPROVE, suggesting a test of an old cached body → added | Schema R1 APPROVE, with a doc note on `libraryMatches` → added | Audit R1 PASS (the new tests fail without the change; each rule broken on its own was caught), noting that nothing pinned the request's filters → added | Verify R3 PASS on the close-out tree (4,331) | Follow-ups check APPROVE
+
+ui-verifier: not applicable (no screen). AC-1 is ticked for its series list, the part this task proves; TASK-286 and TASK-287 prove the rest, and 5.55 stays open. Two test files outside the plan's list (`test/add-book-sheet.test.tsx`, `test/hardcover-backfill.test.ts`) gained the two new fields in their typed fixtures.
 
 ## Blocked
 
@@ -130,7 +136,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 3
+- Review rounds: 1 (spec), 1 (schema), 1 (audit)
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0

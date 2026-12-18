@@ -296,6 +296,16 @@ describe("a title that is a part or an adaptation (4.7's, AC-1)", () => {
   });
 });
 
+describe("the request leaves out what a list never shows, so its limit counts real books (TASK-285)", () => {
+  it.each([["series", 7001, LISTS.series], ["author", 8001, LISTS.author]])("%s", async (kind, id, body) => {
+    hardcover = () => Response.json(body);
+    await list({ [kind]: id });
+    for (const rule of ["compilation: {_eq: false}", "canonical_id: {_is_null: true}", "{is_partial_book: {_eq: false}}"]) {
+      expect(calls[0].query).toContain(rule);
+    }
+  });
+});
+
 describe("everything by an author (TASK-285, AC-2)", () => {
   beforeEach(() => { hardcover = () => Response.json(LISTS.author); });
 

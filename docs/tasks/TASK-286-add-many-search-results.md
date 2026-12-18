@@ -27,6 +27,7 @@ Any mix of library books and Hardcover results can be added to one place in one 
 - **Limits:** 100 for this path; a paste keeps `MAX_LINES` (500). *Coming out* takes one date today: here each item carries its own (5.57 fills it), and the plan says what the undo checks, since `undoRelease` compares one date.
 - Two items that turn out to be one book (the same Hardcover id, or title and author) are written once.
 - Decisions: D-250, D-61, D-94, D-152, D-211. Rules: `.claude/rules/schema.md`. Hard rules 3 and 4.
+- *From TASK-285 (5.55, PR #510):* a single add saves no series for a Hardcover result today (`HardcoverItem` in `src/db/writes.ts` carries none, and `newBookRow` writes `series: null`), so AC-2's *one series* needs the item to carry it. A listed book has `series` and `position`: in a series list, the series that was opened.
 
 ## Acceptance criteria
 
