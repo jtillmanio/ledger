@@ -407,6 +407,13 @@
       "when": 1797618171505,
       "tag": "0057_book_copies",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1797631122077,
+      "tag": "0058_quarter_planned_figures",
+      "breakpoints": true
     }
   ]
 }

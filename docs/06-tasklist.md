@@ -187,7 +187,8 @@ milestone._
 | `owned_copies` | 5.17 (`0028`; replaces the proposed `physical_copies`, D-132); replaced by 5.53's `book_copies` (`0057`) |
 | `book_copies` (replaces `owned_copies`), `read_events.copy_id` | 5.53 (`0057`, D-249, D-255) |
 | `book_source_names`, the marks for a name you typed | 5.56 (proposed, D-251) |
-| A release date's source and last move; the quarter recipe; the figures *Done planning* records | 5.57, 5.60, 5.62 (proposed, D-252, D-253) |
+| `quarter_planned.books`, `words`, `carried` | 5.62 (`0058`, D-253, D-256) |
+| A release date's source and last move; the quarter recipe | 5.57, 5.60 (proposed, D-252, D-253) |
 
 Views are in `etl/views.sql` and listed in data model §3; each new one lands
 with the task that first reads it.

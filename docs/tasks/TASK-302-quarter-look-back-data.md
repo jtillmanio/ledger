@@ -1,14 +1,14 @@
 ---
 id: TASK-302
 title: 5.62 Look back before you plan (1 of 2) — what was planned, what was read, and your real pace
-status: Ready
+status: In progress
 depends_on: []
 size: M
 model: opus
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: c528b993
 ---
 
 # TASK-302 — 5.62 Look back before you plan (1 of 2) — what was planned, what was read, and your real pace
@@ -70,9 +70,35 @@ reload; nothing resolves to `--danger`; axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- Decision D-256: what *Done planning* records, what counts as carried, and that listens stay out of the pace → docs/review/decisions.md § D-256 (approved at plan)
+- What the card reads, and where its frame and the figures differ → docs/tasks/TASK-303-quarter-look-back-card.md § Context (approved at plan)
+- The 5.62 row says what was built → docs/03-data-model.md § 4. Proposed additions (approved at plan)
+- The entity coverage row says which migration built it → docs/06-tasklist.md § Entities → tasks
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+_Approved by the owner 2026-12-18 ("approve plan with recommendations"), the schema included._
+
+**Steps**
+
+1. `quarter_planned` gains `books` (integer), `words` (bigint) and `carried` (integer), all NULL or all set (a CHECK). Migration 0058 adds them and fills nothing in, so a quarter recorded before it stays NULL. No down file: it only adds columns.
+2. `markQuarterPlanned` writes the quarter's `books` and `planned_words` from `plan_capacity_on` (the sheet's budget), under the plan lock, with `carried` 0. A second press still changes nothing; the Undo deletes the row.
+3. **Carried is a third recorded figure**: `carryEndedQuarter` adds the books it moves and `decideLeftover`'s *Next quarter* adds one, in the same transaction, only on a row that has figures. Their Undo (`DELETE /api/plan/close`, through a new `undoClose`) takes the count back. Not planned less read: every read counts, so a book you read without planning it would hide one that was carried.
+4. `src/lib/look-back.ts` (pure): the quarter's days, and the pace with the nearest pace the setting allows (`SETTING_BOUNDS`).
+5. `quarterLookBack(userId, period, day)` in `src/db/queries.ts`, for the quarter before `period`: planned, read, carried, genres, the books with no word count by title, reads with no exact day, and the pace. No route: TASK-303 chooses it.
+6. Docs: the data-model row, D-256, a note for TASK-303.
+
+**Settled by the recommendation**
+
+- **Listens**: each is a read and its words count as read, but the pace is the text reads' words. The budget the pace sets leaves listens out (D-112), so counting them would plan more than you read.
+- **A quarter still running** (the next one opens two weeks early): the pace is over its days so far, today included, as 5.21 counts the days left; *carried* isn't known until it ends, so it is null.
+- **An undated read** is in no quarter, so it can't be named for one; an approximate one is counted in *no exact day*.
+
+**Files**: `src/db/schema.ts`, `drizzle/0058_*.sql` (and `drizzle/meta`), `src/db/writes.ts`, `src/db/queries.ts`, `src/lib/look-back.ts` (new; not in *Files likely touched*), `src/app/api/plan/close/route.ts` (its Undo; not in the list), `test/quarter-look-back.test.ts` (new), `test/plan-reminder.test.ts`, docs.
+
+**Test strategy**: `test/quarter-look-back.test.ts` has one describe per criterion, AC-1 to AC-6, with the migration's NULLs; `test/plan-reminder.test.ts` pins the table's columns. AC-1's browser half is TASK-303's.
+
+**Size**: one layer (schema, writes, reads), no UI. Not split further.
 
 ## Review log
 
