@@ -26,6 +26,7 @@ You can see your genre lists together as the backlog, reorder one list, start it
 - Artist rows link to `/music/artist/[id]` (TASK-233) and show the artist's approved genres as text.
 - Routes inside the passcode gate (`src/proxy.ts`), as TASK-230's are; a page renders without calling MusicBrainz (product § Constraints).
 - Decisions: D-242, D-245. Design: `docs/04-design.md` § 10. The UX floor; `.claude/rules/ui.md`. Hard rule 6.
+- *From TASK-266 (9.8, PR #505):* the routes the frames name: D-178's *Artists* tab opens the backlog at `/music/lists`, with a *Lists · Someday* tab row; one list is `/music/lists/[id]`; Someday is `/music/someday`; *Add from Someday* is a sheet over the list. The ids are `musicbacklog`, `musiclist`, `musicsomeday` and `musicaddsomeday`. The ⋯ menu leaves out the moves a row can't make, as `ReorderList` does.
 
 ## Acceptance criteria
 

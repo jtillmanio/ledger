@@ -541,3 +541,10 @@ These screens have no strings in the app yet, so nothing is proposed (task 6.27 
 - `musicalbum` — Album sheet
 - `musicrank` — Song ranker
 - `musicempty` — Music, first run
+- `musicbacklog` — Artists · Lists
+- `musiclist` — One genre list
+- `musicsomeday` — Artists · Someday
+- `musicaddsomeday` — Add from Someday
+- `musicgenre` — The genre suggestion
+- `musicgenremap` — Settings → Music genres
+- `musicupnext` — Music dashboard, Up next from the lists
