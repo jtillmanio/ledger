@@ -112,7 +112,8 @@ describe("what Search lists (AC-1, AC-3)", () => {
     expect(answer.hardcover.map((b) => [b.hardcoverId, b.title])).toEqual([
       [444001, "Piranesi"], [444003, "Piranesi"], [444005, "Piranesi as Designer"]]);
     expect(answer.hardcover[0]).toEqual({
-      hardcoverId: 444001, title: "Piranesi", subtitle: null, authors: ["Susanna Clarke"], series: null, position: null,
+      hardcoverId: 444001, title: "Piranesi", subtitle: null, authors: ["Susanna Clarke"], authorIds: [null],
+      series: null, seriesId: null, position: null,
       year: 2020, pages: 272, coverUrl: "https://assets.hardcover.app/edition/444001/piranesi.jpeg",
     });
     // The subtitle stays apart from the title; every author is listed.
@@ -153,6 +154,37 @@ describe("what Search lists (AC-1, AC-3)", () => {
     const answer = await find("piranesi");
     expect(answer.library.map((b) => b.id)).toEqual(["piranesi-as-designer-john-wilton-ely"]);
     expect(answer.hardcover.map((b) => b.hardcoverId)).toEqual([444001, 444003]);
+  });
+});
+
+describe("the ids of a result's series and authors (TASK-285, AC-5)", () => {
+  it("a search gives its series' id and each author's, none for a narrator, with no extra request", async () => {
+    hardcover = () => Response.json({ data: { search: { results: { hits: [{ document: {
+      id: "484948", title: "Prime", author_names: ["Ada Quill", "Nell Voice"], compilation: false, users_count: 9, image: {},
+      contributions: [{ author: { id: 8001, name: "Ada Quill" }, contribution: "Author" }, { author: { id: 8009, name: "Nell Voice" }, contribution: "Narrator" }],
+      featured_series: { position: 1, series: { id: 7001, name: "The Lantern Cycle" } },
+    } }] } } } });
+    const [book] = (await find("prime")).hardcover;
+    expect(book).toMatchObject({ authors: ["Ada Quill", "Nell Voice"], authorIds: [8001, null], series: "The Lantern Cycle", seriesId: 7001 });
+    expect(calls).toHaveLength(1);
+  });
+
+  it("an ISBN gives them too", async () => {
+    hardcover = () => Response.json({ data: { editions: [{ pages: 300, image: null, book: {
+      id: 7101, title: "The First Lantern", compilation: false, users_count: 5,
+      contributions: [{ contribution: "Author", author: { id: 8001, name: "Ada Quill" } }, { contribution: "Illustrator", author: { id: 8010, name: "Ink Er" } }],
+      book_series: [{ position: 1, featured: true, series: { id: 7001, name: "The Lantern Cycle" } }],
+    } }] } });
+    const [book] = (await find("9781526622426")).hardcover;
+    expect(book).toMatchObject({ authors: ["Ada Quill"], authorIds: [8001], series: "The Lantern Cycle", seriesId: 7001, position: 1 });
+    expect(calls[0].query).toMatch(/author \{ id name \}/);
+    expect(calls[0].query).toMatch(/series \{ id name \}/);
+  });
+
+  it("a series known only by its name has no id", async () => {
+    hardcover = () => Response.json({ data: { search: { results: { hits: [{ document: {
+      id: "5", title: "Alone", author_names: ["Ada Quill"], users_count: 1, image: {}, featured_series: {}, series_names: ["Some Cycle"] } }] } } } });
+    expect((await find("alone")).hardcover[0]).toMatchObject({ series: "Some Cycle", seriesId: null });
   });
 });
 
@@ -287,7 +319,8 @@ describe("ISBNs (AC-4)", () => {
     expect(calls[0].variables).toEqual({ isbn13: ["9781526622426"], isbn10: [] });
     // The book's 245 pages, not the edition's 272 (1.14c, D-130).
     expect(answer.hardcover).toEqual([{
-      hardcoverId: 444001, title: "Piranesi", subtitle: null, authors: ["Susanna Clarke"], series: null, position: null,
+      hardcoverId: 444001, title: "Piranesi", subtitle: null, authors: ["Susanna Clarke"], authorIds: [null],
+      series: null, seriesId: null, position: null,
       year: 2020, pages: 245, coverUrl: "https://assets.hardcover.app/edition/9001/piranesi-uk.jpeg",
     }]);
     expect((await cacheRows()).map((r) => r.key)).toEqual(["isbn:9781526622426"]);

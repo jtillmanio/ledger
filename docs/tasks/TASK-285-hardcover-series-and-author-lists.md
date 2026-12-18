@@ -1,14 +1,14 @@
 ---
 id: TASK-285
 title: 5.55 Add several at once, and a whole series or author (1 of 3) — Hardcover's series and author lists
-status: Ready
+status: In progress
 depends_on: []
 size: M
 model: opus
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 21fd3716
 ---
 
 # TASK-285 — 5.55 Add several at once, and a whole series or author (1 of 3) — Hardcover's series and author lists
@@ -74,7 +74,51 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved 2026-12-18 (owner, with the command: *approve plan with recommendations*).
+
+**The dry run (2026-12-18, GraphQL calls by hand; nothing written).** Fields confirmed on the live API:
+a search document's `featured_series.series.id` and `contributions[].author.id` with its role; `series(where: {id})`
+with `book_series { position compilation book }`; `books(where: {contributions: {author_id}})`. `books` also has
+`canonical_id` (a second record names the one it repeats), `is_partial_book` (null or a boolean) and `compilation`.
+
+| List | Hardcover has | Asked for, filtered | Listed |
+|---|---|---|---|
+| *Discworld* (1018) | 285 entries | 52 | 41 main books, 7 extras |
+| *The Stormlight Archive* (997) | 96 entries | 16 | 10 main books (5 announced), 6 extras |
+| Terry Pratchett (227859) | 190 books | the 100 most read | 94 |
+
+Dropped from the filtered answers: *The Illustrated Guards! Guards!*, *Einfach göttlich* and *Monstrous Regiment:
+The Play* (second records at #8, #13 and #31), an entry with no author, and six *…: The Play* titles by Pratchett.
+*Lords and Ladies* has the subtitle *Play* and is the novel, so the title test never reads the subtitle.
+
+**Steps**
+1. Invented fixture and the failing tests.
+2. `src/lib/hardcover.ts`: `seriesId` and `authorIds` (one per author, null for a narrator or an old cached body) on
+   `HardcoverBook`; `listHardcover(kind, id)`, one request, cached as `series:<id>` or `author:<id>`, through the same
+   cache, hold and failure path as a search. The request leaves out compilations, parts and second records, so the caps
+   (200 a series, 100 an author) count real books; `toList` drops them again by the same fields, then keeps the most read
+   at one whole-number position, and one record of a title.
+3. `src/lib/book-match.ts`: `partOrAdaptation(title)`, for 4.7 to take over.
+4. `src/db/queries.ts`: `libraryMatches`, one query for the list.
+5. `POST /api/books/search/list`, `{ series: id }` or `{ author: id }`.
+6. `.claude/rules/ui.md` (the live path) and `docs/02-architecture.md` (F-15's routes).
+
+**Files:** `src/lib/hardcover.ts`, `src/lib/book-match.ts` (not in *Files likely touched*: the title test's home, 4.7),
+`src/db/queries.ts`, `src/app/api/books/search/list/route.ts` (new), `test/hardcover-series.test.ts`,
+`test/hardcover-search.test.ts`, `test/fixtures/hardcover-lists.json` (new), `.claude/rules/ui.md`,
+`docs/02-architecture.md`. `src/app/api/books/search/route.ts` needs no change.
+
+**Test strategy**
+- AC-1: `test/hardcover-series.test.ts` "a whole series": five in order, the novella apart, no boxed set, part or second record, one request for two asks.
+- AC-2: the same file, "everything by an author": by year, a missing year last, each book once.
+- AC-3: the same file, "what your library has": by id, by title and second author, status, formats, one query counted.
+- AC-4: the same file, "when Hardcover can't answer": no token, a 429, a throw, a 500, GraphQL errors; the cache rows after each.
+- AC-5: `test/hardcover-search.test.ts`: the ids on a search and an ISBN; a cached body without them still lists.
+
+**Choices made** (recommended, approved with the plan): an announced book (*Untitled Stormlight Archive #6*) is listed,
+as Hardcover counts it (D-224); a graphic novel is listed; `more` says the list was cut at its cap.
+
+**Risks:** Hardcover's API is in flux (D-94): a renamed field answers `error`, and the search is untouched by it.
 
 ## Review log
 

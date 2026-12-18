@@ -135,7 +135,8 @@ Every page. One dashboard per medium, with the lists one level down (design §11
 **Route handlers** (`src/app/api/`): `/api/progress/{issue,range,book}`,
 `/api/progress/book/read` (a book's reads, and re-dating any one of them; task
 1.17b), `/api/runs/[runId]/issues`, `/api/metron/search`, `/api/books`,
-`/api/books/bulk`, `/api/books/search`, `/api/shelves`, `/api/shelves/[id]`
+`/api/books/bulk`, `/api/books/search`, `/api/books/search/list` (a whole series or
+an author's books from Hardcover, task 5.55), `/api/shelves`, `/api/shelves/[id]`
 (a shelf's description, notes and order, task 5.1), `/api/listen-queue` (the
 audiobooks to listen to next, in order: queue, move, remove and its undo; task
 5.14), `/api/plan/close` (closing a quarter, task 5.35: GET the review, POST one decision on a book left in the quarter that ended, DELETE its undo or the carry's; the carry itself is no request: the first render of the books dashboard, the Inbox or the plan page on or after a quarter's first day runs it, once, and `?carry=off` skips it for the one visit after the carried toast's Undo), `/api/plan/planned` (*Done planning*: POST `{ period }` records an open
@@ -189,7 +190,7 @@ tables.
 | F-12 Status screens | `status` | `/comics/status`, `/books/status`, `/watch/status` (8.8) | `run_progress`, `run_readiness`, `book_status`, `plan_period`, `show_progress`, `title_status` |
 | F-13 Volume map | `settings` | `etl/extract.py`, `/settings/volumes` (3.9) | `volume_rules` |
 | F-14 No cycles | `path` | `etl/extract.py`'s cycle report (2.11a), `/comics/[runId]/path` | `prereqs`, `run_ancestors()` |
-| F-15 Add books | `add`, `blist` | `/books/add`, `/api/books`, `/api/books/bulk`, `/api/books/search` | `books`, `authors`, `book_series`, `hardcover_cache` |
+| F-15 Add books | `add`, `blist` | `/books/add`, `/api/books`, `/api/books/bulk`, `/api/books/search`, `/api/books/search/list` | `books`, `authors`, `book_series`, `hardcover_cache` |
 | F-16 Inbox | `capture` | `/inbox`, `/api/inbox` | `inbox` |
 | F-17 Reading log | `blist` | `/api/progress/book`, `/api/progress/book/read`, `src/lib/finish-date.ts` | `book_status`, `read_events`, `book_reads` |
 | F-18 To-read levels | `blist`, `moveplan` | `/books/list` | `reading_plan`, `plan_period`, `to_read_level` |

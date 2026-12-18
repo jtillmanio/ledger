@@ -101,8 +101,9 @@ first. A desktop layout that a phone layout degrades into is the wrong answer.
   when the user submits or pauses typing in Add (3 characters, 500 ms; task
   1.22, D-84), and results are cached. The one exception to the 3 is the
   plan sheet's search, your own books only, which starts at 2 (task 2.10c,
-  D-189). TMDB attribution belongs in the footer. (What an add flow writes is
-  `.claude/rules/schema.md`.)
+  D-189). Opening a whole series or an author's books in Add (task 5.55, D-250)
+  asks Hardcover once, on the tap, cached too. TMDB attribution belongs in the
+  footer. (What an add flow writes is `.claude/rules/schema.md`.)
 
 ## Style
 

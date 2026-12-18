@@ -69,6 +69,17 @@ export function subtitled(a: string, b: string): boolean {
   return !!a && !!b && (main(a) === key(b) || main(b) === key(a));
 }
 
+/**
+ * Whether a Hardcover title says the record is a part of a book, a stage or
+ * audio dramatization, or a boxed set (task 5.55). A series or author list
+ * leaves it out; `decideMatch` doesn't ask yet (roadmap 4.7). The title alone:
+ * *Lords and Ladies*, the novel, has the subtitle *Play*. *Part 1* with no *of
+ * 2* is not enough (*Henry IV, Part 1*): Hardcover's `is_partial_book` says.
+ */
+export function partOrAdaptation(title: string): boolean {
+  return /:\s*the play$|\bpart \d+ of \d+\b|\(\d+ of \d+\)|\[dramati[sz]ed adaptation\]|\bbox(?:ed)? set\b/i.test(title.trim());
+}
+
 /** The outcome for one book's search results (D-99). */
 export function decideMatch(title: string, author: string, books: HardcoverBook[]): MatchOutcome {
   const exact = books.filter((b) => titled(b, title) && by(b, author));

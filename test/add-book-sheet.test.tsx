@@ -40,7 +40,7 @@ const SAKEY_ITEM = {
   coverUrl: "https://assets.hardcover.app/edition/1/sakey.jpeg",
 };
 /** A Hardcover result as the search lists it; the add sends SAKEY_ITEM's fields of it. */
-const SAKEY = { ...SAKEY_ITEM, subtitle: null, series: null, position: null };
+const SAKEY = { ...SAKEY_ITEM, authorIds: [11], subtitle: null, series: null, seriesId: null, position: null };
 const COSMERE: Target = { kind: "shelf", shelfId: "cosmere", name: "Cosmere" };
 
 let container: HTMLDivElement;
@@ -496,7 +496,7 @@ describe("Search (AC-2, AC-6)", () => {
   it("a Hardcover result's subtitle follows its title, muted and in its button's name; every author and the series show (task 1.4f, AC-3)", async () => {
     const WOK = {
       hardcoverId: 386446, title: "The Way of Kings", subtitle: "Book One of the Stormlight Archive",
-      authors: ["Brandon Sanderson", "Michael Whelan"], series: "The Stormlight Archive", position: 1,
+      authors: ["Brandon Sanderson", "Michael Whelan"], authorIds: [204214, null], series: "The Stormlight Archive", seriesId: 997, position: 1,
       year: 2010, pages: 1007, coverUrl: null,
     };
     searchAnswer = () => Response.json(answer({ library: [], hardcover: [WOK] }));
