@@ -2290,7 +2290,8 @@ export async function undoKeepQuarter(period: string): Promise<boolean> {
  * writing nothing, for a quarter not open yet, through the plan writes' one check (`assertOpen`).
  *
  * The row keeps the quarter's books and words as planned then (task 5.62, D-253, D-256), the sheet's own budget
- * (`plan_capacity_on` today), since closing the quarter moves books out of it; `quarterLookBack` reads them.
+ * (`plan_capacity_on` today), since closing the quarter moves books out of it; `quarterLookBack` reads them. A quarter
+ * already over keeps none, for the same reason.
  */
 export async function markQuarterPlanned(userId: string, period: Period): Promise<boolean> {
   return inPlan(userId, undefined, async (tx) => {
@@ -2298,7 +2299,9 @@ export async function markQuarterPlanned(userId: string, period: Period): Promis
     const [budget] = await tx.execute<{ books: number; planned_words: number }>(sql`
       SELECT books, planned_words FROM plan_capacity_on(${today()}::date)
       WHERE user_id = ${userId} AND year = ${Number(period.slice(0, 4))} AND period = ${period}`);
-    const figures = { books: Number(budget?.books ?? 0), words: Number(budget?.planned_words ?? 0), carried: 0 };
+    // 'YYYY-Qn' sorts by date.
+    const figures = period < quarterOf(today()) ? {}
+      : { books: Number(budget?.books ?? 0), words: Number(budget?.planned_words ?? 0), carried: 0 };
     return (await tx.insert(quarterPlanned).values({ period, ...figures }).onConflictDoNothing()
       .returning({ period: quarterPlanned.period })).length > 0;
   });

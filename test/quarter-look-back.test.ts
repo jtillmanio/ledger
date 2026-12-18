@@ -173,6 +173,17 @@ describe("what Done planning records (AC-2)", () => {
     expect(await row("2027-Q1")).toEqual({ books: 2, words: 180_000, carried: 0 });
   });
 
+  it("tapped once the quarter is over, it records no figures: its close has moved books out, so the plan can't be read", async () => {
+    await checkQuarter();
+    await w.carryEndedQuarter(USER, "2027-04-01");
+    expect(await undoPlanning("2027-Q1")).toBe(200);
+    expect(await donePlanning("2027-Q1")).toMatchObject({ recorded: true });
+    expect(await row("2027-Q1")).toEqual({ books: null, words: null, carried: null });
+    // The quarter you're in still records its own.
+    await donePlanning("2027-Q2");
+    expect(await row("2027-Q2")).toEqual({ books: 2, words: 200_000, carried: 0 });
+  });
+
   it("migration 0058 fills nothing in: a quarter recorded before it keeps NULL figures, all three or none", async () => {
     const file = readdirSync("drizzle").find((f) => f.startsWith("0058_"))!;
     class Rollback extends Error {}
