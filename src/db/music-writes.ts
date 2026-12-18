@@ -272,7 +272,8 @@ export async function hideAlbums(albumIds: string[]): Promise<HideChange> {
 /**
  * *Not for me*'s undo: each album back to listen as it was, its row's status put back to `to_listen` (its
  * rating and notes untouched), or the row taken away when it had none. Refuses, changing nothing, once one of
- * them is no longer `not_for_me` or no longer live.
+ * them is no longer `not_for_me` or no longer live, or a row the hide created has gained a rating or notes
+ * since (taking it away would drop them).
  */
 export async function undoHide(change: HideChange): Promise<boolean> {
   const ids = change.albums.map((a) => a.albumId);
@@ -280,11 +281,14 @@ export async function undoHide(change: HideChange): Promise<boolean> {
     const found = await liveAlbums(tx, ids);
     if (found.length !== ids.length) return false;
     await lockArtists(tx, found);
-    const rows = await tx.select({ albumId: albumStatus.albumId }).from(albumStatus)
+    const rows = await tx.select({ albumId: albumStatus.albumId, rating: albumStatus.rating, notes: albumStatus.notes })
+      .from(albumStatus)
       .where(and(inArray(albumStatus.albumId, ids), eq(albumStatus.status, "not_for_me"))).for("update");
     if (rows.length !== ids.length) return false;
     const had = change.albums.filter((a) => a.had).map((a) => a.albumId);
     const none = change.albums.filter((a) => !a.had).map((a) => a.albumId);
+    const created = new Set(none);
+    if (rows.some((r) => created.has(r.albumId) && (r.rating !== null || r.notes !== null))) return false;
     if (had.length) await tx.update(albumStatus).set({ status: "to_listen" }).where(inArray(albumStatus.albumId, had));
     if (none.length) await tx.delete(albumStatus).where(inArray(albumStatus.albumId, none));
     return true;

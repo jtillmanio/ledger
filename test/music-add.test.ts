@@ -279,6 +279,17 @@ describe("Not for me (AC-3)", () => {
     expect((await statuses())["Live One"]).toBeUndefined();
   });
 
+  it("the undo refuses, keeping the row, once a hidden album that had no row has been rated or noted since", async () => {
+    await follow();
+    const live = await albumId("Live Two");
+    const h = await hide([live]);
+    expect(h.body.change).toEqual({ albums: [{ albumId: live, had: false }] });
+    await sql`UPDATE album_status SET rating = 2.5, notes = 'not my era' WHERE album_id = ${live}`;
+    expect((await unhide(h.body.change)).status).toBe(409);
+    expect(await sql`SELECT status, rating, notes FROM album_status WHERE album_id = ${live}`)
+      .toEqual([{ status: "not_for_me", rating: 2.5, notes: "not my era" }]);
+  });
+
   it("re-following the artist does not bring a hidden album back", async () => {
     await follow();
     await hide([await albumId("Studio 4")]);
@@ -313,7 +324,8 @@ describe("tracks on first open (AC-4)", () => {
     expect(first.status).toBe(200);
     expect(first.body).toMatchObject({ ok: true, albumId: id, releaseMbid: RELEASE });
     expect((first.body.tracks as { title: string }[]).map((t) => t.title)).toEqual(["Opening", "Closing"]);
-    expect(calls.filter((k) => k.startsWith("release/"))).toEqual([`release/${RELEASE}?inc=recordings`]);
+    // The release-group browse that picks the canonical release, then the one release read.
+    expect(calls).toEqual([`release?release-group=${group(1)}&inc=media&limit=100&offset=0`, `release/${RELEASE}?inc=recordings`]);
     expect(await sql`SELECT position, title FROM album_tracks ORDER BY position`)
       .toEqual([{ position: 1, title: "Opening" }, { position: 2, title: "Closing" }]);
     expect((await sql`SELECT release_mbid FROM albums WHERE id = ${id}`)[0].release_mbid).toBe(RELEASE);

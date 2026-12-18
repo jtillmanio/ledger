@@ -71,6 +71,8 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 - The tracks route (`POST /api/music/tracks`) for the album sheet and the ranker (approved at plan)
 - Data model 2.21's *Built* note gains `inbox.artist_id` and the Music kind (approved at plan)
 - Candidate decision: a Music note links its artist; a re-follow fills only what is empty and keeps the follow's state and types; *Not for me* only from to listen (approved at plan)
+- Schema review R1: a follow of a soft-deleted artist writes a follow nothing shows (`writeArtist` never clears `deleted_at`)
+- Schema review R1: an undo token is shape-checked, not signed, so a forged one can name another plain `to_listen` row of the same artist
 
 ## Plan
 
@@ -101,6 +103,8 @@ Approved 2026-12-18 (owner: "approve plan with recommendations"; the schema answ
 - AC-3: *Not for me takes an album off the to-listen list and its undo puts it back*; *a re-follow leaves a hidden album hidden*.
 - AC-4: *the first tracks request makes one release read and writes the tracks; the second makes no call*.
 - AC-5: *a follow with a note resolves and links it; the undo reopens it*; *a failure writes no row*; *rate-limited answers 429 with Retry-After*. `test/inbox.test.ts`: *a Music note resolves into /music/add*.
+
+**Plan revision 1 (schema review R1)**: `src/db/queries.ts`'s `InboxNote.kind` reads `Kind | null`, so it can hold a Music note (it listed books, comics and watch by hand); one line, outside the file list, caused by step 3.
 
 **Risks**: more than 8 files (four thin routes and generated meta); kept whole since this is already the split half and has no UI. Writing a `to_listen` row matches what the view assumes for no row; the row exists so that the undo removes exactly what the follow wrote.
 

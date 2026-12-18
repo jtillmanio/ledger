@@ -5,6 +5,7 @@ import { readWhen, runSpan, type Precision } from "@/lib/format";
 import { FRESH_DAYS } from "@/lib/metron";
 import { DEFAULT_WORDS_PER_PAGE } from "@/lib/book-add";
 import { parseBookListSort, parseSort, type BookList, type Dir, type Sort } from "@/lib/library-sort";
+import type { Kind } from "@/lib/inbox";
 import type { ListSort } from "@/lib/list-sort";
 import { decisionState, type RailBook } from "@/lib/plan-rail";
 import {
@@ -1897,8 +1898,8 @@ export async function metronFacts(metronIds: number[]) {
   }]));
 }
 
-/** An open quick-capture note (task 1.4b). `kind` null is *Unsure*. */
-export type InboxNote = { id: number; raw_text: string; kind: "books" | "comics" | "watch" | null; created_at: Date };
+/** An open quick-capture note (task 1.4b). `kind` null is *Unsure*; `music` from task 9.2 (TASK-230). */
+export type InboxNote = { id: number; raw_text: string; kind: Kind | null; created_at: Date };
 
 /** Your notes still waiting to be resolved, newest first (task 1.4b, `/inbox`). */
 export async function unresolvedNotes(userId: string) {
