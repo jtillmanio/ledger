@@ -1,7 +1,7 @@
 ---
 id: TASK-294
 title: 5.58 Filter the planning sheet by genre, tag, length and what you own (1 of 3) — the whole planning sheet drawn, for 5.58 to 5.64
-status: Review
+status: Done
 depends_on: []
 size: M
 model: sonnet
@@ -106,7 +106,7 @@ One tap away, opening in place: the filters, the recipe's editor, the look back,
 
 ## Review log
 
-Verify R1 FAIL (no test ran: vitest can't find its runner from a lowercase `c:\`; the first push went out on it, and PR #507 was a draft until R2) → R2 PASS; not run again after the later frame fix, the close-out and the rebase (owner, 2026-12-18): the mockup tests only, and CI | Spec R1 CHANGES (a book outside the filters in `surprise-none`, an impossible swap in `draft-slot`, filled slots unnamed, the left-out book missing in `lookback-none`) → R2 APPROVE | Audit R1 PASS (57 of 57 fail on the old mockup; 66 of 70 mutations caught) | Schema, UI reviewers n/a (no app code) | Follow-ups check APPROVE | Drift R1 update first (a conflict in `design/mockups-index.md` with TASK-278's line ranges, #508) → rebased, the ranges recomputed | CI R1 PASS (core projects: the push came while the PR was a draft)
+Verify R1 FAIL (no test ran: vitest can't find its runner from a lowercase `c:\`; the first push went out on it, and PR #507 was a draft until R2) → R2 PASS; not run again after the later frame fix, the close-out and the rebase (owner, 2026-12-18): the mockup tests only, and CI | Spec R1 CHANGES (a book outside the filters in `surprise-none`, an impossible swap in `draft-slot`, filled slots unnamed, the left-out book missing in `lookback-none`) → R2 APPROVE | Audit R1 PASS (57 of 57 fail on the old mockup; 66 of 70 mutations caught) | Schema, UI reviewers n/a (no app code) | Follow-ups check APPROVE | Drift R1 update first (a conflict in `design/mockups-index.md` with TASK-278's line ranges, #508) → rebased, the ranges recomputed | CI R1 PASS (core projects: the push came while the PR was a draft) → R2 PASS on the rebased head (every project)
 
 Measured by hand in Chromium, 390 and 360px, light and dark: every phone control at least 44 × 44px, none overlapping, no sideways scroll; axe reports nothing inside the sheets (its hits are the mockup's shared nav, links drawn without an href).
 
