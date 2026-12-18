@@ -154,6 +154,22 @@ describe("AC-2 · each part, opened", () => {
     inOrder(own, ["6 planned", "4 read", "You read about 31 minutes a day. Your setting is 45.", "Plan at 31 minutes a day", "Keep 45"], "look back");
     expect(own).toMatch(/every budget/i);
   });
+  it("a slot that is filled names its book, whatever else is open", () => {
+    for (const [p, w] of FRAMES.filter(([x]) => !["open-norecipe", "recipe", "series"].includes(x))) {
+      const own = sheet(p, w);
+      const line = /<p class="pq-filled">([\s\S]*?)<\/p>/.exec(own)?.[1] ?? "";
+      expect(text(line), `${p} ${w}`).toContain("Long: Morning Star");
+      const n = Number(/(\d) of 6 filled/.exec(text(own))?.[1] ?? 2); // a draft's own picks name the rest
+      expect(line.match(/class="ok"/g)!.length, `${p} ${w}`).toBe(n);
+    }
+  });
+  it("a swap is drawn only where another book fits", () => {
+    expect(text(sheet("draft", "phone"))).toContain("swapped in for");
+    expect(text(sheet("draft-slot", "phone"))).not.toContain("swapped in");
+  });
+  it("with filters nothing fits or matches, no group is listed", () => {
+    for (const p of ["surprise-none", "filter-none"]) expect(sheet(p, "phone"), p).not.toContain('<li class="row"');
+  });
   it("Finish this series: the books in order, the line between the two, and both halves in the button", () => {
     const own = sheet("series", "phone");
     inOrder(text(own), ["Back to planning", "Finish The Stormlight Archive", "about 2 quarters", "if you read nothing else", "Q1 2027", "Read fewer in Q1", "Read more in Q1", "2027", "Put 2 in Q1 and 3 in 2027"], "series");
@@ -181,6 +197,7 @@ describe("AC-3 · the states that carry the rules, on a phone frame", () => {
     ["a book of unknown length, in no length", "filters", "have no word count, so no length shows them"],
     ["a book of unknown length, in a series", "series", "no count"],
     ["a book of unknown length, left out of the pace", "lookback", "has no word count, so it isn’t in the pace"],
+    ["a book left out of the pace, where no plan was recorded", "lookback-none", "has no word count, so it isn’t in the pace"],
     ["filters nothing matches", "filter-none", "Nothing matches Horror and Audiobook."],
   ])("%s", (_, part, line) => {
     expect(text(sheet(part, "phone"))).toContain(line);
