@@ -147,12 +147,13 @@ async function lockBook(tx: Tx, bookId: string) {
 }
 
 /**
- * Refuses a copy a listen can't name (task 5.53, D-249): only an audiobook copy you own of that book will do.
+ * Refuses a copy a read can't name (task 5.53, D-249): only a listen says one, null being *Not sure*, and only
+ * an audiobook copy you own of that book will do.
  * Called under the book's lock, which every write that removes a copy takes, so the copy is still there at the write.
  */
-async function checkListenCopy(tx: Tx, bookId: string, format: string | null, copyId: number) {
+async function checkListenCopy(tx: Tx, bookId: string, format: string | null, copyId: number | null) {
   if (format !== "audio") throw new RefusedStatus("only a listen says which copy it was");
-  if (!(await ownsAudiobook(tx, bookId, copyId))) throw new RefusedStatus("that isn't an audiobook copy you own of this book");
+  if (copyId !== null && !(await ownsAudiobook(tx, bookId, copyId))) throw new RefusedStatus("that isn't an audiobook copy you own of this book");
 }
 
 async function ownsAudiobook(tx: Tx, bookId: string, copyId: number): Promise<boolean> {
@@ -853,7 +854,7 @@ export async function setReadCopy(
     const [read] = await tx.select({ format: readEvents.format, copyId: readEvents.copyId })
       .from(readEvents).where(readOf(userId, bookId, readId));
     if (!read) return null;
-    if (copyId !== null) await checkListenCopy(tx, bookId, read.format, copyId);
+    await checkListenCopy(tx, bookId, read.format, copyId);
     await tx.update(readEvents).set({ copyId }).where(eq(readEvents.id, readId));
     return { bookId, readId, before: read.copyId, after: copyId };
   });

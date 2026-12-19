@@ -810,7 +810,8 @@ describe("which copy a listen was (task 5.53, TASK-281, D-249)", () => {
     expect((await setStatus({ bookId: "wok", status: "read", finish: day("2026-11-03"), copyId: full })).status).toBe(400);
     const [read] = await log();
     expect(read).toMatchObject({ on: "2026-11-02", format: "text", copy_id: null });
-    expect((await setCopy(read.id, full)).status).toBe(400);
+    // Not sure is an answer about a listen too: a text read has none to take off.
+    for (const copyId of [full, null]) expect((await setCopy(read.id, copyId)).status, String(copyId)).toBe(400);
     expect(await copyOf(read.id)).toBeNull();
   });
 
