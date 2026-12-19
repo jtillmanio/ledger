@@ -1,7 +1,7 @@
 ---
 id: TASK-232
 title: 9.3 Albums: listened, rated, logged (1 of 3) — the album and track writes, the listen log and relistens
-status: Review
+status: Done
 depends_on: [TASK-230]
 size: M
 model: opus
@@ -106,7 +106,7 @@ Approved 2026-12-19 in advance ("approve plan with recommendations").
 
 _Filled by /implement-task. One line per round._
 
-Verify R1 PASS | CI R1 PASS (10 shards, Claude's PR review: no issues) | Spec R1 APPROVE | Schema R1 APPROVE (4 minor) | Audit R1 PASS (one gap: listens ordered by day) → test added, fails under the mutation | Drift R1 update first (behind 1; main changed `src/db/`) → rebased | Verify R2 PASS (a first try failed to start: vitest under a lowercase c: path) | Follow-ups check R1 CHANGES (D-257 in the wrong table, the TASK-273 note) → fixed
+Verify R1 PASS | CI R1 PASS (10 shards, Claude's PR review: no issues) | Spec R1 APPROVE | Schema R1 APPROVE (4 minor) | Audit R1 PASS (one gap: listens ordered by day) → test added, fails under the mutation | Drift R1 update first (behind 1; main changed `src/db/`) → rebased | Verify R2 PASS (a first try failed to start: vitest under a lowercase c: path) | CI R2 PASS | Follow-ups check R1 CHANGES (D-257 in the wrong table, the TASK-273 note) → fixed
 
 ## Blocked
 
