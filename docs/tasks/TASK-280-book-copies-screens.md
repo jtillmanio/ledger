@@ -81,7 +81,7 @@ Approved by the owner with the request ("approve plan with recommendations", 202
 
 1. **Data.** `bookDetail` answers `copies` (`id`, `format`, `name`; owned ones, paper first, then in the order added). `listBooks` answers how many copies of each format (`copies`). `setOwned` answers the `change` of a copy it adds, as it already does for one it drops that had a name or a listen.
 2. **The toggles' Undo** (`useOwnedToggle`): sends the `change` back when the write answered one, else `prior`. A refusal with several copies says the route's words, with no *Retry*.
-3. **The sheet's copies** (`BookCopies.tsx`): with no named copy and at most one of each format, today's toggles and one button, *Name or add a copy* (*Add a copy* with none); otherwise the list by format, each copy's `⋯` holding *Rename · Remove this copy*, then *Add a copy* with its format and optional name. Each write shows at once, refreshes the page and pushes a toast with Undo. A refused name is said under its field in grey and keeps the text. Esc closes the field, not the sheet, and focus goes back to the copy's `⋯`.
+3. **The sheet's copies** (`BookCopies.tsx`): with no named copy and at most one of each format, today's toggles and one button, *Name or add a copy* (*Add a copy* with none); otherwise the list by format, each copy's `⋯` holding *Rename · Remove this copy*, then *Add a copy* with its format and optional name. Each write shows once the server has it (the new copy's id and a taken name are its answers), refreshes the page and pushes a toast with Undo. A refused name is said under its field in grey and keeps the text. Esc closes the field, not the sheet, and focus goes back to the copy's `⋯`.
 4. **The row menu**: a format with several copies reads *Audiobook copies (2)…* and opens `/book/{id}#copies`, where the sheet's copies take focus; one copy keeps its toggle.
 5. Styles in `globals.css`, tokens only.
 
@@ -94,6 +94,7 @@ Approved by the owner with the request ("approve plan with recommendations", 202
 - `src/db/queries.ts`; `src/db/writes.ts` and `src/app/api/books/owned/route.ts` (not in the list): the toggle's `change`
 - `src/app/globals.css`
 - Tests: `test/book-detail.test.tsx`, `test/book-copies-ui.test.tsx` (new), `test/book-copies.test.ts`, `test/owned-copies.test.ts`, `test/e2e/book-detail.spec.ts`, `test/e2e/library-owned.spec.ts`
+- `test/e2e/quarter-close.spec.ts` (added after approval: it leaned on books another spec left in its shard, and this task's new tests moved them)
 
 No frame is redrawn: TASK-278 drew these in `bookdetail` and `blist`.
 

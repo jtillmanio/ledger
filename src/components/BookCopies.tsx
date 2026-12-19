@@ -52,6 +52,8 @@ export default function BookCopies({ bookId, title, copies }: { bookId: string; 
     setMine(copies);
   }
   const [opened, setOpened] = useState(false);
+  // With none left the toggles are back, and a copy one of them adds leaves them there: the list would take the pressed one's place.
+  if (opened && mine.length === 0) setOpened(false);
   /** The form open: a copy's rename, by its id, or *Add a copy*. One at a time. */
   const [form, setForm] = useState<number | "add" | null>(null);
 
@@ -60,7 +62,8 @@ export default function BookCopies({ bookId, title, copies }: { bookId: string; 
   useLayoutEffect(() => {
     if (focusTo.current === null) return;
     const at = (key: number | "add") => root.current?.querySelector<HTMLElement>(`[data-copy="${key}"] button`);
-    (at(focusTo.current) ?? at("add"))?.focus();
+    // *Add a copy* is its form while that is open.
+    (at(focusTo.current) ?? at("add") ?? root.current?.querySelector<HTMLElement>("form input:not([type=radio])"))?.focus();
     focusTo.current = null;
   });
 
@@ -79,7 +82,7 @@ export default function BookCopies({ bookId, title, copies }: { bookId: string; 
   function saved(change: CopyChange, label: string, to: number | "add") {
     setMine((m) => applied(m, change, false));
     setOpened(true);
-    close(to);
+    focusTo.current = to;
     router.refresh();
     push({
       label,
@@ -94,14 +97,17 @@ export default function BookCopies({ bookId, title, copies }: { bookId: string; 
 
   async function add(format: OwnedCopy, name: string | null) {
     const { change } = await sendCopies<{ change: CopyChange & { kind: "add" } }>("POST", { bookId, format, name });
+    setForm(null);
     saved(change, `Added ${called(change.copy)}`, "add");
   }
 
   async function rename(copy: Copy, name: string | null) {
     const { change } = await sendCopies<{ change: CopyChange & { kind: "rename" } }>("PATCH", { copyId: copy.id, name });
+    setForm(null);
     saved(change, change.name === null ? `Took the name off ${called(copy)}` : `Renamed to ${change.name}`, copy.id);
   }
 
+  /** A form open on another copy, or *Add a copy*'s, stays open with what was typed. */
   async function remove(copy: Copy) {
     try {
       const { change } = await sendCopies<{ change: CopyChange }>("PATCH", { copyId: copy.id, remove: true });
@@ -176,7 +182,8 @@ export default function BookCopies({ bookId, title, copies }: { bookId: string; 
  * *Add a copy*'s form, or a copy's rename (with `copy`): the format's two choices on an add, the name, *Save* and
  * *Cancel*. A refusal, or a connection that dropped, is said under the field with a grey × (nothing destructive
  * happened), and the text stays; a refused name is not sent again until it changes. Esc and *Cancel* close it,
- * writing nothing, and leave the sheet open. The form says *I own it* alone: wanting a copy is 5.54's.
+ * writing nothing, and leave the sheet open; while a save is on its way they wait for it, so its failure has a
+ * field to be said under. The form says *I own it* alone: wanting a copy is 5.54's.
  */
 function CopyForm({ copy, first = "physical", save, close }: {
   copy?: Copy; first?: OwnedCopy;
@@ -195,6 +202,8 @@ function CopyForm({ copy, first = "physical", save, close }: {
     el.focus();
     el.setSelectionRange(el.value.length, el.value.length);
   }, []);
+
+  const cancel = () => { if (!saving) close(); };
 
   async function submit() {
     if (saving || failed?.refused) return;
@@ -220,7 +229,7 @@ function CopyForm({ copy, first = "physical", save, close }: {
         if (e.key !== "Escape") return;
         e.preventDefault();
         e.stopPropagation();
-        close();
+        cancel();
       }}>
       {!copy && (
         <>
@@ -249,7 +258,7 @@ function CopyForm({ copy, first = "physical", save, close }: {
         <button type="submit" className="btn sm" aria-disabled={saving || failed?.refused || undefined}>
           {saving ? "Saving…" : failed && !failed.refused ? "Retry" : "Save"}
         </button>
-        <button type="button" className="btn sec sm" onClick={close}>Cancel</button>
+        <button type="button" className="btn sec sm" aria-disabled={saving || undefined} onClick={cancel}>Cancel</button>
       </div>
     </form>
   );

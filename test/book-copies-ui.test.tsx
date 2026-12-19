@@ -285,6 +285,45 @@ describe("renaming and removing a copy (AC-1)", () => {
     expect(listed()).toEqual([]);
     expect(button("I own the audiobook")?.getAttribute("aria-pressed")).toBe("false");
     expect(document.activeElement).toBe(button("Add a copy"));
+
+    // The copy a toggle then adds leaves the toggles there: the list would take the pressed one's place, and its focus.
+    const toggle = button("I own the audiobook")!;
+    toggle.focus();
+    answers = [[200, { ok: true, prior: false, change: { kind: "add", copy: whole(PLAIN) } }]];
+    await press("I own the audiobook");
+    await draw([PLAIN]);
+    expect(listed()).toEqual([]);
+    expect(button("I own the audiobook")).toBe(toggle);
+    expect(toggle.getAttribute("aria-pressed")).toBe("true");
+    expect(document.activeElement).toBe(toggle);
+  });
+
+  it("removing a copy leaves Add a copy's form open with what was typed, and focus in it", async () => {
+    await draw([DALE, PLAIN]);
+    await press("Add a copy");
+    await type("Full cast");
+    await press("More for Jim Dale");
+    answers = [[200, { ok: true, change: { kind: "remove", copy: whole(DALE), reads: [] } }]];
+    await press("Remove this copy");
+    expect(listed()).toEqual([["Audiobook", "No name"]]);
+    expect(field()?.value).toBe("Full cast");
+    expect(document.activeElement).toBe(field());
+  });
+
+  it("Esc and Cancel wait for a save on its way, so a failure is still said under the field", async () => {
+    await draw([DALE]);
+    await press("Add a copy");
+    await type("Full cast");
+    let answer!: (r: Response) => void;
+    vi.mocked(fetch).mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+    await press("Save");
+    await press("Cancel");
+    await act(async () => field()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
+    expect(field()?.value).toBe("Full cast");
+    await act(async () => answer(new Response("{}", { status: 500 })));
+    expect(text(host.querySelector('[role="alert"]'))).toContain("The copy didn't save.");
+    await press("Cancel");
+    expect(field()).toBeNull();
   });
 });
 
