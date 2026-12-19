@@ -27,6 +27,7 @@ You can see your genre lists together as the backlog, reorder one list, start it
 - Routes inside the passcode gate (`src/proxy.ts`), as TASK-230's are; a page renders without calling MusicBrainz (product § Constraints).
 - Decisions: D-242, D-245. Design: `docs/04-design.md` § 10. The UX floor; `.claude/rules/ui.md`. Hard rule 6.
 - *From TASK-266 (9.8, PR #505):* the routes the frames name: D-178's *Artists* tab opens the backlog at `/music/lists`, with a *Lists · Someday* tab row; one list is `/music/lists/[id]`; Someday is `/music/someday`; *Add from Someday* is a sheet over the list. The ids are `musicbacklog`, `musiclist`, `musicsomeday` and `musicaddsomeday`. The ⋯ menu leaves out the moves a row can't make, as `ReorderList` does.
+- *From TASK-272 (9.9, PR #515):* the mockup's own side list has no button for 9.8's seven screens (`musicbacklog`, `musiclist`, `musicsomeday`, `musicaddsomeday`, `musicgenre`, `musicgenremap`, `musicupnext`), so they print with `scripts/screen.ps1` but can't be opened in `design/mockups.html`. Add them under *Music* beside 9.9's five in this task's PR.
 
 ## Acceptance criteria
 

@@ -29,6 +29,8 @@ On an artist's page you can put the albums you'll listen to in your own order, a
 - **Redraw** (`ui.redrawFiles`): if the built screens depart from TASK-272's frames, redraw them in the same PR.
 - New browser specs carry the `music` area (`// @area: music`).
 - Decisions: D-177, D-178, D-217, D-246, D-247. Design: TASK-272's frames, C9, C11, C15–C16; `docs/04-design.md` § 10. The UX floor, § 11. Interface; `.claude/rules/ui.md`.
+- *From TASK-272 (9.9, PR #515):* the frames are `musicorder` (the artist page) and `musicalbumedit` (the sheet); redraw `musicartist` and `musicalbum` from them. *To listen* is its own group above *Everything else* (started, listened, skipped, parked, each with its badge), and *Sort* orders only the second; an album must never be counted and shown nowhere. *Move to…* is the ⋯ menu's *Move to top · Move up · Move down*, as `ReorderList` and 9.8's lists have it, so AC-2's *choosing first* is *Move to top*. The page ends with *Missing an album?*, *From Spotify* and *By hand* for this artist (the desktop's *+ Add albums* opens the same two), which TASK-274 allows and no acceptance criterion here names.
+- *From TASK-272 (9.9, PR #515), open question for the plan:* *Edit*'s cover is drawn as a pasted image link, left empty to keep Spotify's. Is a link enough, and which hosts may it name? The line *Your marks follow each song* under the editions is TASK-273's proposal (its question 2): redraw it if that plan decides otherwise.
 
 ## Acceptance criteria
 

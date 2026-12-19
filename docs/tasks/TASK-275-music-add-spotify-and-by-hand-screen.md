@@ -26,6 +26,7 @@ When a MusicBrainz search finds nothing, the add screen offers *From Spotify*, w
 - **Redraw** (`ui.redrawFiles`): if the built screen departs from TASK-272's frames, redraw them in the same PR.
 - New browser specs carry the `music` area (`// @area: music`; `test/e2e-guard.test.ts` fails a spec with none). Spotify is stubbed at the route, with invented answers (D-246).
 - Decisions: D-28, D-84, D-177, D-178, D-246, D-247. Design: TASK-272's frames, C17–C19; `docs/04-design.md` § 10. The UX floor, § 11. Interface; `.claude/rules/ui.md`.
+- *From TASK-272 (9.9, PR #515):* the frames are `musicaddmissing` (C19's two states with the two new paths), `musicfromspotify` and `musicbyhand`, all inside `/music/add`. *From Spotify* is the primary when nothing matches; when MusicBrainz fails, *Save to inbox* stays the primary (C19) after *Try again*. An added release keeps its row, reads *to listen* and offers *Open*. The frames' artist and albums are invented (D-246): keep them so in a redraw.
 
 ## Acceptance criteria
 

@@ -1,7 +1,7 @@
 ---
 id: TASK-272
 title: 9.9 Albums from Spotify or by hand, and in your order (1 of 6) — the mockup's frames
-status: In progress
+status: Review
 depends_on: [TASK-227]
 size: M
 model: sonnet
@@ -35,7 +35,7 @@ The mockup draws adding albums from Spotify and by hand, changing an album's typ
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves none of the Check's clauses, which TASK-273 to TASK-277 prove; it draws what they build):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves none of the Check's clauses, which TASK-273 to TASK-277 prove; it draws what they build):
 with the test database and invented Spotify fixtures: an artist
 MusicBrainz lacks, added from Spotify, has its albums with their Spotify ids
 and Spotify as their source, and a 5-track single of 22 minutes is offered as
@@ -47,10 +47,10 @@ fixture renames an album you haven't edited updates it and reports it; one you
 renamed keeps your title; an album gone from Spotify is reported and kept; a
 refused token exits non-zero, writing nothing. At 360px the reorder's controls
 are 44px in both themes, with no axe violation.
-- [ ] AC-2: `design/mockups.html` has a frame at a phone width (360–412px), at 768px and at 1280px for each of: *From Spotify*, *By hand*, the artist page with the left-out releases, *Bring back* and the reorder, and the album sheet with *Type*, *Edition* and *Edit*; `scripts/screen.ps1 <data-id>` prints each.
-- [ ] AC-3: *From Spotify* draws a single of 4 to 6 tracks offered as *EP* with its type control, and the album sheet draws the source line for an album from Spotify and one added by hand.
-- [ ] AC-4: Each frame draws its empty and error states (Spotify finds no artist; Spotify fails; an artist with no left-out releases; an album with one edition) and every control at least 44px on the phone frames.
-- [ ] AC-5: `design/mockups-index.md` has one row per new `data-id` with its line range and the part that builds it (TASK-275, TASK-276); no file under `protectedPaths` changes, and the frames use only tokens `src/app/globals.css` defines (no literal hex).
+- [x] AC-2: `design/mockups.html` has a frame at a phone width (360–412px), at 768px and at 1280px for each of: *From Spotify*, *By hand*, the artist page with the left-out releases, *Bring back* and the reorder, and the album sheet with *Type*, *Edition* and *Edit*; `scripts/screen.ps1 <data-id>` prints each.
+- [x] AC-3: *From Spotify* draws a single of 4 to 6 tracks offered as *EP* with its type control, and the album sheet draws the source line for an album from Spotify and one added by hand.
+- [x] AC-4: Each frame draws its empty and error states (Spotify finds no artist; Spotify fails; an artist with no left-out releases; an album with one edition) and every control at least 44px on the phone frames.
+- [x] AC-5: `design/mockups-index.md` has one row per new `data-id` with its line range and the part that builds it (TASK-275, TASK-276); no file under `protectedPaths` changes, and the frames use only tokens `src/app/globals.css` defines (no literal hex).
 
 ## Out of scope
 
@@ -72,11 +72,14 @@ are 44px in both themes, with no axe violation.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- *By hand* from the add screen needs an artist: the frame has an *Artist* field filled from the search, and TASK-274's by-hand route names only title, type, year and tracks (approved at plan)
-- The first *Add* from Spotify follows the artist too, and its Undo takes both back; the frames draw no separate follow step (approved at plan)
-- The ids, states and places the add frames name, for the part that builds them (approved at plan)
-- The artist page's and sheet's ids and states; *Move to…* is the ⋯ menu's *Move to top · Move up · Move down*, as `ReorderList` and 9.8 draw it, so AC-2's *choosing first* is *Move to top*; the page's foot has *From Spotify* and *By hand* for a missing album (approved at plan)
-- 9.8's seven screens have no button in the mockup's own side list, so they can't be opened there (approved at plan)
+- *By hand* needs an artist: the frame has an *Artist* field filled from the search, and TASK-274's by-hand route names only title, type, year and tracks; the first *Add* from Spotify also follows the artist, its Undo taking back both (approved at plan) → docs/tasks/TASK-274-album-add-from-spotify-or-hand.md § Context
+- The add frames' ids, places and which button is primary in each state (approved at plan) → docs/tasks/TASK-275-music-add-spotify-and-by-hand-screen.md § Context
+- The artist page's and sheet's ids and places; *Everything else*, where skipped and parked albums go; *Move to…* is the ⋯ menu, as `ReorderList` and 9.8 draw it; *Missing an album?* on the artist page (approved at plan) → docs/tasks/TASK-276-artist-albums-shaping-screens.md § Context
+- *Edit*'s cover is drawn as a pasted link, and *Your marks follow each song* waits on TASK-273's question 2: questions for the plan that builds them → docs/tasks/TASK-276-artist-albums-shaping-screens.md § Context
+- 9.8's seven screens have no button in the mockup's own side list, so they can't be opened there (approved at plan) → docs/tasks/TASK-269-artist-list-screens.md § Context
+- `musicartist`'s *2 / 7* counts the *Not for me* album, which `artist_progress` leaves out → docs/tasks/TASK-233-artist-page-and-album-sheet.md § Context
+- 50 rows of `design/mockups-index.md` had line ranges that were already off before this task; only the 17 exact ones were refreshed → not tracked: `scripts/screen.ps1` finds a screen by its id, and the tests hold the music, copies and planning rows
+- The 44px, overflow and axe pass over the frames was a one-off script, not committed → not tracked: growing the browser suite is the owner's call, as TASK-266 left it
 
 ## Plan
 
@@ -116,13 +119,18 @@ Approved by the owner 2026-12-19 ("approve plan with recommendations"). Worktree
 
 _Filled by /implement-task. One line per round._
 
+- Verify R1 FAIL(1: `mockup-tablet.spec.ts`, `--danger` after the tablet CSS) → R2 PASS → R3 PASS (after the spec review's fixes)
+- Spec R1 CHANGES REQUIRED (9 findings: ratings out of 10, skipped and parked albums with no place, a clashing album name, and six smaller) → R2 APPROVE
+- Audit R1 PASS (51 of 51 fail on the base, pass on the branch)
+- Schema, UI: n/a (no data layer, `ui: false`); 74 frame renders measured once in a browser, no findings
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 3
+- Review rounds: 2
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0
