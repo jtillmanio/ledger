@@ -1,14 +1,14 @@
 ---
 id: TASK-232
 title: 9.3 Albums: listened, rated, logged (1 of 3) — the album and track writes, the listen log and relistens
-status: Ready
+status: In progress
 depends_on: [TASK-230]
 size: M
 model: opus
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 06ba63aa
 ---
 
 # TASK-232 — 9.3 Albums: listened, rated, logged (1 of 3) — the album and track writes, the listen log and relistens
@@ -58,11 +58,46 @@ status row, and `artist_progress` counts the album once.
 
 ## Follow-ups
 
+- The write's shape, and an album marked listened before its tracks have loaded (nothing to mark, so they load unmarked) → docs/tasks/TASK-233-artist-page-and-album-sheet.md § Context (approved at plan)
+- Parking's hooks: a status write already clears `parked_on` on leaving Parked, and `parked` is refused until TASK-234 → docs/tasks/TASK-234-music-parked.md § Context (approved at plan)
+- A hidden album takes no status here, so *Bring back* needs its own write → docs/tasks/TASK-273-album-shaping-schema-and-writes.md § Context (approved at plan)
+- The status write's rules in the data model → docs/03-data-model.md § 2.21 (approved at plan)
+- Candidate decision: what an album's status write sets, and what its Undo compares → docs/review/decisions.md (approved at plan)
+
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
 ## Plan
 
 _Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+
+Approved 2026-12-19 in advance ("approve plan with recommendations").
+
+**Recommendations taken**
+
+1. A write sets `to_listen`, `listened` or `skipped`. `parked` is TASK-234's and `not_for_me` is *Not for me*'s: both are a 400. An album *Not for me* takes no status here (a 400): bringing one back is 9.9's (D-248 (3)). Its rating and notes may change. Leaving `parked` clears `parked_on` (its CHECK), as watch's does.
+2. Every *listened* appends a `listen_events` row on `listenedOn` (today, Eastern, when left out; NULL when unknown; never after today), its `relisten_of` the listen just before that day, in 8.3's order. On an album already listened the status row stays as it is.
+3. *Listened*, first or again, marks the album's unmarked tracks listened; marked ones stay. No other status touches a track.
+4. A track takes `listened`, `skipped` or NULL (unmark), and never changes its album's status.
+5. One undo for both: the change carries the album's state as the write left it (the row, the newest listen, the listened and skipped tracks), and the undo refuses with a 409, changing nothing, once any of it differs.
+6. The rating is watch's `isRating` (D-244): one scale, one check.
+
+**Steps**
+
+1. Write `test/music-status.test.ts`; run it and see it fail (no route).
+2. `src/db/music-writes.ts`: `saveAlbumStatus`, `saveTrackMark`, `undoMusicStatus`, `isMusicChange`, each write under the artist's follow lock (`lockFollow`).
+3. `src/app/api/music/status/route.ts`: POST `{ albumId, status?, listenedOn?, rating?, notes? }` or `{ trackId, status }`; DELETE `{ change }`.
+4. Run the test, then `verify.full`.
+
+**Files:** `src/db/music-writes.ts`; `src/app/api/music/status/route.ts` (new); `test/music-status.test.ts` (new). At close-out: `docs/03-data-model.md` § 2.21, `docs/review/decisions.md`, and Context notes in TASK-233, TASK-234 and TASK-273.
+
+**Tests** (all in `test/music-status.test.ts`, through the route)
+
+- AC-1: "two listens append two events, leave one status row, and artist_progress counts the album once".
+- AC-2: "a relisten names the listen before it; the first names none", and the order by day.
+- AC-3: "marks tracks 5–11, leaves track 4 skipped, and its undo puts them back and removes the event".
+- AC-4: the refusals (rating, status, day, shape), each writing nothing; the undo's 409 after each kind of later write.
+
+**Risks:** an album whose tracks haven't loaded has none to mark (a follow-up for TASK-233). No schema change, no UI. Size M, three files.
 
 ## Review log
 
