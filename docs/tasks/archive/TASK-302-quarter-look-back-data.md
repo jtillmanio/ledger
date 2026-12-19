@@ -1,7 +1,7 @@
 ---
 id: TASK-302
 title: 5.62 Look back before you plan (1 of 2) — what was planned, what was read, and your real pace
-status: Review
+status: Done
 depends_on: []
 size: M
 model: opus
@@ -102,7 +102,7 @@ _Approved by the owner 2026-12-18 ("approve plan with recommendations"), the sch
 
 ## Review log
 
-Verify R1 FAIL (genre guard matched a sort variable → fixed; `hardcover-series.test.ts` fails on `main` too, #511; two environmental, passed alone) → R2 PASS (rebased on `main` with #511) | Spec R1 APPROVE | Schema R1 APPROVE (a quarter already over kept figures → fixed) | Audit R1 PASS | Close-out check CHANGES (D-256 held a rule the owner hadn't settled → taken out, recorded as a plan revision)
+Verify R1 FAIL (genre guard matched a sort variable → fixed; `hardcover-series.test.ts` fails on `main` too, #511; two environmental, passed alone) → R2 PASS (rebased on `main` with #511) | Spec R1 APPROVE | Schema R1 APPROVE (a quarter already over kept figures → fixed) | Audit R1 PASS | Close-out check CHANGES (D-256 held a rule the owner hadn't settled → taken out, recorded as a plan revision) | CI R1 PASS (every project, run 50531054613)
 
 ## Blocked
 
