@@ -1,6 +1,6 @@
 /**
- * Following an artist, *Not for me* and an album's tracks on first open (task 9.2, TASK-230, F-55; data model
- * 2.15, 2.21; D-43, D-64, D-75, D-217).
+ * Following an artist, *Not for me*, an album's tracks on first open (task 9.2, TASK-230, F-55; data model
+ * 2.15, 2.21; D-43, D-64, D-75, D-217), and an album's status, listens and track marks (task 9.3, TASK-232).
  *
  * - **The follow** (`followArtist`): one artist read through `readArtist` (the artist and their release
  *   groups; no recording is asked), then one transaction: the catalog (`writeArtist`, which takes the catalog's
@@ -17,16 +17,20 @@
  * - **Tracks on first open** (`loadAlbumTracks`): an album with tracks answers them; one without reads its
  *   canonical release through `readAlbumTracks` and writes them (`writeAlbumTracks`). One album at a time,
  *   never the whole discography, to stay inside MusicBrainz's request budget (D-75).
+ * - **The status write** (`saveAlbumStatus`, `saveTrackMark`): to listen, listened or skipped, a rating and
+ *   notes; every *listened* logs a listen and marks the album's unmarked tracks. One undo (`undoMusicStatus`).
  *
  * Every write to one artist's follow or its albums' status takes that artist's follow lock (`lockFollow`),
  * after the catalog's lock when it takes both; an undo reads everything before it writes, so a refusal
  * (false) has changed nothing. The reads of `album_progress` sit here, not in `queries.ts`, because they run
  * inside the follow's transaction.
  */
-import { and, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
-import { albumStatus, albumTracks, albums, artistFollows, artists, db } from "./index";
+import { and, desc, eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
+import { albumStatus, albumTracks, albumTrackStatus, albums, artistFollows, artists, db, listenEvents } from "./index";
 import { writeAlbumTracks, writeArtist } from "./music-catalog";
+import { RATING_MAX, RATING_MIN, isRating } from "./watch-writes";
 import { reopenNote, resolveNote, type Tx } from "./writes";
+import { isDay, isFuture, today } from "@/lib/finish-date";
 import { noteId } from "@/lib/inbox";
 import { readAlbumTracks, readArtist, type MbAlbum, type MbArtist, type MbFailure } from "@/lib/musicbrainz";
 
@@ -343,4 +347,234 @@ export async function loadAlbumTracks(albumId: string): Promise<TracksLoaded | M
   if (read.status !== "ok") return read;
   await db.transaction((tx) => writeAlbumTracks(tx, albumId, read.releaseMbid, read.tracks));
   return { status: "ok", albumId, releaseMbid: read.releaseMbid, tracks: await storedTracks(albumId), loaded: true };
+}
+
+/* ------------------------------------------------------------------ *
+ * Listened, rated, logged (task 9.3, TASK-232; data model 2.21; D-65, D-67, D-244)
+ * ------------------------------------------------------------------ */
+
+/** What a status write sets. *Not for me* is `hideAlbums`' and `parked` is *Park*'s (TASK-234). */
+export const ALBUM_STATUSES = ["to_listen", "listened", "skipped"] as const;
+export type AlbumStatus = (typeof ALBUM_STATUSES)[number];
+/** Every status a row may hold (`album_status_status_check`), for an undo's rows. */
+const STORED_ALBUM_STATUSES: readonly string[] = [...ALBUM_STATUSES, "parked", "not_for_me"];
+/** A track's mark; none (no row) is unmarked. */
+export const TRACK_MARKS = ["listened", "skipped"] as const;
+export type TrackMark = (typeof TRACK_MARKS)[number];
+
+export type AlbumInput = {
+  albumId: string;
+  /** undefined = leave it. */
+  status?: AlbumStatus;
+  /** The listen's Eastern day (D-67), only with `listened`: undefined = today, NULL = unknown. */
+  listenedOn?: string | null;
+  /** undefined = leave it; NULL clears it. */
+  rating?: number | null;
+  /** undefined = leave it; NULL clears it. */
+  notes?: string | null;
+};
+
+/** An `album_status` row. */
+export type AlbumRow = { status: string; rating: number | null; notes: string | null; parkedOn: string | null };
+
+/** Everything a status write can change on one album: its row, its newest listen and its tracks' marks. */
+export type AlbumState = {
+  row: AlbumRow | null;
+  /** The last listen logged (the highest id), or null. */
+  event: number | null;
+  /** The marked tracks' ids, ascending. */
+  listened: number[]; skipped: number[];
+};
+
+/** What a write changed, enough for its undo to put exactly that back, and the album as the write left it. */
+export type AlbumChange = {
+  kind: "album"; albumId: string;
+  /** The row before, or null when there was none. */
+  prior: AlbumRow | null;
+  /** The `listen_events` row this write appended. */
+  appended: number | null;
+  /** The unmarked tracks this write marked listened. */
+  marked: number[];
+  after: AlbumState;
+};
+export type TrackChange = {
+  kind: "track"; albumId: string; trackId: number;
+  /** The mark before, or null for unmarked. */
+  prior: TrackMark | null;
+  after: AlbumState;
+};
+export type MusicChange = AlbumChange | TrackChange;
+
+/** A status write refused by what it asks or what is stored: nothing is written, and the route answers 400. */
+export class RefusedAlbum extends Error {}
+
+/** Take a live album's lock (its artist's follow lock), or answer false when it isn't live. */
+async function lockAlbum(tx: Tx, albumId: string): Promise<boolean> {
+  const found = await liveAlbums(tx, [albumId]);
+  await lockArtists(tx, found);
+  return found.length === 1;
+}
+
+async function albumState(tx: Tx, albumId: string): Promise<AlbumState> {
+  const [row] = await tx.select({
+    status: albumStatus.status, rating: albumStatus.rating, notes: albumStatus.notes, parkedOn: albumStatus.parkedOn,
+  }).from(albumStatus).where(eq(albumStatus.albumId, albumId)).for("update");
+  const [last] = await tx.select({ id: listenEvents.id }).from(listenEvents)
+    .where(eq(listenEvents.albumId, albumId)).orderBy(desc(listenEvents.id)).limit(1);
+  const marked = await tx.select({ id: albumTrackStatus.trackId, status: albumTrackStatus.status }).from(albumTrackStatus)
+    .innerJoin(albumTracks, eq(albumTracks.id, albumTrackStatus.trackId))
+    .where(eq(albumTracks.albumId, albumId)).orderBy(albumTrackStatus.trackId);
+  const ids = (mark: TrackMark) => marked.filter((m) => m.status === mark).map((m) => m.id);
+  return { row: row ?? null, event: last?.id ?? null, listened: ids("listened"), skipped: ids("skipped") };
+}
+
+/** The listen a new one on `on` follows, its `relisten_of`, in watch's order (`watchBefore`, 8.3): the latest on or
+ * before that day, an undated listen first, two on one day the later logged; null when it would be the first. */
+async function listenBefore(tx: Tx, albumId: string, on: string | null): Promise<number | null> {
+  const undated = isNull(listenEvents.listenedOn);
+  const [row] = await tx.select({ id: listenEvents.id }).from(listenEvents)
+    .where(and(eq(listenEvents.albumId, albumId), on === null ? undated : or(undated, sql`${listenEvents.listenedOn} <= ${on}::date`)))
+    .orderBy(sql`${listenEvents.listenedOn} DESC NULLS LAST`, desc(listenEvents.id)).limit(1);
+  return row?.id ?? null;
+}
+
+/**
+ * Set an album's status, rating or notes, in one transaction under its artist's follow lock.
+ *
+ * - `listened` appends a `listen_events` row on `listenedOn` (today when left out, NULL when unknown), its
+ *   `relisten_of` the listen before it, and marks the album's unmarked tracks listened, a skipped one staying
+ *   skipped (MR-Q9). On an album already listened it is a relisten: the status row stays as it is.
+ * - Any other status leaves the log and the tracks alone; leaving `parked` clears its day (the row's CHECK).
+ * - A status outside `ALBUM_STATUSES`, any status on an album *Not for me* (bringing one back is 9.9's, D-248),
+ *   a listen day without `listened` or after today, or a rating off the scale (watch's, D-244) throws
+ *   `RefusedAlbum`, and nothing is written.
+ *
+ * Answers null for an album that isn't live; otherwise the change.
+ */
+export async function saveAlbumStatus(input: AlbumInput, now = new Date()): Promise<AlbumChange | null> {
+  const { albumId, status, listenedOn, rating, notes } = input;
+  if (status !== undefined && !ALBUM_STATUSES.includes(status)) {
+    throw new RefusedAlbum(`status must be one of ${ALBUM_STATUSES.join(", ")}`);
+  }
+  if (rating !== undefined && rating !== null && !isRating(rating)) {
+    throw new RefusedAlbum(`rating is ${RATING_MIN} to ${RATING_MAX} in half steps`);
+  }
+  if (listenedOn !== undefined && status !== "listened") throw new RefusedAlbum("a listen day goes with listened");
+  if (listenedOn && isFuture(listenedOn, now)) throw new RefusedAlbum("a listen day can't be after today");
+
+  return db.transaction(async (tx) => {
+    if (!(await lockAlbum(tx, albumId))) return null;
+    const { row: prior } = await albumState(tx, albumId);
+    if (status !== undefined && prior?.status === "not_for_me") {
+      throw new RefusedAlbum("an album marked Not for me has no status to set");
+    }
+    const row: AlbumRow = { ...(prior ?? { status: "to_listen", rating: null, notes: null, parkedOn: null }) };
+    if (status !== undefined) Object.assign(row, { status, parkedOn: null });
+    if (rating !== undefined) row.rating = rating;
+    if (notes !== undefined) row.notes = notes;
+    await tx.insert(albumStatus).values({ albumId, ...row }).onConflictDoUpdate({ target: albumStatus.albumId, set: row });
+
+    let appended: number | null = null;
+    let marked: number[] = [];
+    if (status === "listened") {
+      const on = listenedOn === undefined ? today(now) : listenedOn;
+      const [event] = await tx.insert(listenEvents)
+        .values({ albumId, listenedOn: on, relistenOf: await listenBefore(tx, albumId, on) })
+        .returning({ id: listenEvents.id });
+      appended = event.id;
+      const ids = await tx.select({ trackId: albumTracks.id }).from(albumTracks).where(eq(albumTracks.albumId, albumId));
+      marked = ids.length === 0 ? [] : (await tx.insert(albumTrackStatus)
+        .values(ids.map(({ trackId }) => ({ trackId, status: "listened" })))
+        .onConflictDoNothing()
+        .returning({ id: albumTrackStatus.trackId })).map((m) => m.id);
+    }
+    return { kind: "album", albumId, prior, appended, marked, after: await albumState(tx, albumId) };
+  });
+}
+
+const setMark = (tx: Tx, trackId: number, mark: TrackMark | null) => mark === null
+  ? tx.delete(albumTrackStatus).where(eq(albumTrackStatus.trackId, trackId))
+  : tx.insert(albumTrackStatus).values({ trackId, status: mark })
+    .onConflictDoUpdate({ target: albumTrackStatus.trackId, set: { status: mark } });
+
+/**
+ * Mark one track listened or skipped, or NULL to unmark it. It never changes its album's status and logs no
+ * listen: *Mark <album> listened* does. Null for a track whose album isn't live.
+ */
+export async function saveTrackMark(trackId: number, mark: TrackMark | null): Promise<TrackChange | null> {
+  return db.transaction(async (tx) => {
+    const [track] = await tx.select({ albumId: albumTracks.albumId }).from(albumTracks).where(eq(albumTracks.id, trackId));
+    if (!track || !(await lockAlbum(tx, track.albumId))) return null;
+    const before = await albumState(tx, track.albumId);
+    const prior = before.listened.includes(trackId) ? "listened" : before.skipped.includes(trackId) ? "skipped" : null;
+    await setMark(tx, trackId, mark);
+    return { kind: "track", albumId: track.albumId, trackId, prior, after: await albumState(tx, track.albumId) };
+  });
+}
+
+const sameIds = (a: number[], b: number[]) => a.length === b.length && a.every((id, i) => id === b[i]);
+const sameAlbumRow = (a: AlbumRow | null, b: AlbumRow | null) => (a === null || b === null ? a === b
+  : a.status === b.status && a.rating === b.rating && a.notes === b.notes && a.parkedOn === b.parkedOn);
+const sameState = (a: AlbumState, b: AlbumState) => sameAlbumRow(a.row, b.row) && a.event === b.event
+  && sameIds(a.listened, b.listened) && sameIds(a.skipped, b.skipped);
+
+/**
+ * Undo one status write or track mark: puts back exactly what it changed (the row, or none; the listen it
+ * logged; the tracks it marked). Refuses, changing nothing, once the album is gone or anything on it (its row,
+ * its newest listen, any track's mark) is no longer as the write left it.
+ */
+export async function undoMusicStatus(change: MusicChange): Promise<boolean> {
+  const { albumId } = change;
+  return db.transaction(async (tx) => {
+    if (!(await lockAlbum(tx, albumId)) || !sameState(await albumState(tx, albumId), change.after)) return false;
+    if (change.kind === "track") {
+      // A mark names a track of this album, or there is nothing here to put back.
+      const [track] = await tx.select({ albumId: albumTracks.albumId }).from(albumTracks).where(eq(albumTracks.id, change.trackId));
+      if (track?.albumId !== albumId) return false;
+      await setMark(tx, change.trackId, change.prior);
+      return true;
+    }
+    if (change.appended !== null) await tx.delete(listenEvents).where(eq(listenEvents.id, change.appended));
+    if (change.marked.length) await tx.delete(albumTrackStatus).where(inArray(albumTrackStatus.trackId, change.marked));
+    if (change.prior) await tx.update(albumStatus).set(change.prior).where(eq(albumStatus.albumId, albumId));
+    else await tx.delete(albumStatus).where(eq(albumStatus.albumId, albumId));
+    return true;
+  });
+}
+
+/** Postgres' integer: a serial id. */
+const isSerial = (n: unknown): n is number => Number.isInteger(n) && (n as number) > 0 && (n as number) <= 2_147_483_647;
+/** More tracks than any album has: a bound on what an undo may name. */
+const MAX_TRACKS = 2_000;
+const idList = (v: unknown): v is number[] =>
+  Array.isArray(v) && v.length <= MAX_TRACKS && v.every(isSerial) && new Set(v).size === v.length;
+
+/** A track id a request names, or undefined. */
+export const trackParam = (v: unknown): number | undefined => (isSerial(v) ? v : undefined);
+export const isTrackMark = (v: unknown): v is TrackMark | null => v === null || (TRACK_MARKS as readonly unknown[]).includes(v);
+
+function isAlbumRow(v: unknown): v is AlbumRow {
+  if (typeof v !== "object" || v === null) return false;
+  const { status, rating, notes, parkedOn } = v as Record<string, unknown>;
+  return STORED_ALBUM_STATUSES.includes(status as string) && (rating === null || isRating(rating))
+    && (notes === null || typeof notes === "string")
+    && (status === "parked" ? isDay(parkedOn) : parkedOn === null);
+}
+
+function isAlbumState(v: unknown): v is AlbumState {
+  if (typeof v !== "object" || v === null) return false;
+  const { row, event, listened, skipped } = v as Record<string, unknown>;
+  return (row === null || isAlbumRow(row)) && (event === null || isSerial(event)) && idList(listened) && idList(skipped);
+}
+
+/** A status write's change as it could have been written, so a forged undo is a 400, never a 500. */
+export function isMusicChange(c: unknown): c is MusicChange {
+  if (typeof c !== "object" || c === null) return false;
+  const { kind, albumId, prior, after, appended, marked, trackId } = c as Record<string, unknown>;
+  if (!isSlug(albumId) || !isAlbumState(after)) return false;
+  if (kind === "track") return isSerial(trackId) && isTrackMark(prior);
+  if (kind !== "album" || after.row === null || !(prior === null || isAlbumRow(prior))) return false;
+  // A listen it logged is the album's newest, and the tracks it marked are listened.
+  return (appended === null || (isSerial(appended) && appended === after.event))
+    && idList(marked) && marked.every((id) => after.listened.includes(id));
 }
