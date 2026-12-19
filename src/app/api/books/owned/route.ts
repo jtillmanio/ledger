@@ -24,9 +24,9 @@ const MAX_READS = 1_000;
  * - POST `{ bookId, format, owned }`, the toggle: `owned` true records an
  *   unnamed copy unless the format is owned already, false drops the format's
  *   one copy. Answers `{ prior }`, whether the book had that format before; the
- *   undo POSTs it back as `owned`. Dropping a copy that had a name, or that a
- *   read names, also answers `{ change }`, and its undo is PATCH's. 409 for a
- *   false with several copies of the format: it can't say which.
+ *   undo POSTs it back as `owned`. Adding a copy, or dropping one that had a
+ *   name or that a read names, also answers `{ change }`, and its undo is
+ *   PATCH's. 409 for a false with several copies of the format: it can't say which.
  * - POST `{ bookId, format, name }`: *Add a copy*, `name` null or empty for none.
  * - PATCH `{ copyId, name }`: rename it, or take its name off.
  * - PATCH `{ copyId, remove: true }`: remove it. A read that named it stays.

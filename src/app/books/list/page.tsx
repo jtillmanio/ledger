@@ -183,6 +183,7 @@ export default async function Books({ searchParams }: { searchParams: Promise<Se
                 {...(b.started_on !== null && { startedOn: b.started_on, startPrecision: b.started_on_precision })}
                 {...(b.listens > 0 && { listened: true })}
                 {...(copies(b).length > 0 && { owned: copies(b) })}
+                {...((b.copies?.physical > 1 || b.copies?.audio > 1) && { copies: b.copies })}
                 {...(q && { start: true })} />
             </span>
           </article>

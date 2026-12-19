@@ -8232,6 +8232,11 @@ it is converted.
   waits about 8 s for the toast to expire. D-144 says an open sheet makes
   room for the toast below 1024px. `library-owned.spec.ts`'s once-only toggle
   test pays the 16 s.
+  *From 5.53 (TASK-280, PR #513):* the same menu opens downward whatever room
+  is under it: at 390×844, on the Library's first row, its last item
+  (*Audiobook copies (2)…* or the audiobook's toggle) starts at y 842, below
+  the fold, until the page is scrolled. Its items are 36px tall, under the
+  phone's 44px.
   - **Check:** (proposed; the owner agrees it by merging or edits it first)
     in the browser (0.11) at 390px, with touch: with an owned toggle's toast
     up, the row's `⋯` menu opens and each of its items takes a tap at once
@@ -8267,6 +8272,32 @@ it is converted.
     under the pointer, and dropping it there writes one move to that place;
     at 390px with touch, the long press lifts the row and it follows the
     finger, and holding it at the bottom edge scrolls the page; axe passes.
+
+- ☐ 6.43 **The tab row holds still while the Inbox count arrives** · S. Found at
+  5.53 (TASK-280, PR #513). On the phone and the tablet the tab row's Inbox
+  count streams in after the row (`InboxCount`, in a `<Suspense>` with no
+  fallback), and *Progress*, beside it, moves 8px to make room. It happens
+  whatever the count, 0 included, when the server paints the row first: a
+  cold database, and `next dev` nearly every time, where
+  `book-detail.spec.ts`'s *opens with no layout shift* fails at w390-light.
+  CI's built server sends both together and passes.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    in the browser (0.11) at 390px, with the count's answer held back 500 ms,
+    `/books/list`'s layout shift is 0 when a count of 0, 7 or 12 arrives; the
+    count still reads in the tab's name; `book-detail.spec.ts`'s *opens with
+    no layout shift* passes under `next dev`.
+
+- ☐ 6.44 **A detail page loaded directly shows its own medium** · S. Found at
+  5.53 (TASK-280, PR #513). `mediumOf` (`src/lib/last-medium.ts`) reads a
+  path's first segment, so `/book/{id}` has no medium: a fresh load of a
+  book's page draws the medium used last, or Comics with none, in the phone
+  bar, the rail and the sidebar. Check the other detail routes outside their
+  medium's path too.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: `mediumOf("/book/x")` is `books`, and each detail route
+    outside `/comics`, `/books` and `/watch` answers its own medium; in the
+    browser (0.11) at 390 and 1280px, `/book/{id}` loaded with no
+    `ledger_medium` cookie shows *Books* in the bar and the sidebar.
 
 - ☐ 6.9 **Revisit the theme** — do this near the end, once every screen exists
   and you have lived with it on a phone for a few weeks · M

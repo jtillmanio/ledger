@@ -260,7 +260,15 @@ for (const at of ["w390-light", "w1280-light"]) {
   test(`AC-4 (${at}): with Plan due for the quarter too, one line (Plan <quarter> · 2 left from ${FROM}) opens the plan sheet on Left from ${FROM} first; deciding E Next quarter adds E to the quarter's plan; the Inbox has one row, now 1 left`, { tag: `@at-${at}` }, async ({ page }) => {
     await seed(false);
     // The sheet opens on *Recommended* (task 5.38c, TASK-226, AC-4): Left from comes first there and in *By reason*.
-    await withSql((sql) => sql`UPDATE reading_settings SET plan_view = 'recommended' WHERE user_id = ${E2E_USER}`);
+    // The views' switch is drawn only with a book to suggest, so H is On deck: never what another spec happened to leave.
+    await withSql(async (sql) => {
+      await sql`UPDATE reading_settings SET plan_view = 'recommended' WHERE user_id = ${E2E_USER}`;
+      await sql`INSERT INTO books (id, title) VALUES (${id("h")}, 'Close H')`;
+      await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${E2E_USER}, ${id("h")}, 'to_read')`;
+      await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal)
+        SELECT ${E2E_USER}, ${id("h")}, 'on_deck', COALESCE(MAX(ordinal), 0) + 1 FROM reading_plan
+        WHERE user_id = ${E2E_USER} AND period = 'on_deck'`;
+    });
     await page.goto("/books");
     await hydrated(page.locator("main.books-dash"));
     await expect(closeLine(page)).toHaveCount(0);

@@ -32,7 +32,7 @@ function book(over: Partial<Book> = {}): Book {
     page_count: 1007, word_count: 387000, word_count_source: "stated", published_year: 2010, cover_url: null,
     pending: false, status: "to_read", finished_on: null, finished_on_precision: "none",
     started_on: null, started_on_precision: "none", notes: null, plan_level: null, plan_period: null,
-    shelves: [], shelf_ids: [], owned: [], reads: 0, listens: 0, history: [], ...over,
+    shelves: [], shelf_ids: [], owned: [], copies: [], reads: 0, listens: 0, history: [], ...over,
   };
 }
 
@@ -250,6 +250,21 @@ describe("one layout, two chromes", () => {
     expect(text(row("Shelves")!.querySelector(".v"))).toBe("Comfort, Cosmere");
     expect(text(row("Owned")!.querySelector(".v"))).toBe("Physical · Ebook");
     expect(text(row("Notes")!.querySelector(".lede"))).toBe("Start after Q4 clears.");
+  });
+
+  it("draws the toggles on Owned for one unnamed copy, and your copies once one has a name (task 5.53)", () => {
+    const owned = (copies: Book["copies"]) => {
+      const doc = render(book({ owned: ["audio"], copies }), "sheet");
+      return [...doc.querySelectorAll(".detail-record .frow")].find((r) => text(r.querySelector(".k")) === "Owned")!;
+    };
+    const plain = owned([{ id: 1, format: "audio", name: null }]);
+    expect([...plain.querySelectorAll("button")].map(text)).toEqual(["Paper", "Audiobook", "Name or add a copy"]);
+    const named = owned([{ id: 1, format: "audio", name: "Jim Dale" }, { id: 2, format: "audio", name: "Full cast" }]);
+    expect([...named.querySelectorAll(".copy-name")].map(text)).toEqual(["Jim Dale", "Full cast"]);
+    expect([...named.querySelectorAll("button")].map((b) => b.getAttribute("aria-label") ?? text(b)))
+      .toEqual(["More for Jim Dale", "More for Full cast", "Add a copy"]);
+    // The line above still says each format once.
+    expect(text(named.querySelector(".v"))).toBe("Audiobook");
   });
 
   it("offers Move for a to-read book; one that isn't shows Planned for only with a plan row, no Move, no badge; Shelves always has Edit (task 3.5b)", () => {

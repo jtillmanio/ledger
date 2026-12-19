@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useUndo } from "@/components/Undo";
+import type { CopyChange } from "@/db/writes";
 
 /** A copy you can say you own (task 5.17, D-132). The ebook is Calibre's (`calibre_id`, D-90), never toggled. */
 export type OwnedCopy = "physical" | "audio";
@@ -21,17 +22,29 @@ export const OWNED_COPY: Record<OwnedCopy, { own: string; disown: string; owned:
   },
 };
 
-/** `POST /api/books/owned` (task 5.17, TASK-092): answers whether the book had the copy before. Throws when it didn't save. */
-async function postOwned(bookId: string, format: OwnedCopy, owned: boolean): Promise<boolean> {
+/** Where a book's sheet lists its copies (`BookCopies`): the Library's menu opens the sheet there (task 5.53). */
+export const COPIES_ID = "copies";
+
+/** A copy's write refused for a reason a retry won't change: a name in use, or a toggle with several copies. Its message is the route's. */
+export class CopyRefused extends Error {}
+
+/** One write to `/api/books/owned` (tasks 5.17, 5.53), answering its body. Throws `CopyRefused` on a 409, and when it didn't save. */
+export async function sendCopies<T>(method: "POST" | "PATCH", body: unknown): Promise<T> {
   const res = await fetch("/api/books/owned", {
-    method: "POST",
+    method,
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ bookId, format, owned }),
+    body: JSON.stringify(body),
   });
-  if (!res.ok) throw new Error(`owned ${format} failed: ${res.status}`);
-  const { prior } = (await res.json()) as { prior: boolean };
-  return prior;
+  if (res.status === 409) {
+    const { error } = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new CopyRefused(error ?? "This book's copies have changed since.");
+  }
+  if (!res.ok) throw new Error(`copies failed: ${res.status}`);
+  return (await res.json()) as T;
 }
+
+/** Take back one copy's write, by the change it answered. Rejects, changing nothing, when something moved on. */
+export const undoCopy = (change: CopyChange) => sendCopies("PATCH", { undo: change });
 
 /** Which of the two toggled copies a book has; anything else in the list (the ebook) is ignored. */
 const held = (owned: readonly string[]): Record<OwnedCopy, boolean> => ({
@@ -43,14 +56,17 @@ const held = (owned: readonly string[]): Record<OwnedCopy, boolean> => ({
  * row's `⋯` for the book sheet, task 3.5b): the one write path both use. A
  * toggle shows at once, posts `POST /api/books/owned`, refreshes the page so
  * what the server draws (the row's sub-line, the sheet's *Owned* line) says it
- * without a reload, and pushes an undo toast whose Undo posts the server's
- * `prior` back. A failed write puts the toggle back and raises a failure toast
- * with *Retry*. `owned` is what the server says the book has; a refresh that
+ * without a reload, and pushes an undo toast whose Undo sends back the
+ * server's `change`, or its `prior` when it answered none (task 5.53: an add's
+ * Undo takes back that copy alone, and a dropped copy comes back with its name
+ * and its listens). A failed write puts the toggle back and raises a failure
+ * toast with *Retry*; a refused one (a second copy added elsewhere) says why,
+ * with none. `owned` is what the server says the book has; a refresh that
  * changes it resets what the toggles show.
  */
 export function useOwnedToggle(bookId: string, owned: readonly string[], title: string) {
   const router = useRouter();
-  const { push, fail } = useUndo();
+  const { push, fail, notify } = useUndo();
 
   // What the toggles say you own: set at once on a toggle, then the server's after the refresh.
   const fromServer = owned.join(" ");
@@ -63,21 +79,27 @@ export function useOwnedToggle(bookId: string, owned: readonly string[], title: 
   const show = (format: OwnedCopy, value: boolean) => setHave((h) => ({ ...h, [format]: value }));
 
   async function toggle(format: OwnedCopy, next: boolean) {
+    const post = (owned: boolean) => sendCopies<{ prior: boolean; change?: CopyChange }>("POST", { bookId, format, owned });
     show(format, next);
     try {
-      const prior = await postOwned(bookId, format, next);
+      const { prior, change } = await post(next);
       router.refresh();
       push({
         label: next ? OWNED_COPY[format].owned : OWNED_COPY[format].notOwned,
         detail: title,
         undo: async () => {
-          await postOwned(bookId, format, prior);
+          await (change ? undoCopy(change) : post(prior));
           show(format, prior);
           router.refresh();
         },
       });
-    } catch {
+    } catch (e) {
       show(format, !next);
+      if (e instanceof CopyRefused) {
+        notify(e.message);
+        router.refresh();
+        return;
+      }
       fail({ label: `Couldn't save ${title}.`, retry: () => void toggle(format, next) });
     }
   }

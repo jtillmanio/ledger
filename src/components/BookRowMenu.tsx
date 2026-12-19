@@ -2,8 +2,9 @@
 
 import { useLayoutEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
+import { useRouter } from "next/navigation";
 import Menu, { type MenuItem } from "@/components/Menu";
-import { OWNED_COPY, useOwnedToggle, type OwnedCopy } from "@/components/OwnedToggles";
+import { COPIES_ID, OWNED_COPY, useOwnedToggle, type OwnedCopy } from "@/components/OwnedToggles";
 import { useQueueListen } from "@/lib/listen-queue";
 import { parkable } from "@/lib/parked";
 import { queueable } from "@/lib/status-tabs";
@@ -25,9 +26,10 @@ export type { OwnedCopy };
  * what you own (task 5.17, D-132): *I own it on paper* and *I own the audiobook*,
  * whatever the status. Each says which way it goes (*I don't own it on paper*
  * once you do), is one write (`useOwnedToggle`, which the book sheet's toggles
- * share, task 3.5b) with an undo toast whose Undo posts the server's
- * `prior` back, and refreshes the page, so the row's sub-line says it without a
- * reload. `BookStatus` draws it with the book's live status and the copies the
+ * share, task 3.5b) with an undo toast, and refreshes the page, so the row's
+ * sub-line says it without a reload. A format with several copies (task 5.53,
+ * `copies`) has no toggle, which couldn't say which to drop: *Audiobook copies
+ * (2)…* writes nothing and opens the book's sheet at its copies. `BookStatus` draws it with the book's live status and the copies the
  * row owns, so a row costs no more RSC and *Plan for…* follows a status change;
  * the title is read from the row's `.row-title`, as `BookStatus` reads it.
  * Closing a sheet puts focus back on the `⋯`.
@@ -36,13 +38,16 @@ export type { OwnedCopy };
  * start, `BookStatus`'s own write handed down as `onStart`, with today's start, *Change date* and Undo
  * in its toast.
  */
-export default function BookRowMenu({ bookId, status = "to_read", owned = [], onPark, onStart }: {
+export default function BookRowMenu({ bookId, status = "to_read", owned = [], copies, onPark, onStart }: {
   bookId: string; status?: string; owned?: readonly OwnedCopy[];
+  /** How many copies of each format, when there are several of one (task 5.53). */
+  copies?: Record<OwnedCopy, number>;
   /** Parks the book through the status control's write (task 5.15); `opener` is the `⋯`. Left out, no *Park*. */
   onPark?: (opener: HTMLButtonElement) => void;
   /** Starts the book in one tap through the status control's write (task 5.30). Left out, no *Start …*. */
   onStart?: (status: "reading" | "listening") => void;
 }) {
+  const router = useRouter();
   const queueListen = useQueueListen();
   const wrap = useRef<HTMLSpanElement>(null);
   const [title, setTitle] = useState("this book");
@@ -69,10 +74,14 @@ export default function BookRowMenu({ bookId, status = "to_read", owned = [], on
     // Put away on purpose (task 5.15): the status control's write, so its toast and Undo are the same.
     ...(onPark && parkable(status) ? [{ label: "Park", onSelect: (opener: HTMLButtonElement) => onPark(opener) }] : []),
     { label: "Follow…", onSelect: (opener) => setOpen({ sheet: "follow", opener }) },
-    ...(["physical", "audio"] as const).map((format): MenuItem => ({
+    ...(["physical", "audio"] as const).map((format): MenuItem => copies && copies[format] > 1 ? {
+      label: `${OWNED_COPY[format].short} copies (${copies[format]})…`,
+      // As `SheetLinks` opens a title: over the list, which keeps its scroll.
+      onSelect: () => router.push(`/book/${encodeURIComponent(bookId)}#${COPIES_ID}`, { scroll: false }),
+    } : {
       label: have[format] ? OWNED_COPY[format].disown : OWNED_COPY[format].own,
       onSelect: () => void toggle(format, !have[format]),
-    })),
+    }),
   ];
 
   return (
