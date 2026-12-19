@@ -685,6 +685,16 @@ test("your copies meet the UX floor at every width, light and dark: names, 44px,
       }
     }
   };
+  // This test is pinned to one project, where the helpers leave the other theme alone: contrast is read in each here.
+  const inBothThemes = async (name: string, at: string) => {
+    for (const colorScheme of ["dark", "light"] as const) {
+      await page.emulateMedia({ colorScheme });
+      expect(await page.evaluate(() => matchMedia("(prefers-color-scheme: dark)").matches)).toBe(colorScheme === "dark");
+      expect(await contrastFailures(page), `${at} ${colorScheme}`).toEqual([]);
+      await expectNoAxeViolations(page, colorScheme === "dark" ? ["color-contrast"] : AXE, ".copies");
+      await screenshot(page, info, `${name}-${colorScheme}`);
+    }
+  };
   for (const [width, height] of [[360, 780], [390, 844], [412, 915], [768, 1024], [1024, 768], [1280, 800]] as const) {
     const at = `${width}px`;
     const floor = width < 768 ? 44 : 24;
@@ -695,9 +705,7 @@ test("your copies meet the UX floor at every width, light and dark: names, 44px,
     await expect(owned.getByRole("menuitem")).toHaveText(["Rename", "Remove this copy"]);
     await check(owned.locator("button"), `list ${at}`, floor);
     await expectNoHorizontalScroll(page);
-    await expectNoAxeViolations(page, AXE, ".copies");
-    expect(await contrastFailures(page), `list ${at}`).toEqual([]);
-    await screenshot(page, info, `book-copies-${width}`);
+    await inBothThemes(`book-copies-${width}`, `list ${at}`);
     await page.keyboard.press("Escape");
     await expect(button("More for Full cast")).toBeFocused();
 
@@ -713,9 +721,7 @@ test("your copies meet the UX floor at every width, light and dark: names, 44px,
     expect((await computedStyle(owned.getByRole("alert"), ["color"])).color, at).not.toBe(await tokenColour(page, "--danger"));
     await expectNoHorizontalScroll(page);
     // The copies alone: the rows above them may be half under the sheet's sticky bar, which axe reads as too small.
-    await expectNoAxeViolations(page, AXE, ".copies");
-    expect(await contrastFailures(page), `form ${at}`).toEqual([]);
-    await screenshot(page, info, `book-copies-refused-${width}`);
+    await inBothThemes(`book-copies-refused-${width}`, `form ${at}`);
     await button("Cancel").click();
     await expect(button("Add a copy")).toBeFocused();
   }

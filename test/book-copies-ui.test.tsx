@@ -310,6 +310,19 @@ describe("renaming and removing a copy (AC-1)", () => {
     expect(document.activeElement).toBe(field());
   });
 
+  it("undoing an add while its copy is being renamed closes the rename and brings the toggles back", async () => {
+    await draw([]);
+    await press("Add a copy");
+    await type("Full cast");
+    answers = [[200, { ok: true, change: { kind: "add", copy: { id: 9, bookId: "hp1", format: "audio", name: "Full cast" } } }], [200, { ok: true }]];
+    await press("Save");
+    await press("More for Full cast");
+    await press("Rename");
+    await press("Undo");
+    expect(field()).toBeNull();
+    expect(button("I own the audiobook")?.getAttribute("aria-pressed")).toBe("false");
+  });
+
   it("Esc and Cancel wait for a save on its way, so a failure is still said under the field", async () => {
     await draw([DALE]);
     await press("Add a copy");

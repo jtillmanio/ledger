@@ -56,6 +56,8 @@ export default function BookCopies({ bookId, title, copies }: { bookId: string; 
   if (opened && mine.length === 0) setOpened(false);
   /** The form open: a copy's rename, by its id, or *Add a copy*. One at a time. */
   const [form, setForm] = useState<number | "add" | null>(null);
+  // A copy that goes (its add undone) takes its rename with it.
+  if (typeof form === "number" && !mine.some((c) => c.id === form)) setForm(null);
 
   // Where focus goes once the next render has drawn it: a copy's `⋯`, or *Add a copy*.
   const focusTo = useRef<number | "add" | null>(null);
@@ -73,6 +75,9 @@ export default function BookCopies({ bookId, title, copies }: { bookId: string; 
     root.current?.focus({ preventScroll: true });
     root.current?.scrollIntoView?.({ block: "center" });
   }, []);
+
+  /** A form's save landed: it closes, and another opened meanwhile stays. */
+  const closeForm = (which: number | "add") => setForm((f) => (f === which ? null : f));
 
   function close(to: number | "add") {
     focusTo.current = to;
@@ -97,13 +102,13 @@ export default function BookCopies({ bookId, title, copies }: { bookId: string; 
 
   async function add(format: OwnedCopy, name: string | null) {
     const { change } = await sendCopies<{ change: CopyChange & { kind: "add" } }>("POST", { bookId, format, name });
-    setForm(null);
+    closeForm("add");
     saved(change, `Added ${called(change.copy)}`, "add");
   }
 
   async function rename(copy: Copy, name: string | null) {
     const { change } = await sendCopies<{ change: CopyChange & { kind: "rename" } }>("PATCH", { copyId: copy.id, name });
-    setForm(null);
+    closeForm(copy.id);
     saved(change, change.name === null ? `Took the name off ${called(copy)}` : `Renamed to ${change.name}`, copy.id);
   }
 
