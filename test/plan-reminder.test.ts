@@ -191,7 +191,8 @@ describe("quarter_planned is the owner's, not a user's (AC-5)", () => {
     const cols = (await sql<{ column_name: string }[]>`
       SELECT column_name FROM information_schema.columns WHERE table_name = 'quarter_planned' ORDER BY column_name`)
       .map((r) => r.column_name);
-    expect(cols).toEqual(["period", "planned_at"]);
+    // With what was planned then, and what its close carried (task 5.62).
+    expect(cols).toEqual(["books", "carried", "period", "planned_at", "words"]);
     await expect(sql`INSERT INTO quarter_planned (period) VALUES ('2027')`).rejects.toMatchObject({ code: "23514" });
   });
 });
