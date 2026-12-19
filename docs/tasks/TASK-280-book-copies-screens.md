@@ -1,7 +1,7 @@
 ---
 id: TASK-280
 title: 5.53 Name your copies, and say which one you listened to (3 of 4) — your copies on the sheet and in the row menu
-status: In progress
+status: Review
 depends_on: [TASK-279]
 size: M
 model: sonnet
@@ -32,7 +32,7 @@ On a book's sheet you can name a copy, add a second one, and remove one, each wi
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves the browser half's adding, renaming and removing. TASK-279 proves the data half, TASK-281 the finish):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves the browser half's adding, renaming and removing. TASK-279 proves the data half, TASK-281 the finish):
 (proposed; the owner agrees it by merging or edits it first)
 `npm test`: a book with an unnamed `audio` copy from before the migration
 keeps it, and up → down → up leaves every book with the formats it had.
@@ -45,10 +45,10 @@ copy, and the delete's Undo puts both back. In the browser (0.11) at 390
 and 1280px: the sheet adds, renames and removes a copy, each with Undo;
 finishing a listen of that book asks which copy, and finishing one with a
 single copy doesn't; axe passes.
-- [ ] AC-2: Given a book with one unnamed audiobook copy, *Add a copy* named *Full cast* lists two audiobook copies; Undo leaves one.
-- [ ] AC-3: Given a name another audiobook copy of the book has, the field says so beneath it and nothing is saved.
-- [ ] AC-4: Given a book with two audiobook copies, its Library `⋯` opens the sheet at its copies and writes nothing; with one, the toggle works as before.
-- [ ] AC-5: The sheet's copies: the UX floor (`docs/04-design.md` § 10) is met: each rename and remove control is named for its copy, targets are 44px on the phone, Esc cancels a rename and leaves the sheet open, focus returns to the copy's control; contrast holds in light and dark; nothing resolves to `--danger`; screenshots at each `ui.viewports` width.
+- [x] AC-2: Given a book with one unnamed audiobook copy, *Add a copy* named *Full cast* lists two audiobook copies; Undo leaves one.
+- [x] AC-3: Given a name another audiobook copy of the book has, the field says so beneath it and nothing is saved.
+- [x] AC-4: Given a book with two audiobook copies, its Library `⋯` opens the sheet at its copies and writes nothing; with one, the toggle works as before.
+- [x] AC-5: The sheet's copies: the UX floor (`docs/04-design.md` § 10) is met: each rename and remove control is named for its copy, targets are 44px on the phone, Esc cancels a rename and leaves the sheet open, focus returns to the copy's control; contrast holds in light and dark; nothing resolves to `--danger`; screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -71,7 +71,14 @@ single copy doesn't; axe passes.
 
 ## Follow-ups
 
-_Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+- The phone tab row's Inbox count streams in after the row and moves *Progress* 8px; `book-detail.spec.ts`'s *opens with no layout shift* fails under `next dev` for it, before this task too → docs/05-roadmap.md § 6.43 (new; Check proposed) and its row in docs/06-tasklist.md
+- A book's page loaded directly draws the last medium's nav, or Comics → docs/05-roadmap.md § 6.44 (new; Check proposed) and its row in docs/06-tasklist.md
+- The Library row's `⋯` menu opens below the fold on the phone, and its items are 36px → docs/05-roadmap.md § 6.41
+- What the finish's question can read: `bookDetail`'s `copies`, and the browser fixture → docs/tasks/TASK-281-listen-names-its-copy.md § Context
+- The *Add a copy* form has no *I own it · I want it*, and the sheet reads owned copies alone → docs/tasks/TASK-284-collection-page.md § Context
+- An unnamed wanted copy makes the toggle's write do nothing → not tracked: already in TASK-282 § Context, from TASK-279
+- Focus on two rare paths in `BookCopies.tsx`: undoing an add while its copy is being renamed leaves focus on the page, and a save that lands while another form is open moves focus out of it → not tracked: nothing is lost or written wrong, and each takes a second action within a save or a toast
+- `main` fails `test/hardcover-series.test.ts`: the series list from Hardcover read the dropped `owned_copies` → not tracked: fixed in PR #511, whose commit this branch carries until it merges
 
 ## Plan
 
@@ -114,7 +121,7 @@ No frame is redrawn: TASK-278 drew these in `bookdetail` and `blist`.
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 PASS (one browser test fails with and without this change: 6.43) | Schema R1 APPROVE | Spec R1 CHANGES (AC-5: the list took a pressed toggle's place and its focus) | CI R1 FAIL (quarter-close.spec.ts:286, w390-light and w1280-light: its fixture had nothing to suggest and leaned on another spec's books) → both fixed | Verify R2 PASS (same one) | Spec R2 APPROVE | CI R2 PASS | Audit R1 CHANGES (AC-5: dark contrast unproven) → dark pass added, with two small fixes from Spec R2 | UI R1 PASS (on the test database: development lacks TASK-279's migration) | Verify R3 PASS (same one) | Audit R2 PASS | Spec R3 APPROVE, follow-ups too
 
 ## Blocked
 
@@ -122,7 +129,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 3
+- Review rounds: 3
+- First-pass AC FAILs: 1 (AC-5)
+- Plan revisions after approval: 1 (`test/e2e/quarter-close.spec.ts`)

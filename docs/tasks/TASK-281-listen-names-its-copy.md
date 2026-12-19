@@ -30,6 +30,7 @@ Finishing an audiobook you own twice asks which one you listened to, and the rea
 - *From TASK-278 (5.53, PR #508):* the question is drawn as the third field of the finish's step, after *Started* and *Finished*: a radio group with *Not sure* first and chosen (`blist`). *In flight*'s one-tap *Finished* saves no copy.
 - *From TASK-278 (5.53, PR #508), open question for the plan:* *Add a past read* naming a copy (this Context's proposal) isn't drawn: either use the same field there, or leave it to *All reads*.
 - *From TASK-279 (5.53, PR #509):* `read_events.copy_id` exists, with no writer. Removing a copy empties it and the removal's Undo names the copy again on each read that names none since. Write it under the book's lock (`lockBook`), as `saveBookStatus` does, so a copy's removal can't slip in. `undoOwned` refuses once a read names the copy it wrote, but locks only the books it created: with a writer of `copy_id` it should lock the books in `added` too, before that check.
+- *From TASK-280 (5.53, PR #513):* `bookDetail` answers `copies` (id, format, name; owned ones), so the sheet's finish can draw the question from it; the Library's `listBooks` answers only how many of each format (`copies`), so a row's finish knows whether to ask but not the names. `test/e2e/book-detail.spec.ts` has the fixture (*E2E Bsw Copied*, `stockCopies`).
 
 ## Acceptance criteria
 
