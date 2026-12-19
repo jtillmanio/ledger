@@ -1,14 +1,14 @@
 ---
 id: TASK-272
 title: 9.9 Albums from Spotify or by hand, and in your order (1 of 6) — the mockup's frames
-status: Ready
+status: In progress
 depends_on: [TASK-227]
 size: M
 model: sonnet
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 06ba63aa
 ---
 
 # TASK-272 — 9.9 Albums from Spotify or by hand, and in your order (1 of 6) — the mockup's frames
@@ -72,9 +72,45 @@ are 44px in both themes, with no axe violation.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- *By hand* from the add screen needs an artist: the frame has an *Artist* field filled from the search, and TASK-274's by-hand route names only title, type, year and tracks (approved at plan)
+- The first *Add* from Spotify follows the artist too, and its Undo takes both back; the frames draw no separate follow step (approved at plan)
+- The ids, states and places the add frames name, for the part that builds them (approved at plan)
+- The artist page's and sheet's ids and states; *Move to…* is the ⋯ menu's *Move to top · Move up · Move down*, as `ReorderList` and 9.8 draw it, so AC-2's *choosing first* is *Move to top*; the page's foot has *From Spotify* and *By hand* for a missing album (approved at plan)
+- 9.8's seven screens have no button in the mockup's own side list, so they can't be opened there (approved at plan)
+
 ## Plan
 
 _Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+
+Approved by the owner 2026-12-19 ("approve plan with recommendations"). Worktree `.claude/worktrees/task-272`, branch `task/9.9-album-shaping-mockup-frames`.
+
+**Recommendations taken at approval**
+
+1. **AC-2's 768px and 1280px are the mockup's 834px tablet and 1120px desktop frames** (`data-w="tab"`, `data-w="desk"`), as the owner amended TASK-227's AC-2 and TASK-266 followed. Phones are 390px (`phone`), and the artist page is also drawn at 360px (`p360`), the width the Check measures.
+2. **Draw straight into `design/mockups.html`** (the Context's plan question), as TASK-266 did.
+3. **New variant screens, not redraws**: `musicartist` and `musicalbum` are what 9.3 (TASK-233) builds first, so 9.9's additions are their own screens, and the two rows and notes point at them. `musicadd` stays free for TASK-231's C17–C18.
+4. **Spotify frames use an invented artist and albums** (D-246: the repo is public and Spotify's data is never published).
+5. ***Move to…* is the ⋯ menu** (*Move to top · Move up · Move down*), as `ReorderList` builds it and 9.8's frames draw it, not C15's number sheet: an artist has a handful of to-listen albums, not 212 songs.
+
+**Steps**
+
+1. **Test first.** `test/mockup-album-shaping.test.ts` (vitest, the files as text, modelled on `test/mockup-artist-lists.test.ts`): each screen's phone, tablet and desktop frames, key copy, empty and error states, the 44px rule, tokens only, square covers, the phone bar, the index rows and their line ranges.
+2. **Mockup CSS**: a `/* ══ Task 9.9 — albums your way` block after 9.8's, tokens only. Phone controls take 9.8's `.al` 44px rule; the block adds inputs to it.
+3. **The screens**, after `musicupnext`, light (the theme toggle gives dark), each with notes and a button in the mockup's side list:
+   - `musicaddmissing`: `/music/add` when MusicBrainz has nothing and when it fails (C19), with *From Spotify*, *By hand*, *Save to inbox*.
+   - `musicfromspotify`: pick the artist; their albums with type, year and track count, a 5-track 22-minute single offered as *EP*, the type control, *Add*, the toast with Undo; loading, none found, busy, failed.
+   - `musicbyhand`: artist, title, type, release year, tracks optional; the blank form, its field error.
+   - `musicorder`: the artist page's *To listen* in your order (handle on the desktop, ⋯ everywhere), the releases the toggles leave out with *Add to To listen*, *Not for me* with *Bring back*; nothing left out; nothing to listen to.
+   - `musicalbumedit`: the album sheet: *Type* and its menu, *Edition* and its releases, *Edit* on an album from Spotify or by hand, the source line; one edition, editions loading, busy, failed.
+4. **`design/mockups-index.md`**: a row per id; the two C-frame rows and the review table's music row name the new ids; the ranges that were exact are refreshed.
+5. **`docs/review/copy-pass.md`**: the five ids under *Not built* (`test/copy-pass.test.ts`).
+6. **Verify**: the new test, the other mockup tests, `test/e2e/mockup-tablet.spec.ts`, `verify.full`, `scripts/screen.ps1` on each id, and a one-off browser pass over every new frame (44px, overflow, axe, light and dark), not committed.
+
+**Files**: `design/mockups.html`, `design/mockups-index.md` (listed); `docs/review/copy-pass.md`, `test/mockup-album-shaping.test.ts` (not listed: the copy-pass test needs the first, the merge rule the second); follow-up notes in TASK-269, TASK-274, TASK-275, TASK-276; this file. Nothing under `protectedPaths`, no app code.
+
+**Test strategy**: AC-1 none (TASK-273 to TASK-277). AC-2 to AC-5: `test/mockup-album-shaping.test.ts`, with the 44px also measured once in a browser.
+
+**Risks**: another branch adding to the mockup takes a plain append conflict and refreshed ranges.
 
 ## Review log
 
