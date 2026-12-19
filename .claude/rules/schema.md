@@ -452,7 +452,11 @@ Release, test isolation) and the Hard rules a reviewer checks.
   Removing a copy deletes its row (it is no catalog row).
   **A read can name its copy**: `read_events.copy_id`, NULL when not said,
   emptied when the copy goes (`ON DELETE SET NULL`), so the read stays; the
-  removal's undo puts back the copy, its id and the reads that named it.
+  removal's undo puts back the copy, its id and the reads that named it. Only
+  a listen names one, and only an audiobook copy you own of that book (any
+  other is a 400): a finish from Listening (`saveBookStatus`' `copyId`), a past
+  listen (`logPastRead`) and *All reads* (`setReadCopy`, `undoReadCopy`),
+  each under the book's lock (TASK-281, D-258). Never a rank, a count or a total.
   `load` empties the copies through `books`' `CASCADE`; extract writes
   nothing to them.
 - **Soft delete only.** `deleted_at IS NULL` on every read. A hard delete on

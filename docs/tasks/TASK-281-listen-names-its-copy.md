@@ -1,14 +1,14 @@
 ---
 id: TASK-281
 title: 5.53 Name your copies, and say which one you listened to (4 of 4) — which copy a listen was
-status: Ready
+status: In progress
 depends_on: [TASK-279, TASK-280]
 size: M
 model: opus
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: d0ae7d02
 ---
 
 # TASK-281 — 5.53 Name your copies, and say which one you listened to (4 of 4) — which copy a listen was
@@ -73,9 +73,26 @@ single copy doesn't; axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- Candidate decision D-258: a past read asks which copy too, and *All reads (1)* shows for a lone listen of a book with several audiobook copies → docs/review/decisions.md § D-258 (approved at plan)
+- The rule that a read can name its copy now has writers → .claude/rules/schema.md § What you own is a fact about your copy (approved at plan)
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved by the owner with the task ("approve plan with recommendations", 2026-12-19).
+
+1. **The finish:** `saveBookStatus` takes `copyId` and writes it on the read it appends, under the book's lock. Refused (`RefusedStatus`, 400, nothing written) unless the read appended is a listen and the copy is an owned audiobook copy of that book. Its Undo, unchanged, deletes the read. `POST /api/progress/book` takes the field.
+2. **Set later:** `setReadCopy` and `undoReadCopy` in `src/db/writes.ts`; `PATCH /api/progress/book/read` `{ bookId, readId, copyId }` and `DELETE { copied }`. A text read is a 400, a read that isn't the book's a 404, an undo after the copy moved or went a 409.
+3. **A past read names its copy** (the open question, answered yes): `logPastRead` takes `copyId`, and the same question shows under *Format* when *Listened* is chosen. `bookLogState` gains the copy, so that Undo refuses once it has changed.
+4. **`undoOwned`** locks the books in `added`, in id order, before it looks for a read naming a copy.
+5. **Reads:** `bookReads` answers `copy_id`; `GET /api/progress/book/read` answers the book's owned audiobook `copies` too; `bookDetail`'s history names the copy, drawn *Listened · Full cast* on the sheet.
+6. **UI:** `WhichCopy`, one radio group (*Not sure* first, then each copy, *No name* without one), drawn only with two audiobook copies or more: third in the finish's step (`BookStatus`), in *Add a past read*, and behind a listen's *Listened · …* button in *All reads* with its own Save, toast and Undo. *In flight*'s one tap saves no copy.
+7. **A single listen can be corrected:** *All reads (1)* shows for one listen when the book has two audiobook copies or more, else AC-4 has no way in.
+
+**Files:** as listed above, plus `src/components/WhichCopy.tsx` (new), `src/components/BookStatus.tsx` (the finish's step is there, not in `FinishBook.tsx`, which doesn't change), `src/components/useBookWrite.ts`, `src/components/BookDetail.tsx`, `src/db/queries.ts`, `src/app/globals.css` (44px), `test/book-copies.test.ts` (the lock), `test/book-detail.test.tsx`, `design/mockups.html` (notes), `.claude/rules/schema.md`, `docs/review/decisions.md`.
+
+**Tests:** AC-1 and AC-2, AC-3, AC-4 in `test/reading-log.test.ts` § *which copy a listen was*; the question, *All reads* and the past read in `test/reading-log.test.tsx`; the undo's lock in `test/book-copies.test.ts`; the browser half, the keyboard, 44px, contrast, axe and screenshots in `test/e2e/audiobooks.spec.ts`. The rest of AC-1 is TASK-279's and TASK-280's tests (`book-copies.test.ts`, `book-copies-migration.test.ts`, `book-detail.spec.ts`).
+
+**Size:** over 8 files, no schema; kept whole, being the last of four parts already split.
 
 ## Review log
 

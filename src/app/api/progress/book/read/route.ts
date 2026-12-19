@@ -1,24 +1,28 @@
 import { NextResponse } from "next/server";
 import {
-  NotRead, RefusedStatus, isRankExit, logPastRead, redateBookRead, undoBookRedate, undoPastRead, type BookRedate, type PastRead,
+  NotRead, RefusedStatus, isRankExit, logPastRead, redateBookRead, setReadCopy, undoBookRedate, undoPastRead, undoReadCopy,
+  type BookRedate, type PastRead, type ReadCopyChange,
 } from "@/db/writes";
-import { bookReads } from "@/db/queries";
+import { bookAudiobooks, bookReads } from "@/db/queries";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { isFinish, resolveFinish, resolveStart, startAfterFinish, type Finish } from "@/lib/finish-date";
 
 export const runtime = "nodejs";
 
 /**
- * A book's reads (task 1.17b, D-131): `GET ?bookId=` answers `{ reads }`, its
- * `read_events` rows oldest first with their format, start and finish
- * (`bookReads`), for the status control's *All reads* to load when it opens.
+ * A book's reads (task 1.17b, D-131): `GET ?bookId=` answers `{ reads, copies }`:
+ * its `read_events` rows oldest first with their format, start, finish and copy
+ * (`bookReads`), and the audiobook copies you own of it (`bookAudiobooks`, task
+ * 5.53), for the status control's *All reads* and *Which one did you listen to?*
+ * to load when it opens.
  */
 export async function GET(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
   const bookId = new URL(req.url).searchParams.get("bookId");
   if (!bookId) return bad("bookId is required");
-  return NextResponse.json({ reads: await bookReads(userId, bookId) });
+  const [reads, copies] = await Promise.all([bookReads(userId, bookId), bookAudiobooks(bookId)]);
+  return NextResponse.json({ reads, copies });
 }
 
 /**
@@ -73,9 +77,34 @@ export async function POST(req: Request) {
 }
 
 /**
+ * Say which of your audiobook copies a finished listen was (task 5.53, D-249): `{ bookId, readId, copyId }`,
+ * `copyId` null for *Not sure*. Only the read's copy changes. A text read, or a copy that isn't an audiobook
+ * you own of this book, is a 400; a read that isn't the book's, or a removed book, a 404. Nothing is written
+ * in each. Answers `{ copied }`, which `DELETE` here sends back to undo it.
+ */
+export async function PATCH(req: Request) {
+  const userId = await apiUserId();
+  if (!userId) return unauthorized();
+  const { bookId, readId, copyId } = await req.json();
+  if (typeof bookId !== "string" || bookId === "") return bad("bookId is required");
+  if (!isId(readId)) return bad("readId is a read's id");
+  if (!isCopy(copyId)) return bad("copyId is a copy's id, or null");
+  let copied;
+  try {
+    copied = await setReadCopy(userId, bookId, readId, copyId);
+  } catch (e) {
+    if (e instanceof RefusedStatus) return bad(e.message);
+    throw e;
+  }
+  if (!copied) return NextResponse.json({ error: "no such read" }, { status: 404 });
+  return NextResponse.json({ ok: true, copied });
+}
+
+/**
  * Log a past read of a book already Read (task 1.17c): `{ bookId, start?, finish,
- * format? }`, each date the finish-date control's choice, `format` `text` (the
- * default) or `audio`. One new read beside the others, which stay as they are;
+ * format?, copyId? }`, each date the finish-date control's choice, `format` `text` (the
+ * default) or `audio`, `copyId` which of your audiobook copies a listen was (task 5.53;
+ * a 400 as PATCH's is). One new read beside the others, which stay as they are;
  * `book_status`'s finish moves only when this read finishes after the latest. No
  * rank is written. A bad or future date, or a start after its finish, is a 400; a
  * book that isn't Read (no status, To read, Reading, …) a 409; a missing or
@@ -85,10 +114,11 @@ export async function POST(req: Request) {
 export async function PUT(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const { bookId, start: startChoice, finish: finishChoice, format = "text" } = await req.json();
+  const { bookId, start: startChoice, finish: finishChoice, format = "text", copyId = null } = await req.json();
   if (typeof bookId !== "string" || bookId === "") return bad("bookId is required");
   if (finishChoice === undefined) return bad("a past read needs a finish");
   if (format !== "text" && format !== "audio") return bad("format is text or audio");
+  if (!isCopy(copyId)) return bad("copyId is a copy's id, or null");
 
   const finish = resolveFinish(finishChoice);
   if (!finish.ok) return bad(finish.error);
@@ -101,7 +131,7 @@ export async function PUT(req: Request) {
 
   let logged;
   try {
-    logged = await logPastRead(userId, { bookId, start, finish: finish.finish, format });
+    logged = await logPastRead(userId, { bookId, start, finish: finish.finish, format, copyId });
   } catch (e) {
     if (e instanceof NotRead) return NextResponse.json({ error: e.message }, { status: 409 });
     if (e instanceof RefusedStatus) return bad(e.message);
@@ -113,9 +143,10 @@ export async function PUT(req: Request) {
 
 /**
  * An undo: `{ redate }` as the POST answered it, or `{ logged }` as the PUT did
- * (task 1.17c). 409 when the read has been re-dated since, or its old year's
- * ranking has moved since (task 3.4c); for a past read, when anything about the
- * book's reads or status has changed since. Nothing is changed then. A malformed
+ * (task 1.17c), or `{ copied }` as the PATCH did (task 5.53). 409 when the read has
+ * been re-dated since, or its old year's ranking has moved since (task 3.4c); for a
+ * past read, when anything about the book's reads or status has changed since; for a
+ * copy, when the read names another now or the copy before is no longer yours. Nothing is changed then. A malformed
  * answer is a 400.
  */
 export async function DELETE(req: Request) {
@@ -126,6 +157,13 @@ export async function DELETE(req: Request) {
     if (!validLogged(body.logged)) return bad("logged is a past read's answer");
     if (!(await undoPastRead(userId, body.logged))) {
       return NextResponse.json({ error: "the book's reads have changed since" }, { status: 409 });
+    }
+    return NextResponse.json({ ok: true });
+  }
+  if (typeof body === "object" && body !== null && "copied" in body) {
+    if (!validCopied(body.copied)) return bad("copied is a copy change's answer");
+    if (!(await undoReadCopy(userId, body.copied))) {
+      return NextResponse.json({ error: "the read has changed since" }, { status: 409 });
     }
     return NextResponse.json({ ok: true });
   }
@@ -141,7 +179,15 @@ function bad(error: string) {
   return NextResponse.json({ error }, { status: 400 });
 }
 
-const isId = (n: unknown) => Number.isInteger(n) && (n as number) > 0 && (n as number) <= 2147483647;
+const isId = (n: unknown): n is number => Number.isInteger(n) && (n as number) > 0 && (n as number) <= 2147483647;
+/** A copy's id, or null for *Not sure*. */
+const isCopy = (n: unknown): n is number | null => n === null || isId(n);
+
+function validCopied(c: unknown): c is ReadCopyChange {
+  if (typeof c !== "object" || c === null) return false;
+  const { bookId, readId, before, after } = c as Record<string, unknown>;
+  return typeof bookId === "string" && bookId !== "" && isId(readId) && isCopy(before) && isCopy(after);
+}
 
 /** A read's dates as a write could store them: each pair valid, the start not
  * after the finish; the read in progress's carry no finish. */

@@ -20,7 +20,7 @@ vi.mock("next/navigation", () => ({
 const { default: BookDetail, BookDetailSkeleton, historyLine } = await import("../src/components/BookDetail");
 const { UndoProvider } = await import("../src/components/Undo");
 
-const READ = (r: Partial<HistoryRead>): HistoryRead => ({
+const READ = (r: Partial<HistoryRead>): HistoryRead => ({ copy: null,
   id: 1, format: "text", started_on: null, started_on_precision: "none",
   finished_on: null, finished_on_precision: "none", days_taken: null, year: null, year_rank: null, ...r,
 });
@@ -70,6 +70,13 @@ describe("Reading history (AC-4)", () => {
     expect(items[1].querySelector("svg.listen")?.getAttribute("aria-label")).toBe("Listened");
     // Each ranked read says its place in its year (D-101).
     expect(items.map((li) => text(li.querySelector(".detail-rank")))).toEqual(["#1 in 2025", "", "#3 in 2022"]);
+  });
+
+  it("names the copy on the listen that says one, under its dates (task 5.53)", () => {
+    const [latest, listen, first] = TWICE_HEARD.history;
+    const doc = render({ ...TWICE_HEARD, history: [latest, { ...listen, copy: "Full cast" }, first] });
+    const lines = [...doc.querySelectorAll(".detail-history > li .v")];
+    expect(lines.map((v) => v.querySelector("br")?.nextSibling?.textContent ?? null)).toEqual([null, "Listened · Full cast", null]);
   });
 
   it("heads the history Read 2× · Listened 1×", () => {

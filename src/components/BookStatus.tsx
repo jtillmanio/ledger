@@ -12,6 +12,7 @@ import ClosingCard from "@/components/ClosingCard";
 import {
   NAMES, useBookWrite, type BookStatusName, type BookWriteArgs, type BookWritten, type WithNote,
 } from "@/components/useBookWrite";
+import WhichCopy, { asksWhich, stillYours, type Audiobook } from "@/components/WhichCopy";
 import { startAfterFinish } from "@/lib/finish-date";
 import { listenGlyph, readWhen, type Precision } from "@/lib/format";
 import { parkable } from "@/lib/parked";
@@ -28,12 +29,13 @@ type Opener = "read" | "started" | "finished" | "status" | "past";
  * The open date control (task 1.17b). `one` is a single date, from the date line's *Started* or
  * *Finished*, or `fresh`: *Started* offered right after *Reading* or *Listening* was set, where
  * the status is already saved and only another day is a write. `both` is *Read*: *Started* and
- * *Finished* together, one Save; `touched` says the start was changed, the only time it is sent.
+ * *Finished* together, one Save; `touched` says the start was changed, the only time it is sent;
+ * `copyId` is which of your audiobook copies a finish from Listening was (task 5.53), null for *Not sure*.
  * `past` is *Add a past read* (task 1.17c): its form holds its own dates and Save (`AddPastRead`).
  */
 type Editing =
   | { kind: "one"; what: DateFor; value: FinishValue; opener: Opener; fresh?: boolean }
-  | { kind: "both"; start: FinishValue; finish: FinishValue; touched: boolean; opener: "read" }
+  | { kind: "both"; start: FinishValue; finish: FinishValue; touched: boolean; copyId: number | null; opener: "read" }
   | { kind: "past"; opener: "past" };
 
 /** The read list loads only when a row with several reads is open and *All reads* is pressed (task 1.17b),
@@ -114,6 +116,11 @@ function startValue(d: Finish): FinishValue {
  * row back puts focus on its badge. The row's `⋯` offers the same *Park*, through
  * this control's own write.
  *
+ * **Which copy** (task 5.53, D-249; `WhichCopy`): a finish from Listening of a book you own two
+ * audiobook copies of or more asks it after the dates, *Not sure* chosen. The copies come with the
+ * reads, or from `audiobooks` where the page has them (the sheet). *All reads* shows for a lone
+ * listen of such a book too, or its copy could never be said later.
+ *
  * The date line (task 1.17, data model 2.18): while Reading or Listening, *Started …*; once
  * Read, *Started …* and *Finished …*. Each is a button named with the date it
  * holds and opens the same four-choice control (*Today · Pick a date · Year
@@ -155,7 +162,7 @@ function startValue(d: Finish): FinishValue {
 export default function BookStatus({
   bookId, status = "to_read", finishedOn = null, precision = "none", startedOn = null, startPrecision = "none",
   listened = false, title: given, menu = true, glyph: showGlyph = true, owned, copies, expanded = false, readCount,
-  start: startButton = false,
+  start: startButton = false, audiobooks,
 }: {
   /** *Start reading* after the badge on a To read or Unlisted row (task 5.30): the Library's search results. */
   start?: boolean;
@@ -171,6 +178,8 @@ export default function BookStatus({
   owned?: readonly OwnedCopy[];
   /** How many of each format, sent only when the row has several of one (task 5.53). */
   copies?: Record<OwnedCopy, number>;
+  /** The audiobook copies you own, when the page already knows them (the sheet, task 5.53); else they load with the reads. */
+  audiobooks?: readonly Audiobook[];
 }) {
   const router = useRouter();
   const bookWrite = useBookWrite();
@@ -211,9 +220,15 @@ export default function BookStatus({
   const dated = saved.status === "reading" || saved.status === "listening" || saved.status === "read";
   // The book's reads load once its row is open on a dated status, and again after any save or undo. With a
   // known count (the sheet and the page), only once *All reads* is pressed.
-  const { reads, failed: readsFailed, reload } =
+  const { reads, copies: loadedCopies, failed: readsFailed, reload } =
     useReads(bookId, open && dated && (readCount === undefined || showReads));
   const readTotal = reads?.length ?? readCount ?? 0;
+  const heard = audiobooks ?? loadedCopies;
+  const severalHeard = asksWhich(heard);
+  /** A finish from Listening asks which copy it was; a correction of a Read book doesn't (*All reads* does). */
+  const asksCopy = saved.status === "listening" && severalHeard;
+  const listsReads = readTotal > 1
+    || (readTotal === 1 && severalHeard && (reads ? reads[0].format === "audio" : saved.listened));
 
   // A refresh after a save brings the server's row back: keep it, not the last local guess.
   const props = { status, finishedOn, precision, startedOn, startPrecision, listened };
@@ -289,7 +304,7 @@ export default function BookStatus({
   }, [openedBy]);
 
   async function write(
-    next: Status, dates: { finish?: FinishValue; start?: FinishValue } = {}, name = title, hold = false,
+    next: Status, dates: Pick<BookWriteArgs, "finish" | "start" | "copyId"> = {}, name = title, hold = false,
     toast: Pick<BookWriteArgs, "detail" | "action" | "onEnd"> = {},
   ): Promise<{ written: BookWritten; withNote: WithNote } | null> {
     setSaving(true);
@@ -343,8 +358,10 @@ export default function BookStatus({
   function editBoth() {
     setFailed(false);
     setRefused(null);
+    // A copy added on the book's sheet since this row opened is one to ask about.
+    if (saved.status === "listening" && !audiobooks) void reload();
     setEditing({
-      kind: "both", opener: "read", touched: false,
+      kind: "both", opener: "read", touched: false, copyId: null,
       start: initialFinish(saved.start, "none"),
       finish: saved.status === "read" ? initialFinish(saved.finish) : initialFinish(null),
     });
@@ -420,7 +437,9 @@ export default function BookStatus({
   async function save() {
     if (!editing || saving || reasons.save || editing.kind === "past") return;
     if (editing.kind === "both") {
-      const done = await write("read", { finish: editing.finish, ...(editing.touched && { start: editing.start }) });
+      const done = await write("read", {
+        finish: editing.finish, ...(editing.touched && { start: editing.start }), ...(asksCopy && { copyId: stillYours(heard, editing.copyId) }),
+      });
       if (done) closeEditor();
       return;
     }
@@ -579,7 +598,7 @@ export default function BookStatus({
               </button>
             )}
             {/* A book read more than once lists every read (task 1.17b). */}
-            {readTotal > 1 && (
+            {listsReads && (
               <AllReadsToggle count={readTotal} open={showReads} listId={readsId}
                 onToggle={() => setShowReads((o) => !o)} />
             )}
@@ -597,14 +616,14 @@ export default function BookStatus({
           </p>
         )}
         {dated && readsFailed && <ReadsFailed />}
-        {dated && reads && reads.length > 1 && showReads && (
+        {dated && reads && listsReads && showReads && (
           <Suspense fallback={null}>
-            <AllReads id={readsId} bookId={bookId} title={title} reads={reads} onChanged={() => void reload()} />
+            <AllReads id={readsId} bookId={bookId} title={title} reads={reads} copies={heard} onChanged={() => void reload()} />
           </Suspense>
         )}
         {editing?.kind === "past" && (
           <Suspense fallback={null}>
-            <AddPastRead bookId={bookId} title={title} onClose={() => closeEditor()}
+            <AddPastRead bookId={bookId} title={title} copies={heard} onClose={() => closeEditor()}
               onLogged={() => { setShowReads(true); void reload(); }} onUndone={() => void reload()} />
           </Suspense>
         )}
@@ -632,6 +651,10 @@ export default function BookStatus({
             <FinishDate value={editing.finish} what="finish" name={`finished-${bookId}`}
               onChange={(finish) => { setRefused(null); setEditing({ ...editing, finish }); }} />
             <p id={finishReasonId} className="small muted sheet-reason" aria-live="polite">{reasons.finish}</p>
+            {asksCopy && (
+              <WhichCopy copies={heard} value={editing.copyId} name={`which-${bookId}`}
+                onChange={(copyId) => { setRefused(null); setEditing({ ...editing, copyId }); }} />
+            )}
             <div className="btnrow finish-actions">
               <button type="button" className="btn sm" aria-disabled={Boolean(reasons.save) || saving || undefined}
                 aria-describedby={describedBy} onClick={() => void save()}>

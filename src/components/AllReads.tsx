@@ -7,6 +7,7 @@ import FinishDate, {
 } from "@/components/FinishDate";
 import { Headphones } from "@/components/nav/Icons";
 import { useUndo } from "@/components/Undo";
+import WhichCopy, { asksWhich, copyWords, stillYours, type Audiobook } from "@/components/WhichCopy";
 import type { BookRead } from "@/db/queries";
 import { startAfterFinish } from "@/lib/finish-date";
 import type { Precision } from "@/lib/format";
@@ -77,6 +78,54 @@ function useRedate() {
   }, [router, push]);
 }
 
+type CopyArgs = {
+  bookId: string;
+  readId: number;
+  /** The title, for the toast. */
+  name: string;
+  copyId: number | null;
+  /** The copy in words, for the toast. */
+  words: string;
+  /** Runs once the server has saved, and once an Undo has taken it back, before the page refreshes. */
+  onChanged: () => void;
+};
+
+/**
+ * Say which of your audiobook copies a listen was (task 5.53, D-249): `PATCH /api/progress/book/read`, a page
+ * refresh, and a toast whose Undo is `DELETE` with the server's own `{ copied }`. Resolves `{ refused }` on a 400
+ * (nothing was written) and `{ copied }` when it saved; anything else throws.
+ */
+function useSetCopy() {
+  const router = useRouter();
+  const { push } = useUndo();
+  return useCallback(async ({
+    bookId, readId, name, copyId, words, onChanged,
+  }: CopyArgs): Promise<{ refused: string } | { copied: true }> => {
+    const send = (method: "PATCH" | "DELETE", body: unknown) => fetch("/api/progress/book/read", {
+      method, headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+    });
+    const res = await send("PATCH", { bookId, readId, copyId });
+    if (res.status === 400) {
+      const { error } = (await res.json()) as { error?: string };
+      return { refused: error ?? "the server refused it" };
+    }
+    if (!res.ok) throw new Error("copy failed");
+    const { copied } = (await res.json()) as { copied: unknown };
+    onChanged();
+    router.refresh();
+    push({
+      label: `${name}: copy changed`,
+      detail: `Listened · ${words}`,
+      undo: async () => {
+        if (!(await send("DELETE", { copied })).ok) throw new Error("undo failed");
+        onChanged();
+        router.refresh();
+      },
+    });
+    return { copied: true };
+  }, [router, push]);
+}
+
 type Format = "text" | "audio";
 
 type LogArgs = {
@@ -86,6 +135,8 @@ type LogArgs = {
   start: FinishValue;
   finish: FinishValue;
   format: Format;
+  /** Which of your audiobook copies a listen was (task 5.53); null for *Not sure*. */
+  copyId: number | null;
   /** Runs once the server has saved, before the page refreshes. */
   onSaved: () => void;
   /** Runs once an Undo has taken the read back, before the page refreshes. */
@@ -102,12 +153,12 @@ function useLogPastRead() {
   const router = useRouter();
   const { push } = useUndo();
   return useCallback(async ({
-    bookId, name, start, finish, format, onSaved, onUndone,
+    bookId, name, start, finish, format, copyId, onSaved, onUndone,
   }: LogArgs): Promise<{ refused: string } | { logged: true }> => {
     const res = await fetch("/api/progress/book/read", {
       method: "PUT",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ bookId, start: toChoice(start), finish: toChoice(finish), format }),
+      body: JSON.stringify({ bookId, start: toChoice(start), finish: toChoice(finish), format, ...(copyId !== null && { copyId }) }),
     });
     if (res.status === 400 || res.status === 409) {
       const { error } = (await res.json()) as { error?: string };
@@ -144,19 +195,22 @@ const AFTER_FINISH = "That's after the day you finished.";
 /**
  * *Add a past read* (task 1.17c, D-191; mockup `blist`, frame d): on a Read book's date line, an earlier
  * (or later) read with its dates and format. *Started* opens on *No date* (a start is optional),
- * *Finished* on *Today*, *Format* on **Read**, or **Listened** for a listen (sent as `text` / `audio`).
+ * *Finished* on *Today*, *Format* on **Read**, or **Listened** for a listen (sent as `text` / `audio`),
+ * which asks which of your audiobook copies it was when you own several (task 5.53).
  * A start after the finish shows 1.17's reason under *Started*, Save is `aria-disabled` and nothing is
  * sent; the server's 400 or 409 shows its reason under Save. A confirm logs the read (`useLogPastRead`),
  * `onLogged` opens *All reads (n)* on it, and `onClose` puts focus back on *Add a past read*, as Cancel
  * and Esc (the status control's) do. It loads with *All reads*, never with the page.
  */
-export function AddPastRead({ bookId, title, onClose, onLogged, onUndone }: {
-  bookId: string; title: string; onClose: () => void; onLogged: () => void; onUndone: () => void;
+export function AddPastRead({ bookId, title, copies, onClose, onLogged, onUndone }: {
+  bookId: string; title: string; copies: readonly Audiobook[]; onClose: () => void; onLogged: () => void; onUndone: () => void;
 }) {
   const log = useLogPastRead();
   const [start, setStart] = useState(() => initialFinish(null, "none"));
   const [finish, setFinish] = useState(() => initialFinish(null));
   const [format, setFormat] = useState<Format>("text");
+  const [copyId, setCopyId] = useState<number | null>(null);
+  const asksCopy = format === "audio" && asksWhich(copies);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
@@ -177,7 +231,7 @@ export function AddPastRead({ bookId, title, onClose, onLogged, onUndone }: {
     setFailed(false);
     setRefused(null);
     try {
-      const done = await log({ bookId, name: title, start, finish, format, onSaved: onLogged, onUndone });
+      const done = await log({ bookId, name: title, start, finish, format, copyId: asksCopy ? stillYours(copies, copyId) : null, onSaved: onLogged, onUndone });
       if ("refused" in done) setRefused(`Not saved: ${done.refused}.`);
       else onClose();
     } catch {
@@ -207,6 +261,10 @@ export function AddPastRead({ bookId, title, onClose, onLogged, onUndone }: {
           ))}
         </fieldset>
       </div>
+      {asksCopy && (
+        <WhichCopy copies={copies} value={copyId} name={`past-which-${bookId}`}
+          onChange={(id) => { setRefused(null); setCopyId(id); }} />
+      )}
       <div className="btnrow finish-actions">
         <button type="button" className="btn sm" aria-disabled={Boolean(blocked) || saving || undefined}
           aria-describedby={describedBy} onClick={() => void save()}>
@@ -228,7 +286,9 @@ type Day = { on: string | null; precision: Precision };
 const started = (r: BookRead): Day => ({ on: r.started_on, precision: r.started_on_precision });
 const finished = (r: BookRead): Day => ({ on: r.finished_on, precision: r.finished_on_precision });
 
-type Editing = { id: number; what: DateFor; value: FinishValue };
+/** The control open on one read: one of its dates, or which copy a listen was (task 5.53). */
+type Editing = { id: number } & ({ what: DateFor; value: FinishValue } | { what: "copy"; copyId: number | null });
+type Part = Editing["what"];
 
 /**
  * Every read of a book, oldest first (task 1.17b, D-131; mockup `blist`, last
@@ -239,18 +299,24 @@ type Editing = { id: number; what: DateFor; value: FinishValue };
  * on the server. A start after the finish shows 1.17's reason under the control
  * and the Save is `aria-disabled`; the server's 400 shows the same way. Closing
  * the control, any way, puts focus back on the button that opened it.
+ *
+ * A listen of a book you own several audiobook copies of, or one that already names
+ * its copy, also has *Listened · Full cast* (*Listened · not sure* with none; task 5.53,
+ * D-249): a button that opens the same question the finish asks, with its own Save, toast
+ * and Undo. A Save that changes nothing sends nothing. A text read has none.
  */
-export default function AllReads({ bookId, title, reads, id, onChanged }: {
-  bookId: string; title: string; reads: BookRead[]; id: string; onChanged: () => void;
+export default function AllReads({ bookId, title, reads, copies, id, onChanged }: {
+  bookId: string; title: string; reads: BookRead[]; copies: readonly Audiobook[]; id: string; onChanged: () => void;
 }) {
   const redate = useRedate();
+  const setCopy = useSetCopy();
   const [editing, setEditing] = useState<Editing | null>(null);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
   const reasonId = useId();
   const buttons = useRef(new Map<string, HTMLButtonElement>());
-  const key = (readId: number, what: DateFor) => `${readId}-${what}`;
+  const key = (readId: number, what: Part) => `${readId}-${what}`;
   const read = editing ? reads.find((r) => r.id === editing.id) ?? null : null;
 
   function close() {
@@ -277,15 +343,25 @@ export default function AllReads({ bookId, title, reads, id, onChanged }: {
     return () => window.removeEventListener("keydown", onKey);
   }, [openKey]);
 
-  function open(r: BookRead, what: DateFor) {
+  /** The copy a listen names, when it is still yours. */
+  const named = (r: BookRead) => stillYours(copies, r.copy_id);
+  const parts = (r: BookRead): Part[] =>
+    (r.format === "audio" && (asksWhich(copies) || named(r) !== null) ? ["start", "finish", "copy"] : ["start", "finish"]);
+
+  function wordsOf(r: BookRead, what: Part): string {
+    if (what === "copy") return `Listened · ${copyWords(copies, r.copy_id)}`;
+    return what === "start" ? `Started ${dateWords(started(r))}` : `Finished ${dateWords(finished(r))}`;
+  }
+
+  function open(r: BookRead, what: Part) {
     setFailed(false);
     setRefused(null);
-    setEditing({ id: r.id, what, value: initialFinish(what === "start" ? started(r) : finished(r)) });
+    setEditing(what === "copy" ? { id: r.id, what, copyId: named(r) } : { id: r.id, what, value: initialFinish(what === "start" ? started(r) : finished(r)) });
   }
 
   /** Why the open control can't be saved: an unpicked or future day, or a start after its finish. */
   function why(): string | null {
-    if (!editing || !read) return null;
+    if (!editing || !read || editing.what === "copy") return null;
     const own = finishReason(editing.value, editing.what);
     if (own) return own;
     const day = storedDay(editing.value);
@@ -296,15 +372,24 @@ export default function AllReads({ bookId, title, reads, id, onChanged }: {
 
   async function save() {
     if (!editing || !read || reason || saving) return;
+    const copyId = editing.what === "copy" ? stillYours(copies, editing.copyId) : null;
+    if (editing.what === "copy" && copyId === named(read)) {
+      close();
+      return;
+    }
     setSaving(true);
     setFailed(false);
     setRefused(null);
     try {
-      const done = await redate({
-        bookId, readId: read.id, name: title,
-        ...(editing.what === "start" ? { start: editing.value } : { finish: editing.value }),
-        onSaved: onChanged, onUndone: onChanged,
-      });
+      const done = editing.what === "copy"
+        ? await setCopy({
+          bookId, readId: read.id, name: title, copyId, words: copyWords(copies, copyId), onChanged,
+        })
+        : await redate({
+          bookId, readId: read.id, name: title,
+          ...(editing.what === "start" ? { start: editing.value } : { finish: editing.value }),
+          onSaved: onChanged, onUndone: onChanged,
+        });
       if ("refused" in done) setRefused(`Not saved: ${done.refused}.`);
       else close();
     } catch {
@@ -324,8 +409,8 @@ export default function AllReads({ bookId, title, reads, id, onChanged }: {
               Read {i + 1}{r.format === "audio" && <> <Headphones label="Listened" /></>}
             </span>
             <span className="read-dates">
-              {(["start", "finish"] as const).map((what) => {
-                const words = `${what === "start" ? "Started" : "Finished"} ${dateWords(what === "start" ? started(r) : finished(r))}`;
+              {parts(r).map((what) => {
+                const words = wordsOf(r, what);
                 return (
                   <button key={what} type="button" className="btn sec sm" aria-label={`${words}, read ${i + 1}`}
                     ref={(el) => { if (el) buttons.current.set(key(r.id, what), el); else buttons.current.delete(key(r.id, what)); }}
@@ -337,8 +422,13 @@ export default function AllReads({ bookId, title, reads, id, onChanged }: {
             </span>
             {mine && (
               <>
-                <FinishDate value={mine.value} what={mine.what} name={`read-${r.id}-${mine.what}`}
-                  onChange={(value) => { setRefused(null); setEditing({ ...mine, value }); }} />
+                {mine.what === "copy" ? (
+                  <WhichCopy copies={copies} value={mine.copyId} name={`read-${r.id}-copy`} legend={`Which one, read ${i + 1}`}
+                    onChange={(copyId) => { setRefused(null); setEditing({ ...mine, copyId }); }} />
+                ) : (
+                  <FinishDate value={mine.value} what={mine.what} name={`read-${r.id}-${mine.what}`}
+                    onChange={(value) => { setRefused(null); setEditing({ ...mine, value }); }} />
+                )}
                 <div className="btnrow finish-actions">
                   <button type="button" className="btn sm" aria-disabled={Boolean(reason) || saving || undefined}
                     aria-describedby={reason || refused ? reasonId : undefined} onClick={() => void save()}>

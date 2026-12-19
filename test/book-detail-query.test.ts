@@ -104,7 +104,7 @@ describe("bookDetail (AC-3, AC-4)", () => {
     expect(d.history.map((r) => r.id)).toEqual([latest, heard, first]);
     expect(d.history[0]).toEqual({
       id: latest, format: "text", started_on: "2026-03-01", started_on_precision: "exact",
-      finished_on: "2026-03-17", finished_on_precision: "exact", days_taken: 16, year: 2026, year_rank: 1,
+      finished_on: "2026-03-17", finished_on_precision: "exact", days_taken: 16, year: 2026, year_rank: 1, copy: null,
     });
     // No exact start, no days taken; a listen is `audio`.
     expect(d.history[1]).toMatchObject({ format: "audio", days_taken: null, year: 2024, year_rank: null });
@@ -121,7 +121,7 @@ describe("bookDetail (AC-3, AC-4)", () => {
     expect(d.reads).toBe(1);
     expect(d.history).toEqual([{
       id: null, format: "text", started_on: null, started_on_precision: "none",
-      finished_on: "2019-07-01", finished_on_precision: "approximate", days_taken: null, year: 2019, year_rank: null,
+      finished_on: "2019-07-01", finished_on_precision: "approximate", days_taken: null, year: 2019, year_rank: null, copy: null,
     }]);
   });
 

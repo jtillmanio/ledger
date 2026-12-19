@@ -25,7 +25,9 @@ const HEARD = { id: "e2e-au-heard", title: "E2E Au Heard Once" };
 const SEEN = { id: "e2e-au-seen", title: "E2E Au Read Once" };
 const NOW = { id: "e2e-au-now", title: "E2E Au Listening Now" };
 const EYES = { id: "e2e-au-eyes", title: "E2E Au Reading Now" };
-const BOOKS = [BOTH, HEARD, SEEN, NOW, EYES];
+/** The finish's question (task 5.53): under a title the searches above don't match. */
+const WHICH = { id: "e2e-aw-which", title: "E2E Aw Two Versions" };
+const BOOKS = [BOTH, HEARD, SEEN, NOW, EYES, WHICH];
 
 async function withSql<T>(work: (sql: TestSql) => Promise<T>): Promise<T> {
   const sql = testSql();
@@ -164,4 +166,101 @@ test("Done: a book with a listen carries the glyph named Listened; one only read
   await expectNoAxeViolations(page, AXE);
   expect(await contrastFailures(page)).toEqual([]);
   await screenshot(page, info, "audiobooks-done");
+});
+
+// --- Task 5.53, 4 of 4 (TASK-281): which copy a listen was ------------------------------------------------
+
+const ASK = "Which one did you listen to?";
+/** WHICH being listened to, with these audiobooks and no read. */
+const listenTo = (...names: string[]) => withSql(async (sql) => {
+  await sql`DELETE FROM read_events WHERE book_id = ${WHICH.id}`;
+  await sql`DELETE FROM book_status WHERE book_id = ${WHICH.id}`;
+  await sql`DELETE FROM book_copies WHERE book_id = ${WHICH.id}`;
+  await sql`INSERT INTO book_status (user_id, book_id, status, started_on, started_on_precision)
+            VALUES (${E2E_USER}, ${WHICH.id}, 'listening', '2026-10-21', 'exact')`;
+  for (const name of names) await sql`INSERT INTO book_copies (book_id, format, name) VALUES (${WHICH.id}, 'audio', ${name})`;
+});
+/** The copy each of WHICH's reads names. */
+const listens = () => withSql((sql) => sql<{ name: string | null }[]>`
+  SELECT c.name FROM read_events r LEFT JOIN book_copies c ON c.id = r.copy_id WHERE r.book_id = ${WHICH.id} ORDER BY r.id`)
+  .then((rows) => rows.map((r) => r.name));
+
+/** The Library row of WHICH, opened, *Read* pressed. */
+async function finishing(page: Page) {
+  await page.goto("/books/list?q=E2E%20Aw");
+  const row = bookRow(page, WHICH.title);
+  await hydrated(row.locator(".status-toggle"));
+  await row.locator(".status-toggle").click();
+  await row.getByRole("group", { name: `Status of ${WHICH.title}` }).getByRole("button", { name: "Read", exact: true }).click();
+  await expect(row.getByRole("group", { name: "Finished", exact: true })).toBeVisible();
+  return row;
+}
+
+test("finishing a listen of a book with two audiobook copies asks which, by keyboard, with Undo; one copy isn't asked about (5.53 AC-1, AC-2)", { tag: ["@at-w390-light", "@at-w1280-light"] }, async ({ page }) => {
+  await listenTo("Jim Dale", "Full cast");
+  const row = await finishing(page);
+  const ask = row.getByRole("group", { name: ASK, exact: true });
+  await expect(ask.getByRole("radio")).toHaveCount(3);
+  await expect(ask.getByRole("radio", { name: "Not sure" })).toBeChecked();
+  await expectNoAxeViolations(page, AXE, ".which-copy");
+  await ask.getByRole("radio", { name: "Not sure" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await expect(ask.getByRole("radio", { name: "Full cast" })).toBeChecked();
+  await row.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(listens).toEqual(["Full cast"]);
+  await page.locator(".toast").getByRole("button", { name: "Undo" }).click();
+  await expect.poll(listens).toEqual([]);
+
+  await listenTo("Full cast");
+  const single = await finishing(page);
+  // The reads, and the copies with them, are in: nothing more is coming to ask with.
+  await page.waitForLoadState("networkidle");
+  await expect(single.getByRole("group", { name: ASK, exact: true })).toHaveCount(0);
+  await single.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(listens).toEqual([null]);
+});
+
+// One open row, resized: the question lays out by CSS alone.
+test("the question, and All reads' copy, meet the UX floor at every width, light and dark: 44px, axe, contrast, no --danger, screenshots (5.53 AC-4, AC-5)", { tag: "@at-w390-light" }, async ({ page }, info) => {
+  await listenTo("Jim Dale", "Full cast");
+  const row = await finishing(page);
+  const check = async (controls: Locator, name: string) => {
+    for (const [width, height] of [[360, 780], [390, 844], [412, 915], [768, 1024], [1024, 768], [1280, 800]] as const) {
+      await page.setViewportSize({ width, height });
+      expect(await controls.count(), name).toBeGreaterThan(0);
+      for (const c of await controls.all()) {
+        const at = `${await c.textContent()} ${name} ${width}px`;
+        const box = (await c.boundingBox())!;
+        expect(Math.min(box.width, box.height), at).toBeGreaterThanOrEqual(width < 768 ? 44 : 24);
+        const style = await computedStyle(c, ["background-color", "color", "border-color"]);
+        for (const token of ["--danger", "--danger-soft"]) expect(Object.values(style), at).not.toContain(await tokenColour(page, token));
+      }
+      await expectNoHorizontalScroll(page);
+      await controls.first().evaluate((el) => el.scrollIntoView({ block: "center" }));
+      for (const colorScheme of ["dark", "light"] as const) {
+        await page.emulateMedia({ colorScheme });
+        expect(await contrastFailures(page), `${name} ${width} ${colorScheme}`).toEqual([]);
+        await expectNoAxeViolations(page, colorScheme === "dark" ? ["color-contrast"] : AXE, ".which-copy");
+        await screenshot(page, info, `${name}-${width}-${colorScheme}`);
+      }
+    }
+  };
+  await check(row.locator(".which-copy label.opt"), "which-copy-finish");
+
+  // *Not sure* never blocks; *All reads* says it later, with Undo.
+  await row.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(listens).toEqual([null]);
+  await row.getByRole("button", { name: "All reads (1)" }).click();
+  const opener = (words: string) => row.getByRole("button", { name: `Listened · ${words}, read 1`, exact: true });
+  await opener("not sure").click();
+  await expect(row.getByRole("group", { name: "Which one, read 1", exact: true })).toBeVisible();
+  await check(row.locator(".reads button, .reads label.opt"), "which-copy-all-reads");
+  await row.getByRole("radio", { name: "Jim Dale" }).check();
+  await row.locator(".reads").getByRole("button", { name: "Save", exact: true }).click();
+  await expect(opener("Jim Dale")).toBeFocused();
+  expect(await listens()).toEqual(["Jim Dale"]);
+  await page.locator(".toast").getByRole("button", { name: "Undo" }).click();
+  await expect(opener("not sure")).toBeVisible();
+  expect(await listens()).toEqual([null]);
 });

@@ -193,7 +193,9 @@ export default function BookDetail({ book: b, as }: { book: Book; as: "sheet" | 
               {...(b.listens > 0 && { listened: true })}
               // Its logged reads, so *All reads* needs no fetch until pressed (task 0.14c): the read a status
               // holds with no log row (id null) is no row `useReads` would list.
-              readCount={b.history.filter((h) => h.id !== null).length} />
+              readCount={b.history.filter((h) => h.id !== null).length}
+              // What a listen can name (task 5.53), so the finish asks at once and a rename below shows in it.
+              audiobooks={b.copies.filter((c) => c.format === "audio")} />
           </div>
         </div>
         {plan && (
@@ -236,7 +238,8 @@ export default function BookDetail({ book: b, as }: { book: Book; as: "sheet" | 
                     Read {b.history.length - i}
                     {r.format === "audio" && <> <Headphones label="Listened" /></>}
                   </span>
-                  <span className="v plain">{readLine(r)}</span>
+                  {/* Which copy a listen was (task 5.53), when it says. */}
+                  <span className="v plain">{readLine(r)}{r.copy && <><br />Listened · {r.copy}</>}</span>
                   {r.year_rank !== null && r.year !== null && (
                     <span className="bdg dn mono detail-rank">#{r.year_rank} in {r.year}</span>
                   )}

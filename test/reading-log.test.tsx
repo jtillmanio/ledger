@@ -136,13 +136,16 @@ function renderBook(row: {
   started?: string | null; startPrecision?: "exact" | "approximate" | "none"; listened?: boolean;
   /** The book page's control (task 0.14c): drawn open, with the read count the page already has. */
   expanded?: boolean; readCount?: number;
+  /** The audiobook copies the sheet already has (task 5.53). */
+  audiobooks?: { id: number; format: "audio"; name: string | null }[];
 }) {
   act(() => root.render(
     <UndoProvider>
       <BookStatus bookId="wok" status={row.status}
         finishedOn={row.on ?? null} precision={row.precision ?? "none"}
         startedOn={row.started ?? null} startPrecision={row.startPrecision ?? "none"} listened={row.listened}
-        expanded={row.expanded} {...(row.readCount !== undefined && { readCount: row.readCount })} />
+        expanded={row.expanded} {...(row.readCount !== undefined && { readCount: row.readCount })}
+        {...(row.audiobooks && { audiobooks: row.audiobooks })} />
     </UndoProvider>,
   ));
 }
@@ -808,6 +811,208 @@ describe("the status control asks the dates (task 1.17b, D-131)", () => {
       expect(rules.length).toBeGreaterThanOrEqual(4);
       expect(rules.every((r) => !r.includes("--danger"))).toBe(true);
     });
+  });
+});
+
+describe("which copy a listen was (task 5.53, TASK-281)", () => {
+  const ASK = "Which one did you listen to?";
+  const own = async (...names: (string | null)[]) => {
+    const ids: number[] = [];
+    for (const name of names) {
+      ids.push((await sql`INSERT INTO book_copies (book_id, format, name) VALUES ('wok', 'audio', ${name}) RETURNING id`)[0].id);
+    }
+    return ids;
+  };
+  const listening = () => sql`INSERT INTO book_status (user_id, book_id, status, started_on, started_on_precision)
+    VALUES (${USER}, 'wok', 'listening', '2026-01-05', 'exact')`;
+  const LISTENING = { status: "listening", started: "2026-01-05", startPrecision: "exact" } as const;
+  /** One listen, finished 2025-03-19, naming `copyId`; the book is Read. */
+  async function heard(copyId: number | null) {
+    await sql`INSERT INTO book_status (user_id, book_id, status, finished_on, finished_on_precision)
+              VALUES (${USER}, 'wok', 'read', '2025-03-19', 'exact')`;
+    await sql`INSERT INTO read_events (user_id, book_id, finished_on, finished_on_precision, format, copy_id)
+              VALUES (${USER}, 'wok', '2025-03-19', 'exact', 'audio', ${copyId})`;
+  }
+  const HEARD = { status: "read", on: "2025-03-19", precision: "exact", listened: true } as const;
+  const legends = () => [...document.querySelectorAll("legend")].map((l) => l.textContent);
+  const options = (legend: string) => [...document.querySelectorAll("fieldset")]
+    .find((f) => f.querySelector("legend")!.textContent === legend)!.querySelectorAll<HTMLInputElement>("input");
+  const copies = async () => (await sql`SELECT copy_id FROM read_events WHERE book_id = 'wok' ORDER BY id`).map((r) => r.copy_id);
+  const read = () => button("Read", container.querySelector(".status-group")!);
+  /** A lazy chunk (*All reads*, *Add a past read*): wait until it is drawn. */
+  const press = async (name: string, drawn: string) => {
+    await click(button(name));
+    await vi.waitFor(async () => {
+      await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
+      expect(container.querySelector(drawn)).not.toBeNull();
+    }, { timeout: 5000, interval: 0 });
+  };
+
+  it("a finish from Listening asks it after the dates with two copies: Not sure first and chosen; the one chosen is stored, and Undo takes the read back", async () => {
+    const [, full] = await own("Jim Dale", "Full cast", null);
+    await listening();
+    renderBook(LISTENING);
+    await expand();
+    await click(read());
+    expect(legends()).toEqual(["Started", "Finished", ASK]);
+    const inputs = [...options(ASK)];
+    expect(inputs.map((i) => i.closest("label")!.textContent)).toEqual(["Not sure", "Jim Dale", "Full cast", "No name"]);
+    expect(inputs.map((i) => [i.type, i.checked])).toEqual([["radio", true], ["radio", false], ["radio", false], ["radio", false]]);
+    expect(new Set(inputs.map((i) => i.name)).size).toBe(1);
+
+    await click(radio("Full cast", ASK));
+    await click(button("Save"));
+    expect(await copies()).toEqual([full]);
+    await click(button("Undo"));
+    expect(await copies()).toEqual([]);
+    expect(await status()).toMatchObject({ status: "listening" });
+  });
+
+  it("left on Not sure, it never blocks: the listen is saved naming no copy", async () => {
+    await own("Jim Dale", "Full cast");
+    await listening();
+    renderBook(LISTENING);
+    await expand();
+    await click(read());
+    expect(button("Save").getAttribute("aria-disabled")).toBeNull();
+    await click(button("Save"));
+    expect(await copies()).toEqual([null]);
+  });
+
+  it("isn't asked with one copy, nor of a finish from Reading, nor of a correction", async () => {
+    await own("Full cast");
+    await listening();
+    renderBook(LISTENING);
+    await expand();
+    await click(read());
+    expect(legends()).toEqual(["Started", "Finished"]);
+    await click(button("Cancel"));
+
+    // A second copy, added on the sheet while this row is open, is asked about.
+    await own("Jim Dale");
+    await click(read());
+    expect(legends()).toEqual(["Started", "Finished", ASK]);
+    await click(button("Cancel"));
+
+    await click(button("Reading", container.querySelector(".status-group")!));
+    await click(read());
+    expect(legends()).toEqual(["Started", "Finished"]);
+    await click(button("Save"));
+    await click(read());
+    expect(legends()).toEqual(["Started", "Finished"]);
+    expect(await copies()).toEqual([null]);
+  });
+
+  it("on the sheet, which has the copies, the question is there with no request for them", async () => {
+    const ids = await own("Jim Dale", "Full cast");
+    await listening();
+    renderBook({ ...LISTENING, expanded: true, readCount: 0,
+      audiobooks: [{ id: ids[0], format: "audio", name: "Jim Dale" }, { id: ids[1], format: "audio", name: "Full cast" }] });
+    await click(read());
+    expect(legends()).toContain(ASK);
+    expect(requests).toEqual([]);
+  });
+
+  it("a copy that goes from the sheet while it is chosen reads as Not sure, and the finish saves none", async () => {
+    const [dale, full, dramatised] = await own("Jim Dale", "Full cast", "Dramatised");
+    await listening();
+    const sheet = (...ids: number[]) => renderBook({ ...LISTENING, expanded: true, readCount: 0,
+      audiobooks: ids.map((id) => ({ id, format: "audio", name: `copy ${id}` })) });
+    sheet(dale, full, dramatised);
+    await click(read());
+    await click(radio(`copy ${full}`));
+    await sql`DELETE FROM book_copies WHERE id = ${full}`;
+    sheet(dale, dramatised);
+    expect([...options(ASK)].map((i) => i.checked)).toEqual([true, false, false]);
+    await click(button("Save"));
+    expect(await copies()).toEqual([null]);
+  });
+
+  it("All reads (1) shows for a lone listen with two copies: not sure, then Jim Dale with its own Save, toast and Undo (AC-4)", async () => {
+    const [dale] = await own("Jim Dale", "Full cast");
+    await heard(null);
+    renderBook(HEARD);
+    await expand();
+    await press("All reads (1)", ".reads");
+    const opener = (words: string) => button(`Listened · ${words}`);
+    expect(opener("not sure").getAttribute("aria-label")).toBe("Listened · not sure, read 1");
+    await click(opener("not sure"));
+    expect(legends()).toEqual(["Which one, read 1"]);
+
+    // Saving what it holds sends nothing, and focus goes back.
+    const before = requests.length;
+    await click(button("Save"));
+    expect(requests).toHaveLength(before);
+    expect(document.activeElement).toBe(opener("not sure"));
+
+    await click(opener("not sure"));
+    await click(radio("Jim Dale"));
+    await click(button("Save"));
+    expect(await copies()).toEqual([dale]);
+    expect(document.activeElement).toBe(opener("Jim Dale"));
+    expect(document.querySelector(".toast-label")!.textContent).toBe("this book: copy changed");
+    await click(button("Undo"));
+    expect(await copies()).toEqual([null]);
+    expect(opener("not sure")).toBeDefined();
+
+    await click(opener("not sure"));
+    await key("Escape");
+    expect(legends()).toEqual([]);
+    expect(document.activeElement).toBe(opener("not sure"));
+  });
+
+  it("a text read has no copy to say, and a lone listen with one copy no All reads line", async () => {
+    const [dale] = await own("Jim Dale");
+    await heard(null);
+    renderBook(HEARD);
+    await expand();
+    expect([...container.querySelectorAll("button")].some((b) => /^All reads/.test(b.textContent!))).toBe(false);
+
+    // A second read brings the list: nothing to say with one copy, until the listen already names it.
+    await sql`INSERT INTO read_events (user_id, book_id, finished_on, finished_on_precision) VALUES (${USER}, 'wok', '2009-07-01', 'approximate')`;
+    await expand();
+    await expand();
+    await press("All reads (2)", ".reads");
+    const lines = () => [...container.querySelectorAll(".reads li")].map((li) =>
+      [...li.querySelectorAll("button")].map((b) => b.textContent).filter((t) => t!.startsWith("Listened")));
+    expect(lines()).toEqual([[], []]);
+    await sql`UPDATE read_events SET copy_id = ${dale} WHERE format = 'audio'`;
+    await expand();
+    await expand();
+    expect(lines()).toEqual([[], ["Listened · Jim Dale"]]);
+  });
+
+  it("a copy removed since is refused under the control, and nothing is written", async () => {
+    const [dale] = await own("Jim Dale", "Full cast");
+    await heard(null);
+    renderBook(HEARD);
+    await expand();
+    await press("All reads (1)", ".reads");
+    await click(button("Listened · not sure"));
+    await click(radio("Jim Dale"));
+    await sql`DELETE FROM book_copies WHERE id = ${dale}`;
+    await click(button("Save"));
+    expect(container.querySelector(".reads .sheet-reason")!.textContent)
+      .toBe("Not saved: that isn't an audiobook copy you own of this book.");
+    expect(await copies()).toEqual([null]);
+  });
+
+  it("Add a past read asks it once Listened is chosen, and stores the copy", async () => {
+    const [, full] = await own("Jim Dale", "Full cast");
+    await heard(null);
+    renderBook(HEARD);
+    await expand();
+    await press("Add a past read", ".past-read");
+    expect(legends()).not.toContain(ASK);
+    await click(radio("Listened"));
+    expect(legends()).toEqual(["Started", "Finished", "Format", ASK]);
+    await click(radio("Full cast"));
+    // Back to Read: a text read names none, whatever was chosen.
+    await click(radio("Read", "Format"));
+    expect(legends()).not.toContain(ASK);
+    await click(radio("Listened"));
+    await click(button("Save", container.querySelector(".past-read")!));
+    expect(await copies()).toEqual([null, full]);
   });
 });
 
