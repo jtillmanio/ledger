@@ -260,6 +260,28 @@ describe("9.9 · the mockup's album frames (TASK-272)", () => {
     expect(moved).toEqual([["1", c], ["2", a], ["3", b]]);
   });
 
+  // D-244: an album's rating is 0.5 to 5; artist_progress counts skipped and parked albums, so the page shows them.
+  it("rates albums out of 5, and gives every counted album a place on the page", () => {
+    for (const id of SCREENS) expect(text(drawing(id)), id).not.toMatch(/\d\s*\/\s*10\b/);
+    expect(text(drawing("musicorder"))).toMatch(/\d(\.5)? \/ 5 /);
+    for (const w of WIDTHS) {
+      for (const f of frames("musicorder", w)) {
+        const listed = Number(/<b class="mono">\d+ \/ (\d+)<\/b>/.exec(f)![1]);
+        const n = (label: string) => Number(new RegExp(`<div class="ghead">${label} <span class="mu-n">(\\d+)<`).exec(f)![1]);
+        expect(n("To listen") + n("Everything else"), `${w}: the groups hold every listed album`).toBe(listed);
+      }
+    }
+    expect(text(frameWith("musicorder", "phone", "No releases left out."))).toContain("⊘ skipped");
+    expect(notes("musicorder")).toMatch(/skipped or parked/);
+  });
+
+  // C11's button stays: TASK-276 redraws musicalbum from this sheet.
+  it("keeps Rank these songs by the tracks", () => {
+    for (const w of ["phone", "tab", "desk"] as const) {
+      expect(text(frameWith("musicalbumedit", w, "Editions on MusicBrainz")), w).toContain("Rank these songs");
+    }
+  });
+
   it("points the artist page's and album sheet's notes at the variants", () => {
     expect(notes("musicartist")).toContain("musicorder");
     expect(notes("musicalbum")).toContain("musicalbumedit");
