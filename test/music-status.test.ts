@@ -129,14 +129,15 @@ describe("the listen log (AC-2)", () => {
   });
 
   it("links a listen to the one just before its day, an undated one first, as a rewatch does (8.3)", async () => {
-    for (const on of ["2026-10-01", "2026-12-01", "2026-11-01", "2026-11-01", null]) {
+    for (const on of ["2026-10-01", "2026-12-01", "2026-11-01", "2026-11-01", null, "2026-12-10"]) {
       await ok({ albumId: ALBUM, status: "listened", listenedOn: on });
     }
-    const [oct, dec, nov, nov2, undated] = await events();
+    const [oct, dec, nov, nov2, undated, last] = await events();
     expect(dec.relisten_of).toBe(oct.id);
     expect(nov.relisten_of).toBe(oct.id);
     expect(nov2.relisten_of).toBe(nov.id); // two on one day: the later logged follows the earlier
     expect(undated).toMatchObject({ listened_on: null, relisten_of: null });
+    expect(last.relisten_of).toBe(dec.id); // the latest by day, though three were logged after it
   });
 
   it("a listen's day is today, Eastern, when left out", async () => {
