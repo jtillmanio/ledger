@@ -1,7 +1,7 @@
 ---
 id: TASK-272
 title: 9.9 Albums from Spotify or by hand, and in your order (1 of 6) — the mockup's frames
-status: Review
+status: Done
 depends_on: [TASK-227]
 size: M
 model: sonnet
