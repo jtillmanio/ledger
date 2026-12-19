@@ -1,7 +1,7 @@
 ---
 id: TASK-280
 title: 5.53 Name your copies, and say which one you listened to (3 of 4) — your copies on the sheet and in the row menu
-status: Review
+status: Done
 depends_on: [TASK-279]
 size: M
 model: sonnet
@@ -121,7 +121,7 @@ No frame is redrawn: TASK-278 drew these in `bookdetail` and `blist`.
 
 ## Review log
 
-Verify R1 PASS (one browser test fails with and without this change: 6.43) | Schema R1 APPROVE | Spec R1 CHANGES (AC-5: the list took a pressed toggle's place and its focus) | CI R1 FAIL (quarter-close.spec.ts:286, w390-light and w1280-light: its fixture had nothing to suggest and leaned on another spec's books) → both fixed | Verify R2 PASS (same one) | Spec R2 APPROVE | CI R2 PASS | Audit R1 CHANGES (AC-5: dark contrast unproven) → dark pass added, with two small fixes from Spec R2 | UI R1 PASS (on the test database: development lacks TASK-279's migration) | Verify R3 PASS (same one) | Audit R2 PASS | Spec R3 APPROVE, follow-ups too
+Verify R1 PASS (one browser test fails with and without this change: 6.43) | Schema R1 APPROVE | Spec R1 CHANGES (AC-5: the list took a pressed toggle's place and its focus) | CI R1 FAIL (quarter-close.spec.ts:286, w390-light and w1280-light: its fixture had nothing to suggest and leaned on another spec's books) → both fixed | Verify R2 PASS (same one) | Spec R2 APPROVE | CI R2 PASS | Audit R1 CHANGES (AC-5: dark contrast unproven) → dark pass added, with two small fixes from Spec R2 | UI R1 PASS (on the test database: development lacks TASK-279's migration) | Verify R3 PASS (same one) | Audit R2 PASS | Spec R3 APPROVE, follow-ups too | CI R3 PASS
 
 ## Blocked
 
