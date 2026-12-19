@@ -1,7 +1,7 @@
 ---
 id: TASK-232
 title: 9.3 Albums: listened, rated, logged (1 of 3) — the album and track writes, the listen log and relistens
-status: In progress
+status: Review
 depends_on: [TASK-230]
 size: M
 model: opus
@@ -32,12 +32,12 @@ Each album can be marked to listen, listened or skipped, with a date and a ratin
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves all of it with `npm test`. TASK-234's merge ticks 9.3):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves all of it with `npm test`. TASK-234's merge ticks 9.3):
 marking an album listened twice appends two events and leaves one
 status row, and `artist_progress` counts the album once.
-- [ ] AC-2: Given an album listened once, marking it listened again appends a `listen_events` row whose relisten link names the first; the first has none.
-- [ ] AC-3: Given an 11-track album with track 4 skipped and tracks 1–3 listened, marking the album listened leaves track 4 skipped and marks tracks 5–11 listened; its Undo puts tracks 5–11 back unmarked and removes the event.
-- [ ] AC-4: A rating outside the approved range (0.5 to 5 in half steps, D-244) and a status outside the approved values answer 400 and write nothing; an Undo sent after a later write to the same album answers 409 and changes nothing (route tests).
+- [x] AC-2: Given an album listened once, marking it listened again appends a `listen_events` row whose relisten link names the first; the first has none.
+- [x] AC-3: Given an 11-track album with track 4 skipped and tracks 1–3 listened, marking the album listened leaves track 4 skipped and marks tracks 5–11 listened; its Undo puts tracks 5–11 back unmarked and removes the event.
+- [x] AC-4: A rating outside the approved range (0.5 to 5 in half steps, D-244) and a status outside the approved values answer 400 and write nothing; an Undo sent after a later write to the same album answers 409 and changes nothing (route tests).
 
 ## Out of scope
 
@@ -58,11 +58,14 @@ status row, and `artist_progress` counts the album once.
 
 ## Follow-ups
 
-- The write's shape, and an album marked listened before its tracks have loaded (nothing to mark, so they load unmarked) → docs/tasks/TASK-233-artist-page-and-album-sheet.md § Context (approved at plan)
+- The write's shape, and an open question: an album marked listened before its tracks have loaded, or while they load, has nothing to mark, so they load unmarked; the track load takes no follow lock (schema review R1) → docs/tasks/TASK-233-artist-page-and-album-sheet.md § Context (approved at plan)
 - Parking's hooks: a status write already clears `parked_on` on leaving Parked, and `parked` is refused until TASK-234 → docs/tasks/TASK-234-music-parked.md § Context (approved at plan)
 - A hidden album takes no status here, so *Bring back* needs its own write → docs/tasks/TASK-273-album-shaping-schema-and-writes.md § Context (approved at plan)
-- The status write's rules in the data model → docs/03-data-model.md § 2.21 (approved at plan)
-- Candidate decision: what an album's status write sets, and what its Undo compares → docs/review/decisions.md (approved at plan)
+- The status write's rules in the data model → docs/03-data-model.md § 2. Decisions (2.21) (approved at plan)
+- Candidate decision: what an album's status write sets, and what its Undo compares → docs/review/decisions.md § D-257 (approved at plan)
+- Schema review R1: after *listened* then back to *to listen*, a follow's Undo still takes the bare row away; the listens and track marks stay → not tracked: accepted as is, nothing is lost and a new follow writes the row again
+- Schema review R1: a NUL character in `notes` reaches Postgres and answers 500, as in watch's status route → not tracked: accepted as is, no keyboard types one and nothing is written
+- Test audit: ordering listens by id alone still passed the tests → not tracked: done in this PR (a sixth listen in *links a listen to the one just before its day*)
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
@@ -103,13 +106,15 @@ Approved 2026-12-19 in advance ("approve plan with recommendations").
 
 _Filled by /implement-task. One line per round._
 
+Verify R1 PASS | CI R1 PASS (10 shards, Claude's PR review: no issues) | Spec R1 APPROVE | Schema R1 APPROVE (4 minor) | Audit R1 PASS (one gap: listens ordered by day) → test added, fails under the mutation | Drift R1 update first (behind 1; main changed `src/db/`) → rebased | Verify R2 PASS (a first try failed to start: vitest under a lowercase c: path) | Follow-ups check R1 CHANGES (D-257 in the wrong table, the TASK-273 note) → fixed
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0

@@ -666,6 +666,18 @@ draft, answered at its plan gate:*
   deletes exactly what it wrote; a re-follow writes no row over one already
   there. *Not for me* is set only on an album still to listen.
 
+*The status write, 2026-12-19 (no migration, task 9.3, TASK-232, D-257):*
+
+- **Every *listened* appends a `listen_events` row**, its `relisten_of` the
+  album's latest listen on or before that day (an undated one first, two on
+  one day the later logged, as `watch_events.rewatch_of`), and marks the
+  album's unmarked tracks listened; a skipped track stays skipped. On an
+  album already listened the status row stays as it is.
+- **A track's mark never changes its album's status**, and no other status
+  touches a track or the log. An album *Not for me* takes no status.
+- **An undo compares the album's whole state** (its row, newest listen and
+  track marks) with what the write left, and refuses once any of it differs.
+
 **2.22 A listen is a read, and the log says it was a listen.** *Oct 2026,
 D-85; task 1.23, settled at its plan gate (owner, 2026-10-31 and 2026-11-03;
 migration 0021).* An audiobook finished is a book read: it counts in series,

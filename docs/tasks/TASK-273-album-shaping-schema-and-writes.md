@@ -39,6 +39,7 @@ The database holds your type on an album, the edition you chose, the order you'l
 - No `user_id` (D-91, hard rule 3). Every new table joins `src/db/export-tables.ts` (hard rule 7). A migration that drops or retypes a column ships `drizzle/down/<tag>.sql` and an up → down → up test (`.claude/rules/schema.md`). Production is only as new as the last Release: views that depend on others are dropped by `pg_depend`, and the migration is tested against the oldest live `etl/views.sql`.
 - `docs/03-data-model.md` § 4.1's 9.9 row says *Built* with the migration number, and § 2.21 gains the columns (D-246, D-247); `docs/DIAGRAMS.md` § 1 is redrawn.
 - Decisions: D-91, D-245, D-246, D-247. Rules: `.claude/rules/schema.md`. Hard rules 2, 3, 4 and 7.
+- *From TASK-232 (9.3, PR #514):* `saveAlbumStatus` (`src/db/music-writes.ts`) refuses any status on an album *Not for me* (D-257), so *Bring back* is this task's own write. The to-listen order hooks into every write that moves an album on or off To listen: `saveAlbumStatus` and `undoMusicStatus`, `hideAlbums` and `undoHide`, and `writeFollow` and `undoFollow` (9.2). `undoMusicStatus` compares the album's whole state (row, newest listen, track marks), so the album's place in the order has to join what it puts back.
 
 ## Acceptance criteria
 

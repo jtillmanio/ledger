@@ -28,6 +28,7 @@ You can park an album to put it away on purpose; it leaves To listen until the p
 - New browser specs carry the `music` area.
 - Decisions: D-105, D-182, MR-D24. Design: F1–F4; mockup `parked`.
 - *From TASK-200 (8.8, PR #488):* frames F1–F4 are in `design/MR-F-Unbuilt-1.dc.html`, not `MR-E-Review-*`. Watch's group set the pattern (D-233): `ParkedTitleRow` beside `ParkedRow`, `parkedReview` counting each medium apart (`books`, `watch`; music adds its own), the Inbox row's badge per medium (`parkedMedia`), and `ParkedReviewLine` taking `count` and `href`. Settings' *Review parked items* becomes *Review parked items, every medium* (E17; `mockups-index.md` gives it to 8.8, 9.3 and 10.3); 8.8 left it, since `test/e2e/settings.spec.ts` pins the label: music, the third medium, is the natural place.
+- *From TASK-232 (9.3, PR #514):* `saveAlbumStatus` (`src/db/music-writes.ts`) refuses `parked` until this task adds it to `ALBUM_STATUSES` with the day and the statuses it may be parked from. Leaving Parked is done: any status write clears `parked_on`, and `undoMusicStatus` puts the status and the day back (`test/music-status.test.ts`, *a parked album*).
 
 ## Acceptance criteria
 
