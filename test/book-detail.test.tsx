@@ -20,9 +20,9 @@ vi.mock("next/navigation", () => ({
 const { default: BookDetail, BookDetailSkeleton, historyLine } = await import("../src/components/BookDetail");
 const { UndoProvider } = await import("../src/components/Undo");
 
-const READ = (r: Partial<HistoryRead>): HistoryRead => ({ copy: null,
+const READ = (r: Partial<HistoryRead>): HistoryRead => ({
   id: 1, format: "text", started_on: null, started_on_precision: "none",
-  finished_on: null, finished_on_precision: "none", days_taken: null, year: null, year_rank: null, ...r,
+  finished_on: null, finished_on_precision: "none", days_taken: null, year: null, year_rank: null, copy: null, ...r,
 });
 
 function book(over: Partial<Book> = {}): Book {
