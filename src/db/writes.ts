@@ -2140,13 +2140,14 @@ export async function undoPlanMove(userId: string, move: PlanMove): Promise<bool
 /**
  * Several moves' one undo (task 2.7: *move the overage*): each move undone, last first, in one
  * transaction, so every row and ordinal they changed comes back. All or nothing: when one of them
- * has moved on since, the whole undo refuses and nothing is changed.
+ * has moved on since, the whole undo refuses and nothing is changed. `also` runs last in the same transaction.
  */
-export async function undoPlanMoves(userId: string, moves: PlanMove[]): Promise<boolean> {
+export async function undoPlanMoves(userId: string, moves: PlanMove[], also?: (tx: Tx) => Promise<void>): Promise<boolean> {
   const refused = Symbol("refused");
   try {
     return await db.transaction((tx) => inPlan(userId, tx, async () => {
       for (const move of [...moves].reverse()) await undoMoveIn(tx, userId, move, refused);
+      await also?.(tx);
       return true;
     }));
   } catch (e) {
@@ -2287,16 +2288,26 @@ export async function undoKeepQuarter(period: string): Promise<boolean> {
  * quarter* is no longer due for it (`planReminder`); an empty plan is allowed. True when it wrote the row,
  * false when the quarter was already recorded (a second press changes nothing). Throws `ClosedQuarter`,
  * writing nothing, for a quarter not open yet, through the plan writes' one check (`assertOpen`).
+ *
+ * The row keeps the quarter's books and words as planned then (task 5.62, D-253, D-256), the sheet's own budget
+ * (`plan_capacity_on` today), since closing the quarter moves books out of it; `quarterLookBack` reads them. A quarter
+ * already over keeps none, for the same reason.
  */
 export async function markQuarterPlanned(userId: string, period: Period): Promise<boolean> {
-  return db.transaction(async (tx) => {
+  return inPlan(userId, undefined, async (tx) => {
     await assertOpen(tx, userId, period);
-    return (await tx.insert(quarterPlanned).values({ period }).onConflictDoNothing()
+    const [budget] = await tx.execute<{ books: number; planned_words: number }>(sql`
+      SELECT books, planned_words FROM plan_capacity_on(${today()}::date)
+      WHERE user_id = ${userId} AND year = ${Number(period.slice(0, 4))} AND period = ${period}`);
+    // 'YYYY-Qn' sorts by date.
+    const figures = period < quarterOf(today()) ? {}
+      : { books: Number(budget?.books ?? 0), words: Number(budget?.planned_words ?? 0), carried: 0 };
+    return (await tx.insert(quarterPlanned).values({ period, ...figures }).onConflictDoNothing()
       .returning({ period: quarterPlanned.period })).length > 0;
   });
 }
 
-/** *Done planning*'s Undo (task 5.34): the quarter's row goes, and the reminder is due again. False when there was none. */
+/** *Done planning*'s Undo (task 5.34): the quarter's row goes, its figures with it, and the reminder is due again. False when there was none. */
 export async function undoQuarterPlanned(period: Period): Promise<boolean> {
   return (await db.delete(quarterPlanned).where(eq(quarterPlanned.period, period))
     .returning({ period: quarterPlanned.period })).length > 0;
@@ -2306,6 +2317,25 @@ export async function undoQuarterPlanned(period: Period): Promise<boolean> {
 
 /** What a carry did (task 5.35, TASK-213, D-210): the quarter it emptied of books in hand, the one it filled, and each book's move. */
 export type QuarterCarry = { quarter: Period; into: Period; moves: PlanMove[] };
+
+/**
+ * Add `n` (less than 0 for an undo) to what `quarter`'s close carried into the next one (task 5.62, D-256). A quarter
+ * with no recorded figures gains none.
+ */
+async function countCarried(tx: Tx, quarter: Period, n: number) {
+  await tx.update(quarterPlanned).set({ carried: sql`greatest(${quarterPlanned.carried} + ${n}, 0)` })
+    .where(and(eq(quarterPlanned.period, quarter), isNotNull(quarterPlanned.carried)));
+}
+
+/**
+ * The undo of a quarter's close (task 5.35): the carry's moves or a decision's, as `undoPlanMoves`, and each one that had
+ * gone into the next quarter is no longer counted as carried (task 5.62). False, changing nothing, when one has moved on since.
+ */
+export async function undoClose(userId: string, moves: PlanMove[]): Promise<boolean> {
+  return undoPlanMoves(userId, moves, async (tx) => {
+    for (const { from, to } of moves) if (isQuarter(from) && to === quarterAfter(from)) await countCarried(tx, from, -1);
+  });
+}
 
 /** The ended quarter's books in hand (Reading or Listening, a planned reread being read included), in plan order. */
 const inHandIn = (reader: Tx, userId: string, period: Period) =>
@@ -2328,6 +2358,7 @@ const inHandIn = (reader: Tx, userId: string, period: Period) =>
  * no `ClosedQuarter`. Answers the carry, whose `moves` `undoPlanMoves` undoes in one (each `prior.ordinal` is the place
  * the book had when it left, the earlier ones already gone, so undoing last first restores both quarters exactly); null
  * when nothing was in hand. The undo is for the moment: a book still Reading in the ended quarter carries again on the next run.
+ * The books it moves are counted on the ended quarter's record (`countCarried`, task 5.62); `undoClose` takes them off.
  */
 export async function carryEndedQuarter(userId: string, day = today()): Promise<QuarterCarry | null> {
   const quarter = endedQuarter(day);
@@ -2356,6 +2387,7 @@ export async function carryEndedQuarter(userId: string, day = today()): Promise<
         userId, bookId: r.bookId, period: into, ordinal: i + 1, reread: r.reread, addedAt: sql`now()`,
       })));
     }
+    await countCarried(tx, quarter, moves.length);
     return { quarter, into, moves };
   });
 }
@@ -2372,6 +2404,7 @@ export type Decided = { move: PlanMove } | { change: BookStatusChange };
  * you're in (`planMove`), *On deck* its end (task 5.33), *Someday* takes the plan row away and leaves the status (`planMove`
  * to Someday), *Park* is 5.15's park (`saveBookStatus`). The book must be To read, live and in the ended quarter's plan:
  * null, writing nothing, for any other (the route's 404). The undo puts it back at its ordinal in the ended quarter, To read.
+ * *Next quarter* counts as carried on the ended quarter's record (task 5.62), and `undoClose` takes it off.
  */
 export async function decideLeftover(userId: string, bookId: string, to: CloseDecision, day = today()): Promise<Decided | null> {
   const quarter = endedQuarter(day);
@@ -2389,8 +2422,11 @@ export async function decideLeftover(userId: string, bookId: string, to: CloseDe
     void start; void note;
     return { change };
   }
-  const end = to === "next" ? quarterOf(day) : to;
-  const move = await planMove(userId, bookId, quarter, end);
+  const move = await inPlan(userId, undefined, async (tx) => {
+    const moved = await planMove(userId, bookId, quarter, to === "next" ? quarterOf(day) : to, tx);
+    if (moved && to === "next") await countCarried(tx, quarter, 1);
+    return moved;
+  });
   return move ? { move } : null;
 }
 

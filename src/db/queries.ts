@@ -14,7 +14,8 @@ import {
 } from "@/lib/settings";
 import { DEFAULT_PLAN_OPENS_WEEKS, quarterAfter, quarterOf, reminderQuarter } from "@/lib/plan-open";
 import { today } from "@/lib/finish-date";
-import { endedQuarter, quarterStart } from "@/lib/quarter-close";
+import { quarterDaysTo, readingPace, type ReadingPace } from "@/lib/look-back";
+import { endedQuarter, quarterBefore, quarterStart } from "@/lib/quarter-close";
 import { DEFAULT_PARKED_CADENCE, isParkedCadence, reviewDue, type ParkedMedia, type ParkedReviewState } from "@/lib/parked";
 
 /* Raw SQL against the views in etl/views.sql. Drizzle's query builder is used
@@ -2207,6 +2208,75 @@ export async function endedQuarterInHand(userId: string, day = today()): Promise
       WHERE rp.user_id = ${userId} AND rp.period = ${endedQuarter(day)} AND rp.ordinal IS NOT NULL
         AND bs.status IN ('reading', 'listening')) AS yes`;
   return row.yes;
+}
+
+/** How the quarter before the one being planned went (task 5.62, TASK-302, D-253, D-256). */
+export type QuarterLookBack = {
+  /** The quarter looked back on, whether it is over on the day asked, and its days so far (all of them once it is). */
+  quarter: string; ended: boolean; days: number;
+  /** The books and words *Done planning* recorded; null when it recorded none (never tapped, or before 5.62). */
+  planned: { books: number; words: number } | null;
+  /** The books its close moved into the next quarter; null with no record, or while the quarter is still running. */
+  carried: number | null;
+  /** The reads finished in it: each read counts (D-65), a reread and a listen too, planned or not. */
+  read: { books: number; words: number };
+  /** How many of those reads were listens: in `read`, and not in the pace. */
+  listened: number;
+  /** Each book read that has no word count and no plausible page count, so it is in no word figure and not in the pace. */
+  noCount: { id: string; title: string }[];
+  /** Reads whose day in the quarter is approximate: in no other figure (data model 2.17). An undated read is in no quarter. */
+  noExactDay: number;
+  /** The reads' top-level genres, the most read first; a read counts once under each. */
+  genres: { genre: string; books: number }[];
+  /** Minutes a day read by eye; null with no such words. */
+  pace: ReadingPace | null;
+};
+
+/**
+ * *Look back before you plan* (task 5.62, TASK-302, D-253, D-256): how the quarter before `period` went, on `day` (the
+ * Eastern day, D-67). What was planned and carried is what its `quarter_planned` row recorded, so moving a book
+ * afterwards changes nothing; what was read, and the pace, are derived from `book_reads` on every call, never stored
+ * (hard rule 2). Words are `plan_book_words`' rule: the stated or estimated count, else pages x your words per page from
+ * 50 pages. The pace leaves listens out, as the budget it would set does (D-112), and is over the quarter's days so far
+ * while it is still running: the next quarter opens for planning before this one ends (5.34).
+ */
+export async function quarterLookBack(userId: string, period: string, day = today()): Promise<QuarterLookBack> {
+  const quarter = quarterBefore(period);
+  const end = quarterStart(period);
+  const ended = day >= end;
+  const [settings, [record], rows] = await Promise.all([
+    readingSettings(userId),
+    sql<{ books: number | null; words: number | null; carried: number | null }[]>`
+      SELECT books, words::float8 AS words, carried FROM quarter_planned WHERE period = ${quarter}`,
+    sql<{ id: string; title: string; format: string; precision: Precision; words: number | null; genres: string[] }[]>`
+      SELECT b.id, b.title, r.format, r.finished_on_precision AS precision,
+             COALESCE(b.word_count, CASE WHEN b.page_count >= 50
+                                         THEN b.page_count * COALESCE(rs.words_per_page, ${DEFAULT_WORDS_PER_PAGE}) END) AS words,
+             ${sql.unsafe(TOP_GENRES)} AS genres
+      FROM book_reads r
+      JOIN books b ON b.id = r.book_id AND b.deleted_at IS NULL
+      LEFT JOIN reading_settings rs ON rs.user_id = r.user_id
+      WHERE r.user_id = ${userId} AND r.finished_on >= ${quarterStart(quarter)}::date AND r.finished_on < ${end}::date
+      ORDER BY r.finished_on, b.title, b.id`,
+  ]);
+  const reads = rows.filter((r) => r.precision === "exact");
+  const wordsOf = (list: typeof reads) => list.reduce((n, r) => n + (r.words ?? 0), 0);
+  const genres = new Map<string, number>();
+  for (const g of reads.flatMap((r) => r.genres)) genres.set(g, (genres.get(g) ?? 0) + 1);
+  const days = quarterDaysTo(quarter, day);
+  const recorded = record !== undefined && record.books !== null && record.words !== null;
+  return {
+    quarter, ended, days,
+    planned: recorded ? { books: record.books!, words: record.words! } : null,
+    carried: recorded && ended ? record.carried : null,
+    read: { books: reads.length, words: wordsOf(reads) },
+    listened: reads.filter((r) => r.format === "audio").length,
+    noCount: [...new Map(reads.filter((r) => r.words === null).map((r) => [r.id, { id: r.id, title: r.title }])).values()],
+    noExactDay: rows.length - reads.length,
+    genres: [...genres].map(([genre, books]) => ({ genre, books }))
+      .sort((x, y) => y.books - x.books || x.genre.localeCompare(y.genre)),
+    pace: readingPace(wordsOf(reads.filter((r) => r.format === "text")), days, settings),
+  };
 }
 
 /** One row of the parked review (task 5.15, TASK-111): a Parked book, with what its row and the picker's header say. */

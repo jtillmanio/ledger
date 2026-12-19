@@ -576,11 +576,20 @@ export const quarterKeep = pgTable("quarter_keep", {
 // written by the plan sheet's button and deleted by its Undo. The owner's intent, so stored (hard rule 2);
 // whether *Plan the next quarter* is due is derived from today, the setting and these rows
 // (`planReminder`), never stored. No user_id (D-91). Migration 0042 records the quarter it lands in.
+// The figures (task 5.62, D-253, D-256) are facts of their day, as plan_acceptance.accepted_total is: closing a
+// quarter moves books out of it, so none can be read back afterwards. All three are NULL for a quarter recorded
+// before them (migration 0058 fills nothing in). What was read, and the pace, are derived (`quarterLookBack`).
 export const quarterPlanned = pgTable("quarter_planned", {
   period: text("period").primaryKey(),
   plannedAt: timestamp("planned_at", { withTimezone: true }).notNull().defaultNow(),
+  // The quarter's books and words when *Done planning* was tapped, as the sheet's budget counts them (plan_capacity_on).
+  books: integer("books"),
+  words: bigint("words", { mode: "number" }),
+  // The books its close moved into the next quarter: the carry (5.35) and the review's *Next quarter*, less their undos.
+  carried: integer("carried"),
 }, (t) => ({
   isQuarter: check("quarter_planned_period_check", sql`${t.period} ~ '^[0-9]{4}-Q[1-4]$'`),
+  figures: check("quarter_planned_figures_check", sql`num_nonnulls(${t.books}, ${t.words}, ${t.carried}) IN (0, 3)`),
 }));
 
 // The comics Up next queue (task 1.10, data model 2.16): one ordered list per

@@ -3,7 +3,7 @@ import { apiUserId, unauthorized } from "@/lib/auth";
 import { PLAN_PERIOD } from "@/lib/book-add";
 import { quarterClose } from "@/db/queries";
 import {
-  CLOSE_DECISIONS, ClosedQuarter, decideLeftover, parsePlanMove, undoPlanMove, undoPlanMoves, type CloseDecision, type PlanEnd, type PlanMove,
+  CLOSE_DECISIONS, ClosedQuarter, decideLeftover, parsePlanMove, undoClose, type CloseDecision, type PlanEnd, type PlanMove,
 } from "@/db/writes";
 
 export const runtime = "nodejs";
@@ -21,7 +21,8 @@ export const runtime = "nodejs";
  *   (which `DELETE /api/progress/book` takes back with `{ change }`, as every status write's). 400 for a `to` that isn't
  *   one; 404, writing nothing, when the book isn't To read and planned in the ended quarter.
  * - DELETE `{ move }` (a decision's undo) or `{ moves }` (the carry's): the books back at their old places. 409 when one
- *   has moved on since, and then nothing is changed.
+ *   has moved on since, and then nothing is changed. A book that had gone into the next quarter is no longer counted as
+ *   carried on the ended quarter's record (`undoClose`, task 5.62).
  */
 export async function GET() {
   const userId = await apiUserId();
@@ -55,11 +56,11 @@ export async function DELETE(req: Request) {
   if (move !== undefined) {
     const parsed = parsePlanMove(move, isEnd);
     if (!parsed) return bad(MOVE);
-    undone = await undoPlanMove(userId, parsed);
+    undone = await undoClose(userId, [parsed]);
   } else if (Array.isArray(moves) && moves.length > 0 && moves.length <= MAX_MOVES) {
     const parsed = moves.map((m) => parsePlanMove(m, isEnd));
     if (!parsed.every((m): m is PlanMove => m !== undefined)) return bad(MOVE);
-    undone = await undoPlanMoves(userId, parsed);
+    undone = await undoClose(userId, parsed);
   } else {
     return bad("send { move } (a decision's) or { moves } (the carry's)");
   }

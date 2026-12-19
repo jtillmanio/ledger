@@ -28,6 +28,10 @@ Planning the next quarter opens with how the last one went, and offers a budget 
 - **Choosing the pace** changes every budget in the app, so the line says that. Its Undo puts the old setting back (`PaceSettings.tsx` has the write), and the sheet's budget follows at once (2.0c).
 - The browser suite is near its ceiling (D-161, 6 min a shard): prove in vitest what vitest can, keep new specs to what needs a browser, and read CI's `e2e-budget` summary.
 - Decisions: D-253, D-156, D-204, D-210. Rules: `.claude/rules/ui.md`. Design: `design/mockups.html` § `plan` (TASK-294). Hard rule 6.
+- *From TASK-302 (5.62, PR #512):* the data is `quarterLookBack(userId, period, day)` in `src/db/queries.ts` (`period` is the quarter being planned; the answer is about the one before it). No route reads it yet. *Plan at N* saves `pace.offer`, which can differ from `pace.minutes`; `pace.setting` is what Undo puts back.
+- *From TASK-302 (5.62, PR #512):* the pace counts text reads only (D-256), though a listen is in *4 read* and in the words; `listened` says how many, so the card can say why the pace looks low. The roadmap's "the words finished in the quarter" reads as if listens counted.
+- *From TASK-302 (5.62, PR #512):* the next quarter opens two weeks before this one ends, so the card often shows a quarter still running: `ended` is false, `carried` is null and the pace is over `days` so far. Once it has ended, `carried` is what has been carried *so far*: it grows as *Left from Q4* is decided.
+- *From TASK-302 (5.62, PR #512), open question for the plan:* the frame names the books carried and still to decide, but the record keeps only how many were carried. Names can come from `quarterClose` (`carried`, `decide`), which follows the plan as it is now; does the card show the count, or the names?
 
 ## Acceptance criteria
 
