@@ -65,7 +65,10 @@ describe("the toggle (AC-2)", () => {
     it(`writes one ${format} row, stays one on a repost, and its undo leaves none`, async () => {
       const first = await post({ bookId: "dune", format, owned: true });
       expect(first.status).toBe(200);
-      expect(await first.json()).toEqual({ ok: true, prior: false });
+      // The copy it added, so its undo takes back that one alone (5.53, TASK-280).
+      expect(await first.json()).toEqual({
+        ok: true, prior: false, change: { kind: "add", copy: { id: expect.any(Number), bookId: "dune", format, name: null } },
+      });
       expect(await owned()).toEqual([`dune:${format}`]);
 
       const again = await post({ bookId: "dune", format, owned: true });

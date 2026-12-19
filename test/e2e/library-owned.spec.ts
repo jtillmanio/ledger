@@ -5,6 +5,7 @@
 // (task 6.24, MR-D20: *Any · Physical · Audiobook · Ebook · Not owned*) lists exactly its books, combines with a
 // status chip and a sort, keeps the search, and survives a reload; every other link keeps `owned`, and
 // *Everything* clears it.
+// Task 5.53, 3 of 4 (TASK-280): a format with two copies has no toggle there; its item opens the sheet at them.
 // The books are made here under `E2E Own` titles the rest of the suite doesn't use, removed after the last test.
 import { expect, test, type Page } from "@playwright/test";
 import { E2E_USER } from "../../scripts/lib/e2e.mjs";
@@ -23,6 +24,8 @@ const AXE = [
 
 type Fixture = {
   id: string; title: string; status: string; owned?: ("physical" | "audio")[]; calibre?: number; gone?: boolean;
+  /** Audiobook copies by name (task 5.53). */
+  named?: string[];
 };
 // Calibre ids below zero: no Calibre book the test database may hold has one.
 const BOOKS: Fixture[] = [
@@ -34,6 +37,7 @@ const BOOKS: Fixture[] = [
   { id: "e2e-own-paper-next", title: "E2E Own Paper Next", status: "to_read", owned: ["physical"] },
   { id: "e2e-own-gone", title: "E2E Own Gone", status: "read", owned: ["physical"], calibre: -9303, gone: true },
   { id: "e2e-own-toggle", title: "E2E Own Toggle", status: "to_read" },
+  { id: "e2e-own-two", title: "E2E Own Two Copies", status: "to_read", named: ["Jim Dale", "Full cast"] },
 ];
 const TOGGLE = BOOKS.find((b) => b.id === "e2e-own-toggle")!;
 
@@ -62,6 +66,7 @@ test.beforeAll(async () => {
                 VALUES (${b.id}, ${b.title}, ${b.calibre ?? null}, ${b.gone ? new Date() : null})`;
       await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${E2E_USER}, ${b.id}, ${b.status})`;
       for (const f of b.owned ?? []) await sql`INSERT INTO book_copies (book_id, format) VALUES (${b.id}, ${f})`;
+      for (const n of b.named ?? []) await sql`INSERT INTO book_copies (book_id, format, name) VALUES (${b.id}, 'audio', ${n})`;
     }
   });
 });
@@ -178,6 +183,27 @@ test("the audiobook toggle, both at once, and one taken off alone each write the
 
   // Leave the book as found.
   await withSql((sql) => sql`DELETE FROM book_copies WHERE book_id = ${TOGGLE.id}`);
+});
+
+test("with two audiobook copies the menu opens the sheet at them, writing nothing; Esc goes back to the ⋯ (5.53 AC-4)", ONCE, async ({ page }) => {
+  const TWO = "E2E Own Two Copies";
+  const writes: string[] = [];
+  page.on("request", (r) => { if (r.method() !== "GET" && new URL(r.url()).pathname.startsWith("/api/")) writes.push(r.url()); });
+  await open(page, `/books/list?q=${encodeURIComponent(TWO)}`);
+  await expect(row(page, TWO).locator(".row-sub")).toHaveText("Audiobook");
+  const items = (await menu(page, TWO)).getByRole("menuitem");
+  await expect(items.filter({ hasText: "own the audiobook" })).toHaveCount(0);
+  await items.filter({ hasText: /^Audiobook copies \(2\)…$/ }).click();
+
+  await expect(page).toHaveURL(/\/book\/e2e-own-two#copies$/);
+  const copies = page.getByRole("dialog").getByRole("group", { name: `Your copies of ${TWO}`, exact: true });
+  await expect(copies).toBeFocused();
+  await expect(copies).toBeInViewport({ ratio: 1 });
+  await expect(copies.locator(".copy-name")).toHaveText(["Jim Dale", "Full cast"]);
+  expect(writes).toEqual([]);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page.getByRole("button", { name: `More for ${TWO}`, exact: true })).toBeFocused();
 });
 
 test("a book with an ebook, a paper copy and an audiobook names all three (AC-2)", async ({ page }) => {

@@ -144,7 +144,7 @@ function startValue(d: Finish): FinishValue {
  * row is still here to answer *Change date*; focus moves to the row's badge.
  *
  * It draws the row's `⋯` too (task 2.2c, `BookRowMenu`), so a row costs no
- * more RSC than it did; `owned` is handed straight to it (task 5.17).
+ * more RSC than it did; `owned` and `copies` are handed straight to it (tasks 5.17, 5.53).
  *
  * The list holds up to 500 of these, so a row costs as little as it can
  * (Performance budget, task 0.10): the controls render only once the row is
@@ -154,7 +154,7 @@ function startValue(d: Finish): FinishValue {
  */
 export default function BookStatus({
   bookId, status = "to_read", finishedOn = null, precision = "none", startedOn = null, startPrecision = "none",
-  listened = false, title: given, menu = true, glyph: showGlyph = true, owned, expanded = false, readCount,
+  listened = false, title: given, menu = true, glyph: showGlyph = true, owned, copies, expanded = false, readCount,
   start: startButton = false,
 }: {
   /** *Start reading* after the badge on a To read or Unlisted row (task 5.30): the Library's search results. */
@@ -169,6 +169,8 @@ export default function BookStatus({
   readCount?: number;
   /** The copies the row owns, for the `⋯`'s toggles (task 5.17); left out when none. */
   owned?: readonly OwnedCopy[];
+  /** How many of each format, sent only when the row has several of one (task 5.53). */
+  copies?: Record<OwnedCopy, number>;
 }) {
   const router = useRouter();
   const bookWrite = useBookWrite();
@@ -501,7 +503,7 @@ export default function BookStatus({
 
   return (
     <>
-      {menu && <BookRowMenu bookId={bookId} status={saved.status} owned={owned}
+      {menu && <BookRowMenu bookId={bookId} status={saved.status} owned={owned} copies={copies}
         onPark={(opener) => void choose("parked", opener, readTitle())}
         onStart={(next) => void begin(next, readTitle())} />}
       {/* One shape for every status, so the badge keeps its focus when *Add to Someday* goes. */}

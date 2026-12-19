@@ -1,3 +1,4 @@
+import BookCopies from "@/components/BookCopies";
 import BookNote from "@/components/BookNote";
 import BookPlace from "@/components/BookPlace";
 import { PlanMove, ShelvesEdit } from "@/components/BookSheetActions";
@@ -5,7 +6,6 @@ import BookStatus from "@/components/BookStatus";
 import { Bar } from "@/components/Skeleton";
 import { bookInitials } from "@/components/Cover";
 import { Headphones } from "@/components/nav/Icons";
-import OwnedToggles from "@/components/OwnedToggles";
 import QueueListen from "@/components/QueueListen";
 import ReadAgain from "@/components/ReadAgain";
 import { SheetHeading } from "@/components/RouteSheet";
@@ -110,7 +110,8 @@ function Paragraphs({ text }: { text: string }) {
  *   (`BookSheetActions`, D-34, task 3.5b); *Listen next*, whose *Queue to
  *   listen* puts the book at the queue's end (task 5.14; not while Listening or
  *   Parked); what you own, its line and the row menu's two toggles
- *   (`OwnedToggles`, one write path with the Library's `⋯`, task 3.5b); and
+ *   (one write path with the Library's `⋯`, task 3.5b), or your copies by
+ *   name once there are any to tell apart (`BookCopies`, task 5.53); and
  *   your note, edited in place (`BookNote`, task 3.5b).
  * - **Reading history**: every read newest first, each with its start, finish,
  *   days taken and its rank in its year; a listen carries the headphones glyph.
@@ -210,11 +211,11 @@ export default function BookDetail({ book: b, as }: { book: Book; as: "sheet" | 
           {b.shelves.length > 0 && <span className="v plain">{b.shelves.join(", ")}</span>}
           <ShelvesEdit bookId={b.id} title={b.title} on={b.shelf_ids} />
         </div>
-        {/* What you own (task 3.5b): the line as the Library row ends, then the row menu's two toggles; no ebook toggle. */}
+        {/* What you own (tasks 3.5b, 5.53): the line as the Library row ends, then the toggles or your copies; no ebook. */}
         <div className="frow detail-owned">
           <span className="k">Owned</span>
           {owned && <span className="v plain">{owned}</span>}
-          <OwnedToggles bookId={b.id} title={b.title} owned={b.owned} />
+          <BookCopies bookId={b.id} title={b.title} copies={b.copies} />
         </div>
         {/* The note (task 3.5b), edited in place with an Undo. */}
         <div className="frow detail-notes"><span className="k">Notes</span><BookNote bookId={b.id} title={b.title} note={b.notes} /></div>

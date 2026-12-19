@@ -4216,9 +4216,10 @@ async function dropCopy(tx: Tx, copy: BookCopy): Promise<CopyChange & { kind: "r
  * write. `owned` true adds an unnamed copy unless you own the format already,
  * under any name (5.53), so a second add changes nothing; false deletes the
  * format's one copy, leaving the other format alone. `prior` is whether the
- * book had the format before, which the undo sends back as `owned`; that would
- * put back only an unnamed copy, so dropping one that had a name or a read
- * naming it answers its `change` too, for `undoCopyChange`. With several
+ * book had the format before, which the undo sends back as `owned`. Where that
+ * would take back more or less than the toggle did, it answers its `change`
+ * too, for `undoCopyChange`: an add, whose copy may have been named since, and
+ * a drop of one that had a name or a read naming it. With several
  * copies a toggle can't say which to drop: `copies` is how many, and nothing
  * is written. `null`, writing nothing, when the book is missing or
  * soft-deleted. Under the book's lock, as every copy write. Touches no status,
@@ -4233,8 +4234,9 @@ export async function setOwned(
       .where(and(eq(bookCopies.bookId, bookId), eq(bookCopies.format, format), eq(bookCopies.state, "own")));
     const prior = have.length > 0;
     if (owned) {
-      if (!prior) await tx.insert(bookCopies).values({ bookId, format }).onConflictDoNothing();
-      return { prior };
+      if (prior) return { prior };
+      const [copy] = await tx.insert(bookCopies).values({ bookId, format }).onConflictDoNothing().returning(COPY);
+      return copy ? { prior, change: { kind: "add", copy } } : { prior };
     }
     if (have.length > 1) return { copies: have.length };
     if (!prior) return { prior };

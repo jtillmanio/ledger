@@ -1,6 +1,6 @@
 import { sql } from "./index";
 import { nextSeasonSql } from "./watch-queries";
-import type { AutoKind, FollowKind, FollowState, OwnedFormat } from "./writes";
+import type { AutoKind, BookCopy, FollowKind, FollowState, OwnedFormat } from "./writes";
 import { readWhen, runSpan, type Precision } from "@/lib/format";
 import { FRESH_DAYS } from "@/lib/metron";
 import { DEFAULT_WORDS_PER_PAGE } from "@/lib/book-add";
@@ -615,6 +615,8 @@ export type BookRow = {
    * the copies you own (book_copies, 5.53; once each, however many), `ebook` when Calibre has it (`calibre_id`,
    * D-90); empty for none. */
   owned: OwnedKind[];
+  /** How many copies of each format you own (task 5.53): the row's `⋯` can toggle a format with one, not with two. */
+  copies: Record<OwnedFormat, number>;
   /** A Read book with its reread On deck (task 5.39, D-218), which the row tags; the plan sort ranks it there. */
   reread: boolean;
 };
@@ -680,6 +682,7 @@ export async function listBooks(
            array_remove(ARRAY[CASE WHEN own.physical THEN 'physical' END,
                               CASE WHEN own.audio THEN 'audio' END,
                               CASE WHEN b.calibre_id IS NOT NULL THEN 'ebook' END], NULL) AS owned,
+           json_build_object('physical', own.physicals, 'audio', own.audios) AS copies,
            -- Its reread On deck (task 5.39): a probe on the plan's key, whatever the sort.
            (st.status = 'read' AND EXISTS (SELECT 1 FROM reading_plan p
              WHERE p.user_id = ${userId} AND p.book_id = b.id AND p.period = 'on_deck' AND p.reread)) IS TRUE AS reread,
@@ -720,7 +723,9 @@ export async function listBooks(
     -- What you own on paper and by ear (tasks 5.17, 5.53): index probes, one answer per format, never stored on the book.
     LEFT JOIN LATERAL (
       SELECT COALESCE(bool_or(oc.format = 'physical'), false) AS physical,
-             COALESCE(bool_or(oc.format = 'audio'), false) AS audio
+             COALESCE(bool_or(oc.format = 'audio'), false) AS audio,
+             (COUNT(*) FILTER (WHERE oc.format = 'physical'))::int AS physicals,
+             (COUNT(*) FILTER (WHERE oc.format = 'audio'))::int AS audios
       FROM book_copies oc
       WHERE oc.book_id = b.id AND oc.state = 'own'
     ) own ON true
@@ -1192,11 +1197,16 @@ export type BookDetail = {
   shelf_ids: string[];
   /** What you own of it (task 5.17, D-132), as `listBooks` says it. */
   owned: OwnedKind[];
+  /** Each copy you own (task 5.53, D-249), paper first, then in the order they were added. */
+  copies: OwnedBookCopy[];
   /** Its reads by eye and its listens, from `book_reads` (task 1.23). */
   reads: number; listens: number;
   /** Every read, newest first: the latest finish first, an undated read last (task 1.17c), so a re-date can reorder it. */
   history: HistoryRead[];
 };
+
+/** One copy you own, as its book's sheet lists it. */
+export type OwnedBookCopy = Omit<BookCopy, "bookId">;
 
 /**
  * One live book for its sheet and its page (task 3.5, TASK-079): its facts,
@@ -1235,6 +1245,9 @@ export async function bookDetail(userId: string, bookId: string): Promise<BookDe
                                                 WHERE oc.book_id = b.id AND oc.format = 'audio' AND oc.state = 'own')
                                    THEN 'audio' END,
                               CASE WHEN b.calibre_id IS NOT NULL THEN 'ebook' END], NULL) AS owned,
+           COALESCE((SELECT json_agg(json_build_object('id', oc.id, 'format', oc.format, 'name', oc.name)
+                                     ORDER BY oc.format = 'audio', oc.id)
+                     FROM book_copies oc WHERE oc.book_id = b.id AND oc.state = 'own'), '[]'::json) AS copies,
            (SELECT COUNT(*) FILTER (WHERE r.format = 'text') FROM book_reads r
             WHERE r.user_id = ${userId} AND r.book_id = b.id)::int AS reads,
            (SELECT COUNT(*) FILTER (WHERE r.format = 'audio') FROM book_reads r

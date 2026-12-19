@@ -1,14 +1,14 @@
 ---
 id: TASK-280
 title: 5.53 Name your copies, and say which one you listened to (3 of 4) — your copies on the sheet and in the row menu
-status: Ready
+status: In progress
 depends_on: [TASK-279]
 size: M
 model: sonnet
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: c528b993
 ---
 
 # TASK-280 — 5.53 Name your copies, and say which one you listened to (3 of 4) — your copies on the sheet and in the row menu
@@ -75,7 +75,41 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved by the owner with the request ("approve plan with recommendations", 2026-12-18).
+
+**Steps**
+
+1. **Data.** `bookDetail` answers `copies` (`id`, `format`, `name`; owned ones, paper first, then in the order added). `listBooks` answers how many copies of each format (`copies`). `setOwned` answers the `change` of a copy it adds, as it already does for one it drops that had a name or a listen.
+2. **The toggles' Undo** (`useOwnedToggle`): sends the `change` back when the write answered one, else `prior`. A refusal with several copies says the route's words, with no *Retry*.
+3. **The sheet's copies** (`BookCopies.tsx`): with no named copy and at most one of each format, today's toggles and one button, *Name or add a copy* (*Add a copy* with none); otherwise the list by format, each copy's `⋯` holding *Rename · Remove this copy*, then *Add a copy* with its format and optional name. Each write shows at once, refreshes the page and pushes a toast with Undo. A refused name is said under its field in grey and keeps the text. Esc closes the field, not the sheet, and focus goes back to the copy's `⋯`.
+4. **The row menu**: a format with several copies reads *Audiobook copies (2)…* and opens `/book/{id}#copies`, where the sheet's copies take focus; one copy keeps its toggle.
+5. Styles in `globals.css`, tokens only.
+
+**Files**
+
+- `src/components/BookCopies.tsx` (new, not in *Files likely touched*): the list and its forms, apart from `OwnedToggles.tsx` so 500 Library rows don't load them
+- `src/components/OwnedToggles.tsx`: the toggles' Undo, the shared undo call
+- `src/components/BookDetail.tsx`, `src/components/BookRowMenu.tsx`: where they are drawn
+- `src/components/BookStatus.tsx`, `src/app/books/list/page.tsx` (not in the list): hand the row menu its counts
+- `src/db/queries.ts`; `src/db/writes.ts` and `src/app/api/books/owned/route.ts` (not in the list): the toggle's `change`
+- `src/app/globals.css`
+- Tests: `test/book-detail.test.tsx`, `test/book-copies-ui.test.tsx` (new), `test/book-copies.test.ts`, `test/owned-copies.test.ts`, `test/e2e/book-detail.spec.ts`, `test/e2e/library-owned.spec.ts`
+
+No frame is redrawn: TASK-278 drew these in `bookdetail` and `blist`.
+
+**Test strategy**
+
+- AC-1 (this part) and AC-2: `test/e2e/book-detail.spec.ts`, one flow at w390-light and w1280-light that adds, renames and removes a copy, each with Undo; `test/book-copies-ui.test.tsx` for the requests and the Undo.
+- AC-3: `test/book-copies-ui.test.tsx`: the refusal under the field, the text kept, no copy added.
+- AC-4: `test/book-copies-ui.test.tsx` for the menu's items and its writes, `test/e2e/library-owned.spec.ts` for the sheet opening at its copies.
+- AC-5: `test/e2e/book-detail.spec.ts`, one floor test over the six `ui.viewports` widths, light and dark, with axe, contrast, sizes, `--danger` and screenshots.
+
+**Risks**
+
+- The sheet's heading takes focus as it opens (`useSheetFocus`), so the copies must take it after.
+- The rows behind the sheet are drawn by the server: the copies follow their own writes and take the server's on the refresh (3.5c has settled nothing to build on yet).
+
+**Size check**: 10 source files, over the 8-file line. Kept whole: it is already part 3 of 4, and four of the files are pass-throughs or a comment.
 
 ## Review log
 

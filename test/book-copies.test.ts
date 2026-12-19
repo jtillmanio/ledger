@@ -114,6 +114,24 @@ describe("two copies of one format (AC-1)", () => {
     expect((await q.bookDetail(USER, HP))!.owned).toEqual(["physical", "audio", "ebook"]);
   });
 
+  // TASK-280: what the sheet lists, and what tells the Library's row menu a toggle can't say which.
+  it("the sheet lists each copy you own, paper first and then as they were added, and the Library counts them", async () => {
+    const dale = await added(HP, "audio", "Jim Dale");
+    const full = await added(HP, "audio", "Full cast");
+    const paper = await added(HP, "physical", null);
+    await sql`INSERT INTO book_copies (book_id, format, name, state) VALUES (${HP}, 'physical', 'Folio Society', 'want')`;
+    expect((await q.bookDetail(USER, HP))!.copies).toEqual([
+      { id: paper, format: "physical", name: null },
+      { id: dale, format: "audio", name: "Jim Dale" },
+      { id: full, format: "audio", name: "Full cast" },
+    ]);
+    expect((await q.bookDetail(USER, "other"))!.copies).toEqual([]);
+    const listed = await q.listBooks(USER, {});
+    expect(Object.fromEntries(listed.map((b) => [b.id, b.copies]))).toEqual({
+      [HP]: { physical: 1, audio: 2 }, other: { physical: 0, audio: 0 },
+    });
+  });
+
   it("the sync's #owned names audio once", async () => {
     await added(HP, "audio", "Jim Dale");
     await added(HP, "audio", "Full cast");
@@ -281,6 +299,22 @@ describe("the toggle over named copies", () => {
     await added(HP, "audio", "Full cast");
     const res = await call("POST", { bookId: HP, format: "audio", owned: true });
     expect(res.body).toEqual({ ok: true, prior: true });
+    expect(await named()).toEqual([`${HP}:audio:Full cast`]);
+  });
+
+  // TASK-280: the toggle's own Undo sends this change, never a bare `owned: false`.
+  it("owning a format answers the copy it added, whose undo takes it back, or refuses once it has a name", async () => {
+    const first = await call("POST", { bookId: HP, format: "audio", owned: true });
+    const [copy] = await rows();
+    expect(first.body).toEqual({
+      ok: true, prior: false, change: { kind: "add", copy: { id: copy.id, bookId: HP, format: "audio", name: null } },
+    });
+    expect((await undo(first.body.change)).status).toBe(200);
+    expect(await rows()).toEqual([]);
+
+    const again = await call("POST", { bookId: HP, format: "audio", owned: true });
+    await rename((await rows())[0].id, "Full cast");
+    expect((await undo(again.body.change)).status).toBe(409);
     expect(await named()).toEqual([`${HP}:audio:Full cast`]);
   });
 

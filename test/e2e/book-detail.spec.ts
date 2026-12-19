@@ -20,6 +20,8 @@
 // a book that isn't to read shows *Planned for* only with a plan row, and no
 // *Move* (AC-3); each shelf toggle writes or deletes one shelf_books row, with
 // an Undo that reverses just that (AC-4); and each pane meets the floor (AC-5).
+// Task 5.53, 3 of 4 (TASK-280): your copies on the sheet: adding, renaming and removing one at 390 and 1280px,
+// each with Undo (AC-1, AC-2), and the list, its menu and a refused name at every width (AC-3, AC-5).
 // The books are made here, under E2E ids the rest of the suite doesn't use, and
 // removed after the last test.
 import { expect, test, type Locator, type Page } from "@playwright/test";
@@ -52,6 +54,7 @@ const GONE = { id: "e2e-bd-gone", title: `${PREFIX} Gone` };
 const NOTE = { id: "e2e-bsw-note", title: "E2E Bsw Note" };
 const BARE = { id: "e2e-bsw-bare", title: "E2E Bsw Bare" };
 const OWN = { id: "e2e-bsw-own", title: "E2E Bsw Own" };
+const COPIED = { id: "e2e-bsw-copied", title: "E2E Bsw Copied" };
 // Move and Shelves (TASK-119). The book moved is a filler row, so the Library behind its sheet scrolls.
 const MOVE = FILLER[43];
 const READING = { id: "e2e-bsw-reading", title: "E2E Bsw Reading" };
@@ -60,7 +63,7 @@ const SHELF_A = { id: "e2e-bsw-shelf-a", name: "E2E Bsw Shelf A" };
 const SHELF_B = { id: "e2e-bsw-shelf-b", name: "E2E Bsw Shelf B" };
 /** The last year the picker's chips offer: no other spec plans a book there. */
 const YEAR = easternYear() + 4;
-const IDS = [...FILLER, FEATURE, PLAIN, GONE, NOTE, BARE, OWN, READING, SHELVED].map((b) => b.id);
+const IDS = [...FILLER, FEATURE, PLAIN, GONE, NOTE, BARE, OWN, COPIED, READING, SHELVED].map((b) => b.id);
 
 async function withSql<T>(work: (sql: TestSql) => Promise<T>): Promise<T> {
   const sql = testSql();
@@ -89,8 +92,8 @@ test.beforeAll(async () => {
     for (const b of [NOTE, BARE]) await sql`INSERT INTO books (id, title) VALUES (${b.id}, ${b.title})`;
     await sql`INSERT INTO books (id, title, calibre_id) VALUES (${OWN.id}, ${OWN.title}, -9311)`;
     for (const b of [NOTE, OWN]) await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${E2E_USER}, ${b.id}, 'to_read')`;
-    for (const b of [READING, SHELVED]) await sql`INSERT INTO books (id, title) VALUES (${b.id}, ${b.title})`;
-    for (const [b, status] of [[MOVE, "to_read"], [READING, "reading"], [SHELVED, "to_read"]] as const) {
+    for (const b of [READING, SHELVED, COPIED]) await sql`INSERT INTO books (id, title) VALUES (${b.id}, ${b.title})`;
+    for (const [b, status] of [[MOVE, "to_read"], [READING, "reading"], [SHELVED, "to_read"], [COPIED, "to_read"]] as const) {
       await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${E2E_USER}, ${b.id}, ${status})`;
     }
     // Planned before it was started: a reading book keeps its plan row (it counts while reading, D-112).
@@ -472,7 +475,8 @@ test("each owned toggle on the sheet writes or deletes exactly one book_copies r
   const line = owned.locator(".v");
   // The ebook is Calibre's (D-90): named on the line, never a toggle.
   await expect(line).toHaveText("Ebook");
-  await expect(owned.getByRole("button")).toHaveCount(2);
+  // The two toggles, and *Add a copy* (task 5.53).
+  await expect(owned.getByRole("button")).toHaveCount(3);
   await expect(sheet(page).getByRole("button", { name: /ebook/i })).toHaveCount(0);
 
   for (const [format, name, word, said] of [
@@ -579,6 +583,144 @@ test("the note editor and the owned toggles meet the UX floor at 360 and 1280px,
     }
   }
   expect(await storedNote(NOTE.id)).toEqual([{ notes: "old" }]);
+});
+
+// --- Task 5.53, 3 of 4 (TASK-280): your copies -----------------------------------------------------------
+
+const copyRows = (bookId: string) =>
+  withSql((sql) => sql<{ format: string; name: string | null }[]>`SELECT format, name FROM book_copies WHERE book_id = ${bookId} ORDER BY id`)
+    .then((rows) => rows.map((r) => `${r.format}:${r.name ?? "-"}`));
+/** COPIED owns these audiobooks, by name, and nothing else. */
+const stockCopies = (...names: (string | null)[]) => withSql(async (sql) => {
+  await sql`DELETE FROM book_copies WHERE book_id = ${COPIED.id}`;
+  for (const name of names) await sql`INSERT INTO book_copies (book_id, format, name) VALUES (${COPIED.id}, 'audio', ${name})`;
+});
+
+test("the sheet adds, renames and removes a copy, each with Undo, focus kept on the copy's control (5.53 AC-1, AC-2)", { tag: ["@at-w390-light", "@at-w1280-light"] }, async ({ page }) => {
+  await stockCopies(null);
+  await openOwn(page, COPIED);
+  await page.evaluate(() => { (window as unknown as { stayed: boolean }).stayed = true; });
+  const owned = recordRow(sheet(page), page, "Owned");
+  const names = owned.locator(".copy-name");
+  const button = (name: string) => owned.getByRole("button", { name, exact: true });
+  const undo = () => toast(page).getByRole("button", { name: "Undo" }).click();
+
+  // One unnamed copy: the toggles, then the list in their place.
+  await hydrated(button("Name or add a copy"));
+  await expect(button("I own the audiobook")).toHaveAttribute("aria-pressed", "true");
+  await button("Name or add a copy").click();
+  await expect(names).toHaveText(["No name"]);
+
+  // Add *Full cast* beside it; Undo leaves one.
+  const add = async () => {
+    await button("Add a copy").click();
+    await expect(owned.getByRole("radio", { name: "Audiobook", exact: true })).toBeChecked();
+    const field = owned.getByRole("textbox", { name: "Name optional", exact: true });
+    await expect(field).toBeFocused();
+    await field.fill("Full cast");
+    await field.press("Enter");
+    await expect(names).toHaveText(["No name", "Full cast"]);
+    await expect(toast(page).locator(".toast-label")).toHaveText("Added Full cast");
+    await expect(button("Add a copy")).toBeFocused();
+    expect(await copyRows(COPIED.id)).toEqual(["audio:-", "audio:Full cast"]);
+  };
+  await add();
+  await undo();
+  await expect(names).toHaveText(["No name"]);
+  await expect.poll(() => copyRows(COPIED.id)).toEqual(["audio:-"]);
+  await add();
+
+  // Rename the unnamed one; Esc first, which closes the field alone.
+  const rename = async () => {
+    await button("More for the audiobook").click();
+    await owned.getByRole("menuitem", { name: "Rename", exact: true }).click();
+    const field = owned.getByRole("textbox", { name: "Name of the audiobook", exact: true });
+    await expect(field).toBeFocused();
+    await field.fill("Jim Dale");
+    return field;
+  };
+  await (await rename()).press("Escape");
+  await expect(sheet(page)).toBeVisible();
+  await expect(names).toHaveText(["No name", "Full cast"]);
+  await expect(button("More for the audiobook")).toBeFocused();
+  await (await rename()).press("Enter");
+  await expect(names).toHaveText(["Jim Dale", "Full cast"]);
+  await expect(button("More for Jim Dale")).toBeFocused();
+  expect(await copyRows(COPIED.id)).toEqual(["audio:Jim Dale", "audio:Full cast"]);
+  await undo();
+  await expect(names).toHaveText(["No name", "Full cast"]);
+  await expect.poll(() => copyRows(COPIED.id)).toEqual(["audio:-", "audio:Full cast"]);
+
+  // Remove one; Undo brings it back to its place.
+  await button("More for the audiobook").click();
+  await owned.getByRole("menuitem", { name: "Remove this copy", exact: true }).click();
+  await expect(names).toHaveText(["Full cast"]);
+  await expect(toast(page).locator(".toast-label")).toHaveText("Removed the audiobook");
+  await expect(button("Add a copy")).toBeFocused();
+  expect(await copyRows(COPIED.id)).toEqual(["audio:Full cast"]);
+  await undo();
+  await expect(names).toHaveText(["No name", "Full cast"]);
+  await expect.poll(() => copyRows(COPIED.id)).toEqual(["audio:-", "audio:Full cast"]);
+  await expect(owned.locator(".v")).toHaveText("Audiobook");
+  expect(await page.evaluate(() => (window as unknown as { stayed?: boolean }).stayed)).toBe(true);
+  await stockCopies();
+});
+
+// One open sheet, resized: the copies lay out by CSS alone.
+test("your copies meet the UX floor at every width, light and dark: names, 44px, a refused name, axe, contrast, no --danger, screenshots (5.53 AC-3, AC-5)", ONCE, async ({ page }, info) => {
+  await stockCopies("Jim Dale", "Full cast");
+  await openOwn(page, COPIED);
+  const owned = recordRow(sheet(page), page, "Owned");
+  const button = (name: string) => owned.getByRole("button", { name, exact: true });
+  await hydrated(button("Add a copy"));
+  const check = async (controls: Locator, at: string, floor: number) => {
+    expect(await controls.count(), at).toBeGreaterThan(0);
+    for (const c of await controls.all()) {
+      const name = `${await c.evaluate((el) => el.getAttribute("aria-label") ?? el.textContent)} ${at}`;
+      const box = (await c.boundingBox())!;
+      expect(Math.min(box.width, box.height), name).toBeGreaterThanOrEqual(floor);
+      const style = await computedStyle(c, ["background-color", "color", "border-color"]);
+      for (const token of ["--danger", "--danger-soft"]) {
+        expect(Object.values(style), `${name} against ${token}`).not.toContain(await tokenColour(page, token));
+      }
+    }
+  };
+  for (const [width, height] of [[360, 780], [390, 844], [412, 915], [768, 1024], [1024, 768], [1280, 800]] as const) {
+    const at = `${width}px`;
+    const floor = width < 768 ? 44 : 24;
+    await page.setViewportSize({ width, height });
+
+    // The list, a copy's menu open.
+    await button("More for Full cast").click();
+    await expect(owned.getByRole("menuitem")).toHaveText(["Rename", "Remove this copy"]);
+    await check(owned.locator("button"), `list ${at}`, floor);
+    await expectNoHorizontalScroll(page);
+    await expectNoAxeViolations(page, AXE, ".copies");
+    expect(await contrastFailures(page), `list ${at}`).toEqual([]);
+    await screenshot(page, info, `book-copies-${width}`);
+    await page.keyboard.press("Escape");
+    await expect(button("More for Full cast")).toBeFocused();
+
+    // A name another copy has, refused under the field.
+    await button("Add a copy").click();
+    const field = owned.getByRole("textbox");
+    await field.fill("jim dale");
+    await button("Save").click();
+    await expect(owned.getByRole("alert"), at).toHaveText("× You already have an audiobook called Jim Dale.");
+    await expect(field, at).toBeFocused();
+    await expect(field, at).toHaveAccessibleDescription(/already have an audiobook called Jim Dale/);
+    await check(owned.locator("button, label.opt, input:not([type=radio])"), `form ${at}`, floor);
+    expect((await computedStyle(owned.getByRole("alert"), ["color"])).color, at).not.toBe(await tokenColour(page, "--danger"));
+    await expectNoHorizontalScroll(page);
+    // The copies alone: the rows above them may be half under the sheet's sticky bar, which axe reads as too small.
+    await expectNoAxeViolations(page, AXE, ".copies");
+    expect(await contrastFailures(page), `form ${at}`).toEqual([]);
+    await screenshot(page, info, `book-copies-refused-${width}`);
+    await button("Cancel").click();
+    await expect(button("Add a copy")).toBeFocused();
+  }
+  expect(await copyRows(COPIED.id), "nothing was saved").toEqual(["audio:Jim Dale", "audio:Full cast"]);
+  await stockCopies();
 });
 
 // --- Task 3.5b, 2 of 3 (TASK-119): Move and Shelves, a sheet from the sheet -------------------------------
