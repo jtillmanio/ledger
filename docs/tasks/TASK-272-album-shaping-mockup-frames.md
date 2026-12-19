@@ -119,7 +119,7 @@ Approved by the owner 2026-12-19 ("approve plan with recommendations"). Worktree
 
 _Filled by /implement-task. One line per round._
 
-- Verify R1 FAIL(1: `mockup-tablet.spec.ts`, `--danger` after the tablet CSS) → R2 PASS → R3 PASS (after the spec review's fixes)
+- Verify R1 FAIL(1: `mockup-tablet.spec.ts`, `--danger` after the tablet CSS) → R2 PASS → R3 PASS (after the spec review's fixes) → R4 PASS (rebased on main after #512 and #514)
 - Spec R1 CHANGES REQUIRED (9 findings: ratings out of 10, skipped and parked albums with no place, a clashing album name, and six smaller) → R2 APPROVE
 - Audit R1 PASS (51 of 51 fail on the base, pass on the branch)
 - Schema, UI: n/a (no data layer, `ui: false`); 74 frame renders measured once in a browser, no findings
@@ -130,7 +130,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds: 3
+- Verify rounds: 4
 - Review rounds: 2
 - First-pass AC FAILs: 0
 - Plan revisions after approval: 0
