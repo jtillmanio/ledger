@@ -36,8 +36,9 @@ const MAX_READS = 1_000;
  * - PATCH `{ copyId, name }`: rename one you own, or take its name off.
  * - PATCH `{ copyId, remove: true }`: remove it, owned or wanted. A read that named it stays.
  *
- * Owning a format, by the toggle or *Add a copy*, makes a copy of it you wanted
- * with no name the one you own, as *Got it* does. All but the toggle answer `{ change }`, which PATCH `{ undo: change }` sends back;
+ * Owning a format uses up a copy of it you wanted with no name: the toggle and
+ * *Add a copy* make it the one you own, as *Got it* does, and *Got it* on a named
+ * copy removes it. All but the toggle answer `{ change }`, which PATCH `{ undo: change }` sends back;
  * 409 when something changed since, and then nothing is changed. A name a copy
  * of that format has already, case and spacing aside, is a 409 that says so and
  * carries it as `name`. 400 for any other body; 404 for a missing or
@@ -110,9 +111,10 @@ function parseChange(v: unknown): CopyChange | null {
   if (!copy) return null;
   if (c.kind === "add") {
     if (c.was === undefined) return { kind: "add", copy };
-    const { name, unlisted } = (c.was ?? {}) as Record<string, unknown>;
+    const { name, unlisted, any } = (c.was ?? {}) as Record<string, unknown>;
     if (copy.state !== "own" || !isStored(name) || typeof unlisted !== "boolean") return null;
-    return { kind: "add", copy, was: { name, unlisted } };
+    if (any === undefined) return { kind: "add", copy, was: { name, unlisted } };
+    return isRowId(any) ? { kind: "add", copy, was: { name, unlisted, any } } : null;
   }
   const { reads } = c;
   if (c.kind !== "remove" || !Array.isArray(reads) || reads.length > MAX_READS || !reads.every(isRowId)) return null;

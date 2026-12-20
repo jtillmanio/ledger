@@ -199,6 +199,11 @@ describe("Got it on a book with no status (AC-3)", () => {
     ["you put it on your list", () => sql`UPDATE book_status SET status = 'to_read' WHERE book_id = 'solo'`],
     ["you wrote a note on it", () => sql`UPDATE book_status SET notes = 'signed' WHERE book_id = 'solo'`],
     ["you rated it", () => sql`UPDATE book_status SET rating = 4 WHERE book_id = 'solo'`],
+    // Parked mid-read, then *Unlisted*: the start and the place stay on the row.
+    ["it has a start", () => sql`UPDATE book_status SET started_on = '2026-12-20', started_on_precision = 'exact' WHERE book_id = 'solo'`],
+    ["it has a place you are at", () => sql`UPDATE book_status SET position_percent = 40 WHERE book_id = 'solo'`],
+    ["it has a read with no date", () => sql`
+      INSERT INTO read_events (user_id, book_id, finished_on_precision, format) VALUES (${USER}, 'solo', 'none', 'text')`],
   ] as const)("its Undo refuses, changing nothing, once %s", async (_why, since) => {
     const { change } = (await got(await wanted("solo"))).body;
     await since();
@@ -343,6 +348,34 @@ describe("owning the format uses up an unnamed wanted copy", () => {
     expect(await copiesOf("s4")).toEqual([`own:audio:${name ?? "-"}`]);
     expect((await undo(res.body.change)).status).toBe(200);
     expect(await all()).toEqual(before);
+  });
+
+  it("so does Got it on a named one, and the Undo puts both back, the unnamed one with its id", async () => {
+    await wanted("s4", "audio");
+    const folio = await wanted("s4", "audio", "Full cast");
+    const before = await all();
+    const { change } = (await got(folio)).body;
+    expect(await copiesOf("s4")).toEqual(["own:audio:Full cast"]);
+    const owned = await all();
+    // Nothing is left that would hold up a removal's Undo.
+    expect((await undo((await remove(folio)).body.change)).status).toBe(200);
+    expect(await all()).toEqual(owned);
+    expect((await undo(change)).status).toBe(200);
+    expect(await all()).toEqual(before);
+  });
+
+  it("that Undo refuses once you own another copy, or for an id no copy ever had", async () => {
+    await wanted("s4", "audio");
+    const folio = await wanted("s4", "audio", "Full cast");
+    const { change } = (await got(folio)).body;
+    if (change?.kind !== "add" || !change.was) throw new Error("Got it answers what the copy was");
+    const before = await all();
+    expect((await undo({ ...change, was: { ...change.was, any: folio + 100 } })).status).toBe(409);
+    expect(await all()).toEqual(before);
+    await add("s4", "audio", "Jim Dale");
+    const since = await all();
+    expect((await undo(change)).status).toBe(409);
+    expect(await all()).toEqual(since);
   });
 
   it("leaves a named wanted copy, and the other format's, wanted", async () => {

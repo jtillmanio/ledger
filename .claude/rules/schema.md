@@ -440,10 +440,12 @@ Release, test isolation) and the Hard rules a reviewer checks.
   like** (task 5.54, D-249): `wantCopy` writes it, and it changes no status, plan
   or count. `makeOwned` turns it into the one you own (*Got it*, `gotCopy`), and
   gives a book with no status `unlisted` in the same transaction; the undo takes
-  that back and refuses once the status has changed or a read names the copy.
+  that back and refuses once the status has changed, the book has a read since
+  or a read names the copy.
   **No unnamed wanted copy sits beside an owned one of its format**: no name means
   any will do, so `setOwned` and `addCopy` make it the owned copy (under the
-  added name), `wantCopy` refuses one, and an undo that would leave one refuses;
+  added name), *Got it* on a named copy deletes it (its undo puts it back with
+  its id), `wantCopy` refuses one, and an undo that would leave one refuses;
   a *named* wanted copy stays wanted. `removeCopy` and the undos act on both
   states, `renameCopy` on `own` alone. The Collection page reads both through
   `collection` (`src/db/queries.ts`), its totals the live books, never
@@ -455,8 +457,9 @@ Release, test isolation) and the Hard rules a reviewer checks.
   drop a format with several copies. An add to *Physical copy* or *Audiobook*,
   from *Paste a list* (`addBooks`) or *Search* and *By hand* (`addBook`, task
   5.17b), goes through `writeDestination`: an unnamed copy, once; a book that
-  owns the format keeps what it has and it isn't the add's; a created book is
-  Unlisted. Its undo is `undoOwned`, which deletes only the copies the add
+  owns the format keeps what it has and it isn't the add's; one whose unnamed
+  copy is *wanted* gets nothing yet (TASK-283 makes it the owned one); a created
+  book is Unlisted. Its undo is `undoOwned`, which deletes only the copies the add
   wrote and refuses once one is named or a read names it. It and `undoRelease`
   treat any other copy on a book the add created, a wanted one too, as added
   since, and refuse.

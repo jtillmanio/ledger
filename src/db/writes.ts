@@ -4285,13 +4285,16 @@ export type BookCopy = { id: number; bookId: string; format: OwnedFormat; name: 
  * What a copy's write changed, which its undo (`undoCopyChange`) takes back. A
  * remove carries the reads that named the copy, so they can name it again. An
  * add with `was` is a copy you wanted until then (`gotCopy`, task 5.54): its
- * undo makes it wanted again, under the name it had, and takes away the
- * Unlisted status when the write gave the book one (`unlisted`).
+ * undo makes it wanted again, under the name it had, takes away the Unlisted
+ * status when the write gave the book one (`unlisted`), and puts back the
+ * wanted copy with no name that getting a named one used up (`any`, its id).
  */
 export type CopyChange =
-  | { kind: "add"; copy: BookCopy; was?: { name: string | null; unlisted: boolean } }
+  | { kind: "add"; copy: BookCopy; was?: CopyWas }
   | { kind: "rename"; copyId: number; prior: string | null; name: string | null }
   | { kind: "remove"; copy: BookCopy; reads: number[] };
+
+export type CopyWas = { name: string | null; unlisted: boolean; any?: number };
 
 /** A copy's write refused: the book has a copy of that format called `name` (null: one with no name) already, owned or
  * wanted as its `state` says. */
@@ -4341,13 +4344,20 @@ async function besideAny(tx: Tx, copy: Omit<BookCopy, "id">): Promise<boolean> {
 /**
  * A wanted copy made one you own (task 5.54), called `name`: the one write behind *Got it*, the toggle and *Add a
  * copy*. A book with no status becomes Unlisted with it (D-152), which takes it off *Coming out* (D-185); any
- * status it has is kept. Under the book's lock.
+ * status it has is kept. Another copy wanted in the format with no name goes (`besideAny`): no read names a wanted
+ * copy, so its id is all its undo needs. Under the book's lock.
  */
 async function makeOwned(tx: Tx, userId: string, copy: BookCopy, name: string | null): Promise<CopyChange> {
   await tx.update(bookCopies).set({ state: "own", name }).where(eq(bookCopies.id, copy.id));
+  const [any] = await tx.delete(bookCopies).where(and(
+    eq(bookCopies.bookId, copy.bookId), eq(bookCopies.format, copy.format), eq(bookCopies.state, "want"), isNull(bookCopies.name),
+  )).returning({ id: bookCopies.id });
   const unlisted = await tx.insert(bookStatus).values({ userId, bookId: copy.bookId, status: "unlisted" })
     .onConflictDoNothing().returning({ bookId: bookStatus.bookId });
-  return { kind: "add", copy: { ...copy, state: "own", name }, was: { name: copy.name, unlisted: unlisted.length > 0 } };
+  return {
+    kind: "add", copy: { ...copy, state: "own", name },
+    was: { name: copy.name, unlisted: unlisted.length > 0, ...(any && { any: any.id }) },
+  };
 }
 
 /** Delete the copy's row: it is no catalog row (D-152). Every read that named it stays, naming none. */
@@ -4479,8 +4489,9 @@ export async function removeCopy(copyId: number): Promise<CopyChange | null> {
  * when something moved on:
  * - an add's copy goes, unless it is gone, renamed, got or named by a read since;
  * - a copy you wanted until you got it (`was`, task 5.54) is wanted again, under
- *   the name it had, and an Unlisted status the write gave the book goes. Refused
- *   as an add's is, or when that name has been taken or that status has changed;
+ *   the name it had, with the one with no name it used up, and an Unlisted status
+ *   the write gave the book goes. Refused as an add's is, or when that name has
+ *   been taken, that status has changed or the book has a read;
  * - a rename's earlier name comes back, unless the copy has been renamed again
  *   or another has taken the name;
  * - a removed copy comes back with its id, and each read that named it names it
@@ -4494,9 +4505,7 @@ export async function undoCopyChange(userId: string, change: CopyChange): Promis
     if (change.kind === "remove") {
       const { copy, reads } = change;
       if (!(await lockBook(tx, copy.bookId))) return null;
-      const [{ last }] = await tx.execute<{ last: number }>(
-        sql`SELECT coalesce(pg_sequence_last_value(pg_get_serial_sequence('book_copies', 'id')::regclass), 0)::int AS last`);
-      if (copy.id > last || (await copyNamed(tx, copy.bookId, copy.format, copy.name)) || (await besideAny(tx, copy))) return false;
+      if (!(await idWasACopys(tx, copy.id)) || (await copyNamed(tx, copy.bookId, copy.format, copy.name)) || (await besideAny(tx, copy))) return false;
       const back = await tx.insert(bookCopies).values(copy).onConflictDoNothing().returning({ id: bookCopies.id });
       if (back.length === 0) return false;
       if (reads.length) {
@@ -4520,21 +4529,37 @@ export async function undoCopyChange(userId: string, change: CopyChange): Promis
   });
 }
 
+/** Whether a copy has had this id: one past the sequence would collide with a copy added later. */
+async function idWasACopys(tx: Tx, id: number): Promise<boolean> {
+  const [{ last }] = await tx.execute<{ last: number }>(
+    sql`SELECT coalesce(pg_sequence_last_value(pg_get_serial_sequence('book_copies', 'id')::regclass), 0)::int AS last`);
+  return id <= last;
+}
+
 /** `makeOwned` taken back (task 5.54); false, changing nothing, when the name, the format or the status has moved on. */
-async function wantAgain(
-  tx: Tx, userId: string, copy: BookCopy, was: { name: string | null; unlisted: boolean },
-): Promise<boolean> {
-  if (await copyNamed(tx, copy.bookId, copy.format, was.name, copy.id)) return false;
-  // Any copy but this one: it is the one going back.
-  if (was.name === null && (await ownedOf(tx, copy.bookId, copy.format)).some((c) => c.id !== copy.id)) return false;
+async function wantAgain(tx: Tx, userId: string, copy: BookCopy, was: CopyWas): Promise<boolean> {
+  const { bookId, format } = copy;
+  if (await copyNamed(tx, bookId, format, was.name, copy.id)) return false;
+  // A copy with no name comes back only where this one, going back to wanted, is all you own of the format.
+  if ((was.name === null || was.any !== undefined) && (await ownedOf(tx, bookId, format)).some((c) => c.id !== copy.id)) return false;
+  if (was.any !== undefined) {
+    if (was.name === null || !(await idWasACopys(tx, was.any)) || (await copyNamed(tx, bookId, format, null, copy.id))) return false;
+    const [there] = await tx.select({ id: bookCopies.id }).from(bookCopies).where(eq(bookCopies.id, was.any));
+    if (there) return false;
+  }
   if (was.unlisted) {
-    // The status as the write left it, the conditions on its delete: one changed since is yours, and nothing is written yet.
+    // The status as the write left it, and no read: anything on it since is yours. The conditions are its delete's, and
+    // nothing is written yet.
     const gone = await tx.delete(bookStatus).where(and(
-      eq(bookStatus.userId, userId), eq(bookStatus.bookId, copy.bookId), eq(bookStatus.status, "unlisted"),
-      isNull(bookStatus.rating), isNull(bookStatus.notes), isNull(bookStatus.finishedOn))).returning({ bookId: bookStatus.bookId });
+      eq(bookStatus.userId, userId), eq(bookStatus.bookId, bookId), eq(bookStatus.status, "unlisted"),
+      isNull(bookStatus.rating), isNull(bookStatus.notes), isNull(bookStatus.finishedOn), isNull(bookStatus.startedOn),
+      isNull(bookStatus.positionPercent),
+      sql`NOT EXISTS (SELECT 1 FROM read_events e WHERE e.user_id = ${userId} AND e.book_id = ${bookId})`,
+    )).returning({ bookId: bookStatus.bookId });
     if (gone.length === 0) return false;
   }
   await tx.update(bookCopies).set({ state: "want", name: was.name }).where(eq(bookCopies.id, copy.id));
+  if (was.any !== undefined) await tx.insert(bookCopies).values({ id: was.any, bookId, format, state: "want" });
   return true;
 }
 
