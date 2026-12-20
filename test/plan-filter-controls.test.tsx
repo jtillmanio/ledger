@@ -514,6 +514,8 @@ describe("nothing matches (AC-4)", () => {
     await click(button("Clear the filters", by(".pf-none")!));
     expect(by(".pf-none")).toBeNull();
     expect(books("on_deck")).toEqual(["a"]);
+    // The button that was pressed is gone: focus goes to Filter, not to the page.
+    expect(document.activeElement).toBe(filterButton());
   });
 
   it("with no filter the old line stands", async () => {

@@ -381,6 +381,9 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
   const [genreName, setGenreName] = useState<string | null>(null);
   const filtersRef = useRef<PlanFilterSet>(NO_PLAN_FILTERS);
   const epoch = useRef(0);
+  const body = useRef<HTMLDivElement>(null);
+  /** The pressed control is gone once the sheet redraws: focus goes to *Filter*, as the in-force row's *Clear* sends it. */
+  const focusFilter = useRef(false);
   /** How many answers to the suggestions have landed: a page of *Everything that matches* asked before one is dropped. */
   const answers = useRef(0);
   const [hits, setHits] = useState<PlanSearchHit[] | null>(null);
@@ -641,6 +644,12 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
     }
   }
 
+  useEffect(() => {
+    if (!focusFilter.current) return;
+    focusFilter.current = false;
+    body.current?.querySelector<HTMLElement>(".pf-row button")?.focus();
+  });
+
   // A row beneath stays while the row above is placed, or while it or one beneath it is placed (task 5.51).
   const keeps = (n: PlanSuggestion): boolean => Boolean(placed[n.id]) || (after[n.id] ?? []).some(keeps);
   const beneathOf = (id: string) => (after[id] ?? []).filter((n) => !hidden.has(n.id) && (placed[id] || keeps(n)));
@@ -674,7 +683,7 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
     ? ["recommended", ...BELOW] : groupOrder(target === figures.due);
 
   return (
-    <div className="ps" aria-busy={loading || undefined}>
+    <div ref={body} className="ps" aria-busy={loading || undefined}>
       <p className="lede ps-lede">{LEDE[shownView][isYear ? "year" : "quarter"]}</p>
       <form className="ps-search" role="search" aria-label="Find a book to plan"
         onSubmit={(e) => { e.preventDefault(); if (search.q.trim().length >= SEARCH_FROM) search.submit(); }}>
@@ -740,7 +749,7 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
       {!matching && nothing && (
         <div className="pf-none">
           <p className="pf-none-line" role="status"><b>Nothing matches {inWords}.</b></p>
-          <button type="button" className="btn sec sm" onClick={() => changeFilters(NO_PLAN_FILTERS, null)}>Clear the filters</button>
+          <button type="button" className="btn sec sm" onClick={() => { focusFilter.current = true; changeFilters(NO_PLAN_FILTERS, null); }}>Clear the filters</button>
         </div>
       )}
       {!matching && !filtering && Array.isArray(rows) && rows.length === 0 && (
