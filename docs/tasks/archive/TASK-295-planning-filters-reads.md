@@ -1,7 +1,7 @@
 ---
 id: TASK-295
 title: 5.58 Filter the planning sheet by genre, tag, length and what you own (2 of 3) — the filtered reads and their counts
-status: Review
+status: Done
 depends_on: []
 size: M
 model: opus
