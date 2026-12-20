@@ -29,6 +29,7 @@ The planning sheet suggests books to catch up on before a sequel, ones you own a
 - `plan_suggestions` is a function: changed columns need its `DROP FUNCTION` (the file's note, D-203). Keep its cost near today's (about 26 ms at 1.4k books, by the `held` note in `etl/views.sql`) and say the new figure in the PR.
 - The browser suite is near its ceiling (D-161, 6 min a shard): prove in vitest what vitest can, keep new specs to what needs a browser, and read CI's `e2e-budget` summary.
 - Decisions: D-253, D-37, D-101, D-104, D-108, D-220, D-249. Rules: `.claude/rules/schema.md`, `.claude/rules/ui.md`. Design: `design/mockups.html` § `plan` (TASK-294). Hard rules 2 and 6.
+- *From TASK-295 (5.58, PR #518):* `plan_suggestions` is now a wrapper: the groups are `plan_sheet`'s (`etl/views.sql`), so a new group is a branch of its `cand`, before group 10, *everything*, which must stay last. The filters apply to every group with no more work (AC-4). It takes 77 ms at 4,400 books, the seed's size, in the test database (328 ms before), so compare with that and not the 26 ms at 1.4k.
 
 ## Acceptance criteria
 

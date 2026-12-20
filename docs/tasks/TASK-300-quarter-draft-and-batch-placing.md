@@ -28,6 +28,8 @@ The app can propose a quarter that fits your budget and your recipe, and put a w
 - A book placed or started since the draft was made is reported and nothing is written, so the sheet can redraw.
 - `plan_suggestions` is a function: changed columns need its `DROP FUNCTION` (the file's note, D-203). Keep its cost near today's (about 26 ms at 1.4k books, by the `held` note in `etl/views.sql`) and say the new figure in the PR.
 - Decisions: D-253, D-37, D-104, D-206, D-211, D-220. Rules: `.claude/rules/schema.md` § A to-read book sits at one of four levels (write periods only through the plan helpers). Hard rules 2 and 3.
+- *From TASK-295 (5.58, PR #518):* the pool, the suggestions and *Everything that matches* together, is one `plan_sheet(…, true)` call (`etl/views.sql`), with `meets(filters, …)` in `src/db/queries.ts` for the filters in force and `PLAN_LENGTHS` (`src/lib/plan-filters.ts`) for the lengths. It takes 79 ms at 4,400 books.
+- *From TASK-295 (5.58, PR #518), open question for the plan:* `placed` and the held rule live inside `plan_sheet`, so book 3 isn't in the pool until book 2 is placed. Drafting books 2 and 3 in one go (AC-3) needs the held books too: an argument that counts the draft's books as placed, or a separate read of the series' later books?
 
 ## Acceptance criteria
 

@@ -3,7 +3,9 @@ import { nextSeasonSql } from "./watch-queries";
 import type { AutoKind, BookCopy, FollowKind, FollowState, OwnedFormat } from "./writes";
 import { readWhen, runSpan, type Precision } from "@/lib/format";
 import { FRESH_DAYS } from "@/lib/metron";
+import type { Row } from "postgres";
 import { DEFAULT_WORDS_PER_PAGE } from "@/lib/book-add";
+import { PLAN_LENGTHS, type PlanFilters, type PlanLength, type PlanOwned, type PlanSeries } from "@/lib/plan-filters";
 import { parseBookListSort, parseSort, type BookList, type Dir, type Sort } from "@/lib/library-sort";
 import type { Kind } from "@/lib/inbox";
 import type { ListSort } from "@/lib/list-sort";
@@ -3112,10 +3114,14 @@ export type SuggestionViews = {
 
 /**
  * `planSuggestions` and *Recommended* (task 5.38c) from one `plan_suggestions` call: the ranked place, reason and
- * line are its `rec_*` columns, worked out in SQL, so neither the route nor the sheet sorts anything.
+ * line are its `rec_*` columns, worked out in SQL, so neither the route nor the sheet sorts anything. `filters`
+ * (task 5.58) keeps the rows that meet them: a book's group, reason and `rank` are what they are with none, so a
+ * filtered list's ranks can skip.
  */
-export async function planSuggestionViews(userId: string, target: string, today: string): Promise<SuggestionViews> {
-  const rows = await suggestionRows(userId, target, today);
+export async function planSuggestionViews(
+  userId: string, target: string, today: string, filters: PlanFilters | null = null,
+): Promise<SuggestionViews> {
+  const rows = await suggestionRows(userId, target, today, { filters });
   // Each row is its by-reason suggestion and, for the first five groups, its place in the ranked list.
   const split = rows.map(({ recRank, recReason, recDetail, ...row }) => ({ row, rec: { recRank, recReason, recDetail } }));
   const byReason: PlanSuggestion[] = split.map((s) => s.row);
@@ -3128,15 +3134,61 @@ export async function planSuggestionViews(userId: string, target: string, today:
 
 type SuggestionRow = PlanSuggestion & { recRank: number | null; recReason: SuggestionReason | null; recDetail: string | null };
 
-/** One `plan_suggestions` call for `target`, with the room `planCapacity` leaves it; `follows` narrows it to the
- * rows next in any of those follows (task 5.51), in the same order. */
-async function suggestionRows(userId: string, target: string, today: string, follows?: string[]): Promise<SuggestionRow[]> {
+/** The words `target` has left, its capacity less its planned words, as `planCapacity` reads them: `plan_sheet`'s room. */
+async function planRoom(userId: string, target: string, today: string): Promise<number> {
   if (!TARGET.test(target)) throw new Error(`not a year or a quarter: ${target}`);
   const year = Number(target.slice(0, 4));
   const quarter = target.length > 4 ? Number(target.slice(-1)) : null;
   const cap = await planCapacity(userId, year, undefined, today);
   const period = quarter === null ? cap.year : cap.quarters[quarter - 1];
-  const room = Math.floor(period.capacity - period.plannedWords);
+  return Math.floor(period.capacity - period.plannedWords);
+}
+
+/** `text` with LIKE's wildcards escaped: what was typed is text, not a pattern. */
+const likeText = (text: string) => text.trim().replace(/[\\%_]/g, "\\$&");
+
+/** A piece of a query, for another to hold. */
+type SqlPart = ReturnType<typeof sql<Row[]>>;
+
+/** Whether book `b` is under `genre`, a whole path at any level and in any case (D-98). IN, so the view is read once. */
+const inGenre = (genre: string) => sql`b.id IN (SELECT l.book_id FROM book_genre_levels l
+  WHERE lower(l.genre COLLATE "default") = lower(${genre}))`;
+
+/** Whether you own book `b` so, by the Library's rule: an `own` copy, never a wanted one, or Calibre's ebook (D-132, D-249). */
+const ownedAs = (own: PlanOwned) => own === "ebook" ? sql`b.calibre_id IS NOT NULL`
+  : sql`EXISTS (SELECT 1 FROM book_copies oc WHERE oc.book_id = b.id AND oc.state = 'own' AND oc.format = ${own})`;
+
+/** Whether `words`, a column, is in a length band; unknown is in none. */
+const inLength = (length: PlanLength, words: SqlPart) => {
+  const { from, to } = PLAN_LENGTHS[length];
+  return sql`(${words} BETWEEN ${from}::int AND ${to ?? 2_147_483_647}::int) IS TRUE`;
+};
+
+const inSeries = (series: PlanSeries) => series === "series" ? sql`b.series_id IS NOT NULL` : sql`b.series_id IS NULL`;
+
+/** The planning filters (task 5.58) as one test each on book `b` and `words`, its length as `plan_book_words` counts
+ * it; a filter not in force is true. The reads AND them; the counts leave out their own. */
+const filterTests = (f: PlanFilters | null, words: SqlPart) => ({
+  genre: f?.genre ? inGenre(f.genre) : sql`true`,
+  tag: f?.tag ? sql`EXISTS (SELECT 1 FROM unnest(b.subjects) t WHERE lower(t) = lower(${f.tag}))` : sql`true`,
+  length: f?.length ? inLength(f.length, words) : sql`true`,
+  own: f?.own ? ownedAs(f.own) : sql`true`,
+  series: f?.series ? inSeries(f.series) : sql`true`,
+});
+
+/** Every filter in force, as one test. */
+const meets = (f: PlanFilters | null, words: SqlPart) => {
+  const t = filterTests(f, words);
+  return sql`${t.genre} AND ${t.tag} AND ${t.length} AND ${t.own} AND ${t.series}`;
+};
+
+/** One `plan_suggestions` call for `target`, with the room `planCapacity` leaves it; `follows` narrows it to the
+ * rows next in any of those follows (task 5.51), and `filters` to the books that meet them (5.58), in the same order. */
+async function suggestionRows(
+  userId: string, target: string, today: string, opts: { follows?: string[]; filters: PlanFilters | null },
+): Promise<SuggestionRow[]> {
+  const { follows, filters } = opts;
+  const room = await planRoom(userId, target, today);
   return sql<SuggestionRow[]>`
     SELECT s.book_id AS id, b.title, a.name AS author,
            u.name AS universe, bs.name AS series, b.series_position AS "seriesPosition",
@@ -3150,7 +3202,7 @@ async function suggestionRows(userId: string, target: string, today: string, fol
     LEFT JOIN authors a ON a.id = b.author_id
     LEFT JOIN book_series bs ON bs.id = b.series_id
     LEFT JOIN book_universes u ON u.id = b.universe_id
-    ${follows ? sql`WHERE s.follows && ${follows}::text[]` : sql``}
+    WHERE ${follows ? sql`s.follows && ${follows}::text[]` : sql`true`} AND ${meets(filters, sql`s.words`)}
     ORDER BY array_position(${[...SUGGESTION_REASONS]}::text[], s.reason), s.rank
   `;
 }
@@ -3163,11 +3215,13 @@ export const FOLLOW_REF = /^(subseries|series|universe|shelf):[^,:]{1,200}$/;
  * `plan_suggestions`' rows for `target` that are the next book of any of `follows` (`series:<id>`, …), each with its
  * own reason and line, as the sheet's *Next in series* and *Next on shelf* list them. The server picks them: the book
  * just placed counts as placed, so the follow's first book not placed is the one after it. Empty when the follow has
- * nothing more to offer. Derived on every call (hard rule 2).
+ * nothing more to offer, or its next book doesn't meet the `filters` in force (5.58). Derived on every call (hard rule 2).
  */
-export async function planNext(userId: string, target: string, today: string, follows: string[]): Promise<PlanSuggestion[]> {
+export async function planNext(
+  userId: string, target: string, today: string, follows: string[], filters: PlanFilters | null = null,
+): Promise<PlanSuggestion[]> {
   if (follows.length === 0) return [];
-  const rows = await suggestionRows(userId, target, today, follows);
+  const rows = await suggestionRows(userId, target, today, { follows, filters });
   // *Recommended*'s columns belong to the whole sheet's ranking, not to a row listed beneath another.
   return rows.map((row) => ({ ...row, recRank: undefined, recReason: undefined, recDetail: undefined }));
 }
@@ -3196,14 +3250,18 @@ export type PlanSearchHit = Omit<PlanSuggestion, "reason" | "detail" | "rank" | 
  * for *Move here*. Words as `plan_book_words` counts them. Titles starting
  * with `q` first, then the other title and author matches by title; then series matches, series by
  * series in position order; then universe matches, in the universe's reading order, a book with no
- * place in it after, by series. A missing position sorts last. At most 20.
+ * place in it after, by series. A missing position sorts last. At most 20. `filters` (task 5.58) keeps the matches
+ * that meet them, before the 20 are cut; a typed search still finds a later book of an unread series (2.10c).
  */
-export async function planSearch(userId: string, target: string, q: string): Promise<PlanSearchHit[]> {
+export async function planSearch(
+  userId: string, target: string, q: string, filters: PlanFilters | null = null,
+): Promise<PlanSearchHit[]> {
   if (!TARGET.test(target)) throw new Error(`not a year or a quarter: ${target}`);
   const year = Number(target.slice(0, 4));
   const isYear = target.length === 4;
-  // The query's LIKE wildcards are typed text, not patterns.
-  const like = q.trim().replace(/[\\%_]/g, "\\$&");
+  const like = likeText(q);
+  const words = sql`COALESCE(b.word_count, CASE WHEN b.page_count >= 50
+                                       THEN b.page_count * COALESCE(rs.words_per_page, ${DEFAULT_WORDS_PER_PAGE}) END)`;
   const rows = await sql<PlanSearchHit[]>`
     SELECT b.id, b.title, a.name AS author,
            u.name AS universe, bs.name AS series, b.series_position AS "seriesPosition",
@@ -3213,8 +3271,7 @@ export async function planSearch(userId: string, target: string, q: string): Pro
            COALESCE(tl.period, (SELECT p.period FROM reading_plan p
                                 WHERE p.user_id = ${userId} AND p.book_id = b.id AND p.reread)) AS period,
            (b.calibre_id IS NOT NULL) AS calibre,
-           COALESCE(b.word_count, CASE WHEN b.page_count >= 50
-                                       THEN b.page_count * COALESCE(rs.words_per_page, ${DEFAULT_WORDS_PER_PAGE}) END) AS words,
+           ${words} AS words,
            CASE WHEN b.word_count IS NOT NULL THEN b.word_count_source = 'estimated'
                 ELSE b.page_count >= 50 END AS estimated
     FROM books b
@@ -3234,6 +3291,7 @@ export async function planSearch(userId: string, target: string, q: string): Pro
     WHERE b.deleted_at IS NULL
       AND (st.status IS NULL OR st.status IN ('to_read', 'unlisted', 'parked', 'read'))
       AND m.tier IS NOT NULL
+      AND ${meets(filters, words)}
       AND NOT EXISTS (SELECT 1 FROM plan_period pp
                       WHERE pp.user_id = ${userId} AND pp.book_id = b.id
                         AND (pp.period = ${target}
@@ -3249,6 +3307,131 @@ export async function planSearch(userId: string, target: string, q: string): Pro
     LIMIT 20
   `;
   return rows.map((r) => ({ ...r, estimated: r.estimated === true }));
+}
+
+/** *Everything that matches* (task 5.58): one page of it, and how many there are on all of them. */
+export type PlanEverything = { books: PlanSearchHit[]; total: number };
+
+/**
+ * The rest of your To read and Unlisted books that meet `filters` (task 5.58, F-65, D-253): those no suggestion group
+ * lists, not planned in `target`, and not waiting on an earlier unread book of their series: `plan_sheet`'s
+ * `everything` rows, so the groups and this hold a book back by one rule. In the Library's series order (D-110), a
+ * book in no series last, 20 at a time. `after` is the last book shown: the page starts past its place in the order,
+ * whatever has been placed since, so none still to come is skipped or repeated. A book that placing an earlier one
+ * releases (book 2 of its series) joins at its own place, which may be above the page: `planNext` or a fresh read
+ * has it. After a book removed since, or one that never was, there is no page. `total` counts every page. Rows are the search's, so the sheet draws both alike. Derived on every call
+ * (hard rule 2).
+ */
+export async function planEverything(
+  userId: string, target: string, today: string, filters: PlanFilters, after: string | null = null,
+): Promise<PlanEverything> {
+  const room = await planRoom(userId, target, today);
+  // The Library's series order with every NULL spelled out, so a row comparison is the order too.
+  const place = sql`(bs.name IS NULL), COALESCE(bs.name, ''), COALESCE(bs.id, ''), (b.series_position IS NULL),
+                    COALESCE(b.series_position, 0), b.title, b.id`;
+  const [row] = await sql<PlanEverything[]>`
+    WITH rest AS (
+      SELECT b.id, b.title, a.name AS author,
+             u.name AS universe, bs.name AS series, b.series_position AS "seriesPosition",
+             a.id AS "authorId", bs.id AS "seriesId", u.id AS "universeId",
+             s.status, s.unlisted, false AS reread, tl.level, s.period,
+             (b.calibre_id IS NOT NULL) AS calibre, s.words, COALESCE(s.word_source = 'estimated', false) AS estimated,
+             row_number() OVER (ORDER BY ${place}) AS n,
+             ${after === null ? sql`true` : sql`ROW(${place}) > (
+               SELECT ${place} FROM books b LEFT JOIN book_series bs ON bs.id = b.series_id
+               WHERE b.id = ${after} AND b.deleted_at IS NULL)`} AS due
+      FROM plan_sheet(${userId}, ${target}, ${room}::bigint, ${today}::date, true) s
+      JOIN books b ON b.id = s.book_id
+      LEFT JOIN authors a ON a.id = b.author_id
+      LEFT JOIN book_series bs ON bs.id = b.series_id
+      LEFT JOIN book_universes u ON u.id = b.universe_id
+      LEFT JOIN to_read_level tl ON tl.book_id = b.id AND tl.user_id = ${userId}
+      WHERE s.reason = 'everything' AND ${meets(filters, sql`s.words`)}
+    ), page AS (
+      SELECT * FROM rest WHERE due ORDER BY n LIMIT 20
+    )
+    SELECT (SELECT count(*)::int FROM rest) AS total,
+           COALESCE((SELECT jsonb_agg(to_jsonb(p) - 'n' - 'due' ORDER BY p.n) FROM page p), '[]') AS books
+  `;
+  return { books: row.books, total: row.total };
+}
+
+/** Each planning filter's choices (task 5.58), each with how many books the sheet would list with it chosen. */
+export type PlanFilterChoices = {
+  /** Every genre at every level with a book, each top-level genre (most books first) followed by those under it. */
+  genres: { genre: string; name: string; depth: number; count: number }[];
+  /** The 30 tags with the most books, or the 30 that hold the text typed. */
+  tags: { tag: string; count: number }[];
+  /** `unknown` is the books with no word count, which no length lists. */
+  length: Record<PlanLength | "unknown", number>;
+  own: Record<PlanOwned, number>;
+  series: Record<PlanSeries, number>;
+  /** The books the sheet lists with the filters as they are. */
+  total: number;
+};
+
+/**
+ * What each choice of each filter would leave (task 5.58, F-65, D-253), the other filters as they are: the books of the
+ * groups and of *Everything that matches* together, To read and Unlisted alike, so a choice's count is what the sheet
+ * then lists. A genre or a tag that would leave none isn't listed. `tagText` looks for tags holding it (any case).
+ * One `plan_sheet` call; derived every time, never stored (hard rule 2).
+ */
+export async function planFilterChoices(
+  userId: string, target: string, today: string, filters: PlanFilters, tagText?: string,
+): Promise<PlanFilterChoices> {
+  const room = await planRoom(userId, target, today);
+  const t = filterTests(filters, sql`s.words`);
+  const tagLike = tagText ? `%${likeText(tagText)}%` : null;
+  const [row] = await sql<PlanFilterChoices[]>`
+    WITH pool AS MATERIALIZED (
+      -- Every book the sheet could list; by_* is whether it meets the filter of that name.
+      SELECT b.id, b.subjects, s.words,
+             ${ownedAs("physical")} AS physical, ${ownedAs("audio")} AS audio, ${ownedAs("ebook")} AS ebook,
+             ${inSeries("series")} AS in_series,
+             ${t.genre} AS by_genre, ${t.tag} AS by_tag, ${t.length} AS by_length, ${t.own} AS by_own,
+             ${t.series} AS by_series
+      FROM plan_sheet(${userId}, ${target}, ${room}::bigint, ${today}::date, true) s
+      JOIN books b ON b.id = s.book_id
+    ), genre AS (
+      -- One row per genre and level, one spelling whatever the case across books.
+      SELECT min(l.genre) AS genre, min(l.name) AS name, l.depth, count(*)::int AS n,
+             string_to_array(lower(l.genre COLLATE "default"), '.') AS path
+      FROM pool p JOIN book_genre_levels l ON l.book_id = p.id
+      WHERE p.by_tag AND p.by_length AND p.by_own AND p.by_series
+      GROUP BY lower(l.genre COLLATE "default"), l.depth
+    ), ranked AS (
+      -- A top-level genre holds every book of those under it, so its own count is the most in its family.
+      SELECT g.*, max(g.n) OVER (PARTITION BY g.path[1]) AS family FROM genre g
+    ), tag AS (
+      SELECT min(x.tag COLLATE "C") AS tag, count(DISTINCT p.id)::int AS n
+      FROM pool p CROSS JOIN LATERAL unnest(p.subjects) AS x(tag)
+      WHERE p.by_genre AND p.by_length AND p.by_own AND p.by_series
+        AND (${tagLike}::text IS NULL OR x.tag ILIKE ${tagLike})
+      GROUP BY lower(x.tag)
+      ORDER BY n DESC, lower(min(x.tag COLLATE "C"))
+      LIMIT 30
+    )
+    SELECT
+      COALESCE((SELECT jsonb_agg(jsonb_build_object('genre', r.genre, 'name', r.name, 'depth', r.depth, 'count', r.n)
+                                 ORDER BY r.family DESC, r.path) FROM ranked r), '[]') AS genres,
+      COALESCE((SELECT jsonb_agg(jsonb_build_object('tag', g.tag, 'count', g.n) ORDER BY g.n DESC, lower(g.tag))
+                FROM tag g), '[]') AS tags,
+      (SELECT jsonb_build_object(
+         'short', count(*) FILTER (WHERE ${inLength("short", sql`p.words`)}),
+         'medium', count(*) FILTER (WHERE ${inLength("medium", sql`p.words`)}),
+         'long', count(*) FILTER (WHERE ${inLength("long", sql`p.words`)}),
+         'unknown', count(*) FILTER (WHERE p.words IS NULL))
+       FROM pool p WHERE p.by_genre AND p.by_tag AND p.by_own AND p.by_series) AS length,
+      (SELECT jsonb_build_object('physical', count(*) FILTER (WHERE p.physical), 'audio', count(*) FILTER (WHERE p.audio),
+                                 'ebook', count(*) FILTER (WHERE p.ebook))
+       FROM pool p WHERE p.by_genre AND p.by_tag AND p.by_length AND p.by_series) AS own,
+      (SELECT jsonb_build_object('standalone', count(*) FILTER (WHERE NOT p.in_series),
+                                 'series', count(*) FILTER (WHERE p.in_series))
+       FROM pool p WHERE p.by_genre AND p.by_tag AND p.by_length AND p.by_own) AS series,
+      (SELECT count(*)::int FROM pool p
+       WHERE p.by_genre AND p.by_tag AND p.by_length AND p.by_own AND p.by_series) AS total
+  `;
+  return { genres: row.genres, tags: row.tags, length: row.length, own: row.own, series: row.series, total: row.total };
 }
 
 /** The volume map's size for Settings' *N rules · M series* (task 2.0): derived, never stored. */
