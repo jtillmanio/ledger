@@ -17,7 +17,7 @@ const ALLOWED: readonly string[] = [...SETTABLE_STATUSES, "unlisted"];
 const STORED: readonly string[] = BOOK_STATUSES;
 
 /**
- * Set a book's status (task 1.5): `{ bookId, status, finish?, start?, rating? }`.
+ * Set a book's status (task 1.5): `{ bookId, status, finish?, start?, rating?, copyId? }`.
  * `read` needs `finish`, the finish-date control's choice (Today · Pick a date ·
  * Year only · No date); a day after today is refused. Only the fields sent are
  * written: a bare status change keeps the rating and the finish (R0-C1).
@@ -29,6 +29,10 @@ const STORED: readonly string[] = BOOK_STATUSES;
  * book already read, `read` with a `start` and no `finish` edits the latest
  * read's start alone. A start after today, or after the finish, is refused with
  * a 400 and nothing is written.
+ *
+ * `copyId` (task 5.53, D-249) says which of your audiobook copies a finish from
+ * Listening was, null or left out for *Not sure*. Anything but an audiobook copy
+ * you own of this book, or a write that logs no listen, is a 400.
  *
  * Answers `{ change, finish, start, format }`: what the write changed, which the
  * undo sends back to DELETE; for `read` the finish it stored; the start the read
@@ -64,12 +68,13 @@ const STORED: readonly string[] = BOOK_STATUSES;
 export async function POST(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const { bookId, status, finish: choice, start: startChoice, rating } = await req.json();
+  const { bookId, status, finish: choice, start: startChoice, rating, copyId } = await req.json();
 
   if (typeof bookId !== "string" || !ALLOWED.includes(status)) {
     return bad(`status must be one of ${ALLOWED.join(", ")}`);
   }
   if (rating !== undefined && rating !== null && typeof rating !== "number") return bad("rating is a number");
+  if (copyId !== undefined && copyId !== null && !isId(copyId)) return bad("copyId is a copy's id, or null");
   let finish;
   // *Started* on a Read book may leave the finish as stored (saveBookStatus checks it is Read).
   if (status === "read" && !(choice === undefined && startChoice !== undefined)) {
@@ -87,7 +92,7 @@ export async function POST(req: Request) {
 
   let saved;
   try {
-    saved = await saveBookStatus(userId, { bookId, status, finish, start, rating });
+    saved = await saveBookStatus(userId, { bookId, status, finish, start, rating, copyId });
   } catch (e) {
     if (e instanceof RefusedStatus) return bad(e.message);
     throw e;

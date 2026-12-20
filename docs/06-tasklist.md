@@ -585,7 +585,7 @@ with the task that first reads it.
 | ✅ | 5.50 → TASK-261 | Reread a series, a subseries or a universe | M | _Owner intake, 2026-12-12 (D-227; schema approved); not a cutover gate; Check proposed_ | 2.2c, 2.2h, 5.43, 5.47 |
 | ✅ | 5.51 → TASK-262 | Planning keeps offering what's next in a follow | M | _Owner intake, 2026-12-12 (D-227); not a cutover gate; Check proposed_ | 2.10b, 2.10c, 5.38c, 5.50 |
 |  | 5.52 | A reread pass carries through a finish and Now | S | _From TASK-261 and TASK-262 (PR #477, PR #478; D-227); not a cutover gate; Check proposed_ | 5.50, 5.51 |
-|  | 5.53 → TASK-278, TASK-279, TASK-280, TASK-281 | Name your copies, and say which one you listened to | M | _Owner intake, 2026-12-18 (D-249, amends D-132); not a cutover gate; Check proposed_ | 5.17, 1.23, 3.5 |
+| ✅ | 5.53 → TASK-278, TASK-279, TASK-280, TASK-281 | Name your copies, and say which one you listened to | M | _Owner intake, 2026-12-18 (D-249, amends D-132); not a cutover gate; Check proposed_ | 5.17, 1.23, 3.5 |
 |  | 5.54 → TASK-282, TASK-283, TASK-284 | Collection: the copies you want and the ones you own | M | _Owner intake, 2026-12-18 (D-249, amends D-121); not a cutover gate; Check proposed_ | 5.53, 5.17b, 5.7 |
 |  | 5.55 → TASK-285, TASK-286, TASK-287 | Add several at once, and a whole series or author | M | _Owner intake, 2026-12-18 (D-250, amends 1.4f); not a cutover gate; Check proposed_ | 1.4f, 5.17b, 1.4 |
 |  | 5.56 → TASK-288, TASK-289, TASK-290 | Your own title or author on a Hardcover book | M | _Owner intake, 2026-12-18 (D-251, amends D-87); not a cutover gate; Check proposed_ | 1.4f, 4.4, 3.5 |

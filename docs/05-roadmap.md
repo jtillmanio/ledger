@@ -7164,7 +7164,7 @@ it is converted.
     and finished, `booksInHand` names book 3 as *Next in* S; with book 2 Parked
     in the pass, `reread_next` and `follow_next` both name book 3.
 
-- ☐ 5.53 **Name your copies, and say which one you listened to** · M. Owner
+- ☑ 5.53 **Name your copies, and say which one you listened to** · M. Owner
   intake, 2026-12-18: *How to handle owning the full cast edition of the Harry
   Potter audiobooks?* (D-249, **amends D-132 and D-152**). A book holds one
   audiobook copy at most today (`owned_copies`' key is the book and the
@@ -8136,6 +8136,9 @@ it is converted.
   buttons); Top books' own 44px button stays as it is. Whether the *Add to*
   chips (`.addto .chip`, 32px, which TASK-123's AC-5 left without one) take
   the same hit area is the plan's question.
+  *From 5.53 (TASK-281, PR #516):* so is whether the finish step's *Save* and
+  *Cancel* take it (`BookStatus`, 34px on the phone outside the book's sheet,
+  with no larger hit area; in the sheet, and in *All reads*, they are 44px).
   - **Check:** (proposed; the owner agrees it by merging or edits it first) in
     the browser (0.11) at 360px: on `/books/status?tab=upnext` and the comics
     queue every `.rowmenu-btn` still draws 32px, and a tap 6px outside each of

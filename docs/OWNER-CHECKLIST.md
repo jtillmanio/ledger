@@ -569,6 +569,15 @@ tick them.
       *after the switch:* Music (Phase 9) needs it; nothing either cutover carries depends on it → 9.2.
       *Done on the owner's word, 2026-12-18; `.env` holds a value.*
 
+- [ ] **Bring the development database up to date** when you next want
+      `npm run dev` to open a book: migration 0057 (`book_copies`) is not applied
+      there, so ui-verifier walked TASK-281 against a server on the test database
+      instead. `npm run db:refresh` copies production, then migrates and applies
+      the views; or `npm run db:migrate`, then `npm run db:views`. Each asks first
+      (CLAUDE.md) (from TASK-281, 5.53, PR #516).
+      *after the switch:* the development database is disposable and nothing
+      either cutover carries depends on it.
+
 ## Approvals from follow-ups
 
 Planning-doc edits and candidate decisions waiting for your yes

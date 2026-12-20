@@ -51,6 +51,8 @@ export type BookWriteArgs = {
   detail?: string;
   finish?: FinishValue;
   start?: FinishValue;
+  /** Which of your audiobook copies a finish from Listening was (task 5.53); null or left out saves none. */
+  copyId?: number | null;
   /** Runs once the server has saved, before the page refreshes. */
   onSaved?: (written: BookWritten) => void;
   /** Runs once an Undo has taken the save back, before the page refreshes. */
@@ -80,13 +82,14 @@ export function useBookWrite() {
   const sorter = useRankSorter();
   const followOffer = useFollowOffer();
   return useCallback(async ({
-    bookId, status, name, was, detail, finish, start, onSaved, onUndone, refresh = true, action, onEnd,
+    bookId, status, name, was, detail, finish, start, copyId = null, onSaved, onUndone, refresh = true, action, onEnd,
   }: BookWriteArgs): Promise<{ refused: string } | { written: BookWritten; withNote: WithNote }> => {
     const res = await fetch("/api/progress/book", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         bookId, status, ...(finish && { finish: toChoice(finish) }), ...(start && { start: toChoice(start) }),
+        ...(copyId !== null && { copyId }),
       }),
     });
     if (res.status === 400) {

@@ -14,7 +14,7 @@ let refocus: string | null = null;
  * (`useBookWrite`), so the toast carries *Keep going?* and Undo restores the
  * status and the start. No date step: a different date is set from the
  * Library's *Finished*. The same button on a *Listening* row; the server logs
- * the listen (D-112).
+ * the listen (D-112), naming no copy however many you own (task 5.53): *All reads* says which.
  *
  * The row leaves In flight, so the focus it held moves to the next row's
  * *Finished*, else the previous one's, else the In flight tab. Undo puts focus

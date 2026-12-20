@@ -435,15 +435,15 @@ describe("a book's reads (roadmap 1.17b, AC-5)", () => {
     await sql`INSERT INTO read_events (user_id, book_id, finished_on, finished_on_precision) VALUES (${USER}, 'mst', NULL, 'none')`;
     const ids = (await events("wok")).map((e) => e.id);
     const wok = [
-      { id: ids[2], format: "text", started_on: null, started_on_precision: "none", finished_on: null, finished_on_precision: "none" },
-      { id: ids[1], format: "audio", started_on: null, started_on_precision: "none", finished_on: "2024-07-01", finished_on_precision: "approximate" },
-      { id: ids[0], format: "text", started_on: "2019-02-01", started_on_precision: "exact", finished_on: "2027-01-01", finished_on_precision: "exact" },
+      { id: ids[2], format: "text", started_on: null, started_on_precision: "none", finished_on: null, finished_on_precision: "none", copy_id: null },
+      { id: ids[1], format: "audio", started_on: null, started_on_precision: "none", finished_on: "2024-07-01", finished_on_precision: "approximate", copy_id: null },
+      { id: ids[0], format: "text", started_on: "2019-02-01", started_on_precision: "exact", finished_on: "2027-01-01", finished_on_precision: "exact", copy_id: null },
     ];
     expect(await q.bookReads(USER, "wok")).toEqual(wok);
 
     const res = await bookRead.GET(new Request("http://test/api/progress/book/read?bookId=wok"));
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ reads: wok });
+    expect(await res.json()).toEqual({ reads: wok, copies: [] });
   });
 
   it("a removed book, a book with no reads and another reader's reads list nothing", async () => {
@@ -725,5 +725,167 @@ describe("the latest read is the latest finish (task 1.17c)", () => {
     const { redate } = await res.json();
     expect((await bookRead.DELETE(req("/api/progress/book/read", "DELETE", { redate }))).status).toBe(200);
     expect(await status("wok")).toMatchObject({ on: "2024-03-10", precision: "exact" });
+  });
+});
+
+describe("which copy a listen was (task 5.53, TASK-281, D-249)", () => {
+  const day = (date: string) => ({ mode: "date", date });
+  const past = (method: "PUT" | "PATCH" | "DELETE", body: unknown) => bookRead[method](req("/api/progress/book/read", method, body));
+  const setCopy = (readId: number, copyId: unknown, bookId = "wok") => past("PATCH", { bookId, readId, copyId });
+  const undoCopy = (copied: unknown) => past("DELETE", { copied });
+  const NOT_YOURS = "that isn't an audiobook copy you own of this book";
+  let dale: number, full: number, paper: number, wanted: number, other: number;
+
+  beforeEach(async () => {
+    const copies = await sql`INSERT INTO book_copies (book_id, format, name, state) VALUES
+      ('wok', 'audio', 'Jim Dale', 'own'), ('wok', 'audio', 'Full cast', 'own'), ('wok', 'physical', NULL, 'own'),
+      ('wok', 'audio', 'Dramatised', 'want'), ('mst', 'audio', NULL, 'own') RETURNING id`;
+    [dale, full, paper, wanted, other] = copies.map((c) => c.id);
+  });
+
+  const log = (id = "wok") => sql`SELECT id, finished_on::text AS on, format, copy_id FROM read_events
+    WHERE user_id = ${USER} AND book_id = ${id} ORDER BY id`;
+  const copyOf = async (readId: number) => (await sql`SELECT copy_id FROM read_events WHERE id = ${readId}`)[0].copy_id;
+  /** A listen of the book finished through the route, with `copyId` as sent. */
+  async function finishListen(copyId?: unknown, on = "2026-11-02") {
+    await setStatus({ bookId: "wok", status: "listening", start: day("2026-10-20") });
+    return setStatus({ bookId: "wok", status: "read", finish: day(on), ...(copyId !== undefined && { copyId }) });
+  }
+
+  it("a finish from Listening with Full cast stores it on the new read: one more read, the series' progress as it was, and Undo takes the read back (AC-1, AC-2)", async () => {
+    await sql`INSERT INTO book_series (id, name) VALUES ('hp', 'Harry Potter')`;
+    await sql`UPDATE books SET series_id = 'hp', series_position = CASE id WHEN 'wok' THEN 1 ELSE 2 END`;
+    const progress = async () => (await sql`SELECT books_read::int AS read, total_books::int AS total FROM series_progress
+      WHERE user_id = ${USER} AND series_id = 'hp'`)[0];
+    await setStatus({ bookId: "wok", status: "read", finish: day("2009-07-01") });
+    const before = await progress();
+    const reads = async () => {
+      const d = (await q.bookDetail(USER, "wok"))!;
+      return [d.reads, d.listens];
+    };
+    expect(await reads()).toEqual([1, 0]);
+
+    const res = await finishListen(full);
+    expect(res.status).toBe(200);
+    expect((await log()).map((r) => [r.on, r.format, r.copy_id]))
+      .toEqual([["2009-07-01", "text", null], ["2026-11-02", "audio", full]]);
+    expect(await reads()).toEqual([1, 1]);
+    expect(await progress()).toEqual(before);
+
+    expect((await undoStatus((await res.json()).change)).status).toBe(200);
+    expect((await log()).map((r) => r.on)).toEqual(["2009-07-01"]);
+    expect(await status("wok")).toMatchObject({ status: "listening" });
+  });
+
+  it("another book's copy, a wanted one, a paper one, one gone or a bad id is a 400, and nothing changes (AC-3)", async () => {
+    await setStatus({ bookId: "wok", status: "listening", start: day("2026-10-20") });
+    for (const copyId of [other, wanted, paper, full + 1000]) {
+      const res = await setStatus({ bookId: "wok", status: "read", finish: day("2026-11-02"), copyId });
+      expect(res.status, String(copyId)).toBe(400);
+      expect(await res.json()).toEqual({ error: NOT_YOURS });
+    }
+    for (const copyId of ["1", 1.5, 0, true]) {
+      expect((await setStatus({ bookId: "wok", status: "read", finish: day("2026-11-02"), copyId })).status).toBe(400);
+    }
+    expect(await log()).toEqual([]);
+    expect(await status("wok")).toMatchObject({ status: "listening", on: null });
+
+    // The same of a listen already logged, whose copy stays.
+    await finishListen(dale);
+    const [read] = await log();
+    for (const copyId of [other, wanted, paper, full + 1000, "1", undefined]) {
+      expect((await setCopy(read.id, copyId)).status, String(copyId)).toBe(400);
+    }
+    expect(await copyOf(read.id)).toBe(dale);
+  });
+
+  it("a read that isn't a listen names no copy: a finish from Reading, a correction and a bare status are 400s, writing nothing", async () => {
+    await setStatus({ bookId: "wok", status: "reading", start: day("2026-10-20") });
+    expect((await setStatus({ bookId: "wok", status: "read", finish: day("2026-11-02"), copyId: full })).status).toBe(400);
+    expect((await setStatus({ bookId: "wok", status: "dnf", copyId: full })).status).toBe(400);
+    expect(await log()).toEqual([]);
+    expect(await status("wok")).toMatchObject({ status: "reading" });
+
+    await setStatus({ bookId: "wok", status: "read", finish: day("2026-11-02") });
+    expect((await setStatus({ bookId: "wok", status: "read", finish: day("2026-11-03"), copyId: full })).status).toBe(400);
+    const [read] = await log();
+    expect(read).toMatchObject({ on: "2026-11-02", format: "text", copy_id: null });
+    // Not sure is an answer about a listen too: a text read has none to take off.
+    for (const copyId of [full, null]) expect((await setCopy(read.id, copyId)).status, String(copyId)).toBe(400);
+    expect(await copyOf(read.id)).toBeNull();
+  });
+
+  it("Not sure names none; Jim Dale can be set later, with Undo back to none (AC-4)", async () => {
+    await finishListen(null);
+    const [read] = await log();
+    expect(read).toMatchObject({ format: "audio", copy_id: null });
+
+    const res = await setCopy(read.id, dale);
+    expect(res.status).toBe(200);
+    const { copied } = await res.json();
+    expect(copied).toEqual({ bookId: "wok", readId: read.id, before: null, after: dale });
+    expect(await copyOf(read.id)).toBe(dale);
+    expect((await q.bookReads(USER, "wok")).map((r) => r.copy_id)).toEqual([dale]);
+
+    expect((await undoCopy(copied)).status).toBe(200);
+    expect(await log()).toEqual([{ ...read }]);
+    // Undone once: the read no longer names what the write gave it.
+    expect((await undoCopy(copied)).status).toBe(409);
+  });
+
+  it("a copy's Undo refuses once the read names another, or the copy it would go back to has gone", async () => {
+    await finishListen(dale);
+    const [read] = await log();
+    const { copied } = await (await setCopy(read.id, full)).json();
+    await setCopy(read.id, null);
+    expect((await undoCopy(copied)).status).toBe(409);
+    expect(await copyOf(read.id)).toBeNull();
+
+    await setCopy(read.id, full);
+    await sql`DELETE FROM book_copies WHERE id = ${dale}`;
+    expect((await undoCopy(copied)).status).toBe(409);
+    expect(await copyOf(read.id)).toBe(full);
+  });
+
+  it("a read of another book, or of a removed one, is a 404; a malformed undo is a 400", async () => {
+    await finishListen(full);
+    const [read] = await log();
+    expect((await setCopy(read.id, other, "mst")).status).toBe(404);
+    expect((await setCopy(read.id + 1000, full)).status).toBe(404);
+    for (const copied of [null, {}, { bookId: "wok", readId: read.id, before: "1", after: full }, { bookId: "wok", readId: 0, before: null, after: full }]) {
+      expect((await undoCopy(copied)).status).toBe(400);
+    }
+    await sql`UPDATE books SET deleted_at = now() WHERE id = 'wok'`;
+    expect((await setCopy(read.id, dale)).status).toBe(404);
+    expect(await copyOf(read.id)).toBe(full);
+  });
+
+  it("a past listen names its copy, a past text read can't, and its Undo refuses once the copy has changed", async () => {
+    await setStatus({ bookId: "wok", status: "read", finish: day("2026-11-02") });
+    const add = (body: object) => past("PUT", { bookId: "wok", finish: day("2025-03-19"), ...body });
+    expect((await add({ format: "text", copyId: full })).status).toBe(400);
+    expect((await add({ format: "audio", copyId: paper })).status).toBe(400);
+    expect(await log()).toHaveLength(1);
+
+    const { logged } = await (await add({ format: "audio", copyId: full })).json();
+    expect(await copyOf(logged.readId)).toBe(full);
+    const { copied } = await (await setCopy(logged.readId, dale)).json();
+    expect((await past("DELETE", { logged })).status).toBe(409);
+    await undoCopy(copied);
+    expect((await past("DELETE", { logged })).status).toBe(200);
+    expect(await log()).toHaveLength(1);
+  });
+
+  it("GET answers the audiobook copies you own beside the reads, and the sheet's history names each listen's", async () => {
+    await setStatus({ bookId: "wok", status: "read", finish: day("2009-07-01") });
+    await finishListen(full);
+    const res = await bookRead.GET(new Request("http://test/api/progress/book/read?bookId=wok"));
+    const body = await res.json();
+    expect(body.copies).toEqual([{ id: dale, format: "audio", name: "Jim Dale" }, { id: full, format: "audio", name: "Full cast" }]);
+    expect(body.reads.map((r: { copy_id: number | null }) => r.copy_id)).toEqual([null, full]);
+    expect((await q.bookDetail(USER, "wok"))!.history.map((h) => h.copy)).toEqual(["Full cast", null]);
+
+    await sql`UPDATE books SET deleted_at = now() WHERE id = 'wok'`;
+    expect(await (await bookRead.GET(new Request("http://test/api/progress/book/read?bookId=wok"))).json()).toEqual({ reads: [], copies: [] });
   });
 });

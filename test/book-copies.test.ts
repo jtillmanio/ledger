@@ -373,6 +373,27 @@ describe("a paste to a format you own", () => {
     expect({ copies: await rows(), reads: await reads() }).toEqual(before);
   });
 
+  // TASK-281: a finish that names the copy holds the book's lock, so the undo waits for it and then sees its read.
+  it("its undo waits for a listen of the copy that is still being saved, and is refused", async () => {
+    const entry = await paste([{ use: "other" }]);
+    const [copy] = await rows();
+    const pending: Promise<boolean>[] = [];
+    await sql.begin(async (tx) => {
+      await tx`SELECT id FROM books WHERE id = 'other' FOR NO KEY UPDATE`;
+      await tx`INSERT INTO read_events (user_id, book_id, finished_on, finished_on_precision, format, copy_id)
+               VALUES (${USER}, 'other', '2026-11-02', 'exact', 'audio', ${copy.id})`;
+      pending.push(w.undoAddBooks(USER, entryOf(entry)));
+      // Asked on the holder's own connection: the pool has one.
+      const waiting = async () => (await tx`SELECT count(*)::int AS n FROM pg_stat_activity
+        WHERE datname = current_database() AND wait_event_type = 'Lock'`)[0].n as number;
+      for (let i = 0; i < 50 && (await waiting()) === 0; i++) await new Promise((r) => setTimeout(r, 50));
+      expect(await waiting()).toBe(1);
+    });
+    expect(await pending[0]).toBe(false);
+    expect((await reads()).map((r) => r.copy_id)).toEqual([copy.id]);
+    expect(await rows()).toHaveLength(1);
+  });
+
   it.each(["own", "want"])("its undo is refused once a book it created has another %s copy", async (state) => {
     const entry = await paste([{ title: "Brand New", author: "Someone New", series: null, position: null }]);
     const [fresh] = entry.created;

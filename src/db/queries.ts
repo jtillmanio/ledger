@@ -1133,6 +1133,8 @@ export type BookRead = {
   format: "text" | "audio";
   started_on: string | null; started_on_precision: Precision;
   finished_on: string | null; finished_on_precision: Precision;
+  /** Which of your copies a listen was (task 5.53, D-249); null when not said, and for a text read. */
+  copy_id: number | null;
 };
 
 /**
@@ -1148,11 +1150,22 @@ export async function bookReads(userId: string, bookId: string): Promise<BookRea
   return sql<BookRead[]>`
     SELECT e.id, e.format,
            e.started_on::text AS started_on, e.started_on_precision,
-           e.finished_on::text AS finished_on, e.finished_on_precision
+           e.finished_on::text AS finished_on, e.finished_on_precision, e.copy_id
     FROM read_events e
     JOIN books b ON b.id = e.book_id AND b.deleted_at IS NULL
     WHERE e.user_id = ${userId} AND e.book_id = ${bookId}
     ORDER BY e.finished_on ASC NULLS FIRST, e.id
+  `;
+}
+
+/** The audiobook copies you own of a live book, as its sheet orders them (task 5.53): what a listen can name. */
+export async function bookAudiobooks(bookId: string): Promise<OwnedBookCopy[]> {
+  return sql<OwnedBookCopy[]>`
+    SELECT oc.id, oc.format, oc.name
+    FROM book_copies oc
+    JOIN books b ON b.id = oc.book_id AND b.deleted_at IS NULL
+    WHERE oc.book_id = ${bookId} AND oc.format = 'audio' AND oc.state = 'own'
+    ORDER BY oc.id
   `;
 }
 
@@ -1168,6 +1181,8 @@ export type HistoryRead = {
   days_taken: number | null;
   /** Its finish year, from `finished_on` (D-21), and its rank in that year (D-101); null when unranked. */
   year: number | null; year_rank: number | null;
+  /** The name of the copy a listen was (task 5.53, D-249): null when not said, or the copy has no name. */
+  copy: string | null;
 };
 
 /** Everything the book sheet and the book page show (task 3.5, TASK-079; docs/04-design.md § 13). */
@@ -1263,13 +1278,14 @@ export async function bookDetail(userId: string, bookId: string): Promise<BookDe
                       e.finished_on::text AS finished_on, e.finished_on_precision,
                       CASE WHEN e.started_on_precision = 'exact' AND e.finished_on_precision = 'exact'
                            THEN e.finished_on - e.started_on END AS days_taken,
-                      extract(year FROM e.finished_on)::int AS year, e.year_rank, e.id AS sort
+                      extract(year FROM e.finished_on)::int AS year, e.year_rank, oc.name AS copy, e.id AS sort
                FROM read_events e
+               LEFT JOIN book_copies oc ON oc.id = e.copy_id
                WHERE e.user_id = ${userId} AND e.book_id = b.id
                UNION ALL
                -- The read a Read status holds with no log row (the workbook's), as book_reads counts it.
                SELECT NULL, 'text', NULL, 'none', st.finished_on::text, st.finished_on_precision, NULL,
-                      extract(year FROM st.finished_on)::int, NULL, 0
+                      extract(year FROM st.finished_on)::int, NULL, NULL, 0
                WHERE st.status = 'read'
                  AND NOT EXISTS (SELECT 1 FROM read_events e WHERE e.user_id = ${userId} AND e.book_id = b.id)
              ) h), '[]'::json) AS history

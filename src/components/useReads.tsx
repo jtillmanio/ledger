@@ -1,21 +1,25 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import type { Audiobook } from "@/components/WhichCopy";
 import type { BookRead } from "@/db/queries";
 
+type Loaded = { reads: BookRead[]; copies: Audiobook[] };
+const NONE: readonly Audiobook[] = [];
+
 /**
- * A book's finished reads, loaded from `GET /api/progress/book/read` when the
- * status control is `active` (open, on a dated status) and again by `reload`
+ * A book's finished reads, and the audiobook copies you own of it (task 5.53),
+ * loaded from `GET /api/progress/book/read` when the status control is `active` (open, on a dated status) and again by `reload`
  * after any save or undo in it (task 1.17b, D-131). They never ride in the page:
  * the Library's 500 rows cost no more RSC for it. `reads` is null until they
  * arrive, and `failed` says they could not.
  */
 export function useReads(bookId: string, active: boolean) {
-  const [reads, setReads] = useState<BookRead[] | null>(null);
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState(false);
   const reload = useCallback(async () => {
     try {
-      setReads(await fetchReads(bookId));
+      setLoaded(await fetchReads(bookId));
       setFailed(false);
     } catch {
       setFailed(true);
@@ -25,21 +29,22 @@ export function useReads(bookId: string, active: boolean) {
     if (!active) return;
     let live = true;
     fetchReads(bookId).then(
-      (found) => { if (live) { setReads(found); setFailed(false); } },
+      (found) => { if (live) { setLoaded(found); setFailed(false); } },
       () => { if (live) setFailed(true); },
     );
     return () => { live = false; };
   }, [active, bookId]);
-  return { reads, failed, reload };
+  return { reads: loaded?.reads ?? null, copies: loaded?.copies ?? NONE, failed, reload };
 }
 
-async function fetchReads(bookId: string): Promise<BookRead[]> {
+async function fetchReads(bookId: string): Promise<Loaded> {
   const res = await fetch(`/api/progress/book/read?bookId=${encodeURIComponent(bookId)}`);
   if (!res.ok) throw new Error(`reads ${res.status}`);
-  return ((await res.json()) as { reads: BookRead[] }).reads;
+  return (await res.json()) as Loaded;
 }
 
-/** *All reads (n)*, in the date line: shown once a book has more than one read. */
+/** *All reads (n)*, in the date line: shown once a book has more than one read, or one listen whose
+ * copy can be said (task 5.53). */
 export function AllReadsToggle({ count, open, onToggle, listId }: {
   count: number; open: boolean; onToggle: () => void; listId: string;
 }) {

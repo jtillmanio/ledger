@@ -42,6 +42,8 @@ export type BookStatusInput = {
   start?: Finish;
   /** undefined = leave as is; null = clear it. */
   rating?: number | null;
+  /** Which of your audiobook copies a finish from Listening was (task 5.53); null or undefined = not said. */
+  copyId?: number | null;
 };
 
 /** A status write refused by what is stored (task 1.17): thrown inside the
@@ -142,6 +144,22 @@ async function lockBook(tx: Tx, bookId: string) {
   const [live] = await tx.select({ id: books.id }).from(books)
     .where(and(eq(books.id, bookId), isNull(books.deletedAt))).for("no key update");
   return Boolean(live);
+}
+
+/**
+ * Refuses a copy a read can't name (task 5.53, D-249): only a listen says one, null being *Not sure*, and only
+ * an audiobook copy you own of that book will do.
+ * Called under the book's lock, which every write that removes a copy takes, so the copy is still there at the write.
+ */
+async function checkListenCopy(tx: Tx, bookId: string, format: string | null, copyId: number | null) {
+  if (format !== "audio") throw new RefusedStatus("only a listen says which copy it was");
+  if (copyId !== null && !(await ownsAudiobook(tx, bookId, copyId))) throw new RefusedStatus("that isn't an audiobook copy you own of this book");
+}
+
+async function ownsAudiobook(tx: Tx, bookId: string, copyId: number): Promise<boolean> {
+  const [copy] = await tx.select({ id: bookCopies.id }).from(bookCopies).where(and(
+    eq(bookCopies.id, copyId), eq(bookCopies.bookId, bookId), eq(bookCopies.format, "audio"), eq(bookCopies.state, "own")));
+  return Boolean(copy);
 }
 
 /**
@@ -247,6 +265,10 @@ async function keepFinishInStep(tx: Tx, userId: string, bookId: string) {
  *   the start of the read this write appends or re-dates. *Started* on a Read
  *   book edits the latest read's and may leave the finish out, which keeps it
  *   exactly as stored (a guessed month stays a guess).
+ * - `copyId` (task 5.53, D-249) is which of your audiobook copies a finish from
+ *   Listening was, written on the read it appends, so its undo takes it back with
+ *   the read. With any other write, or a copy that isn't an audiobook you own of
+ *   this book, it throws `RefusedStatus` and nothing is written.
  * - A start after its finish throws `StartAfterFinish`, and `read` with no
  *   finish to keep throws `RefusedStatus`: nothing is written.
  *
@@ -309,7 +331,7 @@ export type SavedStatus = BookStatusChange & {
 export async function saveBookStatusIn(
   tx: Tx, userId: string, input: BookStatusInput, now = new Date(), deck = false,
 ): Promise<SavedStatus | null> {
-  const { bookId, status, finish, start, rating } = input;
+  const { bookId, status, finish, start, rating, copyId = null } = input;
   if (status === "read" && !finish && !start) throw new Error("saveBookStatus: read needs a finish date");
   if (start && !IN_PROGRESS.includes(status) && status !== "read") {
     throw new Error("saveBookStatus: a start goes with reading, listening or read");
@@ -383,13 +405,16 @@ export async function saveBookStatusIn(
       // Finished from Listening, it was a listen (task 1.23, D-85): the state
       // the book was in when you finished it says how it was read.
       format = before?.status === "listening" ? "audio" : "text";
+      if (copyId !== null) await checkListenCopy(tx, bookId, format, copyId);
       const [row] = await tx.insert(readEvents)
         // Its previous read is the one finished just before it, as a past read's is (task 1.17c).
-        .values({ userId, bookId, ...dated, ...asStart(kept), format, rereadOf: await readBefore(tx, userId, bookId, finished.on) })
+        .values({ userId, bookId, ...dated, ...asStart(kept), format, copyId, rereadOf: await readBefore(tx, userId, bookId, finished.on) })
         .returning({ id: readEvents.id });
       appended = row.id;
     }
   }
+  // A copy goes with the read a finish appends (task 5.53): a correction or any other status names none.
+  if (copyId !== null && appended === null) throw new RefusedStatus("only a listen says which copy it was");
   const inProgress = IN_PROGRESS.includes(status);
   if (inProgress) {
     // Entering Reading or Listening begins a read unless one is in progress;
@@ -811,6 +836,46 @@ export async function undoBookRedate(userId: string, redate: BookRedate): Promis
   });
 }
 
+/** A listen's copy as `setReadCopy` changed it (task 5.53): enough for its undo to put it back. */
+export type ReadCopyChange = { bookId: string; readId: number; before: number | null; after: number | null };
+
+/**
+ * Say which audiobook copy a finished listen was, change it, or take it off (`copyId` null; task 5.53,
+ * D-249): the read's copy alone, never its dates, its rank or the book's status. Under the book's lock, so
+ * the copy can't be removed meanwhile. Throws `RefusedStatus`, writing nothing, for a text read or for a copy
+ * that isn't an audiobook you own of this book. Answers null for a book that is missing or removed, or a read
+ * that isn't this book's.
+ */
+export async function setReadCopy(
+  userId: string, bookId: string, readId: number, copyId: number | null,
+): Promise<ReadCopyChange | null> {
+  return db.transaction(async (tx) => {
+    if (!(await lockBook(tx, bookId))) return null;
+    const [read] = await tx.select({ format: readEvents.format, copyId: readEvents.copyId })
+      .from(readEvents).where(readOf(userId, bookId, readId));
+    if (!read) return null;
+    await checkListenCopy(tx, bookId, read.format, copyId);
+    await tx.update(readEvents).set({ copyId }).where(eq(readEvents.id, readId));
+    return { bookId, readId, before: read.copyId, after: copyId };
+  });
+}
+
+/**
+ * Undo `setReadCopy`: the listen names the copy it named before. Refuses, changing nothing, when the read
+ * has gone or names another copy since, or the copy it would name again is no longer one you own.
+ */
+export async function undoReadCopy(userId: string, { bookId, readId, before, after }: ReadCopyChange): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    if (!(await lockBook(tx, bookId))) return false;
+    const [read] = await tx.select({ format: readEvents.format, copyId: readEvents.copyId })
+      .from(readEvents).where(readOf(userId, bookId, readId));
+    if (read?.format !== "audio" || read.copyId !== after) return false;
+    if (before !== null && !(await ownsAudiobook(tx, bookId, before))) return false;
+    await tx.update(readEvents).set({ copyId: before }).where(eq(readEvents.id, readId));
+    return true;
+  });
+}
+
 /** A past read asked of a book that isn't Read (task 1.17c): the route's 409. Marking it Read takes a past finish (1.17b). */
 export class NotRead extends Error {
   constructor() {
@@ -818,7 +883,11 @@ export class NotRead extends Error {
   }
 }
 
-export type PastReadInput = { bookId: string; start?: Finish; finish: Finish; format: "text" | "audio" };
+export type PastReadInput = {
+  bookId: string; start?: Finish; finish: Finish; format: "text" | "audio";
+  /** Which of your audiobook copies a past listen was (task 5.53); null or undefined = not said. */
+  copyId?: number | null;
+};
 
 /** A past read as `logPastRead` logged it: enough for its undo to take exactly that back. */
 export type PastRead = {
@@ -836,7 +905,7 @@ export type PastRead = {
 /**
  * Every value of a book's status row and its reads that a write could change,
  * as one string (task 1.17c): what a past read's undo compares, so any later
- * write to the book's reads (an add, a re-date, a rank, a status write) refuses it.
+ * write to the book's reads (an add, a re-date, a rank, a copy named, a status write) refuses it.
  */
 async function bookLogState(tx: Tx, userId: string, bookId: string): Promise<string> {
   const [status] = await tx
@@ -849,7 +918,7 @@ async function bookLogState(tx: Tx, userId: string, bookId: string): Promise<str
     .select({
       id: readEvents.id, finishedOn: readEvents.finishedOn, precision: readEvents.finishedOnPrecision,
       startedOn: readEvents.startedOn, startPrecision: readEvents.startedOnPrecision,
-      format: readEvents.format, rereadOf: readEvents.rereadOf, rank: readEvents.yearRank,
+      format: readEvents.format, rereadOf: readEvents.rereadOf, rank: readEvents.yearRank, copyId: readEvents.copyId,
     })
     .from(readEvents).where(and(eq(readEvents.userId, userId), eq(readEvents.bookId, bookId)))
     .orderBy(readEvents.id);
@@ -871,9 +940,11 @@ async function bookLogState(tx: Tx, userId: string, bookId: string): Promise<str
  * - A Read book whose read the status holds with no log row (the workbook's,
  *   D-65) has that read logged first with the status's finish, as leaving `read`
  *   does, or `book_reads` would stop counting it.
+ * - A listen may name which copy it was (`copyId`, task 5.53).
  *
- * Throws `NotRead` for a book with no status or any but Read, and
- * `StartAfterFinish` for a start after its finish: nothing is written. Answers
+ * Throws `NotRead` for a book with no status or any but Read,
+ * `StartAfterFinish` for a start after its finish, and `RefusedStatus` for a
+ * copy the read can't name (`checkListenCopy`): nothing is written. Answers
  * null for a book that is missing or removed.
  */
 export async function logPastRead(userId: string, input: PastReadInput): Promise<PastRead | null> {
@@ -882,7 +953,7 @@ export async function logPastRead(userId: string, input: PastReadInput): Promise
 
 /** `logPastRead` inside a caller's transaction (task 4.4c: a listen Calibre dates comes in as one). */
 export async function logPastReadIn(tx: Tx, userId: string, input: PastReadInput): Promise<PastRead | null> {
-  const { bookId, finish, format } = input;
+  const { bookId, finish, format, copyId = null } = input;
   const start = input.start ?? { on: null, precision: "none" };
   if (startAfterFinish(start, finish)) throw new StartAfterFinish();
   if (!(await lockBook(tx, bookId))) return null;
@@ -891,6 +962,7 @@ export async function logPastReadIn(tx: Tx, userId: string, input: PastReadInput
     .select({ status: bookStatus.status, finishedOn: bookStatus.finishedOn, precision: bookStatus.finishedOnPrecision })
     .from(bookStatus).where(mine).for("update");
   if (status?.status !== "read") throw new NotRead();
+  if (copyId !== null) await checkListenCopy(tx, bookId, format, copyId);
   const prior = { finishedOn: status.finishedOn, precision: status.precision as Precision };
 
   let backfilled: number | null = null;
@@ -902,7 +974,7 @@ export async function logPastReadIn(tx: Tx, userId: string, input: PastReadInput
   }
   const [row] = await tx.insert(readEvents)
     .values({
-      userId, bookId, finishedOn: finish.on, finishedOnPrecision: finish.precision, ...asStart(start), format,
+      userId, bookId, finishedOn: finish.on, finishedOnPrecision: finish.precision, ...asStart(start), format, copyId,
       rereadOf: await readBefore(tx, userId, bookId, finish.on),
     })
     .returning({ id: readEvents.id });
@@ -3742,6 +3814,9 @@ async function undoOwned(
   const unlisted = and(eq(bookStatus.userId, userId), inArray(bookStatus.bookId, created), eq(bookStatus.status, "unlisted"),
     isNull(bookStatus.rating), isNull(bookStatus.notes), isNull(bookStatus.finishedOn));
   if (added.length) {
+    // Each book's lock, as lockBook takes it and in one order: a listen being saved with one of these copies
+    // (saveBookStatus, setReadCopy) is waited for, and then seen below (task 5.53).
+    await tx.select({ id: books.id }).from(books).where(inArray(books.id, added)).orderBy(books.id).for("no key update");
     const ours = await tx.select({ id: bookCopies.id }).from(bookCopies).where(rows);
     if (ours.length !== new Set(added).size) return false;
     const listened = await tx.select({ id: readEvents.id }).from(readEvents)
