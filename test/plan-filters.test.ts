@@ -124,7 +124,7 @@ const CLAUSES: [string, string, string[]][] = [
 ];
 
 describe("the Check's filters (AC-1)", () => {
-  it.each(CLAUSES)("%s, in the suggestions, Recommended's rows and the search", async (_name, query, left) => {
+  it.each(CLAUSES)("%s, in the suggestions and the search", async (_name, query, left) => {
     await checkFixture();
     const body = await (await get.suggestions(query)).json();
     expect(sorted(body.suggestions)).toEqual(left);

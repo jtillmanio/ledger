@@ -1,7 +1,7 @@
 ---
 id: TASK-295
 title: 5.58 Filter the planning sheet by genre, tag, length and what you own (2 of 3) — the filtered reads and their counts
-status: In progress
+status: Review
 depends_on: []
 size: M
 model: opus
@@ -44,11 +44,11 @@ length is in no length. In the browser (0.11) at 390 and 1280px: choosing
 a genre with nothing typed lists *Everything that matches*, clearing it
 brings the groups back, placing a filtered book writes one `reading_plan`
 row with Undo; axe passes.
-- [ ] AC-2: Given no filter, the suggestions, *Recommended* and the search answer exactly what they do today (`test/plan-suggestions.test.ts`, `test/plan-recommended.test.ts` and `test/plan-search.test.ts` pass unchanged).
-- [ ] AC-3: Given two filters, a book must meet both; given a genre in another case, the same books.
-- [ ] AC-4: Given book 1 of a series On deck, *Everything that matches* can list book 2, as the groups can (5.51).
-- [ ] AC-5: Given 45 matching books, three pages list 20, 20 and 5 with no repeat.
-- [ ] AC-6: Given an unknown filter or a length that isn't one of the three, the route answers 400.
+- [x] AC-2: Given no filter, the suggestions, *Recommended* and the search answer exactly what they do today (`test/plan-suggestions.test.ts`, `test/plan-recommended.test.ts` and `test/plan-search.test.ts` pass unchanged).
+- [x] AC-3: Given two filters, a book must meet both; given a genre in another case, the same books.
+- [x] AC-4: Given book 1 of a series On deck, *Everything that matches* can list book 2, as the groups can (5.51).
+- [x] AC-5: Given 45 matching books, three pages list 20, 20 and 5 with no repeat.
+- [x] AC-6: Given an unknown filter or a length that isn't one of the three, the route answers 400.
 
 ## Out of scope
 
@@ -76,8 +76,9 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 - TASK-296: the shape the routes take and answer, and the panel's *148 To read books* line, which counts Unlisted books too now → docs/tasks/TASK-296-planning-filters-controls.md § Context (approved at plan)
 - TASK-297: a new group is a branch of `plan_sheet`, not of the `plan_suggestions` wrapper → docs/tasks/TASK-297-better-suggestion-reasons.md § Context (approved at plan)
 - TASK-300: the draft's pool is one `plan_sheet` call → docs/tasks/TASK-300-quarter-draft-and-batch-placing.md § Context (approved at plan)
-- `plan_sheet` beside `plan_suggestions` in the views table → docs/03-data-model.md (approved at plan)
-- Decision: what a filter's count counts, one choice a filter, and how the tag list is kept short → docs/review/decisions.md (approved at plan)
+- `plan_sheet` beside `plan_suggestions` in the views table → docs/03-data-model.md § 3. Views (approved at plan)
+- Decision: what a filter's count counts, one choice a filter, and how the tag list is kept short → docs/review/decisions.md § D-259 (approved at plan)
+- Schema review: two case spellings of an accented genre might count a book twice → not tracked: it doesn't (`book_genre_levels` folds them), and a test shows it
 
 ## Plan
 
@@ -109,13 +110,15 @@ _Approved by the owner, 2026-12-20 ("approve with recommendations"): both questi
 
 _Filled by /implement-task. One line per round._
 
+Verify R1 PASS | CI R1 PASS (every area) | Spec R1 APPROVE (2 optional notes: the paging comment, a search test) | Schema R1 APPROVE (3 minor: one disproved by a test, two said in comments) | Verify R2 PASS | Audit R1 PASS (41 of 43 fail on the old code, the other two by design; one title corrected) | UI n/a (no screen) | Follow-ups check R1 CHANGES (two sentences in the notes to TASK-296 and TASK-300) → fixed in its words | Verify R3 PASS | Reviewers not re-run: the fixes are comments, tests and notes
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 3
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0 (the held rule is worked out once a series, for speed, inside step 3's file)
