@@ -3,8 +3,8 @@ import { apiUserId, unauthorized } from "@/lib/auth";
 import { MAX_ID } from "@/lib/book-add";
 import { MAX_FIELD } from "@/lib/book-parse";
 import {
-  addCopy, copyName, OWNED_FORMATS, removeCopy, renameCopy, setOwned, undoCopyChange,
-  type BookCopy, type CopyChange, type CopyTaken, type OwnedFormat,
+  addCopy, copyName, gotCopy, OWNED_FORMATS, removeCopy, renameCopy, setOwned, undoCopyChange, wantCopy,
+  type BookCopy, type CopyChange, type CopyTaken, type CopyUnnamed, type OwnedFormat,
 } from "@/db/writes";
 
 export const runtime = "nodejs";
@@ -12,12 +12,13 @@ export const runtime = "nodejs";
 const FORMATS: readonly string[] = OWNED_FORMATS;
 /** A copy as a refusal names it, in the mockup's words (`bookdetail`, TASK-278). */
 const COPY_OF: Record<OwnedFormat, string> = { physical: "a paper copy", audio: "an audiobook" };
+const OWN_IT: Record<OwnedFormat, string> = { physical: "own it on paper", audio: "own the audiobook" };
 const COPIES_OF: Record<OwnedFormat, string> = { physical: "paper copies", audio: "audiobook copies" };
 /** More reads than one copy will have: an undo naming more is not one this route answered. */
 const MAX_READS = 1_000;
 
 /**
- * What you own. A copy is on paper or an audiobook, with a name or none (tasks
+ * What you own, and what you want (task 5.54). A copy is on paper or an audiobook, with a name or none (tasks
  * 5.17 and 5.53, D-132, D-249). The ebook is `books.calibre_id` (D-90), never
  * written here.
  *
@@ -28,30 +29,38 @@ const MAX_READS = 1_000;
  *   name or that a read names, also answers `{ change }`, and its undo is
  *   PATCH's. 409 for a false with several copies of the format: it can't say which.
  * - POST `{ bookId, format, name }`: *Add a copy*, `name` null or empty for none.
- * - PATCH `{ copyId, name }`: rename it, or take its name off.
- * - PATCH `{ copyId, remove: true }`: remove it. A read that named it stays.
+ * - POST `{ bookId, format, name, state: "want" }`: *Want it*. 409 for one with no
+ *   name when you own the format: it has to say which.
+ * - PATCH `{ copyId, got: true }`: *Got it*, a copy you want becomes one you own. A
+ *   book with no status becomes Unlisted with it.
+ * - PATCH `{ copyId, name }`: rename one you own, or take its name off.
+ * - PATCH `{ copyId, remove: true }`: remove it, owned or wanted. A read that named it stays.
  *
- * The last three answer `{ change }`, which PATCH `{ undo: change }` sends back;
+ * Owning a format uses up a copy of it you wanted with no name: the toggle and
+ * *Add a copy* make it the one you own, as *Got it* does, and *Got it* on a named
+ * copy removes it. All but the toggle answer `{ change }`, which PATCH `{ undo: change }` sends back;
  * 409 when something changed since, and then nothing is changed. A name a copy
  * of that format has already, case and spacing aside, is a 409 that says so and
  * carries it as `name`. 400 for any other body; 404 for a missing or
- * soft-deleted book, or a copy that isn't one you own. Nothing is written on
+ * soft-deleted book, or a copy that isn't there to act on. Nothing is written on
  * any refusal.
  */
 export async function POST(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
   const body = await req.json().catch(() => null);
-  const { bookId, format, owned, name } = (body ?? {}) as Record<string, unknown>;
+  const { bookId, format, owned, name, state } = (body ?? {}) as Record<string, unknown>;
   if (typeof bookId !== "string" || bookId === "") return bad("bookId is required");
   if (!isFormat(format)) return bad(`format must be one of ${FORMATS.join(", ")}`);
+  if (state !== undefined && state !== "want") return bad("state is want, or left out for a copy you own");
   if (name !== undefined) {
     if (owned !== undefined) return bad("send owned or name, not both");
     if (!isName(name)) return bad(BAD_NAME);
-    return answer(await addCopy(bookId, format, name), "no such book");
+    return answer(await (state === "want" ? wantCopy(bookId, format, name) : addCopy(userId, bookId, format, name)), "no such book");
   }
+  if (state !== undefined) return bad("a copy you want has a name, null for none");
   if (typeof owned !== "boolean") return bad("owned must be true or false");
-  const set = await setOwned(bookId, format, owned);
+  const set = await setOwned(userId, bookId, format, owned);
   if (set === null) return notFound("no such book");
   if ("copies" in set) return conflict(`This book has ${set.copies} ${COPIES_OF[format]}. Remove the one you mean.`);
   return NextResponse.json({ ok: true, ...set });
@@ -61,9 +70,9 @@ export async function PATCH(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
   const body = await req.json().catch(() => null);
-  const { copyId, name, remove, undo } = (body ?? {}) as Record<string, unknown>;
+  const { copyId, name, remove, got, undo } = (body ?? {}) as Record<string, unknown>;
   if (undo !== undefined) {
-    const change = copyId === undefined && name === undefined && remove === undefined ? parseChange(undo) : null;
+    const change = [copyId, name, remove, got].every((v) => v === undefined) ? parseChange(undo) : null;
     if (!change) return bad("undo is a change this route answered, on its own");
     const undone = await undoCopyChange(userId, change);
     if (undone === null) return notFound("no such copy");
@@ -71,9 +80,11 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ ok: true });
   }
   if (!isRowId(copyId)) return bad("copyId is a copy's id");
-  if (remove !== undefined) {
-    if (remove !== true || name !== undefined) return bad("the body is one of { copyId, name }, { copyId, remove: true } or { undo: change }");
-    return answer(await removeCopy(copyId), "no such copy");
+  if (remove !== undefined || got !== undefined) {
+    if ((remove ?? got) !== true || (remove !== undefined && got !== undefined) || name !== undefined) {
+      return bad("the body is one of { copyId, name }, { copyId, got: true }, { copyId, remove: true } or { undo: change }");
+    }
+    return answer(await (got ? gotCopy(userId, copyId) : removeCopy(copyId)), "no such copy");
   }
   if (!isName(name)) return bad(BAD_NAME);
   return answer(await renameCopy(copyId, name), "no such copy");
@@ -98,24 +109,33 @@ function parseChange(v: unknown): CopyChange | null {
   }
   const copy = parseCopy(c.copy);
   if (!copy) return null;
-  if (c.kind === "add") return { kind: "add", copy };
+  if (c.kind === "add") {
+    if (c.was === undefined) return { kind: "add", copy };
+    const { name, unlisted, any } = (c.was ?? {}) as Record<string, unknown>;
+    if (copy.state !== "own" || !isStored(name) || typeof unlisted !== "boolean") return null;
+    if (any === undefined) return { kind: "add", copy, was: { name, unlisted } };
+    return isRowId(any) ? { kind: "add", copy, was: { name, unlisted, any } } : null;
+  }
   const { reads } = c;
   if (c.kind !== "remove" || !Array.isArray(reads) || reads.length > MAX_READS || !reads.every(isRowId)) return null;
   return { kind: "remove", copy, reads };
 }
 
 function parseCopy(v: unknown): BookCopy | null {
-  const { id, bookId, format, name } = (v ?? {}) as Record<string, unknown>;
+  // A page open since before 5.54 sends back a change with no state: every copy it wrote was owned.
+  const { id, bookId, format, name, state = "own" } = (v ?? {}) as Record<string, unknown>;
   if (!isRowId(id) || typeof bookId !== "string" || bookId === "" || bookId.length > MAX_ID) return null;
-  return isFormat(format) && isStored(name) ? { id, bookId, format, name } : null;
+  return isFormat(format) && isStored(name) && (state === "own" || state === "want") ? { id, bookId, format, name, state } : null;
 }
 
-function answer(result: CopyChange | CopyTaken | null, gone: string) {
+function answer(result: CopyChange | CopyTaken | CopyUnnamed | null, gone: string) {
   if (result === null) return notFound(gone);
+  if ("unnamed" in result) return conflict(`You already ${OWN_IT[result.unnamed]}. Name the copy you want.`);
   if ("taken" in result) {
-    const { format, name } = result.taken;
+    const { format, name, state } = result.taken;
+    const which = name === null ? (state === "want" ? "" : " with no name") : ` called ${name}`;
     return NextResponse.json({
-      error: `You already have ${COPY_OF[format]} ${name === null ? "with no name" : `called ${name}`}.`, name,
+      error: `You already ${state === "want" ? "want" : "have"} ${COPY_OF[format]}${which}.`, name,
     }, { status: 409 });
   }
   return NextResponse.json({ ok: true, change: result });
