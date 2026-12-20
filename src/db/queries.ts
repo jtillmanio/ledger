@@ -3317,8 +3317,10 @@ export type PlanEverything = { books: PlanSearchHit[]; total: number };
  * lists, not planned in `target`, and not waiting on an earlier unread book of their series: `plan_sheet`'s
  * `everything` rows, so the groups and this hold a book back by one rule. In the Library's series order (D-110), a
  * book in no series last, 20 at a time. `after` is the last book shown: the page starts past its place in the order,
- * whatever has been placed since, so none is skipped or repeated. `total` counts every page. Rows are the search's,
- * so the sheet draws both alike. Derived on every call (hard rule 2).
+ * whatever has been placed since, so none still to come is skipped or repeated. A book that placing an earlier one
+ * releases (book 2 of its series) joins at its own place, which may be above the page: `planNext` or a fresh read
+ * has it. After a book removed since, or one that never was, there is no page. `total` counts every page. Rows are the search's, so the sheet draws both alike. Derived on every call
+ * (hard rule 2).
  */
 export async function planEverything(
   userId: string, target: string, today: string, filters: PlanFilters, after: string | null = null,

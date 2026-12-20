@@ -1471,7 +1471,9 @@ WITH span AS (
     HAVING NOT bool_or(lower(t.genre) IN (SELECT genre FROM read_genre))
   ) g
   UNION ALL
-  -- Everything else (5.58), only when asked: a book any group lists is picked there.
+  -- Everything else (5.58), only when asked: a book any group lists is picked
+  -- there. One planned outside the target is in, with its period for the
+  -- sheet's *Move here*, as in groups 6-9 and the search.
   SELECT 10, b.id, NULL, 0, 0, NULL::date, NULL
   FROM book b
   WHERE p_rest AND b.status IN ('to_read', 'unlisted')
@@ -1479,8 +1481,8 @@ WITH span AS (
   -- A held book is dropped before its group is picked, so one also On deck
   -- lands there (group 5, on_deck, is exempt). NOT IN, not NOT EXISTS: beside
   -- the OR the planner can't make an anti join of either, and it ran the EXISTS
-  -- once a candidate (5.58: ~1 s at 4.4k books), where NOT IN hashes `held`
-  -- once. held.id is books' key, never NULL, so the two say the same.
+  -- once a candidate, where NOT IN hashes `held` once. held.id is books' key,
+  -- never NULL, so the two say the same.
   SELECT c.*
   FROM cand c JOIN book b ON b.id = c.book_id
   WHERE c.grp = 5 OR c.book_id NOT IN (SELECT h.id FROM held h)

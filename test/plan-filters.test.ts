@@ -231,6 +231,14 @@ describe("the Check's filters (AC-1)", () => {
   });
 });
 
+describe("the search under a filter", () => {
+  it("still finds book 2 of an unread series, which the suggestions and the rest hold back (2.10c)", async () => {
+    await checkFixture();
+    expect(sorted((await (await get.search("&series=series")).json()).hits)).toEqual(["b", "b2"]);
+    expect(sorted((await (await get.search("&series=standalone")).json()).hits)).toEqual(["a", "c"]);
+  });
+});
+
 describe("two filters, and any case (AC-3)", () => {
   it("a book must meet both", async () => {
     await checkFixture();
@@ -246,9 +254,11 @@ describe("two filters, and any case (AC-3)", () => {
     expect(await listed("&tag=HEIST")).toEqual(["c"]);
   });
 
-  it("a book tagged twice in two cases counts once", async () => {
-    await book("x", { tags: ["Heist", "heist"] });
-    expect((await (await get.filters("")).json()).tags).toEqual([{ tag: "Heist", count: 1 }]);
+  it("a book tagged twice in two cases counts once, by tag and by genre", async () => {
+    await book("x", { tags: ["Heist", "heist"], genres: ["Écrit", "écrit", "Horror", "horror"] });
+    const c = await (await get.filters("")).json();
+    expect(c.tags).toEqual([{ tag: "Heist", count: 1 }]);
+    expect(c.genres.map((g: { count: number }) => g.count)).toEqual([1, 1]);
   });
 });
 
