@@ -549,3 +549,8 @@ These screens have no strings in the app yet, so nothing is proposed (task 6.27 
 - `musicgenre` — The genre suggestion
 - `musicgenremap` — Settings → Music genres
 - `musicupnext` — Music dashboard, Up next from the lists
+- `musicaddmissing` — Add, nothing on MusicBrainz
+- `musicfromspotify` — From Spotify
+- `musicbyhand` — An album by hand
+- `musicorder` — Artist page, your order
+- `musicalbumedit` — Album sheet, type, edition and Edit
