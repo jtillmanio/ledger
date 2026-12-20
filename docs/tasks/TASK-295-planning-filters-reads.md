@@ -1,14 +1,14 @@
 ---
 id: TASK-295
 title: 5.58 Filter the planning sheet by genre, tag, length and what you own (2 of 3) — the filtered reads and their counts
-status: Ready
+status: In progress
 depends_on: []
 size: M
 model: opus
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: ba24353b
 ---
 
 # TASK-295 — 5.58 Filter the planning sheet by genre, tag, length and what you own (2 of 3) — the filtered reads and their counts
@@ -73,9 +73,37 @@ row with Undo; axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- TASK-296: the shape the routes take and answer, and the panel's *148 To read books* line, which counts Unlisted books too now → docs/tasks/TASK-296-planning-filters-controls.md § Context (approved at plan)
+- TASK-297: a new group is a branch of `plan_sheet`, not of the `plan_suggestions` wrapper → docs/tasks/TASK-297-better-suggestion-reasons.md § Context (approved at plan)
+- TASK-300: the draft's pool is one `plan_sheet` call → docs/tasks/TASK-300-quarter-draft-and-batch-placing.md § Context (approved at plan)
+- `plan_sheet` beside `plan_suggestions` in the views table → docs/03-data-model.md (approved at plan)
+- Decision: what a filter's count counts, one choice a filter, and how the tag list is kept short → docs/review/decisions.md (approved at plan)
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+_Approved by the owner, 2026-12-20 ("approve with recommendations"): both questions take the recommendation._
+
+**Answered at the gate**
+
+1. A choice's count is every book the sheet would list with it, To read and Unlisted alike (the seed: 1,077 and 3,180), so the number matches what is shown. The roadmap's body says *To read books*; its Check says *equals the books it leaves*, and the Check wins.
+2. The tag list is the 30 tags with the most books under the other filters, the rest by typing.
+
+**Steps**
+
+1. `test/plan-filters.test.ts`, failing.
+2. `src/lib/plan-filters.ts`: five filters, one choice each, the length limits (*Short* under 80k, *Medium* 80k to 150k, *Long* over 150k), one parser; an unknown, repeated or blank filter is a 400.
+3. `etl/views.sql`: `plan_suggestions`' body moves to `plan_sheet(…, p_rest)`, which can also list everything else, so both share one `held`. `plan_suggestions` is a wrapper with the same arguments and columns.
+4. `src/db/queries.ts`: the groups, *Recommended*, `planNext` and `planSearch` take the filters; *Everything that matches* in the Library's series order, 20 at a time, each page after the last book shown; the counts.
+5. The routes: suggestions and search take the filters; a new `GET /api/plan/filters` answers the counts.
+6. Time the call before and after on 4,400 made-up books in the test database; the figures go in the PR.
+
+**Files**: `etl/views.sql`, `src/db/queries.ts`, `src/lib/plan-filters.ts` (new), `src/app/api/plan/suggestions/route.ts`, `src/app/api/plan/search/route.ts`, `test/plan-filters.test.ts` (new); not in *Files likely touched*: `src/app/api/plan/filters/route.ts` (new, the counts), `etl/test_views.sql` (pins `plan_sheet`).
+
+**Test strategy**: AC-1 and AC-3 to AC-6 in `test/plan-filters.test.ts`, one `describe` each; AC-2 the three existing suites, unchanged.
+
+**Risks**: typed search still finds book 2 of an unread series, as today (2.10c); only the suggestions and *Everything that matches* hold it back.
+
+**Size**: 8 files, no schema, no screen. No split.
 
 ## Review log
 

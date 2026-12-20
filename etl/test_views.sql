@@ -1474,6 +1474,42 @@ BEGIN
   END IF;
 END $$;
 
+-- plan_sheet (task 5.58, D-253), on the same fixture: without the rest it is
+-- plan_suggestions, row for row; with it, the same rows and then, under
+-- 'everything', the to_read and unlisted books no group lists: here two by an
+-- author never read, and not the book 2 that waits on one of them.
+DO $$
+DECLARE got text;
+BEGIN
+  INSERT INTO authors (id, name) VALUES ('zz-fn-new', 'Zz Fn New');
+  INSERT INTO book_series (id, name) VALUES ('zz-fn-ps', 'Zz Fn Ps');
+  INSERT INTO books (id, title, author_id, series_id, series_position) VALUES
+    ('zz-fn-ps1', 'Zz Fn Ps1', 'zz-fn-new', 'zz-fn-ps', 1), ('zz-fn-ps2', 'Zz Fn Ps2', 'zz-fn-new', 'zz-fn-ps', 2),
+    ('zz-fn-ps0', 'Zz Fn Ps0', 'zz-fn-new', NULL, NULL);
+  INSERT INTO book_status (user_id, book_id, status) VALUES
+    ('zz-fn', 'zz-fn-ps1', 'to_read'), ('zz-fn', 'zz-fn-ps2', 'to_read'), ('zz-fn', 'zz-fn-ps0', 'unlisted');
+  SELECT count(*)::text INTO got FROM (
+    (SELECT * FROM plan_sheet('zz-fn', '2027-Q2', 0, '2026-11-10', false)
+     EXCEPT SELECT * FROM plan_suggestions('zz-fn', '2027-Q2', 0, '2026-11-10'))
+    UNION ALL
+    (SELECT * FROM plan_suggestions('zz-fn', '2027-Q2', 0, '2026-11-10')
+     EXCEPT SELECT * FROM plan_sheet('zz-fn', '2027-Q2', 0, '2026-11-10', true) WHERE reason <> 'everything')) d;
+  IF got IS DISTINCT FROM '0' THEN
+    RAISE EXCEPTION 'plan_sheet and plan_suggestions differ in % rows', got;
+  END IF;
+  SELECT string_agg(book_id || CASE WHEN unlisted THEN ':unlisted' ELSE '' END, ' ' ORDER BY book_id) INTO got
+  FROM plan_sheet('zz-fn', '2027-Q2', 0, '2026-11-10', true)
+  WHERE reason = 'everything' AND book_id LIKE 'zz-fn-ps%' AND detail IS NULL AND rec_rank IS NULL AND follows IS NULL;
+  IF got IS DISTINCT FROM 'zz-fn-ps0:unlisted zz-fn-ps1' THEN
+    RAISE EXCEPTION 'plan_sheet rest wrong: %', got;
+  END IF;
+  -- The fixture goes again: later blocks count its tables.
+  DELETE FROM book_status WHERE book_id LIKE 'zz-fn-ps%';
+  DELETE FROM books WHERE id LIKE 'zz-fn-ps%';
+  DELETE FROM book_series WHERE id = 'zz-fn-ps';
+  DELETE FROM authors WHERE id = 'zz-fn-new';
+END $$;
+
 -- Applying views.sql leaves every table analyzed. A table the planner has no
 -- statistics for gets nested-loop plans that ran for minutes on a preview of
 -- live (2026-10-02).

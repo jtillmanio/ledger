@@ -1273,8 +1273,17 @@ $$;
 -- Derived on every call (hard rule 2). A function body records no pg_depend,
 -- and CREATE OR REPLACE can't change a function's columns: the DROP below
 -- runs first on every load, finding nothing to cascade to (D-203).
-DROP FUNCTION IF EXISTS plan_suggestions(text, text, bigint, date) CASCADE;
-CREATE OR REPLACE FUNCTION plan_suggestions(p_user text, p_target text, p_room bigint, p_today date)
+-- The body is plan_sheet's (task 5.58, TASK-295), which plan_suggestions, below
+-- it, calls for the nine groups alone. With p_rest it also lists, last and
+-- under reason 'everything', the rest of your to_read and unlisted books: those
+-- no group lists, not planned in the target, under the same held rule. That is
+-- *Everything that matches*, which the sheet lists once a filter is on, and
+-- with the groups it is every book a filter can leave, so the counts read it
+-- too. Its detail is NULL and its rank says nothing: planEverything
+-- (src/db/queries.ts) puts it in series order. The filters are the caller's: a
+-- book's group never depends on them.
+DROP FUNCTION IF EXISTS plan_sheet(text, text, bigint, date, boolean) CASCADE;
+CREATE OR REPLACE FUNCTION plan_sheet(p_user text, p_target text, p_room bigint, p_today date, p_rest boolean)
 RETURNS TABLE (book_id text, reason text, detail text, rank int, status text, unlisted boolean,
                period text, words int, word_source text, rec_rank int, rec_reason text, rec_detail text,
                follows text[])
@@ -1320,28 +1329,34 @@ WITH span AS (
     AND (st.status IS DISTINCT FROM 'read' OR pp.reread)
     AND (pp.level = 'on_deck'
          OR (pp.year, COALESCE(pp.quarter, 5)) <= (s.year, COALESCE(s.quarter, 5)))
+), waiting AS (
+  -- Live books still unread (no status, to_read, unlisted or parked) and not
+  -- placed (5.51): what can hold a later one back.
+  SELECT e.series_id, e.series_position, e.subseries_id, e.subseries_position
+  FROM books e
+  LEFT JOIN book_status es ON es.user_id = p_user AND es.book_id = e.id
+  WHERE e.deleted_at IS NULL
+    AND (es.status IS NULL OR es.status IN ('to_read', 'unlisted', 'parked'))
+    AND NOT EXISTS (SELECT 1 FROM placed pl WHERE pl.book_id = e.id)
 ), held AS (
   -- Books waiting on an earlier unread book of their series or subseries (2.10c)
   -- that isn't placed (5.51): book 1 planned in the target, earlier or On deck
-  -- no longer holds book 2.
-  -- Two EXISTS, not one with an OR inside: the series probe then uses
-  -- books_live_series_idx, and the call costs what it did before the filter
-  -- (~26 ms at 1.4k books; one OR'd probe took ~71).
+  -- no longer holds book 2. An earlier one exists exactly when the first one
+  -- waiting is earlier, so each series is worked out once, not once a book: a
+  -- probe per book had no index to use on subseries_id (task 5.58). min()
+  -- skips a NULL position and a NULL one is never later, so a book with no
+  -- position neither holds nor is held.
   SELECT b.id
   FROM books b
+  JOIN (SELECT series_id, min(series_position) AS first FROM waiting GROUP BY series_id) w
+    ON w.series_id = b.series_id AND w.first < b.series_position
   WHERE b.deleted_at IS NULL
-    AND (EXISTS (SELECT 1 FROM books e
-                 LEFT JOIN book_status es ON es.user_id = p_user AND es.book_id = e.id
-                 WHERE e.deleted_at IS NULL
-                   AND e.series_id = b.series_id AND e.series_position < b.series_position
-                   AND (es.status IS NULL OR es.status IN ('to_read', 'unlisted', 'parked'))
-                   AND NOT EXISTS (SELECT 1 FROM placed pl WHERE pl.book_id = e.id))
-         OR EXISTS (SELECT 1 FROM books e
-                    LEFT JOIN book_status es ON es.user_id = p_user AND es.book_id = e.id
-                    WHERE e.deleted_at IS NULL
-                      AND e.subseries_id = b.subseries_id AND e.subseries_position < b.subseries_position
-                      AND (es.status IS NULL OR es.status IN ('to_read', 'unlisted', 'parked'))
-                      AND NOT EXISTS (SELECT 1 FROM placed pl WHERE pl.book_id = e.id)))
+  UNION ALL
+  SELECT b.id
+  FROM books b
+  JOIN (SELECT subseries_id, min(subseries_position) AS first FROM waiting GROUP BY subseries_id) w
+    ON w.subseries_id = b.subseries_id AND w.first < b.subseries_position
+  WHERE b.deleted_at IS NULL
 ), follow_next_for AS (
   -- Each Reading subseries', series', universe's and shelf's next book for the
   -- target (task 5.51): its first follow_queue book not placed, offered unless
@@ -1455,12 +1470,20 @@ WITH span AS (
     GROUP BY b.id, b.title
     HAVING NOT bool_or(lower(t.genre) IN (SELECT genre FROM read_genre))
   ) g
+  UNION ALL
+  -- Everything else (5.58), only when asked: a book any group lists is picked there.
+  SELECT 10, b.id, NULL, 0, 0, NULL::date, NULL
+  FROM book b
+  WHERE p_rest AND b.status IN ('to_read', 'unlisted')
 ), live AS (
   -- A held book is dropped before its group is picked, so one also On deck
-  -- lands there (group 5, on_deck, is exempt).
+  -- lands there (group 5, on_deck, is exempt). NOT IN, not NOT EXISTS: beside
+  -- the OR the planner can't make an anti join of either, and it ran the EXISTS
+  -- once a candidate (5.58: ~1 s at 4.4k books), where NOT IN hashes `held`
+  -- once. held.id is books' key, never NULL, so the two say the same.
   SELECT c.*
   FROM cand c JOIN book b ON b.id = c.book_id
-  WHERE c.grp = 5 OR NOT EXISTS (SELECT 1 FROM held h WHERE h.id = c.book_id)
+  WHERE c.grp = 5 OR c.book_id NOT IN (SELECT h.id FROM held h)
 ), picked AS (
   SELECT DISTINCT ON (c.book_id) c.*
   FROM live c
@@ -1484,7 +1507,7 @@ WITH span AS (
 )
 SELECT p.book_id,
        (ARRAY['next_in_series', 'next_on_shelf', 'from_author', 'from_read_author', 'on_deck',
-              'coming_out', 'recently_added', 'fits_room', 'genre_change'])[p.grp],
+              'coming_out', 'recently_added', 'fits_room', 'genre_change', 'everything'])[p.grp],
        p.detail,
        row_number() OVER (PARTITION BY p.grp ORDER BY p.ord)::int,
        b.status, COALESCE(b.status = 'unlisted', false), COALESCE(l.period, rr.period), b.words, b.word_source,
@@ -1504,6 +1527,16 @@ LEFT JOIN LATERAL (
 LEFT JOIN rec r ON r.book_id = p.book_id
 LEFT JOIN follows fo ON fo.book_id = p.book_id
 ORDER BY p.grp, p.ord
+$$;
+
+-- plan_sheet's nine groups, with no filter in force: what the sheet opens on.
+DROP FUNCTION IF EXISTS plan_suggestions(text, text, bigint, date) CASCADE;
+CREATE OR REPLACE FUNCTION plan_suggestions(p_user text, p_target text, p_room bigint, p_today date)
+RETURNS TABLE (book_id text, reason text, detail text, rank int, status text, unlisted boolean,
+               period text, words int, word_source text, rec_rank int, rec_reason text, rec_detail text,
+               follows text[])
+LANGUAGE sql STABLE AS $$
+SELECT * FROM plan_sheet(p_user, p_target, p_room, p_today, false)
 $$;
 
 -- A show's progress and state, derived from its seasons exactly as run_progress

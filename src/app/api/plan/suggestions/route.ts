@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { today } from "@/lib/finish-date";
-import { FOLLOW_REF, planNext, planSuggestionViews, readingSettings } from "@/db/queries";
+import { parsePlanFilters, PLAN_TEXT_MAX } from "@/lib/plan-filters";
+import { FOLLOW_REF, planEverything, planNext, planSuggestionViews, readingSettings } from "@/db/queries";
 
 export const runtime = "nodejs";
 
@@ -18,6 +19,11 @@ export const runtime = "nodejs";
  * placed with the follows its row named, answers `{ next }`: `planNext`, the suggestions for the target that are the
  * next book of those follows now, each with its reason line (none when they have nothing more). The server works
  * out the order; the sheet only lists them beneath the placed row. 400 for a follow not named so.
+ *
+ * `genre`, `tag`, `length`, `own` and `series` (task 5.58, `parsePlanFilters`) narrow every list above, `next`
+ * too, and add `everything`: `{ books, total }`, `planEverything`, the rest of your To read and Unlisted books that
+ * match, the first 20. `&after=<book id>`, the last one shown, answers the next 20 as `{ everything }` alone. 400 for
+ * an unknown filter or choice, and for `after` with no filter or beside `next`.
  */
 export async function GET(req: Request) {
   const userId = await apiUserId();
@@ -28,19 +34,32 @@ export async function GET(req: Request) {
   if (target === null || !/^(19|2\d)\d\d(-Q[1-4])?$/.test(target)) {
     return NextResponse.json({ error: "target is a year or a quarter, like 2027 or 2027-Q2" }, { status: 400 });
   }
+  const parsed = parsePlanFilters(params, ["target", "next", "after"]);
+  if ("error" in parsed) return NextResponse.json({ error: parsed.error }, { status: 400 });
+  const { filters } = parsed;
   const asked = params.get("next");
+  const after = params.get("after");
+  if (after !== null) {
+    if (filters === null || asked !== null || after === "" || after.length > PLAN_TEXT_MAX) {
+      return NextResponse.json({ error: "after is the last book shown, with a filter" }, { status: 400 });
+    }
+    const everything = await planEverything(userId, target, today(), filters, after);
+    return NextResponse.json({ everything }, { headers: { "cache-control": "no-store" } });
+  }
   if (asked !== null) {
     const follows = asked.split(",");
     if (follows.length > 20 || !follows.every((f) => FOLLOW_REF.test(f))) {
       return NextResponse.json({ error: "next is follows like series:<id>, comma-separated" }, { status: 400 });
     }
-    const next = await planNext(userId, target, today(), follows);
+    const next = await planNext(userId, target, today(), follows, filters);
     return NextResponse.json({ next }, { headers: { "cache-control": "no-store" } });
   }
-  const [{ byReason, recommended }, { planView }] = await Promise.all([
-    planSuggestionViews(userId, target, today()), readingSettings(userId),
+  const [{ byReason, recommended }, { planView }, everything] = await Promise.all([
+    planSuggestionViews(userId, target, today(), filters), readingSettings(userId),
+    filters && planEverything(userId, target, today(), filters),
   ]);
   return NextResponse.json(
-    { suggestions: byReason, recommended, view: planView }, { headers: { "cache-control": "no-store" } },
+    { suggestions: byReason, recommended, view: planView, ...(everything && { everything }) },
+    { headers: { "cache-control": "no-store" } },
   );
 }

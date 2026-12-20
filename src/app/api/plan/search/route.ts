@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { apiUserId, unauthorized } from "@/lib/auth";
+import { parsePlanFilters } from "@/lib/plan-filters";
 import { planSearch } from "@/db/queries";
 
 export const runtime = "nodejs";
@@ -13,6 +14,7 @@ const MAX_Q = 200;
  * answers `{ hits }`, `planSearch`: your books whose title, author, series or universe holds `q`
  * that can be placed in the target. Your own database only, never an API, and never cached. 400 for
  * a target that is not a year or a quarter, or a trimmed query under 2 or over 200 characters.
+ * `genre`, `tag`, `length`, `own` and `series` (task 5.58, `parsePlanFilters`) narrow it; an unknown one is a 400.
  * Placing one is `POST /api/plan` or `POST /api/books`, as a suggestion's is.
  */
 export async function GET(req: Request) {
@@ -28,6 +30,8 @@ export async function GET(req: Request) {
   if (q.length < MIN_Q || q.length > MAX_Q) {
     return NextResponse.json({ error: `q is ${MIN_Q} to ${MAX_Q} characters` }, { status: 400 });
   }
-  const hits = await planSearch(userId, target, q);
+  const parsed = parsePlanFilters(params, ["target", "q"]);
+  if ("error" in parsed) return NextResponse.json({ error: parsed.error }, { status: 400 });
+  const hits = await planSearch(userId, target, q, parsed.filters);
   return NextResponse.json({ hits }, { headers: { "cache-control": "no-store" } });
 }
