@@ -190,6 +190,24 @@ describe("5.7b Remove: DELETE /api/releases soft-deletes a wanted book; POST res
     expect((await restore(42)).status).toBe(400);
   });
 
+  it("Remove refuses a book you own or want a copy of (409, its own words), and Undo still brings back one removed with a copy (task 5.54)", async () => {
+    for (const state of ["own", "want"]) {
+      await sql`DELETE FROM book_copies`;
+      await sql`INSERT INTO book_copies (book_id, format, state) VALUES ('tomorrow', 'audio', ${state})`;
+      const res = await remove("tomorrow");
+      expect(res.status).toBe(409);
+      expect(await res.json()).toEqual({ error: "You own or want a copy of that book." });
+      expect(await deletedAt("tomorrow")).toBeNull();
+      expect(ids(await q.wantedReleases(USER, TODAY))).toContain("tomorrow");
+    }
+    // A book removed before it had a copy still comes back: only Remove looks at copies.
+    await sql`DELETE FROM book_copies`;
+    expect((await remove("tomorrow")).status).toBe(200);
+    await sql`INSERT INTO book_copies (book_id, format, state) VALUES ('tomorrow', 'physical', 'want')`;
+    expect((await restore("tomorrow")).status).toBe(200);
+    expect(await deletedAt("tomorrow")).toBeNull();
+  });
+
   it("Undo refuses, writing nothing, a book live again, one never removed, and one a status row reached since", async () => {
     expect((await restore("due-today")).status).toBe(404);
     expect(await deletedAt("due-today")).toBeNull();

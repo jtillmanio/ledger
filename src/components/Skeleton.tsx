@@ -275,9 +275,15 @@ export function AddBooksSheetSkeleton() {
       <span className="sr-only" role="status">Loading</span>
       <div aria-hidden="true">
         <span className="sk" style={{ width: "14rem", maxWidth: "100%", height: "2.125rem", marginTop: ".75rem", borderRadius: "var(--r-md)" }} />
+        {/* Add to's two rows (task 5.54): the plan's places, then *Or a copy*; a chip is 44px tall under 768px. */}
         <div className="addto">
-          {["2.75rem", "5.25rem", "4.5rem", "7.5rem", "4.25rem", "5.75rem", "6.5rem", "5.25rem"].map((w, i) => (
-            <span key={i} className="sk sk-chip" style={{ width: w, height: i === 0 ? ".8125rem" : "2rem" }} />
+          {["2.75rem", "5.25rem", "4.5rem", "7.5rem", "4.25rem", "5.75rem"].map((w, i) => (
+            <span key={i} className={i === 0 ? "sk sk-chip" : "sk sk-chip sk-addchip"} style={{ width: w, ...(i === 0 && { height: ".8125rem" }) }} />
+          ))}
+        </div>
+        <div className="addto addto-copy">
+          {["4.5rem", "6.5rem", "5.25rem", "6.5rem", "8rem"].map((w, i) => (
+            <span key={i} className={i === 0 ? "sk sk-chip" : "sk sk-chip sk-addchip"} style={{ width: w, ...(i === 0 && { height: ".8125rem" }) }} />
           ))}
         </div>
         <span className="sk sk-title" style={{ width: "6rem", margin: "1rem 0 .375rem" }} />

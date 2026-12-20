@@ -10,7 +10,7 @@ export const runtime = "nodejs";
  *
  * - DELETE `{ bookId }`: *Remove*. The book is soft-deleted (Hard rule 4) and leaves every list; its release
  *   stays. 404, writing nothing, for a book that is not live or not on Coming out; 409 for one that has a status
- *   or a plan row since the page drew.
+ *   or a plan row since the page drew, and 409 for one you own or want a copy of (task 5.54).
  * - POST `{ bookId, restore: true }`: its undo, the book back on Coming out. 404 for a book that is not a
  *   removed one (an add has brought it back since); 409 for one something holds.
  *
@@ -36,6 +36,9 @@ function answer(done: WantedRemoval, gone: string) {
   if (done === "gone") return NextResponse.json({ error: gone }, { status: 404 });
   if (done === "held") {
     return NextResponse.json({ error: "That book is on your list now." }, { status: 409 });
+  }
+  if (done === "copies") {
+    return NextResponse.json({ error: "You own or want a copy of that book." }, { status: 409 });
   }
   return NextResponse.json({ ok: true });
 }

@@ -2942,7 +2942,10 @@ export type BookItem = NewBook | { use: string };
  * `to_read` book with that period's plan row, one value (`2027-Q1` or `2027`,
  * D-38), at the end of a quarter. A format you own (task 5.17, D-132; *Paste a
  * list* only) is an unnamed `book_copies` row, and a book the paste created is
- * Unlisted (D-152); it touches no plan and no status a book already had. A new
+ * Unlisted (D-152); it touches no plan and no status a book already had. A copy
+ * you want (task 5.54, D-249; every mode) is an unnamed `want` copy of the format, once, and writes no
+ * status, not even for a book it created: a book you own or want the format of
+ * already is left as it is. A new
  * shelf (task 5.1, *New shelf…*) is a `shelves` row made in the add's own
  * transaction, then a shelf like any other: the entry the add answers names it
  * as `{ kind: "shelf" }` with `newShelf`, so its undo removes the shelf too.
@@ -2952,7 +2955,8 @@ export type BookItem = NewBook | { use: string };
  */
 export type Destination =
   | { kind: "someday" } | { kind: "on_deck" } | { kind: "period"; period: Period } | { kind: "shelf"; shelfId: string }
-  | { kind: "owned"; format: OwnedFormat } | { kind: "new_shelf"; name: string } | { kind: "release"; date: string | null };
+  | { kind: "owned"; format: OwnedFormat } | { kind: "want"; format: OwnedFormat }
+  | { kind: "new_shelf"; name: string } | { kind: "release"; date: string | null };
 /** A destination as an add wrote it: a new shelf is a shelf by then. */
 type Placed = Exclude<Destination, { kind: "new_shelf" }>;
 export const SOMEDAY: Destination = { kind: "someday" };
@@ -2979,7 +2983,14 @@ export type AddedEntry = {
   unparked?: Unparked[];
   /** The shelf in `destination` is one this add made (task 5.1, *New shelf…*): its undo removes it too. */
   newShelf?: boolean;
+  /** A format you own (task 5.54): books whose unnamed wanted copy the add made the one you own, each with whether
+   * it gave the book an Unlisted status (`makeOwned`). Their copy is in `added`; the undo makes it wanted again
+   * instead of deleting it. Absent from an add that got none. */
+  got?: Got[];
 };
+
+/** A wanted copy an add to a format you own used up (task 5.54), and whether the book got Unlisted with it. */
+export type Got = { bookId: string; unlisted: boolean };
 
 /**
  * An add refused before it wrote anything: the shelf isn't yours, or is a titles shelf (`wrong-kind`, task 8.6: a
@@ -3165,22 +3176,49 @@ async function promote(tx: Tx, userId: string, ids: string[]): Promise<{ promote
  * writes no status. Returns the books it wrote a destination row for, the
  * statuses On deck (or the owned format's creates) wrote, the Unlisted
  * books it moved and the Parked books it moved, each with its `parked_on`.
+ * A copy you want (task 5.54) is an unnamed `want` copy for each book that has
+ * no copy of the format, owned or wanted, under any name; it writes no status.
+ * An owned add uses up a book's unnamed wanted copy (`makeOwned`, D-260) instead
+ * of writing one beside it: the copy is the add's, and `got` names the book.
+ * Both lock the books in id order first, as `undoOwned` does.
  */
 async function writeDestination(
   tx: Tx, userId: string, destination: Destination, ids: string[], created: string[] = [],
-): Promise<Required<Pick<AddedEntry, "added" | "statused" | "promoted" | "unparked">>> {
+): Promise<Required<Pick<AddedEntry, "added" | "statused" | "promoted" | "unparked">> & Pick<AddedEntry, "got">> {
   if (ids.length === 0) return { added: [], statused: [], promoted: [], unparked: [] };
-  if (destination.kind === "owned") {
+  if (destination.kind === "owned" || destination.kind === "want") {
     const { format } = destination;
-    const has = new Set((await tx.select({ bookId: bookCopies.bookId }).from(bookCopies)
-      .where(and(inArray(bookCopies.bookId, ids), eq(bookCopies.format, format), eq(bookCopies.state, "own")))).map((r) => r.bookId));
+    // Each book's lock, as lockBook takes it and in one order: a copy's write or a listen being saved is waited for.
+    await tx.select({ id: books.id }).from(books).where(inArray(books.id, [...new Set(ids)])).orderBy(books.id).for("no key update");
+    const copies = await tx.select(COPY).from(bookCopies).where(and(inArray(bookCopies.bookId, ids), eq(bookCopies.format, format)));
+    const has = new Set(copies.filter((c) => c.state === "own").map((c) => c.bookId));
+    if (destination.kind === "want") {
+      const wants = new Set(copies.filter((c) => c.state === "want").map((c) => c.bookId));
+      const without = ids.filter((id) => !has.has(id) && !wants.has(id));
+      const wrote = new Set(without.length === 0 ? [] : (await tx.insert(bookCopies)
+        .values(without.map((bookId) => ({ bookId, format, state: "want" })))
+        .onConflictDoNothing().returning({ bookId: bookCopies.bookId })).map((r) => r.bookId));
+      return { added: ids.filter((id) => wrote.has(id)), statused: [], promoted: [], unparked: [] };
+    }
     const without = ids.filter((id) => !has.has(id));
-    const wrote = new Set(without.length === 0 ? [] : (await tx.insert(bookCopies).values(without.map((bookId) => ({ bookId, format })))
+    // A book whose unnamed copy is wanted has that copy made the one you own, not a second one beside it.
+    const wanted = copies.filter((c) => c.state === "want" && c.name === null && without.includes(c.bookId))
+      .sort((a, b) => (a.bookId < b.bookId ? -1 : a.bookId > b.bookId ? 1 : 0));
+    const using = new Set(wanted.map((c) => c.bookId));
+    const fresh = without.filter((id) => !using.has(id));
+    const wrote = new Set(fresh.length === 0 ? [] : (await tx.insert(bookCopies).values(fresh.map((bookId) => ({ bookId, format })))
       .onConflictDoNothing().returning({ bookId: bookCopies.bookId })).map((r) => r.bookId));
     const statused = created.length === 0 ? [] : (await tx.insert(bookStatus)
       .values(created.map((bookId) => ({ userId, bookId, status: "unlisted" })))
       .onConflictDoNothing().returning({ bookId: bookStatus.bookId })).map((r) => r.bookId);
-    return { added: ids.filter((id) => wrote.has(id)), statused, promoted: [], unparked: [] };
+    const got: Got[] = [];
+    for (const copy of wanted) {
+      const change = await makeOwned(tx, userId, copy, null);
+      got.push({ bookId: copy.bookId, unlisted: change.kind === "add" && change.was?.unlisted === true });
+    }
+    return {
+      added: ids.filter((id) => wrote.has(id) || using.has(id)), statused, promoted: [], unparked: [], ...(got.length && { got }),
+    };
   }
   if (destination.kind === "release") {
     const statused = new Set((await tx.select({ bookId: bookStatus.bookId }).from(bookStatus)
@@ -3297,8 +3335,8 @@ export async function addBooks(userId: string, items: BookItem[], asked: Destina
       return exact.get(i) ?? removed.get(i) ?? createdAs.get(bookKey(item.title, item.author))!;
     }))];
     const placed = await placeDestination(tx, userId, asked);
-    const { added, statused, promoted, unparked } = await writeDestination(tx, userId, placed.destination, named, created);
-    return { ok: true, ...placed, created, matched: [...matched], added, statused, promoted, unparked } as const;
+    const { added, statused, promoted, unparked, got } = await writeDestination(tx, userId, placed.destination, named, created);
+    return { ok: true, ...placed, created, matched: [...matched], added, statused, promoted, unparked, ...(got && { got }) } as const;
   });
 }
 
@@ -3377,6 +3415,9 @@ export type AddBookResult =
     status: string | null;
     /** The inbox note this add resolved (task 1.4b), or null. */
     note: number | null;
+    /** To a copy you want (task 5.54), when it wrote nothing: what the book has of that format, a copy you own or one
+     * you want, so the toast can say which. */
+    has?: "own" | "want";
   } & AddedEntry)
   | { ok: false; reason: "gone" }
   | Refused;
@@ -3398,6 +3439,9 @@ export type AddBookResult =
  * - To a format you own (*Physical copy*, *Audiobook*; task 5.17b) a library
  *   book gets that format's row whatever its status, and a created one is
  *   Unlisted with its row (D-152), as a paste's are (`writeDestination`).
+ * - To a copy you want (task 5.54) a book gets an unnamed wanted copy and no
+ *   status, a created one included; one that has a copy of the format, owned
+ *   or wanted, is left as it is, and the answer's `has` says which it found.
  *
  * Refuses, writing nothing, when the library row is gone, the shelf isn't one
  * of this user's book shelves, or a new shelf's name is in use.
@@ -3456,16 +3500,25 @@ export async function addBook(
     const bookIdNow = created[0] ?? id!;
     const placed = await placeDestination(tx, userId, asked);
     // A format you own (task 5.17b) gives a book it created `unlisted` (D-152); every other destination ignores `created`.
-    const { added, statused, promoted, unparked } = await writeDestination(tx, userId, placed.destination, [bookIdNow], created);
+    const { added, statused, promoted, unparked, got } = await writeDestination(tx, userId, placed.destination, [bookIdNow], created);
+    // An add to a copy you want that wrote nothing: which copy the book has already (own first), for the toast.
+    const has = placed.destination.kind === "want" && added.length === 0 ? await copyHas(tx, bookIdNow, placed.destination.format) : null;
     // A reused book's status, so the toast can say what it kept (*Already in your library · read*).
     const [had] = row ? [] : await tx.select({ status: bookStatus.status }).from(bookStatus)
       .where(and(eq(bookStatus.userId, userId), eq(bookStatus.bookId, bookIdNow)));
     const resolved = note === undefined ? null : await resolveNote(tx, userId, note, { bookId: bookIdNow });
     return {
       ok: true, ...placed, bookId: bookIdNow, title, reused: !row && !restored, status: had?.status ?? null, created, added,
-      statused, promoted, unparked, note: resolved,
+      statused, promoted, unparked, note: resolved, ...(got && { got }), ...(has && { has }),
     } as const;
   });
+}
+
+/** What the book has of a format: a copy you own, else one you want, else null (task 5.54). */
+async function copyHas(tx: Tx, bookId: string, format: OwnedFormat): Promise<"own" | "want" | null> {
+  const copies = await tx.select({ state: bookCopies.state }).from(bookCopies)
+    .where(and(eq(bookCopies.bookId, bookId), eq(bookCopies.format, format)));
+  return copies.some((c) => c.state === "own") ? "own" : copies.length ? "want" : null;
 }
 
 /** The `books` row a Hardcover result or a typed book becomes. */
@@ -3546,7 +3599,7 @@ async function undoInside(tx: Tx, userId: string, entry: AddedEntry, refused: sy
   if (created.some((id) => !placed.has(id))) return false;
   // An add answers a new shelf as the shelf it made (task 5.1): an entry never names one.
   if (destination.kind === "new_shelf") return false;
-  if (destination.kind === "owned") return undoOwned(tx, userId, { ...entry, destination }, refused);
+  if (destination.kind === "owned" || destination.kind === "want") return undoCopies(tx, userId, { ...entry, destination }, refused);
   if (destination.kind === "release") return undoRelease(tx, userId, { ...entry, destination }, refused);
   const isShelf = destination.kind === "shelf";
   if (entry.newShelf && !isShelf) return false;
@@ -3622,21 +3675,25 @@ async function undoInside(tx: Tx, userId: string, entry: AddedEntry, refused: sy
   if (created.length) {
     // A book the Calibre sync (4.4) has linked since is Calibre's now: removing it would make the sync skip it for
     // good (task 5.17b), as undoOwned and undoRelease refuse it. The sync takes the add lock, so this check holds.
+    // FOR UPDATE, in id order: a copy's write (wantCopy, setOwned) takes the book's lock and not the add lock, so it
+    // waits here and then finds the book gone (task 5.54, owner's answer 1).
     const live = await tx.select({ id: books.id }).from(books)
-      .where(and(inArray(books.id, created), isNull(books.deletedAt), isNull(books.calibreId)));
+      .where(and(inArray(books.id, created), isNull(books.deletedAt), isNull(books.calibreId))).orderBy(books.id).for("update");
     if (live.length !== new Set(created).size) return false;
     // A new book has nothing but the rows this add wrote: its own status for
     // Someday, that and its plan row (On deck, a year or a quarter), or its place on this shelf. Anything
     // else came later.
-    const [others, shelved, planned] = await Promise.all([
+    const [others, shelved, planned, copied] = await Promise.all([
       tx.select({ bookId: bookStatus.bookId }).from(bookStatus).where(and(inArray(bookStatus.bookId, created),
         isShelf ? undefined : ne(bookStatus.userId, userId))).limit(1),
       tx.select({ bookId: shelfBooks.bookId }).from(shelfBooks).where(and(inArray(shelfBooks.bookId, created),
         isShelf ? ne(shelfBooks.shelfId, destination.shelfId) : undefined)).limit(1),
       tx.select({ bookId: readingPlan.bookId }).from(readingPlan).where(and(inArray(readingPlan.bookId, created),
         toPlan ? or(ne(readingPlan.userId, userId), notOurs) : undefined)).limit(1),
+      // Any copy, owned or wanted: it is yours since, and the book goes with this undo (task 5.54, owner's answer 1).
+      tx.select({ bookId: bookCopies.bookId }).from(bookCopies).where(inArray(bookCopies.bookId, created)).limit(1),
     ]);
-    if (others.length + shelved.length + planned.length > 0) return false;
+    if (others.length + shelved.length + planned.length + copied.length > 0) return false;
   }
 
   // Something else wrote between a check and its delete: roll it all back.
@@ -3732,8 +3789,11 @@ async function undoRelease(
   return true;
 }
 
-/** What *Remove* on Coming out and its undo answer (task 5.7b): done; no such book to act on; or a book something holds. */
-export type WantedRemoval = "done" | "gone" | "held";
+/**
+ * What *Remove* on Coming out and its undo answer (task 5.7b): done; no such book to act on; a book something holds;
+ * or, for *Remove* alone, a book you own or want a copy of (task 5.54).
+ */
+export type WantedRemoval = "done" | "gone" | "held" | "copies";
 
 /**
  * The book, locked FOR UPDATE, while it has a `releases` row and is live (`deleted: false`) or soft-deleted
@@ -3764,13 +3824,18 @@ async function wantedHeld(tx: Tx, userId: string, bookId: string): Promise<boole
  * list. It has no status by definition (`wantedReleases`), so nothing else holds it; its `releases` row stays,
  * and is how a later add knows to restore it (`removedBooks`, AC-3). `gone`, writing nothing, for a book that
  * is not live or has no release; `held` for one that has a status or a plan row since the page drew (*Got it* in
- * another tab). Under `addLock`, the lock an add that would restore it takes.
+ * another tab); `copies` for one you own or want a copy of (task 5.54: its soft delete would take the copy off the
+ * Collection too, and the book is not Coming out's alone to let go). Under `addLock`, the lock an add that would
+ * restore it takes.
  */
 export async function removeWanted(userId: string, bookId: string): Promise<WantedRemoval> {
   return db.transaction(async (tx) => {
     await addLock(tx);
     if (!(await lockWanted(tx, bookId, false))) return "gone";
     if (await wantedHeld(tx, userId, bookId)) return "held";
+    // A book you own or want a copy of is on the Collection: soft-deleting it would take the copy off too (task 5.54).
+    const [copy] = await tx.select({ id: bookCopies.id }).from(bookCopies).where(eq(bookCopies.bookId, bookId)).limit(1);
+    if (copy) return "copies";
     await tx.update(books).set({ deletedAt: sql`now()` }).where(eq(books.id, bookId));
     return "done";
   });
@@ -3792,50 +3857,61 @@ export async function undoRemoveWanted(userId: string, bookId: string): Promise<
 }
 
 /**
- * A paste to a format you own, undone (task 5.17, D-132): the unnamed copies
- * it wrote go, and the books it created lose the Unlisted status it gave
- * them and are soft-deleted (Hard rule 4). A row a book had before the paste
- * was never in `added`, so it stays. Refuses, changing nothing, when a row it
- * wrote is gone, has a name now or is the copy a read names (task 5.53), or
- * when a book it created is no longer a bare `unlisted` (a status, a rating, a
- * note or a finish since) or has gained anything else: another copy (a wanted
- * one too), a shelf, a plan row, a read or a Calibre id. Called inside
- * `undoInside`'s lock.
+ * An add to a format you own or a copy you want, undone (tasks 5.17, 5.17b, 5.54, D-132): the unnamed copies it
+ * wrote go, and the books it created lose the Unlisted status an owned add gave them (a wanted add gave none) and
+ * are soft-deleted (Hard rule 4). A row a book had before the add was never in `added`, so it stays. A copy you
+ * wanted that the add made the one you own (`got`, D-260) is wanted again, as `wantAgain` has it: its Unlisted
+ * status goes with it when the add gave it. Refuses, changing nothing, when a row it wrote is gone, has a name
+ * now or is the copy a read names (task 5.53), when a book it created has any status beyond the bare Unlisted an
+ * owned add wrote (a status, a rating, a note, a finish, a start or a place since) or has gained anything else:
+ * another copy (a wanted one too), a shelf, a plan row, a read or a Calibre id, or when a copy it got can't be
+ * wanted again. Called inside `undoInside`'s lock.
  */
-async function undoOwned(
-  tx: Tx, userId: string, entry: AddedEntry & { destination: { kind: "owned"; format: OwnedFormat } }, refused: symbol,
+async function undoCopies(
+  tx: Tx, userId: string, entry: AddedEntry & { destination: { kind: "owned" | "want"; format: OwnedFormat } }, refused: symbol,
 ): Promise<boolean> {
-  const { destination: { format }, created, added, statused } = entry;
-  // Its statuses are exactly the books it created, and it promotes nothing.
+  const { destination: { kind, format }, created, added, statused } = entry;
+  const want = kind === "want";
   const made = new Set(created);
-  if (entry.promoted?.length || entry.unparked?.length || statused.length !== made.size || statused.some((id) => !made.has(id))) return false;
-  const written = and(eq(bookCopies.format, format), isNull(bookCopies.name), eq(bookCopies.state, "own"));
+  const placed = new Set(added);
+  const got = new Map((entry.got ?? []).map((g) => [g.bookId, g.unlisted] as const));
+  if (entry.promoted?.length || entry.unparked?.length || got.size !== (entry.got ?? []).length) return false;
+  // An owned add's statuses are exactly the books it created; a wanted add writes none and gets nothing.
+  if (want ? statused.length > 0 || got.size > 0 : statused.length !== made.size || statused.some((id) => !made.has(id))) return false;
+  // A copy it got is a book you had, never one the add made, and the add placed it.
+  if ([...got.keys()].some((id) => !placed.has(id) || made.has(id))) return false;
+  const written = and(eq(bookCopies.format, format), isNull(bookCopies.name), eq(bookCopies.state, want ? "want" : "own"));
   const rows = and(written, inArray(bookCopies.bookId, added));
+  const dropping = added.filter((id) => !got.has(id));
   const unlisted = and(eq(bookStatus.userId, userId), inArray(bookStatus.bookId, created), eq(bookStatus.status, "unlisted"),
-    isNull(bookStatus.rating), isNull(bookStatus.notes), isNull(bookStatus.finishedOn));
+    isNull(bookStatus.rating), isNull(bookStatus.notes), isNull(bookStatus.finishedOn),
+    isNull(bookStatus.startedOn), isNull(bookStatus.positionPercent));
+  let ours: { id: number; bookId: string }[] = [];
   if (added.length) {
     // Each book's lock, as lockBook takes it and in one order: a listen being saved with one of these copies
     // (saveBookStatus, setReadCopy) is waited for, and then seen below (task 5.53).
     await tx.select({ id: books.id }).from(books).where(inArray(books.id, added)).orderBy(books.id).for("no key update");
-    const ours = await tx.select({ id: bookCopies.id }).from(bookCopies).where(rows);
+    ours = await tx.select({ id: bookCopies.id, bookId: bookCopies.bookId }).from(bookCopies).where(rows);
     if (ours.length !== new Set(added).size) return false;
     const listened = await tx.select({ id: readEvents.id }).from(readEvents)
       .where(inArray(readEvents.copyId, ours.map((r) => r.id))).limit(1);
     if (listened.length) return false;
   }
   if (made.size) {
-    // FOR UPDATE: a copy's write locks the book (lockBook) without the add lock, so it waits here and then finds it gone.
-    // A book Calibre has linked since (4.4's sync, by title and author) is Calibre's now: removing it would make
-    // the sync skip it for good.
+    // FOR UPDATE, in id order: a copy's write locks the book (lockBook) without the add lock, so it waits here and
+    // then finds it gone. A book Calibre has linked since (4.4's sync, by title and author) is Calibre's now:
+    // removing it would make the sync skip it for good.
     const live = await tx.select({ id: books.id }).from(books)
-      .where(and(inArray(books.id, created), isNull(books.deletedAt), isNull(books.calibreId))).for("update");
+      .where(and(inArray(books.id, created), isNull(books.deletedAt), isNull(books.calibreId))).orderBy(books.id).for("update");
     if (live.length !== made.size) return false;
-    const bare = await tx.select({ bookId: bookStatus.bookId }).from(bookStatus).where(unlisted);
-    if (bare.length !== made.size) return false;
-    // A new book has nothing but its row and its Unlisted status: anything else came later.
+    if (!want) {
+      const bare = await tx.select({ bookId: bookStatus.bookId }).from(bookStatus).where(unlisted);
+      if (bare.length !== made.size) return false;
+    }
+    // A new book has nothing but its row (and, to a format you own, its Unlisted status): anything else came later.
     const later = await Promise.all([
       tx.select({ bookId: bookStatus.bookId }).from(bookStatus)
-        .where(and(inArray(bookStatus.bookId, created), ne(bookStatus.userId, userId))).limit(1),
+        .where(and(inArray(bookStatus.bookId, created), want ? undefined : ne(bookStatus.userId, userId))).limit(1),
       tx.select({ bookId: bookCopies.bookId }).from(bookCopies)
         .where(and(inArray(bookCopies.bookId, created), not(written!))).limit(1),
       tx.select({ bookId: shelfBooks.bookId }).from(shelfBooks).where(inArray(shelfBooks.bookId, created)).limit(1),
@@ -3846,13 +3922,20 @@ async function undoOwned(
   }
 
   // Something else wrote between a check and its delete: roll it all back.
-  if (added.length) {
-    const gone = await tx.delete(bookCopies).where(rows).returning({ bookId: bookCopies.bookId });
-    if (gone.length !== new Set(added).size) throw refused;
+  if (dropping.length) {
+    const gone = await tx.delete(bookCopies).where(and(written, inArray(bookCopies.bookId, dropping))).returning({ bookId: bookCopies.bookId });
+    if (gone.length !== new Set(dropping).size) throw refused;
+  }
+  for (const [bookId, wasUnlisted] of got) {
+    const copy = ours.find((c) => c.bookId === bookId);
+    if (!copy) throw refused;
+    if (!(await wantAgain(tx, userId, { id: copy.id, bookId, format, name: null, state: "own" }, { name: null, unlisted: wasUnlisted }))) throw refused;
   }
   if (made.size) {
-    const gone = await tx.delete(bookStatus).where(unlisted).returning({ bookId: bookStatus.bookId });
-    if (gone.length !== made.size) throw refused;
+    if (!want) {
+      const gone = await tx.delete(bookStatus).where(unlisted).returning({ bookId: bookStatus.bookId });
+      if (gone.length !== made.size) throw refused;
+    }
     await tx.update(books).set({ deletedAt: sql`now()` }).where(and(inArray(books.id, created), isNull(books.deletedAt)));
   }
   return true;

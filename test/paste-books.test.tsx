@@ -345,7 +345,7 @@ describe("Physical copy and Audiobook (task 5.17)", () => {
     await click(mode("Paste a list"));
     expect(chip("Physical copy")!.getAttribute("aria-pressed")).toBe("false");
     expect(chip("Audiobook")!.getAttribute("aria-pressed")).toBe("false");
-    expect(chip("Physical copy")!.closest('[role="group"]')!.getAttribute("aria-labelledby")).toBe("addto-label");
+    expect(chip("Physical copy")!.closest('[role="group"]')!.getAttribute("aria-labelledby")).toBe("addto-copy-label");
     await click(chip("Physical copy")!);
     expect(chip("Physical copy")!.getAttribute("aria-pressed")).toBe("true");
     expect(chip("Someday")!.getAttribute("aria-pressed")).toBe("false");
@@ -397,6 +397,105 @@ describe("Physical copy and Audiobook (task 5.17)", () => {
       destination: { kind: "owned", format: "physical" }, created: ["golden-son-pierce-brown"],
       added: ["golden-son-pierce-brown", WIND.bookId], statused: ["golden-son-pierce-brown"],
     }]);
+  });
+});
+
+// Task 5.54 (2 of 3, AC-2, AC-4): *Want on paper* and *Want the audiobook*, the second of *Add to*'s two rows.
+describe("Want on paper and Want the audiobook (task 5.54)", () => {
+  const EMPIRE = { bookId: "the-final-empire-brandon-sanderson", title: "The Final Empire", author: "Brandon Sanderson" };
+  const chip = (name: string) => [...container.querySelectorAll<HTMLButtonElement>(".addto .chip")]
+    .find((b) => b.textContent === name);
+  const mode = (name: string) => [...container.querySelectorAll<HTMLButtonElement>('[aria-label="Add by"] button')]
+    .find((b) => b.textContent === name)!;
+  const renderPage = () => act(() => root.render(<UndoProvider><AddBooks initial={{ kind: "someday" }} /></UndoProvider>));
+
+  it("is two rows, one choice across both, that survives Search, Paste a list and By hand (AC-4)", async () => {
+    renderPage();
+    const groups = [...container.querySelectorAll('.addb [role="group"][aria-labelledby]')]
+      .map((g) => [g.getAttribute("aria-labelledby"), document.getElementById(g.getAttribute("aria-labelledby")!)!.textContent]);
+    expect(groups).toEqual([["addto-label", "Add to"], ["addto-copy-label", "Or a copy"]]);
+    expect(chip("Want on paper")!.closest('[role="group"]')!.getAttribute("aria-labelledby")).toBe("addto-copy-label");
+    await click(chip("Want the audiobook")!);
+    for (const next of ["Paste a list", "By hand", "Search", "Paste a list"]) {
+      await click(mode(next));
+      expect(chip("Want the audiobook")!.getAttribute("aria-pressed")).toBe("true");
+      for (const other of ["Someday", "Physical copy", "Audiobook", "Want on paper"]) {
+        expect(chip(other)!.getAttribute("aria-pressed"), other).toBe("false");
+      }
+    }
+    // One choice across the rows: a place in the first clears the copy.
+    await click(chip("On deck")!);
+    expect(chip("Want the audiobook")!.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("reviews one wanted, one owned and one new line: counts one, and the button names the choice (AC-2)", async () => {
+    renderPage();
+    await click(mode("Paste a list"));
+    await click(chip("Want the audiobook")!);
+    library["the name of the wind"] = { match: { ...WIND, status: "read", wanted: ["audio"] }, near: null };
+    library["the final empire"] = { match: { ...EMPIRE, status: null, owned: ["audio"] }, near: null };
+    await type("The Name of the Wind - Patrick Rothfuss\nThe Final Empire - Brandon Sanderson\nGolden Son - Pierce Brown");
+    await click(checkButton()!);
+    expect(rows().map((r) => r.querySelector(".vm")!.textContent)).toEqual([
+      "Already want the audiobook.", "Already own the audiobook.", "New: creates the book, with no status.",
+    ]);
+    expect([...container.querySelectorAll(".more")].map((m) => m.textContent)).toContain("1 will be added");
+    expect(confirmButton().textContent).toBe("Add 1 book to Want the audiobook");
+    await click(confirmButton());
+    expect(confirms()).toEqual([{
+      items: [{ line: 3, title: "Golden Son", author: "Pierce Brown", series: null, position: null }],
+      destination: { kind: "want", format: "audio" },
+    }]);
+    // Until the Collection page (TASK-284), the full page goes to the Library.
+    expect(router.push).toHaveBeenCalledWith("/books/list");
+  });
+
+  it("says what a book you have does on its way to Want, and Undo sends back what it got", async () => {
+    act(() => root.render(
+      <UndoProvider>
+        <PasteBooks level={2} target={{ kind: "want", format: "physical" }} cancel={<button type="button" className="btn sec">Cancel</button>}
+          onAdded={onAdded} />
+      </UndoProvider>));
+    library["the name of the wind"] = { match: { ...WIND, status: "read" }, near: null };
+    await type("The Name of the Wind - Patrick Rothfuss");
+    await click(checkButton()!);
+    expect(rows()[0].querySelector(".vm")!.textContent).toBe("In your library: adds its paper copy to Want.");
+    expect(confirmButton().textContent).toBe("Add 1 book to Want on paper");
+    fetchMock.mockImplementationOnce(async () => Response.json({
+      ok: true, destination: { kind: "want", format: "physical" }, created: [], matched: [WIND.bookId],
+      added: [WIND.bookId], statused: [], promoted: [],
+    }));
+    await click(confirmButton());
+    expect(container.querySelector(".toast-region .toast-label")!.textContent).toBe("1 book added to Want on paper");
+    fetchMock.mockImplementationOnce(async () => Response.json({ ok: true }));
+    await click(container.querySelector(".toast-region .toast-undo")!);
+    const [url, init] = fetchMock.mock.calls.at(-1)!;
+    expect([url, init.method, JSON.parse(init.body)]).toEqual(["/api/books", "DELETE", {
+      destination: { kind: "want", format: "physical" }, created: [], added: [WIND.bookId], statused: [],
+    }]);
+  });
+
+  it("an owned paste that used a wanted copy up sends it back to the Undo as got", async () => {
+    act(() => root.render(
+      <UndoProvider>
+        <PasteBooks level={2} target={{ kind: "owned", format: "audio" }} cancel={<button type="button" className="btn sec">Cancel</button>}
+          onAdded={onAdded} />
+      </UndoProvider>));
+    library["the name of the wind"] = { match: { ...WIND, status: null, wanted: ["audio"] }, near: null };
+    await type("The Name of the Wind - Patrick Rothfuss");
+    await click(checkButton()!);
+    fetchMock.mockImplementationOnce(async () => Response.json({
+      ok: true, destination: { kind: "owned", format: "audio" }, created: [], matched: [WIND.bookId],
+      added: [WIND.bookId], statused: [], promoted: [], got: [{ bookId: WIND.bookId, unlisted: true }],
+    }));
+    await click(confirmButton());
+    fetchMock.mockImplementationOnce(async () => Response.json({ ok: true }));
+    await click(container.querySelector(".toast-region .toast-undo")!);
+    const [, init] = fetchMock.mock.calls.at(-1)!;
+    expect(JSON.parse(init.body)).toEqual({
+      destination: { kind: "owned", format: "audio" }, created: [], added: [WIND.bookId], statused: [],
+      got: [{ bookId: WIND.bookId, unlisted: true }],
+    });
   });
 });
 

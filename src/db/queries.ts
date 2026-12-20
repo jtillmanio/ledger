@@ -3730,9 +3730,9 @@ export async function shelfDetail(userId: string, shelfId: string): Promise<Shel
 type BookMatchRow = {
   i: number;
   match_id: string | null; match_title: string | null; match_author: string | null; match_status: string | null;
-  match_owned: OwnedFormat[] | null;
+  match_owned: OwnedFormat[] | null; match_wanted: OwnedFormat[] | null;
   near_id: string | null; near_title: string | null; near_author: string | null; near_status: string | null;
-  near_owned: OwnedFormat[] | null;
+  near_owned: OwnedFormat[] | null; near_wanted: OwnedFormat[] | null;
   near_similarity: number | null;
 };
 
@@ -3742,7 +3742,8 @@ type BookMatchRow = {
  * live book whose title is closest at `pg_trgm` similarity ≥ 0.4, each with
  * your status for it and the formats you own it in (`owned`: `physical`, then
  * `audio`; task 5.17b, so a paste to one says *already owned*; the ebook is
- * `calibre_id`, D-90, and not one). `%` (pg_trgm's default 0.3) lets
+ * `calibre_id`, D-90, and not one) and, apart, the formats you want it in (`wanted`, any name; task 5.54, so a paste
+ * to a copy you want says *already want*). `%` (pg_trgm's default 0.3) lets
  * `books_title_gin_trgm` find the candidates; the 0.4 is applied to them.
  * Answers come back in the order asked.
  */
@@ -3758,9 +3759,13 @@ export async function bookMatches(userId: string, lines: { title: string; author
            m.id AS match_id, m.title AS match_title, m.author AS match_author, m.status AS match_status,
            ARRAY(SELECT o.format FROM book_copies o WHERE o.book_id = m.id AND o.state = 'own'
                  GROUP BY o.format ORDER BY o.format = 'audio', o.format) AS match_owned,
+           ARRAY(SELECT o.format FROM book_copies o WHERE o.book_id = m.id AND o.state = 'want'
+                 GROUP BY o.format ORDER BY o.format = 'audio', o.format) AS match_wanted,
            n.id AS near_id, n.title AS near_title, n.author AS near_author, n.status AS near_status,
            ARRAY(SELECT o.format FROM book_copies o WHERE o.book_id = n.id AND o.state = 'own'
                  GROUP BY o.format ORDER BY o.format = 'audio', o.format) AS near_owned,
+           ARRAY(SELECT o.format FROM book_copies o WHERE o.book_id = n.id AND o.state = 'want'
+                 GROUP BY o.format ORDER BY o.format = 'audio', o.format) AS near_wanted,
            n.similarity AS near_similarity
     FROM q
     LEFT JOIN LATERAL (
@@ -3787,10 +3792,10 @@ export async function bookMatches(userId: string, lines: { title: string; author
   `;
   return rows.map((r) => ({
     match: r.match_id === null ? null
-      : { bookId: r.match_id, title: r.match_title!, author: r.match_author, status: r.match_status, owned: r.match_owned ?? [] },
+      : { bookId: r.match_id, title: r.match_title!, author: r.match_author, status: r.match_status, owned: r.match_owned ?? [], wanted: r.match_wanted ?? [] },
     near: r.near_id === null ? null
       : {
-        bookId: r.near_id, title: r.near_title!, author: r.near_author, status: r.near_status, owned: r.near_owned ?? [],
+        bookId: r.near_id, title: r.near_title!, author: r.near_author, status: r.near_status, owned: r.near_owned ?? [], wanted: r.near_wanted ?? [],
         similarity: r.near_similarity!,
       },
   }));

@@ -569,6 +569,215 @@ describe("Physical copy and Audiobook from Search and By hand (task 5.17b, TASK-
   });
 });
 
+describe("Want on paper and Want the audiobook from Search and By hand (task 5.54, TASK-283: AC-1, AC-3)", () => {
+  const copies = async () => (await sql<{ book_id: string; format: string; name: string | null; state: string }[]>`
+    SELECT book_id, format, name, state FROM book_copies ORDER BY book_id, format, name NULLS FIRST`)
+    .map((r) => [r.book_id, r.format, r.name, r.state]);
+  const plan = () => sql`SELECT book_id, period, ordinal FROM reading_plan ORDER BY book_id, period`;
+  const book = (id: string) => sql`INSERT INTO books (id, title, author_id) VALUES (${id}, ${id}, 'joe-abercrombie')`;
+
+  for (const [format, name] of [["physical", "Want on paper"], ["audio", "Want the audiobook"]] as const) {
+    const WANT = { kind: "want", format };
+
+    it(`${name}: a Hardcover result creates one book with no status and one wanted copy; Undo removes both`, async () => {
+      const wok = (await find("the way of kings")).hardcover[0];
+      const done = await add({ hardcover: wok }, WANT);
+      const id = "the-way-of-kings-brandon-sanderson";
+      expect(done.status).toBe(200);
+      expect(done.body).toMatchObject({ ok: true, reused: false, destination: WANT, created: [id], added: [id], statused: [] });
+      expect(done.body.got).toBeUndefined();
+      expect((await bookRows()).filter((b) => b.id === id)).toEqual([expect.objectContaining({ hardcover_id: 386446, removed: false })]);
+      expect((await statuses()).map((r) => r.book_id)).not.toContain(id);
+      expect(await copies()).toEqual([[id, format, null, "want"]]);
+      expect(await plan()).toEqual([]);
+
+      expect(await undo(done.body)).toBe(200);
+      expect(await copies()).toEqual([]);
+      expect((await bookRows()).find((b) => b.id === id)!.removed).toBe(true);
+      expect((await statuses()).map((r) => r.book_id)).not.toContain(id);
+    });
+
+    it(`${name}: a typed book gets no status either, and Undo removes the book too`, async () => {
+      const done = await add(hand({ title: "Fresh", author: "Hand Author" }), WANT);
+      expect(done.body).toMatchObject({ created: ["fresh-hand-author"], added: ["fresh-hand-author"], statused: [] });
+      expect(await statuses()).toEqual([{ book_id: "the-blade-itself-joe-abercrombie", status: "read" }]);
+      expect(await copies()).toEqual([["fresh-hand-author", format, null, "want"]]);
+      expect(await undo(done.body)).toBe(200);
+      expect(await copies()).toEqual([]);
+      expect((await bookRows()).find((b) => b.id === "fresh-hand-author")!.removed).toBe(true);
+    });
+
+    it(`${name}: a book with a status gets a wanted copy and no status or plan row changes (AC-3); Undo removes only the copy`, async () => {
+      await book("red-seas");
+      await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${USER}, 'red-seas', 'to_read')`;
+      await sql`INSERT INTO reading_plan (user_id, book_id, period) VALUES (${USER}, 'red-seas', '2027')`;
+      const before = [await statuses(), await plan()];
+      const done = await add({ use: "red-seas" }, WANT);
+      expect(done.body).toMatchObject({ reused: true, status: "to_read", created: [], added: ["red-seas"], statused: [] });
+      expect(await copies()).toEqual([["red-seas", format, null, "want"]]);
+      expect([await statuses(), await plan()]).toEqual(before);
+      expect(await undo(done.body)).toBe(200);
+      expect(await copies()).toEqual([]);
+      expect([await statuses(), await plan()]).toEqual(before);
+      expect((await bookRows()).find((b) => b.id === "red-seas")!.removed).toBe(false);
+    });
+  }
+
+  it("a book that wants or owns the format already: the add writes nothing and says which it found", async () => {
+    await book("red-seas");
+    await sql`INSERT INTO book_copies (book_id, format, name, state) VALUES ('red-seas', 'audio', 'Full cast', 'want')`;
+    await sql`INSERT INTO book_copies (book_id, format) VALUES ('the-blade-itself-joe-abercrombie', 'audio')`;
+    // Any wanted copy of the format counts, named or not (the owner's answer 3).
+    const wanted = await add({ use: "red-seas" }, { kind: "want", format: "audio" });
+    expect(wanted.body).toMatchObject({ ok: true, created: [], added: [], statused: [], has: "want" });
+    const owns = await add({ use: "the-blade-itself-joe-abercrombie" }, { kind: "want", format: "audio" });
+    expect(owns.body).toMatchObject({ created: [], added: [], has: "own" });
+    expect(await copies()).toEqual([
+      ["red-seas", "audio", "Full cast", "want"], ["the-blade-itself-joe-abercrombie", "audio", null, "own"]]);
+    // Nothing was written, so there is nothing to undo.
+    expect(await undo(wanted.body)).toBe(400);
+    // The other format is still free: it writes one, with no status change.
+    const paper = await add({ use: "the-blade-itself-joe-abercrombie" }, { kind: "want", format: "physical" });
+    expect(paper.body).toMatchObject({ added: ["the-blade-itself-joe-abercrombie"] });
+    expect(paper.body.has).toBeUndefined();
+    expect(await statuses()).toEqual([{ book_id: "the-blade-itself-joe-abercrombie", status: "read" }]);
+  });
+
+  it("an undo refuses, changing nothing, once the created book has a status or another copy", async () => {
+    for (const since of [
+      () => sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${USER}, 'fresh-hand-author', 'to_read')`,
+      () => sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${USER}, 'fresh-hand-author', 'unlisted')`,
+      () => sql`INSERT INTO book_copies (book_id, format) VALUES ('fresh-hand-author', 'audio')`,
+      () => sql`INSERT INTO book_copies (book_id, format, name, state) VALUES ('fresh-hand-author', 'audio', 'Full cast', 'want')`,
+    ]) {
+      await sql`TRUNCATE book_copies, book_status RESTART IDENTITY CASCADE`;
+      await sql`DELETE FROM books WHERE id = 'fresh-hand-author'`;
+      await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${USER}, 'the-blade-itself-joe-abercrombie', 'read')`;
+      const done = await add(hand({ title: "Fresh", author: "Hand Author" }), { kind: "want", format: "physical" });
+      await since();
+      const before = [await copies(), await statuses()];
+      expect(await undo(done.body)).toBe(409);
+      expect([await copies(), await statuses()]).toEqual(before);
+      expect((await bookRows()).find((b) => b.id === "fresh-hand-author")!.removed).toBe(false);
+    }
+  });
+
+  it("an undo refuses a want entry that carries a status or a got, and a forged format", async () => {
+    const done = await add(hand({ title: "Fresh", author: "Hand Author" }), { kind: "want", format: "physical" });
+    expect(await undo({ ...done.body, statused: ["fresh-hand-author"] })).toBe(409);
+    expect(await undo({ ...done.body, got: [{ bookId: "fresh-hand-author", unlisted: false }] })).toBe(409);
+    // A copy of the other format, or an owned one, is not what this add wrote.
+    expect(await undo({ ...done.body, destination: { kind: "want", format: "audio" } })).toBe(409);
+    expect(await undo({ ...done.body, destination: { kind: "owned", format: "physical" }, statused: ["fresh-hand-author"] })).toBe(409);
+    expect(await copies()).toEqual([["fresh-hand-author", "physical", null, "want"]]);
+    expect(await undo(done.body)).toBe(200);
+  });
+
+  it("the want destination is a 400 where the route doesn't know the format", async () => {
+    const res = await books.POST(req("POST", { item: { use: "the-blade-itself-joe-abercrombie" }, destination: { kind: "want", format: "ebook" } }));
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toContain("{ kind: 'want', format: 'physical' or 'audio' }");
+  });
+});
+
+describe("an add to a format you own uses up a copy you wanted (task 5.54, TASK-283, D-260)", () => {
+  const copies = async () => (await sql<{ book_id: string; format: string; name: string | null; state: string }[]>`
+    SELECT book_id, format, name, state FROM book_copies ORDER BY book_id, format, name NULLS FIRST`)
+    .map((r) => [r.book_id, r.format, r.name, r.state]);
+  const BOOK = "red-seas";
+  const OWN = { kind: "owned", format: "audio" };
+  const wantIt = async (name: string | null = null) => {
+    await sql`INSERT INTO books (id, title, author_id) VALUES (${BOOK}, 'Red Seas', 'joe-abercrombie') ON CONFLICT DO NOTHING`;
+    await sql`INSERT INTO book_copies (book_id, format, name, state) VALUES (${BOOK}, 'audio', ${name}, 'want')`;
+  };
+
+  it("a book with no status: the wanted copy becomes the owned one, the book Unlisted, and Undo wants it again with no status", async () => {
+    await wantIt();
+    const [{ id }] = await sql<{ id: number }[]>`SELECT id FROM book_copies WHERE book_id = ${BOOK}`;
+    const done = await add({ use: BOOK }, OWN);
+    expect(done.body).toMatchObject({ created: [], added: [BOOK], statused: [], got: [{ bookId: BOOK, unlisted: true }] });
+    // One row, the same one: no second copy beside it.
+    expect(await copies()).toEqual([[BOOK, "audio", null, "own"]]);
+    expect(await sql`SELECT id FROM book_copies WHERE book_id = ${BOOK}`).toEqual([{ id }]);
+    expect(await statuses()).toContainEqual({ book_id: BOOK, status: "unlisted" });
+
+    expect(await undo(done.body)).toBe(200);
+    expect(await copies()).toEqual([[BOOK, "audio", null, "want"]]);
+    expect(await sql`SELECT id FROM book_copies WHERE book_id = ${BOOK}`).toEqual([{ id }]);
+    expect((await statuses()).map((r) => r.book_id)).not.toContain(BOOK);
+  });
+
+  it("a book with a status keeps it: got says it gave none, and Undo leaves the status", async () => {
+    await wantIt();
+    await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${USER}, ${BOOK}, 'to_read')`;
+    const done = await add({ use: BOOK }, OWN);
+    expect(done.body.got).toEqual([{ bookId: BOOK, unlisted: false }]);
+    expect(await undo(done.body)).toBe(200);
+    expect(await copies()).toEqual([[BOOK, "audio", null, "want"]]);
+    expect(await statuses()).toContainEqual({ book_id: BOOK, status: "to_read" });
+  });
+
+  it("a named wanted copy stays wanted: the add writes its own unnamed one, and Undo deletes it", async () => {
+    await wantIt("Full cast");
+    const done = await add({ use: BOOK }, OWN);
+    expect(done.body.got).toBeUndefined();
+    expect(await copies()).toEqual([[BOOK, "audio", null, "own"], [BOOK, "audio", "Full cast", "want"]]);
+    expect(await undo(done.body)).toBe(200);
+    expect(await copies()).toEqual([[BOOK, "audio", "Full cast", "want"]]);
+  });
+
+  it("Undo refuses, changing nothing, once the status started, has a place, moved on or the copy was named", async () => {
+    for (const since of [
+      () => sql`UPDATE book_status SET status = 'listening', started_on = '2026-12-01', started_on_precision = 'exact' WHERE book_id = ${BOOK}`,
+      () => sql`UPDATE book_status SET position_percent = 40 WHERE book_id = ${BOOK}`,
+      () => sql`UPDATE book_status SET rating = 4 WHERE book_id = ${BOOK}`,
+      () => sql`UPDATE book_copies SET name = 'Jim Dale' WHERE book_id = ${BOOK}`,
+      () => sql`INSERT INTO book_copies (book_id, format, name) VALUES (${BOOK}, 'audio', 'Full cast')`,
+    ]) {
+      await sql`TRUNCATE book_copies, book_status RESTART IDENTITY CASCADE`;
+      await sql`DELETE FROM books WHERE id = ${BOOK}`;
+      await wantIt();
+      const done = await add({ use: BOOK }, OWN);
+      await since();
+      const before = [await copies(), await sql`SELECT * FROM book_status`];
+      expect(await undo(done.body)).toBe(409);
+      expect([await copies(), await sql`SELECT * FROM book_status`]).toEqual(before);
+    }
+  });
+
+  it("a got that isn't in added, or names a created book, is refused", async () => {
+    await wantIt();
+    const done = await add({ use: BOOK }, OWN);
+    expect(await undo({ ...done.body, got: [{ bookId: "the-blade-itself-joe-abercrombie", unlisted: false }] })).toBe(409);
+    expect(await undo({ ...done.body, got: [{ bookId: BOOK, unlisted: true }, { bookId: BOOK, unlisted: true }] })).toBe(409);
+    expect(await copies()).toEqual([[BOOK, "audio", null, "own"]]);
+    expect(await undo(done.body)).toBe(200);
+  });
+});
+
+describe("an add's undo to Someday, a plan period or a shelf refuses once its book has a copy (task 5.54, TASK-283, answer 1)", () => {
+  const destinations: [string, unknown][] = [
+    ["Someday", undefined], ["On deck", { kind: "on_deck" }], ["a quarter", { kind: "period", period: "2027-Q2" }], ["a shelf", COSMERE],
+  ];
+  for (const [name, destination] of destinations) {
+    for (const [what, since] of [
+      ["an owned copy", "INSERT INTO book_copies (book_id, format) VALUES ('fresh-hand-author', 'physical')"],
+      ["a wanted copy", "INSERT INTO book_copies (book_id, format, state) VALUES ('fresh-hand-author', 'audio', 'want')"],
+    ] as const) {
+      it(`${name}: answers 409 and removes nothing once the created book has ${what}`, async () => {
+        const done = await add(hand({ title: "Fresh", author: "Hand Author" }), destination);
+        expect(done.status).toBe(200);
+        await sql.unsafe(since);
+        const before = [await bookRows(), await statuses(), await shelved()];
+        expect(await undo(done.body)).toBe(409);
+        expect([await bookRows(), await statuses(), await shelved()]).toEqual(before);
+        expect((await bookRows()).find((b) => b.id === "fresh-hand-author")!.removed).toBe(false);
+        expect(await sql`SELECT count(*)::int AS n FROM book_copies`).toEqual([{ n: 1 }]);
+      });
+    }
+  }
+});
+
 describe("an add's undo refuses a book the Calibre sync linked since (task 5.17b, TASK-122: AC-5)", () => {
   const plan = () => sql`SELECT book_id, period, ordinal FROM reading_plan ORDER BY book_id, period`;
   const destinations: [string, unknown][] = [

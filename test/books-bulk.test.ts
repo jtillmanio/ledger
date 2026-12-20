@@ -111,16 +111,18 @@ async function post(body: unknown) {
 }
 
 /** What the screen does: parse, ask the library about every line, build the review (for `owned`'s format, task 5.17). */
-async function review(text: string, choices: Choices = {}, owned: "physical" | "audio" | null = null) {
+async function review(
+  text: string, choices: Choices = {}, owned: "physical" | "audio" | null = null, want: "physical" | "audio" | null = null,
+) {
   const lines = parseBooks(text);
-  const first = buildBookReview(lines, { answers: new Map(), choices, owned });
+  const first = buildBookReview(lines, { answers: new Map(), choices, owned, want });
   const answers: BookAnswers = new Map();
   if (first.unchecked.length) {
     const { status, body } = await post({ lines: first.unchecked, dryRun: true });
     expect(status).toBe(200);
     first.unchecked.forEach((l, i) => answers.set(bookKey(l.title, l.author), (body.answers as BookAnswer[])[i]));
   }
-  return { answers, ...buildBookReview(lines, { answers, choices, owned }) };
+  return { answers, ...buildBookReview(lines, { answers, choices, owned, want }) };
 }
 
 /** The confirm, with exactly what the screen sends: the review's writes. */
@@ -499,5 +501,112 @@ describe("Physical copy and Audiobook (task 5.17)", () => {
     // Put back as the paste left it, the same undo goes through.
     expect(await undo(body)).toBe(200);
     expect(await owned()).toEqual([]);
+  });
+});
+
+// Task 5.54 (2 of 3, TASK-283, AC-2, AC-3): a paste to *Want on paper* or *Want the audiobook*.
+describe("Want on paper and Want the audiobook (task 5.54)", () => {
+  const WANT_AUDIO = { kind: "want", format: "audio" };
+  let one: typeof import("../src/app/api/books/route");
+  beforeAll(async () => {
+    one = await import("../src/app/api/books/route");
+  });
+
+  const copies = async () => (await sql<{ book_id: string; format: string; name: string | null; state: string }[]>`
+    SELECT book_id, format, name, state FROM book_copies ORDER BY book_id, format, name NULLS FIRST`)
+    .map((r) => [r.book_id, r.format, r.name, r.state]);
+  const statuses = () => sql`SELECT book_id, status FROM book_status ORDER BY book_id`;
+  /** The paste's undo, exactly what the screen sends back (src/lib/book-add.ts undoAdd). */
+  async function undo(body: Record<string, unknown>) {
+    const { destination, created, added, statused, promoted, got } = body;
+    const res = await one.DELETE(new Request("http://test/api/books", {
+      method: "DELETE", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ destination, created, added, statused, ...((promoted as string[] | undefined)?.length ? { promoted } : {}),
+        ...((got as unknown[] | undefined)?.length ? { got } : {}) }),
+    }));
+    return res.status;
+  }
+
+  it("three lines to Want the audiobook, one wanted, one owned, one new: the review counts one, and the add writes one book and one copy (AC-2)", async () => {
+    await sql`INSERT INTO book_copies (book_id, format, state) VALUES ('dune-frank-herbert', 'audio', 'want')`;
+    await sql`INSERT INTO book_copies (book_id, format) VALUES ('hyperion-dan-simmons', 'audio')`;
+    const r = await review("Dune - Frank Herbert\nHyperion - Dan Simmons\nThe Fifth Season - N. K. Jemisin", {}, null, "audio");
+    expect(r.rows.map((row) => row.why)).toEqual([
+      "Already want the audiobook.", "Already own the audiobook.", "New: creates the book, with no status."]);
+    expect(r.rows.map((row) => row.groups[0].choice)).toEqual(["skip", "skip", "add"]);
+    expect(r.count).toBe(1);
+    const books = (await sql`SELECT count(*)::int AS n FROM books`)[0].n;
+    const before = await statuses();
+
+    const { status, body } = await post({ items: r.writes, destination: WANT_AUDIO });
+    expect(status).toBe(200);
+    expect(body.created).toHaveLength(1);
+    expect(body.added).toEqual(body.created);
+    expect(body.statused).toEqual([]);
+    expect((await sql`SELECT count(*)::int AS n FROM books`)[0].n).toBe(books + 1);
+    const [fresh] = body.created as string[];
+    expect(await copies()).toEqual([
+      ["dune-frank-herbert", "audio", null, "want"], ["hyperion-dan-simmons", "audio", null, "own"], [fresh, "audio", null, "want"]]);
+    // No status for the new book, none changed for the others.
+    expect(await statuses()).toEqual(before);
+
+    expect(await undo(body)).toBe(200);
+    expect(await copies()).toEqual([["dune-frank-herbert", "audio", null, "want"], ["hyperion-dan-simmons", "audio", null, "own"]]);
+    expect((await sql`SELECT deleted_at IS NOT NULL AS removed FROM books WHERE id = ${fresh}`)[0].removed).toBe(true);
+  });
+
+  it("a book you have gets the copy whatever its status, and keeps its status and plan row (AC-3)", async () => {
+    const r = await review("Hyperion - Dan Simmons\nDune - Frank Herbert", {}, null, "physical");
+    expect(r.rows.map((row) => row.why)).toEqual([
+      "In your library: adds its paper copy to Want.", "In your library: adds its paper copy to Want."]);
+    expect(r.count).toBe(2);
+    const before = [await statuses(), await sql`SELECT * FROM reading_plan`];
+    const { body } = await post({ items: r.writes, destination: { kind: "want", format: "physical" } });
+    expect(body.created).toEqual([]);
+    expect(await copies()).toEqual([["dune-frank-herbert", "physical", null, "want"], ["hyperion-dan-simmons", "physical", null, "want"]]);
+    expect([await statuses(), await sql`SELECT * FROM reading_plan`]).toEqual(before);
+    expect(await undo(body)).toBe(200);
+    expect(await copies()).toEqual([]);
+    expect([await statuses(), await sql`SELECT * FROM reading_plan`]).toEqual(before);
+  });
+
+  it("the check answers each match's wanted formats beside its owned ones, any name, and a near match carries them", async () => {
+    await sql`INSERT INTO book_copies (book_id, format, name, state) VALUES ('dune-frank-herbert', 'audio', 'Full cast', 'want')`;
+    await sql`INSERT INTO book_copies (book_id, format) VALUES ('dune-frank-herbert', 'physical')`;
+    await sql`INSERT INTO book_copies (book_id, format, state) VALUES ('hyperion-dan-simmons', 'physical', 'want')`;
+    const { status, body } = await post({ dryRun: true, lines: [
+      { title: "Dune", author: "Frank Herbert" }, { title: "Hyperion", author: "Dan Simmons" },
+      { title: "Red Rising", author: "Pierce Brown" }, { title: "Hyperon", author: "Dan Simmons" }] });
+    expect(status).toBe(200);
+    const answers = body.answers as BookAnswer[];
+    expect(answers.map((a) => [a.match?.owned ?? null, a.match?.wanted ?? null])).toEqual([
+      [["physical"], ["audio"]], [[], ["physical"]], [[], []], [null, null]]);
+    expect(answers[3].near).toMatchObject({ bookId: "hyperion-dan-simmons", wanted: ["physical"] });
+  });
+
+  it("an owned paste uses a wanted copy up: the paste counts it, got names the book, and Undo wants it again", async () => {
+    await sql`INSERT INTO book_copies (book_id, format, state) VALUES ('red-rising-pierce-brown', 'audio', 'want')`;
+    const r = await review("Red Rising - Pierce Brown\nThe Fifth Season - N. K. Jemisin", {}, "audio");
+    expect(r.count).toBe(2);
+    const { body } = await post({ items: r.writes, destination: { kind: "owned", format: "audio" } });
+    const [fresh] = body.created as string[];
+    expect(body.got).toEqual([{ bookId: "red-rising-pierce-brown", unlisted: true }]);
+    expect((body.added as string[]).sort()).toEqual(["red-rising-pierce-brown", fresh].sort());
+    expect(await copies()).toEqual([[fresh, "audio", null, "own"], ["red-rising-pierce-brown", "audio", null, "own"]].sort());
+    expect(await statuses()).toContainEqual({ book_id: "red-rising-pierce-brown", status: "unlisted" });
+
+    expect(await undo(body)).toBe(200);
+    expect(await copies()).toEqual([["red-rising-pierce-brown", "audio", null, "want"]]);
+    expect((await statuses()).map((x) => x.book_id)).not.toContain("red-rising-pierce-brown");
+    expect((await sql`SELECT deleted_at IS NOT NULL AS removed FROM books WHERE id = ${fresh}`)[0].removed).toBe(true);
+  });
+
+  it("refuses an unknown want format with a 400 naming the shape, writing nothing", async () => {
+    for (const destination of [{ kind: "want" }, { kind: "want", format: "ebook" }]) {
+      const res = await post({ items: [{ use: "dune-frank-herbert" }], destination });
+      expect(res.status).toBe(400);
+      expect(res.body.error).toContain("{ kind: 'want', format: 'physical' or 'audio' }");
+    }
+    expect(await copies()).toEqual([]);
   });
 });

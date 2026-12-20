@@ -17,7 +17,9 @@ export const runtime = "nodejs";
  * - POST `{ items, destination? }`: the confirm, in one transaction. An item is
  *   a line to create, `{ title, author, series, position }`, or `{ use: bookId }`.
  *   The destination is *Add to*'s (Someday when absent), or a format you own,
- *   `{ kind: 'owned', format: 'physical' | 'audio' }` (task 5.17), or a shelf
+ *   `{ kind: 'owned', format: 'physical' | 'audio' }` (task 5.17), or a copy you want,
+ *   `{ kind: 'want', format }` (task 5.54: an unnamed wanted copy for each book with none of that format, and no
+ *   status, a created book's included; an owned add that finds one wanted makes it the owned copy, `got`), or a shelf
  *   the paste makes once for all its lines, `{ kind: 'new_shelf', name }`
  *   (task 5.1; 409 `{ reason: 'taken', error }` when the name is in use; 409 `{ reason: 'closed', error,
  *   period, opensOn }` when it is a quarter not open yet, task 5.34, writing nothing). The
@@ -54,10 +56,11 @@ export async function POST(req: Request) {
   });
   // A format you own (task 5.17) is a paste's destination: a matched book gets its row, a new one is Unlisted with it.
   // A new shelf (task 5.1) is made once, for every line.
-  const destination = parseDestination(body?.destination, { owned: true, newShelf: true });
+  // A copy you want (task 5.54) is a paste's too: a book you have gets the copy and keeps its status, a new one has none.
+  const destination = parseDestination(body?.destination, { owned: true, want: true, newShelf: true });
   if (!items || !destination) {
     return bad(`items is a list of 1 to ${MAX_LINES}: { title, author, series, position } or { use }; `
-      + destinationShapes({ owned: true, newShelf: true }));
+      + destinationShapes({ owned: true, want: true, newShelf: true }));
   }
   let result: Awaited<ReturnType<typeof addBooks>>;
   try {

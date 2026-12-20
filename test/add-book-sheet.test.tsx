@@ -158,6 +158,7 @@ describe("Add to (AC-3)", () => {
       ["Someday", "true", null], ["On deck", "false", null], ["Year or quarter…", "false", null], ["Shelf…", "false", null],
       ["Coming out", "false", null], // task 5.7
       ["Physical copy", "false", null], ["Audiobook", "false", null], // task 5.17b: in every mode
+      ["Want on paper", "false", null], ["Want the audiobook", "false", null], // task 5.54: the second row, *Or a copy*
     ]);
     expect(chip("On deck").hasAttribute("aria-describedby")).toBe(false);
     expect(chip("Year or quarter…").hasAttribute("aria-describedby")).toBe(false);
