@@ -307,7 +307,7 @@ describe("the toggle over named copies", () => {
     const first = await call("POST", { bookId: HP, format: "audio", owned: true });
     const [copy] = await rows();
     expect(first.body).toEqual({
-      ok: true, prior: false, change: { kind: "add", copy: { id: copy.id, bookId: HP, format: "audio", name: null } },
+      ok: true, prior: false, change: { kind: "add", copy: { id: copy.id, bookId: HP, format: "audio", name: null, state: "own" } },
     });
     expect((await undo(first.body.change)).status).toBe(200);
     expect(await rows()).toEqual([]);
@@ -456,13 +456,22 @@ describe("a wanted copy is not one you own (AC-4)", () => {
     expect(await rows()).toEqual(before);
   });
 
-  it("the copy writes leave it alone: it can be neither renamed nor removed as one you own", async () => {
+  // *Remove* and *Got it* act on one (5.54, test/collection.test.ts).
+  it("a rename and the toggle's off leave it alone", async () => {
     const before = await rows();
     expect((await rename(before[0].id, "Jim Dale")).status).toBe(404);
-    expect((await remove(before[0].id)).status).toBe(404);
     expect((await call("POST", { bookId: HP, format: "audio", owned: false })).body).toEqual({ ok: true, prior: false });
     expect(await rows()).toEqual(before);
   });
+});
+
+// A page open since before 5.54 holds changes with no state: their copies were owned.
+it("an undo sent without a state is of a copy you own", async () => {
+  const { body } = await add(HP, "audio", "Full cast");
+  if (body.change?.kind !== "add") throw new Error("an add answers its change");
+  const { id, bookId, format, name } = body.change.copy;
+  expect((await undo({ kind: "add", copy: { id, bookId, format, name } })).status).toBe(200);
+  expect(await rows()).toEqual([]);
 });
 
 describe("refusals", () => {

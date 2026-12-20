@@ -1,14 +1,14 @@
 ---
 id: TASK-282
 title: 5.54 Collection: the copies you want and the ones you own (1 of 3) — the reads, and wanting a copy
-status: Ready
+status: In progress
 depends_on: [TASK-279]
 size: M
 model: opus
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: ba24353b
 ---
 
 # TASK-282 — 5.54 Collection: the copies you want and the ones you own (1 of 3) — the reads, and wanting a copy
@@ -74,9 +74,37 @@ survive a reload, *Want it* on a gap moves it to *Want*; axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- An add to *Physical copy* or *Audiobook* (`writeDestination`, `undoOwned`) should use up an unnamed wanted copy as the toggle does, and its Undo restore it (approved at plan)
+- *Remove* on Coming out soft-deletes a book you want or own a copy of; proposed: refuse (approved at plan)
+- The reads' shape, paging (50 a page; no *Show more* is drawn) and the query-budget entry, for the page (approved at plan)
+- Candidate decision: the five answers below (approved at plan)
+- `docs/03-data-model.md`'s 5.53 row says *want* has no writer until 5.54 (approved at plan)
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+_Approved by the owner 2026-12-20 ("approve with recommendations")._
+
+**Settled at the gate**
+
+1. *Got it* gives a book with no status `unlisted` in the same transaction, which takes it off Coming out; a book with one keeps it. Its Undo removes that status, and refuses once it has changed.
+2. Owning the format uses up an *unnamed* wanted copy: through the toggle, or *Add a copy* even with a name. A *named* wanted copy stays wanted. The sync writes no copies.
+3. *Got it*'s Undo refuses once a read names the copy.
+4. Wanting an unnamed copy of a format you own under any name is refused, asking for a name.
+5. On *Both*, a book owned in either format counts once.
+
+A wanted book with no status shows as *To read* in the Library and can be in plan suggestions, as a Coming out book does today: left as it is.
+
+**Steps**
+
+1. Tests first: `test/collection.test.ts` (new); `test/book-copies.test.ts` and `test/owned-copies.test.ts` for the state a copy's `change` now carries.
+2. `src/db/writes.ts`: want a copy, *Got it*, *Remove* on a wanted copy, and their undos. No undo leaves an unnamed wanted copy beside an owned one of the format.
+3. `src/app/api/books/owned/route.ts`: POST `state: "want"`, PATCH `got: true`; a name a wanted copy holds reads *You already want an audiobook called X.*
+4. `src/db/queries.ts`: one statement per tab: series, then books in none by author; both tab counts; 50 series or loose books a page; a release date only after today.
+5. `.claude/rules/schema.md`: who writes `want` and `unlisted`.
+
+No migration, no UI. `test/query-budget.test.ts` counts pages, so its entry is TASK-284's.
+
+**Test strategy**: AC-1 to AC-6, each refusal and each undo in `test/collection.test.ts`, through the route and the queries; the sync's `#owned` through `runCalibreSync`'s route as `test/book-copies.test.ts` does.
 
 ## Review log
 

@@ -67,7 +67,7 @@ describe("the toggle (AC-2)", () => {
       expect(first.status).toBe(200);
       // The copy it added, so its undo takes back that one alone (5.53, TASK-280).
       expect(await first.json()).toEqual({
-        ok: true, prior: false, change: { kind: "add", copy: { id: expect.any(Number), bookId: "dune", format, name: null } },
+        ok: true, prior: false, change: { kind: "add", copy: { id: expect.any(Number), bookId: "dune", format, name: null, state: "own" } },
       });
       expect(await owned()).toEqual([`dune:${format}`]);
 

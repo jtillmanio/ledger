@@ -341,7 +341,8 @@ Release, test isolation) and the Hard rules a reviewer checks.
   *Audiobook* and *Ebook* owned filters list it; D-152). The progress
   views count it unread. Only an undo writes `unlisted` (and the Calibre
   import, 1.18, and a paste to *Physical copy* or *Audiobook*, which creates
-  its new books Unlisted, task 5.17, D-152; and the Calibre sync, 4.4, for a
+  its new books Unlisted, task 5.17, D-152; and a copy you wanted that you now
+  own, for a book with no status row, `makeOwned`, task 5.54; and the Calibre sync, 4.4, for a
   book it creates and for a matched book with no status row that Calibre
   doesn't mark read, so a wanted book leaves Coming out once Calibre has it,
   task 5.7b, D-185), with one status write: the parked
@@ -435,8 +436,18 @@ Release, test isolation) and the Hard rules a reviewer checks.
   state. The ebook is `books.calibre_id` being set (D-90), never a row.
   **What you own counts `state = 'own'` alone, one answer per format** however
   many copies: `listBooks`' filter and line, `bookDetail`, `bookMatches`
-  (a paste's *already owned*) and the sync's `#owned`. `want` (5.54) has no
-  writer yet, and the copy writes touch `own` rows only.
+  (a paste's *already owned*) and the sync's `#owned`. **`want` is a copy you'd
+  like** (task 5.54, D-249): `wantCopy` writes it, and it changes no status, plan
+  or count. `makeOwned` turns it into the one you own (*Got it*, `gotCopy`), and
+  gives a book with no status `unlisted` in the same transaction; the undo takes
+  that back and refuses once the status has changed or a read names the copy.
+  **No unnamed wanted copy sits beside an owned one of its format**: no name means
+  any will do, so `setOwned` and `addCopy` make it the owned copy (under the
+  added name), `wantCopy` refuses one, and an undo that would leave one refuses;
+  a *named* wanted copy stays wanted. `removeCopy` and the undos act on both
+  states, `renameCopy` on `own` alone. The Collection page reads both through
+  `collection` (`src/db/queries.ts`), its totals the live books, never
+  `total_books`.
   Written in `src/db/writes.ts` under the book's lock, so a soft-deleted book
   takes no writes: `addCopy`, `renameCopy` and `removeCopy`, each answering a
   `change` for `undoCopyChange`, and the toggle, `setOwned`, which adds an
