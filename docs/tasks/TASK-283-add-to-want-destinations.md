@@ -1,14 +1,14 @@
 ---
 id: TASK-283
 title: 5.54 Collection: the copies you want and the ones you own (2 of 3) — Add books adds to *Want*
-status: Ready
+status: In progress
 depends_on: [TASK-278, TASK-282]
 size: M
 model: sonnet
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: eab85b9c
 ---
 
 # TASK-283 — 5.54 Collection: the copies you want and the ones you own (2 of 3) — Add books adds to *Want*
@@ -74,9 +74,58 @@ survive a reload, *Want it* on a gap moves it to *Want*; axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- A paste to *Want* lands on the Library until the Collection page exists; TASK-284 sends it to `/books/collection` (approved at plan) → docs/tasks/TASK-284-collection-page.md § Context
+- Adding many books at once must carry the `want` destination and the Undo entry's `got` (approved at plan) → docs/tasks/TASK-286-add-many-search-results.md § Context
+- The *Add to* chips are 44px on the phone from this task, so 6.34 no longer has to ask about them (approved at plan) → docs/05-roadmap.md § 6.34
+- Candidate decision: the owner's answers 1 to 4 under `## Plan` (approved at plan; take the ID from `next-id.ps1` at close-out) → docs/review/decisions.md
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+_Approved by the owner 2026-12-20, with every recommended answer below, the follow-up placements above, and Sonnet to build it (the plan was written in an Opus session)._
+
+**Where:** worktree `.claude/worktrees/task-283`, branch `task/5.54-add-to-want-destinations`, set up already (`npm ci`, `.env`, `ledger_test_9`, port 3207).
+
+### The owner's answers
+
+1. The undo of an add to Someday, a plan period or a shelf refuses once the book it created has any copy, owned or wanted.
+2. *Remove* on Coming out refuses while you own or want a copy of the book, and says why.
+3. Any wanted copy of the format, named or not, counts as already wanted: the add writes nothing.
+4. Every *Add to* chip is 44px tall below 768px. This replaces the 32px kept at TASK-123; AC-5 stands as written.
+5. After a paste to *Want*, the full page goes to `/books/list` until TASK-284.
+
+### Steps
+
+1. **The destination** (`src/lib/book-add.ts`). `{ kind: "want", format }` joins `Target`, `destinationOf`, `targetName`, `parseDestination` and `destinationShapes` (a `want` option, as `owned` has). Names: *Want on paper*, *Want the audiobook*. Toast words for an add that wrote nothing: *already wanted on paper*, *already want the audiobook*; `OWNED_HAVE` when you own it. `POST` and `DELETE /api/books` and `POST /api/books/bulk` accept it; their doc comments say so.
+2. **The want write** (`writeDestination` in `src/db/writes.ts`). Lock the books in id order (`for no key update`, as `undoOwned` does), skip each with an owned copy of the format under any name or any wanted one, and insert one unnamed `want` copy for the rest. No status, not even for a created book: `statused` is empty. `addBook`'s answer says which it found when it wrote nothing (`has: "own" | "want"`, own first), for the toast.
+3. **An owned add uses up an unnamed wanted copy** (same function). Under the same locks, after the created books' Unlisted statuses, call `makeOwned` on the book's unnamed wanted copy; the book is in `added`. The entry gains `got?: { bookId, unlisted }[]`, which goes through both routes' answers, `undoAdd`, `PasteBooks`' entry and the `DELETE` parser (validated as `unparked` is). A named wanted copy stays wanted.
+4. **The undo.** One function for both copy destinations, from `undoOwned`: the written state is `own` or `want`; for `want`, `statused` must be empty and a created book must have no status row. A `got` book's copy goes back through `wantAgain({ name: null, unlisted })` instead of being deleted, and a false there throws `refused`. `got` books must be in `added`, once each, and `unlisted` is never true for a created one. The Unlisted check also requires `started_on` and `position_percent` to be NULL.
+5. **Answer 1** (`undoInside`): a copy on a created book refuses; lock the created books `for update` in id order, since a copy's write takes the book's lock and not the add lock.
+6. **Answer 2** (`removeWanted` only, not `undoRemoveWanted`, so a book removed earlier with a copy can still come back): refused inside the book's lock. `/api/releases` answers 409 with its own words (*You own or want a copy of that book.*), apart from *That book is on your list now.*; `GotIt.tsx` already shows the server's words.
+7. **The paste review.** `bookMatches` answers `wanted` formats beside `owned` (the same one statement), and `buildBookReview` takes the want format. Lines: *Already own the audiobook.* / *Already owned on paper.* first, then *Already want the audiobook.* / *Already wanted on paper.*, both skipped and not counted; a book you have reads *In your library: adds its paper copy to Want.* (or *its audiobook*); a new one *New: creates the book, with no status.* The button is *Add 1 book to Want the audiobook*.
+8. **The screen** (`AddBooks.tsx`, `globals.css`). Two sibling groups, *Add to* and *Or a copy* (`aria-labelledby` each), one choice across both; the *Shelf…* picker and the new shelf's name stay under the first row, above the second; check the mockup's shelf frame. Chips `min-height:44px` below 768px, 32px from there, *Your shelves* included. No colour but today's tokens (hard rule 6). `pasted` sends a `want` paste to `/books/list`.
+9. **The rule** (`.claude/rules/schema.md`): replace *gets nothing yet (TASK-283 …)*, and say what `want` adds, `undoInside` and `removeWanted` do.
+
+### Files
+
+Source: `src/lib/book-add.ts`, `src/lib/book-review.ts`*, `src/db/writes.ts`, `src/db/queries.ts`*, `src/app/api/books/route.ts`, `src/app/api/books/bulk/route.ts`, `src/app/api/releases/route.ts`*, `src/components/AddBooks.tsx`, `src/components/PasteBooks.tsx`, `src/app/globals.css`*, `.claude/rules/schema.md`*; `src/app/books/add/loading.tsx`* only if the skeleton jumps. (* not under "Files likely touched".) The frames are drawn already (TASK-278): no redraw.
+
+**Size:** over 8 files, no schema change; kept whole (owner), being part 2 of 3.
+
+### Test strategy
+
+- AC-1: `test/add-book.test.ts`, *a Hardcover result to Want on paper creates one book with no status and one wanted copy; Undo removes both*; and once in the browser, `test/e2e/add-books-owned.spec.ts`.
+- AC-2: `test/books-bulk.test.ts` (check, then the add: one book, one wanted copy) and `test/book-review.test.ts` (the count and the three lines).
+- AC-3: `test/add-book.test.ts`, for both formats, the plan row unchanged too.
+- AC-4: `test/paste-books.test.tsx`, beside the 5.17 one.
+- AC-5: the floor test in `test/e2e/add-books-owned.spec.ts`, widened to both groups and 44px below 768px. Only one new browser test (D-161).
+- Step 3 and 4: `test/book-copies.test.ts`: an owned add (one book and a paste) uses the wanted copy up, its Undo makes it wanted again and takes Unlisted away, and refuses once the status, its start or its place has changed; a want Undo refuses once the book has a status or another copy.
+- Answers 1 and 2: `test/book-copies.test.ts` (each of Someday, a quarter, a shelf) and `test/releases.test.ts`.
+- Likely to need their chip lookups updated: `add-books-owned.spec.ts`, `paste-books.spec.ts`, `paste-books.test.tsx` (`addto-label`), `add-book-sheet.test.tsx` (`.addto > .chip`). TASK-123's CI also failed on `add-books-loading.spec.ts` (the skeleton) and `e2e-shards.test.ts` (the shard balance): run both.
+
+### Risks
+
+- Lock order: the add lock, then books in id order, then their rows, as `undoOwned` has it.
+- A restored book (*Remove*d, then added again) keeps its release, so the want Undo can't refuse on a release.
 
 ## Review log
 
