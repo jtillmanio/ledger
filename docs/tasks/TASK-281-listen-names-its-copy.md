@@ -1,7 +1,7 @@
 ---
 id: TASK-281
 title: 5.53 Name your copies, and say which one you listened to (4 of 4) — which copy a listen was
-status: In progress
+status: Review
 depends_on: [TASK-279, TASK-280]
 size: M
 model: opus
@@ -34,7 +34,7 @@ Finishing an audiobook you own twice asks which one you listened to, and the rea
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves the finish with a copy chosen, its Undo, and the browser half's question):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves the finish with a copy chosen, its Undo, and the browser half's question):
 (proposed; the owner agrees it by merging or edits it first)
 `npm test`: a book with an unnamed `audio` copy from before the migration
 keeps it, and up → down → up leaves every book with the formats it had.
@@ -47,10 +47,10 @@ copy, and the delete's Undo puts both back. In the browser (0.11) at 390
 and 1280px: the sheet adds, renames and removes a copy, each with Undo;
 finishing a listen of that book asks which copy, and finishing one with a
 single copy doesn't; axe passes.
-- [ ] AC-2: Given *Jim Dale* and *Full cast* owned, finishing from Listening with *Full cast* stores that copy on the new read, the book's reads count goes up by one, and the series' progress total doesn't change.
-- [ ] AC-3: Given a copy of another book, a wanted copy or a paper copy, the write is a 400 and nothing changes.
-- [ ] AC-4: Given *Not sure*, the read has no copy, and *All reads* can then set *Jim Dale*, with Undo back to none.
-- [ ] AC-5: The question and *All reads*' copy control: the UX floor (`docs/04-design.md` § 10) is met: the choice is a labelled radio group worked by keyboard, 44px on the phone, with *Not sure* chosen at first; contrast holds in light and dark; nothing resolves to `--danger`; screenshots at each `ui.viewports` width.
+- [x] AC-2: Given *Jim Dale* and *Full cast* owned, finishing from Listening with *Full cast* stores that copy on the new read, the book's reads count goes up by one, and the series' progress total doesn't change.
+- [x] AC-3: Given a copy of another book, a wanted copy or a paper copy, the write is a 400 and nothing changes.
+- [x] AC-4: Given *Not sure*, the read has no copy, and *All reads* can then set *Jim Dale*, with Undo back to none.
+- [x] AC-5: The question and *All reads*' copy control: the UX floor (`docs/04-design.md` § 10) is met: the choice is a labelled radio group worked by keyboard, 44px on the phone, with *Not sure* chosen at first; contrast holds in light and dark; nothing resolves to `--danger`; screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -75,6 +75,9 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 - Candidate decision D-258: a past read asks which copy too, and *All reads (1)* shows for a lone listen of a book with several audiobook copies → docs/review/decisions.md § D-258 (approved at plan)
 - The rule that a read can name its copy now has writers → .claude/rules/schema.md § What you own is a fact about your copy (approved at plan)
+- A read can name only a copy you own, but the book's history reads a copy's name whatever its state: if an owned copy can go back to wanted (*Got it*'s Undo), that needs settling → docs/tasks/TASK-282-collection-reads-and-want-writes.md § Context
+- The finish step's *Save* and *Cancel* are 34px on the phone outside the book's sheet, with no larger hit area, as before this task → docs/05-roadmap.md § 6.34
+- The development database lacks migration 0057, so `npm run dev` can't open a book there → docs/OWNER-CHECKLIST.md § Actions from follow-ups
 
 ## Plan
 
@@ -96,7 +99,7 @@ Approved by the owner with the task ("approve plan with recommendations", 2026-1
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 FAIL (2 in `book-detail-query.test.ts`, pinning a history row's shape) → fixed | Verify R2 PASS, `audiobooks.spec.ts` too | Spec R1 CHANGES (a copy cleared on a text read answered 200; an edit to `docs/03-data-model.md` outside the plan) → both fixed | Schema R1 APPROVE | CI R1 cancelled by the next push | Audit R1 PASS | Verify R3 PASS | CI R2 PASS | Spec R2 APPROVE | Schema R2 APPROVE | UI R1 PASS (on the test database: development lacks migration 0057) | Follow-ups check APPROVE
 
 ## Blocked
 
@@ -104,7 +107,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 3
+- Review rounds: 2
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0
