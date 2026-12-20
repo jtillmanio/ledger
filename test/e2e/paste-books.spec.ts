@@ -83,6 +83,9 @@ test.beforeAll(clean);
 test.afterAll(removeAll);
 
 async function floor(page: Page) {
+  // The review's first line in the middle of the screen: at the top of a page made taller by Add to's second row
+  // (task 5.54) its last row sits under the sticky Add bar, and target-size counts a covered target.
+  await page.getByRole("textbox", { name: /^Title, line 1$/ }).evaluate((el) => el.scrollIntoView({ block: "center" }));
   await expectNoHorizontalScroll(page);
   await expectNoAxeViolations(page, AXE);
   expect(await contrastFailures(page)).toEqual([]);
