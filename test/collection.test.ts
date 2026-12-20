@@ -173,6 +173,7 @@ describe("wanting isn't reading (AC-2)", () => {
 
   it("wanting a copy of a book with no status writes none", async () => {
     await wanted("solo");
+    expect(await copiesOf("solo")).toEqual(["want:physical:-"]);
     expect(await statusOf("solo")).toEqual([]);
   });
 });

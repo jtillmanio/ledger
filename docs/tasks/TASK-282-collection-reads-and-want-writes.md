@@ -1,7 +1,7 @@
 ---
 id: TASK-282
 title: 5.54 Collection: the copies you want and the ones you own (1 of 3) — the reads, and wanting a copy
-status: In progress
+status: Review
 depends_on: [TASK-279]
 size: M
 model: opus
@@ -32,7 +32,7 @@ The app can record that you want a copy, turn it into one you own, and say how m
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves the `npm test` half but for the Hardcover add, which TASK-283 proves):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves the `npm test` half but for the Hardcover add, which TASK-283 proves):
 (proposed; the owner agrees it by merging or edits it first)
 `npm test`: with a series of five live books, 1 to 3 owned on paper and 4
 wanted on paper, *Own* on *Paper* answers the series with 3 of 5 and books
@@ -44,11 +44,11 @@ result added to *Want on paper* creates one book with no status and one
 wanted copy, and Undo removes both. In the browser (0.11) at 390 and
 1280px: the page is reached from the books nav, the tab and the format
 survive a reload, *Want it* on a gap moves it to *Want*; axe passes.
-- [ ] AC-2: Given a book To read and planned, wanting it on paper, *Got it* and each Undo leave its status and plan rows as they were.
-- [ ] AC-3: Given a book with no status, *Got it* leaves it owned and Unlisted, and its Undo leaves it wanted with no status.
-- [ ] AC-4: Given an owned unnamed paper copy, a wanted paper copy named *Folio Society* is kept beside it, and the series counts the book once.
-- [ ] AC-5: Given a soft-deleted book with a copy, it is in neither tab and in no total.
-- [ ] AC-6: Given a wanted book with a release date after today, *Want* answers the date; with one past or none, no date.
+- [x] AC-2: Given a book To read and planned, wanting it on paper, *Got it* and each Undo leave its status and plan rows as they were.
+- [x] AC-3: Given a book with no status, *Got it* leaves it owned and Unlisted, and its Undo leaves it wanted with no status.
+- [x] AC-4: Given an owned unnamed paper copy, a wanted paper copy named *Folio Society* is kept beside it, and the series counts the book once.
+- [x] AC-5: Given a soft-deleted book with a copy, it is in neither tab and in no total.
+- [x] AC-6: Given a wanted book with a release date after today, *Want* answers the date; with one past or none, no date.
 
 ## Out of scope
 
@@ -74,11 +74,14 @@ survive a reload, *Want it* on a gap moves it to *Want*; axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- An add to *Physical copy* or *Audiobook* (`writeDestination`, `undoOwned`) should use up an unnamed wanted copy as the toggle does, and its Undo restore it (approved at plan)
-- *Remove* on Coming out soft-deletes a book you want or own a copy of; proposed: refuse (approved at plan)
-- The reads' shape, paging (50 a page; no *Show more* is drawn) and the query-budget entry, for the page (approved at plan)
-- Candidate decision: the five answers below (approved at plan)
-- `docs/03-data-model.md`'s 5.53 row says *want* has no writer until 5.54 (approved at plan)
+- An add to *Physical copy* or *Audiobook* should use up an unnamed wanted copy as the toggle does, and its Undo restore it (approved at plan) → docs/tasks/TASK-283-add-to-want-destinations.md § Context
+- `undoOwned` doesn't look at a created book's start or place before it deletes its Unlisted status (so since 5.17; found by the spec review) → docs/tasks/TASK-283-add-to-want-destinations.md § Context
+- Wanting a copy is `wantCopy`, with two refusals the Add books review has to word → docs/tasks/TASK-283-add-to-want-destinations.md § Context
+- *Remove* on Coming out soft-deletes a book you want or own a copy of; proposed: refuse (approved at plan) → docs/tasks/TASK-283-add-to-want-destinations.md § Context
+- The reads' shape, the writes' bodies and refusals, the paging no frame draws and the query-budget entry → docs/tasks/TASK-284-collection-page.md § Context
+- Decision: what *Got it* writes, and what a wanted copy with no name means (approved at plan, but for two details from the spec review, which the row marks) → docs/review/decisions.md § D-260
+- The 5.53 row said *want* has no writer until 5.54 (approved at plan) → docs/03-data-model.md § 4. Proposed additions
+- `collection()` scans the copies once per book shown, about 60 ms at 2,200 copies (schema review) → not tracked: fine at the hundreds expected; the unique index on the book is there if it ever isn't
 
 ## Plan
 
@@ -87,7 +90,7 @@ _Approved by the owner 2026-12-20 ("approve with recommendations")._
 **Settled at the gate**
 
 1. *Got it* gives a book with no status `unlisted` in the same transaction, which takes it off Coming out; a book with one keeps it. Its Undo removes that status, and refuses once it has changed.
-2. Owning the format uses up an *unnamed* wanted copy: through the toggle, or *Add a copy* even with a name. A *named* wanted copy stays wanted. The sync writes no copies.
+2. Owning the format uses up an *unnamed* wanted copy: through the toggle, or *Add a copy* even with a name. (Applied at the spec review to *Got it* on a named copy too.) A *named* wanted copy stays wanted. The sync writes no copies.
 3. *Got it*'s Undo refuses once a read names the copy.
 4. Wanting an unnamed copy of a format you own under any name is refused, asking for a name.
 5. On *Both*, a book owned in either format counts once.
@@ -108,7 +111,7 @@ No migration, no UI. `test/query-budget.test.ts` counts pages, so its entry is T
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 PASS | CI R1 PASS | Spec R1 CHANGES (*Got it* on a named copy left an unnamed want; its Undo could delete a changed status; schema.md) → fixed | Schema R1 APPROVE | PR review: no issues | Verify R2 PASS | Spec R2 APPROVE | Schema R2 APPROVE | Audit R1 PASS (one assertion added) | Verify R3 PASS | Follow-ups R1 CHANGES (two bullets) → fixed | UI: none, no screen changed
 
 ## Blocked
 
@@ -116,7 +119,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 3
+- Review rounds: 2
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0
