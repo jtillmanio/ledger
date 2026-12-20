@@ -1,7 +1,7 @@
 ---
 id: TASK-281
 title: 5.53 Name your copies, and say which one you listened to (4 of 4) — which copy a listen was
-status: Review
+status: Done
 depends_on: [TASK-279, TASK-280]
 size: M
 model: opus
