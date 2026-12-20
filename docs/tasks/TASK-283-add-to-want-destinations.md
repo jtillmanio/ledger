@@ -1,7 +1,7 @@
 ---
 id: TASK-283
 title: 5.54 Collection: the copies you want and the ones you own (2 of 3) — Add books adds to *Want*
-status: In progress
+status: Review
 depends_on: [TASK-278, TASK-282]
 size: M
 model: sonnet
@@ -35,7 +35,7 @@ From Add books, a book from Search, by hand or a pasted list can go straight ont
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves the Hardcover add to *Want on paper* and its Undo):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves the Hardcover add to *Want on paper* and its Undo):
 (proposed; the owner agrees it by merging or edits it first)
 `npm test`: with a series of five live books, 1 to 3 owned on paper and 4
 wanted on paper, *Own* on *Paper* answers the series with 3 of 5 and books
@@ -47,10 +47,10 @@ result added to *Want on paper* creates one book with no status and one
 wanted copy, and Undo removes both. In the browser (0.11) at 390 and
 1280px: the page is reached from the books nav, the tab and the format
 survive a reload, *Want it* on a gap moves it to *Want*; axe passes.
-- [ ] AC-2: Given a pasted list of three lines to *Want the audiobook*, one wanted already, one owned as an audiobook and one new, the review counts one to add, and the add creates one book and one wanted copy.
-- [ ] AC-3: Given a book with a status, adding it to *Want on paper* from Search changes no status.
-- [ ] AC-4: The choice of destination survives switching between Search, *Paste a list* and *By hand*.
-- [ ] AC-5: *Add to*: the UX floor (`docs/04-design.md` § 10) is met: the new choices are real buttons with `aria-pressed`, 44px on the phone; contrast holds in light and dark; nothing resolves to `--danger`; screenshots at each `ui.viewports` width.
+- [x] AC-2: Given a pasted list of three lines to *Want the audiobook*, one wanted already, one owned as an audiobook and one new, the review counts one to add, and the add creates one book and one wanted copy.
+- [x] AC-3: Given a book with a status, adding it to *Want on paper* from Search changes no status.
+- [x] AC-4: The choice of destination survives switching between Search, *Paste a list* and *By hand*.
+- [x] AC-5: *Add to*: the UX floor (`docs/04-design.md` § 10) is met: the new choices are real buttons with `aria-pressed`, 44px on the phone; contrast holds in light and dark; nothing resolves to `--danger`; screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -74,10 +74,12 @@ survive a reload, *Want it* on a gap moves it to *Want*; axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- A paste to *Want* lands on the Library until the Collection page exists; TASK-284 sends it to `/books/collection` (approved at plan) → docs/tasks/TASK-284-collection-page.md § Context
-- Adding many books at once must carry the `want` destination and the Undo entry's `got` (approved at plan) → docs/tasks/TASK-286-add-many-search-results.md § Context
-- The *Add to* chips are 44px on the phone from this task, so 6.34 no longer has to ask about them (approved at plan) → docs/05-roadmap.md § 6.34
-- Candidate decision: the owner's answers 1 to 4 under `## Plan` (approved at plan; take the ID from `next-id.ps1` at close-out) → docs/review/decisions.md
+- A paste to *Want* lands on the Library until the Collection page exists; TASK-284 sends it to `/books/collection` → docs/tasks/TASK-284-collection-page.md § Context
+- Adding many books at once must carry the `want` destination and the Undo entry's `got` → docs/tasks/TASK-286-add-many-search-results.md § Context
+- The *Add to* chips are 44px on the phone from this task, so 6.34 no longer has to ask about them → docs/05-roadmap.md § 6.34
+- The owner's answers 1 to 4, and the want add's rules, are D-261 → docs/review/decisions.md § D-261 (approved at plan)
+- The development database lacks migration 0057 (`book_copies`), so the ui-verifier could not run the live paste dry run (`POST /api/books/bulk` answered 500); the client review was checked with mocked data. Migrating it asks the owner first → not tracked: an owner action on the development database, not a code change; the PR says so
+- The *already wanted* toast wording (`WANT_HAVE`) has no component test; the add's `has` answer is covered in `test/add-book.test.ts` → not tracked: the wording is one constant and the route test proves the answer
 
 ## Plan
 
@@ -129,7 +131,7 @@ Source: `src/lib/book-add.ts`, `src/lib/book-review.ts`*, `src/db/writes.ts`, `s
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 PASS | CI R1 FAIL (shard 2/10: `new-shelf.spec.ts:252` at w390, `paste-books.spec.ts:169` and `:220` at w1280; axe `target-size`, the extra *Or a copy* row left a sticky bar over a control in the test's scroll position) → fixed in 8f26d8d1 | Audit R1 PASS | Spec R1 APPROVE | Schema R1 APPROVE | UI R1 PASS (live paste check not run: development database lacks migration 0057)
 
 ## Blocked
 
@@ -137,7 +139,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 1 (+ 1 CI fix round)
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 1 (step 8: the shelves picker, the new shelf's name field and the release date come after both rows of chips, as mockup `add` draws them (D-1), not between them; `Skeleton.tsx` draws the two rows)
