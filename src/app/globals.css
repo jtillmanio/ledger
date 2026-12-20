@@ -1459,6 +1459,46 @@ body:has(.actionbar){--actionbar-h:68px}               /* 12 + 44 + 12 */
 @media (min-width:1024px){
   .ps-acts .btn,.ps-done .btn,.ps-more,.ps-chip,.ps-stretch .btn,.ps-error .btn,.ps-empty .btn,.ps-foot .btn{min-height:32px}
 }
+/* The planning sheet's filters (task 5.58, TASK-296; mockup `plan`, frames filters, filtered and filter-none): *Filter*,
+   its panel of five fieldsets, the filters in force in words and the books that match. Grey chips, the ink border
+   on the chosen one, never a hue for a genre; the panel's menus open in place and push what is below down. 44px on
+   the phone, 32px from 1024px as the sheet's other controls. */
+.pf-row{display:flex;flex-wrap:wrap;gap:.375rem;margin-top:.75rem}
+.pf-row .btn{flex:0 1 auto;min-height:44px}
+.pf-row .btn[aria-expanded="true"]{background:var(--brand-soft);color:var(--brand-ink);border-color:var(--brand)}
+.pf-panel{margin-top:.625rem;padding:.75rem;border:1px solid var(--rule);border-radius:var(--r-lg);background:var(--raise)}
+.pf-panel fieldset{margin:0;padding:0;border:0;min-width:0}
+.pf-panel fieldset+fieldset{margin-top:.75rem}
+.pf-panel legend{padding:0;margin-bottom:.25rem;font-size:.8125rem;font-weight:600;color:var(--ink-2)}
+.pf-chips{display:flex;flex-wrap:wrap;gap:.375rem}
+.pf-panel .chip,.pf-force .chip{display:inline-flex;align-items:center;gap:.25rem;min-height:44px;font:inherit;font-size:.8125rem;
+  font-weight:500;cursor:pointer}
+.pf-panel .chip[data-on]{border-color:var(--ink);color:var(--ink);font-weight:600}
+.pf-panel .chip.dd{min-height:44px}
+.pf-sk{width:5.5rem;height:44px}
+.pf-small{margin:.5rem 0 0;font-size:.8125rem;line-height:1.45;color:var(--muted)}
+.pf-panel .menu-wrap{display:flex;flex-direction:column;align-items:flex-start;width:100%}
+.pf-panel .menu{position:static;width:100%;min-width:0;margin-top:.375rem;max-height:min(50vh,18rem);overflow-y:auto;box-shadow:none}
+.pf-panel .menu .opt{width:100%;gap:.75rem}
+.pf-panel .menu .opt[data-depth]{padding-left:calc(.5rem + var(--depth) * 1rem)}
+.pf-panel .menu .opt .n{margin-left:auto;font-family:var(--mono);font-size:.75rem;font-weight:400;color:var(--muted)}
+.pf-panel .menu .opt[aria-current="true"]::after{margin-left:0}
+.pf-panel .menu .find{position:sticky;top:0;z-index:1;width:100%;box-sizing:border-box;margin:0 0 .25rem}
+.pf-force{display:flex;flex-wrap:wrap;align-items:center;gap:.375rem;margin-top:.625rem}
+.pf-force .chip{background:var(--brand-soft);border-color:var(--brand);color:var(--brand-ink)}
+.pf-quiet{min-height:44px;padding:0 .25rem;border-color:transparent;background:none;box-shadow:none;color:var(--brand-ink);font-weight:500}
+.pf-n{margin:.375rem 0 0;font-family:var(--mono);font-size:.75rem;color:var(--muted)}
+.pf-n:empty{margin:0}
+.pf-none{margin-top:.625rem;padding:.75rem;border:1px solid var(--rule);border-radius:var(--r-lg);background:var(--raise);
+  display:flex;flex-direction:column;align-items:flex-start;gap:.5rem}
+.pf-none-line{margin:0;font-size:.8125rem;line-height:1.45;color:var(--ink-2)}
+.pf-none b{font-weight:600;color:var(--ink)}
+.pf-none .btn{min-height:44px}
+.ps-everything .ps-k .n{margin-left:.25rem;font-family:var(--mono);font-size:.75rem;font-weight:400;color:var(--muted)}
+@media (min-width:1024px){
+  .pf-row .btn,.pf-panel .chip,.pf-panel .chip.dd,.pf-force .chip,.pf-quiet,.pf-none .btn,.pf-panel .menu .find{min-height:32px}
+  .pf-sk{height:32px}
+}
 
 /* --- capacity --- */
 .pacecard{background:var(--surface);border:1px solid var(--rule);border-radius:var(--r-xl);

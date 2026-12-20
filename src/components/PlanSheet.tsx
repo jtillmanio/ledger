@@ -7,13 +7,19 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import BookPlace from "@/components/BookPlace";
 import CloseRows from "@/components/CloseRows";
+import PlanFilters from "@/components/PlanFilters";
 import { acceptYear, undoAccept } from "@/components/RebalanceSheet";
 import Sheet, { useSheetClose } from "@/components/Sheet";
 import { useUndo } from "@/components/Undo";
-import type { PeriodCapacity, PlanSearchHit, PlanSuggestion, QuarterClose, SuggestionReason } from "@/db/queries";
+import type {
+  PeriodCapacity, PlanEverything, PlanSearchHit, PlanSuggestion, QuarterClose, SuggestionReason,
+} from "@/db/queries";
 import type { PlanMove } from "@/db/writes";
 import { placeTag, quarterName, subParts } from "@/lib/format";
 import { opensLabel, type Opens } from "@/lib/plan-open";
+import {
+  hasPlanFilters, NO_PLAN_FILTERS, planFilterQuery, planFilterSentence, planFilterWords, type PlanFilters as PlanFilterSet,
+} from "@/lib/plan-filters";
 import { kWords } from "@/lib/plan-rail";
 import { DEFAULT_PLAN_VIEW, isPlanView, PLAN_VIEWS, type PlanView } from "@/lib/settings";
 import { useSearch } from "@/lib/use-search";
@@ -337,6 +343,8 @@ type SheetBook = Omit<PlanSuggestion, "reason" | "rank" | "status" | "follows"> 
 
 /** The sheet's search starts at two letters: your own books only, never an API (task 2.10c, amending D-84's 3). */
 const SEARCH_FROM = 2;
+/** *Everything that matches* comes 20 at a time (`planEverything`). */
+const EVERYTHING_PAGE = 20;
 
 /**
  * The sheet's body: the budget line, then the suggestions grouped by why (`GET /api/plan/suggestions`, read once
@@ -367,9 +375,17 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
   const router = useRouter();
   const { push, notify } = useUndo();
   const searchId = useId();
+  // The filters in force (task 5.58): state of the open sheet, nothing stored; closing it drops them. `filtersRef` is what
+  // the reads in flight ask with, `epoch` counts the changes, so an answer to older filters is told apart and dropped.
+  const [filters, setFilters] = useState<PlanFilterSet>(NO_PLAN_FILTERS);
+  const [genreName, setGenreName] = useState<string | null>(null);
+  const filtersRef = useRef<PlanFilterSet>(NO_PLAN_FILTERS);
+  const epoch = useRef(0);
+  /** How many answers to the suggestions have landed: a page of *Everything that matches* asked before one is dropped. */
+  const answers = useRef(0);
   const [hits, setHits] = useState<PlanSearchHit[] | null>(null);
   const search = useSearch<PlanSearchHit[]>(
-    (q, signal) => fetch(`/api/plan/search?target=${target}&q=${encodeURIComponent(q)}`, { cache: "no-store", signal })
+    (q, signal) => fetch(`/api/plan/search?target=${target}&q=${encodeURIComponent(q)}${planFilterQuery(filtersRef.current)}`, { cache: "no-store", signal })
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error("search failed"))))
       .then((body: { hits: PlanSearchHit[] }) => body.hits),
     { minChars: SEARCH_FROM, onAnswer: setHits },
@@ -383,6 +399,14 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
   const [ranked, setRanked] = useState<PlanSuggestion[]>([]);
   const [view, setView] = useState<PlanView | null>(null);
   const [attempt, setAttempt] = useState(0);
+  // *Everything that matches* (task 5.58): the rest of the books the filters leave, a page at a time; `done` once a page
+  // came back short. The rows already in the sheet stay, `aria-busy`, while a changed filter's answer loads.
+  const [everything, setEverything] = useState<{ books: PlanSearchHit[]; total: number; done: boolean } | null>(null);
+  const [paging, setPaging] = useState<"idle" | "loading" | "failed">("idle");
+  const [loading, setLoading] = useState(false);
+  // *Placed just now*: books placed before a filter changed that the new answer no longer draws, each with its Undo.
+  const [moved, setMoved] = useState<SheetBook[]>([]);
+  const placedBooks = useRef<Record<string, SheetBook>>({});
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const [more, setMore] = useState<ReadonlySet<string>>(new Set());
   const [placed, setPlaced] = useState<Readonly<Record<string, Placed>>>({});
@@ -397,20 +421,33 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
   // follows must not take the group, and its Undo, away.
   const [leftFrom] = useState(figures.leftFrom ?? null);
 
+  const fq = planFilterQuery(filters);
   useEffect(() => {
+    // The effect's own cleanup drops an answer to older filters: only the newest request sets anything.
     let live = true;
-    fetch(`/api/plan/suggestions?target=${target}`, { cache: "no-store" })
+    fetch(`/api/plan/suggestions?target=${target}${fq}`, { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error("suggestions failed"))))
-      .then((body: { suggestions: PlanSuggestion[]; recommended?: PlanSuggestion[]; view?: unknown }) => {
+      .then((body: { suggestions: PlanSuggestion[]; recommended?: PlanSuggestion[]; view?: unknown; everything?: PlanEverything }) => {
         if (!live) return;
         setRows(body.suggestions);
         setRanked(body.recommended ?? []);
+        setEverything(body.everything ? { ...body.everything, done: body.everything.books.length < EVERYTHING_PAGE } : null);
+        setPaging("idle");
+        setLoading(false);
+        answers.current += 1;
         // A view chosen in this sitting stands through a *Try again*.
         setView((v) => v ?? (isPlanView(body.view) ? body.view : DEFAULT_PLAN_VIEW));
+        if (epoch.current > 0) {
+          // A filter changed: the books placed so far that this answer doesn't draw go to *Placed just now*, and the
+          // rows beneath a placed row (5.51) give way to the answer's own.
+          const drawn = new Set([...body.suggestions, ...(body.recommended ?? []), ...(body.everything?.books ?? [])].map((r) => r.id));
+          setMoved(Object.values(placedBooks.current).filter((b) => !drawn.has(b.id)));
+          setAfter({});
+        }
       })
-      .catch(() => { if (live) setRows("failed"); });
+      .catch(() => { if (live) { setRows("failed"); setLoading(false); } });
     return () => { live = false; };
-  }, [target, attempt]);
+  }, [target, attempt, fq]);
 
   const year = Number(target.slice(0, 4));
   const isYear = !target.includes("-Q");
@@ -419,16 +456,20 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
     if (line === null) delete next[id]; else next[id] = line;
     return next;
   });
-  const unplace = (id: string) => setPlaced((p) => {
-    const next = { ...p };
-    delete next[id];
-    return next;
-  });
+  const unplace = (id: string) => {
+    delete placedBooks.current[id];
+    setPlaced((p) => {
+      const next = { ...p };
+      delete next[id];
+      return next;
+    });
+  };
 
   async function place(s: SheetBook, to: string) {
     if (busy) return;
     setBusy(s.id);
     setError(s.id, null);
+    const asked = epoch.current;
     try {
       const undo = await write(s, to);
       if (typeof undo === "string") {
@@ -437,6 +478,9 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
           : "That book has already been moved.");
         return;
       }
+      placedBooks.current[s.id] = s;
+      // A filter changed while it was being written: its row may be gone from the new answer, so it joins *Placed just now*.
+      if (epoch.current !== asked) setMoved((m) => (m.some((b) => b.id === s.id) ? m : [...m, s]));
       setPlaced((p) => ({ ...p, [s.id]: { to, undo } }));
       push({
         label: `Put in ${periodName(to)}`, detail: s.title,
@@ -461,14 +505,18 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
    * and named in the live region. A refused ask lists nothing: the sheet still works without it.
    */
   async function followOn(s: SheetBook) {
+    const asked = epoch.current;
     try {
       const res = await fetch(
-        `/api/plan/suggestions?target=${target}&next=${s.follows!.map(encodeURIComponent).join(",")}`, { cache: "no-store" },
+        `/api/plan/suggestions?target=${target}&next=${s.follows!.map(encodeURIComponent).join(",")}${planFilterQuery(filtersRef.current)}`,
+        { cache: "no-store" },
       );
       if (!res.ok) return;
       const { next } = await res.json() as { next: PlanSuggestion[] };
+      // The filters changed while it was asked: the answer is to older ones, and the new read lists its own.
+      if (epoch.current !== asked) return;
       const shown = new Set([
-        ...(Array.isArray(rows) ? rows : []), ...ranked,
+        ...(Array.isArray(rows) ? rows : []), ...ranked, ...(everything?.books ?? []), ...moved,
         ...Object.entries(after).flatMap(([id, list]) => (id === s.id ? [] : list)),
       ].map((r) => r.id));
       const fresh = next.filter((n) => n.id !== s.id && !shown.has(n.id));
@@ -545,6 +593,54 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
     }
   }
 
+  /**
+   * A filter changed (task 5.58): the reads ask again with it, the old rows stay (`aria-busy`) until the answer, and a
+   * search with two letters typed runs again. `name` is the genre's name when the change chose one. One that changes
+   * nothing asks nothing.
+   */
+  function changeFilters(next: PlanFilterSet, name?: string | null) {
+    const same = planFilterQuery(next) === planFilterQuery(filtersRef.current);
+    const sameGenre = (next.genre ?? "").toLowerCase() === (filtersRef.current.genre ?? "").toLowerCase();
+    setGenreName(next.genre === null ? null : name !== undefined ? name : sameGenre ? genreName : null);
+    if (same) return;
+    filtersRef.current = next;
+    epoch.current += 1;
+    setFilters(next);
+    setLoading(true);
+    const q = search.q.trim();
+    if (q.length >= SEARCH_FROM) search.run(q);
+  }
+
+  /** The next 20 of *Everything that matches*, past the last book in the list (shown or not). */
+  async function nextPage() {
+    const list = everything;
+    const last = list?.books.at(-1);
+    if (!list || !last || paging === "loading") return;
+    const asked = epoch.current;
+    const got = answers.current;
+    setPaging("loading");
+    try {
+      const res = await fetch(
+        `/api/plan/suggestions?target=${target}${planFilterQuery(filtersRef.current)}&after=${encodeURIComponent(last.id)}`,
+        { cache: "no-store" },
+      );
+      if (!res.ok) throw new Error("page failed");
+      const body = await res.json() as { everything: PlanEverything };
+      if (epoch.current !== asked || answers.current !== got) return;
+      const have = new Set(list.books.map((b) => b.id));
+      const fresh = body.everything.books.filter((b) => !have.has(b.id));
+      setEverything((e) => e && {
+        books: [...e.books, ...fresh.filter((b) => !e.books.some((x) => x.id === b.id))], total: body.everything.total,
+        done: body.everything.books.length < EVERYTHING_PAGE,
+      });
+      setPaging("idle");
+      // Focus moves to the first new row, as *More* does in a group.
+      if (fresh[0]) setTimeout(() => document.querySelector<HTMLElement>(`.ps-everything li[data-book="${fresh[0].id}"] button`)?.focus(), 0);
+    } catch {
+      if (epoch.current === asked && answers.current === got) setPaging("failed");
+    }
+  }
+
   // A row beneath stays while the row above is placed, or while it or one beneath it is placed (task 5.51).
   const keeps = (n: PlanSuggestion): boolean => Boolean(placed[n.id]) || (after[n.id] ?? []).some(keeps);
   const beneathOf = (id: string) => (after[id] ?? []).filter((n) => !hidden.has(n.id) && (placed[id] || keeps(n)));
@@ -558,18 +654,27 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
     </Fragment>
   );
   const found = search.state;
+  // A book in *Placed just now* is drawn there and nowhere else.
+  const movedIds = new Set(moved.map((b) => b.id));
+  const gone = (id: string) => hidden.has(id) || movedIds.has(id);
   // The last answer stays while a newer query loads, so the matches don't flicker back to the groups.
   const matches = (found.phase === "answered" || found.phase === "loading") && hits
-    ? hits.filter((h) => !hidden.has(h.id)) : [];
+    ? hits.filter((h) => !gone(h.id)) : [];
   const matching = matches.length > 0;
   const loaded = Array.isArray(rows) && rows.length > 0 ? rows : null;
+  // The filters in force, and what they leave: the groups' books and *Everything that matches* together.
+  const filtering = hasPlanFilters(filters);
+  const total = filtering && Array.isArray(rows) ? rows.length + (everything?.total ?? 0) : null;
+  const nothing = total === 0;
+  const inWords = planFilterSentence(planFilterWords(filters, genreName).map((f) => f.word));
+  const rest = (everything?.books ?? []).filter((b) => !gone(b.id));
   const shownView = view ?? DEFAULT_PLAN_VIEW;
   // *Recommended*: one ranked section, then the headings it doesn't rank; *By reason*: today's groups (task 5.38c).
   const sections: ("recommended" | SuggestionReason)[] = shownView === "recommended"
     ? ["recommended", ...BELOW] : groupOrder(target === figures.due);
 
   return (
-    <div className="ps">
+    <div className="ps" aria-busy={loading || undefined}>
       <p className="lede ps-lede">{LEDE[shownView][isYear ? "year" : "quarter"]}</p>
       <form className="ps-search" role="search" aria-label="Find a book to plan"
         onSubmit={(e) => { e.preventDefault(); if (search.q.trim().length >= SEARCH_FROM) search.submit(); }}>
@@ -586,7 +691,9 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
       </form>
       <div className="ps-search-line" role="status" aria-live="polite">
         {found.phase === "loading" && <p>Searching your books…</p>}
-        {found.phase === "answered" && found.answer.length === 0 && <p>Nothing on your list matches “{found.q}”.</p>}
+        {found.phase === "answered" && found.answer.length === 0 && (
+          <p>Nothing on your list matches “{found.q}”{filtering ? <> with {inWords}</> : null}.</p>
+        )}
       </div>
       {found.phase === "failed" && (
         <div className="ps-error">
@@ -597,9 +704,19 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
         </div>
       )}
       {/* The view's switch (task 5.38c): after the search, which stays the first control; gone while matches stand in. */}
-      {!matching && loaded && view && <ViewSwitch view={view} onView={setView} />}
+      {!matching && (loaded || (filtering && Array.isArray(rows))) && view && <ViewSwitch view={view} onView={setView} />}
       <Budget target={target} figures={figures} />
+      {/* The filters (task 5.58): the row, the panel and what is in force; the count is not drawn while matches stand in. */}
+      <PlanFilters target={target} filters={filters} genreName={genreName} onFilters={changeFilters}
+        matches={matching || loading ? null : total} />
       {leftFrom && target === figures.due && <LeftFrom quarter={leftFrom} onDecided={() => router.refresh()} />}
+      {/* Books placed before a filter changed that the new answer no longer draws: still there, with their Undo. */}
+      {!matching && moved.length > 0 && (
+        <section className="ps-group" data-reason="placed" aria-labelledby={`${searchId}p`}>
+          <h3 id={`${searchId}p`} className="ps-k">Placed just now</h3>
+          <ul className="ps-rows">{moved.filter((b) => !hidden.has(b.id)).map((b) => rowOf(b))}</ul>
+        </section>
+      )}
       {matching && (
         <section className="ps-matches" aria-labelledby={`${searchId}m`}>
           <h3 id={`${searchId}m`} className="ps-k">Matches</h3>
@@ -620,7 +737,13 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
           <button type="button" className="btn sec sm" onClick={() => { setRows(null); setAttempt((n) => n + 1); }}>Try again</button>
         </div>
       )}
-      {!matching && Array.isArray(rows) && rows.length === 0 && (
+      {!matching && nothing && (
+        <div className="pf-none">
+          <p className="pf-none-line" role="status"><b>Nothing matches {inWords}.</b></p>
+          <button type="button" className="btn sec sm" onClick={() => changeFilters(NO_PLAN_FILTERS, null)}>Clear the filters</button>
+        </div>
+      )}
+      {!matching && !filtering && Array.isArray(rows) && rows.length === 0 && (
         <div className="ps-empty">
           <p className="ps-empty-line">Nothing to suggest for {periodName(target)}.</p>
           <p className="ps-empty-sub">Suggestions come from what you follow as Reading, authors you’ve read, On deck, releases and your to-read list.</p>
@@ -629,7 +752,7 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
       )}
       {!matching && loaded && sections.map((reason) => {
         const group = (reason === "recommended" ? ranked : loaded.filter((r) => r.reason === reason))
-          .filter((r) => !hidden.has(r.id));
+          .filter((r) => !gone(r.id));
         if (group.length === 0) return null;
         const open = more.has(reason);
         const shown = open ? group : group.slice(0, GROUP_SHOWS);
@@ -653,6 +776,25 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
           </section>
         );
       })}
+      {/* Under a filter, the rest of what it leaves (task 5.58): rows as the search's, 20 at a time, after the groups. */}
+      {!matching && filtering && everything && everything.total > 0 && (
+        <section className="ps-group ps-everything" data-reason="everything" aria-labelledby={`${searchId}e`}>
+          <h3 id={`${searchId}e`} className="ps-k">Everything that matches<span className="n"> {everything.total}</span></h3>
+          <ul className="ps-rows">{rest.map((b) => rowOf({ ...b, detail: placeTag(b) }))}</ul>
+          {paging === "failed" && (
+            <div className="ps-error">
+              <p className="neutral-error small" role="alert"><span aria-hidden="true">×</span> Couldn’t load more.</p>
+              <button type="button" className="btn sec sm" onClick={() => void nextPage()}>Try again</button>
+            </div>
+          )}
+          {!everything.done && paging !== "failed" && (
+            <button type="button" className="btn sec sm ps-more" aria-disabled={paging === "loading" || undefined}
+              onClick={() => { if (paging !== "loading") void nextPage(); }}>
+              More<span className="sr-only"> of everything that matches</span>
+            </button>
+          )}
+        </section>
+      )}
       {/* Names the row a placement listed beneath it (task 5.51); always drawn, so a screen reader hears each change. */}
       <p className="sr-only" role="status" aria-live="polite">{said}</p>
       {planning && <PlanningError line={planning} />}
