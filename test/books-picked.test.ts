@@ -298,7 +298,10 @@ describe("refusals and undo", () => {
       [[{ hardcover: hc(150, "Vane", -1) }], undefined], [[{ title: "Vane", author: "Ada Marsh" }], undefined],
       [[{ use: EMBER }], { kind: "owned", format: "ebook" }],
     ] as const) {
-      expect((await pick(picked, destination)).status).toBe(400);
+      const refused = await pick(picked, destination);
+      expect(refused.status).toBe(400);
+      // The add of several's own answer, not a paste's (test audit): it names what picked may hold.
+      expect(refused.body.error).toMatch(/^picked is a list of 1 to 100: \{ use \} or \{ hardcover/);
     }
     expect(await everything()).toEqual(before);
   });
