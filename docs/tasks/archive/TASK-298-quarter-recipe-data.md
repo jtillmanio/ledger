@@ -1,7 +1,7 @@
 ---
 id: TASK-298
 title: 5.60 A quarter recipe: the mix you want (1 of 2) — the recipe, and which book fills which slot
-status: Review
+status: Done
 depends_on: [TASK-294, TASK-295]
 size: M
 model: opus
@@ -108,7 +108,7 @@ Approved 2026-12-21 (owner: "approve plan with recommendations"; the schema ques
 
 _Filled by /implement-task. One line per round._
 
-- Verify R1 PASS | CI R1 PASS (every area, 2d565998) | Spec R1 APPROVE | Schema R1 APPROVE (1 MINOR: the book's own undated finish counted as an earlier read for *A new author*) → fixed (de41343a) | Verify R2 PASS | CI R2 PASS | Audit R1 PASS (every AC proven; mutations on `recipeFill` fail the AC-2 and AC-3 tests) | Spec R2 APPROVE | Schema R2 APPROVE | Claude PR review: no issues | Close-out check R1 CHANGES (the decisions log's next-ID line) → R2 APPROVE | Drift R1 update first (behind 1; both changed src/db/writes.ts) → rebased | Verify R3 PASS
+- Verify R1 PASS | CI R1 PASS (every area, 2d565998) | Spec R1 APPROVE | Schema R1 APPROVE (1 MINOR: the book's own undated finish counted as an earlier read for *A new author*) → fixed (de41343a) | Verify R2 PASS | CI R2 PASS | Audit R1 PASS (every AC proven; mutations on `recipeFill` fail the AC-2 and AC-3 tests) | Spec R2 APPROVE | Schema R2 APPROVE | Claude PR review: no issues | Close-out check R1 CHANGES (the decisions log's next-ID line) → R2 APPROVE | Drift R1 update first (behind 1; both changed src/db/writes.ts) → rebased | Verify R3 PASS | CI R3 PASS (5b5de2ab, every area) | Drift R2 merge as-is | Accepted 2026-12-21 (owner, in the session's instructions: "once PR is green run accept flow")
 
 ## Blocked
 
