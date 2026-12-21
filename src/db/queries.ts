@@ -6,6 +6,7 @@ import { FRESH_DAYS } from "@/lib/metron";
 import type { Row } from "postgres";
 import { DEFAULT_WORDS_PER_PAGE } from "@/lib/book-add";
 import { PLAN_LENGTHS, type PlanFilters, type PlanLength, type PlanOwned, type PlanSeries } from "@/lib/plan-filters";
+import { fillRecipe, type FilledSlot, type RecipeBook, type RecipeSlot } from "@/lib/plan-recipe";
 import { parseBookListSort, parseSort, type BookList, type Dir, type Sort } from "@/lib/library-sort";
 import type { Kind } from "@/lib/inbox";
 import type { ListSort } from "@/lib/list-sort";
@@ -3565,6 +3566,48 @@ export async function planFilterChoices(
        WHERE p.by_genre AND p.by_tag AND p.by_length AND p.by_own AND p.by_series) AS total
   `;
   return { genres: row.genres, tags: row.tags, length: row.length, own: row.own, series: row.series, total: row.total };
+}
+
+/** The quarter recipe (task 5.60, TASK-298): its slots in order; empty when none is saved. */
+export async function planRecipe(): Promise<RecipeSlot[]> {
+  return sql<RecipeSlot[]>`SELECT kind, value, count FROM plan_recipe ORDER BY position`;
+}
+
+/** A planned book as a recipe slot names it. */
+export type RecipeFillBook = RecipeBook & { title: string };
+
+/**
+ * Which planned book fills which slot of the recipe in `period`, a quarter (task 5.60, F-65, D-253): `fillRecipe` over
+ * the quarter's `reading_plan` rows in their order. A book counts while it is To read, Reading or Listening, and once
+ * Read, so a book planned and finished there keeps its slot and a slot doesn't reopen as you read; a planned reread
+ * counts as *A reread*. Read from the rows themselves, not `plan_book_words`, which leaves listens out and counts a
+ * book only at its earliest period. Words are `plan_book_words`' rule; genres every level of `book_genre_levels`;
+ * *A new author* is one with no live read in `book_reads` finished before the quarter starts, an undated read
+ * counting as before, so reading the book doesn't empty its own slot; owned is 5.58's rule (`ownedAs`). With no
+ * recipe saved, no slots. Derived on every call, never stored (hard rule 2).
+ */
+export async function recipeFill(userId: string, period: string): Promise<FilledSlot<RecipeFillBook>[]> {
+  if (!/^\d{4}-Q[1-4]$/.test(period)) throw new Error(`not a quarter: ${period}`);
+  const slots = await planRecipe();
+  if (slots.length === 0) return [];
+  const books = await sql<RecipeFillBook[]>`
+    SELECT b.id, b.title, p.reread,
+           COALESCE(b.word_count, CASE WHEN b.page_count >= 50
+                                       THEN b.page_count * COALESCE(rs.words_per_page, ${DEFAULT_WORDS_PER_PAGE}) END) AS words,
+           ARRAY(SELECT l.genre FROM book_genre_levels l WHERE l.book_id = b.id ORDER BY l.genre) AS genres,
+           (b.author_id IS NOT NULL AND NOT EXISTS (
+             SELECT 1 FROM book_reads r JOIN books ob ON ob.id = r.book_id AND ob.deleted_at IS NULL
+             WHERE r.user_id = p.user_id AND ob.author_id = b.author_id
+               AND (r.finished_on IS NULL OR r.finished_on < ${quarterStart(period)}::date))) AS "newAuthor",
+           ${ownedAs("physical")} AS "ownedPaper", ${ownedAs("audio")} AS "ownedAudio"
+    FROM reading_plan p
+    JOIN books b ON b.id = p.book_id AND b.deleted_at IS NULL
+    JOIN book_status s ON s.user_id = p.user_id AND s.book_id = p.book_id
+    LEFT JOIN reading_settings rs ON rs.user_id = p.user_id
+    WHERE p.user_id = ${userId} AND p.period = ${period}
+      AND s.status IN ('to_read', 'reading', 'listening', 'read')
+    ORDER BY p.ordinal, b.id`;
+  return fillRecipe(slots, books);
 }
 
 /** The volume map's size for Settings' *N rules · M series* (task 2.0): derived, never stored. */

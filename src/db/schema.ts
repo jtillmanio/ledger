@@ -615,6 +615,32 @@ export const quarterPlanned = pgTable("quarter_planned", {
   figures: check("quarter_planned_figures_check", sql`num_nonnulls(${t.books}, ${t.words}, ${t.carried}) IN (0, 3)`),
 }));
 
+// The quarter recipe (task 5.60, TASK-298, D-253): the mix you want in a quarter, as slots in order, each a kind and
+// how many books of it: *1 long, 2 short, 1 new author*. One recipe, the same for every quarter; none means the sheet
+// works as it did. A choice, so stored; which planned book fills which slot is derived (`recipeFill`, hard rule 2).
+// `value` is the band (`short`, `medium`, `long`, src/lib/plan-filters.ts) for a length and Calibre's path for a genre,
+// and NULL for every other kind. Positions run from 1 with no gap, kept so by `saveRecipe`, the only writer, which
+// replaces the whole recipe at once. No user_id (D-91).
+export const planRecipe = pgTable("plan_recipe", {
+  position: smallint("position").primaryKey(),
+  kind: text("kind").notNull(),          // length | genre | reread | new_author | owned_paper | owned_audio
+  value: text("value"),
+  count: smallint("count").notNull(),
+}, (t) => ({
+  positionFrom1: check("plan_recipe_position_check", sql`${t.position} >= 1`),
+  kind: check("plan_recipe_kind_check",
+    sql`${t.kind} IN ('length', 'genre', 'reread', 'new_author', 'owned_paper', 'owned_audio')`),
+  // A length names its band, a genre its path; no other kind has a value.
+  // COALESCE: a NULL value would make IN NULL, and a NULL CHECK passes.
+  value: check("plan_recipe_value_check", sql`COALESCE(CASE ${t.kind}
+    WHEN 'length' THEN ${t.value} IN ('short', 'medium', 'long')
+    WHEN 'genre' THEN ${t.value} <> ''
+    ELSE ${t.value} IS NULL END, false)`),
+  count: check("plan_recipe_count_check", sql`${t.count} >= 1`),
+  // One slot of each kind and value, the genre's case aside: *2 short* is one slot, never two of 1.
+  once: uniqueIndex("plan_recipe_once").on(t.kind, sql`coalesce(lower(${t.value}), '')`),
+}));
+
 // The comics Up next queue (task 1.10, data model 2.16): one ordered list per
 // user, no dates. The order is authored, so it is stored, contiguous from 1;
 // a queued run's state is derived (run_queue_state) and never written here.

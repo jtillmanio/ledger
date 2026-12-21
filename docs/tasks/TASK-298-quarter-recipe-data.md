@@ -1,14 +1,14 @@
 ---
 id: TASK-298
 title: 5.60 A quarter recipe: the mix you want (1 of 2) — the recipe, and which book fills which slot
-status: Ready
+status: In progress
 depends_on: [TASK-294, TASK-295]
 size: M
 model: opus
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 9cb33ff5
 ---
 
 # TASK-298 — 5.60 A quarter recipe: the mix you want (1 of 2) — the recipe, and which book fills which slot
@@ -70,9 +70,37 @@ filters; nothing resolves to `--danger`; axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- A decisions-log row: the recipe is a `plan_recipe` table, not `jsonb` on `reading_settings`, and its Undo is a save expecting what the save left (approved at plan)
+- Finishing a planned reread takes its row out of the quarter (D-206), so its *A reread* slot reopens; TASK-299 should say so or keep it, and the screen maps an open slot to 5.58's filters (length, genre, owned; *a reread* and *a new author* have none) (approved at plan)
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved 2026-12-21 (owner: "approve plan with recommendations"; the schema question answered with the proposed table).
+
+**Steps**
+
+1. **Schema.** `plan_recipe(position smallint PRIMARY KEY, kind text NOT NULL, value text, count smallint NOT NULL)`, no `user_id` (D-91). CHECKs: `kind` in `length, genre, reread, new_author, owned_paper, owned_audio`; `value` set exactly when `kind` is `length` or `genre`, a length value `short|medium|long`; `count >= 1`; `position >= 1`. Unique `(kind, lower(value))`, so one slot is never listed twice. Migration `0059` from `npm run db:generate`; it only adds a table, so no down file. Added to `src/db/export-tables.ts`.
+2. **`src/lib/plan-recipe.ts`** (new, no database import): the kinds and their words; `parseRecipe(body)`, the slots in array order (count 1–12, at most 12 books in all, no duplicate slot, a known kind and a value that fits it, else the 400's message); `fillRecipe(slots, books)`, slots in order, each taking the first books in quarter order that meet it and fill no other slot, answering each slot's books and how many are open. TASK-300 runs it on a draft.
+3. **`saveRecipe(slots, expect?)`** in `src/db/writes.ts`: one transaction under a table lock. A genre must be one of `book_genre_levels`' at any level, case aside (else 400), and is stored in its spelling there. It replaces every row, and answers `{ before, after }`. With `expect` it refuses (409) unless the stored recipe is `expect`. The Undo is `saveRecipe(before, after)`: exact, and never over a later change. An empty list removes the recipe.
+4. **`src/db/queries.ts`**: `planRecipe()` reads the slots; `recipeFill(userId, period)` reads the quarter's `reading_plan` rows in ordinal order (live books To read, Reading, Listening or Read, so a book planned and finished there still counts) with what each kind needs: words by `plan_book_words`' rule, every genre level, the reread flag, *new author* (no `book_reads` read of that author finished before the quarter starts; an undated read counts as before; a book with no author is never new), paper and audiobook owned by TASK-295's rule (`ownedAs`); then `fillRecipe`. Not `plan_book_words` itself: it leaves out listens and counts a book only at its earliest period.
+5. **`src/app/api/plan/recipe/route.ts`** (new): GET `?period=YYYY-Qn` → `{ slots, fill }`; PUT `{ slots, expect? }` → `{ ok, before, after }`, 400 for a bad recipe, 409 for an Undo over a later change.
+6. **Docs**: `docs/03-data-model.md` § 4.1's 5.60 row *Built*, and the table's note; `docs/DIAGRAMS.md`'s ER.
+
+**Files**: `src/db/schema.ts`; `drizzle/0059_*.sql`, `drizzle/meta/0059_snapshot.json`, `drizzle/meta/_journal.json` (generated); `src/db/export-tables.ts`; `src/lib/plan-recipe.ts` (new); `src/db/writes.ts`; `src/db/queries.ts`; `src/app/api/plan/recipe/route.ts` (new); `test/plan-recipe.test.ts` (new); `docs/03-data-model.md`; `docs/DIAGRAMS.md`. All in "Files likely touched".
+
+**Test strategy** (`test/plan-recipe.test.ts`, TEST database, plus the pure fill):
+
+- AC-1: "fills the Check's quarter", "a second unread author fills new author", "one book fills one slot", "taking the long book out reopens it", "the same recipe in 2027-Q2", "no recipe, no slots".
+- AC-2: "a book finished in the quarter keeps its slot".
+- AC-3: "new author: read last year doesn't fill; never read does, and still does once read".
+- AC-4: "Undo puts the old recipe back exactly", "an empty recipe removes it", "an Undo over a later change is a 409".
+- AC-5: "count 0 / unknown kind / unknown genre: 400, nothing changes" (through the route).
+- AC-6: `test/export-tables.test.ts`; the § 4.1 row.
+- Manual: `npm run test:db:reset` migrates cleanly.
+
+**Risks**: finishing a planned reread deletes its plan row (D-206), so that book leaves the quarter and its *A reread* slot reopens; left as is and recorded as a follow-up. Greedy filling isn't the best matching (the 60k book takes a short slot before *new author* can), but the roadmap says greedy.
+
+**Size**: 9 hand-written files plus 3 generated; schema and no UI. Already 1 of 2 of a split, so it stays whole.
 
 ## Review log
 

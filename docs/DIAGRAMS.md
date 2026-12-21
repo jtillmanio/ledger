@@ -223,6 +223,12 @@ erDiagram
         text period "2027-Q1 | 2027 | on_deck"
         int  ordinal "quarters only, D-37"
     }
+    PLAN_RECIPE {
+        int  position PK "1..N, the slots' order (5.60)"
+        text kind "length|genre|reread|new_author|owned_paper|owned_audio"
+        text value "a length's band, a genre's path; else NULL"
+        int  count "books of it; at most 12 in all"
+    }
     SHELVES {
         text id PK "cosmere, stephen-king"
         text name

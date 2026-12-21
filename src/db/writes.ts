@@ -2,7 +2,7 @@ import { and, between, desc, eq, gt, gte, inArray, isNotNull, isNull, like, ne, 
 import {
   db, authors, books, bookSeries, bookSourceNames, bookStatus, calibreDecisions, inbox, issueProgress, issues, listenQueue, readEvents, readingPlan,
   readingSettings, runIssues,
-  bookCopies, planAcceptance, quarterKeep, quarterPlanned, releases, runQueue, runs, shelfBooks, seriesFollows, seriesReviewed, authorFollows, universeFollows, shelfFollows, subseriesFollows,
+  bookCopies, planAcceptance, planRecipe, quarterKeep, quarterPlanned, releases, runQueue, runs, shelfBooks, seriesFollows, seriesReviewed, authorFollows, universeFollows, shelfFollows, subseriesFollows,
   shelves, sql as pg, volumeRules,
 } from "./index";
 import { DEFAULT_WORDS_PER_PAGE } from "@/lib/book-add";
@@ -15,6 +15,7 @@ import { bookId, issueSlug, slug } from "@/lib/issue-slug";
 import { evenQuarters } from "@/lib/plan-rail";
 import { closedReason, DEFAULT_PLAN_OPENS_WEEKS, isQuarterOpen, quarterAfter, quarterOf, quarterOpensOn } from "@/lib/plan-open";
 import { endedQuarter } from "@/lib/quarter-close";
+import { sameRecipe, type RecipeSlot } from "@/lib/plan-recipe";
 import type { ParkedCadence } from "@/lib/parked";
 import { DEFAULT_SETTINGS, periodCapacity, type PlanView, type SavedSettings, type SettingsPatch } from "@/lib/settings";
 
@@ -2384,6 +2385,51 @@ export async function markQuarterPlanned(userId: string, period: Period): Promis
 export async function undoQuarterPlanned(period: Period): Promise<boolean> {
   return (await db.delete(quarterPlanned).where(eq(quarterPlanned.period, period))
     .returning({ period: quarterPlanned.period })).length > 0;
+}
+
+/* ------------------------------------------------------- the quarter recipe */
+
+/** A recipe's genre that is under no book's genres (task 5.60): the route's 400, and nothing is written. */
+export class UnknownGenre extends Error {
+  constructor(readonly genre: string) { super(`${genre} is not one of Calibre's genres`); }
+}
+
+/** An Undo of the recipe over a later change (task 5.60): the route's 409, and nothing is written. */
+export class RecipeChanged extends Error {
+  constructor() { super("the recipe has changed since"); }
+}
+
+/**
+ * Save the quarter recipe (task 5.60, TASK-298, D-253): `slots` replace the whole recipe at once, in their order, at
+ * positions 1…N; an empty list removes it. Each genre must be one of Calibre's, at any level (`book_genre_levels`,
+ * D-98), and is kept in its spelling there; one that isn't throws `UnknownGenre`, writing nothing. The slots are
+ * `parseRecipe`'s, so their shape is already checked; the table's CHECKs hold it too.
+ *
+ * Answers the recipe it replaced (`before`) and the one it left (`after`). The Undo is `saveRecipe(before, after)`:
+ * with `expect`, the save throws `RecipeChanged`, writing nothing, unless the stored recipe is exactly `expect`, so an
+ * Undo puts the old recipe back as it was and never over a later change. One writer at a time (the table's lock).
+ */
+export async function saveRecipe(
+  slots: readonly RecipeSlot[], expect?: readonly RecipeSlot[],
+): Promise<{ before: RecipeSlot[]; after: RecipeSlot[] }> {
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`LOCK TABLE plan_recipe IN EXCLUSIVE MODE`);
+    const before = (await tx.select({ kind: planRecipe.kind, value: planRecipe.value, count: planRecipe.count })
+      .from(planRecipe).orderBy(planRecipe.position)) as RecipeSlot[];
+    if (expect && !sameRecipe(before, expect)) throw new RecipeChanged();
+    const after: RecipeSlot[] = [];
+    for (const slot of slots) {
+      if (slot.kind !== "genre") { after.push({ ...slot }); continue; }
+      const [found] = await tx.execute<{ genre: string | null }>(sql`
+        SELECT min(l.genre) AS genre FROM book_genre_levels l
+        WHERE lower(l.genre COLLATE "default") = lower(${slot.value})`);
+      if (!found?.genre) throw new UnknownGenre(slot.value ?? "");
+      after.push({ ...slot, value: found.genre });
+    }
+    await tx.delete(planRecipe);
+    if (after.length > 0) await tx.insert(planRecipe).values(after.map((s, i) => ({ position: i + 1, ...s })));
+    return { before, after };
+  });
 }
 
 /* ------------------------------------------------------- closing a quarter */

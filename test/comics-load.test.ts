@@ -26,7 +26,7 @@ const BOOK_TABLES = [
   "users", "authors", "book_series", "book_universes", "book_subseries", "books", "book_genres", "book_source_names",
   "releases", "external_lists", "book_status", "reading_plan", "series_follows", "author_follows",
   "universe_follows", "shelves", "shelf_books", "shelf_follows", "subseries_follows", "reading_settings",
-  "plan_acceptance", "quarter_keep", "quarter_planned", "book_copies", "series_reviewed", "calibre_syncs", "calibre_decisions", "calibre_sync_reads", "listen_queue",
+  "plan_acceptance", "quarter_keep", "quarter_planned", "plan_recipe", "book_copies", "series_reviewed", "calibre_syncs", "calibre_decisions", "calibre_sync_reads", "listen_queue",
   // Watch (task 8.1, TASK-182): nothing in it points at the comics, so the load leaves it as it was.
   "titles", "seasons", "franchises", "franchise_titles", "title_status", "season_status", "watch_events",
   "people", "title_credits", "shelf_titles", "title_providers", "title_provider_checks",
