@@ -17,6 +17,7 @@ import {
   type HandStart, type Target,
 } from "@/lib/book-add";
 import { MAX_FIELD } from "@/lib/book-parse";
+import { collectionHref } from "@/lib/collection";
 import { useQueueListen } from "@/lib/listen-queue";
 
 // Loaded on the first *Year or quarter…*, as the Library row's *Plan for…* loads it: every page with an
@@ -359,9 +360,9 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
       // A shelf's books land on its page (task 5.1), where they joined the end of its order; the shelf this was
       // opened from takes Add books' place in the history, as *Back to <shelf>* does (task 5.25).
       if (home && went.kind === "shelf" && went.shelfId === home.shelfId) router.replace(shelfHref(went.shelfId));
-      // A copy you want has no page of its own to land on until the Collection (task 5.54, TASK-284): the Library.
+      // A copy you want lands on the Collection's *Want*, in its format (task 5.54, TASK-284).
       else router.push(went.kind === "shelf" ? shelfHref(went.shelfId)
-        : went.kind === "owned" ? `/books/list?owned=${went.format}` : went.kind === "want" ? "/books/list" : AFTER_ADD);
+        : went.kind === "owned" ? `/books/list?owned=${went.format}` : went.kind === "want" ? collectionHref("want", went.format) : AFTER_ADD);
     }
   }
 

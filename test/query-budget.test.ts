@@ -45,6 +45,8 @@ const BUDGET: Record<string, { queries: number; waves: number }> = {
   "/books/top": { queries: 2, waves: 1 },
   // Coming out (task 5.7): the wanted books, in one read.
   "/books/releases": { queries: 1, waves: 1 },
+  // Collection (task 5.54, TASK-284): both tabs' counts and the page of series and loose books, one statement (TASK-282).
+  "/books/collection": { queries: 1, waves: 1 },
   // Shelves (task 5.1): every shelf with its counts and next three, one read. A shelf's page: the shelf and
   // its books, together (the books read checks the shelf is yours itself).
   "/books/shelves": { queries: 1, waves: 1 },
@@ -226,6 +228,8 @@ const pages: [string, () => Promise<unknown>][] = [
   ["/books/top", async () =>
     (await import("../src/app/books/top/page")).default({ searchParams: Promise.resolve({}) })],
   ["/books/releases", async () => (await import("../src/app/books/releases/page")).default({ searchParams: Promise.resolve({}) })],
+  ["/books/collection", async () =>
+    (await import("../src/app/books/collection/page")).default({ searchParams: Promise.resolve({ tab: "own", format: "paper" }) })],
   ["/books/shelves", async () => (await import("../src/app/books/shelves/page")).default({ searchParams: Promise.resolve({}) })],
   ["/books/shelves/[id]", async () =>
     (await import("../src/app/books/shelves/[id]/page")).default({ params: Promise.resolve({ id: "s" }) })],

@@ -43,7 +43,7 @@ const flip = (id: string): NavItem[] => NAV_ITEMS.map((i) => (i.id === id ? { ..
 const hrefOf = (id: string) => NAV_ITEMS.find((i) => i.id === id)!.href;
 /** The books items, in the order every bar draws them. */
 const BOOKS_ITEMS = [
-  "books-dash", "books-status", "books-library", "books-plan", "books-shelves", "books-series", "books-top", "books-releases", "books-add",
+  "books-dash", "books-status", "books-library", "books-plan", "books-shelves", "books-series", "books-top", "books-releases", "books-collection", "books-add",
 ];
 
 describe("NAV_ITEMS (AC-2)", () => {
@@ -206,6 +206,28 @@ describe("NAV_ITEMS (AC-2)", () => {
     expect(current(phone).filter((a) => a.includes('href="/books/releases"') && a.includes(">Coming out<"))).toHaveLength(1);
     // The sprite draws the icon the item names.
     expect(renderToString(<IconSprite />)).toContain('id="i-calendar-clock"');
+  });
+
+  it("turns on Collection (task 5.54, TASK-284): after Coming out, before Add, to /books/collection, current there in every bar", () => {
+    const collection = NAV_ITEMS.find((i) => i.id === "books-collection")!;
+    expect(collection).toMatchObject({
+      label: "Collection", href: "/books/collection", enabled: true, group: "medium", medium: "books", icon: "archive",
+    });
+    expect(visibleItems()).toContain(collection);
+    // A neutral icon of its own: no other item draws it.
+    expect(NAV_ITEMS.filter((i) => i.icon === collection.icon)).toEqual([collection]);
+    expect(currentItem(mediumItems(NAV_ITEMS, "books"), "/books/collection")?.id).toBe("books-collection");
+    nav.pathname = "/books/collection";
+    const current = (html: string) => [...html.matchAll(/<a [^>]*aria-current="page"[^>]*>(?:(?!<\/a>).)*<\/a>/g)].map((m) => m[0]);
+    const { "the tablet rail": rail, "the sidebar": side } = bars();
+    for (const [name, html] of [["the tablet rail", rail], ["the sidebar", side]] as const) {
+      expect(current(html).filter((a) => a.includes('href="/books/collection"') && a.includes(">Collection<")), name).toHaveLength(1);
+      expect(html.indexOf(">Coming out<"), name).toBeLessThan(html.indexOf(">Collection<"));
+      expect(html.indexOf(">Collection<"), name).toBeLessThan(html.indexOf(">Add<"));
+    }
+    const phone = renderToString(<MediaBar />);
+    expect(current(phone).filter((a) => a.includes('href="/books/collection"') && a.includes(">Collection<"))).toHaveLength(1);
+    expect(renderToString(<IconSprite />)).toContain('id="i-archive"');
   });
 
   it("turns on Shelves (task 5.1): after Plan, to /books/shelves, current on the list and on a shelf's page", () => {

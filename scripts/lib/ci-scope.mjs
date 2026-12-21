@@ -118,7 +118,7 @@ export const MEDIUM_COMPONENTS = {
   comics: ["AddIssues", "InsertPreview", "IssueDetail", "IssueRecord", "IssueRow", "IssueSearch", "NextStrip", "QueueBadge", "QueueButton", "QueueList", "QueueShelf", "RunChip"],
   books: [
     "BetweenBooks", "BlockPopover", "BookDetail", "BookListSearch", "BookListTabs", "BookNote", "BookSheetActions", "BookShelves", "BookSort",
-    "CalibreSyncLine", "ComingOutLine", "FinishBook", "GotIt", "GroupingBooks", "ListenNext", "OnDeckRow",
+    "CalibreSyncLine", "Collection", "CollectionList", "ComingOutLine", "FinishBook", "GotIt", "GroupingBooks", "ListenNext", "OnDeckRow",
     "ParkedDone", "ParkedRow", "PlaceThem", "PlanFilters", "PlanQuarter", "PlanQuarterRows", "PlanRail", "PlanSheet",
     "PlanShelf", "QuarterStrip", "QueueListen", "RailDrag", "RailStackSheet", "ReadAgain", "RebalanceSheet", "ReleaseDate",
     "SeriesBooks", "SeriesList", "SheetLinks", "ShelfList", "TopBooks", "UniversesList", "YearDecision",

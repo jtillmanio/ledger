@@ -11,7 +11,7 @@ export type NavGroup = "media" | "medium" | "global" | "foot";
 export type IconName =
   | "layout-dashboard" | "list-checks" | "layers" | "route" | "plus" | "calendar-range" | "library"
   | "list" | "list-ordered" | "calendar-clock" | "book-open" | "book" | "book-copy" | "book-marked" | "tv" | "inbox" | "download" | "search"
-  | "settings" | "film" | "chart-no-axes-gantt"
+  | "settings" | "film" | "chart-no-axes-gantt" | "archive"
   // The phone's medium button and its Switch medium sheet, the icon rail's switch and the sidebar's media rows (6.25, D-178).
   | "chevron-down" | "chevron-right" | "check";
 
@@ -76,6 +76,8 @@ export const NAV_ITEMS: NavItem[] = [
   },
   // The books you want when they come out (task 5.7, D-35). Neutral icon, like every nav icon: hue identifies data.
   { id: "books-releases", label: "Coming out", href: "/books/releases", icon: "calendar-clock", enabled: true, group: "medium", medium: "books" },
+  // The copies you want and the ones you own (task 5.54, TASK-284, D-249): after Coming out, before Add. A neutral box icon.
+  { id: "books-collection", label: "Collection", href: "/books/collection", icon: "archive", enabled: true, group: "medium", medium: "books" },
   { id: "books-add", label: "Add", href: "/books/add", icon: "plus", enabled: true, group: "medium", medium: "books" },
 
   { id: "watch-dash", label: "Dashboard", href: "/watch", icon: "layout-dashboard", enabled: true, group: "medium", medium: "watch", dash: true },

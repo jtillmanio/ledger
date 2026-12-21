@@ -568,11 +568,11 @@ test.describe("6.25 AC-6 · the tablet rails and desktop sidebars from A8–A9",
       expect(tail, r.where).toMatch(/<span class="rcount">\d+<\/span>/);
       expect(r.html.indexOf("rail-word"), r.where).toBeLessThan(r.html.indexOf("rwell"));
     }
-    // Books' rails list A8's nine screens.
+    // Books' rails list A8's nine screens, and Collection since TASK-284.
     const books = rails.find((r) => r.medium === "books")!;
     const screens = /<div class="rg">([\s\S]*?)<\/div>/.exec(books.html)![1];
     expect([...screens.matchAll(/<span class="rl">([^<]+)<\/span>/g)].map((m) => m[1]))
-      .toEqual(["Dashboard", "Status", "Library", "Plan", "Shelves", "Series", "Top", "Coming out", "Add"]);
+      .toEqual(["Dashboard", "Status", "Library", "Plan", "Shelves", "Series", "Top", "Coming out", "Collection", "Add"]);
   });
 
   test("every desktop sidebar: Search · Ctrl K under the wordmark, Media with the frame's medium open and its screens nested, and Across media", () => {
