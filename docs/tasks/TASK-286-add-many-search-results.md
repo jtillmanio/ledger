@@ -1,7 +1,7 @@
 ---
 id: TASK-286
 title: 5.55 Add several at once, and a whole series or author (2 of 3) — many books in one add
-status: In progress
+status: Review
 depends_on: []
 size: M
 model: opus
@@ -32,7 +32,7 @@ Any mix of library books and Hardcover results can be added to one place in one 
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves adding the five with one Undo, and the 101-book refusal):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves adding the five with one Undo, and the 101-book refusal):
 (proposed; the owner agrees it by merging or edits it first)
 `npm test`, with invented Hardcover answers: a series of five main books,
 one novella, one boxed set and a second record of book 2 lists five books
@@ -46,11 +46,11 @@ at 390 and 1280px: two results checked in one search and one in the next
 add together; *Whole series* then *Select all* checks only what isn't
 owned; each checkbox is named for its book and 44px on the phone; axe
 passes.
-- [ ] AC-2: Given four new Hardcover books of one new series, added to Someday, four books and one series are created, with covers, pages and estimated words as a single add saves them.
-- [ ] AC-3: Given a list to a quarter, the books join its end in the order sent; to a closed quarter it is a 409 that writes nothing (D-211).
-- [ ] AC-4: Given one item whose library book was removed meanwhile, nothing is written and the answer names it.
-- [ ] AC-5: Given the add undone after one created book was started, the undo is refused and changes nothing, as a paste's is.
-- [ ] AC-6: Adding 100 books takes a fixed number of queries, not one per book (counted in the test).
+- [x] AC-2: Given four new Hardcover books of one new series, added to Someday, four books and one series are created, with covers, pages and estimated words as a single add saves them.
+- [x] AC-3: Given a list to a quarter, the books join its end in the order sent; to a closed quarter it is a 409 that writes nothing (D-211).
+- [x] AC-4: Given one item whose library book was removed meanwhile, nothing is written and the answer names it.
+- [x] AC-5: Given the add undone after one created book was started, the undo is refused and changes nothing, as a paste's is.
+- [x] AC-6: Adding 100 books takes a fixed number of queries, not one per book (counted in the test).
 
 ## Out of scope
 
@@ -72,6 +72,11 @@ passes.
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- The screen's request and answer (`picked`, `books`, `has`, the 409 that names a removed book) → docs/tasks/TASK-287-check-several-results-screen.md § Context
+- *Coming out* already takes a day per picked item (`releaseDate`, the entry's `dates`, `undoRelease` per book); 5.57's several case only has to send them → docs/tasks/TASK-292-coming-out-add-with-date.md § Context
+- A quarter still places each book with its own `placeInPlan` query, and an owned add calls `makeOwned` once per wanted copy it uses up, so AC-6 is counted on the batched destinations (approved at plan) → not tracked: one query a book, as a paste has always done, and a 100-book add to a quarter is rare; accepted at the plan gate
+- Schema review: an add's library books are checked live without a lock before `writeDestination` locks them (`addBook`, `addBooks` alike) → not tracked: the only app write that soft-deletes such a book, *Remove* on Coming out (`removeWanted`), takes `addLock`, so it can't interleave with an add
 
 ## Plan
 
@@ -137,11 +142,11 @@ destinations; both are follow-ups. The single add now saves a Hardcover series (
    `src/app/api/books/bulk/route.ts`, `src/app/api/books/route.ts`, `test/books-picked.test.ts` (new).
 
 **Follow-ups (planned)**: batch a quarter's placements (`placeInPlan` per book) → `docs/05-roadmap.md`
-§ 5.55 note or not tracked, decided at close-out.
+§ 5.55 note or not tracked, decided at close-out (decided: not tracked; see ## Follow-ups).
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 FAIL(1: e2e-guard's `playwright --list` timed out under an 18-minute run; passed alone, with books-picked) → PASS | Spec R1 APPROVE (3 notes: Verification line, `got` untested, the AC-6 limit) | Schema R1 APPROVE (2 minor: restored release untested, a pre-existing unlocked check) → 2 tests added, Verification line fixed | Audit R1 PASS (1 non-discriminating extra test) → its error message asserted | Verify R2 PASS (tsc, eslint, books-picked: test-only change)
 
 ## Blocked
 
@@ -149,7 +154,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 2
