@@ -1,14 +1,14 @@
 ---
 id: TASK-297
 title: 5.59 Better reasons: catch up, owned and unread, waiting longest, like your favourites
-status: Ready
+status: In progress
 depends_on: [TASK-279, TASK-296]
 size: M
 model: opus
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 8af50f7a
 ---
 
 # TASK-297 — 5.59 Better reasons: catch up, owned and unread, waiting longest, like your favourites
@@ -75,7 +75,38 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved by the owner with its recommendations, 2026-12-20 (`/implement-task TASK-297`, "approve plan with recommendations").
+
+**Steps**
+
+1. Tests first, failing: the Check's fixture and AC-2–AC-5 in `test/plan-suggestions.test.ts`; Catch up leading *Recommended* in `test/plan-recommended.test.ts`; the four headings in an existing `test/e2e/plan-sheet.spec.ts` flow.
+2. `etl/views.sql` `plan_sheet`: four branches of `cand`, and the pick staged so a capped group gives the books past its cap back to the groups below. Its columns don't change, so the `DROP` stays as it is and there is no migration.
+3. `src/db/queries.ts`: `SUGGESTION_REASONS` becomes 13, in the order the sheet shows them; its docs.
+4. `src/components/PlanSheet.tsx`: `GROUP_NAMES`, `RANKED`, and `groupOrder` with the three new groups following *On deck* wherever it is (the mockup's due-quarter frame).
+
+**Which group takes a book** (one group per book, in this order): catch_up, next_in_series, next_on_shelf, from_author, from_read_author, on_deck, owned_unread, like_favourites (the first 10), coming_out, recently_added, fits_room, genre_change, waiting_longest (the first 10), everything. **Shown** (mockup `plan`, TASK-294): Catch up first; Owned and unread, Waiting longest, Like your favourites after On deck; the rest as today. On the due quarter: *Left from* (unchanged, above the groups), Catch up, On deck, the three, then the rest. As with On deck first on the due quarter today, the order shown and the order that takes a book differ for Waiting longest: it lists what nothing else does.
+
+**Recommendations (approved)**
+
+- R1 Waiting longest: To read books no other group lists, the oldest 10 (every To read book qualifies, so above Coming out it would empty four groups and break AC-5). No `added_at` first, *On your list since before the app*, tied by published year (none last), then title; dated, *On your list since Dec 5, 2026*.
+- R2 Like your favourites: To read books sharing an author, or a direct genre path (case aside, `book_genre_levels.direct`), with a read ranked 1–10 in any year (`read_events.year_rank`); the best favourite named (lowest rank, then latest year): *Like Piranesi, #2 in 2025*; the 10 best only, so a common genre can't empty the groups below.
+- R3 Catch up: a series' new book with no status and a release dated (text, never cast) after today and before the target's end plus six months; the candidates are its earlier unread books (To read, Unlisted or no status), 2.10c's hold keeping the first; *2 to go* counts the unread books (no status, To read, Unlisted, Parked) before the new one. *Catch up: book 4 is out 4 May · 2 to go*, the year added when it isn't the target's. Soonest release first. Series positions only (subseries out).
+- R4 Owned and unread: To read or Unlisted, an `own` copy on paper or audio; *On your shelf in paper*, *Yours as an audiobook*, *On your shelf in paper, and as an audiobook*.
+- R5 *Recommended*: Catch up leads, soonest release first; a book that is a catch-up takes that reason there.
+
+**Files**: `etl/views.sql`, `src/db/queries.ts`, `src/components/PlanSheet.tsx`, `test/plan-suggestions.test.ts`, `test/plan-recommended.test.ts`, `test/e2e/plan-sheet.spec.ts`; `test/plan-filters.test.ts` only if a test expected a leftover To read book under *Everything that matches*, which Waiting longest now takes up to 10 of (not in Files likely touched).
+
+**Test strategy**: AC-1 the Check's fixture (vitest); AC-2 two catch-ups and the out-already and seven-months series; AC-3 owned and undated; AC-4 `planSuggestionViews` with the *Short* filter; AC-5 the nine old groups' rows pinned for a fixture with nothing in the new four (`test/plan-suggestions.test.ts`); AC-6 one browser assertion (h3s in order, *Put in* named for its book) plus ui-verifier screenshots at the six `ui.viewports`.
+
+**Cost and dry run**: `EXPLAIN ANALYZE` on the seed in the TEST database against the 77 ms; Like your favourites' first ten rows from the seed in the TEST database (not development: no database outside the rules is touched) go in the PR for the owner to judge.
+
+**Risks**: a filter applies after the caps, so under *Short* Waiting longest shows only the short books of its 10; the rest are under *Everything that matches*.
+
+**Revisions after approval** (the owner's standing approval for this task; each explained in the PR)
+
+1. `test/plan-view.test.tsx` (not in the list): the thirteen headings' order, the due quarter's, and *Recommended*'s are proven in vitest rather than the browser (D-161's budget); the browser keeps one assertion.
+2. 5.51's rows beneath a placed one lost a row when an answer landed late, found by the touched spec's run (`plan-sheet.spec.ts:1044`, 2 runs in 4 in w390-light): book 1 placed again draws book 2 at once, so book 2 can be placed before book 1's answer comes, and that answer, read with the render that asked, dropped book 2. `src/components/PlanSheet.tsx` `followOn`: an answer is stale once a newer ask for the same follow is out, and what is placed or beneath another row is read as it is now. Proven in `test/plan-view.test.tsx` (both orders, and book 1's Undo after).
+3. Fixtures that assumed a To read book no group lists is *Everything that matches*'s: `test/plan-filters.test.ts` fills Waiting longest with ten older books that no filter matches (`waitingFull`), and its Check's A, owned on paper, is Owned and unread's; `test/e2e/plan-sheet.spec.ts`'s 5.58 filter book is Unlisted.
 
 ## Review log
 

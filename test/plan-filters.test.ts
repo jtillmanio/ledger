@@ -99,6 +99,16 @@ async function noGroups() {
   await sql`UPDATE books SET author_id = 'other' WHERE id = 'seen'`;
 }
 
+/**
+ * *Waiting longest* (task 5.59, TASK-297) lists the ten oldest To read books no other group lists, so it would take the
+ * fixture's. Ten older books that no filter here matches (no genre, tag, copy, length or series) fill it, and the
+ * fixture's books are left to *Everything that matches*, as before.
+ */
+async function waitingFull() {
+  for (let i = 0; i < 10; i++) await book(`old-${i}`);
+  await sql`UPDATE books SET published_year = 1000 WHERE id LIKE 'old-%'`;
+}
+
 const ids = (rows: { id: string }[]) => rows.map((r) => r.id);
 const sorted = (rows: { id: string }[]) => ids(rows).sort();
 const only = (f: Partial<PlanFilters>): PlanFilters => ({ genre: null, tag: null, length: null, own: null, series: null, ...f });
@@ -135,10 +145,14 @@ describe("the Check's filters (AC-1)", () => {
   it.each(CLAUSES)("%s, in Everything that matches when no group lists them", async (_name, query, left) => {
     await checkFixture();
     await noGroups();
+    await waitingFull();
     const body = await (await get.suggestions(query)).json();
-    expect(body.suggestions).toEqual([]);
-    expect(sorted(body.everything.books)).toEqual(left);
-    expect(body.everything.total).toBe(left.length);
+    // Since task 5.59 A, owned on paper, is Owned and unread's; every other book left is Everything's.
+    const owned: string[] = left.filter((id) => id === "a");
+    expect(body.suggestions.map((r: { id: string; reason: string }) => [r.id, r.reason]))
+      .toEqual(owned.map((id) => [id, "owned_unread"]));
+    expect(sorted(body.everything.books)).toEqual(left.filter((id) => !owned.includes(id)));
+    expect(body.everything.total).toBe(left.length - owned.length);
   });
 
   it("In a series leaves B and not its unread book 2; Standalone leaves A and C, in the groups and in the rest", async () => {
@@ -267,6 +281,7 @@ describe("Everything that matches (AC-4, AC-5)", () => {
     await book("s1", { series: "s", position: 1 });
     await book("s2", { series: "s", position: 2 });
     await book("s3", { series: "s", position: 3 });
+    await waitingFull();
     const rest = async () => ids((await q.planEverything(USER, Q2, TODAY, only({ series: "series" }))).books);
     expect(await rest()).toEqual(["s1"]);
     await plan("s1", "on_deck", 1);
@@ -287,6 +302,7 @@ describe("Everything that matches (AC-4, AC-5)", () => {
     await book("here", { tags: ["t"] }); await plan("here", Q2, 1);
     await book("later", { tags: ["t"] }); await plan("later", "2027-Q3", 1);
     await book("deck", { tags: ["t"] }); await plan("deck", "on_deck", 1);
+    await waitingFull();
     const body = await (await get.suggestions("&tag=t")).json();
     expect(ids(body.suggestions)).toEqual(["deck"]);
     expect(sorted(body.everything.books)).toEqual(["later", "st-to_read", "st-unlisted"]);
@@ -299,6 +315,7 @@ describe("Everything that matches (AC-4, AC-5)", () => {
   it("gives a row everything a search match has", async () => {
     await checkFixture();
     await noGroups();
+    await waitingFull();
     const hit = (await q.planSearch(USER, Q2, "Qx B")).find((r) => r.id === "b");
     expect((await q.planEverything(USER, Q2, TODAY, only({ series: "series" }))).books).toEqual([hit]);
   });
@@ -311,6 +328,7 @@ describe("Everything that matches (AC-4, AC-5)", () => {
       await book(`${s}-x`, { series: s, tags: ["t"] });
     }
     for (const id of ["z1", "z2", "z3"]) await book(id, { tags: ["t"] });
+    await waitingFull();
     const pages: string[][] = [];
     let after = "";
     for (let n = 0; n < 4; n++) {
@@ -332,6 +350,7 @@ describe("Everything that matches (AC-4, AC-5)", () => {
 
   it("placing the last book shown skips nothing and repeats nothing on the next page", async () => {
     for (let i = 1; i <= 25; i++) await book(`k${String(i).padStart(2, "0")}`, { tags: ["t"] });
+    await waitingFull();
     const first = ids((await q.planEverything(USER, Q2, TODAY, only({ tag: "t" }))).books);
     await plan(first[0], Q2, 1); await plan(first[19], Q2, 2);
     const next = await q.planEverything(USER, Q2, TODAY, only({ tag: "t" }), first[19]);

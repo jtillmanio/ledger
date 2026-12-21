@@ -24,13 +24,17 @@ import { kWords } from "@/lib/plan-rail";
 import { DEFAULT_PLAN_VIEW, isPlanView, PLAN_VIEWS, type PlanView } from "@/lib/settings";
 import { useSearch } from "@/lib/use-search";
 
-/** The groups' headings, in `SUGGESTION_REASONS` order (the roadmap entry 2.10b's). */
+/** The groups' headings, in `SUGGESTION_REASONS` order (the roadmap entry 2.10b's, and task 5.59's four). */
 export const GROUP_NAMES: Record<SuggestionReason, string> = {
+  catch_up: "Catch up before the next one",
   next_in_series: "Next in a series you’re reading",
   next_on_shelf: "Next on a shelf you’re reading",
   from_author: "From authors you’re reading",
   from_read_author: "From authors you’ve read",
   on_deck: "On deck",
+  owned_unread: "Owned and unread",
+  waiting_longest: "Waiting longest",
+  like_favourites: "Like your favourites",
   coming_out: "Coming out in this period",
   recently_added: "Recently added",
   fits_room: "Fits the room left",
@@ -43,8 +47,10 @@ export const GROUP_SHOWS = 5;
 /** The sheet's two views (task 5.38c, D-220), as its switch names them. */
 export const VIEW_NAMES: Record<PlanView, string> = { recommended: "Recommended", by_reason: "By reason" };
 
-/** The groups *Recommended* ranks into one list (TASK-225's sources): the rest stay headings below it. */
-const RANKED: readonly SuggestionReason[] = ["next_in_series", "next_on_shelf", "from_author", "from_read_author", "on_deck"];
+/** The groups *Recommended* ranks into one list (TASK-225's sources, and *Catch up*, task 5.59): the rest stay headings below it. */
+const RANKED: readonly SuggestionReason[] = [
+  "catch_up", "next_in_series", "next_on_shelf", "from_author", "from_read_author", "on_deck",
+];
 const BELOW = (Object.keys(GROUP_NAMES) as SuggestionReason[]).filter((r) => !RANKED.includes(r));
 
 /** The sheet's lede, by view and by target: each whole, as the copy pass (6.27) cites them. */
@@ -216,13 +222,19 @@ export function PlanSheetButton({ target, className = "btn sec sm", children }: 
   );
 }
 
+/** The groups that follow *On deck* wherever it is drawn (task 5.59, mockup `plan`). */
+const AFTER_DECK: readonly SuggestionReason[] = ["on_deck", "owned_unread", "waiting_longest", "like_favourites"];
+
 /**
- * The groups' order: 2.10b's, with *On deck* first while the sheet is the reminder's quarter (task 5.34, TASK-212): the
- * books you already queued, in 5.33's rank, are what you plan from.
+ * The groups' order: 2.10b's and 5.59's, with *On deck* moved up while the sheet is the reminder's quarter (task 5.34,
+ * TASK-212): the books you already queued, in 5.33's rank, are what you plan from. *Catch up* still leads, since it has
+ * a date, and *Owned and unread*, *Waiting longest* and *Like your favourites* still follow *On deck* (mockup `plan`).
  */
 function groupOrder(deckFirst: boolean): SuggestionReason[] {
   const all = Object.keys(GROUP_NAMES) as SuggestionReason[];
-  return deckFirst ? ["on_deck", ...all.filter((r) => r !== "on_deck")] : all;
+  if (!deckFirst) return all;
+  const rest = all.filter((r) => r !== "catch_up" && !AFTER_DECK.includes(r));
+  return ["catch_up", ...AFTER_DECK, ...rest];
 }
 
 async function saveView(view: PlanView) {
@@ -415,6 +427,11 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
   const [placed, setPlaced] = useState<Readonly<Record<string, Placed>>>({});
   // Book by book (task 5.51): the rows listed beneath each placed row, by its id, and the live region's line.
   const [after, setAfter] = useState<Readonly<Record<string, PlanSuggestion[]>>>({});
+  // The rows beneath as last drawn, for an answer that lands after the render that asked (followOn).
+  const afterNow = useRef(after);
+  useEffect(() => { afterNow.current = after; }, [after]);
+  // How many times each follow's next has been asked (followOn): an answer is stale once a newer ask for its follow is out.
+  const asks = useRef(new Map<string, number>());
   const [said, setSaid] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
@@ -509,6 +526,11 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
    */
   async function followOn(s: SheetBook) {
     const asked = epoch.current;
+    const mine = s.follows!.map((f) => {
+      const n = (asks.current.get(f) ?? 0) + 1;
+      asks.current.set(f, n);
+      return [f, n] as const;
+    });
     try {
       const res = await fetch(
         `/api/plan/suggestions?target=${target}&next=${s.follows!.map(encodeURIComponent).join(",")}${planFilterQuery(filtersRef.current)}`,
@@ -518,16 +540,24 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
       const { next } = await res.json() as { next: PlanSuggestion[] };
       // The filters changed while it was asked: the answer is to older ones, and the new read lists its own.
       if (epoch.current !== asked) return;
+      // A book of the same follow was placed meanwhile (book 1 placed again, then book 2 before book 1's answer
+      // came): that newer ask answers where the follow is now, so this one changes nothing.
+      if (mine.some(([f, n]) => asks.current.get(f) !== n)) return;
+      // Beneath another row: read from the rows as they are now, not as they were when the ask went out.
+      const beneathOthers = (a: Readonly<Record<string, PlanSuggestion[]>>) =>
+        new Set(Object.entries(a).flatMap(([id, list]) => (id === s.id ? [] : list)).map((r) => r.id));
       const shown = new Set([
         ...(Array.isArray(rows) ? rows : []), ...ranked, ...(everything?.books ?? []), ...moved,
-        ...Object.entries(after).flatMap(([id, list]) => (id === s.id ? [] : list)),
       ].map((r) => r.id));
-      const fresh = next.filter((n) => n.id !== s.id && !shown.has(n.id));
+      const elsewhere = beneathOthers(afterNow.current);
+      const fresh = next.filter((n) => n.id !== s.id && !shown.has(n.id) && !elsewhere.has(n.id));
       // Merged, never replaced: a row already beneath `s` that is placed, or holds one placed, stays where it is
-      // (book 1 undone and placed again keeps book 2's placed row, and book 3 beneath it).
+      // (book 1 undone and placed again keeps book 2's placed row, and book 3 beneath it). What is placed is read now,
+      // not when the ask went out: book 2 can be placed while book 1's answer is on its way.
       setAfter((a) => {
-        const kept = (a[s.id] ?? []).filter(keeps);
-        const ids = new Set(kept.map((n) => n.id));
+        const holds = (n: PlanSuggestion): boolean => Boolean(placedBooks.current[n.id]) || (a[n.id] ?? []).some(holds);
+        const kept = (a[s.id] ?? []).filter(holds);
+        const ids = new Set([...kept.map((n) => n.id), ...beneathOthers(a)]);
         return { ...a, [s.id]: [...kept, ...fresh.filter((n) => !ids.has(n.id))] };
       });
       if (fresh.length > 0) setSaid(`Next: ${fresh.map((n) => `${n.title}, ${n.detail}`).join("; ")}`);

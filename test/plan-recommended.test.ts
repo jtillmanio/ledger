@@ -223,6 +223,45 @@ describe("what the ranked list never holds (AC-5)", () => {
   });
 });
 
+describe("5.59: Catch up leads the ranked list (TASK-297)", () => {
+  /** Series `id`: book 1 read, 2 To read, 3 (no status) out on `on`, by an author read too long ago to count. */
+  async function catchUp(id: string, on: string) {
+    await sql`INSERT INTO book_series (id, name) VALUES (${id}, ${"Series " + id.toUpperCase()})`;
+    for (let i = 1; i <= 3; i++) await book(`${id}-${i}`, { author: `${id}a`, series: id, position: i });
+    await read(`${id}-1`, "2020-01-01"); await toRead(`${id}-2`);
+    await sql`INSERT INTO releases (book_id, release_date) VALUES (${`${id}-3`}, ${on})`;
+  }
+
+  it("lists each catch-up first, the one out sooner first, then the sources by their date; the other three new groups stay headings", async () => {
+    await checkFixture();
+    await catchUp("c", "2027-06-01"); await catchUp("e", "2027-03-01");
+    // An owned book: Owned and unread is no source of the ranked list.
+    await book("own", { author: "oa" }); await toRead("own");
+    await sql`INSERT INTO book_copies (book_id, format) VALUES ('own', 'physical')`;
+    const { recommended, byReason } = await q.planSuggestionViews(USER, TARGET, TODAY);
+    expect(pick(recommended)).toEqual([
+      { id: "e-2", reason: "catch_up", detail: "Catch up: book 3 is out 1 Mar · 1 to go", rank: 1 },
+      { id: "c-2", reason: "catch_up", detail: "Catch up: book 3 is out 1 Jun · 1 to go", rank: 2 },
+      { id: "d", reason: "on_deck", detail: "On deck", rank: 3 },
+      { id: "s-2", reason: "next_in_series", detail: "Next in Series S · you've read 1 of 2", rank: 4 },
+      { id: "a-2", reason: "from_read_author", detail: "You've read 1 by Author AA · last in 2026", rank: 5 },
+    ]);
+    expect(idsIn(byReason, "owned_unread")).toEqual(["own"]);
+  });
+
+  it("a book next in a followed series that is also a catch-up is ranked once, as a catch-up", async () => {
+    await checkFixture();
+    // S's book 3, unowned and coming out: S's next book, s-2, is a catch-up too.
+    await book("s-3", { author: "sa", series: "s", position: 3 });
+    await sql`INSERT INTO releases (book_id, release_date) VALUES ('s-3', '2027-02-01')`;
+    const { recommended, byReason } = await q.planSuggestionViews(USER, TARGET, TODAY);
+    expect(recommended.filter((r) => r.id === "s-2").map((r) => [r.reason, r.rank])).toEqual([["catch_up", 1]]);
+    expect(byReason.filter((r) => r.id === "s-2").map((r) => r.reason)).toEqual(["catch_up"]);
+    // It is still the series' next book, so placing it asks for the follow's next (5.51).
+    expect(byReason.find((r) => r.id === "s-2")?.follows).toEqual(["series:s"]);
+  });
+});
+
 describe("the function's columns (AC-6)", () => {
   it("plan_suggestions answers the ranked place, reason and line beside the by-reason columns", async () => {
     const [{ cols }] = await sql`

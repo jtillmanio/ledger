@@ -150,6 +150,130 @@ describe("the view the sheet opens on (AC-2, AC-3)", () => {
   });
 });
 
+// Task 5.59 (TASK-297, D-253; mockup `plan`): four headings more, each an h3 in the sheet's order. *Catch up* leads and
+// joins *Recommended*; *Owned and unread*, *Waiting longest* and *Like your favourites* follow *On deck*, which the due
+// quarter moves up (5.34), and stay headings below the ranked list.
+describe("5.59: the new groups (AC-6)", () => {
+  const ALL: [SuggestionReason, string][] = [
+    ["catch_up", "Catch up: book 4 is out 4 May · 2 to go"], ["next_in_series", "Next in Series S · you've read 1 of 2"],
+    ["next_on_shelf", "Next on Shelf · you've read 1 of 2"], ["from_author", "More from W · you've read 0 of 1"],
+    ["from_read_author", "You've read 1 by A · last in 2026"], ["on_deck", "On deck"],
+    ["owned_unread", "On your shelf in paper"], ["waiting_longest", "On your list since before the app"],
+    ["like_favourites", "Like Piranesi, #2 in 2025"], ["coming_out", "Out Apr 10, 2027"],
+    ["recently_added", "Added Nov 3, 2026"], ["fits_room", "90k words · fits the 660k left"],
+    ["genre_change", "Romance · none read in 2026"],
+  ];
+  const rows = ALL.map(([reason, detail]) => suggestion(reason, reason, detail, 1));
+  const answer = (recommended: PlanSuggestion[]) => fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+    if ((init?.method ?? "GET") === "GET" && url === `/api/plan/suggestions?target=${TARGET}`) {
+      return Response.json({ suggestions: rows, recommended, view });
+    }
+    throw new Error(`unexpected fetch ${url}`);
+  });
+  const drawAt = async (figures: PlanFigures) => {
+    act(() => root.render(
+      <UndoProvider><PlanSheetHost figures={figures} initial={TARGET}><div /></PlanSheetHost></UndoProvider>,
+    ));
+    await flush();
+  };
+  const headings = () => [...sheet().querySelectorAll("section.ps-group > h3")].map((h) => h.textContent);
+
+  it("By reason: thirteen h3s, Catch up first and the three after On deck, each reason line and Put in named for its book", async () => {
+    view = "by_reason";
+    answer([]);
+    await drawAt(FIGURES);
+    expect(sections()).toEqual(ALL.map(([reason]) => reason));
+    expect(headings().slice(0, 1)).toEqual(["Catch up before the next one"]);
+    expect(headings().slice(5, 9)).toEqual(["On deck", "Owned and unread", "Waiting longest", "Like your favourites"]);
+    for (const reason of ["catch_up", "owned_unread", "waiting_longest", "like_favourites"]) {
+      const li = sheet().querySelector(`section.ps-group[data-reason="${reason}"] li.ps-row`)!;
+      expect(li.querySelector(".ps-why")?.textContent).toBe(ALL.find(([r]) => r === reason)![1]);
+      expect([...li.querySelectorAll("button")].map((b) => b.textContent)).toContain(`Put in Q2: Title ${reason}`);
+    }
+  });
+
+  it("on the due quarter: Catch up, then On deck and the three after it, then the rest in their order", async () => {
+    view = "by_reason";
+    answer([]);
+    await drawAt({ ...FIGURES, due: TARGET });
+    expect(sections()).toEqual([
+      "catch_up", "on_deck", "owned_unread", "waiting_longest", "like_favourites",
+      "next_in_series", "next_on_shelf", "from_author", "from_read_author",
+      "coming_out", "recently_added", "fits_room", "genre_change",
+    ]);
+  });
+
+  it("Recommended: the ranked list, a catch-up first, then the three and the other headings below", async () => {
+    answer([suggestion("catch_up", "catch_up", "Catch up: book 4 is out 4 May · 2 to go", 1),
+      suggestion("on_deck", "on_deck", "On deck", 2)]);
+    await drawAt(FIGURES);
+    expect(sections()).toEqual([
+      "recommended", "owned_unread", "waiting_longest", "like_favourites",
+      "coming_out", "recently_added", "fits_room", "genre_change",
+    ]);
+    expect(booksIn("recommended")).toEqual(["catch_up", "on_deck"]);
+  });
+});
+
+// Task 5.51's rows beneath a placed one, when an answer lands late (found by TASK-297's browser run): book 1 placed
+// again draws book 2 beneath it at once, so book 2 can be placed before book 1's own ask is answered. That answer must
+// keep book 2, placed since, and book 3 beneath it.
+describe("5.51: a late answer keeps a row placed since", () => {
+  it.each([["after", true], ["before", false]])("book 1 undone and placed again, book 2 placed before book 1's answer lands (%s book 2's): book 2 and book 3 beneath it stay, through book 1's Undo", async (_order, last) => {
+    view = "by_reason";
+    const bb = (n: number) => ({ ...suggestion(`bb-${n}`, "next_in_series", "Next in BB · you've read 0 of 4", 1), follows: ["series:bb"] });
+    let held: ((r: Response) => void) | null = null;
+    let heldTwo: ((r: Response) => void) | null = null;
+    let asks = 0;
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      const method = init?.method ?? "GET";
+      if (method === "GET" && url === `/api/plan/suggestions?target=${TARGET}`) {
+        return Response.json({ suggestions: [bb(1)], recommended: [], view });
+      }
+      if (method === "POST" && url === "/api/plan") return Response.json({ move: { id: "m" } });
+      if (method === "DELETE" && url === "/api/plan") return Response.json({ ok: true });
+      if (method === "GET" && url.includes("&next=")) {
+        asks += 1;
+        // Book 1's first ask, book 1's second (held back), book 2's.
+        if (asks === 1) return Response.json({ next: [bb(2)] });
+        if (asks === 2) return new Promise<Response>((resolve) => { held = resolve; });
+        if (last) return Response.json({ next: [bb(3)] });
+        return new Promise<Response>((resolve) => { heldTwo = resolve; });
+      }
+      throw new Error(`unexpected fetch ${method} ${url}`);
+    });
+    await draw();
+    const rowOf = (id: string) => sheet().querySelector<HTMLElement>(`li.ps-row[data-book="${id}"]`);
+    const putIn = async (id: string) => {
+      act(() => [...rowOf(id)!.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Put in"))!.click());
+      await flush();
+    };
+    await putIn("bb-1");
+    expect(rowOf("bb-2")).not.toBeNull();
+    act(() => rowOf("bb-1")!.querySelector<HTMLButtonElement>(".ps-done button")!.click());
+    await flush();
+    expect(rowOf("bb-2")).toBeNull();
+    await putIn("bb-1");
+    // Book 2 is drawn again at once, before book 1's ask is answered: placed now.
+    await putIn("bb-2");
+    // Book 1's answer lands late, naming book 3, the next after both: after book 2's answer, or before it.
+    await act(async () => { held!(Response.json({ next: [bb(3)] })); });
+    await flush();
+    if (!last) {
+      await act(async () => { heldTwo!(Response.json({ next: [bb(3)] })); });
+      await flush();
+    }
+    expect(rowOf("bb-2")?.querySelector(".ps-done")).not.toBeNull();
+    expect(sheet().querySelectorAll('li.ps-row[data-book="bb-3"]')).toHaveLength(1);
+    expect(booksIn("next_in_series")).toEqual(["bb-1", "bb-2", "bb-3"]);
+    // Book 3 is book 2's: undoing book 1 leaves book 2's placed row and book 3 beneath it.
+    act(() => rowOf("bb-1")!.querySelector<HTMLButtonElement>(".ps-done button")!.click());
+    await flush();
+    expect(booksIn("next_in_series")).toEqual(["bb-1", "bb-2", "bb-3"]);
+    expect(rowOf("bb-3")?.getAttribute("data-beneath")).toBe("true");
+  });
+});
+
 describe("choosing a view (AC-3)", () => {
   it("redraws the sheet at once and keeps the choice through PATCH /api/settings { planView }", async () => {
     await draw();
