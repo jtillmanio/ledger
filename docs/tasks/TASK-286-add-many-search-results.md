@@ -1,14 +1,14 @@
 ---
 id: TASK-286
 title: 5.55 Add several at once, and a whole series or author (2 of 3) — many books in one add
-status: Ready
+status: In progress
 depends_on: []
 size: M
 model: opus
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 9cb33ff5
 ---
 
 # TASK-286 — 5.55 Add several at once, and a whole series or author (2 of 3) — many books in one add
@@ -75,7 +75,69 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved 2026-12-21 (owner: "approve plan with recommendations"). Plan-gate answers, as recommended:
+`addBook` does **not** become the one-item case: it keeps its note, `has`, `status` and one *Coming out*
+date; the D-61 Hardcover match and the new row become batched helpers both call. A search add is its own
+request shape (`picked`), so a paste is unchanged and the limit is per path.
+
+**Steps**
+1. `src/lib/book-add.ts`: `MAX_PICKED = 100`; `parseHardcover` moves here from `POST /api/books`
+   (`parseItem`), now also reading an optional `series` (text) and `position` (0…MAX_POSITION; null
+   without a series), which both paths save (TASK-285's note: a single add saved none); `undoAdd`
+   sends the entry's `dates` back.
+2. `src/db/writes.ts`: `HardcoverItem` gains `series`, `position`. `PickedItem = ({ use } | { hardcover })
+   & { releaseDate?: string | null }`. New `addPicked(userId, items, destination)`, one transaction under
+   `addLock`: refuse the destination; every `use` live, else `{ reason: "gone", missing: [{ id, title }] }`;
+   match every Hardcover item in one pass (`matchHardcover`: live books by `hardcover_id`, then
+   `sameBooks` over every item × author, then `removedBooks`), the first author's match winning as
+   `addBook`'s does; two items that are one book (same id, same Hardcover id, or title and first author)
+   are written once; create the rest with one `createBooks` (one `reading_settings` read for every
+   estimate, `newBookRows`); `writeDestination` in the order sent. `addBook` calls `matchHardcover` and
+   `newBookRows` for its one item. The answer is an `AddedEntry` plus `books: [{ bookId, title, reused }]`
+   in the order sent and, to *Own*/*Want*, `has: [{ bookId, has }]` for books left as they were.
+3. *Coming out* per item: `writeDestination`'s release branch takes a date per book (the item's
+   `releaseDate`, else the destination's date); the entry carries `dates: [{ bookId, date }]` only for a
+   book whose date differs from `destination.date`, and `undoRelease` checks each row against its own date
+   (an entry without `dates` checks as today). `DELETE /api/books` parses `dates`.
+4. `src/app/api/books/bulk/route.ts`: `POST { picked, destination }`, 1 to 100 items (101 is a 400 that
+   writes nothing), every *Add to* destination (owned, want, release, new_shelf); 409s as the paste's, the
+   gone answer naming the titles. `items` (a paste) unchanged, 500 lines.
+5. Tests, then the docstrings and the route comment.
+
+**Files**: `src/lib/book-add.ts`, `src/db/writes.ts`, `src/app/api/books/bulk/route.ts`,
+`src/app/api/books/route.ts` (parse moves out; `dates` on DELETE; not in *Files likely touched*),
+`test/books-bulk.test.ts`, `test/add-book.test.ts`, `test/books-picked-queries.test.ts` (new: AC-6's
+counter mocks `postgres`, kept out of the other files).
+
+**Test strategy**
+- AC-1 → `test/books-bulk.test.ts` › *many results in one add (5.55)* › "five of a series to Physical copy:
+  three created, four copies, book 1 already owned; one Undo" and "101 picked is a 400 that writes nothing".
+  The listing half of the Check is TASK-285's (`test/hardcover-series.test.ts`); the browser half TASK-287's.
+- AC-2 → same file › "four new books of a new series to Someday: four books, one series, covers, pages, estimates".
+- AC-3 → "to a quarter they join its end in the order sent; to a closed quarter a 409 that writes nothing".
+- AC-4 → "a library book removed meanwhile: nothing written, the answer names it".
+- AC-5 → "Undo after a created book was started is refused and changes nothing".
+- AC-6 → `test/books-picked-queries.test.ts` › "100 books take as many queries as 2" (Physical copy, Want,
+  Someday, a shelf), counted by `postgres`' `debug` hook.
+- Duplicates, per-item *Coming out* dates and their undo, and a single add's series → `test/add-book.test.ts`.
+
+**Risks**: a quarter places each book through `placeInPlan` (one query each, shared with a paste), and an
+owned add that uses up wanted copies calls `makeOwned` per copy: AC-6 is counted on the batched
+destinations; both are follow-ups. The single add now saves a Hardcover series (wanted by TASK-285's note).
+
+**Size**: 7 files, no schema, no UI: whole.
+
+**Revisions after approval** (both small, same scope):
+1. `parseHardcover` and `parsePicked` live in a new server-only `src/lib/book-items.ts`, not `book-add.ts`:
+   they need `COVERS` from `@/lib/hardcover`, which imports the database, and `book-add.ts` is loaded in the browser.
+2. Every test of this task is in one new file, `test/books-picked.test.ts` (AC-1 to AC-6, duplicates, *Coming out*
+   days, a single add's series), not split over `books-bulk.test.ts`, `add-book.test.ts` and a queries file: its
+   quarter tests fix the clock and AC-6 counts queries by mocking `postgres`, and neither belongs in the paste's files.
+   Files are then: `src/lib/book-add.ts`, `src/lib/book-items.ts` (new), `src/db/writes.ts`,
+   `src/app/api/books/bulk/route.ts`, `src/app/api/books/route.ts`, `test/books-picked.test.ts` (new).
+
+**Follow-ups (planned)**: batch a quarter's placements (`placeInPlan` per book) → `docs/05-roadmap.md`
+§ 5.55 note or not tracked, decided at close-out.
 
 ## Review log
 

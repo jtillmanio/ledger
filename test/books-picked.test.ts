@@ -1,0 +1,313 @@
+// Task 5.55, 2 of 3 (TASK-286, D-250) against the TEST database: the results checked in Search, and a series'
+// or an author's list, added in one step (`POST /api/books/bulk { picked }`, `addPicked` in src/db/writes.ts)
+// and undone in one (`DELETE /api/books`). Library books are used as they are, a Hardcover result is your book
+// when it matches one (D-61) and is created otherwise, with what the search showed; two items that are one book
+// are written once; 100 is the most one add takes, in a fixed number of queries. Listing a series is
+// test/hardcover-series.test.ts (TASK-285), the screen TASK-287's.
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { requireTestUrl } from "../scripts/lib/testdb.mjs";
+import { testSql, truncateAll } from "./db";
+
+const USER = "test-user";
+
+/** The Eastern day the writes read as today, and every query any client sends (postgres' `debug` hook, AC-6). */
+const clock = vi.hoisted(() => ({ day: "2026-12-01", queries: 0 }));
+
+vi.mock("@/lib/auth", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/lib/auth")>()),
+  apiUserId: async () => USER,
+}));
+vi.mock("@/lib/finish-date", async (orig) => ({
+  ...(await orig<typeof import("../src/lib/finish-date")>()), today: () => clock.day,
+}));
+vi.mock("postgres", async (orig) => {
+  const real = (await orig<typeof import("postgres")>()).default;
+  const counted = (url: string, options: Record<string, unknown> = {}) =>
+    real(url, { ...options, debug: () => { clock.queries++; } });
+  return { default: Object.assign(counted, real) };
+});
+
+const sql = testSql();
+let bulk: typeof import("../src/app/api/books/bulk/route");
+let books: typeof import("../src/app/api/books/route");
+let appSql: { end: () => Promise<void> };
+
+beforeAll(async () => {
+  // src/db reads DATABASE_URL at import time: point it at the TEST database first.
+  process.env.DATABASE_URL = requireTestUrl();
+  bulk = await import("../src/app/api/books/bulk/route");
+  books = await import("../src/app/api/books/route");
+  appSql = (await import("../src/db")).sql;
+});
+
+afterAll(async () => {
+  await appSql.end();
+  await sql.end();
+});
+
+const COVER = "https://assets.hardcover.app/edition/";
+/** A Hardcover result of *The Long Watch* by Ada Marsh, as a series list (TASK-285) answers it. */
+const hc = (hardcoverId: number, title: string, position: number | null, more: Record<string, unknown> = {}) => ({
+  hardcoverId, title, subtitle: null, authors: ["Ada Marsh"], authorIds: [7], series: "The Long Watch", seriesId: 9,
+  position, year: 2000 + position!, pages: 300 + hardcoverId, coverUrl: `${COVER}${hardcoverId}.jpg`, ...more,
+});
+
+const LANTERN = "lantern-ada-marsh";
+const EMBER = "ember-ada-marsh";
+
+beforeEach(async () => {
+  clock.day = "2026-12-01";
+  await truncateAll(sql);
+  await sql`INSERT INTO users (id, name) VALUES (${USER}, 'Test')`;
+  await sql`INSERT INTO authors (id, name) VALUES ('ada-marsh', 'Ada Marsh')`;
+  await sql`INSERT INTO book_series (id, name, author_id) VALUES ('the-long-watch', 'The Long Watch', 'ada-marsh')`;
+  // Book 1, owned on paper (Hardcover's id on it); book 2 in the library, To read, unowned (no Hardcover id).
+  await sql`INSERT INTO books (id, title, author_id, series_id, series_position, hardcover_id)
+            VALUES (${LANTERN}, 'Lantern', 'ada-marsh', 'the-long-watch', 1, 101),
+                   (${EMBER}, 'Ember', 'ada-marsh', 'the-long-watch', 2, NULL)`;
+  await sql`INSERT INTO book_copies (book_id, format) VALUES (${LANTERN}, 'physical')`;
+  await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${USER}, ${LANTERN}, 'read'), (${USER}, ${EMBER}, 'to_read')`;
+  await sql`INSERT INTO shelves (id, name, user_id, kind) VALUES ('keep', 'Keep', ${USER}, 'books')`;
+});
+
+const req = (method: string, body: unknown) =>
+  new Request("http://test/api/books/bulk", { method, body: JSON.stringify(body), headers: { "content-type": "application/json" } });
+
+async function pick(picked: unknown, destination?: unknown) {
+  const res = await bulk.POST(req("POST", { picked, destination }));
+  return { status: res.status, body: await res.json() };
+}
+const undo = async (entry: unknown) => (await books.DELETE(req("DELETE", entry))).status;
+
+const PHYSICAL = { kind: "owned", format: "physical" };
+const bookRows = () => sql`
+  SELECT b.id, b.title, b.series_id, b.series_position, b.hardcover_id, b.cover_url, b.page_count, b.word_count,
+         b.word_count_source, b.published_year, b.deleted_at IS NOT NULL AS removed
+  FROM books b ORDER BY b.id`;
+const copies = () => sql`SELECT book_id, format, state, name FROM book_copies ORDER BY book_id, format`;
+const statuses = () => sql`SELECT book_id, status FROM book_status WHERE user_id = ${USER} ORDER BY book_id`;
+/** Every table an add writes, so a refusal can be shown to write nothing. */
+const everything = async () => ({
+  books: await bookRows(), copies: await copies(), statuses: await statuses(),
+  series: await sql`SELECT id FROM book_series ORDER BY id`,
+  plan: await sql`SELECT book_id, period, ordinal FROM reading_plan ORDER BY period, ordinal`,
+  shelved: await sql`SELECT shelf_id, book_id, ordinal FROM shelf_books ORDER BY shelf_id, ordinal`,
+  releases: await sql`SELECT book_id, release_date FROM releases ORDER BY book_id`,
+});
+
+describe("five of a series to Physical copy in one add, and one Undo (the roadmap's Check, AC-1)", () => {
+  const FIVE = [{ use: LANTERN }, { hardcover: hc(102, "Ember", 2) }, { hardcover: hc(103, "Cinder", 3) },
+    { hardcover: hc(104, "Flint", 4) }, { hardcover: hc(105, "Tinder", 5) }];
+  const MADE = ["cinder-ada-marsh", "flint-ada-marsh", "tinder-ada-marsh"];
+
+  it("creates three books, writes four copies and answers book 1 as already owned; one Undo removes them and leaves books 1 and 2", async () => {
+    const before = await everything();
+    const done = await pick(FIVE, PHYSICAL);
+    expect(done.status).toBe(200);
+    expect(done.body).toMatchObject({ ok: true, destination: PHYSICAL, created: MADE, statused: MADE,
+      has: [{ bookId: LANTERN, has: "own" }] });
+    expect([...done.body.added].sort()).toEqual([EMBER, ...MADE].sort());
+    // Each item's book, in the order sent: book 2 matched by its title and author (D-61), not created.
+    expect(done.body.books).toEqual([
+      { bookId: LANTERN, title: "Lantern", reused: true }, { bookId: EMBER, title: "Ember", reused: true },
+      { bookId: MADE[0], title: "Cinder", reused: false }, { bookId: MADE[1], title: "Flint", reused: false },
+      { bookId: MADE[2], title: "Tinder", reused: false }]);
+    expect((await bookRows()).filter((b) => MADE.includes(b.id))).toHaveLength(3);
+    // Four copies written: books 2 to 5; book 1's own copy was there already.
+    expect((await copies()).map((c) => [c.book_id, c.format, c.state])).toEqual([
+      [EMBER, "physical", "own"], [LANTERN, "physical", "own"],
+      ...MADE.map((id) => [id, "physical", "own"])].sort((a, b) => (a[0] < b[0] ? -1 : 1)));
+    // Book 2 keeps its status; the three made are Unlisted (D-152).
+    expect(await statuses()).toEqual([
+      { book_id: "cinder-ada-marsh", status: "unlisted" }, { book_id: EMBER, status: "to_read" },
+      { book_id: "flint-ada-marsh", status: "unlisted" }, { book_id: LANTERN, status: "read" },
+      { book_id: "tinder-ada-marsh", status: "unlisted" }]);
+
+    expect(await undo(done.body)).toBe(200);
+    const after = await everything();
+    expect(after.books.filter((b) => !b.removed)).toEqual(before.books);
+    expect(after.books.filter((b) => b.removed).map((b) => b.id)).toEqual(MADE);
+    expect({ ...after, books: before.books }).toEqual(before);
+  });
+
+  it("101 books is a 400 that writes nothing; 100 is taken", async () => {
+    const before = await everything();
+    const many = (n: number) => Array.from({ length: n }, (_, i) => ({ hardcover: hc(1000 + i, `Watch ${i}`, i + 1) }));
+    const refused = await pick(many(101), PHYSICAL);
+    expect(refused.status).toBe(400);
+    expect(refused.body.error).toMatch(/1 to 100/);
+    expect(await everything()).toEqual(before);
+    const done = await pick(many(100), PHYSICAL);
+    expect(done.status).toBe(200);
+    expect(done.body.created).toHaveLength(100);
+  });
+
+  it("a paste still takes up to 500 lines, as it did", async () => {
+    const lines = Array.from({ length: 101 }, (_, i) => ({ title: `Line ${i}`, author: "Ada Marsh", series: null, position: null }));
+    const res = await bulk.POST(req("POST", { items: lines }));
+    expect(res.status).toBe(200);
+  });
+});
+
+describe("four new books of a new series to Someday (AC-2)", () => {
+  it("creates four books and one series, with covers, pages and estimated words as a single add saves them", async () => {
+    await sql`INSERT INTO reading_settings (user_id, words_per_page) VALUES (${USER}, 250)`;
+    const four = [1, 2, 3, 4].map((n) => ({ hardcover: hc(200 + n, `Glass ${n}`, n, { series: "Glass Coast", seriesId: 20 }) }));
+    const done = await pick(four);
+    expect(done.status).toBe(200);
+    const made = (await bookRows()).filter((b) => b.title.startsWith("Glass"));
+    expect(made).toEqual([1, 2, 3, 4].map((n) => expect.objectContaining({
+      title: `Glass ${n}`, series_id: "glass-coast", series_position: n, hardcover_id: 200 + n,
+      cover_url: `${COVER}${200 + n}.jpg`, page_count: 500 + n, word_count: (500 + n) * 250, word_count_source: "estimated",
+      published_year: 2000 + n,
+    })));
+    expect((await sql`SELECT id, name, author_id FROM book_series ORDER BY id`).map((s) => s.id)).toEqual(["glass-coast", "the-long-watch"]);
+    expect((await statuses()).filter((s) => s.book_id.startsWith("glass")).map((s) => s.status)).toEqual(Array(4).fill("to_read"));
+  });
+
+  it("a single add saves a Hardcover result's series and place too (TASK-285's note)", async () => {
+    const res = await books.POST(req("POST", { item: { hardcover: hc(301, "Salt", 3, { series: "Glass Coast" }) } }));
+    expect(res.status).toBe(200);
+    expect((await bookRows()).find((b) => b.title === "Salt")).toMatchObject({ series_id: "glass-coast", series_position: 3 });
+  });
+});
+
+describe("to a quarter (AC-3)", () => {
+  beforeEach(async () => {
+    await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${USER}, ${EMBER}, '2026-Q4', 1)`;
+  });
+
+  it("the books join its end in the order sent", async () => {
+    await sql`DELETE FROM book_copies`;
+    await sql`UPDATE book_status SET status = 'to_read' WHERE book_id = ${LANTERN}`;
+    const done = await pick([{ hardcover: hc(110, "Brand", 9) }, { use: LANTERN }, { hardcover: hc(111, "Ash", 8) }],
+      { kind: "period", period: "2026-Q4" });
+    expect(done.status).toBe(200);
+    expect((await sql`SELECT book_id, ordinal FROM reading_plan WHERE period = '2026-Q4' ORDER BY ordinal`)
+      .map((r) => [r.book_id, r.ordinal])).toEqual([[EMBER, 1], ["brand-ada-marsh", 2], [LANTERN, 3], ["ash-ada-marsh", 4]]);
+  });
+
+  it("to a closed quarter it is a 409 that writes nothing (D-211)", async () => {
+    const before = await everything();
+    const refused = await pick([{ hardcover: hc(110, "Brand", 9) }, { use: EMBER }], { kind: "period", period: "2027-Q2" });
+    expect(refused.status).toBe(409);
+    expect(refused.body).toMatchObject({ reason: "closed", period: "2027-Q2" });
+    expect(await everything()).toEqual(before);
+  });
+});
+
+describe("refusals and undo", () => {
+  it("one library book removed meanwhile: nothing is written and the answer names it (AC-4)", async () => {
+    await sql`UPDATE books SET deleted_at = now() WHERE id = ${EMBER}`;
+    const before = await everything();
+    const refused = await pick([{ hardcover: hc(103, "Cinder", 3) }, { use: EMBER }, { use: LANTERN }], PHYSICAL);
+    expect(refused.status).toBe(409);
+    expect(refused.body.error).toBe("Ember is no longer in your library. Search again.");
+    expect(refused.body.missing).toEqual([{ id: EMBER, title: "Ember" }]);
+    expect(await everything()).toEqual(before);
+  });
+
+  it("an Undo after one created book was started is refused and changes nothing, as a paste's is (AC-5)", async () => {
+    for (const destination of [PHYSICAL, undefined]) {
+      await sql`DELETE FROM book_status WHERE book_id LIKE 'cinder%' OR book_id LIKE 'flint%'`;
+      await sql`DELETE FROM book_copies WHERE book_id LIKE 'cinder%' OR book_id LIKE 'flint%'`;
+      await sql`DELETE FROM books WHERE id LIKE 'cinder%' OR id LIKE 'flint%'`;
+      const done = await pick([{ hardcover: hc(103, "Cinder", 3) }, { hardcover: hc(104, "Flint", 4) }], destination);
+      expect(done.status).toBe(200);
+      await sql`UPDATE book_status SET status = 'reading', started_on = '2026-12-01', started_on_precision = 'exact'
+                WHERE book_id = 'flint-ada-marsh'`;
+      const before = await everything();
+      expect(await undo(done.body)).toBe(409);
+      expect(await everything()).toEqual(before);
+    }
+  });
+
+  it("two items that are one book are written once: the same Hardcover id, or the same title and first author", async () => {
+    const done = await pick([{ hardcover: hc(120, "Spark", 6) }, { hardcover: hc(120, "Spark", 6) },
+      { hardcover: hc(121, "spark", 6) }, { use: EMBER }, { use: EMBER }], { kind: "shelf", shelfId: "keep" });
+    expect(done.status).toBe(200);
+    expect(done.body.created).toEqual(["spark-ada-marsh"]);
+    expect(done.body.books.map((b: { bookId: string }) => b.bookId))
+      .toEqual(["spark-ada-marsh", "spark-ada-marsh", "spark-ada-marsh", EMBER, EMBER]);
+    expect((await sql`SELECT book_id, ordinal FROM shelf_books ORDER BY ordinal`).map((r) => [r.book_id, r.ordinal]))
+      .toEqual([["spark-ada-marsh", 1], [EMBER, 2]]);
+  });
+
+  it("a Hardcover result your library has by its id is that book, under the library's title", async () => {
+    const done = await pick([{ hardcover: hc(101, "Lantern (Long Watch #1)", 1) }], { kind: "want", format: "audio" });
+    expect(done.status).toBe(200);
+    expect(done.body).toMatchObject({ created: [], added: [LANTERN], books: [{ bookId: LANTERN, title: "Lantern", reused: true }] });
+  });
+
+  it("Coming out gives each book its own day; its undo checks each against its own, and refuses a changed one", async () => {
+    const out = { kind: "release", date: null };
+    const items = [{ hardcover: hc(130, "Dusk", 7), releaseDate: "2027-03-02" }, { hardcover: hc(131, "Dawn", 8) }];
+    const done = await pick(items, out);
+    expect(done.status).toBe(200);
+    expect(done.body.dates).toEqual([{ bookId: "dusk-ada-marsh", date: "2027-03-02" }]);
+    expect((await sql`SELECT book_id, release_date FROM releases ORDER BY book_id`).map((r) => [r.book_id, r.release_date]))
+      .toEqual([["dawn-ada-marsh", null], ["dusk-ada-marsh", "2027-03-02"]]);
+    // Sent without the day it wrote, the undo looks for the destination's and refuses, changing nothing.
+    const before = await everything();
+    expect(await undo({ ...done.body, dates: undefined })).toBe(409);
+    expect(await undo({ ...done.body, dates: [{ bookId: "dusk-ada-marsh", date: "2027-03-03" }] })).toBe(409);
+    expect(await everything()).toEqual(before);
+    expect(await undo(done.body)).toBe(200);
+    expect(await sql`SELECT book_id FROM releases`).toEqual([]);
+  });
+
+  it("an undo refuses dates on any destination but Coming out, and a malformed one", async () => {
+    const done = await pick([{ hardcover: hc(140, "Moth", 1) }]);
+    expect(await undo({ ...done.body, dates: [{ bookId: "moth-ada-marsh", date: null }] })).toBe(409);
+    expect(await undo({ ...done.body, dates: [{ bookId: "moth-ada-marsh", date: "soon" }] })).toBe(400);
+    expect(await undo(done.body)).toBe(200);
+  });
+
+  it("a malformed item, release day or destination is a 400 that writes nothing", async () => {
+    const before = await everything();
+    for (const [picked, destination] of [
+      [[], undefined], [[{ hardcover: hc(150, "", 1) }], undefined], [[{ use: EMBER, releaseDate: "2027-02-30" }], undefined],
+      [[{ hardcover: hc(150, "Vane", 1, { coverUrl: "https://evil.example/x.jpg" }) }], undefined],
+      [[{ hardcover: hc(150, "Vane", -1) }], undefined], [[{ title: "Vane", author: "Ada Marsh" }], undefined],
+      [[{ use: EMBER }], { kind: "owned", format: "ebook" }],
+    ] as const) {
+      expect((await pick(picked, destination)).status).toBe(400);
+    }
+    expect(await everything()).toEqual(before);
+  });
+});
+
+describe("a fixed number of queries (AC-6)", () => {
+  /** n items, half library books with no copy or place, half new Hardcover results. */
+  async function seed(n: number) {
+    await sql`INSERT INTO books (id, title, author_id)
+              SELECT 'shelf-' || g, 'Shelf ' || g, 'ada-marsh' FROM generate_series(1, ${n / 2}) g`;
+    return [
+      ...Array.from({ length: n / 2 }, (_, i) => ({ use: `shelf-${i + 1}` })),
+      ...Array.from({ length: n / 2 }, (_, i) => ({ hardcover: hc(5000 + i, `Fresh ${i}`, i + 1) })),
+    ];
+  }
+  async function counted(n: number, destination: unknown) {
+    await truncateAll(sql);
+    await sql`INSERT INTO users (id, name) VALUES (${USER}, 'Test')`;
+    await sql`INSERT INTO authors (id, name) VALUES ('ada-marsh', 'Ada Marsh')`;
+    await sql`INSERT INTO shelves (id, name, user_id, kind) VALUES ('keep', 'Keep', ${USER}, 'books')`;
+    const items = await seed(n);
+    clock.queries = 0;
+    const done = await pick(items, destination);
+    const queries = clock.queries;
+    expect(done.status).toBe(200);
+    expect(done.body.created).toHaveLength(n / 2);
+    return queries;
+  }
+
+  for (const [name, destination] of [["Physical copy", PHYSICAL], ["Want the audiobook", { kind: "want", format: "audio" }],
+    ["Someday", undefined], ["a shelf", { kind: "shelf", shelfId: "keep" }]] as const) {
+    it(`${name}: 100 books take as many queries as 2`, async () => {
+      const two = await counted(2, destination);
+      const hundred = await counted(100, destination);
+      expect(two).toBeGreaterThan(0);
+      expect(hundred).toBe(two);
+    });
+  }
+});

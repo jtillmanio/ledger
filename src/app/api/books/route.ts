@@ -1,20 +1,14 @@
 import { NextResponse } from "next/server";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { count, destinationShapes, MAX_ID, MAX_PAGES, MAX_POSITION, MAX_WORDS, parseDestination, text } from "@/lib/book-add";
+import { parseHardcover } from "@/lib/book-items";
 import { MAX_LINES } from "@/lib/book-parse";
 import { noteId } from "@/lib/inbox";
-import { COVERS } from "@/lib/hardcover";
-import { addBook, ClosedQuarter, undoAddBooks, type AddBookItem, type Got, type Unparked } from "@/db/writes";
+import { addBook, ClosedQuarter, undoAddBooks, type AddBookItem, type Dated, type Got, type Unparked } from "@/db/writes";
 import { isDay } from "@/lib/finish-date";
 
 export const runtime = "nodejs";
 
-const YEAR_MAX = 3000;
-/** Postgres' integer: `books.hardcover_id`. */
-const INT_MAX = 2_147_483_647;
-/** Authors a Hardcover result lists, at most. */
-const MAX_AUTHORS = 10;
-const MAX_COVER = 300;
 /** What an add may name: a format you own (task 5.17b), a copy you want (task 5.54), *Coming out* (task 5.7) and a new shelf (task 5.1) too. */
 const ADD_SHAPES = { owned: true, want: true, release: true, newShelf: true } as const;
 
@@ -24,7 +18,8 @@ const ADD_SHAPES = { owned: true, want: true, release: true, newShelf: true } as
  *
  * - POST `{ item, destination? }`: an item is `{ use: bookId }` (a library
  *   book the search listed), `{ hardcover: { hardcoverId, title, authors,
- *   year, pages, coverUrl } }` or `{ hand: { title, author, series, position,
+ *   year, pages, coverUrl, series?, position? } }` (a created book keeps its
+ *   series, task 5.55) or `{ hand: { title, author, series, position,
  *   pages, words } }`. The destination is *Add to*'s, Someday when absent, or
  *   a shelf the add makes, `{ kind: 'new_shelf', name }` (*New shelf…*, task
  *   5.1). One transaction; the answer says whether the book was reused, and is
@@ -40,8 +35,9 @@ const ADD_SHAPES = { owned: true, want: true, release: true, newShelf: true } as
  *   the one you own, and the answer's `got` names the book. 409 `{ reason: 'taken', error }` when a new
  *   shelf's name is in use; 409 `{ reason: 'closed', error, period, opensOn }` when the destination is a
  *   quarter not open yet (task 5.34, D-210), and then nothing is written, not even a book typed by hand.
- * - DELETE `{ destination, created, added, statused?, promoted?, unparked?, newShelf?, got?, note? }`: that
- *   add's undo, from an add here or a paste (`/api/books/bulk`); its
+ * - DELETE `{ destination, created, added, statused?, promoted?, unparked?, newShelf?, got?, dates?, note? }`: that
+ *   add's undo, from an add here, a paste or an add of several (`/api/books/bulk`); `dates`, `[{ bookId, date }]`,
+ *   the books an add to *Coming out* gave their own day (task 5.55), each checked against it; its
  *   destination may be a format you own (task 5.17, and here task 5.17b) or a copy you want (task 5.54), `got` the
  *   books whose wanted copy the add made owned, `[{ bookId, unlisted }]` (the undo makes it wanted again);
  *   `statused` is the statuses an On deck add wrote (task 1.7), `promoted` the Unlisted books
@@ -63,7 +59,7 @@ export async function POST(req: Request) {
   if (note === undefined) return NextResponse.json({ error: "note is an inbox note's id" }, { status: 400 });
   if (!item || !destination) {
     return NextResponse.json({
-      error: "item is { use }, { hardcover: { hardcoverId, title, authors, year, pages, coverUrl } } or "
+      error: "item is { use }, { hardcover: { hardcoverId, title, authors, year, pages, coverUrl, series?, position? } } or "
         + "{ hand: { title, author, series, position, pages, words } }; " + destinationShapes(ADD_SHAPES),
     }, { status: 400 });
   }
@@ -104,19 +100,21 @@ export async function DELETE(req: Request) {
   const promoted = body?.promoted === undefined ? [] : ids(body.promoted);
   const unparked = body?.unparked === undefined ? [] : parseUnparked(body.unparked);
   const got = body?.got === undefined ? [] : parseGot(body.got);
+  // Several books to Coming out, each on its own day (task 5.55): the undo checks each against its own.
+  const dates = body?.dates === undefined ? [] : parseDates(body.dates);
   // The add made its shelf (task 5.1): the undo removes it too. An undo never names a new shelf itself.
   const newShelf = body?.newShelf === undefined ? false : typeof body.newShelf === "boolean" ? body.newShelf : undefined;
   const note = reopen(body?.note);
-  if (!destination || !created || !added || !statused || !promoted || !unparked || !got || created.length + added.length === 0
-    || newShelf === undefined || note === undefined) {
+  if (!destination || !created || !added || !statused || !promoted || !unparked || !got || !dates
+    || created.length + added.length === 0 || newShelf === undefined || note === undefined) {
     return NextResponse.json({
       error: "destination, and created, added and (if any) statused and promoted: lists of book ids; unparked, if any, "
-        + "is a list of { bookId, parkedOn }; got, if any, is a list of { bookId, unlisted }; newShelf, if any, is true or false; "
-        + "note, if any, is { id, bookId }",
+        + "is a list of { bookId, parkedOn }; got, if any, is a list of { bookId, unlisted }; dates, if any, is a list of "
+        + "{ bookId, date } (YYYY-MM-DD or null); newShelf, if any, is true or false; note, if any, is { id, bookId }",
     }, { status: 400 });
   }
   const entry = { destination, created, added, statused, promoted, ...(unparked.length && { unparked }), ...(got.length && { got }),
-    ...(newShelf && { newShelf }) };
+    ...(dates.length && { dates }), ...(newShelf && { newShelf }) };
   if (!(await undoAddBooks(userId, entry, note ? { note } : {}))) {
     return NextResponse.json({ error: "Couldn't undo. Something has changed since." }, { status: 409 });
   }
@@ -131,19 +129,9 @@ function parseItem(raw: unknown): AddBookItem | undefined {
     return use && use.length <= MAX_ID ? { use } : undefined;
   }
   if ("hardcover" in i) {
-    const o = (i.hardcover ?? {}) as Record<string, unknown>;
-    const hardcoverId = count(o.hardcoverId, INT_MAX);
-    const title = text(o.title);
-    const authors = Array.isArray(o.authors) && o.authors.length > 0 && o.authors.length <= MAX_AUTHORS
-      ? o.authors.map(text) : [undefined];
-    const year = count(o.year, YEAR_MAX);
-    const pages = count(o.pages, MAX_PAGES);
-    // Only Hardcover's own cover host: the add writes what the search showed, nothing else.
-    const coverUrl = o.coverUrl == null ? null
-      : typeof o.coverUrl === "string" && o.coverUrl.startsWith(COVERS) && o.coverUrl.length <= MAX_COVER ? o.coverUrl : undefined;
-    if (!hardcoverId || !title || authors.some((a) => !a) || year === undefined || pages === undefined
-      || coverUrl === undefined) return undefined;
-    return { hardcover: { hardcoverId, title, authors: authors as string[], year, pages, coverUrl } };
+    // As an add of several reads each of its results (task 5.55), the series and its place included.
+    const hardcover = parseHardcover(i.hardcover);
+    return hardcover ? { hardcover } : undefined;
   }
   if ("hand" in i) {
     const h = (i.hand ?? {}) as Record<string, unknown>;
@@ -184,6 +172,19 @@ function parseGot(raw: unknown): Got[] | undefined {
     const { bookId, unlisted } = v as Record<string, unknown>;
     if (typeof bookId !== "string" || !bookId || bookId.length > MAX_ID || typeof unlisted !== "boolean") return undefined;
     out.push({ bookId, unlisted });
+  }
+  return out;
+}
+
+/** The books an add to Coming out dated on their own day (task 5.55): `{ bookId, date }` each, a real day or null, or undefined when malformed. */
+function parseDates(raw: unknown): Dated[] | undefined {
+  if (!Array.isArray(raw) || raw.length > MAX_LINES) return undefined;
+  const out: Dated[] = [];
+  for (const v of raw) {
+    if (typeof v !== "object" || v === null) return undefined;
+    const { bookId, date } = v as Record<string, unknown>;
+    if (typeof bookId !== "string" || !bookId || bookId.length > MAX_ID || !(date === null || isDay(date))) return undefined;
+    out.push({ bookId, date: date as string | null });
   }
   return out;
 }

@@ -17,6 +17,8 @@ export const MAX_ID = 300;
 export const MAX_PAGES = 20_000;
 export const MAX_WORDS = 10_000_000;
 export const MAX_POSITION = 100_000;
+/** Results checked for one add (task 5.55, D-250): an add from Search takes 100 books at most; a paste keeps MAX_LINES. */
+export const MAX_PICKED = 100;
 
 /**
  * Where the screen says an add is going: Someday, On deck (task 1.7), a year or a quarter (task 2.3,
@@ -75,7 +77,7 @@ export const destinationOf = (t: Target, date: string | null = null): Destinatio
  * An add that made its shelf (task 5.1) says so, and its undo removes the shelf too.
  */
 export async function undoAdd(entry: AddedEntry, note?: { id: number; bookId: string }) {
-  const { destination, created, added, statused, promoted, unparked, newShelf, got } = entry;
+  const { destination, created, added, statused, promoted, unparked, newShelf, got, dates } = entry;
   const res = await fetch("/api/books", {
     method: "DELETE", headers: { "content-type": "application/json" },
     body: JSON.stringify({
@@ -84,6 +86,8 @@ export async function undoAdd(entry: AddedEntry, note?: { id: number; bookId: st
       ...(unparked?.length ? { unparked } : {}), ...(newShelf && { newShelf: true }),
       // A wanted copy the add made the one you own (task 5.54): its undo makes it wanted again.
       ...(got?.length ? { got } : {}),
+      // Several books to Coming out, each on its own day (task 5.55): the undo checks each against its own.
+      ...(dates?.length ? { dates } : {}),
       ...(note && { note }),
     }),
   });
