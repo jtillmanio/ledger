@@ -1306,7 +1306,7 @@ $$;
 -- and CREATE OR REPLACE can't change a function's columns: the DROP below
 -- runs first on every load, finding nothing to cascade to (D-203).
 -- The body is plan_sheet's (task 5.58, TASK-295), which plan_suggestions, below
--- it, calls for the nine groups alone. With p_rest it also lists, last and
+-- it, calls for the thirteen groups alone. With p_rest it also lists, last and
 -- under reason 'everything', the rest of your to_read and unlisted books: those
 -- no group lists, not planned in the target, under the same held rule. That is
 -- *Everything that matches*, which the sheet lists once a filter is on, and
@@ -1680,7 +1680,7 @@ LEFT JOIN follows fo ON fo.book_id = p.book_id
 ORDER BY p.grp, p.ord
 $$;
 
--- plan_sheet's nine groups, with no filter in force: what the sheet opens on.
+-- plan_sheet's thirteen groups, with no filter in force: what the sheet opens on.
 DROP FUNCTION IF EXISTS plan_suggestions(text, text, bigint, date) CASCADE;
 CREATE OR REPLACE FUNCTION plan_suggestions(p_user text, p_target text, p_room bigint, p_today date)
 RETURNS TABLE (book_id text, reason text, detail text, rank int, status text, unlisted boolean,
