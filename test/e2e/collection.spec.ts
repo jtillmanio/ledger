@@ -79,6 +79,8 @@ test("the page is reached from the books nav, and the tab and the format survive
   await expect(tab(page, "Own")).toHaveAttribute("aria-current", "page");
   await expect(chip(page, "Paper")).toHaveAttribute("aria-current", "true");
   await expect(tab(page, "Want")).not.toHaveAttribute("aria-current", /.+/);
+  // The Check's axe, at 390 and 1280px themselves (the floor test runs at the layouts: 360, 768, 1024, 1280).
+  await expectNoAxeViolations(page, AXE);
 });
 
 test("Want it on a gap moves it to Want, with no reload; the series opens by keyboard", BOTH, async ({ page }, info) => {

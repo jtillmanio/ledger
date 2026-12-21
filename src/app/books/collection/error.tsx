@@ -11,7 +11,7 @@ export default function CollectionError({ reset }: { error: Error; reset: () => 
       <p className="plan-error" role="alert">
         <span aria-hidden="true">&times;</span> Couldn&apos;t load your collection.
       </p>
-      <button type="button" className="btn sec" onClick={reset}>Try again</button>
+      <button type="button" className="btn sec cp-retry" onClick={reset}>Try again</button>
     </main>
   );
 }

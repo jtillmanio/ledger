@@ -209,6 +209,9 @@ describe("the route's loading and error states (AC-5)", () => {
     expect(text(host.querySelector("h1"))).toBe("Collection");
     expect(text(host.querySelector('[role="alert"]'))).toMatch(/Couldn.t load your collection/);
     expect(host.innerHTML).not.toMatch(/danger/);
+    // 44px on a phone, as the page's other buttons (globals.css `.cp .btn.cp-retry`).
+    expect(button("Try again")?.classList.contains("cp-retry")).toBe(true);
+    expect(readFileSync("src/app/globals.css", "utf8")).toMatch(/\.cp \.btn\.cp-retry[^{]*\{min-height:44px/);
     await press("Try again");
     expect(reset).toHaveBeenCalledTimes(1);
   });

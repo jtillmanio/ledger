@@ -2364,7 +2364,7 @@ h2.group-head{margin:2.25rem 0 .75rem}
 .cp-tabs a[aria-current]{color:var(--ink);font-weight:600;border-bottom-color:var(--brand)}
 .cp-tabs .n{font-family:var(--mono);font-size:.75rem;font-weight:400;color:var(--muted)}
 .cp .chip{display:inline-flex;align-items:center;min-height:44px;box-sizing:border-box;text-decoration:none}
-.cp .btn.cp-add,.cp .btn.cp-got,.cp .btn.cp-want,.cp-pages .btn{min-height:44px;box-sizing:border-box}
+.cp .btn.cp-add,.cp .btn.cp-got,.cp .btn.cp-want,.cp .btn.cp-retry,.cp-pages .btn{min-height:44px;box-sizing:border-box}
 .cp .cp-lede{margin:.625rem 0 .75rem}
 .cp .plink{color:inherit;text-decoration:underline;text-decoration-color:var(--faint-deco);text-underline-offset:.15em}
 .cp h2.ghead{margin:0}
@@ -2397,7 +2397,7 @@ h2.group-head{margin:2.25rem 0 .75rem}
 .row.sk-bookrow.cp-sk-row{align-items:center}
 @media (min-width:768px){
   .cp-tabs a{min-height:36px}
-  .cp .chip,.cp .btn.cp-add,.cp .btn.cp-got,.cp .btn.cp-want,.cp-pages .btn,.cp :is(.cp-sh,.ghead) a.cp-sname,.cp-op{min-height:32px}
+  .cp .chip,.cp .btn.cp-add,.cp .btn.cp-got,.cp .btn.cp-want,.cp .btn.cp-retry,.cp-pages .btn,.cp :is(.cp-sh,.ghead) a.cp-sname,.cp-op{min-height:32px}
   .cp .menu .opt{min-height:36px}
   .sk.cp-sk-add,.sk.cp-sk-btn{height:32px}
 }
