@@ -188,6 +188,32 @@ describe("the page's frame", () => {
   });
 });
 
+describe("the route's loading and error states (AC-5)", () => {
+  it("loading: the loaded geometry in --sunk, busy, rows that are not the loaded rows", async () => {
+    const { default: Loading } = await import("../src/app/books/collection/loading");
+    host.innerHTML = renderToStaticMarkup(<Loading />);
+    expect(host.querySelector("main")?.getAttribute("aria-busy")).toBe("true");
+    expect(host.querySelectorAll('[role="status"]')).toHaveLength(1);
+    // The head, the two tabs, the three chips, then rows of cover, title, line and the row's button.
+    expect(host.querySelectorAll(".cp-head .sk")).toHaveLength(2);
+    expect(host.querySelectorAll(".cp-tabs .sk")).toHaveLength(2);
+    expect(host.querySelectorAll(".cp-formats .sk")).toHaveLength(3);
+    expect(host.querySelectorAll(".sk-bookrow").length).toBeGreaterThanOrEqual(4);
+    expect(host.querySelectorAll(".cp-row, .book-row, button, a")).toHaveLength(0);
+  });
+
+  it("error: a neutral alert and Try again, nothing danger", async () => {
+    const { default: CollectionError } = await import("../src/app/books/collection/error");
+    const reset = vi.fn();
+    await act(async () => root.render(<CollectionError error={new Error("x")} reset={reset} />));
+    expect(text(host.querySelector("h1"))).toBe("Collection");
+    expect(text(host.querySelector('[role="alert"]'))).toMatch(/Couldn.t load your collection/);
+    expect(host.innerHTML).not.toMatch(/danger/);
+    await press("Try again");
+    expect(reset).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("Own (AC-3)", () => {
   it("reads 3 of 5 on paper, and its button opens the five books in order, the gaps marked", async () => {
     await list({ tab: "own", format: "physical", series: [stormlight()], loose: [], today: TODAY });

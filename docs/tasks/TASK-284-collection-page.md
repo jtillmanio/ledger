@@ -99,7 +99,7 @@ _Approved 2026-12-20 (owner: "approve plan with recommendations")._
 
 **Test strategy:** AC-1's browser half → `test/e2e/collection.spec.ts`; its `npm test` half is TASK-282's and TASK-283's tests (`test/collection.test.ts`, `test/book-copies.test.ts`, `test/add-book.test.ts`), re-run here. AC-2, AC-3, AC-4 → `test/collection-page.test.tsx` (AC-3's keyboard and *Want it* also in the spec). AC-5 → the spec's axe and the ui-verifier walk at every `ui.viewports` width, light and dark.
 
-**Revision 1 (after approval):** `Collection.tsx` split out of the page so its states are tested in vitest; `paste-books.test.tsx` and `query-budget.test.ts` join because they pin the paste's landing and every page's query budget; *Want it*'s name is *Want it: <title> on paper* (axe `label-content-name-mismatch` on the mockup's *Want <title> on paper*).
+**Revision 1 (after approval):** `Collection.tsx` split out of the page so its states are tested in vitest; `paste-books.test.tsx` and `query-budget.test.ts` join because they pin the paste's landing and every page's query budget; *Want it*'s name is *Want it: <title> on paper* (axe `label-content-name-mismatch` on the mockup's *Want <title> on paper*). The icon is Lucide `archive`, the mockup's box (step 5 said `package`). The *Want* slate leaves out the mockup's *or choose I want it on paper from a book's ⋯ in the Library* until that item exists (the fourth part puts it back). Spec review R1 adds `test/loading-states.test.tsx` (the route's skeleton), the error state's test, and `design/mockups-index.md` and `mockups.html` showing what ships.
 
 **Risks:** the e2e budget (one spec, few tests); the rail's height at 834px.
 

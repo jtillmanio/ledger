@@ -16,6 +16,8 @@ const routes: [string, string][] = [
   ["/books/plan", "../src/app/books/plan/loading"],
   ["/books/shelves", "../src/app/books/shelves/loading"],
   ["/books/shelves/[id]", "../src/app/books/shelves/[id]/loading"],
+  // Collection (task 5.54, TASK-284): the head, the tabs, the format chips, a group head and its rows.
+  ["/books/collection", "../src/app/books/collection/loading"],
   ["/books", "../src/app/books/loading"],
   ["/inbox", "../src/app/inbox/loading"],
   // The parked review (task 5.15, TASK-111): its rows and their verbs' box, then Done reviewing.
