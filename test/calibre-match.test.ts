@@ -58,7 +58,7 @@ describe("source names (task 5.56)", () => {
 
   it("compares a source's name as a title and author are compared (extract's clean and key)", () => {
     const m = new LedgerIndex([yours], [hardcover]).match({ calibreId: 7, title: "harry potter and the philosophers stone", authors: ["JK Rowling"] }, new Set());
-    expect(m.book?.id).toBe("yours");
+    expect({ status: m.status, book: m.book?.id, bySource: m.bySource }).toEqual({ status: "matched", book: "yours", bySource: true });
   });
 
   it("AC-4: an exact title and author wins over another book's source name, and names that book", () => {

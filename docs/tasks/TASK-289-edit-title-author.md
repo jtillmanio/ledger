@@ -27,6 +27,8 @@ You can change a Hardcover result's title or author before adding it, and any bo
 - **Draw it first:** the `add` and `bookdetail` frames, phone, tablet and desktop.
 - The browser suite is near its ceiling (D-161, 6 min a shard): prove in vitest what vitest can, keep new specs to what needs a browser, and read CI's `e2e-budget` summary.
 - Decisions: D-251, D-61, D-94, D-157. Rules: `.claude/rules/ui.md`. Design: `design/mockups.html` § `add`, `bookdetail`. Hard rule 6.
+- *From TASK-288 (5.56, PR #525):* the data layer is built (D-264). The add takes Hardcover's name beside yours: `HardcoverItem.hardcoverTitle` / `hardcoverAuthor` (`src/db/writes.ts`; a field equal to Hardcover's, or left out, marks nothing), so this task's route sends both. The sheet's writes exist: `setBookName` (answers `empty`, `taken` naming the book, or `same`), `useSourceName` (*Use Hardcover's* / *Use Calibre's*, null when there is nothing to take) and `undoBookName` (false once the name has moved on); the routes and an undo-token check are this task's.
+- *From TASK-288 (5.56, PR #525), open question for the plan:* a name typed on the sheet for a book Calibre doesn't have yet records no source name, so a later sync can't find it by its old name and could create a second book. Seed a `hardcover` row from the name before the edit when the book has a `hardcover_id`? (It may be the workbook's spelling, not Hardcover's.) Also: `setBookName` seeds the `calibre` row's author from the Ledger's spelling; where it differs from Calibre's only in punctuation (*J.K.* / *J. K.*), the first sync rewrites the row once and clears `hidden`.
 
 ## Acceptance criteria
 

@@ -1,7 +1,7 @@
 ---
 id: TASK-288
 title: 5.56 Your own title or author on a Hardcover book (1 of 3) — a name that is yours, and the sync that respects it
-status: In progress
+status: Review
 depends_on: []
 size: M
 model: opus
@@ -32,7 +32,7 @@ A title or author you typed is kept through every sync, and the book still finds
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves the `npm test` half):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves the `npm test` half):
 (proposed; the owner agrees it by merging or edits it first)
 `npm test`: adding Hardcover's *Harry Potter and the Philosopher's Stone*
 under *Harry Potter and the Sorcerer's Stone* saves your title with
@@ -45,11 +45,11 @@ syncs update it as they do today; its Undo puts yours back. A book whose
 name you never typed follows Calibre as now. In the browser (0.11) at 390
 and 1280px: the title is edited before the add and on the sheet, the
 Inbox row opens the list and goes once it is empty; axe passes.
-- [ ] AC-2: Given a title typed and an author not, the sync keeps the title and updates the author as it does today.
-- [ ] AC-3: Given your title equal to the source's, case aside, no difference is listed.
-- [ ] AC-4: Given a Calibre book that matches one book by its source name and another by title and author, the exact title and author wins and the run's report names the other.
-- [ ] AC-5: Given *Use Calibre's* where another live book has that title and author, it is refused with that book's title and changes nothing.
-- [ ] AC-6: A sync over an unchanged library writes nothing for a book with a typed name and lists nothing under *in*.
+- [x] AC-2: Given a title typed and an author not, the sync keeps the title and updates the author as it does today.
+- [x] AC-3: Given your title equal to the source's, case aside, no difference is listed.
+- [x] AC-4: Given a Calibre book that matches one book by its source name and another by title and author, the exact title and author wins and the run's report names the other.
+- [x] AC-5: Given *Use Calibre's* where another live book has that title and author, it is refused with that book's title and changes nothing.
+- [x] AC-6: A sync over an unchanged library writes nothing for a book with a typed name and lists nothing under *in*.
 
 ## Out of scope
 
@@ -74,9 +74,10 @@ Inbox row opens the list and goes once it is empty; axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- TASK-289: the add's `hardcoverTitle` / `hardcoverAuthor` and the sheet's `setBookName`, `useSourceName`, `undoBookName` exist in `src/db/writes.ts`; a sheet edit seeds no `hardcover` row (approved at plan)
-- TASK-290: `bookNameDifferences()` exists in `src/db/queries.ts`; *Keep mine* (`hidden = true`) and its undo, and the UI, are TASK-290's (approved at plan)
-- Decision: the 5.56 schema answer, marks on `books` and `book_source_names` rows only for a book with a typed name (approved at plan)
+- TASK-289: the add's `hardcoverTitle` / `hardcoverAuthor` and the sheet's `setBookName`, `useSourceName`, `undoBookName` exist in `src/db/writes.ts`; the routes and the undo-token check are TASK-289's (approved at plan) → docs/tasks/TASK-289-edit-title-author.md § Context
+- TASK-289, open question for its plan: a sheet edit seeds no `hardcover` row, so a book Calibre doesn't have yet can't be found by its old name; and `setBookName` seeds the `calibre` author from the Ledger's spelling (spec review R1, non-blocking) (approved at plan) → docs/tasks/TASK-289-edit-title-author.md § Context
+- TASK-290: `bookNameDifferences()` exists in `src/db/queries.ts`; *Keep mine* (`hidden = true`) and its undo, and the UI, are TASK-290's (approved at plan) → docs/tasks/TASK-290-source-name-differs-notice.md § Context
+- Decision: the 5.56 schema answer, marks on `books` and `book_source_names` rows only for a book with a typed name (approved at plan) → docs/review/decisions.md § D-264
 
 ## Plan
 
@@ -131,13 +132,15 @@ theirs); a decisions row for the schema answer.
 
 _Filled by /implement-task. One line per round._
 
+- Verify R1 PASS | CI R1 PASS (every area, 10 shards; Vercel pass) | Schema R1 APPROVE (2 MINOR: a lost space; an "Unknown" source author *Use Calibre's* could take) | Spec R1 APPROVE (asked for a test for the empty-author fix) → fixed, ecfb5a8b | Verify R2 PASS | CI R2 PASS | Schema R2 APPROVE | Spec R2 APPROVE | Audit R1 PASS (one non-discriminating matcher test strengthened at close-out)
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2 (both PASS)
+- Review rounds: 2
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0 (one file outside the list, `test/comics-load.test.ts`, which pins every table)
