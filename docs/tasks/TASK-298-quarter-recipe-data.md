@@ -1,7 +1,7 @@
 ---
 id: TASK-298
 title: 5.60 A quarter recipe: the mix you want (1 of 2) — the recipe, and which book fills which slot
-status: In progress
+status: Review
 depends_on: [TASK-294, TASK-295]
 size: M
 model: opus
@@ -29,7 +29,7 @@ The app keeps the mix you want in a quarter and can say which planned book fills
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves the `npm test` half):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves the `npm test` half):
 (proposed; the owner agrees it by merging or edits it first)
 `npm test`: with the recipe *1 long, 2 short, 1 new author* and a 2027-Q1
 holding a 200k and a 50k book by authors you've read and a 60k book by one
@@ -40,11 +40,11 @@ quarter reopens the long slot. The recipe is the same for 2027-Q2, and
 with none saved the sheet draws no slots. In the browser (0.11) at 390 and
 1280px: a recipe is made and changed by keyboard, an open slot sets the
 filters; nothing resolves to `--danger`; axe passes.
-- [ ] AC-2: Given a planned book that finishes inside the quarter, the slot it filled stays filled.
-- [ ] AC-3: Given *1 new author* and a planned book by an author first read last year, it doesn't fill; by one never read, it does, and still does once that book is read.
-- [ ] AC-4: Given a recipe saved over another, Undo puts the old one back exactly; given an empty one, the recipe is gone.
-- [ ] AC-5: Given a count of 0, an unknown kind or a genre not in Calibre's, the write is a 400 that changes nothing.
-- [ ] AC-6: `test/export-tables.test.ts` passes with the new storage, and `docs/03-data-model.md` § 4.1's 5.60 row says *Built*.
+- [x] AC-2: Given a planned book that finishes inside the quarter, the slot it filled stays filled.
+- [x] AC-3: Given *1 new author* and a planned book by an author first read last year, it doesn't fill; by one never read, it does, and still does once that book is read.
+- [x] AC-4: Given a recipe saved over another, Undo puts the old one back exactly; given an empty one, the recipe is gone.
+- [x] AC-5: Given a count of 0, an unknown kind or a genre not in Calibre's, the write is a 400 that changes nothing.
+- [x] AC-6: `test/export-tables.test.ts` passes with the new storage, and `docs/03-data-model.md` § 4.1's 5.60 row says *Built*.
 
 ## Out of scope
 
@@ -70,8 +70,10 @@ filters; nothing resolves to `--danger`; axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- A decisions-log row: the recipe is a `plan_recipe` table, not `jsonb` on `reading_settings`, and its Undo is a save expecting what the save left (approved at plan)
-- Finishing a planned reread takes its row out of the quarter (D-206), so its *A reread* slot reopens; TASK-299 should say so or keep it, and the screen maps an open slot to 5.58's filters (length, genre, owned; *a reread* and *a new author* have none) (approved at plan)
+- A decisions-log row: the recipe is a `plan_recipe` table, not `jsonb` on `reading_settings`, and its Undo is a save expecting what the save left (approved at plan) → docs/review/decisions.md § D-263
+- Finishing a planned reread takes its row out of the quarter (D-206), so its *A reread* slot reopens; TASK-299 should say so or keep it, and the screen maps an open slot to 5.58's filters (length, genre, owned; *a reread* and *a new author* have none) (approved at plan) → docs/tasks/TASK-299-quarter-recipe-screen.md § Context
+- `test/db.ts`' `truncateAll` doesn't empty `plan_recipe` (schema review): a later test that saves a recipe truncates it itself, as `test/plan-recipe.test.ts` does → docs/tasks/TASK-299-quarter-recipe-screen.md § Context
+- An Undo that restores a genre no live book carries any more answers 400 (`UnknownGenre`), not 409 (schema review); it still changes nothing → not tracked: a rare edge with a safe answer, recorded here only
 
 ## Plan
 
@@ -106,13 +108,15 @@ Approved 2026-12-21 (owner: "approve plan with recommendations"; the schema ques
 
 _Filled by /implement-task. One line per round._
 
+- Verify R1 PASS | CI R1 PASS (every area, 2d565998) | Spec R1 APPROVE | Schema R1 APPROVE (1 MINOR: the book's own undated finish counted as an earlier read for *A new author*) → fixed (de41343a) | Verify R2 PASS | CI R2 PASS | Audit R1 PASS (every AC proven; mutations on `recipeFill` fail the AC-2 and AC-3 tests) | Spec R2 APPROVE | Schema R2 APPROVE | Claude PR review: no issues | Close-out check R1 CHANGES (the decisions log's next-ID line) → R2 APPROVE | Drift R1 update first (behind 1; both changed src/db/writes.ts) → rebased | Verify R3 PASS
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 2
+- First-pass AC FAILs: 0 (one MINOR inside AC-3 from the schema review, fixed with a test)
+- Plan revisions after approval: 0 (`test/comics-load.test.ts` gained the table's name: its list names every table, so the new table needed it)
