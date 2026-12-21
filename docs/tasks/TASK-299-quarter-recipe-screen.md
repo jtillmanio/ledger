@@ -27,6 +27,7 @@ You set the mix you want, and the planning sheet shows which parts are filled an
 - Slots follow each placement and Undo without a reload. A year target shows none.
 - The browser suite is near its ceiling (D-161, 6 min a shard): prove in vitest what vitest can, keep new specs to what needs a browser, and read CI's `e2e-budget` summary.
 - Decisions: D-253, D-210, D-222. Rules: `.claude/rules/ui.md`. Design: `design/mockups.html` § `plan` (TASK-294). Hard rule 6.
+- *From TASK-296 (5.58, PR #519):* the filters are state in `PlanBody` (`src/components/PlanSheet.tsx`): `filters` (a `PlanFilters` from `src/lib/plan-filters.ts`, one choice each) and `genreName`. `src/components/PlanFilters.tsx` is controlled: `PlanFilters({ target, filters, genreName, onFilters, matches })`, so an open slot sets the sheet's filters by calling `changeFilters(next, name?)`, which also starts the epoch that drops late answers. A genre's *name* (its `genre` is the dotted path) comes from `/api/plan/filters`' counts or from the choice made, so pass the name when you set a genre from a slot. Setting filters from a slot opens nothing by itself: the *Filters in force* chips and *Clear* show them.
 
 ## Acceptance criteria
 

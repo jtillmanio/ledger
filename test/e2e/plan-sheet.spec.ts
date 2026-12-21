@@ -59,6 +59,7 @@ async function withSql<T>(work: (sql: TestSql) => Promise<T>): Promise<T> {
 }
 
 const clean = () => withSql(async (sql) => {
+  await sql`DELETE FROM book_genres WHERE book_id LIKE 'e2e-ps-%'`;
   await sql`DELETE FROM books WHERE id LIKE 'e2e-ps-%'`;
   await sql`DELETE FROM book_series WHERE id LIKE 'e2e-ps-%'`;
   await sql`DELETE FROM shelves WHERE id LIKE 'e2e-ps-%'`;
@@ -1098,4 +1099,143 @@ test("5.51 Check: at 1280px the side rail lists the next beneath a placed Next i
   expect(under!.x).toBeGreaterThan(top!.x);
   await expectNoHorizontalScroll(page);
   await expectNoAxeViolations(page, AXE);
+});
+
+// --- Task 5.58, 3 of 3 (TASK-296; F-65, D-253): the filter controls -------------------------------------------------
+// *Filter* opens a panel of five filters with the books each leaves; a genre chosen with nothing typed narrows every
+// list and lists *Everything that matches*, the books no group lists. The reads are TASK-295's (test/plan-filters.test.ts
+// holds the `npm test` half of the Check); the states, *Clear*, the late answer and *Placed just now* are
+// test/plan-filter-controls.test.tsx. This is the browser's half: a real genre, the write and its Undo, and the floor.
+
+const FILTER_GENRE = "E2E Filter Genre";
+/**
+ * One To read book of a genre that no group lists: it has no word count (so no *Fits the room left*), no release, no
+ * follow, and the genre has a read this year (so no *A change of genre*), so only *Everything that matches* has it.
+ */
+async function seedFilter() {
+  await seed();
+  await withSql(async (sql) => {
+    await sql`INSERT INTO books (id, title) VALUES (${id("flt")}, 'Sheet Filter Book'), (${id("fltr")}, 'Sheet Filter Read')`;
+    await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${E2E_USER}, ${id("flt")}, 'to_read')`;
+    await sql`INSERT INTO book_status (user_id, book_id, status, finished_on, finished_on_precision)
+      VALUES (${E2E_USER}, ${id("fltr")}, 'read', ${today()}::date, 'exact')`;
+    await sql`INSERT INTO book_genres (book_id, genre) VALUES (${id("flt")}, ${FILTER_GENRE}), (${id("fltr")}, ${FILTER_GENRE})`;
+  });
+}
+const filterButton = (p: Locator) => p.getByRole("button", { name: /^Filter/ });
+const filterPanel = (p: Locator) => p.locator(".pf-panel");
+const genreChip = (p: Locator) => filterPanel(p).locator("fieldset", { hasText: "Genre" }).first().locator("button.chip.dd");
+
+test("5.58 AC-1 (browser): a genre chosen by keyboard with nothing typed lists Everything that matches, placing it writes one reading_plan row with Undo, Clear brings the groups back; axe clean", { tag: ["@at-w390-light", "@at-w1280-light"] }, async ({ page }) => {
+  await seedFilter();
+  const p = await open(page);
+  await expect(group(p, "next_in_series")).toBeVisible();
+  await expect(p.locator(".pf-n")).toHaveText("");
+  await filterButton(p).click();
+  await expect(filterButton(p)).toHaveAttribute("aria-expanded", "true");
+  await expect(filterPanel(p).getByRole("group", { name: "Filters" }).or(filterPanel(p))).toBeVisible();
+
+  // By keyboard: ArrowDown opens the menu on a choice, Esc closes the menu alone and keeps focus on the chip; the find
+  // field narrows the choices, ArrowDown goes to the first one, Enter chooses it and focus returns to the chip.
+  await genreChip(p).focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(filterPanel(p).locator(".menu .opt:focus")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(filterPanel(p).locator(".menu")).toHaveCount(0);
+  await expect(genreChip(p)).toBeFocused();
+  await expect(p).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  await filterPanel(p).getByRole("searchbox", { name: "Find a genre" }).fill(FILTER_GENRE);
+  await page.keyboard.press("ArrowDown");
+  await expect(filterPanel(p).locator(".menu .opt:focus")).toContainText(FILTER_GENRE);
+  await page.keyboard.press("Enter");
+  await expect(filterPanel(p).locator(".menu")).toHaveCount(0);
+  await expect(genreChip(p)).toBeFocused();
+
+  // Only the genre's books are anywhere on the sheet: no group, one book under Everything that matches.
+  const all = group(p, "everything");
+  await expect(all).toBeVisible();
+  await expect(all.getByRole("heading", { level: 3 })).toHaveText("Everything that matches 1");
+  await expect(all.locator("li.ps-row")).toHaveCount(1);
+  await expect(row(all, "flt")).toBeVisible();
+  await expect(group(p, "next_in_series")).toHaveCount(0);
+  await expect(p.locator("section.ps-group")).toHaveCount(1);
+  await expect(p.locator(".pf-force").getByRole("button")).toHaveText([`Take off ${FILTER_GENRE}×`, "Clear the filters"]);
+  await expect(p.locator(".pf-n")).toHaveText("1 book matches");
+
+  // A filtered book is placed as any other: one reading_plan row, one Undo.
+  await putIn(all, "flt");
+  await expect(row(all, "flt").locator(".ps-done")).toHaveText(new RegExp(`^✓ In Q${NOW_Q} ·`));
+  expect((await planOf("flt")).map(([period]) => period)).toEqual([QT]);
+  await undoIn(all, "flt").click();
+  await expect(row(all, "flt").getByRole("button", { name: /^Put in/ })).toBeVisible();
+  expect(await planOf("flt")).toEqual([]);
+
+  await noDanger(page, p);
+  await expectNoAxeViolations(page, AXE);
+
+  // Clear: the sheet as it opened, and focus on Filter.
+  await p.locator(".pf-force").getByRole("button", { name: "Clear the filters" }).click();
+  await expect(group(p, "next_in_series")).toBeVisible();
+  await expect(all).toHaveCount(0);
+  await expect(p.locator(".pf-force")).toHaveCount(0);
+  await expect(filterButton(p)).toBeFocused();
+  await expect(filterButton(p)).toHaveText("Filter");
+});
+
+test("5.58 AC-6: the filters at every width, light and dark: the panel, a menu, a filter in force, nothing matching; named 44px controls on the phone, no sideways scroll, contrast, nothing red, axe, screenshots", { tag: "@at-w390-light" }, async ({ page }, info) => {
+  test.setTimeout(180_000); // six widths, four states each, two themes: a contrast walk and an axe run in every one
+  await seedFilter();
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    for (const [width, height] of [[360, 780], [390, 844], [412, 915], [768, 1024], [1024, 768], [1280, 800]]) {
+      await page.setViewportSize({ width, height });
+      const p = await open(page);
+      const min = width < 768 ? 44 : 24;
+      const sized = async (scope: Locator, what: string) => {
+        const boxes = await scope.evaluateAll((els) => els.map((el) => ({
+          name: (el.getAttribute("aria-label") ?? el.textContent ?? "").trim(), height: el.getBoundingClientRect().height,
+        })));
+        expect(boxes.length, what).toBeGreaterThan(0);
+        for (const b of boxes) {
+          expect(b.name.length, `${what}: a control has a name`).toBeGreaterThan(0);
+          expect(b.height, `${what} ${b.name} at ${width}px`).toBeGreaterThanOrEqual(min);
+        }
+      };
+      const check = async (state: string) => {
+        await expectNoHorizontalScroll(page);
+        expect(await contrastFailures(page), `${state} ${width}px ${scheme}`).toEqual([]);
+        await noDanger(page, p);
+        await expectNoAxeViolations(page, AXE);
+        await screenshot(page, info, `5.58-plan-sheet-${state}-${width}-${scheme}`);
+      };
+
+      // The panel, then the Genre menu open inside it.
+      await filterButton(p).click();
+      await expect(filterButton(p)).toHaveAccessibleName(/^Filter/);
+      // The counts are read when it opens: the choices are drawn once they are in.
+      await expect(filterPanel(p).getByRole("button", { name: /^Short/ })).toBeVisible();
+      await sized(p.locator(".pf-row button"), "Filter");
+      await sized(filterPanel(p).locator("button"), "the panel");
+      await check("panel");
+      await genreChip(p).click();
+      await expect(genreChip(p)).toHaveAttribute("aria-expanded", "true");
+      await expect(filterPanel(p).getByRole("searchbox", { name: "Find a genre" })).toBeVisible();
+      await sized(filterPanel(p).locator(".menu .opt, .menu .find"), "the Genre menu");
+      await check("menu");
+
+      // A genre in force: in words, removable, the count announced; *Everything that matches* below the groups.
+      await filterPanel(p).getByRole("searchbox", { name: "Find a genre" }).fill(FILTER_GENRE);
+      await filterPanel(p).locator(".menu .opt").first().click();
+      await expect(p.locator(".pf-n")).toHaveText("1 book matches");
+      await sized(p.locator(".pf-force button"), "the filters in force");
+      await check("filtered");
+
+      // Nothing matching: named, with *Clear the filters*.
+      await filterPanel(p).getByRole("button", { name: /^Audiobook/ }).click();
+      await expect(p.locator(".pf-none-line")).toHaveText(`Nothing matches ${FILTER_GENRE} and Audiobook.`);
+      await sized(p.locator(".pf-none button"), "nothing matches");
+      await check("none");
+    }
+  }
 });

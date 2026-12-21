@@ -7361,7 +7361,7 @@ it is converted.
     the add; the dateless result asks for a date or *No date yet*; a moved
     book's row reads *was 4 May*; nothing resolves to `--danger`; axe passes.
 
-- ☐ 5.58 **Filter the planning sheet by genre, tag, length and what you own** ·
+- ☑ 5.58 **Filter the planning sheet by genre, tag, length and what you own** ·
   M. Owner intake, 2026-12-18: *improve planning a quarter; one idea is search
   by genre/tag* (D-253). The sheet finds a book only by its title, author,
   series or universe, so a mood (*something short*, *some horror*) can't be

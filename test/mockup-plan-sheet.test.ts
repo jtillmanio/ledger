@@ -107,7 +107,7 @@ describe("AC-2 · each part, opened", () => {
     const own = sheet("filters", "phone");
     inOrder(text(own), ["Genre", "Tag", "Length", "Short", "Medium", "Long", "Own it", "Paper", "Audiobook", "Ebook", "Series", "Standalone", "In a series"], "filters");
     const n = (label: string) => Number(new RegExp(`>${label}<span class="n">(\\d+)</span>`).exec(own)![1]);
-    const all = Number(/(\d+) To read books/.exec(text(own))![1]);
+    const all = Number(/(\d+) books: \d+ have no word count/.exec(text(own))![1]);
     expect(n("Standalone") + n("In a series"), "standalone and in a series are all of them").toBe(all);
     const none = Number(/(\d+) have no word count/.exec(text(own))![1]);
     expect(n("Short") + n("Medium") + n("Long") + none, "a book of unknown length is in no length").toBe(all);
