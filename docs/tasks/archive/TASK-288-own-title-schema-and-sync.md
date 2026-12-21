@@ -1,7 +1,7 @@
 ---
 id: TASK-288
 title: 5.56 Your own title or author on a Hardcover book (1 of 3) — a name that is yours, and the sync that respects it
-status: Review
+status: Done
 depends_on: []
 size: M
 model: opus
