@@ -1,7 +1,7 @@
 ---
 id: TASK-297
 title: 5.59 Better reasons: catch up, owned and unread, waiting longest, like your favourites
-status: In progress
+status: Review
 depends_on: [TASK-279, TASK-296]
 size: M
 model: opus
@@ -33,7 +33,7 @@ The planning sheet suggests books to catch up on before a sequel, ones you own a
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim):
+- [x] AC-1 (roadmap **Check:**, verbatim):
 (proposed; the owner agrees it by merging or edits it first)
 `npm test`, target 2027-Q1: series S with book 1 read, 2 and 3 To read and
 book 4 on Coming out for 2027-05-04 suggests book 2 under *Catch up*, with
@@ -45,11 +45,11 @@ and unread*; one only in Calibre isn't; a wanted copy doesn't count.
 is under *Like your favourites* naming it, and with it ranked 11th it
 isn't. No book is listed twice, and none of the four lists a Read, DNF or
 Parked book.
-- [ ] AC-2: Given a series whose new book is out already and not got, or comes out seven months after the target ends, it isn't in *Catch up*; of two that are, the one out sooner comes first.
-- [ ] AC-3: Given a book that qualifies for *Owned and unread* and *Waiting longest*, it is listed once, in the earlier group.
-- [ ] AC-4: Given 5.58's *Short* filter, each new group holds only short books.
-- [ ] AC-5: The existing groups' rows and order are unchanged for a fixture with nothing in the four new ones (`test/plan-suggestions.test.ts`).
-- [ ] AC-6: The new groups: the UX floor (`docs/04-design.md` § 10) is met: each an `h3` in the sheet's heading order, its reason line readable on its own, *Put in* named for its book; contrast holds in light and dark; nothing resolves to `--danger`; screenshots at each `ui.viewports` width.
+- [x] AC-2: Given a series whose new book is out already and not got, or comes out seven months after the target ends, it isn't in *Catch up*; of two that are, the one out sooner comes first.
+- [x] AC-3: Given a book that qualifies for *Owned and unread* and *Waiting longest*, it is listed once, in the earlier group.
+- [x] AC-4: Given 5.58's *Short* filter, each new group holds only short books.
+- [x] AC-5: The existing groups' rows and order are unchanged for a fixture with nothing in the four new ones (`test/plan-suggestions.test.ts`).
+- [x] AC-6: The new groups: the UX floor (`docs/04-design.md` § 10) is met: each an `h3` in the sheet's heading order, its reason line readable on its own, *Put in* named for its book; contrast holds in light and dark; nothing resolves to `--danger`; screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -71,7 +71,11 @@ Parked book.
 
 ## Follow-ups
 
-_Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+- Like your favourites names one favourite on the seed: all ten rows read *Like Light Bringer, #1 in 2026* (a common genre path, ties by title); proposed: at most two books per favourite, the favourites in turn → docs/05-roadmap.md § 5.59b (new; its row in docs/06-tasklist.md § M17 and § Coverage F-65)
+- Catch up offered a book not out yet as the next one's catch-up (spec review) → not tracked: done in this PR (plan revision 5)
+- Like your favourites at rank 10, the edge of the top ten, was untested (test audit) → not tracked: done in this PR (a test in test/plan-suggestions.test.ts)
+- plan_sheet costs about 89 ms on the seed against main's 61 ms (123 ms before the genre lookup was narrowed) → not tracked: reported in PR #521 for the owner to judge
+- The development database is behind main's migrations (no `albums`), so `db:views` fails there; the UI walk ran on the test database with the seed instead → not tracked: the owner refreshes development (`npm run db:refresh`) when they choose
 
 ## Plan
 
@@ -112,7 +116,7 @@ Approved by the owner with its recommendations, 2026-12-20 (`/implement-task TAS
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 FAIL(9 plan-filters) → R2 FAIL(tsc) → R3 FAIL(test_views) → R4 PASS → R5 PASS (after revision 5) | Audit R1 PASS | Spec R1 APPROVE (edge case fixed: revision 5) | Schema R1 APPROVE (2 stale comments fixed) | UI R1 PASS (6 viewports, light and dark) | CI R1 green (full e2e, 10 shards) | Claude PR review: no issues
 
 ## Blocked
 
@@ -120,7 +124,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 5 (3 failed, all fixed)
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 5

@@ -924,6 +924,12 @@ describe("5.59: better reasons", () => {
     expect(groupOf(rows, "hor")).not.toContain("like_favourites");
   });
 
+  it("5.59: ranked 10th, the last of a year's top ten, the Horror book still counts", async () => {
+    await check({ rank: 10 });
+    const rows = await q.planSuggestions(USER, T, DAY);
+    expect(rows.find((r) => r.id === "hor")).toMatchObject({ reason: "like_favourites", detail: "Like Title fav, #10 in 2025" });
+  });
+
   it("AC-2: a new book out already, or seven months after the target ends, is no catch-up; of two, the one out sooner first", async () => {
     // The target ends 2027-04-01: six months after is up to 2027-09-30. Today is 2027-03-10.
     for (const [key, on] of [["a", "2027-09-30"], ["b", "2027-04-15"], ["c", "2027-03-01"], ["d", "2027-11-01"], ["e", "2027-10-01"]]) {
