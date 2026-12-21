@@ -40,3 +40,36 @@ describe("the Calibre matcher, against calibre.py's answers (AC-2)", () => {
     expect(m.similarity).toBeLessThan(0.5);
   });
 });
+
+// Task 5.56 (TASK-288, D-251): a book whose name you typed is also found by what a
+// source calls it; calibre.py has no twin, so the shared fixture passes none.
+describe("source names (task 5.56)", () => {
+  const PHILOSOPHER = "Harry Potter and the Philosopher's Stone";
+  const yours: LedgerBook = { id: "yours", title: "Harry Potter and the Sorcerer's Stone", author: "J.K. Rowling", calibreId: null };
+  const hardcover = { bookId: "yours", title: PHILOSOPHER, author: "J.K. Rowling" };
+  const rec = (calibreId = 7) => ({ calibreId, title: PHILOSOPHER, authors: ["J.K. Rowling"] });
+
+  it("matches a Calibre book on a source's name, where without it the book would be held as a near spelling", () => {
+    expect(new LedgerIndex([yours]).match(rec(), new Set()).status).toBe("proposed");
+    const m = new LedgerIndex([yours], [hardcover]).match(rec(), new Set());
+    expect({ status: m.status, book: m.book?.id, bySource: m.bySource, renamed: m.renamed })
+      .toEqual({ status: "matched", book: "yours", bySource: true, renamed: false });
+  });
+
+  it("compares a source's name as a title and author are compared (extract's clean and key)", () => {
+    const m = new LedgerIndex([yours], [hardcover]).match({ calibreId: 7, title: "harry potter and the philosophers stone", authors: ["JK Rowling"] }, new Set());
+    expect({ status: m.status, book: m.book?.id, bySource: m.bySource }).toEqual({ status: "matched", book: "yours", bySource: true });
+  });
+
+  it("AC-4: an exact title and author wins over another book's source name, and names that book", () => {
+    const exact: LedgerBook = { id: "exact", title: PHILOSOPHER, author: "J.K. Rowling", calibreId: null };
+    const m = new LedgerIndex([yours, exact], [hardcover]).match(rec(), new Set());
+    expect({ book: m.book?.id, bySource: m.bySource, also: m.alsoSource?.id }).toEqual({ book: "exact", bySource: undefined, also: "yours" });
+  });
+
+  it("the Calibre id wins over both, and a source name of a book not live is ignored", () => {
+    const linked: LedgerBook = { id: "linked", title: "Something Else", author: "J.K. Rowling", calibreId: 7 };
+    expect(new LedgerIndex([yours, linked], [hardcover]).match(rec(7), new Set()).book?.id).toBe("linked");
+    expect(new LedgerIndex([], [hardcover]).match(rec(), new Set()).status).toBe("unmatched");
+  });
+});

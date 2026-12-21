@@ -151,6 +151,27 @@ Release, test isolation) and the Hard rules a reviewer checks.
   Calibre's tags as `books.subjects` and its comments, as plain text, as
   `books.summary` (task 3.5, TASK-078; none is NULL, Calibre winning), and
   the ISBN loads nothing until `books.isbn` is approved.
+  **The one exception: a title or author you typed** (task 5.56, D-251,
+  amending D-87). `books.title_by_hand` and `books.author_by_hand` mark a name
+  as yours, and no sync, backfill or refresh replaces it.
+  `book_source_names(book_id, source, title, author, hidden)`, `source`
+  `hardcover` or `calibre`, no `user_id`, is what each source calls the book,
+  kept only for a book with a typed name (owner, at TASK-288's plan gate):
+  `hardcover` from the add that typed it (`HardcoverItem.hardcoverTitle`,
+  `hardcoverAuthor`), `calibre` from the sync, inserted, or updated only when
+  Calibre's name changed, which clears `hidden` (*Keep mine*), and from a name
+  typed on a book Calibre has (`setBookName`, from the name it had). The sync
+  matches a Calibre book on those names too, after its Calibre id and an exact
+  title and author (an exact one wins over another book's source name, and the
+  run's notes name that book; `LedgerIndex`), so your title never makes a
+  second book; the book's other data still follows Calibre. Write a name only
+  through `setBookName`, `useSourceName` (*Use Hardcover's*, *Use Calibre's*:
+  the source's name, its mark cleared, so later syncs update it again) and
+  `undoBookName` (`src/db/writes.ts`), under the add lock and the book's; a
+  title and author another live book has is refused, naming it (D-61). Whether
+  a name differs is derived, never stored (`bookNameDifferences`,
+  `src/db/queries.ts`: a marked field, case aside, `hidden` rows left out).
+  Calibre's columns stay D-133's: your title is never written into Calibre.
 - **Calibre owns a book's groupings and its id; its page count is
   Hardcover's first** (task 1.18b, D-90, D-91; task 1.14c, D-130).
   `calibre_books.csv` also holds Calibre's `calibre_id`, `pages`, `superseries`

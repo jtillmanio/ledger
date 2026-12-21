@@ -28,6 +28,7 @@ When Calibre or Hardcover calls a book something else, the app tells you once, a
 - **Draw it first:** the `capture`, `calibre` and `bookdetail` frames.
 - The browser suite is near its ceiling (D-161, 6 min a shard): prove in vitest what vitest can, keep new specs to what needs a browser, and read CI's `e2e-budget` summary.
 - Decisions: D-251, D-87, D-105, D-133. Rules: `.claude/rules/ui.md`. Design: `design/mockups.html` § `capture`, `calibre`, `bookdetail`. Hard rules 2 and 6.
+- *From TASK-288 (5.56, PR #525):* the derived query exists: `bookNameDifferences(bookId?)` in `src/db/queries.ts` (a marked field only, case aside, `hidden` rows and a source with no name left out, live books only), proven in `test/own-title.test.ts`; this task wires it into the sheet and the Inbox's one wave. *Keep mine* is this task's write (`book_source_names.hidden = true`, with its undo; the sync already clears it when the source's name changes, D-264). *Use Calibre's* is `useSourceName` / `undoBookName` (`src/db/writes.ts`).
 
 ## Acceptance criteria
 

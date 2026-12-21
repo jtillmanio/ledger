@@ -315,6 +315,12 @@ export const books = pgTable("books", {
   // loaded row stays NULL and only createBooks (src/db/writes.ts) stamps one. A fact about the
   // book in a single-user Ledger, not a per-user one (D-91).
   addedAt: timestamp("added_at", { withTimezone: true }),
+  // Task 5.56 (TASK-288, D-251, amending D-87): the title, and the author, are ones you typed, so
+  // no sync replaces them. What each source calls the book is in book_source_names; whether a
+  // name differs from it is derived (`bookNameDifferences`, src/db/queries.ts). A fact about the
+  // book in a single-user Ledger (D-91).
+  titleByHand: boolean("title_by_hand").notNull().default(false),
+  authorByHand: boolean("author_by_hand").notNull().default(false),
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
 }, (t) => ({
   liveSeries: index("books_live_series_idx").on(t.seriesId, t.seriesPosition)
@@ -335,6 +341,23 @@ export const bookGenres = pgTable("book_genres", {
   genre: text("genre").notNull(),
 }, (t) => ({
   pk: primaryKey({ columns: [t.bookId, t.genre] }),
+}));
+
+// What Hardcover and Calibre call a book whose title or author you typed (task 5.56, TASK-288,
+// D-251): kept only for such a book (owner, at TASK-288's plan gate). `hardcover` is written by
+// the add that typed the name; `calibre` by the sync, and by a name typed on a book Calibre has,
+// from the name it had. The sync also matches a Calibre book on these names, so your title never
+// makes a second book. `hidden` is *Keep mine* (TASK-290): a source's changed name clears it.
+// No user_id (D-91).
+export const bookSourceNames = pgTable("book_source_names", {
+  bookId: text("book_id").notNull().references(() => books.id, { onDelete: "cascade" }),
+  source: text("source").notNull(),
+  title: text("title").notNull(),
+  author: text("author").notNull(),
+  hidden: boolean("hidden").notNull().default(false),
+}, (t) => ({
+  pk: primaryKey({ columns: [t.bookId, t.source] }),
+  source: check("book_source_names_source_check", sql`${t.source} IN ('hardcover', 'calibre')`),
 }));
 
 export const releases = pgTable("releases", {

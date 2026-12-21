@@ -23,7 +23,7 @@ const COMICS_TABLES = [
 // Every table holding the books, the owner's settings and the owner: the same
 // rows before and after, compared row by row (AC-2).
 const BOOK_TABLES = [
-  "users", "authors", "book_series", "book_universes", "book_subseries", "books", "book_genres",
+  "users", "authors", "book_series", "book_universes", "book_subseries", "books", "book_genres", "book_source_names",
   "releases", "external_lists", "book_status", "reading_plan", "series_follows", "author_follows",
   "universe_follows", "shelves", "shelf_books", "shelf_follows", "subseries_follows", "reading_settings",
   "plan_acceptance", "quarter_keep", "quarter_planned", "book_copies", "series_reviewed", "calibre_syncs", "calibre_decisions", "calibre_sync_reads", "listen_queue",

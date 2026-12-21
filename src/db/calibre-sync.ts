@@ -10,7 +10,11 @@
  *   universe and position, genres, and its `stated` word count (where it has
  *   one) replace the Ledger's; a field the payload leaves out is left alone,
  *   and null clears it. The page count (Hardcover's first, D-130) is never
- *   touched. A read's date changed on either side: the side that changed wins
+ *   touched. A title or an author you typed stays yours (task 5.56, D-251,
+ *   amending D-87): Calibre's goes to the book's `calibre` row in
+ *   `book_source_names`, written only when it changed, which clears `hidden`.
+ *   A book is also matched by what a source calls it, after its Calibre id and
+ *   an exact title and author. A read's date changed on either side: the side that changed wins
  *   (task 4.4c, D-184, amending D-133), against what the last run left on both
  *   sides (`calibre_sync_reads`), only for a read column the command doesn't
  *   hold (`takeReads`); a book with no record takes nothing in. A matched book
@@ -51,8 +55,8 @@
  */
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import {
-  db, authors, books, bookGenres, bookSeries, bookStatus, bookSubseries, bookUniverses, calibreDecisions, calibreSyncReads,
-  calibreSyncs, readEvents,
+  db, authors, books, bookGenres, bookSeries, bookSourceNames, bookStatus, bookSubseries, bookUniverses, calibreDecisions,
+  calibreSyncReads, calibreSyncs, readEvents,
 } from "@/db";
 import { hardcoverAsker, lookUpBook, Stop, wait, type Lookup } from "@/db/backfill";
 import {
@@ -62,7 +66,7 @@ import {
 import { cleanKey } from "@/lib/book-match";
 import type { Finish } from "@/lib/finish-date";
 import { normalizeLine } from "@/lib/bulk-parse";
-import { LedgerIndex, type CalibreMatch, type LedgerBook } from "@/lib/calibre-match";
+import { LedgerIndex, type CalibreMatch, type LedgerBook, type SourceName } from "@/lib/calibre-match";
 import { slug } from "@/lib/issue-slug";
 
 /** The Calibre columns the Ledger writes back (D-133; `#listened_date`, task 4.4c, D-184). */
@@ -236,7 +240,8 @@ type Decision = { decision: string; bookId: string | null };
 
 type Plan =
   | { kind: "skip"; reason: SyncReport["skipped"][number]["reason"] }
-  | { kind: "match"; book: LedgerRow; author: string; takeId: boolean }
+  /** `alsoSource`: matched by its title and author while another book has this name from a source (task 5.56, AC-4). */
+  | { kind: "match"; book: LedgerRow; author: string; takeId: boolean; alsoSource?: LedgerBook }
   | { kind: "wait"; waiting: Waiting }
   | { kind: "create"; author: string };
 
@@ -250,13 +255,18 @@ async function loadLedger(tx: Tx | typeof db) {
   }));
   const decisions = new Map<number, Decision>((await tx.select().from(calibreDecisions))
     .map((d) => [d.calibreId, { decision: d.decision, bookId: d.bookId }]));
-  return { ledger, decisions };
+  // What Hardcover and Calibre call the books whose name you typed (task 5.56): the matcher finds them by these too.
+  const sources: SourceName[] = await tx.select({ bookId: bookSourceNames.bookId, title: bookSourceNames.title, author: bookSourceNames.author })
+    .from(bookSourceNames).orderBy(bookSourceNames.bookId, bookSourceNames.source);
+  return { ledger, decisions, sources };
 }
 
 /** What a run does with each record: pure, so the lookups before the transaction and the writes in it agree. */
-function planRun(records: CalibreRecord[], library: ReadonlySet<number>, ledger: LedgerRow[], decisions: Map<number, Decision>) {
+function planRun(
+  records: CalibreRecord[], library: ReadonlySet<number>, ledger: LedgerRow[], decisions: Map<number, Decision>, sources: SourceName[],
+) {
   const live = ledger.filter((b) => !b.deleted);
-  const index = new LedgerIndex(live);
+  const index = new LedgerIndex(live, sources);
   const byId = new Map(live.map((b) => [b.id, b]));
   const removed = new Set(ledger.filter((b) => b.deleted && b.calibreId != null).map((b) => b.calibreId!));
   const separate = new Set([...decisions].filter(([, d]) => d.decision === "separate").map(([id]) => id));
@@ -298,7 +308,9 @@ function planRun(records: CalibreRecord[], library: ReadonlySet<number>, ledger:
         continue;
       }
       claimed.add(book.id);
-      plans.set(rec, { kind: "match", book, author: m.author, takeId: book.calibreId !== rec.calibreId });
+      plans.set(rec, {
+        kind: "match", book, author: m.author, takeId: book.calibreId !== rec.calibreId, ...(m.alsoSource && { alsoSource: m.alsoSource }),
+      });
     } else if (m.status === "proposed" && m.book) {
       const sameTitle = cleanKey(m.book.title) === cleanKey(rec.title);
       plans.set(rec, { kind: "wait", waiting: {
@@ -442,8 +454,8 @@ export async function syncCalibre(userId: string, payload: SyncPayload, opts: Sy
   // Hardcover first, outside the transaction: the books this run will create.
   const lookups = new Map<number, Lookup | "unasked">();
   {
-    const { ledger, decisions } = await loadLedger(db);
-    const plans = planRun(payload.records, library, ledger, decisions);
+    const { ledger, decisions, sources } = await loadLedger(db);
+    const plans = planRun(payload.records, library, ledger, decisions, sources);
     const ask = hardcoverAsker(opts.sleep ?? wait, opts.deadline ?? Date.now() + 60_000);
     let budget = Math.max(0, opts.maxLookups ?? MAX_LOOKUPS);
     let stopped = false;
@@ -473,8 +485,8 @@ export async function syncCalibre(userId: string, payload: SyncPayload, opts: Sy
     if (readsMayMove && (await tx.select({ id: calibreSyncReads.calibreId }).from(calibreSyncReads).limit(1)).length) {
       await rankingLock(tx, userId);
     }
-    const { ledger, decisions } = await loadLedger(tx);
-    const plans = planRun(payload.records, library, ledger, decisions);
+    const { ledger, decisions, sources } = await loadLedger(tx);
+    const plans = planRun(payload.records, library, ledger, decisions, sources);
     const names = new Names(tx);
     await names.load();
     const report: SyncReport = {
@@ -487,6 +499,9 @@ export async function syncCalibre(userId: string, payload: SyncPayload, opts: Sy
     for (const [rec, plan] of plans) {
       if (plan.kind === "skip") report.skipped.push({ reason: plan.reason, calibreId: rec.calibreId, title: normalizeLine(rec.title) });
       if (plan.kind === "wait") report.waiting.push(plan.waiting);
+      if (plan.kind === "match" && plan.alsoSource) {
+        report.notes.push(`${normalizeLine(rec.title)}: matched ${plan.book.title} by its title and author, not ${plan.alsoSource.title}, which a source calls by this name`);
+      }
       if (plan.kind !== "create") continue;
       const title = normalizeLine(rec.title);
       const authorName = plan.author || "Unknown";
@@ -551,6 +566,10 @@ export async function syncCalibre(userId: string, payload: SyncPayload, opts: Sy
     const withStatus = new Set(matched.length === 0 ? [] : (await tx.select({ bookId: bookStatus.bookId }).from(bookStatus)
       .where(and(eq(bookStatus.userId, userId), inArray(bookStatus.bookId, matched.map(([, p]) => p.book.id))))).map((r) => r.bookId));
     const authorNames = new Map((await tx.select({ id: authors.id, name: authors.name }).from(authors)).map((a) => [a.id, a.name]));
+    // What Calibre called each matched book whose name you typed, at the last run (task 5.56).
+    const named = current.filter((b) => b.titleByHand || b.authorByHand).map((b) => b.id);
+    const calibreNames = new Map(named.length === 0 ? [] : (await tx.select().from(bookSourceNames)
+      .where(and(inArray(bookSourceNames.bookId, named), eq(bookSourceNames.source, "calibre")))).map((r) => [r.bookId, r]));
     for (const [rec, plan] of matched) {
       const b = byId.get(plan.book.id)!;
       const set: Partial<typeof books.$inferInsert> = {};
@@ -561,8 +580,21 @@ export async function syncCalibre(userId: string, payload: SyncPayload, opts: Sy
         changes.push({ field, from: from ?? null, to: to ?? null });
       };
       const title = normalizeLine(rec.title);
-      change("title", "title", b.title, title);
-      if (plan.author && cleanKey(plan.author) !== cleanKey(plan.book.author)) {
+      // A title or author you typed is yours (task 5.56, D-251, amending D-87): Calibre's goes to its
+      // book_source_names row, and only when it changed, which clears *Keep mine*; an unchanged one writes nothing.
+      if (b.titleByHand || b.authorByHand) {
+        // A Calibre book with no author keeps none here (""): never a name *Use Calibre's* could take.
+        const calibreName = { title, author: plan.author };
+        const had = calibreNames.get(b.id);
+        if (!had) {
+          await tx.insert(bookSourceNames).values({ bookId: b.id, source: "calibre", ...calibreName });
+        } else if (had.title !== calibreName.title || had.author !== calibreName.author) {
+          await tx.update(bookSourceNames).set({ ...calibreName, hidden: false })
+            .where(and(eq(bookSourceNames.bookId, b.id), eq(bookSourceNames.source, "calibre")));
+        }
+      }
+      if (!b.titleByHand) change("title", "title", b.title, title);
+      if (!b.authorByHand && plan.author && cleanKey(plan.author) !== cleanKey(plan.book.author)) {
         const authorId = await names.author(plan.author);
         if (authorId !== b.authorId) {
           set.authorId = authorId;
