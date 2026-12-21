@@ -202,6 +202,19 @@ describe("AC-2: a title typed and an author not", () => {
   });
 });
 
+describe("a source with no author", () => {
+  it("keeps none: it is never a difference, and Use Calibre's on the author changes nothing", async () => {
+    const id = await addTyped();
+    await sync(record(7, PHILOSOPHER));
+    await writes.setBookName(id, { author: "Jo Rowling" });
+    await calibre.syncCalibre(USER, { records: [{ calibreId: 7, title: PHILOSOPHER, authors: [] }], calibreIds: [7], missingColumns: [] });
+    expect((await sources(id)).find((s) => s.source === "calibre")).toMatchObject({ author: "" });
+    expect((await differences(id)).filter((d) => d.source === "calibre" && d.field === "author")).toEqual([]);
+    expect(await writes.useSourceName(id, "calibre", "author")).toBeNull();
+    expect(await bookRow(id)).toMatchObject({ author: "Jo Rowling", author_by_hand: true });
+  });
+});
+
 describe("AC-3: your name equal to the source's, case aside", () => {
   it("lists no difference, and a different one is listed", async () => {
     await sync(record(9, "The Hobbit", "J.R.R. Tolkien"));

@@ -456,7 +456,7 @@ export async function syncCalibre(userId: string, payload: SyncPayload, opts: Sy
   {
     const { ledger, decisions, sources } = await loadLedger(db);
     const plans = planRun(payload.records, library, ledger, decisions, sources);
-    const ask =hardcoverAsker(opts.sleep ?? wait, opts.deadline ?? Date.now() + 60_000);
+    const ask = hardcoverAsker(opts.sleep ?? wait, opts.deadline ?? Date.now() + 60_000);
     let budget = Math.max(0, opts.maxLookups ?? MAX_LOOKUPS);
     let stopped = false;
     for (const [rec, plan] of plans) {
@@ -583,7 +583,8 @@ export async function syncCalibre(userId: string, payload: SyncPayload, opts: Sy
       // A title or author you typed is yours (task 5.56, D-251, amending D-87): Calibre's goes to its
       // book_source_names row, and only when it changed, which clears *Keep mine*; an unchanged one writes nothing.
       if (b.titleByHand || b.authorByHand) {
-        const calibreName = { title, author: plan.author || "Unknown" };
+        // A Calibre book with no author keeps none here (""): never a name *Use Calibre's* could take.
+        const calibreName = { title, author: plan.author };
         const had = calibreNames.get(b.id);
         if (!had) {
           await tx.insert(bookSourceNames).values({ bookId: b.id, source: "calibre", ...calibreName });

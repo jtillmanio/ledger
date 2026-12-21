@@ -1818,7 +1818,8 @@ export type NameDifference = {
 /**
  * Where a title or author you typed differs from what Hardcover or Calibre calls the book (task 5.56, D-251): derived
  * from the book's name, its marks and `book_source_names`, never stored (hard rule 2). Only a field that is yours is
- * compared; two names equal but for case are no difference (AC-3); a source row you kept yours over (`hidden`,
+ * compared; two names equal but for case are no difference (AC-3), nor is a source that has none (a Calibre book with
+ * no author is stored with ""); a source row you kept yours over (`hidden`,
  * *Keep mine*) lists nothing until the source's name changes, which clears it. Live books only (hard rule 4), by
  * title. `bookId` narrows it to one book (the sheet); the Inbox reads them all (TASK-290).
  */
@@ -1832,7 +1833,7 @@ export async function bookNameDifferences(bookId?: string): Promise<NameDifferen
       ('title', b.title, s.title, b.title_by_hand),
       ('author', coalesce(a.name, ''), s.author, b.author_by_hand)
     ) f(field, yours, theirs, mine)
-    WHERE b.deleted_at IS NULL AND f.mine AND lower(f.yours) <> lower(f.theirs)
+    WHERE b.deleted_at IS NULL AND f.mine AND f.theirs <> '' AND lower(f.yours) <> lower(f.theirs)
       AND (${bookId ?? null}::text IS NULL OR b.id = ${bookId ?? null})
     ORDER BY lower(b.title COLLATE "default"), b.id, s.source, f.field DESC`];
 }

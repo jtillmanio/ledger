@@ -3832,7 +3832,7 @@ export async function setBookName(
     const taken = await nameTaken(tx, bookId, title, author);
     if (taken) return taken;
     if (was.calibreId !== null && !was.titleByHand && !was.authorByHand) {
-      const calibre = { title: was.title, author: was.author || "Unknown" };
+      const calibre = { title: was.title, author: was.author };
       // A row left from an earlier name of yours is replaced: until now the book's name was Calibre's (D-87).
       await tx.insert(bookSourceNames).values({ bookId, source: "calibre", ...calibre }).onConflictDoUpdate({
         target: [bookSourceNames.bookId, bookSourceNames.source],
@@ -3855,7 +3855,8 @@ export async function setBookName(
  * *Use Hardcover's* / *Use Calibre's* (task 5.56, D-251): the book takes that source's title, or its author (found or
  * made by name), and the name is no longer yours, so later syncs update it as they do today (D-87). Refuses, writing
  * nothing, a title and author another live book has (`taken`, naming it, D-61). Null, writing nothing, when the book
- * is missing or soft-deleted, has no name from that source, or that field isn't yours.
+ * is missing or soft-deleted, has no name from that source (or, for the author, the source has none), or that field
+ * isn't yours.
  */
 export async function useSourceName(
   bookId: string, source: NameSource, field: "title" | "author",
@@ -3866,7 +3867,8 @@ export async function useSourceName(
     if (!was || !(field === "title" ? was.titleByHand : was.authorByHand)) return null;
     const [theirs] = await tx.select().from(bookSourceNames)
       .where(and(eq(bookSourceNames.bookId, bookId), eq(bookSourceNames.source, source)));
-    if (!theirs) return null;
+    // A source with no author ("") has no author to take.
+    if (!theirs || (field === "author" && !theirs.author)) return null;
     const title = field === "title" ? theirs.title : was.title;
     const author = field === "author" ? theirs.author : was.author;
     const taken = await nameTaken(tx, bookId, title, author);
