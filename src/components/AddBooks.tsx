@@ -13,7 +13,8 @@ import Sheet, { useSheetClose } from "@/components/Sheet";
 import { useUndo } from "@/components/Undo";
 import type { AddBookResult, AddedEntry, Destination, HandItem } from "@/db/writes";
 import {
-  COMING_OUT, destinationOf, OWNED_CHOICES, OWNED_HAVE, OWNED_NAMES, shelfLabel, targetName, undoAdd, type HandStart, type Target,
+  COMING_OUT, destinationOf, OWNED_CHOICES, OWNED_HAVE, OWNED_NAMES, shelfLabel, targetName, undoAdd, WANT_HAVE, WANT_NAMES,
+  type HandStart, type Target,
 } from "@/lib/book-add";
 import { MAX_FIELD } from "@/lib/book-parse";
 import { useQueueListen } from "@/lib/listen-queue";
@@ -64,7 +65,8 @@ const STATUS: Record<string, string> = {
  * Add to is that shelf. A name in use is refused, the reason under the field. *Coming
  * out* (task 5.7; Search and By hand, one book and one date) adds a book you're
  * waiting for, with its release date or *No date yet*, to `/books/releases`.
- * *Year or quarter…* (2.3) opens the plan picker, which sets the target (a year, a
+ * A copy is the second row, *Or a copy* (task 5.54, mockup `add`): *Physical copy*, *Audiobook*, *Want on paper*, *Want the
+ * audiobook*. It is still one choice across both rows, in every mode. *Year or quarter…* (2.3) opens the plan picker, which sets the target (a year, a
  * quarter, On deck or Someday); a result's own *Year or quarter…* opens it for that
  * one book and adds it there. In a sheet the picker is a step swapped inside the same
  * sheet (D-34: never two), heading and focus moving to it, *‹ Add books* back; on
@@ -228,20 +230,22 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
 
   /** The add's toast: one undo entry when it wrote anything, else what it found. Its undo clears the result's *Added*. */
   function tell(result: Added, key: string | undefined, goes: Target, shelf: { id: string; name: string } | null) {
-    const { title, reused, status, created, added, bookId, note: resolved } = result;
+    const { title, reused, status, created, added, bookId, note: resolved, got, has } = result;
     const fromNote = resolved == null ? "" : " · inbox note resolved";
     const where = targetName(goes);
     if (created.length + added.length === 0) {
       // A book with a release keeps it, and one with a status isn't wanted: either way nothing was written (task 5.7).
-      // A format you own it in already is said as that (task 5.17b), not as the book's status: it has its copy.
+      // A format you own it in already is said as that (task 5.17b), not as the book's status: it has its copy. A copy
+      // you want says what it found, the copy you own or the one you want (task 5.54).
       const kept = goes.kind === "shelf" || (goes.kind === "release" && status === null) ? `already on ${where}`
-        : goes.kind === "owned" ? OWNED_HAVE[goes.format] : STATUS[status ?? ""] ?? "kept as it was";
+        : goes.kind === "owned" ? OWNED_HAVE[goes.format]
+          : goes.kind === "want" ? (has === "own" ? OWNED_HAVE : WANT_HAVE)[goes.format] : STATUS[status ?? ""] ?? "kept as it was";
       notify("Already in your library", `${title} · ${kept}${fromNote}`);
       return;
     }
     const entry: AddedEntry = {
       destination: result.destination, created, added, statused: result.statused, promoted: result.promoted,
-      unparked: result.unparked, ...(shelf && { newShelf: true }),
+      unparked: result.unparked, ...(shelf && { newShelf: true }), ...(got && { got }),
     };
     const reopen = resolved == null ? undefined : { id: resolved, bookId };
     push({
@@ -355,8 +359,9 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
       // A shelf's books land on its page (task 5.1), where they joined the end of its order; the shelf this was
       // opened from takes Add books' place in the history, as *Back to <shelf>* does (task 5.25).
       if (home && went.kind === "shelf" && went.shelfId === home.shelfId) router.replace(shelfHref(went.shelfId));
+      // A copy you want has no page of its own to land on until the Collection (task 5.54, TASK-284): the Library.
       else router.push(went.kind === "shelf" ? shelfHref(went.shelfId)
-        : went.kind === "owned" ? `/books/list?owned=${went.format}` : AFTER_ADD);
+        : went.kind === "owned" ? `/books/list?owned=${went.format}` : went.kind === "want" ? "/books/list" : AFTER_ADD);
     }
   }
 
@@ -413,11 +418,20 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
           <button type="button" className="chip" aria-pressed={target.kind === "release"}
             onClick={() => choose({ kind: "release" })}>{COMING_OUT}</button>
         )}
-        {/* What you own (task 5.17, 5.17b, D-132), in every mode: the add marks each book, creating a new one Unlisted. */}
+      </div>
+      {/* A copy (tasks 5.17, 5.17b, 5.54; D-132, D-249), in every mode: what you own, which marks each book (a new one
+          Unlisted), and what you want, which writes a wanted copy and no status. It is one choice with the row above. */}
+      <div className="addto addto-copy" role="group" aria-labelledby="addto-copy-label">
+        <span id="addto-copy-label" className="addto-k">Or a copy</span>
         {OWNED_CHOICES.map((format) => (
           <button key={format} type="button" className="chip"
             aria-pressed={target.kind === "owned" && target.format === format}
             onClick={() => choose({ kind: "owned", format })}>{OWNED_NAMES[format]}</button>
+        ))}
+        {OWNED_CHOICES.map((format) => (
+          <button key={`want-${format}`} type="button" className="chip"
+            aria-pressed={target.kind === "want" && target.format === format}
+            onClick={() => choose({ kind: "want", format })}>{WANT_NAMES[format]}</button>
         ))}
       </div>
       <div id="addto-shelves" role="status" aria-live="polite">

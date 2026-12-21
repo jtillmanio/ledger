@@ -4,7 +4,7 @@ import { count, destinationShapes, MAX_ID, MAX_PAGES, MAX_POSITION, MAX_WORDS, p
 import { MAX_LINES } from "@/lib/book-parse";
 import { noteId } from "@/lib/inbox";
 import { COVERS } from "@/lib/hardcover";
-import { addBook, ClosedQuarter, undoAddBooks, type AddBookItem, type Unparked } from "@/db/writes";
+import { addBook, ClosedQuarter, undoAddBooks, type AddBookItem, type Got, type Unparked } from "@/db/writes";
 import { isDay } from "@/lib/finish-date";
 
 export const runtime = "nodejs";
@@ -15,8 +15,8 @@ const INT_MAX = 2_147_483_647;
 /** Authors a Hardcover result lists, at most. */
 const MAX_AUTHORS = 10;
 const MAX_COVER = 300;
-/** What an add may name: a format you own (task 5.17b), *Coming out* (task 5.7) and a new shelf (task 5.1) too. */
-const ADD_SHAPES = { owned: true, release: true, newShelf: true } as const;
+/** What an add may name: a format you own (task 5.17b), a copy you want (task 5.54), *Coming out* (task 5.7) and a new shelf (task 5.1) too. */
+const ADD_SHAPES = { owned: true, want: true, release: true, newShelf: true } as const;
 
 /**
  * Add one book to a destination (task 1.4c, 1.4f; data model 2.15), from a
@@ -33,12 +33,17 @@ const ADD_SHAPES = { owned: true, release: true, newShelf: true } as const;
  *   resolves that note into the book in the same transaction (task 1.4b); the
  *   answer's `note` says it did. A format you own, `{ kind: 'owned', format }`
  *   (*Physical copy*, *Audiobook*; task 5.17b), writes that format's row: a
- *   library book keeps its status, a created one is Unlisted (D-152). 409 `{ reason: 'taken', error }` when a new
+ *   library book keeps its status, a created one is Unlisted (D-152). A copy you want, `{ kind: 'want', format }`
+ *   (*Want on paper*, *Want the audiobook*; task 5.54, D-249), writes an unnamed wanted copy and no status, a
+ *   created book's included; a book with a copy of that format, owned or wanted, is left as it is, and the answer's
+ *   `has` ('own' or 'want') says which. An add to a format you own that finds the book's unnamed copy wanted makes it
+ *   the one you own, and the answer's `got` names the book. 409 `{ reason: 'taken', error }` when a new
  *   shelf's name is in use; 409 `{ reason: 'closed', error, period, opensOn }` when the destination is a
  *   quarter not open yet (task 5.34, D-210), and then nothing is written, not even a book typed by hand.
- * - DELETE `{ destination, created, added, statused?, promoted?, unparked?, newShelf?, note? }`: that
+ * - DELETE `{ destination, created, added, statused?, promoted?, unparked?, newShelf?, got?, note? }`: that
  *   add's undo, from an add here or a paste (`/api/books/bulk`); its
- *   destination may be a format you own (task 5.17, and here task 5.17b);
+ *   destination may be a format you own (task 5.17, and here task 5.17b) or a copy you want (task 5.54), `got` the
+ *   books whose wanted copy the add made owned, `[{ bookId, unlisted }]` (the undo makes it wanted again);
  *   `statused` is the statuses an On deck add wrote (task 1.7), `promoted` the Unlisted books
  *   it moved onto your list (task 1.21), `unparked` the Parked books it moved there
  *   (task 5.15, `[{ bookId, parkedOn }]`: the undo puts back `parked` and the day), `newShelf` that the add made the shelf
@@ -92,23 +97,26 @@ export async function DELETE(req: Request) {
   if (!userId) return unauthorized();
   const body = await req.json().catch(() => null);
   // An add or a paste to a format you own (task 5.17, 5.17b) is undone here, and an add to *Coming out* (task 5.7).
-  const destination = parseDestination(body?.destination, { owned: true, release: true });
+  const destination = parseDestination(body?.destination, { owned: true, want: true, release: true });
   const created = ids(body?.created);
   const added = ids(body?.added);
   const statused = body?.statused === undefined ? [] : ids(body.statused);
   const promoted = body?.promoted === undefined ? [] : ids(body.promoted);
   const unparked = body?.unparked === undefined ? [] : parseUnparked(body.unparked);
+  const got = body?.got === undefined ? [] : parseGot(body.got);
   // The add made its shelf (task 5.1): the undo removes it too. An undo never names a new shelf itself.
   const newShelf = body?.newShelf === undefined ? false : typeof body.newShelf === "boolean" ? body.newShelf : undefined;
   const note = reopen(body?.note);
-  if (!destination || !created || !added || !statused || !promoted || !unparked || created.length + added.length === 0
+  if (!destination || !created || !added || !statused || !promoted || !unparked || !got || created.length + added.length === 0
     || newShelf === undefined || note === undefined) {
     return NextResponse.json({
       error: "destination, and created, added and (if any) statused and promoted: lists of book ids; unparked, if any, "
-        + "is a list of { bookId, parkedOn }; newShelf, if any, is true or false; note, if any, is { id, bookId }",
+        + "is a list of { bookId, parkedOn }; got, if any, is a list of { bookId, unlisted }; newShelf, if any, is true or false; "
+        + "note, if any, is { id, bookId }",
     }, { status: 400 });
   }
-  const entry = { destination, created, added, statused, promoted, ...(unparked.length && { unparked }), ...(newShelf && { newShelf }) };
+  const entry = { destination, created, added, statused, promoted, ...(unparked.length && { unparked }), ...(got.length && { got }),
+    ...(newShelf && { newShelf }) };
   if (!(await undoAddBooks(userId, entry, note ? { note } : {}))) {
     return NextResponse.json({ error: "Couldn't undo. Something has changed since." }, { status: 409 });
   }
@@ -165,6 +173,19 @@ function reopen(raw: unknown): { id: number; bookId: string } | null | undefined
 function ids(raw: unknown): string[] | undefined {
   if (!Array.isArray(raw) || raw.length > MAX_LINES) return undefined;
   return raw.every((v) => typeof v === "string" && v.length > 0 && v.length <= MAX_ID) ? raw as string[] : undefined;
+}
+
+/** The books an add to a format you own got a wanted copy for (task 5.54): `{ bookId, unlisted }` each, or undefined when malformed. */
+function parseGot(raw: unknown): Got[] | undefined {
+  if (!Array.isArray(raw) || raw.length > MAX_LINES) return undefined;
+  const out: Got[] = [];
+  for (const v of raw) {
+    if (typeof v !== "object" || v === null) return undefined;
+    const { bookId, unlisted } = v as Record<string, unknown>;
+    if (typeof bookId !== "string" || !bookId || bookId.length > MAX_ID || typeof unlisted !== "boolean") return undefined;
+    out.push({ bookId, unlisted });
+  }
+  return out;
 }
 
 /** The Parked books an add unparked (task 5.15): `{ bookId, parkedOn }` each, a real day, or undefined when malformed. */

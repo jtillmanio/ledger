@@ -28,6 +28,7 @@ Any mix of library books and Hardcover results can be added to one place in one 
 - Two items that turn out to be one book (the same Hardcover id, or title and author) are written once.
 - Decisions: D-250, D-61, D-94, D-152, D-211. Rules: `.claude/rules/schema.md`. Hard rules 3 and 4.
 - *From TASK-285 (5.55, PR #510):* a single add saves no series for a Hardcover result today (`HardcoverItem` in `src/db/writes.ts` carries none, and `newBookRow` writes `series: null`), so AC-2's *one series* needs the item to carry it. A listed book has `series` and `position`: in a series list, the series that was opened.
+- *From TASK-283 (5.54, PR #520):* `writeDestination` takes a `want` destination (`{ kind: "want", format }`), and an add to *Own* answers `got` (`[{ bookId, unlisted }]`), the unnamed wanted copies it used up, which the Undo entry carries back to `undoCopies` (`src/db/writes.ts`). Adding many at once must carry both: the destination's `want` shape in the request, and `got` in the `AddedEntry` the Undo sends.
 
 ## Acceptance criteria
 

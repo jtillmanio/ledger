@@ -83,6 +83,9 @@ test.beforeAll(clean);
 test.afterAll(removeAll);
 
 async function floor(page: Page) {
+  // The review's first line in the middle of the screen: at the top of a page made taller by Add to's second row
+  // (task 5.54) its last row sits under the sticky Add bar, and target-size counts a covered target.
+  await page.getByRole("textbox", { name: /^Title, line 1$/ }).evaluate((el) => el.scrollIntoView({ block: "center" }));
   await expectNoHorizontalScroll(page);
   await expectNoAxeViolations(page, AXE);
   expect(await contrastFailures(page)).toEqual([]);
@@ -153,10 +156,11 @@ async function pasteTo(page: Page, text: string) {
   const paste = page.getByRole("group", { name: "Add by" }).getByRole("button", { name: "Paste a list" });
   await hydrated(paste);
   await paste.click();
-  const addTo = page.getByRole("group", { name: "Add to" });
-  await expect(addTo.getByRole("button", { name: "Audiobook" })).toHaveAttribute("aria-pressed", "false");
-  await addTo.getByRole("button", { name: "Physical copy" }).click();
-  await expect(addTo.getByRole("button", { name: "Physical copy" })).toHaveAttribute("aria-pressed", "true");
+  // The copies are Add to's second row (task 5.54).
+  const addTo = page.getByRole("group", { name: "Or a copy" });
+  await expect(addTo.getByRole("button", { name: "Audiobook", exact: true })).toHaveAttribute("aria-pressed", "false");
+  await addTo.getByRole("button", { name: "Physical copy", exact: true }).click();
+  await expect(addTo.getByRole("button", { name: "Physical copy", exact: true })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("textbox", { name: /^One book per line/ }).fill(text);
   await page.getByRole("button", { name: "Check 3 lines" }).click();
   await expect(page.locator(".review .vcheck")).toHaveText(["in library", "in library", "new"]);

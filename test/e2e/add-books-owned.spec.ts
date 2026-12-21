@@ -3,7 +3,9 @@
 // hand, in a real browser. The two chips are in every mode and keep their choice when you switch (AC-2); a
 // result's button and By hand's submit say *Add to Physical copy* / *Add to Audiobook* (AC-3); each add writes
 // what the roadmap Check says and its Undo takes back exactly that (AC-1); and Search with a format chosen
-// meets the UX floor (AC-5). Search asks Hardcover from the server, where page.route can't see it, so the
+// meets the UX floor (AC-5). Task 5.54 (TASK-283) makes *Add to* two rows, the plan's places and *Or a copy*, with
+// *Want on paper* and *Want the audiobook* beside the two formats: one Hardcover add to *Want on paper* is proved
+// here, and the floor test reads both rows at 44px on the phone. Search asks Hardcover from the server, where page.route can't see it, so the
 // answers are seeded as hardcover_cache rows under the keys the route asks (test/e2e/book-search.spec.ts does
 // the same). The books are made here under `E2E Oadd` titles, which no other spec uses, and removed after.
 import { expect, test, type Page } from "@playwright/test";
@@ -94,7 +96,8 @@ const madeBook = (title: string) => withSql((sql) => sql<{ id: string; gone: boo
   LEFT JOIN book_copies oc ON oc.book_id = b.id
   WHERE b.title = ${title} GROUP BY b.id, s.status`);
 
-const addTo = (page: Page) => page.getByRole("group", { name: "Add to" });
+/** *Add to*'s two rows (task 5.54): the plan's places, then *Or a copy*; every choice is one of the one choice. */
+const addTo = (page: Page) => page.locator(".addb .addto");
 const chip = (page: Page, name: string) => addTo(page).getByRole("button", { name, exact: true });
 const mode = (page: Page, name: string) => page.getByRole("group", { name: "Add by" }).getByRole("button", { name, exact: true });
 const toast = (page: Page) => page.locator(".toast-region");
@@ -107,7 +110,7 @@ async function open(page: Page) {
 }
 
 /** Search for `q` (the cache answers it) with `format` chosen in Add to. */
-async function search(page: Page, q: string, format: "Physical copy" | "Audiobook") {
+async function search(page: Page, q: string, format: "Physical copy" | "Audiobook" | "Want on paper") {
   await open(page);
   await chip(page, format).click();
   await expect(chip(page, format)).toHaveAttribute("aria-pressed", "true");
@@ -277,29 +280,54 @@ test("Undo of an add to Someday whose created book has since gained a Calibre id
   expect(await madeBook(CALIBRE.title)).toMatchObject([{ id: made.id, gone: false, status: "to_read" }]);
 });
 
-test("Search with Physical copy chosen meets the UX floor: named toggles of 32px or more on a phone, axe, no sideways scroll, nothing on --danger (AC-5)", FLOOR, async ({ page }, info) => {
+test("a Hardcover result added to Want on paper creates one book with no status and one wanted copy; Undo removes both (task 5.54, AC-1)", ONCE, async ({ page }) => {
+  await search(page, HC_QUERY, "Want on paper");
+  const add = resultButton(page, "Add to Want on paper", HC.title);
+  await hydrated(add);
+  await add.click();
+  await expect(toastLabel(page)).toHaveText("Added to Want on paper");
+  const wanted = () => withSql((sql) => sql<{ state: string; format: string; name: string | null }[]>`
+    SELECT c.state, c.format, c.name FROM book_copies c JOIN books b ON b.id = c.book_id WHERE b.hardcover_id = ${HC.id}`);
+  // The Hardcover test above made this book and removed it: only the live one is this add's.
+  const live = async () => (await madeBook(HC.title)).filter((b) => !b.gone);
+  // No status, not even Unlisted, and no owned copy: the book is on Want and nowhere else.
+  expect(await live()).toMatchObject([{ status: null, copies: ["physical"] }]);
+  expect(await wanted()).toEqual([{ state: "want", format: "physical", name: null }]);
+
+  await toast(page).getByRole("button", { name: "Undo" }).click();
+  await expect.poll(live).toEqual([]);
+  expect(await wanted()).toEqual([]);
+});
+
+test("Search with Physical copy chosen meets the UX floor: both Add to rows are named toggles, 44px on a phone, axe, no sideways scroll, nothing on --danger (AC-5)", FLOOR, async ({ page }, info) => {
   await search(page, FLOOR_BOOK.title, "Physical copy");
   await expect(resultButton(page, "Add to Physical copy", FLOOR_BOOK.title)).toBeVisible();
   const phone = (page.viewportSize()?.width ?? 0) < 768;
 
   // Every Add to choice is a real button with a name and a pressed state; the chosen one is the only one pressed.
+  // Two rows, each its own group, and one choice across both (task 5.54).
+  await expect(page.getByRole("group", { name: "Add to" }).getByRole("button")).toHaveText([
+    "Someday", "On deck", "Year or quarter…", "Shelf…", "Coming out"]);
+  await expect(page.getByRole("group", { name: "Or a copy" }).getByRole("button")).toHaveText([
+    "Physical copy", "Audiobook", "Want on paper", "Want the audiobook"]);
   const chips = await addTo(page).getByRole("button").all();
-  expect(chips.length).toBeGreaterThanOrEqual(7);
+  expect(chips.length).toBe(9);
   expect(await addTo(page).getByRole("button", { pressed: true }).allTextContents()).toEqual(["Physical copy"]);
   for (const c of chips) {
     const box = (await c.boundingBox())!;
-    // 32px on a phone, as every Add to chip is (design §10: small buttons 32px, 24px absolute floor; owner, TASK-123).
-    expect(box.height, await c.innerText()).toBeGreaterThanOrEqual(phone ? 32 : 24);
+    // 44px on a phone, every chip, the second row included (owner, TASK-283's plan gate: this replaces TASK-123's
+    // 32px; docs/04-design.md § 10), 32px from 768px.
+    expect(box.height, await c.innerText()).toBeGreaterThanOrEqual(phone ? 44 : 32);
     expect(box.width).toBeGreaterThanOrEqual(24);
   }
-  for (const name of ["Physical copy", "Audiobook"]) {
+  for (const name of ["Physical copy", "Audiobook", "Want on paper", "Want the audiobook"]) {
     const { "background-color": bg, color, "border-color": border } = await computedStyle(chip(page, name), ["background-color", "color", "border-color"]);
     for (const token of ["--danger", "--danger-soft"]) {
       const danger = await tokenColour(page, token);
       expect([bg, color, border], `${name} against ${token}`).not.toContain(danger);
     }
   }
-  // At 360px (w360-light, the floor's phone, 0.17) the seven chips wrap and nothing scrolls sideways.
+  // At 360px (w360-light, the floor's phone, 0.17) the nine chips wrap and nothing scrolls sideways.
   await floor(page);
   await screenshot(page, info, "add-owned-search");
 });

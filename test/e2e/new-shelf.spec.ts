@@ -265,6 +265,9 @@ test("create a shelf, add a book from its page, Back to it, then Back to Shelves
     await expect(anyBack(page)).toHaveCount(0);
     await addFromSearch(page, QUERY, name, BOOK.title);
     await expect(backTo(page, name)).toBeVisible();
+    // The add scrolled the page: back at the top, so the sticky bar covers none of Add to's chips (target-size
+    // counts a covered target; Add to is two rows since task 5.54, which makes the page taller).
+    await page.evaluate(() => window.scrollTo(0, 0));
     await expectNoAxeViolations(page, AXE);
 
     await backTo(page, name).click();

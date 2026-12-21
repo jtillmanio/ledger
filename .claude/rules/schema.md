@@ -458,11 +458,23 @@ Release, test isolation) and the Hard rules a reviewer checks.
   from *Paste a list* (`addBooks`) or *Search* and *By hand* (`addBook`, task
   5.17b), goes through `writeDestination`: an unnamed copy, once; a book that
   owns the format keeps what it has and it isn't the add's; one whose unnamed
-  copy is *wanted* gets nothing yet (TASK-283 makes it the owned one); a created
-  book is Unlisted. Its undo is `undoOwned`, which deletes only the copies the add
-  wrote and refuses once one is named or a read names it. It and `undoRelease`
-  treat any other copy on a book the add created, a wanted one too, as added
-  since, and refuse.
+  copy is *wanted* has that copy made the one you own (`makeOwned`, a book with
+  no status Unlisted): it is the add's, and the entry's `got` names the book
+  and whether the add gave it Unlisted; a created book is Unlisted. **An add to a
+  copy you want** (`{ kind: 'want', format }`, TASK-283; every mode) writes an
+  unnamed `want` copy for each book with no copy of the format, owned or
+  wanted, under any name, and **no status, not even for a book it created**;
+  `addBook` answers `has` (`own` or `want`) when it wrote nothing. Both lock
+  the books in id order first. The undo of both is `undoCopies`, which deletes
+  only the copies the add wrote and refuses once one is named or a read names it;
+  a copy in `got` goes back through `wantAgain` (wanted again; its Unlisted
+  status goes only while it has no rating, note, finish, start or place), and a
+  created book must be a bare Unlisted (owned) or have no status (want). It,
+  `undoRelease` and `undoInside`'s other branches (Someday, a plan period, a
+  shelf) treat any copy on a book the add created, a wanted one too, as added
+  since, and refuse. *Remove* on Coming out (`removeWanted`, not its undo)
+  refuses a book you own or want a copy of (`copies`, 409): its soft delete
+  would take the copy off the Collection too.
   Removing a copy deletes its row (it is no catalog row).
   **A read can name its copy**: `read_events.copy_id`, NULL when not said,
   emptied when the copy goes (`ON DELETE SET NULL`), so the read stays; the

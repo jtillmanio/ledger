@@ -15,6 +15,10 @@
  * whatever its status, and a new one is created Unlisted (D-152). A book that
  * owns that format already is *already owned*: skipped, and not counted, so
  * *Add N books* counts only the rows the paste writes (task 5.17b).
+ *
+ * To a copy you want (`want`, task 5.54) a book you have gets that format's wanted copy whatever its status, and a
+ * new one is created with no status. A book that owns the format (*already owned*) or wants it, under any name
+ * (*already wanted*), is skipped and not counted.
  */
 import type { OwnedFormat } from "@/db/writes";
 import { bookKey, type BookCells, type BookLine } from "./book-parse";
@@ -24,7 +28,11 @@ import type { Group, Option } from "./bulk-review";
  * A library book, as the check names it. `status` is yours, null when it has none; `owned` the formats you own it
  * in (task 5.17b), none when absent.
  */
-export type LibraryBook = { bookId: string; title: string; author: string | null; status: string | null; owned?: OwnedFormat[] };
+export type LibraryBook = {
+  bookId: string; title: string; author: string | null; status: string | null; owned?: OwnedFormat[];
+  /** The formats you want it in, under any name (task 5.54). */
+  wanted?: OwnedFormat[];
+};
 
 /** What the library check said about one title and author. */
 export type BookAnswer = {
@@ -97,6 +105,18 @@ const MARKS: Record<OwnedFormat, string> = {
   audio: "In your library: marks the audiobook as yours.",
 };
 
+/** What a book you have does on its way to a copy you want (task 5.54). */
+const WANTS: Record<OwnedFormat, string> = {
+  physical: "In your library: adds its paper copy to Want.",
+  audio: "In your library: adds its audiobook to Want.",
+};
+
+/** A book you have that wants the format already (task 5.54): nothing to write. */
+const WANTED_ALREADY: Record<OwnedFormat, string> = {
+  physical: "Already wanted on paper.",
+  audio: "Already want the audiobook.",
+};
+
 /** A book you have that owns the format already (task 5.17b): nothing to write. */
 const OWNED_ALREADY: Record<OwnedFormat, string> = {
   physical: "Already owned on paper.",
@@ -105,13 +125,20 @@ const OWNED_ALREADY: Record<OwnedFormat, string> = {
 
 export function buildBookReview(
   lines: BookLine[],
-  { answers, choices, owned = null }: { answers: BookAnswers; choices: Choices; owned?: OwnedFormat | null },
+  { answers, choices, owned = null, want = null }: {
+    answers: BookAnswers; choices: Choices; owned?: OwnedFormat | null; want?: OwnedFormat | null;
+  },
 ): BookReview {
   /**
-   * A book you have joins the destination: for a format you own, unless it owns it already (task 5.17b); else
-   * only with no status or Unlisted.
+   * A book you have joins the destination: for a format you own, unless it owns it already (task 5.17b); for a copy
+   * you want, unless it owns or wants the format (task 5.54); else only with no status or Unlisted.
    */
-  const joins = (b: LibraryBook) => (owned !== null ? !b.owned?.includes(owned) : !b.status || b.status === "unlisted");
+  const joins = (b: LibraryBook) => (owned !== null ? !b.owned?.includes(owned)
+    : want !== null ? !b.owned?.includes(want) && !b.wanted?.includes(want) : !b.status || b.status === "unlisted");
+  /** Why a book that doesn't join is skipped. */
+  const skipped = (b: LibraryBook) => (owned !== null ? OWNED_ALREADY[owned]
+    : want !== null ? (b.owned?.includes(want) ? OWNED_ALREADY[want] : WANTED_ALREADY[want])
+      : `Already in your library (${STATUS[b.status!] ?? b.status}).`);
   const unchecked = new Map<string, { title: string; author: string | null }>();
   const writes: BookWrite[] = [];
   const seen = new Map<string, number>(); // book key → the line that writes or keeps it
@@ -167,10 +194,10 @@ export function buildBookReview(
       seen.set(bk, line.line);
       // An Unlisted book (task 1.21) is in your library but not on your list: it joins Someday.
       if (!joins(match)) {
-        row.why = owned ? OWNED_ALREADY[owned] : `Already in your library (${STATUS[match.status!] ?? match.status}).`;
+        row.why = skipped(match);
         decide([SKIP], "skip");
       } else {
-        row.why = owned ? MARKS[owned] : "In your library, not on your list yet: adds it to Someday.";
+        row.why = owned ? MARKS[owned] : want ? WANTS[want] : "In your library, not on your list yet: adds it to Someday.";
         if (decide([ADD, DROP], "add") === "add") {
           writes.push({ line: line.line, use: match.bookId });
           if (!used.has(match.bookId)) count++;
@@ -189,7 +216,7 @@ export function buildBookReview(
     } else if (line.flag === "no_author") {
       row.kind = "choice";
     } else {
-      why.push(`New: creates the book${line.series ? `, in ${line.series} at #${line.position}` : ""}${owned ? ", Unlisted" : ""}.`);
+      why.push(`New: creates the book${line.series ? `, in ${line.series} at #${line.position}` : ""}${owned ? ", Unlisted" : want ? ", with no status" : ""}.`);
     }
     row.why = why.join(" ");
 

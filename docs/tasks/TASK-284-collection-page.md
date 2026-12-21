@@ -33,6 +33,7 @@ A page in the books nav lists the copies you want and the ones you own, by serie
 - *From TASK-282 (5.54, PR #517):* the page reads `collection(tab, { format, today, page })` in `src/db/queries.ts`, one statement: both tabs' counts (`wanted`, `owned`), `series` (each with `owned`, `total` and its books, `state` `own`, `want` or null for a gap), `loose` (the books in no series) and `more`. Its entry in `test/query-budget.test.ts` is 1 query, 1 wave.
 - *From TASK-282 (5.54, PR #517):* it answers 50 series or loose books a page (`COLLECTION_PAGE`), and no frame draws a way to the next one: draw it when you build the page.
 - *From TASK-282 (5.54, PR #517):* the writes are `/api/books/owned`: POST `{ bookId, format, name, state: "want" }`, PATCH `{ copyId, got: true }` and `{ copyId, remove: true }`, each Undo sending its `change` back. A refusal's 409 carries the words to show. *Got it* on a named copy also takes away an unnamed wanted one (D-260), so refresh the list rather than hide one row.
+- *From TASK-283 (5.54, PR #520):* *Add books* has *Want on paper* and *Want the audiobook* (D-261), and `pasted()` in `src/components/AddBooks.tsx` sends a paste to *Want* to `/books/list` because the Collection page isn't there yet: send it to `/books/collection` (the tab *Want*, the format of the paste) once it is.
 
 ## Acceptance criteria
 

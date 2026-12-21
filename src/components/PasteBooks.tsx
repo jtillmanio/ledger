@@ -25,7 +25,8 @@ export const AFTER_ADD = "/books/list?status=to_read";
  * undo onto the app's one stack (task 1.2): the statuses or shelf rows it
  * wrote go, and the books it created are removed. To *Physical copy* or
  * *Audiobook* (task 5.17) it marks each book owned, a new one Unlisted, and the
- * button names the format. To *New shelf…* (task 5.1) the shelf is made once,
+ * button names the format. To *Want on paper* or *Want the audiobook* (task 5.54) it
+ * wants that copy of each book and leaves every status alone, a new book having none. To *New shelf…* (task 5.1) the shelf is made once,
  * for every line, and the undo removes it with them. Then `onAdded`, with
  * where the books went: the sheet closes, or the page goes to *To read* (or
  * the shelf). The button stays *Adding…* until then, so a second tap can't add
@@ -69,7 +70,9 @@ export default function PasteBooks({ level, target, cancel, onAdded, hold, refus
   );
   // To a format you own (task 5.17) a book you have is marked whatever its status, and a new one is Unlisted.
   const owned = target.kind === "owned" ? target.format : null;
-  const review = useMemo(() => buildBookReview(lines, { answers, choices, owned }), [lines, answers, choices, owned]);
+  // To a copy you want (task 5.54) a book you have gets the wanted copy and keeps its status, and a new one has none.
+  const want = target.kind === "want" ? target.format : null;
+  const review = useMemo(() => buildBookReview(lines, { answers, choices, owned, want }), [lines, answers, choices, owned, want]);
   const toCheck = review.unchecked.length;
   const where = targetName(target);
 
@@ -168,8 +171,8 @@ export default function PasteBooks({ level, target, cancel, onAdded, hold, refus
       }
       if (!res.ok) throw new Error(String(res.status));
       // The answer names where the books went: a new shelf (task 5.1) is the shelf it made by then.
-      const { destination, created, added, statused, promoted, unparked, newShelf } = await res.json() as AddedEntry;
-      const entry: AddedEntry = { destination, created, added, statused, promoted, unparked, ...(newShelf && { newShelf }) };
+      const { destination, created, added, statused, promoted, unparked, newShelf, got } = await res.json() as AddedEntry;
+      const entry: AddedEntry = { destination, created, added, statused, promoted, unparked, ...(newShelf && { newShelf }), ...(got && { got }) };
       const known = added.filter((id) => !created.includes(id)).length;
       const label = `${books(added.length)} added to ${where}`;
       const detail = known > 0 ? `${known} already in your library` : undefined;
@@ -237,8 +240,8 @@ export default function PasteBooks({ level, target, cancel, onAdded, hold, refus
           {cancel}
           <button type="button" className="btn" aria-disabled={reason ? true : undefined}
             aria-describedby={reason ? "add-reason" : undefined} onClick={confirm}>
-            {/* A format you own is named on the button (task 5.17, AC-5): it marks books, it doesn't plan them. */}
-            {`Add ${books(review.count)}${owned ? ` to ${where}` : ""}`}
+            {/* A copy is named on the button (tasks 5.17, 5.54): it marks or wants books, it doesn't plan them. */}
+            {`Add ${books(review.count)}${owned || want ? ` to ${where}` : ""}`}
           </button>
         </div>
       </div>

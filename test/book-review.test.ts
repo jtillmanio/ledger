@@ -187,6 +187,67 @@ describe("to a format you own (task 5.17)", () => {
   });
 });
 
+// Task 5.54: *Want on paper* and *Want the audiobook* want a copy of each book, whatever its status.
+describe("to a copy you want (task 5.54)", () => {
+  const wanting = (text: string, given: [string, string | null, BookAnswer][], format: "physical" | "audio", choices: Choices = {}) => {
+    const answers: BookAnswers = new Map(given.map(([t, a, ans]) => [bookKey(t, a), ans]));
+    return buildBookReview(parseBooks(text), { answers, choices, want: format });
+  };
+  const dune = (extra: Partial<BookAnswer["match"] & object>): BookAnswer =>
+    ({ match: { bookId: "dune", title: "Dune", author: "Frank Herbert", status: null, ...extra }, near: null });
+
+  it("adds a book you have with any status, counted, and says it adds the copy to Want", () => {
+    const text = "The Name of the Wind - Patrick Rothfuss\nDune - Frank Herbert";
+    const given: [string, string | null, BookAnswer][] = [
+      ["The Name of the Wind", "Patrick Rothfuss", { match: { ...WIND, status: "read" }, near: null }],
+      ["Dune", "Frank Herbert", dune({ status: "reading" })],
+    ];
+    const r = wanting(text, given, "physical");
+    expect(r.rows.map((x) => x.why)).toEqual(Array(2).fill("In your library: adds its paper copy to Want."));
+    expect(r.writes).toEqual([{ line: 1, use: WIND.bookId }, { line: 2, use: "dune" }]);
+    expect(r.count).toBe(2);
+    expect(wanting(text, given, "audio").rows[0].why).toBe("In your library: adds its audiobook to Want.");
+  });
+
+  it("a book that wants the format, under any name, or owns it, is skipped and not counted", () => {
+    const text = "The Name of the Wind - Patrick Rothfuss\nDune - Frank Herbert\nHyperion - Dan Simmons";
+    const given: [string, string | null, BookAnswer][] = [
+      ["The Name of the Wind", "Patrick Rothfuss", { match: { ...WIND, status: "read", wanted: ["audio"] }, near: null }],
+      ["Dune", "Frank Herbert", dune({ owned: ["audio"] })],
+      ["Hyperion", "Dan Simmons", { match: { bookId: "hyperion", title: "Hyperion", author: "Dan Simmons", status: null, wanted: ["physical"] }, near: null }],
+    ];
+    const r = wanting(text, given, "audio");
+    expect(r.rows.map((x) => x.why)).toEqual([
+      "Already want the audiobook.", "Already own the audiobook.", "In your library: adds its audiobook to Want."]);
+    expect(r.rows.map((x) => x.groups[0].choice)).toEqual(["skip", "skip", "add"]);
+    expect(r.writes).toEqual([{ line: 3, use: "hyperion" }]);
+    expect(r.count).toBe(1);
+    // On paper it is the other way round.
+    const paper = wanting(text, given, "physical");
+    expect(paper.rows.map((x) => x.why)).toEqual([
+      "In your library: adds its paper copy to Want.", "In your library: adds its paper copy to Want.", "Already wanted on paper."]);
+    expect(paper.count).toBe(2);
+  });
+
+  it("a new book is created with no status, and a skipped book one the paste names twice is counted once", () => {
+    const r = wanting("Golden Son - Pierce Brown", [["Golden Son", "Pierce Brown", none]], "physical");
+    expect(r.rows[0].why).toBe("New: creates the book, with no status.");
+    expect(r.count).toBe(1);
+    const owned = wanting("Dune - Frank Herbert\nDune - Frank Herbert", [["Dune", "Frank Herbert", dune({ owned: ["physical"] })]], "physical");
+    expect(owned.rows.map((x) => x.why)).toEqual(["Already owned on paper.", "Also on line 1."]);
+    expect(owned.count).toBe(0);
+  });
+
+  it("Use that on a near book counts only if it has neither copy", () => {
+    const near = (extra: object): BookAnswer => ({ match: null, near: { ...WIND, status: "read", similarity: 0.78, ...extra } });
+    for (const [extra, counted] of [[{}, 1], [{ wanted: ["audio"] }, 0], [{ owned: ["audio"] }, 0]] as const) {
+      const asked: [string, string | null, BookAnswer][] = [["The Name of the Wint", "Patrick Rothfuss", near(extra)]];
+      const first = wanting("The Name of the Wint - Patrick Rothfuss", asked, "audio");
+      expect(wanting("The Name of the Wint - Patrick Rothfuss", asked, "audio", { [first.rows[0].key]: "use" }).count).toBe(counted);
+    }
+  });
+});
+
 describe("a malformed line", () => {
   it("is an error, invalid, and dropped", () => {
     const r = review("(Mistborn #1) - Brandon Sanderson", []);

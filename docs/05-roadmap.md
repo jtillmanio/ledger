@@ -8139,6 +8139,8 @@ it is converted.
   *From 5.53 (TASK-281, PR #516):* so is whether the finish step's *Save* and
   *Cancel* take it (`BookStatus`, 34px on the phone outside the book's sheet,
   with no larger hit area; in the sheet, and in *All reads*, they are 44px).
+  *From 5.54 (TASK-283, PR #520):* the *Add to* chips are answered: they are
+  44px below 768px (D-261), so this item no longer has to ask about them.
   - **Check:** (proposed; the owner agrees it by merging or edits it first) in
     the browser (0.11) at 360px: on `/books/status?tab=upnext` and the comics
     queue every `.rowmenu-btn` still draws 32px, and a tap 6px outside each of

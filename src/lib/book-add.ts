@@ -21,8 +21,8 @@ export const MAX_POSITION = 100_000;
 /**
  * Where the screen says an add is going: Someday, On deck (task 1.7), a year or a quarter (task 2.3,
  * one `period` value: `2027` or `2027-Q3`), a shelf by id and name, a format you own
- * (*Physical copy*, *Audiobook*: every mode, tasks 5.17 and 5.17b), *Coming out* (task 5.7: Search and By hand
- * only), whose date the screen holds beside the target and sends with it, or a shelf the add
+ * (*Physical copy*, *Audiobook*: every mode, tasks 5.17 and 5.17b), a copy you want (*Want on paper*, *Want the
+ * audiobook*: every mode, task 5.54), *Coming out* (task 5.7: Search and By hand only), whose date the screen holds beside the target and sends with it, or a shelf the add
  * will make, by the name typed for it (*New shelf…*, task 5.1).
  */
 export type Target =
@@ -30,6 +30,7 @@ export type Target =
   | { kind: "period"; period: string }
   | { kind: "shelf"; shelfId: string; name: string }
   | { kind: "owned"; format: OwnedFormat }
+  | { kind: "want"; format: OwnedFormat }
   | { kind: "release" }
   | { kind: "new_shelf"; name: string };
 
@@ -46,10 +47,15 @@ export const OWNED_CHOICES = Object.keys(OWNED_NAMES) as OwnedFormat[];
 /** What the toast says of a book that has the format already, so the add wrote nothing (task 5.17b). */
 export const OWNED_HAVE: Record<OwnedFormat, string> = { physical: "already owned on paper", audio: "already own the audiobook" };
 
+/** The wanted copies' names (task 5.54, D-249): *Add to*'s second row calls them *Want on paper* and *Want the audiobook*. */
+export const WANT_NAMES: Record<OwnedFormat, string> = { physical: "Want on paper", audio: "Want the audiobook" };
+/** What the toast says of a book that wants the format already, so the add wrote nothing (task 5.54). */
+export const WANT_HAVE: Record<OwnedFormat, string> = { physical: "already wanted on paper", audio: "already want the audiobook" };
+
 /** *Someday*, *On deck*, *Q3 2027*, *Cosmere*, *Physical copy*: the target's name on the screen. A new shelf not named yet is *a new shelf*. */
 export const targetName = (t: Target) => (t.kind === "someday" ? "Someday" : t.kind === "on_deck" ? "On deck"
   : t.kind === "period" ? quarterName(t.period) : t.kind === "owned" ? OWNED_NAMES[t.format]
-    : t.kind === "release" ? COMING_OUT : t.kind === "new_shelf" ? shelfLabel(t.name) || "a new shelf" : t.name);
+    : t.kind === "want" ? WANT_NAMES[t.format] : t.kind === "release" ? COMING_OUT : t.kind === "new_shelf" ? shelfLabel(t.name) || "a new shelf" : t.name);
 
 /** *Add to Someday*, *Add to On deck*, *Add to Cosmere*: what every result's primary button says. */
 export const addTo = (t: Target) => `Add to ${targetName(t)}`;
@@ -59,7 +65,8 @@ export const destinationOf = (t: Target, date: string | null = null): Destinatio
   (t.kind === "shelf" ? { kind: "shelf", shelfId: t.shelfId }
     : t.kind === "period" ? { kind: "period", period: t.period }
       : t.kind === "owned" ? { kind: "owned", format: t.format }
-        : t.kind === "release" ? { kind: "release", date }
+        : t.kind === "want" ? { kind: "want", format: t.format }
+          : t.kind === "release" ? { kind: "release", date }
           : t.kind === "new_shelf" ? { kind: "new_shelf", name: t.name } : { kind: t.kind });
 
 /**
@@ -68,13 +75,15 @@ export const destinationOf = (t: Target, date: string | null = null): Destinatio
  * An add that made its shelf (task 5.1) says so, and its undo removes the shelf too.
  */
 export async function undoAdd(entry: AddedEntry, note?: { id: number; bookId: string }) {
-  const { destination, created, added, statused, promoted, unparked, newShelf } = entry;
+  const { destination, created, added, statused, promoted, unparked, newShelf, got } = entry;
   const res = await fetch("/api/books", {
     method: "DELETE", headers: { "content-type": "application/json" },
     body: JSON.stringify({
       destination, created, added, statused, ...(promoted?.length ? { promoted } : {}),
       // A Parked book the add unparked goes back to Parked, on its day (task 5.15).
       ...(unparked?.length ? { unparked } : {}), ...(newShelf && { newShelf: true }),
+      // A wanted copy the add made the one you own (task 5.54): its undo makes it wanted again.
+      ...(got?.length ? { got } : {}),
       ...(note && { note }),
     }),
   });
@@ -115,13 +124,14 @@ export const SPLIT_PERIOD_KEYS = ["year", "quarter", "month"] as const;
 export const splitsPeriod = (o: Record<string, unknown>) => SPLIT_PERIOD_KEYS.some((k) => k in o);
 
 /**
- * What a 400 says a destination may be; `owned` adds the paste's formats (task 5.17), `release` *Coming out*
- * (task 5.7), `newShelf` a shelf the add makes (task 5.1).
+ * What a 400 says a destination may be; `owned` adds the paste's formats (task 5.17), `want` a copy you want
+ * (task 5.54), `release` *Coming out* (task 5.7), `newShelf` a shelf the add makes (task 5.1).
  */
-export const destinationShapes = ({ owned = false, release = false, newShelf = false } = {}) => {
+export const destinationShapes = ({ owned = false, want = false, release = false, newShelf = false } = {}) => {
   const shapes = ["{ kind: 'someday' }", "{ kind: 'on_deck' }", "{ kind: 'period', period: '2027-Q1' or '2027' }", "{ kind: 'shelf', shelfId }"];
   if (newShelf) shapes.push(`{ kind: 'new_shelf', name } (1 to ${MAX_FIELD} characters)`);
   if (owned) shapes.push("{ kind: 'owned', format: 'physical' or 'audio' }");
+  if (want) shapes.push("{ kind: 'want', format: 'physical' or 'audio' }");
   if (release) shapes.push("{ kind: 'release', date: 'YYYY-MM-DD' or null }");
   return `destination is ${shapes.slice(0, -1).join(", ")} or ${shapes.at(-1)}`;
 };
@@ -129,13 +139,14 @@ export const destinationShapes = ({ owned = false, release = false, newShelf = f
 /**
  * The destination a request names, or undefined when it names none properly. Missing means Someday.
  * A format you own (task 5.17) counts only where the caller says so: *Paste a list* and its undo. So does
+ * a copy you want (task 5.54), which every add and its undo take. So does
  * *Coming out* (task 5.7): one book's add and its undo, with a real calendar day or null, and nothing else.
  * A new shelf (task 5.1) counts only in an add (`POST /api/books`, `/api/books/bulk`), never an undo, and
  * only with a name of 1 to MAX_FIELD characters as a shelf stores it (`shelfLabel`, not `text`, which
  * would also rewrite dashes): the write throws on an empty one.
  */
 export function parseDestination(
-  raw: unknown, { owned = false, release = false, newShelf = false } = {},
+  raw: unknown, { owned = false, want = false, release = false, newShelf = false } = {},
 ): Destination | undefined {
   if (raw === undefined || raw === null) return { kind: "someday" };
   if (typeof raw !== "object") return undefined;
@@ -145,6 +156,9 @@ export function parseDestination(
   }
   if (owned && d.kind === "owned") {
     return d.format === "physical" || d.format === "audio" ? { kind: "owned", format: d.format } : undefined;
+  }
+  if (want && d.kind === "want") {
+    return d.format === "physical" || d.format === "audio" ? { kind: "want", format: d.format } : undefined;
   }
   if (newShelf && d.kind === "new_shelf") {
     const name = typeof d.name === "string" ? shelfLabel(d.name) : "";
