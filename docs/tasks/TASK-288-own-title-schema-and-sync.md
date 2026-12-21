@@ -1,14 +1,14 @@
 ---
 id: TASK-288
 title: 5.56 Your own title or author on a Hardcover book (1 of 3) — a name that is yours, and the sync that respects it
-status: Ready
+status: In progress
 depends_on: []
 size: M
 model: opus
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 52af0e9e
 ---
 
 # TASK-288 — 5.56 Your own title or author on a Hardcover book (1 of 3) — a name that is yours, and the sync that respects it
@@ -74,9 +74,58 @@ Inbox row opens the list and goes once it is empty; axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- TASK-289: the add's `hardcoverTitle` / `hardcoverAuthor` and the sheet's `setBookName`, `useSourceName`, `undoBookName` exist in `src/db/writes.ts`; a sheet edit seeds no `hardcover` row (approved at plan)
+- TASK-290: `bookNameDifferences()` exists in `src/db/queries.ts`; *Keep mine* (`hidden = true`) and its undo, and the UI, are TASK-290's (approved at plan)
+- Decision: the 5.56 schema answer, marks on `books` and `book_source_names` rows only for a book with a typed name (approved at plan)
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved by the owner 2026-12-21 ("approve plan with recommendations"): the schema as proposed, and a source row
+kept **only for a book with a typed name** (the recommendation asked at the plan gate).
+
+**Steps**
+1. Schema, migration `0059` (additive, no down file): `books.title_by_hand`, `books.author_by_hand` (boolean NOT
+   NULL default false); `book_source_names(book_id → books ON DELETE CASCADE, source CHECK IN ('hardcover',
+   'calibre'), title NOT NULL, author NOT NULL, hidden NOT NULL default false, PK (book_id, source))`. No
+   `user_id` (D-91). `CATALOG_TABLES` gains it; `etl/test_views.sql`'s catalog-column list gains the two marks.
+2. Matcher (`src/lib/calibre-match.ts`): `LedgerIndex` takes optional source names. Order: Calibre id, exact
+   title+author, a source's name (`via: "source"`), then near spellings. When the exact pair wins and a source
+   name points at another book, the match says which (`alsoSource`). The calibre.py fixture is unchanged.
+3. Sync (`src/db/calibre-sync.ts`): `loadLedger` reads the marks and the source names of live books. A matched
+   book keeps a typed title or author; the rest as now. For a marked book the `calibre` row is inserted, or
+   updated only when Calibre's name changed (which clears `hidden`); an unchanged library writes nothing. AC-4's
+   other book is a `report.notes` line.
+4. Writes (`src/db/writes.ts`), each under the book's lock: `setBookName` (author found or made by slug, as an
+   add's; empty title refused; a title and author another live book has refused, naming it, D-61; seeds the
+   `calibre` row from the name before the edit when the book has a Calibre id and none); `useSourceName`
+   (takes the source's title or author, clears that mark, refused on a taken name, AC-5); `undoBookName`
+   (refuses once the book moved on or the old name is taken). `HardcoverItem` gains optional
+   `hardcoverTitle` / `hardcoverAuthor`: a typed name is created with its marks and a `hardcover` row
+   (`createBooks`). Route and UI are TASK-289's.
+5. Derived (`src/db/queries.ts`): `bookNameDifferences()`, the marked names on live books that differ from a
+   source's, case aside, not hidden. Nothing stored (hard rule 2); TASK-290 reads it.
+6. Docs: `.claude/rules/schema.md` § Calibre is the source of truth gains the exception; `docs/03-data-model.md`
+   § 4.1's 5.56 row says *Built*; `docs/DIAGRAMS.md` § 1 gains the table and marks.
+
+**Files**: `src/db/schema.ts`, `drizzle/0059_*.sql` + `drizzle/meta/*`, `src/db/export-tables.ts`,
+`src/lib/calibre-match.ts`, `src/db/calibre-sync.ts`, `src/db/writes.ts`, `src/db/queries.ts` (not in "Files
+likely touched": AC-1's listing and AC-3 need the derived query), `etl/test_views.sql` (not listed: pins the
+catalog columns), `test/own-title.test.ts` (new), `test/calibre-match.test.ts`, `.claude/rules/schema.md`,
+`docs/03-data-model.md`, `docs/DIAGRAMS.md`.
+
+**Test strategy**: AC-1 (`npm test` half: the add under your title, the sync linking by Hardcover's name, the
+difference listed / not after the same name / listed again, *Use Calibre's* and its Undo, later syncs, an untyped
+book), AC-2, AC-3, AC-5, AC-6 (rows' `xmin` unchanged, nothing under *in*) → `test/own-title.test.ts`. AC-4 →
+`test/calibre-match.test.ts` (the order) and `test/own-title.test.ts` (the note). `test/export-tables.test.ts`
+as is. Manual: `npm run test:db:reset` migrates cleanly.
+
+**Risks**: about 13 files, but schema only and no UI, already split 1 of 3: kept whole. *Keep mine*'s write is
+TASK-290's: the test sets `hidden` in SQL. TASK-264/265 also change `planRun` (both Ready, unplanned): whichever
+lands second rebases.
+
+**Follow-ups**: TASK-289 Context note (the add's two fields and the sheet's writes exist; a `hardcover` row on a
+sheet edit isn't seeded); TASK-290 Context note (`bookNameDifferences` exists; *Keep mine* and the UI are
+theirs); a decisions row for the schema answer.
 
 ## Review log
 

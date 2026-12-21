@@ -414,6 +414,13 @@
       "when": 1797631122077,
       "tag": "0058_quarter_planned_figures",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1797880992062,
+      "tag": "0059_own_title",
+      "breakpoints": true
     }
   ]
 }

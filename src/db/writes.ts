@@ -1,12 +1,13 @@
 import { and, between, desc, eq, gt, gte, inArray, isNotNull, isNull, like, ne, not, notInArray, or, sql } from "drizzle-orm";
 import {
-  db, authors, books, bookSeries, bookStatus, calibreDecisions, inbox, issueProgress, issues, listenQueue, readEvents, readingPlan,
+  db, authors, books, bookSeries, bookSourceNames, bookStatus, calibreDecisions, inbox, issueProgress, issues, listenQueue, readEvents, readingPlan,
   readingSettings, runIssues,
   bookCopies, planAcceptance, quarterKeep, quarterPlanned, releases, runQueue, runs, shelfBooks, seriesFollows, seriesReviewed, authorFollows, universeFollows, shelfFollows, subseriesFollows,
   shelves, sql as pg, volumeRules,
 } from "./index";
 import { DEFAULT_WORDS_PER_PAGE } from "@/lib/book-add";
 import { bookKey } from "@/lib/book-parse";
+import { normalizeLine } from "@/lib/bulk-parse";
 import { START_AFTER_FINISH, startAfterFinish, today, type Finish } from "@/lib/finish-date";
 import type { Precision } from "@/lib/format";
 import type { Kind } from "@/lib/inbox";
@@ -3039,6 +3040,11 @@ export type BookRow = NewBook & {
   subseriesId?: string | null; subseriesPosition?: number | null;
   /** Calibre's comments as plain text and its tags (task 3.5, TASK-078); an add leaves them out. */
   summary?: string | null; subjects?: string[] | null;
+  /**
+   * A Hardcover result added under a title or author you typed (task 5.56, D-251): which of the two are yours, and
+   * what Hardcover calls the book, kept as its `hardcover` row in `book_source_names`. Absent when neither is.
+   */
+  byHand?: { title: boolean; author: boolean; hardcover: { title: string; author: string } };
 };
 
 /** One add at a time: two tabs adding the same new book would both create it. The Calibre sync takes it too. */
@@ -3136,9 +3142,13 @@ export async function createBooks(tx: Tx, toCreate: BookRow[]): Promise<string[]
       summary: b.summary ?? null, subjects: b.subjects ?? null,
       // Every add path creates its books here, so this is the one stamp *Recently added* reads (task 2.10b).
       addedAt: sql`now()`,
+      titleByHand: b.byHand?.title ?? false, authorByHand: b.byHand?.author ?? false,
     };
   });
   await tx.insert(books).values(rows);
+  // What Hardcover calls a book added under a name you typed (task 5.56): the sync finds it by this name too.
+  const named = toCreate.flatMap((b, i) => (b.byHand ? [{ bookId: created[i], source: "hardcover", ...b.byHand.hardcover }] : []));
+  if (named.length) await tx.insert(bookSourceNames).values(named);
   return created;
 }
 
@@ -3422,6 +3432,12 @@ export type HardcoverItem = {
   hardcoverId: number; title: string; authors: string[];
   year: number | null; pages: number | null; coverUrl: string | null;
   series?: string | null; position?: number | null;
+  /**
+   * Hardcover's own title and first author, when `title` or `authors[0]` is one you typed (task 5.56, D-251). A
+   * created book keeps yours, marked as typed, with Hardcover's id and details, and Hardcover's name as its
+   * `hardcover` row; a field equal to Hardcover's (or left out) is not yours.
+   */
+  hardcoverTitle?: string; hardcoverAuthor?: string;
 };
 
 /** A book matched to a Hardcover result (D-61): live by its id (`title`, the library's) or its title and author, or one
@@ -3725,9 +3741,15 @@ async function newBookRows(tx: Tx, userId: string, items: Exclude<AddBookItem, {
       // A result's series (task 5.55), with its place in it when it has one.
       const series = item.hardcover.series ?? null;
       const words = estimate(pages);
+      // A name you typed over Hardcover's (task 5.56): the book is yours by that name, Hardcover's kept beside it.
+      const hardcover = {
+        title: normalizeLine(item.hardcover.hardcoverTitle ?? title), author: normalizeLine(item.hardcover.hardcoverAuthor ?? author),
+      };
+      const byHand = { title: hardcover.title !== normalizeLine(title), author: hardcover.author !== normalizeLine(author), hardcover };
       return {
         title, author, series, position: series ? item.hardcover.position ?? null : null, hardcoverId, coverUrl, year, pages,
         wordCount: words, wordCountSource: words === null ? null : "estimated",
+        ...((byHand.title || byHand.author) && { byHand }),
       };
     }
     const { pages, words, ...book } = item.hand;
@@ -3737,6 +3759,145 @@ async function newBookRows(tx: Tx, userId: string, items: Exclude<AddBookItem, {
       wordCount: words ?? guess,
       wordCountSource: words !== null ? "stated" : guess !== null ? "estimated" : null,
     };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// your own title or author (task 5.56, D-251)
+// ---------------------------------------------------------------------------
+
+/** A book's name as a name write leaves it (task 5.56): its title and author, and which of the two you typed. */
+export type BookName = { title: string; authorId: string | null; titleByHand: boolean; authorByHand: boolean };
+/** A name write, for its undo: the book's name before it and after it. */
+export type NameChange = { bookId: string; prior: BookName; now: BookName };
+/** A name write refused, writing nothing: another live book has that title and author (D-61). */
+export type NameTaken = { taken: { bookId: string; title: string } };
+/** A name write refused, writing nothing: the title or the author typed is empty. */
+export type NameEmpty = { empty: "title" | "author" };
+export type NameSource = "hardcover" | "calibre";
+
+/** The book's name and Calibre id, read under its lock; null when it is missing or soft-deleted. */
+async function lockName(tx: Tx, bookId: string) {
+  if (!(await lockBook(tx, bookId))) return null;
+  const [row] = await tx.select({
+    title: books.title, authorId: books.authorId, titleByHand: books.titleByHand, authorByHand: books.authorByHand,
+    calibreId: books.calibreId, author: authors.name,
+  }).from(books).leftJoin(authors, eq(authors.id, books.authorId)).where(eq(books.id, bookId));
+  return { ...row, author: row.author ?? "" };
+}
+
+/** The live book other than this one with the title and author, compared as an add compares them (D-61); null when none. */
+async function nameTaken(tx: Tx, bookId: string, title: string, author: string): Promise<NameTaken | null> {
+  const [hit] = await tx.execute<{ id: string; title: string }>(sql`
+    SELECT b.id, b.title FROM books b JOIN authors a ON a.id = b.author_id
+    WHERE b.deleted_at IS NULL AND b.id <> ${bookId} AND lower(b.title) = lower(${title}) AND lower(a.name) = lower(${author})
+    ORDER BY b.id LIMIT 1`);
+  return hit ? { taken: { bookId: hit.id, title: hit.title } } : null;
+}
+
+/** The author by this name, found or made as an add's is (`createBooks`: the name's slug is its id). */
+async function authorNamed(tx: Tx, name: string): Promise<string> {
+  const id = slug(name);
+  await tx.insert(authors).values({ id, name }).onConflictDoNothing();
+  return id;
+}
+
+const nameOf = (b: BookName): BookName =>
+  ({ title: b.title, authorId: b.authorId, titleByHand: b.titleByHand, authorByHand: b.authorByHand });
+
+/**
+ * Your own title or author on a book (task 5.56, D-251, amending D-87): the name is stored as typed (`normalizeLine`),
+ * and marked as yours, so no sync, backfill or refresh replaces it. An author is found or made by name, as an add's is.
+ * The book keeps its id (D-61) and everything else. On a book Calibre has whose name was all Calibre's until now, that
+ * name is kept as its `calibre` row first, so the difference can be shown and taken back before the next sync.
+ *
+ * Refuses, writing nothing: an empty title or author (`empty`), and a title and author another live book has
+ * (`taken`, naming it, D-61). `same` when it changes nothing; null when the book is missing or soft-deleted. Takes the
+ * add lock, as the adds and the sync do, then the book's.
+ */
+export async function setBookName(
+  bookId: string, input: { title?: string; author?: string },
+): Promise<NameChange | NameTaken | NameEmpty | { same: true } | null> {
+  return db.transaction(async (tx) => {
+    await addLock(tx);
+    const was = await lockName(tx, bookId);
+    if (!was) return null;
+    const title = input.title === undefined ? was.title : normalizeLine(input.title);
+    const author = input.author === undefined ? was.author : normalizeLine(input.author);
+    if (!title) return { empty: "title" } as const;
+    if (!author) return { empty: "author" } as const;
+    const titleTyped = title !== was.title;
+    const authorTyped = author !== was.author;
+    if (!titleTyped && !authorTyped) return { same: true } as const;
+    const taken = await nameTaken(tx, bookId, title, author);
+    if (taken) return taken;
+    if (was.calibreId !== null && !was.titleByHand && !was.authorByHand) {
+      const calibre = { title: was.title, author: was.author || "Unknown" };
+      // A row left from an earlier name of yours is replaced: until now the book's name was Calibre's (D-87).
+      await tx.insert(bookSourceNames).values({ bookId, source: "calibre", ...calibre }).onConflictDoUpdate({
+        target: [bookSourceNames.bookId, bookSourceNames.source],
+        set: {
+          ...calibre,
+          hidden: sql`${bookSourceNames.hidden} AND ${bookSourceNames.title} = excluded.title AND ${bookSourceNames.author} = excluded.author`,
+        },
+      });
+    }
+    const now: BookName = {
+      title, authorId: authorTyped ? await authorNamed(tx, author) : was.authorId,
+      titleByHand: was.titleByHand || titleTyped, authorByHand: was.authorByHand || authorTyped,
+    };
+    await tx.update(books).set(now).where(eq(books.id, bookId));
+    return { bookId, prior: nameOf(was), now };
+  });
+}
+
+/**
+ * *Use Hardcover's* / *Use Calibre's* (task 5.56, D-251): the book takes that source's title, or its author (found or
+ * made by name), and the name is no longer yours, so later syncs update it as they do today (D-87). Refuses, writing
+ * nothing, a title and author another live book has (`taken`, naming it, D-61). Null, writing nothing, when the book
+ * is missing or soft-deleted, has no name from that source, or that field isn't yours.
+ */
+export async function useSourceName(
+  bookId: string, source: NameSource, field: "title" | "author",
+): Promise<NameChange | NameTaken | null> {
+  return db.transaction(async (tx) => {
+    await addLock(tx);
+    const was = await lockName(tx, bookId);
+    if (!was || !(field === "title" ? was.titleByHand : was.authorByHand)) return null;
+    const [theirs] = await tx.select().from(bookSourceNames)
+      .where(and(eq(bookSourceNames.bookId, bookId), eq(bookSourceNames.source, source)));
+    if (!theirs) return null;
+    const title = field === "title" ? theirs.title : was.title;
+    const author = field === "author" ? theirs.author : was.author;
+    const taken = await nameTaken(tx, bookId, title, author);
+    if (taken) return taken;
+    const now: BookName = field === "title"
+      ? { ...nameOf(was), title, titleByHand: false }
+      : { ...nameOf(was), authorId: author === was.author ? was.authorId : await authorNamed(tx, author), authorByHand: false };
+    await tx.update(books).set(now).where(eq(books.id, bookId));
+    return { bookId, prior: nameOf(was), now };
+  });
+}
+
+/**
+ * A name write's undo (task 5.56): the book's name before it comes back, marks and all. False, changing nothing, once
+ * the book's name has changed since (a sync, another name write) or another live book has taken the old title and
+ * author (D-61); null when the book is missing or soft-deleted. A `calibre` row the write kept stays: it is what
+ * Calibre calls the book, and nothing reads it while no name is yours.
+ */
+export async function undoBookName(change: NameChange): Promise<boolean | null> {
+  return db.transaction(async (tx) => {
+    await addLock(tx);
+    const is = await lockName(tx, change.bookId);
+    if (!is) return null;
+    const { now, prior } = change;
+    if (is.title !== now.title || is.authorId !== now.authorId || is.titleByHand !== now.titleByHand || is.authorByHand !== now.authorByHand) {
+      return false;
+    }
+    const [had] = prior.authorId === null ? [] : await tx.select({ name: authors.name }).from(authors).where(eq(authors.id, prior.authorId));
+    if (had && (await nameTaken(tx, change.bookId, prior.title, had.name))) return false;
+    await tx.update(books).set(nameOf(prior)).where(eq(books.id, change.bookId));
+    return true;
   });
 }
 

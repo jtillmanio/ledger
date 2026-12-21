@@ -1277,6 +1277,8 @@ END $$;
 -- 3.5 (TASK-078) adds summary and subjects, Calibre's comments and tags: facts about the book.
 -- 5.43 (TASK-251, D-224) adds hardcover_main_books and hardcover_complete,
 -- Hardcover's count of a series' main books and whether it is complete: facts about the series.
+-- 5.56 (TASK-288, D-251) adds title_by_hand and author_by_hand, a name you typed: facts about the
+-- book's name in a single-user Ledger (D-91), which no sync replaces.
 DO $$
 DECLARE got text;
 BEGIN
@@ -1287,9 +1289,9 @@ BEGIN
     GROUP BY table_name) t;
   IF got IS DISTINCT FROM 'authors(id,name) '
                        || 'book_series(author_id,hardcover_complete,hardcover_main_books,id,name,total_books) '
-                       || 'book_universes(id,name) books(added_at,author_id,book_type,calibre_id,cover_url,'
+                       || 'book_universes(id,name) books(added_at,author_by_hand,author_id,book_type,calibre_id,cover_url,'
                        || 'deleted_at,hardcover_id,id,page_count,published_year,'
-                       || 'series_id,series_position,subjects,subseries_id,subseries_position,summary,title,universe_id,'
+                       || 'series_id,series_position,subjects,subseries_id,subseries_position,summary,title,title_by_hand,universe_id,'
                        || 'universe_position,word_count,word_count_source)' THEN
     RAISE EXCEPTION 'catalog columns changed (a per-user fact belongs in a follow or progress table): %', got;
   END IF;

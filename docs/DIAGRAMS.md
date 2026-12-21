@@ -170,6 +170,7 @@ erDiagram
     READ_EVENTS |o--o{ READ_EVENTS : "reread_of"
     BOOKS       ||--o{ BOOK_COPIES : "owned or wanted as"
     BOOK_COPIES |o--o{ READ_EVENTS : "which copy it was"
+    BOOKS       ||--o{ BOOK_SOURCE_NAMES : "what a source calls it"
 
     READING_SETTINGS {
         text user_id PK
@@ -196,7 +197,16 @@ erDiagram
         text word_count_source "stated|estimated"
         int  page_count
         text cover_url
+        bool title_by_hand "a title you typed: no sync replaces it (5.56)"
+        bool author_by_hand "an author you typed (5.56)"
         ts   deleted_at
+    }
+    BOOK_SOURCE_NAMES {
+        text book_id FK "only for a book with a typed name"
+        text source "hardcover|calibre"
+        text title "what that source calls it; the sync matches on it"
+        text author
+        bool hidden "Keep mine; cleared when the source's name changes"
     }
     BOOK_STATUS {
         text user_id FK
