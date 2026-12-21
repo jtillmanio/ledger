@@ -1,7 +1,7 @@
 ---
 id: TASK-284
 title: 5.54 Collection: the copies you want and the ones you own (3 of 3) — the Collection page
-status: In progress
+status: Review
 depends_on: [TASK-280, TASK-282, TASK-283]
 size: M
 model: sonnet
@@ -37,7 +37,7 @@ A page in the books nav lists the copies you want and the ones you own, by serie
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves the browser half):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves the browser half):
 (proposed; the owner agrees it by merging or edits it first)
 `npm test`: with a series of five live books, 1 to 3 owned on paper and 4
 wanted on paper, *Own* on *Paper* answers the series with 3 of 5 and books
@@ -49,10 +49,10 @@ result added to *Want on paper* creates one book with no status and one
 wanted copy, and Undo removes both. In the browser (0.11) at 390 and
 1280px: the page is reached from the books nav, the tab and the format
 survive a reload, *Want it* on a gap moves it to *Want*; axe passes.
-- [ ] AC-2: Given nothing owned and nothing wanted, each tab shows its empty state with a way to add.
-- [ ] AC-3: Given *Own* on *Paper* for a series with 3 of 5 owned, the row reads *3 of 5 on paper*, opens by keyboard to five books in order, and *Want it* on book 5 marks it wanted without a reload; Undo takes it back.
-- [ ] AC-4: The count isn't a meter and nothing on the page fills with `--ready`.
-- [ ] AC-5: The Collection page: the UX floor (`docs/04-design.md` § 10) is met: a loading skeleton, the empty and error states, headings in order, 44px targets on the phone, and the tabs a real tab list or links that say which is current; contrast holds in light and dark; nothing resolves to `--danger`; screenshots at each `ui.viewports` width.
+- [x] AC-2: Given nothing owned and nothing wanted, each tab shows its empty state with a way to add.
+- [x] AC-3: Given *Own* on *Paper* for a series with 3 of 5 owned, the row reads *3 of 5 on paper*, opens by keyboard to five books in order, and *Want it* on book 5 marks it wanted without a reload; Undo takes it back.
+- [x] AC-4: The count isn't a meter and nothing on the page fills with `--ready`.
+- [x] AC-5: The Collection page: the UX floor (`docs/04-design.md` § 10) is met: a loading skeleton, the empty and error states, headings in order, 44px targets on the phone, and the tabs a real tab list or links that say which is current; contrast holds in light and dark; nothing resolves to `--danger`; screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -78,7 +78,8 @@ survive a reload, *Want it* on a gap moves it to *Want*; axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- Split: the row menu's and the sheet's *I want it on paper · I want the audiobook*, *Add a copy*'s *I own it · I want it*, the sheet's *Wanted* tag and `bookDetail`'s wanted copies (approved at plan; a roadmap note, not a task file: roadmap mode)
+- Split: the row menu's and the sheet's *I want it on paper · I want the audiobook* (and *I don't want …*, which needs wanted state in the Library query), *Add a copy*'s *I own it · I want it*, the sheet's *Wanted* tag and `bookDetail`'s wanted copies, and the Want tab's empty line about the Library's ⋯ (split approved at plan, under the owner's advance "approve plan with recommendations"; its own item since Revision 2) → docs/05-roadmap.md § 5.54b (new)
+- The development database lacks migration 0057 (`book_copies`), so `npm run dev` shows the Collection's error state → not tracked: already tracked in docs/OWNER-CHECKLIST.md § Actions from follow-ups (*Bring the development database up to date*)
 
 ## Plan
 
@@ -101,11 +102,20 @@ _Approved 2026-12-20 (owner: "approve plan with recommendations")._
 
 **Revision 1 (after approval):** `Collection.tsx` split out of the page so its states are tested in vitest; `paste-books.test.tsx` and `query-budget.test.ts` join because they pin the paste's landing and every page's query budget; *Want it*'s name is *Want it: <title> on paper* (axe `label-content-name-mismatch` on the mockup's *Want <title> on paper*). The icon is Lucide `archive`, the mockup's box (step 5 said `package`). The *Want* slate leaves out the mockup's *or choose I want it on paper from a book's ⋯ in the Library* until that item exists (the fourth part puts it back). Spec review R1 adds `test/loading-states.test.tsx` (the route's skeleton), the error state's test, and `design/mockups-index.md` and `mockups.html` showing what ships.
 
+**Revision 2 (close-out, from the follow-ups check):** the fourth part is a new roadmap item, 5.54b, with its own proposed **Check:**, not a note under 5.54. 5.54 already has task files and its **Check:** proves none of that work, so a task copying it could pass without building any (`classify.md` destination 4, as 5.34b, 5.35b and 5.45b). 5.54 is therefore ticked here instead of staying open. `test/e2e/mockup-tablet.spec.ts` joins: it pinned the mockup's books rail.
+
 **Risks:** the e2e budget (one spec, few tests); the rail's height at 834px.
 
 ## Review log
 
 _Filled by /implement-task. One line per round._
+
+- Verify R1 FAIL(1: e2e-shards imbalance 1.038, no shard times for the new spec) → R2 PASS (shard-time estimates) → R3 PASS (after the UI fix)
+- Browser, local: R1 FAIL(2: axe label-content-name-mismatch on *Want it*; the nav's aria-current count took in the Want tab) → R2 PASS at w390, w360 and w1280
+- Audit R1 PASS (note: the nav test ran no axe at 390px → added)
+- Spec R1 CHANGES(4: loading-states, the error test, mockups-index, mockups.html's nav) → R2 APPROVE
+- UI R1 PARTIAL: the development database lacks migration 0057 (`book_copies`, TASK-280), so the page answers its error state; that state, the nav order and the 768px rail were walked, and *Try again* was 41px on a phone → fixed (`cp-retry`). The page itself is walked by the browser suite at every width and by the owner's preview walk
+- CI R1 cancelled by the next push; R2 FAIL(1: `mockup-tablet.spec.ts` pinned the books rail to nine screens) → fixed; R3 on the close-out push
 
 ## Blocked
 
@@ -113,7 +123,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 3
+- Review rounds: 2
+- First-pass AC FAILs: 1 (AC-1: axe on *Want it*'s name)
+- Plan revisions after approval: 1

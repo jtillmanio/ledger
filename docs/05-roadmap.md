@@ -7208,7 +7208,7 @@ it is converted.
     finishing a listen of that book asks which copy, and finishing one with a
     single copy doesn't; axe passes.
 
-- ☐ 5.54 **Collection: the copies you want and the ones you own** · M. Owner
+- ☑ 5.54 **Collection: the copies you want and the ones you own** · M. Owner
   intake, 2026-12-18: *Track books I want physically and what I actually own
   (new page)* (D-249, **amends D-121**'s *not a page of its own*). Owning is
   recorded since 5.17, but only as a Library filter, and nothing says you want
@@ -7238,6 +7238,8 @@ it is converted.
     paper* and *I want the audiobook*.
   - **Not drawn yet.** The mockup gains the page, both tabs and their empty
     states, and the new destinations, at phone, tablet and desktop widths.
+  *From 5.54 (TASK-284, PR #522):* the row menu's and the sheet's *I want it
+  on paper* and *I want the audiobook* moved to 5.54b.
   - **Check:** (proposed; the owner agrees it by merging or edits it first)
     `npm test`: with a series of five live books, 1 to 3 owned on paper and 4
     wanted on paper, *Own* on *Paper* answers the series with 3 of 5 and books
@@ -7249,6 +7251,32 @@ it is converted.
     wanted copy, and Undo removes both. In the browser (0.11) at 390 and
     1280px: the page is reached from the books nav, the tab and the format
     survive a reload, *Want it* on a gap moves it to *Want*; axe passes.
+- ☐ 5.54b **Want a copy from a book's menu and its sheet** · M. From TASK-284
+  (5.54, PR #522), split at its plan gate (D-249). The Collection page, its
+  *Want it* on a gap and Add books' *Want* destinations are built; a book you
+  have can't be wanted from its own row or sheet. The Library query and
+  `bookDetail` answer owned copies alone, so neither can say a copy is wanted
+  or offer to stop wanting it. Not a cutover gate. Depends on 5.54.
+  - **The row menu and the sheet** offer *I want it on paper* and *I want the
+    audiobook*, each gone once you own that format, and *I don't want it on
+    paper* (or *the audiobook*) while it is wanted, each with Undo.
+  - **The sheet** lists a wanted copy with a grey *Wanted* tag, and *Add a
+    copy* gains *I own it · I want it*, which is how you want a nicer edition
+    of a book you own.
+  - **The Want tab's empty state** gets back *or choose I want it on paper
+    from a book's ⋯ in the Library*, which the page leaves out until that
+    menu item exists.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: for a book with no copies, *I want it on paper* in the row
+    menu writes one wanted paper copy and no `book_status` or `reading_plan`
+    row, the menu then offers *I don't want it on paper*, and Undo removes the
+    copy; for a book owned on paper the menu offers no *I want it on paper*
+    and still offers *I want the audiobook*; `bookDetail` answers a wanted
+    copy with its state, and the Library's *Physical* filter leaves it out;
+    *Add a copy* on *I want it* with a name, for a book owned on paper, keeps
+    the owned copy and lists the named one as *Wanted*; the empty *Want* tab
+    names the Library's ⋯. In the browser (0.11) at 390 and 1280px: a book
+    wanted from its row menu is on the Collection's *Want*; axe passes.
 
 - ☐ 5.55 **Add several at once, and a whole series or author** · M. Owner
   intake, 2026-12-18: *allow in search to check multiple at once (ex: search a
