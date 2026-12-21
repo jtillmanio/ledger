@@ -1,7 +1,7 @@
 ---
 id: TASK-284
 title: 5.54 Collection: the copies you want and the ones you own (3 of 3) — the Collection page
-status: Review
+status: Done
 depends_on: [TASK-280, TASK-282, TASK-283]
 size: M
 model: sonnet
@@ -118,7 +118,7 @@ _Filled by /implement-task. One line per round._
 - UI R2, on the test database at every `ui.viewports` width, light and dark: CHANGES (a book's title link was 19px tall → fixed at 24px, with a check in the floor test; *Got it* answered 500 because the walk's seed had no `users` row, not a defect) → R3 PASS (*Got it* and its Undo at 390 and 1280px, the title links at 360, 390, 768 and 1280px)
 - Follow-ups check R1 CHANGES (the split needed its own roadmap item) → R2 APPROVE
 - CI R1 cancelled by the next push; R2 FAIL(1: `mockup-tablet.spec.ts` pinned the books rail to nine screens) → fixed → R3 PASS (every width, light and dark)
-- PR review (Claude) CHANGES(1: an inherited name such as constructor, given as the format in the URL, was read as a format) → fixed, with a test
+- PR review (Claude) CHANGES(1: an inherited name such as constructor, given as the format in the URL, was read as a format) → fixed, with a test → verify R5 and CI R4 PASS
 
 ## Blocked
 
@@ -126,7 +126,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds: 4
+- Verify rounds: 5
 - Review rounds: spec 2, audit 1, UI 3
 - First-pass AC FAILs: 1 (AC-1: axe on *Want it*'s name)
 - Plan revisions after approval: 2
