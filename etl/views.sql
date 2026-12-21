@@ -1456,14 +1456,21 @@ WITH span AS (
   JOIN book b ON b.series_id = n.series_id AND b.series_position < n.position
   WHERE b.status IS NULL OR b.status IN ('to_read', 'unlisted')
   ORDER BY b.id, n.release_date, n.position
-), direct_genre AS (
-  -- Each live book's own genre paths, the narrowest (5.59), one spelling whatever the case.
-  SELECT g.book_id, lower(g.genre COLLATE "default") AS genre FROM book_genre_levels g WHERE g.direct
 ), favourite AS (
   -- Reads ranked in a year's top ten (D-101): a ranked read always has its date.
   SELECT r.book_id, fb.title, fb.author_id, r.year_rank, extract(year FROM r.finished_on)::int AS year
   FROM read_events r JOIN books fb ON fb.id = r.book_id AND fb.deleted_at IS NULL
   WHERE r.user_id = p_user AND r.year_rank BETWEEN 1 AND 10 AND r.finished_on IS NOT NULL
+), direct_genre AS (
+  -- The own genre paths, the narrowest (5.59), one spelling whatever the case, of
+  -- the to_read books and the favourites alone: the ids go in as one array, which
+  -- the planner pushes through both views' GROUP BY book_id to book_genres, where
+  -- a join would have it work out every book's every level first.
+  SELECT g.book_id, lower(g.genre COLLATE "default") AS genre
+  FROM book_genre_levels g
+  WHERE g.direct
+    AND g.book_id = ANY (ARRAY(SELECT b.id FROM book b WHERE b.status = 'to_read'
+                               UNION SELECT f.book_id FROM favourite f))
 ), like_fav AS (
   -- Each to_read book like a favourite, with the best one: the lowest rank, then the latest year.
   SELECT DISTINCT ON (m.book_id) m.*
