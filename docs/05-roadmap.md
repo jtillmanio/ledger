@@ -7393,7 +7393,7 @@ it is converted.
     brings the groups back, placing a filtered book writes one `reading_plan`
     row with Undo; axe passes.
 
-- ☐ 5.59 **Better reasons: catch up, owned and unread, waiting longest, like
+- ☑ 5.59 **Better reasons: catch up, owned and unread, waiting longest, like
   your favourites** · M. Owner intake, 2026-12-18 (D-253). Four suggestion
   groups `plan_suggestions` lacks. Not a cutover gate. Depends on 5.58 and
   5.53.
@@ -7426,6 +7426,20 @@ it is converted.
     is under *Like your favourites* naming it, and with it ranked 11th it
     isn't. No book is listed twice, and none of the four lists a Read, DNF or
     Parked book.
+
+- ☐ 5.59b **Like your favourites, spread across your favourites** · S. From
+  5.59 (TASK-297, PR #521): on the seed all ten rows read *Like Light Bringer,
+  #1 in 2026*, since one common genre path matches many To read books and the
+  best favourite wins every tie, so the group names a single favourite. Take
+  at most two books per favourite, the favourites in turn (best rank, then
+  latest year), so ten rows name up to five. Not a cutover gate. Depends on
+  5.59.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`, target 2027-Q1: with favourites A (#1 in 2026) and B (#3 in
+    2025) and twelve To read books sharing A's genre and three sharing B's,
+    *Like your favourites* lists two books naming A, then two naming B, then
+    the rest naming A, ten in all; a book past the ten is in a later group, as
+    today.
 
 - ☐ 5.60 **A quarter recipe: the mix you want** · M. Owner intake, 2026-12-18
   (D-253). A budget in words says how much fits, not whether the quarter is

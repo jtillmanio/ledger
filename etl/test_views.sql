@@ -1500,8 +1500,15 @@ BEGIN
   SELECT string_agg(book_id || CASE WHEN unlisted THEN ':unlisted' ELSE '' END, ' ' ORDER BY book_id) INTO got
   FROM plan_sheet('zz-fn', '2027-Q2', 0, '2026-11-10', true)
   WHERE reason = 'everything' AND book_id LIKE 'zz-fn-ps%' AND detail IS NULL AND rec_rank IS NULL AND follows IS NULL;
-  IF got IS DISTINCT FROM 'zz-fn-ps0:unlisted zz-fn-ps1' THEN
+  -- The To read book 1 is Waiting longest's since task 5.59 (TASK-297): it lists
+  -- the oldest To read books no other group does. The Unlisted one is the rest's.
+  IF got IS DISTINCT FROM 'zz-fn-ps0:unlisted' THEN
     RAISE EXCEPTION 'plan_sheet rest wrong: %', got;
+  END IF;
+  SELECT string_agg(book_id || ':' || reason, ' ' ORDER BY book_id) INTO got
+  FROM plan_sheet('zz-fn', '2027-Q2', 0, '2026-11-10', true) WHERE book_id LIKE 'zz-fn-ps%';
+  IF got IS DISTINCT FROM 'zz-fn-ps0:everything zz-fn-ps1:waiting_longest' THEN
+    RAISE EXCEPTION 'plan_sheet groups wrong: %', got;
   END IF;
   -- The fixture goes again: later blocks count its tables.
   DELETE FROM book_status WHERE book_id LIKE 'zz-fn-ps%';

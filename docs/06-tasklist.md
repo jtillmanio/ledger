@@ -139,7 +139,7 @@ milestone._
 | F-62 Games: search, a queue, by my platforms | Later | 10.0, 10.1, 10.2, 10.3 | M26 |
 | F-63 Games coming out | Later | 10.4 | M26 |
 | F-64 Games dashboard | Later | 10.5 | M26 |
-| F-65 Plan a year or a quarter, with suggestions | MVP (D-139) | 2.10b, 2.10c, 5.23, 5.31, 5.38, 5.38b, 5.38c, 5.51, 5.58, 5.59, 5.60, 5.61, 5.62, 5.63, 5.64 | M11, M17 |
+| F-65 Plan a year or a quarter, with suggestions | MVP (D-139) | 2.10b, 2.10c, 5.23, 5.31, 5.38, 5.38b, 5.38c, 5.51, 5.58, 5.59, 5.59b, 5.60, 5.61, 5.62, 5.63, 5.64 | M11, M17 |
 | F-66 Parked, and its review | MVP (5.15, D-139), then Later (5.16, 8.8, 9.3, 10.1) | 5.15, 5.16, 8.8, 9.3, 10.1, 5.18 | M17, M18 (then M24–M26) |
 | F-67 Game shelves | Later | 10.6 | M26 |
 | F-68 Follow what I'm reading, and see what's next in it | MVP (D-139) | 2.2c, 2.2h, 2.2d, 2.10b, 5.36, 5.37, 5.42, 5.46, 5.50, 5.52 | M10, M11, M17 |
@@ -591,7 +591,8 @@ with the task that first reads it.
 |  | 5.56 → TASK-288, TASK-289, TASK-290 | Your own title or author on a Hardcover book | M | _Owner intake, 2026-12-18 (D-251, amends D-87); not a cutover gate; Check proposed_ | 1.4f, 4.4, 3.5 |
 |  | 5.57 → TASK-291, TASK-292, TASK-293 | Coming out takes Hardcover's release date, and keeps it current | M | _Owner intake, 2026-12-18 (D-252); not a cutover gate; Check proposed_ | 5.7, 5.28, 1.4f, 4.4d |
 | ✅ | 5.58 → TASK-294, TASK-295, TASK-296 | Filter the planning sheet by genre, tag, length and what you own | M | _Owner intake, 2026-12-18 (D-253); not a cutover gate; Check proposed_ | 2.10c, 5.23, 5.38c |
-|  | 5.59 → TASK-297 | Better reasons: catch up, owned and unread, waiting longest, like your favourites | M | _Owner intake, 2026-12-18 (D-253); not a cutover gate; Check proposed_ | 5.58, 5.53 |
+| ✅ | 5.59 → TASK-297 | Better reasons: catch up, owned and unread, waiting longest, like your favourites | M | _Owner intake, 2026-12-18 (D-253); not a cutover gate; Check proposed_ | 5.58, 5.53 |
+|  | 5.59b | Like your favourites, spread across your favourites | S | _From TASK-297 (PR #521); not a cutover gate; Check proposed_ | 5.59 |
 |  | 5.60 → TASK-298, TASK-299 | A quarter recipe: the mix you want | M | _Owner intake, 2026-12-18 (D-253); not a cutover gate; Check proposed_ | 5.58 |
 |  | 5.61 → TASK-300, TASK-301 | Draft my quarter | M | _Owner intake, 2026-12-18 (D-253); not a cutover gate; Check proposed_ | 5.58, 5.59, 5.60 |
 |  | 5.62 → TASK-302, TASK-303 | Look back before you plan | M | _Owner intake, 2026-12-18 (D-253); not a cutover gate; Check proposed_ | 5.35, 2.1, 5.58 (its frames) |

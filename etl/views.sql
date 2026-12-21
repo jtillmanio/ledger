@@ -1200,7 +1200,17 @@ $$;
 -- src/db/queries.ts planSuggestions, so the capacity formula stays in one
 -- place); p_today is the Eastern day. STABLE and SQL, so it cannot write:
 -- nothing is stored or cached (hard rule 2). One row per book, in its first
--- group, in this order (rank 1… within each):
+-- group, in this order (rank 1… within each; the sheet shows waiting_longest
+-- after owned_unread, src/db/queries.ts SUGGESTION_REASONS):
+--   catch_up        (task 5.59, TASK-297, D-253) for each series with a new book,
+--                   one with no status whose releases date (text, never cast) is
+--                   after p_today and before the target's end plus six months,
+--                   its earlier unread books (no status, to_read, unlisted), so
+--                   the hold below leaves the first: *Catch up: book 4 is out 4
+--                   May · 2 to go*, the year added when it isn't the target's;
+--                   n to go counts the series' live unread books (parked too)
+--                   before the new one. A book before several new books takes
+--                   the soonest. The soonest release first. Series positions only.
 --   next_in_series  for each subseries, series and universe followed Reading,
 --                   its first follow_queue book not placed for the target (task
 --                   5.51: placed below), unless it is in hand: off the plan,
@@ -1224,6 +1234,16 @@ $$;
 --                   and a Read book's reread On deck in its place there (task
 --                   5.39, D-218; listed_level), its status 'read' and its
 --                   period 'on_deck', so the sheet moves the reread row.
+--   owned_unread    (5.59) to_read and unlisted books with an `own` copy on
+--                   paper or as an audiobook (book_copies; a wanted copy, or
+--                   Calibre's ebook alone, doesn't count, D-249), by title.
+--   like_favourites (5.59) to_read books sharing an author, or a direct genre
+--                   path (book_genre_levels.direct, case aside), with a live
+--                   book's read ranked 1-10 in its year (read_events.year_rank,
+--                   D-101, D-122): *Like Piranesi, #2 in 2025*, the best favourite
+--                   named (lowest rank, then latest year). Best first, and only
+--                   the first ten: the rest stay for the groups below, so a common
+--                   genre can't empty them.
 --   coming_out      to_read books whose releases date falls in the target, by date.
 --   recently_added  to_read books added in the app in the last 90 days, p_today
 --                   and the 89 before it, Eastern (books.added_at; a loaded
@@ -1236,10 +1256,17 @@ $$;
 --                   (D-98, task 4.5); a book with none is never listed. The
 --                   year is today's,
 --                   not the target's: a future year has no reads yet.
--- Groups 1-4 take what follow_next does (to read, Unlisted, no status), flagged
--- `unlisted` for the sheet's tag (1.22); groups 5-9 take to_read only. So a read,
+--   waiting_longest (5.59) to_read books no group above lists, by date added
+--                   (books.added_at, D-104), the oldest first: a book loaded at
+--                   the cutover has none, so *On your list since before the app*,
+--                   first, by published year (none last); else *On your list since
+--                   Dec 5, 2026*. Only the first ten: every to_read book would
+--                   qualify, so it takes what nothing else lists.
+-- catch_up and groups 1-4 take what follow_next does (to read, Unlisted, no status),
+-- flagged `unlisted` for the sheet's tag (1.22); owned_unread to read and
+-- Unlisted; the rest to_read only. So a read,
 -- reading, listening or DNF book never appears, nor any later status (5.15's
--- parking), except a reread pass's Read book in groups 1-2 and a reread On deck. A book already planned in the target is left out (for a year, a
+-- parking), except a reread pass's Read book in next_in_series and next_on_shelf and a reread On deck. A book already planned in the target is left out (for a year, a
 -- book planned anywhere in it); one planned elsewhere carries its period
 -- (to_read_level's, or a reread On deck's: 'on_deck'), for the sheet's *Move
 -- here*. For a year, a Read book's done rows (reads finished where they were
@@ -1254,15 +1281,17 @@ $$;
 -- in bare 2027 holds book 2 back from 2027-Q2, not from 2028-Q1).
 -- On deck is the owner's own pick (D-37), listed as it is. Universe order isn't
 -- used: a universe's later series start fresh.
--- follows (5.51) lists, for a book of groups 1-2, every follow (`series:<id>`,
+-- follows (5.51) lists, for a book next_in_series or next_on_shelf would list, every follow (`series:<id>`,
 -- `subseries:…`, `universe:…`, `shelf:…`) it is the next of for the target,
 -- NULL for any other: placing it, the sheet asks for that follow's next
 -- (planNext), which this same call answers once the book is planned.
 -- *Recommended* (task 5.38c, D-220, amending D-104): rec_rank, rec_reason and
--- rec_detail place each book of groups 1-5 in one ranked list, each book once,
--- beside its by-reason row (reason, detail, rank unchanged); NULL for a book
--- only groups 6-9 list, which stay headings in both views. Each of a book's
--- candidate rows in groups 1-5 that 2.10c's hold leaves (as picked's) is
+-- rec_detail place each book of catch_up and groups 1-5 (next_in_series to
+-- on_deck) in one ranked list, each book once, beside its by-reason row
+-- (reason, detail, rank unchanged); NULL for a book only the groups after
+-- on_deck list, which stay headings in both views. A catch-up leads it (5.59),
+-- the soonest release first, and a book that is one takes that reason there.
+-- Each of a book's other candidate rows that 2.10c's hold leaves (as picked's) is
 -- dated by the source you last touched: a followed subseries', series',
 -- universe's or shelf's latest read (follow_next.last_read_on), a followed
 -- author's (follow_queue's), an author read lately's (read_author's), an On
@@ -1270,11 +1299,14 @@ $$;
 -- loaded row has none). The book takes its most recent source's reason and
 -- line; the list runs most recent first, an undated source last, ties in the
 -- groups' order (and the narrowest follow), then each group's own order.
+-- The first ten of like_favourites and of waiting_longest are worked out after
+-- the groups above each has taken its books, so a book past the ten falls to a
+-- group below (picked).
 -- Derived on every call (hard rule 2). A function body records no pg_depend,
 -- and CREATE OR REPLACE can't change a function's columns: the DROP below
 -- runs first on every load, finding nothing to cascade to (D-203).
 -- The body is plan_sheet's (task 5.58, TASK-295), which plan_suggestions, below
--- it, calls for the nine groups alone. With p_rest it also lists, last and
+-- it, calls for the thirteen groups alone. With p_rest it also lists, last and
 -- under reason 'everything', the rest of your to_read and unlisted books: those
 -- no group lists, not planned in the target, under the same held rule. That is
 -- *Everything that matches*, which the sheet lists once a filter is on, and
@@ -1299,7 +1331,7 @@ WITH span AS (
 ), book AS (
   -- Every live book not already planned in the target, with your status and
   -- its words as plan_book_words counts them.
-  SELECT b.id, b.title, b.added_at, b.author_id, b.published_year, st.status,
+  SELECT b.id, b.title, b.added_at, b.author_id, b.published_year, b.series_id, b.series_position, st.status,
          CASE WHEN b.word_count IS NOT NULL THEN b.word_count_source
               WHEN b.page_count >= 50 THEN 'estimated' END                       AS word_source,
          COALESCE(b.word_count,
@@ -1400,12 +1432,80 @@ WITH span AS (
   GROUP BY b.author_id, a.name
   HAVING max(r.finished_on) >= p_today - make_interval(years => COALESCE(
            (SELECT rs.suggest_author_years FROM reading_settings rs WHERE rs.user_id = p_user), 3))
+), new_book AS (
+  -- Catch up (task 5.59): each series' new books, live with no status and dated
+  -- after today, up to six months after the target ends (text compared, as
+  -- coming_out: never cast), with the unread books before each (parked counts).
+  SELECT n.series_id, n.series_position AS position, r.release_date,
+         (SELECT count(*) FROM books e
+          LEFT JOIN book_status es ON es.user_id = p_user AND es.book_id = e.id
+          WHERE e.series_id = n.series_id AND e.deleted_at IS NULL AND e.series_position < n.series_position
+            AND (es.status IS NULL OR es.status IN ('to_read', 'unlisted', 'parked')))::int AS to_go
+  FROM books n
+  JOIN releases r ON r.book_id = n.id
+  CROSS JOIN span s
+  WHERE n.deleted_at IS NULL AND n.series_id IS NOT NULL AND n.series_position IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM book_status st WHERE st.user_id = p_user AND st.book_id = n.id)
+    AND r.release_date ~ '^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$'
+    AND r.release_date > to_char(p_today, 'YYYY-MM-DD')
+    AND r.release_date < to_char(s.ends + interval '6 months', 'YYYY-MM-DD')
+), catch_up AS (
+  -- Each earlier unread book, before the soonest new book of its series it comes before,
+  -- if it is out: one whose own release is after today (text, as above) can't be read yet.
+  SELECT DISTINCT ON (b.id) b.id AS book_id, b.title, n.position, n.release_date, n.to_go
+  FROM new_book n
+  JOIN book b ON b.series_id = n.series_id AND b.series_position < n.position
+  WHERE (b.status IS NULL OR b.status IN ('to_read', 'unlisted'))
+    AND NOT EXISTS (SELECT 1 FROM releases br
+                    WHERE br.book_id = b.id AND br.release_date > to_char(p_today, 'YYYY-MM-DD'))
+  ORDER BY b.id, n.release_date, n.position
+), favourite AS (
+  -- Reads ranked in a year's top ten (D-101): a ranked read always has its date.
+  SELECT r.book_id, fb.title, fb.author_id, r.year_rank, extract(year FROM r.finished_on)::int AS year
+  FROM read_events r JOIN books fb ON fb.id = r.book_id AND fb.deleted_at IS NULL
+  WHERE r.user_id = p_user AND r.year_rank BETWEEN 1 AND 10 AND r.finished_on IS NOT NULL
+), direct_genre AS (
+  -- The own genre paths, the narrowest (5.59), one spelling whatever the case, of
+  -- the to_read books and the favourites alone: the ids go in as one array, which
+  -- the planner pushes through both views' GROUP BY book_id to book_genres, where
+  -- a join would have it work out every book's every level first.
+  SELECT g.book_id, lower(g.genre COLLATE "default") AS genre
+  FROM book_genre_levels g
+  WHERE g.direct
+    AND g.book_id = ANY (ARRAY(SELECT b.id FROM book b WHERE b.status = 'to_read'
+                               UNION SELECT f.book_id FROM favourite f))
+), like_fav AS (
+  -- Each to_read book like a favourite, with the best one: the lowest rank, then the latest year.
+  SELECT DISTINCT ON (m.book_id) m.*
+  FROM (
+    SELECT b.id AS book_id, b.title AS book_title, f.title, f.year_rank, f.year
+    FROM book b JOIN favourite f ON f.author_id = b.author_id AND f.book_id <> b.id
+    WHERE b.status = 'to_read'
+    UNION ALL
+    SELECT b.id, b.title, f.title, f.year_rank, f.year
+    FROM book b
+    JOIN direct_genre g ON g.book_id = b.id
+    JOIN direct_genre fg ON fg.genre = g.genre AND fg.book_id <> b.id
+    JOIN favourite f ON f.book_id = fg.book_id
+    WHERE b.status = 'to_read'
+  ) m
+  ORDER BY m.book_id, m.year_rank, m.year DESC, m.title
 ), cand AS (
   -- grp is the group; narrow picks the narrowest follow of a book next in
   -- several; ord is the place in its group before a book lands elsewhere;
-  -- since is the day of the source Recommended ranks by (5.38c), groups 1-5 only;
-  -- follow is the follow (kind:id) whose next book it is, groups 1-2 only (5.51).
-  SELECT 1 AS grp, f.book_id,
+  -- since is the day of the source Recommended ranks by (5.38c), groups 2-6 only;
+  -- follow is the follow (kind:id) whose next book it is, groups 2-3 only (5.51).
+  SELECT 1 AS grp, c.book_id,
+         'Catch up: book ' || trim_scale(c.position::numeric) || ' is out ' || substr(c.release_date, 9, 2)::int || ' '
+           || (ARRAY['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'])
+                [substr(c.release_date, 6, 2)::int]
+           || CASE WHEN left(c.release_date, 4) <> s.year::text THEN ' ' || left(c.release_date, 4) ELSE '' END
+           || ' · ' || c.to_go || ' to go' AS detail,
+         0 AS narrow, row_number() OVER (ORDER BY c.release_date, c.title, c.book_id) AS ord,
+         NULL::date AS since, NULL AS follow
+  FROM catch_up c CROSS JOIN span s
+  UNION ALL
+  SELECT 2, f.book_id,
          'Next in ' || f.name || ' · you''ve ' || CASE WHEN f.pass THEN 'reread ' ELSE 'read ' END
            || f.read || ' of ' || f.total AS detail,
          array_position(ARRAY['subseries', 'series', 'universe'], f.kind) AS narrow,
@@ -1413,18 +1513,18 @@ WITH span AS (
          f.last_read_on::date AS since, f.kind || ':' || f.entity_id AS follow
   FROM follow_next_for f WHERE f.kind IN ('subseries', 'series', 'universe')
   UNION ALL
-  SELECT 2, f.book_id, 'Next on ' || f.name || ' · you''ve read ' || f.read || ' of ' || f.total, 0,
+  SELECT 3, f.book_id, 'Next on ' || f.name || ' · you''ve read ' || f.read || ' of ' || f.total, 0,
          row_number() OVER (ORDER BY f.last_read_on DESC NULLS LAST, f.name, f.entity_id), f.last_read_on::date,
          f.kind || ':' || f.entity_id
   FROM follow_next_for f WHERE f.kind = 'shelf'
   UNION ALL
-  SELECT 3, f.book_id, 'More from ' || f.name || ' · you''ve read ' || f.read || ' of ' || f.total, 0,
+  SELECT 4, f.book_id, 'More from ' || f.name || ' · you''ve read ' || f.read || ' of ' || f.total, 0,
          row_number() OVER (ORDER BY f.last_read_on DESC NULLS LAST, f.name, f.entity_id, f.rank), f.last_read_on::date,
          NULL
   FROM follow_queue f
   WHERE f.user_id = p_user AND f.kind = 'author' AND (f.status IS NULL OR f.status IN ('to_read', 'unlisted'))
   UNION ALL
-  SELECT 4, b.id, 'You''ve read ' || ra.n || ' by ' || ra.name || ' · last in ' || extract(year FROM ra.last_read_on), 0,
+  SELECT 5, b.id, 'You''ve read ' || ra.n || ' by ' || ra.name || ' · last in ' || extract(year FROM ra.last_read_on), 0,
          row_number() OVER (ORDER BY ra.last_read_on DESC, ra.name, ra.author_id, b.published_year NULLS LAST, b.title, b.id),
          ra.last_read_on::date, NULL
   FROM book b JOIN read_author ra ON ra.author_id = b.author_id
@@ -1432,15 +1532,30 @@ WITH span AS (
     AND NOT EXISTS (SELECT 1 FROM listed_level l WHERE l.user_id = p_user AND l.book_id = b.id AND l.level = 'on_deck')
   UNION ALL
   -- An On deck row's day added is its Eastern day (D-67), so it ties with a read finished that day.
-  SELECT 5, b.id, 'On deck', 0, row_number() OVER (ORDER BY l.ordinal, b.id),
+  SELECT 6, b.id, 'On deck', 0, row_number() OVER (ORDER BY l.ordinal, b.id),
          (rp.added_at AT TIME ZONE 'America/New_York')::date, NULL
   FROM book b JOIN listed_level l ON l.user_id = p_user AND l.book_id = b.id
   LEFT JOIN reading_plan rp ON rp.user_id = p_user AND rp.book_id = b.id AND rp.period = 'on_deck'
   WHERE l.level = 'on_deck' AND b.status = CASE WHEN l.reread THEN 'read' ELSE 'to_read' END
   UNION ALL
+  -- Owned and unread (5.59): an `own` copy on paper or as an audiobook, never a wanted one (D-249).
+  SELECT 7, b.id,
+         CASE WHEN o.paper AND o.audio THEN 'On your shelf in paper, and as an audiobook'
+              WHEN o.paper THEN 'On your shelf in paper' ELSE 'Yours as an audiobook' END, 0,
+         row_number() OVER (ORDER BY b.title, b.id), NULL::date, NULL
+  FROM book b
+  JOIN (SELECT oc.book_id, bool_or(oc.format = 'physical') AS paper, bool_or(oc.format = 'audio') AS audio
+        FROM book_copies oc WHERE oc.state = 'own' GROUP BY oc.book_id) o ON o.book_id = b.id
+  WHERE b.status IN ('to_read', 'unlisted')
+  UNION ALL
+  -- Like your favourites (5.59): picked keeps the first ten.
+  SELECT 8, m.book_id, 'Like ' || m.title || ', #' || m.year_rank || ' in ' || m.year, 0,
+         row_number() OVER (ORDER BY m.year_rank, m.year DESC, m.book_title, m.book_id), NULL::date, NULL
+  FROM like_fav m
+  UNION ALL
   -- release_date is ISO text (5.7); it is compared and printed as text, never
   -- cast, so a malformed or impossible date (2027-02-30) can't fail the call.
-  SELECT 6, b.id, 'Out ' || (ARRAY['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'])
+  SELECT 9, b.id, 'Out ' || (ARRAY['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'])
                               [substr(r.release_date, 6, 2)::int]
                   || ' ' || substr(r.release_date, 9, 2)::int || ', ' || left(r.release_date, 4), 0,
          row_number() OVER (ORDER BY r.release_date, b.title, b.id), NULL::date, NULL
@@ -1449,19 +1564,19 @@ WITH span AS (
     AND r.release_date >= to_char(s.starts, 'YYYY-MM-DD') AND r.release_date < to_char(s.ends, 'YYYY-MM-DD')
   UNION ALL
   -- The last 90 days are today and the 89 before it, Eastern.
-  SELECT 7, b.id, 'Added ' || to_char(b.added_at AT TIME ZONE 'America/New_York', 'FMMon FMDD, YYYY'), 0,
+  SELECT 10, b.id, 'Added ' || to_char(b.added_at AT TIME ZONE 'America/New_York', 'FMMon FMDD, YYYY'), 0,
          row_number() OVER (ORDER BY b.added_at DESC, b.title, b.id), NULL::date, NULL
   FROM book b
   WHERE b.status = 'to_read'
     AND b.added_at >= (p_today - 89)::timestamp AT TIME ZONE 'America/New_York'
     AND b.added_at < (p_today + 1)::timestamp AT TIME ZONE 'America/New_York'
   UNION ALL
-  SELECT 8, b.id, round(b.words / 1000.0) || 'k words · fits the ' || floor(p_room / 1000.0) || 'k left', 0,
+  SELECT 11, b.id, round(b.words / 1000.0) || 'k words · fits the ' || floor(p_room / 1000.0) || 'k left', 0,
          row_number() OVER (ORDER BY b.words DESC, b.title, b.id), NULL::date, NULL
   FROM book b
   WHERE b.status = 'to_read' AND b.words <= p_room
   UNION ALL
-  SELECT 9, g.book_id, g.genres || ' · none read in ' || extract(year FROM p_today), 0,
+  SELECT 12, g.book_id, g.genres || ' · none read in ' || extract(year FROM p_today), 0,
          row_number() OVER (ORDER BY g.genres, g.title, g.book_id), NULL::date, NULL
   FROM (
     SELECT b.id AS book_id, b.title, string_agg(t.genre, ', ' ORDER BY t.genre) AS genres
@@ -1471,34 +1586,70 @@ WITH span AS (
     HAVING NOT bool_or(lower(t.genre) IN (SELECT genre FROM read_genre))
   ) g
   UNION ALL
+  -- Waiting longest (5.59): every to_read book, the undated (loaded) first; picked
+  -- keeps the first ten that no group above lists.
+  SELECT 13, b.id,
+         CASE WHEN b.added_at IS NULL THEN 'On your list since before the app'
+              ELSE 'On your list since ' || to_char(b.added_at AT TIME ZONE 'America/New_York', 'FMMon FMDD, YYYY') END, 0,
+         row_number() OVER (ORDER BY b.added_at NULLS FIRST, b.published_year NULLS LAST, b.title, b.id), NULL::date, NULL
+  FROM book b
+  WHERE b.status = 'to_read'
+  UNION ALL
   -- Everything else (5.58), only when asked: a book any group lists is picked
   -- there. One planned outside the target is in, with its period for the
-  -- sheet's *Move here*, as in groups 6-9 and the search.
-  SELECT 10, b.id, NULL, 0, 0, NULL::date, NULL
+  -- sheet's *Move here*, as in groups 9-12 and the search.
+  SELECT 14, b.id, NULL, 0, 0, NULL::date, NULL
   FROM book b
   WHERE p_rest AND b.status IN ('to_read', 'unlisted')
 ), live AS (
   -- A held book is dropped before its group is picked, so one also On deck
-  -- lands there (group 5, on_deck, is exempt). NOT IN, not NOT EXISTS: beside
+  -- lands there (group 6, on_deck, is exempt). NOT IN, not NOT EXISTS: beside
   -- the OR the planner can't make an anti join of either, and it ran the EXISTS
   -- once a candidate, where NOT IN hashes `held` once. held.id is books' key,
   -- never NULL, so the two say the same.
   SELECT c.*
   FROM cand c JOIN book b ON b.id = c.book_id
-  WHERE c.grp = 5 OR c.book_id NOT IN (SELECT h.id FROM held h)
-), picked AS (
+  WHERE c.grp = 6 OR c.book_id NOT IN (SELECT h.id FROM held h)
+), early AS (
+  -- Each book in its first group, picked in stages (5.59): a book past
+  -- like_favourites' or waiting_longest's first ten falls to the groups below.
   SELECT DISTINCT ON (c.book_id) c.*
   FROM live c
+  WHERE c.grp < 8
   ORDER BY c.book_id, c.grp, c.narrow, c.ord
-), rec_source AS (
-  -- Recommended (5.38c): each book's most recent source among groups 1-5.
+), fav AS (
+  SELECT c.* FROM live c
+  WHERE c.grp = 8 AND c.book_id NOT IN (SELECT e.book_id FROM early e)
+  ORDER BY c.ord LIMIT 10
+), mid AS (
   SELECT DISTINCT ON (c.book_id) c.*
   FROM live c
-  WHERE c.grp <= 5
-  ORDER BY c.book_id, c.since DESC NULLS LAST, c.grp, c.narrow, c.ord
+  WHERE c.grp BETWEEN 9 AND 12
+    AND c.book_id NOT IN (SELECT e.book_id FROM early e UNION ALL SELECT f.book_id FROM fav f)
+  ORDER BY c.book_id, c.grp, c.narrow, c.ord
+), late AS (
+  SELECT c.* FROM live c
+  WHERE c.grp = 13
+    AND c.book_id NOT IN (SELECT e.book_id FROM early e UNION ALL SELECT f.book_id FROM fav f
+                          UNION ALL SELECT m.book_id FROM mid m)
+  ORDER BY c.ord LIMIT 10
+), picked AS (
+  SELECT * FROM early UNION ALL SELECT * FROM fav UNION ALL SELECT * FROM mid UNION ALL SELECT * FROM late
+  UNION ALL
+  SELECT c.* FROM live c
+  WHERE c.grp = 14
+    AND c.book_id NOT IN (SELECT e.book_id FROM early e UNION ALL SELECT f.book_id FROM fav f
+                          UNION ALL SELECT m.book_id FROM mid m UNION ALL SELECT l.book_id FROM late l)
+), rec_source AS (
+  -- Recommended (5.38c): each book's catch-up (5.59), else its most recent
+  -- source among groups 2-6.
+  SELECT DISTINCT ON (c.book_id) c.*
+  FROM live c
+  WHERE c.grp <= 6
+  ORDER BY c.book_id, c.grp = 1 DESC, c.since DESC NULLS LAST, c.grp, c.narrow, c.ord
 ), rec AS (
   SELECT r.book_id, r.grp, r.detail,
-         row_number() OVER (ORDER BY r.since DESC NULLS LAST, r.grp, r.ord, r.book_id)::int AS rec_rank
+         row_number() OVER (ORDER BY r.grp = 1 DESC, r.since DESC NULLS LAST, r.grp, r.ord, r.book_id)::int AS rec_rank
   FROM rec_source r
 ), follows AS (
   -- Every follow a book is the next of for the target (5.51), so the sheet can
@@ -1508,13 +1659,14 @@ WITH span AS (
   GROUP BY c.book_id
 )
 SELECT p.book_id,
-       (ARRAY['next_in_series', 'next_on_shelf', 'from_author', 'from_read_author', 'on_deck',
-              'coming_out', 'recently_added', 'fits_room', 'genre_change', 'everything'])[p.grp],
+       (ARRAY['catch_up', 'next_in_series', 'next_on_shelf', 'from_author', 'from_read_author', 'on_deck',
+              'owned_unread', 'like_favourites', 'coming_out', 'recently_added', 'fits_room', 'genre_change',
+              'waiting_longest', 'everything'])[p.grp],
        p.detail,
        row_number() OVER (PARTITION BY p.grp ORDER BY p.ord)::int,
        b.status, COALESCE(b.status = 'unlisted', false), COALESCE(l.period, rr.period), b.words, b.word_source,
        r.rec_rank,
-       (ARRAY['next_in_series', 'next_on_shelf', 'from_author', 'from_read_author', 'on_deck'])[r.grp],
+       (ARRAY['catch_up', 'next_in_series', 'next_on_shelf', 'from_author', 'from_read_author', 'on_deck'])[r.grp],
        r.detail, fo.follows
 FROM picked p
 JOIN book b ON b.id = p.book_id
@@ -1531,7 +1683,7 @@ LEFT JOIN follows fo ON fo.book_id = p.book_id
 ORDER BY p.grp, p.ord
 $$;
 
--- plan_sheet's nine groups, with no filter in force: what the sheet opens on.
+-- plan_sheet's thirteen groups, with no filter in force: what the sheet opens on.
 DROP FUNCTION IF EXISTS plan_suggestions(text, text, bigint, date) CASCADE;
 CREATE OR REPLACE FUNCTION plan_suggestions(p_user text, p_target text, p_room bigint, p_today date)
 RETURNS TABLE (book_id text, reason text, detail text, rank int, status text, unlisted boolean,

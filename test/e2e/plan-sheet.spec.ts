@@ -245,6 +245,8 @@ async function noDanger(page: Page, scope: Locator) {
 
 test("Check, AC-1: the Check's groups, the Unlisted tag, no DNF and no book twice; Put in Q2 refused while it isn't open; a placement in the year, its budget and Undo; Fits the room left", async ({ page }) => {
   await seed({ yearRoom: true });
+  // 5.59 (TASK-297): the unfollowed series' book 3, owned on paper (its copy goes with the book in clean()).
+  await withSql((sql) => sql`INSERT INTO book_copies (book_id, format) VALUES (${id("n-3")}, 'physical')`);
   let p = await open(page);
   await expect(p.getByRole("heading", { name: `Plan ${QT_NAME}` })).toBeVisible();
   await expect(p.locator(".ps-lede")).toHaveText("Grouped by reason. Tap each book to add it.");
@@ -267,6 +269,13 @@ test("Check, AC-1: the Check's groups, the Unlisted tag, no DNF and no book twic
   await expect(row(p, "dnf")).toHaveCount(0);
   const books = await p.locator("li.ps-row").evaluateAll((els) => els.map((el) => el.getAttribute("data-book")));
   expect(new Set(books).size).toBe(books.length);
+  // 5.59 AC-6: Owned and unread is an h3 right after On deck; n-3's reason line stands alone, its Put in names it.
+  const owned = group(p, "owned_unread");
+  await expect(owned.getByRole("heading", { level: 3 })).toHaveText("Owned and unread");
+  await expect(row(owned, "n-3").locator(".ps-why")).toHaveText("On your shelf in paper");
+  await expect(row(owned, "n-3").getByRole("button", { name: `Put in Q${NOW_Q} : Sheet Unfollowed 3` })).toBeVisible();
+  const groups = await p.locator("section.ps-group").evaluateAll((els) => els.map((el) => el.getAttribute("data-reason")));
+  expect(groups.indexOf("owned_unread")).toBe(groups.indexOf("on_deck") + 1);
 
   // With 100k of room, Fits the room left lists no book over 100k: the 80k book is in it, the 150k one is not.
   const answer = await page.request.get(`/api/plan/suggestions?target=${QT}`);
@@ -1109,14 +1118,15 @@ test("5.51 Check: at 1280px the side rail lists the next beneath a placed Next i
 
 const FILTER_GENRE = "E2E Filter Genre";
 /**
- * One To read book of a genre that no group lists: it has no word count (so no *Fits the room left*), no release, no
- * follow, and the genre has a read this year (so no *A change of genre*), so only *Everything that matches* has it.
+ * One Unlisted book of a genre that no group lists: Unlisted, so no group of To read books has it (since task 5.59,
+ * *Waiting longest* takes the oldest To read books no other group lists), with no copy, no follow and no author, and
+ * the genre has a read this year, so only *Everything that matches* has it. Placing it puts it on your list too.
  */
 async function seedFilter() {
   await seed();
   await withSql(async (sql) => {
     await sql`INSERT INTO books (id, title) VALUES (${id("flt")}, 'Sheet Filter Book'), (${id("fltr")}, 'Sheet Filter Read')`;
-    await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${E2E_USER}, ${id("flt")}, 'to_read')`;
+    await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${E2E_USER}, ${id("flt")}, 'unlisted')`;
     await sql`INSERT INTO book_status (user_id, book_id, status, finished_on, finished_on_precision)
       VALUES (${E2E_USER}, ${id("fltr")}, 'read', ${today()}::date, 'exact')`;
     await sql`INSERT INTO book_genres (book_id, genre) VALUES (${id("flt")}, ${FILTER_GENRE}), (${id("fltr")}, ${FILTER_GENRE})`;

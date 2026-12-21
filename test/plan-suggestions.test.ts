@@ -13,10 +13,16 @@ const USER = "test-user";
 /** The Check's target, and the Eastern day the sheet is opened on. */
 const Q2 = "2027-Q2";
 const TODAY = "2026-11-10";
+/** The groups in the order the sheet shows them: 2.10b's nine, and task 5.59's four (TASK-297). */
 const REASONS = [
-  "next_in_series", "next_on_shelf", "from_author", "from_read_author", "on_deck",
+  "catch_up", "next_in_series", "next_on_shelf", "from_author", "from_read_author", "on_deck",
+  "owned_unread", "waiting_longest", "like_favourites",
   "coming_out", "recently_added", "fits_room", "genre_change",
 ] as const;
+/** The nine groups before task 5.59, in their order. */
+const OLD_REASONS = REASONS.filter((r) => !["catch_up", "owned_unread", "waiting_longest", "like_favourites"].includes(r));
+/** The groups read from what you follow as Reading (D-108). */
+const FOLLOWED = ["next_in_series", "next_on_shelf", "from_author"];
 
 const sql = testSql();
 let q: typeof import("../src/db/queries");
@@ -143,7 +149,7 @@ describe("the Check's fixture, for 2027 Q2 (AC-1)", () => {
     expect(rows.find((r) => r.id === "s-3")).toMatchObject({ unlisted: false, status: "to_read" });
 
     // The unfollowed series' book 3 is in none of the first three groups (D-108).
-    expect(groupOf(rows, "n-3").filter((g) => REASONS.indexOf(g as never) < 3)).toEqual([]);
+    expect(groupOf(rows, "n-3").filter((g) => FOLLOWED.includes(g))).toEqual([]);
     // The DNF book never, whatever else it would fit; nor any read book.
     expect(rows.map((r) => r.id)).not.toContain("dnf");
     for (const id of ["s-1", "s-2", "sh-1", "u-1", "u-2", "n-1", "n-2"]) expect(rows.map((r) => r.id)).not.toContain(id);
@@ -157,7 +163,7 @@ describe("the Check's fixture, for 2027 Q2 (AC-1)", () => {
     await series("n", 2, null);
     await read("n-1"); await status("n-2", "to_read");
     const rows = await q.planSuggestions(USER, Q2, TODAY);
-    expect(rows.filter((r) => REASONS.indexOf(r.reason) < 3)).toEqual([]);
+    expect(rows.filter((r) => FOLLOWED.includes(r.reason))).toEqual([]);
   });
 
   it("with 100k of room left, Fits the room left lists no book over 100k, largest first (AC-1, AC-4)", async () => {
@@ -187,7 +193,7 @@ describe("the Check's fixture, for 2027 Q2 (AC-1)", () => {
 });
 
 describe("reasons, details and the groups' order (AC-2)", () => {
-  it("gives every row one of the nine reasons and a detail, the groups in the entry's order", async () => {
+  it("gives every row one of the reasons and a detail, the groups in the entry's order", async () => {
     await checkFixture();
     // Something for groups 5–8 too: a release in Q2, a book added last week, one that fits, one in an unread genre.
     await book("rel"); await status("rel", "to_read");
@@ -200,7 +206,8 @@ describe("reasons, details and the groups' order (AC-2)", () => {
     await book("ar-n", { author: "ar" }); await status("ar-n", "to_read");
 
     const rows = await q.planSuggestions(USER, Q2, TODAY);
-    expect(new Set(rows.map((r) => r.reason))).toEqual(new Set(REASONS));
+    // Every one of the nine, and n-3, which none of them lists, Waiting longest's (task 5.59).
+    expect(new Set(rows.map((r) => r.reason))).toEqual(new Set([...OLD_REASONS, "waiting_longest"]));
     for (const r of rows) {
       expect(REASONS).toContain(r.reason);
       expect(r.detail.length).toBeGreaterThan(0);
@@ -616,8 +623,8 @@ describe("From authors you've read (task 5.38, TASK-219)", () => {
     expect(group).toContain("sa-2");
     expect(rows.map((r) => r.id)).not.toContain("sa-3");
     expect(rows.find((r) => r.id === "sa-2")).toMatchObject({ reason: "from_read_author", detail: "You've read 1 by A · last in 2025" });
-    // B's last read is more than three years back.
-    expect(rows.map((r) => r.id)).not.toContain("b-2");
+    // B's last read is more than three years back: B's book is in none of the groups before task 5.59, so it waits.
+    expect(groupOf(rows, "b-2")).toEqual(["waiting_longest"]);
     // W is followed Reading: group 3 only.
     expect(groupOf(rows, "w-2")).toEqual(["from_author"]);
     // A's Unlisted book is tagged; the Parked one never listed; the On deck one stays under On deck.
@@ -818,3 +825,328 @@ describe("5.51: what a follow's next passes over", () => {
     expect(await followNext()).toEqual([]);
   });
 });
+
+/*
+ * Task 5.59 (TASK-297; F-65, D-253): four groups more. *Catch up before the next one* (a series with a book coming out
+ * up to six months after the target ends, earlier books unread), *Owned and unread* (an own copy on paper or audio),
+ * *Waiting longest* (To read books no other group lists, by date added, the oldest ten) and *Like your favourites*
+ * (sharing an author or a direct genre with a read ranked in a year's top ten, the best ten).
+ */
+describe("5.59: better reasons", () => {
+  const T = "2027-Q1";
+  /** After 2026-12-05 by more than Recently added's 90 days, so the dated book is no recent one. */
+  const DAY = "2027-03-10";
+  const NEW = ["catch_up", "owned_unread", "waiting_longest", "like_favourites"];
+
+  async function copy(id: string, format: "physical" | "audio", state: "own" | "want" = "own") {
+    await sql`INSERT INTO book_copies (book_id, format, state) VALUES (${id}, ${format}, ${state})`;
+  }
+  async function release(id: string, on: string | null) {
+    await sql`INSERT INTO releases (book_id, release_date) VALUES (${id}, ${on})
+      ON CONFLICT (book_id) DO UPDATE SET release_date = EXCLUDED.release_date`;
+  }
+  /** A read of `id` finished on `on`, ranked `rank` in its year (D-101); the book Read. */
+  async function ranked(id: string, on: string, rank: number) {
+    await read(id, on);
+    await sql`INSERT INTO read_events (user_id, book_id, finished_on, finished_on_precision, year_rank)
+      VALUES (${USER}, ${id}, ${on}, 'exact', ${rank})`;
+  }
+  async function parked(id: string) {
+    await sql`INSERT INTO book_status (user_id, book_id, status, parked_on) VALUES (${USER}, ${id}, 'parked', '2026-12-01')`;
+  }
+  const views = (filters: Parameters<typeof q.planSuggestionViews>[3] = null) => q.planSuggestionViews(USER, T, DAY, filters);
+
+  /**
+   * The Check's fixture: series S, book 1 read, 2 and 3 To read, book 4 (no status) on Coming out for 2027-05-04; a
+   * To read book owned on paper, one only in Calibre, one with a wanted copy; To read books with no added date and
+   * added 2026-12-05; a Horror book read in 2025 and ranked `rank`, and an unread Horror book. Every read is author
+   * `ar`'s, who has nothing unread, so *From authors you've read* takes nothing. And books that must never show: a
+   * Read and a Parked book owned on paper, a DNF Horror book, a Parked book added long ago.
+   */
+  async function check({ rank = 2, dated = true } = {}) {
+    await series("s", 4, null);
+    await read("s-1"); await status("s-2", "to_read"); await status("s-3", "to_read");
+    await release("s-4", dated ? "2027-05-04" : null);
+    await book("own-p"); await status("own-p", "to_read"); await copy("own-p", "physical");
+    await book("cal"); await status("cal", "to_read");
+    await sql`UPDATE books SET calibre_id = 41 WHERE id = 'cal'`;
+    await book("want"); await status("want", "to_read"); await copy("want", "physical", "want");
+    await book("w-old"); await status("w-old", "to_read");
+    await book("w-new"); await status("w-new", "to_read");
+    await sql`UPDATE books SET added_at = '2026-12-05T17:00:00Z' WHERE id = 'w-new'`;
+    await book("fav", { genre: "Horror" }); await ranked("fav", "2025-06-01", rank);
+    await book("hor", { genre: "Horror" }); await status("hor", "to_read");
+    await book("own-read"); await read("own-read"); await copy("own-read", "physical");
+    await book("own-park"); await parked("own-park"); await copy("own-park", "physical");
+    await book("dnf-h", { genre: "Horror" }); await status("dnf-h", "dnf");
+    await book("w-park"); await parked("w-park");
+    await byReadAuthor("s-1", "fav", "own-read");
+  }
+
+  it("5.59 Check (npm test): Catch up, Owned and unread, Waiting longest and Like your favourites, each book once", async () => {
+    await check();
+    let rows = await q.planSuggestions(USER, T, DAY);
+    expect(idsIn(rows, "catch_up")).toEqual(["s-2"]);
+    expect(rows.find((r) => r.id === "s-2")?.detail).toBe("Catch up: book 4 is out 4 May · 2 to go");
+    expect(rows.map((r) => r.id)).not.toContain("s-3");
+    expect(idsIn(rows, "owned_unread")).toEqual(["own-p"]);
+    expect(rows.find((r) => r.id === "own-p")?.detail).toBe("On your shelf in paper");
+    // Only in Calibre, or a copy you want: not owned; both wait, the undated first, among the oldest.
+    expect(groupOf(rows, "cal")).not.toContain("owned_unread");
+    expect(groupOf(rows, "want")).not.toContain("owned_unread");
+    const waiting = idsIn(rows, "waiting_longest");
+    expect(waiting.indexOf("w-old")).toBeGreaterThanOrEqual(0);
+    expect(waiting.indexOf("w-old")).toBeLessThan(waiting.indexOf("w-new"));
+    expect(rows.find((r) => r.id === "w-old")?.detail).toBe("On your list since before the app");
+    expect(rows.find((r) => r.id === "w-new")?.detail).toBe("On your list since Dec 5, 2026");
+    expect(idsIn(rows, "like_favourites")).toEqual(["hor"]);
+    expect(rows.find((r) => r.id === "hor")?.detail).toBe("Like Title fav, #2 in 2025");
+    // No book twice; none of the four lists a Read, DNF or Parked book.
+    expect(new Set(rows.map((r) => r.id)).size).toBe(rows.length);
+    for (const id of ["s-1", "fav", "own-read", "own-park", "dnf-h", "w-park"]) expect(rows.map((r) => r.id)).not.toContain(id);
+    expect(rows.filter((r) => NEW.includes(r.reason)).every((r) => r.status === "to_read" || r.status === "unlisted"))
+      .toBe(true);
+
+    // Book 4 undated: S is in no Catch up.
+    await truncateAll(sql);
+    await sql`INSERT INTO users (id, name) VALUES (${USER}, 'Reader')`;
+    await sql`INSERT INTO authors (id, name) VALUES ('au', 'Author'), ('ar', 'Read Author')`;
+    await check({ dated: false });
+    rows = await q.planSuggestions(USER, T, DAY);
+    expect(idsIn(rows, "catch_up")).toEqual([]);
+    expect(groupOf(rows, "s-2")).not.toContain("catch_up");
+  });
+
+  it("5.59 Check: with the Horror book ranked 11th, the unread Horror book isn't under Like your favourites", async () => {
+    await check({ rank: 11 });
+    const rows = await q.planSuggestions(USER, T, DAY);
+    expect(idsIn(rows, "like_favourites")).toEqual([]);
+    expect(groupOf(rows, "hor")).not.toContain("like_favourites");
+  });
+
+  it("5.59: ranked 10th, the last of a year's top ten, the Horror book still counts", async () => {
+    await check({ rank: 10 });
+    const rows = await q.planSuggestions(USER, T, DAY);
+    expect(rows.find((r) => r.id === "hor")).toMatchObject({ reason: "like_favourites", detail: "Like Title fav, #10 in 2025" });
+  });
+
+  it("AC-2: a new book out already, or seven months after the target ends, is no catch-up; of two, the one out sooner first", async () => {
+    // The target ends 2027-04-01: six months after is up to 2027-09-30. Today is 2027-03-10.
+    for (const [key, on] of [["a", "2027-09-30"], ["b", "2027-04-15"], ["c", "2027-03-01"], ["d", "2027-11-01"], ["e", "2027-10-01"]]) {
+      await series(key, 3, null);
+      await read(`${key}-1`); await status(`${key}-2`, "to_read");
+      await release(`${key}-3`, on);
+      await byReadAuthor(`${key}-1`);
+    }
+    const rows = await q.planSuggestions(USER, T, DAY);
+    expect(idsIn(rows, "catch_up")).toEqual(["b-2", "a-2"]);
+    expect(rows.find((r) => r.id === "b-2")?.detail).toBe("Catch up: book 3 is out 15 Apr · 1 to go");
+    for (const id of ["c-2", "d-2", "e-2"]) expect(groupOf(rows, id)).not.toContain("catch_up");
+  });
+
+  it("AC-2: a release in the next year says its year; a book you have already (a status) is no new book", async () => {
+    await series("z", 3, null);
+    await read("z-1"); await status("z-2", "to_read"); await byReadAuthor("z-1");
+    await release("z-3", "2027-06-01"); await status("z-3", "to_read");
+    // The year's sheet ends 2028-01-01: its window runs to 2028-06-30.
+    await series("x", 2, null);
+    await status("x-1", "to_read"); await release("x-2", "2028-02-09");
+    const year = await q.planSuggestions(USER, "2027", DAY);
+    expect(year.find((r) => r.id === "x-1")).toMatchObject({ reason: "catch_up", detail: "Catch up: book 2 is out 9 Feb 2028 · 1 to go" });
+    expect(groupOf(year, "z-2")).not.toContain("catch_up");
+  });
+
+  it("R3: an earlier book that isn't out yet is no catch-up for the one after it", async () => {
+    // y-1 and y-2 read; y-3 (no status) comes out 1 May, y-4 on 1 Aug: y-3 can't be read yet.
+    await series("y", 4, null);
+    await read("y-1"); await read("y-2"); await byReadAuthor("y-1", "y-2");
+    await release("y-3", "2027-05-01"); await release("y-4", "2027-08-01");
+    // v-2 came out last month and you haven't got it: it is out, so it is v-3's catch-up.
+    await series("v", 3, null);
+    await read("v-1"); await byReadAuthor("v-1"); await release("v-2", "2027-02-01"); await release("v-3", "2027-08-01");
+    const rows = await q.planSuggestions(USER, T, DAY);
+    expect(groupOf(rows, "y-3")).not.toContain("catch_up");
+    expect(rows.find((r) => r.id === "v-2")).toMatchObject({ reason: "catch_up", detail: "Catch up: book 3 is out 1 Aug · 1 to go" });
+  });
+
+  it("AC-3: a book that qualifies for Owned and unread and Waiting longest is listed once, under Owned and unread", async () => {
+    await book("both"); await status("both", "to_read"); await copy("both", "audio");
+    await book("un"); await status("un", "unlisted"); await copy("un", "physical"); await copy("un", "audio");
+    const rows = await q.planSuggestions(USER, T, DAY);
+    expect(rows.filter((r) => r.id === "both").map((r) => [r.reason, r.detail])).toEqual([["owned_unread", "Yours as an audiobook"]]);
+    expect(rows.find((r) => r.id === "un")).toMatchObject({
+      reason: "owned_unread", unlisted: true, detail: "On your shelf in paper, and as an audiobook",
+    });
+    expect(idsIn(rows, "waiting_longest")).not.toContain("both");
+  });
+
+  it("Waiting longest: the oldest ten, undated first by published year, the rest left for Everything that matches", async () => {
+    for (let i = 1; i <= 12; i++) {
+      const id = `w${String(i).padStart(2, "0")}`;
+      await book(id); await status(id, "to_read");
+      await sql`UPDATE books SET published_year = ${i <= 2 ? 2000 - i : null},
+        added_at = ${i > 6 ? `2026-0${i - 6}-01T12:00:00Z` : null}::timestamptz WHERE id = ${id}`;
+    }
+    const rows = await q.planSuggestions(USER, T, DAY);
+    // w02 (1998) and w01 (1999), then the undated with no year by title, then the dated oldest first.
+    expect(idsIn(rows, "waiting_longest")).toEqual(["w02", "w01", "w03", "w04", "w05", "w06", "w07", "w08", "w09", "w10"]);
+    const { byReason } = await q.planSuggestionViews(USER, T, DAY, { ...NO_FILTERS, series: "standalone" });
+    expect(idsIn(byReason, "waiting_longest")).toHaveLength(10);
+    const rest = await q.planEverything(USER, T, DAY, { ...NO_FILTERS, series: "standalone" }, null);
+    expect(rest.books.map((b) => b.id).sort()).toEqual(["w11", "w12"]);
+  });
+
+  it("Like your favourites: an author shared counts too; the best ten, the best favourite named", async () => {
+    // fx's read is over 3 years before DAY, so From authors you've read doesn't take fx's book first.
+    await sql`INSERT INTO authors (id, name) VALUES ('fx', 'Favoured')`;
+    await book("fa", { author: "fx" }); await ranked("fa", "2024-02-01", 1);
+    await book("fb", { author: "ar", genre: "Fantasy.Epic Fantasy" }); await ranked("fb", "2026-02-01", 3);
+    await book("by-fx", { author: "fx", genre: "fantasy.epic fantasy" }); await status("by-fx", "to_read");
+    for (let i = 1; i <= 11; i++) {
+      const id = `ep${String(i).padStart(2, "0")}`;
+      await book(id, { genre: "Fantasy.Epic Fantasy" }); await status(id, "to_read");
+    }
+    // A wider genre alone is no match: the direct paths compare.
+    await book("wide", { genre: "Fantasy" }); await status("wide", "to_read");
+    const rows = await q.planSuggestions(USER, T, DAY);
+    const like = rows.filter((r) => r.reason === "like_favourites");
+    expect(like).toHaveLength(10);
+    // by-fx matches both: the better favourite, #1 in 2024, is named, and leads.
+    expect(like[0]).toMatchObject({ id: "by-fx", detail: "Like Title fa, #1 in 2024" });
+    expect(like[1].detail).toBe("Like Title fb, #3 in 2026");
+    expect(groupOf(rows, "wide")).not.toContain("like_favourites");
+    // The eleventh match isn't lost: it falls to a group below.
+    expect(rows.filter((r) => r.id.startsWith("ep")).length).toBe(11);
+  });
+
+  it("AC-4: with 5.58's Short filter, each new group holds only short books", async () => {
+    await check();
+    // A quarter with almost no room, so Fits the room left takes none of them first.
+    await sql`INSERT INTO reading_settings (user_id, minutes_per_day, words_per_minute) VALUES (${USER}, 1, 1)`;
+    // A long and a short book in each of the four groups.
+    await sql`UPDATE books SET word_count = 60000, word_count_source = 'stated' WHERE id IN ('s-2', 'own-p', 'w-old', 'hor')`;
+    await series("l", 3, null);
+    await read("l-1"); await byReadAuthor("l-1");
+    await status("l-2", "to_read"); await release("l-3", "2027-06-01");
+    await book("own-l", { words: 200_000 }); await status("own-l", "to_read"); await copy("own-l", "audio");
+    await book("hor-l", { genre: "Horror", words: 200_000 }); await status("hor-l", "to_read");
+    await sql`UPDATE books SET word_count = 200000, word_count_source = 'stated' WHERE id IN ('l-2', 'w-new')`;
+    const all = (await views()).byReason;
+    for (const reason of NEW) expect(all.filter((r) => r.reason === reason).length, reason).toBeGreaterThan(1);
+    const { byReason } = await views({ ...NO_FILTERS, length: "short" });
+    for (const reason of NEW) {
+      const group = byReason.filter((r) => r.reason === reason);
+      expect(group.length, reason).toBeGreaterThan(0);
+      expect(group.every((r) => r.words !== null && r.words < 80_000), reason).toBe(true);
+    }
+  });
+
+  it("AC-5: the nine groups' rows and order are unchanged for a fixture with nothing in the four new ones", async () => {
+    await checkFixture();
+    await book("rel"); await status("rel", "to_read");
+    await sql`INSERT INTO releases (book_id, release_date) VALUES ('rel', '2027-05-04')`;
+    await book("new"); await status("new", "to_read");
+    await sql`UPDATE books SET added_at = '2026-11-03T15:00:00Z' WHERE id = 'new'`;
+    await book("fit", { words: 80_000 }); await status("fit", "to_read");
+    await book("gen", { genre: "Romance" }); await status("gen", "to_read");
+    await book("ar-n", { author: "ar" }); await status("ar-n", "to_read");
+    // n-3 fits the room too, so every To read book is in one of the nine.
+    await sql`UPDATE books SET word_count = 90000, word_count_source = 'stated' WHERE id = 'n-3'`;
+    const rows = await q.planSuggestions(USER, Q2, TODAY);
+    expect(rows.filter((r) => !OLD_REASONS.includes(r.reason as never))).toEqual([]);
+    expect(rows.map((r) => [r.reason, r.id, r.rank, r.detail, r.unlisted, r.period])).toMatchInlineSnapshot(`
+      [
+        [
+          "next_in_series",
+          "s-3",
+          1,
+          "Next in Series s · you've read 2 of 4",
+          false,
+          null,
+        ],
+        [
+          "next_in_series",
+          "u-3",
+          2,
+          "Next in Series u · you've read 2 of 3",
+          true,
+          null,
+        ],
+        [
+          "next_on_shelf",
+          "sh-2",
+          1,
+          "Next on Shelf sh · you've read 1 of 2",
+          false,
+          null,
+        ],
+        [
+          "from_author",
+          "af-1",
+          1,
+          "More from Followed Author · you've read 0 of 1",
+          false,
+          null,
+        ],
+        [
+          "from_read_author",
+          "ar-n",
+          1,
+          "You've read 7 by Read Author · last in 2026",
+          false,
+          null,
+        ],
+        [
+          "on_deck",
+          "od",
+          1,
+          "On deck",
+          false,
+          "on_deck",
+        ],
+        [
+          "coming_out",
+          "rel",
+          1,
+          "Out May 4, 2027",
+          false,
+          null,
+        ],
+        [
+          "recently_added",
+          "new",
+          1,
+          "Added Nov 3, 2026",
+          false,
+          null,
+        ],
+        [
+          "fits_room",
+          "n-3",
+          1,
+          "90k words · fits the 759k left",
+          false,
+          null,
+        ],
+        [
+          "fits_room",
+          "fit",
+          2,
+          "80k words · fits the 759k left",
+          false,
+          null,
+        ],
+        [
+          "genre_change",
+          "gen",
+          1,
+          "Romance · none read in 2026",
+          false,
+          null,
+        ],
+      ]
+    `);
+  });
+});
+
+const NO_FILTERS = { genre: null, tag: null, length: null, own: null, series: null } as const;

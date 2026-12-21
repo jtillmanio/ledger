@@ -3145,9 +3145,15 @@ export async function keepGoing(userId: string, period: string, limit: number): 
 
 /* ── Plan a year or a quarter: the suggestions (task 2.10b, F-65, D-104, D-108) ──────────── */
 
-/** The planning sheet's groups, in the order it shows them (the roadmap entry 2.10b's). */
+/**
+ * The planning sheet's groups, in the order it shows them: the roadmap entry 2.10b's, with task 5.59's four (TASK-297,
+ * D-253; mockup `plan`): *Catch up* first, *Owned and unread*, *Waiting longest* and *Like your favourites* after *On
+ * deck*. A book is in the first group that lists it in `plan_sheet`'s order (etl/views.sql), which is this one but for
+ * *Waiting longest*, which lists only what no other group does.
+ */
 export const SUGGESTION_REASONS = [
-  "next_in_series", "next_on_shelf", "from_author", "from_read_author", "on_deck",
+  "catch_up", "next_in_series", "next_on_shelf", "from_author", "from_read_author", "on_deck",
+  "owned_unread", "waiting_longest", "like_favourites",
   "coming_out", "recently_added", "fits_room", "genre_change",
 ] as const;
 export type SuggestionReason = (typeof SUGGESTION_REASONS)[number];
@@ -3160,12 +3166,12 @@ export type PlanSuggestion = {
   /** The ids of its author, series and universe, so the place line's names link (task 5.9b, TASK-140). */
   authorId: string | null; seriesId: string | null; universeId: string | null;
   reason: SuggestionReason;
-  /** The reason line: *Next in Red Rising · you've read 3 of 6*, *Out May 4, 2027*. */
+  /** The reason line: *Next in Red Rising · you've read 3 of 6*, *Out May 4, 2027*, *Catch up: book 4 is out 4 May · 2 to go*. */
   detail: string;
   /** 1… within its group. */
   rank: number;
-  /** Its status now: groups 1–4 also list Unlisted books and books with no status row (*From authors you've read*
-   * since task 5.38), and On deck a Read book's reread there (task 5.39). */
+  /** Its status now: *Catch up* and groups 1–4 also list Unlisted books and books with no status row (*From authors
+   * you've read* since task 5.38), *Owned and unread* Unlisted books, and On deck a Read book's reread there (task 5.39). */
   status: "to_read" | "unlisted" | "read" | null;
   /** A Read book, so placing it plans or moves its reread (tasks 5.26, 5.39): in the suggestions, its reread On
    * deck (D-218), which placing moves; the row tags it *Reread*. */
@@ -3203,10 +3209,10 @@ export type SuggestionViews = {
   /** *By reason*: `planSuggestions`' rows, in its order. */
   byReason: PlanSuggestion[];
   /**
-   * *Recommended*: every book of the first five groups once, the source you touched most recently first (a follow's
-   * or an author's latest read, an On deck book's date added; none last), ties in the groups' order. Each row's
-   * `reason` and `detail` are that source's and `rank` its place, 1… over the whole list. Never *Coming out*,
-   * *Recently added*, *Fits the room left* or *A change of genre*, which stay headings in both views.
+   * *Recommended*: every book of *Catch up* and the next five groups once: the catch-ups first, the soonest release
+   * first (task 5.59), then the source you touched most recently (a follow's or an author's latest read, an On deck
+   * book's date added; none last), ties in the groups' order. Each row's `reason` and `detail` are that source's and
+   * `rank` its place, 1… over the whole list. Never the groups after *On deck*, which stay headings in both views.
    */
   recommended: PlanSuggestion[];
 };
@@ -3221,7 +3227,7 @@ export async function planSuggestionViews(
   userId: string, target: string, today: string, filters: PlanFilters | null = null,
 ): Promise<SuggestionViews> {
   const rows = await suggestionRows(userId, target, today, { filters });
-  // Each row is its by-reason suggestion and, for the first five groups, its place in the ranked list.
+  // Each row is its by-reason suggestion and, for *Catch up* and the next five groups, its place in the ranked list.
   const split = rows.map(({ recRank, recReason, recDetail, ...row }) => ({ row, rec: { recRank, recReason, recDetail } }));
   const byReason: PlanSuggestion[] = split.map((s) => s.row);
   const recommended: PlanSuggestion[] = split
