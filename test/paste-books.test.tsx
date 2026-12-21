@@ -446,8 +446,8 @@ describe("Want on paper and Want the audiobook (task 5.54)", () => {
       items: [{ line: 3, title: "Golden Son", author: "Pierce Brown", series: null, position: null }],
       destination: { kind: "want", format: "audio" },
     }]);
-    // Until the Collection page (TASK-284), the full page goes to the Library.
-    expect(router.push).toHaveBeenCalledWith("/books/list");
+    // The full page lands on the Collection's Want, in the paste's format (task 5.54, TASK-284).
+    expect(router.push).toHaveBeenCalledWith("/books/collection?format=audio");
   });
 
   it("says what a book you have does on its way to Want, and Undo sends back what it got", async () => {

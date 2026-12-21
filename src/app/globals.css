@@ -2350,6 +2350,58 @@ h2.group-head{margin:2.25rem 0 .75rem}
 @media (min-width:768px){ .btn.rel-add{min-height:32px} }
 .sk.rel-sk-add{flex:0 0 auto;width:6rem;height:44px;border-radius:var(--r-sm)}
 @media (min-width:768px){ .sk.rel-sk-add{height:32px} }
+
+/* Collection (task 5.54, TASK-284, D-249; mockup `collection`): the copies you want and the ones you own. The tabs
+   *Want · Own* are links under a rule, the current one underlined in --brand (where you are); the format is chips. A
+   series' count is words in mono, never a meter: nothing here fills with the read green, since green is read, not owned. A
+   gap's cover is dashed. Buttons, chips, tabs and series names are 44px on a phone, 32px or more from the tablet up;
+   a place link inside a row's line stays a text link. *Remove* is grey (6.24). */
+.cp-head{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .75rem}
+.cp-head h1,.cp-head .sk-h1{margin-right:auto}
+.cp-tabs{display:flex;gap:.25rem;margin:.625rem 0 .75rem;border-bottom:1px solid var(--rule)}
+.cp-tabs a{display:inline-flex;align-items:center;gap:.375rem;min-height:44px;box-sizing:border-box;padding:0 .75rem;margin-bottom:-1px;
+  border-bottom:2px solid transparent;font-size:.875rem;font-weight:500;color:var(--muted);text-decoration:none}
+.cp-tabs a[aria-current]{color:var(--ink);font-weight:600;border-bottom-color:var(--brand)}
+.cp-tabs .n{font-family:var(--mono);font-size:.75rem;font-weight:400;color:var(--muted)}
+.cp .chip{display:inline-flex;align-items:center;min-height:44px;box-sizing:border-box;text-decoration:none}
+.cp .btn.cp-add,.cp .btn.cp-got,.cp .btn.cp-want,.cp-pages .btn{min-height:44px;box-sizing:border-box}
+.cp .cp-lede{margin:.625rem 0 .75rem}
+.cp .plink{color:inherit;text-decoration:underline;text-decoration-color:var(--faint-deco);text-underline-offset:.15em}
+.cp h2.ghead{margin:0}
+.cp h2.ghead .plink{font-weight:600}
+.cp :is(.cp-sh,.ghead) a.cp-sname{display:inline-flex;align-items:center;min-height:44px;color:var(--ink)}
+.cp .row .btn.sm{flex:none}
+.cp-list .row{align-items:center}
+.cp-list .row .rb{flex:1;min-width:0;overflow-wrap:anywhere}
+.cp-tags{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem .375rem;margin-top:.25rem}
+.cp-out{font-family:var(--mono);font-size:.75rem;color:var(--ink-2)}
+.cp-nm{font-size:.8125rem;font-weight:500;color:var(--ink-2)}
+.cp-sh{display:flex;align-items:center;gap:.5rem;padding:.25rem .375rem .25rem .875rem;border-bottom:1px solid var(--line)}
+.cp-sh h2{flex:1;min-width:0;margin:0;font-size:.9375rem;font-weight:600;letter-spacing:-.006em}
+.cp-op{display:inline-flex;align-items:center;gap:.375rem;flex:none;min-height:44px;padding:0 .5rem;border:0;border-radius:var(--r-cell);
+  background:none;font:inherit;font-size:.8125rem;color:var(--ink-2);cursor:pointer}
+.cp-op .mono{font-weight:500;color:var(--ink)}
+.cp-op svg{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.cp-op:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}
+.cp-books{list-style:none;margin:0;padding:0;background:var(--raise);border-bottom:1px solid var(--line)}
+.cp-books .rcv.gap{background:none;box-shadow:none;border:1px dashed var(--muted)}
+.cp-books .rcv.gap::after{display:none}
+.cp-books [data-gap] .rt{color:var(--ink-2);font-weight:500}
+.cp .menu .opt{min-height:44px}
+.cp-pages{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:1rem}
+.cp-pages .btn:last-child:not(:first-child){margin-left:auto}
+.sk.cp-sk-add{flex:0 0 auto;width:6rem;height:44px;border-radius:var(--r-sm)}
+.sk.cp-sk-btn{flex:0 0 auto;width:4rem;height:44px;border-radius:var(--r-sm)}
+.cp-sk-tabs{gap:.75rem;padding-bottom:.5rem}
+.sk-head.cp-sk-head{display:block;height:1rem;margin:.75rem .875rem}
+.row.sk-bookrow.cp-sk-row{align-items:center}
+@media (min-width:768px){
+  .cp-tabs a{min-height:36px}
+  .cp .chip,.cp .btn.cp-add,.cp .btn.cp-got,.cp .btn.cp-want,.cp-pages .btn,.cp :is(.cp-sh,.ghead) a.cp-sname,.cp-op{min-height:32px}
+  .cp .menu .opt{min-height:36px}
+  .sk.cp-sk-add,.sk.cp-sk-btn{height:32px}
+}
+
 .sk-head.rel-sk-head{height:1rem;margin:2.25rem 0 .75rem}
 .rows .row.sk-bookrow.rel-sk-row{align-items:center;padding-right:0}
 .rel-sk-row .rb{flex:1;min-width:0}

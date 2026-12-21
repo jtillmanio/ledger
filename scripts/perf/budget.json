@@ -23,6 +23,7 @@
     "watch-shelves": { "docRscBytes": 10300, "jsBytes": 5300, "requests": 23, "a11y": 100 },
     "watch-franchises": { "docRscBytes": 10300, "jsBytes": 5300, "requests": 23, "a11y": 100 },
     "releases": { "docRscBytes": 10100, "jsBytes": 8000, "requests": 23, "a11y": 100 },
+    "collection": { "docRscBytes": 10100, "jsBytes": 8000, "requests": 23, "a11y": 100 },
     "shelves": { "docRscBytes": 10300, "jsBytes": 5300, "requests": 23, "a11y": 100 },
     "universes": { "docRscBytes": 10300, "jsBytes": 5300, "requests": 23, "a11y": 100 },
     "series": { "docRscBytes": 15500, "jsBytes": 3900, "requests": 23, "a11y": 100 },

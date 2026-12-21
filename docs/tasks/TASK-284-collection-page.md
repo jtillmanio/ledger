@@ -1,14 +1,14 @@
 ---
 id: TASK-284
 title: 5.54 Collection: the copies you want and the ones you own (3 of 3) — the Collection page
-status: Ready
+status: In progress
 depends_on: [TASK-280, TASK-282, TASK-283]
 size: M
 model: sonnet
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 8af50f7a
 ---
 
 # TASK-284 — 5.54 Collection: the copies you want and the ones you own (3 of 3) — the Collection page
@@ -78,9 +78,30 @@ survive a reload, *Want it* on a gap moves it to *Want*; axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- Split: the row menu's and the sheet's *I want it on paper · I want the audiobook*, *Add a copy*'s *I own it · I want it*, the sheet's *Wanted* tag and `bookDetail`'s wanted copies (approved at plan; a roadmap note, not a task file: roadmap mode)
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+_Approved 2026-12-20 (owner: "approve plan with recommendations")._
+
+**Split (`workflow.splitPolicy: split`).** The page with the row menu's and the sheet's *I want …* is ~22 files and touches the data layer (the Library query and `bookDetail` need wanted state for *I don't want it on paper* and the sheet's grey *Wanted* tag). This task builds the page; a fourth part of 5.54 (a note under the roadmap entry for `/new-task 5.54`: in roadmap mode Claude writes no task file for new work) takes `BookRowMenu`'s *I want it on paper · I want the audiobook*, the sheet's *Want* line, `CopyForm`'s *I own it · I want it* and `bookDetail`'s wanted copies. 5.54 stays open until that part merges. Still over 8 files: most are the one-line registrations a new route needs (0.14c, D-173).
+
+**Steps**
+1. Tests first: `test/nav-items.test.tsx` (Collection after *Coming out*, before *Add*, neutral icon, current on `/books/collection` in every bar); `test/collection-page.test.tsx` (new; `test/collection.test.ts` is TASK-282's query test): the URL parse, the list's states, *3 of 5 on paper*, gaps in order, *Want* rows, the empty states (format row only off on *Both*), no meter and nothing `--ready`; `test/e2e/collection.spec.ts` (new, `@area: books`): from the books nav at 390 and 1280px, tab and format survive a reload, *Want it* on a gap moves it to *Want*, axe.
+2. `src/lib/collection.ts` (new): `?tab=want|own`, `?format=paper|audio|both` (default *Want*, *Both*), `?page=n`; `collectionHref`.
+3. `src/app/books/collection/{page,loading,error}.tsx` (new): reads `collection()`; head with *Add a book* (Add books on *Want* in the format); *Want · Own* as links with counts and `aria-current`; *Paper · Audiobook · Both* chips; the lede; the empty states as drawn; *More* to the next page.
+4. `src/components/Collection.tsx` (new, server-safe: the head, tabs, chips, empty states and pages, so vitest draws them) and `src/components/CollectionList.tsx` (new, client): *Own*'s series rows (the name links to the series, the count is the `aria-expanded` button opening an `<ol>` of its books in order), gaps with *Want it* (on *Both*, a menu *On paper · The audiobook*), wanted rows with *Got it* and a `⋯` *Remove*; every verb through `sendCopies`/`undoCopy` with an Undo toast, hidden at once, put back on failure, then `router.refresh()` (D-260).
+5. `src/components/nav/items.ts`, `src/components/nav/Icons.tsx`: `books-collection`, Lucide `package` (neutral).
+6. `src/app/globals.css`: the mockup's `cp-*` rules, tokens only.
+7. `src/components/AddBooks.tsx` `pasted()`: a *Want* paste lands on the Collection's *Want* in its format (`test/paste-books.test.tsx` pinned the Library).
+8. Measured: `scripts/perf/routes.mjs`, `scripts/perf/budget.json` (`collection`, `releases`' ceiling until CI measures it), `docs/02-architecture.md` (route table, performance budget), `scripts/lib/ci-scope.mjs` (`Collection`, `CollectionList` in the books components), `test/query-budget.test.ts` (`/books/collection`: 1 query, 1 wave).
+9. `design/mockups.html`, `design/mockups-index.md`: every other books frame's tab row, rail and sidebar gains *Collection* (TASK-278's note); check the app's rail at 834px.
+
+**Test strategy:** AC-1's browser half → `test/e2e/collection.spec.ts`; its `npm test` half is TASK-282's and TASK-283's tests (`test/collection.test.ts`, `test/book-copies.test.ts`, `test/add-book.test.ts`), re-run here. AC-2, AC-3, AC-4 → `test/collection-page.test.tsx` (AC-3's keyboard and *Want it* also in the spec). AC-5 → the spec's axe and the ui-verifier walk at every `ui.viewports` width, light and dark.
+
+**Revision 1 (after approval):** `Collection.tsx` split out of the page so its states are tested in vitest; `paste-books.test.tsx` and `query-budget.test.ts` join because they pin the paste's landing and every page's query budget; *Want it*'s name is *Want it: <title> on paper* (axe `label-content-name-mismatch` on the mockup's *Want <title> on paper*).
+
+**Risks:** the e2e budget (one spec, few tests); the rail's height at 834px.
 
 ## Review log
 

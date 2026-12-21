@@ -72,6 +72,8 @@ export const ROUTES = [
   // Each books item below is the books medium's nav: the tab row's on a phone, the rail's or the sidebar's
   // from 768px, so the tap starts on the dashboard, as the Library's does.
   { id: "releases", path: "/books/releases", signedIn: true, tap: { from: "/books", selector: 'a[href="/books/releases"]' } },
+  // Collection (task 5.54, TASK-284): the books nav's item, from the dashboard; it opens on *Want* and *Both*.
+  { id: "collection", path: "/books/collection", signedIn: true, tap: { from: "/books", selector: 'a[href="/books/collection"]' } },
   { id: "shelves", path: "/books/shelves", signedIn: true, tap: { from: "/books", selector: 'a[href="/books/shelves"]' } },
   // A shelf's id is yours, not authored: the first shelf /books/shelves lists, which the tap opens too. Live with
   // no shelf fails the route as not measured (resolvedPath), never skips it.
