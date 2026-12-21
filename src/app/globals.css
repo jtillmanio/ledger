@@ -2373,6 +2373,7 @@ h2.group-head{margin:2.25rem 0 .75rem}
 .cp .row .btn.sm{flex:none}
 .cp-list .row{align-items:center}
 .cp-list .row .rb{flex:1;min-width:0;overflow-wrap:anywhere}
+.cp .rt a{display:inline-block;min-height:24px;line-height:24px}
 .cp-tags{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem .375rem;margin-top:.25rem}
 .cp-out{font-family:var(--mono);font-size:.75rem;color:var(--ink-2)}
 .cp-nm{font-size:.8125rem;font-weight:500;color:var(--ink-2)}

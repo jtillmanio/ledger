@@ -20,7 +20,7 @@ const LEDE: Record<CopyState, string> = {
 const EMPTY: Record<CopyState, { title: Record<CollectionFormat, string>; body: React.ReactNode }> = {
   want: {
     title: { both: "Nothing wanted yet", physical: "No paper copies wanted", audio: "No audiobooks wanted" },
-    // The Library's `⋯` gains *I want it on paper* with 5.54's last part (roadmap 5.54); until then the slate names Add books alone.
+    // The Library's `⋯` gains *I want it on paper* with 5.54's last part (roadmap 5.54b); until then the slate names Add books alone.
     body: <>Copies you mean to get appear here. Add a book to <i>Want on paper</i> or <i>Want the audiobook</i>.</>,
   },
   own: {

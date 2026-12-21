@@ -126,6 +126,11 @@ test("the page meets the floor in both themes: axe, contrast, no overflow, 44px 
     const box = (await t.boundingBox())!;
     expect(box.height, await t.textContent() ?? "").toBeGreaterThanOrEqual(phone ? 44 : 32);
   }
+  // A book's title is a link of its own, 24px at every width as the Library's (the UX floor).
+  for (const b of s.books) {
+    const box = (await page.getByRole("link", { name: b.title, exact: true }).boundingBox())!;
+    expect(box.height, b.title).toBeGreaterThanOrEqual(24);
+  }
   // The count is words in mono, not a meter, and nothing on the page is --danger.
   expect((await computedStyle(op.locator(".mono"), ["font-family"]))["font-family"]).toMatch(/mono/i);
   await expect(page.locator("main .meter, main [role=progressbar]")).toHaveCount(0);

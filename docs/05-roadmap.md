@@ -7251,6 +7251,7 @@ it is converted.
     wanted copy, and Undo removes both. In the browser (0.11) at 390 and
     1280px: the page is reached from the books nav, the tab and the format
     survive a reload, *Want it* on a gap moves it to *Want*; axe passes.
+
 - ☐ 5.54b **Want a copy from a book's menu and its sheet** · M. From TASK-284
   (5.54, PR #522), split at its plan gate (D-249). The Collection page, its
   *Want it* on a gap and Add books' *Want* destinations are built; a book you
@@ -7271,7 +7272,9 @@ it is converted.
     menu writes one wanted paper copy and no `book_status` or `reading_plan`
     row, the menu then offers *I don't want it on paper*, and Undo removes the
     copy; for a book owned on paper the menu offers no *I want it on paper*
-    and still offers *I want the audiobook*; `bookDetail` answers a wanted
+    and still offers *I want the audiobook*; the sheet offers the same for the
+    audiobook, and *I don't want the audiobook* removes the wanted copy, each
+    with Undo; `bookDetail` answers a wanted
     copy with its state, and the Library's *Physical* filter leaves it out;
     *Add a copy* on *I want it* with a name, for a book owned on paper, keeps
     the owned copy and lists the named one as *Wanted*; the empty *Want* tab

@@ -110,12 +110,14 @@ _Approved 2026-12-20 (owner: "approve plan with recommendations")._
 
 _Filled by /implement-task. One line per round._
 
-- Verify R1 FAIL(1: e2e-shards imbalance 1.038, no shard times for the new spec) → R2 PASS (shard-time estimates) → R3 PASS (after the UI fix)
+- Verify R1 FAIL(1: e2e-shards imbalance 1.038, no shard times for the new spec) → R2 PASS (shard-time estimates) → R3 PASS (after *Try again*'s size) → R4 PASS (rebased on #521: 213 files, 4723 tests)
 - Browser, local: R1 FAIL(2: axe label-content-name-mismatch on *Want it*; the nav's aria-current count took in the Want tab) → R2 PASS at w390, w360 and w1280
 - Audit R1 PASS (note: the nav test ran no axe at 390px → added)
 - Spec R1 CHANGES(4: loading-states, the error test, mockups-index, mockups.html's nav) → R2 APPROVE
-- UI R1 PARTIAL: the development database lacks migration 0057 (`book_copies`, TASK-280), so the page answers its error state; that state, the nav order and the 768px rail were walked, and *Try again* was 41px on a phone → fixed (`cp-retry`). The page itself is walked by the browser suite at every width and by the owner's preview walk
-- CI R1 cancelled by the next push; R2 FAIL(1: `mockup-tablet.spec.ts` pinned the books rail to nine screens) → fixed; R3 on the close-out push
+- UI R1 BLOCKED: the development database lacks migration 0057 (`book_copies`), so only the error state showed; *Try again* was 41px on a phone → fixed (`cp-retry`)
+- UI R2, on the test database at every `ui.viewports` width, light and dark: CHANGES (a book's title link was 19px tall → fixed at 24px, with a check in the floor test; *Got it* answered 500 because the walk's seed had no `users` row, not a defect) → R3 PASS (*Got it* and its Undo at 390 and 1280px, the title links at 360, 390, 768 and 1280px)
+- Follow-ups check R1 CHANGES (the split needed its own roadmap item) → R2 APPROVE
+- CI R1 cancelled by the next push; R2 FAIL(1: `mockup-tablet.spec.ts` pinned the books rail to nine screens) → fixed
 
 ## Blocked
 
@@ -123,7 +125,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds: 3
-- Review rounds: 2
+- Verify rounds: 4
+- Review rounds: spec 2, audit 1, UI 3
 - First-pass AC FAILs: 1 (AC-1: axe on *Want it*'s name)
-- Plan revisions after approval: 1
+- Plan revisions after approval: 2
