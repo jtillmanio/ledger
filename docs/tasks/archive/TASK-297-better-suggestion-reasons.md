@@ -1,7 +1,7 @@
 ---
 id: TASK-297
 title: 5.59 Better reasons: catch up, owned and unread, waiting longest, like your favourites
-status: Review
+status: Done
 depends_on: [TASK-279, TASK-296]
 size: M
 model: opus
