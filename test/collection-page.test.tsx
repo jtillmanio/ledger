@@ -106,6 +106,8 @@ describe("the URL (AC-1's tab and format)", () => {
     // Anything else is the default, never an error.
     expect(parseCollection({ tab: "wishlist", format: "ebook", page: "-2" })).toEqual({ tab: "want", format: "both", page: 1 });
     expect(parseCollection({ tab: ["own", "want"], page: "x" })).toEqual({ tab: "own", format: "both", page: 1 });
+    // A name every object inherits is a word it doesn't know, not a format.
+    for (const format of ["constructor", "toString", "__proto__"]) expect(parseCollection({ format }).format).toBe("both");
   });
 
   it("writes each address back, the defaults left out", () => {

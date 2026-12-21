@@ -10,7 +10,7 @@ export type CollectionFormat = OwnedFormat | "both";
 
 /** A format as the URL spells it: *paper*, as the page says it, for the `physical` a copy stores. */
 const WORD: Record<CollectionFormat, string> = { physical: "paper", audio: "audio", both: "both" };
-const FROM_WORD: Record<string, CollectionFormat> = { paper: "physical", audio: "audio", both: "both" };
+const FROM_WORD = new Map<string, CollectionFormat>([["paper", "physical"], ["audio", "audio"], ["both", "both"]]);
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
@@ -19,7 +19,7 @@ export function parseCollection(q: { tab?: string | string[]; format?: string | 
   tab: CopyState; format: CollectionFormat; page: number;
 } {
   const tab = one(q.tab) === "own" ? "own" : "want";
-  const format = FROM_WORD[one(q.format) ?? ""] ?? "both";
+  const format = FROM_WORD.get(one(q.format) ?? "") ?? "both";
   const n = Number(one(q.page));
   return { tab, format, page: Number.isInteger(n) && n > 1 ? n : 1 };
 }

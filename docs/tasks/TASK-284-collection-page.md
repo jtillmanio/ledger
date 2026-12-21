@@ -117,7 +117,8 @@ _Filled by /implement-task. One line per round._
 - UI R1 BLOCKED: the development database lacks migration 0057 (`book_copies`), so only the error state showed; *Try again* was 41px on a phone → fixed (`cp-retry`)
 - UI R2, on the test database at every `ui.viewports` width, light and dark: CHANGES (a book's title link was 19px tall → fixed at 24px, with a check in the floor test; *Got it* answered 500 because the walk's seed had no `users` row, not a defect) → R3 PASS (*Got it* and its Undo at 390 and 1280px, the title links at 360, 390, 768 and 1280px)
 - Follow-ups check R1 CHANGES (the split needed its own roadmap item) → R2 APPROVE
-- CI R1 cancelled by the next push; R2 FAIL(1: `mockup-tablet.spec.ts` pinned the books rail to nine screens) → fixed
+- CI R1 cancelled by the next push; R2 FAIL(1: `mockup-tablet.spec.ts` pinned the books rail to nine screens) → fixed → R3 PASS (every width, light and dark)
+- PR review (Claude) CHANGES(1: an inherited name such as constructor, given as the format in the URL, was read as a format) → fixed, with a test
 
 ## Blocked
 
