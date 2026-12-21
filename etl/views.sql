@@ -1450,11 +1450,14 @@ WITH span AS (
     AND r.release_date > to_char(p_today, 'YYYY-MM-DD')
     AND r.release_date < to_char(s.ends + interval '6 months', 'YYYY-MM-DD')
 ), catch_up AS (
-  -- Each earlier unread book, before the soonest new book of its series it comes before.
+  -- Each earlier unread book, before the soonest new book of its series it comes before,
+  -- if it is out: one whose own release is after today (text, as above) can't be read yet.
   SELECT DISTINCT ON (b.id) b.id AS book_id, b.title, n.position, n.release_date, n.to_go
   FROM new_book n
   JOIN book b ON b.series_id = n.series_id AND b.series_position < n.position
-  WHERE b.status IS NULL OR b.status IN ('to_read', 'unlisted')
+  WHERE (b.status IS NULL OR b.status IN ('to_read', 'unlisted'))
+    AND NOT EXISTS (SELECT 1 FROM releases br
+                    WHERE br.book_id = b.id AND br.release_date > to_char(p_today, 'YYYY-MM-DD'))
   ORDER BY b.id, n.release_date, n.position
 ), favourite AS (
   -- Reads ranked in a year's top ten (D-101): a ranked read always has its date.

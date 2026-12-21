@@ -950,6 +950,19 @@ describe("5.59: better reasons", () => {
     expect(groupOf(year, "z-2")).not.toContain("catch_up");
   });
 
+  it("R3: an earlier book that isn't out yet is no catch-up for the one after it", async () => {
+    // y-1 and y-2 read; y-3 (no status) comes out 1 May, y-4 on 1 Aug: y-3 can't be read yet.
+    await series("y", 4, null);
+    await read("y-1"); await read("y-2"); await byReadAuthor("y-1", "y-2");
+    await release("y-3", "2027-05-01"); await release("y-4", "2027-08-01");
+    // v-2 came out last month and you haven't got it: it is out, so it is v-3's catch-up.
+    await series("v", 3, null);
+    await read("v-1"); await byReadAuthor("v-1"); await release("v-2", "2027-02-01"); await release("v-3", "2027-08-01");
+    const rows = await q.planSuggestions(USER, T, DAY);
+    expect(groupOf(rows, "y-3")).not.toContain("catch_up");
+    expect(rows.find((r) => r.id === "v-2")).toMatchObject({ reason: "catch_up", detail: "Catch up: book 3 is out 1 Aug · 1 to go" });
+  });
+
   it("AC-3: a book that qualifies for Owned and unread and Waiting longest is listed once, under Owned and unread", async () => {
     await book("both"); await status("both", "to_read"); await copy("both", "audio");
     await book("un"); await status("un", "unlisted"); await copy("un", "physical"); await copy("un", "audio");
