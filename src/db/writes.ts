@@ -2987,7 +2987,24 @@ export type AddedEntry = {
    * it gave the book an Unlisted status (`makeOwned`). Their copy is in `added`; the undo makes it wanted again
    * instead of deleting it. Absent from an add that got none. */
   got?: Got[];
+  /** *Coming out* (task 5.55): books this add dated apart from `destination.date`, each with the day it gave them
+   * (an add of several, each carrying its own). Its undo checks each release against its own day. Absent when every
+   * book has the destination's. */
+  dates?: Dated[];
 };
+
+/** A book an add to *Coming out* gave its own release day (task 5.55): a `YYYY-MM-DD`, or null for *no date yet*. */
+export type Dated = { bookId: string; date: string | null };
+
+/** Books grouped by their release day, in first-seen order: one write or one check per day. */
+function byDay(ids: string[], dayOf: (id: string) => string | null): Map<string | null, string[]> {
+  const groups = new Map<string | null, string[]>();
+  for (const id of ids) {
+    const day = dayOf(id);
+    groups.set(day, [...(groups.get(day) ?? []), id]);
+  }
+  return groups;
+}
 
 /** A wanted copy an add to a format you own used up (task 5.54), and whether the book got Unlisted with it. */
 export type Got = { bookId: string; unlisted: boolean };
@@ -3184,6 +3201,8 @@ async function promote(tx: Tx, userId: string, ids: string[]): Promise<{ promote
  */
 async function writeDestination(
   tx: Tx, userId: string, destination: Destination, ids: string[], created: string[] = [],
+  /** *Coming out* (task 5.55): a book's own release day, where it has one; every other book has the destination's. */
+  dates: ReadonlyMap<string, string | null> = new Map(),
 ): Promise<Required<Pick<AddedEntry, "added" | "statused" | "promoted" | "unparked">> & Pick<AddedEntry, "got">> {
   if (ids.length === 0) return { added: [], statused: [], promoted: [], unparked: [] };
   if (destination.kind === "owned" || destination.kind === "want") {
@@ -3224,15 +3243,16 @@ async function writeDestination(
     const statused = new Set((await tx.select({ bookId: bookStatus.bookId }).from(bookStatus)
       .where(and(eq(bookStatus.userId, userId), inArray(bookStatus.bookId, ids)))).map((r) => r.bookId));
     const wanted = ids.filter((id) => !statused.has(id));
+    const dayOf = (id: string) => (dates.has(id) ? dates.get(id)! : destination.date);
     const wrote = wanted.length === 0 ? new Set<string>() : new Set((await tx.insert(releases)
-      .values(wanted.map((bookId) => ({ bookId, releaseDate: destination.date })))
+      .values(wanted.map((bookId) => ({ bookId, releaseDate: dayOf(bookId) })))
       .onConflictDoNothing().returning({ bookId: releases.bookId })).map((r) => r.bookId));
     // A book the add brought back from *Remove* (task 5.7b, AC-3) still has the release it had: it is the add's
-    // book, so the add's date replaces that one, and its undo finds the date it wrote.
+    // book, so the add's date replaces that one, and its undo finds the date it wrote. One update per day.
     const revived = wanted.filter((id) => created.includes(id) && !wrote.has(id));
-    if (revived.length) {
-      for (const r of await tx.update(releases).set({ releaseDate: destination.date })
-        .where(inArray(releases.bookId, revived)).returning({ bookId: releases.bookId })) wrote.add(r.bookId);
+    for (const [day, group] of byDay(revived, dayOf)) {
+      for (const r of await tx.update(releases).set({ releaseDate: day })
+        .where(inArray(releases.bookId, group)).returning({ bookId: releases.bookId })) wrote.add(r.bookId);
     }
     return { added: ids.filter((id) => wrote.has(id)), statused: [], promoted: [], unparked: [] };
   }
@@ -3394,11 +3414,181 @@ async function restoreRemoved(tx: Tx, ids: string[]): Promise<void> {
   if (back.length !== ids.length) throw new Error("restoreRemoved: a removed book changed under the add lock");
 }
 
-/** A Hardcover result to add (task 1.4f): what the search showed. `authors` has at least one; the first is saved (D-61). */
+/**
+ * A Hardcover result to add (task 1.4f): what the search showed. `authors` has at least one; the first is saved (D-61).
+ * `series` and `position` (task 5.55) are saved with a book the add creates: a series list's, the series opened.
+ */
 export type HardcoverItem = {
   hardcoverId: number; title: string; authors: string[];
   year: number | null; pages: number | null; coverUrl: string | null;
+  series?: string | null; position?: number | null;
 };
+
+/** A book matched to a Hardcover result (D-61): live by its id (`title`, the library's) or its title and author, or one
+ * *Remove* took off Coming out (`restored`, task 5.7b), which the add brings back. */
+type HardcoverMatch = { id: string; restored: boolean; title?: string };
+
+/**
+ * The book each Hardcover result is, by position, in a fixed number of queries however many there are (task 5.55,
+ * AC-6): a live book with its `hardcover_id`, else one with its title and any of its authors (the first listed author
+ * with a match wins, as the add would have named them), else one *Remove* took off Coming out with them
+ * (`removedBooks`). A result with none is created by the add. Called under `addLock`.
+ */
+async function matchHardcover(tx: Tx, items: HardcoverItem[]): Promise<Map<number, HardcoverMatch>> {
+  const found = new Map<number, HardcoverMatch>();
+  if (items.length === 0) return found;
+  const byId = new Map<number, { id: string; title: string }>();
+  for (const r of await tx.select({ id: books.id, title: books.title, hardcoverId: books.hardcoverId }).from(books)
+    .where(and(inArray(books.hardcoverId, [...new Set(items.map((i) => i.hardcoverId))]), isNull(books.deletedAt)))
+    .orderBy(books.id)) {
+    if (!byId.has(r.hardcoverId!)) byId.set(r.hardcoverId!, { id: r.id, title: r.title });
+  }
+  for (const [i, item] of items.entries()) {
+    const live = byId.get(item.hardcoverId);
+    if (live) found.set(i, { id: live.id, restored: false, title: live.title });
+  }
+  // Each result left, once per author, in the authors' order: the first match per result wins.
+  const asked = [...items.keys()].filter((i) => !found.has(i))
+    .flatMap((i) => items[i].authors.map((author) => ({ i, title: items[i].title, author })));
+  const same = await sameBooks(tx, asked);
+  for (const [j, a] of asked.entries()) {
+    const id = same.get(j);
+    if (id && !found.has(a.i)) found.set(a.i, { id, restored: false });
+  }
+  const left = asked.filter((a) => !found.has(a.i));
+  const gone = await removedBooks(tx, left);
+  for (const [j, a] of left.entries()) {
+    const id = gone.get(j);
+    if (id && !found.has(a.i)) found.set(a.i, { id, restored: true });
+  }
+  return found;
+}
+
+/** One result checked for an add of several (task 5.55): a library book or a Hardcover result, with the day *Coming
+ * out* gives it when it has its own. */
+export type PickedItem = ({ use: string } | { hardcover: HardcoverItem }) & { releaseDate?: string | null };
+
+export type PickedResult =
+  | ({
+    ok: true;
+    /** Each item's book, in the order sent: the library's title for a book you had, and whether it was reused. */
+    books: { bookId: string; title: string; reused: boolean }[];
+    /** To a format you own or a copy you want: the books left as they were, and which copy of the format each has. */
+    has?: { bookId: string; has: "own" | "want" }[];
+  } & AddedEntry)
+  /** A library book an item named is gone: each with the title it had, null when there is no such row. */
+  | { ok: false; reason: "gone"; missing: { id: string; title: string | null }[] }
+  | Refused;
+
+/**
+ * Add the results checked in Search, and a series' or an author's list, in one step (task 5.55, D-250): all of it
+ * or none of it, in one transaction under `addLock`, to any destination *Add to* offers. A library book is used as
+ * it is; a Hardcover result is your book when `matchHardcover` finds it (D-61), else created with what the search
+ * showed (`createBooks`: its cover, pages and an estimated word count, as a single add saves them, and its series).
+ * Two items that are one book (the same id, the same Hardcover id, or the same title and first author) are written
+ * once. The books go to `destination` in the order sent (`writeDestination`), so a quarter or a shelf holds them so.
+ * *Coming out* gives each book its item's `releaseDate`, else the destination's date, and the entry's `dates` names
+ * those that differ, for the undo.
+ *
+ * Refuses, writing nothing, when a library book an item named is gone (`missing` names it), the shelf isn't one of
+ * your book shelves, or a new shelf's name is in use; throws `ClosedQuarter`, writing nothing, for a quarter not
+ * open yet. Its undo is `undoAddBooks`, as every add's is. A fixed number of queries whatever the count, except a
+ * quarter's places and an owned add's used-up wanted copies, one each.
+ */
+export async function addPicked(userId: string, items: PickedItem[], asked: Destination): Promise<PickedResult> {
+  return db.transaction(async (tx) => {
+    await addLock(tx);
+    const refused = await refuseDestination(tx, userId, asked);
+    if (refused) return refused;
+
+    const uses = [...new Set(items.flatMap((i) => ("use" in i ? [i.use] : [])))];
+    const library = new Map<string, string>();
+    if (uses.length) {
+      const rows = await tx.select({ id: books.id, title: books.title, deletedAt: books.deletedAt }).from(books)
+        .where(inArray(books.id, uses));
+      for (const r of rows) if (r.deletedAt === null) library.set(r.id, r.title);
+      const missing = uses.filter((id) => !library.has(id));
+      if (missing.length) {
+        const titles = new Map(rows.map((r) => [r.id, r.title] as const));
+        return { ok: false, reason: "gone", missing: missing.map((id) => ({ id, title: titles.get(id) ?? null })) } as const;
+      }
+    }
+
+    const results = items.flatMap((item, i) => ("hardcover" in item ? [{ i, hc: item.hardcover }] : []));
+    const matched = await matchHardcover(tx, results.map((r) => r.hc));
+    // Each item's book: the library's, or the index of the book to create, one per Hardcover id and per title and author.
+    const bookOf = new Map<number, { id: string; title: string; reused: boolean } | number>();
+    const toCreate: HardcoverItem[] = [];
+    const byHardcover = new Map<number, number>();
+    const byKey = new Map<string, number>();
+    const restored = new Set<string>();
+    for (const [k, { i, hc }] of results.entries()) {
+      const m = matched.get(k);
+      if (m) {
+        if (m.restored) restored.add(m.id);
+        bookOf.set(i, { id: m.id, title: m.title ?? hc.title, reused: !m.restored });
+        continue;
+      }
+      const key = bookKey(hc.title, hc.authors[0]);
+      const twin = byHardcover.get(hc.hardcoverId) ?? byKey.get(key);
+      const n = twin ?? toCreate.push(hc) - 1;
+      byHardcover.set(hc.hardcoverId, n);
+      byKey.set(key, n);
+      bookOf.set(i, n);
+    }
+
+    // A restored book is the add's as much as a created one: its undo soft-deletes it again.
+    const back = [...restored];
+    await restoreRemoved(tx, back);
+    // The toast names a restored book as the library spells it, as it does a reused one.
+    const backTitles = back.length === 0 ? new Map<string, string>() : new Map((await tx.select({ id: books.id, title: books.title })
+      .from(books).where(inArray(books.id, back))).map((r) => [r.id, r.title] as const));
+    const made = await createBooks(tx, await newBookRows(tx, userId, toCreate.map((hardcover) => ({ hardcover }))));
+    const created = [...back, ...made];
+
+    const answered = items.map((item, i) => {
+      if ("use" in item) return { bookId: item.use, title: library.get(item.use)!, reused: true };
+      const b = bookOf.get(i)!;
+      if (typeof b === "number") return { bookId: made[b], title: toCreate[b].title, reused: false };
+      return { bookId: b.id, title: backTitles.get(b.id) ?? b.title, reused: b.reused };
+    });
+    const named = [...new Set(answered.map((b) => b.bookId))];
+    const placed = await placeDestination(tx, userId, asked);
+    // *Coming out*: a book's own day, from the first item that names it with one (task 5.55).
+    const days = new Map<string, string | null>();
+    if (placed.destination.kind === "release") {
+      for (const [i, item] of items.entries()) {
+        const { bookId } = answered[i];
+        if (item.releaseDate !== undefined && !days.has(bookId)) days.set(bookId, item.releaseDate);
+      }
+    }
+    const { added, statused, promoted, unparked, got } = await writeDestination(
+      tx, userId, placed.destination, named, created, days);
+    const to = placed.destination;
+    const dates = to.kind === "release"
+      ? added.filter((id) => days.has(id) && days.get(id) !== to.date).map((bookId) => ({ bookId, date: days.get(bookId)! }))
+      : [];
+    // Books an add to a format you own or a copy you want left as they were: which copy each has (own first).
+    const kept = named.filter((id) => !added.includes(id));
+    const has = (to.kind === "owned" || to.kind === "want") && kept.length
+      ? await copiesHad(tx, kept, to.format) : [];
+    return {
+      ok: true, ...placed, books: answered, created, added, statused, promoted, unparked,
+      ...(got && { got }), ...(has.length && { has }), ...(dates.length && { dates }),
+    } as const;
+  });
+}
+
+/** What each book has of a format, in the order given: a copy you own, else one you want (task 5.55); a book with
+ * neither is left out. One query, as `copyHas` is for one book. */
+async function copiesHad(tx: Tx, ids: string[], format: OwnedFormat): Promise<{ bookId: string; has: "own" | "want" }[]> {
+  const copies = await tx.select({ bookId: bookCopies.bookId, state: bookCopies.state }).from(bookCopies)
+    .where(and(inArray(bookCopies.bookId, ids), eq(bookCopies.format, format)));
+  return ids.flatMap((bookId) => {
+    const mine = copies.filter((c) => c.bookId === bookId);
+    return mine.length === 0 ? [] : [{ bookId, has: mine.some((c) => c.state === "own") ? "own" as const : "want" as const }];
+  });
+}
 /** A book typed by hand: title and author, the rest optional. */
 export type HandItem = NewBook & { pages: number | null; words: number | null };
 /** One book to add: a library row the search listed, a Hardcover result, or one typed by hand. */
@@ -3470,24 +3660,22 @@ export async function addBook(
     } else {
       title = "hardcover" in item ? item.hardcover.title : item.hand.title;
       if ("hardcover" in item) {
-        const [byId] = await tx.select({ id: books.id, title: books.title }).from(books)
-          .where(and(eq(books.hardcoverId, item.hardcover.hardcoverId), isNull(books.deletedAt)))
-          .orderBy(books.id).limit(1);
-        if (byId) ({ id, title } = byId);
-      }
-      if (!id) {
-        const asked = "hardcover" in item
-          ? item.hardcover.authors.map((author) => ({ title, author })) : [item.hand];
-        const same = await sameBooks(tx, asked);
-        // The first listed author with a match wins, as the add would have named them.
-        id = asked.map((_, i) => same.get(i)).find(Boolean) ?? null;
+        // As an add of several finds its results (task 5.55): one rule for both (D-61).
+        const m = (await matchHardcover(tx, [item.hardcover])).get(0);
+        if (m) {
+          id = m.id;
+          if (m.restored) restored = m.id;
+          if (m.title) title = m.title;
+        }
+      } else {
+        const same = await sameBooks(tx, [item.hand]);
+        id = same.get(0) ?? null;
         if (!id) {
-          const gone = await removedBooks(tx, asked);
-          restored = asked.map((_, i) => gone.get(i)).find(Boolean) ?? null;
+          restored = (await removedBooks(tx, [item.hand])).get(0) ?? null;
           id = restored;
         }
       }
-      if (!id) row = await newBookRow(tx, userId, item);
+      if (!id) [row] = await newBookRows(tx, userId, [item]);
     }
 
     if (restored) {
@@ -3521,30 +3709,35 @@ async function copyHas(tx: Tx, bookId: string, format: OwnedFormat): Promise<"ow
   return copies.some((c) => c.state === "own") ? "own" : copies.length ? "want" : null;
 }
 
-/** The `books` row a Hardcover result or a typed book becomes. */
-async function newBookRow(tx: Tx, userId: string, item: Exclude<AddBookItem, { use: string }>): Promise<BookRow> {
-  const estimate = async (pages: number | null) => {
-    if (pages === null) return null;
-    // reading_settings' own default when the user has no row yet (2.0 owns the screen).
-    const [s] = await tx.select({ wpp: readingSettings.wordsPerPage }).from(readingSettings)
-      .where(eq(readingSettings.userId, userId));
-    return pages * (s?.wpp ?? DEFAULT_WORDS_PER_PAGE);
-  };
-  if ("hardcover" in item) {
-    const { hardcoverId, title, authors: [author], year, pages, coverUrl } = item.hardcover;
-    const words = await estimate(pages);
+/**
+ * The `books` rows Hardcover results or typed books become, in order. A count is estimated from pages at your words
+ * per page, read once for all of them (task 5.55, AC-6), and only when one needs it.
+ */
+async function newBookRows(tx: Tx, userId: string, items: Exclude<AddBookItem, { use: string }>[]): Promise<BookRow[]> {
+  const needs = items.some((i) => ("hardcover" in i ? i.hardcover.pages !== null : i.hand.words === null && i.hand.pages !== null));
+  // reading_settings' own default when the user has no row yet (2.0 owns the screen).
+  const [s] = needs ? await tx.select({ wpp: readingSettings.wordsPerPage }).from(readingSettings)
+    .where(eq(readingSettings.userId, userId)) : [];
+  const estimate = (pages: number | null) => (pages === null ? null : pages * (s?.wpp ?? DEFAULT_WORDS_PER_PAGE));
+  return items.map((item): BookRow => {
+    if ("hardcover" in item) {
+      const { hardcoverId, title, authors: [author], year, pages, coverUrl } = item.hardcover;
+      // A result's series (task 5.55), with its place in it when it has one.
+      const series = item.hardcover.series ?? null;
+      const words = estimate(pages);
+      return {
+        title, author, series, position: series ? item.hardcover.position ?? null : null, hardcoverId, coverUrl, year, pages,
+        wordCount: words, wordCountSource: words === null ? null : "estimated",
+      };
+    }
+    const { pages, words, ...book } = item.hand;
+    const guess = words === null ? estimate(pages) : null;
     return {
-      title, author, series: null, position: null, hardcoverId, coverUrl, year, pages,
-      wordCount: words, wordCountSource: words === null ? null : "estimated",
+      ...book, pages,
+      wordCount: words ?? guess,
+      wordCountSource: words !== null ? "stated" : guess !== null ? "estimated" : null,
     };
-  }
-  const { pages, words, ...book } = item.hand;
-  const guess = words === null ? await estimate(pages) : null;
-  return {
-    ...book, pages,
-    wordCount: words ?? guess,
-    wordCountSource: words !== null ? "stated" : guess !== null ? "estimated" : null,
-  };
+  });
 }
 
 /**
@@ -3599,6 +3792,8 @@ async function undoInside(tx: Tx, userId: string, entry: AddedEntry, refused: sy
   if (created.some((id) => !placed.has(id))) return false;
   // An add answers a new shelf as the shelf it made (task 5.1): an entry never names one.
   if (destination.kind === "new_shelf") return false;
+  // Only *Coming out* dates its books one by one (task 5.55).
+  if (entry.dates?.length && destination.kind !== "release") return false;
   if (destination.kind === "owned" || destination.kind === "want") return undoCopies(tx, userId, { ...entry, destination }, refused);
   if (destination.kind === "release") return undoRelease(tx, userId, { ...entry, destination }, refused);
   const isShelf = destination.kind === "shelf";
@@ -3754,6 +3949,9 @@ async function undoRelease(
   const { destination: { date }, created, added, statused } = entry;
   if (entry.promoted?.length || entry.unparked?.length || statused.length || added.length === 0) return false;
   const placed = new Set(added);
+  // A book the add dated on its own day (task 5.55) is checked against that day; every other against the destination's.
+  const own = new Map((entry.dates ?? []).map((d) => [d.bookId, d.date] as const));
+  if (own.size !== (entry.dates ?? []).length || [...own.keys()].some((id) => !placed.has(id))) return false;
   // FOR UPDATE, before anything is read: a status write (*Got it*, saveBookStatus) takes the book FOR NO KEY
   // UPDATE without the add lock, so it waits here, and an undo that waited sees the status it wrote. Its absence
   // can't guard a delete, so the lock is what makes the check hold.
@@ -3763,8 +3961,9 @@ async function undoRelease(
   // A book the Calibre sync (4.4) has linked since is Calibre's now: removing it would make the sync skip it for good.
   const made = new Set(created);
   if (live.some((b) => made.has(b.id) && b.calibreId !== null)) return false;
-  const rows = and(inArray(releases.bookId, added),
-    date === null ? isNull(releases.releaseDate) : eq(releases.releaseDate, date));
+  const days = byDay([...placed], (id) => (own.has(id) ? own.get(id)! : date));
+  const rows = or(...[...days].map(([day, ids]) => and(inArray(releases.bookId, ids),
+    day === null ? isNull(releases.releaseDate) : eq(releases.releaseDate, day))));
   const ours = await tx.select({ bookId: releases.bookId }).from(releases).where(rows);
   if (ours.length !== placed.size) return false;
   const since = await tx.select({ bookId: bookStatus.bookId }).from(bookStatus)

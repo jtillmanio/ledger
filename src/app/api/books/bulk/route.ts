@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { apiUserId, unauthorized } from "@/lib/auth";
-import { destinationShapes, MAX_POSITION, parseDestination, text } from "@/lib/book-add";
+import { destinationShapes, MAX_PICKED, MAX_POSITION, parseDestination, text } from "@/lib/book-add";
+import { parsePicked } from "@/lib/book-items";
 import { MAX_LINES } from "@/lib/book-parse";
 import { bookMatches } from "@/db/queries";
-import { addBooks, ClosedQuarter, type BookItem } from "@/db/writes";
+import { addBooks, addPicked, ClosedQuarter, type BookItem } from "@/db/writes";
 
 export const runtime = "nodejs";
 
@@ -24,11 +25,15 @@ export const runtime = "nodejs";
  *   (task 5.1; 409 `{ reason: 'taken', error }` when the name is in use; 409 `{ reason: 'closed', error,
  *   period, opensOn }` when it is a quarter not open yet, task 5.34, writing nothing). The
  *   answer is what the undo sends back to `DELETE /api/books`.
+ * - POST `{ picked, destination? }`: the results checked in Search, added in one step (task 5.55;
+ *   `addSeveral` below). A paste never sends `picked`.
  */
 export async function POST(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
   const body = await req.json().catch(() => null);
+
+  if (body && typeof body === "object" && "picked" in body) return addSeveral(userId, body);
 
   if (body?.dryRun === true) {
     const lines = list(body.lines, (l) => {
@@ -84,6 +89,48 @@ export async function POST(req: Request) {
       : NextResponse.json({ error: "That shelf no longer exists." }, { status: 409 });
   }
   return NextResponse.json(result);
+}
+
+/** Every destination *Add to* offers (task 5.55): a format you own or want, *Coming out* and a new shelf too. */
+const PICKED_SHAPES = { owned: true, want: true, release: true, newShelf: true } as const;
+
+/**
+ * The results checked in Search or a series' or author's list, added in one step (task 5.55, D-250):
+ * `{ picked, destination? }`, 1 to MAX_PICKED items, each `{ use: bookId }` or `{ hardcover: { hardcoverId,
+ * title, authors, year, pages, coverUrl, series?, position? } }`, with an optional `releaseDate` (*Coming
+ * out*'s day for that book, `YYYY-MM-DD` or null). 101 is a 400 that writes nothing. One transaction
+ * (`addPicked`); the answer is the undo's entry for `DELETE /api/books`, plus each item's book (`books`) and,
+ * to a format you own or want, the books that had it already (`has`). 409s as a paste's, and a library book
+ * removed meanwhile is a 409 that names it and writes nothing.
+ */
+async function addSeveral(userId: string, body: Record<string, unknown>) {
+  const items = parsePicked(body.picked);
+  const destination = parseDestination(body.destination, PICKED_SHAPES);
+  if (!items || !destination) {
+    return bad(`picked is a list of 1 to ${MAX_PICKED}: { use } or { hardcover: { hardcoverId, title, authors, year, pages, `
+      + "coverUrl, series?, position? } }, each with an optional releaseDate (YYYY-MM-DD or null); "
+      + destinationShapes(PICKED_SHAPES));
+  }
+  let result: Awaited<ReturnType<typeof addPicked>>;
+  try {
+    result = await addPicked(userId, items, destination);
+  } catch (e) {
+    if (e instanceof ClosedQuarter) return NextResponse.json(e.answer(), { status: 409 });
+    throw e;
+  }
+  if (result.ok) return NextResponse.json(result);
+  if (result.reason === "taken") {
+    return NextResponse.json({ reason: "taken", error: `You already have a shelf called ${result.name}.` }, { status: 409 });
+  }
+  if (result.reason === "wrong-kind") {
+    return NextResponse.json({ reason: "wrong-kind", error: "That is a titles shelf. Books go on a book shelf." }, { status: 400 });
+  }
+  if (result.reason === "gone") {
+    const names = result.missing.map((m) => m.title ?? "A book");
+    const which = names.length === 1 ? `${names[0]} is` : `${names.slice(0, -1).join(", ")} and ${names.at(-1)} are`;
+    return NextResponse.json({ error: `${which} no longer in your library. Search again.`, missing: result.missing }, { status: 409 });
+  }
+  return NextResponse.json({ error: "That shelf no longer exists." }, { status: 409 });
 }
 
 /** Every element through `each`, or null if the list or any element is no good. */
