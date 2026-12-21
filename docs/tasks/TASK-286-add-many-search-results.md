@@ -66,7 +66,7 @@ passes.
 
 ## Verification
 
-- Automated: `test/books-bulk.test.ts`, `test/add-book.test.ts`.
+- Automated: `test/books-picked.test.ts` (plan revision 2: every test of this task is there).
 - Manual: none beyond the tests: no screen yet.
 
 ## Follow-ups

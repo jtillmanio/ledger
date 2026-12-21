@@ -256,6 +256,33 @@ describe("refusals and undo", () => {
     expect(await sql`SELECT book_id FROM releases`).toEqual([]);
   });
 
+  it("a book Remove took off Coming out comes back with its own day, and one Undo takes it off again (schema review)", async () => {
+    await sql`INSERT INTO books (id, title, author_id, deleted_at) VALUES ('dusk-ada-marsh', 'Dusk', 'ada-marsh', now())`;
+    await sql`INSERT INTO releases (book_id, release_date) VALUES ('dusk-ada-marsh', '2027-01-01')`;
+    const done = await pick([{ hardcover: hc(130, "Dusk", 7), releaseDate: "2027-05-05" }, { hardcover: hc(131, "Dawn", 8) }],
+      { kind: "release", date: null });
+    expect(done.status).toBe(200);
+    expect(done.body).toMatchObject({ created: ["dusk-ada-marsh", "dawn-ada-marsh"],
+      books: [{ bookId: "dusk-ada-marsh", title: "Dusk", reused: false }, { bookId: "dawn-ada-marsh", reused: false }],
+      dates: [{ bookId: "dusk-ada-marsh", date: "2027-05-05" }] });
+    expect((await sql`SELECT book_id, release_date FROM releases ORDER BY book_id`).map((r) => [r.book_id, r.release_date]))
+      .toEqual([["dawn-ada-marsh", null], ["dusk-ada-marsh", "2027-05-05"]]);
+    expect(await undo(done.body)).toBe(200);
+    expect((await bookRows()).filter((b) => ["dusk-ada-marsh", "dawn-ada-marsh"].includes(b.id)).map((b) => b.removed)).toEqual([true, true]);
+  });
+
+  it("to a format you own, a wanted copy is used up and named in got; one Undo wants it again (TASK-283's note)", async () => {
+    await sql`INSERT INTO book_copies (book_id, format, state) VALUES (${EMBER}, 'physical', 'want')`;
+    const done = await pick([{ use: EMBER }, { hardcover: hc(103, "Cinder", 3) }], PHYSICAL);
+    expect(done.status).toBe(200);
+    expect(done.body.got).toEqual([{ bookId: EMBER, unlisted: false }]);
+    expect((await copies()).filter((c) => c.book_id === EMBER).map((c) => c.state)).toEqual(["own"]);
+    expect(await undo(done.body)).toBe(200);
+    expect((await copies()).filter((c) => c.book_id === EMBER).map((c) => c.state)).toEqual(["want"]);
+    expect((await statuses()).find((s) => s.book_id === EMBER)?.status).toBe("to_read");
+    expect((await bookRows()).find((b) => b.id === "cinder-ada-marsh")?.removed).toBe(true);
+  });
+
   it("an undo refuses dates on any destination but Coming out, and a malformed one", async () => {
     const done = await pick([{ hardcover: hc(140, "Moth", 1) }]);
     expect(await undo({ ...done.body, dates: [{ bookId: "moth-ada-marsh", date: null }] })).toBe(409);
