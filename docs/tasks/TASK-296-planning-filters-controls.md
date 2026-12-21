@@ -1,7 +1,7 @@
 ---
 id: TASK-296
 title: 5.58 Filter the planning sheet by genre, tag, length and what you own (3 of 3) — the filter controls
-status: In progress
+status: Review
 depends_on: [TASK-294, TASK-295]
 size: M
 model: sonnet
@@ -32,7 +32,7 @@ While planning you can pick a genre, a tag, a length or what you own, and the wh
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves the browser half):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves the browser half):
 (proposed; the owner agrees it by merging or edits it first)
 `npm test`, with To read books A (`Fantasy.Epic Fantasy`, 60k words, owned
 on paper, standalone), B (`Horror`, 200k, book 1 of a series) and C
@@ -44,11 +44,11 @@ length is in no length. In the browser (0.11) at 390 and 1280px: choosing
 a genre with nothing typed lists *Everything that matches*, clearing it
 brings the groups back, placing a filtered book writes one `reading_plan`
 row with Undo; axe passes.
-- [ ] AC-2: Given *Genre: Horror* and *Short*, the sheet says both in words, each can be removed on its own, and *Clear* brings back the sheet as it opened.
-- [ ] AC-3: Given a filter and typed text, *Matches* holds only books meeting both.
-- [ ] AC-4: Given filters that leave nothing, the sheet says so, names them and offers *Clear*.
-- [ ] AC-5: Given a filter changed twice quickly, the last choice's answer is what shows.
-- [ ] AC-6: The filters: the UX floor (`docs/04-design.md` § 10) is met: menus that work by keyboard and say their state, 44px on the phone, the number of matches announced politely, focus kept on the control; contrast holds in light and dark; nothing resolves to `--danger`; screenshots at each `ui.viewports` width.
+- [x] AC-2: Given *Genre: Horror* and *Short*, the sheet says both in words, each can be removed on its own, and *Clear* brings back the sheet as it opened.
+- [x] AC-3: Given a filter and typed text, *Matches* holds only books meeting both.
+- [x] AC-4: Given filters that leave nothing, the sheet says so, names them and offers *Clear*.
+- [x] AC-5: Given a filter changed twice quickly, the last choice's answer is what shows.
+- [x] AC-6: The filters: the UX floor (`docs/04-design.md` § 10) is met: menus that work by keyboard and say their state, 44px on the phone, the number of matches announced politely, focus kept on the control; contrast holds in light and dark; nothing resolves to `--danger`; screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -71,9 +71,11 @@ row with Undo; axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- TASK-299: how an open slot sets the sheet's filters (the state in `PlanBody`, `PlanFilters`' props, and a genre's name, which comes from the counts' answer) → docs/tasks/TASK-299-quarter-recipe-screen.md § Context (approved at plan)
-- TASK-306: how to read the filters in force and their words → docs/tasks/TASK-306-surprise-me.md § Context (approved at plan)
-- Decision: a placed book that a later filter would hide moves to *Placed just now*, and *Left from Q4* is not filtered → docs/review/decisions.md (next free D-n, taken at close-out) (approved at plan)
+- TASK-299: how an open slot sets the sheet's filters (the state in `PlanBody`, `PlanFilters`' props, and a genre's name, which comes from the counts' answer) → docs/tasks/TASK-299-quarter-recipe-screen.md § Context
+- TASK-306: how to read the filters in force and their words → docs/tasks/TASK-306-surprise-me.md § Context
+- Decision: a placed book that a later filter would hide moves to *Placed just now*, and *Left from Q4* is not filtered → docs/review/decisions.md § D-262 (approved at plan)
+- `test/mockup-plan-sheet.test.ts` line 110 matched the mockup's old line (*148 To read books*); it now matches *148 books: 8 have no word count* (plan step 5, the mockup's line corrected to *books*) → not tracked: part of this change, named in the PR body
+- The ui-verifier could not walk the sheet on the development database: it is behind on migrations (`db:views` fails on `albums`, so the sheet's tables are missing), and a `db:migrate` is the owner's to run → not tracked: the owner's preview walk covers it
 
 ## Plan
 
@@ -137,7 +139,7 @@ _Approved by the owner 2026-12-20, with the nine files, the three choices and th
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 PASS (after fixing five test bugs of my own) → R2 PASS after the rebase on main | Audit R1 PASS (the component test file fails against the base only as a whole-file load failure; both e2e tests DISCRIMINATING) | Spec R1 CHANGES (*Clear the filters* left focus on the page) → R2 APPROVE | UI R1 NOT RUN (development database behind on migrations; the owner's preview walk stands in) | Schema: not run (no schema, migration, ETL or query change)
 
 ## Blocked
 
@@ -145,7 +147,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2 (before and after the rebase)
+- Review rounds: 2 (spec-reviewer)
+- First-pass AC FAILs: 1 (AC-4's *Clear the filters* lost focus)
+- Plan revisions after approval: 0
