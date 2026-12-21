@@ -3583,7 +3583,7 @@ export type RecipeFillBook = RecipeBook & { title: string };
  * counts as *A reread*. Read from the rows themselves, not `plan_book_words`, which leaves listens out and counts a
  * book only at its earliest period. Words are `plan_book_words`' rule; genres every level of `book_genre_levels`;
  * *A new author* is one with no live read in `book_reads` finished before the quarter starts, an undated read
- * counting as before, so reading the book doesn't empty its own slot; owned is 5.58's rule (`ownedAs`). With no
+ * counting as before (but the planned book's own, unless it is a reread), so reading the book doesn't empty its own slot; owned is 5.58's rule (`ownedAs`). With no
  * recipe saved, no slots. Derived on every call, never stored (hard rule 2).
  */
 export async function recipeFill(userId: string, period: string): Promise<FilledSlot<RecipeFillBook>[]> {
@@ -3598,7 +3598,9 @@ export async function recipeFill(userId: string, period: string): Promise<Filled
            (b.author_id IS NOT NULL AND NOT EXISTS (
              SELECT 1 FROM book_reads r JOIN books ob ON ob.id = r.book_id AND ob.deleted_at IS NULL
              WHERE r.user_id = p.user_id AND ob.author_id = b.author_id
-               AND (r.finished_on IS NULL OR r.finished_on < ${quarterStart(period)}::date))) AS "newAuthor",
+               AND (r.finished_on IS NULL OR r.finished_on < ${quarterStart(period)}::date)
+               -- The book's own finish with no date is this plan's read, not an earlier one; a reread's is earlier.
+               AND NOT (r.book_id = b.id AND r.finished_on IS NULL AND NOT p.reread))) AS "newAuthor",
            ${ownedAs("physical")} AS "ownedPaper", ${ownedAs("audio")} AS "ownedAudio"
     FROM reading_plan p
     JOIN books b ON b.id = p.book_id AND b.deleted_at IS NULL

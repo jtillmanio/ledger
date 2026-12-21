@@ -181,6 +181,13 @@ describe("a new author (AC-3)", () => {
     expect(await filled("2027-Q1")).toEqual([{ slot: "new_author", books: ["by-fresh"], open: 0 }]);
   });
 
+  it("the book's own finish with no date doesn't empty its slot", async () => {
+    await w.saveRecipe([slot("new_author", 1)]);
+    await book("by-fresh", 100_000, { author: "fresh", period: "2027-Q1", ordinal: 1 });
+    await w.saveBookStatus(USER, { bookId: "by-fresh", status: "read", finish: { on: null, precision: "none" } });
+    expect(await filled("2027-Q1")).toEqual([{ slot: "new_author", books: ["by-fresh"], open: 0 }]);
+  });
+
   it("an undated read counts as before the quarter, and a book with no author is never new", async () => {
     await w.saveRecipe([slot("new_author", 2)]);
     await book("old-undated", 90_000, { author: "other" });
