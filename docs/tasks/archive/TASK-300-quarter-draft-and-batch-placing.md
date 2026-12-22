@@ -77,10 +77,10 @@ are announced; axe passes.
 
 - The draft route's shape; *Reshuffle* may need to try further seeds; `after`, `takenOut` and `unkept` need saying; a rare slot left open → docs/tasks/TASK-301-quarter-draft-screen.md § Context
 - `placeMany` takes a period per book and has one undo for any batch; it refuses a book already planned → docs/tasks/TASK-304-finish-series-data.md § Context
-- Decision: how a draft picks, and how a batch is placed and undone → docs/review/decisions.md § D-266 (approved at plan)
+- Decision: how a draft picks, and how a batch is placed and undone → docs/review/decisions.md § D-267 (approved at plan)
 - `plan_placed` and `plan_waiting` in the data model → docs/03-data-model.md § 3. Views (approved at plan)
 - `placeMany` among the plan helpers → .claude/rules/schema.md § A to-read book sits at one of four levels (approved at plan)
-- The Check says "no book whose series has an earlier unread one outside the draft"; D-266 (2) counts an earlier book On deck as placed, as the sheet does (5.51). The Check is the owner's to reword → not tracked: raised in the PR for the owner
+- The Check says "no book whose series has an earlier unread one outside the draft"; D-267 (2) counts an earlier book On deck as placed, as the sheet does (5.51). The Check is the owner's to reword → not tracked: raised in the PR for the owner
 - Undoing a batch ignores a read added since to an Unlisted book that already had one → not tracked: accepted, documented on `readBefore` in `src/db/writes.ts`
 - Test audit, optional: no test fails if `draftPool` lets Read books in without a reread slot (picks still leave them out), and the "write nothing" test doesn't check the swap's status → not tracked: no AC asks for either, and the audit passed
 
@@ -108,7 +108,7 @@ Approved 2026-12-22 (owner, in the session's instructions: "approve plan with re
 - AC-2 to AC-4: `test/plan-draft.test.ts`. AC-5, AC-6: `test/plan-place-many.test.ts`.
 - `etl/test_views.sql`: `plan_waiting` and `plan_placed` on `plan_sheet`'s fixture.
 
-**Revisions after approval:** `newAuthor` (5.60's rule, `src/db/queries.ts`) is worked out as set lookups, because a recipe with a *new author* slot took 2.2 s a draft; the answers are the same. `docs/03-data-model.md` and `docs/review/decisions.md` (D-266) joined the files.
+**Revisions after approval:** `newAuthor` (5.60's rule, `src/db/queries.ts`) is worked out as set lookups, because a recipe with a *new author* slot took 2.2 s a draft; the answers are the same. `docs/03-data-model.md` and `docs/review/decisions.md` (D-267) joined the files.
 
 **Risks:** `plan_sheet`'s cost (measured before and after, in the PR). An earlier book On deck counts as placed (5.51, as the sheet does), so book 3 can be drafted while 2 is On deck; the Check's "outside the draft" is read with that rule.
 
