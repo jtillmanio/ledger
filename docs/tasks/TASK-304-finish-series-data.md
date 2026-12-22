@@ -1,7 +1,7 @@
 ---
 id: TASK-304
 title: 5.63 Finish a series: what's left, and how long it takes (1 of 2) — what's left, and planning it
-status: In progress
+status: Review
 depends_on: [TASK-300]
 size: M
 model: opus
@@ -31,7 +31,7 @@ For any series the app can say what is left, how much reading it is, and plan it
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves the `npm test` half):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves the `npm test` half):
 (proposed; the owner agrees it by merging or edits it first)
 `npm test`: a series of six 100k books, 1 read and 5 planned in bare 2027,
 with 250k of room in 2027-Q1: four books and 400k words are left to plan;
@@ -41,11 +41,11 @@ none of them planned and 2027-Q4 the target, the rest go in 2028. With no
 room, all go in the year. In the
 browser (0.11) at 390 and 1280px: it opens from the series page and from
 the sheet, moving the line by keyboard changes both figures; axe passes.
-- [ ] AC-2: Given the line moved by the owner, the write takes the split sent, refusing one that isn't in series order.
-- [ ] AC-3: Given a third book too long for the room and a fourth that would fit, both go in the year.
-- [ ] AC-4: Given a book with no word count, it is listed as *length unknown*, adds nothing to the total, and goes in the year with everything after it.
-- [ ] AC-5: Given a series with nothing left, the answer is empty and says whether you are waiting for a book.
-- [ ] AC-6: Given a book On deck, accepting moves it to its period, and Undo puts it back at its place.
+- [x] AC-2: Given the line moved by the owner, the write takes the split sent, refusing one that isn't in series order.
+- [x] AC-3: Given a third book too long for the room and a fourth that would fit, both go in the year.
+- [x] AC-4: Given a book with no word count, it is listed as *length unknown*, adds nothing to the total, and goes in the year with everything after it.
+- [x] AC-5: Given a series with nothing left, the answer is empty and says whether you are waiting for a book.
+- [x] AC-6: Given a book On deck, accepting moves it to its period, and Undo puts it back at its place.
 
 ## Out of scope
 
@@ -67,8 +67,9 @@ the sheet, moving the line by keyboard changes both figures; axe passes.
 
 ## Follow-ups
 
-- Decision: what finishing a series counts, plans and leaves out → docs/review/decisions.md § D-269 (approved at plan)
+- Decision: what finishing a series counts, plans and leaves out → docs/review/decisions.md § D-270 (approved at plan)
 - The route's shape, and the pure functions the line's control needs → docs/tasks/TASK-305-finish-series-screen.md § Context (approved at plan)
+- The 409 says the same sentence once for each book that has left the series → not tracked: rare, and it still says what happened
 
 ## Plan
 
@@ -95,11 +96,11 @@ Approved 2026-12-22 (owner, in the session's instructions: "approve plan with re
 
 **Risks:** `src/db/queries.ts` is also in PR #532 (TASK-301): a rebase may be needed.
 
-**Size:** 5 files, no UI, no schema change.
+**Size:** 7 files with the revision (`src/db/writes.ts`, `test/plan-place-many.test.ts`), no UI, no schema change.
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 PASS (5,005 tests) → R2 PASS (5,065 tests) | Drift R1 update first (behind 1, #532; an import conflict in `src/db/queries.ts`) → rebased | Spec R1 CHANGES (a planned book not out yet) → R2 APPROVE | Schema R1 CHANGES (the same, 2 minor) → R2 APPROVE | Audit R1 PASS (3 optional gaps closed at close-out) | UI n/a
 
 ## Blocked
 
@@ -107,7 +108,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 2
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 1

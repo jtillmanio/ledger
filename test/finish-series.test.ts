@@ -147,6 +147,13 @@ describe("the roadmap Check (AC-1)", () => {
     expect(await planned()).toEqual(["2027:b2", "2027:b3", "2027:b4", "2027:b5", "2027:b6"]);
   });
 
+  it("a book already planned counts in how long it takes", async () => {
+    await book("b1", { position: 1, words: 759_656 });
+    await book("b2", { position: 2, words: 759_656 });
+    await plan("b1", "2027");
+    expect(await offer()).toMatchObject({ quarters: 2, toPlan: { words: 759_656 }, left: { words: 1_519_312 } });
+  });
+
   it("how long it takes is the words left over a full quarter's capacity, rounded up, even in the quarter you're in", async () => {
     // A full 2027 quarter at the default pace: 45 x 185 x 365 / 4 = 759,656.25 words.
     await book("b1", { position: 1, words: 759_656 });
@@ -235,6 +242,8 @@ describe("nothing left (AC-5)", () => {
   it.each([
     ["Hardcover calls it complete", true, 2, null, false],
     ["Hardcover counts a book you don't have", true, 3, null, true],
+    ["Hardcover calls it complete with no count, a book more stated", true, null, 3, true],
+    ["Hardcover calls it complete with no count, none missing", true, null, 2, false],
     ["Hardcover says it isn't complete", false, 2, 2, true],
     ["no Hardcover data, the stated total read", null, null, 2, false],
     ["no Hardcover data, more stated", null, null, 3, true],
@@ -327,6 +336,20 @@ describe("what a book already is", () => {
     expect(o.toPlan).toEqual({ books: 2, words: 200_000, unknown: 0 });
     expect((await accept(["unlisted"], ["bare"])).status).toBe(200);
     expect(await sql`SELECT book_id FROM book_status WHERE status = 'to_read' ORDER BY 1`).toMatchObject([{ book_id: "bare" }, { book_id: "unlisted" }]);
+  });
+
+  it("a book planned twice shows its earliest period", async () => {
+    await book("b1", { position: 1 });
+    await plan("b1", "2028");
+    await plan("b1", "2027-Q2", 1);
+    expect((await offer()).books).toMatchObject([{ id: "b1", state: "planned", period: "2027-Q2", ordinal: 1 }]);
+  });
+
+  it("a reread pass adds none of its Read books", async () => {
+    await book("b1", { position: 1, status: "read" });
+    await book("b2", { position: 2 });
+    await sql`INSERT INTO series_follows (user_id, series_id, state, reread_from) VALUES (${USER}, 's', 'reading', '2026-12-01')`;
+    expect((await offer()).books.map((b) => b.id)).toEqual(["b2"]);
   });
 
   it("a book planned out of order stays put and is named with the earlier one", async () => {
