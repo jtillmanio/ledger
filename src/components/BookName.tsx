@@ -19,6 +19,9 @@ class NameRefused extends Error {
   constructor(message: string, readonly field: "title" | "author") { super(message); }
 }
 
+/** The app answered and said no: its words, since trying again over a better connection won't help. */
+class NameGone extends Error {}
+
 async function send(method: "POST" | "DELETE", body: unknown): Promise<NameChange | null> {
   const res = await fetch("/api/books/name", {
     method, headers: { "content-type": "application/json" }, body: JSON.stringify(body),
@@ -26,6 +29,9 @@ async function send(method: "POST" | "DELETE", body: unknown): Promise<NameChang
   const answer = await res.json().catch(() => ({})) as { change?: NameChange | null; reason?: string; error?: string; field?: "title" | "author" };
   if (method === "POST" && answer.error && (answer.reason === "taken" || answer.field)) {
     throw new NameRefused(answer.error, answer.field ?? "title");
+  }
+  if (answer.error && (res.status === 404 || res.status === 409)) {
+    throw new NameGone(res.status === 404 ? "This book is no longer in your library." : answer.error);
   }
   if (!res.ok) throw new Error(`name failed: ${res.status}`);
   return answer.change ?? null;
@@ -52,11 +58,12 @@ export default function BookName({ bookId, title, author, authorId, names, cover
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<NameErrors>({});
-  const [failed, setFailed] = useState<string | null>(null);
+  const [failed, setFailed] = useState<{ why: string; retry: boolean } | null>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const refocus = useRef(false);
 
-  const stored = [title, author, authorId].join("\n");
+  // The sources' names too: taking one can leave the author's own spelling as it was.
+  const stored = JSON.stringify([title, author, authorId, names]);
   const [seen, setSeen] = useState(stored);
   if (stored !== seen) {
     setSeen(stored);
@@ -100,7 +107,8 @@ export default function BookName({ bookId, title, author, authorId, names, cover
       });
     } catch (e) {
       if (e instanceof NameRefused) setErrors({ [e.field]: e.message });
-      else setFailed("The name didn't save. Check your connection and try again.");
+      else if (e instanceof NameGone) setFailed({ why: e.message, retry: false });
+      else setFailed({ why: "The name didn't save. Check your connection and try again.", retry: !("use" in body) });
     } finally {
       setSaving(false);
     }
@@ -149,7 +157,9 @@ export default function BookName({ bookId, title, author, authorId, names, cover
       </div>
       {editing && (
         <NameFields name={{ title: shown.title, author: shown.author ?? "" }} of={shown.title} save="Save" saving={saving}
-          errors={errors} failed={failed} under={theirs} onSave={save} onCancel={close}
+          errors={errors} failed={failed?.why} retry={failed?.retry ?? false} under={theirs} onSave={save}
+          // A save that is out finishes first: it can't be taken back, and its answer needs somewhere to be said.
+          onCancel={() => { if (!saving) close(); }}
           onType={() => { setErrors({}); setFailed(null); }} />
       )}
     </>

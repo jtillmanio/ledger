@@ -74,6 +74,8 @@ Inbox row opens the list and goes once it is empty; axe passes.
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
 - Candidate decision (amends D-264 (2)): a name typed on the sheet for a book with a Hardcover id and no Calibre id keeps the name it had as its `hardcover` row (approved at plan) → docs/review/decisions.md § D-266
+- An add (Search, By hand, a paste) with an author in no Latin letter saves them under the shared id `unknown`, so two such authors become one; the sheet's edit now refuses such a name → not tracked: older than this task, and rare; say if you add such authors
+- A book with no author can't have its title changed on the sheet without giving it an author, since a book is its title and author (D-61) → not tracked: TASK-288's rule, kept
 
 ## Plan
 

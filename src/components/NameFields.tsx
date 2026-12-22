@@ -17,7 +17,7 @@ const tidy = (s: string) => s.trim().replace(/\s+/g, " ");
  * `errors` are the caller's own refusals, under their field; `failed` is a save that didn't go through, in grey, the
  * text kept and *Save* reading *Retry*. `under` draws something beneath a field (the sheet's *Use Hardcover's*).
  */
-export default function NameFields({ name, of, save, saving = false, errors: refused = {}, failed = null, under, onSave, onCancel, onType }: {
+export default function NameFields({ name, of, save, saving = false, errors: refused = {}, failed = null, retry = failed !== null, under, onSave, onCancel, onType }: {
   name: Name;
   /** The book, as its row or sheet names it: the form's own name says whose it is. */
   of: string;
@@ -26,6 +26,8 @@ export default function NameFields({ name, of, save, saving = false, errors: ref
   saving?: boolean;
   errors?: NameErrors;
   failed?: string | null;
+  /** Whether *Save* again would try what failed: not when it was a source's name that didn't go through. */
+  retry?: boolean;
   under?: (field: Field) => React.ReactNode;
   onSave: (name: Name) => void;
   onCancel: () => void;
@@ -90,7 +92,7 @@ export default function NameFields({ name, of, save, saving = false, errors: ref
         </div>
       ))}
       <div className="btnrow name-actions">
-        <button type="submit" className="btn sm" aria-disabled={saving || undefined}>{saving ? "Saving…" : failed ? "Retry" : save}</button>
+        <button type="submit" className="btn sm" aria-disabled={saving || undefined}>{saving ? "Saving…" : retry ? "Retry" : save}</button>
         <button type="button" className="btn sec sm" onClick={onCancel}>Cancel</button>
       </div>
       {failed && <p className="small sheet-reason sheet-error" role="alert"><span aria-hidden="true">×</span> {failed}</p>}

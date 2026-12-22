@@ -1059,7 +1059,9 @@ describe("a Hardcover result under your own title or author (task 5.56, TASK-289
 
   it("a title and author you typed that are a book you have: match names it, and the add reuses it (AC-2)", async () => {
     const mine = { id: "the-blade-itself-joe-abercrombie", title: "The Blade Itself" };
-    expect(await asked({ title: "the blade itself", authors: ["Joe Abercrombie"] })).toEqual({ status: 200, body: { book: mine } });
+    expect(await asked({ title: "the blade itself", authors: ["Joe Abercrombie"] })).toEqual({ status: 200, body: { book: mine, author: null } });
+    // Spelled another way, it is still the author you have, by the name the add will use.
+    expect((await asked({ title: "The Blade Itself", authors: ["joe  Abercrombie"] })).body).toEqual({ book: mine, author: "Joe Abercrombie" });
     const before = (await bookRows()).length;
     const done = await add({ hardcover: { ...await wok(), title: "The Blade Itself", authors: ["Joe Abercrombie"],
       hardcoverTitle: "The Way of Kings", hardcoverAuthor: "Brandon Sanderson" } });
@@ -1068,9 +1070,9 @@ describe("a Hardcover result under your own title or author (task 5.56, TASK-289
   });
 
   it("match answers null for another author's title and for a removed book, and refuses a request with no name", async () => {
-    expect((await asked({ title: "The Blade Itself", authors: ["Marcus Sakey"] })).body).toEqual({ book: null });
+    expect((await asked({ title: "The Blade Itself", authors: ["Marcus Sakey"] })).body).toEqual({ book: null, author: null });
     await sql`UPDATE books SET deleted_at = now() WHERE id = 'the-blade-itself-joe-abercrombie'`;
-    expect((await asked({ title: "The Blade Itself", authors: ["Joe Abercrombie"] })).body).toEqual({ book: null });
+    expect((await asked({ title: "The Blade Itself", authors: ["Joe Abercrombie"] })).body).toEqual({ book: null, author: null });
     for (const bad of [null, { title: "", authors: ["A"] }, { title: "T", authors: [] }, { title: "T", authors: [""] }, { title: "T" }]) {
       expect((await asked(bad)).status, JSON.stringify(bad)).toBe(400);
     }

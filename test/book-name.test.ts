@@ -84,6 +84,30 @@ describe("a name typed on the sheet", () => {
     expect(await name()).toEqual(THEIRS);
   });
 
+  it("the book's own author spelled another way is refused, saying how they are spelled; nothing is written or marked yours", async () => {
+    for (const body of [{ author: "J. K. Rowling" }, { title: SORCERER, author: "j.k. rowling" }]) {
+      expect(await call("POST", { bookId: "hp1", ...body })).toEqual({ status: 409,
+        body: { error: "This author is in your library as J.K. Rowling", field: "author" } });
+    }
+    expect(await name()).toEqual(THEIRS);
+    expect([...await sql`SELECT * FROM book_source_names`]).toEqual([]);
+  });
+
+  it("another author typed by another spelling is that author, and their book of the same title is still refused", async () => {
+    await sql`INSERT INTO authors (id, name) VALUES ('n-k-jemisin', 'N.K. Jemisin')`;
+    await sql`INSERT INTO books (id, title, author_id) VALUES ('fifth', 'The Fifth Season', 'n-k-jemisin')`;
+    expect(await call("POST", { bookId: "hp1", title: "The Fifth Season", author: "N. K. Jemisin" })).toMatchObject({ status: 409, body: { bookId: "fifth" } });
+    expect((await call("POST", { bookId: "hp1", author: "N. K. Jemisin" })).status).toBe(200);
+    expect(await name()).toMatchObject({ author: "N.K. Jemisin", author_by_hand: true });
+  });
+
+  it("an author with nothing to make an id from is refused under Author, never saved as another such author", async () => {
+    await sql`INSERT INTO authors (id, name) VALUES ('unknown', '李白')`;
+    expect(await call("POST", { bookId: "hp1", author: "杜甫" })).toEqual({ status: 400,
+      body: { error: "The author needs a letter from A to Z or a number", field: "author" } });
+    expect(await name()).toEqual(THEIRS);
+  });
+
   it("a malformed request is a 400 and an unknown or removed book a 404", async () => {
     for (const bad of [null, {}, { bookId: "hp1" }, { bookId: "hp1", title: 4 }, { bookId: "", title: "T" }, { bookId: "hp1", title: "x".repeat(301) },
       { bookId: "hp1", use: "goodreads", field: "title" }, { bookId: "hp1", use: "calibre", field: "pages" }]) {
@@ -102,6 +126,9 @@ describe("a name typed on the sheet", () => {
       { ...change, now: { ...change.now, titleByHand: "yes" } }, { ...change, prior: { ...change.prior, authorId: 7 } }]) {
       expect((await call("DELETE", { change: bad })).status, JSON.stringify(bad)?.slice(0, 60)).toBe(400);
     }
+    // An author that isn't there any more is a refusal, not a crash.
+    const third = { title: "Third", authorId: "j-k-rowling", titleByHand: true, authorByHand: false };
+    expect((await call("DELETE", { change: { bookId: "hp1", prior: { ...third, authorId: "nobody" }, now: third } })).status).toBe(409);
     expect((await name()).title).toBe("Third");
   });
 });
@@ -127,6 +154,15 @@ describe("Use Hardcover's and Use Calibre's", () => {
     expect(await name()).toEqual(THEIRS);
     await call("DELETE", { change: took.body.change });
     expect(await name()).toMatchObject({ title: SORCERER, title_by_hand: true });
+  });
+});
+
+describe("a source's author spelled as another of yours", () => {
+  it("is that author, so a title of theirs you already have is refused", async () => {
+    await call("POST", { bookId: "hp1", title: "Chamber of Secrets", author: "Joanne Rowling" });
+    await sql`UPDATE book_source_names SET author = 'J K Rowling' WHERE book_id = 'hp1'`;
+    expect(await call("POST", { bookId: "hp1", use: "hardcover", field: "author" })).toMatchObject({ status: 409, body: { reason: "taken", bookId: "hp2" } });
+    expect((await name()).author).toBe("Joanne Rowling");
   });
 });
 

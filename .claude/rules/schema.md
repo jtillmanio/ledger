@@ -170,7 +170,9 @@ Release, test isolation) and the Hard rules a reviewer checks.
   through `setBookName`, `useSourceName` (*Use Hardcover's*, *Use Calibre's*:
   the source's name, its mark cleared, so later syncs update it again) and
   `undoBookName` (`src/db/writes.ts`), under the add lock and the book's; a
-  title and author another live book has is refused, naming it (D-61). Whether
+  title and author another live book has is refused, naming it (D-61), and so is
+  the book's own author spelled another way: an author is one slug, and a name
+  write never renames one (TASK-289). Whether
   a name differs is derived, never stored (`bookNameDifferences`,
   `src/db/queries.ts`: a marked field, case aside, `hidden` rows left out).
   Calibre's columns stay D-133's: your title is never written into Calibre.

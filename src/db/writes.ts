@@ -3820,6 +3820,8 @@ export type NameChange = { bookId: string; prior: BookName; now: BookName };
 export type NameTaken = { taken: { bookId: string; title: string } };
 /** A name write refused, writing nothing: the title or the author typed is empty. */
 export type NameEmpty = { empty: "title" | "author" };
+/** A name write refused, writing nothing: the author typed is the book's own, spelled another way (one slug, one author). */
+export type NameSpelled = { spelled: string };
 export type NameSource = "hardcover" | "calibre";
 
 /** The book's name and Calibre id, read under its lock; null when it is missing or soft-deleted. */
@@ -3841,6 +3843,12 @@ async function nameTaken(tx: Tx, bookId: string, title: string, author: string):
   return hit ? { taken: { bookId: hit.id, title: hit.title } } : null;
 }
 
+/** The author an add by this name would reuse (one slug, one author), by the name they have; null when they are new. */
+async function authorHad(tx: Tx, name: string): Promise<{ id: string; name: string } | null> {
+  const [had] = await tx.select({ id: authors.id, name: authors.name }).from(authors).where(eq(authors.id, slug(name)));
+  return had ?? null;
+}
+
 /** The author by this name, found or made as an add's is (`createBooks`: the name's slug is its id). */
 async function authorNamed(tx: Tx, name: string): Promise<string> {
   const id = slug(name);
@@ -3860,23 +3868,30 @@ const nameOf = (b: BookName): BookName =>
  * add wrote: when Calibre has the book, the sync finds it by that name and makes no second one.
  *
  * Refuses, writing nothing: an empty title or author (`empty`), and a title and author another live book has
- * (`taken`, naming it, D-61). `same` when it changes nothing; null when the book is missing or soft-deleted. Takes the
+ * (`taken`, naming it, D-61), and the book's own author spelled another way (`spelled`, the name they have: a book
+ * takes an author, it never renames one). `same` when it changes nothing; null when the book is missing or soft-deleted. Takes the
  * add lock, as the adds and the sync do, then the book's.
  */
 export async function setBookName(
   bookId: string, input: { title?: string; author?: string },
-): Promise<NameChange | NameTaken | NameEmpty | { same: true } | null> {
+): Promise<NameChange | NameTaken | NameEmpty | NameSpelled | { same: true } | null> {
   return db.transaction(async (tx) => {
     await addLock(tx);
     const was = await lockName(tx, bookId);
     if (!was) return null;
     const title = input.title === undefined ? was.title : normalizeLine(input.title);
-    const author = input.author === undefined ? was.author : normalizeLine(input.author);
+    let author = input.author === undefined ? was.author : normalizeLine(input.author);
     if (!title) return { empty: "title" } as const;
     if (!author) return { empty: "author" } as const;
     const titleTyped = title !== was.title;
     const authorTyped = author !== was.author;
     if (!titleTyped && !authorTyped) return { same: true } as const;
+    if (authorTyped) {
+      // One author a slug: typed another way, it is the author already here, by the name they have.
+      const had = await authorHad(tx, author);
+      if (had && had.id === was.authorId) return { spelled: had.name } as const;
+      if (had) author = had.name;
+    }
     const taken = await nameTaken(tx, bookId, title, author);
     if (taken) return taken;
     if (was.calibreId !== null && !was.titleByHand && !was.authorByHand) {
@@ -3920,7 +3935,8 @@ export async function useSourceName(
     // A source with no author ("") has no author to take.
     if (!theirs || (field === "author" && !theirs.author)) return null;
     const title = field === "title" ? theirs.title : was.title;
-    const author = field === "author" ? theirs.author : was.author;
+    // By the name that author has here, so the check below sees their books.
+    const author = field === "author" ? (await authorHad(tx, theirs.author))?.name ?? theirs.author : was.author;
     const taken = await nameTaken(tx, bookId, title, author);
     if (taken) return taken;
     const now: BookName = field === "title"
@@ -3934,8 +3950,8 @@ export async function useSourceName(
 /**
  * A name write's undo (task 5.56): the book's name before it comes back, marks and all. False, changing nothing, once
  * the book's name has changed since (a sync, another name write) or another live book has taken the old title and
- * author (D-61); null when the book is missing or soft-deleted. A `calibre` row the write kept stays: it is what
- * Calibre calls the book, and nothing reads it while no name is yours.
+ * author (D-61); null when the book is missing or soft-deleted. A `calibre` or `hardcover` row the write kept
+ * stays: it is the name the book has again, so the sync, which matches on it, finds the same book either way.
  */
 export async function undoBookName(change: NameChange): Promise<boolean | null> {
   return db.transaction(async (tx) => {
@@ -3947,6 +3963,7 @@ export async function undoBookName(change: NameChange): Promise<boolean | null> 
       return false;
     }
     const [had] = prior.authorId === null ? [] : await tx.select({ name: authors.name }).from(authors).where(eq(authors.id, prior.authorId));
+    if (prior.authorId !== null && !had) return false;
     if (had && (await nameTaken(tx, change.bookId, prior.title, had.name))) return false;
     await tx.update(books).set(nameOf(prior)).where(eq(books.id, change.bookId));
     return true;

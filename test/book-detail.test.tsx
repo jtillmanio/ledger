@@ -403,6 +403,46 @@ describe("Edit title or author on the sheet (task 5.56, TASK-289)", () => {
     expect(title()).toBe("Words of Radiance");
   });
 
+  it("the author spelled another way is refused under Author, and the sheet keeps the name that is stored", async () => {
+    await draw();
+    await press(named("Edit title or author"));
+    await typeIn(fields()[1], "brandon sanderson");
+    answer = () => Response.json({ error: "This author is in your library as Brandon Sanderson", field: "author" }, { status: 409 });
+    await enter();
+    expect(text(form()!.querySelectorAll(".hfield")[1].querySelector(".field-err"))).toBe("! This author is in your library as Brandon Sanderson");
+    expect(document.activeElement).toBe(fields()[1]);
+    expect(text(host.querySelector(".detail-by"))).toBe("Brandon Sanderson");
+    expect(document.querySelector(".toast-label")).toBeNull();
+  });
+
+  it("a source's name that has gone says so, with nothing to retry; Cancel waits for a save that is out", async () => {
+    await draw({ names: [{ source: "calibre", field: "title", theirs: "Way of Kings, The" }] });
+    await press(named("Edit title or author"));
+    answer = () => Response.json({ error: "There is no name to take. The book has changed since." }, { status: 409 });
+    await press(named("Use Calibre's title"));
+    expect(text(form()!.querySelector(".sheet-error"))).toBe("× There is no name to take. The book has changed since.");
+    expect(named("Save")).toBeDefined();
+    let fail: (r: Response) => void = () => {};
+    answer = () => new Promise<Response>((r) => { fail = r; });
+    await typeIn(fields()[0], "Kings, Mostly");
+    await enter();
+    await press(named("Cancel"));
+    await act(async () => fail(new Response("{}", { status: 500 })));
+    expect(fields()[0].value).toBe("Kings, Mostly");
+    expect(named("Retry")).toBeDefined();
+    await press(named("Cancel"));
+    expect(form()).toBeNull();
+  });
+
+  it("a source's author that changes no spelling shows the stored one once the page is fresh", async () => {
+    const names: Book["names"] = [{ source: "hardcover", field: "author", theirs: "brandon sanderson" }];
+    await draw({ names });
+    await press(named("Edit title or author"));
+    await press(named("Use Hardcover's author"));
+    await draw({ names: [] });
+    expect(text(host.querySelector(".detail-by"))).toBe("Brandon Sanderson");
+  });
+
   it("each source's differing name is under its own field, and Use Calibre's takes it with an Undo", async () => {
     await draw({ names: [{ source: "calibre", field: "title", theirs: "Way of Kings, The" }, { source: "hardcover", field: "author", theirs: "B. Sanderson" }] });
     expect(host.textContent).not.toContain("Use Calibre's");

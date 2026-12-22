@@ -376,9 +376,15 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
         method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: to.title, authors: to.authors }),
       });
       if (!res.ok) return;
-      const { book: mine } = await res.json() as BookMatchAnswer;
+      const { book: mine, author } = await res.json() as BookMatchAnswer;
+      const found: TypedName = { ...typed, author: author ?? typed.author, mine };
       // Typed over again while this was out: that name asks for itself.
-      setNames((now) => (now[id] === typed ? { ...now, [id]: { ...typed, mine } } : now));
+      setNames((now) => (now[id] === typed ? { ...now, [id]: found } : now));
+      // The author as your library spells them, which is what the add saves.
+      if (author) {
+        setChosen((now) => now.map((c) => (c.key === `hc:${id}` && "hardcover" in c.item && c.item.hardcover.title === typed.title
+          && c.item.hardcover.authors[0] === typed.author ? renamedChoice(c, found) : c)));
+      }
     } catch {
       // Left as it is.
     }

@@ -67,6 +67,8 @@ const answer = (over: Partial<BookSearchAnswer> = {}): BookSearchAnswer =>
 let listAnswer: () => Response;
 /** The book you have by the name typed over a result (task 5.56). */
 let matched: { id: string; title: string } | null;
+/** The author typed, as your library spells them; null when that is how they were typed. */
+let spelled: string | null;
 let bulkAnswer: (body: { picked: unknown[]; destination: unknown }) => Response | Promise<Response>;
 
 beforeEach(() => {
@@ -75,6 +77,7 @@ beforeEach(() => {
   root = createRoot(container);
   searchAnswer = () => Response.json(answer());
   matched = null;
+  spelled = null;
   added = {
     ok: true, destination: { kind: "someday" }, bookId: "the-blade-itself-marcus-sakey", title: "The Blade Itself",
     reused: false, status: null, created: ["the-blade-itself-marcus-sakey"], added: ["the-blade-itself-marcus-sakey"],
@@ -85,7 +88,7 @@ beforeEach(() => {
     if (url === "/api/books/search") return searchAnswer(body.q);
     if (url === "/api/shelves") return Response.json({ shelves: [{ id: "cosmere", name: "Cosmere" }] });
     if (url === "/api/books/search/list") return listAnswer();
-    if (url === "/api/books/match") return Response.json({ book: matched });
+    if (url === "/api/books/match") return Response.json({ book: matched, author: spelled });
     if (url === "/api/books/bulk" && body.picked) return bulkAnswer(body);
     if (url === "/api/books/bulk") {
       return body.dryRun
@@ -1559,6 +1562,20 @@ describe("Edit title or author (task 5.56, TASK-289)", () => {
     await addAll();
     expect(sent).toHaveLength(2);
     for (const picked of sent) expect(picked).toMatchObject({ hardcover: { hardcoverId: 1, title: MINE, hardcoverTitle: "The Blade Itself" } });
+  });
+
+  it("an author your library spells another way is shown and sent as your library has them, checked or not", async () => {
+    const sent: unknown[] = [];
+    bulkAnswer = (body) => { sent.push(...body.picked); return Response.json({ error: "no" }, { status: 400 }); };
+    spelled = "J.K. Rowling";
+    await open();
+    await search();
+    await click(row().querySelector('input[type="checkbox"]')!);
+    await edit("The Blade Itself", "J K Rowling");
+    expect(row().querySelector(".rs")!.textContent).toContain("J.K. Rowling");
+    await click(dialog()!.querySelector(".choice-add")!);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ hardcover: { hardcoverId: 1, authors: ["J.K. Rowling"], hardcoverAuthor: "Marcus Sakey" } });
   });
 
   it("a name that is a book you have says it is in your library (AC-2)", async () => {

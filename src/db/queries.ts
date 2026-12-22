@@ -2,6 +2,7 @@ import { sql } from "./index";
 import { nextSeasonSql } from "./watch-queries";
 import type { AutoKind, BookCopy, CopyState, FollowKind, FollowState, OwnedFormat } from "./writes";
 import { readWhen, runSpan, type Precision } from "@/lib/format";
+import { slug } from "@/lib/issue-slug";
 import { FRESH_DAYS } from "@/lib/metron";
 import type { Row } from "postgres";
 import { DEFAULT_WORDS_PER_PAGE } from "@/lib/book-add";
@@ -2195,6 +2196,12 @@ export type LibraryMatch = {
   id: string; title: string; status: string | null; owned: ("physical" | "audio" | "ebook")[];
   wanted: ("physical" | "audio")[]; shelves: string[]; planned: boolean; releasing: boolean;
 };
+
+/** The author an add by this name would use, as they are spelled now (`createBooks`: the name's slug is their id); null when new. */
+export async function authorSpelling(name: string): Promise<string | null> {
+  const [row] = await sql<{ name: string }[]>`SELECT name FROM authors WHERE id = ${slug(name)}`;
+  return row?.name ?? null;
+}
 
 /**
  * Which books of a long Hardcover list you have (task 5.55, D-250), by their

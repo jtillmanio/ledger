@@ -12,8 +12,8 @@ const REQUIRED = { title: "Title is required", author: "Author is required" } as
  * A book's own title or author (task 5.56, D-251), from its sheet. POST `{ bookId, title?, author? }` stores the name
  * as yours; `{ bookId, use: 'hardcover' | 'calibre', field: 'title' | 'author' }` takes that source's name back. Answers
  * `{ change }`, which DELETE sends back to undo it; null when the name was already that. An empty title or author is a
- * 400 with its `field`; a title and author another book has is a 409 `{ reason: 'taken', error, bookId }` (D-61); a
- * source with nothing to take is a 409; a missing book is a 404. A refusal writes nothing.
+ * 400 with its `field`; the book's own author spelled another way is a 409 with `field: 'author'`; a title and author another book has is a 409 `{ reason: 'taken', error, bookId }` (D-61); a
+ * source with nothing to take, or none because the book is gone, is a 409; a missing book is otherwise a 404. A refusal writes nothing.
  */
 export async function POST(req: Request) {
   const userId = await apiUserId();
@@ -36,9 +36,16 @@ export async function POST(req: Request) {
   if ((title === undefined && author === undefined) || !isName(title) || !isName(author)) {
     return bad(`title and author are text of at most ${MAX_FIELD} characters, at least one of them`);
   }
+  // An author's id is their name's slug, and every name with nothing for one shares `unknown`: two such authors would be one.
+  if (author?.trim() && !/[a-z0-9]/i.test(author.normalize("NFKD"))) {
+    return NextResponse.json({ error: "The author needs a letter from A to Z or a number", field: "author" }, { status: 400 });
+  }
   const res = await setBookName(bookId, { title, author });
   if (!res) return NextResponse.json({ error: "no such book" }, { status: 404 });
   if ("empty" in res) return NextResponse.json({ error: REQUIRED[res.empty], field: res.empty }, { status: 400 });
+  if ("spelled" in res) {
+    return NextResponse.json({ error: `This author is in your library as ${res.spelled}`, field: "author" }, { status: 409 });
+  }
   if ("taken" in res) return inUse(res.taken);
   return NextResponse.json({ ok: true, change: "same" in res ? null : res });
 }
