@@ -2002,8 +2002,9 @@ input.txt:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 }
 @media (min-width:1024px){
   .sheet:has(.pane-search:not([hidden]) .choicebar){padding-bottom:0}
-  /* Add books' sheet ends inside the window, under .sheet-host's 6.5rem, so its sticky bar is whole. */
-  .sheet:has(.addb){max-height:min(90vh, calc(100vh - 7.5rem))}
+  /* Add books' sheet ends inside the window, under .sheet-host's 6.5rem, so its sticky bar is whole; its
+     loading state is capped with it, so the sheet keeps its size when the code arrives (task 1.30). */
+  .sheet:has(.addb, .addb-sk){max-height:min(90vh, calc(100vh - 7.5rem))}
 }
 
 .byhand .hrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 .75rem}
