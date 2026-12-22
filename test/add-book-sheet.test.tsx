@@ -1092,6 +1092,19 @@ describe("Coming out takes Hardcover's date (task 5.57, TASK-292: AC-1 to AC-3, 
     expect(sent()).toEqual([{ kind: "release", date: "2097-06-01", source: "hand" }]);
   });
 
+  it("a dated result's field cleared is refused; closed blank, Hardcover's date is back and is what the add sends", async () => {
+    await comingOut(DATED);
+    await click(change()!);
+    await type(field()!, "");
+    await click(resultButtons()[0]);
+    expect(adds()).toEqual([]);
+    expect(field()!.getAttribute("aria-invalid")).toBe("true");
+    await click(change()!);
+    expect(line()!.textContent).toBe("Out 4 May 2097 · Hardcover");
+    await click(resultButtons()[0]);
+    expect(sent()).toEqual([{ kind: "release", date: "2097-05-04", source: "hardcover" }]);
+  });
+
   it("a dateless result says so; its add opens the field, tied to that line, and writes nothing until you choose (AC-3)", async () => {
     await comingOut(SAKEY);
     expect(line()!.textContent).toBe("No release date on Hardcover");

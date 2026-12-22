@@ -161,6 +161,17 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
   const [releases, setReleases] = useState<Record<string, ReleaseValue>>({});
   const [dating, setDating] = useState<{ key: string; refused: boolean } | null>(null);
   const dateBook = (key: string, value: ReleaseValue) => setReleases((now) => ({ ...now, [key]: value }));
+
+  /** Opens a result's date field, or none. One left blank chose nothing, so its book has Hardcover's date again. */
+  function openDate(next: { key: string; refused: boolean } | null) {
+    const left = dating?.key;
+    if (left !== undefined && left !== next?.key) {
+      setReleases((now) => (now[left] && !releaseOf(now[left])
+        ? Object.fromEntries(Object.entries(now).filter(([k]) => k !== left)) : now));
+    }
+    setDating(next);
+  }
+
   /** *By hand*'s date for *Coming out* (task 5.7), kept while you switch destinations; `releaseError` is the refusal under it. */
   const [release, setRelease] = useState<ReleaseValue>(NO_RELEASE);
   const [releaseError, setReleaseError] = useState(false);
@@ -175,7 +186,7 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
     setWheres({});
     setWhy(null);
     setChosenError(null);
-    setDating(null);
+    openDate(null);
     setPicker({ phase: "closed" });
   }
 
@@ -348,7 +359,7 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
     const day = goes.kind === "release" ? releaseOf(releases[key], pick.kind === "hardcover" ? pick.book.releaseDate : null) : null;
     if (day === undefined) {
       // No date to send, and no *No date yet*: its field opens, and says so when it was open already (task 5.57).
-      setDating({ key, refused: dating?.key === key });
+      openDate({ key, refused: dating?.key === key });
       focusDate(dateFieldId(key));
       return false;
     }
@@ -698,7 +709,7 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
               onCheck={(book, on) => (on ? check([book]) : uncheck([book.key]))} onCheckAll={check} onUncheck={uncheck}
               names={names} onName={(book, name) => void nameResult(book, name)}
               releases={releases} onRelease={dateBook} dating={dating}
-              onDating={(key) => setDating(key === null ? null : { key, refused: false })} />
+              onDating={(key) => openDate(key === null ? null : { key, refused: false })} />
             {chosen.length > 0 && (
               <ChoiceBar chosen={chosen} target={target} releases={releases} onRelease={dateBook} busy={sending} error={chosenError} onAdd={() => void addChosen()}
                 onRemove={(key) => { if (chosen.length === 1) leaveBar(); uncheck([key]); }}
