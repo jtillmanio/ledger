@@ -18,7 +18,8 @@ const MAX_COVER = 300;
 /**
  * A Hardcover result as the search showed it, or undefined when anything in it is no good. Its `series` and
  * `position` (task 5.55, TASK-285's note) are saved with a book the add creates; a position without a series is
- * dropped. Every other key the search answered (`subtitle`, `seriesId`, `authorIds`) is ignored.
+ * dropped. `hardcoverTitle` and `hardcoverAuthor` (task 5.56) are Hardcover's own, sent when `title` or the first of
+ * `authors` is one you typed. Every other key the search answered (`subtitle`, `seriesId`, `authorIds`) is ignored.
  */
 export function parseHardcover(raw: unknown): HardcoverItem | undefined {
   if (!raw || typeof raw !== "object") return undefined;
@@ -34,13 +35,21 @@ export function parseHardcover(raw: unknown): HardcoverItem | undefined {
     : typeof o.coverUrl === "string" && o.coverUrl.startsWith(COVERS) && o.coverUrl.length <= MAX_COVER ? o.coverUrl : undefined;
   const series = o.series == null || o.series === "" ? null : text(o.series);
   const position = o.position == null ? null : o.position;
+  const theirs = { hardcoverTitle: o.hardcoverTitle, hardcoverAuthor: o.hardcoverAuthor };
+  const named: { hardcoverTitle?: string; hardcoverAuthor?: string } = {};
+  for (const key of ["hardcoverTitle", "hardcoverAuthor"] as const) {
+    if (theirs[key] == null) continue;
+    const name = text(theirs[key]);
+    if (!name) return undefined;
+    named[key] = name;
+  }
   // series_position is a real: a number past any series' length is a mistake, and past a real's range a 500.
   const okPosition = position === null || (typeof position === "number" && position >= 0 && position <= MAX_POSITION);
   if (!hardcoverId || !title || authors.some((a) => !a) || year === undefined || pages === undefined
     || coverUrl === undefined || series === undefined || !okPosition) return undefined;
   return {
     hardcoverId, title, authors: authors as string[], year, pages, coverUrl,
-    series, position: series ? position as number | null : null,
+    series, position: series ? position as number | null : null, ...named,
   };
 }
 

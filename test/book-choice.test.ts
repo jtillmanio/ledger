@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import type { LibraryMatch } from "../src/db/queries";
 import type { Target } from "../src/lib/book-add";
-import { chosenOf, hadWords, hasAlready, selectable } from "../src/lib/book-choice";
+import { chosenOf, hadWords, hasAlready, selectable, renamed, renamedChoice } from "../src/lib/book-choice";
 
 const mine = (over: Partial<LibraryMatch> = {}): LibraryMatch =>
   ({ id: "b", title: "B", status: null, owned: [], wanted: [], shelves: [], planned: false, releasing: false, ...over });
@@ -88,5 +88,35 @@ describe("one book, one choice", () => {
       key: "hc:7", title: "T", author: "A and B",
       item: { hardcover: { hardcoverId: 7, title: "T", authors: ["A", "B"], year: 2001, pages: 300, coverUrl: null, series: "Cycle", position: 2 } },
     });
+  });
+});
+
+describe("your own name on a Hardcover result (task 5.56, TASK-289)", () => {
+  const listed = {
+    hardcoverId: 7, title: "T", subtitle: "S", authors: ["A", "B"], authorIds: [1, 2], series: "Cycle", seriesId: 3,
+    position: 2, year: 2001, pages: 300, coverUrl: null,
+  };
+
+  it("keeps Hardcover's title and first author beside yours, and the other authors", () => {
+    expect(renamed(listed, { title: "Mine", author: "Me" })).toEqual({
+      ...listed, title: "Mine", authors: ["Me", "B"], hardcoverTitle: "T", hardcoverAuthor: "A",
+    });
+  });
+
+  it("a field left as Hardcover's is not yours, and typing Hardcover's back leaves nothing", () => {
+    const one = renamed(listed, { title: "Mine", author: "A" });
+    expect(one).toMatchObject({ title: "Mine", hardcoverTitle: "T" });
+    expect("hardcoverAuthor" in one).toBe(false);
+    // From a name already typed over: Hardcover's own is what it starts from, never yours.
+    expect(renamed(one, { title: "Other", author: "A" })).toMatchObject({ title: "Other", hardcoverTitle: "T" });
+    expect(renamed(one, { title: "T", author: "A" })).toEqual(listed);
+  });
+
+  it("a checked book is sent under your name with Hardcover's; a library book is left alone", () => {
+    const c = renamedChoice(chosenOf(listed), { title: "Mine", author: "A" });
+    expect(c).toMatchObject({ key: "hc:7", title: "Mine", author: "A and B", item: { hardcover: { title: "Mine", hardcoverTitle: "T" } } });
+    expect(chosenOf(renamed(listed, { title: "Mine", author: "A" }))).toEqual(c);
+    const lib = chosenOf({ ...listed, library: mine({ id: "t-a" }) });
+    expect(renamedChoice(lib, { title: "Mine", author: "A" })).toBe(lib);
   });
 });

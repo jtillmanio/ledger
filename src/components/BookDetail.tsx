@@ -1,4 +1,5 @@
 import BookCopies from "@/components/BookCopies";
+import BookName from "@/components/BookName";
 import BookNote from "@/components/BookNote";
 import BookPlace from "@/components/BookPlace";
 import { PlanMove, ShelvesEdit } from "@/components/BookSheetActions";
@@ -11,7 +12,7 @@ import ReadAgain from "@/components/ReadAgain";
 import { SheetHeading } from "@/components/RouteSheet";
 import type { BookDetail as Book, HistoryRead } from "@/db/queries";
 import {
-  bookPlace, dayWhen, listenGlyph, ownedWords, placeParts, placeTag, readDays, readSummary, subParts,
+  bookPlace, dayWhen, listenGlyph, ownedWords, placeParts, placeTag, readDays, readSummary,
 } from "@/lib/format";
 import { LISTEN_NEXT, queueable } from "@/lib/status-tabs";
 
@@ -64,6 +65,7 @@ export function BookDetailSkeleton({ as }: { as: "sheet" | "page" }) {
           <SheetHeading className="detail-title"><span className="sr-only">Loading book</span><Bar w="70%" className="sk-title" /></SheetHeading>
           <Bar w="45%" className="sk-sub" />
           <Bar w="55%" className="sk-sub" />
+          <Bar w="9rem" className="sk-nameedit" />
         </div>
       </div>
       <H className="s">About</H>
@@ -95,6 +97,7 @@ function Paragraphs({ text }: { text: string }) {
  * *Reading history*, drawn in the route sheet over a list (`as="sheet"`, under
  * its `h2`) and as the full page on a direct load (`as="page"`, under an `h1`).
  *
+ * - **The hero** is `BookName`'s: the title and author, edited in place with *Edit title or author* (task 5.56).
  * - **About** is the summary (TASK-078), or a one-line placeholder at the same
  *   place, so the sections under it never move.
  * - **Details**: published, pages, the word count with its `stated` or
@@ -132,17 +135,14 @@ export default function BookDetail({ book: b, as }: { book: Book; as: "sheet" | 
 
   return (
     <div className="detail" data-detail={as}>
-      <div className="detail-hero">
+      <BookName bookId={b.id} title={b.title} author={b.author} authorId={b.author_id} names={b.names} cover={(
         <span className="detail-cover cv" aria-hidden="true" data-enrich={b.pending ? "pending" : undefined}>
           {b.cover_url
             // eslint-disable-next-line @next/next/no-img-element
             ? <img src={b.cover_url} alt="" width={112} height={168} decoding="async" />
             : <span className="detail-initials">{bookInitials(b.title)}</span>}
         </span>
-        <div className="detail-meta">
-          <SheetHeading className="detail-title">{b.title}</SheetHeading>
-          {/* The author, universe and series each link to their pages (tasks 5.9, 5.11; TASK-125). */}
-          {b.author && <p className="detail-by"><BookPlace parts={subParts({ ...b, universe: null, series: null })} /></p>}
+      )}>
           {(place || b.published_year) && (
             <p className="detail-place">
               <BookPlace parts={placeParts(b)} />
@@ -156,8 +156,7 @@ export default function BookDetail({ book: b, as }: { book: Book; as: "sheet" | 
               {glyph && <Headphones label={glyph} />}
             </p>
           )}
-        </div>
-      </div>
+      </BookName>
 
       <H className="s">About</H>
       <div className="group detail-about">

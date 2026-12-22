@@ -160,7 +160,9 @@ Release, test isolation) and the Hard rules a reviewer checks.
   `hardcover` from the add that typed it (`HardcoverItem.hardcoverTitle`,
   `hardcoverAuthor`), `calibre` from the sync, inserted, or updated only when
   Calibre's name changed, which clears `hidden` (*Keep mine*), and from a name
-  typed on a book Calibre has (`setBookName`, from the name it had). The sync
+  typed on a book Calibre has (`setBookName`, from the name it had; a book with
+  a Hardcover id that Calibre lacks keeps that name as its `hardcover` row, so
+  the sync still finds it, TASK-289). The sync
   matches a Calibre book on those names too, after its Calibre id and an exact
   title and author (an exact one wins over another book's source name, and the
   run's notes name that book; `LedgerIndex`), so your title never makes a
@@ -168,7 +170,9 @@ Release, test isolation) and the Hard rules a reviewer checks.
   through `setBookName`, `useSourceName` (*Use Hardcover's*, *Use Calibre's*:
   the source's name, its mark cleared, so later syncs update it again) and
   `undoBookName` (`src/db/writes.ts`), under the add lock and the book's; a
-  title and author another live book has is refused, naming it (D-61). Whether
+  title and author another live book has is refused, naming it (D-61), and so is
+  the book's own author spelled another way: an author is one slug, and a name
+  write never renames one (TASK-289). Whether
   a name differs is derived, never stored (`bookNameDifferences`,
   `src/db/queries.ts`: a marked field, case aside, `hidden` rows left out).
   Calibre's columns stay D-133's: your title is never written into Calibre.

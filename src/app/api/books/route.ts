@@ -18,8 +18,9 @@ const ADD_SHAPES = { owned: true, want: true, release: true, newShelf: true } as
  *
  * - POST `{ item, destination? }`: an item is `{ use: bookId }` (a library
  *   book the search listed), `{ hardcover: { hardcoverId, title, authors,
- *   year, pages, coverUrl, series?, position? } }` (a created book keeps its
- *   series, task 5.55) or `{ hand: { title, author, series, position,
+ *   year, pages, coverUrl, series?, position?, hardcoverTitle?,
+ *   hardcoverAuthor? } }` (a created book keeps its series, task 5.55, and
+ *   the name you typed over Hardcover's, sent beside it, task 5.56) or `{ hand: { title, author, series, position,
  *   pages, words } }`. The destination is *Add to*'s, Someday when absent, or
  *   a shelf the add makes, `{ kind: 'new_shelf', name }` (*New shelf…*, task
  *   5.1). One transaction; the answer says whether the book was reused, and is
@@ -59,7 +60,8 @@ export async function POST(req: Request) {
   if (note === undefined) return NextResponse.json({ error: "note is an inbox note's id" }, { status: 400 });
   if (!item || !destination) {
     return NextResponse.json({
-      error: "item is { use }, { hardcover: { hardcoverId, title, authors, year, pages, coverUrl, series?, position? } } or "
+      error: "item is { use }, { hardcover: { hardcoverId, title, authors, year, pages, coverUrl, series?, position?, hardcoverTitle?, "
+        + "hardcoverAuthor? } } or "
         + "{ hand: { title, author, series, position, pages, words } }; " + destinationShapes(ADD_SHAPES),
     }, { status: 400 });
   }

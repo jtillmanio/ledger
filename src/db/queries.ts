@@ -2,6 +2,7 @@ import { sql } from "./index";
 import { nextSeasonSql } from "./watch-queries";
 import type { AutoKind, BookCopy, CopyState, FollowKind, FollowState, OwnedFormat } from "./writes";
 import { readWhen, runSpan, type Precision } from "@/lib/format";
+import { slug } from "@/lib/issue-slug";
 import { FRESH_DAYS } from "@/lib/metron";
 import type { Row } from "postgres";
 import { DEFAULT_WORDS_PER_PAGE } from "@/lib/book-add";
@@ -1222,7 +1223,12 @@ export type BookDetail = {
   reads: number; listens: number;
   /** Every read, newest first: the latest finish first, an undated read last (task 1.17c), so a re-date can reorder it. */
   history: HistoryRead[];
+  /** What Hardcover and Calibre call it where a name you typed differs (task 5.56), one hidden by *Keep mine* too. */
+  names: SourceName[];
 };
+
+/** A source's title or author for a book whose own is yours (task 5.56): what *Use Hardcover's* would take. */
+export type SourceName = Pick<NameDifference, "source" | "field" | "theirs">;
 
 /** One copy you own, as its book's sheet lists it. */
 export type OwnedBookCopy = Omit<BookCopy, "bookId" | "state">;
@@ -1235,7 +1241,13 @@ export type OwnedBookCopy = Omit<BookCopy, "bookId" | "state">;
  * unknown or removed. Every count and span is worked out here, never stored.
  */
 export async function bookDetail(userId: string, bookId: string): Promise<BookDetail | null> {
-  const [row] = await sql<BookDetail[]>`
+  const [row, names] = await Promise.all([bookFacts(userId, bookId), bookNameDifferences(bookId, { hidden: true })]);
+  return row && { ...row, names: names.map(({ source, field, theirs }) => ({ source, field, theirs })) };
+}
+
+/** `bookDetail`'s row: everything but what the sources call the book. */
+async function bookFacts(userId: string, bookId: string): Promise<Omit<BookDetail, "names"> | null> {
+  const [row] = await sql<Omit<BookDetail, "names">[]>`
     SELECT b.id, b.title, a.name AS author, s.name AS series, b.series_position, u.name AS universe,
            a.id AS author_id, s.id AS series_id, u.id AS universe_id,
            (SELECT l.name FROM book_genre_levels l WHERE l.book_id = b.id AND l.direct
@@ -1822,13 +1834,14 @@ export type NameDifference = {
  * compared; two names equal but for case are no difference (AC-3), nor is a source that has none (a Calibre book with
  * no author is stored with ""); a source row you kept yours over (`hidden`,
  * *Keep mine*) lists nothing until the source's name changes, which clears it. Live books only (hard rule 4), by
- * title. `bookId` narrows it to one book (the sheet); the Inbox reads them all (TASK-290).
+ * title. `bookId` narrows it to one book (the sheet); the Inbox reads them all (TASK-290). `hidden` lists the ones you
+ * kept yours over too: the sheet's *Use Calibre's* stays a way back after *Keep mine*.
  */
-export async function bookNameDifferences(bookId?: string): Promise<NameDifference[]> {
+export async function bookNameDifferences(bookId?: string, { hidden = false } = {}): Promise<NameDifference[]> {
   return [...await sql<NameDifference[]>`
     SELECT b.id AS "bookId", s.source, f.field, f.yours, f.theirs
     FROM books b
-    JOIN book_source_names s ON s.book_id = b.id AND NOT s.hidden
+    JOIN book_source_names s ON s.book_id = b.id AND (NOT s.hidden OR ${hidden})
     LEFT JOIN authors a ON a.id = b.author_id
     CROSS JOIN LATERAL (VALUES
       ('title', b.title, s.title, b.title_by_hand),
@@ -2183,6 +2196,12 @@ export type LibraryMatch = {
   id: string; title: string; status: string | null; owned: ("physical" | "audio" | "ebook")[];
   wanted: ("physical" | "audio")[]; shelves: string[]; planned: boolean; releasing: boolean;
 };
+
+/** The author an add by this name would use, as they are spelled now (`createBooks`: the name's slug is their id); null when new. */
+export async function authorSpelling(name: string): Promise<string | null> {
+  const [row] = await sql<{ name: string }[]>`SELECT name FROM authors WHERE id = ${slug(name)}`;
+  return row?.name ?? null;
+}
 
 /**
  * Which books of a long Hardcover list you have (task 5.55, D-250), by their

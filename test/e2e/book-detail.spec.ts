@@ -22,6 +22,8 @@
 // an Undo that reverses just that (AC-4); and each pane meets the floor (AC-5).
 // Task 5.53, 3 of 4 (TASK-280): your copies on the sheet: adding, renaming and removing one at 390 and 1280px,
 // each with Undo (AC-1, AC-2), and the list, its menu and a refused name at every width (AC-3, AC-5).
+// Task 5.56, 2 of 3 (TASK-289): your own title or author. A Hardcover result added under your title, then edited on
+// the sheet, the Library behind it following, one Undo for both (AC-1, AC-4); and both forms at every width (AC-5).
 // The books are made here, under E2E ids the rest of the suite doesn't use, and
 // removed after the last test.
 import { expect, test, type Locator, type Page } from "@playwright/test";
@@ -29,7 +31,7 @@ import { E2E_USER } from "../../scripts/lib/e2e.mjs";
 import { easternYear } from "../../src/lib/settings";
 import { testSql, type TestSql } from "../db";
 import {
-  computedStyle, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, screenshot, tokenColour,
+  computedStyle, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, routeCovers, screenshot, tokenColour,
 } from "./helpers";
 
 const ONCE = { tag: "@at-w390-light" };
@@ -61,9 +63,12 @@ const READING = { id: "e2e-bsw-reading", title: "E2E Bsw Reading" };
 const SHELVED = { id: "e2e-bsw-shelved", title: "E2E Bsw Shelved" };
 const SHELF_A = { id: "e2e-bsw-shelf-a", name: "E2E Bsw Shelf A" };
 const SHELF_B = { id: "e2e-bsw-shelf-b", name: "E2E Bsw Shelf B" };
+// Your own title or author (task 5.56): a book already typed over, and a Hardcover result only this file searches for.
+const NAMED = { id: "e2e-bsw-named", title: "E2E Bsw Named", theirs: "E2E Bsw Theirs", author: "E2E Bsw Author", authorId: "e2e-bsw-author" };
+const RESULT = { hardcoverId: 444911, title: "E2E Bsw Result Theirs", search: "e2e bsw result" };
 /** The last year the picker's chips offer: no other spec plans a book there. */
 const YEAR = easternYear() + 4;
-const IDS = [...FILLER, FEATURE, PLAIN, GONE, NOTE, BARE, OWN, COPIED, READING, SHELVED].map((b) => b.id);
+const IDS = [...FILLER, FEATURE, PLAIN, GONE, NOTE, BARE, OWN, COPIED, READING, SHELVED, NAMED].map((b) => b.id);
 
 async function withSql<T>(work: (sql: TestSql) => Promise<T>): Promise<T> {
   const sql = testSql();
@@ -76,7 +81,9 @@ async function withSql<T>(work: (sql: TestSql) => Promise<T>): Promise<T> {
 
 const clean = () => withSql(async (sql) => {
   await sql`DELETE FROM shelves WHERE id IN (${SHELF_A.id}, ${SHELF_B.id})`;
-  await sql`DELETE FROM books WHERE id = ANY(${IDS}::text[])`;
+  await sql`DELETE FROM books WHERE id = ANY(${IDS}::text[]) OR hardcover_id = ${RESULT.hardcoverId}`;
+  await sql`DELETE FROM authors WHERE name LIKE 'E2E Bsw %'`;
+  await sql`DELETE FROM hardcover_cache WHERE key = ${`search:${RESULT.search}`}`;
 });
 
 test.beforeAll(async () => {
@@ -96,6 +103,16 @@ test.beforeAll(async () => {
     for (const [b, status] of [[MOVE, "to_read"], [READING, "reading"], [SHELVED, "to_read"], [COPIED, "to_read"]] as const) {
       await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${E2E_USER}, ${b.id}, ${status})`;
     }
+    await sql`INSERT INTO authors (id, name) VALUES (${NAMED.authorId}, ${NAMED.author})`;
+    await sql`INSERT INTO books (id, title, author_id, hardcover_id, title_by_hand) VALUES (${NAMED.id}, ${NAMED.title}, ${NAMED.authorId}, 444912, true)`;
+    await sql`INSERT INTO book_source_names (book_id, source, title, author) VALUES (${NAMED.id}, 'hardcover', ${NAMED.theirs}, ${NAMED.author})`;
+    await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${E2E_USER}, ${NAMED.id}, 'to_read')`;
+    // What the search route answers from, so it never asks Hardcover.
+    const document = {
+      id: String(RESULT.hardcoverId), title: RESULT.title, subtitle: null, author_names: [NAMED.author], compilation: false, users_count: 9,
+      release_year: 2001, pages: 321, image: {}, featured_series: {}, series_names: [], slug: "e2e-bsw-result",
+    };
+    await sql`INSERT INTO hardcover_cache (key, body) VALUES (${`search:${RESULT.search}`}, ${sql.json({ found: 1, hits: [{ document }] })})`;
     // Planned before it was started: a reading book keeps its plan row (it counts while reading, D-112).
     await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${E2E_USER}, ${READING.id}, ${String(YEAR)}, NULL)`;
     for (const s of [SHELF_A, SHELF_B]) {
@@ -727,6 +744,131 @@ test("your copies meet the UX floor at every width, light and dark: names, 44px,
   }
   expect(await copyRows(COPIED.id), "nothing was saved").toEqual(["audio:Jim Dale", "audio:Full cast"]);
   await stockCopies();
+});
+
+// --- Task 5.56, 2 of 3 (TASK-289): your own title or author --------------------------------------------------
+
+const EDIT_NAME = "Edit title or author";
+/** The added result as it is stored: its name, whose it is, and what Hardcover calls it. */
+const resultRow = () => withSql((sql) => sql`
+  SELECT b.title, a.name AS author, b.title_by_hand, b.author_by_hand, b.page_count, n.title AS theirs
+    FROM books b JOIN authors a ON a.id = b.author_id LEFT JOIN book_source_names n ON n.book_id = b.id AND n.source = 'hardcover'
+   WHERE b.hardcover_id = ${RESULT.hardcoverId}`).then((rows) => rows.map((r) => ({ ...r })));
+/** The Hardcover result in Add books, not in your library yet, its search answered from the cache. */
+async function findResult(page: Page) {
+  await withSql((sql) => sql`DELETE FROM books WHERE hardcover_id = ${RESULT.hardcoverId}`);
+  await page.goto("/books/add");
+  const box = page.getByRole("searchbox", { name: "Title or author" });
+  await hydrated(box);
+  await box.fill(RESULT.search);
+  await box.press("Enter");
+  const row = page.getByRole("list", { name: "From Hardcover" }).getByRole("listitem");
+  await expect(row).toHaveCount(1);
+  return row;
+}
+
+test("a Hardcover result is added under your title; the sheet edits title and author, the Library behind it follows, and one Undo puts both back (5.56 AC-1, AC-4)", { tag: ["@at-w390-light", "@at-w1280-light"] }, async ({ page }) => {
+  await routeCovers(page, (route) => route.abort());
+  const mine = "E2E Bsw Result Mine";
+  const row = await findResult(page);
+  await row.getByRole("button", { name: `${EDIT_NAME}: ${RESULT.title}`, exact: true }).click();
+  const title = page.getByRole("textbox", { name: "Title", exact: true });
+  await expect(title).toBeFocused();
+  await title.fill(mine);
+  await title.press("Enter");
+  await expect(row).toContainText(`On Hardcover: ${RESULT.title}`);
+  await row.getByRole("button", { name: new RegExp(`^Add to .*: ${mine}$`) }).click();
+  const added = { title: mine, author: NAMED.author, title_by_hand: true, author_by_hand: false, page_count: 321, theirs: RESULT.title };
+  await expect.poll(resultRow).toEqual([added]);
+
+  await openOwn(page, { title: mine });
+  await page.evaluate(() => { (window as unknown as { stayed: boolean }).stayed = true; });
+  await hydrated(sheet(page).getByRole("button", { name: EDIT_NAME, exact: true }));
+  await sheet(page).getByRole("button", { name: EDIT_NAME, exact: true }).click();
+  await expect(sheet(page).getByText(`Hardcover: ${RESULT.title}`, { exact: true })).toBeVisible();
+  // Still a match for the Library's search behind the sheet.
+  const again = `${mine} Again`;
+  await title.fill(again);
+  await page.getByRole("textbox", { name: "Author", exact: true }).fill("E2E Bsw Writer");
+  await page.getByRole("textbox", { name: "Author", exact: true }).press("Enter");
+  await expect(sheet(page).getByRole("heading", { level: 2, name: again, exact: true })).toBeVisible();
+  await expect(toast(page).locator(".toast-label")).toHaveText("Title and author saved");
+  await expect(sheet(page).getByRole("button", { name: EDIT_NAME, exact: true })).toBeFocused();
+  expect(await resultRow()).toEqual([{ ...added, title: again, author: "E2E Bsw Writer", author_by_hand: true }]);
+
+  await page.keyboard.press("Escape");
+  await expect(sheet(page)).toBeHidden();
+  const behind = page.locator(".book-row").filter({ has: page.getByRole("link", { name: again, exact: true }) });
+  await expect(behind).toContainText("E2E Bsw Writer");
+  await toast(page).getByRole("button", { name: "Undo" }).click();
+  await expect(rowLink(page, mine)).toBeVisible();
+  await expect(rowLink(page, again)).toHaveCount(0);
+  expect(await resultRow()).toEqual([added]);
+  await rowLink(page, mine).click();
+  await expect(sheet(page).getByRole("heading", { level: 2, name: mine, exact: true })).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { stayed?: boolean }).stayed), "no reload").toBe(true);
+});
+
+// One open form each, resized: they lay out by CSS alone.
+test("the title and author fields meet the UX floor on the sheet and in Add books at every width, light and dark: labels, 44px, an empty title, Esc, axe, contrast, no --danger, screenshots (5.56 AC-5)", ONCE, async ({ page }, info) => {
+  await routeCovers(page, (route) => route.abort());
+  const form = page.locator(".name-form");
+  const title = form.getByRole("textbox", { name: "Title", exact: true });
+  const everyWidth = async (name: string) => {
+    for (const [width, height] of [[360, 780], [390, 844], [412, 915], [768, 1024], [1024, 768], [1280, 800]] as const) {
+      const at = `${name} ${width}px`;
+      await page.setViewportSize({ width, height });
+      await title.scrollIntoViewIfNeeded();
+      for (const label of await form.locator("label").all()) {
+        const field = page.locator(`[id="${await label.getAttribute("for")}"]`);
+        expect((await label.boundingBox())!.y, at).toBeLessThan((await field.boundingBox())!.y);
+      }
+      for (const c of await form.locator("button, input").all()) {
+        const box = (await c.boundingBox())!;
+        expect(Math.min(box.width, box.height), `${await c.evaluate((el) => el.textContent || el.id)} ${at}`).toBeGreaterThanOrEqual(width < 768 ? 44 : 24);
+        const style = await computedStyle(c, ["background-color", "color"]);
+        for (const token of ["--danger", "--danger-soft"]) expect(Object.values(style), at).not.toContain(await tokenColour(page, token));
+      }
+      await expectNoHorizontalScroll(page);
+      // This test is pinned to one project, so contrast is read in each theme here.
+      for (const colorScheme of ["dark", "light"] as const) {
+        await page.emulateMedia({ colorScheme });
+        expect(await contrastFailures(page), `${at} ${colorScheme}`).toEqual([]);
+        await expectNoAxeViolations(page, colorScheme === "dark" ? ["color-contrast"] : AXE, ".name-form");
+        await screenshot(page, info, `${name}-${width}-${colorScheme}`);
+      }
+    }
+  };
+  /** An empty title is said under its field, and nothing is sent. */
+  const emptyTitle = async (save: string) => {
+    await title.fill("");
+    await form.getByRole("button", { name: save, exact: true }).click();
+    await expect(form.getByRole("alert")).toHaveText("! Title is required");
+    await expect(title).toHaveAccessibleDescription("Title is required");
+    await expect(title).toBeFocused();
+  };
+
+  const row = await findResult(page);
+  const editResult = row.getByRole("button", { name: `${EDIT_NAME}: ${RESULT.title}`, exact: true });
+  await editResult.click();
+  await emptyTitle("Done");
+  await everyWidth("book-name-add");
+  await title.press("Escape");
+  await expect(form).toHaveCount(0);
+  await expect(editResult).toBeFocused();
+
+  await openOwn(page, NAMED);
+  const edit = sheet(page).getByRole("button", { name: EDIT_NAME, exact: true });
+  await hydrated(edit);
+  await edit.click();
+  await expect(form.getByRole("button", { name: "Use Hardcover's title", exact: true })).toBeVisible();
+  await emptyTitle("Save");
+  await everyWidth("book-name-sheet");
+  await title.press("Escape");
+  await expect(form).toHaveCount(0);
+  await expect(sheet(page), "Esc closed the edit alone").toBeVisible();
+  await expect(edit).toBeFocused();
+  await expect(sheet(page).getByRole("heading", { level: 2, name: NAMED.title, exact: true })).toBeVisible();
 });
 
 // --- Task 3.5b, 2 of 3 (TASK-119): Move and Shelves, a sheet from the sheet -------------------------------

@@ -28,14 +28,49 @@ export const bookName = (title: string, author: string | null) => (author ? `${t
 export const chosenLibrary = (id: string, title: string, author: string | null): Chosen =>
   ({ key: `lib:${id}`, title, author, item: { use: id } });
 
+/** A title and author you typed over a Hardcover result's (task 5.56), and the book you have by that name, if any. */
+export type TypedName = {
+  title: string; author: string; mine: { id: string; title: string } | null;
+  /** The author is your library's spelling of Hardcover's, not one you typed: nothing of theirs is kept beside it. */
+  spelling?: boolean;
+};
+
+/** A Hardcover result with, once you typed over it, Hardcover's own title or first author kept beside yours. */
+export type NamedBook = HardcoverBook & Pick<HardcoverItem, "hardcoverTitle" | "hardcoverAuthor">;
+
+/**
+ * A Hardcover result under the title and author you typed (task 5.56, D-251). A field that is Hardcover's again is not
+ * yours, so nothing is kept beside it. Safe to apply twice: it always starts from Hardcover's own.
+ */
+export function renamed<T extends HardcoverItem>(book: T, name: Pick<TypedName, "title" | "author" | "spelling"> | undefined): T {
+  if (!name) return book;
+  const theirs = { title: book.hardcoverTitle ?? book.title, author: book.hardcoverAuthor ?? book.authors[0] };
+  const out: T = { ...book, title: name.title, authors: [name.author, ...book.authors.slice(1)] };
+  delete out.hardcoverTitle;
+  delete out.hardcoverAuthor;
+  if (name.title !== theirs.title) out.hardcoverTitle = theirs.title;
+  if (name.author !== theirs.author && !name.spelling) out.hardcoverAuthor = theirs.author;
+  return out;
+}
+
+/** A checked Hardcover book under your name for it; any other choice as it is. */
+export function renamedChoice(c: Chosen, name: Pick<TypedName, "title" | "author" | "spelling"> | undefined): Chosen {
+  if (!name || !("hardcover" in c.item)) return c;
+  const hardcover = renamed(c.item.hardcover, name);
+  return { ...c, title: hardcover.title, author: authorList(hardcover.authors), item: { hardcover } };
+}
+
 /** A Hardcover book, a search's or a list's: yours when it says so, else only the fields the add saves. */
-export function chosenOf(book: HardcoverBook & { library?: LibraryMatch | null }): Chosen {
+export function chosenOf(book: NamedBook & { library?: LibraryMatch | null }): Chosen {
   const author = authorList(book.authors);
   if (book.library) return chosenLibrary(book.library.id, book.title, author);
-  const { hardcoverId, title, authors, year, pages, coverUrl, series, position } = book;
+  const { hardcoverId, title, authors, year, pages, coverUrl, series, position, hardcoverTitle, hardcoverAuthor } = book;
   return {
     key: `hc:${hardcoverId}`, title, author,
-    item: { hardcover: { hardcoverId, title, authors, year, pages, coverUrl, series, position } },
+    item: { hardcover: {
+      hardcoverId, title, authors, year, pages, coverUrl, series, position,
+      ...(hardcoverTitle !== undefined && { hardcoverTitle }), ...(hardcoverAuthor !== undefined && { hardcoverAuthor }),
+    } },
   };
 }
 

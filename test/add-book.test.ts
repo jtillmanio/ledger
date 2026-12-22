@@ -30,6 +30,7 @@ const sql = testSql();
 let search: typeof import("../src/app/api/books/search/route");
 let books: typeof import("../src/app/api/books/route");
 let bulk: typeof import("../src/app/api/books/bulk/route");
+let match: typeof import("../src/app/api/books/match/route");
 let appSql: { end: () => Promise<void> };
 
 /** Hardcover's search results for `the way of kings`: one Sanderson book with pages and a cover, one without either, one with no author. */
@@ -56,6 +57,7 @@ beforeAll(async () => {
   search = await import("../src/app/api/books/search/route");
   books = await import("../src/app/api/books/route");
   bulk = await import("../src/app/api/books/bulk/route");
+  match = await import("../src/app/api/books/match/route");
   appSql = (await import("../src/db")).sql;
 });
 
@@ -1008,5 +1010,71 @@ describe("metadata pending wherever the row appears (AC-4)", () => {
     expect(thin).toContain('data-enrich="pending"');
     expect(thin).toContain(">metadata pending<");
     expect(rowOf(html, '<div class="iss"', "Thor (1966) #337")).not.toContain("data-enrich");
+  });
+});
+
+describe("a Hardcover result under your own title or author (task 5.56, TASK-289)", () => {
+  const MINE = "Kings, Mostly";
+  const named = () => sql`
+    SELECT b.title, a.name AS author, b.title_by_hand, b.author_by_hand, b.hardcover_id, b.cover_url, b.page_count,
+           s.source, s.title AS their_title, s.author AS their_author
+    FROM books b JOIN authors a ON a.id = b.author_id LEFT JOIN book_source_names s ON s.book_id = b.id
+    WHERE b.hardcover_id = 386446`;
+  const wok = async () => (await find("the way of kings")).hardcover[0];
+  const YOURS = {
+    title: MINE, author: "Brandon Sanderson", title_by_hand: true, author_by_hand: false, hardcover_id: 386446, cover_url: COVER,
+    page_count: 1007, source: "hardcover", their_title: "The Way of Kings", their_author: "Brandon Sanderson",
+  };
+
+  it("the add saves your title with Hardcover's id, cover and pages, and Hardcover's name beside it (AC-1)", async () => {
+    const done = await add({ hardcover: { ...await wok(), title: MINE, hardcoverTitle: "The Way of Kings" } });
+    expect(done.body).toMatchObject({ ok: true, reused: false, title: MINE });
+    expect([...await named()]).toEqual([YOURS]);
+  });
+
+  it("an add of several saves both names too (AC-1)", async () => {
+    const res = await bulk.POST(req("POST", {
+      picked: [{ hardcover: { ...await wok(), title: MINE, hardcoverTitle: "The Way of Kings" } }], destination: { kind: "someday" },
+    }));
+    expect(res.status).toBe(200);
+    expect([...await named()]).toEqual([YOURS]);
+  });
+
+  it("names sent equal to Hardcover's record nothing as yours", async () => {
+    await add({ hardcover: { ...await wok(), hardcoverTitle: "The Way of Kings", hardcoverAuthor: "Brandon Sanderson" } });
+    expect([...await named()]).toEqual([{ ...YOURS, title: "The Way of Kings", title_by_hand: false, source: null, their_title: null, their_author: null }]);
+  });
+
+  it("a Hardcover name that is no name is refused, writing nothing", async () => {
+    for (const bad of [{ hardcoverTitle: " " }, { hardcoverAuthor: 4 }, { hardcoverTitle: "x".repeat(301) }]) {
+      expect((await add({ hardcover: { ...await wok(), title: MINE, ...bad } })).status, JSON.stringify(bad).slice(0, 40)).toBe(400);
+    }
+    expect([...await named()]).toEqual([]);
+  });
+
+  const asked = async (body: unknown) => {
+    const res = await match.POST(req("POST", body));
+    return { status: res.status, body: await res.json() };
+  };
+
+  it("a title and author you typed that are a book you have: match names it, and the add reuses it (AC-2)", async () => {
+    const mine = { id: "the-blade-itself-joe-abercrombie", title: "The Blade Itself" };
+    expect(await asked({ title: "the blade itself", authors: ["Joe Abercrombie"] })).toEqual({ status: 200, body: { book: mine, author: null } });
+    // Spelled another way, it is still the author you have, by the name the add will use.
+    expect((await asked({ title: "The Blade Itself", authors: ["joe  Abercrombie"] })).body).toEqual({ book: mine, author: "Joe Abercrombie" });
+    const before = (await bookRows()).length;
+    const done = await add({ hardcover: { ...await wok(), title: "The Blade Itself", authors: ["Joe Abercrombie"],
+      hardcoverTitle: "The Way of Kings", hardcoverAuthor: "Brandon Sanderson" } });
+    expect(done.body).toMatchObject({ ok: true, reused: true, bookId: mine.id, created: [] });
+    expect(await bookRows()).toHaveLength(before);
+  });
+
+  it("match answers null for another author's title and for a removed book, and refuses a request with no name", async () => {
+    expect((await asked({ title: "The Blade Itself", authors: ["Marcus Sakey"] })).body).toEqual({ book: null, author: null });
+    await sql`UPDATE books SET deleted_at = now() WHERE id = 'the-blade-itself-joe-abercrombie'`;
+    expect((await asked({ title: "The Blade Itself", authors: ["Joe Abercrombie"] })).body).toEqual({ book: null, author: null });
+    for (const bad of [null, { title: "", authors: ["A"] }, { title: "T", authors: [] }, { title: "T", authors: [""] }, { title: "T" }]) {
+      expect((await asked(bad)).status, JSON.stringify(bad)).toBe(400);
+    }
   });
 });

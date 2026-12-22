@@ -6,10 +6,13 @@ import type { BookSearchAnswer } from "@/app/api/books/search/route";
 import BookPlace from "@/components/BookPlace";
 import { ResCheck } from "@/components/ChoiceBar";
 import Cover, { Pending } from "@/components/Cover";
+import NameFields, { type Name } from "@/components/NameFields";
 import type { LibraryHit } from "@/db/queries";
 import type { Whole } from "@/components/WholeList";
 import { addTo, type Target } from "@/lib/book-add";
-import { authorList, bookName, chosenLibrary, chosenOf, type Chosen } from "@/lib/book-choice";
+import {
+  authorList, bookName, chosenLibrary, chosenOf, renamed, type Chosen, type NamedBook, type TypedName,
+} from "@/lib/book-choice";
 import { Headphones } from "@/components/nav/Icons";
 import { listenGlyph, placeTag, subParts } from "@/lib/format";
 import { queueable } from "@/lib/status-tabs";
@@ -26,7 +29,7 @@ const WholeList = dynamic(() => import("@/components/WholeList"), {
 export type Outcome = "added" | "there";
 
 /** A result tapped *Add to …*: a library book, or a Hardcover book. */
-export type Pick = { kind: "library"; book: LibraryHit } | { kind: "hardcover"; book: HardcoverBook };
+export type Pick = { kind: "library"; book: LibraryHit } | { kind: "hardcover"; book: NamedBook };
 
 const shelfCount = (n: number) => `on ${n} ${n === 1 ? "shelf" : "shelves"}`;
 const thousands = (words: number) => `${Math.round(words / 1000)}k`;
@@ -52,12 +55,20 @@ export const pickKey = (p: Pick) => (p.kind === "library" ? `lib:${p.book.id}` :
  * searches nothing until it is typed in or submitted. Every result has a
  * checkbox (task 5.55, TASK-287); the choice is Add books', so it outlives a
  * search. Above the results, *Whole series* and *Everything by* open a list
- * (`WholeList`) in place of them, the search and its results kept.
+ * (`WholeList`) in place of them, the search and its results kept. A Hardcover
+ * result not added yet has *Edit title or author* (task 5.56): the form takes the
+ * buttons' place, and *Done* puts your name on the row, in its buttons and in the
+ * add, with Hardcover's under it. A name that is a book you have is tagged *In your
+ * library*. The names are Add books', so they outlive a search too.
  */
 export default function BookSearch({
   level, target, outcomes, wheres, busy, onAdd, onPlan, onByHand, initialQuery = "", added = {}, onListen,
-  chosen, full, revision, onCheck, onCheckAll, onUncheck,
+  chosen, full, revision, onCheck, onCheckAll, onUncheck, names = {}, onName,
 }: {
+  /** The titles and authors you typed over Hardcover's (task 5.56), by Hardcover id. */
+  names?: Record<number, TypedName>;
+  /** *Done* on a result's name; absent, no result offers the edit. */
+  onName?: (book: HardcoverBook, name: Name) => void;
   /** The keys of everything checked (task 5.55), whether another can be, and a count of adds since the sheet opened. */
   chosen: ReadonlySet<string>;
   full: boolean;
@@ -96,6 +107,13 @@ export default function BookSearch({
   const [whole, setWhole] = useState<Whole | null>(null);
   /** The offer that opened it, which focus goes back to. */
   const offer = useRef<HTMLElement | null>(null);
+  /** The Hardcover result whose name is being edited (task 5.56), and the one whose button takes focus back. */
+  const [naming, setNaming] = useState<number | null>(null);
+  const named = useRef<number | null>(null);
+  function closeName() {
+    named.current = naming;
+    setNaming(null);
+  }
 
   function stopTimer() {
     if (timer.current) clearInterval(timer.current);
@@ -114,6 +132,7 @@ export default function BookSearch({
     onSearch: () => {
       stopTimer();
       setLeft(0);
+      setNaming(null);
       retried.current = auto.current;
       auto.current = false;
     },
@@ -218,7 +237,12 @@ export default function BookSearch({
     // its names are text.
     const place = lib ?? { author: authorList(hc!.authors), universe: null, series: hc!.series, series_position: hc!.position };
     const parts = subParts(place);
-    const subtitle = hc?.subtitle ?? null;
+    // Hardcover's subtitle belongs to Hardcover's title (task 5.56).
+    const subtitle = hc && hc.hardcoverTitle === undefined ? hc.subtitle : null;
+    const theirs = hc && (hc.hardcoverTitle ?? hc.hardcoverAuthor) !== undefined
+      ? [hc.hardcoverTitle, hc.hardcoverAuthor].filter(Boolean).join(" · ") : null;
+    const mine = hc ? names[hc.hardcoverId]?.mine ?? null : null;
+    const editing = hc !== null && !done && naming === hc.hardcoverId;
     const label = addTo(done ? (wheres[key] ?? target) : target);
     // The words a plan total would gain: the stated count, else pages at your words per page (50 or more).
     const words = lib?.word_count ?? (pages && pages >= 50 && answer ? pages * answer.wordsPerPage : null);
@@ -243,13 +267,15 @@ export default function BookSearch({
           )}
           {/* One tag a row, where it came from; the rest is plain text beside it. */}
           <div className="res-tags">
-            <span className="tag" id={`${id}g`}>{lib ? placeTag(lib) : "Hardcover"}</span>
+            <span className="tag" id={`${id}g`}>{lib ? placeTag(lib) : mine ? "In your library" : "Hardcover"}</span>
             {/* Beside the tag, not in it: the glyph is its own image, named (task 1.23). */}
             {lib && listenGlyph(lib.status, lib.listened) && <Headphones label={listenGlyph(lib.status, lib.listened)!} />}
             {lib && lib.shelves > 0 && <span className="small faint">{shelfCount(lib.shelves)}</span>}
             {hc?.pages && answer ? <span className="small faint">{`est ${thousands(hc.pages * answer.wordsPerPage)} words`}</span> : null}
             {lib?.pending && <Pending />}
           </div>
+          {theirs && <div className="small muted res-theirs">On Hardcover: {theirs}</div>}
+          {!editing && (
           <div className="btnrow res-btns">
             {/* The name starts with what the button says, then whose button it is. */}
             <button type="button" className="btn sm res-add" aria-label={`${says}: ${book.title}${subtitle ? `: ${subtitle}` : ""}`}
@@ -270,8 +296,24 @@ export default function BookSearch({
                 Queue to listen
               </button>
             )}
+            {hc && onName && !done && (
+              <button type="button" className="btn sec sm res-name" aria-label={`Edit title or author: ${book.title}`}
+                ref={(el) => {
+                  if (!el || named.current !== hc.hardcoverId) return;
+                  named.current = null;
+                  el.focus();
+                }}
+                aria-disabled={busy !== null ? true : undefined} onClick={() => { if (busy === null) setNaming(hc.hardcoverId); }}>
+                Edit title or author
+              </button>
+            )}
           </div>
+          )}
         </div>
+        {editing && (
+          <NameFields name={{ title: hc.title, author: hc.authors[0] }} of={hc.title} save="Done" onCancel={closeName}
+            onSave={(name) => { onName!(hc, name); closeName(); }} />
+        )}
       </li>
     );
   };
@@ -293,6 +335,10 @@ export default function BookSearch({
         {line && <div className={`statusline${tone ? ` ${tone}` : ""}`}>{line}</div>}
       </div>
 
+      {/* Said once, when a name you typed turns out to be a book you have (task 5.56, AC-2). */}
+      <p className="sr-only" role="status">
+        {hardcover.flatMap((b) => names[b.hardcoverId]?.mine ? [`${names[b.hardcoverId].title} is in your library.`] : []).join(" ")}
+      </p>
       {state.phase === "loading" && (
         <div className="group results" aria-hidden="true">
           {[0, 1].map((i) => (
@@ -324,7 +370,7 @@ export default function BookSearch({
         <>
           <H className="s">From Hardcover<span className="more">{`${hardcover.length} new`}</span></H>
           <ul className="group results" aria-label="From Hardcover">
-            {hardcover.map((book, i) => row({ kind: "hardcover", book }, i))}
+            {hardcover.map((book, i) => row({ kind: "hardcover", book: renamed<NamedBook>(book, names[book.hardcoverId]) }, i))}
           </ul>
         </>
       )}

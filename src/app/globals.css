@@ -888,6 +888,18 @@ body:has(.actionbar){--actionbar-h:68px}               /* 12 + 44 + 12 */
 .copy-form .opts{margin:0 0 .75rem}
 .copy-actions .btn{flex:0 0 auto}
 .book-note-edit{margin-top:.5rem}
+/* *Edit title or author* (task 5.56; mockups `add`, `bookdetail`): the two fields full width under a result or the
+   sheet's hero, on --sunk like a copy's form; what a source calls the book under its field, in grey words. */
+.name-edit{display:flex;width:fit-content;margin-top:.5rem}
+.detail-meta>.sk-nameedit{height:32px;margin-top:.5rem}
+.name-form{margin:.75rem 0 .25rem;padding:.875rem;border-radius:var(--r-xl);background:var(--sunk)}
+.name-form .hfield:first-child .add-label{margin-top:0}
+.name-actions .btn{flex:0 0 auto}
+.name-source{display:flex;flex-wrap:wrap;align-items:center;gap:.375rem .75rem;margin-top:.5rem}
+.name-source span.small{flex:1 1 10rem;min-width:0;overflow-wrap:anywhere}
+.row.res:has(>.name-form){flex-wrap:wrap}
+.row.res>.name-form{flex:1 1 100%;min-width:0}
+.res-theirs{overflow-wrap:anywhere}
 .book-note-field{margin-top:.375rem}
 .book-note-actions{margin-top:.5rem}
 .book-note-actions .btn{flex:0 0 auto}
@@ -896,6 +908,8 @@ body:has(.actionbar){--actionbar-h:68px}               /* 12 + 44 + 12 */
 .detail .frow .detail-act{margin-left:auto;flex:0 0 auto}
 @media (max-width:767px){
   /* Above .opts .opt's 32px, which comes later in the file. */
+  .detail-meta>.sk-nameedit{height:44px}
+  .name-edit,.name-form .btn,.res-btns .res-name,.name-form input.txt{min-height:44px}
   .opts.owned-toggles .opt,.book-note-edit,.book-note-actions .btn,.detail .frow .detail-act,
   .copies .btn,.copies .opts .opt,.copies .menu .opt{min-height:44px}
 }
