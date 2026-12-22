@@ -1337,4 +1337,96 @@ describe("checking several, and a whole series (task 5.55, TASK-287)", () => {
     await click(button("Try again")!);
     expect(dialog()!.querySelector(".wl-row")).not.toBeNull();
   });
+
+  it("a book checked while the add is out stays checked, and the bar counts it", async () => {
+    await open();
+    await search();
+    await click(box(TBI));
+    const ok = bulkAnswer;
+    let release!: (r: Response) => void;
+    bulkAnswer = () => new Promise<Response>((r) => { release = r; });
+    await click(addChosen());
+    await click(box(SAKEYS));
+    await act(async () => { release(await ok(bulks()[0])); });
+    expect([box(TBI).checked, box(SAKEYS).checked]).toEqual([false, true]);
+    expect(addChosen().textContent).toBe("Add 1 to Someday");
+  });
+
+  it("an add takes 100 books at most: Select all checks the first 100, and the next box won't check", async () => {
+    listAnswer = () => Response.json(list({ books: Array.from({ length: 103 }, (_, i) => listed(100 + i, `Book ${i + 1}`)), extras: [] }));
+    await open();
+    await search();
+    await openList();
+    await click(selectAll());
+    expect(boxes().filter((b) => b.checked)).toHaveLength(100);
+    expect(addChosen().textContent).toBe("Add 100 to Someday");
+    expect(bar()!.textContent).toContain("100 books at most");
+    const next = box("Book 101 by Ada Quill");
+    expect(next.getAttribute("aria-disabled")).toBe("true");
+    expect(document.getElementById(next.getAttribute("aria-describedby")!)!.textContent).toBe("100 books at most");
+    await click(next);
+    expect(next.checked).toBe(false);
+    expect(addChosen().textContent).toBe("Add 100 to Someday");
+    expect(selectAll().textContent).toBe("Select all");
+    expect(selectAll().getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("several to Coming out: with no date nothing is sent and the date field takes focus; with one it goes with them", async () => {
+    await open();
+    await search();
+    await click(chip("Coming out"));
+    await click(box(TBI));
+    await click(box(SAKEYS));
+    await click(addChosen());
+    expect(bulks()).toEqual([]);
+    const date = dialog()!.querySelector<HTMLInputElement>("#release-date")!;
+    expect(date.getAttribute("aria-invalid")).toBe("true");
+    expect(document.activeElement).toBe(date);
+    await type(date, "2027-03-04");
+    await click(addChosen());
+    expect(bulks().map((b) => b.destination)).toEqual([{ kind: "release", date: "2027-03-04" }]);
+  });
+
+  it("several to a new shelf: no name sends nothing; named, Add to becomes the shelf, and Undo takes it away again", async () => {
+    await open();
+    await search();
+    await click(chip("Shelf…"));
+    await click(button("New shelf…")!);
+    await click(box(TBI));
+    await click(box(SAKEYS));
+    await click(addChosen());
+    expect(bulks()).toEqual([]);
+    const name = dialog()!.querySelector<HTMLInputElement>("#addto-new-name")!;
+    expect(name.getAttribute("aria-invalid")).toBe("true");
+    expect(document.activeElement).toBe(name);
+    bulkAnswer = () => Response.json({
+      ok: true, destination: { kind: "shelf", shelfId: "dark-tower" }, newShelf: true, books: [], created: ["c1"],
+      added: ["c1", "the-blade-itself-joe-abercrombie"], statused: [], promoted: [], unparked: [],
+    });
+    await type(name, "Dark Tower");
+    await click(addChosen());
+    expect(bulks().map((b) => b.destination)).toEqual([{ kind: "new_shelf", name: "Dark Tower" }]);
+    expect(chip("Dark Tower").getAttribute("aria-pressed")).toBe("true");
+    expect(document.querySelector(".toast-label")!.textContent).toBe("Added 2 to Dark Tower");
+    await click(document.querySelector(".toast-undo")!);
+    expect(JSON.parse(fetchMock.mock.calls.at(-1)![1].body).newShelf).toBe(true);
+    expect(dialog()!.querySelector<HTMLInputElement>("#addto-new-name")!.value).toBe("Dark Tower");
+    expect(button("New shelf…")!.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("an open list asks again after the add and after its Undo, and a failed quiet ask leaves it up", async () => {
+    await open();
+    await search();
+    await openList();
+    await click(box("Two by Ada Quill"));
+    listAnswer = () => new Response("down", { status: 500 });
+    await click(addChosen());
+    expect(lists()).toHaveLength(2);
+    expect(dialog()!.querySelectorAll(".wl-row")).toHaveLength(5);
+    expect(dialog()!.querySelector(".wl .statusline")).toBeNull();
+    listAnswer = () => Response.json(list({ extras: [] }));
+    await click(document.querySelector(".toast-undo")!);
+    expect(lists()).toHaveLength(3);
+    expect(dialog()!.querySelectorAll(".wl-row")).toHaveLength(4);
+  });
 });

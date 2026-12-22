@@ -133,6 +133,9 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
   const nameField = useRef<HTMLInputElement>(null);
   /** What is checked (task 5.55), in the order it was. */
   const [chosen, setChosen] = useState<Chosen[]>([]);
+  /** `chosen` as it is now, for an add that answers after more was checked. */
+  const checkedNow = useRef(chosen);
+  useEffect(() => { checkedNow.current = chosen; }, [chosen]);
   const [sending, setSending] = useState(false);
   /** One tap sends once, however fast the next one comes. */
   const inFlight = useRef(false);
@@ -404,7 +407,7 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
     }
   }
 
-  /** What an add of several does once written: the choice cleared, its results marked, one toast. */
+  /** What an add of several does once written: what it sent unchecked, its results marked, one toast. */
   function addedSeveral(result: Extract<PickedResult, { ok: true }>, sent: Chosen[], goes: Target) {
     const written = new Set([...result.created, ...result.added]);
     const kept = new Set(result.books.map((b) => b.bookId).filter((id) => !written.has(id))).size;
@@ -412,8 +415,10 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
     const shelf = result.newShelf && goes.kind === "new_shelf" && result.destination.kind === "shelf"
       ? { id: result.destination.shelfId, name: shelfLabel(goes.name) } : null;
     const marks = sent.flatMap((c, i) => (result.books[i] ? [{ key: c.key, bookId: result.books[i].bookId }] : []));
-    leaveBar();
-    setChosen([]);
+    // A book checked while the add was out stays checked: only what was sent goes.
+    const gone = new Set(sent.map((c) => c.key));
+    if (checkedNow.current.every((c) => gone.has(c.key))) leaveBar();
+    uncheck([...gone]);
     setOutcomes((o) => ({ ...o, ...Object.fromEntries(marks.map((m) => [m.key, written.has(m.bookId) ? "added" : "there"])) }));
     setWheres((w) => ({ ...w, ...Object.fromEntries(marks.map((m) => [m.key, goes])) }));
     setAdded((a) => ({ ...a, ...Object.fromEntries(marks.map((m) => [m.key, m.bookId])) }));

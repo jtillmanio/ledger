@@ -39,7 +39,7 @@ export function chosenOf(book: HardcoverBook & { library?: LibraryMatch | null }
   };
 }
 
-/** Statuses that are no obstacle: an add moves a book out of them (tasks 5.14b, 5.15). */
+/** Statuses that are no obstacle: an add moves a book out of Unlisted (task 1.21, D-86) and Parked (task 5.15, D-105). */
 const MOVABLE = new Set(["unlisted", "parked"]);
 
 /** True when the destination has this book already, so *Select all* leaves it out. */
