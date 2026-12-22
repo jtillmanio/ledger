@@ -1,14 +1,14 @@
 ---
 id: TASK-291
 title: 5.57 Coming out takes Hardcover's release date, and keeps it current (1 of 3) — where a release date came from
-status: Ready
+status: In progress
 depends_on: []
 size: M
 model: opus
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 99b84b2f
 ---
 
 # TASK-291 — 5.57 Coming out takes Hardcover's release date, and keeps it current (1 of 3) — where a release date came from
@@ -73,9 +73,45 @@ book's row reads *was 4 May*; nothing resolves to `--danger`; axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- What Hardcover gives (the dry run), the request's new shape and the year-alone rule, for the add screen (approved at plan)
+- The `releases` columns, the year-alone rule and the books whose Hardcover date is older than yours, for the weekly check (approved at plan)
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+_Approved by the owner with its recommendations (2026-12-22)._
+
+**The dry run (2026-12-22; read only, the Coming out list from `seed/`, no database).** `release_date` is a `date` on
+`books` and on `editions`, and a field of the search document: always `YYYY-MM-DD` or null. Of the 19 books on Coming
+out, all with a Hardcover id, Hardcover gives **13 a full date, 2 a 1 January, none a 31 December, 4 no date**. Of
+the 500 most-read books of 2025, 147 are 1 January, so it often stands for the year alone; of 500 not out yet, 15 are
+1 January and 3 are 31 December. An edition's date can differ from its book's (2027-02-18 and 2027-02-23).
+
+**Decided:** a 1 January or 31 December from Hardcover is kept as it is, and shown as the year alone (derived when
+shown: TASK-292, TASK-293). An ISBN's edition date is used before the book's (AC-3).
+
+**Steps**
+1. `releases.source`, `was_date` (text, as `release_date` is) and `moved_on` (date). The migration only adds, then marks
+   every dated row `hand`. CHECKs: a source is `hardcover` or `hand` and only beside a date; `was_date` and `moved_on`
+   go together. A date with no source is allowed and counts as typed, so the app as last released can still write
+   between the migration and the promotion. No down file (nothing dropped or retyped), no export change.
+2. `load.ps1` and `load.sh` name `releases`' two CSV columns (a bare `\copy` would fail on five) and mark dates `hand`.
+3. `HardcoverBook.releaseDate`: from a search, an ISBN's edition (else its book) and a series' or an author's list. Anything
+   that isn't a real day is null.
+4. The request: `{ kind: 'release', date, source }`, or `{ kind: 'release', date: null }` for *No date yet*; a picked item's
+   `releaseDate` comes with `releaseSource`. A date with no source, a source with no date, and neither, are 400s.
+5. The write, its entry and its undo carry the source; a book restored from *Remove* takes the new date and source, and
+   its last move is cleared. The screen sends `hand`, as every date there is typed today.
+6. `docs/03-data-model.md`, `.claude/rules/schema.md`.
+
+**Files:** those listed as likely, plus `src/lib/book-items.ts` and `src/app/api/books/bulk/route.ts` (the add of several takes
+dates too), `etl/load.ps1`, `etl/load.sh`, `.claude/rules/schema.md`, a migration test, and the tests that send a release
+date (the request's shape changed). Over 8 files: 5.57 is already split in three, and this part is one write path.
+
+**Tests:** AC-1 `add-book.test.ts` and `books-picked.test.ts` (source written, both 400s); AC-2
+`release-source-migration.test.ts`; AC-3, AC-4 `hardcover-search.test.ts`, `hardcover-series.test.ts`; AC-5
+`releases.test.ts`, `add-book.test.ts`; AC-6 by reading.
+
+**Risk:** an ISBN, series or author answer cached before this ships has no date for up to 7 days, so it reads as none.
 
 ## Review log
 

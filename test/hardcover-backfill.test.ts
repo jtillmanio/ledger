@@ -503,7 +503,7 @@ describe("the series refresh (5.43, TASK-251 AC-3)", () => {
 describe("1.14b's matching, ported (D-92, D-99)", () => {
   const hc = (title: string, authors: string[], extra: Partial<HardcoverBook> = {}): HardcoverBook => ({
     hardcoverId: Math.floor(Math.random() * 1e6), title, subtitle: null, authors, authorIds: authors.map(() => null), series: null, seriesId: null, position: null,
-    year: null, pages: null, coverUrl: null, ...extra });
+    year: null, releaseDate: null, pages: null, coverUrl: null, ...extra });
 
   it("matches a title written with Hardcover's subtitle, and its author however punctuated", () => {
     const b = hc("Mistborn", ["Brandon Sanderson"], { subtitle: "The Final Empire" });

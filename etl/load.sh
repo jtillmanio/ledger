@@ -76,7 +76,8 @@ TRUNCATE issue_progress, edition_progress, book_status, reading_plan, read_event
 \\copy book_subseries(id,name,series_id) FROM '$SEED/book_subseries.csv' CSV HEADER
 \\copy books(id,title,author_id,series_id,series_position,book_type,word_count,word_count_source,published_year,page_count,cover_url,hardcover_id,universe_id,universe_position,subseries_id,subseries_position,calibre_id) FROM '$SEED/books.csv' CSV HEADER
 \\copy book_genres(book_id,genre) FROM '$SEED/book_genres.csv' CSV HEADER
-\\copy releases       FROM '$SEED/releases.csv'       CSV HEADER
+\\copy releases(book_id,release_date) FROM '$SEED/releases.csv' CSV HEADER
+UPDATE releases SET source = 'hand' WHERE release_date IS NOT NULL;
 \\copy external_lists(source,year,rank,raw_title,book_id) FROM '$SEED/external_lists.csv' CSV HEADER
 
 \\copy issue_progress(user_id,placement_id,completed_at,completed_at_precision) FROM '$tmp/issue_progress.csv' CSV HEADER

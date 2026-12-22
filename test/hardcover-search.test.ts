@@ -114,11 +114,32 @@ describe("what Search lists (AC-1, AC-3)", () => {
     expect(answer.hardcover[0]).toEqual({
       hardcoverId: 444001, title: "Piranesi", subtitle: null, authors: ["Susanna Clarke"], authorIds: [null],
       series: null, seriesId: null, position: null,
-      year: 2020, pages: 272, coverUrl: "https://assets.hardcover.app/edition/444001/piranesi.jpeg",
+      year: 2020, releaseDate: null, pages: 272, coverUrl: "https://assets.hardcover.app/edition/444001/piranesi.jpeg",
     });
     // The subtitle stays apart from the title; every author is listed.
     expect(answer.hardcover[1]).toMatchObject({ title: "Piranesi", subtitle: "The Complete Etchings", authors: ["Luigi Ficacci"] });
     expect(answer.hardcover[2].authors).toEqual(["Sarah E. Lawrence", "John Wilton-Ely"]);
+  });
+
+  it("gives each result Hardcover's release date, and a malformed or missing one as none (task 5.57, AC-4)", async () => {
+    const dates = ["2027-05-04", "2027-01-01", "2027-02-30", "May 2027", "2027", "", 20270504, null, undefined];
+    hardcover = () => Response.json({ data: { search: { results: { hits: dates.map((release_date, i) => (
+      { document: { id: String(i + 1), title: `Tide ${i + 1}`, author_names: ["Ada Marsh"], users_count: 100 - i, image: {}, release_date } })) } } } });
+    const answer = await find("tide");
+    expect(answer.status).toBe("ok");
+    expect(answer.hardcover.map((b) => b.releaseDate)).toEqual(["2027-05-04", "2027-01-01", ...Array(7).fill(null)]);
+  });
+
+  it("an ISBN gives its edition's date before the book's, which stands in for a missing or malformed one (task 5.57, AC-3, AC-4)", async () => {
+    const edition = (id: number, own: unknown, book: unknown) => ({ pages: 300, image: null, release_date: own, book: {
+      id, title: `Tide ${id}`, release_date: book, compilation: false, users_count: 100 - id, image: null, book_series: [],
+      contributions: [{ contribution: null, author: { id: 7, name: "Ada Marsh" } }] } });
+    hardcover = () => Response.json({ data: { editions: [
+      edition(1, "2027-02-18", "2027-02-23"), edition(2, null, "2027-02-23"), edition(3, "2027-13-01", "2027-02-23"), edition(4, null, "soon")] } });
+    const answer = await find("9780000000019");
+    expect(answer.hardcover.map((b) => b.releaseDate)).toEqual(["2027-02-18", "2027-02-23", "2027-02-23", null]);
+    // Asked for on the edition and on its book.
+    expect(calls[0].query.match(/\brelease_date\b/g)).toHaveLength(2);
   });
 
   it("a subtitle the title already ends with is not repeated: the title stays Hardcover's", async () => {
@@ -362,7 +383,7 @@ describe("ISBNs (AC-4)", () => {
     expect(answer.hardcover).toEqual([{
       hardcoverId: 444001, title: "Piranesi", subtitle: null, authors: ["Susanna Clarke"], authorIds: [null],
       series: null, seriesId: null, position: null,
-      year: 2020, pages: 245, coverUrl: "https://assets.hardcover.app/edition/9001/piranesi-uk.jpeg",
+      year: 2020, releaseDate: null, pages: 245, coverUrl: "https://assets.hardcover.app/edition/9001/piranesi-uk.jpeg",
     }]);
     expect((await cacheRows()).map((r) => r.key)).toEqual(["isbn:9781526622426"]);
     await find("9781526622426");

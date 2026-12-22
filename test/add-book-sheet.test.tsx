@@ -43,7 +43,7 @@ const SAKEY_ITEM = {
   coverUrl: "https://assets.hardcover.app/edition/1/sakey.jpeg",
 };
 /** A Hardcover result as the search lists it; the add sends SAKEY_ITEM's fields of it. */
-const SAKEY = { ...SAKEY_ITEM, authorIds: [11], subtitle: null, series: null, seriesId: null, position: null };
+const SAKEY = { ...SAKEY_ITEM, authorIds: [11], subtitle: null, series: null, seriesId: null, position: null, releaseDate: null };
 const COSMERE: Target = { kind: "shelf", shelfId: "cosmere", name: "Cosmere" };
 
 let container: HTMLDivElement;
@@ -514,7 +514,7 @@ describe("Search (AC-2, AC-6)", () => {
     const WOK = {
       hardcoverId: 386446, title: "The Way of Kings", subtitle: "Book One of the Stormlight Archive",
       authors: ["Brandon Sanderson", "Michael Whelan"], authorIds: [204214, null], series: "The Stormlight Archive", seriesId: 997, position: 1,
-      year: 2010, pages: 1007, coverUrl: null,
+      year: 2010, pages: 1007, coverUrl: null, releaseDate: null,
     };
     searchAnswer = () => Response.json(answer({ library: [], hardcover: [WOK] }));
     await open();
@@ -987,7 +987,7 @@ describe("Coming out (task 5.7, TASK-100: AC-2, AC-3, AC-6)", () => {
   });
 
   it("By hand with a date sends it as the destination; the error clears once it is right", async () => {
-    added = { ...added, destination: { kind: "release", date: "2026-12-06" } };
+    added = { ...added, destination: { kind: "release", date: "2026-12-06", source: "hand" } };
     await open();
     await click(chip("Coming out"));
     await byHand();
@@ -996,13 +996,13 @@ describe("Coming out (task 5.7, TASK-100: AC-2, AC-3, AC-6)", () => {
     await submit(dialog()!.querySelector("form.byhand")!);
     expect(adds()).toEqual([{
       item: { hand: { title: "Wind and Truth", author: "Brandon Sanderson", series: null, position: null, pages: null, words: null } },
-      destination: { kind: "release", date: "2026-12-06" },
+      destination: { kind: "release", date: "2026-12-06", source: "hand" },
     }]);
     expect(dateField()!.hasAttribute("aria-invalid")).toBe(false);
     expect(document.querySelector(".toast-label")!.textContent).toBe("Added to Coming out");
     await click(document.querySelector(".toast-undo")!);
     const [, init] = fetchMock.mock.calls.at(-1)!;
-    expect([init.method, JSON.parse(init.body).destination]).toEqual(["DELETE", { kind: "release", date: "2026-12-06" }]);
+    expect([init.method, JSON.parse(init.body).destination]).toEqual(["DELETE", { kind: "release", date: "2026-12-06", source: "hand" }]);
   });
 
   it("No date yet clears the date and sends null; typing a date unticks it", async () => {
@@ -1041,7 +1041,7 @@ describe("Coming out (task 5.7, TASK-100: AC-2, AC-3, AC-6)", () => {
     await search();
     expect(resultButtons()[0].textContent).toBe("Add to Coming out");
     await click(resultButtons()[0]);
-    expect(adds()).toEqual([{ item: { use: BLADE.id }, destination: { kind: "release", date: "2026-12-06" } }]);
+    expect(adds()).toEqual([{ item: { use: BLADE.id }, destination: { kind: "release", date: "2026-12-06", source: "hand" } }]);
     expect(document.querySelector(".toast-label")!.textContent).toBe("Already in your library");
     expect(document.querySelector(".toast-detail")!.textContent).toBe("The Blade Itself · already on Coming out");
   });
@@ -1139,7 +1139,7 @@ describe("checking several, and a whole series (task 5.55, TASK-287)", () => {
     ({ id: "x", title: "x", status: null, owned: [], wanted: [], shelves: [], planned: false, releasing: false, ...over });
   const listed = (hardcoverId: number, title: string, library: LibraryMatch | null = null, year = 2001): ListedBook => ({
     hardcoverId, title, subtitle: null, authors: ["Ada Quill"], authorIds: [80], series: "Lanterns", seriesId: 70,
-    position: hardcoverId, year, pages: 300, coverUrl: null, library,
+    position: hardcoverId, year, releaseDate: null, pages: 300, coverUrl: null, library,
   });
   const list = (over: Partial<BookListAnswer> = {}): BookListAnswer => ({
     status: "ok", name: "Lanterns", more: false, wordsPerPage: 275,
@@ -1443,7 +1443,7 @@ describe("checking several, and a whole series (task 5.55, TASK-287)", () => {
     expect(document.activeElement).toBe(date);
     await type(date, "2027-03-04");
     await click(addChosen());
-    expect(bulks().map((b) => b.destination)).toEqual([{ kind: "release", date: "2027-03-04" }]);
+    expect(bulks().map((b) => b.destination)).toEqual([{ kind: "release", date: "2027-03-04", source: "hand" }]);
   });
 
   it("several to a new shelf: no name sends nothing; named, Add to becomes the shelf, and Undo takes it away again", async () => {

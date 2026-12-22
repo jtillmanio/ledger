@@ -3,8 +3,7 @@
  * result, and the results checked for one add. It imports `COVERS` from `@/lib/hardcover`, which reads the
  * database, so the browser's shapes stay in `@/lib/book-add`.
  */
-import { count, MAX_ID, MAX_PAGES, MAX_PICKED, MAX_POSITION, text } from "@/lib/book-add";
-import { isDay } from "@/lib/finish-date";
+import { count, MAX_ID, MAX_PAGES, MAX_PICKED, MAX_POSITION, parseReleaseDay, text } from "@/lib/book-add";
 import { COVERS } from "@/lib/hardcover";
 import type { HardcoverItem, PickedItem } from "@/db/writes";
 
@@ -55,8 +54,8 @@ export function parseHardcover(raw: unknown): HardcoverItem | undefined {
 
 /**
  * The results checked for one add (task 5.55, D-250): 1 to MAX_PICKED of `{ use: bookId }` (a library book the
- * search or a list showed) or `{ hardcover }`, each with an optional `releaseDate` (a real `YYYY-MM-DD` or null),
- * the day *Coming out* gives that book. Null when the list, or any item in it, is no good.
+ * search or a list showed) or `{ hardcover }`, each with an optional `releaseDate` (a real `YYYY-MM-DD` with
+ * its `releaseSource`, or null for *No date yet*; task 5.57), the day *Coming out* gives that book. Null when the list, or any item in it, is no good.
  */
 export function parsePicked(raw: unknown): PickedItem[] | null {
   if (!Array.isArray(raw) || raw.length === 0 || raw.length > MAX_PICKED) return null;
@@ -64,10 +63,10 @@ export function parsePicked(raw: unknown): PickedItem[] | null {
   for (const v of raw) {
     if (!v || typeof v !== "object") return null;
     const i = v as Record<string, unknown>;
-    const releaseDate = i.releaseDate === undefined || i.releaseDate === null ? i.releaseDate
-      : isDay(i.releaseDate) ? i.releaseDate as string : false;
-    if (releaseDate === false) return null;
-    const dated = releaseDate === undefined ? {} : { releaseDate };
+    const release = parseReleaseDay(i.releaseDate, i.releaseSource);
+    // Neither key: the destination's day is this book's. One without the other is a mistake.
+    if (!release && (i.releaseDate !== undefined || i.releaseSource !== undefined)) return null;
+    const dated = release ? { release } : {};
     if ("use" in i) {
       const use = text(i.use);
       if (!use || use.length > MAX_ID) return null;

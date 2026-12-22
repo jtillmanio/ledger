@@ -845,7 +845,8 @@ describe("Coming out (task 5.7, TASK-100)", () => {
   const TODAY = "2026-11-17";
   const releaseRows = () => sql`SELECT book_id, release_date FROM releases ORDER BY book_id`;
   const wanted = async () => (await import("../src/db/queries")).wantedReleases(USER, TODAY);
-  const comingOut = (date: string | null) => ({ kind: "release", date });
+  const comingOut = (date: string | null, source = "hand") => ({ kind: "release", date, ...(date !== null && { source }) });
+  const sources = async () => (await sql`SELECT release_date, source, was_date, moved_on FROM releases`).map((r) => ({ ...r }));
 
   it("by hand with a date next month writes one books row, one releases row and no status; listed under that month; Undo removes both (AC-2)", async () => {
     const before = (await bookRows()).length;
@@ -873,6 +874,46 @@ describe("Coming out (task 5.7, TASK-100)", () => {
     expect((await wanted()).map((r) => [r.id, r.grp])).toEqual([["doors-of-stone-patrick-rothfuss", "none"]]);
     expect(await undo(done.body)).toBe(200);
     expect(await releaseRows()).toEqual([]);
+  });
+
+  const DATED = { hardcover: { hardcoverId: 7001, title: "The Glass Tide", authors: ["Ada Marsh"], year: 2027, pages: 300, coverUrl: null } };
+
+  it("5.57: a result dated 2027-05-04 is written with source hardcover, and Undo takes the row and the book (AC-1, AC-5)", async () => {
+    const done = await add(DATED, comingOut("2027-05-04", "hardcover"));
+    expect(done.status).toBe(200);
+    expect(done.body.destination).toEqual({ kind: "release", date: "2027-05-04", source: "hardcover" });
+    expect(await sources()).toEqual([{ release_date: "2027-05-04", source: "hardcover", was_date: null, moved_on: null }]);
+    expect(await undo(done.body)).toBe(200);
+    expect(await sources()).toEqual([]);
+    expect((await bookRows()).find((b) => b.id === "the-glass-tide-ada-marsh")!.removed).toBe(true);
+  });
+
+  it("5.57: a date typed over it is written with source hand; no date yet has no source (AC-1)", async () => {
+    await add(DATED, comingOut("2027-05-09"));
+    expect(await sources()).toEqual([{ release_date: "2027-05-09", source: "hand", was_date: null, moved_on: null }]);
+    await sql`DELETE FROM releases`;
+    await add(hand({ title: "Doors of Stone", author: "Patrick Rothfuss" }), comingOut(null));
+    expect(await sources()).toEqual([{ release_date: null, source: null, was_date: null, moved_on: null }]);
+  });
+
+  it("5.57: no date and no choice, a date with no source, and a source with no date are 400s that write nothing (AC-1)", async () => {
+    const before = await bookRows();
+    for (const destination of [
+      { kind: "release" }, { kind: "release", source: "hardcover" }, { kind: "release", date: "2027-05-04" },
+      { kind: "release", date: "2027-05-04", source: "calibre" }, { kind: "release", date: "2027-05-04", source: null },
+      { kind: "release", date: null, source: "hardcover" },
+    ]) {
+      expect((await add(DATED, destination)).status, JSON.stringify(destination)).toBe(400);
+    }
+    expect(await sources()).toEqual([]);
+    expect(await bookRows()).toEqual(before);
+  });
+
+  it("5.57: Undo is refused when the same date has another source since", async () => {
+    const done = await add(DATED, comingOut("2027-05-04", "hardcover"));
+    await sql`UPDATE releases SET source = 'hand'`;
+    expect(await undo(done.body)).toBe(409);
+    expect(await sources()).toMatchObject([{ release_date: "2027-05-04", source: "hand" }]);
   });
 
   it("a reused book with no status gets the row, and its undo removes only that row", async () => {
