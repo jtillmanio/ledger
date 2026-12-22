@@ -1578,6 +1578,23 @@ describe("Edit title or author (task 5.56, TASK-289)", () => {
     expect(sent[0]).toMatchObject({ hardcover: { hardcoverId: 1, authors: ["J.K. Rowling"], hardcoverAuthor: "Marcus Sakey" } });
   });
 
+  it("with only the title typed, the author takes your library's spelling and is not sent as one you typed", async () => {
+    const sent: unknown[] = [];
+    bulkAnswer = (body) => { sent.push(...body.picked); return Response.json({ error: "no" }, { status: 400 }); };
+    spelled = "Marcus  Sakey Jr";
+    await open();
+    await search();
+    await click(row().querySelector('input[type="checkbox"]')!);
+    await edit(MINE);
+    expect(row().querySelector(".res-theirs")!.textContent).toBe("On Hardcover: The Blade Itself");
+    await click(dialog()!.querySelector(".choice-add")!);
+    await click(row().querySelector(".res-add")!);
+    for (const item of [sent[0], adds()[0].item] as { hardcover: Record<string, unknown> }[]) {
+      expect(item.hardcover).toMatchObject({ title: MINE, authors: [spelled], hardcoverTitle: "The Blade Itself" });
+      expect(item.hardcover).not.toHaveProperty("hardcoverAuthor");
+    }
+  });
+
   it("a name that is a book you have says it is in your library (AC-2)", async () => {
     matched = { id: BLADE.id, title: BLADE.title };
     await open();

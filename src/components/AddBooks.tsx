@@ -19,7 +19,7 @@ import {
   COMING_OUT, destinationOf, MAX_PICKED, OWNED_CHOICES, OWNED_HAVE, OWNED_NAMES, shelfLabel, targetName, undoAdd, WANT_HAVE,
   WANT_NAMES, type HandStart, type Target,
 } from "@/lib/book-add";
-import { authorList, hadWords, renamed, renamedChoice, type Chosen, type TypedName } from "@/lib/book-choice";
+import { authorList, hadWords, renamed, renamedChoice, type Chosen, type NamedBook, type TypedName } from "@/lib/book-choice";
 import { MAX_FIELD } from "@/lib/book-parse";
 import type { HardcoverBook } from "@/lib/hardcover";
 import { collectionHref } from "@/lib/collection";
@@ -366,7 +366,7 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
    */
   async function nameResult(book: HardcoverBook, name: Name) {
     const id = book.hardcoverId;
-    const to = renamed(book, name);
+    const to = renamed<NamedBook>(book, name);
     const typed: TypedName = { title: to.title, author: to.authors[0], mine: null };
     setNames((now) => ({ ...now, [id]: typed }));
     setChosenError(null);
@@ -377,7 +377,8 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
       });
       if (!res.ok) return;
       const { book: mine, author } = await res.json() as BookMatchAnswer;
-      const found: TypedName = { ...typed, author: author ?? typed.author, mine };
+      // An author you left alone takes your library's spelling too, so the add finds your book, but isn't marked yours.
+      const found: TypedName = { ...typed, author: author ?? typed.author, mine, spelling: to.hardcoverAuthor === undefined };
       // Typed over again while this was out: that name asks for itself.
       setNames((now) => (now[id] === typed ? { ...now, [id]: found } : now));
       // The author as your library spells them, which is what the add saves.
