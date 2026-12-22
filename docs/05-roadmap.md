@@ -7281,7 +7281,7 @@ it is converted.
     names the Library's ⋯. In the browser (0.11) at 390 and 1280px: a book
     wanted from its row menu is on the Collection's *Want*; axe passes.
 
-- ☐ 5.55 **Add several at once, and a whole series or author** · M. Owner
+- ☑ 5.55 **Add several at once, and a whole series or author** · M. Owner
   intake, 2026-12-18: *allow in search to check multiple at once (ex: search a
   series or author then add all physical)* (D-250, **amends 1.4f**'s ten
   results for this). Search adds one result at a time, and answers ten. Not a
@@ -7316,6 +7316,23 @@ it is converted.
     add together; *Whole series* then *Select all* checks only what isn't
     owned; each checkbox is named for its book and 44px on the phone; axe
     passes.
+
+- ☐ 5.55b **Adding one and adding several save the same** · S. From TASK-287
+  (5.55, PR #528). The two adds in Add books' Search differ in two places. Not a
+  cutover gate. Depends on 5.55.
+  - **The series.** Adding several saves a Hardcover book's series and number; a
+    result's own *Add to …* sends neither, so the same book lands in its series
+    or not by the button used.
+  - **The inbox note.** Opened from a note's *Resolve*, a single add resolves
+    the note and its Undo reopens it. Adding several leaves the note open:
+    `POST /api/books/bulk { picked }` takes no `note`.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: a Hardcover result in a series added by its own *Add to
+    Someday*, and the same result checked and added by the bar, create a book
+    with the same series and position; with Add books opened from an inbox note,
+    adding two checked books resolves the note in the same transaction, and one
+    Undo removes both books and reopens it; an add that is refused leaves the
+    note open.
 
 - ☐ 5.56 **Your own title or author on a Hardcover book** · M. Owner intake,
   2026-12-18: *a way to use Hardcover data but change the title or author*
@@ -8348,6 +8365,17 @@ it is converted.
     outside `/comics`, `/books` and `/watch` answers its own medium; in the
     browser (0.11) at 390 and 1280px, `/book/{id}` loaded with no
     `ledger_medium` cookie shows *Books* in the bar and the sidebar.
+
+- ☐ 6.45 **A sheet ends inside the window on a laptop** · S. Found at 5.55
+  (TASK-287, PR #528). From 1024px `.sheet-host` starts a sheet 6.5rem down and
+  `.sheet` may be 90vh tall, so in a window under 1040px tall a long sheet runs
+  past the bottom edge and its last row of buttons is cut (23px at 1280×800).
+  5.55 capped the Add books sheet alone, with `.sheet:has(.addb)`; give the
+  shared rule the same cap and drop that one.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first) in
+    the browser (0.11) at 1280×800, a sheet whose content is taller than the
+    window ends above the window's bottom edge with its last button whole, for
+    Add books and one other sheet; at 390px the sheets are as they were.
 
 - ☐ 6.9 **Revisit the theme** — do this near the end, once every screen exists
   and you have lived with it on a phone for a few weeks · M

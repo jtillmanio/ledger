@@ -1,7 +1,7 @@
 ---
 id: TASK-287
 title: 5.55 Add several at once, and a whole series or author (3 of 3) — check several, and the whole series or author
-status: In progress
+status: Review
 depends_on: [TASK-285, TASK-286]
 size: M
 model: sonnet
@@ -34,7 +34,7 @@ In Add books you tick the books you want, or open a whole series and tick it all
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves the browser half):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves the browser half):
 (proposed; the owner agrees it by merging or edits it first)
 `npm test`, with invented Hardcover answers: a series of five main books,
 one novella, one boxed set and a second record of book 2 lists five books
@@ -48,11 +48,11 @@ at 390 and 1280px: two results checked in one search and one in the next
 add together; *Whole series* then *Select all* checks only what isn't
 owned; each checkbox is named for its book and 44px on the phone; axe
 passes.
-- [ ] AC-2: Given two checked results and a new search, both stay checked and the bar says how many; unchecking the last one takes the bar away.
-- [ ] AC-3: Given a series opened by keyboard, focus lands on its heading, *Select all* is announced with its count, and going back returns to the results with focus on the series' button.
-- [ ] AC-4: Given the add fails, the choice is kept and *Try again* sends it once.
-- [ ] AC-5: Given *Whole series* when Hardcover is busy, the list shows the rate-limited state and the search results stay.
-- [ ] AC-6: Search with a choice, and the opened list: the UX floor (`docs/04-design.md` § 10) is met: real checkboxes named *title by author*, 44px on the phone, the bar clear of the thumb bar and never over the last row, loading, empty and error states; contrast holds in light and dark; nothing resolves to `--danger`; screenshots at each `ui.viewports` width.
+- [x] AC-2: Given two checked results and a new search, both stay checked and the bar says how many; unchecking the last one takes the bar away.
+- [x] AC-3: Given a series opened by keyboard, focus lands on its heading, *Select all* is announced with its count, and going back returns to the results with focus on the series' button.
+- [x] AC-4: Given the add fails, the choice is kept and *Try again* sends it once.
+- [x] AC-5: Given *Whole series* when Hardcover is busy, the list shows the rate-limited state and the search results stay.
+- [x] AC-6: Search with a choice, and the opened list: the UX floor (`docs/04-design.md` § 10) is met: real checkboxes named *title by author*, 44px on the phone, the bar clear of the thumb bar and never over the last row, loading, empty and error states; contrast holds in light and dark; nothing resolves to `--danger`; screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -77,8 +77,10 @@ passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- Adding several books from an inbox note's *Resolve* leaves the note open: `POST /api/books/bulk { picked }` takes no `note`, as the single add does (approved at plan) → docs/05-roadmap.md, a new item in 5.55's phase (written at close-out)
-- *Coming out* gives every checked book one date; `WholeList` and `ChoiceBar` are where a date each would go (approved at plan) → docs/tasks/TASK-292-coming-out-add-with-date.md § Context (written at close-out)
+- Adding several books from an inbox note's *Resolve* leaves the note open: `POST /api/books/bulk { picked }` takes no `note`, as the single add does (approved at plan) → docs/05-roadmap.md § 5.55b (new)
+- A result's own *Add to …* sends no `series` or `position`, though adding several does, so the same book is saved with its series or without → docs/05-roadmap.md § 5.55b (new)
+- From 1024px any long sheet but Add books' runs past the bottom of a window under 1040px tall → docs/05-roadmap.md § 6.45 (new)
+- *Coming out* gives every checked book one date; `WholeList` and `ChoiceBar` are where a date each would go (approved at plan) → docs/tasks/TASK-292-coming-out-add-with-date.md § Context
 
 ## Plan
 
@@ -136,7 +138,9 @@ _Approved by the owner in session, 2026-12-22 ("approve plan with recommendation
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 FAIL (lint 2, format.test.ts, paste-books.test.tsx counts) → R2 PASS | own read of the diff: an add dropped a book checked while it was in flight → fixed with tests, Verify R3 PASS | CI R1 PASS (cfea4d17) | Claude PR review: no issues | Spec R1 APPROVE (4 notes) | Schema R1 APPROVE | Audit R1 CHANGES (AC-6: the list's loading and not-set-up states untested) → tests, and focus kept on *Try again*; Verify R4 PASS | Audit R2 PASS | CI R2 PASS (f8a028bb) | UI R1 NOT RUN (a deny rule blocks reading the dev passcode in `.env`) → walked in the browser-test harness on the test database instead, 360 to 1280px, light and dark, by the implementing agent, its screenshots read by the main session: not an independent review | walk: 4 faults (extras heading unstyled in the sheet, a long shelf name cut, the sheet's bar clipped at 1280×800, covers not lined up with the top) → fixed with assertions, Verify R5 PASS | Spec R2 APPROVE (the fixes) | Follow-ups R1 APPROVE | Drift R1 merge as-is
+
+Changed outside the plan's list: `test/mockup-copies.test.ts` and `test/paste-books.test.tsx`, which pin counts the new frames change. The task is `model: sonnet`: planned on Opus, built and reviewed on Sonnet.
 
 ## Blocked
 
@@ -144,7 +148,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 5
+- Review rounds: 2 (test-auditor; the others 1)
+- First-pass AC FAILs: 1 (AC-6)
+- Plan revisions after approval: 0
