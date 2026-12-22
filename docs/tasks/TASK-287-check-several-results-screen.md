@@ -1,14 +1,14 @@
 ---
 id: TASK-287
 title: 5.55 Add several at once, and a whole series or author (3 of 3) — check several, and the whole series or author
-status: Ready
+status: In progress
 depends_on: [TASK-285, TASK-286]
 size: M
 model: sonnet
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 2c7f324f
 ---
 
 # TASK-287 — 5.55 Add several at once, and a whole series or author (3 of 3) — check several, and the whole series or author
@@ -77,9 +77,62 @@ passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- Adding several books from an inbox note's *Resolve* leaves the note open: `POST /api/books/bulk { picked }` takes no `note`, as the single add does (approved at plan) → docs/05-roadmap.md, a new item in 5.55's phase (written at close-out)
+- *Coming out* gives every checked book one date; `WholeList` and `ChoiceBar` are where a date each would go (approved at plan) → docs/tasks/TASK-292-coming-out-add-with-date.md § Context (written at close-out)
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+_Approved by the owner in session, 2026-12-22 ("approve plan with recommendations"), before it was written: every recommendation below stands. Planned on Opus; the owner asked for Sonnet after planning._
+
+**Findings that shape it**
+
+- A search's `hardcover` list leaves out books you have, so the offers can't come from it: a series you mostly own would be offered never. The search route names them from every Hardcover book it found, before that filter. No extra request.
+- A listed book's `library` says only `status` and `owned`. *Select all* must also know a shelf, a wanted copy, a plan row and a release, so `libraryMatches` answers those too, in its one query. Reads only: no column, no view.
+
+**Steps**
+
+1. **Mockup first.** `design/mockups.html` § `add`: new phone, tablet and desktop frames with two results checked, the bar, *Whole series: …* and *Everything by …*; and a phone frame of the opened list with *Select all*, its count and *Novellas and extras*. A note cites 5.55, D-250. `design/mockups-index.md` § `add` names them. Append; change no existing frame's copy.
+2. **Data the screen reads.**
+   - `BookSearchAnswer.offers: { series: { id, name }[]; authors: { id, name }[] }`, from all of `found`, null ids skipped, most often named first, ties in result order, at most 2 of each. Empty unless `status` is `ok`.
+   - `LibraryMatch` gains `wanted: ("physical" | "audio")[]`, `shelves: string[]` (this user's live shelves), `planned: boolean` (any `reading_plan` row), `releasing: boolean` (a `releases` row). Still one query.
+3. **`src/lib/book-choice.ts` (new, pure, no database import).**
+   - `Chosen = { key, title, author, item }`, `item` being `{ use }` or `{ hardcover }` with only the fields the route saves. The key is `lib:<bookId>` for a book you have, from a search or a list, else `hc:<hardcoverId>`, so one book checked in two places is one choice.
+   - `hasAlready(target, library)`: owned → that format owned; want → owned or wanted; shelf → on it; someday → any status but Unlisted and Parked (the add moves those); On deck, year, quarter → a status but To read, Unlisted and Parked, or already planned anywhere; Coming out → any status, or a release; new shelf → never.
+   - `selectable(books, target, year)`: what *Select all* checks, how many it left as had, and how many as not out yet (a year after this one, for an owned format only).
+4. **The choice** lives in `AddBooks`, so it lasts across searches, lists, modes and destinations. At `MAX_PICKED` (100) an unchecked box is `aria-disabled` and the bar says *100 books at most*; *Select all* checks the first that fit.
+5. **`BookSearch`**: a real checkbox on each result, named *title by author*, in a 44px label (32px or more from 768px); the single *Add to …* stays. The offers sit above the results as buttons.
+6. **`src/components/WholeList.tsx` (new)**, loaded with `dynamic` on the first open. It posts to `/api/books/search/list` once per opening. Results and search box are hidden, not unmounted. Heading takes focus; *‹ Results* returns focus to the offer. Main books, then *Novellas and extras*; each row its checkbox, position or year, and what you have (*Owned on paper*, *To read*). *Select all* is a button beside a `role="status"` count (*38 of 41 · 3 already owned · 1 not out yet*); with all of them checked it is *Unselect all*. States: loading skeleton, empty (no such id, or no books), rate-limited with a countdown and one retry, error with *Try again*, not set up; `more` says the list was cut. After an add or its undo it asks again quietly (cached, no Hardcover request), so what it says you have is right.
+7. **`src/components/ChoiceBar.tsx` (new)**: a sticky `.actionbar` at the foot of the Search pane, only while something is checked: *Add 4 to Physical copy*, *4 checked* (`aria-expanded`: the list, each with a remove button), *Clear*. Sticky and in flow, so it never covers the last row; clear of the sheet's foot, the toast and any thumb bar. Unchecking the last one takes it away, and focus must not be lost to the body.
+8. **The add**: `POST /api/books/bulk { picked, destination }`, guarded so one tap sends once. It reuses the single add's checks (a release date, a new shelf's name) and its follow-through (*Back to <shelf>*, a made shelf). Success clears the choice, marks the results, and pushes one toast with the count (*Added 4 to Physical copy*, *1 already owned*) whose Undo is `undoAdd`. Nothing written is a notice, not an undo. A failure keeps the choice and shows *Try again*; a 409 shows the route's own `error`.
+9. **Styles** in `globals.css`, tokens only.
+
+**Files**
+
+- `design/mockups.html`, `design/mockups-index.md`: the frames (in "likely touched")
+- `src/components/BookSearch.tsx`, `src/components/AddBooks.tsx`, `src/app/globals.css` (likely touched)
+- `src/components/WholeList.tsx`, `src/components/ChoiceBar.tsx` (new)
+- `src/lib/book-choice.ts` (new; **not in "likely touched"**): the rules, testable without a screen
+- `src/app/api/books/search/route.ts` (**not in "likely touched"**): `offers`
+- `src/db/queries.ts` (**not in "likely touched"**): `LibraryMatch`'s new fields
+- Tests: `test/book-choice.test.ts` (new), `test/add-book-sheet.test.tsx`, `test/hardcover-search.test.ts`, `test/hardcover-series.test.ts`, `test/lazy-imports.test.ts`, `test/e2e/book-search.spec.ts`; an exact-match assertion elsewhere that the new answer fields break
+- `docs/02-architecture.md` only if it lists either answer's fields
+
+**Test strategy**
+
+- AC-1, data half: proved by TASK-285 and TASK-286 (`test/hardcover-series.test.ts`, `test/books-picked.test.ts`); re-run, not rewritten. Browser half: `test/e2e/book-search.spec.ts`, one flow at w390-light and w1280-light: two checked in one search, one in the next, added together, undone; then *Whole series* → *Select all* checks only what isn't owned; names, 44px, axe.
+- AC-2, AC-4, AC-5: `test/add-book-sheet.test.tsx`: the choice across searches and a changed destination; the last uncheck; a failed add kept, *Try again* sending exactly one request; a rate-limited list with the results still there.
+- AC-3: the same file for the heading's focus, the announced count and focus back; the e2e flow opens the list by keyboard.
+- *Select all*'s rules, per destination: `test/book-choice.test.ts`. The new library fields and `offers`: `test/hardcover-series.test.ts`, `test/hardcover-search.test.ts`.
+- AC-6: a floor test in the e2e file for the choice and the opened list (axe, contrast in both themes, no `--danger`, last row clear of the bar), and ui-verifier's screenshots at each `ui.viewports` width.
+
+**Risks and answers**
+
+- Announced books (TASK-285's question): *Select all* leaves them out for a copy you own, and says so. They can still be checked by hand.
+- A book already planned elsewhere is left out of *Select all* for a year, quarter or On deck: the add would give it a second plan row.
+- *Coming out* gives every checked book the one date chosen; a date each is TASK-292.
+- The bulk route takes no inbox note, so adding several from a note's *Resolve* leaves the note open (follow-up).
+- The browser suite's budget (D-161): one flow and one floor test, no more. Claude never adds `e2e-growth`; it asks.
+- **Size:** 10 files besides tests, no schema change. It is already the last of three parts, and the choice, the bar and the list prove nothing apart, so it stays whole.
 
 ## Review log
 
