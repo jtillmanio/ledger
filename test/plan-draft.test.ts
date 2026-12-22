@@ -4,7 +4,7 @@
 // Accepting a draft is test/plan-place-many.test.ts; TASK-301 draws the screen.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";
-import { type DraftBook, draftQuarter, swapPick } from "../src/lib/plan-draft";
+import { type DraftBook, draftQuarter, settle, swapPick } from "../src/lib/plan-draft";
 import type { RecipeSlot } from "../src/lib/plan-recipe";
 import type { QuarterDraft } from "../src/db/queries";
 import { testSql, truncateAll } from "./db";
@@ -43,6 +43,61 @@ const draft = (pool: DraftBook[], o: Partial<Parameters<typeof draftQuarter>[0]>
 const swap = (pool: DraftBook[], ids: string[], out: string, o: Partial<Parameters<typeof swapPick>[0]> = {}) =>
   swapPick({ pool, slots: [], planned: [], room: 500_000, drop: [], seed: 1, draft: ids, out, ...o });
 const ids = (d: { picks: { book: { id: string } }[] }) => d.picks.map((p) => p.book.id);
+
+/* ── what the screen needs of it (part 2, TASK-301) ── */
+
+describe("a redraw laid over the draft before it (TASK-301 AC-2)", () => {
+  const pick = (id: string, behind: string[] = []) => ({ id, behind });
+  const settled = (before: string[], kept: string[], next: ReturnType<typeof pick>[]) =>
+    settle(before, new Set(kept), next).map((p) => p.id);
+
+  it("leaves the kept picks where they were, the new ones in their own order around them", () => {
+    // The answer lists the kept ones first; the draft had them second and fourth.
+    expect(settled(["a", "b", "c", "d"], ["b", "d"], [pick("b"), pick("d"), pick("x"), pick("y"), pick("z")]))
+      .toEqual(["x", "b", "y", "d", "z"]);
+  });
+
+  it("never puts a book before one of its series it must follow", () => {
+    expect(settled(["a", "b2"], ["b2"], [pick("b2"), pick("b3", ["b2"]), pick("x")])).toEqual(["x", "b2", "b3"]);
+    // Nothing else to go first: the kept one moves up instead.
+    expect(settled(["a", "b2"], ["b2"], [pick("b2"), pick("b3", ["b2"])])).toEqual(["b2", "b3"]);
+  });
+
+  it("keeps the order when fewer books come back than there were, and drops none", () => {
+    expect(settled(["a", "b", "c"], ["c"], [pick("c")])).toEqual(["c"]);
+    expect(settled([], [], [pick("x"), pick("y")])).toEqual(["x", "y"]);
+  });
+});
+
+describe("a slot left open says when a book does fit it (TASK-301 AC-4)", () => {
+  /** Book 2, On deck, fits only the long slot, and book 3, short, is drafted first for the short one. */
+  const pool = [
+    plain("b3", 50_000, { seriesId: "s", comesAfter: ["b2"] }),
+    plain("b2", 200_000, { seriesId: "s" }),
+  ];
+  it("names the book that fits but comes before one in the draft", () => {
+    const d = draft(pool, { slots: [slot("length", 1, "short"), slot("length", 1, "long")] });
+    expect(ids(d)).toEqual(["b3"]);
+    expect(d.slots.map((s) => [s.open, s.early])).toEqual([[0, undefined], [1, "Title b2"]]);
+  });
+  it("and nothing when none fits", () => {
+    const d = draft([plain("x", 50_000)], { slots: [slot("length", 1, "long")] });
+    expect(d.slots.map((s) => [s.open, s.early])).toEqual([[1, undefined]]);
+  });
+});
+
+describe("a swap says which slot each book of the draft fills (TASK-301)", () => {
+  it("counts them as it does the swapped one, so no slot is filled twice", () => {
+    const pool = [
+      plain("both", 50_000, { newAuthor: true }), plain("short", 40_000), plain("other", 45_000),
+    ];
+    const slots = [slot("length", 1, "short"), slot("new_author", 1)];
+    // In this order "short" takes the short slot and "both" the new author's.
+    expect(swap(pool, ["short", "both"], "short", { slots })).toMatchObject({
+      pick: { book: { id: "other" }, slot: 1 }, slots: { other: 1, both: 2 },
+    });
+  });
+});
 
 describe("series order (AC-3)", () => {
   it("drafts books 2 and 3 of a series in that order, never 3 without 2, and never a third", () => {
@@ -382,7 +437,7 @@ describe("books the sheet holds back (AC-3)", () => {
     for (const n of [4, 3, 2]) await book(`s${n}`, 100_000, { series: "s", position: n });
     const d = await drafted();
     expect(rowIds(d)).toEqual(["s2", "s3"]);
-    expect(d.picks[1]).toMatchObject({ detail: "After Title s2", after: ["s2"] });
+    expect(d.picks[1]).toMatchObject({ detail: "After Title s2", after: ["s2"], behind: ["s2"] });
   });
 
   it("an earlier book On deck counts as placed, as on the sheet (5.51); one planned after the quarter doesn't", async () => {
@@ -391,6 +446,18 @@ describe("books the sheet holds back (AC-3)", () => {
     await book("year-1", 50_000, { series: "y", position: 1, period: "2027" });
     await book("year-2", 50_000, { series: "y", position: 2 });
     expect(rowIds(await drafted())).toEqual(["deck-2"]);
+  });
+});
+
+describe("a genre slot's name (TASK-301)", () => {
+  it("comes with the draft, as the recipe's own answer has it; none when no slot is a genre", async () => {
+    await sql`INSERT INTO plan_recipe (position, kind, value, count) VALUES (1, 'length', 'short', 1)`;
+    await book("g1", 50_000);
+    expect((await drafted()).names).toEqual({});
+    await sql`DELETE FROM plan_recipe`;
+    await sql`INSERT INTO book_genres (book_id, genre) VALUES ('g1', 'Fantasy.Epic Fantasy')`;
+    await sql`INSERT INTO plan_recipe (position, kind, value, count) VALUES (1, 'genre', 'Fantasy.Epic Fantasy', 1)`;
+    expect((await drafted()).names).toEqual({ "Fantasy.Epic Fantasy": "Epic Fantasy" });
   });
 });
 
@@ -404,7 +471,7 @@ describe("an On deck book that fits, with the next of its series (AC-3)", () => 
       expect(rowIds(d), String(seed)).not.toEqual(["deck-2", "deck-1"]);
       if (d.picks.length < 2) continue;
       both++;
-      expect(d.picks[1]).toMatchObject({ id: "deck-2", detail: "After Title deck-1", after: [] });
+      expect(d.picks[1]).toMatchObject({ id: "deck-2", detail: "After Title deck-1", after: [], behind: ["deck-1"] });
     }
     expect(both).toBeGreaterThan(0);
   });

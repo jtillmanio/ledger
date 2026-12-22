@@ -7,7 +7,7 @@ import { FRESH_DAYS } from "@/lib/metron";
 import type { Row } from "postgres";
 import { DEFAULT_WORDS_PER_PAGE } from "@/lib/book-add";
 import { PLAN_LENGTHS, type PlanFilters, type PlanLength, type PlanOwned, type PlanSeries, type PlanSlot } from "@/lib/plan-filters";
-import { type Draft, type DraftBook, type DraftPick, draftQuarter, swapPick } from "@/lib/plan-draft";
+import { type Draft, type DraftBook, type DraftPick, draftQuarter, type Swap, swapPick } from "@/lib/plan-draft";
 import { fillRecipe, type FilledSlot, type RecipeBook, type RecipeSlot } from "@/lib/plan-recipe";
 import { parseBookListSort, parseSort, type BookList, type Dir, type Sort } from "@/lib/library-sort";
 import type { Kind } from "@/lib/inbox";
@@ -3741,12 +3741,19 @@ type PoolBook = DraftBook & Omit<PlanSuggestion, "reason" | "detail" | "rank" | 
 /** One pick of a draft: a row the sheet draws like a suggestion's, with its slot and why it is there. */
 export type DraftPickRow = Omit<PlanSuggestion, "reason" | "rank" | "follows"> & Omit<DraftPick, "book"> & {
   reason: SuggestionReason | "everything";
+  /** The draft's books before it that it must come after: `after`'s, and the earlier ones of its series On deck. */
+  behind: string[];
 };
 
 /** A quarter's draft: `draftQuarter`'s answer, its picks as rows, and the room it had to fill. */
 export type QuarterDraft = Omit<Draft, "picks" | "slots"> & {
-  picks: DraftPickRow[]; slots: FilledSlot<RecipeFillBook>[]; room: number;
+  picks: DraftPickRow[]; slots: (FilledSlot<RecipeFillBook> & { early?: string })[]; room: number;
+  /** Each genre slot's name, by its path, as the recipe's own answer has them. */
+  names: Record<string, string>;
 };
+
+/** A swap's answer (`swapPick`), its pick as a row. */
+export type QuarterSwap = Omit<Swap, "pick"> & { pick: DraftPickRow | null };
 
 /** What a draft or a swap is asked with. */
 type DraftAsk = { seed: number; drop: string[]; filters: PlanFilters | null };
@@ -3847,11 +3854,12 @@ async function draftStart(userId: string, period: string, today: string, filters
 function pickRow({ book, slot, kept, after }: DraftPick<PoolBook>, above: PoolBook[]): DraftPickRow {
   const { id, title, author, universe, series, seriesPosition, authorId, seriesId, universeId, status, reread, unlisted,
     period, words, estimated, reason } = book;
-  const follows = above.findLast((b) => book.waitsFor.includes(b.id) || book.comesAfter.includes(b.id));
+  const before = above.filter((b) => book.waitsFor.includes(b.id) || book.comesAfter.includes(b.id));
+  const follows = before.at(-1);
   const detail = follows ? `After ${follows.title}` : book.detail
     ?? (reread ? "A book you've read" : unlisted ? "In your library, not on your list" : "On your to-read list");
   return { id, title, author, universe, series, seriesPosition, authorId, seriesId, universeId, status, reread, unlisted,
-    period, words, estimated, reason, detail, slot, kept, after };
+    period, words, estimated, reason, detail, slot, kept, after, behind: before.map((b) => b.id) };
 }
 
 /**
@@ -3865,7 +3873,7 @@ export async function quarterDraft(
   const start = await draftStart(userId, period, today, ask.filters);
   const draft = draftQuarter({ ...start, ...ask, keep });
   return {
-    ...draft, room: start.room,
+    ...draft, room: start.room, names: await recipeGenreNames(start.slots),
     picks: draft.picks.map((p, i, all) => pickRow(p, all.slice(0, i).map((a) => a.book))),
     slots: draft.slots.map((s) => ({ ...s, books: s.books.map(fillBook) })),
   };
@@ -3878,7 +3886,7 @@ const fillBook = ({ id, title, words, genres, reread, newAuthor, ownedPaper, own
 /** *Swap* (task 5.61): `swapPick` for the book `out` of `draft`, null when `out` isn't in it any more. Writes nothing. */
 export async function quarterSwap(
   userId: string, period: string, today: string, { draft, out, ...ask }: DraftAsk & { draft: string[]; out: string },
-): Promise<{ pick: DraftPickRow | null; takenOut: string[] } | null> {
+): Promise<QuarterSwap | null> {
   const start = await draftStart(userId, period, today, ask.filters);
   const swap = swapPick({ ...start, ...ask, draft, out });
   if (!swap) return null;

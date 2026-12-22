@@ -1,14 +1,14 @@
 ---
 id: TASK-301
 title: 5.61 Draft my quarter (2 of 2) — the draft on the sheet
-status: Ready
+status: In progress
 depends_on: [TASK-299, TASK-300]
 size: M
 model: sonnet
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: b729c847
 ---
 
 # TASK-301 — 5.61 Draft my quarter (2 of 2) — the draft on the sheet
@@ -77,7 +77,41 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+_Approved by the owner at the start ("approve plan with recommendations", 2026-12-22)._
+
+**Steps**
+
+1. **Two derived fields** on the draft's answer: a pick's `behind` (the draft's books it must come after, those On deck too), so the screen can hold a kept pick in its place without breaking series order; an open slot's `early` (a book that fits it but comes before one drafted), so its line never claims that nothing fits (TASK-300's known gap). Nothing stored.
+2. **`settle`** in `src/lib/plan-draft.ts`: a redraw's picks laid over the draft before it, the kept ones where they were.
+3. **`PlanDraft.tsx`**: `useQuarterDraft` (seed, kept, dropped, the requests, one said line) and the draft itself. *Reshuffle* tries up to four seeds, then a swap, so it changes a pick whenever another fits. *Keep* takes the earlier books a pick needs with it; *Drop* takes out the later ones that needed it.
+4. **The sheet**: *Draft my quarter* before *Filter*; the draft in place of *View* and the groups, its foot in place of the sheet's; the recipe reads *n of m drafted*; afterwards *Added 6 books to Q1 · Undo*, and the suggestions and the recipe are read again.
+5. **The 409**: the server's line names the book; *Draft again* keeps the rest.
+6. Styles (tokens only), the mockup's note, tests.
+
+**Choices** (recommendations, approved)
+
+- Closing with books kept does not ask: nothing was saved.
+- With no room the button is held and says so; the budget line above it carries *Accept as a stretch year*, so it isn't drawn twice.
+- An open slot pressed in a draft leaves it, to show the books that fill it; what was kept is remembered until *Not now* or the sheet closes.
+- A swapped-out book isn't dropped: *Swap* goes round them all.
+
+**Files**
+
+- `src/components/PlanDraft.tsx` (new): the draft
+- `src/components/PlanSheet.tsx`: its way in, the groups giving way, the line after
+- `src/components/PlanFilters.tsx`: a place in its row for the button (not in "likely touched")
+- `src/components/PlanRecipe.tsx`: the recipe while drafting (not in "likely touched")
+- `src/lib/plan-draft.ts`, `src/db/queries.ts`: steps 1 and 2 (not in "likely touched")
+- `src/app/globals.css`; `design/mockups.html`: the `plan` note's undrawn states
+- `test/plan-draft-screen.test.tsx` (new), `test/plan-draft.test.ts`, `test/e2e/plan-sheet.spec.ts`
+
+**Test strategy**
+
+- AC-1: the browser flow in `plan-sheet.spec.ts` at 390 and 1280px; the rules are `plan-draft.test.ts`'s and `plan-place-many.test.ts`'s (TASK-300).
+- AC-2 to AC-5: `plan-draft-screen.test.tsx`, and `plan-draft.test.ts` for `settle`, `behind` and `early`.
+- AC-6: the component test (names, focus, one live line); the sweep in `plan-sheet.spec.ts` (every width, light and dark).
+
+**Size**: 8 source files, no schema change. Kept whole.
 
 ## Review log
 

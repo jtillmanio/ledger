@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import ChipMenu, { type ButtonChoice } from "@/components/ChipMenu";
 import type { PlanFilterChoices } from "@/db/queries";
 import {
@@ -43,7 +43,7 @@ export function lengthLine(length: PlanFilterChoices["length"] | null): string {
  * One choice each; pressing the chosen one takes it off. A choice that leaves none stays pressable. Focus stays on
  * the control: a chip taken off gives it to the next one, else the one before, else *Filter*; *Clear* gives it to *Filter*.
  */
-export default function PlanFilters({ target, filters, genreName, onFilters, matches }: {
+export default function PlanFilters({ target, filters, genreName, onFilters, matches, lead }: {
   target: string;
   filters: PlanFilterSet;
   /** The name of the genre in force (a path's last segment, from the counts' answer), when the sheet knows it. */
@@ -52,6 +52,8 @@ export default function PlanFilters({ target, filters, genreName, onFilters, mat
   onFilters: (next: PlanFilterSet, genreName?: string | null) => void;
   /** The books the sheet lists with the filters as they are, or null while it can't say (loading, or typed matches stand in). */
   matches: number | null;
+  /** What comes before *Filter* in its row: *Draft my quarter* (task 5.61). */
+  lead?: ReactNode;
 }) {
   const panelId = useId();
   const [open, setOpen] = useState(false);
@@ -168,7 +170,8 @@ export default function PlanFilters({ target, filters, genreName, onFilters, mat
   return (
     <>
       <div className="pf-row">
-        <button ref={filterButton} type="button" className="btn sec sm" aria-expanded={open} aria-controls={open ? panelId : undefined}
+        {lead}
+        <button ref={filterButton} type="button" className="btn sec sm pf-open" aria-expanded={open} aria-controls={open ? panelId : undefined}
           onClick={() => setOpen((o) => !o)}>
           Filter{n > 0 && <> · {n}</>}
         </button>

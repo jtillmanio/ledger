@@ -46,8 +46,9 @@ export type Unkept = { id: string; why: "gone" | "filter" } | { id: string; why:
 export type Draft<B extends DraftBook = DraftBook> = {
   /** In the order accepting them writes: an earlier book of a series always before a later one. */
   picks: DraftPick<B>[];
-  /** Every slot of the recipe with the books filling it, planned and drafted, and how many places stay open. */
-  slots: FilledSlot<RecipeBook & { title: string }>[];
+  /** Every slot of the recipe with the books filling it, planned and drafted, and how many places stay open. `early` is
+   * the title of a book that fits an open one, but comes before a book of its series in the draft, so it can't join. */
+  slots: (FilledSlot<RecipeBook & { title: string }> & { early?: string })[];
   /** The picks' words, and the room they leave; `over` is how far past it the kept books go, null when they fit. */
   words: number;
   left: number;
@@ -230,12 +231,18 @@ export function draftQuarter<B extends DraftBook>(asked: Asked<B> & { keep: read
 
   while (sheet.left > 0 && (pickForSlot() || pick((b) => !b.reread, -1)));
 
+  // Every book that can go last in an open slot has gone, so one that still fits comes too early in its series.
+  const early = (i: number) => sheet.open[i] === 0 ? undefined : order.find((b) => fills(slots[i], b) && sheet.takes(b));
   return {
     picks: sheet.picks,
-    slots: fillRecipe(slots, planned).map((s, i) => ({
-      ...s, open: sheet.open[i],
-      books: [...s.books, ...sheet.picks.filter((p) => p.slot === i + 1).map((p) => p.book)],
-    })),
+    slots: fillRecipe(slots, planned).map((s, i) => {
+      const held = early(i);
+      return {
+        ...s, open: sheet.open[i],
+        books: [...s.books, ...sheet.picks.filter((p) => p.slot === i + 1).map((p) => p.book)],
+        ...(held && { early: held.title }),
+      };
+    }),
     words: room - sheet.left,
     left: Math.max(0, sheet.left),
     over: sheet.left < 0 && sheet.picks.length > 0 ? -sheet.left : null,
@@ -249,6 +256,8 @@ export type Swap<B extends DraftBook = DraftBook> = {
   pick: DraftPick<B> | null;
   /** The later books of the pick's series that go with it, since they waited for it; none when nothing is swapped. */
   takenOut: string[];
+  /** When a book was swapped in, the slot each book of the draft fills now, by its id: filled in the draft's order. */
+  slots?: Record<string, number | null>;
 };
 
 /**
@@ -282,5 +291,28 @@ export function swapPick<B extends DraftBook>(asked: Asked<B> & { draft: readonl
   const next = [...order.slice(from + 1), ...order.slice(0, from)].find((b) =>
     (slot === null ? !b.reread : fills(slots[slot - 1], b)) && !takenOut.includes(b.id) && sheet.takes(b) && inOrder(b));
   if (!next) return { pick: null, takenOut: [] };
-  return { pick: { book: next, slot, kept: false, after: sheet.before(next) }, takenOut };
+  const filled = Object.fromEntries([...sheet.picks.map((p) => [p.book.id, p.slot]), [next.id, slot]]);
+  return { pick: { book: next, slot, kept: false, after: sheet.before(next) }, takenOut, slots: filled };
+}
+
+/**
+ * A redraw's picks laid over the draft before it (TASK-301): the answer lists the books kept first, so each goes back to
+ * the place it had in `before` and the new ones fill the places around them, in the answer's order. A book never goes
+ * before one it must follow (`behind`), so a kept one moves up when nothing else can take a place before it.
+ */
+export function settle<P extends { id: string; behind: readonly string[] }>(
+  before: readonly string[], kept: ReadonlySet<string>, picks: readonly P[],
+): P[] {
+  const place = (p: P) => (kept.has(p.id) ? before.indexOf(p.id) : -1);
+  const held = picks.filter((p) => place(p) >= 0).sort((a, b) => place(a) - place(b));
+  const fresh = picks.filter((p) => place(p) < 0);
+  const out: P[] = [];
+  while (held.length + fresh.length > 0) {
+    const waiting = new Set([...held, ...fresh].map((p) => p.id));
+    const ready = (p: P) => !p.behind.some((id) => waiting.has(id));
+    const due = held.length > 0 && place(held[0]) <= out.length && ready(held[0]);
+    const from = !due && fresh.some(ready) ? fresh : held.length > 0 ? held : fresh;
+    out.push(...from.splice(Math.max(0, from.findIndex(ready)), 1));
+  }
+  return out;
 }
