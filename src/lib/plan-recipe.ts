@@ -3,7 +3,9 @@
 // which slot is derived here, on every read, never stored (hard rule 2). No database import: the reads
 // (`recipeFill`, src/db/queries.ts) hand `fillRecipe` the quarter's books, TASK-300 hands it a draft, and a component
 // can use the words.
-import { planLengthOf, PLAN_LENGTHS, PLAN_TEXT_MAX, type PlanLength } from "./plan-filters";
+import {
+  planLengthOf, PLAN_LENGTHS, PLAN_LENGTH_WORDS, PLAN_SLOT_WORDS, PLAN_TEXT_MAX, type PlanFilters, type PlanLength,
+} from "./plan-filters";
 
 /** The kinds a slot can be, in the order the screen offers them. */
 export const RECIPE_KINDS = ["length", "genre", "reread", "new_author", "owned_paper", "owned_audio"] as const;
@@ -11,7 +13,7 @@ export type RecipeKind = (typeof RECIPE_KINDS)[number];
 
 /** A kind as the screen says it; a length or a genre is said by its value instead. */
 export const RECIPE_KIND_WORDS: Record<RecipeKind, string> = {
-  length: "Length", genre: "Genre", reread: "A reread", new_author: "A new author",
+  length: "Length", genre: "Genre", ...PLAN_SLOT_WORDS,
   owned_paper: "Owned on paper", owned_audio: "An audiobook",
 };
 
@@ -23,6 +25,25 @@ export const RECIPE_MAX_BOOKS = 12;
  * Calibre's genre path for `genre` (at any level, D-98), and null for every other kind.
  */
 export type RecipeSlot = { kind: RecipeKind; value: string | null; count: number };
+
+/** A slot as the screen names it: *Short*, a genre's name (`names`, by its path), else its kind's words. */
+export function slotWord(slot: Pick<RecipeSlot, "kind" | "value">, names: Readonly<Record<string, string>> = {}): string {
+  if (slot.kind === "length") return PLAN_LENGTH_WORDS[slot.value as PlanLength];
+  if (slot.kind === "genre") return names[slot.value!] ?? slot.value!;
+  return RECIPE_KIND_WORDS[slot.kind];
+}
+
+/** The filter that lists the books an open slot wants (task 5.60): 5.58's own, or `slot` for the two it has none for. */
+export function slotFilters(slot: Pick<RecipeSlot, "kind" | "value">): Partial<PlanFilters> {
+  switch (slot.kind) {
+    case "length": return { length: slot.value as PlanLength };
+    case "genre": return { genre: slot.value };
+    case "owned_paper": return { own: "physical" };
+    case "owned_audio": return { own: "audio" };
+    case "reread":
+    case "new_author": return { slot: slot.kind };
+  }
+}
 
 const LENGTHS = Object.keys(PLAN_LENGTHS) as PlanLength[];
 const SLOT_KEYS = ["kind", "value", "count"];

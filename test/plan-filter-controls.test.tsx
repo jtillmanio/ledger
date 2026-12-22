@@ -87,6 +87,8 @@ beforeEach(() => {
     if (method === "POST" && url === "/api/plan") return Response.json({ move: { id: "m" } });
     if (method === "DELETE" && url === "/api/plan") return Response.json({ ok: true });
     if (method !== "GET") throw new Error(`unexpected fetch ${method} ${url}`);
+    // The quarter's sheet reads its recipe too (task 5.60): none saved here.
+    if (url.startsWith("/api/plan/recipe?")) return Response.json({ slots: [], fill: [], names: {} });
     const u = new URL(url, "http://x");
     const params = new URLSearchParams(u.search);
     params.delete("target");
@@ -243,7 +245,6 @@ describe("the Filter button and its panel", () => {
       if (fail) throw new Error("no");
       return COUNTS;
     };
-    fetchMock.mockImplementationOnce(async () => Response.json(table["suggestions?"]));
     await draw();
     await openPanel();
     const alert = by('.pf-panel [role="alert"]')!;

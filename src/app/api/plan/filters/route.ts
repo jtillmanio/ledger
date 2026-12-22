@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 
 /**
  * The planning sheet's filter choices (task 5.58, F-65, D-253): GET `?target=2027-Q2` with any of `genre`, `tag`,
- * `length`, `own` and `series` answers `planFilterChoices`: each choice of each filter with the books the sheet
+ * `length`, `own`, `series` and `slot` (5.60) answers `planFilterChoices`: each choice of each filter with the books the sheet
  * would list, given the other filters as they are. `&tags=hei` looks for tags holding the text, in place of the 30
  * with the most books. Read when the panel opens and when a filter changes, and never cached (hard rule 2: derived,
  * never stored). 400 for a target that is not a year or a quarter, an unknown filter or choice, or a blank tag search.

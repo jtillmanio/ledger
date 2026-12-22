@@ -20,7 +20,8 @@ export const runtime = "nodejs";
  * next book of those follows now, each with its reason line (none when they have nothing more). The server works
  * out the order; the sheet only lists them beneath the placed row. 400 for a follow not named so.
  *
- * `genre`, `tag`, `length`, `own` and `series` (task 5.58, `parsePlanFilters`) narrow every list above, `next`
+ * `genre`, `tag`, `length`, `own`, `series` (task 5.58, `parsePlanFilters`) and `slot` (5.60, `reread` lists Read
+ * books) narrow every list above, `next`
  * too, and add `everything`: `{ books, total }`, `planEverything`, the rest of your To read and Unlisted books that
  * match, the first 20. `&after=<book id>`, the last one shown, answers the next 20 as `{ everything }` alone. 400 for
  * an unknown filter or choice, and for `after` with no filter or beside `next`.

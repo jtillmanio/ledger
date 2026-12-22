@@ -1,14 +1,14 @@
 ---
 id: TASK-299
 title: 5.60 A quarter recipe: the mix you want (2 of 2) — making a recipe, and its slots on the sheet
-status: Ready
+status: In progress
 depends_on: [TASK-296, TASK-298]
 size: M
 model: sonnet
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 2c7f324f
 ---
 
 # TASK-299 — 5.60 A quarter recipe: the mix you want (2 of 2) — making a recipe, and its slots on the sheet
@@ -70,9 +70,47 @@ filters; nothing resolves to `--danger`; axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- Candidate decision (approved at plan): the recipe's screen choices, R1 to R6 in the Plan → docs/review/decisions.md
+- *Draft my quarter* fills *A reread* and *A new author* slots from the `slot` filter's pool (approved at plan) → docs/tasks/TASK-300-quarter-draft-and-batch-placing.md § Context
+- The `plan_recipe` row says "The screen is TASK-299's" (approved at plan) → docs/03-data-model.md (the 5.60 row)
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+_Approved by the owner with the task's start: "approve plan with recommendations"._
+
+**Choices taken (recommendations)**
+
+- R1. *A reread* and *A new author* are one more filter, `slot` (`reread` | `new_author` | null), last in `PLAN_FILTER_KEYS`. It is never drawn in the Filter panel; it shows among *Filters in force*, counts in *Filter · n*, and *Clear* takes it off.
+- R2. `slot=new_author` is `recipeFill`'s rule for a candidate: the book has an author, with no live read in `book_reads` finished before the target starts (an undated read counts as before). One shared SQL fragment, so the filter and the fill can't disagree. For a year target, before 1 January.
+- R3. `slot=reread` lists Read books. The suggestions and *Everything that matches* hold To read and Unlisted books only, so with this filter the pool is `plan_sheet`'s rows that are Read, plus every other live Read book not planned in the target by `planSearch`'s own test, as `everything` rows. One pool helper for `planEverything` and `planFilterChoices`, so the count equals the list (D-259). No change to `etl/views.sql`.
+- R4. An open slot replaces the filters in force with its own one (never merges).
+- R5. The editor moves and removes with the `Menu` on `⋯`, as the mockup draws it, not `ReorderList` (which writes on every move; this editor has one *Save recipe*). The mockup beats the task's note.
+- R6. A finished planned reread leaves the quarter (D-206), so its slot opens again: the editor says so in one line while *A reread* is in the draft. The fill rule is unchanged.
+
+**Steps**
+
+1. `src/lib/plan-filters.ts`: the `slot` key, its words (`PLAN_SLOT_WORDS`, which `RECIPE_KIND_WORDS` reuses), parse, count, query. `src/lib/plan-recipe.ts`: `slotFilters(slot)` (length → length, genre → genre, owned_paper → own physical, owned_audio → own audio, reread/new_author → slot) and `slotWord(slot, names)`.
+2. `src/db/queries.ts`: R2 and R3; `planEverything` answers `reread` from the status; `recipeGenreNames(slots)` from `book_genre_levels`. `GET /api/plan/recipe` adds `names: { [path]: name }`. Route comments name the new filter.
+3. `src/components/PlanRecipe.tsx` (new): the read (loading skeleton, neutral error with *Try again*, a late answer dropped), the slots, the editor. In `PlanSheet.tsx` it sits between `Budget` and `PlanFilters`, for a quarter only, and reads again after every placement, row Undo, toast Undo and *Left from* decision.
+4. The slots: heading *Your recipe* with *2 of 6 filled*; filled ones a list, each *✓ Long: Morning Star*; open ones one dashed grey button a slot in a group *Open slots* (*Short*, or *Short · 2 open*), named *…open: show books that fill it*. All filled: *The mix is complete.* in one polite status line, nothing else. None saved: the quiet line and *Make a recipe*.
+5. The editor in the recipe's place: a row a slot with `Stepper` (1 up to what 12 books leave) and `⋯` (*Move to top · Move up · Move down · Remove*, Remove not red: nothing is lost before Save); *Add a slot* chips for the kinds not used and *A genre…* (a `ChipMenu` over `GET /api/plan/filters`' genres); at 12 books the chips are `aria-disabled` with the reason. *Cancel*, *Save recipe*. Focus: opening goes to the editor's heading, a move stays on the row's `⋯`, a removal goes to the next row's `⋯` or the first chip, closing goes to *Change recipe* / *Make a recipe*. Esc cancels the editor, not the sheet, unless a menu or a stepper's field took it. Save is `PUT { slots }` with an Undo of `PUT { slots: before, expect: after }`; an unchanged draft just closes; a failed save keeps the draft and says so in the neutral error style.
+6. `src/app/globals.css`: `.pr-*` rules after `.pf-*`, tokens only, from the mockup's `.pq-*`; 44px below 1024px, 32px from it, as `.pf-*` do.
+
+**Files**
+
+- `src/lib/plan-filters.ts`, `src/lib/plan-recipe.ts`, `src/db/queries.ts`, `src/app/api/plan/recipe/route.ts` (not in "Files likely touched": R1 to R3 and genre names), comments only in `src/app/api/plan/{filters,search,suggestions}/route.ts`
+- `src/components/PlanRecipe.tsx` (new), `src/components/PlanSheet.tsx`, `src/components/PlanFilters.tsx` (*Clear* uses `NO_PLAN_FILTERS`), `src/app/globals.css`
+- Tests: `test/plan-recipe-screen.test.tsx` (new), `test/plan-filters.test.ts`, `test/plan-recipe.test.ts`, `test/e2e/plan-sheet.spec.ts`, and the fetch mocks of the component tests that open a quarter's sheet
+
+**Test strategy**
+
+- AC-1: the `npm test` half is `test/plan-recipe.test.ts` (TASK-298's) and "no recipe: no slots" in `plan-recipe-screen.test.tsx`; the filter half is `plan-filters.test.ts` (`slot=new_author`, `slot=reread`, count equals list, a bad word is a 400); the browser half is one keyboard flow in `plan-sheet.spec.ts` at w390-light and w1280-light with axe and `noDanger`.
+- AC-2 to AC-5: `plan-recipe-screen.test.tsx`, one named test each.
+- AC-6: one `plan-sheet.spec.ts` test at w390-light over the six widths, light and dark, two states (slots, editor), with screenshots.
+
+**Size**: over 8 files, kept whole: it is already half of a split, has no schema change, and AC-1 needs the filter and the screen together.
+
+**Risks**: other specs and component tests that open a quarter's sheet now also fetch the recipe; `plan_recipe` is one global row set, so a spec that saves one empties it after.
 
 ## Review log
 

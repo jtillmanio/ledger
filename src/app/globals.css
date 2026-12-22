@@ -1499,6 +1499,55 @@ body:has(.actionbar){--actionbar-h:68px}               /* 12 + 44 + 12 */
   .pf-row .btn,.pf-panel .chip,.pf-panel .chip.dd,.pf-force .chip,.pf-quiet,.pf-none .btn,.pf-panel .menu .find{min-height:32px}
   .pf-sk{height:32px}
 }
+/* The quarter recipe on the planning sheet (task 5.60, TASK-299; mockup `plan`, `.pq-*`): the slots by the budget
+   line, filled ones ticked in --ready and naming their book, open ones grey and dashed; and the editor in their
+   place, a row a slot. 44px below 1024px, 32px from it, as the filters are. */
+.pr{margin-top:.75rem}
+.pr-head{display:flex;align-items:center;gap:.5rem}
+.pr-head .pr-change{flex:none;margin-left:auto}
+.pr-k{display:flex;align-items:baseline;gap:.5rem;margin:.875rem 0 .25rem;font-size:.75rem;font-weight:600;color:var(--muted)}
+.pr-head .pr-k{margin:0}
+.pr-k .n{font-family:var(--mono);font-weight:400}
+.pr-k:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.pr-small{margin:.5rem 0 0;font-size:.8125rem;line-height:1.45;color:var(--muted)}
+.pr-head .pr-small{margin:0;min-width:0}
+.pr-filled{list-style:none;margin:.25rem 0 0;padding:0;font-size:.8125rem;line-height:1.5;color:var(--ink-2);overflow-wrap:anywhere}
+.pr-filled .ok{color:var(--ready);font-weight:700}
+.pr-slots,.pr-add{display:flex;flex-wrap:wrap;gap:.375rem}
+.pr-slots{margin-top:.5rem}
+.pr-slot,.pr-add .chip{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;
+  padding:.25rem .75rem;border:1px solid var(--faint-deco);border-radius:var(--r-full);background:var(--surface);
+  color:var(--ink-2);font:inherit;font-size:.8125rem;font-weight:500;cursor:pointer}
+.pr-slot{border-style:dashed;background:none}
+.pr-add .chip.dd{min-height:44px}
+.pr-add .chip[aria-disabled="true"]{color:var(--muted);cursor:default}
+.pr-done{margin:.5rem 0 0;font-size:.8125rem;font-weight:600;color:var(--ink)}
+.pr-done:empty{margin:0}
+.pr-editor{padding:.75rem;border:1px solid var(--rule);border-radius:var(--r-lg);background:var(--raise)}
+.pr-editor>.pr-k:first-child{margin-top:0}
+.pr-editor ol{list-style:none;margin:0;padding:0;border:1px solid var(--rule);border-radius:var(--r-lg);background:var(--surface)}
+.pr-row{display:flex;align-items:center;gap:.5rem;padding:.25rem .25rem .25rem .75rem}
+.pr-row+.pr-row{border-top:1px solid var(--rule)}
+.pr-word{flex:1;min-width:0;font-size:.875rem;font-weight:500;color:var(--ink);overflow-wrap:anywhere}
+.pr-row .stepper-wrap{display:flex;flex-direction:column;align-items:flex-end;max-width:100%}
+.pr-row .stepper{gap:0;padding:0}
+.pr-row .stepper button,.pr-row .stepper button.val,.pr-row .stepper input.val{height:44px;min-width:44px}
+.pr-row .stepper input.val{width:44px}
+.pr-row .menubtn{width:44px;min-height:44px;border:0;border-radius:var(--r-md);background:none;color:var(--ink-2);
+  font:inherit;font-size:1.125rem;cursor:pointer}
+.pr-add .menu-wrap:has(.menu){flex-direction:column;align-items:flex-start;width:100%}
+.pr-add .menu{position:static;width:100%;min-width:0;margin-top:.375rem;max-height:min(50vh,18rem);overflow-y:auto;box-shadow:none}
+.pr-add .menu .opt{width:100%;gap:.75rem}
+.pr-add .menu .opt[data-depth]{padding-left:calc(.5rem + var(--depth) * 1rem)}
+.pr-add .menu .find{position:sticky;top:0;z-index:1;width:100%;box-sizing:border-box;margin:0 0 .25rem;min-height:44px}
+.pr-foot{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.875rem}
+.pr-foot .btn{flex:1 1 auto;min-height:44px}
+.pr-sk{height:44px;border-radius:var(--r-md)}
+@media (min-width:1024px){
+  .pr-slot,.pr-add .chip,.pr-add .chip.dd,.pr-row .menubtn,.pr-add .menu .find,.pr-foot .btn{min-height:32px}
+  .pr-row .stepper button,.pr-row .stepper button.val,.pr-row .stepper input.val{height:32px;min-width:32px}
+  .pr-row .stepper input.val{width:32px}
+}
 
 /* --- capacity --- */
 .pacecard{background:var(--surface);border:1px solid var(--rule);border-radius:var(--r-xl);

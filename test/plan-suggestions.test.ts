@@ -1149,4 +1149,4 @@ describe("5.59: better reasons", () => {
   });
 });
 
-const NO_FILTERS = { genre: null, tag: null, length: null, own: null, series: null } as const;
+const NO_FILTERS = { genre: null, tag: null, length: null, own: null, series: null, slot: null } as const;

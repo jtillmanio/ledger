@@ -1,5 +1,5 @@
-// The planning sheet's filters (task 5.58, F-65, D-253): genre, tag, length, what you own, and standalone or series.
-// One choice each; they combine, so a book must meet every one in force. None is stored. This is the one place their
+// The planning sheet's filters (task 5.58, F-65, D-253): genre, tag, length, what you own, and standalone or series,
+// and since 5.60 the recipe slot no other filter says (*A reread*, *A new author*). One choice each; they combine, so a book must meet every one in force. None is stored. This is the one place their
 // shape, their words in a URL and the length bands are said: the routes parse with it, the reads (src/db/queries.ts)
 // filter by it, and the sheet builds its query from it. No database import, so a component can use it.
 
@@ -28,6 +28,14 @@ export type PlanOwned = (typeof PLAN_OWNED)[number];
 export const PLAN_SERIES = ["standalone", "series"] as const;
 export type PlanSeries = (typeof PLAN_SERIES)[number];
 
+/**
+ * The recipe's slots (5.60) that none of 5.58's filters says, set only by an open slot, never drawn in the Filter
+ * panel: `reread` lists Read books, `new_author` books whose author you had read nothing by before the target.
+ */
+export const PLAN_SLOTS = ["reread", "new_author"] as const;
+export type PlanSlot = (typeof PLAN_SLOTS)[number];
+export const PLAN_SLOT_WORDS: Record<PlanSlot, string> = { reread: "A reread", new_author: "A new author" };
+
 /** What is in force; null is *any*. */
 export type PlanFilters = {
   /** A whole path, at any level and in any case: `Fantasy` finds `Fantasy.Epic Fantasy` (D-98). */
@@ -37,9 +45,10 @@ export type PlanFilters = {
   length: PlanLength | null;
   own: PlanOwned | null;
   series: PlanSeries | null;
+  slot: PlanSlot | null;
 };
 
-export const NO_PLAN_FILTERS: PlanFilters = { genre: null, tag: null, length: null, own: null, series: null };
+export const NO_PLAN_FILTERS: PlanFilters = { genre: null, tag: null, length: null, own: null, series: null, slot: null };
 
 /** The longest text a filter, a tag search or a page's book id may be. */
 export const PLAN_TEXT_MAX = 200;
@@ -48,7 +57,7 @@ export const PLAN_TEXT_MAX = 200;
 const either = (choices: readonly string[]) => `${choices.slice(0, -1).join(", ")} or ${choices.at(-1)}`;
 
 /**
- * The filters a request's query names: `genre`, `tag`, `length`, `own` and `series`, or null with none. `others` are
+ * The filters a request's query names: `genre`, `tag`, `length`, `own`, `series` and `slot`, or null with none. `others` are
  * the route's own parameters; any name in neither, a filter given twice, a blank or overlong one, or a choice that
  * isn't one of its words is an `error`, the route's 400, so a misspelt filter is never an unfiltered answer.
  */
@@ -65,7 +74,8 @@ export function parsePlanFilters(
     const value = given[0].trim();
     if (value === "" || value.length > PLAN_TEXT_MAX) return { error: `${name} is 1 to ${PLAN_TEXT_MAX} characters` };
     const choices: readonly string[] | null =
-      name === "length" ? LENGTH_NAMES : name === "own" ? PLAN_OWNED : name === "series" ? PLAN_SERIES : null;
+      name === "length" ? LENGTH_NAMES : name === "own" ? PLAN_OWNED : name === "series" ? PLAN_SERIES
+        : name === "slot" ? PLAN_SLOTS : null;
     if (choices && !choices.includes(value)) return { error: `${name} is ${either(choices)}` };
     Object.assign(filters, { [name]: value });
     any = true;
@@ -74,7 +84,7 @@ export function parsePlanFilters(
 }
 
 /** The filters in the order the sheet draws them, and the order they are named in. */
-export const PLAN_FILTER_KEYS = ["genre", "tag", "length", "own", "series"] as const;
+export const PLAN_FILTER_KEYS = ["genre", "tag", "length", "own", "series", "slot"] as const;
 export type PlanFilterKey = (typeof PLAN_FILTER_KEYS)[number];
 
 /** The choices' words as the sheet says them (task 5.58, TASK-296): *Paper* for `physical`, never *Physical* here. */
@@ -93,7 +103,7 @@ export function planFilterCount(filters: PlanFilters): number {
 }
 
 /**
- * The filters in force, in the order the sheet names them (genre, tag, length, own, series), each with its word. A
+ * The filters in force, in the order the sheet names them (genre, tag, length, own, series, slot), each with its word. A
  * genre is named by `genreName`, which the sheet takes from the counts' answer (its `name`): the app never splits a
  * path itself (D-98), so until that answer is in, a genre is named by its whole path.
  */
@@ -104,6 +114,7 @@ export function planFilterWords(filters: PlanFilters, genreName?: string | null)
   if (filters.length !== null) words.push({ key: "length", word: PLAN_LENGTH_WORDS[filters.length] });
   if (filters.own !== null) words.push({ key: "own", word: PLAN_OWN_WORDS[filters.own] });
   if (filters.series !== null) words.push({ key: "series", word: PLAN_SERIES_WORDS[filters.series] });
+  if (filters.slot !== null) words.push({ key: "slot", word: PLAN_SLOT_WORDS[filters.slot] });
   return words;
 }
 
