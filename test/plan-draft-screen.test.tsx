@@ -89,6 +89,11 @@ beforeEach(() => {
       recipe = (JSON.parse(init!.body as string) as { slots: RecipeSlot[] }).slots;
       return Response.json({ before: [], after: recipe });
     }
+    if (url === "/api/plan/close") {
+      return Response.json(method === "GET"
+        ? { quarter: "2027-Q1", into: TARGET, due: true, carried: [], decide: [{ id: "left", title: "Left Over", author: null, author_id: null, ordinal: 1 }] }
+        : { ok: true, move: { bookId: "left" } });
+    }
     if (url.startsWith("/api/plan/recipe?")) {
       return Response.json({ slots: recipe, names: {}, fill: recipe.map((s, i) => open(s, i + 1, s.count)) });
     }
@@ -364,6 +369,21 @@ describe("Swap (AC-3)", () => {
     expect(why("e")).toBe("On deck");
   });
 
+  it("a kept one says what it replaced until that book is back beside it", async () => {
+    onSwap = () => ({ pick: row("e"), takenOut: [] });
+    await draw();
+    await start();
+    await press("Swap Beta");
+    await press("Keep Epsilon");
+    onDraft = () => draft([row("e", { kept: true }), row("f")]);
+    await press("Reshuffle");
+    expect(why("e")).toBe("On deck · swapped in for Beta");
+    onDraft = () => draft([row("e", { kept: true }), row("b"), row("d")]);
+    await press("Reshuffle");
+    expect(books()).toContain("b");
+    expect(why("e")).toBe("On deck");
+  });
+
   it("with nothing else that fits, the pick stays and its row says so", async () => {
     await draw();
     await start();
@@ -526,8 +546,24 @@ describe("a slot left open (AC-4)", () => {
     await press("Reshuffle");
     expect(books()).toEqual(["e", "b"]);
     expect(["e", "b"].map(why)).toEqual(["Fills Short · On deck", "On deck"]);
-    expect(slotLines()).toEqual(["A new author is open. Reshuffle looks for a book to fill it."]);
+    const why2 = ["A new author stays open. What fits it in this draft fills an earlier slot."];
+    expect(slotLines()).toEqual(why2);
     expect(by(".pr-head h3")!.textContent).toBe("Your recipe 1 of 2 drafted");
+    // Reshuffle finds nothing else: it doesn't say that Reshuffle will.
+    await press("Reshuffle");
+    expect(by(".pd-notice")!.textContent).toBe("Nothing else fits, so the draft stays as it was.");
+    expect(slotLines()).toEqual(why2);
+  });
+
+  it("a short reread that takes the short slot says why the reread's is open, on the first draft", async () => {
+    recipe = [slot("length", 1, "short"), slot("reread", 1)];
+    // The server drafts a Read book for a reread slot alone.
+    onDraft = () => draft([row("a", { slot: 2, meets: [1, 2], reread: true, status: "read" })],
+      { slots: [open(recipe[0], 1, 1), open(recipe[1], 2, 0)] });
+    await draw();
+    await start();
+    expect(why("a")).toBe("Fills Short · On deck");
+    expect(slotLines()).toEqual(["A reread stays open. What fits it in this draft fills an earlier slot."]);
   });
 
   it("under a filter it names how many books fit, and a filter that changes redraws the draft with what was kept", async () => {
@@ -601,6 +637,7 @@ describe("Add these", () => {
     await click(document.querySelector<HTMLButtonElement>(".toast-undo")!);
     expect(writes().map((w) => w.method)).toEqual(["POST", "DELETE"]);
     expect(by(".pd-added")).toBeNull();
+    expect(focused()).toBe("Draft my quarter");
   });
 
   it("Ctrl+Z with focus on the line's Undo gives it to the button that drafts", async () => {
@@ -682,6 +719,19 @@ describe("the plan changed while a draft is open", () => {
     expect(books()).toEqual(["b"]);
     await draw(figures(700_000));
     expect(drafts()).toHaveLength(2);
+  });
+
+  it("a *Left from* decision, its Undo and the toast's redraw it, though no figure on the page moves", async () => {
+    await draw({ ...figures(), due: TARGET, leftFrom: "2027-Q1" });
+    await start();
+    expect(drafts()).toHaveLength(1);
+    await press("Someday: Left Over");
+    expect(drafts()).toHaveLength(2);
+    await press("Undo: Left Over, back where it was");
+    expect(drafts()).toHaveLength(3);
+    await press("Someday: Left Over");
+    await click(document.querySelector<HTMLButtonElement>(".toast-undo")!);
+    expect(drafts()).toHaveLength(5);
   });
 
   it("with no draft open nothing is asked", async () => {

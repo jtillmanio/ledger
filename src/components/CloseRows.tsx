@@ -26,11 +26,11 @@ const json = { "content-type": "application/json" };
  * Undo on the toast, and the row then reads *✓ … · Undo*, whose Undo is the same write's (`DELETE` with its `move`, or for
  * a park `DELETE /api/progress/book` with its `change`). A refused or failed write keeps the row and says so in a neutral
  * line, never red. `onDecided` follows each decision (the plan sheet refreshes its figures; the review sheet waits until it
- * closes, so the line it was opened from can't take the sheet with it); an undo refreshes the page at once.
+ * closes, so the line it was opened from can't take the sheet with it); an undo refreshes the page at once, and `onUndone` follows it.
  * `remaining` tells the host how many are still to decide, for its *Nothing left to decide*.
  */
-export default function CloseRows({ books, into, quarter, onDecided, remaining }: {
-  books: CloseBook[]; into: string; quarter: string; onDecided?: () => void; remaining?: (left: number) => void;
+export default function CloseRows({ books, into, quarter, onDecided, onUndone, remaining }: {
+  books: CloseBook[]; into: string; quarter: string; onDecided?: () => void; onUndone?: () => void; remaining?: (left: number) => void;
 }) {
   const router = useRouter();
   const { push, notify } = useUndo();
@@ -83,6 +83,7 @@ export default function CloseRows({ books, into, quarter, onDecided, remaining }
         undo: async () => {
           await undo();
           forget(b.id);
+          onUndone?.();
           router.refresh();
         },
       });
@@ -104,6 +105,7 @@ export default function CloseRows({ books, into, quarter, onDecided, remaining }
       forget(b.id);
       // The toast's entry is this same decision: a toast with nothing to take back replaces it.
       notify(`Back in ${quarterName(quarter)}`, b.title);
+      onUndone?.();
       router.refresh();
     } catch {
       setError(b.id, "Couldn’t undo it: it has moved since.");

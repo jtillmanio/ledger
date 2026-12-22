@@ -310,7 +310,7 @@ function PlanningError({ line }: { line: string }) {
  * when the sheet opens; skeletons while it loads, a neutral error with *Try again*, and nothing when no book is left.
  * A decision refreshes the page, so the budget line and the rail redraw with the book that joined the quarter.
  */
-function LeftFrom({ quarter, onDecided }: { quarter: string; onDecided: () => void }) {
+function LeftFrom({ quarter, onDecided, onUndone }: { quarter: string; onDecided: () => void; onUndone: () => void }) {
   const [review, setReview] = useState<QuarterClose | "failed" | null>(null);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -341,7 +341,7 @@ function LeftFrom({ quarter, onDecided }: { quarter: string; onDecided: () => vo
   return (
     <section className="ps-group cl-left" data-reason="left_from" aria-labelledby="ps-left-from">
       <h3 id="ps-left-from" className="ps-k">Left from {quarter.slice(5)}</h3>
-      <CloseRows books={review.decide} into={review.into} quarter={review.quarter} onDecided={onDecided} />
+      <CloseRows books={review.decide} into={review.into} quarter={review.quarter} onDecided={onDecided} onUndone={onUndone} />
     </section>
   );
 }
@@ -462,8 +462,9 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
   /** The pressed control goes with the redraw: focus goes to the button that drafts, or to the accepted line's Undo. */
   const focusDraft = useRef<"draft" | "added" | null>(null);
 
-  // The plan moved under an open draft: a match or a *Left from* book placed, an Undo, a move on the rail beside it. Its
-  // room and its books may not be what they were, so it is drawn again once the page has the new figures.
+  // The plan moved under an open draft: a match placed, an Undo, a move on the rail beside it. Its room and its books may
+  // not be what they were, so it is drawn again once the page has the new figures. A *Left from* decision may change none
+  // of them (the ended quarter can be last year's), so it asks for itself.
   const planNow = [figures.total, ...figures.quarters].map((p) => `${p.books}:${p.plannedWords}:${p.readBooks}:${p.capacity}`).join();
   const planSeen = useRef(planNow);
   useEffect(() => {
@@ -877,7 +878,8 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
           {addedError && <p className="neutral-error small" role="alert"><span aria-hidden="true">×</span> {addedError}</p>}
         </div>
       )}
-      {leftFrom && target === figures.due && <LeftFrom quarter={leftFrom} onDecided={() => { recipeAgain(); router.refresh(); }} />}
+      {leftFrom && target === figures.due && <LeftFrom quarter={leftFrom} onUndone={draft.changed}
+        onDecided={() => { recipeAgain(); draft.changed(); router.refresh(); }} />}
       {/* Books placed before a filter changed that the new answer no longer draws: still there, with their Undo. */}
       {!matching && moved.length > 0 && (
         <section className="ps-group" data-reason="placed" aria-labelledby={`${searchId}p`}>

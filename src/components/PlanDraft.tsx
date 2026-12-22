@@ -23,8 +23,8 @@ type Shown = {
   /** Each genre slot's name, by its path. */
   names: QuarterDraft["names"];
   kept: ReadonlySet<string>;
-  /** The title each swapped-in book took the place of. */
-  instead: Readonly<Record<string, string>>;
+  /** The book each swapped-in one took the place of. */
+  instead: Readonly<Record<string, { id: string; title: string }>>;
   /** Why an open slot's reason no longer holds, or null while it does: a pick was swapped or dropped since the last
    * answer (`changed`), or *Reshuffle* found nothing new and swapped one (`looked`). */
   touched: "changed" | "looked" | null;
@@ -171,8 +171,9 @@ export function useQuarterDraft({ period, filterQuery, onAdded }: {
       if (u.why === "waits") return `${title} was let go: it comes after ${titleOf(u.for)}, which isn’t in the draft.`;
       return u.why === "filter" ? `${title} is out while these filters are on.` : `${title} was let go: it can’t be drafted any more.`;
     }).join(" ");
-    // *Swapped in for Beta* stays only with a book that stayed: this answer may hold Beta again.
-    const instead = Object.fromEntries(Object.entries(now.current.instead).filter(([id]) => was.has(id) && kept.has(id)));
+    // *Swapped in for Beta* stays only with a book that stayed, while this answer doesn't hold Beta again.
+    const instead = Object.fromEntries(Object.entries(now.current.instead)
+      .filter(([id, out]) => was.has(id) && kept.has(id) && !picks.some((p) => p.id === out.id)));
     show({ picks, kept, instead, notice: notice || null, note: null, error: null, focus });
     takeSlots(d);
     setSaid([lead, notice, picks.length > 0 ? tally(picks) : ""].filter(Boolean).join(" "));
@@ -218,7 +219,7 @@ export function useQuarterDraft({ period, filterQuery, onAdded }: {
     show({
       picks: next, touched, notice, note: null, error: null,
       kept: new Set([...kept].filter((id) => id !== out && !takenOut.includes(id))),
-      instead: { ...instead, [pick.id]: titleOf(out) },
+      instead: { ...instead, [pick.id]: { id: out, title: titleOf(out) } },
       focus: focus ? { at: next.findIndex((p) => p.id === pick.id), verb: "swap" } : null,
     });
     return { next, notice };
@@ -369,6 +370,8 @@ export type QuarterDraftState = ReturnType<typeof useQuarterDraft>;
 
 /** Why a slot stays open: *No short book fits the 40k left.* */
 function slotReason(s: QuarterDraft["slots"][number], word: string, left: number, filtering: boolean, passed: boolean): string {
+  // The answer had it filled, by a book that comes first in an earlier slot (`fillPlaces`).
+  if (s.open === 0) return "What fits it in this draft fills an earlier slot.";
   if (s.early) return `${s.early} fits, but it comes before a book in this draft.`;
   if (left <= 0) return "No room is left for it.";
   const kind = passed ? "No other" : "No";
@@ -453,7 +456,7 @@ export default function PlanDraft({ draft: d, name, fullName, planned, capacity,
         <ul className="ps-rows" aria-labelledby={headingId}>
           {picks.map((p, i) => (
             <Pick key={p.id} p={p} above={picks.slice(0, i)} fills={wordAt(d.fills.get(p.id))} kept={d.kept.has(p.id)}
-              instead={d.instead[p.id]} note={d.note?.id === p.id ? d.note : null} wait={wait}
+              instead={d.instead[p.id]?.title} note={d.note?.id === p.id ? d.note : null} wait={wait}
               onKeep={() => d.keep(p.id)} onSwap={() => d.swap(p.id)} onDrop={() => d.drop(p.id)} />
           ))}
         </ul>
@@ -462,9 +465,9 @@ export default function PlanDraft({ draft: d, name, fullName, planned, capacity,
         <div className="pd-open">
           {openSlots.map((s) => (
             <p key={s.position}>
-              {/* What was answered before a swap or a drop no longer says why, nor does an answer that had it filled. */}
+              {/* What was answered before a swap or a drop no longer says why. */}
               {d.touched === "looked" ? <><b>{slotWord(s, d.names)} stays open.</b> Reshuffle found no book for it.</>
-                : d.touched || s.open === 0 ? <><b>{slotWord(s, d.names)} is open.</b> Reshuffle looks for a book to fill it.</>
+                : d.touched ? <><b>{slotWord(s, d.names)} is open.</b> Reshuffle looks for a book to fill it.</>
                 : <><b>{slotWord(s, d.names)} stays open.</b> {slotReason(s, slotWord(s, d.names), left, filtering, d.passed)}</>}
             </p>
           ))}

@@ -3738,7 +3738,8 @@ type PoolBook = DraftBook & Omit<PlanSuggestion, "reason" | "detail" | "rank" | 
   detail: string | null;
 };
 
-/** One pick of a draft: a row the sheet draws like a suggestion's, with its slot and why it is there. */
+/** One pick of a draft: a row the sheet draws like a suggestion's, with its slot and why it is there. `slot` is the one the
+ * draft took it for; which it fills once planned is `fillPlaces`'s, from `meets`. */
 export type DraftPickRow = Omit<PlanSuggestion, "reason" | "rank" | "follows"> & Omit<DraftPick, "book"> & {
   reason: SuggestionReason | "everything";
   /** The draft's books before it that it must come after: `after`'s, and the earlier ones of its series On deck. */

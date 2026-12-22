@@ -102,6 +102,14 @@ describe("the slot each pick fills, as the draft stands (TASK-301)", () => {
       expect(placed(order).open).toEqual(fillRecipe(slots, order).map((s) => s.open));
     }
   });
+  it("a reread that fits an earlier slot fills that one, as a planned one does", () => {
+    const mix = [slot("length", 1, "short"), slot("genre", 1, "Fantasy"), slot("reread", 1)];
+    const books = [plain("again", 50_000, { reread: true }), plain("magic", 200_000, { genres: ["fantasy"] })];
+    const picks = books.map((b) => ({ id: b.id, meets: mix.flatMap((s, i) => (meetsSlot(s, b) ? [i + 1] : [])) }));
+    const got = fillPlaces(mix.map((s, i) => ({ ...s, position: i + 1 })), {}, picks);
+    expect([...got.open.values()]).toEqual([0, 0, 1]);
+    expect([...got.open.values()]).toEqual(fillRecipe(mix, books).map((s) => s.open));
+  });
   it("after the quarter's own books", () => {
     expect(placed([both, short], [plain("planned", 60_000)])).toEqual({ fills: { both: 2 }, open: [0, 0] });
   });
