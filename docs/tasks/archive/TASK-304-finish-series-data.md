@@ -1,7 +1,7 @@
 ---
 id: TASK-304
 title: 5.63 Finish a series: what's left, and how long it takes (1 of 2) — what's left, and planning it
-status: Review
+status: Done
 depends_on: [TASK-300]
 size: M
 model: opus
@@ -100,7 +100,7 @@ Approved 2026-12-22 (owner, in the session's instructions: "approve plan with re
 
 ## Review log
 
-Verify R1 PASS (5,005 tests) → R2 PASS (5,065 tests) | Drift R1 update first (behind 1, #532; an import conflict in `src/db/queries.ts`) → rebased | Spec R1 CHANGES (a planned book not out yet) → R2 APPROVE | Schema R1 CHANGES (the same, 2 minor) → R2 APPROVE | Audit R1 PASS (3 optional gaps closed at close-out) | UI n/a
+Verify R1 PASS (5,005 tests) → R2 PASS (5,065 tests) | Drift R1 update first (behind 1, #532; an import conflict in `src/db/queries.ts`) → rebased | Spec R1 CHANGES (a planned book not out yet) → R2 APPROVE | Schema R1 CHANGES (the same, 2 minor) → R2 APPROVE | Audit R1 PASS (3 optional gaps closed at close-out) | UI n/a | CI R1 PASS (97fdfdfa) → R2 PASS (cea8f4d1)
 
 ## Blocked
 
