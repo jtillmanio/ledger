@@ -256,8 +256,6 @@ export type Swap<B extends DraftBook = DraftBook> = {
   pick: DraftPick<B> | null;
   /** The later books of the pick's series that go with it, since they waited for it; none when nothing is swapped. */
   takenOut: string[];
-  /** When a book was swapped in, the slot each book of the draft fills now, by its id: filled in the draft's order. */
-  slots?: Record<string, number | null>;
 };
 
 /**
@@ -291,8 +289,7 @@ export function swapPick<B extends DraftBook>(asked: Asked<B> & { draft: readonl
   const next = [...order.slice(from + 1), ...order.slice(0, from)].find((b) =>
     (slot === null ? !b.reread : fills(slots[slot - 1], b)) && !takenOut.includes(b.id) && sheet.takes(b) && inOrder(b));
   if (!next) return { pick: null, takenOut: [] };
-  const filled = Object.fromEntries([...sheet.picks.map((p) => [p.book.id, p.slot]), [next.id, slot]]);
-  return { pick: { book: next, slot, kept: false, after: sheet.before(next) }, takenOut, slots: filled };
+  return { pick: { book: next, slot, kept: false, after: sheet.before(next) }, takenOut };
 }
 
 /**
@@ -315,4 +312,28 @@ export function settle<P extends { id: string; behind: readonly string[] }>(
     out.push(...from.splice(Math.max(0, from.findIndex(ready)), 1));
   }
   return out;
+}
+
+/**
+ * Which slot each pick fills in the draft as it stands (TASK-301), by `fillRecipe`'s own rule, so the draft says what the
+ * recipe will once it is accepted: a swap, or a kept book moved back to its place, can change who comes first. `taken`
+ * is how many of each slot the quarter's own books fill; they come before every pick. By position, from 1.
+ */
+export function fillPlaces(
+  slots: readonly { position: number; count: number }[], taken: Readonly<Record<number, number>>,
+  picks: readonly { id: string; meets: readonly number[] }[],
+): { fills: Map<string, number>; open: Map<number, number> } {
+  const fills = new Map<string, number>();
+  const open = new Map<number, number>();
+  for (const { position, count } of slots) {
+    let left = Math.max(0, count - (taken[position] ?? 0));
+    for (const p of picks) {
+      if (left === 0) break;
+      if (fills.has(p.id) || !p.meets.includes(position)) continue;
+      fills.set(p.id, position);
+      left--;
+    }
+    open.set(position, left);
+  }
+  return { fills, open };
 }

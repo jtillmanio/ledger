@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import BookPlace from "@/components/BookPlace";
 import type { DraftPickRow, QuarterDraft, QuarterSwap } from "@/db/queries";
 import { subParts } from "@/lib/format";
-import { settle } from "@/lib/plan-draft";
+import { fillPlaces, settle } from "@/lib/plan-draft";
 import { kWords } from "@/lib/plan-rail";
 import { PLAN_LENGTH_WORDS, type PlanLength } from "@/lib/plan-filters";
 import { slotWord } from "@/lib/plan-recipe";
@@ -25,8 +25,9 @@ type Shown = {
   kept: ReadonlySet<string>;
   /** The title each swapped-in book took the place of. */
   instead: Readonly<Record<string, string>>;
-  /** A pick was swapped or dropped since the last answer, so an open slot's reason no longer holds. */
-  touched: boolean;
+  /** Why an open slot's reason no longer holds, or null while it does: a pick was swapped or dropped since the last
+   * answer (`changed`), or *Reshuffle* found nothing new and swapped one (`looked`). */
+  touched: "changed" | "looked" | null;
   /** Books were dropped, so *no short book* means no other one. */
   passed: boolean;
   /** What a redraw let go, or went with a pick: a line under the total. */
@@ -38,7 +39,7 @@ type Shown = {
   focus: FocusTo | null;
 };
 const NOTHING: Shown = {
-  picks: null, slots: [], names: {}, kept: new Set(), instead: {}, touched: false, passed: false, notice: null, note: null, error: null, focus: null,
+  picks: null, slots: [], names: {}, kept: new Set(), instead: {}, touched: null, passed: false, notice: null, note: null, error: null, focus: null,
 };
 
 /** A refusal's own line, from a 409. */
@@ -76,19 +77,16 @@ function neededBy(picks: readonly DraftPickRow[], id: string): string[] {
   return picks.filter((p) => out.has(p.id)).map((p) => p.id);
 }
 
-/** How many places of each slot are open now, by its position: the answer's, less what was dropped or swapped since. */
-function openPlaces(slots: QuarterDraft["slots"], planned: Readonly<Record<number, number>>, picks: readonly DraftPickRow[]) {
-  return new Map(slots.map((s) => [
-    s.position, Math.max(0, s.count - (planned[s.position] ?? 0) - picks.filter((p) => p.slot === s.position).length),
-  ]));
-}
+const sameBooks = (a: readonly DraftPickRow[], b: readonly DraftPickRow[]) =>
+  a.length === b.length && a.every((p) => b.some((x) => x.id === p.id));
 
 /**
  * *Draft my quarter*'s state on the open sheet (task 5.61, TASK-301, F-65, D-253): the draft `GET /api/plan/draft`
  * answers, what was kept and passed over, and the verbs. Nothing is stored and nothing is written until `add`; closing
  * the sheet drops it all. A newer ask makes an older answer stale (`turn`), so a filter changed mid-swap wins.
  *
- * - `redraw` asks again with the same seed: the filters or the recipe changed, or a book was placed elsewhere.
+ * - `redraw` asks again with the same seed; `changed` does so if a draft is open now, whichever render it is called
+ *   from: the filters, the recipe or the quarter's books changed.
  * - `reshuffle` tries further seeds until a pick changes, then a swap, so it changes one whenever another fits.
  * - `leave` hides the draft and remembers what was kept, for an open slot's list; `close` forgets it all.
  */
@@ -108,6 +106,7 @@ export function useQuarterDraft({ period, filterQuery, onAdded }: {
   const [planned, setPlanned] = useState<Readonly<Record<number, number>>>({});
   // As last set, for an answer that lands after the render that asked.
   const now = useRef<Shown>(NOTHING);
+  const isOn = useRef(false);
   const turn = useRef(0);
   const working = useRef(false);
   const writing = useRef(false);
@@ -154,6 +153,12 @@ export function useQuarterDraft({ period, filterQuery, onAdded }: {
     }
   }
 
+  /** An answer's slots and why each is open, which hold until a pick is swapped or dropped. */
+  function takeSlots(d: QuarterDraft) {
+    const ids = new Set(d.picks.map((p) => p.id));
+    setPlanned(Object.fromEntries(d.slots.map((s) => [s.position, s.books.filter((b) => !ids.has(b.id)).length])));
+    show({ slots: d.slots, names: d.names, touched: null, passed: memory.current.dropped.length > 0 });
+  }
   /** Lay an answer over the draft: kept picks in their places, and what was let go said. */
   function lay(d: QuarterDraft, lead: string, focus: FocusTo | null = null) {
     learn(d.picks);
@@ -166,30 +171,30 @@ export function useQuarterDraft({ period, filterQuery, onAdded }: {
       if (u.why === "waits") return `${title} was let go: it comes after ${titleOf(u.for)}, which isn’t in the draft.`;
       return u.why === "filter" ? `${title} is out while these filters are on.` : `${title} was let go: it can’t be drafted any more.`;
     }).join(" ");
-    const ids = new Set(d.picks.map((p) => p.id));
-    setPlanned(Object.fromEntries(d.slots.map((s) => [s.position, s.books.filter((b) => !ids.has(b.id)).length])));
-    show({ picks, slots: d.slots, names: d.names, kept, touched: false, passed: memory.current.dropped.length > 0,
-      notice: notice || null, note: null, error: null, focus });
+    // *Swapped in for Beta* stays only with a book that stayed: this answer may hold Beta again.
+    const instead = Object.fromEntries(Object.entries(now.current.instead).filter(([id]) => was.has(id) && kept.has(id)));
+    show({ picks, kept, instead, notice: notice || null, note: null, error: null, focus });
+    takeSlots(d);
     setSaid([lead, notice, picks.length > 0 ? tally(picks) : ""].filter(Boolean).join(" "));
   }
 
-  const drawFailed = (e: unknown) => show({
-    error: { line: e instanceof Refused ? e.message : "Couldn’t draft the quarter.", retry: true, changed: null },
-  });
   const redraw = (lead = "A new draft.", focus: FocusTo | null = null) => run(async (live) => {
     show({ error: null });
     const d = await readDraft(memory.current.seed);
     if (live()) lay(d, lead, focus);
-  }, drawFailed);
+  }, (e) => show({ focus, error: { line: e instanceof Refused ? e.message : "Couldn’t draft the quarter.", retry: true, changed: null } }));
+  const changed = () => { if (isOn.current) void redraw(); };
 
   function forget() {
     turn.current++;
     working.current = false;
     setBusy(false);
+    isOn.current = false;
     setOn(false);
     setSaid("");
   }
   function start() {
+    isOn.current = true;
     setOn(true);
     show({ ...NOTHING, kept: now.current.kept });
     void redraw("A draft.");
@@ -202,17 +207,16 @@ export function useQuarterDraft({ period, filterQuery, onAdded }: {
   const leave = forget;
 
   /** Put a swap's answer in `out`'s place. */
-  function putIn(out: string, { pick, takenOut, slots }: QuarterSwap, focus: boolean) {
+  function putIn(out: string, { pick, takenOut }: QuarterSwap, touched: "changed" | "looked", focus: boolean) {
     const { picks, kept, instead } = now.current;
     if (!pick || !picks) return null;
     learn([pick]);
     const went = takenOut.map(titleOf);
-    const next = picks.filter((p) => !takenOut.includes(p.id)).map((p) => (p.id === out ? pick : p))
-      .map((p) => (slots && p.id in slots ? { ...p, slot: slots[p.id] } : p));
+    const next = picks.filter((p) => !takenOut.includes(p.id)).map((p) => (p.id === out ? pick : p));
     const notice = went.length > 0
       ? `${named(went)} went too: ${went.length > 1 ? "they come" : "it comes"} after ${titleOf(out)}.` : null;
     show({
-      picks: next, touched: true, notice, note: null, error: null,
+      picks: next, touched, notice, note: null, error: null,
       kept: new Set([...kept].filter((id) => id !== out && !takenOut.includes(id))),
       instead: { ...instead, [pick.id]: titleOf(out) },
       focus: focus ? { at: next.findIndex((p) => p.id === pick.id), verb: "swap" } : null,
@@ -245,17 +249,21 @@ export function useQuarterDraft({ period, filterQuery, onAdded }: {
       }
       // A book no answer holds has been planned or read elsewhere since: the draft without it.
       const lost = tries.length > 0 && before.some((p) => tries.every((d) => !d.picks.some((x) => x.id === p.id)));
-      if (lost) lay(tries[0], "Reshuffled.");
+      // The books are the same, so what it says of the open slots holds; else the fullest answer is the draft now.
+      const same = tries.find((d) => sameBooks(d.picks, before));
+      const relaid = lost || (now.current.touched !== null && !same);
+      if (relaid) lay(tries.reduce((a, b) => (b.picks.length > a.picks.length ? b : a)), "Reshuffled.");
+      else if (same) takeSlots(same);
       for (const p of now.current.picks!.filter((x) => !now.current.kept.has(x.id))) {
         const swap = await readSwap(p.id).catch((e) => { if (e instanceof Refused) return null; throw e; });
         if (!live()) return;
-        const done = swap && putIn(p.id, swap, false);
+        const done = swap && putIn(p.id, swap, "looked", false);
         if (done) {
           setSaid([`Reshuffled. New: ${swap.pick!.title}.`, done.notice, tally(done.next)].filter(Boolean).join(" "));
           return;
         }
       }
-      if (lost) return;
+      if (relaid) return;
       const line = "Nothing else fits, so the draft stays as it was.";
       show({ notice: line });
       setSaid(line);
@@ -268,7 +276,7 @@ export function useQuarterDraft({ period, filterQuery, onAdded }: {
       show({ note: null, notice: null, error: null });
       const got = await readSwap(id);
       if (!live()) return;
-      const done = putIn(id, got, true);
+      const done = putIn(id, got, "changed", true);
       if (done) {
         setSaid([`${got.pick!.title} swapped in for ${titleOf(id)}.`, done.notice, tally(done.next)].filter(Boolean).join(" "));
         return;
@@ -286,13 +294,13 @@ export function useQuarterDraft({ period, filterQuery, onAdded }: {
     const at = picks!.findIndex((p) => p.id === id);
     const next = picks!.filter((p) => !out.has(p.id));
     memory.current.dropped = [...memory.current.dropped, id];
-    const notice = went.length > 0
-      ? `${named(went.map(titleOf))} went too: ${went.length > 1 ? "they come" : "it comes"} after ${titleOf(id)}.` : null;
+    const wentToo = went.length > 0 && `${named(went.map(titleOf))} went too: ${went.length > 1 ? "they come" : "it comes"} after`;
     show({
-      picks: next, kept: new Set([...kept].filter((k) => !out.has(k))), touched: true, notice, note: null, error: null,
+      picks: next, kept: new Set([...kept].filter((k) => !out.has(k))), touched: "changed",
+      notice: wentToo ? `${wentToo} ${titleOf(id)}.` : null, note: null, error: null,
       focus: { at: Math.min(at, next.length - 1), verb: "drop" },
     });
-    setSaid([`${titleOf(id)} dropped.`, notice?.replace(/after [^]*$/, "after it."), next.length > 0 ? tally(next) : "The draft is empty."]
+    setSaid([`${titleOf(id)} dropped.`, wentToo && `${wentToo} it.`, next.length > 0 ? tally(next) : "The draft is empty."]
       .filter(Boolean).join(" "));
   }
 
@@ -347,12 +355,14 @@ export function useQuarterDraft({ period, filterQuery, onAdded }: {
     void redraw("A new draft.", { heading: true });
   }
 
-  const open = openPlaces(shown.slots, planned, shown.picks ?? []);
+  const { fills, open } = fillPlaces(shown.slots, planned, shown.picks ?? []);
   return {
     on, ...shown, busy: busy || adding, said,
     /** The places open in each slot, by its position, once there is a draft: what the recipe draws while one is open. */
     open: on && shown.picks ? open : null,
-    start, close, leave, redraw, reshuffle, swap, drop, keep, add, again,
+    /** The slot each pick fills, by its id. */
+    fills,
+    start, close, leave, redraw, changed, reshuffle, swap, drop, keep, add, again,
   };
 }
 export type QuarterDraftState = ReturnType<typeof useQuarterDraft>;
@@ -407,7 +417,7 @@ export default function PlanDraft({ draft: d, name, fullName, planned, capacity,
   const wait = d.busy || undefined;
   const words = wordsOf(picks ?? []);
   const left = Math.floor(capacity - planned) - words;
-  const wordAt = (position: number | null) => {
+  const wordAt = (position: number | undefined) => {
     const slot = d.slots.find((s) => s.position === position);
     return slot && slotWord(slot, d.names);
   };
@@ -421,13 +431,14 @@ export default function PlanDraft({ draft: d, name, fullName, planned, capacity,
         <p className="pd-sum">
           {n > 0
             ? <>{books(n)} · {kWords(words)}. It would bring {name} to {kWords(planned + words)} of {kWords(capacity)}{left < 0 && <>, over by {kWords(-left)}</>}. Nothing is saved until you add them.</>
+            : d.touched ? <>The draft is empty. Reshuffle looks for other books.</>
             : <>No {d.passed ? "other " : ""}book fits the {kWords(Math.max(0, left))} left in {name}.</>}
         </p>
       )}
       {d.error && (
         <div className="ps-error">
           <p className="neutral-error small" role="alert"><span aria-hidden="true">×</span> {d.error.line}</p>
-          {d.error.retry && <button type="button" className="btn sec sm" aria-disabled={wait} onClick={() => void d.redraw()}>Try again</button>}
+          {d.error.retry && <button type="button" className="btn sec sm" aria-disabled={wait} onClick={() => void d.redraw("A draft.", { heading: true })}>Try again</button>}
           {d.error.changed && <button type="button" className="btn sec sm" aria-disabled={wait} onClick={d.again}>Draft again</button>}
         </div>
       )}
@@ -441,7 +452,7 @@ export default function PlanDraft({ draft: d, name, fullName, planned, capacity,
       {picks && n > 0 && (
         <ul className="ps-rows" aria-labelledby={headingId}>
           {picks.map((p, i) => (
-            <Pick key={p.id} p={p} above={picks.slice(0, i)} fills={wordAt(p.slot)} kept={d.kept.has(p.id)}
+            <Pick key={p.id} p={p} above={picks.slice(0, i)} fills={wordAt(d.fills.get(p.id))} kept={d.kept.has(p.id)}
               instead={d.instead[p.id]} note={d.note?.id === p.id ? d.note : null} wait={wait}
               onKeep={() => d.keep(p.id)} onSwap={() => d.swap(p.id)} onDrop={() => d.drop(p.id)} />
           ))}
@@ -451,8 +462,9 @@ export default function PlanDraft({ draft: d, name, fullName, planned, capacity,
         <div className="pd-open">
           {openSlots.map((s) => (
             <p key={s.position}>
-              {/* What was answered before a swap or a drop no longer says why. */}
-              {d.touched ? <><b>{slotWord(s, d.names)} is open.</b> Reshuffle looks for a book to fill it.</>
+              {/* What was answered before a swap or a drop no longer says why, nor does an answer that had it filled. */}
+              {d.touched === "looked" ? <><b>{slotWord(s, d.names)} stays open.</b> Reshuffle found no book for it.</>
+                : d.touched || s.open === 0 ? <><b>{slotWord(s, d.names)} is open.</b> Reshuffle looks for a book to fill it.</>
                 : <><b>{slotWord(s, d.names)} stays open.</b> {slotReason(s, slotWord(s, d.names), left, filtering, d.passed)}</>}
             </p>
           ))}

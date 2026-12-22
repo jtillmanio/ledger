@@ -22,7 +22,7 @@ const PARAMS = ["period", "seed", "keep", "drop", "draft", "swap"];
  * Draft my quarter (task 5.61, TASK-300, F-65, D-253).
  *
  * - GET `?period=2027-Q1&seed=7` answers a draft (`quarterDraft`): `{ picks, slots, words, left, over, unkept, room,
- *   names }`.
+ *   names }`, each pick with the recipe slots it could fill (`meets`).
  *   `seed` is a whole number, 1 when missing: the same one is the same draft, another reshuffles it. `keep=<book id>`
  *   and `drop=<book id>`, each once a book, are the ones to hold on to and the ones passed over. 5.58's filters narrow
  *   it as they do the suggestions. `unkept` lists a kept book that can't be drafted any more, and why.

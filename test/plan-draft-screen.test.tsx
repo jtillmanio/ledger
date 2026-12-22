@@ -38,7 +38,7 @@ const TITLES: Record<string, string> = { a: "Alpha", b: "Beta", c: "Gamma", d: "
 const row = (id: string, o: Partial<DraftPickRow> = {}): DraftPickRow => ({
   id, title: TITLES[id] ?? id, author: null, universe: null, series: null, seriesPosition: null, authorId: null, seriesId: null,
   universeId: null, status: "to_read", reread: false, unlisted: false, period: null, words: 50_000, estimated: false,
-  reason: "on_deck", detail: "On deck", slot: null, kept: false, after: [], behind: [], ...o,
+  reason: "on_deck", detail: "On deck", slot: null, kept: false, after: [], behind: [], meets: [], ...o,
 });
 const slot = (kind: RecipeSlot["kind"], count: number, value: string | null = null): RecipeSlot => ({ kind, value, count });
 type Slots = QuarterDraft["slots"];
@@ -176,7 +176,7 @@ describe("the draft on the sheet", () => {
   it("each pick says the slot it fills and why it is there; the recipe counts what is drafted", async () => {
     recipe = [slot("length", 2, "short"), slot("reread", 1)];
     onDraft = () => draft(
-      [row("a", { slot: 1 }), row("b", { slot: 2, reread: true, status: "read", detail: "#2 in 2025" }), row("c")],
+      [row("a", { meets: [1] }), row("b", { meets: [2], reread: true, status: "read", detail: "#2 in 2025" }), row("c")],
       { slots: [open(recipe[0], 1, 1), open(recipe[1], 2, 0)] },
     );
     await draw();
@@ -240,6 +240,7 @@ describe("the draft on the sheet", () => {
     fail = false;
     await press("Try again");
     expect(books()).toEqual(["a"]);
+    expect(focused()).toBe("A draft for Q2");
   });
 
   it("the search's matches stand in for it while typed, and it is as it was after", async () => {
@@ -301,7 +302,7 @@ describe("Reshuffle (AC-2)", () => {
 
   it("when no seed changes anything it swaps one you haven't kept, so another that fits is always found", async () => {
     onDraft = () => draft([row("a"), row("b")]);
-    onSwap = (q) => (q.get("swap") === "b" ? { pick: row("e"), takenOut: [], slots: { a: null, e: null } } : { pick: null, takenOut: [] });
+    onSwap = (q) => (q.get("swap") === "b" ? { pick: row("e"), takenOut: [] } : { pick: null, takenOut: [] });
     await draw();
     await start();
     await press("Keep Alpha");
@@ -339,7 +340,7 @@ describe("Reshuffle (AC-2)", () => {
 
 describe("Swap (AC-3)", () => {
   it("puts the next book in its place, says what it replaced, and keeps focus on that row's Swap", async () => {
-    onSwap = () => ({ pick: row("e", { words: 70_000 }), takenOut: [], slots: { a: null, e: null, c: null } });
+    onSwap = () => ({ pick: row("e", { words: 70_000 }), takenOut: [] });
     await draw();
     await start();
     await press("Swap Beta");
@@ -350,6 +351,17 @@ describe("Swap (AC-3)", () => {
     expect(total()).toContain("3 books · 170k. It would bring Q2 to 430k of 760k.");
     expect(said()).toBe("Epsilon swapped in for Beta. 3 books, 170k.");
     expect(focused()).toBe("Swap Epsilon");
+  });
+
+  it("no longer says what it replaced once a redraw may hold that book again", async () => {
+    onSwap = () => ({ pick: row("e"), takenOut: [] });
+    await draw();
+    await start();
+    await press("Swap Beta");
+    onDraft = () => draft([row("e"), row("b"), row("f")]);
+    await press("Reshuffle");
+    expect(books()).toEqual(["e", "b", "f"]);
+    expect(why("e")).toBe("On deck");
   });
 
   it("with nothing else that fits, the pick stays and its row says so", async () => {
@@ -365,7 +377,7 @@ describe("Swap (AC-3)", () => {
 
   it("names the later books of its series that went with it", async () => {
     onDraft = () => draft([row("a"), row("b", { after: ["a"], behind: ["a"], detail: "After Alpha" }), row("c")]);
-    onSwap = () => ({ pick: row("e"), takenOut: ["b"], slots: { e: null, c: null } });
+    onSwap = () => ({ pick: row("e"), takenOut: ["b"] });
     await draw();
     await start();
     await press("Swap Alpha");
@@ -406,8 +418,21 @@ describe("Keep and Drop", () => {
     await start();
     await press("Drop Alpha");
     expect(books()).toEqual([]);
+    // Alpha fits and others may: only an answer can say that nothing does.
+    expect(total()).toBe("The draft is empty. Reshuffle looks for other books.");
     expect(all(".pd-foot button").map((b) => b.textContent)).toEqual(["Not now", "Reshuffle"]);
     expect(focused()).toBe("Reshuffle");
+    onDraft = () => draft([]);
+    await press("Reshuffle");
+    expect(total()).toBe("No other book fits the 500k left in Q2.");
+  });
+
+  it("a title with *after* in it is announced whole", async () => {
+    onDraft = () => draft([row("a"), row("b", { title: "The Day after Tomorrow", after: ["a"], behind: ["a"] }), row("c")]);
+    await draw();
+    await start();
+    await press("Drop Alpha");
+    expect(said()).toBe("Alpha dropped. The Day after Tomorrow went too: it comes after it. 1 book, 50k.");
   });
 
   it("Keep holds the earlier books it needs too, and letting one of those go lets it go", async () => {
@@ -461,13 +486,48 @@ describe("a slot left open (AC-4)", () => {
 
   it("a slot you emptied says Reshuffle can fill it; the recipe counts it open", async () => {
     recipe = [slot("length", 1, "short")];
-    onDraft = () => draft([row("a", { slot: 1 }), row("b")], { slots: [open(recipe[0], 1, 0)] });
+    onDraft = () => draft([row("a", { meets: [1] }), row("b")], { slots: [open(recipe[0], 1, 0)] });
     await draw();
     await start();
     expect(slotLines()).toEqual([]);
     await press("Drop Alpha");
     expect(slotLines()).toEqual(["Short is open. Reshuffle looks for a book to fill it."]);
     expect(by(".pr-head h3")!.textContent).toBe("Your recipe 0 of 1 drafted");
+  });
+
+  it("once Reshuffle has looked and found nothing it says why, not that Reshuffle can fill it", async () => {
+    recipe = [slot("length", 1, "short")];
+    onDraft = (q) => (q.getAll("drop").length === 0
+      ? draft([row("a", { meets: [1] }), row("b")], { slots: [open(recipe[0], 1, 0)] })
+      : draft([row("b")], { slots: [open(recipe[0], 1, 1)] }));
+    await draw();
+    await start();
+    await press("Drop Alpha");
+    await press("Reshuffle");
+    expect(books()).toEqual(["b"]);
+    expect(slotLines()).toEqual(["Short stays open. No other short book fits the 450k left."]);
+    // It swaps another pick instead: the slot has still just been looked for.
+    onSwap = () => ({ pick: row("e"), takenOut: [] });
+    await press("Reshuffle");
+    expect(books()).toEqual(["e"]);
+    expect(slotLines()).toEqual(["Short stays open. Reshuffle found no book for it."]);
+  });
+
+  it("the slots are filled in the draft's order, as the recipe will once it is accepted", async () => {
+    // A kept short book back in second place, behind a new one that is short and by a new author.
+    recipe = [slot("length", 1, "short"), slot("new_author", 1)];
+    const slots = [open(recipe[0], 1, 0), open(recipe[1], 2, 0)];
+    onDraft = (q) => (q.get("seed") === "1" ? draft([row("a", { meets: [2] }), row("b", { meets: [1] })], { slots })
+      : draft([row("b", { meets: [1], kept: true }), row("e", { meets: [1, 2] })], { slots }));
+    await draw();
+    await start();
+    expect(["a", "b"].map(why)).toEqual(["Fills A new author · On deck", "Fills Short · On deck"]);
+    await press("Keep Beta");
+    await press("Reshuffle");
+    expect(books()).toEqual(["e", "b"]);
+    expect(["e", "b"].map(why)).toEqual(["Fills Short · On deck", "On deck"]);
+    expect(slotLines()).toEqual(["A new author is open. Reshuffle looks for a book to fill it."]);
+    expect(by(".pr-head h3")!.textContent).toBe("Your recipe 1 of 2 drafted");
   });
 
   it("under a filter it names how many books fit, and a filter that changes redraws the draft with what was kept", async () => {
@@ -543,6 +603,17 @@ describe("Add these", () => {
     expect(by(".pd-added")).toBeNull();
   });
 
+  it("Ctrl+Z with focus on the line's Undo gives it to the button that drafts", async () => {
+    await draw();
+    await start();
+    await press("Add these 3");
+    expect(focused()).toBe("Undo: take the 3 back out of Q2");
+    act(() => { document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true, cancelable: true })); });
+    await flush();
+    expect(writes().map((w) => w.method)).toEqual(["POST", "DELETE"]);
+    expect(focused()).toBe("Draft my quarter");
+  });
+
   it("an Undo refused says so and keeps the line", async () => {
     onUndo = () => refused("Couldn't undo. Something has changed since.", "changed");
     await draw();
@@ -598,7 +669,42 @@ describe("Add these", () => {
   });
 });
 
+describe("the plan changed while a draft is open", () => {
+  it("a book placed elsewhere on the sheet, or undone, redraws it to the room left, with what was kept", async () => {
+    await draw();
+    await start();
+    await press("Keep Beta");
+    // The page's new figures after a match was placed.
+    onDraft = () => draft([row("b", { kept: true })]);
+    await draw(figures(700_000));
+    expect(drafts()).toHaveLength(2);
+    expect(drafts().at(-1)!.getAll("keep")).toEqual(["b"]);
+    expect(books()).toEqual(["b"]);
+    await draw(figures(700_000));
+    expect(drafts()).toHaveLength(2);
+  });
+
+  it("with no draft open nothing is asked", async () => {
+    await draw();
+    await draw(figures(700_000));
+    expect(drafts()).toEqual([]);
+  });
+});
+
 describe("the recipe changed while a draft is open", () => {
+  it("a recipe saved before it was opened, then undone, redraws it too", async () => {
+    recipe = [slot("length", 1, "short"), slot("reread", 1)];
+    await draw();
+    await press("Change recipe");
+    await click(by('button[aria-label="Move or remove: A reread"]')!);
+    await click(all('[role="menuitem"]').find((m) => m.textContent === "Remove")!);
+    await press("Save recipe");
+    await start();
+    expect(drafts()).toHaveLength(1);
+    await click(document.querySelector<HTMLButtonElement>(".toast-undo")!);
+    expect(drafts()).toHaveLength(2);
+  });
+
   it("redraws the draft to it", async () => {
     recipe = [slot("length", 1, "short"), slot("reread", 1)];
     onDraft = () => draft([row("a")], { slots: recipe.map((s, i) => open(s, i + 1, 1)) });

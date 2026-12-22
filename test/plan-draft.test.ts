@@ -4,8 +4,8 @@
 // Accepting a draft is test/plan-place-many.test.ts; TASK-301 draws the screen.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";
-import { type DraftBook, draftQuarter, settle, swapPick } from "../src/lib/plan-draft";
-import type { RecipeSlot } from "../src/lib/plan-recipe";
+import { type DraftBook, draftQuarter, fillPlaces, settle, swapPick } from "../src/lib/plan-draft";
+import { fillRecipe, meetsSlot, type RecipeSlot } from "../src/lib/plan-recipe";
 import type { QuarterDraft } from "../src/db/queries";
 import { testSql, truncateAll } from "./db";
 
@@ -86,16 +86,24 @@ describe("a slot left open says when a book does fit it (TASK-301 AC-4)", () => 
   });
 });
 
-describe("a swap says which slot each book of the draft fills (TASK-301)", () => {
-  it("counts them as it does the swapped one, so no slot is filled twice", () => {
-    const pool = [
-      plain("both", 50_000, { newAuthor: true }), plain("short", 40_000), plain("other", 45_000),
-    ];
-    const slots = [slot("length", 1, "short"), slot("new_author", 1)];
-    // In this order "short" takes the short slot and "both" the new author's.
-    expect(swap(pool, ["short", "both"], "short", { slots })).toMatchObject({
-      pick: { book: { id: "other" }, slot: 1 }, slots: { other: 1, both: 2 },
-    });
+describe("the slot each pick fills, as the draft stands (TASK-301)", () => {
+  const slots = [slot("length", 1, "short"), slot("new_author", 1)];
+  const short = plain("short", 40_000), both = plain("both", 50_000, { newAuthor: true });
+  const placed = (books: DraftBook[], planned: DraftBook[] = []) => {
+    const taken = Object.fromEntries(fillRecipe(slots, planned).map((s) => [s.position, s.books.length]));
+    const picks = books.map((b) => ({ id: b.id, meets: slots.flatMap((s, i) => (meetsSlot(s, b) ? [i + 1] : [])) }));
+    const got = fillPlaces(slots.map((s, i) => ({ ...s, position: i + 1 })), taken, picks);
+    return { fills: Object.fromEntries(got.fills), open: [...got.open.values()] };
+  };
+  it("follows the order, as the recipe will once it is accepted", () => {
+    expect(placed([short, both])).toEqual({ fills: { short: 1, both: 2 }, open: [0, 0] });
+    expect(placed([both, short])).toEqual({ fills: { both: 1 }, open: [0, 1] });
+    for (const order of [[short, both], [both, short]]) {
+      expect(placed(order).open).toEqual(fillRecipe(slots, order).map((s) => s.open));
+    }
+  });
+  it("after the quarter's own books", () => {
+    expect(placed([both, short], [plain("planned", 60_000)])).toEqual({ fills: { both: 2 }, open: [0, 0] });
   });
 });
 
@@ -407,6 +415,7 @@ describe("the roadmap Check, the draft (AC-1)", () => {
     expect(d.slots.map((s) => ({ open: s.open, books: s.books.map((b) => b.id) }))).toEqual([
       { open: 1, books: [] }, { open: 1, books: ["only-short"] },
     ]);
+    expect(d.picks[0].meets).toEqual([2]);
   });
 
   it("a slot a planned book fills already isn't filled again", async () => {

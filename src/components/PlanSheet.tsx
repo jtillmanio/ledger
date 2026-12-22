@@ -462,6 +462,16 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
   /** The pressed control goes with the redraw: focus goes to the button that drafts, or to the accepted line's Undo. */
   const focusDraft = useRef<"draft" | "added" | null>(null);
 
+  // The plan moved under an open draft: a match or a *Left from* book placed, an Undo, a move on the rail beside it. Its
+  // room and its books may not be what they were, so it is drawn again once the page has the new figures.
+  const planNow = [figures.total, ...figures.quarters].map((p) => `${p.books}:${p.plannedWords}:${p.readBooks}:${p.capacity}`).join();
+  const planSeen = useRef(planNow);
+  useEffect(() => {
+    if (planSeen.current === planNow) return;
+    planSeen.current = planNow;
+    draft.changed();
+  });
+
   const fq = planFilterQuery(filters);
   useEffect(() => {
     // The effect's own cleanup drops an answer to older filters: only the newest request sets anything.
@@ -622,6 +632,8 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
   function onAdded(count: number, takeBack: () => Promise<void>) {
     const undo = async () => {
       await takeBack();
+      // The line goes, and its Undo with it: Ctrl+Z and the toast's Undo leave focus there.
+      if (addedUndo.current && document.activeElement === addedUndo.current) focusDraft.current = "draft";
       setAdded(null);
       setAddedError(null);
       readAgain();
@@ -701,7 +713,7 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
    * nothing asks nothing.
    */
   function changeFilters(next: PlanFilterSet, name?: string | null) {
-    if (changeFiltersOnly(next, name) && draft.on) void draft.redraw();
+    if (changeFiltersOnly(next, name)) draft.changed();
   }
   function changeFiltersOnly(next: PlanFilterSet, name?: string | null): boolean {
     const same = planFilterQuery(next) === planFilterQuery(filtersRef.current);
@@ -840,7 +852,7 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
       <Budget target={target} figures={figures} />
       {quarter && (
         <PlanRecipe target={target} read={`${recipeReads}:${quarter.books}:${quarter.plannedWords}:${quarter.readBooks}`}
-          onSlot={showSlot} drafted={draft.open} onChanged={() => { if (draft.on) void draft.redraw(); }} />
+          onSlot={showSlot} drafted={draft.open} onChanged={draft.changed} />
       )}
       {/* The filters (task 5.58): the row, the panel and what is in force; the count is not drawn while matches stand in. */}
       <PlanFilters target={target} filters={filters} genreName={genreName} onFilters={changeFilters}

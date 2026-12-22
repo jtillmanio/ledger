@@ -8,7 +8,7 @@ import type { Row } from "postgres";
 import { DEFAULT_WORDS_PER_PAGE } from "@/lib/book-add";
 import { PLAN_LENGTHS, type PlanFilters, type PlanLength, type PlanOwned, type PlanSeries, type PlanSlot } from "@/lib/plan-filters";
 import { type Draft, type DraftBook, type DraftPick, draftQuarter, type Swap, swapPick } from "@/lib/plan-draft";
-import { fillRecipe, type FilledSlot, type RecipeBook, type RecipeSlot } from "@/lib/plan-recipe";
+import { fillRecipe, type FilledSlot, meetsSlot, type RecipeBook, type RecipeSlot } from "@/lib/plan-recipe";
 import { parseBookListSort, parseSort, type BookList, type Dir, type Sort } from "@/lib/library-sort";
 import type { Kind } from "@/lib/inbox";
 import type { ListSort } from "@/lib/list-sort";
@@ -3743,6 +3743,8 @@ export type DraftPickRow = Omit<PlanSuggestion, "reason" | "rank" | "follows"> &
   reason: SuggestionReason | "everything";
   /** The draft's books before it that it must come after: `after`'s, and the earlier ones of its series On deck. */
   behind: string[];
+  /** Every slot of the recipe it could fill once planned, by position: which one it fills depends on the books before it. */
+  meets: number[];
 };
 
 /** A quarter's draft: `draftQuarter`'s answer, its picks as rows, and the room it had to fill. */
@@ -3851,7 +3853,7 @@ async function draftStart(userId: string, period: string, today: string, filters
 
 /** A pick as the sheet draws it, `above` the draft's books before it. It says why it is there: after the book of its series it follows in the draft, else its
  * suggestion's own line, else where it comes from. */
-function pickRow({ book, slot, kept, after }: DraftPick<PoolBook>, above: PoolBook[]): DraftPickRow {
+function pickRow({ book, slot, kept, after }: DraftPick<PoolBook>, above: PoolBook[], slots: readonly RecipeSlot[]): DraftPickRow {
   const { id, title, author, universe, series, seriesPosition, authorId, seriesId, universeId, status, reread, unlisted,
     period, words, estimated, reason } = book;
   const before = above.filter((b) => book.waitsFor.includes(b.id) || book.comesAfter.includes(b.id));
@@ -3859,7 +3861,8 @@ function pickRow({ book, slot, kept, after }: DraftPick<PoolBook>, above: PoolBo
   const detail = follows ? `After ${follows.title}` : book.detail
     ?? (reread ? "A book you've read" : unlisted ? "In your library, not on your list" : "On your to-read list");
   return { id, title, author, universe, series, seriesPosition, authorId, seriesId, universeId, status, reread, unlisted,
-    period, words, estimated, reason, detail, slot, kept, after, behind: before.map((b) => b.id) };
+    period, words, estimated, reason, detail, slot, kept, after, behind: before.map((b) => b.id),
+    meets: slots.flatMap((s, i) => (meetsSlot(s, book) ? [i + 1] : [])) };
 }
 
 /**
@@ -3874,7 +3877,7 @@ export async function quarterDraft(
   const draft = draftQuarter({ ...start, ...ask, keep });
   return {
     ...draft, room: start.room, names: await recipeGenreNames(start.slots),
-    picks: draft.picks.map((p, i, all) => pickRow(p, all.slice(0, i).map((a) => a.book))),
+    picks: draft.picks.map((p, i, all) => pickRow(p, all.slice(0, i).map((a) => a.book), start.slots)),
     slots: draft.slots.map((s) => ({ ...s, books: s.books.map(fillBook) })),
   };
 }
@@ -3891,7 +3894,7 @@ export async function quarterSwap(
   const swap = swapPick({ ...start, ...ask, draft, out });
   if (!swap) return null;
   const above = draft.slice(0, draft.indexOf(out)).flatMap((id) => start.pool.find((b) => b.id === id) ?? []);
-  return { ...swap, pick: swap.pick && pickRow(swap.pick, above) };
+  return { ...swap, pick: swap.pick && pickRow(swap.pick, above, start.slots) };
 }
 
 /** The volume map's size for Settings' *N rules · M series* (task 2.0): derived, never stored. */
