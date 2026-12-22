@@ -1,7 +1,7 @@
 ---
 id: TASK-289
 title: 5.56 Your own title or author on a Hardcover book (2 of 3) — typing your own title or author
-status: In progress
+status: Review
 depends_on: [TASK-288]
 size: M
 model: sonnet
@@ -32,7 +32,7 @@ You can change a Hardcover result's title or author before adding it, and any bo
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves the add under your own title with Hardcover's details, and the browser half's editing):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves the add under your own title with Hardcover's details, and the browser half's editing):
 (proposed; the owner agrees it by merging or edits it first)
 `npm test`: adding Hardcover's *Harry Potter and the Philosopher's Stone*
 under *Harry Potter and the Sorcerer's Stone* saves your title with
@@ -45,10 +45,10 @@ syncs update it as they do today; its Undo puts yours back. A book whose
 name you never typed follows Calibre as now. In the browser (0.11) at 390
 and 1280px: the title is edited before the add and on the sheet, the
 Inbox row opens the list and goes once it is empty; axe passes.
-- [ ] AC-2: Given an edited title that matches a book you have by the same author, the result says it is in your library and the add reuses that book.
-- [ ] AC-3: Given an empty title, the field says *Title is required* beneath it and nothing is sent.
-- [ ] AC-4: Given a title changed on the sheet, the page behind it shows the new title once the sheet closes; Undo puts the old one back in both.
-- [ ] AC-5: The edit fields: the UX floor (`docs/04-design.md` § 10) is met: labels above them, 44px controls on the phone, Esc closing the edit and not the sheet, errors tied to their field; contrast holds in light and dark; nothing resolves to `--danger`; screenshots at each `ui.viewports` width.
+- [x] AC-2: Given an edited title that matches a book you have by the same author, the result says it is in your library and the add reuses that book.
+- [x] AC-3: Given an empty title, the field says *Title is required* beneath it and nothing is sent.
+- [x] AC-4: Given a title changed on the sheet, the page behind it shows the new title once the sheet closes; Undo puts the old one back in both.
+- [x] AC-5: The edit fields: the UX floor (`docs/04-design.md` § 10) is met: labels above them, 44px controls on the phone, Esc closing the edit and not the sheet, errors tied to their field; contrast holds in light and dark; nothing resolves to `--danger`; screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -74,7 +74,8 @@ Inbox row opens the list and goes once it is empty; axe passes.
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
 - Candidate decision (amends D-264 (2)): a name typed on the sheet for a book with a Hardcover id and no Calibre id keeps the name it had as its `hardcover` row (approved at plan) → docs/review/decisions.md § D-266
-- An add (Search, By hand, a paste) with an author in no Latin letter saves them under the shared id `unknown`, so two such authors become one; the sheet's edit now refuses such a name → not tracked: older than this task, and rare; say if you add such authors
+- Candidate decision: the book's own author respelled is refused, saying the spelling on file, and an add uses it (found in review) → docs/OWNER-CHECKLIST.md § Approvals from follow-ups
+- An add (Search, By hand, a paste) with an author in no Latin letter saves them under the shared id `unknown`, so two such authors become one; the sheet's typed edit refuses such a name, *Use Calibre's* doesn't → not tracked: older than this task, and rare; say if you add such authors
 - A book with no author can't have its title changed on the sheet without giving it an author, since a book is its title and author (D-61) → not tracked: TASK-288's rule, kept
 
 ## Plan
@@ -114,7 +115,7 @@ _Approved by the owner at the start of the session ("approve plan with recommend
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 FAIL(4 mockup frame counts) → R2 PASS (the two files; the rest of the suite had passed) | Browser specs R1 FAIL(3: a class name used twice, two test slips) → R2 PASS | Spec R1 CHANGES (an author respelled said it saved and hadn't) → R2 CHANGES (a title-only edit could mark the author yours) → fixed | Schema R1 CHANGES (the same, and it bypassed D-61's check) → R2 CHANGES (as spec's R2) → fixed | Audit R1 PASS | UI: the browser specs at every width, light and dark, and their screenshots read by the implementer; ui-verifier not run (the worktree may not read `.env`), so not independent
 
 ## Blocked
 
@@ -122,7 +123,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 2
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0
