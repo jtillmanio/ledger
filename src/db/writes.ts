@@ -4090,27 +4090,29 @@ export async function setBookName(
  * made by name), and the name is no longer yours, so later syncs update it as they do today (D-87). Refuses, writing
  * nothing, a title and author another live book has (`taken`, naming it, D-61). Null, writing nothing, when the book
  * is missing or soft-deleted, has no name from that source (or, for the author, the source has none), or that field
- * isn't yours.
+ * isn't yours. `both` takes the title and the author in one write, with one undo (TASK-290), and needs both to be yours.
  */
 export async function useSourceName(
-  bookId: string, source: NameSource, field: "title" | "author",
+  bookId: string, source: NameSource, field: "title" | "author" | "both",
 ): Promise<NameChange | NameTaken | null> {
+  const takes = { title: field !== "author", author: field !== "title" };
   return db.transaction(async (tx) => {
     await addLock(tx);
     const was = await lockName(tx, bookId);
-    if (!was || !(field === "title" ? was.titleByHand : was.authorByHand)) return null;
+    if (!was || (takes.title && !was.titleByHand) || (takes.author && !was.authorByHand)) return null;
     const [theirs] = await tx.select().from(bookSourceNames)
       .where(and(eq(bookSourceNames.bookId, bookId), eq(bookSourceNames.source, source)));
     // A source with no author ("") has no author to take.
-    if (!theirs || (field === "author" && !theirs.author)) return null;
-    const title = field === "title" ? theirs.title : was.title;
+    if (!theirs || (takes.author && !theirs.author)) return null;
+    const title = takes.title ? theirs.title : was.title;
     // By the name that author has here, so the check below sees their books.
-    const author = field === "author" ? (await authorHad(tx, theirs.author))?.name ?? theirs.author : was.author;
+    const author = takes.author ? (await authorHad(tx, theirs.author))?.name ?? theirs.author : was.author;
     const taken = await nameTaken(tx, bookId, title, author);
     if (taken) return taken;
-    const now: BookName = field === "title"
-      ? { ...nameOf(was), title, titleByHand: false }
-      : { ...nameOf(was), authorId: author === was.author ? was.authorId : await authorNamed(tx, author), authorByHand: false };
+    const now: BookName = {
+      title, titleByHand: was.titleByHand && !takes.title,
+      authorId: author === was.author ? was.authorId : await authorNamed(tx, author), authorByHand: was.authorByHand && !takes.author,
+    };
     await tx.update(books).set(now).where(eq(books.id, bookId));
     return { bookId, prior: nameOf(was), now };
   });
@@ -4136,6 +4138,44 @@ export async function undoBookName(change: NameChange): Promise<boolean | null> 
     if (had && (await nameTaken(tx, change.bookId, prior.title, had.name))) return false;
     await tx.update(books).set(nameOf(prior)).where(eq(books.id, change.bookId));
     return true;
+  });
+}
+
+/**
+ * *Keep mine* (task 5.56, TASK-290, D-251): what this source calls the book is no longer listed, on the sheet or in the
+ * Inbox, until the source's name changes (the sync then clears `hidden`). `shown` is the name you were shown, the title,
+ * the author or both: false, writing nothing, when the source calls the book something else by now, has no name for it,
+ * or differs in a field that wasn't shown, so a press never hides a name you didn't see. True when it was hidden already;
+ * null when the book is missing or soft-deleted. Your title and author are left as they are. Takes the add lock, as the
+ * sync does, then the book's: the sync writes the source's row before the book's, so the book's alone could deadlock.
+ */
+export async function keepBookName(
+  bookId: string, source: NameSource, shown: { title?: string; author?: string },
+): Promise<boolean | null> {
+  return db.transaction(async (tx) => {
+    await addLock(tx);
+    const book = await lockName(tx, bookId);
+    if (!book) return null;
+    const at = and(eq(bookSourceNames.bookId, bookId), eq(bookSourceNames.source, source));
+    const [theirs] = await tx.select().from(bookSourceNames).where(at);
+    if (!theirs) return false;
+    const differs = (mine: boolean, yours: string, name: string) => mine && name !== "" && yours.toLowerCase() !== name.toLowerCase();
+    const seen = (was: string | undefined, name: string, differsNow: boolean) => was === undefined ? !differsNow : was === name;
+    if (!seen(shown.title, theirs.title, differs(book.titleByHand, book.title, theirs.title))
+      || !seen(shown.author, theirs.author, differs(book.authorByHand, book.author, theirs.author))) return false;
+    await tx.update(bookSourceNames).set({ hidden: true }).where(at);
+    return true;
+  });
+}
+
+/** *Keep mine*'s undo (TASK-290): the source's name is listed again. False when it has none; null when the book is gone. */
+export async function unkeepBookName(bookId: string, source: NameSource): Promise<boolean | null> {
+  return db.transaction(async (tx) => {
+    await addLock(tx);
+    if (!(await lockBook(tx, bookId))) return null;
+    const back = await tx.update(bookSourceNames).set({ hidden: false })
+      .where(and(eq(bookSourceNames.bookId, bookId), eq(bookSourceNames.source, source))).returning({ bookId: bookSourceNames.bookId });
+    return back.length > 0;
   });
 }
 

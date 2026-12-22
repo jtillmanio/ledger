@@ -5,7 +5,7 @@ import CarriedNotice from "@/components/CarriedNotice";
 import Capture, { ResolvePick, WriteNote } from "@/components/Capture";
 import { CloseOpener } from "@/components/QuarterCloseSheet";
 import { carryOnRender, carrySkipped } from "@/db/carry";
-import { lastTouchedRun, parkedReview, planReminder, quarterClose, startedSeriesCount, unresolvedNotes } from "@/db/queries";
+import { bookNameDifferences, lastTouchedRun, parkedReview, planReminder, quarterClose, startedSeriesCount, unresolvedNotes } from "@/db/queries";
 import { requireUserId } from "@/lib/auth";
 import { today } from "@/lib/finish-date";
 import { quarterName } from "@/lib/format";
@@ -13,6 +13,7 @@ import {
   jotted, parkedMedia, parkedReviewLine, planReminderHref, planReminderLine, resolveHref, STARTED_HREF, startedSeriesLine,
 } from "@/lib/inbox";
 import { folds, leftFrom } from "@/lib/quarter-close";
+import { NAMES_HREF, namesWaiting } from "@/lib/source-names";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Inbox · Ledger" };
@@ -30,7 +31,9 @@ export const metadata: Metadata = { title: "Inbox · Ledger" };
  * (a button: it opens the review's sheet) above the plan's, unless the plan is due for the quarter they move into, when the
  * Plan row carries it (*· 2 left from Q4*; task 5.35, TASK-214, D-210). While any series you were partway through waits
  * for its one review, a *Series you've started* row (*84 series to decide*, **Review** a link to `/books/started`) sits
- * under *Parked review*, counted too (task 5.37, TASK-218, D-218). A render on or after a quarter's first day runs the
+ * under *Parked review*, counted too (task 5.37, TASK-218, D-218). While Calibre or Hardcover calls any book something other than the name you
+ * typed, one *Book names* row for all of them (*2 books are named differently in Calibre*, **Review** a link to their
+ * list on the Calibre page) sits under it, counted too (task 5.56, TASK-290, D-251). A render on or after a quarter's first day runs the
  * carry first, as the books dashboard's does. The
  * queries go out together (task 0.9).
  */
@@ -38,15 +41,17 @@ export default async function Inbox({ searchParams }: { searchParams?: Promise<{
   const userId = await requireUserId();
   const day = today();
   const carried = await carryOnRender(userId, day, carrySkipped((await searchParams)?.carry));
-  const [notes, lastRun, review, planDue, closing, started] = await Promise.all([
+  const [notes, lastRun, review, planDue, closing, started, named] = await Promise.all([
     unresolvedNotes(userId), lastTouchedRun(userId), parkedReview(userId), planReminder(userId, day), quarterClose(userId, day),
-    startedSeriesCount(userId, day),
+    startedSeriesCount(userId, day), bookNameDifferences(),
   ]);
   const noRun = "No run to add issues to yet";
   const close = { quarter: closing.quarter, into: closing.into, due: closing.due, left: closing.decide.length };
   const folded = folds(planDue, close);
   const closeRow = close.due && !folded;
-  const waiting = notes.length + (review.due ? 1 : 0) + (planDue ? 1 : 0) + (closeRow ? 1 : 0) + (started > 0 ? 1 : 0);
+  const names = namesWaiting(named);
+  const waiting = notes.length + (review.due ? 1 : 0) + (planDue ? 1 : 0) + (closeRow ? 1 : 0) + (started > 0 ? 1 : 0)
+    + (names.books > 0 ? 1 : 0);
 
   return (
     <main>
@@ -103,6 +108,15 @@ export default async function Inbox({ searchParams }: { searchParams?: Promise<{
                     <span className="rs"><span className="bdg dn">books</span> {startedSeriesLine(started)}</span>
                   </span>
                   <Link prefetch={false} href={STARTED_HREF} className="btn sec sm" aria-label="Review series you've started">Review</Link>
+                </li>
+              )}
+              {names.books > 0 && (
+                <li className="row note names-review">
+                  <span className="rb">
+                    <span className="rh"><span className="rt">Book names</span></span>
+                    <span className="rs"><span className="bdg dn">books</span> {names.line}</span>
+                  </span>
+                  <Link prefetch={false} href={NAMES_HREF} className="btn sec sm" aria-label="Review books named differently">Review</Link>
                 </li>
               )}
               {notes.map((n) => {

@@ -27,6 +27,7 @@ When the Calibre sync is holding a book for the owner's decision, the Inbox says
 - Design: `design/mockups.html` `data-id="capture"` (the Inbox's *Unresolved* rows; `design/mockups-index.md` § `capture`). `ui.redrawFiles` lists both, so the frame gains the row in this PR, as TASK-218 drew its row.
 - Size: data access (one query) and UI. Kept whole like TASK-218: the files past eight are the Inbox-rendering tests' query mocks (`test/plan-reminder.test.ts`, `test/quarter-close-screens.test.ts`), each a one-line addition.
 - Decisions: D-89, D-133, D-105, D-218, D-224.
+- *From TASK-290 (5.56, PR #533):* the Inbox now has a *Book names* row (*2 books are named differently in Calibre*, `li.names-review`) under *Series you've started*, for books whose name you typed, not held ones: keep this task's *Calibre* row and its *N books waiting for a decision* wording apart from it (D-269). `/inbox` is at `{ queries: 8, waves: 2 }` in `test/query-budget.test.ts`. Its **Review** needs adding to the phone's 44px rule in `src/app/globals.css` (`.row.note.… .btn`), which lists each row by class.
 
 ## Acceptance criteria
 

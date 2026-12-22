@@ -4,7 +4,10 @@
 // what Hardcover and Calibre call it (book_source_names), so it never makes a
 // second one, and never replaces your name; *Use Calibre's* takes a source's name
 // back, with its Undo; whether a name differs is derived (bookNameDifferences).
-// The fields are TASK-289's and the notices TASK-290's.
+// *Keep mine* hides a difference until the source's name changes (TASK-290). The
+// fields are TASK-289's (test/book-name.test.ts), the Inbox row and the Calibre
+// page's list test/calibre-page.test.tsx's.
+import postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";
 import type { CalibreRecord, SyncResult } from "../src/db/calibre-sync";
@@ -74,11 +77,31 @@ async function sources(bookId: string) {
   return [...await sql`SELECT source, title, author, hidden FROM book_source_names WHERE book_id = ${bookId} ORDER BY source`];
 }
 
-const differences = (bookId?: string) => queries.bookNameDifferences(bookId);
+/** What is listed, without the book's own title and `hidden`, which the last test reads. */
+const differences = async (bookId?: string) => (await queries.bookNameDifferences(bookId))
+  .map(({ bookId: id, source, field, yours, theirs }) => ({ bookId: id, source, field, yours, theirs }));
 
-/** *Keep mine* is TASK-290's write; the stored half of it, here. */
-async function keepMine(bookId: string, source: string) {
-  await sql`UPDATE book_source_names SET hidden = true WHERE book_id = ${bookId} AND source = ${source}`;
+/** *Keep mine* on a source's title, as its line showed it. */
+async function keepMine(bookId: string, source: "calibre" | "hardcover", title = PHILOSOPHER) {
+  expect(await writes.keepBookName(bookId, source, { title })).toBe(true);
+}
+
+/** Runs `work` in a transaction on a second connection to the TEST database, then commits it, as test/parked.test.ts does. */
+async function whileHolding(work: (t: postgres.TransactionSql, blocked: () => Promise<void>) => Promise<void>) {
+  const other = postgres(requireTestUrl({ TEST_DATABASE_URL: process.env.TEST_DATABASE_URL }), { max: 1, prepare: false, onnotice: () => {} });
+  const blocked = async () => {
+    for (let i = 0; i < 200; i++) {
+      const [{ n }] = await sql`SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+      if (n > 0) return;
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    throw new Error("the write under test never blocked");
+  };
+  try {
+    await other.begin((t) => work(t, blocked));
+  } finally {
+    await other.end();
+  }
 }
 
 function changeOf(r: Awaited<ReturnType<typeof writes.useSourceName>>): NameChange {
@@ -179,6 +202,86 @@ describe("AC-1: your own title on a Hardcover book, through every sync", () => {
     await writes.setBookName(id, { title: "Sorcerer's Stone" });
     expect(await writes.undoBookName(first)).toBe(false);
     expect(await bookRow(id)).toMatchObject({ title: "Sorcerer's Stone" });
+  });
+});
+
+describe("Keep mine and its undo (TASK-290)", () => {
+  it("hides that source alone, leaving your name; Undo lists it again", async () => {
+    const id = await addTyped();
+    await sync(record(7, PHILOSOPHER));
+    const before = await bookRow(id);
+    await keepMine(id, "calibre");
+    expect((await differences()).map((d) => d.source)).toEqual(["hardcover"]);
+    expect(await bookRow(id)).toEqual(before);
+    // The sheet still has it, marked, so its form can offer *Use Calibre's*.
+    expect((await queries.bookNameDifferences(id, { hidden: true })).map((d) => [d.source, d.title, d.hidden]))
+      .toEqual([["calibre", SORCERER, true], ["hardcover", SORCERER, false]]);
+    expect(await writes.unkeepBookName(id, "calibre")).toBe(true);
+    expect((await differences()).map((d) => d.source)).toEqual(["calibre", "hardcover"]);
+  });
+
+  it("is refused, hiding nothing, for a name the source no longer uses, title or author, and for a source with none", async () => {
+    const id = await addTyped();
+    expect(await writes.keepBookName(id, "calibre", { title: PHILOSOPHER })).toBe(false);
+    expect(await writes.unkeepBookName(id, "calibre")).toBe(false);
+    await sync(record(7, PHILOSOPHER));
+    await sync(record(7, "Philosopher's Stone", "Jo Rowling"));
+    expect(await writes.keepBookName(id, "calibre", { title: PHILOSOPHER })).toBe(false);
+    expect(await writes.keepBookName(id, "calibre", { title: "Philosopher's Stone", author: ROWLING })).toBe(false);
+    expect((await sources(id)).map((s) => s.hidden)).toEqual([false, false]);
+    expect(await writes.keepBookName(id, "calibre", { title: "Philosopher's Stone", author: "Jo Rowling" })).toBe(true);
+  });
+
+  it("is refused when the source now differs in a field the line didn't show, until that one is shown too", async () => {
+    const id = await addTyped();
+    await sync(record(7, PHILOSOPHER));
+    // Your author is yours but Calibre's too, so the line shows the title alone; then Calibre's author changes.
+    await sql`UPDATE books SET author_by_hand = true WHERE id = ${id}`;
+    expect((await differences()).filter((d) => d.source === "calibre").map((d) => d.field)).toEqual(["title"]);
+    await sync(record(7, PHILOSOPHER, "Jo Rowling"));
+    expect(await writes.keepBookName(id, "calibre", { title: PHILOSOPHER })).toBe(false);
+    expect((await differences()).filter((d) => d.source === "calibre").map((d) => d.field)).toEqual(["title", "author"]);
+    expect(await writes.keepBookName(id, "calibre", { title: PHILOSOPHER, author: "Jo Rowling" })).toBe(true);
+  });
+
+  it("waits for a sync that is running before it touches the book, then sees the name it left: refused, no deadlock", async () => {
+    const id = await addTyped();
+    await sync(record(7, PHILOSOPHER));
+    let keeping!: Promise<boolean | null>;
+    // The sync's order: the add lock, the source's row, then the book's.
+    await whileHolding(async (t, blocked) => {
+      await t`SELECT pg_advisory_xact_lock(hashtext('ledger:add-books'))`;
+      await t`UPDATE book_source_names SET title = 'Renamed' WHERE book_id = ${id} AND source = 'calibre'`;
+      keeping = writes.keepBookName(id, "calibre", { title: PHILOSOPHER });
+      await blocked();
+      await t`UPDATE books SET page_count = 310 WHERE id = ${id}`;
+    });
+    expect(await keeping).toBe(false);
+    expect((await sources(id)).find((r) => r.source === "calibre")).toMatchObject({ title: "Renamed", hidden: false });
+  }, 20000);
+
+  it("a soft-deleted book is null for both, and nothing changes", async () => {
+    const id = await addTyped();
+    await sql`UPDATE books SET deleted_at = now() WHERE id = ${id}`;
+    expect(await writes.keepBookName(id, "hardcover", { title: PHILOSOPHER })).toBeNull();
+    expect(await writes.unkeepBookName(id, "hardcover")).toBeNull();
+    expect((await sources(id)).map((s) => s.hidden)).toEqual([false]);
+  });
+});
+
+describe("Use Calibre's when its title and author both differ (TASK-290)", () => {
+  it("takes both in one write, neither yours any more, and one Undo puts both back", async () => {
+    const id = await addTyped();
+    await sync(record(7, PHILOSOPHER));
+    // The author is still Calibre's, so there are not two of yours to take.
+    expect(await writes.useSourceName(id, "calibre", "both")).toBeNull();
+    await writes.setBookName(id, { author: "Jo Rowling" });
+    const mine = await bookRow(id);
+    const used = changeOf(await writes.useSourceName(id, "calibre", "both"));
+    expect(await bookRow(id)).toMatchObject({ title: PHILOSOPHER, author: ROWLING, title_by_hand: false, author_by_hand: false });
+    expect(await differences()).toEqual([]);
+    expect(await writes.undoBookName(used)).toBe(true);
+    expect(await bookRow(id)).toEqual(mine);
   });
 });
 

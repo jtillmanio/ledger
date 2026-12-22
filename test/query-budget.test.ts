@@ -68,7 +68,8 @@ const BUDGET: Record<string, { queries: number; waves: number }> = {
   // 4: task 5.34 (TASK-212) adds `planReminder`, for the *Plan Q1 2027* row.
   // 6 and 2 waves: task 5.35 (TASK-214) runs the carry here too and reads `quarterClose` for the *Close Q4 2026* row.
   // 7: task 5.37 (TASK-218) adds the started-series count for the *Series you’ve started* row, in the same wave.
-  "/inbox": { queries: 7, waves: 2 },
+  // 8: task 5.56 (TASK-290) adds the names a source has for a book you named, for the *Book names* row, in the same wave.
+  "/inbox": { queries: 8, waves: 2 },
   // The parked review (task 5.15, TASK-111): the parked books and the review's state, together.
   // 3: task 8.8 (TASK-200) adds the parked films and shows (`parkedTitles`) for the *Watch* group, in the same wave.
   "/parked": { queries: 3, waves: 1 },
@@ -79,7 +80,8 @@ const BUDGET: Record<string, { queries: number; waves: number }> = {
   // The Calibre page (task 4.4): the runs and their counts, the books with no Calibre id, the newest runs' reports
   // (one read, not one per run), the authors of the books they created and, from task 4.6, the decisions on the
   // newest run's waiting books (one read, whatever is waiting), together.
-  "/settings/calibre": { queries: 5, waves: 1 },
+  // 6: task 5.56 (TASK-290) adds the same read, for *Named differently*, in the same wave.
+  "/settings/calibre": { queries: 6, waves: 1 },
   // Task 8.2 (TASK-185): one read chooses the first run's search or the header; from task 8.3 (TASK-187) that read
   // is the watch list itself, every title with its facts, credit and seasons. Task 8.3 (TASK-188) adds the facets:
   // the whole list's counts and what the filter chips offer, in the list's own wave. No titles is the first run.

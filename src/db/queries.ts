@@ -1229,7 +1229,7 @@ export type BookDetail = {
 };
 
 /** A source's title or author for a book whose own is yours (task 5.56): what *Use Hardcover's* would take. */
-export type SourceName = Pick<NameDifference, "source" | "field" | "theirs">;
+export type SourceName = Pick<NameDifference, "source" | "field" | "theirs" | "hidden">;
 
 /** One copy you own, as its book's sheet lists it. */
 export type OwnedBookCopy = Omit<BookCopy, "bookId" | "state">;
@@ -1243,7 +1243,7 @@ export type OwnedBookCopy = Omit<BookCopy, "bookId" | "state">;
  */
 export async function bookDetail(userId: string, bookId: string): Promise<BookDetail | null> {
   const [row, names] = await Promise.all([bookFacts(userId, bookId), bookNameDifferences(bookId, { hidden: true })]);
-  return row && { ...row, names: names.map(({ source, field, theirs }) => ({ source, field, theirs })) };
+  return row && { ...row, names: names.map(({ source, field, theirs, hidden }) => ({ source, field, theirs, hidden })) };
 }
 
 /** `bookDetail`'s row: everything but what the sources call the book. */
@@ -1826,7 +1826,12 @@ export const COLLECTION_PAGE = 50;
 
 /** One of your names a source calls otherwise (task 5.56): the book, which source, which field, yours and theirs. */
 export type NameDifference = {
-  bookId: string; source: "hardcover" | "calibre"; field: "title" | "author"; yours: string; theirs: string;
+  bookId: string;
+  /** The book as you call it, whichever field differs. */
+  title: string;
+  source: "hardcover" | "calibre"; field: "title" | "author"; yours: string; theirs: string;
+  /** You kept yours over this source's name (*Keep mine*); false in every row unless asked for. */
+  hidden: boolean;
 };
 
 /**
@@ -1835,12 +1840,12 @@ export type NameDifference = {
  * compared; two names equal but for case are no difference (AC-3), nor is a source that has none (a Calibre book with
  * no author is stored with ""); a source row you kept yours over (`hidden`,
  * *Keep mine*) lists nothing until the source's name changes, which clears it. Live books only (hard rule 4), by
- * title. `bookId` narrows it to one book (the sheet); the Inbox reads them all (TASK-290). `hidden` lists the ones you
+ * title. `bookId` narrows it to one book (the sheet); the Inbox and the Calibre page read them all (TASK-290). `hidden` lists the ones you
  * kept yours over too: the sheet's *Use Calibre's* stays a way back after *Keep mine*.
  */
 export async function bookNameDifferences(bookId?: string, { hidden = false } = {}): Promise<NameDifference[]> {
   return [...await sql<NameDifference[]>`
-    SELECT b.id AS "bookId", s.source, f.field, f.yours, f.theirs
+    SELECT b.id AS "bookId", b.title, s.source, f.field, f.yours, f.theirs, s.hidden
     FROM books b
     JOIN book_source_names s ON s.book_id = b.id AND (NOT s.hidden OR ${hidden})
     LEFT JOIN authors a ON a.id = b.author_id

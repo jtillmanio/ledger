@@ -159,7 +159,9 @@ Release, test isolation) and the Hard rules a reviewer checks.
   kept only for a book with a typed name (owner, at TASK-288's plan gate):
   `hardcover` from the add that typed it (`HardcoverItem.hardcoverTitle`,
   `hardcoverAuthor`), `calibre` from the sync, inserted, or updated only when
-  Calibre's name changed, which clears `hidden` (*Keep mine*), and from a name
+  Calibre's name changed, which clears `hidden` (*Keep mine*, written only
+  through `keepBookName` and `unkeepBookName`, which hide a source's title and
+  author together, TASK-290), and from a name
   typed on a book Calibre has (`setBookName`, from the name it had; a book with
   a Hardcover id that Calibre lacks keeps that name as its `hardcover` row, so
   the sync still finds it, TASK-289). The sync

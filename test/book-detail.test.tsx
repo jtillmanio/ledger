@@ -314,7 +314,7 @@ describe("one layout, two chromes", () => {
 describe("Edit title or author on the sheet (task 5.56, TASK-289)", () => {
   let host: HTMLDivElement;
   let root: Root;
-  let sent: { method: string; body: Record<string, unknown> }[];
+  let sent: { method: string; body: Record<string, unknown>; keep?: true }[];
   let answer: () => Response | Promise<Response>;
   const CHANGE = { bookId: "b1", prior: { authorId: "brandon-sanderson" }, now: { authorId: "brandon-sanderson" } };
   const draw = (over: Partial<Book> = {}) => act(async () => root.render(
@@ -328,8 +328,8 @@ describe("Edit title or author on the sheet (task 5.56, TASK-289)", () => {
     answer = () => Response.json({ ok: true, change: CHANGE });
     refresh.mockReset();
     vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
-      if (url !== "/api/books/name") throw new Error(`unexpected fetch ${url}`);
-      sent.push({ method: init!.method!, body: JSON.parse(init!.body as string) });
+      if (url !== "/api/books/name" && url !== "/api/books/name/keep") throw new Error(`unexpected fetch ${url}`);
+      sent.push({ method: init!.method!, body: JSON.parse(init!.body as string), ...(url.endsWith("/keep") && { keep: true }) });
       return answer();
     }));
   });
@@ -416,7 +416,7 @@ describe("Edit title or author on the sheet (task 5.56, TASK-289)", () => {
   });
 
   it("a source's name that has gone says so, with nothing to retry; Cancel waits for a save that is out", async () => {
-    await draw({ names: [{ source: "calibre", field: "title", theirs: "Way of Kings, The" }] });
+    await draw({ names: [{ source: "calibre", field: "title", theirs: "Way of Kings, The", hidden: true }] });
     await press(named("Edit title or author"));
     answer = () => Response.json({ error: "There is no name to take. The book has changed since." }, { status: 409 });
     await press(named("Use Calibre's title"));
@@ -435,7 +435,7 @@ describe("Edit title or author on the sheet (task 5.56, TASK-289)", () => {
   });
 
   it("a source's author that changes no spelling shows the stored one once the page is fresh", async () => {
-    const names: Book["names"] = [{ source: "hardcover", field: "author", theirs: "brandon sanderson" }];
+    const names: Book["names"] = [{ source: "hardcover", field: "author", theirs: "brandon sanderson", hidden: true }];
     await draw({ names });
     await press(named("Edit title or author"));
     await press(named("Use Hardcover's author"));
@@ -444,7 +444,7 @@ describe("Edit title or author on the sheet (task 5.56, TASK-289)", () => {
   });
 
   it("each source's differing name is under its own field, and Use Calibre's takes it with an Undo", async () => {
-    await draw({ names: [{ source: "calibre", field: "title", theirs: "Way of Kings, The" }, { source: "hardcover", field: "author", theirs: "B. Sanderson" }] });
+    await draw({ names: [{ source: "calibre", field: "title", theirs: "Way of Kings, The", hidden: true }, { source: "hardcover", field: "author", theirs: "B. Sanderson", hidden: true }] });
     expect(host.textContent).not.toContain("Use Calibre's");
     await press(named("Edit title or author"));
     const under = [...form()!.querySelectorAll(".hfield")].map((f) => [...f.querySelectorAll(".name-source")].map(text));
@@ -454,5 +454,68 @@ describe("Edit title or author on the sheet (task 5.56, TASK-289)", () => {
     expect(title()).toBe("Way of Kings, The");
     await press(document.querySelector(".toast-undo")!);
     expect(title()).toBe("The Way of Kings");
+  });
+
+  // --- told when a source's name differs (TASK-290) ---
+  const CALIBRE = { source: "calibre", field: "title", theirs: "Way of Kings, The", hidden: false } as const;
+  const HARDCOVER = { source: "hardcover", field: "title", theirs: "Kings", hidden: false } as const;
+  const lines = () => [...host.querySelectorAll(".source-line")].map((l) => text(l.querySelector(".source-says")));
+  const labelled = (label: string) => host.querySelector<HTMLElement>(`button[aria-label="${label}"]`)!;
+
+  it("a line for each source that differs, one kept left out; none while the form is open (TASK-290 AC-2)", async () => {
+    await draw({ names: [CALIBRE, HARDCOVER] });
+    expect(lines()).toEqual(["Calibre calls this “Way of Kings, The”", "Hardcover calls this “Kings”"]);
+    await press(named("Edit title or author"));
+    expect(lines()).toEqual([]);
+    await draw({ names: [{ ...CALIBRE, hidden: true }, { source: "hardcover", field: "author", theirs: "B. Sanderson", hidden: false }] });
+    await press(named("Cancel"));
+    expect(lines()).toEqual(["Hardcover has the author as “B. Sanderson”"]);
+  });
+
+  it("Keep mine sends the name shown, takes that line alone away with focus on the hero's button, and Undo brings it back (TASK-290)", async () => {
+    await draw({ names: [CALIBRE, HARDCOVER] });
+    await press(labelled("Keep mine, not Calibre's: The Way of Kings"));
+    expect(sent).toEqual([{ method: "POST", body: { bookId: "b1", source: "calibre", title: "Way of Kings, The" }, keep: true }]);
+    expect(lines()).toEqual(["Hardcover calls this “Kings”"]);
+    expect(document.activeElement).toBe(named("Edit title or author"));
+    expect(text(document.querySelector(".toast-label"))).toBe("Kept your name");
+    await press(document.querySelector(".toast-undo")!);
+    expect(sent[1]).toEqual({ method: "DELETE", body: { bookId: "b1", source: "calibre" }, keep: true });
+    expect(lines()).toHaveLength(2);
+    expect(title()).toBe("The Way of Kings");
+    expect(refresh).toHaveBeenCalledTimes(2);
+  });
+
+  it("Use Calibre's takes both when title and author differ, shows them at once with no line left, and Undo puts yours back (TASK-290)", async () => {
+    await draw({ names: [CALIBRE, { source: "calibre", field: "author", theirs: "B. Sanderson", hidden: false }, HARDCOVER] });
+    expect(lines()[0]).toBe("Calibre calls this “Way of Kings, The” by B. Sanderson");
+    await press(labelled("Use Calibre's: The Way of Kings"));
+    expect(sent).toEqual([{ method: "POST", body: { bookId: "b1", use: "calibre", field: "both" } }]);
+    expect(title()).toBe("Way of Kings, The");
+    expect(text(host.querySelector(".detail-by"))).toBe("B. Sanderson");
+    expect(lines()).toEqual([]);
+    await press(document.querySelector(".toast-undo")!);
+    expect(sent[1]).toEqual({ method: "DELETE", body: { change: CHANGE } });
+    expect(title()).toBe("The Way of Kings");
+    expect(lines()).toHaveLength(2);
+  });
+
+  it("a refusal or a failed press says so in grey under the line, which stays (TASK-290)", async () => {
+    await draw({ names: [CALIBRE] });
+    const why = () => text(host.querySelector(".source-line .neutral-error"));
+    answer = () => Response.json({ reason: "taken", error: "You already have Way of Kings, The by this author", bookId: "b2" }, { status: 409 });
+    await press(labelled("Use Calibre's: The Way of Kings"));
+    expect(why()).toBe("× You already have Way of Kings, The by this author");
+    answer = () => new Response("{}", { status: 500 });
+    await press(labelled("Keep mine, not Calibre's: The Way of Kings"));
+    expect(why()).toBe("× That didn't save. Check your connection and try again.");
+    expect(refresh).not.toHaveBeenCalled();
+    // The source's name has changed since: the page is read again.
+    answer = () => Response.json({ error: "Calibre's name for this book has changed. Check it and choose again." }, { status: 409 });
+    await press(labelled("Keep mine, not Calibre's: The Way of Kings"));
+    expect(why()).toContain("has changed");
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(lines()).toHaveLength(1);
+    expect(document.querySelector(".toast-label")).toBeNull();
   });
 });
