@@ -7,6 +7,7 @@ import { FRESH_DAYS } from "@/lib/metron";
 import type { Row } from "postgres";
 import { DEFAULT_WORDS_PER_PAGE } from "@/lib/book-add";
 import { PLAN_LENGTHS, type PlanFilters, type PlanLength, type PlanOwned, type PlanSeries, type PlanSlot } from "@/lib/plan-filters";
+import { type Draft, type DraftBook, type DraftPick, draftQuarter, swapPick } from "@/lib/plan-draft";
 import { fillRecipe, type FilledSlot, type RecipeBook, type RecipeSlot } from "@/lib/plan-recipe";
 import { parseBookListSort, parseSort, type BookList, type Dir, type Sort } from "@/lib/library-sort";
 import type { Kind } from "@/lib/inbox";
@@ -3346,13 +3347,22 @@ const targetStart = (target: string) => (target.length === 4 ? `${target}-01-01`
 /**
  * Whether book `b`'s author is new (task 5.60): it has one, with no live read in `book_reads` finished before `before`,
  * an undated read counting as before. The book's own undated read doesn't count unless `reread`: it is the read the
- * plan is for. The recipe's fill and the `new_author` filter share it, so they can't disagree.
+ * plan is for. The recipe's fill, the `new_author` filter and the draft (5.61) share it, so they can't disagree. Each
+ * list is worked out once, not once a book: asked of every book a draft could take, a probe a book took 2 seconds.
  */
-const newAuthor = (userId: string, before: string, reread: SqlPart) => sql`(b.author_id IS NOT NULL AND NOT EXISTS (
-  SELECT 1 FROM book_reads r JOIN books ob ON ob.id = r.book_id AND ob.deleted_at IS NULL
-  WHERE r.user_id = ${userId} AND ob.author_id = b.author_id
-    AND (r.finished_on IS NULL OR r.finished_on < ${before}::date)
-    AND NOT (r.book_id = b.id AND r.finished_on IS NULL AND NOT ${reread})))`;
+const newAuthor = (userId: string, before: string, reread: SqlPart) => {
+  /** The authors of the live books with a read that `test` passes, each read's book `ob`. */
+  const readBy = (test: SqlPart, having = sql``) => sql`(SELECT ob.author_id
+    FROM book_reads r JOIN books ob ON ob.id = r.book_id AND ob.deleted_at IS NULL
+    WHERE r.user_id = ${userId} AND ob.author_id IS NOT NULL AND ${test} GROUP BY ob.author_id ${having})`;
+  const undated = sql`r.finished_on IS NULL`;
+  return sql`(b.author_id IS NOT NULL
+    AND b.author_id NOT IN ${readBy(sql`r.finished_on < ${before}::date`)}
+    AND (b.author_id NOT IN ${readBy(undated)}
+         -- The author's only undated reads are this book's own.
+         OR NOT ${reread} AND b.author_id NOT IN ${readBy(undated, sql`HAVING count(DISTINCT ob.id) > 1`)}
+            AND b.id IN (SELECT r.book_id FROM book_reads r WHERE r.user_id = ${userId} AND ${undated})))`;
+};
 
 /** Whether book `b` is Read: placing it plans a reread (task 5.26). */
 const isRead = (userId: string) => sql`EXISTS (SELECT 1 FROM book_status rs2
@@ -3389,6 +3399,20 @@ const meets = (f: PlanFilters | null, words: SqlPart, who: PlanFor) => {
   return sql`${t.genre} AND ${t.tag} AND ${t.length} AND ${t.own} AND ${t.series} AND ${t.slot}`;
 };
 
+/** The live books of these statuses, not planned in the target, that `sheet` (`plan_sheet`'s rows, a CTE) doesn't list, as
+ * `everything` rows: Read books, and the To read and Unlisted ones it holds back behind an earlier book (2.10c). */
+const notOnSheet = (who: PlanFor, statuses: string[]) => sql`
+    SELECT b.id AS book_id, 'everything' AS reason, st.status, st.status = 'unlisted' AS unlisted,
+           (SELECT p.period FROM reading_plan p WHERE p.user_id = ${who.userId} AND p.book_id = b.id AND p.reread) AS period,
+           ${bookWords()} AS words,
+           CASE WHEN b.word_count IS NOT NULL THEN b.word_count_source
+                WHEN b.page_count >= 50 THEN 'estimated' END AS word_source
+    FROM books b
+    JOIN book_status st ON st.book_id = b.id AND st.user_id = ${who.userId} AND st.status = ANY(${statuses}::text[])
+    LEFT JOIN reading_settings rs ON rs.user_id = ${who.userId}
+    WHERE b.deleted_at IS NULL AND NOT ${plannedIn(who)}
+      AND b.id NOT IN (SELECT book_id FROM sheet)`;
+
 /**
  * Every book the sheet could list, as `s`: `plan_sheet`'s rows, and with `slot=reread` every other live Read book not
  * planned in the target, as `everything` rows (task 5.60, R3): no suggestion group holds a Read book but a reread On
@@ -3401,16 +3425,7 @@ const sheetPool = (who: PlanFor, room: number, today: string, filters: PlanFilte
   return sql`WITH sheet AS MATERIALIZED (${rows})
     SELECT * FROM sheet
     UNION ALL
-    SELECT b.id, 'everything', 'read', false,
-           (SELECT p.period FROM reading_plan p WHERE p.user_id = ${who.userId} AND p.book_id = b.id AND p.reread),
-           ${bookWords()},
-           CASE WHEN b.word_count IS NOT NULL THEN b.word_count_source
-                WHEN b.page_count >= 50 THEN 'estimated' END
-    FROM books b
-    JOIN book_status st ON st.book_id = b.id AND st.user_id = ${who.userId} AND st.status = 'read'
-    LEFT JOIN reading_settings rs ON rs.user_id = ${who.userId}
-    WHERE b.deleted_at IS NULL AND NOT ${plannedIn(who)}
-      AND b.id NOT IN (SELECT book_id FROM sheet)`;
+    ${notOnSheet(who, ["read"])}`;
 };
 
 /** One `plan_suggestions` call for `target`, with the room `planCapacity` leaves it; `follows` narrows it to the
@@ -3695,8 +3710,12 @@ export type RecipeFillBook = RecipeBook & { title: string };
 export async function recipeFill(userId: string, period: string): Promise<FilledSlot<RecipeFillBook>[]> {
   if (!/^\d{4}-Q[1-4]$/.test(period)) throw new Error(`not a quarter: ${period}`);
   const slots = await planRecipe();
-  if (slots.length === 0) return [];
-  const books = await sql<RecipeFillBook[]>`
+  return slots.length === 0 ? [] : fillRecipe(slots, await recipeBooks(userId, period));
+}
+
+/** The books of `period`, a quarter, that can fill a slot, in its order: `recipeFill`'s, and the draft's (task 5.61). */
+async function recipeBooks(userId: string, period: string): Promise<RecipeFillBook[]> {
+  return sql<RecipeFillBook[]>`
     SELECT b.id, b.title, p.reread,
            ${bookWords()} AS words,
            ARRAY(SELECT l.genre FROM book_genre_levels l WHERE l.book_id = b.id ORDER BY l.genre) AS genres,
@@ -3709,7 +3728,162 @@ export async function recipeFill(userId: string, period: string): Promise<Filled
     WHERE p.user_id = ${userId} AND p.period = ${period}
       AND s.status IN ('to_read', 'reading', 'listening', 'read')
     ORDER BY p.ordinal, b.id`;
-  return fillRecipe(slots, books);
+}
+
+/* ── Draft my quarter (task 5.61, F-65, D-253) ──────────── */
+
+/** A book the draft could take: what the rules need (`DraftBook`) and what its row shows. */
+type PoolBook = DraftBook & Omit<PlanSuggestion, "reason" | "detail" | "rank" | "follows"> & {
+  reason: SuggestionReason | "everything";
+  detail: string | null;
+};
+
+/** One pick of a draft: a row the sheet draws like a suggestion's, with its slot and why it is there. */
+export type DraftPickRow = Omit<PlanSuggestion, "reason" | "rank" | "follows"> & Omit<DraftPick, "book"> & {
+  reason: SuggestionReason | "everything";
+};
+
+/** A quarter's draft: `draftQuarter`'s answer, its picks as rows, and the room it had to fill. */
+export type QuarterDraft = Omit<Draft, "picks" | "slots"> & {
+  picks: DraftPickRow[]; slots: FilledSlot<RecipeFillBook>[]; room: number;
+};
+
+/** What a draft or a swap is asked with. */
+type DraftAsk = { seed: number; drop: string[]; filters: PlanFilters | null };
+
+/**
+ * Every book `period`'s draft could take, *Recommended*'s order first, then the other groups' in the sheet's order, then
+ * the rest: `plan_sheet`'s rows, and the To read and Unlisted books it holds back, each with the earlier books it waits
+ * for (`plan_waiting`, the sheet's own series rule, 5.51), so books 2 and 3 can be drafted together. Read books are in
+ * only when the recipe has an *A reread* slot, the one place a draft takes one. A book planned in any year or quarter is
+ * out; one On deck is in, and accepting moves it. One that doesn't meet the filters in force is marked, not left out, so
+ * a draft that holds it can still be added up.
+ */
+async function draftPool(
+  who: PlanFor, room: number, today: string, filters: PlanFilters | null, slots: readonly RecipeSlot[],
+): Promise<PoolBook[]> {
+  const { userId, target } = who;
+  const others = ["to_read", "unlisted", ...(slots.some((s) => s.kind === "reread") ? ["read"] : [])];
+  const genres = slots.filter((s) => s.kind === "genre").map((s) => s.value!.toLowerCase());
+  const asksNew = slots.some((s) => s.kind === "new_author");
+  return sql<PoolBook[]>`
+    WITH sheet AS MATERIALIZED (
+      SELECT * FROM plan_sheet(${userId}, ${target}, ${room}::bigint, ${today}::date, true)
+    ), pool AS MATERIALIZED (
+      SELECT book_id, reason, status, unlisted, period, words, word_source, detail, rank, rec_rank, rec_reason, rec_detail
+      FROM sheet
+      UNION ALL
+      SELECT o.*, NULL, NULL, NULL, NULL, NULL FROM (${notOnSheet(who, others)}) o
+    ), waiting AS MATERIALIZED (
+      SELECT * FROM plan_waiting(${userId}, ${target})
+    ), waits AS (
+      -- A reread waits on no earlier book, as on the sheet.
+      SELECT x.id, array_agg(x.earlier ORDER BY x.earlier) AS books
+      FROM (
+        SELECT b.id, w.book_id AS earlier
+        FROM books b JOIN waiting w ON w.series_id = b.series_id AND w.series_position < b.series_position
+        UNION
+        SELECT b.id, w.book_id
+        FROM books b JOIN waiting w ON w.subseries_id = b.subseries_id AND w.subseries_position < b.subseries_position
+      ) x
+      GROUP BY x.id
+    ), decked AS (
+      -- An earlier book On deck holds nothing back, but one drafted too comes first.
+      SELECT x.id, array_agg(x.earlier ORDER BY x.earlier) AS books
+      FROM (
+        SELECT b.id, e.id AS earlier
+        FROM pool p JOIN books e ON e.id = p.book_id JOIN books b ON b.series_id = e.series_id AND e.series_position < b.series_position
+        WHERE p.period = 'on_deck' AND p.status = 'to_read'
+        UNION
+        SELECT b.id, e.id
+        FROM pool p JOIN books e ON e.id = p.book_id JOIN books b ON b.subseries_id = e.subseries_id AND e.subseries_position < b.subseries_position
+        WHERE p.period = 'on_deck' AND p.status = 'to_read'
+      ) x
+      GROUP BY x.id
+    ), genre AS (
+      -- Only the genres the recipe asks for, at any level (D-98).
+      SELECT l.book_id, array_agg(l.genre) AS genres
+      FROM book_genre_levels l WHERE lower(l.genre COLLATE "default") = ANY(${genres}::text[])
+      GROUP BY l.book_id
+    )
+    SELECT b.id, b.title, a.name AS author,
+           u.name AS universe, bs.name AS series, b.series_position AS "seriesPosition",
+           b.author_id AS "authorId", b.series_id AS "seriesId", b.universe_id AS "universeId",
+           s.status, s.unlisted, (s.status = 'read') IS TRUE AS reread, s.period, s.words,
+           COALESCE(s.word_source = 'estimated', false) AS estimated,
+           COALESCE(s.rec_reason, s.reason) AS reason, COALESCE(s.rec_detail, s.detail) AS detail,
+           s.reason = 'everything' AS rest,
+           CASE WHEN s.status = 'read' THEN '{}' ELSE COALESCE(w.books, '{}') END AS "waitsFor",
+           CASE WHEN s.status = 'read' THEN '{}' ELSE COALESCE(d.books, '{}') END AS "comesAfter",
+           COALESCE(g.genres, '{}') AS genres,
+           ${asksNew ? newAuthor(userId, targetStart(target), sql`(s.status = 'read') IS TRUE`) : sql`false`} AS "newAuthor",
+           ${ownedAs("physical")} AS "ownedPaper", ${ownedAs("audio")} AS "ownedAudio",
+           (${meets(filters, sql`s.words`, who)}) AS matches
+    FROM pool s
+    JOIN books b ON b.id = s.book_id
+    LEFT JOIN authors a ON a.id = b.author_id
+    LEFT JOIN book_series bs ON bs.id = b.series_id
+    LEFT JOIN book_universes u ON u.id = b.universe_id
+    LEFT JOIN waits w ON w.id = b.id
+    LEFT JOIN decked d ON d.id = b.id
+    LEFT JOIN genre g ON g.book_id = b.id
+    WHERE (s.status IS DISTINCT FROM 'read' OR ${others.includes("read")}::boolean)
+      -- A Read book's rows from reads finished where they were planned don't count: only its planned reread does (5.26).
+      AND NOT EXISTS (SELECT 1 FROM reading_plan p
+                      WHERE p.user_id = ${userId} AND p.book_id = b.id AND p.period <> 'on_deck'
+                        AND (s.status IS DISTINCT FROM 'read' OR p.reread))
+    ORDER BY s.rec_rank NULLS LAST, array_position(${[...SUGGESTION_REASONS]}::text[], s.reason) NULLS LAST, s.rank, b.title, b.id`;
+}
+
+/** What a draft of `period` starts from: its room, the recipe, the books already there and the pool. */
+async function draftStart(userId: string, period: string, today: string, filters: PlanFilters | null) {
+  if (!/^\d{4}-Q[1-4]$/.test(period)) throw new Error(`not a quarter: ${period}`);
+  const [room, slots, planned] = await Promise.all([planRoom(userId, period, today), planRecipe(), recipeBooks(userId, period)]);
+  return { room, slots, planned, pool: await draftPool({ userId, target: period }, room, today, filters, slots) };
+}
+
+/** A pick as the sheet draws it, `above` the draft's books before it. It says why it is there: after the book of its series it follows in the draft, else its
+ * suggestion's own line, else where it comes from. */
+function pickRow({ book, slot, kept, after }: DraftPick<PoolBook>, above: PoolBook[]): DraftPickRow {
+  const { id, title, author, universe, series, seriesPosition, authorId, seriesId, universeId, status, reread, unlisted,
+    period, words, estimated, reason } = book;
+  const follows = above.findLast((b) => book.waitsFor.includes(b.id) || book.comesAfter.includes(b.id));
+  const detail = follows ? `After ${follows.title}` : book.detail
+    ?? (reread ? "A book you've read" : unlisted ? "In your library, not on your list" : "On your to-read list");
+  return { id, title, author, universe, series, seriesPosition, authorId, seriesId, universeId, status, reread, unlisted,
+    period, words, estimated, reason, detail, slot, kept, after };
+}
+
+/**
+ * *Draft my quarter* (task 5.61, TASK-300, F-65, D-253): books for `period`'s room, by `draftQuarter`'s rules
+ * (src/lib/plan-draft.ts): the ones in `keep`, then the recipe's open slots, then *Recommended*'s order, none of `drop`.
+ * The same seed over the same library answers the same draft. Writes nothing; derived on every call (hard rule 2).
+ */
+export async function quarterDraft(
+  userId: string, period: string, today: string, { keep, ...ask }: DraftAsk & { keep: string[] },
+): Promise<QuarterDraft> {
+  const start = await draftStart(userId, period, today, ask.filters);
+  const draft = draftQuarter({ ...start, ...ask, keep });
+  return {
+    ...draft, room: start.room,
+    picks: draft.picks.map((p, i, all) => pickRow(p, all.slice(0, i).map((a) => a.book))),
+    slots: draft.slots.map((s) => ({ ...s, books: s.books.map(fillBook) })),
+  };
+}
+
+/** A slot's book with no more than the recipe's own answer has (`recipeFill`). */
+const fillBook = ({ id, title, words, genres, reread, newAuthor, ownedPaper, ownedAudio }: RecipeFillBook): RecipeFillBook =>
+  ({ id, title, words, genres, reread, newAuthor, ownedPaper, ownedAudio });
+
+/** *Swap* (task 5.61): `swapPick` for the book `out` of `draft`, null when `out` isn't in it any more. Writes nothing. */
+export async function quarterSwap(
+  userId: string, period: string, today: string, { draft, out, ...ask }: DraftAsk & { draft: string[]; out: string },
+): Promise<{ pick: DraftPickRow | null; takenOut: string[] } | null> {
+  const start = await draftStart(userId, period, today, ask.filters);
+  const swap = swapPick({ ...start, ...ask, draft, out });
+  if (!swap) return null;
+  const above = draft.slice(0, draft.indexOf(out)).flatMap((id) => start.pool.find((b) => b.id === id) ?? []);
+  return { ...swap, pick: swap.pick && pickRow(swap.pick, above) };
 }
 
 /** The volume map's size for Settings' *N rules · M series* (task 2.0): derived, never stored. */
