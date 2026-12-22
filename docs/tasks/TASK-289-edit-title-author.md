@@ -1,14 +1,14 @@
 ---
 id: TASK-289
 title: 5.56 Your own title or author on a Hardcover book (2 of 3) — typing your own title or author
-status: Ready
+status: In progress
 depends_on: [TASK-288]
 size: M
 model: sonnet
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: ba48f6a6
 ---
 
 # TASK-289 — 5.56 Your own title or author on a Hardcover book (2 of 3) — typing your own title or author
@@ -73,9 +73,42 @@ Inbox row opens the list and goes once it is empty; axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- Candidate decision (amends D-264 (2)): a name typed on the sheet for a book with a Hardcover id and no Calibre id keeps the name it had as its `hardcover` row (approved at plan) → docs/review/decisions.md § D-266
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+_Approved by the owner at the start of the session ("approve plan with recommendations"), 2026-12-22._
+
+**Recommendations taken**
+
+- One form for both places: *Title* and *Author*, labels above, Enter saves, Esc or *Cancel* leaves. `InlineText` has no label above its field and puts an empty required text back silently, so it can't meet AC-3 and AC-5. A save that fails keeps what was typed and *Save* reads *Retry*, as the sheet's note does.
+- *Use Hardcover's* / *Use Calibre's* sit under their own field in the sheet's form, with the source's name. The notice on the sheet stays TASK-290's. They show for a hidden difference too (*Keep mine* hides the notice, not the way back).
+- TASK-288's open question: yes, seed. A name typed on the sheet for a book with a Hardcover id and no Calibre id records the name it had as its `hardcover` row (never over one the add wrote), so a later sync finds the book and makes no second one.
+- TASK-288's punctuation note (*J.K.* / *J. K.*): left as it is; one rewrite at the first sync, nothing lost.
+- Not split again though it passes 8 files: it is 2 of 3 already, has no migration, and the two halves share the form and the routes.
+
+**Steps**
+
+1. Redraw `add` and `bookdetail` (phone, tablet, desktop).
+2. `src/db/writes.ts`: `setBookName` seeds the `hardcover` row. `src/db/queries.ts`: `bookDetail` answers `names`, the sources' differing names, hidden ones included.
+3. `parseHardcover` reads `hardcoverTitle` and `hardcoverAuthor`, so `POST /api/books` and `/api/books/bulk` save both names.
+4. Routes: `POST /api/books/match` (is this title and author yours already?), `POST` and `DELETE /api/books/name` (type, take a source's, undo; the undo's token is checked).
+5. `NameFields` (the form), then *Edit title or author* on a Hardcover result; the edit goes with *Add to*, *Year or quarter…* and the checkbox.
+6. `BookName` (the sheet's hero, client): the form, the sources' names, Undo.
+
+**Files:** `design/mockups.html`, `design/mockups-index.md`, `src/db/writes.ts`, `src/db/queries.ts`, `src/lib/book-items.ts`, `src/lib/book-choice.ts`, `src/app/api/books/match/route.ts` (new), `src/app/api/books/name/route.ts` (new), `src/app/api/books/route.ts` (its shape), `src/components/NameFields.tsx` (new), `src/components/BookName.tsx` (new), `src/components/BookSearch.tsx`, `src/components/AddBooks.tsx`, `src/components/BookDetail.tsx`, `src/app/globals.css`, `.claude/rules/schema.md` (the seeded row), the tests below.
+
+**Test strategy**
+
+- AC-1: `test/add-book.test.ts` (both names saved, single and bulk), `test/own-title.test.ts` (the sync half, and the seeded row), `test/e2e/book-detail.spec.ts` (add under your title, then edit on the sheet, 390 and 1280px, axe). The Inbox row is TASK-290's.
+- AC-2: `test/add-book.test.ts` (match answers the book; the add reuses it), `test/add-book-sheet.test.tsx` (the result says so).
+- AC-3: `test/add-book-sheet.test.tsx`, `test/book-detail.test.tsx`.
+- AC-4: `test/e2e/book-detail.spec.ts`.
+- AC-5: `test/e2e/book-detail.spec.ts` at every `ui.viewports` width, light and dark; ui-verifier.
+
+**Risks:** the hero gains a row, so the loading skeleton must hold its place (CLS test).
+
+**Follow-ups:** the seeded row changes D-264 (2): a candidate decision.
 
 ## Review log
 

@@ -7,13 +7,15 @@
 // a stated one neither; a book with no summary keeps About's place (AC-5). The
 // query is test/book-detail-query.test.ts; the sheet in a browser is
 // test/e2e/book-detail.spec.ts.
-import { createElement } from "react";
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BookDetail as Book, HistoryRead } from "../src/db/queries";
 
+const refresh = vi.fn();
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn() }),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh, back: vi.fn() }),
   usePathname: () => "/book/b1",
 }));
 
@@ -32,7 +34,7 @@ function book(over: Partial<Book> = {}): Book {
     page_count: 1007, word_count: 387000, word_count_source: "stated", published_year: 2010, cover_url: null,
     pending: false, status: "to_read", finished_on: null, finished_on_precision: "none",
     started_on: null, started_on_precision: "none", notes: null, plan_level: null, plan_period: null,
-    shelves: [], shelf_ids: [], owned: [], copies: [], reads: 0, listens: 0, history: [], ...over,
+    shelves: [], shelf_ids: [], owned: [], copies: [], reads: 0, listens: 0, history: [], names: [], ...over,
   };
 }
 
@@ -305,5 +307,112 @@ describe("one layout, two chromes", () => {
       expect(text(button!), status).toBe("Queue to listen");
     }
     for (const status of ["listening", "parked"] as const) expect(listen(book({ status: status as Book["status"] })), status).toBeUndefined();
+  });
+});
+
+// Task 5.56, 2 of 3 (TASK-289, D-251): the title and author edited on the sheet.
+describe("Edit title or author on the sheet (task 5.56, TASK-289)", () => {
+  let host: HTMLDivElement;
+  let root: Root;
+  let sent: { method: string; body: Record<string, unknown> }[];
+  let answer: () => Response | Promise<Response>;
+  const CHANGE = { bookId: "b1", prior: { authorId: "brandon-sanderson" }, now: { authorId: "brandon-sanderson" } };
+  const draw = (over: Partial<Book> = {}) => act(async () => root.render(
+    createElement(UndoProvider, null, createElement(BookDetail, { book: book({ author_id: "brandon-sanderson", ...over }), as: "page" }))));
+
+  beforeEach(() => {
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    host = document.body.appendChild(document.createElement("div"));
+    root = createRoot(host);
+    sent = [];
+    answer = () => Response.json({ ok: true, change: CHANGE });
+    refresh.mockReset();
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (url !== "/api/books/name") throw new Error(`unexpected fetch ${url}`);
+      sent.push({ method: init!.method!, body: JSON.parse(init!.body as string) });
+      return answer();
+    }));
+  });
+  afterEach(async () => {
+    await act(async () => root.unmount());
+    document.body.innerHTML = "";
+    vi.unstubAllGlobals();
+  });
+
+  const press = (el: Element) => act(async () => { el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })); });
+  const named = (name: string) => [...document.querySelectorAll("button")].find((b) => text(b) === name)!;
+  const form = () => host.querySelector<HTMLFormElement>(".name-form");
+  const fields = () => [...form()!.querySelectorAll<HTMLInputElement>("input")];
+  const title = () => text(host.querySelector(".detail-title"));
+  const typeIn = (el: HTMLInputElement, value: string) => act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, value);
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  const enter = () => act(async () => { form()!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+
+  it("Enter saves only the field that changed, shows it at once and refreshes; Undo sends the change back and the old title returns (AC-4)", async () => {
+    await draw();
+    await press(named("Edit title or author"));
+    expect(fields().map((f) => [f.labels![0].textContent, f.value])).toEqual([["Title", "The Way of Kings"], ["Author", "Brandon Sanderson"]]);
+    expect(document.activeElement).toBe(fields()[0]);
+    await typeIn(fields()[0], "Kings, Mostly");
+    await enter();
+    expect(sent).toEqual([{ method: "POST", body: { bookId: "b1", title: "Kings, Mostly" } }]);
+    expect(title()).toBe("Kings, Mostly");
+    expect(form()).toBeNull();
+    expect(document.activeElement).toBe(named("Edit title or author"));
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(text(document.querySelector(".toast-label"))).toBe("Title saved");
+    await press(document.querySelector(".toast-undo")!);
+    expect(sent[1]).toEqual({ method: "DELETE", body: { change: CHANGE } });
+    expect(title()).toBe("The Way of Kings");
+    expect(refresh).toHaveBeenCalledTimes(2);
+  });
+
+  it("an empty title says so beneath it and nothing is sent; an unchanged name closes, sending nothing (AC-3)", async () => {
+    await draw();
+    await press(named("Edit title or author"));
+    await typeIn(fields()[0], " ");
+    await enter();
+    const why = form()!.querySelector(".field-err")!;
+    expect(text(why)).toBe("! Title is required");
+    expect(fields()[0].getAttribute("aria-describedby")).toBe(why.id);
+    await typeIn(fields()[0], "The Way of Kings ");
+    await enter();
+    expect(form()).toBeNull();
+    expect(sent).toEqual([]);
+  });
+
+  it("another book's name is refused under the title, the text kept; a save that fails says so in grey and offers Retry", async () => {
+    await draw();
+    await press(named("Edit title or author"));
+    await typeIn(fields()[0], "Words of Radiance");
+    answer = () => Response.json({ reason: "taken", error: "You already have Words of Radiance by this author", bookId: "b2" }, { status: 409 });
+    await enter();
+    expect(text(form()!.querySelector(".field-err"))).toBe("! You already have Words of Radiance by this author");
+    expect(fields()[0].getAttribute("aria-invalid")).toBe("true");
+    expect(document.activeElement).toBe(fields()[0]);
+    answer = () => new Response("{}", { status: 500 });
+    await enter();
+    expect(form()!.querySelector(".field-err")).toBeNull();
+    expect(text(form()!.querySelector(".sheet-error"))).toBe("× The name didn't save. Check your connection and try again.");
+    expect(fields()[0].value).toBe("Words of Radiance");
+    answer = () => Response.json({ ok: true, change: CHANGE });
+    expect(named("Retry")).toBeDefined();
+    await enter();
+    expect(title()).toBe("Words of Radiance");
+  });
+
+  it("each source's differing name is under its own field, and Use Calibre's takes it with an Undo", async () => {
+    await draw({ names: [{ source: "calibre", field: "title", theirs: "Way of Kings, The" }, { source: "hardcover", field: "author", theirs: "B. Sanderson" }] });
+    expect(host.textContent).not.toContain("Use Calibre's");
+    await press(named("Edit title or author"));
+    const under = [...form()!.querySelectorAll(".hfield")].map((f) => [...f.querySelectorAll(".name-source")].map(text));
+    expect(under).toEqual([["Calibre: Way of Kings, TheUse Calibre's title"], ["Hardcover: B. SandersonUse Hardcover's author"]]);
+    await press(named("Use Calibre's title"));
+    expect(sent).toEqual([{ method: "POST", body: { bookId: "b1", use: "calibre", field: "title" } }]);
+    expect(title()).toBe("Way of Kings, The");
+    await press(document.querySelector(".toast-undo")!);
+    expect(title()).toBe("The Way of Kings");
   });
 });

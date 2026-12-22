@@ -160,7 +160,9 @@ Release, test isolation) and the Hard rules a reviewer checks.
   `hardcover` from the add that typed it (`HardcoverItem.hardcoverTitle`,
   `hardcoverAuthor`), `calibre` from the sync, inserted, or updated only when
   Calibre's name changed, which clears `hidden` (*Keep mine*), and from a name
-  typed on a book Calibre has (`setBookName`, from the name it had). The sync
+  typed on a book Calibre has (`setBookName`, from the name it had; a book with
+  a Hardcover id that Calibre lacks keeps that name as its `hardcover` row, so
+  the sync still finds it, TASK-289). The sync
   matches a Calibre book on those names too, after its Calibre id and an exact
   title and author (an exact one wins over another book's source name, and the
   run's notes name that book; `LedgerIndex`), so your title never makes a

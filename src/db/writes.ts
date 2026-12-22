@@ -3827,7 +3827,7 @@ async function lockName(tx: Tx, bookId: string) {
   if (!(await lockBook(tx, bookId))) return null;
   const [row] = await tx.select({
     title: books.title, authorId: books.authorId, titleByHand: books.titleByHand, authorByHand: books.authorByHand,
-    calibreId: books.calibreId, author: authors.name,
+    calibreId: books.calibreId, hardcoverId: books.hardcoverId, author: authors.name,
   }).from(books).leftJoin(authors, eq(authors.id, books.authorId)).where(eq(books.id, bookId));
   return { ...row, author: row.author ?? "" };
 }
@@ -3855,7 +3855,9 @@ const nameOf = (b: BookName): BookName =>
  * Your own title or author on a book (task 5.56, D-251, amending D-87): the name is stored as typed (`normalizeLine`),
  * and marked as yours, so no sync, backfill or refresh replaces it. An author is found or made by name, as an add's is.
  * The book keeps its id (D-61) and everything else. On a book Calibre has whose name was all Calibre's until now, that
- * name is kept as its `calibre` row first, so the difference can be shown and taken back before the next sync.
+ * name is kept as its `calibre` row first, so the difference can be shown and taken back before the next sync. On one
+ * with a Hardcover id that Calibre doesn't have yet, it is kept as the `hardcover` row (TASK-289), never over one the
+ * add wrote: when Calibre has the book, the sync finds it by that name and makes no second one.
  *
  * Refuses, writing nothing: an empty title or author (`empty`), and a title and author another live book has
  * (`taken`, naming it, D-61). `same` when it changes nothing; null when the book is missing or soft-deleted. Takes the
@@ -3887,6 +3889,8 @@ export async function setBookName(
           hidden: sql`${bookSourceNames.hidden} AND ${bookSourceNames.title} = excluded.title AND ${bookSourceNames.author} = excluded.author`,
         },
       });
+    } else if (was.hardcoverId !== null && !was.titleByHand && !was.authorByHand) {
+      await tx.insert(bookSourceNames).values({ bookId, source: "hardcover", title: was.title, author: was.author }).onConflictDoNothing();
     }
     const now: BookName = {
       title, authorId: authorTyped ? await authorNamed(tx, author) : was.authorId,

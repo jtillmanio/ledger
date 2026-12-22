@@ -65,6 +65,8 @@ const answer = (over: Partial<BookSearchAnswer> = {}): BookSearchAnswer =>
 
 /** What the series' or author's list answers, and what the add of several answers (task 5.55). */
 let listAnswer: () => Response;
+/** The book you have by the name typed over a result (task 5.56). */
+let matched: { id: string; title: string } | null;
 let bulkAnswer: (body: { picked: unknown[]; destination: unknown }) => Response | Promise<Response>;
 
 beforeEach(() => {
@@ -72,6 +74,7 @@ beforeEach(() => {
   document.body.append(container);
   root = createRoot(container);
   searchAnswer = () => Response.json(answer());
+  matched = null;
   added = {
     ok: true, destination: { kind: "someday" }, bookId: "the-blade-itself-marcus-sakey", title: "The Blade Itself",
     reused: false, status: null, created: ["the-blade-itself-marcus-sakey"], added: ["the-blade-itself-marcus-sakey"],
@@ -82,6 +85,7 @@ beforeEach(() => {
     if (url === "/api/books/search") return searchAnswer(body.q);
     if (url === "/api/shelves") return Response.json({ shelves: [{ id: "cosmere", name: "Cosmere" }] });
     if (url === "/api/books/search/list") return listAnswer();
+    if (url === "/api/books/match") return Response.json({ book: matched });
     if (url === "/api/books/bulk" && body.picked) return bulkAnswer(body);
     if (url === "/api/books/bulk") {
       return body.dryRun
@@ -1480,5 +1484,122 @@ describe("checking several, and a whole series (task 5.55, TASK-287)", () => {
     await click(document.querySelector(".toast-undo")!);
     expect(lists()).toHaveLength(3);
     expect(dialog()!.querySelectorAll(".wl-row")).toHaveLength(4);
+  });
+});
+
+// Task 5.56, 2 of 3 (TASK-289, D-251): your own title or author on a Hardcover result, before the add.
+describe("Edit title or author (task 5.56, TASK-289)", () => {
+  const MINE = "The Blade, Itself";
+  const row = () => dialog()!.querySelector<HTMLElement>('[aria-label="From Hardcover"] .res')!;
+  const form = () => row().querySelector<HTMLFormElement>(".name-form");
+  const fields = () => [...form()!.querySelectorAll<HTMLInputElement>("input")];
+  const matches = () => fetchMock.mock.calls.filter(([u]) => u === "/api/books/match").map(([, i]) => JSON.parse(i.body));
+
+  async function edit(title: string, author?: string) {
+    await click(button("Edit title or author", row())!);
+    await type(fields()[0], title);
+    if (author !== undefined) await type(fields()[1], author);
+    await submit(form()!);
+  }
+
+  it("a Hardcover result offers it and a library one doesn't; it opens two labelled fields filled from the result, the title focused", async () => {
+    await open();
+    await search();
+    const library = dialog()!.querySelector('[aria-label="In your library"] .res')!;
+    expect(button("Edit title or author", library)).toBeUndefined();
+    await click(button("Edit title or author", row())!);
+    expect(fields().map((f) => [f.labels![0].textContent, f.value])).toEqual([["Title", "The Blade Itself"], ["Author", "Marcus Sakey"]]);
+    expect(document.activeElement).toBe(fields()[0]);
+    // The form is in the buttons' place: nothing is added with a half-typed name.
+    expect(row().querySelector(".res-add")).toBeNull();
+  });
+
+  it("Done puts your title on the row with Hardcover's under it, and the add sends both names (AC-1)", async () => {
+    await open();
+    await search();
+    await edit("  The  Blade, Itself ");
+    expect(form()).toBeNull();
+    expect(row().querySelector(".rt")!.textContent).toBe(MINE);
+    expect(row().querySelector(".res-theirs")!.textContent).toBe("On Hardcover: The Blade Itself");
+    expect(document.activeElement!.textContent).toBe("Edit title or author");
+    expect(adds()).toEqual([]);
+    await click(row().querySelector(".res-add")!);
+    expect(adds()[0].item).toEqual({ hardcover: { ...SAKEY_ITEM, title: MINE, hardcoverTitle: "The Blade Itself" } });
+  });
+
+  it("an author typed over is sent the same way; Hardcover's own typed back sends no name of yours", async () => {
+    await open();
+    await search();
+    await edit("The Blade Itself", "M. Sakey");
+    await click(button("Edit title or author", row())!);
+    expect(fields()[1].value).toBe("M. Sakey");
+    await submit(form()!);
+    await click(row().querySelector(".res-add")!);
+    expect(adds()[0].item).toEqual({ hardcover: { ...SAKEY_ITEM, authors: ["M. Sakey"], hardcoverAuthor: "Marcus Sakey" } });
+    await click(document.querySelector(".toast-undo")!);
+    await edit("The Blade Itself", "Marcus Sakey");
+    expect(row().querySelector(".res-theirs")).toBeNull();
+    await click(row().querySelector(".res-add")!);
+    expect(adds()[1].item).toEqual({ hardcover: SAKEY_ITEM });
+  });
+
+  it("a checked result is added under your name, checked before the edit or after", async () => {
+    const sent: unknown[] = [];
+    bulkAnswer = (body) => { sent.push(...body.picked); return Response.json({ error: "no" }, { status: 400 }); };
+    await open();
+    await search();
+    const check = () => row().querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    const addAll = () => click(dialog()!.querySelector(".choice-add")!);
+    await click(check());
+    await edit(MINE);
+    expect(check().checked).toBe(true);
+    await addAll();
+    await click(check());
+    await click(check());
+    await addAll();
+    expect(sent).toHaveLength(2);
+    for (const picked of sent) expect(picked).toMatchObject({ hardcover: { hardcoverId: 1, title: MINE, hardcoverTitle: "The Blade Itself" } });
+  });
+
+  it("a name that is a book you have says it is in your library (AC-2)", async () => {
+    matched = { id: BLADE.id, title: BLADE.title };
+    await open();
+    await search();
+    expect(row().querySelector(".tag")!.textContent).toBe("Hardcover");
+    await edit("The Blade Itself", "Joe Abercrombie");
+    expect(matches()).toEqual([{ title: "The Blade Itself", authors: ["Joe Abercrombie"] }]);
+    expect(row().querySelector(".tag")!.textContent).toBe("In your library");
+    expect([...dialog()!.querySelectorAll('[role="status"]')].map((s) => s.textContent)).toContain("The Blade Itself is in your library.");
+  });
+
+  it("an empty title says Title is required beneath it, tied to the field, and nothing is sent (AC-3)", async () => {
+    await open();
+    await search();
+    const before = fetchMock.mock.calls.length;
+    await edit("   ");
+    const why = form()!.querySelector(".field-err")!;
+    expect(why.textContent).toBe("! Title is required");
+    expect(fields()[0].getAttribute("aria-invalid")).toBe("true");
+    expect(fields()[0].getAttribute("aria-describedby")).toBe(why.id);
+    expect(document.activeElement).toBe(fields()[0]);
+    expect(fetchMock.mock.calls).toHaveLength(before);
+    await type(fields()[0], "T");
+    expect(form()!.querySelector(".field-err")).toBeNull();
+    await type(fields()[1], "");
+    await submit(form()!);
+    expect(form()!.querySelector(".field-err")!.textContent).toBe("! Author is required");
+    expect(fetchMock.mock.calls).toHaveLength(before);
+  });
+
+  it("Esc closes the edit and not the sheet, changing nothing, focus back on its button (AC-5)", async () => {
+    await open();
+    await search();
+    await click(button("Edit title or author", row())!);
+    await type(fields()[0], "Gone");
+    await key(fields()[0], "Escape");
+    expect(form()).toBeNull();
+    expect(dialog()).not.toBeNull();
+    expect(row().querySelector(".rt")!.textContent).toBe("The Blade Itself");
+    expect(document.activeElement!.textContent).toBe("Edit title or author");
   });
 });

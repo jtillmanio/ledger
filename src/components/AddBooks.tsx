@@ -8,17 +8,20 @@ import BookSearch, { pickKey, type Outcome, type Pick } from "@/components/BookS
 import ByHand from "@/components/ByHand";
 import ChoiceBar from "@/components/ChoiceBar";
 import PasteBooks, { AFTER_ADD } from "@/components/PasteBooks";
+import type { Name } from "@/components/NameFields";
 import type { PickerBook, Verb } from "@/components/PlanPicker";
 import ReleaseDate, { NO_RELEASE, releaseDateOf, type ReleaseValue } from "@/components/ReleaseDate";
 import Sheet, { useSheetClose } from "@/components/Sheet";
 import { useUndo } from "@/components/Undo";
+import type { BookMatchAnswer } from "@/app/api/books/match/route";
 import type { AddBookResult, AddedEntry, Destination, HandItem, PickedResult } from "@/db/writes";
 import {
   COMING_OUT, destinationOf, MAX_PICKED, OWNED_CHOICES, OWNED_HAVE, OWNED_NAMES, shelfLabel, targetName, undoAdd, WANT_HAVE,
   WANT_NAMES, type HandStart, type Target,
 } from "@/lib/book-add";
-import { authorList, hadWords, type Chosen } from "@/lib/book-choice";
+import { authorList, hadWords, renamed, renamedChoice, type Chosen, type TypedName } from "@/lib/book-choice";
 import { MAX_FIELD } from "@/lib/book-parse";
+import type { HardcoverBook } from "@/lib/hardcover";
 import { collectionHref } from "@/lib/collection";
 import { useQueueListen } from "@/lib/listen-queue";
 
@@ -87,6 +90,10 @@ const STATUS: Record<string, string> = {
  * most) with one toast and one Undo. A failed add keeps the choice. That add
  * takes no inbox note.
  *
+ * A Hardcover result's title and author can be yours (task 5.56): the name is held
+ * here by Hardcover id, so it goes with that book however it is added, its button,
+ * its picker or its checkbox, a list's too, and Hardcover's own is sent beside it.
+ *
  * Every add is one transaction on the server and pushes one undo onto the
  * app's stack (task 1.2, R1-09). A book you already have is reused, and the
  * toast says so. In a sheet (`close` given) the page behind refreshes after
@@ -133,6 +140,8 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
   const nameField = useRef<HTMLInputElement>(null);
   /** What is checked (task 5.55), in the order it was. */
   const [chosen, setChosen] = useState<Chosen[]>([]);
+  /** The titles and authors you typed over Hardcover's (task 5.56), by Hardcover id. */
+  const [names, setNames] = useState<Record<number, TypedName>>({});
   /** `chosen` as it is now, for an add that answers after more was checked. */
   const checkedNow = useRef(chosen);
   useEffect(() => { checkedNow.current = chosen; }, [chosen]);
@@ -336,6 +345,8 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
       hardcover: {
         hardcoverId: pick.book.hardcoverId, title: pick.book.title, authors: pick.book.authors,
         year: pick.book.year, pages: pick.book.pages, coverUrl: pick.book.coverUrl,
+        ...(pick.book.hardcoverTitle !== undefined && { hardcoverTitle: pick.book.hardcoverTitle }),
+        ...(pick.book.hardcoverAuthor !== undefined && { hardcoverAuthor: pick.book.hardcoverAuthor }),
       },
     };
     const result = await send(item, key, goes);
@@ -348,13 +359,40 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
     return result !== null;
   }
 
+  /**
+   * *Done* on a result's name (task 5.56): the book is that from now on, checked or not. Hardcover's own name typed
+   * back is no name of yours. Then your library is asked whether you have it by that name (AC-2); an answer that
+   * doesn't come changes nothing, since the add itself reuses your book.
+   */
+  async function nameResult(book: HardcoverBook, name: Name) {
+    const id = book.hardcoverId;
+    const to = renamed(book, name);
+    const typed: TypedName = { title: to.title, author: to.authors[0], mine: null };
+    setNames((now) => ({ ...now, [id]: typed }));
+    setChosenError(null);
+    setChosen((now) => now.map((c) => (c.key === `hc:${id}` ? renamedChoice(c, typed) : c)));
+    try {
+      const res = await fetch("/api/books/match", {
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: to.title, authors: to.authors }),
+      });
+      if (!res.ok) return;
+      const { book: mine } = await res.json() as BookMatchAnswer;
+      // Typed over again while this was out: that name asks for itself.
+      setNames((now) => (now[id] === typed ? { ...now, [id]: { ...typed, mine } } : now));
+    } catch {
+      // Left as it is.
+    }
+  }
+
   /** Checks what isn't checked yet, as far as an add takes. */
   function check(books: Chosen[]) {
     setChosenError(null);
     setChosen((now) => {
       const next = [...now];
       for (const book of books) {
-        if (next.length < MAX_PICKED && !next.some((c) => c.key === book.key)) next.push(book);
+        if (next.length < MAX_PICKED && !next.some((c) => c.key === book.key)) {
+          next.push("hardcover" in book.item ? renamedChoice(book, names[book.item.hardcover.hardcoverId]) : book);
+        }
       }
       return next;
     });
@@ -627,7 +665,8 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
               onAdd={(pick) => void addPick(pick)} onPlan={(pick, words, opener) => openStep({ what: "pick", pick, words }, opener)}
               onByHand={byHand} initialQuery={query} added={added} onListen={(id, title) => void queueListen(id, title)}
               chosen={new Set(chosen.map((c) => c.key))} full={chosen.length >= MAX_PICKED} revision={revision}
-              onCheck={(book, on) => (on ? check([book]) : uncheck([book.key]))} onCheckAll={check} onUncheck={uncheck} />
+              onCheck={(book, on) => (on ? check([book]) : uncheck([book.key]))} onCheckAll={check} onUncheck={uncheck}
+              names={names} onName={(book, name) => void nameResult(book, name)} />
             {chosen.length > 0 && (
               <ChoiceBar chosen={chosen} target={target} busy={sending} error={chosenError} onAdd={() => void addChosen()}
                 onRemove={(key) => { if (chosen.length === 1) leaveBar(); uncheck([key]); }}
