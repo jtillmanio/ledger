@@ -1193,6 +1193,43 @@ WHERE c.read > 0
   AND NOT EXISTS (SELECT 1 FROM series_reviewed sr WHERE sr.series_id = c.series_id)
 $$;
 
+-- What the planning reads count as placed, and what still waits: the series rule
+-- plan_sheet, below, and the draft (draftPool, src/db/queries.ts; task 5.61) share.
+-- plan_placed lists the books placed for the target (task 5.51, D-227 (5)): On
+-- deck, or planned in a period at or before it, periods ordered by (year,
+-- quarter), a bare year after its own quarters (as 5): so for 2027-Q2 a book in
+-- 2027-Q1, 2027-Q2, 2026 or 2026-Q4 is placed and one in bare 2027 is not; for
+-- the year 2027, anything in 2027 is. A Read book counts only its planned
+-- reread, never the done rows of reads finished where they were planned.
+DROP FUNCTION IF EXISTS plan_placed(text, text) CASCADE;
+CREATE OR REPLACE FUNCTION plan_placed(p_user text, p_target text)
+RETURNS TABLE (book_id text)
+LANGUAGE sql STABLE AS $$
+SELECT DISTINCT pp.book_id
+FROM plan_period pp
+LEFT JOIN book_status st ON st.user_id = pp.user_id AND st.book_id = pp.book_id
+WHERE pp.user_id = p_user
+  AND (st.status IS DISTINCT FROM 'read' OR pp.reread)
+  AND (pp.level = 'on_deck'
+       OR (pp.year, COALESCE(pp.quarter, 5))
+          <= (left(p_target, 4)::int, CASE WHEN p_target ~ '-Q' THEN right(p_target, 1)::int ELSE 5 END))
+$$;
+
+-- plan_waiting lists the live books still unread (no status, to_read, unlisted
+-- or parked) and not placed for the target (5.51): what can hold a later book
+-- of its series or subseries back.
+DROP FUNCTION IF EXISTS plan_waiting(text, text) CASCADE;
+CREATE OR REPLACE FUNCTION plan_waiting(p_user text, p_target text)
+RETURNS TABLE (book_id text, series_id text, series_position real, subseries_id text, subseries_position real)
+LANGUAGE sql STABLE AS $$
+SELECT e.id, e.series_id, e.series_position, e.subseries_id, e.subseries_position
+FROM books e
+LEFT JOIN book_status es ON es.user_id = p_user AND es.book_id = e.id
+WHERE e.deleted_at IS NULL
+  AND (es.status IS NULL OR es.status IN ('to_read', 'unlisted', 'parked'))
+  AND NOT EXISTS (SELECT 1 FROM plan_placed(p_user, p_target) pl WHERE pl.book_id = e.id)
+$$;
+
 -- What the planning sheet suggests for a year or a quarter (task 2.10b, F-65,
 -- D-104, D-108). A function, not a view: the target, the room it has left and
 -- today are its arguments. p_target is '2027-Q2' or '2027'; p_room is the
@@ -1347,29 +1384,9 @@ WITH span AS (
                            OR s.quarter IS NULL AND pp.year = s.year
                               AND (st.status IS DISTINCT FROM 'read' OR pp.reread)))
 ), placed AS (
-  -- Books placed for the target (task 5.51, D-227 (5)): On deck, or planned in a
-  -- period at or before it, periods ordered by (year, quarter), a bare year
-  -- after its own quarters (as 5): so for 2027-Q2 a book in 2027-Q1, 2027-Q2,
-  -- 2026 or 2026-Q4 is placed and one in bare 2027 is not; for the year 2027,
-  -- anything in 2027 is. A Read book counts only its planned reread, never the
-  -- done rows of reads finished where they were planned.
-  SELECT DISTINCT pp.book_id
-  FROM plan_period pp
-  CROSS JOIN span s
-  LEFT JOIN book_status st ON st.user_id = pp.user_id AND st.book_id = pp.book_id
-  WHERE pp.user_id = p_user
-    AND (st.status IS DISTINCT FROM 'read' OR pp.reread)
-    AND (pp.level = 'on_deck'
-         OR (pp.year, COALESCE(pp.quarter, 5)) <= (s.year, COALESCE(s.quarter, 5)))
+  SELECT pl.book_id FROM plan_placed(p_user, p_target) pl
 ), waiting AS (
-  -- Live books still unread (no status, to_read, unlisted or parked) and not
-  -- placed (5.51): what can hold a later one back.
-  SELECT e.series_id, e.series_position, e.subseries_id, e.subseries_position
-  FROM books e
-  LEFT JOIN book_status es ON es.user_id = p_user AND es.book_id = e.id
-  WHERE e.deleted_at IS NULL
-    AND (es.status IS NULL OR es.status IN ('to_read', 'unlisted', 'parked'))
-    AND NOT EXISTS (SELECT 1 FROM placed pl WHERE pl.book_id = e.id)
+  SELECT * FROM plan_waiting(p_user, p_target)
 ), held AS (
   -- Books waiting on an earlier unread book of their series or subseries (2.10c)
   -- that isn't placed (5.51): book 1 planned in the target, earlier or On deck

@@ -29,6 +29,7 @@ const sql = testSql();
 let w: typeof import("../src/db/writes");
 let planRoute: typeof import("../src/app/api/plan/route");
 let rebalance: typeof import("../src/app/api/plan/rebalance/route");
+let draft: typeof import("../src/app/api/plan/draft/route");
 let books: typeof import("../src/app/api/books/route");
 let bulk: typeof import("../src/app/api/books/bulk/route");
 let appSql: { end: () => Promise<void> };
@@ -39,6 +40,7 @@ beforeAll(async () => {
   w = await import("../src/db/writes");
   planRoute = await import("../src/app/api/plan/route");
   rebalance = await import("../src/app/api/plan/rebalance/route");
+  draft = await import("../src/app/api/plan/draft/route");
   books = await import("../src/app/api/books/route");
   bulk = await import("../src/app/api/books/bulk/route");
   appSql = (await import("../src/db")).sql;
@@ -151,6 +153,25 @@ describe("every way in refuses a closed quarter, naming the day it opens (AC-4)"
     // The same add into the quarter you're in is saved.
     expect((await books.POST(req("POST", { item: { use: "c" }, destination: { kind: "period", period: "2026-Q4" } }))).status).toBe(200);
     expect(await planRows()).toEqual(["2026-Q4:c@1", "2027-Q2:d@1", "2027-Q2:e@2"]);
+  });
+
+  it("a drafted quarter accepted into 2027-Q1 answers 409 naming 18 Dec, and none of its books is placed (5.61)", async () => {
+    await sql`UPDATE book_status SET status = 'unlisted' WHERE book_id = 'b'`;
+    const before = await planRows();
+    const body = { period: "2027-Q1", books: [{ id: "a" }, { id: "b" }] };
+    const res = await answer(await draft.POST(req("POST", body)));
+    expect(res.status).toBe(409);
+    expect(res.body).toMatchObject({ reason: "closed", period: "2027-Q1", opensOn: "2026-12-18" });
+    expect(await planRows()).toEqual(before);
+    expect(await sql`SELECT status FROM book_status WHERE book_id = 'b'`).toMatchObject([{ status: "unlisted" }]);
+
+    clock.day = "2026-12-18";
+    const opened = await answer(await draft.POST(req("POST", body)));
+    expect(opened.status).toBe(200);
+    // Its undo is no new placement: it works though the quarter is closed again.
+    clock.day = "2026-12-01";
+    expect((await draft.DELETE(req("DELETE", { undo: opened.body.undo }))).status).toBe(200);
+    expect(await planRows()).toEqual(before);
   });
 
   it("the undo of a move out of a closed quarter puts the book back at its ordinal", async () => {

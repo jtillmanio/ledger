@@ -1,0 +1,423 @@
+// Task 5.61, part 1 of 2 (TASK-300, F-65, D-253): Draft my quarter, a whole quarter proposed from what the planning
+// sheet could list. The rules are `draftQuarter` and `swapPick` (src/lib/plan-draft.ts), proved here on plain books;
+// the pool is `draftPool`'s (src/db/queries.ts), proved through GET /api/plan/draft against the TEST database.
+// Accepting a draft is test/plan-place-many.test.ts; TASK-301 draws the screen.
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { requireTestUrl } from "../scripts/lib/testdb.mjs";
+import { type DraftBook, draftQuarter, swapPick } from "../src/lib/plan-draft";
+import type { RecipeSlot } from "../src/lib/plan-recipe";
+import type { QuarterDraft } from "../src/db/queries";
+import { testSql, truncateAll } from "./db";
+
+const USER = "test-user";
+/** 2027-Q1 is open from 18 December (5.34) and not yet begun, so its capacity is a whole quarter's. */
+const clock = vi.hoisted(() => ({ day: "2026-12-20" }));
+vi.mock("@/lib/finish-date", async (orig) => ({
+  ...(await orig<typeof import("../src/lib/finish-date")>()), today: () => clock.day,
+}));
+vi.mock("@/lib/auth", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/lib/auth")>()),
+  apiUserId: async () => USER,
+  requireUserId: async () => USER,
+}));
+
+const slot = (kind: RecipeSlot["kind"], count: number, value: string | null = null): RecipeSlot => ({ kind, value, count });
+const LONG_AND_SHORTS = [slot("length", 1, "long"), slot("length", 2, "short")];
+const SEEDS = Array.from({ length: 25 }, (_, i) => i + 1);
+
+/* ── the rules, on plain books ── */
+
+/** A book of `words`, by an author of its own and in no series unless told otherwise. */
+const plain = (id: string, words: number | null, o: Partial<DraftBook> = {}): DraftBook => ({
+  id, title: `Title ${id}`, words, genres: [], reread: false, newAuthor: false, ownedPaper: false, ownedAudio: false,
+  seriesId: null, authorId: `by-${id}`, waitsFor: [], matches: true, rest: false, ...o,
+});
+/** Books 2, 3 and 4 of one series, each waiting for the ones before it: book 2 is next. */
+const series = (words = 100_000) => [
+  plain("s2", words, { seriesId: "s" }),
+  plain("s3", words, { seriesId: "s", waitsFor: ["s2"] }),
+  plain("s4", words, { seriesId: "s", waitsFor: ["s2", "s3"] }),
+];
+const draft = (pool: DraftBook[], o: Partial<Parameters<typeof draftQuarter>[0]> = {}) =>
+  draftQuarter({ pool, slots: [], planned: [], room: 500_000, keep: [], drop: [], seed: 1, ...o });
+const swap = (pool: DraftBook[], ids: string[], out: string, o: Partial<Parameters<typeof swapPick>[0]> = {}) =>
+  swapPick({ pool, slots: [], planned: [], room: 500_000, drop: [], seed: 1, draft: ids, out, ...o });
+const ids = (d: { picks: { book: { id: string } }[] }) => d.picks.map((p) => p.book.id);
+
+describe("series order (AC-3)", () => {
+  it("drafts books 2 and 3 of a series in that order, never 3 without 2, and never a third", () => {
+    const others = [plain("x", 90_000), plain("y", 90_000), plain("z", 90_000)];
+    let both = 0;
+    for (const seed of SEEDS) {
+      const got = ids(draft([...series(), ...others], { seed, room: 300_000 }));
+      if (got.includes("s3")) {
+        both++;
+        expect(got.indexOf("s2")).toBeGreaterThanOrEqual(0);
+        expect(got.indexOf("s2")).toBeLessThan(got.indexOf("s3"));
+      }
+      expect(got).not.toContain("s4");
+    }
+    expect(both).toBeGreaterThan(0);
+  });
+
+  it("with nothing but the series, takes 2 then 3 and stops at two books of it", () => {
+    for (const seed of SEEDS) expect(ids(draft(series(), { seed }))).toEqual(["s2", "s3"]);
+  });
+
+  it("names the earlier books in the draft that a pick follows", () => {
+    expect(draft(series()).picks.map((p) => p.after)).toEqual([[], ["s2"]]);
+  });
+
+  it("a book waiting on one no draft can hold is never drafted", () => {
+    expect(ids(draft([plain("later", 50_000, { seriesId: "s", waitsFor: ["parked-one"] }), plain("x", 50_000)]))).toEqual(["x"]);
+    // Nor behind one of unknown length, which is never drafted itself.
+    const unknown = [plain("s2", null, { seriesId: "s" }), plain("s3", 50_000, { seriesId: "s", waitsFor: ["s2"] })];
+    expect(ids(draft(unknown))).toEqual([]);
+  });
+
+  it("keeping 3 keeps 2 with it, before it; dropping 2 lets 3 go and says why", () => {
+    const kept = draft([...series(), plain("x", 90_000)], { keep: ["s3"], room: 200_000 });
+    expect(ids(kept)).toEqual(["s2", "s3"]);
+    expect(kept.picks.every((p) => p.kept)).toBe(true);
+    const dropped = draft([...series(), plain("x", 90_000)], { keep: ["s3"], drop: ["s2"] });
+    expect(ids(dropped)).toEqual(["x"]);
+    expect(dropped.unkept).toEqual([{ id: "s3", why: "waits", for: "s2" }]);
+  });
+});
+
+describe("the limits", () => {
+  it("one book an author outside a series; a series book of theirs still counts as its series'", () => {
+    const pool = [plain("a1", 50_000, { authorId: "a" }), plain("a2", 50_000, { authorId: "a" }),
+      plain("a3", 50_000, { authorId: "a", seriesId: "s" }), plain("n1", 50_000, { authorId: null }), plain("n2", 50_000, { authorId: null })];
+    for (const seed of SEEDS) {
+      const got = ids(draft(pool, { seed }));
+      expect(got.filter((id) => id === "a1" || id === "a2")).toHaveLength(1);
+      expect(got).toEqual(expect.arrayContaining(["a3", "n1", "n2"]));
+    }
+  });
+
+  it("picks among the first three that fit, and never beyond them", () => {
+    const pool = ["p1", "p2", "p3", "p4", "p5"].map((id) => plain(id, 400_000));
+    const first = new Set(SEEDS.map((seed) => ids(draft(pool, { seed }))[0]));
+    expect([...first].sort()).toEqual(["p1", "p2", "p3"]);
+  });
+
+  it("a long pick leaves room for the short slots still open", () => {
+    const pool = [plain("huge", 480_000), plain("long", 300_000), plain("sh1", 60_000), plain("sh2", 70_000)];
+    for (const seed of SEEDS) {
+      const got = draft(pool, { slots: LONG_AND_SHORTS, seed });
+      expect(ids(got).slice(0, 3).sort()).toEqual(["long", "sh1", "sh2"]);
+      expect(got.slots.map((s) => s.open)).toEqual([0, 0]);
+    }
+  });
+});
+
+describe("kept books over the room (AC-2)", () => {
+  it("holds those two, adds none and says how far over it is", () => {
+    const got = draft([plain("k1", 300_000), plain("k2", 250_000), plain("tiny", 1_000)], { keep: ["k1", "k2"] });
+    expect(ids(got)).toEqual(["k1", "k2"]);
+    expect(got).toMatchObject({ over: 50_000, left: 0, words: 550_000, unkept: [] });
+  });
+
+  it("isn't over when they fit", () => {
+    expect(draft([plain("k1", 300_000)], { keep: ["k1"] })).toMatchObject({ over: null, left: 200_000 });
+  });
+
+  it("a kept book that is gone, or outside the filters, is let go by name", () => {
+    const got = draft([plain("out", 50_000, { matches: false }), plain("x", 50_000)], { keep: ["missing", "out"] });
+    expect(ids(got)).toEqual(["x"]);
+    expect(got.unkept).toEqual([{ id: "missing", why: "gone" }, { id: "out", why: "filter" }]);
+  });
+});
+
+describe("Swap", () => {
+  it("answers the next book that fits the room the pick leaves, and goes round them all", () => {
+    const pool = [plain("a", 200_000), plain("b", 200_000), plain("big", 301_000), plain("c", 300_000), plain("d", 100_000)];
+    // a and b leave 100k; b's own 200k makes it 300k.
+    expect(swap(pool, ["a", "b"], "b")?.pick).toMatchObject({ book: { id: "c" }, slot: null });
+    expect(swap(pool, ["a", "c"], "c")?.pick?.book.id).toBe("d");
+    expect(swap(pool, ["a", "d"], "d")?.pick?.book.id).toBe("b");
+    expect(swap(pool, ["a", "b"], "b", { drop: ["c"] })?.pick?.book.id).toBe("d");
+  });
+
+  it("keeps the slot: a short's place takes a short", () => {
+    const pool = [plain("long", 200_000), plain("sh1", 50_000), plain("med", 100_000), plain("sh2", 60_000)];
+    expect(swap(pool, ["long", "sh1"], "sh1", { slots: LONG_AND_SHORTS })?.pick).toMatchObject({ book: { id: "sh2" }, slot: 2 });
+  });
+
+  it("with nothing else that fits, answers none and takes nothing out", () => {
+    expect(swap([...series(300_000).slice(0, 2)], ["s2", "s3"], "s2", { room: 600_000 })).toEqual({ pick: null, takenOut: [] });
+    expect(swap([plain("a", 1)], ["a"], "b")).toBeNull();
+  });
+
+  it("swapping out book 2 takes 3 with it", () => {
+    const got = swap([...series(), plain("x", 100_000)], ["s2", "s3"], "s2");
+    expect(got).toMatchObject({ pick: { book: { id: "x" } }, takenOut: ["s3"] });
+  });
+
+  it("never answers a book whose earlier one comes after that place", () => {
+    // s3 fits x's place, but s2 is below it.
+    expect(swap([...series(), plain("x", 100_000)], ["x", "s2"], "x")).toEqual({ pick: null, takenOut: [] });
+    expect(swap([...series(), plain("x", 100_000)], ["s2", "x"], "x")?.pick).toMatchObject({ book: { id: "s3" }, after: ["s2"] });
+  });
+});
+
+/* ── the pool and the route, on the TEST database ── */
+
+let sql: ReturnType<typeof testSql>;
+let route: typeof import("../src/app/api/plan/draft/route");
+let w: typeof import("../src/db/writes");
+let appSql: { end: () => Promise<void> };
+
+beforeAll(async () => {
+  const url = requireTestUrl();
+  sql = testSql();
+  // src/db reads DATABASE_URL at import time: point it at the TEST database first.
+  process.env.DATABASE_URL = url;
+  route = await import("../src/app/api/plan/draft/route");
+  w = await import("../src/db/writes");
+  appSql = (await import("../src/db")).sql;
+});
+afterAll(async () => {
+  await appSql.end();
+  await sql.end();
+});
+
+type BookOpts = {
+  status?: string | null; author?: string | null; series?: string; position?: number; genres?: string[]; period?: string; reread?: boolean;
+};
+
+async function book(id: string, words: number | null, o: BookOpts = {}) {
+  const author = o.author === undefined ? `by-${id}` : o.author;
+  if (author !== null) await sql`INSERT INTO authors (id, name) VALUES (${author}, ${`Author ${author}`}) ON CONFLICT DO NOTHING`;
+  if (o.series) await sql`INSERT INTO book_series (id, name) VALUES (${o.series}, ${`Series ${o.series}`}) ON CONFLICT DO NOTHING`;
+  await sql`INSERT INTO books (id, title, author_id, series_id, series_position, word_count, word_count_source)
+    VALUES (${id}, ${`Title ${id}`}, ${author}, ${o.series ?? null}, ${o.position ?? null}, ${words}, ${words === null ? null : "stated"})`;
+  const status = o.status === undefined ? "to_read" : o.status;
+  if (status !== null) {
+    await sql`INSERT INTO book_status (user_id, book_id, status, parked_on, finished_on, finished_on_precision)
+      VALUES (${USER}, ${id}, ${status}, ${status === "parked" ? "2026-11-01" : null},
+              ${status === "read" ? "2024-05-01" : null}, ${status === "read" ? "exact" : "none"})`;
+  }
+  if (status === "read") {
+    await sql`INSERT INTO read_events (user_id, book_id, finished_on, finished_on_precision, format)
+      VALUES (${USER}, ${id}, '2024-05-01', 'exact', 'text')`;
+  }
+  for (const g of o.genres ?? []) await sql`INSERT INTO book_genres (book_id, genre) VALUES (${id}, ${g})`;
+  if (o.period) {
+    await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal, reread)
+      VALUES (${USER}, ${id}, ${o.period}, ${o.period.length === 4 ? null : sql`(SELECT count(*) + 1 FROM reading_plan WHERE period = ${o.period})`}, ${o.reread ?? false})`;
+  }
+}
+
+const recipe = (...slots: RecipeSlot[]) => w.saveRecipe(slots);
+
+async function get(params: string) {
+  const res = await route.GET(new Request(`http://x/api/plan/draft?${params}`));
+  return { status: res.status, json: await res.json() };
+}
+async function drafted(params = "seed=1"): Promise<QuarterDraft> {
+  const { status, json } = await get(`period=2027-Q1&${params}`);
+  expect(status, JSON.stringify(json)).toBe(200);
+  return json as QuarterDraft;
+}
+const rowIds = (d: QuarterDraft) => d.picks.map((p) => p.id);
+
+beforeEach(async () => {
+  clock.day = "2026-12-20";
+  await truncateAll(sql);
+  await sql`TRUNCATE plan_recipe`;
+  await sql`INSERT INTO users (id, name) VALUES (${USER}, 'Reader')`;
+  await sql`INSERT INTO reading_settings (user_id, minutes_per_day, words_per_minute) VALUES (${USER}, 30, 250)
+    ON CONFLICT (user_id) DO UPDATE SET minutes_per_day = 30, words_per_minute = 250`;
+  // A 30-minute quarter at 250 words is 684,375: these two, planned already, leave 500k of room. Both are medium and
+  // have no author, so they fill no long, short or new author slot.
+  await book("planned", 100_000, { period: "2027-Q1", author: null });
+  await book("planned-2", 84_375, { period: "2027-Q1", author: null });
+});
+
+/** The Check's library: enough for its recipe and more, and one of everything a draft must leave out. */
+async function library() {
+  await book("long-a", 200_000);
+  await book("long-b", 180_000, { status: "unlisted" });
+  await book("long-c", 160_000);
+  await book("long-huge", 470_000);
+  for (const [i, words] of [40_000, 50_000, 60_000, 70_000, 45_000].entries()) await book(`short-${i}`, words);
+  await book("medium-a", 100_000);
+  await book("medium-b", 90_000);
+  await book("unknown", null);
+  await book("is-read", 50_000, { status: "read" });
+  await book("is-dnf", 50_000, { status: "dnf" });
+  await book("is-parked", 50_000, { status: "parked" });
+  await book("is-reading", 50_000, { status: "reading" });
+  await book("in-year", 50_000, { period: "2027" });
+  await book("in-q4", 50_000, { period: "2026-Q4" });
+  // Book 1 is Parked, unread, so book 2 waits on it.
+  await book("held-1", 50_000, { status: "parked", series: "held", position: 1 });
+  await book("held-2", 50_000, { series: "held", position: 2 });
+}
+const LEFT_OUT = ["planned", "planned-2", "unknown", "is-read", "is-dnf", "is-parked", "is-reading", "in-year", "in-q4", "held-1", "held-2"];
+
+describe("the roadmap Check, the draft (AC-1)", () => {
+  it("fills one long and two short first, within 500k, with no book twice and none it must leave out", async () => {
+    await library();
+    await recipe(...LONG_AND_SHORTS);
+    for (const seed of SEEDS.slice(0, 8)) {
+      const d = await drafted(`seed=${seed}`);
+      expect(d.room).toBe(500_000);
+      const [first, second, third, ...more] = d.picks;
+      expect([first.slot, second.slot, third.slot]).toEqual([1, 2, 2]);
+      expect(first.words).toBeGreaterThan(150_000);
+      expect(Math.max(second.words!, third.words!)).toBeLessThan(80_000);
+      expect(more.every((p) => p.slot === null)).toBe(true);
+      expect(d.slots.map((s) => s.open)).toEqual([0, 0]);
+
+      const total = d.picks.reduce((n, p) => n + p.words!, 0);
+      expect(total).toBe(d.words);
+      expect(total).toBeLessThanOrEqual(500_000);
+      expect(new Set(rowIds(d)).size).toBe(d.picks.length);
+      expect(rowIds(d).filter((id) => LEFT_OUT.includes(id))).toEqual([]);
+      expect(d.picks.every((p) => p.detail.length > 0)).toBe(true);
+    }
+  });
+
+  it("the same seed is the same draft; others differ, and each returns the two kept", async () => {
+    await library();
+    await recipe(...LONG_AND_SHORTS);
+    const one = await drafted("seed=1");
+    expect(await drafted("seed=1")).toEqual(one);
+    const kept = rowIds(one).slice(0, 2);
+    const drafts = [];
+    for (const seed of [2, 3, 4, 5, 6]) {
+      const d = await drafted(`seed=${seed}&${kept.map((id) => `keep=${id}`).join("&")}`);
+      expect(rowIds(d)).toEqual(expect.arrayContaining(kept));
+      expect(d.picks.filter((p) => p.kept).map((p) => p.id)).toEqual(kept);
+      drafts.push(rowIds(d).join());
+    }
+    expect(new Set([rowIds(one).join(), ...drafts]).size).toBeGreaterThan(1);
+  });
+
+  it("Swap answers a book not in the draft that fits the room, in the same slot", async () => {
+    await library();
+    await recipe(...LONG_AND_SHORTS);
+    const d = await drafted("seed=1");
+    const out = d.picks[1];
+    const { status, json } = await get(`period=2027-Q1&seed=1&swap=${out.id}&${rowIds(d).map((id) => `draft=${id}`).join("&")}`);
+    expect(status).toBe(200);
+    expect(json.takenOut).toEqual([]);
+    expect(rowIds(d)).not.toContain(json.pick.id);
+    expect(LEFT_OUT).not.toContain(json.pick.id);
+    expect(json.pick.slot).toBe(out.slot);
+    expect(json.pick.words).toBeLessThan(80_000);
+    expect(d.words - out.words! + json.pick.words).toBeLessThanOrEqual(500_000);
+  });
+
+  it("with too few books a slot stays open and the draft says so", async () => {
+    await book("only-short", 50_000);
+    await recipe(...LONG_AND_SHORTS);
+    const d = await drafted();
+    expect(rowIds(d)).toEqual(["only-short"]);
+    expect(d.slots.map((s) => ({ open: s.open, books: s.books.map((b) => b.id) }))).toEqual([
+      { open: 1, books: [] }, { open: 1, books: ["only-short"] },
+    ]);
+  });
+
+  it("a slot a planned book fills already isn't filled again", async () => {
+    await book("medium-a", 100_000);
+    await recipe(slot("length", 2, "medium"));
+    const d = await drafted();
+    expect(d.slots[0]).toMatchObject({ open: 0, books: [{ id: "planned" }, { id: "planned-2" }] });
+    expect(d.picks).toMatchObject([{ id: "medium-a", slot: null }]);
+  });
+
+  it("drafting and swapping write nothing", async () => {
+    await library();
+    await recipe(...LONG_AND_SHORTS);
+    const all = async () => JSON.stringify([
+      await sql`SELECT * FROM reading_plan ORDER BY book_id`, await sql`SELECT * FROM book_status ORDER BY book_id`,
+      await sql`SELECT * FROM plan_recipe ORDER BY position`, await sql`SELECT count(*) FROM books`,
+    ]);
+    const before = await all();
+    const d = await drafted();
+    await get(`period=2027-Q1&swap=${d.picks[0].id}&${rowIds(d).map((id) => `draft=${id}`).join("&")}`);
+    expect(await all()).toBe(before);
+  });
+});
+
+describe("books the sheet holds back (AC-3)", () => {
+  it("drafts books 2 and 3 of a series together, in order, saying 3 follows 2; never 4", async () => {
+    await book("s1", 100_000, { status: "read", series: "s", position: 1 });
+    for (const n of [4, 3, 2]) await book(`s${n}`, 100_000, { series: "s", position: n });
+    const d = await drafted();
+    expect(rowIds(d)).toEqual(["s2", "s3"]);
+    expect(d.picks[1]).toMatchObject({ detail: "After Title s2", after: ["s2"] });
+  });
+
+  it("an earlier book On deck counts as placed, as on the sheet (5.51); one planned after the quarter doesn't", async () => {
+    await book("deck-1", 600_000, { series: "d", position: 1, period: "on_deck" });
+    await book("deck-2", 50_000, { series: "d", position: 2 });
+    await book("year-1", 50_000, { series: "y", position: 1, period: "2027" });
+    await book("year-2", 50_000, { series: "y", position: 2 });
+    expect(rowIds(await drafted())).toEqual(["deck-2"]);
+  });
+});
+
+describe("filters and slots", () => {
+  it("with Genre: Horror in force every pick is Horror, and a slot for another genre stays open (AC-4)", async () => {
+    await book("h1", 60_000, { genres: ["Horror"] });
+    await book("h2", 60_000, { genres: ["Horror.Gothic"] });
+    await book("f1", 60_000, { genres: ["Fantasy"] });
+    await book("plain", 60_000);
+    await recipe(slot("genre", 1, "Fantasy"), slot("genre", 1, "Horror"));
+    const d = await drafted("genre=Horror");
+    expect(rowIds(d).sort()).toEqual(["h1", "h2"]);
+    expect(d.slots.map((s) => s.open)).toEqual([1, 0]);
+    // Without the filter the Fantasy slot fills.
+    expect((await drafted()).slots.map((s) => s.open)).toEqual([0, 0]);
+  });
+
+  it("a Read book is drafted for a reread slot, and for nothing else", async () => {
+    await book("r1", 60_000, { status: "read" });
+    await book("r2", 60_000, { status: "read" });
+    await book("r-planned", 60_000, { status: "read", period: "2027-Q3", reread: true });
+    expect(rowIds(await drafted())).toEqual([]);
+    await recipe(slot("length", 1, "short"), slot("reread", 1));
+    for (const seed of SEEDS.slice(0, 5)) {
+      const d = await drafted(`seed=${seed}`);
+      expect(d.picks).toHaveLength(1);
+      expect(d.picks[0]).toMatchObject({ slot: 2, reread: true, status: "read" });
+      expect(["r1", "r2"]).toContain(d.picks[0].id);
+      expect(d.slots.map((s) => s.open)).toEqual([1, 0]);
+    }
+  });
+
+  it("a new author and an owned book fill their slots", async () => {
+    await book("read-one", 60_000, { status: "read", author: "known" });
+    await book("by-known", 60_000, { author: "known" });
+    await book("by-new", 60_000, { author: "fresh" });
+    await sql`INSERT INTO book_copies (book_id, format, state) VALUES ('by-known', 'physical', 'own')`;
+    await recipe(slot("new_author", 1), slot("owned_paper", 1));
+    expect((await drafted()).picks).toMatchObject([{ id: "by-new", slot: 1 }, { id: "by-known", slot: 2 }]);
+  });
+});
+
+describe("the route", () => {
+  it("a closed quarter is a 409 naming the day it opens", async () => {
+    const { status, json } = await get("period=2027-Q2");
+    expect(status).toBe(409);
+    expect(json).toMatchObject({ reason: "closed", period: "2027-Q2", opensOn: "2027-03-18" });
+  });
+
+  it("400 for a year, a bad seed, a book listed twice, an unknown name or a swap of a book not in the draft", async () => {
+    for (const bad of ["period=2027", "period=2027-Q1&seed=x", "period=2027-Q1&keep=a&keep=a", "period=2027-Q1&sed=1",
+      "period=2027-Q1&swap=a", "period=2027-Q1&draft=a", "period=2027-Q1&draft=a&swap=b", "period=2027-Q1&seed=1&seed=2"]) {
+      expect((await get(bad)).status, bad).toBe(400);
+    }
+  });
+
+  it("swapping a book that can't be drafted any more is a 409", async () => {
+    await book("x", 50_000);
+    await w.placeInPlan(USER, "x", "2027-Q1");
+    expect((await get("period=2027-Q1&draft=x&swap=x")).status).toBe(409);
+  });
+});

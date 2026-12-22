@@ -1512,6 +1512,30 @@ BEGIN
   IF got IS DISTINCT FROM 'zz-fn-ps0:everything zz-fn-ps1:waiting_longest' THEN
     RAISE EXCEPTION 'plan_sheet groups wrong: %', got;
   END IF;
+  -- plan_waiting and plan_placed (task 5.61), the series rule plan_sheet and the
+  -- draft share: both books of the series wait; book 1 On deck, or planned at or
+  -- before the target, is placed and waits no more; in the bare year after the
+  -- target's quarter it waits still.
+  SELECT string_agg(w.book_id || ':' || w.series_position, ' ' ORDER BY w.book_id) INTO got
+  FROM plan_waiting('zz-fn', '2027-Q2') w WHERE w.series_id = 'zz-fn-ps';
+  IF got IS DISTINCT FROM 'zz-fn-ps1:1 zz-fn-ps2:2' THEN
+    RAISE EXCEPTION 'plan_waiting wrong: %', got;
+  END IF;
+  INSERT INTO reading_plan (user_id, book_id, period) VALUES ('zz-fn', 'zz-fn-ps1', '2027');
+  SELECT (SELECT count(*) FROM plan_placed('zz-fn', '2027-Q2') WHERE book_id = 'zz-fn-ps1') || '/'
+      || (SELECT count(*) FROM plan_placed('zz-fn', '2027') WHERE book_id = 'zz-fn-ps1') || '/'
+      || (SELECT count(*) FROM plan_waiting('zz-fn', '2027-Q2') WHERE book_id = 'zz-fn-ps1') || '/'
+      || (SELECT count(*) FROM plan_waiting('zz-fn', '2028-Q1') WHERE book_id = 'zz-fn-ps1') INTO got;
+  IF got IS DISTINCT FROM '0/1/1/0' THEN
+    RAISE EXCEPTION 'plan_placed for a bare year wrong: %', got;
+  END IF;
+  UPDATE reading_plan SET period = 'on_deck', ordinal = 1 WHERE book_id = 'zz-fn-ps1';
+  SELECT string_agg(w.book_id, ' ' ORDER BY w.book_id) INTO got
+  FROM plan_waiting('zz-fn', '2027-Q2') w WHERE w.series_id = 'zz-fn-ps';
+  IF got IS DISTINCT FROM 'zz-fn-ps2' THEN
+    RAISE EXCEPTION 'plan_waiting with book 1 On deck wrong: %', got;
+  END IF;
+  DELETE FROM reading_plan WHERE book_id = 'zz-fn-ps1';
   -- The fixture goes again: later blocks count its tables.
   DELETE FROM book_status WHERE book_id LIKE 'zz-fn-ps%';
   DELETE FROM books WHERE id LIKE 'zz-fn-ps%';

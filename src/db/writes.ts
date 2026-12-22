@@ -9,7 +9,7 @@ import { DEFAULT_WORDS_PER_PAGE } from "@/lib/book-add";
 import { bookKey } from "@/lib/book-parse";
 import { normalizeLine } from "@/lib/bulk-parse";
 import { START_AFTER_FINISH, startAfterFinish, today, type Finish } from "@/lib/finish-date";
-import type { Precision } from "@/lib/format";
+import { type Precision, quarterName } from "@/lib/format";
 import type { Kind } from "@/lib/inbox";
 import { bookId, issueSlug, slug } from "@/lib/issue-slug";
 import { evenQuarters } from "@/lib/plan-rail";
@@ -2256,6 +2256,146 @@ async function undoMoveIn(tx: Tx, userId: string, move: PlanMove, refused: symbo
   }
   for (const p of prior) {
     if (!(await restoreToPlan(userId, bookId, p.period, p.ordinal, tx, p.reread === true, p.addedAt ?? null))) throw refused;
+  }
+}
+
+/** A book to place, and where, a year or a quarter (task 5.61). `reread`: it was a Read book when it was offered, so placing it plans a reread. */
+export type Place = { bookId: string; period: Period; reread?: boolean };
+
+/** What placing many did, and all its one undo needs: each book's move in order, and the statuses written on the way. */
+export type PlacedMany = {
+  moves: PlanMove[];
+  /** Books that had no status, given `to_read`. */
+  statused: string[];
+  /** Unlisted books moved to `to_read` (task 1.21), and Parked ones with the day each was parked (5.15). */
+  promoted: string[]; unparked: Unparked[];
+};
+
+/**
+ * Books of a list that can't be placed as they were offered (task 5.61, AC-6): each planned in a year or a quarter,
+ * started, finished, given up or removed since. Thrown inside the write's transaction, so nothing is written; the
+ * route answers `answer()` with a 409.
+ */
+export class PlacedSince extends Error {
+  constructor(readonly books: { id: string; title: string; now: string }[]) {
+    super(`${books.map((b) => `${b.title} ${b.now}`).join(". ")}. Nothing was added.`);
+  }
+
+  answer() {
+    return { error: this.message, reason: "changed" as const, books: this.books };
+  }
+}
+
+/**
+ * Place a list of books, each in its period, in the order given (task 5.61, TASK-300; 5.63 plans a series with it):
+ * all of it or none, in one transaction with one undo (`undoPlaceMany`). Each book joins its quarter's end through
+ * `planMove`, from On deck or Someday. As one placed from the sheet does (`writeDestination`), an Unlisted or a Parked
+ * book moves to `to_read`, and one with no status gets it; a Read one plans a reread and stays Read (5.26).
+ *
+ * Throws, writing nothing: `PlacedSince` when any of the books is planned in a year or a quarter already, is Reading,
+ * Listening or DNF, is Read when it wasn't offered as a reread (or the other way round), or was removed;
+ * `ClosedQuarter` when a period is a quarter not open yet (5.34). The books' rows are locked first, in id order, so a
+ * status write waits; then the statuses and the plan lock, the order a status write takes them.
+ */
+export async function placeMany(userId: string, places: readonly Place[]): Promise<PlacedMany> {
+  const ids = places.map((p) => p.bookId);
+  if (new Set(ids).size !== ids.length) throw new Error("placeMany: a book is placed once");
+  if (ids.length === 0) return { moves: [], statused: [], promoted: [], unparked: [] };
+  return db.transaction(async (tx) => {
+    const rows = await tx.select({ id: books.id, title: books.title, deletedAt: books.deletedAt }).from(books)
+      .where(inArray(books.id, ids)).orderBy(books.id).for("no key update");
+    const statuses = await tx.select({ bookId: bookStatus.bookId, status: bookStatus.status }).from(bookStatus)
+      .where(and(eq(bookStatus.userId, userId), inArray(bookStatus.bookId, ids))).orderBy(bookStatus.bookId).for("update");
+    return inPlan(userId, tx, async () => {
+      const book = new Map(rows.map((r) => [r.id, r]));
+      const status = new Map(statuses.map((s) => [s.bookId, s.status]));
+      const planned = await tx.select({ bookId: readingPlan.bookId, period: readingPlan.period, reread: readingPlan.reread })
+        .from(readingPlan).where(and(eq(readingPlan.userId, userId), inArray(readingPlan.bookId, ids)));
+      const since: PlacedSince["books"] = [];
+      for (const { bookId, period, reread = false } of places) {
+        const row = book.get(bookId);
+        const is = status.get(bookId) ?? null;
+        // A Read book's rows from reads finished where they were planned aren't a plan (5.26), but in `period` itself.
+        const there = planned.find((p) => p.bookId === bookId && p.period !== "on_deck" && (is !== "read" || p.reread || p.period === period));
+        const now = !row || row.deletedAt !== null ? "isn't in your library now"
+          : is === "reading" || is === "listening" ? "has been started"
+          : is === "dnf" ? "is marked DNF"
+          : (is === "read") !== reread ? (reread ? "isn't Read now" : "has been read")
+          : there ? `is planned in ${quarterName(there.period)} already` : null;
+        if (now) since.push({ id: bookId, title: row?.title ?? bookId, now });
+      }
+      if (since.length) throw new PlacedSince(since);
+
+      const { promoted, unparked } = await promote(tx, userId, ids);
+      const bare = ids.filter((id) => !status.has(id));
+      const statused = bare.length ? await toRead(tx, userId, bare) : [];
+      const decked = new Set(planned.filter((p) => p.period === "on_deck").map((p) => p.bookId));
+      const moves: PlanMove[] = [];
+      for (const { bookId, period } of places) {
+        const move = await planMove(userId, bookId, decked.has(bookId) ? "on_deck" : "someday", period, tx);
+        if (!move) throw new Error(`placeMany: ${bookId} was checked under the plan lock`);
+        moves.push(move);
+      }
+      return { moves, statused, promoted, unparked };
+    });
+  });
+}
+
+/**
+ * Placing many, undone (task 5.61): every book leaves the period it was placed in, one from On deck goes back to its
+ * place there (`undoMoveIn`), and each status written goes back: `unlisted`, `parked` with its day, or no row. All or
+ * nothing: false, changing nothing, when any of them has moved on since, by the rules a move's undo and an add's keep
+ * (`undoInside`): a book whose status it wrote must be as it was left, `to_read` with no finish and in no other plan
+ * row (a status it created, with no rating or note either), with no read; and a Parked one not queued to listen (5.18).
+ */
+export async function undoPlaceMany(userId: string, { moves, statused, promoted, unparked }: PlacedMany): Promise<boolean> {
+  const wrote = [...statused, ...promoted, ...unparked.map((u) => u.bookId)];
+  const placed = new Set(moves.map((m) => m.bookId));
+  if (placed.size !== moves.length || new Set(wrote).size !== wrote.length || wrote.some((id) => !placed.has(id))) return false;
+  const refused = Symbol("refused");
+  const mine = (ids: string[]) => and(eq(bookStatus.userId, userId), inArray(bookStatus.bookId, ids), eq(bookStatus.status, "to_read"));
+  try {
+    return await db.transaction(async (tx) => {
+      // Locked as placeMany locks them: the books, their statuses, then the plan.
+      await tx.select({ id: books.id }).from(books).where(inArray(books.id, [...placed])).orderBy(books.id).for("no key update");
+      if (wrote.length) {
+        const left = await tx.select({ bookId: bookStatus.bookId }).from(bookStatus).where(mine(wrote)).orderBy(bookStatus.bookId).for("update");
+        if (left.length !== wrote.length) throw refused;
+      }
+      return inPlan(userId, tx, async () => {
+        for (const move of [...moves].reverse()) await undoMoveIn(tx, userId, move, refused);
+        if (wrote.length === 0) return true;
+        const [again] = await tx.select({ bookId: readingPlan.bookId }).from(readingPlan)
+          .where(and(eq(readingPlan.userId, userId), inArray(readingPlan.bookId, wrote))).limit(1);
+        // An earlier read is no reason to refuse a Parked book, as in an add's undo.
+        const [read] = await tx.select({ id: readEvents.id }).from(readEvents)
+          .where(and(eq(readEvents.userId, userId), inArray(readEvents.bookId, [...statused, ...promoted]))).limit(1);
+        if (again || read) throw refused;
+        if (statused.length) {
+          const gone = await tx.delete(bookStatus).where(and(mine(statused), isNull(bookStatus.rating), isNull(bookStatus.notes),
+            isNull(bookStatus.finishedOn))).returning({ bookId: bookStatus.bookId });
+          if (gone.length !== statused.length) throw refused;
+        }
+        if (promoted.length) {
+          const back = await tx.update(bookStatus).set({ status: "unlisted" }).where(and(mine(promoted), isNull(bookStatus.finishedOn)))
+            .returning({ bookId: bookStatus.bookId });
+          if (back.length !== promoted.length) throw refused;
+        }
+        if (unparked.length) {
+          await lockListen(tx);
+          const [queued] = await tx.select({ bookId: listenQueue.bookId }).from(listenQueue)
+            .where(inArray(listenQueue.bookId, unparked.map((u) => u.bookId))).limit(1);
+          if (queued) throw refused;
+          for (const { bookId, parkedOn } of unparked) {
+            await tx.update(bookStatus).set({ status: "parked", parkedOn }).where(mine([bookId]));
+          }
+        }
+        return true;
+      });
+    });
+  } catch (e) {
+    if (e === refused) return false;
+    throw e;
   }
 }
 

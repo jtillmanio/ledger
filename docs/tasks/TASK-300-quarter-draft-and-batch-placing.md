@@ -1,14 +1,14 @@
 ---
 id: TASK-300
 title: 5.61 Draft my quarter (1 of 2) — the draft, and placing many at once
-status: Ready
+status: In progress
 depends_on: [TASK-295, TASK-297, TASK-298]
 size: M
 model: opus
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: ba48f6a6
 ---
 
 # TASK-300 — 5.61 Draft my quarter (1 of 2) — the draft, and placing many at once
@@ -79,7 +79,31 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved 2026-12-22 (owner, in the session's instructions: "approve plan with recommendations").
+
+**Steps**
+
+1. **`etl/views.sql`: one series rule.** `plan_sheet`'s `placed` and `waiting` CTEs become two SQL functions, `plan_placed(p_user, p_target)` and `plan_waiting(p_user, p_target)`, which `plan_sheet` reads. Its columns, rows and signature don't change. This answers TASK-295's open question: neither an argument (a call per pick, about 80 ms each) nor a copy of the rule.
+2. **`src/db/queries.ts`: `draftPool(userId, period, today, filters, slots)`**, one read: `sheetPool`'s rows, plus the To read and Unlisted books the sheet holds back, each with `waitsFor`, the earlier unread books of its series or subseries not placed (`plan_waiting`). Read books are in only when the recipe has a *reread* slot. Out: a book planned in any year or quarter (On deck is in), and one the filters in force don't leave. `recipeFill`'s books become `recipeBooks`, which the draft reads too.
+3. **`src/lib/plan-draft.ts` (new, no database import).** `draftQuarter`: the kept books first, then open slots in the recipe's order, then *Recommended*'s order, then the other groups' order, then the rest in an order the seed gives. At each place the seed picks among the **top 3** that fit. Limits as the task lists them. A slot's pick leaves room for the smallest books the slots still open could take, when any does. `swapPick`: the next book after the pick in that order, wrapping round, same slot, fitting the room it leaves.
+   - Keeping a book keeps the earlier books it waits for; one whose earlier book was dropped, or that can't be drafted any more, is let go and the answer says which and why (`unkept`), so there is never a 3 without its 2.
+   - Swapping out a book others in the draft wait for takes those out too, and says so (`left`).
+   - Each pick names the earlier books in the draft it follows (`after`), so the screen can do the same on *Drop*.
+4. **`src/db/writes.ts`: `placeMany(userId, places)`**, each `{ bookId, period, reread? }`: one transaction (book rows in id order, statuses, then the plan lock), Unlisted and Parked promoted and a status written where there is none, each book then `planMove`d from On deck or Someday in the order sent. A book planned in a year or quarter, started, finished, given up or removed since throws `PlacedSince`, naming each. Answers `{ moves, statused, promoted, unparked }`; `undoPlaceMany` takes that back all or nothing.
+5. **`src/app/api/plan/draft/route.ts` (new).** GET `?period=&seed=&keep=&drop=` and the filters drafts; with `draft=` and `swap=` it swaps. POST `{ period, books: [{ id, reread }] }` accepts; DELETE `{ undo }`. A closed quarter is a 409 for GET and POST.
+6. **Rules:** `.claude/rules/schema.md` lists `placeMany` among the plan helpers.
+
+**Files:** `etl/views.sql`, `etl/test_views.sql`, `src/db/queries.ts`, `src/db/writes.ts`, `src/lib/plan-draft.ts` (new), `src/app/api/plan/draft/route.ts` (new), `test/plan-draft.test.ts` (new), `test/plan-place-many.test.ts` (new), `test/plan-closed-writes.test.ts`, `.claude/rules/schema.md`. Not in "Files likely touched": the two `etl/` files (step 1) and the rules file (step 6).
+
+**Test strategy**
+
+- AC-1: `test/plan-draft.test.ts` (slots first and the room; nobody twice, planned, Read, DNF or Parked; the series rule; same seed, another seed with two kept; *Swap*; an open slot; writes nothing) and `test/plan-place-many.test.ts` (six rows in order, the Unlisted one, one Undo); `test/plan-closed-writes.test.ts` (the 409).
+- AC-2 to AC-4: `test/plan-draft.test.ts`. AC-5, AC-6: `test/plan-place-many.test.ts`.
+- `etl/test_views.sql`: `plan_waiting` and `plan_placed` on `plan_sheet`'s fixture.
+
+**Risks:** `plan_sheet`'s cost (measured before and after, in the PR). An earlier book On deck counts as placed (5.51, as the sheet does), so book 3 can be drafted while 2 is On deck; the Check's "outside the draft" is read with that rule.
+
+**Size:** 10 files, no UI and no schema column; already 1 of 2 of a split, so it stays whole.
 
 ## Review log
 
