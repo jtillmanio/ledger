@@ -184,8 +184,8 @@ describe("the line you moved (AC-2)", () => {
     ["one was parked since", async () => { await sql`UPDATE book_status SET status = 'parked', parked_on = '2026-12-19' WHERE book_id = 'b3'`; }, "Book b3 is parked"],
     ["one was finished since", async () => { await sql`UPDATE book_status SET status = 'read' WHERE book_id = 'b3'`; }, "Book b3 has been read"],
     ["the series has a new book", async () => { await book("b7", { position: 7 }); }, "Book b7 is left to plan too"],
-    ["one left the series", async () => { await sql`UPDATE books SET series_id = 'other' WHERE id = 'b3'`; }, "b3 isn't in this series now"],
-    ["one was removed", async () => { await sql`UPDATE books SET deleted_at = now() WHERE id = 'b3'`; }, "b3 isn't in this series now"],
+    ["one left the series", async () => { await sql`UPDATE books SET series_id = 'other' WHERE id = 'b3'`; }, "A book in this split isn't in the series now"],
+    ["one was removed", async () => { await sql`UPDATE books SET deleted_at = now() WHERE id = 'b3'`; }, "A book in this split isn't in the series now"],
   ])("409 naming the book when %s, writing nothing", async (_, change, says) => {
     await six();
     await change();
@@ -268,6 +268,33 @@ describe("nothing left (AC-5)", () => {
   });
 });
 
+describe("a book that isn't out yet but is on your plan or Parked", () => {
+  it.each([
+    ["planned", "to_read", "2027"],
+    ["planned", "to_read", "2027-Q2"],
+    ["parked", "parked", null],
+  ])("%s (%s, %s): it stays as it is, you wait for it, and it is in neither total", async (state, status, period) => {
+    await book("b1", { position: 1 });
+    await book("b2", { position: 2, status });
+    if (period) await plan("b2", period, period.length > 4 ? 1 : null);
+    await sql`INSERT INTO releases (book_id, release_date, source) VALUES ('b2', '2027-05-04', 'hardcover')`;
+    await sql`UPDATE book_series SET hardcover_complete = true, hardcover_main_books = 2 WHERE id = 's'`;
+    const o = await offer();
+    expect(o.books[1]).toMatchObject({ id: "b2", state, period, notOut: true });
+    expect(o.waiting).toBe(true);
+    expect(o.left).toEqual({ books: 1, words: 100_000, unknown: 0 });
+    clock.day = "2027-05-04"; // out today: nothing to wait for
+    expect((await offer("2027-Q2")).waiting).toBe(false);
+  });
+
+  it("one you are reading already, before its date, is left to read", async () => {
+    await book("b1", { position: 1, status: "reading" });
+    await sql`INSERT INTO releases (book_id, release_date, source) VALUES ('b1', '2027-05-04', 'hand')`;
+    await sql`UPDATE book_series SET hardcover_complete = true, hardcover_main_books = 1 WHERE id = 's'`;
+    expect(await offer()).toMatchObject({ waiting: false, left: { books: 1 }, books: [{ state: "in_hand", notOut: false }] });
+  });
+});
+
 describe("what a book already is", () => {
   it("one On deck moves to its period, and Undo puts it back at its place (AC-6)", async () => {
     await book("x", { series: null });
@@ -313,7 +340,7 @@ describe("what a book already is", () => {
 
 describe("the rules on plain books", () => {
   const b = (id: string, o: Partial<FinishBook> = {}): FinishBook =>
-    ({ id, title: id, position: null, words: 1, estimated: false, state: "plan", period: null, ordinal: null, ...o });
+    ({ id, title: id, position: null, words: 1, estimated: false, state: "plan", period: null, ordinal: null, notOut: false, ...o });
   const at = (id: string, period: string, ordinal: number | null = null) => b(id, { state: "planned", period, ordinal });
 
   it("the rest of a quarter goes in its year, of a fourth quarter in the next", () => {

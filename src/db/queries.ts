@@ -8,7 +8,7 @@ import type { Row } from "postgres";
 import { DEFAULT_WORDS_PER_PAGE } from "@/lib/book-add";
 import { PLAN_LENGTHS, type PlanFilters, type PlanLength, type PlanOwned, type PlanSeries, type PlanSlot } from "@/lib/plan-filters";
 import {
-  type FinishBook, finishTotal, type FinishTotal, type OutOfOrder, outOfOrder, restYear, type SeriesFacts, type Split, splitSeries, waitsForMore,
+  type FinishBook, finishTotal, type FinishTotal, isLeft, type OutOfOrder, outOfOrder, restYear, type SeriesFacts, type Split, splitSeries, waitsForMore,
 } from "@/lib/finish-series";
 import { type Draft, type DraftBook, type DraftPick, draftQuarter, type Swap, swapPick } from "@/lib/plan-draft";
 import { fillRecipe, type FilledSlot, meetsSlot, type RecipeBook, type RecipeSlot } from "@/lib/plan-recipe";
@@ -3928,10 +3928,9 @@ export async function seriesToFinish(
                              WHEN st.status IN ('reading', 'listening') THEN 'in_hand'
                              WHEN st.status = 'parked' THEN 'parked'
                              WHEN pl.level <> 'on_deck' THEN 'planned'
-                             -- Not out: a release after today (dates compare as text, never cast), or wanted with no date.
-                             WHEN rl.release_date > ${today} OR (rl.book_id IS NOT NULL AND rl.release_date IS NULL AND st.status IS NULL) THEN 'not_out'
+                             WHEN n.not_out THEN 'not_out'
                              ELSE 'plan' END,
-               'period', pl.period, 'ordinal', pl.ordinal)
+               'period', pl.period, 'ordinal', pl.ordinal, 'notOut', n.not_out)
                ORDER BY b.series_position NULLS LAST, b.title, b.id)
              FROM books b
              LEFT JOIN book_status st ON st.book_id = b.id AND st.user_id = ${userId}
@@ -3943,6 +3942,11 @@ export async function seriesToFinish(
                ORDER BY pp.level = 'on_deck', pp.year, pp.quarter NULLS LAST
                LIMIT 1
              ) pl ON true
+             -- A release after today (dates compare as text, never cast), or on Coming out with no date.
+             CROSS JOIN LATERAL (
+               SELECT (st.status IS NULL OR st.status NOT IN ('reading', 'listening', 'read', 'dnf'))
+                      AND COALESCE(rl.release_date > ${today}, rl.book_id IS NOT NULL AND st.status IS NULL) AS not_out
+             ) n
              WHERE b.series_id = s.id AND b.deleted_at IS NULL), '[]'::json) AS books
     FROM book_series s WHERE s.id = ${seriesId}`;
   return row ?? null;
@@ -3976,7 +3980,7 @@ export async function seriesFinish(userId: string, seriesId: string, period: str
   ]);
   if (!series) return null;
   const books = series.books.filter((b) => b.state !== "done");
-  const left = finishTotal(books.filter((b) => b.state !== "parked" && b.state !== "not_out"));
+  const left = finishTotal(books.filter(isLeft));
   const split = splitSeries(books, room);
   return {
     id: series.id, name: series.name, period, room, year: restYear(period), books, left,

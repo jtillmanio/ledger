@@ -2298,9 +2298,10 @@ export class PlacedSince extends Error {
  * Listening or DNF, is Read when it wasn't offered as a reread (or the other way round), or was removed;
  * `ClosedQuarter` when a period is a quarter not open yet (5.34). The books' rows are locked first, in id order, so a
  * status write waits; then the statuses are written and the plan lock taken, the order an add and a park take them. A
- * book refused under the plan lock rolls the statuses back.
+ * book refused under the plan lock rolls the statuses back. With `unpark` off (5.63, which never offers a Parked book) a
+ * Parked one is refused too, as `PlacedSince`.
  */
-export async function placeMany(userId: string, places: readonly Place[]): Promise<PlacedMany> {
+export async function placeMany(userId: string, places: readonly Place[], { unpark = true } = {}): Promise<PlacedMany> {
   const ids = places.map((p) => p.bookId);
   if (new Set(ids).size !== ids.length) throw new Error("placeMany: a book is placed once");
   if (ids.length === 0) return { moves: [], statused: [], promoted: [], unparked: [], readBefore: [] };
@@ -2331,6 +2332,7 @@ export async function placeMany(userId: string, places: readonly Place[]): Promi
         const now = !row || row.deletedAt !== null ? "isn't in your library now"
           : is === "reading" || is === "listening" ? "has been started"
           : is === "dnf" ? "is marked DNF"
+          : is === "parked" && !unpark ? "is parked"
           : (is === "read") !== reread ? (reread ? "isn't Read now" : "has been read")
           : there ? `is planned in ${quarterName(there.period)} already` : null;
         if (now) since.push({ id: bookId, title: row?.title ?? bookId, now });

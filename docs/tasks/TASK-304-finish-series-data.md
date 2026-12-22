@@ -91,6 +91,8 @@ Approved 2026-12-22 (owner, in the session's instructions: "approve plan with re
 
 **Test strategy:** AC-1 to AC-6 in `test/finish-series.test.ts`, through the route against the TEST database, and the pure rules on plain books; the closed quarter in `test/plan-closed-writes.test.ts`.
 
+**Revisions after approval** (from the reviews): a planned or Parked book that isn't out counts as one you wait for, and in neither total (`notOut`, apart from its state). `placeMany` (`src/db/writes.ts`, a file added to the plan) takes `unpark: false`, so a book parked between the read and the write is refused under the locks. Accepting checks the quarter is open even when every book goes in the year.
+
 **Risks:** `src/db/queries.ts` is also in PR #532 (TASK-301): a rebase may be needed.
 
 **Size:** 5 files, no UI, no schema change.

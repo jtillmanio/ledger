@@ -17,6 +17,8 @@ export type FinishBook = {
   words: number | null; estimated: boolean;
   state: FinishState;
   period: string | null; ordinal: number | null;
+  /** It isn't out yet, whatever its state: a planned or Parked one too, but not one in hand or done. */
+  notOut: boolean;
 };
 
 /** The two halves of the split: the books for the quarter and the rest, for the bare year. Ids, in series order. */
@@ -49,6 +51,9 @@ export function splitSeries(books: readonly FinishBook[], room: number): Split {
   const line = stop === -1 ? plan.length : stop;
   return { quarter: plan.slice(0, line).map((b) => b.id), year: plan.slice(line).map((b) => b.id) };
 }
+
+/** Whether a book counts as left to read: not Parked, and out. */
+export const isLeft = (b: FinishBook) => b.state !== "done" && b.state !== "parked" && !b.notOut;
 
 export function finishTotal(books: readonly FinishBook[]): FinishTotal {
   return {
@@ -94,7 +99,7 @@ export type SeriesFacts = { hardcoverComplete: boolean | null; hardcoverMainBook
  * be done, so you wait.
  */
 export function waitsForMore(books: readonly FinishBook[], facts: SeriesFacts): boolean {
-  if (books.some((b) => b.state === "not_out")) return true;
+  if (books.some((b) => b.notOut)) return true;
   const main = books.filter((b) => b.position === null || Number.isInteger(b.position)).length;
   if (facts.hardcoverComplete !== null) {
     return !facts.hardcoverComplete || main < (facts.hardcoverMainBooks ?? facts.totalBooks ?? main);
@@ -107,8 +112,8 @@ export type SplitProblem = { order: true } | { changed: { id: string; title: str
 
 /**
  * A split against the series as it is now (`books`, the done ones too), or null when it can go to `placeMany`. It holds
- * every book left to plan, in series order. A book planned, started or finished since is left to `placeMany`, which
- * checks it under its locks and says what happened to it.
+ * every book left to plan, in series order. A book planned, started, finished or parked since is left to `placeMany`,
+ * which checks it under its locks and says what happened to it.
  */
 export function splitProblem(books: readonly FinishBook[], split: Split): SplitProblem | null {
   const sent = [...split.quarter, ...split.year];
@@ -116,9 +121,9 @@ export function splitProblem(books: readonly FinishBook[], split: Split): SplitP
   const places = sent.flatMap((id) => at.get(id) ?? []);
   if (places.some((p, i) => i > 0 && p <= places[i - 1])) return { order: true };
   const changed = [
-    ...sent.filter((id) => !at.has(id)).map((id) => ({ id, title: id, now: "isn't in this series now" })),
+    ...sent.filter((id) => !at.has(id)).map((id) => ({ id, title: "A book in this split", now: "isn't in the series now" })),
     ...books.flatMap(({ id, title, state }) => {
-      const now = sent.includes(id) ? (state === "parked" ? "is parked" : state === "not_out" ? "isn't out yet" : null)
+      const now = sent.includes(id) ? (state === "not_out" ? "isn't out yet" : null)
         : state === "plan" ? "is left to plan too" : null;
       return now ? [{ id, title, now }] : [];
     }),

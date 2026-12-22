@@ -49,8 +49,12 @@ export async function POST(req: Request) {
   if (!isIds(quarter) || !isIds(year) || !isIds([...quarter, ...year]) || quarter.length + year.length === 0) {
     return bad(`quarter and year are lists of book ids, each once, 1 to ${MAX_BOOKS} between them`);
   }
-  const now = await seriesToFinish(userId, series, today());
+  const day = today();
+  const [now, settings] = await Promise.all([seriesToFinish(userId, series, day), readingSettings(userId)]);
   if (!now) return missing();
+  // Asked here too: with every book in the bare year, `placeMany` never sees the quarter.
+  const opensOn = closedUntil(period, day, settings.planOpensWeeks);
+  if (opensOn !== null) return NextResponse.json(new ClosedQuarter(period, opensOn).answer(), { status: 409 });
   const problem = splitProblem(now.books, { quarter, year });
   if (problem && "order" in problem) return bad("The books aren't in series order.");
   try {
@@ -60,7 +64,7 @@ export async function POST(req: Request) {
       ok: true,
       undo: await placeMany(userId, [
         ...quarter.map((bookId) => ({ bookId, period })), ...year.map((bookId) => ({ bookId, period: rest })),
-      ]),
+      ], { unpark: false }),
     });
   } catch (e) {
     if (e instanceof ClosedQuarter || e instanceof PlacedSince) return NextResponse.json(e.answer(), { status: 409 });

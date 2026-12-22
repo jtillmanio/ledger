@@ -185,6 +185,8 @@ describe("every way in refuses a closed quarter, naming the day it opens (AC-4)"
     expect(asked).toMatchObject({ status: 409, body: closed });
     const body = { series: "s", period: "2027-Q1", quarter: ["a"], year: ["b"] };
     expect(await answer(await series.POST(req("POST", body)))).toMatchObject({ status: 409, body: closed });
+    // The rest goes in a bare year, always open, but the split was for a quarter that isn't.
+    expect(await answer(await series.POST(req("POST", { ...body, quarter: [], year: ["a", "b"] })))).toMatchObject({ status: 409, body: closed });
     expect(await planRows()).toEqual(before);
 
     clock.day = "2026-12-18";
