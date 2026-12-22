@@ -15,6 +15,8 @@ export type Chosen = {
   title: string;
   author: string | null;
   item: { use: string } | { hardcover: HardcoverItem };
+  /** Hardcover's release date for it, when it showed one (task 5.57): *Coming out*'s, until you choose another. */
+  releaseDate?: string;
 };
 
 /** *A*, *A and B*, *A, B and C*: every author Hardcover names. */
@@ -63,10 +65,11 @@ export function renamedChoice(c: Chosen, name: Pick<TypedName, "title" | "author
 /** A Hardcover book, a search's or a list's: yours when it says so, else only the fields the add saves. */
 export function chosenOf(book: NamedBook & { library?: LibraryMatch | null }): Chosen {
   const author = authorList(book.authors);
-  if (book.library) return chosenLibrary(book.library.id, book.title, author);
+  const dated = book.releaseDate ? { releaseDate: book.releaseDate } : {};
+  if (book.library) return { ...chosenLibrary(book.library.id, book.title, author), ...dated };
   const { hardcoverId, title, authors, year, pages, coverUrl, series, position, hardcoverTitle, hardcoverAuthor } = book;
   return {
-    key: `hc:${hardcoverId}`, title, author,
+    key: `hc:${hardcoverId}`, title, author, ...dated,
     item: { hardcover: {
       hardcoverId, title, authors, year, pages, coverUrl, series, position,
       ...(hardcoverTitle !== undefined && { hardcoverTitle }), ...(hardcoverAuthor !== undefined && { hardcoverAuthor }),

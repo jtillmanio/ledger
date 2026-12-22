@@ -210,8 +210,9 @@ describe("5.53, 5.54 · the Library's row menu and the finish (TASK-278, AC-3)",
 describe("5.54 · Add books' Want destinations (TASK-278, AC-3)", () => {
   it("every frame's copies are a row of their own under Add to, all four, with one choice in all", () => {
     const all = [...frames("add", "phone"), ...frames("add", "desk")];
-    // Task 5.56 added a phone, a tablet and a desktop frame to Add books and to the book, some with a copy in them.
-    expect(all.length).toBe(14);
+    // Task 5.56 added a phone, a tablet and a desktop frame to Add books and to the book, some with a copy in them;
+    // task 5.57 two phones and a desktop, dating a result for Coming out.
+    expect(all.length).toBe(17);
     for (const f of all) {
       const plan = /role="group" aria-label="Add to"[^>]*>([\s\S]*?)<\/div>/.exec(f)![1];
       const copy = /role="group" aria-label="Or a copy"[^>]*>([\s\S]*?)<\/div>/.exec(f)![1];
@@ -261,7 +262,7 @@ describe("AC-4 · 44px, tokens, nothing red (TASK-278)", () => {
   it("every phone frame this task draws or changes keeps its controls under that rule", () => {
     const phones = mine().filter(({ f }) => /data-w="(phone|p360)"/.test(f));
     const n = (id: Screen) => phones.filter((p) => p.id === id).length;
-    expect([n("collection"), n("bookdetail"), n("blist"), n("add")]).toEqual([6, 5, 4, 11]);
+    expect([n("collection"), n("bookdetail"), n("blist"), n("add")]).toEqual([6, 5, 4, 13]);
     for (const { id, f } of phones) {
       const body = f.replace(/<nav class="(?:bar|tabrow)"[\s\S]*?<\/nav>/g, "");
       const own = body.slice(body.search(/<div class="[^"]*\bcp\b/));

@@ -4,10 +4,12 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { BookListAnswer, ListedBook } from "@/app/api/books/search/list/route";
 import { ResCheck } from "@/components/ChoiceBar";
 import Cover from "@/components/Cover";
+import { ReleaseLine } from "@/components/ReleaseDate";
 import type { Target } from "@/lib/book-add";
 import { bookName, chosenOf, hadWords, selectable, type Chosen } from "@/lib/book-choice";
 import { partText, placeParts } from "@/lib/format";
 import type { ListKind } from "@/lib/hardcover";
+import { releaseOf, type ReleaseValue } from "@/lib/release-date";
 import { easternYear } from "@/lib/settings";
 
 /** What a search offers to open: a series or an author, by Hardcover's id. */
@@ -39,14 +41,17 @@ function have({ library }: ListedBook): string[] {
  * it asks again quietly, which the server's cache answers. A series' main books
  * in order, then *Novellas and extras*; an author's by year. Each row has its
  * checkbox and says what you have. *Select all* checks the main books the
- * destination doesn't have, beside the count of them. Its heading takes focus on
+ * destination doesn't have, beside the count of them. With *Coming out* chosen each
+ * row says its release date, yours once you chose one in the bar (task 5.57). Its heading takes focus on
  * opening. Loading, empty, rate-limited (the wait counted down, one retry), error
  * and not set up are each a `role="status"` line.
  */
-export default function WholeList({ what, level, target, chosen, full, revision, onBack, onToggle, onSelect, onUnselect }: {
+export default function WholeList({ what, level, target, releases, chosen, full, revision, onBack, onToggle, onSelect, onUnselect }: {
   what: Whole;
   level: 2 | 3;
   target: Target;
+  /** The release dates you chose, by key. */
+  releases: Record<string, ReleaseValue>;
   /** The keys of everything checked. */
   chosen: ReadonlySet<string>;
   full: boolean;
@@ -166,6 +171,9 @@ export default function WholeList({ what, level, target, chosen, full, revision,
           <span id={id}><span className="rt">{book.title}</span>{book.subtitle && <> <span className="rsub muted">{book.subtitle}</span></>}</span>
           {meta && <div className="rs">{meta}</div>}
           {tags.length > 0 && <div className="res-tags">{tags.map((t) => <span key={t} className="tag">{t}</span>)}</div>}
+          {target.kind === "release" && (
+            <ReleaseLine day={releaseOf(releases[picked.key], book.releaseDate) ?? releaseOf(undefined, book.releaseDate)} />
+          )}
         </div>
       </li>
     );

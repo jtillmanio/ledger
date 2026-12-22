@@ -447,7 +447,7 @@ async function nothingWanted() {
 const addSheet = (page: Page) => page.getByRole("dialog", { name: "Add books" });
 const addButton = (page: Page) => page.locator("main").getByRole("button", { name: "Add a book", exact: true });
 
-/** The sheet as *Add a book* opens it: Coming out pressed, the release date field there, the page not left. */
+/** The sheet as *Add a book* opens it: Coming out pressed on Search, where each result has its own date, the page not left. */
 async function openOnComingOut(page: Page) {
   const button = addButton(page);
   await hydrated(button);
@@ -456,7 +456,7 @@ async function openOnComingOut(page: Page) {
   await expect(sheet).toBeVisible();
   await expect(sheet.getByRole("group", { name: "Add to" }).getByRole("button", { name: "Coming out" })).toHaveAttribute("aria-pressed", "true");
   await expect(sheet.getByRole("group", { name: "Add to" }).getByRole("button", { name: "Someday" })).toHaveAttribute("aria-pressed", "false");
-  await expect(sheet.getByLabel("Release date")).toBeVisible();
+  await expect(sheet.getByLabel("Release date")).toHaveCount(0);
   expect(new URL(page.url()).pathname).toBe("/books/releases");
   return sheet;
 }
@@ -650,3 +650,88 @@ test("Sort names Release date first; Title lists one list A–Z with no month he
       await sql.end();
     }
   });
+
+// --- Task 5.57, 2 of 3 (TASK-292, D-252): a Hardcover result brings its release date, or asks for one --------------
+
+/** Coming out in the sheet, with an invented Hardcover answer: a dated result and a dateless one. */
+async function searchComingOut(page: Page, of: string) {
+  const book = (hardcoverId: number, title: string, releaseDate: string | null) => ({
+    hardcoverId, title: `${of} ${title}`, subtitle: null, authors: ["Hand Author"], authorIds: [hardcoverId], series: null,
+    seriesId: null, position: null, year: 2097, releaseDate, pages: 300, coverUrl: null,
+  });
+  await page.route("**/api/books/search", (route) => route.fulfill({ json: {
+    query: "invented", status: "ok", library: [], offers: { series: [], authors: [] }, wordsPerPage: 275,
+    hardcover: [book(444011, "Dated", "2097-05-04"), book(444012, "Dateless", null)],
+  } }));
+  await page.goto("/books/releases");
+  await expect(rowTitles(page).first()).toBeVisible();
+  const sheet = await openOnComingOut(page);
+  await sheet.getByLabel("Title or author").fill("invented");
+  const result = (title: string) => sheet.getByRole("listitem", { name: `${of} ${title} Hardcover` });
+  await expect(result("Dated")).toContainText("Out 4 May 2097 · Hardcover");
+  await expect(result("Dateless")).toContainText("No release date on Hardcover");
+  return { sheet, dated: result("Dated"), dateless: result("Dateless") };
+}
+
+test("5.57 AC-1, AC-2, AC-3: the date shows before the add and is saved as Hardcover's; the dateless result asks, and No date yet adds it undated", TWO, async ({ page }, info) => {
+  const of = `${ADDS}${info.project.name}`;
+  await dropAdds();
+  const sql = testSql();
+  const saved = async () => (await sql`SELECT b.title, r.release_date, r.source FROM releases r JOIN books b ON b.id = r.book_id
+    WHERE b.title LIKE ${`${of}%`} ORDER BY b.title`).map((r) => [r.title, r.release_date, r.source]);
+  try {
+    const { dated, dateless } = await searchComingOut(page, of);
+    await dated.getByRole("button", { name: /^Add to Coming out/ }).click();
+    await expect(page.locator(".toast")).toContainText(`${of} Dated · out 4 May 2097`);
+    expect(await saved()).toEqual([[`${of} Dated`, "2097-05-04", "hardcover"]]);
+
+    const add = dateless.getByRole("button", { name: /^Add to Coming out/ });
+    await add.click();
+    const date = dateless.getByLabel("Release date", { exact: true });
+    await expect(date).toBeFocused();
+    await expect(date).toHaveAccessibleDescription("No release date on Hardcover");
+    await add.click();
+    await expect(dateless.locator(".field-err")).toHaveText("! Pick a release date, or No date yet");
+    expect(await saved()).toHaveLength(1);
+    await dateless.getByRole("checkbox", { name: "No date yet" }).check();
+    await add.click();
+    await expect(page.locator(".toast")).toContainText(`${of} Dateless · no date yet`);
+    expect(await saved()).toEqual([[`${of} Dated`, "2097-05-04", "hardcover"], [`${of} Dateless`, null, null]]);
+  } finally {
+    await sql.end();
+    await dropAdds();
+  }
+});
+
+test("5.57 AC-6: a result's date and its field, and the bar's list, meet the floor: labelled, 44px on a phone, nothing red, axe and contrast", FLOOR, async ({ page }, info) => {
+  const phone = (page.viewportSize()?.width ?? 0) < 768;
+  const { sheet, dated, dateless } = await searchComingOut(page, "Never Added");
+  const danger = await tokenColour(page, "--danger");
+  const floor = async (name: string) => {
+    expect(await sheet.evaluate((el, d) => [...el.querySelectorAll("*")].filter((x) => {
+      const s = getComputedStyle(x);
+      return [s.color, s.backgroundColor, s.borderTopColor].includes(d);
+    }).map((x) => x.outerHTML.slice(0, 80)), danger)).toEqual([]);
+    await expectNoHorizontalScroll(page);
+    await expectNoAxeViolations(page, AXE);
+    expect(await contrastFailures(page)).toEqual([]);
+    await screenshot(page, info, name);
+  };
+  const tall = async (...controls: ReturnType<Page["locator"]>[]) => {
+    for (const c of controls) expect((await c.boundingBox())!.height).toBeGreaterThanOrEqual(phone ? 44 : 24);
+  };
+
+  await dateless.getByRole("button", { name: /^Add to Coming out/ }).click();
+  await expect(dateless.getByLabel("Release date", { exact: true })).toBeFocused();
+  await tall(dateless.getByLabel("Release date", { exact: true }), dateless.locator(".reldate-none"),
+    dated.getByRole("button", { name: /^Change date/ }));
+  await floor("5.57-add-date");
+
+  for (const row of [dated, dateless]) await row.locator(".res-check input").check();
+  const bar = sheet.getByRole("group", { name: "Checked books" });
+  await expect(bar.getByText("1 has no release date")).toBeVisible();
+  await bar.getByRole("button", { name: "Add 2 to Coming out" }).click();
+  await expect(bar.getByLabel("Release date", { exact: true })).toBeFocused();
+  await tall(bar.getByLabel("Release date", { exact: true }), bar.locator(".reldate-none"), bar.locator(".choice-add"));
+  await floor("5.57-add-date-several");
+});

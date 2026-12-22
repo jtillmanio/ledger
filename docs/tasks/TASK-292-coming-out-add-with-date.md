@@ -1,14 +1,14 @@
 ---
 id: TASK-292
 title: 5.57 Coming out takes Hardcover's release date, and keeps it current (2 of 3) — the add shows the date, or says there is none
-status: Ready
+status: In progress
 depends_on: [TASK-287, TASK-291]
 size: M
 model: sonnet
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 37ea5315
 ---
 
 # TASK-292 — 5.57 Coming out takes Hardcover's release date, and keeps it current (2 of 3) — the add shows the date, or says there is none
@@ -75,7 +75,22 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved by the owner in the /implement-task request ("approve plan with recommendations"). The task is `model: sonnet`; run on Opus 5.6, since the same request asked for no input.
+
+1. `src/lib/release-date.ts` (new): the field's value, `releaseOf` (what an add sends: your choice, else Hardcover's date; Hardcover's own date typed back is `hardcover`) and `releaseWords` (*Out 4 May 2027*, *Out since …*, a 1 January or 31 December from Hardcover as its year alone, *No date yet*).
+2. `ReleaseDate.tsx`: takes an id suffix, the book it is for and a describing line, so more than one can be on the page. The one field stays for *By hand* only.
+3. `BookSearch.tsx`: with *Coming out* chosen, each Hardcover result shows its date line. A dated one adds in one tap and has *Change date*; a dateless one's add opens the field, tied to *No release date on Hardcover*. A library result opens the field too, with no claim about Hardcover, because the search doesn't say.
+4. `ChoiceBar.tsx`, `book-choice.ts`, `WholeList.tsx`: a checked book keeps Hardcover's date; the bar says *2 have no release date*, and its opened list has a field for each. Listed rows show the date line.
+5. `AddBooks.tsx`: holds each book's choice by key, sends a day per book, and names the date in the toast.
+6. `globals.css`; the `add` frames and notes in `design/mockups.html` and `design/mockups-index.md`.
+
+**Files not in "Files likely touched":** `src/lib/release-date.ts` (new), `src/lib/book-choice.ts`, `src/components/ChoiceBar.tsx`, `src/components/WholeList.tsx` (TASK-287's note puts the several case there), `src/app/globals.css`, `test/release-date.test.ts` (new), `test/book-choice.test.ts`.
+
+**Tests:** this part of AC-1, and AC-2 to AC-5, in `test/add-book-sheet.test.tsx`; the source and the words in `test/release-date.test.ts`; AC-1's browser half and AC-6 in `test/e2e/releases.spec.ts` (one flow, one floor test).
+
+**Size:** over 8 files, but one screen with no schema change, and already part 2 of a three-way split; kept whole.
+
+**Recommendations taken:** *Change date* is a second button, so a dated result still adds in one tap; a dateless add opens the field first and is refused under it on the second press.
 
 ## Review log
 

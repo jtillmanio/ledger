@@ -953,11 +953,13 @@ describe("Coming out (task 5.7, TASK-100: AC-2, AC-3, AC-6)", () => {
     expect(dateField()).toBeNull();
     await click(chip("Coming out"));
     expect(chip("Coming out").getAttribute("aria-pressed")).toBe("true");
+    // On Search each result has its own date (task 5.57), so the one field is By hand's.
+    expect(dateField()).toBeNull();
+    await click(seg("By hand"));
     expect(dateField()!.type).toBe("date");
     expect(dialog()!.querySelector(`label[for="release-date"]`)!.textContent).toBe("Release date");
     expect(noDate()!.type).toBe("checkbox");
     expect(dialog()!.querySelector(`label[for="release-none"]`)!.textContent).toBe("No date yet");
-    await click(seg("By hand"));
     expect(chip("Coming out").getAttribute("aria-pressed")).toBe("true");
     expect(button("Add to Coming out")).toBeDefined();
     // Paste a list is a list, and a release is one book's date (owner, Q3): leaving for it goes back to Someday.
@@ -1008,6 +1010,7 @@ describe("Coming out (task 5.7, TASK-100: AC-2, AC-3, AC-6)", () => {
   it("No date yet clears the date and sends null; typing a date unticks it", async () => {
     await open();
     await click(chip("Coming out"));
+    await byHand();
     await type(dateField()!, "2026-12-06");
     await check(noDate()!);
     expect(noDate()!.checked).toBe(true);
@@ -1015,7 +1018,6 @@ describe("Coming out (task 5.7, TASK-100: AC-2, AC-3, AC-6)", () => {
     await type(dateField()!, "2027-01-02");
     expect(noDate()!.checked).toBe(false);
     await check(noDate()!);
-    await byHand();
     await submit(dialog()!.querySelector("form.byhand")!);
     expect(adds()[0].destination).toEqual({ kind: "release", date: null });
   });
@@ -1024,8 +1026,9 @@ describe("Coming out (task 5.7, TASK-100: AC-2, AC-3, AC-6)", () => {
     added = { ...added, bookId: BLADE.id, reused: true, status: "unlisted", created: [], added: [] };
     await open();
     await click(chip("Coming out"));
-    await click(noDate()!);
     await search();
+    await click(resultButtons()[0]);
+    await click(dialog()!.querySelector(`[id="release-none-lib:${BLADE.id}"]`)!);
     await click(resultButtons()[0]);
     expect(adds()[0].destination).toEqual({ kind: "release", date: null });
     expect(document.querySelector(".toast-label")!.textContent).toBe("Already in your library");
@@ -1037,13 +1040,100 @@ describe("Coming out (task 5.7, TASK-100: AC-2, AC-3, AC-6)", () => {
     added = { ...added, bookId: BLADE.id, reused: true, status: null, created: [], added: [] };
     await open();
     await click(chip("Coming out"));
-    await type(dateField()!, "2026-12-06");
     await search();
     expect(resultButtons()[0].textContent).toBe("Add to Coming out");
+    await click(resultButtons()[0]);
+    expect(adds()).toEqual([]);
+    await type(dialog()!.querySelector<HTMLInputElement>(`[id="release-date-lib:${BLADE.id}"]`)!, "2026-12-06");
     await click(resultButtons()[0]);
     expect(adds()).toEqual([{ item: { use: BLADE.id }, destination: { kind: "release", date: "2026-12-06", source: "hand" } }]);
     expect(document.querySelector(".toast-label")!.textContent).toBe("Already in your library");
     expect(document.querySelector(".toast-detail")!.textContent).toBe("The Blade Itself · already on Coming out");
+  });
+});
+
+describe("Coming out takes Hardcover's date (task 5.57, TASK-292: AC-1 to AC-3, AC-5)", () => {
+  const DATED = { ...SAKEY, releaseDate: "2097-05-04" };
+  const line = () => dialog()!.querySelector<HTMLElement>(".pane-search .res-release");
+  const field = () => dialog()!.querySelector<HTMLInputElement>('[id="release-date-hc:1"]');
+  const none = () => dialog()!.querySelector<HTMLInputElement>('[id="release-none-hc:1"]')!;
+  const change = () => dialog()!.querySelector<HTMLButtonElement>('button[aria-label="Change date: The Blade Itself"]');
+  const sent = () => adds().map((a) => a.destination);
+  async function comingOut(book: BookSearchAnswer["hardcover"][number]) {
+    searchAnswer = () => Response.json(answer({ library: [], hardcover: [book] }));
+    await open();
+    await search();
+    await click(chip("Coming out"));
+  }
+
+  it("a dated result says its date; one tap adds it with that date, and the toast names it (AC-1, AC-2)", async () => {
+    await comingOut(DATED);
+    expect(line()!.textContent).toBe("Out 4 May 2097 · Hardcover");
+    expect(field()).toBeNull();
+    await click(resultButtons()[0]);
+    expect(sent()).toEqual([{ kind: "release", date: "2097-05-04", source: "hardcover" }]);
+    expect(document.querySelector(".toast-label")!.textContent).toBe("Added to Coming out");
+    expect(document.querySelector(".toast-detail")!.textContent).toBe("The Blade Itself · out 4 May 2097");
+  });
+
+  it("Change date opens the field filled in; a date typed over it is sent as yours (AC-1)", async () => {
+    await comingOut(DATED);
+    expect(change()!.getAttribute("aria-expanded")).toBe("false");
+    await click(change()!);
+    expect(change()!.getAttribute("aria-expanded")).toBe("true");
+    expect(field()!.value).toBe("2097-05-04");
+    await act(async () => { await vi.waitFor(() => expect(document.activeElement).toBe(field())); });
+    await type(field()!, "2097-06-01");
+    // Closed again, the row says your date, without Hardcover's name on it.
+    await click(change()!);
+    expect(field()).toBeNull();
+    expect(line()!.textContent).toBe("Out 1 Jun 2097");
+    await click(resultButtons()[0]);
+    expect(sent()).toEqual([{ kind: "release", date: "2097-06-01", source: "hand" }]);
+  });
+
+  it("a dateless result says so; its add opens the field, tied to that line, and writes nothing until you choose (AC-3)", async () => {
+    await comingOut(SAKEY);
+    expect(line()!.textContent).toBe("No release date on Hardcover");
+    expect(change()).toBeNull();
+    expect(field()).toBeNull();
+    await click(resultButtons()[0]);
+    await act(async () => { await vi.waitFor(() => expect(document.activeElement).toBe(field())); });
+    expect(document.getElementById(field()!.getAttribute("aria-describedby")!)!.textContent).toBe("No release date on Hardcover");
+    expect(field()!.closest('[role="group"]')!.getAttribute("aria-label")).toBe("Release date: The Blade Itself");
+    expect(field()!.hasAttribute("aria-invalid")).toBe(false);
+    // Pressed again with neither: refused under the field, both lines tied to it.
+    await click(resultButtons()[0]);
+    expect(adds()).toEqual([]);
+    expect(field()!.getAttribute("aria-invalid")).toBe("true");
+    expect(field()!.getAttribute("aria-describedby")!.split(" ").map((id) => document.getElementById(id)!.textContent))
+      .toEqual(["No release date on Hardcover", "! Pick a release date, or No date yet"]);
+    await click(none());
+    expect(field()!.hasAttribute("aria-invalid")).toBe(false);
+    await click(resultButtons()[0]);
+    expect(sent()).toEqual([{ kind: "release", date: null }]);
+    expect(document.querySelector(".toast-detail")!.textContent).toBe("The Blade Itself · no date yet");
+    expect(field()).toBeNull();
+  });
+
+  it("a date typed for a dateless result is sent as yours", async () => {
+    await comingOut(SAKEY);
+    await click(resultButtons()[0]);
+    await type(field()!, "2097-07-08");
+    await click(resultButtons()[0]);
+    expect(sent()).toEqual([{ kind: "release", date: "2097-07-08", source: "hand" }]);
+  });
+
+  it("any other destination shows no release date, and asks for none (AC-5)", async () => {
+    await comingOut(SAKEY);
+    await click(resultButtons()[0]);
+    expect(field()).not.toBeNull();
+    for (const other of ["Someday", "On deck", "Physical copy", "Want on paper"]) {
+      await click(chip(other));
+      expect([line(), field(), change()], other).toEqual([null, null, null]);
+    }
+    await click(resultButtons()[0]);
+    expect(sent()).toEqual([{ kind: "want", format: "physical" }]);
   });
 });
 
@@ -1430,20 +1520,79 @@ describe("checking several, and a whole series (task 5.55, TASK-287)", () => {
     expect(selectAll().getAttribute("aria-disabled")).toBe("true");
   });
 
-  it("several to Coming out: with no date nothing is sent and the date field takes focus; with one it goes with them", async () => {
-    await open();
-    await search();
-    await click(chip("Coming out"));
-    await click(box(TBI));
-    await click(box(SAKEYS));
-    await click(addChosen());
-    expect(bulks()).toEqual([]);
-    const date = dialog()!.querySelector<HTMLInputElement>("#release-date")!;
-    expect(date.getAttribute("aria-invalid")).toBe("true");
-    expect(document.activeElement).toBe(date);
-    await type(date, "2027-03-04");
-    await click(addChosen());
-    expect(bulks().map((b) => b.destination)).toEqual([{ kind: "release", date: "2027-03-04", source: "hand" }]);
+  describe("several to Coming out, a date each (task 5.57, TASK-292)", () => {
+    const DATED = { ...SAKEY, hardcoverId: 7, title: "Dated One", releaseDate: "2097-05-04" };
+    const ALSO = { ...SAKEY, hardcoverId: 8, title: "Dated Two", releaseDate: "2097-06-01" };
+    const note = () => bar()!.querySelector<HTMLElement>(".choice-undated");
+    const field = (id: number) => bar()!.querySelector<HTMLInputElement>(`[id="release-date-bar-hc:${id}"]`);
+    const noneOf = (id: number) => bar()!.querySelector<HTMLInputElement>(`[id="release-none-bar-hc:${id}"]`);
+    const sent = () => bulks().map((b) => [b.destination, b.picked.map((p: Record<string, unknown>) => [p.releaseDate, p.releaseSource])]);
+    async function checkAll(hardcover: BookSearchAnswer["hardcover"]) {
+      searchAnswer = () => Response.json(answer({ library: [], hardcover }));
+      await open();
+      await search();
+      await click(chip("Coming out"));
+      for (const b of boxes()) await click(b);
+    }
+
+    it("the bar counts the dateless one, asks for it, and No date yet for it adds all three in one add with one Undo (AC-4)", async () => {
+      await checkAll([DATED, SAKEY, ALSO]);
+      expect(note()!.textContent).toBe("1 has no release date");
+      await click(addChosen());
+      expect(bulks()).toEqual([]);
+      // Its list opens on the one that is missing, tied to the line that says why; the dated ones say their dates.
+      await act(async () => { await vi.waitFor(() => expect(document.activeElement).toBe(field(1))); });
+      expect(document.getElementById(field(1)!.getAttribute("aria-describedby")!)).toBe(note());
+      expect([field(7), field(8)]).toEqual([null, null]);
+      expect([...bar()!.querySelectorAll(".res-release")].map((l) => l.textContent))
+        .toEqual(["Out 4 May 2097 · Hardcover", "Out 1 Jun 2097 · Hardcover"]);
+      expect(field(1)!.hasAttribute("aria-invalid")).toBe(false);
+      // Again with nothing chosen: refused under the field.
+      await click(addChosen());
+      expect(bulks()).toEqual([]);
+      expect(field(1)!.getAttribute("aria-invalid")).toBe("true");
+      await click(noneOf(1)!);
+      expect(note()!.textContent).toBe("");
+      await click(addChosen());
+      expect(sent()).toEqual([[{ kind: "release", date: null },
+        [["2097-05-04", "hardcover"], [null, undefined], ["2097-06-01", "hardcover"]]]]);
+      expect(document.querySelectorAll(".toast-undo")).toHaveLength(1);
+      await click(document.querySelector(".toast-undo")!);
+      expect(fetchMock.mock.calls.filter(([, i]) => i?.method === "DELETE")).toHaveLength(1);
+    });
+
+    it("counts two; a typed date is yours, and a dated one can be changed in the list", async () => {
+      await checkAll([SAKEY, SOLO, DATED]);
+      expect(note()!.textContent).toBe("2 have no release date");
+      await click(addChosen());
+      await type(field(1)!, "2097-01-02");
+      // The field stays while it is typed in, and the count follows.
+      expect(field(1)!.value).toBe("2097-01-02");
+      expect(note()!.textContent).toBe("1 has no release date");
+      await click(noneOf(2)!);
+      await click(bar()!.querySelector('button[aria-label="Change date: Dated One by Marcus Sakey"]')!);
+      expect(field(7)!.value).toBe("2097-05-04");
+      await type(field(7)!, "2097-05-05");
+      await click(addChosen());
+      expect(sent()).toEqual([[{ kind: "release", date: null }, [["2097-01-02", "hand"], [null, undefined], ["2097-05-05", "hand"]]]]);
+    });
+
+    it("a series' list says each book's date, and only for Coming out (AC-5)", async () => {
+      listAnswer = () => Response.json(list({ books: [{ ...listed(2, "Two"), releaseDate: "2097-05-04" }, listed(3, "Three")], extras: [] }));
+      await open();
+      await search();
+      await openList();
+      const lines = () => [...dialog()!.querySelectorAll(".wl .res-release")].map((l) => l.textContent);
+      expect(lines()).toEqual([]);
+      await click(chip("Coming out"));
+      expect(lines()).toEqual(["Out 4 May 2097 · Hardcover", "No release date on Hardcover"]);
+      await click(selectAll());
+      expect(note()!.textContent).toBe("1 has no release date");
+      await click(chip("Someday"));
+      expect(note()).toBeNull();
+      await click(addChosen());
+      expect(sent()).toEqual([[{ kind: "someday" }, [[undefined, undefined], [undefined, undefined]]]]);
+    });
   });
 
   it("several to a new shelf: no name sends nothing; named, Add to becomes the shelf, and Undo takes it away again", async () => {

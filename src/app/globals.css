@@ -914,7 +914,7 @@ body:has(.actionbar){--actionbar-h:68px}               /* 12 + 44 + 12 */
 @media (max-width:767px){
   /* Above .opts .opt's 32px, which comes later in the file. */
   .detail-meta>.sk-nameedit{height:44px}
-  .name-edit,.source-line .btn,.name-form .btn,.res-btns .res-name,.name-form input.txt{min-height:44px}
+  .name-edit,.source-line .btn,.name-form .btn,.res-btns .res-name,.res-btns .res-date,.name-form input.txt{min-height:44px}
   .opts.owned-toggles .opt,.book-note-edit,.book-note-actions .btn,.detail .frow .detail-act,
   .copies .btn,.copies .opts .opt,.copies .menu .opt{min-height:44px}
 }
@@ -2077,10 +2077,20 @@ input.txt:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 .choice-row .btn{flex:0 0 auto;min-height:44px}
 .choice-row .choice-add{flex:1 1 0;min-width:0;white-space:normal;overflow-wrap:anywhere}
 .choice-note{margin:0}
-.choice-list{list-style:none;margin:0;padding:0;max-height:35vh;overflow:auto}
+/* The side padding is room for a field's focus ring, which the scroll would clip. */
+.choice-list{list-style:none;margin:0 -.25rem;padding:0 .25rem;max-height:35vh;overflow:auto}
 .choice-list li{display:flex;align-items:center;gap:.5rem;min-height:44px;font-size:.8125rem}
 .choice-list span{flex:1;min-width:0;overflow-wrap:anywhere}
 .choice-list .linkbtn{min-height:44px;min-width:44px}
+/* To Coming out each checked book has its date under its name: the words, or the field when there is none. */
+.choice-undated{color:var(--ink-2)}
+/* Always there, so its count is announced; empty, it gives back the bar's gap. */
+.choice-undated:empty{margin-top:-.375rem}
+.choice-list li:has(>.choice-date,>.reldate){flex-wrap:wrap;gap:0 .5rem;padding-bottom:.375rem}
+.choice-list li>.choice-date,.choice-list li>.reldate{flex:1 1 100%;min-width:0;margin:0}
+.choice-date{display:flex;align-items:center;gap:.5rem}
+.choice-date .res-release{flex:1;min-width:0;margin:0}
+.choice-list .reldate .add-label{margin-top:0}
 @media (min-width:768px){
   .res-check{flex-basis:32px;width:32px;height:32px;margin:0}
   .res-offers .btn,.wl-back,.wl-tools .btn{min-height:32px}
@@ -2113,6 +2123,9 @@ input.txt[aria-invalid="true"]{border-color:var(--danger)}
 .reldate-none{display:flex;align-items:center;gap:.5rem;min-height:44px;font-size:.875rem;color:var(--ink-2)}
 .reldate-none input{width:24px;height:24px;margin:0;accent-color:var(--brand)}
 .reldate-none label{padding:.25rem 0;cursor:pointer}
+/* A result's own date (task 5.57): what Hardcover says, in words, and its field under it. */
+.res-release{margin:.375rem 0 0;color:var(--ink-2);overflow-wrap:anywhere}
+.res .reldate .txt,.choice-list .reldate .txt{min-height:44px}
 .hand-note{margin:.75rem 0 0}
 
 /* Covers in rows, and *metadata pending* (UX floor; STYLE_GUIDE § 9): a dashed
