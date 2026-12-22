@@ -1,7 +1,7 @@
 ---
 id: TASK-290
 title: 5.56 Your own title or author on a Hardcover book (3 of 3) — told when a source's name differs
-status: Review
+status: Done
 depends_on: [TASK-288, TASK-289]
 size: M
 model: sonnet
@@ -111,7 +111,7 @@ _Approved by the owner at the start of the session ("approve plan with recommend
 
 ## Review log
 
-Verify R1 FAIL(4: the mockup index's line ranges, moved by the redraw) → R2 PASS (those files and the SQL tests; the rest had passed) → R3 PASS (after the lock fix, with the close-out) | Browser specs R1 FAIL(1: a test that swapped markup in before the new list hydrated) → R2 FAIL(1: the Inbox row's Review was under 44px on the phone) → R3 FAIL(1: measured before the sheet had streamed in) → R4 PASS | Spec R1 APPROVE | Schema R1 APPROVE, two minors fixed (*Keep mine* takes the add lock; refused for a difference not shown) | Audit R1 PASS | UI: the browser specs at every width, light and dark, and their screenshots read by the implementer; ui-verifier not run (it needs the passcode in `.env`, which Claude may not read), so not independent | CI R1 FAIL (`e2e-budget` only: main's suite is at 59.9 of 60 min and this task adds 18.6 s) → the owner approved the `e2e-growth` label, and trims the suite in another session
+Verify R1 FAIL(4: the mockup index's line ranges, moved by the redraw) → R2 PASS (those files and the SQL tests; the rest had passed) → R3 PASS (after the lock fix, with the close-out) | Browser specs R1 FAIL(1: a test that swapped markup in before the new list hydrated) → R2 FAIL(1: the Inbox row's Review was under 44px on the phone) → R3 FAIL(1: measured before the sheet had streamed in) → R4 PASS | Spec R1 APPROVE | Schema R1 APPROVE, two minors fixed (*Keep mine* takes the add lock; refused for a difference not shown) | Audit R1 PASS | UI: the browser specs at every width, light and dark, and their screenshots read by the implementer; ui-verifier not run (it needs the passcode in `.env`, which Claude may not read), so not independent | CI R1 FAIL (`e2e-budget` only: main's suite is at 59.9 of 60 min and this task adds 18.6 s) → the owner approved the `e2e-growth` label, and trims the suite in another session → R2 PASS (rebased on #532)
 
 ## Blocked
 
