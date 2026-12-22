@@ -1319,6 +1319,47 @@ test("5.60 AC-1 (browser): a recipe is made and changed by keyboard, an open slo
   await expectNoAxeViolations(page, AXE);
 });
 
+test("5.60 AC-3, AC-5: a book placed from an open slot's list fills it at once and Undo reopens it; A reread lists Read books, A new author replaces it; the mix is complete once", { tag: "@at-w390-light" }, async ({ page }) => {
+  await seed();
+  await withSql((sql) => sql`INSERT INTO plan_recipe (position, kind, value, count) VALUES
+    (1, 'length', 'short', 1), (2, 'reread', NULL, 1), (3, 'new_author', NULL, 1)`);
+  const p = await open(page);
+  const force = p.locator(".pf-force").getByRole("button");
+  const filled = p.getByRole("list", { name: "Filled slots" }).getByRole("listitem");
+
+  await openSlot(p, "Short").click();
+  await expect(force).toHaveText(["Take off Short×", "Clear the filters"]);
+  const series = group(p, "next_in_series");
+  await putIn(series, "s-3");
+  await expect(filled).toHaveText(["✓ Short: Sheet Saga 3"]);
+  await expect(openSlot(p, "Short")).toHaveCount(0);
+  await undoIn(series, "s-3").click();
+  await expect(openSlot(p, "Short")).toBeVisible();
+  await expect(filled).toHaveCount(0);
+
+  // The two slots 5.58 has no filter for, each in place of the last.
+  await openSlot(p, "A reread").click();
+  await expect(force).toHaveText(["Take off A reread×", "Clear the filters"]);
+  const rest = group(p, "everything").locator("li.ps-row");
+  await expect(rest.first()).toBeVisible();
+  expect(await rest.filter({ hasNot: page.getByText("Reread", { exact: true }) }).count(), "every book listed is Read").toBe(0);
+  await openSlot(p, "A new author").click();
+  await expect(force).toHaveText(["Take off A new author×", "Clear the filters"]);
+  await expect(row(group(p, "from_author"), "af-1")).toBeVisible();
+  await expect(row(p, "s-3")).toHaveCount(0);
+
+  // One slot, filled: said once, in one line.
+  await withSql(async (sql) => {
+    await sql`DELETE FROM plan_recipe`;
+    await sql`INSERT INTO plan_recipe (position, kind, value, count) VALUES (1, 'new_author', NULL, 1)`;
+  });
+  await putIn(group(p, "from_author"), "af-1");
+  await expect(filled).toHaveText(["✓ A new author: Sheet Author Book"]);
+  await expect(p.getByText("The mix is complete.")).toHaveCount(1);
+  await expect(p.getByRole("group", { name: "Open slots" })).toHaveCount(0);
+  await noDanger(page, p);
+});
+
 test("5.60 AC-6: the slots and the editor at every width, light and dark: named controls, 44px on the phone, no sideways scroll, contrast, nothing red, axe, screenshots", { tag: "@at-w390-light" }, async ({ page }, info) => {
   test.setTimeout(180_000); // six widths, two states, two themes
   await seed();
@@ -1350,6 +1391,10 @@ test("5.60 AC-6: the slots and the editor at every width, light and dark: named 
         await screenshot(page, info, `5.60-plan-recipe-${state}-${width}-${scheme}`);
       };
       await expect(openSlot(p, "A reread")).toBeVisible();
+      // Open is grey and dashed: nothing about it says late or wrong.
+      expect(await computedStyle(openSlot(p, "A reread"), ["color", "border-top-color", "border-top-style"])).toEqual({
+        color: await tokenColour(page, "--ink-2"), "border-top-color": await tokenColour(page, "--faint-deco"), "border-top-style": "dashed",
+      });
       await check("slots");
       await p.getByRole("button", { name: "Change recipe" }).click();
       await expect(p.getByRole("region", { name: "Change your recipe" })).toBeVisible();

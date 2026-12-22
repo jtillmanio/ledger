@@ -237,9 +237,11 @@ describe("the slots follow each placement and Undo (AC-3)", () => {
     await draw();
     answer = () => two(["The Lathe of Heaven"]);
     await click(button("Put in Q2: The Lathe of Heaven"));
+    expect(filled()).toEqual(["✓ Short: The Lathe of Heaven"]);
     answer = () => two([]);
     await undoToast();
     expect(filled()).toEqual([]);
+    expect(open()).toEqual([openName("Short · 2 open")]);
   });
 
   it("reads again when the quarter's figures move under the sheet: a move on the rail, a Left from decision's Undo", async () => {
