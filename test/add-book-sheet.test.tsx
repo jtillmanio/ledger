@@ -1327,6 +1327,54 @@ describe("checking several, and a whole series (task 5.55, TASK-287)", () => {
     }
   });
 
+  it("the countdown's own retry lists the books and leaves focus where it was", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+    try {
+      listAnswer = () => Response.json(list({ status: "rate_limited", retryIn: 2, name: null, books: [], extras: [] }));
+      await open();
+      await search();
+      await openList();
+      const back = button("‹ Results")!;
+      back.focus();
+      listAnswer = () => Response.json(list());
+      for (let i = 0; i < 2; i++) await act(async () => { vi.advanceTimersByTime(1000); });
+      expect(lists()).toHaveLength(2);
+      expect(dialog()!.querySelectorAll(".wl-row")).toHaveLength(5);
+      expect(dialog()!.querySelector(".wl .statusline")).toBeNull();
+      expect(document.activeElement).toBe(back);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("while Hardcover is asked, the list says so over skeleton rows", async () => {
+    let release!: (r: Response) => void;
+    listAnswer = () => new Promise<Response>((r) => { release = r; }) as unknown as Response;
+    await open();
+    await search();
+    await openList();
+    const wl = () => dialog()!.querySelector(".wl")!;
+    expect(wl().querySelector('[role="status"] .statusline')!.textContent).toBe("Asking Hardcover…");
+    expect(wl().querySelectorAll(".sk").length).toBeGreaterThan(0);
+    expect(wl().querySelector(".wl-row")).toBeNull();
+    await act(async () => { release(Response.json(list())); });
+    expect(wl().textContent).not.toContain("Asking Hardcover…");
+    expect(wl().querySelectorAll(".sk")).toHaveLength(0);
+    expect(wl().querySelectorAll(".wl-row")).toHaveLength(5);
+  });
+
+  it.each([["unconfigured", "Hardcover isn't set up."], ["error", "Hardcover didn't respond."]] as const)(
+    "a list answered %s says so, with no rows", async (status, words) => {
+      listAnswer = () => Response.json(list({ status, name: null, books: [], extras: [] }));
+      await open();
+      await search();
+      await openList();
+      const wl = dialog()!.querySelector(".wl")!;
+      expect(wl.querySelector(".statusline.err")!.textContent).toContain(words);
+      expect(wl.querySelector(".wl-row")).toBeNull();
+      expect(button("Try again") !== undefined).toBe(status === "error");
+    });
+
   it("a list Hardcover fails is an error with Try again", async () => {
     listAnswer = () => new Response("down", { status: 500 });
     await open();
@@ -1334,8 +1382,12 @@ describe("checking several, and a whole series (task 5.55, TASK-287)", () => {
     await openList();
     expect(dialog()!.querySelector(".wl .statusline.err")!.textContent).toContain("Hardcover didn't respond.");
     listAnswer = () => Response.json(list());
-    await click(button("Try again")!);
+    const again = button("Try again")!;
+    again.focus();
+    await click(again);
     expect(dialog()!.querySelector(".wl-row")).not.toBeNull();
+    // The button went with the error: focus is on the list's heading, not the page.
+    expect(document.activeElement).toBe(dialog()!.querySelector(".wl-head"));
   });
 
   it("a book checked while the add is out stays checked, and the bar counts it", async () => {

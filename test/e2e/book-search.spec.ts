@@ -373,7 +373,7 @@ test("a place link opens the series' page (AC-2)", ONCE, async ({ page }) => {
 const LANTERNS = { series: 99100, name: "E2E Lanterns", author: 99200, writer: "E2E Lantern Author" };
 const LANTERN_KEYS = ["search:e2e lantern", "search:e2e ember", `series:${LANTERNS.series}`];
 /** Three of the series, one novella, and a book of no series. You own the third on paper. */
-const LANTERN_IDS = [900001, 900002, 900003, 900004, 900010];
+const LANTERN_IDS = [900001, 900002, 900003, 900004, 900010, ...Array.from({ length: 12 }, (_, i) => 900100 + i)];
 const OWNED = { id: "e2e-lantern-three", title: "E2E Lantern Three", hardcover: 900003 };
 const lantern = (title: string) => `${title} by ${LANTERNS.writer}`;
 
@@ -397,7 +397,8 @@ async function cleanLanterns() {
   });
 }
 
-async function seedLanterns() {
+/** `more` adds that many main books to the series, from #4: enough for the opened list to scroll. */
+async function seedLanterns(more = 0) {
   await cleanLanterns();
   const rows: [string, unknown][] = [
     [LANTERN_KEYS[0], { hits: [hit(900001, "E2E Lantern One", 1), hit(900002, "E2E Lantern Two", 2)] }],
@@ -405,6 +406,7 @@ async function seedLanterns() {
     [LANTERN_KEYS[2], { series: [{ id: LANTERNS.series, name: LANTERNS.name, book_series: [
       inSeries(900001, "E2E Lantern One", 1), inSeries(900002, "E2E Lantern Two", 2), inSeries(OWNED.hardcover, OWNED.title, 3),
       inSeries(900004, "E2E Lantern Spark", 1.5),
+      ...Array.from({ length: more }, (_, i) => inSeries(900100 + i, `E2E Lantern Extra ${i + 4}`, i + 4)),
     ] }] }],
   ];
   await withSql(async (sql) => {
@@ -473,36 +475,53 @@ test("two results checked in one search and one in the next add together and und
   });
 
 test("the choice bar and an opened series meet the UX floor: axe, contrast, nothing on --danger, no row under the bar (task 5.55, AC-6)", FLOOR, async ({ page }, info) => {
-  await seedLanterns();
+  // Twelve more in the series, so the opened list is taller than a phone.
+  await seedLanterns(12);
   try {
     await search(page, "e2e lantern");
     await physical(page);
     await check(page, "E2E Lantern One").check();
     await expect(bar(page)).toBeVisible();
+    const view = page.viewportSize()!;
+    const phone = view.width < 768;
+    const size = phone ? 44 : 32;
+    const pane = page.locator(".pane-search");
+    const offer = page.getByRole("button", { name: `Whole series: ${LANTERNS.name}`, exact: true });
 
-    /** Scrolled to its foot, the bar sits below the last row; nothing in it is red. */
+    /** Nothing in the Search pane is red, the bar is 44px, and at the pane's end the last row is above the bar. */
     async function clear() {
-      const last = page.locator(".pane-search .row.res:visible").last();
-      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-      await last.scrollIntoViewIfNeeded();
-      const row = (await last.boundingBox())!;
-      const foot = (await bar(page).boundingBox())!;
-      expect(row.y + row.height).toBeLessThanOrEqual(foot.y + 1);
-      const colours = await bar(page).locator("button").evaluateAll((all) => all.flatMap((b) => {
-        const s = getComputedStyle(b);
+      const colours = await pane.locator("*:visible").evaluateAll((all) => all.flatMap((el) => {
+        const s = getComputedStyle(el);
         return [s.color, s.backgroundColor, s.borderTopColor];
       }));
       for (const token of ["--danger", "--danger-soft"]) expect(colours, token).not.toContain(await tokenColour(page, token));
       for (const control of await bar(page).getByRole("button").all()) {
         expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       }
+      await pane.evaluate((el) => el.scrollIntoView({ block: "end" }));
+      const row = (await pane.locator(".row.res:visible").last().boundingBox())!;
+      const foot = (await bar(page).boundingBox())!;
+      expect(foot.y + foot.height).toBeLessThanOrEqual(view.height + 1);
+      expect(row.y + row.height).toBeLessThanOrEqual(foot.y + 1);
     }
+    expect((await offer.boundingBox())!.height).toBeGreaterThanOrEqual(size);
     await clear();
     await floor(page);
     await screenshot(page, info, "book-search-checked");
 
-    await page.getByRole("button", { name: `Whole series: ${LANTERNS.name}`, exact: true }).click();
+    await offer.click();
     await page.getByRole("button", { name: "Select all", exact: true }).click();
+    const label = (await page.locator(".wl-row .res-check").first().boundingBox())!;
+    expect(label.height).toBeGreaterThanOrEqual(size);
+    expect(label.width).toBeGreaterThanOrEqual(size);
+    if (phone) {
+      // The list really scrolls under the bar: at its top the bar is stuck to the screen's foot, over the list.
+      expect((await pane.boundingBox())!.height).toBeGreaterThan(view.height);
+      await page.locator(".wl").evaluate((el) => el.scrollIntoView({ block: "start" }));
+      const stuck = (await bar(page).boundingBox())!;
+      expect(Math.abs(stuck.y + stuck.height - view.height)).toBeLessThanOrEqual(1);
+      expect((await pane.locator(".row.res:visible").last().boundingBox())!.y).toBeGreaterThan(stuck.y);
+    }
     await clear();
     await floor(page);
     await screenshot(page, info, "book-search-series");

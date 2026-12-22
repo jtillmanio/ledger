@@ -127,7 +127,10 @@ export default function WholeList({ what, level, target, chosen, full, revision,
     `${picks.length} of ${books.length}`, had > 0 && `${had} ${hadWords(target)}`, unreleased > 0 && `${unreleased} not out yet`,
   ].filter(Boolean).join(" · ");
 
-  const retry = <button type="button" className="btn sec sm" onClick={again}>Try again</button>;
+  // The pressed button goes with its line: focus moves to the heading first. The countdown's own retry leaves it.
+  const retry = (
+    <button type="button" className="btn sec sm" onClick={() => { heading.current?.focus(); again(); }}>Try again</button>
+  );
   let line: React.ReactNode = null;
   let tone = "";
   if (state.phase === "loading") {
