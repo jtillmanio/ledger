@@ -5,7 +5,7 @@ import ChipMenu, { type ButtonChoice } from "@/components/ChipMenu";
 import type { PlanFilterChoices } from "@/db/queries";
 import {
   type PlanFilterKey, type PlanFilters as PlanFilterSet, PLAN_LENGTH_WORDS, PLAN_LENGTHS, PLAN_OWN_WORDS, PLAN_SERIES_WORDS,
-  planFilterCount, planFilterQuery, planFilterWords, hasPlanFilters,
+  planFilterCount, planFilterQuery, planFilterWords, hasPlanFilters, NO_PLAN_FILTERS,
 } from "@/lib/plan-filters";
 import type { PlanLength, PlanOwned, PlanSeries } from "@/lib/plan-filters";
 
@@ -117,7 +117,7 @@ export default function PlanFilters({ target, filters, genreName, onFilters, mat
   }
   function clear() {
     focusAfter.current = "filter";
-    onFilters({ genre: null, tag: null, length: null, own: null, series: null }, null);
+    onFilters(NO_PLAN_FILTERS, null);
   }
 
   // A chip that picks one of a short list of words.

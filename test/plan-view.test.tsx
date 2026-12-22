@@ -67,6 +67,8 @@ beforeEach(() => {
       return Response.json({ suggestions: BY_REASON, recommended: RECOMMENDED, view });
     }
     if (method === "PATCH" && url === "/api/settings") return saving();
+    // The quarter's sheet reads its recipe too (task 5.60): none saved here.
+    if (url.startsWith("/api/plan/recipe?")) return Response.json({ slots: [], fill: [], names: {} });
     throw new Error(`unexpected fetch ${method} ${url}`);
   });
   vi.stubGlobal("fetch", fetchMock);
@@ -168,6 +170,8 @@ describe("5.59: the new groups (AC-6)", () => {
     if ((init?.method ?? "GET") === "GET" && url === `/api/plan/suggestions?target=${TARGET}`) {
       return Response.json({ suggestions: rows, recommended, view });
     }
+    // The quarter's sheet reads its recipe too (task 5.60): none saved here.
+    if (url.startsWith("/api/plan/recipe?")) return Response.json({ slots: [], fill: [], names: {} });
     throw new Error(`unexpected fetch ${url}`);
   });
   const drawAt = async (figures: PlanFigures) => {
@@ -240,6 +244,8 @@ describe("5.51: a late answer keeps a row placed since", () => {
         if (last) return Response.json({ next: [bb(3)] });
         return new Promise<Response>((resolve) => { heldTwo = resolve; });
       }
+      // The quarter's sheet reads its recipe too (task 5.60): none saved here.
+      if (url.startsWith("/api/plan/recipe?")) return Response.json({ slots: [], fill: [], names: {} });
       throw new Error(`unexpected fetch ${method} ${url}`);
     });
     await draw();

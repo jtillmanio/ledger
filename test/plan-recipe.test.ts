@@ -3,7 +3,7 @@
 // by `recipeFill` on every read. The roadmap Check's `npm test` half is the first describe; TASK-299 draws the screen.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";
-import { fillRecipe, parseRecipe, type RecipeBook, type RecipeSlot } from "../src/lib/plan-recipe";
+import { fillRecipe, parseRecipe, type RecipeBook, type RecipeSlot, slotFilters, slotWord } from "../src/lib/plan-recipe";
 import { testSql, truncateAll } from "./db";
 
 const USER = "test-user";
@@ -154,7 +154,7 @@ describe("the roadmap Check, npm test half (AC-1)", () => {
   it("with no recipe saved there are no slots", async () => {
     await book("long-known", 200_000, { author: "known", period: "2027-Q1", ordinal: 1 });
     expect(await q.recipeFill(USER, "2027-Q1")).toEqual([]);
-    expect((await get("2027-Q1")).json).toEqual({ slots: [], fill: [] });
+    expect((await get("2027-Q1")).json).toEqual({ slots: [], fill: [], names: {} });
   });
 });
 
@@ -320,5 +320,28 @@ describe("the fill, without a database", () => {
       .toEqual({ slots: [slot("genre", 2, "Horror"), slot("length", 1, "long")] });
     expect(fillRecipe([slot("length", 1, "short")], [b("edge", { words: 80_000 })])[0].open).toBe(1);
     expect(fillRecipe([slot("length", 1, "short")], [b("edge", { words: 79_999 })])[0].open).toBe(0);
+  });
+});
+
+// Task 5.60 (TASK-299): what the screen needs of the data: each slot's filter and word, and a genre slot's name.
+describe("what an open slot says and lists", () => {
+  it("maps each kind to a filter, the two with none to `slot`", () => {
+    expect([
+      slot("length", 1, "short"), slot("genre", 1, "Fantasy.Epic Fantasy"), slot("owned_paper", 1),
+      slot("owned_audio", 1), slot("reread", 1), slot("new_author", 1),
+    ].map(slotFilters)).toEqual([
+      { length: "short" }, { genre: "Fantasy.Epic Fantasy" }, { own: "physical" }, { own: "audio" },
+      { slot: "reread" }, { slot: "new_author" },
+    ]);
+    expect(slotWord(slot("length", 1, "long"))).toBe("Long");
+    expect(slotWord(slot("genre", 1, "Fantasy.Epic Fantasy"), { "Fantasy.Epic Fantasy": "Epic Fantasy" })).toBe("Epic Fantasy");
+    expect(slotWord(slot("owned_audio", 1))).toBe("An audiobook");
+    expect(slotWord(slot("new_author", 1))).toBe("A new author");
+  });
+
+  it("names each genre slot by its path's last segment, split in SQL", async () => {
+    await book("epic", 90_000, { genres: ["Fantasy.Epic Fantasy"] });
+    await put({ slots: [slot("genre", 1, "Fantasy.Epic Fantasy"), slot("genre", 1, "fantasy"), slot("length", 1, "long")] });
+    expect((await get("2027-Q1")).json.names).toEqual({ "Fantasy.Epic Fantasy": "Epic Fantasy", Fantasy: "Fantasy" });
   });
 });

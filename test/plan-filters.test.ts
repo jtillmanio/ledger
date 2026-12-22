@@ -6,7 +6,7 @@
 // alone. The answers with no filter are test/plan-suggestions, plan-recommended and plan-search.test.ts, unchanged.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";
-import { parsePlanFilters, planLengthOf, type PlanFilters } from "../src/lib/plan-filters";
+import { NO_PLAN_FILTERS, parsePlanFilters, planLengthOf, type PlanFilters } from "../src/lib/plan-filters";
 import { testSql, truncateAll } from "./db";
 
 const USER = "test-user";
@@ -111,7 +111,7 @@ async function waitingFull() {
 
 const ids = (rows: { id: string }[]) => rows.map((r) => r.id);
 const sorted = (rows: { id: string }[]) => ids(rows).sort();
-const only = (f: Partial<PlanFilters>): PlanFilters => ({ genre: null, tag: null, length: null, own: null, series: null, ...f });
+const only = (f: Partial<PlanFilters>): PlanFilters => ({ ...NO_PLAN_FILTERS, ...f });
 
 const get = {
   suggestions: (query: string) => suggestionsRoute.GET(new Request(`http://test/api/plan/suggestions?target=${Q2}${query}`)),
@@ -437,7 +437,7 @@ describe("what isn't a filter is a 400 (AC-6)", () => {
   it("the parser answers null for no filter, and the filters by name, trimmed", () => {
     expect(parsePlanFilters(new URLSearchParams("target=2027"), ["target"])).toEqual({ filters: null });
     expect(parsePlanFilters(new URLSearchParams("tag=%20heist%20&own=ebook"), [])).toEqual({
-      filters: { genre: null, tag: "heist", length: null, own: "ebook", series: null },
+      filters: { ...NO_PLAN_FILTERS, tag: "heist", own: "ebook" },
     });
     expect(parsePlanFilters(new URLSearchParams("target=2027"), [])).toHaveProperty("error");
   });
@@ -448,6 +448,80 @@ describe("the routes' answers", () => {
     for (const res of [await get.suggestions("&genre=Horror"), await get.search("&genre=Horror"), await get.filters("")]) {
       expect(res.status).toBe(200);
       expect(res.headers.get("cache-control")).toBe("no-store");
+    }
+  });
+});
+
+// Task 5.60 (TASK-299, R1-R3): the two recipe slots that aren't one of 5.58's filters are one more, `slot`, which an
+// open slot puts in force. `new_author` is `recipeFill`'s rule for a candidate; `reread` lists Read books, which no
+// other filter does.
+describe("the recipe's slots as a filter (5.60)", () => {
+  const author = (id: string, name: string) => sql`INSERT INTO authors (id, name) VALUES (${id}, ${name})`;
+  const by = (id: string, who: string | null) => sql`UPDATE books SET author_id = ${who} WHERE id = ${id}`;
+
+  /** The quarter starts 2027-04-01. */
+  async function newAuthors() {
+    await noGroups();
+    await waitingFull();
+    // The filler books are by an author you have read, so they are in no new_author list.
+    await sql`UPDATE books SET author_id = 'other' WHERE id LIKE 'old-%'`;
+    for (const who of ["fresh", "earlier", "undated", "during"]) await author(who, who);
+    await book("n-fresh", { title: "Qx Fresh" });
+    await by("n-fresh", "fresh");
+    await book("n-none", { title: "Qx Nobody" });
+    await by("n-none", null);
+    for (const [who, on] of [["earlier", "2026-05-01"], ["undated", null], ["during", "2027-04-02"]] as const) {
+      await book(`r-${who}`, { status: "read" });
+      await by(`r-${who}`, who);
+      await sql`UPDATE book_status SET finished_on = ${on}, finished_on_precision = ${on === null ? "none" : "exact"}
+        WHERE book_id = ${"r-" + who}`;
+      await book(`n-${who}`, { title: "Qx " + who });
+      await by(`n-${who}`, who);
+    }
+    // Its own undated read is this plan's, as in the fill: a To read book with one still counts.
+    await author("own", "own");
+    await book("n-own", { title: "Qx Own" });
+    await by("n-own", "own");
+    await sql`INSERT INTO read_events (user_id, book_id, finished_on, finished_on_precision) VALUES (${USER}, 'n-own', NULL, 'none')`;
+  }
+
+  it("new_author: books whose author has no read before the target, in every read, and the count is the list", async () => {
+    await newAuthors();
+    const want = ["n-during", "n-fresh", "n-own"];
+    expect(await listed("&slot=new_author")).toEqual(want);
+    expect(ids((await (await get.search("&slot=new_author")).json()).hits).sort()).toEqual(want);
+    expect((await (await get.filters("&slot=new_author")).json()).total).toBe(want.length);
+  });
+
+  it("reread: Read books only, in the rest and the search, never one the target holds, and the count is the list", async () => {
+    await noGroups();
+    await waitingFull();
+    await book("free", { title: "Qx Free", status: "read", genres: ["Horror"] });
+    await book("elsewhere", { title: "Qx Elsewhere", status: "read" });
+    await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal, reread) VALUES (${USER}, 'elsewhere', '2027-Q3', 1, true)`;
+    await book("here", { title: "Qx Here", status: "read" });
+    await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal, reread) VALUES (${USER}, 'here', ${Q2}, 1, true)`;
+    await book("deck", { title: "Qx Deck", status: "read" });
+    await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal, reread) VALUES (${USER}, 'deck', 'on_deck', 1, true)`;
+    await book("fresh", { title: "Qx To read" });
+    await book("removed", { title: "Qx Removed", status: "read" });
+    await sql`UPDATE books SET deleted_at = now() WHERE id = 'removed'`;
+
+    const body = await (await get.suggestions("&slot=reread")).json();
+    const all = [...body.suggestions, ...body.everything.books] as { id: string; status: string; reread: boolean; period: string | null }[];
+    expect(sorted(all)).toEqual(["deck", "elsewhere", "free", "seen"]);
+    expect(all.every((b) => b.status === "read" && b.reread)).toBe(true);
+    expect(body.everything.total).toBe(body.everything.books.length);
+    expect(all.find((b) => b.id === "elsewhere")!.period).toBe("2027-Q3");
+    expect((await (await get.filters("&slot=reread")).json()).total).toBe(all.length);
+    expect((await (await get.filters("&slot=reread&genre=Horror")).json()).total).toBe(2);
+    expect(ids((await (await get.search("&slot=reread")).json()).hits).sort()).toEqual(["deck", "elsewhere", "free"]);
+  });
+
+  it("a word that is neither is a 400", async () => {
+    expect(parsePlanFilters(new URLSearchParams("slot=nope"), [])).toEqual({ error: "slot is reread or new_author" });
+    for (const res of [await get.suggestions("&slot=nope"), await get.search("&slot=nope"), await get.filters("&slot=nope")]) {
+      expect(res.status).toBe(400);
     }
   });
 });

@@ -14,7 +14,7 @@ const MAX_Q = 200;
  * answers `{ hits }`, `planSearch`: your books whose title, author, series or universe holds `q`
  * that can be placed in the target. Your own database only, never an API, and never cached. 400 for
  * a target that is not a year or a quarter, or a trimmed query under 2 or over 200 characters.
- * `genre`, `tag`, `length`, `own` and `series` (task 5.58, `parsePlanFilters`) narrow it; an unknown one is a 400.
+ * `genre`, `tag`, `length`, `own`, `series` (task 5.58, `parsePlanFilters`) and `slot` (5.60) narrow it; an unknown one is a 400.
  * Placing one is `POST /api/plan` or `POST /api/books`, as a suggestion's is.
  */
 export async function GET(req: Request) {

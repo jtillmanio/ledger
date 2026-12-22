@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { parseRecipe } from "@/lib/plan-recipe";
-import { planRecipe, recipeFill } from "@/db/queries";
+import { planRecipe, recipeFill, recipeGenreNames } from "@/db/queries";
 import { RecipeChanged, saveRecipe, UnknownGenre } from "@/db/writes";
 
 export const runtime = "nodejs";
@@ -12,8 +12,9 @@ const QUARTER = /^(19|2\d)\d\d-Q[1-4]$/;
 /**
  * The quarter recipe (task 5.60, TASK-298, F-65, D-253): the mix you want in a quarter, one recipe for every quarter.
  *
- * - GET `?period=2027-Q1` answers `{ slots, fill }`: the recipe's slots in order, and `recipeFill`'s slots for that
- *   quarter, each with the planned books filling it and how many places are open. Both empty with no recipe. Derived
+ * - GET `?period=2027-Q1` answers `{ slots, fill, names }`: the recipe's slots in order, `recipeFill`'s slots for that
+ *   quarter, each with the planned books filling it and how many places are open, and each genre slot's name by its
+ *   path (task 5.60, TASK-299). All empty with no recipe. Derived
  *   on every read, never cached (hard rule 2). 400 for a period that isn't a quarter.
  * - PUT `{ slots, expect? }` replaces the whole recipe (`saveRecipe`); `[]` removes it. Answers `{ ok, before, after }`:
  *   the Undo is a PUT of `before` with `expect: after`. 400, changing nothing, for a slot `parseRecipe` refuses (a count
@@ -28,7 +29,8 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "period is a quarter, like 2027-Q1" }, { status: 400 });
   }
   const [slots, fill] = await Promise.all([planRecipe(), recipeFill(userId, period)]);
-  return NextResponse.json({ slots, fill }, { headers: { "cache-control": "no-store" } });
+  const names = await recipeGenreNames(slots);
+  return NextResponse.json({ slots, fill, names }, { headers: { "cache-control": "no-store" } });
 }
 
 export async function PUT(req: Request) {

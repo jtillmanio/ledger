@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import BookPlace from "@/components/BookPlace";
 import CloseRows from "@/components/CloseRows";
 import PlanFilters from "@/components/PlanFilters";
+import PlanRecipe from "@/components/PlanRecipe";
 import { acceptYear, undoAccept } from "@/components/RebalanceSheet";
 import Sheet, { useSheetClose } from "@/components/Sheet";
 import { useUndo } from "@/components/Undo";
@@ -382,6 +383,9 @@ const EVERYTHING_PAGE = 20;
  * polite live region names the new row, and focus stays on the placed row's Undo. A row beneath stays while the row
  * above it is placed, or while it (or one beneath it) is placed itself: Undo on the row above takes an unplaced one
  * away and leaves a placed one as it is.
+ *
+ * A quarter's sheet carries its recipe under the budget line (task 5.60, `PlanRecipe`): an open slot puts its filter
+ * in force, alone, and the slots are read again after every placement and Undo.
  */
 function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFigures; onDone: () => void }) {
   const router = useRouter();
@@ -440,6 +444,10 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
   // The review's group is what the sheet opened with: deciding the last book turns the review off, and the refresh that
   // follows must not take the group, and its Undo, away.
   const [leftFrom] = useState(figures.leftFrom ?? null);
+  // The recipe is read again (task 5.60): after each placement and Undo here, and when the quarter's figures move under
+  // the sheet (a move on the plan rail beside it, the Undo of a *Left from* decision).
+  const [recipeReads, setRecipeReads] = useState(0);
+  const recipeAgain = useCallback(() => setRecipeReads((n) => n + 1), []);
 
   const fq = planFilterQuery(filters);
   useEffect(() => {
@@ -471,6 +479,7 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
 
   const year = Number(target.slice(0, 4));
   const isYear = !target.includes("-Q");
+  const quarter = isYear ? null : figures.quarters[Number(target.slice(-1)) - 1];
   const setError = (id: string, line: string | null) => setErrors((e) => {
     const next = { ...e };
     if (line === null) delete next[id]; else next[id] = line;
@@ -492,6 +501,7 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
     const asked = epoch.current;
     try {
       const undo = await write(s, to);
+      recipeAgain();
       if (typeof undo === "string") {
         setError(s.id, undo === "already"
           ? `It’s already planned in ${periodName(to)}, and it is on your to-read list now.`
@@ -507,6 +517,7 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
         undo: async () => {
           await undo();
           unplace(s.id);
+          recipeAgain();
           router.refresh();
         },
       });
@@ -574,6 +585,7 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
     try {
       await p.undo();
       unplace(s.id);
+      recipeAgain();
       // The toast's entry is this same placement: a toast with nothing to take back replaces it.
       notify(`Took it out of ${periodName(p.to)}`, s.title);
       router.refresh();
@@ -745,10 +757,14 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
       {/* The view's switch (task 5.38c): after the search, which stays the first control; gone while matches stand in. */}
       {!matching && (loaded || (filtering && Array.isArray(rows))) && view && <ViewSwitch view={view} onView={setView} />}
       <Budget target={target} figures={figures} />
+      {quarter && (
+        <PlanRecipe target={target} read={`${recipeReads}:${quarter.books}:${quarter.plannedWords}:${quarter.readBooks}`}
+          onSlot={(slot, name) => changeFilters({ ...NO_PLAN_FILTERS, ...slot }, name)} />
+      )}
       {/* The filters (task 5.58): the row, the panel and what is in force; the count is not drawn while matches stand in. */}
       <PlanFilters target={target} filters={filters} genreName={genreName} onFilters={changeFilters}
         matches={matching || loading ? null : total} />
-      {leftFrom && target === figures.due && <LeftFrom quarter={leftFrom} onDecided={() => router.refresh()} />}
+      {leftFrom && target === figures.due && <LeftFrom quarter={leftFrom} onDecided={() => { recipeAgain(); router.refresh(); }} />}
       {/* Books placed before a filter changed that the new answer no longer draws: still there, with their Undo. */}
       {!matching && moved.length > 0 && (
         <section className="ps-group" data-reason="placed" aria-labelledby={`${searchId}p`}>

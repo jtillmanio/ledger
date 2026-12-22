@@ -5,7 +5,7 @@ import { readWhen, runSpan, type Precision } from "@/lib/format";
 import { FRESH_DAYS } from "@/lib/metron";
 import type { Row } from "postgres";
 import { DEFAULT_WORDS_PER_PAGE } from "@/lib/book-add";
-import { PLAN_LENGTHS, type PlanFilters, type PlanLength, type PlanOwned, type PlanSeries } from "@/lib/plan-filters";
+import { PLAN_LENGTHS, type PlanFilters, type PlanLength, type PlanOwned, type PlanSeries, type PlanSlot } from "@/lib/plan-filters";
 import { fillRecipe, type FilledSlot, type RecipeBook, type RecipeSlot } from "@/lib/plan-recipe";
 import { parseBookListSort, parseSort, type BookList, type Dir, type Sort } from "@/lib/library-sort";
 import type { Kind } from "@/lib/inbox";
@@ -3300,9 +3300,45 @@ const inLength = (length: PlanLength, words: SqlPart) => {
 
 const inSeries = (series: PlanSeries) => series === "series" ? sql`b.series_id IS NOT NULL` : sql`b.series_id IS NULL`;
 
+/** Who is planning, and what: the `slot` filter reads your statuses and reads before the target starts. */
+type PlanFor = { userId: string; target: string };
+
+/** The first day of `target`: a quarter's, or 1 January of a year. */
+const targetStart = (target: string) => (target.length === 4 ? `${target}-01-01` : quarterStart(target));
+
+/**
+ * Whether book `b`'s author is new (task 5.60): it has one, with no live read in `book_reads` finished before `before`,
+ * an undated read counting as before. The book's own undated read doesn't count unless `reread`: it is the read the
+ * plan is for. The recipe's fill and the `new_author` filter share it, so they can't disagree.
+ */
+const newAuthor = (userId: string, before: string, reread: SqlPart) => sql`(b.author_id IS NOT NULL AND NOT EXISTS (
+  SELECT 1 FROM book_reads r JOIN books ob ON ob.id = r.book_id AND ob.deleted_at IS NULL
+  WHERE r.user_id = ${userId} AND ob.author_id = b.author_id
+    AND (r.finished_on IS NULL OR r.finished_on < ${before}::date)
+    AND NOT (r.book_id = b.id AND r.finished_on IS NULL AND NOT ${reread})))`;
+
+/** Whether book `b` is Read: placing it plans a reread (task 5.26). */
+const isRead = (userId: string) => sql`EXISTS (SELECT 1 FROM book_status rs2
+  WHERE rs2.user_id = ${userId} AND rs2.book_id = b.id AND rs2.status = 'read')`;
+
+const fillsSlot = (slot: PlanSlot, { userId, target }: PlanFor) =>
+  slot === "reread" ? isRead(userId) : newAuthor(userId, targetStart(target), isRead(userId));
+
+/** Whether book `b`, its status `st`, is planned in `target` already (for a year, anywhere in it; a Read book's
+ * finished rows aside): `plan_suggestions`' own test, which the search and the Read books of `slot=reread` share. */
+const plannedIn = ({ userId, target }: PlanFor) => sql`EXISTS (SELECT 1 FROM plan_period pp
+  WHERE pp.user_id = ${userId} AND pp.book_id = b.id
+    AND (pp.period = ${target}
+         OR (${target.length === 4}::boolean AND pp.year = ${Number(target.slice(0, 4))} AND (st.status IS DISTINCT FROM 'read' OR pp.reread))))`;
+
+/** A book's words as `plan_book_words` counts them, over `books b` and `reading_settings rs`. */
+const bookWords = () => sql`COALESCE(b.word_count, CASE WHEN b.page_count >= 50
+  THEN b.page_count * COALESCE(rs.words_per_page, ${DEFAULT_WORDS_PER_PAGE}) END)`;
+
 /** The planning filters (task 5.58) as one test each on book `b` and `words`, its length as `plan_book_words` counts
- * it; a filter not in force is true. The reads AND them; the counts leave out their own. */
-const filterTests = (f: PlanFilters | null, words: SqlPart) => ({
+ * it; a filter not in force is true. The reads AND them; the counts leave out their own (`slot` has no count). */
+const filterTests = (f: PlanFilters | null, words: SqlPart, who: PlanFor) => ({
+  slot: f?.slot ? fillsSlot(f.slot, who) : sql`true`,
   genre: f?.genre ? inGenre(f.genre) : sql`true`,
   tag: f?.tag ? sql`EXISTS (SELECT 1 FROM unnest(b.subjects) t WHERE lower(t) = lower(${f.tag}))` : sql`true`,
   length: f?.length ? inLength(f.length, words) : sql`true`,
@@ -3311,9 +3347,33 @@ const filterTests = (f: PlanFilters | null, words: SqlPart) => ({
 });
 
 /** Every filter in force, as one test. */
-const meets = (f: PlanFilters | null, words: SqlPart) => {
-  const t = filterTests(f, words);
-  return sql`${t.genre} AND ${t.tag} AND ${t.length} AND ${t.own} AND ${t.series}`;
+const meets = (f: PlanFilters | null, words: SqlPart, who: PlanFor) => {
+  const t = filterTests(f, words, who);
+  return sql`${t.genre} AND ${t.tag} AND ${t.length} AND ${t.own} AND ${t.series} AND ${t.slot}`;
+};
+
+/**
+ * Every book the sheet could list, as `s`: `plan_sheet`'s rows, and with `slot=reread` every other live Read book not
+ * planned in the target, as `everything` rows (task 5.60, R3): no suggestion group holds a Read book but a reread On
+ * deck. One pool for the list and the counts, so a count is what is listed (D-259).
+ */
+const sheetPool = (who: PlanFor, room: number, today: string, filters: PlanFilters) => {
+  const rows = sql`SELECT p.book_id, p.reason, p.status, p.unlisted, p.period, p.words, p.word_source
+    FROM plan_sheet(${who.userId}, ${who.target}, ${room}::bigint, ${today}::date, true) p`;
+  if (filters.slot !== "reread") return rows;
+  return sql`WITH sheet AS MATERIALIZED (${rows})
+    SELECT * FROM sheet
+    UNION ALL
+    SELECT b.id, 'everything', 'read', false,
+           (SELECT p.period FROM reading_plan p WHERE p.user_id = ${who.userId} AND p.book_id = b.id AND p.reread),
+           ${bookWords()},
+           CASE WHEN b.word_count IS NOT NULL THEN b.word_count_source
+                WHEN b.page_count >= 50 THEN 'estimated' END
+    FROM books b
+    JOIN book_status st ON st.book_id = b.id AND st.user_id = ${who.userId} AND st.status = 'read'
+    LEFT JOIN reading_settings rs ON rs.user_id = ${who.userId}
+    WHERE b.deleted_at IS NULL AND NOT ${plannedIn(who)}
+      AND b.id NOT IN (SELECT book_id FROM sheet)`;
 };
 
 /** One `plan_suggestions` call for `target`, with the room `planCapacity` leaves it; `follows` narrows it to the
@@ -3336,7 +3396,7 @@ async function suggestionRows(
     LEFT JOIN authors a ON a.id = b.author_id
     LEFT JOIN book_series bs ON bs.id = b.series_id
     LEFT JOIN book_universes u ON u.id = b.universe_id
-    WHERE ${follows ? sql`s.follows && ${follows}::text[]` : sql`true`} AND ${meets(filters, sql`s.words`)}
+    WHERE ${follows ? sql`s.follows && ${follows}::text[]` : sql`true`} AND ${meets(filters, sql`s.words`, { userId, target })}
     ORDER BY array_position(${[...SUGGESTION_REASONS]}::text[], s.reason), s.rank
   `;
 }
@@ -3391,11 +3451,8 @@ export async function planSearch(
   userId: string, target: string, q: string, filters: PlanFilters | null = null,
 ): Promise<PlanSearchHit[]> {
   if (!TARGET.test(target)) throw new Error(`not a year or a quarter: ${target}`);
-  const year = Number(target.slice(0, 4));
-  const isYear = target.length === 4;
   const like = likeText(q);
-  const words = sql`COALESCE(b.word_count, CASE WHEN b.page_count >= 50
-                                       THEN b.page_count * COALESCE(rs.words_per_page, ${DEFAULT_WORDS_PER_PAGE}) END)`;
+  const words = bookWords();
   const rows = await sql<PlanSearchHit[]>`
     SELECT b.id, b.title, a.name AS author,
            u.name AS universe, bs.name AS series, b.series_position AS "seriesPosition",
@@ -3425,11 +3482,8 @@ export async function planSearch(
     WHERE b.deleted_at IS NULL
       AND (st.status IS NULL OR st.status IN ('to_read', 'unlisted', 'parked', 'read'))
       AND m.tier IS NOT NULL
-      AND ${meets(filters, words)}
-      AND NOT EXISTS (SELECT 1 FROM plan_period pp
-                      WHERE pp.user_id = ${userId} AND pp.book_id = b.id
-                        AND (pp.period = ${target}
-                             OR (${isYear}::boolean AND pp.year = ${year} AND (st.status IS DISTINCT FROM 'read' OR pp.reread))))
+      AND ${meets(filters, words, { userId, target })}
+      AND NOT ${plannedIn({ userId, target })}
     ORDER BY m.tier,
              -- A series or universe match keeps its books together, in their order.
              CASE m.tier WHEN 2 THEN bs.name WHEN 3 THEN u.name END,
@@ -3449,7 +3503,8 @@ export type PlanEverything = { books: PlanSearchHit[]; total: number };
 /**
  * The rest of your To read and Unlisted books that meet `filters` (task 5.58, F-65, D-253): those no suggestion group
  * lists, not planned in `target`, and not waiting on an earlier unread book of their series: `plan_sheet`'s
- * `everything` rows, so the groups and this hold a book back by one rule. In the Library's series order (D-110), a
+ * `everything` rows, so the groups and this hold a book back by one rule. With `slot=reread` it is your Read books
+ * instead (`sheetPool`, task 5.60), which wait on no earlier book. In the Library's series order (D-110), a
  * book in no series last, 20 at a time. `after` is the last book shown: the page starts past its place in the order,
  * whatever has been placed since, so none still to come is skipped or repeated. A book that placing an earlier one
  * releases (book 2 of its series) joins at its own place, which may be above the page: `planNext` or a fresh read
@@ -3468,19 +3523,19 @@ export async function planEverything(
       SELECT b.id, b.title, a.name AS author,
              u.name AS universe, bs.name AS series, b.series_position AS "seriesPosition",
              a.id AS "authorId", bs.id AS "seriesId", u.id AS "universeId",
-             s.status, s.unlisted, false AS reread, tl.level, s.period,
+             s.status, s.unlisted, (s.status = 'read') IS TRUE AS reread, tl.level, s.period,
              (b.calibre_id IS NOT NULL) AS calibre, s.words, COALESCE(s.word_source = 'estimated', false) AS estimated,
              row_number() OVER (ORDER BY ${place}) AS n,
              ${after === null ? sql`true` : sql`ROW(${place}) > (
                SELECT ${place} FROM books b LEFT JOIN book_series bs ON bs.id = b.series_id
                WHERE b.id = ${after} AND b.deleted_at IS NULL)`} AS due
-      FROM plan_sheet(${userId}, ${target}, ${room}::bigint, ${today}::date, true) s
+      FROM (${sheetPool({ userId, target }, room, today, filters)}) s
       JOIN books b ON b.id = s.book_id
       LEFT JOIN authors a ON a.id = b.author_id
       LEFT JOIN book_series bs ON bs.id = b.series_id
       LEFT JOIN book_universes u ON u.id = b.universe_id
       LEFT JOIN to_read_level tl ON tl.book_id = b.id AND tl.user_id = ${userId}
-      WHERE s.reason = 'everything' AND ${meets(filters, sql`s.words`)}
+      WHERE s.reason = 'everything' AND ${meets(filters, sql`s.words`, { userId, target })}
     ), page AS (
       SELECT * FROM rest WHERE due ORDER BY n LIMIT 20
     )
@@ -3514,7 +3569,8 @@ export async function planFilterChoices(
   userId: string, target: string, today: string, filters: PlanFilters, tagText?: string,
 ): Promise<PlanFilterChoices> {
   const room = await planRoom(userId, target, today);
-  const t = filterTests(filters, sql`s.words`);
+  const who = { userId, target };
+  const t = filterTests(filters, sql`s.words`, who);
   const tagLike = tagText ? `%${likeText(tagText)}%` : null;
   const [row] = await sql<PlanFilterChoices[]>`
     WITH pool AS MATERIALIZED (
@@ -3524,8 +3580,10 @@ export async function planFilterChoices(
              ${inSeries("series")} AS in_series,
              ${t.genre} AS by_genre, ${t.tag} AS by_tag, ${t.length} AS by_length, ${t.own} AS by_own,
              ${t.series} AS by_series
-      FROM plan_sheet(${userId}, ${target}, ${room}::bigint, ${today}::date, true) s
+      FROM (${sheetPool(who, room, today, filters)}) s
       JOIN books b ON b.id = s.book_id
+      -- The slot has no choices of its own to count, so it narrows the pool.
+      WHERE ${t.slot}
     ), genre AS (
       -- One row per genre and level, one spelling whatever the case across books.
       SELECT min(l.genre) AS genre, min(l.name) AS name, l.depth, count(*)::int AS n,
@@ -3573,6 +3631,17 @@ export async function planRecipe(): Promise<RecipeSlot[]> {
   return sql<RecipeSlot[]>`SELECT kind, value, count FROM plan_recipe ORDER BY position`;
 }
 
+/** Each genre slot's name (a path's last segment, split in SQL, D-98), by the path the recipe holds. */
+export async function recipeGenreNames(slots: readonly RecipeSlot[]): Promise<Record<string, string>> {
+  const paths = slots.filter((s) => s.kind === "genre").map((s) => s.value!);
+  if (paths.length === 0) return {};
+  const rows = await sql<{ path: string; name: string }[]>`
+    SELECT p.path, min(l.name) AS name FROM unnest(${paths}::text[]) AS p(path)
+    JOIN book_genre_levels l ON lower(l.genre COLLATE "default") = lower(p.path)
+    GROUP BY p.path`;
+  return Object.fromEntries(rows.map((r) => [r.path, r.name]));
+}
+
 /** A planned book as a recipe slot names it. */
 export type RecipeFillBook = RecipeBook & { title: string };
 
@@ -3592,15 +3661,9 @@ export async function recipeFill(userId: string, period: string): Promise<Filled
   if (slots.length === 0) return [];
   const books = await sql<RecipeFillBook[]>`
     SELECT b.id, b.title, p.reread,
-           COALESCE(b.word_count, CASE WHEN b.page_count >= 50
-                                       THEN b.page_count * COALESCE(rs.words_per_page, ${DEFAULT_WORDS_PER_PAGE}) END) AS words,
+           ${bookWords()} AS words,
            ARRAY(SELECT l.genre FROM book_genre_levels l WHERE l.book_id = b.id ORDER BY l.genre) AS genres,
-           (b.author_id IS NOT NULL AND NOT EXISTS (
-             SELECT 1 FROM book_reads r JOIN books ob ON ob.id = r.book_id AND ob.deleted_at IS NULL
-             WHERE r.user_id = p.user_id AND ob.author_id = b.author_id
-               AND (r.finished_on IS NULL OR r.finished_on < ${quarterStart(period)}::date)
-               -- The book's own finish with no date is this plan's read, not an earlier one; a reread's is earlier.
-               AND NOT (r.book_id = b.id AND r.finished_on IS NULL AND NOT p.reread))) AS "newAuthor",
+           ${newAuthor(userId, quarterStart(period), sql`p.reread`)} AS "newAuthor",
            ${ownedAs("physical")} AS "ownedPaper", ${ownedAs("audio")} AS "ownedAudio"
     FROM reading_plan p
     JOIN books b ON b.id = p.book_id AND b.deleted_at IS NULL
