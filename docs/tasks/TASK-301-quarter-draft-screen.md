@@ -1,7 +1,7 @@
 ---
 id: TASK-301
 title: 5.61 Draft my quarter (2 of 2) — the draft on the sheet
-status: In progress
+status: Review
 depends_on: [TASK-299, TASK-300]
 size: M
 model: sonnet
@@ -34,7 +34,7 @@ One tap drafts your quarter; you keep, swap and reshuffle until you like it, the
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves the browser half):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves the browser half):
 (proposed; the owner agrees it by merging or edits it first)
 `npm test`: with 500k of room and a recipe of one long and two short, the
 draft fills those slots first, totals at most 500k, holds no book twice,
@@ -48,11 +48,11 @@ order, promoting an Unlisted one, and one Undo restores the quarter and
 the status. A closed quarter is a 409. In the browser (0.11) at 390 and
 1280px: draft, keep two, reshuffle, swap one, accept, Undo; the changes
 are announced; axe passes.
-- [ ] AC-2: Given two kept picks, *Reshuffle* leaves them where they are and changes at least one other when another fits.
-- [ ] AC-3: Given *Swap* with nothing else that fits, the pick stays and its row says so.
-- [ ] AC-4: Given a draft that left a slot open, the slot says why in a line (*No short book fits the 40k left*).
-- [ ] AC-5: Given the 409 of a book planned elsewhere, the sheet names it and offers a new draft, keeping what was kept.
-- [ ] AC-6: The draft: the UX floor (`docs/04-design.md` § 10) is met: each control named for its book, 44px on the phone, what changed announced once, focus kept on the row's place after *Swap* and *Drop*, reduced motion respected; contrast holds in light and dark; nothing resolves to `--danger`; screenshots at each `ui.viewports` width.
+- [x] AC-2: Given two kept picks, *Reshuffle* leaves them where they are and changes at least one other when another fits.
+- [x] AC-3: Given *Swap* with nothing else that fits, the pick stays and its row says so.
+- [x] AC-4: Given a draft that left a slot open, the slot says why in a line (*No short book fits the 40k left*).
+- [x] AC-5: Given the 409 of a book planned elsewhere, the sheet names it and offers a new draft, keeping what was kept.
+- [x] AC-6: The draft: the UX floor (`docs/04-design.md` § 10) is met: each control named for its book, 44px on the phone, what changed announced once, focus kept on the row's place after *Swap* and *Drop*, reduced motion respected; contrast holds in light and dark; nothing resolves to `--danger`; screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -75,13 +75,19 @@ are announced; axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- Decision: what an open draft keeps, when it is drawn again, and how its slots are named; its points 4 and 5 came from review, so look at those → docs/review/decisions.md § D-268 (the rest approved at plan)
+- *Surprise me* shares this row of controls, the draft's place and the one spoken line → docs/tasks/TASK-306-surprise-me.md § Context
+- AC-4's *No short book fits the 40k left* is also said when a short book fits but the one-an-author or two-a-series limit holds it back → not tracked: kept as the AC words it; the owner can ask for a separate line
+- The sheet's older search test (2.10c, every width) took 32 s on `main` too, past its 30 s limit → not tracked: done in this PR (its limit raised to its siblings')
+- `PlanDraft` and `PlanRecipe` aren't in `scripts/lib/ci-scope.mjs`'s books list, so a change to either runs every area in CI → not tracked: the safe side, and it costs only CI time
+
 ## Plan
 
 _Approved by the owner at the start ("approve plan with recommendations", 2026-12-22)._
 
 **Steps**
 
-1. **Two derived fields** on the draft's answer: a pick's `behind` (the draft's books it must come after, those On deck too), so the screen can hold a kept pick in its place without breaking series order; an open slot's `early` (a book that fits it but comes before one drafted), so its line never claims that nothing fits (TASK-300's known gap). Nothing stored.
+1. **Derived fields** on the draft's answer (`names` and, from review, `meets` joined the first two): a pick's `behind` (the draft's books it must come after, those On deck too), so the screen can hold a kept pick in its place without breaking series order; an open slot's `early` (a book that fits it but comes before one drafted), so its line never claims that nothing fits (TASK-300's known gap). Nothing stored.
 2. **`settle`** in `src/lib/plan-draft.ts`: a redraw's picks laid over the draft before it, the kept ones where they were.
 3. **`PlanDraft.tsx`**: `useQuarterDraft` (seed, kept, dropped, the requests, one said line) and the draft itself. *Reshuffle* tries up to four seeds, then a swap, so it changes a pick whenever another fits. *Keep* takes the earlier books a pick needs with it; *Drop* takes out the later ones that needed it.
 4. **The sheet**: *Draft my quarter* before *Filter*; the draft in place of *View* and the groups, its foot in place of the sheet's; the recipe reads *n of m drafted*; afterwards *Added 6 books to Q1 · Undo*, and the suggestions and the recipe are read again.
@@ -103,6 +109,8 @@ _Approved by the owner at the start ("approve plan with recommendations", 2026-1
 - `src/components/PlanRecipe.tsx`: the recipe while drafting (not in "likely touched")
 - `src/lib/plan-draft.ts`, `src/db/queries.ts`: steps 1 and 2 (not in "likely touched")
 - `src/app/globals.css`; `design/mockups.html`: the `plan` note's undrawn states
+- Added in review: `src/components/CloseRows.tsx` (one optional prop, `onUndone`, so an undone *Left from* decision redraws the draft); `src/app/api/plan/draft/route.ts` (its comment only)
+- `test/plan-filter-controls.test.tsx`, `test/plan-recipe-screen.test.tsx` (the Filter button's selector)
 - `test/plan-draft-screen.test.tsx` (new), `test/plan-draft.test.ts`, `test/e2e/plan-sheet.spec.ts`
 
 **Test strategy**
@@ -115,7 +123,9 @@ _Approved by the owner at the start ("approve plan with recommendations", 2026-1
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 PASS → R2 PASS → R3 PASS (5,008 tests, `0723b27b`) | Schema R1 APPROVE (3 minor) → R2 APPROVE | Spec R1 CHANGES (AC-4 stale slot line; the draft not redrawn as the plan moves; 7 smaller) → R2 CHANGES (2 of them half fixed) → R3 APPROVE | Audit R1 PASS | UI NOT RUN (the passcode lookup was refused by a permission rule); checked instead by the implementing session, so not independently: the browser tests and screenshots at six widths on the test database | CI R1 PASS (whole browser suite, `0723b27b`)
+
+The task says `model: sonnet`; the session ran on Opus. Spec review went one round past the usual two, to confirm the last fixes.
 
 ## Blocked
 
@@ -123,7 +133,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 3
+- Review rounds: 3
+- First-pass AC FAILs: 1 (AC-4)
+- Plan revisions after approval: 1 (`CloseRows`' `onUndone`)
