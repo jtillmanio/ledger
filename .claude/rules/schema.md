@@ -275,6 +275,19 @@ Release, test isolation) and the Hard rules a reviewer checks.
   series with no pick as it is; `enrich:books` writes the three columns into
   `book_details.csv` (`book:<id>` in its cache, a week too) and extract folds
   them into `seed/book_series.csv`, in the table's column order for `\copy`.
+- **A release date says where it came from** (task 5.57, D-252).
+  `releases.source` is `hardcover` or `hand` (you typed it), NULL with no
+  date; a date with no source counts as typed, and nothing in the app writes
+  one. An add to *Coming out* names both: `{ kind: 'release', date, source }`,
+  or `date: null` alone for *No date yet* (`parseReleaseDay`,
+  `src/lib/book-add.ts`); anything else is a 400. The add's undo checks the
+  source with the date, and a book restored from *Remove* takes the new date
+  and source with no move left from the old one. `was_date` and `moved_on`
+  are the last move Hardcover made, both or neither (TASK-293 writes them).
+  Hardcover's date is an ISBN's edition's before its book's; a malformed one
+  is none. A 1 January or 31 December from Hardcover often stands for the year
+  alone: it is stored as given, and that it does is derived when shown. `load`
+  marks the workbook's dates `hand`.
 - **One issue row per comic.** `issues` is what exists — one row per label, id a
   slug of the label, never a run position. `run_issues(id, run_id, sequence,
   issue_id, type, notes)` is where it sits in a run; `type` and `notes` belong to

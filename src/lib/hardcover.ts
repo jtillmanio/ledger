@@ -28,6 +28,7 @@
 import { and, eq, gt, inArray, sql } from "drizzle-orm";
 import { db, hardcoverCache } from "@/db";
 import { cleanKey, partOrAdaptation } from "./book-match";
+import { isDay } from "./finish-date";
 
 export const HARDCOVER_API = "https://api.hardcover.app/v1/graphql";
 /** Where Hardcover's covers live: the add saves no cover from anywhere else. */
@@ -49,9 +50,9 @@ const SEARCH_QUERY = `query Search($query: String!, $per_page: Int!) {
 // `contribution` is `Author` (or null, on older records) for an author, and names any other role (Illustrator, Narrator).
 const EDITIONS_QUERY = `query Edition($isbn13: [String!], $isbn10: [String!]) {
   editions(where: {_or: [{isbn_13: {_in: $isbn13}}, {isbn_10: {_in: $isbn10}}]}, limit: ${LIMIT}) {
-    pages image { url }
+    pages release_date image { url }
     book {
-      id title subtitle pages release_year compilation users_count image { url }
+      id title subtitle pages release_date release_year compilation users_count image { url }
       contributions { contribution author { id name } }
       book_series { position featured series { id name } }
     }
@@ -60,7 +61,7 @@ const EDITIONS_QUERY = `query Edition($isbn13: [String!], $isbn10: [String!]) {
 // What a list never shows, left out by the request so its limit counts real books: Hardcover has 285 entries for
 // Discworld, most of them translations that name the record they repeat (`canonical_id`). `is_partial_book` can be null.
 const REAL_BOOK = "compilation: {_eq: false}, canonical_id: {_is_null: true}, _or: [{is_partial_book: {_is_null: true}}, {is_partial_book: {_eq: false}}]";
-const LISTED = `id title subtitle pages release_year users_count compilation is_partial_book canonical_id image { url }
+const LISTED = `id title subtitle pages release_date release_year users_count compilation is_partial_book canonical_id image { url }
       contributions { contribution author { id name } }`;
 /** A series' entries, in order (the fields of both lists checked against the API on 2026-12-18). */
 const SERIES_QUERY = `query Series($id: Int!, $limit: Int!) {
@@ -112,6 +113,12 @@ export type HardcoverBook = {
   seriesId: number | null;
   position: number | null;
   year: number | null;
+  /**
+   * The day Hardcover gives (task 5.57; the field checked against the API on 2026-12-22), an ISBN's edition's before
+   * its book's; null for none, or for an answer cached before 5.57. A 1 January or 31 December often stands for the
+   * year alone, and is kept as given.
+   */
+  releaseDate: string | null;
   pages: number | null;
   coverUrl: string | null;
 };
@@ -140,23 +147,25 @@ type Ranked = HardcoverBook & { readers: number; compilation: boolean };
 type Img = { image?: { url?: unknown } | null };
 type SearchDoc = Img & {
   id?: unknown; title?: unknown; subtitle?: unknown; author_names?: unknown; compilation?: unknown;
-  users_count?: unknown; release_year?: unknown; pages?: unknown; contributions?: unknown;
+  users_count?: unknown; release_date?: unknown; release_year?: unknown; pages?: unknown; contributions?: unknown;
   featured_series?: { position?: unknown; series?: { id?: unknown; name?: unknown } | null } | null; series_names?: unknown;
 };
 type Contribution = { contribution?: unknown; author?: { id?: unknown; name?: unknown } | null };
 type EditionBook = Img & {
-  id?: unknown; title?: unknown; subtitle?: unknown; pages?: unknown; release_year?: unknown;
+  id?: unknown; title?: unknown; subtitle?: unknown; pages?: unknown; release_date?: unknown; release_year?: unknown;
   compilation?: unknown; users_count?: unknown; is_partial_book?: unknown; canonical_id?: unknown;
   contributions?: Contribution[] | null;
   book_series?: { position?: unknown; featured?: unknown; series?: { id?: unknown; name?: unknown } | null }[] | null;
 };
-type Edition = Img & { pages?: unknown; book?: EditionBook | null };
+type Edition = Img & { pages?: unknown; release_date?: unknown; book?: EditionBook | null };
 
 const whole = (v: unknown) => {
   const n = typeof v === "string" && /^\d+$/.test(v) ? Number(v) : v;
   return typeof n === "number" && Number.isInteger(n) && n > 0 && n <= 2_147_483_647 ? n : null;
 };
 const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
+/** A real calendar day, or null: a malformed date counts as none. */
+const day = (v: unknown) => (isDay(v) ? v : null);
 const position = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null);
 /** The subtitle, unless the title already ends with it (Hardcover sometimes has *Piranesi: The Complete Etchings* as both). */
 const subtitleOf = (title: string, v: unknown) => {
@@ -188,7 +197,7 @@ function fromSearch(d: SearchDoc): Ranked | null {
     authors, authorIds: authors.map((name) => wrote.find((a) => a.name === name)?.id ?? null),
     series: featured ?? named, seriesId: featured ? whole(d.featured_series?.series?.id) : null,
     position: featured ? position(d.featured_series?.position) : null,
-    year: whole(d.release_year), pages: whole(d.pages), coverUrl: image(d),
+    year: whole(d.release_year), releaseDate: day(d.release_date), pages: whole(d.pages), coverUrl: image(d),
     readers: whole(d.users_count) ?? 0, compilation: d.compilation === true,
   };
 }
@@ -205,7 +214,7 @@ function fromBook(b: EditionBook | null | undefined): Ranked | null {
     hardcoverId, title, subtitle: subtitleOf(title, b.subtitle),
     authors: authors.map((a) => a.name), authorIds: authors.map((a) => a.id),
     series: str(series?.series?.name), seriesId: whole(series?.series?.id), position: series ? position(series.position) : null,
-    year: whole(b.release_year), pages: whole(b.pages), coverUrl: image(b),
+    year: whole(b.release_year), releaseDate: day(b.release_date), pages: whole(b.pages), coverUrl: image(b),
     readers: whole(b.users_count) ?? 0, compilation: b.compilation === true,
   };
 }
@@ -213,17 +222,20 @@ function fromBook(b: EditionBook | null | undefined): Ranked | null {
 /**
  * A book an ISBN found. Its page count is the book's (its default edition's,
  * usually print), else the edition's: an ISBN is often an ebook edition's,
- * whose count runs high (1.14c, D-130). The cover is the edition's first.
+ * whose count runs high (1.14c, D-130). The cover and the release date are
+ * the edition's first: the ISBN names the copy you are waiting for.
  */
 function fromEdition(e: Edition): Ranked | null {
   const book = fromBook(e.book);
-  return book && { ...book, pages: book.pages ?? whole(e.pages), coverUrl: image(e) ?? book.coverUrl };
+  return book && { ...book, pages: book.pages ?? whole(e.pages), coverUrl: image(e) ?? book.coverUrl,
+    releaseDate: day(e.release_date) ?? book.releaseDate };
 }
 
 /** A book as it is shown: without what only ranks and filters it. */
 const shown = (r: Ranked): HardcoverBook => ({
   hardcoverId: r.hardcoverId, title: r.title, subtitle: r.subtitle, authors: r.authors, authorIds: r.authorIds,
-  series: r.series, seriesId: r.seriesId, position: r.position, year: r.year, pages: r.pages, coverUrl: r.coverUrl,
+  series: r.series, seriesId: r.seriesId, position: r.position, year: r.year,
+  releaseDate: r.releaseDate, pages: r.pages, coverUrl: r.coverUrl,
 });
 
 /**

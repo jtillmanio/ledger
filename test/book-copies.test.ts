@@ -409,7 +409,7 @@ describe("a new book added to Coming out", () => {
   it.each(["own", "want"])("its undo is refused, changing nothing, once the book gains a copy (%s)", async (state) => {
     const res = await single.POST(new Request("http://ledger.test/api/books", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ item, destination: { kind: "release", date: "2027-03-01" } }),
+      body: JSON.stringify({ item, destination: { kind: "release", date: "2027-03-01", source: "hand" } }),
     }));
     expect(res.status).toBe(200);
     const { destination, created, added: placed, statused } = await res.json() as AddedEntry;

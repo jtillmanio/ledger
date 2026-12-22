@@ -363,7 +363,16 @@ export const bookSourceNames = pgTable("book_source_names", {
 export const releases = pgTable("releases", {
   bookId: text("book_id").primaryKey().references(() => books.id, { onDelete: "cascade" }),
   releaseDate: text("release_date"),        // ISO date; null means announced but undated
-});
+  /** Where the date came from (task 5.57, D-252); NULL with no date. A date with no source counts as typed. */
+  source: text("source"),
+  /** The date before Hardcover last moved it, and the Eastern day it moved; both NULL until one does (TASK-293). */
+  wasDate: text("was_date"),
+  movedOn: date("moved_on"),
+}, (t) => ({
+  source: check("releases_source_check",
+    sql`${t.source} IS NULL OR (${t.source} IN ('hardcover', 'hand') AND ${t.releaseDate} IS NOT NULL)`),
+  moved: check("releases_moved_check", sql`(${t.wasDate} IS NULL) = (${t.movedOn} IS NULL)`),
+}));
 
 /** BookTube and similar year-end lists, kept as source material. */
 export const externalLists = pgTable("external_lists", {

@@ -226,10 +226,21 @@ describe("a whole series (TASK-285, AC-1)", () => {
     const { books } = await list({ series: 7001 });
     expect(books[0]).toEqual({
       hardcoverId: 7101, title: "The First Lantern", subtitle: "Book One of the Lantern Cycle", authors: ["Ada Quill"], authorIds: [8001],
-      series: "The Lantern Cycle", seriesId: 7001, position: 1, year: 2001, pages: 300,
+      series: "The Lantern Cycle", seriesId: 7001, position: 1, year: 2001, releaseDate: null, pages: 300,
       coverUrl: "https://assets.hardcover.app/edition/7101/cover.jpeg", library: null,
     });
     expect(books[3]).toMatchObject({ authors: ["Ada Quill", "Bo Inkwell"], authorIds: [8001, 8002] });
+  });
+
+  it("a series' and an author's list carry each book's release date (task 5.57)", async () => {
+    const book = { id: 7901, title: "The Glass Tide", release_date: "2027-05-04", users_count: 5, compilation: false,
+      contributions: [{ contribution: null, author: { id: 8001, name: "Ada Quill" } }] };
+    hardcover = () => Response.json({ data: /authors\(/.test(calls.at(-1)!.query)
+      ? { authors: [{ id: 8001, name: "Ada Quill" }], books: [book] }
+      : { series: [{ id: 7009, name: "Tides", book_series: [{ position: 1, compilation: false, book }] }] } });
+    expect((await list({ series: 7009 })).books.map((b) => b.releaseDate)).toEqual(["2027-05-04"]);
+    expect((await list({ author: 8001 })).books.map((b) => b.releaseDate)).toEqual(["2027-05-04"]);
+    for (const call of calls) expect(call.query).toMatch(/\brelease_date\b/);
   });
 
   it("asks Hardcover once, for that series, and again only after 7 days", async () => {

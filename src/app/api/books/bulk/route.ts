@@ -98,7 +98,8 @@ const PICKED_SHAPES = { owned: true, want: true, release: true, newShelf: true }
  * The results checked in Search or a series' or author's list, added in one step (task 5.55, D-250):
  * `{ picked, destination? }`, 1 to MAX_PICKED items, each `{ use: bookId }` or `{ hardcover: { hardcoverId,
  * title, authors, year, pages, coverUrl, series?, position? } }`, with an optional `releaseDate` (*Coming
- * out*'s day for that book, `YYYY-MM-DD` or null). 101 is a 400 that writes nothing. One transaction
+ * out*'s day for that book, `YYYY-MM-DD` with its `releaseSource`, 'hardcover' or 'hand', or null for *No date yet*;
+ * task 5.57). 101 is a 400 that writes nothing. One transaction
  * (`addPicked`); the answer is the undo's entry for `DELETE /api/books`, plus each item's book (`books`) and,
  * to a format you own or want, the books that had it already (`has`). 409s as a paste's, and a library book
  * removed meanwhile is a 409 that names it and writes nothing.
@@ -108,7 +109,7 @@ async function addSeveral(userId: string, body: Record<string, unknown>) {
   const destination = parseDestination(body.destination, PICKED_SHAPES);
   if (!items || !destination) {
     return bad(`picked is a list of 1 to ${MAX_PICKED}: { use } or { hardcover: { hardcoverId, title, authors, year, pages, `
-      + "coverUrl, series?, position? } }, each with an optional releaseDate (YYYY-MM-DD or null); "
+      + "coverUrl, series?, position? } }, each with an optional releaseDate (YYYY-MM-DD with a releaseSource, 'hardcover' or 'hand', or null alone); "
       + destinationShapes(PICKED_SHAPES));
   }
   let result: Awaited<ReturnType<typeof addPicked>>;

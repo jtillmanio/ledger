@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { apiUserId, unauthorized } from "@/lib/auth";
-import { count, destinationShapes, MAX_ID, MAX_PAGES, MAX_POSITION, MAX_WORDS, parseDestination, text } from "@/lib/book-add";
+import { count, destinationShapes, MAX_ID, MAX_PAGES, MAX_POSITION, MAX_WORDS, parseDestination, parseReleaseDay, text } from "@/lib/book-add";
 import { parseHardcover } from "@/lib/book-items";
 import { MAX_LINES } from "@/lib/book-parse";
 import { noteId } from "@/lib/inbox";
@@ -24,8 +24,9 @@ const ADD_SHAPES = { owned: true, want: true, release: true, newShelf: true } as
  *   pages, words } }`. The destination is *Add to*'s, Someday when absent, or
  *   a shelf the add makes, `{ kind: 'new_shelf', name }` (*New shelf…*, task
  *   5.1). One transaction; the answer says whether the book was reused, and is
- *   what the undo sends back. *Coming out* is `{ kind: 'release', date }`, a real
- *   `YYYY-MM-DD` or null for *no date yet* (task 5.7). `note`, an inbox note's id,
+ *   what the undo sends back. *Coming out* is `{ kind: 'release', date, source }`, a real
+ *   `YYYY-MM-DD` and where it came from, 'hardcover' or 'hand' (task 5.57), or `date: null` alone for *no date yet*
+ *   (task 5.7); neither is a 400. `note`, an inbox note's id,
  *   resolves that note into the book in the same transaction (task 1.4b); the
  *   answer's `note` says it did. A format you own, `{ kind: 'owned', format }`
  *   (*Physical copy*, *Audiobook*; task 5.17b), writes that format's row: a
@@ -37,7 +38,7 @@ const ADD_SHAPES = { owned: true, want: true, release: true, newShelf: true } as
  *   shelf's name is in use; 409 `{ reason: 'closed', error, period, opensOn }` when the destination is a
  *   quarter not open yet (task 5.34, D-210), and then nothing is written, not even a book typed by hand.
  * - DELETE `{ destination, created, added, statused?, promoted?, unparked?, newShelf?, got?, dates?, note? }`: that
- *   add's undo, from an add here, a paste or an add of several (`/api/books/bulk`); `dates`, `[{ bookId, date }]`,
+ *   add's undo, from an add here, a paste or an add of several (`/api/books/bulk`); `dates`, `[{ bookId, date, source? }]`,
  *   the books an add to *Coming out* gave their own day (task 5.55), each checked against it; its
  *   destination may be a format you own (task 5.17, and here task 5.17b) or a copy you want (task 5.54), `got` the
  *   books whose wanted copy the add made owned, `[{ bookId, unlisted }]` (the undo makes it wanted again);
@@ -112,7 +113,7 @@ export async function DELETE(req: Request) {
     return NextResponse.json({
       error: "destination, and created, added and (if any) statused and promoted: lists of book ids; unparked, if any, "
         + "is a list of { bookId, parkedOn }; got, if any, is a list of { bookId, unlisted }; dates, if any, is a list of "
-        + "{ bookId, date } (YYYY-MM-DD or null); newShelf, if any, is true or false; note, if any, is { id, bookId }",
+        + "{ bookId, date, source } (YYYY-MM-DD and 'hardcover' or 'hand', or date: null alone); newShelf, if any, is true or false; note, if any, is { id, bookId }",
     }, { status: 400 });
   }
   const entry = { destination, created, added, statused, promoted, ...(unparked.length && { unparked }), ...(got.length && { got }),
@@ -178,15 +179,16 @@ function parseGot(raw: unknown): Got[] | undefined {
   return out;
 }
 
-/** The books an add to Coming out dated on their own day (task 5.55): `{ bookId, date }` each, a real day or null, or undefined when malformed. */
+/** The books an add to Coming out dated on their own day (task 5.55): `{ bookId, date, source }` each, or `date: null` alone, or undefined when malformed. */
 function parseDates(raw: unknown): Dated[] | undefined {
   if (!Array.isArray(raw) || raw.length > MAX_LINES) return undefined;
   const out: Dated[] = [];
   for (const v of raw) {
     if (typeof v !== "object" || v === null) return undefined;
-    const { bookId, date } = v as Record<string, unknown>;
-    if (typeof bookId !== "string" || !bookId || bookId.length > MAX_ID || !(date === null || isDay(date))) return undefined;
-    out.push({ bookId, date: date as string | null });
+    const { bookId, date, source } = v as Record<string, unknown>;
+    const day = parseReleaseDay(date, source);
+    if (typeof bookId !== "string" || !bookId || bookId.length > MAX_ID || !day) return undefined;
+    out.push({ bookId, ...day });
   }
   return out;
 }

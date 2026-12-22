@@ -6,7 +6,7 @@ import { MAX_FIELD } from "@/lib/book-parse";
 import { normalizeLine } from "@/lib/bulk-parse";
 import { isDay } from "@/lib/finish-date";
 import { quarterName } from "@/lib/format";
-import type { AddedEntry, Destination, OwnedFormat } from "@/db/writes";
+import type { AddedEntry, Destination, OwnedFormat, ReleaseDay, ReleaseSource } from "@/db/writes";
 
 /** `reading_settings.words_per_page`'s column default, for a user with no settings row (architecture § Metadata sources: pages × 275). */
 export const DEFAULT_WORDS_PER_PAGE = 275;
@@ -62,13 +62,16 @@ export const targetName = (t: Target) => (t.kind === "someday" ? "Someday" : t.k
 /** *Add to Someday*, *Add to On deck*, *Add to Cosmere*: what every result's primary button says. */
 export const addTo = (t: Target) => `Add to ${targetName(t)}`;
 
-/** What a request sends for the screen's target; *Coming out* carries its release date, null for *no date yet*. */
-export const destinationOf = (t: Target, date: string | null = null): Destination =>
+/**
+ * What a request sends for the screen's target; *Coming out* carries its release date and where it came from (task
+ * 5.57), typed unless told otherwise, or null for *no date yet*.
+ */
+export const destinationOf = (t: Target, date: string | null = null, source: ReleaseSource = "hand"): Destination =>
   (t.kind === "shelf" ? { kind: "shelf", shelfId: t.shelfId }
     : t.kind === "period" ? { kind: "period", period: t.period }
       : t.kind === "owned" ? { kind: "owned", format: t.format }
         : t.kind === "want" ? { kind: "want", format: t.format }
-          : t.kind === "release" ? { kind: "release", date }
+          : t.kind === "release" ? { kind: "release", ...(date === null ? { date } : { date, source }) }
           : t.kind === "new_shelf" ? { kind: "new_shelf", name: t.name } : { kind: t.kind });
 
 /**
@@ -136,15 +139,25 @@ export const destinationShapes = ({ owned = false, want = false, release = false
   if (newShelf) shapes.push(`{ kind: 'new_shelf', name } (1 to ${MAX_FIELD} characters)`);
   if (owned) shapes.push("{ kind: 'owned', format: 'physical' or 'audio' }");
   if (want) shapes.push("{ kind: 'want', format: 'physical' or 'audio' }");
-  if (release) shapes.push("{ kind: 'release', date: 'YYYY-MM-DD' or null }");
+  if (release) shapes.push("{ kind: 'release', date: 'YYYY-MM-DD', source: 'hardcover' or 'hand' } (date: null, with no source, for no date yet)");
   return `destination is ${shapes.slice(0, -1).join(", ")} or ${shapes.at(-1)}`;
 };
+
+/**
+ * A release day as a request says it (task 5.57, D-252): a real calendar day with where it came from, or null alone,
+ * which is *No date yet* said out loud. Undefined for anything else: a day without its source, a source without a
+ * day, and neither.
+ */
+export function parseReleaseDay(date: unknown, source: unknown): ReleaseDay | undefined {
+  if (date === null) return source === undefined || source === null ? { date } : undefined;
+  return isDay(date) && (source === "hardcover" || source === "hand") ? { date, source } : undefined;
+}
 
 /**
  * The destination a request names, or undefined when it names none properly. Missing means Someday.
  * A format you own (task 5.17) counts only where the caller says so: *Paste a list* and its undo. So does
  * a copy you want (task 5.54), which every add and its undo take. So does
- * *Coming out* (task 5.7): one book's add and its undo, with a real calendar day or null, and nothing else.
+ * *Coming out* (task 5.7): an add from Search or By hand and its undo, with `parseReleaseDay`'s day and source, or null.
  * A new shelf (task 5.1) counts only in an add (`POST /api/books`, `/api/books/bulk`), never an undo, and
  * only with a name of 1 to MAX_FIELD characters as a shelf stores it (`shelfLabel`, not `text`, which
  * would also rewrite dashes): the write throws on an empty one.
@@ -156,7 +169,8 @@ export function parseDestination(
   if (typeof raw !== "object") return undefined;
   const d = raw as Record<string, unknown>;
   if (release && d.kind === "release") {
-    return "date" in d && (d.date === null || isDay(d.date)) ? { kind: "release", date: d.date as string | null } : undefined;
+    const day = parseReleaseDay(d.date, d.source);
+    return day && { kind: "release", ...day };
   }
   if (owned && d.kind === "owned") {
     return d.format === "physical" || d.format === "audio" ? { kind: "owned", format: d.format } : undefined;

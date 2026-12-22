@@ -76,7 +76,7 @@ describe("Select all", () => {
 describe("one book, one choice", () => {
   const listed = {
     hardcoverId: 7, title: "T", subtitle: "S", authors: ["A", "B"], authorIds: [1, 2], series: "Cycle", seriesId: 3,
-    position: 2, year: 2001, pages: 300, coverUrl: null,
+    position: 2, year: 2001, releaseDate: null, pages: 300, coverUrl: null,
   };
 
   it("a book you have is keyed by its library id, from a search or a list", () => {
@@ -94,7 +94,7 @@ describe("one book, one choice", () => {
 describe("your own name on a Hardcover result (task 5.56, TASK-289)", () => {
   const listed = {
     hardcoverId: 7, title: "T", subtitle: "S", authors: ["A", "B"], authorIds: [1, 2], series: "Cycle", seriesId: 3,
-    position: 2, year: 2001, pages: 300, coverUrl: null,
+    position: 2, year: 2001, releaseDate: null, pages: 300, coverUrl: null,
   };
 
   it("keeps Hardcover's title and first author beside yours, and the other authors", () => {

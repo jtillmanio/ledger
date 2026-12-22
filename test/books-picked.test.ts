@@ -241,17 +241,30 @@ describe("refusals and undo", () => {
 
   it("Coming out gives each book its own day; its undo checks each against its own, and refuses a changed one", async () => {
     const out = { kind: "release", date: null };
-    const items = [{ hardcover: hc(130, "Dusk", 7), releaseDate: "2027-03-02" }, { hardcover: hc(131, "Dawn", 8) }];
+    const items = [{ hardcover: hc(130, "Dusk", 7), releaseDate: "2027-03-02", releaseSource: "hardcover" }, { hardcover: hc(131, "Dawn", 8) }];
     const done = await pick(items, out);
     expect(done.status).toBe(200);
-    expect(done.body.dates).toEqual([{ bookId: "dusk-ada-marsh", date: "2027-03-02" }]);
-    expect((await sql`SELECT book_id, release_date FROM releases ORDER BY book_id`).map((r) => [r.book_id, r.release_date]))
-      .toEqual([["dawn-ada-marsh", null], ["dusk-ada-marsh", "2027-03-02"]]);
+    expect(done.body.dates).toEqual([{ bookId: "dusk-ada-marsh", date: "2027-03-02", source: "hardcover" }]);
+    expect((await sql`SELECT book_id, release_date, source FROM releases ORDER BY book_id`).map((r) => [r.book_id, r.release_date, r.source]))
+      .toEqual([["dawn-ada-marsh", null, null], ["dusk-ada-marsh", "2027-03-02", "hardcover"]]);
     // Sent without the day it wrote, the undo looks for the destination's and refuses, changing nothing.
     const before = await everything();
     expect(await undo({ ...done.body, dates: undefined })).toBe(409);
-    expect(await undo({ ...done.body, dates: [{ bookId: "dusk-ada-marsh", date: "2027-03-03" }] })).toBe(409);
+    expect(await undo({ ...done.body, dates: [{ bookId: "dusk-ada-marsh", date: "2027-03-03", source: "hardcover" }] })).toBe(409);
+    expect(await undo({ ...done.body, dates: [{ bookId: "dusk-ada-marsh", date: "2027-03-02", source: "hand" }] })).toBe(409);
+    expect(await undo({ ...done.body, dates: [{ bookId: "dusk-ada-marsh", date: "2027-03-02" }] })).toBe(400);
     expect(await everything()).toEqual(before);
+    expect(await undo(done.body)).toBe(200);
+    expect(await sql`SELECT book_id FROM releases`).toEqual([]);
+  });
+
+  it("one day from Hardcover and typed are told apart: only the typed one is in dates, and one Undo takes both (task 5.57)", async () => {
+    const done = await pick([{ hardcover: hc(130, "Dusk", 7) }, { hardcover: hc(131, "Dawn", 8), releaseDate: "2027-03-02", releaseSource: "hand" }],
+      { kind: "release", date: "2027-03-02", source: "hardcover" });
+    expect(done.status).toBe(200);
+    expect(done.body.dates).toEqual([{ bookId: "dawn-ada-marsh", date: "2027-03-02", source: "hand" }]);
+    expect((await sql`SELECT book_id, source FROM releases ORDER BY book_id`).map((r) => [r.book_id, r.source]))
+      .toEqual([["dawn-ada-marsh", "hand"], ["dusk-ada-marsh", "hardcover"]]);
     expect(await undo(done.body)).toBe(200);
     expect(await sql`SELECT book_id FROM releases`).toEqual([]);
   });
@@ -259,12 +272,12 @@ describe("refusals and undo", () => {
   it("a book Remove took off Coming out comes back with its own day, and one Undo takes it off again (schema review)", async () => {
     await sql`INSERT INTO books (id, title, author_id, deleted_at) VALUES ('dusk-ada-marsh', 'Dusk', 'ada-marsh', now())`;
     await sql`INSERT INTO releases (book_id, release_date) VALUES ('dusk-ada-marsh', '2027-01-01')`;
-    const done = await pick([{ hardcover: hc(130, "Dusk", 7), releaseDate: "2027-05-05" }, { hardcover: hc(131, "Dawn", 8) }],
+    const done = await pick([{ hardcover: hc(130, "Dusk", 7), releaseDate: "2027-05-05", releaseSource: "hardcover" }, { hardcover: hc(131, "Dawn", 8) }],
       { kind: "release", date: null });
     expect(done.status).toBe(200);
     expect(done.body).toMatchObject({ created: ["dusk-ada-marsh", "dawn-ada-marsh"],
       books: [{ bookId: "dusk-ada-marsh", title: "Dusk", reused: false }, { bookId: "dawn-ada-marsh", reused: false }],
-      dates: [{ bookId: "dusk-ada-marsh", date: "2027-05-05" }] });
+      dates: [{ bookId: "dusk-ada-marsh", date: "2027-05-05", source: "hardcover" }] });
     expect((await sql`SELECT book_id, release_date FROM releases ORDER BY book_id`).map((r) => [r.book_id, r.release_date]))
       .toEqual([["dawn-ada-marsh", null], ["dusk-ada-marsh", "2027-05-05"]]);
     expect(await undo(done.body)).toBe(200);
@@ -293,7 +306,9 @@ describe("refusals and undo", () => {
   it("a malformed item, release day or destination is a 400 that writes nothing", async () => {
     const before = await everything();
     for (const [picked, destination] of [
-      [[], undefined], [[{ hardcover: hc(150, "", 1) }], undefined], [[{ use: EMBER, releaseDate: "2027-02-30" }], undefined],
+      [[], undefined], [[{ hardcover: hc(150, "", 1) }], undefined], [[{ use: EMBER, releaseDate: "2027-02-30", releaseSource: "hand" }], undefined],
+      [[{ use: EMBER, releaseDate: "2027-02-20" }], undefined], [[{ use: EMBER, releaseSource: "hand" }], undefined],
+      [[{ use: EMBER, releaseDate: null, releaseSource: "hardcover" }], undefined], [[{ use: EMBER }], { kind: "release" }],
       [[{ hardcover: hc(150, "Vane", 1, { coverUrl: "https://evil.example/x.jpg" }) }], undefined],
       [[{ hardcover: hc(150, "Vane", -1) }], undefined], [[{ title: "Vane", author: "Ada Marsh" }], undefined],
       [[{ use: EMBER }], { kind: "owned", format: "ebook" }],

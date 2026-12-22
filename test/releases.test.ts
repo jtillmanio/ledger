@@ -260,8 +260,12 @@ describe("5.7b Remove: DELETE /api/releases soft-deletes a wanted book; POST res
 
     it("By hand to Coming out restores it with the new date, back on the list; its Undo removes it again", async () => {
       const w = await import("../src/db/writes");
+      // Hardcover had moved the date it was removed with (task 5.57): the add's own date has no move behind it.
+      await sql`UPDATE releases SET source = 'hardcover', was_date = '2026-11-10', moved_on = '2026-11-12' WHERE book_id = 'tomorrow'`;
       expect((await remove("tomorrow")).status).toBe(200);
-      const done = await w.addBook(USER, { hand: hand("Book tomorrow") }, { kind: "release", date: "2027-01-05" });
+      const done = await w.addBook(USER, { hand: hand("Book tomorrow") }, { kind: "release", date: "2027-01-05", source: "hand" });
+      expect(await sql`SELECT release_date, source, was_date, moved_on FROM releases WHERE book_id = 'tomorrow'`)
+        .toEqual([{ release_date: "2027-01-05", source: "hand", was_date: null, moved_on: null }]);
       expect(done).toMatchObject({ ok: true, bookId: "tomorrow", created: ["tomorrow"], added: ["tomorrow"] });
       expect(await rowsTitled("Book tomorrow")).toEqual([{ id: "tomorrow", deleted_at: null }]);
       expect((await q.wantedReleases(USER, TODAY)).find((r) => r.id === "tomorrow")?.grp).toBe("2027-01");
@@ -269,6 +273,7 @@ describe("5.7b Remove: DELETE /api/releases soft-deletes a wanted book; POST res
       expect(await w.undoAddBooks(USER, done as import("../src/db/writes").AddedEntry)).toBe(true);
       expect(await deletedAt("tomorrow")).not.toBeNull();
       expect(await rowsTitled("Book tomorrow")).toHaveLength(1);
+      expect(await sql`SELECT 1 FROM releases WHERE book_id = 'tomorrow'`).toHaveLength(0);
     });
 
     it("a paste (addBooks) restores it too, and a book the paste names twice is restored once", async () => {
