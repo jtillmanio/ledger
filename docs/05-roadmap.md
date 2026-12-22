@@ -8370,8 +8370,9 @@ it is converted.
   (TASK-287, PR #528). From 1024px `.sheet-host` starts a sheet 6.5rem down and
   `.sheet` may be 90vh tall, so in a window under 1040px tall a long sheet runs
   past the bottom edge and its last row of buttons is cut (23px at 1280×800).
-  5.55 capped the Add books sheet alone, with `.sheet:has(.addb)`; give the
-  shared rule the same cap and drop that one.
+  5.55 capped the Add books sheet alone, with
+  `.sheet:has(.addb, .addb-sk)`; give the shared rule the same cap and drop
+  that one.
   - **Check:** (proposed; the owner agrees it by merging or edits it first) in
     the browser (0.11) at 1280×800, a sheet whose content is taller than the
     window ends above the window's bottom edge with its last button whole, for

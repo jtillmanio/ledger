@@ -138,9 +138,9 @@ _Approved by the owner in session, 2026-12-22 ("approve plan with recommendation
 
 ## Review log
 
-Verify R1 FAIL (lint 2, format.test.ts, paste-books.test.tsx counts) → R2 PASS | own read of the diff: an add dropped a book checked while it was in flight → fixed with tests, Verify R3 PASS | CI R1 PASS (cfea4d17) | Claude PR review: no issues | Spec R1 APPROVE (4 notes) | Schema R1 APPROVE | Audit R1 CHANGES (AC-6: the list's loading and not-set-up states untested) → tests, and focus kept on *Try again*; Verify R4 PASS | Audit R2 PASS | CI R2 PASS (f8a028bb) | UI R1 NOT RUN (a deny rule blocks reading the dev passcode in `.env`) → walked in the browser-test harness on the test database instead, 360 to 1280px, light and dark, by the implementing agent, its screenshots read by the main session: not an independent review | walk: 4 faults (extras heading unstyled in the sheet, a long shelf name cut, the sheet's bar clipped at 1280×800, covers not lined up with the top) → fixed with assertions, Verify R5 PASS | Spec R2 APPROVE (the fixes) | Follow-ups R1 APPROVE | Drift R1 merge as-is
+Verify R1 FAIL (lint 2, format.test.ts, paste-books.test.tsx counts) → R2 PASS | own read of the diff: an add dropped a book checked while it was in flight → fixed with tests, Verify R3 PASS | CI R1 PASS (cfea4d17) | Claude PR review: no issues | Spec R1 APPROVE (4 notes) | Schema R1 APPROVE | Audit R1 CHANGES (AC-6: the list's loading and not-set-up states untested) → tests, and focus kept on *Try again*; Verify R4 PASS | Audit R2 PASS | CI R2 PASS (f8a028bb) | UI R1 NOT RUN (a deny rule blocks reading the dev passcode in `.env`) → walked in the browser-test harness on the test database instead, 360 to 1280px, light and dark, by the implementing agent, its screenshots read by the main session: not an independent review | walk: 4 faults (extras heading unstyled in the sheet, a long shelf name cut, the sheet's bar clipped at 1280×800, covers not lined up with the top) → fixed with assertions, Verify R5 PASS | Spec R2 APPROVE (the fixes) | Follow-ups R1 APPROVE | Drift R1 merge as-is | CI R3 FAIL (add-books-loading.spec.ts:45, w1024-light and w1280-light: the new height cap missed the loading skeleton) → skeleton capped too; the 40 specs that open a sheet or dialog pass at both widths, Verify R6 PASS
 
-Changed outside the plan's list: `test/mockup-copies.test.ts` and `test/paste-books.test.tsx`, which pin counts the new frames change. The task is `model: sonnet`: planned on Opus, built and reviewed on Sonnet.
+Changed outside the plan's list: `test/mockup-copies.test.ts` and `test/paste-books.test.tsx`, which pin counts the new frames change; and `src/components/Skeleton.tsx`, so the loading sheet has the loaded one's height. The task is `model: sonnet`: planned on Opus, built and reviewed on Sonnet.
 
 ## Blocked
 
@@ -148,7 +148,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds: 5
+- Verify rounds: 6
 - Review rounds: 2 (test-auditor; the others 1)
 - First-pass AC FAILs: 1 (AC-6)
 - Plan revisions after approval: 0
