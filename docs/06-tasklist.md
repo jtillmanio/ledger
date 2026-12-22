@@ -594,7 +594,7 @@ with the task that first reads it.
 | ✅ | 5.58 → TASK-294, TASK-295, TASK-296 | Filter the planning sheet by genre, tag, length and what you own | M | _Owner intake, 2026-12-18 (D-253); not a cutover gate; Check proposed_ | 2.10c, 5.23, 5.38c |
 | ✅ | 5.59 → TASK-297 | Better reasons: catch up, owned and unread, waiting longest, like your favourites | M | _Owner intake, 2026-12-18 (D-253); not a cutover gate; Check proposed_ | 5.58, 5.53 |
 |  | 5.59b | Like your favourites, spread across your favourites | S | _From TASK-297 (PR #521); not a cutover gate; Check proposed_ | 5.59 |
-|  | 5.60 → TASK-298, TASK-299 | A quarter recipe: the mix you want | M | _Owner intake, 2026-12-18 (D-253); not a cutover gate; Check proposed_ | 5.58 |
+| ✅ | 5.60 → TASK-298, TASK-299 | A quarter recipe: the mix you want | M | _Owner intake, 2026-12-18 (D-253); not a cutover gate; Check proposed_ | 5.58 |
 |  | 5.61 → TASK-300, TASK-301 | Draft my quarter | M | _Owner intake, 2026-12-18 (D-253); not a cutover gate; Check proposed_ | 5.58, 5.59, 5.60 |
 |  | 5.62 → TASK-302, TASK-303 | Look back before you plan | M | _Owner intake, 2026-12-18 (D-253); not a cutover gate; Check proposed_ | 5.35, 2.1, 5.58 (its frames) |
 |  | 5.63 → TASK-304, TASK-305 | Finish a series: what's left, and how long it takes | M | _Owner intake, 2026-12-18 (D-253); not a cutover gate; Check proposed_ | 5.51, 5.61 |

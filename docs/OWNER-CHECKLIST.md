@@ -577,6 +577,10 @@ tick them.
       (CLAUDE.md) (from TASK-281, 5.53, PR #516).
       *after the switch:* the development database is disposable and nothing
       either cutover carries depends on it.
+- [ ] Decide whether Claude's ui-verifier may read `APP_PASSCODE` when it runs
+      in a worktree. A deny rule on `.env` blocked it, so it could not walk the
+      dev server; until then the preview walk is yours alone (from TASK-299,
+      PR #527).
 
 ## Approvals from follow-ups
 

@@ -30,6 +30,7 @@ The app can propose a quarter that fits your budget and your recipe, and put a w
 - Decisions: D-253, D-37, D-104, D-206, D-211, D-220. Rules: `.claude/rules/schema.md` § A to-read book sits at one of four levels (write periods only through the plan helpers). Hard rules 2 and 3.
 - *From TASK-295 (5.58, PR #518):* the pool, the suggestions and *Everything that matches* together, is one `plan_sheet(…, true)` call (`etl/views.sql`), with `meets(filters, …)` in `src/db/queries.ts` for the filters in force and `PLAN_LENGTHS` (`src/lib/plan-filters.ts`) for the lengths. It takes 79 ms at 4,400 books.
 - *From TASK-295 (5.58, PR #518), open question for the plan:* `placed` and the held rule live inside `plan_sheet`, so book 3 isn't in the pool until book 2 is placed. Drafting books 2 and 3 in one go (AC-3) needs the held books too: an argument that counts the draft's books as placed, or a separate read of the series' later books?
+- *From TASK-299 (5.60, PR #527):* the pool for a slot is a read you can call. `plan_sheet` holds no Read book but a reread On deck, so *A reread* slot's candidates come from `sheetPool` in `src/db/queries.ts` with the filter `slot: "reread"` (your Read books not planned in the target); `slot: "new_author"` is the fill's own rule (`newAuthor`). `slotFilters(slot)` in `src/lib/plan-recipe.ts` maps every kind to its filter (D-265).
 
 ## Acceptance criteria
 

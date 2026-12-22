@@ -1,7 +1,7 @@
 ---
 id: TASK-299
 title: 5.60 A quarter recipe: the mix you want (2 of 2) — making a recipe, and its slots on the sheet
-status: In progress
+status: Review
 depends_on: [TASK-296, TASK-298]
 size: M
 model: sonnet
@@ -32,7 +32,7 @@ You set the mix you want, and the planning sheet shows which parts are filled an
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves the browser half):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves the browser half):
 (proposed; the owner agrees it by merging or edits it first)
 `npm test`: with the recipe *1 long, 2 short, 1 new author* and a 2027-Q1
 holding a 200k and a 50k book by authors you've read and a 60k book by one
@@ -43,11 +43,11 @@ quarter reopens the long slot. The recipe is the same for 2027-Q2, and
 with none saved the sheet draws no slots. In the browser (0.11) at 390 and
 1280px: a recipe is made and changed by keyboard, an open slot sets the
 filters; nothing resolves to `--danger`; axe passes.
-- [ ] AC-2: Given *2 short* and one short book planned, the sheet says one is filled and one open, in words.
-- [ ] AC-3: Given a placed book that fills an open slot, the slot names it at once, and Undo reopens it.
-- [ ] AC-4: Given a failed save, the editor keeps what you typed and says so in the neutral error style.
-- [ ] AC-5: Given every slot filled, the sheet says the mix is complete once, with no celebration.
-- [ ] AC-6: The slots and the editor: the UX floor (`docs/04-design.md` § 10) is met: a list a screen reader can follow, each open slot a button named for what it wants, 44px on the phone, open in grey; contrast holds in light and dark; nothing resolves to `--danger`; screenshots at each `ui.viewports` width.
+- [x] AC-2: Given *2 short* and one short book planned, the sheet says one is filled and one open, in words.
+- [x] AC-3: Given a placed book that fills an open slot, the slot names it at once, and Undo reopens it.
+- [x] AC-4: Given a failed save, the editor keeps what you typed and says so in the neutral error style.
+- [x] AC-5: Given every slot filled, the sheet says the mix is complete once, with no celebration.
+- [x] AC-6: The slots and the editor: the UX floor (`docs/04-design.md` § 10) is met: a list a screen reader can follow, each open slot a button named for what it wants, 44px on the phone, open in grey; contrast holds in light and dark; nothing resolves to `--danger`; screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -70,9 +70,11 @@ filters; nothing resolves to `--danger`; axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- Candidate decision (approved at plan): the recipe's screen choices, R1 to R6 in the Plan → docs/review/decisions.md
+- Decision: the recipe's screen choices, R1 to R6 in the Plan (approved at plan) → docs/review/decisions.md § D-265
 - *Draft my quarter* fills *A reread* and *A new author* slots from the `slot` filter's pool (approved at plan) → docs/tasks/TASK-300-quarter-draft-and-batch-placing.md § Context
-- The `plan_recipe` row says "The screen is TASK-299's" (approved at plan) → docs/03-data-model.md (the 5.60 row)
+- The `plan_recipe` row said "The screen is TASK-299's" (approved at plan) → docs/03-data-model.md § 4. Proposed additions
+- The ui-verifier couldn't sign in from a worktree: a deny rule blocked its passcode read → docs/OWNER-CHECKLIST.md § Actions from follow-ups
+- The editor's *The lowest is 1* under each count of 1 is the shared `Stepper`'s rule (D-123), which the mockup doesn't draw → not tracked: the owner judges it on the preview walk
 
 ## Plan
 
@@ -114,7 +116,10 @@ _Approved by the owner with the task's start: "approve plan with recommendations
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 PASS | PR review PASS | CI R1 PASS | Spec R1 APPROVE | Schema R1 APPROVE (3 minor, 2 taken) | Verify R2 PASS | CI R2 PASS
+Audit R1 CHANGES (the toast's Undo test couldn't fail) → fixed, seen failing without the re-read; the colour check it suggested found the open slots drawn solid, not dashed (`.chip` won) → fixed | Verify R3 PASS
+UI R1 NOT RUN (sign-in: a deny rule blocked the passcode read) → its flow added to `plan-sheet.spec.ts` (5.60 AC-3, AC-5) on the test database; not an independent walk, and the `npm run dev` step is the owner's
+Lighthouse skipped: `LIGHTHOUSE_MODE` isn't set (D-158)
 
 ## Blocked
 
@@ -122,7 +127,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 3
+- Review rounds: 2
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0 (two deviations: the recipe is also read again when the quarter's figures change; one type line in `test/plan-suggestions.test.ts`)

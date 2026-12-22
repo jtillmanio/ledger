@@ -7472,7 +7472,7 @@ it is converted.
     the rest naming A, ten in all; a book past the ten is in a later group, as
     today.
 
-- ☐ 5.60 **A quarter recipe: the mix you want** · M. Owner intake, 2026-12-18
+- ☑ 5.60 **A quarter recipe: the mix you want** · M. Owner intake, 2026-12-18
   (D-253). A budget in words says how much fits, not whether the quarter is
   any good. A recipe says the mix: *one long, two short, one reread, one new
   author, one from my shelf*. Not a cutover gate. Depends on 5.58.
