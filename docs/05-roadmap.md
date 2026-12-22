@@ -7334,7 +7334,7 @@ it is converted.
     Undo removes both books and reopens it; an add that is refused leaves the
     note open.
 
-- ☐ 5.56 **Your own title or author on a Hardcover book** · M. Owner intake,
+- ☑ 5.56 **Your own title or author on a Hardcover book** · M. Owner intake,
   2026-12-18: *a way to use Hardcover data but change the title or author*
   (D-251, **amends D-87** for a name you typed). An add from Search saves
   Hardcover's title as it is, and once Calibre has the book the sync replaces

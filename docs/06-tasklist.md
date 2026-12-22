@@ -590,7 +590,7 @@ with the task that first reads it.
 |  | 5.54b | Want a copy from a book's menu and its sheet | M | _From TASK-284 (PR #522; D-249); not a cutover gate; Check proposed_ | 5.54 |
 | ✅ | 5.55 → TASK-285, TASK-286, TASK-287 | Add several at once, and a whole series or author | M | _Owner intake, 2026-12-18 (D-250, amends 1.4f); not a cutover gate; Check proposed_ | 1.4f, 5.17b, 1.4 |
 |  | 5.55b | Adding one and adding several save the same | S | _From TASK-287 (PR #528); not a cutover gate; Check proposed_ | 5.55 |
-|  | 5.56 → TASK-288, TASK-289, TASK-290 | Your own title or author on a Hardcover book | M | _Owner intake, 2026-12-18 (D-251, amends D-87); not a cutover gate; Check proposed_ | 1.4f, 4.4, 3.5 |
+| ✅ | 5.56 → TASK-288, TASK-289, TASK-290 | Your own title or author on a Hardcover book | M | _Owner intake, 2026-12-18 (D-251, amends D-87); not a cutover gate; Check proposed_ | 1.4f, 4.4, 3.5 |
 |  | 5.57 → TASK-291, TASK-292, TASK-293 | Coming out takes Hardcover's release date, and keeps it current | M | _Owner intake, 2026-12-18 (D-252); not a cutover gate; Check proposed_ | 5.7, 5.28, 1.4f, 4.4d |
 | ✅ | 5.58 → TASK-294, TASK-295, TASK-296 | Filter the planning sheet by genre, tag, length and what you own | M | _Owner intake, 2026-12-18 (D-253); not a cutover gate; Check proposed_ | 2.10c, 5.23, 5.38c |
 | ✅ | 5.59 → TASK-297 | Better reasons: catch up, owned and unread, waiting longest, like your favourites | M | _Owner intake, 2026-12-18 (D-253); not a cutover gate; Check proposed_ | 5.58, 5.53 |

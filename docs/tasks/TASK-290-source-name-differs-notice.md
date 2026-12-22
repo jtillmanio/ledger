@@ -1,7 +1,7 @@
 ---
 id: TASK-290
 title: 5.56 Your own title or author on a Hardcover book (3 of 3) — told when a source's name differs
-status: In progress
+status: Review
 depends_on: [TASK-288, TASK-289]
 size: M
 model: sonnet
@@ -32,7 +32,7 @@ When Calibre or Hardcover calls a book something else, the app tells you once, a
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves listing, hiding, returning and *Use Calibre's*, and the browser half's Inbox row):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves listing, hiding, returning and *Use Calibre's*, and the browser half's Inbox row):
 (proposed; the owner agrees it by merging or edits it first)
 `npm test`: adding Hardcover's *Harry Potter and the Philosopher's Stone*
 under *Harry Potter and the Sorcerer's Stone* saves your title with
@@ -45,10 +45,10 @@ syncs update it as they do today; its Undo puts yours back. A book whose
 name you never typed follows Calibre as now. In the browser (0.11) at 390
 and 1280px: the title is edited before the add and on the sheet, the
 Inbox row opens the list and goes once it is empty; axe passes.
-- [ ] AC-2: Given a book both sources name differently, the sheet shows a line for each and the Inbox counts the book once.
-- [ ] AC-3: Given *Keep mine* on the last one listed, the Inbox row goes and the heading's count drops by one; Undo brings both back.
-- [ ] AC-4: Given a soft-deleted book with a difference, it is not counted.
-- [ ] AC-5: The list, the Inbox row and the sheet's line: the UX floor (`docs/04-design.md` § 10) is met: grey, 44px verbs on the phone named for their book, an empty list that says so; contrast holds in light and dark; nothing resolves to `--danger`; screenshots at each `ui.viewports` width.
+- [x] AC-2: Given a book both sources name differently, the sheet shows a line for each and the Inbox counts the book once.
+- [x] AC-3: Given *Keep mine* on the last one listed, the Inbox row goes and the heading's count drops by one; Undo brings both back.
+- [x] AC-4: Given a soft-deleted book with a difference, it is not counted.
+- [x] AC-5: The list, the Inbox row and the sheet's line: the UX floor (`docs/04-design.md` § 10) is met: grey, 44px verbs on the phone named for their book, an empty list that says so; contrast holds in light and dark; nothing resolves to `--danger`; screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -71,7 +71,8 @@ Inbox row opens the list and goes once it is empty; axe passes.
 
 ## Follow-ups
 
-_Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+- TASK-263's *Calibre* row shares the Inbox with this task's *Book names* row: the query count is now 8, the wording must stay apart, and its button needs the phone's 44px rule → docs/tasks/TASK-263-calibre-waiting-inbox-row.md § Context (approved at plan)
+- Candidate decision: one line a source, *Keep mine* refused for a name not shown, the list on the Calibre page, and its known gap → docs/review/decisions.md § D-269 (approved at plan)
 
 ## Plan
 
@@ -82,7 +83,7 @@ _Approved by the owner at the start of the session ("approve plan with recommend
 - **The list is a section of `/settings/calibre`**, *Named differently*, between *Sync runs* and *Not in Calibre*, not a page of its own. The Inbox's **Review** opens it there (`#named-differently`). Empty, it says so.
 - **The Inbox row is titled *Book names***, its line *2 books are named differently in Calibre* (*in Hardcover*, or *in Calibre or Hardcover* when both have one), so it can't be read as TASK-263's *Calibre* row (*3 books waiting for a decision*).
 - **One line a source.** `hidden` is one flag per book and source, so a source whose title and author both differ is one line, *Calibre calls this “…” by …*; *Keep mine* hides both and *Use Calibre's* takes both, in one write with one Undo.
-- **Keep mine names what it hides**: it sends the names the line showed and is refused once the source's name has changed since, so a name never seen is never hidden.
+- **Keep mine names what it hides**: it sends the names the line showed and is refused once the source's name has changed since, or differs in a field the line didn't show.
 - The sheet's form keeps its own *Use Calibre's* after *Keep mine* (TASK-289): the notice goes, the way back stays.
 - Not split again though it passes 8 files: it is 3 of 3 already, has no migration, and both places share one line component.
 
@@ -110,7 +111,7 @@ _Approved by the owner at the start of the session ("approve plan with recommend
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 FAIL(4: the mockup index's line ranges, moved by the redraw) → R2 PASS (those files and the SQL tests; the rest had passed) → R3 PASS (after the lock fix, with the close-out) | Browser specs R1 FAIL(1: a test that swapped markup in before the new list hydrated) → R2 FAIL(1: the Inbox row's Review was under 44px on the phone) → R3 FAIL(1: measured before the sheet had streamed in) → R4 PASS | Spec R1 APPROVE | Schema R1 APPROVE, two minors fixed (*Keep mine* takes the add lock; refused for a difference not shown) | Audit R1 PASS | UI: the browser specs at every width, light and dark, and their screenshots read by the implementer; ui-verifier not run (it needs the passcode in `.env`, which Claude may not read), so not independent | CI R1 FAIL (`e2e-budget` only: main's suite is at 59.9 of 60 min and this task adds 18.6 s) → the owner approved the `e2e-growth` label, and trims the suite in another session
 
 ## Blocked
 
@@ -118,7 +119,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 3
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 1 (*Keep mine* is also refused for a difference its line didn't show)
