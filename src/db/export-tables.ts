@@ -10,7 +10,7 @@ export const CATALOG_TABLES = [
   "issue_credits", "prereqs", "events", "event_runs",
   "eras", "volume_rules",
   "editions", "authors", "book_series", "book_universes", "book_subseries", "books", "book_genres", "book_source_names", "releases",
-  "external_lists", "shelf_books", "shelf_follows", "subseries_follows", "plan_acceptance", "quarter_keep", "quarter_planned", "book_copies", "series_reviewed",
+  "external_lists", "shelf_books", "shelf_follows", "subseries_follows", "plan_acceptance", "quarter_keep", "quarter_planned", "plan_recipe", "book_copies", "series_reviewed",
   "calibre_syncs", "calibre_decisions", "calibre_sync_reads", "listen_queue",
   // Watch (task 8.1, TASK-182): no user_id (D-91), so exported whole.
   "titles", "seasons", "franchises", "franchise_titles", "title_status", "season_status", "watch_events",

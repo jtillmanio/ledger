@@ -421,6 +421,13 @@
       "when": 1797880992062,
       "tag": "0059_own_title",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1797915812349,
+      "tag": "0060_plan_recipe",
+      "breakpoints": true
     }
   ]
 }
