@@ -504,6 +504,8 @@ describe("the recipe's slots as a filter (5.60)", () => {
     await book("deck", { title: "Qx Deck", status: "read" });
     await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal, reread) VALUES (${USER}, 'deck', 'on_deck', 1, true)`;
     await book("fresh", { title: "Qx To read" });
+    await book("removed", { title: "Qx Removed", status: "read" });
+    await sql`UPDATE books SET deleted_at = now() WHERE id = 'removed'`;
 
     const body = await (await get.suggestions("&slot=reread")).json();
     const all = [...body.suggestions, ...body.everything.books] as { id: string; status: string; reread: boolean; period: string | null }[];

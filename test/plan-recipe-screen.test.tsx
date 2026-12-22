@@ -109,10 +109,10 @@ afterEach(() => {
 const flush = () => act(async () => {
   for (let i = 0; i < 30; i++) await Promise.resolve();
 });
-const draw = async (target = TARGET) => {
+const draw = async (target = TARGET, figures = FIGURES) => {
   act(() => root.render(
     <UndoProvider>
-      <PlanSheetHost figures={FIGURES} initial={target}><div /></PlanSheetHost>
+      <PlanSheetHost figures={figures} initial={target}><div /></PlanSheetHost>
     </UndoProvider>,
   ));
   await flush();
@@ -240,6 +240,20 @@ describe("the slots follow each placement and Undo (AC-3)", () => {
     answer = () => two([]);
     await undoToast();
     expect(filled()).toEqual([]);
+  });
+
+  it("reads again when the quarter's figures move under the sheet: a move on the rail, a Left from decision's Undo", async () => {
+    answer = () => two([]);
+    await draw();
+    expect(recipeReads()).toHaveLength(1);
+    answer = () => two(["The Lathe of Heaven"]);
+    const moved = { ...FIGURES, quarters: FIGURES.quarters.map((q) => (q.period === TARGET ? { ...q, books: 2 } : q)) };
+    await draw(TARGET, moved);
+    expect(recipeReads()).toHaveLength(2);
+    expect(filled()).toEqual(["✓ Short: The Lathe of Heaven"]);
+    // A redraw with the same figures asks nothing.
+    await draw(TARGET, { ...moved });
+    expect(recipeReads()).toHaveLength(2);
   });
 
   it("keeps the old slots while it reads again, and drops a late answer", async () => {

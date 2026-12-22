@@ -3501,9 +3501,10 @@ export async function planSearch(
 export type PlanEverything = { books: PlanSearchHit[]; total: number };
 
 /**
- * The rest of your To read and Unlisted books (with `slot=reread`, your Read ones) that meet `filters` (task 5.58, F-65, D-253): those no suggestion group
+ * The rest of your To read and Unlisted books that meet `filters` (task 5.58, F-65, D-253): those no suggestion group
  * lists, not planned in `target`, and not waiting on an earlier unread book of their series: `plan_sheet`'s
- * `everything` rows, so the groups and this hold a book back by one rule. In the Library's series order (D-110), a
+ * `everything` rows, so the groups and this hold a book back by one rule. With `slot=reread` it is your Read books
+ * instead (`sheetPool`, task 5.60), which wait on no earlier book. In the Library's series order (D-110), a
  * book in no series last, 20 at a time. `after` is the last book shown: the page starts past its place in the order,
  * whatever has been placed since, so none still to come is skipped or repeated. A book that placing an earlier one
  * releases (book 2 of its series) joins at its own place, which may be above the page: `planNext` or a fresh read

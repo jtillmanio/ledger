@@ -150,6 +150,7 @@ function Editor({ target, saved, names, onSaved, onClose }: {
 }) {
   const { push } = useUndo();
   const whyId = useId();
+  const genreWhyId = useId();
   const root = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const focusTo = useRef<FocusTo>(null);
@@ -291,7 +292,7 @@ function Editor({ target, saved, names, onSaved, onClose }: {
       <div className="pr-add">
         {before.map(chip)}
         {full || !Array.isArray(genres) ? (
-          <button type="button" className="chip" aria-disabled="true" aria-describedby={full ? whyId : undefined}>
+          <button type="button" className="chip" aria-disabled="true" aria-describedby={full ? whyId : genreWhyId}>
             A genre…
           </button>
         ) : (
@@ -300,9 +301,10 @@ function Editor({ target, saved, names, onSaved, onClose }: {
         )}
         {after.map(chip)}
       </div>
+      {genres === null && <span id={genreWhyId} className="sr-only">Loading the genres</span>}
       {genres === "failed" && (
         <div className="ps-error">
-          <p className="neutral-error small" role="alert"><span aria-hidden="true">×</span> Couldn’t load the genres.</p>
+          <p id={genreWhyId} className="neutral-error small" role="alert"><span aria-hidden="true">×</span> Couldn’t load the genres.</p>
           <button type="button" className="btn sec sm" onClick={() => { setGenres(null); setAttempt((a) => a + 1); }}>Try again</button>
         </div>
       )}
