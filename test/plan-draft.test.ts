@@ -30,7 +30,7 @@ const SEEDS = Array.from({ length: 25 }, (_, i) => i + 1);
 /** A book of `words`, by an author of its own and in no series unless told otherwise. */
 const plain = (id: string, words: number | null, o: Partial<DraftBook> = {}): DraftBook => ({
   id, title: `Title ${id}`, words, genres: [], reread: false, newAuthor: false, ownedPaper: false, ownedAudio: false,
-  seriesId: null, authorId: `by-${id}`, waitsFor: [], matches: true, rest: false, ...o,
+  seriesId: null, authorId: `by-${id}`, waitsFor: [], comesAfter: [], matches: true, rest: false, ...o,
 });
 /** Books 2, 3 and 4 of one series, each waiting for the ones before it: book 2 is next. */
 const series = (words = 100_000) => [
@@ -82,6 +82,38 @@ describe("series order (AC-3)", () => {
     const dropped = draft([...series(), plain("x", 90_000)], { keep: ["s3"], drop: ["s2"] });
     expect(ids(dropped)).toEqual(["x"]);
     expect(dropped.unkept).toEqual([{ id: "s3", why: "waits", for: "s2" }]);
+  });
+});
+
+describe("an earlier book On deck: it holds nothing back, but comes first when both are drafted (AC-3)", () => {
+  const pair = [plain("o3", 100_000, { seriesId: "o", comesAfter: ["o2"] }), plain("o2", 100_000, { seriesId: "o" })];
+
+  it("never drafts 3 before 2, and still drafts 3 alone", () => {
+    const seen = { both: 0, alone: 0 };
+    for (const seed of SEEDS) {
+      const got = ids(draft([...pair, plain("x", 100_000)], { seed }));
+      if (!got.includes("o3")) continue;
+      if (got.includes("o2")) {
+        seen.both++;
+        expect(got.indexOf("o2"), got.join()).toBeLessThan(got.indexOf("o3"));
+      } else seen.alone++;
+    }
+    expect(seen.both).toBeGreaterThan(0);
+    expect(seen.alone).toBeGreaterThan(0);
+  });
+
+  it("keeping both puts 2 first however they are sent; keeping 3 alone doesn't bring 2", () => {
+    expect(ids(draft(pair, { keep: ["o3", "o2"] }))).toEqual(["o2", "o3"]);
+    expect(ids(draft(pair, { keep: ["o3"], room: 100_000 }))).toEqual(["o3"]);
+  });
+
+  it("Swap never puts 2 below 3, nor 3 above 2, and swapping 2 out leaves 3", () => {
+    const pool = [...pair, plain("x", 100_000)];
+    expect(swap(pool, ["o3", "x"], "x")?.pick).toBeNull();
+    expect(swap(pool, ["x", "o2"], "x")?.pick).toBeNull();
+    expect(swap(pool, ["x", "o3"], "x")?.pick?.book.id).toBe("o2");
+    expect(swap(pool, ["o2", "x"], "x")?.pick?.book.id).toBe("o3");
+    expect(swap(pool, ["o2", "o3"], "o2")).toMatchObject({ pick: { book: { id: "x" } }, takenOut: [] });
   });
 });
 
@@ -359,6 +391,22 @@ describe("books the sheet holds back (AC-3)", () => {
     await book("year-1", 50_000, { series: "y", position: 1, period: "2027" });
     await book("year-2", 50_000, { series: "y", position: 2 });
     expect(rowIds(await drafted())).toEqual(["deck-2"]);
+  });
+});
+
+describe("an On deck book that fits, with the next of its series (AC-3)", () => {
+  it("comes before it whatever the seed, and the later one says it follows", async () => {
+    await book("deck-1", 100_000, { series: "d", position: 1, period: "on_deck" });
+    await book("deck-2", 100_000, { series: "d", position: 2 });
+    let both = 0;
+    for (const seed of SEEDS.slice(0, 10)) {
+      const d = await drafted(`seed=${seed}`);
+      expect(rowIds(d), String(seed)).not.toEqual(["deck-2", "deck-1"]);
+      if (d.picks.length < 2) continue;
+      both++;
+      expect(d.picks[1]).toMatchObject({ id: "deck-2", detail: "After Title deck-1", after: [] });
+    }
+    expect(both).toBeGreaterThan(0);
   });
 });
 

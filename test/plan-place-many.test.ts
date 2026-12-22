@@ -121,6 +121,38 @@ describe("a mixed list (AC-5)", () => {
   });
 });
 
+describe("what a book already had", () => {
+  it("a Read book's On deck row from a read finished there stays: the reread gets a row of its own", async () => {
+    await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${USER}, 'read', 'on_deck', 4)`;
+    const before = await everything();
+    const { status: code, json } = await accept([{ id: "read", reread: true }]);
+    expect(code).toBe(200);
+    expect(await inPeriod(Q1)).toEqual(["1:there", "2:read:reread"]);
+    expect(await inPeriod("on_deck")).toEqual(["1:deck0", "2:deck1", "3:deck2", "4:read"]);
+    expect(await undo(json.undo)).toBe(200);
+    expect(await everything()).toBe(before);
+  });
+
+  it("a planned reread On deck moves, and Undo puts it back", async () => {
+    await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal, reread) VALUES (${USER}, 'read', 'on_deck', 4, true)`;
+    const before = await everything();
+    const { json } = await accept([{ id: "read", reread: true }]);
+    expect(await inPeriod("on_deck")).toEqual(["1:deck0", "2:deck1", "3:deck2"]);
+    expect(await undo(json.undo)).toBe(200);
+    expect(await everything()).toBe(before);
+  });
+
+  it("an Unlisted book with an earlier read goes back to Unlisted: that read isn't a change since", async () => {
+    await sql`INSERT INTO read_events (user_id, book_id, finished_on, finished_on_precision, format)
+      VALUES (${USER}, 'unlisted', '2020-01-01', 'exact', 'text')`;
+    await sql`UPDATE book_status SET finished_on = '2020-01-01', finished_on_precision = 'exact' WHERE book_id = 'unlisted'`;
+    const before = await everything();
+    const { json } = await accept(["a", "unlisted"]);
+    expect(await undo(json.undo)).toBe(200);
+    expect(await everything()).toBe(before);
+  });
+});
+
 describe("a book changed since the draft (AC-6)", () => {
   /** The list with `id` last, so the books before it were already good to write. */
   async function refused(id: string, now: string, reread = false) {
@@ -163,6 +195,7 @@ describe("the undo refuses once something has changed, and changes nothing", () 
   const cases: [string, () => Promise<unknown>][] = [
     ["a book moved on", () => w.movePlan(USER, "a", Q1, "2026-Q4")],
     ["a book it gave a status is planned again", () => w.placeInPlan(USER, "unlisted", "2028")],
+    ["a To read book was finished in the quarter", () => w.saveBookStatus(USER, { bookId: "a", status: "read", finish: { on: "2026-12-19", precision: "exact" } })],
     ["the Unlisted book was started", () => sql`UPDATE book_status SET status = 'reading' WHERE book_id = 'unlisted'`],
     ["the Unlisted book has a read", () => sql`INSERT INTO read_events (user_id, book_id, finished_on, finished_on_precision, format)
       VALUES (${USER}, 'unlisted', '2026-12-19', 'exact', 'text')`],

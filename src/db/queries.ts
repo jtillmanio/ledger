@@ -3787,6 +3787,19 @@ async function draftPool(
         FROM books b JOIN waiting w ON w.subseries_id = b.subseries_id AND w.subseries_position < b.subseries_position
       ) x
       GROUP BY x.id
+    ), decked AS (
+      -- An earlier book On deck holds nothing back, but one drafted too comes first.
+      SELECT x.id, array_agg(x.earlier ORDER BY x.earlier) AS books
+      FROM (
+        SELECT b.id, e.id AS earlier
+        FROM pool p JOIN books e ON e.id = p.book_id JOIN books b ON b.series_id = e.series_id AND e.series_position < b.series_position
+        WHERE p.period = 'on_deck' AND p.status = 'to_read'
+        UNION
+        SELECT b.id, e.id
+        FROM pool p JOIN books e ON e.id = p.book_id JOIN books b ON b.subseries_id = e.subseries_id AND e.subseries_position < b.subseries_position
+        WHERE p.period = 'on_deck' AND p.status = 'to_read'
+      ) x
+      GROUP BY x.id
     ), genre AS (
       -- Only the genres the recipe asks for, at any level (D-98).
       SELECT l.book_id, array_agg(l.genre) AS genres
@@ -3801,6 +3814,7 @@ async function draftPool(
            COALESCE(s.rec_reason, s.reason) AS reason, COALESCE(s.rec_detail, s.detail) AS detail,
            s.reason = 'everything' AS rest,
            CASE WHEN s.status = 'read' THEN '{}' ELSE COALESCE(w.books, '{}') END AS "waitsFor",
+           CASE WHEN s.status = 'read' THEN '{}' ELSE COALESCE(d.books, '{}') END AS "comesAfter",
            COALESCE(g.genres, '{}') AS genres,
            ${asksNew ? newAuthor(userId, targetStart(target), sql`(s.status = 'read') IS TRUE`) : sql`false`} AS "newAuthor",
            ${ownedAs("physical")} AS "ownedPaper", ${ownedAs("audio")} AS "ownedAudio",
@@ -3811,6 +3825,7 @@ async function draftPool(
     LEFT JOIN book_series bs ON bs.id = b.series_id
     LEFT JOIN book_universes u ON u.id = b.universe_id
     LEFT JOIN waits w ON w.id = b.id
+    LEFT JOIN decked d ON d.id = b.id
     LEFT JOIN genre g ON g.book_id = b.id
     WHERE (s.status IS DISTINCT FROM 'read' OR ${others.includes("read")}::boolean)
       -- A Read book's rows from reads finished where they were planned don't count: only its planned reread does (5.26).
@@ -3827,19 +3842,17 @@ async function draftStart(userId: string, period: string, today: string, filters
   return { room, slots, planned, pool: await draftPool({ userId, target: period }, room, today, filters, slots) };
 }
 
-/** A pick as the sheet draws it. It says why it is there: after the book of its series it follows in the draft, else its
+/** A pick as the sheet draws it, `above` the draft's books before it. It says why it is there: after the book of its series it follows in the draft, else its
  * suggestion's own line, else where it comes from. */
-function pickRow({ book, slot, kept, after }: DraftPick<PoolBook>, titles: ReadonlyMap<string, string>): DraftPickRow {
+function pickRow({ book, slot, kept, after }: DraftPick<PoolBook>, above: PoolBook[]): DraftPickRow {
   const { id, title, author, universe, series, seriesPosition, authorId, seriesId, universeId, status, reread, unlisted,
     period, words, estimated, reason } = book;
-  const follows = after.length ? titles.get(after.at(-1)!) : undefined;
-  const detail = follows ? `After ${follows}` : book.detail
+  const follows = above.findLast((b) => book.waitsFor.includes(b.id) || book.comesAfter.includes(b.id));
+  const detail = follows ? `After ${follows.title}` : book.detail
     ?? (reread ? "A book you've read" : unlisted ? "In your library, not on your list" : "On your to-read list");
   return { id, title, author, universe, series, seriesPosition, authorId, seriesId, universeId, status, reread, unlisted,
     period, words, estimated, reason, detail, slot, kept, after };
 }
-
-const titlesOf = (pool: PoolBook[]) => new Map(pool.map((b) => [b.id, b.title]));
 
 /**
  * *Draft my quarter* (task 5.61, TASK-300, F-65, D-253): books for `period`'s room, by `draftQuarter`'s rules
@@ -3851,10 +3864,9 @@ export async function quarterDraft(
 ): Promise<QuarterDraft> {
   const start = await draftStart(userId, period, today, ask.filters);
   const draft = draftQuarter({ ...start, ...ask, keep });
-  const titles = titlesOf(start.pool);
   return {
     ...draft, room: start.room,
-    picks: draft.picks.map((p) => pickRow(p, titles)),
+    picks: draft.picks.map((p, i, all) => pickRow(p, all.slice(0, i).map((a) => a.book))),
     slots: draft.slots.map((s) => ({ ...s, books: s.books.map(fillBook) })),
   };
 }
@@ -3869,7 +3881,9 @@ export async function quarterSwap(
 ): Promise<{ pick: DraftPickRow | null; takenOut: string[] } | null> {
   const start = await draftStart(userId, period, today, ask.filters);
   const swap = swapPick({ ...start, ...ask, draft, out });
-  return swap && { ...swap, pick: swap.pick && pickRow(swap.pick, titlesOf(start.pool)) };
+  if (!swap) return null;
+  const above = draft.slice(0, draft.indexOf(out)).flatMap((id) => start.pool.find((b) => b.id === id) ?? []);
+  return { ...swap, pick: swap.pick && pickRow(swap.pick, above) };
 }
 
 /** The volume map's size for Settings' *N rules · M series* (task 2.0): derived, never stored. */

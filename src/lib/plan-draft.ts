@@ -19,6 +19,9 @@ export type DraftBook = RecipeBook & {
   /** The earlier unread books of its series or subseries that aren't placed for the quarter (5.51's rule): it is drafted
    * only after every one of them. */
   waitsFor: string[];
+  /** The earlier books of its series or subseries On deck: placed, so they hold nothing back (5.51), but one drafted too
+   * comes first. */
+  comesAfter: string[];
   /** It meets the filters in force. */
   matches: boolean;
   /** No suggestion lists it: it comes after every book one does, in an order only the seed gives. */
@@ -32,7 +35,7 @@ export type DraftPick<B extends DraftBook = DraftBook> = {
   slot: number | null;
   /** You kept it, or a later book of its series that you kept needs it. */
   kept: boolean;
-  /** The earlier books of its series that are in the draft, in its order: taking one out takes this one out too. */
+  /** The earlier books of its series that are in the draft, that it waits for, in its order: taking one out takes this one out too. */
   after: string[];
 };
 
@@ -109,6 +112,11 @@ class Sheet<B extends DraftBook> {
     return this.picks.filter((p) => book.waitsFor.includes(p.book.id)).map((p) => p.book.id);
   }
 
+  /** Whether `book` can go last: no book of the draft comes after it in their series. */
+  goesLast(book: B): boolean {
+    return !this.picks.some((p) => p.book.comesAfter.includes(book.id));
+  }
+
   has(id: string) {
     return this.ids.has(id);
   }
@@ -136,7 +144,8 @@ class Sheet<B extends DraftBook> {
   }
 }
 
-/** Build a sheet of the books kept, each after the earlier books it waits for, which are kept with it. */
+/** Build a sheet of the books kept, each after the earlier books it waits for, which are kept with it, and after any
+ * earlier one On deck that is kept too. */
 function keepBooks<B extends DraftBook>(sheet: Sheet<B>, asked: Asked<B>, keep: readonly string[]): Unkept[] {
   const byId = new Map(asked.pool.map((b) => [b.id, b]));
   const drop = new Set(asked.drop);
@@ -147,6 +156,11 @@ function keepBooks<B extends DraftBook>(sheet: Sheet<B>, asked: Asked<B>, keep: 
     if (!book || book.words === null) return { id, why: "gone" };
     if (!book.matches) return { id, why: "filter" };
     const books: B[] = [];
+    for (const earlier of book.comesAfter) {
+      if (!keep.includes(earlier) || sheet.has(earlier) || seen.has(earlier)) continue;
+      const before = chain(earlier, seen);
+      if (Array.isArray(before)) books.push(...before);
+    }
     for (const earlier of book.waitsFor) {
       if (sheet.has(earlier) || seen.has(earlier)) continue;
       const before = drop.has(earlier) ? null : chain(earlier, seen);
@@ -183,7 +197,7 @@ export function draftQuarter<B extends DraftBook>(asked: Asked<B> & { keep: read
 
   /** The words to leave for the places still open but the one at `slot`: the smallest book for each, where all fit. */
   const reserve = (slot: number): number => {
-    const own = bySize.find((b) => fills(slots[slot], b) && sheet.takes(b));
+    const own = bySize.find((b) => fills(slots[slot], b) && sheet.takes(b) && sheet.goesLast(b));
     if (!own) return 0;
     const taken = new Set([own.id]);
     let words = 0;
@@ -202,7 +216,7 @@ export function draftQuarter<B extends DraftBook>(asked: Asked<B> & { keep: read
     const top: B[] = [];
     for (const b of order) {
       if (top.length === DRAFT_TOP) break;
-      if (test(b) && sheet.takes(b)) top.push(b);
+      if (test(b) && sheet.takes(b) && sheet.goesLast(b)) top.push(b);
     }
     if (top.length === 0) return false;
     sheet.add(top[Math.floor(random() * top.length)], false, slot);
@@ -240,7 +254,7 @@ export type Swap<B extends DraftBook = DraftBook> = {
 /**
  * *Swap* (task 5.61): the next book for `out`'s place in `draft` (its books' ids, in order), after `out` in the draft's
  * own order and round again, so swapping on goes through them all. It fills the slot `out` filled, fits the room `out`
- * leaves and keeps to the draft's limits; an earlier book it waits for must come before that place. Null when `out`
+ * leaves and keeps to the draft's limits, and its series stays in order around that place. Null when `out`
  * isn't in the draft.
  */
 export function swapPick<B extends DraftBook>(asked: Asked<B> & { draft: readonly string[]; out: string }): Swap<B> | null {
@@ -259,12 +273,14 @@ export function swapPick<B extends DraftBook>(asked: Asked<B> & { draft: readonl
     const was = whole.picks[i].slot;
     if (b.id !== out && !takenOut.includes(b.id)) sheet.add(b, true, was === null ? -1 : was - 1);
   }
-  const before = new Set(books.slice(0, at).map((b) => b.id));
+  const above = books.slice(0, at);
+  const before = new Set(above.map((b) => b.id));
+  const inOrder = (b: B) => b.waitsFor.every((id) => before.has(id)) && !above.some((a) => a.comesAfter.includes(b.id))
+    && b.comesAfter.every((id) => before.has(id) || !sheet.has(id));
   const order = ordered(asked.pool, seed);
   const from = order.findIndex((b) => b.id === out);
   const next = [...order.slice(from + 1), ...order.slice(0, from)].find((b) =>
-    (slot === null ? !b.reread : fills(slots[slot - 1], b)) && !takenOut.includes(b.id) && sheet.takes(b)
-    && b.waitsFor.every((id) => before.has(id)));
+    (slot === null ? !b.reread : fills(slots[slot - 1], b)) && !takenOut.includes(b.id) && sheet.takes(b) && inOrder(b));
   if (!next) return { pick: null, takenOut: [] };
   return { pick: { book: next, slot, kept: false, after: sheet.before(next) }, takenOut };
 }

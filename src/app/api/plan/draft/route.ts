@@ -103,11 +103,11 @@ function parsePlaces(raw: unknown, period: string): Place[] | undefined {
 
 function parseUndo(raw: unknown): PlacedMany | undefined {
   if (!raw || typeof raw !== "object") return undefined;
-  const { moves, statused, promoted, unparked } = raw as Record<string, unknown>;
+  const { moves, statused, promoted, unparked, readBefore } = raw as Record<string, unknown>;
   if (!Array.isArray(moves) || moves.length === 0 || moves.length > MAX_BOOKS) return undefined;
   const parsed = moves.map((m) => parsePlanMove(m, isEnd));
   if (!parsed.every((m): m is PlanMove => m !== undefined)) return undefined;
-  if (!isIds(statused) || !isIds(promoted) || !Array.isArray(unparked)) return undefined;
+  if (!isIds(statused) || !isIds(promoted) || !isIds(readBefore) || !Array.isArray(unparked)) return undefined;
   const parked: PlacedMany["unparked"] = [];
   for (const u of unparked) {
     if (!u || typeof u !== "object") return undefined;
@@ -115,7 +115,7 @@ function parseUndo(raw: unknown): PlacedMany | undefined {
     if (typeof bookId !== "string" || typeof parkedOn !== "string" || !isDay(parkedOn)) return undefined;
     parked.push({ bookId, parkedOn });
   }
-  return isIds(parked.map((u) => u.bookId)) ? { moves: parsed, statused, promoted, unparked: parked } : undefined;
+  return isIds(parked.map((u) => u.bookId)) ? { moves: parsed, statused, promoted, unparked: parked, readBefore } : undefined;
 }
 
 const isEnd = (v: unknown): v is PlanEnd => v === "someday" || (typeof v === "string" && PLAN_PERIOD.test(v));
