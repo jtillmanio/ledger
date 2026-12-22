@@ -123,7 +123,7 @@ _Approved by the owner at the start ("approve plan with recommendations", 2026-1
 
 ## Review log
 
-Verify R1 PASS → R2 PASS → R3 PASS (5,008 tests, `0723b27b`) | Schema R1 APPROVE (3 minor) → R2 APPROVE | Spec R1 CHANGES (AC-4 stale slot line; the draft not redrawn as the plan moves; 7 smaller) → R2 CHANGES (2 of them half fixed) → R3 APPROVE | Audit R1 PASS | UI NOT RUN (the passcode lookup was refused by a permission rule); checked instead by the implementing session, so not independently: the browser tests and screenshots at six widths on the test database | CI R1 PASS (whole browser suite, `0723b27b`)
+Verify R1 PASS → R2 PASS → R3 PASS (5,008 tests, `0723b27b`) | Schema R1 APPROVE (3 minor) → R2 APPROVE | Spec R1 CHANGES (AC-4 stale slot line; the draft not redrawn as the plan moves; 7 smaller) → R2 CHANGES (2 of them half fixed) → R3 APPROVE | Audit R1 PASS | UI NOT RUN (the passcode lookup was refused by a permission rule); checked instead by the implementing session, so not independently: the browser tests and screenshots at six widths on the test database | CI R1 PASS (whole browser suite, `0723b27b`) | Drift update first (behind 1: #531, a migration and shared code) → rebased | Verify R4 PASS (5,019 tests)
 
 The task says `model: sonnet`; the session ran on Opus. Spec review went one round past the usual two, to confirm the last fixes.
 
@@ -133,7 +133,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds: 3
+- Verify rounds: 4
 - Review rounds: 3
 - First-pass AC FAILs: 1 (AC-4)
 - Plan revisions after approval: 1 (`CloseRows`' `onUndone`)
