@@ -1,7 +1,7 @@
 ---
 id: TASK-291
 title: 5.57 Coming out takes Hardcover's release date, and keeps it current (1 of 3) — where a release date came from
-status: In progress
+status: Review
 depends_on: []
 size: M
 model: opus
@@ -30,7 +30,7 @@ A release date knows whether Hardcover gave it or you typed it, and the add can 
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves adding with Hardcover's date, with a typed one, and the refusal with neither):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves adding with Hardcover's date, with a typed one, and the refusal with neither):
 (proposed; the owner agrees it by merging or edits it first)
 `npm test`, with invented Hardcover answers: adding a result dated
 2027-05-04 to *Coming out* writes that date with source `hardcover`; a
@@ -42,11 +42,11 @@ asked less than 7 days ago makes no request; a 429 stops the run and keeps
 every date. In the browser (0.11) at 390 and 1280px: the date shows before
 the add; the dateless result asks for a date or *No date yet*; a moved
 book's row reads *was 4 May*; nothing resolves to `--danger`; axe passes.
-- [ ] AC-2: Given the migration over releases with and without dates, every date is unchanged and marked typed, and an undated one has no source.
-- [ ] AC-3: Given an edition found by ISBN with a date of its own and a book-level date, the edition's is used (proposed; the plan settles it).
-- [ ] AC-4: Given a malformed date from Hardcover, it counts as no date and nothing fails.
-- [ ] AC-5: Given an add of Hardcover's date undone, the `releases` row goes, and a book the add had restored from *Remove* ends as it does today (5.7b).
-- [ ] AC-6: `docs/03-data-model.md` § 4.1's 5.57 row says *Built* with its migration.
+- [x] AC-2: Given the migration over releases with and without dates, every date is unchanged and marked typed, and an undated one has no source.
+- [x] AC-3: Given an edition found by ISBN with a date of its own and a book-level date, the edition's is used (proposed; the plan settles it).
+- [x] AC-4: Given a malformed date from Hardcover, it counts as no date and nothing fails.
+- [x] AC-5: Given an add of Hardcover's date undone, the `releases` row goes, and a book the add had restored from *Remove* ends as it does today (5.7b).
+- [x] AC-6: `docs/03-data-model.md` § 4.1's 5.57 row says *Built* with its migration.
 
 ## Out of scope
 
@@ -73,8 +73,9 @@ book's row reads *was 4 May*; nothing resolves to `--danger`; axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- What Hardcover gives (the dry run), the request's new shape and the year-alone rule, for the add screen (approved at plan)
-- The `releases` columns, the year-alone rule and the books whose Hardcover date is older than yours, for the weekly check (approved at plan)
+- What Hardcover gives (the dry run), the request's new shape and the year-alone rule, for the add screen (approved at plan) → docs/tasks/TASK-292-coming-out-add-with-date.md § Context
+- The `releases` columns, the year-alone rule and the books whose Hardcover date is older than yours, for the weekly check (approved at plan) → docs/tasks/TASK-293-release-date-weekly-check.md § Context
+- Until the Release promotes the new build, the old one fails one write: adding a removed book again with *No date yet* (schema review) → not tracked: it rolls back whole and lasts only until the promotion; the migration's comment says so
 
 ## Plan
 
@@ -115,7 +116,7 @@ date (the request's shape changed). Over 8 files: 5.57 is already split in three
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 PASS | Spec R1 APPROVE | Schema R1 APPROVE (one minor: said in the migration's comment) | Audit R1 PASS | CI R1 PASS | UI: not run, no UI file changed
 
 ## Blocked
 
@@ -123,7 +124,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 1
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0
