@@ -1,7 +1,7 @@
 ---
 id: TASK-291
 title: 5.57 Coming out takes Hardcover's release date, and keeps it current (1 of 3) — where a release date came from
-status: Review
+status: Done
 depends_on: []
 size: M
 model: opus
@@ -116,7 +116,7 @@ date (the request's shape changed). Over 8 files: 5.57 is already split in three
 
 ## Review log
 
-Verify R1 PASS | Spec R1 APPROVE | Schema R1 APPROVE (one minor: said in the migration's comment) | Audit R1 PASS | CI R1 PASS | UI: not run, no UI file changed
+Verify R1 PASS | Spec R1 APPROVE | Schema R1 APPROVE (one minor: said in the migration's comment) | Audit R1 PASS | CI R1 PASS | Drift R1 update first (behind 1; both changed src/db/writes.ts) → rebased | Verify R2 PASS | Follow-ups check APPROVE | CI R2 PASS | UI: not run, no UI file changed
 
 ## Blocked
 
@@ -124,7 +124,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds: 1
+- Verify rounds: 2
 - Review rounds: 1
 - First-pass AC FAILs: 0
 - Plan revisions after approval: 0
