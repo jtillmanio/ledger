@@ -1,7 +1,7 @@
 ---
 id: TASK-301
 title: 5.61 Draft my quarter (2 of 2) — the draft on the sheet
-status: Review
+status: Done
 depends_on: [TASK-299, TASK-300]
 size: M
 model: sonnet
