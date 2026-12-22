@@ -1,7 +1,7 @@
 ---
 id: TASK-289
 title: 5.56 Your own title or author on a Hardcover book (2 of 3) — typing your own title or author
-status: Review
+status: Done
 depends_on: [TASK-288]
 size: M
 model: sonnet
