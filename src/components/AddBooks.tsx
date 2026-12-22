@@ -367,7 +367,8 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
   async function nameResult(book: HardcoverBook, name: Name) {
     const id = book.hardcoverId;
     const to = renamed<NamedBook>(book, name);
-    const typed: TypedName = { title: to.title, author: to.authors[0], mine: null };
+    // An author you left alone, Hardcover's or your library's spelling of it, is never marked yours.
+    const typed: TypedName = { title: to.title, author: to.authors[0], mine: null, spelling: to.hardcoverAuthor === undefined };
     setNames((now) => ({ ...now, [id]: typed }));
     setChosenError(null);
     setChosen((now) => now.map((c) => (c.key === `hc:${id}` ? renamedChoice(c, typed) : c)));
@@ -377,8 +378,8 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
       });
       if (!res.ok) return;
       const { book: mine, author } = await res.json() as BookMatchAnswer;
-      // An author you left alone takes your library's spelling too, so the add finds your book, but isn't marked yours.
-      const found: TypedName = { ...typed, author: author ?? typed.author, mine, spelling: to.hardcoverAuthor === undefined };
+      // One left alone takes your library's spelling too, so the add finds your book.
+      const found: TypedName = { ...typed, author: author ?? typed.author, mine };
       // Typed over again while this was out: that name asks for itself.
       setNames((now) => (now[id] === typed ? { ...now, [id]: found } : now));
       // The author as your library spells them, which is what the add saves.

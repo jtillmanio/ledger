@@ -1587,6 +1587,10 @@ describe("Edit title or author (task 5.56, TASK-289)", () => {
     await click(row().querySelector('input[type="checkbox"]')!);
     await edit(MINE);
     expect(row().querySelector(".res-theirs")!.textContent).toBe("On Hardcover: The Blade Itself");
+    // *Done* again, your library not answering this time: still not yours.
+    await click(button("Edit title or author", row())!);
+    fetchMock.mockImplementationOnce(async () => new Response("{}", { status: 500 }));
+    await submit(form()!);
     await click(dialog()!.querySelector(".choice-add")!);
     await click(row().querySelector(".res-add")!);
     for (const item of [sent[0], adds()[0].item] as { hardcover: Record<string, unknown> }[]) {
