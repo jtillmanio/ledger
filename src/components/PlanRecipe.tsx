@@ -34,12 +34,19 @@ async function putRecipe(body: { slots: RecipeSlot[]; expect?: RecipeSlot[] }) {
  * (`onSlot`, alone, never merged). *Make a recipe* or *Change recipe* opens the editor in the recipe's place. Read
  * from `GET /api/plan/recipe` when the sheet opens and again whenever `read` changes (a placement or an Undo), the
  * old slots standing while the new load and a late answer dropped. A quarter's sheet only.
+ *
+ * While a draft is open (task 5.61) it says how much of the mix is *drafted* and draws the slots the draft leaves open;
+ * the books listed are still the planned ones, since the draft's picks name their own slots.
  */
-export default function PlanRecipe({ target, read, onSlot }: {
+export default function PlanRecipe({ target, read, onSlot, drafted = null, onChanged }: {
   target: string;
   /** Changes whenever the quarter may have: the recipe is read again. */
   read: string;
   onSlot: (filters: Partial<PlanFilters>, genreName: string | null) => void;
+  /** The places an open draft leaves in each slot, by the slot's position. */
+  drafted?: ReadonlyMap<number, number> | null;
+  /** The recipe was saved, or its Undo put it back. */
+  onChanged?: () => void;
 }) {
   const headingId = useId();
   const [recipe, setRecipe] = useState<Recipe | null>(null);
@@ -70,7 +77,7 @@ export default function PlanRecipe({ target, read, onSlot }: {
 
   if (editing && recipe) {
     return (
-      <Editor target={target} saved={recipe.slots} names={recipe.names} onSaved={again}
+      <Editor target={target} saved={recipe.slots} names={recipe.names} onSaved={() => { again(); onChanged?.(); }}
         onClose={() => { refocus.current = true; setEditing(false); }} />
     );
   }
@@ -94,7 +101,8 @@ export default function PlanRecipe({ target, read, onSlot }: {
     );
   }
 
-  const { fill, names } = recipe;
+  const { names } = recipe;
+  const fill = drafted ? recipe.fill.map((s) => ({ ...s, open: drafted.get(s.position) ?? s.open })) : recipe.fill;
   const wanted = fill.reduce((n, s) => n + s.count, 0);
   const left = fill.reduce((n, s) => n + s.open, 0);
   const books = fill.flatMap((s) => s.books.map((b) => ({ id: b.id, line: `${slotWord(s, names)}: ${b.title}` })));
@@ -112,7 +120,7 @@ export default function PlanRecipe({ target, read, onSlot }: {
       <div className="pr-head">
         {fill.length === 0
           ? <p className="pr-small">No recipe yet. Say the mix you want, like one long and two short.</p>
-          : <h3 id={headingId} className="pr-k">Your recipe <span className="n">{wanted - left} of {wanted} filled</span></h3>}
+          : <h3 id={headingId} className="pr-k">Your recipe <span className="n">{wanted - left} of {wanted} {drafted ? "drafted" : "filled"}</span></h3>}
         {openEditor}
       </div>
       {books.length > 0 && (
@@ -132,7 +140,7 @@ export default function PlanRecipe({ target, read, onSlot }: {
         </div>
       )}
       {/* Always in the tree while there is a recipe, so filling the last slot is heard. */}
-      {fill.length > 0 && <p className="pr-done" role="status" aria-live="polite">{left === 0 ? "The mix is complete." : ""}</p>}
+      {fill.length > 0 && <p className="pr-done" role="status" aria-live="polite">{left === 0 && !drafted ? "The mix is complete." : ""}</p>}
     </div>
   );
 }

@@ -293,7 +293,7 @@ describe("an open slot sets the filters (AC-1)", () => {
     await press("A new author");
     expect(inForce()).toEqual(["Take off A new author×"]);
     expect(query()).toBe(`/api/plan/suggestions?target=${TARGET}&slot=new_author`);
-    expect(by(".pf-row button")!.textContent).toBe("Filter · 1");
+    expect(by(".pf-row .pf-open")!.textContent).toBe("Filter · 1");
     await press("A reread");
     expect(query()).toBe(`/api/plan/suggestions?target=${TARGET}&slot=reread`);
     await press("Owned on paper");
@@ -305,7 +305,7 @@ describe("an open slot sets the filters (AC-1)", () => {
     await click(button("Clear the filters", by(".pf-force")!));
     expect(by(".pf-force")).toBeNull();
     // The Filter panel never draws the two slots.
-    await click(by(".pf-row button")!);
+    await click(by(".pf-row .pf-open")!);
     expect(by(".pf-panel")!.textContent).not.toMatch(/reread|new author/i);
   });
 });

@@ -821,6 +821,7 @@ test("AC-4: a search with no match says so in one line and keeps the groups belo
 });
 
 test("AC-5: the search at every width, light and dark: a labelled field, named 44px controls on the phone, contrast, axe, screenshots", { tag: "@at-w390-light" }, async ({ page }, info) => {
+  test.setTimeout(120_000); // six widths, two themes: past 30 s on next dev
   await seed();
   await searchBooks();
   for (const scheme of ["light", "dark"] as const) {
@@ -1401,6 +1402,124 @@ test("5.60 AC-6: the slots and the editor at every width, light and dark: named 
       // The genres are read as the editor opens.
       await expect(p.getByRole("button", { name: "A genre…" })).toHaveAttribute("aria-expanded", "false");
       await check("editor");
+    }
+  }
+});
+
+// ── 5.61, part 2 of 2 (TASK-301; F-65, D-253): Draft my quarter on the sheet. The rules, every verb's answer and what is
+// said are test/plan-draft.test.ts' and test/plan-draft-screen.test.tsx'; here is the whole flow against the real routes,
+// and the draft at every width.
+
+/** The Check's fixture with books a draft can take, each `words` long: ten more and two of its own, in 100k of room. */
+async function seedDraft(words = 20_000) {
+  await seed();
+  await withSql(async (sql) => {
+    await sql`UPDATE books SET word_count = ${words} WHERE id IN (${id("s-3")}, ${id("fit-small")})`;
+    for (let i = 1; i <= 10; i++) {
+      await sql`INSERT INTO books (id, title, word_count, word_count_source) VALUES (${id(`dr${i}`)}, ${`Sheet Draft ${i}`}, ${words}, 'stated')`;
+      await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${E2E_USER}, ${id(`dr${i}`)}, 'to_read')`;
+    }
+  });
+}
+const draftBox = (p: Locator) => p.getByRole("region", { name: `Draft for ${QT_NAME}` });
+const draftIds = (p: Locator) => p.locator(".pd-row").evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.book!));
+/** The quarter's plan rows, in order. */
+const quarterRows = () => withSql(async (sql) => (await sql<{ book_id: string }[]>`
+  SELECT book_id FROM reading_plan WHERE user_id = ${E2E_USER} AND period = ${QT} ORDER BY ordinal`).map((r) => r.book_id));
+
+test("5.61 Check, AC-1 (browser): draft, keep two, Reshuffle, Swap one, Add these, Undo; announced, focus kept, on the rail behind; axe clean", { tag: ["@at-w390-light", "@at-w1280-light"] }, async ({ page }) => {
+  await seedDraft();
+  const before = await quarterRows();
+  const p = await open(page);
+  const said = p.locator(".ps-said");
+  const pick = (i: number) => p.locator(".pd-row").nth(i);
+
+  await p.getByRole("button", { name: "Draft my quarter" }).click();
+  await expect(draftBox(p)).toBeVisible();
+  await expect(p.locator(".pd-row")).not.toHaveCount(0);
+  await expect(p.locator("section.ps-group")).toHaveCount(0);
+  await expect(said).toHaveText(/^A draft\. \d+ books, \d+k\.$/);
+  const first = await draftIds(p);
+  expect(first.length).toBeGreaterThanOrEqual(4);
+  expect(new Set(first).size).toBe(first.length);
+
+  // Two kept, one of them not the first: both stay in their places while another changes.
+  for (const i of [0, 2]) {
+    await pick(i).getByRole("button", { name: /^Keep / }).click();
+    await expect(pick(i).getByRole("button", { name: /^Keep / })).toHaveAttribute("aria-pressed", "true");
+  }
+  await p.getByRole("button", { name: "Reshuffle" }).click();
+  await expect(said).toHaveText(/^Reshuffled\. New: .+ \d+ books, \d+k\.$/);
+  const second = await draftIds(p);
+  expect([second[0], second[2]]).toEqual([first[0], first[2]]);
+  expect(second.some((b) => !first.includes(b))).toBe(true);
+  await expect(p.locator('.pd-verbs [aria-pressed="true"]')).toHaveCount(2);
+
+  await pick(1).getByRole("button", { name: /^Swap / }).focus();
+  await page.keyboard.press("Enter");
+  await expect(said).toHaveText(/ swapped in for .+ \d+ books, \d+k\.$/);
+  const third = await draftIds(p);
+  expect(second).not.toContain(third[1]);
+  expect(third.filter((_, i) => i !== 1)).toEqual(second.filter((_, i) => i !== 1));
+  await expect(pick(1).getByRole("button", { name: /^Swap / })).toBeFocused();
+  const swappedIn = (await pick(1).locator(".ps-title").textContent())!;
+  await noDanger(page, p);
+  await expectNoAxeViolations(page, AXE);
+  expect(await quarterRows(), "drafting writes nothing").toEqual(before);
+
+  await p.getByRole("button", { name: `Add these ${third.length}` }).click();
+  await expect(p.locator(".pd-added")).toContainText(`Added ${third.length} books to Q${NOW_Q}`);
+  await expect(page.locator(".toast-region")).toContainText(`Added ${third.length} books to ${QT_NAME}`);
+  expect(await quarterRows()).toEqual([...before, ...third]);
+  await expect(draftBox(p)).toHaveCount(0);
+  // The page behind follows: the budget line, and the quarter's list (the rail folds books this small into one stack).
+  await expect(p.locator(".ps-figure")).toContainText(`${kWords(ROOM - 20_000 * third.length)} room`);
+  await expect(page.locator(".plan-main").getByText(swappedIn, { exact: true })).toBeAttached();
+  await noDanger(page, p);
+  await expectNoAxeViolations(page, AXE);
+
+  const undo = p.locator(".pd-added").getByRole("button", { name: /^Undo/ });
+  await expect(undo).toBeFocused();
+  await undo.click();
+  await expect(p.locator(".pd-added")).toHaveCount(0);
+  await expect(p.getByRole("button", { name: "Draft my quarter" })).toBeFocused();
+  expect(await quarterRows()).toEqual(before);
+  await expect(p.locator(".ps-figure")).toContainText("100k room");
+  await expect(page.locator(".plan-main").getByText(swappedIn, { exact: true })).toHaveCount(0);
+});
+
+test("5.61 AC-4, AC-6: the draft at every width, light and dark: named controls, 44px on the phone, an open slot's line, no sideways scroll, contrast, nothing red, axe, screenshots", { tag: "@at-w390-light" }, async ({ page }, info) => {
+  test.setTimeout(120_000); // six widths, two themes
+  // Three of these leave 10k. The quarter's filler is long, so one of two long places is filled and the other can't be.
+  await seedDraft(30_000);
+  await withSql((sql) => sql`INSERT INTO plan_recipe (position, kind, value, count) VALUES (1, 'length', 'short', 1), (2, 'length', 'long', 2)`);
+  // Below 1024px the sheet is one tree and from it another, so the draft is made once in each and the page resized under it.
+  for (const widths of [[[360, 780], [390, 844], [412, 915], [768, 1024]], [[1024, 768], [1280, 800]]]) {
+    await page.setViewportSize({ width: widths[0][0], height: widths[0][1] });
+    const p = await open(page);
+    await p.getByRole("button", { name: "Draft my quarter" }).click();
+    await p.getByRole("button", { name: /^Keep / }).first().click();
+    await expect(p.locator(".pd-open")).toHaveText(/^Long stays open\. No long book fits the 10k left\.$/);
+    for (const [width, height] of widths) {
+      await page.setViewportSize({ width, height });
+      for (const scheme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme: scheme });
+        const boxes = await draftBox(p).locator("button").evaluateAll((els) => els.map((el) => ({
+          name: (el.textContent ?? "").trim(), height: el.getBoundingClientRect().height, width: el.getBoundingClientRect().width,
+        })));
+        expect(boxes.length).toBeGreaterThan(3);
+        for (const b of boxes) {
+          expect(b.name.length, "a control has a name").toBeGreaterThan(0);
+          expect(b.height, `${b.name} at ${width}px`).toBeGreaterThanOrEqual(width < 768 ? 44 : 24);
+          expect(b.width, `${b.name} at ${width}px`).toBeGreaterThanOrEqual(24);
+        }
+        await expectNoHorizontalScroll(page);
+        expect(await contrastFailures(page), `${width}px ${scheme}`).toEqual([]);
+        await noDanger(page, p);
+        await expectNoAxeViolations(page, AXE);
+        await draftBox(p).scrollIntoViewIfNeeded();
+        await screenshot(page, info, `5.61-plan-draft-${width}-${scheme}`);
+      }
     }
   }
 });

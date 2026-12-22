@@ -7515,7 +7515,7 @@ it is converted.
     1280px: a recipe is made and changed by keyboard, an open slot sets the
     filters; nothing resolves to `--danger`; axe passes.
 
-- ☐ 5.61 **Draft my quarter** · M. Owner intake, 2026-12-18 (D-253). One tap
+- ☑ 5.61 **Draft my quarter** · M. Owner intake, 2026-12-18 (D-253). One tap
   proposes a whole quarter to argue with, instead of a blank one. Not a
   cutover gate. Depends on 5.58, 5.59 and 5.60.
   - **The draft** fills the room left from your suggestions and To read books,

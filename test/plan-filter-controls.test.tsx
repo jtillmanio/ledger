@@ -133,7 +133,7 @@ const text = (sel: string) => by(sel)?.textContent;
 const button = (name: string, within: ParentNode = sheet()) =>
   [...within.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === name)!;
 const click = async (el: HTMLElement) => { act(() => el.click()); await flush(); };
-const filterButton = () => by<HTMLButtonElement>(".pf-row button")!;
+const filterButton = () => by<HTMLButtonElement>(".pf-row .pf-open")!;
 const panel = () => by(".pf-panel")!;
 const fieldset = (legend: string) =>
   [...panel().querySelectorAll("fieldset")].find((f) => f.querySelector("legend")?.textContent === legend)!;

@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import BookPlace from "@/components/BookPlace";
 import CloseRows from "@/components/CloseRows";
+import PlanDraft, { useQuarterDraft } from "@/components/PlanDraft";
 import PlanFilters from "@/components/PlanFilters";
 import PlanRecipe from "@/components/PlanRecipe";
 import { acceptYear, undoAccept } from "@/components/RebalanceSheet";
@@ -309,7 +310,7 @@ function PlanningError({ line }: { line: string }) {
  * when the sheet opens; skeletons while it loads, a neutral error with *Try again*, and nothing when no book is left.
  * A decision refreshes the page, so the budget line and the rail redraw with the book that joined the quarter.
  */
-function LeftFrom({ quarter, onDecided }: { quarter: string; onDecided: () => void }) {
+function LeftFrom({ quarter, onDecided, onUndone }: { quarter: string; onDecided: () => void; onUndone: () => void }) {
   const [review, setReview] = useState<QuarterClose | "failed" | null>(null);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -340,7 +341,7 @@ function LeftFrom({ quarter, onDecided }: { quarter: string; onDecided: () => vo
   return (
     <section className="ps-group cl-left" data-reason="left_from" aria-labelledby="ps-left-from">
       <h3 id="ps-left-from" className="ps-k">Left from {quarter.slice(5)}</h3>
-      <CloseRows books={review.decide} into={review.into} quarter={review.quarter} onDecided={onDecided} />
+      <CloseRows books={review.decide} into={review.into} quarter={review.quarter} onDecided={onDecided} onUndone={onUndone} />
     </section>
   );
 }
@@ -386,6 +387,10 @@ const EVERYTHING_PAGE = 20;
  *
  * A quarter's sheet carries its recipe under the budget line (task 5.60, `PlanRecipe`): an open slot puts its filter
  * in force, alone, and the slots are read again after every placement and Undo.
+ *
+ * An open quarter's sheet offers *Draft my quarter* before *Filter* (task 5.61, `PlanDraft`): the draft stands in for the
+ * view's switch and the groups, and its foot for the sheet's. Accepting it leaves one line with one Undo, and the
+ * suggestions are read again. With no room the button is held, and says so.
  */
 function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFigures; onDone: () => void }) {
   const router = useRouter();
@@ -448,6 +453,25 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
   // the sheet (a move on the plan rail beside it, the Undo of a *Left from* decision).
   const [recipeReads, setRecipeReads] = useState(0);
   const recipeAgain = useCallback(() => setRecipeReads((n) => n + 1), []);
+  // *Draft my quarter* (task 5.61): the draft while it is open, and the one just accepted, with what takes it back.
+  const draft = useQuarterDraft({ period: target, filterQuery: () => planFilterQuery(filtersRef.current), onAdded });
+  const [added, setAdded] = useState<{ count: number; undo: () => Promise<void> } | null>(null);
+  const [addedError, setAddedError] = useState<string | null>(null);
+  const draftButton = useRef<HTMLButtonElement>(null);
+  const addedUndo = useRef<HTMLButtonElement>(null);
+  /** The pressed control goes with the redraw: focus goes to the button that drafts, or to the accepted line's Undo. */
+  const focusDraft = useRef<"draft" | "added" | null>(null);
+
+  // The plan moved under an open draft: a match placed, an Undo, a move on the rail beside it. Its room and its books may
+  // not be what they were, so it is drawn again once the page has the new figures. A *Left from* decision may change none
+  // of them (the ended quarter can be last year's), so it asks for itself.
+  const planNow = [figures.total, ...figures.quarters].map((p) => `${p.books}:${p.plannedWords}:${p.readBooks}:${p.capacity}`).join();
+  const planSeen = useRef(planNow);
+  useEffect(() => {
+    if (planSeen.current === planNow) return;
+    planSeen.current = planNow;
+    draft.changed();
+  });
 
   const fq = planFilterQuery(filters);
   useEffect(() => {
@@ -596,6 +620,52 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
     }
   }
 
+  /** The suggestions read again after many books were placed or taken back: those placed singly keep their Undo (*Placed just now*). */
+  function readAgain() {
+    epoch.current += 1;
+    setLoading(true);
+    setAttempt((n) => n + 1);
+    recipeAgain();
+    router.refresh();
+  }
+
+  /** A draft was accepted: one line and one toast, sharing one Undo. */
+  function onAdded(count: number, takeBack: () => Promise<void>) {
+    const undo = async () => {
+      await takeBack();
+      // The line goes, and its Undo with it: Ctrl+Z and the toast's Undo leave focus there.
+      if (addedUndo.current && document.activeElement === addedUndo.current) focusDraft.current = "draft";
+      setAdded(null);
+      setAddedError(null);
+      readAgain();
+    };
+    setAdded({ count, undo });
+    setAddedError(null);
+    focusDraft.current = "added";
+    push({ label: `Added ${count} ${count === 1 ? "book" : "books"} to ${periodName(target)}`, undo });
+    readAgain();
+  }
+
+  async function undoAdded() {
+    if (!added || busy) return;
+    setBusy("draft");
+    setAddedError(null);
+    try {
+      await added.undo();
+      focusDraft.current = "draft";
+      notify(`Took ${added.count} ${added.count === 1 ? "book" : "books"} back out of ${periodName(target)}`);
+    } catch {
+      setAddedError("Couldn’t undo it: something has changed since.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  function closeDraft() {
+    focusDraft.current = "draft";
+    draft.close();
+  }
+
   /**
    * *Done planning* (task 5.34, TASK-212, D-210, D-212): `POST /api/plan/planned` records the quarter's plan as made,
    * so the dashboard line and the Inbox row go once the page refreshes; its Undo is `DELETE`. An empty plan is allowed.
@@ -644,16 +714,26 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
    * nothing asks nothing.
    */
   function changeFilters(next: PlanFilterSet, name?: string | null) {
+    if (changeFiltersOnly(next, name)) draft.changed();
+  }
+  function changeFiltersOnly(next: PlanFilterSet, name?: string | null): boolean {
     const same = planFilterQuery(next) === planFilterQuery(filtersRef.current);
     const sameGenre = (next.genre ?? "").toLowerCase() === (filtersRef.current.genre ?? "").toLowerCase();
     setGenreName(next.genre === null ? null : name !== undefined ? name : sameGenre ? genreName : null);
-    if (same) return;
+    if (same) return false;
     filtersRef.current = next;
     epoch.current += 1;
     setFilters(next);
     setLoading(true);
     const q = search.q.trim();
     if (q.length >= SEARCH_FROM) search.run(q);
+    return true;
+  }
+
+  /** An open recipe slot: the books that fill it. A draft gives way to them, and remembers what was kept. */
+  function showSlot(slot: Partial<PlanFilterSet>, name: string | null) {
+    draft.leave();
+    changeFiltersOnly({ ...NO_PLAN_FILTERS, ...slot }, name);
   }
 
   /** The next 20 of *Everything that matches*, past the last book in the list (shown or not). */
@@ -689,7 +769,16 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
   useEffect(() => {
     if (!focusFilter.current) return;
     focusFilter.current = false;
-    body.current?.querySelector<HTMLElement>(".pf-row button")?.focus();
+    body.current?.querySelector<HTMLElement>(".pf-open")?.focus();
+  });
+
+  useEffect(() => {
+    const to = focusDraft.current;
+    if (!to) return;
+    const el = to === "draft" ? draftButton.current : addedUndo.current;
+    if (!el) return;
+    focusDraft.current = null;
+    el.focus();
   });
 
   // A row beneath stays while the row above is placed, or while it or one beneath it is placed (task 5.51).
@@ -721,6 +810,11 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
   const rest = (everything?.books ?? []).filter((b) => !gone(b.id));
   const shownView = view ?? DEFAULT_PLAN_VIEW;
   // *Recommended*: one ranked section, then the headings it doesn't rank; *By reason*: today's groups (task 5.38c).
+  // The draft stands in for the view's switch and the groups, unless the search's matches stand in for it.
+  const drafting = draft.on && !matching;
+  const offersDraft = quarter !== null && !quarter.opensOn;
+  const noRoom = quarter !== null && Math.floor(quarter.capacity - quarter.plannedWords) <= 0;
+  const held = noRoom && !draft.on;
   const sections: ("recommended" | SuggestionReason)[] = shownView === "recommended"
     ? ["recommended", ...BELOW] : groupOrder(target === figures.due);
 
@@ -755,16 +849,37 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
         </div>
       )}
       {/* The view's switch (task 5.38c): after the search, which stays the first control; gone while matches stand in. */}
-      {!matching && (loaded || (filtering && Array.isArray(rows))) && view && <ViewSwitch view={view} onView={setView} />}
+      {!matching && !drafting && (loaded || (filtering && Array.isArray(rows))) && view && <ViewSwitch view={view} onView={setView} />}
       <Budget target={target} figures={figures} />
       {quarter && (
         <PlanRecipe target={target} read={`${recipeReads}:${quarter.books}:${quarter.plannedWords}:${quarter.readBooks}`}
-          onSlot={(slot, name) => changeFilters({ ...NO_PLAN_FILTERS, ...slot }, name)} />
+          onSlot={showSlot} drafted={draft.open} onChanged={draft.changed} />
       )}
       {/* The filters (task 5.58): the row, the panel and what is in force; the count is not drawn while matches stand in. */}
       <PlanFilters target={target} filters={filters} genreName={genreName} onFilters={changeFilters}
-        matches={matching || loading ? null : total} />
-      {leftFrom && target === figures.due && <LeftFrom quarter={leftFrom} onDecided={() => { recipeAgain(); router.refresh(); }} />}
+        matches={matching || loading || drafting ? null : total}
+        lead={offersDraft && (
+          <button ref={draftButton} type="button" className="btn sec sm" aria-expanded={draft.on} aria-disabled={held || undefined}
+            aria-describedby={held ? `${searchId}full` : undefined}
+            onClick={() => { if (draft.on) closeDraft(); else if (!held) { setAddedError(null); setSaid(""); draft.start(); } }}>
+            Draft my quarter
+          </button>
+        )} />
+      {offersDraft && held && <p id={`${searchId}full`} className="pd-full">No room is left in {short(target)} to draft for.</p>}
+      {added && !drafting && (
+        <div className="pd-after">
+          {/* Not live: the toast says it. */}
+          <p className="pd-added">
+            <span className="ok" aria-hidden="true">✓</span> Added {added.count} {added.count === 1 ? "book" : "books"} to {short(target)}
+            <button ref={addedUndo} type="button" className="btn sec sm" aria-disabled={busy !== null || undefined} onClick={() => void undoAdded()}>
+              Undo<span className="sr-only">: take the {added.count} back out of {short(target)}</span>
+            </button>
+          </p>
+          {addedError && <p className="neutral-error small" role="alert"><span aria-hidden="true">×</span> {addedError}</p>}
+        </div>
+      )}
+      {leftFrom && target === figures.due && <LeftFrom quarter={leftFrom} onUndone={draft.changed}
+        onDecided={() => { recipeAgain(); draft.changed(); router.refresh(); }} />}
       {/* Books placed before a filter changed that the new answer no longer draws: still there, with their Undo. */}
       {!matching && moved.length > 0 && (
         <section className="ps-group" data-reason="placed" aria-labelledby={`${searchId}p`}>
@@ -778,13 +893,17 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
           <ul className="ps-rows">{matches.map((h) => rowOf({ ...h, detail: placeTag(h) }))}</ul>
         </section>
       )}
-      {!matching && rows === null && (
+      {drafting && quarter && (
+        <PlanDraft draft={draft} name={short(target)} fullName={periodName(target)} planned={quarter.plannedWords}
+          capacity={quarter.capacity} filtering={filtering} matches={loading ? null : total} onClose={closeDraft} />
+      )}
+      {!matching && !drafting && rows === null && (
         <div className="ps-loading">
           <span className="sr-only" role="status">Loading suggestions</span>
           {[0, 1, 2].map((n) => <span key={n} className="sk ps-sk" aria-hidden="true" />)}
         </div>
       )}
-      {!matching && rows === "failed" && (
+      {!matching && !drafting && rows === "failed" && (
         <div className="ps-error">
           <p className="neutral-error small" role="alert">
             <span aria-hidden="true">×</span> Couldn’t load the suggestions.
@@ -792,20 +911,20 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
           <button type="button" className="btn sec sm" onClick={() => { setRows(null); setAttempt((n) => n + 1); }}>Try again</button>
         </div>
       )}
-      {!matching && nothing && (
+      {!matching && !drafting && nothing && (
         <div className="pf-none">
           <p className="pf-none-line" role="status"><b>Nothing matches {inWords}.</b></p>
           <button type="button" className="btn sec sm" onClick={() => { focusFilter.current = true; changeFilters(NO_PLAN_FILTERS, null); }}>Clear the filters</button>
         </div>
       )}
-      {!matching && !filtering && Array.isArray(rows) && rows.length === 0 && (
+      {!matching && !drafting && !filtering && Array.isArray(rows) && rows.length === 0 && (
         <div className="ps-empty">
           <p className="ps-empty-line">Nothing to suggest for {periodName(target)}.</p>
           <p className="ps-empty-sub">Suggestions come from what you follow as Reading, authors you’ve read, On deck, releases and your to-read list.</p>
           <Link href="/books/list" prefetch={false} className="btn sm">Open the Library</Link>
         </div>
       )}
-      {!matching && loaded && sections.map((reason) => {
+      {!matching && !drafting && loaded && sections.map((reason) => {
         const group = (reason === "recommended" ? ranked : loaded.filter((r) => r.reason === reason))
           .filter((r) => !gone(r.id));
         if (group.length === 0) return null;
@@ -832,7 +951,7 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
         );
       })}
       {/* Under a filter, the rest of what it leaves (task 5.58): rows as the search's, 20 at a time, after the groups. */}
-      {!matching && filtering && everything && everything.total > 0 && (
+      {!matching && !drafting && filtering && everything && everything.total > 0 && (
         <section className="ps-group ps-everything" data-reason="everything" aria-labelledby={`${searchId}e`}>
           <h3 id={`${searchId}e`} className="ps-k">Everything that matches<span className="n"> {everything.total}</span></h3>
           <ul className="ps-rows">{rest.map((b) => rowOf({ ...b, detail: placeTag(b) }))}</ul>
@@ -850,10 +969,11 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
           )}
         </section>
       )}
-      {/* Names the row a placement listed beneath it (task 5.51); always drawn, so a screen reader hears each change. */}
-      <p className="sr-only" role="status" aria-live="polite">{said}</p>
+      {/* Names the row a placement listed beneath it (task 5.51), or says what the draft's last change did (5.61); always
+          drawn, so a screen reader hears each change. */}
+      <p className="sr-only ps-said" role="status" aria-live="polite">{draft.on ? draft.said : said}</p>
       {planning && <PlanningError line={planning} />}
-      <div className="btnrow ps-foot">
+      {!drafting && <div className="btnrow ps-foot">
         <button type="button" className="btn sec" onClick={onDone}>Done</button>
         {/* The quarter *Plan the next quarter* is due for (task 5.34, TASK-212, D-210): record that its plan is made. */}
         {target === figures.due && (
@@ -861,7 +981,7 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
             Done planning<span className="sr-only"> {periodName(target)}</span>
           </button>
         )}
-      </div>
+      </div>}
     </div>
   );
 }

@@ -1557,6 +1557,28 @@ body:has(.actionbar){--actionbar-h:68px}               /* 12 + 44 + 12 */
 .pr-foot{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.875rem}
 .pr-foot .btn{flex:1 1 auto;min-height:44px}
 .pr-sk{height:44px;border-radius:var(--r-md)}
+/* Draft my quarter (task 5.61, TASK-301; mockup `plan`, `.pq-draft`): the draft in the groups' place, its picks the
+   sheet's rows with three verbs. Keep is brand while pressed, Drop is grey: nothing is planned yet, so nothing here is
+   destructive. The lines for a slot left open sit in a --raise panel. 44px below 1024px, 32px from it. */
+.pd .ps-k{margin-top:.875rem}
+.pd .ps-k:focus{outline:none}
+.pd .ps-k:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.pd-sum,.pd-notice,.pd-note,.pd-full{margin:0 0 .5rem;font-size:.8125rem;line-height:1.45;color:var(--ink-2);overflow-wrap:anywhere}
+.pd-note{margin:.375rem 0 0}
+.pd-full{margin:.375rem 0 0}
+.pd .ps-error{margin:0 0 .5rem}
+.pd-verbs .btn[aria-pressed="true"]{color:var(--brand-ink);border-color:var(--brand);background:var(--brand-soft);font-weight:700}
+.pd-open{margin-top:.625rem;padding:.75rem;border:1px solid var(--rule);border-radius:var(--r-lg);background:var(--raise);
+  font-size:.8125rem;line-height:1.45;color:var(--ink-2);overflow-wrap:anywhere}
+.pd-open p{margin:0}
+.pd-open p+p{margin-top:.25rem}
+.pd-open b{font-weight:600;color:var(--ink)}
+.pd-foot{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.875rem}
+.pd-foot .btn{flex:1 1 auto;min-height:44px}
+.pd-added{display:flex;align-items:center;gap:.5rem;margin:.625rem 0 0;font-size:.875rem;font-weight:600;color:var(--ink)}
+.pd-added .ok{color:var(--ready)}
+.pd-added .btn{margin-left:auto;min-height:44px}
+@media (min-width:1024px){ .pd-foot .btn,.pd-added .btn{min-height:32px} }
 @media (min-width:1024px){
   .pr-slots .chip,.pr-add .chip,.pr-add .chip.dd,.pr-row .menubtn,.pr-add .menu .find,.pr-foot .btn{min-height:32px}
   .pr-row .stepper button,.pr-row .stepper button.val,.pr-row .stepper input.val{height:32px;min-width:32px}

@@ -46,8 +46,9 @@ export type Unkept = { id: string; why: "gone" | "filter" } | { id: string; why:
 export type Draft<B extends DraftBook = DraftBook> = {
   /** In the order accepting them writes: an earlier book of a series always before a later one. */
   picks: DraftPick<B>[];
-  /** Every slot of the recipe with the books filling it, planned and drafted, and how many places stay open. */
-  slots: FilledSlot<RecipeBook & { title: string }>[];
+  /** Every slot of the recipe with the books filling it, planned and drafted, and how many places stay open. `early` is
+   * the title of a book that fits an open one, but comes before a book of its series in the draft, so it can't join. */
+  slots: (FilledSlot<RecipeBook & { title: string }> & { early?: string })[];
   /** The picks' words, and the room they leave; `over` is how far past it the kept books go, null when they fit. */
   words: number;
   left: number;
@@ -230,12 +231,18 @@ export function draftQuarter<B extends DraftBook>(asked: Asked<B> & { keep: read
 
   while (sheet.left > 0 && (pickForSlot() || pick((b) => !b.reread, -1)));
 
+  // Every book that can go last in an open slot has gone, so one that still fits comes too early in its series.
+  const early = (i: number) => sheet.open[i] === 0 ? undefined : order.find((b) => fills(slots[i], b) && sheet.takes(b));
   return {
     picks: sheet.picks,
-    slots: fillRecipe(slots, planned).map((s, i) => ({
-      ...s, open: sheet.open[i],
-      books: [...s.books, ...sheet.picks.filter((p) => p.slot === i + 1).map((p) => p.book)],
-    })),
+    slots: fillRecipe(slots, planned).map((s, i) => {
+      const held = early(i);
+      return {
+        ...s, open: sheet.open[i],
+        books: [...s.books, ...sheet.picks.filter((p) => p.slot === i + 1).map((p) => p.book)],
+        ...(held && { early: held.title }),
+      };
+    }),
     words: room - sheet.left,
     left: Math.max(0, sheet.left),
     over: sheet.left < 0 && sheet.picks.length > 0 ? -sheet.left : null,
@@ -283,4 +290,50 @@ export function swapPick<B extends DraftBook>(asked: Asked<B> & { draft: readonl
     (slot === null ? !b.reread : fills(slots[slot - 1], b)) && !takenOut.includes(b.id) && sheet.takes(b) && inOrder(b));
   if (!next) return { pick: null, takenOut: [] };
   return { pick: { book: next, slot, kept: false, after: sheet.before(next) }, takenOut };
+}
+
+/**
+ * A redraw's picks laid over the draft before it (TASK-301): the answer lists the books kept first, so each goes back to
+ * the place it had in `before` and the new ones fill the places around them, in the answer's order. A book never goes
+ * before one it must follow (`behind`), so a kept one moves up when nothing else can take a place before it.
+ */
+export function settle<P extends { id: string; behind: readonly string[] }>(
+  before: readonly string[], kept: ReadonlySet<string>, picks: readonly P[],
+): P[] {
+  const place = (p: P) => (kept.has(p.id) ? before.indexOf(p.id) : -1);
+  const held = picks.filter((p) => place(p) >= 0).sort((a, b) => place(a) - place(b));
+  const fresh = picks.filter((p) => place(p) < 0);
+  const out: P[] = [];
+  while (held.length + fresh.length > 0) {
+    const waiting = new Set([...held, ...fresh].map((p) => p.id));
+    const ready = (p: P) => !p.behind.some((id) => waiting.has(id));
+    const due = held.length > 0 && place(held[0]) <= out.length && ready(held[0]);
+    const from = !due && fresh.some(ready) ? fresh : held.length > 0 ? held : fresh;
+    out.push(...from.splice(Math.max(0, from.findIndex(ready)), 1));
+  }
+  return out;
+}
+
+/**
+ * Which slot each pick fills in the draft as it stands (TASK-301), by `fillRecipe`'s own rule, so the draft says what the
+ * recipe will once it is accepted: a swap, or a kept book moved back to its place, can change who comes first. `taken`
+ * is how many of each slot the quarter's own books fill; they come before every pick. By position, from 1.
+ */
+export function fillPlaces(
+  slots: readonly { position: number; count: number }[], taken: Readonly<Record<number, number>>,
+  picks: readonly { id: string; meets: readonly number[] }[],
+): { fills: Map<string, number>; open: Map<number, number> } {
+  const fills = new Map<string, number>();
+  const open = new Map<number, number>();
+  for (const { position, count } of slots) {
+    let left = Math.max(0, count - (taken[position] ?? 0));
+    for (const p of picks) {
+      if (left === 0) break;
+      if (fills.has(p.id) || !p.meets.includes(position)) continue;
+      fills.set(p.id, position);
+      left--;
+    }
+    open.set(position, left);
+  }
+  return { fills, open };
 }
