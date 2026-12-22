@@ -1,7 +1,7 @@
 ---
 id: TASK-300
 title: 5.61 Draft my quarter (1 of 2) — the draft, and placing many at once
-status: In progress
+status: Review
 depends_on: [TASK-295, TASK-297, TASK-298]
 size: M
 model: opus
@@ -34,7 +34,7 @@ The app can propose a quarter that fits your budget and your recipe, and put a w
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves the `npm test` half):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves the `npm test` half):
 (proposed; the owner agrees it by merging or edits it first)
 `npm test`: with 500k of room and a recipe of one long and two short, the
 draft fills those slots first, totals at most 500k, holds no book twice,
@@ -48,11 +48,11 @@ order, promoting an Unlisted one, and one Undo restores the quarter and
 the status. A closed quarter is a 409. In the browser (0.11) at 390 and
 1280px: draft, keep two, reshuffle, swap one, accept, Undo; the changes
 are announced; axe passes.
-- [ ] AC-2: Given two kept books over the room between them, the draft holds those two, adds none and says it is over.
-- [ ] AC-3: Given a series with books 2, 3 and 4 unread and next, the draft may hold 2 and 3, in that order, and never 3 without 2.
-- [ ] AC-4: Given *Genre: Horror* in force, every pick is Horror, and a slot for another genre stays open.
-- [ ] AC-5: Given an Unlisted book, a To read book On deck and a reread accepted together, all are in the quarter, and one Undo puts back the Unlisted status, the On deck place and no reread row.
-- [ ] AC-6: Given an accepted list where one book was planned elsewhere since, it is a 409 that names the book and writes nothing.
+- [x] AC-2: Given two kept books over the room between them, the draft holds those two, adds none and says it is over.
+- [x] AC-3: Given a series with books 2, 3 and 4 unread and next, the draft may hold 2 and 3, in that order, and never 3 without 2.
+- [x] AC-4: Given *Genre: Horror* in force, every pick is Horror, and a slot for another genre stays open.
+- [x] AC-5: Given an Unlisted book, a To read book On deck and a reread accepted together, all are in the quarter, and one Undo puts back the Unlisted status, the On deck place and no reread row.
+- [x] AC-6: Given an accepted list where one book was planned elsewhere since, it is a 409 that names the book and writes nothing.
 
 ## Out of scope
 
@@ -75,7 +75,14 @@ are announced; axe passes.
 
 ## Follow-ups
 
-_Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+- The draft route's shape; *Reshuffle* may need to try further seeds; `after`, `takenOut` and `unkept` need saying; a rare slot left open → docs/tasks/TASK-301-quarter-draft-screen.md § Context
+- `placeMany` takes a period per book and has one undo for any batch; it refuses a book already planned → docs/tasks/TASK-304-finish-series-data.md § Context
+- Decision: how a draft picks, and how a batch is placed and undone → docs/review/decisions.md § D-266 (approved at plan)
+- `plan_placed` and `plan_waiting` in the data model → docs/03-data-model.md § 3. Views (approved at plan)
+- `placeMany` among the plan helpers → .claude/rules/schema.md § A to-read book sits at one of four levels (approved at plan)
+- The Check says "no book whose series has an earlier unread one outside the draft"; D-266 (2) counts an earlier book On deck as placed, as the sheet does (5.51). The Check is the owner's to reword → not tracked: raised in the PR for the owner
+- Undoing a batch ignores a read added since to an Unlisted book that already had one → not tracked: accepted, documented on `readBefore` in `src/db/writes.ts`
+- Test audit, optional: no test fails if `draftPool` lets Read books in without a reread slot (picks still leave them out), and the "write nothing" test doesn't check the swap's status → not tracked: no AC asks for either, and the audit passed
 
 ## Plan
 
@@ -101,13 +108,15 @@ Approved 2026-12-22 (owner, in the session's instructions: "approve plan with re
 - AC-2 to AC-4: `test/plan-draft.test.ts`. AC-5, AC-6: `test/plan-place-many.test.ts`.
 - `etl/test_views.sql`: `plan_waiting` and `plan_placed` on `plan_sheet`'s fixture.
 
+**Revisions after approval:** `newAuthor` (5.60's rule, `src/db/queries.ts`) is worked out as set lookups, because a recipe with a *new author* slot took 2.2 s a draft; the answers are the same. `docs/03-data-model.md` and `docs/review/decisions.md` (D-266) joined the files.
+
 **Risks:** `plan_sheet`'s cost (measured before and after, in the PR). An earlier book On deck counts as placed (5.51, as the sheet does), so book 3 can be drafted while 2 is On deck; the Check's "outside the draft" is read with that rule.
 
 **Size:** 10 files, no UI and no schema column; already 1 of 2 of a split, so it stays whole.
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 PASS → R2 PASS (4,915 tests) | Spec R1 CHANGES (AC-3: book 3 above a book 2 On deck) → R2 APPROVE | Schema R1 CHANGES (1 blocker, 3 minor) → R2 APPROVE | Audit R1 PASS | UI n/a | CI R1 PASS → R2 PASS (whole browser suite, `bac4bced`)
 
 ## Blocked
 
@@ -115,7 +124,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 2
+- First-pass AC FAILs: 1 (AC-3)
+- Plan revisions after approval: 1

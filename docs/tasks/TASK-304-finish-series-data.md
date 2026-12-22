@@ -27,6 +27,7 @@ For any series the app can say what is left, how much reading it is, and plan it
 - **Waiting:** `series_progress` and 5.43 (D-228) say whether the series has a book still to come.
 - **The write** is TASK-300's *placing many*, each book with its own period, one Undo.
 - Decisions: D-253, D-37, D-210, D-211, D-224, D-228. Rules: `.claude/rules/schema.md`. Worked out on request, never stored (hard rule 2).
+- *From TASK-300 (5.61, PR #529):* the write is `placeMany(userId, places)` in `src/db/writes.ts`, each place `{ bookId, period, reread? }`, so one call covers the quarter and the year. `undoPlaceMany` takes the batch back all or nothing, and `DELETE /api/plan/draft` accepts any batch's undo. It refuses the whole batch (`PlacedSince`) when a book is already planned in a year or quarter, so leave those out of the list.
 
 ## Acceptance criteria
 
