@@ -581,6 +581,8 @@ tick them.
       in a worktree. A deny rule on `.env` blocked it, so it could not walk the
       dev server; until then the preview walk is yours alone (from TASK-299,
       PR #527).
+      *after the switch:* it is about how Claude checks a screen, and nothing
+      either cutover carries depends on it.
 
 ## Approvals from follow-ups
 

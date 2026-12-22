@@ -117,7 +117,8 @@ _Approved by the owner with the task's start: "approve plan with recommendations
 ## Review log
 
 Verify R1 PASS | PR review PASS | CI R1 PASS | Spec R1 APPROVE | Schema R1 APPROVE (3 minor, 2 taken) | Verify R2 PASS | CI R2 PASS
-Audit R1 CHANGES (the toast's Undo test couldn't fail) → fixed, seen failing without the re-read; the colour check it suggested found the open slots drawn solid, not dashed (`.chip` won) → fixed | Verify R3 PASS
+Audit R1 CHANGES (the toast's Undo test couldn't fail) → fixed, seen failing without the re-read; the colour check it suggested found the open slots drawn solid, not dashed (`.chip` won) → fixed | Verify R3 PASS | Audit R2 PASS | Follow-ups check APPROVE
+CI R3 FAIL (owner-checklist.test.ts: the new item gave no *after the switch:* reason; the browser suite passed) → fixed
 UI R1 NOT RUN (sign-in: a deny rule blocked the passcode read) → its flow added to `plan-sheet.spec.ts` (5.60 AC-3, AC-5) on the test database; not an independent walk, and the `npm run dev` step is the owner's
 Lighthouse skipped: `LIGHTHOUSE_MODE` isn't set (D-158)
 
