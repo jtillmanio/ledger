@@ -494,9 +494,9 @@ a{color:inherit;text-decoration:none}
 h1,h2,h3{margin:0}
 h2.t{font:500 var(--fs-title) var(--display);letter-spacing:-.015em;margin:.25rem 0 .125rem}
 @media (min-width:768px){h2.t{font:500 var(--fs-title-desk) var(--display)}}
-h3.s{font-size:.8125rem;font-weight:600;color:var(--muted);margin:1.5rem 0 .5rem;
+h3.s,h4.s{font-size:.8125rem;font-weight:600;color:var(--muted);margin:1.5rem 0 .5rem;
   display:flex;align-items:center;gap:.5rem}
-h3.s .more{margin-left:auto;font-size:.8125rem;font-weight:600;color:var(--brand);
+h3.s .more,h4.s .more{margin-left:auto;font-size:.8125rem;font-weight:600;color:var(--brand);
   background:var(--brand-soft);padding:.1875rem .5rem;border-radius:var(--r-sm)}
 .lede{color:var(--muted);font-size:.8125rem;margin:0}
 .prov{margin-top:.75rem;font-size:.75rem;color:var(--faint);line-height:1.5}
@@ -2011,7 +2011,50 @@ input.txt:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 }
 /* A long destination (a shelf's name, task 5.1) wraps Year or quarter… under the primary, never past the card. */
 .res-btns{margin-top:.5rem;flex-wrap:wrap}
-.res-btns .btn{flex:0 0 auto}
+.res-btns .btn{flex:0 1 auto;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+
+/* Checking several, and a whole series or author (task 5.55, TASK-287; mockup `add`). A checkbox is 44px on the
+   phone, 32px from 768px. The bar is the add screens' sticky bar, in flow, so it never covers the last row. */
+.res-check{flex:0 0 44px;align-self:flex-start;width:44px;height:44px;display:grid;place-items:center;
+  margin:-.375rem -.375rem 0 -.625rem;cursor:pointer}
+.res-check input{width:24px;height:24px;margin:0;accent-color:var(--brand);cursor:pointer}
+.res-check input:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.res-check input[aria-disabled="true"]{opacity:.5;cursor:not-allowed}
+.res-offers{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.75rem}
+.res-offers .btn,.wl-back,.wl-tools .btn{min-height:44px}
+.res-offers .btn{text-align:left;white-space:normal;overflow-wrap:anywhere}
+.wl-back{margin-top:.75rem}
+.wl-head:focus{outline:none}
+.wl-head:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.wl-tools{display:flex;flex-wrap:wrap;align-items:center;gap:.375rem .75rem;margin:.5rem 0}
+.wl-tools[hidden]{display:none}
+.wl-tools .btn[aria-disabled="true"]{color:var(--muted);cursor:not-allowed}
+.wl-count{margin:0}
+/* A row with a checkbox lines its cover up with its top (mockup `add`). */
+.row.res:has(>.res-check){align-items:flex-start}
+.choice-row{display:flex;gap:.375rem}
+.choice-row .btn{flex:0 0 auto;min-height:44px}
+.choice-row .choice-add{flex:1 1 0;min-width:0;white-space:normal;overflow-wrap:anywhere}
+.choice-note{margin:0}
+.choice-list{list-style:none;margin:0;padding:0;max-height:35vh;overflow:auto}
+.choice-list li{display:flex;align-items:center;gap:.5rem;min-height:44px;font-size:.8125rem}
+.choice-list span{flex:1;min-width:0;overflow-wrap:anywhere}
+.choice-list .linkbtn{min-height:44px;min-width:44px}
+@media (min-width:768px){
+  .res-check{flex-basis:32px;width:32px;height:32px;margin:0}
+  .res-offers .btn,.wl-back,.wl-tools .btn{min-height:32px}
+  .choice-list li,.choice-list .linkbtn{min-height:32px}
+}
+/* In a sheet the bar sits on the sheet's foot, or, while a toast shows, .5rem above it (D-144). */
+@media (max-width:1023px){
+  .sheet:has(.pane-search:not([hidden]) .choicebar){padding-bottom:max(0px, calc(var(--toast-clear, -.5rem) + .5rem))}
+}
+@media (min-width:1024px){
+  .sheet:has(.pane-search:not([hidden]) .choicebar){padding-bottom:0}
+  /* Add books' sheet ends inside the window, under .sheet-host's 6.5rem, so its sticky bar is whole; its
+     loading state is capped with it, so the sheet keeps its size when the code arrives (task 1.30). */
+  .sheet:has(.addb, .addb-sk){max-height:min(90vh, calc(100vh - 7.5rem))}
+}
 
 .byhand .hrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 .75rem}
 .byhand .hrow:has(.hf-position){grid-template-columns:minmax(0,1fr) 5.5rem}

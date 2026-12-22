@@ -11,13 +11,16 @@
 // Task 1.22: it searches as you type (AC-1: `pir` and a pause lists without
 // Enter, `pi` asks nothing, `piranesi` typed quickly is one request, counted at
 // the browser), and each row's one tag is part of its accessible name (AC-3).
+// Task 5.55 (TASK-287): results checked across two searches added together and
+// undone, a whole series opened by keyboard with *Select all*, and the floor of
+// the choice bar and the list.
 import { expect, test, type Page } from "@playwright/test";
 import { E2E_USER } from "../../scripts/lib/e2e.mjs";
 import { testSql, type TestSql } from "../db";
 import { easternYear } from "../../src/lib/settings";
 import { today } from "../../src/lib/finish-date";
 import RECORDED from "../fixtures/hardcover-piranesi.json";
-import { FLOOR, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, routeCovers, screenshot } from "./helpers";
+import { FLOOR, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, routeCovers, screenshot, tokenColour } from "./helpers";
 
 // Writes: runs once, in w390-light.
 const ONCE = { tag: "@at-w390-light" };
@@ -363,4 +366,202 @@ test("a place link opens the series' page (AC-2)", ONCE, async ({ page }) => {
   await link.click();
   await expect(page).toHaveURL(new RegExp(`/books/series/${LINKED.series.id}$`));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(LINKED.series.name);
+});
+
+// Task 5.55, 3 of 3 (TASK-287, D-250). Invented cache rows of their own, made and removed by each test, so the
+// cache rows the tests above count are as they were.
+const LANTERNS = { series: 99100, name: "E2E Lanterns", author: 99200, writer: "E2E Lantern Author" };
+const LANTERN_KEYS = ["search:e2e lantern", "search:e2e ember", `series:${LANTERNS.series}`];
+/** Three of the series, one novella, and a book of no series. You own the third on paper. */
+const LANTERN_IDS = [900001, 900002, 900003, 900004, 900010, ...Array.from({ length: 12 }, (_, i) => 900100 + i)];
+const OWNED = { id: "e2e-lantern-three", title: "E2E Lantern Three", hardcover: 900003 };
+const lantern = (title: string) => `${title} by ${LANTERNS.writer}`;
+
+const hit = (id: number, title: string, position: number | null) => ({ document: {
+  id: String(id), title, author_names: [LANTERNS.writer], compilation: false, users_count: 1_000_000 - id, image: {},
+  release_year: 2001, pages: 300, contributions: [{ author: { id: LANTERNS.author, name: LANTERNS.writer } }],
+  featured_series: position === null ? {} : { position, series: { id: LANTERNS.series, name: LANTERNS.name } },
+} });
+const inSeries = (id: number, title: string, position: number) => ({ position, compilation: false, book: {
+  id, title, subtitle: null, pages: 300, release_year: 2001, users_count: 100, compilation: false, is_partial_book: false,
+  canonical_id: null, image: null, contributions: [{ contribution: "Author", author: { id: LANTERNS.author, name: LANTERNS.writer } }],
+  book_series: [],
+} });
+
+const LONG_SHELF = { id: "e2e-lantern-shelf", name: "Books to read by lantern light before the long winter evenings are over for another year" };
+
+async function cleanLanterns() {
+  await withSql(async (sql) => {
+    await sql`DELETE FROM books WHERE hardcover_id = ANY(${LANTERN_IDS}::int[])`;
+    await sql`DELETE FROM shelves WHERE id = ${LONG_SHELF.id}`;
+    await sql`DELETE FROM book_series WHERE name = ${LANTERNS.name}`;
+    await sql`DELETE FROM authors a WHERE a.name = ${LANTERNS.writer} AND NOT EXISTS (SELECT 1 FROM books b WHERE b.author_id = a.id)`;
+    await sql`DELETE FROM hardcover_cache WHERE key = ANY(${LANTERN_KEYS}::text[])`;
+  });
+}
+
+/** `more` adds that many main books to the series, from #4: enough for the opened list to scroll. */
+async function seedLanterns(more = 0) {
+  await cleanLanterns();
+  const rows: [string, unknown][] = [
+    [LANTERN_KEYS[0], { hits: [hit(900001, "E2E Lantern One", 1), hit(900002, "E2E Lantern Two", 2)] }],
+    [LANTERN_KEYS[1], { hits: [hit(900010, "E2E Ember", null)] }],
+    [LANTERN_KEYS[2], { series: [{ id: LANTERNS.series, name: LANTERNS.name, book_series: [
+      inSeries(900001, "E2E Lantern One", 1), inSeries(900002, "E2E Lantern Two", 2), inSeries(OWNED.hardcover, OWNED.title, 3),
+      inSeries(900004, "E2E Lantern Spark", 1.5),
+      ...Array.from({ length: more }, (_, i) => inSeries(900100 + i, `E2E Lantern Extra ${i + 4}`, i + 4)),
+    ] }] }],
+  ];
+  await withSql(async (sql) => {
+    for (const [key, body] of rows) await sql`INSERT INTO hardcover_cache (key, body) VALUES (${key}, ${sql.json(body as never)})`;
+    await sql`INSERT INTO authors (id, name) VALUES ('e2e-lantern-author', ${LANTERNS.writer}) ON CONFLICT DO NOTHING`;
+    await sql`INSERT INTO books (id, title, author_id, hardcover_id) VALUES (${OWNED.id}, ${OWNED.title}, 'e2e-lantern-author', ${OWNED.hardcover})`;
+    await sql`INSERT INTO book_copies (book_id, format) VALUES (${OWNED.id}, 'physical')`;
+  });
+}
+
+const check = (page: Page, title: string) => page.getByRole("checkbox", { name: lantern(title), exact: true });
+const bar = (page: Page) => page.getByRole("group", { name: "Checked books" });
+const lanternCopies = () => withSql((sql) => sql`
+  SELECT b.title FROM books b JOIN book_copies c ON c.book_id = b.id
+  WHERE b.hardcover_id = ANY(${LANTERN_IDS}::int[]) AND b.deleted_at IS NULL ORDER BY b.title`);
+
+async function physical(page: Page) {
+  const chip = page.getByRole("button", { name: "Physical copy", exact: true });
+  await hydrated(chip);
+  await chip.click();
+}
+
+test("two results checked in one search and one in the next add together and undo together; Whole series then Select all checks only what isn't owned (task 5.55, AC-1, AC-3)",
+  { tag: ["@at-w390-light", "@at-w1280-light"] }, async ({ page }) => {
+    await seedLanterns();
+    try {
+      await search(page, "e2e lantern");
+      await physical(page);
+      await check(page, "E2E Lantern One").check();
+      await check(page, "E2E Lantern Two").focus();
+      await page.keyboard.press("Space");
+      await search(page, "e2e ember", { open: false });
+      await check(page, "E2E Ember").check();
+      // 44px on the phone, 32px from 768px: the label is the target.
+      const size = (page.viewportSize()?.width ?? 0) < 768 ? 44 : 32;
+      const target = (await check(page, "E2E Ember").locator("..").boundingBox())!;
+      expect(target.height).toBeGreaterThanOrEqual(size);
+      expect(target.width).toBeGreaterThanOrEqual(size);
+      await bar(page).getByRole("button", { name: "Add 3 to Physical copy", exact: true }).click();
+      await expect(page.locator(".toast-label")).toHaveText("Added 3 to Physical copy");
+      await expect(bar(page)).toHaveCount(0);
+      expect((await lanternCopies()).map((r) => r.title)).toEqual(["E2E Ember", "E2E Lantern One", "E2E Lantern Three", "E2E Lantern Two"]);
+      await page.getByRole("button", { name: "Undo" }).click();
+      await expect.poll(async () => (await lanternCopies()).map((r) => r.title)).toEqual([OWNED.title]);
+
+      await search(page, "e2e lantern", { open: false });
+      const offer = page.getByRole("button", { name: `Whole series: ${LANTERNS.name}`, exact: true });
+      await expect(page.getByRole("button", { name: `Everything by ${LANTERNS.writer}`, exact: true })).toBeVisible();
+      await offer.focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { name: LANTERNS.name, exact: true })).toBeFocused();
+      const all = page.getByRole("button", { name: "Select all", exact: true });
+      await expect(all).toHaveAccessibleDescription("2 of 3 · 1 already owned");
+      await all.click();
+      await expect(check(page, "E2E Lantern One")).toBeChecked();
+      await expect(check(page, "E2E Lantern Two")).toBeChecked();
+      await expect(check(page, OWNED.title)).not.toBeChecked();
+      await expect(check(page, "E2E Lantern Spark")).not.toBeChecked();
+      await expect(bar(page).getByRole("button", { name: "Add 2 to Physical copy", exact: true })).toBeVisible();
+      await expectNoAxeViolations(page, AXE);
+      await page.getByRole("button", { name: "‹ Results" }).click();
+      await expect(offer).toBeFocused();
+
+      // From 1024px the Add books sheet fits the window, and its Novellas heading is drawn as the others are.
+      if ((page.viewportSize()?.width ?? 0) >= 1024) {
+        await page.setViewportSize({ width: 1280, height: 800 });
+        await page.goto("/books/list");
+        const opener = page.getByRole("button", { name: "Add books", exact: true });
+        await hydrated(opener);
+        await opener.click();
+        const sheet = page.getByRole("dialog");
+        const box = sheet.getByRole("searchbox", { name: "Title or author" });
+        await hydrated(box);
+        await box.fill("e2e lantern");
+        await box.press("Enter");
+        await check(page, "E2E Lantern One").check();
+        await expect.poll(async () => { const b = await bar(page).boundingBox(); return b!.y + b!.height; }).toBeLessThanOrEqual(800);
+        await offer.click();
+        const sub = sheet.getByRole("heading", { name: /^Novellas and extras/ });
+        const size = (el: Element) => getComputedStyle(el).fontSize;
+        expect(await sub.evaluate(size)).toBe(await sheet.locator(".wl-head").evaluate(size));
+        expect(await sub.locator(".more").evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
+      }
+    } finally {
+      await cleanLanterns();
+    }
+  });
+
+test("the choice bar and an opened series meet the UX floor: axe, contrast, nothing on --danger, no row under the bar (task 5.55, AC-6)", FLOOR, async ({ page }, info) => {
+  // Twelve more in the series, so the opened list is taller than a phone.
+  await seedLanterns(12);
+  try {
+    await search(page, "e2e lantern");
+    await physical(page);
+    await check(page, "E2E Lantern One").check();
+    await expect(bar(page)).toBeVisible();
+    const view = page.viewportSize()!;
+    const phone = view.width < 768;
+    const size = phone ? 44 : 32;
+    const pane = page.locator(".pane-search");
+    const offer = page.getByRole("button", { name: `Whole series: ${LANTERNS.name}`, exact: true });
+
+    /** Nothing in the Search pane is red, the bar is 44px, and at the pane's end the last row is above the bar. */
+    async function clear() {
+      const colours = await pane.locator("*:visible").evaluateAll((all) => all.flatMap((el) => {
+        const s = getComputedStyle(el);
+        return [s.color, s.backgroundColor, s.borderTopColor];
+      }));
+      for (const token of ["--danger", "--danger-soft"]) expect(colours, token).not.toContain(await tokenColour(page, token));
+      for (const control of await bar(page).getByRole("button").all()) {
+        expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      }
+      await pane.evaluate((el) => el.scrollIntoView({ block: "end" }));
+      const row = (await pane.locator(".row.res:visible").last().boundingBox())!;
+      const foot = (await bar(page).boundingBox())!;
+      expect(foot.y + foot.height).toBeLessThanOrEqual(view.height + 1);
+      expect(row.y + row.height).toBeLessThanOrEqual(foot.y + 1);
+    }
+    expect((await offer.boundingBox())!.height).toBeGreaterThanOrEqual(size);
+    await clear();
+    await floor(page);
+    await screenshot(page, info, "book-search-checked");
+    // A row with a checkbox lines its cover up with its top.
+    const first = fromHardcover(page).locator(".row.res").first();
+    expect(Math.abs((await first.locator(".cv").boundingBox())!.y - (await first.locator(".rb").boundingBox())!.y)).toBeLessThanOrEqual(4);
+
+    await offer.click();
+    await page.getByRole("button", { name: "Select all", exact: true }).click();
+    const label = (await page.locator(".wl-row .res-check").first().boundingBox())!;
+    expect(label.height).toBeGreaterThanOrEqual(size);
+    expect(label.width).toBeGreaterThanOrEqual(size);
+    if (phone) {
+      // The list really scrolls under the bar: at its top the bar is stuck to the screen's foot, over the list.
+      expect((await pane.boundingBox())!.height).toBeGreaterThan(view.height);
+      await page.locator(".wl").evaluate((el) => el.scrollIntoView({ block: "start" }));
+      const stuck = (await bar(page).boundingBox())!;
+      expect(Math.abs(stuck.y + stuck.height - view.height)).toBeLessThanOrEqual(1);
+      expect((await pane.locator(".row.res:visible").last().boundingBox())!.y).toBeGreaterThan(stuck.y);
+    }
+    await clear();
+    await floor(page);
+    await screenshot(page, info, "book-search-series");
+
+    // A long shelf's name wraps inside the row's Add to … button, which stays in its card.
+    await withSql((sql) => sql`INSERT INTO shelves (id, name, user_id, kind) VALUES (${LONG_SHELF.id}, ${LONG_SHELF.name}, ${E2E_USER}, 'books')`);
+    await page.goto(`/books/add?shelf=${LONG_SHELF.id}`);
+    await search(page, "e2e lantern", { open: false });
+    const add = fromHardcover(page).getByRole("button", { name: `Add to ${LONG_SHELF.name}` }).first();
+    const card = (await fromHardcover(page).locator(".row.res").first().boundingBox())!;
+    const button = (await add.boundingBox())!;
+    expect(button.x + button.width).toBeLessThanOrEqual(card.x + card.width);
+  } finally {
+    await cleanLanterns();
+  }
 });

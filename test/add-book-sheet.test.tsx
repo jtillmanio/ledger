@@ -10,15 +10,18 @@
 // and every way it closes (AC-6). *On deck* is a real choice from task 1.7
 // (its AC-4); *Year or quarter…* is the plan picker from task 2.3 (its AC-4). The writes, against the
 // database, are test/add-book.test.ts and test/plan-period.test.ts.
+// Task 5.55 (TASK-287): checking several results across searches, the bar, and
+// a whole series or author's list with *Select all* (AC-2 to AC-5).
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { BookListAnswer, ListedBook } from "../src/app/api/books/search/list/route";
 import type { BookSearchAnswer } from "../src/app/api/books/search/route";
 import AddBooks from "../src/components/AddBooks";
 import AddBooksButton from "../src/components/AddBooksButton";
 import IssueSearch from "../src/components/IssueSearch";
 import { UndoProvider } from "../src/components/Undo";
-import type { LibraryHit } from "../src/db/queries";
+import type { LibraryHit, LibraryMatch } from "../src/db/queries";
 import type { Target } from "../src/lib/book-add";
 import { coverSrc } from "../src/lib/covers";
 import { easternYear } from "../src/lib/settings";
@@ -58,7 +61,11 @@ const planYears = (first: number) => Array.from({ length: 5 }, (_, i) => ({
 }));
 
 const answer = (over: Partial<BookSearchAnswer> = {}): BookSearchAnswer =>
-  ({ query: "blade", status: "ok", library: [BLADE], hardcover: [SAKEY], wordsPerPage: 275, ...over });
+  ({ query: "blade", status: "ok", library: [BLADE], hardcover: [SAKEY], offers: { series: [], authors: [] }, wordsPerPage: 275, ...over });
+
+/** What the series' or author's list answers, and what the add of several answers (task 5.55). */
+let listAnswer: () => Response;
+let bulkAnswer: (body: { picked: unknown[]; destination: unknown }) => Response | Promise<Response>;
 
 beforeEach(() => {
   container = document.createElement("div");
@@ -74,6 +81,8 @@ beforeEach(() => {
     const body = init?.body ? JSON.parse(init.body as string) : null;
     if (url === "/api/books/search") return searchAnswer(body.q);
     if (url === "/api/shelves") return Response.json({ shelves: [{ id: "cosmere", name: "Cosmere" }] });
+    if (url === "/api/books/search/list") return listAnswer();
+    if (url === "/api/books/bulk" && body.picked) return bulkAnswer(body);
     if (url === "/api/books/bulk") {
       return body.dryRun
         ? Response.json({ answers: body.lines.map(() => ({ match: null, near: null })) })
@@ -1111,5 +1120,365 @@ describe("the sheet (AC-6)", () => {
     expect(router.refresh).toHaveBeenCalled();
     expect(router.push).not.toHaveBeenCalled();
     expect(document.querySelector(".toast-label")!.textContent).toBe("1 book added to Someday");
+  });
+});
+
+describe("checking several, and a whole series (task 5.55, TASK-287)", () => {
+  const TBI = "The Blade Itself by Joe Abercrombie";
+  const SAKEYS = "The Blade Itself by Marcus Sakey";
+  const SOLO = { ...SAKEY, hardcoverId: 2, title: "Golden Son", authors: ["Pierce Brown"] };
+  const OFFERS = { series: [{ id: 70, name: "Lanterns" }], authors: [{ id: 80, name: "Ada Quill" }] };
+  const have = (over: Partial<LibraryMatch>): LibraryMatch =>
+    ({ id: "x", title: "x", status: null, owned: [], wanted: [], shelves: [], planned: false, releasing: false, ...over });
+  const listed = (hardcoverId: number, title: string, library: LibraryMatch | null = null, year = 2001): ListedBook => ({
+    hardcoverId, title, subtitle: null, authors: ["Ada Quill"], authorIds: [80], series: "Lanterns", seriesId: 70,
+    position: hardcoverId, year, pages: 300, coverUrl: null, library,
+  });
+  const list = (over: Partial<BookListAnswer> = {}): BookListAnswer => ({
+    status: "ok", name: "Lanterns", more: false, wordsPerPage: 275,
+    books: [listed(1, "One", have({ id: "one", owned: ["physical"] })), listed(2, "Two"), listed(3, "Three"), listed(4, "Four", null, 2999)],
+    extras: [listed(5, "A Small Flame")], ...over,
+  });
+
+  beforeEach(() => {
+    searchAnswer = () => Response.json(answer({ offers: OFFERS }));
+    listAnswer = () => Response.json(list());
+    bulkAnswer = (body) => Response.json({
+      ok: true, destination: body.destination, books: [], created: ["c1"], added: ["c1", "the-blade-itself-joe-abercrombie"],
+      statused: [], promoted: [], unparked: [],
+    });
+  });
+
+  const box = (name: string) => dialog()!.querySelector<HTMLInputElement>(`input[type="checkbox"][aria-label="${name}"]`)!;
+  const boxes = () => [...dialog()!.querySelectorAll<HTMLInputElement>('.res-check input')].filter((i) => !i.closest("[hidden]"));
+  const bar = () => dialog()!.querySelector<HTMLElement>(".choicebar");
+  const addChosen = () => bar()!.querySelector<HTMLButtonElement>(".choice-add")!;
+  const bulks = () => fetchMock.mock.calls.filter(([u, i]) => u === "/api/books/bulk" && JSON.parse(i.body).picked)
+    .map(([, i]) => JSON.parse(i.body));
+  const lists = () => fetchMock.mock.calls.filter(([u]) => u === "/api/books/search/list").map(([, i]) => JSON.parse(i.body));
+  const count = () => dialog()!.querySelector<HTMLElement>(".wl-count")!;
+  const selectAll = () => dialog()!.querySelector<HTMLButtonElement>(".wl-all")!;
+  /** The list's code loads on the first open, as the picker's does: wait on real ticks. */
+  async function openList(name = "Whole series: Lanterns") {
+    const offer = button(name)!;
+    offer.focus();
+    await click(offer);
+    for (const until = Date.now() + 10_000; Date.now() < until && !dialog()!.querySelector(".wl-row, .wl .statusline");) {
+      await act(async () => { await new Promise((r) => setImmediate(r)); });
+    }
+  }
+
+  it("every result has a checkbox named for its book; the choice stays across searches and destinations, and unchecking the last takes the bar away (AC-2)", async () => {
+    await open();
+    await search();
+    expect(boxes().map((b) => b.getAttribute("aria-label"))).toEqual([TBI, SAKEYS]);
+    expect(bar()).toBeNull();
+    await click(box(TBI));
+    await click(box(SAKEYS));
+    expect(addChosen().textContent).toBe("Add 2 to Someday");
+    expect(button("2 checked")).toBeDefined();
+
+    searchAnswer = () => Response.json(answer({ query: "golden", library: [], hardcover: [SOLO] }));
+    await search("golden");
+    expect(addChosen().textContent).toBe("Add 2 to Someday");
+    await click(box("Golden Son by Pierce Brown"));
+    await click(chip("Physical copy"));
+    expect(addChosen().textContent).toBe("Add 3 to Physical copy");
+
+    // What is checked can be seen, taken off one at a time, or cleared, with focus kept off the body.
+    await click(button("3 checked")!);
+    expect(button("3 checked")!.getAttribute("aria-expanded")).toBe("true");
+    expect([...bar()!.querySelectorAll("li")].map((li) => li.querySelector("span")!.textContent)).toEqual([TBI, SAKEYS, "Golden Son by Pierce Brown"]);
+    await click(bar()!.querySelector(`button[aria-label="Remove ${TBI}"]`)!);
+    await click(bar()!.querySelector(`button[aria-label="Remove ${SAKEYS}"]`)!);
+    expect(addChosen().textContent).toBe("Add 1 to Physical copy");
+    await click(box("Golden Son by Pierce Brown"));
+    expect(bar()).toBeNull();
+    await click(box("Golden Son by Pierce Brown"));
+    await click(button("Clear")!);
+    expect(bar()).toBeNull();
+    expect(box("Golden Son by Pierce Brown").checked).toBe(false);
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
+  it("one tap adds what is checked, once, with one toast whose Undo takes it all back", async () => {
+    await open();
+    await search();
+    await click(chip("Physical copy"));
+    await click(box(TBI));
+    await click(box(SAKEYS));
+    let release!: (r: Response) => void;
+    const body = bulkAnswer;
+    bulkAnswer = () => new Promise<Response>((r) => { release = r; });
+    await click(addChosen());
+    await click(addChosen());
+    await act(async () => { release(await body(bulks()[0])); });
+    expect(bulks()).toEqual([{
+      picked: [{ use: "the-blade-itself-joe-abercrombie" }, { hardcover: { ...SAKEY_ITEM, series: null, position: null } }],
+      destination: { kind: "owned", format: "physical" },
+    }]);
+    expect(bar()).toBeNull();
+    expect(box(TBI).checked).toBe(false);
+    expect(document.querySelector(".toast-label")!.textContent).toBe("Added 2 to Physical copy");
+    await click(document.querySelector(".toast-undo")!);
+    const [, init] = fetchMock.mock.calls.at(-1)!;
+    expect([init.method, JSON.parse(init.body)]).toEqual(["DELETE", {
+      destination: { kind: "owned", format: "physical" }, created: ["c1"], added: ["c1", "the-blade-itself-joe-abercrombie"], statused: [],
+    }]);
+  });
+
+  it("a failed add keeps the choice, and Try again sends it once (AC-4)", async () => {
+    await open();
+    await search();
+    await click(box(TBI));
+    await click(box(SAKEYS));
+    const ok = bulkAnswer;
+    bulkAnswer = () => new Response("down", { status: 500 });
+    await click(addChosen());
+    expect(bar()!.querySelector('[role="alert"]')!.textContent).toContain("Couldn't add them.");
+    expect(addChosen().textContent).toBe("Try again");
+    expect([box(TBI).checked, box(SAKEYS).checked]).toEqual([true, true]);
+    expect(document.querySelector(".toast-label")).toBeNull();
+    bulkAnswer = ok;
+    await click(addChosen());
+    expect(bulks()).toHaveLength(2);
+    expect(bulks()[1]).toEqual(bulks()[0]);
+    expect(bar()).toBeNull();
+  });
+
+  it("a book removed meanwhile is a 409 whose words are the route's", async () => {
+    await open();
+    await search();
+    await click(box(TBI));
+    bulkAnswer = () => Response.json({ error: "The Blade Itself is no longer in your library. Search again.", missing: [] }, { status: 409 });
+    await click(addChosen());
+    expect(bar()!.querySelector('[role="alert"]')!.textContent).toContain("The Blade Itself is no longer in your library.");
+    expect(box(TBI).checked).toBe(true);
+  });
+
+  it("a series opens on its heading, Select all is announced with its count, and going back returns to the series' button (AC-3)", async () => {
+    await open();
+    await search();
+    await click(chip("Physical copy"));
+    await openList();
+    expect(lists()).toEqual([{ series: 70 }]);
+    const heading = dialog()!.querySelector<HTMLElement>(".wl h3")!;
+    expect(heading.textContent).toBe("Lanterns");
+    expect(document.activeElement).toBe(heading);
+    expect(dialog()!.querySelector<HTMLElement>("#book-q")!.closest("[hidden]")).not.toBeNull();
+    // One is owned, one not out yet: the other two are what Select all checks.
+    expect(count().textContent).toBe("2 of 4 · 1 already owned · 1 not out yet");
+    expect(count().getAttribute("role")).toBe("status");
+    expect(selectAll().getAttribute("aria-describedby")).toBe(count().id);
+    expect(dialog()!.querySelector(".wl")!.textContent).toContain("Novellas and extras");
+    expect(dialog()!.querySelector(".wl")!.textContent).toContain("Owned on paper");
+    await click(selectAll());
+    expect(boxes().filter((b) => b.checked).map((b) => b.getAttribute("aria-label"))).toEqual(["Two by Ada Quill", "Three by Ada Quill"]);
+    expect(addChosen().textContent).toBe("Add 2 to Physical copy");
+    expect(selectAll().textContent).toBe("Unselect all");
+    await click(selectAll());
+    expect(bar()).toBeNull();
+
+    await click(button("‹ Results")!);
+    expect(document.activeElement).toBe(button("Whole series: Lanterns"));
+    expect(button("Add to Physical copy")).toBeDefined();
+    // Another opening asks again (the server's cache answers it).
+    listAnswer = () => Response.json(list({ name: "Ada Quill", extras: [] }));
+    await openList("Everything by Ada Quill");
+    expect(lists().at(-1)).toEqual({ author: 80 });
+    expect(dialog()!.querySelector(".wl h3")!.textContent).toBe("Everything by Ada Quill");
+  });
+
+  it("a list says when it was cut, and when there is nothing, and an add asks it again", async () => {
+    listAnswer = () => Response.json(list({ more: true }));
+    await open();
+    await search();
+    await openList();
+    expect(dialog()!.querySelector(".wl")!.textContent).toContain("Only the first 200 are listed.");
+    await click(box("Two by Ada Quill"));
+    listAnswer = () => Response.json(list({ books: [listed(2, "Two", have({ id: "two", owned: ["physical"] }))], extras: [] }));
+    await click(addChosen());
+    expect(lists()).toHaveLength(2);
+    expect(dialog()!.querySelector(".wl")!.textContent).toContain("Owned on paper");
+    await click(button("‹ Results")!);
+    listAnswer = () => Response.json(list({ name: null, books: [], extras: [] }));
+    await openList();
+    expect(dialog()!.querySelector(".wl")!.textContent).toContain("Hardcover has nothing for this series.");
+  });
+
+  it("when Hardcover is busy the list shows the wait, retries once, and the search results stay (AC-5)", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+    try {
+      listAnswer = () => Response.json(list({ status: "rate_limited", retryIn: 3, name: null, books: [], extras: [] }));
+      await open();
+      await search();
+      await openList();
+      const wl = () => dialog()!.querySelector(".wl")!;
+      expect(wl().querySelector(".statusline.wait")!.textContent).toContain("Hardcover is busy. Retrying in 3s.");
+      for (let i = 0; i < 3; i++) await act(async () => { vi.advanceTimersByTime(1000); });
+      expect(lists()).toHaveLength(2);
+      for (let i = 0; i < 3; i++) await act(async () => { vi.advanceTimersByTime(1000); });
+      expect(lists()).toHaveLength(2);
+      expect(wl().textContent).toContain("Hardcover is busy. Try again later.");
+      await click(button("‹ Results")!);
+      expect(resultButtons().filter((b) => !b.closest("[hidden]"))).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("the countdown's own retry lists the books and leaves focus where it was", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+    try {
+      listAnswer = () => Response.json(list({ status: "rate_limited", retryIn: 2, name: null, books: [], extras: [] }));
+      await open();
+      await search();
+      await openList();
+      const back = button("‹ Results")!;
+      back.focus();
+      listAnswer = () => Response.json(list());
+      for (let i = 0; i < 2; i++) await act(async () => { vi.advanceTimersByTime(1000); });
+      expect(lists()).toHaveLength(2);
+      expect(dialog()!.querySelectorAll(".wl-row")).toHaveLength(5);
+      expect(dialog()!.querySelector(".wl .statusline")).toBeNull();
+      expect(document.activeElement).toBe(back);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("while Hardcover is asked, the list says so over skeleton rows", async () => {
+    let release!: (r: Response) => void;
+    listAnswer = () => new Promise<Response>((r) => { release = r; }) as unknown as Response;
+    await open();
+    await search();
+    await openList();
+    const wl = () => dialog()!.querySelector(".wl")!;
+    expect(wl().querySelector('[role="status"] .statusline')!.textContent).toBe("Asking Hardcover…");
+    expect(wl().querySelectorAll(".sk").length).toBeGreaterThan(0);
+    expect(wl().querySelector(".wl-row")).toBeNull();
+    await act(async () => { release(Response.json(list())); });
+    expect(wl().textContent).not.toContain("Asking Hardcover…");
+    expect(wl().querySelectorAll(".sk")).toHaveLength(0);
+    expect(wl().querySelectorAll(".wl-row")).toHaveLength(5);
+  });
+
+  it.each([["unconfigured", "Hardcover isn't set up."], ["error", "Hardcover didn't respond."]] as const)(
+    "a list answered %s says so, with no rows", async (status, words) => {
+      listAnswer = () => Response.json(list({ status, name: null, books: [], extras: [] }));
+      await open();
+      await search();
+      await openList();
+      const wl = dialog()!.querySelector(".wl")!;
+      expect(wl.querySelector(".statusline.err")!.textContent).toContain(words);
+      expect(wl.querySelector(".wl-row")).toBeNull();
+      expect(button("Try again") !== undefined).toBe(status === "error");
+    });
+
+  it("a list Hardcover fails is an error with Try again", async () => {
+    listAnswer = () => new Response("down", { status: 500 });
+    await open();
+    await search();
+    await openList();
+    expect(dialog()!.querySelector(".wl .statusline.err")!.textContent).toContain("Hardcover didn't respond.");
+    listAnswer = () => Response.json(list());
+    const again = button("Try again")!;
+    again.focus();
+    await click(again);
+    expect(dialog()!.querySelector(".wl-row")).not.toBeNull();
+    // The button went with the error: focus is on the list's heading, not the page.
+    expect(document.activeElement).toBe(dialog()!.querySelector(".wl-head"));
+  });
+
+  it("a book checked while the add is out stays checked, and the bar counts it", async () => {
+    await open();
+    await search();
+    await click(box(TBI));
+    const ok = bulkAnswer;
+    let release!: (r: Response) => void;
+    bulkAnswer = () => new Promise<Response>((r) => { release = r; });
+    await click(addChosen());
+    await click(box(SAKEYS));
+    await act(async () => { release(await ok(bulks()[0])); });
+    expect([box(TBI).checked, box(SAKEYS).checked]).toEqual([false, true]);
+    expect(addChosen().textContent).toBe("Add 1 to Someday");
+  });
+
+  it("an add takes 100 books at most: Select all checks the first 100, and the next box won't check", async () => {
+    listAnswer = () => Response.json(list({ books: Array.from({ length: 103 }, (_, i) => listed(100 + i, `Book ${i + 1}`)), extras: [] }));
+    await open();
+    await search();
+    await openList();
+    await click(selectAll());
+    expect(boxes().filter((b) => b.checked)).toHaveLength(100);
+    expect(addChosen().textContent).toBe("Add 100 to Someday");
+    expect(bar()!.textContent).toContain("100 books at most");
+    const next = box("Book 101 by Ada Quill");
+    expect(next.getAttribute("aria-disabled")).toBe("true");
+    expect(document.getElementById(next.getAttribute("aria-describedby")!)!.textContent).toBe("100 books at most");
+    await click(next);
+    expect(next.checked).toBe(false);
+    expect(addChosen().textContent).toBe("Add 100 to Someday");
+    expect(selectAll().textContent).toBe("Select all");
+    expect(selectAll().getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("several to Coming out: with no date nothing is sent and the date field takes focus; with one it goes with them", async () => {
+    await open();
+    await search();
+    await click(chip("Coming out"));
+    await click(box(TBI));
+    await click(box(SAKEYS));
+    await click(addChosen());
+    expect(bulks()).toEqual([]);
+    const date = dialog()!.querySelector<HTMLInputElement>("#release-date")!;
+    expect(date.getAttribute("aria-invalid")).toBe("true");
+    expect(document.activeElement).toBe(date);
+    await type(date, "2027-03-04");
+    await click(addChosen());
+    expect(bulks().map((b) => b.destination)).toEqual([{ kind: "release", date: "2027-03-04" }]);
+  });
+
+  it("several to a new shelf: no name sends nothing; named, Add to becomes the shelf, and Undo takes it away again", async () => {
+    await open();
+    await search();
+    await click(chip("Shelf…"));
+    await click(button("New shelf…")!);
+    await click(box(TBI));
+    await click(box(SAKEYS));
+    await click(addChosen());
+    expect(bulks()).toEqual([]);
+    const name = dialog()!.querySelector<HTMLInputElement>("#addto-new-name")!;
+    expect(name.getAttribute("aria-invalid")).toBe("true");
+    expect(document.activeElement).toBe(name);
+    bulkAnswer = () => Response.json({
+      ok: true, destination: { kind: "shelf", shelfId: "dark-tower" }, newShelf: true, books: [], created: ["c1"],
+      added: ["c1", "the-blade-itself-joe-abercrombie"], statused: [], promoted: [], unparked: [],
+    });
+    await type(name, "Dark Tower");
+    await click(addChosen());
+    expect(bulks().map((b) => b.destination)).toEqual([{ kind: "new_shelf", name: "Dark Tower" }]);
+    expect(chip("Dark Tower").getAttribute("aria-pressed")).toBe("true");
+    expect(document.querySelector(".toast-label")!.textContent).toBe("Added 2 to Dark Tower");
+    await click(document.querySelector(".toast-undo")!);
+    expect(JSON.parse(fetchMock.mock.calls.at(-1)![1].body).newShelf).toBe(true);
+    expect(dialog()!.querySelector<HTMLInputElement>("#addto-new-name")!.value).toBe("Dark Tower");
+    expect(button("New shelf…")!.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("an open list asks again after the add and after its Undo, and a failed quiet ask leaves it up", async () => {
+    await open();
+    await search();
+    await openList();
+    await click(box("Two by Ada Quill"));
+    listAnswer = () => new Response("down", { status: 500 });
+    await click(addChosen());
+    expect(lists()).toHaveLength(2);
+    expect(dialog()!.querySelectorAll(".wl-row")).toHaveLength(5);
+    expect(dialog()!.querySelector(".wl .statusline")).toBeNull();
+    listAnswer = () => Response.json(list({ extras: [] }));
+    await click(document.querySelector(".toast-undo")!);
+    expect(lists()).toHaveLength(3);
+    expect(dialog()!.querySelectorAll(".wl-row")).toHaveLength(4);
   });
 });

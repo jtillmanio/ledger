@@ -271,7 +271,7 @@ export function QuarterStripSkeleton() {
  * loaded body, so the sheet does not jump when the code arrives. */
 export function AddBooksSheetSkeleton() {
   return (
-    <div aria-busy="true">
+    <div className="addb-sk" aria-busy="true">
       <span className="sr-only" role="status">Loading</span>
       <div aria-hidden="true">
         <span className="sk" style={{ width: "14rem", maxWidth: "100%", height: "2.125rem", marginTop: ".75rem", borderRadius: "var(--r-md)" }} />
