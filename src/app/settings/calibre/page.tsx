@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { calibreReports, calibreRuns, createdBookAuthors, notInCalibre, waitingDecisions, type CalibreRun } from "@/db/queries";
+import { bookNameDifferences, calibreReports, calibreRuns, createdBookAuthors, notInCalibre, waitingDecisions, type CalibreRun } from "@/db/queries";
 import type { SyncReport } from "@/db/calibre-sync";
 import CalibreDecide from "@/components/CalibreDecide";
+import NamedDifferently from "@/components/NamedDifferently";
 import {
   BOOK_CAP, byBook, changedNothing, columnLabel, normalizeReport, ranWhen, SKIPPED_COLUMNS_LABEL, WAITING_WORDS, type BookEntry, type Change,
 } from "@/lib/calibre-log";
+import { sourceLines } from "@/lib/source-names";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Calibre · Ledger" };
@@ -138,15 +140,16 @@ function Summary({ run, now }: { run: CalibreRun; now: Date }) {
  * native `<details>` whose summary is its Eastern date and time and its counts in, out and waiting,
  * the newest open. A run's details list each change by book: what came in, what went out, what
  * waits (the newest run's near spelling and same-title entries carry *Merge* and *Keep separate*,
- * task 4.6; an older run's stay text), the books gone from Calibre, and what the run skipped. *Not in Calibre* lists the live
+ * task 4.6; an older run's stay text), the books gone from Calibre, and what the run skipped. *Named differently* lists the books
+ * a source calls something other than the name you typed (task 5.56, TASK-290). *Not in Calibre* lists the live
  * books with no `calibre_id`. Nothing here runs a sync: the command on the PC is the only trigger.
  */
 export default async function CalibrePage() {
   const now = new Date();
   // One wave: the runs and their counts, the newest runs' reports, a created book's author as it stands
-  // today (so a stray new spelling shows) and the books with no Calibre id.
-  const [runs, missing, detailed, authors, decisions] = await Promise.all([
-    calibreRuns(), notInCalibre(), calibreReports(DETAIL_RUNS), createdBookAuthors(DETAIL_RUNS), waitingDecisions(),
+  // today (so a stray new spelling shows), the books with no Calibre id and the names that differ from yours.
+  const [runs, missing, detailed, authors, decisions, names] = await Promise.all([
+    calibreRuns(), notInCalibre(), calibreReports(DETAIL_RUNS), createdBookAuthors(DETAIL_RUNS), waitingDecisions(), bookNameDifferences(),
   ]);
   const reports = new Map(detailed.map((d) => [d.id, d.report]));
 
@@ -176,6 +179,8 @@ export default async function CalibrePage() {
           })}
         </div>
       )}
+
+      <NamedDifferently lines={sourceLines(names)} />
 
       <h2 className="s">Not in Calibre <span className="mono n">{missing.length}</span></h2>
       <div className="group">

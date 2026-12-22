@@ -224,6 +224,8 @@ test("the loading state draws the loaded rows' size (AC-5)", ONCE, async ({ page
   await looseBook();
   await open(page);
   await hydratedShell(page);
+  // *Named differently* is a client list of its own: it hydrates after the shell, and would throw the skeleton away.
+  await hydrated(page.locator("#named-differently"));
   const rows = ".calibre .crun > summary";
   const measure = (selector: string) => page.locator(selector).evaluateAll((els) =>
     els.map((el) => { const r = el.getBoundingClientRect(); return { width: r.width, height: r.height }; }));
@@ -243,6 +245,7 @@ test("the error state: a neutral line with a grey ×, a named Try again button, 
   await page.setViewportSize({ width: 360, height: 780 });
   await open(page);
   await hydratedShell(page);
+  await hydrated(page.locator("#named-differently"));
   const error = renderToStaticMarkup(createElement(CalibreError, { error: new Error("x"), reset: () => {} })).replace(/^<main[^>]*>|<\/main>$/g, "");
   await page.evaluate((html) => { document.querySelector("main")!.innerHTML = html; }, error);
   const line = page.locator(".cerror");
@@ -475,6 +478,98 @@ test("marks new author beside the first book's author, not the second's: grey te
       }
       await expectNoHorizontalScroll(page);
       await screenshot(page, info, `calibre-new-author-${width}-${colorScheme}`);
+    }
+  }
+});
+
+// ---- told when a source's name differs (task 5.56, TASK-290, D-251) -------------------------------
+
+const MINE = { id: "e2e-cal-mine", title: "E2E Calibre Sorcerer's Stone", theirs: "E2E Calibre Philosopher's Stone" };
+/** A book you named, that Calibre calls something else, and Hardcover too when asked. */
+const nameBook = (hardcover = false) => withSql(async (sql) => {
+  await sql`INSERT INTO books (id, title, title_by_hand) VALUES (${MINE.id}, ${MINE.title}, true)`;
+  await sql`INSERT INTO book_source_names (book_id, source, title, author) VALUES (${MINE.id}, 'calibre', ${MINE.theirs}, '')`;
+  if (hardcover) await sql`INSERT INTO book_source_names (book_id, source, title, author) VALUES (${MINE.id}, 'hardcover', 'E2E Calibre Hardcover Stone', '')`;
+});
+const namesRow = (page: Page) => page.locator("li.names-review");
+const waitingCount = async (page: Page) => Number(await page.locator("h2", { hasText: "Unresolved" }).locator(".more").textContent());
+
+test("the Inbox's Book names row opens the list; Keep mine on the last empties it and the row goes; Undo brings both back (5.56 AC-1, TASK-290 AC-3)", { tag: ["@at-w390-light", "@at-w1280-light"] }, async ({ page }) => {
+  await nameBook();
+  await open(page, "/inbox");
+  await expect(namesRow(page)).toContainText("1 book is named differently in Calibre");
+  const before = await waitingCount(page);
+  await expectNoAxeViolations(page, AXE);
+  const review = namesRow(page).getByRole("link", { name: "Review books named differently" });
+  await hydrated(review);
+  await review.click();
+  await expect(page).toHaveURL(/\/settings\/calibre#named-differently$/);
+  const heading = page.getByRole("heading", { name: /^Named differently/ });
+  await expect(heading).toBeInViewport();
+  const line = page.locator(`li[data-book="${MINE.id}"]`);
+  await expect(line).toContainText(`Calibre calls this “${MINE.theirs}”`);
+  await expectNoAxeViolations(page, AXE);
+
+  const keep = line.getByRole("button", { name: `Keep mine, not Calibre's: ${MINE.title}` });
+  await hydrated(keep);
+  await keep.click();
+  await expect(line).toHaveCount(0);
+  await expect(page.getByText("No book is named differently.")).toBeVisible();
+  await expect(heading).toBeFocused();
+  await open(page, "/inbox");
+  await expect(namesRow(page)).toHaveCount(0);
+  expect(await waitingCount(page)).toBe(before - 1);
+
+  // Kept and undone without leaving the page: the row is back.
+  await withSql((sql) => sql`UPDATE book_source_names SET hidden = false WHERE book_id = ${MINE.id}`);
+  await open(page);
+  await hydrated(keep);
+  await keep.click();
+  await expect(line).toHaveCount(0);
+  await page.locator(".toast").getByRole("button", { name: "Undo" }).click();
+  await expect(line).toBeVisible();
+  await open(page, "/inbox");
+  await expect(namesRow(page)).toBeVisible();
+  expect(await waitingCount(page)).toBe(before);
+});
+
+test("the row, the list and the sheet's lines meet the UX floor at every width, light and dark: 44px verbs, grey, contrast, axe, screenshots (TASK-290 AC-5)", ONCE, async ({ page }, info) => {
+  await nameBook(true);
+  for (const [name, path, scope] of [
+    ["inbox", "/inbox", ".names-review"], ["list", "/settings/calibre#named-differently", ".names"], ["sheet", `/book/${MINE.id}`, ".detail"],
+  ] as const) {
+    await open(page, path);
+    const at = page.locator(scope);
+    await hydratedShell(page);
+    if (name !== "inbox") {
+      await expect(at.locator(".source-line")).toHaveCount(2);
+      // Streamed in hidden first: shown and live before anything is measured.
+      await expect(at.locator(".source-line").last()).toBeVisible();
+      await hydrated(at.locator(".source-line button").last());
+    }
+    for (const [width, height] of [[360, 780], [390, 844], [412, 915], [768, 1024], [1024, 768], [1280, 800]] as const) {
+      const where = `${name} ${width}px`;
+      await page.setViewportSize({ width, height });
+      const controls = name === "inbox" ? at.locator("a") : at.locator(".source-line button");
+      expect(await controls.count(), where).toBe(name === "inbox" ? 1 : 4);
+      for (const c of await controls.all()) {
+        const box = (await c.boundingBox())!;
+        expect(Math.min(box.width, box.height), where).toBeGreaterThanOrEqual(width < 768 ? 44 : 24);
+        const style = await computedStyle(c, ["background-color", "color", "border-color"]);
+        for (const token of ["--danger", "--danger-soft"]) expect(Object.values(style), where).not.toContain(await tokenColour(page, token));
+      }
+      await expectNoHorizontalScroll(page);
+      await controls.first().scrollIntoViewIfNeeded();
+      // This test is pinned to one project, so contrast is read in each theme here.
+      for (const colorScheme of ["dark", "light"] as const) {
+        await page.emulateMedia({ colorScheme });
+        if (name !== "inbox") {
+          expect((await computedStyle(at.locator(".source-says").first(), ["color"])).color, where).toBe(await tokenColour(page, "--muted"));
+        }
+        expect(await contrastFailures(page), `${where} ${colorScheme}`).toEqual([]);
+        await expectNoAxeViolations(page, colorScheme === "dark" ? ["color-contrast"] : AXE, scope);
+        await screenshot(page, info, `source-names-${name}-${width}-${colorScheme}`);
+      }
     }
   }
 });

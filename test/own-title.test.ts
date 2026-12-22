@@ -4,7 +4,9 @@
 // what Hardcover and Calibre call it (book_source_names), so it never makes a
 // second one, and never replaces your name; *Use Calibre's* takes a source's name
 // back, with its Undo; whether a name differs is derived (bookNameDifferences).
-// The fields are TASK-289's and the notices TASK-290's.
+// *Keep mine* hides a difference until the source's name changes (TASK-290). The
+// fields are TASK-289's (test/book-name.test.ts), the Inbox row and the Calibre
+// page's list test/calibre-page.test.tsx's.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";
 import type { CalibreRecord, SyncResult } from "../src/db/calibre-sync";
@@ -74,11 +76,13 @@ async function sources(bookId: string) {
   return [...await sql`SELECT source, title, author, hidden FROM book_source_names WHERE book_id = ${bookId} ORDER BY source`];
 }
 
-const differences = (bookId?: string) => queries.bookNameDifferences(bookId);
+/** What is listed, without the book's own title and `hidden`, which the last test reads. */
+const differences = async (bookId?: string) => (await queries.bookNameDifferences(bookId))
+  .map(({ bookId: id, source, field, yours, theirs }) => ({ bookId: id, source, field, yours, theirs }));
 
-/** *Keep mine* is TASK-290's write; the stored half of it, here. */
-async function keepMine(bookId: string, source: string) {
-  await sql`UPDATE book_source_names SET hidden = true WHERE book_id = ${bookId} AND source = ${source}`;
+/** *Keep mine* on a source's title, as its line showed it. */
+async function keepMine(bookId: string, source: "calibre" | "hardcover", title = PHILOSOPHER) {
+  expect(await writes.keepBookName(bookId, source, { title })).toBe(true);
 }
 
 function changeOf(r: Awaited<ReturnType<typeof writes.useSourceName>>): NameChange {
@@ -179,6 +183,58 @@ describe("AC-1: your own title on a Hardcover book, through every sync", () => {
     await writes.setBookName(id, { title: "Sorcerer's Stone" });
     expect(await writes.undoBookName(first)).toBe(false);
     expect(await bookRow(id)).toMatchObject({ title: "Sorcerer's Stone" });
+  });
+});
+
+describe("Keep mine and its undo (TASK-290)", () => {
+  it("hides that source alone, leaving your name; Undo lists it again", async () => {
+    const id = await addTyped();
+    await sync(record(7, PHILOSOPHER));
+    const before = await bookRow(id);
+    await keepMine(id, "calibre");
+    expect((await differences()).map((d) => d.source)).toEqual(["hardcover"]);
+    expect(await bookRow(id)).toEqual(before);
+    // The sheet still has it, marked, so its form can offer *Use Calibre's*.
+    expect((await queries.bookNameDifferences(id, { hidden: true })).map((d) => [d.source, d.title, d.hidden]))
+      .toEqual([["calibre", SORCERER, true], ["hardcover", SORCERER, false]]);
+    expect(await writes.unkeepBookName(id, "calibre")).toBe(true);
+    expect((await differences()).map((d) => d.source)).toEqual(["calibre", "hardcover"]);
+  });
+
+  it("is refused, hiding nothing, for a name the source no longer uses, title or author, and for a source with none", async () => {
+    const id = await addTyped();
+    expect(await writes.keepBookName(id, "calibre", { title: PHILOSOPHER })).toBe(false);
+    expect(await writes.unkeepBookName(id, "calibre")).toBe(false);
+    await sync(record(7, PHILOSOPHER));
+    await sync(record(7, "Philosopher's Stone", "Jo Rowling"));
+    expect(await writes.keepBookName(id, "calibre", { title: PHILOSOPHER })).toBe(false);
+    expect(await writes.keepBookName(id, "calibre", { title: "Philosopher's Stone", author: ROWLING })).toBe(false);
+    expect((await sources(id)).map((s) => s.hidden)).toEqual([false, false]);
+    expect(await writes.keepBookName(id, "calibre", { title: "Philosopher's Stone", author: "Jo Rowling" })).toBe(true);
+  });
+
+  it("a soft-deleted book is null for both, and nothing changes", async () => {
+    const id = await addTyped();
+    await sql`UPDATE books SET deleted_at = now() WHERE id = ${id}`;
+    expect(await writes.keepBookName(id, "hardcover", { title: PHILOSOPHER })).toBeNull();
+    expect(await writes.unkeepBookName(id, "hardcover")).toBeNull();
+    expect((await sources(id)).map((s) => s.hidden)).toEqual([false]);
+  });
+});
+
+describe("Use Calibre's when its title and author both differ (TASK-290)", () => {
+  it("takes both in one write, neither yours any more, and one Undo puts both back", async () => {
+    const id = await addTyped();
+    await sync(record(7, PHILOSOPHER));
+    // The author is still Calibre's, so there are not two of yours to take.
+    expect(await writes.useSourceName(id, "calibre", "both")).toBeNull();
+    await writes.setBookName(id, { author: "Jo Rowling" });
+    const mine = await bookRow(id);
+    const used = changeOf(await writes.useSourceName(id, "calibre", "both"));
+    expect(await bookRow(id)).toMatchObject({ title: PHILOSOPHER, author: ROWLING, title_by_hand: false, author_by_hand: false });
+    expect(await differences()).toEqual([]);
+    expect(await writes.undoBookName(used)).toBe(true);
+    expect(await bookRow(id)).toEqual(mine);
   });
 });
 

@@ -1,14 +1,14 @@
 ---
 id: TASK-290
 title: 5.56 Your own title or author on a Hardcover book (3 of 3) — told when a source's name differs
-status: Ready
+status: In progress
 depends_on: [TASK-288, TASK-289]
 size: M
 model: sonnet
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 75697f7d
 ---
 
 # TASK-290 — 5.56 Your own title or author on a Hardcover book (3 of 3) — told when a source's name differs
@@ -75,7 +75,38 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+_Approved by the owner at the start of the session ("approve plan with recommendations"), 2026-12-22. The session ran on Opus, not the task's `model: sonnet`: the owner asked for no stops._
+
+**Recommendations taken**
+
+- **The list is a section of `/settings/calibre`**, *Named differently*, between *Sync runs* and *Not in Calibre*, not a page of its own. The Inbox's **Review** opens it there (`#named-differently`). Empty, it says so.
+- **The Inbox row is titled *Book names***, its line *2 books are named differently in Calibre* (*in Hardcover*, or *in Calibre or Hardcover* when both have one), so it can't be read as TASK-263's *Calibre* row (*3 books waiting for a decision*).
+- **One line a source.** `hidden` is one flag per book and source, so a source whose title and author both differ is one line, *Calibre calls this “…” by …*; *Keep mine* hides both and *Use Calibre's* takes both, in one write with one Undo.
+- **Keep mine names what it hides**: it sends the names the line showed and is refused once the source's name has changed since, so a name never seen is never hidden.
+- The sheet's form keeps its own *Use Calibre's* after *Keep mine* (TASK-289): the notice goes, the way back stays.
+- Not split again though it passes 8 files: it is 3 of 3 already, has no migration, and both places share one line component.
+
+**Steps**
+
+1. `src/db/queries.ts`: `bookNameDifferences` also answers the book's title and `hidden`; `bookDetail`'s names say which are hidden.
+2. `src/db/writes.ts`: `keepBookName` (*Keep mine*), `unkeepBookName` (its undo), and `useSourceName` takes `both`.
+3. Routes: `POST` and `DELETE /api/books/name/keep` (new); `/api/books/name` accepts `field: 'both'`.
+4. `src/lib/source-names.ts` (new): a book's rows as one line a source, and the wording.
+5. `SourceNameLine` (new), in the sheet's hero (`BookName`) and in the Calibre page's list (`NamedDifferently`, new).
+6. The Inbox row, its query in the page's one wave.
+7. Redraw `capture`, `calibre` and `bookdetail`; tests throughout.
+
+**Files:** the ones above, `src/app/inbox/page.tsx`, `src/lib/inbox.ts`, `src/app/settings/calibre/page.tsx` and `loading.tsx`, `src/components/BookName.tsx`, `src/app/globals.css`, `design/mockups.html`, `design/mockups-index.md`, `.claude/rules/schema.md` (the new write), the tests below.
+
+**Test strategy**
+
+- AC-1: `test/own-title.test.ts` (listed, *Keep mine*, returned, *Use Calibre's*, Undo), `test/e2e/calibre-page.spec.ts` (the Inbox row opens the list and goes once it is empty, 390 and 1280px, axe).
+- AC-2: `test/calibre-page.test.tsx` (the Inbox counts the book once), `test/book-detail.test.tsx` (a line each).
+- AC-3: `test/calibre-page.test.tsx` (row and heading, Undo), the browser flow.
+- AC-4: `test/own-title.test.ts`, `test/calibre-page.test.tsx`.
+- AC-5: `test/e2e/calibre-page.spec.ts` at every `ui.viewports` width, light and dark.
+
+**Follow-ups:** a note for TASK-263 (the Inbox's query count, the two rows' wording); a candidate decision (one line a source, where the list lives).
 
 ## Review log
 

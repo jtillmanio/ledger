@@ -5,37 +5,14 @@ import { useLayoutEffect, useRef, useState } from "react";
 import BookPlace from "@/components/BookPlace";
 import NameFields, { type Name, type NameErrors } from "@/components/NameFields";
 import { SheetHeading } from "@/components/RouteSheet";
+import { NameGone, NameRefused, sendName } from "@/components/sendName";
+import SourceNameLine from "@/components/SourceNameLine";
 import { useUndo } from "@/components/Undo";
 import type { SourceName } from "@/db/queries";
-import type { NameChange } from "@/db/writes";
 import { subParts } from "@/lib/format";
+import { lineKey, SOURCES, sourceLines, type SourceLine } from "@/lib/source-names";
 
 type Shown = { title: string; author: string | null; authorId: string | null };
-
-const SOURCES = { hardcover: "Hardcover", calibre: "Calibre" } as const;
-
-/** Why a name write was refused, in the route's words, and the field to say it under. */
-class NameRefused extends Error {
-  constructor(message: string, readonly field: "title" | "author") { super(message); }
-}
-
-/** The app answered and said no: its words, since trying again over a better connection won't help. */
-class NameGone extends Error {}
-
-async function send(method: "POST" | "DELETE", body: unknown): Promise<NameChange | null> {
-  const res = await fetch("/api/books/name", {
-    method, headers: { "content-type": "application/json" }, body: JSON.stringify(body),
-  });
-  const answer = await res.json().catch(() => ({})) as { change?: NameChange | null; reason?: string; error?: string; field?: "title" | "author" };
-  if (method === "POST" && answer.error && (answer.reason === "taken" || answer.field)) {
-    throw new NameRefused(answer.error, answer.field ?? "title");
-  }
-  if (answer.error && (res.status === 404 || res.status === 409)) {
-    throw new NameGone(res.status === 404 ? "This book is no longer in your library." : answer.error);
-  }
-  if (!res.ok) throw new Error(`name failed: ${res.status}`);
-  return answer.change ?? null;
-}
 
 /**
  * The book sheet's hero (task 3.5): its cover, title, author and what follows them (`children`), with *Edit title or
@@ -44,6 +21,10 @@ async function send(method: "POST" | "DELETE", body: unknown): Promise<NameChang
  * that is yours, each source that calls it something else shows its name with *Use Hardcover's* or *Use Calibre's*: the
  * book takes it, and later syncs update it again; Undo puts yours back. A name another book has is refused under the
  * title. A save that fails keeps the text typed, and *Save* becomes *Retry*.
+ *
+ * With the form closed, each source that calls it something else has a grey line under the hero, *Calibre calls this
+ * “…”*, with *Keep mine* and *Use Calibre's* (TASK-290, `SourceNameLine`). *Keep mine* takes the line away until the
+ * source's name changes; the form still offers that source's name.
  */
 export default function BookName({ bookId, title, author, authorId, names, cover, children }: {
   bookId: string; title: string; author: string | null; authorId: string | null;
@@ -55,6 +36,8 @@ export default function BookName({ bookId, title, author, authorId, names, cover
   const { push } = useUndo();
   /** The name a write just left, until the refresh brings it. */
   const [over, setOver] = useState<Shown | null>(null);
+  /** The sources' lines a press has answered, until the refresh brings the names without them. */
+  const [answered, setAnswered] = useState<string[]>([]);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<NameErrors>({});
@@ -68,6 +51,7 @@ export default function BookName({ bookId, title, author, authorId, names, cover
   if (stored !== seen) {
     setSeen(stored);
     setOver(null);
+    setAnswered([]);
   }
   const shown: Shown = over ?? { title, author, authorId };
 
@@ -92,7 +76,7 @@ export default function BookName({ bookId, title, author, authorId, names, cover
     setErrors({});
     setFailed(null);
     try {
-      const change = await send("POST", { bookId, ...body });
+      const change = await sendName("POST", { bookId, ...body });
       close();
       if (!change) return;
       setOver({ ...to, authorId: change.now.authorId });
@@ -100,7 +84,7 @@ export default function BookName({ bookId, title, author, authorId, names, cover
       push({
         label, detail: to.title,
         undo: async () => {
-          await send("DELETE", { change });
+          await sendName("DELETE", { change });
           setOver(was);
           router.refresh();
         },
@@ -121,6 +105,20 @@ export default function BookName({ bookId, title, author, authorId, names, cover
     // Nothing changed is nothing to write: *Save* then closes as *Cancel* does.
     if (Object.keys(changed).length === 0) return close();
     void write(changed, typed, "title" in changed && "author" in changed ? "Title and author saved" : "title" in changed ? "Title saved" : "Author saved");
+  }
+
+  const lines = sourceLines(names.filter((n) => !n.hidden).map((n) => ({ ...n, bookId, title: shown.title })));
+
+  /** A line answered: it goes at once, and focus with it to the hero's own button. A name taken shows; it was every source's difference. */
+  function onAnswered(line: SourceLine, authorId?: string | null) {
+    const was = shown;
+    opener.current?.focus();
+    setAnswered((a) => [...a, ...(authorId === undefined ? [line] : lines).map(lineKey)]);
+    if (authorId !== undefined) setOver({ title: line.theirs.title ?? was.title, author: line.theirs.author ?? was.author, authorId });
+    return () => {
+      setAnswered((a) => authorId === undefined ? a.filter((k) => k !== lineKey(line)) : []);
+      if (authorId !== undefined) setOver(was);
+    };
   }
 
   const theirs = (field: "title" | "author") => names.filter((n) => n.field === field).map((n) => {
@@ -155,6 +153,9 @@ export default function BookName({ bookId, title, author, authorId, names, cover
           )}
         </div>
       </div>
+      {!editing && lines.filter((l) => !answered.includes(lineKey(l))).map((l) => (
+        <SourceNameLine key={lineKey(l)} line={l} onAnswered={onAnswered} />
+      ))}
       {editing && (
         <NameFields name={{ title: shown.title, author: shown.author ?? "" }} of={shown.title} save="Save" saving={saving}
           errors={errors} failed={failed?.why} retry={failed?.retry ?? false} under={theirs} onSave={save}

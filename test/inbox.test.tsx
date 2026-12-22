@@ -36,6 +36,8 @@ vi.mock("@/db/queries", () => ({
   endedQuarterInHand: async () => false,
   // No series waits for its one review, so no *Series you've started* row (task 5.37, TASK-218; test/inbox.test.ts has it).
   startedSeriesCount: async () => 0,
+  // No source calls a book otherwise, so no *Book names* row (task 5.56, TASK-290; test/calibre-page.test.tsx has the row).
+  bookNameDifferences: async () => [],
 }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

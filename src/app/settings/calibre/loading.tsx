@@ -1,5 +1,5 @@
 // Painted the moment a tap lands (task 0.9; task 4.4): the Calibre page's loaded geometry in --sunk,
-// the heading, the lede, a few run rows and the *Not in Calibre* row, so nothing jumps when the log arrives.
+// the heading, the lede, a few run rows, *Named differently* (empty) and the *Not in Calibre* row, so nothing jumps when the log arrives.
 export default function Loading() {
   return (
     <main aria-busy="true">
@@ -20,6 +20,8 @@ export default function Loading() {
             </div>
           ))}
         </div>
+        <span className="sk sk-line sk-head" style={{ width: "8rem" }} />
+        <div className="group"><p className="cnone names-none"><span className="sk sk-cnt" style={{ width: "11rem" }} /></p></div>
         <span className="sk sk-line sk-head" style={{ width: "6rem" }} />
         <div className="group">
           <div className="crun crun-flat">

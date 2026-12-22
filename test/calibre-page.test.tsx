@@ -328,6 +328,77 @@ describe("the Calibre page (AC-1 browser clauses, AC-2, AC-4)", () => {
   });
 });
 
+describe("told when a source's name differs (task 5.56, TASK-290)", () => {
+  const page = async () => {
+    const Page = (await import("../src/app/settings/calibre/page")).default;
+    return renderToStaticMarkup(<UndoProvider>{await Page()}</UndoProvider>);
+  };
+  const inbox = async () => {
+    const Inbox = (await import("../src/app/inbox/page")).default;
+    return renderToStaticMarkup(<UndoProvider>{await Inbox()}</UndoProvider>);
+  };
+  const heading = (html: string) => Number(/<h2 class="s">Unresolved<span class="more">(\d+)<\/span><\/h2>/.exec(html)?.[1]);
+  /** The heading's count with no name to tell you about: the note, and a *Plan* row on the days the next quarter is due. */
+  let quiet: number;
+  const row = (html: string) => /<li class="row note names-review">.*?<\/li>/.exec(html)?.[0] ?? null;
+  /** *Named differently*, from its heading to the next one. */
+  const section = (html: string) => html.slice(html.indexOf('id="named-differently"'), html.indexOf("Not in Calibre"));
+  const names = (bookId: string, source: string, title: string, author = "N. K. Jemisin") =>
+    sql`INSERT INTO book_source_names (book_id, source, title, author) VALUES (${bookId}, ${source}, ${title}, ${author})`;
+
+  beforeEach(async () => {
+    await sql`INSERT INTO inbox (user_id, raw_text) VALUES (${USER}, 'a note')`;
+    await sql`UPDATE books SET title_by_hand = true WHERE id IN ('b1', 'b2', 'gone')`;
+    quiet = heading(await inbox());
+  });
+
+  it("a book both sources name differently has a line for each and counts once, in the Inbox and the list's heading (AC-2)", async () => {
+    await names("b1", "calibre", "Fifth Season, The");
+    await names("b1", "hardcover", "Season Five");
+    const html = await inbox();
+    expect(row(html)).toMatch(
+      /<span class="rt">Book names<\/span>.*<span class="bdg dn">books<\/span> 1 book is named differently in Calibre or Hardcover<.*<a [^>]*href="\/settings\/calibre#named-differently"[^>]*>Review<\/a>/);
+    expect(row(html)).toContain('aria-label="Review books named differently"');
+    expect(row(html)).not.toMatch(/danger/);
+    expect(heading(html)).toBe(quiet + 1);
+    // The dashboards' chip still counts notes only.
+    expect(await q.inboxCount(USER)).toBe(1);
+
+    const list = section(await page());
+    expect(list).toMatch(/Named differently <span class="mono n">1<\/span>/);
+    expect(list.match(/<li /g)).toHaveLength(1);
+    expect(list).toContain("Calibre calls this “Fifth Season, The”");
+    expect(list).toContain("Hardcover calls this “Season Five”");
+  });
+
+  it("two books in Calibre make one row; Keep mine on the last takes it away and the heading drops by one; Undo brings both back (AC-3)", async () => {
+    const writes = await import("../src/db/writes");
+    await names("b1", "calibre", "Fifth Season, The");
+    await names("b2", "calibre", "Gideon", "Tamsyn Muir");
+    expect(row(await inbox())).toContain("2 books are named differently in Calibre<");
+    expect(await writes.keepBookName("b2", "calibre", { title: "Gideon" })).toBe(true);
+    expect(row(await inbox())).toContain("1 book is named differently in Calibre<");
+    expect(heading(await inbox())).toBe(quiet + 1);
+    expect(await writes.keepBookName("b1", "calibre", { title: "Fifth Season, The" })).toBe(true);
+    let html = await inbox();
+    expect(row(html)).toBeNull();
+    expect(heading(html)).toBe(quiet);
+    expect(section(await page())).toContain("No book is named differently.");
+    expect(await writes.unkeepBookName("b1", "calibre")).toBe(true);
+    html = await inbox();
+    expect(row(html)).toContain("1 book is named differently in Calibre<");
+    expect(heading(html)).toBe(quiet + 1);
+  });
+
+  it("a soft-deleted book with a difference is not counted or listed (AC-4)", async () => {
+    await names("gone", "calibre", "Another Name");
+    const html = await inbox();
+    expect(row(html)).toBeNull();
+    expect(heading(html)).toBe(quiet);
+    expect(section(await page())).toContain("No book is named differently.");
+  });
+});
+
 describe("Settings (AC-4)", () => {
   const render = async () => {
     const Page = (await import("../src/app/settings/page")).default;

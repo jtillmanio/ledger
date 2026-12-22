@@ -10,7 +10,7 @@ const REQUIRED = { title: "Title is required", author: "Author is required" } as
 
 /**
  * A book's own title or author (task 5.56, D-251), from its sheet. POST `{ bookId, title?, author? }` stores the name
- * as yours; `{ bookId, use: 'hardcover' | 'calibre', field: 'title' | 'author' }` takes that source's name back. Answers
+ * as yours; `{ bookId, use: 'hardcover' | 'calibre', field: 'title' | 'author' | 'both' }` takes that source's name back. Answers
  * `{ change }`, which DELETE sends back to undo it; null when the name was already that. An empty title or author is a
  * 400 with its `field`; the book's own author spelled another way is a 409 with `field: 'author'`; a title and author another book has is a 409 `{ reason: 'taken', error, bookId }` (D-61); a
  * source with nothing to take, or none because the book is gone, is a 409; a missing book is otherwise a 404. A refusal writes nothing.
@@ -24,8 +24,8 @@ export async function POST(req: Request) {
 
   if ("use" in body) {
     const { use, field } = body;
-    if ((use !== "hardcover" && use !== "calibre") || (field !== "title" && field !== "author")) {
-      return bad("use is 'hardcover' or 'calibre', and field 'title' or 'author'");
+    if ((use !== "hardcover" && use !== "calibre") || (field !== "title" && field !== "author" && field !== "both")) {
+      return bad("use is 'hardcover' or 'calibre', and field 'title', 'author' or 'both'");
     }
     const taken = await takeSourceName(bookId, use, field);
     if (!taken) return NextResponse.json({ error: "There is no name to take. The book has changed since." }, { status: 409 });

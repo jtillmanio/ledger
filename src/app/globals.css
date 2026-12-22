@@ -897,6 +897,11 @@ body:has(.actionbar){--actionbar-h:68px}               /* 12 + 44 + 12 */
 .name-actions .btn{flex:0 0 auto}
 .name-source{display:flex;flex-wrap:wrap;align-items:center;gap:.375rem .75rem;margin-top:.5rem}
 .name-source span.small{flex:1 1 10rem;min-width:0;overflow-wrap:anywhere}
+/* What a source calls a book whose name is yours (TASK-290), under the sheet's hero and in the Calibre page's list. */
+.source-line{display:flex;flex-wrap:wrap;align-items:center;gap:.375rem .75rem;margin-top:.5rem}
+.source-says{flex:1 1 14rem;min-width:0;overflow-wrap:anywhere;font-size:.8125rem;color:var(--muted)}
+.source-verbs{display:flex;flex-wrap:wrap;gap:.5rem;flex:0 0 auto}
+.source-line .neutral-error{flex:1 1 100%;margin:0}
 .row.res:has(>.name-form){flex-wrap:wrap}
 .row.res>.name-form{flex:1 1 100%;min-width:0}
 .res-theirs{overflow-wrap:anywhere}
@@ -909,7 +914,7 @@ body:has(.actionbar){--actionbar-h:68px}               /* 12 + 44 + 12 */
 @media (max-width:767px){
   /* Above .opts .opt's 32px, which comes later in the file. */
   .detail-meta>.sk-nameedit{height:44px}
-  .name-edit,.name-form .btn,.res-btns .res-name,.name-form input.txt{min-height:44px}
+  .name-edit,.source-line .btn,.name-form .btn,.res-btns .res-name,.name-form input.txt{min-height:44px}
   .opts.owned-toggles .opt,.book-note-edit,.book-note-actions .btn,.detail .frow .detail-act,
   .copies .btn,.copies .opts .opt,.copies .menu .opt{min-height:44px}
 }
@@ -2178,7 +2183,7 @@ textarea.txt.capture-field[aria-invalid="true"]{border-color:var(--danger)}
 .row.note .rt{font-weight:500;font-size:.875rem;overflow-wrap:anywhere}
 .row.note .btn{flex:0 0 auto;min-height:32px;text-decoration:none}
 /* The *Plan Q1 2027* row's button (task 5.34, TASK-212) is a thumb target on the phone: 44px, as a row's primary action. */
-@media (max-width:767px){ .row.note.plan-reminder .btn,.row.note.close-review .btn,.row.note.started-review .btn{min-height:44px} }
+@media (max-width:767px){ .row.note.plan-reminder .btn,.row.note.close-review .btn,.row.note.started-review .btn,.row.note.names-review .btn{min-height:44px} }
 .resolve{display:flex;flex-direction:column;align-items:flex-end;gap:.375rem;flex:0 0 auto}
 .resolve-pick{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.375rem}
 .resolve-pick .chip{display:inline-flex;align-items:center;min-height:32px;color:var(--ink);font:inherit;font-size:.8125rem}
@@ -2279,6 +2284,10 @@ textarea.txt.capture-field[aria-invalid="true"]{border-color:var(--danger)}
 .clines{list-style:none;margin:.125rem 0 0;padding:0;font-size:.8125rem;color:var(--ink-2)}
 .cnone{margin:0;padding:.25rem .875rem .75rem;color:var(--muted);font-size:.8125rem}
 .cbody .cnone{padding:.25rem 0}
+.cnone.names-none{padding:.75rem .875rem}
+.names-why{margin:0 0 .5rem}
+.names-head{scroll-margin-top:calc(var(--bar-h) + 1rem)}
+.names li{padding:.625rem .875rem}
 .cempty,.cerror{background:var(--raise);border:1px solid var(--rule);border-radius:var(--r-lg);padding:1.25rem .875rem;color:var(--muted);font-size:.8125rem}
 .cempty b{display:block;color:var(--ink);font-weight:600;font-size:.875rem;margin-bottom:.25rem}
 .cempty p{margin:0}

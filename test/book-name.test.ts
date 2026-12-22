@@ -17,6 +17,7 @@ vi.mock("@/lib/auth", async (importOriginal) => ({
 const sql = testSql();
 let route: typeof import("../src/app/api/books/name/route");
 let queries: typeof import("../src/db/queries");
+let keep: typeof import("../src/app/api/books/name/keep/route");
 let calibre: typeof import("../src/db/calibre-sync");
 let appSql: { end: () => Promise<void> };
 
@@ -24,6 +25,7 @@ beforeAll(async () => {
   // src/db reads DATABASE_URL at import time: point it at the TEST database first.
   process.env.DATABASE_URL = requireTestUrl();
   route = await import("../src/app/api/books/name/route");
+  keep = await import("../src/app/api/books/name/keep/route");
   queries = await import("../src/db/queries");
   calibre = await import("../src/db/calibre-sync");
   appSql = (await import("../src/db")).sql;
@@ -49,8 +51,8 @@ afterAll(async () => {
   await sql.end();
 });
 
-async function call(method: "POST" | "DELETE", body: unknown) {
-  const res = await route[method](new Request("http://test/api/books/name", {
+async function call(method: "POST" | "DELETE", body: unknown, to: typeof route | typeof keep = route) {
+  const res = await to[method](new Request("http://test/api/books/name", {
     method, body: JSON.stringify(body), headers: { "content-type": "application/json" },
   }));
   return { status: res.status, body: await res.json() };
@@ -138,11 +140,13 @@ describe("Use Hardcover's and Use Calibre's", () => {
     const names = async () => (await queries.bookDetail(USER, "hp1"))!.names;
     expect(await names()).toEqual([]);
     await call("POST", { bookId: "hp1", title: SORCERER });
-    const listed = [{ source: "hardcover", field: "title", theirs: PHILOSOPHER }];
-    expect(await names()).toEqual(listed);
-    await sql`UPDATE book_source_names SET hidden = true`;
+    const listed = { source: "hardcover", field: "title", theirs: PHILOSOPHER };
+    expect(await names()).toEqual([{ ...listed, hidden: false }]);
+    expect(await call("POST", { bookId: "hp1", source: "hardcover", title: PHILOSOPHER }, keep)).toEqual({ status: 200, body: { ok: true } });
     expect(await queries.bookNameDifferences("hp1")).toEqual([]);
-    expect(await names()).toEqual(listed);
+    expect(await names()).toEqual([{ ...listed, hidden: true }]);
+    expect(await call("DELETE", { bookId: "hp1", source: "hardcover" }, keep)).toEqual({ status: 200, body: { ok: true } });
+    expect(await names()).toEqual([{ ...listed, hidden: false }]);
     await call("POST", { bookId: "hp1", title: PHILOSOPHER });
     expect(await names()).toEqual([]);
   });
@@ -154,6 +158,30 @@ describe("Use Hardcover's and Use Calibre's", () => {
     expect(await name()).toEqual(THEIRS);
     await call("DELETE", { change: took.body.change });
     expect(await name()).toMatchObject({ title: SORCERER, title_by_hand: true });
+  });
+});
+
+describe("POST and DELETE /api/books/name/keep (TASK-290)", () => {
+  it("a name the source no longer uses is a 409 that says so, a missing book a 404, a body that names nothing a 400; each hides nothing", async () => {
+    await call("POST", { bookId: "hp1", title: SORCERER });
+    expect(await call("POST", { bookId: "hp1", source: "hardcover", title: "Another" }, keep))
+      .toEqual({ status: 409, body: { error: "Hardcover's name for this book has changed. Check it and choose again." } });
+    expect((await call("DELETE", { bookId: "hp1", source: "calibre" }, keep)).status).toBe(409);
+    for (const method of ["POST", "DELETE"] as const) {
+      expect((await call(method, { bookId: "none", source: "hardcover", title: PHILOSOPHER }, keep)).status).toBe(404);
+      expect((await call(method, { bookId: "hp1", source: "elsewhere", title: PHILOSOPHER }, keep)).status).toBe(400);
+      expect((await call(method, null, keep)).status).toBe(400);
+    }
+    for (const shown of [{}, { title: "" }, { title: 7 }, { title: PHILOSOPHER, author: null }]) {
+      expect((await call("POST", { bookId: "hp1", source: "hardcover", ...shown }, keep)).status, JSON.stringify(shown)).toBe(400);
+    }
+    expect([...await sql`SELECT hidden FROM book_source_names`]).toEqual([{ hidden: false }]);
+  });
+
+  it("field 'both' takes the source's title and author together", async () => {
+    await call("POST", { bookId: "hp1", title: SORCERER, author: "Joanne Rowling" });
+    expect((await call("POST", { bookId: "hp1", use: "hardcover", field: "both" })).status).toBe(200);
+    expect(await name()).toEqual(THEIRS);
   });
 });
 
