@@ -1581,7 +1581,7 @@ describe("Edit title or author (task 5.56, TASK-289)", () => {
   it("with only the title typed, the author takes your library's spelling and is not sent as one you typed", async () => {
     const sent: unknown[] = [];
     bulkAnswer = (body) => { sent.push(...body.picked); return Response.json({ error: "no" }, { status: 400 }); };
-    spelled = "Marcus  Sakey Jr";
+    spelled = "Marcus Sakey Jr";
     await open();
     await search();
     await click(row().querySelector('input[type="checkbox"]')!);
