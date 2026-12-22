@@ -797,7 +797,9 @@ and notes where it went.
       *after the switch:* two sentences in the architecture doc; the code, the mockup and `mockups-index.md`
       already say it.
       *Approved 2026-12-15 → `docs/02-architecture.md` § 5, both rows (with `?dir=`, which the pages also read).*
-- [ ] Record a decision: the book's own author typed with other punctuation, accents or capitals (*J. K.* for *J.K. Rowling*) is refused on the sheet with the spelling on file, and an add uses that spelling. An author is one slug, and renaming one would change all of their books. Say if you want a way to respell an author (from TASK-289, PR #530)
+- [ ] Record a decision: the book's own author typed with other punctuation, accents or capitals (*J. K.* for *J.K. Rowling*) is refused on the sheet with the spelling on file, and an add uses that spelling. An author is one slug, and renaming one would change all of their books. Say if you want a way to respell an author (from TASK-289, PR #530).
+      *after the switch:* the rule is built and written in `.claude/rules/schema.md`; only recording it, or asking for
+      something else, waits, and nothing in the final load depends on it
 
 ---
 
