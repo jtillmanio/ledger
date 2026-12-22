@@ -1,14 +1,14 @@
 ---
 id: TASK-304
 title: 5.63 Finish a series: what's left, and how long it takes (1 of 2) — what's left, and planning it
-status: Ready
+status: In progress
 depends_on: [TASK-300]
 size: M
 model: opus
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 75697f7d
 ---
 
 # TASK-304 — 5.63 Finish a series: what's left, and how long it takes (1 of 2) — what's left, and planning it
@@ -67,11 +67,33 @@ the sheet, moving the line by keyboard changes both figures; axe passes.
 
 ## Follow-ups
 
-_Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+- Decision: what finishing a series counts, plans and leaves out → docs/review/decisions.md § D-269 (approved at plan)
+- The route's shape, and the pure functions the line's control needs → docs/tasks/TASK-305-finish-series-screen.md § Context (approved at plan)
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved 2026-12-22 (owner, in the session's instructions: "approve plan with recommendations").
+
+**Steps**
+
+1. **`src/lib/finish-series.ts` (new, no database import).** `splitSeries`: the books to plan in series order while they fit the room; the first that doesn't, or has no word count, and all after it go in the bare year (`restYear`: the next year for a fourth quarter). `outOfOrder`: each planned book that would come before an earlier one, for any line, so TASK-305 can call it as the line moves. `waitsForMore`: D-228's *done*, asked of the books listed. `splitProblem`: a sent split against the series as it is now.
+2. **`src/db/queries.ts`: `seriesFinish(userId, seriesId, period, today)`.** One read of the series' live books with their state, words (`bookWords`) and earliest plan row, plus `planRoom`. Answers the books left, the split, the totals (left to read, and left to plan), the quarters it takes at a full quarter's capacity, and whether a book is still to come. Null for no such series.
+3. **`src/app/api/plan/series/route.ts` (new).** GET `?series=&period=`; POST `{ series, period, quarter: [ids], year: [ids] }` checks the split, then `placeMany`. A closed quarter, or a series changed since, is a 409; out of series order is a 400. Undo is `DELETE /api/plan/draft`.
+
+**Readings**
+
+- A reread pass is left out (the task's proposal).
+- A book in hand is listed and counts as left to read, never planned. A Parked one is listed and counts in neither total.
+- A book not out yet (a release date after today, or on Coming out with no date) is listed as that, not planned, in neither total, and makes the series one you wait for.
+- Periods order as `plan_placed` orders them: a bare year after its own quarters. In one quarter a planned book comes before the ones that join its end.
+
+**Files:** `src/lib/finish-series.ts` (new), `src/db/queries.ts`, `src/app/api/plan/series/route.ts` (new), `test/finish-series.test.ts` (new), `test/plan-closed-writes.test.ts` (not in "Files likely touched": the new write keeps to 5.34's rule).
+
+**Test strategy:** AC-1 to AC-6 in `test/finish-series.test.ts`, through the route against the TEST database, and the pure rules on plain books; the closed quarter in `test/plan-closed-writes.test.ts`.
+
+**Risks:** `src/db/queries.ts` is also in PR #532 (TASK-301): a rebase may be needed.
+
+**Size:** 5 files, no UI, no schema change.
 
 ## Review log
 
