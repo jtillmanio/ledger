@@ -11,13 +11,16 @@
 // Task 1.22: it searches as you type (AC-1: `pir` and a pause lists without
 // Enter, `pi` asks nothing, `piranesi` typed quickly is one request, counted at
 // the browser), and each row's one tag is part of its accessible name (AC-3).
+// Task 5.55 (TASK-287): results checked across two searches added together and
+// undone, a whole series opened by keyboard with *Select all*, and the floor of
+// the choice bar and the list.
 import { expect, test, type Page } from "@playwright/test";
 import { E2E_USER } from "../../scripts/lib/e2e.mjs";
 import { testSql, type TestSql } from "../db";
 import { easternYear } from "../../src/lib/settings";
 import { today } from "../../src/lib/finish-date";
 import RECORDED from "../fixtures/hardcover-piranesi.json";
-import { FLOOR, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, routeCovers, screenshot } from "./helpers";
+import { FLOOR, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, routeCovers, screenshot, tokenColour } from "./helpers";
 
 // Writes: runs once, in w390-light.
 const ONCE = { tag: "@at-w390-light" };
@@ -363,4 +366,147 @@ test("a place link opens the series' page (AC-2)", ONCE, async ({ page }) => {
   await link.click();
   await expect(page).toHaveURL(new RegExp(`/books/series/${LINKED.series.id}$`));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(LINKED.series.name);
+});
+
+// Task 5.55, 3 of 3 (TASK-287, D-250). Invented cache rows of their own, made and removed by each test, so the
+// cache rows the tests above count are as they were.
+const LANTERNS = { series: 99100, name: "E2E Lanterns", author: 99200, writer: "E2E Lantern Author" };
+const LANTERN_KEYS = ["search:e2e lantern", "search:e2e ember", `series:${LANTERNS.series}`];
+/** Three of the series, one novella, and a book of no series. You own the third on paper. */
+const LANTERN_IDS = [900001, 900002, 900003, 900004, 900010];
+const OWNED = { id: "e2e-lantern-three", title: "E2E Lantern Three", hardcover: 900003 };
+const lantern = (title: string) => `${title} by ${LANTERNS.writer}`;
+
+const hit = (id: number, title: string, position: number | null) => ({ document: {
+  id: String(id), title, author_names: [LANTERNS.writer], compilation: false, users_count: 1_000_000 - id, image: {},
+  release_year: 2001, pages: 300, contributions: [{ author: { id: LANTERNS.author, name: LANTERNS.writer } }],
+  featured_series: position === null ? {} : { position, series: { id: LANTERNS.series, name: LANTERNS.name } },
+} });
+const inSeries = (id: number, title: string, position: number) => ({ position, compilation: false, book: {
+  id, title, subtitle: null, pages: 300, release_year: 2001, users_count: 100, compilation: false, is_partial_book: false,
+  canonical_id: null, image: null, contributions: [{ contribution: "Author", author: { id: LANTERNS.author, name: LANTERNS.writer } }],
+  book_series: [],
+} });
+
+async function cleanLanterns() {
+  await withSql(async (sql) => {
+    await sql`DELETE FROM books WHERE hardcover_id = ANY(${LANTERN_IDS}::int[])`;
+    await sql`DELETE FROM book_series WHERE name = ${LANTERNS.name}`;
+    await sql`DELETE FROM authors a WHERE a.name = ${LANTERNS.writer} AND NOT EXISTS (SELECT 1 FROM books b WHERE b.author_id = a.id)`;
+    await sql`DELETE FROM hardcover_cache WHERE key = ANY(${LANTERN_KEYS}::text[])`;
+  });
+}
+
+async function seedLanterns() {
+  await cleanLanterns();
+  const rows: [string, unknown][] = [
+    [LANTERN_KEYS[0], { hits: [hit(900001, "E2E Lantern One", 1), hit(900002, "E2E Lantern Two", 2)] }],
+    [LANTERN_KEYS[1], { hits: [hit(900010, "E2E Ember", null)] }],
+    [LANTERN_KEYS[2], { series: [{ id: LANTERNS.series, name: LANTERNS.name, book_series: [
+      inSeries(900001, "E2E Lantern One", 1), inSeries(900002, "E2E Lantern Two", 2), inSeries(OWNED.hardcover, OWNED.title, 3),
+      inSeries(900004, "E2E Lantern Spark", 1.5),
+    ] }] }],
+  ];
+  await withSql(async (sql) => {
+    for (const [key, body] of rows) await sql`INSERT INTO hardcover_cache (key, body) VALUES (${key}, ${sql.json(body as never)})`;
+    await sql`INSERT INTO authors (id, name) VALUES ('e2e-lantern-author', ${LANTERNS.writer}) ON CONFLICT DO NOTHING`;
+    await sql`INSERT INTO books (id, title, author_id, hardcover_id) VALUES (${OWNED.id}, ${OWNED.title}, 'e2e-lantern-author', ${OWNED.hardcover})`;
+    await sql`INSERT INTO book_copies (book_id, format) VALUES (${OWNED.id}, 'physical')`;
+  });
+}
+
+const check = (page: Page, title: string) => page.getByRole("checkbox", { name: lantern(title), exact: true });
+const bar = (page: Page) => page.getByRole("group", { name: "Checked books" });
+const lanternCopies = () => withSql((sql) => sql`
+  SELECT b.title FROM books b JOIN book_copies c ON c.book_id = b.id
+  WHERE b.hardcover_id = ANY(${LANTERN_IDS}::int[]) AND b.deleted_at IS NULL ORDER BY b.title`);
+
+async function physical(page: Page) {
+  const chip = page.getByRole("button", { name: "Physical copy", exact: true });
+  await hydrated(chip);
+  await chip.click();
+}
+
+test("two results checked in one search and one in the next add together and undo together; Whole series then Select all checks only what isn't owned (task 5.55, AC-1, AC-3)",
+  { tag: ["@at-w390-light", "@at-w1280-light"] }, async ({ page }) => {
+    await seedLanterns();
+    try {
+      await search(page, "e2e lantern");
+      await physical(page);
+      await check(page, "E2E Lantern One").check();
+      await check(page, "E2E Lantern Two").focus();
+      await page.keyboard.press("Space");
+      await search(page, "e2e ember", { open: false });
+      await check(page, "E2E Ember").check();
+      // 44px on the phone, 32px from 768px: the label is the target.
+      const size = (page.viewportSize()?.width ?? 0) < 768 ? 44 : 32;
+      const target = (await check(page, "E2E Ember").locator("..").boundingBox())!;
+      expect(target.height).toBeGreaterThanOrEqual(size);
+      expect(target.width).toBeGreaterThanOrEqual(size);
+      await bar(page).getByRole("button", { name: "Add 3 to Physical copy", exact: true }).click();
+      await expect(page.locator(".toast-label")).toHaveText("Added 3 to Physical copy");
+      await expect(bar(page)).toHaveCount(0);
+      expect((await lanternCopies()).map((r) => r.title)).toEqual(["E2E Ember", "E2E Lantern One", "E2E Lantern Three", "E2E Lantern Two"]);
+      await page.getByRole("button", { name: "Undo" }).click();
+      await expect.poll(async () => (await lanternCopies()).map((r) => r.title)).toEqual([OWNED.title]);
+
+      await search(page, "e2e lantern", { open: false });
+      const offer = page.getByRole("button", { name: `Whole series: ${LANTERNS.name}`, exact: true });
+      await expect(page.getByRole("button", { name: `Everything by ${LANTERNS.writer}`, exact: true })).toBeVisible();
+      await offer.focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { name: LANTERNS.name, exact: true })).toBeFocused();
+      const all = page.getByRole("button", { name: "Select all", exact: true });
+      await expect(all).toHaveAccessibleDescription("2 of 3 · 1 already owned");
+      await all.click();
+      await expect(check(page, "E2E Lantern One")).toBeChecked();
+      await expect(check(page, "E2E Lantern Two")).toBeChecked();
+      await expect(check(page, OWNED.title)).not.toBeChecked();
+      await expect(check(page, "E2E Lantern Spark")).not.toBeChecked();
+      await expect(bar(page).getByRole("button", { name: "Add 2 to Physical copy", exact: true })).toBeVisible();
+      await expectNoAxeViolations(page, AXE);
+      await page.getByRole("button", { name: "‹ Results" }).click();
+      await expect(offer).toBeFocused();
+    } finally {
+      await cleanLanterns();
+    }
+  });
+
+test("the choice bar and an opened series meet the UX floor: axe, contrast, nothing on --danger, no row under the bar (task 5.55, AC-6)", FLOOR, async ({ page }, info) => {
+  await seedLanterns();
+  try {
+    await search(page, "e2e lantern");
+    await physical(page);
+    await check(page, "E2E Lantern One").check();
+    await expect(bar(page)).toBeVisible();
+
+    /** Scrolled to its foot, the bar sits below the last row; nothing in it is red. */
+    async function clear() {
+      const last = page.locator(".pane-search .row.res:visible").last();
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      await last.scrollIntoViewIfNeeded();
+      const row = (await last.boundingBox())!;
+      const foot = (await bar(page).boundingBox())!;
+      expect(row.y + row.height).toBeLessThanOrEqual(foot.y + 1);
+      const colours = await bar(page).locator("button").evaluateAll((all) => all.flatMap((b) => {
+        const s = getComputedStyle(b);
+        return [s.color, s.backgroundColor, s.borderTopColor];
+      }));
+      for (const token of ["--danger", "--danger-soft"]) expect(colours, token).not.toContain(await tokenColour(page, token));
+      for (const control of await bar(page).getByRole("button").all()) {
+        expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      }
+    }
+    await clear();
+    await floor(page);
+    await screenshot(page, info, "book-search-checked");
+
+    await page.getByRole("button", { name: `Whole series: ${LANTERNS.name}`, exact: true }).click();
+    await page.getByRole("button", { name: "Select all", exact: true }).click();
+    await clear();
+    await floor(page);
+    await screenshot(page, info, "book-search-series");
+  } finally {
+    await cleanLanterns();
+  }
 });

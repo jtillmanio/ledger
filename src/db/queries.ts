@@ -2174,8 +2174,15 @@ export async function librarySearch(
   `;
 }
 
-/** Your library's book for one Hardcover lists (task 5.55): your status for it, and the formats you own, as `bookList` gives them. */
-export type LibraryMatch = { id: string; title: string; status: string | null; owned: ("physical" | "audio" | "ebook")[] };
+/**
+ * Your library's book for one Hardcover lists (task 5.55): your status for it, and the formats you own, as
+ * `bookList` gives them; then what else *Select all* asks (TASK-287): the formats you want a copy of, your
+ * live shelves it is on, whether it is in your plan, and whether it is waiting on *Coming out*.
+ */
+export type LibraryMatch = {
+  id: string; title: string; status: string | null; owned: ("physical" | "audio" | "ebook")[];
+  wanted: ("physical" | "audio")[]; shelves: string[]; planned: boolean; releasing: boolean;
+};
 
 /**
  * Which books of a long Hardcover list you have (task 5.55, D-250), by their
@@ -2211,7 +2218,18 @@ export async function libraryMatches(
                               CASE WHEN EXISTS (SELECT 1 FROM book_copies oc
                                                 WHERE oc.book_id = b.id AND oc.format = 'audio' AND oc.state = 'own')
                                    THEN 'audio' END,
-                              CASE WHEN b.calibre_id IS NOT NULL THEN 'ebook' END], NULL) AS owned
+                              CASE WHEN b.calibre_id IS NOT NULL THEN 'ebook' END], NULL) AS owned,
+           array_remove(ARRAY[CASE WHEN EXISTS (SELECT 1 FROM book_copies wc
+                                                WHERE wc.book_id = b.id AND wc.format = 'physical' AND wc.state = 'want')
+                                   THEN 'physical' END,
+                              CASE WHEN EXISTS (SELECT 1 FROM book_copies wc
+                                                WHERE wc.book_id = b.id AND wc.format = 'audio' AND wc.state = 'want')
+                                   THEN 'audio' END], NULL) AS wanted,
+           ARRAY(SELECT sb.shelf_id FROM shelf_books sb
+                 JOIN shelves sh ON sh.id = sb.shelf_id AND sh.kind = 'books' AND sh.user_id = ${userId} AND sh.deleted_at IS NULL
+                 WHERE sb.book_id = b.id ORDER BY sb.shelf_id) AS shelves,
+           EXISTS (SELECT 1 FROM reading_plan p WHERE p.book_id = b.id AND p.user_id = ${userId}) AS planned,
+           EXISTS (SELECT 1 FROM releases r WHERE r.book_id = b.id) AS releasing
     FROM mine
     JOIN books b ON b.id = mine.id
     LEFT JOIN book_status st ON st.book_id = b.id AND st.user_id = ${userId}

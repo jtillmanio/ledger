@@ -16,6 +16,7 @@ const LAZY = [
   "src/components/BookSearch.tsx",
   "src/components/PasteBooks.tsx",
   "src/components/ByHand.tsx",
+  "src/components/WholeList.tsx",
 ];
 
 /** What `/books`, `/books/list` and `/books/status` render: the root layout, each page and its loading shell. */
@@ -82,6 +83,8 @@ describe("Add books loads with its sheet (task 1.30, AC-3)", () => {
     const fromAddBooks = staticImports("src/components/AddBooks.tsx");
     expect(fromAddBooks).toContain("src/components/BookSearch.tsx");
     expect(fromAddBooks).not.toContain("src/components/PlanPicker.tsx");
+    // BookSearch loads a series' or author's list the same way (task 5.55).
+    expect(staticImports("src/components/BookSearch.tsx")).not.toContain("src/components/WholeList.tsx");
     // The full page may import it statically; nothing on the three routes reaches that page.
     expect(reach(["src/app/books/add/page.tsx"])).toContain("src/components/AddBooks.tsx");
   });

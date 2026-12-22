@@ -360,14 +360,31 @@ describe("what your library has of the list (TASK-285, AC-3)", () => {
     await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${USER}, 'first', 'read'), (${USER}, 'fourth', 'reading')`;
 
     const { books, extras } = await list({ series: 7001 });
+    const none = { wanted: [], shelves: [], planned: false, releasing: false };
     expect(books.map((b) => b.library)).toEqual([
-      { id: "first", title: "Lantern the First", status: "read", owned: ["physical", "audio", "ebook"] },
-      { id: "second", title: "The Second Lantern", status: null, owned: [] },
+      { id: "first", title: "Lantern the First", status: "read", owned: ["physical", "audio", "ebook"], ...none },
+      { id: "second", title: "The Second Lantern", status: null, owned: [], ...none },
       null,
-      { id: "fourth", title: "the fourth lantern", status: "reading", owned: [] },
+      { id: "fourth", title: "the fourth lantern", status: "reading", owned: [], ...none },
       null,
     ]);
-    expect(extras[0].library).toEqual({ id: "flame", title: "A Small Flame", status: null, owned: ["audio"] });
+    expect(extras[0].library).toEqual({ id: "flame", title: "A Small Flame", status: null, owned: ["audio"], ...none, wanted: ["physical"] });
+  });
+
+  it("says what *Select all* needs: wanted copies, your shelves, a plan row and a release (TASK-287)", async () => {
+    await libraryBook("second", "The Second Lantern", "Ada Quill");
+    await libraryBook("fourth", "The Fourth Lantern", "Ada Quill");
+    await sql`INSERT INTO users (id, name) VALUES ('other', 'Other')`;
+    await sql`INSERT INTO book_copies (book_id, format, name, state) VALUES ('second', 'audio', NULL, 'want'), ('second', 'audio', 'Full cast', 'want')`;
+    await sql`INSERT INTO shelves (id, name, user_id, kind, deleted_at) VALUES ('kept', 'Kept', ${USER}, 'books', NULL),
+      ('gone', 'Gone', ${USER}, 'books', now()), ('theirs', 'Theirs', 'other', 'books', NULL)`;
+    await sql`INSERT INTO shelf_books (shelf_id, book_id, ordinal) VALUES ('kept', 'second', 1), ('gone', 'second', 1), ('theirs', 'second', 1)`;
+    await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${USER}, 'second', '2027-Q1', 1), ('other', 'fourth', '2027', NULL)`;
+    await sql`INSERT INTO releases (book_id, release_date) VALUES ('second', NULL)`;
+
+    const { books } = await list({ series: 7001 });
+    expect(books[1].library).toMatchObject({ wanted: ["audio"], shelves: ["kept"], planned: true, releasing: true });
+    expect(books[3].library).toMatchObject({ wanted: [], shelves: [], planned: false, releasing: false });
   });
 
   it("a book with Hardcover's id is yours before one with the title", async () => {

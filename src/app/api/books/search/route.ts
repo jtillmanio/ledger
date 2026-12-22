@@ -20,11 +20,40 @@ export type BookSearchAnswer = {
   library: LibraryHit[];
   /** What only Hardcover has, most readers first. */
   hardcover: HardcoverBook[];
+  /**
+   * The series and authors this search's own Hardcover results name (task 5.55, TASK-287): what
+   * *Whole series* and *Everything by* open. Empty unless `status` is `ok`.
+   */
+  offers: Offers;
   /** Your words per page: a result's *est 277k words* is its pages times this, as the add will save it. */
   wordsPerPage: number;
 };
 
 const pair = (title: string, author: string | null) => `${title.toLowerCase()}\n${(author ?? "").toLowerCase()}`;
+
+type Named = { id: number; name: string };
+export type Offers = { series: Named[]; authors: Named[] };
+
+/** At most this many series, and this many authors, are offered above the results. */
+const OFFERED = 2;
+
+/** The names with an id, most often named first; equal counts keep the results' order (the sort is stable). */
+function mostNamed(all: { id: number | null; name: string | null }[]): Named[] {
+  const seen = new Map<number, Named & { n: number }>();
+  for (const { id, name } of all) {
+    if (id === null || !name) continue;
+    const one = seen.get(id);
+    if (one) one.n++;
+    else seen.set(id, { id, name, n: 1 });
+  }
+  return [...seen.values()].sort((a, b) => b.n - a.n).slice(0, OFFERED).map(({ id, name }) => ({ id, name }));
+}
+
+/** From every book the search found, the ones you have included: a series you mostly own is still offered. No request. */
+const offersOf = (found: HardcoverBook[]): Offers => ({
+  series: mostNamed(found.map((b) => ({ id: b.seriesId, name: b.series }))),
+  authors: mostNamed(found.flatMap((b) => b.authors.map((name, i) => ({ id: b.authorIds[i] ?? null, name })))),
+});
 
 /**
  * Add books, *Search* (task 1.4c, 1.4f; data model 2.15). POST `{ q }`, sent
@@ -62,7 +91,7 @@ export async function POST(req: Request) {
   const ids = new Set(library.flatMap((b) => (b.hardcover_id ? [b.hardcover_id] : [])));
   const held = new Set(library.map((b) => pair(b.title, b.author)));
   const answer: BookSearchAnswer = {
-    query: q, status: hc.status, library, wordsPerPage: wpp,
+    query: q, status: hc.status, library, wordsPerPage: wpp, offers: offersOf(found),
     hardcover: found.filter((b) => !ids.has(b.hardcoverId) && !b.authors.some((a) => held.has(pair(b.title, a)))),
   };
   if (hc.status === "rate_limited") answer.retryIn = hc.retryIn;

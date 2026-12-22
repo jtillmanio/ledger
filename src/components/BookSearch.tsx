@@ -1,16 +1,26 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useId, useRef, useState } from "react";
 import type { BookSearchAnswer } from "@/app/api/books/search/route";
 import BookPlace from "@/components/BookPlace";
+import { ResCheck } from "@/components/ChoiceBar";
 import Cover, { Pending } from "@/components/Cover";
 import type { LibraryHit } from "@/db/queries";
+import type { Whole } from "@/components/WholeList";
 import { addTo, type Target } from "@/lib/book-add";
+import { authorList, bookName, chosenLibrary, chosenOf, type Chosen } from "@/lib/book-choice";
 import { Headphones } from "@/components/nav/Icons";
 import { listenGlyph, placeTag, subParts } from "@/lib/format";
 import { queueable } from "@/lib/status-tabs";
 import type { HardcoverBook } from "@/lib/hardcover";
 import { useSearch } from "@/lib/use-search";
+
+// Loaded on the first *Whole series* or *Everything by*, as the plan picker is: Add books opens on several
+// pages, and none of them should carry the list until it opens (perf budget).
+const WholeList = dynamic(() => import("@/components/WholeList"), {
+  ssr: false, loading: () => <p className="small muted" role="status">Opening…</p>,
+});
 
 /** What a result's button says once its add is done, by result key. */
 export type Outcome = "added" | "there";
@@ -21,9 +31,6 @@ export type Pick = { kind: "library"; book: LibraryHit } | { kind: "hardcover"; 
 const shelfCount = (n: number) => `on ${n} ${n === 1 ? "shelf" : "shelves"}`;
 const thousands = (words: number) => `${Math.round(words / 1000)}k`;
 export const pickKey = (p: Pick) => (p.kind === "library" ? `lib:${p.book.id}` : `hc:${p.book.hardcoverId}`);
-/** *A*, *A and B*, *A, B and C*: every author Hardcover names. */
-export const authorList = (names: string[]) =>
-  (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
 
 /**
  * Add books, *Search* (task 1.4c, 1.4f, 1.22; mockups `add`, `apistates`). It
@@ -42,11 +49,22 @@ export const authorList = (names: string[]) =>
  * or a Hardcover one once its add went through. It is a write of its own, with its
  * own toast, so it commits the add (one toast at a time, task 1.8b).
  * `initialQuery` pre-fills the field (an inbox note's text, task 1.4b) and
- * searches nothing until it is typed in or submitted.
+ * searches nothing until it is typed in or submitted. Every result has a
+ * checkbox (task 5.55, TASK-287); the choice is Add books', so it outlives a
+ * search. Above the results, *Whole series* and *Everything by* open a list
+ * (`WholeList`) in place of them, the search and its results kept.
  */
 export default function BookSearch({
   level, target, outcomes, wheres, busy, onAdd, onPlan, onByHand, initialQuery = "", added = {}, onListen,
+  chosen, full, revision, onCheck, onCheckAll, onUncheck,
 }: {
+  /** The keys of everything checked (task 5.55), whether another can be, and a count of adds since the sheet opened. */
+  chosen: ReadonlySet<string>;
+  full: boolean;
+  revision: number;
+  onCheck: (book: Chosen, on: boolean) => void;
+  onCheckAll: (books: Chosen[]) => void;
+  onUncheck: (keys: string[]) => void;
   /** The section heading level: 2 under the page's h1, 3 under the sheet's h2. */
   level: 2 | 3;
   initialQuery?: string;
@@ -74,6 +92,10 @@ export default function BookSearch({
   const input = useRef<HTMLInputElement>(null);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   const waiting = left > 0;
+  /** The series or author open in place of the results (task 5.55). */
+  const [whole, setWhole] = useState<Whole | null>(null);
+  /** The offer that opened it, which focus goes back to. */
+  const offer = useRef<HTMLElement | null>(null);
 
   function stopTimer() {
     if (timer.current) clearInterval(timer.current);
@@ -117,6 +139,11 @@ export default function BookSearch({
   }
 
   useEffect(() => stopTimer, []);
+  useEffect(() => {
+    if (whole || !offer.current) return;
+    (offer.current.isConnected ? offer.current : input.current)?.focus();
+    offer.current = null;
+  }, [whole]);
   const answered = state.phase === "answered" ? state : null;
   // Enter on the query already out does nothing; on a newer one it searches at once.
   const busySearching = state.phase === "loading" && state.q === q.trim();
@@ -133,6 +160,10 @@ export default function BookSearch({
   const answer = answered?.answer;
   const library = answer?.library ?? [];
   const hardcover = answer?.hardcover ?? [];
+  const offers: Whole[] = [
+    ...(answer?.offers?.series ?? []).map((s) => ({ kind: "series" as const, ...s })),
+    ...(answer?.offers?.authors ?? []).map((a) => ({ kind: "author" as const, ...a })),
+  ];
 
   let line: React.ReactNode = null;
   let tone = "";
@@ -195,8 +226,11 @@ export default function BookSearch({
     const bookId = lib ? (queueable(lib.status) ? lib.id : null) : added[key] ?? null;
     const says = done === "added" ? label.replace(/^Add/, "Added") : done === "there" ? "Already there"
       : busy === key ? "Adding…" : label;
+    const picked = lib ? chosenLibrary(lib.id, lib.title, lib.author) : chosenOf(hc!);
     return (
       <li key={key} className="row res" aria-labelledby={`${id}t ${id}g`}>
+        <ResCheck name={bookName(picked.title, picked.author)} checked={chosen.has(picked.key)} full={full}
+          onChange={(on) => onCheck(picked, on)} />
         <Cover url={lib ? lib.cover_url : hc!.coverUrl} pending={lib ? lib.pending : false} />
         <div className="rb">
           <span className="rh">
@@ -244,6 +278,7 @@ export default function BookSearch({
 
   return (
     <>
+    <div hidden={whole !== null}>
       <form className="isearch" role="search" onSubmit={submit}>
         <label htmlFor="book-q" className="add-label">Title or author</label>
         <div className="isearch-row">
@@ -267,6 +302,16 @@ export default function BookSearch({
           ))}
         </div>
       )}
+      {offers.length > 0 && (
+        <div className="res-offers">
+          {offers.map((o) => (
+            <button key={`${o.kind}${o.id}`} type="button" className="btn sec sm"
+              onClick={(e) => { offer.current = e.currentTarget; setWhole(o); }}>
+              {o.kind === "series" ? `Whole series: ${o.name}` : `Everything by ${o.name}`}
+            </button>
+          ))}
+        </div>
+      )}
       {library.length > 0 && (
         <>
           <H className="s">In your library<span className="more">{library.length}</span></H>
@@ -286,6 +331,11 @@ export default function BookSearch({
       {answer && library.length + hardcover.length > 0 && (
         <p className="small muted fallback">Not here? {byHand} Your search is used as the title.</p>
       )}
+    </div>
+    {whole && (
+      <WholeList key={`${whole.kind}${whole.id}`} what={whole} level={level} target={target} chosen={chosen} full={full}
+        revision={revision} onBack={() => setWhole(null)} onToggle={onCheck} onSelect={onCheckAll} onUnselect={onUncheck} />
+    )}
     </>
   );
 }

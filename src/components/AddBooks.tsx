@@ -4,18 +4,20 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import BookSearch, { authorList, pickKey, type Outcome, type Pick } from "@/components/BookSearch";
+import BookSearch, { pickKey, type Outcome, type Pick } from "@/components/BookSearch";
 import ByHand from "@/components/ByHand";
+import ChoiceBar from "@/components/ChoiceBar";
 import PasteBooks, { AFTER_ADD } from "@/components/PasteBooks";
 import type { PickerBook, Verb } from "@/components/PlanPicker";
 import ReleaseDate, { NO_RELEASE, releaseDateOf, type ReleaseValue } from "@/components/ReleaseDate";
 import Sheet, { useSheetClose } from "@/components/Sheet";
 import { useUndo } from "@/components/Undo";
-import type { AddBookResult, AddedEntry, Destination, HandItem } from "@/db/writes";
+import type { AddBookResult, AddedEntry, Destination, HandItem, PickedResult } from "@/db/writes";
 import {
-  COMING_OUT, destinationOf, OWNED_CHOICES, OWNED_HAVE, OWNED_NAMES, shelfLabel, targetName, undoAdd, WANT_HAVE, WANT_NAMES,
-  type HandStart, type Target,
+  COMING_OUT, destinationOf, MAX_PICKED, OWNED_CHOICES, OWNED_HAVE, OWNED_NAMES, shelfLabel, targetName, undoAdd, WANT_HAVE,
+  WANT_NAMES, type HandStart, type Target,
 } from "@/lib/book-add";
+import { authorList, hadWords, type Chosen } from "@/lib/book-choice";
 import { MAX_FIELD } from "@/lib/book-parse";
 import { collectionHref } from "@/lib/collection";
 import { useQueueListen } from "@/lib/listen-queue";
@@ -78,6 +80,13 @@ const STATUS: Record<string, string> = {
  * toast at a time, so it commits the add, and the add's undo never meets a book
  * it queued.
  *
+ * Every result, and every row of a series' or author's list, can be checked
+ * (task 5.55, TASK-287, D-250). The choice is held here, so it lasts across
+ * searches, lists, modes and destinations while the sheet is open, and
+ * `ChoiceBar` adds all of it in one request (`POST /api/books/bulk`, 100 at
+ * most) with one toast and one Undo. A failed add keeps the choice. That add
+ * takes no inbox note.
+ *
  * Every add is one transaction on the server and pushes one undo onto the
  * app's stack (task 1.2, R1-09). A book you already have is reused, and the
  * toast says so. In a sheet (`close` given) the page behind refreshes after
@@ -122,6 +131,14 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
   /** Why a new shelf's name can't be used (task 5.1): under the name field. */
   const [why, setWhy] = useState<string | null>(null);
   const nameField = useRef<HTMLInputElement>(null);
+  /** What is checked (task 5.55), in the order it was. */
+  const [chosen, setChosen] = useState<Chosen[]>([]);
+  const [sending, setSending] = useState(false);
+  /** One tap sends once, however fast the next one comes. */
+  const inFlight = useRef(false);
+  const [chosenError, setChosenError] = useState<string | null>(null);
+  /** Bumped by an add of several and by its undo: an open list asks again what you have. */
+  const [revision, setRevision] = useState(0);
   // *Add it by hand* carries the search over: a new key remounts the form with it. A gap row's link (task 5.9b)
   // starts it with the series and the number instead, and it takes focus once, on mount.
   const [hand, setHand] = useState({ key: 0, title: "", series: start?.series ?? "", position: start?.position ?? "" });
@@ -138,6 +155,7 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
     setOutcomes({});
     setWheres({});
     setWhy(null);
+    setChosenError(null);
     setPicker({ phase: "closed" });
   }
 
@@ -327,6 +345,107 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
     return result !== null;
   }
 
+  /** Checks what isn't checked yet, as far as an add takes. */
+  function check(books: Chosen[]) {
+    setChosenError(null);
+    setChosen((now) => {
+      const next = [...now];
+      for (const book of books) {
+        if (next.length < MAX_PICKED && !next.some((c) => c.key === book.key)) next.push(book);
+      }
+      return next;
+    });
+  }
+
+  function uncheck(keys: string[]) {
+    setChosenError(null);
+    setChosen((now) => now.filter((c) => !keys.includes(c.key)));
+  }
+
+  /** The bar is about to go with the control that has focus: to the open list's heading, else the search field. */
+  const leaveBar = () => (document.querySelector<HTMLElement>(".pane-search .wl-head") ?? document.getElementById("book-q"))?.focus();
+
+  /** Every checked book, in one write (task 5.55): one toast, whose Undo takes the whole add back. */
+  async function addChosen() {
+    if (inFlight.current || chosen.length === 0) return;
+    const goes = target;
+    const sent = chosen;
+    const date = goes.kind === "release" ? releaseDateOf(release) : null;
+    if (date === undefined) {
+      setReleaseError(true);
+      document.getElementById("release-date")?.focus();
+      return;
+    }
+    setReleaseError(false);
+    if (unnamed(goes)) return;
+    inFlight.current = true;
+    setSending(true);
+    setChosenError(null);
+    setFailed(null);
+    try {
+      const res = await fetch("/api/books/bulk", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ picked: sent.map((c) => c.item), destination: destinationOf(goes, date) }),
+      });
+      if (res.status === 409 || res.status === 400) {
+        const body = await res.json().catch(() => ({})) as { reason?: string; error?: string };
+        // A new shelf's name in use is the field's to say (task 5.1); the rest is the route's own words.
+        if (body.reason === "taken" && body.error) refuse(body.error);
+        else setChosenError(body.error ?? "Couldn't add them.");
+        return;
+      }
+      if (!res.ok) throw new Error(String(res.status));
+      addedSeveral(await res.json() as Extract<PickedResult, { ok: true }>, sent, goes);
+    } catch {
+      setChosenError("Couldn't add them.");
+    } finally {
+      inFlight.current = false;
+      setSending(false);
+    }
+  }
+
+  /** What an add of several does once written: the choice cleared, its results marked, one toast. */
+  function addedSeveral(result: Extract<PickedResult, { ok: true }>, sent: Chosen[], goes: Target) {
+    const written = new Set([...result.created, ...result.added]);
+    const kept = new Set(result.books.map((b) => b.bookId).filter((id) => !written.has(id))).size;
+    const had = kept > 0 ? `${kept} ${hadWords(goes)}` : "";
+    const shelf = result.newShelf && goes.kind === "new_shelf" && result.destination.kind === "shelf"
+      ? { id: result.destination.shelfId, name: shelfLabel(goes.name) } : null;
+    const marks = sent.flatMap((c, i) => (result.books[i] ? [{ key: c.key, bookId: result.books[i].bookId }] : []));
+    leaveBar();
+    setChosen([]);
+    setOutcomes((o) => ({ ...o, ...Object.fromEntries(marks.map((m) => [m.key, written.has(m.bookId) ? "added" : "there"])) }));
+    setWheres((w) => ({ ...w, ...Object.fromEntries(marks.map((m) => [m.key, goes])) }));
+    setAdded((a) => ({ ...a, ...Object.fromEntries(marks.map((m) => [m.key, m.bookId])) }));
+    if (written.size === 0) {
+      notify("Already in your library", had);
+    } else {
+      const { destination, created, added: wrote, statused, promoted, unparked, got, dates } = result;
+      const entry: AddedEntry = {
+        destination, created, added: wrote, statused, promoted, unparked,
+        ...(shelf && { newShelf: true }), ...(got && { got }), ...(dates && { dates }),
+      };
+      push({
+        label: `Added ${written.size} to ${targetName(goes)}`,
+        detail: [had, shelf && "new shelf"].filter(Boolean).join(" · "),
+        undo: async () => {
+          await undoAdd(entry);
+          const keys = new Set(marks.map((m) => m.key));
+          const others = <T,>(of: Record<string, T>) => Object.fromEntries(Object.entries(of).filter(([k]) => !keys.has(k)));
+          setOutcomes(others);
+          setAdded(others);
+          if (shelf) unmade(shelf);
+          setRevision((r) => r + 1);
+          router.refresh();
+        },
+      });
+    }
+    if (shelf) made(shelf);
+    if (home && result.destination.kind === "shelf" && result.destination.shelfId === home.shelfId) setHomed(true);
+    setRevision((r) => r + 1);
+    router.refresh();
+  }
+
   /** The picker's confirm: set the Add to target, or add one result there. Answers an error line, or null. */
   async function planned(what: Step, to: string, leave: () => void): Promise<string | null> {
     if (what.what === "target") {
@@ -501,7 +620,14 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
           <div className="pane pane-search" hidden={mode !== "search"}>
             <BookSearch level={level} target={target} outcomes={outcomes} wheres={wheres} busy={busy}
               onAdd={(pick) => void addPick(pick)} onPlan={(pick, words, opener) => openStep({ what: "pick", pick, words }, opener)}
-              onByHand={byHand} initialQuery={query} added={added} onListen={(id, title) => void queueListen(id, title)} />
+              onByHand={byHand} initialQuery={query} added={added} onListen={(id, title) => void queueListen(id, title)}
+              chosen={new Set(chosen.map((c) => c.key))} full={chosen.length >= MAX_PICKED} revision={revision}
+              onCheck={(book, on) => (on ? check([book]) : uncheck([book.key]))} onCheckAll={check} onUncheck={uncheck} />
+            {chosen.length > 0 && (
+              <ChoiceBar chosen={chosen} target={target} busy={sending} error={chosenError} onAdd={() => void addChosen()}
+                onRemove={(key) => { if (chosen.length === 1) leaveBar(); uncheck([key]); }}
+                onClear={() => { leaveBar(); uncheck(chosen.map((c) => c.key)); }} />
+            )}
           </div>
           <div className="pane pane-hand" hidden={mode !== "hand"}>
             <ByHand key={hand.key} target={target} title={hand.title} series={hand.series} position={hand.position}

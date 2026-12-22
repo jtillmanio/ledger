@@ -157,6 +157,37 @@ describe("what Search lists (AC-1, AC-3)", () => {
   });
 });
 
+describe("the series and authors a search offers (task 5.55, TASK-287)", () => {
+  const doc = (id: number, authors: [number, string][], series: [number, string] | null) => ({ document: {
+    id: String(id), title: `Book ${id}`, author_names: authors.map((a) => a[1]), compilation: false, users_count: 100 - id, image: {},
+    contributions: authors.map(([aid, name]) => ({ author: { id: aid, name } })),
+    featured_series: series ? { position: 1, series: { id: series[0], name: series[1] } } : {},
+  } });
+  const results = (hits: unknown[]) => () => Response.json({ data: { search: { results: { hits } } } });
+
+  it("names them from every book found, most often first, ties in result order, two of each, with no extra request", async () => {
+    hardcover = results([
+      doc(1, [[10, "Ann"]], [70, "First"]), doc(2, [[11, "Bo"], [12, "Cy"]], [71, "Second"]),
+      doc(3, [[12, "Cy"]], [72, "Third"]), doc(4, [[12, "Cy"], [11, "Bo"]], [71, "Second"]),
+    ]);
+    // A book you have is still counted: a series you mostly own is offered.
+    await libraryBook("book-4-cy", "Book 4", "Cy", 4);
+    const answer = await find("book");
+    expect(answer.offers).toEqual({
+      series: [{ id: 71, name: "Second" }, { id: 70, name: "First" }],
+      authors: [{ id: 12, name: "Cy" }, { id: 11, name: "Bo" }],
+    });
+    expect(answer.hardcover.map((b) => b.hardcoverId)).not.toContain(4);
+    expect(calls).toHaveLength(1);
+  });
+
+  it("offers nothing with no id, or when Hardcover can't answer", async () => {
+    expect((await find("piranesi")).offers).toEqual({ series: [], authors: [] });
+    hardcover = () => new Response("down", { status: 500 });
+    expect((await find("other")).offers).toEqual({ series: [], authors: [] });
+  });
+});
+
 describe("the ids of a result's series and authors (TASK-285, AC-5)", () => {
   it("a search gives its series' id and each author's, none for a narrator, with no extra request", async () => {
     hardcover = () => Response.json({ data: { search: { results: { hits: [{ document: {
