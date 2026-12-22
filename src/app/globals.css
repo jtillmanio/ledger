@@ -494,9 +494,9 @@ a{color:inherit;text-decoration:none}
 h1,h2,h3{margin:0}
 h2.t{font:500 var(--fs-title) var(--display);letter-spacing:-.015em;margin:.25rem 0 .125rem}
 @media (min-width:768px){h2.t{font:500 var(--fs-title-desk) var(--display)}}
-h3.s{font-size:.8125rem;font-weight:600;color:var(--muted);margin:1.5rem 0 .5rem;
+h3.s,h4.s{font-size:.8125rem;font-weight:600;color:var(--muted);margin:1.5rem 0 .5rem;
   display:flex;align-items:center;gap:.5rem}
-h3.s .more{margin-left:auto;font-size:.8125rem;font-weight:600;color:var(--brand);
+h3.s .more,h4.s .more{margin-left:auto;font-size:.8125rem;font-weight:600;color:var(--brand);
   background:var(--brand-soft);padding:.1875rem .5rem;border-radius:var(--r-sm)}
 .lede{color:var(--muted);font-size:.8125rem;margin:0}
 .prov{margin-top:.75rem;font-size:.75rem;color:var(--faint);line-height:1.5}
@@ -1962,7 +1962,7 @@ input.txt:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 }
 /* A long destination (a shelf's name, task 5.1) wraps Year or quarter… under the primary, never past the card. */
 .res-btns{margin-top:.5rem;flex-wrap:wrap}
-.res-btns .btn{flex:0 0 auto}
+.res-btns .btn{flex:0 1 auto;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
 
 /* Checking several, and a whole series or author (task 5.55, TASK-287; mockup `add`). A checkbox is 44px on the
    phone, 32px from 768px. The bar is the add screens' sticky bar, in flow, so it never covers the last row. */
@@ -1981,7 +1981,8 @@ input.txt:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 .wl-tools[hidden]{display:none}
 .wl-tools .btn[aria-disabled="true"]{color:var(--muted);cursor:not-allowed}
 .wl-count{margin:0}
-.row.res.wl-row{align-items:flex-start}
+/* A row with a checkbox lines its cover up with its top (mockup `add`). */
+.row.res:has(>.res-check){align-items:flex-start}
 .choice-row{display:flex;gap:.375rem}
 .choice-row .btn{flex:0 0 auto;min-height:44px}
 .choice-row .choice-add{flex:1 1 0;min-width:0;white-space:normal;overflow-wrap:anywhere}
@@ -2001,6 +2002,8 @@ input.txt:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 }
 @media (min-width:1024px){
   .sheet:has(.pane-search:not([hidden]) .choicebar){padding-bottom:0}
+  /* Add books' sheet ends inside the window, under .sheet-host's 6.5rem, so its sticky bar is whole. */
+  .sheet:has(.addb){max-height:min(90vh, calc(100vh - 7.5rem))}
 }
 
 .byhand .hrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 .75rem}

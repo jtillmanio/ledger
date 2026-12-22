@@ -388,9 +388,12 @@ const inSeries = (id: number, title: string, position: number) => ({ position, c
   book_series: [],
 } });
 
+const LONG_SHELF = { id: "e2e-lantern-shelf", name: "Books to read by lantern light before the long winter evenings are over for another year" };
+
 async function cleanLanterns() {
   await withSql(async (sql) => {
     await sql`DELETE FROM books WHERE hardcover_id = ANY(${LANTERN_IDS}::int[])`;
+    await sql`DELETE FROM shelves WHERE id = ${LONG_SHELF.id}`;
     await sql`DELETE FROM book_series WHERE name = ${LANTERNS.name}`;
     await sql`DELETE FROM authors a WHERE a.name = ${LANTERNS.writer} AND NOT EXISTS (SELECT 1 FROM books b WHERE b.author_id = a.id)`;
     await sql`DELETE FROM hardcover_cache WHERE key = ANY(${LANTERN_KEYS}::text[])`;
@@ -469,6 +472,27 @@ test("two results checked in one search and one in the next add together and und
       await expectNoAxeViolations(page, AXE);
       await page.getByRole("button", { name: "‹ Results" }).click();
       await expect(offer).toBeFocused();
+
+      // From 1024px the Add books sheet fits the window, and its Novellas heading is drawn as the others are.
+      if ((page.viewportSize()?.width ?? 0) >= 1024) {
+        await page.setViewportSize({ width: 1280, height: 800 });
+        await page.goto("/books/list");
+        const opener = page.getByRole("button", { name: "Add books", exact: true });
+        await hydrated(opener);
+        await opener.click();
+        const sheet = page.getByRole("dialog");
+        const box = sheet.getByRole("searchbox", { name: "Title or author" });
+        await hydrated(box);
+        await box.fill("e2e lantern");
+        await box.press("Enter");
+        await check(page, "E2E Lantern One").check();
+        await expect.poll(async () => { const b = await bar(page).boundingBox(); return b!.y + b!.height; }).toBeLessThanOrEqual(800);
+        await offer.click();
+        const sub = sheet.getByRole("heading", { name: /^Novellas and extras/ });
+        const size = (el: Element) => getComputedStyle(el).fontSize;
+        expect(await sub.evaluate(size)).toBe(await sheet.locator(".wl-head").evaluate(size));
+        expect(await sub.locator(".more").evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
+      }
     } finally {
       await cleanLanterns();
     }
@@ -508,6 +532,9 @@ test("the choice bar and an opened series meet the UX floor: axe, contrast, noth
     await clear();
     await floor(page);
     await screenshot(page, info, "book-search-checked");
+    // A row with a checkbox lines its cover up with its top.
+    const first = fromHardcover(page).locator(".row.res").first();
+    expect(Math.abs((await first.locator(".cv").boundingBox())!.y - (await first.locator(".rb").boundingBox())!.y)).toBeLessThanOrEqual(4);
 
     await offer.click();
     await page.getByRole("button", { name: "Select all", exact: true }).click();
@@ -525,6 +552,15 @@ test("the choice bar and an opened series meet the UX floor: axe, contrast, noth
     await clear();
     await floor(page);
     await screenshot(page, info, "book-search-series");
+
+    // A long shelf's name wraps inside the row's Add to … button, which stays in its card.
+    await withSql((sql) => sql`INSERT INTO shelves (id, name, user_id, kind) VALUES (${LONG_SHELF.id}, ${LONG_SHELF.name}, ${E2E_USER}, 'books')`);
+    await page.goto(`/books/add?shelf=${LONG_SHELF.id}`);
+    await search(page, "e2e lantern", { open: false });
+    const add = fromHardcover(page).getByRole("button", { name: `Add to ${LONG_SHELF.name}` }).first();
+    const card = (await fromHardcover(page).locator(".row.res").first().boundingBox())!;
+    const button = (await add.boundingBox())!;
+    expect(button.x + button.width).toBeLessThanOrEqual(card.x + card.width);
   } finally {
     await cleanLanterns();
   }
