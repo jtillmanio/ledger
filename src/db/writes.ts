@@ -2,7 +2,7 @@ import { and, between, desc, eq, gt, gte, inArray, isNotNull, isNull, like, ne, 
 import {
   db, authors, books, bookSeries, bookSourceNames, bookStatus, calibreDecisions, inbox, issueProgress, issues, listenQueue, readEvents, readingPlan,
   readingSettings, runIssues,
-  bookCopies, planAcceptance, planRecipe, quarterKeep, quarterPlanned, releases, runQueue, runs, shelfBooks, seriesFollows, seriesReviewed, authorFollows, universeFollows, shelfFollows, subseriesFollows,
+  bookCopies, hardcoverCache, planAcceptance, planRecipe, quarterKeep, quarterPlanned, releases, runQueue, runs, shelfBooks, seriesFollows, seriesReviewed, authorFollows, universeFollows, shelfFollows, subseriesFollows,
   shelves, sql as pg, volumeRules,
 } from "./index";
 import { DEFAULT_WORDS_PER_PAGE } from "@/lib/book-add";
@@ -3476,6 +3476,11 @@ async function writeDestination(
     // book, so the add's date and source replace those, with no move left from the old one (task 5.57), and its undo
     // finds the date it wrote. One update per day and source.
     const revived = wanted.filter((id) => created.includes(id) && !wrote.has(id));
+    // Hardcover's cached date may be older than the one just added: forgotten, so the next check asks again (TASK-293).
+    if (revived.length) {
+      await tx.delete(hardcoverCache).where(inArray(hardcoverCache.key,
+        tx.select({ key: sql<string>`'release:' || ${books.hardcoverId}` }).from(books).where(inArray(books.id, revived))));
+    }
     for (const { day, ids: group } of byDay(revived, dayOf)) {
       for (const r of await tx.update(releases)
         .set({ releaseDate: day.date, source: day.source ?? null, wasDate: null, movedOn: null })
@@ -4493,6 +4498,35 @@ export async function undoRemoveWanted(userId: string, bookId: string): Promise<
     if (await wantedHeld(tx, userId, bookId)) return "held";
     await tx.update(books).set({ deletedAt: null }).where(eq(books.id, bookId));
     return "done";
+  });
+}
+
+/** A release date there is, and whose it is. */
+export type DatedRelease = Extract<ReleaseDay, { date: string }>;
+
+/**
+ * *Use Hardcover's date* on a Coming out row, and its undo (task 5.57, D-252): the book's date goes from yours to
+ * Hardcover's (`from` typed, `to` Hardcover's), or back. No move is marked: you chose it. Writes nothing, answering
+ * `gone` for a book not on Coming out, `held` for one with a status or a plan row since, and `changed` when the date
+ * isn't `from` any more, or when `to` isn't what Hardcover last said (`hardcover_cache`).
+ */
+export async function swapReleaseDate(
+  userId: string, bookId: string, from: DatedRelease, to: DatedRelease,
+): Promise<"done" | "gone" | "held" | "changed"> {
+  return db.transaction(async (tx) => {
+    if (!(await lockWanted(tx, bookId, false))) return "gone";
+    if (await wantedHeld(tx, userId, bookId)) return "held";
+    if (to.source === "hardcover") {
+      const [said] = await tx.select({ date: sql<string | null>`${hardcoverCache.body}->>'date'` }).from(hardcoverCache)
+        .innerJoin(books, eq(hardcoverCache.key, sql`'release:' || ${books.hardcoverId}`)).where(eq(books.id, bookId));
+      if (said?.date !== to.date) return "changed";
+    }
+    const wrote = await tx.update(releases)
+      .set({ releaseDate: to.date, source: to.source, wasDate: null, movedOn: null })
+      // A date with no source counts as typed.
+      .where(and(eq(releases.bookId, bookId), eq(releases.releaseDate, from.date), sql`coalesce(${releases.source}, 'hand') = ${from.source}`))
+      .returning({ bookId: releases.bookId });
+    return wrote.length ? "done" : "changed";
   });
 }
 

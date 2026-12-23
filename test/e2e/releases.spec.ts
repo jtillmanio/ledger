@@ -9,7 +9,7 @@ import { E2E_USER } from "../../scripts/lib/e2e.mjs";
 import { testSql } from "../db";
 import {
   E2E_RELEASE_MONTH_ID, E2E_RELEASE_MONTH_TITLE, E2E_RELEASE_OUT_ID, E2E_RELEASE_OUT_TITLE, E2E_UNLISTED_TITLE,
-  FLOOR, computedStyle, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, screenshot, tokenColour,
+  FEEL, FLOOR, computedStyle, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, screenshot, tokenColour,
 } from "./helpers";
 
 // Writes: runs once, in w390-light.
@@ -734,4 +734,97 @@ test("5.57 AC-6: a result's date and its field, and the bar's list, meet the flo
   await expect(bar.getByLabel("Release date", { exact: true })).toBeFocused();
   await tall(bar.getByLabel("Release date", { exact: true }), bar.locator(".reldate-none"), bar.locator(".choice-add"));
   await floor("5.57-add-date-several");
+});
+
+// --- Task 5.57, 3 of 3 (TASK-293, D-252): a moved date, a typed one Hardcover's differs from, and Check dates -----
+
+const CHECKED = { moved: "e2e-rel-moved", typed: "e2e-rel-typed" };
+const MOVED_TITLE = "E2E Date Moved";
+const TYPED_TITLE = "E2E Date Typed";
+
+/** Two wanted books of this test's own: one Hardcover moved today, one typed whose Hardcover date differs. */
+async function withDates(run: (sql: ReturnType<typeof testSql>) => Promise<void>) {
+  const sql = testSql();
+  const drop = async () => {
+    await sql`DELETE FROM books WHERE id IN (${CHECKED.moved}, ${CHECKED.typed})`;
+    await sql`DELETE FROM hardcover_cache WHERE key = 'release:455002'`;
+  };
+  try {
+    await drop();
+    await sql`INSERT INTO books (id, title, hardcover_id) VALUES (${CHECKED.moved}, ${MOVED_TITLE}, 455001), (${CHECKED.typed}, ${TYPED_TITLE}, 455002)`;
+    await sql`INSERT INTO releases (book_id, release_date, source, was_date, moved_on) VALUES
+      (${CHECKED.moved}, '2097-06-01', 'hardcover', '2097-05-04', (now() AT TIME ZONE 'America/New_York')::date),
+      (${CHECKED.typed}, '2097-05-04', 'hand', NULL, NULL)`;
+    await sql`INSERT INTO hardcover_cache (key, body) VALUES ('release:455002', '{"date":"2097-07-06"}')`;
+    await run(sql);
+  } finally {
+    await drop();
+    await sql.end();
+  }
+}
+const rowOf = (page: Page, title: string) => page.locator(".rel-row").filter({ hasText: title });
+
+test("5.57 AC-4: Use Hardcover's date saves it as Hardcover's and moves the row, focus on its Got it; Undo puts yours back, typed; Check dates says busy, done and failed", TWO, async ({ page }, info) => {
+  await withDates(async (sql) => {
+    const stored = async () => (await sql`SELECT release_date, source FROM releases WHERE book_id = ${CHECKED.typed}`)[0];
+    await page.goto("/books/releases");
+    const use = page.getByRole("button", { name: `Use Hardcover's date: ${TYPED_TITLE}` });
+    await expect(section(page, "May 2097").locator(".row-title")).toHaveText([TYPED_TITLE]);
+    // The roadmap's Check at 390 and 1280px: the moved row, nothing red, axe.
+    await expect(rowOf(page, MOVED_TITLE).locator(".rel-was")).toHaveText("was 4 May 2097");
+    expect(await dangerIn(page)).toEqual([]);
+    await expectNoAxeViolations(page, AXE);
+    await screenshot(page, info, "5.57-releases-dates-check");
+    await hydrated(use);
+    await use.focus();
+    await page.keyboard.press("Enter");
+    await expect(section(page, "July 2097").locator(".row-title")).toHaveText([TYPED_TITLE]);
+    await expect(use).toHaveCount(0);
+    await expect(gotIt(page, TYPED_TITLE)).toBeFocused();
+    expect(await stored()).toEqual({ release_date: "2097-07-06", source: "hardcover" });
+    await page.locator(".toast-undo").click();
+    await expect(section(page, "May 2097").locator(".row-title")).toHaveText([TYPED_TITLE]);
+    expect(await stored()).toEqual({ release_date: "2097-05-04", source: "hand" });
+
+    let answer = () => {};
+    let status = 200;
+    await page.route("**/api/releases/check", async (route) => {
+      await new Promise<void>((resolve) => { answer = resolve; });
+      await route.fulfill({ status, json: { status: "done", looked: 2, asked: 2, written: 1, failed: 0, differs: [],
+        changed: [{ id: CHECKED.moved, title: MOVED_TITLE, was: "2097-05-04", date: "2097-06-01" }] } });
+    });
+    const check = page.getByRole("button", { name: "Check dates" });
+    const said = page.locator(".rel-check").getByRole("status");
+    await check.click();
+    await expect(said).toHaveText("Asking Hardcover…");
+    await expect(check).toHaveAttribute("aria-busy", "true");
+    answer();
+    await expect(said).toHaveText("1 date moved.");
+    await expect(check).not.toHaveAttribute("aria-busy");
+    status = 500;
+    await check.click();
+    await expect(said).toHaveText("Asking Hardcover…");
+    answer();
+    await expect(said).toHaveText("Couldn't check the dates. Try again.");
+    expect(await dangerIn(page)).toEqual([]);
+  });
+});
+
+test("5.57 AC-1, AC-6: a moved book's row reads was 4 May; the typed one's offer and Check dates meet the floor: 44px on a phone, nothing red, axe and contrast", FEEL, async ({ page }, info) => {
+  const least = (page.viewportSize()?.width ?? 0) < 768 ? 44 : 24;
+  await withDates(async () => {
+    await page.goto("/books/releases");
+    await expect(rowOf(page, MOVED_TITLE).locator(".rel-was")).toHaveText("was 4 May 2097");
+    await expect(rowOf(page, TYPED_TITLE)).toContainText("Hardcover says 6 Jul 2097");
+    await expect(page.locator(".rel-check-line")).toContainText("Dates checked just now");
+    for (const name of ["Check dates", `Use Hardcover's date: ${TYPED_TITLE}`]) {
+      expect((await page.getByRole("button", { name }).boundingBox())!.height).toBeGreaterThanOrEqual(least);
+    }
+    expect(await dangerIn(page)).toEqual([]);
+    await expectNoHorizontalScroll(page);
+    await expectNoAxeViolations(page, AXE);
+    expect(await contrastFailures(page)).toEqual([]);
+    await rowOf(page, TYPED_TITLE).scrollIntoViewIfNeeded();
+    await screenshot(page, info, "5.57-releases-dates");
+  });
 });

@@ -1,14 +1,14 @@
 ---
 id: TASK-293
 title: 5.57 Coming out takes Hardcover's release date, and keeps it current (3 of 3) — the weekly check, and what the page says
-status: Ready
+status: Done
 depends_on: [TASK-291, TASK-292]
 size: M
 model: opus
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: ca2c2b4b
 ---
 
 # TASK-293 — 5.57 Coming out takes Hardcover's release date, and keeps it current (3 of 3) — the weekly check, and what the page says
@@ -36,7 +36,7 @@ Release dates on Coming out follow Hardcover's, and a date that moved says what 
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves the check's clauses and the browser half's moved row):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves the check's clauses and the browser half's moved row):
 (proposed; the owner agrees it by merging or edits it first)
 `npm test`, with invented Hardcover answers: adding a result dated
 2027-05-04 to *Coming out* writes that date with source `hardcover`; a
@@ -48,11 +48,11 @@ asked less than 7 days ago makes no request; a 429 stops the run and keeps
 every date. In the browser (0.11) at 390 and 1280px: the date shows before
 the add; the dateless result asks for a date or *No date yet*; a moved
 book's row reads *was 4 May*; nothing resolves to `--danger`; axe passes.
-- [ ] AC-2: Given a date that moved twice, the row says the date before the last move.
-- [ ] AC-3: Given Hardcover now answering no date for a dated book, the date is kept.
-- [ ] AC-4: Given a typed date that differs, *Use Hardcover's date* saves it with source `hardcover` and Undo puts yours back, typed.
-- [ ] AC-5: Given a book you *Got* or removed, it is not asked; a dry run of the backfill changes no `releases` row.
-- [ ] AC-6: The Coming out page: the UX floor (`docs/04-design.md` § 10) is met: *was …* readable without colour, *Check dates* 44px on the phone with its result announced, the busy and failed states; contrast holds in light and dark; nothing resolves to `--danger`; screenshots at each `ui.viewports` width.
+- [x] AC-2: Given a date that moved twice, the row says the date before the last move.
+- [x] AC-3: Given Hardcover now answering no date for a dated book, the date is kept.
+- [x] AC-4: Given a typed date that differs, *Use Hardcover's date* saves it with source `hardcover` and Undo puts yours back, typed.
+- [x] AC-5: Given a book you *Got* or removed, it is not asked; a dry run of the backfill changes no `releases` row.
+- [x] AC-6: The Coming out page: the UX floor (`docs/04-design.md` § 10) is met: *was …* readable without colour, *Check dates* 44px on the phone with its result announced, the busy and failed states; contrast holds in light and dark; nothing resolves to `--danger`; screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -77,13 +77,41 @@ book's row reads *was 4 May*; nothing resolves to `--danger`; axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- A date that is Hardcover's year alone still sits under its January or December, and a book added by ISBN can have its edition's date moved to the book's → docs/05-roadmap.md § 5.57b (new)
+- Candidate decision: a typed date's row doesn't show Hardcover's when that is stale or only the year of yours, amending D-252 → docs/OWNER-CHECKLIST.md § Approvals from follow-ups
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved by the owner in the session (2026-12-23, "approve plan with recommendations").
+
+**Decisions the Context left to the plan**
+- The date has a cache key of its own, `release:<hardcover id>`, body `{ date }`; `book:<id>` rows keep the series shape `etl/` shares.
+- A typed date's difference is read from that cached answer, whatever its age, so no page asks Hardcover.
+- *Use Hardcover's date* is not offered when Hardcover's is already past while yours is still to come, nor when it is the year alone of the year you typed. The check still reports both.
+- *was …* shows for 30 days after the move, decided in the query. When dates were last checked is the newest `release:` answer of a wanted book: derived, no new column.
+- *Check dates* never waits out a 429: it stops and says when to try again. The nightly run waits as the backfill does.
+
+**Steps**
+1. `hardcover.ts`: one cached fact per book (series, release date), 50 to a request, 7 days fresh.
+2. `backfill.ts`: `refreshReleases` on the run's last page, after the series; `checkReleaseDates` for the button. Every answer is in before anything is written; a write lands only on the row as it was read.
+3. `writes.ts` `swapReleaseDate`, `PATCH /api/releases`: *Use Hardcover's date* and its Undo. `POST /api/releases/check`.
+4. `wantedReleases` adds the source, the recent old date and Hardcover's differing date; when they were last checked, as a column of the one query (`checked_at`; the page's budget is one query).
+5. Draw `releases` in the mockup, then the page: the year alone, *was …*, *Use Hardcover's date*, *Check dates*.
+6. Docs: `schema.md`, `COMMANDS.md`, `03-data-model.md` § the 5.57 row.
+
+**Files beyond "Files likely touched"**: `src/db/writes.ts`, `src/app/api/releases/check/route.ts`, `src/lib/release-date.ts`, `src/components/CheckDates.tsx`, `src/components/HardcoverDate.tsx`, `src/components/releasesCall.ts` (GotIt's call, shared), `src/app/globals.css`, `src/app/books/releases/loading.tsx`, `docs/03-data-model.md`, `test/release-check.test.ts`.
+
+**Tests**: AC-1 (check clauses), AC-2, AC-3, AC-5 in `test/release-check.test.ts` (a counted mock client); AC-1's add clauses in `test/add-book.test.ts` and `test/e2e/releases.spec.ts` (built by TASK-291 and TASK-292); AC-4 there and in the browser; AC-6 and the moved row in `test/e2e/releases.spec.ts`.
+
+**Risk**: a book added by ISBN took its edition's date; the check asks for the book's, so the two can differ and read as a move.
+
+**Added after approval**: an add that restores a removed book forgets its cached Hardcover date, so an older answer never moves the new date back (`writeDestination`; found in review).
+
+**Size**: over 8 files, kept whole: it is already part 3 of 3 and has no schema change.
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 FAIL (query-budget.test.ts: 2 queries, 1 allowed) → fixed | Verify R2 PASS | Touched specs FAIL (releases.spec.ts:605, axe target-size: Sort's open menu half covered Check dates) → fixed, PASS | Spec R1 APPROVE | Schema R1 APPROVE (its stale-cache note fixed, with a test) | Audit R1 CHANGES (the moved row not asserted at 390) → fixed | UI not run: ui-verifier needs `.env` in the worktree, which a deny rule keeps Claude from; screenshots and the browser spec instead, not independent | Spec R2 APPROVE (the fixes, the audit's gap and the follow-ups) | Verify R3 FAIL (owner-checklist.test.ts: the new approval had no *after the switch:* reason) → fixed | Verify R4: a setup hook in follows.test.ts timed out on a busy machine (3 tests), the file PASS on its own | CI R1 PASS, R2 PASS (the close-out head) | Claude PR review: no issues
 
 ## Blocked
 
@@ -91,7 +119,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 4
+- Review rounds: 2
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 1

@@ -21,6 +21,9 @@
  * backfill refreshes `book_series` from it (`src/db/backfill.ts`), and
  * `etl/enrich_books.py` reads the same fields with the same pick rule.
  *
+ * A book's release date (task 5.57, D-252) is asked the same way and cached as
+ * `release:<id>`, for the weekly check of Coming out.
+ *
  * A whole series, or everything by an author (task 5.55, D-250):
  * `listHardcover`, for `POST /api/books/search/list`, asks once by the id a
  * result carries and caches the answer as `series:<id>` or `author:<id>`.
@@ -35,7 +38,7 @@ export const HARDCOVER_API = "https://api.hardcover.app/v1/graphql";
 export const COVERS = "https://assets.hardcover.app/";
 /** A cached answer is served this long, then asked again (D-62, as D-53). */
 export const FRESH_DAYS = 7;
-/** The 429's row. Every other key starts with `search:`, `isbn:`, `book:`, `series:` or `author:`. */
+/** The 429's row. Every other key starts with `search:`, `isbn:`, `book:`, `release:`, `series:` or `author:`. */
 export const HOLD_KEY = "hold";
 /** Results a search asks for. */
 export const LIMIT = 10;
@@ -95,8 +98,12 @@ export const BOOK_SERIES_QUERY = `query BookSeries($ids: [Int!]) {
     id book_series { position featured series { id name primary_books_count is_completed } }
   }
 }`;
-/** Books one series request asks for at most. */
-export const SERIES_BATCH = 50;
+/** Each book's release date (task 5.57), for the weekly check of Coming out: the book's, not an edition's. */
+export const BOOK_RELEASE_QUERY = `query BookRelease($ids: [Int!]) {
+  books(where: {id: {_in: $ids}}) { id release_date }
+}`;
+/** Books one request about many asks for at most. */
+export const FACT_BATCH = 50;
 
 /** One book, as Add books shows and saves it. */
 export type HardcoverBook = {
@@ -515,63 +522,83 @@ async function post(auth: string, request: { query: string; variables: Record<st
   return { status: "ok", data: answer.data };
 }
 
-export type SeriesAnswer =
+export type FactAnswer<T> =
   /** `cached`: every book was served from `hardcover_cache`, no request made. */
-  | { status: "ok"; byBook: Map<number, HardcoverSeries[]>; cached: boolean }
-  | { status: "rate_limited"; retryIn: number }
-  | { status: "error" }
-  | { status: "unconfigured" };
+  | { status: "ok"; byBook: Map<number, T>; cached: boolean }
+  | Failed;
 
-const bookKey = (id: number) => `book:${id}`;
+type BookRecord = { id?: unknown; book_series?: unknown; release_date?: unknown };
+
+/** One thing Hardcover says of a book, asked for many books at once and cached for each (`<key>:<id>`). */
+export type BookFact<T> = {
+  key: "book" | "release";
+  query: string;
+  /** What is cached; for a book Hardcover lacks, what stands for nothing. */
+  body: (book: BookRecord | undefined) => unknown;
+  read: (body: unknown) => T;
+};
+
+/** The series a book is in (task 5.43). */
+export const SERIES_FACT: BookFact<HardcoverSeries[]> = {
+  key: "book", query: BOOK_SERIES_QUERY, read: seriesOf,
+  body: (b) => (Array.isArray(b?.book_series) ? b.book_series : []),
+};
+
+/** A book's release date (task 5.57), kept as given; null for none, a malformed one, or a book Hardcover lacks. */
+export const RELEASE_FACT: BookFact<string | null> = {
+  key: "release", query: BOOK_RELEASE_QUERY,
+  body: (b) => ({ date: day(b?.release_date) }),
+  read: (body) => day((body as { date?: unknown } | null)?.date),
+};
 
 /**
- * What the cache holds fresh for these books (one read, no request): their
- * series, and `todo`, the books to ask for. The backfill reads it first so a
- * run whose books are all cached asks, and waits, for nothing.
+ * What the cache holds fresh of a fact for these books (one read, no
+ * request), and `todo`, the books to ask for. The backfill reads it first so
+ * a run whose books are all cached asks, and waits, for nothing.
  */
-export async function cachedSeriesOfBooks(ids: number[]): Promise<{ byBook: Map<number, HardcoverSeries[]>; todo: number[] }> {
+export async function cachedFact<T>(fact: BookFact<T>, ids: number[]): Promise<{ byBook: Map<number, T>; todo: number[] }> {
   const wanted = [...new Set(ids)];
-  const byBook = new Map<number, HardcoverSeries[]>();
+  const byBook = new Map<number, T>();
   if (!wanted.length) return { byBook, todo: [] };
+  const keyOf = (id: number) => `${fact.key}:${id}`;
   const fresh = await db.select({ key: hardcoverCache.key, body: hardcoverCache.body }).from(hardcoverCache)
-    .where(and(inArray(hardcoverCache.key, wanted.map(bookKey)),
+    .where(and(inArray(hardcoverCache.key, wanted.map(keyOf)),
       gt(hardcoverCache.fetchedAt, sql`now() - make_interval(days => ${FRESH_DAYS})`)));
   const cachedBody = new Map(fresh.map((r) => [r.key, r.body]));
   const todo: number[] = [];
   for (const id of wanted) {
-    if (cachedBody.has(bookKey(id))) byBook.set(id, seriesOf(cachedBody.get(bookKey(id))));
+    if (cachedBody.has(keyOf(id))) byBook.set(id, fact.read(cachedBody.get(keyOf(id))));
     else todo.push(id);
   }
   return { byBook, todo };
 }
 
 /**
- * The series of each book, by Hardcover id (task 5.43): from the cache while a
- * book's row is fresh (7 days, so each series is refreshed at most once a
- * week), the rest in one request (callers send at most SERIES_BATCH). Each
- * book is cached on its own, a book Hardcover lacks as none.
+ * A fact of each book, by Hardcover id: from the cache while a book's row is
+ * fresh (7 days, so each book is asked about at most once a week), the rest
+ * in one request (callers send at most FACT_BATCH). Each book is cached on
+ * its own, a book Hardcover lacks as none.
  */
-export async function seriesOfBooks(ids: number[]): Promise<SeriesAnswer> {
+export async function factOfBooks<T>(fact: BookFact<T>, ids: number[]): Promise<FactAnswer<T>> {
   const auth = authorization();
   if (!auth) return { status: "unconfigured" };
-  const { byBook, todo } = await cachedSeriesOfBooks(ids);
+  const { byBook, todo } = await cachedFact(fact, ids);
   if (!todo.length) return { status: "ok", byBook, cached: true };
 
   const held = await heldFor();
   if (held > 0) return { status: "rate_limited", retryIn: held };
-  const answer = await post(auth, { query: BOOK_SERIES_QUERY, variables: { ids: todo } });
+  const answer = await post(auth, { query: fact.query, variables: { ids: todo } });
   if (answer.status !== "ok") return answer;
   const list = (answer.data as { books?: unknown } | null)?.books;
   if (!Array.isArray(list)) return { status: "error" };
-  const raw = new Map<number, unknown>();
-  for (const b of list as { id?: unknown; book_series?: unknown }[]) {
-    const id = whole(b?.id);
-    if (id) raw.set(id, Array.isArray(b.book_series) ? b.book_series : []);
-  }
+  const raw = new Map((list as (BookRecord | null)[]).map((b) => [whole(b?.id), b ?? undefined]));
   for (const id of todo) {
-    const entries = raw.get(id) ?? [];
-    await keep(bookKey(id), entries);
-    byBook.set(id, seriesOf(entries));
+    const body = fact.body(raw.get(id));
+    await keep(`${fact.key}:${id}`, body);
+    byBook.set(id, fact.read(body));
   }
   return { status: "ok", byBook, cached: false };
 }
+
+/** The series of each book, by Hardcover id (task 5.43). */
+export const seriesOfBooks = (ids: number[]) => factOfBooks(SERIES_FACT, ids);

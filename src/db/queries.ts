@@ -1,6 +1,6 @@
 import { sql } from "./index";
 import { nextSeasonSql } from "./watch-queries";
-import type { AutoKind, BookCopy, CopyState, FollowKind, FollowState, OwnedFormat } from "./writes";
+import type { AutoKind, BookCopy, CopyState, FollowKind, FollowState, OwnedFormat, ReleaseSource } from "./writes";
 import { readWhen, runSpan, type Precision } from "@/lib/format";
 import { slug } from "@/lib/issue-slug";
 import { FRESH_DAYS } from "@/lib/metron";
@@ -1766,6 +1766,14 @@ export type WantedRelease = {
   author_id: string | null; series_id: string | null; universe_id: string | null;
   /** The stored text, never cast: a malformed date prints as it was typed. NULL is announced but undated. */
   release_date: string | null;
+  /** Where the date came from (task 5.57); NULL counts as typed. */
+  source: ReleaseSource | null;
+  /** The date before Hardcover last moved it, for 30 days after the move; else null. */
+  was_date: string | null;
+  /** Hardcover's date when yours is typed and differs: what the last check was told, never asked here. */
+  hardcover_date: string | null;
+  /** When Hardcover last answered for any book listed (task 5.57), the same on every row; null when it never has. */
+  checked_at: string | null;
   grp: string;
 };
 
@@ -1785,7 +1793,11 @@ export async function wantedReleases(userId: string, today: string, sort?: unkno
   return sql<WantedRelease[]>`
     SELECT b.id, b.title, a.name AS author, s.name AS series, b.series_position, u.name AS universe, b.cover_url,
            a.id AS author_id, s.id AS series_id, u.id AS universe_id,
-           rl.release_date,
+           rl.release_date, rl.source,
+           CASE WHEN rl.moved_on > ${today}::date - 30 THEN rl.was_date END AS was_date,
+           CASE WHEN rl.release_date IS NOT NULL AND rl.source IS DISTINCT FROM 'hardcover'
+                THEN nullif(hc.body->>'date', rl.release_date) END AS hardcover_date,
+           max(hc.fetched_at) OVER () AS checked_at,
            CASE WHEN rl.release_date IS NULL THEN 'none'
                 WHEN rl.release_date <= ${today} THEN 'out'
                 ELSE left(rl.release_date, 7) END AS grp
@@ -1794,6 +1806,7 @@ export async function wantedReleases(userId: string, today: string, sort?: unkno
     LEFT JOIN authors a        ON a.id = b.author_id
     LEFT JOIN book_series s    ON s.id = b.series_id
     LEFT JOIN book_universes u ON u.id = b.universe_id
+    LEFT JOIN hardcover_cache hc ON hc.key = 'release:' || b.hardcover_id
     WHERE NOT EXISTS (SELECT 1 FROM book_status st WHERE st.book_id = b.id AND st.user_id = ${userId})
     ORDER BY ${sql.unsafe(order)}
   `;

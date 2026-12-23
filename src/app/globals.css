@@ -2498,6 +2498,19 @@ h2.group-head{margin:2.25rem 0 .75rem}
 .rel-head h1,.rel-head .sk-h1{margin-right:auto}
 .btn.rel-add{min-height:44px}
 @media (min-width:768px){ .btn.rel-add{min-height:32px} }
+/* When dates were last checked, and *Check dates* (task 5.57), under *Sort*; a date's difference, under its row's place. */
+.rel-check{margin-top:.5rem}
+.rel-check-line{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem .5rem;max-width:none;margin:0;font:var(--fs-caption) var(--sans);color:var(--muted)}
+.rel-check-msg{max-width:none;margin:.25rem 0 0;color:var(--muted)}
+.rel-check-msg:empty{display:none}
+.rel-check .btn,.rel-theirs .btn{min-height:44px}
+/* At the right edge, over the *Got it* column: *Sort*'s open menu, on the left, never half covers it. */
+.rel-check .btn{margin-left:auto}
+.rel-check .btn[aria-disabled="true"]{cursor:progress}
+.rel-theirs{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem .5rem}
+@media (min-width:768px){ .rel-check .btn,.rel-theirs .btn{min-height:32px} }
+.sk.rel-sk-check{display:block;width:14rem;max-width:100%;height:44px;border-radius:var(--r-sm)}
+@media (min-width:768px){ .sk.rel-sk-check{height:32px} }
 .sk.rel-sk-add{flex:0 0 auto;width:6rem;height:44px;border-radius:var(--r-sm)}
 @media (min-width:768px){ .sk.rel-sk-add{height:32px} }
 

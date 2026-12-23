@@ -30,13 +30,18 @@
  * once a week (`hardcover_cache`'s `book:` rows), 50 to a request. Only what
  * differs is written; `total_books`, the workbook's stated total, never is; a
  * series no Hardcover series of its name is found for is left as it is.
+ *
+ * Then it checks the dates on Coming out (task 5.57, D-252; `refreshReleases`),
+ * each book asked at most once a week too (`release:` rows). *Check dates*
+ * runs that alone (`checkReleaseDates`).
  */
-import { and, asc, eq, gt, isNotNull, isNull, sql } from "drizzle-orm";
-import { authors, books, bookSeries, db } from "@/db";
+import { and, asc, eq, exists, gt, isNotNull, isNull, notExists, sql } from "drizzle-orm";
+import { authors, books, bookSeries, bookStatus, db, releases } from "@/db";
 import { decideMatch } from "@/lib/book-match";
+import { today } from "@/lib/finish-date";
 import {
-  cachedSeriesOfBooks, hardcoverConfigured, isbnOf, pickBookSeries, pickSeries, searchHardcover, seriesOfBooks,
-  SERIES_BATCH, type HardcoverAnswer, type HardcoverBook, type HardcoverSeries,
+  cachedFact, FACT_BATCH, factOfBooks, hardcoverConfigured, isbnOf, pickBookSeries, pickSeries, RELEASE_FACT, searchHardcover,
+  SERIES_FACT, type BookFact, type HardcoverAnswer, type HardcoverBook, type HardcoverSeries,
 } from "@/lib/hardcover";
 
 /** Books one run looks up at most. */
@@ -94,6 +99,26 @@ export type SeriesReport = {
   failed: number;
 };
 
+/** A date the check wrote: moved from `was`, or filled in where there was none. */
+export type DateChange = { id: string; title: string; was: string | null; date: string };
+/** A date you typed that Hardcover's differs from: reported, never written. */
+export type DateDifference = { id: string; title: string; yours: string; theirs: string };
+
+/** The check of the dates on Coming out (task 5.57). */
+export type ReleasesReport = {
+  /** Books on Coming out that Hardcover knows. */
+  looked: number;
+  /** Of those, the ones Hardcover was asked about; the rest were answered from the last 7 days. */
+  asked: number;
+  /** Dates moved or filled in: written, unless a dry run. */
+  changed: DateChange[];
+  differs: DateDifference[];
+  /** Rows written: 0 in a dry run. */
+  written: number;
+  /** Books Hardcover couldn't answer for, their dates as they were. */
+  failed: number;
+};
+
 export type BackfillReport = {
   /** `stopped`: a 429 outlasted the deadline; come back in `retryIn` seconds with `after: next`. */
   status: "done" | "stopped";
@@ -112,6 +137,8 @@ export type BackfillReport = {
   retryIn?: number;
   /** The series refresh: only on a run's last page, once it has run. */
   series?: SeriesReport;
+  /** The check of Coming out's dates: only on a run's last page, once it has run. */
+  releases?: ReleasesReport;
 };
 
 export type BackfillResult = { status: "refused"; reason: string } | BackfillReport;
@@ -173,6 +200,18 @@ export function hardcoverAsker(sleep: (ms: number) => Promise<void> = wait, dead
 type Paceable = { status: "ok"; cached: boolean } | { status: "rate_limited"; retryIn: number }
   | { status: "error" } | { status: "unconfigured" };
 
+type Paced = ReturnType<typeof hardcoverAsker>["paced"];
+
+/** A fact of every one of these books: from the cache, the rest asked FACT_BATCH to a request. A book it couldn't answer for is missing. */
+async function factOfEach<T>(paced: Paced, fact: BookFact<T>, ids: number[]): Promise<{ byBook: Map<number, T>; asked: number }> {
+  const { byBook, todo } = await cachedFact(fact, ids);
+  for (let at = 0; at < todo.length; at += FACT_BATCH) {
+    const answer = await paced(() => factOfBooks(fact, todo.slice(at, at + FACT_BATCH)));
+    if (answer.status === "ok") for (const [id, value] of answer.byBook) byBook.set(id, value);
+  }
+  return { byBook, asked: todo.length };
+}
+
 /**
  * Refresh every series with a live book Hardcover knows (task 5.43): read each
  * book's series from the cache, ask for the rest 50 to a request, pick the
@@ -181,7 +220,7 @@ type Paceable = { status: "ok"; cached: boolean } | { status: "rate_limited"; re
  * book Hardcover couldn't answer for is left as it is; `total_books` is never
  * written.
  */
-async function refreshSeries(paced: ReturnType<typeof hardcoverAsker>["paced"], dryRun: boolean): Promise<SeriesReport> {
+async function refreshSeries(paced: Paced, dryRun: boolean): Promise<SeriesReport> {
   const rows = await db.select({
     id: bookSeries.id, name: bookSeries.name, mainBooks: bookSeries.hardcoverMainBooks,
     complete: bookSeries.hardcoverComplete, hardcoverId: books.hardcoverId,
@@ -190,11 +229,7 @@ async function refreshSeries(paced: ReturnType<typeof hardcoverAsker>["paced"], 
     .where(and(isNull(books.deletedAt), isNotNull(books.hardcoverId)))
     .orderBy(asc(bookSeries.id), asc(books.hardcoverId));
 
-  const { byBook, todo } = await cachedSeriesOfBooks(rows.map((r) => r.hardcoverId!));
-  for (let at = 0; at < todo.length; at += SERIES_BATCH) {
-    const answer = await paced(() => seriesOfBooks(todo.slice(at, at + SERIES_BATCH)));
-    if (answer.status === "ok") for (const [id, s] of answer.byBook) byBook.set(id, s);
-  }
+  const { byBook } = await factOfEach(paced, SERIES_FACT, rows.map((r) => r.hardcoverId!));
 
   const report: SeriesReport = { looked: 0, matched: 0, changed: [], written: 0, failed: 0 };
   const bySeries = Map.groupBy(rows, (r) => r.id);
@@ -219,6 +254,67 @@ async function refreshSeries(paced: ReturnType<typeof hardcoverAsker>["paced"], 
     }
   }
   return report;
+}
+
+/**
+ * Check the release date of every book on Coming out that Hardcover knows
+ * (task 5.57, D-252): a live book with a `releases` row and no status, as
+ * `wantedReleases` lists them. A date that was Hardcover's and moved is saved,
+ * with the one before it (`was_date`) and the Eastern day (`moved_on`); a
+ * missing one is filled in, which is no move. A date you typed (or with no
+ * source) is never written, only its difference reported, and Hardcover giving
+ * none keeps the date there. Every answer is in before anything is written, so
+ * a 429 that stops the run keeps every date. A write lands only while the row
+ * is as it was read and the book is still wanted.
+ */
+async function refreshReleases(paced: Paced, dryRun: boolean): Promise<ReleasesReport> {
+  const noStatus = notExists(db.select({ id: bookStatus.bookId }).from(bookStatus).where(eq(bookStatus.bookId, books.id)));
+  const rows = await db.select({
+    id: books.id, title: books.title, hardcoverId: books.hardcoverId, date: releases.releaseDate, source: releases.source,
+  }).from(releases)
+    .innerJoin(books, eq(books.id, releases.bookId))
+    .where(and(isNull(books.deletedAt), isNotNull(books.hardcoverId), noStatus))
+    .orderBy(asc(books.id));
+
+  const { byBook, asked } = await factOfEach(paced, RELEASE_FACT, rows.map((r) => r.hardcoverId!));
+  const report: ReleasesReport = { looked: rows.length, asked, changed: [], differs: [], written: 0, failed: 0 };
+  for (const { id, title, hardcoverId, date: was, source } of rows) {
+    const date = byBook.get(hardcoverId!);
+    if (date === undefined) report.failed++;
+    if (!date || date === was) continue;
+    if (was !== null && source !== "hardcover") {
+      report.differs.push({ id, title, yours: was, theirs: date });
+      continue;
+    }
+    if (!dryRun) {
+      const written = await db.update(releases)
+        .set({ releaseDate: date, source: "hardcover", ...(was !== null && { wasDate: was, movedOn: today() }) })
+        .where(and(eq(releases.bookId, id),
+          was === null ? isNull(releases.releaseDate) : and(eq(releases.releaseDate, was), eq(releases.source, "hardcover")),
+          exists(db.select({ id: books.id }).from(books).where(and(eq(books.id, id), isNull(books.deletedAt), noStatus)))))
+        .returning({ id: releases.bookId });
+      if (!written.length) continue;
+      report.written++;
+    }
+    report.changed.push({ id, title, was, date });
+  }
+  return report;
+}
+
+export type DatesChecked = { status: "refused"; reason: string } | { status: "stopped"; retryIn: number }
+  | ({ status: "done" } & ReleasesReport);
+
+const NO_TOKEN = "HARDCOVER_API_TOKEN is not set, so Hardcover can't be asked: add it where the app runs (docs/SERVICES.md).";
+
+/** *Check dates* (task 5.57): the nightly run's check of Coming out, by hand. A 429 it can't wait out stops it, writing nothing. */
+export async function checkReleaseDates(opts: Pick<BackfillOptions, "sleep" | "deadline"> = {}): Promise<DatesChecked> {
+  if (!hardcoverConfigured()) return { status: "refused", reason: NO_TOKEN };
+  try {
+    return { status: "done", ...await refreshReleases(hardcoverAsker(opts.sleep, opts.deadline).paced, false) };
+  } catch (e) {
+    if (!(e instanceof Stop)) throw e;
+    return { status: "stopped", retryIn: e.retryIn };
+  }
 }
 
 /** What one book's lookup found: the match (`isbn`, `title`), else why there is none. */
@@ -273,7 +369,7 @@ export async function lookUpBook(ask: (q: string) => Promise<HardcoverAnswer>, t
 
 export async function backfillBooks(opts: BackfillOptions): Promise<BackfillResult> {
   if (!hardcoverConfigured()) {
-    return { status: "refused", reason: "HARDCOVER_API_TOKEN is not set, so Hardcover can't be asked: add it where the app runs (docs/SERVICES.md)." };
+    return { status: "refused", reason: NO_TOKEN };
   }
   const sleep = opts.sleep ?? wait;
   const deadline = opts.deadline ?? Infinity;
@@ -334,7 +430,10 @@ export async function backfillBooks(opts: BackfillOptions): Promise<BackfillResu
       lastDone = row.id;
     }
     // The last page: every book this run could fill is filled, so each series sees them.
-    if (report.next === null) report.series = await refreshSeries(ask.paced, opts.dryRun);
+    if (report.next === null) {
+      report.series = await refreshSeries(ask.paced, opts.dryRun);
+      report.releases = await refreshReleases(ask.paced, opts.dryRun);
+    }
   } catch (e) {
     if (!(e instanceof Stop)) throw e;
     report.status = "stopped";
