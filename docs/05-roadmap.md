@@ -7587,7 +7587,7 @@ it is converted.
     at 390 and 1280px: the card shows first, folds, and stays folded after a
     reload; nothing resolves to `--danger`; axe passes.
 
-- ☐ 5.63 **Finish a series: what's left, and how long it takes** · M. Owner
+- ☑ 5.63 **Finish a series: what's left, and how long it takes** · M. Owner
   intake, 2026-12-18 (D-253). 5.51 plans a series one book at a time; nothing
   says what the rest of it costs. Not a cutover gate. Depends on 5.51 and
   5.61.

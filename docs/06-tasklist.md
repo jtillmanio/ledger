@@ -599,7 +599,7 @@ with the task that first reads it.
 | ✅ | 5.60 → TASK-298, TASK-299 | A quarter recipe: the mix you want | M | _Owner intake, 2026-12-18 (D-253); not a cutover gate; Check proposed_ | 5.58 |
 | ✅ | 5.61 → TASK-300, TASK-301 | Draft my quarter | M | _Owner intake, 2026-12-18 (D-253); not a cutover gate; Check proposed_ | 5.58, 5.59, 5.60 |
 |  | 5.62 → TASK-302, TASK-303 | Look back before you plan | M | _Owner intake, 2026-12-18 (D-253); not a cutover gate; Check proposed_ | 5.35, 2.1, 5.58 (its frames) |
-|  | 5.63 → TASK-304, TASK-305 | Finish a series: what's left, and how long it takes | M | _Owner intake, 2026-12-18 (D-253); not a cutover gate; Check proposed_ | 5.51, 5.61 |
+| ✅ | 5.63 → TASK-304, TASK-305 | Finish a series: what's left, and how long it takes | M | _Owner intake, 2026-12-18 (D-253); not a cutover gate; Check proposed_ | 5.51, 5.61 |
 |  | 5.64 → TASK-306 | Surprise me | M | _Owner intake, 2026-12-18 (D-253); not a cutover gate; Check proposed_ | 5.58, 5.61 |
 | ✅ | 1.17c → TASK-151, TASK-152 | Log a past read of a book already read | S | _Owner intake, 2026-11-24; Phase 1's, listed here with the book surfaces; not a cutover gate; Check proposed_ | 1.17b |
 | ✅ | 1.9b → TASK-167 | Where you are in a book: words left on In flight | M | _Owner, 2026-11-30, at 1.31's walk (from TASK-115); Phase 1's, listed here with the book surfaces; not a cutover gate; Check proposed_ | 1.9 |

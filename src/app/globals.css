@@ -1588,6 +1588,8 @@ body:has(.actionbar){--actionbar-h:68px}               /* 12 + 44 + 12 */
    sheet. The two halves are the sheet's rows with the line between them, dashed; going over the room is said, not
    coloured: nothing is planned yet. 44px below 1024px, 32px from it. */
 .fs-back{margin:0 0 .25rem}
+.sheet .fs-back+h2{margin-top:0}
+.fs .ps-row[data-planned] .ps-title{font-weight:500;color:var(--ink-2)}
 .fs-lede{margin:0 0 .25rem;font-size:.8125rem;line-height:1.45;color:var(--ink-2)}
 .fs-k{display:flex;flex-wrap:wrap;align-items:baseline;gap:.125rem .5rem}
 .fs-k .n{margin-left:auto;font-family:var(--mono);font-size:.75rem;font-weight:400;color:var(--muted)}

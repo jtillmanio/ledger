@@ -1,7 +1,7 @@
 ---
 id: TASK-305
 title: 5.63 Finish a series: what's left, and how long it takes (2 of 2) — the sheet, from a series and from planning
-status: In progress
+status: Review
 depends_on: [TASK-294, TASK-301, TASK-304]
 size: M
 model: sonnet
@@ -32,7 +32,7 @@ From a series' page or the planning sheet you see what finishing it takes, and p
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves the browser half):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves the browser half):
 (proposed; the owner agrees it by merging or edits it first)
 `npm test`: a series of six 100k books, 1 read and 5 planned in bare 2027,
 with 250k of room in 2027-Q1: four books and 400k words are left to plan;
@@ -42,11 +42,11 @@ none of them planned and 2027-Q4 the target, the rest go in 2028. With no
 room, all go in the year. In the
 browser (0.11) at 390 and 1280px: it opens from the series page and from
 the sheet, moving the line by keyboard changes both figures; axe passes.
-- [ ] AC-2: Given every book in the year, the button says so and names no quarter.
-- [ ] AC-3: Given a book planned out of order, its row says so in words.
-- [ ] AC-4: Given a series fully read, the page has no *Finish this series*; with one book left it reads *Plan the last one*.
-- [ ] AC-5: Given an accept from the series page, the page's rows show their new periods without a reload, and Undo takes them back.
-- [ ] AC-6: The sheet: the UX floor (`docs/04-design.md` § 10) is met: focus on its heading when it opens and back on the button when it closes, the line's control worked by keyboard and announced with both totals, 44px on the phone; contrast holds in light and dark; nothing resolves to `--danger`; screenshots at each `ui.viewports` width.
+- [x] AC-2: Given every book in the year, the button says so and names no quarter.
+- [x] AC-3: Given a book planned out of order, its row says so in words.
+- [x] AC-4: Given a series fully read, the page has no *Finish this series*; with one book left it reads *Plan the last one*.
+- [x] AC-5: Given an accept from the series page, the page's rows show their new periods without a reload, and Undo takes them back.
+- [x] AC-6: The sheet: the UX floor (`docs/04-design.md` § 10) is met: focus on its heading when it opens and back on the button when it closes, the line's control worked by keyboard and announced with both totals, 44px on the phone; contrast holds in light and dark; nothing resolves to `--danger`; screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -69,6 +69,11 @@ the sheet, moving the line by keyboard changes both figures; axe passes.
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- ui-verifier can't sign in to the development server: a deny rule refuses the passcode read → not tracked: already in docs/OWNER-CHECKLIST.md § Actions from follow-ups (from TASK-299, PR #527)
+- On the phone the series page's *Reread* is 33.5px tall, under the 44px beside it (UI walk; from 5.9) → not tracked: over the 24px floor (`.claude/rules/ui.md`), which asks 44px only of thumb-bar and icon buttons
+- At either end the line's held button gives no reason of its own (spec review, not blocking) → not tracked: accepted as is; the emptied half reads *0 books* beside it
+- An expected edge of AC-4: one book left that is already planned reads *Finish this series* → not tracked: as planned and drawn in the mockup's note
 
 ## Plan
 
@@ -93,7 +98,7 @@ _Approved by the owner in session, 2026-12-23 ("approve plan with recommendation
 
 **Files**: `src/components/FinishSeries.tsx`, `FinishSeriesButton.tsx` (new); `SeriesBooks.tsx`, `PlanSheet.tsx`, `Sheet.tsx`; `src/app/books/series/[id]/page.tsx`, `loading.tsx`; `src/app/globals.css`; `src/lib/finish-series.ts`, `src/lib/plan-open.ts`, `src/db/queries.ts`; `design/mockups.html`; `test/finish-series-screen.test.tsx` (new), `test/finish-series.test.ts`, `test/plan-open.test.ts`, `test/series-books.test.tsx`, `test/e2e/series.spec.ts`.
 
-**Revision 1, while building**: `loading.tsx` (the button's skeleton) and `test/plan-open.test.ts` joined the files. The planning link's `?plan=` now comes off the address through the router, not `history.replaceState`: the router's tree kept the parameter, so on the phone a refresh after the step's Back reloaded the document and lost the *Planned* line and its Undo. `positionText` moved to `src/lib/format.ts` (one builder of `#n`), `design/mockups-index.md` has its line ranges again, and `test/query-budget.test.ts` allows the page its two new reads, still in one wave.
+**Revision 1, while building**: `loading.tsx` (the button's skeleton) and `test/plan-open.test.ts` joined the files. The planning link's `?plan=` now comes off the address through the router, not `history.replaceState`: the router's tree kept the parameter, so on the phone a refresh after the step's Back reloaded the document and lost the *Planned* line and its Undo. `positionText` moved to `src/lib/format.ts` (one builder of `#n`), `design/mockups-index.md` has its line ranges again, and `test/query-budget.test.ts` allows the page its two new reads, still in one wave (`docs/02-architecture.md` says so).
 
 **Test strategy**
 
@@ -113,13 +118,19 @@ _Approved by the owner in session, 2026-12-23 ("approve plan with recommendation
 
 _Filled by /implement-task. One line per round._
 
+- Verify R1 FAIL (6: `#n` built outside `format.ts`, three mockup index ranges, the page's query budget, one timeout under load) → R2 PASS | R3 PASS (after the review and CI fixes)
+- Spec R1 CHANGES (AC-6: an emptied half was announced as "none with a count") → fixed | Schema R1 APPROVE (the budget's line in `docs/02-architecture.md`, fixed) | Audit R1 PASS
+- PR review: Undo in a year's sheet dropped focus → fixed | CI R1 FAIL (`series.spec.ts`, 5.63 Check, w390-light: focus went to the ⋯ and not the line's Undo in a production build) → fixed
+- UI R1 NOT RUN on the development data (the passcode read was denied) → R2 PASS, on the test database with seeded series: all six ACs, 360 to 1280px, light and dark. Fixed from it and the screenshots: the page button's size, the gap under *Back to planning*, a planned row's title muted as drawn; the mockup's *Finish this series* moved under *Reread*
+- Spec R2 APPROVE (code; the close-out wording it asked for is in)
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 3
+- Review rounds: 2
+- First-pass AC FAILs: 1 (AC-6)
+- Plan revisions after approval: 1
