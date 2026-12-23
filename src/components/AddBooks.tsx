@@ -298,6 +298,7 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
     const entry: AddedEntry = {
       destination: result.destination, created, added, statused: result.statused, promoted: result.promoted,
       unparked: result.unparked, ...(shelf && { newShelf: true }), ...(got && { got }),
+      ...(result.restored && { restored: result.restored }),
     };
     const reopen = resolved == null ? undefined : { id: resolved, bookId };
     push({
@@ -494,10 +495,10 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
     if (written.size === 0) {
       notify("Already in your library", [had, fromNote].filter(Boolean).join(" · "));
     } else {
-      const { destination, created, added: wrote, statused, promoted, unparked, got, dates } = result;
+      const { destination, created, added: wrote, statused, promoted, unparked, got, dates, restored } = result;
       const entry: AddedEntry = {
         destination, created, added: wrote, statused, promoted, unparked,
-        ...(shelf && { newShelf: true }), ...(got && { got }), ...(dates && { dates }),
+        ...(shelf && { newShelf: true }), ...(got && { got }), ...(dates && { dates }), ...(restored && { restored }),
       };
       const reopen = result.note == null ? undefined : { id: result.note, bookId: result.books[0].bookId };
       push({

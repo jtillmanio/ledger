@@ -30,8 +30,12 @@
  *   (`calibre_decisions`, `decideCalibrePair`); a stored `merge` renames that
  *   Ledger book to Calibre's spelling and gives it the id, a `separate` creates
  *   the book. Two Calibre books on one Ledger book wait too.
- * - a comic is skipped (the Ledger keeps comics as issues), as is a book the
- *   Ledger removed; a record repeating an earlier one's title and author is
+ * - a book *Remove* took off Coming out (soft-deleted, its release kept, no
+ *   status) comes back when no live book matches the record, found as a live
+ *   one is (`cleanKey`, never `lower()` as the adds compare), by its Calibre id
+ *   too, and is then a matched book, listed under *in* (task 5.7c);
+ * - a comic is skipped (the Ledger keeps comics as issues), as is any other book
+ *   the Ledger removed; a record repeating an earlier one's title and author is
  *   skipped, as calibre.py skips it.
  * - a Ledger book whose Calibre id has left Calibre stays live and is listed.
  * The tags are the book's subjects and the comments its summary (task 3.5,
@@ -53,14 +57,14 @@
  * is a note. It takes the add flows' lock, so an add and a sync never create
  * one book twice, then the ranking lock before any book's when a read may move.
  */
-import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import {
   db, authors, books, bookGenres, bookSeries, bookSourceNames, bookStatus, bookSubseries, bookUniverses, calibreDecisions,
   calibreSyncReads, calibreSyncs, readEvents,
 } from "@/db";
 import { hardcoverAsker, lookUpBook, Stop, wait, type Lookup } from "@/db/backfill";
 import {
-  addLock, createBooks, logPastReadIn, makeListenIn, NotRead, rankingLock, redateReadIn, saveBookStatusIn, StartAfterFinish,
+  addLock, createBooks, logPastReadIn, makeListenIn, NotRead, rankingLock, redateReadIn, restoreRemoved, saveBookStatusIn, StartAfterFinish,
   type BookRow, type Tx,
 } from "@/db/writes";
 import { cleanKey } from "@/lib/book-match";
@@ -235,13 +239,15 @@ export function parseSyncPayload(raw: unknown): SyncPayload | { error: string } 
 // matching a run
 // ---------------------------------------------------------------------------
 
-type LedgerRow = LedgerBook & { authorId: string | null; deleted: boolean };
+/** `wanted`: removed from Coming out (task 5.7c): the one kind of removed book a run brings back. */
+type LedgerRow = LedgerBook & { authorId: string | null; deleted: boolean; wanted: boolean };
 type Decision = { decision: string; bookId: string | null };
 
 type Plan =
   | { kind: "skip"; reason: SyncReport["skipped"][number]["reason"] }
   /** `alsoSource`: matched by its title and author while another book has this name from a source (task 5.56, AC-4). */
-  | { kind: "match"; book: LedgerRow; author: string; takeId: boolean; alsoSource?: LedgerBook }
+  /** `restore`: the book was removed from Coming out, and this run brings it back (task 5.7c). */
+  | { kind: "match"; book: LedgerRow; author: string; takeId: boolean; alsoSource?: LedgerBook; restore?: true }
   | { kind: "wait"; waiting: Waiting }
   | { kind: "create"; author: string };
 
@@ -250,8 +256,13 @@ async function loadLedger(tx: Tx | typeof db) {
     id: books.id, title: books.title, author: authors.name, authorId: books.authorId, calibreId: books.calibreId,
     deletedAt: books.deletedAt,
   }).from(books).leftJoin(authors, eq(authors.id, books.authorId));
+  // As `removedBooks` (writes.ts) knows one: only *Remove* leaves a removed book with its release and no status.
+  const wanted = new Set((await tx.select({ id: books.id }).from(books).where(and(isNotNull(books.deletedAt),
+    sql`EXISTS (SELECT 1 FROM releases r WHERE r.book_id = ${books.id})`,
+    sql`NOT EXISTS (SELECT 1 FROM book_status st WHERE st.book_id = ${books.id})`))).map((r) => r.id));
   const ledger: LedgerRow[] = rows.map((r) => ({
     id: r.id, title: r.title, author: r.author ?? "", authorId: r.authorId, calibreId: r.calibreId, deleted: r.deletedAt !== null,
+    wanted: wanted.has(r.id),
   }));
   const decisions = new Map<number, Decision>((await tx.select().from(calibreDecisions))
     .map((d) => [d.calibreId, { decision: d.decision, bookId: d.bookId }]));
@@ -268,7 +279,11 @@ function planRun(
   const live = ledger.filter((b) => !b.deleted);
   const index = new LedgerIndex(live, sources);
   const byId = new Map(live.map((b) => [b.id, b]));
-  const removed = new Set(ledger.filter((b) => b.deleted && b.calibreId != null).map((b) => b.calibreId!));
+  // Books removed from Coming out, matched only where no live book is (task 5.7c).
+  const waited = ledger.filter((b) => b.wanted).sort((a, b) => (a.id < b.id ? -1 : 1));
+  const away = new LedgerIndex(waited, sources);
+  const awayById = new Map(waited.map((b) => [b.id, b]));
+  const removed = new Set(ledger.filter((b) => b.deleted && !b.wanted && b.calibreId != null).map((b) => b.calibreId!));
   const separate = new Set([...decisions].filter(([, d]) => d.decision === "separate").map(([id]) => id));
   const seen = new Set<string>();
   // Ledger books a record of this run has already matched: a second Calibre book on one waits (two merges into one book).
@@ -291,6 +306,18 @@ function planRun(
     if (mergeInto && !index.byCalibreId(rec.calibreId)) {
       m = { status: "matched", author: m.author, book: mergeInto, renamed: true };
     }
+    let restore = false;
+    if (m.status !== "matched") {
+      const back = away.match(rec, separate);
+      if (back.status === "matched") {
+        m = back;
+        restore = true;
+      }
+    } else if (away.byCalibreId(rec.calibreId)) {
+      // A live book matched, and a removed one holds this id: it can't move to the live one, so as any removed book.
+      plans.set(rec, { kind: "skip", reason: "removed in the Ledger" });
+      continue;
+    }
     const k = `${cleanKey(rec.title)}\u0000${cleanKey(m.author)}`;
     if (seen.has(k)) {
       plans.set(rec, { kind: "skip", reason: "repeats a title and author" });
@@ -299,7 +326,7 @@ function planRun(
     seen.add(k);
 
     if (m.status === "matched" && m.book) {
-      const book = byId.get(m.book.id)!;
+      const book = (restore ? awayById : byId).get(m.book.id)!;
       if (claimed.has(book.id) || (book.calibreId != null && book.calibreId !== rec.calibreId && library.has(book.calibreId))) {
         plans.set(rec, { kind: "wait", waiting: {
           kind: "two calibre books", calibreId: rec.calibreId, title: normalizeLine(rec.title), author: m.author,
@@ -310,6 +337,7 @@ function planRun(
       claimed.add(book.id);
       plans.set(rec, {
         kind: "match", book, author: m.author, takeId: book.calibreId !== rec.calibreId, ...(m.alsoSource && { alsoSource: m.alsoSource }),
+        ...(restore && { restore }),
       });
     } else if (m.status === "proposed" && m.book) {
       const sameTitle = cleanKey(m.book.title) === cleanKey(rec.title);
@@ -554,6 +582,8 @@ export async function syncCalibre(userId: string, payload: SyncPayload, opts: Sy
 
     // Books the Ledger has, given Calibre's values.
     const matched = [...plans].filter((e): e is [CalibreRecord, Extract<Plan, { kind: "match" }>] => e[1].kind === "match");
+    // Back before anything reads them as live books (task 5.7c): each is a matched book from here on.
+    await restoreRemoved(tx, [...new Set(matched.flatMap(([, p]) => (p.restore ? [p.book.id] : [])))]);
     const current = matched.length === 0 ? [] : await tx.select().from(books).where(inArray(books.id, matched.map(([, p]) => p.book.id)));
     const byId = new Map(current.map((b) => [b.id, b]));
     const genresNow = new Map<string, string[]>();
@@ -655,7 +685,8 @@ export async function syncCalibre(userId: string, payload: SyncPayload, opts: Sy
           .onConflictDoNothing().returning({ bookId: bookStatus.bookId });
         if (unlisted.length) changes.push({ field: "status", from: null, to: "unlisted" });
       }
-      if (changes.length) report.in.push({ kind: "updated", calibreId: rec.calibreId, bookId: b.id, title, changes });
+      // A restored book is listed whatever else changed (task 5.7c).
+      if (changes.length || plan.restore) report.in.push({ kind: "updated", calibreId: rec.calibreId, bookId: b.id, title, changes });
     }
 
     // Books gone from Calibre stay books, listed.

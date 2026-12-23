@@ -1,14 +1,14 @@
 ---
 id: TASK-307
 title: 5.7c A book removed from Coming out comes back, never twice
-status: Ready
+status: In progress
 depends_on: [TASK-159]
 size: S
 model: opus
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: add1d81e
 ---
 
 # TASK-307 — 5.7c A book removed from Coming out comes back, never twice
@@ -66,7 +66,16 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved in advance by the owner ("approve plan with recommendations", 2026-12-23).
+
+1. `src/db/calibre-sync.ts`: `loadLedger` marks a book *Remove* took off Coming out (soft-deleted, a `releases` row, no status). `planRun` matches a record against those only when no live book matched, with a second `LedgerIndex`, so the sync's own comparison (`cleanKey`, and source names) decides, not `lower()`. A removed book found by its Calibre id comes back too; any other removed book stays skipped. The run restores it (`restoreRemoved`), then the matched-book rule applies, and it is always listed under *in*.
+2. `src/db/writes.ts`: `restoreRemoved` exported; `AddedEntry.restored` (`bookId`, `date`, `source`, `wasDate`, `movedOn`), read by `writeDestination` before it overwrites a restored book's release; `addBook` and `addPicked` answer it; `undoRelease` puts those values back and deletes only the rows the add inserted.
+3. `src/app/api/books/route.ts`: parses `restored`, 400 when malformed. `src/lib/book-add.ts` (`undoAdd`) and `src/components/AddBooks.tsx` (the two entries it builds) send it. No visible change.
+4. `.claude/rules/schema.md` § *A release date says where it came from* and § *Calibre is the source of truth*: the two new rules.
+
+Tests: AC-1 `test/calibre-sync.test.ts` and `test/releases.test.ts`; AC-2, AC-4, AC-5 `test/releases.test.ts`; AC-3 `test/books-picked.test.ts`; the screen sending `restored`: one test in `test/e2e/releases.spec.ts`.
+
+Size: over 8 files only by counting tests; one behaviour, kept whole. Model: the task says opus, this session is Sonnet 5.6; carried on because the owner asked for no input.
 
 ## Review log
 

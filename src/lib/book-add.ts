@@ -80,7 +80,7 @@ export const destinationOf = (t: Target, date: string | null = null, source: Rel
  * An add that made its shelf (task 5.1) says so, and its undo removes the shelf too.
  */
 export async function undoAdd(entry: AddedEntry, note?: { id: number; bookId: string }) {
-  const { destination, created, added, statused, promoted, unparked, newShelf, got, dates } = entry;
+  const { destination, created, added, statused, promoted, unparked, newShelf, got, dates, restored } = entry;
   const res = await fetch("/api/books", {
     method: "DELETE", headers: { "content-type": "application/json" },
     body: JSON.stringify({
@@ -91,6 +91,8 @@ export async function undoAdd(entry: AddedEntry, note?: { id: number; bookId: st
       ...(got?.length ? { got } : {}),
       // Several books to Coming out, each on its own day (task 5.55): the undo checks each against its own.
       ...(dates?.length ? { dates } : {}),
+      // A book the add brought back from *Remove* gets its old release again (task 5.7c).
+      ...(restored?.length ? { restored } : {}),
       ...(note && { note }),
     }),
   });

@@ -1065,3 +1065,70 @@ describe("a date changed on either side: the side that changed wins (task 4.4c, 
     });
   });
 });
+
+describe("a book removed from Coming out turns up in Calibre (task 5.7c)", () => {
+  const TODAY = "2026-11-29";
+  const rec: CalibreRecord = { calibreId: 30, title: "The Strength of the Few", authors: ["James Islington"], read: false };
+  const rows = () => sql`SELECT id, calibre_id, deleted_at IS NOT NULL AS removed FROM books ORDER BY id`;
+  const statuses = () => sql`SELECT book_id, status FROM book_status ORDER BY book_id`;
+  const BACK = [{ id: "strength-of-the-few", calibre_id: 30, removed: false }];
+  const UNLISTED = [{ book_id: "strength-of-the-few", status: "unlisted" }];
+
+  beforeEach(async () => {
+    await author("james-islington", "James Islington");
+    await book({ id: "strength-of-the-few", title: "The Strength of the Few", authorId: "james-islington" });
+    await sql`INSERT INTO releases (book_id, release_date) VALUES ('strength-of-the-few', '2026-11-11')`;
+    expect(await writes.removeWanted(USER, "strength-of-the-few")).toBe("done");
+  });
+
+  it("AC-1: the sync restores the row, never a second one, writes it unlisted and lists it under in", async () => {
+    const result = await sync(payloadOf([rec]));
+    expect(await rows()).toEqual(BACK);
+    expect(await statuses()).toEqual(UNLISTED);
+    expect(result.report.in).toEqual([expect.objectContaining({ kind: "updated", bookId: "strength-of-the-few", calibreId: 30 })]);
+    expect(result.report.in[0].changes).toContainEqual({ field: "status", from: null, to: "unlisted" });
+    expect(result.report.skipped).toEqual([]);
+    expect(result.holdings.map((h) => h.bookId)).toEqual(["strength-of-the-few"]);
+    expect((await queries.wantedReleases(USER, TODAY)).map((r) => r.id)).toEqual([]);
+  });
+
+  it("compares names as the sync does: punctuation and case apart, it is still that book", async () => {
+    await sync(payloadOf([{ ...rec, title: "the strength of the few!", authors: ["James  Islington"] }]));
+    expect(await rows()).toEqual(BACK);
+  });
+
+  it("finds it by a Calibre id it had when it was removed", async () => {
+    await sql`UPDATE books SET calibre_id = 30`;
+    const result = await sync(payloadOf([{ ...rec, title: "The Strength of the Few (Hierarchy 2)" }]));
+    expect(await rows()).toEqual(BACK);
+    expect(result.report.skipped).toEqual([]);
+  });
+
+  it("a book Calibre marks read is restored and listed, with no unlisted row, as a matched read is (D-185)", async () => {
+    await sql`UPDATE books SET calibre_id = 30`;
+    const result = await sync(payloadOf([{ ...rec, read: true, dateRead: "2026-11-20", precision: "exact" }]));
+    expect(await rows()).toEqual(BACK);
+    expect(await statuses()).toEqual([]);
+    expect(result.report.in.map((c) => c.bookId)).toEqual(["strength-of-the-few"]);
+  });
+
+  it("a live book matched while the removed one holds the Calibre id: skipped as removed, neither changed", async () => {
+    await sql`UPDATE books SET calibre_id = 30`;
+    await book({ id: "strength-of-the-few-x", title: "The Strength of the Few", authorId: "james-islington" });
+    const result = await sync(payloadOf([rec]));
+    expect(result.report.skipped.map((s) => s.reason)).toEqual(["removed in the Ledger"]);
+    expect(await rows()).toEqual([
+      { id: "strength-of-the-few", calibre_id: 30, removed: true },
+      { id: "strength-of-the-few-x", calibre_id: null, removed: false },
+    ]);
+  });
+
+  it("a live book of the same name wins: the removed one stays removed", async () => {
+    await book({ id: "strength-of-the-few-x", title: "The Strength of the Few", authorId: "james-islington" });
+    await sync(payloadOf([rec]));
+    expect(await rows()).toEqual([
+      { id: "strength-of-the-few", calibre_id: null, removed: true },
+      { id: "strength-of-the-few-x", calibre_id: 30, removed: false },
+    ]);
+  });
+});

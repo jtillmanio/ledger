@@ -4,7 +4,7 @@ import { count, destinationShapes, MAX_ID, MAX_PAGES, MAX_POSITION, MAX_WORDS, p
 import { parseHardcover } from "@/lib/book-items";
 import { MAX_LINES } from "@/lib/book-parse";
 import { noteId } from "@/lib/inbox";
-import { addBook, ClosedQuarter, undoAddBooks, type AddBookItem, type Dated, type Got, type Unparked } from "@/db/writes";
+import { addBook, ClosedQuarter, undoAddBooks, type AddBookItem, type Dated, type Got, type Restored, type Unparked } from "@/db/writes";
 import { isDay } from "@/lib/finish-date";
 
 export const runtime = "nodejs";
@@ -37,9 +37,11 @@ const ADD_SHAPES = { owned: true, want: true, release: true, newShelf: true } as
  *   the one you own, and the answer's `got` names the book. 409 `{ reason: 'taken', error }` when a new
  *   shelf's name is in use; 409 `{ reason: 'closed', error, period, opensOn }` when the destination is a
  *   quarter not open yet (task 5.34, D-210), and then nothing is written, not even a book typed by hand.
- * - DELETE `{ destination, created, added, statused?, promoted?, unparked?, newShelf?, got?, dates?, note? }`: that
+ * - DELETE `{ destination, created, added, statused?, promoted?, unparked?, newShelf?, got?, dates?, restored?, note? }`: that
  *   add's undo, from an add here, a paste or an add of several (`/api/books/bulk`); `dates`, `[{ bookId, date, source? }]`,
- *   the books an add to *Coming out* gave their own day (task 5.55), each checked against it; its
+ *   the books an add to *Coming out* gave their own day (task 5.55), each checked against it; `restored`,
+ *   `[{ bookId, date, source, wasDate, movedOn }]`, the release each book it brought back from *Remove* had, which the
+ *   undo writes back (task 5.7c); its
  *   destination may be a format you own (task 5.17, and here task 5.17b) or a copy you want (task 5.54), `got` the
  *   books whose wanted copy the add made owned, `[{ bookId, unlisted }]` (the undo makes it wanted again);
  *   `statused` is the statuses an On deck add wrote (task 1.7), `promoted` the Unlisted books
@@ -105,19 +107,22 @@ export async function DELETE(req: Request) {
   const got = body?.got === undefined ? [] : parseGot(body.got);
   // Several books to Coming out, each on its own day (task 5.55): the undo checks each against its own.
   const dates = body?.dates === undefined ? [] : parseDates(body.dates);
+  // What the books the add brought back from *Remove* had in their releases (task 5.7c), written back.
+  const restored = body?.restored === undefined ? [] : parseRestored(body.restored);
   // The add made its shelf (task 5.1): the undo removes it too. An undo never names a new shelf itself.
   const newShelf = body?.newShelf === undefined ? false : typeof body.newShelf === "boolean" ? body.newShelf : undefined;
   const note = reopen(body?.note);
-  if (!destination || !created || !added || !statused || !promoted || !unparked || !got || !dates
+  if (!destination || !created || !added || !statused || !promoted || !unparked || !got || !dates || !restored
     || created.length + added.length === 0 || newShelf === undefined || note === undefined) {
     return NextResponse.json({
       error: "destination, and created, added and (if any) statused and promoted: lists of book ids; unparked, if any, "
         + "is a list of { bookId, parkedOn }; got, if any, is a list of { bookId, unlisted }; dates, if any, is a list of "
-        + "{ bookId, date, source } (YYYY-MM-DD and 'hardcover' or 'hand', or date: null alone); newShelf, if any, is true or false; note, if any, is { id, bookId }",
+        + "{ bookId, date, source } (YYYY-MM-DD and 'hardcover' or 'hand', or date: null alone); restored, if any, is a list of "
+        + "{ bookId, date, source, wasDate, movedOn } (days or null, wasDate and movedOn both or neither); newShelf, if any, is true or false; note, if any, is { id, bookId }",
     }, { status: 400 });
   }
   const entry = { destination, created, added, statused, promoted, ...(unparked.length && { unparked }), ...(got.length && { got }),
-    ...(dates.length && { dates }), ...(newShelf && { newShelf }) };
+    ...(dates.length && { dates }), ...(restored.length && { restored }), ...(newShelf && { newShelf }) };
   if (!(await undoAddBooks(userId, entry, note ? { note } : {}))) {
     return NextResponse.json({ error: "Couldn't undo. Something has changed since." }, { status: 409 });
   }
@@ -189,6 +194,26 @@ function parseDates(raw: unknown): Dated[] | undefined {
     const day = parseReleaseDay(date, source);
     if (typeof bookId !== "string" || !bookId || bookId.length > MAX_ID || !day) return undefined;
     out.push({ bookId, ...day });
+  }
+  return out;
+}
+
+/**
+ * The releases the books an add brought back from *Remove* had (task 5.7c), or undefined when malformed: a real day or
+ * null, a source only with a day, and the last move's two days both or neither, as `releases`' CHECKs hold them.
+ */
+function parseRestored(raw: unknown): Restored[] | undefined {
+  if (!Array.isArray(raw) || raw.length > MAX_LINES) return undefined;
+  const out: Restored[] = [];
+  for (const v of raw) {
+    if (typeof v !== "object" || v === null) return undefined;
+    const { bookId, date, source, wasDate, movedOn } = v as Record<string, unknown>;
+    if (typeof bookId !== "string" || !bookId || bookId.length > MAX_ID) return undefined;
+    if (!(date === null || isDay(date))) return undefined;
+    if (!(source === null || (date !== null && (source === "hardcover" || source === "hand")))) return undefined;
+    if (wasDate === null && movedOn === null) out.push({ bookId, date, source, wasDate, movedOn });
+    else if (isDay(wasDate) && isDay(movedOn)) out.push({ bookId, date, source, wasDate, movedOn });
+    else return undefined;
   }
   return out;
 }

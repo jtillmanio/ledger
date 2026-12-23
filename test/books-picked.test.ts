@@ -284,6 +284,22 @@ describe("refusals and undo", () => {
     expect((await bookRows()).filter((b) => ["dusk-ada-marsh", "dawn-ada-marsh"].includes(b.id)).map((b) => b.removed)).toEqual([true, true]);
   });
 
+  it("5.7c AC-3: two removed books restored by one add of several go back off, each with its own date", async () => {
+    await sql`INSERT INTO books (id, title, author_id, deleted_at)
+              VALUES ('dusk-ada-marsh', 'Dusk', 'ada-marsh', now()), ('dawn-ada-marsh', 'Dawn', 'ada-marsh', now())`;
+    await sql`INSERT INTO releases (book_id, release_date, source)
+              VALUES ('dusk-ada-marsh', '2027-01-01', 'hand'), ('dawn-ada-marsh', '2027-02-02', 'hardcover')`;
+    const releasesNow = async () => (await sql`SELECT book_id, release_date, source FROM releases ORDER BY book_id`)
+      .map((r) => [r.book_id, r.release_date, r.source]);
+    const before = await releasesNow();
+    const done = await pick([{ hardcover: hc(130, "Dusk", 7), releaseDate: "2027-05-05", releaseSource: "hand" }, { hardcover: hc(131, "Dawn", 8) }],
+      { kind: "release", date: "2027-06-06", source: "hardcover" });
+    expect(done.status).toBe(200);
+    expect(await undo(done.body)).toBe(200);
+    expect(await releasesNow()).toEqual(before);
+    expect((await bookRows()).filter((b) => ["dusk-ada-marsh", "dawn-ada-marsh"].includes(b.id)).map((b) => b.removed)).toEqual([true, true]);
+  });
+
   it("to a format you own, a wanted copy is used up and named in got; one Undo wants it again (TASK-283's note)", async () => {
     await sql`INSERT INTO book_copies (book_id, format, state) VALUES (${EMBER}, 'physical', 'want')`;
     const done = await pick([{ use: EMBER }, { hardcover: hc(103, "Cinder", 3) }], PHYSICAL);
