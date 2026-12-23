@@ -3329,12 +3329,17 @@ type SuggestionRow = PlanSuggestion & { recRank: number | null; recReason: Sugge
 
 /** The words `target` has left, its capacity less its planned words, as `planCapacity` reads them: `plan_sheet`'s room. */
 async function planRoom(userId: string, target: string, today: string): Promise<number> {
+  const period = await planPeriod(userId, target, today);
+  return Math.floor(period.capacity - period.plannedWords);
+}
+
+/** `target`'s figures, a year's or a quarter's, as `planCapacity` reads them. */
+async function planPeriod(userId: string, target: string, today: string): Promise<PeriodCapacity> {
   if (!TARGET.test(target)) throw new Error(`not a year or a quarter: ${target}`);
   const year = Number(target.slice(0, 4));
   const quarter = target.length > 4 ? Number(target.slice(-1)) : null;
   const cap = await planCapacity(userId, year, undefined, today);
-  const period = quarter === null ? cap.year : cap.quarters[quarter - 1];
-  return Math.floor(period.capacity - period.plannedWords);
+  return quarter === null ? cap.year : cap.quarters[quarter - 1];
 }
 
 /** `text` with LIKE's wildcards escaped: what was typed is text, not a pattern. */
@@ -3969,7 +3974,9 @@ export async function seriesToFinish(
 export type SeriesFinish = {
   id: string; name: string;
   /** The quarter asked for, its room, and the bare year the rest goes in. */
-  period: string; room: number; year: string;
+  period: string; room: number; capacity: number; year: string;
+  /** Read, of its total, as its page says them (`series_progress`). */
+  read: number; total: number;
   /** Its books neither read nor DNF, in series order. */
   books: FinishBook[];
   /** Left to read: every one but a Parked book and one not out; and of those, the ones left to plan. */
@@ -3988,15 +3995,20 @@ export type SeriesFinish = {
  */
 export async function seriesFinish(userId: string, seriesId: string, period: string, today: string): Promise<SeriesFinish | null> {
   if (!/^\d{4}-Q[1-4]$/.test(period)) throw new Error(`not a quarter: ${period}`);
-  const [series, room, settings] = await Promise.all([
-    seriesToFinish(userId, seriesId, today), planRoom(userId, period, today), readingSettings(userId),
+  const [series, figures, settings, [progress]] = await Promise.all([
+    seriesToFinish(userId, seriesId, today), planPeriod(userId, period, today), readingSettings(userId),
+    sql<{ read: number; total: number }[]>`
+      SELECT books_read::int AS read, total_books::int AS total FROM series_progress
+      WHERE series_id = ${seriesId} AND user_id = ${userId}`,
   ]);
   if (!series) return null;
+  const room = Math.floor(figures.capacity - figures.plannedWords);
   const books = series.books.filter((b) => b.state !== "done");
   const left = finishTotal(books.filter(isLeft));
   const split = splitSeries(books, room);
   return {
-    id: series.id, name: series.name, period, room, year: restYear(period), books, left,
+    id: series.id, name: series.name, period, room, capacity: figures.capacity, year: restYear(period), books, left,
+    read: progress?.read ?? 0, total: progress?.total ?? series.books.length,
     toPlan: finishTotal(books.filter((b) => b.state === "plan")),
     split, outOfOrder: outOfOrder(books, split, period),
     quarters: Math.ceil(left.words / (wordsPerYear(settings, Number(period.slice(0, 4))) / 4)),

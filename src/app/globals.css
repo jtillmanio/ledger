@@ -1584,6 +1584,30 @@ body:has(.actionbar){--actionbar-h:68px}               /* 12 + 44 + 12 */
 .pd-added .ok{color:var(--ready)}
 .pd-added .btn{margin-left:auto;min-height:44px}
 @media (min-width:1024px){ .pd-foot .btn,.pd-added .btn{min-height:32px} }
+/* Finish this series (task 5.63, TASK-305; mockup `plan`, frame `series`): in the sheet's place, or a series page's own
+   sheet. The two halves are the sheet's rows with the line between them, dashed; going over the room is said, not
+   coloured: nothing is planned yet. 44px below 1024px, 32px from it. */
+.fs-back{margin:0 0 .25rem}
+.fs-lede{margin:0 0 .25rem;font-size:.8125rem;line-height:1.45;color:var(--ink-2)}
+.fs-k{display:flex;flex-wrap:wrap;align-items:baseline;gap:.125rem .5rem}
+.fs-k .n{margin-left:auto;font-family:var(--mono);font-size:.75rem;font-weight:400;color:var(--muted)}
+.fs-line{display:flex;gap:.375rem;margin:.5rem 0;padding:.5rem 0;border-top:1px dashed var(--faint-deco);border-bottom:1px dashed var(--faint-deco)}
+.fs-line .btn{flex:1;min-height:44px}
+.fs-notes{margin-top:.5rem;font-size:.8125rem;line-height:1.45;color:var(--ink-2);overflow-wrap:anywhere}
+.fs-notes p{margin:0}
+.fs-notes p+p{margin-top:.25rem}
+.fs-foot{margin-top:.875rem}
+.fs-foot .btn{width:100%;min-height:44px}
+.ps-acts .menubtn{width:44px;min-height:44px;border:0;border-radius:var(--r-md);background:none;color:var(--ink-2);
+  font:inherit;font-size:1.125rem;cursor:pointer}
+.ps-acts .menu-wrap{margin-left:auto}
+.ps-acts .menu .opt{min-height:44px}
+.sp-side .sp-finish{min-height:44px}
+.sk.sp-sk-finish{width:9rem;height:44px;border-radius:var(--r-sm)}
+@media (min-width:1024px){
+  .fs-line .btn,.fs-foot .btn,.ps-acts .menubtn,.ps-acts .menu .opt,.sp-side .sp-finish{min-height:32px}
+  .sk.sp-sk-finish{height:32px}
+}
 @media (min-width:1024px){
   .pr-slots .chip,.pr-add .chip,.pr-add .chip.dd,.pr-row .menubtn,.pr-add .menu .find,.pr-foot .btn{min-height:32px}
   .pr-row .stepper button,.pr-row .stepper button.val,.pr-row .stepper input.val{height:32px;min-width:32px}

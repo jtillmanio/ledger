@@ -265,3 +265,6 @@ export function listenGlyph(status: string | null, listened: boolean): "Listenin
   if (status === "listening") return "Listening";
   return listened ? "Listened" : null;
 }
+
+/** A position as the row prints it: whole numbers without a decimal, *2.5* as it is, nothing when there is none. */
+export const positionText = (n: number | null) => (n === null ? null : `#${Number(n)}`);

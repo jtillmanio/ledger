@@ -3,7 +3,7 @@
 // A bare year and On deck are always open. The writes that keep to it are test/plan-closed-writes.test.ts.
 import { describe, expect, it } from "vitest";
 import {
-  closedReason, closedUntil, DEFAULT_PLAN_OPENS_WEEKS, refusal, isQuarterOpen, opensLabel, PLAN_OPENS_BOUNDS, quarterOpensOn,
+  closedReason, closedUntil, DEFAULT_PLAN_OPENS_WEEKS, refusal, isQuarterOpen, openQuarter, opensLabel, PLAN_OPENS_BOUNDS, quarterOpensOn,
 } from "../src/lib/plan-open";
 
 describe("the Check's dates (AC-1)", () => {
@@ -24,6 +24,15 @@ describe("the Check's dates (AC-1)", () => {
     expect(quarterOpensOn("2027-Q1", 0)).toBe("2027-01-01");
     expect(isQuarterOpen("2027-Q1", "2026-12-31", 0)).toBe(false);
     expect(isQuarterOpen("2027-Q1", "2027-01-01", 0)).toBe(true);
+  });
+});
+
+describe("the quarter you plan (5.63, TASK-305)", () => {
+  it("is the one you're in until the next opens, then the next, across a year's end too", () => {
+    expect(openQuarter("2026-12-17", 2)).toBe("2026-Q4");
+    expect(openQuarter("2026-12-18", 2)).toBe("2027-Q1");
+    expect(openQuarter("2027-01-01", 2)).toBe("2027-Q1");
+    expect(openQuarter("2026-12-31", 0)).toBe("2026-Q4");
   });
 });
 

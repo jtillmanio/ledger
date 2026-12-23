@@ -1,7 +1,7 @@
 import { Bar, LoadingMain } from "@/components/Skeleton";
 
 // Painted the moment a tap lands (task 0.9): the loaded geometry in --sunk, so nothing jumps when the series
-// arrives. The way back, the name and the author line; the count, meter and follow control; then rows as
+// arrives. The way back, the name and the author line; the count, meter, follow control and *Finish this series*; then rows as
 // `SeriesBooks` draws them: cover, `#n` and title, the status line.
 export default function Loading() {
   return (
@@ -16,6 +16,7 @@ export default function Loading() {
           <Bar w="5rem" className="sk-line" />
           <span className="meter" />
           <Bar w="18rem" className="sk-shelfopts" />
+          <Bar w="9rem" className="sp-sk-finish" />
         </div>
         <div className="sp-main">
           <ul className="group series-rows sp-rows">

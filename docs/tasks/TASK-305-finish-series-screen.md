@@ -1,14 +1,14 @@
 ---
 id: TASK-305
 title: 5.63 Finish a series: what's left, and how long it takes (2 of 2) — the sheet, from a series and from planning
-status: Ready
+status: In progress
 depends_on: [TASK-294, TASK-301, TASK-304]
 size: M
 model: sonnet
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: ca2c2b4b
 ---
 
 # TASK-305 — 5.63 Finish a series: what's left, and how long it takes (2 of 2) — the sheet, from a series and from planning
@@ -72,7 +72,42 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+_Approved by the owner in session, 2026-12-23 ("approve plan with recommendations", sent before the plan was drafted, with "no input needed from me"). Built in an Opus session though the task says `sonnet`, for the same reason._
+
+**Steps**
+
+1. `src/lib/finish-series.ts`: `finishOffer(books)` (*Plan the last one*, *Finish this series* or no button), `moveLine(split, by)`. `src/lib/plan-open.ts`: `openQuarter(today, weeks)`, the quarter you plan: the next once it is open, else the one you're in. `reminderQuarter` uses it.
+2. `seriesFinish` also answers `read`, `total` (`series_progress`, as the page says them) and `capacity`, for the drawn *You've read 1 of 7* and *673k of 760k*. Derived, nothing stored.
+3. `src/components/FinishSeries.tsx`: the body (loading, failed, nothing to plan, the two halves, the line's two buttons, the one primary button, a 409 with *Look again*), and `FinishSeriesSheet`, the same in the shared `Sheet`.
+4. `FinishSeriesButton` in the series page's side block, which loads the sheet's code on the tap. The page reads `seriesToFinish` for the label.
+5. `PlanSheet`: a row's ⋯ with *Finish this series*; the host swaps the heading and body and draws *‹ Back to planning*. The planning body stays mounted, hidden, so its search, filters and placed rows survive. `Sheet` gains `lead` (above the heading) and a step (`useSheetStep`): browser Back unwinds to planning, every close leaves whole (D-34, D-230).
+6. Styles, the mockup's frames, tests.
+
+**Recommendations taken**
+
+- The quarter: a quarter's sheet uses its own; the series page uses the quarter you plan (step 1); a year's sheet uses the last open quarter in that year, and offers nothing when the year has none.
+- The button follows the mockup's *Put 2 in Q1 and 3 in 2027*, which the roadmap also says; the task's Context has *Q1 2027*, and the mockup wins on copy. The heading above names the year.
+- AC-3 puts the out-of-order words on the book's own row, where the mockup had a line under the list; the frame is redrawn.
+- With everything planned the button stays (it says what is left, and focus has somewhere to return after an accept); with only books in hand, Parked or not out it goes.
+- The words figure is what is left to plan. The quarters count everything left to read, so when the two differ the sentence says so.
+
+**Files**: `src/components/FinishSeries.tsx`, `FinishSeriesButton.tsx` (new); `SeriesBooks.tsx`, `PlanSheet.tsx`, `Sheet.tsx`; `src/app/books/series/[id]/page.tsx`, `loading.tsx`; `src/app/globals.css`; `src/lib/finish-series.ts`, `src/lib/plan-open.ts`, `src/db/queries.ts`; `design/mockups.html`; `test/finish-series-screen.test.tsx` (new), `test/finish-series.test.ts`, `test/plan-open.test.ts`, `test/series-books.test.tsx`, `test/e2e/series.spec.ts`.
+
+**Revision 1, while building**: `loading.tsx` (the button's skeleton) and `test/plan-open.test.ts` joined the files. The planning link's `?plan=` now comes off the address through the router, not `history.replaceState`: the router's tree kept the parameter, so on the phone a refresh after the step's Back reloaded the document and lost the *Planned* line and its Undo. `positionText` moved to `src/lib/format.ts` (one builder of `#n`), `design/mockups-index.md` has its line ranges again, and `test/query-budget.test.ts` allows the page its two new reads, still in one wave.
+
+**Test strategy**
+
+- AC-1: `test/finish-series.test.ts` (TASK-304's data half, with the new fields); `test/e2e/series.spec.ts`, *5.63 Check*, at 390 and 1280px from both ways in.
+- AC-2, AC-3: `test/finish-series-screen.test.tsx`, the button's words and the row's.
+- AC-4: `test/finish-series-screen.test.tsx` (`finishOffer`), `test/series-books.test.tsx` (the page).
+- AC-5: the *5.63 Check* spec: rows change without a reload, Undo takes them back.
+- AC-6: the *5.63 AC-6* spec: every width, light and dark, targets, contrast, axe, screenshots; focus in both.
+
+**Risks**: the shared `Sheet` changes, so every sheet's focus and Back must hold: the step and the lead do nothing unless used.
+
+**Size**: over 8 files, no migration. This is already the second half of a split, and its two ways in share one body, so it stays whole.
+
+**Follow-ups**: none found at planning.
 
 ## Review log
 

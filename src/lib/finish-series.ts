@@ -63,6 +63,24 @@ export function finishTotal(books: readonly FinishBook[]): FinishTotal {
   };
 }
 
+/** The split with its line moved one book: `1` takes the year's first book into the quarter, `-1` gives its last back. */
+export function moveLine({ quarter, year }: Split, by: 1 | -1): Split {
+  return by === 1
+    ? { quarter: [...quarter, ...year.slice(0, 1)], year: year.slice(1) }
+    : { quarter: quarter.slice(0, -1), year: [...quarter.slice(-1), ...year] };
+}
+
+/**
+ * What a series' page offers (TASK-305): `last` when one unread book is all that remains and it isn't planned, `finish`
+ * while a book is left to plan or planned, null when there is nothing to plan (all read, or the rest in hand, Parked or
+ * not out). With everything planned it stays: it still says what is left.
+ */
+export function finishOffer(books: readonly FinishBook[]): "last" | "finish" | null {
+  const unread = books.filter((b) => b.state !== "done");
+  if (unread.length === 1 && unread[0].state === "plan") return "last";
+  return unread.some((b) => b.state === "plan" || b.state === "planned") ? "finish" : null;
+}
+
 /** Where a period falls, as `plan_placed` orders them (etl/views.sql): a bare year after its own quarters. */
 const when = (period: string) => Number(period.slice(0, 4)) * 10 + (period.length > 4 ? Number(period.slice(-1)) : 5);
 

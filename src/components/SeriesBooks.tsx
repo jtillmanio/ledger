@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { RowCover, bookInitials } from "@/components/Cover";
 import EmptySlate from "@/components/EmptySlate";
+import FinishSeriesButton from "@/components/FinishSeriesButton";
 import { FollowControl } from "@/components/FollowOptions";
 import { bookHref } from "@/components/StatusBookRow";
 import { fillShare } from "@/components/WhereItSits";
 import type { Grouping, SeriesBook, SeriesPageData } from "@/db/queries";
 import { handHref } from "@/lib/book-add";
-import { bookDates, placeTag } from "@/lib/format";
+import { bookDates, placeTag, positionText } from "@/lib/format";
 
 /** Where the empty slate's *Add a book* goes (task 5.9 decision 3): Add books, Search starting with the series' name (`?q=`). A gap row's *Add* fills By hand instead (`handHref`, task 5.9b). */
 export const seriesAddHref = (name: string) => `/books/add?q=${encodeURIComponent(name)}`;
@@ -14,8 +15,7 @@ export const seriesAddHref = (name: string) => `/books/add?q=${encodeURIComponen
 /** The marks on a status tag: ✓ once read, ◐ while in hand; glyph and words, never colour alone (as `ShelfBooks`). */
 const GLYPH: Record<string, string> = { read: "✓ ", reading: "◐ ", listening: "◐ " };
 
-/** A position as the row prints it: whole numbers without a decimal, *2.5* as it is, nothing when there is none. */
-export const positionText = (n: number | null) => (n === null ? null : `#${Number(n)}`);
+export { positionText };
 
 type Entry = { kind: "book"; book: SeriesBook } | { kind: "gap"; n: number };
 
@@ -87,9 +87,12 @@ function GapRowItem({ n, series }: { n: number; series: string }) {
  * with its status and dates, *Next up* on the next unread, and a grey row for each position the series states
  * and the catalog lacks (*#3 not in your library · Add*). A fractional position is a book, never a gap. A
  * series with no live books is an empty slate whose one action is *Add a book*. At 1024px and up the count,
- * meter and follow sit in a rail beside the list.
+ * meter and follow sit in a rail beside the list. *Finish this series* (task 5.63) follows them while a book is left
+ * to plan or planned: `finish` is which words it takes and the quarter it plans into.
  */
-export default function SeriesBooks({ series }: { series: SeriesPageData }) {
+export default function SeriesBooks({ series, finish = null }: {
+  series: SeriesPageData; finish?: { offer: "last" | "finish"; period: string } | null;
+}) {
   const grouping: Grouping = {
     kind: "series", id: series.id, name: series.name, read: series.read, total: series.total,
     unread: series.unread, state: series.followState, pass: series.pass,
@@ -107,6 +110,10 @@ export default function SeriesBooks({ series }: { series: SeriesPageData }) {
         {/* Filled with --ready, as every progress meter is (D-26); more read than the total draws full. */}
         <span className="meter" aria-hidden="true"><i style={{ width: `${fillShare(series.read, series.total) * 100}%` }} /></span>
         <FollowControl grouping={grouping} />
+        {finish && (
+          <FinishSeriesButton series={{ id: series.id, name: series.name }} period={finish.period}
+            label={finish.offer === "last" ? "Plan the last one" : "Finish this series"} />
+        )}
       </div>
       <div className="sp-main">
         {series.books.length > 0 ? (

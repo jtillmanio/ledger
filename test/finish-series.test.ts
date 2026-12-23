@@ -3,7 +3,7 @@
 // write and its one undo go through GET and POST /api/plan/series against the TEST database.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";
-import { type FinishBook, outOfOrder, restYear, splitSeries, waitsForMore } from "../src/lib/finish-series";
+import { type FinishBook, finishOffer, moveLine, outOfOrder, restYear, splitSeries, waitsForMore } from "../src/lib/finish-series";
 import type { SeriesFinish } from "../src/db/queries";
 import { testSql, truncateAll } from "./db";
 
@@ -110,6 +110,8 @@ describe("the roadmap Check (AC-1)", () => {
 
     const o = await offer();
     expect(o.room).toBe(250_000);
+    expect(o.capacity).toBe((await q.planCapacity(USER, 2027, undefined, clock.day)).quarters[0].capacity);
+    expect([o.read, o.total]).toEqual([1, 6]);
     expect(o.toPlan).toEqual({ books: 4, words: 400_000, unknown: 0 });
     expect(o.left).toEqual({ books: 5, words: 500_000, unknown: 0 });
     expect(o.split).toEqual({ quarter: ["b2", "b3"], year: ["b4", "b6"] });
@@ -417,5 +419,29 @@ describe("what the route refuses", () => {
   it("a period that isn't a quarter, or no series, is a 400 to read", async () => {
     expect((await ask("s", "2027")).status).toBe(400);
     expect((await ask("", Q1)).status).toBe(400);
+  });
+});
+
+describe("the screen's rules (TASK-305)", () => {
+  const b = (id: string, state: FinishBook["state"]): FinishBook => ({
+    id, title: id, position: null, words: 5, estimated: false, state, period: null, ordinal: null, notOut: state === "not_out",
+  });
+
+  it("the line moves one book at a time, in series order, and stops at either end", () => {
+    const split = { quarter: ["a", "b"], year: ["c"] };
+    expect(moveLine(split, 1)).toEqual({ quarter: ["a", "b", "c"], year: [] });
+    expect(moveLine(moveLine(split, 1), 1)).toEqual({ quarter: ["a", "b", "c"], year: [] });
+    expect(moveLine(split, -1)).toEqual({ quarter: ["a"], year: ["b", "c"] });
+    expect(moveLine({ quarter: [], year: ["a"] }, -1)).toEqual({ quarter: [], year: ["a"] });
+  });
+
+  it("the page offers it while a book is left to plan or planned, the last one by name, and nothing once read (AC-4)", () => {
+    expect(finishOffer([b("a", "done"), b("c", "plan")])).toBe("last");
+    expect(finishOffer([b("a", "plan"), b("c", "plan")])).toBe("finish");
+    expect(finishOffer([b("a", "done"), b("c", "planned")])).toBe("finish");
+    expect(finishOffer([b("a", "plan"), b("c", "not_out")]), "one more is coming: not the last").toBe("finish");
+    expect(finishOffer([b("a", "done"), b("c", "done")])).toBeNull();
+    expect(finishOffer([b("a", "in_hand"), b("c", "parked"), b("d", "not_out")])).toBeNull();
+    expect(finishOffer([])).toBeNull();
   });
 });

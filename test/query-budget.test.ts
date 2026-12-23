@@ -56,7 +56,9 @@ const BUDGET: Record<string, { queries: number; waves: number }> = {
   // 3: task 5.37 (TASK-218) adds the started-series count for the line to that review, in the same wave.
   "/books/series": { queries: 3, waves: 1 },
   // One series' page (task 5.9, 2 of 3): its counts, follow, live books and gaps, one read.
-  "/books/series/[id]": { queries: 1, waves: 1 },
+  // 4: task 5.63 (TASK-305) adds what is left to finish (one read and its word-count fragment, which counts as one) and
+  // the settings that say which quarter you plan now, for *Finish this series*, in the same wave.
+  "/books/series/[id]": { queries: 4, waves: 1 },
   // Universes (task 5.11b): every universe with its counts and series, and the chips' and tab's counts, together.
   "/books/universes": { queries: 2, waves: 1 },
   // An author's and a universe's page (task 5.11): its counts, follow and live books, one read each.

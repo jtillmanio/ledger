@@ -25,6 +25,10 @@
 // Reading), with *All* a tap away (`?show=`, real links with their counts and `aria-current`); any other value is
 // *Started*; with none started a slate names *All*; the Library's *All series* line is gone.
 //
+// Task 5.63, 2 of 2 (TASK-305; F-65, D-253): *Finish this series* on the page and from a planning row's ⋯: the Check's
+// six books, the line moved by keyboard, the accept and its Undo without a reload, and the sheet at every width. The
+// words and states are test/finish-series-screen.test.tsx's, the split and the write test/finish-series.test.ts'.
+//
 // The series and books are made here, under E2E ids no other spec uses, and removed after the last test.
 // The database holds real series too, so rows are found by name, never by index on the whole list.
 import { expect, test, type Page } from "@playwright/test";
@@ -110,6 +114,8 @@ const clean = () => withSql(async (sql) => {
   await sql`DELETE FROM books WHERE id = ANY(${IDS}::text[]) OR series_id = ANY(${seriesIds}::text[])`;
   // Follows go with their series (ON DELETE CASCADE).
   await sql`DELETE FROM book_series WHERE id = ANY(${seriesIds}::text[])`;
+  await sql`DELETE FROM books WHERE id LIKE 'e2e-fs-%'`;
+  await sql`DELETE FROM book_series WHERE id LIKE 'e2e-fs-%'`;
   await sql`DELETE FROM authors WHERE id = ${AUTHOR.id}`;
 });
 
@@ -753,4 +759,195 @@ test("a finished series offers Reread, by keyboard; it follows it Reading from t
     await expect(row.locator(".prog-next")).toHaveText(`Next: ${s.books[0].title}`);
     await floor(page);
     await screenshot(page, info, "progress-rereading");
+  });
+
+// ---------------------------------------------------------------------------------------------------------
+// Finish this series (task 5.63, TASK-305)
+
+const FS_NAME = "E2E Fs Saga";
+const fsId = (key: string | number) => `e2e-fs-${key}`;
+/** The books' plan rows, `period:n`. */
+const fsPlan = () => withSql(async (sql) => (await sql<{ r: string }[]>`
+  SELECT p.period || ':' || b.series_position::int AS r FROM reading_plan p JOIN books b ON b.id = p.book_id
+  WHERE b.series_id = ${fsId("s")} AND p.user_id = ${E2E_USER} ORDER BY b.series_position`).map((x) => x.r));
+
+/**
+ * The Check's series: six 100k books, 1 read and 5 planned in the bare year the rest goes in, with 250k of room in the
+ * quarter you plan now. The reader's settings are put aside for ones that leave any quarter more room than that, and
+ * `work` runs between; the page and the sheet read the same quarter.
+ */
+async function withSaga(page: Page, work: (at: { period: string; q: string; year: string }) => Promise<void>) {
+  const { today } = await import("../../src/lib/finish-date");
+  const { openQuarter } = await import("../../src/lib/plan-open");
+  const { restYear } = await import("../../src/lib/finish-series");
+  const period = openQuarter(today(), 2);
+  const year = restYear(period);
+  const wipe = (sql: TestSql) => sql`DELETE FROM books WHERE id LIKE 'e2e-fs-%'`.then(() => sql`DELETE FROM book_series WHERE id LIKE 'e2e-fs-%'`);
+  const saved = await withSql(async (sql) => {
+    await wipe(sql);
+    const [row] = await sql`SELECT * FROM reading_settings WHERE user_id = ${E2E_USER}`;
+    await sql`DELETE FROM reading_settings WHERE user_id = ${E2E_USER}`;
+    await sql`INSERT INTO reading_settings (user_id, minutes_per_day, words_per_minute, plan_opens_weeks, plan_view)
+              VALUES (${E2E_USER}, 600, 185, 2, 'by_reason')`;
+    await sql`INSERT INTO book_series (id, name, total_books) VALUES (${fsId("s")}, ${FS_NAME}, 6)`;
+    for (let n = 1; n <= 6; n++) {
+      await sql`INSERT INTO books (id, title, series_id, series_position, word_count, word_count_source)
+                VALUES (${fsId(n)}, ${`E2E Fs Book ${n}`}, ${fsId("s")}, ${n}, 100000, 'stated')`;
+      await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${E2E_USER}, ${fsId(n)}, ${n === 1 ? "read" : "to_read"})`;
+    }
+    await sql`INSERT INTO reading_plan (user_id, book_id, period) VALUES (${E2E_USER}, ${fsId(5)}, ${year})`;
+    return row;
+  });
+  try {
+    const res = await page.request.get(`/api/plan/series?series=${fsId("s")}&period=${period}`);
+    const { room } = await res.json() as { room: number };
+    await withSql(async (sql) => {
+      await sql`INSERT INTO books (id, title, word_count, word_count_source) VALUES (${fsId("fill")}, 'E2E Fs Filler', ${room - 250_000}, 'stated')`;
+      await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${E2E_USER}, ${fsId("fill")}, 'to_read')`;
+      await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${E2E_USER}, ${fsId("fill")}, ${period},
+        (SELECT COALESCE(MAX(ordinal), 0) + 1 FROM reading_plan WHERE user_id = ${E2E_USER} AND period = ${period}))`;
+    });
+    await work({ period, q: period.slice(5), year });
+  } finally {
+    await withSql(async (sql) => {
+      await wipe(sql);
+      await sql`DELETE FROM reading_settings WHERE user_id = ${E2E_USER}`;
+      if (saved) await sql`INSERT INTO reading_settings ${sql(saved)}`;
+    });
+  }
+}
+const fsPanel = (page: Page) => page.locator('.sheet[role="dialog"], aside.plan-side');
+const figures = (page: Page) => fsPanel(page).locator(".fs-k .n");
+
+test("5.63 Check, AC-5, AC-6: from the series page and from planning, the line moves by keyboard with both figures; the accept shows on the page and one Undo takes it back; Back returns to planning; axe clean",
+  { tag: ["@at-w390-light", "@at-w1280-light"] }, async ({ page }, info) => {
+    test.setTimeout(90_000); // two ways in
+    await withSaga(page, async ({ period, q, year }) => {
+      const phone = info.project.name.startsWith("w390");
+      const before = [`${year}:5`];
+      const after = [`${period}:2`, `${period}:3`, `${year}:4`, `${year}:5`, `${year}:6`];
+      const p = fsPanel(page);
+      const offered = async () => {
+        await expect(p.getByRole("heading", { level: 2, name: `Finish ${FS_NAME}` })).toBeFocused();
+        await expect(p.locator(".fs-lede")).toContainText("You’ve read 1 of 6. Left to plan: 4 books, 400k words.");
+        await expect(figures(page)).toHaveText([/^2 books · /, "2 books · 200k"]);
+        await expect(p.getByRole("button", { name: `Put 2 in ${q} and 2 in ${year}` })).toBeVisible();
+      };
+
+      // From the series page.
+      await openPage(page, { id: fsId("s"), name: FS_NAME });
+      const button = page.getByRole("button", { name: "Finish this series" });
+      await hydrated(button);
+      await button.focus();
+      await page.keyboard.press("Enter");
+      await offered();
+      const fewer = p.getByRole("button", { name: `Read fewer in ${q}` });
+      await fewer.focus();
+      await page.keyboard.press("Enter");
+      await expect(figures(page)).toHaveText([/^1 book · /, "3 books · 300k"]);
+      await expect(p.locator(".fs-said")).toHaveText(`${q} ${period.slice(0, 4)}: 1 book, 100k words. ${year}: 3 books, 300k words.`);
+      await expect(fewer).toBeFocused();
+      await p.getByRole("button", { name: `Read more in ${q}` }).press("Enter");
+      await expect(figures(page)).toHaveText([/^2 books · /, "2 books · 200k"]);
+      await expectNoAxeViolations(page, AXE);
+      expect(await fsPlan(), "nothing is written yet").toEqual(before);
+
+      await page.evaluate(() => { (window as unknown as { kept: boolean }).kept = true; });
+      await p.getByRole("button", { name: `Put 2 in ${q} and 2 in ${year}` }).click();
+      await expect(p).toHaveCount(0);
+      await expect(button).toBeFocused();
+      const status = bookRows(page).locator(".sp-status > span:first-child");
+      const name = `${q} ${period.slice(0, 4)}`;
+      await expect(status).toHaveText(["✓ Read", name, name, year, year, year]);
+      expect(await fsPlan()).toEqual(after);
+      await page.locator(".toast").getByRole("button", { name: /^Undo/ }).click();
+      await expect(status).toHaveText(["✓ Read", "Someday", "Someday", "Someday", year, "Someday"]);
+      expect(await fsPlan()).toEqual(before);
+      expect(await page.evaluate(() => (window as unknown as { kept?: boolean }).kept), "no reload").toBe(true);
+
+      // From planning: a match's ⋯, back with everything as it was, then planned.
+      await page.goto(`/books/plan?year=${period.slice(0, 4)}&plan=${period}`);
+      const search = p.getByRole("searchbox");
+      await expect(search).toBeVisible();
+      await search.fill("E2E Fs Book 2");
+      await expect(p.locator("section.ps-matches")).toBeVisible();
+      const more = p.getByRole("button", { name: "More for E2E Fs Book 2" });
+      const enter = async () => {
+        await more.press("Enter");
+        await page.getByRole("menuitem", { name: "Finish this series" }).press("Enter");
+        await offered();
+      };
+      await enter();
+      await expect(search).toBeHidden();
+      await expectNoAxeViolations(page, AXE);
+      await p.getByRole("button", { name: "Back to planning" }).click();
+      await expect(more).toBeFocused();
+      await expect(search).toHaveValue("E2E Fs Book 2");
+      if (phone) {
+        // The shared sheet: the browser's Back leaves the step, not the sheet.
+        await enter();
+        await page.goBack();
+        await expect(more).toBeFocused();
+      }
+      await enter();
+      await p.getByRole("button", { name: `Put 2 in ${q} and 2 in ${year}` }).click();
+      const line = p.locator(".pd-added");
+      await expect(line).toContainText(`Planned 4 books of ${FS_NAME}`);
+      await expect(line.getByRole("button", { name: /^Undo/ })).toBeFocused();
+      expect(await fsPlan()).toEqual(after);
+      await line.getByRole("button", { name: /^Undo/ }).press("Enter");
+      await expect(line).toHaveCount(0);
+      expect(await fsPlan()).toEqual(before);
+      if (phone) {
+        // One close leaves the step and the sheet, with no dead Back press.
+        await enter();
+        await page.keyboard.press("Escape");
+        await expect(p).toHaveCount(0);
+        await expect(page).toHaveURL(/\/books\/plan/);
+      }
+    });
+  });
+
+test("5.63 AC-3, AC-6: the sheet at every width, light and dark: a book out of order said on its row, named controls, 44px on the phone, no sideways scroll, contrast, nothing red, axe, screenshots",
+  { tag: "@at-w390-light" }, async ({ page }, info) => {
+    test.setTimeout(120_000); // six widths, two themes
+    await withSaga(page, async ({ period, q, year }) => {
+      // 5 joins the quarter, ahead of what the split adds; 3 has no count; 6 is in hand.
+      await withSql(async (sql) => {
+        await sql`UPDATE reading_plan SET period = ${period}, ordinal = (SELECT MAX(ordinal) + 1 FROM reading_plan WHERE user_id = ${E2E_USER} AND period = ${period})
+                  WHERE book_id = ${fsId(5)}`;
+        await sql`UPDATE books SET word_count = NULL, word_count_source = NULL WHERE id = ${fsId(3)}`;
+        await sql`UPDATE book_status SET status = 'reading' WHERE book_id = ${fsId(6)}`;
+      });
+      await openPage(page, { id: fsId("s"), name: FS_NAME });
+      const button = page.getByRole("button", { name: "Finish this series" });
+      await hydrated(button);
+      await button.click();
+      const p = fsPanel(page);
+      await expect(p.locator(`[data-book="${fsId(5)}"]`)).toContainText("It would come before E2E Fs Book 2, which is earlier in the series.");
+      await expect(p.getByRole("button", { name: `Put 1 in ${q} and 2 in ${year}` })).toBeVisible();
+      for (const [width, height] of [[360, 780], [390, 844], [412, 915], [768, 1024], [1024, 768], [1280, 800]]) {
+        await page.setViewportSize({ width, height });
+        for (const scheme of ["light", "dark"] as const) {
+          await page.emulateMedia({ colorScheme: scheme });
+          const boxes = await p.locator("button").evaluateAll((els) => els.map((el) => ({
+            name: (el.textContent ?? "").trim(), height: el.getBoundingClientRect().height, width: el.getBoundingClientRect().width,
+          })));
+          expect(boxes).toHaveLength(3);
+          for (const b of boxes) {
+            expect(b.name.length, "a control has a name").toBeGreaterThan(0);
+            expect(Math.min(b.height, b.width), `${b.name} at ${width}px`).toBeGreaterThanOrEqual(width < 768 ? 44 : 24);
+          }
+          await expectNoHorizontalScroll(page);
+          expect(await contrastFailures(page), `${width}px ${scheme}`).toEqual([]);
+          const danger = await tokenColour(page, "--danger");
+          expect(await p.evaluate((el, d) => [el, ...el.querySelectorAll("*")].filter((x) => {
+            const s = getComputedStyle(x);
+            return [s.color, s.backgroundColor, s.borderTopColor].includes(d);
+          }).length, danger)).toBe(0);
+          await expectNoAxeViolations(page, AXE);
+          await screenshot(page, info, `5.63-finish-series-${width}-${scheme}`);
+        }
+      }
+    });
   });

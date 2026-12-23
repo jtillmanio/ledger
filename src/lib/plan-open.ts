@@ -52,6 +52,13 @@ export function quarterAfter(period: string): string {
   return q === 4 ? `${year + 1}-Q1` : `${year}-Q${q + 1}`;
 }
 
+/** The quarter you plan on `today`: the next once it is open, else the one you're in. A series' page plans into it (5.63). */
+export function openQuarter(today: string, weeks: number): string {
+  const current = quarterOf(today);
+  const next = quarterAfter(current);
+  return isQuarterOpen(next, today, weeks) ? next : current;
+}
+
 /**
  * The quarter *Plan the next quarter* is due for on `today` (task 5.34, TASK-210, D-210, D-212), or null.
  * Once the next quarter is open (N weeks before it starts) it alone can be due, while `planned` (the
@@ -59,9 +66,7 @@ export function quarterAfter(period: string): string {
  * that starts unplanned stays due. Derived, never stored (hard rule 2), as 5.15's `reviewDue` is.
  */
 export function reminderQuarter(today: string, weeks: number, planned: ReadonlySet<string>): string | null {
-  const current = quarterOf(today);
-  const next = quarterAfter(current);
-  const due = isQuarterOpen(next, today, weeks) ? next : current;
+  const due = openQuarter(today, weeks);
   return planned.has(due) ? null : due;
 }
 
