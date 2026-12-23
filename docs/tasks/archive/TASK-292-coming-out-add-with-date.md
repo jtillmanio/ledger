@@ -1,7 +1,7 @@
 ---
 id: TASK-292
 title: 5.57 Coming out takes Hardcover's release date, and keeps it current (2 of 3) — the add shows the date, or says there is none
-status: Review
+status: Done
 depends_on: [TASK-287, TASK-291]
 size: M
 model: sonnet
@@ -101,7 +101,7 @@ Approved by the owner in the /implement-task request ("approve plan with recomme
 
 _Filled by /implement-task. One line per round._
 
-Verify R1 FAIL (7: mockup frame counts and index line ranges) → fixed | Verify R2 stopped for the spec review's fix | Verify R3 PASS, 45 browser tests | Spec R1 APPROVE (a cleared field left the row saying a date the add wouldn't send → fixed, with a test) | Audit R1 PASS | PR review no issues | CI R1 PASS (533b8229) | UI not run: sign-in needs the passcode, and reading `.env` is denied; screenshots from the browser suite read at 360, 768 and 1280 instead (*Change date* off the right edge at 768 → fixed) | Verify R4 PASS | Spec R2 APPROVE (the two small fixes) | Follow-ups check APPROVE | Schema n/a
+Verify R1 FAIL (7: mockup frame counts and index line ranges) → fixed | Verify R2 stopped for the spec review's fix | Verify R3 PASS, 45 browser tests | Spec R1 APPROVE (a cleared field left the row saying a date the add wouldn't send → fixed, with a test) | Audit R1 PASS | PR review no issues | CI R1 PASS (533b8229) | UI not run: sign-in needs the passcode, and reading `.env` is denied; screenshots from the browser suite read at 360, 768 and 1280 instead (*Change date* off the right edge at 768 → fixed) | Verify R4 PASS | Spec R2 APPROVE (the two small fixes) | Follow-ups check APPROVE | CI R2 PASS | Drift R1 update first (behind 1; main changed src/db/queries.ts, src/db/writes.ts) → rebased | Verify R5 PASS | CI R3 PASS | Schema n/a
 
 ## Blocked
 
@@ -109,7 +109,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds: 4
+- Verify rounds: 5
 - Review rounds: 2
 - First-pass AC FAILs: 0
 - Plan revisions after approval: 0
