@@ -1,7 +1,7 @@
 ---
 id: TASK-307
 title: 5.7c A book removed from Coming out comes back, never twice
-status: In progress
+status: Review
 depends_on: [TASK-159]
 size: S
 model: opus
@@ -30,7 +30,7 @@ A book you removed from Coming out is brought back when it turns up again, in Ca
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim):
+- [x] AC-1 (roadmap **Check:**, verbatim):
 (proposed; the owner agrees it by merging or edits it first)
 with the test database: a sync whose payload has the title and author of
 a book removed from Coming out restores that `books` row (one row of
@@ -38,10 +38,10 @@ that title, no second), writes its `book_status` as `unlisted` and lists
 it under *in*; and *Remove*, then a Coming out add of the same title and
 author, then that add's Undo, leaves the book soft-deleted with its
 original `release_date`, so a later add restores it again.
-- [ ] AC-2: Given a removed book dated by Hardcover that had moved once, when an add to Coming out restores it on another date and that add is undone, then its `releases` row has the first date, source, `was_date` and `moved_on` again.
-- [ ] AC-3: Given two removed books restored by one add of several, when it is undone, then both are soft-deleted, each with its own original date.
-- [ ] AC-4: Given a book the add created (not restored), when the add is undone, then its `releases` row is gone and the book soft-deleted, as today.
-- [ ] AC-5: Given an undo entry whose restored date is malformed, `DELETE /api/books` answers 400 and changes nothing.
+- [x] AC-2: Given a removed book dated by Hardcover that had moved once, when an add to Coming out restores it on another date and that add is undone, then its `releases` row has the first date, source, `was_date` and `moved_on` again.
+- [x] AC-3: Given two removed books restored by one add of several, when it is undone, then both are soft-deleted, each with its own original date.
+- [x] AC-4: Given a book the add created (not restored), when the add is undone, then its `releases` row is gone and the book soft-deleted, as today.
+- [x] AC-5: Given an undo entry whose restored date is malformed, `DELETE /api/books` answers 400 and changes nothing.
 
 ## Out of scope
 
@@ -62,7 +62,9 @@ original `release_date`, so a later add restores it again.
 
 ## Follow-ups
 
-_Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+- The sync creates a second book from a near spelling of a removed one, or its title under another author, instead of holding it → docs/05-roadmap.md § 5.7d (new)
+- An add's undo refuses a restored book that kept a shelf place or a Calibre id (*Remove* leaves both) → docs/05-roadmap.md § 5.7d (new)
+- Of two Calibre books with one name where the removed book holds the higher id, the first waits on the removed book and the second is skipped → not tracked: needs a duplicate pair in Calibre; live books have the same ordering limit
 
 ## Plan
 
@@ -79,7 +81,7 @@ Size: over 8 files only by counting tests; one behaviour, kept whole. Model: the
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 PASS | Spec R1 APPROVE (two wording fixes made) | Schema R1 APPROVE (3 minor: one fixed, two in Follow-ups) | Audit R1 PASS | UI NOT RUN (a deny rule blocked reading the passcode; e2e `releases.spec.ts` covers add then Undo on the screen) | Drift R1 merge as-is
 
 ## Blocked
 
@@ -87,7 +89,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 1
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0
