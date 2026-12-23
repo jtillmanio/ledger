@@ -424,7 +424,9 @@ describe("a finish stops at a subseries you aren't following (roadmap 5.46)", ()
   });
 
   it("a book in no subseries whose series is off with a book left places nothing (AC-2)", async () => {
+    // Books 1 and 2 are read, so D's next is book 4, To read and unplaced: only the off keeps it off On deck.
     await followD("off");
+    await sql`UPDATE book_status SET status = 'read', started_on = NULL, started_on_precision = 'none' WHERE book_id IN ('d1', 'd2')`;
     await setStatus("d3", "reading");
     const body = await finish("d3");
     expect(await planRows()).toEqual([]);
