@@ -1,14 +1,14 @@
 ---
 id: TASK-303
 title: 5.62 Look back before you plan (2 of 2) — the card, and planning at your real pace
-status: Ready
+status: In progress
 depends_on: [TASK-294, TASK-302]
 size: M
 model: sonnet
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 4311cd7f
 ---
 
 # TASK-303 — 5.62 Look back before you plan (2 of 2) — the card, and planning at your real pace
@@ -76,7 +76,39 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+_Approved by the owner in session, 2026-12-23 ("approve plan with recommendations", sent before the plan was drafted, with "no input needed from me"). Built in an Opus session though the task says `sonnet`, for the same reason._
+
+**Steps**
+
+1. `src/lib/look-back.ts`: which sheets show the card (`lookBackPeriods(due, day)`), the fold cookie (`foldedIn`, `writeFolded`) and the words (`paceLine`, `listed`). Pure but for the cookie write.
+2. `GET /api/plan/look-back?period=2027-Q1`: `quarterLookBack`, plus `decide` (the titles *Left from Q4* still lists, once the quarter is over) and `holds` (the planned quarter's capacity at the setting and at the offer). Read only, never cached.
+3. `src/components/LookBack.tsx`: a heading holding the disclosure button, then the figures, the pace and its two buttons. A skeleton, a neutral error with *Try again*, and nothing at all when nothing was read.
+4. `PlanSheet` draws it after the lede and before the search, on the periods the page names (`figures.lookBack`).
+5. Styles from the mockup's `.pq-fold` and `.pq-back`, tokens only; the mockup's two frames and its note redrawn where the build differs.
+
+**Recommendations taken**
+
+- **When:** the quarter *Plan the next quarter* is due for, and the quarter you're in for its first 14 days, so a plan made before the last quarter ended still gets its finished figures.
+- **Folding** is a cookie, `ledger_look_back`, as D-156: a device's choice, no column. The card is open until you fold it (the Check: *shows first, folds, and stays folded*); the mockup's other frames draw it folded.
+- **Carried is a count**, the recorded one, so moving a book afterwards changes nothing (the Check). *Still to decide* names its books, from the same review as *Left from Q4*.
+- *Keep 45* writes nothing and folds the card. *Plan at N* saves `pace.offer`; its Undo puts `pace.setting` back.
+- The line names the quarter (*Q1 holds 523k words, not 760k*), since the quarter you're in holds only its days left.
+- After a change of pace the suggestions are read again, as *Fits the room left* follows the budget.
+
+**Files**: `src/components/LookBack.tsx`, `src/app/api/plan/look-back/route.ts` (new); `src/lib/look-back.ts`, `src/components/PlanSheet.tsx`, `src/app/books/plan/page.tsx`, `src/app/globals.css`; `design/mockups.html` (and `design/mockups-index.md` if its line ranges move); `test/look-back-card.test.tsx` (new), `test/quarter-look-back.test.ts`, `test/mockup-plan-sheet.test.ts`, `test/e2e/plan-reminder.spec.ts`.
+
+**Test strategy**
+
+- AC-1: `test/quarter-look-back.test.ts` (TASK-302's data half; the route here); `test/e2e/plan-reminder.spec.ts`, *5.62 Check*, at 390 and 1280px.
+- AC-2, AC-3, AC-5: `test/look-back-card.test.tsx`.
+- AC-4: the same file (the save, the refresh, Undo) and the *5.62 Check* spec (the budget line changes with no reload).
+- AC-6: `test/look-back-card.test.tsx` (heading, button state) and the spec's existing floor test, which now has the card open in its sheet at 360, 834 and 1280px, light and dark.
+
+**Risks**: a spec that opens the current quarter's sheet in a quarter's first 14 days could meet the card; none seeds a read in the quarter before.
+
+**Size**: over 8 files counting tests, no schema. It is already the second half of a split.
+
+**Follow-ups**: a decision for the choices above (approved at plan).
 
 ## Review log
 
