@@ -120,3 +120,19 @@ describe("your own name on a Hardcover result (task 5.56, TASK-289)", () => {
     expect(renamedChoice(lib, { title: "Mine", author: "A" })).toBe(lib);
   });
 });
+
+describe("Hardcover's release date on a checked book (task 5.57, TASK-292)", () => {
+  const dated = {
+    hardcoverId: 7, title: "T", subtitle: null, authors: ["A"], authorIds: [1], series: null, seriesId: null,
+    position: null, year: 2027, releaseDate: "2027-05-04", pages: null, coverUrl: null,
+  };
+
+  it("is kept beside the book, yours or not, and is no part of what the add saves of it", () => {
+    const fresh = chosenOf(dated);
+    expect(fresh.releaseDate).toBe("2027-05-04");
+    expect(fresh.item).not.toHaveProperty("hardcover.releaseDate");
+    expect(chosenOf({ ...dated, library: mine({ id: "t-a" }) }).releaseDate).toBe("2027-05-04");
+    expect(renamedChoice(fresh, { title: "Mine", author: "A" }).releaseDate).toBe("2027-05-04");
+    expect(chosenOf({ ...dated, releaseDate: null })).not.toHaveProperty("releaseDate");
+  });
+});

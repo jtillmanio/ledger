@@ -10,11 +10,11 @@ import ChoiceBar from "@/components/ChoiceBar";
 import PasteBooks, { AFTER_ADD } from "@/components/PasteBooks";
 import type { Name } from "@/components/NameFields";
 import type { PickerBook, Verb } from "@/components/PlanPicker";
-import ReleaseDate, { NO_RELEASE, releaseDateOf, type ReleaseValue } from "@/components/ReleaseDate";
+import ReleaseDate, { dateFieldId, focusDate } from "@/components/ReleaseDate";
 import Sheet, { useSheetClose } from "@/components/Sheet";
 import { useUndo } from "@/components/Undo";
 import type { BookMatchAnswer } from "@/app/api/books/match/route";
-import type { AddBookResult, AddedEntry, Destination, HandItem, PickedResult } from "@/db/writes";
+import type { AddBookResult, AddedEntry, Destination, HandItem, PickedResult, ReleaseDay } from "@/db/writes";
 import {
   COMING_OUT, destinationOf, MAX_PICKED, OWNED_CHOICES, OWNED_HAVE, OWNED_NAMES, shelfLabel, targetName, undoAdd, WANT_HAVE,
   WANT_NAMES, type HandStart, type Target,
@@ -24,6 +24,7 @@ import { MAX_FIELD } from "@/lib/book-parse";
 import type { HardcoverBook } from "@/lib/hardcover";
 import { collectionHref } from "@/lib/collection";
 import { useQueueListen } from "@/lib/listen-queue";
+import { NO_RELEASE, releaseOf, releaseWords, type ReleaseValue } from "@/lib/release-date";
 
 // Loaded on the first *Year or quarter…*, as the Library row's *Plan for…* loads it: every page with an
 // Add button carries Add books, and none of them should carry the picker until it opens (perf budget).
@@ -69,8 +70,10 @@ const STATUS: Record<string, string> = {
  * <shelf>* under Add to goes back to it (task 5.25). *New shelf…* ends the shelves (task 5.1): a *Shelf name* field, and the
  * add makes the shelf in its own write, one Undo removing both; from then on
  * Add to is that shelf. A name in use is refused, the reason under the field. *Coming
- * out* (task 5.7; Search and By hand, one book and one date) adds a book you're
- * waiting for, with its release date or *No date yet*, to `/books/releases`.
+ * out* (task 5.7; Search and By hand) adds a book you're waiting for, with its
+ * release date or *No date yet*, to `/books/releases`. By hand has one date field;
+ * on Search each result has its own date, Hardcover's until you choose another
+ * (task 5.57, D-252), held here by result key, so a result and the choice bar agree.
  * A copy is the second row, *Or a copy* (task 5.54, mockup `add`): *Physical copy*, *Audiobook*, *Want on paper*, *Want the
  * audiobook*. It is still one choice across both rows, in every mode. *Year or quarter…* (2.3) opens the plan picker, which sets the target (a year, a
  * quarter, On deck or Someday); a result's own *Year or quarter…* opens it for that
@@ -154,7 +157,22 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
   // *Add it by hand* carries the search over: a new key remounts the form with it. A gap row's link (task 5.9b)
   // starts it with the series and the number instead, and it takes focus once, on mount.
   const [hand, setHand] = useState({ key: 0, title: "", series: start?.series ?? "", position: start?.position ?? "" });
-  /** *Coming out*'s date (task 5.7), kept while you switch destinations; `releaseError` is the refusal under it. */
+  /** The dates chosen for results and checked books (task 5.57), by key, and the result whose field is open. */
+  const [releases, setReleases] = useState<Record<string, ReleaseValue>>({});
+  const [dating, setDating] = useState<{ key: string; refused: boolean } | null>(null);
+  const dateBook = (key: string, value: ReleaseValue) => setReleases((now) => ({ ...now, [key]: value }));
+
+  /** Opens a result's date field, or none. One left blank chose nothing, so its book has Hardcover's date again. */
+  function openDate(next: { key: string; refused: boolean } | null) {
+    const left = dating?.key;
+    if (left !== undefined && left !== next?.key) {
+      setReleases((now) => (now[left] && !releaseOf(now[left])
+        ? Object.fromEntries(Object.entries(now).filter(([k]) => k !== left)) : now));
+    }
+    setDating(next);
+  }
+
+  /** *By hand*'s date for *Coming out* (task 5.7), kept while you switch destinations; `releaseError` is the refusal under it. */
   const [release, setRelease] = useState<ReleaseValue>(NO_RELEASE);
   const [releaseError, setReleaseError] = useState(false);
   const router = useRouter();
@@ -168,6 +186,7 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
     setWheres({});
     setWhy(null);
     setChosenError(null);
+    openDate(null);
     setPicker({ phase: "closed" });
   }
 
@@ -260,10 +279,12 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
   }
 
   /** The add's toast: one undo entry when it wrote anything, else what it found. Its undo clears the result's *Added*. */
-  function tell(result: Added, key: string | undefined, goes: Target, shelf: { id: string; name: string } | null) {
+  function tell(result: Added, key: string | undefined, goes: Target, shelf: { id: string; name: string } | null, day: ReleaseDay | null) {
     const { title, reused, status, created, added, bookId, note: resolved, got, has } = result;
     const fromNote = resolved == null ? "" : " · inbox note resolved";
     const where = targetName(goes);
+    // *out 4 May 2027*, or *no date yet* (task 5.57).
+    const dated = day ? ` · ${releaseWords(day).replace(/^./, (c) => c.toLowerCase())}` : "";
     if (created.length + added.length === 0) {
       // A book with a release keeps it, and one with a status isn't wanted: either way nothing was written (task 5.7).
       // A format you own it in already is said as that (task 5.17b), not as the book's status: it has its copy. A copy
@@ -281,7 +302,7 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
     const reopen = resolved == null ? undefined : { id: resolved, bookId };
     push({
       label: `Added to ${where}`,
-      detail: `${reused ? `${title} · already in your library` : title}${shelf ? " · new shelf" : ""}${fromNote}`,
+      detail: `${reused ? `${title} · already in your library` : title}${dated}${shelf ? " · new shelf" : ""}${fromNote}`,
       undo: async () => {
         await undoAdd(entry, reopen);
         // The result is addable again, whatever level it went to (task 1.7's reset, kept by task 2.3).
@@ -295,23 +316,18 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
     });
   }
 
-  /** One add. `goes` is where it goes: the Add to target, or the level a result's own picker chose. */
-  async function send(item: unknown, key?: string, goes: Target = target): Promise<Added | null> {
+  /**
+   * One add. `goes` is where it goes: the Add to target, or the level a result's own picker chose. `day` is
+   * *Coming out*'s date for it, which the caller has made sure of; null for every other destination.
+   */
+  async function send(item: unknown, day: ReleaseDay | null, key?: string, goes: Target = target): Promise<Added | null> {
     setFailed(null);
-    // *Coming out* needs its date, or *No date yet*: refused under the field, with focus there, sending nothing.
-    const date = goes.kind === "release" ? releaseDateOf(release) : null;
-    if (date === undefined) {
-      setReleaseError(true);
-      document.getElementById("release-date")?.focus();
-      return null;
-    }
-    setReleaseError(false);
     // A new shelf needs its name (task 5.1): said under its field, sending nothing.
     if (unnamed(goes)) return null;
     try {
       const res = await fetch("/api/books", {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ item, destination: destinationOf(goes, date), ...(noteId !== null && { note: noteId }) }),
+        body: JSON.stringify({ item, destination: destinationOf(goes, day?.date, day?.source), ...(noteId !== null && { note: noteId }) }),
       });
       if (res.status === 409) {
         const body = await res.json().catch(() => ({})) as { reason?: string; error?: string };
@@ -327,7 +343,7 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
       // The add made its shelf (task 5.1): named as the write stores it.
       const shelf = result.newShelf && goes.kind === "new_shelf" && result.destination.kind === "shelf"
         ? { id: result.destination.shelfId, name: shelfLabel(goes.name) } : null;
-      tell(result, key, goes, shelf);
+      tell(result, key, goes, shelf, day);
       if (shelf) made(shelf);
       if (home && result.destination.kind === "shelf" && result.destination.shelfId === home.shelfId) setHomed(true);
       router.refresh();
@@ -340,6 +356,13 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
 
   async function addPick(pick: Pick, goes: Target = target) {
     const key = pickKey(pick);
+    const day = goes.kind === "release" ? releaseOf(releases[key], pick.kind === "hardcover" ? pick.book.releaseDate : null) : null;
+    if (day === undefined) {
+      // No date to send, and no *No date yet*: its field opens, and says so when it was open already (task 5.57).
+      openDate({ key, refused: dating?.key === key });
+      focusDate(dateFieldId(key));
+      return false;
+    }
     setBusy(key);
     const item = pick.kind === "library" ? { use: pick.book.id } : {
       hardcover: {
@@ -349,9 +372,10 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
         ...(pick.book.hardcoverAuthor !== undefined && { hardcoverAuthor: pick.book.hardcoverAuthor }),
       },
     };
-    const result = await send(item, key, goes);
+    const result = await send(item, day, key, goes);
     setBusy(null);
     if (result) {
+      setDating((now) => (now?.key === key ? null : now));
       setWheres((w) => ({ ...w, [key]: goes }));
       setAdded((a) => ({ ...a, [key]: result.bookId }));
       setOutcomes((o) => ({ ...o, [key]: result.added.length ? "added" : "there" }));
@@ -419,14 +443,9 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
     if (inFlight.current || chosen.length === 0) return;
     const goes = target;
     const sent = chosen;
-    const date = goes.kind === "release" ? releaseDateOf(release) : null;
-    if (date === undefined) {
-      setReleaseError(true);
-      document.getElementById("release-date")?.focus();
-      return;
-    }
-    setReleaseError(false);
-    if (unnamed(goes)) return;
+    // Each book's own day (task 5.57). The bar asks for the ones without; nothing goes while one is missing.
+    const days = sent.map((c) => (goes.kind === "release" ? releaseOf(releases[c.key], c.releaseDate) : null));
+    if (days.includes(undefined) || unnamed(goes)) return;
     inFlight.current = true;
     setSending(true);
     setChosenError(null);
@@ -434,7 +453,13 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
     try {
       const res = await fetch("/api/books/bulk", {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ picked: sent.map((c) => c.item), destination: destinationOf(goes, date) }),
+        body: JSON.stringify({
+          picked: sent.map((c, i) => {
+            const day = days[i];
+            return day ? { ...c.item, releaseDate: day.date, ...(day.source && { releaseSource: day.source }) } : c.item;
+          }),
+          destination: destinationOf(goes),
+        }),
       });
       if (res.status === 409 || res.status === 400) {
         const body = await res.json().catch(() => ({})) as { reason?: string; error?: string };
@@ -510,7 +535,14 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
   }
 
   async function addByHand(item: HandItem) {
-    return (await send({ hand: item })) !== null;
+    // *Coming out* needs its date, or *No date yet*: refused under the field, with focus there, sending nothing.
+    const day = target.kind === "release" ? releaseOf(release) : null;
+    setReleaseError(day === undefined);
+    if (day === undefined) {
+      document.getElementById(dateFieldId())?.focus();
+      return false;
+    }
+    return (await send({ hand: item }, day)) !== null;
   }
 
   function byHand(title: string) {
@@ -646,7 +678,8 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
         </div>
       )}
 
-      {target.kind === "release" && (
+      {/* By hand's one date; on Search each result has its own (task 5.57). */}
+      {target.kind === "release" && mode === "hand" && (
         <ReleaseDate value={release} error={releaseError}
           onChange={(next) => { setRelease(next); setReleaseError(false); }} />
       )}
@@ -674,9 +707,11 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
               onByHand={byHand} initialQuery={query} added={added} onListen={(id, title) => void queueListen(id, title)}
               chosen={new Set(chosen.map((c) => c.key))} full={chosen.length >= MAX_PICKED} revision={revision}
               onCheck={(book, on) => (on ? check([book]) : uncheck([book.key]))} onCheckAll={check} onUncheck={uncheck}
-              names={names} onName={(book, name) => void nameResult(book, name)} />
+              names={names} onName={(book, name) => void nameResult(book, name)}
+              releases={releases} onRelease={dateBook} dating={dating}
+              onDating={(key) => openDate(key === null ? null : { key, refused: false })} />
             {chosen.length > 0 && (
-              <ChoiceBar chosen={chosen} target={target} busy={sending} error={chosenError} onAdd={() => void addChosen()}
+              <ChoiceBar chosen={chosen} target={target} releases={releases} onRelease={dateBook} busy={sending} error={chosenError} onAdd={() => void addChosen()}
                 onRemove={(key) => { if (chosen.length === 1) leaveBar(); uncheck([key]); }}
                 onClear={() => { leaveBar(); uncheck(chosen.map((c) => c.key)); }} />
             )}

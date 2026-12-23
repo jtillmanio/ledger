@@ -600,8 +600,8 @@ describe("the mockup's add frame (task 1.4e, AC-5)", () => {
     const start = html.indexOf('<section class="screen" data-id="add">');
     expect(start).toBeGreaterThan(-1);
     const frame = html.slice(start, html.indexOf("</section>", start));
-    // The phone frame, the desktop frame, the two Paste a list frames (tasks 5.17 and 5.54) and tasks 5.55's and 5.56's desktops all carry it.
-    expect(frame.split("One book per line: Title - Author, or paste two columns (title, author)")).toHaveLength(7);
+    // The phone frame, the desktop frame, the two Paste a list frames (tasks 5.17 and 5.54) and tasks 5.55's, 5.56's and 5.57's desktops all carry it.
+    expect(frame.split("One book per line: Title - Author, or paste two columns (title, author)")).toHaveLength(8);
   });
 
   it("draws Physical copy and Audiobook in Add to, Physical copy chosen, and the confirm naming it (task 5.17, AC-5)", async () => {
@@ -626,8 +626,8 @@ describe("the mockup's add frame (task 1.4e, AC-5)", () => {
     const start = html.indexOf('<section class="screen" data-id="add">');
     const frame = html.slice(start, html.indexOf("</section>", start));
     expect(frame).toContain('<button class="btn sm">Add to Physical copy</button>');
-    // Every frame's Add to row offers both formats now, not Paste a list's alone: sixteen frames (the seventh is By hand opened from a gap row, task 5.9b; the eighth and ninth choose a Want, task 5.54; the next four check several, task 5.55; the last three edit a name, task 5.56).
-    expect(frame.split('tabindex="0">Audiobook</span>').length - 1 + frame.split('tabindex="0" data-on>Audiobook</span>').length - 1).toBe(16);
+    // Every frame's Add to row offers both formats now, not Paste a list's alone: twenty frames (the seventh is By hand opened from a gap row, task 5.9b; the eighth and ninth choose a Want, task 5.54; the next four check several, task 5.55; the next three edit a name, task 5.56; the last four date a result, task 5.57).
+    expect(frame.split('tabindex="0">Audiobook</span>').length - 1 + frame.split('tabindex="0" data-on>Audiobook</span>').length - 1).toBe(20);
     const row = readFileSync("design/mockups-index.md", "utf8").split("\n").find((l) => l.startsWith("| `add` |"))!;
     expect(row).toContain("task 5.17b");
     expect(row).toContain("*Already owned on paper.*");

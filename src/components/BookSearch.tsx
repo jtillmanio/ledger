@@ -7,6 +7,7 @@ import BookPlace from "@/components/BookPlace";
 import { ResCheck } from "@/components/ChoiceBar";
 import Cover, { Pending } from "@/components/Cover";
 import NameFields, { type Name } from "@/components/NameFields";
+import ReleaseDate, { dateFieldId, focusDate, ReleaseLine } from "@/components/ReleaseDate";
 import type { LibraryHit } from "@/db/queries";
 import type { Whole } from "@/components/WholeList";
 import { addTo, type Target } from "@/lib/book-add";
@@ -17,6 +18,7 @@ import { Headphones } from "@/components/nav/Icons";
 import { listenGlyph, placeTag, subParts } from "@/lib/format";
 import { queueable } from "@/lib/status-tabs";
 import type { HardcoverBook } from "@/lib/hardcover";
+import { releaseOf, type ReleaseValue } from "@/lib/release-date";
 import { useSearch } from "@/lib/use-search";
 
 // Loaded on the first *Whole series* or *Everything by*, as the plan picker is: Add books opens on several
@@ -60,11 +62,24 @@ export const pickKey = (p: Pick) => (p.kind === "library" ? `lib:${p.book.id}` :
  * buttons' place, and *Done* puts your name on the row, in its buttons and in the
  * add, with Hardcover's under it. A name that is a book you have is tagged *In your
  * library*. The names are Add books', so they outlive a search too.
+ *
+ * With *Coming out* chosen (task 5.57, D-252) a Hardcover result says its release date, or *No release date on
+ * Hardcover*. A dated one is added with that date in one tap, and *Change date* opens its field. An add with no
+ * date to send opens the field instead (Add books' `dating`), and is refused under it when pressed again. A library
+ * result asks the same way, with no line: the search doesn't say whether Hardcover has a date for it.
  */
 export default function BookSearch({
   level, target, outcomes, wheres, busy, onAdd, onPlan, onByHand, initialQuery = "", added = {}, onListen,
   chosen, full, revision, onCheck, onCheckAll, onUncheck, names = {}, onName,
+  releases = {}, onRelease, dating = null, onDating,
 }: {
+  /** *Coming out*'s dates you chose (task 5.57), by result key; a result without one takes Hardcover's. */
+  releases?: Record<string, ReleaseValue>;
+  onRelease?: (key: string, value: ReleaseValue) => void;
+  /** The result whose date field is open, and whether its add was refused for want of a date. */
+  dating?: { key: string; refused: boolean } | null;
+  /** *Change date*: opens a result's field, or closes it (null). */
+  onDating?: (key: string | null) => void;
   /** The titles and authors you typed over Hardcover's (task 5.56), by Hardcover id. */
   names?: Record<number, TypedName>;
   /** *Done* on a result's name; absent, no result offers the edit. */
@@ -239,7 +254,7 @@ export default function BookSearch({
     const parts = subParts(place);
     // Hardcover's subtitle belongs to Hardcover's title (task 5.56).
     const subtitle = hc && hc.hardcoverTitle === undefined ? hc.subtitle : null;
-    const theirs = hc && (hc.hardcoverTitle ?? hc.hardcoverAuthor) !== undefined
+    const hardcovers = hc && (hc.hardcoverTitle ?? hc.hardcoverAuthor) !== undefined
       ? [hc.hardcoverTitle, hc.hardcoverAuthor].filter(Boolean).join(" · ") : null;
     const mine = hc ? names[hc.hardcoverId]?.mine ?? null : null;
     const editing = hc !== null && !done && naming === hc.hardcoverId;
@@ -250,6 +265,13 @@ export default function BookSearch({
     const bookId = lib ? (queueable(lib.status) ? lib.id : null) : added[key] ?? null;
     const says = done === "added" ? label.replace(/^Add/, "Added") : done === "there" ? "Already there"
       : busy === key ? "Adding…" : label;
+    // Coming out's date (task 5.57): the field open here, or what the add will send.
+    const coming = target.kind === "release";
+    const theirs = hc?.releaseDate ?? null;
+    const asking = coming && !done && dating?.key === key;
+    const day = releaseOf(releases[key], theirs);
+    const said = (asking ? undefined : day) ?? releaseOf(undefined, theirs);
+    const canChange = coming && !done && onDating && (theirs !== null || (day !== undefined && !asking));
     const picked = lib ? chosenLibrary(lib.id, lib.title, lib.author) : chosenOf(hc!);
     return (
       <li key={key} className="row res" aria-labelledby={`${id}t ${id}g`}>
@@ -274,7 +296,13 @@ export default function BookSearch({
             {hc?.pages && answer ? <span className="small faint">{`est ${thousands(hc.pages * answer.wordsPerPage)} words`}</span> : null}
             {lib?.pending && <Pending />}
           </div>
-          {theirs && <div className="small muted res-theirs">On Hardcover: {theirs}</div>}
+          {hardcovers && <div className="small muted res-theirs">On Hardcover: {hardcovers}</div>}
+          {coming && (hc || said) && <ReleaseLine id={`${id}r`} day={said} />}
+          {asking && onRelease && (
+            <ReleaseDate id={key} of={book.title} describedBy={hc ? `${id}r` : undefined}
+              value={releases[key] ?? { date: theirs ?? "", none: false }} error={dating.refused && day === undefined}
+              onChange={(next) => onRelease(key, next)} />
+          )}
           {!editing && (
           <div className="btnrow res-btns">
             {/* The name starts with what the button says, then whose button it is. */}
@@ -282,6 +310,17 @@ export default function BookSearch({
               aria-disabled={done || busy !== null ? true : undefined} onClick={() => { if (!done && busy === null) onAdd(pick); }}>
               {done && <span aria-hidden="true">✓ </span>}{says}
             </button>
+            {canChange && (
+              <button type="button" className="btn sec sm res-date" aria-expanded={asking}
+                aria-label={`Change date: ${book.title}`} aria-disabled={busy !== null ? true : undefined}
+                onClick={() => {
+                  if (busy !== null) return;
+                  onDating(asking ? null : key);
+                  if (!asking) focusDate(dateFieldId(key));
+                }}>
+                Change date
+              </button>
+            )}
             {/* The secondary route to a year or a quarter (task 2.3); the primary adds to the Add to chip. */}
             <button type="button" className="btn sec sm res-plan" aria-haspopup="dialog"
               aria-label={`Year or quarter…: ${book.title}${subtitle ? `: ${subtitle}` : ""}`}
@@ -379,7 +418,7 @@ export default function BookSearch({
       )}
     </div>
     {whole && (
-      <WholeList key={`${whole.kind}${whole.id}`} what={whole} level={level} target={target} chosen={chosen} full={full}
+      <WholeList key={`${whole.kind}${whole.id}`} what={whole} level={level} target={target} releases={releases} chosen={chosen} full={full}
         revision={revision} onBack={() => setWhole(null)} onToggle={onCheck} onSelect={onCheckAll} onUnselect={onUncheck} />
     )}
     </>
