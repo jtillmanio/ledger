@@ -1,14 +1,14 @@
 ---
 id: TASK-326
 title: 5.59b Like your favourites, spread across your favourites
-status: Ready
+status: In progress
 depends_on: [TASK-297]
 size: S
 model: opus
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 27be8467
 ---
 
 # TASK-326 — 5.59b Like your favourites, spread across your favourites
@@ -64,7 +64,27 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+_Approved in advance by the owner in the /implement-task command (2026-12-23: "approve plan with recommendations")._
+
+**Steps**
+
+1. `test/plan-suggestions.test.ts`: a new block, *5.59b*, with the Check's fixture and AC-2 to AC-6; the cases that need the turns fail first.
+2. `etl/views.sql`, `plan_sheet` (`plan_suggestions` is its thirteen groups):
+   - `favourite` keeps one row a book, its best read (lowest rank, then latest year), so a book ranked in two years takes one turn. The reason named doesn't change by it.
+   - `like_pair` (new): every To read book with every favourite it is like, once a pair however many ways it matches. `like_fav` is the best of each book's, as today.
+   - `fav`: the turns, worked out over the books no earlier group took and no series order holds. A recursive step per favourite (best rank, then latest year, title, id) takes its first two books not taken yet, by title; then today's order fills what is left of the ten. A book taken in a turn names that turn's favourite, a filled one its best.
+3. The comments that describe the group: `plan_sheet`'s header, `cand`'s and `picked`'s notes.
+4. Time `plan_suggestions` on the seed in the TEST database, before and after.
+
+**Files**: `etl/views.sql`; `test/plan-suggestions.test.ts`. `test/view-plans.test.ts` ("Files likely touched") has no plan_sheet case and gains none: it pins run views' shapes, and this is measured on the seed instead.
+
+**Test strategy**: all in `test/plan-suggestions.test.ts`, *5.59b: Like your favourites, spread*: one test an AC, named for it, and one for a favourite ranked in two years. `test/plan-recommended.test.ts`, `test/plan-draft.test.ts`, `test/plan-filters.test.ts` and `etl/test_views.sql` pass unedited: *Recommended* ranks groups 1 to 6 only.
+
+**Risks**: cost, since pairs multiply the rows. Each favourite's list is cut to ten before the turns: with fewer than ten taken, its next book is always among its first ten.
+
+**Size check**: 2 files, no schema change, no migration.
+
+**Follow-ups**: `docs/03-data-model.md`'s `plan_suggestions` row still says nine groups (5.59 made them thirteen): corrected at close-out (approved at plan).
 
 ## Review log
 
