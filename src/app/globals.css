@@ -2088,7 +2088,7 @@ input.txt:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 .choice-undated:empty{margin-top:-.375rem}
 .choice-list li:has(>.choice-date,>.reldate){flex-wrap:wrap;gap:0 .5rem;padding-bottom:.375rem}
 .choice-list li>.choice-date,.choice-list li>.reldate{flex:1 1 100%;min-width:0;margin:0}
-.choice-date{display:flex;align-items:center;gap:.5rem}
+.choice-date{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
 .choice-date .res-release{flex:1;min-width:0;margin:0}
 .choice-list .reldate .add-label{margin-top:0}
 @media (min-width:768px){
