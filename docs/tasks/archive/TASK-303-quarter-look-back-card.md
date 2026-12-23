@@ -1,7 +1,7 @@
 ---
 id: TASK-303
 title: 5.62 Look back before you plan (2 of 2) — the card, and planning at your real pace
-status: Review
+status: Done
 depends_on: [TASK-294, TASK-302]
 size: M
 model: sonnet
