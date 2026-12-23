@@ -153,6 +153,9 @@ describe("AC-2 · each part, opened", () => {
     const own = text(sheet("lookback", "phone"));
     inOrder(own, ["6 planned", "4 read", "You read about 31 minutes a day. Your setting is 45.", "Plan at 31 minutes a day", "Keep 45"], "look back");
     expect(own).toMatch(/every budget/i);
+    // Carried is the count its close recorded, and the line names the quarter it is about (TASK-303, as built).
+    expect(own).toContain("Carried into Q1 1 book");
+    expect(own).toContain("Q1 holds 523k words, not 760k.");
   });
   it("a slot that is filled names its book, whatever else is open", () => {
     for (const [p, w] of FRAMES.filter(([x]) => !["open-norecipe", "recipe", "series"].includes(x))) {

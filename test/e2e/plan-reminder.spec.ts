@@ -11,13 +11,19 @@
 // into a quarter that is closed on its day). The roadmap's 2027-Q1 days (2026-12-17 and 2026-12-18, N = 2) are proved at a
 // fixed day in test/plan-reminder.test.ts.
 //
+// *Look back before you plan* (task 5.62, TASK-303, D-253) opens the same sheet, so its browser half is here: the quarter
+// before the due one has a recorded plan and a read made of the days it has had, so the pace is 30 minutes a day whatever
+// day the suite runs. The figures are test/quarter-look-back.test.ts', the card's words test/look-back-card.test.tsx'.
+//
 // The fixture, under *e2e-pr-* ids: On deck ranked B then A, and a followed series whose next book is suggested (so
 // *Next in a series you're reading* would lead the sheet but for the reminder). Figures are the fixture's own (D-7).
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { E2E_USER } from "../../scripts/lib/e2e.mjs";
 import { today } from "../../src/lib/finish-date";
 import { quarterName } from "../../src/lib/format";
+import { quarterDaysTo } from "../../src/lib/look-back";
 import { reminderQuarter } from "../../src/lib/plan-open";
+import { quarterBefore, quarterStart } from "../../src/lib/quarter-close";
 import { testSql, type TestSql } from "../db";
 import {
   contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, screenshot, tokenColour,
@@ -52,12 +58,12 @@ const clean = () => withSql(async (sql) => {
 });
 
 let savedSettings: Record<string, unknown> | undefined;
-let savedPlanned: { period: string; planned_at: Date }[] = [];
+let savedPlanned: Record<string, unknown>[] = [];
 
 test.beforeAll(async () => {
   await withSql(async (sql) => {
     [savedSettings] = await sql`SELECT * FROM reading_settings WHERE user_id = ${E2E_USER}`;
-    savedPlanned = await sql<{ period: string; planned_at: Date }[]>`SELECT period, planned_at FROM quarter_planned`;
+    savedPlanned = await sql`SELECT * FROM quarter_planned`;
     await sql`DELETE FROM reading_settings WHERE user_id = ${E2E_USER}`;
     // *By reason*: the sheet's On deck first on the reminder's quarter is that view's (task 5.38c, TASK-226, AC-4).
     await sql`INSERT INTO reading_settings (user_id, minutes_per_day, words_per_minute, plan_opens_weeks, plan_view)
@@ -70,7 +76,7 @@ test.afterAll(async () => {
     await sql`DELETE FROM reading_settings WHERE user_id = ${E2E_USER}`;
     if (savedSettings) await sql`INSERT INTO reading_settings ${sql(savedSettings)}`;
     await sql`DELETE FROM quarter_planned`;
-    for (const row of savedPlanned) await sql`INSERT INTO quarter_planned (period, planned_at) VALUES (${row.period}, ${row.planned_at})`;
+    for (const row of savedPlanned) await sql`INSERT INTO quarter_planned ${sql(row)}`;
   });
 });
 
@@ -101,6 +107,23 @@ async function seed() {
     await sql`INSERT INTO series_follows (user_id, series_id, state) VALUES (${E2E_USER}, ${id("s")}, 'reading')`;
   });
 }
+
+/** The quarter before the due one, and its days so far: a read of 30 minutes a day at the spec's 185 words a minute. */
+const LAST = quarterBefore(DUE);
+const PACE = 30;
+/** How the last quarter went: 6 books and 600k words planned, 2 carried, and one read. */
+const seedLast = () => withSql(async (sql) => {
+  await sql`DELETE FROM quarter_planned WHERE period = ${LAST}`;
+  await sql`INSERT INTO quarter_planned (period, books, words, carried) VALUES (${LAST}, 6, 600000, 2)`;
+  await sql`INSERT INTO books (id, title, word_count, word_count_source)
+    VALUES (${id("last")}, 'Reminder Last Quarter', ${PACE * 185 * quarterDaysTo(LAST, today())}, 'stated')`;
+  await sql`INSERT INTO book_status (user_id, book_id, status, finished_on, finished_on_precision)
+    VALUES (${E2E_USER}, ${id("last")}, 'read', ${quarterStart(LAST)}, 'exact')`;
+  await sql`INSERT INTO read_events (user_id, book_id, finished_on, finished_on_precision)
+    VALUES (${E2E_USER}, ${id("last")}, ${quarterStart(LAST)}, 'exact')`;
+});
+const minutesADay = () => withSql(async (sql) =>
+  (await sql`SELECT minutes_per_day FROM reading_settings WHERE user_id = ${E2E_USER}`)[0].minutes_per_day as number);
 
 const planned = () => withSql(async (sql) =>
   (await sql<{ period: string }[]>`SELECT period FROM quarter_planned ORDER BY period`).map((r) => r.period));
@@ -172,6 +195,52 @@ for (const at of ["w390-light", "w1280-light"]) {
   });
 }
 
+for (const at of ["w390-light", "w1280-light"]) {
+  test(`5.62 Check (${at}): the look back shows first, its pace moves the budget line and Undo moves it back, and it stays folded after a reload`, { tag: `@at-${at}` }, async ({ page }) => {
+    await seed();
+    await seedLast();
+    await page.goto(HREF);
+    const p = panel(page);
+    const card = p.locator("section.lb");
+    const fold = card.getByRole("button", { name: /^Q\d \d{4}: 6 planned, 1 read( so far)?$/ });
+    await expect(fold).toHaveAttribute("aria-expanded", "true");
+    // First in the sheet: Tab from its heading lands on it.
+    await expect(p.getByRole("heading", { name: `Plan ${NAME}` })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(fold).toBeFocused();
+    await noDanger(page, p);
+    await expectNoAxeViolations(page, AXE);
+    const floor = page.viewportSize()!.width < 768 ? 44 : 24;
+    const plan = card.getByRole("button", { name: `Plan at ${PACE} minutes a day` });
+    for (const b of [fold, plan, card.getByRole("button", { name: "Keep 60" })]) {
+      expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(floor);
+    }
+
+    // The budget follows with no reload, and the toast's Undo takes it back.
+    await page.evaluate(() => { (window as { stayed?: boolean }).stayed = true; });
+    const budget = p.locator(".ps-figure");
+    const before = (await budget.textContent())!;
+    await plan.click();
+    await expect(budget).not.toHaveText(before);
+    await expect(plan).toHaveCount(0);
+    await expect(fold).toBeFocused();
+    expect(await minutesADay()).toBe(PACE);
+    await page.locator(".toast").getByRole("button", { name: "Undo" }).click();
+    await expect(budget).toHaveText(before);
+    await expect(plan).toBeVisible();
+    expect(await minutesADay()).toBe(60);
+    expect(await page.evaluate(() => (window as { stayed?: boolean }).stayed)).toBe(true);
+
+    await fold.click();
+    await expect(fold).toHaveAttribute("aria-expanded", "false");
+    await expect(plan).toBeHidden();
+    // The link is spent, so a reload closes the sheet: it is opened again as the reader would.
+    await page.goto(HREF);
+    await expect(fold).toHaveAttribute("aria-expanded", "false");
+    await expect(plan).toBeHidden();
+  });
+}
+
 test("AC-2, AC-4: the Inbox's first row is Plan <quarter>; its Plan link opens the sheet; Done planning with nothing added still records it, and the line and the row are gone", async ({ page }) => {
   await seed();
   await page.goto("/inbox");
@@ -222,6 +291,8 @@ test("AC-4: the toast's Undo takes Done planning back: the dashboard line and th
 
 test("AC-6: the line, the Inbox row and the sheet's foot at 360, 834 and 1280px, light and dark: no horizontal scroll, contrast 4.5:1, axe clean, screenshots", { tag: "@at-w390-light" }, async ({ page }, info) => {
   await seed();
+  // The sheet opens with the look back, unfolded (task 5.62), so its floor is checked here too.
+  await seedLast();
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     for (const [width, height] of [[360, 780], [834, 1112], [1280, 800]]) {
@@ -247,6 +318,7 @@ test("AC-6: the line, the Inbox row and the sheet's foot at 360, 834 and 1280px,
       await page.goto(HREF);
       const p = panel(page);
       await expect(p.getByRole("button", { name: `Done planning ${NAME}` })).toBeVisible();
+      await expect(p.getByRole("button", { name: `Plan at ${PACE} minutes a day` })).toBeVisible();
       await expectNoHorizontalScroll(page);
       expect(await contrastFailures(page), `sheet ${width}px ${scheme}`).toEqual([]);
       await expectNoAxeViolations(page, AXE);

@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import BookPlace from "@/components/BookPlace";
 import CloseRows from "@/components/CloseRows";
+import LookBack from "@/components/LookBack";
 import Menu from "@/components/Menu";
 import PlanDraft, { useQuarterDraft } from "@/components/PlanDraft";
 import PlanFilters from "@/components/PlanFilters";
@@ -120,6 +121,8 @@ export type PlanFigures = {
    * `folds`), or null. A sheet opened on `due` then starts with a *Left from Q4* group: the books to decide.
    */
   leftFrom?: string | null;
+  /** The quarters whose sheet opens with how the last one went (task 5.62, `lookBackPeriods`). */
+  lookBack?: readonly string[];
 };
 
 /** *Finish this series* open in the sheet (task 5.63): the series, and the quarter it plans into. */
@@ -428,6 +431,9 @@ const EVERYTHING_PAGE = 20;
  * above it is placed, or while it (or one beneath it) is placed itself: Undo on the row above takes an unplaced one
  * away and leaves a placed one as it is.
  *
+ * On the quarter the plan is due for, and one just begun, the sheet opens with how the last quarter went (task 5.62,
+ * `LookBack`), before the search. A pace chosen there moves every budget, so the suggestions are read again.
+ *
  * A quarter's sheet carries its recipe under the budget line (task 5.60, `PlanRecipe`): an open slot puts its filter
  * in force, alone, and the slots are read again after every placement and Undo.
  *
@@ -502,6 +508,8 @@ function PlanBody({ target, figures, onDone, finish, onFinish, onBack }: {
   // The recipe is read again (task 5.60): after each placement and Undo here, and when the quarter's figures move under
   // the sheet (a move on the plan rail beside it, the Undo of a *Left from* decision).
   const [recipeReads, setRecipeReads] = useState(0);
+  /** Decisions on *Left from Q4* made or taken back: the look back's figures are read again (task 5.62). */
+  const [decisions, setDecisions] = useState(0);
   const recipeAgain = useCallback(() => setRecipeReads((n) => n + 1), []);
   // *Draft my quarter* (task 5.61): the draft while it is open, and the one just accepted, with what takes it back.
   const draft = useQuarterDraft({ period: target, filterQuery: () => planFilterQuery(filtersRef.current), onAdded });
@@ -674,7 +682,7 @@ function PlanBody({ target, figures, onDone, finish, onFinish, onBack }: {
     }
   }
 
-  /** The suggestions read again after many books were placed or taken back: those placed singly keep their Undo (*Placed just now*). */
+  /** The suggestions read again after many books were placed or taken back, or the budget moved (task 5.62): those placed singly keep their Undo (*Placed just now*). */
   function readAgain() {
     epoch.current += 1;
     setLoading(true);
@@ -930,6 +938,9 @@ function PlanBody({ target, figures, onDone, finish, onFinish, onBack }: {
     )}
     <div ref={body} className="ps" hidden={finish !== null} aria-busy={loading || undefined}>
       <p className="lede ps-lede">{LEDE[shownView][isYear ? "year" : "quarter"]}</p>
+      {quarter && figures.lookBack?.includes(target) && (
+        <LookBack period={target} capacity={quarter.capacity} read={`${decisions}:${quarter.capacity}`} onPace={readAgain} />
+      )}
       <form className="ps-search" role="search" aria-label="Find a book to plan"
         onSubmit={(e) => { e.preventDefault(); if (search.q.trim().length >= SEARCH_FROM) search.submit(); }}>
         <label htmlFor={`${searchId}q`} className="ps-search-label">Title or author</label>
@@ -987,8 +998,9 @@ function PlanBody({ target, figures, onDone, finish, onFinish, onBack }: {
           {addedError && <p className="neutral-error small" role="alert"><span aria-hidden="true">×</span> {addedError}</p>}
         </div>
       )}
-      {leftFrom && target === figures.due && <LeftFrom quarter={leftFrom} onUndone={draft.changed}
-        onDecided={() => { recipeAgain(); draft.changed(); router.refresh(); }} />}
+      {leftFrom && target === figures.due && <LeftFrom quarter={leftFrom}
+        onUndone={() => { setDecisions((n) => n + 1); draft.changed(); }}
+        onDecided={() => { setDecisions((n) => n + 1); recipeAgain(); draft.changed(); router.refresh(); }} />}
       {/* Books placed before a filter changed that the new answer no longer draws: still there, with their Undo. */}
       {!matching && moved.length > 0 && (
         <section className="ps-group" data-reason="placed" aria-labelledby={`${searchId}p`}>

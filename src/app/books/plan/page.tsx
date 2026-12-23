@@ -10,6 +10,7 @@ import { carryOnRender, carrySkipped } from "@/db/carry";
 import { planAcceptance, planCapacity, planRail, planReminder, planRows, quarterClose, quarterPace, readingSettings } from "@/db/queries";
 import { requireUserId } from "@/lib/auth";
 import { today } from "@/lib/finish-date";
+import { lookBackPeriods } from "@/lib/look-back";
 import { closedUntil } from "@/lib/plan-open";
 import { decisionState, kWords, planYear, roomAhead } from "@/lib/plan-rail";
 import { folds } from "@/lib/quarter-close";
@@ -35,7 +36,8 @@ export const dynamic = "force-dynamic";
  *
  * The plan reminder (task 5.34, TASK-212, D-210): the dashboard line and the Inbox row link here with `?plan=2027-Q1`, and
  * the sheet opens on that quarter when it is an open quarter of the year shown. The quarter `planReminder` answers is
- * the one the sheet offers *Done planning* for, with *On deck* first.
+ * the one the sheet offers *Done planning* for, with *On deck* first, and its sheet opens with how the last quarter went
+ * (task 5.62, `lookBackPeriods`).
  */
 export default async function Plan({ searchParams }: { searchParams: Promise<{ year?: string | string[]; plan?: string | string[]; carry?: string | string[] }> }) {
   const userId = await requireUserId();
@@ -91,7 +93,8 @@ export default async function Plan({ searchParams }: { searchParams: Promise<{ y
       <PlanSheetHost key={year} initial={initial}
         figures={{ year, total, quarters, settled: decision === "settled", due,
           // The sheet for the quarter the plan is due for starts with *Left from Q4* while the review is one step with it.
-          leftFrom: folds(due, closing) ? closing.quarter : null }}>
+          leftFrom: folds(due, closing) ? closing.quarter : null,
+          lookBack: lookBackPeriods(due, day) }}>
       <div className="plan-head">
         <h1 tabIndex={-1}>Plan</h1>
         <div className="plan-head-acts">

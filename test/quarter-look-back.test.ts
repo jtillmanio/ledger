@@ -26,6 +26,7 @@ let q: typeof import("../src/db/queries");
 let w: typeof import("../src/db/writes");
 let planned: typeof import("../src/app/api/plan/planned/route");
 let close: typeof import("../src/app/api/plan/close/route");
+let lookBack: typeof import("../src/app/api/plan/look-back/route");
 let settings: typeof import("../src/app/api/settings/route");
 let appSql: { end: () => Promise<void> };
 
@@ -36,6 +37,7 @@ beforeAll(async () => {
   w = await import("../src/db/writes");
   planned = await import("../src/app/api/plan/planned/route");
   close = await import("../src/app/api/plan/close/route");
+  lookBack = await import("../src/app/api/plan/look-back/route");
   settings = await import("../src/app/api/settings/route");
   appSql = (await import("../src/db")).sql;
 });
@@ -325,6 +327,46 @@ describe("what counts as read", () => {
     expect(await q.quarterLookBack(USER, "2027-Q2", "2027-03-18")).toMatchObject({
       ended: false, days: 77, planned: { books: 1, words: 400_000 }, carried: null, pace: { minutes: 28 },
     });
+  });
+});
+
+describe("GET /api/plan/look-back, what the card reads (TASK-303)", () => {
+  const get = async (query: string) => {
+    const res = await lookBack.GET(new Request(`http://x/api/plan/look-back${query}`));
+    return { status: res.status, cache: res.headers.get("cache-control"), json: await res.json() };
+  };
+
+  it("answers the look back, the books still to decide, and what the planned quarter holds at each pace", async () => {
+    await checkQuarter();
+    await w.carryEndedQuarter(USER, "2027-04-01");
+    await book("g", 50_000, "2027-Q1", 5);
+    const { status, cache, json } = await get("?period=2027-Q2");
+    expect([status, cache]).toEqual([200, "no-store"]);
+    expect(json).toMatchObject({
+      planned: { books: 6, words: 600_000 }, read: { books: 4, words: 400_000 }, carried: 2, decide: ["Title g"],
+      pace: { minutes: 24, offer: 24, setting: 45 },
+    });
+    // The quarter you're in, on its first day: 91 days at 185 words a minute.
+    expect(json.holds).toEqual({ now: 45 * 185 * 91, offer: 24 * 185 * 91 });
+  });
+
+  it("holds is what the budget line then says: the capacity moves by the same words once the pace is saved", async () => {
+    await checkQuarter();
+    const capacity = async () => (await q.planCapacity(USER, 2027, undefined, "2027-04-01")).quarters[1].capacity;
+    const { holds, pace } = (await get("?period=2027-Q2")).json;
+    const before = await capacity();
+    await settings.PATCH(request("/api/settings", "PATCH", { minutesPerDay: pace.offer }));
+    expect(await capacity()).toBe(before + holds.offer - holds.now);
+  });
+
+  it("while the last quarter is running, nothing is to decide; with no pace, holds is null", async () => {
+    clock.day = "2027-03-20";
+    await book("a", 100_000, "2027-Q1", 1);
+    expect((await get("?period=2027-Q2")).json).toMatchObject({ ended: false, decide: [], read: { books: 0 }, pace: null, holds: null });
+  });
+
+  it.each(["", "?period=2027", "?period=2027-Q5", "?period=on_deck", "?period=0000-Q1"])("%s is a 400", async (query) => {
+    expect((await get(query)).status).toBe(400);
   });
 });
 

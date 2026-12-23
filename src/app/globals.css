@@ -1422,6 +1422,30 @@ body:has(.actionbar){--actionbar-h:68px}               /* 12 + 44 + 12 */
 .ps-search-label{display:block;font-size:.8125rem;font-weight:600;color:var(--ink-2);margin:0 0 .375rem}
 .ps-search input.txt{width:100%;box-sizing:border-box;min-height:44px}
 .ps-search-line p{margin:.375rem 0 0;font-size:.8125rem;color:var(--ink-2)}
+/* Look back before you plan (task 5.62, TASK-303; mockup `plan`, `.pq-fold` and `.pq-back`): how the last quarter went,
+   first in the sheet. Grey throughout, whatever the figures say: 44px below 1024px, 36px from it. */
+.lb{margin:.5rem 0 .75rem}
+.lb-k{margin:0;font:inherit}
+.lb-fold{display:flex;align-items:center;gap:.5rem;width:100%;min-height:44px;padding:.25rem .75rem;border:1px solid var(--rule);
+  border-radius:var(--r-md);background:var(--raise);font:inherit;font-size:.8125rem;font-weight:600;color:var(--ink);text-align:left;cursor:pointer}
+.lb-fold svg{margin-left:auto;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;color:var(--muted)}
+.lb-fold[aria-expanded="true"]{border-bottom-left-radius:0;border-bottom-right-radius:0}
+.lb-fold[aria-expanded="true"] svg{transform:rotate(180deg)}
+.lb-fold:focus-visible{outline:2px solid transparent;box-shadow:var(--focus-ring)}
+.lb-back{padding:.75rem;border:1px solid var(--rule);border-top:0;border-radius:var(--r-md);border-top-left-radius:0;border-top-right-radius:0;
+  font-size:.8125rem;line-height:1.45;color:var(--ink-2);overflow-wrap:anywhere}
+.lb-back[hidden]{display:none}
+.lb-back>*{margin:0}
+.lb-back>*+*{margin-top:.625rem}
+.lb-back dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.25rem .75rem}
+.lb-back dt{color:var(--muted)}
+.lb-back dd{margin:0;color:var(--ink)}
+.lb-back .lb-pace{font-size:.9375rem;font-weight:600;color:var(--ink)}
+.lb-verbs{display:flex;flex-wrap:wrap;gap:.375rem}
+.lb-verbs .btn{min-height:44px}
+.lb-sk{display:block;height:44px;border-radius:var(--r-md)}
+.lb .ps-error{margin-top:0}
+@media (min-width:1024px){ .lb-fold{min-height:36px} .lb-sk{height:36px} .lb-verbs .btn{min-height:32px} }
 /* The view's switch (task 5.38c, TASK-226): *View*, then Recommended · By reason as .opts radios; 44px on a phone. */
 .ps-view{margin:.625rem 0 0}
 .ps-view-row{display:flex;flex-wrap:wrap;align-items:center;gap:.375rem .625rem}
