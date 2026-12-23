@@ -1,7 +1,7 @@
 ---
 id: TASK-307
 title: 5.7c A book removed from Coming out comes back, never twice
-status: Review
+status: Done
 depends_on: [TASK-159]
 size: S
 model: opus
