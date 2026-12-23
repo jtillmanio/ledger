@@ -1,14 +1,14 @@
 ---
 id: TASK-319
 title: 5.46 A finish puts nothing On deck past a subseries you aren't following
-status: Ready
+status: In progress
 depends_on: [TASK-215, TASK-248]
 size: S
 model: sonnet
 autonomy: unattended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 27be8467
 ---
 
 # TASK-319 — 5.46 A finish puts nothing On deck past a subseries you aren't following
@@ -60,7 +60,29 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved in advance by the owner with the /implement-task command (2026-12-23), on Claude's recommendations.
+
+**Steps**
+
+1. `test/on-deck-next.test.ts`: a new block with subseries W (books 1 and 2) of series D (books 1 to 4) and nothing planned; the AC-1, AC-3 and AC-4 cases with W `off` and a book left fail first.
+2. `src/db/writes.ts`, `deckNext`: look for the level's next book first and skip a level with none, whatever its follow; then read the follow, and at `off` return null instead of going on to the series. Still before `followFinish`, the follow still read without its lock, `placeDecked` unchanged.
+3. The doc comment on `deckNext` says it stops where `followFinish` stops. `followFinish`'s own comment already describes only itself; it gains one clause naming `deckNext` as stopping there too.
+
+**Files**
+
+- `src/db/writes.ts`: `deckNext` and the two comments
+- `test/on-deck-next.test.ts`: the new block
+
+**Test strategy** (all in `test/on-deck-next.test.ts`, *a finish stops at a subseries you aren't following (roadmap 5.46)*)
+
+- AC-1: three tests, one per case of the Check
+- AC-2: a book in no subseries, its series `off`
+- AC-3: the finish places nothing, then its Undo leaves the status, follows and plan as before
+- AC-4: D followed `reading` by hand, W `off`
+
+**Risks**: none open. No schema, view, route or UI change. `test/follows.test.ts` already pins what the finish follows.
+
+**Follow-ups**: none found while planning. TASK-320's Context already says what this changes for it.
 
 ## Review log
 

@@ -378,6 +378,87 @@ describe("what places nothing (AC-4)", () => {
   });
 });
 
+// Task 5.46 (TASK-319, D-226): the placement stops where the finish's follow does, at the first of the subseries
+// and the series with a live book neither read nor DNF. That level set to Not following (`off`) places nothing.
+describe("a finish stops at a subseries you aren't following (roadmap 5.46)", () => {
+  // The Check's names: subseries W (books 1 and 2) of series D (books 1 to 4), nothing planned, book 1 Reading.
+  beforeEach(async () => {
+    await sql`DELETE FROM reading_plan`;
+    await sql`INSERT INTO book_series (id, name, author_id, total_books) VALUES ('d', 'Series D', 'sanderson', 4)`;
+    await sql`INSERT INTO book_subseries (id, name, series_id) VALUES ('w', 'Subseries W', 'd')`;
+    await sql`
+      INSERT INTO books (id, title, author_id, series_id, series_position, subseries_id, subseries_position) VALUES
+        ('d1', 'D Four', 'sanderson', 'd', 1, 'w', 1), ('d2', 'D Three', 'sanderson', 'd', 2, 'w', 2),
+        ('d3', 'D Two', 'sanderson', 'd', 3, NULL, NULL), ('d4', 'D One', 'sanderson', 'd', 4, NULL, NULL)`;
+    await sql`
+      INSERT INTO book_status (user_id, book_id, status) VALUES
+        (${USER}, 'd2', 'to_read'), (${USER}, 'd3', 'to_read'), (${USER}, 'd4', 'to_read')`;
+    await setStatus("d1", "reading");
+  });
+
+  const followW = (state: string) => sql`INSERT INTO subseries_follows (subseries_id, state) VALUES ('w', ${state})`;
+  const followD = (state: string) => sql`INSERT INTO series_follows (user_id, series_id, state) VALUES (${USER}, 'd', ${state})`;
+
+  it("with W off and book 2 left, finishing book 1 places no book On deck and writes no follow (AC-1, Check)", async () => {
+    await followW("off");
+    const body = await finish("d1");
+    expect(await planRows()).toEqual([]);
+    expect(await follows()).toEqual(["subseries:w:off"]);
+    expect(body.change.decked).toBeNull();
+    expect(body.onDeck).toBeNull();
+  });
+
+  it("with W not followed, the same finish follows W and puts book 2 On deck (AC-1, Check)", async () => {
+    const body = await finish("d1");
+    expect(await deck()).toEqual(["d2:1"]);
+    expect(await follows()).toEqual(["subseries:w:reading"]);
+    expect(body.onDeck).toEqual({ id: "d2", title: "D Three" });
+  });
+
+  it("with W off and book 2 read, finishing book 1 follows D and puts book 3 On deck (AC-1, Check)", async () => {
+    await followW("off");
+    await sql`UPDATE book_status SET status = 'read' WHERE book_id = 'd2'`;
+    await finish("d1");
+    expect(await deck()).toEqual(["d3:1"]);
+    expect(await follows()).toEqual(["series:d:reading", "subseries:w:off"]);
+  });
+
+  it("a book in no subseries whose series is off with a book left places nothing (AC-2)", async () => {
+    await followD("off");
+    await setStatus("d3", "reading");
+    const body = await finish("d3");
+    expect(await planRows()).toEqual([]);
+    expect(await follows()).toEqual(["series:d:off"]);
+    expect(body.change.decked).toBeNull();
+  });
+
+  it("with W off and book 2 left, the finish's Undo leaves the status, the follows and the plan as they were (AC-3)", async () => {
+    await followW("off");
+    const state = async () => ({
+      statuses: await sql`SELECT book_id, status, started_on, started_on_precision, finished_on, finished_on_precision
+                          FROM book_status ORDER BY book_id`.then((r) => [...r]),
+      reads: (await sql`SELECT id FROM read_events`).length,
+      follows: await follows(), plan: await planRows(),
+    });
+    const before = await state();
+    const { change } = await finish("d1");
+    expect(await statusOf("d1")).toBe("read");
+    expect(await planRows()).toEqual([]);
+    expect((await undoStatus(change)).status).toBe(200);
+    expect(await state()).toEqual(before);
+    expect(await statusOf("d1")).toBe("reading");
+  });
+
+  it("with D followed reading by hand and W off with a book left, nothing goes On deck and both follows stay (AC-4)", async () => {
+    await followD("reading");
+    await followW("off");
+    const body = await finish("d1");
+    expect(await planRows()).toEqual([]);
+    expect(await follows()).toEqual(["series:d:reading", "subseries:w:off"]);
+    expect(body.onDeck).toBeNull();
+  });
+});
+
 describe("lock order: the finish takes the next book's locks as a park does", () => {
   /** Run `body` in a transaction on a second connection; answers it and a promise that resolves once `body` signals. */
   function elsewhere(other: ReturnType<typeof secondConnection>, body: (t: ReturnType<typeof secondConnection>, held: () => void) => Promise<unknown>) {

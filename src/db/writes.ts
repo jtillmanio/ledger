@@ -5537,9 +5537,9 @@ const FINISH_LEVELS = ["subseries", "series", "universe"] as const satisfies rea
  * has only the last). A level with nothing left is skipped, whatever its follow. At the first with a book left
  * the walk stops: no row, or `tracking`, is raised to `reading` (owner, at 2.2h's plan gate), `reading` is left,
  * and `off` (*Not following*) stays off with nothing wider followed in its place (D-226: stepping away from the
- * narrowest is no reason to follow what holds it). A wider level is followed only by hand,
- * and a follow set by hand is never lowered. Authors and shelves are never followed here. Answers the follow it
- * set and what it was, for the undo: at most one.
+ * narrowest is no reason to follow what holds it); `deckNext` stops there too (task 5.46). A wider level is
+ * followed only by hand, and a follow set by hand is never lowered. Authors and shelves are never followed here.
+ * Answers the follow it set and what it was, for the undo: at most one.
  */
 async function followFinish(tx: Tx, userId: string, bookId: string): Promise<FinishFollow[]> {
   const [book] = await tx.select({ series: books.seriesId, subseries: books.subseriesId, universe: books.universeId })
@@ -5573,28 +5573,22 @@ const DECK_LEVELS = [
 
 /**
  * The next book a finish puts On deck (task 5.36, D-218), inside `saveBookStatusIn`'s transaction, once the book
- * is saved as read: of the book's subseries, then its series, the first that the finish leaves followed
- * `reading` and that still has a live book neither read nor DNF; its first such book in position order
- * (`follow_queue`'s order: the position, NULLS last, then title and id). A subseries with nothing left falls
- * through to the series. That book is placed (`placeDecked`) only when nobody has placed it; anything else places
+ * is saved as read: of the book's subseries, then its series, the first that still has a live book neither read
+ * nor DNF; its first such book in position order (`follow_queue`'s order: the position, NULLS last, then title
+ * and id). A subseries with nothing left falls through to the series, whatever its follow; one with a book left
+ * that is `off` (*Not following*) places nothing, and the series' next book isn't placed instead (task 5.46,
+ * D-226). That book is placed (`placeDecked`) only when nobody has placed it; anything else places
  * nothing, and never the book after it. Answers the placement and the book's title, or null.
  *
  * It runs before `followFinish`, which takes the follow rows after the plan lock as every undo does, so it reads
  * the follow without its lock and judges what `followFinish` will leave: the first of these levels with a book
- * left is `reading` afterwards unless it is `off` (no row and `tracking` are raised, `reading` stays). Since 5.41
- * `followFinish` stops at an `off` subseries with a book left, where this still falls through to the series' next
- * book, as it did before (left as it was at 5.41's plan gate; roadmap 5.46 makes it stop there too).
+ * left is `reading` afterwards unless it is `off` (no row and `tracking` are raised, `reading` stays), where both stop.
  */
 async function deckNext(tx: Tx, userId: string, bookId: string): Promise<{ decked: Decked; onDeck: OnDeck } | null> {
   const [book] = await tx.select({ series: books.seriesId, subseries: books.subseriesId }).from(books).where(eq(books.id, bookId));
   for (const { kind, position } of DECK_LEVELS) {
     const id = book?.[kind];
     if (!id) continue;
-    const [follow] = kind === "series"
-      ? await tx.select({ state: seriesFollows.state }).from(seriesFollows)
-        .where(and(eq(seriesFollows.userId, userId), eq(seriesFollows.seriesId, id)))
-      : await tx.select({ state: subseriesFollows.state }).from(subseriesFollows).where(eq(subseriesFollows.subseriesId, id));
-    if (follow?.state === "off") continue;
     const [next] = await tx.select({ id: books.id, title: books.title }).from(books)
       .leftJoin(bookStatus, and(eq(bookStatus.bookId, books.id), eq(bookStatus.userId, userId)))
       .where(and(
@@ -5603,6 +5597,11 @@ async function deckNext(tx: Tx, userId: string, bookId: string): Promise<{ decke
       ))
       .orderBy(sql`${position} NULLS LAST`, books.title, books.id).limit(1);
     if (!next) continue;
+    const [follow] = kind === "series"
+      ? await tx.select({ state: seriesFollows.state }).from(seriesFollows)
+        .where(and(eq(seriesFollows.userId, userId), eq(seriesFollows.seriesId, id)))
+      : await tx.select({ state: subseriesFollows.state }).from(subseriesFollows).where(eq(subseriesFollows.subseriesId, id));
+    if (follow?.state === "off") return null;
     const decked = await placeDecked(tx, userId, next.id);
     return decked && { decked, onDeck: { id: next.id, title: next.title } };
   }
