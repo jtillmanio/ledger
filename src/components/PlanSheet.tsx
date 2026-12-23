@@ -1,17 +1,18 @@
 "use client";
 
 import {
-  createContext, Fragment, type ReactNode, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore,
+  createContext, Fragment, lazy, type ReactNode, Suspense, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore,
 } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import BookPlace from "@/components/BookPlace";
 import CloseRows from "@/components/CloseRows";
+import Menu from "@/components/Menu";
 import PlanDraft, { useQuarterDraft } from "@/components/PlanDraft";
 import PlanFilters from "@/components/PlanFilters";
 import PlanRecipe from "@/components/PlanRecipe";
 import { acceptYear, undoAccept } from "@/components/RebalanceSheet";
-import Sheet, { useSheetClose } from "@/components/Sheet";
+import Sheet, { useSheetClose, useSheetStep } from "@/components/Sheet";
 import { useUndo } from "@/components/Undo";
 import type {
   PeriodCapacity, PlanEverything, PlanSearchHit, PlanSuggestion, QuarterClose, SuggestionReason,
@@ -25,6 +26,8 @@ import {
 import { kWords } from "@/lib/plan-rail";
 import { DEFAULT_PLAN_VIEW, isPlanView, PLAN_VIEWS, type PlanView } from "@/lib/settings";
 import { useSearch } from "@/lib/use-search";
+
+const FinishSeries = lazy(() => import("@/components/FinishSeries"));
 
 /** The groups' headings, in `SUGGESTION_REASONS` order (the roadmap entry 2.10b's, and task 5.59's four). */
 export const GROUP_NAMES: Record<SuggestionReason, string> = {
@@ -119,6 +122,11 @@ export type PlanFigures = {
   leftFrom?: string | null;
 };
 
+/** *Finish this series* open in the sheet (task 5.63): the series, and the quarter it plans into. */
+type Finishing = { id: string; name: string; period: string };
+/** The sheet's way in to *Finish this series* and out of it, wherever it is drawn. */
+type FinishStep = { finish: Finishing | null; onFinish: (series: Finishing) => void; onBack: () => void };
+
 /**
  * The planning sheet's host on `/books/plan` (task 2.10b, F-65, F-68; mockup `plan`): it owns which target is
  * open (a year, `2027`, or a quarter, `2027-Q2`) and the control that opened it. Below 1024px the sheet is the
@@ -126,6 +134,9 @@ export type PlanFigures = {
  * it is a side rail beside the plan rail, which traps nothing, so each placement is seen landing on the rail.
  * The page's server render passes the year's figures; every placement refreshes it, so the budget line and the
  * rail redraw together without a reload.
+ *
+ * *Finish this series* (task 5.63, D-34) takes the sheet's heading and body, with *‹ Back to planning* above them. In the
+ * shared sheet it is a step, so the browser's Back returns to planning too; the side rail has no history entry of its own.
  */
 export function PlanSheetHost({ figures, initial = null, children }: {
   figures: PlanFigures; initial?: string | null; children: React.ReactNode;
@@ -141,7 +152,11 @@ export function PlanSheetHost({ figures, initial = null, children }: {
     [chosen, hydrated, asked],
   );
   const wide = useWide();
-  const openSheet = useCallback((target: string, opener: HTMLElement) => setChosen({ target, opener }), []);
+  const [finish, setFinish] = useState<Finishing | null>(null);
+  const openSheet = useCallback((target: string, opener: HTMLElement) => {
+    setFinish(null);
+    setChosen({ target, opener });
+  }, []);
   const close = useCallback(() => {
     // A sheet the link opened has no control to give focus back to: the quarter's own button, else the heading.
     if (open?.opener === null) {
@@ -150,48 +165,72 @@ export function PlanSheetHost({ figures, initial = null, children }: {
         ?? document.querySelector<HTMLElement>(".plan-page h1"))?.focus({ preventScroll: false }), 0);
     }
     setChosen(null);
+    setFinish(null);
   }, [open]);
-  // The link's `?plan=` has done its work: drop it before the sheet pushes its history entry, so a reload or Back
-  // doesn't open it again.
+  // The link's `?plan=` has done its work: the router drops it, so a reload or Back doesn't open the sheet again. Through
+  // the router, not `history.replaceState`: its tree would keep the parameter, and a refresh after a Back would then
+  // reload the document (task 5.63). The shared sheet waits for it (`settled`), so its history entry goes on top.
+  const router = useRouter();
   useEffect(() => {
-    if (!asked) return;
+    if (initial === null) return;
     const url = new URL(window.location.href);
     if (!url.searchParams.has("plan")) return;
     url.searchParams.delete("plan");
-    window.history.replaceState(window.history.state, "", url);
-  }, [asked]);
-  const heading = open ? `Plan ${periodName(open.target)}` : "";
+    router.replace(`${url.pathname}${url.search}`, { scroll: false });
+  }, [initial, router]);
+  const settled = initial === null;
+  const heading = finish ? `Finish ${finish.name}` : open ? `Plan ${periodName(open.target)}` : "";
+  const leave = useCallback(() => setFinish(null), []);
 
   return (
     <PlanSheetContext.Provider value={{ open: openSheet, target: open?.target ?? null }}>
       <div className="plan-layout" data-planning={open && wide ? "true" : undefined}>
         <div className="plan-main">{children}</div>
         {open && wide && (
-          <SideRail key={open.target} heading={heading} opener={open.opener} onClose={close}>
-            {(done) => <PlanBody target={open.target} figures={figures} onDone={done} />}
+          <SideRail key={open.target} heading={heading} opener={open.opener} onClose={close}
+            lead={finish && <BackToPlanning onBack={leave} />}>
+            {(done) => <PlanBody target={open.target} figures={figures} onDone={done} finish={finish} onFinish={setFinish} onBack={leave} />}
           </SideRail>
         )}
       </div>
-      {open && !wide && (
-        <Sheet key={open.target} heading={heading} opener={open.opener} onClose={close}>
-          <InSheet target={open.target} figures={figures} />
+      {open && !wide && settled && (
+        <Sheet key={open.target} heading={heading} opener={open.opener} onClose={close}
+          lead={finish && <StepBack onLeave={leave} />}>
+          <InSheet target={open.target} figures={figures} finish={finish} onFinish={setFinish} onLeave={leave} />
         </Sheet>
       )}
     </PlanSheetContext.Provider>
   );
 }
 
-function InSheet({ target, figures }: { target: string; figures: PlanFigures }) {
+function InSheet({ target, figures, finish, onFinish, onLeave }: {
+  target: string; figures: PlanFigures; finish: Finishing | null; onFinish: (series: Finishing) => void; onLeave: () => void;
+}) {
   const close = useSheetClose();
-  return <PlanBody target={target} figures={figures} onDone={close} />;
+  const step = useSheetStep();
+  return (
+    <PlanBody target={target} figures={figures} onDone={close} finish={finish}
+      onFinish={(series) => { onFinish(series); step.open(onLeave); }}
+      onBack={() => { if (!step.back()) onLeave(); }} />
+  );
+}
+
+function BackToPlanning({ onBack }: { onBack: () => void }) {
+  return <button type="button" className="btn sm pf-quiet fs-back" onClick={onBack}>‹ Back to planning</button>;
+}
+
+/** The shared sheet's: it takes the step back, or just leaves when the sheet was the side rail when the step opened. */
+function StepBack({ onLeave }: { onLeave: () => void }) {
+  const step = useSheetStep();
+  return <BackToPlanning onBack={() => { if (!step.back()) onLeave(); }} />;
 }
 
 /**
  * From 1024px: the sheet as a side rail. Its heading takes focus when it opens and Esc or *Done* closes it, with
  * focus back on the opener; nothing behind it goes inert and Tab is not trapped (the rail stays usable beside it).
  */
-function SideRail({ heading, opener, onClose, children }: {
-  heading: string; opener: HTMLElement | null; onClose: () => void; children: (done: () => void) => React.ReactNode;
+function SideRail({ heading, lead, opener, onClose, children }: {
+  heading: string; lead: ReactNode; opener: HTMLElement | null; onClose: () => void; children: (done: () => void) => React.ReactNode;
 }) {
   const id = useId();
   const title = useRef<HTMLHeadingElement>(null);
@@ -205,6 +244,7 @@ function SideRail({ heading, opener, onClose, children }: {
   return (
     <aside className="plan-side" aria-labelledby={id}
       onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); done(); } }}>
+      {lead}
       <h2 ref={title} id={id} tabIndex={-1}>{heading}</h2>
       {children(done)}
     </aside>
@@ -349,6 +389,9 @@ function LeftFrom({ quarter, onDecided, onUndone }: { quarter: string; onDecided
 /** A placement as it stands on its row: where it went, and its undo. */
 type Placed = { to: string; undo: () => Promise<void> };
 
+/** Books planned together: the line that says so, what its Undo is named, what the toast says once taken back, and the Undo. */
+type Added = { line: string; out: string; tookOut: string; undo: () => Promise<void> };
+
 /** A row's book: a suggestion, or a search match with its place tag as its line (task 2.10c). A match is next in no
  * follow, so it has no `follows` (task 5.51). */
 type SheetBook = Omit<PlanSuggestion, "reason" | "rank" | "status" | "follows"> & {
@@ -391,8 +434,15 @@ const EVERYTHING_PAGE = 20;
  * An open quarter's sheet offers *Draft my quarter* before *Filter* (task 5.61, `PlanDraft`): the draft stands in for the
  * view's switch and the groups, and its foot for the sheet's. Accepting it leaves one line with one Undo, and the
  * suggestions are read again. With no room the button is held, and says so.
+ *
+ * A row in a series has a ⋯ with *Finish this series* (task 5.63, `FinishSeries`). While it is open the planning body
+ * stays mounted and hidden, so its search, filters and placed rows are there on the way back, and focus returns to the ⋯,
+ * or to the one line's Undo once the books are planned. A year's sheet plans into the last quarter open in it, and offers
+ * it only while one is.
  */
-function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFigures; onDone: () => void }) {
+function PlanBody({ target, figures, onDone, finish, onFinish, onBack }: {
+  target: string; figures: PlanFigures; onDone: () => void;
+} & FinishStep) {
   const router = useRouter();
   const { push, notify } = useUndo();
   const searchId = useId();
@@ -455,12 +505,14 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
   const recipeAgain = useCallback(() => setRecipeReads((n) => n + 1), []);
   // *Draft my quarter* (task 5.61): the draft while it is open, and the one just accepted, with what takes it back.
   const draft = useQuarterDraft({ period: target, filterQuery: () => planFilterQuery(filtersRef.current), onAdded });
-  const [added, setAdded] = useState<{ count: number; undo: () => Promise<void> } | null>(null);
+  const [added, setAdded] = useState<Added | null>(null);
   const [addedError, setAddedError] = useState<string | null>(null);
   const draftButton = useRef<HTMLButtonElement>(null);
   const addedUndo = useRef<HTMLButtonElement>(null);
   /** The pressed control goes with the redraw: focus goes to the button that drafts, or to the accepted line's Undo. */
   const focusDraft = useRef<"draft" | "added" | null>(null);
+  /** The ⋯ that opened *Finish this series*, its row's book, and whether it planned the books: where focus goes on the way back. */
+  const finishFrom = useRef<{ opener: HTMLElement; book: string; planned: boolean } | null>(null);
 
   // The plan moved under an open draft: a match placed, an Undo, a move on the rail beside it. Its room and its books may
   // not be what they were, so it is drawn again once the page has the new figures. A *Left from* decision may change none
@@ -504,6 +556,8 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
   const year = Number(target.slice(0, 4));
   const isYear = !target.includes("-Q");
   const quarter = isYear ? null : figures.quarters[Number(target.slice(-1)) - 1];
+  /** The quarter *Finish this series* plans into: this one, or the last open one of a year's sheet. */
+  const finishIn = quarter ? (quarter.opensOn ? null : target) : figures.quarters.findLast((q) => !q.opensOn)?.period ?? null;
   const setError = (id: string, line: string | null) => setErrors((e) => {
     const next = { ...e };
     if (line === null) delete next[id]; else next[id] = line;
@@ -629,8 +683,29 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
     router.refresh();
   }
 
-  /** A draft was accepted: one line and one toast, sharing one Undo. */
+  /** A draft was accepted. */
   function onAdded(count: number, takeBack: () => Promise<void>) {
+    const books = `${count} ${count === 1 ? "book" : "books"}`;
+    landed({
+      label: `Added ${books} to ${periodName(target)}`, line: `Added ${books} to ${short(target)}`,
+      out: `take the ${count} back out of ${short(target)}`, tookOut: `Took ${books} back out of ${periodName(target)}`,
+    }, takeBack);
+    focusDraft.current = "added";
+  }
+
+  /** A series was planned to its end (task 5.63): back to planning, with its line. */
+  function onFinished(count: number, name: string, takeBack: () => Promise<void>) {
+    const books = `${count} ${count === 1 ? "book" : "books"}`;
+    landed({
+      label: `Planned ${books}`, detail: name, line: `Planned ${books} of ${name}`,
+      out: `take the ${count} back out of the plan`, tookOut: `Took ${books} back out of the plan`,
+    }, takeBack);
+    if (finishFrom.current) finishFrom.current.planned = true;
+    onBack();
+  }
+
+  /** Many books went in at once: one line and one toast, sharing one Undo. */
+  function landed({ label, detail, ...words }: Omit<Added, "undo"> & { label: string; detail?: string }, takeBack: () => Promise<void>) {
     const undo = async () => {
       await takeBack();
       // The line goes, and its Undo with it: Ctrl+Z and the toast's Undo leave focus there.
@@ -639,10 +714,9 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
       setAddedError(null);
       readAgain();
     };
-    setAdded({ count, undo });
+    setAdded({ ...words, undo });
     setAddedError(null);
-    focusDraft.current = "added";
-    push({ label: `Added ${count} ${count === 1 ? "book" : "books"} to ${periodName(target)}`, undo });
+    push({ label, detail, undo });
     readAgain();
   }
 
@@ -653,7 +727,7 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
     try {
       await added.undo();
       focusDraft.current = "draft";
-      notify(`Took ${added.count} ${added.count === 1 ? "book" : "books"} back out of ${periodName(target)}`);
+      notify(added.tookOut);
     } catch {
       setAddedError("Couldn’t undo it: something has changed since.");
     } finally {
@@ -766,6 +840,8 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
     }
   }
 
+  const sheetHeading = () => body.current?.closest(".sheet, .plan-side")?.querySelector<HTMLElement>("h2") ?? null;
+
   useEffect(() => {
     if (!focusFilter.current) return;
     focusFilter.current = false;
@@ -775,11 +851,35 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
   useEffect(() => {
     const to = focusDraft.current;
     if (!to) return;
-    const el = to === "draft" ? draftButton.current : addedUndo.current;
+    // A year's sheet has no *Draft my quarter*: its heading.
+    const el = to === "added" ? addedUndo.current
+      : draftButton.current ?? (quarter && !quarter.opensOn ? null : sheetHeading());
     if (!el) return;
     focusDraft.current = null;
     el.focus();
   });
+
+  // *Finish this series* opened: its heading takes focus. Closed: the ⋯ it came from, or the line's Undo once it planned.
+  const finishOpen = finish !== null;
+  useEffect(() => {
+    if (finishOpen) {
+      sheetHeading()?.focus();
+      return;
+    }
+    const from = finishFrom.current;
+    if (!from) return;
+    finishFrom.current = null;
+    // The browser's Back can be drawn before the line is: the line's Undo takes focus when it comes.
+    if (from.planned) {
+      if (addedUndo.current) addedUndo.current.focus();
+      else focusDraft.current = "added";
+      return;
+    }
+    // The row may have been drawn again meanwhile (the search answered): its ⋯ wherever the book is now, else the heading.
+    const again = () => [...body.current?.querySelectorAll<HTMLElement>(".ps-row") ?? []]
+      .find((li) => li.dataset.book === from.book)?.querySelector<HTMLElement>(".menubtn");
+    (from.opener.isConnected ? from.opener : again() ?? sheetHeading())?.focus();
+  }, [finishOpen]);
 
   // A row beneath stays while the row above is placed, or while it or one beneath it is placed (task 5.51).
   const keeps = (n: PlanSuggestion): boolean => Boolean(placed[n.id]) || (after[n.id] ?? []).some(keeps);
@@ -789,7 +889,11 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
       <Row s={s} target={target} year={year} isYear={isYear} placed={placed[s.id]} beneath={beneath}
         busy={busy !== null} error={errors[s.id]} opensOn={figures.quarters.map((q) => q.opensOn ?? null)}
         onPlace={(to) => void place(s, to)} onUndo={() => void undoRow(s)}
-        onHide={() => setHidden((h) => new Set(h).add(s.id))} />
+        onHide={() => setHidden((h) => new Set(h).add(s.id))}
+        onFinish={finishIn && s.seriesId && s.series && s.status !== "read" ? (opener) => {
+          finishFrom.current = { opener, book: s.id, planned: false };
+          onFinish({ id: s.seriesId!, name: s.series!, period: finishIn });
+        } : undefined} />
       {beneathOf(s.id).map((n) => rowOf(n, true))}
     </Fragment>
   );
@@ -818,8 +922,13 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
   const sections: ("recommended" | SuggestionReason)[] = shownView === "recommended"
     ? ["recommended", ...BELOW] : groupOrder(target === figures.due);
 
-  return (
-    <div ref={body} className="ps" aria-busy={loading || undefined}>
+  return (<>
+    {finish && (
+      <Suspense fallback={<div className="ps-loading"><span className="sr-only" role="status">Loading the series</span></div>}>
+        <FinishSeries series={finish} period={finish.period} onPlanned={(count, undo) => onFinished(count, finish.name, undo)} />
+      </Suspense>
+    )}
+    <div ref={body} className="ps" hidden={finish !== null} aria-busy={loading || undefined}>
       <p className="lede ps-lede">{LEDE[shownView][isYear ? "year" : "quarter"]}</p>
       <form className="ps-search" role="search" aria-label="Find a book to plan"
         onSubmit={(e) => { e.preventDefault(); if (search.q.trim().length >= SEARCH_FROM) search.submit(); }}>
@@ -870,9 +979,9 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
         <div className="pd-after">
           {/* Not live: the toast says it. */}
           <p className="pd-added">
-            <span className="ok" aria-hidden="true">✓</span> Added {added.count} {added.count === 1 ? "book" : "books"} to {short(target)}
+            <span className="ok" aria-hidden="true">✓</span> {added.line}
             <button ref={addedUndo} type="button" className="btn sec sm" aria-disabled={busy !== null || undefined} onClick={() => void undoAdded()}>
-              Undo<span className="sr-only">: take the {added.count} back out of {short(target)}</span>
+              Undo<span className="sr-only">: {added.out}</span>
             </button>
           </p>
           {addedError && <p className="neutral-error small" role="alert"><span aria-hidden="true">×</span> {addedError}</p>}
@@ -983,7 +1092,7 @@ function PlanBody({ target, figures, onDone }: { target: string; figures: PlanFi
         )}
       </div>}
     </div>
-  );
+  </>);
 }
 
 /**
@@ -1032,12 +1141,14 @@ async function write(s: SheetBook, to: string): Promise<(() => Promise<void>) | 
  * One suggestion's or search match's row (exported for test/plan-page.test.tsx: the sheet's rows are fetched in
  * the browser). Its line is the suggestion's reason, or a match's place tag (*Someday*, *Q3 2027*, *Parked*).
  */
-export function Row({ s, target, year, isYear, placed, beneath = false, busy, error, opensOn = [], onPlace, onUndo, onHide }: {
+export function Row({ s, target, year, isYear, placed, beneath = false, busy, error, opensOn = [], onPlace, onUndo, onHide, onFinish }: {
   s: SheetBook; target: string; year: number; isYear: boolean; placed: Placed | undefined;
   /** Listed beneath the row just placed, as its follow's next book (task 5.51): set in. */
   beneath?: boolean; busy: boolean;
   error: string | undefined; /** Per quarter, the day it opens while it is closed (task 5.34, TASK-211): drawn disabled. */
   opensOn?: readonly (string | null)[]; onPlace: (to: string) => void; onUndo: () => void; onHide: () => void;
+  /** Its series can be finished from here (task 5.63): the row has a ⋯. */
+  onFinish?: (opener: HTMLElement) => void;
 }) {
   const reasonId = useId();
   const parts = subParts({
@@ -1119,6 +1230,9 @@ export function Row({ s, target, year, isYear, placed, beneath = false, busy, er
           <button type="button" className="btn sec sm ps-not" onClick={hide}>
             Not now<span className="sr-only">: {s.title}</span>
           </button>
+          {onFinish && (
+            <Menu label={`More for ${s.title}`} className="menubtn" items={[{ label: "Finish this series", onSelect: onFinish }]}>⋯</Menu>
+          )}
         </div>
       )}
       {error && <p className="neutral-error small" role="alert"><span aria-hidden="true">×</span> {error}</p>}

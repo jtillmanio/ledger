@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 
 const CloseContext = createContext<(() => void) | null>(null);
@@ -10,6 +10,20 @@ const CloseContext = createContext<(() => void) | null>(null);
  * book sheet's pane (`RouteSheet`, task 3.5b) gives `MoveBody` its own step back.
  */
 export const SheetCloseProvider = CloseContext.Provider;
+
+/**
+ * A step inside a sheet that a body opens in its own place (task 5.63, D-34): `open` pushes a history entry, so the
+ * browser's Back undoes the step (`onBack`) and leaves the sheet open; `back` takes it from a control, and answers
+ * false when no step is open. Closing the sheet leaves every step with it.
+ */
+type SheetStep = { open: (onBack: () => void) => void; back: () => boolean };
+const StepContext = createContext<SheetStep | null>(null);
+
+export function useSheetStep() {
+  const step = useContext(StepContext);
+  if (!step) throw new Error("useSheetStep needs a <Sheet> above it");
+  return step;
+}
 
 /** Closes the sheet this is rendered in: for its Cancel, and after a confirm. */
 export function useSheetClose() {
@@ -76,7 +90,9 @@ export function useSheetFocus(
     const first = all[0], last = all.at(-1)!;
     const at = document.activeElement;
     const heading = dialog.current.querySelector(HEADING);
-    if (e.shiftKey && (at === first || at === heading)) {
+    // With a control above the heading (`lead`), Shift+Tab from the heading reaches it, as the browser does.
+    const leads = heading !== null && (first.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    if (e.shiftKey && (at === first || (at === heading && !leads))) {
       e.preventDefault();
       last.focus();
     } else if (!e.shiftKey && at === last) {
@@ -104,10 +120,11 @@ export function useSheetFocus(
  *   at a time (D-34) is the caller's to keep: it renders one.
  *
  * `onClose` is called once, however the sheet closes; the caller unmounts it.
- * Cancel and a confirm close it through `useSheetClose()`.
+ * Cancel and a confirm close it through `useSheetClose()`. `lead` is drawn above the heading: a step's way back.
  */
-export default function Sheet({ heading, opener, onClose, children }: {
+export default function Sheet({ heading, lead, opener, onClose, children }: {
   heading: string;
+  lead?: React.ReactNode;
   opener: HTMLElement | null;
   onClose: () => void;
   children: React.ReactNode;
@@ -119,6 +136,8 @@ export default function Sheet({ heading, opener, onClose, children }: {
   const pushed = useRef(false);
   const closed = useRef(false);
   const scrimDown = useRef(false);
+  /** What undoes each step open now (`useSheetStep`), one history entry each. */
+  const steps = useRef<(() => void)[]>([]);
   const onCloseRef = useRef(onClose);
   useLayoutEffect(() => {
     onCloseRef.current = onClose;
@@ -127,9 +146,21 @@ export default function Sheet({ heading, opener, onClose, children }: {
   const close = useCallback(() => {
     if (closed.current) return;
     closed.current = true;
-    if (pushed.current) history.back();
+    if (steps.current.length > 0) history.go(-(steps.current.length + 1));
+    else if (pushed.current) history.back();
     onCloseRef.current();
   }, []);
+  const step = useMemo<SheetStep>(() => ({
+    open: (onBack) => {
+      history.pushState(history.state, "");
+      steps.current.push(onBack);
+    },
+    back: () => {
+      if (steps.current.length === 0) return false;
+      history.back();
+      return true;
+    },
+  }), []);
 
   // The page behind goes inert, and the heading takes focus; on the way out
   // the page comes back and focus returns to the opener.
@@ -142,6 +173,11 @@ export default function Sheet({ heading, opener, onClose, children }: {
     }
     function onPop() {
       if (closed.current) return;
+      const undoStep = steps.current.pop();
+      if (undoStep) {
+        undoStep();
+        return;
+      }
       // The browser already took the entry off: nothing to pop.
       closed.current = true;
       onCloseRef.current();
@@ -172,8 +208,11 @@ export default function Sheet({ heading, opener, onClose, children }: {
         aria-labelledby={headingId}
         onKeyDown={onKeyDown}
       >
-        <h2 id={headingId} tabIndex={-1} data-sheet-heading>{heading}</h2>
-        <CloseContext.Provider value={close}>{children}</CloseContext.Provider>
+        <StepContext.Provider value={step}>
+          {lead}
+          <h2 id={headingId} tabIndex={-1} data-sheet-heading>{heading}</h2>
+          <CloseContext.Provider value={close}>{children}</CloseContext.Provider>
+        </StepContext.Provider>
       </div>
     </div>,
     document.body,

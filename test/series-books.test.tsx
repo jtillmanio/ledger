@@ -22,8 +22,8 @@ const data = (over: Partial<SeriesPageData> = {}): SeriesPageData => ({
   books: [book("b1", 1, { status: "read" }), book("b2", 2, { status: "reading" }), book("b4", 4)],
   gaps: [3], nextId: "b4", ...over,
 });
-const render = (series: SeriesPageData) =>
-  renderToStaticMarkup(createElement(UndoProvider, null, createElement(SeriesBooks, { series })));
+const render = (series: SeriesPageData, finish?: { offer: "last" | "finish"; period: string } | null) =>
+  renderToStaticMarkup(createElement(UndoProvider, null, createElement(SeriesBooks, { series, finish })));
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/\s+/g, " ");
 
 describe("the rows in order (AC-2)", () => {
@@ -213,5 +213,19 @@ describe("the loading skeleton and the error state (AC-6)", () => {
     };
     expect(press(tree)).toBe(true);
     expect(reset).toHaveBeenCalledOnce();
+  });
+});
+
+// Task 5.63 (TASK-305, AC-4): which words the button takes is finishOffer's (test/finish-series.test.ts).
+describe("Finish this series on the page (5.63 AC-4)", () => {
+  const button = /<button type="button" class="btn sec sm sp-finish" aria-haspopup="dialog">([^<]*)<\/button>/;
+  it("reads Finish this series, or Plan the last one with one book left, after the follow control", () => {
+    const html = render(data(), { offer: "finish", period: "2027-Q1" });
+    expect(button.exec(html)![1]).toBe("Finish this series");
+    expect(html.indexOf("sp-finish")).toBeGreaterThan(html.indexOf("follow-series-s"));
+    expect(button.exec(render(data(), { offer: "last", period: "2027-Q1" }))![1]).toBe("Plan the last one");
+  });
+  it("is not there with nothing to plan", () => {
+    expect(render(data({ read: 4, unread: 0 }), null)).not.toContain("sp-finish");
   });
 });
