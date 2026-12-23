@@ -14,7 +14,7 @@ import PlanFilters from "@/components/PlanFilters";
 import PlanRecipe from "@/components/PlanRecipe";
 import { acceptYear, undoAccept } from "@/components/RebalanceSheet";
 import Sheet, { useSheetClose, useSheetStep } from "@/components/Sheet";
-import SurpriseMe, { surpriseSaid, useSurprise } from "@/components/SurpriseMe";
+import SurpriseMe, { useSurprise } from "@/components/SurpriseMe";
 import { useUndo } from "@/components/Undo";
 import type {
   PeriodCapacity, PlanEverything, PlanSearchHit, PlanSuggestion, QuarterClose, SuggestionReason,
@@ -528,11 +528,13 @@ function PlanBody({ target, figures, onDone, finish, onFinish, onBack }: {
   const [addedError, setAddedError] = useState<string | null>(null);
   const draftButton = useRef<HTMLButtonElement>(null);
   const addedUndo = useRef<HTMLButtonElement>(null);
-  // *Surprise me* (task 5.64): the card while it is open. An answer is said in the filters' words as they are when it lands.
+  // *Surprise me* (task 5.64): the card while it is open.
   const surprise = useSurprise({
-    period: target, filterQuery: () => planFilterQuery(filtersRef.current),
-    onAnswer: (a) => setSaid(a ? surpriseSaid(a, short(target), wordsOf(filtersRef.current, genreRef.current)) : ""),
+    period: target, name: short(target), filterQuery: () => planFilterQuery(filtersRef.current),
+    filterWords: () => wordsOf(filtersRef.current, genreRef.current), onSay: setSaid,
     onGone: (book) => {
+      // Its row, if it has one, would say the card's error again.
+      setError(book.id, null);
       if (!placedBooks.current[book.id] || drawnNow.current.has(book.id)) return;
       setMoved((m) => (m.some((b) => b.id === book.id) ? m : [...m, book]));
     },
@@ -547,6 +549,10 @@ function PlanBody({ target, figures, onDone, finish, onFinish, onBack }: {
   const focusDraft = useRef<"draft" | "added" | null>(null);
   /** The ⋯ that opened *Finish this series*, its row's book, and whether it planned the books: where focus goes on the way back. */
   const finishFrom = useRef<{ opener: HTMLElement; book: string; planned: boolean } | null>(null);
+
+  const year = Number(target.slice(0, 4));
+  const isYear = !target.includes("-Q");
+  const quarter = isYear ? null : figures.quarters[Number(target.slice(-1)) - 1];
 
   // The plan moved under an open draft: a match placed, an Undo, a move on the rail beside it. Its room and its books may
   // not be what they were, so it is drawn again once the page has the new figures. A *Left from* decision may change none
@@ -588,9 +594,6 @@ function PlanBody({ target, figures, onDone, finish, onFinish, onBack }: {
     return () => { live = false; };
   }, [target, attempt, fq]);
 
-  const year = Number(target.slice(0, 4));
-  const isYear = !target.includes("-Q");
-  const quarter = isYear ? null : figures.quarters[Number(target.slice(-1)) - 1];
   /** The quarter *Finish this series* plans into: this one, or the last open one of a year's sheet. */
   const finishIn = quarter ? (quarter.opensOn ? null : target) : figures.quarters.findLast((q) => !q.opensOn)?.period ?? null;
   const setError = (id: string, line: string | null) => setErrors((e) => {
@@ -618,7 +621,7 @@ function PlanBody({ target, figures, onDone, finish, onFinish, onBack }: {
       recipeAgain();
       if (typeof undo === "object") {
         setError(s.id, undo.refused);
-        surprise.refuse();
+        surprise.refuse(s.id);
         // It was planned elsewhere: the page behind has old figures.
         router.refresh();
         return;
@@ -630,6 +633,8 @@ function PlanBody({ target, figures, onDone, finish, onFinish, onBack }: {
         return;
       }
       placedBooks.current[s.id] = s;
+      // One hidden with *Not now*, then put in from *Surprise me*'s card, is a row again.
+      setHidden((h) => (h.has(s.id) ? new Set([...h].filter((id) => id !== s.id)) : h));
       // A filter changed while it was being written: its row may be gone from the new answer, so it joins *Placed just now*.
       if (epoch.current !== asked) setMoved((m) => (m.some((b) => b.id === s.id) ? m : [...m, s]));
       setPlaced((p) => ({ ...p, [s.id]: { to, undo } }));
@@ -1018,18 +1023,20 @@ function PlanBody({ target, figures, onDone, finish, onFinish, onBack }: {
       <PlanFilters target={target} filters={filters} genreName={genreName} onFilters={changeFilters}
         matches={matching || loading || drafting ? null : total}
         lead={offersDraft && (<>
-          <button ref={draftButton} type="button" className="btn sec sm" aria-expanded={draft.on} aria-disabled={held || undefined}
+          {/* While a book is being put in, the card stays: its Undo, or its refusal, lands there. */}
+          <button ref={draftButton} type="button" className="btn sec sm" aria-expanded={draft.on} aria-disabled={held || surprise.card && busy !== null || undefined}
             aria-describedby={held ? `${searchId}full` : undefined}
-            onClick={() => { if (draft.on) closeDraft(); else if (!held) { setAddedError(null); surprise.close(); setSaid(""); draft.start(); } }}>
+            onClick={() => { if (draft.on) closeDraft(); else if (!held && !(surprise.card && busy !== null)) { setAddedError(null); surprise.close(); setSaid(""); draft.start(); } }}>
             Draft my quarter
           </button>
           <button ref={surpriseButton} type="button" className="btn sec sm" aria-expanded={surprise.card !== null}
-            onClick={() => { if (surprise.card) surprise.close(); else { if (draft.on) draft.leave(); surprise.start(); } }}>
+            aria-disabled={surprise.card && busy !== null || undefined}
+            onClick={() => { if (surprise.card && busy !== null) return; if (surprise.card) surprise.close(); else { if (draft.on) draft.leave(); surprise.start(); } }}>
             Surprise me
           </button>
         </>)} />
       {offersDraft && surprise.card && (
-        <SurpriseMe s={{ ...surprise, card: surprise.card }} name={short(target)} inWords={inWords} words={planFilterWords(filters, genreName)}
+        <SurpriseMe s={{ ...surprise, card: surprise.card }} name={short(target)} words={planFilterWords(filters, genreName)}
           placed={surprise.book ? placed[surprise.book.id]?.to : undefined} busy={busy !== null}
           error={surprise.book ? errors[surprise.book.id] : undefined}
           onPut={(book) => void place(book, target, true)} onUndo={(book) => void undoRow(book)}

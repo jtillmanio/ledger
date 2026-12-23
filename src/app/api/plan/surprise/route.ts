@@ -10,7 +10,7 @@ export const runtime = "nodejs";
 
 /** A quarter from 1900 to 2999, as the draft's route takes. */
 const QUARTER = /^(19|2\d)\d\d-Q[1-4]$/;
-/** The most books one sitting names as shown; the sheet sends the latest. */
+/** The most draws one ask names as shown; the sheet sends the latest. */
 const MAX_SHOWN = 200;
 
 /**
@@ -18,8 +18,8 @@ const MAX_SHOWN = 200;
  *
  * - GET `?period=2027-Q1&seed=7` answers one book that fits the quarter's room (`quarterSurprise`): `{ room, book,
  *   startedOver, fitting }`, the book with its cover and up to three reasons (`why`). `seed` is a whole number, 1 when
- *   missing: the same one over the same books draws the same book. `shown=<book id>`, once a book in the order they were
- *   drawn, are the ones not to draw until every fitting book has been; then `startedOver` is true. 5.58's filters narrow
+ *   missing: the same one over the same books draws the same book. `shown=<book id>`, once for each draw so far in
+ *   the order they came, are the ones not to draw until every fitting book has been; then `startedOver` is true. 5.58's filters narrow
  *   it as they do the suggestions.
  *   With nothing that fits, `book` is null and it says why: how many are too `long`, of `unknown` length or `waits` for
  *   an earlier book, and which filters to `loosen` (`clear`: only taking off all of them helps).
@@ -40,8 +40,8 @@ export async function GET(req: Request) {
   const seed = params.get("seed") ?? "1";
   if (!/^\d{1,9}$/.test(seed)) return bad("seed is a whole number");
   const shown = params.getAll("shown");
-  if (shown.length > MAX_SHOWN || new Set(shown).size !== shown.length || !shown.every((id) => id.length > 0 && id.length <= 200)) {
-    return bad(`shown is book ids, each once, at most ${MAX_SHOWN}`);
+  if (shown.length > MAX_SHOWN || !shown.every((id) => id.length > 0 && id.length <= 200)) {
+    return bad(`shown is book ids, at most ${MAX_SHOWN}`);
   }
 
   const day = today();

@@ -3947,8 +3947,8 @@ export type QuarterSurprise = { room: number } & (
 
 /**
  * *Surprise me* (task 5.64, F-65, D-253): one book for `period`'s room by `surprise`'s rules (src/lib/plan-draft.ts), from
- * the draft's pool, none of `shown` until every fitting book has been. With nothing that fits and filters in force, the
- * pool is read again without each, so only a filter worth taking off is named. A genre is new when none of the book's
+ * the draft's pool, none of `shown` until every fitting book has been. With nothing that fits, some room and filters in
+ * force, the pool is read again without each, so only a filter worth taking off is named. A genre is new when none of the book's
  * top-level ones has a read finished this year, `plan_sheet`'s rule for *A change of genre*. Writes nothing (hard rule 2).
  */
 export async function quarterSurprise(
@@ -3962,7 +3962,8 @@ export async function quarterSurprise(
   const draw = (pool: PoolBook[], f: PlanFilters | null) => surprise({ pool, room, ...ask, reread: f?.slot === "reread" });
   const drawn = draw(await poolOf(filters), filters);
   if (drawn.book === null) {
-    const inForce = filters ? PLAN_FILTER_KEYS.filter((k) => filters[k] !== null) : [];
+    // With no room, no filter is in the way.
+    const inForce = filters && room > 0 ? PLAN_FILTER_KEYS.filter((k) => filters[k] !== null) : [];
     const leaves = async (f: PlanFilters) => draw(await poolOf(f), f).book !== null;
     const worth = await Promise.all(inForce.map((k) => leaves({ ...filters!, [k]: null })));
     const loosen = inForce.filter((_, i) => worth[i]);

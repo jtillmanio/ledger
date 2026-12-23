@@ -10,12 +10,14 @@ import { fitsRoom } from "@/lib/plan-draft";
 import type { PlanFilterKey } from "@/lib/plan-filters";
 import { kWords } from "@/lib/plan-rail";
 
-/** The most books one ask names as shown (the route's limit): the latest. */
+/** The most draws one ask names as shown (the route's limit): the latest. */
 const MAX_SHOWN = 200;
 
 /** An open card. `answer` null: the first is on its way. The last answer stays, `busy`, while the next is asked for. */
 type Card = {
   answer: QuarterSurprise | null;
+  /** The filters it was asked with, as a sentence (*Horror and Paper*), "" with none: what it says is about those. */
+  inWords: string;
   busy: boolean;
   /** The ask failed: its line. */
   failed: string | null;
@@ -65,12 +67,15 @@ export function surpriseSaid(a: QuarterSurprise, name: string, inWords: string):
  * - `moved` is that the plan did, leaving `room`: it draws again when nothing had fitted, or the book shown (not yet
  *   put in, `placed`) fits no more; otherwise the card's figure follows.
  */
-export function useSurprise({ period, filterQuery, onAnswer, onGone }: {
+export function useSurprise({ period, name, filterQuery, filterWords, onSay, onGone }: {
   period: string;
-  /** The filters in force, as a query, read when a request goes out. */
+  /** *Q1*. */
+  name: string;
+  /** The filters in force, as a query and as a sentence, read when a request goes out. */
   filterQuery: () => string;
-  /** What to say: an answer, or null as an ask goes out. */
-  onAnswer: (a: QuarterSurprise | null) => void;
+  filterWords: () => string;
+  /** The spoken line: an answer, or "" as an ask goes out and the card closes. */
+  onSay: (line: string) => void;
   /** The card moved on from this book, or closed. */
   onGone: (book: SurpriseBook) => void;
 }) {
@@ -84,8 +89,9 @@ export function useSurprise({ period, filterQuery, onAnswer, onGone }: {
 
   async function ask() {
     const mine = ++turn.current;
-    show({ answer: now.current?.answer ?? null, busy: true, failed: null, refused: now.current?.refused ?? false });
-    onAnswer(null);
+    const inWords = filterWords();
+    show({ answer: null, inWords, refused: false, ...now.current, busy: true, failed: null });
+    onSay("");
     // Any whole number: the draw is as even as the seed is.
     const q = new URLSearchParams([["period", period], ["seed", String(Math.floor(Math.random() * 1_000_000_000))],
       ...shown.current.slice(-MAX_SHOWN).map((id): [string, string] => ["shown", id])]);
@@ -98,9 +104,9 @@ export function useSurprise({ period, filterQuery, onAnswer, onGone }: {
         return;
       }
       gone();
-      if (body.book) shown.current = body.startedOver ? [body.book.id] : [...shown.current, body.book.id];
-      show({ answer: body, busy: false, failed: null, refused: false });
-      onAnswer(body);
+      if (body.book) shown.current = [...shown.current, body.book.id];
+      show({ answer: body, inWords, busy: false, failed: null, refused: false });
+      onSay(surpriseSaid(body, name, inWords));
     } catch {
       if (turn.current === mine) show({ ...now.current!, busy: false, failed: "Couldn’t pick a book." });
     }
@@ -111,7 +117,7 @@ export function useSurprise({ period, filterQuery, onAnswer, onGone }: {
     turn.current++;
     gone();
     show(null);
-    onAnswer(null);
+    onSay("");
   }
 
   return {
@@ -131,7 +137,8 @@ export function useSurprise({ period, filterQuery, onAnswer, onGone }: {
       if ((a.book.words ?? 0) > room) { void ask(); return; }
       show({ ...c, answer: { ...a, room, book: { ...a.book, why: [fitsRoom(room), ...a.book.why.slice(1)] } } });
     },
-    refuse: () => { if (now.current) show({ ...now.current, refused: true }); },
+    /** This book can't be put in any more; no matter if the card has another by now. */
+    refuse: (id: string) => { if (now.current?.answer?.book?.id === id) show({ ...now.current, refused: true }); },
   };
 }
 export type SurpriseState = ReturnType<typeof useSurprise>;
@@ -141,14 +148,14 @@ export type SurpriseState = ReturnType<typeof useSurprise>;
  * with its cover, its line and why it fits, and *Put in Q1*, *Another* and *Close*; or why nothing fits, with each filter
  * worth taking off. *Put in* and its Undo are one button, so focus stays on it, and *Another* is the same button from one
  * book to the next. A control that goes with the redraw gives focus to *Another*, else to the card's heading.
- * The sheet's one spoken line says the pick (`surpriseSaid`): nothing here is live but a failure.
+ * The sheet's one spoken line says the pick (`surpriseSaid`): nothing here is live but the first load and a failure.
  */
-export default function SurpriseMe({ s, name, inWords, words, placed, busy, error, onPut, onUndo, onTakeOff, onClose }: {
+export default function SurpriseMe({ s, name, words, placed, busy, error, onPut, onUndo, onTakeOff, onClose }: {
   s: SurpriseState & { card: Card };
   /** *Q1*. */
   name: string;
-  /** The filters in force as a sentence, and each with its word. */
-  inWords: string; words: readonly { key: PlanFilterKey; word: string }[];
+  /** Each filter in force, with its word. */
+  words: readonly { key: PlanFilterKey; word: string }[];
   /** Where the book was put, as the sheet has it, or undefined. */
   placed: string | undefined;
   /** The sheet is writing. */
@@ -197,7 +204,7 @@ export default function SurpriseMe({ s, name, inWords, words, placed, busy, erro
   if (answer.book === null) {
     return box(<>
       <h3 className="sup-none" tabIndex={-1}>Nothing fits.</h3>
-      <p className="sup-line">{nothingFits(answer, name, inWords)}</p>
+      <p className="sup-line">{nothingFits(answer, name, s.card.inWords)}</p>
       {failure}
       <div className="ps-acts">
         {words.filter((w) => answer.loosen.includes(w.key)).map((w) => (

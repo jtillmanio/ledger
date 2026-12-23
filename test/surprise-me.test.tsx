@@ -40,7 +40,7 @@ const none = (o: Partial<None> = {}): None => ({ room: 26_000, book: null, long:
 let container: HTMLDivElement;
 let root: Root;
 let onSurprise: (q: URLSearchParams) => QuarterSurprise | Response | Promise<QuarterSurprise>;
-let onPut: () => Response;
+let onPut: () => Response | Promise<Response>;
 let onTakeBack: () => Response;
 /** What the suggestions list, with no filter and with one. */
 let listed: PlanSuggestion[];
@@ -203,7 +203,7 @@ describe("the pick (AC-1, AC-6)", () => {
     expect(focused()).toBe("Another");
   });
 
-  it("once every book was shown it starts over and says so, and the next ask counts from there (AC-2)", async () => {
+  it("once every book was shown it starts over and says so; the next ask still names them all, in order (AC-2)", async () => {
     await open();
     onSurprise = () => picked(B, { startedOver: true });
     await press("Another");
@@ -211,8 +211,12 @@ describe("the pick (AC-1, AC-6)", () => {
     expect(said()[0]).toMatch(/^You’ve seen every book that fits, so it starts over\. Beta by Ann Author\./);
     onSurprise = () => picked(C);
     await press("Another");
-    expect(asks().at(-1)!.getAll("shown")).toEqual(["b"]);
+    expect(asks().at(-1)!.getAll("shown")).toEqual(["a", "b"]);
     expect(line()).toBeUndefined();
+    onSurprise = () => picked(B, { startedOver: true });
+    await press("Another");
+    await press("Another");
+    expect(asks().at(-1)!.getAll("shown")).toEqual(["a", "b", "c", "b"]);
     onSurprise = () => picked(C, { startedOver: true, fitting: 1 });
     await press("Another");
     expect(line()).toBe("It’s the only book that fits, so here it is again.");
@@ -280,6 +284,47 @@ describe("putting it in", () => {
     await press("Another");
     expect(title()).toBe("Beta");
     expect(names()[0]).toBe("Put in Q2: Beta");
+    // Its own row doesn't say it again once the card has moved on.
+    expect(alerts()).toEqual([]);
+  });
+
+  it("while a book is being put in, nothing closes the card: its Undo and a refusal have somewhere to land", async () => {
+    await open();
+    let answer!: (r: Response) => void;
+    onPut = () => new Promise((r) => { answer = r; });
+    await press("Put in Q2: The Alpha Book");
+    for (const name of ["Surprise me", "Draft my quarter", "Close"]) {
+      expect(button(name).getAttribute("aria-disabled"), name).toBe("true");
+      await press(name);
+    }
+    expect(title()).toBe("The Alpha Book");
+    act(() => answer(Response.json({ ok: true, undo: {} })));
+    await flush();
+    expect(card()!.querySelector(".sup-in")).not.toBeNull();
+    expect(button("Surprise me").hasAttribute("aria-disabled")).toBe(false);
+  });
+
+  it("a refusal that lands after a filter has drawn another book leaves that one its Put in", async () => {
+    await open();
+    let answer!: (r: Response) => void;
+    onPut = () => new Promise((r) => { answer = r; });
+    await press("Put in Q2: The Alpha Book");
+    await filterPaper();
+    expect(title()).toBe("Beta");
+    act(() => answer(Response.json({ error: "Planned already.", reason: "changed" }, { status: 409 })));
+    await flush();
+    expect(names()[0]).toBe("Put in Q2: Beta");
+  });
+
+  it("a book you said Not now to, then put in from the card, has its row and its Undo back", async () => {
+    listed = [suggestion("a", "The Alpha Book")];
+    await draw();
+    await press("Not now: The Alpha Book");
+    expect(all('[data-book="a"]')).toHaveLength(0);
+    await press("Surprise me");
+    await press("Put in Q2: The Alpha Book");
+    await press("Another");
+    expect(all('[data-book="a"] .ps-done')).toHaveLength(1);
   });
 
   it("a write that fails says so and can be pressed again", async () => {
@@ -344,8 +389,13 @@ describe("when nothing fits", () => {
     expect(line()).toBe("Every book that matches Paper is longer than the 26k left in Q2.");
     expect(said()).toEqual(["Nothing fits. Every book that matches Paper is longer than the 26k left in Q2."]);
     expect(names()).toEqual(["Take off Paper", "Close"]);
-    onSurprise = () => picked(A);
+    // Until the next answer, what it says is still about the filters it was asked with.
+    let answer!: (a: QuarterSurprise) => void;
+    onSurprise = () => new Promise((r) => { answer = r; });
     await press("Take off Paper", card()!);
+    expect(line()).toBe("Every book that matches Paper is longer than the 26k left in Q2.");
+    act(() => answer(picked(A)));
+    await flush();
     expect(asks().at(-1)!.has("own")).toBe(false);
     expect(title()).toBe("The Alpha Book");
     expect(focused()).toBe("Another");

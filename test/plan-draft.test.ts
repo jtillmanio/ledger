@@ -319,8 +319,18 @@ describe("Surprise me draws one book that fits (5.64)", () => {
     }
     expect([...seen].sort()).toEqual(["a", "c"]);
     expect(surprised([three[0]], { shown: ["a"] })).toMatchObject({ book: { id: "a" }, startedOver: true, fitting: 1 });
+    // The next round goes on through the others, and says nothing again until it is done too.
+    expect(surprised(three, { shown: ["c", "a", "b", "a"] })).toMatchObject({ startedOver: false });
+    for (const seed of SEEDS) expect(["b", "c"]).toContain(drawnId(surprised(three, { shown: ["c", "a", "b", "a"], seed })));
     // A book shown that fits no more leaves the rest to draw, and is no start over.
     expect(surprised(three, { shown: ["gone", "a", "b"] })).toMatchObject({ book: { id: "c" }, startedOver: false });
+  });
+
+  it("a round finished under a narrower filter forgets nothing: with it off, the books not shown yet come first", () => {
+    // a and b were shown, then a alone fitted a filter and came round again.
+    for (const seed of SEEDS) {
+      expect(surprised(three, { shown: ["a", "b", "a"], seed })).toMatchObject({ book: { id: "c" }, startedOver: false });
+    }
   });
 
   it("with the A reread filter in force it draws Read books, and no other", () => {
@@ -713,6 +723,9 @@ describe("the roadmap Check, Surprise me (5.64, AC-1)", () => {
     await sql`UPDATE books SET word_count = 700000 WHERE id = 'plain'`;
     expect(await drawn("&genre=Horror")).toMatchObject({ book: null, long: 1, loosen: [], clear: false });
     expect(await drawn()).toMatchObject({ book: null, long: 2, loosen: [], clear: false });
+    // With no room, taking a filter off can't help.
+    await book("rest", 500_000, { period: "2027-Q1" });
+    expect(await drawn("&genre=Horror&length=long")).toMatchObject({ book: null, room: 0, loosen: [], clear: false });
   });
 });
 
@@ -783,9 +796,9 @@ describe("the surprise route", () => {
     expect(await ask()).toMatchObject({ status: 200, cache: "no-store" });
     expect(await ask("", "2027-Q2")).toMatchObject({ status: 409, json: { reason: "closed", period: "2027-Q2", opensOn: "2027-03-18" } });
   });
-  it("400 for a year, a bad seed, a book shown twice, an unknown name or a filter that isn't one", async () => {
+  it("400 for a year, a bad seed, a blank book, an unknown name or a filter that isn't one", async () => {
     expect((await ask("", "2027")).status).toBe(400);
-    for (const bad of ["&seed=x", "&seed=1&seed=2", "&shown=a&shown=a", "&shwn=a", "&length=tiny", "&period=2027-Q1"]) {
+    for (const bad of ["&seed=x", "&seed=1&seed=2", "&shown=", "&shwn=a", "&length=tiny", "&period=2027-Q1"]) {
       expect((await ask(bad)).status, bad).toBe(400);
     }
   });

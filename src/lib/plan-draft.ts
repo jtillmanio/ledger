@@ -350,8 +350,8 @@ export type Surprise<B extends DraftBook = DraftBook> =
 /**
  * *Surprise me* (task 5.64, F-65, D-253): one book of the pool, To read or Unlisted, that meets the filters, fits the
  * room and waits for no earlier book of its series; one of unknown length is never drawn. Every one that fits is as
- * likely as another. None in `shown` (the books drawn so far, in order) comes back until all have been; then it starts
- * over, with any but the one shown last while another fits. `reread`: the *A reread* filter is in force, so it draws from
+ * likely as another. `shown` is every draw so far, in order, a book once for each time: the ones shown least come first,
+ * so none comes back until all have been. Then it starts over, with any but the one shown last while another fits. `reread`: the *A reread* filter is in force, so it draws from
  * the books you've Read, and no other.
  */
 export function surprise<B extends DraftBook & { status: string | null }>({ pool, room, shown, seed, reread }: {
@@ -364,10 +364,15 @@ export function surprise<B extends DraftBook & { status: string | null }>({ pool
   if (fits.length === 0) {
     return { book: null, long: known.length, unknown: free.length - known.length, waits: asked.length - free.length };
   }
-  const fresh = fits.filter((b) => !shown.includes(b.id));
-  const others = fits.filter((b) => b.id !== shown.at(-1));
-  const from = fresh.length > 0 ? fresh : others.length > 0 ? others : fits;
-  return { book: from[Math.floor(numbers(seed)() * from.length)], startedOver: fresh.length === 0, fitting: fits.length };
+  const times = new Map<string, number>();
+  for (const id of shown) times.set(id, (times.get(id) ?? 0) + 1);
+  const timesOf = (b: B) => times.get(b.id) ?? 0;
+  const least = Math.min(...fits.map(timesOf));
+  const due = fits.filter((b) => timesOf(b) === least);
+  const others = due.filter((b) => b.id !== shown.at(-1));
+  const from = others.length > 0 ? others : due;
+  // A round begins when every fitting book has been shown as often as the others.
+  return { book: from[Math.floor(numbers(seed)() * from.length)], startedOver: least > 0 && due.length === fits.length, fitting: fits.length };
 }
 
 /** The suggestions' lines that say again what `whyItFits` says itself. */
