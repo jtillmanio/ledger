@@ -1523,3 +1523,95 @@ test("5.61 AC-4, AC-6: the draft at every width, light and dark: named controls,
     }
   }
 });
+
+// ── 5.64 (TASK-306; F-65, D-253): Surprise me on the sheet. The draw is test/plan-draft.test.ts', what the card says and
+// where focus goes test/surprise-me.test.tsx'; here is the flow by keyboard against the real routes, and the card's looks.
+
+const surpriseBox = (p: Locator) => p.getByRole("region", { name: "Surprise me" });
+
+test("5.64 Check, AC-1 (browser): Surprise me, Another, Put in, Undo, by keyboard; the pick announced; axe clean", { tag: "@at-w390-light" }, async ({ page }) => {
+  await seedDraft();
+  const before = await quarterRows();
+  const p = await open(page);
+  const said = p.locator(".ps-said");
+  const title = surpriseBox(p).getByRole("heading", { level: 3 });
+  const key = async (b: Locator) => {
+    await expect(b).not.toHaveAttribute("aria-disabled", "true");
+    await b.focus();
+    await page.keyboard.press("Enter");
+  };
+
+  await key(p.getByRole("button", { name: "Surprise me" }));
+  await expect(title).toHaveText(/\S/);
+  const first = (await title.textContent())!;
+  await expect(said).toContainText(first);
+  await expect(said).toContainText("20k words, fits the 100k left");
+  // Its cover, its line and its controls, before anything is pressed: the phone's axe pass.
+  await noDanger(page, p);
+  await expectNoAxeViolations(page, AXE);
+
+  await key(surpriseBox(p).getByRole("button", { name: "Another" }));
+  await expect(title).not.toHaveText(first);
+  const second = (await title.textContent())!;
+  await expect(said).toContainText(second);
+  await expect(surpriseBox(p).getByRole("button", { name: "Another" })).toBeFocused();
+  expect(await quarterRows(), "drawing writes nothing").toEqual(before);
+
+  await key(surpriseBox(p).getByRole("button", { name: /^Put in/ }));
+  const undo = surpriseBox(p).getByRole("button", { name: /^Undo/ });
+  await expect(undo).toBeFocused();
+  await expect(page.locator(".toast-region")).toContainText(`Put in ${QT_NAME}`);
+  await expect(p.locator(".ps-figure")).toContainText("80k room");
+  expect(await quarterRows()).toHaveLength(before.length + 1);
+  await noDanger(page, p);
+  await expectNoAxeViolations(page, AXE);
+
+  await expect(undo).not.toHaveAttribute("aria-disabled", "true");
+  await page.keyboard.press("Enter");
+  await expect(surpriseBox(p).getByRole("button", { name: /^Put in/ })).toBeFocused();
+  await expect(p.locator(".ps-figure")).toContainText("100k room");
+  expect(await quarterRows()).toEqual(before);
+});
+
+test("5.64 AC-6: the card at every width, light and dark: a pick and nothing fitting, named controls, 44px on the phone, no sideways scroll, contrast, nothing red, axe, screenshots", { tag: "@at-w390-light" }, async ({ page }, info) => {
+  test.setTimeout(180_000); // six widths, two themes, two states
+  await seedDraft();
+  // Below 1024px the sheet is one tree and from it another, so the card is opened once in each and the page resized under it.
+  for (const state of ["pick", "none"] as const) {
+    for (const widths of [[[360, 780], [390, 844], [412, 915], [768, 1024]], [[1024, 768], [1280, 800]]]) {
+      await page.setViewportSize({ width: widths[0][0], height: widths[0][1] });
+      const p = await open(page);
+      if (state === "none") {
+        // Every long book there is is past the 100k of room.
+        await filterButton(p).click();
+        await filterPanel(p).getByRole("button", { name: /^Long/ }).click();
+        await filterButton(p).click();
+      }
+      await p.getByRole("button", { name: "Surprise me" }).click();
+      const card = surpriseBox(p);
+      await expect(card.getByRole("heading", { level: 3 })).toHaveText(state === "none" ? "Nothing fits." : /Sheet /);
+      if (state === "none") await expect(card.getByRole("button", { name: "Take off Long" })).toBeVisible();
+      for (const [width, height] of widths) {
+        await page.setViewportSize({ width, height });
+        for (const scheme of ["light", "dark"] as const) {
+          await page.emulateMedia({ colorScheme: scheme });
+          const boxes = await card.locator("button").evaluateAll((els) => els.map((el) => ({
+            name: (el.textContent ?? "").trim(), height: el.getBoundingClientRect().height, width: el.getBoundingClientRect().width,
+          })));
+          expect(boxes.length).toBeGreaterThan(1);
+          for (const b of boxes) {
+            expect(b.name.length, "a control has a name").toBeGreaterThan(0);
+            expect(b.height, `${b.name} at ${width}px`).toBeGreaterThanOrEqual(width < 768 ? 44 : 24);
+            expect(b.width, `${b.name} at ${width}px`).toBeGreaterThanOrEqual(24);
+          }
+          await expectNoHorizontalScroll(page);
+          expect(await contrastFailures(page), `${state} ${width}px ${scheme}`).toEqual([]);
+          await noDanger(page, p);
+          await expectNoAxeViolations(page, AXE);
+          await card.scrollIntoViewIfNeeded();
+          await screenshot(page, info, `5.64-surprise-${state}-${width}-${scheme}`);
+        }
+      }
+    }
+  }
+});

@@ -14,6 +14,7 @@ import PlanFilters from "@/components/PlanFilters";
 import PlanRecipe from "@/components/PlanRecipe";
 import { acceptYear, undoAccept } from "@/components/RebalanceSheet";
 import Sheet, { useSheetClose, useSheetStep } from "@/components/Sheet";
+import SurpriseMe, { useSurprise } from "@/components/SurpriseMe";
 import { useUndo } from "@/components/Undo";
 import type {
   PeriodCapacity, PlanEverything, PlanSearchHit, PlanSuggestion, QuarterClose, SuggestionReason,
@@ -75,6 +76,10 @@ const LEDE: Record<PlanView, { year: string; quarter: string }> = {
 const short = (period: string) => (period.includes("-Q") ? period.slice(5) : period);
 /** A period as the sheet names it: *Q2 2027*, *2027*, *On deck*. */
 const periodName = (period: string) => (period === "on_deck" ? "On deck" : quarterName(period));
+
+/** The filters in force as a sentence: *Horror and Paper*. */
+const wordsOf = (filters: PlanFilterSet, genreName: string | null) =>
+  planFilterSentence(planFilterWords(filters, genreName).map((f) => f.word));
 
 type PlanSheetApi = { open: (target: string, opener: HTMLElement) => void; target: string | null };
 const PlanSheetContext = createContext<PlanSheetApi | null>(null);
@@ -441,6 +446,11 @@ const EVERYTHING_PAGE = 20;
  * view's switch and the groups, and its foot for the sheet's. Accepting it leaves one line with one Undo, and the
  * suggestions are read again. With no room the button is held, and says so.
  *
+ * *Surprise me*, beside it on the same sheets (task 5.64, `SurpriseMe`), opens a card under that row with one book that
+ * fits. It and the draft are never open together: it leaves the draft, as an open slot does, and drafting closes it. A
+ * book put in from it is placed as a row's is, so its row, the card and the toast share one Undo; once the card moves on,
+ * one the sheet lists nowhere joins *Placed just now*.
+ *
  * A row in a series has a ⋯ with *Finish this series* (task 5.63, `FinishSeries`). While it is open the planning body
  * stays mounted and hidden, so its search, filters and placed rows are there on the way back, and focus returns to the ⋯,
  * or to the one line's Undo once the books are planned. A year's sheet plans into the last quarter open in it, and offers
@@ -457,6 +467,7 @@ function PlanBody({ target, figures, onDone, finish, onFinish, onBack }: {
   const [filters, setFilters] = useState<PlanFilterSet>(NO_PLAN_FILTERS);
   const [genreName, setGenreName] = useState<string | null>(null);
   const filtersRef = useRef<PlanFilterSet>(NO_PLAN_FILTERS);
+  const genreRef = useRef<string | null>(null);
   const epoch = useRef(0);
   const body = useRef<HTMLDivElement>(null);
   /** The pressed control is gone once the sheet redraws: focus goes to *Filter*, as the in-force row's *Clear* sends it. */
@@ -517,10 +528,31 @@ function PlanBody({ target, figures, onDone, finish, onFinish, onBack }: {
   const [addedError, setAddedError] = useState<string | null>(null);
   const draftButton = useRef<HTMLButtonElement>(null);
   const addedUndo = useRef<HTMLButtonElement>(null);
+  // *Surprise me* (task 5.64): the card while it is open.
+  const surprise = useSurprise({
+    period: target, name: short(target), filterQuery: () => planFilterQuery(filtersRef.current),
+    filterWords: () => wordsOf(filtersRef.current, genreRef.current), onSay: setSaid,
+    onGone: (book) => {
+      // Its row, if it has one, would say the card's error again.
+      setError(book.id, null);
+      if (!placedBooks.current[book.id] || drawnNow.current.has(book.id)) return;
+      setMoved((m) => (m.some((b) => b.id === book.id) ? m : [...m, book]));
+    },
+  });
+  const surpriseButton = useRef<HTMLButtonElement>(null);
+  /** Every book a row is drawn for, as last drawn: a placed one that isn't among them joins *Placed just now*. */
+  const drawnNow = useRef<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    drawnNow.current = new Set([...(Array.isArray(rows) ? rows : []), ...ranked, ...(everything?.books ?? []), ...Object.values(after).flat()].map((b) => b.id));
+  }, [rows, ranked, everything, after]);
   /** The pressed control goes with the redraw: focus goes to the button that drafts, or to the accepted line's Undo. */
   const focusDraft = useRef<"draft" | "added" | null>(null);
   /** The ⋯ that opened *Finish this series*, its row's book, and whether it planned the books: where focus goes on the way back. */
   const finishFrom = useRef<{ opener: HTMLElement; book: string; planned: boolean } | null>(null);
+
+  const year = Number(target.slice(0, 4));
+  const isYear = !target.includes("-Q");
+  const quarter = isYear ? null : figures.quarters[Number(target.slice(-1)) - 1];
 
   // The plan moved under an open draft: a match placed, an Undo, a move on the rail beside it. Its room and its books may
   // not be what they were, so it is drawn again once the page has the new figures. A *Left from* decision may change none
@@ -531,6 +563,7 @@ function PlanBody({ target, figures, onDone, finish, onFinish, onBack }: {
     if (planSeen.current === planNow) return;
     planSeen.current = planNow;
     draft.changed();
+    if (quarter) surprise.moved(Math.floor(quarter.capacity - quarter.plannedWords), (id) => Boolean(placedBooks.current[id]));
   });
 
   const fq = planFilterQuery(filters);
@@ -561,9 +594,6 @@ function PlanBody({ target, figures, onDone, finish, onFinish, onBack }: {
     return () => { live = false; };
   }, [target, attempt, fq]);
 
-  const year = Number(target.slice(0, 4));
-  const isYear = !target.includes("-Q");
-  const quarter = isYear ? null : figures.quarters[Number(target.slice(-1)) - 1];
   /** The quarter *Finish this series* plans into: this one, or the last open one of a year's sheet. */
   const finishIn = quarter ? (quarter.opensOn ? null : target) : figures.quarters.findLast((q) => !q.opensOn)?.period ?? null;
   const setError = (id: string, line: string | null) => setErrors((e) => {
@@ -580,14 +610,22 @@ function PlanBody({ target, figures, onDone, finish, onFinish, onBack }: {
     });
   };
 
-  async function place(s: SheetBook, to: string) {
+  /** Put a row's book in `to`; `drawn`, the one *Surprise me* shows, which is refused once it is planned elsewhere. */
+  async function place(s: SheetBook, to: string, drawn = false) {
     if (busy) return;
     setBusy(s.id);
     setError(s.id, null);
     const asked = epoch.current;
     try {
-      const undo = await write(s, to);
+      const undo = await (drawn ? writeDrawn(s, to) : write(s, to));
       recipeAgain();
+      if (typeof undo === "object") {
+        setError(s.id, undo.refused);
+        surprise.refuse(s.id);
+        // It was planned elsewhere: the page behind has old figures.
+        router.refresh();
+        return;
+      }
       if (typeof undo === "string") {
         setError(s.id, undo === "already"
           ? `It’s already planned in ${periodName(to)}, and it is on your to-read list now.`
@@ -595,8 +633,12 @@ function PlanBody({ target, figures, onDone, finish, onFinish, onBack }: {
         return;
       }
       placedBooks.current[s.id] = s;
+      // One hidden with *Not now*, then put in from *Surprise me*'s card, is a row again.
+      setHidden((h) => (h.has(s.id) ? new Set([...h].filter((id) => id !== s.id)) : h));
       // A filter changed while it was being written: its row may be gone from the new answer, so it joins *Placed just now*.
-      if (epoch.current !== asked) setMoved((m) => (m.some((b) => b.id === s.id) ? m : [...m, s]));
+      // So does one the card moved on from meanwhile, if no row is drawn for it.
+      const left = drawn && !surprise.shows(s.id) && !drawnNow.current.has(s.id);
+      if (epoch.current !== asked || left) setMoved((m) => (m.some((b) => b.id === s.id) ? m : [...m, s]));
       setPlaced((p) => ({ ...p, [s.id]: { to, undo } }));
       push({
         label: `Put in ${periodName(to)}`, detail: s.title,
@@ -801,7 +843,9 @@ function PlanBody({ target, figures, onDone, finish, onFinish, onBack }: {
   function changeFiltersOnly(next: PlanFilterSet, name?: string | null): boolean {
     const same = planFilterQuery(next) === planFilterQuery(filtersRef.current);
     const sameGenre = (next.genre ?? "").toLowerCase() === (filtersRef.current.genre ?? "").toLowerCase();
-    setGenreName(next.genre === null ? null : name !== undefined ? name : sameGenre ? genreName : null);
+    const named = next.genre === null ? null : name !== undefined ? name : sameGenre ? genreName : null;
+    setGenreName(named);
+    genreRef.current = named;
     if (same) return false;
     filtersRef.current = next;
     epoch.current += 1;
@@ -809,6 +853,7 @@ function PlanBody({ target, figures, onDone, finish, onFinish, onBack }: {
     setLoading(true);
     const q = search.q.trim();
     if (q.length >= SEARCH_FROM) search.run(q);
+    surprise.changed();
     return true;
   }
 
@@ -895,7 +940,7 @@ function PlanBody({ target, figures, onDone, finish, onFinish, onBack }: {
   const rowOf = (s: SheetBook, beneath = false): ReactNode => (
     <Fragment key={s.id}>
       <Row s={s} target={target} year={year} isYear={isYear} placed={placed[s.id]} beneath={beneath}
-        busy={busy !== null} error={errors[s.id]} opensOn={figures.quarters.map((q) => q.opensOn ?? null)}
+        busy={busy !== null} error={s.id === surprise.book?.id ? undefined : errors[s.id]} opensOn={figures.quarters.map((q) => q.opensOn ?? null)}
         onPlace={(to) => void place(s, to)} onUndo={() => void undoRow(s)}
         onHide={() => setHidden((h) => new Set(h).add(s.id))}
         onFinish={finishIn && s.seriesId && s.series && s.status !== "read" ? (opener) => {
@@ -906,7 +951,8 @@ function PlanBody({ target, figures, onDone, finish, onFinish, onBack }: {
     </Fragment>
   );
   const found = search.state;
-  // A book in *Placed just now* is drawn there and nowhere else.
+  // A book in *Placed just now* is drawn there and nowhere else, but for the one on *Surprise me*'s card.
+  const placedNow = moved.filter((b) => !hidden.has(b.id) && b.id !== surprise.book?.id);
   const movedIds = new Set(moved.map((b) => b.id));
   const gone = (id: string) => hidden.has(id) || movedIds.has(id);
   // The last answer stays while a newer query loads, so the matches don't flicker back to the groups.
@@ -918,7 +964,7 @@ function PlanBody({ target, figures, onDone, finish, onFinish, onBack }: {
   const filtering = hasPlanFilters(filters);
   const total = filtering && Array.isArray(rows) ? rows.length + (everything?.total ?? 0) : null;
   const nothing = total === 0;
-  const inWords = planFilterSentence(planFilterWords(filters, genreName).map((f) => f.word));
+  const inWords = wordsOf(filters, genreName);
   const rest = (everything?.books ?? []).filter((b) => !gone(b.id));
   const shownView = view ?? DEFAULT_PLAN_VIEW;
   // *Recommended*: one ranked section, then the headings it doesn't rank; *By reason*: today's groups (task 5.38c).
@@ -978,13 +1024,27 @@ function PlanBody({ target, figures, onDone, finish, onFinish, onBack }: {
       {/* The filters (task 5.58): the row, the panel and what is in force; the count is not drawn while matches stand in. */}
       <PlanFilters target={target} filters={filters} genreName={genreName} onFilters={changeFilters}
         matches={matching || loading || drafting ? null : total}
-        lead={offersDraft && (
-          <button ref={draftButton} type="button" className="btn sec sm" aria-expanded={draft.on} aria-disabled={held || undefined}
+        lead={offersDraft && (<>
+          {/* While a book is being put in, the card stays: its Undo, or its refusal, lands there. */}
+          <button ref={draftButton} type="button" className="btn sec sm" aria-expanded={draft.on} aria-disabled={held || surprise.card && busy !== null || undefined}
             aria-describedby={held ? `${searchId}full` : undefined}
-            onClick={() => { if (draft.on) closeDraft(); else if (!held) { setAddedError(null); setSaid(""); draft.start(); } }}>
+            onClick={() => { if (draft.on) closeDraft(); else if (!held && !(surprise.card && busy !== null)) { setAddedError(null); surprise.close(); setSaid(""); draft.start(); } }}>
             Draft my quarter
           </button>
-        )} />
+          <button ref={surpriseButton} type="button" className="btn sec sm" aria-expanded={surprise.card !== null}
+            aria-disabled={surprise.card && busy !== null || undefined}
+            onClick={() => { if (surprise.card && busy !== null) return; if (surprise.card) surprise.close(); else { if (draft.on) draft.leave(); surprise.start(); } }}>
+            Surprise me
+          </button>
+        </>)} />
+      {offersDraft && surprise.card && (
+        <SurpriseMe s={{ ...surprise, card: surprise.card }} name={short(target)} words={planFilterWords(filters, genreName)}
+          placed={surprise.book ? placed[surprise.book.id]?.to : undefined} busy={busy !== null}
+          error={surprise.book ? errors[surprise.book.id] : undefined}
+          onPut={(book) => void place(book, target, true)} onUndo={(book) => void undoRow(book)}
+          onTakeOff={(key) => changeFilters(key ? { ...filters, [key]: null } : NO_PLAN_FILTERS)}
+          onClose={() => { surprise.close(); surpriseButton.current?.focus(); }} />
+      )}
       {offersDraft && held && <p id={`${searchId}full`} className="pd-full">No room is left in {short(target)} to draft for.</p>}
       {added && !drafting && (
         <div className="pd-after">
@@ -1002,10 +1062,10 @@ function PlanBody({ target, figures, onDone, finish, onFinish, onBack }: {
         onUndone={() => { setDecisions((n) => n + 1); draft.changed(); }}
         onDecided={() => { setDecisions((n) => n + 1); recipeAgain(); draft.changed(); router.refresh(); }} />}
       {/* Books placed before a filter changed that the new answer no longer draws: still there, with their Undo. */}
-      {!matching && moved.length > 0 && (
+      {!matching && placedNow.length > 0 && (
         <section className="ps-group" data-reason="placed" aria-labelledby={`${searchId}p`}>
           <h3 id={`${searchId}p`} className="ps-k">Placed just now</h3>
-          <ul className="ps-rows">{moved.filter((b) => !hidden.has(b.id)).map((b) => rowOf(b))}</ul>
+          <ul className="ps-rows">{placedNow.map((b) => rowOf(b))}</ul>
         </section>
       )}
       {matching && (
@@ -1032,7 +1092,8 @@ function PlanBody({ target, figures, onDone, finish, onFinish, onBack }: {
           <button type="button" className="btn sec sm" onClick={() => { setRows(null); setAttempt((n) => n + 1); }}>Try again</button>
         </div>
       )}
-      {!matching && !drafting && nothing && (
+      {/* *Surprise me*, while it is open, says that nothing matches itself. */}
+      {!matching && !drafting && nothing && !surprise.card && (
         <div className="pf-none">
           <p className="pf-none-line" role="status"><b>Nothing matches {inWords}.</b></p>
           <button type="button" className="btn sec sm" onClick={() => { focusFilter.current = true; changeFilters(NO_PLAN_FILTERS, null); }}>Clear the filters</button>
@@ -1145,6 +1206,27 @@ async function write(s: SheetBook, to: string): Promise<(() => Promise<void>) | 
   const { move } = await res.json() as { move: PlanMove };
   return async () => {
     const back = await fetch("/api/plan", { method: "DELETE", headers: json, body: JSON.stringify({ move }) });
+    if (!back.ok) throw new Error(String(back.status));
+  };
+}
+
+/**
+ * *Surprise me*'s own placement (task 5.64): the draft's write with this one book (`placeMany`), which refuses, naming
+ * the place, a book planned, started or removed since. The row's write above would plan an Unlisted one a second time.
+ */
+async function writeDrawn(s: SheetBook, to: string): Promise<(() => Promise<void>) | { refused: string }> {
+  const headers = { "content-type": "application/json" };
+  const res = await fetch("/api/plan/draft", {
+    method: "POST", headers, body: JSON.stringify({ period: to, books: [{ id: s.id, reread: s.status === "read" }] }),
+  });
+  if (res.status === 409) {
+    const { error } = await res.json() as { error: string };
+    return { refused: error };
+  }
+  if (!res.ok) throw new Error(String(res.status));
+  const { undo } = await res.json() as { undo: unknown };
+  return async () => {
+    const back = await fetch("/api/plan/draft", { method: "DELETE", headers, body: JSON.stringify({ undo }) });
     if (!back.ok) throw new Error(String(back.status));
   };
 }

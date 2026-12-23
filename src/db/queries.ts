@@ -6,11 +6,15 @@ import { slug } from "@/lib/issue-slug";
 import { FRESH_DAYS } from "@/lib/metron";
 import type { Row } from "postgres";
 import { DEFAULT_WORDS_PER_PAGE } from "@/lib/book-add";
-import { PLAN_LENGTHS, type PlanFilters, type PlanLength, type PlanOwned, type PlanSeries, type PlanSlot } from "@/lib/plan-filters";
+import {
+  NO_PLAN_FILTERS, PLAN_FILTER_KEYS, PLAN_LENGTHS, type PlanFilterKey, type PlanFilters, type PlanLength, type PlanOwned, type PlanSeries, type PlanSlot,
+} from "@/lib/plan-filters";
 import {
   type FinishBook, finishTotal, type FinishTotal, isLeft, type OutOfOrder, outOfOrder, restYear, type SeriesFacts, type Split, splitSeries, waitsForMore,
 } from "@/lib/finish-series";
-import { type Draft, type DraftBook, type DraftPick, draftQuarter, type Swap, swapPick } from "@/lib/plan-draft";
+import {
+  type Draft, type DraftBook, type DraftPick, draftQuarter, type Surprise, surprise, type Swap, swapPick, whyItFits,
+} from "@/lib/plan-draft";
 import { fillRecipe, type FilledSlot, meetsSlot, type RecipeBook, type RecipeSlot } from "@/lib/plan-recipe";
 import { parseBookListSort, parseSort, type BookList, type Dir, type Sort } from "@/lib/library-sort";
 import type { Kind } from "@/lib/inbox";
@@ -3878,6 +3882,10 @@ async function draftStart(userId: string, period: string, today: string, filters
   return { room, slots, planned, pool: await draftPool({ userId, target: period }, room, today, filters, slots) };
 }
 
+/** Why a book of the pool is there: its suggestion's own line, else where it comes from. */
+const ownLine = ({ detail, reread, unlisted }: PoolBook) => detail
+  ?? (reread ? "A book you've read" : unlisted ? "In your library, not on your list" : "On your to-read list");
+
 /** A pick as the sheet draws it, `above` the draft's books before it. It says why it is there: after the book of its series it follows in the draft, else its
  * suggestion's own line, else where it comes from. */
 function pickRow({ book, slot, kept, after }: DraftPick<PoolBook>, above: PoolBook[], slots: readonly RecipeSlot[]): DraftPickRow {
@@ -3885,8 +3893,7 @@ function pickRow({ book, slot, kept, after }: DraftPick<PoolBook>, above: PoolBo
     period, words, estimated, reason } = book;
   const before = above.filter((b) => book.waitsFor.includes(b.id) || book.comesAfter.includes(b.id));
   const follows = before.at(-1);
-  const detail = follows ? `After ${follows.title}` : book.detail
-    ?? (reread ? "A book you've read" : unlisted ? "In your library, not on your list" : "On your to-read list");
+  const detail = follows ? `After ${follows.title}` : ownLine(book);
   return { id, title, author, universe, series, seriesPosition, authorId, seriesId, universeId, status, reread, unlisted,
     period, words, estimated, reason, detail, slot, kept, after, behind: before.map((b) => b.id),
     meets: slots.flatMap((s, i) => (meetsSlot(s, book) ? [i + 1] : [])) };
@@ -3922,6 +3929,64 @@ export async function quarterSwap(
   if (!swap) return null;
   const above = draft.slice(0, draft.indexOf(out)).flatMap((id) => start.pool.find((b) => b.id === id) ?? []);
   return { ...swap, pick: swap.pick && pickRow(swap.pick, above, start.slots) };
+}
+
+/** The book *Surprise me* drew (task 5.64): what a row of the sheet needs, its cover, and why it fits. */
+export type SurpriseBook = Omit<PlanSuggestion, "reason" | "rank" | "follows"> & { coverUrl: string | null; why: string[] };
+
+/** *Surprise me*'s answer: a book, or, when nothing fits, why, and what to loosen. */
+export type QuarterSurprise = { room: number } & (
+  | { book: SurpriseBook; startedOver: boolean; fitting: number }
+  | (Extract<Surprise, { book: null }> & {
+    /** The filters in force that, taken off alone, leave a book. */
+    loosen: PlanFilterKey[];
+    /** None does alone, but taking them all off does. */
+    clear: boolean;
+  })
+);
+
+/**
+ * *Surprise me* (task 5.64, F-65, D-253): one book for `period`'s room by `surprise`'s rules (src/lib/plan-draft.ts), from
+ * the draft's pool, none of `shown` until every fitting book has been. With nothing that fits, some room and filters in
+ * force, the pool is read again without each, so only a filter worth taking off is named. A genre is new when none of the book's
+ * top-level ones has a read finished this year, `plan_sheet`'s rule for *A change of genre*. Writes nothing (hard rule 2).
+ */
+export async function quarterSurprise(
+  userId: string, period: string, today: string, { filters, ...ask }: { seed: number; shown: string[]; filters: PlanFilters | null },
+): Promise<QuarterSurprise> {
+  if (!/^\d{4}-Q[1-4]$/.test(period)) throw new Error(`not a quarter: ${period}`);
+  const room = await planRoom(userId, period, today);
+  /** The pool under `f`, which holds Read books only when the filter asks for a reread. */
+  const poolOf = (f: PlanFilters | null) => draftPool({ userId, target: period }, room, today, f,
+    f?.slot === "reread" ? [{ kind: "reread", value: null, count: 1 }] : []);
+  const draw = (pool: PoolBook[], f: PlanFilters | null) => surprise({ pool, room, ...ask, reread: f?.slot === "reread" });
+  const drawn = draw(await poolOf(filters), filters);
+  if (drawn.book === null) {
+    // With no room, no filter is in the way.
+    const inForce = filters && room > 0 ? PLAN_FILTER_KEYS.filter((k) => filters[k] !== null) : [];
+    const leaves = async (f: PlanFilters) => draw(await poolOf(f), f).book !== null;
+    const worth = await Promise.all(inForce.map((k) => leaves({ ...filters!, [k]: null })));
+    const loosen = inForce.filter((_, i) => worth[i]);
+    return { ...drawn, room, loosen, clear: loosen.length === 0 && inForce.length > 1 && await leaves(NO_PLAN_FILTERS) };
+  }
+  const { id, title, author, universe, series, seriesPosition, authorId, seriesId, universeId, status, reread, unlisted,
+    words, estimated } = drawn.book;
+  const [more] = await sql<{ coverUrl: string | null; newGenre: boolean }[]>`
+    WITH top_genre AS (SELECT book_id, lower(genre) AS genre FROM book_genre_levels WHERE depth = 1)
+    SELECT b.cover_url AS "coverUrl",
+           EXISTS (SELECT 1 FROM top_genre g WHERE g.book_id = b.id)
+           AND NOT EXISTS (
+             SELECT 1 FROM top_genre g JOIN top_genre rg ON rg.genre = g.genre JOIN book_reads r ON r.book_id = rg.book_id
+             WHERE g.book_id = b.id AND r.user_id = ${userId}
+               AND extract(year FROM r.finished_on) = extract(year FROM ${today}::date)) AS "newGenre"
+    FROM books b WHERE b.id = ${id} AND b.deleted_at IS NULL`;
+  const { coverUrl, newGenre } = more ?? { coverUrl: null, newGenre: false };
+  return {
+    room, startedOver: drawn.startedOver, fitting: drawn.fitting,
+    book: { id, title, author, universe, series, seriesPosition, authorId, seriesId, universeId, status, reread, unlisted,
+      period: drawn.book.period, words, estimated, detail: ownLine(drawn.book), coverUrl,
+      why: whyItFits({ ...drawn.book, newGenre }, room) },
+  };
 }
 
 /**

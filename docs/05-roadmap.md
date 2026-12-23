@@ -7615,7 +7615,7 @@ it is converted.
     browser (0.11) at 390 and 1280px: it opens from the series page and from
     the sheet, moving the line by keyboard changes both figures; axe passes.
 
-- ☐ 5.64 **Surprise me** · M. Owner intake, 2026-12-18 (D-253). When every
+- ☑ 5.64 **Surprise me** · M. Owner intake, 2026-12-18 (D-253). When every
   choice looks the same, the sheet picks. Not a cutover gate. Depends on 5.58
   and 5.61.
   - *Surprise me* on the planning sheet shows one To read or Unlisted book, at
@@ -7634,6 +7634,33 @@ it is converted.
     leaves none the answer is empty and names the filter; drawing writes
     nothing. In the browser (0.11) at 390px: *Surprise me*, *Another*, *Put in
     Q1*, Undo, by keyboard, with the pick announced; axe passes.
+
+- ☐ 5.65 **A book not out by the quarter's end isn't drafted or drawn for it**
+  · S. From 5.64 (TASK-306, PR #540): *Draft my quarter* and *Surprise me* take
+  any To read book that fits, one whose release is after the quarter ends
+  included, so either can fill Q1 with a book you can't read until Q2. Leave
+  such a book out of both, for that quarter only. The sheet's lists and its
+  search still show it, and you can still place it by hand. Not a cutover
+  gate. Depends on 5.61 and 5.64.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`, target 2027-Q1, with three To read books that fit: one
+    released 2027-04-02, one 2027-03-30 and one with no release. Over ten
+    seeds the draft and *Surprise me* list the last two and never the first;
+    with 2027-Q2 as the target all three can be listed. The first is still in
+    the sheet's search, and *Put in Q1* on its row places it.
+
+- ☐ 5.66 **A row's *Put in Q1* never plans a book twice** · S. From 5.64
+  (TASK-306, PR #540): an Unlisted book's row on the planning sheet is placed
+  through the add (`POST /api/books`), which doesn't look for a plan made
+  since the sheet was read. Planned in another quarter meanwhile, in a second
+  tab or on the phone, the book ends up in both. *Surprise me* and the draft
+  refuse it and name the quarter (`placeMany`, D-267 (5)); the row does the
+  same. Not a cutover gate. Depends on 5.64.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: with an Unlisted book listed on the sheet for 2027-Q1, then
+    placed in 2027-Q2, *Put in Q1* on its row is refused, the row names Q2,
+    and the book has one plan row, in Q2. One planned nowhere is placed and
+    To read, as today, and its Undo makes it Unlisted again.
 
 ---
 

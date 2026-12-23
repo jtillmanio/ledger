@@ -193,6 +193,7 @@ describe("AC-2 · each part, opened", () => {
   it("Surprise me: a cover, its line, why it fits, and Another", () => {
     const own = sheet("surprise", "phone");
     expect(own).toMatch(/class="cv m/);
+    expect(own, "its title is a heading (5.64)").toMatch(/<h3 class="rt">The Haunting of Hill House<\/h3>/);
     inOrder(text(own), ["fits the 527k left", "a genre you haven’t read this year", "Put in Q1", "Another"], "surprise");
   });
 });

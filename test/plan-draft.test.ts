@@ -2,11 +2,13 @@
 // sheet could list. The rules are `draftQuarter` and `swapPick` (src/lib/plan-draft.ts), proved here on plain books;
 // the pool is `draftPool`'s (src/db/queries.ts), proved through GET /api/plan/draft against the TEST database.
 // Accepting a draft is test/plan-place-many.test.ts; TASK-301 draws the screen.
+// Task 5.64 (TASK-306): Surprise me, one book from the same pool, `surprise` and GET /api/plan/surprise. Its card is
+// test/surprise-me.test.tsx.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";
-import { type DraftBook, draftQuarter, fillPlaces, settle, swapPick } from "../src/lib/plan-draft";
+import { type DraftBook, draftQuarter, fillPlaces, settle, surprise, swapPick, whyItFits } from "../src/lib/plan-draft";
 import { fillRecipe, meetsSlot, type RecipeSlot } from "../src/lib/plan-recipe";
-import type { QuarterDraft } from "../src/db/queries";
+import type { QuarterDraft, QuarterSurprise } from "../src/db/queries";
 import { testSql, truncateAll } from "./db";
 
 const USER = "test-user";
@@ -265,10 +267,116 @@ describe("Swap", () => {
   });
 });
 
+/* ── Surprise me: the draw (5.64, TASK-306) ── */
+
+/** A book Surprise me can draw: To read unless told otherwise. */
+const listed = (id: string, words: number | null, o: Partial<DraftBook & { status: string | null }> = {}) =>
+  ({ ...plain(id, words), status: "to_read" as string | null, ...o });
+type Listed = ReturnType<typeof listed>;
+const surprised = (pool: Listed[], o: Partial<Parameters<typeof surprise<Listed>>[0]> = {}) =>
+  surprise({ pool, room: 100_000, shown: [], reread: false, seed: 1, ...o });
+const drawnId = (d: ReturnType<typeof surprised>) => d.book?.id ?? null;
+
+describe("Surprise me draws one book that fits (5.64)", () => {
+  const three = [listed("a", 40_000), listed("b", 60_000), listed("c", 100_000)];
+  const never = [
+    listed("long", 100_001), listed("unknown", null), listed("held", 10_000, { waitsFor: ["first"] }),
+    listed("filtered", 10_000, { matches: false }), listed("again", 10_000, { status: "read", reread: true }),
+    listed("no-status", 10_000, { status: null }),
+  ];
+
+  it("each fitting book once before any comes back, and never one that doesn't fit, whatever the seed (AC-1, AC-4)", () => {
+    for (const seed of SEEDS) {
+      const shown: string[] = [];
+      for (let i = 0; i < 3; i++) {
+        const got = surprised([...never, ...three], { shown, seed: seed * 10 + i });
+        expect(got).toMatchObject({ startedOver: false, fitting: 3 });
+        shown.push(drawnId(got)!);
+      }
+      expect([...shown].sort()).toEqual(["a", "b", "c"]);
+    }
+  });
+
+  it("every fitting book is as likely as another", () => {
+    const n = { a: 0, b: 0, c: 0 };
+    for (let seed = 1; seed <= 3_000; seed++) n[drawnId(surprised(three, { seed })) as "a"]++;
+    for (const count of Object.values(n)) {
+      expect(count).toBeGreaterThan(900);
+      expect(count).toBeLessThan(1_100);
+    }
+  });
+
+  it("the same seed draws the same book", () => {
+    for (const seed of SEEDS) expect(surprised(three, { seed })).toEqual(surprised(three, { seed }));
+  });
+
+  it("once all were shown it starts over, not with the one just shown; with only one, that one again (AC-2)", () => {
+    const seen = new Set<string | null>();
+    for (const seed of SEEDS) {
+      const got = surprised(three, { shown: ["c", "a", "b"], seed });
+      expect(got).toMatchObject({ startedOver: true, fitting: 3 });
+      seen.add(drawnId(got));
+    }
+    expect([...seen].sort()).toEqual(["a", "c"]);
+    expect(surprised([three[0]], { shown: ["a"] })).toMatchObject({ book: { id: "a" }, startedOver: true, fitting: 1 });
+    // The next round goes on through the others, and says nothing again until it is done too.
+    expect(surprised(three, { shown: ["c", "a", "b", "a"] })).toMatchObject({ startedOver: false });
+    for (const seed of SEEDS) expect(["b", "c"]).toContain(drawnId(surprised(three, { shown: ["c", "a", "b", "a"], seed })));
+    // A book shown that fits no more leaves the rest to draw, and is no start over.
+    expect(surprised(three, { shown: ["gone", "a", "b"] })).toMatchObject({ book: { id: "c" }, startedOver: false });
+  });
+
+  it("a round finished under a narrower filter forgets nothing: with it off, the books not shown yet come first", () => {
+    // a and b were shown, then a alone fitted a filter and came round again.
+    for (const seed of SEEDS) {
+      expect(surprised(three, { shown: ["a", "b", "a"], seed })).toMatchObject({ book: { id: "c" }, startedOver: false });
+      // That was the last one not seen, so the next draw is a new round, though a has been shown twice (AC-2).
+      expect(surprised(three, { shown: ["a", "b", "a", "c"], seed })).toMatchObject({ book: { id: "b" }, startedOver: true });
+      expect(surprised(three, { shown: ["a", "b", "a", "c", "b"], seed })).toMatchObject({ book: { id: "c" }, startedOver: false });
+    }
+  });
+
+  it("with the A reread filter in force it draws Read books, and no other", () => {
+    const pool = [...three, listed("again", 10_000, { status: "read", reread: true })];
+    for (const seed of SEEDS) expect(drawnId(surprised(pool, { reread: true, seed }))).toBe("again");
+  });
+
+  it("with none, it counts why each book that matches fell out: one reason a book", () => {
+    expect(surprised(never)).toEqual({ book: null, long: 1, unknown: 1, waits: 1 });
+    // One that waits is not counted long too.
+    expect(surprised([listed("x", 900_000, { waitsFor: ["first"] })])).toEqual({ book: null, long: 0, unknown: 0, waits: 1 });
+    expect(surprised([])).toEqual({ book: null, long: 0, unknown: 0, waits: 0 });
+    expect(surprised(three, { room: -5 })).toEqual({ book: null, long: 3, unknown: 0, waits: 0 });
+  });
+});
+
+describe("why it fits, three reasons at most (5.64)", () => {
+  const why = (o: Partial<Parameters<typeof whyItFits>[0]>, room = 527_400) =>
+    whyItFits({ reason: "everything", detail: null, ownedPaper: false, newGenre: false, ...o }, room);
+
+  it("the room, your shelf, a new genre, then the line its suggestion gives", () => {
+    expect(why({})).toEqual(["fits the 527k left"]);
+    expect(why({ ownedPaper: true, newGenre: true, reason: "on_deck", detail: "On deck" }))
+      .toEqual(["fits the 527k left", "on your shelf in paper", "a genre you haven’t read this year"]);
+    expect(why({ newGenre: true, reason: "on_deck", detail: "On deck" }))
+      .toEqual(["fits the 527k left", "a genre you haven’t read this year", "On deck"]);
+  });
+
+  it("never one thing twice: a suggestion's line that says what is said already is left out", () => {
+    expect(why({ reason: "fits_room", detail: "70k words · fits the 527k left" })).toEqual(["fits the 527k left"]);
+    expect(why({ newGenre: true, reason: "genre_change", detail: "Horror · none read in 2026" }))
+      .toEqual(["fits the 527k left", "a genre you haven’t read this year"]);
+    expect(why({ ownedPaper: true, reason: "owned_unread", detail: "On your shelf in paper" }))
+      .toEqual(["fits the 527k left", "on your shelf in paper"]);
+    expect(why({ reason: "owned_unread", detail: "Yours as an audiobook" })).toEqual(["fits the 527k left", "Yours as an audiobook"]);
+  });
+});
+
 /* ── the pool and the route, on the TEST database ── */
 
 let sql: ReturnType<typeof testSql>;
 let route: typeof import("../src/app/api/plan/draft/route");
+let surpriseRoute: typeof import("../src/app/api/plan/surprise/route");
 let w: typeof import("../src/db/writes");
 let appSql: { end: () => Promise<void> };
 
@@ -278,6 +386,7 @@ beforeAll(async () => {
   // src/db reads DATABASE_URL at import time: point it at the TEST database first.
   process.env.DATABASE_URL = url;
   route = await import("../src/app/api/plan/draft/route");
+  surpriseRoute = await import("../src/app/api/plan/surprise/route");
   w = await import("../src/db/writes");
   appSql = (await import("../src/db")).sql;
 });
@@ -551,5 +660,149 @@ describe("the route", () => {
     await book("x", 50_000);
     await w.placeInPlan(USER, "x", "2027-Q1");
     expect((await get("period=2027-Q1&draft=x&swap=x")).status).toBe(409);
+  });
+});
+
+/* ── Surprise me: GET /api/plan/surprise (5.64, TASK-306) ── */
+
+async function ask(params = "", period = "2027-Q1") {
+  const res = await surpriseRoute.GET(new Request(`http://x/api/plan/surprise?period=${period}${params}`));
+  return { status: res.status, json: await res.json(), cache: res.headers.get("cache-control") };
+}
+async function drawn(params = ""): Promise<QuarterSurprise> {
+  const { status, json } = await ask(params);
+  expect(status, JSON.stringify(json)).toBe(200);
+  return json as QuarterSurprise;
+}
+/** Every table a draw could write. */
+const everyRow = async () => JSON.stringify([
+  await sql`SELECT * FROM reading_plan ORDER BY book_id`, await sql`SELECT * FROM book_status ORDER BY book_id`,
+  await sql`SELECT * FROM books ORDER BY id`, await sql`SELECT * FROM plan_recipe`, await sql`SELECT * FROM reading_settings`,
+]);
+
+describe("the roadmap Check, Surprise me (5.64, AC-1)", () => {
+  it("three draws in one sitting answer the three that fit, each once, never the long one, and write nothing", async () => {
+    await book("one", 100_000);
+    await book("two", 200_000, { status: "unlisted" });
+    await book("three", 500_000);
+    await book("too-long", 500_001);
+    const before = await everyRow();
+    for (const seed of [1, 40, 77]) {
+      const shown: string[] = [];
+      for (let i = 0; i < 3; i++) {
+        const got = await drawn(`&seed=${seed + i}${shown.map((id) => `&shown=${id}`).join("")}`);
+        expect(got).toMatchObject({ startedOver: false, room: 500_000 });
+        shown.push(got.book!.id);
+      }
+      expect([...shown].sort()).toEqual(["one", "three", "two"]);
+      // The fourth starts over, and says so (AC-2).
+      const fourth = await drawn(`&seed=${seed}${shown.map((id) => `&shown=${id}`).join("")}`);
+      expect(fourth).toMatchObject({ startedOver: true });
+      expect(fourth.book!.id).not.toBe(shown[2]);
+    }
+    expect(await everyRow()).toBe(before);
+  });
+
+  it("never draws one held by an unread earlier book, of unknown length, planned, or in any other status (AC-4)", async () => {
+    await library();
+    const fits = ["long-a", "long-b", "long-c", "long-huge", "short-0", "short-1", "short-2", "short-3", "short-4", "medium-a", "medium-b"];
+    const shown: string[] = [];
+    for (const seed of fits.keys()) shown.push((await drawn(`&seed=${seed}${shown.map((id) => `&shown=${id}`).join("")}`)).book!.id);
+    expect([...shown].sort()).toEqual([...fits].sort());
+  });
+
+  it("with a filter that leaves none the answer is empty and names the filter to take off", async () => {
+    await book("plain", 60_000, { genres: ["Fantasy"] });
+    await book("huge", 600_000, { genres: ["Horror"] });
+    expect(await drawn("&genre=Horror")).toEqual({ book: null, room: 500_000, long: 1, unknown: 0, waits: 0, loosen: ["genre"], clear: false });
+    expect(await drawn("&genre=Poetry")).toMatchObject({ book: null, long: 0, loosen: ["genre"] });
+  });
+
+  it("names only a filter whose removal leaves a book; when only all of them would, says so; when none would, neither", async () => {
+    await book("plain", 60_000, { genres: ["Fantasy"] });
+    await book("huge", 600_000, { genres: ["Horror"] });
+    expect(await drawn("&genre=Horror&length=short")).toMatchObject({ book: null, loosen: ["genre"], clear: false });
+    expect(await drawn("&genre=Horror&length=long")).toMatchObject({ book: null, long: 1, loosen: [], clear: true });
+    await sql`UPDATE books SET word_count = 700000 WHERE id = 'plain'`;
+    expect(await drawn("&genre=Horror")).toMatchObject({ book: null, long: 1, loosen: [], clear: false });
+    expect(await drawn()).toMatchObject({ book: null, long: 2, loosen: [], clear: false });
+    // With no room, taking a filter off can't help.
+    await book("rest", 500_000, { period: "2027-Q1" });
+    expect(await drawn("&genre=Horror&length=long")).toMatchObject({ book: null, room: 0, loosen: [], clear: false });
+  });
+});
+
+describe("the book Surprise me answers (5.64)", () => {
+  it("its cover and why it fits: the room, paper, a genre no book finished this year has, its own reason", async () => {
+    clock.day = "2027-01-05";
+    await book("read-1", 50_000, { status: "read", genres: ["Fantasy.Epic Fantasy"] });
+    await sql`UPDATE read_events SET finished_on = '2027-01-03' WHERE book_id = 'read-1'`;
+    await sql`UPDATE book_status SET finished_on = '2027-01-03' WHERE book_id = 'read-1'`;
+    await book("new", 70_000, { genres: ["Horror"], status: "unlisted" });
+    await sql`UPDATE books SET cover_url = 'https://covers.test/new.jpg' WHERE id = 'new'`;
+    await sql`INSERT INTO book_copies (book_id, format, state) VALUES ('new', 'physical', 'own')`;
+    const got = await drawn("&genre=Horror");
+    const left = Math.round(got.room / 1000);
+    expect(got.book).toMatchObject({
+      id: "new", title: "Title new", author: "Author by-new", words: 70_000, unlisted: true, reread: false,
+      coverUrl: "https://covers.test/new.jpg",
+      why: [`fits the ${left}k left`, "on your shelf in paper", "a genre you haven’t read this year"],
+    });
+    // One genre read this year is enough for it to be no new one; a book with no genre says nothing of it.
+    await book("mixed", 70_000, { genres: ["Horror", "fantasy"], period: "on_deck" });
+    expect((await drawn("&genre=Fantasy")).book!.why).toEqual([`fits the ${left}k left`, "On deck"]);
+    await book("bare", 70_000, { status: "unlisted" });
+    expect((await drawn("&shown=new&shown=mixed")).book).toMatchObject({ id: "bare", coverUrl: null, why: [`fits the ${left}k left`] });
+  });
+
+  it("with the A reread filter in force, draws a Read book, to plan as a reread", async () => {
+    await book("again", 60_000, { status: "read" });
+    await book("fresh", 60_000);
+    for (const seed of SEEDS.slice(0, 5)) {
+      expect((await drawn(`&slot=reread&seed=${seed}`)).book).toMatchObject({ id: "again", reread: true, status: "read" });
+      expect((await drawn(`&seed=${seed}`)).book!.id).toBe("fresh");
+    }
+  });
+
+  it("an Unlisted book drawn and placed is To read in that quarter, and Undo puts both back (AC-3)", async () => {
+    await book("shelf", 60_000, { status: "unlisted" });
+    const got = (await drawn()).book!;
+    expect(got).toMatchObject({ id: "shelf", unlisted: true });
+    const before = await everyRow();
+    const send = (method: "POST" | "DELETE", body: object) =>
+      route[method](new Request("http://x/api/plan/draft", { method, body: JSON.stringify(body) }));
+    const placed = await send("POST", { period: "2027-Q1", books: [{ id: got.id, reread: got.reread }] });
+    expect(placed.status).toBe(200);
+    const { undo } = await placed.json();
+    expect(await sql`SELECT status FROM book_status WHERE book_id = 'shelf'`).toEqual([{ status: "to_read" }]);
+    expect(await sql`SELECT period, ordinal FROM reading_plan WHERE book_id = 'shelf'`).toEqual([{ period: "2027-Q1", ordinal: 3 }]);
+    expect((await send("DELETE", { undo })).status).toBe(200);
+    expect(await sql`SELECT status FROM book_status WHERE book_id = 'shelf'`).toEqual([{ status: "unlisted" }]);
+    expect(JSON.parse(await everyRow())[0]).toEqual(JSON.parse(before)[0]);
+  });
+
+  it("one planned elsewhere since is refused where it is placed, naming the place, and adds no second row (AC-5)", async () => {
+    await book("shelf", 60_000, { status: "unlisted" });
+    const got = (await drawn()).book!;
+    await w.placeMany(USER, [{ bookId: got.id, period: "2027", reread: false }]);
+    const res = await route.POST(new Request("http://x/api/plan/draft", {
+      method: "POST", body: JSON.stringify({ period: "2027-Q1", books: [{ id: got.id, reread: false }] }),
+    }));
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ reason: "changed", error: expect.stringMatching(/^Title shelf .*2027.*Nothing was added\.$/) });
+    expect(await sql`SELECT period FROM reading_plan WHERE book_id = 'shelf'`).toEqual([{ period: "2027" }]);
+  });
+});
+
+describe("the surprise route", () => {
+  it("is never cached, and a closed quarter is a 409 naming the day it opens", async () => {
+    expect(await ask()).toMatchObject({ status: 200, cache: "no-store" });
+    expect(await ask("", "2027-Q2")).toMatchObject({ status: 409, json: { reason: "closed", period: "2027-Q2", opensOn: "2027-03-18" } });
+  });
+  it("400 for a year, a bad seed, a blank book, an unknown name or a filter that isn't one", async () => {
+    expect((await ask("", "2027")).status).toBe(400);
+    for (const bad of ["&seed=x", "&seed=1&seed=2", "&shown=", "&shwn=a", "&length=tiny", "&period=2027-Q1"]) {
+      expect((await ask(bad)).status, bad).toBe(400);
+    }
   });
 });
