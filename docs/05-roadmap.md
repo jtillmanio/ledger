@@ -7509,7 +7509,7 @@ it is converted.
     isn't. No book is listed twice, and none of the four lists a Read, DNF or
     Parked book.
 
-- ☐ 5.59b **Like your favourites, spread across your favourites** · S. From
+- ☑ 5.59b **Like your favourites, spread across your favourites** · S. From
   5.59 (TASK-297, PR #521): on the seed all ten rows read *Like Light Bringer,
   #1 in 2026*, since one common genre path matches many To read books and the
   best favourite wins every tie, so the group names a single favourite. Take

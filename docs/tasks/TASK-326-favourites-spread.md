@@ -1,7 +1,7 @@
 ---
 id: TASK-326
 title: 5.59b Like your favourites, spread across your favourites
-status: In progress
+status: Review
 depends_on: [TASK-297]
 size: S
 model: opus
@@ -30,18 +30,18 @@ planned_at_commit: 27be8467
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim):
+- [x] AC-1 (roadmap **Check:**, verbatim):
 (proposed; the owner agrees it by merging or edits it first)
 `npm test`, target 2027-Q1: with favourites A (#1 in 2026) and B (#3 in
 2025) and twelve To read books sharing A's genre and three sharing B's,
 *Like your favourites* lists two books naming A, then two naming B, then
 the rest naming A, ten in all; a book past the ten is in a later group, as
 today.
-- [ ] AC-2: Given six favourites with three matching books each, the ten rows name the best five, two books each.
-- [ ] AC-3: Given a book like both A and B, it is listed once, and B still gets two rows when it has two other matches.
-- [ ] AC-4: Given one favourite with twelve matches, ten rows name it, as today.
-- [ ] AC-5: Given two favourites of the same rank and year, the order is the same on every call.
-- [ ] AC-6: Given a book matching a favourite by its author and another by its genre, both ways count as a match.
+- [x] AC-2: Given six favourites with three matching books each, the ten rows name the best five, two books each.
+- [x] AC-3: Given a book like both A and B, it is listed once, and B still gets two rows when it has two other matches.
+- [x] AC-4: Given one favourite with twelve matches, ten rows name it, as today.
+- [x] AC-5: Given two favourites of the same rank and year, the order is the same on every call.
+- [x] AC-6: Given a book matching a favourite by its author and another by its genre, both ways count as a match.
 
 ## Out of scope
 
@@ -60,7 +60,9 @@ today.
 
 ## Follow-ups
 
-_Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+- `docs/03-data-model.md`'s `plan_suggestions` row said nine groups; 5.59 made them thirteen, and this task spreads one → docs/03-data-model.md § 3. Views (approved at plan)
+- *Draft my quarter* takes the books after *Recommended*'s in the sheet's order, so the new ten can change what it picks there → not tracked: what the Check asks for; said in PR #546
+- The local test databases can fill with files Postgres left behind (1.09 million in `ledger_test_2`), which slows every `TRUNCATE` to over 5 seconds and times tests out → not tracked: this machine's state, not the repo's; reported to the owner
 
 ## Plan
 
@@ -88,7 +90,7 @@ _Approved in advance by the owner in the /implement-task command (2026-12-23: "a
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 stopped (15 five-second timeouts: the worktree's test database was bloated, not the change) → database recreated | Verify R2 PASS | Spec R1 APPROVE | Schema R1 APPROVE (asked for a test of a turn cut at the tenth: added) | Audit R1 PASS | Drift R1 merge as-is | Close-out check R1 CHANGES (the data-model row put a catch-up last) → fixed | Verify R3 PASS | CI R1 PASS (full e2e, 10 shards; e2e-growth label) | Claude PR review: no issues
 
 ## Blocked
 
@@ -96,7 +98,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 3
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0
