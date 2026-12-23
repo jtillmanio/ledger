@@ -2,6 +2,8 @@
 // with instead of a blank one. Worked out on request and never stored (hard rule 2); accepting it is `placeMany`'s
 // (src/db/writes.ts). Rules, not AI: a function of the room, the recipe's open slots, the books kept and dropped, and a
 // seed. No database import: `quarterDraft` and `quarterSwap` (src/db/queries.ts) hand it the pool.
+// *Surprise me* (task 5.64) draws one book from the same pool: `surprise` and `whyItFits`, below.
+import { kWords } from "./plan-rail";
 import { type FilledSlot, fillRecipe, meetsSlot, type RecipeBook, type RecipeSlot } from "./plan-recipe";
 
 /** How many of the books that fit the seed picks among: enough for *Reshuffle* to change something, few enough that the
@@ -336,4 +338,58 @@ export function fillPlaces(
     open.set(position, left);
   }
   return { fills, open };
+}
+
+/** What *Surprise me* draws, or, when nothing fits, how many of the books that meet the filters fell out for each reason. */
+export type Surprise<B extends DraftBook = DraftBook> =
+  /** `startedOver`: every fitting book was shown, so this one was too. `fitting`: how many fit. */
+  | { book: B; startedOver: boolean; fitting: number }
+  /** Each book under one reason: an earlier book of its series comes first, its length isn't known, or it is too long. */
+  | { book: null; long: number; unknown: number; waits: number };
+
+/**
+ * *Surprise me* (task 5.64, F-65, D-253): one book of the pool, To read or Unlisted, that meets the filters, fits the
+ * room and waits for no earlier book of its series; one of unknown length is never drawn. Every one that fits is as
+ * likely as another. None in `shown` (the books drawn so far, in order) comes back until all have been; then it starts
+ * over, with any but the one shown last while another fits. `reread`: the *A reread* filter is in force, so it draws from
+ * the books you've Read, and no other.
+ */
+export function surprise<B extends DraftBook & { status: string | null }>({ pool, room, shown, seed, reread }: {
+  pool: readonly B[]; room: number; shown: readonly string[]; seed: number; reread: boolean;
+}): Surprise<B> {
+  const asked = pool.filter((b) => b.matches && (reread ? b.reread : b.status === "to_read" || b.status === "unlisted"));
+  const free = asked.filter((b) => b.waitsFor.length === 0);
+  const known = free.filter((b) => b.words !== null);
+  const fits = known.filter((b) => b.words! <= room);
+  if (fits.length === 0) {
+    return { book: null, long: known.length, unknown: free.length - known.length, waits: asked.length - free.length };
+  }
+  const fresh = fits.filter((b) => !shown.includes(b.id));
+  const others = fits.filter((b) => b.id !== shown.at(-1));
+  const from = fresh.length > 0 ? fresh : others.length > 0 ? others : fits;
+  return { book: from[Math.floor(numbers(seed)() * from.length)], startedOver: fresh.length === 0, fitting: fits.length };
+}
+
+/** The suggestions' lines that say again what `whyItFits` says itself. */
+const SAID_ALREADY = {
+  fits_room: () => true,
+  genre_change: (b: { newGenre: boolean }) => b.newGenre,
+  owned_unread: (b: { ownedPaper: boolean }) => b.ownedPaper,
+};
+
+/** The first of the reasons: *fits the 527k left*. */
+export const fitsRoom = (room: number) => `fits the ${kWords(room)} left`;
+
+/** Why a drawn book fits (task 5.64), three reasons at most: the room left, your shelf, a genre new this year, then the
+ * line its suggestion gives. */
+export function whyItFits(
+  book: { reason: string; detail: string | null; ownedPaper: boolean; newGenre: boolean }, room: number,
+): string[] {
+  const said = Object.hasOwn(SAID_ALREADY, book.reason) && SAID_ALREADY[book.reason as keyof typeof SAID_ALREADY](book);
+  return [
+    fitsRoom(room),
+    ...(book.ownedPaper ? ["on your shelf in paper"] : []),
+    ...(book.newGenre ? ["a genre you haven’t read this year"] : []),
+    ...(book.detail !== null && !said ? [book.detail] : []),
+  ].slice(0, 3);
 }
