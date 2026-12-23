@@ -565,3 +565,39 @@ test("the choice bar and an opened series meet the UX floor: axe, contrast, noth
     await cleanLanterns();
   }
 });
+
+test("two checked books added from an inbox note say it is resolved, once, at every width, and Undo reopens it (task 5.55b, AC-6)", ONCE, async ({ page }, info) => {
+  const note = "e2e lantern note";
+  const open = () => withSql(async (sql) => (await sql`SELECT resolved_at IS NULL AS open FROM inbox WHERE raw_text = ${note}`)[0].open);
+  await seedLanterns();
+  try {
+    const [{ id }] = await withSql((sql) => sql`INSERT INTO inbox (user_id, raw_text, kind) VALUES (${E2E_USER}, ${note}, 'books') RETURNING id`);
+    await page.goto(`/books/add?note=${id}`);
+    await search(page, "e2e lantern", { open: false });
+    await check(page, "E2E Lantern One").check();
+    await check(page, "E2E Lantern Two").check();
+    await bar(page).getByRole("button", { name: "Add 2 to Someday", exact: true }).click();
+    const toast = page.locator(".toast-region");
+    await expect(toast.locator(".toast-detail")).toHaveText("inbox note resolved");
+    // One polite region holds the words, so they are read once.
+    await expect(page.locator("[aria-live], [role=status], [role=alert]").filter({ hasText: "inbox note resolved" })).toHaveCount(1);
+    expect(await open()).toBe(false);
+    // Focus on Undo holds the toast while every width is looked at.
+    const undo = toast.getByRole("button", { name: "Undo" });
+    await undo.focus();
+    for (const [width, height] of [[360, 780], [390, 844], [412, 915], [768, 1024], [1024, 768], [1280, 800]]) {
+      await page.setViewportSize({ width, height });
+      await expectNoHorizontalScroll(page);
+      const box = (await toast.locator(".toast-detail").boundingBox())!;
+      expect(box.x, `${width}`).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width, `${width}`).toBeLessThanOrEqual(width);
+      await expectNoAxeViolations(page, AXE);
+      await screenshot(page, info, `book-search-note-${width}`);
+    }
+    await undo.click();
+    await expect.poll(open).toBe(true);
+  } finally {
+    await withSql((sql) => sql`DELETE FROM inbox WHERE raw_text = ${note}`);
+    await cleanLanterns();
+  }
+});

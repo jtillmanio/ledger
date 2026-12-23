@@ -3711,6 +3711,8 @@ export type PickedResult =
     ok: true;
     /** Each item's book, in the order sent: the library's title for a book you had, and whether it was reused. */
     books: { bookId: string; title: string; reused: boolean }[];
+    /** The inbox note this add resolved, into `books[0]` (task 5.55b), or null. */
+    note: number | null;
     /** To a format you own or a copy you want: the books left as they were, and which copy of the format each has. */
     has?: { bookId: string; has: "own" | "want" }[];
   } & AddedEntry)
@@ -3732,8 +3734,13 @@ export type PickedResult =
  * your book shelves, or a new shelf's name is in use; throws `ClosedQuarter`, writing nothing, for a quarter not
  * open yet. Its undo is `undoAddBooks`, as every add's is. A fixed number of queries whatever the count, except a
  * quarter's places and an owned add's used-up wanted copies, one each.
+ *
+ * `note` is the inbox note the add came from (task 5.55b): it is resolved, in the same transaction, into the first
+ * item's book (a note links one), reused or not. The answer's `note` says it was.
  */
-export async function addPicked(userId: string, items: PickedItem[], asked: Destination): Promise<PickedResult> {
+export async function addPicked(
+  userId: string, items: PickedItem[], asked: Destination, { note }: { note?: number } = {},
+): Promise<PickedResult> {
   return db.transaction(async (tx) => {
     await addLock(tx);
     const refused = await refuseDestination(tx, userId, asked);
@@ -3810,8 +3817,9 @@ export async function addPicked(userId: string, items: PickedItem[], asked: Dest
     const kept = named.filter((id) => !added.includes(id));
     const has = (to.kind === "owned" || to.kind === "want") && kept.length
       ? await copiesHad(tx, kept, to.format) : [];
+    const resolved = note === undefined ? null : await resolveNote(tx, userId, note, { bookId: answered[0].bookId });
     return {
-      ok: true, ...placed, books: answered, created, added, statused, promoted, unparked,
+      ok: true, ...placed, books: answered, created, added, statused, promoted, unparked, note: resolved,
       ...(got && { got }), ...(has.length && { has }), ...(dates.length && { dates }),
     } as const;
   });

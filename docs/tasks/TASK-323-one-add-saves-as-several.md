@@ -1,14 +1,14 @@
 ---
 id: TASK-323
 title: 5.55b Adding one and adding several save the same
-status: Ready
+status: In progress
 depends_on: [TASK-286, TASK-287]
 size: M
 model: sonnet
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 71de6fc0
 ---
 
 # TASK-323 — 5.55b Adding one and adding several save the same
@@ -64,9 +64,27 @@ note open.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- Candidate decision: an add of several from an inbox note links the note to the first book checked (approved at plan)
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+_Approved by the owner with `/implement-task` ("approve plan with recommendations"), 2026-12-23._
+
+The note points to the first book checked (the proposed answer in Context).
+
+Steps:
+1. Tests first: `test/books-picked.test.ts` and `test/add-book-sheet.test.tsx`.
+2. `src/lib/book-choice.ts`: one `hardcoverItem` builder, used by `chosenOf` and by a result's own button, so both send series and position.
+3. `src/db/writes.ts`: `addPicked` takes `{ note }`, resolves it with `resolveNote` into the first item's book, after every refusal, and answers `note`.
+4. `src/app/api/books/bulk/route.ts`: `note` on the `picked` body; 400 when it is not a note's id.
+5. `src/components/AddBooks.tsx`: the bar's add sends the note, drops it once written, says *inbox note resolved*, and its Undo reopens it.
+6. A browser test for AC-6 in `test/e2e/book-search.spec.ts`.
+
+Files: the four above, their tests; docs at close-out (roadmap tick, task list, decisions).
+
+Test strategy: AC-1 books-picked (same series by both routes; note resolved, undone, left open on a refusal) and add-book-sheet (both buttons send one item; the bulk add sends the note once); AC-2, AC-3, AC-4, AC-5 books-picked, AC-4's toast in add-book-sheet; AC-6 book-search.spec (toast at every width, one live region) and ui-verifier.
+
+Risks: none open. No schema change.
 
 ## Review log
 

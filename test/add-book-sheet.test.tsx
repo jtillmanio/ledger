@@ -40,10 +40,10 @@ const BLADE: LibraryHit = {
 };
 const SAKEY_ITEM = {
   hardcoverId: 1, title: "The Blade Itself", authors: ["Marcus Sakey"], year: 2009, pages: 320,
-  coverUrl: "https://assets.hardcover.app/edition/1/sakey.jpeg",
+  coverUrl: "https://assets.hardcover.app/edition/1/sakey.jpeg", series: null as string | null, position: null as number | null,
 };
 /** A Hardcover result as the search lists it; the add sends SAKEY_ITEM's fields of it. */
-const SAKEY = { ...SAKEY_ITEM, authorIds: [11], subtitle: null, series: null, seriesId: null, position: null, releaseDate: null };
+const SAKEY = { ...SAKEY_ITEM, authorIds: [11], subtitle: null, seriesId: null, releaseDate: null };
 const COSMERE: Target = { kind: "shelf", shelfId: "cosmere", name: "Cosmere" };
 
 let container: HTMLDivElement;
@@ -69,7 +69,7 @@ let listAnswer: () => Response;
 let matched: { id: string; title: string } | null;
 /** The author typed, as your library spells them; null when that is how they were typed. */
 let spelled: string | null;
-let bulkAnswer: (body: { picked: unknown[]; destination: unknown }) => Response | Promise<Response>;
+let bulkAnswer: (body: { picked: unknown[]; destination: unknown; note?: number }) => Response | Promise<Response>;
 
 beforeEach(() => {
   container = document.createElement("div");
@@ -534,7 +534,7 @@ describe("Search (AC-2, AC-6)", () => {
     // The add sends the title alone; the subtitle is not saved.
     expect(adds()).toEqual([{ item: { hardcover: {
       hardcoverId: 386446, title: "The Way of Kings", authors: ["Brandon Sanderson", "Michael Whelan"],
-      year: 2010, pages: 1007, coverUrl: null,
+      year: 2010, pages: 1007, coverUrl: null, series: "The Stormlight Archive", position: 1,
     } }, destination: { kind: "someday" } }]);
   });
 
@@ -1653,6 +1653,87 @@ describe("checking several, and a whole series (task 5.55, TASK-287)", () => {
 });
 
 // Task 5.56, 2 of 3 (TASK-289, D-251): your own title or author on a Hardcover result, before the add.
+describe("one add or several send the same (task 5.55b, TASK-323)", () => {
+  const SERIES = { ...SAKEY, hardcoverId: 7, title: "Salt", series: "Glass Coast", seriesId: 20, position: 3 };
+  const box = () => dialog()!.querySelector<HTMLInputElement>('input[type="checkbox"][aria-label^="Salt"]')!;
+  const addAll = () => click(dialog()!.querySelector(".choice-add")!);
+  const bulkBodies = () => fetchMock.mock.calls.filter(([u]) => u === "/api/books/bulk").map(([, i]) => JSON.parse(i.body));
+  const withNote = async () => {
+    act(() => root.render(<UndoProvider><AddBooks initial={{ kind: "someday" }} note={5} /></UndoProvider>));
+    await type(container.querySelector<HTMLInputElement>("#book-q")!, "salt");
+    await submit(container.querySelector('form[role="search"]')!);
+  };
+  const tick = () => click(container.querySelector('input[type="checkbox"][aria-label^="Salt"]')!);
+  const bar = () => click(container.querySelector(".choice-add")!);
+  const detail = () => document.querySelector(".toast-detail")?.textContent ?? "";
+  const undos = () => fetchMock.mock.calls.filter(([u, i]) => u === "/api/books" && i?.method === "DELETE").map(([, i]) => JSON.parse(i.body));
+  beforeEach(() => {
+    searchAnswer = () => Response.json(answer({ hardcover: [SERIES] }));
+    bulkAnswer = (body) => Response.json({
+      ok: true, destination: body.destination, books: [{ bookId: "salt", title: "Salt", reused: false }], created: ["salt"],
+      added: ["salt"], statused: [], promoted: [], unparked: [], note: body.note ?? null,
+    });
+  });
+
+  it("a result's own button and the bar send the same book, series and position with it (AC-1)", async () => {
+    await open();
+    await search();
+    await click(box());
+    await addAll();
+    await click(document.querySelector(".toast-undo")!);
+    await click(resultButtons().find((b) => b.closest("li")!.textContent!.includes("Salt"))!);
+    expect(adds()[0].item).toEqual(bulkBodies()[0].picked[0]);
+    expect(adds()[0].item.hardcover).toMatchObject({ series: "Glass Coast", position: 3 });
+  });
+
+  it("from a note, the bar's add sends it once, says it is resolved, and Undo reopens it (AC-1, AC-6)", async () => {
+    await withNote();
+    await tick();
+    await bar();
+    expect(bulkBodies()[0].note).toBe(5);
+    expect(detail()).toBe("inbox note resolved");
+    await click(document.querySelector(".toast-undo")!);
+    expect(undos()[0].note).toEqual({ id: 5, bookId: "salt" });
+    await tick();
+    await bar();
+    expect(bulkBodies()[1]).not.toHaveProperty("note");
+  });
+
+  it("a note the server says it didn't resolve is not mentioned, and Undo sends none (AC-4)", async () => {
+    const ok = bulkAnswer;
+    bulkAnswer = async (body) => Response.json({ ...await (await ok(body)).json(), note: null });
+    await withNote();
+    await tick();
+    await bar();
+    expect(detail()).toBe("");
+    await click(document.querySelector(".toast-undo")!);
+    expect(undos()[0]).not.toHaveProperty("note");
+  });
+
+  it("an add of several that writes nothing still says the note is resolved", async () => {
+    bulkAnswer = (body) => Response.json({
+      ok: true, destination: body.destination, books: [{ bookId: "salt", title: "Salt", reused: true }], created: [],
+      added: [], statused: [], promoted: [], unparked: [], note: 5,
+    });
+    await withNote();
+    await tick();
+    await bar();
+    expect(document.querySelector(".toast-label")!.textContent).toBe("Already in your library");
+    expect(detail()).toBe("1 already listed · inbox note resolved");
+  });
+
+  it("a refused add keeps the note for the next try", async () => {
+    const ok = bulkAnswer;
+    bulkAnswer = () => Response.json({ error: "no" }, { status: 409 });
+    await withNote();
+    await tick();
+    await bar();
+    bulkAnswer = ok;
+    await bar();
+    expect(bulkBodies().map((b) => b.note)).toEqual([5, 5]);
+  });
+});
+
 describe("Edit title or author (task 5.56, TASK-289)", () => {
   const MINE = "The Blade, Itself";
   const row = () => dialog()!.querySelector<HTMLElement>('[aria-label="From Hardcover"] .res')!;

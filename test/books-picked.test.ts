@@ -356,3 +356,93 @@ describe("a fixed number of queries (AC-6)", () => {
     });
   }
 });
+
+describe("one add or several save the same (task 5.55b, TASK-323)", () => {
+  const openNote = async (text = "that Murphy mentioned") => (await sql`
+    INSERT INTO inbox (user_id, raw_text, kind) VALUES (${USER}, ${text}, 'books') RETURNING id`)[0].id as number;
+  const noteRow = async (id: number) => (await sql`SELECT resolved_at IS NOT NULL AS resolved, book_id FROM inbox WHERE id = ${id}`)[0];
+  async function pickNoted(picked: unknown, note: unknown, destination?: unknown) {
+    const res = await bulk.POST(req("POST", { picked, destination, note }));
+    return { status: res.status, body: await res.json() };
+  }
+  const two = () => [{ hardcover: hc(103, "Cinder", 3) }, { hardcover: hc(104, "Flint", 4) }];
+  const seriesOf = async (title: string) => (await bookRows()).filter((b) => b.title === title)
+    .map((b) => [b.series_id, b.series_position]);
+
+  it("a result in a series added alone and by the bar creates a book with the same series and position (AC-1)", async () => {
+    const one = hc(301, "Salt", 3, { series: "Glass Coast" });
+    expect((await books.POST(req("POST", { item: { hardcover: one } }))).status).toBe(200);
+    const alone = await seriesOf("Salt");
+    await sql`DELETE FROM book_status WHERE book_id = 'salt-ada-marsh'`;
+    await sql`DELETE FROM books WHERE id = 'salt-ada-marsh'`;
+    expect((await pick([{ hardcover: one }])).status).toBe(200);
+    expect(alone).toEqual([["glass-coast", 3]]);
+    expect(await seriesOf("Salt")).toEqual(alone);
+  });
+
+  it("a result in no series is created with none, by either (AC-2)", async () => {
+    const none = { series: null, seriesId: null, position: null, year: 2001, pages: 300 };
+    expect((await books.POST(req("POST", { item: { hardcover: hc(302, "Alone", 1, none) } }))).status).toBe(200);
+    expect((await pick([{ hardcover: hc(303, "Apart", 1, none) }])).status).toBe(200);
+    expect(await seriesOf("Alone")).toEqual([[null, null]]);
+    expect(await seriesOf("Apart")).toEqual([[null, null]]);
+  });
+
+  it("a book you have keeps its series and number, by either (AC-3)", async () => {
+    const other = hc(101, "Lantern", 9, { series: "Glass Coast" });
+    expect((await books.POST(req("POST", { item: { hardcover: other }, destination: PHYSICAL }))).status).toBe(200);
+    expect((await pick([{ hardcover: other }], { kind: "shelf", shelfId: "keep" })).status).toBe(200);
+    expect(await seriesOf("Lantern")).toEqual([["the-long-watch", 1]]);
+  });
+
+  it("adding two checked books from a note resolves it into the first, and one Undo removes both and reopens it (AC-1)", async () => {
+    const id = await openNote();
+    const done = await pickNoted(two(), id);
+    expect(done.status).toBe(200);
+    expect(done.body.note).toBe(id);
+    expect(await noteRow(id)).toEqual({ resolved: true, book_id: "cinder-ada-marsh" });
+    expect(await undo({ ...done.body, note: { id, bookId: done.body.books[0].bookId } })).toBe(200);
+    expect(await noteRow(id)).toEqual({ resolved: false, book_id: null });
+    expect((await bookRows()).filter((b) => ["Cinder", "Flint"].includes(b.title)).map((b) => b.removed)).toEqual([true, true]);
+  });
+
+  it("the note is resolved in the add's own transaction: a resolve that fails leaves no book (AC-1)", async () => {
+    const id = await openNote();
+    await sql`CREATE FUNCTION e2e_refuse_note() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''refused''; END'`;
+    await sql`CREATE TRIGGER e2e_refuse_note BEFORE UPDATE ON inbox FOR EACH ROW EXECUTE FUNCTION e2e_refuse_note()`;
+    try {
+      await expect(bulk.POST(req("POST", { picked: two(), note: id }))).rejects.toThrow();
+      expect((await bookRows()).filter((b) => ["Cinder", "Flint"].includes(b.title))).toEqual([]);
+    } finally {
+      await sql`DROP TRIGGER e2e_refuse_note ON inbox`;
+      await sql`DROP FUNCTION e2e_refuse_note()`;
+    }
+  });
+
+  it("an add that is refused leaves the note open (AC-1)", async () => {
+    const id = await openNote();
+    await sql`UPDATE books SET deleted_at = now() WHERE id = ${EMBER}`;
+    expect((await pickNoted([{ hardcover: hc(103, "Cinder", 3) }, { use: EMBER }], id)).status).toBe(409);
+    expect((await pickNoted(two(), id, { kind: "period", period: "2027-Q2" })).status).toBe(409);
+    expect((await pickNoted(two(), id, { kind: "shelf", shelfId: "gone" })).status).toBe(409);
+    expect(await noteRow(id)).toEqual({ resolved: false, book_id: null });
+  });
+
+  it("a note resolved already is left as it was, the answer names none, and Undo leaves it resolved (AC-4)", async () => {
+    const id = await openNote();
+    await sql`UPDATE inbox SET resolved_at = now(), book_id = ${EMBER} WHERE id = ${id}`;
+    const done = await pickNoted(two(), id);
+    expect(done.status).toBe(200);
+    expect(done.body.note).toBeNull();
+    expect(await undo(done.body)).toBe(200);
+    expect(await noteRow(id)).toEqual({ resolved: true, book_id: EMBER });
+  });
+
+  it("a note that isn't a note's id is a 400 that writes nothing (AC-5)", async () => {
+    const before = await everything();
+    for (const note of ["7", 0, -1, 1.5, {}, true]) {
+      expect((await pickNoted(two(), note)).status, JSON.stringify(note)).toBe(400);
+    }
+    expect(await everything()).toEqual(before);
+  });
+});
