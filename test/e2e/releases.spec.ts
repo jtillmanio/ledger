@@ -766,23 +766,29 @@ test("5.57 AC-6: a result's date and its field, and the bar's list, meet the flo
 
 // --- Task 5.57, 3 of 3 (TASK-293, D-252): a moved date, a typed one Hardcover's differs from, and Check dates -----
 
-const CHECKED = { moved: "e2e-rel-moved", typed: "e2e-rel-typed" };
+const CHECKED = { moved: "e2e-rel-moved", typed: "e2e-rel-typed", year: "e2e-rel-year" };
 const MOVED_TITLE = "E2E Date Moved";
 const TYPED_TITLE = "E2E Date Typed";
+const YEAR_TITLE = "E2E Date Year Alone";
 
-/** Two wanted books of this test's own: one Hardcover moved today, one typed whose Hardcover date differs. */
+/**
+ * Three wanted books of this test's own: one Hardcover moved today, one typed whose Hardcover date differs, and one
+ * Hardcover knows only the year of (task 5.57b).
+ */
 async function withDates(run: (sql: ReturnType<typeof testSql>) => Promise<void>) {
   const sql = testSql();
   const drop = async () => {
-    await sql`DELETE FROM books WHERE id IN (${CHECKED.moved}, ${CHECKED.typed})`;
+    await sql`DELETE FROM books WHERE id IN (${CHECKED.moved}, ${CHECKED.typed}, ${CHECKED.year})`;
     await sql`DELETE FROM hardcover_cache WHERE key = 'release:455002'`;
   };
   try {
     await drop();
-    await sql`INSERT INTO books (id, title, hardcover_id) VALUES (${CHECKED.moved}, ${MOVED_TITLE}, 455001), (${CHECKED.typed}, ${TYPED_TITLE}, 455002)`;
+    await sql`INSERT INTO books (id, title, hardcover_id) VALUES (${CHECKED.moved}, ${MOVED_TITLE}, 455001), (${CHECKED.typed}, ${TYPED_TITLE}, 455002),
+      (${CHECKED.year}, ${YEAR_TITLE}, 455003)`;
     await sql`INSERT INTO releases (book_id, release_date, source, was_date, moved_on) VALUES
       (${CHECKED.moved}, '2097-06-01', 'hardcover', '2097-05-04', (now() AT TIME ZONE 'America/New_York')::date),
-      (${CHECKED.typed}, '2097-05-04', 'hand', NULL, NULL)`;
+      (${CHECKED.typed}, '2097-05-04', 'hand', NULL, NULL),
+      (${CHECKED.year}, '2097-01-01', 'hardcover', NULL, NULL)`;
     await sql`INSERT INTO hardcover_cache (key, body) VALUES ('release:455002', '{"date":"2097-07-06"}')`;
     await run(sql);
   } finally {
@@ -838,13 +844,16 @@ test("5.57 AC-4: Use Hardcover's date saves it as Hardcover's and moves the row,
   });
 });
 
-test("5.57 AC-1, AC-6: a moved book's row reads was 4 May; the typed one's offer and Check dates meet the floor: 44px on a phone, nothing red, axe and contrast", FEEL, async ({ page }, info) => {
+test("5.57 AC-1, AC-6, 5.57b AC-5: a moved book's row reads was 4 May; a year alone has its own heading after its months; the typed one's offer and Check dates meet the floor: 44px on a phone, nothing red, axe and contrast", FEEL, async ({ page }, info) => {
   const least = (page.viewportSize()?.width ?? 0) < 768 ? 44 : 24;
   await withDates(async () => {
     await page.goto("/books/releases");
     await expect(rowOf(page, MOVED_TITLE).locator(".rel-was")).toHaveText("was 4 May 2097");
     await expect(rowOf(page, TYPED_TITLE)).toContainText("Hardcover says 6 Jul 2097");
     await expect(page.locator(".rel-check-line")).toContainText("Dates checked just now");
+    // The year alone: a real heading with its count, under every month of its year.
+    await expect(page.getByRole("heading", { level: 2 }).filter({ hasText: "2097" })).toHaveText(["May 2097 1", "June 2097 1", "2097 1"]);
+    await expect(page.getByRole("region", { name: "2097 1", exact: true }).locator(".row-title")).toHaveText([YEAR_TITLE]);
     for (const name of ["Check dates", `Use Hardcover's date: ${TYPED_TITLE}`]) {
       expect((await page.getByRole("button", { name }).boundingBox())!.height).toBeGreaterThanOrEqual(least);
     }

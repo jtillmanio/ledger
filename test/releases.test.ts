@@ -496,6 +496,104 @@ describe("the page (AC-2, AC-6)", () => {
   });
 });
 
+// Task 5.57b, 1 of 2 (TASK-324): a 1 January or 31 December of Hardcover's is its year alone. It has the year's own
+// group, after that year's months, and is out once the year is over.
+describe("5.57b: a year Hardcover knows alone has its own group", () => {
+  const JAN_1 = "2027-01-01", DEC_31 = "2027-12-31";
+  const want = async (id: string, date: string | null, source: "hardcover" | "hand" | null) => {
+    await sql`INSERT INTO books (id, title) VALUES (${id}, ${`Book ${id}`})`;
+    await sql`INSERT INTO releases (book_id, release_date, source) VALUES (${id}, ${date}, ${source})`;
+  };
+  const listed = async (day: string, sort?: string) => (await q.wantedReleases(USER, day, sort)).map((r) => [r.id, r.grp]);
+  beforeEach(async () => {
+    await sql`DELETE FROM releases`;
+  });
+
+  it("AC-1: a year alone is under its year, after its months, and not Out now on 2027-02-01; the same date typed is January 2027's", async () => {
+    await want("alone", JAN_1, "hardcover");
+    await want("typed", JAN_1, "hand");
+    await want("sourceless", JAN_1, null);
+    await want("november", "2027-11-30", "hardcover");
+    await want("december", "2027-12-30", "hand");
+    expect(await listed(TODAY)).toEqual([
+      ["sourceless", "2027-01"], ["typed", "2027-01"], ["november", "2027-11"], ["december", "2027-12"], ["alone", "2027"],
+    ]);
+    expect(await listed("2027-02-01")).toEqual([
+      ["sourceless", "out"], ["typed", "out"], ["november", "2027-11"], ["december", "2027-12"], ["alone", "2027"],
+    ]);
+  });
+
+  it("AC-2: 31 December is the year alone too, under it to its last day; both are Out now on 2028-01-01, before a later date", async () => {
+    await want("first", JAN_1, "hardcover");
+    await want("last", DEC_31, "hardcover");
+    await want("typed-last", DEC_31, "hand");
+    await want("later", "2028-01-02", "hardcover");
+    expect(await listed(TODAY)).toEqual([["typed-last", "2027-12"], ["first", "2027"], ["last", "2027"], ["later", "2028-01"]]);
+    expect(await listed(DEC_31)).toEqual([["typed-last", "out"], ["first", "2027"], ["last", "2027"], ["later", "2028-01"]]);
+    expect(await listed("2028-01-01")).toEqual([["typed-last", "out"], ["first", "out"], ["last", "out"], ["later", "2028-01"]]);
+  });
+
+  it("the dashboard's line doesn't count a year alone as coming this month, nor as out, until the year is over", async () => {
+    const { comingOutCounts } = await import("../src/components/ComingOutLine");
+    await want("first", JAN_1, "hardcover");
+    await want("last", DEC_31, "hardcover");
+    const counts = async (day: string) => comingOutCounts(await q.wantedReleases(USER, day), day);
+    expect(await counts("2027-01-01")).toEqual({ out: 0, month: 0 });
+    expect(await counts("2027-12-15")).toEqual({ out: 0, month: 0 });
+    expect(await counts("2028-01-01")).toEqual({ out: 2, month: 0 });
+  });
+
+  it("the query and release-date.ts agree on what a year alone is, and on the day it is out", async () => {
+    const { isReleased, isYearAlone } = await import("../src/lib/release-date");
+    const DATES = [JAN_1, DEC_31, "2027-01-02", "2027-12-30", "2027-11-01", "2028-01-01", "2026-12-31", "2027-10-12"];
+    const rows = DATES.flatMap((date) => (["hardcover", "hand", null] as const).map((source) => ({ id: `${date}-${source}`, date, source })));
+    for (const r of rows) await want(r.id, r.date, r.source);
+    for (const day of ["2026-12-31", JAN_1, "2027-02-01", DEC_31, "2028-01-01", "2029-01-01"]) {
+      const said = new Map((await q.wantedReleases(USER, day)).map((r) => [r.id, r.grp]));
+      for (const { id, date, source } of rows) {
+        const grp = isReleased(date, source, day) ? "out" : date.slice(0, isYearAlone(date, source) ? 4 : 7);
+        expect(said.get(id), `${id} on ${day}`).toBe(grp);
+      }
+    }
+  });
+
+  describe("on the page", () => {
+    async function page(searchParams: { sort?: string } = {}) {
+      const { default: Releases } = await import("../src/app/books/releases/page");
+      const { UndoProvider } = await import("../src/components/Undo");
+      const window = new Window();
+      window.document.body.innerHTML = renderToStaticMarkup(createElement(UndoProvider, null, await Releases({ searchParams: Promise.resolve(searchParams) })));
+      return window.document;
+    }
+    beforeEach(async () => {
+      await want("january", "2028-01-15", "hardcover");
+      await want("alone-b", JAN_1, "hardcover");
+      await want("alone-a", DEC_31, "hardcover");
+      await want("december", "2027-12-15", "hardcover");
+    });
+
+    it("AC-3, AC-5: December 2027, 2027, January 2028; the year is an h2 with its count, naming its section", async () => {
+      const doc = await page();
+      const heads = [...doc.querySelectorAll("h2.group-head")];
+      expect(heads.map((h) => h.textContent)).toEqual(["December 2027 1", "2027 2", "January 2028 1"]);
+      expect(heads[1].querySelector(".n")?.textContent).toBe("2");
+      const year = heads[1].closest("section")!;
+      expect(year.getAttribute("aria-labelledby")).toBe(heads[1].id);
+      // By title inside the year: neither day is a real one.
+      expect([...year.querySelectorAll(".row-title")].map((t) => t.textContent)).toEqual(["Book alone-a", "Book alone-b"]);
+      expect([...year.querySelectorAll(".row-meta")].map((t) => t.textContent)).toEqual(["2027", "2027"]);
+    });
+
+    it("AC-4: any other sort is one list with no headings, a year alone keeping its year", async () => {
+      const doc = await page({ sort: "title" });
+      expect(doc.querySelectorAll("h2")).toHaveLength(0);
+      expect(doc.querySelectorAll("main section")).toHaveLength(1);
+      expect([...doc.querySelectorAll(".row-title")].map((t) => t.textContent)).toEqual(["Book alone-a", "Book alone-b", "Book december", "Book january"]);
+      expect([...doc.querySelectorAll(".row-meta")].map((t) => t.textContent)).toEqual(["2027", "2027", "15 Dec 2027", "15 Jan 2028"]);
+    });
+  });
+});
+
 // Task 5.48 (D-227 (2)): Coming out sorts as the Library does, *Release date* first. Each row keeps its group, the
 // page draws the groups only in their own order.
 describe("wantedReleases sorted (roadmap 5.48 check)", () => {

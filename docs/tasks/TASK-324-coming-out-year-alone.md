@@ -1,14 +1,14 @@
 ---
 id: TASK-324
 title: 5.57b A year alone, and an edition's own date (1 of 2) — the year's own group
-status: Ready
+status: In progress
 depends_on: [TASK-293]
 size: S
 model: sonnet
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 440a5b22
 ---
 
 # TASK-324 — 5.57b A year alone, and an edition's own date (1 of 2) — the year's own group
@@ -62,9 +62,36 @@ typed is under *January 2027*; a book added by an ISBN whose edition is dated
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- The Collection's date, *Finish this series*' *not out* and `plan_suggestions`' *Coming out* and *Catch up* still read a year alone as 1 January or 31 December (approved at plan)
+- `.claude/rules/schema.md` says a year alone is "derived when shown", and not that it has its own group or when it is out (approved at plan)
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+_Approved by the owner in the /implement-task command (2026-12-23: "approve plan with recommendations")._
+
+**Steps**
+
+1. `src/lib/release-date.ts`: `YEAR_ALONE`, the rule's pattern as text, is its one description: `isYearAlone(date, source)` and the query's `~` both read it. `isReleased(date, source, day)`: a year alone is out once its year is over (2028-01-01 for *2027*), any other date from its own day. `releaseWords` says *Out since* by it.
+2. `src/db/queries.ts`, `wantedReleases`: `grp` is the year for a year alone until that year is over, then `out`. The page's own order sorts a year alone as the end of its year: after 31 December, before the next 1 January. The dashboard's line counts these groups, so it follows.
+3. `src/app/books/releases/page.tsx`: the heading for a year group is the year; the comments say so. No new markup.
+4. `design/mockups.html` § `releases`: a *2027* group on the three populated frames, the *Order* and 5.57 notes, a 5.57b note; `design/mockups-index.md`'s row.
+
+**Files**: the four above; `test/releases.test.ts`, `test/release-date.test.ts`; `test/e2e/releases.spec.ts` (not in "Files likely touched": the 5.57 floor test gains a year-alone book, no new test). At close-out: `.claude/rules/schema.md`, `docs/05-roadmap.md`, `docs/06-tasklist.md` (the follow-ups).
+
+**Which other readers follow the rule now**: the Coming out page, the dashboard's line and the add's words. The Collection's date, *Finish this series*' *not out* and `plan_suggestions` don't: 5.57c. *Use Hardcover's date* keeps its own staleness rule, which `test/release-check.test.ts` pins (*2026* isn't offered over a typed February 2027).
+
+**Test strategy**
+
+- AC-1: `test/releases.test.ts`, "AC-1: a year alone is under its year, after its months…" (the edition half is TASK-325's).
+- AC-2: the same file, "AC-2: 31 December is the year alone too…".
+- AC-3: the same file, "AC-3: December 2027, 2027, January 2028" on the query and on the page.
+- AC-4: the same file, "AC-4: any other sort is one list…".
+- AC-5: `test/releases.test.ts` (an `h2` with its count) and `test/e2e/releases.spec.ts`, the 5.57 floor test, at every width; ui-verifier's screenshots.
+- One rule: `test/releases.test.ts`, "the query and release-date.ts agree…"; `test/release-date.test.ts` has the pure rule.
+
+**Risks**: the order is a text comparison (`2027-12-32`), as every date here already is. A typed or undated row must not change.
+
+**Size check**: 4 source files, no schema change.
 
 ## Review log
 

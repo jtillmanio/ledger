@@ -1,7 +1,7 @@
 // Task 5.57, 2 of 3 (TASK-292, D-252): the day an add to Coming out sends for a book, where it came from, and
 // how it reads. Pure rules (src/lib/release-date.ts); the screen is test/add-book-sheet.test.tsx.
 import { describe, expect, it } from "vitest";
-import { releaseOf, releaseWords } from "../src/lib/release-date";
+import { isReleased, isYearAlone, releaseOf, releaseWords } from "../src/lib/release-date";
 
 const THEIRS = "2027-05-04";
 const NOW = new Date("2026-12-22T17:00:00Z");
@@ -39,5 +39,27 @@ describe("how it reads", () => {
     expect(theirs("2026-01-01")).toBe("Out 2026");
     expect(theirs("2025-01-01")).toBe("Out since 2025");
     expect(releaseWords({ date: "2027-01-01", source: "hand" }, NOW)).toBe("Out 1 Jan 2027");
+  });
+});
+
+// Task 5.57b, 1 of 2 (TASK-324). That the query keeps the same rule is test/releases.test.ts.
+describe("a year alone", () => {
+  it("is Hardcover's 1 January or 31 December, and never a typed date or one with no source", () => {
+    expect(isYearAlone("2027-01-01", "hardcover")).toBe(true);
+    expect(isYearAlone("2027-12-31", "hardcover")).toBe(true);
+    for (const date of ["2027-01-02", "2027-12-30", "2027-11-01", "2027-10-12", "2027"]) expect(isYearAlone(date, "hardcover"), date).toBe(false);
+    for (const source of ["hand", null]) expect(isYearAlone("2027-01-01", source)).toBe(false);
+  });
+
+  it("is out once its year is over; any other date from its own day", () => {
+    for (const date of ["2027-01-01", "2027-12-31"]) {
+      expect(isReleased(date, "hardcover", "2027-02-01"), date).toBe(false);
+      expect(isReleased(date, "hardcover", "2027-12-31"), date).toBe(false);
+      expect(isReleased(date, "hardcover", "2028-01-01"), date).toBe(true);
+    }
+    expect(isReleased("2027-01-01", "hand", "2026-12-31")).toBe(false);
+    expect(isReleased("2027-01-01", "hand", "2027-01-01")).toBe(true);
+    expect(isReleased(THEIRS, "hardcover", "2027-05-03")).toBe(false);
+    expect(isReleased(THEIRS, "hardcover", THEIRS)).toBe(true);
   });
 });
