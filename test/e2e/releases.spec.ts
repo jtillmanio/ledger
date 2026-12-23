@@ -9,7 +9,7 @@ import { E2E_USER } from "../../scripts/lib/e2e.mjs";
 import { testSql } from "../db";
 import {
   E2E_RELEASE_MONTH_ID, E2E_RELEASE_MONTH_TITLE, E2E_RELEASE_OUT_ID, E2E_RELEASE_OUT_TITLE, E2E_UNLISTED_TITLE,
-  FLOOR, computedStyle, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, screenshot, tokenColour,
+  FEEL, FLOOR, computedStyle, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, screenshot, tokenColour,
 } from "./helpers";
 
 // Writes: runs once, in w390-light.
@@ -764,12 +764,17 @@ async function withDates(run: (sql: ReturnType<typeof testSql>) => Promise<void>
 }
 const rowOf = (page: Page, title: string) => page.locator(".rel-row").filter({ hasText: title });
 
-test("5.57 AC-4: Use Hardcover's date saves it as Hardcover's and moves the row, focus on its Got it; Undo puts yours back, typed; Check dates says busy, done and failed", TWO, async ({ page }) => {
+test("5.57 AC-4: Use Hardcover's date saves it as Hardcover's and moves the row, focus on its Got it; Undo puts yours back, typed; Check dates says busy, done and failed", TWO, async ({ page }, info) => {
   await withDates(async (sql) => {
     const stored = async () => (await sql`SELECT release_date, source FROM releases WHERE book_id = ${CHECKED.typed}`)[0];
     await page.goto("/books/releases");
     const use = page.getByRole("button", { name: `Use Hardcover's date: ${TYPED_TITLE}` });
     await expect(section(page, "May 2097").locator(".row-title")).toHaveText([TYPED_TITLE]);
+    // The roadmap's Check at 390 and 1280px: the moved row, nothing red, axe.
+    await expect(rowOf(page, MOVED_TITLE).locator(".rel-was")).toHaveText("was 4 May 2097");
+    expect(await dangerIn(page)).toEqual([]);
+    await expectNoAxeViolations(page, AXE);
+    await screenshot(page, info, "5.57-releases-dates-check");
     await hydrated(use);
     await use.focus();
     await page.keyboard.press("Enter");
@@ -805,7 +810,7 @@ test("5.57 AC-4: Use Hardcover's date saves it as Hardcover's and moves the row,
   });
 });
 
-test("5.57 AC-1, AC-6: a moved book's row reads was 4 May; the typed one's offer and Check dates meet the floor: 44px on a phone, nothing red, axe and contrast", FLOOR, async ({ page }, info) => {
+test("5.57 AC-1, AC-6: a moved book's row reads was 4 May; the typed one's offer and Check dates meet the floor: 44px on a phone, nothing red, axe and contrast", FEEL, async ({ page }, info) => {
   const least = (page.viewportSize()?.width ?? 0) < 768 ? 44 : 24;
   await withDates(async () => {
     await page.goto("/books/releases");

@@ -591,6 +591,11 @@ Planning-doc edits and candidate decisions waiting for your yes
 session, and that session or the next `/track-follow-ups` run makes the change
 and notes where it went.
 
+- [ ] Record a decision in `docs/review/decisions.md` (next free D-n, amending D-252's "a difference is shown")
+      (from TASK-293, 5.57, PR #536): on *Coming out*, a typed date's row doesn't show Hardcover's when
+      Hardcover's has already passed and yours hasn't, or when it is only the year of the day you typed
+      *after the switch:* the rule is built and written in the plan of TASK-293; only recording it waits, and
+      nothing in the final load depends on it
 - [x] Record a decision in `docs/review/decisions.md` (next free D-n, amending `docs/04-design.md` § 5's
       "Cells are links") (from TASK-197, 8.7, PR #484): a telescope cell narrower than the UX floor's 24px
       target is not a link. The watch dashboard's Position card draws each rail as an ordered list whose

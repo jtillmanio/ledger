@@ -7372,7 +7372,7 @@ it is converted.
     and 1280px: the title is edited before the add and on the sheet, the
     Inbox row opens the list and goes once it is empty; axe passes.
 
-- ☐ 5.57 **Coming out takes Hardcover's release date, and keeps it current** ·
+- ☑ 5.57 **Coming out takes Hardcover's release date, and keeps it current** ·
   M. Owner intake, 2026-12-18: *when adding to coming out from Hardcover, use
   Hardcover release date (and make it clear if one doesn't exist and is
   needed)* (D-252, **amends 5.7**'s typed date). Adding to *Coming out* asks
@@ -7408,6 +7408,20 @@ it is converted.
     every date. In the browser (0.11) at 390 and 1280px: the date shows before
     the add; the dateless result asks for a date or *No date yet*; a moved
     book's row reads *was 4 May*; nothing resolves to `--danger`; axe passes.
+- ☐ 5.57b **A year alone, and an edition's own date** · S. From TASK-293
+  (5.57, PR #536). Two ways a Hardcover date on *Coming out* still misleads.
+  Not a cutover gate. Depends on 5.57.
+  - **The year alone.** Hardcover's 1 January or 31 December reads *2027* on its
+    row, but the row sits under *January 2027* or *December 2027*, and under *Out
+    now* from that January on. It should have a group of its own year.
+  - **An ISBN's edition.** A book added by its ISBN takes that edition's date;
+    the weekly check asks for the book's, so a paperback's date can move to the
+    hardback's and read as a move.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: a book dated 2027-01-01 by Hardcover is listed under *2027*, after
+    every month of 2027, and not under *Out now* on 2027-02-01; the same date
+    typed is under *January 2027*; a book added by an ISBN whose edition is dated
+    2027-05-04, its book 2026-11-03, keeps 2027-05-04 with no move after a check.
 
 - ☑ 5.58 **Filter the planning sheet by genre, tag, length and what you own** ·
   M. Owner intake, 2026-12-18: *improve planning a quarter; one idea is search
