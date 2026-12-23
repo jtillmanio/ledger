@@ -23,6 +23,7 @@ const named = (list: readonly FinishBook[]) => {
 };
 /** *5 books, 946k words and one with no count*. */
 function inWords({ books: n, words, unknown }: FinishTotal): string {
+  if (n === 0) return books(0);
   if (unknown === n) return `${books(n)}, ${n === 1 ? "with no count" : "none with a count"}`;
   return `${books(n)}, ${kWords(words)} words${unknown > 0 ? ` and ${unknown === 1 ? "one" : unknown} with no count` : ""}`;
 }

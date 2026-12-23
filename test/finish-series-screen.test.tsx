@@ -150,6 +150,7 @@ describe("the line (AC-1, AC-2, AC-6)", () => {
     expect(text(".fs-said")).toBe("Q1 2027: 3 books, 300k words. 2027: 1 book, 100k words.");
     await press("Read more in Q1");
     expect(put(), "all in the quarter").toBe("Put 4 in Q1");
+    expect(text(".fs-said"), "an emptied half has no words to say").toBe("Q1 2027: 4 books, 400k words. 2027: 0 books.");
     expect(button("Read more in Q1").getAttribute("aria-disabled")).toBe("true");
     await press("Read more in Q1");
     expect(put()).toBe("Put 4 in Q1");
@@ -158,6 +159,7 @@ describe("the line (AC-1, AC-2, AC-6)", () => {
     expect(put(), "all in the year: no quarter is named (AC-2)").toBe("Put 4 in 2027");
     expect(button("Read fewer in Q1").getAttribute("aria-disabled")).toBe("true");
     expect(heads()[0]).toBe("Q1 20270 books · 510k of 760k");
+    expect(text(".fs-said")).toBe("Q1 2027: 0 books. 2027: 4 books, 400k words.");
   });
 
   it("with no room every book is offered in the year, and the button names no quarter (AC-2)", async () => {
