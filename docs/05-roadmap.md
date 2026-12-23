@@ -6057,7 +6057,8 @@ it is converted.
   - A series already in the Ledger (a book of it there) is followed instead,
     as 1.15's follows do. A series' own entry leaves the list when its first
     book arrives; from then its Someday books hold its line.
-  - **Check (proposed):** `npm test`: adding *First Law* by Joe Abercrombie
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: adding *First Law* by Joe Abercrombie
     puts one entry on the list and no `books` row; starting it puts *The
     Blade Itself* at Someday, removes the series' own entry, and lists the
     book under *First Law*; the import
