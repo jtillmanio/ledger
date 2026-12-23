@@ -137,6 +137,8 @@ export function useSurprise({ period, name, filterQuery, filterWords, onSay, onG
       if ((a.book.words ?? 0) > room) { void ask(); return; }
       show({ ...c, answer: { ...a, room, book: { ...a.book, why: [fitsRoom(room), ...a.book.why.slice(1)] } } });
     },
+    /** Whether the card shows this book now, for a write that lands after the render that sent it. */
+    shows: (id: string) => now.current?.answer?.book?.id === id,
     /** This book can't be put in any more; no matter if the card has another by now. */
     refuse: (id: string) => { if (now.current?.answer?.book?.id === id) show({ ...now.current, refused: true }); },
   };

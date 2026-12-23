@@ -636,7 +636,9 @@ function PlanBody({ target, figures, onDone, finish, onFinish, onBack }: {
       // One hidden with *Not now*, then put in from *Surprise me*'s card, is a row again.
       setHidden((h) => (h.has(s.id) ? new Set([...h].filter((id) => id !== s.id)) : h));
       // A filter changed while it was being written: its row may be gone from the new answer, so it joins *Placed just now*.
-      if (epoch.current !== asked) setMoved((m) => (m.some((b) => b.id === s.id) ? m : [...m, s]));
+      // So does one the card moved on from meanwhile, if no row is drawn for it.
+      const left = drawn && !surprise.shows(s.id) && !drawnNow.current.has(s.id);
+      if (epoch.current !== asked || left) setMoved((m) => (m.some((b) => b.id === s.id) ? m : [...m, s]));
       setPlaced((p) => ({ ...p, [s.id]: { to, undo } }));
       push({
         label: `Put in ${periodName(to)}`, detail: s.title,

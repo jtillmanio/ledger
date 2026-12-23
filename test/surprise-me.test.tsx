@@ -349,6 +349,18 @@ describe("putting it in", () => {
     expect(writes().at(-1)!.method).toBe("DELETE");
   });
 
+  it("and so is one whose write lands after the plan moved and the card drew another", async () => {
+    await open();
+    let answer!: (r: Response) => void;
+    onPut = () => new Promise((r) => { answer = r; });
+    await press("Put in Q2: The Alpha Book");
+    await draw(figures(720_000));
+    expect(title()).toBe("Beta");
+    act(() => answer(Response.json({ ok: true, undo: {} })));
+    await flush();
+    expect(placedNow()).toEqual(["a"]);
+  });
+
   it("one the sheet does list keeps its own row, placed there too", async () => {
     listed = [suggestion("a", "The Alpha Book")];
     await open();

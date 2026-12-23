@@ -365,14 +365,20 @@ export function surprise<B extends DraftBook & { status: string | null }>({ pool
     return { book: null, long: known.length, unknown: free.length - known.length, waits: asked.length - free.length };
   }
   const times = new Map<string, number>();
-  for (const id of shown) times.set(id, (times.get(id) ?? 0) + 1);
   const timesOf = (b: B) => times.get(b.id) ?? 0;
-  const least = Math.min(...fits.map(timesOf));
+  const fewest = () => Math.min(...fits.map(timesOf));
+  for (const id of shown.slice(0, -1)) times.set(id, (times.get(id) ?? 0) + 1);
+  const before = fewest();
+  const last = shown.at(-1);
+  if (last !== undefined) times.set(last, (times.get(last) ?? 0) + 1);
+  const least = fewest();
   const due = fits.filter((b) => timesOf(b) === least);
-  const others = due.filter((b) => b.id !== shown.at(-1));
+  const others = due.filter((b) => b.id !== last);
   const from = others.length > 0 ? others : due;
-  // A round begins when every fitting book has been shown as often as the others.
-  return { book: from[Math.floor(numbers(seed)() * from.length)], startedOver: least > 0 && due.length === fits.length, fitting: fits.length };
+  // A round begins when every fitting book has been shown as often as the others, or the last draw was the one still to
+  // see: a round finished under a narrower filter leaves some shown more often.
+  const startedOver = least > 0 && (due.length === fits.length || before < least);
+  return { book: from[Math.floor(numbers(seed)() * from.length)], startedOver, fitting: fits.length };
 }
 
 /** The suggestions' lines that say again what `whyItFits` says itself. */

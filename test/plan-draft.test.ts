@@ -330,6 +330,9 @@ describe("Surprise me draws one book that fits (5.64)", () => {
     // a and b were shown, then a alone fitted a filter and came round again.
     for (const seed of SEEDS) {
       expect(surprised(three, { shown: ["a", "b", "a"], seed })).toMatchObject({ book: { id: "c" }, startedOver: false });
+      // That was the last one not seen, so the next draw is a new round, though a has been shown twice (AC-2).
+      expect(surprised(three, { shown: ["a", "b", "a", "c"], seed })).toMatchObject({ book: { id: "b" }, startedOver: true });
+      expect(surprised(three, { shown: ["a", "b", "a", "c", "b"], seed })).toMatchObject({ book: { id: "c" }, startedOver: false });
     }
   });
 
