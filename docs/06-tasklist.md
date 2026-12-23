@@ -534,7 +534,7 @@ with the task that first reads it.
 | ✅ | 5.5 → TASK-098 | DNF with a reason field | S | _Pulled ahead of 1.26 (D-139); builds the closing card 5.4 reuses_ | — |
 | ✅ | 5.7 → TASK-099, TASK-100 | Books coming out | M |  | 1.4c, 1.8 |
 | ✅ | 5.7b → TASK-159, TASK-160 | Coming out lets a book go: Remove, and Calibre having it | S | _Owner intake, 2026-11-24 (D-185); Check proposed_ | 5.7, 4.4 |
-|  | 5.7c | A book removed from Coming out comes back, never twice | S | _From TASK-159 (PR #364); Check proposed_ | 5.7b |
+|  | 5.7c → TASK-307 | A book removed from Coming out comes back, never twice | S | _From TASK-159 (PR #364); Check proposed_ | 5.7b |
 | ✅ | 5.9 → TASK-101, TASK-102, TASK-125 | Series page from `series_progress` | M |  | — |
 | ✅ | 5.9b → TASK-140, TASK-141, TASK-142 | Every other place line links its names | M | _From TASK-125 (PR #330); Check proposed_ | 5.9, 5.11 |
 | ✅ | 5.9c → TASK-161 | The Series list opens on what you've started | S | _Owner intake, 2026-11-24; Check proposed_ | 5.9 |
@@ -546,8 +546,8 @@ with the task that first reads it.
 | ✅ | 5.17 → TASK-092, TASK-093, TASK-094 | What you own: physical copies and audiobooks | M | _Pulled ahead of 1.26 (D-132)_ | 2.2e, 1.4, 1.21 |
 | ✅ | 5.17b → TASK-122, TASK-123 | Own it from Search and By hand | S | _From TASK-094 (PR #268)_ | 5.17 |
 | ✅ | 5.18 → TASK-130 | A Parked book stays out of the plan and the listen queue, through every undo | S | _From TASK-127 and TASK-111 (PR #304, PR #311); pulled ahead of 1.26 (D-172); Check proposed_ | 5.15 |
-|  | 5.19 | A series whose id isn't the slug of its name is reachable by hand | S | _From TASK-142 (PR #347); Check proposed_ | 5.9b |
-|  | 5.20 | To read someday: the series and the books, on one list | M | _Owner intake, 2026-12-01, at 1.26 (TASK-061), widened 2026-12-04 (D-210); not a cutover gate; Check proposed_ | 5.9, 1.15 |
+|  | 5.19 → TASK-308 | A series whose id isn't the slug of its name is reachable by hand | S | _From TASK-142 (PR #347); Check proposed_ | 5.9b |
+|  | 5.20 → TASK-309, TASK-310, TASK-311, TASK-312 | To read someday: the series and the books, on one list | M | _Owner intake, 2026-12-01, at 1.26 (TASK-061), widened 2026-12-04 (D-210); not a cutover gate; Check proposed_ | 5.9, 1.15 |
 | ✅ | 5.21 → TASK-168 | The quarter and year you're in count only the time left | S | _Owner intake, 2026-12-01, at 1.26 (TASK-061); not a cutover gate; Check proposed_ | 2.1, 2.10b |
 | ✅ | 5.22 → TASK-169 | The plan opens on the quarter you're in | S | _Owner intake, 2026-12-01, at 1.26 (TASK-061); not a cutover gate; Check proposed_ | 2.3 |
 | ✅ | 5.23 → TASK-170 | The plan sheet finds a book by its series or universe | S | _Owner intake, 2026-12-01, at 1.26 (TASK-061); not a cutover gate; Check proposed_ | 2.10c |
@@ -558,13 +558,13 @@ with the task that first reads it.
 | ✅ | 5.28 → TASK-175 | Add a book from Coming out | S | _Owner intake, 2026-12-02; not a cutover gate; Check proposed_ | 5.7, 1.4c |
 | ✅ | 5.29 → TASK-176 | More than one book in hand: the dashboard shows them all | S | _Owner intake, 2026-12-02; not a cutover gate; Check proposed_ | 2.2 |
 | ✅ | 5.30 → TASK-177 | Start a book in one tap from the Library | S | _Owner intake, 2026-12-02; not a cutover gate; Check proposed_ | 1.17b, 1.22 |
-|  | 5.31 | The plan sheet's search label names what it searches | S | _From TASK-170 (5.23, PR #400); Check proposed_ | 5.23 |
-|  | 5.32 | Show a planned reread in Up next | S | _From TASK-173 (5.26, PR #403); Check proposed_ | 5.26 |
+|  | 5.31 → TASK-313 | The plan sheet's search label names what it searches | S | _From TASK-170 (5.23, PR #400); Check proposed_ | 5.23 |
+|  | 5.32 → TASK-314 | Show a planned reread in Up next | S | _From TASK-173 (5.26, PR #403); Check proposed_ | 5.26 |
 | ✅ | 5.33 → TASK-207, TASK-208 | Rank On deck | M | _Owner intake, 2026-12-04 (D-210, amends D-37); not a cutover gate; Check proposed_ | 1.7, 1.9, 4.5b |
 | ✅ | 5.34 → TASK-209, TASK-210, TASK-211, TASK-212 | Plan one quarter at a time: the next opens two weeks ahead | M | _Owner intake, 2026-12-04 (D-210); not a cutover gate; Check proposed_ | 5.33, 2.0, 2.3, 2.10b, 5.15 |
-|  | 5.34b | The rebalance sheet draws the quarters that aren't open yet | S | _From TASK-212 (PR #418); not a cutover gate; Check proposed_ | 5.34, 2.7 |
+|  | 5.34b → TASK-315 | The rebalance sheet draws the quarters that aren't open yet | S | _From TASK-212 (PR #418); not a cutover gate; Check proposed_ | 5.34, 2.7 |
 | ✅ | 5.35 → TASK-213, TASK-214 | Close a quarter: carry what you're reading, decide the rest | M | _Owner intake, 2026-12-04 (D-210); not a cutover gate; Check proposed_ | 5.34, 5.33, 5.15, 5.22 |
-|  | 5.35b | A planned reread left in a quarter that ended is reviewed too | S | _From TASK-214 (PR #420); not a cutover gate; Check proposed_ | 5.35 |
+|  | 5.35b → TASK-316 | A planned reread left in a quarter that ended is reviewed too | S | _From TASK-214 (PR #420); not a cutover gate; Check proposed_ | 5.35 |
 | ✅ | 5.36 → TASK-215, TASK-216 | Finishing a book puts the next one On deck | M | _Owner intake, 2026-12-07 (D-218); not a cutover gate; Check proposed_ | 2.2h, 2.2d, 5.33 |
 | ✅ | 5.37 → TASK-217, TASK-218 | The series you were partway through: one review, to On deck | M | _Owner intake, 2026-12-07 (D-218); not a cutover gate; Check proposed_ | 5.36, 5.33, 1.15 |
 | ✅ | 5.38 → TASK-219, TASK-223 | Suggestions from authors you've read lately | S | _Owner intake, 2026-12-07 (D-218); rewritten 2026-12-08 (D-220); not a cutover gate; Check proposed_ | 2.10b, 2.10c |
@@ -577,25 +577,25 @@ with the task that first reads it.
 | ✅ | 5.43 → TASK-251, TASK-252 | Caught up: waiting for the next one | M | _Owner intake, 2026-12-10 (D-224); not a cutover gate; Check proposed_ | 5.41, 4.2 |
 | ✅ | 5.44 → TASK-253 | Progress says it's for every medium, and opens on yours | S | _Owner intake, 2026-12-10 (D-224, amends D-109); not a cutover gate; Check proposed_ | 5.12, 6.25 |
 | ✅ | 5.45 → TASK-254 | A book in hand you didn't plan takes room in the quarter you're in | S | _Owner intake, 2026-12-10 (D-224); not a cutover gate; Check proposed_ | 5.21, 1.9b |
-|  | 5.45b | The book in hand you didn't plan is drawn where it takes room | M | _From TASK-254 (PR #470; D-224); not a cutover gate; Check proposed_ | 5.45 |
-|  | 5.46 | A finish puts nothing On deck past a subseries you aren't following | S | _From TASK-248 (PR #458; D-226); not a cutover gate; Check proposed_ | 5.36, 5.41 |
+|  | 5.45b → TASK-317, TASK-318 | The book in hand you didn't plan is drawn where it takes room | M | _From TASK-254 (PR #470; D-224); not a cutover gate; Check proposed_ | 5.45 |
+|  | 5.46 → TASK-319 | A finish puts nothing On deck past a subseries you aren't following | S | _From TASK-248 (PR #458; D-226); not a cutover gate; Check proposed_ | 5.36, 5.41 |
 | ✅ | 5.47 → TASK-258 | A holder you don't follow isn't a row, and the group lists sort | M | _Owner intake, 2026-12-12 (D-227, amends D-224 (1)); not a cutover gate; Check proposed_ | 5.41, 5.43, 2.2e |
 | ✅ | 5.48 → TASK-259 | The book lists sort, as the Library does | M | _Owner intake, 2026-12-12 (D-227); not a cutover gate; Check proposed_ | 2.2e, 5.47 |
 | ✅ | 5.49 → TASK-260 | Rename a shelf, and delete one | M | _Owner intake, 2026-12-12 (D-227; schema approved); not a cutover gate; Check proposed_ | 5.1, 5.1b, 5.25 |
 | ✅ | 5.50 → TASK-261 | Reread a series, a subseries or a universe | M | _Owner intake, 2026-12-12 (D-227; schema approved); not a cutover gate; Check proposed_ | 2.2c, 2.2h, 5.43, 5.47 |
 | ✅ | 5.51 → TASK-262 | Planning keeps offering what's next in a follow | M | _Owner intake, 2026-12-12 (D-227); not a cutover gate; Check proposed_ | 2.10b, 2.10c, 5.38c, 5.50 |
-|  | 5.52 | A reread pass carries through a finish and Now | S | _From TASK-261 and TASK-262 (PR #477, PR #478; D-227); not a cutover gate; Check proposed_ | 5.50, 5.51 |
+|  | 5.52 → TASK-320 | A reread pass carries through a finish and Now | S | _From TASK-261 and TASK-262 (PR #477, PR #478; D-227); not a cutover gate; Check proposed_ | 5.50, 5.51 |
 | ✅ | 5.53 → TASK-278, TASK-279, TASK-280, TASK-281 | Name your copies, and say which one you listened to | M | _Owner intake, 2026-12-18 (D-249, amends D-132); not a cutover gate; Check proposed_ | 5.17, 1.23, 3.5 |
 | ✅ | 5.54 → TASK-282, TASK-283, TASK-284 | Collection: the copies you want and the ones you own | M | _Owner intake, 2026-12-18 (D-249, amends D-121); not a cutover gate; Check proposed_ | 5.53, 5.17b, 5.7 |
-|  | 5.54b | Want a copy from a book's menu and its sheet | M | _From TASK-284 (PR #522; D-249); not a cutover gate; Check proposed_ | 5.54 |
+|  | 5.54b → TASK-321, TASK-322 | Want a copy from a book's menu and its sheet | M | _From TASK-284 (PR #522; D-249); not a cutover gate; Check proposed_ | 5.54 |
 | ✅ | 5.55 → TASK-285, TASK-286, TASK-287 | Add several at once, and a whole series or author | M | _Owner intake, 2026-12-18 (D-250, amends 1.4f); not a cutover gate; Check proposed_ | 1.4f, 5.17b, 1.4 |
-|  | 5.55b | Adding one and adding several save the same | S | _From TASK-287 (PR #528); not a cutover gate; Check proposed_ | 5.55 |
+|  | 5.55b → TASK-323 | Adding one and adding several save the same | S | _From TASK-287 (PR #528); not a cutover gate; Check proposed_ | 5.55 |
 | ✅ | 5.56 → TASK-288, TASK-289, TASK-290 | Your own title or author on a Hardcover book | M | _Owner intake, 2026-12-18 (D-251, amends D-87); not a cutover gate; Check proposed_ | 1.4f, 4.4, 3.5 |
 | ✅ | 5.57 → TASK-291, TASK-292, TASK-293 | Coming out takes Hardcover's release date, and keeps it current | M | _Owner intake, 2026-12-18 (D-252); not a cutover gate; Check proposed_ | 5.7, 5.28, 1.4f, 4.4d |
-|  | 5.57b | A year alone, and an edition's own date | S | _From TASK-293 (PR #536); not a cutover gate; Check proposed_ | 5.57 |
+|  | 5.57b → TASK-324, TASK-325 | A year alone, and an edition's own date | S | _From TASK-293 (PR #536); not a cutover gate; Check proposed_ | 5.57 |
 | ✅ | 5.58 → TASK-294, TASK-295, TASK-296 | Filter the planning sheet by genre, tag, length and what you own | M | _Owner intake, 2026-12-18 (D-253); not a cutover gate; Check proposed_ | 2.10c, 5.23, 5.38c |
 | ✅ | 5.59 → TASK-297 | Better reasons: catch up, owned and unread, waiting longest, like your favourites | M | _Owner intake, 2026-12-18 (D-253); not a cutover gate; Check proposed_ | 5.58, 5.53 |
-|  | 5.59b | Like your favourites, spread across your favourites | S | _From TASK-297 (PR #521); not a cutover gate; Check proposed_ | 5.59 |
+|  | 5.59b → TASK-326 | Like your favourites, spread across your favourites | S | _From TASK-297 (PR #521); not a cutover gate; Check proposed_ | 5.59 |
 | ✅ | 5.60 → TASK-298, TASK-299 | A quarter recipe: the mix you want | M | _Owner intake, 2026-12-18 (D-253); not a cutover gate; Check proposed_ | 5.58 |
 | ✅ | 5.61 → TASK-300, TASK-301 | Draft my quarter | M | _Owner intake, 2026-12-18 (D-253); not a cutover gate; Check proposed_ | 5.58, 5.59, 5.60 |
 |  | 5.62 → TASK-302, TASK-303 | Look back before you plan | M | _Owner intake, 2026-12-18 (D-253); not a cutover gate; Check proposed_ | 5.35, 2.1, 5.58 (its frames) |
