@@ -3203,6 +3203,14 @@ export type AddedEntry = {
    * (an add of several, each carrying its own). Its undo checks each release against its own day. Absent when every
    * book has the destination's. */
   dates?: Dated[];
+  /** *Coming out* (task 5.7c): what each book the add brought back from *Remove* had in its release, which its undo
+   * writes back. Absent when the add restored none. */
+  restored?: Restored[];
+};
+
+/** A release as a removed book kept it (task 5.7c): its date, whose it is, and Hardcover's last move (D-252). */
+export type Restored = {
+  bookId: string; date: string | null; source: ReleaseSource | null; wasDate: string | null; movedOn: string | null;
 };
 
 /** A book an add to *Coming out* gave its own release day (task 5.55): a `YYYY-MM-DD` and its source, or null for *no date yet*. */
@@ -3428,7 +3436,7 @@ async function writeDestination(
   tx: Tx, userId: string, destination: Destination, ids: string[], created: string[] = [],
   /** *Coming out* (task 5.55): a book's own release day, where it has one; every other book has the destination's. */
   dates: ReadonlyMap<string, ReleaseDay> = new Map(),
-): Promise<Required<Pick<AddedEntry, "added" | "statused" | "promoted" | "unparked">> & Pick<AddedEntry, "got">> {
+): Promise<Required<Pick<AddedEntry, "added" | "statused" | "promoted" | "unparked">> & Pick<AddedEntry, "got" | "restored">> {
   if (ids.length === 0) return { added: [], statused: [], promoted: [], unparked: [] };
   if (destination.kind === "owned" || destination.kind === "want") {
     const { format } = destination;
@@ -3481,12 +3489,19 @@ async function writeDestination(
       await tx.delete(hardcoverCache).where(inArray(hardcoverCache.key,
         tx.select({ key: sql<string>`'release:' || ${books.hardcoverId}` }).from(books).where(inArray(books.id, revived))));
     }
+    // What the updates below replace, read first: the add's undo writes it back (task 5.7c).
+    const restored: Restored[] = revived.length === 0 ? [] : (await tx.select({
+      bookId: releases.bookId, date: releases.releaseDate, source: releases.source, wasDate: releases.wasDate, movedOn: releases.movedOn,
+    }).from(releases).where(inArray(releases.bookId, revived)).for("update"))
+      .map((r) => ({ ...r, source: r.source as ReleaseSource | null }));
     for (const { day, ids: group } of byDay(revived, dayOf)) {
       for (const r of await tx.update(releases)
         .set({ releaseDate: day.date, source: day.source ?? null, wasDate: null, movedOn: null })
         .where(inArray(releases.bookId, group)).returning({ bookId: releases.bookId })) wrote.add(r.bookId);
     }
-    return { added: ids.filter((id) => wrote.has(id)), statused: [], promoted: [], unparked: [] };
+    return {
+      added: ids.filter((id) => wrote.has(id)), statused: [], promoted: [], unparked: [], ...(restored.length && { restored }),
+    };
   }
   if (destination.kind === "someday") {
     const { promoted, unparked } = await promote(tx, userId, ids);
@@ -3638,8 +3653,11 @@ async function removedBooks(tx: Tx, lines: { title: string; author: string }[]):
   return found;
 }
 
-/** Brings back the books `removedBooks` found (task 5.7b, AC-3): the add then treats each as one it created. */
-async function restoreRemoved(tx: Tx, ids: string[]): Promise<void> {
+/**
+ * Brings back books *Remove* took off Coming out: the ones `removedBooks` found, which the add then treats as ones it
+ * created (task 5.7b, AC-3), and the ones the Calibre sync matched (task 5.7c). Called under `addLock`.
+ */
+export async function restoreRemoved(tx: Tx, ids: string[]): Promise<void> {
   if (ids.length === 0) return;
   const back = await tx.update(books).set({ deletedAt: null })
     .where(and(inArray(books.id, ids), isNotNull(books.deletedAt))).returning({ id: books.id });
@@ -3807,7 +3825,7 @@ export async function addPicked(
         if (item.release && !days.has(bookId)) days.set(bookId, item.release);
       }
     }
-    const { added, statused, promoted, unparked, got } = await writeDestination(
+    const { added, statused, promoted, unparked, got, restored: replaced } = await writeDestination(
       tx, userId, placed.destination, named, created, days);
     const to = placed.destination;
     const dates = to.kind === "release"
@@ -3820,7 +3838,7 @@ export async function addPicked(
     const resolved = note === undefined ? null : await resolveNote(tx, userId, note, { bookId: answered[0].bookId });
     return {
       ok: true, ...placed, books: answered, created, added, statused, promoted, unparked, note: resolved,
-      ...(got && { got }), ...(has.length && { has }), ...(dates.length && { dates }),
+      ...(got && { got }), ...(has.length && { has }), ...(dates.length && { dates }), ...(replaced && { restored: replaced }),
     } as const;
   });
 }
@@ -3934,7 +3952,8 @@ export async function addBook(
     const bookIdNow = created[0] ?? id!;
     const placed = await placeDestination(tx, userId, asked);
     // A format you own (task 5.17b) gives a book it created `unlisted` (D-152); every other destination ignores `created`.
-    const { added, statused, promoted, unparked, got } = await writeDestination(tx, userId, placed.destination, [bookIdNow], created);
+    const { added, statused, promoted, unparked, got, restored: replaced } = await writeDestination(
+      tx, userId, placed.destination, [bookIdNow], created);
     // An add to a copy you want that wrote nothing: which copy the book has already (own first), for the toast.
     const has = placed.destination.kind === "want" && added.length === 0 ? await copyHas(tx, bookIdNow, placed.destination.format) : null;
     // A reused book's status, so the toast can say what it kept (*Already in your library · read*).
@@ -3943,7 +3962,7 @@ export async function addBook(
     const resolved = note === undefined ? null : await resolveNote(tx, userId, note, { bookId: bookIdNow });
     return {
       ok: true, ...placed, bookId: bookIdNow, title, reused: !row && !restored, status: had?.status ?? null, created, added,
-      statused, promoted, unparked, note: resolved, ...(got && { got }), ...(has && { has }),
+      statused, promoted, unparked, note: resolved, ...(got && { got }), ...(has && { has }), ...(replaced && { restored: replaced }),
     } as const;
   });
 }
@@ -4247,7 +4266,7 @@ async function undoInside(tx: Tx, userId: string, entry: AddedEntry, refused: sy
   // An add answers a new shelf as the shelf it made (task 5.1): an entry never names one.
   if (destination.kind === "new_shelf") return false;
   // Only *Coming out* dates its books one by one (task 5.55).
-  if (entry.dates?.length && destination.kind !== "release") return false;
+  if ((entry.dates?.length || entry.restored?.length) && destination.kind !== "release") return false;
   if (destination.kind === "owned" || destination.kind === "want") return undoCopies(tx, userId, { ...entry, destination }, refused);
   if (destination.kind === "release") return undoRelease(tx, userId, { ...entry, destination }, refused);
   const isShelf = destination.kind === "shelf";
@@ -4391,7 +4410,8 @@ async function undoInside(tx: Tx, userId: string, entry: AddedEntry, refused: sy
 /**
  * An add to *Coming out*, undone (task 5.7): the `releases` row it wrote goes,
  * while it still has the date and the source the add gave it, and a book it created is
- * soft-deleted (Hard rule 4). Refuses, changing nothing, when a row it wrote is
+ * soft-deleted (Hard rule 4). A book it brought back from *Remove* keeps its row instead, given back the date,
+ * source and last move it was removed with (`restored`, task 5.7c), so a later add restores it again. Refuses, changing nothing, when a row it wrote is
  * gone or re-dated, when a book it placed has a status since (*Got it*, or
  * anything else: the book is on your list now), or when a book it created has
  * gained a shelf, a plan row, a read, an owned format or a Calibre id. Called
@@ -4406,6 +4426,9 @@ async function undoRelease(
   // A book the add dated on its own day (task 5.55) is checked against that day; every other against the destination's.
   const own = new Map<string, ReleaseDay>((entry.dates ?? []).map((d) => [d.bookId, d]));
   if (own.size !== (entry.dates ?? []).length || [...own.keys()].some((id) => !placed.has(id))) return false;
+  // A restored book is one the add placed and counts as created.
+  const back = new Map((entry.restored ?? []).map((r) => [r.bookId, r]));
+  if (back.size !== (entry.restored ?? []).length || [...back.keys()].some((id) => !placed.has(id) || !created.includes(id))) return false;
   // FOR UPDATE, before anything is read: a status write (*Got it*, saveBookStatus) takes the book FOR NO KEY
   // UPDATE without the add lock, so it waits here, and an undo that waited sees the status it wrote. Its absence
   // can't guard a delete, so the lock is what makes the check hold.
@@ -4434,8 +4457,16 @@ async function undoRelease(
     ]);
     if (later.some((r) => r.length)) return false;
   }
-  const gone = await tx.delete(releases).where(rows).returning({ bookId: releases.bookId });
-  if (gone.length !== placed.size) throw refused;
+  const inserted = [...placed].filter((id) => !back.has(id));
+  if (inserted.length) {
+    const gone = await tx.delete(releases).where(and(rows, inArray(releases.bookId, inserted))).returning({ bookId: releases.bookId });
+    if (gone.length !== inserted.length) throw refused;
+  }
+  for (const { bookId, date, source, wasDate, movedOn } of back.values()) {
+    const put = await tx.update(releases).set({ releaseDate: date, source, wasDate, movedOn })
+      .where(and(rows, eq(releases.bookId, bookId))).returning({ bookId: releases.bookId });
+    if (put.length !== 1) throw refused;
+  }
   if (created.length) {
     await tx.update(books).set({ deletedAt: sql`now()` }).where(and(inArray(books.id, created), isNull(books.deletedAt)));
   }

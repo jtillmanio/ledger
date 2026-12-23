@@ -5440,7 +5440,7 @@ it is converted.
     matched book already To read keeps its status. At 360px *Remove* resolves
     to no `--danger` colour, and axe passes.
 
-- ☐ 5.7c **A book removed from Coming out comes back, never twice** · S.
+- ☑ 5.7c **A book removed from Coming out comes back, never twice** · S.
   From TASK-159 (5.7b, PR #364; D-185). *Remove* soft-deletes a wanted book
   and keeps its `releases` row, and an add of its title and author restores
   that row instead of creating a second one (`removedBooks`,
@@ -5463,6 +5463,25 @@ it is converted.
     it under *in*; and *Remove*, then a Coming out add of the same title and
     author, then that add's Undo, leaves the book soft-deleted with its
     original `release_date`, so a later add restores it again.
+
+- ☐ 5.7d **Two cases where a removed book still isn't brought back** · S.
+  From TASK-307 (5.7c, PR #542).
+  - **A near spelling.** The Calibre sync brings a removed book back by its
+    Calibre id, its title and author, or a source's name; a near spelling of
+    it, or its title under another author, is created as a second book
+    instead of waiting for a decision as a live book's would (`planRun`,
+    `src/db/calibre-sync.ts`).
+  - **An add's undo refused.** *Remove* leaves a book's shelf places and
+    Calibre id, and an add's undo refuses (409) a book that has either
+    (`undoRelease`, `src/db/writes.ts`), so a restored book with one can't be
+    taken off again by *Undo*.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    with the test database: a sync whose payload has a near spelling of a
+    removed book's title, by its author, lists it under *waiting* and creates
+    no second `books` row; and *Remove* of a wanted book that is on a shelf,
+    then a Coming out add of it, then that add's Undo, answers 200 and leaves
+    the book soft-deleted, its original `release_date` and its shelf place
+    kept.
 
 - ☐ 5.8 **Comic issues coming out, for the runs you follow** · M. D-35 (this
   reverses the product doc's *Not building: upcoming-issue tracking*). Depends on 1.3b,

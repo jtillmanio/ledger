@@ -209,6 +209,34 @@ test("By hand to Coming out with a date next month: the page lists it under that
   }
 });
 
+test("5.7c: a removed book added again on the sheet and undone keeps the date it was removed with", ONCE, async ({ page }) => {
+  await dropAdded();
+  const sql = testSql();
+  try {
+    const first = await page.request.post("/api/books", { data: {
+      item: { hand: { title: ADDED_TITLE, author: "Hand Author", series: null, position: null, pages: null, words: null } },
+      destination: { kind: "release", date: "2031-04-05", source: "hand" },
+    } });
+    const { bookId } = await first.json();
+    expect((await page.request.delete("/api/releases", { data: { bookId } })).status()).toBe(200);
+
+    await comingOutByHand(page);
+    await page.locator("#hand-title").fill(ADDED_TITLE);
+    await page.locator("#hand-author").fill("Hand Author");
+    await page.getByLabel("Release date").fill(easternDays().next);
+    await page.getByRole("button", { name: "Add to Coming out" }).click();
+    await expect(page.locator(".toast-label")).toHaveText("Added to Coming out");
+    await page.locator(".toast-undo").click();
+    // The screen sends the restored release back with the undo: the row keeps its old date, the book stays removed.
+    await expect.poll(async () => (await sql`SELECT r.release_date::text AS day, b.deleted_at IS NOT NULL AS removed
+      FROM books b JOIN releases r ON r.book_id = b.id WHERE b.title = ${ADDED_TITLE}`).map((r) => [r.day, r.removed]))
+      .toEqual([["2031-04-05", true]]);
+  } finally {
+    await sql.end();
+    await dropAdded();
+  }
+});
+
 test("the books dashboard's line counts what the page lists: out now and coming this month, linking there (AC-1, AC-4)", async ({ page }) => {
   await page.goto("/books/releases");
   // The rows, not the loading skeleton (the page streams in behind loading.tsx).

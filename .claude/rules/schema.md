@@ -151,6 +151,10 @@ Release, test isolation) and the Hard rules a reviewer checks.
   Calibre's tags as `books.subjects` and its comments, as plain text, as
   `books.summary` (task 3.5, TASK-078; none is NULL, Calibre winning), and
   the ISBN loads nothing until `books.isbn` is approved.
+  **A book removed from Coming out comes back** (task 5.7c): where no live book
+  matches, the sync looks for a removed one by its Calibre id, its title and
+  author (`cleanKey`, not the adds' `lower()`) or a source's name, and restores
+  that row. A near spelling of a removed book is not held: it is a new book.
   **The one exception: a title or author you typed** (task 5.56, D-251,
   amending D-87). `books.title_by_hand` and `books.author_by_hand` mark a name
   as yours, and no sync, backfill or refresh replaces it.
@@ -284,7 +288,8 @@ Release, test isolation) and the Hard rules a reviewer checks.
   or `date: null` alone for *No date yet* (`parseReleaseDay`,
   `src/lib/book-add.ts`); anything else is a 400. The add's undo checks the
   source with the date, and a book restored from *Remove* takes the new date
-  and source with no move left from the old one. `was_date` and `moved_on`
+  and source with no move left from the old one, and that add's undo puts the old
+  date, source and move back (`restored` in its entry, task 5.7c). `was_date` and `moved_on`
   are the last move Hardcover made, both or neither. **The weekly check writes
   them** (`refreshReleases`, `src/db/backfill.ts`, TASK-293): on the backfill's
   last page, after the series, and from *Check dates* (`checkReleaseDates`,
