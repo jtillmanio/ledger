@@ -1,7 +1,7 @@
 ---
 id: TASK-326
 title: 5.59b Like your favourites, spread across your favourites
-status: Review
+status: Done
 depends_on: [TASK-297]
 size: S
 model: opus
