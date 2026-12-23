@@ -218,7 +218,7 @@ describe("the loading skeleton and the error state (AC-6)", () => {
 
 // Task 5.63 (TASK-305, AC-4): which words the button takes is finishOffer's (test/finish-series.test.ts).
 describe("Finish this series on the page (5.63 AC-4)", () => {
-  const button = /<button type="button" class="btn sec sp-finish" aria-haspopup="dialog">([^<]*)<\/button>/;
+  const button = /<button type="button" class="btn sec sm sp-finish" aria-haspopup="dialog">([^<]*)<\/button>/;
   it("reads Finish this series, or Plan the last one with one book left, after the follow control", () => {
     const html = render(data(), { offer: "finish", period: "2027-Q1" });
     expect(button.exec(html)![1]).toBe("Finish this series");

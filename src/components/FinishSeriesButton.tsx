@@ -11,7 +11,7 @@ export default function FinishSeriesButton({ series, period, label }: {
   const [opener, setOpener] = useState<HTMLElement | null>(null);
   return (
     <>
-      <button type="button" className="btn sec sp-finish" aria-haspopup="dialog" onClick={(e) => setOpener(e.currentTarget)}>{label}</button>
+      <button type="button" className="btn sec sm sp-finish" aria-haspopup="dialog" onClick={(e) => setOpener(e.currentTarget)}>{label}</button>
       {opener && (
         <Suspense fallback={null}>
           <FinishSeriesSheet series={series} period={period} opener={opener} onClose={() => setOpener(null)} />

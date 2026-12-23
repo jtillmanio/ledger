@@ -886,6 +886,7 @@ test("5.63 Check, AC-5, AC-6: from the series page and from planning, the line m
       await enter();
       await expect(search).toBeHidden();
       await expectNoAxeViolations(page, AXE);
+      await screenshot(page, info, "5.63-finish-series-from-planning");
       // The way back is above the heading, and Shift+Tab reaches it.
       await page.keyboard.press("Shift+Tab");
       await expect(back).toBeFocused();
