@@ -1,7 +1,7 @@
 ---
 id: TASK-303
 title: 5.62 Look back before you plan (2 of 2) — the card, and planning at your real pace
-status: In progress
+status: Review
 depends_on: [TASK-294, TASK-302]
 size: M
 model: sonnet
@@ -35,7 +35,7 @@ Planning the next quarter opens with how the last one went, and offers a budget 
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves the browser half):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves the browser half):
 (proposed; the owner agrees it by merging or edits it first)
 `npm test`: with 6 books and 600k words recorded at *Done planning* for
 2027-Q1, 4 of them (400k) finished in the quarter and 2 carried, the look
@@ -46,11 +46,11 @@ record answers its reads and no planned figure. Choosing the pace saves it
 and the target's capacity follows; Undo restores it. In the browser (0.11)
 at 390 and 1280px: the card shows first, folds, and stays folded after a
 reload; nothing resolves to `--danger`; axe passes.
-- [ ] AC-2: Given a quarter with no recorded plan, the card shows what was read and no planned figure, and doesn't mention the lack as a fault.
-- [ ] AC-3: Given no reads last quarter, there is no card.
-- [ ] AC-4: Given *Plan at 31 minutes a day*, the budget line changes without a reload and the toast's Undo changes it back.
-- [ ] AC-5: Given a pace equal to the setting, the card says you read at your pace and offers nothing.
-- [ ] AC-6: The card: the UX floor (`docs/04-design.md` § 10) is met: a heading and a disclosure button that says its state, figures in text and not colour alone, 44px on the phone; contrast holds in light and dark; nothing resolves to `--danger`; screenshots at each `ui.viewports` width.
+- [x] AC-2: Given a quarter with no recorded plan, the card shows what was read and no planned figure, and doesn't mention the lack as a fault.
+- [x] AC-3: Given no reads last quarter, there is no card.
+- [x] AC-4: Given *Plan at 31 minutes a day*, the budget line changes without a reload and the toast's Undo changes it back.
+- [x] AC-5: Given a pace equal to the setting, the card says you read at your pace and offers nothing.
+- [x] AC-6: The card: the UX floor (`docs/04-design.md` § 10) is met: a heading and a disclosure button that says its state, figures in text and not colour alone, 44px on the phone; contrast holds in light and dark; nothing resolves to `--danger`; screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -73,6 +73,11 @@ reload; nothing resolves to `--danger`; axe passes.
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- The choices this card settles: when it shows, the fold cookie, carried as a count, and what each pace button does (approved at plan); the decision carries the data model's 5.62 row (§ 4.1), which still asked whether the fold is a cookie → docs/review/decisions.md § D-271
+- The UI walk ran on the test database, because a worktree has no `.env` and no passcode for development → not tracked: already tracked in docs/OWNER-CHECKLIST.md § Actions from follow-ups (from TASK-299, PR #527)
+- The sheet's search label reads *Title, author, series or universe*, which the look-back frame draws differently → not tracked: 5.31 built that label on purpose, and this card doesn't touch it
+- Two optional tightenings from the test audit (draw the target quarter first in the "only on the quarters the page names" test; an undecided book two quarters back in the route test) → not tracked: the audit passed without them and no criterion depends on them
 
 ## Plan
 
@@ -114,13 +119,17 @@ _Approved by the owner in session, 2026-12-23 ("approve plan with recommendation
 
 _Filled by /implement-task. One line per round._
 
+Verify R1 FAIL (2: a border-radius with a literal 0) → R2 PASS | Audit R1 PASS | Spec R1 APPROVE | Schema R1 APPROVE | UI R1 PASS (test database) | PR review: no issues
+
+Both reviewers also reported a race, not blocking: an Undo pressed before the first refresh landed left the card on the new setting. Fixed with a test before verify R2.
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0

@@ -7557,7 +7557,7 @@ it is converted.
     1280px: draft, keep two, reshuffle, swap one, accept, Undo; the changes
     are announced; axe passes.
 
-- ☐ 5.62 **Look back before you plan** · M. Owner intake, 2026-12-18 (D-253).
+- ☑ 5.62 **Look back before you plan** · M. Owner intake, 2026-12-18 (D-253).
   Planning the next quarter starts without saying how the last one went, so
   the same overfull plan gets made again. Not a cutover gate. Depends on 5.35
   and 2.1.
