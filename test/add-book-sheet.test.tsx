@@ -1652,7 +1652,6 @@ describe("checking several, and a whole series (task 5.55, TASK-287)", () => {
   });
 });
 
-// Task 5.56, 2 of 3 (TASK-289, D-251): your own title or author on a Hardcover result, before the add.
 describe("one add or several send the same (task 5.55b, TASK-323)", () => {
   const SERIES = { ...SAKEY, hardcoverId: 7, title: "Salt", series: "Glass Coast", seriesId: 20, position: 3 };
   const box = () => dialog()!.querySelector<HTMLInputElement>('input[type="checkbox"][aria-label^="Salt"]')!;
@@ -1734,6 +1733,7 @@ describe("one add or several send the same (task 5.55b, TASK-323)", () => {
   });
 });
 
+// Task 5.56, 2 of 3 (TASK-289, D-251): your own title or author on a Hardcover result, before the add.
 describe("Edit title or author (task 5.56, TASK-289)", () => {
   const MINE = "The Blade, Itself";
   const row = () => dialog()!.querySelector<HTMLElement>('[aria-label="From Hardcover"] .res')!;
