@@ -589,7 +589,7 @@ with the task that first reads it.
 | ✅ | 5.54 → TASK-282, TASK-283, TASK-284 | Collection: the copies you want and the ones you own | M | _Owner intake, 2026-12-18 (D-249, amends D-121); not a cutover gate; Check proposed_ | 5.53, 5.17b, 5.7 |
 |  | 5.54b → TASK-321, TASK-322 | Want a copy from a book's menu and its sheet | M | _From TASK-284 (PR #522; D-249); not a cutover gate; Check proposed_ | 5.54 |
 | ✅ | 5.55 → TASK-285, TASK-286, TASK-287 | Add several at once, and a whole series or author | M | _Owner intake, 2026-12-18 (D-250, amends 1.4f); not a cutover gate; Check proposed_ | 1.4f, 5.17b, 1.4 |
-|  | 5.55b → TASK-323 | Adding one and adding several save the same | S | _From TASK-287 (PR #528); not a cutover gate; Check proposed_ | 5.55 |
+| ✅ | 5.55b → TASK-323 | Adding one and adding several save the same | S | _From TASK-287 (PR #528); not a cutover gate; Check proposed_ | 5.55 |
 | ✅ | 5.56 → TASK-288, TASK-289, TASK-290 | Your own title or author on a Hardcover book | M | _Owner intake, 2026-12-18 (D-251, amends D-87); not a cutover gate; Check proposed_ | 1.4f, 4.4, 3.5 |
 | ✅ | 5.57 → TASK-291, TASK-292, TASK-293 | Coming out takes Hardcover's release date, and keeps it current | M | _Owner intake, 2026-12-18 (D-252); not a cutover gate; Check proposed_ | 5.7, 5.28, 1.4f, 4.4d |
 |  | 5.57b → TASK-324, TASK-325 | A year alone, and an edition's own date | S | _From TASK-293 (PR #536); not a cutover gate; Check proposed_ | 5.57 |
