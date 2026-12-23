@@ -1,7 +1,7 @@
 ---
 id: TASK-319
 title: 5.46 A finish puts nothing On deck past a subseries you aren't following
-status: Review
+status: Done
 depends_on: [TASK-215, TASK-248]
 size: S
 model: sonnet
