@@ -1,7 +1,7 @@
 ---
 id: TASK-305
 title: 5.63 Finish a series: what's left, and how long it takes (2 of 2) — the sheet, from a series and from planning
-status: Review
+status: Done
 depends_on: [TASK-294, TASK-301, TASK-304]
 size: M
 model: sonnet
@@ -123,6 +123,7 @@ _Filled by /implement-task. One line per round._
 - PR review: Undo in a year's sheet dropped focus → fixed | CI R1 FAIL (`series.spec.ts`, 5.63 Check, w390-light: focus went to the ⋯ and not the line's Undo in a production build) → fixed
 - UI R1 NOT RUN on the development data (the passcode read was denied) → R2 PASS, on the test database with seeded series: all six ACs, 360 to 1280px, light and dark. Fixed from it and the screenshots: the page button's size, the gap under *Back to planning*, a planned row's title muted as drawn; the mockup's *Finish this series* moved under *Reread*
 - Spec R2 APPROVE (code; the close-out wording it asked for is in)
+- CI R2 PASS (`6880b0f9`) | Drift R1 update first (behind 1, PR #536; conflict in `design/mockups-index.md`, line numbers only) → rebased, ranges recomputed
 
 ## Blocked
 
