@@ -1,7 +1,7 @@
 ---
 id: TASK-306
 title: 5.64 Surprise me
-status: In progress
+status: Review
 depends_on: [TASK-294, TASK-296, TASK-300]
 size: M
 model: sonnet
@@ -32,7 +32,7 @@ When you can't choose, one tap picks a book that fits, and says why.
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim):
+- [x] AC-1 (roadmap **Check:**, verbatim):
 (proposed; the owner agrees it by merging or edits it first)
 `npm test`: with three fitting books and one too long for the room, three
 draws in one sitting answer the three, each once, and never the long one;
@@ -40,11 +40,11 @@ a book held by an unread earlier one is never drawn; with a filter that
 leaves none the answer is empty and names the filter; drawing writes
 nothing. In the browser (0.11) at 390px: *Surprise me*, *Another*, *Put in
 Q1*, Undo, by keyboard, with the pick announced; axe passes.
-- [ ] AC-2: Given every fitting book shown once, *Another* starts over and says so.
-- [ ] AC-3: Given an Unlisted book drawn and placed, it moves to To read in that quarter, and Undo puts both back.
-- [ ] AC-4: Given a book of unknown length, it is never drawn.
-- [ ] AC-5: Given *Put in* refused because the book was planned elsewhere, the sheet says so and offers *Another*.
-- [ ] AC-6: The pick: the UX floor (`docs/04-design.md` § 10) is met: its title a heading, the pick announced once, focus staying on *Another*, 44px on the phone, no motion that reduced motion would have to remove; contrast holds in light and dark; nothing resolves to `--danger`; screenshots at each `ui.viewports` width.
+- [x] AC-2: Given every fitting book shown once, *Another* starts over and says so.
+- [x] AC-3: Given an Unlisted book drawn and placed, it moves to To read in that quarter, and Undo puts both back.
+- [x] AC-4: Given a book of unknown length, it is never drawn.
+- [x] AC-5: Given *Put in* refused because the book was planned elsewhere, the sheet says so and offers *Another*.
+- [x] AC-6: The pick: the UX floor (`docs/04-design.md` § 10) is met: its title a heading, the pick announced once, focus staying on *Another*, 44px on the phone, no motion that reduced motion would have to remove; contrast holds in light and dark; nothing resolves to `--danger`; screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -67,6 +67,16 @@ Q1*, Undo, by keyboard, with the pick announced; axe passes.
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- A To read book whose release is after the quarter ends can be drawn, and drafted (approved at plan) → docs/05-roadmap.md § 5.65 (new)
+- A row's own *Put in Q1* can plan an Unlisted book a second time when it was planned elsewhere since the sheet was read; it was so before this task → docs/05-roadmap.md § 5.66 (new)
+- Decision D-273: what *Surprise me* draws, says and refuses (approved at plan, but for two points the reviews added, agreed by merging: the least shown are drawn first, and a book said *Not now* to can still be drawn) → docs/review/decisions.md § D-273
+- Past 200 draws in one sitting a book can come back early, since the request names the last 200 → not tracked: accepted, no sitting is that long
+- With book 1 of a series put in from the card and book 2 drawn next, undoing book 1 leaves book 2 on the card → not tracked: accepted, planning out of order by hand is allowed
+- Two rounds finished under two different filters, then both taken off, can repeat a book without the line that says so (spec review, not blocking) → not tracked: accepted, each round said so when it began
+- A refusal that lands after a filter changed mid-write shows nowhere when no group lists that book (spec review, not blocking) → not tracked: accepted, the card already shows another book
+- In `next dev` only, focus lands on a list row after *Take off Long* on the card (UI walk) → not tracked: a production build puts it on *Another*, checked three times
+- A suggestion's line with its own "·" makes three reasons read as four (UI walk) → not tracked: accepted, the line reads the same in the groups
 
 ## Plan
 
@@ -103,6 +113,9 @@ TASK-305 did on the same words.
    `design/mockups.html` redrawn to match (the title a heading, no second live region), `design/mockups-index.md` kept right.
 9. **Decision** row, "follows D-253, D-267 and D-268": the choices above.
 
+*Revised in review (steps 1 and 4):* `shown` is every draw in order, a book once for each time, not once a book. The
+books shown least are drawn first, so a filter taken off mid-sitting never brings one back before the unseen ones.
+
 **Files** (not in "Files likely touched": marked +): `src/lib/plan-draft.ts`, `src/db/queries.ts` +,
 `src/app/api/plan/surprise/route.ts`, `src/components/SurpriseMe.tsx`, `src/components/PlanSheet.tsx`,
 `src/app/globals.css` +, `design/mockups.html` +, `design/mockups-index.md` +, `test/plan-draft.test.ts`,
@@ -129,13 +142,21 @@ TASK-305 did on the same words.
 
 _Filled by /implement-task. One line per round._
 
+- Verify R1 PASS (`9515641b`) | R2 stopped, out of date once Spec R2 reported | R3 on `5dee159b`: every suite passed, one of them on a rerun (`eslint-ignores.test.ts` hit its 5 s limit on a loaded machine and passed alone; the views and ETL suites were run after it)
+- Schema R1 APPROVE (3 minor: 2 fixed, 1 accepted)
+- Spec R1 CHANGES (every AC PASS; 5 wiring fixes, such as the card closed during a write) → R2 CHANGES (AC-2: a round finished under a narrower filter started over unsaid) → R3 APPROVE
+- Audit R1 PASS | PR review: no issues
+- UI R1 PASS, on the test database with seeded books (a worktree has no passcode for development): all six ACs, 360 to 1280px, light and dark
+- CI R1 PASS (`9515641b`) → R2 PASS (`5dee159b`, the whole browser suite)
+- Close-out follow-ups check APPROVE | Drift R1 update first (behind 1, PR #541; both added a row to `docs/review/decisions.md`) → rebased, both rows kept | Verify R4 PASS
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 4
+- Review rounds: 3
+- First-pass AC FAILs: 0 (AC-2 failed in round 2, on a round 1 fix)
+- Plan revisions after approval: 1 (`shown`, from the reviews)
