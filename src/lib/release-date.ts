@@ -2,6 +2,7 @@
  * *Coming out*'s dates on the add screens (tasks 5.7 and 5.57, D-252): what a date field holds, the day an add
  * sends for a book, and how that day reads. No database: safe in the browser.
  */
+import type { DatesChecked } from "@/db/backfill";
 import type { ReleaseDay } from "@/db/writes";
 import { isDay, today } from "@/lib/finish-date";
 import { releaseDay } from "@/lib/format";
@@ -28,15 +29,46 @@ export function releaseOf(value: ReleaseValue | undefined, theirs: string | null
   return { date: value.date, source: value.date === theirs ? "hardcover" : "hand" };
 }
 
+/** Hardcover dates a book it knows only the year of 1 January (or 31 December): such a date of its own is the year alone. */
+const yearAlone = (theirs: string) => /-(01-01|12-31)$/.test(theirs);
+
+/** A date as a Coming out row says it: *4 May* (*4 May 2027* outside this year), or the year alone. */
+export function releaseShort(date: string, source: string | null, now = new Date()): string {
+  return source === "hardcover" && yearAlone(date) ? date.slice(0, 4) : releaseDay(date, now);
+}
+
 /**
- * *Out 4 May 2027*, *Out since 4 May 2025*, *No date yet*. Hardcover dates a book it knows only the year of
- * 1 January (or 31 December), so such a date of its own reads as the year alone.
+ * Whether a row offers Hardcover's date over the one you typed (task 5.57): not when Hardcover's is already past and
+ * yours is still to come, nor when it says only the year of the day you typed. Both read as Hardcover being behind.
  */
+export function offersHardcoverDate(yours: string, theirs: string, day: string): boolean {
+  if (theirs <= day && yours > day) return false;
+  return !(yearAlone(theirs) && theirs.slice(0, 4) === yours.slice(0, 4));
+}
+
+/** What *Check dates* says when Hardcover couldn't be reached, or the Ledger couldn't. */
+export const CHECK_FAILED = "Couldn't check the dates. Try again.";
+
+/** What *Check dates* found, in a sentence or two. */
+export function checkedDatesWords(done: Exclude<DatesChecked, { status: "refused" }>): string {
+  if (done.status === "stopped") return `Hardcover asked us to wait. Try again in ${done.retryIn} seconds.`;
+  if (done.looked === 0) return "Hardcover doesn't know any of these books yet.";
+  if (done.failed === done.looked) return CHECK_FAILED;
+  const moved = done.changed.filter((c) => c.was !== null).length;
+  const filled = done.changed.length - moved;
+  const dates = (n: number) => `${n} ${n === 1 ? "date" : "dates"}`;
+  const said = moved ? `${dates(moved)} moved${filled ? `, ${filled} filled in` : ""}.` : filled ? `${dates(filled)} filled in.` : "No dates changed.";
+  const rest = done.failed ? `${done.failed} ${done.failed === 1 ? "book" : "books"} couldn't be checked.`
+    : !done.asked && !done.changed.length ? "Every book was asked about in the last 7 days." : "";
+  return [said, rest].filter(Boolean).join(" ");
+}
+
+/** *Out 4 May 2027*, *Out since 4 May 2025*, *No date yet*; Hardcover's year alone is the year. */
 export function releaseWords(day: ReleaseDay, now = new Date()): string {
   if (day.date === null) return "No date yet";
   const to = today(now);
   const year = day.date.slice(0, 4);
-  if (day.source === "hardcover" && /-(01-01|12-31)$/.test(day.date)) {
+  if (day.source === "hardcover" && yearAlone(day.date)) {
     return `${year < to.slice(0, 4) ? "Out since" : "Out"} ${year}`;
   }
   return `${day.date <= to ? "Out since" : "Out"} ${releaseDay(day.date, now)}`;

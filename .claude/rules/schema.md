@@ -285,7 +285,16 @@ Release, test isolation) and the Hard rules a reviewer checks.
   `src/lib/book-add.ts`); anything else is a 400. The add's undo checks the
   source with the date, and a book restored from *Remove* takes the new date
   and source with no move left from the old one. `was_date` and `moved_on`
-  are the last move Hardcover made, both or neither (TASK-293 writes them).
+  are the last move Hardcover made, both or neither. **The weekly check writes
+  them** (`refreshReleases`, `src/db/backfill.ts`, TASK-293): on the backfill's
+  last page, after the series, and from *Check dates* (`checkReleaseDates`,
+  `POST /api/releases/check`), each book on Coming out with a `hardcover_id` is
+  asked at most once a week (`hardcover_cache` `release:<id>`, the book's date,
+  not an edition's). A moved date is saved with the one before it and the Eastern
+  day; a missing one is filled in, no move; none from Hardcover keeps yours. A
+  typed date is never written: its difference is derived from the cached answer
+  (`wantedReleases`), and only *Use Hardcover's date* (`swapReleaseDate`) takes
+  it, marking no move. Every answer is in before a date is written.
   Hardcover's date is an ISBN's edition's before its book's; a malformed one
   is none. A 1 January or 31 December from Hardcover often stands for the year
   alone: it is stored as given, and that it does is derived when shown. `load`

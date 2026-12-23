@@ -132,7 +132,9 @@ npm run calibre:sync        # etl/calibre_sync.py (task 4.4, D-133): the sync, b
                             # CALIBRE_SERVER_URL answers, else in the library folder. A missing column is named
                             # and skipped; the reads, the listen's date with them, wait for CALIBRE_SYNC_READS=true
                             # (the books cutover, 1.26).
-                            # Then asks the app's Hardcover backfill (4.2) with Calibre's ISBNs. Exits non-zero,
+                            # Then asks the app's Hardcover backfill (4.2) with Calibre's ISBNs, whose last page also
+                            # refreshes each series (5.43) and the dates on Coming out (5.57), each book at most
+                            # once a week. Exits non-zero,
                             # writing nothing to Calibre, when the app is down or refuses the passcode.
                             # `-- --env <file>` for other settings, `-- --no-backfill`. Talks only to the app's
                             # URL. Nightly at 03:00 (-Time HH:mm), a missed night run when the PC is next on,

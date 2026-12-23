@@ -14,6 +14,8 @@ export default function Loading() {
       </div>
       {/* The *Sort* row (task 5.48): one dropdown chip. */}
       <div className="filters list-sort" aria-hidden="true"><Bar w="10rem" className="sk-chip sk-dd" /></div>
+      {/* When dates were last checked, and *Check dates* (task 5.57). */}
+      <div className="rel-check" aria-hidden="true"><span className="sk rel-sk-check" /></div>
       {[3, 2].map((rows, g) => (
         <section key={g} aria-hidden="true">
           <Bar w={g === 0 ? "5rem" : "7rem"} className="sk-head rel-sk-head" />

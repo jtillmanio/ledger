@@ -1,16 +1,19 @@
 import Link from "next/link";
 import AddBooksButton from "@/components/AddBooksButton";
 import { BookListSort } from "@/components/BookSort";
+import CheckDates from "@/components/CheckDates";
 import EmptySlate from "@/components/EmptySlate";
 import GotIt from "@/components/GotIt";
+import HardcoverDate from "@/components/HardcoverDate";
 import BookPlace from "@/components/BookPlace";
 import { RowCover, bookInitials } from "@/components/Cover";
 import { bookHref } from "@/components/StatusBookRow";
 import { wantedReleases, type WantedRelease } from "@/db/queries";
 import { requireUserId } from "@/lib/auth";
 import { today } from "@/lib/finish-date";
-import { bookSub, releaseDay, releaseMonth, subParts } from "@/lib/format";
+import { bookSub, releaseMonth, subParts } from "@/lib/format";
 import { parseBookListSort } from "@/lib/library-sort";
+import { offersHardcoverDate, releaseShort } from "@/lib/release-date";
 
 export const dynamic = "force-dynamic";
 
@@ -40,6 +43,9 @@ function grouped(rows: WantedRelease[]): { grp: string | null; rows: WantedRelea
  *
  * The books take the Library's *Sort* (task 5.48, D-227 (2); `?sort=`, `?dir=`, nothing stored), *Release date* first,
  * its own order with its groups; any other sort is one list with no headings, each row keeping its date.
+ *
+ * Hardcover's dates are kept current by the nightly sync and *Check dates* (task 5.57, D-252), never while this
+ * renders: a row whose date moved says *was 4 May* for 30 days, and one you typed says when Hardcover's differs.
  */
 export default async function ComingOutPage({ searchParams }: {
   searchParams: Promise<{ sort?: string | string[]; dir?: string | string[] }>;
@@ -72,6 +78,7 @@ export default async function ComingOutPage({ searchParams }: {
       <div className="filters list-sort" role="group" aria-label="Order">
         <BookListSort base="/books/releases" list="releases" order={sort} />
       </div>
+      <CheckDates checkedAt={rows[0].checked_at && new Date(rows[0].checked_at).toISOString()} now={new Date().toISOString()} />
       {(sort ? [{ grp: null, rows }] : grouped(rows)).map(({ grp, rows: books }) => (
         <section key={grp ?? "sorted"} aria-labelledby={grp ? `rel-${grp}` : undefined} aria-label={grp ? undefined : "Coming out"}>
           {grp && (
@@ -89,9 +96,15 @@ export default async function ComingOutPage({ searchParams }: {
                     <span className="row-title">
                       <Link href={bookHref(b.id)} scroll={false} prefetch={false}>{b.title}</Link>
                     </span>
-                    {b.release_date && <span className="row-meta mono">{releaseDay(b.release_date, now)}</span>}
+                    {b.release_date && <span className="row-meta mono">{releaseShort(b.release_date, b.source, now)}</span>}
                   </span>
                   {bookSub(b) && <span className="row-sub"><BookPlace parts={subParts(b)} /></span>}
+                  {/* Only Hardcover's own dates move, so the old one was Hardcover's too. */}
+                  {b.was_date && <span className="row-sub rel-was">was {releaseShort(b.was_date, "hardcover", now)}</span>}
+                  {b.release_date && b.hardcover_date && offersHardcoverDate(b.release_date, b.hardcover_date, day) && (
+                    <HardcoverDate bookId={b.id} title={b.title} yours={b.release_date} theirs={b.hardcover_date}
+                      words={releaseShort(b.hardcover_date, "hardcover", now)} />
+                  )}
                 </span>
               </GotIt>
             ))}

@@ -1,14 +1,14 @@
 ---
 id: TASK-293
 title: 5.57 Coming out takes Hardcover's release date, and keeps it current (3 of 3) — the weekly check, and what the page says
-status: Ready
+status: In progress
 depends_on: [TASK-291, TASK-292]
 size: M
 model: opus
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: ca2c2b4b
 ---
 
 # TASK-293 — 5.57 Coming out takes Hardcover's release date, and keeps it current (3 of 3) — the weekly check, and what the page says
@@ -79,7 +79,30 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved by the owner in the session (2026-12-23, "approve plan with recommendations").
+
+**Decisions the Context left to the plan**
+- The date has a cache key of its own, `release:<hardcover id>`, body `{ date }`; `book:<id>` rows keep the series shape `etl/` shares.
+- A typed date's difference is read from that cached answer, whatever its age, so no page asks Hardcover.
+- *Use Hardcover's date* is not offered when Hardcover's is already past while yours is still to come, nor when it is the year alone of the year you typed. The check still reports both.
+- *was …* shows for 30 days after the move, decided in the query. When dates were last checked is the newest `release:` answer of a wanted book: derived, no new column.
+- *Check dates* never waits out a 429: it stops and says when to try again. The nightly run waits as the backfill does.
+
+**Steps**
+1. `hardcover.ts`: one cached fact per book (series, release date), 50 to a request, 7 days fresh.
+2. `backfill.ts`: `refreshReleases` on the run's last page, after the series; `checkReleaseDates` for the button. Every answer is in before anything is written; a write lands only on the row as it was read.
+3. `writes.ts` `swapReleaseDate`, `PATCH /api/releases`: *Use Hardcover's date* and its Undo. `POST /api/releases/check`.
+4. `wantedReleases` adds the source, the recent old date and Hardcover's differing date; `releasesCheckedAt`.
+5. Draw `releases` in the mockup, then the page: the year alone, *was …*, *Use Hardcover's date*, *Check dates*.
+6. Docs: `schema.md`, `COMMANDS.md`, `03-data-model.md` § the 5.57 row.
+
+**Files beyond "Files likely touched"**: `src/db/writes.ts`, `src/app/api/releases/check/route.ts`, `src/lib/release-date.ts`, `src/components/CheckDates.tsx`, `src/components/HardcoverDate.tsx`, `src/app/globals.css`, `src/app/books/releases/loading.tsx`, `docs/03-data-model.md`, `test/release-check.test.ts`.
+
+**Tests**: AC-1 (check clauses), AC-2, AC-3, AC-5 in `test/release-check.test.ts` (a counted mock client); AC-1's add clauses in `test/add-book.test.ts` and `test/e2e/releases.spec.ts` (built by TASK-291 and TASK-292); AC-4 there and in the browser; AC-6 and the moved row in `test/e2e/releases.spec.ts`.
+
+**Risk**: a book added by ISBN took its edition's date; the check asks for the book's, so the two can differ and read as a move.
+
+**Size**: over 8 files, kept whole: it is already part 3 of 3 and has no schema change.
 
 ## Review log
 

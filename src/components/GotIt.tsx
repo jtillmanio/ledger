@@ -4,18 +4,8 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Menu from "@/components/Menu";
 import { useUndo } from "@/components/Undo";
+import { releasesCall } from "@/components/releasesCall";
 import { useBookWrite } from "@/components/useBookWrite";
-
-/** One call to `/api/releases` (task 5.7b): *Remove* or its undo. Throws on anything but 2xx, with the server's words. */
-async function releasesCall(method: "DELETE" | "POST", body: object): Promise<void> {
-  const res = await fetch("/api/releases", {
-    method, headers: { "content-type": "application/json" }, body: JSON.stringify(body),
-  });
-  if (!res.ok) {
-    const { error } = (await res.json().catch(() => ({}))) as { error?: string };
-    throw new Error(error ?? "the server refused it");
-  }
-}
 
 /**
  * A *Coming out* row, its **Got it** and its `⋯` (task 5.7, D-35; task 5.7b, D-185). The row's text is the
@@ -94,7 +84,7 @@ export default function GotIt({ bookId, title, children }: { bookId: string; tit
 
   if (gone) return null;
   return (
-    <article ref={row} className="row book-row rel-row">
+    <article ref={row} data-book={bookId} className="row book-row rel-row">
       {children}
       <span className="rel-got">
         <span className="rel-verbs">
