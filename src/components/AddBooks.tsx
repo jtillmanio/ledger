@@ -19,7 +19,7 @@ import {
   COMING_OUT, destinationOf, MAX_PICKED, OWNED_CHOICES, OWNED_HAVE, OWNED_NAMES, shelfLabel, targetName, undoAdd, WANT_HAVE,
   WANT_NAMES, type HandStart, type Target,
 } from "@/lib/book-add";
-import { authorList, hadWords, renamed, renamedChoice, type Chosen, type NamedBook, type TypedName } from "@/lib/book-choice";
+import { authorList, hadWords, renamed, renamedChoice, type Chosen, type NamedBook, type TypedName, hardcoverItem } from "@/lib/book-choice";
 import { MAX_FIELD } from "@/lib/book-parse";
 import type { HardcoverBook } from "@/lib/hardcover";
 import { collectionHref } from "@/lib/collection";
@@ -90,8 +90,7 @@ const STATUS: Record<string, string> = {
  * (task 5.55, TASK-287, D-250). The choice is held here, so it lasts across
  * searches, lists, modes and destinations while the sheet is open, and
  * `ChoiceBar` adds all of it in one request (`POST /api/books/bulk`, 100 at
- * most) with one toast and one Undo. A failed add keeps the choice. That add
- * takes no inbox note.
+ * most) with one toast and one Undo. A failed add keeps the choice.
  *
  * A Hardcover result's title and author can be yours (task 5.56): the name is held
  * here by Hardcover id, so it goes with that book however it is added, its button,
@@ -103,8 +102,9 @@ const STATUS: Record<string, string> = {
  * each add; on the full page, *Paste a list* goes on to To read as before.
  *
  * Opened from an inbox note's **Resolve** (task 1.4b), Search starts with the
- * note's text in it, and the first Search or By hand add that goes through
- * resolves the note in its own transaction; undoing that add reopens it.
+ * note's text in it, and the first Search or By hand add that goes through,
+ * one book or the checked ones (task 5.55b), resolves the note in its own
+ * transaction, into the first book checked; undoing that add reopens it.
  */
 export default function AddBooks({ initial, close, onHeading, query = "", note = null, hand: start = null }: {
   initial: Target;
@@ -364,14 +364,7 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
       return false;
     }
     setBusy(key);
-    const item = pick.kind === "library" ? { use: pick.book.id } : {
-      hardcover: {
-        hardcoverId: pick.book.hardcoverId, title: pick.book.title, authors: pick.book.authors,
-        year: pick.book.year, pages: pick.book.pages, coverUrl: pick.book.coverUrl,
-        ...(pick.book.hardcoverTitle !== undefined && { hardcoverTitle: pick.book.hardcoverTitle }),
-        ...(pick.book.hardcoverAuthor !== undefined && { hardcoverAuthor: pick.book.hardcoverAuthor }),
-      },
-    };
+    const item = pick.kind === "library" ? { use: pick.book.id } : { hardcover: hardcoverItem(pick.book) };
     const result = await send(item, day, key, goes);
     setBusy(null);
     if (result) {
@@ -459,6 +452,7 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
             return day ? { ...c.item, releaseDate: day.date, ...(day.source && { releaseSource: day.source }) } : c.item;
           }),
           destination: destinationOf(goes),
+          ...(noteId !== null && { note: noteId }),
         }),
       });
       if (res.status === 409 || res.status === 400) {
@@ -469,7 +463,10 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
         return;
       }
       if (!res.ok) throw new Error(String(res.status));
-      addedSeveral(await res.json() as Extract<PickedResult, { ok: true }>, sent, goes);
+      const result = await res.json() as Extract<PickedResult, { ok: true }>;
+      // A note is resolved once: later adds here are plain adds.
+      setNoteId(null);
+      addedSeveral(result, sent, goes);
     } catch {
       setChosenError("Couldn't add them.");
     } finally {
@@ -483,6 +480,7 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
     const written = new Set([...result.created, ...result.added]);
     const kept = new Set(result.books.map((b) => b.bookId).filter((id) => !written.has(id))).size;
     const had = kept > 0 ? `${kept} ${hadWords(goes)}` : "";
+    const fromNote = result.note == null ? "" : "inbox note resolved";
     const shelf = result.newShelf && goes.kind === "new_shelf" && result.destination.kind === "shelf"
       ? { id: result.destination.shelfId, name: shelfLabel(goes.name) } : null;
     const marks = sent.flatMap((c, i) => (result.books[i] ? [{ key: c.key, bookId: result.books[i].bookId }] : []));
@@ -494,18 +492,19 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
     setWheres((w) => ({ ...w, ...Object.fromEntries(marks.map((m) => [m.key, goes])) }));
     setAdded((a) => ({ ...a, ...Object.fromEntries(marks.map((m) => [m.key, m.bookId])) }));
     if (written.size === 0) {
-      notify("Already in your library", had);
+      notify("Already in your library", [had, fromNote].filter(Boolean).join(" · "));
     } else {
       const { destination, created, added: wrote, statused, promoted, unparked, got, dates } = result;
       const entry: AddedEntry = {
         destination, created, added: wrote, statused, promoted, unparked,
         ...(shelf && { newShelf: true }), ...(got && { got }), ...(dates && { dates }),
       };
+      const reopen = result.note == null ? undefined : { id: result.note, bookId: result.books[0].bookId };
       push({
         label: `Added ${written.size} to ${targetName(goes)}`,
-        detail: [had, shelf && "new shelf"].filter(Boolean).join(" · "),
+        detail: [had, shelf && "new shelf", fromNote].filter(Boolean).join(" · "),
         undo: async () => {
-          await undoAdd(entry);
+          await undoAdd(entry, reopen);
           const keys = new Set(marks.map((m) => m.key));
           const others = <T,>(of: Record<string, T>) => Object.fromEntries(Object.entries(of).filter(([k]) => !keys.has(k)));
           setOutcomes(others);

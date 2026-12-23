@@ -62,19 +62,24 @@ export function renamedChoice(c: Chosen, name: Pick<TypedName, "title" | "author
   return { ...c, title: hardcover.title, author: authorList(hardcover.authors), item: { hardcover } };
 }
 
+/**
+ * The fields of a Hardcover book an add saves, its series and place among them: one builder for a result's own button and
+ * the checked books' bar, so both save the same (task 5.55b).
+ */
+export function hardcoverItem(book: NamedBook): HardcoverItem {
+  const { hardcoverId, title, authors, year, pages, coverUrl, series, position, hardcoverTitle, hardcoverAuthor } = book;
+  return {
+    hardcoverId, title, authors, year, pages, coverUrl, series, position,
+    ...(hardcoverTitle !== undefined && { hardcoverTitle }), ...(hardcoverAuthor !== undefined && { hardcoverAuthor }),
+  };
+}
+
 /** A Hardcover book, a search's or a list's: yours when it says so, else only the fields the add saves. */
 export function chosenOf(book: NamedBook & { library?: LibraryMatch | null }): Chosen {
   const author = authorList(book.authors);
   const dated = book.releaseDate ? { releaseDate: book.releaseDate } : {};
   if (book.library) return { ...chosenLibrary(book.library.id, book.title, author), ...dated };
-  const { hardcoverId, title, authors, year, pages, coverUrl, series, position, hardcoverTitle, hardcoverAuthor } = book;
-  return {
-    key: `hc:${hardcoverId}`, title, author, ...dated,
-    item: { hardcover: {
-      hardcoverId, title, authors, year, pages, coverUrl, series, position,
-      ...(hardcoverTitle !== undefined && { hardcoverTitle }), ...(hardcoverAuthor !== undefined && { hardcoverAuthor }),
-    } },
-  };
+  return { key: `hc:${book.hardcoverId}`, title: book.title, author, ...dated, item: { hardcover: hardcoverItem(book) } };
 }
 
 /** Statuses that are no obstacle: an add moves a book out of Unlisted (task 1.21, D-86) and Parked (task 5.15, D-105). */

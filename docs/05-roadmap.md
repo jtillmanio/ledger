@@ -7318,7 +7318,7 @@ it is converted.
     owned; each checkbox is named for its book and 44px on the phone; axe
     passes.
 
-- ☐ 5.55b **Adding one and adding several save the same** · S. From TASK-287
+- ☑ 5.55b **Adding one and adding several save the same** · S. From TASK-287
   (5.55, PR #528). The two adds in Add books' Search differ in two places. Not a
   cutover gate. Depends on 5.55.
   - **The series.** Adding several saves a Hardcover book's series and number; a
