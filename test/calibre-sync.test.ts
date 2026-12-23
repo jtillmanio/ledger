@@ -1112,6 +1112,14 @@ describe("a book removed from Coming out turns up in Calibre (task 5.7c)", () =>
     expect(result.report.in.map((c) => c.bookId)).toEqual(["strength-of-the-few"]);
   });
 
+  it("of two removed books with one name, restores the one an add would", async () => {
+    await book({ id: "strength-of-the-few-x", title: "The Strength of the Few", authorId: "james-islington" });
+    await sql`INSERT INTO releases (book_id, release_date) VALUES ('strength-of-the-few-x', NULL)`;
+    await sql`UPDATE books SET deleted_at = now() WHERE id = 'strength-of-the-few-x'`;
+    await sync(payloadOf([rec]));
+    expect((await rows()).filter((r) => !r.removed).map((r) => r.id)).toEqual(["strength-of-the-few"]);
+  });
+
   it("a live book matched while the removed one holds the Calibre id: skipped as removed, neither changed", async () => {
     await sql`UPDATE books SET calibre_id = 30`;
     await book({ id: "strength-of-the-few-x", title: "The Strength of the Few", authorId: "james-islington" });

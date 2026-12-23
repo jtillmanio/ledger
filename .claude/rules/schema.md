@@ -152,9 +152,9 @@ Release, test isolation) and the Hard rules a reviewer checks.
   `books.summary` (task 3.5, TASK-078; none is NULL, Calibre winning), and
   the ISBN loads nothing until `books.isbn` is approved.
   **A book removed from Coming out comes back** (task 5.7c): where no live book
-  matches, the sync matches the removed ones as it does live ones (`cleanKey`,
-  not the adds' `lower()`; its Calibre id too) and restores the row, never a
-  second one.
+  matches, the sync looks for a removed one by its Calibre id, its title and
+  author (`cleanKey`, not the adds' `lower()`) or a source's name, and restores
+  that row. A near spelling of a removed book is not held: it is a new book.
   **The one exception: a title or author you typed** (task 5.56, D-251,
   amending D-87). `books.title_by_hand` and `books.author_by_hand` mark a name
   as yours, and no sync, backfill or refresh replaces it.

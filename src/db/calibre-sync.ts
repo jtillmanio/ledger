@@ -31,9 +31,10 @@
  *   Ledger book to Calibre's spelling and gives it the id, a `separate` creates
  *   the book. Two Calibre books on one Ledger book wait too.
  * - a book *Remove* took off Coming out (soft-deleted, its release kept, no
- *   status) comes back when no live book matches the record, found as a live
- *   one is (`cleanKey`, never `lower()` as the adds compare), by its Calibre id
- *   too, and is then a matched book, listed under *in* (task 5.7c);
+ *   status) comes back when no live book matches the record, by its Calibre id,
+ *   its title and author (`cleanKey`, never `lower()` as the adds compare) or a
+ *   source's name for it, and is then a matched book, listed under *in* (task
+ *   5.7c). A near spelling of a removed book is not held;
  * - a comic is skipped (the Ledger keeps comics as issues), as is any other book
  *   the Ledger removed; a record repeating an earlier one's title and author is
  *   skipped, as calibre.py skips it.
@@ -280,7 +281,8 @@ function planRun(
   const index = new LedgerIndex(live, sources);
   const byId = new Map(live.map((b) => [b.id, b]));
   // Books removed from Coming out, matched only where no live book is (task 5.7c).
-  const waited = ledger.filter((b) => b.wanted).sort((a, b) => (a.id < b.id ? -1 : 1));
+  // Highest id first: the index keeps the last of two with one name, so the lowest, the one an add restores.
+  const waited = ledger.filter((b) => b.wanted).sort((a, b) => (a.id < b.id ? 1 : -1));
   const away = new LedgerIndex(waited, sources);
   const awayById = new Map(waited.map((b) => [b.id, b]));
   const removed = new Set(ledger.filter((b) => b.deleted && !b.wanted && b.calibreId != null).map((b) => b.calibreId!));
