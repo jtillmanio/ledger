@@ -26,6 +26,8 @@ From a series' page or the planning sheet you see what finishing it takes, and p
 - The button on the page says both halves in words: *Put 2 in Q1 2027 and 3 in 2027*.
 - The series page is measured (0.14e): load the sheet's code when it opens.
 - The browser suite is near its ceiling (D-161, 6 min a shard): prove in vitest what vitest can, keep new specs to what needs a browser, and read CI's `e2e-budget` summary.
+- *From TASK-304 (5.63, PR #534):* `GET /api/plan/series?series=&period=` answers `SeriesFinish` (`src/db/queries.ts`): `books` with a `state` and `notOut`, `left`, `toPlan`, `split`, `outOfOrder`, `quarters` and `waiting`. `POST` takes `{ series, period, quarter, year }`, every book left to plan in series order; its undo is `DELETE /api/plan/draft`. A closed quarter, or a series changed since, is a 409. As the line moves, call `outOfOrder` and `finishTotal` (`src/lib/finish-series.ts`, no database import).
+- *From TASK-304 (5.63, PR #534):* `outOfOrder` names each planned book once, with only the first earlier book it comes before. `quarters` counts every book left to read, the planned ones too, so its words are `left`'s, not `toPlan`'s.
 - Decisions: D-253, D-34, D-144, D-210, D-230. Rules: `.claude/rules/ui.md`. Design: `design/mockups.html` § `plan` (TASK-294). Hard rule 6.
 
 ## Acceptance criteria

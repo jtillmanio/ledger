@@ -121,6 +121,15 @@ describe("a mixed list (AC-5)", () => {
   });
 });
 
+describe("a Parked book the list didn't offer (5.63)", () => {
+  it("with unpark off, one parked since is named and nothing is written, checked under the write's own locks", async () => {
+    const before = await everything();
+    await expect(w.placeMany(USER, [{ bookId: "a", period: Q1 }, { bookId: "parked", period: "2027" }], { unpark: false }))
+      .rejects.toThrow("Title parked is parked. Nothing was added.");
+    expect(await everything()).toBe(before);
+  });
+});
+
 describe("what a book already had", () => {
   it("a Read book's On deck row from a read finished there stays: the reread gets a row of its own", async () => {
     await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${USER}, 'read', 'on_deck', 4)`;

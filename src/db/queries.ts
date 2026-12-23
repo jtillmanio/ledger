@@ -7,6 +7,9 @@ import { FRESH_DAYS } from "@/lib/metron";
 import type { Row } from "postgres";
 import { DEFAULT_WORDS_PER_PAGE } from "@/lib/book-add";
 import { PLAN_LENGTHS, type PlanFilters, type PlanLength, type PlanOwned, type PlanSeries, type PlanSlot } from "@/lib/plan-filters";
+import {
+  type FinishBook, finishTotal, type FinishTotal, isLeft, type OutOfOrder, outOfOrder, restYear, type SeriesFacts, type Split, splitSeries, waitsForMore,
+} from "@/lib/finish-series";
 import { type Draft, type DraftBook, type DraftPick, draftQuarter, type Swap, swapPick } from "@/lib/plan-draft";
 import { fillRecipe, type FilledSlot, meetsSlot, type RecipeBook, type RecipeSlot } from "@/lib/plan-recipe";
 import { parseBookListSort, parseSort, type BookList, type Dir, type Sort } from "@/lib/library-sort";
@@ -15,7 +18,7 @@ import type { ListSort } from "@/lib/list-sort";
 import { decisionState, type RailBook } from "@/lib/plan-rail";
 import {
   DEFAULT_PLAN_VIEW, DEFAULT_SETTINGS, DEFAULT_SUGGEST_AUTHOR_YEARS, isPlanView, periodCapacity, type ReadingSettings,
-  type SavedSettings,
+  type SavedSettings, wordsPerYear,
 } from "@/lib/settings";
 import { DEFAULT_PLAN_OPENS_WEEKS, quarterAfter, quarterOf, reminderQuarter } from "@/lib/plan-open";
 import { today } from "@/lib/finish-date";
@@ -3901,6 +3904,91 @@ export async function quarterSwap(
   if (!swap) return null;
   const above = draft.slice(0, draft.indexOf(out)).flatMap((id) => start.pool.find((b) => b.id === id) ?? []);
   return { ...swap, pick: swap.pick && pickRow(swap.pick, above, start.slots) };
+}
+
+/**
+ * A series' live books in its page's order (`series_position`, none last, then title), each as finishing the series
+ * sees it (src/lib/finish-series.ts), and what the sources say of its length; null for no such series. Read and DNF
+ * books are in it, as `done`. A planned book shows its earliest period; a Read one's rows are never looked at, so a
+ * planned reread, and a reread pass, are no part of this (5.63). Words are `plan_book_words`' rule.
+ */
+export async function seriesToFinish(
+  userId: string, seriesId: string, today: string,
+): Promise<{ id: string; name: string; facts: SeriesFacts; books: FinishBook[] } | null> {
+  const [row] = await sql<{ id: string; name: string; facts: SeriesFacts; books: FinishBook[] }[]>`
+    SELECT s.id, s.name,
+           json_build_object('hardcoverComplete', s.hardcover_complete, 'hardcoverMainBooks', s.hardcover_main_books,
+                             'totalBooks', s.total_books) AS facts,
+           COALESCE((
+             SELECT json_agg(json_build_object(
+               'id', b.id, 'title', b.title, 'position', b.series_position, 'words', ${bookWords()},
+               'estimated', CASE WHEN b.word_count IS NOT NULL THEN COALESCE(b.word_count_source = 'estimated', false)
+                                 ELSE b.page_count >= 50 IS TRUE END,
+               'state', CASE WHEN st.status IN ('read', 'dnf') THEN 'done'
+                             WHEN st.status IN ('reading', 'listening') THEN 'in_hand'
+                             WHEN st.status = 'parked' THEN 'parked'
+                             WHEN pl.level <> 'on_deck' THEN 'planned'
+                             WHEN n.not_out THEN 'not_out'
+                             ELSE 'plan' END,
+               'period', pl.period, 'ordinal', pl.ordinal, 'notOut', n.not_out)
+               ORDER BY b.series_position NULLS LAST, b.title, b.id)
+             FROM books b
+             LEFT JOIN book_status st ON st.book_id = b.id AND st.user_id = ${userId}
+             LEFT JOIN reading_settings rs ON rs.user_id = ${userId}
+             LEFT JOIN releases rl ON rl.book_id = b.id
+             LEFT JOIN LATERAL (
+               SELECT pp.period, pp.level, pp.ordinal FROM plan_period pp
+               WHERE pp.user_id = ${userId} AND pp.book_id = b.id
+               ORDER BY pp.level = 'on_deck', pp.year, pp.quarter NULLS LAST
+               LIMIT 1
+             ) pl ON true
+             -- A release after today (dates compare as text, never cast), or on Coming out with no date.
+             CROSS JOIN LATERAL (
+               SELECT (st.status IS NULL OR st.status NOT IN ('reading', 'listening', 'read', 'dnf'))
+                      AND COALESCE(rl.release_date > ${today}, rl.book_id IS NOT NULL AND st.status IS NULL) AS not_out
+             ) n
+             WHERE b.series_id = s.id AND b.deleted_at IS NULL), '[]'::json) AS books
+    FROM book_series s WHERE s.id = ${seriesId}`;
+  return row ?? null;
+}
+
+/** What finishing a series takes, and the split offered (task 5.63). */
+export type SeriesFinish = {
+  id: string; name: string;
+  /** The quarter asked for, its room, and the bare year the rest goes in. */
+  period: string; room: number; year: string;
+  /** Its books neither read nor DNF, in series order. */
+  books: FinishBook[];
+  /** Left to read: every one but a Parked book and one not out; and of those, the ones left to plan. */
+  left: FinishTotal; toPlan: FinishTotal;
+  split: Split; outOfOrder: OutOfOrder[];
+  /** How many quarters `left` takes if you read nothing else: its words over a full quarter's capacity, rounded up. */
+  quarters: number;
+  /** It has a book still to come (`waitsForMore`, 5.43). */
+  waiting: boolean;
+};
+
+/**
+ * *Finish this series* (task 5.63, TASK-304, F-65, D-253): what is left of it, how long that takes, and which books go in
+ * `period` (a quarter) and which in the bare year; null for no such series. Writes nothing; derived on every call (hard
+ * rule 2). A full quarter is `plan_capacity_on`'s for a quarter you aren't in: the one you're in counts only its days left.
+ */
+export async function seriesFinish(userId: string, seriesId: string, period: string, today: string): Promise<SeriesFinish | null> {
+  if (!/^\d{4}-Q[1-4]$/.test(period)) throw new Error(`not a quarter: ${period}`);
+  const [series, room, settings] = await Promise.all([
+    seriesToFinish(userId, seriesId, today), planRoom(userId, period, today), readingSettings(userId),
+  ]);
+  if (!series) return null;
+  const books = series.books.filter((b) => b.state !== "done");
+  const left = finishTotal(books.filter(isLeft));
+  const split = splitSeries(books, room);
+  return {
+    id: series.id, name: series.name, period, room, year: restYear(period), books, left,
+    toPlan: finishTotal(books.filter((b) => b.state === "plan")),
+    split, outOfOrder: outOfOrder(books, split, period),
+    quarters: Math.ceil(left.words / (wordsPerYear(settings, Number(period.slice(0, 4))) / 4)),
+    waiting: waitsForMore(series.books, series.facts),
+  };
 }
 
 /** The volume map's size for Settings' *N rules · M series* (task 2.0): derived, never stored. */

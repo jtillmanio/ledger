@@ -30,6 +30,7 @@ let w: typeof import("../src/db/writes");
 let planRoute: typeof import("../src/app/api/plan/route");
 let rebalance: typeof import("../src/app/api/plan/rebalance/route");
 let draft: typeof import("../src/app/api/plan/draft/route");
+let series: typeof import("../src/app/api/plan/series/route");
 let books: typeof import("../src/app/api/books/route");
 let bulk: typeof import("../src/app/api/books/bulk/route");
 let appSql: { end: () => Promise<void> };
@@ -41,6 +42,7 @@ beforeAll(async () => {
   planRoute = await import("../src/app/api/plan/route");
   rebalance = await import("../src/app/api/plan/rebalance/route");
   draft = await import("../src/app/api/plan/draft/route");
+  series = await import("../src/app/api/plan/series/route");
   books = await import("../src/app/api/books/route");
   bulk = await import("../src/app/api/books/bulk/route");
   appSql = (await import("../src/db")).sql;
@@ -172,6 +174,23 @@ describe("every way in refuses a closed quarter, naming the day it opens (AC-4)"
     clock.day = "2026-12-01";
     expect((await draft.DELETE(req("DELETE", { undo: opened.body.undo }))).status).toBe(200);
     expect(await planRows()).toEqual(before);
+  });
+
+  it("a series split over 2027-Q1 and 2027 answers 409 naming 18 Dec, asked or accepted, and neither half is placed (5.63)", async () => {
+    await sql`INSERT INTO book_series (id, name) VALUES ('s', 'Series')`;
+    await sql`UPDATE books SET series_id = 's', series_position = CASE id WHEN 'a' THEN 1 ELSE 2 END WHERE id IN ('a', 'b')`;
+    const before = await planRows();
+    const closed = { reason: "closed", period: "2027-Q1", opensOn: "2026-12-18" };
+    const asked = await answer(await series.GET(new Request("http://ledger.test/api?series=s&period=2027-Q1")));
+    expect(asked).toMatchObject({ status: 409, body: closed });
+    const body = { series: "s", period: "2027-Q1", quarter: ["a"], year: ["b"] };
+    expect(await answer(await series.POST(req("POST", body)))).toMatchObject({ status: 409, body: closed });
+    // The rest goes in a bare year, always open, but the split was for a quarter that isn't.
+    expect(await answer(await series.POST(req("POST", { ...body, quarter: [], year: ["a", "b"] })))).toMatchObject({ status: 409, body: closed });
+    expect(await planRows()).toEqual(before);
+
+    clock.day = "2026-12-18";
+    expect((await series.POST(req("POST", body))).status).toBe(200);
   });
 
   it("the undo of a move out of a closed quarter puts the book back at its ordinal", async () => {
