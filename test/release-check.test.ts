@@ -204,6 +204,19 @@ describe("who is asked, and what runs it (AC-5)", () => {
     expect(await release("removed")).toMatchObject({ release_date: "2027-05-04" });
   });
 
+  it("a removed book added again is asked afresh: an answer older than the add never moves its date back", async () => {
+    await wanted("Again", 1, "2027-05-04", "hardcover");
+    dates = { 1: "2027-05-04" };
+    await run();
+    await sql`UPDATE books SET deleted_at = now() WHERE id = 'Again'`;
+    const w = await import("../src/db/writes");
+    const hand = { title: "Again", author: "An Author", series: null, position: null, pages: null, words: null };
+    expect(await w.addBook(USER, { hand }, { kind: "release", date: "2027-06-01", source: "hardcover" })).toMatchObject({ ok: true, bookId: "Again" });
+    dates = { 1: "2027-06-01" };
+    expect(await run()).toMatchObject({ asked: 1, changed: [] });
+    expect(await release("Again")).toEqual({ release_date: "2027-06-01", source: "hardcover", was_date: null, moved_on: null });
+  });
+
   it("the backfill's last page runs it: a dry run changes no releases row, a real one writes, and an earlier page doesn't", async () => {
     await wanted("moved", 1, "2027-05-04", "hardcover");
     dates = { 1: "2027-06-01" };

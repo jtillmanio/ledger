@@ -3476,6 +3476,11 @@ async function writeDestination(
     // book, so the add's date and source replace those, with no move left from the old one (task 5.57), and its undo
     // finds the date it wrote. One update per day and source.
     const revived = wanted.filter((id) => created.includes(id) && !wrote.has(id));
+    // Hardcover's cached date may be older than the one just added: forgotten, so the next check asks again (TASK-293).
+    if (revived.length) {
+      await tx.delete(hardcoverCache).where(inArray(hardcoverCache.key,
+        tx.select({ key: sql<string>`'release:' || ${books.hardcoverId}` }).from(books).where(inArray(books.id, revived))));
+    }
     for (const { day, ids: group } of byDay(revived, dayOf)) {
       for (const r of await tx.update(releases)
         .set({ releaseDate: day.date, source: day.source ?? null, wasDate: null, movedOn: null })

@@ -1812,7 +1812,6 @@ export async function wantedReleases(userId: string, today: string, sort?: unkno
   `;
 }
 
-
 /** A book on the Collection page (task 5.54). */
 export type CollectionBook = {
   id: string; title: string; author: string | null; author_id: string | null;
