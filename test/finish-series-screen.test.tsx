@@ -280,6 +280,12 @@ describe("from the planning sheet", () => {
     await plan("2027", 2);
     await enter();
     expect(calls("GET").map((c) => c.url)).toContain("/api/plan/series?series=s&period=2027-Q2");
+    // A year's sheet has no *Draft my quarter* for the Undo to leave focus on: its heading takes it.
+    await press("Put 2 in Q2 and 2 in 2027");
+    act(() => container.querySelector<HTMLElement>(".pd-added button")!.click());
+    await flush();
+    expect(container.querySelector(".pd-added")).toBeNull();
+    expect(document.activeElement).toBe(heading());
     act(() => root.unmount());
     root = createRoot(container);
     await plan("2027", 0);

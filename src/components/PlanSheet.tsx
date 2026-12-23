@@ -840,6 +840,8 @@ function PlanBody({ target, figures, onDone, finish, onFinish, onBack }: {
     }
   }
 
+  const sheetHeading = () => body.current?.closest(".sheet, .plan-side")?.querySelector<HTMLElement>("h2") ?? null;
+
   useEffect(() => {
     if (!focusFilter.current) return;
     focusFilter.current = false;
@@ -849,7 +851,9 @@ function PlanBody({ target, figures, onDone, finish, onFinish, onBack }: {
   useEffect(() => {
     const to = focusDraft.current;
     if (!to) return;
-    const el = to === "draft" ? draftButton.current : addedUndo.current;
+    // A year's sheet has no *Draft my quarter*: its heading.
+    const el = to === "added" ? addedUndo.current
+      : draftButton.current ?? (quarter && !quarter.opensOn ? null : sheetHeading());
     if (!el) return;
     focusDraft.current = null;
     el.focus();
@@ -858,18 +862,23 @@ function PlanBody({ target, figures, onDone, finish, onFinish, onBack }: {
   // *Finish this series* opened: its heading takes focus. Closed: the ⋯ it came from, or the line's Undo once it planned.
   const finishOpen = finish !== null;
   useEffect(() => {
-    const heading = body.current?.closest(".sheet, .plan-side")?.querySelector<HTMLElement>("h2");
     if (finishOpen) {
-      heading?.focus();
+      sheetHeading()?.focus();
       return;
     }
     const from = finishFrom.current;
     if (!from) return;
     finishFrom.current = null;
+    // The browser's Back can be drawn before the line is: the line's Undo takes focus when it comes.
+    if (from.planned) {
+      if (addedUndo.current) addedUndo.current.focus();
+      else focusDraft.current = "added";
+      return;
+    }
     // The row may have been drawn again meanwhile (the search answered): its ⋯ wherever the book is now, else the heading.
     const again = () => [...body.current?.querySelectorAll<HTMLElement>(".ps-row") ?? []]
       .find((li) => li.dataset.book === from.book)?.querySelector<HTMLElement>(".menubtn");
-    ((from.planned ? addedUndo.current : null) ?? (from.opener.isConnected ? from.opener : again() ?? heading))?.focus();
+    (from.opener.isConnected ? from.opener : again() ?? sheetHeading())?.focus();
   }, [finishOpen]);
 
   // A row beneath stays while the row above is placed, or while it or one beneath it is placed (task 5.51).

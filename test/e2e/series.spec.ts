@@ -31,7 +31,7 @@
 //
 // The series and books are made here, under E2E ids no other spec uses, and removed after the last test.
 // The database holds real series too, so rows are found by name, never by index on the whole list.
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { E2E_USER } from "../../scripts/lib/e2e.mjs";
@@ -872,15 +872,25 @@ test("5.63 Check, AC-5, AC-6: from the series page and from planning, the line m
       await search.fill("E2E Fs Book 2");
       await expect(p.locator("section.ps-matches")).toBeVisible();
       const more = p.getByRole("button", { name: "More for E2E Fs Book 2" });
+      const back = p.getByRole("button", { name: "Back to planning" });
+      const tall = async (control: Locator) =>
+        expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(phone ? 44 : 24);
       const enter = async () => {
         await more.press("Enter");
-        await page.getByRole("menuitem", { name: "Finish this series" }).press("Enter");
+        const item = page.getByRole("menuitem", { name: "Finish this series" });
+        await tall(item);
+        await item.press("Enter");
         await offered();
       };
+      await tall(more);
       await enter();
       await expect(search).toBeHidden();
       await expectNoAxeViolations(page, AXE);
-      await p.getByRole("button", { name: "Back to planning" }).click();
+      // The way back is above the heading, and Shift+Tab reaches it.
+      await page.keyboard.press("Shift+Tab");
+      await expect(back).toBeFocused();
+      await tall(back);
+      await page.keyboard.press("Enter");
       await expect(more).toBeFocused();
       await expect(search).toHaveValue("E2E Fs Book 2");
       if (phone) {
