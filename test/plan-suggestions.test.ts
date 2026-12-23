@@ -1069,6 +1069,18 @@ describe("5.59: better reasons", () => {
         ["01", "02"].map((n) => [`${id}-${n}`, `Like Title ${id}, #${rank} in ${year}`])));
     });
 
+    it("AC-2: with nine taken, the next favourite's turn of two is cut at the tenth, and its other book falls below", async () => {
+      for (let i = 1; i <= 6; i++) {
+        await favourite(`f${i}`, `Genre f${i}`, 2026, i);
+        await toRead(`f${i}-`, i === 1 ? 1 : 2, `Genre f${i}`);
+      }
+      const rows = await q.planSuggestions(USER, T, DAY);
+      expect(like(rows).map(([id]) => id)).toEqual(
+        ["f1-01", "f2-01", "f2-02", "f3-01", "f3-02", "f4-01", "f4-02", "f5-01", "f5-02", "f6-01"]);
+      expect(groupOf(rows, "f6-02")).toHaveLength(1);
+      expect(groupOf(rows, "f6-02")).not.toContain("like_favourites");
+    });
+
     it("AC-3: a book like both A and B is listed once, and B still gets two rows", async () => {
       await favourite("fa", "Fantasy", 2026, 1);
       await favourite("fb", "Horror", 2025, 3);
