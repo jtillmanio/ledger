@@ -1,7 +1,7 @@
 ---
 id: TASK-292
 title: 5.57 Coming out takes Hardcover's release date, and keeps it current (2 of 3) — the add shows the date, or says there is none
-status: In progress
+status: Review
 depends_on: [TASK-287, TASK-291]
 size: M
 model: sonnet
@@ -35,7 +35,7 @@ Adding a book to Coming out fills in its release date, and says so plainly when 
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves the browser half's add):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves the browser half's add):
 (proposed; the owner agrees it by merging or edits it first)
 `npm test`, with invented Hardcover answers: adding a result dated
 2027-05-04 to *Coming out* writes that date with source `hardcover`; a
@@ -47,11 +47,11 @@ asked less than 7 days ago makes no request; a 429 stops the run and keeps
 every date. In the browser (0.11) at 390 and 1280px: the date shows before
 the add; the dateless result asks for a date or *No date yet*; a moved
 book's row reads *was 4 May*; nothing resolves to `--danger`; axe passes.
-- [ ] AC-2: Given a dated result, one tap adds it with that date and the toast names the date.
-- [ ] AC-3: Given a dateless result, its add writes nothing until a date or *No date yet* is chosen, and the line is tied to the field for a screen reader.
-- [ ] AC-4: Given three checked results, one dateless, choosing *No date yet* for it adds all three in one add with one Undo.
-- [ ] AC-5: Given another destination, no result shows a release date.
-- [ ] AC-6: The date on a result and its field: the UX floor (`docs/04-design.md` § 10) is met: the missing date said in words and not by colour alone, 44px controls on the phone, a labelled date field; contrast holds in light and dark; nothing resolves to `--danger`; screenshots at each `ui.viewports` width.
+- [x] AC-2: Given a dated result, one tap adds it with that date and the toast names the date.
+- [x] AC-3: Given a dateless result, its add writes nothing until a date or *No date yet* is chosen, and the line is tied to the field for a screen reader.
+- [x] AC-4: Given three checked results, one dateless, choosing *No date yet* for it adds all three in one add with one Undo.
+- [x] AC-5: Given another destination, no result shows a release date.
+- [x] AC-6: The date on a result and its field: the UX floor (`docs/04-design.md` § 10) is met: the missing date said in words and not by colour alone, 44px controls on the phone, a labelled date field; contrast holds in light and dark; nothing resolves to `--danger`; screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -72,6 +72,11 @@ book's row reads *was 4 May*; nothing resolves to `--danger`; axe passes.
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- The words for a release date are built and the Coming out page doesn't use them yet, so a date that stands for a year alone still prints as a day there → docs/tasks/TASK-293-release-date-weekly-check.md § Context
+- *Nothing resolves to `--danger`* leaves out a refused date field, which is red by design (validation), as the reviewers noted → docs/tasks/TASK-293-release-date-weekly-check.md § Context
+- A library result can't say whether Hardcover has a date for it, so its add always asks → not tracked: as it was before; TASK-293's weekly check fills a missing date in
+- ui-verifier couldn't sign in: a deny rule blocks reading `.env` for the passcode → not tracked: a permission setting, the owner's call; reported to them
 
 ## Plan
 
@@ -96,13 +101,15 @@ Approved by the owner in the /implement-task request ("approve plan with recomme
 
 _Filled by /implement-task. One line per round._
 
+Verify R1 FAIL (7: mockup frame counts and index line ranges) → fixed | Verify R2 stopped for the spec review's fix | Verify R3 PASS, 45 browser tests | Spec R1 APPROVE (a cleared field left the row saying a date the add wouldn't send → fixed, with a test) | Audit R1 PASS | PR review no issues | CI R1 PASS (533b8229) | UI not run: sign-in needs the passcode, and reading `.env` is denied; screenshots from the browser suite read at 360, 768 and 1280 instead (*Change date* off the right edge at 768 → fixed) | Verify R4 PASS | Spec R2 APPROVE (the two small fixes) | Follow-ups check APPROVE | Schema n/a
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 4
+- Review rounds: 2
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0
