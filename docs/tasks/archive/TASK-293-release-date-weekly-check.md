@@ -1,7 +1,7 @@
 ---
 id: TASK-293
 title: 5.57 Coming out takes Hardcover's release date, and keeps it current (3 of 3) — the weekly check, and what the page says
-status: Review
+status: Done
 depends_on: [TASK-291, TASK-292]
 size: M
 model: opus
@@ -111,7 +111,7 @@ Approved by the owner in the session (2026-12-23, "approve plan with recommendat
 
 ## Review log
 
-Verify R1 FAIL (query-budget.test.ts: 2 queries, 1 allowed) → fixed | Verify R2 PASS | Touched specs FAIL (releases.spec.ts:605, axe target-size: Sort's open menu half covered Check dates) → fixed, PASS | Spec R1 APPROVE | Schema R1 APPROVE (its stale-cache note fixed, with a test) | Audit R1 CHANGES (the moved row not asserted at 390) → fixed | UI not run: ui-verifier needs `.env` in the worktree, which a deny rule keeps Claude from; screenshots and the browser spec instead, not independent | Spec R2 APPROVE (the fixes, the audit's gap and the follow-ups) | Verify R3 FAIL (owner-checklist.test.ts: the new approval had no *after the switch:* reason) → fixed | CI R1 PASS | Claude PR review: no issues
+Verify R1 FAIL (query-budget.test.ts: 2 queries, 1 allowed) → fixed | Verify R2 PASS | Touched specs FAIL (releases.spec.ts:605, axe target-size: Sort's open menu half covered Check dates) → fixed, PASS | Spec R1 APPROVE | Schema R1 APPROVE (its stale-cache note fixed, with a test) | Audit R1 CHANGES (the moved row not asserted at 390) → fixed | UI not run: ui-verifier needs `.env` in the worktree, which a deny rule keeps Claude from; screenshots and the browser spec instead, not independent | Spec R2 APPROVE (the fixes, the audit's gap and the follow-ups) | Verify R3 FAIL (owner-checklist.test.ts: the new approval had no *after the switch:* reason) → fixed | Verify R4: a setup hook in follows.test.ts timed out on a busy machine (3 tests), the file PASS on its own | CI R1 PASS, R2 PASS (the close-out head) | Claude PR review: no issues
 
 ## Blocked
 
