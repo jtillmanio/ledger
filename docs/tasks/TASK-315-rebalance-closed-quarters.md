@@ -1,14 +1,14 @@
 ---
 id: TASK-315
 title: 5.34b The rebalance sheet draws the quarters that aren't open yet
-status: Ready
+status: In progress
 depends_on: [TASK-209, TASK-211]
 size: S
 model: sonnet
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: f2808b55
 ---
 
 # TASK-315 — 5.34b The rebalance sheet draws the quarters that aren't open yet
@@ -64,7 +64,35 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+_Approved by the owner on 2026-12-24 ("approve plan with recommendations"). The open question is settled as proposed: *Even out the quarters* is off, and says why, while any quarter of the year is closed._
+
+**Steps**
+
+1. `GET /api/plan/rebalance` answers `opensOn` (`closedUntil`, today, the owner's weeks): on `next` with `?period`, on each of `quarters` with `?year`.
+2. `QuarterRebalanceBody`: while `next.opensOn` is set, *Move the rest into Q1 2027* is `aria-disabled` and its line reads *Opens 18 Dec. Q1 2027 takes no books until then.* When nothing can move anyway, the line keeps saying so. A 409 for a closed quarter shows the server's reason (`refusal`).
+3. `RebalanceBody`: while any quarter is closed, *Even out the quarters* is `aria-disabled` and reads *Not until every quarter is open: Q4 opens 17 Sep.* (the last to open).
+4. The closed look is the picker's (`.pp-closed`): dashed, grey, not faded. It hangs on the option (`data-closed`), so the buttons keep one class.
+5. Redraw `design/mockups.html` § `rebalance` and re-index.
+
+**Files**
+
+- `src/app/api/plan/rebalance/route.ts`: `opensOn` in both answers
+- `src/components/RebalanceSheet.tsx`: the two options and the stale 409
+- `src/app/globals.css`: the closed look (not in *Files likely touched*; the picker's rule is there)
+- `design/mockups.html`, `design/mockups-index.md`: a closed frame and its note
+- `test/plan-opens-payload.test.ts`, `test/rebalance-closed.test.tsx` (new), `test/e2e/rebalance.spec.ts`
+
+**Test strategy**
+
+- AC-1: `test/plan-opens-payload.test.ts` (1 and 18 December), `test/rebalance-closed.test.tsx` (disabled, its day, no request; enabled when open), `test/e2e/rebalance.spec.ts` (390 and 1280px, axe, `--danger`)
+- AC-2: `test/rebalance-closed.test.tsx` and the *Even out* test in `test/e2e/rebalance.spec.ts`; the payload's days in `test/plan-opens-payload.test.ts`
+- AC-3: `test/plan-opens-payload.test.ts` (weeks changed), `test/rebalance-closed.test.tsx` (the sheet opened again)
+- AC-4: `test/rebalance-closed.test.tsx` (both sheets, a 409 after it opened)
+- AC-5: `test/e2e/rebalance.spec.ts`, screenshots at every width, light and dark
+
+**Risks:** the browser runs on the real day, so the closed next quarter is made with 0 opening weeks: closed on every day of the year.
+
+**Follow-ups:** none found while planning.
 
 ## Review log
 

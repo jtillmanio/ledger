@@ -2458,7 +2458,8 @@ a.row:focus-visible,.row:has(.row-link:focus-visible){box-shadow:var(--focus-rin
   opacity:.45;cursor:not-allowed}
 /* A quarter not open yet (task 5.34, TASK-211): its control carries its reason, *Opens 18 Mar*, as text, so it is
    not faded (the reason keeps its contrast); grey and dashed instead. Never red. */
-.pp-chip.pp-closed[aria-disabled="true"],.place-q.place-closed[aria-disabled="true"],.ps-chip.ps-closed[aria-disabled="true"]{
+.pp-chip.pp-closed[aria-disabled="true"],.place-q.place-closed[aria-disabled="true"],.ps-chip.ps-closed[aria-disabled="true"],
+.rb-opt[data-closed] .rb-go[aria-disabled="true"]{
   opacity:1;cursor:not-allowed;background:var(--surface);color:var(--muted);border-style:dashed;border-color:var(--faint-deco);box-shadow:none}
 .pp-chip.pp-closed .pp-sum,.place-closed .place-opens{color:var(--muted);font-family:inherit;font-weight:400}
 .place-closed .place-opens{margin-left:auto;font-size:.75rem}

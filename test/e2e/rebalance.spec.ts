@@ -7,6 +7,9 @@
 // loads and days, and a placement past the accepted total brings the amber back. The dashboard's strip is the
 // same rail: its overage turns grey too, and the dashboard carries no card (TASK-049 Q2). The roadmap Check's
 // write clauses are test/plan-acceptance.test.ts too. Figures are the fixture's own (D-7).
+// Task 5.34b (TASK-315, D-210): the sheet draws the quarters that aren't open yet. This year + 2's are closed on every
+// day, so its *Even out* is off and says when the last opens; with 0 opening weeks the next quarter is closed on every
+// day too, so the sheet on the quarter you're in names its day on *Move the rest*.
 //
 // The books are made here under *e2e-rb-* ids, in this year + 2 (the year switch reaches it), and this year's
 // quarter for the strip; each test starts from its own seed, and everything is removed after the last.
@@ -14,7 +17,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { E2E_USER } from "../../scripts/lib/e2e.mjs";
 import { today } from "../../src/lib/finish-date";
 import { acceptedDay } from "../../src/lib/format";
-import { evenQuarters } from "../../src/lib/plan-rail";
+import { closedUntil, DEFAULT_PLAN_OPENS_WEEKS, opensLabel, quarterAfter } from "../../src/lib/plan-open";
 import { testSql, type TestSql } from "../db";
 import {
   computedStyle, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, screenshot, tokenColour,
@@ -116,6 +119,18 @@ const sheet = (page: Page) => page.getByRole("dialog", { name: `Rebalance ${Y}` 
 const acceptButton = (page: Page) => card(page).getByRole("button", { name: "Accept as a stretch year" });
 const rebalanceButton = (page: Page) => card(page).getByRole("button", { name: `Rebalance ${Y}` });
 
+const openWeeks = () => withSql(async (sql) =>
+  (await sql<{ w: number }[]>`SELECT plan_opens_weeks AS w FROM reading_settings WHERE user_id = ${E2E_USER}`)[0]?.w ?? DEFAULT_PLAN_OPENS_WEEKS);
+/** *Even out*'s line in this year + 2, whose quarters are all closed: its before and after are test/rebalance-closed.test.tsx's. */
+const evenOff = async () => `Not until every quarter is open: Q4 opens ${opensLabel(closedUntil(q(4), DAY, await openWeeks())!)}.`;
+
+/** What the page sends to the rebalance route from here on: every write, as `METHOD body`. */
+function writes(page: Page) {
+  const sent: string[] = [];
+  page.on("request", (r) => { if (r.url().includes("/api/plan/rebalance") && r.method() !== "GET") sent.push(`${r.method()} ${r.postData()}`); });
+  return sent;
+}
+
 async function openSheet(page: Page) {
   await hydrated(rebalanceButton(page));
   await rebalanceButton(page).click();
@@ -215,7 +230,6 @@ test("Check, AC-4: an acceptance stored days ago still shows settled; a placemen
 test("AC-2: four peers of one class and one size, each with its before/after; nothing red, nothing behind; focus on the heading and back", async ({ page }) => {
   await seed();
   const year = (await figures(String(Y)))!;
-  const quarters = await Promise.all([1, 2, 3, 4].map(async (n) => (await figures(q(n)))!.planned));
   const nextBooks = (await figures(String(Y + 1)))?.books ?? 0;
   await page.goto(PAGE);
   const s = await openSheet(page);
@@ -224,14 +238,10 @@ test("AC-2: four peers of one class and one size, each with its before/after; no
 
   const moving = BOOKS.filter((b) => OVERAGE.includes(b.key)).reduce((n, b) => n + b.words, 0);
   const after = year.planned - moving;
-  const words = BOOKS.filter((b) => b.ordinal !== null).map((b) => b.words);
-  const even = [0, 0, 0, 0];
-  evenQuarters(words).forEach((n, i) => { even[n - 1] += words[i]; });
-  const thousands = (list: number[]) => list.map((w) => Math.round(w / 1000).toLocaleString("en-US")).join(" · ");
   const expected: [string, string, string, string][] = [
     ["next", `Move the overage into ${Y + 1}`, `${Y} ${k(year.planned)} → ${k(after)}. ${Y + 1} then holds ${nextBooks + OVERAGE.length} books.`, `Move ${k(moving)}`],
     ["on_deck", "Move it to On deck", `Longest first: ${title("h")} (400k) and 3 more. ${Y} → ${k(after)}. Nothing is deleted.`, "Drop 4 books"],
-    ["even", "Even out the quarters", `Q1–Q4: ${thousands(quarters)} → ${thousands(even)}. Same books, same ${k(quarters.reduce((a, b) => a + b, 0))}.`, "Even out"],
+    ["even", "Even out the quarters", await evenOff(), "Even out"],
     ["accept", `Accept ${Y} as a stretch year`, `Nothing moves. The flag clears until the plan grows past ${k(year.planned)}.`, "Accept"],
   ];
   await expect(s.locator(".rb-opt")).toHaveCount(4);
@@ -264,17 +274,26 @@ test("AC-2: four peers of one class and one size, each with its before/after; no
 });
 
 // Since task 5.34 (D-210) a quarter takes books only while it is open, and every quarter of this year + 2 is
-// closed: *Even out* would fill closed quarters, so it is refused with the reason and moves nothing. Its
-// layout (same books, same order) is test/plan-acceptance.test.ts's.
-test("Check: Even out of a year whose quarters aren't open is refused with the reason and moves nothing; Move the overage moves it whole into the next year, with an Undo", async ({ page }) => {
+// closed: *Even out* would fill closed quarters, so it is off and says why (task 5.34b). Its layout (same books,
+// same order) is test/plan-acceptance.test.ts's, and the server's refusal test/plan-closed-writes.test.ts's.
+test("Check: Even out of a year whose quarters aren't open is off with the reason and sends nothing; Move the overage moves it whole into the next year, with an Undo", async ({ page }) => {
   await seed();
   const seqBefore = await sequence();
   const q1Before = (await figures(q(1)))!;
   await page.goto(PAGE);
   let s = await openSheet(page);
-  await s.getByRole("button", { name: "Even out" }).click();
-  await expect(s.getByRole("alert")).toHaveText(new RegExp(String.raw`^× Q[1-4] ${Y} opens \d{1,2} [A-Z][a-z]{2}\.$`));
+  const sent = writes(page);
+  const even = s.getByRole("button", { name: "Even out" });
+  await expect(even).toHaveAttribute("aria-disabled", "true");
+  await expect(s.locator('.rb-opt[data-action="even"] .rb-delta')).toHaveText(await evenOff());
+  // It takes focus, and neither a press nor Enter does anything (forced: Playwright won't click aria-disabled).
+  await even.click({ force: true });
+  await even.focus();
+  await expect(even).toBeFocused();
+  await page.keyboard.press("Enter");
   await expect(s).toBeVisible();
+  await expect(s.getByRole("alert")).toHaveCount(0);
+  expect(sent).toEqual([]);
   expect(await sequence()).toEqual(seqBefore);
   expect(await figures(q(1))).toEqual(q1Before);
   await page.keyboard.press("Escape");
@@ -323,6 +342,68 @@ test("Check: the dashboard's strip hatches this year's overage with --hatch-sett
     await expect(page.locator(".decide.quarter-pace")).toHaveCount(1);
   } finally {
     await clean();
+  }
+});
+
+// Task 5.34b (TASK-315): the sheet on the quarter you're in, with the next quarter closed. 0 opening weeks close it
+// until its own first day, so it is closed on every day this runs. Sets its own viewports and themes.
+test("5.34b Check, AC-5: with the next quarter closed, Move the rest is off and says the day it opens, at every width, light and dark; nothing red, axe passes", ONCE, async ({ page }, info) => {
+  const next = quarterAfter(THIS_QUARTER);
+  const nextName = `${next.slice(5)} ${next.slice(0, 4)}`;
+  const line = `Opens ${opensLabel(closedUntil(next, DAY, 0)!)}. ${nextName} takes no books until then.`;
+  const [saved] = await withSql((sql) => sql`SELECT * FROM reading_settings WHERE user_id = ${E2E_USER}`);
+  await clean();
+  await withSql(async (sql) => {
+    await sql`DELETE FROM reading_settings WHERE user_id = ${E2E_USER}`;
+    await sql`INSERT INTO reading_settings (user_id, plan_opens_weeks) VALUES (${E2E_USER}, 0)`;
+    // Far past any quarter, so it warns whatever the day and the pace.
+    await addBook(sql, "now", 5_000_000, THIS_QUARTER, 1);
+  });
+  try {
+    await page.goto("/books");
+    const move = page.locator(".quarter-pace").getByRole("button", { name: "Move the rest…" });
+    await hydrated(move);
+    await move.click();
+    const s = page.getByRole("dialog", { name: `Rebalance ${THIS_QUARTER.slice(5)} ${NOW}` });
+    const option = s.locator('.rb-opt[data-action="next"]');
+    const button = option.getByRole("button", { name: /^Move [\d,]+k$/ });
+    await expect(button).toHaveAttribute("aria-disabled", "true");
+    await expect(button).toHaveAccessibleDescription(`Move the rest into ${nextName} ${line}`);
+
+    const sent = writes(page);
+    await button.click({ force: true });
+    await button.focus();
+    await expect(button).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(s).toBeVisible();
+    expect(sent).toEqual([]);
+
+    for (const [width, height] of [[360, 780], [390, 844], [412, 915], [768, 1024], [1024, 768], [1280, 800]]) {
+      await page.setViewportSize({ width, height });
+      await expect(option.locator(".rb-delta")).toHaveText(line);
+      await expect(option.locator(".rb-delta")).toBeVisible();
+      await expectNoHorizontalScroll(page);
+      const box = (await button.boundingBox())!;
+      expect(Math.min(box.width, box.height), `${width}px`).toBeGreaterThanOrEqual(width < 768 ? 44 : 24);
+      // Both themes: contrastFailures reads the other one too.
+      expect(await contrastFailures(page), `${width}px`).toEqual([]);
+      for (const scheme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme: scheme });
+        await screenshot(page, info, `rebalance-closed-${width}-${scheme}`);
+        // The Check's two widths.
+        if (width === 390 || width === 1280) {
+          await expectNoAxeViolations(page, AXE);
+          expect(await dangerCount(page, s), `${width}px ${scheme}`).toBe(0);
+        }
+      }
+      await page.emulateMedia({ colorScheme: "light" });
+    }
+  } finally {
+    await clean();
+    await withSql(async (sql) => {
+      await sql`DELETE FROM reading_settings WHERE user_id = ${E2E_USER}`;
+      if (saved) await sql`INSERT INTO reading_settings ${sql(saved)}`;
+    });
   }
 });
 

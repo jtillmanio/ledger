@@ -147,7 +147,7 @@ describe("Move the rest… on the quarter (AC-1)", () => {
     expect(status).toBe(200);
     expect(json.pace).toMatchObject({ period: "2026-Q4", left: 350_000, fits: 258_075, warn: true });
     expect(json.overage.books.map((b: { id: string }) => b.id)).toEqual(["b", "c"]);
-    expect(json.next).toEqual({ period: "2027-Q1", books: 1 });
+    expect(json.next).toEqual({ period: "2027-Q1", books: 1, opensOn: null });
   });
 
   it("next moves them to the next quarter's end in their order; the undo puts them back", async () => {

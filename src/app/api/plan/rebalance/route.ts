@@ -2,8 +2,9 @@ import { NextResponse } from "next/server";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { today } from "@/lib/finish-date";
 import { PLAN_PERIOD } from "@/lib/book-add";
+import { closedUntil, type Opens } from "@/lib/plan-open";
 import {
-  planDecision, planOverage, planRail, planYears, quarterOverage, quarterPace, readingPlanCount,
+  planDecision, planOverage, planRail, planYears, quarterOverage, quarterPace, readingPlanCount, readingSettings,
   type OverageBook, type PeriodCapacity, type PlanDecision, type QuarterPace,
 } from "@/db/queries";
 import { evenQuarters } from "@/lib/plan-rail";
@@ -29,7 +30,8 @@ export const runtime = "nodejs";
  *   `over` or `settled`) against its capacity and acceptance (`planDecision`), the books past each
  *   quarter's rule (`planOverage`), the year's quarters, the next year's book count, and each
  *   quarter's words after *Even out* (`evenQuarters`, the write's own rule): the sheet's four
- *   deltas (TASK-067). Nothing is written.
+ *   deltas (TASK-067). Each of `quarters` carries `opensOn`, the day it opens while it is closed (task
+ *   5.34b), so the sheet offers no *Even out* the write would refuse. Nothing is written.
  *
  * *Into the next quarter* and *Even out* that would put a book into a quarter not open yet answer 409
  * `{ error, reason: 'closed', period, opensOn }` and move nothing (task 5.34, D-210).
@@ -38,7 +40,7 @@ export const runtime = "nodejs";
  * with `next` (*Move the rest into* the next quarter's end), `on_deck` or `keep` (*Keep it*: its
  * `quarter_keep` row, only for the quarter you're in, else 409; undone by `{ kind: "keep", period }`); GET `?period=2026-Q4` answers
  * `{ pace, overage, next }`: the quarter against its days left (`quarterPace`), the books past what
- * fits (`quarterOverage`) and the next quarter's book count.
+ * fits (`quarterOverage`) and the next quarter's book count, with the day it opens while it is closed (`opensOn`, task 5.34b).
  */
 export async function POST(req: Request) {
   const userId = await apiUserId();
@@ -115,23 +117,28 @@ export async function GET(req: Request) {
   if (period !== null) {
     if (!isQuarter(period)) return bad("period is a quarter, like 2026-Q4");
     const next = nextQuarter(period);
-    const [pace, overage, books] = await Promise.all([
-      quarterPace(userId), quarterOverage(userId, period), readingPlanCount(userId, next),
+    const [pace, overage, books, { planOpensWeeks }] = await Promise.all([
+      quarterPace(userId), quarterOverage(userId, period), readingPlanCount(userId, next), readingSettings(userId),
     ]);
-    return NextResponse.json({ pace: pace?.period === period ? pace : null, overage, next: { period: next, books } } satisfies QuarterRebalance);
+    return NextResponse.json({
+      pace: pace?.period === period ? pace : null, overage,
+      next: { period: next, books, opensOn: closedUntil(next, today(), planOpensWeeks) },
+    } satisfies QuarterRebalance);
   }
   const raw = params.get("year");
   if (raw === null || !/^\d{4}$/.test(raw)) return bad("year is a year, like 2027");
   const year = Number(raw);
-  const [decision, overage, [now, next], rail] = await Promise.all([
-    planDecision(userId, year), planOverage(userId, year), planYears(userId, year, 2), planRail(userId, year),
+  const [decision, overage, [now, next], rail, { planOpensWeeks }] = await Promise.all([
+    planDecision(userId, year), planOverage(userId, year), planYears(userId, year, 2), planRail(userId, year), readingSettings(userId),
   ]);
+  const day = today();
   // What *Even out* would leave in each quarter: the rail's quarter books in order, through the write's own rule.
   const inQuarters = rail.filter((b) => b.period.includes("-Q"));
   const even = [0, 0, 0, 0];
   evenQuarters(inQuarters.map((b) => b.words)).forEach((q, i) => { even[q - 1] += inQuarters[i].words; });
   return NextResponse.json({
-    decision, overage, quarters: now.quarters, next: { year: year + 1, books: next.year.books },
+    decision, overage, quarters: now.quarters.map((q) => ({ ...q, opensOn: closedUntil(q.period, day, planOpensWeeks) })),
+    next: { year: year + 1, books: next.year.books },
     even: inQuarters.length ? even : now.quarters.map((q) => q.plannedWords),
   } satisfies Rebalance);
 }
@@ -140,8 +147,8 @@ export async function GET(req: Request) {
 export type Rebalance = {
   decision: PlanDecision;
   overage: { books: OverageBook[]; longestFirst: string[] };
-  /** The year's four quarters, as `plan_capacity` holds them. */
-  quarters: PeriodCapacity[];
+  /** The year's four quarters, as `plan_capacity` holds them, each with the day it opens while it is closed (task 5.34b). */
+  quarters: (PeriodCapacity & Opens)[];
   /** The next year's books now: *Move the overage into 2028* adds the overage's to them. */
   next: { year: number; books: number };
   /** Each quarter's words after *Even out the quarters*, Q1 to Q4. */
@@ -153,8 +160,8 @@ export type QuarterRebalance = {
   /** The quarter you're in against its days left; null when the year counts no book, or when the quarter asked is not the one you are in. */
   pace: QuarterPace | null;
   overage: { books: OverageBook[]; longestFirst: string[] };
-  /** The next quarter and the books it holds now: *Move the rest* adds the overage's to its end. */
-  next: { period: string; books: number };
+  /** The next quarter, the books it holds now (*Move the rest* adds the overage's to its end) and the day it opens while it is closed. */
+  next: { period: string; books: number } & Opens;
 };
 
 /** What DELETE takes back: one POST's undo. */
