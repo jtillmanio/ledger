@@ -282,7 +282,7 @@ Release, test isolation) and the Hard rules a reviewer checks.
   `book_details.csv` (`book:<id>` in its cache, a week too) and extract folds
   them into `seed/book_series.csv`, in the table's column order for `\copy`.
 - **An add finds a series by its name, never by the slug of it** (task 5.19,
-  D-274). `createBooks` (`seriesFor`, `src/db/writes.ts`), which every add
+  D-275). `createBooks` (`seriesFor`, `src/db/writes.ts`), which every add
   goes through, compares the name cleaned as the write cleans it, case aside
   (`seriesNameKey`), so *Foo* and *Foo.* are two series though both slug to
   `foo`; a new one takes the slug, or the first `-x` id free. **Two series with

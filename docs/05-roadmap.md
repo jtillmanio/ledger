@@ -6071,7 +6071,7 @@ it is converted.
     *Remove* after the book was parked leaves it off the queue. Undoing a plan
     move after the book was parked answers 409 and writes no plan row.
 
-- ☐ 5.19 **A series whose id isn't the slug of its name is reachable by hand** · S.
+- ☑ 5.19 **A series whose id isn't the slug of its name is reachable by hand** · S.
   *From TASK-142 (5.9b, PR #347):* By hand finds a series by the slug of its
   name (`seriesOf` in `createBooks`, `src/db/writes.ts`), but the Calibre sync
   mints `<slug>-x` when two series names share a slug (`freshId`,
@@ -8528,6 +8528,18 @@ it is converted.
     the browser (0.11) at 1280×800, a sheet whose content is taller than the
     window ends above the window's bottom edge with its last button whole, for
     Add books and one other sheet; at 390px the sheets are as they were.
+
+- ☐ 6.46 **Signing in takes you where the link went, and nowhere else** · S. Found
+  at 5.19 (TASK-308, PR #547). `src/proxy.ts` sends a signed-out visit to
+  `/login` with `next` set to the path alone, so the link's query is lost: a
+  series page's gap row opened signed out lands on Add books with nothing
+  filled. `POST /api/login` also takes any `next` that starts with `/`, and
+  `//host` is another site: keep the redirect on this one.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: a signed-out `GET /books/add?series=Foo&n=3&id=foo` redirects to
+    `/login` with `next` holding the path and the whole query, and a right
+    passcode then answers a 303 to that same URL; `next` as `//example.org/x`,
+    `/\example.org` and `https://example.org` each answer a 303 to `/`.
 
 - ☐ 6.9 **Revisit the theme** — do this near the end, once every screen exists
   and you have lived with it on a phone for a few weeks · M

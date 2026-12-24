@@ -1,7 +1,7 @@
 ---
 id: TASK-308
 title: 5.19 A series whose id isn't the slug of its name is reachable by hand
-status: In progress
+status: Review
 depends_on: [TASK-142]
 size: M
 model: opus
@@ -30,7 +30,7 @@ Adding a book by hand to a series puts it in the series you named, or the one wh
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim):
+- [x] AC-1 (roadmap **Check:**, verbatim):
 (proposed; the owner agrees it by merging or edits it first)
 `npm test`: a series *Foo* (id `foo`) and a series *Foo.* (id `foo-x`,
 which slugs to `foo` too), each with a gap at #3. A By hand add opened
@@ -41,11 +41,11 @@ named *Foo*, with no id given, are refused with a reason under *Series*
 or land in the one whose author matches, as the decision recorded in
 `.claude/rules/schema.md` says (the owner picks the branch before this
 is built).
-- [ ] AC-2: Given a link with a series id that no series has, *By hand* opens with the link's name filled in and the add resolves by name, with no error.
-- [ ] AC-3: Given *By hand* opened from `foo-x`'s gap row, when *Series* is changed to another series' name before adding, then the book lands in that other series.
-- [ ] AC-4: Given a series typed in another case or with extra spaces, the add lands in the existing series and creates none.
-- [ ] AC-5: Given a new series whose slug another series already has under a different name, the add creates it under its own id, and both series keep their own books.
-- [ ] AC-6: *By hand* meets the UX floor (`docs/04-design.md` § 10): a refusal is said under *Series*, tied to the field, with what was typed kept; 44px targets on the phone; screenshots at each `ui.viewports` width.
+- [x] AC-2: Given a link with a series id that no series has, *By hand* opens with the link's name filled in and the add resolves by name, with no error.
+- [x] AC-3: Given *By hand* opened from `foo-x`'s gap row, when *Series* is changed to another series' name before adding, then the book lands in that other series.
+- [x] AC-4: Given a series typed in another case or with extra spaces, the add lands in the existing series and creates none.
+- [x] AC-5: Given a new series whose slug another series already has under a different name, the add creates it under its own id, and both series keep their own books.
+- [x] AC-6: *By hand* meets the UX floor (`docs/04-design.md` § 10): a refusal is said under *Series*, tied to the field, with what was typed kept; 44px targets on the phone; screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -70,7 +70,11 @@ is built).
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- Candidate decision: a series is found by its name, never its slug; two with one name go to the author's or are refused → docs/review/decisions.md § D-274 (approved at plan)
+- Candidate decision: a series is found by its name, never its slug; two with one name go to the author's or are refused → docs/review/decisions.md § D-275 (approved at plan; D-274 is PR #548's)
+- Signing in drops a link's query (`src/proxy.ts` keeps the path alone), so a gap row's link opened signed out would land on a bare *Add books*; and `next=//host` leaves the site after a sign-in (`src/app/api/login/route.ts`) → docs/05-roadmap.md § 6.46 (new; Check proposed)
+- Two series that differ only in punctuation or accents can't be merged in the app → not tracked: merging series is out of this task's scope, and the owner hasn't asked for it
+- The browser suite's new-test time: one floor test and one at 390px → not tracked: `e2e-growth` is on at the owner's word
+- This worktree's test database filled with files Postgres left behind (over 200,000) and was recreated → not tracked: this machine's state, not the repo's
 
 ## Plan
 
@@ -97,11 +101,13 @@ _Approved at the task's start ("approve plan with recommendations", 2026-12-23).
 - AC-3: the write (`series-by-name`) and the form (`add-book-sheet`).
 - AC-6: `add-book-sheet` (under *Series*, tied, kept) and `test/e2e/series.spec.ts` (floor, 44px, screenshots); ui-verifier at each `ui.viewports` width.
 
+**Plan revision (1, in review):** `src/app/globals.css` and `ByHand.tsx`: at 360px the button bar covered all but the first line of the refusal, so a field's reason is scrolled clear of it, the iPhone inset and the desktop sheet included. The refusal's words name what works for every add.
+
 **Risks:** a name that only shares a slug (*Mistborn: Era One*, *Mistborn (Era One)*) is now its own series, as AC-5 asks; before, it joined the other.
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 PASS | CI R1 PASS | Spec R1 APPROVE (5 notes: 4 taken) | Schema R1 APPROVE (3 minor: all taken) | Verify R2 PASS | CI R2 PASS | Audit R1 CHANGES (AC-3's tests passed on the old code) → fixed | Verify R3 PASS (the worktree's test database was bloated: recreated) | UI R1 NOT RUN (auto mode's deny rule on `.env` blocks the dev passcode) → walked by the session instead, not independently, with a throwaway spec on the TEST database: every AC, AC-6 at 360, 390, 412, 768, 1024 and 1280 in light and dark; it found the button bar over the reason at 360 → fixed, with a check in `series.spec.ts` | Verify R4 PASS | Audit R2 PASS | Spec R2 APPROVE (2 notes on the scroll margin: both taken) | CI R3 PASS | CI R4 PASS | Drift: rebased on 5c801393, then 6a0e17e7 (#548) at close-out | Verify R5 PASS (rebased; then only the decision's ID changed, in two comments and the docs: tsc, lint and the tests that read them re-run) | Claude PR review: no issues (first commit only) | Close-out check: CHANGES (D-274 taken by open PR #548) → D-275
 
 ## Blocked
 
@@ -109,7 +115,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 5
+- Review rounds: 2
+- First-pass AC FAILs: 1 (AC-6 at 360px)
+- Plan revisions after approval: 1
