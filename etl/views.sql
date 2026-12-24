@@ -1278,9 +1278,12 @@ $$;
 --                   path (book_genre_levels.direct, case aside), with a live
 --                   book's read ranked 1-10 in its year (read_events.year_rank,
 --                   D-101, D-122): *Like Piranesi, #2 in 2025*, the best favourite
---                   named (lowest rank, then latest year). Best first, and only
---                   the first ten: the rest stay for the groups below, so a common
---                   genre can't empty them.
+--                   named (lowest rank, then latest year). Only ten, spread over
+--                   your favourites (5.59b): each favourite in turn, the best
+--                   first, takes two of the books like it by title, named for it,
+--                   then the best favourites' other books fill what is left. The
+--                   rest stay for the groups below, so a common genre can't empty
+--                   them.
 --   coming_out      to_read books whose releases date falls in the target, by date.
 --   recently_added  to_read books added in the app in the last 90 days, p_today
 --                   and the 89 before it, Eastern (books.added_at; a loaded
@@ -1336,9 +1339,9 @@ $$;
 -- loaded row has none). The book takes its most recent source's reason and
 -- line; the list runs most recent first, an undated source last, ties in the
 -- groups' order (and the narrowest follow), then each group's own order.
--- The first ten of like_favourites and of waiting_longest are worked out after
--- the groups above each has taken its books, so a book past the ten falls to a
--- group below (picked).
+-- The ten of like_favourites and the first ten of waiting_longest are worked out
+-- after the groups above each has taken its books, so a book past the ten falls
+-- to a group below (picked).
 -- Derived on every call (hard rule 2). A function body records no pg_depend,
 -- and CREATE OR REPLACE can't change a function's columns: the DROP below
 -- runs first on every load, finding nothing to cascade to (D-203).
@@ -1477,10 +1480,13 @@ WITH span AS (
                     WHERE br.book_id = b.id AND br.release_date > to_char(p_today, 'YYYY-MM-DD'))
   ORDER BY b.id, n.release_date, n.position
 ), favourite AS (
-  -- Reads ranked in a year's top ten (D-101): a ranked read always has its date.
-  SELECT r.book_id, fb.title, fb.author_id, r.year_rank, extract(year FROM r.finished_on)::int AS year
+  -- Books with a read ranked in a year's top ten (D-101), each once by its best such
+  -- read: a book ranked in two years takes one turn (5.59b). A ranked read always has its date.
+  SELECT DISTINCT ON (r.book_id)
+         r.book_id, fb.title, fb.author_id, r.year_rank, extract(year FROM r.finished_on)::int AS year
   FROM read_events r JOIN books fb ON fb.id = r.book_id AND fb.deleted_at IS NULL
   WHERE r.user_id = p_user AND r.year_rank BETWEEN 1 AND 10 AND r.finished_on IS NOT NULL
+  ORDER BY r.book_id, r.year_rank, r.finished_on DESC
 ), direct_genre AS (
   -- The own genre paths, the narrowest (5.59), one spelling whatever the case, of
   -- the to_read books and the favourites alone: the ids go in as one array, which
@@ -1491,22 +1497,24 @@ WITH span AS (
   WHERE g.direct
     AND g.book_id = ANY (ARRAY(SELECT b.id FROM book b WHERE b.status = 'to_read'
                                UNION SELECT f.book_id FROM favourite f))
+), like_pair AS (
+  -- Each to_read book with every favourite it is like, once a pair however many
+  -- ways it matches (UNION): a favourite's turn (fav) needs all of them (5.59b).
+  SELECT b.id AS book_id, f.book_id AS fav_id
+  FROM book b JOIN favourite f ON f.author_id = b.author_id AND f.book_id <> b.id
+  WHERE b.status = 'to_read'
+  UNION
+  SELECT b.id, fg.book_id
+  FROM book b
+  JOIN direct_genre g ON g.book_id = b.id
+  JOIN direct_genre fg ON fg.genre = g.genre AND fg.book_id <> b.id
+  JOIN favourite f ON f.book_id = fg.book_id
+  WHERE b.status = 'to_read'
 ), like_fav AS (
-  -- Each to_read book like a favourite, with the best one: the lowest rank, then the latest year.
-  SELECT DISTINCT ON (m.book_id) m.*
-  FROM (
-    SELECT b.id AS book_id, b.title AS book_title, f.title, f.year_rank, f.year
-    FROM book b JOIN favourite f ON f.author_id = b.author_id AND f.book_id <> b.id
-    WHERE b.status = 'to_read'
-    UNION ALL
-    SELECT b.id, b.title, f.title, f.year_rank, f.year
-    FROM book b
-    JOIN direct_genre g ON g.book_id = b.id
-    JOIN direct_genre fg ON fg.genre = g.genre AND fg.book_id <> b.id
-    JOIN favourite f ON f.book_id = fg.book_id
-    WHERE b.status = 'to_read'
-  ) m
-  ORDER BY m.book_id, m.year_rank, m.year DESC, m.title
+  -- Each of those books with its best favourite: the lowest rank, then the latest year.
+  SELECT DISTINCT ON (m.book_id) m.book_id, b.title AS book_title, f.title, f.year_rank, f.year
+  FROM like_pair m JOIN favourite f ON f.book_id = m.fav_id JOIN book b ON b.id = m.book_id
+  ORDER BY m.book_id, f.year_rank, f.year DESC, f.title, f.book_id
 ), cand AS (
   -- grp is the group; narrow picks the narrowest follow of a book next in
   -- several; ord is the place in its group before a book lands elsewhere;
@@ -1565,7 +1573,7 @@ WITH span AS (
         FROM book_copies oc WHERE oc.state = 'own' GROUP BY oc.book_id) o ON o.book_id = b.id
   WHERE b.status IN ('to_read', 'unlisted')
   UNION ALL
-  -- Like your favourites (5.59): picked keeps the first ten.
+  -- Like your favourites (5.59): each book under its best favourite; fav picks the ten.
   SELECT 8, m.book_id, 'Like ' || m.title || ', #' || m.year_rank || ' in ' || m.year, 0,
          row_number() OVER (ORDER BY m.year_rank, m.year DESC, m.book_title, m.book_id), NULL::date, NULL
   FROM like_fav m
@@ -1629,15 +1637,50 @@ WITH span AS (
   WHERE c.grp = 6 OR c.book_id NOT IN (SELECT h.id FROM held h)
 ), early AS (
   -- Each book in its first group, picked in stages (5.59): a book past
-  -- like_favourites' or waiting_longest's first ten falls to the groups below.
+  -- like_favourites' or waiting_longest's ten falls to the groups below.
   SELECT DISTINCT ON (c.book_id) c.*
   FROM live c
   WHERE c.grp < 8
   ORDER BY c.book_id, c.grp, c.narrow, c.ord
 ), fav AS (
-  SELECT c.* FROM live c
-  WHERE c.grp = 8 AND c.book_id NOT IN (SELECT e.book_id FROM early e)
-  ORDER BY c.ord LIMIT 10
+  -- Like your favourites' ten, spread (5.59b): each favourite in turn takes two
+  -- books, then the group's own order fills what is left. ord is the place among them.
+  WITH RECURSIVE open AS (
+    -- What the groups above left. The turns are taken over these alone.
+    SELECT c.* FROM live c WHERE c.grp = 8 AND c.book_id NOT IN (SELECT e.book_id FROM early e)
+  ), match AS (
+    -- The favourites numbered in turn, best rank then latest year, each with its
+    -- books by title. Its first ten are enough: with fewer than ten taken, the
+    -- next one free is among them.
+    SELECT * FROM (
+      SELECT m.book_id, 'Like ' || f.title || ', #' || f.year_rank || ' in ' || f.year AS detail,
+             dense_rank() OVER (ORDER BY f.year_rank, f.year DESC, f.title, f.book_id) AS turn,
+             row_number() OVER (PARTITION BY f.book_id ORDER BY b.title, b.id) AS n
+      FROM like_pair m
+      JOIN open o ON o.book_id = m.book_id
+      JOIN book b ON b.id = m.book_id
+      JOIN favourite f ON f.book_id = m.fav_id
+    ) x WHERE x.n <= 10
+  ), turns AS (
+    -- One step a favourite: the first two of its books no turn before it took.
+    SELECT 0::bigint AS turn, '{}'::text[] AS took, '{}'::text[] AS taken
+    UNION ALL
+    SELECT t.turn + 1, x.took, t.taken || x.took
+    FROM turns t
+    CROSS JOIN LATERAL (
+      SELECT ARRAY(SELECT m.book_id FROM match m
+                   WHERE m.turn = t.turn + 1 AND m.book_id <> ALL (t.taken)
+                   ORDER BY m.n LIMIT 2) AS took
+    ) x
+    WHERE cardinality(t.taken) < 10 AND t.turn < (SELECT max(m.turn) FROM match m)
+  ), taken AS (
+    SELECT m.book_id, m.detail, m.turn, m.n
+    FROM turns t JOIN match m ON m.turn = t.turn AND m.book_id = ANY (t.took)
+  )
+  SELECT o.grp, o.book_id, COALESCE(k.detail, o.detail) AS detail, o.narrow,
+         row_number() OVER (ORDER BY k.turn NULLS LAST, k.n, o.ord) AS ord, o.since, o.follow
+  FROM open o LEFT JOIN taken k ON k.book_id = o.book_id
+  ORDER BY ord LIMIT 10
 ), mid AS (
   SELECT DISTINCT ON (c.book_id) c.*
   FROM live c

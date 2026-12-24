@@ -1019,6 +1019,161 @@ describe("5.59: better reasons", () => {
     expect(rows.filter((r) => r.id.startsWith("ep")).length).toBe(11);
   });
 
+  /*
+   * Task 5.59b (TASK-326): the ten are spread. Each favourite in turn (best rank, then latest year) takes two of the
+   * books like it, by title, that none before it took; then the best favourite's order fills what is left of the ten.
+   */
+  describe("5.59b: Like your favourites, spread", () => {
+    /** A favourite by `ar`, who has nothing unread, in genre `genre`, ranked `rank` in `year`. */
+    async function favourite(id: string, genre: string, year: number, rank: number) {
+      await book(id, { author: "ar", genre }); await ranked(id, `${year}-02-01`, rank);
+    }
+    /** To read books `<prefix>01…n`, each in every one of `genres`. */
+    async function toRead(prefix: string, n: number, ...genres: string[]) {
+      for (let i = 1; i <= n; i++) await one(`${prefix}${String(i).padStart(2, "0")}`, ...genres);
+    }
+    async function one(id: string, ...genres: string[]) {
+      await book(id); await status(id, "to_read");
+      for (const genre of genres) await sql`INSERT INTO book_genres (book_id, genre) VALUES (${id}, ${genre})`;
+    }
+    const like = (rows: Awaited<ReturnType<typeof q.planSuggestions>>) =>
+      rows.filter((r) => r.reason === "like_favourites").map((r) => [r.id, r.detail]);
+
+    it("AC-1, 5.59b Check: two naming A, two naming B, then the rest naming A, ten in all; one past the ten is in a later group", async () => {
+      await favourite("fa", "Fantasy", 2026, 1);
+      await favourite("fb", "Horror", 2025, 3);
+      await toRead("a", 12, "Fantasy");
+      await toRead("b", 3, "Horror");
+      const rows = await q.planSuggestions(USER, T, DAY);
+      const [A, B] = ["Like Title fa, #1 in 2026", "Like Title fb, #3 in 2025"];
+      expect(like(rows)).toEqual([
+        ["a01", A], ["a02", A], ["b01", B], ["b02", B],
+        ["a03", A], ["a04", A], ["a05", A], ["a06", A], ["a07", A], ["a08", A],
+      ]);
+      expect(rows.filter((r) => r.reason === "like_favourites").map((r) => r.rank)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+      // The five past the ten are each listed once, in a group below.
+      for (const id of ["a09", "a10", "a11", "a12", "b03"]) {
+        expect(groupOf(rows, id), id).toHaveLength(1);
+        expect(["coming_out", "recently_added", "fits_room", "genre_change", "waiting_longest"], id).toContain(groupOf(rows, id)[0]);
+      }
+    });
+
+    it("AC-2: of six favourites with three matches each, the best five are named, two books each", async () => {
+      // Best rank, then latest year: f3 before f2 (both #2), f6 last.
+      const FAVS = [["f1", 2024, 1], ["f3", 2026, 2], ["f2", 2025, 2], ["f4", 2026, 4], ["f5", 2023, 5], ["f6", 2026, 9]] as const;
+      for (const [id, year, rank] of FAVS) {
+        await favourite(id, `Genre ${id}`, year, rank);
+        await toRead(`${id}-`, 3, `Genre ${id}`);
+      }
+      expect(like(await q.planSuggestions(USER, T, DAY))).toEqual(FAVS.slice(0, 5).flatMap(([id, year, rank]) =>
+        ["01", "02"].map((n) => [`${id}-${n}`, `Like Title ${id}, #${rank} in ${year}`])));
+    });
+
+    it("AC-2: with nine taken, the next favourite's turn of two is cut at the tenth, and its other book falls below", async () => {
+      for (let i = 1; i <= 6; i++) {
+        await favourite(`f${i}`, `Genre f${i}`, 2026, i);
+        await toRead(`f${i}-`, i === 1 ? 1 : 2, `Genre f${i}`);
+      }
+      const rows = await q.planSuggestions(USER, T, DAY);
+      expect(like(rows).map(([id]) => id)).toEqual(
+        ["f1-01", "f2-01", "f2-02", "f3-01", "f3-02", "f4-01", "f4-02", "f5-01", "f5-02", "f6-01"]);
+      expect(groupOf(rows, "f6-02")).toHaveLength(1);
+      expect(groupOf(rows, "f6-02")).not.toContain("like_favourites");
+    });
+
+    it("AC-3: a book like both A and B is listed once, and B still gets two rows", async () => {
+      await favourite("fa", "Fantasy", 2026, 1);
+      await favourite("fb", "Horror", 2025, 3);
+      // By title the shared book is A's last and B's first, so A's turn leaves it and B's takes it.
+      await one("aa", "Fantasy", "Horror");
+      await toRead("a", 3, "Fantasy");
+      await toRead("b", 2, "Horror");
+      const rows = await q.planSuggestions(USER, T, DAY);
+      const [A, B] = ["Like Title fa, #1 in 2026", "Like Title fb, #3 in 2025"];
+      expect(like(rows)).toEqual([["a01", A], ["a02", A], ["aa", B], ["b01", B], ["a03", A], ["b02", B]]);
+      expect(rows.filter((r) => r.id === "aa")).toHaveLength(1);
+
+      // Titled to lead both lists, it is taken in A's turn, and B's goes on to its next two.
+      await sql`UPDATE books SET title = 'A first' WHERE id = 'aa'`;
+      expect(like(await q.planSuggestions(USER, T, DAY)))
+        .toEqual([["aa", A], ["a01", A], ["b01", B], ["b02", B], ["a02", A], ["a03", A]]);
+    });
+
+    it("AC-3: every match of B's also like A: B's turn takes the two A's left", async () => {
+      await favourite("fa", "Fantasy", 2026, 1);
+      await favourite("fb", "Horror", 2025, 3);
+      await toRead("s", 5, "Fantasy", "Horror");
+      const [A, B] = ["Like Title fa, #1 in 2026", "Like Title fb, #3 in 2025"];
+      expect(like(await q.planSuggestions(USER, T, DAY)))
+        .toEqual([["s01", A], ["s02", A], ["s03", B], ["s04", B], ["s05", A]]);
+    });
+
+    it("AC-4: one favourite with twelve matches fills all ten rows", async () => {
+      await favourite("fa", "Fantasy", 2026, 1);
+      await toRead("a", 12, "Fantasy");
+      const rows = like(await q.planSuggestions(USER, T, DAY));
+      expect(rows.map(([id]) => id)).toEqual(["a01", "a02", "a03", "a04", "a05", "a06", "a07", "a08", "a09", "a10"]);
+      expect(new Set(rows.map(([, detail]) => detail))).toEqual(new Set(["Like Title fa, #1 in 2026"]));
+    });
+
+    it("AC-5: two favourites of one rank, year and title take their turns by id, the same on every call", async () => {
+      await favourite("fz", "Fantasy", 2026, 1);
+      await favourite("fy", "Horror", 2026, 1);
+      await sql`UPDATE books SET title = 'Twin' WHERE id IN ('fy', 'fz')`;
+      await toRead("a", 3, "Fantasy");
+      await toRead("b", 3, "Horror");
+      const first = like(await q.planSuggestions(USER, T, DAY)).map(([id]) => id);
+      expect(first).toEqual(["b01", "b02", "a01", "a02", "a03", "b03"]);
+      // Rewriting the rows moves them in the table: the order isn't the heap's.
+      await sql`UPDATE read_events SET year_rank = year_rank WHERE book_id = 'fy'`;
+      await sql`UPDATE books SET title = title WHERE id IN ('fy', 'b01', 'a01')`;
+      for (let i = 0; i < 3; i++) {
+        expect(like(await q.planSuggestions(USER, T, DAY)).map(([id]) => id)).toEqual(first);
+      }
+    });
+
+    it("AC-6: a match by the author and one by the genre both count, and a book matching both ways takes one row", async () => {
+      // The read is over 3 years before DAY, so From authors you've read doesn't take fx's books first.
+      await sql`INSERT INTO authors (id, name) VALUES ('fx', 'Favoured')`;
+      await book("fa", { author: "fx", genre: "Fantasy" }); await ranked("fa", "2024-02-01", 1);
+      await favourite("fb", "Horror", 2025, 3);
+      await book("a-author", { author: "fx" }); await status("a-author", "to_read");
+      await one("a-genre", "Fantasy");
+      await book("a-both", { author: "fx", genre: "Fantasy" }); await status("a-both", "to_read");
+      await toRead("b", 1, "Horror");
+      const A = "Like Title fa, #1 in 2024";
+      expect(like(await q.planSuggestions(USER, T, DAY)))
+        .toEqual([["a-author", A], ["a-both", A], ["b01", "Like Title fb, #3 in 2025"], ["a-genre", A]]);
+    });
+
+    it("a favourite ranked in two years takes one turn, naming its best", async () => {
+      await favourite("fa", "Fantasy", 2024, 1);
+      await sql`INSERT INTO read_events (user_id, book_id, finished_on, finished_on_precision, year_rank)
+        VALUES (${USER}, 'fa', '2026-02-01', 'exact', 2)`;
+      await favourite("fb", "Horror", 2025, 3);
+      await toRead("a", 4, "Fantasy");
+      await toRead("b", 2, "Horror");
+      const [A, B] = ["Like Title fa, #1 in 2024", "Like Title fb, #3 in 2025"];
+      expect(like(await q.planSuggestions(USER, T, DAY)))
+        .toEqual([["a01", A], ["a02", A], ["b01", B], ["b02", B], ["a03", A], ["a04", A]]);
+    });
+
+    it("only books no earlier group took and no series holds take a turn", async () => {
+      await favourite("fa", "Fantasy", 2026, 1);
+      await favourite("fb", "Horror", 2025, 3);
+      await toRead("a", 4, "Fantasy");
+      await copy("a01", "physical");
+      await series("h", 2, null);
+      await status("h-1", "to_read"); await status("h-2", "to_read");
+      await sql`INSERT INTO book_genres (book_id, genre) VALUES ('h-2', 'Horror')`;
+      await toRead("i", 2, "Horror");
+      const rows = await q.planSuggestions(USER, T, DAY);
+      expect(groupOf(rows, "a01")).toEqual(["owned_unread"]);
+      expect(rows.map((r) => r.id)).not.toContain("h-2");
+      expect(like(rows).map(([id]) => id)).toEqual(["a02", "a03", "i01", "i02", "a04"]);
+    });
+  });
+
   it("AC-4: with 5.58's Short filter, each new group holds only short books", async () => {
     await check();
     // A quarter with almost no room, so Fits the room left takes none of them first.
