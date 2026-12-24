@@ -20,7 +20,8 @@ Match it. It is annotated with the reasoning behind each decision; read the
 notes column before changing a layout. Pull up one screen with
 `powershell -NoProfile -File scripts/screen.ps1 <id>` (`scripts/screen.sh` is
 the bash twin; ids in `design/mockups-index.md`) rather than reading the whole
-file. Read `docs/04-design.md`, the index to the styling blueprint (D-31), before
+file. After editing it, run `npm run mockups:index`: any edit moves the lines
+the index gives, and a test checks them. Read `docs/04-design.md`, the index to the styling blueprint (D-31), before
 building a component.
 
 Phone at 360–412px is the primary device and every screen is designed there
