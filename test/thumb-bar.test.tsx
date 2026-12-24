@@ -95,7 +95,7 @@ describe("the slots are fixed (AC-2)", () => {
       [comics(), "Mark #141 read"],
       [{ kind: "empty", verb: { label: "Start Uncanny X-Men", href: "/comics/uncanny" } }, "Start Uncanny X-Men"],
       [reading, "Log progress"],
-      [{ kind: "books", book: null, next: { id: "lhd", title: "The Left Hand of Darkness" } }, "Start The Left Hand of Darkness"],
+      [{ kind: "books", book: null, next: { id: "lhd", title: "The Left Hand of Darkness", status: "to_read" } }, "Start The Left Hand of Darkness"],
       [{ kind: "books", book: null, next: null }, "Pick a book"],
       [watching(), "Mark S2 watched"],
       [watching({ mark: null }), "Start S1, Lost"],
@@ -116,7 +116,7 @@ describe("the slots are fixed (AC-2)", () => {
       [comics(), ["+ batch", "Mark #141 read"]],
       [{ kind: "empty", verb: { label: "Start Uncanny X-Men", href: "/comics/uncanny" } }, ["Start Uncanny X-Men"]],
       [reading, ["Finished The Fifth Season", "Log pages"]],
-      [{ kind: "books", book: null, next: { id: "lhd", title: "The Left Hand of Darkness" } }, ["Start The Left Hand of Darkness"]],
+      [{ kind: "books", book: null, next: { id: "lhd", title: "The Left Hand of Darkness", status: "to_read" } }, ["Start The Left Hand of Darkness"]],
       [{ kind: "books", book: null, next: null }, ["Pick a book"]],
       [watching(), ["+ Add", "Mark S2 watched"]],
       [watching({ mark: null }), ["+ Add", "Start S1, Lost"]],
@@ -172,7 +172,7 @@ describe("the slots are fixed (AC-2)", () => {
   });
 
   it("books between books: Start {the top of the plan}, named in full, and no finish (task 2.2)", () => {
-    draw({ kind: "books", book: null, next: { id: "lhd", title: "The Left Hand of Darkness" } });
+    draw({ kind: "books", book: null, next: { id: "lhd", title: "The Left Hand of Darkness", status: "to_read" } });
     expect(bar()).toEqual(["Start The Left Hand of Darkness"]);
     expect(header()).toEqual(["Start The Left Hand of Darkness"]);
     expect(container.querySelector<HTMLElement>(".headverbs .btn")!.title).toBe("Start The Left Hand of Darkness");
@@ -357,10 +357,17 @@ describe("the books verbs write through the book write (task 2.2, Q4)", () => {
   });
 
   it("Start {title} sets the top of the plan to Reading, with Undo", async () => {
-    draw({ kind: "books", book: null, next: { id: "lhd", title: "The Left Hand of Darkness" } });
+    draw({ kind: "books", book: null, next: { id: "lhd", title: "The Left Hand of Darkness", status: "to_read" } });
     await act(async () => container.querySelector<HTMLButtonElement>(".actionbar .btn")!.click());
     expect(sent()).toEqual([["/api/progress/book", { bookId: "lhd", status: "reading" }]]);
     expect(toastLines()).toEqual(["The Left Hand of Darkness: reading", "Was to read"]);
+  });
+
+  it("Start on a planned reread is the same write, and its toast says the book was read (task 5.32, AC-2)", async () => {
+    draw({ kind: "books", book: null, next: { id: "hamnet", title: "Hamnet", status: "read" } });
+    await act(async () => container.querySelector<HTMLButtonElement>(".actionbar .btn")!.click());
+    expect(sent()).toEqual([["/api/progress/book", { bookId: "hamnet", status: "reading" }]]);
+    expect(toastLines()).toEqual(["Hamnet: reading", "Was read"]);
   });
 
   it("a failed finish says so with Retry, and nothing is undoable", async () => {

@@ -556,7 +556,7 @@ WHERE s.status = 'to_read';
 -- book's row, so to_read_level, which reads only to_read, never has it; the
 -- readers that list On deck (the dashboard's, the Library's plan order, the
 -- planning sheet's On deck group) read this instead. A reread planned in a
--- year or a quarter is not here: Up next's quarters don't list it yet (5.32).
+-- year or a quarter is not here: Up next reads those from plan_period (5.32).
 CREATE OR REPLACE VIEW listed_level AS
 SELECT l.user_id, l.book_id, l.level, l.period, l.year, l.quarter, l.ordinal, false AS reread
 FROM to_read_level l

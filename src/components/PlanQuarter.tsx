@@ -19,7 +19,8 @@ export type QuarterBook = {
   word_count: number | null; listened?: boolean; cover_url: string | null;
   /** The ids of its author, series and universe: the place line's names link to their pages (task 5.9b). */
   author_id?: string | null; series_id?: string | null; universe_id?: string | null;
-  /** On deck's reread of a Read book (task 5.39, D-218): the row says *Reread* and its control starts from Read. */
+  /** A Read book's planned reread, On deck (task 5.39, D-218) or in the quarter (task 5.32): the row says *Reread* and
+   * its control starts from Read. */
   reread?: boolean;
   status?: string; finished_on?: string | null; finished_on_precision?: Precision;
 };
@@ -47,6 +48,9 @@ async function planMove(bookId: string, period: string, to: number) {
  * the title's link, `StatusBookContent`) between the handle and the ⋯. A
  * section reorders inside itself: a move lands on the stored rank of the row it
  * lands on (`ReorderList`), so books in other sections keep their order.
+ *
+ * A quarter's reread of a Read book (task 5.32) has the same grey *Reread* tag, beside the title
+ * so a long one is cut and the tag never is.
  */
 export default function PlanQuarter({ period, rows, section }: {
   period: string; rows: QuarterBook[];
@@ -56,6 +60,13 @@ export default function PlanQuarter({ period, rows, section }: {
   const deck = period === ON_DECK;
   const name = deck ? (section ? `On deck, ${section}` : "On deck") : quarterName(period);
   const listId = deck && section ? `${period}-${encodeURIComponent(section)}` : period;
+  // The status control (task 1.17b): a planned book is to read, so it starts at Reading from here; a reread's starts
+  // from Read, with its finish (tasks 5.32, 5.39).
+  const control = (b: QuarterBook) => (
+    <BookStatus bookId={b.id} title={b.title} menu={false} glyph={false} listened={b.listened}
+      {...(b.status && b.status !== "to_read" && { status: b.status })}
+      {...(b.finished_on && { finishedOn: b.finished_on, precision: b.finished_on_precision })} />
+  );
   return (
     <ReorderList
       rows={rows}
@@ -67,22 +78,21 @@ export default function PlanQuarter({ period, rows, section }: {
       move={(id, to) => planMove(id, period, to)}
       renderBody={(b) => deck ? (
         // On deck's row as the tab draws it elsewhere (6.37's cover, 3.5's link), with its status control.
-        <StatusBookContent book={b}
-          control={<BookStatus bookId={b.id} title={b.title} menu={false} glyph={false} listened={b.listened}
-            {...(b.status && b.status !== "to_read" && { status: b.status })}
-            {...(b.finished_on && { finishedOn: b.finished_on, precision: b.finished_on_precision })} />} />
+        <StatusBookContent book={b} control={control(b)} />
       ) : (
         <>
           <ArtCover url={b.cover_url} w={36} />
           <span className="qbody">
-            {/* A planned book is to read, so its glyph can only say *Listened* (task 1.23). */}
-            <span className="qtitle">{b.title}{b.listened && <> <Headphones label="Listened" /></>}</span>
+            <span className="title-tag">
+              {/* A planned book is not in hand, so its glyph can only say *Listened* (task 1.23). */}
+              <span className="qtitle">{b.title}{b.listened && <> <Headphones label="Listened" /></>}</span>
+              {b.reread && <span className="bdg dn plan-reread">Reread</span>}
+            </span>
             <span className="qmeta">
               {bookSub(b) && <span className="mono qplace"><BookPlace parts={subParts(b)} /></span>}
               {wordsK(b.word_count) && <span className="mono qwords">{wordsK(b.word_count)}</span>}
             </span>
-            {/* The status control (task 1.17b): a planned book is to read, so it starts at Reading from here. */}
-            <BookStatus bookId={b.id} title={b.title} menu={false} glyph={false} listened={b.listened} />
+            {control(b)}
           </span>
         </>
       )}

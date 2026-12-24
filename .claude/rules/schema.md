@@ -372,7 +372,11 @@ Release, test isolation) and the Hard rules a reviewer checks.
   level through `to_read_level`. On deck also lists a Read book's planned
   reread (5.26's `reread` row, task 5.39, D-218), ranked with the rest and
   counting against nothing; `to_read_level` never has it, so a reader that
-  lists On deck reads `listed_level` (its rows plus that reread, flagged). Quarters and On deck are ordered:
+  lists On deck reads `listed_level` (its rows plus that reread, flagged). The dashboard's
+  *Up next* and Status' list a reread planned in a quarter or a year too, in its place (task
+  5.32, `STILL_TO_READ` in `src/db/queries.ts`). **A move off Read takes the reread row out**
+  (`saveBookStatus`, D-274): To read or DNF from any period, *Read again* from On deck alone
+  (in a quarter or a year it stays, 5.26); the period closes up and the undo puts it back. Quarters and On deck are ordered:
   `reading_plan.ordinal` is contiguous from 1 within a quarter and within On
   deck, NULL exactly on a bare year (`reading_plan_ordinal_check`), authored and
   stored like the queue's. A book joins the end of the quarter or On deck it is placed in;

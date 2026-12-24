@@ -139,6 +139,54 @@ describe("Up next in Qn and the offer (AC-2, AC-1)", () => {
   });
 });
 
+describe("Between books offers a reread (task 5.32, AC-2)", () => {
+  /** `first`, Read and planned first as a reread, then a book to read; `first` is also next in a followed series' reread pass. */
+  beforeEach(async () => {
+    await sql`INSERT INTO book_series (id, name) VALUES ('s', 'Saga')`;
+    await books({ id: "first", author: "a", words: 92_000, pages: 304 }, { id: "second", author: "b", words: 72_000, pages: 336 });
+    await read("first", "2025-05-01");
+    await status("second", "to_read");
+    await sql`UPDATE books SET series_id = 's', series_position = 1 WHERE id = 'first'`;
+    await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal, reread) VALUES (${USER}, 'first', '2026-Q4', 1, true)`;
+    await plan("second", "2026-Q4", 2);
+    await sql`INSERT INTO series_follows (user_id, series_id, state, reread_from) VALUES (${USER}, 's', 'reading', '2026-11-01')`;
+  });
+
+  it("the shelf's first is the reread, and Or keep going never lists it again", async () => {
+    expect((await q.quarterShelf(USER, "2026-Q4")).map((b) => [b.id, b.reread])).toEqual([["first", true], ["second", false]]);
+    expect((await q.keepGoing(USER, "2026-Q4", 3)).map((r) => r.id)).toEqual([]);
+    // In a quarter it isn't planned in, it is offered: the row above is the plan's doing.
+    expect((await q.keepGoing(USER, "2027-Q1", 3)).map((r) => r.id)).toEqual(["first"]);
+  });
+
+  it("the offer and the shelf's card tag it Reread; the book to read beside it has no tag", async () => {
+    const { default: BetweenBooks } = await import("../src/components/BetweenBooks");
+    const { default: PlanShelf } = await import("../src/components/PlanShelf");
+    const rows = await q.quarterShelf(USER, "2026-Q4");
+    const offered = async (offer: (typeof rows)[number]) =>
+      (await draw((c) => c(BetweenBooks, { last: null, offer, quarter: "Q4", today: "2026-11-20" }))).querySelector(".offer-body")!;
+    expect((await offered(rows[0])).querySelector(".bdg.dn")?.textContent).toBe("Reread");
+    expect((await offered(rows[0])).querySelector(".offer-title")?.textContent).toBe("Title first");
+    expect((await offered(rows[1])).querySelector(".bdg")).toBeNull();
+
+    const cards = [...(await draw((c) => c(PlanShelf, { rows, period: "2026-Q4", quarter: "Q4" }))).querySelectorAll("li.card")];
+    expect(cards.map((c) => c.querySelector(".bdg.dn")?.textContent ?? null)).toEqual(["Reread", null]);
+    // The link is still named by the title alone.
+    expect(cards[0].querySelector(".card-link")?.textContent).toBe("Title first");
+  });
+
+  it("Status' quarter row tags it and its control starts from Read, the book to read's from To read", async () => {
+    const { default: PlanQuarter } = await import("../src/components/PlanQuarter");
+    const rows = (await q.booksUpNext(USER)).planned.map((b) => ({ ...b, ordinal: b.ordinal! }));
+    const doc = await draw((c) => c(PlanQuarter, { period: "2026-Q4", rows }));
+    const drawn = [...doc.querySelectorAll("li")].map((li) => [
+      li.querySelector(".plan-reread")?.textContent ?? null,
+      [...li.querySelectorAll("button")].map((b) => b.textContent ?? "").find((t) => t.startsWith("Status: ")),
+    ]);
+    expect(drawn).toEqual([["Reread", "Status: read May 2025"], [null, "Status: to read"]]);
+  });
+});
+
 describe("This quarter: the strip's total is 2.1's figure (AC-1)", () => {
   it("its blocks are the quarter's counted books in order, and their words sum to planCapacity's", async () => {
     await books(

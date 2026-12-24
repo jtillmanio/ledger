@@ -215,7 +215,136 @@ describe("in the Library (AC-2)", () => {
     expect(await sql`SELECT * FROM to_read_level WHERE book_id = 'r'`).toHaveLength(0);
     const upNext = await q.booksUpNext(USER);
     expect(upNext.someday).toBe(someday);
-    expect(upNext.planned.map((b) => b.id)).not.toContain("r");
+    // Up next lists it where it is planned, flagged (task 5.32): on your plan, in no To read count.
+    expect(upNext.planned.filter((b) => b.id === "r").map((b) => [b.period, b.reread])).toEqual([["2027-Q2", true]]);
+  });
+});
+
+describe("Up next lists a planned reread in its place (task 5.32, AC-1, AC-5)", () => {
+  it("quarterShelf and booksUpNext list it at its place in the quarter, a reread; Someday's count is as it was", async () => {
+    const before = (await q.booksUpNext(USER)).someday;
+    await planReread();
+    await w.moveInQuarter(USER, "r", "2027-Q2", 2);
+
+    const shelf = await q.quarterShelf(USER, "2027-Q2");
+    expect(shelf.map((b) => [b.id, b.ordinal, b.reread])).toEqual([["t", 1, false], ["r", 2, true], ["u", 3, false]]);
+    const { planned, someday } = await q.booksUpNext(USER);
+    expect(planned.filter((b) => b.period === "2027-Q2").map((b) => [b.id, b.ordinal, b.reread]))
+      .toEqual([["t", 1, false], ["r", 2, true], ["u", 3, false]]);
+    // Its row's control starts from Read with the finish it has; Someday (none here) doesn't count it.
+    expect(planned.find((b) => b.id === "r")).toMatchObject({ status: "read", finished_on: "2024-05-01", finished_on_precision: "exact" });
+    expect(someday).toBe(before);
+  });
+
+  it("a book read where it was planned (no reread row) is still on neither, nor one in hand", async () => {
+    expect(await q.quarterShelf(USER, "2027-Q1")).toEqual([]);
+    expect((await q.booksUpNext(USER)).planned.map((b) => b.id)).toEqual(["t", "u"]);
+    await planReread();
+    await w.saveBookStatus(USER, { bookId: "r", status: "reading" }, SPRING);
+    expect((await q.quarterShelf(USER, "2027-Q2")).map((b) => b.id)).toEqual(["t", "u"]);
+    expect((await q.booksUpNext(USER)).planned.map((b) => b.id)).toEqual(["t", "u"]);
+  });
+
+  it("one planned for a year alone is in that year's lane, after its quarters", async () => {
+    await planReread("2027");
+    expect((await q.booksUpNext(USER)).planned.map((b) => [b.id, b.level, b.reread]))
+      .toEqual([["t", "quarter", false], ["u", "quarter", false], ["r", "year", true]]);
+  });
+
+  it("a removed book's reread is on neither", async () => {
+    await planReread();
+    await sql`UPDATE books SET deleted_at = now() WHERE id = 'r'`;
+    expect((await q.quarterShelf(USER, "2027-Q2")).map((b) => b.id)).toEqual(["t", "u"]);
+    expect((await q.booksUpNext(USER)).planned.map((b) => b.id)).toEqual(["t", "u"]);
+  });
+
+  it("reordering the quarter it shows in saves, the reread kept in the order (AC-5)", async () => {
+    await planReread();
+    const patch = await plan.PATCH(new Request("http://ledger.test/api/plan", {
+      method: "PATCH", headers: json, body: JSON.stringify({ bookId: "r", period: "2027-Q2", to: 1 }),
+    }));
+    expect(patch.status).toBe(200);
+    expect((await q.booksUpNext(USER)).planned.map((b) => [b.id, b.ordinal, b.reread]))
+      .toEqual([["r", 1, true], ["t", 2, false], ["u", 3, false]]);
+    expect((await q.quarterShelf(USER, "2027-Q2"))[0].id).toBe("r");
+  });
+});
+
+describe("a move off Read takes the planned reread out of the plan (task 5.32, AC-3, AC-4)", () => {
+  /** Reread Me second of three in 2027-Q2, its done row in 2027-Q1. */
+  const middle = ["r:2027-Q1:1", "t:2027-Q2:1", "r:2027-Q2:2:reread", "u:2027-Q2:3"];
+  const without = ["r:2027-Q1:1", "t:2027-Q2:1", "u:2027-Q2:2"];
+  beforeEach(async () => {
+    await planReread();
+    await w.moveInQuarter(USER, "r", "2027-Q2", 2);
+  });
+
+  it.each(["dnf", "to_read"])("to %s: its row goes and the others are 1 and 2; Undo puts all three back in order, Read", async (status) => {
+    const before = await readState();
+    expect(await rows()).toEqual(middle);
+    const res = await statusPost({ bookId: "r", status });
+    expect(res.status).toBe(200);
+    const { change } = await res.json();
+    expect(change.unplanned).toEqual([{ period: "2027-Q2", ordinal: 2, reread: true, addedAt: expect.stringMatching(STAMP) }]);
+    // Its done row in 2027-Q1 is no reread: it stays.
+    expect(await rows()).toEqual(without);
+
+    expect((await statusDelete(change)).status).toBe(200);
+    expect(await rows()).toEqual(middle);
+    expect(await readState()).toBe(before);
+  });
+
+  it("to DNF from On deck and from a year alone too, each put back by its Undo", async () => {
+    for (const [from, to, row] of [["2027-Q2", "on_deck", "r:on_deck:1:reread"], ["on_deck", "2028", "r:2028:-:reread"]]) {
+      expect((await planPost({ bookId: "r", from, to })).status).toBe(200);
+      const { change } = await (await statusPost({ bookId: "r", status: "dnf" })).json();
+      expect(await rows()).toEqual(without);
+      expect((await statusDelete(change)).status).toBe(200);
+      expect(await rows()).toContain(row);
+    }
+  });
+
+  it("its Undo refuses once the book has a planned reread again, changing nothing", async () => {
+    const { change } = await (await statusPost({ bookId: "r", status: "dnf" })).json();
+    await sql`INSERT INTO reading_plan (user_id, book_id, period, reread) VALUES (${USER}, 'r', '2028', true)`;
+    const after = await rows();
+    expect((await statusDelete(change)).status).toBe(409);
+    expect(await rows()).toEqual(after);
+  });
+
+  it.each(["reading", "listening"])("*Read again* as %s keeps its row, and so does its Undo (AC-4); the earlier read stays (AC-2)", async (status) => {
+    const before = await readState();
+    const { change } = await (await statusPost({ bookId: "r", status })).json();
+    expect(change.unplanned).toEqual([]);
+    expect(await rows()).toEqual(middle);
+    const [s] = await sql`SELECT status FROM book_status WHERE book_id = 'r'`;
+    expect(s.status).toBe(status);
+    expect(await sql`SELECT id, finished_on::text AS finished_on, year_rank FROM read_events WHERE book_id = 'r'`)
+      .toEqual([{ id: firstRead, finished_on: "2024-05-01", year_rank: 1 }]);
+    expect((await statusDelete(change)).status).toBe(200);
+    expect(await rows()).toEqual(middle);
+    expect(await readState()).toBe(before);
+  });
+
+  it("a re-date keeps its row, and a To read book set to DNF keeps its own, as today", async () => {
+    await w.saveBookStatus(USER, { bookId: "r", status: "read", finish: { on: "2024-06-01", precision: "exact" } });
+    const done = await w.saveBookStatus(USER, { bookId: "t", status: "dnf" });
+    expect(done?.unplanned).toEqual([]);
+    expect(await rows()).toEqual(middle);
+  });
+
+  it("the undo route takes one reread row on a To read or DNF change from Read, and nothing else", async () => {
+    const { change } = await (await statusPost({ bookId: "r", status: "dnf" })).json();
+    const row = change.unplanned[0];
+    const forged = [
+      { ...change, unplanned: [{ ...row, reread: false }] },
+      { ...change, unplanned: [row, { ...row, period: "2028", ordinal: null }] },
+      { ...change, prior: { ...change.prior, status: "to_read" } },
+      { ...change, prior: null },
+      { ...change, status: "reading" },
+    ];
+    for (const c of forged) expect((await statusDelete(c)).status).toBe(400);
+    expect(await rows()).toEqual(without);
   });
 });
 

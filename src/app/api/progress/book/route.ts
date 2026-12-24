@@ -61,7 +61,8 @@ const STORED: readonly string[] = BOOK_STATUSES;
  * out of every plan row and off the listen queue, which `change.unplanned` and
  * `change.unqueued` hold for the undo. Any other book is refused with a 400.
  * A read appended finishes the book's planned reread (task 5.26): `change.unplanned`
- * holds its plan row, which the undo puts back.
+ * holds its plan row, which the undo puts back. So does a Read book set to To read or
+ * DNF (task 5.32), which calls its planned reread off.
  * `unlisted` (task 5.15) lets a Parked book go: from Parked only, any other book is
  * a 400; its undo puts back `parked` and the day.
  */
@@ -172,15 +173,17 @@ function validChange(c: unknown): c is BookStatusChange {
   }
   // The plan rows a park took the book out of (task 5.15); missing from a change answered before 5.15. A read
   // appended takes out the book's planned reread (task 5.26): one row, a reread's. *Read again* takes out a
-  // reread On deck (task 5.39): one row, a reread's at `on_deck`, from a Read book.
+  // reread On deck (task 5.39): one row, a reread's at `on_deck`, from a Read book. To read or DNF from Read takes
+  // the reread out of any period (task 5.32).
   if (unplanned !== undefined && !(Array.isArray(unplanned) && unplanned.every(validPlanRow))) return false;
   if (Array.isArray(unplanned) && unplanned.length > 0 && status !== "parked") {
     const row = unplanned[0] as Record<string, unknown>;
     const one = unplanned.length === 1 && row.reread === true;
     const finished = one && status === "read" && appended !== null;
-    const again = one && (IN_PROGRESS as readonly string[]).includes(status as string) && appended === null && row.period === "on_deck"
-      && (prior as Record<string, unknown> | null)?.status === "read";
-    if (!finished && !again) return false;
+    const offRead = one && appended === null && (prior as Record<string, unknown> | null)?.status === "read";
+    const again = offRead && (IN_PROGRESS as readonly string[]).includes(status as string) && row.period === "on_deck";
+    const calledOff = offRead && (status === "to_read" || status === "dnf");
+    if (!finished && !again && !calledOff) return false;
   }
   // The listen-queue position the write took the book off (task 5.14); missing from a change answered before 5.14.
   if (unqueued !== undefined && unqueued !== null && !isId(unqueued)) return false;

@@ -1,14 +1,14 @@
 ---
 id: TASK-314
 title: 5.32 Show a planned reread in Up next
-status: Ready
+status: In progress
 depends_on: [TASK-173, TASK-220]
 size: M
 model: opus
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 6d27e21a
 ---
 
 # TASK-314 — 5.32 Show a planned reread in Up next
@@ -64,9 +64,49 @@ browser (0.11) at 390px, the books dashboard's *Up next* and
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- Candidate decision: a move off Read other than *Read again* takes the planned reread out of the plan (amends D-206) (approved at plan)
+- `docs/03-data-model.md` says a quarter's reread waits for 5.32, and `.claude/rules/schema.md` doesn't say which moves take the row out (approved at plan)
+- A reread already started (Reading) and then set to DNF or To read keeps its quarter row, as any planned book does (approved at plan)
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+_Approved by the owner at the start, "approve plan with recommendations" (2026-12-23)._
+
+**What a status write does to a Read book's planned reread** (its `reread` row, in a quarter, a year or On deck), in the write's transaction, the period closing up, `unplanned` holding the place for the undo:
+
+| From Read to | The reread row |
+|---|---|
+| To read | goes (new): it would show as a plain To read book |
+| DNF | goes (new): it would hide and still hold a place |
+| Reading, Listening (*Read again*) | stays in a quarter or a year (5.26), goes from On deck (5.39), as today |
+| Read (a re-date) | stays, as today |
+| Parked, Unlisted | can't happen: both writes refuse a Read book (`PARKS_FROM`, `UNLISTS_FROM`) |
+
+A row without `reread` (planned there and finished) is never touched.
+
+**Steps**
+
+1. Tests first: the reads, the moves off Read and their undo, the offer, the two components.
+2. `queries.ts`: one shared rule, *still to read there* (To read, or Read with a `reread` row), in `quarterShelf` (answers `reread`), `keepGoing`'s offer and `booksUpNext` (quarters and the year lane; Someday's count unchanged).
+3. `writes.ts`: the *Read again* block covers To read and DNF at any period. `undoBookStatus` already restores `unplanned` and refuses once the book has a planned reread again.
+4. `api/progress/book/route.ts`: the undo's check accepts one reread row on a To read or DNF change from Read; anything else is still a 400.
+5. Screens: the grey *Reread* tag on `PlanShelf`'s card (under the title), *Between books*' offer and Status' quarter rows (`PlanQuarter`, beside the title so a long one never clips it), whose control starts from Read. The thumb bar's *Start* on a reread says *Was read*.
+6. `design/mockups.html` § `bdash` and § `status` redrawn, with notes; the three "waits for 5.32" comments and the docs below corrected.
+7. Browser: the Check and a reorder at 390px in `plan-reread.spec.ts`; the existing 5.39 floor test also carries a quarter reread, so no page visit is added at the other widths.
+
+**Files not in *Files likely touched***: `src/app/api/progress/book/route.ts` (step 4), `src/components/PlanQuarter.tsx` (Status draws its quarter rows there, so `status/page.tsx` needs no change), `src/components/ThumbBar.tsx` and `src/app/books/page.tsx` (step 5), `src/app/globals.css` (the title-and-tag line), `etl/views.sql` and `etl/test_views.sql` (comments only), `docs/03-data-model.md`, `.claude/rules/schema.md`, `docs/review/decisions.md`.
+
+**Tests**
+
+- AC-1: `plan-reread.test.ts` "5.32 …: the shelf and Up next list it"; `plan-reread.spec.ts` "Check (5.32)".
+- AC-2: `books-dashboard.test.ts` "Between books offers a reread"; starting it is `plan-reread.test.ts` (AC-4's).
+- AC-3, AC-4: `plan-reread.test.ts` "a move off Read".
+- AC-5: `plan-reread.spec.ts` "Check (5.32)" (Move up), `plan-reread.test.ts` (the order saved).
+- AC-6: `plan-reread.spec.ts` floor test, and ui-verifier's screenshots.
+
+**Size**: over 8 files, kept whole: each change is a few lines of one behaviour, and the reads without the write (or the reverse) would show a wrong row. No schema change.
+
+**Risks**: `src/db/` runs every browser area in CI; the owner has approved `e2e-growth`.
 
 ## Review log
 

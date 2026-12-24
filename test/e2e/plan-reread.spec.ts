@@ -33,7 +33,9 @@ const DECK = [
   { id: "e2e-reread-deck-a", title: "E2E Quillreread Deck A" },
   { id: "e2e-reread-deck-b", title: "E2E Quillreread Deck B" },
 ];
-const IDS = [READ.id, TO_READ.id, ...DECK.map((b) => b.id)];
+/** A second Read book, planned again for the quarter you're in only where a test says so (task 5.32). */
+const AGAIN = { id: "e2e-reread-again", title: "E2E Quillreread Read Twice Book" };
+const IDS = [READ.id, TO_READ.id, AGAIN.id, ...DECK.map((b) => b.id)];
 
 async function db<T>(work: (sql: TestSql) => Promise<T>): Promise<T> {
   const sql = testSql();
@@ -53,15 +55,16 @@ test.beforeEach(async () => {
   await db(async (sql) => {
     await sql`INSERT INTO books (id, title, word_count, word_count_source) VALUES
       (${READ.id}, ${READ.title}, 100000, 'stated'), (${TO_READ.id}, ${TO_READ.title}, 80000, 'stated'),
-      (${DECK[0].id}, ${DECK[0].title}, 70000, 'stated'), (${DECK[1].id}, ${DECK[1].title}, 60000, 'stated')`;
+      (${DECK[0].id}, ${DECK[0].title}, 70000, 'stated'), (${DECK[1].id}, ${DECK[1].title}, 60000, 'stated'),
+      (${AGAIN.id}, ${AGAIN.title}, 90000, 'stated')`;
     for (const b of DECK) {
       await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${E2E_USER}, ${b.id}, 'to_read')`;
     }
     await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${E2E_USER}, ${TO_READ.id}, 'to_read')`;
     await sql`INSERT INTO book_status (user_id, book_id, status, finished_on, finished_on_precision)
-      VALUES (${E2E_USER}, ${READ.id}, 'read', '2025-06-01', 'exact')`;
+      VALUES (${E2E_USER}, ${READ.id}, 'read', '2025-06-01', 'exact'), (${E2E_USER}, ${AGAIN.id}, 'read', '2025-07-01', 'exact')`;
     await sql`INSERT INTO read_events (user_id, book_id, finished_on, finished_on_precision)
-      VALUES (${E2E_USER}, ${READ.id}, '2025-06-01', 'exact')`;
+      VALUES (${E2E_USER}, ${READ.id}, '2025-06-01', 'exact'), (${E2E_USER}, ${AGAIN.id}, '2025-07-01', 'exact')`;
     await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${E2E_USER}, ${TO_READ.id}, ${QUARTER}, 1)`;
     // On deck is ranked (task 5.33): the two books go in at the end of whatever is there.
     for (const b of DECK) {
@@ -360,8 +363,44 @@ test("the planning sheet's On deck group tags the reread; Move here puts it in t
   await expect(page.locator(`.plan-open[data-period="${THIS_QUARTER}"] li.plan-row[data-book="${READ.id}"] .plan-reread`)).toHaveText("Reread");
 });
 
-test("the picker's On deck chip, the dashboard's On deck and Up next meet the floor with a reread On deck (AC-6)", FEEL, async ({ page }, info) => {
+/** A book at the end of the quarter you're in: a reread of a Read one, or one to read. */
+const inThisQuarter = (id: string, again: boolean) => db((sql) => sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal, reread)
+  VALUES (${E2E_USER}, ${id}, ${THIS_QUARTER}, (SELECT COALESCE(MAX(ordinal), 0) + 1 FROM reading_plan
+    WHERE user_id = ${E2E_USER} AND period = ${THIS_QUARTER}), ${again})`);
+const shelfCard = (page: Page, title: string) =>
+  page.locator('[data-slot="next"] li.card').filter({ has: page.getByRole("link", { name: title, exact: true }) });
+const quarterRow = (page: Page, title: string) =>
+  page.locator('section[data-plan="quarter"] ol.queue > li').filter({ hasText: title });
+
+test("Check (5.32): a reread planned for the quarter you're in is in the dashboard's Up next and Status' Up next, tagged Reread; Move up saves its place (AC-1, AC-5)", AT_390, async ({ page }) => {
+  await inThisQuarter(TO_READ.id, false);
+  await inThisQuarter(AGAIN.id, true);
+  await page.goto("/books");
+  await expect(shelfCard(page, AGAIN.title).locator(".plan-reread")).toHaveText("Reread");
+  await expect(shelfCard(page, TO_READ.title)).toHaveCount(1);
+  await expect(shelfCard(page, TO_READ.title).locator(".plan-reread")).toHaveCount(0);
+
+  await page.goto("/books/status?tab=next");
+  const row = quarterRow(page, AGAIN.title);
+  await expect(row.locator(".plan-reread")).toHaveText("Reread");
+  await expect(quarterRow(page, TO_READ.title).first().locator(".plan-reread")).toHaveCount(0);
+  await expect(row.getByRole("button", { name: /^Status: / })).toHaveText("Status: read Jul 2025");
+
+  const at = async (id: string) => (await planOf(id)).find((r) => r[0] === THIS_QUARTER)!;
+  const before = (await at(AGAIN.id))[1] as number;
+  const more = row.getByRole("button", { name: new RegExp(`^More for ${AGAIN.title}`) });
+  await hydrated(more);
+  await more.click();
+  await page.getByRole("menuitem", { name: "Move up" }).click();
+  await expect.poll(() => at(AGAIN.id)).toEqual([THIS_QUARTER, before - 1, true]);
+  expect(await at(TO_READ.id)).toEqual([THIS_QUARTER, before, false]);
+});
+
+test("the picker's On deck chip, the dashboard's On deck and Up next meet the floor with a reread On deck and one in this quarter (AC-6)", FEEL, async ({ page }, info) => {
   await readOnDeck();
+  // Two books in the quarter: a list of one has no ⋯.
+  await inThisQuarter(TO_READ.id, false);
+  await inThisQuarter(AGAIN.id, true);
   await openLibrary(page);
   const { sheet } = await openPicker(page);
   const onDeck = chip(sheet, "On deck");
@@ -378,6 +417,10 @@ test("the picker's On deck chip, the dashboard's On deck and Up next meet the fl
 
   await page.goto("/books");
   await expect(deckRow(page, READ.title).locator(".bdg")).toHaveText("Reread");
+  // The quarter's reread (task 5.32): its card's tag is whole inside the card.
+  const card = shelfCard(page, AGAIN.title);
+  const [tag, box] = [await card.locator(".plan-reread").boundingBox(), await card.boundingBox()];
+  expect(tag!.x + tag!.width).toBeLessThanOrEqual(box!.x + box!.width);
   await expectNoHorizontalScroll(page);
   await expectNoAxeViolations(page, AXE);
   expect(await contrastFailures(page)).toEqual([]);
@@ -397,6 +440,17 @@ test("the picker's On deck chip, the dashboard's On deck and Up next meet the fl
 
   await page.goto("/books/status?tab=next");
   await expect(page.locator('section[data-plan="on_deck"] .bdg', { hasText: "Reread" })).toBeVisible();
+  // The quarter's row (task 5.32): the tag sits on the title's line, whole, and the phone's handle and ⋯ stay 44px.
+  const row = quarterRow(page, AGAIN.title);
+  const [title, mark, more] = [await row.locator(".qtitle").boundingBox(), await row.locator(".plan-reread").boundingBox(),
+    await row.getByRole("button", { name: new RegExp(`^More for ${AGAIN.title}`) }).boundingBox()];
+  expect(mark!.y).toBeGreaterThanOrEqual(title!.y);
+  expect(mark!.y + mark!.height).toBeLessThanOrEqual(title!.y + title!.height);
+  expect(mark!.x + mark!.width).toBeLessThanOrEqual(more!.x);
+  if ((page.viewportSize()?.width ?? 1280) < 768) {
+    expect(more!.height).toBeGreaterThanOrEqual(44);
+    expect((await row.locator(".drag").boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
   await expectNoHorizontalScroll(page);
   await expectNoAxeViolations(page, AXE);
   expect(await contrastFailures(page)).toEqual([]);

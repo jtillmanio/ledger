@@ -40,7 +40,7 @@ export type BarConfig =
    * header *Finished it · Log pages*; logging waits for 2.1b's sessions. With none
    * (*Between books*): Start {the top of the plan}, or Pick a book with nothing planned.
    */
-  | { kind: "books"; book: BookRef & { status: "reading" | "listening" } | null; next: BookRef | null }
+  | { kind: "books"; book: BookRef & { status: "reading" | "listening" } | null; next: NextBook | null }
   /**
    * The watch dashboard (task 8.7, TASK-196; D-179, D-180): *Mark S2 watched* for Now's first row (a film's
    * *Mark watched*) · *+ Add*. With nothing in Now, Up next's first *Start S1* or *Start*, which navigates and
@@ -49,6 +49,8 @@ export type BarConfig =
   | { kind: "watch"; mark: WatchMark | null; start: { label: string; name: string; href: string } | null };
 
 type BookRef = { id: string; title: string };
+/** The top of the plan, with the status Undo names: `read` for a planned reread (task 5.32). */
+type NextBook = BookRef & { status: "to_read" | "read" };
 type Sheet = { start: "batch" | "through"; opener: HTMLElement | null };
 type Api = { slots: (where: "bar" | "header") => { primary: React.ReactNode; second: React.ReactNode; third: React.ReactNode } };
 
@@ -139,10 +141,11 @@ function FinishVerb({ book, label }: { book: BookRef & { status: "reading" | "li
   );
 }
 
-/** *Start {title}* between books: the top of the plan, to Reading, with Undo. Named in full. */
-function StartVerb({ book }: { book: BookRef }) {
+/** *Start {title}* between books: the top of the plan, to Reading, with Undo. Named in full. A planned reread (task
+ * 5.32) is Read, so the same write is 1.5's *Read again* and its toast says *Was read*. */
+function StartVerb({ book }: { book: NextBook }) {
   const el = useRefocus("start");
-  const run = useBookVerb({ bookId: book.id, status: "reading", name: book.title, was: "to_read" }, { saved: "finish", undone: "start" });
+  const run = useBookVerb({ bookId: book.id, status: "reading", name: book.title, was: book.status }, { saved: "finish", undone: "start" });
   const label = `Start ${book.title}`;
   return (
     <button type="button" ref={el} className="btn" aria-label={label} title={label}

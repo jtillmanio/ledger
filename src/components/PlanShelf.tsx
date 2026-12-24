@@ -7,7 +7,7 @@ import { ArtCover } from "@/components/Cover";
 import EmptySlate from "@/components/EmptySlate";
 import { bookHref } from "@/components/StatusBookRow";
 import { useShelfPager } from "@/components/useShelfPager";
-import type { ShelfBook } from "@/db/queries";
+import type { PlannedShelfBook } from "@/db/queries";
 import { bookSub, subParts, wordsK } from "@/lib/format";
 import { BOOKS_NEXT_HREF } from "@/lib/status-tabs";
 
@@ -18,10 +18,11 @@ import { BOOKS_NEXT_HREF } from "@/lib/status-tabs";
  * *304 pp · 92k*. The comics shelf's pattern (`QueueShelf`): the row scrolls and snaps, and from
  * 1024px a fine pointer gets ‹ › only while it overflows. **Reorder** opens 1.9's reorder for this
  * quarter on Status. A card's title is its one link, named by the title alone (its place stays
- * outside it): it opens the book's sheet over the dashboard (task 3.5b, D-157). With nothing planned,
+ * outside it): it opens the book's sheet over the dashboard (task 3.5b, D-157). A Read book planned again
+ * has a grey *Reread* tag under its title (task 5.32), as On deck's. With nothing planned,
  * an empty slate with one primary, *Add a book* (to On deck).
  */
-export default function PlanShelf({ rows, period, quarter }: { rows: ShelfBook[]; period: string; quarter: string }) {
+export default function PlanShelf({ rows, period, quarter }: { rows: PlannedShelfBook[]; period: string; quarter: string }) {
   const { row, pager, edge, page } = useShelfPager<HTMLUListElement>();
   const head = `Up next in ${quarter}`;
   return (
@@ -59,6 +60,7 @@ export default function PlanShelf({ rows, period, quarter }: { rows: ShelfBook[]
                 <span className="sr-only">{b.ordinal}. </span>
                 <Link href={bookHref(b.id)} scroll={false} prefetch={false} className="card-link">{b.title}</Link>
               </span>
+              {b.reread && <span className="bdg dn plan-reread">Reread</span>}
               {bookSub(b) && <span className="card-sub"><BookPlace parts={subParts(b)} /></span>}
               <span className="card-meta mono">
                 {[b.pages && `${b.pages} pp`, wordsK(b.words)].filter(Boolean).join(" · ")}
