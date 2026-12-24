@@ -104,6 +104,8 @@ A row without `reread` (planned there and finished) is never touched.
 - AC-5: `plan-reread.spec.ts` "Check (5.32)" (Move up), `plan-reread.test.ts` (the order saved).
 - AC-6: `plan-reread.spec.ts` floor test, and ui-verifier's screenshots.
 
+**Added while building** (AC-6): a quarter row’s ⋯ on Status was 32px on the phone; it is 44px now, by On deck’s rule in `globals.css`. `test/thumb-bar.test.tsx` covers the bar’s *Start* on a reread.
+
 **Size**: over 8 files, kept whole: each change is a few lines of one behaviour, and the reads without the write (or the reverse) would show a wrong row. No schema change.
 
 **Risks**: `src/db/` runs every browser area in CI; the owner has approved `e2e-growth`.
