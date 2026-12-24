@@ -372,6 +372,17 @@ describe("evening out with a book in hand you didn't plan (task 5.45b, D-224)", 
     expect(await words(2026)).toEqual(preview);
   });
 
+  it("two books in hand both take their room in the quarter you're in, in the preview and the write (AC-2, AC-4)", async () => {
+    await inHand(400_000, 50);
+    await sql`INSERT INTO books (id, title, word_count, word_count_source) VALUES ('v', 'Book V', 100000, 'stated')`;
+    await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${USER}, 'v', 'reading')`;
+    // 1,300: 325 a quarter, 300 of Q2's theirs.
+    const preview = await even(2026);
+    expect(preview).toEqual([400_000, 300_000, 200_000, 400_000]);
+    await w.evenOutQuarters(USER, 2026);
+    expect(await words(2026)).toEqual(preview);
+  });
+
   it("a year you're not in evens out as before: U takes no room there", async () => {
     await inHand(400_000, 50);
     expect(await even(2027)).toEqual([700_000, 1_000_000, 650_000, 700_000]);

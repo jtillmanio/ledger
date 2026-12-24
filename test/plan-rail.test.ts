@@ -704,12 +704,12 @@ describe("the strip's stacks", () => {
 describe("the books in hand you didn't plan (task 5.45b, D-224)", () => {
   // Today is 2026-06-15 (the mock above), so the quarter you're in is 2026-Q2. One and Two are planned there.
   const HERE = "2026-Q2";
-  type Hand = { status?: string; percent?: number | null; words?: number | null; pages?: number; started?: string | null };
+  type Hand = { title?: string; status?: string; percent?: number | null; words?: number | null; pages?: number; started?: string | null };
   async function inHand(id: string, o: Hand = {}) {
     const words = o.words === undefined ? 200_000 : o.words;
     const started = o.started === undefined ? "2026-06-01" : o.started;
     await sql`INSERT INTO books (id, title, word_count, word_count_source, page_count)
-      VALUES (${id}, ${"Title " + id}, ${words}, ${words === null ? null : "stated"}, ${o.pages ?? null})`;
+      VALUES (${id}, ${o.title ?? "Title " + id}, ${words}, ${words === null ? null : "stated"}, ${o.pages ?? null})`;
     await sql`INSERT INTO book_status (user_id, book_id, status, started_on, started_on_precision, position_percent)
       VALUES (${USER}, ${id}, ${o.status ?? "reading"}, ${started}, ${started === null ? "none" : "exact"}, ${o.percent ?? null})`;
   }
@@ -726,10 +726,10 @@ describe("the books in hand you didn't plan (task 5.45b, D-224)", () => {
 
   it("answers each one with its words left, the one started first first, then by title, a start unknown last (AC-2)", async () => {
     await inHand("c", { started: null, words: 50_000 });
-    await inHand("b", { started: "2026-06-10", words: 120_000 });
-    await inHand("a", { started: "2026-06-10", words: 80_000 });
+    await inHand("a", { started: "2026-06-10", words: 80_000, title: "Second by title" });
+    await inHand("b", { started: "2026-06-10", words: 120_000, title: "First by title" });
     await inHand("z", { started: "2026-05-02", percent: 40 });
-    expect(await unplanned()).toEqual([["z", 120_000], ["a", 80_000], ["b", 120_000], ["c", 50_000]]);
+    expect(await unplanned()).toEqual([["z", 120_000], ["b", 120_000], ["a", 80_000], ["c", 50_000]]);
     // They run ahead of the quarter's ranked books, as plan_overage_on runs them: One's running end starts after all four.
     const [first] = await sql`SELECT book_id, end_words FROM plan_overage_on('2026-06-15'::date)
       WHERE user_id = ${USER} AND period = ${HERE} ORDER BY ordinal LIMIT 1`;
@@ -775,6 +775,10 @@ describe("the books in hand you didn't plan (task 5.45b, D-224)", () => {
     expect(await unplanned()).toEqual([]);
     await sql`UPDATE book_status SET status = 'reading' WHERE book_id = 'hero'`;
     await sql`UPDATE books SET deleted_at = now() WHERE id = 'hero'`;
+    expect(await unplanned()).toEqual([]);
+    await sql`UPDATE books SET deleted_at = NULL WHERE id = 'hero'`;
+    expect(await unplanned()).toHaveLength(1);
+    await sql`UPDATE book_status SET status = 'read', finished_on = '2026-06-14', finished_on_precision = 'exact' WHERE book_id = 'hero'`;
     expect(await unplanned()).toEqual([]);
   });
 
