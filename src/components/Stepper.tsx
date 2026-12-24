@@ -88,13 +88,14 @@ export default function Stepper({ label, value, min, max, step, onChange }: {
     }
   }, [editing]);
 
-  // A draft still open when the page is hidden or the screen goes is saved, as leaving the field is.
+  // A draft still open when the page is hidden or the screen goes is saved, as leaving the field is. The field closes
+  // too: Back can bring the page back as it was, and a field left open would ignore Enter, Esc and leaving it.
   useEffect(() => {
     if (!editing) return;
-    const leave = () => { if (!closing.current) { closing.current = true; commitDraft(); } };
+    const leave = () => finish(true, false);
     window.addEventListener("pagehide", leave);
     return () => { window.removeEventListener("pagehide", leave); leave(); };
-    // commitDraft only reads refs
+    // finish only reads refs
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editing]);
 

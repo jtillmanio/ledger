@@ -181,6 +181,22 @@ describe("typing a number (AC-1, AC-2)", () => {
     expect(seen).toEqual([52]);
   });
 
+  it("a page left and brought back by Back has the field closed, and typing works again (#202)", () => {
+    const seen: number[] = [];
+    mount({ start: 45, seen });
+    open();
+    type("52");
+    fire(window as unknown as Element, "pagehide");
+    fire(window as unknown as Element, "pageshow");
+    expect(input()).toBeNull();
+    expect(shown()).toBe("52");
+    open();
+    type("60");
+    key("Enter");
+    expect(seen).toEqual([52, 60]);
+    expect(input()).toBeNull();
+  });
+
   it("an open draft is committed when the screen unmounts", () => {
     const seen: number[] = [];
     mount({ start: 45, seen });
@@ -356,8 +372,7 @@ describe("PaceSettings sends one save (AC-4)", () => {
     mountPace();
     open();
     type("52");
-    vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
-    fire(window as unknown as Element, "pagehide");
+    fire(window as unknown as Element, "pagehide"); // the document still reads visible then
     await act(async () => { await vi.advanceTimersByTimeAsync(0); });
     expect(sent()).toEqual([{ minutesPerDay: 52 }]);
   });
