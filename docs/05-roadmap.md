@@ -620,6 +620,68 @@ or pass without the label; the saving reaches every later PR once the first
 `main` run after the merge becomes their baseline. The owner agrees it by
 merging or edits it first.)*
 
+### ☐ 0.20 A test's reset leaves no files behind · M
+
+Owner, 2026-12-23. `npm test` took 1,604 s on the owner's machine, and a test
+database held 1.09 million files. Both have one cause: `truncateAll`
+(`test/db.ts`) is a `TRUNCATE … CASCADE` over 68 tables, and PostgreSQL gives
+every truncated table, index and sequence a new file, empty or not: 325 files
+and about 290 ms a call on Windows, 3,104 calls a run. The old files go only
+once a checkpoint has synced the new ones, and all worktrees share one
+checkpointer: checkpoints took up to 59 minutes, and the growing folder made
+each `TRUNCATE` slower still, until tests ran past their 5 s limit. The files do
+clear by themselves afterwards; recreating the database only empties the folder
+until the next run.
+
+- **Delete the rows instead**: only from tables that hold some, with foreign
+  keys off for the statement, and their sequences set back in place. The
+  tables covered stay those the `TRUNCATE` cascaded to.
+- **Drop the second `TRUNCATE`** six test files run before each test: it names
+  only tables `truncateAll` already clears.
+- **Not chosen:** a database per vitest worker (more files through the same
+  checkpointer, new databases for every worktree; look again only if 0.20 and
+  0.20b leave the suite too slow); `fsync = off` on the test server (each
+  machine's own setting, and the files are still made).
+
+**Check:** `test/db-reset.test.ts` fails on the reset before this change and
+passes after it: with rows in tables `truncateAll` names, in one it reaches
+only by cascade and in one with a used serial column, one call leaves them
+empty and the next serial value at its start; no table, index or sequence it
+clears changes its file on disk (`pg_relation_filenode`); and the tables and
+sequences it covers are exactly those the old `TRUNCATE … RESTART IDENTITY
+CASCADE` rewrote. `npm test` runs every test `main` runs with none newly
+skipped, passes five times in a row, and passes in two worktrees at once. The
+PR gives `npm test`'s time on the owner's machine before and after, the two
+runs back to back, with the after at most half the before, and CI's vitest time
+beside `main`'s. *(Check proposed by Claude, 2026-12-23; the owner
+agrees it by merging or edits it first.)*
+
+### ☐ 0.20b Test files that need no database run in parallel · S
+
+From 0.20's measurements (owner, 2026-12-23). `vitest.config.ts` runs all 230
+files one at a time because they share a database, but 97 of them (2,026 tests)
+never open one: with the database unreachable all of them passed, in 18 to 23 s
+at six at a time. In one trial run of each, the suite took 412 s with 0.20's
+reset and 334 s with this as well.
+
+- **Two vitest projects**: `no-database`, in parallel, then `database`, one
+  file at a time as now. A file's own text decides which it is in, so a new
+  file needs no list.
+- **A file in the wrong one fails by name**: in `no-database` both database
+  URLs name a host that cannot exist, so nothing there reaches the test
+  database, or the development one `.env` names.
+
+**Check:** `npm test` runs the files that need no database in parallel, then
+the rest one at a time, and the two together run every test `main` runs, with
+none newly skipped. A test holds that every test file is in exactly one of the
+two, and that a file naming `testSql`, `requireTestUrl` or
+`TEST_DATABASE_URL` is in the one-at-a-time one. A file in the parallel one
+that opens a connection fails with an error naming the no-database project, and
+reaches neither the test nor the development database. `npm test` passes five
+times in a row, and in two worktrees at once; the PR gives its time before and
+after, the two runs back to back, with the after the shorter. *(Check proposed by Claude, 2026-12-23; the owner
+agrees it by merging or edits it first.)*
+
 ---
 
 ## Phase 1 — Daily use (build before anything clever)
