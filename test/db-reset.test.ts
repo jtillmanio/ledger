@@ -16,9 +16,9 @@ afterAll(async () => {
 /** A postgres.js transaction as the client `truncateAll` takes. */
 const client = (tx: unknown) => tx as TestSql;
 
-/** Rows in tables `truncateAll` names (users, authors, books, inbox, read_events), and
+/** Rows in tables `truncateAll` names (users, authors, book_series, books, inbox), and
  * in three it reaches only through a foreign key (book_subseries, reading_settings,
- * book_copies). inbox, read_events and book_copies have a serial id. */
+ * book_copies). inbox and book_copies have a serial id. */
 async function fill() {
   await sql`INSERT INTO users (id, name) VALUES ('u', 'Reader')`;
   await sql`INSERT INTO authors (id, name) VALUES ('a', 'Author')`;
