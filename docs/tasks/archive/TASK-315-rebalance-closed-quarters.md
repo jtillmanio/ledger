@@ -1,7 +1,7 @@
 ---
 id: TASK-315
 title: 5.34b The rebalance sheet draws the quarters that aren't open yet
-status: Review
+status: Done
 depends_on: [TASK-209, TASK-211]
 size: S
 model: sonnet
@@ -100,7 +100,7 @@ _Approved by the owner on 2026-12-24 ("approve plan with recommendations"). The 
 
 ## Review log
 
-Verify R1 FAIL (`e2e-guard.test.ts`, `playwright test --list` exited with no message; passed alone) → R2 PASS | Spec R1 APPROVE | Schema R1 APPROVE | Audit R1 PASS | PR review R1 no issues, but its job failed for opening no file → rerun | UI: ui-verifier NOT RUN (a deny rule blocks `.env` in a worktree); checked by the implementing session instead, not independently: the screenshots at 360, 390, 412, 768, 1024 and 1280px | CI R1 PASS (run 51547108844) | PR review rerun: no issues, same job failure | Close-out check APPROVE | Drift R1 merge as-is
+Verify R1 FAIL (`e2e-guard.test.ts`, `playwright test --list` exited with no message; passed alone) → R2 PASS | Spec R1 APPROVE | Schema R1 APPROVE | Audit R1 PASS | PR review R1 no issues, but its job failed for opening no file → rerun | UI: ui-verifier NOT RUN (a deny rule blocks `.env` in a worktree); checked by the implementing session instead, not independently: the screenshots at 360, 390, 412, 768, 1024 and 1280px | CI R1 PASS (run 51547108844) | PR review rerun: no issues, same job failure | Close-out check APPROVE | Drift R1 merge as-is | CI R2 PASS (close-out, docs only) | PR review R2 no issues, same job failure
 
 ## Blocked
 
