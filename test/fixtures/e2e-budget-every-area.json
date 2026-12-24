@@ -108,7 +108,7 @@
      ]
     },
     "problems": [
-     "this PR adds 4.0 min of browser-suite time, over the 3.0 min a PR may add",
+     "this PR adds 4.0 min of browser-suite time, over the 1.0 min a PR may add",
      "the suite would take 9.3 min a shard, over the 6.0 min ceiling"
     ]
    }

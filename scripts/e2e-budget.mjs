@@ -2,9 +2,11 @@
 //
 //   node scripts/e2e-budget.mjs record REPORT.json OUT.json   each test's time, from the merged JSON report
 //   node scripts/e2e-budget.mjs baseline DIR                  main's latest recorded times into DIR (gh)
-//   node scripts/e2e-budget.mjs check OUT.json [BASE.json]    the summary; exit 1 when over budget
+//   node scripts/e2e-budget.mjs check OUT.json [BASE.json]    the summary; exit 1 when the PR adds too much
+//   node scripts/e2e-budget.mjs watch DIR                     main's last runs into DIR; one issue while they are over the
+//                                                             ceiling (the nightly run; DRY_RUN=1 prints it instead)
 //
-// check reads SHARDS (the e2e matrix's size), EVENT (only a pull_request can
+// check and watch read SHARDS (the e2e matrix's size). check reads EVENT (only a pull_request can
 // fail), LABELS (the PR's, as JSON), BASELINE_RUN, and the run's E2E_AREAS and
 // E2E_SCOPE (every area and full when unset, roadmap 0.15): each test's area
 // comes from its spec's `// @area` line in test/e2e, and an area run's shards
@@ -16,7 +18,10 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, write
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseAreas, plannedProjects, plannedUnits, specArea } from "./lib/e2e.mjs";
-import { GROWTH_LABEL, budgetProblems, compareAreas, renderSummary, timesFromReport } from "./lib/e2e-budget.mjs";
+import {
+  GROWTH_LABEL, TREND_ISSUE_TITLE, TREND_RUNS, budgetProblems, ceilingWarnings, compareAreas, greenRuns, min, renderSummary, renderTrendIssue,
+  suiteTrend, timesFromReport, trendIssues,
+} from "./lib/e2e-budget.mjs";
 import { planShards } from "./lib/e2e-shards.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -32,20 +37,36 @@ function record(reportFile, out) {
   console.log(`e2e-budget: ${Object.keys(tests).length} test runs recorded in ${out}`);
 }
 
+const gh = (...args) => execFileSync("gh", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+
+/** A run's recorded times into `dir`; false when it recorded none. */
+function downloadTimes(databaseId, dir) {
+  try {
+    gh("run", "download", String(databaseId), "-n", "e2e-times", "-D", dir);
+  } catch {
+    return false;
+  }
+  return existsSync(join(dir, "e2e-times.json"));
+}
+
+function mainRuns(events) {
+  const list = (...filter) => JSON.parse(gh("run", "list", "--workflow", "ci.yml", "--branch", "main", "--limit", "60", ...filter,
+    "--json", "databaseId,event,conclusion,createdAt"));
+  return greenRuns([list("--status", "success"), list()], events);
+}
+
+function shardCount() {
+  const shards = Number(process.env.SHARDS);
+  if (!Number.isInteger(shards) || shards < 1) throw new Error(`SHARDS is "${process.env.SHARDS}": the e2e matrix's size, a whole number.`);
+  return shards;
+}
+
 // main's newest green push run that recorded its times. A docs-only push skips
 // the browser suite (D-145) and records nothing, so look past those.
 function baseline(dir) {
-  const gh = (...args) => execFileSync("gh", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
-  const runs = JSON.parse(gh("run", "list", "--workflow", "ci.yml", "--branch", "main", "--event", "push", "--status", "success",
-    "--limit", "30", "--json", "databaseId"));
   mkdirSync(dir, { recursive: true });
-  for (const { databaseId } of runs) {
-    try {
-      gh("run", "download", String(databaseId), "-n", "e2e-times", "-D", dir);
-    } catch {
-      continue;
-    }
-    if (!existsSync(join(dir, "e2e-times.json"))) continue;
+  for (const { databaseId } of mainRuns(["push"])) {
+    if (!downloadTimes(databaseId, dir)) continue;
     console.log(`e2e-budget: baseline from run ${databaseId}`);
     if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `run_id=${databaseId}\n`);
     return;
@@ -54,8 +75,7 @@ function baseline(dir) {
 }
 
 function check(currentFile, baselineFile) {
-  const shards = Number(process.env.SHARDS);
-  if (!Number.isInteger(shards) || shards < 1) throw new Error(`SHARDS is "${process.env.SHARDS}": the e2e matrix's size, a whole number.`);
+  const shards = shardCount();
   const { areas, error } = parseAreas(process.env.E2E_AREAS);
   if (error) throw new Error(error);
   const current = readJson(currentFile).tests;
@@ -71,18 +91,51 @@ function check(currentFile, baselineFile) {
     : planShards(plannedUnits(plannedProjects(process.env.E2E_SCOPE || "full", areas, specs), files, readJson(TIMES_FILE)), shards);
   const c = compareAreas(current, base, shards, { areaOf, areas, plan });
   const problems = budgetProblems(c);
+  const warnings = ceilingWarnings(c);
   const labels = JSON.parse(process.env.LABELS || "[]");
   const accepted = labels.includes(GROWTH_LABEL);
-  const summary = renderSummary(c, { problems, accepted, baselineRun: process.env.BASELINE_RUN || "?" });
+  const summary = renderSummary(c, { problems, warnings, accepted, baselineRun: process.env.BASELINE_RUN || "?" });
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);
   else console.log(summary);
   for (const p of problems) console.log(`${accepted || process.env.EVENT !== "pull_request" ? "::warning::" : "::error::"}${p}`);
+  for (const w of warnings) console.log(`::warning::${w}`);
   if (problems.length > 0 && !accepted && process.env.EVENT === "pull_request") process.exit(1);
 }
 
-const commands = { record: () => record(a, b), baseline: () => baseline(a), check: () => check(a, b) };
+// The suite's size is main's to answer for, not the next PR's (D-277): the
+// nightly run reads main's last recorded runs and opens one issue while their
+// median is over the ceiling.
+function watch(dir) {
+  const shards = shardCount();
+  const issues = JSON.parse(gh("issue", "list", "--app", "github-actions", "--state", "all", "--limit", "200", "--json", "title,state,closedAt"));
+  const { open, since } = trendIssues(issues.filter((i) => i.title === TREND_ISSUE_TITLE));
+  if (open) {
+    console.log("e2e-budget: the issue is already open");
+    return;
+  }
+  const runs = mainRuns(["push", "schedule"]).filter((r) => since === null || r.createdAt > since);
+  const found = [];
+  for (const { databaseId } of runs) {
+    if (found.length === TREND_RUNS) break;
+    const to = join(dir, String(databaseId));
+    mkdirSync(to, { recursive: true });
+    if (downloadTimes(databaseId, to)) found.push({ databaseId, tests: readJson(join(to, "e2e-times.json")).tests });
+  }
+  const trend = suiteTrend(found.map((r) => r.tests), shards);
+  if (!trend) {
+    console.log(`e2e-budget: ${found.length} recorded runs on main${since ? ` since the last issue closed (${since})` : ""}; it takes ${TREND_RUNS} to judge`);
+    return;
+  }
+  console.log(`e2e-budget: main's median is ${min(trend.total)}, ${min(trend.perShard)} a shard; ${trend.over ? "over" : "within"} the ceiling (runs ${found.map((r) => r.databaseId).join(", ")})`);
+  if (!trend.over) return;
+  const body = renderTrendIssue(trend, found.map((r) => r.databaseId));
+  if (process.env.DRY_RUN) console.log(`${TREND_ISSUE_TITLE}\n\n${body}`);
+  else console.log(gh("issue", "create", "--title", TREND_ISSUE_TITLE, "--body", body).trim());
+}
+
+const commands = { record: () => record(a, b), baseline: () => baseline(a), check: () => check(a, b), watch: () => watch(a) };
 if (!commands[command] || !a) {
-  console.error("usage: node scripts/e2e-budget.mjs <record REPORT OUT | baseline DIR | check OUT [BASE]>");
+  console.error("usage: node scripts/e2e-budget.mjs <record REPORT OUT | baseline DIR | check OUT [BASE] | watch DIR>");
   process.exit(2);
 }
 commands[command]();
