@@ -26,6 +26,7 @@ import {
 } from "@/lib/settings";
 import { DEFAULT_PLAN_OPENS_WEEKS, quarterAfter, quarterOf, reminderQuarter } from "@/lib/plan-open";
 import { today } from "@/lib/finish-date";
+import { YEAR_ALONE } from "@/lib/release-date";
 import { quarterDaysTo, readingPace, type ReadingPace } from "@/lib/look-back";
 import { endedQuarter, quarterBefore, quarterStart } from "@/lib/quarter-close";
 import { DEFAULT_PARKED_CADENCE, isParkedCadence, reviewDue, type ParkedMedia, type ParkedReviewState } from "@/lib/parked";
@@ -1762,7 +1763,10 @@ export async function universePage(userId: string, universeId: string): Promise<
   return row ? groupingNext(row) : null;
 }
 
-/** A wanted book on *Coming out* (task 5.7). `grp` is `out`, a `YYYY-MM` month, or `none` for no date. */
+/**
+ * A wanted book on *Coming out* (task 5.7). `grp` is `out`, a `YYYY-MM` month, a `YYYY` year Hardcover knows alone
+ * (task 5.57b), or `none` for no date.
+ */
 export type WantedRelease = {
   id: string; title: string; author: string | null; series: string | null; series_position: number | null;
   universe: string | null; cover_url: string | null;
@@ -1785,15 +1789,19 @@ export type WantedRelease = {
  * The books you want when they come out (task 5.7, D-35; owner, 2026-11-17): a live book with a `releases`
  * row and no `book_status` row at all, so a book you have put anywhere (Someday, Reading, Read, DNF, even
  * Unlisted) is not wanted. The page's order: *Out now* (a date on or before `today`), then each month
- * ascending, then *No date yet*; inside a group by date, then title. `today` is the Eastern day
- * (`today()`, task 1.16), a parameter so a test pins it. Dates compare as the text they are stored in. `sort` and
- * `dir` are the page's *Sort* (task 5.48; `bookListOrder`): with none, *Release date*, the order above; `grp` is
- * each row's group whatever the order, and the page draws the groups only in their own order.
+ * ascending, then *No date yet*; inside a group by date, then title. A date that is Hardcover's year alone
+ * (`YEAR_ALONE`, task 5.57b) is in its year's own group, after that year's months, and out once the year is over
+ * (`isReleased`, the same rule). `today` is the Eastern day (`today()`, task 1.16), a parameter so a test pins it.
+ * Dates compare as the text they are stored in. `sort` and `dir` are the page's *Sort* (task 5.48;
+ * `bookListOrder`): with none, *Release date*, the order above; `grp` is each row's group whatever the order, and the
+ * page draws the groups only in their own order.
  */
 export async function wantedReleases(userId: string, today: string, sort?: unknown, dir?: unknown) {
   // Its own order needs no `today`: the dates compare as text, so every date on or before today sorts before every date
   // after it, and the date alone puts *Out now*, then each month, then *No date yet* (NULL last), as the groups run.
-  const order = bookListOrder("releases", "rl.release_date NULLS LAST, b.title, b.id", sort, dir);
+  // A year alone sorts as a day after its 31 December: past years' before today, this year's after its every month.
+  const order = bookListOrder("releases",
+    "CASE WHEN y.alone THEN left(rl.release_date, 4) || '-12-32' ELSE rl.release_date END NULLS LAST, b.title, b.id", sort, dir);
   return sql<WantedRelease[]>`
     SELECT b.id, b.title, a.name AS author, s.name AS series, b.series_position, u.name AS universe, b.cover_url,
            a.id AS author_id, s.id AS series_id, u.id AS universe_id,
@@ -1803,6 +1811,7 @@ export async function wantedReleases(userId: string, today: string, sort?: unkno
                 THEN nullif(hc.body->>'date', rl.release_date) END AS hardcover_date,
            max(hc.fetched_at) OVER () AS checked_at,
            CASE WHEN rl.release_date IS NULL THEN 'none'
+                WHEN y.alone AND left(rl.release_date, 4) >= left(${today}, 4) THEN left(rl.release_date, 4)
                 WHEN rl.release_date <= ${today} THEN 'out'
                 ELSE left(rl.release_date, 7) END AS grp
     FROM releases rl
@@ -1811,6 +1820,7 @@ export async function wantedReleases(userId: string, today: string, sort?: unkno
     LEFT JOIN book_series s    ON s.id = b.series_id
     LEFT JOIN book_universes u ON u.id = b.universe_id
     LEFT JOIN hardcover_cache hc ON hc.key = 'release:' || b.hardcover_id
+    CROSS JOIN LATERAL (SELECT rl.source = 'hardcover' AND rl.release_date ~ ${YEAR_ALONE} AS alone) y
     WHERE NOT EXISTS (SELECT 1 FROM book_status st WHERE st.book_id = b.id AND st.user_id = ${userId})
     ORDER BY ${sql.unsafe(order)}
   `;

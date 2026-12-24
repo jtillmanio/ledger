@@ -20,10 +20,10 @@ export const dynamic = "force-dynamic";
 /** Add books as a sheet over the page, on *Coming out* with its date field (task 5.28): the page refreshes after an add. */
 const COMING_OUT = { kind: "release" } as const;
 
-/** The group's heading: *Out now*, the month as *December 2026*, or *No date yet*. */
+/** The group's heading: *Out now*, the month as *December 2026*, a year alone as *2027*, or *No date yet*. */
 const headingOf = (grp: string) => (grp === "out" ? "Out now" : grp === "none" ? "No date yet" : releaseMonth(grp));
 
-/** The query's order, cut into its groups: *Out now*, each month, *No date yet*. */
+/** The query's order, cut into its groups: *Out now*, each month (a year alone after its months), *No date yet*. */
 function grouped(rows: WantedRelease[]): { grp: string | null; rows: WantedRelease[] }[] {
   const groups: { grp: string; rows: WantedRelease[] }[] = [];
   for (const r of rows) {
@@ -43,6 +43,8 @@ function grouped(rows: WantedRelease[]): { grp: string | null; rows: WantedRelea
  *
  * The books take the Library's *Sort* (task 5.48, D-227 (2); `?sort=`, `?dir=`, nothing stored), *Release date* first,
  * its own order with its groups; any other sort is one list with no headings, each row keeping its date.
+ *
+ * A book Hardcover knows only the year of is under that year, after its months, until the year is over (task 5.57b).
  *
  * Hardcover's dates are kept current by the nightly sync and *Check dates* (task 5.57, D-252), never while this
  * renders: a row whose date moved says *was 4 May* for 30 days, and one you typed says when Hardcover's differs.

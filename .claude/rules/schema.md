@@ -284,7 +284,10 @@ Release, test isolation) and the Hard rules a reviewer checks.
 - **A release date says where it came from** (task 5.57, D-252).
   `releases.source` is `hardcover` or `hand` (you typed it), NULL with no
   date; a date with no source counts as typed, and nothing in the app writes
-  one. An add to *Coming out* names both: `{ kind: 'release', date, source }`,
+  one. A `hardcover` 1 January or 31 December is the year alone (`YEAR_ALONE`,
+  `src/lib/release-date.ts`, task 5.57b): *Coming out* groups it under its
+  year, after that year's months, and it is out once the year is over
+  (`isReleased`). The stored date is unchanged. An add to *Coming out* names both: `{ kind: 'release', date, source }`,
   or `date: null` alone for *No date yet* (`parseReleaseDay`,
   `src/lib/book-add.ts`); anything else is a 400. The add's undo checks the
   source with the date, and a book restored from *Remove* takes the new date

@@ -7443,6 +7443,18 @@ it is converted.
     typed is under *January 2027*; a book added by an ISBN whose edition is dated
     2027-05-04, its book 2026-11-03, keeps 2027-05-04 with no move after a check.
 
+- ☐ 5.57c **A year alone everywhere else** · S. From TASK-324 (5.57b, PR #545).
+  *Coming out* reads Hardcover's 1 January or 31 December as the year alone,
+  but three other readers still take it as a real day: the Collection's date,
+  *Finish this series*' *not out* (`seriesToFinish`) and `plan_suggestions`'
+  *Coming out* and *Catch up* reasons. So from 1 January such a book can be out
+  there and not on *Coming out*. Not a cutover gate. Depends on 5.57b.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: with a book dated 2027-01-01 by Hardcover and today
+    2027-02-01, the Collection says *2027*, *Finish this series* counts it as
+    not out, and no suggestion reason calls it out or says *1 Jan*; the same
+    date typed reads as it does now.
+
 - ☑ 5.58 **Filter the planning sheet by genre, tag, length and what you own** ·
   M. Owner intake, 2026-12-18: *improve planning a quarter; one idea is search
   by genre/tag* (D-253). The sheet finds a book only by its title, author,

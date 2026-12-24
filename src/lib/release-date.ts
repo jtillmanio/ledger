@@ -29,12 +29,24 @@ export function releaseOf(value: ReleaseValue | undefined, theirs: string | null
   return { date: value.date, source: value.date === theirs ? "hardcover" : "hand" };
 }
 
-/** Hardcover dates a book it knows only the year of 1 January (or 31 December): such a date of its own is the year alone. */
-const yearAlone = (theirs: string) => /-(01-01|12-31)$/.test(theirs);
+/**
+ * Hardcover dates a book it knows only the year of 1 January (or 31 December): such a date of its own is the year
+ * alone. This pattern is the rule's one description (task 5.57b): `wantedReleases` matches it in SQL.
+ */
+export const YEAR_ALONE = "^\\d{4}-(01-01|12-31)$";
+const YEAR_ALONE_RE = new RegExp(YEAR_ALONE);
+
+/** Whether a stored date is the year alone: Hardcover's own only, never one you typed. */
+export const isYearAlone = (date: string, source: string | null) => source === "hardcover" && YEAR_ALONE_RE.test(date);
+
+/** Whether a book is out on `day` (the Eastern day): from its date on, or for a year alone once that year is over. */
+export function isReleased(date: string, source: string | null, day: string): boolean {
+  return isYearAlone(date, source) ? date.slice(0, 4) < day.slice(0, 4) : date <= day;
+}
 
 /** A date as a Coming out row says it: *4 May* (*4 May 2027* outside this year), or the year alone. */
 export function releaseShort(date: string, source: string | null, now = new Date()): string {
-  return source === "hardcover" && yearAlone(date) ? date.slice(0, 4) : releaseDay(date, now);
+  return isYearAlone(date, source) ? date.slice(0, 4) : releaseDay(date, now);
 }
 
 /**
@@ -43,7 +55,7 @@ export function releaseShort(date: string, source: string | null, now = new Date
  */
 export function offersHardcoverDate(yours: string, theirs: string, day: string): boolean {
   if (theirs <= day && yours > day) return false;
-  return !(yearAlone(theirs) && theirs.slice(0, 4) === yours.slice(0, 4));
+  return !(isYearAlone(theirs, "hardcover") && theirs.slice(0, 4) === yours.slice(0, 4));
 }
 
 /** What *Check dates* says when Hardcover couldn't be reached, or the Ledger couldn't. */
@@ -66,10 +78,6 @@ export function checkedDatesWords(done: Exclude<DatesChecked, { status: "refused
 /** *Out 4 May 2027*, *Out since 4 May 2025*, *No date yet*; Hardcover's year alone is the year. */
 export function releaseWords(day: ReleaseDay, now = new Date()): string {
   if (day.date === null) return "No date yet";
-  const to = today(now);
-  const year = day.date.slice(0, 4);
-  if (day.source === "hardcover" && yearAlone(day.date)) {
-    return `${year < to.slice(0, 4) ? "Out since" : "Out"} ${year}`;
-  }
-  return `${day.date <= to ? "Out since" : "Out"} ${releaseDay(day.date, now)}`;
+  const source = day.source ?? null;
+  return `${isReleased(day.date, source, today(now)) ? "Out since" : "Out"} ${releaseShort(day.date, source, now)}`;
 }
