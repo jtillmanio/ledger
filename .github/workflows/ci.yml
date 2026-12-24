@@ -236,11 +236,12 @@ jobs:
           path: ${{ runner.temp }}/pw/playwright-report/
           retention-days: 7
 
-  # The browser suite's time budget (D-161): each test's time in each project,
+  # The browser suite's time budget (D-161, D-277): each test's time in each project,
   # kept 90 days as `e2e-times` from every full run; on a PR, compared with
-  # main's latest (scripts/e2e-budget.mjs). It fails when the PR adds more than
-  # 3 minutes of suite time or a shard's tests would pass 6 minutes, unless the
-  # owner's `e2e-growth` label accepts it. A draft's core run records nothing.
+  # main's latest (scripts/e2e-budget.mjs). It fails when the PR itself adds
+  # more than 1 minute of suite time, unless the owner's `e2e-growth` label
+  # accepts it. A shard past 6 minutes is a warning: the suite's size is main's
+  # (e2e-watch, below), not the PR's. A draft's core run records nothing.
   # An area run (0.15) is judged by its areas: each against main's tests of the
   # same area (an area only its @critical tests brought in, by those tests), the
   # growth named by area, and the ceiling applied to each shard its plan made.
@@ -310,6 +311,30 @@ jobs:
           LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
           BASELINE_RUN: ${{ steps.baseline.outputs.run_id }}
         run: node scripts/e2e-budget.mjs check e2e-times.json "$RUNNER_TEMP/baseline/e2e-times.json"
+
+  # Every night, whether the suite itself has outgrown its ceiling (D-277): the
+  # median of main's last five recorded runs, since one run swings by minutes.
+  # It opens one issue naming the costliest tests, and never a second while that
+  # one is open. Not in `check`: a slow suite holds up no PR and no release.
+  e2e-watch:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # issues: write opens the issue; only this job, and only at night, has it.
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc }
+      - name: Watch main's recorded times
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # The e2e matrix's size (test/e2e-budget.test.ts keeps them equal).
+          SHARDS: 10
+        run: node scripts/e2e-budget.mjs watch "$RUNNER_TEMP/runs"
 
   check:
     needs: [scope, tests, e2e, e2e-budget]
