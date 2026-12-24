@@ -2820,7 +2820,9 @@ async function layOut(
  * are read Q1 to Q4, each quarter in its order, and the quarters refilled in that sequence, each
  * book going to the quarter its words' midpoint falls in at a quarter of the total each, so the
  * year's order never changes and every quarter stays contiguous from 1. The bare-year lane is left
- * as it is. Answers the layout before, for the undo; null, writing nothing, when a book is in two
+ * as it is. A book in hand you didn't plan (`plan_hand_on`, task 5.45b) stays in the quarter you're
+ * in and is never written: its words left take room there, and the planned books even out around it.
+ * Answers the layout before, for the undo; null, writing nothing, when a book is in two
  * of the year's quarters (the move would merge its rows). Throws `ClosedQuarter`, moving nothing, when
  * the layout would put a book into a quarter not open yet (task 5.34): the whole even-out is refused.
  */
@@ -2831,7 +2833,10 @@ export async function evenOutQuarters(userId: string, year: number): Promise<Qua
     const before: QuarterLayout = { year, rows: rows.map(({ bookId, period, ordinal }) => ({ bookId, period, ordinal })) };
     if (rows.every((r) => r.words === 0)) return before;
     // The rule is shared with the rebalance sheet's preview (task 2.7, 2 of 2), so what it shows is what this writes.
-    const quarters = evenQuarters(rows.map((r) => r.words));
+    const [held] = await tx.execute<{ quarter: number; words: number }>(sql`
+      SELECT quarter, COALESCE(SUM(words), 0)::int AS words FROM plan_hand_on(${today()}::date)
+      WHERE user_id = ${userId} AND year = ${year} GROUP BY quarter`);
+    const quarters = evenQuarters(rows.map((r) => r.words), held ?? null);
     const wanted = rows.map((r, i) => ({ bookId: r.bookId, period: `${year}-Q${quarters[i]}` }));
     await layOut(tx, userId, rows, wanted, true);
     return before;

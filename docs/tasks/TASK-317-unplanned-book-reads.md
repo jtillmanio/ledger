@@ -1,14 +1,14 @@
 ---
 id: TASK-317
 title: 5.45b The book in hand you didn't plan is drawn where it takes room (1 of 2) — the reads and Even out
-status: Ready
+status: In progress
 depends_on: [TASK-254, TASK-315]
 size: M
 model: opus
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 58314901
 ---
 
 # TASK-317 — 5.45b The book in hand you didn't plan is drawn where it takes room (1 of 2) — the reads and Even out
@@ -69,7 +69,43 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+_Approved by the owner at the invocation, 2026-12-24 ("approve plan with recommendations"). The questions below are settled as recommended._
+
+**Settled at plan**
+
+- *Does a book finished unplanned join the quarter's read count?* **No**, as today: it leaves the count when it is finished. Joining it means changing what `plan_capacity` counts, which is out of scope, and the roadmap's Check doesn't need it.
+- *How does Even out count the unplanned book?* It **takes room**: its words stay in the quarter you're in, and the planned books are spread so the four totals, its words included, come out even. A book bigger than a quarter's even share leaves that quarter to it alone, and the other three share the planned books. Not chosen: spreading the planned books as before and adding its words after, which "evens out" to a lopsided year.
+- *AC-2's order.* `plan_overage_on` runs the unplanned books ahead of the ranked ones as one sum, with no order among them. The read lists them by the day started (none last), then title, then id.
+
+**Steps**
+
+1. Tests first, seen to fail.
+2. `unplannedInHand(userId, period, day)` in `src/db/queries.ts`, a read of its own over `plan_hand_on`; `period` is a quarter or a year. `quarterBlocks`, `planRail` and `planRows` are unchanged: planned books only.
+3. `evenQuarters(words, held)` in `src/lib/plan-rail.ts`: `held` is a quarter and the words fixed in it. With none it answers exactly as before.
+4. The rebalance route's preview passes the unplanned words as `held` and adds them to that quarter's `even`.
+5. `evenOutQuarters` reads the same words in its transaction and passes the same `held`. It writes planned books' rows only.
+
+**Files**
+
+- `src/db/queries.ts`: the read
+- `src/lib/plan-rail.ts`: `evenQuarters`
+- `src/app/api/plan/rebalance/route.ts`: the preview
+- `src/db/writes.ts`: `evenOutQuarters`
+- `test/plan-rail.test.ts`: the read, the totals, the rule
+- `test/plan-acceptance.test.ts`: preview against write
+- `test/even-out-unplanned.test.tsx` (new, not in *Files likely touched*): the sheet's line, drawn from the route's own answer
+
+`test/capacity.test.ts` needs no change: `plan_capacity` doesn't.
+
+**Test strategy**
+
+- AC-1 (this part): `test/even-out-unplanned.test.tsx` (the delta line, the Check's fixture) and `test/plan-acceptance.test.ts` (no `reading_plan` row for the hero)
+- AC-2, AC-3, AC-5, AC-6: `test/plan-rail.test.ts` › *the books in hand you didn't plan*
+- AC-4: `test/plan-acceptance.test.ts` › *evening out with a book in hand you didn't plan*
+
+**Risks:** none in the schema or the views. No browser spec: nothing is drawn differently but one line's figures, which vitest renders.
+
+**Size:** 7 files, no schema, no UI file.
 
 ## Review log
 

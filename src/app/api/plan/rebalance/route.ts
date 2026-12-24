@@ -4,7 +4,7 @@ import { today } from "@/lib/finish-date";
 import { PLAN_PERIOD } from "@/lib/book-add";
 import { closedUntil, type Opens } from "@/lib/plan-open";
 import {
-  planDecision, planOverage, planRail, planYears, quarterOverage, quarterPace, readingPlanCount, readingSettings,
+  planDecision, planOverage, planRail, planYears, quarterOverage, quarterPace, readingPlanCount, readingSettings, unplannedInHand,
   type OverageBook, type PeriodCapacity, type PlanDecision, type QuarterPace,
 } from "@/db/queries";
 import { evenQuarters } from "@/lib/plan-rail";
@@ -29,9 +29,10 @@ export const runtime = "nodejs";
  * - GET `?year=2027`: `{ decision, overage, quarters, next, even }`, the year's state (`fits`,
  *   `over` or `settled`) against its capacity and acceptance (`planDecision`), the books past each
  *   quarter's rule (`planOverage`), the year's quarters, the next year's book count, and each
- *   quarter's words after *Even out* (`evenQuarters`, the write's own rule): the sheet's four
- *   deltas (TASK-067). Each of `quarters` carries `opensOn`, the day it opens while it is closed (task
- *   5.34b), so the sheet offers no *Even out* the write would refuse. Nothing is written.
+ *   quarter's words after *Even out* (`evenQuarters`, the write's own rule), a book in hand you didn't
+ *   plan counted where it is, in the quarter you're in (task 5.45b): the sheet's four deltas (TASK-067).
+ *   Each of `quarters` carries `opensOn`, the day it opens while it is closed (task 5.34b), so the sheet
+ *   offers no *Even out* the write would refuse. Nothing is written.
  *
  * *Into the next quarter* and *Even out* that would put a book into a quarter not open yet answer 409
  * `{ error, reason: 'closed', period, opensOn }` and move nothing (task 5.34, D-210).
@@ -128,14 +129,19 @@ export async function GET(req: Request) {
   const raw = params.get("year");
   if (raw === null || !/^\d{4}$/.test(raw)) return bad("year is a year, like 2027");
   const year = Number(raw);
-  const [decision, overage, [now, next], rail, { planOpensWeeks }] = await Promise.all([
-    planDecision(userId, year), planOverage(userId, year), planYears(userId, year, 2), planRail(userId, year), readingSettings(userId),
+  const [decision, overage, [now, next], rail, inHand, { planOpensWeeks }] = await Promise.all([
+    planDecision(userId, year), planOverage(userId, year), planYears(userId, year, 2), planRail(userId, year),
+    unplannedInHand(userId, String(year)), readingSettings(userId),
   ]);
   const day = today();
   // What *Even out* would leave in each quarter: the rail's quarter books in order, through the write's own rule.
   const inQuarters = rail.filter((b) => b.period.includes("-Q"));
+  // The books in hand you didn't plan stay in the quarter you're in, and the planned ones even out around them.
+  const held = inHand.length
+    ? { quarter: Number(inHand[0].period.slice(-1)), words: inHand.reduce((n, b) => n + (b.words ?? 0), 0) } : null;
   const even = [0, 0, 0, 0];
-  evenQuarters(inQuarters.map((b) => b.words)).forEach((q, i) => { even[q - 1] += inQuarters[i].words; });
+  if (held) even[held.quarter - 1] = held.words;
+  evenQuarters(inQuarters.map((b) => b.words), held).forEach((q, i) => { even[q - 1] += inQuarters[i].words; });
   return NextResponse.json({
     decision, overage, quarters: now.quarters.map((q) => ({ ...q, opensOn: closedUntil(q.period, day, planOpensWeeks) })),
     next: { year: year + 1, books: next.year.books },

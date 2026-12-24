@@ -3026,6 +3026,36 @@ export async function planRail(userId: string, year: number): Promise<RailBook[]
   `;
 }
 
+/** A book in hand you didn't plan, taking room in the quarter you're in (task 5.45b): it has no place there and can't be moved. */
+export type UnplannedBook = {
+  id: string; title: string; author: string | null;
+  /** Its words left; null when it has no word count and no plausible page count (it adds to no word total). */
+  words: number | null;
+  /** The count rests on an estimate (pages at your words per page), not a stated one. */
+  estimated: boolean;
+  /** The quarter you're in, `2026-Q4`. */
+  period: string;
+};
+
+/**
+ * The books in hand you didn't plan that take room in `period`, a quarter or a year (task 5.45b, D-224):
+ * `plan_hand_on`'s rows, which `plan_capacity_on` and `plan_overage_on` count, so with the period's planned books
+ * (`quarterBlocks`, `planRail`, `planRows`, which never list these) their words add up to its `planned_words`.
+ * All are in the quarter `day` is in, so any other period has none. They run ahead of the ranked books, the one
+ * started first first (a start unknown last), then by title.
+ */
+export async function unplannedInHand(userId: string, period: string, day = today()): Promise<UnplannedBook[]> {
+  return sql<UnplannedBook[]>`
+    SELECT h.book_id AS id, b.title, a.name AS author, h.words, COALESCE(h.word_source = 'estimated', false) AS estimated, h.period
+    FROM plan_hand_on(${day}::date) h
+    JOIN books b ON b.id = h.book_id AND b.deleted_at IS NULL
+    JOIN book_status s ON s.user_id = h.user_id AND s.book_id = h.book_id
+    LEFT JOIN authors a ON a.id = b.author_id
+    WHERE h.user_id = ${userId} AND (h.period = ${period} OR h.year::text = ${period})
+    ORDER BY s.started_on NULLS LAST, b.title, b.id
+  `;
+}
+
 /** One planned book as the plan page lists it under its quarter (task 2.10). */
 export type PlanRow = {
   id: string; title: string; author: string | null; series: string | null; seriesPosition: number | null;

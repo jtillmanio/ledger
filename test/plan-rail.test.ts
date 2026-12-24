@@ -701,6 +701,92 @@ describe("the strip's stacks", () => {
   });
 });
 
+describe("the books in hand you didn't plan (task 5.45b, D-224)", () => {
+  // Today is 2026-06-15 (the mock above), so the quarter you're in is 2026-Q2. One and Two are planned there.
+  const HERE = "2026-Q2";
+  type Hand = { status?: string; percent?: number | null; words?: number | null; pages?: number; started?: string | null };
+  async function inHand(id: string, o: Hand = {}) {
+    const words = o.words === undefined ? 200_000 : o.words;
+    const started = o.started === undefined ? "2026-06-01" : o.started;
+    await sql`INSERT INTO books (id, title, word_count, word_count_source, page_count)
+      VALUES (${id}, ${"Title " + id}, ${words}, ${words === null ? null : "stated"}, ${o.pages ?? null})`;
+    await sql`INSERT INTO book_status (user_id, book_id, status, started_on, started_on_precision, position_percent)
+      VALUES (${USER}, ${id}, ${o.status ?? "reading"}, ${started}, ${started === null ? "none" : "exact"}, ${o.percent ?? null})`;
+  }
+  const plan = (id: string, period: string, ordinal: number | null) =>
+    sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${USER}, ${id}, ${period}, ${ordinal})`;
+  const unplanned = async (period = HERE) => (await q.unplannedInHand(USER, period)).map((b) => [b.id, b.words]);
+
+  beforeEach(async () => {
+    await inHand("one", { status: "to_read", words: 92_000, started: null });
+    await plan("one", HERE, 1);
+    await inHand("two", { status: "to_read", words: 30_000, started: null });
+    await plan("two", HERE, 2);
+  });
+
+  it("answers each one with its words left, the one started first first, then by title, a start unknown last (AC-2)", async () => {
+    await inHand("c", { started: null, words: 50_000 });
+    await inHand("b", { started: "2026-06-10", words: 120_000 });
+    await inHand("a", { started: "2026-06-10", words: 80_000 });
+    await inHand("z", { started: "2026-05-02", percent: 40 });
+    expect(await unplanned()).toEqual([["z", 120_000], ["a", 80_000], ["b", 120_000], ["c", 50_000]]);
+    // They run ahead of the quarter's ranked books, as plan_overage_on runs them: One's running end starts after all four.
+    const [first] = await sql`SELECT book_id, end_words FROM plan_overage_on('2026-06-15'::date)
+      WHERE user_id = ${USER} AND period = ${HERE} ORDER BY ordinal LIMIT 1`;
+    expect([first.book_id, Number(first.end_words)]).toEqual(["one", 370_000 + 92_000]);
+    const [z] = await q.unplannedInHand(USER, HERE);
+    expect(z).toEqual({ id: "z", title: "Title z", author: null, words: 120_000, estimated: false, period: HERE });
+  });
+
+  it("with the quarter's rows, on the strip, the rail and the list, their words add up to plan_capacity's (AC-3)", async () => {
+    await inHand("hero", { percent: 40 });
+    await inHand("paged", { words: null, pages: 400 }); // 400 pages at 275 words a page, estimated
+    const { quarters } = await q.planCapacity(USER, 2026);
+    const sum = (rows: { words: number | null }[]) => rows.reduce((n, r) => n + (r.words ?? 0), 0);
+    const hand = await q.unplannedInHand(USER, HERE);
+    expect(hand.map((b) => [b.id, b.words, b.estimated])).toEqual([["hero", 120_000, false], ["paged", 110_000, true]]);
+    const here = (rows: { period: string; words: number | null }[]) => rows.filter((r) => r.period === HERE);
+    expect(quarters[1].plannedWords).toBe(122_000 + 230_000);
+    expect(sum(await q.quarterBlocks(USER, HERE)) + sum(hand)).toBe(quarters[1].plannedWords);
+    expect(sum(here(await q.planRail(USER, 2026))) + sum(hand)).toBe(quarters[1].plannedWords);
+    expect(sum(here(await q.planRows(USER, 2026))) + sum(hand)).toBe(quarters[1].plannedWords);
+    // The three reads still answer planned books only: nothing there has no row to move.
+    expect((await q.quarterBlocks(USER, HERE)).map((b) => b.id)).toEqual(["one", "two"]);
+  });
+
+  it("answers none for a book in hand that is planned, or a quarter you're not in (AC-5)", async () => {
+    await inHand("hero");
+    expect(await unplanned()).toEqual([["hero", 200_000]]);
+    expect(await unplanned("2026")).toEqual([["hero", 200_000]]);
+    for (const other of ["2026-Q1", "2026-Q3", "2027-Q2", "2027"]) expect(await unplanned(other), other).toEqual([]);
+    // On deck is no plan (D-37); a quarter or a bare year anywhere is.
+    await plan("hero", "on_deck", 2);
+    expect(await unplanned()).toEqual([["hero", 200_000]]);
+    await sql`UPDATE reading_plan SET period = '2027', ordinal = NULL WHERE book_id = 'hero'`;
+    expect(await unplanned()).toEqual([]);
+    await sql`UPDATE reading_plan SET period = ${HERE}, ordinal = 3 WHERE book_id = 'hero'`;
+    expect(await unplanned()).toEqual([]);
+  });
+
+  it("a listen, a finished book and a removed one are none of them", async () => {
+    await inHand("hero");
+    expect(await unplanned()).toHaveLength(1);
+    await sql`UPDATE book_status SET status = 'listening' WHERE book_id = 'hero'`;
+    expect(await unplanned()).toEqual([]);
+    await sql`UPDATE book_status SET status = 'reading' WHERE book_id = 'hero'`;
+    await sql`UPDATE books SET deleted_at = now() WHERE id = 'hero'`;
+    expect(await unplanned()).toEqual([]);
+  });
+
+  it("a book of unknown length is answered with no words and adds nothing (AC-6)", async () => {
+    const before = (await q.planCapacity(USER, 2026)).quarters[1].plannedWords;
+    await inHand("blank", { words: null });
+    const [blank] = await q.unplannedInHand(USER, HERE);
+    expect(blank).toMatchObject({ id: "blank", words: null, estimated: false });
+    expect((await q.planCapacity(USER, 2026)).quarters[1].plannedWords).toBe(before);
+  });
+});
+
 describe("the strip runs after a book in hand you didn't plan (task 5.45, D-224)", () => {
   it("with nothing unplanned in hand, the plan or capacity, the rule at capacity, as before", () => {
     expect(stripFrame({ plannedWords: 222_000, capacity: 300_000 }, 222_000)).toEqual({ capacity: 300_000, scale: 300_000, rule: 1 });
@@ -835,6 +921,26 @@ describe("a year accepted as a stretch year (task 2.7, 2 of 2; Plan Rail Spec A4
     // 3,050k across four: 762.5k each. Midpoints 200, 550, 800, 950, 1350, 1775, 2100, 2550, 2900.
     expect(quarters).toEqual([1, 1, 2, 2, 2, 3, 3, 4, 4]);
     expect(evenQuarters([0, 0])).toEqual([1, 1]);
+  });
+
+  it("evens out around the words fixed in one quarter: the planned books fill what is left of an even share (task 5.45b)", () => {
+    const words = [400, 100, 100, 180, 220].map((k) => k * 1000);
+    // 1,000k alone: 250k a quarter.
+    expect(evenQuarters(words)).toEqual([1, 2, 3, 3, 4]);
+    // 200k fixed in Q2 makes 1,200k, 300k a quarter: Q2 has room for 100k, and no midpoint falls in it.
+    expect(evenQuarters(words, { quarter: 2, words: 200_000 })).toEqual([1, 3, 3, 3, 4]);
+    // Nothing fixed is the rule as it was, and so is a book of unknown words (0).
+    expect(evenQuarters(words, null)).toEqual(evenQuarters(words));
+    expect(evenQuarters(words, { quarter: 2, words: 0 })).toEqual(evenQuarters(words));
+  });
+
+  it("a book bigger than an even share has its quarter to itself, and the other three share the rest in order", () => {
+    // 600k planned and 900k fixed: 375k a quarter, so the fixed quarter is full and the others take 200k each.
+    const words = [100, 100, 100, 100, 100, 100].map((k) => k * 1000);
+    expect(evenQuarters(words, { quarter: 1, words: 900_000 })).toEqual([2, 2, 3, 3, 4, 4]);
+    expect(evenQuarters(words, { quarter: 2, words: 900_000 })).toEqual([1, 1, 3, 3, 4, 4]);
+    expect(evenQuarters(words, { quarter: 4, words: 900_000 })).toEqual([1, 1, 2, 2, 3, 3]);
+    expect(evenQuarters([0, 0], { quarter: 2, words: 900_000 })).toEqual([1, 1]);
   });
 
   it("says the day it was accepted as Eastern's day and month, the year added outside this one", () => {
