@@ -1,7 +1,7 @@
 ---
 id: TASK-314
 title: 5.32 Show a planned reread in Up next
-status: In progress
+status: Review
 depends_on: [TASK-173, TASK-220]
 size: M
 model: opus
@@ -29,18 +29,18 @@ A reread you planned for this quarter shows in Up next, on the dashboard and on 
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim):
+- [x] AC-1 (roadmap **Check:**, verbatim):
 (proposed; the owner agrees it by merging or edits it first)
 `npm test`: a Read book with a reread planned in the quarter you're in
 is listed by `quarterShelf` and `booksUpNext` at its place in the
 quarter's order, marked a reread, and is not counted in Someday. In the
 browser (0.11) at 390px, the books dashboard's *Up next* and
 `/books/status`' Up next show it tagged *Reread*.
-- [ ] AC-2: Given a reread first in this quarter and nothing in hand, *Between books* offers it, and starting it makes the book Reading and keeps its earlier read.
-- [ ] AC-3: Given a Read book with a reread planned second of three in a quarter, when it is set to DNF, then its plan row is gone and the other two are 1 and 2; Undo puts all three back in order.
-- [ ] AC-4: Given a planned reread started with *Read again*, its plan row stays, as today.
-- [ ] AC-5: Given a reread shown in a quarter on Status, reordering the quarter's rows saves and keeps the reread in the order.
-- [ ] AC-6: Both screens meet the UX floor (`docs/04-design.md` § 10): the tag is text, not colour alone; rows keep their height and 44px targets on the phone; nothing resolves to `--danger`; screenshots at each `ui.viewports` width.
+- [x] AC-2: Given a reread first in this quarter and nothing in hand, *Between books* offers it, and starting it makes the book Reading and keeps its earlier read.
+- [x] AC-3: Given a Read book with a reread planned second of three in a quarter, when it is set to DNF, then its plan row is gone and the other two are 1 and 2; Undo puts all three back in order.
+- [x] AC-4: Given a planned reread started with *Read again*, its plan row stays, as today.
+- [x] AC-5: Given a reread shown in a quarter on Status, reordering the quarter's rows saves and keeps the reread in the order.
+- [x] AC-6: Both screens meet the UX floor (`docs/04-design.md` § 10): the tag is text, not colour alone; rows keep their height and 44px targets on the phone; nothing resolves to `--danger`; screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -64,9 +64,13 @@ browser (0.11) at 390px, the books dashboard's *Up next* and
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- Candidate decision: a move off Read other than *Read again* takes the planned reread out of the plan (amends D-206) (approved at plan)
-- `docs/03-data-model.md` says a quarter's reread waits for 5.32, and `.claude/rules/schema.md` doesn't say which moves take the row out (approved at plan)
-- A reread already started (Reading) and then set to DNF or To read keeps its quarter row, as any planned book does (approved at plan)
+- Decision: setting a Read book to To read or DNF takes its planned reread off the plan (amends D-206) → docs/review/decisions.md § D-274 (approved at plan)
+- `docs/03-data-model.md` said a quarter's reread waits for 5.32, and `.claude/rules/schema.md` didn't say which moves take the row out → docs/03-data-model.md § 3. Views and .claude/rules/schema.md (approved at plan)
+- A reread already started (Reading) and then set to DNF or To read keeps its quarter or year row, as any planned book does (approved at plan) → not tracked: accepted, and recorded in D-274
+- A reread left in a quarter that ended now shows under that quarter in Status' *Up next*, and the quarter's review doesn't list it yet → docs/tasks/TASK-316-quarter-close-rereads.md § Context
+- Two status undos can leave a plan row that disagrees with the book: To read's, after the book was planned in another period, and a finish's, after a reread was planned → docs/05-roadmap.md § 5.67 (new)
+- Reread rows left on To read or DNF books by moves made before this change aren't cleaned up: deleting them is yours to decide → docs/OWNER-CHECKLIST.md § Actions from follow-ups
+- No committed test presses *Start* on an offered reread, so the page passing the book's status to the thumb bar is unproven (test-auditor). A throwaway browser test on this branch showed the toast *Was read* and an Undo that restores everything → not tracked: accepted, one line, and the thumb bar's half is in `test/thumb-bar.test.tsx`
 
 ## Plan
 
@@ -112,7 +116,7 @@ A row without `reread` (planned there and finished) is never touched.
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 FAIL (4 mockup index line-range tests) → fixed | CI R1 FAIL (the same 4; 10/10 e2e passed) | Verify R2 FAIL (`books-picked.test.ts`, 5 s timeouts: a bloated local test database, recreated) | Verify R3 PASS | Spec R1 APPROVE | Schema R1 APPROVE | Audit R1 PASS | Drift: PR #545 conflicted in `design/mockups-index.md` → rebased on 5c801393 | after the rebase tsc, eslint, 414 tests in 10 files and `plan-reread.spec.ts` PASS; the full local chain left to CI (owner asked for a quicker merge) | UI: ui-verifier NOT RUN (a deny rule blocks the passcode in a worktree); checked by the implementing session instead, not independently: CI's screenshots at 360, 412, 768, 1024 and 1280, and a throwaway spec at 390, PASS | CI R2 PASS (tests, 10/10 e2e)
 
 ## Blocked
 
@@ -120,7 +124,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 3
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0
