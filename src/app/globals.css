@@ -2185,7 +2185,7 @@ input.txt:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 /* A missing title is a validation failure, so it may be red (UX floor). */
 .field-err{margin:.375rem 0 0;font-size:.8125rem;color:var(--danger)}
 .field-err span{font-weight:700}
-.byhand .field-err{scroll-margin-bottom:calc(var(--actionbar-h) + 1rem)}   /* clear of the bar that sticks below it (5.19) */
+.byhand .field-err{scroll-margin-bottom:calc(68px + 1rem + env(safe-area-inset-bottom,0px))}   /* clear of the 68px bar that sticks below it; not --actionbar-h, which is 0 on a desktop dashboard (5.19) */
 input.txt[aria-invalid="true"]{border-color:var(--danger)}
 /* Coming out's date (task 5.7): the field, then No date yet beside it, a real checkbox with a 24px target. */
 .reldate{margin:.25rem 0 0}
