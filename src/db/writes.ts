@@ -3278,7 +3278,7 @@ export type BookRow = NewBook & {
 
 /**
  * An add whose series is the name of several of yours, with an author that doesn't say which: none of them is theirs,
- * or more than one is (task 5.19, D-275). Thrown inside the add's transaction, so nothing it did is kept, as
+ * or more than one is (task 5.19, D-276). Thrown inside the add's transaction, so nothing it did is kept, as
  * `ClosedQuarter` is; each route that adds books answers it with a 409, `answer()`.
  */
 export class AmbiguousSeries extends Error {
@@ -3293,7 +3293,7 @@ export class AmbiguousSeries extends Error {
 }
 
 /**
- * Each row's series, in order, making the ones that are new (task 5.19, D-275). A series is found by its name
+ * Each row's series, in order, making the ones that are new (task 5.19, D-276). A series is found by its name
  * (`seriesNameKey`: case and spacing aside), never by the slug of it, so *Foo.* is not *Foo*:
  *
  * - `seriesId`, the Calibre sync's own answer, is used as it is;
