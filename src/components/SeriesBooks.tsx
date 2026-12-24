@@ -68,14 +68,14 @@ export function BookRowItem({ book, next, lead, where }: {
 }
 
 /** A position the series states and the catalog doesn't hold: grey, with a real *Add* that opens By hand with the series and this number filled (task 5.9b; never a checkmark). */
-function GapRowItem({ n, series }: { n: number; series: string }) {
+function GapRowItem({ n, series }: { n: number; series: { id: string; name: string } }) {
   return (
     <li className="row sp-row sp-gap">
       <span className="cv rcv none" aria-hidden="true" />
       <div className="rb">
         <span className="rt"><span className="mono sp-pos">#{n}</span> not in your library</span>
       </div>
-      <Link prefetch={false} className="btn sm sec" href={handHref(series, n)} aria-label={`Add #${n} of ${series}`}>Add</Link>
+      <Link prefetch={false} className="btn sm sec" href={handHref(series, n)} aria-label={`Add #${n} of ${series.name}`}>Add</Link>
     </li>
   );
 }
@@ -120,7 +120,7 @@ export default function SeriesBooks({ series, finish = null }: {
           <ul className="group series-rows sp-rows" aria-label={`Books in ${series.name}`}>
             {entries.map((e) => e.kind === "book"
               ? <BookRowItem key={e.book.id} book={e.book} next={e.book.id === series.nextId} />
-              : <GapRowItem key={`gap-${e.n}`} n={e.n} series={series.name} />)}
+              : <GapRowItem key={`gap-${e.n}`} n={e.n} series={series} />)}
           </ul>
         ) : (
           <EmptySlate title="No books in this series yet" href={seriesAddHref(series.name)} label="Add a book">

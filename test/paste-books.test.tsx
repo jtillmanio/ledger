@@ -290,6 +290,21 @@ describe("a paste to a new shelf (task 5.1, TASK-097)", () => {
     expect(checkButton()).toBeNull();
   });
 
+  it("a series two of yours are called is said in the route's words, the lines kept (task 5.19)", async () => {
+    render();
+    await type("Golden Son - Pierce Brown");
+    await click(checkButton()!);
+    const why = "You have 2 series called Foo, and the author doesn't say which.";
+    fetchMock.mockImplementationOnce(async () => Response.json({ reason: "series", error: why }, { status: 409 }));
+    await click(confirmButton());
+    expect(container.querySelector(".add-failed")!.textContent).toContain(why);
+    expect(onAdded).not.toHaveBeenCalled();
+    expect(rows()).toHaveLength(1);
+    // The library's answers still hold: no second check is asked for, and the button is back.
+    expect(checkButton()).toBeNull();
+    expect(confirmButton().hasAttribute("aria-disabled")).toBe(false);
+  });
+
   it("hold stops the confirm before it posts", async () => {
     render({ hold: () => true });
     await type("Golden Son - Pierce Brown");

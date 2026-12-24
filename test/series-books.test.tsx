@@ -83,8 +83,8 @@ describe("a gap row (AC-3, AC-6)", () => {
     expect(text(gap)).toContain("#3 not in your library");
     expect(gap).toMatch(/<a [^>]*class="btn sm sec"[^>]*>Add<\/a>/);
     expect(gap).toContain('aria-label="Add #3 of Mistborn &amp; Co"');
-    // The series' name and the gap's number, for By hand: not Search's ?q=.
-    expect(gap).toContain('href="/books/add?series=Mistborn%20%26%20Co&amp;n=3"');
+    // The series' name, the gap's number and the series' id (task 5.19), for By hand: not Search's ?q=.
+    expect(gap).toContain(`href="/books/add?series=Mistborn%20%26%20Co&amp;n=3&amp;id=${data().id}"`);
     expect(gap).not.toContain("?q=");
     expect(gap).not.toMatch(/ready|danger|#[0-9a-f]{6}\b/i);
   });
@@ -92,7 +92,7 @@ describe("a gap row (AC-3, AC-6)", () => {
   it("each gap's Add carries its own number", () => {
     const html = render(data({ gaps: [3, 5] }));
     const hrefs = [...html.matchAll(/href="(\/books\/add[^"]*)"/g)].map((m) => m[1]);
-    expect(hrefs).toEqual(["/books/add?series=Stormlight&amp;n=3", "/books/add?series=Stormlight&amp;n=5"]);
+    expect(hrefs).toEqual([`/books/add?series=Stormlight&amp;n=3&amp;id=${data().id}`, `/books/add?series=Stormlight&amp;n=5&amp;id=${data().id}`]);
   });
 
   it("the empty slate's Add a book stays Search's own ?q=, encoded", () => {

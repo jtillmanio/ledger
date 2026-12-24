@@ -281,6 +281,19 @@ Release, test isolation) and the Hard rules a reviewer checks.
   series with no pick as it is; `enrich:books` writes the three columns into
   `book_details.csv` (`book:<id>` in its cache, a week too) and extract folds
   them into `seed/book_series.csv`, in the table's column order for `\copy`.
+- **An add finds a series by its name, never by the slug of it** (task 5.19,
+  D-276). `createBooks` (`seriesFor`, `src/db/writes.ts`), which every add
+  goes through, compares the name cleaned as the write cleans it, case aside
+  (`seriesNameKey`), so *Foo* and *Foo.* are two series though both slug to
+  `foo`; a new one takes the slug, or the first `-x` id free. **Two series with
+  one name:** the book goes to the one whose author is the book's, when exactly
+  one is; else the add is refused, writing nothing (`AmbiguousSeries`, a 409
+  with `reason: 'series'`), and *By hand* says why under *Series*. A series
+  page's gap row sends its series' id with the name (`handHref`), and that id is
+  used only when a series has it under the name sent: a wrong or old id is no
+  error, the name decides. The Calibre sync takes the exact name before `key()`,
+  which reads the two as one, keeps a book in the series it is in when that fits
+  as well, and of two with one name gives any other book the lowest id.
 - **A release date says where it came from** (task 5.57, D-252).
   `releases.source` is `hardcover` or `hand` (you typed it), NULL with no
   date; a date with no source counts as typed, and nothing in the app writes

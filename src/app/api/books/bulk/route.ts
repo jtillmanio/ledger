@@ -5,7 +5,7 @@ import { parsePicked } from "@/lib/book-items";
 import { MAX_LINES } from "@/lib/book-parse";
 import { noteId } from "@/lib/inbox";
 import { bookMatches } from "@/db/queries";
-import { addBooks, addPicked, ClosedQuarter, type BookItem } from "@/db/writes";
+import { addBooks, addPicked, AmbiguousSeries, ClosedQuarter, type BookItem } from "@/db/writes";
 
 export const runtime = "nodejs";
 
@@ -24,7 +24,8 @@ export const runtime = "nodejs";
  *   status, a created book's included; an owned add that finds one wanted makes it the owned copy, `got`), or a shelf
  *   the paste makes once for all its lines, `{ kind: 'new_shelf', name }`
  *   (task 5.1; 409 `{ reason: 'taken', error }` when the name is in use; 409 `{ reason: 'closed', error,
- *   period, opensOn }` when it is a quarter not open yet, task 5.34, writing nothing). The
+ *   period, opensOn }` when it is a quarter not open yet, task 5.34, and 409 `{ reason: 'series', error }` when a
+ *   line's series is the name of two of yours and its author doesn't say which, task 5.19, writing nothing). The
  *   answer is what the undo sends back to `DELETE /api/books`.
  * - POST `{ picked, destination?, note? }`: the results checked in Search, added in one step (task 5.55;
  *   `addSeveral` below). A paste never sends `picked`.
@@ -72,7 +73,7 @@ export async function POST(req: Request) {
   try {
     result = await addBooks(userId, items, destination);
   } catch (e) {
-    if (e instanceof ClosedQuarter) return NextResponse.json(e.answer(), { status: 409 });
+    if (e instanceof ClosedQuarter || e instanceof AmbiguousSeries) return NextResponse.json(e.answer(), { status: 409 });
     throw e;
   }
   if (!result.ok) {
@@ -120,7 +121,7 @@ async function addSeveral(userId: string, body: Record<string, unknown>) {
   try {
     result = await addPicked(userId, items, destination, note === null ? {} : { note });
   } catch (e) {
-    if (e instanceof ClosedQuarter) return NextResponse.json(e.answer(), { status: 409 });
+    if (e instanceof ClosedQuarter || e instanceof AmbiguousSeries) return NextResponse.json(e.answer(), { status: 409 });
     throw e;
   }
   if (result.ok) return NextResponse.json(result);

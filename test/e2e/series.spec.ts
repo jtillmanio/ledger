@@ -92,7 +92,9 @@ const SCREAD = { id: "e2e-sc-read", name: "E2E Sc Read", total: 2 as number | nu
 const SCTRACK = { id: "e2e-sc-track", name: "E2E Sc Track", total: 2 as number | null, books: [sbook("track", 1, null), sbook("track", 2, null)] };
 const SCTODO = { id: "e2e-sc-todo", name: "E2E Sc Todo", total: 2 as number | null, books: [sbook("todo", 1, "to_read"), sbook("todo", 2, "to_read")] };
 const CUT = [SCREAD, SCTRACK, SCTODO];
-const PAGES = [GAP, OPEN, SOFT, EMPTY, FOLLOW, FILL];
+// Two series with one name and no books (task 5.19): neither is on the list, and an add that names them can't tell which.
+const TWINS = ["e2e-sp-twin", "e2e-sp-twin-x"].map((id) => ({ id, name: "E2E Sp Twin", total: 4 as number | null, books: [] as Book[] }));
+const PAGES = [GAP, OPEN, SOFT, EMPTY, FOLLOW, FILL, ...TWINS];
 const ALL = [...SERIES, ...PAGES, ...CUT];
 const IDS = ALL.flatMap((s) => s.books.map((b) => b.id));
 
@@ -155,16 +157,17 @@ async function swapMain(page: Page, markup: string) {
   await page.evaluate((m) => { document.querySelector("main")!.outerHTML = m; }, markup);
 }
 
-async function floor(page: Page) {
+async function floor(page: Page, { refused = null as string | null } = {}) {
   await expectNoHorizontalScroll(page);
   await expectNoAxeViolations(page, AXE);
   expect(await contrastFailures(page)).toEqual([]);
-  // Nothing in the page's main resolves to --danger: a series is no error.
+  // Nothing in the page's main resolves to --danger: a series is no error. The field `refused` names may be red, and nothing else.
   const danger = await tokenColour(page, "--danger");
-  const red = await page.locator("main").evaluate((main, d) => [...main.querySelectorAll("*")].filter((el) => {
+  const red = await page.locator("main").evaluate((main, [d, field]) => [...main.querySelectorAll("*")].filter((el) => {
+    if (field && el.closest(field)) return false;
     const s = getComputedStyle(el);
-    return [s.color, s.backgroundColor, s.borderTopColor].includes(d);
-  }).map((el) => el.outerHTML.slice(0, 80)), danger);
+    return [s.color, s.backgroundColor, s.borderTopColor].includes(d!);
+  }).map((el) => el.outerHTML.slice(0, 80)), [danger, refused]);
   expect(red).toEqual([]);
   // Every control a real, named button or link, at least 24px.
   const small = await page.locator("main").evaluate((main) => [...main.querySelectorAll("a[href], button, input, textarea")]
@@ -354,7 +357,7 @@ async function addFromGap(page: Page, s: { id: string; name: string }) {
   const add = page.locator(".sp-gap").getByRole("link", { name: `Add #3 of ${s.name}` });
   await hydrated(add);
   await add.click();
-  await expect(page).toHaveURL(new RegExp(`/books/add\\?series=${s.name.replace(/ /g, "(%20|\\+)")}&n=3$`));
+  await expect(page).toHaveURL(new RegExp(`/books/add\\?series=${s.name.replace(/ /g, "(%20|\\+)")}&n=3&id=${s.id}$`));
 }
 
 test("Add on the gap row opens By hand with the series named and 3 in #, focus in Title (AC-3, AC-4)", ONCE, async ({ page }) => {
@@ -402,6 +405,51 @@ test("By hand opened from a gap meets the floor: axe, contrast, 24px targets, no
   await expect(page.locator("#hand-title")).toBeFocused();
   await floor(page);
   await screenshot(page, info, "by-hand-from-gap");
+});
+
+test("two series with one name refuse a typed one under Series, focus there, everything typed kept; the floor, 44px on the phone; screenshots (5.19 AC-6)", FLOOR, async ({ page }, info) => {
+  await page.goto(`/books/add?series=${encodeURIComponent(TWINS[0].name)}&n=3`);
+  await hydrated(page.locator("#hand-title"));
+  await page.locator("#hand-title").fill("E2E Sp Twin Book 3");
+  // Both series are this author's, so the author doesn't say which either.
+  await page.locator("#hand-author").fill(AUTHOR.name);
+  await page.getByRole("button", { name: "Add to Someday", exact: true }).click();
+  const series = page.locator("#hand-series");
+  await expect(page.locator("#hand-series-err")).toContainText("You have 2 series called E2E Sp Twin");
+  await expect(series).toBeFocused();
+  await expect(series).toHaveAttribute("aria-invalid", "true");
+  await expect(series).toHaveAccessibleDescription(/2 series called E2E Sp Twin/);
+  for (const [field, value] of [["title", "E2E Sp Twin Book 3"], ["author", AUTHOR.name], ["series", TWINS[0].name], ["position", "3"]]) {
+    await expect(page.locator(`#hand-${field}`)).toHaveValue(value);
+  }
+  if ((page.viewportSize()?.width ?? 0) < 768) {
+    for (const control of [series, page.getByRole("button", { name: "Add to Someday", exact: true })]) {
+      expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+  }
+  // The whole reason is on screen, clear of the button bar that sticks to the bottom.
+  const bar = page.locator(".byhand .add-bar");
+  await expect.poll(async () => {
+    const [reason, buttons] = [(await page.locator("#hand-series-err").boundingBox())!, (await bar.boundingBox())!];
+    return reason.y + reason.height <= buttons.y && (await series.boundingBox())!.y >= 0;
+  }).toBe(true);
+  await floor(page, { refused: ".hf-series" });
+  await screenshot(page, info, "by-hand-two-series");
+  const made = await withSql((sql) => sql`SELECT id FROM books WHERE title = 'E2E Sp Twin Book 3'`);
+  expect(made).toHaveLength(0);
+});
+
+test("a link's id says which of two series with one name the book joins (5.19 AC-1)", ONCE, async ({ page }) => {
+  const [first, second] = TWINS;
+  await page.goto(`/books/add?series=${encodeURIComponent(second.name)}&n=3&id=${second.id}`);
+  await hydrated(page.locator("#hand-title"));
+  await page.locator("#hand-title").fill("E2E Sp Twin By Link");
+  await page.locator("#hand-author").fill(AUTHOR.name);
+  await page.getByRole("button", { name: "Add to Someday", exact: true }).click();
+  await expect(page.locator(".toast-label")).toHaveText("Added to Someday");
+  const rows = await withSql((sql) => sql<{ series_id: string; pos: number }[]>`
+    SELECT series_id, series_position::float AS pos FROM books WHERE series_id = ANY(${[first.id, second.id]}::text[])`);
+  expect([...rows]).toEqual([{ series_id: second.id, pos: 3 }]);
 });
 
 test("a series with no stated total draws no gap rows, however its positions run (AC-3)", ONCE, async ({ page }) => {

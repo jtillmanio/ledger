@@ -347,6 +347,31 @@ describe("what Calibre owns of a book (D-87, D-90)", () => {
     await status("mistborn", "to_read");
   });
 
+  it("two series whose names differ in punctuation alone keep their own books (task 5.19, AC-5)", async () => {
+    await sql`INSERT INTO book_series (id, name, author_id) VALUES ('foo-x', 'Foo.', 'brandon-sanderson'), ('foo', 'Foo', 'brandon-sanderson')`;
+    await book({ id: "one", title: "One", authorId: "brandon-sanderson", calibreId: 2 });
+    await sql`UPDATE books SET series_id = 'foo', series_position = 1 WHERE id = 'mistborn'`;
+    await sql`UPDATE books SET series_id = 'foo-x', series_position = 1 WHERE id = 'one'`;
+    const rec = (calibreId: number, title: string, series: string): CalibreRecord =>
+      ({ calibreId, title, authors: ["Brandon Sanderson"], series, seriesIndex: 1 });
+    const where = async () => (await sql`SELECT id, series_id FROM books ORDER BY id`).map((r) => [r.id, r.series_id]);
+    const result = await sync(payloadOf([rec(1, "Mistborn", "Foo"), rec(2, "One", "Foo.")]));
+    expect(await where()).toEqual([["mistborn", "foo"], ["one", "foo-x"]]);
+    expect(result.report.in.flatMap((r) => r.changes).filter((c) => c.field.startsWith("series"))).toEqual([]);
+    // Two of one name: each book stays where it is.
+    await sql`UPDATE book_series SET name = 'Foo' WHERE id = 'foo-x'`;
+    await sync(payloadOf([rec(1, "Mistborn", "Foo"), rec(2, "One", "Foo")]));
+    expect(await where()).toEqual([["mistborn", "foo"], ["one", "foo-x"]]);
+    await sql`UPDATE book_series SET name = 'Foo.' WHERE id = 'foo-x'`;
+    // A spelling neither has is the loose match it always was: no third series, and nobody moves.
+    await sync(payloadOf([rec(1, "Mistborn", "Foo!"), rec(2, "One", "Foo!")]));
+    expect(await where()).toEqual([["mistborn", "foo"], ["one", "foo-x"]]);
+    // A book Calibre adds, or moves, goes to the exact name.
+    await sync(payloadOf([rec(1, "Mistborn", "Foo."), rec(2, "One", "Foo."), rec(3, "Two", "Foo.")]));
+    expect((await where()).map(([, series]) => series)).toEqual(["foo-x", "foo-x", "foo-x"]);
+    expect(await sql`SELECT id FROM book_series`).toHaveLength(2);
+  });
+
   it("replaces the series, subseries, universe and genres, and leaves out what the payload leaves out", async () => {
     const rec: CalibreRecord = {
       calibreId: 1, title: "Mistborn", authors: ["Brandon Sanderson"], series: "Mistborn", seriesIndex: 1,
