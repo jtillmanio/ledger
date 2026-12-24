@@ -1,7 +1,7 @@
 ---
 id: TASK-328
 title: 0.20b Test files that need no database run in parallel
-status: Ready
+status: In progress
 depends_on: [TASK-327]
 size: S
 model: opus
