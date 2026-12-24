@@ -876,7 +876,7 @@ describe("By hand (AC-2)", () => {
 
 // The full page (`/books/add`), where a series page's gap row *Add* lands (task 5.9b, TASK-142: AC-3, AC-4).
 describe("By hand from a gap row (task 5.9b, TASK-142: AC-3, AC-4)", () => {
-  const page = async (props: { query?: string; hand?: { series: string; position: string } | null } = {}) => {
+  const page = async (props: { query?: string; hand?: { series: string; position: string; seriesId?: string } | null } = {}) => {
     act(() => root.render(<UndoProvider><AddBooks initial={{ kind: "someday" }} {...props} /></UndoProvider>));
     await act(async () => { await new Promise((r) => setImmediate(r)); });
   };
@@ -912,6 +912,59 @@ describe("By hand from a gap row (task 5.9b, TASK-142: AC-3, AC-4)", () => {
       item: { hand: { title: "Song of Susannah", author: "Stephen King", series: "The Dark Tower", position: 6, pages: null, words: null } },
       destination: { kind: "someday" },
     }]);
+  });
+
+  /** The one add so far, as it was sent: the book. */
+  const sent = () => adds().at(-1).item.hand as Record<string, unknown>;
+  const save = async (values: Record<string, string>) => {
+    for (const [f, v] of Object.entries(values)) await type(field(f), v);
+    await submit(container.querySelector("form.byhand")!);
+  };
+  const FOO = { series: "Foo.", position: "3", seriesId: "foo-x" };
+
+  it("a link's series id goes with the book while Series holds the name it came with, case and spacing aside (task 5.19)", async () => {
+    await page({ hand: FOO });
+    await save({ title: "One", author: "Ann One" });
+    expect(sent()).toMatchObject({ series: "Foo.", seriesId: "foo-x", position: 3 });
+  });
+
+  it("Series changed to another name: the name goes alone (task 5.19, AC-3)", async () => {
+    await page({ hand: FOO });
+    await save({ title: "One", author: "Ann One", series: "Foo" });
+    expect(sent()).toMatchObject({ series: "Foo", position: 3 });
+    expect(sent()).not.toHaveProperty("seriesId");
+  });
+
+  it("the id is the first book's alone: once it is added, a series typed is a name (task 5.19)", async () => {
+    await page({ hand: FOO });
+    await save({ title: "One", author: "Ann One" });
+    await save({ title: "Two", author: "Bob Two", series: "Foo." });
+    expect(adds()).toHaveLength(2);
+    expect(sent()).toMatchObject({ title: "Two", series: "Foo." });
+    expect(sent()).not.toHaveProperty("seriesId");
+  });
+
+  it("a refused series is said under Series, tied to the field, with focus there and what was typed kept (task 5.19, AC-6)", async () => {
+    const why = "You have 2 series called Foo, and the author doesn't say which.";
+    await page({ hand: { series: "Foo", position: "3" } });
+    const post = fetchMock.getMockImplementation() as typeof fetch;
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => (url === "/api/books" && init?.method === "POST"
+      ? Response.json({ reason: "series", error: why }, { status: 409 }) : post(url, init)));
+    await save({ title: "One", author: "Cy Three", pages: "300" });
+    const err = container.querySelector("#hand-series-err")!;
+    expect(err.textContent).toContain(why);
+    expect(field("series").getAttribute("aria-invalid")).toBe("true");
+    expect(field("series").getAttribute("aria-describedby")).toBe("hand-series-err");
+    expect(document.activeElement).toBe(field("series"));
+    // Said once, under the field, never as the page's own failure too.
+    expect(container.querySelector(".add-failed")).toBeNull();
+    expect(Object.fromEntries(["title", "author", "series", "position", "pages"].map((f) => [f, field(f).value])))
+      .toEqual({ title: "One", author: "Cy Three", series: "Foo", position: "3", pages: "300" });
+    // Another series typed goes through, and the line goes with it.
+    fetchMock.mockImplementation(post);
+    await save({ series: "Bar" });
+    expect(sent()).toMatchObject({ title: "One", series: "Bar" });
+    expect(container.querySelector("#hand-series-err")).toBeNull();
   });
 
   it("a series the Ledger doesn't hold is filled in all the same: the write makes it, as typing it does (AC-3)", async () => {
@@ -1147,6 +1200,21 @@ describe("Coming out takes Hardcover's date (task 5.57, TASK-292: AC-1 to AC-3, 
     }
     await click(resultButtons()[0]);
     expect(sent()).toEqual([{ kind: "want", format: "physical" }]);
+  });
+});
+
+describe("a Hardcover result whose series is two of yours (task 5.19)", () => {
+  it("says the route's reason, not that a book or shelf is gone", async () => {
+    const why = "You have 2 series called Foo, and the author doesn't say which.";
+    await open();
+    await search();
+    const post = fetchMock.getMockImplementation() as typeof fetch;
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => (url === "/api/books" && init?.method === "POST"
+      ? Response.json({ reason: "series", error: why }, { status: 409 }) : post(url, init)));
+    await click(resultButtons().at(-1)!);
+    expect(adds()).toHaveLength(1);
+    expect(dialog()!.querySelector(".add-failed")!.textContent).toContain(why);
+    expect(dialog()!.querySelector("#hand-series-err")).toBeNull();
   });
 });
 

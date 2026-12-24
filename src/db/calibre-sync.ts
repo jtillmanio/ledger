@@ -68,6 +68,7 @@ import {
   addLock, createBooks, logPastReadIn, makeListenIn, NotRead, rankingLock, redateReadIn, restoreRemoved, saveBookStatusIn, StartAfterFinish,
   type BookRow, type Tx,
 } from "@/db/writes";
+import { seriesNameKey } from "@/lib/book-add";
 import { cleanKey } from "@/lib/book-match";
 import type { Finish } from "@/lib/finish-date";
 import { normalizeLine } from "@/lib/bulk-parse";
@@ -363,6 +364,9 @@ const keySql = (col: unknown) => sql`regexp_replace(lower(${col}), '[^a-z0-9]', 
 class Names {
   private authorIds = new Map<string, string>();
   private seriesIds = new Map<string, string>();
+  /** The series by the name as it is written, case aside (task 5.19): *Foo* and *Foo.*, one to `key()`, are two here. */
+  private seriesNames = new Map<string, string>();
+  private seriesNameOf = new Map<string, string>();
   private universeIds = new Map<string, string>();
   private subseries = new Map<string, { id: string; seriesId: string }>();
   /** Authors this run inserted (task 4.6b): a created book under one of them is under a new author. */
@@ -376,7 +380,12 @@ class Names {
 
   async load() {
     for (const r of await this.tx.select({ id: authors.id, k: keySql(authors.name) }).from(authors)) this.authorIds.set(String(r.k), r.id);
-    for (const r of await this.tx.select({ id: bookSeries.id, k: keySql(bookSeries.name) }).from(bookSeries)) this.seriesIds.set(String(r.k), r.id);
+    // The lowest id wins where two share a key, so every run answers the same.
+    for (const r of await this.tx.select({ id: bookSeries.id, name: bookSeries.name, k: keySql(bookSeries.name) }).from(bookSeries).orderBy(desc(bookSeries.id))) {
+      this.seriesIds.set(String(r.k), r.id);
+      this.seriesNames.set(seriesNameKey(r.name), r.id);
+      this.seriesNameOf.set(r.id, seriesNameKey(r.name));
+    }
     for (const r of await this.tx.select({ id: bookUniverses.id, k: keySql(bookUniverses.name) }).from(bookUniverses)) this.universeIds.set(String(r.k), r.id);
     for (const r of await this.tx.select({ id: bookSubseries.id, seriesId: bookSubseries.seriesId, k: keySql(bookSubseries.name) }).from(bookSubseries)) {
       this.subseries.set(String(r.k), { id: r.id, seriesId: r.seriesId });
@@ -405,14 +414,19 @@ class Names {
     return id;
   }
 
-  /** The series by this name, created under `authorId` when new. */
-  async series(name: string, authorId: string): Promise<string> {
+  /**
+   * The series by this name, exactly (`seriesNameKey`) before loosely (`key()`), created under `authorId` when new.
+   * A book already in a series of exactly this name (`current`) stays in it: two may have one name (task 5.19).
+   */
+  async series(name: string, authorId: string, current: string | null = null): Promise<string> {
     const k = cleanKey(name) || name;
-    let id = this.seriesIds.get(k);
+    if (current !== null && this.seriesNameOf.get(current) === seriesNameKey(name)) return current;
+    let id = this.seriesNames.get(seriesNameKey(name)) ?? this.seriesIds.get(k);
     if (!id) {
       id = await this.freshId(bookSeries, name);
       await this.tx.insert(bookSeries).values({ id, name, authorId });
       this.seriesIds.set(k, id);
+      this.seriesNames.set(seriesNameKey(name), id);
     }
     return id;
   }
@@ -636,7 +650,7 @@ export async function syncCalibre(userId: string, payload: SyncPayload, opts: Sy
       const authorId = set.authorId ?? b.authorId ?? (await names.author(plan.author || "Unknown"));
       let seriesId = b.seriesId;
       if (rec.series !== undefined) {
-        seriesId = rec.series ? await names.series(normalizeLine(rec.series), authorId) : null;
+        seriesId = rec.series ? await names.series(normalizeLine(rec.series), authorId, b.seriesId) : null;
         change("series", "seriesId", b.seriesId, seriesId);
         change("series index", "seriesPosition", b.seriesPosition, seriesId ? rec.seriesIndex ?? null : null);
       }

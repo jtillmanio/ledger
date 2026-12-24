@@ -165,6 +165,12 @@ export default function PasteBooks({ level, target, cancel, onAdded, hold, refus
           setSaving(false);
           return;
         }
+        // A line's series is the name of two of yours (task 5.19): nothing was written, and the answers still hold.
+        if (body.reason === "series" && body.error) {
+          setFailed(body.error);
+          setSaving(false);
+          return;
+        }
         // A book a line pointed at, or the shelf, is gone: ask the library again.
         setAnswers(new Map());
         throw new Error("gone");

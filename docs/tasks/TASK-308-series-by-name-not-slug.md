@@ -1,14 +1,14 @@
 ---
 id: TASK-308
 title: 5.19 A series whose id isn't the slug of its name is reachable by hand
-status: Ready
+status: In progress
 depends_on: [TASK-142]
 size: M
 model: opus
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 6d27e21a
 ---
 
 # TASK-308 — 5.19 A series whose id isn't the slug of its name is reachable by hand
@@ -70,9 +70,34 @@ is built).
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- Candidate decision: a series is found by its name, never its slug; two with one name go to the author's or are refused → docs/review/decisions.md § D-274 (approved at plan)
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+_Approved at the task's start ("approve plan with recommendations", 2026-12-23)._
+
+**The owner's branch (two series with one name, no id given):** the author's when exactly one is theirs, else refused with a reason under *Series*, writing nothing.
+
+**Steps**
+
+1. `createBooks` (`src/db/writes.ts`) resolves a series by its name (`seriesNameKey`: the write's own cleaning, case aside), never by slug. One match is it; several with one name go to the author's when exactly one is theirs, else `AmbiguousSeries` is thrown, so the transaction keeps nothing (as `ClosedQuarter`). No match makes one, under the slug or the first free `-x` id. A `seriesId` the Calibre sync passes is used as it is.
+2. A typed book's `seriesId` (from the link) is used only when that series exists **and has the name sent**; otherwise the name decides.
+3. The routes answer `AmbiguousSeries` with a 409, `reason: 'series'`. What each add does with it: *By hand* says it under *Series*, focus there, everything typed kept; a Hardcover result and a checked list say the same words in their error line; a paste too, its lines kept.
+4. `handHref` carries the id (`&id=`); `handParam` reads it as untrusted; the page and the form pass it on. The form sends it only while *Series* still holds the name it arrived with, and never after the first add.
+5. The Calibre sync finds a series by its exact name before `key()`, which reads *Foo* and *Foo.* as one: AC-5 lets an add make such a pair, and a sync would otherwise move one's books to the other.
+6. `.claude/rules/schema.md` states the rule.
+
+**Files:** `src/db/writes.ts`, `src/lib/book-add.ts`, `src/app/api/books/route.ts`, `src/components/SeriesBooks.tsx`, `src/components/ByHand.tsx`, `src/components/AddBooks.tsx`, `src/app/books/add/page.tsx`, `.claude/rules/schema.md`; not in "Files likely touched": `src/app/api/books/bulk/route.ts` and `src/components/PasteBooks.tsx` (the refusal's words), `src/db/calibre-sync.ts` (step 5). Tests: `test/book-add-hand.test.ts`, `test/series-by-name.test.ts` (new: the write needs the database, and book-add-hand has none), `test/series-books.test.tsx`, `test/add-book-sheet.test.tsx`, `test/calibre-sync.test.ts`, `test/e2e/series.spec.ts`.
+
+**Size:** 10 source files, over the 8-file guide, kept whole: the routes and the paste need a few lines each to say the refusal, and a split would ship a refusal some screens word wrongly.
+
+**Test strategy**
+
+- AC-1, AC-2, AC-4, AC-5: `test/series-by-name.test.ts` through `POST /api/books` and `/bulk`; the link's half in `test/book-add-hand.test.ts` and `test/series-books.test.tsx`.
+- AC-3: the write (`series-by-name`) and the form (`add-book-sheet`).
+- AC-6: `add-book-sheet` (under *Series*, tied, kept) and `test/e2e/series.spec.ts` (floor, 44px, screenshots); ui-verifier at each `ui.viewports` width.
+
+**Risks:** a name that only shares a slug (*Mistborn: Era One*, *Mistborn (Era One)*) is now its own series, as AC-5 asks; before, it joined the other.
 
 ## Review log
 

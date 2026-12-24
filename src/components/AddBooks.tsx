@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import BookSearch, { pickKey, type Outcome, type Pick } from "@/components/BookSearch";
-import ByHand from "@/components/ByHand";
+import ByHand, { type HandRefused } from "@/components/ByHand";
 import ChoiceBar from "@/components/ChoiceBar";
 import PasteBooks, { AFTER_ADD } from "@/components/PasteBooks";
 import type { Name } from "@/components/NameFields";
@@ -156,7 +156,8 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
   const [revision, setRevision] = useState(0);
   // *Add it by hand* carries the search over: a new key remounts the form with it. A gap row's link (task 5.9b)
   // starts it with the series and the number instead, and it takes focus once, on mount.
-  const [hand, setHand] = useState({ key: 0, title: "", series: start?.series ?? "", position: start?.position ?? "" });
+  const [hand, setHand] = useState<HandStart & { key: number; title: string }>(
+    { key: 0, title: "", series: start?.series ?? "", position: start?.position ?? "", seriesId: start?.seriesId });
   /** The dates chosen for results and checked books (task 5.57), by key, and the result whose field is open. */
   const [releases, setReleases] = useState<Record<string, ReleaseValue>>({});
   const [dating, setDating] = useState<{ key: string; refused: boolean } | null>(null);
@@ -319,9 +320,12 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
 
   /**
    * One add. `goes` is where it goes: the Add to target, or the level a result's own picker chose. `day` is
-   * *Coming out*'s date for it, which the caller has made sure of; null for every other destination.
+   * *Coming out*'s date for it, which the caller has made sure of; null for every other destination. A series the add
+   * can't tell from another of its name (task 5.19) is `unsure`'s to say when given, else said as a failure is.
    */
-  async function send(item: unknown, day: ReleaseDay | null, key?: string, goes: Target = target): Promise<Added | null> {
+  async function send(
+    item: unknown, day: ReleaseDay | null, key?: string, goes: Target = target, unsure: (why: string) => void = setFailed,
+  ): Promise<Added | null> {
     setFailed(null);
     // A new shelf needs its name (task 5.1): said under its field, sending nothing.
     if (unnamed(goes)) return null;
@@ -334,6 +338,7 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
         const body = await res.json().catch(() => ({})) as { reason?: string; error?: string };
         // A new shelf's name in use (task 5.1) is the field's to say; nothing was written.
         if (body.reason === "taken" && body.error) refuse(body.error);
+        else if (body.reason === "series" && body.error) unsure(body.error);
         else setFailed("That book or shelf no longer exists. Search again.");
         return null;
       }
@@ -534,7 +539,7 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
     return null;
   }
 
-  async function addByHand(item: HandItem) {
+  async function addByHand(item: HandItem): Promise<boolean | HandRefused> {
     // *Coming out* needs its date, or *No date yet*: refused under the field, with focus there, sending nothing.
     const day = target.kind === "release" ? releaseOf(release) : null;
     setReleaseError(day === undefined);
@@ -542,7 +547,9 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
       document.getElementById(dateFieldId())?.focus();
       return false;
     }
-    return (await send({ hand: item }, day)) !== null;
+    let refused: HandRefused | null = null;
+    const result = await send({ hand: item }, day, undefined, target, (why) => { refused = { series: why }; });
+    return refused ?? result !== null;
   }
 
   function byHand(title: string) {
@@ -717,7 +724,7 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
             )}
           </div>
           <div className="pane pane-hand" hidden={mode !== "hand"}>
-            <ByHand key={hand.key} target={target} title={hand.title} series={hand.series} position={hand.position}
+            <ByHand key={hand.key} target={target} title={hand.title} series={hand.series} seriesId={hand.seriesId} position={hand.position}
               focusFirstEmpty={start !== null && hand.key === 0} onSubmit={addByHand} cancel={cancel("Cancel")} />
           </div>
         </div>

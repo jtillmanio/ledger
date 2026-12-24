@@ -2,11 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { HandItem } from "@/db/writes";
-import { addTo, MAX_PAGES, MAX_POSITION, MAX_WORDS, type Target } from "@/lib/book-add";
+import { addTo, MAX_PAGES, MAX_POSITION, MAX_WORDS, seriesNameKey, type Target } from "@/lib/book-add";
 import { MAX_FIELD } from "@/lib/book-parse";
 
 type Field = "title" | "author" | "series" | "position" | "pages" | "words";
 type Values = Record<Field, string>;
+/** Why an add of a typed book was refused, for the field it is about (task 5.19). */
+export type HandRefused = { series: string };
 const EMPTY: Values = { title: "", author: "", series: "", position: "", pages: "", words: "" };
 
 /** A whole number from 1 to max, null when blank, or undefined when it is something else. */
@@ -18,8 +20,11 @@ function whole(s: string, max: number): number | null | undefined {
   return n >= 1 && n <= max ? n : undefined;
 }
 
-/** The form as an item, or the message under each field that is wrong. */
-export function checkHand(v: Values): { item: HandItem } | { errors: Partial<Record<Field, string>> } {
+/**
+ * The form as an item, or the message under each field that is wrong. `from` is the series a gap row's link named
+ * (task 5.19): its id goes with the book only while *Series* still holds that name.
+ */
+export function checkHand(v: Values, from: { id: string; name: string } | null = null): { item: HandItem } | { errors: Partial<Record<Field, string>> } {
   const errors: Partial<Record<Field, string>> = {};
   const title = v.title.trim().replace(/\s+/g, " ");
   const author = v.author.trim().replace(/\s+/g, " ");
@@ -39,7 +44,8 @@ export function checkHand(v: Values): { item: HandItem } | { errors: Partial<Rec
   const words = whole(v.words, MAX_WORDS);
   if (words === undefined) errors.words = "Words is a whole number";
   if (Object.keys(errors).length) return { errors };
-  return { item: { title, author, series: series || null, position, pages: pages!, words: words! } };
+  const seriesId = from !== null && series !== "" && seriesNameKey(series) === seriesNameKey(from.name) ? from.id : undefined;
+  return { item: { title, author, series: series || null, position, pages: pages!, words: words!, ...(seriesId !== undefined && { seriesId }) } };
 }
 
 const ORDER: Field[] = ["title", "author", "series", "position", "pages", "words"];
@@ -50,23 +56,29 @@ const ORDER: Field[] = ["title", "author", "series", "position", "pages", "words
  * type is saved as `stated`; pages alone are estimated. Nothing is sent until
  * every field is right: a missing title or author says so under the field,
  * and focus goes to the first one wrong. The button names the destination.
+ * A series name the add can't place (two of yours have it, task 5.19) is said
+ * under *Series* the same way, with everything typed kept.
  */
-export default function ByHand({ target, title: carried, series = "", position = "", focusFirstEmpty = false, onSubmit, cancel }: {
+export default function ByHand({ target, title: carried, series = "", seriesId, position = "", focusFirstEmpty = false, onSubmit, cancel }: {
   target: Target;
   /** A search carried over by *Add it by hand*: the caller remounts the form (a new `key`) to carry another. */
   title: string;
   /** A series page's gap row (task 5.9b): *Series* and *#* start filled, as the link carried them. */
   series?: string;
+  /** That series' id (task 5.19), for the first book added from here. */
+  seriesId?: string;
   position?: string;
   /** On mount, focus goes to the first field with nothing in it, in the form's order. */
   focusFirstEmpty?: boolean;
-  /** Sends the book; true once it is added, and the form clears. */
-  onSubmit: (item: HandItem) => Promise<boolean>;
+  /** Sends the book; true once it is added, and the form clears; a refusal goes under its field. */
+  onSubmit: (item: HandItem) => Promise<boolean | HandRefused>;
   cancel: React.ReactNode;
 }) {
   const [v, setV] = useState<Values>({ ...EMPTY, title: carried, series, position });
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const [saving, setSaving] = useState(false);
+  /** The series the link named, until a book is added: after that the form is a new one, and a name typed is a name. */
+  const [from, setFrom] = useState(seriesId === undefined ? null : { id: seriesId, name: series });
   const refs = useRef<Partial<Record<Field, HTMLInputElement | null>>>({});
 
   // Opened from a gap row, the form is part filled: focus goes to the first field still to type.
@@ -79,7 +91,7 @@ export default function ByHand({ target, title: carried, series = "", position =
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (saving) return;
-    const checked = checkHand(v);
+    const checked = checkHand(v, from);
     if ("errors" in checked) {
       setErrors(checked.errors);
       refs.current[ORDER.find((f) => checked.errors[f])!]?.focus();
@@ -88,8 +100,13 @@ export default function ByHand({ target, title: carried, series = "", position =
     setErrors({});
     setSaving(true);
     try {
-      if (await onSubmit(checked.item)) {
+      const done = await onSubmit(checked.item);
+      if (typeof done === "object") {
+        setErrors(done);
+        refs.current.series?.focus();
+      } else if (done) {
         setV(EMPTY);
+        setFrom(null);
         refs.current.title?.focus();
       }
     } finally {

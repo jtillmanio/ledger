@@ -4,7 +4,7 @@ import { count, destinationShapes, MAX_ID, MAX_PAGES, MAX_POSITION, MAX_WORDS, p
 import { parseHardcover } from "@/lib/book-items";
 import { MAX_LINES } from "@/lib/book-parse";
 import { noteId } from "@/lib/inbox";
-import { addBook, ClosedQuarter, undoAddBooks, type AddBookItem, type Dated, type Got, type Restored, type Unparked } from "@/db/writes";
+import { addBook, AmbiguousSeries, ClosedQuarter, undoAddBooks, type AddBookItem, type Dated, type Got, type Restored, type Unparked } from "@/db/writes";
 import { isDay } from "@/lib/finish-date";
 
 export const runtime = "nodejs";
@@ -21,7 +21,8 @@ const ADD_SHAPES = { owned: true, want: true, release: true, newShelf: true } as
  *   year, pages, coverUrl, series?, position?, hardcoverTitle?,
  *   hardcoverAuthor? } }` (a created book keeps its series, task 5.55, and
  *   the name you typed over Hardcover's, sent beside it, task 5.56) or `{ hand: { title, author, series, position,
- *   pages, words } }`. The destination is *Add to*'s, Someday when absent, or
+ *   pages, words, seriesId? } }` (`seriesId` is the series a gap row's link named, task 5.19: used when a series has
+ *   it under that name, else the name decides). The destination is *Add to*'s, Someday when absent, or
  *   a shelf the add makes, `{ kind: 'new_shelf', name }` (*New shelf…*, task
  *   5.1). One transaction; the answer says whether the book was reused, and is
  *   what the undo sends back. *Coming out* is `{ kind: 'release', date, source }`, a real
@@ -36,7 +37,9 @@ const ADD_SHAPES = { owned: true, want: true, release: true, newShelf: true } as
  *   `has` ('own' or 'want') says which. An add to a format you own that finds the book's unnamed copy wanted makes it
  *   the one you own, and the answer's `got` names the book. 409 `{ reason: 'taken', error }` when a new
  *   shelf's name is in use; 409 `{ reason: 'closed', error, period, opensOn }` when the destination is a
- *   quarter not open yet (task 5.34, D-210), and then nothing is written, not even a book typed by hand.
+ *   quarter not open yet (task 5.34, D-210), and then nothing is written, not even a book typed by hand; 409
+ *   `{ reason: 'series', error }` when two series have the name given and the author doesn't say which (task 5.19),
+ *   writing nothing either.
  * - DELETE `{ destination, created, added, statused?, promoted?, unparked?, newShelf?, got?, dates?, restored?, note? }`: that
  *   add's undo, from an add here, a paste or an add of several (`/api/books/bulk`); `dates`, `[{ bookId, date, source? }]`,
  *   the books an add to *Coming out* gave their own day (task 5.55), each checked against it; `restored`,
@@ -65,14 +68,14 @@ export async function POST(req: Request) {
     return NextResponse.json({
       error: "item is { use }, { hardcover: { hardcoverId, title, authors, year, pages, coverUrl, series?, position?, hardcoverTitle?, "
         + "hardcoverAuthor? } } or "
-        + "{ hand: { title, author, series, position, pages, words } }; " + destinationShapes(ADD_SHAPES),
+        + "{ hand: { title, author, series, position, pages, words, seriesId? } }; " + destinationShapes(ADD_SHAPES),
     }, { status: 400 });
   }
   let result: Awaited<ReturnType<typeof addBook>>;
   try {
     result = await addBook(userId, item, destination, note === null ? {} : { note });
   } catch (e) {
-    if (e instanceof ClosedQuarter) return NextResponse.json(e.answer(), { status: 409 });
+    if (e instanceof ClosedQuarter || e instanceof AmbiguousSeries) return NextResponse.json(e.answer(), { status: 409 });
     throw e;
   }
   if (!result.ok) {
@@ -150,8 +153,12 @@ function parseItem(raw: unknown): AddBookItem | undefined {
     const okPosition = position === null || (typeof position === "number" && position >= 0 && position <= MAX_POSITION);
     const pages = count(h.pages, MAX_PAGES);
     const words = count(h.words, MAX_WORDS);
-    if (!title || !author || series === undefined || !okPosition || pages === undefined || words === undefined) return undefined;
-    return { hand: { title, author, series, position: series ? position as number | null : null, pages, words } };
+    const seriesId = h.seriesId == null ? null : text(h.seriesId);
+    if (!title || !author || series === undefined || !okPosition || pages === undefined || words === undefined
+      || seriesId === undefined || (seriesId?.length ?? 0) > MAX_ID) return undefined;
+    return { hand: {
+      title, author, series, position: series ? position as number | null : null, pages, words, ...(seriesId !== null && { seriesId }),
+    } };
   }
   return undefined;
 }

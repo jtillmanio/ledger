@@ -5,7 +5,7 @@ import {
   bookCopies, hardcoverCache, planAcceptance, planRecipe, quarterKeep, quarterPlanned, releases, runQueue, runs, shelfBooks, seriesFollows, seriesReviewed, authorFollows, universeFollows, shelfFollows, subseriesFollows,
   shelves, sql as pg, volumeRules,
 } from "./index";
-import { DEFAULT_WORDS_PER_PAGE } from "@/lib/book-add";
+import { DEFAULT_WORDS_PER_PAGE, seriesNameKey } from "@/lib/book-add";
 import { bookKey } from "@/lib/book-parse";
 import { normalizeLine } from "@/lib/bulk-parse";
 import { START_AFTER_FINISH, startAfterFinish, today, type Finish } from "@/lib/finish-date";
@@ -3262,6 +3262,8 @@ export type BookRow = NewBook & {
    * owns of the book (D-90). An add leaves them out.
    */
   authorId?: string; seriesId?: string | null;
+  /** The series a gap row's link named (task 5.19), as the request sent it: used only when it has `series`' name. */
+  seriesHint?: string;
   calibreId?: number | null; bookType?: string;
   universeId?: string | null; universePosition?: number | null;
   subseriesId?: string | null; subseriesPosition?: number | null;
@@ -3273,6 +3275,65 @@ export type BookRow = NewBook & {
    */
   byHand?: { title: boolean; author: boolean; hardcover: { title: string; author: string } };
 };
+
+/**
+ * An add whose series is the name of several of yours, with an author that doesn't say which: none of them is theirs,
+ * or more than one is (task 5.19, D-274). Thrown inside the add's transaction, so nothing it did is kept, as
+ * `ClosedQuarter` is; each route that adds books answers it with a 409, `answer()`.
+ */
+export class AmbiguousSeries extends Error {
+  constructor(readonly series: string, readonly count: number) {
+    super(`You have ${count} series called ${series}, and the author doesn't say which. `
+      + "Add the book from that series' own page, or leave its series out.");
+  }
+
+  answer() {
+    return { error: this.message, reason: "series" as const };
+  }
+}
+
+/**
+ * Each row's series, in order, making the ones that are new (task 5.19, D-274). A series is found by its name
+ * (`seriesNameKey`: case and spacing aside), never by the slug of it, so *Foo.* is not *Foo*:
+ *
+ * - `seriesId`, the Calibre sync's own answer, is used as it is;
+ * - `seriesHint`, a link's, when a series has that id and the row's name; any other is no error, the name decides;
+ * - one series with the name is it, whoever wrote it; of several, the one the row's author has, when exactly one is
+ *   theirs, else `AmbiguousSeries` is thrown;
+ * - no series with it: one is made, under the name's slug, or the first `-x` id free when another name has that
+ *   (as the sync's `freshId`). Rows that name one new series share it.
+ */
+async function seriesFor(tx: Tx, rows: BookRow[], authorOf: (b: BookRow) => string): Promise<(string | null)[]> {
+  const named = rows.some((b) => b.seriesId === undefined && b.series);
+  const known = named ? await tx.select({ id: bookSeries.id, name: bookSeries.name, authorId: bookSeries.authorId }).from(bookSeries) : [];
+  const byName = new Map<string, typeof known>();
+  for (const s of known) byName.set(seriesNameKey(s.name), [...byName.get(seriesNameKey(s.name)) ?? [], s]);
+  const taken = new Set(known.map((s) => s.id));
+  const made: { id: string; name: string; authorId: string }[] = [];
+  const ids = rows.map((b) => {
+    if (b.seriesId !== undefined) return b.seriesId;
+    if (!b.series) return null;
+    const k = seriesNameKey(b.series);
+    const same = byName.get(k) ?? [];
+    const hinted = same.find((s) => s.id === b.seriesHint);
+    if (hinted) return hinted.id;
+    if (same.length === 1) return same[0].id;
+    if (same.length > 1) {
+      const theirs = same.filter((s) => s.authorId === authorOf(b));
+      if (theirs.length !== 1) throw new AmbiguousSeries(b.series, same.length);
+      return theirs[0].id;
+    }
+    let id = slug(b.series);
+    while (taken.has(id)) id += "-x";
+    const row = { id, name: b.series, authorId: authorOf(b) };
+    taken.add(id);
+    byName.set(k, [row]);
+    made.push(row);
+    return id;
+  });
+  if (made.length) await tx.insert(bookSeries).values(made);
+  return ids;
+}
 
 /** One add at a time: two tabs adding the same new book would both create it. The Calibre sync takes it too. */
 export async function addLock(tx: Tx) {
@@ -3317,9 +3378,10 @@ async function placeDestination(tx: Tx, userId: string, destination: Destination
 
 /**
  * Create these books, in order, with extract's id for each (D-61), and their
- * authors and series too when they are new, by slug, as extract keys them. A
+ * authors and series too when they are new: an author by slug, as extract keys
+ * them, a series by its name (`seriesFor`, which may throw `AmbiguousSeries`). A
  * series sets `series_position`. Returns the ids. The one path that inserts a
- * book: the adds and the Calibre sync (task 4.4) both come here.
+ * book: the adds and the Calibre sync (task 4.4) both come here, under `addLock`.
  */
 export async function createBooks(tx: Tx, toCreate: BookRow[]): Promise<string[]> {
   if (toCreate.length === 0) return [];
@@ -3336,29 +3398,19 @@ export async function createBooks(tx: Tx, toCreate: BookRow[]): Promise<string[]
     await tx.insert(authors).values([...newAuthors].map(([id, name]) => ({ id, name }))).onConflictDoNothing();
   }
 
-  const seriesOf = (b: BookRow) => (b.seriesId !== undefined ? b.seriesId : b.series ? slug(b.series) : null);
-  const seriesIds = [...new Set(toCreate.flatMap((b) => (seriesOf(b) ? [seriesOf(b)!] : [])))];
-  const knownSeries = new Set(seriesIds.length === 0 ? [] : (await tx.select({ id: bookSeries.id })
-    .from(bookSeries).where(inArray(bookSeries.id, seriesIds))).map((r) => r.id));
-  const newSeries = new Map<string, typeof bookSeries.$inferInsert>();
-  for (const b of toCreate) {
-    const id = seriesOf(b);
-    if (!b.series || !id) continue;
-    if (!knownSeries.has(id) && !newSeries.has(id)) newSeries.set(id, { id, name: b.series, authorId: authorOf(b) });
-  }
-  if (newSeries.size) await tx.insert(bookSeries).values([...newSeries.values()]).onConflictDoNothing();
+  const seriesIds = await seriesFor(tx, toCreate, authorOf);
 
   const bases = [...new Set(toCreate.map((b) => bookId(b.title, b.author)))];
   const taken = new Set((await tx.select({ id: books.id }).from(books)
     .where(or(...bases.map((b) => or(eq(books.id, b), like(books.id, `${b}-x%`)))))).map((r) => r.id));
   const created: string[] = [];
-  const rows = toCreate.map((b) => {
+  const rows = toCreate.map((b, i) => {
     const id = bookId(b.title, b.author, taken);
     taken.add(id);
     created.push(id);
     return {
       id, title: b.title, authorId: authorOf(b),
-      seriesId: seriesOf(b), seriesPosition: seriesOf(b) ? b.position : null,
+      seriesId: seriesIds[i], seriesPosition: seriesIds[i] ? b.position : null,
       calibreId: b.calibreId ?? null, universeId: b.universeId ?? null, universePosition: b.universePosition ?? null,
       subseriesId: b.subseriesId ?? null, subseriesPosition: b.subseriesPosition ?? null,
       // Undefined is the column's default (`Novel`).
@@ -3857,8 +3909,8 @@ async function copiesHad(tx: Tx, ids: string[], format: OwnedFormat): Promise<{ 
     return mine.length === 0 ? [] : [{ bookId, has: mine.some((c) => c.state === "own") ? "own" as const : "want" as const }];
   });
 }
-/** A book typed by hand: title and author, the rest optional. */
-export type HandItem = NewBook & { pages: number | null; words: number | null };
+/** A book typed by hand: title and author, the rest optional. `seriesId` is a gap row's link's (task 5.19), untrusted. */
+export type HandItem = NewBook & { pages: number | null; words: number | null; seriesId?: string };
 /** One book to add: a library row the search listed, a Hardcover result, or one typed by hand. */
 export type AddBookItem = { use: string } | { hardcover: HardcoverItem } | { hand: HandItem };
 
@@ -4005,10 +4057,10 @@ async function newBookRows(tx: Tx, userId: string, items: Exclude<AddBookItem, {
         ...((byHand.title || byHand.author) && { byHand }),
       };
     }
-    const { pages, words, ...book } = item.hand;
+    const { pages, words, seriesId, ...book } = item.hand;
     const guess = words === null ? estimate(pages) : null;
     return {
-      ...book, pages,
+      ...book, pages, seriesHint: seriesId,
       wordCount: words ?? guess,
       wordCountSource: words !== null ? "stated" : guess !== null ? "estimated" : null,
     };
