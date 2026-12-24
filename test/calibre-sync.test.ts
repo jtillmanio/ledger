@@ -519,6 +519,28 @@ describe("a new book's page count (D-130)", () => {
   });
 });
 
+describe("a sync whose lookups run out of time", () => {
+  it("creates every book, and those it had no time to ask about wait for the backfill", async () => {
+    process.env.HARDCOVER_API_TOKEN = "hc-test-token";
+    await sql`DELETE FROM hardcover_cache`;
+    const { syncCalibre } = await import("../src/db/calibre-sync");
+    const began = Date.now();
+    let clock = began;
+    let asked = 0;
+    const now = vi.spyOn(Date, "now").mockImplementation(() => clock);
+    vi.stubGlobal("fetch", vi.fn(async () => { asked++; clock += 10_000; throw new DOMException("timed out", "TimeoutError"); }));
+    try {
+      const records = Array.from({ length: 20 }, (_, i) => ({ calibreId: i + 1, title: `Slow Book ${i + 1}`, authors: ["Some Author"] }));
+      await syncCalibre(USER, payloadOf(records), { sleep: async (ms) => { clock += ms; } });
+      expect(asked).toBeLessThan(8);
+      expect(clock - began).toBeLessThan(75_000);
+      expect((await sql`SELECT count(*)::int AS n FROM books`)[0].n).toBe(20);
+    } finally {
+      now.mockRestore();
+    }
+  });
+});
+
 describe("a year-only date read (task 4.4b)", () => {
   // `missingColumns` is empty throughout (payloadOf's default): no column is skipped, as once
   // CALIBRE_SYNC_READS is on. Calibre shows 2024 alone; the Ledger holds a day in some year.

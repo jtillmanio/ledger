@@ -6,7 +6,7 @@ import { isbnOf } from "@/lib/hardcover";
 export const runtime = "nodejs";
 /** Seconds Vercel lets this run; the backfill stops itself before. */
 export const maxDuration = 300;
-/** What the run keeps for itself: it stops at a 429 it can't wait out by then. */
+/** What the run keeps for itself: it asks Hardcover nothing after this, and the 30 s left cover its last request (10 s at most) and write. */
 const BUDGET_MS = 270_000;
 const MAX_ID = 300;
 const MAX_ISBNS = 5_000;
@@ -20,7 +20,7 @@ const MAX_ISBNS = 5_000;
  * `HARDCOVER_API_TOKEN`, and nothing is asked or written.
  *
  * Nothing calls it on a schedule: 4.4's sync calls it after a sync (owner,
- * 2026-11-13). `status: "stopped"` means a 429 outlasted the run: send the same
+ * 2026-11-13). `status: "stopped"` means a 429 outlasted the run, or it ran out of time: send the same
  * body again after `retryIn` seconds, with `after: next`.
  */
 export async function POST(req: Request) {

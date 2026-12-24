@@ -76,6 +76,7 @@ WINDOWS_CALIBREDB = r"C:\Program Files\Calibre2\calibredb.exe"
 SESSION_COOKIE = "rt_session"
 TIMEOUT = 330           # seconds: the backfill route may run 300
 MAX_BACKFILL_CALLS = 100
+MAX_STALLED = 3         # stopped runs in a row that got through no book: Hardcover is down
 
 
 class Refused(Exception):
@@ -346,6 +347,7 @@ def report_lines(report: dict) -> list[str]:
 def backfill(app: App, isbns: dict[str, str], sleep=time.sleep) -> int:
     """Hardcover for books with no id (task 4.2); 0 unless the app failed."""
     body: dict = {"dryRun": False, "isbns": isbns}
+    stalled = 0
     for _ in range(MAX_BACKFILL_CALLS):
         code, res = app.post("/api/books/backfill", body)
         if code == 503:
@@ -357,8 +359,14 @@ def backfill(app: App, isbns: dict[str, str], sleep=time.sleep) -> int:
         print(f"backfill: looked at {res.get('looked', 0)} books")
         nxt = res.get("next")
         if res.get("status") == "stopped":
+            # A run on Hardcover's timeouts alone takes minutes, and the last page's refreshes look up no book.
+            stalled = 0 if res.get("looked") else stalled + 1
+            if stalled == MAX_STALLED:
+                print(f"backfill: gave up after {MAX_STALLED} runs that got nowhere: Hardcover isn't answering; "
+                      "the next sync carries on", file=sys.stderr)
+                return 1
             wait = int(res.get("retryIn") or 60)
-            print(f"backfill: Hardcover asked to slow down; again in {wait}s")
+            print(f"backfill: Hardcover is busy or slow; again in {wait}s")
             sleep(wait)
         elif not nxt:
             return 0

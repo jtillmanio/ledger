@@ -372,6 +372,15 @@ class Backfill(unittest.TestCase):
         self.assertTrue(all(b["dryRun"] is False and b["isbns"] == {"b1": "9781635575637"} for b in bodies))
         self.assertEqual(slept, [7])
 
+    def test_gives_up_when_stopped_runs_get_nowhere(self):
+        # Hardcover down: each run stops at its deadline having looked up nothing, and asking again would go on for hours.
+        stopped = (200, {"status": "stopped", "looked": 0, "next": "b9", "retryIn": 1})
+        moved = (200, {"status": "stopped", "looked": 25, "next": "b9", "retryIn": 1})
+        app = mock.Mock()
+        app.post.side_effect = [stopped, stopped, moved, stopped, stopped, stopped]
+        self.assertEqual(cs.backfill(app, {}, sleep=lambda s: None), 1)
+        self.assertEqual(app.post.call_count, 6)  # a run that moved starts the count again
+
     def test_no_hardcover_where_the_app_runs_is_not_a_failure(self):
         app = mock.Mock()
         app.post.return_value = (503, {"error": "HARDCOVER_API_TOKEN is not set"})

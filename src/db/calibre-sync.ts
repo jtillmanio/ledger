@@ -165,7 +165,7 @@ export type SyncOptions = {
   sleep?: (ms: number) => Promise<void>;
   /** New books looked up on Hardcover, at most; MAX_LOOKUPS when absent. */
   maxLookups?: number;
-  /** Epoch ms: a 429 that can't be waited out by then stops the lookups. */
+  /** Epoch ms: no lookup is asked after it, and a 429 that can't be waited out by then stops them; a minute from now when absent. */
   deadline?: number;
 };
 
@@ -504,7 +504,8 @@ export async function syncCalibre(userId: string, payload: SyncPayload, opts: Sy
   {
     const { ledger, decisions, sources } = await loadLedger(db);
     const plans = planRun(payload.records, library, ledger, decisions, sources);
-    const ask = hardcoverAsker(opts.sleep ?? wait, opts.deadline ?? Date.now() + 60_000);
+    const deadline = opts.deadline ?? Date.now() + 60_000;
+    const ask = hardcoverAsker(opts.sleep ?? wait, deadline, deadline);
     let budget = Math.max(0, opts.maxLookups ?? MAX_LOOKUPS);
     let stopped = false;
     for (const [rec, plan] of plans) {

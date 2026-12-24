@@ -19,7 +19,9 @@
  * Hardcover's free plan allows 60 requests a minute: real requests go about one
  * a second, and a 429 is waited out (its `Retry-After`, kept as the cache's
  * `hold` row) unless the wait would pass the deadline, when the run stops and
- * says when to come back. A rerun skips every book already filled. Runs inside
+ * says when to come back. It stops the same way once the deadline has passed,
+ * whatever Hardcover answers: a slow or failing one (10 s a request) would
+ * otherwise run past the function's limit and lose the report. A rerun skips every book already filled. Runs inside
  * the app (`POST /api/books/backfill`), never from a local command, so it
  * reaches the live database only through the deployed app (D-18).
  *
@@ -120,7 +122,7 @@ export type ReleasesReport = {
 };
 
 export type BackfillReport = {
-  /** `stopped`: a 429 outlasted the deadline; come back in `retryIn` seconds with `after: next`. */
+  /** `stopped`: a 429 outlasted the deadline, or the deadline passed; come back in `retryIn` seconds with `after: next`. */
   status: "done" | "stopped";
   dryRun: boolean;
   /** Books looked up. */
@@ -152,11 +154,11 @@ export type BackfillOptions = {
   /** ISBNs by book id, from the caller (4.4's sync reads them from Calibre). */
   isbns?: Record<string, string>;
   sleep?: (ms: number) => Promise<void>;
-  /** Epoch ms: a 429 that can't be waited out before it stops the run. */
+  /** Epoch ms: no request starts after it, and a 429 that can't be waited out before it stops the run. */
   deadline?: number;
 };
 
-/** A 429 that outlasts the deadline: the run stops and says when to come back. */
+/** A 429 that outlasts the deadline, or a run past its end: it stops and says when to come back. */
 export class Stop {
   constructor(readonly retryIn: number) {}
 }
@@ -170,10 +172,13 @@ export const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(re
 
 /**
  * One answer from Hardcover at a time, a second after the last real request,
- * waiting out a 429 (throwing `Stop` when it can't be waited out). Shared by
- * the backfill and the Calibre sync's new books (task 4.4).
+ * waiting out a 429 (throwing `Stop` when it can't be waited out before
+ * `deadline`). Nothing is asked from `end` on, which also throws `Stop`: it is
+ * apart from `deadline` because *Check dates* passes a deadline already past,
+ * to wait out no 429 at all. Shared by the backfill and the Calibre sync's new
+ * books (task 4.4).
  */
-export function hardcoverAsker(sleep: (ms: number) => Promise<void> = wait, deadline = Infinity) {
+export function hardcoverAsker(sleep: (ms: number) => Promise<void> = wait, deadline = Infinity, end = Infinity) {
   let pace = false;
   /** Any Hardcover call, paced and with its 429 waited out: a search, or a batch of books' series (task 5.43). */
   async function paced<A extends Paceable>(call: () => Promise<A>): Promise<A> {
@@ -182,6 +187,7 @@ export function hardcoverAsker(sleep: (ms: number) => Promise<void> = wait, dead
         await sleep(PACE_MS);
         pace = false;
       }
+      if (Date.now() >= end) throw new Stop(1);
       const answer = await call();
       const a: Paceable = answer;
       if (a.status !== "rate_limited") {
@@ -395,7 +401,7 @@ export async function backfillBooks(opts: BackfillOptions): Promise<BackfillResu
     next: rows.length > limit ? todo[todo.length - 1].id : null,
   };
 
-  const ask = hardcoverAsker(sleep, deadline);
+  const ask = hardcoverAsker(sleep, deadline, deadline);
 
   let lastDone: string | null = opts.after ?? null;
   try {
