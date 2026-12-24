@@ -10,8 +10,12 @@ param(
 )
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$path = Join-Path $repoRoot "design\mockups.html"
-$lines = Get-Content -Path $path
+$path = Join-Path $repoRoot "design/mockups.html"
+
+# -Encoding UTF8 and the output encoding: Windows PowerShell 5.1 otherwise reads
+# and prints the file as ANSI and garbles its dashes, dots and arrows.
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
+$lines = Get-Content -Path $path -Encoding UTF8
 
 $startIdx = -1
 for ($i = 0; $i -lt $lines.Count; $i++) {
@@ -28,5 +32,5 @@ if ($startIdx -eq -1) {
 
 for ($j = $startIdx; $j -lt $lines.Count; $j++) {
     Write-Output $lines[$j]
-    if ($lines[$j] -match '</section>') { break }
+    if ($lines[$j] -match '^</section>') { break }   # the screen's own: a nested section is indented
 }
