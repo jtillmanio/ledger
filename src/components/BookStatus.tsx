@@ -275,13 +275,33 @@ export default function BookStatus({
   }
 
   /**
-   * Close the date control and, by default, put focus back on the button that opened it. The page was left
-   * as it was while *Started* was offered after *Reading* (the row may belong to a tab it is about to leave),
-   * so closing that one refreshes it.
+   * A write that asks something next (*Started*, a DNF's reason, a one-tap start's toast) leaves the page as it was:
+   * the row may belong to a tab it is about to leave. The refresh is owed until nothing is open, whichever way that
+   * comes: another date control opened over the first still has the row to answer it (PR #222's review).
+   */
+  const owed = useRef(false);
+  /** A one-tap start's toast is up: its *Change date* needs the row, so the refresh waits for the toast to end. */
+  const toastUp = useRef(false);
+  function refreshOwed(now = false) {
+    if (!owed.current || (toastUp.current && !now)) return;
+    owed.current = false;
+    router.refresh();
+  }
+  // Leaving with it owed (the book's sheet closed on *Started*) still refreshes the list behind, at once: with the
+  // row gone, a one-tap start's toast has nothing left to open.
+  const settleUp = useRef(refreshOwed);
+  useEffect(() => {
+    settleUp.current = refreshOwed;
+  });
+  useEffect(() => () => settleUp.current(true), []);
+
+  /**
+   * Close the date control and, by default, put focus back on the button that opened it; then the refresh owed, at
+   * once after *Started* as a new status offers it: that was the toast's *Change date*, answered.
    */
   function closeEditor(focus = true) {
     const opener = editing?.opener;
-    if (editing?.kind === "one" && editing.fresh) router.refresh();
+    refreshOwed(editing?.kind === "one" && editing.fresh);
     setEditing(null);
     setFailed(false);
     setRefused(null);
@@ -328,6 +348,8 @@ export default function BookStatus({
           // The start offered after *Reading*, and the DNF's closing card, have nothing left to set once the status is undone.
           setEditing((e) => (e?.kind === "one" && e.fresh ? null : e));
           setClosing(null);
+          owed.current = false; // the undo refreshes the page itself
+          toastUp.current = false;
           void reload();
         },
       });
@@ -337,6 +359,7 @@ export default function BookStatus({
         setOpen(true);
         return null;
       }
+      owed.current = hold;
       return done;
     } catch {
       setFailed(true);
@@ -377,7 +400,10 @@ export default function BookStatus({
     }
     setEditing(null);
     button.focus();
-    if (next === saved.status) return;
+    if (next === saved.status) {
+      refreshOwed();
+      return;
+    }
     // Entering Reading or Listening stamps today; switching between the two keeps the start.
     const begins = IN_PROGRESS.includes(next) && !IN_PROGRESS.includes(saved.status);
     // DNF asks why (task 5.5).
@@ -396,7 +422,7 @@ export default function BookStatus({
   /**
    * A one-tap start (task 5.30): the badge's own write of *Reading* or *Listening*, the start the
    * server's today, with no date step. The toast offers *Change date* and Undo; the page refreshes
-   * once the toast is done, unless *Started* is open then (closing it refreshes). `fromButton`: the
+   * once the toast is done, unless a date control is open then (closing it refreshes). `fromButton`: the
    * search result's *Start reading*, which leaves with the status, so focus moves to the badge.
    */
   async function begin(next: "reading" | "listening", name: string, fromButton = false) {
@@ -407,10 +433,11 @@ export default function BookStatus({
       detail: "Started today",
       action: { label: "Change date", run: () => changeDate() },
       onEnd: () => {
-        const e = latest.current.editing;
-        if (!(e?.kind === "one" && e.fresh)) router.refresh();
+        toastUp.current = false;
+        if (!latest.current.editing) refreshOwed();
       },
     });
+    if (done) toastUp.current = true;
     if (done && fromButton) toggle.current?.focus();
   }
 
@@ -430,7 +457,7 @@ export default function BookStatus({
   /** Close the DNF's closing card: the page held its refresh while it was open. Focus goes back to DNF. */
   function closeCard(focus = true) {
     setClosing(null);
-    router.refresh();
+    refreshOwed();
     if (focus) statusButton.current?.focus();
   }
 

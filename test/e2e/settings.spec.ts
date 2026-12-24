@@ -214,6 +214,34 @@ test("a press waiting to be saved is sent when the screen is left", ONCE, async 
   await reset();
 });
 
+test("a reload loses no change: a number still being typed, and a press made while an earlier save is in flight (#193, #202)", ONCE, async ({ page }) => {
+  await reset(45);
+  await open(page);
+  await edit(page, "Minutes a day").click();
+  await field(page, "Minutes a day").fill("52");
+  await page.reload();
+  await expect.poll(storedMinutes).toBe(52);
+
+  // The first save waits on its row, so it is still in flight when the second press is made and the page goes.
+  await open(page);
+  const sql = testSql();
+  try {
+    await sql.begin(async (tx) => {
+      await tx`SELECT 1 FROM reading_settings WHERE user_id = ${E2E_USER} FOR UPDATE`;
+      const first = page.waitForRequest((r) => r.url().endsWith("/api/settings") && r.method() === "PATCH");
+      await press(page, "Increase", "Minutes a day").click();
+      await first;
+      await press(page, "Increase", "Minutes a day").click();
+      // Not a reload: Settings reads the row too, and a page that needs nothing from the server leaves at once.
+      await page.goto("about:blank");
+    });
+  } finally {
+    await sql.end();
+  }
+  await expect.poll(storedMinutes).toBe(54);
+  await reset();
+});
+
 test("meets the floor: 44px rows, 32px buttons, contrast in this theme, axe, no sideways scroll", FLOOR, async ({ page }, info) => {
   await open(page);
   for (const name of ["Minutes a day", "Words a minute", "Words per page"]) {

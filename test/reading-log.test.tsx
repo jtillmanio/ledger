@@ -138,13 +138,15 @@ function renderBook(row: {
   expanded?: boolean; readCount?: number;
   /** The audiobook copies the sheet already has (task 5.53). */
   audiobooks?: { id: number; format: "audio"; name: string | null }[];
+  /** *Start reading* after the badge, a search result's (task 5.30). */
+  start?: boolean;
 }) {
   act(() => root.render(
     <UndoProvider>
       <BookStatus bookId="wok" status={row.status}
         finishedOn={row.on ?? null} precision={row.precision ?? "none"}
         startedOn={row.started ?? null} startPrecision={row.startPrecision ?? "none"} listened={row.listened}
-        expanded={row.expanded} {...(row.readCount !== undefined && { readCount: row.readCount })}
+        expanded={row.expanded} start={row.start} {...(row.readCount !== undefined && { readCount: row.readCount })}
         {...(row.audiobooks && { audiobooks: row.audiobooks })} />
     </UndoProvider>,
   ));
@@ -525,12 +527,85 @@ describe("the status control asks the dates (task 1.17b, D-131)", () => {
       expect(router.refresh).toHaveBeenCalledTimes(1);
     });
 
+    // PR #222's review: each of these dropped the refresh, so the row stayed on a tab it had left.
+    it("pressing Reading again closes Started and runs the refresh it held", async () => {
+      router.refresh.mockClear();
+      await click(button("Reading"));
+      await click(button("Reading"));
+      expect(pickers()).toEqual([]);
+      expect(router.refresh).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ["Read", () => button("Read"), ["Started", "Finished"]],
+      ["the date line's Started", () => container.querySelector(".date-line button")!, ["Started"]],
+    ] as const)("%s opened over it still holds the refresh, which runs once when that is cancelled", async (_name, opener, open) => {
+      router.refresh.mockClear();
+      await click(button("Reading"));
+      await click(opener());
+      expect(pickers()).toEqual(open);
+      expect(router.refresh).not.toHaveBeenCalled(); // the row has to be here to answer
+      await click(button("Cancel"));
+      expect(pickers()).toEqual([]);
+      expect(router.refresh).toHaveBeenCalledTimes(1);
+    });
+
+    it("Read opened over it and saved refreshes once, not twice", async () => {
+      router.refresh.mockClear();
+      await click(button("Reading"));
+      await click(button("Read"));
+      await click(button("Save"));
+      expect(pressed()).toEqual(["Read"]);
+      expect(router.refresh).toHaveBeenCalledTimes(1);
+    });
+
+    // Opus's review of PR #556: the toast's *Change date* needs the row, so its refresh waits for the toast.
+    it("a date control cancelled while a one-tap start's toast is up leaves the refresh to the toast", async () => {
+      act(() => root.unmount());
+      root = createRoot(container);
+      renderBook({ status: "to_read", start: true });
+      await click(container.querySelector('[aria-label^="Start reading"]')!);
+      await expand();
+      router.refresh.mockClear();
+      await click(container.querySelector(".date-line button")!);
+      await click(button("Cancel"));
+      expect(router.refresh).not.toHaveBeenCalled();
+      await click(button("Reading")); // the status it already has
+      expect(router.refresh).not.toHaveBeenCalled();
+      // *Change date* still finds the row, and answering it refreshes at once.
+      await click([...document.querySelectorAll(".toast button")].find((b) => b.textContent === "Change date")!);
+      expect(pickers()).toEqual(["Started"]);
+      await click(button("Cancel"));
+      expect(router.refresh).toHaveBeenCalledTimes(1);
+    });
+
+    it("leaving with that toast up and a date control open refreshes once, not never", async () => {
+      act(() => root.unmount());
+      root = createRoot(container);
+      renderBook({ status: "to_read", start: true });
+      await click(container.querySelector('[aria-label^="Start reading"]')!);
+      await expand();
+      await click(button("Read"));
+      router.refresh.mockClear();
+      act(() => root.render(<UndoProvider>{null}</UndoProvider>)); // the row goes; the toast stays
+      expect(router.refresh).toHaveBeenCalledTimes(1);
+    });
+
+    it("leaving with Started still open (the book's sheet closed on it) refreshes the page behind", async () => {
+      router.refresh.mockClear();
+      await click(button("Reading"));
+      act(() => root.render(null));
+      expect(router.refresh).toHaveBeenCalledTimes(1);
+    });
+
     it("an Undo while Started is open closes it", async () => {
       await click(button("Reading"));
       expect(pickers()).toEqual(["Started"]);
+      router.refresh.mockClear();
       await click(undoButtons()[0]);
       expect(pickers()).toEqual([]);
       expect(pressed()).toEqual(["To read"]);
+      expect(router.refresh).toHaveBeenCalledTimes(1);
     });
   });
 

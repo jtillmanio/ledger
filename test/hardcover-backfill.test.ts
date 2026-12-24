@@ -328,6 +328,33 @@ describe("rate limits, resuming and the token (AC-4)", () => {
     expect(await bookRow("way-of-kings")).toMatchObject({ hardcover_id: 555003 });
   });
 
+  it("stops at its deadline when Hardcover only times out, reporting what it did and where to go on (PR #255's review)", async () => {
+    // Every filler has to be asked for, and each request takes its 10 s and fails: 90 of them would run a quarter of an hour.
+    await sql`DELETE FROM hardcover_cache WHERE key LIKE 'search:%filler author'`;
+    const began = Date.now();
+    let clock = began;
+    const now = vi.spyOn(Date, "now").mockImplementation(() => clock);
+    try {
+      hardcover = () => { clock += 10_000; throw new DOMException("timed out", "TimeoutError"); };
+      const tick = async (ms: number) => { clock += ms; };
+      const stopped = await run({ limit: 100, sleep: tick, deadline: began + 270_000 });
+      if (stopped.status === "refused") throw new Error(stopped.reason);
+      expect(stopped.status).toBe("stopped");
+      expect(clock - began).toBeLessThan(300_000); // the route's maxDuration
+      expect(stopped.retryIn).toBeGreaterThan(0);
+      expect(stopped.counts.failed).toBeGreaterThan(0);
+      expect(stopped.next).toBe(stopped.books.at(-1)!.id);
+      expect(stopped.looked).toBeLessThan(100);
+      // It asks nothing at all once its time is up.
+      calls = [];
+      const late = await run({ limit: 100, sleep: tick, deadline: clock, after: stopped.next });
+      expect(late).toMatchObject({ status: "stopped", looked: 0, next: stopped.next });
+      expect(calls).toEqual([]);
+    } finally {
+      now.mockRestore();
+    }
+  });
+
   it("skips the books an earlier run filled, and pages on past the ones that matched nothing", async () => {
     const first = await run({ limit: 50 });
     if (first.status === "refused") throw new Error(first.reason);
