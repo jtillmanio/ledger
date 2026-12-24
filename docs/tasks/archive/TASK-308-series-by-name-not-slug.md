@@ -1,7 +1,7 @@
 ---
 id: TASK-308
 title: 5.19 A series whose id isn't the slug of its name is reachable by hand
-status: Review
+status: Done
 depends_on: [TASK-142]
 size: M
 model: opus
@@ -107,7 +107,7 @@ _Approved at the task's start ("approve plan with recommendations", 2026-12-23).
 
 ## Review log
 
-Verify R1 PASS | CI R1 PASS | Spec R1 APPROVE (5 notes: 4 taken) | Schema R1 APPROVE (3 minor: all taken) | Verify R2 PASS | CI R2 PASS | Audit R1 CHANGES (AC-3's tests passed on the old code) → fixed | Verify R3 PASS (the worktree's test database was bloated: recreated) | UI R1 NOT RUN (auto mode's deny rule on `.env` blocks the dev passcode) → walked by the session instead, not independently, with a throwaway spec on the TEST database: every AC, AC-6 at 360, 390, 412, 768, 1024 and 1280 in light and dark; it found the button bar over the reason at 360 → fixed, with a check in `series.spec.ts` | Verify R4 PASS | Audit R2 PASS | Spec R2 APPROVE (2 notes on the scroll margin: both taken) | CI R3 PASS | CI R4 PASS | Drift: rebased on 5c801393, then 6a0e17e7 (#548) at close-out | Verify R5 PASS (rebased; then only the decision's ID changed, in two comments and the docs: tsc, lint and the tests that read them re-run) | Claude PR review: no issues (first commit only) | Close-out check: CHANGES (D-274 taken by open PR #548) → D-275
+Verify R1 PASS | CI R1 PASS | Spec R1 APPROVE (5 notes: 4 taken) | Schema R1 APPROVE (3 minor: all taken) | Verify R2 PASS | CI R2 PASS | Audit R1 CHANGES (AC-3's tests passed on the old code) → fixed | Verify R3 PASS (the worktree's test database was bloated: recreated) | UI R1 NOT RUN (auto mode's deny rule on `.env` blocks the dev passcode) → walked by the session instead, not independently, with a throwaway spec on the TEST database: every AC, AC-6 at 360, 390, 412, 768, 1024 and 1280 in light and dark; it found the button bar over the reason at 360 → fixed, with a check in `series.spec.ts` | Verify R4 PASS | Audit R2 PASS | Spec R2 APPROVE (2 notes on the scroll margin: both taken) | CI R3 PASS | CI R4 PASS | Drift: rebased on 5c801393, then 6a0e17e7 (#548) at close-out | Verify R5 PASS (rebased; then only the decision's ID changed, in two comments and the docs: tsc, lint and the tests that read them re-run) | Claude PR review: no issues (first commit only) | Close-out check: CHANGES (D-274 taken by open PR #548) → D-275 | CI R5 PASS (e8617700) | Verify R6: 5,313 passed, one unrelated ESLint-loading test timed out on a slow machine and passed alone
 
 ## Blocked
 
@@ -115,7 +115,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds: 5
+- Verify rounds: 6
 - Review rounds: 2
 - First-pass AC FAILs: 1 (AC-6 at 360px)
 - Plan revisions after approval: 1
