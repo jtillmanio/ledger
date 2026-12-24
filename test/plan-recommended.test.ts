@@ -47,7 +47,6 @@ afterAll(async () => {
 
 beforeEach(async () => {
   await truncateAll(sql);
-  await sql`TRUNCATE book_universes, book_subseries, reading_settings CASCADE`;
   await sql`INSERT INTO users (id, name) VALUES (${USER}, 'Reader')`;
 });
 

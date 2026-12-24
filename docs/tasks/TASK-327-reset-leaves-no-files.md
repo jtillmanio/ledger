@@ -1,7 +1,7 @@
 ---
 id: TASK-327
 title: 0.20 A test's reset leaves no files behind
-status: Ready
+status: In progress
 depends_on: []
 size: M
 model: opus

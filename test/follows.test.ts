@@ -60,8 +60,6 @@ afterAll(async () => {
 // Epic shelf holds Mistborn 2 and 3. Mistborn 1 is read.
 beforeEach(async () => {
   await truncateAll(sql);
-  // truncateAll leaves the universes and subseries (no other test writes one).
-  await sql`TRUNCATE book_universes, book_subseries CASCADE`;
   await sql`INSERT INTO users (id, name) VALUES (${USER}, 'Test')`;
   await sql`INSERT INTO authors (id, name) VALUES ('sanderson', 'Brandon Sanderson')`;
   await sql`INSERT INTO book_universes (id, name) VALUES ('cosmere', 'Cosmere')`;

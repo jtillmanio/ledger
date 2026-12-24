@@ -417,7 +417,7 @@ tables.
 
 | Level | Tool | Covers | Runs in |
 |---|---|---|---|
-| Unit and integration | Vitest against the test database, one file at a time, `TRUNCATE` in `beforeEach` | Queries, writes, parsers, route handlers, server-rendered markup | `npm test`; `npm run test:all`; CI |
+| Unit and integration | Vitest against the test database, one file at a time, `truncateAll` in `beforeEach` | Queries, writes, parsers, route handlers, server-rendered markup | `npm test`; `npm run test:all`; CI |
 | Views | `etl/test_views.sql` | Every view, on an empty and a loaded database | `npm run test:views` |
 | ETL | Python `unittest` (`etl/test_*.py`) | Extract, enrichment, sidecars, label review | `npm run test:etl` |
 | Tokens | `scripts/check-tokens.mjs` | Contrast of every text token on every surface, parity with the mockup, elevation order, the 11px floor | `npm run test:tokens` |
@@ -427,6 +427,15 @@ tables.
 
 `npm run test:all` runs everything CI's `check` runs. `.claude/kit.json`'s
 `verify.full` is the local gate before a push.
+
+**The reset between tests.** `truncateAll` (`test/db.ts`) deletes the rows of the
+tables it names and of every table that references one, foreign keys off for that
+statement, and sets their sequences back. It is not a `TRUNCATE`: that gives each
+table, index and sequence a new file, empty or not, about a million in a full run,
+and the server falls behind clearing them until tests time out (task 0.20). A role
+that may not set `session_replication_role`, as on a Neon branch, still gets the
+`TRUNCATE`. A deleted row's space is reused, so a query with no `ORDER BY` can
+return rows in another order from one test to the next: give it one.
 
 **The test database.** Tests read `TEST_DATABASE_URL` and nothing else: a Neon
 branch or a local Postgres database named `*_test`. `scripts/lib/testdb.mjs`
