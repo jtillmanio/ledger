@@ -280,8 +280,10 @@ export default function BookStatus({
    * comes: another date control opened over the first still has the row to answer it (PR #222's review).
    */
   const owed = useRef(false);
-  function refreshOwed() {
-    if (!owed.current) return;
+  /** A one-tap start's toast is up: its *Change date* needs the row, so the refresh waits for the toast to end. */
+  const toastUp = useRef(false);
+  function refreshOwed(now = false) {
+    if (!owed.current || (toastUp.current && !now)) return;
     owed.current = false;
     router.refresh();
   }
@@ -292,10 +294,13 @@ export default function BookStatus({
   });
   useEffect(() => () => settleUp.current(), []);
 
-  /** Close the date control and, by default, put focus back on the button that opened it; then the refresh owed. */
+  /**
+   * Close the date control and, by default, put focus back on the button that opened it; then the refresh owed, at
+   * once after *Started* as a new status offers it: that was the toast's *Change date*, answered.
+   */
   function closeEditor(focus = true) {
     const opener = editing?.opener;
-    refreshOwed();
+    refreshOwed(editing?.kind === "one" && editing.fresh);
     setEditing(null);
     setFailed(false);
     setRefused(null);
@@ -343,6 +348,7 @@ export default function BookStatus({
           setEditing((e) => (e?.kind === "one" && e.fresh ? null : e));
           setClosing(null);
           owed.current = false; // the undo refreshes the page itself
+          toastUp.current = false;
           void reload();
         },
       });
@@ -426,9 +432,11 @@ export default function BookStatus({
       detail: "Started today",
       action: { label: "Change date", run: () => changeDate() },
       onEnd: () => {
+        toastUp.current = false;
         if (!latest.current.editing) refreshOwed();
       },
     });
+    if (done) toastUp.current = true;
     if (done && fromButton) toggle.current?.focus();
   }
 

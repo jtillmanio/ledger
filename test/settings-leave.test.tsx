@@ -85,10 +85,10 @@ describe.each(SETTINGS)("$name, as the page goes", ({ node, noun, key, start }) 
     await wait(500);
     expect(sent()).toHaveLength(1);
     expect(leave()).toEqual([{ [key]: start + 1 }, { [key]: start + 2 }]);
-    // The save that waited finds nothing left to send.
+    // The save that waited finds nothing new to send: only the value the two overlapped on goes again.
     await answer(0, 200);
     await answer(1, 200);
-    expect(sent()).toHaveLength(2);
+    expect(sent().slice(2)).toEqual([{ [key]: start + 2 }]);
   });
 
   it("sends a change back to the stored value, which the save in flight is about to replace", async () => {
@@ -128,10 +128,61 @@ describe.each(SETTINGS)("$name, as the page goes", ({ node, noun, key, start }) 
     await answer(0, 200);
     expect(shown()).toBe(start + 2);
     // Judged against the newer value, so going back to the older one is a change to send.
+    await answer(2, 200); // the value sent again, as the two overlapped
     press("Decrease", noun);
-    expect(sent()).toHaveLength(2);
+    expect(sent()).toHaveLength(3);
     await wait(500);
-    expect(sent()[2]).toEqual({ [key]: start + 1 });
+    expect(sent()[3]).toEqual({ [key]: start + 1 });
+  });
+
+  // The server keeps whichever of the two it wrote last, and the page can't tell which that was.
+  it("sends the value again once two saves that overlapped have both answered, and only once", async () => {
+    press("Increase", noun);
+    await wait(500);
+    press("Increase", noun);
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    act(() => { document.dispatchEvent(new Event("visibilitychange")); });
+    expect(sent()).toEqual([{ [key]: start + 1 }, { [key]: start + 2 }]);
+    await answer(1, 200);
+    expect(sent()).toHaveLength(2); // the older one is still out, and could land after this
+    await answer(0, 200);
+    expect(sent()).toHaveLength(3);
+    expect(sent()[2]).toEqual({ [key]: start + 2 });
+    await answer(2, 200);
+    await wait(1000);
+    expect(sent()).toHaveLength(3);
+    expect(shown()).toBe(start + 2);
+  });
+
+  it("Retry sends that value again when sending it again failed", async () => {
+    press("Increase", noun);
+    await wait(500);
+    press("Increase", noun);
+    leave();
+    act(() => { window.dispatchEvent(new Event("pageshow")); });
+    await answer(0, 200);
+    await answer(1, 200);
+    await answer(2, 500);
+    expect(document.body.textContent).toContain("Couldn't save");
+    await act(async () => { [...document.querySelectorAll("button")].find((b) => b.textContent === "Retry")!.click(); });
+    expect(sent()[3]).toEqual({ [key]: start + 2 });
+  });
+
+  it("an older answer landing last raises no toast of its own", async () => {
+    press("Increase", noun);
+    await wait(500);
+    press("Increase", noun);
+    leave();
+    act(() => { window.dispatchEvent(new Event("pageshow")); });
+    await answer(1, 200);
+    const toast = () => document.querySelector(".toast")?.textContent ?? null;
+    const newest = toast();
+    // *Reading pace* saves without a toast; the other two name the value saved.
+    if (key !== "minutesPerDay") expect(newest).toContain(String(start + 2));
+    await answer(0, 200);
+    expect(toast()).toBe(newest);
+    await answer(2, 200); // nor does the value sent again
+    expect(toast()).toBe(newest);
   });
 
   it("an older save that fails under a newer one puts nothing back and says nothing", async () => {

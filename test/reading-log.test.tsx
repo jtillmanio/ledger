@@ -138,13 +138,15 @@ function renderBook(row: {
   expanded?: boolean; readCount?: number;
   /** The audiobook copies the sheet already has (task 5.53). */
   audiobooks?: { id: number; format: "audio"; name: string | null }[];
+  /** *Start reading* after the badge, a search result's (task 5.30). */
+  start?: boolean;
 }) {
   act(() => root.render(
     <UndoProvider>
       <BookStatus bookId="wok" status={row.status}
         finishedOn={row.on ?? null} precision={row.precision ?? "none"}
         startedOn={row.started ?? null} startPrecision={row.startPrecision ?? "none"} listened={row.listened}
-        expanded={row.expanded} {...(row.readCount !== undefined && { readCount: row.readCount })}
+        expanded={row.expanded} start={row.start} {...(row.readCount !== undefined && { readCount: row.readCount })}
         {...(row.audiobooks && { audiobooks: row.audiobooks })} />
     </UndoProvider>,
   ));
@@ -554,6 +556,26 @@ describe("the status control asks the dates (task 1.17b, D-131)", () => {
       await click(button("Read"));
       await click(button("Save"));
       expect(pressed()).toEqual(["Read"]);
+      expect(router.refresh).toHaveBeenCalledTimes(1);
+    });
+
+    // Opus's review of PR #556: the toast's *Change date* needs the row, so its refresh waits for the toast.
+    it("a date control cancelled while a one-tap start's toast is up leaves the refresh to the toast", async () => {
+      act(() => root.unmount());
+      root = createRoot(container);
+      renderBook({ status: "to_read", start: true });
+      await click(container.querySelector('[aria-label^="Start reading"]')!);
+      await expand();
+      router.refresh.mockClear();
+      await click(container.querySelector(".date-line button")!);
+      await click(button("Cancel"));
+      expect(router.refresh).not.toHaveBeenCalled();
+      await click(button("Reading")); // the status it already has
+      expect(router.refresh).not.toHaveBeenCalled();
+      // *Change date* still finds the row, and answering it refreshes at once.
+      await click([...document.querySelectorAll(".toast button")].find((b) => b.textContent === "Change date")!);
+      expect(pickers()).toEqual(["Started"]);
+      await click(button("Cancel"));
       expect(router.refresh).toHaveBeenCalledTimes(1);
     });
 

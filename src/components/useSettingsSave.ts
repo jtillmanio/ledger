@@ -29,7 +29,8 @@ type Numbers<K extends string> = Record<K, number>;
  * `pageshow` is sent at once too. Leaving for another screen keeps the queue: script runs on.
  *
  * With two saves out, each field follows the newest save that carries it: an older answer changes nothing, and an
- * older failure says nothing about a field a newer save has.
+ * older failure says nothing about a field a newer save has. The server keeps whichever it wrote last, which may be
+ * the older, so once both have answered and the page is still here, the field is sent once more.
  */
 export function useSettingsSave<K extends string>(initial: Numbers<K>, { failed, onSaved }: {
   /** The failed-write line. */
@@ -51,6 +52,10 @@ export function useSettingsSave<K extends string>(initial: Numbers<K>, { failed,
   const flying = useRef<Partial<Record<K, { save: number; value: number }>>>({});
   /** The newest save of each field to have landed. */
   const landed = useRef<Partial<Record<K, number>>>({});
+  /** How many unanswered saves carry each field, and the fields two carried at once: what the server holds is unknown. */
+  const out = useRef<Partial<Record<K, number>>>({});
+  const unsure = useRef(new Set<K>());
+  const recheck = (k: K) => unsure.current.has(k) && !out.current[k];
 
   function show(next: Partial<Numbers<K>>) {
     latest.current = { ...latest.current, ...next };
@@ -61,8 +66,9 @@ export function useSettingsSave<K extends string>(initial: Numbers<K>, { failed,
 
   /** What the server holds once every save on its way has landed. */
   const due = (k: K) => flying.current[k]?.value ?? saved.current[k];
-  /** The fields whose value is neither stored nor on its way. */
-  const unsent = () => (Object.keys(latest.current) as K[]).filter((k) => latest.current[k] !== due(k));
+  /** The fields whose value is neither stored nor on its way, or may have been overwritten by an older save. */
+  const unsent = () => (Object.keys(latest.current) as K[])
+    .filter((k) => latest.current[k] !== due(k) || recheck(k));
 
   /** Sends what is unsent, in the same tick: the request is made before this returns. */
   async function send() {
@@ -71,17 +77,26 @@ export function useSettingsSave<K extends string>(initial: Numbers<K>, { failed,
     const save = ++count.current;
     const body = pick(latest.current, keys);
     const prior = Object.fromEntries(keys.map((k) => [k, due(k)])) as Partial<Numbers<K>>;
-    for (const k of keys) flying.current[k] = { save, value: latest.current[k] };
+    for (const k of keys) {
+      if (out.current[k]) unsure.current.add(k);
+      else unsure.current.delete(k);
+      out.current[k] = (out.current[k] ?? 0) + 1;
+      flying.current[k] = { save, value: latest.current[k] };
+    }
     /** The fields no newer save carries, now settled. */
     const settle = () => {
       const mine = keys.filter((k) => flying.current[k]?.save === save);
       for (const k of mine) delete flying.current[k];
+      for (const k of keys) out.current[k]! -= 1;
+      if (keys.some(recheck)) saveInTurn();
       return mine;
     };
     try {
       await patch(body);
     } catch {
       const mine = settle().filter((k) => (landed.current[k] ?? 0) < save);
+      // A value sent again as it was is still in doubt: Retry has to send it, though nothing changed.
+      for (const k of mine) if (body[k] === prior[k]) unsure.current.add(k);
       if (mine.length === 0) return;
       const retry = pick(body as Numbers<K>, mine);
       show(pick(saved.current, mine.filter((k) => latest.current[k] === body[k])));
@@ -93,7 +108,9 @@ export function useSettingsSave<K extends string>(initial: Numbers<K>, { failed,
     for (const k of newest) landed.current[k] = save;
     saved.current = { ...saved.current, ...pick(body as Numbers<K>, newest) };
     router.refresh();
-    onSaved?.(body, prior);
+    // Only what this save changed: not a field a newer save has already answered for, nor one sent again as it was.
+    const changed = newest.filter((k) => body[k] !== prior[k]);
+    if (changed.length > 0) onSaved?.(pick(body as Numbers<K>, changed), pick(prior as Numbers<K>, changed));
   }
 
   function stopTimer() {
