@@ -1,7 +1,7 @@
 ---
 id: TASK-324
 title: 5.57b A year alone, and an edition's own date (1 of 2) — the year's own group
-status: Review
+status: Done
 depends_on: [TASK-293]
 size: S
 model: sonnet
@@ -38,7 +38,7 @@ typed is under *January 2027*; a book added by an ISBN whose edition is dated
 - [x] AC-2: Given a book dated 2027-12-31 by Hardcover, it is under *2027* too, and on 2028-01-01 both it and one dated 2027-01-01 are under *Out now*.
 - [x] AC-3: Given books in December 2027, in 2027 alone and in January 2028, the groups run *December 2027*, *2027*, *January 2028*.
 - [x] AC-4: Given *Sort* on anything but *Release date*, the page is one list with no headings, as today.
-- [ ] AC-5: The page meets the UX floor (`docs/04-design.md` § 10): the year is a real heading with its count, nothing resolves to `--danger`; screenshots at each `ui.viewports` width.
+- [x] AC-5: The page meets the UX floor (`docs/04-design.md` § 10): the year is a real heading with its count, nothing resolves to `--danger`; screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
