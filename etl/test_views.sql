@@ -2,6 +2,12 @@
 -- has the schema and etl/views.sql applied. Everything happens inside one
 -- transaction that is rolled back, so it is safe against a loaded database.
 --
+-- The nightly backup runs it on a restored dump of production, so every
+-- assertion must hold with a real ledger's rows present. A fixture reader sees
+-- the real rows of a table with no user_id (subseries_follows, releases): every
+-- fixture id starts 'zz-', so leave out the real rows such a table brings, and
+-- only those. test/views-real-data.test.ts runs this file on real-looking rows.
+--
 --   psql $env:DATABASE_URL -v ON_ERROR_STOP=1 -f etl/test_views.sql
 --
 -- A failing assertion raises and psql exits non-zero. Silence means pass.
@@ -1309,7 +1315,8 @@ END $$;
 -- (to_read, unlisted, or no status); in hand (reading) means no row. A listen
 -- is a read. 'tracking', 'off' and no follow have no row, nor does a follow
 -- with nothing left. read and total are the progress view's; last_read_on is
--- the follow's latest dated finish. Its own user, so no fixture above leaks in.
+-- the follow's latest dated finish. Its own user, so no fixture above leaks in;
+-- a real subseries follow does (no user_id, D-91), so those are left out below.
 INSERT INTO users (id, name) VALUES ('zz-fn', 'Zz Follow Next');
 INSERT INTO authors (id, name) VALUES ('zz-fn-a', 'Zz Fn Author'), ('zz-fn-b', 'Zz Fn Other');
 INSERT INTO book_universes (id, name) VALUES ('zz-fn-v', 'Zz Fn Verse');
@@ -1398,9 +1405,10 @@ BEGIN
   -- skips the DNF d2 for d3; zz-fn-rd, whose next book r2 is reading, has none;
   -- zz-fn-lis counts the listen l1 read and lists the unlisted l2; zz-fn-del
   -- skips the soft-deleted x2 for x3; zz-fn-done, every live book read, has none.
+  -- A real row of any other kind has a user, so one here is a broken join: it stays in.
   SELECT string_agg(kind || ':' || entity_id || ':' || book_id || ':' || read || '/' || total, ' '
                     ORDER BY entity_id) INTO got
-  FROM follow_next WHERE user_id = 'zz-fn';
+  FROM follow_next WHERE user_id = 'zz-fn' AND (kind <> 'subseries' OR entity_id LIKE 'zz-%');
   IF got IS DISTINCT FROM 'author:zz-fn-a:zz-fn-a3:1/4 series:zz-fn-del:zz-fn-x3:1/2 '
                        || 'series:zz-fn-dnf:zz-fn-d3:1/3 series:zz-fn-lis:zz-fn-l2:1/2 '
                        || 'series:zz-fn-s:zz-fn-s3:2/6 shelf:zz-fn-sh:zz-fn-h3:1/3 '
@@ -1437,6 +1445,10 @@ END $$;
 -- release, no date added, no genre and no room, so groups 5-9 are empty; the
 -- unlisted l2 is flagged. The test suite's test/plan-suggestions.test.ts holds
 -- the roadmap Check's fixture.
+-- Two kinds of real book are on zz-fn's sheet too, from tables with no user_id:
+-- the next in a real subseries follow, and one to catch up on before a real
+-- release. They are left out, and may rank between the fixture's, so its order
+-- is its place among its own; that every rank runs 1..n is checked over them all.
 DO $$
 DECLARE got text;
 BEGIN
@@ -1446,11 +1458,13 @@ BEGIN
                        || 'rec_rank integer, rec_reason text, rec_detail text, follows text[])' THEN
     RAISE EXCEPTION 'plan_suggestions columns wrong: %', got;
   END IF;
-  SELECT string_agg(reason || ':' || book_id || ':' || rank || CASE WHEN unlisted THEN ':unlisted' ELSE '' END, ' '
+  SELECT string_agg(reason || ':' || book_id || ':' || place || CASE WHEN unlisted THEN ':unlisted' ELSE '' END, ' '
                     ORDER BY array_position(ARRAY['next_in_series', 'next_on_shelf', 'from_author', 'from_read_author'],
-                                            reason), rank)
+                                            reason), place)
     INTO got
-  FROM plan_suggestions('zz-fn', '2027-Q2', 0, '2026-11-10');
+  FROM (SELECT s.*, row_number() OVER (PARTITION BY s.reason ORDER BY s.rank) AS place
+        FROM plan_suggestions('zz-fn', '2027-Q2', 0, '2026-11-10') s
+        WHERE (s.book_id NOT LIKE 'zz-%' AND (s.reason = 'catch_up' OR s.follows[1] LIKE 'subseries:%')) IS NOT TRUE) mine;
   IF got IS DISTINCT FROM 'next_in_series:zz-fn-s3:1 next_in_series:zz-fn-l2:2:unlisted '
                        || 'next_in_series:zz-fn-x3:3 next_in_series:zz-fn-d3:4 next_in_series:zz-fn-sub2:5 '
                        || 'next_in_series:zz-fn-v3:6 next_on_shelf:zz-fn-h3:1 '
@@ -1459,19 +1473,27 @@ BEGIN
                        || 'from_read_author:zz-fn-t2:4 from_read_author:zz-fn-u3:5 from_read_author:zz-fn-v2:6' THEN
     RAISE EXCEPTION 'plan_suggestions wrong: %', got;
   END IF;
+  SELECT string_agg(reason || ':' || book_id || ':' || rank || ' not ' || n, ' ' ORDER BY reason, n) INTO got
+  FROM (SELECT s.*, row_number() OVER (PARTITION BY s.reason ORDER BY s.rank) AS n
+        FROM plan_suggestions('zz-fn', '2027-Q2', 0, '2026-11-10') s) every_row
+  WHERE rank <> n;
+  IF got IS NOT NULL THEN
+    RAISE EXCEPTION 'plan_suggestions ranks do not run 1..n in a group: %', got;
+  END IF;
   SELECT detail INTO got FROM plan_suggestions('zz-fn', '2027-Q2', 0, '2026-11-10') WHERE book_id = 'zz-fn-s3';
   IF got IS DISTINCT FROM 'Next in Zz Fn Series · you''ve read 2 of 6' THEN
     RAISE EXCEPTION 'plan_suggestions detail wrong: %', got;
   END IF;
   -- Recommended (task 5.38c, D-220): every book of groups 1-4 above is ranked,
-  -- once each, 1..16 with no gap; nothing else is.
-  SELECT count(*) FILTER (WHERE rec_rank IS NOT NULL) || '/' || count(DISTINCT rec_rank) || '/'
-         || COALESCE(min(rec_rank), 0) || '-' || COALESCE(max(rec_rank), 0)
+  -- the fixture's 16 among them, once each, 1..n with no gap; nothing else is.
+  -- Catch up (5.59) is ranked too: the fixture has none, a real release may.
+  SELECT count(rec_rank) FILTER (WHERE book_id LIKE 'zz-%') || '/'
+         || (count(DISTINCT rec_rank) = count(rec_rank) AND min(rec_rank) = 1 AND max(rec_rank) = count(rec_rank))
          || '/' || count(*) FILTER (WHERE (rec_rank IS NULL) <> (reason NOT IN
-              ('next_in_series', 'next_on_shelf', 'from_author', 'from_read_author', 'on_deck')))
+              ('catch_up', 'next_in_series', 'next_on_shelf', 'from_author', 'from_read_author', 'on_deck')))
     INTO got
   FROM plan_suggestions('zz-fn', '2027-Q2', 0, '2026-11-10');
-  IF got IS DISTINCT FROM '16/16/1-16/0' THEN
+  IF got IS DISTINCT FROM '16/true/0' THEN
     RAISE EXCEPTION 'plan_suggestions rec_rank wrong: %', got;
   END IF;
 END $$;
