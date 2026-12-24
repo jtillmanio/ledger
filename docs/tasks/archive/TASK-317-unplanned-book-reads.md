@@ -1,7 +1,7 @@
 ---
 id: TASK-317
 title: 5.45b The book in hand you didn't plan is drawn where it takes room (1 of 2) — the reads and Even out
-status: Review
+status: Done
 depends_on: [TASK-254, TASK-315]
 size: M
 model: opus
@@ -116,7 +116,7 @@ _Approved by the owner at the invocation, 2026-12-24 ("approve plan with recomme
 
 ## Review log
 
-Verify R1 FAIL (`e2e-guard.test.ts`: Playwright's shared transform cache in the temp folder couldn't be opened; the file passed alone) → R2 PASS → R3 PASS (close-out tree) | Spec R1 APPROVE | Schema R1 APPROVE (2 minors taken: a test, a comment) | Audit R1 PASS (2 optional gaps closed) | CI R1 PASS (run 51609060832, every area) | PR review R1 no issues, but its job failed for opening no file | Close-out check CHANGES (5.68's proposed Check proved nothing as worded) → reworded as proposed
+Verify R1 FAIL (`e2e-guard.test.ts`: Playwright's shared transform cache in the temp folder couldn't be opened; the file passed alone) → R2 PASS → R3 PASS (close-out tree) | Spec R1 APPROVE | Schema R1 APPROVE (2 minors taken: a test, a comment) | Audit R1 PASS (2 optional gaps closed) | CI R1 PASS (run 51609060832, every area) | PR review R1 no issues, but its job failed for opening no file | PR review rerun: no issues, same job failure | Drift R1 merge as-is | CI R2 PASS (run 51611954351) | Close-out check CHANGES (5.68's proposed Check proved nothing as worded) → reworded as proposed
 
 AC-1 stays unticked: its drawing is TASK-318's. This part's clauses (*Even out*'s line, no `reading_plan` row) are proven.
 
