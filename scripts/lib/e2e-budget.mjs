@@ -1,8 +1,10 @@
-// The browser suite's time budget (D-161). Every full CI run records what each
-// test took in each project (`e2e-times`); a PR's run is compared with main's
-// latest, and fails when it grows the suite past the limits below, unless the
-// owner's `e2e-growth` label accepts it. Pure functions: scripts/e2e-budget.mjs
-// reads the files, fetches the baseline and writes the job summary.
+// The browser suite's time budget (D-161, D-277). Every full CI run records what
+// each test took in each project (`e2e-times`); a PR's run is compared with
+// main's latest, and fails when the PR itself adds more than GROWTH_LIMIT_MS,
+// unless the owner's `e2e-growth` label accepts it. The suite's whole size only
+// warns on a PR: it is main's, and the nightly run watches it (suiteTrend).
+// Pure functions: scripts/e2e-budget.mjs reads the files, fetches main's runs,
+// writes the job summary and opens the issue.
 //
 // A PR runs only the areas its paths can break, plus the @critical set (roadmap
 // 0.15, D-173), so the run is judged area by area (compareAreas): each area it
@@ -10,12 +12,16 @@
 // made them. A run over every area is judged as before.
 import { unitKey } from "./e2e-shards.mjs";
 
-// A PR may add this much suite time, summed over every shard: about 23s a shard
-// at eight. A task has been adding about a minute and a half since D-161.
-export const GROWTH_LIMIT_MS = 3 * 60_000;
-// The suite's own time a shard may reach, before the ~1 minute of setup each
-// shard repeats: about 7 minutes from push to green.
+// A PR may add this much suite time, summed over every shard. Of the 128 merges
+// to main from 2026-12-05 to 12-24, two added more (D-277).
+export const GROWTH_LIMIT_MS = 60_000;
+// The suite's own time a shard should stay under, before the ~1 minute of setup
+// each shard repeats: about 7 minutes from push to green. A warning on a PR.
 export const SHARD_CEILING_MS = 6 * 60_000;
+// The nightly watch judges the median of this many of main's runs: the same
+// tests take 55 to 62 minutes from one run to the next, so one run says little.
+export const TREND_RUNS = 5;
+export const TREND_ISSUE_TITLE = "The browser suite is over its time ceiling";
 export const GROWTH_LABEL = "e2e-growth";
 
 /**
@@ -142,7 +148,7 @@ export function compareAreas(current, baseline, shards, { areaOf, areas = null, 
   };
 }
 
-/** What breaks the budget, one line each; empty when the run is within it. */
+/** What fails a PR, one line each: its own growth, never the suite it landed on (D-277). */
 export function budgetProblems(c) {
   const problems = [];
   if (c.baseline && c.growth > GROWTH_LIMIT_MS) {
@@ -151,20 +157,103 @@ export function budgetProblems(c) {
     const named = grew.length > 0 ? ` — ${grew.map((a) => `${a.area} ${signed(a.growth)}`).join(", ")}` : "";
     problems.push(`this PR adds ${min(c.growth)} of browser-suite time, over the ${min(GROWTH_LIMIT_MS)} a PR may add${named}`);
   }
+  return problems;
+}
+
+/** The shards (or the mean shard, over every area) past the ceiling, one line each. They never fail a PR. */
+export function ceilingWarnings(c) {
+  const warnings = [];
   if (c.shardMs) {
     c.shardMs.forEach((ms, i) => {
       if (ms > SHARD_CEILING_MS) {
-        problems.push(`shard ${i + 1} of ${c.shardMs.length} would take ${min(ms)} of tests, over the ${min(SHARD_CEILING_MS)} ceiling`);
+        warnings.push(`shard ${i + 1} of ${c.shardMs.length} would take ${min(ms)} of tests, over the ${min(SHARD_CEILING_MS)} ceiling`);
       }
     });
   } else if (c.perShard > SHARD_CEILING_MS) {
-    problems.push(`the suite would take ${min(c.perShard)} a shard, over the ${min(SHARD_CEILING_MS)} ceiling`);
+    warnings.push(`the suite would take ${min(c.perShard)} a shard, over the ${min(SHARD_CEILING_MS)} ceiling`);
   }
-  return problems;
+  return warnings;
+}
+
+const median = (values) => {
+  const v = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(v.length / 2);
+  return v.length % 2 ? v[mid] : (v[mid - 1] + v[mid]) / 2;
+};
+
+/**
+ * Main's suite over its last TREND_RUNS recorded runs (`runs`: each one's
+ * times, newest first). Null with fewer. `total` is the median of the runs'
+ * totals; `costliest` is the newest run's tests, each project at its median
+ * time, added up.
+ */
+export function suiteTrend(runs, shards) {
+  if (runs.length < TREND_RUNS) return null;
+  const last = runs.slice(0, TREND_RUNS);
+  const totals = last.map((t) => sum(Object.values(t)));
+  const total = median(totals);
+  const byTest = new Map();
+  for (const key of Object.keys(last[0])) {
+    const t = byTest.get(testOf(key)) ?? { test: testOf(key), projects: 0, ms: 0 };
+    t.projects += 1;
+    t.ms += median(last.filter((r) => key in r).map((r) => r[key]));
+    byTest.set(t.test, t);
+  }
+  return {
+    total,
+    totals,
+    perShard: total / shards,
+    shards,
+    over: total / shards > SHARD_CEILING_MS,
+    costliest: [...byTest.values()].sort((a, b) => b.ms - a.ms).slice(0, 15),
+  };
+}
+
+/**
+ * Main's green runs of these events, newest first, from several listings of
+ * them. GitHub sometimes answers a listing days out of date (seen 2026-12-24),
+ * and an old baseline blames a PR for tests main has since added. By event,
+ * because a fork's PR from its own `main` is a run on a branch named main too.
+ */
+export function greenRuns(listings, events) {
+  const byId = new Map(listings.flat().map((r) => [r.databaseId, r]));
+  return [...byId.values()]
+    .filter((r) => r.conclusion === "success" && events.includes(r.event))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+/**
+ * Whether a night opens an issue, from the watch's earlier ones ({ state,
+ * closedAt }). An open one is enough. A closed one was a trim, so only main's
+ * runs since then count (`since`): the runs before it are the untrimmed suite.
+ */
+export function trendIssues(issues) {
+  const closed = issues.map((i) => i.closedAt).filter(Boolean).sort();
+  return { open: issues.some((i) => i.state === "OPEN"), since: closed.at(-1) ?? null };
+}
+
+/** The issue's body: the medians, and the tests a trim would start with. */
+export function renderTrendIssue(trend, runIds) {
+  return [
+    `The browser suite on \`main\` takes ${min(trend.total)}, ${min(trend.perShard)} a shard at ${trend.shards}, over the ${min(SHARD_CEILING_MS)} ceiling (D-161, D-277).`,
+    "",
+    `That is the median of its last ${trend.totals.length} recorded runs: ${trend.totals.map((ms, i) => `${min(ms)} (run ${runIds[i]})`).join(", ")}. It fails no PR.`,
+    "",
+    "The costliest tests, over every project each runs in:",
+    "",
+    "| Test | Projects | Time |",
+    "|---|---|---|",
+    ...costRows(trend.costliest),
+    "",
+    "To trim, as roadmap 0.17b and 0.19 did: split a flow out of a floor test, or run it once with `@at-w390-light`, and drop no assertion.",
+    "",
+    "Close this once the trim is on `main`: the nightly run then counts only later runs, and opens a new issue if the suite is still over. While this one is open it opens no other.",
+  ].join("\n") + "\n";
 }
 
 export const min = (ms) => `${(ms / 60_000).toFixed(1)} min`;
 const sec = (ms) => `${(ms / 1000).toFixed(1)} s`;
+const costRows = (tests) => tests.map((t) => `| ${t.test.replace(/\|/g, "\\|")} | ${t.projects} | ${sec(t.ms)} |`);
 const signed = (ms) => `${ms >= 0 ? "+" : "−"}${min(Math.abs(ms))}`;
 
 /**
@@ -172,7 +261,7 @@ const signed = (ms) => `${ms >= 0 ? "+" : "−"}${min(Math.abs(ms))}`;
  * compareAreas made `c`, a shard's share (each shard's, for an area run), and
  * the costliest new tests.
  */
-export function renderSummary(c, { problems, accepted, baselineRun }) {
+export function renderSummary(c, { problems, warnings, accepted, baselineRun }) {
   const lines = ["## Browser suite time (D-161)", ""];
   const ran = c.areas ? ` (${c.areas.join(", ")} and the critical set)` : "";
   lines.push("| | |", "|---|---|");
@@ -199,8 +288,7 @@ export function renderSummary(c, { problems, accepted, baselineRun }) {
     }
   }
   if (c.costliest.length > 0) {
-    lines.push("", "The costliest new tests:", "", "| Test | Projects | Time |", "|---|---|---|");
-    for (const t of c.costliest) lines.push(`| ${t.test.replace(/\|/g, "\\|")} | ${t.projects} | ${sec(t.ms)} |`);
+    lines.push("", "The costliest new tests:", "", "| Test | Projects | Time |", "|---|---|---|", ...costRows(c.costliest));
   }
   if (problems.length > 0) {
     lines.push("");
@@ -208,6 +296,11 @@ export function renderSummary(c, { problems, accepted, baselineRun }) {
     lines.push("", accepted
       ? `The \`${GROWTH_LABEL}\` label accepts it for this PR.`
       : `Tag what the new tests check (\`@floor\`, \`@feel\`, or nothing for behaviour), split a floor check out of a flow, or ask the owner for the \`${GROWTH_LABEL}\` label with a reason.`);
+  }
+  if (warnings.length > 0) {
+    lines.push("");
+    for (const w of warnings) lines.push(`- **Warning:** ${w}.`);
+    lines.push("", "The ceiling fails no PR and needs no label (D-277): the nightly run on `main` opens an issue when the suite stays over it.");
   }
   return lines.join("\n") + "\n";
 }

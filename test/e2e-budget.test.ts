@@ -1,4 +1,4 @@
-// The browser suite's time budget (D-161): what a run records, how it is
+// The browser suite's time budget (D-161, D-277): what a run records, how it is
 // compared with main's, when it fails, and how ci.yml wires it in.
 import { describe, expect, it } from "vitest";
 import { spawnSync } from "node:child_process";
@@ -6,11 +6,11 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  GROWTH_LABEL, GROWTH_LIMIT_MS, SHARD_CEILING_MS, budgetProblems, compareAreas, compareTimes, renderSummary, shardTimes,
-  timesFromReport,
+  GROWTH_LABEL, GROWTH_LIMIT_MS, SHARD_CEILING_MS, TREND_RUNS, budgetProblems, ceilingWarnings, compareAreas, compareTimes, greenRuns,
+  renderSummary, renderTrendIssue, shardTimes, suiteTrend, timesFromReport, trendIssues,
 } from "../scripts/lib/e2e-budget.mjs";
 import type { Comparison, Times } from "../scripts/lib/e2e-budget.mjs";
-import { ciJob } from "./ci-yml";
+import { ci, ciJob } from "./ci-yml";
 
 // TASK-136 AC-4: compareTimes and budgetProblems on these times, recorded before the budget read areas.
 type RecordedCase = { current: Times; baseline: Times; shards: number; recorded: { comparison: Comparison; problems: string[] } };
@@ -72,20 +72,22 @@ describe("compareTimes and budgetProblems", () => {
     expect(c.costliest).toEqual([{ test: "new", projects: 2, ms: 9_000 }, { test: "small", projects: 1, ms: 1_000 }]);
   });
 
-  it("fails a PR that adds more than 3 minutes, and a suite past 6 minutes a shard", () => {
-    expect(GROWTH_LIMIT_MS).toBe(180_000);
+  it("fails a PR that adds more than 1 minute; a suite past 6 minutes a shard only warns (D-277)", () => {
+    expect(GROWTH_LIMIT_MS).toBe(60_000);
     expect(SHARD_CEILING_MS).toBe(360_000);
     const at = (ms: number) => compareTimes({ ...main, "new [p1]": ms }, main, 8);
     expect(budgetProblems(at(GROWTH_LIMIT_MS))).toEqual([]);
-    expect(budgetProblems(at(GROWTH_LIMIT_MS + 1))).toEqual([expect.stringMatching(/adds 3\.0 min .* over the 3\.0 min a PR may add/)]);
+    expect(budgetProblems(at(GROWTH_LIMIT_MS + 1))).toEqual([expect.stringMatching(/adds 1\.0 min .* over the 1\.0 min a PR may add/)]);
     // Every shard's share of the suite: 8 × 6 min is the most the suite may take.
     const big = { "x [p1]": 8 * SHARD_CEILING_MS };
-    expect(budgetProblems(compareTimes(big, big, 8))).toEqual([]);
-    expect(budgetProblems(compareTimes({ "x [p1]": 8 * SHARD_CEILING_MS + 8 }, null, 8)))
+    expect(ceilingWarnings(compareTimes(big, big, 8))).toEqual([]);
+    const over = compareTimes({ "x [p1]": 8 * SHARD_CEILING_MS + 8 }, null, 8);
+    expect(budgetProblems(over)).toEqual([]);
+    expect(ceilingWarnings(over))
       .toEqual([expect.stringMatching(/a shard, over the 6\.0 min ceiling/)]);
   });
 
-  it("with no run on main to compare with, checks only the ceiling", () => {
+  it("with no run on main to compare with, fails nothing", () => {
     const c = compareTimes({ "new [p1]": 10 * 60_000 }, null, 8);
     expect(c.growth).toBe(0);
     expect(c.baseline).toBeNull();
@@ -124,20 +126,20 @@ describe("compareAreas: the budget follows the area", () => {
     const c = compareAreas(current, main, 10, { areaOf, areas: ["comics"] });
     expect(c.growth).toBe(3.5 * m);
     expect(c.byArea.find((a) => a.area === "comics")).toMatchObject({ ran: "area", growth: 3.5 * m });
-    expect(budgetProblems(c)).toEqual([expect.stringMatching(/adds 3\.5 min .* over the 3\.0 min a PR may add — comics \+3\.5 min$/)]);
+    expect(budgetProblems(c)).toEqual([expect.stringMatching(/adds 3\.5 min .* over the 1\.0 min a PR may add — comics \+3\.5 min$/)]);
     // Before areas, the books tests the run left out counted as removed and hid the growth.
-    expect(budgetProblems(compareTimes(current, main, 10))).toEqual([]);
-    expect(renderSummary(c, { problems: budgetProblems(c), accepted: true, baselineRun: "7" })).toContain("**Accepted:**");
+    expect(compareTimes(current, main, 10).growth).toBe(1.5 * m);
+    expect(renderSummary(c, { problems: budgetProblems(c), warnings: ceilingWarnings(c), accepted: true, baselineRun: "7" })).toContain("**Accepted:**");
   });
 
   it("AC-3: passes a comics-only run when main's books tests grew 4 minutes: books are not compared", () => {
     // Main's books grew 4 minutes since the PR branched, enough that main's whole suite is past the ceiling.
     const grownMain: Times = { ...main, "books.spec.ts › lists the shelf [w390-light]": 58 * m, "books.spec.ts › new on main [w390-light]": 4 * m };
-    expect(budgetProblems(compareTimes(grownMain, grownMain, 10))).not.toEqual([]);
+    expect(ceilingWarnings(compareTimes(grownMain, grownMain, 10))).not.toEqual([]);
     const plan = [{ ms: 0, units: [unit("w390-light", "comics.spec.ts"), unit("w390-light", "books.spec.ts")] },
       { ms: 0, units: [unit("w1280-light", "comics.spec.ts"), unit("w390-light", "shell.spec.ts")] }];
     const c = compareAreas(comicsRun(), grownMain, 2, { areaOf, areas: ["comics"], plan });
-    expect(budgetProblems(c)).toEqual([]);
+    expect([...budgetProblems(c), ...ceilingWarnings(c)]).toEqual([]);
     expect(c.growth).toBe(0);
     expect(c.removedRuns).toBe(0);
     expect(c.byArea.map((a) => [a.area, a.ran])).toEqual([["books", "critical"], ["comics", "area"], ["shared", "critical"]]);
@@ -150,7 +152,7 @@ describe("compareAreas: the budget follows the area", () => {
       const c = compareAreas(k.current, k.baseline, k.shards, { areaOf: everyArea.areaOf, areas: null });
       expect(c, name).toMatchObject(k.recorded.comparison);
       expect(c.shardMs, name).toBeNull();
-      const problems = budgetProblems(c);
+      const problems = [...budgetProblems(c), ...ceilingWarnings(c)];
       expect(problems, name).toHaveLength(k.recorded.problems.length);
       problems.forEach((p, i) => expect(p.startsWith(k.recorded.problems[i]), `${name}: ${p}`).toBe(true));
     }
@@ -170,8 +172,9 @@ describe("compareAreas: the budget follows the area", () => {
     // The mean shard is under the ceiling; the first shard is not.
     expect(c.perShard).toBeLessThan(SHARD_CEILING_MS);
     expect(c.shardMs).toEqual([6.2 * m, 80 * s, 10 * s]);
-    expect(budgetProblems(c)).toEqual([expect.stringMatching(/^shard 1 of 3 would take 6\.2 min of tests, over the 6\.0 min ceiling$/)]);
-    expect(budgetProblems({ ...c, shardMs: [SHARD_CEILING_MS, 0, 0] })).toEqual([]);
+    expect(budgetProblems(c)).toEqual([]);
+    expect(ceilingWarnings(c)).toEqual([expect.stringMatching(/^shard 1 of 3 would take 6\.2 min of tests, over the 6\.0 min ceiling$/)]);
+    expect(ceilingWarnings({ ...c, shardMs: [SHARD_CEILING_MS, 0, 0] })).toEqual([]);
   });
 
   it("prices a file the run planned for its @critical tests by those tests alone", () => {
@@ -186,7 +189,7 @@ describe("compareAreas: the budget follows the area", () => {
     const plan = [{ ms: 0, units: [unit("w390-light", "comics.spec.ts"), unit("w390-light", "books.spec.ts")] },
       { ms: 0, units: [unit("w1280-light", "comics.spec.ts"), unit("w390-light", "shell.spec.ts")] }];
     const c = compareAreas(comicsRun({ "comics.spec.ts › a new flow [w390-light]": 30 * s }), main, 2, { areaOf, areas: ["comics"], plan });
-    const text = renderSummary(c, { problems: budgetProblems(c), accepted: false, baselineRun: "7" });
+    const text = renderSummary(c, { problems: budgetProblems(c), warnings: ceilingWarnings(c), accepted: false, baselineRun: "7" });
     expect(text).toContain("| This run | 3.0 min over 5 test runs (comics and the critical set) |");
     expect(text).toContain("| Area | This run | Main | This PR adds |");
     expect(text).toContain("| comics | 2.5 min | 2.0 min | +0.5 min |");
@@ -199,13 +202,13 @@ describe("compareAreas: the budget follows the area", () => {
 describe("renderSummary", () => {
   it("names the suite's time, main's, the growth, a shard's share, and the costliest new tests", () => {
     const c = compareTimes({ "a [p1]": 10_000, "a | b [p1]": 200_000 }, { "a [p1]": 10_000 }, 8);
-    const text = renderSummary(c, { problems: budgetProblems(c), accepted: false, baselineRun: "42" });
+    const text = renderSummary(c, { problems: budgetProblems(c), warnings: ceilingWarnings(c), accepted: false, baselineRun: "42" });
     expect(text).toContain("| Main (run 42) | 0.2 min over 1 test runs |");
-    expect(text).toContain("| This PR adds | +3.3 min (1 new test runs, 0 gone); limit 3.0 min |");
+    expect(text).toContain("| This PR adds | +3.3 min (1 new test runs, 0 gone); limit 1.0 min |");
     expect(text).toContain("| a \\| b | 1 | 200.0 s |");
     expect(text).toContain("**Over budget:**");
     expect(text).toContain(`\`${GROWTH_LABEL}\` label with a reason`);
-    expect(renderSummary(c, { problems: budgetProblems(c), accepted: true, baselineRun: "42" })).toContain("**Accepted:**");
+    expect(renderSummary(c, { problems: budgetProblems(c), warnings: ceilingWarnings(c), accepted: true, baselineRun: "42" })).toContain("**Accepted:**");
   });
 });
 
@@ -240,6 +243,17 @@ describe("scripts/e2e-budget.mjs check", () => {
     const push = run(grown, main, { EVENT: "push", LABELS: "" });
     expect(push.status).toBe(0);
     expect(push.out).toMatch(/::warning::this PR adds/);
+  });
+
+  it("passes a PR that adds nothing to a suite already over its ceiling, with a warning and no label (D-277)", () => {
+    const heavy = { "a [p1]": 8 * SHARD_CEILING_MS + 60_000 };
+    const r = run(heavy, heavy, { EVENT: "pull_request", LABELS: "[]" });
+    expect(r.status).toBe(0);
+    expect(r.out).toMatch(/::warning::the suite would take 6\.1 min a shard/);
+    expect(r.out).not.toContain("::error::");
+    expect(r.summary).toContain("**Warning:** the suite would take 6.1 min a shard");
+    expect(r.summary).toContain("needs no label");
+    expect(r.summary).not.toContain("**Over budget:**");
   });
 
   it("passes a PR within budget, and one with no recorded run on main", () => {
@@ -281,6 +295,64 @@ describe("scripts/e2e-budget.mjs check", () => {
     const r = run(main, main, { EVENT: "pull_request", SHARDS: "" });
     expect(r.status).not.toBe(0);
     expect(r.out).toMatch(/SHARDS is ""/);
+  });
+});
+
+describe("the nightly watch on main's suite (D-277)", () => {
+  const m = 60_000;
+  const night = (total: number): Times => ({ "slow [p1]": total - 2 * m, "slow [p2]": m, "quick [p1]": m });
+
+  it("judges the median of main's last five runs, so one slow run opens nothing", () => {
+    expect(TREND_RUNS).toBe(5);
+    const oneSlow = suiteTrend([75, 58, 59, 57, 58].map((t) => night(t * m)), 10)!;
+    expect(oneSlow.total).toBe(58 * m);
+    expect(oneSlow.over).toBe(false);
+    const grown = suiteTrend([61, 58, 62, 63, 61].map((t) => night(t * m)), 10)!;
+    expect(grown.total).toBe(61 * m);
+    expect(grown.over).toBe(true);
+    // At the ceiling is within it, and a sixth run is not read.
+    expect(suiteTrend([60, 60, 60, 60, 60, 90].map((t) => night(t * m)), 10)!.over).toBe(false);
+  });
+
+  it("says nothing with fewer than five runs", () => {
+    expect(suiteTrend([90, 90, 90, 90].map((t) => night(t * m)), 10)).toBeNull();
+  });
+
+  it("the issue names the runs and the costliest tests, each project at its median, leaving out tests main no longer runs", () => {
+    const runs = [night(62 * m), ...[61, 63, 64, 70].map((t) => ({ ...night(t * m), "gone [p1]": 0 }))];
+    const trend = suiteTrend(runs, 10)!;
+    expect(trend.costliest).toEqual([{ test: "slow", projects: 2, ms: 62 * m }, { test: "quick", projects: 1, ms: m }]);
+    const body = renderTrendIssue(trend, [5, 4, 3, 2, 1]);
+    expect(body).toContain("takes 63.0 min, 6.3 min a shard at 10, over the 6.0 min ceiling");
+    expect(body).toContain("62.0 min (run 5), 61.0 min (run 4)");
+    expect(body).toContain("| slow | 2 | 3720.0 s |");
+    expect(body).not.toContain("gone");
+  });
+
+  it("opens no second issue, and after one is closed counts only later runs", () => {
+    expect(trendIssues([])).toEqual({ open: false, since: null });
+    const closed = [{ state: "CLOSED", closedAt: "2027-01-02T00:00:00Z" }, { state: "CLOSED", closedAt: "2026-12-30T00:00:00Z" }];
+    expect(trendIssues(closed)).toEqual({ open: false, since: "2027-01-02T00:00:00Z" });
+    expect(trendIssues([{ state: "OPEN", closedAt: null }, ...closed]).open).toBe(true);
+  });
+
+  it("reads main's green runs newest first, whichever listing is out of date, and never a fork's PR", () => {
+    const listed = (databaseId: number, day: string, event = "push", conclusion = "success") =>
+      ({ databaseId, event, conclusion, createdAt: `2026-12-${day}T00:00:00Z` });
+    const stale = [listed(2, "22"), listed(1, "21")];
+    const fresh = [listed(6, "24", "pull_request"), listed(5, "24", "push", "failure"), listed(4, "24"), listed(3, "23", "schedule"), listed(2, "22")];
+    const ids = (listings: Parameters<typeof greenRuns>[0], events: string[]) => greenRuns(listings, events).map((r) => r.databaseId);
+    expect(ids([stale, fresh], ["push", "schedule"])).toEqual([4, 3, 2, 1]);
+    expect(ids([fresh, stale], ["push"])).toEqual([4, 2, 1]);
+  });
+
+  it("runs only at night, alone may write issues, and divides by the matrix's shards", () => {
+    const job = ciJob("e2e-watch");
+    expect(job).toContain("if: github.event_name == 'schedule'");
+    expect(job).toContain('node scripts/e2e-budget.mjs watch "$RUNNER_TEMP/runs"');
+    expect(job).toMatch(/permissions:\n\s+contents: read\n\s+actions: read\n\s+issues: write/);
+    expect(ci.match(/issues: write/g)).toHaveLength(2); // the grant and its comment
+    expect(job).toContain(`SHARDS: ${ciJob("e2e").match(/shard: \[([^\]]*)\]/)![1].split(",").length}`);
   });
 });
 

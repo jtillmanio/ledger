@@ -127,8 +127,8 @@ more, accessibility under 100. `docs/02-architecture.md` § Performance budget
 holds the budget; 0.13 (TASK-133) made it a gate on growth over main.
 
 **The browser suite** runs whole only in CI (D-141): every width, light and
-dark, in ten balanced shards (D-143, D-167), with a per-shard ceiling and a
-growth limit (D-161). Since 0.15 (TASK-134–136) a PR runs only the areas its
+dark, in ten balanced shards (D-143, D-167), with a growth limit
+on each PR (D-161) and a nightly watch on the whole suite's time (D-277). Since 0.15 (TASK-134–136) a PR runs only the areas its
 paths can break, plus a critical set (D-173).
 
 **The feel pass is adopted (D-40, palette 1c After hours)** and its tokens

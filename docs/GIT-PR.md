@@ -43,14 +43,16 @@ suite and the build when an earlier run on the branch passed every area it
 needs now and nothing else differs, the base included (D-145): the scope
 job's log names that run. A run that covered only some areas never counts as
 a full pass.
-The `e2e-budget` job (D-161) then fails a PR that adds more than 3 minutes of
-browser-suite time, or whose suite passes 6 minutes a shard; its summary lists
-the costliest new tests. A PR that ran only some areas (0.15) is judged by
-them: each area against main's tests of that area, the growth named by area,
-and the ceiling applied to each of the shards it ran. Tag each new test for what it checks (untagged
-behaviour, `FLOOR`, `FEEL`) before asking for more: the owner's `e2e-growth`
-label accepts the growth for one PR, and Claude asks for it in the PR body
-under **E2E growth** with the reason, and never adds it.
+The `e2e-budget` job (D-161, D-277) then fails a PR that itself adds more than
+1 minute of browser-suite time; its summary lists the costliest new tests. A PR
+that ran only some areas (0.15) is judged by them: each area against main's
+tests of that area, the growth named by area. Tag each new test for what it
+checks (untagged behaviour, `FLOOR`, `FEEL`) before asking for more: the
+owner's `e2e-growth` label accepts the growth for one PR. Claude asks for it
+only once `e2e-budget` has failed on the PR's growth, in the PR body under
+**E2E growth** with the reason: never in advance, and it never adds the label
+itself. A shard past 6 minutes is a warning that needs no label: the suite's
+size is `main`'s, and the nightly run opens an issue when it stays over.
 Claude tells the owner the PR is done only when every gate it can check has
 passed, and lists the owner's gates in its report; when it stops with one
 failing, it turns the PR into a draft (`gh pr ready <n> --undo`).

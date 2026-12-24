@@ -1,6 +1,8 @@
 export const GROWTH_LIMIT_MS: number;
 export const SHARD_CEILING_MS: number;
 export const GROWTH_LABEL: "e2e-growth";
+export const TREND_RUNS: number;
+export const TREND_ISSUE_TITLE: string;
 export type Times = Record<string, number>;
 export function timesFromReport(report: unknown): Times;
 export function testOf(key: string): string;
@@ -38,5 +40,19 @@ export function compareAreas(
   opts: { areaOf: Record<string, string>; areas?: string[] | null; plan?: PlannedShard[] | null },
 ): AreaComparison;
 export function budgetProblems(c: Comparison | AreaComparison): string[];
+export function ceilingWarnings(c: Comparison | AreaComparison): string[];
+export type Trend = {
+  total: number;
+  totals: number[];
+  perShard: number;
+  shards: number;
+  over: boolean;
+  costliest: { test: string; projects: number; ms: number }[];
+};
+export function suiteTrend(runs: Times[], shards: number): Trend | null;
+export type ListedRun = { databaseId: number; event: string; conclusion: string; createdAt: string };
+export function greenRuns(listings: ListedRun[][], events: string[]): ListedRun[];
+export function trendIssues(issues: { state: string; closedAt: string | null }[]): { open: boolean; since: string | null };
+export function renderTrendIssue(trend: Trend, runIds: number[]): string;
 export function min(ms: number): string;
-export function renderSummary(c: Comparison | AreaComparison, opts: { problems: string[]; accepted: boolean; baselineRun: string }): string;
+export function renderSummary(c: Comparison | AreaComparison, opts: { problems: string[]; warnings: string[]; accepted: boolean; baselineRun: string }): string;

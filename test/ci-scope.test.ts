@@ -188,11 +188,11 @@ describe("ci.yml's check job is CI's verdict", () => {
     spawnSync("bash", ["-c", checkScript()], { env: { ...process.env, ...env }, encoding: "utf8" }).status;
   const green = { SCOPE: "success", FULL: "true", TESTS: "success", E2E: "success", BUDGET: "success" };
 
-  it("runs whatever happened, after every job except the report", () => {
+  it("runs whatever happened, after every job except the report and the nightly watch", () => {
     const check = ciJob("check");
     expect(check).toContain("if: always()");
     const needs = check.match(/needs: \[([^\]]*)\]/)![1].split(",").map((s) => s.trim());
-    expect(needs.sort()).toEqual(ciJobs().filter((j) => j !== "check" && j !== "e2e-report").sort());
+    expect(needs.sort()).toEqual(ciJobs().filter((j) => !["check", "e2e-report", "e2e-watch"].includes(j)).sort());
   });
 
   it("passes when every job passed, or the browser suite was skipped on a docs-only change", () => {
