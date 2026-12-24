@@ -1,7 +1,7 @@
 ---
 id: TASK-315
 title: 5.34b The rebalance sheet draws the quarters that aren't open yet
-status: In progress
+status: Review
 depends_on: [TASK-209, TASK-211]
 size: S
 model: sonnet
@@ -28,7 +28,7 @@ The rebalance sheet never offers a move into a quarter that isn't open yet, and 
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim):
+- [x] AC-1 (roadmap **Check:**, verbatim):
 (proposed; the owner agrees it by merging or edits it first)
 `npm test`: with N = 2 and today 2026-12-01, the rebalance sheet's
 *Into the next quarter* is `aria-disabled` and reads *Opens 18 Dec*, and
@@ -36,10 +36,10 @@ pressing it sends no request; on 2026-12-18 it is enabled. No request the
 sheet sends names a quarter that is closed on its day. In the browser
 (0.11) at 390 and 1280px: the disabled option shows its day; nothing
 resolves to `--danger`; axe passes.
-- [ ] AC-2: Given a year with a closed quarter, *Even out the quarters* does what the owner chose at the plan, and pressing it never gets a 409 for a closed quarter.
-- [ ] AC-3: Given the opening weeks changed in Settings so the next quarter is open today, the option is enabled the next time the sheet opens.
-- [ ] AC-4: Given a sheet left open past an answer that has changed, a 409 shows its reason in the sheet and moves nothing.
-- [ ] AC-5: The sheet meets the UX floor (`docs/04-design.md` § 10): the reason is visible text tied to its button, the button stays focusable, 44px on the phone; contrast holds in light and dark; screenshots at each `ui.viewports` width.
+- [x] AC-2: Given a year with a closed quarter, *Even out the quarters* does what the owner chose at the plan, and pressing it never gets a 409 for a closed quarter.
+- [x] AC-3: Given the opening weeks changed in Settings so the next quarter is open today, the option is enabled the next time the sheet opens.
+- [x] AC-4: Given a sheet left open past an answer that has changed, a 409 shows its reason in the sheet and moves nothing.
+- [x] AC-5: The sheet meets the UX floor (`docs/04-design.md` § 10): the reason is visible text tied to its button, the button stays focusable, 44px on the phone; contrast holds in light and dark; screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -62,6 +62,9 @@ resolves to `--danger`; axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- Candidate decision: *Even out the quarters* is off while any quarter of the year is closed; evening out over the open quarters only was rejected → docs/OWNER-CHECKLIST.md § Approvals from follow-ups
+- `test/e2e-guard.test.ts` failed once in the first full run (`playwright test --list` exited with an error and no message), then passed alone and in the full rerun → not tracked: it did not repeat, and the cause wasn't found
+
 ## Plan
 
 _Approved by the owner on 2026-12-24 ("approve plan with recommendations"). The open question is settled as proposed: *Even out the quarters* is off, and says why, while any quarter of the year is closed._
@@ -81,6 +84,7 @@ _Approved by the owner on 2026-12-24 ("approve plan with recommendations"). The 
 - `src/app/globals.css`: the closed look (not in *Files likely touched*; the picker's rule is there)
 - `design/mockups.html`, `design/mockups-index.md`: a closed frame and its note
 - `test/plan-opens-payload.test.ts`, `test/rebalance-closed.test.tsx` (new), `test/e2e/rebalance.spec.ts`
+- `test/quarter-pace.test.ts` (added while building): it pins the exact answer, so `next` gained `opensOn: null`
 
 **Test strategy**
 
@@ -96,7 +100,7 @@ _Approved by the owner on 2026-12-24 ("approve plan with recommendations"). The 
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 FAIL (`e2e-guard.test.ts`, `playwright test --list` exited with no message; passed alone) → R2 PASS | Spec R1 APPROVE | Schema R1 APPROVE | Audit R1 PASS | PR review R1 no issues, but its job failed for opening no file → rerun | UI: ui-verifier NOT RUN (a deny rule blocks `.env` in a worktree); checked by the implementing session instead, not independently: the screenshots at 360, 390, 412, 768, 1024 and 1280px | CI R1 PASS (run 51547108844) | PR review rerun: no issues, same job failure | Close-out check APPROVE | Drift R1 merge as-is
 
 ## Blocked
 
@@ -104,7 +108,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 1 (one more test file)

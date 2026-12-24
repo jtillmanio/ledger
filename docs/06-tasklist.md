@@ -565,7 +565,7 @@ with the task that first reads it.
 | ✅ | 5.32 → TASK-314 | Show a planned reread in Up next | S | _From TASK-173 (5.26, PR #403); Check proposed_ | 5.26 |
 | ✅ | 5.33 → TASK-207, TASK-208 | Rank On deck | M | _Owner intake, 2026-12-04 (D-210, amends D-37); not a cutover gate; Check proposed_ | 1.7, 1.9, 4.5b |
 | ✅ | 5.34 → TASK-209, TASK-210, TASK-211, TASK-212 | Plan one quarter at a time: the next opens two weeks ahead | M | _Owner intake, 2026-12-04 (D-210); not a cutover gate; Check proposed_ | 5.33, 2.0, 2.3, 2.10b, 5.15 |
-|  | 5.34b → TASK-315 | The rebalance sheet draws the quarters that aren't open yet | S | _From TASK-212 (PR #418); not a cutover gate; Check proposed_ | 5.34, 2.7 |
+| ✅ | 5.34b → TASK-315 | The rebalance sheet draws the quarters that aren't open yet | S | _From TASK-212 (PR #418); not a cutover gate; Check proposed_ | 5.34, 2.7 |
 | ✅ | 5.35 → TASK-213, TASK-214 | Close a quarter: carry what you're reading, decide the rest | M | _Owner intake, 2026-12-04 (D-210); not a cutover gate; Check proposed_ | 5.34, 5.33, 5.15, 5.22 |
 |  | 5.35b → TASK-316 | A planned reread left in a quarter that ended is reviewed too | S | _From TASK-214 (PR #420); not a cutover gate; Check proposed_ | 5.35 |
 | ✅ | 5.36 → TASK-215, TASK-216 | Finishing a book puts the next one On deck | M | _Owner intake, 2026-12-07 (D-218); not a cutover gate; Check proposed_ | 2.2h, 2.2d, 5.33 |

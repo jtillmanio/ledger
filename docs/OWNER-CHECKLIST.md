@@ -602,6 +602,12 @@ Planning-doc edits and candidate decisions waiting for your yes
 session, and that session or the next `/track-follow-ups` run makes the change
 and notes where it went.
 
+- [ ] Record a decision in `docs/review/decisions.md` (next free D-n, amending D-148 (5), following D-210
+      and D-211) (from TASK-315, 5.34b, PR #558): *Even out the quarters* is off, with the day the last quarter opens, while any
+      quarter of the year isn't open yet. Rejected: evening out over the open quarters only (it takes books out
+      of quarters already planned)
+      *after the switch:* the rule is built and written in the plan of TASK-315; only recording it waits, and
+      nothing in the final load depends on it
 - [ ] Record a decision in `docs/review/decisions.md` (next free D-n, amending D-252's "a difference is shown")
       (from TASK-293, 5.57, PR #536): on *Coming out*, a typed date's row doesn't show Hardcover's when
       Hardcover's has already passed and yours hasn't, or when it is only the year of the day you typed
