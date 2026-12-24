@@ -427,6 +427,12 @@ test("two series with one name refuse a typed one under Series, focus there, eve
       expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     }
   }
+  // The whole reason is on screen, clear of the button bar that sticks to the bottom.
+  const bar = page.locator(".byhand .add-bar");
+  await expect.poll(async () => {
+    const [reason, buttons] = [(await page.locator("#hand-series-err").boundingBox())!, (await bar.boundingBox())!];
+    return reason.y + reason.height <= buttons.y && (await series.boundingBox())!.y >= 0;
+  }).toBe(true);
   await floor(page, { refused: ".hf-series" });
   await screenshot(page, info, "by-hand-two-series");
   const made = await withSql((sql) => sql`SELECT id FROM books WHERE title = 'E2E Sp Twin Book 3'`);

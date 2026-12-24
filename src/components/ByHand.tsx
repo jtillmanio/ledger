@@ -88,6 +88,12 @@ export default function ByHand({ target, title: carried, series = "", seriesId, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Focus brings the first wrong field on screen, but not the reason under it, which the button bar can cover on a phone.
+  useEffect(() => {
+    const first = ORDER.find((f) => errors[f]);
+    if (first) document.getElementById(`hand-${first}-err`)?.scrollIntoView({ block: "nearest" });
+  }, [errors]);
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (saving) return;
