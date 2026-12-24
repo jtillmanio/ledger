@@ -153,9 +153,10 @@ to be changed in both.
 - **Account:** your Claude subscription. Claude Code on your machine signs in
   with it directly.
 - **In Actions:** `CLAUDE_CODE_OAUTH_TOKEN`, set 2026-10-08 by
-  `/install-github-app`. `claude-pr-review.yml` reviews a PR when it leaves
-  draft; `claude.yml` answers `@claude` in comments. Both skip, not fail,
-  when the secret is missing.
+  `/install-github-app`. `claude-pr-review.yml` reviews a PR when it opens
+  ready or leaves draft, and again when the label `review:again` is added; it
+  fails when no real review ran (D-278). `claude.yml` answers `@claude`
+  in comments. Both skip, not fail, when the secret is missing.
 - **If it lapses:** the review job fails on authentication. Run
   `claude setup-token` and replace the secret.
 - **Design:** the [Ledger canvas](https://claude.ai/artifact/UYEoW99o3cm13kYGYWpHPH)

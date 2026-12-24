@@ -1,6 +1,9 @@
 # OPTIONAL: Claude reviews each PR once, when it opens ready for review or leaves draft (it skips drafts).
 # Claude opens its PRs ready for review (D-145), so the review starts with the first push, alongside CI;
-# a PR opened as a draft is reviewed when it is marked ready.
+# a PR opened as a draft is reviewed when it is marked ready. Later pushes are not reviewed on their own:
+# add the label review:again to have the whole PR reviewed as it is now (D-278).
+# What Claude is told is .github/claude-review.md. The last step fails the job when no real
+# review ran: 326 of 375 green runs since #149 never used Opus and still said "No issues found".
 # Setup: run /install-github-app in Claude Code (attached terminal) and choose the subscription token,
 # or add a CLAUDE_CODE_OAUTH_TOKEN secret (generate with `claude setup-token`).
 # Until the secret exists, the job skips its steps and passes, instead of failing every PR that leaves draft.
@@ -8,13 +11,13 @@ name: Claude PR review
 
 on:
   pull_request:
-    types: [opened, ready_for_review, reopened]
+    types: [opened, ready_for_review, reopened, labeled]
 
 jobs:
   review:
-    if: ${{ !github.event.pull_request.draft }}
+    if: ${{ !github.event.pull_request.draft && (github.event.action != 'labeled' || github.event.label.name == 'review:again') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     permissions:
       contents: read
       pull-requests: read
@@ -60,18 +63,29 @@ jobs:
             exit 1
           fi
           echo "guard-destructive.ps1 works on Linux: it allows gh pr view (exit 0) and denies gh repo delete (exit 2)."
-      # allowedTools: the plugin's command allows its gh calls for itself, not for the agents it
-      # starts. On PRs #57-#78 runs logged up to 5 permission denials each, and all 13 comments
-      # posted said "No issues found" after 6-44 seconds.
-      # CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: the review starts agents; in the background, the job
-      # can end while it waits on them, green with nothing reviewed.
+      - name: Write the prompt
+        id: prompt
+        if: env.HAS_TOKEN == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/claude-review.mjs prompt ${{ github.event.pull_request.number }}
+      # The model that starts is the one that reviews: opus for code, sonnet for docs only. The review
+      # plugin used before had a Sonnet session start Opus agents, and it mostly skipped them.
+      # CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: with work left in the background, the job can end while
+      # it waits, green with nothing reviewed.
       - uses: anthropics/claude-code-action@v1
+        id: review
         if: env.HAS_TOKEN == 'true'
         env:
           CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          plugin_marketplaces: "https://github.com/anthropics/claude-code.git"
-          plugins: "code-review@claude-code-plugins"
-          prompt: "/code-review:code-review --comment ${{ github.repository }}/pull/${{ github.event.pull_request.number }}"
-          claude_args: '--allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr list:*),Bash(gh pr comment:*),Bash(gh issue view:*),Bash(gh issue list:*),Bash(gh search:*)"'
+          prompt: ${{ steps.prompt.outputs.prompt }}
+          claude_args: '--model ${{ steps.prompt.outputs.model }} --allowedTools "Read,Grep,Glob,mcp__github_inline_comment__create_inline_comment,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*)"'
+      # Green has to mean reviewed. The action skips a PR that changes this workflow; that passes with a note.
+      - name: Check the review ran
+        if: env.HAS_TOKEN == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LOG: ${{ steps.review.outputs.execution_file }}
+        run: node scripts/claude-review.mjs check ${{ github.event.pull_request.number }} "$LOG"
