@@ -33,8 +33,6 @@ async function nextIn(bookId: string) {
 
 beforeEach(async () => {
   await truncateAll(sql);
-  // truncateAll leaves the universes (no table it names references them), as follows.test.ts does.
-  await sql`TRUNCATE book_universes, book_subseries CASCADE`;
   await sql`INSERT INTO users (id, name) VALUES (${USER}, 'Reader')`;
   await sql`INSERT INTO authors (id, name) VALUES ('au', 'Author')`;
 });

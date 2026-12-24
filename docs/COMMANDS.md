@@ -11,7 +11,9 @@ that way.
 npm run dev                 # local, needs .env
 npm run clean:dev           # delete .next/dev (next dev's output and Turbopack cache) with `npm run dev` stopped:
                             # a stale one reloads a page in a Fast Refresh loop. test:e2e clears it before every dev run
-npm test                    # vitest; needs TEST_DATABASE_URL (never DATABASE_URL), refuses without it
+npm test                    # vitest; needs TEST_DATABASE_URL (never DATABASE_URL), refuses without it. Each test starts by
+                            # deleting the rows, not TRUNCATE (task 0.20): quickest on a local server, where the role may
+                            # set session_replication_role; a Neon branch falls back to TRUNCATE
 npm run test:all            # test:no-e2e, then test:e2e:build: everything, by hand; no gate needs it (D-141)
 npm run test:no-e2e         # test:tokens + check:migrations + test:db:reset + vitest + test:views + test:etl:
                             # verify.full's suites, which re-run after every fix (D-141: the browser suite is CI's)
