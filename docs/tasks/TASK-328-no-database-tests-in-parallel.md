@@ -1,13 +1,13 @@
 ---
 id: TASK-328
 title: 0.20b Test files that need no database run in parallel
-status: Draft
+status: Ready
 depends_on: [TASK-327]
 size: S
 model: opus
 autonomy: attended
 ui: false
-plan_status: proposed
+plan_status: approved
 planned_at_commit: 5c801393
 ---
 

@@ -1,13 +1,13 @@
 ---
 id: TASK-327
 title: 0.20 A test's reset leaves no files behind
-status: Draft
+status: Ready
 depends_on: []
 size: M
 model: opus
 autonomy: attended
 ui: false
-plan_status: proposed
+plan_status: approved
 planned_at_commit: 5c801393
 ---
 
@@ -72,7 +72,7 @@ beside `main`'s.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- Candidate decision, taking the next free D-n at close-out: tests reset by deleting rows, not `TRUNCATE`; files that need no database run in parallel (0.20b); a database per worker is not chosen → docs/review/decisions.md (needs approval; planned)
+- Candidate decision, taking the next free D-n at close-out: tests reset by deleting rows, not `TRUNCATE`; files that need no database run in parallel (0.20b); a database per worker is not chosen → docs/review/decisions.md (approved at plan)
 - `test/e2e-guard.test.ts` failed once with "UNKNOWN: unknown error, open … playwright-transform-cache". Playwright names a cache file by a hash of the source file's full path, so two worktrees don't write the same one, and `PWTEST_CACHE_DIR` per worktree would not separate the seven Playwright processes the test itself starts at once. Eight cold-cache runs passed, so the cause is unproven → not tracked: not reproduced; look again if it recurs
 
 ## Plan
