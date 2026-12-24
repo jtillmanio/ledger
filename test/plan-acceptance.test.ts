@@ -358,6 +358,20 @@ describe("evening out with a book in hand you didn't plan (task 5.45b, D-224)", 
     expect(await planRows()).toEqual(before);
   });
 
+  it("they agree with a removed book and one of unknown length among the planned rows, which only the write reads", async () => {
+    await sql`INSERT INTO books (id, title, word_count, word_count_source, deleted_at) VALUES ('gone', 'Gone', 900000, 'stated', now())`;
+    await sql`INSERT INTO books (id, title) VALUES ('blank', 'Blank')`;
+    for (const [id, period, ordinal] of [["gone", "2026-Q1", 2], ["blank", "2026-Q2", 3]] as const) {
+      await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${USER}, ${id}, 'to_read')`;
+      await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${USER}, ${id}, ${period}, ${ordinal})`;
+    }
+    await inHand(400_000, 50);
+    const preview = await even(2026);
+    expect(preview).toEqual([400_000, 200_000, 380_000, 220_000]);
+    await w.evenOutQuarters(USER, 2026);
+    expect(await words(2026)).toEqual(preview);
+  });
+
   it("a year you're not in evens out as before: U takes no room there", async () => {
     await inHand(400_000, 50);
     expect(await even(2027)).toEqual([700_000, 1_000_000, 650_000, 700_000]);

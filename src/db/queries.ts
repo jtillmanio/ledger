@@ -3039,7 +3039,7 @@ export type UnplannedBook = {
 
 /**
  * The books in hand you didn't plan that take room in `period`, a quarter or a year (task 5.45b, D-224):
- * `plan_hand_on`'s rows, which `plan_capacity_on` and `plan_overage_on` count, so with the period's planned books
+ * `plan_hand_on`'s rows, which `plan_capacity_on` and `plan_overage_on` count, so with a quarter's planned books
  * (`quarterBlocks`, `planRail`, `planRows`, which never list these) their words add up to its `planned_words`.
  * All are in the quarter `day` is in, so any other period has none. They run ahead of the ranked books, the one
  * started first first (a start unknown last), then by title.
