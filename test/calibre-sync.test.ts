@@ -363,9 +363,12 @@ describe("what Calibre owns of a book (D-87, D-90)", () => {
     await sync(payloadOf([rec(1, "Mistborn", "Foo"), rec(2, "One", "Foo")]));
     expect(await where()).toEqual([["mistborn", "foo"], ["one", "foo-x"]]);
     await sql`UPDATE book_series SET name = 'Foo.' WHERE id = 'foo-x'`;
-    // A spelling neither has is the loose match it always was: no third series.
-    await sync(payloadOf([rec(1, "Mistborn", "Foo!"), rec(2, "One", "Foo.")]));
+    // A spelling neither has is the loose match it always was: no third series, and nobody moves.
+    await sync(payloadOf([rec(1, "Mistborn", "Foo!"), rec(2, "One", "Foo!")]));
     expect(await where()).toEqual([["mistborn", "foo"], ["one", "foo-x"]]);
+    // A book Calibre adds, or moves, goes to the exact name.
+    await sync(payloadOf([rec(1, "Mistborn", "Foo."), rec(2, "One", "Foo."), rec(3, "Two", "Foo.")]));
+    expect((await where()).map(([, series]) => series)).toEqual(["foo-x", "foo-x", "foo-x"]);
     expect(await sql`SELECT id FROM book_series`).toHaveLength(2);
   });
 

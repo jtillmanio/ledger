@@ -432,6 +432,19 @@ test("two series with one name refuse a typed one under Series, focus there, eve
   expect(made).toHaveLength(0);
 });
 
+test("a link's id says which of two series with one name the book joins (5.19 AC-1)", ONCE, async ({ page }) => {
+  const [first, second] = TWINS;
+  await page.goto(`/books/add?series=${encodeURIComponent(second.name)}&n=3&id=${second.id}`);
+  await hydrated(page.locator("#hand-title"));
+  await page.locator("#hand-title").fill("E2E Sp Twin By Link");
+  await page.locator("#hand-author").fill(AUTHOR.name);
+  await page.getByRole("button", { name: "Add to Someday", exact: true }).click();
+  await expect(page.locator(".toast-label")).toHaveText("Added to Someday");
+  const rows = await withSql((sql) => sql<{ series_id: string; pos: number }[]>`
+    SELECT series_id, series_position::float AS pos FROM books WHERE series_id = ANY(${[first.id, second.id]}::text[])`);
+  expect([...rows]).toEqual([{ series_id: second.id, pos: 3 }]);
+});
+
 test("a series with no stated total draws no gap rows, however its positions run (AC-3)", ONCE, async ({ page }) => {
   await openPage(page, OPEN);
   await expect(bookRows(page)).toHaveCount(2);

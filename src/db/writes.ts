@@ -3284,7 +3284,7 @@ export type BookRow = NewBook & {
 export class AmbiguousSeries extends Error {
   constructor(readonly series: string, readonly count: number) {
     super(`You have ${count} series called ${series}, and the author doesn't say which. `
-      + "Add the book from that series' own page, or leave its series out.");
+      + "Add it from a gap on that series' own page, or by hand with Series empty.");
   }
 
   answer() {

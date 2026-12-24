@@ -291,9 +291,9 @@ Release, test isolation) and the Hard rules a reviewer checks.
   with `reason: 'series'`), and *By hand* says why under *Series*. A series
   page's gap row sends its series' id with the name (`handHref`), and that id is
   used only when a series has it under the name sent: a wrong or old id is no
-  error, the name decides. The Calibre sync keeps a book in the series it is in
-  when that has Calibre's name, else takes the exact name before `key()`, which
-  reads the two as one.
+  error, the name decides. The Calibre sync takes the exact name before `key()`,
+  which reads the two as one, keeps a book in the series it is in when that fits
+  as well, and of two with one name gives any other book the lowest id.
 - **A release date says where it came from** (task 5.57, D-252).
   `releases.source` is `hardcover` or `hand` (you typed it), NULL with no
   date; a date with no source counts as typed, and nothing in the app writes

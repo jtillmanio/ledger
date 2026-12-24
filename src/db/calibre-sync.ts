@@ -366,7 +366,8 @@ class Names {
   private seriesIds = new Map<string, string>();
   /** The series by the name as it is written, case aside (task 5.19): *Foo* and *Foo.*, one to `key()`, are two here. */
   private seriesNames = new Map<string, string>();
-  private seriesNameOf = new Map<string, string>();
+  /** Each series' two keys, by id: which of them a book's own series already answers to. */
+  private seriesKeys = new Map<string, { name: string; key: string }>();
   private universeIds = new Map<string, string>();
   private subseries = new Map<string, { id: string; seriesId: string }>();
   /** Authors this run inserted (task 4.6b): a created book under one of them is under a new author. */
@@ -384,7 +385,7 @@ class Names {
     for (const r of await this.tx.select({ id: bookSeries.id, name: bookSeries.name, k: keySql(bookSeries.name) }).from(bookSeries).orderBy(desc(bookSeries.id))) {
       this.seriesIds.set(String(r.k), r.id);
       this.seriesNames.set(seriesNameKey(r.name), r.id);
-      this.seriesNameOf.set(r.id, seriesNameKey(r.name));
+      this.seriesKeys.set(r.id, { name: seriesNameKey(r.name), key: String(r.k) });
     }
     for (const r of await this.tx.select({ id: bookUniverses.id, k: keySql(bookUniverses.name) }).from(bookUniverses)) this.universeIds.set(String(r.k), r.id);
     for (const r of await this.tx.select({ id: bookSubseries.id, seriesId: bookSubseries.seriesId, k: keySql(bookSubseries.name) }).from(bookSubseries)) {
@@ -416,12 +417,15 @@ class Names {
 
   /**
    * The series by this name, exactly (`seriesNameKey`) before loosely (`key()`), created under `authorId` when new.
-   * A book already in a series of exactly this name (`current`) stays in it: two may have one name (task 5.19).
+   * A book whose own series (`current`) fits as well as the one found stays in it (task 5.19): two may share a name or a key.
    */
   async series(name: string, authorId: string, current: string | null = null): Promise<string> {
     const k = cleanKey(name) || name;
-    if (current !== null && this.seriesNameOf.get(current) === seriesNameKey(name)) return current;
-    let id = this.seriesNames.get(seriesNameKey(name)) ?? this.seriesIds.get(k);
+    const had = current === null ? undefined : this.seriesKeys.get(current);
+    if (current !== null && had?.name === seriesNameKey(name)) return current;
+    let id = this.seriesNames.get(seriesNameKey(name));
+    if (!id && current !== null && had?.key === k) return current;
+    id ??= this.seriesIds.get(k);
     if (!id) {
       id = await this.freshId(bookSeries, name);
       await this.tx.insert(bookSeries).values({ id, name, authorId });

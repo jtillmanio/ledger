@@ -171,7 +171,7 @@ describe("two series with one name and no id (AC-1, the owner's branch)", () => 
     const { status, body } = await hand({ author: "Cy Three", series: "Foo", position: 3 });
     expect(status).toBe(409);
     expect(body).toEqual({ reason: "series",
-      error: "You have 2 series called Foo, and the author doesn't say which. Add the book from that series' own page, or leave its series out." });
+      error: "You have 2 series called Foo, and the author doesn't say which. Add it from a gap on that series' own page, or by hand with Series empty." });
     expect(await counts()).toEqual(before);
   });
 
