@@ -21,7 +21,8 @@ if [ -z "$start" ]; then
   exit 1
 fi
 
-offset="$(tail -n "+${start}" "$file" | grep -n '</section>' | head -1 | cut -d: -f1)"
+# The screen's own closing tag starts its line; a nested section's is indented.
+offset="$(tail -n "+${start}" "$file" | grep -n '^</section>' | head -1 | cut -d: -f1)"
 end=$((start + offset - 1))
 
 sed -n "${start},${end}p" "$file"
