@@ -1370,6 +1370,9 @@ body:has(.actionbar){--actionbar-h:68px}               /* 12 + 44 + 12 */
 .plan-row .rb{min-width:0}
 .plan-row .row-title{overflow-wrap:anywhere}
 .plan-reread{flex:none;white-space:nowrap}
+/* A one-line title with its *Reread* tag beside it (task 5.32): the title gives way with an ellipsis, the tag stays whole. */
+.title-tag{display:flex;align-items:center;gap:.375rem;min-width:0}
+.title-tag>:first-child{min-width:0}
 .plan-move{flex:none;min-height:44px;min-width:44px}
 .plan-room{margin-top:.25rem;padding:.875rem;border-radius:var(--r-lg);background:var(--raise);display:flex;flex-direction:column;align-items:flex-start;gap:.25rem}
 .plan-room-line{margin:0;font-weight:600}
@@ -2829,7 +2832,7 @@ p.muted[id^="dnd-help"]{margin:.5rem 0 0}
 @media (max-width:767px){ [data-listen-next] .rowmenu-btn{min-width:44px;min-height:44px} }
 /* On deck ranked (task 5.33, TASK-208): its ⋯ is 44px on the phone too, and its rows keep the status row's
    cover and text (6.37) between the handle and the ⋯, cover and text top-aligned as `.cover-row` sets them. */
-@media (max-width:767px){ [data-plan="on_deck"] .rowmenu-btn{min-width:44px;min-height:44px} }
+@media (max-width:767px){ [data-plan="on_deck"] .rowmenu-btn,[data-plan="quarter"] .rowmenu-btn{min-width:44px;min-height:44px} }   /* a quarter’s too (task 5.32) */
 /* `.qrow .cv` sizes a quarter row's 36px cover; On deck's keeps the status row's 28×42 box. */
 .qrow > .rcv{flex:0 0 var(--cv-row-w);width:var(--cv-row-w);aspect-ratio:auto;border-radius:var(--r-cell);box-shadow:none;
   align-self:flex-start;margin-top:.125rem}

@@ -84,12 +84,12 @@ export default async function Books({ searchParams }: { searchParams?: Promise<{
 
   // Now is the most recent start; the others are its *Also reading* (5.29), from the same read.
   const hero = hand[0] ?? null;
-  // Between books, the offer is the quarter's lowest-ordinal book still to read (D-37).
+  // Between books, the offer is the quarter's lowest-ordinal book still to read (D-37), a planned reread too (5.32).
   const offer = shelf[0] ?? null;
   const config: BarConfig = {
     kind: "books",
     book: hero && { id: hero.id, title: hero.title, status: hero.status },
-    next: offer && { id: offer.id, title: offer.title },
+    next: offer && { id: offer.id, title: offer.title, status: offer.reread ? "read" : "to_read" },
   };
 
   return (

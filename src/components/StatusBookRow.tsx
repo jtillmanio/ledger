@@ -31,7 +31,7 @@ export type StatusRowBook = {
   word_count: number | null;
   status?: string; listened?: boolean;
   cover_url?: string | null;
-  /** A Read book's reread On deck (task 5.39, D-218): a grey *Reread* tag follows the title. */
+  /** A Read book's planned reread, On deck (task 5.39, D-218) or in a year's lane (task 5.32): a grey *Reread* tag follows the title. */
   reread?: boolean;
 };
 

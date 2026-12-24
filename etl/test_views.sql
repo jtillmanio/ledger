@@ -768,7 +768,7 @@ END $$;
 
 -- listed_level (task 5.39, D-218): to_read_level's rows, reread false, and a
 -- Read book's reread On deck, reread true, in On deck's rank. A Read book's
--- reread in a quarter is not here (5.32), nor its done row On deck (planned
+-- reread in a quarter is not here (Up next reads it from plan_period, 5.32), nor its done row On deck (planned
 -- there and finished), nor a reread row of a book no longer Read.
 INSERT INTO books (id, title) VALUES
   ('zz-l-reread', 'Zz Reread Deck'), ('zz-l-quarter', 'Zz Reread Quarter'), ('zz-l-done', 'Zz Done Deck'),

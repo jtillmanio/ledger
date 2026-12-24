@@ -583,6 +583,17 @@ tick them.
       PR #527).
       *after the switch:* it is about how Claude checks a screen, and nothing
       either cutover carries depends on it.
+- [ ] Look for planned rereads left behind on books you later set to To read or
+      DNF, from before 5.32 took them off for you. In Neon's SQL editor, on
+      production: `SELECT p.book_id, p.period, s.status FROM reading_plan p JOIN
+      book_status s USING (user_id, book_id) WHERE p.reread AND s.status IN
+      ('to_read', 'dnf')`. No rows means nothing to do. A reread you had
+      started and then stopped is kept on purpose (D-274). Any other row is
+      yours to decide: Claude deletes nothing from `reading_plan` without your
+      word
+      (from TASK-314, 5.32, PR #548).
+      *after the switch:* a leftover row only holds a place in its quarter, and
+      nothing either cutover carries depends on it.
 
 ## Approvals from follow-ups
 

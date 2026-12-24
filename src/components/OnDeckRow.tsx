@@ -7,7 +7,7 @@ import BookPlace from "@/components/BookPlace";
 import { ArtCover } from "@/components/Cover";
 import { bookHref } from "@/components/StatusBookRow";
 import { useUndo } from "@/components/Undo";
-import type { DeckBook } from "@/db/queries";
+import type { PlannedShelfBook } from "@/db/queries";
 import { bookSub, subParts } from "@/lib/format";
 
 /** One move between periods (`POST /api/plan`, task 2.2): the move it answered, which its undo sends back. Rejects when it didn't save. */
@@ -35,7 +35,7 @@ async function undoMove(done: unknown) {
  * **Plan** shows on row hover or focus-within (FP-D15, as 2.4's *+ Up next*); on touch it is
  * always shown. A failed move says so with *Retry* and changes nothing (R1-07).
  */
-export default function OnDeckRow({ book, period, quarter }: { book: DeckBook; period: string; quarter: string }) {
+export default function OnDeckRow({ book, period, quarter }: { book: PlannedShelfBook; period: string; quarter: string }) {
   const router = useRouter();
   const { push, fail } = useUndo();
   const busy = useRef(false);

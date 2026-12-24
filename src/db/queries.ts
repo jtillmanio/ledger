@@ -906,22 +906,29 @@ export type PlannedBook = StatusBook & {
   genres: string[];
   /** Its cover (task 4.3), for the rows of the books status screen (task 6.37). */
   cover_url: string | null;
-  /** A Read book's planned reread On deck (task 5.39, D-218), which the row tags; false for every other row. */
+  /** A Read book's planned reread, On deck (task 5.39, D-218) or in a quarter or a year (task 5.32), which the row
+   * tags; false for every other row. */
   reread: boolean;
   /** Its status and finish, for the row's control (task 5.39): `to_read` for every row but a reread, which is `read`. */
   status: "to_read" | "read"; finished_on: string | null; finished_on_precision: Precision;
 };
 
 /**
+ * Whether a plan row is a book still to read there (task 5.32): a To read book's, or a Read book's planned reread
+ * (`reading_plan.reread`, D-206). A Read book's other rows are where it was planned and read. Needs the plan row as
+ * `pp` (`plan_period`) and its book's status as `st`.
+ */
+const STILL_TO_READ = "(st.status = 'to_read' OR (st.status = 'read' AND pp.reread))";
+
+/**
  * *Up next* for books (task 1.9): the plan by level, every `to_read` book with a
- * plan row. Quarters first by year and quarter, in the order you gave them; each
+ * plan row, and each Read book's planned reread in its place (tasks 5.32, 5.39). Quarters first by year and quarter, in the order you gave them; each
  * year's bare-year entries after its quarters, by title; On deck last, in its rank (task 5.33,
- * D-210; task 4.5b: the status screen groups it by genre), a Read book's reread On deck
- * in its place there (task 5.39, D-218).
+ * D-210; task 4.5b: the status screen groups it by genre).
  * A book planned in two periods is in both. `someday` is how many `to_read` books
  * have no plan row: the closing row, never listed here (D-37). Hidden from the
  * tab, and not in either count: a planned book that is reading, read or DNF, but for
- * that reread (a reread planned in a quarter or a year waits for 5.32).
+ * that reread.
  */
 export async function booksUpNext(userId: string) {
   const [planned, [someday]] = await Promise.all([
@@ -932,8 +939,7 @@ export async function booksUpNext(userId: string) {
              a.id AS author_id, s.id AS series_id, u.id AS universe_id, (st.status = 'read') AS reread,
              st.status, st.finished_on::text AS finished_on, st.finished_on_precision
       FROM plan_period pp
-      JOIN book_status st ON st.book_id = pp.book_id AND st.user_id = pp.user_id
-       AND (st.status = 'to_read' OR st.status = 'read' AND pp.reread AND pp.level = 'on_deck')
+      JOIN book_status st ON st.book_id = pp.book_id AND st.user_id = pp.user_id AND ${sql.unsafe(STILL_TO_READ)}
       JOIN books b ON b.id = pp.book_id AND b.deleted_at IS NULL
       LEFT JOIN authors a     ON a.id = b.author_id
       LEFT JOIN book_series s ON s.id = b.series_id
@@ -2946,14 +2952,20 @@ export type ShelfBook = {
   author_id: string | null; series_id: string | null; universe_id: string | null;
 };
 
-/** *Up next in Qn* (task 2.2, D-37): the quarter's books still `to_read`, in your order. The
- * first is *Between books*' offer, so a read one is skipped. `period` is `2026-Q4`. */
+/** A book on the shelf or *On deck* with `reread`: a Read book's planned reread there (tasks 5.32, 5.39; D-206,
+ * D-218), which the row tags. */
+export type PlannedShelfBook = ShelfBook & { reread: boolean };
+
+/** *Up next in Qn* (task 2.2, D-37): the quarter's books still to read, in your order, a Read book's planned
+ * reread in its place, flagged (task 5.32). The first is *Between books*' offer, so one read there is skipped.
+ * `period` is `2026-Q4`. */
 export async function quarterShelf(userId: string, period: string) {
-  return sql<ShelfBook[]>`
+  return sql<PlannedShelfBook[]>`
     SELECT b.id, b.title, a.name AS author, b.page_count AS pages, b.word_count AS words, b.cover_url, pp.ordinal,
-           s.name AS series, b.series_position, u.name AS universe, a.id AS author_id, s.id AS series_id, u.id AS universe_id
+           s.name AS series, b.series_position, u.name AS universe, a.id AS author_id, s.id AS series_id, u.id AS universe_id,
+           (st.status = 'read') AS reread
     FROM plan_period pp
-    JOIN book_status st ON st.user_id = pp.user_id AND st.book_id = pp.book_id AND st.status = 'to_read'
+    JOIN book_status st ON st.user_id = pp.user_id AND st.book_id = pp.book_id AND ${sql.unsafe(STILL_TO_READ)}
     JOIN books b ON b.id = pp.book_id
     LEFT JOIN authors a ON a.id = b.author_id
     LEFT JOIN book_series s ON s.id = b.series_id
@@ -3083,13 +3095,10 @@ export async function unplacedBooks(userId: string, year: number): Promise<Unpla
   `.then((rows) => rows.map((r) => ({ ...r, estimated: r.estimated === true })));
 }
 
-/** A book *On deck*: `reread` is a Read book's planned reread there (task 5.39, D-218), which the row tags. */
-export type DeckBook = ShelfBook & { reread: boolean };
-
 /** *On deck* (D-37): the `to_read` books with no year, and each Read book's reread On deck (task 5.39,
  * `listed_level`), in their rank (task 5.33, D-210), each with its ordinal, the first `limit`, and how many in all. */
-export async function onDeck(userId: string, limit: number): Promise<{ rows: DeckBook[]; total: number }> {
-  const rows = await sql<(DeckBook & { total: number })[]>`
+export async function onDeck(userId: string, limit: number): Promise<{ rows: PlannedShelfBook[]; total: number }> {
+  const rows = await sql<(PlannedShelfBook & { total: number })[]>`
     SELECT b.id, b.title, a.name AS author, b.page_count AS pages, b.word_count AS words, b.cover_url,
            l.ordinal, s.name AS series, b.series_position, u.name AS universe,
            a.id AS author_id, s.id AS series_id, u.id AS universe_id, l.reread, COUNT(*) OVER ()::int AS total
@@ -3205,10 +3214,10 @@ export async function keepGoing(userId: string, period: string, limit: number): 
     universeId: string | null; universeName: string | null; seriesId: string | null; seriesName: string | null;
   })[]>`
     WITH offer AS (
-      -- quarterShelf's first row: the quarter's lowest-ordinal book still to read.
+      -- quarterShelf's first row: the quarter's lowest-ordinal book still to read, a planned reread too (task 5.32).
       SELECT pp.book_id
       FROM plan_period pp
-      JOIN book_status st ON st.user_id = pp.user_id AND st.book_id = pp.book_id AND st.status = 'to_read'
+      JOIN book_status st ON st.user_id = pp.user_id AND st.book_id = pp.book_id AND ${sql.unsafe(STILL_TO_READ)}
       JOIN books b ON b.id = pp.book_id
       WHERE pp.user_id = ${userId} AND pp.period = ${period}
       ORDER BY pp.ordinal, b.title, b.id

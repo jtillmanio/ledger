@@ -288,7 +288,9 @@ async function keepFinishInStep(tx: Tx, userId: string, bookId: string) {
  * `unplanned` holds its place for the undo. A re-date leaves it. *Read again*
  * (Read to Reading or Listening) takes a reread On deck out of it, On deck
  * closing up, `unplanned` holding its place (task 5.39, D-218); a reread planned
- * in a year or a quarter keeps its row.
+ * in a year or a quarter keeps its row. Any other move off Read (To read or DNF; Park
+ * and *Unlisted* refuse a Read book) takes the reread out wherever it is planned (task
+ * 5.32), the same way: it would show as a plain To read book, or hide and hold a place.
  *
  * Parking (task 5.15, D-105) is only for a book To read, Reading or Listening
  * (`PARKS_FROM`); any other, a book with no status row included, throws
@@ -472,11 +474,13 @@ export async function saveBookStatusIn(
   }
   // *Read again* takes a reread On deck out of it (task 5.39, D-218): On deck is a queue, and a book in hand has
   // left it, so the books after it close up; kept for the undo. A reread planned in a year or a quarter keeps its
-  // row when started (5.26): that is where the read is planned to happen.
-  if (before?.status === "read" && inProgress) {
+  // row when started (5.26): that is where the read is planned to happen. Any other move off Read (To read, DNF)
+  // calls the reread off, so its row goes from whichever period holds it (task 5.32): one row at most (D-206).
+  if (before?.status === "read" && status !== "read") {
     unplanned = await inPlan(userId, tx, async () => {
-      const [r] = await tx.select(PRIOR_FIELDS)
-        .from(readingPlan).where(and(planRow(userId, bookId, "on_deck"), eq(readingPlan.reread, true)));
+      const [r] = await tx.select(PRIOR_FIELDS).from(readingPlan)
+        .where(and(eq(readingPlan.userId, userId), eq(readingPlan.bookId, bookId), eq(readingPlan.reread, true),
+          inProgress ? eq(readingPlan.period, "on_deck") : undefined));
       if (!r) return [];
       await takeOutOfPlan(userId, bookId, r.period, tx);
       return [asPrior(r)];
@@ -576,8 +580,8 @@ export async function undoBookStatus(userId: string, change: BookStatusChange, n
       await lockListen(tx);
       if ((await listenPosition(tx, bookId)) !== null) return false;
     }
-    // A park's plan rows go back only to periods the book isn't in again (task 5.15), and a finished reread's
-    // only while the book has no planned reread again (task 5.26).
+    // A park's plan rows go back only to periods the book isn't in again (task 5.15), and a reread's (finished, task
+    // 5.26, or called off by a move off Read, task 5.32) only while the book has no planned reread again.
     // Read under the plan lock (after the book's, as a status write takes them), so no plan write slips in between
     // this check and the restore below.
     if (unplanned.length > 0) {

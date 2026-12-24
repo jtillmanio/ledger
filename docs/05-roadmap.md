@@ -6292,7 +6292,7 @@ it is converted.
     universe*; typing a series' name there lists its books under *Matches*;
     axe passes.
 
-- ☐ 5.32 **Show a planned reread in Up next** · S. From 5.26 (TASK-173,
+- ☑ 5.32 **Show a planned reread in Up next** · S. From 5.26 (TASK-173,
   PR #403, D-206). A planned reread is a Read book with a
   `reading_plan.reread` row: it counts against its quarter and the plan
   page and rail draw it, but the dashboard's *Up next in Qn* shelf
@@ -7692,6 +7692,22 @@ it is converted.
     placed in 2027-Q2, *Put in Q1* on its row is refused, the row names Q2,
     and the book has one plan row, in Q2. One planned nowhere is placed and
     To read, as today, and its Undo makes it Unlisted again.
+
+- ☐ 5.67 **A status undo never leaves a plan row that disagrees with the book**
+  · S. From 5.32 (TASK-314, PR #548). `undoBookStatus` refuses once the book
+  has a planned reread again, but not in two cases. (1) A Read book is set to
+  To read, planned in another period, then the To read is undone: it is Read
+  with a plain row there, which reads as *planned there and read*. (2) A book
+  is finished, a reread of it is planned, then the finish is undone: a To read
+  or Reading book holds a `reread` row. Refuse both, changing nothing, as
+  5.18's undos do. Not a cutover gate. Depends on 5.32.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: a Read book with a reread planned in 2027-Q1 is set to To
+    read, then planned in 2027-Q2; undoing the To read is refused and the book
+    is still To read with one plan row, in Q2. A To read book is finished and a
+    reread planned in 2027-Q2; undoing the finish is refused and the book is
+    still Read with that reread. With nothing planned in between, both undos
+    work as today.
 
 ---
 

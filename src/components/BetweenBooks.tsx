@@ -4,7 +4,7 @@ import { FollowName } from "@/components/BookPlace";
 import { daysBetween, said } from "@/components/BooksNow";
 import { ArtCover } from "@/components/Cover";
 import StartBook from "@/components/StartBook";
-import type { KeepGoing, LastFinish, ShelfBook } from "@/db/queries";
+import type { KeepGoing, LastFinish, PlannedShelfBook } from "@/db/queries";
 import { dayWhen } from "@/lib/format";
 import { BOOKS_NEXT_HREF } from "@/lib/status-tabs";
 
@@ -58,7 +58,7 @@ export function finishLine(last: LastFinish, today: string, now = new Date()): {
  * *Between books* (§14.2, task 2.2): Now's state with nothing in hand, never blank. The last
  * finished book's cover with a `--ready` check and its badge, *Between books.*, the finished
  * line (none when nothing was ever finished), then the top of the quarter's plan (the
- * lowest-ordinal book still to read, D-37) and *Pick something else*. The thumb bar's verb
+ * lowest-ordinal book still to read, D-37; a planned reread too, tagged *Reread*, task 5.32) and *Pick something else*. The thumb bar's verb
  * starts the offer by name. *Or keep going* (2.2d, D-108) lists, under the offer, up to three
  * books next in what you follow as Reading, each once with its reason named by its whole path, outermost
  * first, *Next in Cosmere › The Stormlight Archive* (task 5.42, D-224; each name a link to its page, a
@@ -68,7 +68,7 @@ export function finishLine(last: LastFinish, today: string, now = new Date()): {
  * Grey and calm: no nudge, nothing amber or red.
  */
 export default function BetweenBooks({ last, offer, quarter, today, keep = [] }: {
-  last: LastFinish | null; offer: ShelfBook | null; quarter: string; today: string; keep?: KeepGoing[];
+  last: LastFinish | null; offer: PlannedShelfBook | null; quarter: string; today: string; keep?: KeepGoing[];
 }) {
   const line = last && finishLine(last, today);
   return (
@@ -92,7 +92,10 @@ export default function BetweenBooks({ last, offer, quarter, today, keep = [] }:
             <ArtCover url={offer.cover_url} w={36} />
             <span className="offer-body">
               <span className="offer-kick">Top of your {quarter} plan</span>
-              <b className="offer-title">{offer.title}</b>
+              <span className="title-tag">
+                <b className="offer-title">{offer.title}</b>
+                {offer.reread && <span className="bdg dn plan-reread">Reread</span>}
+              </span>
               {(offer.author || offer.pages) && (
                 <span className="offer-sub">
                   {offer.author}{offer.author && offer.pages ? " · " : ""}
