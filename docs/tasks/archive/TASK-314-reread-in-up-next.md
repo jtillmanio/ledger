@@ -1,7 +1,7 @@
 ---
 id: TASK-314
 title: 5.32 Show a planned reread in Up next
-status: Review
+status: Done
 depends_on: [TASK-173, TASK-220]
 size: M
 model: opus
