@@ -926,6 +926,11 @@ describe("By hand from a gap row (task 5.9b, TASK-142: AC-3, AC-4)", () => {
     await page({ hand: FOO });
     await save({ title: "One", author: "Ann One" });
     expect(sent()).toMatchObject({ series: "Foo.", seriesId: "foo-x", position: 3 });
+    act(() => root.unmount());
+    root = createRoot(container);
+    await page({ hand: FOO });
+    await save({ title: "Two", author: "Ann One", series: "  fOO. " });
+    expect(sent()).toMatchObject({ title: "Two", series: "fOO.", seriesId: "foo-x" });
   });
 
   it("Series changed to another name: the name goes alone (task 5.19, AC-3)", async () => {

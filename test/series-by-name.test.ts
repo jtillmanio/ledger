@@ -104,9 +104,10 @@ describe("two series whose names share a slug: Foo (foo) and Foo. (foo-x) (AC-1)
     expect(await landed()).toEqual([{ series_id: "foo-x", pos: 3 }]);
   });
 
-  it("an id sent beside another series' name loses to the name (AC-3)", async () => {
-    expect((await hand({ series: "Foo", seriesId: "foo-x", position: 3 })).status).toBe(200);
-    expect(await landed()).toEqual([{ series_id: "foo", pos: 3 }]);
+  it.each([["foo", "Foo.", "foo-x"], ["foo-x", "Foo", "foo"]])("opened from %s's gap row, Series changed to %s: the book lands in %s (AC-3)", async (from, typed, to) => {
+    expect((await hand({ ...(await fromGap(from)), series: typed })).status).toBe(200);
+    expect(await landed()).toEqual([{ series_id: to, pos: 3 }]);
+    expect(await seriesRows()).toHaveLength(2);
   });
 
   it("an id that isn't one is a 400, writing nothing", async () => {

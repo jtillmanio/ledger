@@ -157,17 +157,18 @@ async function swapMain(page: Page, markup: string) {
   await page.evaluate((m) => { document.querySelector("main")!.outerHTML = m; }, markup);
 }
 
-async function floor(page: Page, { error = false } = {}) {
+async function floor(page: Page, { refused = null as string | null } = {}) {
   await expectNoHorizontalScroll(page);
   await expectNoAxeViolations(page, AXE);
   expect(await contrastFailures(page)).toEqual([]);
-  // Nothing in the page's main resolves to --danger: a series is no error. A field's refusal is (`error`), and may be red.
+  // Nothing in the page's main resolves to --danger: a series is no error. The field `refused` names may be red, and nothing else.
   const danger = await tokenColour(page, "--danger");
-  const red = await page.locator("main").evaluate((main, d) => [...main.querySelectorAll("*")].filter((el) => {
+  const red = await page.locator("main").evaluate((main, [d, field]) => [...main.querySelectorAll("*")].filter((el) => {
+    if (field && el.closest(field)) return false;
     const s = getComputedStyle(el);
-    return [s.color, s.backgroundColor, s.borderTopColor].includes(d);
-  }).map((el) => el.outerHTML.slice(0, 80)), danger);
-  if (!error) expect(red).toEqual([]);
+    return [s.color, s.backgroundColor, s.borderTopColor].includes(d!);
+  }).map((el) => el.outerHTML.slice(0, 80)), [danger, refused]);
+  expect(red).toEqual([]);
   // Every control a real, named button or link, at least 24px.
   const small = await page.locator("main").evaluate((main) => [...main.querySelectorAll("a[href], button, input, textarea")]
     .filter((el) => {
@@ -426,7 +427,7 @@ test("two series with one name refuse a typed one under Series, focus there, eve
       expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     }
   }
-  await floor(page, { error: true });
+  await floor(page, { refused: ".hf-series" });
   await screenshot(page, info, "by-hand-two-series");
   const made = await withSql((sql) => sql`SELECT id FROM books WHERE title = 'E2E Sp Twin Book 3'`);
   expect(made).toHaveLength(0);
