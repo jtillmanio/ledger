@@ -177,8 +177,9 @@ merging still never happen without the owner.
 The PR opens ready for review (owner, 2026-11-11, D-145), which starts the
 full browser suite and Claude's PR review at once; a `[BLOCKED]` PR opens as a
 draft. The review covers the PR as it was then: after a later push that changes
-code, add the label `review:again` to have it reviewed again (D-277). Ready for review is not ready to merge: the owner merges once the gates
-in *Test on the branch* are green.
+code, add the label `review:again` to have it reviewed again (D-278). Ready for
+review is not ready to merge: the owner merges once the gates in *Test on the
+branch* are green.
 
 The PR body has these sections:
 

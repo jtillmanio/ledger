@@ -1,7 +1,7 @@
 # OPTIONAL: Claude reviews each PR once, when it opens ready for review or leaves draft (it skips drafts).
 # Claude opens its PRs ready for review (D-145), so the review starts with the first push, alongside CI;
 # a PR opened as a draft is reviewed when it is marked ready. Later pushes are not reviewed on their own:
-# add the label review:again to have the whole PR reviewed as it is now (D-277).
+# add the label review:again to have the whole PR reviewed as it is now (D-278).
 # What Claude is told is .github/claude-review.md. The last step fails the job when no real
 # review ran: 326 of 375 green runs since #149 never used Opus and still said "No issues found".
 # Setup: run /install-github-app in Claude Code (attached terminal) and choose the subscription token,

@@ -1,5 +1,5 @@
 // What claude-pr-review.yml asks of Claude, and whether Claude did it, as pure
-// functions (D-277). scripts/claude-review.mjs feeds them the real pull request
+// functions (D-278). scripts/claude-review.mjs feeds them the real pull request
 // and the action's log; test/claude-review.test.ts feeds them fixtures.
 
 /** The workflow whose own change makes the action skip itself. */

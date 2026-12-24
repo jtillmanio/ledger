@@ -1,4 +1,4 @@
-// Claude's pull request review (D-277): the prompt it gets, and the check that
+// Claude's pull request review (D-278): the prompt it gets, and the check that
 // fails the job when no real review ran.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";

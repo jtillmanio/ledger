@@ -28,7 +28,7 @@ npm run drift               # before merging a PR that is behind main: "merge as
                             # checking it out; `-- --base <ref> --no-fetch` works offline
 node scripts/claude-review.mjs prompt <PR number> --report
                             # the prompt that has Claude review a merged PR against today's code and post nothing
-                            # (D-277); without --report it is the one claude-pr-review.yml sends. `check` is the
+                            # (D-278); without --report it is the one claude-pr-review.yml sends. `check` is the
                             # job's last step: it reads the run's log and fails when no real review ran
 npm run mockups:index       # after an edit to design/mockups.html, or a rebase that touched it: design/mockups-index.md's
                             # line ranges, recomputed. It changes only the numbers, and names a row whose screen is gone

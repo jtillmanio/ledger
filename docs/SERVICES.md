@@ -155,7 +155,7 @@ to be changed in both.
 - **In Actions:** `CLAUDE_CODE_OAUTH_TOKEN`, set 2026-10-08 by
   `/install-github-app`. `claude-pr-review.yml` reviews a PR when it opens
   ready or leaves draft, and again when the label `review:again` is added; it
-  fails when no real review ran (D-277). `claude.yml` answers `@claude`
+  fails when no real review ran (D-278). `claude.yml` answers `@claude`
   in comments. Both skip, not fail, when the secret is missing.
 - **If it lapses:** the review job fails on authentication. Run
   `claude setup-token` and replace the secret.

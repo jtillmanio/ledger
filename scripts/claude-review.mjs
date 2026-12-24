@@ -1,4 +1,4 @@
-// Claude's pull request review (.github/workflows/claude-pr-review.yml, D-277):
+// Claude's pull request review (.github/workflows/claude-pr-review.yml, D-278):
 // writes the prompt and the model before the run, and checks after it that a review happened.
 //   node scripts/claude-review.mjs prompt <pr>            to $GITHUB_OUTPUT as `prompt` and `model`, or to the screen
 //   node scripts/claude-review.mjs prompt <pr> --report   for a merged pull request: findings in the
