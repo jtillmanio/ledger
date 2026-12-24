@@ -579,6 +579,18 @@ describe("the status control asks the dates (task 1.17b, D-131)", () => {
       expect(router.refresh).toHaveBeenCalledTimes(1);
     });
 
+    it("leaving with that toast up and a date control open refreshes once, not never", async () => {
+      act(() => root.unmount());
+      root = createRoot(container);
+      renderBook({ status: "to_read", start: true });
+      await click(container.querySelector('[aria-label^="Start reading"]')!);
+      await expand();
+      await click(button("Read"));
+      router.refresh.mockClear();
+      act(() => root.render(<UndoProvider>{null}</UndoProvider>)); // the row goes; the toast stays
+      expect(router.refresh).toHaveBeenCalledTimes(1);
+    });
+
     it("leaving with Started still open (the book's sheet closed on it) refreshes the page behind", async () => {
       router.refresh.mockClear();
       await click(button("Reading"));

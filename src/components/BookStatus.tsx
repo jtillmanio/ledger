@@ -287,12 +287,13 @@ export default function BookStatus({
     owed.current = false;
     router.refresh();
   }
-  // Leaving with it owed (the book's sheet closed on *Started*) still refreshes the list behind.
+  // Leaving with it owed (the book's sheet closed on *Started*) still refreshes the list behind, at once: with the
+  // row gone, a one-tap start's toast has nothing left to open.
   const settleUp = useRef(refreshOwed);
   useEffect(() => {
     settleUp.current = refreshOwed;
   });
-  useEffect(() => () => settleUp.current(), []);
+  useEffect(() => () => settleUp.current(true), []);
 
   /**
    * Close the date control and, by default, put focus back on the button that opened it; then the refresh owed, at
