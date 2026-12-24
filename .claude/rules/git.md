@@ -179,7 +179,8 @@ can merge while behind. Before merging one that is, run `npm run drift --
 file both sides changed, a migration on each side, a dependency bump or
 shared code on `main`). Rebase a branch on `main` only then; after a rebase,
 push with `--force-with-lease`, never `--force`, and only to your own branch,
-and wait for `check` again.
+and wait for `check` again. After a clean rebase a short local check is enough
+(D-275; `/verify` § *After a clean rebase*).
 
 ## Project notes
 

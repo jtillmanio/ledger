@@ -24,6 +24,8 @@ npm run drift               # before merging a PR that is behind main: "merge as
                             # (exit 1) with why: a conflict, a file both changed, a migration on each side, a
                             # dependency bump or shared code on main. `-- <PR number>` checks that PR without
                             # checking it out; `-- --base <ref> --no-fetch` works offline
+npm run mockups:index       # after an edit to design/mockups.html, or a rebase that touched it: design/mockups-index.md's
+                            # line ranges, recomputed. It changes only the numbers, and names a row whose screen is gone
 npm run prune:merged        # list the local branches whose PR merged (its head holds the branch's tip) and their
                             # worktrees; `-- --apply` deletes them. A worktree with uncommitted or untracked files,
                             # a locked one and a branch with no merged PR stay; remote branches and test databases too

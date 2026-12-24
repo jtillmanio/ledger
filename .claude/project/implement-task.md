@@ -54,14 +54,19 @@
   `npm run drift` on the task branch (it fetches `origin/main` itself;
   `scripts/branch-drift.mjs`, `.claude/rules/git.md` § *Merging*).
   - **Exit 0, "merge as-is"**: push the close-out as usual.
-  - **Exit 1, "update first"**: `git rebase origin/main`. Then run
-    `verify.full` again (and the touched specs, w390-light and w360-light, when main's
-    changes or the rebase touched UI or a spec), and push with
-    `git push --force-with-lease origin <task-branch>`: never `--force`,
+  - **Exit 1, "update first"**: `git rebase origin/main`. Then run the short
+    check of `/verify` § *After a clean rebase* (D-275), or `verify.full` and
+    the touched specs when that section says the short one doesn't apply. Push
+    with `git push --force-with-lease origin <task-branch>`: never `--force`,
     never a branch that isn't this task's (`workflow.allowForceWithLease`).
-    CI runs again on the rebased head, and that run is the gate. Record it in
-    the Review log: `Drift R1 update first (behind 6; both changed
-    src/lib/plan.ts) → rebased | Verify R3 PASS | CI R3 PASS`.
+    CI runs again on the rebased head, and that run is the gate: it stands for
+    the `verify.full` ready gate after a short check. Record it in the Review
+    log: `Drift R1 update first (behind 6; both changed src/lib/plan.ts) →
+    rebased | short check PASS | CI R3 PASS`.
+  - **No `CI` run on a pushed head means the PR conflicts with `main`**:
+    GitHub starts none (Vercel and *Preview link* still run). Check with
+    `gh pr view <n> --json mergeable`, and rebase then rather than wait for
+    close-out.
   - **Before rebasing**, `git status --porcelain` must show nothing but
     files git ignores: changes that aren't this task's are the owner's work,
     so don't stash or commit them; stop and ask.
@@ -123,6 +128,22 @@
   dev server (`npm run dev`) reads `.env` `DATABASE_URL`. The owner allows the
   ticks, unticks and undos a UI check makes there, as long as it leaves the data
   as it found it (CLAUDE.md, *Stop and ask before*). Production is never touched.
+- **ui-verifier walks two widths; CI's screenshots show the rest (D-275).**
+  Tell it to walk the steps at phone-390 and desktop-1280, and add a width only
+  where the change has a layout of its own there (a media query, the tablet
+  rail). For the other `ui.viewports`, once the branch's CI run has passed,
+  `gh run download <run id> -p 'e2e-screens-*' -D <temp>/ci-screens` and look at
+  the changed screens yourself: every `screenshot()` a spec takes is there for
+  each width it ran at, light and dark, for 7 days. A changed screen or state
+  with no screenshot at a width gets one from ui-verifier. The two together are
+  what an AC asking for screenshots at each `ui.viewports` width needs.
+  - **In a worktree it may not get past sign-in**: a deny rule on `.env` can
+    refuse the passcode command. Don't look for another way to it. Use CI's
+    screenshots, and for a step no spec covers a throwaway
+    `test/e2e/zz-tmp-<n>.spec.ts`, run with `node scripts/test-files.mjs` (it
+    signs in with the suite's own passcode, on the test database) and deleted
+    after. Say in the PR that ui-verifier didn't run and the check wasn't
+    independent.
 - **Before Phase 2, check the model (attended only).** Compare the task's
   `model:` front matter with the model this session runs on (the system prompt
   names it). If they differ, stop before writing any code and say:

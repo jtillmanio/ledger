@@ -7,12 +7,13 @@ which greps the live file for `data-id="<id>"` and prints just that
 `<section>...</section>`, notes included.
 
 This table is for humans — which id is which screen. The scripts always
-compute the line range fresh from the file, so it can't go stale even if the
-line numbers below drift after an edit.
+compute the line range fresh from the file. The line numbers below are kept by
+`npm run mockups:index`: run it after an edit (`test/mockups-index.test.ts`
+fails until you do).
 
-| id | Screen | Approx. lines (v4 + Sept 2026, may drift) |
+| id | Screen | Lines |
 |---|---|---|
-| `home` | Comics dashboard — the Up next cover shelf and *Ready when you are* (roadmap 1.10); 360px and 834px frames (roadmap 1.8) | 1639–1715 |
+| `home` | Comics dashboard — the Up next cover shelf and *Ready when you are* (roadmap 1.10); 360px and 834px frames (roadmap 1.8) | 1639–2123 |
 | `runs` | Run list | 2126–2198 |
 | `spine` | Run detail — per-run "read in …" hints; spine v2 gutter, Hide read, covers, dates, next-issue strip; the two-line undo toast (desktop frame, roadmap 1.2); 360px and 834px frames (roadmap 1.8); the hero's span line, *Started Mar 2026* (task 1.17) | 2201–2387 |
 | `range` | Range marking; its undo toast in the two-line form (roadmap 1.2); the count with its optionals, *Adopt*'s fifth option *Original dates*, and the desktop anchor and pill (roadmap 1.1) | 2390–2492 |
