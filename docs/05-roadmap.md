@@ -6929,7 +6929,7 @@ it is converted.
     the hero first and it can't be dragged; the planning page's quarter
     lists four rows; *Even out*'s delta line counts the hero's 146k in the
     quarter; nothing writes a `reading_plan` row.
-- ☐ 5.46 **A finish puts nothing On deck past a subseries you aren't
+- ☑ 5.46 **A finish puts nothing On deck past a subseries you aren't
   following** · S. From TASK-248 (5.41, PR #458; owner, 2026-12-11, D-226).
   Since 5.41 a finish follows only the narrowest level with a book left, and
   that level set *Not following* (`off`) follows nothing wider (D-226). 5.36's
