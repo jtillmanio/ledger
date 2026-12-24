@@ -1,0 +1,107 @@
+---
+id: TASK-328
+title: 0.20b Test files that need no database run in parallel
+status: Draft
+depends_on: [TASK-327]
+size: S
+model: opus
+autonomy: attended
+ui: false
+plan_status: proposed
+planned_at_commit: 5c801393
+---
+
+# TASK-328 — 0.20b Test files that need no database run in parallel
+
+## Goal
+
+`npm test` gets faster again: files that never open a database stop waiting in line behind those that share one.
+
+## Context
+
+- Roadmap: `docs/05-roadmap.md` § 0.20b. Its **Check:** is AC-1, verbatim. Listed in `docs/06-tasklist.md` beside 0.20.
+- Architecture: `docs/02-architecture.md` § 8. Testing strategy.
+- **Measured 2026-12-23**: 97 of the 230 files (2,026 tests) don't mention `testSql`, `requireTestUrl` or `TEST_DATABASE_URL`. All of them passed with both database URLs unreachable: 18 to 23 s six at a time, against about 47 s in tests plus each file's start-up in a serial run. The whole suite: 412 s with 0.20's reset, 334 s with this as well and 0.20's six `TRUNCATE`s gone (one run each, under other sessions' load).
+- `src/db` reads `DATABASE_URL` when imported, and `test/global-setup.ts` loads `.env`, where that is the **development** database. A file sorted into the wrong project must not reach it.
+- Decisions: D-11 (`TEST_DATABASE_URL` only), D-141 (`verify.full` is the local gate).
+
+## Acceptance criteria
+
+- [ ] AC-1 (roadmap **Check:**, verbatim): `npm test` runs the files that need no database in parallel, then
+the rest one at a time, and the two together run every test `main` runs, with
+none newly skipped. A test holds that every test file is in exactly one of the
+two, and that a file naming `testSql`, `requireTestUrl` or
+`TEST_DATABASE_URL` is in the one-at-a-time one. A file in the parallel one
+that opens a connection fails with an error naming the no-database project, and
+reaches neither the test nor the development database. `npm test` passes five
+times in a row, and in two worktrees at once; the PR gives its time before and
+after, the two runs back to back, with the after the shorter.
+- [ ] AC-2: Given `TEST_DATABASE_URL` unset, or naming the same database as `DATABASE_URL`, `npm test` still refuses before any test file runs, in either project (expected: `scripts/lib/testdb.mjs`'s message and a non-zero exit).
+- [ ] AC-3: `node scripts/test-files.mjs` given one file of each kind runs both and passes, with no change to its command.
+
+## Out of scope
+
+- A database per worker (not chosen, roadmap 0.20).
+- Changing any test, or `scripts/lib/testdb.mjs`.
+- Running CI's vitest in shards.
+
+## Files likely touched
+
+- `vitest.config.ts`: the two projects
+- `scripts/lib/test-projects.mjs` (new): which project a file is in
+- `test/test-projects.test.ts` (new)
+- Docs: `docs/02-architecture.md` § 8, `docs/COMMANDS.md`, `.claude/project/test-runner.md` and `.claude/project/test-auditor.md` (the failure line's form)
+
+## Verification
+
+- Automated: `test/test-projects.test.ts` (new); the whole of `npm test`.
+- Manual: add a throwaway test file that imports `../src/db` and queries, run it, delete it → expected: it fails with `Caused by: Error: getaddrinfo ENOTFOUND this-file-runs-in-the-no-database-project.invalid`.
+
+## Follow-ups
+
+_Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+## Plan
+
+_Provisional: depends on TASK-327. This order matters: the timings compare against its result._
+
+**Steps**
+
+1. `scripts/lib/test-projects.mjs`: `usesDatabase(text)` is `/requireTestUrl|testSql|TEST_DATABASE_URL/`; `splitTestFiles(root)` walks `test/` and `src/` for `*.test.ts(x)` and returns `{ database, noDatabase }`; `NO_DATABASE_ENV` sets `TEST_DATABASE_URL` and `DATABASE_URL` to two different databases on `this-file-runs-in-the-no-database-project.invalid`. A file that only mentions a name lands in `database`: slower, never unsafe.
+2. `vitest.config.ts`: keep `resolve` and `globalSetup` at the root, and replace `include` and `fileParallelism` with `projects`, both `extends: true`:
+   - `no-database`: `include: noDatabase`, `fileParallelism: true`, `maxWorkers: Math.min(6, availableParallelism())`, `env: NO_DATABASE_ENV`, `sequence: { groupOrder: 0 }`;
+   - `database`: `include: database`, `fileParallelism: false`, `sequence: { groupOrder: 1 }`, with the comment on why.
+   `env` also reaches child processes a test starts, and `loadDotEnv` never overrides a variable already set.
+3. `test/test-projects.test.ts` (below).
+4. Docs: "one file at a time" in `docs/02-architecture.md` § 8; `docs/COMMANDS.md` (`npx vitest run --project no-database` needs no database running, only the URL set); the two `.claude/project` files: a failure now reads `FAIL  |database| test/x.test.ts > …`.
+5. Time `npm test` before and after, back to back, then the five runs and the two-worktree run.
+
+**Files**: the three code files and four docs above.
+
+**Test strategy**
+
+- AC-1: `test-projects.test.ts`: the two lists don't overlap and together equal an independent listing of the test files; every file naming one of the three is in `database`; the resolved config gives `no-database` both unreachable URLs, and they pass `checkTestUrl` as two different databases. The manual step proves the error. Totals compared with `main`'s.
+- AC-2: run `npm test` with the variable set empty, and with both URLs equal; record both outputs in the Review log.
+- AC-3: `node scripts/test-files.mjs test/format.test.ts test/follows.test.ts`.
+
+**Risks / open questions**
+
+- `review-table.test.tsx` alone takes about 8 s and sets the parallel project's floor.
+- A timing-sensitive test could flake with six files at once: five runs are the check. Lower `maxWorkers` before touching a test.
+
+**Size check**: S, three code files in one layer.
+
+## Review log
+
+_Filled by /implement-task. One line per round._
+
+## Blocked
+
+_Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
+
+## Metrics
+
+- Verify rounds:
+- Review rounds:
+- First-pass AC FAILs:
+- Plan revisions after approval:
