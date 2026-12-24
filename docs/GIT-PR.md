@@ -196,3 +196,22 @@ End it with the attribution line the session gives you. Then watch CI with
 commit. Tell the owner the PR is ready only once every check in *Test on the
 branch* has passed.
 
+## The protect-main ruleset
+
+`main` is protected by the repository ruleset `protect-main` (2026-11-20,
+possible since the repo went public): no deletion, no force push, linear
+history, a PR with squash as the only merge method and every review thread
+resolved, and the `check` (GitHub Actions) and `Vercel` checks green. Its
+bypass list is empty on purpose: Claude runs `gh` as the owner, so an admin
+bypass would be Claude's too. Branches need not be up to date with `main`
+(`.claude/rules/git.md` § *Merging*). Keep the `Bash(...)` and
+`PowerShell(...)` deny rules in `.claude/settings.json` anyway: they stop
+Claude before GitHub has to.
+
+`npm run drift -- <PR number>` says "update first" for a conflict, a file both
+sides changed, a migration on each side, or a dependency bump or shared code on
+`main`. `/implement-task` runs it at close-out, before the close-out push, and
+rebases when it says so (owner, 2026-11-20; the ready gate "Up to date enough
+with main", `.claude/project/implement-task.md` § *Check drift at close-out*).
+The owner's drift check before merging stays: `main` can move after close-out.
+A merged Dependabot bump is not live until Release runs.

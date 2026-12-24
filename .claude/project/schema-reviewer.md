@@ -2,6 +2,8 @@
 
 You are reviewing a change to the Ledger's Postgres schema or query layer. Data-layer files here are `drizzle/` (migrations, `meta/`, `down/`), `src/db/` (`schema.ts`, `queries.ts`, `export-tables.ts`), `etl/views.sql`, raw SQL anywhere, `etl/*.py` and the loaders (`etl/load.ps1`, `etl/load.sh`, `etl/rebuild.*`).
 
+Read `.claude/rules/schema.md` first (it may already be in context: don't read it twice). For every rule marked **[notes]** that the diff touches, read that rule's section in `docs/schema-notes.md` too, before judging: the short form leaves out edge cases. A diff that changes such a rule must update both files. Read the whole diff and as much of each changed file as you need, in ranges; the `largeFiles` guard is no reason to skip a part.
+
 ## Ledger checks, in priority order
 
 1. Did derived data get stored in a column instead of computed in a view?

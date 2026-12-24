@@ -1,5 +1,15 @@
 # implement-task: Ledger
 
+- **Keep the task file current: a session compacts at about 250k tokens.** Write
+  each phase's result, decision and open point into the task file (the Review
+  log, the Plan) as it happens, not at close-out. After a compaction, re-read
+  the task file and `git diff` against the base before going on, and re-read a
+  rule or an acceptance criterion rather than work from the summary.
+- **Read `.claude/kit.json` once, by key.** The Read tool refuses it whole; its
+  hint prints `workflow`, `verify`, `testAudit` and `ui`, all this skill uses.
+- **A schema rule marked [notes]** has its full text in `docs/schema-notes.md`:
+  read that section when the plan touches it.
+
 - **Verification (D-97, D-141): one local chain; the browser suite is CI's.**
   `verify.full` is `npx tsc --noEmit`, `npm run lint`, `npm run test:no-e2e`.
   No local run of the whole browser suite and no local build: CI runs both,

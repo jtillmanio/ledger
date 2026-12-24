@@ -5,20 +5,27 @@ Personal media ledger replacing two Google Sheets: about 10,131 comic issues in
 books (extract of 2026-10-25; re-count from a fresh extract, never trust these).
 Single user, single-user schema (D-91; the old `user_id` columns go in 6.18).
 
-`docs/STATUS.md` is where we are now. The planning docs are in the kit's
-layout: `docs/01-product.md` (the brief and the feature index, F-nn),
-`docs/02-architecture.md`, `docs/03-data-model.md` (why the schema looks like
-this: decisions 2.1–2.22), `docs/04-design.md` (the styling blueprint, the UX
-floor, the interface rules), `docs/05-roadmap.md` (the backlog: every entry and
-its **Check:**) and `docs/06-tasklist.md` (milestones M1–M26, the entries in
-build order). `docs/HANDOFF.md` is full context, `docs/DIAGRAMS.md` visual;
-`docs/archive/` holds the superseded TASKS, FEATURES, ARCHITECTURE and DESIGN.
+`docs/STATUS.md` is where we are now; *Project docs* below maps the rest.
+`docs/HANDOFF.md` is full context, `docs/DIAGRAMS.md` visual.
 `docs/SERVICES.md` lists every outside service, its account and where each key
 is stored: names only, never values (the repo is public). A change that adds,
 moves or retires a key updates it in the same PR.
 `docs/START-HERE.md` is the human's runbook: don't run its commands unless
-asked. Large docs are guarded (`largeFiles` in `.claude/kit.json`): grep for
-the section, then read it with offset and limit.
+asked.
+
+## Reading cheaply
+
+Everything read stays in the session and is paid for again on every later call.
+
+- Grep first, then Read the part you need with offset and limit. Files in
+  `largeFiles` (`.claude/kit.json`) are guarded; the hint says how to read them.
+  The guard is on the Read tool only: don't get round it with `cat` or `sed`.
+- One file per shell read, about 200 lines at most. Send long command output to
+  a log in the temp folder and read its end or the failing part.
+- Don't read a file again that is still in context and unchanged.
+- Make calls that don't depend on each other in one message.
+- **None of this limits a check.** A reviewer or auditor reads the whole diff
+  and as much of each changed file as the judgement needs, in ranges.
 
 ## Which document wins (D-1)
 
@@ -36,29 +43,26 @@ and until then the current code wins. Every canonical row count comes from a
 fresh `etl/extract.py` run: correct the prose, never the extract.
 
 Outside the list: `design/mockups.html` is authoritative for layout and copy
-and beats a task description. The styling blueprint (D-31: `design/STYLE_GUIDE.md`,
-`design/tokens.css`, the `design/*.dc.html` spec pages) beats the mockup on
-tokens, type, elevation, motion, telescope and plan-rail geometry and component
-states. The feel pass (D-40: `design/STYLE_GUIDE.md` §14–§16 and
-`design/Ledger Feel Review.dc.html`) also beats the mockup on layout and copy
-for what it draws: dashboards, the mark sequence, empty and caught-up states,
-completion, the 768px tablet and desktop at 1024px and up.
+and beats a task description. The styling blueprint (D-31:
+`design/STYLE_GUIDE.md`, `design/tokens.css`, the `design/*.dc.html` spec
+pages) beats the mockup on tokens, type, elevation, motion, telescope and
+plan-rail geometry and component states. The feel pass (D-40:
+`design/STYLE_GUIDE.md` §14–§16, `design/Ledger Feel Review.dc.html`) beats it
+on layout and copy too for what it draws: dashboards, the mark sequence, empty
+and caught-up states, completion, the 768px tablet and desktop at 1024px and up.
 
 `docs/06-tasklist.md`, `docs/CLAUDE-CODE-PROMPTS.md`, `docs/START-HERE.md`,
 `docs/OWNER-CHECKLIST.md` and `docs/STATUS.md` rank **below**
-`docs/05-roadmap.md`: where they disagree with a roadmap entry, the entry wins
-and the disagreement is a bug to report. `docs/archive/` ranks below
-everything: it is history.
+`docs/05-roadmap.md`: where they disagree, the entry wins and it is a bug to
+report. `docs/archive/` ranks below everything.
 
 Development is on Windows in PowerShell. Prefer `py` over `python` and
 `.\etl\load.ps1` over `etl/load.sh`. psql `\copy` paths need forward slashes.
 
 ## Project docs
 
-Every kit skill and agent reads this table to find project documents (mapped
-by `/adopt`, 2026-10-08, with `docs/kit-adoption.md` holding the inventories;
-moved to the kit's document layout 2026-10-21). `—` means the project has no
-such document.
+Every kit skill and agent reads this table to find project documents
+(`docs/kit-adoption.md` holds the inventories).
 
 | Role | Path |
 |---|---|
@@ -90,27 +94,22 @@ suites) is in `docs/COMMANDS.md`.
 
 ```powershell
 npm run dev                 # local, needs .env
-npm run clean:dev           # delete .next/dev when next dev reloads in a loop (test:e2e does it itself)
-npm test                    # vitest; needs TEST_DATABASE_URL (never DATABASE_URL), refuses without it
-npm run test:no-e2e         # every suite but the browser one: verify.full's, after every fix (D-141)
-npm run test:all            # test:no-e2e, then a build and the core browser projects: by hand only (D-141)
-npm run test:e2e            # Playwright + axe in Chromium on the TEST database, the core projects (D-80); stop npm run dev first; needs `npx playwright install chromium` once
+npm run clean:dev           # when next dev reloads in a loop
+npm test                    # vitest; needs TEST_DATABASE_URL (never DATABASE_URL)
+npm run test:no-e2e         # every suite but the browser one: verify.full's (D-141)
+npm run test:e2e            # Playwright + axe, core projects, TEST database; stop npm run dev first
 npm run test:e2e:full       # the same at every width, light and dark: what CI runs
-npm run test:db:reset       # rebuild the TEST database: drizzle-kit migrate, then etl/views.sql
+npm run test:db:reset       # rebuild the TEST database: migrate, then etl/views.sql
 npm run lint                # eslint, zero warnings
 npx tsc --noEmit            # typecheck
 npm run db:generate         # after editing src/db/schema.ts
-npm run db:refresh          # development (.env) := a copy of production, then migrate + views; asks first;
-                            # needs NEON_API_KEY, NEON_PROJECT_ID in .env; `-- --dry-run` names the branch
-npm run extract             # etl/extract.py with every sidecar CSV; clears seed/ first;
-                            # reports prereq cycles, `-- --fail-on-cycle` exits non-zero on one
-npm run enrich:books        # Hardcover details for the books (by Calibre ISBN) into etl/data/book_details.csv;
-                            # needs HARDCOVER_API_TOKEN; `-- --dry-run` first (100 books, writes nothing), then extract
-npm run calibre             # the Calibre library (CALIBRE_LIBRARY) into etl/data/calibre_books.csv, read-only;
-                            # `-- --dry-run` first (match rate, writes nothing); then extract, enrich:books, extract
-npm run rebuild             # drop, migrate, extract, load (.env); asks first, refuses when LEDGER_LIVE=true
-npm run extract:comics      # the comics seed only (Comics.xlsx and its sidecars); books files untouched (1.29)
-npm run load:comics         # replace the comics tables only (.env); asks first, refuses when LEDGER_COMICS_LIVE=true
+npm run db:refresh          # development := a copy of production; asks first
+npm run extract             # etl/extract.py with every sidecar CSV; clears seed/ first
+npm run enrich:books        # Hardcover details; `-- --dry-run` first, then extract
+npm run calibre             # the Calibre library, read-only; `-- --dry-run` first
+npm run rebuild             # drop, migrate, extract, load (.env); asks first
+npm run extract:comics      # the comics seed only (1.29)
+npm run load:comics         # replace the comics tables only (.env); asks first
 ```
 
 `.claude/kit.json` is the single source of truth for the verification
@@ -120,11 +119,13 @@ keep it in sync with `docs/COMMANDS.md`.
 ## Where the domain rules live
 
 Each rule has one home. Data-model rules are in `.claude/rules/schema.md`
-(loads for `src/db/`, `etl/`, `drizzle/`, `seed/`); design and UI rules in
+(loads for `src/db/`, `etl/`, `drizzle/`, `seed/`), and the full text of its
+**[notes]** rules in `docs/schema-notes.md`; design and UI rules in
 `.claude/rules/ui.md` (loads for `src/app/`, `src/components/`, `design/`). A
-rules file loads only when one of its files is opened with Read, so **read the
-matching rules file yourself when planning or reviewing a task that touches
-those paths**. The Hard rules below are the checklist a reviewer enforces.
+rules file loads by itself once you Read a file it covers. **Planning or
+reviewing a task that touches those paths, read the matching rules file
+yourself unless it is already in context.** The Hard rules below are the
+checklist a reviewer enforces.
 
 ## Non-obvious rules
 
