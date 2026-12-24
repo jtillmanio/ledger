@@ -6,6 +6,7 @@ import Sheet, { useSheetClose } from "@/components/Sheet";
 import { useUndo } from "@/components/Undo";
 import type { QuarterRebalance, Rebalance } from "@/app/api/plan/rebalance/route";
 import { quarterName } from "@/lib/format";
+import { opensLabel, refusal } from "@/lib/plan-open";
 
 /** What a peer posts: `next`, `on_deck`, `even` or `accept` (`POST /api/plan/rebalance`, TASK-066). */
 type Action = "next" | "on_deck" | "even" | "accept";
@@ -77,6 +78,7 @@ type QuarterAction = "next" | "on_deck" | "keep";
  * *Rebalance Q4 2026*: three peers, each a row with what it does in numbers and one button of one class and one
  * size. The books that move are the quarter's past what its days left hold, its last-ranked (D-37). A move pushes
  * its Undo; any of the three refreshes the page and closes the sheet. Nothing here is red, and nothing says *behind*.
+ * While the next quarter isn't open yet (task 5.34b, D-210) its peer is off and says the day it opens.
  */
 export function QuarterRebalanceBody({ period }: { period: string }) {
   const close = useSheetClose();
@@ -118,6 +120,8 @@ export function QuarterRebalanceBody({ period }: { period: string }) {
   const nextName = quarterName(next.period);
   const longest = overage.longestFirst.map((bookId) => byId.get(bookId)!).filter(Boolean);
   const none = "Every book past what fits is already started. Started books aren’t moved.";
+  // With nothing to move, the day it opens would change nothing: `none` is the reason then.
+  const opens = count && next.opensOn ? `Opens ${opensLabel(next.opensOn)}. ${nextName} takes no books until then.` : undefined;
 
   async function act(action: QuarterAction) {
     if (busy) return;
@@ -129,7 +133,7 @@ export function QuarterRebalanceBody({ period }: { period: string }) {
         if (problem) { setError(problem); return; }
       } else {
         const res = await fetch("/api/plan/rebalance", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ action, period }) });
-        if (!res.ok) { setError("Couldn't do that."); return; }
+        if (!res.ok) { setError(await refusal(res, "Couldn't do that.")); return; }
         const { undo } = await res.json() as { undo: unknown };
         push({
           label: `Moved ${books(count)} to ${action === "next" ? nextName : "On deck"}`,
@@ -149,11 +153,11 @@ export function QuarterRebalanceBody({ period }: { period: string }) {
     }
   }
 
-  const peers: { action: QuarterAction; title: string; delta: string; go: string; reason?: string }[] = [
+  const peers: { action: QuarterAction; title: string; delta: string; go: string; reason?: string; closed?: boolean }[] = [
     {
       action: "next", title: `Move the rest into ${nextName}`,
-      delta: count ? `${name} ${k(pace.left)} left → ${k(pace.left - moving)}. ${nextName} then holds ${books(next.books + count)}.` : none,
-      go: `Move ${k(moving)}`, reason: count ? undefined : none,
+      delta: opens ?? (count ? `${name} ${k(pace.left)} left → ${k(pace.left - moving)}. ${nextName} then holds ${books(next.books + count)}.` : none),
+      go: `Move ${k(moving)}`, reason: opens ?? (count ? undefined : none), closed: opens !== undefined,
     },
     {
       action: "on_deck", title: "Move it to On deck",
@@ -174,7 +178,7 @@ export function QuarterRebalanceBody({ period }: { period: string }) {
       <p className="lede">{name} has {k(pace.left)} left to read; about {k(pace.fits)} fits in the days left.</p>
       <ul className="rb-opts">
         {peers.map((p) => (
-          <li key={p.action} className="rb-opt" data-action={p.action}>
+          <li key={p.action} className="rb-opt" data-action={p.action} data-closed={p.closed || undefined}>
             <div className="rb-text">
               <p className="rb-title" id={`${id}-${p.action}-t`}>{p.title}</p>
               <p className="rb-delta" id={`${id}-${p.action}-d`}>{p.delta}</p>
@@ -220,7 +224,8 @@ export default function RebalanceButton({ year, className = "btn sm" }: { year: 
  * shrink the plan. Each is a row with what it does in numbers (the before/after delta, from
  * `GET /api/plan/rebalance`) and one button, all four of one class and one size, so none reads as the
  * recommended one. A move or an even-out pushes its Undo; any of the four refreshes the page and closes the
- * sheet. Amber is the page's; nothing here is red, and nothing says *behind*.
+ * sheet. Amber is the page's; nothing here is red, and nothing says *behind*. *Even out the quarters* is off, and says
+ * why, while any of the year's quarters isn't open yet (task 5.34b): books planned there before stay where they are.
  */
 export function RebalanceBody({ year }: { year: number }) {
   const close = useSheetClose();
@@ -262,6 +267,9 @@ export function RebalanceBody({ year }: { year: number }) {
   const longest = overage.longestFirst.map((bookId) => byId.get(bookId)!).filter(Boolean);
   const quarterTotal = quarters.reduce((s, q) => s + q.plannedWords, 0);
   const none = "All books over the quarter’s limit are already started. Started books aren’t moved.";
+  // The last to open is the day all four are.
+  const last = quarters.findLast((q) => q.opensOn);
+  const opens = last?.opensOn ? `Not until every quarter is open: Q${last.quarter} opens ${opensLabel(last.opensOn)}.` : undefined;
 
   async function act(action: Action) {
     if (busy) return;
@@ -297,7 +305,7 @@ export function RebalanceBody({ year }: { year: number }) {
     }
   }
 
-  const peers: { action: Action; title: string; delta: string; go: string; reason?: string }[] = [
+  const peers: { action: Action; title: string; delta: string; go: string; reason?: string; closed?: boolean }[] = [
     {
       action: "next", title: `Move the overage into ${next.year}`,
       delta: count ? `${year} ${k(decision.plannedWords)} → ${k(after)}. ${next.year} then holds ${books(next.books + count)}.` : none,
@@ -312,8 +320,8 @@ export function RebalanceBody({ year }: { year: number }) {
     },
     {
       action: "even", title: "Even out the quarters",
-      delta: `Q1–Q4: ${quarters.map((q) => n(q.plannedWords)).join(" · ")} → ${even.map(n).join(" · ")}. Same books, same ${k(quarterTotal)}.`,
-      go: "Even out",
+      delta: opens ?? `Q1–Q4: ${quarters.map((q) => n(q.plannedWords)).join(" · ")} → ${even.map(n).join(" · ")}. Same books, same ${k(quarterTotal)}.`,
+      go: "Even out", reason: opens, closed: opens !== undefined,
     },
     {
       action: "accept", title: `Accept ${year} as a stretch year`,
@@ -327,7 +335,7 @@ export function RebalanceBody({ year }: { year: number }) {
       <p className="lede">{year} is {k(decision.plannedWords)} against {k(decision.capacity)} a year: over by {k(decision.plannedWords - decision.capacity)}.</p>
       <ul className="rb-opts">
         {peers.map((p) => (
-          <li key={p.action} className="rb-opt" data-action={p.action}>
+          <li key={p.action} className="rb-opt" data-action={p.action} data-closed={p.closed || undefined}>
             <div className="rb-text">
               <p className="rb-title" id={`${id}-${p.action}-t`}>{p.title}</p>
               <p className="rb-delta" id={`${id}-${p.action}-d`}>{p.delta}</p>

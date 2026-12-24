@@ -6469,7 +6469,7 @@ it is converted.
     dashboard line opens the plan sheet on 2027-Q1 with *On deck* first;
     nothing resolves to `--danger`; axe passes.
 
-- ☐ 5.34b **The rebalance sheet draws the quarters that aren't open yet** · S.
+- ☑ 5.34b **The rebalance sheet draws the quarters that aren't open yet** · S.
   From TASK-212 (5.34, PR #418; D-210, D-211). TASK-211 drew closed quarters
   on the picker, the plan page, the rail and *Place them*, and TASK-212 on
   the planning sheet's year chips. Two places still offer a closed quarter,

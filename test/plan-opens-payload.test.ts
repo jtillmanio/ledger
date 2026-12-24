@@ -3,7 +3,9 @@
 // picker's chips (`GET /api/plan?firstYear=`) and *Place them* (`GET /api/plan?unplaced=`) answer
 // `opensOn` on every quarter: the day it opens while it is closed, null once it takes books. N is
 // `reading_settings.plan_opens_weeks` (default 2). The pure rule is test/plan-open.test.ts; the screens
-// drawing it are test/plan-picker-closed.test.tsx, test/plan-page.test.tsx and the browser specs.
+// drawing it are test/plan-picker-closed.test.tsx, test/plan-page.test.tsx and the browser specs. The rebalance
+// sheet's answers (`GET /api/plan/rebalance`) carry them too (task 5.34b, TASK-315): on the next quarter for the
+// quarter you're in, on each quarter for a year; its screen is test/rebalance-closed.test.tsx.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";
 import { testSql, truncateAll } from "./db";
@@ -24,12 +26,14 @@ vi.mock("@/lib/finish-date", async (orig) => ({
 
 const sql = testSql();
 let planRoute: typeof import("../src/app/api/plan/route");
+let rebalanceRoute: typeof import("../src/app/api/plan/rebalance/route");
 let appSql: { end: () => Promise<void> };
 
 beforeAll(async () => {
   // src/db reads DATABASE_URL at import time: point it at the TEST database first.
   process.env.DATABASE_URL = requireTestUrl();
   planRoute = await import("../src/app/api/plan/route");
+  rebalanceRoute = await import("../src/app/api/plan/rebalance/route");
   appSql = (await import("../src/db")).sql;
 });
 
@@ -98,5 +102,52 @@ describe("Place them's quarters carry the same days", () => {
   it("GET ?unplaced=2027 on 2026-12-18: Q1 open, Q2-Q4 with their days", async () => {
     const body = await get("unplaced=2027") as { quarters: Quarter[] };
     expect(body.quarters.map((q) => q.opensOn)).toEqual([null, "2027-03-18", "2027-06-17", "2027-09-17"]);
+  });
+});
+
+describe("the rebalance sheet's answers carry them (task 5.34b, TASK-315)", () => {
+  const sheet = async (query: string) => {
+    const res = await rebalanceRoute.GET(new Request(`http://ledger.test/api/plan/rebalance?${query}`));
+    expect(res.status).toBe(200);
+    return res.json();
+  };
+  const post = (body: unknown) => rebalanceRoute.POST(new Request("http://ledger.test/api/plan/rebalance", { method: "POST", body: JSON.stringify(body) }));
+  /** What *Move the rest into Q1 2027* is told, on the quarter you're in. */
+  const next = async () => (await sheet("period=2026-Q4") as { next: { period: string; books: number; opensOn: string | null } }).next;
+  /** Each of 2027's quarters' days, Q1 to Q4. */
+  const days = async () => (await sheet("year=2027") as { quarters: Quarter[] }).quarters.map((q) => q.opensOn);
+  const plan = async (id: string, words: number, period: string, ordinal: number) => {
+    await sql`INSERT INTO books (id, title, word_count, word_count_source) VALUES (${id}, ${id}, ${words}, 'stated')`;
+    await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${USER}, ${id}, 'to_read')`;
+    await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${USER}, ${id}, ${period}, ${ordinal})`;
+  };
+
+  it("N = 2: on 2026-12-01 the next quarter opens 18 Dec; on 2026-12-18 it is open (AC-1)", async () => {
+    clock.day = "2026-12-01";
+    expect(await next()).toEqual({ period: "2027-Q1", books: 0, opensOn: "2026-12-18" });
+    clock.day = "2026-12-18";
+    expect(await next()).toEqual({ period: "2027-Q1", books: 0, opensOn: null });
+  });
+
+  it("the weeks changed in Settings so it is open today: the next answer says so (AC-3)", async () => {
+    clock.day = "2026-12-05";
+    expect((await next()).opensOn).toBe("2026-12-18");
+    await sql`INSERT INTO reading_settings (user_id, plan_opens_weeks) VALUES (${USER}, 4)`;
+    expect((await next()).opensOn).toBeNull();
+    await sql`UPDATE reading_settings SET plan_opens_weeks = 0 WHERE user_id = ${USER}`;
+    expect((await next()).opensOn).toBe("2027-01-01");
+  });
+
+  it("a year's quarters carry their days, and once none has one Even out is never refused (AC-2)", async () => {
+    expect(await days()).toEqual([null, "2027-03-18", "2027-06-17", "2027-09-17"]);
+    for (const [i, id] of ["a", "b", "c", "d"].entries()) await plan(id, 100_000, "2027-Q1", i + 1);
+    clock.day = "2027-09-16";
+    expect(await days()).toEqual([null, null, null, "2027-09-17"]);
+    expect((await post({ action: "even", year: 2027 })).status).toBe(409);
+    clock.day = "2027-09-17";
+    expect(await days()).toEqual([null, null, null, null]);
+    expect((await post({ action: "even", year: 2027 })).status).toBe(200);
+    const rows = await sql`SELECT book_id, period FROM reading_plan WHERE user_id = ${USER} ORDER BY period`;
+    expect(rows.map((r) => [r.book_id, r.period])).toEqual([["a", "2027-Q1"], ["b", "2027-Q2"], ["c", "2027-Q3"], ["d", "2027-Q4"]]);
   });
 });
