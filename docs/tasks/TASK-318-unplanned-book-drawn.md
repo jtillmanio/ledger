@@ -27,6 +27,9 @@ When a book you didn't plan is taking room this quarter, you can see it there, i
 - **Never** draggable, offered a move, ranked, or given a hue: a book's hue marks a planned block.
 - The browser suite is near its ceiling (D-161, 6 min a shard): prove in vitest what vitest can, and read CI's `e2e-budget` summary.
 - Decisions: D-224, D-138, D-119. Rules: `.claude/rules/ui.md`. Design: `design/mockups.html` § `bdash`, § `plan`; geometry in `design/Plan Rail Spec.dc.html` (protected). Hard rule 6.
+- *From TASK-317 (5.45b, PR #561):* read the books with `unplannedInHand(userId, period)` (`src/db/queries.ts`): title, author, words left (null when unknown), `estimated` and the quarter, in the order to draw them. `quarterBlocks`, `planRail` and `planRows` still answer planned books only.
+- *From TASK-317 (5.45b, PR #561):* a book finished unplanned doesn't join the quarter's read count, as today (settled at TASK-317's plan), so the grey row goes with the finish and *1 of 4 read* becomes *1 of 3 read*.
+- *From TASK-317 (5.45b, PR #561), open question for the plan:* the Check asks `npm run test:e2e` for *Even out*'s line, but on the real date the sheet replaces that line with *Not until every quarter is open* until the middle of September (5.34b). TASK-317 proves it in `test/even-out-unplanned.test.tsx` with every quarter open. Does that clause of the Check move to `npm test` before 5.45b is ticked?
 
 ## Acceptance criteria
 

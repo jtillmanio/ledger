@@ -7771,6 +7771,28 @@ it is converted.
     still Read with that reread. With nothing planned in between, both undos
     work as today.
 
+- ☐ 5.68 **Even out leaves the quarters already over alone** · S. From 5.45b
+  (TASK-317, PR #561). *Even out the quarters* spreads the year over all four
+  quarters, and since 5.34b it is on only once every quarter is open, so in
+  the year you're in that is from the middle of September: it then puts books
+  still to read into Q1 and Q2, which are over, where they count against
+  nothing you can still read. In that year, spread the books still to read
+  over the quarter you're in and the later ones, and leave the rest where it
+  is. A later year is as today. **Stop and ask at plan time:** what a book
+  left unread in a quarter that is over does (5.35's review decides it;
+  proposed: it stays). The same work settles a second gap: with a book in two
+  of the year's quarters (read in one, a reread planned in another, 5.26) the
+  sheet shows *Even out*'s figures and the write then refuses (409). Say so
+  before the press. Not a cutover gate. Depends on 5.45b and 5.34b.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: with today 2026-09-20, N = 2, a minute a day (so 2026 is over)
+    and four To read books of 100k, three in 2026-Q3 and one in 2026-Q4,
+    *Even out*'s line and the layout it writes put two books, 200k, in each of
+    Q3 and Q4 and none in Q1 or Q2, in the same order. With a book in both
+    2026-Q3 (read) and 2026-Q4 (a planned reread) on that day, *Even out* is
+    `aria-disabled`, its reason says a book is in two of the year's quarters,
+    and a press sends no request.
+
 ---
 
 ## Phase 6 — Polish, in any order

@@ -1,7 +1,7 @@
 ---
 id: TASK-317
 title: 5.45b The book in hand you didn't plan is drawn where it takes room (1 of 2) — the reads and Even out
-status: In progress
+status: Review
 depends_on: [TASK-254, TASK-315]
 size: M
 model: opus
@@ -39,11 +39,11 @@ button, and *1 of 4 read*; the plan rail's column for the quarter lists
 the hero first and it can't be dragged; the planning page's quarter
 lists four rows; *Even out*'s delta line counts the hero's 146k in the
 quarter; nothing writes a `reading_plan` row.
-- [ ] AC-2: Given two books in hand with no plan row, both are answered, each with its words left, in the order `plan_overage_on` runs them.
-- [ ] AC-3: Given the quarter's rows and the unplanned books, their words add up to `plan_capacity`'s `planned_words` for that quarter.
-- [ ] AC-4: Given an unplanned book in hand, *Even out*'s preview and the layout it then writes give the same words in every quarter.
-- [ ] AC-5: Given a book in hand that is planned, or a quarter you're not in, no unplanned book is answered.
-- [ ] AC-6: Given an unplanned book with no word count and no page count, it is answered with no words and adds nothing to any total.
+- [x] AC-2: Given two books in hand with no plan row, both are answered, each with its words left, in the order `plan_overage_on` runs them.
+- [x] AC-3: Given the quarter's rows and the unplanned books, their words add up to `plan_capacity`'s `planned_words` for that quarter.
+- [x] AC-4: Given an unplanned book in hand, *Even out*'s preview and the layout it then writes give the same words in every quarter.
+- [x] AC-5: Given a book in hand that is planned, or a quarter you're not in, no unplanned book is answered.
+- [x] AC-6: Given an unplanned book with no word count and no page count, it is answered with no words and adds nothing to any total.
 
 ## Out of scope
 
@@ -66,6 +66,13 @@ quarter; nothing writes a `reading_plan` row.
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- *Even out* puts books still to read into quarters that are already over, in the year you're in → docs/05-roadmap.md § 5.68 (new); docs/06-tasklist.md § M17 (and § Coverage counts, § Features → milestones: F-23)
+- With a book in two of the year's quarters, the sheet shows *Even out*'s figures and the write then refuses (schema review; there before this task) → docs/05-roadmap.md § 5.68 (new)
+- The read to use, and the settled read count, for the task that draws the book → docs/tasks/TASK-318-unplanned-book-drawn.md § Context
+- The Check asks the browser suite for a line that isn't on the sheet for most of the year (spec review) → docs/tasks/TASK-318-unplanned-book-drawn.md § Context
+- Candidate decision: how *Even out* counts the unplanned book, and that one finished unplanned stays out of the read count → docs/OWNER-CHECKLIST.md § Approvals from follow-ups
+- AC-2's *in the order `plan_overage_on` runs them*: that function gives these books no order among themselves (spec review) → not tracked: settled at plan (day started, then title), and tested
 
 ## Plan
 
@@ -109,7 +116,11 @@ _Approved by the owner at the invocation, 2026-12-24 ("approve plan with recomme
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 FAIL (`e2e-guard.test.ts`: Playwright's shared transform cache in the temp folder couldn't be opened; the file passed alone) → R2 PASS → R3 PASS (close-out tree) | Spec R1 APPROVE | Schema R1 APPROVE (2 minors taken: a test, a comment) | Audit R1 PASS (2 optional gaps closed) | CI R1 PASS (run 51609060832, every area) | PR review R1 no issues, but its job failed for opening no file | Close-out check CHANGES (5.68's proposed Check proved nothing as worded) → reworded as proposed
+
+AC-1 stays unticked: its drawing is TASK-318's. This part's clauses (*Even out*'s line, no `reading_plan` row) are proven.
+
+The worktree's test database is `ledger_test_10`, made for this task: `ledger_test_2` to `_9` were all claimed by other worktrees.
 
 ## Blocked
 
@@ -117,7 +128,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 3
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0

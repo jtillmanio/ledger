@@ -608,6 +608,13 @@ and notes where it went.
       of quarters already planned)
       *after the switch:* the rule is built and written in the plan of TASK-315; only recording it waits, and
       nothing in the final load depends on it
+- [ ] Record a decision in `docs/review/decisions.md` (next free D-n, amending D-148 (5), following D-224)
+      (from TASK-317, 5.45b, PR #561): *Even out the quarters* counts a book in hand you didn't plan. Its words
+      left stay in the quarter you're in and the planned books are spread so the four totals come out even with
+      it; one bigger than a quarter's share has that quarter to itself. A book finished unplanned doesn't join
+      the quarter's read count. Rejected: spreading the planned books as before and adding its words after
+      *after the switch:* the rule is built and written in the plan of TASK-317; only recording it waits, and
+      nothing in the final load depends on it
 - [ ] Record a decision in `docs/review/decisions.md` (next free D-n, amending D-252's "a difference is shown")
       (from TASK-293, 5.57, PR #536): on *Coming out*, a typed date's row doesn't show Hardcover's when
       Hardcover's has already passed and yours hasn't, or when it is only the year of the day you typed
