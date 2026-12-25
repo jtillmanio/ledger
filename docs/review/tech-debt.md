@@ -5,7 +5,7 @@ One area per session. Each area's findings are added here when that area is done
 | Area | Lines | Status | Commit checked |
 |---|---|---|---|
 | `src/db` | 17,779 | **done**, 2026-12-25 | `6225ef53cbf909573ceacd75d0933019b0552ec4` |
-| `src/lib`, `src/proxy.ts` | about 8,100 | **next** | |
+| `src/lib`, `src/proxy.ts` | about 8,200 | **done**, 2026-12-25 | `4841daaecfd574bdf102107fb62198cea910123f` |
 | `src/app` | about 14,900 | to do | |
 | `src/components` | about 27,100 | to do | |
 | `etl` | about 20,100, tests included | to do | |
@@ -350,6 +350,7 @@ C, D, G and H all change `writes.ts`, so do those one after another.
 3. **Edition progress and external lists** (`edition_progress`, `external_lists`) are
    loaded and exported, but no reader was found in `src/`. Roadmap 5.10 covers
    editions. Are external lists still planned?
+4. **TD-22:** should a million words read `1M` everywhere but the Settings card? (Proposed: yes.)
 
 ## `src/db`: looked at and left out
 
@@ -377,6 +378,127 @@ id that is too large would reach Postgres.
 `carry.ts`, `franchise-queries.ts`, `music-catalog.ts`, `music-writes.ts`,
 `watch-catalog.ts` and `watch-view-writes.ts`. Comments that say "until 4.1" or
 "until 5.16" are fine: both are still open.
+
+## `src/lib`: ranking
+
+| ID | Finding | Effort | Risk | Benefit |
+|---|---|---|---|---|
+| TD-20 | The four outside clients repeat the same plumbing, and Spotify will be a fifth | M | low-medium | medium |
+| TD-21 | The quarter rule is written out about 23 times, with two different year ranges | M | low | medium |
+| TD-22 | Three formatters print the same word count differently | S | low | medium |
+| TD-23 | Month names are listed six times, and the Eastern-day formatter is built twice | S | low | low-medium |
+| TD-24 | "1 book, 2 books" and "A, B and C" have no shared helper | M | low | low-medium |
+| TD-25 | Two rules are kept in step only by a comment | S | low | low-medium |
+| TD-26 | Five exports do nothing for the app, and six comments describe shipped work as still to come | S | low | low |
+| TD-27 | The Sort choices are built three times, and `?x=` is unwrapped seven times | M | low | low |
+| TD-28 | The cookie code is copied three times, and the session cookie's name is written twice | S | low | low |
+
+## `src/lib`: findings
+
+### TD-20: The four outside clients repeat the same plumbing, and Spotify will be a fifth
+- **Where:** `src/lib/metron.ts`, `hardcover.ts`, `tmdb.ts`, `musicbrainz.ts`. Each
+  has its own `Retry-After` reading, 10-second timeout and failure handling; three
+  have their own cache helpers and 7-day freshness. `failureStatus` is the same in
+  `tmdb.ts:57` and `musicbrainz.ts:64`. Eight routes under `api/music` and
+  `api/watch` repeat the lines that turn a failure into an answer.
+- **What:** no harmful difference today, but a fix to a timeout or a rate limit has to
+  be made four times. The default waits (60, 60, 10 and 1 seconds) differ on purpose.
+- **Fix:** one server-side module for the parsing, the failure type and its answer, and
+  the cache helpers. Each client keeps its own pacing.
+- **Overlap:** TASK-245, 274 and 277 add Spotify, so do this first. TASK-245 also
+  names `tmdb.ts` and `musicbrainz.ts`, TASK-268 `musicbrainz.ts`, TASK-325
+  `hardcover.ts`.
+
+### TD-21: The quarter rule is written out about 23 times, with two different year ranges
+- **Where:** eight routes under `api/plan` and `queries.ts:3372` accept the years 1900
+  to 2999. `plan/planned:41`, `plan/rebalance:200` and `:211`, `plan/route:31`,
+  `queries.ts:3829`, `:3968`, `:4045` and `:4150`, `book-add.ts:137` and `:139` and
+  four others accept any four digits. "Which quarter is this day in" is
+  `quarterOf()` in `plan-open.ts:44`, and is worked out again in seven places. The
+  `isEnd` check is the same in three routes and nearly so in a fourth.
+- **What:** one plan route refuses a period that another accepts. The comment at
+  `queries.ts:3371` says why the narrow range is right: the database has no year 0.
+- **Fix:** one small module for what a quarter is, the one a day is in, and the ones
+  before and after. Leave the database's own checks: changing them is a schema change.
+- **Overlap:** TASK-234 and 263 (`inbox.ts`), TASK-325 (`book-add.ts`).
+
+### TD-22: Three formatters print the same word count differently
+- **Where:** `kWords` (`plan-rail.ts:10`), `formatWords` (`settings.ts:145`), `wordsK`
+  (`format.ts:134`), another `kWords` in `src/app/books/status/page.tsx:46`, and three
+  written inline.
+- **What:** you can see it: a million words is `1M` on the plan rail, `1.0M` in the plan
+  picker and `1000k` in a list.
+- **Fix:** one formatter in `format.ts`. The mockup draws `3.0M` on the Settings card,
+  so that stays as an option. The rest is question 4.
+- **Overlap:** none by file name.
+
+### TD-23: Month names are listed six times, and the Eastern-day formatter is built twice
+- **Where:** `format.ts:46`, `plan-open.ts:20`, `plan-rail.ts:312`, `progress.ts:107`,
+  `issue-search.ts:151`, `src/app/books/top/page.tsx:11`; the day formatter at
+  `finish-date.ts:37` and `format.ts:83`.
+- **What:** the copies agree today. One neighbour doesn't:
+  `src/components/TitleStatus.tsx:193` uses the British format, which prints a
+  watched day as `2 Sept 2026` where the rest of the app prints `Sep`.
+- **Fix:** export the list and the formatters that exist, and import them.
+- **Overlap:** TASK-234 and 263 (`inbox.ts`), TASK-244 (`progress.ts`).
+
+### TD-24: "1 book, 2 books" and "A, B and C" have no shared helper
+- **Where:** a local `plural` in five `src/lib` files and four components, the same
+  `books(n)` in five or more components, about 85 written inline, and about ten
+  copies of the list with "and".
+- **What:** they differ on large numbers: some print `1200`, some `1,200`, and 22 calls
+  follow the machine's own language setting.
+- **Fix:** `plural()` and `listWords()` in `format.ts`. Convert the named helpers; change
+  the inline ones only when their file is open anyway.
+- **Overlap:** TASK-234 (`parked.ts`); the components were not checked one by one.
+
+### TD-25: Two rules are kept in step only by a comment
+- **Where:** a shelf's stored name: `shelfLabel` (`book-add.ts:43`) and `shelfName`
+  (`writes.ts:4749`). What a finish follows for you: `AUTO` (`follow-offer.ts:13`) and
+  `AUTO_KINDS` (`writes.ts`).
+- **What:** either can change alone and no test fails. The second decides what gets
+  followed.
+- **Fix:** keep each once in `src/lib` and import it from `writes.ts`. In the same card,
+  give `nameKey` (`issue-search.ts:110`) and its Python twin (`enrich_comics.py:173`) a
+  shared fixture, as slugs have.
+- **Overlap:** TASK-325 (`book-add.ts`); `writes.ts` as TD-03.
+
+### TD-26: Five exports do nothing for the app, and six comments describe shipped work as still to come
+- **Where:** `THRESHOLD` (`book-review.ts:83`) is never read; the real limit is a 0.4 in
+  `queries.ts`. `reverseName` (`library-sort.ts:57`), `seriesByBook` and `seriesOfBooks`
+  (`hardcover.ts:369`, `:604`) are used only by tests. `periodName` (`plan-rail.ts:308`)
+  is `quarterName` under a second name, and `PlanSheet.tsx:78` has a different one.
+  The comments: `settings.ts:20`, `plan-open.ts:13`, `inbox.ts:129`, `format.ts:220`,
+  `list-sort.ts:6`, `hardcover.ts:18`.
+- **Fix:** delete the exports and correct the comments. The series tests should call
+  what the backfill calls.
+- **Overlap:** TASK-325 (`hardcover.ts`), TASK-234 and 263 (`inbox.ts`).
+
+### TD-27: The Sort choices are built three times, and `?x=` is unwrapped seven times
+- **Where:** `library-sort.ts:156` and `:244`, `list-sort.ts:97`; the first value of a
+  query parameter in `collection.ts`, `library-sort.ts`, `list-sort.ts`, `progress.ts`,
+  `status-tabs.ts` (twice) and `watch-filters.ts`.
+- **Fix:** one builder and one `first()`. `A–Z` and `A to Z` differ on purpose.
+- **Overlap:** TASK-243 (`status-tabs.ts`), TASK-244 (`progress.ts`).
+
+### TD-28: The cookie code is copied three times, and the session cookie's name is written twice
+- **Where:** `covers.ts`, `last-medium.ts` and `look-back.ts` each read and write their
+  own. `src/proxy.ts:8` has `"rt_session"` where `auth.ts:14` holds the name.
+- **What:** changing the name in one place alone would lock you out. Tests would catch it.
+- **Fix:** one read and one write helper, and the name in a module the proxy can import.
+- **Overlap:** TASK-231 (`last-medium.ts`, `proxy.ts`), TASK-268 and 269 (`proxy.ts`).
+
+## `src/lib`: more on earlier findings
+
+- **TD-11 (integer limit):** `noteId` in `inbox.ts:44` is already the right check under a
+  note's name, and other routes borrow it. Give it a neutral name and its own module.
+- **TD-13 (calendar days):** `isDay` in `finish-date.ts` is safe to import anywhere.
+- **TD-14 (free ids):** `issue-slug.ts` is the right home. Leave `bookId` there alone: it
+  matches the extract's rule, and a shared fixture holds them together.
+
+**Left out:** no suppressions, and the two unsafe casts in `query-log.ts` are needed.
+The complex functions are flat lists of checks. 54 values are exported but used only in
+their own file; that is harmless.
 
 ## For the next sessions
 
