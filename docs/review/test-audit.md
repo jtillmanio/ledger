@@ -1105,9 +1105,12 @@ Added after the first 40: every file of E1, E4, U1, U5 and U7, database writes f
   - Searched only: no break run.
 - [x] `test/self-hosted-fonts.test.ts`
   - Searched only: no break run.
-- [ ] `test/books-also-reading.test.tsx`
-- [ ] `test/screen-script.test.ts`
-- [ ] `test/verify-docs.test.ts`
+- [x] `test/books-also-reading.test.tsx`
+  - Searched only: a small tooling or component test, no break run.
+- [x] `test/screen-script.test.ts`
+  - Searched only: a small tooling or component test, no break run.
+- [x] `test/verify-docs.test.ts`
+  - Searched only: a small tooling or component test, no break run.
 - [ ] `test/mockups-index.test.ts`
 - [ ] `test/no-prefetched-filters.test.ts`
 - [ ] `test/testdb-guard.test.ts`
