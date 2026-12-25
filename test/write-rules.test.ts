@@ -9,6 +9,8 @@ import { testSql, truncateAll } from "./db";
 
 const USER = "test-user";
 const DAY = "2027-02-10";
+/** Before DAY whenever the test runs: a finish is refused before its start. */
+const STARTED = new Date("2027-02-01T16:00:00Z");
 
 const sql = testSql();
 let w: typeof import("../src/db/writes");
@@ -131,7 +133,7 @@ describe("a status write takes plan rows out, and its undo puts each back with i
 
   it("a finish: the planned reread alone", async () => {
     const before = await planned("read", [["2027-Q1", 2, true]]);
-    await w.saveBookStatus(USER, { bookId: "x", status: "reading" });
+    await w.saveBookStatus(USER, { bookId: "x", status: "reading" }, STARTED);
     expect(await plan(), "started, its quarter keeps it").toEqual(before);
     const change = (await w.saveBookStatus(USER, { bookId: "x", status: "read", finish }))!;
     expect(change.unplanned?.map((p) => p.period)).toEqual(["2027-Q1"]);
