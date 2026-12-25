@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";
 import { testSql, type TestSql } from "./db";
+import { FORGET_ROW_COUNTS } from "./global-setup";
 
 // Task 6.19, part 1 of 2 (TASK-131, D-94): extract, enrichment and load stop
 // carrying the retired lookup. AC-1: `etl/extract.py`, run as `npm run
@@ -93,7 +94,11 @@ beforeAll(() => {
     "--book-hold", join(dir, "book_hold.csv")]);
 }, SPAWN_TIMEOUT);
 
-afterAll(async () => { await sql.end(); });
+afterAll(async () => {
+  // The loaders apply etl/views.sql, whose ANALYZE would leave its row counts to every later file.
+  await sql.unsafe(FORGET_ROW_COUNTS);
+  await sql.end();
+});
 
 function writeEnv() {
   const path = join(mkdtempSync(join(tmpdir(), "ledger-books-load-env-")), "test.env");

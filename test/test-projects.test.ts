@@ -1,5 +1,7 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import postgres from "postgres";
 import { describe, expect, it } from "vitest";
 import { NO_DATABASE_ENV, splitTestFiles, usesDatabase } from "../scripts/lib/test-projects.mjs";
@@ -83,6 +85,39 @@ describe("vitest.config.ts runs the two lists as two projects", () => {
     expect(config.test?.projects).toHaveLength(2);
     expect(config.test?.include).toBeUndefined();
   });
+});
+
+describe("a path is safe as an include pattern", () => {
+  // vitest takes globs, and route folders are named in glob characters: [id] is also "i or d".
+  it("collects a test beside a route, in its own project", () => {
+    const files = {
+      "src/app/comics/[runId]/page.test.tsx": "",
+      "src/app/@modal/(.)book/[id]/page.test.ts": "// testSql",
+      "src/app/comics/(dash)/layout.test.ts": "",
+      "test/plain.test.ts": "// testSql",
+    };
+    const root = mkdtempSync(join(tmpdir(), "ledger-test-projects-"));
+    try {
+      for (const [file, text] of Object.entries(files)) {
+        mkdirSync(dirname(join(root, file)), { recursive: true });
+        writeFileSync(join(root, file), text);
+      }
+      const split = splitTestFiles(root);
+      const projects = [["no-database", split.noDatabase], ["database", split.database]].map(([name, include]) =>
+        ({ test: { name, include } }));
+      writeFileSync(join(root, "vitest.config.mjs"), `export default ${JSON.stringify({ test: { projects } })};`);
+      const out = execFileSync(process.execPath, ["node_modules/vitest/vitest.mjs", "list", "--filesOnly",
+        "--root", root, "--config", join(root, "vitest.config.mjs")], { encoding: "utf8" });
+      expect(out.split(/\r?\n/).filter((l) => l.startsWith("[")).sort()).toEqual([
+        "[database] src/app/@modal/(.)book/[id]/page.test.ts",
+        "[database] test/plain.test.ts",
+        "[no-database] src/app/comics/(dash)/layout.test.ts",
+        "[no-database] src/app/comics/[runId]/page.test.tsx",
+      ]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 30_000);
 });
 
 describe("a file in no-database can't reach a database", () => {

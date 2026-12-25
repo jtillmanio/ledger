@@ -12,6 +12,11 @@ const eachTable = (body: string) => `
     END LOOP;
   END $$;`;
 
+/** Forget every row count the planner has. A test that applies etl/views.sql, which ends in ANALYZE, runs it after. */
+export const FORGET_ROW_COUNTS = `
+  SELECT pg_clear_relation_stats('public', relname::text) FROM pg_class
+  WHERE relnamespace = 'public'::regnamespace AND relkind IN ('r', 'i');`;
+
 /**
  * Keep the planner's row counts out of the tests. Every test deletes or rolls
  * back its rows, so autovacuum, once a minute, mostly finds tables just emptied
@@ -32,7 +37,6 @@ export default async function setup() {
     }
   };
   await run(`${eachTable("EXECUTE 'ALTER TABLE ' || t || ' SET (autovacuum_enabled = false)';")}
-    SELECT pg_clear_relation_stats('public', relname::text) FROM pg_class
-    WHERE relnamespace = 'public'::regnamespace AND relkind IN ('r', 'i');`);
+    ${FORGET_ROW_COUNTS}`);
   return () => run(eachTable("EXECUTE 'ALTER TABLE ' || t || ' RESET (autovacuum_enabled)';"));
 }
