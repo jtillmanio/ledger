@@ -1,6 +1,47 @@
-# Technical debt, started 2026-12-25
+# Technical debt, 2026-12-25
 
-One area per session. Each area's findings are added here when that area is done.
+68 findings from `src/`, `etl/`, `scripts/` and `test/`. The next two sections say what
+to do about them, and in what order. The rest is the evidence, one area at a time.
+
+## What to do, in order
+
+Ranked over every area by benefit against effort, with work that an open task is about to
+build on first. Each row is one roadmap entry.
+
+| # | Roadmap | Findings | What changes | Size | Do it before |
+|---|---|---|---|---|---|
+| 1 | 6.48 | TD-01, TD-02, TD-06 | Each books query rule is written once | S | |
+| 2 | 6.51 | TD-49, TD-58 | Every guard on live data refuses the same values | M | the comics cutover (1.28) |
+| 3 | 6.53 | TD-63 | Three tests wait for the answer, not for a fixed time | M | |
+| 4 | 6.52 | TD-55 | Release and backup messages give advice that works | M | |
+| 5 | 6.54 | TD-32 | Five pages stop running their main query twice | M | |
+| 6 | 6.49 | TD-04, TD-05, TD-08 | Each book-write rule is written once | S | |
+| 7 | 6.16 | TD-29, TD-35 | Every route reads a body and refuses a bad one the same way | M | the music routes (TASK-235, 247, 268, 269, 274, 276) |
+| 8 | 6.55 | TD-37 | The search countdown is written once | M | music search (TASK-231, 275) |
+| 9 | 6.56 | TD-21, TD-30 | What a quarter is, is decided in one place | M | |
+| 10 | 6.57 | TD-20 | The outside clients share their plumbing | M | Spotify (TASK-245, 274, 277) |
+| 11 | 6.58 | TD-38, TD-39 | A plan move is sent by one function, and so is an add's undo | M | |
+| 12 | 6.59 | TD-40, TD-41 | Parked rows and the rebalance sheets stop repeating themselves | M | TASK-234 |
+| 13 | 6.60 | TD-36, TD-61 | The stylesheet loses what nothing uses | M | |
+| 14 | 6.50 | TD-03, TD-07, TD-12, TD-19 | No database code is kept only for its tests | M | |
+| 15 | 6.61 | TD-26, TD-46, TD-50, TD-60, TD-62 | Unused code goes from the app and the scripts | M | |
+| 16 | 6.62 | TD-64 | "Nothing is red" is one check | M | |
+
+**Waiting on you** (questions below): TD-07, TD-12's `spine`, TD-22, TD-42, TD-48 and
+TD-66. TD-51 waits for the comics cutover, and its fix is a roadmap entry after 1.28.
+
+**No card.** Real, but not worth a task of their own. Fix them when the file is open for
+something else:
+
+- **With a task that changes the same code:** TD-17 (after TASK-264 and 265), TD-47
+  (after TASK-313), TD-53 (with TASK-320), TD-34 (with TASK-332), TD-33 (after
+  question 8).
+- **When a second reason comes up:** TD-10, TD-14, TD-16, TD-52, TD-56, TD-57.
+- **Small:** TD-09, TD-11, TD-13, TD-23, TD-24, TD-25, TD-27, TD-28, TD-31, TD-43,
+  TD-44, TD-45, TD-54, TD-59, TD-65, TD-67, TD-68.
+- **After a Release that includes the tasks they name:** TD-15, TD-18.
+
+## Areas
 
 | Area | Lines | Status | Commit checked |
 |---|---|---|---|
@@ -10,7 +51,7 @@ One area per session. Each area's findings are added here when that area is done
 | `src/components` | about 27,100 | **done**, 2026-12-25 | `4841daaecfd574bdf102107fb62198cea910123f` |
 | `etl` | about 20,100, tests included | **done**, 2026-12-25 | `4841daaecfd574bdf102107fb62198cea910123f` |
 | `scripts` | about 7,100 | **done**, 2026-12-25 | `4841daaecfd574bdf102107fb62198cea910123f` |
-| `test` | about 109,700 | to do | |
+| `test` | about 109,700 | **done**, 2026-12-25 | `4841daaecfd574bdf102107fb62198cea910123f` |
 
 **Not here:** bugs (`docs/review/code-audit.md`), and structural changes such as
 splitting `writes.ts` or `queries.ts`, which are for the architecture review.
@@ -26,10 +67,12 @@ Dropping `user_id` is roadmap 6.18.
 - **Overlap** lists open tasks that name the same *file* (status not Done, on
   2026-12-25). It doesn't mean they change the same function, unless it says so.
   The one open PR then, #557 (task 0.20b), changes nothing in `src/db`.
-- One reader read the area. Its findings were then checked against the code and
+- One reader read each area. Its findings were then checked against the code and
   their callers. What was not checked is said in the entry.
 
-IDs are permanent. The order below is the rank, best benefit for the effort first.
+IDs are permanent. Each area's own table is in rank order, best benefit for the effort
+first; *What to do, in order* ranks across them. The batches under `src/db` came first
+and are kept because roadmap 6.48 to 6.50 cite them.
 
 ## `src/db`: ranking
 
@@ -359,6 +402,9 @@ C, D, G and H all change `writes.ts`, so do those one after another.
    workbooks? (Proposed: no. `npm run db:refresh` copies production instead, and the
    weekly Calibre sync stays.) If not, should the code go now or after the month of
    running both? (Proposed: after the month.)
+8. **TD-66:** may the test that pins the copy pass's finished wording to its files go? It
+   turns red whenever such a message moves. (Proposed: yes. The rules it came from stay
+   checked.)
 
 ## `src/db`: looked at and left out
 
@@ -948,17 +994,89 @@ clearly gone; two (in `check-migrations.mjs` and `clean:dev`) need a run to sett
 **Not read in full:** most of `scripts/perf/lib/perf.mjs`, `claude-review.mjs`,
 `calibre-sync-schedule.ps1`, and parts of `css-rules.mjs` and `routes.mjs`.
 
-## For the next sessions
+## `test`: ranking
 
-One sweep ran over every area on `6225ef53`. These are leads, not findings:
+| ID | Finding | Effort | Risk | Benefit |
+|---|---|---|---|---|
+| TD-63 | Three test files wait a fixed time for a real database write | S-M | low | high |
+| TD-66 | The copy-pass test pins finished wording to 79 source files | S | low | high, before TD-33, 40, 41 and 45 |
+| TD-64 | The "nothing is red" check has many versions, and most look at less | S-M | low-medium | medium |
+| TD-67 | Component tests repeat the same mount and unmount about 40 times | S | low | medium |
+| TD-65 | The browser specs' database wrapper is pasted into 61 files | S | low | low-medium |
+| TD-68 | A few checks prove nothing, or break for the wrong reason | S | low | low-medium |
 
-- **Dependencies:** knip reported none unused in `package.json`.
-- **Suppressions:** eslint reported no `eslint-disable` that has lost its reason.
-- **`test`:** `tsc --noUnusedLocals --noUnusedParameters` reports only
-  `test/e2e/past-read.spec.ts:68` and `test/plan-recipe-screen.test.tsx:339` and
-  `:365`.
-- **`src/lib`, `src/components`:** knip lists about 80 exports that no other file
-  imports. Most are probably used in their own file, as in TD-19.
-- **Running the tools again:** jscpd skips large files unless given
-  `--max-lines 20000 --max-size 5mb`; without them it missed `writes.ts` and
-  `queries.ts`. knip reports every `.d.mts` file as unused, which is wrong.
+## `test`: findings
+
+### TD-63: Three test files wait a fixed time for a real database write
+- **Where:** `test/spine-marks.test.tsx:80`, `test/reorder-moves.test.tsx:66`,
+  `test/add-issues-run.test.tsx:78`: 19 tests
+- **What:** each sends a real request to the test database, sleeps for 100 to 500 ms and
+  then checks. `watch-taps` did the same and failed at random in CI until #572.
+- **Evidence:** read, not reproduced.
+- **Fix:** move #572's "wait until no request is out" into a shared helper and use it in
+  all four. `spine-marks:109` also counts requests, so settle first, then count.
+- **Overlap:** none.
+
+### TD-64: The "nothing is red" check has many versions, and most look at less
+- **Where:** seven specs check nine colour properties (`books-dashboard`,
+  `dashboard-covers`, `parked-review`, `started-series`, `watch-dashboard`,
+  `watch-detail`, `watch-list`), `quarter-pace` checks six, and about 20 others only
+  the text, the background and the top border.
+- **What:** the short ones would miss a red side border, outline or icon.
+- **Fix:** move the general one (`watch-dashboard.spec.ts:98`) to
+  `test/e2e/helpers.ts` and use it in the eight. Convert the short ones when their file
+  is open: the wider check may find red that is allowed.
+- **Overlap:** TASK-234 (`parked-review.spec.ts`).
+
+### TD-65: The browser specs' database wrapper is pasted into 61 files
+- **Where:** `withSql` in 38 specs and `db` in 23, eight lines each and the same.
+- **Fix:** export one from `test/db.ts`, and use it in new specs. Changing all 61 makes
+  CI run every area once, for tidiness only.
+- **Overlap:** many tasks add specs; none names the wrapper.
+
+### TD-66: The copy-pass test pins finished wording to 79 source files
+- **Where:** `test/copy-pass.test.ts:145-172`
+- **What:** for 129 changes made by roadmap 6.27, the new words must still be in the
+  exact file that held them then. Moving a message into a shared component turns the
+  test red, and the way out is to edit an old record. It covers 16 of TD-33's 27 files.
+  Each new mockup screen also needs a line in that record.
+- **Fix:** remove that check and the one that lists screens. Keep the check on the rules
+  in `docs/04-design.md` § 11. Needs question 8, because it retires part of a check that
+  was accepted.
+- **Overlap:** none.
+
+### TD-67: Component tests repeat the same mount and unmount about 40 times
+- **Where:** 46 test files make their own root; 14 fake `matchMedia`, and 13 write out
+  how to type into a field. `plan-draft-screen` and `surprise-me` share about 30 lines.
+- **Fix:** a small `test/mount.tsx`, for new tests. Don't convert the old ones. Keep
+  database code out of it: tests are now sorted into groups by whether their own text
+  names the test database.
+- **Overlap:** the music screens (TASK-231 onward) gain most.
+
+### TD-68: A few checks prove nothing, or break for the wrong reason
+- `test/add-book.test.ts:563` searches all of `src/` for one deleted message.
+- `test/hardcover-backfill.test.ts:551` checks four files, itself included, for words.
+- `test/paste-books.test.tsx:619` and `:645` count exactly 7 and 20 pieces of a mockup,
+  so any new frame breaks them.
+- **Fix:** remove the first two, and look for "at least one" in the third.
+- **Overlap:** none.
+
+## `test`: more on earlier findings
+
+- **TD-48 (books load):** removing it also changes `plan-suggestions`,
+  `release-source-migration`, `year-rank-migration`, `books-load`,
+  `rebuild-extract-args`, `load-scripts` and `owner-checklist`.
+- **TD-33 (error screens):** ten tests look for its class names. Keeping `.plan-error`
+  breaks the fewest.
+
+**Clean:** nothing skipped without a reason, no unused fixture, and no snapshot files.
+Nearly all the browser suite's fixed waits are there to show that nothing happens.
+
+**Not read in full:** most of the 340 or so files. About 60 were opened, the rest only
+searched.
+
+## Running the tools again
+
+- jscpd skips large files unless given `--max-lines 20000 --max-size 5mb`.
+- knip reports every `.d.mts` file as unused, which is wrong. It found no unused
+  dependency, and eslint no suppression that has lost its reason.
