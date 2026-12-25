@@ -468,6 +468,12 @@ test.describe("reading", () => {
     await expect(hand).toHaveAccessibleName(`${HERO}, 146k words left, not planned, Q${Q} ${YEAR}`);
     expect((await computedStyle(hand, ["background-color"]))["background-color"]).toBe(await tokenColour(page, "--rule-2"));
     const [first, second] = [(await hand.boundingBox())!, (await blocks.nth(1).boundingBox())!];
+    // Keyboard focus shows on the grey block, a planned one and a read one: a block's own ring must not hide it.
+    const brand = await tokenColour(page, "--brand");
+    for (const n of [0, 1, 2]) {
+      await blocks.nth(n).focus();
+      expect((await computedStyle(blocks.nth(n), ["box-shadow"]))["box-shadow"], `the focus ring on block ${n + 1}`).toContain(`${brand} 0px 0px 0px 4px`);
+    }
     expect(Math.abs(second.x - (first.x + first.width))).toBeLessThanOrEqual(1);
     expect(await withSql((sql) => sql`SELECT 1 FROM reading_plan WHERE book_id = 'e2e-dash-hero'`)).toHaveLength(0);
 

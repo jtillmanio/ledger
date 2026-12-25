@@ -3178,6 +3178,8 @@ section[data-plan="year"] h2.group-head{color:var(--blocked)}
 .strip .qb.over{box-shadow:inset 0 0 0 1.5px var(--blocked)}
 .strip .qb.stack{background-color:var(--raise);box-shadow:none}
 .strip .qb.hand{background-color:var(--rule-2);color:var(--ink)}
+/* After every ring above, or theirs would hide it. */
+.strip .qb:focus-visible{box-shadow:var(--focus-ring)}
 .strip .qb .ql{left:6px;color:inherit}
 .strip .qb.over .ql,.strip .qb.stack .ql{color:var(--ink)}
 .strip .qb.stack .ql{left:50%}

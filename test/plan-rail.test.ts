@@ -854,6 +854,16 @@ describe("the book in hand you didn't plan is drawn (task 5.45b, TASK-318, D-224
     ]);
   });
 
+  it("past the column's top the planned books are over only by what passes capacity, which can be above 1000k", () => {
+    const long = { ...hero, words: 1_100_000 };
+    const top = (capacity: number, words: number) => layoutColumn([long, book("p", words)], { length: 230, scale: 1_000_000, capacity })[1];
+    // 1.2M of 1.5M fits: no hatch, whatever the column can draw.
+    expect(top(1_500_000, 100_000)).toMatchObject({ kind: "block", size: 24, over: false, overSize: 0, split: null });
+    // 1.5M of 1.2M: the last 300k of its 400k are past the rule, so three quarters of its 24px are.
+    expect(top(1_200_000, 400_000)).toMatchObject({ size: 24, over: true, overSize: 18, split: 6 });
+    expect(top(760_000, 100_000)).toMatchObject({ size: 24, over: true, overSize: 24, split: null });
+  });
+
   it("says in its name that it isn't planned, and that its words are what is left (AC-6)", () => {
     expect(railName({ ...hero, title: "Hero", period: "2026-Q4" })).toBe("Hero, 146k words left, not planned, Q4 2026");
     expect(railName({ ...hero, title: "Hero", period: "2026-Q4", estimated: true })).toBe("Hero, 146k words left, estimated, not planned, Q4 2026");

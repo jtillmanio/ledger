@@ -101,7 +101,7 @@ export function layoutColumn(books: RailBook[], { length, scale, capacity, min =
   const perWord = length / scale;
   const hand = books.filter((b) => b.unplanned);
   const planned = books.filter((b) => !b.unplanned);
-  if (hand.length > 0 && wordsOf(hand) > scale) return overflowingHand(hand, planned, { length, min });
+  if (hand.length > 0 && wordsOf(hand) > scale) return overflowingHand(hand, planned, { length, capacity, min });
   const place = (group: RailBook[], startWords: number) => {
     const words = group.reduce((n, b) => n + b.words, 0);
     const endWords = startWords + words;
@@ -184,15 +184,23 @@ const wordsOf = (books: RailBook[]) => books.reduce((n, b) => n + b.words, 0);
 /**
  * More words left in the books in hand you didn't plan than a whole column holds (task 5.45b): they fill it, clipped at
  * the top as a lone book past it is (D-138), and the planned books, which would all start past the top, keep a
- * `min`px control there: a fold of them, or the one book.
+ * `min`px control there: a fold of them, or the one book. It is over by the share of its words past capacity, which
+ * can itself be above the column's top.
  */
-function overflowingHand(hand: RailBook[], planned: RailBook[], { length, min }: { length: number; min: number }): RailItem[] {
+function overflowingHand(hand: RailBook[], planned: RailBook[], { length, capacity, min }: { length: number; capacity: number; min: number }): RailItem[] {
   const one = (books: RailBook[], placed: Placed, fold: boolean): RailItem => (books.length === 1
     ? { kind: "block", book: books[0], ...placed }
     : { kind: "stack", books, count: books.length, words: wordsOf(books), fold, ...placed });
   const top = planned.length > 0 ? min : 0;
   const items = [one(hand, { start: 0, size: length - top, overSize: 0, over: false, split: null }, false)];
-  if (planned.length > 0) items.push(one(planned, { start: length - top, size: top, overSize: top, over: true, split: null }, true));
+  if (planned.length > 0) {
+    const words = wordsOf(planned);
+    const overWords = Math.min(words, Math.max(0, wordsOf(hand) + words - capacity));
+    const overSize = (overWords / words) * top;
+    items.push(one(planned, {
+      start: length - top, size: top, overSize, over: overWords > 0, split: overWords > 0 && overWords < words ? top - overSize : null,
+    }, true));
+  }
   return items;
 }
 

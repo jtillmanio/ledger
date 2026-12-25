@@ -70,7 +70,7 @@ quarter; nothing writes a `reading_plan` row.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- `docs/04-design.md` § 6 says every block is a `<button>`; the grey one is a link → docs/04-design.md § 6 (approved at plan)
+- `docs/04-design.md` § 6 says every block is a `<button>`; the grey one is a link, and § 14 says it again under *Plan* → docs/04-design.md § 6, § 14 (approved at plan)
 - Candidate decision: how the unplanned book is drawn (a grey link, never hatched, never in a stack with planned books) → docs/OWNER-CHECKLIST.md § Approvals from follow-ups (approved at plan)
 
 ## Plan
