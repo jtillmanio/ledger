@@ -820,6 +820,12 @@ Run on `e441d8a3`. Each file was searched for weak tests and only those were rea
 - Evidence: Undo of a shelf description must refuse once it has been changed again. With the break: 86 passed, 0 failed (baseline 86 passed).
 - Fix: Change the description twice, undo the first, expect 409.
 
+### P25-finish-order (P3)
+
+- Files: `test/finish-series.test.ts`; break at `src/lib/finish-series.ts:140`
+- Evidence: A split that sends the same book twice must be refused. With the break: 51 passed, 0 failed (baseline 51 passed).
+- Fix: Send a split with a repeated id and expect refusal.
+
 ## Files to review next: weak patterns
 
 A text scan of `test/` for weak assertions (`toBeDefined`, truthy checks, `toHaveCount(0)`, `not.toContain`, `expect` inside `if` or loops, swallowed errors). Files touching database writes, undo, plan or Calibre come first. These are **leads, not findings**: many loops and absence checks are correct.
@@ -1331,9 +1337,12 @@ These belonged to areas whose first-pass auditors wrote break jobs but no report
   - Searched only: no break run.
 - [x] `test/review-table.test.tsx`
   - Searched only: no break run.
-- [ ] `test/plan-recipe-screen.test.tsx`
-- [ ] `test/finish-series.test.ts`
-- [ ] `test/issue-search.test.tsx`
+- [x] `test/plan-recipe-screen.test.tsx`
+  - Searched only: no break run.
+- [x] `test/finish-series.test.ts`
+  - Six breaks in the split rules: five caught, one not (P25-finish-order). Strong.
+- [x] `test/issue-search.test.tsx`
+  - Searched only: no break run.
 - [ ] `test/stepper.test.tsx`
 - [ ] `test/series-page.test.ts`
 - [ ] `test/own-title.test.ts`
