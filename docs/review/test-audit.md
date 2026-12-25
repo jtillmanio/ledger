@@ -1487,9 +1487,12 @@ These belonged to areas whose first-pass auditors wrote break jobs but no report
   - Searched only: no break run.
 - [x] `test/format.test.ts`
   - Searched only: no break run.
-- [ ] `test/plan-open.test.ts`
-- [ ] `test/named-differently.test.tsx`
-- [ ] `test/shelves-page.test.tsx`
+- [x] `test/plan-open.test.ts`
+  - Two breaks in the date rules: both caught. Strong.
+- [x] `test/named-differently.test.tsx`
+  - Searched only: no break run.
+- [x] `test/shelves-page.test.tsx`
+  - Searched only: no break run.
 - [ ] `test/year-chips.test.tsx`
 - [ ] `test/release-date.test.ts`
 - [ ] `test/list-totals.test.tsx`
