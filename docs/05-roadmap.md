@@ -656,7 +656,7 @@ runs back to back, with the after at most half the before, and CI's vitest time
 beside `main`'s. *(Check proposed by Claude, 2026-12-23; the owner
 agrees it by merging or edits it first.)*
 
-### ☐ 0.20b Test files that need no database run in parallel · S
+### ☑ 0.20b Test files that need no database run in parallel · S
 
 From 0.20's measurements (owner, 2026-12-23). `vitest.config.ts` runs all 230
 files one at a time because they share a database, but 97 of them (2,026 tests)
