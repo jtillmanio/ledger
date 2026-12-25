@@ -985,9 +985,12 @@ Added after the first 40: every file of E1, E4, U1, U5 and U7, database writes f
   - Three breaks in the season check: two caught, one not (P13-seasons-gone).
 - [x] `test/watch-schema.test.ts`
   - Searched only: no break run.
-- [ ] `test/e2e-shards.test.ts`
-- [ ] `test/dates-eastern.test.ts`
-- [ ] `test/open-library-drop-migration.test.ts`
+- [x] `test/e2e-shards.test.ts`
+  - Searched only: no break run.
+- [x] `test/dates-eastern.test.ts`
+  - Searched only: no break run.
+- [x] `test/open-library-drop-migration.test.ts`
+  - Searched only: no break run.
 - [ ] `test/redirect.test.ts`
 - [ ] `test/soft-delete.test.ts`
 - [ ] `test/library-search.test.ts`
