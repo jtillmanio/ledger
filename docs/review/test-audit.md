@@ -1127,8 +1127,11 @@ Added after the first 40: every file of E1, E4, U1, U5 and U7, database writes f
   - Searched only: a tooling, layout or harness check, no break run.
 - [x] `test/eslint-ignores.test.ts`
   - Searched only: a tooling, layout or harness check, no break run.
-- [ ] `test/e2e/tab-row.spec.ts`
-- [ ] `test/e2e/routes.spec.ts`
-- [ ] `test/e2e/harness.spec.ts`
+- [x] `test/e2e/tab-row.spec.ts`
+  - Searched only: a tooling, layout or harness check, no break run.
+- [x] `test/e2e/routes.spec.ts`
+  - Searched only: a tooling, layout or harness check, no break run.
+- [x] `test/e2e/harness.spec.ts`
+  - Searched only: a tooling, layout or harness check, no break run.
 - [ ] `test/e2e/markup.spec.ts`
 - [ ] `test/e2e/add-books-loading.spec.ts`
