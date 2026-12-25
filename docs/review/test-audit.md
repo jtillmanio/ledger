@@ -1497,9 +1497,12 @@ These belonged to areas whose first-pass auditors wrote break jobs but no report
   - Searched only: no break run.
 - [x] `test/release-date.test.ts`
   - Three breaks: two caught here, the third by release-check.test.ts. No finding.
-- [ ] `test/list-totals.test.tsx`
-- [ ] `test/quarter-close-ui.test.ts`
-- [ ] `test/kit-guards.test.ts`
+- [x] `test/list-totals.test.tsx`
+  - Searched only: no break run.
+- [x] `test/quarter-close-ui.test.ts`
+  - Searched only: no break run.
+- [x] `test/kit-guards.test.ts`
+  - Searched only: no break run.
 - [ ] `test/e2e/watch-credit.spec.ts`
 - [ ] `test/e2e/spine.spec.ts`
 - [ ] `etl/test_calibre.py`
