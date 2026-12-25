@@ -724,6 +724,12 @@ Run on `e441d8a3`. Each file was searched for weak tests and only those were rea
 - Evidence: a page count under 50 is no word estimate. With the break: 62 passed, 0 failed (baseline 62 passed).
 - Fix: A book with 10 pages and no word count; expect no estimate.
 
+### P5-settings-401 (P2)
+
+- Files: `test/settings.test.tsx`; break at `src/app/api/settings/route.ts:25`
+- Evidence: the settings tests always mock a signed-in user; the write route's guard is not tried. With the break: 30 passed, 0 failed (baseline 30 passed).
+- Fix: Mock a signed-out request and expect 401 and no row. src/proxy.ts also gates the route.
+
 ## Files to review next: weak patterns
 
 A text scan of `test/` for weak assertions (`toBeDefined`, truthy checks, `toHaveCount(0)`, `not.toContain`, `expect` inside `if` or loops, swallowed errors). Files touching database writes, undo, plan or Calibre come first. These are **leads, not findings**: many loops and absence checks are correct.
@@ -776,9 +782,12 @@ A text scan of `test/` for weak assertions (`toBeDefined`, truthy checks, `toHav
   - Checks the design mockup, not app source, so there is no user-facing break to try. No finding.
 - [x] `test/e2e/progress.spec.ts` (db-write, undo, plan): count0 ×26 (L239, L240, L241); expect-in-if/loop ×20 (L282, L366, L407); not.toContain ×1 (L302)
   - Sampled: it checks stored values as well as the screen. No finding.
-- [ ] `test/add-book-sheet.test.tsx` (db-write, undo, plan, calibre): truthy ×5 (L169, L547, L548); not.toContain ×5 (L181, L775, L798); count0 ×6 (L403, L406, L411); expect-in-if/loop ×12 (L494, L510, L855); toBeDefined ×10 (L609, L1010, L1022)
-- [ ] `test/settings.test.tsx` (db-write, undo, plan): count0 ×9 (L71, L87, L135); expect-in-if/loop ×22 (L117, L132, L133); not.toContain ×7 (L304, L305, L306); toBeDefined ×2 (L398, L400)
-- [ ] `test/e2e/follows.spec.ts` (db-write, undo, plan): expect-in-if/loop ×22 (L169, L170, L180); count0 ×12 (L247, L252, L258); not.toContain ×3 (L296, L358, L484); truthy ×1 (L460)
+- [x] `test/add-book-sheet.test.tsx` (db-write, undo, plan, calibre): truthy ×5 (L169, L547, L548); not.toContain ×5 (L181, L775, L798); count0 ×6 (L403, L406, L411); expect-in-if/loop ×12 (L494, L510, L855); toBeDefined ×10 (L609, L1010, L1022)
+  - Searched only: tests assert the exact requests sent and the screen. No break run.
+- [x] `test/settings.test.tsx` (db-write, undo, plan): count0 ×9 (L71, L87, L135); expect-in-if/loop ×22 (L117, L132, L133); not.toContain ×7 (L304, L305, L306); toBeDefined ×2 (L398, L400)
+  - Bounds and bad input are well tested. The sign-in guard is not (P5-settings-401).
+- [x] `test/e2e/follows.spec.ts` (db-write, undo, plan): expect-in-if/loop ×22 (L169, L170, L180); count0 ×12 (L247, L252, L258); not.toContain ×3 (L296, L358, L484); truthy ×1 (L460)
+  - Searched only: the flagged titles are error-state, layout or accessibility checks, and no test was read in full.
 - [ ] `test/perf.test.ts` (db-write, plan, calibre): not.toContain ×18 (L93, L141, L144); toBeDefined ×5 (L357, L358, L512); expect-in-if/loop ×19 (L664, L665, L666)
 - [ ] `test/e2e/plan-rail.spec.ts` (db-write, plan, calibre): count0 ×15 (L115, L194, L229); expect-in-if/loop ×22 (L213, L253, L254); not.toContain ×1 (L356)
 - [ ] `test/e2e/watch-dashboard.spec.ts` (db-write, undo): count0 ×10 (L131, L134, L136); not.toContain ×3 (L137, L175, L356); expect-in-if/loop ×27 (L182, L320, L326)
