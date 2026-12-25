@@ -1067,9 +1067,12 @@ Added after the first 40: every file of E1, E4, U1, U5 and U7, database writes f
   - Searched only: no break run.
 - [x] `test/book-parse.test.ts`
   - Five breaks in the parser: four caught, one not (P17-parse-long).
-- [ ] `test/control-states.test.ts`
-- [ ] `test/server-timing.test.ts`
-- [ ] `test/book-choice.test.ts`
+- [x] `test/control-states.test.ts`
+  - Searched only: no break run.
+- [x] `test/server-timing.test.ts`
+  - Searched only: no break run.
+- [x] `test/book-choice.test.ts`
+  - Searched only: no break run.
 - [ ] `test/task-script.test.ts`
 - [ ] `test/loading-states.test.tsx`
 - [ ] `test/where-to-watch-screen.test.tsx`
