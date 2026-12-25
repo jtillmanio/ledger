@@ -1445,8 +1445,10 @@ These belonged to areas whose first-pass auditors wrote break jobs but no report
   - Searched only: no break run.
 - [x] `test/place-them-quarters.test.tsx`
   - Searched only: no break run.
-- [ ] `test/even-out-unplanned.test.tsx`
-- [ ] `test/session-gate.test.ts`
+- [x] `test/even-out-unplanned.test.tsx`
+  - Searched only: no break run.
+- [x] `test/session-gate.test.ts`
+  - The 401 for an unsigned write is caught. No finding.
 - [ ] `test/e2e/plan-reread.spec.ts`
 - [ ] `test/e2e/watch-views.spec.ts`
 - [ ] `test/e2e/place-them.spec.ts`
