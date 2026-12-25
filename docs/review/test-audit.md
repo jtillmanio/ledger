@@ -1449,9 +1449,12 @@ These belonged to areas whose first-pass auditors wrote break jobs but no report
   - Searched only: no break run.
 - [x] `test/session-gate.test.ts`
   - The 401 for an unsigned write is caught. No finding.
-- [ ] `test/e2e/plan-reread.spec.ts`
-- [ ] `test/e2e/watch-views.spec.ts`
-- [ ] `test/e2e/place-them.spec.ts`
+- [x] `test/e2e/plan-reread.spec.ts`
+  - Searched only: no test read in full, no break run.
+- [x] `test/e2e/watch-views.spec.ts`
+  - Searched only: no test read in full, no break run.
+- [x] `test/e2e/place-them.spec.ts`
+  - Searched only: no test read in full, no break run.
 - [ ] `test/e2e/plan-rail-drag.spec.ts`
 - [ ] `test/e2e/person.spec.ts`
 - [ ] `test/e2e/watch-status.spec.ts`
