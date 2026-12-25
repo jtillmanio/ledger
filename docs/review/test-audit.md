@@ -748,6 +748,12 @@ Run on `e441d8a3`. Each file was searched for weak tests and only those were rea
 - Evidence: Undo of an add that made a shelf must keep the shelf once you have followed it. With the break: 47 passed, 0 failed (baseline 47 passed).
 - Fix: Follow the new shelf, undo the add, expect refusal.
 
+### P8-add-undo-film-event (P1)
+
+- Files: `test/watch-status.test.ts`, `test/watch-add.test.ts`; break at `src/db/watch-writes.ts:533`
+- Evidence: undo of an added film refuses once it was watched again. With the break: 44 passed, 0 failed (baseline 44 passed).
+- Fix: Add a watched film, log a rewatch that leaves the row unchanged, undo the add, expect 409.
+
 ## Files to review next: weak patterns
 
 A text scan of `test/` for weak assertions (`toBeDefined`, truthy checks, `toHaveCount(0)`, `not.toContain`, `expect` inside `if` or loops, swallowed errors). Files touching database writes, undo, plan or Calibre come first. These are **leads, not findings**: many loops and absence checks are correct.
@@ -853,9 +859,12 @@ Added after the first 40: every file of E1, E4, U1, U5 and U7, database writes f
   - Three breaks in the shelf undos: two caught, one not (P7-shelf-undo-followed).
 - [x] `test/books-picked.test.ts`
   - Searched only: tests flagged here assert the response or the screen, and no break was run.
-- [ ] `test/watch-add.test.ts`
-- [ ] `test/book-copies-ui.test.tsx`
-- [ ] `test/franchises.test.ts`
+- [x] `test/watch-add.test.ts`
+  - Add undo: season and count guards are caught, the film re-watch guard is not (P8-add-undo-film-event).
+- [x] `test/book-copies-ui.test.tsx`
+  - Searched only: flagged tests assert the response or stored rows, and no break was run.
+- [x] `test/franchises.test.ts`
+  - Searched only: flagged tests assert the response or stored rows, and no break was run.
 - [ ] `test/load-scripts.test.ts`
 - [ ] `test/watch-detail.test.tsx`
 - [ ] `test/watch-views.test.ts`
