@@ -1,7 +1,7 @@
 ---
 id: TASK-328
 title: 0.20b Test files that need no database run in parallel
-status: Ready
+status: In progress
 depends_on: [TASK-327]
 size: S
 model: opus
@@ -91,9 +91,23 @@ _Provisional: depends on TASK-327. This order matters: the timings compare again
 
 **Size check**: S, three code files in one layer.
 
+**Revision 1 (owner, 2026-12-25).** `testTimeout: 30_000` on `no-database` only; `maxWorkers` stays at 6. In the two-worktree run `test/copy-pass.test.ts` (a `git show` per cited file) passed the 5 s default. Lowering `maxWorkers`, the plan's remedy, did not fix it: 5.8 s at 4 workers, against 2 to 3 s when nothing else runs. `test/eslint-ignores.test.ts` took 20 s on its first load after `npm ci`. `database` keeps 5 s, which caught the slow query #567 fixed.
+
+Also: `scripts/lib/test-projects.d.mts`, because `allowJs` is off and every module there has one. Since #567 the setup before every run connects to the test database, so `--project no-database` needs it up (step 4 said it did not).
+
+**Revision 2 (owner, 2026-12-25).** Lifts *Changing any test* for one file: `test/books-load.test.ts` clears the planner's row counts when it ends, with the statement `test/global-setup.ts` now exports as `FORGET_ROW_COUNTS`. Its loader applies `etl/views.sql`, which ends in `ANALYZE`, so #567's test in `test/db-reset.test.ts` failed whenever it ran later: 2 of 5 full runs, and reproduced on `main`'s own config. No other database test that applies the views or runs a loader leaves counts behind (each run alone).
+
+Also: a case in `test/test-projects.test.ts` that vitest collects tests in route-style folders (`[runId]`, `(.)book`), from the PR review. The paths work unescaped: the matcher accepts a path equal to its pattern.
+
 ## Review log
 
-_Filled by /implement-task. One line per round._
+- Verify R1 PASS (tsc, lint, `test:no-e2e`) | CI R1 PASS | Spec R1 CHANGES (AC-1's repeat runs, the AC-2 outputs and the PR's times not recorded yet; no code finding)
+- Two worktrees R1 FAIL (`copy-pass.test.ts`, 5 s timeout) → plan revision 1
+- Drift R1 update first (behind 12; `docs/02-architecture.md` conflict with #567) → rebased, both paragraphs kept
+- Verify R2 PASS, `npm test` 494 s → 386 s | CI R2, R3 PASS | Spec R2: approve once the repeat runs pass | PR review: glob characters in paths, not a fault (tested), test case added
+- Two worktrees R2 PASS | Five runs R1 FAIL (runs 2 and 4, `db-reset.test.ts`, a fault on `main`) → plan revision 2
+- Drift R2 update first (behind 2) → rebased, no conflict
+- AC-2: `npm test`, `--project no-database` and `--project database` each exit 1 with no test run. Unset: `Error: TEST_DATABASE_URL is not set. Tests never fall back to DATABASE_URL; see START-HERE 'Test database'.` Same as `DATABASE_URL`: `Error: TEST_DATABASE_URL points at the same database as DATABASE_URL. Refusing: tests truncate.`
 
 ## Blocked
 

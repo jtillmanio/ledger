@@ -417,7 +417,7 @@ tables.
 
 | Level | Tool | Covers | Runs in |
 |---|---|---|---|
-| Unit and integration | Vitest against the test database, one file at a time, `truncateAll` in `beforeEach` | Queries, writes, parsers, route handlers, server-rendered markup | `npm test`; `npm run test:all`; CI |
+| Unit and integration | Vitest: the files that need no database in parallel, then the rest against the test database, one file at a time, `truncateAll` in `beforeEach` | Queries, writes, parsers, route handlers, server-rendered markup | `npm test`; `npm run test:all`; CI |
 | Views | `etl/test_views.sql` | Every view, on an empty and a loaded database | `npm run test:views` |
 | ETL | Python `unittest` (`etl/test_*.py`) | Extract, enrichment, sidecars, label review | `npm run test:etl` |
 | Tokens | `scripts/check-tokens.mjs` | Contrast of every text token on every surface, parity with the mockup, elevation order, the 11px floor | `npm run test:tokens` |
@@ -440,6 +440,16 @@ return rows in another order from one test to the next: give it one.
 While vitest runs, autovacuum leaves the test tables alone (`test/global-setup.ts`).
 It would record row counts from tables a test has just emptied, and the planner
 would then expect one row from each: a view's read went to 7 s and timed out.
+
+**Two vitest projects.** `no-database` runs up to six files at once, then
+`database` one at a time, because its files share one database (task 0.20b).
+A file's own text decides: one naming `testSql`, `requireTestUrl` or
+`TEST_DATABASE_URL` is in `database` (`scripts/lib/test-projects.mjs`), so a new
+file needs no list. In `no-database` both database URLs name a host that can't
+exist, so a file in the wrong project fails with
+`ENOTFOUND this-file-runs-in-the-no-database-project.invalid` and reaches
+neither the test nor the development database. Its tests get 30 s each, not 5:
+some start dozens of processes, which is slow when two worktrees test at once.
 
 **The test database.** Tests read `TEST_DATABASE_URL` and nothing else: a Neon
 branch or a local Postgres database named `*_test`. `scripts/lib/testdb.mjs`
