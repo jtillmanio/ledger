@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, posix } from "node:path";
@@ -177,6 +177,44 @@ describe("ci.yml gates only the browser suite and the build", () => {
     expect(tests).not.toMatch(/needs:|\n {4}if:|scope/);
     for (const s of ["build-index.ps1", "npx tsc --noEmit", "npm run lint", "npm run test:tokens", "npm run check:migrations", "npm run test:db:reset", "npm test", "npm run test:views", "unittest discover"]) {
       expect(tests, s).toContain(s);
+    }
+  });
+});
+
+// D-279: ten shards' builds each repeated the type check the tests job makes.
+// They skip it, so the tests job's has to cover what `next build` checked, and
+// no other build may skip.
+describe("CI type-checks once, in the tests job", () => {
+  it("generates the route types before tsc, so tsc checks pages and route handlers as next build does", () => {
+    const tests = ciJob("tests");
+    expect(tests).toContain("- run: npx next typegen");
+    expect(tests.indexOf("npx next typegen")).toBeLessThan(tests.indexOf("npx tsc --noEmit"));
+    expect(JSON.parse(readFileSync("tsconfig.json", "utf8")).include).toContain(".next/types/**/*.ts");
+  });
+
+  it("only the shards' build step sets BUILD_SKIP_TYPES", () => {
+    expect(ci.match(/BUILD_SKIP_TYPES/g)).toHaveLength(1);
+    expect(ciJob("e2e")).toMatch(/- run: npm run build\n {8}env:\n(?: {10}.*\n)* {10}BUILD_SKIP_TYPES: "1"/);
+    for (const file of readdirSync(".github/workflows").filter((f) => f !== "ci.yml")) {
+      expect(readFileSync(`.github/workflows/${file}`, "utf8"), file).not.toContain("BUILD_SKIP_TYPES");
+    }
+  });
+
+  it.each([
+    ["a plain build", {}, false],
+    ["a shard's build", { BUILD_SKIP_TYPES: "1" }, true],
+    ["a Vercel build", { VERCEL: "1" }, false],
+    ["a Vercel build with the variable set", { BUILD_SKIP_TYPES: "1", VERCEL: "1" }, false],
+  ])("next.config.ts: %s skips the type check: %o → %s", async (_, env, skips) => {
+    vi.stubEnv("BUILD_SKIP_TYPES", undefined);
+    vi.stubEnv("VERCEL", undefined);
+    for (const [key, value] of Object.entries(env)) vi.stubEnv(key, value);
+    vi.resetModules();
+    try {
+      const { default: config } = await import("../next.config");
+      expect(config.typescript?.ignoreBuildErrors).toBe(skips);
+    } finally {
+      vi.unstubAllEnvs();
     }
   });
 });
