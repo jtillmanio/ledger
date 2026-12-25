@@ -1395,9 +1395,12 @@ These belonged to areas whose first-pass auditors wrote break jobs but no report
   - Searched only: no break run.
 - [x] `test/spine.test.tsx`
   - Searched only: no break run.
-- [ ] `test/rebalance-closed.test.tsx`
-- [ ] `test/book-status-dates.test.tsx`
-- [ ] `test/series-by-name.test.ts`
+- [x] `test/rebalance-closed.test.tsx`
+  - Searched only: no break run.
+- [x] `test/book-status-dates.test.tsx`
+  - Searched only: no break run.
+- [x] `test/series-by-name.test.ts`
+  - Searched only: no break run.
 - [ ] `test/db-reset.test.ts`
 - [ ] `test/spine-marks.test.tsx`
 - [ ] `test/place-links.test.tsx`
