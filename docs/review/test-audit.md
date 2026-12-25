@@ -772,8 +772,10 @@ A text scan of `test/` for weak assertions (`toBeDefined`, truthy checks, `toHav
   - Sampled: it checks stored values as well as the screen. No finding.
 - [x] `test/mockup-album-shaping.test.ts` (undo): toBeDefined ×3 (L45, L184, L227); expect-in-if/loop ×46 (L92, L93, L100); not.toContain ×13 (L121, L141, L142)
   - Checks the design mockup, not app source, so there is no user-facing break to try. No finding.
-- [ ] `test/mockup-artist-lists.test.ts` (db-write, undo): expect-in-if/loop ×38 (L119, L126, L127); not.toContain ×10 (L158, L164, L165); toBeDefined ×3 (L262, L284, L309)
-- [ ] `test/e2e/progress.spec.ts` (db-write, undo, plan): count0 ×26 (L239, L240, L241); expect-in-if/loop ×20 (L282, L366, L407); not.toContain ×1 (L302)
+- [x] `test/mockup-artist-lists.test.ts` (db-write, undo): expect-in-if/loop ×38 (L119, L126, L127); not.toContain ×10 (L158, L164, L165); toBeDefined ×3 (L262, L284, L309)
+  - Checks the design mockup, not app source, so there is no user-facing break to try. No finding.
+- [x] `test/e2e/progress.spec.ts` (db-write, undo, plan): count0 ×26 (L239, L240, L241); expect-in-if/loop ×20 (L282, L366, L407); not.toContain ×1 (L302)
+  - Sampled: it checks stored values as well as the screen. No finding.
 - [ ] `test/add-book-sheet.test.tsx` (db-write, undo, plan, calibre): truthy ×5 (L169, L547, L548); not.toContain ×5 (L181, L775, L798); count0 ×6 (L403, L406, L411); expect-in-if/loop ×12 (L494, L510, L855); toBeDefined ×10 (L609, L1010, L1022)
 - [ ] `test/settings.test.tsx` (db-write, undo, plan): count0 ×9 (L71, L87, L135); expect-in-if/loop ×22 (L117, L132, L133); not.toContain ×7 (L304, L305, L306); toBeDefined ×2 (L398, L400)
 - [ ] `test/e2e/follows.spec.ts` (db-write, undo, plan): expect-in-if/loop ×22 (L169, L170, L180); count0 ×12 (L247, L252, L258); not.toContain ×3 (L296, L358, L484); truthy ×1 (L460)
