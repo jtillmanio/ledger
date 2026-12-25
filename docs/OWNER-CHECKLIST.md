@@ -615,6 +615,13 @@ and notes where it went.
       the quarter's read count. Rejected: spreading the planned books as before and adding its words after
       *after the switch:* the rule is built and written in the plan of TASK-317; only recording it waits, and
       nothing in the final load depends on it
+- [ ] Record a decision in `docs/review/decisions.md` (next free D-n, following D-224)
+      (from TASK-318, 5.45b, PR #566): a book in hand you didn't plan is drawn first in the quarter you're in,
+      as a grey link to the book, on the strip, the rail and the quarter list. It has no hue, is never hatched
+      or ringed, and never shares a stack with planned books. Rejected: a button that opens the picker (it has no
+      plan row to move), and hatching it past the rule (amber is a decision, and it has none to make)
+      *after the switch:* the rule is built and written in the plan of TASK-318; only recording it waits, and
+      nothing in the final load depends on it
 - [ ] Record a decision in `docs/review/decisions.md` (next free D-n, amending D-252's "a difference is shown")
       (from TASK-293, 5.57, PR #536): on *Coming out*, a typed date's row doesn't show Hardcover's when
       Hardcover's has already passed and yours hasn't, or when it is only the year of the day you typed

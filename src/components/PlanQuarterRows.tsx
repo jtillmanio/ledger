@@ -2,10 +2,12 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import BookPlace from "@/components/BookPlace";
 import QuarterPaceLine from "@/components/QuarterPaceLine";
 import { PlanSheetButton } from "@/components/PlanSheet";
-import type { PeriodCapacity, PlanRow, QuarterPace } from "@/db/queries";
+import { bookHref } from "@/components/StatusBookRow";
+import type { PeriodCapacity, PlanRow, QuarterPace, UnplannedBook } from "@/db/queries";
 import { subParts } from "@/lib/format";
 import { opensLabel, type Opens } from "@/lib/plan-open";
 import { genreHue, kWords, periodName, quarterGroups } from "@/lib/plan-rail";
@@ -38,11 +40,16 @@ type Quarter = PeriodCapacity & Partial<Opens>;
  * A quarter not open yet (task 5.34, TASK-211, D-210) offers no *Plan this quarter…*: holding nothing it is one
  * grey row, *Q3 2027 · Opens 17 Jun*, with nothing to press; holding books planned before, it lists them as any
  * other, with *Opens …* where the button was.
+ * The books in hand you didn't plan (`unplanned`, task 5.45b, D-224) come first in the quarter you're in, where they take
+ * room: grey, tagged *Not planned*, with their words left. The row is a link to the book, with no **Move**: there is no
+ * place to move it from.
  */
-export default function PlanQuarterRows({ quarters, rows, focus, current = false, room, settled = false, suggest, pace = null }: {
+export default function PlanQuarterRows({ quarters, rows, unplanned = [], focus, current = false, room, settled = false, suggest, pace = null }: {
   /** Each quarter's figures, and the day it opens while it is closed (task 5.34). */
   quarters: Quarter[];
   rows: PlanRow[];
+  /** The books in hand with no plan row, in the order they are drawn, each in the quarter you're in. */
+  unplanned?: UnplannedBook[];
   /** The quarter open at first, 1–4: in the year you're in, the quarter you're in. */
   focus: number;
   /** The year shown is the one you're in: the quarters before `focus` fold under *Earlier this year* (task 5.22). */
@@ -117,6 +124,7 @@ export default function PlanQuarterRows({ quarters, rows, focus, current = false
       );
     }
     const mine = rows.filter((r) => r.period === cap.period);
+    const hand = unplanned.filter((b) => b.period === cap.period);
     return (
       <div key={cap.period} className="plan-open" data-period={cap.period}>
         <div className="plan-open-head">
@@ -126,8 +134,22 @@ export default function PlanQuarterRows({ quarters, rows, focus, current = false
         </h2>
         {planThis}
         </div>
-        {mine.length > 0 && (
+        {hand.length + mine.length > 0 && (
           <ul className="plan-rows">
+            {hand.map((b) => (
+              <li key={b.id} className="plan-row hand" data-book={b.id}>
+                <Link href={bookHref(b.id)} scroll={false} prefetch={false} className="plan-hand">
+                  <span className="row-head">
+                    <span className="row-title">{b.title}</span>{" "}
+                    <span className="bdg dn plan-reread">Not planned</span>{" "}
+                    <span className="row-meta mono rm" data-wc={b.estimated ? "estimated" : undefined}>
+                      {rowWords(b)}{b.words !== null && " left"}
+                    </span>
+                  </span>{" "}
+                  {b.author && <span className="row-sub">{b.author}</span>}
+                </Link>
+              </li>
+            ))}
             {mine.map((r) => (
               <li key={r.id} className="plan-row" data-book={r.id} style={{ "--hue": `var(${genreHue(r.genres)})` } as React.CSSProperties}>
                 <span className="rb">

@@ -753,6 +753,22 @@ test("the page passes axe, holds 3:1 for the rail's hatch, rule and edges, and i
     expect(contrast(deco, surface), "outline on the card").toBeGreaterThanOrEqual(3);
   }
 
+  // Keyboard focus shows on a block past the rule and on a stack, whose own ring (or none) must not hide it, and past
+  // the rule in an accepted year too, where the ring is grey (5.45b).
+  const brand = await colour("--brand");
+  const focused = async (sel: string) => {
+    const el = page.locator(`.planrail ${sel}`).first();
+    await el.focus();
+    return el.evaluate((node) => getComputedStyle(node).boxShadow);
+  };
+  expect.soft(await focused("button.qb.over"), "past the rule").toContain(`${brand} 0px 0px 0px 4px`);
+  expect.soft(await focused("button.qb.stack:not(.over)"), "a stack").toContain(`${brand} 0px 0px 0px 4px`);
+  expect.soft(await focused("button.qb.un:not(.stack)"), "the fifth lane").toContain(`${brand} 0px 0px 0px 4px`);
+  await page.locator(".planrail").evaluate((el) => el.setAttribute("data-settled", ""));
+  expect.soft(await focused("button.qb.over"), "past the rule, accepted").toContain(`${brand} 0px 0px 0px 4px`);
+  await page.locator(".planrail").evaluate((el) => el.removeAttribute("data-settled"));
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+
   // Over capacity is amber with its words, never colour alone and never red.
   await expect(page.locator(`.qcol[data-period="${q(1)}"] .qfoot .bdg.bl`).first()).toHaveText(/\d+k/);
   await expect(page.locator(`button.plan-sum[data-period="${q(3)}"] .bdg`)).toHaveClass(/\bbl\b|\bdn\b/);
@@ -771,4 +787,90 @@ test("screenshots at 360, 834 and 1280px, light and dark (AC-1, AC-6)", ONCE, as
       await screenshot(page, info, `plan-${width}-${scheme}`);
     }
   }
+});
+
+// Task 5.45b (TASK-318, D-224): the book in hand you didn't plan, on this year's page, first in the quarter you're in.
+// The roadmap Check's fixture. The strip's half of the Check is in books-dashboard.spec.ts.
+const HERE = `${THIS_YEAR}-Q${THIS_QUARTER}`;
+const HAND = { key: "hero", title: "Hero in Hand", words: 146_000 };
+const seedHand = () => withSql(async (sql) => {
+  await insert(sql, { key: "p1", title: "Planned One", period: HERE, ordinal: 1, words: 92_000, genre: "Fantasy" });
+  await insert(sql, { key: "p2", title: "Planned Two", period: HERE, ordinal: 2, words: 30_000 });
+  await insert(sql, { key: "p3", title: "Planned Three", period: HERE, ordinal: 3, words: 100_000, genre: "Mystery" });
+  await sql`UPDATE book_status SET status = 'read', finished_on = ${DAY}, finished_on_precision = 'exact' WHERE book_id = ${id("p2")}`;
+  await sql`INSERT INTO books (id, title, word_count, word_count_source) VALUES (${id(HAND.key)}, ${HAND.title}, ${HAND.words}, 'stated')`;
+  await sql`INSERT INTO book_status (user_id, book_id, status, started_on, started_on_precision)
+    VALUES (${E2E_USER}, ${id(HAND.key)}, 'reading', ${DAY}, 'exact')`;
+});
+const openHere = async (page: Page) => {
+  await open(page, `/books/plan?year=${THIS_YEAR}`);
+  await hydrated(page.locator(`.plan-open[data-period="${HERE}"] .plan-row button`).first());
+};
+const handRow = (page: Page) => page.locator(`.plan-open[data-period="${HERE}"] .plan-row.hand`);
+const handBlock = (page: Page) => page.locator(`.qcol[data-period="${HERE}"] .qb.hand`);
+
+test("Check: a book in hand you didn't plan is first in this quarter's column and list; it can't be dragged; Enter opens it and Esc comes back; put down, it goes (5.45b, AC-1, AC-3, AC-4)", DESK, async ({ page }) => {
+  await seedHand();
+  await openHere(page);
+  const books = (scope: string) => page.locator(scope).evaluateAll((els) => els.map((el) => el.getAttribute("data-book")));
+  expect((await books(`.qcol[data-period="${HERE}"] .qb[data-book]`))[0]).toBe(id(HAND.key));
+  expect(await books(`.plan-open[data-period="${HERE}"] .plan-row`)).toEqual(["hero", "p1", "p2", "p3"].map(id));
+  await expect(handRow(page)).toHaveText(/Hero in Hand\s*Not planned\s*146k left/);
+  await expect(handRow(page).getByRole("button")).toHaveCount(0);
+
+  // The mouse takes it nowhere: no ghost over another column, no sheet, and no row in the plan.
+  const from = (await handBlock(page).boundingBox())!;
+  const over = (await page.locator(`.qcol[data-period="${THIS_YEAR}"] .qstack`).boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + from.width / 2 + 12, from.y + from.height / 2 + 12, { steps: 3 });
+  await page.mouse.move(over.x + over.width / 2, over.y + over.height / 2, { steps: 5 });
+  await expect(page.locator(".rail-ghost")).toHaveCount(0);
+  await page.mouse.up();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  const link = handRow(page).getByRole("link");
+  await link.focus();
+  await page.keyboard.press("Enter");
+  const sheet = page.getByRole("dialog");
+  await expect(sheet).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/book/${id(HAND.key)}$`));
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  await expect(link).toBeFocused();
+  expect(await withSql((sql) => sql`SELECT 1 FROM reading_plan WHERE book_id = ${id(HAND.key)}`)).toHaveLength(0);
+
+  // Put down from its sheet, it is gone from the rail and the list.
+  await page.keyboard.press("Enter");
+  await sheet.getByRole("group", { name: `Status of ${HAND.title}` }).getByRole("button", { name: "DNF" }).click();
+  await expect(sheet.getByRole("group", { name: `Status of ${HAND.title}` }).getByRole("button", { name: "DNF" })).toHaveAttribute("aria-pressed", "true");
+  // DNF asks why, and the page behind refreshes once that is closed.
+  await page.keyboard.press("Escape");
+  await expect(handRow(page)).toHaveCount(0);
+  await expect(handBlock(page)).toHaveCount(0);
+});
+
+test("a book in hand you didn't plan meets the floor at every width, light and dark (5.45b, AC-6)", ONCE, async ({ page }, info) => {
+  await seedHand();
+  await openHere(page);
+  await expect(page.locator(".qlegend")).toContainText("in hand, not planned");
+  const danger = await tokenColour(page, "--danger");
+  for (const [width, height] of [[360, 780], [390, 844], [412, 915], [768, 1024], [1024, 768], [1280, 800]]) {
+    await page.setViewportSize({ width, height });
+    await expectNoHorizontalScroll(page);
+    const [row, block] = [(await handRow(page).getByRole("link").boundingBox())!, (await handBlock(page).boundingBox())!];
+    expect(row.height, `the row at ${width}px`).toBeGreaterThanOrEqual(44);
+    expect(Math.min(block.width, block.height), `the block at ${width}px`).toBeGreaterThanOrEqual(24);
+    // The phone's and the desktop's own type and labels: axe and the words' contrast, both themes each.
+    if (width === 360 || width === 1280) {
+      await expectNoAxeViolations(page, AXE, "main");
+      expect(await contrastFailures(page)).toEqual([]);
+    }
+    await screenshot(page, info, `plan-in-hand-${width}`);
+  }
+  const red = await page.locator(".plan-row.hand, .plan-row.hand *, .qb.hand, .qb.hand *").evaluateAll((els, c) => els.filter((el) => {
+    const s = getComputedStyle(el);
+    return [s.color, s.backgroundColor, s.borderTopColor].includes(c);
+  }).length, danger);
+  expect(red).toBe(0);
 });

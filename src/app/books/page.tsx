@@ -14,7 +14,7 @@ import QuarterStrip from "@/components/QuarterStrip";
 import { DashboardVerbs, HeaderVerbs, ThumbBar, type BarConfig } from "@/components/ThumbBar";
 import {
   booksInHand, inboxCount, keepGoing, lastCalibreSync, lastFinish, onDeck, parkedReview, planAcceptance, planCapacity, planReminder, quarterBlocks,
-  quarterClose, quarterPace, quarterShelf, readingSettings, wantedReleases, yearSoFar,
+  quarterClose, quarterPace, quarterShelf, readingSettings, unplannedInHand, wantedReleases, yearSoFar,
 } from "@/db/queries";
 import { carryOnRender, carrySkipped } from "@/db/carry";
 import { requireUserId } from "@/lib/auth";
@@ -57,11 +57,12 @@ export default async function Books({ searchParams }: { searchParams?: Promise<{
   // *Or keep going* (2.2d) leaves out the quarter's offer itself, so neither waits on another read. The rollup's
   // *Coming out* line (5.7) reads the page's own query, so its counts are the list's; the parked review's (5.15)
   // reads the same rule `/parked` and the Inbox do, and *Plan Q1 2027 →* (5.34) the same `planReminder` the Inbox row does.
-  const [hand, last, shelf, blocks, capacity, deck, soFar, settings, inbox, keep, acceptance, synced, wanted, review, quarterNow, planDue, closing] = await Promise.all([
+  const [hand, last, shelf, blocks, unplanned, capacity, deck, soFar, settings, inbox, keep, acceptance, synced, wanted, review, quarterNow, planDue, closing] = await Promise.all([
     booksInHand(userId),
     lastFinish(userId),
     quarterShelf(userId, period),
     quarterBlocks(userId, period),
+    unplannedInHand(userId, period, day),
     planCapacity(userId, year, pace),
     onDeck(userId, DECK_ROWS),
     yearSoFar(userId, year),
@@ -118,7 +119,7 @@ export default async function Books({ searchParams }: { searchParams?: Promise<{
             ? <BooksNow book={hero} settings={settings} next={hero.next_in} others={hand.slice(1)} />
             : <BetweenBooks last={last} offer={offer} quarter={quarter} today={day} keep={keep} />}
           <PlanShelf rows={shelf} period={period} quarter={quarter} />
-          <QuarterStrip cap={capacity.quarters[q - 1]} blocks={blocks} inHand={hero?.id ?? null} settled={settled} />
+          <QuarterStrip cap={capacity.quarters[q - 1]} blocks={blocks} unplanned={unplanned} inHand={hero?.id ?? null} settled={settled} />
           {/* The quarter you're in won't fit its days left (task 5.27): one amber line under the strip, grey once kept. */}
           {quarterNow?.warn && <QuarterPaceLine pace={quarterNow} />}
         </div>

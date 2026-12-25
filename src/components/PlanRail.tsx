@@ -2,9 +2,11 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useBlockPopover } from "@/components/BlockPopover";
 import { useRailDrag } from "@/components/RailDrag";
 import RailLegend from "@/components/RailLegend";
+import { bookHref } from "@/components/StatusBookRow";
 import type { PeriodCapacity } from "@/db/queries";
 import { opensLabel, type Opens } from "@/lib/plan-open";
 import {
@@ -17,6 +19,8 @@ import {
 const LABEL_SHARE = 0.07;
 /** On the strip, a stack narrower than this many px (at the phone's 296px) says how many books, not their words. */
 const STACK_WORDS_PX = 56;
+/** Where a stack of books in hand you didn't plan leads: Status' In flight, which lists each one. */
+const IN_FLIGHT_HREF = "/books/status?tab=inflight";
 // Loaded on the first tap, as the Library's and the plan page's Move load the picker: the page carries none
 // of either sheet until a block or a stack is pressed.
 const PlanPickerSheet = dynamic(() => import("@/components/PlanPicker"), { ssr: false });
@@ -48,7 +52,10 @@ const num = (n: number) => String(Math.round(n * 100_000) / 100_000);
  * last. A fifth lane holds the bare-year books, largest at the foot. With `axis="row"` and one
  * quarter it is the dashboard's *This quarter* strip, the same markup laid on its side.
  *
- * Every block is a `<button>` with a name and a 24px hit area. A block opens the plan picker for its book
+ * A book in hand you didn't plan (`unplanned`, task 5.45b, D-224) comes first where it takes room, the quarter you're
+ * in: a grey block with no hue, a link to the book. It has no plan row, so it is never dragged, ranked or offered a move.
+ *
+ * Every other block is a `<button>` with a name and a 24px hit area. A block opens the plan picker for its book
  * and a `+N` stack the list of its books (task 2.3, D-137 superseded): both sheets are the rail's own, so
  * the dashboard's strip and the plan page share them. When a sheet closes, focus goes back to the control
  * it came from; if a move took that control away, to the same book where it now stands, else to the rail
@@ -135,9 +142,8 @@ export default function PlanRail({ year, books, quarters, axis = "column", inHan
 
   if (axis === "row") {
     const cap = quarters[0];
-    // A book in hand you didn't plan is in the figure but draws no block yet (5.45, D-224): the blocks run after it.
-    const frame = stripFrame(cap, total(inPeriod(cap.period)));
-    const items = layoutColumn(inPeriod(cap.period), { length: STRIP_LENGTH, scale: frame.scale, capacity: frame.capacity });
+    const frame = stripFrame(cap);
+    const items = layoutColumn(inPeriod(cap.period), { length: STRIP_LENGTH, scale: frame.scale, capacity: cap.capacity });
     return (
       <>
       <div ref={root} tabIndex={-1} className="planrail strip" role="group" aria-label={label ?? `Plan ${cap.period}`}
@@ -250,8 +256,11 @@ function Item({ item, length, axis, lane = false, inHand, onPress, pointer }: {
     // How much of the block's own length is past the rule, at its far end.
     "--ov": num(item.size > 0 ? item.overSize / item.size : 0),
   } as CSSProperties;
-  // A block drawn under 24px on the phone gets a 24px hit area from CSS and stands above its neighbours.
+  // A block drawn under 24px on the phone gets a 24px hit area from CSS and stands above its neighbours. Which side it
+  // reaches is `--lift`: a column's lone block has one, and any item beside a small one it can't merge with (`tight`).
   const small = item.size < MIN_HIT;
+  const lifted = item.lift !== undefined && (item.tight || (axis === "column" && item.kind === "block"));
+  const place = (lifted ? { ...style, "--lift": num(item.lift ?? 0.5) } : style) as CSSProperties;
   const body = (
     <>
       {item.over && <i className="ov" aria-hidden="true" />}
@@ -259,14 +268,26 @@ function Item({ item, length, axis, lane = false, inHand, onPress, pointer }: {
     </>
   );
 
+  // On the strip a stack under 24px would cover its neighbour's label: its name says the count.
+  const stackLabel = item.kind === "stack" && !(axis === "row" && small)
+    && <StackLabel stack={item} short={axis === "row" && item.size < STACK_WORDS_PX} lane={lane} />;
+
+  if (item.kind === "stack" && item.books[0].unplanned) {
+    return (
+      <Link href={IN_FLIGHT_HREF} prefetch={false} draggable={false} className={cls("qb", "stack", "hand", small && "sm")} style={place}
+        data-stack={item.books[0].id} aria-label={stackName(item.books)}>
+        {stackLabel}
+      </Link>
+    );
+  }
+
   if (item.kind === "stack") {
     return (
-      <button type="button" className={cls("qb", "stack", item.over && "over", small && "sm")} style={style}
+      <button type="button" className={cls("qb", "stack", item.over && "over", small && "sm")} style={place}
         data-stack={item.books[0].id} aria-label={stackName(item.books)}
         onClick={(e) => onPress(itemKey(item), e.currentTarget, { books: item.books })}>
         {body}
-        {/* On the strip a stack under 24px would cover its neighbour's label: its name says the count. */}
-        {!(axis === "row" && small) && <StackLabel stack={item} short={axis === "row" && item.size < STACK_WORDS_PX} lane={lane} />}
+        {stackLabel}
       </button>
     );
   }
@@ -280,7 +301,25 @@ function Item({ item, length, axis, lane = false, inHand, onPress, pointer }: {
   const { phone, desk } = fit === null ? labelFit(item.size) : { phone: fit, desk: fit };
   const state = book.id === inHand ? "head" : book.status === "read" ? "read" : undefined;
   const classes = cls("qb", item.over && "over", lane && "un", small && "sm");
-  const place = (axis === "column" && item.lift !== undefined ? { ...style, "--lift": num(item.lift) } : style) as CSSProperties;
+  const label = (phone > 0 || desk > 0) && (
+    <>
+      {/* The title only on a column, and only the part of it that fits: CSS ellipsises it. */}
+      {axis === "column" && (phone === 2 || desk === 2) && <span className="qt">{book.title}</span>}
+      <span className="ql mono">{book.estimated ? "~" : ""}{kWords(book.words)}</span>
+    </>
+  );
+  if (book.unplanned) {
+    // No plan row to move: a link to the book, which the browser may not drag either (a link is draggable by default).
+    return (
+      <Link href={bookHref(book.id)} scroll={false} prefetch={false} draggable={false} className={cls("qb", "hand", small && "sm")}
+        data-book={book.id} data-wc={book.estimated ? "estimated" : undefined} aria-label={railName(book)}
+        data-p={phone || undefined} data-d={desk || undefined} style={place}
+        onPointerEnter={pointer && ((e) => pointer.enter(e, book))} onPointerLeave={pointer?.leave}>
+        {body}
+        {label}
+      </Link>
+    );
+  }
   return (
     <button type="button" className={classes} data-book={book.id} data-wc={book.estimated ? "estimated" : undefined}
       data-state={state} aria-label={railName(book)} data-p={phone || undefined} data-d={desk || undefined}
@@ -291,13 +330,7 @@ function Item({ item, length, axis, lane = false, inHand, onPress, pointer }: {
       onPointerLeave={pointer?.leave}
       onClick={(e) => { if (!pointer || pointer.isClick()) onPress(book.id, e.currentTarget, { book }); }}>
       {body}
-      {(phone > 0 || desk > 0) && (
-        <>
-          {/* The title only on a column, and only the part of it that fits: CSS ellipsises it. */}
-          {axis === "column" && (phone === 2 || desk === 2) && <span className="qt">{book.title}</span>}
-          <span className="ql mono">{book.estimated ? "~" : ""}{kWords(book.words)}</span>
-        </>
-      )}
+      {label}
     </button>
   );
 }

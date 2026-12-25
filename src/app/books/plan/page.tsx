@@ -7,12 +7,14 @@ import CarriedNotice from "@/components/CarriedNotice";
 import { PlanSheetButton, PlanSheetHost } from "@/components/PlanSheet";
 import YearDecision from "@/components/YearDecision";
 import { carryOnRender, carrySkipped } from "@/db/carry";
-import { planAcceptance, planCapacity, planRail, planReminder, planRows, quarterClose, quarterPace, readingSettings } from "@/db/queries";
+import {
+  planAcceptance, planCapacity, planRail, planReminder, planRows, quarterClose, quarterPace, readingSettings, unplannedInHand,
+} from "@/db/queries";
 import { requireUserId } from "@/lib/auth";
 import { today } from "@/lib/finish-date";
 import { lookBackPeriods } from "@/lib/look-back";
 import { closedUntil } from "@/lib/plan-open";
-import { decisionState, kWords, planYear, roomAhead } from "@/lib/plan-rail";
+import { decisionState, handBlocks, kWords, planYear, roomAhead } from "@/lib/plan-rail";
 import { folds } from "@/lib/quarter-close";
 
 export const dynamic = "force-dynamic";
@@ -52,11 +54,13 @@ export default async function Plan({ searchParams }: { searchParams: Promise<{ y
   // One wave (architecture § Operational posture): none of the reads waits on another. Your pace starts
   // with them, so a year nothing is planned in (its capacity at your settings) costs no second round trip.
   const pace = readingSettings(userId);
-  const [capacity, books, rows, acceptance, settings, quarterNow, due, closing] = await Promise.all([
+  const [capacity, books, rows, unplanned, acceptance, settings, quarterNow, due, closing] = await Promise.all([
     // The same day as the closed quarters below (task 5.34), so a render at midnight can't read two.
     planCapacity(userId, year, pace, day),
     planRail(userId, year),
     planRows(userId, year),
+    // The books in hand with no plan row (task 5.45b): in the quarter you're in, so any other year has none.
+    unplannedInHand(userId, String(year), day),
     planAcceptance(year),
     pace,
     quarterPace(userId, day),
@@ -113,7 +117,7 @@ export default async function Plan({ searchParams }: { searchParams: Promise<{ y
         ))}
       </nav>
 
-      <PlanRail year={year} books={books} quarters={quarters} settled={decision === "settled"} />
+      <PlanRail year={year} books={[...handBlocks(unplanned), ...books]} quarters={quarters} settled={decision === "settled"} />
       {decision !== "fits" && (
         <YearDecision year={year} state={decision} plannedWords={total.plannedWords} capacity={total.capacity}
           acceptedAt={acceptance?.acceptedAt ?? null} acceptedTotal={acceptance?.acceptedTotal ?? null} />
@@ -131,7 +135,7 @@ export default async function Plan({ searchParams }: { searchParams: Promise<{ y
           </div>
         </div>
       )}
-      <PlanQuarterRows key={year} quarters={quarters} rows={rows} focus={focus} current={year === thisYear} room={room?.text ?? null}
+      <PlanQuarterRows key={year} quarters={quarters} rows={rows} unplanned={unplanned} focus={focus} current={year === thisYear} room={room?.text ?? null}
         settled={decision === "settled"} suggest={roomiest?.period ?? null}
         pace={year === thisYear && quarterNow?.warn ? quarterNow : null} />
       </PlanSheetHost>

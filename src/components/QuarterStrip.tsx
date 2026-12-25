@@ -1,7 +1,7 @@
 import PlanRail from "@/components/PlanRail";
-import type { PeriodCapacity, QuarterBlock } from "@/db/queries";
+import type { PeriodCapacity, QuarterBlock, UnplannedBook } from "@/db/queries";
 import { quarterName } from "@/lib/format";
-import { kWords } from "@/lib/plan-rail";
+import { handBlocks, kWords } from "@/lib/plan-rail";
 
 /**
  * *This quarter* (FP-D8; §14.1 Position; task 2.2, 2.2b): the plan rail laid on its side, one
@@ -14,9 +14,13 @@ import { kWords } from "@/lib/plan-rail";
  * `--blocked` amber with *52k over*: a decision, never red, never "behind" (§12). Once the year is
  * accepted as a stretch year (task 2.7, `settled`) the decision is made: the overage is still drawn,
  * hatched in grey (`--hatch-settled`), and the figure and its badge go grey, since amber means held.
+ *
+ * A book in hand you didn't plan (`unplanned`, task 5.45b, D-224) takes room here too, so its block comes first: grey, a
+ * link to the book, never ringed or hatched. The head says how many, *1 of 4 read · 1 not planned*, so the grey isn't
+ * alone in saying it; one of unknown length is counted there and draws no block.
  */
-export default function QuarterStrip({ cap, blocks, inHand, settled = false }: {
-  cap: PeriodCapacity; blocks: QuarterBlock[]; inHand: string | null; settled?: boolean;
+export default function QuarterStrip({ cap, blocks, unplanned = [], inHand, settled = false }: {
+  cap: PeriodCapacity; blocks: QuarterBlock[]; unplanned?: UnplannedBook[]; inHand: string | null; settled?: boolean;
 }) {
   const name = quarterName(cap.period);
   const over = cap.plannedWords > cap.capacity;
@@ -30,10 +34,12 @@ export default function QuarterStrip({ cap, blocks, inHand, settled = false }: {
       <div className="qcard">
         <div className="qhead">
           <b>{name}</b>
-          {cap.books > 0 && <span className="mono">{cap.readBooks} of {cap.books} read</span>}
+          {cap.books > 0 && (
+            <span className="mono">{cap.readBooks} of {cap.books} read{unplanned.length > 0 && ` · ${unplanned.length} not planned`}</span>
+          )}
         </div>
         <PlanRail axis="row" year={cap.year} quarters={[cap]} inHand={inHand} label={summary} settled={settled}
-          books={blocks.map((b) => ({ ...b, period: cap.period }))} />
+          books={[...handBlocks(unplanned), ...blocks.map((b) => ({ ...b, period: cap.period }))]} />
         <div className="qfigs mono">
           <span className={over && !settled ? "qfig over" : "qfig"}>
             {cap.books === 0 ? "Nothing planned yet" : `${kWords(cap.plannedWords)} planned`}

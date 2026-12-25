@@ -1204,7 +1204,7 @@ body:has(.actionbar){--actionbar-h:68px}               /* 12 + 44 + 12 */
 .qcol.nq{flex:0 0 var(--lane-w);box-sizing:border-box;border-left:1px dashed var(--blocked);padding-left:6px}
 .qstack{position:relative;height:var(--rail-h)}
 /* The hit area (UX floor): a block drawn under 24px is a 24px box, centred on its words. Transparent
-   borders make the box (--pad above and below a block that is short, 0 otherwise); the block is painted
+   borders make the box (--miss, shared by --lift, around a block that is short, 0 otherwise); the block is painted
    in the padding box only (background-clip), so its drawn height, hatch and ring are its own: a variant sets
    background-color, never the shorthand, which resets the clip and paints the pad over its neighbours. The 2px gap is the far
    border's. A real box, not a pseudo-element: axe's target-size measures the button itself. */
@@ -1254,6 +1254,8 @@ body:has(.actionbar){--actionbar-h:68px}               /* 12 + 44 + 12 */
 .planrail[data-settled] .ov{background-color:var(--sunk);background-image:var(--hatch-settled);box-shadow:inset 0 0 0 1.5px var(--muted)}
 /* A stack folds adjacent blocks under 24px: dashed, on --raise, its label centred over it. */
 .qb.stack{background-color:var(--raise);box-shadow:none}
+/* Those rings, and the fifth lane's none below, come after .qb:focus-visible and would hide it. */
+.qb.over:focus-visible,.qb.stack:focus-visible,.qb.un:focus-visible,.planrail[data-settled] .qb.over:focus-visible{box-shadow:var(--focus-ring)}
 .qb.stack::before,.qb.un::before{inset:0;width:auto;z-index:auto;box-sizing:border-box;background:none;border-radius:var(--r-cell)}
 .qb.stack::before{border:1px dashed var(--faint-deco)}
 .qb.stack.over::before{border-color:var(--blocked)}
@@ -1276,6 +1278,12 @@ body:has(.actionbar){--actionbar-h:68px}               /* 12 + 44 + 12 */
 .qb.un{background-color:var(--blocked-soft);box-shadow:none}
 .qb.un::before{border:1px dashed var(--blocked)}
 .qb.un .ql{left:6px}
+/* A book in hand you didn't plan (task 5.45b, D-224), first in the quarter you're in: grey with no hue edge, a link, so
+   nothing lifts it. It is never past the rule: amber is a decision to make, and this book has none. Two small ones
+   fold into a stack of their own, a link to In flight. */
+.qb.hand{display:block;background-color:var(--rule-2);color:var(--ink);text-decoration:none;-webkit-user-drag:none}
+.qb.hand:not(.stack)::before{display:none}
+.qb.hand .ql{color:var(--ink)}
 /* Desktop drag and hover (task 2.10, 2 of 2; Plan Rail Spec A4.4; STYLE_GUIDE §3; D-33): a mouse or a trackpad only.
    The ghost is lifted (--sh-2), turned -1.5deg, outlined 2px dashed --brand; the slot it left keeps a dashed
    placeholder; the column it would land in is outlined; output.dropdelta says that column's total after the drop.
@@ -1338,6 +1346,7 @@ body:has(.actionbar){--actionbar-h:68px}               /* 12 + 44 + 12 */
 .lg.ovr.settled{background-color:var(--sunk);background-image:var(--hatch-settled);box-shadow:inset 0 0 0 1px var(--muted)}
 .lg.stk{background:var(--raise);border:1px dashed var(--faint-deco)}
 .lg.nqt{background:var(--blocked-soft);border:1px dashed var(--blocked)}
+.lg.hnd{background:var(--rule-2);box-shadow:inset 0 0 0 1px var(--faint-deco)}
 
 /* --- the plan page (task 2.10, F-23; mockup `plan`): the year's rail, then its quarters. Exactly one quarter
    is open, as rows with Move; the other three are one summary row each. Over is amber, never red. The
@@ -1370,6 +1379,12 @@ body:has(.actionbar){--actionbar-h:68px}               /* 12 + 44 + 12 */
 .plan-row .rb{min-width:0}
 .plan-row .row-title{overflow-wrap:anywhere}
 .plan-reread{flex:none;white-space:nowrap}
+/* A book in hand you didn't plan (task 5.45b): first in the quarter, its edge grey, the row one link to the book, no Move. */
+.plan-row.hand{padding-top:0;padding-bottom:0}
+.plan-row.hand::before{background:var(--faint-deco)}
+.plan-hand{flex:1;min-width:0;display:block;min-height:44px;box-sizing:border-box;padding:.625rem 0;color:inherit;text-decoration:none}
+.plan-hand:hover .row-title{text-decoration:underline;text-underline-offset:.15em}
+.plan-hand:focus-visible{outline:2px solid var(--brand);outline-offset:2px;border-radius:var(--r-sm)}
 /* A one-line title with its *Reread* tag beside it (task 5.32): the title gives way with an ellipsis, the tag stays whole. */
 .title-tag{display:flex;align-items:center;gap:.375rem;min-width:0}
 .title-tag>:first-child{min-width:0}
@@ -3151,11 +3166,12 @@ section[data-plan="year"] h2.group-head{color:var(--blocked)}
 .qhead .mono{font-size:.75rem;color:var(--muted)}
 .planrail.strip{display:block;height:28px;padding:0}
 .strip .qcol{position:relative;display:block;height:28px}
-/* The strip's length is its container's width (100cqw), so a short block's 24px box is measured against it. */
+/* The strip's length is its container's width (100cqw), so a short block's 24px box is measured against it. The browser
+   keeps lengths in 64ths of a px, each part rounded down: 24.05px is what never lays out under 24. */
 .strip .qstack{height:28px;border-radius:var(--r-cell);box-shadow:inset 0 0 0 1px var(--line);container-type:inline-size}
-.strip .qb{--pad:max(0px,calc((24px - var(--sz) * 100cqw) / 2));
-  top:0;bottom:auto;left:calc(var(--at) * 100% - var(--pad));right:auto;width:calc(var(--sz) * 100% + 2 * var(--pad));height:28px;
-  border-width:0 var(--pad) 0 calc(var(--pad) + 2px);
+.strip .qb{--miss:max(0px,calc(24.05px - var(--sz) * 100cqw));
+  top:0;bottom:auto;left:calc(var(--at) * 100% - var(--miss) * var(--lift));right:auto;width:calc(var(--sz) * 100% + var(--miss));height:28px;
+  border-width:0 calc(var(--miss) * (1 - var(--lift))) 0 calc(var(--miss) * var(--lift) + 2px);
   background-color:var(--sunk);box-shadow:inset 0 0 0 1px var(--faint-deco);color:var(--ink-2)}
 .strip .qb::before{display:none}
 .strip .qb.stack::before{display:block}
@@ -3163,6 +3179,9 @@ section[data-plan="year"] h2.group-head{color:var(--blocked)}
 .strip .qb[data-state="head"]{box-shadow:inset 0 0 0 1.5px var(--brand);color:var(--ink)}
 .strip .qb.over{box-shadow:inset 0 0 0 1.5px var(--blocked)}
 .strip .qb.stack{background-color:var(--raise);box-shadow:none}
+.strip .qb.hand{background-color:var(--rule-2);color:var(--ink)}
+/* After every ring above, or theirs would hide it. */
+.strip .qb:focus-visible{box-shadow:var(--focus-ring)}
 .strip .qb .ql{left:6px;color:inherit}
 .strip .qb.over .ql,.strip .qb.stack .ql{color:var(--ink)}
 .strip .qb.stack .ql{left:50%}

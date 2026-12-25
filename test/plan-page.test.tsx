@@ -510,6 +510,158 @@ describe("the rail and the dashboard read the same totals (AC-1)", () => {
   });
 });
 
+describe("the book in hand you didn't plan is drawn where it takes room (task 5.45b, TASK-318)", () => {
+  const HERE = "2027-Q2";
+  /** The Check's quarter: One (92k), Two (read, 30k) and Three (100k), and the hero Reading with no plan row (146k). */
+  beforeEach(async () => {
+    await seed([
+      { id: "one", title: "One", period: HERE, ordinal: 1, words: 92_000 },
+      { id: "two", title: "Two", period: HERE, ordinal: 2, words: 30_000 },
+      { id: "three", title: "Three", period: HERE, ordinal: 3, words: 100_000 },
+    ]);
+    await sql`UPDATE book_status SET status = 'read', finished_on = '2027-05-01', finished_on_precision = 'exact' WHERE book_id = 'two'`;
+    await inHand("hero", "Hero", 146_000);
+  });
+  async function inHand(id: string, title: string, words: number | null, started = "2027-04-20") {
+    await sql`INSERT INTO books (id, title, author_id, word_count, word_count_source) VALUES (${id}, ${title}, 'au', ${words}, ${words === null ? null : "stated"})`;
+    await sql`INSERT INTO book_status (user_id, book_id, status, started_on, started_on_precision) VALUES (${USER}, ${id}, 'reading', ${started}, 'exact')`;
+  }
+  async function strip() {
+    const { default: QuarterStrip } = await import("../src/components/QuarterStrip");
+    const cap = (await q.planCapacity(USER, 2027)).quarters[1];
+    const window = new Window();
+    window.document.body.innerHTML = renderToStaticMarkup(createElement(QuarterStrip, {
+      cap, blocks: await q.quarterBlocks(USER, HERE), unplanned: await q.unplannedInHand(USER, HERE, TODAY), inHand: "hero",
+    }));
+    return { doc: window.document, cap };
+  }
+  const cssVar = (el: { getAttribute(name: string): string | null } | null | undefined, name: string) =>
+    Number(new RegExp(name + String.raw`:\s*([-\d.]+)`).exec(el?.getAttribute("style") ?? "")?.[1]);
+  type Doc = Awaited<ReturnType<typeof page>>["doc"];
+  const blocks = (doc: Doc, at: string) => [...doc.querySelectorAll(`${at} .qb`)].map((b) => b.getAttribute("data-book"));
+  const column = `.planrail:not(.strip) .qcol[data-period="${HERE}"]`;
+  const rows = (doc: Doc) => [...doc.querySelectorAll(`.plan-open[data-period="${HERE}"] .plan-row`)];
+
+  it("the strip draws four blocks, the hero's first: a grey link to the book, not a button, and 1 of 4 read (AC-1, AC-6)", async () => {
+    const { doc } = await strip();
+    expect(blocks(doc, ".strip")).toEqual(["hero", "one", "two", "three"]);
+    const hero = doc.querySelector('.strip [data-book="hero"]')!;
+    expect([hero.tagName, hero.getAttribute("href"), hero.getAttribute("draggable")]).toEqual(["A", "/book/hero", "false"]);
+    expect(hero.getAttribute("aria-label")).toBe("Hero, 146k words left, not planned, Q2 2027");
+    // Grey: no hue, and none of the states' colours, though it is the book in hand (the planned one is ringed in --brand).
+    expect(hero.classList.contains("hand")).toBe(true);
+    expect(hero.getAttribute("style")).not.toContain("--hue");
+    expect(hero.hasAttribute("data-state")).toBe(false);
+    for (const id of ["one", "two", "three"]) expect(doc.querySelector(`.strip [data-book="${id}"]`)?.tagName).toBe("BUTTON");
+    // It says so in text, not by grey alone.
+    expect(doc.querySelector(".qhead")?.textContent).toBe("Q2 20271 of 4 read · 1 not planned");
+  });
+
+  it("the strip's blocks fill plan_capacity's planned words, end to end, and the rule falls at its capacity (AC-2)", async () => {
+    for (const minutes of [45, 10]) {
+      // 10 minutes a day holds less than the 338k still to read: the plan runs over, and the strip stretches to it.
+      await sql`INSERT INTO reading_settings (user_id, minutes_per_day) VALUES (${USER}, ${minutes})
+        ON CONFLICT (user_id) DO UPDATE SET minutes_per_day = ${minutes}`;
+      const { doc, cap } = await strip();
+      expect(cap.plannedWords).toBe(368_000);
+      expect(cap.plannedWords > cap.capacity).toBe(minutes === 10);
+      const scale = Math.max(cap.plannedWords, cap.capacity);
+      const words = { hero: 146_000, one: 92_000, two: 30_000, three: 100_000 };
+      let start = 0;
+      for (const [id, n] of Object.entries(words)) {
+        const el = doc.querySelector(`.strip [data-book="${id}"]`);
+        expect(cssVar(el, "--at"), `${id} starts where the words before it end`).toBeCloseTo(start / scale, 4);
+        expect(cssVar(el, "--sz"), `${id}'s own words`).toBeCloseTo(n / scale, 4);
+        start += n;
+      }
+      expect(start).toBe(cap.plannedWords);
+      expect(cssVar(doc.querySelector(".strip .caprule"), "--cap")).toBeCloseTo(cap.capacity / scale, 4);
+      // The blocks over are plan_overage's, never the hero.
+      const past = await sql`SELECT book_id FROM plan_overage_on(${TODAY}::date) WHERE user_id = ${USER} AND period = ${HERE} AND past_rule ORDER BY ordinal`;
+      expect([...doc.querySelectorAll(".strip .qb.over")].map((b) => b.getAttribute("data-book"))).toEqual(past.map((r) => r.book_id));
+    }
+  });
+
+  it("the rail's column for the quarter draws it first, a link nothing can drag, and the legend keys it (AC-1, AC-6)", async () => {
+    const { doc } = await page();
+    // One, Two and Three are each under 24px on the phone's column, so they are one stack; the hero is not in it.
+    expect([...doc.querySelectorAll(`${column} .qb`)].map((b) => b.getAttribute("data-book") ?? b.getAttribute("aria-label")))
+      .toEqual(["hero", "3 books, 222k words"]);
+    const hero = doc.querySelector(`${column} [data-book="hero"]`)!;
+    expect([hero.tagName, hero.getAttribute("href"), hero.getAttribute("draggable")]).toEqual(["A", "/book/hero", "false"]);
+    expect(cssVar(hero, "--at")).toBe(0);
+    expect(cssVar(hero, "--sz")).toBeCloseTo(0.146, 4);
+    expect(hero.getAttribute("style")).not.toContain("--hue");
+    expect(doc.querySelector(".qlegend")?.textContent).toContain("in hand, not planned");
+    // Only the quarter you're in: another year's rail has none.
+    expect((await page({ year: "2028" })).doc.querySelector('.planrail [data-book="hero"]')).toBeNull();
+  });
+
+  it("the quarter's list has four rows, the hero's first: Not planned, its words left, a link and no Move (AC-1, AC-6)", async () => {
+    const { doc } = await page();
+    expect(rows(doc).map((r) => r.getAttribute("data-book"))).toEqual(["hero", "one", "two", "three"]);
+    const [hero] = rows(doc);
+    expect(hero.querySelector("a")?.getAttribute("href")).toBe("/book/hero");
+    expect(hero.querySelector("a")?.textContent?.replace(/\s+/g, " ").trim()).toBe("Hero Not planned 146k left Ursula Fixture");
+    expect(hero.querySelector(".bdg")?.className).toContain("bdg dn");
+    expect(hero.querySelector("button")).toBeNull();
+    expect(hero.getAttribute("style") ?? "").not.toContain("--hue");
+    expect(doc.querySelectorAll("button.plan-move")).toHaveLength(3);
+  });
+
+  it("two in hand run in the order they were started, on all three (AC-1)", async () => {
+    await inHand("later", "Later", 200_000, "2027-05-02");
+    expect(blocks((await strip()).doc, ".strip").slice(0, 3)).toEqual(["hero", "later", "one"]);
+    const { doc } = await page();
+    expect(blocks(doc, column).slice(0, 2)).toEqual(["hero", "later"]);
+    expect(rows(doc).map((r) => r.getAttribute("data-book"))).toEqual(["hero", "later", "one", "two", "three"]);
+  });
+
+  it("two small ones are one grey link to In flight, where both are listed, never a list that offers a move", async () => {
+    await sql`UPDATE books SET word_count = 40000 WHERE id = 'hero'`;
+    await inHand("later", "Later", 44_000, "2027-05-02");
+    const stack = (await page()).doc.querySelector(`${column} .qb.hand`)!;
+    expect([stack.tagName, stack.getAttribute("href")]).toEqual(["A", "/books/status?tab=inflight"]);
+    expect(stack.getAttribute("aria-label")).toBe("2 books in hand, not planned, 84k words left");
+    expect(stack.textContent).toBe("+2 · 84k");
+  });
+
+  it("finished, stopped, parked, listened to or put back, it is gone from all three (AC-4)", async () => {
+    const has = async () => {
+      const { doc } = await page();
+      return [(await strip()).doc.querySelector('.strip [data-book="hero"]'), doc.querySelector(`${column} [data-book="hero"]`),
+        doc.querySelector('.plan-row[data-book="hero"]')].map((el) => el !== null);
+    };
+    expect(await has()).toEqual([true, true, true]);
+    for (const status of ["read", "dnf", "parked", "to_read", "listening"]) {
+      await sql`UPDATE book_status SET status = ${status}, parked_on = ${status === "parked" ? TODAY : null},
+        finished_on = ${status === "read" ? TODAY : null}, finished_on_precision = ${status === "read" ? "exact" : "none"} WHERE book_id = 'hero'`;
+      expect(await has(), status).toEqual([false, false, false]);
+    }
+    expect((await strip()).doc.querySelector(".qhead")?.textContent).toBe("Q2 20271 of 3 read");
+  });
+
+  it("one of unknown length is named in the list with no word figure, and draws no block (AC-5)", async () => {
+    await sql`UPDATE books SET word_count = NULL, word_count_source = NULL WHERE id = 'hero'`;
+    const { doc } = await page();
+    const row = rows(doc)[0];
+    expect(row.getAttribute("data-book")).toBe("hero");
+    expect(row.querySelector(".rm")?.textContent).toBe("no count");
+    expect(doc.querySelector('.planrail [data-book="hero"]')).toBeNull();
+    const { doc: dash } = await strip();
+    expect(blocks(dash, ".strip")).toEqual(["one", "two", "three"]);
+    // It still counts as a book there, so the strip says why its blocks are one short.
+    expect(dash.querySelector(".qhead")?.textContent).toBe("Q2 20271 of 4 read · 1 not planned");
+  });
+
+  it("a quarter holding only it lists it, and nothing of it is a danger class", async () => {
+    await sql`DELETE FROM reading_plan`;
+    const { doc, html } = await page();
+    expect(rows(doc).map((r) => r.getAttribute("data-book"))).toEqual(["hero"]);
+    expect(html).not.toMatch(/danger/);
+  });
+});
+
 describe("the year switch", () => {
   beforeEach(() => seed(MIXED));
 
