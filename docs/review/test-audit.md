@@ -927,8 +927,10 @@ Added after the first 40: every file of E1, E4, U1, U5 and U7, database writes f
   - Searched only: no break run.
 - [x] `test/books-load.test.ts`
   - Searched only: no break run.
-- [ ] `test/health.test.ts`
-- [ ] `test/release-source-migration.test.ts`
+- [x] `test/health.test.ts`
+  - Widening the passcode gate is caught. No finding.
+- [x] `test/release-source-migration.test.ts`
+  - Searched only: no break run.
 - [ ] `test/e2e/releases.spec.ts`
 - [ ] `test/e2e/book-search.spec.ts`
 - [ ] `test/e2e/shelves.spec.ts`
