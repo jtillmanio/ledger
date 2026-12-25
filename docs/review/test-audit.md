@@ -794,8 +794,10 @@ A text scan of `test/` for weak assertions (`toBeDefined`, truthy checks, `toHav
   - Searched only: the flagged titles are error-state, layout or accessibility checks, and no test was read in full. See E2-plan-page-figures.
 - [x] `test/e2e/watch-dashboard.spec.ts` (db-write, undo): count0 ×10 (L131, L134, L136); not.toContain ×3 (L137, L175, L356); expect-in-if/loop ×27 (L182, L320, L326)
   - Searched only: the flagged titles are error-state, layout or accessibility checks, and no test was read in full. See E3-year-counts.
-- [ ] `test/e2e/watch-list.spec.ts` (db-write, undo): count0 ×4 (L129, L329, L400); expect-in-if/loop ×30 (L137, L208, L209); truthy ×1 (L480)
-- [ ] `test/e2e/plan-picker.spec.ts` (db-write, undo, plan): swallowed ×1 (L182); count0 ×17 (L197, L258, L308); expect-in-if/loop ×17 (L200, L211, L293); not.toContain ×2 (L321, L426)
+- [x] `test/e2e/watch-list.spec.ts` (db-write, undo): count0 ×4 (L129, L329, L400); expect-in-if/loop ×30 (L137, L208, L209); truthy ×1 (L480)
+  - Searched only: the flagged titles are error-state, layout or accessibility checks, and no test was read in full. See E3-second-tap.
+- [x] `test/e2e/plan-picker.spec.ts` (db-write, undo, plan): swallowed ×1 (L182); count0 ×17 (L197, L258, L308); expect-in-if/loop ×17 (L200, L211, L293); not.toContain ×2 (L321, L426)
+  - Searched only: the flagged titles are error-state, layout or accessibility checks, and no test was read in full.
 - [ ] `test/e2e/plan-quarters.spec.ts` (db-write, plan): count0 ×7 (L61, L85, L133); expect-in-if/loop ×27 (L79, L80, L85); not.toContain ×1 (L165)
 - [ ] `test/unlisted.test.ts` (db-write, undo, plan): expect-in-if/loop ×26 (L161, L164, L165)
 - [ ] `test/e2e/series.spec.ts` (db-write, undo, plan): count0 ×20 (L204, L229, L309); not.toContain ×2 (L343, L344); expect-in-if/loop ×14 (L423, L427, L649)
