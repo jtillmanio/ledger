@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { db, issueProgress, issues, runIssues, runs } from "@/db";
 import { redateIssue } from "@/db/writes";
+import { jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { resolveFinish } from "@/lib/finish-date";
 
@@ -27,7 +28,7 @@ type Prior = { completedAt: string | null; precision: string };
 export async function POST(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const { placementId, completed, restore } = await req.json();
+  const { placementId, completed, restore } = await jsonBody(req);
 
   // run_issues.id is a Postgres integer: anything outside it is a bad request, not a 500.
   const validId = Number.isInteger(placementId) && placementId > 0 && placementId <= 2147483647;
@@ -93,7 +94,7 @@ export async function POST(req: Request) {
 export async function PATCH(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const { placementId, finish: choice } = await req.json();
+  const { placementId, finish: choice } = await jsonBody(req);
   if (!(Number.isInteger(placementId) && placementId > 0 && placementId <= 2147483647)) {
     return NextResponse.json({ error: "placementId is required" }, { status: 400 });
   }

@@ -27,7 +27,7 @@ export async function POST(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
   const body = await req.json().catch(() => null);
-  const opts = parse(body ?? {});
+  const opts = parse(body);
   if (!opts) {
     return NextResponse.json({
       error: `the body is { dryRun?: boolean, limit?: 1 to ${MAX_LIMIT}, after?: a book id, isbns?: { bookId: ISBN-10 or ISBN-13 } }`,

@@ -5,6 +5,7 @@ import {
   type BookStatusChange, type NoteChange,
 } from "@/db/writes";
 import { finishOffer } from "@/db/queries";
+import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { PLAN_PERIOD } from "@/lib/book-add";
 import { isDay, isFinish, resolveFinish, resolveStart } from "@/lib/finish-date";
@@ -69,7 +70,7 @@ const STORED: readonly string[] = BOOK_STATUSES;
 export async function POST(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const { bookId, status, finish: choice, start: startChoice, rating, copyId } = await req.json();
+  const { bookId, status, finish: choice, start: startChoice, rating, copyId } = await jsonBody(req);
 
   if (typeof bookId !== "string" || !ALLOWED.includes(status)) {
     return bad(`status must be one of ${ALLOWED.join(", ")}`);
@@ -116,17 +117,13 @@ export async function POST(req: Request) {
 export async function DELETE(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const { change, note } = await req.json();
+  const { change, note } = await jsonBody(req);
   if (!validChange(change)) return bad("change is a status write's answer");
   if (note !== undefined && !validNote(note, change.bookId)) return bad("note is the same book's note write's answer");
   if (!(await undoBookStatus(userId, change, note))) {
     return NextResponse.json({ error: "the book has changed since" }, { status: 409 });
   }
   return NextResponse.json({ ok: true });
-}
-
-function bad(error: string) {
-  return NextResponse.json({ error }, { status: 400 });
 }
 
 const isId = (n: unknown) => Number.isInteger(n) && (n as number) > 0 && (n as number) <= 2147483647;

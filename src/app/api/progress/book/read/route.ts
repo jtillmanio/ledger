@@ -4,6 +4,7 @@ import {
   type BookRedate, type PastRead, type ReadCopyChange,
 } from "@/db/writes";
 import { bookAudiobooks, bookReads } from "@/db/queries";
+import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { isFinish, resolveFinish, resolveStart, startAfterFinish, type Finish } from "@/lib/finish-date";
 
@@ -46,7 +47,7 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const { bookId, readId, start: startChoice, finish: finishChoice } = await req.json();
+  const { bookId, readId, start: startChoice, finish: finishChoice } = await jsonBody(req);
   if (typeof bookId !== "string" || bookId === "") return bad("bookId is required");
   if (readId !== null && !isId(readId)) return bad("readId is a read's id, or null for the read in progress");
   if (startChoice === undefined && finishChoice === undefined) return bad("send a start, a finish or both");
@@ -85,7 +86,7 @@ export async function POST(req: Request) {
 export async function PATCH(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const { bookId, readId, copyId } = await req.json();
+  const { bookId, readId, copyId } = await jsonBody(req);
   if (typeof bookId !== "string" || bookId === "") return bad("bookId is required");
   if (!isId(readId)) return bad("readId is a read's id");
   if (!isCopy(copyId)) return bad("copyId is a copy's id, or null");
@@ -114,7 +115,7 @@ export async function PATCH(req: Request) {
 export async function PUT(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const { bookId, start: startChoice, finish: finishChoice, format = "text", copyId = null } = await req.json();
+  const { bookId, start: startChoice, finish: finishChoice, format = "text", copyId = null } = await jsonBody(req);
   if (typeof bookId !== "string" || bookId === "") return bad("bookId is required");
   if (finishChoice === undefined) return bad("a past read needs a finish");
   if (format !== "text" && format !== "audio") return bad("format is text or audio");
@@ -152,7 +153,7 @@ export async function PUT(req: Request) {
 export async function DELETE(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const body = await req.json();
+  const body = await jsonBody(req);
   if (typeof body === "object" && body !== null && "logged" in body) {
     if (!validLogged(body.logged)) return bad("logged is a past read's answer");
     if (!(await undoPastRead(userId, body.logged))) {
@@ -173,10 +174,6 @@ export async function DELETE(req: Request) {
     return NextResponse.json({ error: "the read has changed since" }, { status: 409 });
   }
   return NextResponse.json({ ok: true });
-}
-
-function bad(error: string) {
-  return NextResponse.json({ error }, { status: 400 });
 }
 
 const isId = (n: unknown): n is number => Number.isInteger(n) && (n as number) > 0 && (n as number) <= 2147483647;
