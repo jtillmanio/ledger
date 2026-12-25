@@ -1,7 +1,7 @@
 ---
 id: TASK-328
 title: 0.20b Test files that need no database run in parallel
-status: In progress
+status: Done
 depends_on: [TASK-327]
 size: S
 model: opus
@@ -27,7 +27,7 @@ planned_at_commit: 5c801393
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim): `npm test` runs the files that need no database in parallel, then
+- [x] AC-1 (roadmap **Check:**, verbatim): `npm test` runs the files that need no database in parallel, then
 the rest one at a time, and the two together run every test `main` runs, with
 none newly skipped. A test holds that every test file is in exactly one of the
 two, and that a file naming `testSql`, `requireTestUrl` or
@@ -36,8 +36,8 @@ that opens a connection fails with an error naming the no-database project, and
 reaches neither the test nor the development database. `npm test` passes five
 times in a row, and in two worktrees at once; the PR gives its time before and
 after, the two runs back to back, with the after the shorter.
-- [ ] AC-2: Given `TEST_DATABASE_URL` unset, or naming the same database as `DATABASE_URL`, `npm test` still refuses before any test file runs, in either project (expected: `scripts/lib/testdb.mjs`'s message and a non-zero exit).
-- [ ] AC-3: `node scripts/test-files.mjs` given one file of each kind runs both and passes, with no change to its command.
+- [x] AC-2: Given `TEST_DATABASE_URL` unset, or naming the same database as `DATABASE_URL`, `npm test` still refuses before any test file runs, in either project (expected: `scripts/lib/testdb.mjs`'s message and a non-zero exit).
+- [x] AC-3: `node scripts/test-files.mjs` given one file of each kind runs both and passes, with no change to its command.
 
 ## Out of scope
 
@@ -60,6 +60,10 @@ after, the two runs back to back, with the after the shorter.
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- Candidate decision: files that need no database run in parallel, and a database per worker is not chosen → not tracked: already in `docs/tasks/TASK-327-reset-leaves-no-files.md` § Follow-ups, approved at its plan, to be recorded at its close-out
+- No automated test shows a file in `no-database` seeing the unreachable URLs in its own `process.env`; the tests check the configured value and that a query on it fails (test audit) → not tracked: the manual step showed it on 2026-12-24
+- Only an order that puts `db-reset.test.ts` after `books-load.test.ts` would notice the row-count clean-up going missing (test audit) → not tracked: `db-reset.test.ts` then fails by name, and vitest's order varies between runs
 
 ## Plan
 
@@ -107,6 +111,11 @@ Also: a case in `test/test-projects.test.ts` that vitest collects tests in route
 - Verify R2 PASS, `npm test` 494 s → 386 s | CI R2, R3 PASS | Spec R2: approve once the repeat runs pass | PR review: glob characters in paths, not a fault (tested), test case added
 - Two worktrees R2 PASS | Five runs R1 FAIL (runs 2 and 4, `db-reset.test.ts`, a fault on `main`) → plan revision 2
 - Drift R2 update first (behind 2) → rebased, no conflict
+- On 8fc479cd: Verify R3 PASS | CI R4 PASS | Five runs R2 PASS (469, 311, 402, 424 and 313 s; 5,608 passed and 14 skipped in each) | Two worktrees R3 PASS (alongside run 1)
+- Merged as 6be8c073 (PR #557) before the close-out; its tree is 8fc479cd's
+- Spec R3: no finding, approve once the five runs pass (they did) | Audit R1 PASS
+- Manual step (2026-12-24, both URLs set to other hosts): `Error: getaddrinfo ENOTFOUND this-file-runs-in-the-no-database-project.invalid`; the throwaway file is deleted
+- AC-3: `node scripts/test-files.mjs test/format.test.ts test/follows.test.ts`, 118 passed; the test-auditor repeated it and AC-2
 - AC-2: `npm test`, `--project no-database` and `--project database` each exit 1 with no test run. Unset: `Error: TEST_DATABASE_URL is not set. Tests never fall back to DATABASE_URL; see START-HERE 'Test database'.` Same as `DATABASE_URL`: `Error: TEST_DATABASE_URL points at the same database as DATABASE_URL. Refusing: tests truncate.`
 
 ## Blocked
@@ -115,7 +124,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 3
+- Review rounds: 3 (spec), 1 (audit)
+- First-pass AC FAILs: 1 (AC-1)
+- Plan revisions after approval: 2
