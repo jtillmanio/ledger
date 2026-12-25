@@ -1407,8 +1407,10 @@ These belonged to areas whose first-pass auditors wrote break jobs but no report
   - Searched only: no break run.
 - [x] `test/place-links.test.tsx`
   - Searched only: no break run.
-- [ ] `test/reading-again.test.ts`
-- [ ] `test/claude-review.test.ts`
+- [x] `test/reading-again.test.ts`
+  - Searched only: no break run.
+- [x] `test/claude-review.test.ts`
+  - Searched only: no break run.
 - [ ] `test/add-issues-run.test.tsx`
 - [ ] `test/views-real-data.test.ts`
 - [ ] `test/close-rows.test.tsx`
