@@ -997,8 +997,10 @@ Added after the first 40: every file of E1, E4, U1, U5 and U7, database writes f
   - Searched only: no break run.
 - [x] `test/library-search.test.ts`
   - Searched only: no break run.
-- [ ] `test/franchise-page.test.ts`
-- [ ] `test/preview.test.ts`
+- [x] `test/franchise-page.test.ts`
+  - Searched only: no break run.
+- [x] `test/preview.test.ts`
+  - Five breaks in the preview-database and branch-sweep guards: all caught. Strong.
 - [ ] `test/check-tokens.test.ts`
 - [ ] `test/worktree-slot.test.ts`
 - [ ] `test/login-delay.test.ts`
