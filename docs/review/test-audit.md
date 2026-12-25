@@ -1029,9 +1029,12 @@ Added after the first 40: every file of E1, E4, U1, U5 and U7, database writes f
   - Searched only: no break run.
 - [x] `test/e2e/covers.spec.ts`
   - Searched only: no break run.
-- [ ] `test/e2e/library-sort.spec.ts`
-- [ ] `test/e2e/skeletons.spec.ts`
-- [ ] `test/e2e/stepper-surface.spec.ts`
+- [x] `test/e2e/library-sort.spec.ts`
+  - Searched only: no break run.
+- [x] `test/e2e/skeletons.spec.ts`
+  - Searched only: no break run.
+- [x] `test/e2e/stepper-surface.spec.ts`
+  - Searched only: no break run.
 - [ ] `test/e2e-guard.test.ts`
 - [ ] `test/watch-status-tabs.test.ts`
 - [ ] `test/test-files.test.ts`
