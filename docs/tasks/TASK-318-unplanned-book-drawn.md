@@ -1,7 +1,7 @@
 ---
 id: TASK-318
 title: 5.45b The book in hand you didn't plan is drawn where it takes room (2 of 2) — on the strip, the rail and the list
-status: In progress
+status: Review
 depends_on: [TASK-317]
 size: M
 model: sonnet
@@ -33,7 +33,7 @@ When a book you didn't plan is taking room this quarter, you can see it there, i
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; *Even out*'s line is TASK-317's):
+- [x] AC-1 (roadmap **Check:**, verbatim; *Even out*'s line is TASK-317's):
 (proposed; the owner agrees it by merging or edits it first)
 `npm run test:e2e`: with this quarter holding One (92k), Two (read, 30k)
 and Three (100k), and the hero Reading with no plan row (146k), the
@@ -42,11 +42,11 @@ button, and *1 of 4 read*; the plan rail's column for the quarter lists
 the hero first and it can't be dragged; the planning page's quarter
 lists four rows; *Even out*'s delta line counts the hero's 146k in the
 quarter; nothing writes a `reading_plan` row.
-- [ ] AC-2: Given the hero drawn on the strip, the blocks' words and the rule fall where `plan_capacity`'s planned words and capacity put them, and no words are drawn twice.
-- [ ] AC-3: Given the grey row focused by keyboard, Enter opens the book, and closing its sheet returns focus to the row.
-- [ ] AC-4: Given the hero finished or put down, the grey row is gone from all three places after the refresh.
-- [ ] AC-5: Given an unplanned book of unknown length, the quarter list names it with no word figure, and the strip and rail draw no block for it.
-- [ ] AC-6: All three meet the UX floor (`docs/04-design.md` § 10): the row says in text that it isn't planned, not by grey alone; its target is 44px on the phone; contrast holds in light and dark; nothing resolves to `--danger`; screenshots at each `ui.viewports` width.
+- [x] AC-2: Given the hero drawn on the strip, the blocks' words and the rule fall where `plan_capacity`'s planned words and capacity put them, and no words are drawn twice.
+- [x] AC-3: Given the grey row focused by keyboard, Enter opens the book, and closing its sheet returns focus to the row.
+- [x] AC-4: Given the hero finished or put down, the grey row is gone from all three places after the refresh.
+- [x] AC-5: Given an unplanned book of unknown length, the quarter list names it with no word figure, and the strip and rail draw no block for it.
+- [x] AC-6: All three meet the UX floor (`docs/04-design.md` § 10): the row says in text that it isn't planned, not by grey alone; its target is 44px on the phone; contrast holds in light and dark; nothing resolves to `--danger`; screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -71,7 +71,7 @@ quarter; nothing writes a `reading_plan` row.
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
 - `docs/04-design.md` § 6 says every block is a `<button>`; the grey one is a link, and § 14 says it again under *Plan* → docs/04-design.md § 6, § 14 (approved at plan)
-- Candidate decision: how the unplanned book is drawn (a grey link, never hatched, never in a stack with planned books) → docs/OWNER-CHECKLIST.md § Approvals from follow-ups (approved at plan)
+- Candidate decision: how the unplanned book is drawn (a grey link, never hatched, never in a stack with planned books) → docs/OWNER-CHECKLIST.md § Approvals from follow-ups (approved at plan; waits there for your yes)
 
 ## Plan
 
@@ -121,9 +121,19 @@ _Approved by the owner at the invocation, 2026-12-24 ("approve plan with recomme
 
 **Revision 1** (while verifying): `test/query-budget.test.ts` and `docs/02-architecture.md` § 7. Each page asks one more query, `unplannedInHand`, in the wave it already has: `/books` 18 → 19, `/books/plan` 9 → 10. Raising either needs a reason in the doc, which is there. `test/books-dashboard.test.ts` needed no change.
 
+**Revision 2** (from the spec review): keyboard focus now shows on every block of the rail and the strip. The blocks' own rings came later in `globals.css` than the focus ring and hid it, on the new grey link and grey stack as on the planned ones (AC-6). Checked in both specs.
+
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 FAIL (`query-budget.test.ts`: one more read on each page → budget raised, Revision 1) → R2 PASS → R3 PASS → R4 PASS → R5 PASS | Spec R1 CHANGES (planned books above the column hatched though they fit a capacity over 1000k; a strip block's focus ring hidden) → R2 APPROVE → R3 APPROVE (the fifth lane's ring added) | Close-out check APPROVE | Audit R1 PASS (an optional assertion not taken: the page test has it) | PR review R1 no issues, but its job failed for opening no file (#563 fixes that check) | CI R1, R2 superseded by a push and a label | Drift R1 merge as-is
+
+UI: ui-verifier didn't run, since it can't sign in from a worktree. The two specs' screenshots were read instead (360, 768 and 1280px, light; the dashboard at 360px in dark too), which isn't an independent check.
+
+AC-1's *Even out* clause is proven by `test/even-out-unplanned.test.tsx` (TASK-317) in `npm test`.
+
+The Vercel preview fails: Neon's 10 branches are taken (five by other open PRs), so this PR's preview gets no database. #565 fails the same way.
+
+The worktree's test database is `ledger_test_11`, made for this task: `ledger_test_2` to `_10` were claimed by other worktrees.
 
 ## Blocked
 
@@ -131,7 +141,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 5
+- Review rounds: 3
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 2
