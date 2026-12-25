@@ -796,6 +796,12 @@ Run on `e441d8a3`. Each file was searched for weak tests and only those were rea
 - Evidence: No test checks the session cookie flags (HttpOnly, Secure). With the break: 19 passed, 0 failed (baseline 19 passed).
 - Fix: Assert the cookie is HttpOnly, Secure and SameSite=Lax.
 
+### P17-parse-long (P3)
+
+- Files: `test/book-parse.test.ts`; break at `src/lib/book-parse.ts:63`
+- Evidence: an over-long author or series is flagged, not only a title. With the break: 25 passed, 0 failed (baseline 25 passed).
+- Fix: Paste a line with a 301-character author and another with a long series; expect too_long.
+
 ## Files to review next: weak patterns
 
 A text scan of `test/` for weak assertions (`toBeDefined`, truthy checks, `toHaveCount(0)`, `not.toContain`, `expect` inside `if` or loops, swallowed errors). Files touching database writes, undo, plan or Calibre come first. These are **leads, not findings**: many loops and absence checks are correct.
@@ -1057,8 +1063,10 @@ Added after the first 40: every file of E1, E4, U1, U5 and U7, database writes f
   - Searched only: no break run.
 - [x] `test/branch-drift.test.ts`
   - Searched only: no break run.
-- [ ] `test/owner-checklist.test.ts`
-- [ ] `test/book-parse.test.ts`
+- [x] `test/owner-checklist.test.ts`
+  - Searched only: no break run.
+- [x] `test/book-parse.test.ts`
+  - Five breaks in the parser: four caught, one not (P17-parse-long).
 - [ ] `test/control-states.test.ts`
 - [ ] `test/server-timing.test.ts`
 - [ ] `test/book-choice.test.ts`
