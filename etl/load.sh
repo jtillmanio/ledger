@@ -17,7 +17,7 @@ fi
 # the source of truth it must never run.
 # Anything but empty, false, 0 or no refuses, as in the PowerShell twin (6.51): a
 # value this can't read (a typo, a word like `on`) is never taken for "not live".
-case "$(printf %s "${LEDGER_LIVE:-}" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')" in
+case "$(printf %s "${LEDGER_LIVE:-}" | tr '[:upper:]' '[:lower:]' | sed -E 's/^[[:space:]]+|[[:space:]]+$//g')" in
   ""|false|0|no) ;;
   *)
     echo "LEDGER_LIVE is true in $ENV_FILE (anything but false counts as true): the app is the source of truth now; loading would truncate progress recorded only there. Nothing was changed." >&2

@@ -60,6 +60,13 @@ describe("the timing script refuses production (AC-5)", () => {
       expect(r.status).toBe(1);
       expect(r.stderr).toMatch(/LEDGER_LIVE=true/);
       expect(r.stdout).not.toMatch(/next dev/);
+      // PowerShell 5.1 starts a UTF-8 file with a byte order mark, which must not hide the first line (6.51).
+      writeFileSync(file, "\uFEFFLEDGER_LIVE=true\nAPP_PASSCODE=\n");
+      const marked = spawnSync(process.execPath, ["scripts/perf/server-timing.mjs", "--env", file], {
+        encoding: "utf8", timeout: 20_000,
+      });
+      expect(marked.status).toBe(1);
+      expect(marked.stderr).toMatch(/LEDGER_LIVE=true/);
       // A file named .env.live is refused by its name before it is opened: this one doesn't exist.
       const named = spawnSync(process.execPath, ["scripts/perf/server-timing.mjs", "--env", join(dir, ".env.live")], {
         encoding: "utf8", timeout: 20_000,

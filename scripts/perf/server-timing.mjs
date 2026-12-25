@@ -136,7 +136,7 @@ async function main() {
     process.exit(1);
   }
   if (!existsSync(opts.envFile)) throw new Error(`server-timing: no env file at ${opts.envFile}`);
-  const fileEnv = parseEnv(readFileSync(opts.envFile, "utf8"));
+  const fileEnv = parseEnv(readFileSync(opts.envFile, "utf8").replace(/^\uFEFF/, ""));
   const refused = refuseLive(fileEnv, { file: opts.envFile, processEnv: process.env });
   if (refused) {
     console.error(refused);
