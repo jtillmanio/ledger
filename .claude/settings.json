@@ -1,4 +1,13 @@
 {
+  "autoCompactWindow": 283000,
+  "skillOverrides": {
+    "adopt": "user-invocable-only",
+    "architecture": "user-invocable-only",
+    "customize-kit": "user-invocable-only",
+    "milestones": "user-invocable-only",
+    "product-brief": "user-invocable-only",
+    "skeleton": "user-invocable-only"
+  },
   "permissions": {
     "allow": [
       "Bash(npx tsc --noEmit)",
@@ -81,6 +90,7 @@
       "PowerShell(git push --force-with-lease origin chore/*)"
     ],
     "deny": [
+      "mcp__claude_ai_Claude_Docs__*",
       "Bash(git push origin main)",
       "Bash(git push origin main *)",
       "Bash(git push origin master)",
