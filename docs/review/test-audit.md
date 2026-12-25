@@ -991,9 +991,12 @@ Added after the first 40: every file of E1, E4, U1, U5 and U7, database writes f
   - Searched only: no break run.
 - [x] `test/open-library-drop-migration.test.ts`
   - Searched only: no break run.
-- [ ] `test/redirect.test.ts`
-- [ ] `test/soft-delete.test.ts`
-- [ ] `test/library-search.test.ts`
+- [x] `test/redirect.test.ts`
+  - Searched only: no break run.
+- [x] `test/soft-delete.test.ts`
+  - Searched only: no break run.
+- [x] `test/library-search.test.ts`
+  - Searched only: no break run.
 - [ ] `test/franchise-page.test.ts`
 - [ ] `test/preview.test.ts`
 - [ ] `test/check-tokens.test.ts`
