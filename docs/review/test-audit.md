@@ -1439,9 +1439,12 @@ These belonged to areas whose first-pass auditors wrote break jobs but no report
   - Searched only: no break run.
 - [x] `test/plan-opens-setting.test.tsx`
   - Searched only: no break run.
-- [ ] `test/pace-settings.test.tsx`
-- [ ] `test/even-out-over.test.ts`
-- [ ] `test/place-them-quarters.test.tsx`
+- [x] `test/pace-settings.test.tsx`
+  - Searched only: no break run.
+- [x] `test/even-out-over.test.ts`
+  - Searched only: no break run.
+- [x] `test/place-them-quarters.test.tsx`
+  - Searched only: no break run.
 - [ ] `test/even-out-unplanned.test.tsx`
 - [ ] `test/session-gate.test.ts`
 - [ ] `test/e2e/plan-reread.spec.ts`
