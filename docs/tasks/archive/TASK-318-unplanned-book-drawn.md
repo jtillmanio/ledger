@@ -1,7 +1,7 @@
 ---
 id: TASK-318
 title: 5.45b The book in hand you didn't plan is drawn where it takes room (2 of 2) — on the strip, the rail and the list
-status: Review
+status: Done
 depends_on: [TASK-317]
 size: M
 model: sonnet
@@ -131,7 +131,7 @@ UI: ui-verifier didn't run, since it can't sign in from a worktree. The two spec
 
 AC-1's *Even out* clause is proven by `test/even-out-unplanned.test.tsx` (TASK-317) in `npm test`.
 
-No preview deployed for the heads up to c860b76d: each failed before its build, most likely because Neon's 10 branches were taken, five by other open PRs (#565 failed the same way). Retried once #559 and #563 had merged.
+No preview deployed for the heads up to c860b76d: each failed before its build, most likely because Neon's 10 branches were taken, five by other open PRs (#565 failed the same way). It deployed on c072e71c, once #559 and #563 had merged.
 
 The worktree's test database is `ledger_test_11`, made for this task: `ledger_test_2` to `_10` were claimed by other worktrees.
 
