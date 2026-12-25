@@ -1089,9 +1089,12 @@ Added after the first 40: every file of E1, E4, U1, U5 and U7, database writes f
   - Five breaks in the migration checker: four caught, one not (P18-mig-new-nodown).
 - [x] `test/db-refresh.test.ts`
   - Searched only: no break run.
-- [ ] `test/lazy-imports.test.ts`
-- [ ] `test/book-place.test.tsx`
-- [ ] `test/book-list-sort.test.ts`
+- [x] `test/lazy-imports.test.ts`
+  - Searched only: no break run.
+- [x] `test/book-place.test.tsx`
+  - Searched only: no break run.
+- [x] `test/book-list-sort.test.ts`
+  - Searched only: no break run.
 - [ ] `test/start-postgres.test.ts`
 - [ ] `test/telescope-layout.test.ts`
 - [ ] `test/prune-merged.test.ts`
