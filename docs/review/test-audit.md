@@ -1503,9 +1503,12 @@ These belonged to areas whose first-pass auditors wrote break jobs but no report
   - Searched only: no break run.
 - [x] `test/kit-guards.test.ts`
   - Searched only: no break run.
-- [ ] `test/e2e/watch-credit.spec.ts`
-- [ ] `test/e2e/spine.spec.ts`
-- [ ] `etl/test_calibre.py`
+- [x] `test/e2e/watch-credit.spec.ts`
+  - Searched only: no break run.
+- [x] `test/e2e/spine.spec.ts`
+  - Searched only: no break run.
+- [x] `etl/test_calibre.py`
+  - Scanned for weak patterns only. The script runs vitest and Playwright, not Python, so no break was run.
 - [ ] `etl/test_calibre_sync.py`
 - [ ] `etl/test_check_role_outliers.py`
 - [ ] `etl/test_check_sidecars.py`
