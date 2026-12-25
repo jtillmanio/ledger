@@ -1481,9 +1481,12 @@ These belonged to areas whose first-pass auditors wrote break jobs but no report
   - Searched only: a screen test, no break run.
 - [x] `test/plan-picker-closed.test.tsx`
   - Searched only: a screen test, no break run.
-- [ ] `test/progress-lib.test.ts`
-- [ ] `test/test-projects.test.ts`
-- [ ] `test/format.test.ts`
+- [x] `test/progress-lib.test.ts`
+  - Searched only: no break run.
+- [x] `test/test-projects.test.ts`
+  - Searched only: no break run.
+- [x] `test/format.test.ts`
+  - Searched only: no break run.
 - [ ] `test/plan-open.test.ts`
 - [ ] `test/named-differently.test.tsx`
 - [ ] `test/shelves-page.test.tsx`
