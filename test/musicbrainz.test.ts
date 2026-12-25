@@ -25,7 +25,7 @@ const CONTACT = "https://example.invalid/ledger";
 const answers: Record<string, unknown> = {
   "artist?query=genesis&limit=10": fixture("search-genesis"),
   [`artist/${FLEET_FOXES}`]: fixture("artist-fleet-foxes"),
-  [`release-group?artist=${FLEET_FOXES}&limit=100&offset=0`]: fixture("release-groups-fleet-foxes"),
+  [`release-group?artist=${FLEET_FOXES}&release-group-status=website-default&limit=100&offset=0`]: fixture("release-groups-fleet-foxes"),
   [`release?release-group=${DEBUT}&inc=media&limit=100&offset=0`]: fixture("releases-fleet-foxes"),
   [`release/${TWO_DISC}?inc=recordings`]: fixture("release-fleet-foxes-two-disc"),
   [`release?release-group=${SUN_GIANT}&inc=media&limit=100&offset=0`]: fixture("releases-sun-giant"),
@@ -209,7 +209,7 @@ describe("the artist and albums write (AC-2)", () => {
       { title: "Live on Boston Harbor", primary_type: "Album", secondary_types: ["Live"] },
       { title: "Sun Giant", primary_type: "EP", secondary_types: [] },
     ]);
-    expect(calls.map((c) => c.key)).toEqual([`artist/${FLEET_FOXES}`, `release-group?artist=${FLEET_FOXES}&limit=100&offset=0`]);
+    expect(calls.map((c) => c.key)).toEqual([`artist/${FLEET_FOXES}`, `release-group?artist=${FLEET_FOXES}&release-group-status=website-default&limit=100&offset=0`]);
 
     // The second add, from a fresh read (the cache emptied), updates the rows in place.
     await sql`DELETE FROM musicbrainz_cache`;
@@ -347,17 +347,17 @@ describe("the pace, the cache and the failures (AC-4, D-53, D-75)", () => {
       "primary-type": "Album", "secondary-types": [], "first-release-date": "2001",
     });
     answers[`artist/${artist}`] = { id: artist, name: "Paged", "sort-name": "Paged" };
-    answers[`release-group?artist=${artist}&limit=100&offset=0`] = {
+    answers[`release-group?artist=${artist}&release-group-status=website-default&limit=100&offset=0`] = {
       "release-group-count": 102, "release-groups": Array.from({ length: 100 }, (_, i) => group(i + 1)),
     };
-    answers[`release-group?artist=${artist}&limit=100&offset=100`] = { "release-group-count": 102, "release-groups": [group(101), group(102)] };
+    answers[`release-group?artist=${artist}&release-group-status=website-default&limit=100&offset=100`] = { "release-group-count": 102, "release-groups": [group(101), group(102)] };
     const read = await mb.readArtist(artist);
     expect(read.status === "ok" && read.albums.map((a) => a.title).slice(-2)).toEqual(["Album 101", "Album 102"]);
     expect(read.status === "ok" && read.albums).toHaveLength(102);
     expect(calls.map((c) => c.key)).toEqual([
       `artist/${artist}`,
-      `release-group?artist=${artist}&limit=100&offset=0`,
-      `release-group?artist=${artist}&limit=100&offset=100`,
+      `release-group?artist=${artist}&release-group-status=website-default&limit=100&offset=0`,
+      `release-group?artist=${artist}&release-group-status=website-default&limit=100&offset=100`,
     ]);
   });
 

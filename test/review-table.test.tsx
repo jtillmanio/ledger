@@ -178,6 +178,51 @@ describe("the review table (AC-3)", () => {
   });
 });
 
+describe("an annual typed another way than the one you have (COM-4, D-280)", () => {
+  const held = "Thor Annual (1966) #13";
+  const series = [...knownSeries, { title: "Thor Annual", years: [1966] }];
+  const reviewed = async (text: string) => {
+    act(() => root.render(<UndoProvider><AddIssues initial={thorRun()} knownSeries={series} runs={runs} /></UndoProvider>));
+    act(() => [...container.querySelectorAll<HTMLButtonElement>(".seg button")].find((b) => b.textContent === "Type it")!.click());
+    await type(text);
+  };
+
+  it.each(["Thor #Annual 13", "Thor (1966) Annual #13"])("%s offers the one in the catalog, picked, and adds that", async (typed) => {
+    catalog[held] = 2;
+    await reviewed(typed);
+    expect(optionsOf(groupsOf(rows()[0])[0])).toEqual([`Use ${held}`, "Keep as typed", "Drop"]);
+    expect(whys()[0]).toContain(`You already have ${held}.`);
+    await click(confirmButton());
+    expect(posts()[0].body.labels).toEqual([held]);
+  });
+
+  it("Keep as typed still adds what you typed", async () => {
+    catalog[held] = 2;
+    await reviewed("Thor (1966) Annual #13");
+    await pick(rows()[0], "Keep as typed");
+    await click(confirmButton());
+    expect(posts()[0].body.labels).toEqual(["Thor (1966) Annual #13"]);
+  });
+
+  it("offers nothing when the catalog hasn't that number, or has the comic as you typed it", async () => {
+    await reviewed("Thor (1966) Annual #13");
+    expect(optionsOf(groupsOf(rows()[0])[0])).toEqual(["Add", "Drop"]);
+    catalog[held] = 2;
+    catalog["Thor (1966) Annual #14"] = 1;
+    catalog["Thor Annual (1966) #14"] = 1;
+    await type("Thor (1966) Annual #14");
+    expect(optionsOf(groupsOf(rows()[0])[0])).toEqual(["Add", "Drop"]);
+  });
+
+  it("only suggests one of another year: what you typed stays picked", async () => {
+    catalog[held] = 2;
+    await reviewed("Thor (1998) Annual #13");
+    expect(optionsOf(groupsOf(rows()[0])[0])).toEqual([`Use ${held}`, "Keep as typed", "Drop"]);
+    await click(confirmButton());
+    expect(posts()[0].body.labels).toEqual(["Thor (1998) Annual #13"]);
+  });
+});
+
 describe("the insertion preview and the run chip (AC-4)", () => {
   it("shows three rows either side of the insertion point, the new rows highlighted, at the end by default", async () => {
     render();

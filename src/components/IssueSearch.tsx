@@ -150,6 +150,14 @@ export default function IssueSearch({ ref, runId, staged, placed, onToggle, onAn
     line = <><span>Up to 10 issues a search. <i>Type it</i> takes any range.</span>{typeInstead}</>;
   } else if (answer?.status === "empty") {
     line = <span>Type a series, then a number or a range: <span className="mono">thor 337-340</span>.</span>;
+  } else if (answer?.status === "ok" && answer.cut) {
+    // Only Metron's first page is read, so what you want can be past it: not "nothing on Metron".
+    line = (
+      <>
+        <span>Metron has more matches than fit here. Add the year: <span className="mono">thor (1966) 337</span>.</span>
+        {catalog.length + metron.length === 0 && typeInstead}
+      </>
+    );
   } else if (answer?.status === "ok" && catalog.length + metron.length === 0) {
     line = <><span>Nothing in your catalog or on Metron for <b>{answered!.q}</b>.</span>{typeInstead}</>;
   }

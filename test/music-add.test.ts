@@ -47,7 +47,7 @@ function recorded(groups: Group[] = GROUPS): Record<string, unknown> {
       ],
     },
     [`artist/${ARTIST}`]: { id: ARTIST, name: "Genesis", "sort-name": "Genesis", disambiguation: "UK rock band", area: { name: "United Kingdom" } },
-    [`release-group?artist=${ARTIST}&limit=100&offset=0`]: { "release-groups": groups, "release-group-count": groups.length },
+    [`release-group?artist=${ARTIST}&release-group-status=website-default&limit=100&offset=0`]: { "release-groups": groups, "release-group-count": groups.length },
     [`release?release-group=${group(1)}&inc=media&limit=100&offset=0`]: {
       releases: [{ id: RELEASE, status: "Official", date: "1970-03-01", media: [{ "track-count": 2 }] }], "release-count": 1,
     },
@@ -155,7 +155,7 @@ describe("a follow writes the artist's discography from release groups alone (AC
     expect(await count("artists")).toBe(1);
     expect(await count("albums")).toBe(12);
     expect(await count("album_tracks")).toBe(0);
-    expect(calls).toEqual([`artist/${ARTIST}`, `release-group?artist=${ARTIST}&limit=100&offset=0`]);
+    expect(calls).toEqual([`artist/${ARTIST}`, `release-group?artist=${ARTIST}&release-group-status=website-default&limit=100&offset=0`]);
     expect(recordingCalls()).toEqual([]);
     expect((a.body.albums as unknown[]).length).toBe(12);
   });

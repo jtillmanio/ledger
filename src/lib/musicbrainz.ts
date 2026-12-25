@@ -294,7 +294,7 @@ export async function readArtist(artistMbid: string): Promise<ArtistAnswer> {
 
   const pages: unknown[] = [];
   for (let offset = 0, n = 0; n < MAX_PAGES; n++) {
-    const page = await get(`release-group?artist=${artistMbid}&limit=${PAGE}&offset=${offset}`);
+    const page = await get(`release-group?artist=${artistMbid}&release-group-status=website-default&limit=${PAGE}&offset=${offset}`);
     if (page.status !== "ok") return page;
     const groups = (page.body as { "release-groups"?: unknown })["release-groups"];
     if (!Array.isArray(groups)) return { status: "error", reason: "failed" };

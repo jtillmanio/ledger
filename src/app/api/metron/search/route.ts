@@ -19,6 +19,8 @@ export type SearchAnswer = {
   status: "ok" | "rate_limited" | "error" | "too_many" | "empty";
   retryIn?: number;
   unconfigured?: boolean;
+  /** Metron had more issues than its first page holds and the search names no year, which would narrow it. */
+  cut?: boolean;
   /** The catalog's own rows, listed first. */
   catalog: SearchResult[];
   /** What only Metron has. */
@@ -98,6 +100,8 @@ export async function POST(req: Request) {
   } else if (metron.status === "error") {
     answer.status = "error";
     if (metron.reason === "unconfigured") answer.unconfigured = true;
+  } else if (query.year === null && metron.pages.some((p) => p.next)) {
+    answer.cut = true;
   }
   return NextResponse.json(answer);
 }

@@ -104,6 +104,8 @@ type Ctx = {
   choices: Choices;
   catalog: Catalog;
   known: Map<string, number[]>;
+  /** The run's placements by label key, removed ones too. */
+  here: Map<string, Placement>;
   lookups: Set<string>;
 };
 
@@ -113,6 +115,27 @@ function group(key: string, name: string, options: Option[], ctx: Ctx, fallback:
   const picked = ctx.choices[key];
   const choice = options.some((o) => o.id === picked) ? picked : fallback;
   return { key, name, options, choice };
+}
+
+/**
+ * The annuals the catalog holds that a line typed as an annual of a series may already be: extract writes both
+ * `Thor (1966) Annual #13` and `Thor Annual (1966) #13`, and only one of them is the comic you have (D-280). None
+ * when the line's own label is in the run or the catalog. `same` is one whose year is the line's.
+ */
+function heldAnnuals(line: BulkLine, ctx: Ctx): { label: string; same: boolean }[] {
+  const n = /^Annual (\d+)$/.exec(line.rows[0]?.designator ?? "")?.[1];
+  const years = n && ctx.known.get(labelKey(`${line.title} Annual`));
+  if (!years) return [];
+  const held = (label: string) => {
+    const k = labelKey(label);
+    if (ctx.here.has(k)) return true;
+    if (ctx.catalog.get(k) === undefined) ctx.lookups.add(label);
+    return !!ctx.catalog.get(k);
+  };
+  if (held(line.rows[0].label)) return [];
+  return (years.length ? years : [null])
+    .map((y) => ({ label: labelFor(`${line.title} Annual`, y, n), same: y === null || y === line.year }))
+    .filter((a) => held(a.label));
 }
 
 /**
@@ -197,6 +220,19 @@ function decide(line: BulkLine, key: string, ctx: Ctx, nested = false): Decided 
     return out;
   }
 
+  const annuals = heldAnnuals(line, ctx);
+  if (annuals.length) {
+    out.why.push(annuals.length === 1 ? `You already have ${annuals[0].label}.` : "You already have these annuals.");
+    // The one of the same year is the same comic unless you say otherwise; one of another year is only a guess.
+    const same = annuals.find((a) => a.same);
+    const choice = settle(group(key, "Annual", [
+      ...annuals.map((a) => ({ id: `annual:${a.label}`, label: `Use ${a.label}` })),
+      { id: "keep", label: "Keep as typed" }, DROP], ctx, same ? `annual:${same.label}` : "keep"));
+    if (choice?.startsWith("annual:")) follow(choice.slice(7), `${key}>${choice}`);
+    if (choice === "keep") out.labels = line.rows.map((r) => r.label);
+    return out;
+  }
+
   // ok: every row parsed against a known series, some perhaps already in the run.
   out.labels = line.rows.map((r) => r.label);
   if (line.yearFilled) out.why.push("Volume year filled from your map.");
@@ -244,7 +280,7 @@ export function buildReview(
   const here = new Map(placements.map((p) => [labelKey(p.label), p]));
   const ctx: Ctx = {
     parse: (text) => parseBulk(text, { knownSeries, runLabels, rules, runId })[0],
-    choices, catalog, lookups: new Set(),
+    choices, catalog, here, lookups: new Set(),
     known: new Map(knownSeries.map((s) => [labelKey(s.title), s.years])),
   };
 
