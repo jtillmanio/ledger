@@ -1019,9 +1019,12 @@ Added after the first 40: every file of E1, E4, U1, U5 and U7, database writes f
   - Searched only: no break run.
 - [x] `test/login-delay.test.ts`
   - The wrong-passcode delay is caught. The cookie flags and the after-sign-in destination are untested.
-- [ ] `test/dates-eastern-migration.test.ts`
-- [ ] `test/wishlist-drop-migration.test.ts`
-- [ ] `test/view-plans.test.ts`
+- [x] `test/dates-eastern-migration.test.ts`
+  - Searched only: no break run.
+- [x] `test/wishlist-drop-migration.test.ts`
+  - Searched only: no break run.
+- [x] `test/view-plans.test.ts`
+  - Searched only: no break run.
 - [ ] `test/tsc-brief.test.ts`
 - [ ] `test/e2e/covers.spec.ts`
 - [ ] `test/e2e/library-sort.spec.ts`
