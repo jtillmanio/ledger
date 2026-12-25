@@ -1,0 +1,394 @@
+# Technical debt, started 2026-12-25
+
+One area per session. Each area's findings are added here when that area is done.
+
+| Area | Lines | Status | Commit checked |
+|---|---|---|---|
+| `src/db` | 17,779 | **done**, 2026-12-25 | `6225ef53cbf909573ceacd75d0933019b0552ec4` |
+| `src/lib`, `src/proxy.ts` | about 8,100 | **next** | |
+| `src/app` | about 14,900 | to do | |
+| `src/components` | about 27,100 | to do | |
+| `etl` | about 20,100, tests included | to do | |
+| `scripts` | about 7,100 | to do | |
+| `test` | about 109,700 | to do | |
+
+**Not here:** bugs (`docs/review/code-audit.md`), and structural changes such as
+splitting `writes.ts` or `queries.ts`, which are for the architecture review.
+Dropping `user_id` is roadmap 6.18.
+
+## How to read an entry
+
+- Every `path:line` is a line at the commit in the table. PR #569 merged after
+  it and moved lines in `queries.ts` and `writes.ts`, so search by function name.
+- **Effort:** S is under an hour, M is a sitting.
+- **Risk** is the chance that the cleanup breaks something. **Benefit** is what
+  later work gains from it.
+- **Overlap** lists open tasks that name the same *file* (status not Done, on
+  2026-12-25). It doesn't mean they change the same function, unless it says so.
+  The one open PR then, #557 (task 0.20b), changes nothing in `src/db`.
+- One reader read the area. Its findings were then checked against the code and
+  their callers. What was not checked is said in the entry.
+
+IDs are permanent. The order below is the rank, best benefit for the effort first.
+
+## `src/db`: ranking
+
+| ID | Finding | Effort | Risk | Benefit | Batch |
+|---|---|---|---|---|---|
+| TD-01 | The "latest read" join is pasted 8 times | S | low | high | A |
+| TD-02 | A book's word count is written out beside its own helper | S | low | medium-high | A |
+| TD-03 | `moveToTop` is used only by tests | S | low | medium | B |
+| TD-04 | `sameBooks` and `removedBooks` are one query written twice | S | low | medium | C |
+| TD-05 | "A book left at this level" is written twice, and the copies must agree | S | low | medium | C |
+| TD-06 | "Formats you own" is written out beside its own helper | S | low | medium | A |
+| TD-07 | `addIssueToRun` and `removeIssueFromRun` are used only by tests | S | low-medium | medium | B |
+| TD-08 | `saveBookStatusIn` takes plan rows out in three near-equal blocks | S | low-medium | medium | C |
+| TD-09 | The TMDB batch loop is copied between providers and seasons | S | low-medium | medium | F |
+| TD-10 | Title shelves repeat the book shelves' code | M | medium | medium-high | D |
+| TD-11 | The database's integer limit is checked in 23 places | M | low | medium | E |
+| TD-12 | Queries return six fields that nothing reads | S | low | low-medium | B |
+| TD-13 | The "real calendar day" check has two extra copies | S | low | low-medium | E |
+| TD-14 | The "find a free id" loop exists 5 times | S | low | low-medium | D |
+| TD-15 | Undo code still accepts tokens from before shipped features | M | low-medium | medium | G |
+| TD-16 | The add undos each check "is this new book still bare" their own way | M | medium | medium | H |
+| TD-17 | `syncCalibre` does four jobs in one 240-line function | M | medium | medium | I |
+| TD-18 | `restoreToPlan` takes seven positional arguments | S | low | low | G |
+| TD-19 | 15 values are exported but used only in their own file | S | low | low | B |
+
+## `src/db`: batches
+
+Each batch could be one task. This is the suggested order.
+
+| Batch | Findings | Main files | Size | Before starting |
+|---|---|---|---|---|
+| A. Query fragments | TD-01, TD-02, TD-06 | `queries.ts` | S | nothing |
+| B. Unused code | TD-03, TD-07, TD-12, TD-19 | `writes.ts`, `queries.ts`, tests | M | the owner answers question 1 |
+| C. One rule, one place, in book writes | TD-04, TD-05, TD-08 | `writes.ts` | S | nothing |
+| D. Shelves and ids | TD-10, TD-14 | `title-shelf-writes.ts`, `writes.ts` | M | nothing |
+| E. Shared input checks | TD-11, TD-13 | 23 files in `src/` | M | the `src/lib` and `src/app` sessions, which may add to it |
+| F. TMDB batches | TD-09 | `watch-providers.ts`, `watch-seasons.ts` | S | nothing |
+| G. Old undo tokens | TD-15, TD-18 | `writes.ts`, four routes | M | a Release that includes every task named in those comments |
+| H. Add undos | TD-16 | `writes.ts` | M | nothing; do it on its own |
+| I. The Calibre sync | TD-17 | `calibre-sync.ts` | M | TASK-264 and TASK-265, which change the same functions |
+
+A, C and F are the safest to start with. A and B both change `queries.ts`, and B,
+C, D, G and H all change `writes.ts`, so do those one after another.
+
+## `src/db`: findings
+
+### TD-01: The "latest read" join is pasted 8 times
+- **Where:** `src/db/queries.ts:725`, `:959`, `:1006`, `:1062`, `:1371`, `:1650`,
+  `:1748`, `:1793`
+- **What:** the same `LEFT JOIN LATERAL` picks a Read book's latest read. Five
+  copies select the start and the finish, three only the start. The rest is the
+  same. Changing which read counts as the latest means eight edits.
+- **Fix:** one fragment function beside `bookWords()` that always selects all four
+  columns.
+- **Files:** `src/db/queries.ts`. No new behaviour, so the existing query tests
+  cover it; which test reaches which copy was not traced.
+- **Overlap:** TASK-234, 244, 263, 265, 310, 312, 316, 320, 321 and 322 name
+  `queries.ts`.
+- Effort S, risk low, benefit high. Batch A.
+
+### TD-02: A book's word count is written out beside its own helper
+- **Where:** the helper is `bookWords()`, `src/db/queries.ts:3496`. Copies at
+  `:2513`, `:2615`, `:2862`, `:2926`. The matching "is it an estimate" test has no
+  helper: `:2617`, `:2864`, `:3632`, `:4092`.
+- **What:** the rule (your count, else pages times words per page from 50 pages up,
+  D-94 and D-115) can change in one place and not in the others. The estimate tests already
+  differ: `:4092` always answers true or false, the other three can answer NULL.
+- **Fix:** call `bookWords()` in the four queries and add `wordsEstimated()` beside
+  it. Check what reads the NULL before making it false.
+- **Files:** `src/db/queries.ts`, and the tests for parked books, Now and the
+  planner. `etl/views.sql:608`, `:651`, `:1168` and `:1378` were reported to hold
+  the same rule; the `etl` session checks them.
+- **Overlap:** as TD-01.
+- Effort S, risk low, benefit medium-high. Batch A.
+
+### TD-03: `moveToTop` is used only by tests
+- **Where:** `src/db/writes.ts:2062`
+- **What:** no caller in `src/` or `scripts/`. The app moves to the top with
+  `moveInQuarter(…, 1)`, and the archived TASK-017 says `moveToTop` "stays unused
+  by the app". Eleven calls in seven test files use it, so those tests prove a path
+  that you never take.
+- **Fix:** delete it and call `moveInQuarter(…, 1)` in the tests. The return value
+  differs (a boolean against a position or null). D-69 lists it among the plan
+  helpers, so add a note to that row.
+- **Files:** `src/db/writes.ts`, `docs/review/decisions.md`,
+  `test/on-deck-next.test.ts`, `test/on-deck-rank.test.ts`,
+  `test/plan-added-at.test.ts`, `test/plan-period.test.ts`, `test/plan-rail.test.ts`,
+  `test/plan-reread.test.ts`, `test/reread-on-deck.test.ts`
+- **Overlap:** TASK-265, 267, 273, 310, 312, 316, 320 and 325 name `writes.ts`.
+- Effort S, risk low, benefit medium. Batch B.
+
+### TD-04: `sameBooks` and `removedBooks` are one query written twice
+- **Where:** `src/db/writes.ts:3676-3691`, `:3700-3715`
+- **What:** both match a title and an author to a book, and differ only in the
+  condition: a live book, or one that *Remove* took off *Coming out*. The comment
+  on the second says it compares "as `sameBooks` compares them", and nothing but the
+  comment holds them together (D-61). Each also builds its own text array, as
+  `writes.ts:2032`, `writes.ts:4836` and `title-shelf-writes.ts:108` do.
+- **Fix:** one private function that takes the extra condition, and one
+  `textArray()` helper for the five arrays.
+- **Files:** `src/db/writes.ts`, `src/db/title-shelf-writes.ts`,
+  `test/add-book.test.ts`
+- **Overlap:** as TD-03 for `writes.ts`; none for the other.
+- Effort S, risk low, benefit medium. Batch C.
+
+### TD-05: "A book left at this level" is written twice, and the copies must agree
+- **Where:** `src/db/writes.ts:5611-5617` (`followFinish`), `:5653-5659`
+  (`deckNext`)
+- **What:** the join and the conditions are the same. `deckNext` runs first and, in
+  its own comment, "judges what `followFinish` will leave", so changing one alone
+  places the wrong book or none.
+- **Fix:** one shared condition for both. Keep the two lists of levels: they differ
+  on purpose.
+- **Files:** `src/db/writes.ts`, `test/follow-next.test.ts`,
+  `test/on-deck-next.test.ts`
+- **Overlap:** as TD-03. PR #569, merged after the commit checked, changed
+  `deckNext`: read it again first.
+- Effort S, risk low, benefit medium. Batch C.
+
+### TD-06: "Formats you own" is written out beside its own helper
+- **Where:** `src/db/queries.ts:1317`, `:2311`. The helper `ownedAs()` is at `:3444`.
+- **What:** two queries spell out the owned-copy test that `ownedAs()` already
+  holds (D-132, D-249). `:701` builds the same list from a join that the query also
+  filters on, so leave that one.
+- **Fix:** an `ownedFormats()` fragment built on `ownedAs()`.
+- **Files:** `src/db/queries.ts`, `test/book-detail-query.test.ts`, the search tests
+- **Overlap:** as TD-01. TASK-321 and TASK-322 are about copies you want, so they
+  may add a third.
+- Effort S, risk low, benefit medium. Batch A.
+
+### TD-07: `addIssueToRun` and `removeIssueFromRun` are used only by tests
+- **Where:** `src/db/writes.ts:1542`, `:1525`
+- **What:** the app adds issues through `insertIssuesIntoRun` (`:1641`), which locks
+  the run. `addIssueToRun` is an older second way in without that lock, as TASK-005
+  noted. The two have four and three calls, all in `test/soft-delete.test.ts` and
+  `test/placement-progress.test.ts`. No open task or roadmap item names either.
+- **Fix:** delete `addIssueToRun`. `test/bulk-insert.test.ts:189` already proves that
+  a removed issue comes back with its read mark through the real path (S-07); check
+  the other cases before deleting theirs. `removeIssueFromRun` waits for question 1.
+- **Files:** `src/db/writes.ts`, the two tests above
+- **Overlap:** as TD-03.
+- Effort S, risk low to medium (these tests hold R3-06 and S-07), benefit medium.
+  Batch B.
+
+### TD-08: `saveBookStatusIn` takes plan rows out in three near-equal blocks
+- **Where:** `src/db/writes.ts:455`, `:467`, `:480`
+- **What:** parking a book, finishing it and leaving Read each take its plan rows out
+  and keep them for the undo. The function has a complexity of 80, and a reader has
+  to work out that only one of the three can run.
+- **Fix:** one helper that takes which rows to remove, chosen once. Keep the order of
+  the locks.
+- **Files:** `src/db/writes.ts`. 14 test files name `saveBookStatus`.
+- **Overlap:** TASK-264 names this function. Otherwise as TD-03.
+- Effort S, risk low to medium, benefit medium. Batch C.
+
+### TD-09: The TMDB batch loop is copied between providers and seasons
+- **Where:** `src/db/watch-providers.ts:80-113` (`refreshProviders`),
+  `src/db/watch-seasons.ts:102-139` (`checkSeasons`)
+- **What:** both ask in tens, stop at the first 429, save each answer on its own and
+  return the rest as `remaining`. They have already drifted: only the providers sort
+  the failures into the order asked.
+- **Fix:** one helper that runs the batches and takes the "it answered" step as an
+  argument.
+- **Files:** both modules, a small new one, and their tests (not listed here)
+- **Overlap:** none.
+- Effort S, risk low to medium (the rate-limit path), benefit medium. Batch F.
+
+### TD-10: Title shelves repeat the book shelves' code
+- **Where:** `src/db/title-shelf-writes.ts` (348 lines),
+  `src/db/writes.ts:4741-5000`
+- **What:** the lock, the name check, the new shelf and the description work on the
+  same `shelves` table and differ only in `kind`. Moving, taking off, notes and
+  their undos follow the same steps on two join tables. No difference in the shared
+  rules was found, but a fix to one kind of shelf can miss the other.
+- **Fix:** give the `shelves` helpers a `kind`, and move the pure ordering code into
+  one tested function. Keep the two join tables (data model 2.5e), and don't build a
+  layer that takes the table as an argument.
+- **Files:** both modules, `test/title-shelves.test.ts`, `test/shelves.test.ts`
+- **Overlap:** none for title shelves; `writes.ts` as TD-03. TASK-267 plans artist
+  lists, which could become a third copy, so do this first if you can.
+- Effort M, risk medium (locks and undo, with a suite on each side), benefit
+  medium-high. Batch D.
+
+### TD-11: The database's integer limit is checked in 23 places
+- **Where:** in `src/db`: `writes.ts:123` and `:1251`, `franchise-writes.ts:370`,
+  `music-writes.ts:549`, `watch-writes.ts:366`. Another 13 in 12 routes under
+  `src/app/api`, and 5 in `src/lib`: `book-items.ts:12`, `hardcover.ts:171`,
+  `inbox.ts:25`, `musicbrainz.ts:90`, `tmdb.ts:73`.
+- **What:** each module writes out 2,147,483,647 and usually its own "is this a valid
+  id" test, under names such as `isId`, `isRowId`, `isSerial` and `whole`. Forgetting
+  the limit turns a bad request into a server error.
+- **Fix:** one constant and one check in `src/lib`. Leave the longer `is…Change`
+  checks: each belongs to its own undo.
+- **Files:** the 21 files that hold them; find them with
+  `git grep -nE '2_?147_?483_?647' src`
+- **Overlap:** the music tasks (TASK-233, 234, 235, 267, 268, 273 and 274) name
+  `music-writes.ts`; `writes.ts` as TD-03. The routes were not checked.
+- Effort M (many files, small edits), risk low, benefit medium. Batch E.
+
+### TD-12: Queries return six fields that nothing reads
+- **Where and who still names them:**
+
+| Field | Where | Named outside `src/db` by |
+|---|---|---|
+| `spine` on a run | `queries.ts:45`, `:69`, `:102`, `:180`, `:214`, `:253` | nothing found |
+| `next_notes` | `queries.ts:212`, `:217`, `:240`, `:256` | `test/resume-pointer.test.ts:62` |
+| `last_read_on` on a started series | `queries.ts:2578`, `:2590` | `test/started-series.test.ts:194-195`, a fixture |
+| `lastOn` on a progress row | `queries.ts:4626`, `:5018` | `test/progress-page.test.ts:511`, two fixtures |
+| `tmdb_id` on a person's page | `watch-queries.ts:824`, `:836` | nothing found |
+| `newIssues` in an insert's answer | `writes.ts:1611`, `:1747` | `test/bulk-insert.test.ts`, fixtures |
+
+- **Fix:** drop them from the types and the selects. The sorts still use the dates in
+  SQL. Tests that use a field as proof should check the order, or the table, instead.
+  The `runs.spine` column itself is question 2.
+- **Files:** `src/db/queries.ts`, `src/db/watch-queries.ts`, `src/db/writes.ts`, the
+  tests above
+- **Overlap:** as TD-01 and TD-03; TASK-240 names `watch-queries.ts`.
+- Effort S, risk low, benefit low to medium. Batch B.
+
+### TD-13: The "real calendar day" check has two extra copies
+- **Where:** `src/db/queries.ts:2123` (`isDate`), `src/app/api/follows/route.ts:88`
+  (`isDay`). The shared one is `isDay` in `src/lib/finish-date.ts:28`.
+- **What:** the same check, except that only the shared one refuses the year 0000,
+  which Postgres doesn't have.
+- **Fix:** import the shared one. Leave `isCalendarDate` in `calibre-sync.ts`: it also
+  accepts a year alone.
+- **Files:** the two files above and their tests
+- **Overlap:** as TD-01 for `queries.ts`.
+- Effort S, risk low, benefit low to medium. Batch E.
+
+### TD-14: The "find a free id" loop exists 5 times
+- **Where:** `src/db/franchise-writes.ts:124`, `src/db/title-shelf-writes.ts:56`,
+  `src/db/watch-view-writes.ts:87`, `src/db/writes.ts:1691` and `:4764`
+- **Fix:** a pure `freeId(base, used)` in `src/lib/issue-slug.ts`, beside `slug`. Each
+  caller keeps its own query for the ids in use.
+- **Files:** the four modules, `src/lib/issue-slug.ts`, one unit test
+- **Overlap:** as TD-03 for `writes.ts`; none for the others.
+- Effort S, risk low, benefit low to medium. Batch D.
+
+### TD-15: Undo code still accepts tokens from before shipped features
+- **Where:** 15 comments in `src/db/writes.ts` (`:74` to `:3203`), such as "missing
+  from a change sent before 5.14", with defaults in `undoBookStatus` (`:552`). The
+  matching optional checks are in `src/app/api/books/owned/route.ts:125`,
+  `src/app/api/plan/route.ts:167` and `:176`,
+  `src/app/api/progress/book/route.ts:154-213` and
+  `src/app/api/progress/book/read/route.ts:208`.
+- **What:** these let a page that was open during a deploy undo with the older shape.
+  Undo tokens are never put in browser storage, so once a Release holds a feature and
+  the old page is gone, the reason is gone too.
+- **Fix:** make the fields required and drop the defaults and the comments. **Keep**
+  `addedAt`, which is also missing for rows that never had one; `decked`, which the
+  Calibre sync's writes leave out; and `queries.ts:2477` and `calibre-sync.ts:144`,
+  which describe stored rows.
+- **Files:** `src/db/writes.ts`, the four routes, and any test that sends an old
+  token (not counted)
+- **Overlap:** as TD-03. The last successful Release was `06fededb`, 2026-12-22;
+  whether it holds every task named was not checked.
+- Effort M, risk low to medium, benefit medium. Batch G.
+
+### TD-16: The add undos each check "is this new book still bare" their own way
+- **Where:** `src/db/writes.ts:4316` (`undoInside`, the check near `:4417`), `:4481`
+  (`undoRelease`, near `:4512`), `:4644` (`undoCopies`)
+- **What:** undoing an add removes the book only if nothing has been added to it
+  since. Each undo lists the tables to look at for itself: the first checks status,
+  shelves, plan and copies; the second shelves, plan, reads and copies. A new table
+  that points at books has to be added to each by hand.
+- **Fix:** one `gainedSince()` that lists the tables and takes the exceptions, and one
+  soft delete. `undoInside` (complexity 71) then splits into check the token, check
+  the rows, write.
+- **Files:** `src/db/writes.ts`, `test/add-book.test.ts` and the other add tests.
+  Which test reaches each branch was not traced, and `undoCopies` was read only in
+  part.
+- **Overlap:** as TD-03.
+- Effort M, risk medium (a wrong "still bare" removes a book you added to), benefit
+  medium. Batch H.
+
+### TD-17: `syncCalibre` does four jobs in one 240-line function
+- **Where:** `src/db/calibre-sync.ts:499`; the transaction inside it starts at `:528`,
+  with a complexity of 118
+- **What:** it asks Hardcover, creates books, updates the matched ones and works out
+  what differs, all sharing one set of variables. A new synced field means editing the
+  middle of the update loop.
+- **Fix:** move the first three steps, which comments already mark, into functions.
+  Keep the order of the locks in the outer one.
+- **Files:** `src/db/calibre-sync.ts`, `test/calibre-sync.test.ts`
+- **Overlap:** TASK-264 names `syncCalibre` and `takeReads`, and TASK-265 names the
+  file. Do it after both.
+- Effort M, risk medium, benefit medium. Batch I.
+
+### TD-18: `restoreToPlan` takes seven positional arguments
+- **Where:** `src/db/writes.ts:2100`; called at `:673`, `:2262`, `:5790`
+- **What:** two of the three calls unpack the same plan row field by field, with the
+  transaction in the middle.
+- **Fix:** take the plan row itself. Do it with TD-15, which changes the same fields.
+- **Files:** `src/db/writes.ts`
+- **Overlap:** as TD-03.
+- Effort S, risk low, benefit low. Batch G.
+
+### TD-19: 15 values are exported but used only in their own file
+- **Where:** `calibre-sync.ts:79`, `:84`; `franchise-writes.ts:385`;
+  `queries.ts:2559`; `watch-queries.ts:30`, `:45`, `:615`, `:744`;
+  `watch-writes.ts:19`, `:21`, `:23`; `writes.ts:32`, `:2100`, `:3099`, `:5552`
+- **Fix:** drop `export`. Exported types and the music modules are left out: the types
+  name what exported functions return, and open music tasks may import the rest.
+- **Files:** the six modules above
+- **Overlap:** as TD-01 and TD-03; TASK-264 and 265 name `calibre-sync.ts`, TASK-240
+  names `watch-queries.ts`.
+- Effort S, risk low, benefit low. Batch B.
+
+## Questions for the owner
+
+1. **TD-07:** will a screen ever remove one issue from a run? If so,
+   `removeIssueFromRun` stays for it. If not, it goes, and the tests mark the row
+   removed themselves.
+2. **TD-12:** is the `spine` mark on a run still wanted? The extract loads it from the
+   sheet, and nothing in `src/` or `etl/views.sql` reads it. Dropping the column is a
+   schema change.
+3. **Edition progress and external lists** (`edition_progress`, `external_lists`) are
+   loaded and exported, but no reader was found in `src/`. Roadmap 5.10 covers
+   editions. Are external lists still planned?
+
+## `src/db`: looked at and left out
+
+- **No suppressions.** There is no `eslint-disable`, `@ts-…` or `any` cast in
+  `src/db`.
+- **No dead tables.** `runTracks`, `issueCredits`, `eventRuns`, `externalLists` and
+  `editionProgress` are unused as TypeScript names, but the loaders and the export use
+  the tables by name.
+- **`progressRows`** (345 lines) is one commented SQL statement, and `progress-page`
+  tests cover it.
+- **`parseSyncPayload` and `undoBookStatus`** score high for complexity but read as
+  flat lists of checks. `undoBookStatus` gets shorter with TD-15.
+- **Checks that a row is unchanged before an undo** each compare different fields. A
+  shared helper would hide that.
+
+- **A new book's stored estimate has no 50-page floor** (`writes.ts:4047`), unlike
+  `bookWords()`. That is D-115: a stored estimate is trusted whatever the page count.
+
+**One possible bug, for the code audit.** It was not analysed, and `code-audit.md`
+doesn't mention it: `isId` in `src/db/calibre-sync.ts:176` has no upper limit, so an
+id that is too large would reach Postgres.
+
+**Not read in full:** `writeDestination`, `undoCopies`, `planRun`, `shiftPlan`,
+`parsePlanMove`, the end of `takeReads`, and, beyond searches, `backfill.ts`,
+`carry.ts`, `franchise-queries.ts`, `music-catalog.ts`, `music-writes.ts`,
+`watch-catalog.ts` and `watch-view-writes.ts`. Comments that say "until 4.1" or
+"until 5.16" are fine: both are still open.
+
+## For the next sessions
+
+One sweep ran over every area on `6225ef53`. These are leads, not findings:
+
+- **Dependencies:** knip reported none unused in `package.json`.
+- **Suppressions:** eslint reported no `eslint-disable` that has lost its reason.
+- **`test`:** `tsc --noUnusedLocals --noUnusedParameters` reports only
+  `test/e2e/past-read.spec.ts:68` and `test/plan-recipe-screen.test.tsx:339` and
+  `:365`.
+- **`src/lib`, `src/components`:** knip lists about 80 exports that no other file
+  imports. Most are probably used in their own file, as in TD-19.
+- **Running the tools again:** jscpd skips large files unless given
+  `--max-lines 20000 --max-size 5mb`; without them it missed `writes.ts` and
+  `queries.ts`. knip reports every `.d.mts` file as unused, which is wrong.
