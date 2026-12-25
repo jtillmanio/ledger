@@ -349,7 +349,14 @@ describe("backupSkewProblem (the nightly backup's restore check)", () => {
   it("names a database behind its app, and the migrations it lacks", () => {
     const problem = backupSkewProblem({ commit, entries: journal, applied: ["1700"] });
     expect(problem).toMatch(/database is behind its app: bba27cd.*1 migration\(s\).*\(0018_hardcover_cache\)/);
-    expect(problem).toMatch(/npm run rebuild -- -EnvFile \.env\.live/);
+    expect(problem).toMatch(/Run Release from main with Dry run unticked/);
+  });
+
+  // Task 6.52 (TD-55): a rebuild of production is refused since the books cutover, so no message may send you to one.
+  it("never tells you to rebuild", () => {
+    for (const applied of [["1700"], ["1700", "1800", "1900"]]) {
+      expect(backupSkewProblem({ commit, entries: journal, applied })).not.toMatch(/rebuild|cutover/i);
+    }
   });
 });
 
@@ -465,10 +472,13 @@ describe("releaseProblems", () => {
       .toMatch(/app changes after abcdef1.*src\/db\/queries\.ts/);
   });
 
-  it("before cutover, refuses to migrate and points at rebuild", () => {
+  it("with LEDGER_LIVE not true, refuses to migrate and says to set the repo variable (6.52)", () => {
     expect(releaseProblems({ ...ok, live: false })).toEqual([]);
-    expect(releaseProblems({ ...ok, live: false, pending: ["0005_c"] })[0])
-      .toMatch(/npm run rebuild -- -EnvFile \.env\.live/);
+    const problems = releaseProblems({ ...ok, live: false, pending: ["0005_c"] });
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatch(/1 migration\(s\) to apply \(0005_c\).*repo variable LEDGER_LIVE is missing or wrong/);
+    expect(problems[0]).toMatch(/gh variable set LEDGER_LIVE --body true/);
+    expect(problems[0]).not.toMatch(/rebuild|cutover/i);
   });
 
   it("refuses to release code older than the live schema", () => {
