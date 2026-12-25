@@ -1101,8 +1101,10 @@ Added after the first 40: every file of E1, E4, U1, U5 and U7, database writes f
   - Searched only: no break run.
 - [x] `test/prune-merged.test.ts`
   - Three breaks in the branch-pruning guards: all caught. Strong.
-- [ ] `test/book-add-hand.test.ts`
-- [ ] `test/self-hosted-fonts.test.ts`
+- [x] `test/book-add-hand.test.ts`
+  - Searched only: no break run.
+- [x] `test/self-hosted-fonts.test.ts`
+  - Searched only: no break run.
 - [ ] `test/books-also-reading.test.tsx`
 - [ ] `test/screen-script.test.ts`
 - [ ] `test/verify-docs.test.ts`
