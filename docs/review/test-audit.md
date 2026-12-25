@@ -1041,8 +1041,10 @@ Added after the first 40: every file of E1, E4, U1, U5 and U7, database writes f
   - Searched only: no break run.
 - [x] `test/test-files.test.ts`
   - Searched only: no break run.
-- [ ] `test/check-new-seasons.test.tsx`
-- [ ] `test/add-books-loading.test.tsx`
+- [x] `test/check-new-seasons.test.tsx`
+  - Searched only: no break run.
+- [x] `test/add-books-loading.test.tsx`
+  - Searched only: no break run.
 - [ ] `test/add-to-title-shelf.test.tsx`
 - [ ] `test/release.test.ts`
 - [ ] `test/e2e-budget.test.ts`
