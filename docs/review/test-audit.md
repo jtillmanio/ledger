@@ -1375,8 +1375,10 @@ These belonged to areas whose first-pass auditors wrote break jobs but no report
   - Searched only: no break run.
 - [x] `test/author-universe-pages.test.ts`
   - Searched only: no break run.
-- [ ] `test/plan-search.test.ts`
-- [ ] `test/list-sort.test.ts`
+- [x] `test/plan-search.test.ts`
+  - Searched only: no break run.
+- [x] `test/list-sort.test.ts`
+  - Searched only: no break run.
 - [ ] `test/owned-copies.test.ts`
 - [ ] `test/on-deck-rank.test.ts`
 - [ ] `test/watch-taps.test.tsx`
