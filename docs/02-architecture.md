@@ -437,6 +437,10 @@ that may not set `session_replication_role`, as on a Neon branch, still gets the
 `TRUNCATE`. A deleted row's space is reused, so a query with no `ORDER BY` can
 return rows in another order from one test to the next: give it one.
 
+While vitest runs, autovacuum leaves the test tables alone (`test/global-setup.ts`).
+It would record row counts from tables a test has just emptied, and the planner
+would then expect one row from each: a view's read went to 7 s and timed out.
+
 **The test database.** Tests read `TEST_DATABASE_URL` and nothing else: a Neon
 branch or a local Postgres database named `*_test`. `scripts/lib/testdb.mjs`
 refuses when it is unset or names the same host and database as `DATABASE_URL`,
