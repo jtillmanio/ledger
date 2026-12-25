@@ -1281,9 +1281,12 @@ These belonged to areas whose first-pass auditors wrote break jobs but no report
   - Searched only: no break run.
 - [x] `test/placement-progress-migration.test.ts`
   - Searched only: no break run.
-- [ ] `test/plan-period-migration.test.ts`
-- [ ] `test/reading-log-migration.test.ts`
-- [ ] `test/audiobooks-migration.test.ts`
+- [x] `test/plan-period-migration.test.ts`
+  - Searched only: no break run.
+- [x] `test/reading-log-migration.test.ts`
+  - Searched only: no break run.
+- [x] `test/audiobooks-migration.test.ts`
+  - Searched only: no break run.
 - [ ] `test/calibre-sync-schedule.test.ts`
 - [ ] `test/calibre-match.test.ts`
 - [ ] `test/sync-pill.test.tsx`
