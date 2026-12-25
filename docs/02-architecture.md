@@ -448,7 +448,8 @@ A file's own text decides: one naming `testSql`, `requireTestUrl` or
 file needs no list. In `no-database` both database URLs name a host that can't
 exist, so a file in the wrong project fails with
 `ENOTFOUND this-file-runs-in-the-no-database-project.invalid` and reaches
-neither the test nor the development database.
+neither the test nor the development database. Its tests get 30 s each, not 5:
+some start dozens of processes, which is slow when two worktrees test at once.
 
 **The test database.** Tests read `TEST_DATABASE_URL` and nothing else: a Neon
 branch or a local Postgres database named `*_test`. `scripts/lib/testdb.mjs`

@@ -24,6 +24,9 @@ export default defineConfig({
           include: noDatabase,
           fileParallelism: true,
           maxWorkers: Math.min(6, availableParallelism()),
+          // Some of these start dozens of processes: 2 to 3 s alone, over the 5 s default with
+          // another worktree's run alongside. Not for `database`, where 5 s catches a slow query.
+          testTimeout: 30_000,
           env: NO_DATABASE_ENV,
           sequence: { groupOrder: 0 },
         },

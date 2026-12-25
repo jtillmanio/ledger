@@ -73,6 +73,12 @@ describe("vitest.config.ts runs the two lists as two projects", () => {
     expect(p.test?.env).toBeUndefined();
   });
 
+  it("gives only no-database the longer time limit: a slow query must still fail at 5 s", () => {
+    expect(project("no-database").test?.testTimeout).toBe(30_000);
+    expect(project("database").test?.testTimeout).toBeUndefined();
+    expect(config.test?.testTimeout).toBeUndefined();
+  });
+
   it("has no third project, and no include of its own to run a file twice", () => {
     expect(config.test?.projects).toHaveLength(2);
     expect(config.test?.include).toBeUndefined();

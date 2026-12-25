@@ -91,9 +91,16 @@ _Provisional: depends on TASK-327. This order matters: the timings compare again
 
 **Size check**: S, three code files in one layer.
 
+**Revision 1 (owner, 2026-12-25).** `testTimeout: 30_000` on `no-database` only; `maxWorkers` stays at 6. In the two-worktree run `test/copy-pass.test.ts` (a `git show` per cited file) passed the 5 s default. Lowering `maxWorkers`, the plan's remedy, did not fix it: 5.8 s at 4 workers, against 2 to 3 s when nothing else runs. `test/eslint-ignores.test.ts` took 20 s on its first load after `npm ci`. `database` keeps 5 s, which caught the slow query #567 fixed.
+
+Also: `scripts/lib/test-projects.d.mts`, because `allowJs` is off and every module there has one. Since #567 the setup before every run connects to the test database, so `--project no-database` needs it up (step 4 said it did not).
+
 ## Review log
 
-_Filled by /implement-task. One line per round._
+- Verify R1 PASS (tsc, lint, `test:no-e2e`) | CI R1 PASS | Spec R1 CHANGES (AC-1's repeat runs, the AC-2 outputs and the PR's times not recorded yet; no code finding)
+- Two worktrees R1 FAIL (`copy-pass.test.ts`, 5 s timeout) → plan revision 1
+- Drift R1 update first (behind 12; `docs/02-architecture.md` conflict with #567) → rebased, both paragraphs kept
+- AC-2: `npm test`, `--project no-database` and `--project database` each exit 1 with no test run. Unset: `Error: TEST_DATABASE_URL is not set. Tests never fall back to DATABASE_URL; see START-HERE 'Test database'.` Same as `DATABASE_URL`: `Error: TEST_DATABASE_URL points at the same database as DATABASE_URL. Refusing: tests truncate.`
 
 ## Blocked
 
