@@ -1111,9 +1111,12 @@ Added after the first 40: every file of E1, E4, U1, U5 and U7, database writes f
   - Searched only: a small tooling or component test, no break run.
 - [x] `test/verify-docs.test.ts`
   - Searched only: a small tooling or component test, no break run.
-- [ ] `test/mockups-index.test.ts`
-- [ ] `test/no-prefetched-filters.test.ts`
-- [ ] `test/testdb-guard.test.ts`
+- [x] `test/mockups-index.test.ts`
+  - Searched only: a small tooling or component test, no break run.
+- [x] `test/no-prefetched-filters.test.ts`
+  - Searched only: a small tooling or component test, no break run.
+- [x] `test/testdb-guard.test.ts`
+  - Searched only. The guard was deliberately not broken: a broken guard could point tests at a real database.
 - [ ] `test/rebuild-extract-args.test.ts`
 - [ ] `test/env-files.test.ts`
 - [ ] `test/test-db-jit.test.ts`
