@@ -27,6 +27,7 @@ DROP VIEW IF EXISTS "subseries_progress";
 DROP VIEW IF EXISTS "plan_overage";
 DROP VIEW IF EXISTS "plan_capacity";
 DROP VIEW IF EXISTS "plan_book_words";
+DROP VIEW IF EXISTS "plan_finished";
 DROP VIEW IF EXISTS "books_by_year";
 DROP VIEW IF EXISTS "book_reads";
 -- etl/views.sql's index on extract(year FROM finished_on): an older views.sql
