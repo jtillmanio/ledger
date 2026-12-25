@@ -766,9 +766,12 @@ A text scan of `test/` for weak assertions (`toBeDefined`, truthy checks, `toHav
   - Seven breaks in the suggestion function: two caught, five not.
 - [x] `test/mockup-plan-sheet.test.ts` (db-write, undo, plan): expect-in-if/loop ×35 (L62, L82, L83); not.toContain ×13 (L84, L143, L171); toBeDefined ×2 (L231, L276)
   - Checks the design mockup, not app source, so there is no user-facing break to try. No finding.
-- [ ] `test/e2e/top-books.spec.ts` (db-write, undo, plan): expect-in-if/loop ×33 (L152, L231, L270); count0 ×15 (L176, L337, L353); truthy ×1 (L651)
-- [ ] `test/e2e/calibre-page.spec.ts` (db-write, undo, calibre): count0 ×9 (L186, L187, L329); expect-in-if/loop ×33 (L203, L204, L238); not.toContain ×3 (L259, L324, L559)
-- [ ] `test/mockup-album-shaping.test.ts` (undo): toBeDefined ×3 (L45, L184, L227); expect-in-if/loop ×46 (L92, L93, L100); not.toContain ×13 (L121, L141, L142)
+- [x] `test/e2e/top-books.spec.ts` (db-write, undo, plan): expect-in-if/loop ×33 (L152, L231, L270); count0 ×15 (L176, L337, L353); truthy ×1 (L651)
+  - Sampled: it checks stored values as well as the screen. No finding.
+- [x] `test/e2e/calibre-page.spec.ts` (db-write, undo, calibre): count0 ×9 (L186, L187, L329); expect-in-if/loop ×33 (L203, L204, L238); not.toContain ×3 (L259, L324, L559)
+  - Sampled: it checks stored values as well as the screen. No finding.
+- [x] `test/mockup-album-shaping.test.ts` (undo): toBeDefined ×3 (L45, L184, L227); expect-in-if/loop ×46 (L92, L93, L100); not.toContain ×13 (L121, L141, L142)
+  - Checks the design mockup, not app source, so there is no user-facing break to try. No finding.
 - [ ] `test/mockup-artist-lists.test.ts` (db-write, undo): expect-in-if/loop ×38 (L119, L126, L127); not.toContain ×10 (L158, L164, L165); toBeDefined ×3 (L262, L284, L309)
 - [ ] `test/e2e/progress.spec.ts` (db-write, undo, plan): count0 ×26 (L239, L240, L241); expect-in-if/loop ×20 (L282, L366, L407); not.toContain ×1 (L302)
 - [ ] `test/add-book-sheet.test.tsx` (db-write, undo, plan, calibre): truthy ×5 (L169, L547, L548); not.toContain ×5 (L181, L775, L798); count0 ×6 (L403, L406, L411); expect-in-if/loop ×12 (L494, L510, L855); toBeDefined ×10 (L609, L1010, L1022)
