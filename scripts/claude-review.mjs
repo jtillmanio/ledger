@@ -32,10 +32,12 @@ if (mode === "prompt") {
 } else {
   const log = rest[0];
   const messages = log && existsSync(log) ? parseLog(readFileSync(log, "utf8")) : null;
-  const summary = describeRun(messages, files).join("\n");
+  // What the checkout holds, so that a file printed from the shell counts as opened and a saved diff doesn't.
+  const tracked = new Set(execFileSync("git", ["ls-files", "-z"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }).split("\0").filter(Boolean));
+  const summary = describeRun(messages, files, tracked).join("\n");
   console.log(summary);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${summary}\n`);
-  const { ok, problems } = judgeRun(messages, files);
+  const { ok, problems } = judgeRun(messages, files, tracked);
   if (!ok) {
     console.log(`::error::Claude's review did not run in full: ${problems.join("; ")}. Run the job again.`);
     process.exit(1);
