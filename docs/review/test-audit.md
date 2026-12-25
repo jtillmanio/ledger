@@ -730,6 +730,12 @@ Run on `e441d8a3`. Each file was searched for weak tests and only those were rea
 - Evidence: the settings tests always mock a signed-in user; the write route's guard is not tried. With the break: 30 passed, 0 failed (baseline 30 passed).
 - Fix: Mock a signed-out request and expect 401 and no row. src/proxy.ts also gates the route.
 
+### P6-unlisted-genres (P2)
+
+- Files: `test/unlisted.test.ts`; break at `src/db/queries.ts:1407`
+- Evidence: genre chips do not count Unlisted or Parked books. With the break: 21 passed, 0 failed (baseline 21 passed).
+- Fix: Give an Unlisted book a genre of its own and assert the genre chips do not list or count it.
+
 ## Files to review next: weak patterns
 
 A text scan of `test/` for weak assertions (`toBeDefined`, truthy checks, `toHaveCount(0)`, `not.toContain`, `expect` inside `if` or loops, swallowed errors). Files touching database writes, undo, plan or Calibre come first. These are **leads, not findings**: many loops and absence checks are correct.
@@ -798,9 +804,12 @@ A text scan of `test/` for weak assertions (`toBeDefined`, truthy checks, `toHav
   - Searched only: the flagged titles are error-state, layout or accessibility checks, and no test was read in full. See E3-second-tap.
 - [x] `test/e2e/plan-picker.spec.ts` (db-write, undo, plan): swallowed ×1 (L182); count0 ×17 (L197, L258, L308); expect-in-if/loop ×17 (L200, L211, L293); not.toContain ×2 (L321, L426)
   - Searched only: the flagged titles are error-state, layout or accessibility checks, and no test was read in full.
-- [ ] `test/e2e/plan-quarters.spec.ts` (db-write, plan): count0 ×7 (L61, L85, L133); expect-in-if/loop ×27 (L79, L80, L85); not.toContain ×1 (L165)
-- [ ] `test/unlisted.test.ts` (db-write, undo, plan): expect-in-if/loop ×26 (L161, L164, L165)
-- [ ] `test/e2e/series.spec.ts` (db-write, undo, plan): count0 ×20 (L204, L229, L309); not.toContain ×2 (L343, L344); expect-in-if/loop ×14 (L423, L427, L649)
+- [x] `test/e2e/plan-quarters.spec.ts` (db-write, plan): count0 ×7 (L61, L85, L133); expect-in-if/loop ×27 (L79, L80, L85); not.toContain ×1 (L165)
+  - Searched only: nothing flagged, no test read. No break run.
+- [x] `test/unlisted.test.ts` (db-write, undo, plan): expect-in-if/loop ×26 (L161, L164, L165)
+  - Three breaks: the library list is caught, a re-plan is caught by plan-period.test.ts, the genre counts are not (P6-unlisted-genres).
+- [x] `test/e2e/series.spec.ts` (db-write, undo, plan): count0 ×20 (L204, L229, L309); not.toContain ×2 (L343, L344); expect-in-if/loop ×14 (L423, L427, L649)
+  - Searched only: the flagged titles are layout, floor or screen checks, and no test was read in full.
 - [ ] `test/e2e/book-list-search.spec.ts` (db-write, plan): expect-in-if/loop ×25 (L190, L191, L194); count0 ×6 (L191, L197, L209)
 - [ ] `test/e2e/library-genres.spec.ts` (db-write, calibre): expect-in-if/loop ×24 (L93, L96, L97); truthy ×1 (L144); count0 ×6 (L220, L246, L286)
 - [ ] `test/e2e/library-owned.spec.ts` (db-write, undo, calibre): count0 ×4 (L88, L195, L269); expect-in-if/loop ×22 (L227, L228, L229)
