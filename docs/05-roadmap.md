@@ -8577,6 +8577,46 @@ it is converted.
     by keyboard, its tooltip isn't clipped, and no target is under 44px; at
     1024×900 the rail is as it was; axe passes.
 
+- ☐ 6.48 **Each books query rule is written once** · S. From the tech debt
+  review (batch A: TD-01, TD-02, TD-06, `docs/review/tech-debt.md`). In
+  `src/db/queries.ts` the join that finds a Read book's latest read is pasted
+  8 times, a book's word count is spelled out in 4 queries beside
+  `bookWords()`, and the formats you own in 2 beside `ownedAs()`. A change to
+  one of these rules has to find every copy. Nothing on screen changes.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: a test fails when `src/db/queries.ts` holds a second copy of
+    the latest-read join, of the words-per-page rule or of the owned-formats
+    list (the Library list's own, which its filter shares, aside); every books
+    test that was there passes with its expected values unchanged.
+
+- ☐ 6.49 **Each book-write rule is written once** · S. From the tech debt
+  review (batch C: TD-04, TD-05, TD-08, `docs/review/tech-debt.md`). In
+  `src/db/writes.ts` the match of a title and an author to a book is written
+  twice (`sameBooks`, `removedBooks`), so is the test for a book left in a
+  series or subseries (`followFinish`, `deckNext`), which must agree, and
+  `saveBookStatusIn` takes plan rows out in three near-equal blocks. Nothing on
+  screen changes.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: a test fails when `src/db/writes.ts` holds a second copy of the
+    title-and-author match, of the "a book left at this level" condition or of
+    the step that takes a book's plan rows out and keeps them for the undo;
+    the add, follow, On deck, status, reread and Calibre sync tests pass with
+    their expected values unchanged.
+
+- ☐ 6.50 **No database code is kept only for its tests** · M. From the tech debt
+  review (batch B: TD-03, TD-07, TD-12, TD-19, `docs/review/tech-debt.md`).
+  `moveToTop`, `addIssueToRun` and `removeIssueFromRun` have no caller in the
+  app, six fields are returned that nothing reads, and 15 values are exported
+  for no one. **Stop and ask at plan time:** will a screen ever remove one issue
+  from a run? If so `removeIssueFromRun` stays for it (proposed: remove it, and
+  write it again with that screen).
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: a test fails for a function exported from `src/db/writes.ts`
+    that nothing in `src/` calls (`removeIssueFromRun` aside, if the owner
+    keeps it); a removed placement still keeps its read mark and still comes
+    back with it, and is restored, never duplicated (R3-06, S-07); the six
+    fields TD-12 lists are in no query's or write's answer.
+
 - ☐ 6.9 **Revisit the theme** — do this near the end, once every screen exists
   and you have lived with it on a phone for a few weeks · M
 
