@@ -959,8 +959,10 @@ Added after the first 40: every file of E1, E4, U1, U5 and U7, database writes f
   - Searched only: no test read in full, no break run.
 - [x] `test/e2e/past-read.spec.ts`
   - Sampled: it checks stored rows or the exact screen after Undo. No finding.
-- [ ] `test/e2e/dnf-reason.spec.ts`
-- [ ] `test/e2e/book-position.spec.ts`
+- [x] `test/e2e/dnf-reason.spec.ts`
+  - Sampled: it checks stored rows or the exact screen after Undo. No finding.
+- [x] `test/e2e/book-position.spec.ts`
+  - Searched only: no test read in full, no break run.
 - [ ] `test/e2e/collection.spec.ts`
 - [ ] `test/ci-scope.test.ts`
 - [ ] `test/watch-dashboard.test.ts`
