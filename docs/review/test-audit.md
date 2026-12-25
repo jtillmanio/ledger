@@ -1271,9 +1271,12 @@ These belonged to areas whose first-pass auditors wrote break jobs but no report
   - Searched only: no break run.
 - [x] `test/follow-started-migration.test.ts`
   - Searched only: no break run.
-- [ ] `test/calibre-decide.test.tsx`
-- [ ] `test/plan-opens-payload.test.ts`
-- [ ] `test/year-rank-migration.test.ts`
+- [x] `test/calibre-decide.test.tsx`
+  - Four breaks in the decision write: three caught. The fourth changes nothing, since the route already clears the book id. No finding.
+- [x] `test/plan-opens-payload.test.ts`
+  - Searched only: no break run.
+- [x] `test/year-rank-migration.test.ts`
+  - Searched only: no break run.
 - [ ] `test/on-deck-rank-migration.test.ts`
 - [ ] `test/placement-progress-migration.test.ts`
 - [ ] `test/plan-period-migration.test.ts`
