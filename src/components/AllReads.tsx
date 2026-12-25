@@ -287,7 +287,7 @@ const started = (r: BookRead): Day => ({ on: r.started_on, precision: r.started_
 const finished = (r: BookRead): Day => ({ on: r.finished_on, precision: r.finished_on_precision });
 
 /** The control open on one read: one of its dates, or which copy a listen was (task 5.53). */
-type Editing = { id: number } & ({ what: DateFor; value: FinishValue } | { what: "copy"; copyId: number | null });
+type Editing = { id: number } & ({ what: DateFor; value: FinishValue; opened: FinishValue } | { what: "copy"; copyId: number | null });
 type Part = Editing["what"];
 
 /**
@@ -356,12 +356,17 @@ export default function AllReads({ bookId, title, reads, copies, id, onChanged }
   function open(r: BookRead, what: Part) {
     setFailed(false);
     setRefused(null);
-    setEditing(what === "copy" ? { id: r.id, what, copyId: named(r) } : { id: r.id, what, value: initialFinish(what === "start" ? started(r) : finished(r)) });
+    if (what === "copy") {
+      setEditing({ id: r.id, what, copyId: named(r) });
+      return;
+    }
+    const opened = initialFinish(what === "start" ? started(r) : finished(r));
+    setEditing({ id: r.id, what, value: opened, opened });
   }
 
   /** Why the open control can't be saved: an unpicked or future day, or a start after its finish. */
   function why(): string | null {
-    if (!editing || !read || editing.what === "copy") return null;
+    if (!editing || !read || editing.what === "copy" || editing.value === editing.opened) return null;
     const own = finishReason(editing.value, editing.what);
     if (own) return own;
     const day = storedDay(editing.value);
@@ -373,7 +378,8 @@ export default function AllReads({ bookId, title, reads, copies, id, onChanged }
   async function save() {
     if (!editing || !read || reason || saving) return;
     const copyId = editing.what === "copy" ? stillYours(copies, editing.copyId) : null;
-    if (editing.what === "copy" && copyId === named(read)) {
+    // A date left as it opened is kept as stored: sent back, a held `approximate` one would be saved as exact.
+    if (editing.what === "copy" ? copyId === named(read) : editing.value === editing.opened) {
       close();
       return;
     }

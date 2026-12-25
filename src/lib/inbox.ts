@@ -1,4 +1,4 @@
-import { ZONE } from "@/lib/finish-date";
+import { daysBetween, easternDay, today, ZONE } from "@/lib/finish-date";
 import { releaseDay } from "@/lib/format";
 import { reviewDueOn, type ParkedMedia, type ParkedReviewState } from "@/lib/parked";
 import { opensLabel } from "@/lib/plan-open";
@@ -55,13 +55,12 @@ export function queryParam(v: string | string[] | undefined): string {
   return typeof v === "string" ? v.trim().slice(0, MAX_NOTE) : "";
 }
 
-const DAY = 86_400_000;
 // The month a note was jotted, in Eastern like every date the app shows (task 1.16).
 const monthYear = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric", timeZone: ZONE });
 
-/** When a note was jotted, as the mockup says it: *today*, *2 days ago*, *last week*, then *Mar 2026*. */
+/** When a note was jotted, by the Eastern day, as the mockup says it: *today*, *2 days ago*, *last week*, then *Mar 2026*. */
 export function jotted(at: Date | string, now: Date = new Date()): string {
-  const days = Math.floor((now.getTime() - new Date(at).getTime()) / DAY);
+  const days = daysBetween(easternDay(new Date(at)), today(now));
   if (days < 1) return "today";
   if (days < 2) return "yesterday";
   if (days < 7) return `${days} days ago`;

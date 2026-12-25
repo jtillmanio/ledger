@@ -74,15 +74,16 @@ export default function PlaceThem({ year, className = "btn sec sm" }: { year: nu
       {opener && (
         <PlaceSheet year={year} opener={opener} onClose={onClose}
           onOutcome={(placed, emptied) => { outcome.current = { placed, emptied }; }}
+          onUndone={() => { outcome.current = { placed: Math.max(0, outcome.current.placed - 1), emptied: false }; }}
           onDecided={() => { changed.current = true; }} />
       )}
     </>
   );
 }
 
-function PlaceSheet({ year, opener, onClose, onOutcome, onDecided }: {
+function PlaceSheet({ year, opener, onClose, onOutcome, onUndone, onDecided }: {
   year: number; opener: HTMLElement; onClose: () => void; onOutcome: (placed: number, emptied: boolean) => void;
-  onDecided: () => void;
+  onUndone: () => void; onDecided: () => void;
 }) {
   const [data, setData] = useState<Unplaced | "failed" | null>(null);
   const [step, setStep] = useState<Progress>({ at: 0, placed: 0, skipped: 0 });
@@ -120,8 +121,9 @@ function PlaceSheet({ year, opener, onClose, onOutcome, onDecided }: {
             onOutcome(next.placed, next.at >= n && next.skipped === 0);
           }}
           onUndone={(period, words) => {
-            // An undone placement puts its book back in the lane, so *Place them* stays after the refresh.
-            onOutcome(step.placed, false);
+            // An undone placement puts its book back in the lane: it still has no quarter, as a skipped one has none.
+            setStep((s) => ({ ...s, placed: s.placed - 1, skipped: s.skipped + 1 }));
+            onUndone();
             setData((d) => (d && d !== "failed"
               ? { ...d, quarters: d.quarters.map((q) => (q.period === period ? { ...q, plannedWords: q.plannedWords - words } : q)) }
               : d));
@@ -151,6 +153,7 @@ function Steps({ year, data, step, onStep, onUndone, onRebalance, onDecided }: {
 }) {
   const close = useSheetClose();
   const { push } = useUndo();
+  const router = useRouter();
   const reasonId = useId();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -185,6 +188,8 @@ function Steps({ year, data, step, onStep, onUndone, onRebalance, onDecided }: {
           });
           if (!back.ok) throw new Error(String(back.status));
           onUndone(q.period, words);
+          // The sheet may be closed by now, and the page already drawn without this book.
+          router.refresh();
         },
       });
       onStep({ ...step, at: step.at + 1, placed: step.placed + 1 },

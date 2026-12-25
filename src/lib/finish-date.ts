@@ -46,9 +46,21 @@ export function today(now = new Date()): string {
   return easternDay(now);
 }
 
+/** Whole days from `from` to `to`, both Eastern calendar days (`2026-11-08`). */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+}
+
 /** A day after today: refused wherever a finish date is written. */
 export function isFuture(day: string, now = new Date()): boolean {
   return day > today(now);
+}
+
+/** The first year a date can be given. A two-digit year typed into a date field is `0026-03-11`, a real day to
+ * `isDay`, which also checks dates already stored, so the floor is where a date is chosen. */
+export const EARLIEST_YEAR = 1900;
+export function isTooEarly(day: string): boolean {
+  return Number(day.slice(0, 4)) < EARLIEST_YEAR;
 }
 
 /** A stored date and precision the pairing CHECK accepts. */
@@ -70,6 +82,7 @@ function resolveDay(
       return { ok: true, day: { on: today(now), precision: "exact" } };
     case "date":
       if (!isDay(date)) return { ok: false, error: "Pick a date needs date, YYYY-MM-DD" };
+      if (isTooEarly(date)) return { ok: false, error: `the ${what} date is before ${EARLIEST_YEAR}` };
       if (isFuture(date, now)) return { ok: false, error: `the ${what} date is after today` };
       return { ok: true, day: { on: date, precision: "exact" } };
     case "year": {

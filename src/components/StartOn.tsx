@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import ChipMenu from "@/components/ChipMenu";
 import { useUndo } from "@/components/Undo";
@@ -19,12 +20,17 @@ const CHOICES: StartChoice[] = ["last", ...MEDIA];
  * goes to the database.
  */
 export default function StartOn({ initial }: { initial: StartChoice }) {
+  const router = useRouter();
   const undo = useUndo();
   const [choice, setChoice] = useState<StartChoice>(initial);
 
   function set(next: StartChoice, before: StartChoice) {
     setChoice(next);
-    if (writeStartCookie(next)) return;
+    if (writeStartCookie(next)) {
+      // Settings kept for Back was drawn with the old choice.
+      router.refresh();
+      return;
+    }
     setChoice(before);
     undo.fail({
       label: "Couldn't save Start on. It's back to what it was.",

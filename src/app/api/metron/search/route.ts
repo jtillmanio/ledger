@@ -3,7 +3,7 @@ import { apiUserId, unauthorized } from "@/lib/auth";
 import { catalogSearch, knownSeries, takenIds, type CatalogHit } from "@/db/queries";
 import { issueSlug } from "@/lib/issue-slug";
 import {
-  metronIssues, normalizeMetronLabel, parseSearch, type SearchResult,
+  metronIssues, normalizeMetronLabel, parseSearch, wholeSeries, type SearchResult,
 } from "@/lib/issue-search";
 import { metronPages, searchKeys } from "@/lib/metron";
 
@@ -52,13 +52,18 @@ export async function POST(req: Request) {
   }
   const { query } = parsed;
 
-  const [metron, series] = await Promise.all([metronPages(searchKeys(query)), knownSeries()]);
+  const series = await knownSeries();
+  const whole = wholeSeries(q, query, series);
+  const metron = await metronPages([...searchKeys(query), ...(whole ? searchKeys(whole) : [])]);
   const found = metron.status === "ok"
-    ? metronIssues(metron.pages, query.title, query.numbers).map((issue) => ({ issue, ...normalizeMetronLabel(issue.issue!, series) }))
+    ? [...metronIssues(metron.pages, query.title, query.numbers), ...(whole ? metronIssues(metron.pages, whole.title, []) : [])]
+      .map((issue) => ({ issue, ...normalizeMetronLabel(issue.issue!, series) }))
     : [];
-  const hits = await catalogSearch(runId, query, {
-    metronIds: found.map((f) => f.issue.id), labels: found.map((f) => f.label),
-  });
+  const also = { metronIds: found.map((f) => f.issue.id), labels: found.map((f) => f.label) };
+  const [first, second] = await Promise.all([
+    catalogSearch(runId, query, also), whole ? catalogSearch(runId, whole, { metronIds: [], labels: [] }) : [],
+  ]);
+  const hits = [...first, ...second.filter((h) => !first.some((f) => f.issue_id === h.issue_id))];
 
   const byMetron = new Map(hits.filter((h) => h.metron_id !== null).map((h) => [h.metron_id!, h]));
   const byKey = new Map(hits.map((h) => [h.key, h]));

@@ -1,6 +1,6 @@
 "use client";
 
-import { today as easternToday, type FinishChoice, type FinishMode } from "@/lib/finish-date";
+import { EARLIEST_YEAR, isTooEarly, today as easternToday, type FinishChoice, type FinishMode } from "@/lib/finish-date";
 import type { Precision } from "@/lib/format";
 
 /** The control's state: the chosen mode, and the day and year it holds for
@@ -13,7 +13,6 @@ const OPTIONS: { mode: FinishMode; label: string }[] = [
   { mode: "year", label: "Year only" },
   { mode: "none", label: "No date" },
 ];
-const EARLIEST_YEAR = 1900;
 
 /** Today as the Eastern calendar day, `YYYY-MM-DD`, wherever the reader is
  * (task 1.16): the picker's max, and what Today saves. */
@@ -54,6 +53,7 @@ export function toChoice(v: FinishValue): FinishChoice {
 /** Why the value can't be saved yet, shown under the Save (UX-N18), or null. */
 export function finishReason(v: FinishValue, what: DateFor = "finish"): string | null {
   if (v.mode === "date" && !v.date) return `Pick the day you ${what === "start" ? "started" : "finished"}.`;
+  if (v.mode === "date" && isTooEarly(v.date)) return "Type the year in full, like 2024.";
   if (v.mode === "date" && v.date > localToday()) return "That day hasn't happened yet.";
   return null;
 }
@@ -136,7 +136,7 @@ export default function FinishDate({ value, onChange, name, what = "finish" }: {
         {value.mode === "date" && (
           <label className="frow">
             <span className="k">{words.on}</span>
-            <input className="v mono" type="date" value={value.date} max={today}
+            <input className="v mono" type="date" value={value.date} min={`${EARLIEST_YEAR}-01-01`} max={today}
               onChange={(e) => set({ date: e.target.value })} />
           </label>
         )}

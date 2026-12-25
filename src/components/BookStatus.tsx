@@ -28,14 +28,16 @@ type Opener = "read" | "started" | "finished" | "status" | "past";
 /**
  * The open date control (task 1.17b). `one` is a single date, from the date line's *Started* or
  * *Finished*, or `fresh`: *Started* offered right after *Reading* or *Listening* was set, where
- * the status is already saved and only another day is a write. `both` is *Read*: *Started* and
- * *Finished* together, one Save; `touched` says the start was changed, the only time it is sent;
+ * the status is already saved and only another day is a write; `opened` is the value it opened on, which a Save
+ * sends nothing for. `both` is *Read*: *Started* and
+ * *Finished* together, one Save; `touched` says the start was changed, the only time it is sent, and `finished`
+ * that the finish was, or that there is none stored to keep: a held `approximate` date is never sent back as exact;
  * `copyId` is which of your audiobook copies a finish from Listening was (task 5.53), null for *Not sure*.
  * `past` is *Add a past read* (task 1.17c): its form holds its own dates and Save (`AddPastRead`).
  */
 type Editing =
-  | { kind: "one"; what: DateFor; value: FinishValue; opener: Opener; fresh?: boolean }
-  | { kind: "both"; start: FinishValue; finish: FinishValue; touched: boolean; copyId: number | null; opener: "read" }
+  | { kind: "one"; what: DateFor; value: FinishValue; opened: FinishValue; opener: Opener; fresh?: boolean }
+  | { kind: "both"; start: FinishValue; finish: FinishValue; touched: boolean; finished: boolean; copyId: number | null; opener: "read" }
   | { kind: "past"; opener: "past" };
 
 /** The read list loads only when a row with several reads is open and *All reads* is pressed (task 1.17b),
@@ -374,7 +376,8 @@ export default function BookStatus({
     setFailed(false);
     setRefused(null);
     const current = what === "start" ? saved.start : saved.status === "read" ? saved.finish : null;
-    setEditing({ kind: "one", what, value: initialFinish(current), opener });
+    const opened = initialFinish(current);
+    setEditing({ kind: "one", what, value: opened, opened, opener });
   }
 
   /** *Read*: *Started* and *Finished* together. A book already Read opens on the latest read's own dates. */
@@ -384,7 +387,7 @@ export default function BookStatus({
     // A copy added on the book's sheet since this row opened is one to ask about.
     if (saved.status === "listening" && !audiobooks) void reload();
     setEditing({
-      kind: "both", opener: "read", touched: false, copyId: null,
+      kind: "both", opener: "read", touched: false, finished: saved.status !== "read", copyId: null,
       start: initialFinish(saved.start, "none"),
       finish: saved.status === "read" ? initialFinish(saved.finish) : initialFinish(null),
     });
@@ -413,7 +416,8 @@ export default function BookStatus({
     if (!done) return;
     statusButton.current = button;
     if (begins) {
-      setEditing({ kind: "one", what: "start", value: startValue(done.written.start), opener: "status", fresh: true });
+      const opened = startValue(done.written.start);
+      setEditing({ kind: "one", what: "start", value: opened, opened, opener: "status", fresh: true });
     } else if (stops) {
       setClosing({ note: done.written.note, withNote: done.withNote });
     }
@@ -451,7 +455,8 @@ export default function BookStatus({
     setRefused(null);
     setOpen(true);
     focusStarted.current = true;
-    setEditing({ kind: "one", what: "start", value: startValue(now.start), opener: "status", fresh: true });
+    const opened = startValue(now.start);
+    setEditing({ kind: "one", what: "start", value: opened, opened, opener: "status", fresh: true });
   }
 
   /** Close the DNF's closing card: the page held its refresh while it was open. Focus goes back to DNF. */
@@ -464,8 +469,12 @@ export default function BookStatus({
   async function save() {
     if (!editing || saving || reasons.save || editing.kind === "past") return;
     if (editing.kind === "both") {
+      if (!editing.touched && !editing.finished) {
+        closeEditor();
+        return;
+      }
       const done = await write("read", {
-        finish: editing.finish, ...(editing.touched && { start: editing.start }), ...(asksCopy && { copyId: stillYours(heard, editing.copyId) }),
+        ...(editing.finished && { finish: editing.finish }), ...(editing.touched && { start: editing.start }), ...(asksCopy && { copyId: stillYours(heard, editing.copyId) }),
       });
       if (done) closeEditor();
       return;
@@ -503,6 +512,10 @@ export default function BookStatus({
       }
       return;
     }
+    if (editing.value === editing.opened) {
+      closeEditor();
+      return;
+    }
     // *Started* keeps the status; on a Read book it edits the latest read's start alone.
     const done = editing.what === "start"
       ? await write(saved.status, { start: editing.value })
@@ -524,13 +537,16 @@ export default function BookStatus({
     // *Add a past read*'s form says its own reasons.
     if (!e || e.kind === "past") return { start: null, finish: null, save: null };
     if (e.kind === "both") {
-      const own = finishReason(e.start, "start");
-      const end = finishReason(e.finish, "finish");
-      // A start that wasn't touched is the one held: the read in progress's, or the latest read's.
+      const own = e.touched ? finishReason(e.start, "start") : null;
+      const end = e.finished ? finishReason(e.finish, "finish") : null;
+      // A date that wasn't touched is the one held: the read in progress's, or the latest read's.
       const startDay = e.touched ? storedDay(e.start) : saved.start;
-      const start = own ?? (!end && startAfterFinish(startDay, storedDay(e.finish)) ? AFTER_FINISH : null);
+      const endDay = e.finished ? storedDay(e.finish) : saved.finish;
+      const start = own ?? (!end && startAfterFinish(startDay, endDay) ? AFTER_FINISH : null);
       return { start, finish: end, save: start ?? end };
     }
+    // As it opened: a Save sends nothing.
+    if (e.value === e.opened && !e.fresh) return { start: null, finish: null, save: null };
     const own = finishReason(e.value, e.what);
     let reason = own;
     if (!reason && e.what === "start") {
@@ -676,7 +692,7 @@ export default function BookStatus({
               onChange={(start) => { setRefused(null); setEditing({ ...editing, start, touched: true }); }} />
             <p id={startReasonId} className="small muted sheet-reason" aria-live="polite">{reasons.start}</p>
             <FinishDate value={editing.finish} what="finish" name={`finished-${bookId}`}
-              onChange={(finish) => { setRefused(null); setEditing({ ...editing, finish }); }} />
+              onChange={(finish) => { setRefused(null); setEditing({ ...editing, finish, finished: true }); }} />
             <p id={finishReasonId} className="small muted sheet-reason" aria-live="polite">{reasons.finish}</p>
             {asksCopy && (
               <WhichCopy copies={heard} value={editing.copyId} name={`which-${bookId}`}

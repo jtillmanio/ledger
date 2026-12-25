@@ -72,6 +72,8 @@ export default function AddIssues({ initial, knownSeries, rules: initialRules = 
   const lastRunAdded = useLastRunAdded();
 
   const live = useMemo(() => ctx.placements.filter((p) => !p.removed), [ctx]);
+  // What this run holds now: an insert, its undo and a change of run each move it, with no new search.
+  const placed = useMemo(() => new Set(live.map((p) => labelKey(p.label))), [live]);
   // The review reads the half you are on: what Search selected, one line each, or what you typed.
   const source = mode === "search" ? chosen.map((s) => s.label).join("\n") : text;
   const lines = useMemo(
@@ -213,6 +215,8 @@ export default function AddIssues({ initial, knownSeries, rules: initialRules = 
           if (!r.ok) throw new Error(String(r.status));
           const { context } = await r.json() as { context: AddContext };
           setCtx((c) => (c.run.id === runId ? context : c));
+          // The results' run counts included it.
+          searchRef.current?.rerun();
         },
       });
     } catch {
@@ -262,7 +266,7 @@ export default function AddIssues({ initial, knownSeries, rules: initialRules = 
           </div>
           {/* Search stays mounted on Type it, so its results are still there when you come back. */}
           <div hidden={mode !== "search"}>
-            <IssueSearch ref={searchRef} runId={ctx.run.id} staged={stagedKeys} initialQuery={query}
+            <IssueSearch ref={searchRef} runId={ctx.run.id} staged={stagedKeys} placed={placed} initialQuery={query}
               onToggle={toggle} onAnswer={answered} onTypeInstead={typeInstead} />
           </div>
           {mode === "type" && (

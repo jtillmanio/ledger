@@ -227,7 +227,8 @@ function OpenSheet({ label, path, deeper, children }: { label: string; path: str
   // Esc steps back one level from a pane, and closes the sheet from its body.
   const onKeyDown = useSheetFocus(host, panel, opener, pane ? backPane : close);
 
-  // The exit plays (`data-state="closing"`), then Back: once its animations end, or the fallback.
+  // The exit plays (`data-state="closing"`), then Back: once its animations end, or the fallback. A Back pressed
+  // while it plays has left already (the sheet unmounts, or is about to), so a second would go one page too far.
   useEffect(() => {
     if (!closing) return;
     let gone = false;
@@ -236,10 +237,17 @@ function OpenSheet({ label, path, deeper, children }: { label: string; path: str
       gone = true;
       back();
     };
+    // Before the pane's own listener clears it: a pop that only took a pane or a hop off leaves the sheet's entry.
+    const onPop = () => { if (hopsRef.current === 0 && !paneNow.current) gone = true; };
+    window.addEventListener("popstate", onPop, true);
     const running = panel.current?.getAnimations?.() ?? [];
     void Promise.all(running.map((a) => a.finished)).then(go, go);
     const timer = setTimeout(go, EXIT_FALLBACK_MS);
-    return () => clearTimeout(timer);
+    return () => {
+      gone = true;
+      clearTimeout(timer);
+      window.removeEventListener("popstate", onPop, true);
+    };
   }, [closing, back]);
 
   // The page behind keeps its scroll position: it doesn't scroll while the sheet is open.

@@ -120,13 +120,15 @@ export default function CollectionList({ tab, format, series, loose, today }: {
   const set = (o: Override) => setOverrides((m) => new Map(m).set(o.copy.id, o));
   const drop = (id: number) => setOverrides((m) => { const n = new Map(m); n.delete(id); return n; });
 
-  /** The same kind of control on the next wanted row, else the one before, else the heading: never the body. */
+  /**
+   * The same kind of control on the next wanted row, else the one before, else the heading: never the body. Found
+   * while the row is still drawn (it hides at once), and focused by what this answers, once the write has.
+   */
   function handOffFocus(copyId: number, selector: string) {
     const all = [...document.querySelectorAll<HTMLButtonElement>(`.cp-row ${selector}`)];
-    const mine = document.querySelector<HTMLButtonElement>(`.cp-row[data-copy="${copyId}"] ${selector}`);
-    const at = mine ? all.indexOf(mine) : -1;
-    const next = all[at + 1] ?? all[at - 1];
-    (next ?? document.querySelector<HTMLElement>("h1"))?.focus();
+    const at = all.findIndex((el) => el.closest<HTMLElement>(".cp-row")!.dataset.copy === String(copyId));
+    const near = [...all.slice(at + 1), ...all.slice(0, Math.max(at, 0)).reverse()];
+    return () => (near.find((el) => el.isConnected) ?? document.querySelector<HTMLElement>("h1"))?.focus();
   }
 
   /**
@@ -135,12 +137,14 @@ export default function CollectionList({ tab, format, series, loose, today }: {
    */
   async function write(book: CollectionBook, request: { method: "POST" | "PATCH"; body: unknown }, show: {
     after: (change: CopyChange) => Override; before: Override | null; pending?: Override; label: string; detail?: string;
-    focus?: () => void;
+    /** Called before the row changes; what it answers moves the focus once the write has saved. */
+    focus?: () => () => void;
   }) {
+    const focus = show.focus?.();
     if (show.pending) set(show.pending);
     try {
       const { change } = await sendCopies<{ change: CopyChange }>(request.method, request.body);
-      show.focus?.();
+      focus?.();
       set(show.after(change));
       router.refresh();
       push({
@@ -164,7 +168,7 @@ export default function CollectionList({ tab, format, series, loose, today }: {
   }
 
   /** Focus after a write that leaves the row in place on *Own*: the book's title, since its button went. */
-  const focusBook = (bookId: string) => () =>
+  const focusBook = (bookId: string) => () => () =>
     requestAnimationFrame(() => document.querySelector<HTMLElement>(`li[data-book="${CSS.escape(bookId)}"] .rt a`)?.focus());
 
   function got(book: CollectionBook, c: Copy) {
@@ -198,7 +202,7 @@ export default function CollectionList({ tab, format, series, loose, today }: {
       },
       before: null,
       label: WANTS[f], detail: book.title,
-      focus: () => requestAnimationFrame(() => document.querySelector<HTMLElement>(`li[data-book="${CSS.escape(book.id)}"] .cp-got`)?.focus()),
+      focus: () => () => requestAnimationFrame(() => document.querySelector<HTMLElement>(`li[data-book="${CSS.escape(book.id)}"] .cp-got`)?.focus()),
     });
   }
 

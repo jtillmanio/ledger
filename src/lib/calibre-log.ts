@@ -1,6 +1,5 @@
 import type { SyncReport } from "@/db/calibre-sync";
-import { daysBetween } from "@/components/BooksNow";
-import { easternDay, today, ZONE } from "@/lib/finish-date";
+import { daysBetween, easternDay, today, ZONE } from "@/lib/finish-date";
 import { dayWhen } from "@/lib/format";
 
 /**

@@ -53,7 +53,9 @@ export default function ListenNext({ rows }: { rows: ListenNextBook[] }) {
                 {wordsK(b.word_count) && <span className="mono qwords">{wordsK(b.word_count)}</span>}
               </span>
               <BookStatus bookId={b.id} title={b.title} menu={false} glyph={false} listened={b.listened}
-                {...(b.status && { status: b.status })} />
+                {...(b.status && { status: b.status })}
+                finishedOn={b.finished_on} precision={b.finished_on_precision}
+                startedOn={b.started_on} startPrecision={b.started_on_precision} />
             </span>
           </>
         );

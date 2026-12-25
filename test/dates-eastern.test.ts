@@ -198,6 +198,17 @@ describe("a picked day reads back as that day (AC-3)", () => {
     expect(readWhen("2026-03-01", "none")).toBeNull();
   });
 
+  it.each([
+    ["9 pm Monday, read at 8 am Tuesday", "2026-12-08T02:00:00Z", "2026-12-08T13:00:00Z", "yesterday"],
+    ["9 pm Monday, read at 8 am Wednesday", "2026-12-08T02:00:00Z", "2026-12-09T13:00:00Z", "2 days ago"],
+    ["one minute into a day, read in its last", "2026-12-08T05:01:00Z", "2026-12-09T04:59:00Z", "today"],
+    ["the 25-hour day the clocks go back", "2026-11-01T04:10:00Z", "2026-11-02T04:50:00Z", "today"],
+    ["the 23 hours over the clocks going forward", "2026-03-07T17:00:00Z", "2026-03-08T16:00:00Z", "yesterday"],
+  ])("the inbox counts Eastern days, not 24 hours: %s (the code audit, SHR-8)", async (_, at, now, says) => {
+    const { jotted } = await import("../src/lib/inbox");
+    expect(jotted(at, new Date(now))).toBe(says);
+  });
+
   it("the inbox's month is the Eastern one", async () => {
     const { jotted } = await import("../src/lib/inbox");
     // 22:00 Eastern on February 28th is March 1st in UTC.

@@ -39,6 +39,17 @@ export function parseSearch(text: string): ParsedQuery {
   return { ok: true, query: { title, year, numbers: Array.from({ length: hi - lo + 1 }, (_, i) => String(lo + i)) } };
 }
 
+/**
+ * The other reading of a query that ends in a number: a series of yours whose name does (`marvel 1602`,
+ * `spider-man 2099`), so the whole text is its title. Null with a `#`, which says what the number is, and when
+ * no series you have is called that. Both readings are searched: `ultimates 2` is an issue and a series.
+ */
+export function wholeSeries(text: string, { numbers }: SearchQuery, known: KnownSeries[]): SearchQuery | null {
+  const title = normalizeLine(text).trim();
+  if (numbers.length === 0 || title.includes("#")) return null;
+  return known.some((s) => s.title.toLowerCase() === title.toLowerCase()) ? { title, year: null, numbers: [] } : null;
+}
+
 /** One entry of a Metron issue list (`issue/?…`), the fields the search reads. */
 export type MetronIssue = {
   id: number;
