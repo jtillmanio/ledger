@@ -11,9 +11,9 @@ where it could. The loaders in `etl/` were read only where a script calls them.
 **Result.** 52 confirmed findings: 2 high, 16 medium, 34 low, none critical. One
 more is a question for the owner (DBQ-6). 2 were refuted, 1 was already tracked.
 
-**Two security findings are held back** (API-1, API-2). The repo is public, so
-they appear here by ID only until their fix is released. The owner has them in
-full.
+**Two security findings were held back** (API-1, API-2) while the repo, which is
+public, was ahead of the live app. Release put their fix (PR #565) live on
+2026-12-25, so they are written out below.
 
 ## How to read an entry
 
@@ -37,7 +37,7 @@ Each batch could be one task. Fix them in this order.
 
 | Batch | Findings | Files in common | Size | Needs the owner first |
 |---|---|---|---|---|
-| A. Security, and API-3 | API-1, API-2, API-3 | held back | S | no |
+| A. Security, and API-3 | API-1, API-2, API-3 | `settings/calibre/page.tsx`, three Watch pages, `proxy.ts` | S | no |
 | B. Read dates that are lost or changed | BKU-2, BKU-3, SHR-2, COM-2 | `BookStatus.tsx`, `FinishDate.tsx`, `IssueRow.tsx` | M | COM-2's slow re-tap |
 | C. Calibre sync and pasted lists | BKD-1, BKD-3, BKD-4 | `calibre-sync.ts`, `book-parse.ts` | S | no |
 | D. Watch marks and franchises | API-4, WAT-1, WAT-3, WAT-4, WAT-5 | `watch-writes.ts`, `TitleStatus.tsx`, `FranchiseTree.tsx` | M | no |
@@ -62,8 +62,23 @@ DBW-2 stays as it is.
 
 ## High
 
-### API-1: Security finding, held back
-- Reproduced. Details are added here once the fix is released. Batch A.
+### API-1: `/settings/calibre` never checked the session, so any made-up cookie opened it
+- **Where:** `src/app/settings/calibre/page.tsx:147-153` (no check);
+  `src/proxy.ts:8-9` (asks only that a cookie is there), `:36-43` (skips a
+  request with a prefetch header)
+- **Fails:** the proxy leaves checking the cookie to each page, and this one
+  didn't. A request with `Cookie: rt_session=x`, or with a prefetch header and no
+  cookie, got the sync runs, the titles, authors, statuses and read dates in the
+  last 10 reports, the waiting decisions and every book not in Calibre. Books
+  only, and nothing could be written: the page's routes answer 401.
+- **How exposed:** the docs say every deployment also sits behind Vercel
+  Authentication (START-HERE 10e), which would have stopped an outsider first.
+  The live setting was not checked.
+- **Fix:** `await requireUserId()` first, and a test that opens every page with
+  an invalid cookie. Of the 46 pages, this was the only one that showed data.
+- **Files:** that page, `test/session-gate.test.ts`
+- Reproduced by calling the page, not against a deployment. Fixed in PR #565.
+  Batch A.
 
 ### BKU-2: On *Listen next*, a Read book says it has no finish date, and *Save* there erases the real one
 - **Where:** `src/components/ListenNext.tsx:55-56`, `src/db/queries.ts:970-984`
@@ -292,8 +307,18 @@ DBW-2 stays as it is.
 
 ## Low
 
-### API-2: Security finding, held back
-- Batch A, with API-1.
+### API-2: Three Watch pages looked a name up before checking the session
+- **Where:** `generateMetadata` in `src/app/watch/title/[id]/page.tsx:12-16`,
+  `src/app/watch/person/[id]/page.tsx:22-26` and
+  `src/app/watch/title/[id]/season/[n]/page.tsx:13-22`
+- **Fails:** with a made-up cookie the body went to sign-in, but the page's
+  `<title>` still named the film, show or person. The ids are TMDB's, so anyone
+  could test what is in the library. Exposed as API-1 was.
+- **Fix:** `await requireUserId()` first in each, as the book page does, and
+  `generateMetadata` in API-1's test.
+- **Files:** those three, `test/session-gate.test.ts`
+- The lookup and the name were reproduced; that the name reaches the response was
+  read in Next's source. Fixed in PR #565. Batch A.
 
 ### API-3: A write sent after the session cookie has gone is redirected to sign-in, and some screens say it saved
 - **Where:** `src/proxy.ts:20-23`; `src/components/ParkedReviewSetting.tsx:8-11`,
