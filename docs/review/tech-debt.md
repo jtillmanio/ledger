@@ -7,7 +7,7 @@ One area per session. Each area's findings are added here when that area is done
 | `src/db` | 17,779 | **done**, 2026-12-25 | `6225ef53cbf909573ceacd75d0933019b0552ec4` |
 | `src/lib`, `src/proxy.ts` | about 8,200 | **done**, 2026-12-25 | `4841daaecfd574bdf102107fb62198cea910123f` |
 | `src/app` | about 14,900 | **done**, 2026-12-25 | `4841daaecfd574bdf102107fb62198cea910123f` |
-| `src/components` | about 27,100 | to do | |
+| `src/components` | about 27,100 | **done**, 2026-12-25 | `4841daaecfd574bdf102107fb62198cea910123f` |
 | `etl` | about 20,100, tests included | to do | |
 | `scripts` | about 7,100 | to do | |
 | `test` | about 109,700 | to do | |
@@ -352,7 +352,9 @@ C, D, G and H all change `writes.ts`, so do those one after another.
    editions. Are external lists still planned?
 4. **TD-22:** should a million words read `1M` everywhere but the Settings card? (Proposed: yes.)
 5. **TD-36:** `docs/04-design.md` says the old colour names stay and no class is removed.
-   Nothing uses them any more. May they go? (Proposed: yes.)
+   Nothing uses them any more. May they go? **Answered: yes** (owner, 2026-12-25).
+6. **TD-42:** when an undo is refused, should the message say why, for example *Something
+   has changed since*? (Proposed: yes. The reason is already sent, then dropped.)
 
 ## `src/db`: looked at and left out
 
@@ -582,7 +584,7 @@ their own file; that is harmless.
 - **What:** a check in `test/e2e/covers.spec.ts:263` looks for `.tag .sq`, so it can
   never fail.
 - **Fix:** remove them, with the lines in `docs/04-design.md` and `.claude/rules/ui.md`
-  that keep them. Needs question 5. Other unused-looking classes belong to open
+  that keep them (question 5, answered yes). Other unused-looking classes belong to open
   telescope and dashboard entries (2.4, 2.5b, 2.6, 2.12): leave those.
 - **Overlap:** TASK-263, 309, 311, 322, 330, 331 and 332 name `globals.css`.
 
@@ -606,6 +608,130 @@ encoded address such as `%E0`; and `/books/list?q=a&q=b` passes a list where the
 expects one value.
 
 **Not read in full:** eight pages, and about 35 routes seen only through searches.
+
+## `src/components`: ranking
+
+| ID | Finding | Effort | Risk | Benefit |
+|---|---|---|---|---|
+| TD-37 | The search countdown is written four times | M | low-medium | high |
+| TD-38 | One route is called by up to six separate functions, and about 100 requests are written by hand | M | low | medium-high |
+| TD-39 | The add's undo is written out twice beside `undoAdd` | S | low | medium |
+| TD-40 | The parked rows and the *Mark watched* button repeat their code | S | low | medium |
+| TD-41 | The two rebalance sheets repeat their list and their write | S | low | medium |
+| TD-42 | The reason an undo failed is worked out, then thrown away | S | low | medium |
+| TD-43 | `useRedate` has an option nobody uses, and its intended user has its own copy | S | low | low-medium |
+| TD-44 | Two menus hold the same keyboard code | S | low | low-medium |
+| TD-45 | *New shelf* and *New franchise* are the same form | S | low | low |
+| TD-46 | One skeleton and seven props do nothing | S | low | low |
+| TD-47 | `PlanBody` is about 610 lines with 25 states | L | medium | medium |
+
+## `src/components`: findings
+
+### TD-37: The search countdown is written four times
+- **Where:** `BookSearch.tsx:114-175`, `IssueSearch.tsx:46-102`,
+  `WatchSearch.tsx:60-125`, and more briefly `WholeList.tsx:107-122`
+- **What:** each counts down an outside service's wait and then searches once more:
+  about 45 lines a copy. Three fall back to 60 seconds when no wait is given, and
+  `WatchSearch` doesn't.
+- **Fix:** move the wait and the one retry into `useSearch` (`src/lib/use-search.ts`),
+  which already has an option made for them.
+- **Overlap:** TASK-231 and 275 build music search on this pattern and would add a
+  fifth copy, so do this first. TASK-313 names `BookSearch`, TASK-332 `WatchSearch`.
+
+### TD-38: One route is called by up to six separate functions, and about 100 requests are written by hand
+- **Where:** `/api/plan` from `PlanPicker`, `PlaceThem`, `RailDrag`, `PlanSheet`,
+  `OnDeckRow` and `PlanQuarter`; `/api/settings` from four files; the watch status,
+  shelf, title, rank and quarter-close routes from two or three each. About 100 write
+  requests in 50 files build their own headers, body and error check.
+- **What:** no copy forgets to check the answer. But the picker says why a move was
+  refused, and *Plan* on an *On deck* row says only that it couldn't.
+- **Fix:** make `franchiseWrite` (`src/lib/franchise-client.ts:14`) a general
+  `sendJson`, and on it write one `movePlan`, one `saveSettings` and one `addTitle`.
+  Convert the rest when their file is open anyway, not in a sweep.
+- **Overlap:** TASK-313 (`PlanSheet`), TASK-311 (`PlanPicker`), TASK-231 and 275
+  (`WatchSearch`).
+
+### TD-39: The add's undo is written out twice beside `undoAdd`
+- **Where:** `PlanSheet.tsx:1183-1199`, `BookShelves.tsx:17-35`; the shared one is in
+  `src/lib/book-add.ts:82`
+- **What:** `undoAdd` has since learned to send four more things (a new shelf, a wanted
+  copy you got, dates, restored books). The two copies send none of them. Nothing fails
+  today, because neither screen makes those adds.
+- **Fix:** call `undoAdd` in both.
+- **Overlap:** TASK-313 (`PlanSheet`).
+
+### TD-40: The parked rows and the *Mark watched* button repeat their code
+- **Where:** `ParkedRow.tsx:63-74` and `ParkedTitleRow.tsx:42-53`, the same but for the
+  name shown; `WatchNow.tsx:93-110` and `WatchMarkButton.tsx:15-29`, word for word.
+- **Fix:** a small `useParkedRow`, and a `className` on `WatchMarkButton`.
+- **Overlap:** TASK-234 adds a third parked row, so do this first.
+
+### TD-41: The two rebalance sheets repeat their list and their write
+- **Where:** `RebalanceSheet.tsx:176-198` and `:337-359`, `:126-154` and `:278-310`
+- **What:** about 60 lines twice. The quarter's sheet uses the shared refusal wording;
+  the year's works it out by hand.
+- **Fix:** one list component and one write function in the same file.
+- **Overlap:** none.
+
+### TD-42: The reason an undo failed is worked out, then thrown away
+- **Where:** `Undo.tsx:229-234` drops the error and says *Couldn't undo X*. Seven places
+  build a reason for it, and the routes send one 13 times.
+- **Fix:** show the reason as the message's second line (question 6), or remove the
+  seven.
+- **Overlap:** none.
+
+### TD-43: `useRedate` has an option nobody uses, and its intended user has its own copy
+- **Where:** `AllReads.tsx:24-60` (`silent`), `BookStatus.tsx:490-512`
+- **Fix:** drop `silent`, and share the bare request from a small file. `AllReads` is
+  loaded only when needed, so don't import it into `BookStatus`.
+- **Overlap:** TASK-321 (`BookStatus`).
+
+### TD-44: Two menus hold the same keyboard code
+- **Where:** `Menu.tsx:22-60`, `nav/MediumMenu.tsx:19-56`
+- **Fix:** one `useMenu` hook, so an accessibility fix is made once. `ChipMenu` differs
+  for a reason.
+- **Overlap:** none.
+
+### TD-45: *New shelf* and *New franchise* are the same form
+- **Where:** `NewShelf.tsx:54-150`, `NewFranchise.tsx:21-107`
+- **Fix:** one form that takes its words and what it creates.
+- **Overlap:** none.
+
+### TD-46: One skeleton and seven props do nothing
+- **Where:** `SeasonRowsSkeleton` (`Skeleton.tsx:153`) is drawn only by two tests. No
+  caller sets `now` on `CalibreSyncLine`, `className` on `RebalanceButton`, `rows` on
+  `ListSkeleton` and `RunSkeleton`, or `secondary` on `Waiting`. Every caller sets the
+  same `label` on `PersonField` and `className` on `SheetHeading`.
+- **Fix:** remove them. Leave the skeletons to TASK-330 to 332.
+- **Overlap:** TASK-242, 330, 331 and 332 (`Skeleton`).
+
+### TD-47: `PlanBody` is about 610 lines with 25 states
+- **Where:** `PlanSheet.tsx:459-1067`, the most complex function in the app
+- **What:** one answer resets eight states, and three separate counters drop late
+  answers, so changing one part means reading all of it.
+- **Fix:** a hook each for suggestions, placements and focus, as `useQuarterDraft`
+  already does. Worth it only if the plan sheet will change again. Eight test files and
+  an e2e spec cover it.
+- **Overlap:** TASK-313: do that first.
+
+## `src/components`: more on earlier findings
+
+- **TD-24 (plurals):** the same `books()` helper is in six components: `FinishSeries`,
+  `LookBack`, `PasteBooks`, `PlanDraft`, `PlanQuarterRows` and `RebalanceSheet`.
+- **TD-22 (word counts):** `PlanPicker.tsx:46` and `RebalanceSheet.tsx:15` hold one more
+  copy each.
+- **TD-34 (posters):** confirmed that `imageBase` is always the same constant.
+
+**Clean:** seven lint suppressions, five with their reason beside them. No unsafe casts,
+and no outdated React patterns worth changing. `BookStatus` and `AddBooks` are long but
+already split into named functions.
+
+**One possible bug, not run:** `OwnedToggles.tsx:81` doesn't ignore a second press while
+the first is on its way, so two quick presses could be saved in the wrong order.
+
+**Not read in full:** the drawing halves of the largest files, most of `nav/`,
+`ReorderList`, `CollectionList`, `FranchiseTree`, `WatchPosition`, `WatchViewSheets`,
+`BlockPopover`, `ReviewTable` and `telescope/layout.ts`.
 
 ## For the next sessions
 
