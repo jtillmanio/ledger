@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { checkSeasons, SEASONS_BULK_LIMIT } from "@/db/watch-seasons";
 import { apiUserId, unauthorized } from "@/lib/auth";
-import { failureStatus, tmdbConfigured } from "@/lib/tmdb";
+import { outsideFailure } from "@/lib/outside";
+import { tmdbConfigured } from "@/lib/tmdb";
 
 export const runtime = "nodejs";
 
@@ -33,7 +34,7 @@ export async function POST(req: Request) {
   }
   if (!tmdbConfigured()) {
     const unconfigured = { status: "error", reason: "unconfigured" } as const;
-    return NextResponse.json(unconfigured, { status: failureStatus(unconfigured) });
+    return outsideFailure(unconfigured);
   }
   return NextResponse.json({ ok: true, ...(await checkSeasons(input.titleIds)) });
 }

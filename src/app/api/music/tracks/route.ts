@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { albumParam, loadAlbumTracks } from "@/db/music-writes";
 import { apiUserId, unauthorized } from "@/lib/auth";
-import { failureStatus } from "@/lib/musicbrainz";
+import { outsideFailure } from "@/lib/outside";
 
 export const runtime = "nodejs";
 
@@ -24,10 +24,7 @@ export async function POST(req: Request) {
 
   const answer = await loadAlbumTracks(albumId);
   if (!answer) return NextResponse.json({ error: "No such album." }, { status: 404 });
-  if (answer.status !== "ok") {
-    const headers = answer.status === "rate_limited" ? { "Retry-After": String(answer.retryIn) } : undefined;
-    return NextResponse.json(answer, { status: failureStatus(answer), headers });
-  }
+  if (answer.status !== "ok") return outsideFailure(answer);
   const { albumId: id, releaseMbid, tracks, loaded } = answer;
   return NextResponse.json({ ok: true, albumId: id, releaseMbid, tracks, loaded });
 }

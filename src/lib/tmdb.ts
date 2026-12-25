@@ -19,6 +19,7 @@
  */
 import "server-only";
 import type { seasons, titles } from "@/db/schema";
+import { retryAfter, type OutsideFailure } from "./outside";
 
 export const TMDB_API = "https://api.themoviedb.org/3/";
 /** TMDB's documented image base, used until `/configuration` answers. */
@@ -40,24 +41,12 @@ export type CollectionRef = { id: number; name: string };
 /** One `/movie/{id}` or `/tv/{id}` answer, parsed. A film has no seasons; a show has no collection. */
 export type TmdbTitle = { title: TitleRow; seasons: SeasonRow[]; credits: CreditRow[]; collection: CollectionRef | null };
 
-type Failure =
-  | { status: "rate_limited"; retryIn: number }
-  /** `unconfigured`: no `TMDB_API_KEY`, nothing was asked. `not_found`: TMDB has no such title. */
-  | { status: "error"; reason: "unconfigured" | "failed" | "not_found" };
 /** A search hit: its row, and the genre ids `/search/multi` gives in place of names (`genreNames` reads them). */
 export type SearchRow = TitleRow & { genreIds: number[] };
-export type SearchAnswer = { status: "ok"; titles: SearchRow[] } | Failure;
-export type TitleAnswer = { status: "ok"; title: TmdbTitle } | Failure;
-export type TmdbFailure = Failure;
-
-/**
- * The HTTP status a route answers a TMDB failure with (task 8.2): 429 rate-limited (with `Retry-After`),
- * 404 no such title, 503 no key set, 502 TMDB failed. The body is the failure itself, which carries no key.
- */
-export function failureStatus(f: Failure): number {
-  if (f.status === "rate_limited") return 429;
-  return f.reason === "not_found" ? 404 : f.reason === "unconfigured" ? 503 : 502;
-}
+export type SearchAnswer = { status: "ok"; titles: SearchRow[] } | TmdbFailure;
+export type TitleAnswer = { status: "ok"; title: TmdbTitle } | TmdbFailure;
+/** `unconfigured` is no `TMDB_API_KEY`; `not_found`, TMDB has no such title. */
+export type TmdbFailure = OutsideFailure;
 
 type Named = { id?: unknown; name?: unknown };
 type Person = Named & { order?: unknown; job?: unknown };
@@ -177,7 +166,7 @@ export const COLLECTION_PARTS = 50;
 export type CollectionPart = { tmdbId: number; name: string; releaseDate: string | null };
 /** A `/collection/{id}` answer, parsed: its films in release order. */
 export type TmdbCollection = { id: number; name: string; posterPath: string | null; parts: CollectionPart[] };
-export type CollectionAnswer = { status: "ok"; collection: TmdbCollection } | Failure;
+export type CollectionAnswer = { status: "ok"; collection: TmdbCollection } | TmdbFailure;
 
 /**
  * One `/collection/{id}` answer (task 8.5, TASK-193) as its name, poster and films, or null when it has no id
@@ -226,7 +215,7 @@ export function tmdbConfigured(): boolean {
 }
 
 /** One GET, answered as its JSON body or a failure. Nothing it returns carries the key. */
-async function get(path: string, params: Record<string, string>): Promise<{ status: "ok"; body: unknown } | Failure> {
+async function get(path: string, params: Record<string, string>): Promise<{ status: "ok"; body: unknown } | TmdbFailure> {
   const auth = credentials();
   if (!auth) return { status: "error", reason: "unconfigured" };
   const url = new URL(path, TMDB_API);
@@ -243,7 +232,7 @@ async function get(path: string, params: Record<string, string>): Promise<{ stat
     return { status: "error", reason: "failed" };
   }
   if (res.status === 429) {
-    return { status: "rate_limited", retryIn: Math.max(1, Math.ceil(Number(res.headers.get("Retry-After")) || DEFAULT_RETRY)) };
+    return { status: "rate_limited", retryIn: retryAfter(res, DEFAULT_RETRY) };
   }
   if (res.status === 404) return { status: "error", reason: "not_found" };
   const body: unknown = res.ok ? await res.json().catch(() => undefined) : undefined;
@@ -275,7 +264,7 @@ export type CreditRole = CreditRow["role"];
 
 /** One title of a person's other work (task 8.10): the title as a search hit, in the role TMDB credits them. */
 export type PersonCredit = { role: CreditRole; kind: TitleKind; tmdbId: number; name: string; year: number | null; posterPath: string | null };
-export type PersonCreditsAnswer = { status: "ok"; credits: PersonCredit[] } | Failure;
+export type PersonCreditsAnswer = { status: "ok"; credits: PersonCredit[] } | TmdbFailure;
 
 type RawCredit = Raw & { job?: unknown; order?: unknown };
 
@@ -328,7 +317,7 @@ export const PROVIDER_KINDS = ["flatrate", "free", "ads", "rent", "buy"] as cons
 export type ProviderKind = (typeof PROVIDER_KINDS)[number];
 /** One `title_providers` row as TMDB gives it: the provider by name, and how it offers the title. */
 export type ProviderRow = { provider: string; kind: ProviderKind };
-export type ProvidersAnswer = { status: "ok"; providers: ProviderRow[] } | Failure;
+export type ProvidersAnswer = { status: "ok"; providers: ProviderRow[] } | TmdbFailure;
 /** The one region where to watch is kept for (8.9): the US. */
 export const PROVIDER_REGION = "US";
 

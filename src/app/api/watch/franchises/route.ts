@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { MAX_FIELD } from "@/lib/book-parse";
 import { franchiseList } from "@/db/franchise-queries";
-import { failureStatus } from "@/lib/tmdb";
+import { outsideFailure } from "@/lib/outside";
 import {
   RefusedFranchise, isText, acceptOffer, createFranchise, franchiseName, isFranchiseChange, undoFranchise,
 } from "@/db/franchise-writes";
@@ -60,8 +60,7 @@ export async function POST(req: Request) {
       const answer = await acceptOffer(userId, b.fromTitle);
       if (!answer) return notFound("no such film");
       if (answer.status !== "ok") {
-        const headers = answer.status === "rate_limited" ? { "Retry-After": String(answer.retryIn) } : undefined;
-        return NextResponse.json(answer, { status: failureStatus(answer), headers });
+        return outsideFailure(answer);
       }
       const { franchiseId, name, joined, change } = answer;
       return NextResponse.json({ ok: true, franchiseId, name, joined, change });

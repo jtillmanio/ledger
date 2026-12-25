@@ -19,6 +19,7 @@
 import { and, eq, gt, inArray, sql } from "drizzle-orm";
 import { db, metronCache } from "@/db";
 import type { MetronPage, SearchQuery } from "./issue-search";
+import { retryAfter } from "./outside";
 
 export const METRON_API = "https://metron.cloud/api/";
 /** Metron's requests per minute (D-53). */
@@ -123,9 +124,9 @@ export async function metronPages(keys: string[]): Promise<MetronAnswer> {
       return { status: "error", reason: "failed" };
     }
     if (res.status === 429) {
-      const retryAfter = Math.max(1, Math.ceil(Number(res.headers.get("Retry-After")) || 60));
-      await keep(HOLD_KEY, { retryAfter });
-      return { status: "rate_limited", retryIn: retryAfter };
+      const retryIn = retryAfter(res, 60);
+      await keep(HOLD_KEY, { retryAfter: retryIn });
+      return { status: "rate_limited", retryIn };
     }
     // Metron answers a filter that matches nothing with an empty page, but a 404 means the same.
     const body: MetronPage | null = res.status === 404 ? { count: 0, next: null, results: [] }

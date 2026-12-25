@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { trackedTitles } from "@/db/queries";
 import { personTmdbId } from "@/db/watch-queries";
 import { apiUserId, unauthorized } from "@/lib/auth";
-import { DEFAULT_IMAGE_BASE, failureStatus, readPersonCredits, type CreditRole, type TitleKind } from "@/lib/tmdb";
+import { outsideFailure } from "@/lib/outside";
+import { DEFAULT_IMAGE_BASE, readPersonCredits, type CreditRole, type TitleKind } from "@/lib/tmdb";
 
 export const runtime = "nodejs";
 
@@ -39,10 +40,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (tmdbId === null) return NextResponse.json({ error: "No such person" }, { status: 404 });
 
   const found = await readPersonCredits(tmdbId);
-  if (found.status !== "ok") {
-    const headers = found.status === "rate_limited" ? { "Retry-After": String(found.retryIn) } : undefined;
-    return NextResponse.json(found, { status: failureStatus(found), headers });
-  }
+  if (found.status !== "ok") return outsideFailure(found);
   const results = found.credits.map((c) => ({ id: `${c.kind}-${c.tmdbId}`, ...c }));
   const listed = await trackedTitles([...new Set(results.map((r) => r.id))]);
   const answer: OtherWorkAnswer = {

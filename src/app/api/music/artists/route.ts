@@ -4,7 +4,7 @@ import {
 } from "@/db/music-writes";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { noteId } from "@/lib/inbox";
-import { failureStatus } from "@/lib/musicbrainz";
+import { outsideFailure } from "@/lib/outside";
 
 export const runtime = "nodejs";
 
@@ -45,10 +45,7 @@ export async function POST(req: Request) {
     if (e instanceof RefusedFollow) return bad(e.message);
     throw e;
   }
-  if (answer.status !== "ok") {
-    const headers = answer.status === "rate_limited" ? { "Retry-After": String(answer.retryIn) } : undefined;
-    return NextResponse.json(answer, { status: failureStatus(answer), headers });
-  }
+  if (answer.status !== "ok") return outsideFailure(answer);
   return NextResponse.json({ ok: true, ...answer.followed });
 }
 
