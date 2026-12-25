@@ -15,8 +15,9 @@ npm test                    # vitest; needs TEST_DATABASE_URL (never DATABASE_UR
                             # deleting the rows, not TRUNCATE (task 0.20): quickest on a local server, where the role may
                             # set session_replication_role; a Neon branch falls back to TRUNCATE. The files that need no
                             # database run first, six at a time, then the rest one at a time (task 0.20b)
-npx vitest run --project no-database  # only the files that need no database: none has to be running, but
-                            # TEST_DATABASE_URL must still be set. `--project database` runs the others
+npx vitest run --project no-database  # only the files that need no database, in about 20 s; the test database must
+                            # still be up, because the setup before every run connects to it. `--project database`
+                            # runs the others
 npm run test:all            # test:no-e2e, then test:e2e:build: everything, by hand; no gate needs it (D-141)
 npm run test:no-e2e         # test:tokens + check:migrations + test:db:reset + vitest + test:views + test:etl:
                             # verify.full's suites, which re-run after every fix (D-141: the browser suite is CI's)
