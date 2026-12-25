@@ -8,7 +8,7 @@ One area per session. Each area's findings are added here when that area is done
 | `src/lib`, `src/proxy.ts` | about 8,200 | **done**, 2026-12-25 | `4841daaecfd574bdf102107fb62198cea910123f` |
 | `src/app` | about 14,900 | **done**, 2026-12-25 | `4841daaecfd574bdf102107fb62198cea910123f` |
 | `src/components` | about 27,100 | **done**, 2026-12-25 | `4841daaecfd574bdf102107fb62198cea910123f` |
-| `etl` | about 20,100, tests included | to do | |
+| `etl` | about 20,100, tests included | **done**, 2026-12-25 | `4841daaecfd574bdf102107fb62198cea910123f` |
 | `scripts` | about 7,100 | to do | |
 | `test` | about 109,700 | to do | |
 
@@ -355,6 +355,10 @@ C, D, G and H all change `writes.ts`, so do those one after another.
    Nothing uses them any more. May they go? **Answered: yes** (owner, 2026-12-25).
 6. **TD-42:** when an undo is refused, should the message say why, for example *Something
    has changed since*? (Proposed: yes. The reason is already sent, then dropped.)
+7. **TD-48:** do you still want to be able to rebuild the development database from the
+   workbooks? (Proposed: no. `npm run db:refresh` copies production instead, and the
+   weekly Calibre sync stays.) If not, should the code go now or after the month of
+   running both? (Proposed: after the month.)
 
 ## `src/db`: looked at and left out
 
@@ -732,6 +736,112 @@ the first is on its way, so two quick presses could be saved in the wrong order.
 **Not read in full:** the drawing halves of the largest files, most of `nav/`,
 `ReorderList`, `CollectionList`, `FranchiseTree`, `WatchPosition`, `WatchViewSheets`,
 `BlockPopover`, `ReviewTable` and `telescope/layout.ts`.
+
+## `etl`: ranking
+
+Most of the debt here is code whose job is finished, so the fix is to delete it, not to
+tidy it.
+
+| ID | Finding | Effort | Risk | Benefit |
+|---|---|---|---|---|
+| TD-49 | The bash loaders' live guard is weaker than the PowerShell one | S | low | high |
+| TD-48 | The books load has done its job, and about 3,100 lines still serve only it | L | medium | high |
+| TD-50 | `volumes.py` would overwrite the approved volume map by default | S | low | medium |
+| TD-51 | Nothing on the roadmap removes the comics load after its cutover | S to record, M to do | low | medium |
+| TD-52 | A book's word count is written out four times in the views | M | medium | medium |
+| TD-53 | The reread count is pasted into three progress views | S-M | low-medium | low-medium |
+| TD-54 | Two small leftovers | S | low | low |
+
+## `etl`: findings
+
+### TD-48: The books load has done its job, and about 3,100 lines still serve only it
+- **Where:** `extract_books` and what only it uses in `etl/extract.py` (about 1,380 of
+  2,684 lines); about 455 of 803 lines of `etl/calibre.py`; all of
+  `etl/enrich_books.py` but `load_env`; `load` and `rebuild`, each in PowerShell and
+  bash (505 lines); and the npm scripts `extract`, `enrich:books`, `calibre`, `seed`
+  and `rebuild` with their bash twins.
+- **What:** the books moved to the app with roadmap 1.26, and these loaders now refuse
+  to run on production. All they can still do is rebuild development from a frozen
+  `Books.xlsx`. They still cost work: 5.43 added a Hardcover series step to them, and
+  4.2b and 4.7 ask for the matching rule to change in Python as well as TypeScript.
+  `docs/COMMANDS.md` still says to run the chain after changing Calibre.
+- **What must stay:** `etl/calibre_sync.py`, which imports `load_env` from
+  `enrich_books` and five names from `calibre`, which in turn need a few small helpers
+  from `extract`.
+- **Fix, in two PRs:** first move those helpers to a small module, so the weekly sync
+  stops importing `extract` (and pandas with it). Then delete the rest, its tests and
+  its docs. Development becomes `db:refresh`, then `load:comics`. Needs question 7.
+- **Also touched:** `.claude/kit.json` and `.claude/settings.json` name these commands.
+- **Overlap:** TASK-312 reads `etl/data/wishlist_review.csv`, so keep that file until it
+  is done. TASK-265 changes the sync.
+
+### TD-49: The bash loaders' live guard is weaker than the PowerShell one
+- **Where:** `etl/load.sh:18`, `etl/rebuild.sh:31`, `etl/load-comics.sh:31`
+- **What:** the PowerShell scripts refuse unless the live flag is empty, `false`, `0` or
+  `no`, since the audit's SCR-3. The bash ones refuse only on `true`, `1` or `yes`, so
+  `on` or a typo like `ture` lets them carry on and replace live data.
+- **Evidence:** read, not run. `test/load-scripts.test.ts:362-366` tries these values
+  on the three PowerShell scripts only.
+- **Fix:** turn the bash test round to match, and add those scripts to that test. If
+  TD-48 goes first, only `load-comics.sh` is left to fix.
+- **Overlap:** none.
+
+### TD-50: `volumes.py` would overwrite the approved volume map by default
+- **Where:** `etl/volumes.py:92` and `:145-154`
+- **What:** its header says it edits nothing, but run without `--out` it replaces
+  `etl/data/volume_map.csv`, dropping your approvals and the three columns that limit a
+  rule to one run. Git would still have the old file. No npm script, test or command
+  doc runs it.
+- **Fix:** delete it, with its line in `README.md` and the mentions in `extract.py`.
+- **Overlap:** none.
+
+### TD-51: Nothing on the roadmap removes the comics load after its cutover
+- **Where:** the comics half of `etl/extract.py`, `load-comics` in both shells,
+  `enrich_comics.py`, `check_sidecars.py`, `fandom_titles.py`,
+  `check_role_outliers.py`, their tests and data files: about 3,900 lines before tests.
+- **What:** roadmap 1.28 switches the comics over and says nothing about this code.
+- **Fix:** add a roadmap entry after 1.28. It must first settle 4.1 and 4.3, which
+  still plan work in `enrich_comics.py`: keep the Metron part, or move it to TypeScript.
+- **Overlap:** none yet.
+
+### TD-52: A book's word count is written out four times in the views
+- **Where:** `etl/views.sql:642`, `:689`, `:1229`, `:1439`. TD-02 has the same rule in
+  `src/db/queries.ts`.
+- **What:** each copy holds the 50-page minimum and the 275 words a page. They agree
+  today, held together by comments.
+- **Fix:** one view giving each book's words and where they came from, read by all four
+  and by TD-02's queries. Do the two together, and compare the plan sheet's query plan
+  before and after.
+- **Overlap:** TASK-320 changes the same file. TASK-238, 267 and 273 also name it.
+
+### TD-53: The reread count is pasted into three progress views
+- **Where:** `series_progress`, `universe_progress` and `subseries_progress`
+  (`etl/views.sql:916`, `:960`, `:989`)
+- **What:** the same ten or so lines in each, so a rule change needs three edits.
+- **Fix:** one small view or SQL function that all three read.
+- **Overlap:** TASK-320 changes how a reread ends: do this with it or straight after.
+
+### TD-54: Two small leftovers
+- **Where:** `number()` (`etl/calibre_sync.py:123`) does what `as_float`
+  (`etl/extract.py:1707`) does; `PAGES_COLUMNS` (`etl/fandom_titles.py:188`) is read
+  only by its test.
+- **Fix:** the first with TD-48, the second with TD-51.
+- **Overlap:** TASK-265 (`calibre_sync.py`).
+
+**Left alone on purpose:** three HTTP clients, four CSV writers and the repeated blocks
+in the loaders. TD-48 and TD-51 delete nearly all of them, so merging them first would be
+wasted work. The same goes for the matching rules kept in both Python and TypeScript.
+
+**Clean:** every comics data file has a reader. The views nothing in the app reads yet
+are kept for open roadmap entries or for the browser tests.
+
+**One possible bug, not run:** `normalize_date` (`etl/extract.py:131`) accepts days that
+don't exist, such as 31 February. The data check uses the same function, so neither would
+report one, and the database would refuse the row at load.
+
+**Not read in full:** the bodies of the longest functions (`extract_books`,
+`extract_comics`, both `run`s), about 60% of `views.sql`, and most of the Python and SQL
+tests.
 
 ## For the next sessions
 
