@@ -763,6 +763,7 @@ test("the page passes axe, holds 3:1 for the rail's hatch, rule and edges, and i
   };
   expect.soft(await focused("button.qb.over"), "past the rule").toContain(`${brand} 0px 0px 0px 4px`);
   expect.soft(await focused("button.qb.stack:not(.over)"), "a stack").toContain(`${brand} 0px 0px 0px 4px`);
+  expect.soft(await focused("button.qb.un:not(.stack)"), "the fifth lane").toContain(`${brand} 0px 0px 0px 4px`);
   await page.locator(".planrail").evaluate((el) => el.setAttribute("data-settled", ""));
   expect.soft(await focused("button.qb.over"), "past the rule, accepted").toContain(`${brand} 0px 0px 0px 4px`);
   await page.locator(".planrail").evaluate((el) => el.removeAttribute("data-settled"));
