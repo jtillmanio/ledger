@@ -826,6 +826,12 @@ Run on `e441d8a3`. Each file was searched for weak tests and only those were rea
 - Evidence: A split that sends the same book twice must be refused. With the break: 51 passed, 0 failed (baseline 51 passed).
 - Fix: Send a split with a repeated id and expect refusal.
 
+### P30-issue-this-run (P3)
+
+- Files: `test/issue-detail-query.test.ts`; break at `src/db/queries.ts:564`
+- Evidence: An issue opened from a run lists that run first. With the break: 6 passed, 0 failed (baseline 6 passed).
+- Fix: Give an issue two placements whose titles sort against the order, and assert the current run is first.
+
 ## Files to review next: weak patterns
 
 A text scan of `test/` for weak assertions (`toBeDefined`, truthy checks, `toHaveCount(0)`, `not.toContain`, `expect` inside `if` or loops, swallowed errors). Files touching database writes, undo, plan or Calibre come first. These are **leads, not findings**: many loops and absence checks are correct.
@@ -1417,9 +1423,12 @@ These belonged to areas whose first-pass auditors wrote break jobs but no report
   - Searched only: no break run.
 - [x] `test/close-rows.test.tsx`
   - Searched only: no break run.
-- [ ] `test/suggest-author-years-setting.test.tsx`
-- [ ] `test/reorder-moves.test.tsx`
-- [ ] `test/issue-detail-query.test.ts`
+- [x] `test/suggest-author-years-setting.test.tsx`
+  - Searched only: no break run.
+- [x] `test/reorder-moves.test.tsx`
+  - Searched only: no break run.
+- [x] `test/issue-detail-query.test.ts`
+  - Three breaks: one caught, one redundant guard, one gap (P30-issue-this-run).
 - [ ] `test/resume-pointer.test.ts`
 - [ ] `test/audited-queries.test.tsx`
 - [ ] `test/dnf-reason.test.ts`
