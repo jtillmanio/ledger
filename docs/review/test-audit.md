@@ -736,6 +736,12 @@ Run on `e441d8a3`. Each file was searched for weak tests and only those were rea
 - Evidence: genre chips do not count Unlisted or Parked books. With the break: 21 passed, 0 failed (baseline 21 passed).
 - Fix: Give an Unlisted book a genre of its own and assert the genre chips do not list or count it.
 
+### P7-copy-undo-notes (P1)
+
+- Files: `test/book-copies.test.ts`; break at `src/db/writes.ts:5432`
+- Evidence: Undo of Got it must leave an Unlisted status you have since rated or dated; with the rating, finish date and start date guards dropped, every test passes. With the break: 47 passed, 0 failed (baseline 47 passed).
+- Fix: Rate and date the Unlisted status after Got it, undo, expect 409 and the status kept.
+
 ## Files to review next: weak patterns
 
 A text scan of `test/` for weak assertions (`toBeDefined`, truthy checks, `toHaveCount(0)`, `not.toContain`, `expect` inside `if` or loops, swallowed errors). Files touching database writes, undo, plan or Calibre come first. These are **leads, not findings**: many loops and absence checks are correct.
@@ -831,9 +837,12 @@ Added after the first 40: every file of E1, E4, U1, U5 and U7, database writes f
   - Searched only: tests flagged here assert the response or the screen, and no break was run.
 - [x] `test/books-bulk.test.ts`
   - Searched only: tests flagged here assert the response or the screen, and no break was run.
-- [ ] `test/book-detail.test.tsx`
-- [ ] `test/book-copies.test.ts`
-- [ ] `test/library-page.test.tsx`
+- [x] `test/book-detail.test.tsx`
+  - Searched only: tests flagged here assert the response or the screen, and no break was run.
+- [x] `test/book-copies.test.ts`
+  - Four breaks in the copy undos: three caught, one not (P7-copy-undo-notes).
+- [x] `test/library-page.test.tsx`
+  - Searched only: tests flagged here assert the response or the screen, and no break was run.
 - [ ] `test/title-shelves.test.ts`
 - [ ] `test/books-picked.test.ts`
 - [ ] `test/watch-add.test.ts`
