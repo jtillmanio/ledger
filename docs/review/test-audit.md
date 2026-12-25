@@ -1359,8 +1359,10 @@ These belonged to areas whose first-pass auditors wrote break jobs but no report
   - Three breaks in the recipe checks: all caught. Strong.
 - [x] `test/look-back-card.test.tsx`
   - Searched only: no break run.
-- [ ] `test/universes-list.test.tsx`
-- [ ] `test/plan-view.test.tsx`
+- [x] `test/universes-list.test.tsx`
+  - Searched only: no break run.
+- [x] `test/plan-view.test.tsx`
+  - Searched only: no break run.
 - [ ] `test/finish-series-screen.test.tsx`
 - [ ] `test/music-schema.test.ts`
 - [ ] `test/listen-queue.test.ts`
