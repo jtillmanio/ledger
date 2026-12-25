@@ -158,7 +158,8 @@ type RawRelease = { id?: unknown; status?: unknown; date?: unknown; media?: unkn
  * The canonical release of a release-group browse (data model 2.21): the earliest official one, else the
  * earliest of any status when none is official. Dates compare as MusicBrainz writes them, so a year alone
  * comes before a day in it, and an undated release comes last. Releases out the same day go to the one
- * with the fewest tracks (the plain edition, not the one with a bonus disc), then the lowest mbid.
+ * with the fewest tracks (the plain edition, not the one with a bonus disc), then the lowest mbid. A release
+ * listed with no tracks counts only when every one is: it could never give the album its tracks.
  */
 export function pickRelease(body: unknown): string | null {
   const all = list<RawRelease>((body as { releases?: unknown } | null)?.releases).flatMap((r) => {
@@ -168,7 +169,8 @@ export function pickRelease(body: unknown): string | null {
       .reduce((n, m) => n + (typeof m["track-count"] === "number" ? m["track-count"] : 0), 0);
     return [{ id, official: r.status === "Official", date: partialDate(r.date), tracks }];
   });
-  const pool = all.some((r) => r.official) ? all.filter((r) => r.official) : all;
+  const listed = all.some((r) => r.tracks > 0) ? all.filter((r) => r.tracks > 0) : all;
+  const pool = listed.some((r) => r.official) ? listed.filter((r) => r.official) : listed;
   pool.sort((a, b) => (a.date === b.date ? 0 : a.date === null ? 1 : b.date === null ? -1 : a.date < b.date ? -1 : 1)
     || a.tracks - b.tracks || (a.id < b.id ? -1 : 1));
   return pool[0]?.id ?? null;

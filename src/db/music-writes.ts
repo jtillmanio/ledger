@@ -198,8 +198,11 @@ export async function undoFollow(userId: string, change: FollowChange): Promise<
   });
 }
 
-/** An id the catalog writes: a slug (`writeArtist`'s and its albums'). */
-const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+/**
+ * An id the catalog writes: a slug (`writeArtist`'s and its albums'). One cut at its 120 characters can end in a
+ * hyphen, and `freeId` then adds another, so neither is refused.
+ */
+const SLUG = /^[a-z0-9][a-z0-9-]*$/;
 const isSlug = (v: unknown): v is string => typeof v === "string" && v.length <= 300 && SLUG.test(v);
 /** More albums than any artist has: a bound on what an undo may name. */
 const MAX_ALBUMS = 2_000;
