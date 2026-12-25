@@ -411,7 +411,7 @@ describe("the bash loaders refuse the same values", () => {
   }
 
   describe.each(SCRIPTS)("%s", (script, flag, next) => {
-    it.skipIf(!bash).each(["true", "on", "ture", "1", "YES", "true # since the cutover", '"n o"'])(`refuses on ${flag}=%s, naming it`, (value) => {
+    it.skipIf(!bash).each(["true", "on", "ture", "1", "YES", "true # since the cutover", '"n o"', " true"])(`refuses on ${flag}=%s, naming it`, (value) => {
       const r = run(script, flag, value);
       expect(r.out).toContain(`${flag} is true`);
       expect(r.out).toContain("Nothing was changed.");

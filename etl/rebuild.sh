@@ -21,6 +21,11 @@ done
 export ENV_FILE="${ENV_FILE:-.env}"
 if [ -f "$ENV_FILE" ]; then
   case "$ENV_FILE" in */*) env_path="$ENV_FILE" ;; *) env_path="./$ENV_FILE" ;; esac
+  # Bash reads `LEDGER_LIVE= true` as "run true" and leaves the flag unset, so the guard below would miss it.
+  if grep -qE '^[[:space:]]*(export[[:space:]]+)?LEDGER_LIVE=[[:space:]]+[^[:space:]#]' "$env_path"; then
+    echo "LEDGER_LIVE is true in $ENV_FILE (a value with a space before it counts as true). Nothing was changed." >&2
+    exit 1
+  fi
   set -a; . "$env_path"; set +a
 else
   echo "$ENV_FILE not found; relying on existing environment variables." >&2
