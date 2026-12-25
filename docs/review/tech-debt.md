@@ -6,7 +6,7 @@ One area per session. Each area's findings are added here when that area is done
 |---|---|---|---|
 | `src/db` | 17,779 | **done**, 2026-12-25 | `6225ef53cbf909573ceacd75d0933019b0552ec4` |
 | `src/lib`, `src/proxy.ts` | about 8,200 | **done**, 2026-12-25 | `4841daaecfd574bdf102107fb62198cea910123f` |
-| `src/app` | about 14,900 | to do | |
+| `src/app` | about 14,900 | **done**, 2026-12-25 | `4841daaecfd574bdf102107fb62198cea910123f` |
 | `src/components` | about 27,100 | to do | |
 | `etl` | about 20,100, tests included | to do | |
 | `scripts` | about 7,100 | to do | |
@@ -351,6 +351,8 @@ C, D, G and H all change `writes.ts`, so do those one after another.
    loaded and exported, but no reader was found in `src/`. Roadmap 5.10 covers
    editions. Are external lists still planned?
 4. **TD-22:** should a million words read `1M` everywhere but the Settings card? (Proposed: yes.)
+5. **TD-36:** `docs/04-design.md` says the old colour names stay and no class is removed.
+   Nothing uses them any more. May they go? (Proposed: yes.)
 
 ## `src/db`: looked at and left out
 
@@ -499,6 +501,111 @@ id that is too large would reach Postgres.
 **Left out:** no suppressions, and the two unsafe casts in `query-log.ts` are needed.
 The complex functions are flat lists of checks. 54 values are exported but used only in
 their own file; that is harmless.
+
+## `src/app`: ranking
+
+| ID | Finding | Effort | Risk | Benefit |
+|---|---|---|---|---|
+| TD-29 | Every route writes its own "bad request" and body reader | M | low | high |
+| TD-30 | The planning routes repeat the same checks | M | low-medium | medium-high |
+| TD-31 | The answers to a failed book add are written three times | S | low | medium |
+| TD-32 | Five pages run their main query twice | S | low | medium |
+| TD-33 | The "Couldn't load, Try again" screen is written in 27 files | S | low | medium |
+| TD-34 | A film poster's address is put together by hand in 11 places | S | low | medium |
+| TD-35 | The longest allowed book id is 300 in some places and 200 in others | S | low | low-medium |
+| TD-36 | The stylesheet keeps classes and colour names that nothing uses | S | low | low-medium |
+
+## `src/app`: findings
+
+### TD-29: Every route writes its own "bad request" and body reader
+- **Where:** 38 of the 66 files under `src/app/api` define their own `bad()`. Eight have
+  the same `body()`. *Something has changed since* is typed 13 times.
+- **What:** the copies have drifted. Seven progress routes (`progress/book`, its `note`,
+  `position`, `rank` and `read`, `progress/issue`, `progress/range`) read the body
+  unguarded in 16 places, so a body that isn't JSON is a server error.
+- **Fix:** `readBody`, `bad`, `notFound` and `conflict` in one module. **Roadmap 6.16**
+  (open) asks for exactly that answer from every route, so do both in one task.
+- **Overlap:** TASK-316 (`plan/close`). TASK-235, 247, 268, 269, 274 and 276 add music
+  routes, so do this first.
+
+### TD-30: The planning routes repeat the same checks
+- **Where:** nine routes under `src/app/api/plan`: the closed-quarter check and its
+  answer, `isEnd` in four, `isIds` in two, "a year or a quarter" in three.
+- **What:** a change to a rule needs several edits. This is TD-21 seen from the routes.
+- **Fix:** put the checks beside `src/lib/plan-open.ts`. Do it with TD-21.
+  `plan/planned` answers 400 where the others answer 409; a test says so, so leave it.
+- **Overlap:** TASK-316 (`plan/close`).
+
+### TD-31: The answers to a failed book add are written three times
+- **Where:** `api/books/route.ts:77-95`, `api/books/bulk/route.ts:75-92` and `:123-139`.
+  *You already have a shelf called…* is also in three shelf routes, two of which leave
+  out the `reason` that the others send.
+- **Fix:** one function for the three, taking only the wording that differs on purpose.
+- **Overlap:** none.
+
+### TD-32: Five pages run their main query twice
+- **Where:** the full pages of a book, an issue, a title, a season and a person:
+  `generateMetadata` runs the whole query for the title, then the page runs it again.
+- **What:** every direct visit to one of these pages does the work twice. The time was
+  not measured. Sheets don't do it.
+- **Fix:** wrap each loader in React's `cache()`, as `src/components/nav/InboxCount.tsx:6`
+  does, and add the pages to `test/query-budget.test.ts`.
+- **Overlap:** none by name.
+
+### TD-33: The "Couldn't load, Try again" screen is written in 27 files
+- **Where:** every `error.tsx` under `src/app`. Three CSS classes do the same job:
+  `.plan-error`, `.detail-error` and `.cerror`.
+- **Fix:** one component for the message and the button. Next.js needs each file, so
+  each keeps its heading and wrapper.
+- **Overlap:** TASK-231 and 311 add one each, so do this first. At least ten test files
+  mention these screens.
+
+### TD-34: A film poster's address is put together by hand in 11 places
+- **Where:** four watch and parked pages and seven components, each with its own size.
+  `WatchNow`, `WatchUpNext`, `WatchPaused` and `WatchStatusPanel` take an `imageBase`
+  that the app always sets to the same constant.
+- **Fix:** `posterUrl(path, size)`, and drop that prop. `WatchSearch` stays: its address
+  comes from TMDB.
+- **Overlap:** TASK-234 (`parked/page.tsx`); TASK-332 reworks the watch skeletons.
+
+### TD-35: The longest allowed book id is 300 in some places and 200 in others
+- **Where:** `MAX_ID` (`book-add.ts:15`) is 300. A 200 is written by hand in nine routes
+  and three times in `writes.ts`.
+- **What:** the app makes ids of about 120 characters at most, so nothing fails today.
+- **Fix:** one check for a text id, kept with TD-29's helpers.
+- **Overlap:** TASK-316; `writes.ts` as TD-03.
+
+### TD-36: The stylesheet keeps classes and colour names that nothing uses
+- **Where:** in `globals.css`, `.prov`, `.row.dim`, `.bdg.dg`, `.tag .sq`, `.pacecard`,
+  `.capnum`, `.capbar` and `.leg`; and the names `--paper`, `--paper-sunk`, `--mark`,
+  `--held` and `--step`, kept for "the first three routes", which no longer read them.
+- **What:** a check in `test/e2e/covers.spec.ts:263` looks for `.tag .sq`, so it can
+  never fail.
+- **Fix:** remove them, with the lines in `docs/04-design.md` and `.claude/rules/ui.md`
+  that keep them. Needs question 5. Other unused-looking classes belong to open
+  telescope and dashboard entries (2.4, 2.5b, 2.6, 2.12): leave those.
+- **Overlap:** TASK-263, 309, 311, 322, 330, 331 and 332 name `globals.css`.
+
+## `src/app`: more on earlier findings
+
+- **TD-10 (shelves):** the two `[id]/route.ts` files repeat each other in the same way.
+  Share their checks in the same card.
+- **TD-20 (outside clients):** the failure answer is confirmed in eight routes.
+- **TD-13 (calendar days):** the copy in `follows/route.ts` is the only one in the routes.
+
+**Clean:** every route but `health` and `login` checks the sign-in. No route is without a
+caller, apart from five for music, whose screens are coming. Pages and their sheets
+share one component and one query.
+
+**Left out:** about 30 CSS rules have the same body under different names. Joining them
+could change which rule wins, for little gain. The `loading.tsx` files are TASK-330 to
+332's.
+
+**Two possible bugs, not run:** four comics pages may answer a server error to a badly
+encoded address such as `%E0`; and `/books/list?q=a&q=b` passes a list where the query
+expects one value.
+
+**Not read in full:** eight pages, and about 35 routes seen only through searches.
 
 ## For the next sessions
 
