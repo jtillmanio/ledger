@@ -1,4 +1,6 @@
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -345,5 +347,40 @@ describe("the seed CSV header", () => {
     const table = /pgTable\("volume_rules"[\s\S]*?\}\);/.exec(schema)![0];
     const columns = [...table.matchAll(/^\s+\w+: \w+\("(\w+)"/gm)].map((m) => m[1]).filter((c) => c !== "id");
     expect(columns).toEqual(["series", "run_id", "issue_from", "issue_to", "year"]);
+  });
+});
+
+// The code audit (docs/review/code-audit.md, SCR-2, SCR-3): run for real, against an address nothing answers at and
+// from an env file written here, so no database is reached whatever the guard does.
+describe("the PowerShell loaders, run in a window that goes on being used", () => {
+  const ps = ["pwsh", "powershell.exe"].find((c) => {
+    const r = spawnSync(c, ["-NoProfile", "-Command", "exit 0"]);
+    return !r.error && r.status === 0;
+  });
+  const NOWHERE = "postgresql://nobody:nothing@127.0.0.1:1/none";
+
+  it.skipIf(!ps).each([
+    ["load.ps1", "LEDGER_LIVE", "true   # since the cutover"],
+    ["load-comics.ps1", "LEDGER_COMICS_LIVE", "true   # since the cutover"],
+    ["rebuild.ps1", "LEDGER_LIVE", "true   # since the cutover"],
+    ["load.ps1", "LEDGER_LIVE", "ture"],
+  ])("%s refuses on %s=%s, and puts the window's own variables back", (script, flag, value) => {
+    const file = join(mkdtempSync(join(tmpdir(), "ledger-load-env-")), "test.env");
+    writeFileSync(file, `DATABASE_URL=${NOWHERE}\nOWNER_ID=owner\n${flag}=${value}\n`);
+    const env: NodeJS.ProcessEnv = { ...process.env };
+    for (const k of Object.keys(env)) if (/^(DATABASE_URL|TEST_DATABASE_URL|OWNER_ID|OWNER_NAME|ENV_FILE|LEDGER_\w+)$/i.test(k)) delete env[k];
+    const r = spawnSync(ps!, ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command",
+      `try { & '${join(root, "etl", script)}' -EnvFile '${file}' } catch { "refused: $($_.Exception.Message)" }; "after=[$env:DATABASE_URL][$env:OWNER_ID][$env:${flag}]"`,
+    ], { encoding: "utf8", cwd: root, input: "", env: { ...env, DATABASE_URL: "the-one-before" } });
+    expect(r.stdout).toMatch(new RegExp(`refused: ${flag} is true in`));
+    expect(r.stdout).toContain("after=[the-one-before][][]");
+  }, 60_000);
+
+  it("rebuild.ps1 extracts into the folder it loads from (SCR-6)", () => {
+    expect(read("rebuild.ps1")).toContain("npm.cmd run extract -- --out $Seed");
+  });
+
+  it("load.sh stops when the views fail (SCR-5)", () => {
+    expect(read("load.sh")).toMatch(/psql "\$DATABASE_URL" -v ON_ERROR_STOP=1 -f etl\/views\.sql/);
   });
 });

@@ -68,7 +68,7 @@ async function appliedMigrations() {
 async function plan() {
   const live = env.LEDGER_LIVE === "true";
   const target = await newestReadyDeployment();
-  const unreleasedFiles = target ? (git("diff", "--name-only", target.sha, "origin/main") ?? "").split("\n").filter(Boolean) : [];
+  const unreleasedFiles = target ? (git("diff", "--name-only", "--no-renames", target.sha, "origin/main") ?? "").split("\n").filter(Boolean) : [];
   // A test-only fix after a red build gets no build of its own: its CI vouches for the same app.
   const ciSha = ciCommit({ target, tip: git("rev-parse", "origin/main"), unreleasedFiles });
   const ci = ciSha ? await ciOn(ciSha) : null;
