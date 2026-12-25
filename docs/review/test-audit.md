@@ -814,6 +814,12 @@ Run on `e441d8a3`. Each file was searched for weak tests and only those were rea
 - Evidence: Undo of a start re-date on a book in progress must refuse once the start has changed again. With the break: 121 passed, 0 failed (baseline 121 passed).
 - Fix: Re-date a start twice, undo the first, expect 409.
 
+### P24-shelf-desc-undo (P2)
+
+- Files: `test/shelves.test.ts`; break at `src/db/writes.ts:5015`
+- Evidence: Undo of a shelf description must refuse once it has been changed again. With the break: 86 passed, 0 failed (baseline 86 passed).
+- Fix: Change the description twice, undo the first, expect 409.
+
 ## Files to review next: weak patterns
 
 A text scan of `test/` for weak assertions (`toBeDefined`, truthy checks, `toHaveCount(0)`, `not.toContain`, `expect` inside `if` or loops, swallowed errors). Files touching database writes, undo, plan or Calibre come first. These are **leads, not findings**: many loops and absence checks are correct.
@@ -1303,9 +1309,12 @@ These belonged to areas whose first-pass auditors wrote break jobs but no report
   - Searched only: no break run.
 - [x] `test/reading-log.test.ts`
   - Eight breaks in the past-read and re-date undos: one real gap (P23-redate-undo-start). Two survivors are redundant guards and two are caught in other files.
-- [ ] `test/shelves.test.ts`
-- [ ] `test/parked.test.ts`
-- [ ] `test/plan-draft-screen.test.tsx`
+- [x] `test/shelves.test.ts`
+  - Five breaks in the shelf undos: four caught, one not (P24-shelf-desc-undo).
+- [x] `test/parked.test.ts`
+  - Searched only: no break run.
+- [x] `test/plan-draft-screen.test.tsx`
+  - Searched only: no break run.
 - [ ] `test/follows.test.ts`
 - [ ] `test/plan-filter-controls.test.tsx`
 - [ ] `test/releases.test.ts`
