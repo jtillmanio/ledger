@@ -54,6 +54,10 @@ Each batch could be one task. Fix them in this order.
 
 BKD-2 needs no batch: PR #556 fixed it.
 
+**PR #565 fixes batches A to J, apart from MUS-3**, and the double tap in COM-2.
+Its entries below are left as they were found. Batches K to N, MUS-3 and
+COM-2's later re-tick wait for the owner.
+
 ## High
 
 ### API-1: Security finding, held back
