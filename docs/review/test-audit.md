@@ -666,18 +666,48 @@ Method: make one deliberate break in the source, run the named tests, restore.
 - Evidence: the progress meter is not --ready. With the break: 150 passed, 0 failed (baseline 150 passed).
 - Fix: Assert the meter rule uses --ready.
 
+## Second pass: files from the checklist
+
+Run on `e441d8a3`. Each file was searched for weak tests and only those were read, so a tick means "searched and sampled", not "every test read". The same limits apply as above.
+
+### N1-add-undo-notes (P1)
+
+- Files: `test/add-book.test.ts`; break at `src/db/writes.ts:4383`
+- Evidence: add undo is tried with a rating given since, never a note. With the break: 92 passed, 0 failed (baseline 92 passed).
+- Fix: Add a note to the added book's status, undo, expect 409 and the note kept.
+
+### N1-add-undo-shelved (P1)
+
+- Files: `test/add-book.test.ts`; break at `src/db/writes.ts:4445`
+- Evidence: no add-undo test puts the created book on a shelf since. With the break: 92 passed, 0 failed (baseline 92 passed).
+- Fix: Add a book to Someday, put it on a shelf, undo, expect 409 and the book kept.
+
+### N1-add-undo-planned (P2)
+
+- Files: `test/add-book.test.ts`; break at `src/db/writes.ts:4445`
+- Evidence: no add-undo test plans the created book since. With the break: 92 passed, 0 failed (baseline 92 passed).
+- Fix: Add a book to a shelf, plan it, undo, expect 409. (For a Someday add an earlier plan check already refuses.)
+
 ## Files to review next: weak patterns
 
 A text scan of `test/` for weak assertions (`toBeDefined`, truthy checks, `toHaveCount(0)`, `not.toContain`, `expect` inside `if` or loops, swallowed errors). Files touching database writes, undo, plan or Calibre come first. These are **leads, not findings**: many loops and absence checks are correct.
 
-- [ ] `test/e2e/plan-sheet.spec.ts` (db-write, undo, plan): expect-in-if/loop ×87 (L257, L270, L360); count0 ×60 (L262, L268, L270); not.toContain ×3 (L394, L1462, L1554); truthy ×1 (L585)
-- [ ] `test/e2e/book-detail.spec.ts` (db-write, undo, plan, calibre): expect-in-if/loop ×66 (L190, L191, L192); count0 ×25 (L200, L201, L219); not.toContain ×4 (L582, L701, L830)
-- [ ] `test/add-book.test.ts` (db-write, undo, plan, calibre): count0 ×2 (L170, L861); expect-in-if/loop ×70 (L307, L498, L499); not.toContain ×12 (L434, L447, L470)
-- [ ] `test/nav-items.test.tsx` (plan): expect-in-if/loop ×103 (L66, L68, L87); not.toContain ×31 (L68, L287, L299); count0 ×7 (L88, L269, L291); toBeDefined ×1 (L722)
-- [ ] `test/e2e/books-dashboard.spec.ts` (db-write, undo, plan): not.toContain ×1 (L290); expect-in-if/loop ×68 (L296, L308, L313); count0 ×32 (L341, L385, L401); truthy ×2 (L1399, L1498)
-- [ ] `test/e2e/mockup-tablet.spec.ts` (plan, calibre): expect-in-if/loop ×70 (L73, L74, L75); not.toContain ×16 (L173, L174, L205); toBeDefined ×4 (L198, L214, L560); swallowed ×6 (L275, L276, L277)
-- [ ] `test/e2e/quarter-close.spec.ts` (db-write, undo, plan): expect-in-if/loop ×67 (L141, L142, L143); not.toContain ×4 (L146, L147, L157); count0 ×8 (L179, L231, L232)
-- [ ] `test/e2e/shell.spec.ts` (db-write): expect-in-if/loop ×92 (L48, L57, L61); not.toContain ×1 (L120); count0 ×16 (L392, L464, L465); truthy ×1 (L647)
+- [x] `test/e2e/plan-sheet.spec.ts` (db-write, undo, plan): expect-in-if/loop ×87 (L257, L270, L360); count0 ×60 (L262, L268, L270); not.toContain ×3 (L394, L1462, L1554); truthy ×1 (L585)
+  - Sampled the stretch-year, Not now and Unlisted tests: they check the database or the screen properly. No new finding (see E2-suggest-least-room).
+- [x] `test/e2e/book-detail.spec.ts` (db-write, undo, plan, calibre): expect-in-if/loop ×66 (L190, L191, L192); count0 ×25 (L200, L201, L219); not.toContain ×4 (L582, L701, L830)
+  - Sampled the note, copy and shelf tests: each reads the stored rows after Undo. No finding.
+- [x] `test/add-book.test.ts` (db-write, undo, plan, calibre): count0 ×2 (L170, L861); expect-in-if/loop ×70 (L307, L498, L499); not.toContain ×12 (L434, L447, L470)
+  - Three add-undo guards untested: N1-add-undo-notes, -shelved, -planned. The read-since guard is caught.
+- [x] `test/nav-items.test.tsx` (plan): expect-in-if/loop ×103 (L66, L68, L87); not.toContain ×31 (L68, L287, L299); count0 ×7 (L88, L269, L291); toBeDefined ×1 (L722)
+  - Sampled the current-item, disabled-item and unbuilt-screen tests: exact lists and counts, with positive checks beside the absence checks. No finding.
+- [x] `test/e2e/books-dashboard.spec.ts` (db-write, undo, plan): not.toContain ×1 (L290); expect-in-if/loop ×68 (L296, L308, L313); count0 ×32 (L341, L385, L401); truthy ×2 (L1399, L1498)
+  - Sampled the Now, Plan and Start tests. No finding. Minor, unproven: the Listening Undo test does not re-check started_on.
+- [x] `test/e2e/mockup-tablet.spec.ts` (plan, calibre): expect-in-if/loop ×70 (L73, L74, L75); not.toContain ×16 (L173, L174, L205); toBeDefined ×4 (L198, L214, L560); swallowed ×6 (L275, L276, L277)
+  - Checks the design mockup, not app source, so there is no user-facing break to try. No finding.
+- [x] `test/e2e/quarter-close.spec.ts` (db-write, undo, plan): expect-in-if/loop ×67 (L141, L142, L143); not.toContain ×4 (L146, L147, L157); count0 ×8 (L179, L231, L232)
+  - Sampled the verbs, Undo, Inbox and plan-due tests: they read plan rows and status after each step. No new finding (see E2-park-writes-dnf).
+- [x] `test/e2e/shell.spec.ts` (db-write): expect-in-if/loop ×92 (L48, L57, L61); not.toContain ×1 (L120); count0 ×16 (L392, L464, L465); truthy ×1 (L647)
+  - Searched: layout, navigation and accessibility checks with no data writes. No finding.
 - [ ] `test/e2e/started-series.spec.ts` (db-write, undo, plan): expect-in-if/loop ×59 (L172, L173, L174); count0 ×10 (L192, L193, L209)
 - [ ] `test/e2e/status.spec.ts` (db-write, undo, plan, calibre): count0 ×22 (L104, L252, L350); expect-in-if/loop ×39 (L164, L175, L176); not.toContain ×3 (L358, L532, L587)
 - [ ] `test/e2e/parked-review.spec.ts` (db-write, undo, plan): count0 ×19 (L183, L188, L209); expect-in-if/loop ×46 (L305, L308, L311)
