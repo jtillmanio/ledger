@@ -35,7 +35,8 @@ describe("planRefresh: the branch db:refresh resets", () => {
   });
 
   it("refuses when .env says LEDGER_LIVE", () => {
-    for (const live of ["true", "TRUE", "1", "yes"]) expect(planRefresh({ ...base, live }).error).toMatch(/LEDGER_LIVE/);
+    for (const live of ["true", "TRUE", "1", "yes", "on", "ture"]) expect(planRefresh({ ...base, live }).error).toMatch(/LEDGER_LIVE/);
+    for (const live of [undefined, "", "false", "0", " No "]) expect(planRefresh({ ...base, live }).error).toBeUndefined();
   });
 
   it("refuses the test database", () => {

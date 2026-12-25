@@ -15,9 +15,12 @@ fi
 
 # The guard (R2-02). This script TRUNCATEs every progress table; once the app is
 # the source of truth it must never run.
-case "$(echo "${LEDGER_LIVE:-false}" | tr '[:upper:]' '[:lower:]')" in
-  true|1|yes)
-    echo "LEDGER_LIVE is true: the app is the source of truth now; loading would truncate progress recorded only there. Nothing was changed." >&2
+# Anything but empty, false, 0 or no refuses, as in the PowerShell twin (6.51): a
+# value this can't read (a typo, a word like `on`) is never taken for "not live".
+case "$(printf %s "${LEDGER_LIVE:-}" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')" in
+  ""|false|0|no) ;;
+  *)
+    echo "LEDGER_LIVE is true in $ENV_FILE (anything but false counts as true): the app is the source of truth now; loading would truncate progress recorded only there. Nothing was changed." >&2
     exit 1 ;;
 esac
 

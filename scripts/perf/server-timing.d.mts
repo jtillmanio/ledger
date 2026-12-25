@@ -7,7 +7,6 @@ export const DEFAULT_IDLE_MINUTES: number;
 export const WARM_RUNS: number;
 export const SLOW_MS: number;
 export const REPORT: string;
-export function parseEnv(text: string): Record<string, string>;
 export function refuseLive(
   env: Record<string, string | undefined>,
   opts?: { file?: string; processEnv?: Record<string, string | undefined> },
