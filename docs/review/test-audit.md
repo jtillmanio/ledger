@@ -1035,9 +1035,12 @@ Added after the first 40: every file of E1, E4, U1, U5 and U7, database writes f
   - Searched only: no break run.
 - [x] `test/e2e/stepper-surface.spec.ts`
   - Searched only: no break run.
-- [ ] `test/e2e-guard.test.ts`
-- [ ] `test/watch-status-tabs.test.ts`
-- [ ] `test/test-files.test.ts`
+- [x] `test/e2e-guard.test.ts`
+  - Searched only. The test-database guard was deliberately not broken: a broken guard could point tests at a real database.
+- [x] `test/watch-status-tabs.test.ts`
+  - Searched only: no break run.
+- [x] `test/test-files.test.ts`
+  - Searched only: no break run.
 - [ ] `test/check-new-seasons.test.tsx`
 - [ ] `test/add-books-loading.test.tsx`
 - [ ] `test/add-to-title-shelf.test.tsx`
