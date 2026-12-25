@@ -704,8 +704,10 @@ A text scan of `test/` for weak assertions (`toBeDefined`, truthy checks, `toHav
   - Sampled the Now, Plan and Start tests. No finding. Minor, unproven: the Listening Undo test does not re-check started_on.
 - [x] `test/e2e/mockup-tablet.spec.ts` (plan, calibre): expect-in-if/loop ×70 (L73, L74, L75); not.toContain ×16 (L173, L174, L205); toBeDefined ×4 (L198, L214, L560); swallowed ×6 (L275, L276, L277)
   - Checks the design mockup, not app source, so there is no user-facing break to try. No finding.
-- [ ] `test/e2e/quarter-close.spec.ts` (db-write, undo, plan): expect-in-if/loop ×67 (L141, L142, L143); not.toContain ×4 (L146, L147, L157); count0 ×8 (L179, L231, L232)
-- [ ] `test/e2e/shell.spec.ts` (db-write): expect-in-if/loop ×92 (L48, L57, L61); not.toContain ×1 (L120); count0 ×16 (L392, L464, L465); truthy ×1 (L647)
+- [x] `test/e2e/quarter-close.spec.ts` (db-write, undo, plan): expect-in-if/loop ×67 (L141, L142, L143); not.toContain ×4 (L146, L147, L157); count0 ×8 (L179, L231, L232)
+  - Sampled the verbs, Undo, Inbox and plan-due tests: they read plan rows and status after each step. No new finding (see E2-park-writes-dnf).
+- [x] `test/e2e/shell.spec.ts` (db-write): expect-in-if/loop ×92 (L48, L57, L61); not.toContain ×1 (L120); count0 ×16 (L392, L464, L465); truthy ×1 (L647)
+  - Searched: layout, navigation and accessibility checks with no data writes. No finding.
 - [ ] `test/e2e/started-series.spec.ts` (db-write, undo, plan): expect-in-if/loop ×59 (L172, L173, L174); count0 ×10 (L192, L193, L209)
 - [ ] `test/e2e/status.spec.ts` (db-write, undo, plan, calibre): count0 ×22 (L104, L252, L350); expect-in-if/loop ×39 (L164, L175, L176); not.toContain ×3 (L358, L532, L587)
 - [ ] `test/e2e/parked-review.spec.ts` (db-write, undo, plan): count0 ×19 (L183, L188, L209); expect-in-if/loop ×46 (L305, L308, L311)
