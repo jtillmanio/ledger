@@ -9,7 +9,7 @@ One area per session. Each area's findings are added here when that area is done
 | `src/app` | about 14,900 | **done**, 2026-12-25 | `4841daaecfd574bdf102107fb62198cea910123f` |
 | `src/components` | about 27,100 | **done**, 2026-12-25 | `4841daaecfd574bdf102107fb62198cea910123f` |
 | `etl` | about 20,100, tests included | **done**, 2026-12-25 | `4841daaecfd574bdf102107fb62198cea910123f` |
-| `scripts` | about 7,100 | to do | |
+| `scripts` | about 7,100 | **done**, 2026-12-25 | `4841daaecfd574bdf102107fb62198cea910123f` |
 | `test` | about 109,700 | to do | |
 
 **Not here:** bugs (`docs/review/code-audit.md`), and structural changes such as
@@ -842,6 +842,111 @@ report one, and the database would refuse the row at load.
 **Not read in full:** the bodies of the longest functions (`extract_books`,
 `extract_comics`, both `run`s), about 60% of `views.sql`, and most of the Python and SQL
 tests.
+
+## `scripts`: ranking
+
+| ID | Finding | Effort | Risk | Benefit |
+|---|---|---|---|---|
+| TD-55 | Release and backup messages still say to rebuild production | S | low | medium |
+| TD-56 | GitHub and Neon requests are written per script, and the copies differ | M | medium | medium |
+| TD-57 | The browser suite's plan is worked out in three places | M | medium | medium |
+| TD-58 | The timing script has its own reader for env files | S | low | low-medium |
+| TD-59 | `sql.mjs live` doesn't mean the live database | S | low in two steps | low-medium |
+| TD-60 | Node's types are for version 25, and the project runs 22 | S | low | low-medium |
+| TD-61 | `check-tokens.mjs` checks some things twice | S | low | low |
+| TD-62 | Small leftovers | S | low | low |
+
+## `scripts`: findings
+
+### TD-55: Release and backup messages still say to rebuild production
+- **Where:** `scripts/lib/release.mjs:184-191` and `:277-284`, with comments of the same
+  age at `:169-173`, in `.github/workflows/release.yml:10` and
+  `.github/workflows/backup.yml:154` and `:166`, and `docs/START-HERE.md:1397`
+- **What:** when the database and the app disagree, these say to run the production
+  rebuild "before cutover". The books cutover is done and that command now refuses, so
+  the advice arrives when something is already wrong and can't be followed.
+- **Fix:** say to run Release. Keep the refusal for a missing live flag, but have it say
+  the repo variable is missing or wrong. `test/release.test.ts:352` and `:471` hold the
+  old words.
+- **Overlap:** none. Fits with TD-48.
+
+### TD-56: GitHub and Neon requests are written per script, and the copies differ
+- **Where:** GitHub in `scripts/release.mjs:31`, `preview-link.mjs:20`,
+  `perf/report.mjs:33` and `neon-preview-cleanup.mjs:69`; Neon in `release.mjs:103`,
+  `db-refresh.mjs:35` and `neon-preview-cleanup.mjs:33-51`
+- **What:** when Neon says a branch is busy, two scripts wait and try again, and Release
+  stops. Release also counts only `finished` as done, where the shared check
+  (`scripts/lib/db-refresh.mjs:56`) accepts `skipped` too.
+- **Not checked:** Neon's own documentation, or whether Release can meet a busy branch.
+- **Fix:** one small module for each service, with the retry and the shared check. It
+  must import no packages: two of these scripts run without `npm ci`.
+- **Risk:** a Release dry run skips the snapshot step, so only a real migration tries it.
+- **Overlap:** none.
+
+### TD-57: The browser suite's plan is worked out in three places
+- **Where:** `playwright.config.ts:18-36`, `balance` in `scripts/e2e-shards.mjs`,
+  `check` in `scripts/e2e-budget.mjs`
+- **What:** each reads the spec files, areas and recorded times, then makes the same
+  calls. If one changes alone, the budget prices a plan CI didn't run. The walk over
+  Playwright's report is also written twice (`scripts/e2e-shards.mjs:38-50`,
+  `scripts/lib/e2e-budget.mjs:32-49`), and both must build the same keys.
+- **Fix:** one function for the plan and one for the walk, in `scripts/lib/`.
+- **Overlap:** none.
+
+### TD-58: The timing script has its own reader for env files
+- **Where:** `scripts/perf/server-timing.mjs:31-42`
+- **What:** Node has `parseEnv`, which `scripts/lib/worktree-slot.mjs` already uses. The
+  hand-written one keeps a comment after a value, so `LEDGER_LIVE=true # note` isn't
+  recognised as live. A file named `.env.live` is still refused by its name.
+- **Fix:** use Node's, and add that case to `test/server-timing.test.ts`.
+- **Overlap:** none.
+
+### TD-59: `sql.mjs live` doesn't mean the live database
+- **Where:** `scripts/sql.mjs:9-16`
+- **What:** `live` means whatever `DATABASE_URL` names. Of its five callers only Release
+  reaches production; `npm run db:views` reports `live` after writing to development.
+- **Fix:** rename the word, and go on accepting `live` until production serves a build
+  that knows the new one: Release runs the script of the commit it is releasing.
+- **Overlap:** none.
+
+### TD-60: Node's types are for version 25, and the project runs 22
+- **Where:** `package.json:66`, `.nvmrc`
+- **What:** the typecheck accepts Node functions that don't exist where the app runs. No
+  decision or Dependabot rule covers it.
+- **Fix:** pin `@types/node` to 22, with a Dependabot `ignore` for later majors.
+- **Overlap:** none.
+
+### TD-61: `check-tokens.mjs` checks some things twice
+- **Where:** `scripts/check-tokens.mjs`: five colour pairs are in both `PAIRS` (`:162`)
+  and `FILLS` (`:287`), the glass colour is worked out twice, and `themeTokens` is
+  written out by hand three times above its definition.
+- **Fix:** merge them, with TD-36, which removes names this script lists.
+- **Overlap:** none.
+
+### TD-62: Small leftovers
+- `ranEveryProject` (`scripts/lib/ci-scope.mjs:54`) is used only by its test.
+- The comment at `scripts/lib/e2e.mjs:102` says watch has no specs yet. It has.
+- `scripts/worktree-slot.mjs:21` reads the worktree list by hand beside
+  `parseWorktrees`, and `branch-drift.mjs` and `prune-merged.mjs` each have the same
+  small wrappers.
+- The six widths in `scripts/lib/e2e.mjs:39` must match `.claude/kit.json`, and no unit
+  test compares them.
+- **Overlap:** TASK-231 and 330 (`ci-scope.mjs`).
+
+## `scripts`: more on earlier findings
+
+- **TD-28 (session cookie name):** `scripts/perf` holds the name in three files, and
+  `report.mjs:221` cuts it off by its length. A rename must change all of them.
+- **TD-49 (live flag):** `scripts/lib/db-refresh.mjs:20` has the bash rule, and
+  `server-timing.mjs:49` accepts only `true`. Both have a second guard, so they matter
+  less than the loaders.
+
+**Clean:** no script is without a caller, and every script that connects to the test
+database goes through the shared guard. No version workaround was found whose reason has
+clearly gone; two (in `check-migrations.mjs` and `clean:dev`) need a run to settle.
+
+**Not read in full:** most of `scripts/perf/lib/perf.mjs`, `claude-review.mjs`,
+`calibre-sync-schedule.ps1`, and parts of `css-rules.mjs` and `routes.mjs`.
 
 ## For the next sessions
 
