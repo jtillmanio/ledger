@@ -1509,8 +1509,10 @@ These belonged to areas whose first-pass auditors wrote break jobs but no report
   - Searched only: no break run.
 - [x] `etl/test_calibre.py`
   - Scanned for weak patterns only. The script runs vitest and Playwright, not Python, so no break was run.
-- [ ] `etl/test_calibre_sync.py`
-- [ ] `etl/test_check_role_outliers.py`
+- [x] `etl/test_calibre_sync.py`
+  - Scanned for weak patterns only. The script runs vitest and Playwright, not Python, so no break was run.
+- [x] `etl/test_check_role_outliers.py`
+  - Scanned for weak patterns only. The script runs vitest and Playwright, not Python, so no break was run.
 - [ ] `etl/test_check_sidecars.py`
 - [ ] `etl/test_cutover_parity.py`
 - [ ] `etl/test_enrich_books.py`
