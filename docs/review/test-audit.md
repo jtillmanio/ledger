@@ -754,6 +754,12 @@ Run on `e441d8a3`. Each file was searched for weak tests and only those were rea
 - Evidence: undo of an added film refuses once it was watched again. With the break: 44 passed, 0 failed (baseline 44 passed).
 - Fix: Add a watched film, log a rewatch that leaves the row unchanged, undo the add, expect 409.
 
+### P8-watch-future (P2)
+
+- Files: `test/watch-status.test.ts`, `test/watch-add.test.ts`; break at `src/db/watch-writes.ts:198`
+- Evidence: a watch day can't be after today. With the break: 44 passed, 0 failed (baseline 44 passed).
+- Fix: Send tomorrow as watchedOn and expect 400 with nothing written.
+
 ## Files to review next: weak patterns
 
 A text scan of `test/` for weak assertions (`toBeDefined`, truthy checks, `toHaveCount(0)`, `not.toContain`, `expect` inside `if` or loops, swallowed errors). Files touching database writes, undo, plan or Calibre come first. These are **leads, not findings**: many loops and absence checks are correct.
@@ -871,8 +877,10 @@ Added after the first 40: every file of E1, E4, U1, U5 and U7, database writes f
   - Searched only: flagged tests assert the response or stored rows, and no break was run.
 - [x] `test/watch-views.test.ts`
   - Searched only: flagged tests assert the response or stored rows, and no break was run.
-- [ ] `test/watch-status.test.ts`
-- [ ] `test/schema-additions.test.ts`
+- [x] `test/watch-status.test.ts`
+  - The newest-watch undo guard is caught. A future watch day is not refused by any test (P8-watch-future).
+- [x] `test/schema-additions.test.ts`
+  - Searched only: flagged tests assert the response or stored rows, and no break was run.
 - [ ] `test/person.test.ts`
 - [ ] `test/queries.test.ts`
 - [ ] `test/query-budget.test.ts`
