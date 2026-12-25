@@ -784,6 +784,18 @@ Run on `e441d8a3`. Each file was searched for weak tests and only those were rea
 - Evidence: a show removed during the check is not written. With the break: 19 passed, 0 failed (baseline 19 passed).
 - Fix: Remove the show while the TMDB read is pending and assert nothing is written.
 
+### P15-login-next (P2)
+
+- Files: `test/calibre-sync-command.test.ts`, `test/login-delay.test.ts`; break at `src/app/api/login/route.ts:34`
+- Evidence: No test says where sign-in may send you through next. With the break: 19 passed, 0 failed (baseline 19 passed).
+- Fix: Assert where each kind of next value lands after a correct passcode.
+
+### P15-login-httponly (P2)
+
+- Files: `test/calibre-sync-command.test.ts`, `test/login-delay.test.ts`; break at `src/app/api/login/route.ts:36`
+- Evidence: No test checks the session cookie flags (HttpOnly, Secure). With the break: 19 passed, 0 failed (baseline 19 passed).
+- Fix: Assert the cookie is HttpOnly, Secure and SameSite=Lax.
+
 ## Files to review next: weak patterns
 
 A text scan of `test/` for weak assertions (`toBeDefined`, truthy checks, `toHaveCount(0)`, `not.toContain`, `expect` inside `if` or loops, swallowed errors). Files touching database writes, undo, plan or Calibre come first. These are **leads, not findings**: many loops and absence checks are correct.
@@ -1001,9 +1013,12 @@ Added after the first 40: every file of E1, E4, U1, U5 and U7, database writes f
   - Searched only: no break run.
 - [x] `test/preview.test.ts`
   - Five breaks in the preview-database and branch-sweep guards: all caught. Strong.
-- [ ] `test/check-tokens.test.ts`
-- [ ] `test/worktree-slot.test.ts`
-- [ ] `test/login-delay.test.ts`
+- [x] `test/check-tokens.test.ts`
+  - Searched only: no break run.
+- [x] `test/worktree-slot.test.ts`
+  - Searched only: no break run.
+- [x] `test/login-delay.test.ts`
+  - The wrong-passcode delay is caught. The cookie flags and the after-sign-in destination are untested.
 - [ ] `test/dates-eastern-migration.test.ts`
 - [ ] `test/wishlist-drop-migration.test.ts`
 - [ ] `test/view-plans.test.ts`
