@@ -778,6 +778,12 @@ Run on `e441d8a3`. Each file was searched for weak tests and only those were rea
 - Evidence: undo of a rename refuses when another book has taken the old name. With the break: 15 passed, 0 failed (baseline 15 passed).
 - Fix: Give another book the old name, undo the rename, expect refusal.
 
+### P13-seasons-gone (P3)
+
+- Files: `test/watch-refresh.test.ts`; break at `src/db/watch-seasons.ts:85`
+- Evidence: a show removed during the check is not written. With the break: 19 passed, 0 failed (baseline 19 passed).
+- Fix: Remove the show while the TMDB read is pending and assert nothing is written.
+
 ## Files to review next: weak patterns
 
 A text scan of `test/` for weak assertions (`toBeDefined`, truthy checks, `toHaveCount(0)`, `not.toContain`, `expect` inside `if` or loops, swallowed errors). Files touching database writes, undo, plan or Calibre come first. These are **leads, not findings**: many loops and absence checks are correct.
@@ -975,8 +981,10 @@ Added after the first 40: every file of E1, E4, U1, U5 and U7, database writes f
   - Searched only: no break run.
 - [x] `test/where-to-watch.test.ts`
   - Three breaks in the provider refresh, all caught. Strong.
-- [ ] `test/watch-refresh.test.ts`
-- [ ] `test/watch-schema.test.ts`
+- [x] `test/watch-refresh.test.ts`
+  - Three breaks in the season check: two caught, one not (P13-seasons-gone).
+- [x] `test/watch-schema.test.ts`
+  - Searched only: no break run.
 - [ ] `test/e2e-shards.test.ts`
 - [ ] `test/dates-eastern.test.ts`
 - [ ] `test/open-library-drop-migration.test.ts`
