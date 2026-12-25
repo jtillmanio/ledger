@@ -79,7 +79,7 @@ milestone._
 | F-02 Both workbooks migrated, rebuildable until cutover | MVP (then Next) | 0.3, 0.4, 0.5, 0.6, 0.7, 1.25, 1.29, 1.26, 1.28, 1.27, 1.31, 1.26b | M1, M9, M13 |
 | F-03 Tested, released by hand, backed up | MVP | 0.1, 0.2, 0.11, 0.12, 0.15, 0.16, 0.17, 0.17b, 6.20, 6.40 | M1, M6, M2, M9, M21 |
 | F-04 Fast on a phone | MVP | 0.9, 0.10, 1.8d, 1.30, 0.13, 0.14, 0.14b, 0.14c, 0.14d, 0.14e, 0.14f | M2, M6, M9 |
-| F-05 One shell for three media | MVP (then Later) | 1.8a, 1.8c, 1.8, 1.8e, 1.8b, 6.25, 6.43, 6.44, 6.45 | M6, M21 |
+| F-05 One shell for three media | MVP (then Later) | 1.8a, 1.8c, 1.8, 1.8e, 1.8b, 6.25, 6.43, 6.44, 6.45, 6.47 | M6, M21 |
 | F-06 Mark an issue read, in this run | MVP | 0.8a, 0.8b, 1.2 | M2, M3 |
 | F-07 Mark a range, adopt prior reads | MVP | 1.1 | M3 |
 | F-08 Resume where I stopped | MVP | 1.6 | M3 |
@@ -128,7 +128,7 @@ milestone._
 | F-51 Watchlist: search, add, seasons | Later | 8.1, 8.2, 8.3 | M23 |
 | F-52 Franchises | Later | 8.5 | M23 |
 | F-53 Watch dashboard | Later | 8.7 | M24 |
-| F-54 New seasons, where to watch, people | Later | 8.9, 8.10 | M24 |
+| F-54 New seasons, where to watch, people | Later | 8.9, 8.10, 8.13 | M24 |
 | F-55 Artists and albums | Later | 9.0, 9.1, 9.2, 9.3, 9.8, 9.9 | M25 |
 | F-56 Song ranking and favourite albums | Later | 9.4, 9.5 | M25 |
 | F-57 Music dashboard and status | Later | 9.6 | M25 |
@@ -608,7 +608,7 @@ with the task that first reads it.
 |  | 5.65 | A book not out by the quarter's end isn't drafted or drawn for it | S | _From TASK-306 (PR #540); not a cutover gate; Check proposed_ | 5.61, 5.64 |
 |  | 5.66 | A row's *Put in Q1* never plans a book twice | S | _From TASK-306 (PR #540); not a cutover gate; Check proposed_ | 5.64 |
 |  | 5.67 | A status undo never leaves a plan row that disagrees with the book | S | _From TASK-314 (PR #548); not a cutover gate; Check proposed_ | 5.32 |
-|  | 5.68 | *Even out* leaves the quarters already over alone | S | _From TASK-317 (PR #561); not a cutover gate; Check proposed_ | 5.45b, 5.34b |
+| ✅ | 5.68 | *Even out* leaves the quarters already over alone | S | _From TASK-317 (PR #561); not a cutover gate; Check proposed_ | 5.45b, 5.34b |
 | ✅ | 1.17c → TASK-151, TASK-152 | Log a past read of a book already read | S | _Owner intake, 2026-11-24; Phase 1's, listed here with the book surfaces; not a cutover gate; Check proposed_ | 1.17b |
 | ✅ | 1.9b → TASK-167 | Where you are in a book: words left on In flight | M | _Owner, 2026-11-30, at 1.31's walk (from TASK-115); Phase 1's, listed here with the book surfaces; not a cutover gate; Check proposed_ | 1.9 |
 
@@ -707,6 +707,7 @@ with the task that first reads it.
 |  | 6.44 | A detail page loaded directly shows its own medium | S | _From TASK-280 (5.53, PR #513); Check proposed_ | — |
 |  | 6.45 | A sheet ends inside the window on a laptop | S | _From TASK-287 (5.55, PR #528); Check proposed_ | — |
 |  | 6.46 | Signing in takes you where the link went, and nowhere else | S | _From TASK-308 (5.19, PR #547); Check proposed_ | — |
+|  | 6.47 | The Books rail keeps every item on a short window | S | _From the code audit (SHR-3); layout asked at plan time; Check proposed_ | — |
 |  | 6.9 | Revisit the theme | M |  | — |
 
 ## M22: AI-assisted curation — Later
@@ -763,6 +764,7 @@ with the task that first reads it.
 | ✅ | 8.10 → TASK-206 | People: director and cast pages | S |  | 8.1, 8.3 |
 |  | 8.11 | Watching a film series or a shelf | S | _Owner, 2026-12-07, at TASK-195's plan gate (D-216); Check proposed_ | 8.5, 8.6, 8.7 |
 |  | 8.12 | A film's start, and when and why a title was dropped | S | _Owner, 2026-12-15, from the Owner checklist (TASK-198, PR #465); schema asked at plan time; Check proposed_ | 8.8 |
+|  | 8.13 | A season isn't out until it airs | S | _From the code audit (VIEW-1); one TMDB answer first, schema asked at plan time; Check proposed_ | 8.9 |
 
 ## M25: Music — Later
 

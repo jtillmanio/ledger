@@ -7771,7 +7771,7 @@ it is converted.
     still Read with that reread. With nothing planned in between, both undos
     work as today.
 
-- ☐ 5.68 **Even out leaves the quarters already over alone** · S. From 5.45b
+- ☑ 5.68 **Even out leaves the quarters already over alone** · S. From 5.45b
   (TASK-317, PR #561). *Even out the quarters* spreads the year over all four
   quarters, and since 5.34b it is on only once every quarter is open, so in
   the year you're in that is from the middle of September: it then puts books
@@ -8563,6 +8563,20 @@ it is converted.
     passcode then answers a 303 to that same URL; `next` as `//example.org/x`,
     `/\example.org` and `https://example.org` each answer a 303 to `/`.
 
+- ☐ 6.47 **The Books rail keeps every item on a short window** · S. From the
+  code audit (SHR-3, `docs/review/code-audit.md`). From 1024 to 1279px wide the
+  rail doesn't scroll, so its last items are cut: Settings is gone in a window
+  under about 673px tall, Progress under 617 and Inbox under 575. **Stop and
+  ask at plan time:** scrolling the rail clips its tooltips and menus unless
+  they are drawn outside it; tighter spacing on a short window changes the drawn
+  design (proposed: tighter spacing, targets staying at 44px, and scrolling only
+  below that).
+  - **Check:** (proposed; the owner agrees it by merging or edits it first) in
+    the browser (0.11) at 1024×560 and 1279×560 on `/books`, every rail item
+    down to Settings can be brought wholly into view and pressed, by mouse and
+    by keyboard, its tooltip isn't clipped, and no target is under 44px; at
+    1024×900 the rail is as it was; axe passes.
+
 - ☐ 6.9 **Revisit the theme** — do this near the end, once every screen exists
   and you have lived with it on a phone for a few weeks · M
 
@@ -9238,6 +9252,24 @@ Eastern day and In flight shows *started* with it; that dropping a show with a
 reason stores the day and the reason, and *Stopped* draws its month and the
 reason line; that the drop's Undo clears both; and that a title with none of
 the three draws as it does today.
+
+### ☐ 8.13 A season isn't out until it airs · S
+From the code audit (VIEW-1, also WAT-2, `docs/review/code-audit.md`). A
+season with no air date, or one still ahead, counts as out: a caught-up show
+goes back to *Watching*, the toast says the season is out, and its row offers
+*Mark S3 watched*, which would store a watch that never happened. When the
+season does air, nothing says so. **First, at plan time,** ask TMDB for one
+renewed show and look at what it sends for a season that hasn't aired: whether
+it is listed at all, and with what date. If it is never listed early, close this
+with that answer. Only the air year is kept (`seasons`), so the whole fix needs
+the day: **stop and ask** for the column (proposed `seasons.air_date date`,
+filled by 8.9's refresh and by an add; NULL when TMDB gives none).
+Depends on 8.9.
+**Check:** (proposed) test that a caught-up show whose refresh adds a season
+airing next month stays caught up, has no *Mark S3 watched* and shows no *is
+out* toast; that a season with no air date is the same; that on the Eastern day
+it airs the show is back in *Watching* without another refresh; and that a
+season you have already marked watched still counts, whatever its date.
 
 ---
 
