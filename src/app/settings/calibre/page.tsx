@@ -4,6 +4,7 @@ import { bookNameDifferences, calibreReports, calibreRuns, createdBookAuthors, n
 import type { SyncReport } from "@/db/calibre-sync";
 import CalibreDecide from "@/components/CalibreDecide";
 import NamedDifferently from "@/components/NamedDifferently";
+import { requireUserId } from "@/lib/auth";
 import {
   BOOK_CAP, byBook, changedNothing, columnLabel, normalizeReport, ranWhen, SKIPPED_COLUMNS_LABEL, WAITING_WORDS, type BookEntry, type Change,
 } from "@/lib/calibre-log";
@@ -145,6 +146,7 @@ function Summary({ run, now }: { run: CalibreRun; now: Date }) {
  * books with no `calibre_id`. Nothing here runs a sync: the command on the PC is the only trigger.
  */
 export default async function CalibrePage() {
+  await requireUserId();
   const now = new Date();
   // One wave: the runs and their counts, the newest runs' reports, a created book's author as it stands
   // today (so a stray new spelling shows), the books with no Calibre id and the names that differ from yours.

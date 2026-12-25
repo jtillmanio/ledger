@@ -17,6 +17,11 @@ export function proxy(req: NextRequest) {
     }
     return res;
   }
+  // A write gets the answer lib/auth gives a route handler. fetch() follows a redirect to the sign-in page,
+  // whose 200 reads as saved. A GET still redirects: Settings' export is a link.
+  if (req.nextUrl.pathname.startsWith("/api/") && req.method !== "GET" && req.method !== "HEAD") {
+    return NextResponse.json({ error: "not signed in" }, { status: 401 });
+  }
   const url = req.nextUrl.clone();
   url.pathname = "/login";
   url.searchParams.set("next", req.nextUrl.pathname);

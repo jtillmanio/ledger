@@ -68,8 +68,8 @@ describe("proxy (the passcode gate)", () => {
     const { NextRequest } = await import("next/server");
     const { proxy } = await import("../src/proxy");
     const out = proxy(new NextRequest("http://ledger.test/api/calibre/sync", { method: "POST" }));
-    expect(out.status).toBe(307);
-    expect(out.headers.get("location")).toBe("http://ledger.test/login?next=%2Fapi%2Fcalibre%2Fsync");
+    expect(out.status).toBe(401);
+    expect(out.headers.get("location")).toBeNull();
   });
 
   it("leaves the browser's own requests, the icon and robots.txt, to static files outside the gate (task 0.14)", async () => {
