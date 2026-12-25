@@ -1429,8 +1429,10 @@ These belonged to areas whose first-pass auditors wrote break jobs but no report
   - Searched only: no break run.
 - [x] `test/issue-detail-query.test.ts`
   - Three breaks: one caught, one redundant guard, one gap (P30-issue-this-run).
-- [ ] `test/resume-pointer.test.ts`
-- [ ] `test/audited-queries.test.tsx`
+- [x] `test/resume-pointer.test.ts`
+  - Searched only: no break run.
+- [x] `test/audited-queries.test.tsx`
+  - Searched only: no break run.
 - [ ] `test/dnf-reason.test.ts`
 - [ ] `test/not-out-yet.test.ts`
 - [ ] `test/plan-opens-setting.test.tsx`
