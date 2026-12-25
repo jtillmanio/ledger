@@ -68,7 +68,7 @@ export default async function Books({ searchParams }: { searchParams?: Promise<{
     yearSoFar(userId, year),
     pace,
     inboxCount(userId),
-    keepGoing(userId, period, KEEP_ROWS),
+    keepGoing(userId, period, KEEP_ROWS, day),
     planAcceptance(year),
     lastCalibreSync(),
     wantedReleases(userId, day),

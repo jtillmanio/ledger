@@ -7,9 +7,9 @@ import {
   planDecision, planOverage, planRail, planYears, quarterOverage, quarterPace, readingPlanCount, readingSettings, unplannedInHand,
   type OverageBook, type PeriodCapacity, type PlanDecision, type QuarterPace,
 } from "@/db/queries";
-import { evenQuarters } from "@/lib/plan-rail";
+import { evenOut, firstQuarterOf } from "@/lib/plan-rail";
 import {
-  ClosedQuarter, acceptStretch, evenOutQuarters, keepQuarter, moveOverage, moveQuarterOverage, nextQuarter, parsePlanMove, undoAcceptance,
+  ClosedQuarter, acceptStretch, evenOutQuarters, inTwoQuarters, keepQuarter, moveOverage, moveQuarterOverage, nextQuarter, parsePlanMove, undoAcceptance,
   undoEvenOut, undoKeepQuarter, undoPlanMoves, type PlanEnd, type PlanMove, type QuarterLayout,
 } from "@/db/writes";
 
@@ -29,10 +29,10 @@ export const runtime = "nodejs";
  * - GET `?year=2027`: `{ decision, overage, quarters, next, even }`, the year's state (`fits`,
  *   `over` or `settled`) against its capacity and acceptance (`planDecision`), the books past each
  *   quarter's rule (`planOverage`), the year's quarters, the next year's book count, and each
- *   quarter's words after *Even out* (`evenQuarters`, the write's own rule), a book in hand you didn't
+ *   quarter's words after *Even out* (`evenOut`, the write's own rule), a book in hand you didn't
  *   plan counted where it is, in the quarter you're in (task 5.45b): the sheet's four deltas (TASK-067).
- *   Each of `quarters` carries `opensOn`, the day it opens while it is closed (task 5.34b), so the sheet
- *   offers no *Even out* the write would refuse. Nothing is written.
+ *   Each of `quarters` carries `opensOn`, the day it opens while it is closed (task 5.34b), and `twice` says a
+ *   book is in two of them (task 5.68), so the sheet offers no *Even out* the write would refuse. Nothing is written.
  *
  * *Into the next quarter* and *Even out* that would put a book into a quarter not open yet answer 409
  * `{ error, reason: 'closed', period, opensOn }` and move nothing (task 5.34, D-210).
@@ -129,9 +129,9 @@ export async function GET(req: Request) {
   const raw = params.get("year");
   if (raw === null || !/^\d{4}$/.test(raw)) return bad("year is a year, like 2027");
   const year = Number(raw);
-  const [decision, overage, [now, next], rail, inHand, { planOpensWeeks }] = await Promise.all([
+  const [decision, overage, [now, next], rail, inHand, { planOpensWeeks }, twice] = await Promise.all([
     planDecision(userId, year), planOverage(userId, year), planYears(userId, year, 2), planRail(userId, year),
-    unplannedInHand(userId, String(year)), readingSettings(userId),
+    unplannedInHand(userId, String(year)), readingSettings(userId), inTwoQuarters(userId, year),
   ]);
   const day = today();
   // What *Even out* would leave in each quarter: the rail's quarter books in order, through the write's own rule.
@@ -141,11 +141,12 @@ export async function GET(req: Request) {
     ? { quarter: Number(inHand[0].period.slice(-1)), words: inHand.reduce((n, b) => n + (b.words ?? 0), 0) } : null;
   const even = [0, 0, 0, 0];
   if (held) even[held.quarter - 1] = held.words;
-  evenQuarters(inQuarters.map((b) => b.words), held).forEach((q, i) => { even[q - 1] += inQuarters[i].words; });
+  evenOut(inQuarters.map((b) => ({ words: b.words, quarter: Number(b.period.slice(-1)), done: b.status === "read" })), firstQuarterOf(year, day), held)
+    .forEach((q, i) => { even[q - 1] += inQuarters[i].words; });
   return NextResponse.json({
     decision, overage, quarters: now.quarters.map((q) => ({ ...q, opensOn: closedUntil(q.period, day, planOpensWeeks) })),
     next: { year: year + 1, books: next.year.books },
-    even: inQuarters.length ? even : now.quarters.map((q) => q.plannedWords),
+    even: inQuarters.length ? even : now.quarters.map((q) => q.plannedWords), twice,
   } satisfies Rebalance);
 }
 
@@ -159,6 +160,8 @@ export type Rebalance = {
   next: { year: number; books: number };
   /** Each quarter's words after *Even out the quarters*, Q1 to Q4. */
   even: number[];
+  /** A book is in two of the year's quarters, so *Even out* would write nothing (task 5.68). */
+  twice: boolean;
 };
 
 /** What GET `?period` answers (task 5.27): the quarter sheet's figures. */

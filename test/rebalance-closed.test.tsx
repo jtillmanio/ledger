@@ -27,12 +27,12 @@ const quarterAnswer = (opensOn: string | null, past = [book("fs", "The Fifth Sea
 });
 
 /** 2027 over by 546k, its quarters opening on `opens`' days. */
-const yearAnswer = (opens: (string | null)[]) => ({
+const yearAnswer = (opens: (string | null)[], more: { even?: number[]; twice?: boolean } = {}) => ({
   decision: { state: "over", plannedWords: 3_585_000, capacity: 3_039_000 },
   overage: { books: [book("el", "Elantris", 300_000)], longestFirst: ["el"] },
   quarters: [892_000, 704_000, 1_145_000, 844_000].map((plannedWords, i) => ({ period: `2027-Q${i + 1}`, quarter: i + 1, plannedWords, opensOn: opens[i] })),
   next: { year: 2028, books: 44 },
-  even: [897_000, 896_000, 896_000, 896_000],
+  even: [897_000, 896_000, 896_000, 896_000], twice: false, ...more,
 });
 
 let container: HTMLDivElement;
@@ -159,6 +159,20 @@ describe("a year: Even out the quarters (AC-2)", () => {
     expect(delta("even")).toBe("Q1–Q4: 892 · 704 · 1,145 · 844 → 897 · 896 · 896 · 896. Same books, same 3,585k.");
     await press("even");
     expect(posts()).toEqual([{ action: "even", year: 2027 }]);
+  });
+
+  // Task 5.68: the write would refuse the first and move nothing for the second, so neither is offered.
+  it.each([
+    ["a book is in two of its quarters", { twice: true }, "A book is in two of 2027’s quarters, so they can’t be evened out."],
+    ["it would move nothing", { even: [892_000, 704_000, 1_145_000, 844_000] }, "Nothing to move: the books left to read are as even as they go."],
+  ])("is off when %s, says so, and a press sends nothing", async (_when, more, line) => {
+    await open("year", yearAnswer([null, null, null, null], more));
+    expect(go("even").getAttribute("aria-disabled")).toBe("true");
+    expect(described(go("even"))).toBe(`Even out the quarters ${line}`);
+    expect(option("even").hasAttribute("data-closed")).toBe(false);
+    await press("even");
+    expect(posts()).toEqual([]);
+    for (const action of ["next", "on_deck", "accept"]) expect(go(action).getAttribute("aria-disabled"), action).toBeNull();
   });
 });
 

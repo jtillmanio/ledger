@@ -225,7 +225,8 @@ export default function RebalanceButton({ year, className = "btn sm" }: { year: 
  * `GET /api/plan/rebalance`) and one button, all four of one class and one size, so none reads as the
  * recommended one. A move or an even-out pushes its Undo; any of the four refreshes the page and closes the
  * sheet. Amber is the page's; nothing here is red, and nothing says *behind*. *Even out the quarters* is off, and says
- * why, while any of the year's quarters isn't open yet (task 5.34b): books planned there before stay where they are.
+ * why, while any of the year's quarters isn't open yet (task 5.34b: books planned there before stay where they are),
+ * while a book is in two of them, and when it would move nothing (task 5.68).
  */
 export function RebalanceBody({ year }: { year: number }) {
   const close = useSheetClose();
@@ -259,7 +260,7 @@ export function RebalanceBody({ year }: { year: number }) {
     );
   }
 
-  const { decision, overage, quarters, next, even } = data;
+  const { decision, overage, quarters, next, even, twice } = data;
   const byId = new Map(overage.books.map((b) => [b.id, b]));
   const count = overage.books.length;
   const moving = overage.books.reduce((s, b) => s + (b.words ?? 0), 0);
@@ -270,6 +271,9 @@ export function RebalanceBody({ year }: { year: number }) {
   // The last to open is the day all four are.
   const last = quarters.findLast((q) => q.opensOn);
   const opens = last?.opensOn ? `Not until every quarter is open: Q${last.quarter} opens ${opensLabel(last.opensOn)}.` : undefined;
+  const evenOff = opens
+    ?? (twice ? `A book is in two of ${year}’s quarters, so they can’t be evened out.`
+      : quarters.every((q, i) => q.plannedWords === even[i]) ? "Nothing to move: the books left to read are as even as they go." : undefined);
 
   async function act(action: Action) {
     if (busy) return;
@@ -320,8 +324,8 @@ export function RebalanceBody({ year }: { year: number }) {
     },
     {
       action: "even", title: "Even out the quarters",
-      delta: opens ?? `Q1–Q4: ${quarters.map((q) => n(q.plannedWords)).join(" · ")} → ${even.map(n).join(" · ")}. Same books, same ${k(quarterTotal)}.`,
-      go: "Even out", reason: opens, closed: opens !== undefined,
+      delta: evenOff ?? `Q1–Q4: ${quarters.map((q) => n(q.plannedWords)).join(" · ")} → ${even.map(n).join(" · ")}. Same books, same ${k(quarterTotal)}.`,
+      go: "Even out", reason: evenOff, closed: opens !== undefined,
     },
     {
       action: "accept", title: `Accept ${year} as a stretch year`,

@@ -2456,8 +2456,8 @@ export async function quarterClose(userId: string, day = today()): Promise<Quart
 
 /**
  * Whether the quarter that has just ended on `day` still holds a book in hand (Reading or Listening, a planned reread
- * being read included), which `carryEndedQuarter` would move (task 5.35, TASK-213, D-210). One cheap read, so the books
- * dashboard asks it on every render and runs the write only when it says yes.
+ * being read included), which `carryEndedQuarter` would move (task 5.35, TASK-213, D-210): not the row of a read finished
+ * before you started the book again, which stays (`plan_finished`, D-280). One cheap read, so the books dashboard asks it on every render and runs the write only when it says yes.
  */
 export async function endedQuarterInHand(userId: string, day = today()): Promise<boolean> {
   const [row] = await sql<{ yes: boolean }[]>`
@@ -2466,7 +2466,9 @@ export async function endedQuarterInHand(userId: string, day = today()): Promise
       JOIN book_status bs ON bs.user_id = rp.user_id AND bs.book_id = rp.book_id
       JOIN books b ON b.id = rp.book_id AND b.deleted_at IS NULL
       WHERE rp.user_id = ${userId} AND rp.period = ${endedQuarter(day)} AND rp.ordinal IS NOT NULL
-        AND bs.status IN ('reading', 'listening')) AS yes`;
+        AND bs.status IN ('reading', 'listening')
+        AND NOT EXISTS (SELECT 1 FROM plan_finished f
+                        WHERE f.user_id = rp.user_id AND f.book_id = rp.book_id AND f.period = rp.period)) AS yes`;
   return row.yes;
 }
 
@@ -3272,9 +3274,10 @@ export type KeepGoing = {
  * then by name. The offer above it, the top of `period`'s plan, is never listed again: found
  * here by `quarterShelf`'s own rule, so the dashboard reads both in one wave. Each reason carries
  * its path (task 5.42, D-224): every wider level the book is in, followed or not (D-119), then the
- * reason; nothing narrower than the reason. An author or a shelf stands alone.
+ * reason; nothing narrower than the reason. An author or a shelf stands alone. A follow whose next book
+ * isn't out on `day` offers nothing, never the book after it (`books_not_out`, D-280).
  */
-export async function keepGoing(userId: string, period: string, limit: number): Promise<KeepGoing[]> {
+export async function keepGoing(userId: string, period: string, limit: number, day = today()): Promise<KeepGoing[]> {
   const rows = await sql<(Omit<KeepGoing, "path"> & {
     universeId: string | null; universeName: string | null; seriesId: string | null; seriesName: string | null;
   })[]>`
@@ -3291,6 +3294,7 @@ export async function keepGoing(userId: string, period: string, limit: number): 
       SELECT DISTINCT ON (f.book_id) f.*
       FROM follow_next f
       WHERE f.user_id = ${userId} AND f.book_id NOT IN (SELECT book_id FROM offer)
+        AND f.book_id NOT IN (SELECT book_id FROM books_not_out(${userId}, ${day}::date))
       -- Two followed shelves can hold one book: the reason is then the first by name, every time.
       ORDER BY f.book_id, array_position(${REASON_ORDER}::text[], f.kind), f.name, f.entity_id
     )
