@@ -1,6 +1,6 @@
 import { and, eq, inArray, isNull, like, or, sql } from "drizzle-orm";
 import { db, shelfFollows, shelfTitles, shelves, titles } from "./index";
-import { addLock, shelfName, type Tx } from "./writes";
+import { addLock, shelfName, textArray, type Tx } from "./writes";
 import { slug } from "@/lib/issue-slug";
 
 /*
@@ -105,8 +105,7 @@ async function shelfOrder(tx: Tx, shelfId: string): Promise<string[]> {
 
 /** Number the shelf 1…N in `order`, which names each of its rows once. */
 async function setShelfOrder(tx: Tx, shelfId: string, order: string[]) {
-  const list = sql`ARRAY[${sql.join(order.map((id) => sql`${id}`), sql`, `)}]::text[]`;
-  await tx.update(shelfTitles).set({ ordinal: sql`array_position(${list}, ${shelfTitles.titleId})` })
+  await tx.update(shelfTitles).set({ ordinal: sql`array_position(${textArray(order)}, ${shelfTitles.titleId})` })
     .where(eq(shelfTitles.shelfId, shelfId));
 }
 

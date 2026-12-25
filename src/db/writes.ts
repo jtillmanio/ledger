@@ -1,4 +1,4 @@
-import { and, between, desc, eq, gt, gte, inArray, isNotNull, isNull, like, ne, not, notInArray, or, sql } from "drizzle-orm";
+import { and, between, desc, eq, gt, gte, inArray, isNotNull, isNull, like, ne, not, notInArray, or, sql, type SQL } from "drizzle-orm";
 import {
   db, authors, books, bookSeries, bookSourceNames, bookStatus, calibreDecisions, inbox, issueProgress, issues, listenQueue, readEvents, readingPlan,
   readingSettings, runIssues,
@@ -449,42 +449,24 @@ export async function saveBookStatusIn(
   // It also puts the series' next book On deck (task 5.36), here, before this write takes the plan lock or the
   // listen queue's: the next book's lock and status row come first, as a park takes them.
   const placed = deck && finishedReading ? await deckNext(tx, userId, bookId) : null;
-  // Parking takes the book out of its plan (task 5.15): every row, each quarter closing up, kept for the undo.
+  // What this write takes out of the plan, each quarter closing up, kept for the undo. One of these at most:
+  // a park is never from Read, and a finish and a move off Read start from different sides of it.
   let unplanned: PlanPrior[] = [];
   if (status === "parked") {
-    unplanned = await inPlan(userId, tx, async () => {
-      const rows = await tx.select(PRIOR_FIELDS)
-        .from(readingPlan)
-        .where(and(eq(readingPlan.userId, userId), eq(readingPlan.bookId, bookId))).orderBy(readingPlan.period);
-      await moveToSomeday(userId, bookId, tx);
-      return rows.map(asPrior);
-    });
-  }
-  // The read that finishes a planned reread takes it out of the plan (task 5.26), its quarter closing up, kept
-  // for the undo. A read appended, never a re-date, and never the workbook's read logged by *Started* on a book
-  // already Read: the reread is the read this write finished.
-  if (appended !== null && before?.status !== "read") {
-    unplanned = await inPlan(userId, tx, async () => {
-      const rows = await tx.select(PRIOR_FIELDS)
-        .from(readingPlan)
-        .where(and(eq(readingPlan.userId, userId), eq(readingPlan.bookId, bookId), eq(readingPlan.reread, true)));
-      for (const r of rows) await takeOutOfPlan(userId, bookId, r.period, tx);
-      return rows.map(asPrior);
-    });
-  }
-  // *Read again* takes a reread On deck out of it (task 5.39, D-218): On deck is a queue, and a book in hand has
-  // left it, so the books after it close up; kept for the undo. A reread planned in a year or a quarter keeps its
-  // row when started (5.26): that is where the read is planned to happen. Any other move off Read (To read, DNF)
-  // calls the reread off, so its row goes from whichever period holds it (task 5.32): one row at most (D-206).
-  if (before?.status === "read" && status !== "read") {
-    unplanned = await inPlan(userId, tx, async () => {
-      const [r] = await tx.select(PRIOR_FIELDS).from(readingPlan)
-        .where(and(eq(readingPlan.userId, userId), eq(readingPlan.bookId, bookId), eq(readingPlan.reread, true),
-          inProgress ? eq(readingPlan.period, "on_deck") : undefined));
-      if (!r) return [];
-      await takeOutOfPlan(userId, bookId, r.period, tx);
-      return [asPrior(r)];
-    });
+    // Parking takes the book out of its plan (task 5.15): every row.
+    unplanned = await takeFromPlan(tx, userId, bookId);
+  } else if (appended !== null && before?.status !== "read") {
+    // The read that finishes a planned reread takes it out of the plan (task 5.26). A read appended, never a
+    // re-date, and never the workbook's read logged by *Started* on a book already Read: the reread is the read
+    // this write finished.
+    unplanned = await takeFromPlan(tx, userId, bookId, eq(readingPlan.reread, true));
+  } else if (before?.status === "read" && status !== "read") {
+    // *Read again* takes a reread On deck out of it (task 5.39, D-218): On deck is a queue, and a book in hand has
+    // left it, so the books after it close up. A reread planned in a year or a quarter keeps its row when started
+    // (5.26): that is where the read is planned to happen. Any other move off Read (To read, DNF) calls the reread
+    // off, so its row goes from whichever period holds it (task 5.32): one row at most (D-206).
+    unplanned = await takeFromPlan(tx, userId, bookId,
+      and(eq(readingPlan.reread, true), inProgress ? eq(readingPlan.period, "on_deck") : undefined));
   }
   const follows = finishedReading ? await followFinish(tx, userId, bookId) : [];
   // Entering Listening, Read or DNF takes the book off the listen queue (task 5.14); staying
@@ -1890,6 +1872,9 @@ async function inPlan<T>(userId: string, outer: Tx | undefined, fn: (tx: Tx) => 
   return outer ? run(outer) : db.transaction(run);
 }
 
+/** A list of texts as one Postgres array. */
+export const textArray = (values: string[]) => sql`ARRAY[${sql.join(values.map((v) => sql`${v}`), sql`, `)}]::text[]`;
+
 const planRow = (userId: string, bookId: string, period: Period) =>
   and(eq(readingPlan.userId, userId), eq(readingPlan.bookId, bookId), eq(readingPlan.period, period));
 
@@ -2029,8 +2014,7 @@ export async function reorderQuarter(userId: string, period: Period, bookIds: st
     if (now.length === 0 || asked.size !== bookIds.length || now.length !== asked.size || now.some((id) => !asked.has(id))) {
       return false;
     }
-    const list = sql`ARRAY[${sql.join(bookIds.map((id) => sql`${id}`), sql`, `)}]::text[]`;
-    await tx.update(readingPlan).set({ ordinal: sql`array_position(${list}, ${readingPlan.bookId})` })
+    await tx.update(readingPlan).set({ ordinal: sql`array_position(${textArray(bookIds)}, ${readingPlan.bookId})` })
       .where(and(eq(readingPlan.userId, userId), eq(readingPlan.period, period)));
     return true;
   });
@@ -2067,6 +2051,16 @@ export async function moveToTop(userId: string, bookId: string, period: Period, 
     if (top.length === 0) return false;
     await closeGap(tx, userId, period);
     return true;
+  });
+}
+
+/** Take a book's plan rows out, all of them or those `which` allows, each gap closed, and answer them for an undo. */
+async function takeFromPlan(tx: Tx, userId: string, bookId: string, which?: SQL): Promise<PlanPrior[]> {
+  return inPlan(userId, tx, async () => {
+    const rows = await tx.select(PRIOR_FIELDS).from(readingPlan)
+      .where(and(eq(readingPlan.userId, userId), eq(readingPlan.bookId, bookId), which)).orderBy(readingPlan.period);
+    for (const r of rows) await takeOutOfPlan(userId, bookId, r.period, tx);
+    return rows.map(asPrior);
   });
 }
 
@@ -3689,50 +3683,37 @@ export async function addBooks(userId: string, items: BookItem[], asked: Destina
 }
 
 /**
- * The live book with each line's title and author, by position, compared as
- * bookMatches compares them (lower() on both sides, in Postgres), so a confirm
- * never disagrees with the check it follows (D-61).
+ * The book with each line's title and author among those `which` allows (a condition on `books b`), by position,
+ * compared as bookMatches compares them (lower() on both sides, in Postgres), so a confirm never disagrees with the
+ * check it follows (D-61).
  */
-async function sameBooks(tx: Tx, lines: { title: string; author: string }[]): Promise<Map<number, string>> {
-  const exact = new Map<number, string>();
-  if (lines.length === 0) return exact;
-  const list = (values: string[]) => sql`ARRAY[${sql.join(values.map((v) => sql`${v}`), sql`, `)}]::text[]`;
+async function booksNamed(tx: Tx, lines: { title: string; author: string }[], which: SQL): Promise<Map<number, string>> {
+  if (lines.length === 0) return new Map();
   const rows = await tx.execute<{ i: number; id: string }>(sql`
     SELECT q.i::int AS i, m.id
-    FROM unnest(${list(lines.map((f) => f.title))}, ${list(lines.map((f) => f.author))}) WITH ORDINALITY AS q(title, author, i)
+    FROM unnest(${textArray(lines.map((f) => f.title))}, ${textArray(lines.map((f) => f.author))})
+         WITH ORDINALITY AS q(title, author, i)
     CROSS JOIN LATERAL (
       SELECT b.id FROM books b JOIN authors a ON a.id = b.author_id
-      WHERE b.deleted_at IS NULL AND lower(b.title) = lower(q.title) AND lower(a.name) = lower(q.author)
+      WHERE ${which} AND lower(b.title) = lower(q.title) AND lower(a.name) = lower(q.author)
       ORDER BY b.id LIMIT 1
     ) m`);
-  for (const r of rows) exact.set(Number(r.i) - 1, r.id);
-  return exact;
+  return new Map(rows.map((r) => [Number(r.i) - 1, r.id]));
 }
 
+/** The live book with each line's title and author, by position. */
+const sameBooks = (tx: Tx, lines: { title: string; author: string }[]) => booksNamed(tx, lines, sql`b.deleted_at IS NULL`);
+
 /**
- * The book *Remove* took off Coming out (task 5.7b, D-185) with each line's title and author, by position,
- * compared as `sameBooks` compares them: soft-deleted, its `releases` row kept, no status row. Only *Remove*
- * leaves a book so (an add's undo deletes the release it wrote with the book, and every other soft-deleted book
- * has none), so a later add restores that row instead of creating a second one (AC-3; as a placement is, 0.4).
- * Called under `addLock`, for the lines `sameBooks` found no live book for.
+ * The book *Remove* took off Coming out (task 5.7b, D-185) with each line's title and author, by position:
+ * soft-deleted, its `releases` row kept, no status row. Only *Remove* leaves a book so (an add's undo deletes the
+ * release it wrote with the book, and every other soft-deleted book has none), so a later add restores that row
+ * instead of creating a second one (AC-3; as a placement is, 0.4). Called under `addLock`, for the lines
+ * `sameBooks` found no live book for.
  */
-async function removedBooks(tx: Tx, lines: { title: string; author: string }[]): Promise<Map<number, string>> {
-  const found = new Map<number, string>();
-  if (lines.length === 0) return found;
-  const list = (values: string[]) => sql`ARRAY[${sql.join(values.map((v) => sql`${v}`), sql`, `)}]::text[]`;
-  const rows = await tx.execute<{ i: number; id: string }>(sql`
-    SELECT q.i::int AS i, m.id
-    FROM unnest(${list(lines.map((f) => f.title))}, ${list(lines.map((f) => f.author))}) WITH ORDINALITY AS q(title, author, i)
-    CROSS JOIN LATERAL (
-      SELECT b.id FROM books b JOIN authors a ON a.id = b.author_id
-      WHERE b.deleted_at IS NOT NULL AND lower(b.title) = lower(q.title) AND lower(a.name) = lower(q.author)
+const removedBooks = (tx: Tx, lines: { title: string; author: string }[]) => booksNamed(tx, lines, sql`b.deleted_at IS NOT NULL
         AND EXISTS (SELECT 1 FROM releases r WHERE r.book_id = b.id)
-        AND NOT EXISTS (SELECT 1 FROM book_status st WHERE st.book_id = b.id)
-      ORDER BY b.id LIMIT 1
-    ) m`);
-  for (const r of rows) found.set(Number(r.i) - 1, r.id);
-  return found;
-}
+        AND NOT EXISTS (SELECT 1 FROM book_status st WHERE st.book_id = b.id)`);
 
 /**
  * Brings back books *Remove* took off Coming out: the ones `removedBooks` found, which the add then treats as ones it
@@ -4853,8 +4834,7 @@ async function shelfOrder(tx: Tx, shelfId: string): Promise<string[]> {
 
 /** Number the shelf 1…N in `order`, which names each of its rows once. */
 async function setShelfOrder(tx: Tx, shelfId: string, order: string[]) {
-  const list = sql`ARRAY[${sql.join(order.map((id) => sql`${id}`), sql`, `)}]::text[]`;
-  await tx.update(shelfBooks).set({ ordinal: sql`array_position(${list}, ${shelfBooks.bookId})` })
+  await tx.update(shelfBooks).set({ ordinal: sql`array_position(${textArray(order)}, ${shelfBooks.bookId})` })
     .where(eq(shelfBooks.shelfId, shelfId));
 }
 
@@ -5607,6 +5587,15 @@ export async function setFollowPass(
 /** The book's column naming each level a finish follows. */
 const LEVEL = { series: books.seriesId, subseries: books.subseriesId, universe: books.universeId } as const;
 
+/**
+ * A book left at a level: live, in it, and neither read nor DNF, over `books` with your `book_status` joined.
+ * `deckNext` runs before `followFinish` and judges what it will leave, so both ask this.
+ */
+const leftAt = (kind: AutoKind, id: string) => and(
+  eq(LEVEL[kind], id), isNull(books.deletedAt),
+  or(isNull(bookStatus.status), notInArray(bookStatus.status, ["read", "dnf"])),
+);
+
 /** The levels a finish walks, the narrowest first (task 5.41, D-224): a subseries is inside its series, a series
  * inside its universe. */
 const FINISH_LEVELS = ["subseries", "series", "universe"] as const satisfies readonly AutoKind[];
@@ -5630,11 +5619,7 @@ async function followFinish(tx: Tx, userId: string, bookId: string): Promise<Fin
     if (!id) continue;
     const [left] = await tx.select({ id: books.id }).from(books)
       .leftJoin(bookStatus, and(eq(bookStatus.bookId, books.id), eq(bookStatus.userId, userId)))
-      .where(and(
-        eq(LEVEL[kind], id), isNull(books.deletedAt),
-        or(isNull(bookStatus.status), notInArray(bookStatus.status, ["read", "dnf"])),
-      ))
-      .limit(1);
+      .where(leftAt(kind, id)).limit(1);
     if (!left) continue;
     const row = followRow(tx, userId, kind, id);
     const [had] = await row.get();
@@ -5673,10 +5658,7 @@ async function deckNext(tx: Tx, userId: string, bookId: string): Promise<{ decke
     if (!id) continue;
     const [next] = await tx.select({ id: books.id, title: books.title }).from(books)
       .leftJoin(bookStatus, and(eq(bookStatus.bookId, books.id), eq(bookStatus.userId, userId)))
-      .where(and(
-        eq(LEVEL[kind], id), isNull(books.deletedAt),
-        or(isNull(bookStatus.status), notInArray(bookStatus.status, ["read", "dnf"])),
-      ))
+      .where(leftAt(kind, id))
       .orderBy(sql`${position} NULLS LAST`, books.title, books.id).limit(1);
     if (!next) continue;
     const [follow] = kind === "series"
