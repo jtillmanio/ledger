@@ -1,7 +1,7 @@
 ---
 id: TASK-336
 title: 6.50 No database code is kept only for its tests (2 of 2) — fields
-status: Draft
+status: Ready
 depends_on: [TASK-333, TASK-335]
 size: M
 model: sonnet
