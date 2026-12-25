@@ -865,9 +865,12 @@ Added after the first 40: every file of E1, E4, U1, U5 and U7, database writes f
   - Searched only: flagged tests assert the response or stored rows, and no break was run.
 - [x] `test/franchises.test.ts`
   - Searched only: flagged tests assert the response or stored rows, and no break was run.
-- [ ] `test/load-scripts.test.ts`
-- [ ] `test/watch-detail.test.tsx`
-- [ ] `test/watch-views.test.ts`
+- [x] `test/load-scripts.test.ts`
+  - Searched only: flagged tests assert the response or stored rows, and no break was run.
+- [x] `test/watch-detail.test.tsx`
+  - Searched only: flagged tests assert the response or stored rows, and no break was run.
+- [x] `test/watch-views.test.ts`
+  - Searched only: flagged tests assert the response or stored rows, and no break was run.
 - [ ] `test/watch-status.test.ts`
 - [ ] `test/schema-additions.test.ts`
 - [ ] `test/person.test.ts`
