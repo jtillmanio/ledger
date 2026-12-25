@@ -708,9 +708,12 @@ A text scan of `test/` for weak assertions (`toBeDefined`, truthy checks, `toHav
   - Sampled the verbs, Undo, Inbox and plan-due tests: they read plan rows and status after each step. No new finding (see E2-park-writes-dnf).
 - [x] `test/e2e/shell.spec.ts` (db-write): expect-in-if/loop ×92 (L48, L57, L61); not.toContain ×1 (L120); count0 ×16 (L392, L464, L465); truthy ×1 (L647)
   - Searched: layout, navigation and accessibility checks with no data writes. No finding.
-- [ ] `test/e2e/started-series.spec.ts` (db-write, undo, plan): expect-in-if/loop ×59 (L172, L173, L174); count0 ×10 (L192, L193, L209)
-- [ ] `test/e2e/status.spec.ts` (db-write, undo, plan, calibre): count0 ×22 (L104, L252, L350); expect-in-if/loop ×39 (L164, L175, L176); not.toContain ×3 (L358, L532, L587)
-- [ ] `test/e2e/parked-review.spec.ts` (db-write, undo, plan): count0 ×19 (L183, L188, L209); expect-in-if/loop ×46 (L305, L308, L311)
+- [x] `test/e2e/started-series.spec.ts` (db-write, undo, plan): expect-in-if/loop ×59 (L172, L173, L174); count0 ×10 (L192, L193, L209)
+  - Sampled the flagged error-state test; it checks the alert and retry button. No finding.
+- [x] `test/e2e/status.spec.ts` (db-write, undo, plan, calibre): count0 ×22 (L104, L252, L350); expect-in-if/loop ×39 (L164, L175, L176); not.toContain ×3 (L358, L532, L587)
+  - Sampled: it checks stored values as well as the screen. No finding.
+- [x] `test/e2e/parked-review.spec.ts` (db-write, undo, plan): count0 ×19 (L183, L188, L209); expect-in-if/loop ×46 (L305, L308, L311)
+  - Sampled: it checks stored values as well as the screen. No finding.
 - [ ] `test/plan-draft.test.ts` (db-write, undo, plan): expect-in-if/loop ×47 (L104, L128, L129); truthy ×1 (L128); not.toContain ×3 (L131, L520, L521)
 - [ ] `test/e2e/settings.spec.ts` (db-write, undo, plan): expect-in-if/loop ×40 (L76, L78, L79); count0 ×6 (L80, L94, L499); truthy ×1 (L532); not.toContain ×5 (L989, L1006, L1118)
 - [ ] `test/e2e/thumb-bar.spec.ts` (db-write, undo, plan): expect-in-if/loop ×44 (L70, L71, L74); count0 ×5 (L105, L112, L214)
