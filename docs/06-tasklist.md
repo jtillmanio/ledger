@@ -699,8 +699,8 @@ with the task that first reads it.
 | ✅ | 6.36 → TASK-178 | Top Books has no gap above its list on desktop | S | _Owner, 2026-12-01, at 1.26's walk (TASK-061); Check proposed_ | — |
 | ✅ | 6.37 → TASK-179 | Covers on the books Done tab | S | _Owner intake, 2026-12-02; Check proposed_ | 1.9, 4.3b |
 |  | 6.38 | A rail page's right column starts level with its heading | S | _From TASK-178 (6.36, PR #406); Check proposed_ | — |
-|  | 6.39 | Every loading skeleton draws what its screen draws | M | _Owner, 2026-12-04, at TASK-179's plan gate (6.37, PR #408); Check proposed_ | — |
-|  | 6.40 | The screen script prints the whole screen it is asked for | S | _From TASK-179 (6.37, PR #408); Check proposed_ | — |
+|  | 6.39 → TASK-330, TASK-331, TASK-332 | Every loading skeleton draws what its screen draws | M | _Owner, 2026-12-04, at TASK-179's plan gate (6.37, PR #408); Check proposed_ | — |
+|  | 6.40 → TASK-329 | The screen script prints the whole screen it is asked for | S | _From TASK-179 (6.37, PR #408); Check proposed_ | — |
 |  | 6.41 | The undo toast leaves the row menu's items tappable on the phone | S | _From TASK-181 (0.17b, PR #409); Check proposed_ | — |
 | ✅ | 6.42 → TASK-256 | A lifted row travels with the pointer | S | _Owner intake, 2026-12-10 (D-224), widened 2026-12-12 to scroll the page (D-227); Check proposed_ | 1.10 |
 |  | 6.43 | The tab row holds still while the Inbox count arrives | S | _From TASK-280 (5.53, PR #513); Check proposed_ | — |
