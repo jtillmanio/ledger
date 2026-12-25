@@ -788,9 +788,12 @@ A text scan of `test/` for weak assertions (`toBeDefined`, truthy checks, `toHav
   - Bounds and bad input are well tested. The sign-in guard is not (P5-settings-401).
 - [x] `test/e2e/follows.spec.ts` (db-write, undo, plan): expect-in-if/loop ×22 (L169, L170, L180); count0 ×12 (L247, L252, L258); not.toContain ×3 (L296, L358, L484); truthy ×1 (L460)
   - Searched only: the flagged titles are error-state, layout or accessibility checks, and no test was read in full.
-- [ ] `test/perf.test.ts` (db-write, plan, calibre): not.toContain ×18 (L93, L141, L144); toBeDefined ×5 (L357, L358, L512); expect-in-if/loop ×19 (L664, L665, L666)
-- [ ] `test/e2e/plan-rail.spec.ts` (db-write, plan, calibre): count0 ×15 (L115, L194, L229); expect-in-if/loop ×22 (L213, L253, L254); not.toContain ×1 (L356)
-- [ ] `test/e2e/watch-dashboard.spec.ts` (db-write, undo): count0 ×10 (L131, L134, L136); not.toContain ×3 (L137, L175, L356); expect-in-if/loop ×27 (L182, L320, L326)
+- [x] `test/perf.test.ts` (db-write, plan, calibre): not.toContain ×18 (L93, L141, L144); toBeDefined ×5 (L357, L358, L512); expect-in-if/loop ×19 (L664, L665, L666)
+  - Two breaks in the gate logic, both caught. Strong.
+- [x] `test/e2e/plan-rail.spec.ts` (db-write, plan, calibre): count0 ×15 (L115, L194, L229); expect-in-if/loop ×22 (L213, L253, L254); not.toContain ×1 (L356)
+  - Searched only: the flagged titles are error-state, layout or accessibility checks, and no test was read in full. See E2-plan-page-figures.
+- [x] `test/e2e/watch-dashboard.spec.ts` (db-write, undo): count0 ×10 (L131, L134, L136); not.toContain ×3 (L137, L175, L356); expect-in-if/loop ×27 (L182, L320, L326)
+  - Searched only: the flagged titles are error-state, layout or accessibility checks, and no test was read in full. See E3-year-counts.
 - [ ] `test/e2e/watch-list.spec.ts` (db-write, undo): count0 ×4 (L129, L329, L400); expect-in-if/loop ×30 (L137, L208, L209); truthy ×1 (L480)
 - [ ] `test/e2e/plan-picker.spec.ts` (db-write, undo, plan): swallowed ×1 (L182); count0 ×17 (L197, L258, L308); expect-in-if/loop ×17 (L200, L211, L293); not.toContain ×2 (L321, L426)
 - [ ] `test/e2e/plan-quarters.spec.ts` (db-write, plan): count0 ×7 (L61, L85, L133); expect-in-if/loop ×27 (L79, L80, L85); not.toContain ×1 (L165)
