@@ -742,6 +742,12 @@ Run on `e441d8a3`. Each file was searched for weak tests and only those were rea
 - Evidence: Undo of Got it must leave an Unlisted status you have since rated or dated; with the rating, finish date and start date guards dropped, every test passes. With the break: 47 passed, 0 failed (baseline 47 passed).
 - Fix: Rate and date the Unlisted status after Got it, undo, expect 409 and the status kept.
 
+### P7-shelf-undo-followed (P2)
+
+- Files: `test/title-shelves.test.ts`; break at `src/db/title-shelf-writes.ts:190`
+- Evidence: Undo of an add that made a shelf must keep the shelf once you have followed it. With the break: 47 passed, 0 failed (baseline 47 passed).
+- Fix: Follow the new shelf, undo the add, expect refusal.
+
 ## Files to review next: weak patterns
 
 A text scan of `test/` for weak assertions (`toBeDefined`, truthy checks, `toHaveCount(0)`, `not.toContain`, `expect` inside `if` or loops, swallowed errors). Files touching database writes, undo, plan or Calibre come first. These are **leads, not findings**: many loops and absence checks are correct.
@@ -843,8 +849,10 @@ Added after the first 40: every file of E1, E4, U1, U5 and U7, database writes f
   - Four breaks in the copy undos: three caught, one not (P7-copy-undo-notes).
 - [x] `test/library-page.test.tsx`
   - Searched only: tests flagged here assert the response or the screen, and no break was run.
-- [ ] `test/title-shelves.test.ts`
-- [ ] `test/books-picked.test.ts`
+- [x] `test/title-shelves.test.ts`
+  - Three breaks in the shelf undos: two caught, one not (P7-shelf-undo-followed).
+- [x] `test/books-picked.test.ts`
+  - Searched only: tests flagged here assert the response or the screen, and no break was run.
 - [ ] `test/watch-add.test.ts`
 - [ ] `test/book-copies-ui.test.tsx`
 - [ ] `test/franchises.test.ts`
