@@ -180,3 +180,20 @@ describe("foreign keys after a reset", () => {
     });
   });
 });
+
+// test/global-setup.ts. A count taken between tests, from tables just emptied, has the planner expect
+// one row everywhere: run_queue_state took 7 s and views-real-data timed out on main's CI.
+describe("the planner's row counts during a run", () => {
+  it("are never recorded: autovacuum leaves every table alone", async () => {
+    const watched = await sql`SELECT relname FROM pg_class
+      WHERE relnamespace = 'public'::regnamespace AND relkind = 'r'
+        AND NOT COALESCE(reloptions @> '{autovacuum_enabled=false}', false)`;
+    expect(watched.map((r) => r.relname)).toEqual([]);
+  });
+
+  it("start out forgotten, whatever was recorded before", async () => {
+    const recorded = await sql`SELECT relname FROM pg_class
+      WHERE relnamespace = 'public'::regnamespace AND relkind = 'r' AND reltuples <> -1`;
+    expect(recorded.map((r) => r.relname)).toEqual([]);
+  });
+});
