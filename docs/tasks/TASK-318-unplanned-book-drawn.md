@@ -125,13 +125,13 @@ _Approved by the owner at the invocation, 2026-12-24 ("approve plan with recomme
 
 ## Review log
 
-Verify R1 FAIL (`query-budget.test.ts`: one more read on each page → budget raised, Revision 1) → R2 PASS → R3 PASS → R4 PASS → R5 PASS | Spec R1 CHANGES (planned books above the column hatched though they fit a capacity over 1000k; a strip block's focus ring hidden) → R2 APPROVE → R3 APPROVE (the fifth lane's ring added) | Close-out check APPROVE | Audit R1 PASS (an optional assertion not taken: the page test has it) | PR review R1 no issues, but its job failed for opening no file (#563 fixes that check) | CI R1, R2 superseded by a push and a label | Drift R1 merge as-is
+Verify R1 FAIL (`query-budget.test.ts`: one more read on each page → budget raised, Revision 1) → R2 PASS → R3 PASS → R4 PASS → R5 PASS | Spec R1 CHANGES (planned books above the column hatched though they fit a capacity over 1000k; a strip block's focus ring hidden) → R2 APPROVE → R3 APPROVE (the fifth lane's ring added) | Close-out check APPROVE | Audit R1 PASS (an optional assertion not taken: the page test has it) | PR review R1 no issues, but its job failed for opening no file (#563 fixes that check) | CI R1, R2 superseded by a push and a label → R3 PASS (run 51707058304, every area) | Drift R1 merge as-is
 
 UI: ui-verifier didn't run, since it can't sign in from a worktree. The two specs' screenshots were read instead (360, 768 and 1280px, light; the dashboard at 360px in dark too), which isn't an independent check.
 
 AC-1's *Even out* clause is proven by `test/even-out-unplanned.test.tsx` (TASK-317) in `npm test`.
 
-The Vercel preview fails: Neon's 10 branches are taken (five by other open PRs), so this PR's preview gets no database. #565 fails the same way.
+No preview deployed for the heads up to c860b76d: each failed before its build, most likely because Neon's 10 branches were taken, five by other open PRs (#565 failed the same way). Retried once #559 and #563 had merged.
 
 The worktree's test database is `ledger_test_11`, made for this task: `ledger_test_2` to `_10` were claimed by other worktrees.
 
