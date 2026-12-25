@@ -140,14 +140,15 @@ describe("the rebalance sheet's answers carry them (task 5.34b, TASK-315)", () =
 
   it("a year's quarters carry their days, and once none has one Even out is never refused (AC-2)", async () => {
     expect(await days()).toEqual([null, "2027-03-18", "2027-06-17", "2027-09-17"]);
-    for (const [i, id] of ["a", "b", "c", "d"].entries()) await plan(id, 100_000, "2027-Q1", i + 1);
+    // In Q3, the quarter these days are in: one left in a quarter already over stays there (task 5.68).
+    for (const [i, id] of ["a", "b", "c", "d"].entries()) await plan(id, 100_000, "2027-Q3", i + 1);
     clock.day = "2027-09-16";
     expect(await days()).toEqual([null, null, null, "2027-09-17"]);
     expect((await post({ action: "even", year: 2027 })).status).toBe(409);
     clock.day = "2027-09-17";
     expect(await days()).toEqual([null, null, null, null]);
     expect((await post({ action: "even", year: 2027 })).status).toBe(200);
-    const rows = await sql`SELECT book_id, period FROM reading_plan WHERE user_id = ${USER} ORDER BY period`;
-    expect(rows.map((r) => [r.book_id, r.period])).toEqual([["a", "2027-Q1"], ["b", "2027-Q2"], ["c", "2027-Q3"], ["d", "2027-Q4"]]);
+    const rows = await sql`SELECT book_id, period FROM reading_plan WHERE user_id = ${USER} ORDER BY period, ordinal`;
+    expect(rows.map((r) => [r.book_id, r.period])).toEqual([["a", "2027-Q3"], ["b", "2027-Q3"], ["c", "2027-Q4"], ["d", "2027-Q4"]]);
   });
 });

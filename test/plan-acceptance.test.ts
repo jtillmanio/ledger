@@ -314,8 +314,9 @@ describe("evening out the quarters (AC-1, AC-5)", () => {
 });
 
 describe("evening out with a book in hand you didn't plan (task 5.45b, D-224)", () => {
-  // Today is 2026-06-15 (the mock above), so U takes room in 2026-Q2. Words in thousands: Q1 p 400 · Q2 q 100,
-  // r 100 · Q3 s 180 · Q4 t 220, 1,000 in all; U is 400, half read, so 200 left: 1,200, 300 a quarter.
+  // Today is 2026-06-15 (the mock above), so U takes room in 2026-Q2 and Q1 is over: p stays there (5.68). Words in
+  // thousands: Q1 p 400 · Q2 q 100, r 100 · Q3 s 180 · Q4 t 220, so 600 that move; U is 400, half read, so 200 left:
+  // 800 over three quarters.
   const PLAN: [id: string, words: number, period: string, ordinal: number][] = [
     ["p", 400_000, "2026-Q1", 1], ["q", 100_000, "2026-Q2", 1], ["r", 100_000, "2026-Q2", 2],
     ["s", 180_000, "2026-Q3", 1], ["t", 220_000, "2026-Q4", 1],
@@ -336,21 +337,21 @@ describe("evening out with a book in hand you didn't plan (task 5.45b, D-224)", 
   const words = async (year: number) => (await q.planCapacity(USER, year)).quarters.map((p) => p.plannedWords);
 
   it("the preview and the layout it then writes give the same words in every quarter, U's in the one you're in (AC-4)", async () => {
-    // Without U the four share 1,000: what an even-out that forgot it would still lay out.
-    expect(await even(2026)).toEqual([400_000, 100_000, 280_000, 220_000]);
+    // Without U the three share 600: what an even-out that forgot it would still lay out.
+    expect(await even(2026)).toEqual([400_000, 200_000, 180_000, 220_000]);
     await inHand(400_000, 50);
     const before = await planRows();
     const preview = await even(2026);
-    expect(preview).toEqual([400_000, 200_000, 380_000, 220_000]);
+    expect(preview).toEqual([400_000, 300_000, 280_000, 220_000]);
     expect(await planRows()).toEqual(before);
 
     const res = await post({ action: "even", year: 2026 });
     expect(res.status).toBe(200);
     const { undo } = await res.json();
     expect(await words(2026)).toEqual(preview);
-    // U's 200k stand alone in Q2: q and r went on to Q3, ahead of s, and U was neither moved nor planned.
-    expect(await quarter("2026-Q2")).toEqual([]);
-    expect(await quarter("2026-Q3")).toEqual(["q", "r", "s"]);
+    // U's 200k leave Q2 room for q alone: r went on to Q3, ahead of s, and U was neither moved nor planned.
+    expect(await quarter("2026-Q2")).toEqual(["q"]);
+    expect(await quarter("2026-Q3")).toEqual(["r", "s"]);
     expect(await sequence(2026)).toEqual(["p", "q", "r", "s", "t"]);
     expect(await sql`SELECT 1 FROM reading_plan WHERE book_id = 'u'`).toHaveLength(0);
 
@@ -367,7 +368,7 @@ describe("evening out with a book in hand you didn't plan (task 5.45b, D-224)", 
     }
     await inHand(400_000, 50);
     const preview = await even(2026);
-    expect(preview).toEqual([400_000, 200_000, 380_000, 220_000]);
+    expect(preview).toEqual([400_000, 300_000, 280_000, 220_000]);
     await w.evenOutQuarters(USER, 2026);
     expect(await words(2026)).toEqual(preview);
   });
@@ -376,9 +377,9 @@ describe("evening out with a book in hand you didn't plan (task 5.45b, D-224)", 
     await inHand(400_000, 50);
     await sql`INSERT INTO books (id, title, word_count, word_count_source) VALUES ('v', 'Book V', 100000, 'stated')`;
     await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${USER}, 'v', 'reading')`;
-    // 1,300: 325 a quarter, 300 of Q2's theirs.
+    // 900 over three quarters: 300 each, all of Q2's theirs.
     const preview = await even(2026);
-    expect(preview).toEqual([400_000, 300_000, 200_000, 400_000]);
+    expect(preview).toEqual([400_000, 300_000, 380_000, 220_000]);
     await w.evenOutQuarters(USER, 2026);
     expect(await words(2026)).toEqual(preview);
   });
@@ -392,9 +393,9 @@ describe("evening out with a book in hand you didn't plan (task 5.45b, D-224)", 
 
   it("a book in hand of unknown length moves nothing in the figures (AC-6)", async () => {
     await inHand(null, null);
-    expect(await even(2026)).toEqual([400_000, 100_000, 280_000, 220_000]);
+    expect(await even(2026)).toEqual([400_000, 200_000, 180_000, 220_000]);
     await w.evenOutQuarters(USER, 2026);
-    expect(await words(2026)).toEqual([400_000, 100_000, 280_000, 220_000]);
+    expect(await words(2026)).toEqual([400_000, 200_000, 180_000, 220_000]);
   });
 
   it("with nothing planned in the year's quarters, the preview is U where it is and the write moves nothing", async () => {

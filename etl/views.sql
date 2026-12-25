@@ -578,6 +578,40 @@ FROM book_status s
 JOIN books b ON b.id = s.book_id AND b.deleted_at IS NULL
 WHERE s.status IN ('reading', 'listening');
 
+-- The plan rows whose read is finished, of a book you are now reading again
+-- (code audit DBW-1, VIEW-2; D-280). Such a row says where the book was planned
+-- and read (D-206), as a Read book's does, so it stays where it is: the
+-- quarter's close doesn't carry it, and the words below count it as read, the
+-- new read beside it. One row per plan row, only while the book is Reading or
+-- Listening: a Read book's own row already reads as finished, and one set back to
+-- To read waits to be read again where it is planned.
+-- A row is finished once a logged read ends on or after the first day of its
+-- quarter (or bare year); an earlier read is an older one, and the row is the one
+-- in hand's. A read with no date, or in the row's own year with only the year
+-- known (its July 1st, approximate), doesn't say which it is. Then the start of
+-- the read in hand decides: begun once the period was over, the row is finished;
+-- begun before that, or unknown, it is the row being read. A planned reread's
+-- row is never finished (the read that finishes it takes it out, 5.26), and On
+-- deck is no period. Interval arithmetic, not make_date: the period CHECK admits
+-- year 0000.
+CREATE OR REPLACE VIEW plan_finished AS
+SELECT pp.user_id, pp.book_id, pp.period
+FROM plan_period pp
+JOIN book_status s ON s.user_id = pp.user_id AND s.book_id = pp.book_id AND s.status IN ('reading', 'listening')
+CROSS JOIN LATERAL (
+  SELECT (date '2000-01-01' + make_interval(years => pp.year - 2000, months => 3 * (COALESCE(pp.quarter, 1) - 1)))::date AS starts,
+         CASE WHEN pp.quarter IS NULL THEN interval '1 year' ELSE interval '3 months' END AS lasts
+) t
+WHERE pp.level <> 'on_deck' AND NOT pp.reread
+  AND EXISTS (
+    SELECT 1 FROM book_reads r
+    WHERE r.user_id = pp.user_id AND r.book_id = pp.book_id
+      AND CASE WHEN r.finished_on IS NULL
+                 OR pp.quarter IS NOT NULL AND r.finished_on_precision = 'approximate'
+                    AND to_char(r.finished_on, 'MM-DD') = '07-01' AND extract(year FROM r.finished_on) = pp.year
+               THEN s.started_on >= (t.starts + t.lasts)::date
+               ELSE r.finished_on >= t.starts END);
+
 -- Each planned book that counts against capacity, and its words (task 2.1,
 -- F-21, D-37, D-115). A book counts once, at its earliest dated period by
 -- to_read_level's rule (a quarter before its own bare year, an earlier year
@@ -598,10 +632,11 @@ WHERE s.status IN ('reading', 'listening');
 -- left to read), and once started again as Reading; the read that finishes it
 -- takes its row out. Its earliest period is found among reread rows alone, and
 -- a done row's among done rows, so a book read in one quarter and planned again
--- in another counts in each, once.
+-- in another counts in each, once. While you read a book again, the row of a read
+-- already finished (plan_finished) still counts as read, by a Read book's rule.
 CREATE OR REPLACE VIEW plan_book_words AS
 SELECT pp.user_id, pp.book_id, pp.period, pp.year, pp.quarter,
-       CASE WHEN pp.reread AND s.status = 'read' THEN 'to_read' ELSE s.status END AS status,
+       CASE WHEN pp.reread AND e.status = 'read' THEN 'to_read' ELSE e.status END AS status,
        CASE WHEN b.word_count IS NOT NULL THEN b.word_count_source
             WHEN b.page_count >= 50 THEN 'estimated' END                      AS word_source,
        COALESCE(b.word_count,
@@ -610,25 +645,28 @@ SELECT pp.user_id, pp.book_id, pp.period, pp.year, pp.quarter,
 FROM plan_period pp
 JOIN books b ON b.id = pp.book_id
 JOIN book_status s ON s.user_id = pp.user_id AND s.book_id = pp.book_id
+LEFT JOIN plan_finished f ON f.user_id = pp.user_id AND f.book_id = pp.book_id AND f.period = pp.period
 LEFT JOIN reading_settings rs ON rs.user_id = pp.user_id
+CROSS JOIN LATERAL (SELECT CASE WHEN f.book_id IS NULL THEN s.status ELSE 'read' END AS status) e
 WHERE pp.level <> 'on_deck'
-  AND (s.status IN ('to_read', 'reading')
-       OR s.status = 'read' AND pp.reread
-       OR s.status = 'read' AND EXISTS (
+  AND (e.status IN ('to_read', 'reading')
+       OR e.status = 'read' AND pp.reread
+       OR e.status = 'read' AND EXISTS (
          SELECT 1 FROM book_reads r WHERE r.user_id = pp.user_id AND r.book_id = pp.book_id AND r.format = 'text'))
   AND NOT EXISTS (
-    SELECT 1 FROM plan_period e
-    WHERE e.user_id = pp.user_id AND e.book_id = pp.book_id AND e.level <> 'on_deck' AND e.reread = pp.reread
-      AND (e.year < pp.year
-           OR e.year = pp.year AND e.quarter IS NOT NULL AND (pp.quarter IS NULL OR e.quarter < pp.quarter)));
+    SELECT 1 FROM plan_period o
+    WHERE o.user_id = pp.user_id AND o.book_id = pp.book_id AND o.level <> 'on_deck' AND o.reread = pp.reread
+      AND (o.year < pp.year
+           OR o.year = pp.year AND o.quarter IS NOT NULL AND (pp.quarter IS NULL OR o.quarter < pp.quarter)));
 
 -- Each book in hand you didn't plan, on the day p_today (task 5.45, D-224):
 -- rows shaped like plan_book_words', all in the quarter p_today is in, so the
 -- readers below count them against that quarter and its year. A book counts
 -- while it is Reading (a listen takes no reading time, as above) with no
 -- reading_plan row in a quarter or a year: an On deck row is no plan (it
--- counts against nothing, D-37), and a book planned anywhere else is
--- plan_book_words', at its planned words. Its words are plan_book_words' rule
+-- counts against nothing, D-37), and neither is the row of a read already
+-- finished (plan_finished), so a reread you didn't plan counts here. A book
+-- planned anywhere else is plan_book_words', at its planned words. Its words are plan_book_words' rule
 -- (stated, a stored estimate, else pages x your words per page from 50 pages,
 -- else NULL, unknown), with a stored position the share still to read, rounded:
 -- for a stated count exactly book_position's words_left (1.9b); with no
@@ -657,7 +695,10 @@ LEFT JOIN reading_settings rs ON rs.user_id = s.user_id
 WHERE s.status = 'reading'
   AND NOT EXISTS (
     SELECT 1 FROM reading_plan p
-    WHERE p.user_id = s.user_id AND p.book_id = s.book_id AND p.period <> 'on_deck')
+    WHERE p.user_id = s.user_id AND p.book_id = s.book_id AND p.period <> 'on_deck'
+      AND NOT EXISTS (
+        SELECT 1 FROM plan_finished f
+        WHERE f.user_id = p.user_id AND f.book_id = p.book_id AND f.period = p.period))
 $$;
 
 -- How full each planned year and quarter is (task 2.1, F-21, D-37, D-115),
@@ -991,6 +1032,25 @@ LEFT JOIN shelf_follows f ON f.shelf_id = s.id
 WHERE s.kind = 'books' AND s.deleted_at IS NULL
 GROUP BY s.user_id, s.id, s.name, f.state;
 
+-- The books that aren't out on p_today (code audit DBQ-1, DBQ-6; D-280), so a finish
+-- doesn't put one On deck (deckNext, src/db/writes.ts), *Or keep going* doesn't
+-- offer one (keepGoing, src/db/queries.ts) and the started-series review waits:
+-- a release still to come, Hardcover's year alone once that year is over
+-- (isReleased, src/lib/release-date.ts: dates compare as text, never cast), or on
+-- Coming out with no date. A book on your list with an undated release counts as
+-- out, as finishing a series reads it (seriesToFinish, D-270).
+CREATE OR REPLACE FUNCTION books_not_out(p_user text, p_today date)
+RETURNS TABLE (book_id text)
+LANGUAGE sql STABLE AS $$
+SELECT rl.book_id
+FROM releases rl
+WHERE CASE WHEN rl.release_date IS NULL
+             THEN NOT EXISTS (SELECT 1 FROM book_status st WHERE st.user_id = p_user AND st.book_id = rl.book_id)
+           WHEN rl.source = 'hardcover' AND rl.release_date ~ '^\d{4}-(01-01|12-31)$'
+             THEN left(rl.release_date, 4) >= to_char(p_today, 'YYYY')
+           ELSE rl.release_date > to_char(p_today, 'YYYY-MM-DD') END
+$$;
+
 -- What is next in what you follow as Reading (task 2.2d, D-108). follow_queue
 -- holds, for each subseries, series, universe, author and books shelf whose
 -- follow_state is 'reading' (read from the progress views, so a stored 'off'
@@ -1131,7 +1191,8 @@ ORDER BY m.user_id, m.kind, m.entity_id, m.pos NULLS LAST, m.title, m.book_id;
 -- series with a live book Read whose next book (its first live book neither read nor DNF, in series_position
 -- order, NULLS last, then title and id: the order a finish's deckNext takes, src/db/writes.ts) nobody has
 -- placed: no status row, or To read or Unlisted with no plan row (5.36's rule). A series followed `off` is left
--- out, and so is one with a series_reviewed row (*On deck* or *Skip*, once); `reading` and `tracking` are
+-- out, and so is one with a series_reviewed row (*On deck* or *Skip*, once), and one whose next book isn't out
+-- (books_not_out), until it is; `reading` and `tracking` are
 -- listed as an unfollowed one is. read and total count live books; universe is the next book's (2.2j);
 -- words and estimated are the next book's as planBook works them out (the stated count, else 50 pages or more x
 -- your words per page, estimated). last_read_on is the latest dated finish over the series' live books
@@ -1191,6 +1252,7 @@ WHERE c.read > 0
   AND NOT EXISTS (SELECT 1 FROM series_follows f
                   WHERE f.user_id = c.user_id AND f.series_id = c.series_id AND f.state = 'off')
   AND NOT EXISTS (SELECT 1 FROM series_reviewed sr WHERE sr.series_id = c.series_id)
+  AND NOT EXISTS (SELECT 1 FROM books_not_out(c.user_id, p_today) o WHERE o.book_id = n.book_id)
 $$;
 
 -- What the planning reads count as placed, and what still waits: the series rule

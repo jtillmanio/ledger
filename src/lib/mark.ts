@@ -1,10 +1,20 @@
 import type { UndoEntry } from "@/components/Undo";
+import type { Precision } from "@/lib/format";
 
 /** What the mark needs from the undo stack: `useUndo()` satisfies it. */
 export type MarkUndo = {
   push: (entry: UndoEntry) => void;
   fail: (failure: { label: string; retry: () => void }) => void;
 };
+
+/** A read as the write's `prior` answers it, and as `restore` puts it back. */
+type PriorRead = { completedAt: string | null; precision: Precision };
+
+/**
+ * The reads unticked in this tab, by placement. Unticking deletes the read, so once its Undo has gone this is the
+ * only place its date is left: ticking the issue again puts that back instead of today (D-280). A reload forgets it.
+ */
+const unticked = new Map<number, PriorRead>();
 
 export type Mark = {
   placementId: number;
@@ -37,30 +47,41 @@ export function postProgress(body: object) {
  * undo entry shape (task 1.8b, AC-3). Resolves to whether it saved. A write
  * that didn't save raises the error toast with *Retry* and pushes nothing
  * (R1-07); one that did pushes the inverse, which puts back exactly the row
- * the write answered with, a read's original date included (task 1.2).
+ * the write answered with, a read's original date included (task 1.2). An issue
+ * unticked in this tab and ticked again gets its old date back, and the toast
+ * says so.
  */
 export async function markPlacement(mark: Mark, undo: MarkUndo): Promise<boolean> {
-  const next = { placementId: mark.placementId, completed: mark.completed };
+  const { placementId, completed } = mark;
+  const kept = completed ? unticked.get(placementId) : undefined;
+  const next = { placementId, completed, ...(kept && { restore: kept }) };
   const res = await postProgress(next).catch(() => null);
   if (!res?.ok) {
     undo.fail({ label: "That didn't save", retry: mark.retry ?? (() => void markPlacement(mark, undo)) });
     return false;
   }
+  const { prior = null } = (await res.json()) as { prior?: PriorRead | null };
+  remember(placementId, completed ? null : prior);
   mark.onSaved?.();
-  const { prior = null } = await res.json();
   // No row before: the inverse unticks. A row before: it goes back as it was.
   const back = prior
     ? { placementId: next.placementId, completed: true, restore: prior }
     : { placementId: next.placementId, completed: false };
   undo.push({
-    label: mark.label,
+    label: kept ? `${mark.label} · old date kept` : mark.label,
     detail: mark.detail,
     undo: async () => {
       if (!(await postProgress(back)).ok) throw new Error("undo failed");
+      remember(placementId, back.completed ? null : kept);
       mark.onUndone?.(back);
     },
   });
   return true;
+}
+
+function remember(placementId: number, read: PriorRead | null | undefined) {
+  if (read) unticked.set(placementId, read);
+  else unticked.delete(placementId);
 }
 
 export type RangeMark = {

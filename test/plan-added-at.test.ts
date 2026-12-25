@@ -11,12 +11,13 @@ import { testSql, truncateAll } from "./db";
 const USER = "test-user";
 /** The Eastern day the writes run on, fixed so which quarters are open (task 5.34) never depends on the clock. */
 const DAY = "2026-12-09";
+const clock = vi.hoisted(() => ({ day: "2026-12-09" }));
 /** An earlier stamp, as a row placed on 2026-10-01 has. */
 const EARLIER = "2026-10-01T16:00:00.000Z";
 
 vi.mock("@/lib/finish-date", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/lib/finish-date")>()),
-  today: () => DAY,
+  today: () => clock.day,
 }));
 vi.mock("@/lib/auth", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/lib/auth")>()),
@@ -237,14 +238,17 @@ describe("the carry and Even out (AC-3)", () => {
 
   it("Even out moves books between quarters and each keeps its stamp; so does its undo", async () => {
     await sql`UPDATE books SET word_count = 300000, word_count_source = 'stated' WHERE id IN ('a', 'b')`;
-    await row("a", "2026-Q1", 1, EARLIER);
-    await row("b", "2026-Q1", 2, null);
+    // Late September, with Q4 open: only the quarter you're in and the later one share out (task 5.68).
+    clock.day = "2026-09-20";
+    await row("a", "2026-Q3", 1, null);
+    await row("b", "2026-Q3", 2, EARLIER);
     const layout = (await w.evenOutQuarters(USER, 2026))!;
+    clock.day = DAY;
     const now = await sql`SELECT book_id, period, added_at FROM reading_plan WHERE user_id = ${USER} ORDER BY book_id`;
-    // Two books of 300k over four quarters: a's midpoint lands in Q2, b's in Q4, so both moved.
-    expect(now.map((r) => [r.book_id, r.period])).toEqual([["a", "2026-Q2"], ["b", "2026-Q4"]]);
-    expect([await stamp("a", "2026-Q2"), await stamp("b", "2026-Q4")]).toEqual([EARLIER, null]);
+    // Two books of 300k over two quarters: b moved.
+    expect(now.map((r) => [r.book_id, r.period])).toEqual([["a", "2026-Q3"], ["b", "2026-Q4"]]);
+    expect([await stamp("a", "2026-Q3"), await stamp("b", "2026-Q4")]).toEqual([null, EARLIER]);
     expect(await w.undoEvenOut(USER, layout)).toBe(true);
-    expect([await stamp("a", "2026-Q1"), await stamp("b", "2026-Q1")]).toEqual([EARLIER, null]);
+    expect([await stamp("a", "2026-Q3"), await stamp("b", "2026-Q3")]).toEqual([null, EARLIER]);
   });
 });

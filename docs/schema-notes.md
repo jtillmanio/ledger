@@ -360,7 +360,11 @@ open quarter (`markQuarterPlanned`); whether *Plan the next quarter* is due is d
 read through `planReminder`), never stored. **`reading_plan.added_at` is when a row entered its
 period** (task 5.38c, D-220): the plan helpers stamp `now()` as a book joins a period (`placeInPlan`,
 `movePlan` into a period it isn't in, 5.35's carry), never on a reorder or *Even out*, and every undo
-puts it back through its token's `addedAt`; a loaded row has none. *Recommended* reads it
+puts it back through its token's `addedAt`; a loaded row has none. **A row whose read is finished stays
+where it was read** when the book is started again (`plan_finished`, D-280): 5.35's carry and
+`inHandIn` skip it, and it counts as read there. **A next book that isn't out is never placed by a
+finish nor offered** by *Or keep going* or the started-series review (`books_not_out`, D-280), and the
+book after it is never taken instead. *Recommended* reads it
 (`plan_suggestions`' `rec_*`). **Below Someday sits Unlisted** (task 1.21, D-83, D-86):
 `book_status.status = 'unlisted'`, a book you have but haven't put on your
 list. It is not a to-read level: `to_read_level` reads only `to_read`, so it has no level and

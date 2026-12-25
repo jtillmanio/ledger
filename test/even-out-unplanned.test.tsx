@@ -75,7 +75,8 @@ it("the Check's fixture (AC-1): the line has the hero's 146k in the quarter befo
   });
   const line = () => container.querySelector('.rb-opt[data-action="even"] .rb-delta')?.textContent;
   await vi.waitFor(() => expect(line()).toBeDefined());
-  // 368k is 92k a quarter: the hero is more than Q2's share, so Q2 is its alone and the other three take the plan.
-  expect(line()).toBe("Q1–Q4: 0 · 368 · 0 · 0 → 92 · 146 · 30 · 100. Same books, same 368k.");
+  // Q1 is over and Two is read, so it stays (5.68): with the hero that is 176k in Q2, more than its share of 368k over
+  // three quarters, and Q3 and Q4 take the other two.
+  expect(line()).toBe("Q1–Q4: 0 · 368 · 0 · 0 → 0 · 176 · 92 · 100. Same books, same 368k.");
   expect(await sql`SELECT * FROM reading_plan ORDER BY book_id`).toEqual(rows);
 });

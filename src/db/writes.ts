@@ -12,7 +12,7 @@ import { START_AFTER_FINISH, startAfterFinish, today, type Finish } from "@/lib/
 import { type Precision, quarterName } from "@/lib/format";
 import type { Kind } from "@/lib/inbox";
 import { bookId, issueSlug, slug } from "@/lib/issue-slug";
-import { evenQuarters } from "@/lib/plan-rail";
+import { evenOut, firstQuarterOf } from "@/lib/plan-rail";
 import { closedReason, DEFAULT_PLAN_OPENS_WEEKS, isQuarterOpen, quarterAfter, quarterOf, quarterOpensOn } from "@/lib/plan-open";
 import { endedQuarter } from "@/lib/quarter-close";
 import { sameRecipe, type RecipeSlot } from "@/lib/plan-recipe";
@@ -2619,20 +2619,24 @@ export async function undoClose(userId: string, moves: PlanMove[]): Promise<bool
   });
 }
 
-/** The ended quarter's books in hand (Reading or Listening, a planned reread being read included), in plan order. */
+/** The ended quarter's books in hand (Reading or Listening, a planned reread being read included), in plan order. The row
+ * of a read finished before you started the book again isn't one: it stays (`plan_finished`, D-280). */
 const inHandIn = (reader: Tx, userId: string, period: Period) =>
   reader.select({ bookId: readingPlan.bookId, ordinal: readingPlan.ordinal, reread: readingPlan.reread, addedAt: readingPlan.addedAt })
     .from(readingPlan)
     .innerJoin(bookStatus, and(eq(bookStatus.userId, readingPlan.userId), eq(bookStatus.bookId, readingPlan.bookId)))
     .innerJoin(books, eq(books.id, readingPlan.bookId))
     .where(and(eq(readingPlan.userId, userId), eq(readingPlan.period, period), isNotNull(readingPlan.ordinal),
-      inArray(bookStatus.status, IN_PROGRESS), isNull(books.deletedAt)))
+      inArray(bookStatus.status, IN_PROGRESS), isNull(books.deletedAt),
+      sql`NOT EXISTS (SELECT 1 FROM plan_finished f WHERE f.user_id = ${readingPlan.userId}
+        AND f.book_id = ${readingPlan.bookId} AND f.period = ${readingPlan.period})`))
     .orderBy(readingPlan.ordinal);
 
 /**
  * *Carry what's in hand* (task 5.35, TASK-213, D-210): when a quarter has ended (`endedQuarter(day)`, the one before the
  * quarter `day` is in), its books Reading or Listening, and a planned reread being read (task 5.26), move into the quarter
- * you're in, to its top in their old order, ahead of what was planned there. Read, Stopped and To read books stay. Run
+ * you're in, to its top in their old order, ahead of what was planned there. Read, Stopped and To read books stay, and so
+ * does the row of a read finished there, once you start the book again. Run
  * by the books dashboard's first render on or after the quarter's first day, once `endedQuarterInHand` says there is
  * something to carry (one cheap read on every other day); running it again finds nothing in hand in the ended quarter,
  * so it changes nothing (derived, never stored). It reads under the plan lock, so two first requests carry once. A book
@@ -2777,16 +2781,29 @@ export async function moveOverage(userId: string, year: number, to: OverageTo): 
 /** A year's quarters as they were (task 2.7): each quarter book with its period and place, which an even-out's undo puts back. */
 export type QuarterLayout = { year: number; rows: { bookId: string; period: Period; ordinal: number }[] };
 
-/** Every row in `year`'s quarters, Q1 to Q4, each in its order, with the words it counts (0 when it counts none). */
+/** Every row in `year`'s quarters, Q1 to Q4, each in its order, with the words it counts (0 when it counts none).
+ * `done`: its read there is over (Read, a reread's own row aside; DNF; or read there and in hand again, `plan_finished`). */
 async function quarterRows(tx: Tx, userId: string, year: number) {
-  return (await tx.execute<{ book_id: string; period: string; ordinal: number; words: number | null }>(sql`
-    SELECT p.book_id, p.period, p.ordinal, w.words
+  return (await tx.execute<{ book_id: string; period: string; ordinal: number; words: number | null; done: boolean }>(sql`
+    SELECT p.book_id, p.period, p.ordinal, w.words,
+           (COALESCE(st.status = 'dnf' OR (st.status = 'read' AND NOT p.reread), false) OR f.book_id IS NOT NULL) AS done
     FROM reading_plan p
+    LEFT JOIN book_status st ON st.user_id = p.user_id AND st.book_id = p.book_id
+    LEFT JOIN plan_finished f ON f.user_id = p.user_id AND f.book_id = p.book_id AND f.period = p.period
     LEFT JOIN plan_book_words w ON w.user_id = p.user_id AND w.book_id = p.book_id AND w.period = p.period
     WHERE p.user_id = ${userId} AND p.period LIKE ${`${year}-Q%`}
     ORDER BY p.period, p.ordinal`)).map((r) => ({
-    bookId: r.book_id, period: r.period, ordinal: Number(r.ordinal), words: Number(r.words ?? 0),
+    bookId: r.book_id, period: r.period, ordinal: Number(r.ordinal), words: Number(r.words ?? 0), done: r.done,
   }));
+}
+
+/** Whether a book is in two of `year`'s quarters (read in one, a reread planned in another, 5.26): *Even out* is then off
+ * (task 5.68), since `evenOutQuarters` writes nothing. */
+export async function inTwoQuarters(userId: string, year: number): Promise<boolean> {
+  const rows = await db.execute(sql`
+    SELECT 1 FROM reading_plan WHERE user_id = ${userId} AND period LIKE ${`${year}-Q%`}
+    GROUP BY book_id HAVING count(*) > 1 LIMIT 1`);
+  return rows.length > 0;
 }
 
 /**
@@ -2818,8 +2835,11 @@ async function layOut(
 /**
  * *Even out the quarters* (task 2.7, D-37): same books, redistributed. The year's quarter books
  * are read Q1 to Q4, each quarter in its order, and the quarters refilled in that sequence, each
- * book going to the quarter its words' midpoint falls in at a quarter of the total each, so the
- * year's order never changes and every quarter stays contiguous from 1. The bare-year lane is left
+ * book going to the quarter its words' midpoint falls in at an even share each, so the
+ * year's order never changes and every quarter stays contiguous from 1. In the year you're in only the
+ * quarter you're in and the later ones take part; every row in a quarter already over stays, a book left unread there
+ * included (5.35's review decides it), and in any quarter a book whose read there is over stays, its words
+ * counting towards that quarter's share (task 5.68, D-280, amending D-148 (5)). The bare-year lane is left
  * as it is. A book in hand you didn't plan (`plan_hand_on`, task 5.45b) stays in the quarter you're
  * in and is never written: its words left take room there, and the planned books even out around it.
  * Answers the layout before, for the undo; null, writing nothing, when a book is in two
@@ -2831,12 +2851,12 @@ export async function evenOutQuarters(userId: string, year: number): Promise<Qua
     const rows = await quarterRows(tx, userId, year);
     if (new Set(rows.map((r) => r.bookId)).size !== rows.length) return null;
     const before: QuarterLayout = { year, rows: rows.map(({ bookId, period, ordinal }) => ({ bookId, period, ordinal })) };
-    if (rows.every((r) => r.words === 0)) return before;
     // The rule is shared with the rebalance sheet's preview (task 2.7, 2 of 2), so what it shows is what this writes.
     const [held] = await tx.execute<{ quarter: number; words: number }>(sql`
       SELECT quarter, COALESCE(SUM(words), 0)::int AS words FROM plan_hand_on(${today()}::date)
       WHERE user_id = ${userId} AND year = ${year} GROUP BY quarter`);
-    const quarters = evenQuarters(rows.map((r) => r.words), held ?? null);
+    const quarters = evenOut(rows.map((r) => ({ words: r.words, quarter: Number(r.period.slice(-1)), done: r.done })),
+      firstQuarterOf(year, today()), held ?? null);
     const wanted = rows.map((r, i) => ({ bookId: r.bookId, period: `${year}-Q${quarters[i]}` }));
     await layOut(tx, userId, rows, wanted, true);
     return before;
@@ -5638,8 +5658,9 @@ const DECK_LEVELS = [
  * nor DNF; its first such book in position order (`follow_queue`'s order: the position, NULLS last, then title
  * and id). A subseries with nothing left falls through to the series, whatever its follow; one with a book left
  * that is `off` (*Not following*) places nothing, and the series' next book isn't placed instead (task 5.46,
- * D-226). That book is placed (`placeDecked`) only when nobody has placed it; anything else places
- * nothing, and never the book after it. Answers the placement and the book's title, or null.
+ * D-226). That book is placed (`placeDecked`) only when nobody has placed it and it is out (`books_not_out`, D-280:
+ * one still to come stays on Coming out, where its date is checked); anything else places nothing, and never the
+ * book after it. Answers the placement and the book's title, or null.
  *
  * It runs before `followFinish`, which takes the follow rows after the plan lock as every undo does, so it reads
  * the follow without its lock and judges what `followFinish` will leave: the first of these levels with a book
@@ -5663,6 +5684,8 @@ async function deckNext(tx: Tx, userId: string, bookId: string): Promise<{ decke
         .where(and(eq(seriesFollows.userId, userId), eq(seriesFollows.seriesId, id)))
       : await tx.select({ state: subseriesFollows.state }).from(subseriesFollows).where(eq(subseriesFollows.subseriesId, id));
     if (follow?.state === "off") return null;
+    const notOut = await tx.execute(sql`SELECT 1 FROM books_not_out(${userId}, ${today()}::date) WHERE book_id = ${next.id}`);
+    if (notOut.length > 0) return null;
     const decked = await placeDecked(tx, userId, next.id);
     return decked && { decked, onDeck: { id: next.id, title: next.title } };
   }

@@ -114,6 +114,36 @@ it("a double tap on a read row keeps the read's date (COM-2)", async () => {
   expect(await storedAt(3)).toBe(before);
 });
 
+it("ticking an issue again after its Undo has gone brings back the date it had, and says so (COM-2, D-280)", async () => {
+  await read(1, 5, "2025-03-02T17:00:00Z");
+  await render();
+  const before = await storedAt(3);
+  const press3 = async () => { await press(box(3)); await wait(); };
+  await press3();
+  expect(await storedAt(3)).toBeNull();
+  await press3();
+  expect(await storedAt(3)).toBe(before);
+  expect(container.querySelector(".toast-label")!.textContent).toBe("#3 read · old date kept");
+  // Undoing that tick unreads it, and the date is still kept for the next one.
+  await press([...container.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === "Undo")!);
+  await wait(400);
+  expect(await storedAt(3)).toBeNull();
+  await press3();
+  expect(await storedAt(3)).toBe(before);
+});
+
+it("an issue never read before is still read today", async () => {
+  await render();
+  await press(box(4));
+  await wait();
+  await press(box(4));
+  await wait();
+  await press(box(4));
+  await wait();
+  // Unticked and ticked, it keeps the moment it was first ticked: today either way.
+  expect(new Date(await storedAt(4)).toDateString()).toBe(new Date().toDateString());
+});
+
 it("ticks refresh the pages behind once you leave, not one by one (COM-3)", async () => {
   await read(1, 5, "2025-03-02T17:00:00Z");
   await render();

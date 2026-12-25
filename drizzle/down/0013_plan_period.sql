@@ -30,6 +30,7 @@ END $$;
 DROP VIEW IF EXISTS "plan_overage";
 DROP VIEW IF EXISTS "plan_capacity";
 DROP VIEW IF EXISTS "plan_book_words";
+DROP VIEW IF EXISTS "plan_finished";
 DROP VIEW IF EXISTS "listed_level";
 DROP VIEW IF EXISTS "to_read_level";
 DROP VIEW IF EXISTS "plan_period";

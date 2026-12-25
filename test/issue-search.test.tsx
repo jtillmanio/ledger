@@ -408,6 +408,20 @@ describe("the API states (AC-4, AC-6)", () => {
     expect(container.querySelector("textarea")!.value).toBe("balder the brave 1-4");
   });
 
+  it("Metron's answer cut short: says to add the year, never that nothing was found (COM-5)", async () => {
+    answer = async () => Response.json({ ...OK, cut: true, catalog: [], metron: [] });
+    render();
+    await submit("thor 337");
+    expect(status().textContent).toContain("Metron has more matches than fit here. Add the year: thor (1966) 337.");
+    expect(status().textContent).not.toContain("Nothing in your catalog");
+    expect(buttonNamed("Type it instead")).toBeTruthy();
+    // Beside results too, whose own fallback line has Type it instead.
+    answer = async () => Response.json({ ...OK, cut: true });
+    await submit("thor 336");
+    expect(status().textContent).toContain("Add the year");
+    expect(status().querySelector("button")).toBeNull();
+  });
+
   it("nothing found, or too many numbers: a status line, and Type it instead", async () => {
     answer = async () => Response.json({ ...OK, catalog: [], metron: [] });
     render();

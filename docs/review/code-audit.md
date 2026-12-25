@@ -55,8 +55,10 @@ Each batch could be one task. Fix them in this order.
 BKD-2 needs no batch: PR #556 fixed it.
 
 **PR #565 fixes batches A to J, apart from MUS-3**, and the double tap in COM-2.
-Its entries below are left as they were found. Batches K to N, MUS-3 and
-COM-2's later re-tick wait for the owner.
+Its entries below are left as they were found. The owner then settled the rest
+(D-280): PR #569 fixes batches K and L, MUS-3, COM-2's later re-tick,
+DBW-3 (roadmap 5.68), COM-4 and COM-5. VIEW-1 is roadmap 8.13 and SHR-3 is 6.47.
+DBW-2 stays as it is.
 
 ## High
 

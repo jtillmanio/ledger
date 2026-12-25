@@ -169,6 +169,14 @@ describe("search thor 337-340 (AC-1)", () => {
     expect(answer.catalog[0]).toMatchObject({ label: "Thor (2020) #1", metronId: 777 });
   });
 
+  it("says when Metron's first page isn't all of it, unless the search names a year (COM-5)", async () => {
+    metron = () => Response.json({ count: 140, next: "https://metron.cloud/api/issue/?page=2", results: [] });
+    expect(await find("thor 1")).toMatchObject({ status: "ok", cut: true, metron: [] });
+    expect((await find("thor (1966) 1")).cut).toBeUndefined();
+    metron = replay;
+    expect((await find("thor 337")).cut).toBeUndefined();
+  });
+
   it("a Metron failure answers error, keeps the catalog's rows, and writes nothing", async () => {
     metron = () => new Response("bad gateway", { status: 502 });
     const answer = await find("thor 336-337");

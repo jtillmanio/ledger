@@ -240,7 +240,8 @@ function StackLabel({ stack, short, lane }: { stack: RailStack; short: boolean; 
 }
 
 const cls = (...names: (string | false)[]) => names.filter(Boolean).join(" ");
-const itemKey = (item: RailItem) => (item.kind === "block" ? item.book.id : `stack-${item.books[0].id}`);
+/** One book can be in a quarter twice: read where it was planned, and in hand again unplanned (D-280), so each has its own key. */
+const itemKey = (item: RailItem) => (item.kind === "stack" ? `stack-${item.books[0].id}` : item.book.unplanned ? `hand-${item.book.id}` : item.book.id);
 
 /** One block or stack, placed along its column by custom properties alone. */
 function Item({ item, length, axis, lane = false, inHand, onPress, pointer }: {
@@ -299,7 +300,7 @@ function Item({ item, length, axis, lane = false, inHand, onPress, pointer }: {
     ? ((item.size / length >= LABEL_SHARE ? 1 : 0) as Fit)
     : null;
   const { phone, desk } = fit === null ? labelFit(item.size) : { phone: fit, desk: fit };
-  const state = book.id === inHand ? "head" : book.status === "read" ? "read" : undefined;
+  const state = book.status === "read" ? "read" : book.id === inHand ? "head" : undefined;
   const classes = cls("qb", item.over && "over", lane && "un", small && "sm");
   const label = (phone > 0 || desk > 0) && (
     <>

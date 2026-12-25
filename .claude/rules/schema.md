@@ -211,7 +211,11 @@ updates both. Where the two disagree, the notes win and it is a bug to fix.
   from On deck alone. **A book joins a quarter only while it is open** (task
   5.34, D-210, D-211; `src/lib/plan-open.ts`): a later one throws
   `ClosedQuarter`, answered with a 409 by every route that writes the plan;
-  undos, reorders and the preview's rolled-back move are never refused. *Done
+  undos, reorders and the preview's rolled-back move are never refused. **A row
+  whose read is finished stays where it was read** when the book is started
+  again (`plan_finished`, D-280): nothing carries it, and it counts as read. **A
+  finish never places a next book that isn't out, and nothing offers it as next**
+  (`books_not_out`). *Done
   planning* is a `quarter_planned` row, for an open quarter only (D-212);
   whether planning is due is derived. **`reading_plan.added_at`** is stamped as
   a row enters its period, never on a reorder, and every undo puts it back

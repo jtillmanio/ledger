@@ -15,7 +15,7 @@ import { acceptedDay } from "../src/lib/format";
 // capacities are whole quarters and stay so once 2027 comes.
 vi.mock("@/lib/finish-date", async (orig) => ({ ...(await orig<typeof import("../src/lib/finish-date")>()), today: () => "2026-06-15" }));
 import {
-  decisionState, dropReadout, evenQuarters, genreHue, handBlocks, HIT_SLACK, hitLift, kWords, labelFit, layoutColumn, layoutLane, periodName, planYear, quarterGroups, railName, roomAhead, stackLabel,
+  decisionState, dropReadout, evenOut, evenQuarters, firstQuarterOf, genreHue, handBlocks, HIT_SLACK, hitLift, kWords, labelFit, layoutColumn, layoutLane, periodName, planYear, quarterGroups, railName, roomAhead, stackLabel,
   stackName, stripFrame, type RailBook,
 } from "../src/lib/plan-rail";
 import { testSql, truncateAll } from "./db";
@@ -987,19 +987,44 @@ describe("a year accepted as a stretch year (task 2.7, 2 of 2; Plan Rail Spec A4
     // 1,000k alone: 250k a quarter.
     expect(evenQuarters(words)).toEqual([1, 2, 3, 3, 4]);
     // 200k fixed in Q2 makes 1,200k, 300k a quarter: Q2 has room for 100k, and no midpoint falls in it.
-    expect(evenQuarters(words, { quarter: 2, words: 200_000 })).toEqual([1, 3, 3, 3, 4]);
+    expect(evenQuarters(words, [{ quarter: 2, words: 200_000 }])).toEqual([1, 3, 3, 3, 4]);
     // Nothing fixed is the rule as it was, and so is a book of unknown words (0).
-    expect(evenQuarters(words, null)).toEqual(evenQuarters(words));
-    expect(evenQuarters(words, { quarter: 2, words: 0 })).toEqual(evenQuarters(words));
+    expect(evenQuarters(words, [])).toEqual(evenQuarters(words));
+    expect(evenQuarters(words, [{ quarter: 2, words: 0 }])).toEqual(evenQuarters(words));
   });
 
   it("a book bigger than an even share has its quarter to itself, and the other three share the rest in order", () => {
     // 600k planned and 900k fixed: 375k a quarter, so the fixed quarter is full and the others take 200k each.
     const words = [100, 100, 100, 100, 100, 100].map((k) => k * 1000);
-    expect(evenQuarters(words, { quarter: 1, words: 900_000 })).toEqual([2, 2, 3, 3, 4, 4]);
-    expect(evenQuarters(words, { quarter: 2, words: 900_000 })).toEqual([1, 1, 3, 3, 4, 4]);
-    expect(evenQuarters(words, { quarter: 4, words: 900_000 })).toEqual([1, 1, 2, 2, 3, 3]);
-    expect(evenQuarters([0, 0], { quarter: 2, words: 900_000 })).toEqual([1, 1]);
+    expect(evenQuarters(words, [{ quarter: 1, words: 900_000 }])).toEqual([2, 2, 3, 3, 4, 4]);
+    expect(evenQuarters(words, [{ quarter: 2, words: 900_000 }])).toEqual([1, 1, 3, 3, 4, 4]);
+    expect(evenQuarters(words, [{ quarter: 4, words: 900_000 }])).toEqual([1, 1, 2, 2, 3, 3]);
+    expect(evenQuarters([0, 0], [{ quarter: 2, words: 900_000 }])).toEqual([1, 1]);
+  });
+
+  it("only the quarter you're in and the later ones share out, and two full quarters are both left alone (task 5.68)", () => {
+    const words = [100, 100, 100, 100].map((k) => k * 1000);
+    expect(evenQuarters(words, [], 3)).toEqual([3, 3, 4, 4]);
+    expect(evenQuarters(words, [], 4)).toEqual([4, 4, 4, 4]);
+    expect(evenQuarters([0, 0], [], 3)).toEqual([3, 3]);
+    // Q2 is over the first share (325k), and without it Q3 is over the next (250k): Q1 and Q4 take 200k each.
+    expect(evenQuarters(words, [{ quarter: 2, words: 550_000 }, { quarter: 3, words: 350_000 }])).toEqual([1, 1, 4, 4]);
+    // Two holds in one quarter count together.
+    expect(evenQuarters(words, [{ quarter: 3, words: 100_000 }, { quarter: 3, words: 100_000 }], 3)).toEqual([3, 4, 4, 4]);
+  });
+
+  it("which of a year's quarters Even out touches: from the one you're in, all of a later year, none of one that is over", () => {
+    expect(["2026-01-01", "2026-03-31", "2026-09-20", "2026-12-31"].map((d) => firstQuarterOf(2026, d))).toEqual([1, 1, 3, 4]);
+    expect([firstQuarterOf(2027, "2026-12-31"), firstQuarterOf(2025, "2026-01-01")]).toEqual([1, 5]);
+  });
+
+  it("evenOut leaves a finished book and a quarter already over as they are, and evens the rest around them (task 5.68)", () => {
+    const row = (quarter: number, k: number, done = false) => ({ quarter, words: k * 1000, done });
+    // Q1's unread book stays; Q3's finished 100k counts to its share: 500k over Q3 and Q4 is 250k each.
+    expect(evenOut([row(1, 100), row(3, 100, true), row(3, 100), row(3, 100), row(3, 200)], 3)).toEqual([1, 3, 3, 4, 4]);
+    // A year that is over, or with nothing of known length to move, is left as it is.
+    expect(evenOut([row(1, 100), row(2, 300)], 5)).toEqual([1, 2]);
+    expect(evenOut([row(3, 0), row(4, 0), row(3, 100, true)], 3)).toEqual([3, 4, 3]);
   });
 
   it("says the day it was accepted as Eastern's day and month, the year added outside this one", () => {

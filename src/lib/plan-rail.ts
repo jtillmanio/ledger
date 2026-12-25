@@ -402,26 +402,32 @@ export function decisionState(year: { plannedWords: number; capacity: number }, 
 }
 
 /**
- * *Even out the quarters* (task 2.7, D-37): given the year's quarter books Q1 to Q4, each quarter in its order,
- * the quarter (1–4) each goes to: the one its words' midpoint falls in at a quarter of the total each. The order
+ * The rule under *Even out the quarters* (task 2.7, D-37): given the words of the books that move, in the year's order,
+ * the quarter (`from` to 4) each goes to: the one its words' midpoint falls in at an even share each. The order
  * never changes and no quarter is skipped mid-run, so every book ahead of another stays ahead of it.
- * `evenOutQuarters` writes it and the rebalance sheet previews it, from this one function.
  *
- * `held` is the words that stay in one quarter whatever moves (task 5.45b): the books in hand you didn't plan
- * (`plan_hand_on`), in the quarter you're in. They count in the total, and the planned books fill what they leave of
- * that quarter's share, so the four totals come out even with them in. When they are more than a share, the
- * quarter is theirs alone and the other three share the planned books.
+ * `held` is the words that stay in a quarter whatever moves (tasks 5.45b, 5.68). They count in the total, and the
+ * books that move fill what they leave of that quarter's share, so the totals come out even with them in. A
+ * quarter that holds a share or more already is left alone, and the others share the books that move.
  */
-export function evenQuarters(words: number[], held: HeldWords | null = null): number[] {
+export function evenQuarters(words: number[], held: HeldWords[] = [], from = 1): number[] {
   const planned = words.reduce((n, w) => n + w, 0);
-  if (planned === 0) return words.map(() => 1);
-  const share = (planned + (held?.words ?? 0)) / 4;
-  const full = held !== null && held.words >= share;
-  // Where each quarter's room for planned books ends, in their running words.
+  if (planned === 0) return words.map(() => from);
+  const kept = [1, 2, 3, 4].map((quarter) => held.filter((h) => h.quarter === quarter).reduce((n, h) => n + h.words, 0));
+  // The quarters with room, and an even share of what they hold and what moves: one that is full is left out, which
+  // lowers the others' share, so it is worked out again until none is. The last is never full, as some words move.
+  let open = [1, 2, 3, 4].filter((quarter) => quarter >= from);
+  let share = 0;
+  for (let full = true; full;) {
+    share = (planned + open.reduce((n, quarter) => n + kept[quarter - 1], 0)) / open.length;
+    const room = open.filter((quarter) => kept[quarter - 1] < share);
+    full = room.length < open.length;
+    open = room;
+  }
+  // Where each quarter's room for the books that move ends, in their running words.
   let end = 0;
   const ends = [1, 2, 3, 4].map((quarter) => {
-    if (quarter === held?.quarter) end += full ? 0 : share - held.words;
-    else end += full ? planned / 3 : share;
+    if (open.includes(quarter)) end += share - kept[quarter - 1];
     return end;
   });
   let run = 0;
@@ -435,6 +441,27 @@ export function evenQuarters(words: number[], held: HeldWords | null = null): nu
 
 /** Words that stay in one quarter (1–4) while the planned books are evened out around them (`evenQuarters`). */
 export type HeldWords = { quarter: number; words: number };
+
+/** The first of `year`'s quarters (1–4) *Even out* touches on `day` (task 5.68): the one you're in, or 1 for a later year. 5, none, for a year that is over. */
+export function firstQuarterOf(year: number, day: string): number {
+  const now = Number(day.slice(0, 4));
+  return year > now ? 1 : year < now ? 5 : Math.ceil(Number(day.slice(5, 7)) / 3);
+}
+
+/**
+ * *Even out the quarters* (tasks 2.7, 5.68; D-37, D-280): the year's quarter books Q1 to Q4, each quarter in its order,
+ * and the quarter each ends in. A book stays where it is when its read there is over (`done`), or when its quarter comes
+ * before `from` (`firstQuarterOf`), and the rest go by `evenQuarters`, around the words that stay: those books', and
+ * `inHand`'s, the books in hand you didn't plan (`plan_hand_on`, task 5.45b). With no words to move, nothing moves.
+ * `evenOutQuarters` writes it and the rebalance sheet previews it, from this one function.
+ */
+export function evenOut(rows: { words: number; quarter: number; done: boolean }[], from: number, inHand: HeldWords | null = null): number[] {
+  const moves = (r: { quarter: number; done: boolean }) => !r.done && r.quarter >= from;
+  const moving = rows.filter(moves);
+  if (moving.every((r) => r.words === 0)) return rows.map((r) => r.quarter);
+  const to = evenQuarters(moving.map((r) => r.words), [...rows.filter((r) => !moves(r)), ...(inHand ? [inHand] : [])], from);
+  return rows.map((r) => (moves(r) ? to.shift()! : r.quarter));
+}
 
 /** Where a dragged block would land (task 2.10, 2 of 2): a quarter with its capacity, or the fifth lane with none. */
 export type DropTarget = {
