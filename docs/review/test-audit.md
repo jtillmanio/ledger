@@ -915,9 +915,12 @@ Added after the first 40: every file of E1, E4, U1, U5 and U7, database writes f
   - Searched only: flagged tests assert stored rows or the response, and no break was run.
 - [x] `test/genre-drop-migration.test.ts`
   - Searched only: nothing flagged.
-- [ ] `test/book-detail-query.test.ts`
-- [ ] `test/watch-list.test.ts`
-- [ ] `test/last-run.test.ts`
+- [x] `test/book-detail-query.test.ts`
+  - Searched only: no break run.
+- [x] `test/watch-list.test.ts`
+  - The removed-title filter is caught. No finding.
+- [x] `test/last-run.test.ts`
+  - Searched only: no break run.
 - [ ] `test/export-tables.test.ts`
 - [ ] `test/book-copies-migration.test.ts`
 - [ ] `test/books-load.test.ts`
