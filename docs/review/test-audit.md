@@ -810,8 +810,11 @@ A text scan of `test/` for weak assertions (`toBeDefined`, truthy checks, `toHav
   - Three breaks: the library list is caught, a re-plan is caught by plan-period.test.ts, the genre counts are not (P6-unlisted-genres).
 - [x] `test/e2e/series.spec.ts` (db-write, undo, plan): count0 ×20 (L204, L229, L309); not.toContain ×2 (L343, L344); expect-in-if/loop ×14 (L423, L427, L649)
   - Searched only: the flagged titles are layout, floor or screen checks, and no test was read in full.
-- [ ] `test/e2e/book-list-search.spec.ts` (db-write, plan): expect-in-if/loop ×25 (L190, L191, L194); count0 ×6 (L191, L197, L209)
-- [ ] `test/e2e/library-genres.spec.ts` (db-write, calibre): expect-in-if/loop ×24 (L93, L96, L97); truthy ×1 (L144); count0 ×6 (L220, L246, L286)
-- [ ] `test/e2e/library-owned.spec.ts` (db-write, undo, calibre): count0 ×4 (L88, L195, L269); expect-in-if/loop ×22 (L227, L228, L229)
+- [x] `test/e2e/book-list-search.spec.ts` (db-write, plan): expect-in-if/loop ×25 (L190, L191, L194); count0 ×6 (L191, L197, L209)
+  - Searched only: the flagged titles are layout, floor or screen checks, and no test was read in full.
+- [x] `test/e2e/library-genres.spec.ts` (db-write, calibre): expect-in-if/loop ×24 (L93, L96, L97); truthy ×1 (L144); count0 ×6 (L220, L246, L286)
+  - Searched only: the flagged titles are layout, floor or screen checks, and no test was read in full.
+- [x] `test/e2e/library-owned.spec.ts` (db-write, undo, calibre): count0 ×4 (L88, L195, L269); expect-in-if/loop ×22 (L227, L228, L229)
+  - Searched only: the flagged titles are layout, floor or screen checks, and no test was read in full.
 - [ ] `test/mockup-music.test.ts` (db-write, undo): expect-in-if/loop ×24 (L91, L97, L98); not.toContain ×6 (L124, L125, L127); toBeDefined ×2 (L179, L196)
 - [ ] `test/plan-page.test.tsx` (db-write, undo, plan, calibre): expect-in-if/loop ×13 (L117, L127, L219); toBeDefined ×5 (L145, L192, L306); not.toContain ×3 (L211, L485, L624); count0 ×8 (L305, L442, L443)
