@@ -3,7 +3,7 @@
 // etl/test_extract.py). What the lines then do is test/book-review.test.ts.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { bookKey, editBookLine, MAX_FIELD, MAX_LINES, parseBookLine, parseBooks } from "../src/lib/book-parse";
+import { bookKey, editBookLine, leftOut, MAX_FIELD, MAX_LINES, parseBookLine, parseBooks } from "../src/lib/book-parse";
 import { bookId } from "../src/lib/issue-slug";
 
 const one = (text: string) => parseBookLine(text, 1)!;
@@ -141,5 +141,20 @@ describe("two columns (task 1.4e)", () => {
     expect(edited).toMatchObject({ line: 1, text: base.text, title: "Piranesi", author: "Susanna Clarke", flag: null });
     expect(edited.cells.title).toBe("Piranesi ");
     expect(editBookLine(base, { title: "Piranesi", author: "  " }).flag).toBe("no_author");
+  });
+});
+
+// The code audit (docs/review/code-audit.md): BKD-3, a numbered list pasted from a table; BKD-4, a paste past the cap.
+describe("a list numbered with a tab after the number", () => {
+  it("drops the number, and still splits two columns", () => {
+    const parsed = parseBooks("1.\tDune - Frank Herbert\n2)\tHyperion - Dan Simmons\n•\tPiranesi - Susanna Clarke\nEmma\tJane Austen");
+    expect(parsed.map((l) => [l.title, l.author])).toEqual([
+      ["Dune", "Frank Herbert"], ["Hyperion", "Dan Simmons"], ["Piranesi", "Susanna Clarke"], ["Emma", "Jane Austen"],
+    ]);
+  });
+
+  it("counts the lines past the cap, blank ones aside", () => {
+    expect(leftOut(Array(MAX_LINES).fill("Dune").join("\n\n"))).toBe(0);
+    expect(leftOut(Array(MAX_LINES + 20).fill("Dune").join("\n\n"))).toBe(20);
   });
 });
