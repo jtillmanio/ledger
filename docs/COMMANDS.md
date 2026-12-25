@@ -61,7 +61,8 @@ npm run perf:server         # every books route's server time against DEVELOPMEN
                             # wave; starts its own next dev on :3150 (stop npm run dev first), waits 6 min idle
                             # before each cold load (~100 min in all), appends the run to docs/perf/books-server-timing.md.
                             # `-- --only top,shelves --idle 0 --label "<name>" --out <file>`; refuses LEDGER_LIVE=true (0.14f)
-npx tsc --noEmit            # typecheck
+npx tsc --noEmit            # typecheck; `npx next typegen` first also checks pages and route handlers against their route
+                            # types, as `next build` does: CI's tests job runs both, and its shards' builds skip theirs (D-279)
 node scripts/tsc-brief.mjs  # the same typecheck, first 10 errors only (the post-edit hook's verify.fast)
 npm run db:generate         # after editing src/db/schema.ts
 npm run db:push             # apply schema.ts to DATABASE_URL with no migration — pre-cutover only, by hand

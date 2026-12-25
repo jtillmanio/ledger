@@ -98,6 +98,10 @@ jobs:
         with: { python-version: "3.12" }
       - run: npm ci
       - run: pip install pandas openpyxl
+      # The one type check in CI: the shards' builds skip theirs (D-279). typegen
+      # first writes the route types `next build` would check pages, layouts and
+      # route handlers against (.next/types), so tsc covers what the build did.
+      - run: npx next typegen
       - run: npx tsc --noEmit
       - run: npm run lint
       - run: npm run test:tokens   # colour tokens: parity, hue distance, on-fill contrast (D-24)
@@ -126,9 +130,10 @@ jobs:
   # The browser suite (task 0.11, D-72): Chromium on the test database, every
   # width, light and dark, with axe, split across shards that each have a
   # PostgreSQL of their own, so the suite's one-database rule (workers: 1)
-  # holds inside each. Every shard builds first: the build is CI's build gate,
-  # and the shard serves it with `next start` (E2E_SERVER), so no route is
-  # compiled on its first request. scripts/e2e.mjs refuses without
+  # holds inside each. Every shard builds first: the build is CI's build gate
+  # (all but its type check, which the `tests` job makes, D-279), and the shard
+  # serves it with `next start` (E2E_SERVER), so no route is compiled on its
+  # first request. scripts/e2e.mjs refuses without
   # TEST_DATABASE_URL; DATABASE_URL exists only for the build, and names nothing.
   # Ten shards (D-143, D-167): the suite's own time divides, against about 1.5
   # minutes of setup each shard repeats; a public repo's runner minutes cost
@@ -181,6 +186,7 @@ jobs:
       - run: npm run build
         env:
           DATABASE_URL: postgresql://build:unused@localhost:5432/build_unused
+          BUILD_SKIP_TYPES: "1"
       # The browser only: the runner image already has the libraries Chromium
       # needs (it ships Google Chrome), and --with-deps fetches 25 MB of fonts
       # from an apt mirror that has taken 13 minutes for one shard.
