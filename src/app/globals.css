@@ -1254,6 +1254,8 @@ body:has(.actionbar){--actionbar-h:68px}               /* 12 + 44 + 12 */
 .planrail[data-settled] .ov{background-color:var(--sunk);background-image:var(--hatch-settled);box-shadow:inset 0 0 0 1.5px var(--muted)}
 /* A stack folds adjacent blocks under 24px: dashed, on --raise, its label centred over it. */
 .qb.stack{background-color:var(--raise);box-shadow:none}
+/* Those rings come after .qb:focus-visible and would hide it. */
+.qb.over:focus-visible,.qb.stack:focus-visible,.planrail[data-settled] .qb.over:focus-visible{box-shadow:var(--focus-ring)}
 .qb.stack::before,.qb.un::before{inset:0;width:auto;z-index:auto;box-sizing:border-box;background:none;border-radius:var(--r-cell)}
 .qb.stack::before{border:1px dashed var(--faint-deco)}
 .qb.stack.over::before{border-color:var(--blocked)}

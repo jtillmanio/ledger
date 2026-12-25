@@ -753,6 +753,21 @@ test("the page passes axe, holds 3:1 for the rail's hatch, rule and edges, and i
     expect(contrast(deco, surface), "outline on the card").toBeGreaterThanOrEqual(3);
   }
 
+  // Keyboard focus shows on a block past the rule and on a stack, whose own ring (or none) must not hide it, and past
+  // the rule in an accepted year too, where the ring is grey (5.45b).
+  const brand = await colour("--brand");
+  const focused = async (sel: string) => {
+    const el = page.locator(`.planrail ${sel}`).first();
+    await el.focus();
+    return el.evaluate((node) => getComputedStyle(node).boxShadow);
+  };
+  expect.soft(await focused("button.qb.over"), "past the rule").toContain(`${brand} 0px 0px 0px 4px`);
+  expect.soft(await focused("button.qb.stack:not(.over)"), "a stack").toContain(`${brand} 0px 0px 0px 4px`);
+  await page.locator(".planrail").evaluate((el) => el.setAttribute("data-settled", ""));
+  expect.soft(await focused("button.qb.over"), "past the rule, accepted").toContain(`${brand} 0px 0px 0px 4px`);
+  await page.locator(".planrail").evaluate((el) => el.removeAttribute("data-settled"));
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+
   // Over capacity is amber with its words, never colour alone and never red.
   await expect(page.locator(`.qcol[data-period="${q(1)}"] .qfoot .bdg.bl`).first()).toHaveText(/\d+k/);
   await expect(page.locator(`button.plan-sum[data-period="${q(3)}"] .bdg`)).toHaveClass(/\bbl\b|\bdn\b/);
