@@ -1353,9 +1353,12 @@ These belonged to areas whose first-pass auditors wrote break jobs but no report
   - Searched only: no break run.
 - [x] `test/release-check.test.ts`
   - Both release-date swap guards are caught. Strong.
-- [ ] `test/covers.test.tsx`
-- [ ] `test/plan-recipe.test.ts`
-- [ ] `test/look-back-card.test.tsx`
+- [x] `test/covers.test.tsx`
+  - Searched only: no break run.
+- [x] `test/plan-recipe.test.ts`
+  - Three breaks in the recipe checks: all caught. Strong.
+- [x] `test/look-back-card.test.tsx`
+  - Searched only: no break run.
 - [ ] `test/universes-list.test.tsx`
 - [ ] `test/plan-view.test.tsx`
 - [ ] `test/finish-series-screen.test.tsx`
