@@ -1121,9 +1121,12 @@ Added after the first 40: every file of E1, E4, U1, U5 and U7, database writes f
   - Searched only: a small tooling or component test, no break run.
 - [x] `test/env-files.test.ts`
   - Searched only: a small tooling or component test, no break run.
-- [ ] `test/test-db-jit.test.ts`
-- [ ] `test/no-prefetched-handlers.test.ts`
-- [ ] `test/eslint-ignores.test.ts`
+- [x] `test/test-db-jit.test.ts`
+  - Searched only: a tooling, layout or harness check, no break run.
+- [x] `test/no-prefetched-handlers.test.ts`
+  - Searched only: a tooling, layout or harness check, no break run.
+- [x] `test/eslint-ignores.test.ts`
+  - Searched only: a tooling, layout or harness check, no break run.
 - [ ] `test/e2e/tab-row.spec.ts`
 - [ ] `test/e2e/routes.spec.ts`
 - [ ] `test/e2e/harness.spec.ts`
