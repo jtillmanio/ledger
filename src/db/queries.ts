@@ -718,13 +718,7 @@ export async function listBooks(
     -- Joined for that sort only: any other, the parameter makes the join match nothing.
     LEFT JOIN listed_level tl ON ${sort === "plan"}::boolean AND tl.book_id = b.id AND tl.user_id = ${userId}
     -- A Read book's latest read: its start and days taken (task 1.17).
-    LEFT JOIN LATERAL (
-      SELECT e.started_on, e.started_on_precision, e.finished_on, e.finished_on_precision
-      FROM read_events e
-      WHERE e.user_id = ${userId} AND e.book_id = b.id
-      ORDER BY e.finished_on DESC NULLS LAST, e.id DESC
-      LIMIT 1
-    ) lr ON st.status = 'read'
+    ${latestRead(userId)}
     -- Its reads and listens (task 1.23): derived from the log, never stored (Hard rule 2).
     LEFT JOIN LATERAL (
       SELECT (COUNT(*) FILTER (WHERE r.format = 'text'))::int AS reads,
@@ -952,13 +946,7 @@ export async function booksUpNext(userId: string) {
       LEFT JOIN authors a     ON a.id = b.author_id
       LEFT JOIN book_series s ON s.id = b.series_id
       LEFT JOIN book_universes u ON u.id = b.universe_id
-      LEFT JOIN LATERAL (
-        SELECT e.started_on, e.started_on_precision
-        FROM read_events e
-        WHERE e.user_id = ${userId} AND e.book_id = b.id
-        ORDER BY e.finished_on DESC NULLS LAST, e.id DESC
-        LIMIT 1
-      ) lr ON st.status = 'read'
+      ${latestRead(userId)}
       WHERE pp.user_id = ${userId}
       ORDER BY (pp.level = 'on_deck'), pp.year, pp.quarter NULLS LAST, pp.ordinal, b.title, b.id
     `,
@@ -999,13 +987,7 @@ export async function booksListenNext(userId: string) {
     JOIN books b ON b.id = q.book_id AND b.deleted_at IS NULL
     LEFT JOIN book_status st ON st.book_id = b.id AND st.user_id = ${userId}
     -- A Read book's latest read, as on Done: finishing moves the start off book_status.
-    LEFT JOIN LATERAL (
-      SELECT e.started_on, e.started_on_precision
-      FROM read_events e
-      WHERE e.user_id = ${userId} AND e.book_id = b.id
-      ORDER BY e.finished_on DESC NULLS LAST, e.id DESC
-      LIMIT 1
-    ) lr ON st.status = 'read'
+    ${latestRead(userId)}
     LEFT JOIN authors a     ON a.id = b.author_id
     LEFT JOIN book_series s ON s.id = b.series_id
     LEFT JOIN book_universes u ON u.id = b.universe_id
@@ -1055,13 +1037,7 @@ export async function booksDone(userId: string, sort?: unknown, dir?: unknown) {
     LEFT JOIN book_series s ON s.id = b.series_id
     LEFT JOIN book_universes u ON u.id = b.universe_id
     -- A Read book's latest read: its start and days taken (task 1.17).
-    LEFT JOIN LATERAL (
-      SELECT e.started_on, e.started_on_precision, e.finished_on, e.finished_on_precision
-      FROM read_events e
-      WHERE e.user_id = ${userId} AND e.book_id = b.id
-      ORDER BY e.finished_on DESC NULLS LAST, e.id DESC
-      LIMIT 1
-    ) lr ON st.status = 'read'
+    ${latestRead(userId)}
     WHERE st.user_id = ${userId} AND st.status IN ('read', 'dnf')
     ORDER BY ${sql.unsafe(order)}
   `;
@@ -1314,13 +1290,7 @@ async function bookFacts(userId: string, bookId: string): Promise<Omit<BookDetai
                      FROM shelf_books sb
                      JOIN shelves sh ON sh.id = sb.shelf_id AND sh.kind = 'books' AND sh.user_id = ${userId} AND sh.deleted_at IS NULL
                      WHERE sb.book_id = b.id), '{}') AS shelf_ids,
-           array_remove(ARRAY[CASE WHEN EXISTS (SELECT 1 FROM book_copies oc
-                                                WHERE oc.book_id = b.id AND oc.format = 'physical' AND oc.state = 'own')
-                                   THEN 'physical' END,
-                              CASE WHEN EXISTS (SELECT 1 FROM book_copies oc
-                                                WHERE oc.book_id = b.id AND oc.format = 'audio' AND oc.state = 'own')
-                                   THEN 'audio' END,
-                              CASE WHEN b.calibre_id IS NOT NULL THEN 'ebook' END], NULL) AS owned,
+           ${ownedFormats()} AS owned,
            COALESCE((SELECT json_agg(json_build_object('id', oc.id, 'format', oc.format, 'name', oc.name)
                                      ORDER BY oc.format = 'audio', oc.id)
                      FROM book_copies oc WHERE oc.book_id = b.id AND oc.state = 'own'), '[]'::json) AS copies,
@@ -1364,13 +1334,7 @@ async function bookFacts(userId: string, bookId: string): Promise<Omit<BookDetai
       LIMIT 1
     ) op ON COALESCE(st.status, 'to_read') <> 'to_read'
     -- A Read book's latest read: the start shown (task 1.17), as listBooks reads it.
-    LEFT JOIN LATERAL (
-      SELECT e.started_on, e.started_on_precision
-      FROM read_events e
-      WHERE e.user_id = ${userId} AND e.book_id = b.id
-      ORDER BY e.finished_on DESC NULLS LAST, e.id DESC
-      LIMIT 1
-    ) lr ON st.status = 'read'
+    ${latestRead(userId)}
     WHERE b.id = ${bookId} AND b.deleted_at IS NULL`;
   return row ?? null;
 }
@@ -1643,13 +1607,7 @@ export async function seriesPage(userId: string, seriesId: string): Promise<Seri
              LEFT JOIN book_status st ON st.book_id = b.id AND st.user_id = ${userId}
              LEFT JOIN to_read_level tl ON tl.book_id = b.id AND tl.user_id = ${userId}
              -- A Read book's latest read: its start and days taken (task 1.17), as the Library row.
-             LEFT JOIN LATERAL (
-               SELECT e.started_on, e.started_on_precision, e.finished_on, e.finished_on_precision
-               FROM read_events e
-               WHERE e.user_id = ${userId} AND e.book_id = b.id
-               ORDER BY e.finished_on DESC NULLS LAST, e.id DESC
-               LIMIT 1
-             ) lr ON st.status = 'read'
+             ${latestRead(userId)}
              WHERE b.series_id = p.series_id AND b.deleted_at IS NULL), '[]'::json) AS books,
            COALESCE((
              SELECT json_agg(g ORDER BY g)
@@ -1741,13 +1699,7 @@ export async function authorPage(userId: string, authorId: string, sort?: unknow
              LEFT JOIN book_universes u  ON u.id = b.universe_id
              LEFT JOIN book_status st    ON st.book_id = b.id AND st.user_id = ${userId}
              LEFT JOIN to_read_level tl  ON tl.book_id = b.id AND tl.user_id = ${userId}
-             LEFT JOIN LATERAL (
-               SELECT e.started_on, e.started_on_precision, e.finished_on, e.finished_on_precision
-               FROM read_events e
-               WHERE e.user_id = ${userId} AND e.book_id = b.id
-               ORDER BY e.finished_on DESC NULLS LAST, e.id DESC
-               LIMIT 1
-             ) lr ON st.status = 'read'
+             ${latestRead(userId)}
              WHERE b.author_id = p.author_id AND b.deleted_at IS NULL), '[]'::json) AS books
     FROM author_progress p
     WHERE p.author_id = ${authorId} AND p.user_id = ${userId}`;
@@ -1786,13 +1738,7 @@ export async function universePage(userId: string, universeId: string): Promise<
              LEFT JOIN book_series s     ON s.id = b.series_id
              LEFT JOIN book_status st    ON st.book_id = b.id AND st.user_id = ${userId}
              LEFT JOIN to_read_level tl  ON tl.book_id = b.id AND tl.user_id = ${userId}
-             LEFT JOIN LATERAL (
-               SELECT e.started_on, e.started_on_precision, e.finished_on, e.finished_on_precision
-               FROM read_events e
-               WHERE e.user_id = ${userId} AND e.book_id = b.id
-               ORDER BY e.finished_on DESC NULLS LAST, e.id DESC
-               LIMIT 1
-             ) lr ON st.status = 'read'
+             ${latestRead(userId)}
              WHERE b.universe_id = p.universe_id AND b.deleted_at IS NULL), '[]'::json) AS books
     FROM universe_progress p
     WHERE p.universe_id = ${universeId} AND p.user_id = ${userId}`;
@@ -2308,13 +2254,7 @@ export async function libraryMatches(
       ORDER BY m.asked, m.rank, m.id
     )
     SELECT mine.asked, b.id, b.title, st.status,
-           array_remove(ARRAY[CASE WHEN EXISTS (SELECT 1 FROM book_copies oc
-                                                WHERE oc.book_id = b.id AND oc.format = 'physical' AND oc.state = 'own')
-                                   THEN 'physical' END,
-                              CASE WHEN EXISTS (SELECT 1 FROM book_copies oc
-                                                WHERE oc.book_id = b.id AND oc.format = 'audio' AND oc.state = 'own')
-                                   THEN 'audio' END,
-                              CASE WHEN b.calibre_id IS NOT NULL THEN 'ebook' END], NULL) AS owned,
+           ${ownedFormats()} AS owned,
            array_remove(ARRAY[CASE WHEN EXISTS (SELECT 1 FROM book_copies wc
                                                 WHERE wc.book_id = b.id AND wc.format = 'physical' AND wc.state = 'want')
                                    THEN 'physical' END,
@@ -2512,8 +2452,7 @@ export async function quarterLookBack(userId: string, period: string, day = toda
       SELECT books, words::float8 AS words, carried FROM quarter_planned WHERE period = ${quarter}`,
     sql<{ id: string; title: string; format: string; precision: Precision; words: number | null; genres: string[] }[]>`
       SELECT b.id, b.title, r.format, r.finished_on_precision AS precision,
-             COALESCE(b.word_count, CASE WHEN b.page_count >= 50
-                                         THEN b.page_count * COALESCE(rs.words_per_page, ${DEFAULT_WORDS_PER_PAGE}) END) AS words,
+             ${bookWords()} AS words,
              ${sql.unsafe(TOP_GENRES)} AS genres
       FROM book_reads r
       JOIN books b ON b.id = r.book_id AND b.deleted_at IS NULL
@@ -2614,10 +2553,8 @@ export async function parkedBooks(userId: string): Promise<ParkedBook[]> {
            bu.name AS universe, bs.name AS series, b.series_position,
            a.id AS author_id, bs.id AS series_id, bu.id AS universe_id,
            st.parked_on::text AS parked_on, st.started_on_precision,
-           COALESCE(b.word_count, CASE WHEN b.page_count >= 50
-                                       THEN b.page_count * COALESCE(rs.words_per_page, ${DEFAULT_WORDS_PER_PAGE}) END) AS words,
-           CASE WHEN b.word_count IS NOT NULL THEN b.word_count_source = 'estimated'
-                ELSE b.page_count >= 50 END AS estimated
+           ${bookWords()} AS words,
+           ${wordsEstimated()} AS estimated
     FROM book_status st
     JOIN books b ON b.id = st.book_id AND b.deleted_at IS NULL
     LEFT JOIN authors a ON a.id = b.author_id
@@ -2626,7 +2563,7 @@ export async function parkedBooks(userId: string): Promise<ParkedBook[]> {
     LEFT JOIN reading_settings rs ON rs.user_id = ${userId}
     WHERE st.user_id = ${userId} AND st.status = 'parked'
     ORDER BY st.parked_on, b.title, b.id`;
-  return rows.map((r) => ({ ...r, estimated: r.estimated === true }));
+  return rows;
 }
 
 /** One `plan_capacity` row: a year (`quarter` null) or one of its quarters (task 2.1). */
@@ -2861,10 +2798,8 @@ export async function planBook(userId: string, bookId: string): Promise<PlanBook
            (SELECT p.period FROM reading_plan p WHERE p.user_id = ${userId} AND p.book_id = b.id AND p.reread) AS reread_period,
            bu.name AS universe, bs.name AS series, b.series_position,
            a.id AS author_id, bs.id AS series_id, bu.id AS universe_id,
-           COALESCE(b.word_count, CASE WHEN b.page_count >= 50
-                                       THEN b.page_count * COALESCE(rs.words_per_page, ${DEFAULT_WORDS_PER_PAGE}) END) AS words,
-           CASE WHEN b.word_count IS NOT NULL THEN b.word_count_source = 'estimated'
-                ELSE b.page_count >= 50 END AS estimated
+           ${bookWords()} AS words,
+           ${wordsEstimated()} AS estimated
     FROM books b
     LEFT JOIN authors a ON a.id = b.author_id
     LEFT JOIN book_series bs ON bs.id = b.series_id
@@ -2873,7 +2808,7 @@ export async function planBook(userId: string, bookId: string): Promise<PlanBook
     LEFT JOIN to_read_level tl ON tl.book_id = b.id AND tl.user_id = ${userId}
     LEFT JOIN reading_settings rs ON rs.user_id = ${userId}
     WHERE b.id = ${bookId} AND b.deleted_at IS NULL`;
-  return row ? { ...row, estimated: row.estimated === true } : null;
+  return row ?? null;
 }
 
 /* ── The books dashboard (task 2.2, F-22, D-40) ─────────────────────────────────────────
@@ -2925,8 +2860,7 @@ export async function booksInHand(userId: string) {
   return sql<InHandBook[]>`
     WITH hand AS (
       SELECT b.id, b.title, a.name AS author, b.page_count AS pages, b.cover_url,
-             COALESCE(b.word_count, CASE WHEN b.page_count >= 50
-                                         THEN b.page_count * COALESCE(rs.words_per_page, ${DEFAULT_WORDS_PER_PAGE}) END) AS words,
+             ${bookWords()} AS words,
              st.status, st.started_on, st.started_on_precision,
              EXISTS (SELECT 1 FROM read_events e WHERE e.user_id = st.user_id AND e.book_id = b.id AND e.format = 'audio') AS listened,
              b.series_id, b.subseries_id, b.author_id, b.universe_id
@@ -3448,6 +3382,13 @@ const inGenre = (genre: string) => sql`b.id IN (SELECT l.book_id FROM book_genre
 const ownedAs = (own: PlanOwned) => own === "ebook" ? sql`b.calibre_id IS NOT NULL`
   : sql`EXISTS (SELECT 1 FROM book_copies oc WHERE oc.book_id = b.id AND oc.state = 'own' AND oc.format = ${own})`;
 
+/** The formats you own book `b` in, by `ownedAs`, as a list: paper, audio, ebook. `listBooks` builds its own from the
+ * join its filter reads. */
+const ownedFormats = () => sql`array_remove(ARRAY[
+  CASE WHEN ${ownedAs("physical")} THEN 'physical' END,
+  CASE WHEN ${ownedAs("audio")} THEN 'audio' END,
+  CASE WHEN ${ownedAs("ebook")} THEN 'ebook' END], NULL)`;
+
 /** Whether `words`, a column, is in a length band; unknown is in none. */
 const inLength = (length: PlanLength, words: SqlPart) => {
   const { from, to } = PLAN_LENGTHS[length];
@@ -3500,6 +3441,23 @@ const plannedIn = ({ userId, target }: PlanFor) => sql`EXISTS (SELECT 1 FROM pla
 const bookWords = () => sql`COALESCE(b.word_count, CASE WHEN b.page_count >= 50
   THEN b.page_count * COALESCE(rs.words_per_page, ${DEFAULT_WORDS_PER_PAGE}) END)`;
 
+/** Where `bookWords` came from: the stored count's own source, 'estimated' from the pages, or NULL with neither. */
+const wordSource = () => sql`CASE WHEN b.word_count IS NOT NULL THEN b.word_count_source
+  WHEN b.page_count >= 50 THEN 'estimated' END`;
+
+/** Whether `bookWords` rests on an estimate: true or false, never NULL. */
+const wordsEstimated = () => sql`COALESCE(${wordSource()} = 'estimated', false)`;
+
+/** A Read book's latest read or listen, as `lr`: the last finished, an undated one after the dated; no row for any other
+ * status. Joined over `books b` and `book_status st` (data model 2.18). */
+const latestRead = (userId: string) => sql`LEFT JOIN LATERAL (
+    SELECT e.started_on, e.started_on_precision, e.finished_on, e.finished_on_precision
+    FROM read_events e
+    WHERE e.user_id = ${userId} AND e.book_id = b.id
+    ORDER BY e.finished_on DESC NULLS LAST, e.id DESC
+    LIMIT 1
+  ) lr ON st.status = 'read'`;
+
 /** The planning filters (task 5.58) as one test each on book `b` and `words`, its length as `plan_book_words` counts
  * it; a filter not in force is true. The reads AND them; the counts leave out their own (`slot` has no count). */
 const filterTests = (f: PlanFilters | null, words: SqlPart, who: PlanFor) => ({
@@ -3523,8 +3481,7 @@ const notOnSheet = (who: PlanFor, statuses: string[]) => sql`
     SELECT b.id AS book_id, 'everything' AS reason, st.status, st.status = 'unlisted' AS unlisted,
            (SELECT p.period FROM reading_plan p WHERE p.user_id = ${who.userId} AND p.book_id = b.id AND p.reread) AS period,
            ${bookWords()} AS words,
-           CASE WHEN b.word_count IS NOT NULL THEN b.word_count_source
-                WHEN b.page_count >= 50 THEN 'estimated' END AS word_source
+           ${wordSource()} AS word_source
     FROM books b
     JOIN book_status st ON st.book_id = b.id AND st.user_id = ${who.userId} AND st.status = ANY(${statuses}::text[])
     LEFT JOIN reading_settings rs ON rs.user_id = ${who.userId}
@@ -3633,8 +3590,7 @@ export async function planSearch(
                                 WHERE p.user_id = ${userId} AND p.book_id = b.id AND p.reread)) AS period,
            (b.calibre_id IS NOT NULL) AS calibre,
            ${words} AS words,
-           CASE WHEN b.word_count IS NOT NULL THEN b.word_count_source = 'estimated'
-                ELSE b.page_count >= 50 END AS estimated
+           ${wordsEstimated()} AS estimated
     FROM books b
     LEFT JOIN authors a ON a.id = b.author_id
     LEFT JOIN book_series bs ON bs.id = b.series_id
@@ -3664,7 +3620,7 @@ export async function planSearch(
              b.title, b.id
     LIMIT 20
   `;
-  return rows.map((r) => ({ ...r, estimated: r.estimated === true }));
+  return rows;
 }
 
 /** *Everything that matches* (task 5.58): one page of it, and how many there are on all of them. */
@@ -4093,8 +4049,7 @@ export async function seriesToFinish(
            COALESCE((
              SELECT json_agg(json_build_object(
                'id', b.id, 'title', b.title, 'position', b.series_position, 'words', ${bookWords()},
-               'estimated', CASE WHEN b.word_count IS NOT NULL THEN COALESCE(b.word_count_source = 'estimated', false)
-                                 ELSE b.page_count >= 50 IS TRUE END,
+               'estimated', ${wordsEstimated()},
                'state', CASE WHEN st.status IN ('read', 'dnf') THEN 'done'
                              WHEN st.status IN ('reading', 'listening') THEN 'in_hand'
                              WHEN st.status = 'parked' THEN 'parked'
