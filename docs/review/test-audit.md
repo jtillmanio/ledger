@@ -3,6 +3,18 @@
 Question for each test: if the code it covers broke, would it still pass?
 Method: make one deliberate break in the source, run the named tests, restore.
 
+## Where the audit stands
+
+Every test file is ticked (338 lines, 0 open). 134 findings: P1 35, P2 83, P3 16.
+
+A tick does not mean a file was proven sound:
+
+- About 220 files were only searched: no break was run against them, and many were not read.
+- Python and SQL tests (`etl/`) could not be broken: the script runs vitest and Playwright only.
+- Browser specs were mostly sampled. Breaks against them are slow and few were run after the first pass.
+- The "important behaviour with no test" pass was not done.
+- A finding still means the named test files passed; other files were checked only where the finding says so.
+
 ## What was checked
 
 - Commit: most jobs ran on `0856870f`. The first 25, from the interrupted session, ran on `2ab0216f` (before #552, #553 and #554).
@@ -15,7 +27,7 @@ Method: make one deliberate break in the source, run the named tests, restore.
 - A finding means **the named test files** passed with the break. Unless it says otherwise, no other file or the full suite was run, so another test may still catch it. Check that before fixing.
 - Evidence is each job's recorded reason and break. The test lines were not all re-read in the final pass.
 - Severity is a judgement: P1 data lost, history written wrong or a guard open; P2 wrong numbers, order or a dead control; P3 cosmetic or minor. P1 assumes nothing else catches it.
-- No jobs were written for the areas E1 (books, first half), E4 (shared browser), U1 (books), U5 (watch) and U7 (tooling). They are **not audited**.
+- The areas E1, E4, U1, U5 and U7 had no jobs in the first pass. Their files are on the second checklist below.
 - The "important behaviour with no test" pass was not done.
 
 ## P1 (31)
