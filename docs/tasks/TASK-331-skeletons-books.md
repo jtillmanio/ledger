@@ -1,7 +1,7 @@
 ---
 id: TASK-331
 title: 6.39 Every loading skeleton draws what its screen draws (2 of 3) — books
-status: Draft
+status: Ready
 depends_on: [TASK-330]
 size: M
 model: sonnet

@@ -1,7 +1,7 @@
 ---
 id: TASK-330
 title: 6.39 Every loading skeleton draws what its screen draws (1 of 3) — the comparison, comics and the shared screens
-status: Draft
+status: Ready
 depends_on: []
 size: M
 model: opus

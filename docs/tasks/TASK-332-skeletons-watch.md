@@ -1,7 +1,7 @@
 ---
 id: TASK-332
 title: 6.39 Every loading skeleton draws what its screen draws (3 of 3) — watch
-status: Draft
+status: Ready
 depends_on: [TASK-331]
 size: M
 model: sonnet
