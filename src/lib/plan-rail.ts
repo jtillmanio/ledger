@@ -348,18 +348,35 @@ export function decisionState(year: { plannedWords: number; capacity: number }, 
  * the quarter (1–4) each goes to: the one its words' midpoint falls in at a quarter of the total each. The order
  * never changes and no quarter is skipped mid-run, so every book ahead of another stays ahead of it.
  * `evenOutQuarters` writes it and the rebalance sheet previews it, from this one function.
+ *
+ * `held` is the words that stay in one quarter whatever moves (task 5.45b): the books in hand you didn't plan
+ * (`plan_hand_on`), in the quarter you're in. They count in the total, and the planned books fill what they leave of
+ * that quarter's share, so the four totals come out even with them in. When they are more than a share, the
+ * quarter is theirs alone and the other three share the planned books.
  */
-export function evenQuarters(words: number[]): number[] {
-  const total = words.reduce((n, w) => n + w, 0);
-  if (total === 0) return words.map(() => 1);
-  const share = total / 4;
+export function evenQuarters(words: number[], held: HeldWords | null = null): number[] {
+  const planned = words.reduce((n, w) => n + w, 0);
+  if (planned === 0) return words.map(() => 1);
+  const share = (planned + (held?.words ?? 0)) / 4;
+  const full = held !== null && held.words >= share;
+  // Where each quarter's room for planned books ends, in their running words.
+  let end = 0;
+  const ends = [1, 2, 3, 4].map((quarter) => {
+    if (quarter === held?.quarter) end += full ? 0 : share - held.words;
+    else end += full ? planned / 3 : share;
+    return end;
+  });
   let run = 0;
   return words.map((w) => {
-    const quarter = Math.min(3, Math.floor((run + w / 2) / share)) + 1;
+    const middle = run + w / 2;
     run += w;
-    return quarter;
+    const at = ends.findIndex((e) => middle < e);
+    return at === -1 ? 4 : at + 1;
   });
 }
+
+/** Words that stay in one quarter (1–4) while the planned books are evened out around them (`evenQuarters`). */
+export type HeldWords = { quarter: number; words: number };
 
 /** Where a dragged block would land (task 2.10, 2 of 2): a quarter with its capacity, or the fifth lane with none. */
 export type DropTarget = {
