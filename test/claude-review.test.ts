@@ -2,7 +2,7 @@
 // fails the job when no real review ran.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { changesCode, describeRun, judgeRun, parseLog, readRun, REVIEW_WORKFLOW, reviewModel, reviewPrompt } from "../scripts/lib/claude-review.mjs";
+import { changesCode, describeRun, judgeRun, parseLog, readRun, REVIEW_WORKFLOW, reviewModel, reviewPrompt, shellFiles } from "../scripts/lib/claude-review.mjs";
 
 const CODE = ["src/lib/date.ts"];
 const PROSE = ["docs/STATUS.md", "CLAUDE.md"];
@@ -48,6 +48,39 @@ describe("the check after the review", () => {
     ["the comment was denied", [...diff(), ...read(), ...comment({ error: true })], "nothing was posted on the pull request"],
   ])("fails when %s", (_, messages, problem) => {
     expect(judgeRun([...messages, end], CODE).problems).toEqual([problem]);
+  });
+
+  it("counts a file printed from the shell, as the runner's reviews do, and names the tools", () => {
+    const tracked = new Set(["src/lib/date.ts"]);
+    const cat = call("Bash", { command: "cat src/lib/date.ts" });
+    expect(judgeRun([...diff(), ...cat, ...comment(), end], CODE, tracked)).toEqual({ ok: true, problems: [], note: null });
+    expect(describeRun([...diff(), ...cat, ...comment(), end], CODE, tracked)).toContain("- Tools: Bash 3");
+    const unread = "no file was opened, so the code around the change was not read";
+    const denied = call("Bash", { command: "cat src/lib/date.ts" }, { error: true });
+    expect(judgeRun([...diff(), ...denied, ...comment(), end], CODE, tracked).problems).toEqual([unread]);
+    const saved = call("Bash", { command: "gh pr diff 1 > /tmp/pr.diff; cat /tmp/pr.diff" });
+    expect(judgeRun([...saved, ...comment(), end], CODE, tracked).problems).toEqual([unread]);
+  });
+
+  it("counts a file once, by its full path or from the root", () => {
+    const start = { type: "system", subtype: "init", cwd: "/work/ledger" };
+    const full = call("Read", { file_path: "/work/ledger/src/lib/date.ts" });
+    const cat = call("Bash", { command: "cat src/lib/date.ts" });
+    expect(readRun([start, ...full, ...cat], new Set(["src/lib/date.ts"])).filesRead).toBe(1);
+  });
+
+  it.each([
+    ["cat a.ts b.ts", ["a.ts", "b.ts"]],
+    ["cd /w && sed -n '1,80p;90,99p' /w/a.ts | head -50", ["a.ts"]],
+    ["head -n 40 ./a.ts 2>/dev/null; tail -5 \"b.ts\"", ["a.ts", "b.ts"]],
+    ["for f in a.ts b.ts; do echo $f; cat \"$f\"; done", ["a.ts", "b.ts"]],
+    ["for f in a.ts b.ts; do wc -l $f; done; cat c.ts", []],
+    ["gh pr diff 1 -- a.ts | head -200", []],
+    ["grep -n date a.ts; rg date b.ts; wc -l a.ts", []],
+    ["echo cat a.ts", []],
+    ["cat other.txt > a.ts", []],
+  ])("reads the files out of `%s`", (command, files) => {
+    expect(shellFiles(command, new Set(["a.ts", "b.ts"]), "/w")).toEqual(files);
   });
 
   it("lets Sonnet check the rules alone when only prose changed", () => {
