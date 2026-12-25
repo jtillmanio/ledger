@@ -1363,9 +1363,12 @@ These belonged to areas whose first-pass auditors wrote break jobs but no report
   - Searched only: no break run.
 - [x] `test/plan-view.test.tsx`
   - Searched only: no break run.
-- [ ] `test/finish-series-screen.test.tsx`
-- [ ] `test/music-schema.test.ts`
-- [ ] `test/listen-queue.test.ts`
+- [x] `test/finish-series-screen.test.tsx`
+  - Searched only: no break run.
+- [x] `test/music-schema.test.ts`
+  - Searched only: no break run.
+- [x] `test/listen-queue.test.ts`
+  - Three breaks: two caught here, the third by parked.test.ts. No finding.
 - [ ] `test/plan-reminder.test.ts`
 - [ ] `test/audiobooks.test.ts`
 - [ ] `test/author-universe-pages.test.ts`
