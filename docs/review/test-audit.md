@@ -881,9 +881,12 @@ Added after the first 40: every file of E1, E4, U1, U5 and U7, database writes f
   - The newest-watch undo guard is caught. A future watch day is not refused by any test (P8-watch-future).
 - [x] `test/schema-additions.test.ts`
   - Searched only: flagged tests assert the response or stored rows, and no break was run.
-- [ ] `test/person.test.ts`
-- [ ] `test/queries.test.ts`
-- [ ] `test/query-budget.test.ts`
+- [x] `test/person.test.ts`
+  - Searched only: flagged tests assert stored rows or the response, and no break was run.
+- [x] `test/queries.test.ts`
+  - Searched only: nothing flagged.
+- [x] `test/query-budget.test.ts`
+  - Searched only: nothing flagged.
 - [ ] `test/watch-parked.test.ts`
 - [ ] `test/book-position.test.ts`
 - [ ] `test/book-name.test.ts`
