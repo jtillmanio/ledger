@@ -943,8 +943,10 @@ Added after the first 40: every file of E1, E4, U1, U5 and U7, database writes f
   - Searched only: the flagged tests are floor, motion or gesture checks. No break run.
 - [x] `test/e2e/start-dates.spec.ts`
   - Sampled: it checks the stored rows as well as the screen. No finding.
-- [ ] `test/e2e/author-universe.spec.ts`
-- [ ] `test/e2e/listen-queue.spec.ts`
+- [x] `test/e2e/author-universe.spec.ts`
+  - Searched only: the flagged tests are floor, motion or gesture checks. No break run.
+- [x] `test/e2e/listen-queue.spec.ts`
+  - Sampled: it checks the stored rows as well as the screen. No finding.
 - [ ] `test/e2e/new-shelf.spec.ts`
 - [ ] `test/e2e/add-books-owned.spec.ts`
 - [ ] `test/e2e/parked.spec.ts`
