@@ -1051,9 +1051,12 @@ Added after the first 40: every file of E1, E4, U1, U5 and U7, database writes f
   - Searched only: no break run.
 - [x] `test/e2e-budget.test.ts`
   - Searched only: no break run.
-- [ ] `test/book-review.test.ts`
-- [ ] `test/copy-pass.test.ts`
-- [ ] `test/branch-drift.test.ts`
+- [x] `test/book-review.test.ts`
+  - Searched only: no break run.
+- [x] `test/copy-pass.test.ts`
+  - Searched only: no break run.
+- [x] `test/branch-drift.test.ts`
+  - Searched only: no break run.
 - [ ] `test/owner-checklist.test.ts`
 - [ ] `test/book-parse.test.ts`
 - [ ] `test/control-states.test.ts`
