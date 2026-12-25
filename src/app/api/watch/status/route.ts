@@ -10,13 +10,14 @@ export const runtime = "nodejs";
 
 /**
  * Set a film's, a show's or a season's status (task 8.3, TASK-186):
- * `{ titleId | seasonId, status?, watchedOn?, rating?, notes? }`. Only the fields sent are written.
+ * `{ titleId | seasonId, status?, watchedOn?, rewatch?, rating?, notes? }`. Only the fields sent are written.
  *
  * - A film takes `to_watch | watching | watched | dropped`, a season `to_watch | watching | watched`, and
  *   a show's own row only `dropped`, or `null` to clear it: its other states are derived from its seasons
  *   (`show_progress`, 2.20), so `watching` or `watched` on a show is a 400.
- * - `watched` appends a `watch_events` row: the log. On something already watched it is a rewatch, whose
- *   `rewatch_of` is the previous watch, and the status row stays as it is. `watchedOn` goes only with
+ * - `watched` appends a `watch_events` row: the log. On something already watched, `rewatch: true` (*Watched
+ *   again*) appends one whose `rewatch_of` is the previous watch, and the status row stays as it is; without it
+ *   nothing is logged, so a mark sent twice is one watch (`change.appended` is null). `watchedOn` goes only with
  *   `watched`: a day (Eastern, D-67) not after today, `null` when unknown, today when left out.
  * - `rating` is 0.5 to 5 in half steps, `null` clears it; `notes` is text or `null`.
  *
@@ -27,7 +28,7 @@ export async function POST(req: Request) {
   if (!(await apiUserId())) return unauthorized();
   const body = await req.json().catch(() => null);
   if (typeof body !== "object" || body === null) return bad("the body is a JSON object");
-  const { titleId, seasonId, status, watchedOn, rating, notes } = body as Record<string, unknown>;
+  const { titleId, seasonId, status, watchedOn, rewatch, rating, notes } = body as Record<string, unknown>;
 
   const target = asTarget(titleId, seasonId);
   if (!target) return bad("send one of titleId or seasonId");
@@ -35,6 +36,7 @@ export async function POST(req: Request) {
   if (!(watchedOn === undefined || watchedOn === null || (isDay(watchedOn) && !isFuture(watchedOn)))) {
     return bad("watchedOn is a day, not after today, or null");
   }
+  if (!(rewatch === undefined || typeof rewatch === "boolean")) return bad("rewatch is true or false");
   if (!(rating === undefined || rating === null || isRating(rating))) return bad("rating is 0.5 to 5 in half steps");
   if (!(notes === undefined || notes === null || typeof notes === "string")) return bad("notes is text or null");
   if (status === undefined && rating === undefined && notes === undefined) return bad("nothing to write");
@@ -42,7 +44,7 @@ export async function POST(req: Request) {
   let change;
   try {
     // Each field is checked above: its type is what WatchInput says.
-    change = await saveWatchStatus({ target, status, watchedOn, rating, notes } as WatchInput);
+    change = await saveWatchStatus({ target, status, watchedOn, rewatch, rating, notes } as WatchInput);
   } catch (e) {
     if (e instanceof RefusedWatch) return bad(e.message);
     throw e;

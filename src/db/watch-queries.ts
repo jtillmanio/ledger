@@ -1034,14 +1034,15 @@ export type DoneRow = {
   rating: number | null;
 };
 
-/** A *Stopped* row: a dropped film or show; a show's `watched_seasons` says how far it got (NULL on a film). */
+/** A *Stopped* row: a dropped film or show; a show's `last_watched` is its highest season watched, how far it got (NULL on a film,
+ * or with none watched). A number, not a count: a season can be skipped. */
 export type StoppedRow = {
   kind: "tv" | "movie";
   id: string;
   name: string;
   poster_path: string | null;
   release_year: number | null;
-  watched_seasons: number | null;
+  last_watched: number | null;
 };
 
 export type WatchDone = { done: DoneRow[]; stopped: StoppedRow[] };
@@ -1072,12 +1073,15 @@ export async function watchDone(): Promise<WatchDone> {
       LEFT JOIN title_status ts ON ts.title_id = t.id
       WHERE sp.state = 'watched'
     ), stopped AS (
-      SELECT 'movie' AS kind, t.id, t.name, t.poster_path, t.release_year, NULL::int AS watched_seasons
+      SELECT 'movie' AS kind, t.id, t.name, t.poster_path, t.release_year, NULL::int AS last_watched
       FROM titles t
       JOIN title_status ts ON ts.title_id = t.id AND ts.status = 'dropped'
       WHERE t.kind = 'movie' AND t.deleted_at IS NULL
       UNION ALL
-      SELECT 'tv', t.id, t.name, t.poster_path, t.release_year, sp.watched_seasons
+      SELECT 'tv', t.id, t.name, t.poster_path, t.release_year,
+             (SELECT MAX(s.season_number) FROM seasons s
+              JOIN season_status ss ON ss.season_id = s.id AND ss.status = 'watched'
+              WHERE s.title_id = t.id AND s.season_number >= 1)
       FROM show_progress sp
       JOIN titles t ON t.id = sp.title_id
       WHERE sp.state = 'dropped'
@@ -1089,7 +1093,7 @@ export async function watchDone(): Promise<WatchDone> {
               ORDER BY watched_on DESC NULLS LAST, lower(name), id), '[]'::json) FROM done) AS done,
       (SELECT COALESCE(json_agg(json_build_object(
                 'kind', kind, 'id', id, 'name', name, 'poster_path', poster_path, 'release_year', release_year,
-                'watched_seasons', watched_seasons)
+                'last_watched', last_watched)
               ORDER BY lower(name), id), '[]'::json) FROM stopped) AS stopped
   `;
   return row;

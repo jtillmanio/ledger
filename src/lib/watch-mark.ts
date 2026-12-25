@@ -42,8 +42,10 @@ export async function markWatched(mark: WatchMark, undo: MarkUndo, refresh: () =
     undo.fail({ label: `${mark.label} didn't save`, retry: () => void markWatched(mark, undo, refresh) });
     return false;
   }
-  const { change } = (await res.json()) as { change: unknown };
+  const { change } = (await res.json()) as { change: { appended: number | null } };
   refresh();
+  // Already watched (a second tap before the page redrew): the first mark's Undo is the one to keep.
+  if (change.appended === null) return true;
   undo.push({
     label: mark.label,
     undo: async () => {

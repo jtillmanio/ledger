@@ -298,7 +298,7 @@ describe("the inbox note the add came from (AC-3)", () => {
 
     const seen = await add({ kind: "tv", tmdbId: TWO.id, watchedThrough: 1 });
     // A rewatch logged since: the add's event is no longer the season's newest.
-    expect((await send(statusApi, "POST", { seasonId: `tv-${TWO.id}-s1`, status: "watched" })).status).toBe(200);
+    expect((await send(statusApi, "POST", { seasonId: `tv-${TWO.id}-s1`, status: "watched", rewatch: true })).status).toBe(200);
     expect((await undo(seen.body.change)).status).toBe(409);
     expect(await sql`SELECT count(*)::int AS n FROM watch_events WHERE season_id = ${`tv-${TWO.id}-s1`}`).toEqual([{ n: 2 }]);
   });
@@ -309,7 +309,7 @@ describe("the inbox note the add came from (AC-3)", () => {
     expect(marked.body.created).toBe(false);
     const s1 = `tv-${THREE.id}-s1`;
     // A rewatch leaves the status row exactly as the add wrote it, and appends a second watch.
-    expect((await send(statusApi, "POST", { seasonId: s1, status: "watched" })).status).toBe(200);
+    expect((await send(statusApi, "POST", { seasonId: s1, status: "watched", rewatch: true })).status).toBe(200);
     expect(await sql`SELECT status, watched_on FROM season_status WHERE season_id = ${s1}`).toEqual([{ status: "watched", watched_on: null }]);
     expect((await undo(marked.body.change)).status).toBe(409);
     expect(await sql`SELECT count(*)::int AS n FROM watch_events WHERE season_id = ${s1}`).toEqual([{ n: 2 }]);
