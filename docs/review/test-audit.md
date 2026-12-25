@@ -760,6 +760,24 @@ Run on `e441d8a3`. Each file was searched for weak tests and only those were rea
 - Evidence: a watch day can't be after today. With the break: 44 passed, 0 failed (baseline 44 passed).
 - Fix: Send tomorrow as watchedOn and expect 400 with nothing written.
 
+### P9-pos-undo-status (P3)
+
+- Files: `test/book-position.test.ts`; break at `src/db/writes.ts:1379`
+- Evidence: undo of a position refuses once the book is no longer in progress. With the break: 19 passed, 0 failed (baseline 19 passed).
+- Fix: Set a position, mark the book DNF, undo the position, expect 409.
+
+### P9-name-undo-changed (P2)
+
+- Files: `test/book-name.test.ts`; break at `src/db/writes.ts:4248`
+- Evidence: undo of a rename refuses once only a by-hand flag or the author changed since. With the break: 15 passed, 0 failed (baseline 15 passed).
+- Fix: Change only the author after a rename, undo, expect refusal.
+
+### P9-name-undo-taken (P2)
+
+- Files: `test/book-name.test.ts`; break at `src/db/writes.ts:4253`
+- Evidence: undo of a rename refuses when another book has taken the old name. With the break: 15 passed, 0 failed (baseline 15 passed).
+- Fix: Give another book the old name, undo the rename, expect refusal.
+
 ## Files to review next: weak patterns
 
 A text scan of `test/` for weak assertions (`toBeDefined`, truthy checks, `toHaveCount(0)`, `not.toContain`, `expect` inside `if` or loops, swallowed errors). Files touching database writes, undo, plan or Calibre come first. These are **leads, not findings**: many loops and absence checks are correct.
@@ -887,9 +905,12 @@ Added after the first 40: every file of E1, E4, U1, U5 and U7, database writes f
   - Searched only: nothing flagged.
 - [x] `test/query-budget.test.ts`
   - Searched only: nothing flagged.
-- [ ] `test/watch-parked.test.ts`
-- [ ] `test/book-position.test.ts`
-- [ ] `test/book-name.test.ts`
+- [x] `test/watch-parked.test.ts`
+  - Searched only: flagged tests assert stored rows or the response, and no break was run.
+- [x] `test/book-position.test.ts`
+  - The position undo does not test a book that left progress (P9-pos-undo-status).
+- [x] `test/book-name.test.ts`
+  - Four breaks: the spelling and Keep mine guards are caught, two undo guards are not.
 - [ ] `test/library-sort.test.ts`
 - [ ] `test/genre-drop-migration.test.ts`
 - [ ] `test/book-detail-query.test.ts`
