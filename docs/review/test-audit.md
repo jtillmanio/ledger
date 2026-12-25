@@ -911,8 +911,10 @@ Added after the first 40: every file of E1, E4, U1, U5 and U7, database writes f
   - The position undo does not test a book that left progress (P9-pos-undo-status).
 - [x] `test/book-name.test.ts`
   - Four breaks: the spelling and Keep mine guards are caught, two undo guards are not.
-- [ ] `test/library-sort.test.ts`
-- [ ] `test/genre-drop-migration.test.ts`
+- [x] `test/library-sort.test.ts`
+  - Searched only: flagged tests assert stored rows or the response, and no break was run.
+- [x] `test/genre-drop-migration.test.ts`
+  - Searched only: nothing flagged.
 - [ ] `test/book-detail-query.test.ts`
 - [ ] `test/watch-list.test.ts`
 - [ ] `test/last-run.test.ts`
