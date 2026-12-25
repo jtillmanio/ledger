@@ -95,7 +95,7 @@ C, D, G and H all change `writes.ts`, so do those one after another.
   `:2513`, `:2615`, `:2862`, `:2926`. The matching "is it an estimate" test has no
   helper: `:2617`, `:2864`, `:3632`, `:4092`.
 - **What:** the rule (your count, else pages times words per page from 50 pages up,
-  D-94) can change in one place and not in the others. The estimate tests already
+  D-94 and D-115) can change in one place and not in the others. The estimate tests already
   differ: `:4092` always answers true or false, the other three can answer NULL.
 - **Fix:** call `bookWords()` in the four queries and add `wordsEstimated()` beside
   it. Check what reads the NULL before making it false.
@@ -365,12 +365,12 @@ C, D, G and H all change `writes.ts`, so do those one after another.
 - **Checks that a row is unchanged before an undo** each compare different fields. A
   shared helper would hide that.
 
-**Two possible bugs, for the code audit.** Neither was analysed, and
-`code-audit.md` doesn't mention them:
-- `src/db/writes.ts:4047`: a new book's estimated words have no 50-page floor, unlike
-  `bookWords()` and D-94.
-- `src/db/calibre-sync.ts:176`: `isId` has no upper limit, so an id that is too large
-  would reach Postgres.
+- **A new book's stored estimate has no 50-page floor** (`writes.ts:4047`), unlike
+  `bookWords()`. That is D-115: a stored estimate is trusted whatever the page count.
+
+**One possible bug, for the code audit.** It was not analysed, and `code-audit.md`
+doesn't mention it: `isId` in `src/db/calibre-sync.ts:176` has no upper limit, so an
+id that is too large would reach Postgres.
 
 **Not read in full:** `writeDestination`, `undoCopies`, `planRun`, `shiftPlan`,
 `parsePlanMove`, the end of `takeReads`, and, beyond searches, `backfill.ts`,
