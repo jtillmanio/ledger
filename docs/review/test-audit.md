@@ -1493,8 +1493,10 @@ These belonged to areas whose first-pass auditors wrote break jobs but no report
   - Searched only: no break run.
 - [x] `test/shelves-page.test.tsx`
   - Searched only: no break run.
-- [ ] `test/year-chips.test.tsx`
-- [ ] `test/release-date.test.ts`
+- [x] `test/year-chips.test.tsx`
+  - Searched only: no break run.
+- [x] `test/release-date.test.ts`
+  - Three breaks: two caught here, the third by release-check.test.ts. No finding.
 - [ ] `test/list-totals.test.tsx`
 - [ ] `test/quarter-close-ui.test.ts`
 - [ ] `test/kit-guards.test.ts`
