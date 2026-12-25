@@ -688,6 +688,12 @@ Run on `e441d8a3`. Each file was searched for weak tests and only those were rea
 - Evidence: no add-undo test plans the created book since. With the break: 92 passed, 0 failed (baseline 92 passed).
 - Fix: Add a book to a shelf, plan it, undo, expect 409. (For a Someday add an earlier plan check already refuses.)
 
+### P3-draft-over-empty (P3)
+
+- Files: `test/plan-draft.test.ts`; break at `src/lib/plan-draft.ts:250`
+- Evidence: over is null with nothing picked. With the break: 62 passed, 0 failed (baseline 62 passed).
+- Fix: Draft with a negative room and nothing kept; expect over to be null.
+
 ## Files to review next: weak patterns
 
 A text scan of `test/` for weak assertions (`toBeDefined`, truthy checks, `toHaveCount(0)`, `not.toContain`, `expect` inside `if` or loops, swallowed errors). Files touching database writes, undo, plan or Calibre come first. These are **leads, not findings**: many loops and absence checks are correct.
@@ -714,9 +720,12 @@ A text scan of `test/` for weak assertions (`toBeDefined`, truthy checks, `toHav
   - Sampled: it checks stored values as well as the screen. No finding.
 - [x] `test/e2e/parked-review.spec.ts` (db-write, undo, plan): count0 ×19 (L183, L188, L209); expect-in-if/loop ×46 (L305, L308, L311)
   - Sampled: it checks stored values as well as the screen. No finding.
-- [ ] `test/plan-draft.test.ts` (db-write, undo, plan): expect-in-if/loop ×47 (L104, L128, L129); truthy ×1 (L128); not.toContain ×3 (L131, L520, L521)
-- [ ] `test/e2e/settings.spec.ts` (db-write, undo, plan): expect-in-if/loop ×40 (L76, L78, L79); count0 ×6 (L80, L94, L499); truthy ×1 (L532); not.toContain ×5 (L989, L1006, L1118)
-- [ ] `test/e2e/thumb-bar.spec.ts` (db-write, undo, plan): expect-in-if/loop ×44 (L70, L71, L74); count0 ×5 (L105, L112, L214)
+- [x] `test/plan-draft.test.ts` (db-write, undo, plan): expect-in-if/loop ×47 (L104, L128, L129); truthy ×1 (L128); not.toContain ×3 (L131, L520, L521)
+  - Six breaks in the draft logic: five caught, one not (P3-draft-over-empty). Strong.
+- [x] `test/e2e/settings.spec.ts` (db-write, undo, plan): expect-in-if/loop ×40 (L76, L78, L79); count0 ×6 (L80, L94, L499); truthy ×1 (L532); not.toContain ×5 (L989, L1006, L1118)
+  - Sampled: it checks stored values as well as the screen. No finding.
+- [x] `test/e2e/thumb-bar.spec.ts` (db-write, undo, plan): expect-in-if/loop ×44 (L70, L71, L74); count0 ×5 (L105, L112, L214)
+  - Sampled: it checks stored values as well as the screen. No finding.
 - [ ] `test/e2e/plan-reminder.spec.ts` (db-write, undo, plan): expect-in-if/loop ×42 (L157, L159, L160); toBeDefined ×1 (L188); not.toContain ×2 (L224, L284); count0 ×5 (L225, L262, L268)
 - [ ] `test/mockup-copies.test.ts` (undo, plan): expect-in-if/loop ×43 (L65, L68, L69); toBeDefined ×6 (L95, L119, L146); not.toContain ×13 (L127, L129, L148)
 - [ ] `test/e2e/watch-detail.spec.ts` (db-write): expect-in-if/loop ×55 (L196, L197, L198); count0 ×9 (L197, L198, L259); truthy ×1 (L309); toBeDefined ×1 (L403)
