@@ -1073,9 +1073,12 @@ Added after the first 40: every file of E1, E4, U1, U5 and U7, database writes f
   - Searched only: no break run.
 - [x] `test/book-choice.test.ts`
   - Searched only: no break run.
-- [ ] `test/task-script.test.ts`
-- [ ] `test/loading-states.test.tsx`
-- [ ] `test/where-to-watch-screen.test.tsx`
+- [x] `test/task-script.test.ts`
+  - Searched only: no break run.
+- [x] `test/loading-states.test.tsx`
+  - Searched only: no break run.
+- [x] `test/where-to-watch-screen.test.tsx`
+  - Searched only: no break run.
 - [ ] `test/migrations-check.test.ts`
 - [ ] `test/db-refresh.test.ts`
 - [ ] `test/lazy-imports.test.ts`
