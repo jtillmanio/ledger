@@ -1433,9 +1433,12 @@ These belonged to areas whose first-pass auditors wrote break jobs but no report
   - Searched only: no break run.
 - [x] `test/audited-queries.test.tsx`
   - Searched only: no break run.
-- [ ] `test/dnf-reason.test.ts`
-- [ ] `test/not-out-yet.test.ts`
-- [ ] `test/plan-opens-setting.test.tsx`
+- [x] `test/dnf-reason.test.ts`
+  - Both reason-undo guards are caught. Strong.
+- [x] `test/not-out-yet.test.ts`
+  - Searched only: no break run.
+- [x] `test/plan-opens-setting.test.tsx`
+  - Searched only: no break run.
 - [ ] `test/pace-settings.test.tsx`
 - [ ] `test/even-out-over.test.ts`
 - [ ] `test/place-them-quarters.test.tsx`
