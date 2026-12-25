@@ -825,9 +825,12 @@ A text scan of `test/` for weak assertions (`toBeDefined`, truthy checks, `toHav
 
 Added after the first 40: every file of E1, E4, U1, U5 and U7, database writes first.
 
-- [ ] `test/books-dashboard.test.ts`
-- [ ] `test/paste-books.test.tsx`
-- [ ] `test/books-bulk.test.ts`
+- [x] `test/books-dashboard.test.ts`
+  - Searched only: tests flagged here assert the response or the screen, and no break was run.
+- [x] `test/paste-books.test.tsx`
+  - Searched only: tests flagged here assert the response or the screen, and no break was run.
+- [x] `test/books-bulk.test.ts`
+  - Searched only: tests flagged here assert the response or the screen, and no break was run.
 - [ ] `test/book-detail.test.tsx`
 - [ ] `test/book-copies.test.ts`
 - [ ] `test/library-page.test.tsx`
