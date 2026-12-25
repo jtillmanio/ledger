@@ -1455,9 +1455,12 @@ These belonged to areas whose first-pass auditors wrote break jobs but no report
   - Searched only: no test read in full, no break run.
 - [x] `test/e2e/place-them.spec.ts`
   - Searched only: no test read in full, no break run.
-- [ ] `test/e2e/plan-rail-drag.spec.ts`
-- [ ] `test/e2e/person.spec.ts`
-- [ ] `test/e2e/watch-status.spec.ts`
+- [x] `test/e2e/plan-rail-drag.spec.ts`
+  - Searched only: no test read in full, no break run.
+- [x] `test/e2e/person.spec.ts`
+  - Searched only: no test read in full, no break run.
+- [x] `test/e2e/watch-status.spec.ts`
+  - Searched only: no test read in full, no break run.
 - [ ] `test/e2e/where-to-watch.spec.ts`
 - [ ] `test/e2e/on-deck-next.spec.ts`
 - [ ] `test/e2e/status-covers.spec.ts`
