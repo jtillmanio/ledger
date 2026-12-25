@@ -802,6 +802,12 @@ Run on `e441d8a3`. Each file was searched for weak tests and only those were rea
 - Evidence: an over-long author or series is flagged, not only a title. With the break: 25 passed, 0 failed (baseline 25 passed).
 - Fix: Paste a line with a 301-character author and another with a long series; expect too_long.
 
+### P18-mig-new-nodown (P3)
+
+- Files: `test/migrations-check.test.ts`; break at `scripts/lib/migrations.mjs:106`
+- Evidence: a new destructive migration without a down file is labelled so. With the break: 12 passed, 0 failed (baseline 12 passed).
+- Fix: Describe a destructive migration with no down tag and expect the NO down file label.
+
 ## Files to review next: weak patterns
 
 A text scan of `test/` for weak assertions (`toBeDefined`, truthy checks, `toHaveCount(0)`, `not.toContain`, `expect` inside `if` or loops, swallowed errors). Files touching database writes, undo, plan or Calibre come first. These are **leads, not findings**: many loops and absence checks are correct.
@@ -1079,8 +1085,10 @@ Added after the first 40: every file of E1, E4, U1, U5 and U7, database writes f
   - Searched only: no break run.
 - [x] `test/where-to-watch-screen.test.tsx`
   - Searched only: no break run.
-- [ ] `test/migrations-check.test.ts`
-- [ ] `test/db-refresh.test.ts`
+- [x] `test/migrations-check.test.ts`
+  - Five breaks in the migration checker: four caught, one not (P18-mig-new-nodown).
+- [x] `test/db-refresh.test.ts`
+  - Searched only: no break run.
 - [ ] `test/lazy-imports.test.ts`
 - [ ] `test/book-place.test.tsx`
 - [ ] `test/book-list-sort.test.ts`
