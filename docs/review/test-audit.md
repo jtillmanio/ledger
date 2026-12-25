@@ -726,8 +726,10 @@ A text scan of `test/` for weak assertions (`toBeDefined`, truthy checks, `toHav
   - Sampled: it checks stored values as well as the screen. No finding.
 - [x] `test/e2e/thumb-bar.spec.ts` (db-write, undo, plan): expect-in-if/loop ×44 (L70, L71, L74); count0 ×5 (L105, L112, L214)
   - Sampled: it checks stored values as well as the screen. No finding.
-- [ ] `test/e2e/plan-reminder.spec.ts` (db-write, undo, plan): expect-in-if/loop ×42 (L157, L159, L160); toBeDefined ×1 (L188); not.toContain ×2 (L224, L284); count0 ×5 (L225, L262, L268)
-- [ ] `test/mockup-copies.test.ts` (undo, plan): expect-in-if/loop ×43 (L65, L68, L69); toBeDefined ×6 (L95, L119, L146); not.toContain ×13 (L127, L129, L148)
+- [x] `test/e2e/plan-reminder.spec.ts` (db-write, undo, plan): expect-in-if/loop ×42 (L157, L159, L160); toBeDefined ×1 (L188); not.toContain ×2 (L224, L284); count0 ×5 (L225, L262, L268)
+  - Sampled: it checks stored values as well as the screen. No finding.
+- [x] `test/mockup-copies.test.ts` (undo, plan): expect-in-if/loop ×43 (L65, L68, L69); toBeDefined ×6 (L95, L119, L146); not.toContain ×13 (L127, L129, L148)
+  - Checks the design mockup, not app source, so there is no user-facing break to try. No finding.
 - [ ] `test/e2e/watch-detail.spec.ts` (db-write): expect-in-if/loop ×55 (L196, L197, L198); count0 ×9 (L197, L198, L259); truthy ×1 (L309); toBeDefined ×1 (L403)
 - [ ] `test/plan-suggestions.test.ts` (db-write, plan, calibre): not.toContain ×37 (L141, L152, L153); expect-in-if/loop ×23 (L153, L210, L211); toBeDefined ×1 (L361); truthy ×1 (L896)
 - [ ] `test/mockup-plan-sheet.test.ts` (db-write, undo, plan): expect-in-if/loop ×35 (L62, L82, L83); not.toContain ×13 (L84, L143, L171); toBeDefined ×2 (L231, L276)
