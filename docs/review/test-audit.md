@@ -816,5 +816,7 @@ A text scan of `test/` for weak assertions (`toBeDefined`, truthy checks, `toHav
   - Searched only: the flagged titles are layout, floor or screen checks, and no test was read in full.
 - [x] `test/e2e/library-owned.spec.ts` (db-write, undo, calibre): count0 ×4 (L88, L195, L269); expect-in-if/loop ×22 (L227, L228, L229)
   - Searched only: the flagged titles are layout, floor or screen checks, and no test was read in full.
-- [ ] `test/mockup-music.test.ts` (db-write, undo): expect-in-if/loop ×24 (L91, L97, L98); not.toContain ×6 (L124, L125, L127); toBeDefined ×2 (L179, L196)
-- [ ] `test/plan-page.test.tsx` (db-write, undo, plan, calibre): expect-in-if/loop ×13 (L117, L127, L219); toBeDefined ×5 (L145, L192, L306); not.toContain ×3 (L211, L485, L624); count0 ×8 (L305, L442, L443)
+- [x] `test/mockup-music.test.ts` (db-write, undo): expect-in-if/loop ×24 (L91, L97, L98); not.toContain ×6 (L124, L125, L127); toBeDefined ×2 (L179, L196)
+  - Checks the design mockup, not app source. No finding.
+- [x] `test/plan-page.test.tsx` (db-write, undo, plan, calibre): expect-in-if/loop ×13 (L117, L127, L219); toBeDefined ×5 (L145, L192, L306); not.toContain ×3 (L211, L485, L624); count0 ×8 (L305, L442, L443)
+  - Searched only. See U2-page-suggest-past and U3-plan-page-carry.
