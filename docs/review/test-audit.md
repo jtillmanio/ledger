@@ -666,13 +666,38 @@ Method: make one deliberate break in the source, run the named tests, restore.
 - Evidence: the progress meter is not --ready. With the break: 150 passed, 0 failed (baseline 150 passed).
 - Fix: Assert the meter rule uses --ready.
 
+## Second pass: files from the checklist
+
+Run on `e441d8a3`. Each file was searched for weak tests and only those were read, so a tick means "searched and sampled", not "every test read". The same limits apply as above.
+
+### N1-add-undo-notes (P1)
+
+- Files: `test/add-book.test.ts`; break at `src/db/writes.ts:4383`
+- Evidence: add undo is tried with a rating given since, never a note. With the break: 92 passed, 0 failed (baseline 92 passed).
+- Fix: Add a note to the added book's status, undo, expect 409 and the note kept.
+
+### N1-add-undo-shelved (P1)
+
+- Files: `test/add-book.test.ts`; break at `src/db/writes.ts:4445`
+- Evidence: no add-undo test puts the created book on a shelf since. With the break: 92 passed, 0 failed (baseline 92 passed).
+- Fix: Add a book to Someday, put it on a shelf, undo, expect 409 and the book kept.
+
+### N1-add-undo-planned (P2)
+
+- Files: `test/add-book.test.ts`; break at `src/db/writes.ts:4445`
+- Evidence: no add-undo test plans the created book since. With the break: 92 passed, 0 failed (baseline 92 passed).
+- Fix: Add a book to a shelf, plan it, undo, expect 409. (For a Someday add an earlier plan check already refuses.)
+
 ## Files to review next: weak patterns
 
 A text scan of `test/` for weak assertions (`toBeDefined`, truthy checks, `toHaveCount(0)`, `not.toContain`, `expect` inside `if` or loops, swallowed errors). Files touching database writes, undo, plan or Calibre come first. These are **leads, not findings**: many loops and absence checks are correct.
 
-- [ ] `test/e2e/plan-sheet.spec.ts` (db-write, undo, plan): expect-in-if/loop ×87 (L257, L270, L360); count0 ×60 (L262, L268, L270); not.toContain ×3 (L394, L1462, L1554); truthy ×1 (L585)
-- [ ] `test/e2e/book-detail.spec.ts` (db-write, undo, plan, calibre): expect-in-if/loop ×66 (L190, L191, L192); count0 ×25 (L200, L201, L219); not.toContain ×4 (L582, L701, L830)
-- [ ] `test/add-book.test.ts` (db-write, undo, plan, calibre): count0 ×2 (L170, L861); expect-in-if/loop ×70 (L307, L498, L499); not.toContain ×12 (L434, L447, L470)
+- [x] `test/e2e/plan-sheet.spec.ts` (db-write, undo, plan): expect-in-if/loop ×87 (L257, L270, L360); count0 ×60 (L262, L268, L270); not.toContain ×3 (L394, L1462, L1554); truthy ×1 (L585)
+  - Sampled the stretch-year, Not now and Unlisted tests: they check the database or the screen properly. No new finding (see E2-suggest-least-room).
+- [x] `test/e2e/book-detail.spec.ts` (db-write, undo, plan, calibre): expect-in-if/loop ×66 (L190, L191, L192); count0 ×25 (L200, L201, L219); not.toContain ×4 (L582, L701, L830)
+  - Sampled the note, copy and shelf tests: each reads the stored rows after Undo. No finding.
+- [x] `test/add-book.test.ts` (db-write, undo, plan, calibre): count0 ×2 (L170, L861); expect-in-if/loop ×70 (L307, L498, L499); not.toContain ×12 (L434, L447, L470)
+  - Three add-undo guards untested: N1-add-undo-notes, -shelved, -planned. The read-since guard is caught.
 - [ ] `test/nav-items.test.tsx` (plan): expect-in-if/loop ×103 (L66, L68, L87); not.toContain ×31 (L68, L287, L299); count0 ×7 (L88, L269, L291); toBeDefined ×1 (L722)
 - [ ] `test/e2e/books-dashboard.spec.ts` (db-write, undo, plan): not.toContain ×1 (L290); expect-in-if/loop ×68 (L296, L308, L313); count0 ×32 (L341, L385, L401); truthy ×2 (L1399, L1498)
 - [ ] `test/e2e/mockup-tablet.spec.ts` (plan, calibre): expect-in-if/loop ×70 (L73, L74, L75); not.toContain ×16 (L173, L174, L205); toBeDefined ×4 (L198, L214, L560); swallowed ×6 (L275, L276, L277)
