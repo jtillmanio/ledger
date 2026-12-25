@@ -1343,8 +1343,10 @@ These belonged to areas whose first-pass auditors wrote break jobs but no report
   - Six breaks in the split rules: five caught, one not (P25-finish-order). Strong.
 - [x] `test/issue-search.test.tsx`
   - Searched only: no break run.
-- [ ] `test/stepper.test.tsx`
-- [ ] `test/series-page.test.ts`
+- [x] `test/stepper.test.tsx`
+  - Searched only: no break run.
+- [x] `test/series-page.test.ts`
+  - Searched only: no break run.
 - [ ] `test/own-title.test.ts`
 - [ ] `test/collection-page.test.tsx`
 - [ ] `test/release-check.test.ts`
