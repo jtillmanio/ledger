@@ -14,7 +14,7 @@ type Shown = { book: RailBook; left: number; top: number; flip: boolean };
  * Hover on a plan-rail block (task 2.10, 2 of 2; D-33): a popover with its title, its words and, for a count resting
  * on an estimate, *estimated*. Only a fine pointer opens it, in script and in CSS: touch has the tap to the Move
  * sheet, whose heading says the same. It repeats the block's accessible name, so it is hidden from assistive tech.
- * It goes when the pointer leaves, the page scrolls or a drag lifts the block.
+ * A book in hand you didn't plan (task 5.45b) says *words left* and *not planned*. It goes when the pointer leaves, the page scrolls or a drag lifts the block.
  */
 export function useBlockPopover() {
   const [shown, setShown] = useState<Shown | null>(null);
@@ -37,7 +37,8 @@ export function useBlockPopover() {
   const popover = shown && (
     <div className="bpop" aria-hidden="true" data-flip={shown.flip || undefined} style={{ left: shown.left, top: shown.top }}>
       <b className="bpop-title">{shown.book.title}</b>
-      <span className="bpop-words mono">{shown.book.estimated ? "~" : ""}{kWords(shown.book.words)} words</span>
+      <span className="bpop-words mono">{shown.book.estimated ? "~" : ""}{kWords(shown.book.words)} words{shown.book.unplanned && " left"}</span>
+      {shown.book.unplanned && <span className="bpop-words">not planned</span>}
       {shown.book.estimated && <span className="bpop-est">estimated</span>}
     </div>
   );

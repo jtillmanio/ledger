@@ -8,6 +8,9 @@
  *
  * A year accepted as a stretch year (task 2.7, `settled`) keys its grey hatch as *over, accepted (settled)*
  * (Plan Rail Spec A4.2): the overage is still drawn, and the key says what it now means.
+ *
+ * *in hand, not planned* (task 5.45b) is a book you're reading with no plan row, grey in the quarter you're in. Always
+ * keyed, as *year, no quarter* is, so the skeleton's key wraps as the loaded one does.
  */
 export default function RailLegend({ hidden = false, settled = false }: { hidden?: boolean; settled?: boolean }) {
   return (
@@ -18,6 +21,7 @@ export default function RailLegend({ hidden = false, settled = false }: { hidden
         : <li><i className="lg ovr" aria-hidden="true" /> over the limit</li>}
       <li><i className="lg stk" aria-hidden="true" /><span className="mono">+N</span> combined when small, or folded past the top</li>
       <li><i className="lg nqt" aria-hidden="true" /> year, no quarter</li>
+      <li><i className="lg hnd" aria-hidden="true" /> in hand, not planned</li>
     </ul>
   );
 }

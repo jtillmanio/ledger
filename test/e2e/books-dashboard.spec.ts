@@ -448,7 +448,7 @@ test.describe("reading", () => {
       SELECT planned_words, books, read_books, capacity FROM plan_capacity WHERE user_id = ${E2E_USER} AND period = ${PERIOD}`);
     await open(page);
     const k = (n: number) => `${Math.round(n / 1000)}k`;
-    await expect(page.locator(".qhead")).toHaveText(`Q${Q} ${YEAR}${cap.read_books} of ${cap.books} read`);
+    await expect(page.locator(".qhead")).toHaveText(`Q${Q} ${YEAR}${cap.read_books} of ${cap.books} read · 1 not planned`);
     await expect(page.locator(".qfig")).toHaveText(figure(cap.planned_words, cap.capacity));
     await expect(page.locator(".qfigs > :last-child")).toHaveText(`${k(cap.capacity)} this quarter`);
     // One, Two (read) and Three, 92k + 30k + 100k, and the hero, Reading with no plan row and no position, by its
@@ -456,6 +456,20 @@ test.describe("reading", () => {
     // book there, never as read.
     expect(cap.planned_words).toBe(368_000);
     expect([cap.books, cap.read_books]).toEqual([4, 1]);
+
+    // The roadmap Check of 5.45b: four blocks, the hero's first, grey, a link to the book and not a button. The next
+    // starts where its words end, and drawing it wrote no plan row.
+    const blocks = page.locator(".planrail.strip .qb");
+    expect(await blocks.evaluateAll((els) => els.map((el) => el.getAttribute("data-book"))))
+      .toEqual(["e2e-dash-hero", "e2e-dash-1", "e2e-dash-2", "e2e-dash-3"]);
+    const hand = blocks.first();
+    expect(await hand.evaluate((el) => el.tagName)).toBe("A");
+    await expect(hand).toHaveAttribute("href", "/book/e2e-dash-hero");
+    await expect(hand).toHaveAccessibleName(`${HERO}, 146k words left, not planned, Q${Q} ${YEAR}`);
+    expect((await computedStyle(hand, ["background-color"]))["background-color"]).toBe(await tokenColour(page, "--rule-2"));
+    const [first, second] = [(await hand.boundingBox())!, (await blocks.nth(1).boundingBox())!];
+    expect(Math.abs(second.x - (first.x + first.width))).toBeLessThanOrEqual(1);
+    expect(await withSql((sql) => sql`SELECT 1 FROM reading_plan WHERE book_id = 'e2e-dash-hero'`)).toHaveLength(0);
 
     const year = page.locator('[data-slot="rollup"]');
     await expect(year.locator("h2")).toHaveText(`${YEAR} so far`);
@@ -640,13 +654,19 @@ test.describe("reading", () => {
 
   test("✓ finished finishes the book today with Undo; Between books then names it and offers the top of the plan", ONCE, async ({ page }) => {
     await open(page);
+    // The hero isn't planned: its grey block goes with the finish and comes back with Undo (task 5.45b, AC-4).
+    const hand = page.locator(".planrail.strip .qb.hand");
+    await expect(hand).toHaveCount(1);
     await verbs(page).getByRole("button", { name: `Finished ${HERO}` }).click();
     await expect(page.locator(".toast-label").first()).toHaveText(`${HERO}: read`);
     await expect(page.locator(".between-title")).toHaveText("Between books.");
     await expect(page.locator(".between-line")).toContainText(`You finished ${HERO} today, 468 pages in 14 days.`);
     await expect(primary(page)).toHaveAccessibleName(`Start ${ONE}`);
+    await expect(hand).toHaveCount(0);
+    await expect(page.locator(".qhead")).toHaveText(`Q${Q} ${YEAR}1 of 3 read`);
     await page.locator(".toast").getByRole("button", { name: "Undo" }).click();
     await expect(page.locator(".now-name")).toHaveText(HERO);
+    await expect(hand).toHaveCount(1);
     expect(await withSql((sql) => sql`SELECT status FROM book_status WHERE user_id = ${E2E_USER} AND book_id = 'e2e-dash-hero'`))
       .toEqual([{ status: "reading" }]);
   });

@@ -401,7 +401,7 @@ capacity. Anything above the rule is hatched. A fifth lane behind a dashed
 border holds entries with a year and no quarter. Moving a book is a tap on its
 block, which opens the same picker sheet the plan page uses.
 
-Block heights stay proportional to words, but every block is a `<button>` with an
+Block heights stay proportional to words, but every planned block is a `<button>` with an
 accessible name (*Piranesi, 65k words, estimated, Q1 2027*) and a hit area of at
 least 24×24px, a real 24px box made with transparent borders, not an `::after`
 (axe's target-size can't see one; D-135), because a 7px block is otherwise
@@ -414,6 +414,16 @@ grey (`--hatch-settled`) while still drawing the overage: the data stays
 honest, only the held state clears. The phone's quarter footer shows only the
 amber overage, because a grey *Nk room* badge wraps in a 62px column; desktop
 shows both (SG-D11).
+
+A book in hand with no plan row takes room in the quarter you're in (D-224), so
+it is drawn there first, by its words left (task 5.45b): a grey block with no hue,
+a link to the book rather than a button, never dragged, hatched or ringed, on the
+rail and on the dashboard's strip. Two small ones fold into a grey stack of their
+own, a link to In flight, never into one with planned books. The plan page's
+quarter lists it first too, a grey row tagged *Not planned* with no **Move**, one
+44px link. One of unknown length is named in the list and draws no block. The words
+beside it say what the grey means: the legend's *in hand, not planned* and the
+strip's *1 of 4 read · 1 not planned*.
 
 **The plan rail shares the telescope's vocabulary** (STYLE_GUIDE §3): radius 3,
 gap 2, *dashed* means folded (a stub, a stack, a fifth-lane entry), *dotted*
@@ -1276,7 +1286,7 @@ Small things, ordered by how often you'd feel their absence.
   (`~65k`), with a legend tag, on the rail, plan rows, master list and book
   detail. A stated count is solid.
 - **Every rail block is a tap target.** Blocks are proportional in height but
-  each is a `<button>` with a name (*Piranesi, 65k words, estimated, Q1 2027*)
+  each planned one is a `<button>` (a book in hand you didn't plan is a link) with a name (*Piranesi, 65k words, estimated, Q1 2027*)
   and at least a 24px hit area; runs of sub-24px blocks merge into a `+3 · 180k`
   stack button that opens a list sheet.
 - **No month view** (D-38). A quarter is the plan's finest grain: no month

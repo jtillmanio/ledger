@@ -15,7 +15,7 @@ import { acceptedDay } from "../src/lib/format";
 // capacities are whole quarters and stay so once 2027 comes.
 vi.mock("@/lib/finish-date", async (orig) => ({ ...(await orig<typeof import("../src/lib/finish-date")>()), today: () => "2026-06-15" }));
 import {
-  decisionState, dropReadout, evenQuarters, genreHue, HIT_SLACK, hitLift, kWords, labelFit, layoutColumn, layoutLane, periodName, planYear, quarterGroups, railName, roomAhead, stackLabel,
+  decisionState, dropReadout, evenQuarters, genreHue, handBlocks, HIT_SLACK, hitLift, kWords, labelFit, layoutColumn, layoutLane, periodName, planYear, quarterGroups, railName, roomAhead, stackLabel,
   stackName, stripFrame, type RailBook,
 } from "../src/lib/plan-rail";
 import { testSql, truncateAll } from "./db";
@@ -791,29 +791,74 @@ describe("the books in hand you didn't plan (task 5.45b, D-224)", () => {
   });
 });
 
-describe("the strip runs after a book in hand you didn't plan (task 5.45, D-224)", () => {
-  it("with nothing unplanned in hand, the plan or capacity, the rule at capacity, as before", () => {
-    expect(stripFrame({ plannedWords: 222_000, capacity: 300_000 }, 222_000)).toEqual({ capacity: 300_000, scale: 300_000, rule: 1 });
-    expect(stripFrame({ plannedWords: 400_000, capacity: 300_000 }, 400_000)).toEqual({ capacity: 300_000, scale: 400_000, rule: 0.75 });
+describe("the book in hand you didn't plan is drawn (task 5.45b, TASK-318, D-224)", () => {
+  /** The dashboard's "reading" fixture: the hero's 146k with no plan row, then One, Two (read) and Three. */
+  const hero = { ...book("hero", 146_000), status: "reading" as const, unplanned: true as const };
+  const planned = [book("one", 92_000), book("two", 30_000, { status: "read" }), book("three", 100_000)];
+  const at = (items: ReturnType<typeof layoutColumn>) => items.map((i) =>
+    [i.kind === "block" ? i.book.id : i.books.map((b) => b.id).join("+"), Math.round(i.start), Math.round(i.size), i.over]);
+
+  it("the strip is drawn against the plan or capacity, the rule at capacity, with no allowance: its words are a block's now (AC-2)", () => {
+    expect(stripFrame({ plannedWords: 222_000, capacity: 300_000 })).toEqual({ scale: 300_000, rule: 1 });
+    expect(stripFrame({ plannedWords: 368_000, capacity: 300_000 })).toEqual({ scale: 368_000, rule: 300_000 / 368_000 });
+    expect(stripFrame({ plannedWords: 500_000, capacity: 100_000 })).toEqual({ scale: 500_000, rule: 0.2 });
+    expect(stripFrame({ plannedWords: 0, capacity: 0 })).toEqual({ scale: 1, rule: 0 });
   });
 
-  it("the hero's 146k counted in the figure but drawn by no block takes room first: the blocks keep their size", () => {
-    // The dashboard's "reading" fixture: One, Two and Three draw 222k; the figure is 368k with the hero in hand.
-    const frame = stripFrame({ plannedWords: 368_000, capacity: 300_000 }, 222_000);
-    expect(frame).toEqual({ capacity: 154_000, scale: 222_000, rule: 154_000 / 222_000 });
-    // Two's 30k at the strip's 296px is the size it was with no hero (scale 300k), not smaller (scale 368k, under 24px).
-    const two = layoutColumn([book("one", 92_000), book("two", 30_000)], { length: 296, scale: frame.scale, capacity: frame.capacity });
-    expect(two[1].size).toBeGreaterThanOrEqual(24);
-    // The block whose running end, after the hero's words, passes capacity is the one over: plan_overage_on's rule.
-    expect(two.map((i) => i.over)).toEqual([false, false]);
-    const three = layoutColumn([book("one", 92_000), book("two", 30_000), book("three", 100_000)],
-      { length: 296, scale: frame.scale, capacity: frame.capacity });
-    expect(three.map((i) => i.over)).toEqual([false, false, true]);
+  it("lays it first, the planned books after its words, and the four fill the strip to their total: no words drawn twice (AC-1, AC-2)", () => {
+    const { scale } = stripFrame({ plannedWords: 368_000, capacity: 300_000 });
+    const items = layoutColumn([hero, ...planned], { length: 368, scale, capacity: 300_000 });
+    // 368px for 368k: a px a thousand words, so each starts where the words before it end.
+    expect(at(items)).toEqual([["hero", 0, 146, false], ["one", 146, 92, false], ["two", 238, 30, false], ["three", 268, 100, true]]);
+    expect(items.reduce((n, i) => n + i.size, 0)).toBeCloseTo(368, 6);
+    // Three is the one the rule runs through, 32k in: plan_overage_on's running end, which starts from the hero's words.
+    expect(items[3].split).toBeCloseTo(32, 6);
   });
 
-  it("a book in hand past the whole room puts every block past the rule, the rule at the strip's start", () => {
-    expect(stripFrame({ plannedWords: 500_000, capacity: 100_000 }, 100_000)).toEqual({ capacity: -300_000, scale: 100_000, rule: 0 });
-    expect(stripFrame({ plannedWords: 0, capacity: 0 }, 0)).toEqual({ capacity: 0, scale: 1, rule: 0 });
+  it("goes first whatever order it is given in, and is never over, even with the rule inside it", () => {
+    const items = layoutColumn([...planned, hero], { length: 368, scale: 368_000, capacity: 100_000 });
+    expect(at(items)).toEqual([["hero", 0, 146, false], ["one", 146, 92, true], ["two", 238, 30, true], ["three", 268, 100, true]]);
+    expect([items[0].overSize, items[0].split]).toEqual([0, null]);
+  });
+
+  it("a small one never joins a stack of planned books, and each keeps its own 24px: it reaches down, the stack up", () => {
+    const few = { ...hero, id: "few", words: 40_000 };
+    const items = layoutColumn([few, book("s1", 30_000), book("s2", 30_000), book("big", 300_000)], { length: 230, scale: 1_000_000, capacity: 760_000 });
+    expect(at(items).map(([id]) => id)).toEqual(["few", "s1+s2", "big"]);
+    expect([items[0].lift, items[1].lift]).toEqual([1, 0]);
+    expect([items[0].tight, items[1].tight, items[2].tight]).toEqual([true, true, undefined]);
+  });
+
+  it("two small ones are one stack of their own", () => {
+    const two = [{ ...hero, id: "u1", words: 40_000 }, { ...hero, id: "u2", words: 44_000 }];
+    const items = layoutColumn([...two, book("one", 200_000)], { length: 230, scale: 1_000_000, capacity: 760_000 });
+    expect(at(items).map(([id]) => id)).toEqual(["u1+u2", "one"]);
+    expect(items[0]).toMatchObject({ kind: "stack", count: 2, words: 84_000, over: false });
+  });
+
+  it("more than a column of it is clipped, and the planned books fold into the 24px left at the top", () => {
+    const vast = { ...hero, id: "vast", words: 1_400_000 };
+    const alone = layoutColumn([vast], { length: 230, scale: 1_000_000, capacity: 760_000 });
+    expect(at(alone)).toEqual([["vast", 0, 230, false]]);
+    const items = layoutColumn([vast, ...planned], { length: 230, scale: 1_000_000, capacity: 760_000 });
+    expect(at(items)).toEqual([["vast", 0, 206, false], ["one+two+three", 206, 24, true]]);
+    expect(items[1]).toMatchObject({ kind: "stack", fold: true, count: 3, words: 222_000 });
+    // One planned book alone keeps its own block, as past any column's top (D-138).
+    expect(layoutColumn([vast, planned[0]], { length: 230, scale: 1_000_000, capacity: 760_000 })[1]).toMatchObject({ kind: "block", start: 206, size: 24 });
+  });
+
+  it("only one with words left is drawn: an unknown length or nothing left takes no room (AC-5)", () => {
+    const row = (id: string, words: number | null) => ({ id, title: id, words, estimated: false, period: "2026-Q2" });
+    expect(handBlocks([row("a", 5_000), row("blank", null), row("done", 0)])).toEqual([
+      { id: "a", title: "a", words: 5_000, estimated: false, period: "2026-Q2", genres: [], status: "reading", unplanned: true },
+    ]);
+  });
+
+  it("says in its name that it isn't planned, and that its words are what is left (AC-6)", () => {
+    expect(railName({ ...hero, title: "Hero", period: "2026-Q4" })).toBe("Hero, 146k words left, not planned, Q4 2026");
+    expect(railName({ ...hero, title: "Hero", period: "2026-Q4", estimated: true })).toBe("Hero, 146k words left, estimated, not planned, Q4 2026");
+    expect(stackName([hero, { ...hero, id: "h2", words: 40_000 }])).toBe("2 books in hand, not planned, 186k words left");
+    expect(stackName(planned)).toBe("3 books, 222k words");
   });
 });
 

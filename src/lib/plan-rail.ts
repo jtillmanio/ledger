@@ -23,7 +23,21 @@ export type RailBook = {
   /** Its top-level genres (task 4.5): `book_genre_levels` at depth 1, Calibre's; empty for none. */
   genres: string[];
   status: "to_read" | "reading" | "read";
+  /**
+   * In hand with no plan row (task 5.45b, D-224), so `words` is what is left of it: drawn first, in grey, a link to the
+   * book. It has no place to move from, so it is never dragged, ranked or offered a move. Absent on a planned book.
+   */
+  unplanned?: true;
 };
+
+/**
+ * The books in hand you didn't plan (`unplannedInHand`) as the rail and the strip draw them. One of unknown length, or
+ * with nothing left, takes no room, so it draws no block; the plan page's quarter list still names it.
+ */
+export function handBlocks(hand: { id: string; title: string; words: number | null; estimated: boolean; period: string }[]): RailBook[] {
+  return hand.flatMap(({ id, title, words, estimated, period }) => (words === null || words <= 0 ? []
+    : [{ id, title, words, estimated, period, genres: [], status: "reading" as const, unplanned: true as const }]));
+}
 
 /** Nothing interactive is smaller than this (the UX floor, docs/04-design.md § 10). */
 export const MIN_HIT = 24;
@@ -48,6 +62,11 @@ type Placed = {
    * (the rest above). Set by `layoutColumn`; absent means an even split.
    */
   lift?: number;
+  /**
+   * A small item beside a small one it can't merge with, a book in hand you didn't plan next to a planned one: an even
+   * split would put one's hit area over the other's, so both use `lift`, a stack and the strip's blocks included.
+   */
+  tight?: true;
 };
 
 export type RailBlock = Placed & { kind: "block"; book: RailBook };
@@ -73,13 +92,20 @@ export type ColumnOptions = {
  * Lays a column out. `books` are in the order the plan holds them, from the foot up: the running
  * total of words decides each block's place, so the capacity rule falls exactly where the words
  * cross it. A block is over when it ends past capacity, and only the part past capacity is over.
+ *
+ * The books in hand you didn't plan come first, whatever order they are given in, as `plan_overage_on` runs them (task
+ * 5.45b). They are never over: the overage is the books ranked last. They never share a stack with planned books, whose
+ * list offers each a move; two small ones are a stack of their own.
  */
 export function layoutColumn(books: RailBook[], { length, scale, capacity, min = MIN_HIT }: ColumnOptions): RailItem[] {
   const perWord = length / scale;
+  const hand = books.filter((b) => b.unplanned);
+  const planned = books.filter((b) => !b.unplanned);
+  if (hand.length > 0 && wordsOf(hand) > scale) return overflowingHand(hand, planned, { length, min });
   const place = (group: RailBook[], startWords: number) => {
     const words = group.reduce((n, b) => n + b.words, 0);
     const endWords = startWords + words;
-    const over = endWords > capacity;
+    const over = !group[0].unplanned && endWords > capacity;
     const overWords = over ? endWords - Math.max(startWords, capacity) : 0;
     const straddles = over && startWords < capacity;
     const size = words * perWord;
@@ -110,8 +136,9 @@ export function layoutColumn(books: RailBook[], { length, scale, capacity, min =
     }
     run = [];
   };
-  for (const book of books) {
+  for (const book of [...hand, ...planned]) {
     if (book.words * perWord < min) {
+      if (run.length > 0 && run[0].unplanned !== book.unplanned) flush();
       if (run.length === 0) runStart = at;
       run.push(book);
     } else {
@@ -142,9 +169,31 @@ export const HIT_SLACK = 1;
 
 function liftSmall(items: RailItem[], min: number): RailItem[] {
   const spare = (item: RailItem | undefined) => (item ? Math.max(0, item.size - min - HIT_SLACK) : Infinity);
-  return items.map((item, i) => (item.kind === "block" && item.size < min
-    ? { ...item, lift: hitLift(min - item.size, { below: spare(items[i - 1]), above: spare(items[i + 1]) }) }
-    : item));
+  const inHand = (item: RailItem) => (item.kind === "block" ? item.book : item.books[0]).unplanned === true;
+  return items.map((item, i) => {
+    if (item.size >= min) return item;
+    const tight = [items[i - 1], items[i + 1]].some((next) => next !== undefined && next.size < min && inHand(next) !== inHand(item));
+    if (item.kind === "stack" && !tight) return item;
+    const lift = hitLift(min - item.size, { below: spare(items[i - 1]), above: spare(items[i + 1]) });
+    return tight ? { ...item, lift, tight } : { ...item, lift };
+  });
+}
+
+const wordsOf = (books: RailBook[]) => books.reduce((n, b) => n + b.words, 0);
+
+/**
+ * More words left in the books in hand you didn't plan than a whole column holds (task 5.45b): they fill it, clipped at
+ * the top as a lone book past it is (D-138), and the planned books, which would all start past the top, keep a
+ * `min`px control there: a fold of them, or the one book.
+ */
+function overflowingHand(hand: RailBook[], planned: RailBook[], { length, min }: { length: number; min: number }): RailItem[] {
+  const one = (books: RailBook[], placed: Placed, fold: boolean): RailItem => (books.length === 1
+    ? { kind: "block", book: books[0], ...placed }
+    : { kind: "stack", books, count: books.length, words: wordsOf(books), fold, ...placed });
+  const top = planned.length > 0 ? min : 0;
+  const items = [one(hand, { start: 0, size: length - top, overSize: 0, over: false, split: null }, false)];
+  if (planned.length > 0) items.push(one(planned, { start: length - top, size: top, overSize: top, over: true, split: null }, true));
+  return items;
 }
 
 /** The desktop rail is this many times as tall as the phone's (230px → 300px). */
@@ -161,17 +210,13 @@ export function labelFit(size: number): { phone: Fit; desk: Fit } {
 }
 
 /**
- * The words the dashboard strip is drawn against (task 2.2b; task 5.45, D-224). `plannedWords` counts a book in hand
- * you didn't plan (`plan_hand_on`, etl/views.sql), which no block draws yet (roadmap 5.45b): its words are what the
- * quarter's figure holds beyond the drawn books (`drawn`, whose words add up to the rest of it, `quarterBlocks`).
- * They take room first, as `plan_overage_on` runs them, so the blocks are laid against the capacity left after them,
- * and the strip holds the plan or that room, whichever is more. `rule` is where the dashed rule falls, 0–1. With
- * nothing unplanned in hand it is the strip as before: the plan or capacity, the rule at capacity.
+ * The words the dashboard strip is drawn against (task 2.2b): the plan or capacity, whichever is more, and `rule`, where
+ * the dashed rule falls, 0–1. `plannedWords` counts the books in hand you didn't plan, and each is a block of its own
+ * (task 5.45b), so the blocks fill the strip to that figure.
  */
-export function stripFrame(cap: { plannedWords: number; capacity: number }, drawn: number): { capacity: number; scale: number; rule: number } {
-  const capacity = cap.capacity - Math.max(0, cap.plannedWords - drawn);
-  const scale = Math.max(drawn, capacity) || 1;
-  return { capacity, scale, rule: Math.min(1, Math.max(0, capacity) / scale) };
+export function stripFrame(cap: { plannedWords: number; capacity: number }): { scale: number; rule: number } {
+  const scale = Math.max(cap.plannedWords, cap.capacity) || 1;
+  return { scale, rule: Math.min(1, cap.capacity / scale) };
 }
 
 /** The shape of a `plan_capacity` quarter that the room line reads. */
@@ -270,14 +315,19 @@ export function paceText(pace: { period: string; left: number; fits: number }): 
   return `${kWords(pace.left)} left to read, about ${kWords(Math.max(0, pace.fits))} fits by ${quarterLastDay(pace.period)}.`;
 }
 
-/** A block's accessible name: *Piranesi, 65k words, estimated, Q1 2027*. A stated count says nothing of it. */
+/**
+ * A block's accessible name: *Piranesi, 65k words, estimated, Q1 2027*. A stated count says nothing of it. A book in hand
+ * you didn't plan says so, and that its words are what is left: *The Fifth Season, 146k words left, not planned, Q4 2026*.
+ */
 export function railName(book: RailBook): string {
-  return [book.title, `${kWords(book.words)} words`, ...(book.estimated ? ["estimated"] : []), periodName(book.period)].join(", ");
+  return [book.title, `${kWords(book.words)} words${book.unplanned ? " left" : ""}`, ...(book.estimated ? ["estimated"] : []),
+    ...(book.unplanned ? ["not planned"] : []), periodName(book.period)].join(", ");
 }
 
-/** A stack's accessible name: *3 books, 84k words*. */
+/** A stack's accessible name: *3 books, 84k words*; of books in hand you didn't plan, *2 books in hand, not planned, 84k words left*. */
 export function stackName(books: RailBook[]): string {
-  return `${books.length} books, ${kWords(books.reduce((n, b) => n + b.words, 0))} words`;
+  const words = `${kWords(wordsOf(books))} words`;
+  return books[0]?.unplanned ? `${books.length} books in hand, not planned, ${words} left` : `${books.length} books, ${words}`;
 }
 
 /**

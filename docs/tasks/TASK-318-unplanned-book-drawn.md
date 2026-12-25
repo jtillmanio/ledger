@@ -1,14 +1,14 @@
 ---
 id: TASK-318
 title: 5.45b The book in hand you didn't plan is drawn where it takes room (2 of 2) — on the strip, the rail and the list
-status: Ready
+status: In progress
 depends_on: [TASK-317]
 size: M
 model: sonnet
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: d5e00a29
 ---
 
 # TASK-318 — 5.45b The book in hand you didn't plan is drawn where it takes room (2 of 2) — on the strip, the rail and the list
@@ -70,9 +70,56 @@ quarter; nothing writes a `reading_plan` row.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- `docs/04-design.md` § 6 says every block is a `<button>`; the grey one is a link → docs/04-design.md § 6 (approved at plan)
+- Candidate decision: how the unplanned book is drawn (a grey link, never hatched, never in a stack with planned books) → docs/OWNER-CHECKLIST.md § Approvals from follow-ups (approved at plan)
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+_Approved by the owner at the invocation, 2026-12-24 ("approve plan with recommendations", "no input needed from me"). The questions below are settled as recommended._
+
+**Settled at plan**
+
+- *Button or link?* A **link** to the book in all three places: not a button (the Check), and it opens the book (the entry).
+- *Hatched past the rule?* **No.** The grey block stays grey wherever the rule falls: no amber hatch or ring, and no `--brand` ring on the strip when it is the hero. Amber is a decision to make, and `plan_overage` never counts this book; the overage is still the books ranked last. The figure and the planned blocks say the quarter is over.
+- *Said in text.* The list row has a *Not planned* tag and *146k left*; the strip's head says *1 of 4 read · 1 not planned*; the rail's legend keys the grey block; each block's name says *words left, not planned*.
+- *Which target is 44px?* The list row. A block keeps the rail's 24px floor, as every block does (`docs/04-design.md` § 6, § 10).
+- *Two small ones.* Side by side and under 24px each, they fold into a grey stack of their own, a link to In flight, which lists them. Never one stack with planned books: that stack's sheet offers Move.
+- *More unplanned words than a column holds (1000k).* The grey block is clipped, and the planned books fold into the +N button in the 24px left at the top.
+- *Even out's clause of the Check.* On the real date the sheet draws that line only from the middle of September (5.34b), so TASK-317's `test/even-out-unplanned.test.tsx` proves it, with every quarter open. The Check's text is unchanged; the PR says which suite proves which clause.
+
+**Steps**
+
+1. Tests first, seen to fail.
+2. `src/lib/plan-rail.ts`: `RailBook.unplanned`; `handBlocks`; `layoutColumn` draws them first, apart and never over; the names; `stripFrame` loses its allowance.
+3. `PlanRail`, `BlockPopover`, `RailLegend`: the grey link, not draggable; its hover words; the key.
+4. `QuarterStrip`, `PlanQuarterRows`: the unplanned books first, and their text.
+5. Both pages read `unplannedInHand`.
+6. `globals.css`; `design/mockups.html` (`bdash`, `plan`) and its index.
+7. Browser specs: the Check's fixture, the keyboard, the floor, screenshots at each width.
+
+**Files**
+
+- `src/lib/plan-rail.ts`: the layout, the names, `stripFrame`
+- `src/components/PlanRail.tsx`, `QuarterStrip.tsx`, `PlanQuarterRows.tsx`: the three places
+- `src/components/RailLegend.tsx`, `BlockPopover.tsx` (not in *Files likely touched*): the key, the hover words
+- `src/app/books/page.tsx`, `src/app/books/plan/page.tsx`: the read
+- `src/app/globals.css`; `design/mockups.html`, `design/mockups-index.md` (the frames)
+- `test/plan-rail.test.ts`, `test/plan-page.test.tsx`, `test/books-dashboard.test.ts`, `test/e2e/books-dashboard.spec.ts`, `test/e2e/plan-rail.spec.ts`
+
+**Test strategy**
+
+- AC-1: `books-dashboard.spec.ts` (the strip), `plan-rail.spec.ts` (the rail, no drag, the list, no `reading_plan` row); *Even out*'s line, `test/even-out-unplanned.test.tsx` (TASK-317)
+- AC-2: `test/plan-rail.test.ts` (the frame, the layout), `test/plan-page.test.tsx` (against `plan_capacity`)
+- AC-3: `plan-rail.spec.ts` (Enter, Esc, focus)
+- AC-4: `test/plan-page.test.tsx` (each status), `books-dashboard.spec.ts` (✓ finished and Undo), `plan-rail.spec.ts` (put down from the row's sheet)
+- AC-5: `test/plan-page.test.tsx`, `test/plan-rail.test.ts`
+- AC-6: both specs (axe, contrast, targets, `--danger`, screenshots at each width)
+
+**Risks:** the loading skeleton of the dashboard's card must keep its height, so the strip's text goes in a line that is already there. A small grey block beside a small planned one: each needs its own 24px.
+
+**Size:** over 8 files, no schema. Kept whole: it is already the second half of a split, and the three places share one change to the rail.
+
+**Revision 1** (while verifying): `test/query-budget.test.ts` and `docs/02-architecture.md` § 7. Each page asks one more query, `unplannedInHand`, in the wave it already has: `/books` 18 → 19, `/books/plan` 9 → 10. Raising either needs a reason in the doc, which is there. `test/books-dashboard.test.ts` needed no change.
 
 ## Review log
 
