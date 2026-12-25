@@ -1471,9 +1471,12 @@ These belonged to areas whose first-pass auditors wrote break jobs but no report
   - Searched only: a screen test, no break run.
 - [x] `test/e2e/covers-reduced-data.spec.ts`
   - Searched only: a screen test, no break run.
-- [ ] `test/issue-detail.test.tsx`
-- [ ] `test/series-books.test.tsx`
-- [ ] `test/spine-toggle.test.tsx`
+- [x] `test/issue-detail.test.tsx`
+  - Searched only: a screen test, no break run.
+- [x] `test/series-books.test.tsx`
+  - Searched only: a screen test, no break run.
+- [x] `test/spine-toggle.test.tsx`
+  - Searched only: a screen test, no break run.
 - [ ] `test/leaving-and-coming-back.test.tsx`
 - [ ] `test/plan-picker-closed.test.tsx`
 - [ ] `test/progress-lib.test.ts`
