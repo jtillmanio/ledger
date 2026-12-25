@@ -1277,8 +1277,10 @@ These belonged to areas whose first-pass auditors wrote break jobs but no report
   - Searched only: no break run.
 - [x] `test/year-rank-migration.test.ts`
   - Searched only: no break run.
-- [ ] `test/on-deck-rank-migration.test.ts`
-- [ ] `test/placement-progress-migration.test.ts`
+- [x] `test/on-deck-rank-migration.test.ts`
+  - Searched only: no break run.
+- [x] `test/placement-progress-migration.test.ts`
+  - Searched only: no break run.
 - [ ] `test/plan-period-migration.test.ts`
 - [ ] `test/reading-log-migration.test.ts`
 - [ ] `test/audiobooks-migration.test.ts`
