@@ -969,9 +969,12 @@ Added after the first 40: every file of E1, E4, U1, U5 and U7, database writes f
   - Searched only: no break run.
 - [x] `test/watch-dashboard.test.ts`
   - Searched only: no break run.
-- [ ] `test/tmdb.test.ts`
-- [ ] `test/watch-filters.test.ts`
-- [ ] `test/where-to-watch.test.ts`
+- [x] `test/tmdb.test.ts`
+  - Searched only: no break run.
+- [x] `test/watch-filters.test.ts`
+  - Searched only: no break run.
+- [x] `test/where-to-watch.test.ts`
+  - Three breaks in the provider refresh, all caught. Strong.
 - [ ] `test/watch-refresh.test.ts`
 - [ ] `test/watch-schema.test.ts`
 - [ ] `test/e2e-shards.test.ts`
