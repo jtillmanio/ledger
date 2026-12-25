@@ -1,16 +1,16 @@
 import { NextResponse } from "next/server";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { today } from "@/lib/finish-date";
-import { PLAN_PERIOD } from "@/lib/book-add";
-import { closedUntil, type Opens } from "@/lib/plan-open";
+import { closedUntil, quarterOf, type Opens } from "@/lib/plan-open";
 import {
   planDecision, planOverage, planRail, planYears, quarterOverage, quarterPace, readingPlanCount, readingSettings, unplannedInHand,
   type OverageBook, type PeriodCapacity, type PlanDecision, type QuarterPace,
 } from "@/db/queries";
 import { evenOut, firstQuarterOf } from "@/lib/plan-rail";
+import { isPlanEnd, isPlanYear, isQuarter, isYear } from "@/lib/quarter";
 import {
   ClosedQuarter, acceptStretch, evenOutQuarters, inTwoQuarters, keepQuarter, moveOverage, moveQuarterOverage, nextQuarter, parsePlanMove, undoAcceptance,
-  undoEvenOut, undoKeepQuarter, undoPlanMoves, type PlanEnd, type PlanMove, type QuarterLayout,
+  undoEvenOut, undoKeepQuarter, undoPlanMoves, type PlanMove, type QuarterLayout,
 } from "@/db/writes";
 
 export const runtime = "nodejs";
@@ -72,7 +72,7 @@ async function rebalanceWrite(userId: string, { action, year, period }: Record<s
         return bad("action is keep, next or on_deck");
     }
   }
-  if (!isYear(year)) return bad("year is a year, like 2027");
+  if (!isPlanYear(year)) return bad("year is a year, like 2027");
   switch (action) {
     case "accept": {
       const acceptance = await acceptStretch(userId, year);
@@ -127,7 +127,7 @@ export async function GET(req: Request) {
     } satisfies QuarterRebalance);
   }
   const raw = params.get("year");
-  if (raw === null || !/^\d{4}$/.test(raw)) return bad("year is a year, like 2027");
+  if (!isYear(raw)) return bad("year is a year, like 2027");
   const year = Number(raw);
   const [decision, overage, [now, next], rail, inHand, { planOpensWeeks }, twice] = await Promise.all([
     planDecision(userId, year), planOverage(userId, year), planYears(userId, year, 2), planRail(userId, year),
@@ -182,22 +182,22 @@ const MAX_ROWS = 500;
 function parseUndo(raw: unknown): Undo | undefined {
   if (!raw || typeof raw !== "object") return undefined;
   const u = raw as Record<string, unknown>;
-  if (u.kind === "accept") return isYear(u.year) ? { kind: "accept", year: u.year } : undefined;
+  if (u.kind === "accept") return isPlanYear(u.year) ? { kind: "accept", year: u.year } : undefined;
   if (u.kind === "keep") return isQuarter(u.period) ? { kind: "keep", period: u.period } : undefined;
   if (u.kind === "moves") {
     if (!Array.isArray(u.moves) || u.moves.length > MAX_ROWS) return undefined;
-    const moves = u.moves.map((m) => parsePlanMove(m, isEnd));
+    const moves = u.moves.map((m) => parsePlanMove(m, isPlanEnd));
     return moves.every((m): m is PlanMove => m !== undefined) ? { kind: "moves", moves } : undefined;
   }
   if (u.kind === "even") {
     const layout = u.layout as Record<string, unknown> | null;
-    if (!layout || typeof layout !== "object" || !isYear(layout.year)) return undefined;
+    if (!layout || typeof layout !== "object" || !isPlanYear(layout.year)) return undefined;
     if (!Array.isArray(layout.rows) || layout.rows.length > MAX_ROWS) return undefined;
     const rows: QuarterLayout["rows"] = [];
     for (const r of layout.rows) {
       if (!r || typeof r !== "object") return undefined;
       const { bookId, period, ordinal } = r as Record<string, unknown>;
-      if (!isText(bookId) || typeof period !== "string" || !/^\d{4}-Q[1-4]$/.test(period)) return undefined;
+      if (!isText(bookId) || !isQuarter(period)) return undefined;
       if (!Number.isInteger(ordinal) || (ordinal as number) < 1) return undefined;
       rows.push({ bookId, period, ordinal: ordinal as number });
     }
@@ -207,10 +207,7 @@ function parseUndo(raw: unknown): Undo | undefined {
 }
 
 /** The quarter the Eastern day is in: `2026-Q4`. */
-const thisQuarter = () => { const d = today(); return `${d.slice(0, 4)}-Q${Math.floor((Number(d.slice(5, 7)) - 1) / 3) + 1}`; };
-const isQuarter = (v: unknown): v is string => typeof v === "string" && /^\d{4}-Q[1-4]$/.test(v);
-const isYear = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 1000 && (v as number) <= 9999;
-const isEnd = (v: unknown): v is PlanEnd => v === "someday" || (typeof v === "string" && PLAN_PERIOD.test(v));
+const thisQuarter = () => quarterOf(today());
 const isText = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= 200;
 
 async function body(req: Request): Promise<Record<string, unknown>> {

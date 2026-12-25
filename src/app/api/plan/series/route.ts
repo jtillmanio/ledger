@@ -3,13 +3,12 @@ import { apiUserId, unauthorized } from "@/lib/auth";
 import { today } from "@/lib/finish-date";
 import { restYear, splitProblem } from "@/lib/finish-series";
 import { closedUntil } from "@/lib/plan-open";
+import { isQuarter } from "@/lib/quarter";
 import { readingSettings, seriesFinish, seriesToFinish } from "@/db/queries";
 import { ClosedQuarter, placeMany, PlacedSince } from "@/db/writes";
 
 export const runtime = "nodejs";
 
-/** A quarter from 1900 to 2999: make_date has no year 0, and no plan reaches further. */
-const QUARTER = /^(19|2\d)\d\d-Q[1-4]$/;
 /** The most books one request plans, as the draft's undo takes them (`DELETE /api/plan/draft`). */
 const MAX_BOOKS = 200;
 
@@ -32,7 +31,7 @@ export async function GET(req: Request) {
   const params = new URL(req.url).searchParams;
   const [series, period] = [params.get("series"), params.get("period")];
   if (!series) return bad("series is a series id");
-  if (period === null || !QUARTER.test(period)) return bad("period is a quarter, like 2027-Q1");
+  if (!isQuarter(period)) return bad("period is a quarter, like 2027-Q1");
   const day = today();
   const opensOn = closedUntil(period, day, (await readingSettings(userId)).planOpensWeeks);
   if (opensOn !== null) return NextResponse.json(new ClosedQuarter(period, opensOn).answer(), { status: 409 });
@@ -45,7 +44,7 @@ export async function POST(req: Request) {
   if (!userId) return unauthorized();
   const { series, period, quarter, year } = await body(req);
   if (typeof series !== "string" || !series) return bad("series is a series id");
-  if (typeof period !== "string" || !QUARTER.test(period)) return bad("period is a quarter, like 2027-Q1");
+  if (!isQuarter(period)) return bad("period is a quarter, like 2027-Q1");
   if (!isIds(quarter) || !isIds(year) || !isIds([...quarter, ...year]) || quarter.length + year.length === 0) {
     return bad(`quarter and year are lists of book ids, each once, 1 to ${MAX_BOOKS} between them`);
   }

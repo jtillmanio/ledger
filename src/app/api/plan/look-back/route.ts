@@ -1,13 +1,12 @@
 import { NextResponse } from "next/server";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { today } from "@/lib/finish-date";
+import { isQuarter } from "@/lib/quarter";
 import { periodCapacity } from "@/lib/settings";
 import { quarterClose, quarterLookBack, readingSettings, type QuarterLookBack } from "@/db/queries";
 
 export const runtime = "nodejs";
 
-/** A quarter from 1900 to 2999, as the planning sheet's other reads take. */
-const QUARTER = /^(19|2\d)\d\d-Q[1-4]$/;
 
 /** What the card draws: how the quarter before went, and what choosing its pace would do to the one being planned. */
 export type LookBackAnswer = QuarterLookBack & {
@@ -26,7 +25,7 @@ export async function GET(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
   const period = new URL(req.url).searchParams.get("period");
-  if (period === null || !QUARTER.test(period)) {
+  if (!isQuarter(period)) {
     return NextResponse.json({ error: "period is a quarter, like 2027-Q1" }, { status: 400 });
   }
   const day = today();

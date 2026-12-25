@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { today } from "@/lib/finish-date";
 import { NO_PLAN_FILTERS, parsePlanFilters, PLAN_TEXT_MAX } from "@/lib/plan-filters";
+import { isYearOrQuarter } from "@/lib/quarter";
 import { planFilterChoices } from "@/db/queries";
 
 export const runtime = "nodejs";
@@ -18,8 +19,7 @@ export async function GET(req: Request) {
   if (!userId) return unauthorized();
   const params = new URL(req.url).searchParams;
   const target = params.get("target");
-  // A year from 1900 to 2999: make_date has no year 0, and no plan reaches further.
-  if (target === null || !/^(19|2\d)\d\d(-Q[1-4])?$/.test(target)) {
+  if (!isYearOrQuarter(target)) {
     return NextResponse.json({ error: "target is a year or a quarter, like 2027 or 2027-Q2" }, { status: 400 });
   }
   const parsed = parsePlanFilters(params, ["target", "tags"]);

@@ -3,13 +3,12 @@ import { apiUserId, unauthorized } from "@/lib/auth";
 import { today } from "@/lib/finish-date";
 import { parsePlanFilters } from "@/lib/plan-filters";
 import { closedUntil } from "@/lib/plan-open";
+import { isQuarter } from "@/lib/quarter";
 import { quarterSurprise, readingSettings } from "@/db/queries";
 import { ClosedQuarter } from "@/db/writes";
 
 export const runtime = "nodejs";
 
-/** A quarter from 1900 to 2999, as the draft's route takes. */
-const QUARTER = /^(19|2\d)\d\d-Q[1-4]$/;
 /** The most draws one ask names as shown; the sheet sends the latest. */
 const MAX_SHOWN = 200;
 
@@ -36,7 +35,7 @@ export async function GET(req: Request) {
   const once = ["period", "seed"].find((name) => params.getAll(name).length > 1);
   if (once) return bad(`${once} is given once`);
   const period = params.get("period");
-  if (period === null || !QUARTER.test(period)) return bad("period is a quarter, like 2027-Q1");
+  if (!isQuarter(period)) return bad("period is a quarter, like 2027-Q1");
   const seed = params.get("seed") ?? "1";
   if (!/^\d{1,9}$/.test(seed)) return bad("seed is a whole number");
   const shown = params.getAll("shown");

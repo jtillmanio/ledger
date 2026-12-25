@@ -7,8 +7,8 @@ import {
 import { finishOffer } from "@/db/queries";
 import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
-import { PLAN_PERIOD } from "@/lib/book-add";
 import { isDay, isFinish, resolveFinish, resolveStart } from "@/lib/finish-date";
+import { isPlanPeriod } from "@/lib/quarter";
 
 export const runtime = "nodejs";
 
@@ -153,7 +153,7 @@ function validPlanRow(p: unknown): boolean {
   if (typeof p !== "object" || p === null) return false;
   const { period, ordinal, reread, addedAt } = p as Record<string, unknown>;
   // `addedAt`: the row's date added (task 5.38c), which the undo puts back; missing for a row that had none.
-  return typeof period === "string" && PLAN_PERIOD.test(period) && (ordinal === null || isId(ordinal))
+  return isPlanPeriod(period) && (ordinal === null || isId(ordinal))
     && (reread === undefined || typeof reread === "boolean") && (addedAt === undefined || isStamp(addedAt));
 }
 

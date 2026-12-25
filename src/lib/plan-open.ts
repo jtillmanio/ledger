@@ -5,6 +5,7 @@
 // Eastern day, D-67), and N is `reading_settings.plan_opens_weeks`. The writes check it through
 // `assertOpen` in src/db/writes.ts.
 import { quarterName } from "@/lib/format";
+import { isQuarter } from "@/lib/quarter";
 
 /** *Open the next quarter: N weeks before*, when nothing was set: `reading_settings.plan_opens_weeks`' default. */
 export const DEFAULT_PLAN_OPENS_WEEKS = 2;
@@ -15,7 +16,6 @@ export const DEFAULT_PLAN_OPENS_WEEKS = 2;
  */
 export const PLAN_OPENS_BOUNDS = { min: 0, max: 12, step: 1 } as const;
 
-const QUARTER = /^(\d{4})-Q([1-4])$/;
 const DAY_MS = 86_400_000;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -27,9 +27,8 @@ const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
  * opens `2026-12-18`; with N = 0, `2027-01-01`. Date.UTC counts whole days with no clock change.
  */
 export function quarterOpensOn(period: string, weeks: number): string {
-  const m = QUARTER.exec(period);
-  if (!m) throw new Error(`quarterOpensOn: ${period} is not a quarter`);
-  return isoDay(Date.UTC(Number(m[1]), (Number(m[2]) - 1) * 3, 1) - weeks * 7 * DAY_MS);
+  if (!isQuarter(period)) throw new Error(`quarterOpensOn: ${period} is not a quarter`);
+  return isoDay(Date.UTC(Number(period.slice(0, 4)), (Number(period.slice(-1)) - 1) * 3, 1) - weeks * 7 * DAY_MS);
 }
 
 /**
@@ -37,7 +36,7 @@ export function quarterOpensOn(period: string, weeks: number): string {
  * (the quarter today is in, and any already over, always has); a bare year or On deck always.
  */
 export function isQuarterOpen(period: string, today: string, weeks: number): boolean {
-  return !QUARTER.test(period) || quarterOpensOn(period, weeks) <= today;
+  return !isQuarter(period) || quarterOpensOn(period, weeks) <= today;
 }
 
 /** The quarter a day (`YYYY-MM-DD`, the Eastern day) is in: `2026-12-18` is in `2026-Q4`. */
