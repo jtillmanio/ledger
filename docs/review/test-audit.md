@@ -694,6 +694,36 @@ Run on `e441d8a3`. Each file was searched for weak tests and only those were rea
 - Evidence: over is null with nothing picked. With the break: 62 passed, 0 failed (baseline 62 passed).
 - Fix: Draft with a negative room and nothing kept; expect over to be null.
 
+### P4-sugg-release-today (P2)
+
+- Files: `test/plan-suggestions.test.ts`; break at `etl/views.sql:1532`
+- Evidence: a book out today is not coming out; no fixture releases today. With the break: 62 passed, 0 failed (baseline 62 passed).
+- Fix: A release dated today; expect it not under Coming out.
+
+### P4-sugg-fav-deleted (P2)
+
+- Files: `test/plan-suggestions.test.ts`; break at `etl/views.sql:1549`
+- Evidence: a removed favourite still recommends (soft delete). With the break: 62 passed, 0 failed (baseline 62 passed).
+- Fix: Soft-delete a ranked favourite and expect no Like suggestion from it.
+
+### P4-sugg-togo-deleted (P2)
+
+- Files: `test/plan-suggestions.test.ts`; break at `etl/views.sql:1524`
+- Evidence: a removed earlier book counts towards to-go. With the break: 62 passed, 0 failed (baseline 62 passed).
+- Fix: Soft-delete an earlier unread book and assert the to-go count.
+
+### P4-sugg-ondeck-status (P2)
+
+- Files: `test/plan-suggestions.test.ts`; break at `etl/views.sql:1626`
+- Evidence: an On deck book you are reading or parked is not suggested. With the break: 62 passed, 0 failed (baseline 62 passed).
+- Fix: An On deck book now being read or parked; expect it absent.
+
+### P4-sugg-page-floor (P3)
+
+- Files: `test/plan-suggestions.test.ts`; break at `etl/views.sql:1440`
+- Evidence: a page count under 50 is no word estimate. With the break: 62 passed, 0 failed (baseline 62 passed).
+- Fix: A book with 10 pages and no word count; expect no estimate.
+
 ## Files to review next: weak patterns
 
 A text scan of `test/` for weak assertions (`toBeDefined`, truthy checks, `toHaveCount(0)`, `not.toContain`, `expect` inside `if` or loops, swallowed errors). Files touching database writes, undo, plan or Calibre come first. These are **leads, not findings**: many loops and absence checks are correct.
@@ -730,9 +760,12 @@ A text scan of `test/` for weak assertions (`toBeDefined`, truthy checks, `toHav
   - Sampled: it checks stored values as well as the screen. No finding.
 - [x] `test/mockup-copies.test.ts` (undo, plan): expect-in-if/loop ×43 (L65, L68, L69); toBeDefined ×6 (L95, L119, L146); not.toContain ×13 (L127, L129, L148)
   - Checks the design mockup, not app source, so there is no user-facing break to try. No finding.
-- [ ] `test/e2e/watch-detail.spec.ts` (db-write): expect-in-if/loop ×55 (L196, L197, L198); count0 ×9 (L197, L198, L259); truthy ×1 (L309); toBeDefined ×1 (L403)
-- [ ] `test/plan-suggestions.test.ts` (db-write, plan, calibre): not.toContain ×37 (L141, L152, L153); expect-in-if/loop ×23 (L153, L210, L211); toBeDefined ×1 (L361); truthy ×1 (L896)
-- [ ] `test/mockup-plan-sheet.test.ts` (db-write, undo, plan): expect-in-if/loop ×35 (L62, L82, L83); not.toContain ×13 (L84, L143, L171); toBeDefined ×2 (L231, L276)
+- [x] `test/e2e/watch-detail.spec.ts` (db-write): expect-in-if/loop ×55 (L196, L197, L198); count0 ×9 (L197, L198, L259); truthy ×1 (L309); toBeDefined ×1 (L403)
+  - Searched: the flagged tests are not-found, floor and motion checks. No finding.
+- [x] `test/plan-suggestions.test.ts` (db-write, plan, calibre): not.toContain ×37 (L141, L152, L153); expect-in-if/loop ×23 (L153, L210, L211); toBeDefined ×1 (L361); truthy ×1 (L896)
+  - Seven breaks in the suggestion function: two caught, five not.
+- [x] `test/mockup-plan-sheet.test.ts` (db-write, undo, plan): expect-in-if/loop ×35 (L62, L82, L83); not.toContain ×13 (L84, L143, L171); toBeDefined ×2 (L231, L276)
+  - Checks the design mockup, not app source, so there is no user-facing break to try. No finding.
 - [ ] `test/e2e/top-books.spec.ts` (db-write, undo, plan): expect-in-if/loop ×33 (L152, L231, L270); count0 ×15 (L176, L337, L353); truthy ×1 (L651)
 - [ ] `test/e2e/calibre-page.spec.ts` (db-write, undo, calibre): count0 ×9 (L186, L187, L329); expect-in-if/loop ×33 (L203, L204, L238); not.toContain ×3 (L259, L324, L559)
 - [ ] `test/mockup-album-shaping.test.ts` (undo): toBeDefined ×3 (L45, L184, L227); expect-in-if/loop ×46 (L92, L93, L100); not.toContain ×13 (L121, L141, L142)
