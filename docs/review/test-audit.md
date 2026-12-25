@@ -1137,3 +1137,251 @@ Added after the first 40: every file of E1, E4, U1, U5 and U7, database writes f
   - Searched only: a tooling, layout or harness check, no break run.
 - [x] `test/e2e/add-books-loading.spec.ts`
   - Searched only: a tooling, layout or harness check, no break run.
+
+### The other areas
+
+These belonged to areas whose first-pass auditors wrote break jobs but no report, so which files they read is not recorded.
+
+59 files already had at least one break run against them:
+
+- [x] `test/batch-sheet.test.tsx`
+  - First pass: named in 2 jobs.
+- [x] `test/bulk-insert.test.ts`
+  - First pass: named in 3 jobs.
+- [x] `test/bulk-parse.test.ts`
+  - First pass: named in 2 jobs.
+- [x] `test/calibre-sync-command.test.ts`
+  - First pass: named in 3 jobs.
+- [x] `test/calibre-sync.test.ts`
+  - First pass: named in 7 jobs.
+- [x] `test/capacity.test.ts`
+  - First pass: named in 1 job.
+- [x] `test/collection.test.ts`
+  - First pass: named in 2 jobs.
+- [x] `test/e2e/check-new-seasons.spec.ts`
+  - First pass: named in 1 job.
+- [x] `test/e2e/franchise.spec.ts`
+  - First pass: named in 2 jobs.
+- [x] `test/e2e/issue-detail.spec.ts`
+  - First pass: named in 1 job.
+- [x] `test/e2e/quarter-pace.spec.ts`
+  - First pass: named in 1 job.
+- [x] `test/e2e/queue.spec.ts`
+  - First pass: named in 2 jobs.
+- [x] `test/e2e/rebalance.spec.ts`
+  - First pass: named in 1 job.
+- [x] `test/e2e/start-reading.spec.ts`
+  - First pass: named in 1 job.
+- [x] `test/e2e/title-shelves.spec.ts`
+  - First pass: named in 1 job.
+- [x] `test/e2e/universes.spec.ts`
+  - First pass: named in 3 jobs.
+- [x] `test/e2e/unlisted.spec.ts`
+  - First pass: named in 1 job.
+- [x] `test/e2e/watch-add.spec.ts`
+  - First pass: named in 2 jobs.
+- [x] `test/genre-row.test.tsx`
+  - First pass: named in 1 job.
+- [x] `test/hardcover-backfill.test.ts`
+  - First pass: named in 2 jobs.
+- [x] `test/inbox.test.ts`
+  - First pass: named in 5 jobs.
+- [x] `test/inbox.test.tsx`
+  - First pass: named in 1 job.
+- [x] `test/mark-button.test.tsx`
+  - First pass: named in 1 job.
+- [x] `test/metron-search.test.ts`
+  - First pass: named in 7 jobs.
+- [x] `test/music-add.test.ts`
+  - First pass: named in 12 jobs.
+- [x] `test/music-status.test.ts`
+  - First pass: named in 4 jobs.
+- [x] `test/musicbrainz.test.ts`
+  - First pass: named in 3 jobs.
+- [x] `test/on-deck-next.test.ts`
+  - First pass: named in 2 jobs.
+- [x] `test/parked-review.test.ts`
+  - First pass: named in 2 jobs.
+- [x] `test/placement-progress.test.ts`
+  - First pass: named in 2 jobs.
+- [x] `test/plan-acceptance.test.ts`
+  - First pass: named in 5 jobs.
+- [x] `test/plan-added-at.test.ts`
+  - First pass: named in 1 job.
+- [x] `test/plan-closed-writes.test.ts`
+  - First pass: named in 1 job.
+- [x] `test/plan-filters.test.ts`
+  - First pass: named in 1 job.
+- [x] `test/plan-period.test.ts`
+  - First pass: named in 1 job.
+- [x] `test/plan-place-many.test.ts`
+  - First pass: named in 3 jobs.
+- [x] `test/plan-rail.test.ts`
+  - First pass: named in 1 job.
+- [x] `test/plan-recommended.test.ts`
+  - First pass: named in 1 job.
+- [x] `test/progress-page.test.ts`
+  - First pass: named in 1 job.
+- [x] `test/progress-rows.test.tsx`
+  - First pass: named in 1 job.
+- [x] `test/quarter-close-screens.test.ts`
+  - First pass: named in 5 jobs.
+- [x] `test/quarter-close.test.ts`
+  - First pass: named in 5 jobs.
+- [x] `test/quarter-look-back.test.ts`
+  - First pass: named in 3 jobs.
+- [x] `test/quarter-pace.test.ts`
+  - First pass: named in 3 jobs.
+- [x] `test/range-marking.test.ts`
+  - First pass: named in 4 jobs.
+- [x] `test/range-sheet.test.tsx`
+  - First pass: named in 3 jobs.
+- [x] `test/rank-insert.test.ts`
+  - First pass: named in 2 jobs.
+- [x] `test/reread-on-deck.test.ts`
+  - First pass: named in 1 job.
+- [x] `test/run-queue.test.ts`
+  - First pass: named in 2 jobs.
+- [x] `test/run-readiness.test.ts`
+  - First pass: named in 2 jobs.
+- [x] `test/start-dates.test.ts`
+  - First pass: named in 2 jobs.
+- [x] `test/started-series-screens.test.tsx`
+  - First pass: named in 1 job.
+- [x] `test/started-series.test.ts`
+  - First pass: named in 2 jobs.
+- [x] `test/status.test.ts`
+  - First pass: named in 3 jobs.
+- [x] `test/thumb-bar.test.tsx`
+  - First pass: named in 2 jobs.
+- [x] `test/top-books.test.tsx`
+  - First pass: named in 1 job.
+- [x] `test/undo.test.tsx`
+  - First pass: named in 2 jobs.
+- [x] `test/use-search.test.ts`
+  - First pass: named in 1 job.
+- [x] `test/year-rank.test.ts`
+  - First pass: named in 1 job.
+
+119 had none:
+
+- [ ] `test/calibre-page.test.tsx`
+- [ ] `test/comics-load.test.ts`
+- [ ] `test/follow-started-migration.test.ts`
+- [ ] `test/calibre-decide.test.tsx`
+- [ ] `test/plan-opens-payload.test.ts`
+- [ ] `test/year-rank-migration.test.ts`
+- [ ] `test/on-deck-rank-migration.test.ts`
+- [ ] `test/placement-progress-migration.test.ts`
+- [ ] `test/plan-period-migration.test.ts`
+- [ ] `test/reading-log-migration.test.ts`
+- [ ] `test/audiobooks-migration.test.ts`
+- [ ] `test/calibre-sync-schedule.test.ts`
+- [ ] `test/calibre-match.test.ts`
+- [ ] `test/sync-pill.test.tsx`
+- [ ] `test/reading-log.test.tsx`
+- [ ] `test/reading-log.test.ts`
+- [ ] `test/shelves.test.ts`
+- [ ] `test/parked.test.ts`
+- [ ] `test/plan-draft-screen.test.tsx`
+- [ ] `test/follows.test.ts`
+- [ ] `test/plan-filter-controls.test.tsx`
+- [ ] `test/releases.test.ts`
+- [ ] `test/hardcover-search.test.ts`
+- [ ] `test/plan-reread.test.ts`
+- [ ] `test/surprise-me.test.tsx`
+- [ ] `test/hardcover-series.test.ts`
+- [ ] `test/review-table.test.tsx`
+- [ ] `test/plan-recipe-screen.test.tsx`
+- [ ] `test/finish-series.test.ts`
+- [ ] `test/issue-search.test.tsx`
+- [ ] `test/stepper.test.tsx`
+- [ ] `test/series-page.test.ts`
+- [ ] `test/own-title.test.ts`
+- [ ] `test/collection-page.test.tsx`
+- [ ] `test/release-check.test.ts`
+- [ ] `test/covers.test.tsx`
+- [ ] `test/plan-recipe.test.ts`
+- [ ] `test/look-back-card.test.tsx`
+- [ ] `test/universes-list.test.tsx`
+- [ ] `test/plan-view.test.tsx`
+- [ ] `test/finish-series-screen.test.tsx`
+- [ ] `test/music-schema.test.ts`
+- [ ] `test/listen-queue.test.ts`
+- [ ] `test/plan-reminder.test.ts`
+- [ ] `test/audiobooks.test.ts`
+- [ ] `test/author-universe-pages.test.ts`
+- [ ] `test/plan-search.test.ts`
+- [ ] `test/list-sort.test.ts`
+- [ ] `test/owned-copies.test.ts`
+- [ ] `test/on-deck-rank.test.ts`
+- [ ] `test/watch-taps.test.tsx`
+- [ ] `test/resume-strip.test.tsx`
+- [ ] `test/follow-next.test.ts`
+- [ ] `test/series-list.test.tsx`
+- [ ] `test/settings-leave.test.tsx`
+- [ ] `test/spine.test.tsx`
+- [ ] `test/rebalance-closed.test.tsx`
+- [ ] `test/book-status-dates.test.tsx`
+- [ ] `test/series-by-name.test.ts`
+- [ ] `test/db-reset.test.ts`
+- [ ] `test/spine-marks.test.tsx`
+- [ ] `test/place-links.test.tsx`
+- [ ] `test/reading-again.test.ts`
+- [ ] `test/claude-review.test.ts`
+- [ ] `test/add-issues-run.test.tsx`
+- [ ] `test/views-real-data.test.ts`
+- [ ] `test/close-rows.test.tsx`
+- [ ] `test/suggest-author-years-setting.test.tsx`
+- [ ] `test/reorder-moves.test.tsx`
+- [ ] `test/issue-detail-query.test.ts`
+- [ ] `test/resume-pointer.test.ts`
+- [ ] `test/audited-queries.test.tsx`
+- [ ] `test/dnf-reason.test.ts`
+- [ ] `test/not-out-yet.test.ts`
+- [ ] `test/plan-opens-setting.test.tsx`
+- [ ] `test/pace-settings.test.tsx`
+- [ ] `test/even-out-over.test.ts`
+- [ ] `test/place-them-quarters.test.tsx`
+- [ ] `test/even-out-unplanned.test.tsx`
+- [ ] `test/session-gate.test.ts`
+- [ ] `test/e2e/plan-reread.spec.ts`
+- [ ] `test/e2e/watch-views.spec.ts`
+- [ ] `test/e2e/place-them.spec.ts`
+- [ ] `test/e2e/plan-rail-drag.spec.ts`
+- [ ] `test/e2e/person.spec.ts`
+- [ ] `test/e2e/watch-status.spec.ts`
+- [ ] `test/e2e/where-to-watch.spec.ts`
+- [ ] `test/e2e/on-deck-next.spec.ts`
+- [ ] `test/e2e/status-covers.spec.ts`
+- [ ] `test/e2e/issue-search.spec.ts`
+- [ ] `test/e2e/covers-reduced-data.spec.ts`
+- [ ] `test/issue-detail.test.tsx`
+- [ ] `test/series-books.test.tsx`
+- [ ] `test/spine-toggle.test.tsx`
+- [ ] `test/leaving-and-coming-back.test.tsx`
+- [ ] `test/plan-picker-closed.test.tsx`
+- [ ] `test/progress-lib.test.ts`
+- [ ] `test/test-projects.test.ts`
+- [ ] `test/format.test.ts`
+- [ ] `test/plan-open.test.ts`
+- [ ] `test/named-differently.test.tsx`
+- [ ] `test/shelves-page.test.tsx`
+- [ ] `test/year-chips.test.tsx`
+- [ ] `test/release-date.test.ts`
+- [ ] `test/list-totals.test.tsx`
+- [ ] `test/quarter-close-ui.test.ts`
+- [ ] `test/kit-guards.test.ts`
+- [ ] `test/e2e/watch-credit.spec.ts`
+- [ ] `test/e2e/spine.spec.ts`
+- [ ] `etl/test_calibre.py`
+- [ ] `etl/test_calibre_sync.py`
+- [ ] `etl/test_check_role_outliers.py`
+- [ ] `etl/test_check_sidecars.py`
+- [ ] `etl/test_cutover_parity.py`
+- [ ] `etl/test_enrich_books.py`
+- [ ] `etl/test_enrich_comics.py`
+- [ ] `etl/test_extract.py`
+- [ ] `etl/test_fandom_titles.py`
+- [ ] `etl/test_views.sql`
+
