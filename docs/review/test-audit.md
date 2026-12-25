@@ -1321,8 +1321,10 @@ These belonged to areas whose first-pass auditors wrote break jobs but no report
   - Searched only: no break run.
 - [x] `test/releases.test.ts`
   - Searched only: no break run.
-- [ ] `test/hardcover-search.test.ts`
-- [ ] `test/plan-reread.test.ts`
+- [x] `test/hardcover-search.test.ts`
+  - Searched only: no break run.
+- [x] `test/plan-reread.test.ts`
+  - Searched only: no break run.
 - [ ] `test/surprise-me.test.tsx`
 - [ ] `test/hardcover-series.test.ts`
 - [ ] `test/review-table.test.tsx`
