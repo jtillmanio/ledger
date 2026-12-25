@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 import IssueDetail from "@/components/IssueDetail";
 import { issueDetail } from "@/db/queries";
 import { requireUserId } from "@/lib/auth";
@@ -8,9 +9,12 @@ export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ runId: string; issueId: string }> };
 
+/** One read for the title and the page (task 6.54): Next asks for both in one request. */
+const read = cache(issueDetail);
+
 async function load({ params }: Params) {
   const { runId, issueId } = await params;
-  return issueDetail(await requireUserId(), decodeURIComponent(runId), decodeURIComponent(issueId));
+  return read(await requireUserId(), decodeURIComponent(runId), decodeURIComponent(issueId));
 }
 
 export async function generateMetadata(p: Params): Promise<Metadata> {

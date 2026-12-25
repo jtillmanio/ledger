@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 import TitleDetail from "@/components/TitleDetail";
 import { TmdbCredit } from "@/components/TmdbCredit";
 import { watchTitle } from "@/db/watch-queries";
@@ -9,10 +10,13 @@ export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ id: string }> };
 
+/** One read for the title and the page (task 6.54): Next asks for both in one request. */
+const read = cache(watchTitle);
+
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   await requireUserId();
   const { id } = await params;
-  const title = await watchTitle(id);
+  const title = await read(id);
   return { title: title ? `${title.name} · Ledger` : "Ledger" };
 }
 
@@ -25,7 +29,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 export default async function TitlePage({ params }: Params) {
   const { id } = await params;
   await requireUserId();
-  const title = await watchTitle(id);
+  const title = await read(id);
   if (!title) notFound();
   return (
     <main className="book-page title-page">

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 import AddToTitleShelf from "@/components/AddToTitleShelf";
 import Cover from "@/components/Cover";
 import PersonOtherWork from "@/components/PersonOtherWork";
@@ -19,10 +20,13 @@ const POSTER_SIZE = "w185";
 
 type Params = { params: Promise<{ id: string }> };
 
+/** One read for the title and the page (task 6.54): Next asks for both in one request. */
+const read = cache(watchPerson);
+
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   await requireUserId();
   const { id } = await params;
-  const person = await watchPerson(id);
+  const person = await read(id);
   return { title: person ? `${person.name} · Ledger` : "Ledger" };
 }
 
@@ -41,7 +45,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 export default async function PersonPage({ params }: Params) {
   const { id } = await params;
   await requireUserId();
-  const person = await watchPerson(id);
+  const person = await read(id);
   if (!person) notFound();
   const groups = personGroups(person.titles);
   const total = personTotals(person.titles);

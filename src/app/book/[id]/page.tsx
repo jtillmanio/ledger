@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 import BookDetail from "@/components/BookDetail";
 import { bookDetail } from "@/db/queries";
 import { requireUserId } from "@/lib/auth";
@@ -8,9 +9,12 @@ export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ id: string }> };
 
+/** One read for the title and the page (task 6.54): Next asks for both in one request. */
+const read = cache(bookDetail);
+
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { id } = await params;
-  const book = await bookDetail(await requireUserId(), id);
+  const book = await read(await requireUserId(), id);
   return { title: book ? `${book.title} · Ledger` : "Ledger" };
 }
 
@@ -21,7 +25,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
  */
 export default async function BookPage({ params }: Params) {
   const { id } = await params;
-  const book = await bookDetail(await requireUserId(), id);
+  const book = await read(await requireUserId(), id);
   if (!book) notFound();
   return (
     <main className="book-page">
