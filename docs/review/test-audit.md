@@ -1265,9 +1265,12 @@ These belonged to areas whose first-pass auditors wrote break jobs but no report
 
 119 had none:
 
-- [ ] `test/calibre-page.test.tsx`
-- [ ] `test/comics-load.test.ts`
-- [ ] `test/follow-started-migration.test.ts`
+- [x] `test/calibre-page.test.tsx`
+  - Searched only: no break run.
+- [x] `test/comics-load.test.ts`
+  - Searched only: no break run.
+- [x] `test/follow-started-migration.test.ts`
+  - Searched only: no break run.
 - [ ] `test/calibre-decide.test.tsx`
 - [ ] `test/plan-opens-payload.test.ts`
 - [ ] `test/year-rank-migration.test.ts`
