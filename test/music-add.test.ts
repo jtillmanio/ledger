@@ -425,3 +425,32 @@ describe("the search (the roadmap's disambiguation)", () => {
     expect(calls).toEqual([]);
   });
 });
+
+describe("an album whose title is cut to make its id (the code audit, MUS-1)", () => {
+  // Cut at 120 characters, this one's id ends in a hyphen, which the routes took for no id at all.
+  const LONG = "The Boy Bands Have Won, and All the Copyists and the Tribute Bands and that TV Talent Show Producers Have Won, If We Allow Our Culture to Be Shaped by Mimicry";
+  let change: unknown;
+  beforeEach(async () => {
+    answers = recorded([rg(1, LONG, "Album"), rg(2, "Anarchy", "Album")]);
+    const a = await follow();
+    expect(a.status).toBe(200);
+    change = a.body.change;
+    expect(await albumId(LONG)).toMatch(/-$/);
+  });
+
+  it("its follow undoes", async () => {
+    expect((await unfollow(change)).status).toBe(200);
+    expect(await count("artist_follows")).toBe(0);
+  });
+
+  it("its tracks load", async () => {
+    expect((await tracks(await albumId(LONG))).status).toBe(200);
+    expect(await count("album_tracks")).toBe(2);
+  });
+
+  it("it can be trimmed, and that undone", async () => {
+    const h = await hide([await albumId(LONG), await albumId("Anarchy")]);
+    expect(h.status).toBe(200);
+    expect((await unhide(h.body.change)).status).toBe(200);
+  });
+});

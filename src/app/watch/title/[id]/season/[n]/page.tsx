@@ -17,6 +17,7 @@ async function read({ params }: Params) {
 }
 
 export async function generateMetadata(p: Params): Promise<Metadata> {
+  await requireUserId();
   const sheet = await read(p);
   return { title: sheet ? `${sheet.title.name} · Season ${sheet.season.number} · Ledger` : "Ledger" };
 }

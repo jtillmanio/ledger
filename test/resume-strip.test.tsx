@@ -5,9 +5,12 @@
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Window } from "happy-dom";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";
 import { markRead, testSql, truncateAll } from "./db";
+
+// The spine refreshes on leaving once something is marked: a test has no router of its own.
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
 
 const USER = "test-user";
 const CSS = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");

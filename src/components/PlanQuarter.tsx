@@ -23,6 +23,7 @@ export type QuarterBook = {
    * its control starts from Read. */
   reread?: boolean;
   status?: string; finished_on?: string | null; finished_on_precision?: Precision;
+  started_on?: string | null; started_on_precision?: Precision;
 };
 
 /** One call to `/api/plan`: move a book to a place in its own quarter. Rejects when it didn't save. */
@@ -61,11 +62,12 @@ export default function PlanQuarter({ period, rows, section }: {
   const name = deck ? (section ? `On deck, ${section}` : "On deck") : quarterName(period);
   const listId = deck && section ? `${period}-${encodeURIComponent(section)}` : period;
   // The status control (task 1.17b): a planned book is to read, so it starts at Reading from here; a reread's starts
-  // from Read, with its finish (tasks 5.32, 5.39).
+  // from Read, with its dates (tasks 5.32, 5.39).
   const control = (b: QuarterBook) => (
     <BookStatus bookId={b.id} title={b.title} menu={false} glyph={false} listened={b.listened}
       {...(b.status && b.status !== "to_read" && { status: b.status })}
-      {...(b.finished_on && { finishedOn: b.finished_on, precision: b.finished_on_precision })} />
+      {...(b.finished_on && { finishedOn: b.finished_on, precision: b.finished_on_precision })}
+      {...(b.started_on && { startedOn: b.started_on, startPrecision: b.started_on_precision })} />
   );
   return (
     <ReorderList

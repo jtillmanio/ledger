@@ -85,7 +85,7 @@ function useFinePointer() {
  * ids (R3-10) and one undo entry. With a fine pointer the first click on a row
  * sets an anchor, hovering tints what a shift-click would include, and the
  * shift-click opens the sheet (UX-N17). With touch, a long-press runs from the
- * first unread placement to the pressed row. Every row's `⋯` offers the same as
+ * first unread placement to the pressed row. Each row's from there on `⋯` offers the same as
  * *Mark everything through here*, which is also the keyboard's way in. *Adopt
  * N prior reads* opens the sheet on the unread placements read in another run.
  *
@@ -118,6 +118,8 @@ export default function RunSpine({
   const [hover, setHover] = useState<number | null>(null);
   const [range, setRange] = useState<Range | null>(null);
   const [redate, setRedate] = useState<{ issue: Issue; opener: HTMLElement } | null>(null);
+  /** The placements whose mark is on its way to the server. */
+  const sending = useRef(new Set<number>());
   const press = useRef<{ timer: ReturnType<typeof setTimeout>; x: number; y: number } | null>(null);
   const single = singleSeries(issues.map((i) => i.label));
   const read = state.filter((i) => i.completed).length;
@@ -148,8 +150,30 @@ export default function RunSpine({
     return () => window.removeEventListener("keydown", onKey);
   }, [anchor, range]);
 
+  // A tick asks the server for nothing, but Back draws the dashboard as it was: leaving with something marked
+  // refreshes once, and so does an Undo pressed on the page after.
+  const router = useRouter();
+  const here = useRef(false);
+  const owed = useRef(false);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+      if (!owed.current) return;
+      owed.current = false;
+      router.refresh();
+    };
+  }, [router]);
+  function changed() {
+    if (here.current) owed.current = true;
+    else router.refresh();
+  }
+
   /** Resolves to whether the write saved: the thumb bar's mark button waits on it (task 1.8b). */
   function toggle(issue: Issue): Promise<boolean> {
+    // A second tap while the first is being saved is the same tap: sent, it would unread and re-read the issue,
+    // and today would replace the date it was read.
+    if (sending.current.has(issue.placement_id)) return Promise.resolve(false);
     const next = { placementId: issue.placement_id, completed: !issue.completed };
     const label = `${issueName(issue.label, single)} ${next.completed ? "read" : "unread"}`;
     const detail = `${read + (next.completed ? 1 : -1)} of ${state.length} in ${title}`;
@@ -157,14 +181,15 @@ export default function RunSpine({
 
     // Retry re-enters the transition with the same body, so the row ticks again while it is sent.
     function attempt(done?: (saved: boolean) => void) {
+      sending.current.add(issue.placement_id);
       start(async () => {
         apply(next);
         // On failure, leaving `saved` alone is the snap back (R1-07).
         const saved = await markPlacement({
           ...next, label, detail, retry: () => attempt(),
-          onSaved: () => setSaved((rows) => mark(rows, next)),
-          onUndone: (back) => setSaved((rows) => mark(rows, back)),
-        }, { push, fail });
+          onSaved: () => { setSaved((rows) => mark(rows, next)); changed(); },
+          onUndone: (back) => { setSaved((rows) => mark(rows, back)); changed(); },
+        }, { push, fail }).finally(() => sending.current.delete(issue.placement_id));
         done?.(saved);
       });
     }
@@ -180,8 +205,12 @@ export default function RunSpine({
 
   /** From the first unread placement to row `at`: long-press and the row menu. */
   function throughHere(at: number, opener: HTMLElement | null) {
-    const firstUnread = state.findIndex((i) => !i.completed);
-    openRange(firstUnread === -1 ? 0 : firstUnread, at, opener);
+    // Above it there is nothing to mark: the range would run down instead, to an issue you haven't read.
+    if (nextAt === -1 || at < nextAt) {
+      notify("Everything through here is already read.");
+      return;
+    }
+    openRange(nextAt, at, opener);
   }
 
   /** A click on a row with a fine pointer: set the anchor, or finish from it. */
@@ -225,8 +254,10 @@ export default function RunSpine({
   function markRange(ids: number[], choice: RangeChoice) {
     return markRangeRead({
       runId, ids, choice, title, read, total: state.length,
-      onChange: (changed, completed) =>
-        setSaved((rows) => rows.map((r) => (changed.has(r.placement_id) ? { ...r, completed } : r))),
+      onChange: (marked, completed) => {
+        setSaved((rows) => rows.map((r) => (marked.has(r.placement_id) ? { ...r, completed } : r)));
+        changed();
+      },
     }, { push, notify });
   }
 
@@ -239,6 +270,8 @@ export default function RunSpine({
     });
     if (!res.ok) throw new Error("change date failed");
     const { prior } = await res.json();
+    // The badge and the span line are the server's, dated by the read just moved.
+    router.refresh();
     push({
       label: `${issueName(issue.label, single)} read · ${finishWords(value)}`,
       detail: `${read} of ${state.length} in ${title}`,
@@ -246,6 +279,7 @@ export default function RunSpine({
         if (!(await postProgress({ placementId: issue.placement_id, completed: true, restore: prior })).ok) {
           throw new Error("undo failed");
         }
+        router.refresh();
       },
     });
   }
@@ -393,7 +427,9 @@ export default function RunSpine({
             <span className="rowmenu" onClick={(e) => e.stopPropagation()}>
               <Menu label={`More for ${issue.label}`} className="rowmenu-btn"
                 items={[
-                  { label: "Mark everything through here", onSelect: (t) => throughHere(at, t) },
+                  ...(nextAt !== -1 && at >= nextAt
+                    ? [{ label: "Mark everything through here", onSelect: (t: HTMLButtonElement) => throughHere(at, t) }]
+                    : []),
                   ...(issue.completed
                     ? [{ label: "Change date…", onSelect: (t: HTMLButtonElement) => setRedate({ issue, opener: t }) }]
                     : []),

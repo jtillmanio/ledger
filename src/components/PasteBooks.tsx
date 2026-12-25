@@ -6,7 +6,7 @@ import ReviewTable from "@/components/ReviewTable";
 import { useUndo } from "@/components/Undo";
 import type { AddedEntry, Destination } from "@/db/writes";
 import { destinationOf, targetName, undoAdd, type Target } from "@/lib/book-add";
-import { bookKey, editBookLine, parseBooks, type BookCells } from "@/lib/book-parse";
+import { bookKey, editBookLine, leftOut, MAX_LINES, parseBooks, type BookCells } from "@/lib/book-parse";
 import { buildBookReview, rowKey, type BookAnswer, type BookAnswers, type BookRow, type Choices } from "@/lib/book-review";
 
 const API = "/api/books/bulk";
@@ -64,6 +64,7 @@ export default function PasteBooks({ level, target, cancel, onAdded, hold, refus
   const { push } = useUndo();
 
   const pasted = useMemo(() => parseBooks(text), [text]);
+  const over = useMemo(() => leftOut(text), [text]);
   const lines = useMemo(
     () => pasted.map((l) => (edits[rowKey(l)] ? editBookLine(l, edits[rowKey(l)]) : l)),
     [pasted, edits],
@@ -218,6 +219,11 @@ export default function PasteBooks({ level, target, cancel, onAdded, hold, refus
         <button type="button" className="btn wide paste-check" aria-disabled={checking || undefined} onClick={check}>
           {checking ? `Checking ${lineCount(toCheck)}…` : `Check ${lineCount(toCheck)}`}
         </button>
+      )}
+      {over > 0 && (
+        <p className="small muted" role="status">
+          {`Only the first ${MAX_LINES} lines are read. ${lineCount(over)} after them ${over === 1 ? "isn't" : "aren't"} in this review: add these, then paste the rest.`}
+        </p>
       )}
       <p className="lede paste-lede">Matched against your library. You&apos;ll be asked to confirm unclear matches.</p>
 

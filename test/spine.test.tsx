@@ -4,9 +4,12 @@
 // Task 3.5 (TASK-080): the row's label and the hint's +N link to the issue sheet.
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";
 import { markRead, testSql, truncateAll } from "./db";
+
+// The spine refreshes on leaving once something is marked: a test has no router of its own.
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
 
 const USER = "test-user";
 

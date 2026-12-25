@@ -42,6 +42,8 @@ export type BookCells = { title: string; author: string };
 // `- `, `* `, `• `, `· `, or `12. ` / `12) ` before the title. A number needs
 // the space: `11.22.63` is a title.
 const BULLET = /^(?:[-*•·]\s+|\d{1,3}[.)]\s+)/;
+/** The same marker with a tab after it, as a word processor copies a list: the tab is the list's, not a column's. */
+const TABBED_BULLET = /^\s*(?:[-–—*•·]|\d{1,3}[.)])[^\S\t]*\t\s*/;
 // extract's SERIES_RE, inside parentheses at the end of the title: `(Mistborn #1)`,
 // `(The Stormlight Archive, #2.5)`.
 const SERIES = /^(.*?)\s*\(\s*([^()]*?[^\s(),])\s*,?\s*#\s*(\d+(?:\.\d+)?)\s*\)$/;
@@ -67,7 +69,8 @@ function fromCells(line: number, text: string, head: string, author: string | nu
 }
 
 /** One line, or null for a blank one. */
-export function parseBookLine(raw: string, line: number): BookLine | null {
+export function parseBookLine(pasted: string, line: number): BookLine | null {
+  const raw = pasted.replace(TABBED_BULLET, "");
   const text = normalizeLine(raw).replace(BULLET, "");
   if (!text) return null;
   // Before `normalizeLine` collapses it, the tab is what says "two cells".
@@ -103,6 +106,11 @@ export function parseBooks(text: string): BookLine[] {
     if (out.length === MAX_LINES) break;
   }
   return out;
+}
+
+/** How many non-blank lines `parseBooks` left out of a paste longer than `MAX_LINES`. */
+export function leftOut(text: string): number {
+  return Math.max(0, text.split(/\r?\n/).filter((raw) => normalizeLine(raw).replace(BULLET, "")).length - MAX_LINES);
 }
 
 /** The same book is the same title and author, compared case-insensitively (D-25). */

@@ -101,7 +101,11 @@ afterAll(async () => {
   await sql.end();
 });
 
-describe("etl/test_views.sql on a ledger with real rows in it", () => {
+// Each of these runs the whole file. CI has taken 4.9 s over one, and past vitest's 5 s the statement goes on running
+// and fails the tests after it (main's run for #561).
+const WHOLE_FILE = { timeout: 30_000 };
+
+describe("etl/test_views.sql on a ledger with real rows in it", WHOLE_FILE, () => {
   it("the real rows reach the fixture reader, as a restored dump's do", async () => {
     // Without this the test below could pass on data no fixture reader sees.
     await sql.unsafe("BEGIN");
@@ -129,7 +133,7 @@ describe("etl/test_views.sql on a ledger with real rows in it", () => {
   });
 });
 
-describe("it still fails, real rows or not, when", () => {
+describe("it still fails, real rows or not, when", WHOLE_FILE, () => {
   it.each([
     ["a fixture follow's next book is wrong",
       "UPDATE book_status SET status = 'read' WHERE book_id = 'zz-fn-s3';", "follow_next wrong"],

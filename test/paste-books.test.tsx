@@ -648,3 +648,17 @@ describe("the mockup's add frame (task 1.4e, AC-5)", () => {
     expect(row).toContain("*Already owned on paper.*");
   });
 });
+
+describe("a paste longer than one review (the code audit, BKD-4)", () => {
+  const list = (n: number) => Array.from({ length: n }, (_, i) => `Book ${i + 1} - Someone`).join("\n");
+
+  it("says how many lines it left out", async () => {
+    await type(list(620));
+    expect(container.textContent).toContain("Only the first 500 lines are read. 120 lines after them aren't in this review: add these, then paste the rest.");
+  });
+
+  it("says nothing at the limit", async () => {
+    await type(list(500));
+    expect(container.textContent).not.toContain("Only the first");
+  });
+});

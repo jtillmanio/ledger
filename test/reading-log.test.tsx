@@ -1164,7 +1164,8 @@ describe("Change date… on a spine row", () => {
     expect(items()).toEqual(["Mark everything through here"]);
     await key("Escape");
     await openMenu(1);
-    expect(items()).toEqual(["Mark everything through here", "Change date…"]);
+    // Nothing above the first unread issue to mark (the code audit, COM-1).
+    expect(items()).toEqual(["Change date…"]);
   });
 
   it("opens the four-option control; Year only writes July 1st approximate here and nowhere else", async () => {

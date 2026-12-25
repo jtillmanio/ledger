@@ -35,11 +35,19 @@ param(
 $ErrorActionPreference = "Stop"
 
 # --- load the env file into the process environment -----------------------
+# What the env file sets is put back when this ends, refused or not (the
+# finally at the bottom; the body between is not indented for it). Run directly,
+# this shares its window's environment, and a variable already set beats .env, so
+# the next npm run dev there would use whichever database was loaded last.
+$before = @{}
+try {
+
 if (Test-Path $EnvFile) {
     Get-Content $EnvFile | ForEach-Object {
         if ($_ -match '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$') {
             $name  = $Matches[1]
             $value = $Matches[2].Trim().Trim('"').Trim("'")
+            if (-not $before.ContainsKey($name)) { $before[$name] = [Environment]::GetEnvironmentVariable($name, "Process") }
             [Environment]::SetEnvironmentVariable($name, $value, "Process")
         }
     }
@@ -52,8 +60,10 @@ if (Test-Path $EnvFile) {
 # comics load would replace read marks entered only there. Checked before
 # anything else is read or reached. LEDGER_LIVE is the books' flag, and this
 # load leaves the books alone, so it doesn't stop it.
-if ("$env:LEDGER_COMICS_LIVE".Trim().ToLower() -in @("true", "1", "yes")) {
-    throw "LEDGER_COMICS_LIVE is true in $EnvFile. The app is the comics record now; a comics load would replace comics progress recorded only there. Nothing was changed."
+# Anything but empty, false, 0 or no refuses: a value this can't read (a comment
+# after it, a typo) is never taken for "not live".
+if ("$env:LEDGER_COMICS_LIVE".Trim().ToLower() -notin @("", "false", "0", "no")) {
+    throw "LEDGER_COMICS_LIVE is true in $EnvFile (anything but false counts as true). The app is the comics record now; a comics load would replace comics progress recorded only there. Nothing was changed."
 }
 
 foreach ($required in @("DATABASE_URL", "OWNER_ID")) {
@@ -173,4 +183,9 @@ COMMIT;
 }
 finally {
     Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+}
+finally {
+    foreach ($name in $before.Keys) { [Environment]::SetEnvironmentVariable($name, $before[$name], "Process") }
 }

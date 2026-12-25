@@ -84,12 +84,16 @@ export default function FranchiseTree({ franchiseId, name, hasParent, own, serie
   /** One row: the title's link and facts, its status (or *Place it*), and in edit mode its verbs. */
   function Row({ t, group, isUnplaced }: { t: FranchiseTitle; group: Group; isUnplaced: boolean }) {
     const badge = statusBadge(t.status);
+    // Counted on the rows drawn, sent as stored: a title removed from the Ledger keeps its position here, unseen.
     const siblings = placed(group);
-    const at = chronological ? t.chronology : t.release;
-    const last = chronological ? siblings.length : group.titles.length;
+    const drawn = chronological ? siblings : group.titles;
+    const at = drawn.findIndex((s) => s.id === t.id);
     const key = chronological ? "chronology" : "release";
+    const above = at > 0 ? drawn[at - 1][key] : null;
+    const below = at !== -1 && at < drawn.length - 1 ? drawn[at + 1][key] : null;
+    const end = (siblings.at(-1)?.chronology ?? 0) + 1;
     const move = (to: number, done: string): Verb => ({ body: { [key]: to }, done });
-    const canMove = !isUnplaced && at !== null;
+    const canMove = !isUnplaced && at !== -1;
     return (
       <li className="row fr-row" data-title-id={t.id} data-franchise-id={t.franchiseId}>
         <RowCover url={t.poster} text={bookInitials(t.name)} />
@@ -102,7 +106,7 @@ export default function FranchiseTree({ franchiseId, name, hasParent, own, serie
         {isUnplaced && !editing ? (
           <button type="button" className="btn sec sm fr-place" aria-label={`Place ${t.name} in story order`}
             aria-disabled={busy ? true : undefined}
-            onClick={() => void write(t, { body: { chronology: siblings.length + 1 }, done: `Placed ${t.name} in story order` })}>
+            onClick={() => void write(t, { body: { chronology: end }, done: `Placed ${t.name} in story order` })}>
             Place it
           </button>
         ) : (
@@ -113,11 +117,11 @@ export default function FranchiseTree({ franchiseId, name, hasParent, own, serie
             {canMove && (
               <>
                 <button type="button" className="btn sec sm" aria-label={`Move ${t.name} up`}
-                  aria-disabled={busy || at === 1 ? true : undefined}
-                  onClick={() => at! > 1 && void write(t, move(at! - 1, `Moved ${t.name} up`))}>↑ Up</button>
+                  aria-disabled={busy || above === null ? true : undefined}
+                  onClick={() => above !== null && void write(t, move(above, `Moved ${t.name} up`))}>↑ Up</button>
                 <button type="button" className="btn sec sm" aria-label={`Move ${t.name} down`}
-                  aria-disabled={busy || at === last ? true : undefined}
-                  onClick={() => at! < last && void write(t, move(at! + 1, `Moved ${t.name} down`))}>↓ Down</button>
+                  aria-disabled={busy || below === null ? true : undefined}
+                  onClick={() => below !== null && void write(t, move(below, `Moved ${t.name} down`))}>↓ Down</button>
               </>
             )}
             {chronological && !isUnplaced && (
@@ -128,7 +132,7 @@ export default function FranchiseTree({ franchiseId, name, hasParent, own, serie
             {isUnplaced && (
               <button type="button" className="btn sec sm" aria-label={`Place ${t.name} in story order`}
                 aria-disabled={busy ? true : undefined}
-                onClick={() => void write(t, { body: { chronology: siblings.length + 1 }, done: `Placed ${t.name} in story order` })}>
+                onClick={() => void write(t, { body: { chronology: end }, done: `Placed ${t.name} in story order` })}>
                 Place it
               </button>
             )}

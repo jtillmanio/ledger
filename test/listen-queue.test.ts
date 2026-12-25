@@ -252,14 +252,14 @@ describe("what a queue write refuses (AC-3)", () => {
     expect(await order()).toEqual([]);
   });
 
-  it("sits inside the passcode gate: a request without the cookie goes to /login", async () => {
+  it("sits inside the passcode gate: a write without the cookie is a 401, not a redirect a fetch would follow", async () => {
     const { NextRequest } = await import("next/server");
     const { proxy, config } = await import("../src/proxy");
     const gated = new RegExp(`^${config.matcher[0].source}$`);
     expect(gated.test("/api/listen-queue")).toBe(true);
     const out = proxy(new NextRequest("http://ledger.test/api/listen-queue", { method: "POST" }));
-    expect(out.status).toBe(307);
-    expect(out.headers.get("location")).toBe("http://ledger.test/login?next=%2Fapi%2Flisten-queue");
+    expect(out.status).toBe(401);
+    expect(out.headers.get("location")).toBeNull();
   });
 });
 

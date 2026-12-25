@@ -60,7 +60,7 @@ describe("ignoredBuildStep (scripts/vercel-ignore.mjs)", () => {
     const run = (args: string[]) => {
       calls.push(args);
       if (args[0] === "fetch") return { status: fetchStatus, stdout: "" };
-      const files = diffs[args[2]];
+      const files = diffs[args.at(-2)!];
       return files ? { status: 0, stdout: files.join("\n") + "\n" } : { status: 128, stdout: "" };
     };
     return { run, calls };
@@ -72,6 +72,18 @@ describe("ignoredBuildStep (scripts/vercel-ignore.mjs)", () => {
       build: false, why: "only backups, docs, design, tests, CI or Claude config changed since abc1234",
     });
     expect(g.calls.some((c) => c[0] === "fetch")).toBe(false);
+  });
+
+  // Without it git names a renamed file by its new path alone: src/x.ts moved to docs/ read as a docs change.
+  it("asks git for both paths of a renamed file, here and wherever changed paths decide what runs", () => {
+    const g = git({ diffs: { abc1234def: ["docs/a.md"] } });
+    ignoredBuildStep("abc1234def", g.run);
+    expect(g.calls.find((c) => c[0] === "diff")).toContain("--no-renames");
+    for (const f of ["scripts/ci-scope.mjs", "scripts/lib/release.mjs", "scripts/release.mjs", "scripts/verify-docs.mjs"]) {
+      const diffs = readFileSync(f, "utf8").split("\n").filter((l) => l.includes('"--name-only"'));
+      expect(diffs.length, f).toBeGreaterThan(0);
+      for (const l of diffs) expect(l, f).toContain("--no-renames");
+    }
   });
 
   it("skips a docs-only branch on its first push, compared with main's tip", () => {
@@ -95,7 +107,7 @@ describe("ignoredBuildStep (scripts/vercel-ignore.mjs)", () => {
       const run = (args: string[]) => {
         calls.push(args);
         if (args[0] === "fetch") return { stdout: "", ...(byRemote[args[3]] ?? { status: 128 }) };
-        const files = diffs[args[2]];
+        const files = diffs[args.at(-2)!];
         return files ? { status: 0, stdout: files.join("\n") + "\n" } : { status: 128, stdout: "" };
       };
       return { run, calls };

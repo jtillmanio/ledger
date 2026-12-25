@@ -240,7 +240,7 @@ export function VerbsProvider({ config, refresh = () => {}, children }: {
         if (config.book) {
           return {
             primary: <Waiting label={header ? "Log pages" : "Log progress"} reason={LOG_WAITS} />,
-            second: <FinishVerb book={config.book} label={header ? "Finished it" : "✓ finished"} />,
+            second: <FinishVerb key={config.book.id} book={config.book} label={header ? "Finished it" : "✓ finished"} />,
             third: null,
           };
         }

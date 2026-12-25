@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { useUndo } from "@/components/Undo";
 import { COVERS_EVENT, writeCoversCookie } from "@/lib/covers";
@@ -13,6 +14,7 @@ import { COVERS_EVENT, writeCoversCookie } from "@/lib/covers";
  * failed-write line with Retry. The knob's side shows the state, not the colour alone.
  */
 export default function ShowCovers({ initial }: { initial: boolean }) {
+  const router = useRouter();
   const undo = useUndo();
   const id = useId();
   const [on, setOn] = useState(initial);
@@ -21,6 +23,8 @@ export default function ShowCovers({ initial }: { initial: boolean }) {
     setOn(next);
     if (writeCoversCookie(next)) {
       window.dispatchEvent(new Event(COVERS_EVENT));
+      // Pages kept for Back were drawn with the old choice.
+      router.refresh();
       return;
     }
     setOn(!next);

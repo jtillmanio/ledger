@@ -4,6 +4,7 @@ import BookStatus from "@/components/BookStatus";
 import { ArtCover } from "@/components/Cover";
 import { Headphones } from "@/components/nav/Icons";
 import type { InHandBook, NextIn } from "@/db/queries";
+import { daysBetween } from "@/lib/finish-date";
 import { dayWhen } from "@/lib/format";
 import { bookHref } from "@/components/StatusBookRow";
 import WhereItSits from "@/components/WhereItSits";
@@ -16,11 +17,6 @@ const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "e
 /** A small count as a word, the way the feel pass's copy says it (§15): *nine days*. */
 export const said = (n: number) => WORDS[n] ?? String(n);
 const Said = (n: number) => said(n).charAt(0).toUpperCase() + said(n).slice(1);
-
-/** Whole days from `from` to `to`, both Eastern calendar days (`2026-11-08`). */
-export function daysBetween(from: string, to: string): number {
-  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
-}
 
 /**
  * The lede over Now (§15's voice: a sentence, not a tally): *Two weeks into The Fifth Season.*
@@ -128,7 +124,8 @@ export default function BooksNow({ book, settings, next = null, others = [] }: {
         <WhereItSits levels={book.levels} />
       </div>
       <div className="now-status">
-        <BookStatus bookId={book.id} title={book.title} menu={false} glyph={false} status={book.status} listened={book.listened}
+        {/* Keyed: a new book in hand starts its own control, never the last one's status and dates. */}
+        <BookStatus key={book.id} bookId={book.id} title={book.title} menu={false} glyph={false} status={book.status} listened={book.listened}
           startedOn={book.started_on} startPrecision={book.started_on_precision} />
       </div>
       {next && (

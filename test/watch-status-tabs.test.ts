@@ -117,7 +117,7 @@ describe("the Check's data clauses (AC-1)", () => {
     expect(await tabs()).toEqual({ watching: [], films: [], waiting: [], next: [], done: [], stopped: ["movie-5", "tv-6"] });
     expect((await w.watchDone()).stopped).toEqual([
       expect.objectContaining({ kind: "movie", id: "movie-5", name: "Tenet" }),
-      expect.objectContaining({ kind: "tv", id: "tv-6", name: "The Walking Dead", watched_seasons: 1 }),
+      expect.objectContaining({ kind: "tv", id: "tv-6", name: "The Walking Dead", last_watched: 1 }),
     ]);
   });
 

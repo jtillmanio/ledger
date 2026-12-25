@@ -22,7 +22,7 @@ const git = (...args) => {
   return r.stdout;
 };
 
-const changed = changedPaths(git("diff", "--name-only", `${base}...HEAD`), git("status", "--porcelain=v1", "-uall"));
+const changed = changedPaths(git("diff", "--name-only", "--no-renames", `${base}...HEAD`), git("status", "--porcelain=v1", "-uall"));
 if (changed.length === 0) {
   console.log(`verify-docs: nothing changed against ${base}.`);
   process.exit(0);

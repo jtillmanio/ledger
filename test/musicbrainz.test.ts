@@ -151,6 +151,17 @@ describe("the parse (AC-1, the roadmap Check)", () => {
     expect(mb.pickRelease({ releases: [{ ...plain, id: b }, { ...plain, id: a }] })).toBe(a);
   });
 
+  it.each([
+    ["the same day, no media", { date: "2001", media: [] }],
+    ["earlier, a count of 0", { date: "2000", media: [{ "track-count": 0 }] }],
+    ["earlier, media absent", { date: "2000" }],
+  ])("a release listed with no tracks never wins over one with some: %s (the code audit, MUS-2)", (_, empty) => {
+    const a = { id: "00000000-0000-4000-8000-00000000000a", status: "Official", ...empty };
+    const b = { id: "00000000-0000-4000-8000-00000000000b", status: "Official", date: "2001", media: [{ "track-count": 10 }] };
+    expect(mb.pickRelease({ releases: [a, b] })).toBe(b.id);
+    expect(mb.pickRelease({ releases: [a] })).toBe(a.id);
+  });
+
   it("reads every page of an album's releases before picking: the earliest can be on the last", async () => {
     const group = "00000000-0000-4000-8000-0000000000aa";
     const release = (i: number, date: string) => ({

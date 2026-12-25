@@ -2,7 +2,8 @@
 // TEST database: the watch status writes through /api/watch/status and their undos. A film's status is
 // its own row; a show's state is derived from its seasons in show_progress, and its own row takes only a
 // rating, notes and `dropped`. Every *watched* mark appends a watch_events row; marking something already
-// watched appends a rewatch whose rewatch_of is the previous watch and leaves the status row as it is.
+// watched, with `rewatch`, appends a rewatch whose rewatch_of is the previous watch and leaves the status row as it is;
+// without it, the same mark sent twice, nothing is logged.
 // The list, filters and saved views are TASK-187 to TASK-190's; parking is 8.8's (TASK-200).
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";
@@ -120,7 +121,7 @@ describe("the Check's data clauses (AC-1)", () => {
   it("marking a watched film watched again appends a rewatch of the first and leaves one title_status row as it was", async () => {
     await film("movie-1");
     await ok({ titleId: "movie-1", status: "watched", watchedOn: "2026-10-01" });
-    await ok({ titleId: "movie-1", status: "watched", watchedOn: "2026-12-01" });
+    await ok({ titleId: "movie-1", status: "watched", rewatch: true, watchedOn: "2026-12-01" });
     const [first, second] = await events();
     expect(await events()).toHaveLength(2);
     expect(first).toMatchObject({ title_id: "movie-1", watched_on: "2026-10-01", rewatch_of: null });
@@ -134,10 +135,10 @@ describe("the Check's data clauses (AC-1)", () => {
   it("links a rewatch to the watch just before its day, books' order: a past day between two, an undated one first", async () => {
     await film("movie-1");
     await ok({ titleId: "movie-1", status: "watched", watchedOn: "2026-10-01" });
-    await ok({ titleId: "movie-1", status: "watched", watchedOn: "2026-12-01" });
-    await ok({ titleId: "movie-1", status: "watched", watchedOn: "2026-11-01" });
-    await ok({ titleId: "movie-1", status: "watched", watchedOn: "2026-11-01" });
-    await ok({ titleId: "movie-1", status: "watched", watchedOn: null });
+    await ok({ titleId: "movie-1", status: "watched", rewatch: true, watchedOn: "2026-12-01" });
+    await ok({ titleId: "movie-1", status: "watched", rewatch: true, watchedOn: "2026-11-01" });
+    await ok({ titleId: "movie-1", status: "watched", rewatch: true, watchedOn: "2026-11-01" });
+    await ok({ titleId: "movie-1", status: "watched", rewatch: true, watchedOn: null });
     const [oct, dec, nov, nov2, undated] = await events();
     expect(dec.rewatch_of).toBe(oct.id);
     expect(nov.rewatch_of).toBe(oct.id);
@@ -215,7 +216,7 @@ describe("the undos (AC-3)", () => {
     await ok({ seasonId: "tv-1-s1", status: "watched", watchedOn: "2026-09-01" });
     const [first] = await events();
     const rows = await seasonRows();
-    const change = await ok({ seasonId: "tv-1-s1", status: "watched", watchedOn: "2026-12-01" });
+    const change = await ok({ seasonId: "tv-1-s1", status: "watched", rewatch: true, watchedOn: "2026-12-01" });
     expect((await events())[1]).toMatchObject({ season_id: "tv-1-s1", rewatch_of: first.id });
 
     expect((await undo(change)).status).toBe(200);
@@ -230,10 +231,10 @@ describe("the undos (AC-3)", () => {
     expect((await undo(watched)).status).toBe(409);
 
     const rated = await ok({ titleId: "movie-1", rating: 3 });
-    await ok({ titleId: "movie-1", status: "watched" }); // a rewatch: the row stays, the log moves on
+    await ok({ titleId: "movie-1", status: "watched", rewatch: true }); // a rewatch: the row stays, the log moves on
     expect((await undo(rated)).status).toBe(200); // the rating's undo still applies: it appended nothing
-    const rewatch = await ok({ titleId: "movie-1", status: "watched" });
-    await ok({ titleId: "movie-1", status: "watched" });
+    const rewatch = await ok({ titleId: "movie-1", status: "watched", rewatch: true });
+    await ok({ titleId: "movie-1", status: "watched", rewatch: true });
     const logged = await events();
     expect((await undo(rewatch)).status).toBe(409);
     expect(await events()).toEqual(logged);
@@ -286,6 +287,8 @@ describe("refused writes (AC-4)", () => {
       { titleId: "movie-1", status: "watched", watchedOn: "2999-01-01" },
       { titleId: "movie-1", status: "watched", watchedOn: "2026-02-30" },
       { titleId: "movie-1", status: "watching", watchedOn: "2026-12-01" },
+      { titleId: "movie-1", status: "watching", rewatch: true },
+      { titleId: "movie-1", status: "watched", rewatch: "yes" },
       { titleId: "movie-1", seasonId: "tv-1-s1", status: "watched" },
       { titleId: "movie-1" },
       { titleId: "movie-1", notes: 7 },

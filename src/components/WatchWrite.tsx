@@ -41,8 +41,10 @@ export function useWatchWrite() {
         return;
       }
       if (!res.ok) throw new Error(`status ${res.status}`);
-      const { change } = (await res.json()) as { change: unknown };
+      const { change } = (await res.json()) as { change: { appended: number | null } };
       refresh();
+      // Already watched (a mark sent twice): nothing was written, and the first mark's Undo is the one to keep.
+      if (fields.status === "watched" && change.appended === null) return;
       push({
         label,
         undo: async () => {

@@ -16,6 +16,7 @@ vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined })
 vi.mock("@/lib/auth", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/lib/auth")>()),
   apiUserId: async () => session.user,
+  requireUserId: async () => USER,
 }));
 vi.mock("next/navigation", () => ({
   usePathname: () => "/settings/calibre",

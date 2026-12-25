@@ -53,6 +53,8 @@ export type WatchInput = {
   status?: string | null;
   /** The watch's Eastern day (D-67), only with `watched`: undefined = today, NULL = unknown. */
   watchedOn?: string | null;
+  /** *Watched again*: log another watch of something already watched. */
+  rewatch?: boolean;
   /** undefined = leave it; NULL clears it. */
   rating?: number | null;
   /** undefined = leave it; NULL clears it. */
@@ -174,8 +176,9 @@ async function showState(tx: Tx, titleId: string): Promise<string | null> {
  *
  * - `watched` on something not watched sets the status and `watched_on` (`watchedOn`, today when left
  *   out, NULL when unknown) and appends a `watch_events` row, its `rewatch_of` the item's previous watch.
- * - `watched` on something already watched is a rewatch: the event is appended the same way, and the
- *   status and `watched_on` stay as they are. Re-dating a watch is 8.4's sheet (TASK-191).
+ * - `watched` with `rewatch` on something already watched is a rewatch: the event is appended the same way, and
+ *   the status and `watched_on` stay as they are. Without `rewatch` it is the same mark sent again (a second tap,
+ *   or a *Retry* after a lost answer): nothing is logged. Re-dating a watch is 8.4's sheet (TASK-191).
  * - A season entering `watching` stamps `started_on` with today, Eastern (D-213 (3)); staying keeps it.
  * - `parked` (task 8.8, TASK-200) stamps `parked_on` with today, Eastern, on a film or a show To watch or
  *   Watching (`TITLE_PARKS_FROM`, a show's by its `show_progress` state); from anything else it throws
@@ -186,11 +189,12 @@ async function showState(tx: Tx, titleId: string): Promise<string | null> {
  * Answers null for a missing or soft-deleted title, or a season of one; otherwise the change.
  */
 export async function saveWatchStatus(input: WatchInput, now = new Date()): Promise<WatchChange | null> {
-  const { target, status, watchedOn, rating, notes } = input;
+  const { target, status, watchedOn, rewatch, rating, notes } = input;
   if (rating !== undefined && rating !== null && !isRating(rating)) {
     throw new RefusedWatch(`rating is ${RATING_MIN} to ${RATING_MAX} in half steps`);
   }
   if (watchedOn !== undefined && status !== "watched") throw new RefusedWatch("a watch day goes with watched");
+  if (rewatch && status !== "watched") throw new RefusedWatch("a rewatch goes with watched");
   if (watchedOn && isFuture(watchedOn, now)) throw new RefusedWatch("a watch day can't be after today");
 
   return db.transaction(async (tx) => {
@@ -211,7 +215,9 @@ export async function saveWatchStatus(input: WatchInput, now = new Date()): Prom
       }
     }
 
-    if (status === "watched") {
+    if (status === "watched" && prior?.status === "watched" && !rewatch) {
+      // Already so: the mark that did it logged the watch.
+    } else if (status === "watched") {
       const on = watchedOn === undefined ? today(now) : watchedOn;
       // A rewatch leaves the status row as it is; a first watch (or one after leaving watched) sets it.
       if (prior?.status !== "watched") {

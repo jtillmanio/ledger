@@ -66,13 +66,14 @@ export default function TitleStatus({ titleId, kind, name, status, rating, watch
 }) {
   const { write, saving, refused } = useWatchWrite();
   const [open, setOpen] = useState(expanded);
-  const [day, setDay] = useState(localToday);
+  /** The day typed: null until it is (today, whatever day it is by then), `""` once cleared. */
+  const [day, setDay] = useState<string | null>(null);
   const panelId = useId();
   const dayId = useId();
   const reasonId = useId();
 
   /** The day a Watched mark sends: left out for today (the server's Eastern today), `null` when cleared. */
-  const watchedDay = (): { watchedOn?: string | null } => (day === localToday() ? {} : { watchedOn: day === "" ? null : day });
+  const watchedDay = (): { watchedOn?: string | null } => (day === null || day === localToday() ? {} : { watchedOn: day === "" ? null : day });
 
   const badge = WORDS[status] ?? status.replace(/_/g, " ");
   // *Park* while it can be parked (`titleParkable`, the server's TITLE_PARKS_FROM) or is: pressed, it shows why.
@@ -107,7 +108,7 @@ export default function TitleStatus({ titleId, kind, name, status, rating, watch
                 <p className="date-line">
                   <span className="small muted">{watchedOn ? `Watched ${dayWords(watchedOn)}` : "Watched, day unknown"}</span>
                   <button type="button" className="btn sec sm" aria-disabled={saving || undefined}
-                    onClick={() => void write({ titleId }, { status: "watched", ...watchedDay() }, `${name}: watched again`)}>
+                    onClick={() => void write({ titleId }, { status: "watched", rewatch: true, ...watchedDay() }, `${name}: watched again`)}>
                     Watched again
                   </button>
                 </p>
@@ -141,7 +142,7 @@ export default function TitleStatus({ titleId, kind, name, status, rating, watch
                       ))}
                       {s.status === "watched" && (
                         <button type="button" className="opt" aria-disabled={saving || undefined}
-                          onClick={() => void write({ seasonId: s.id }, { status: "watched", ...watchedDay() },
+                          onClick={() => void write({ seasonId: s.id }, { status: "watched", rewatch: true, ...watchedDay() },
                             `${label}: watched again`)}>
                           Watched again
                         </button>
@@ -175,7 +176,7 @@ export default function TitleStatus({ titleId, kind, name, status, rating, watch
               onChange={(r) => void write({ titleId }, { rating: r }, `${name}: ${ratedWords(r)}`)} />
             <span className="title-day">
               <label htmlFor={dayId}>Watched on</label>
-              <input id={dayId} type="date" value={day} max={localToday()} aria-describedby={reasonId}
+              <input id={dayId} type="date" value={day ?? localToday()} max={localToday()} aria-describedby={reasonId}
                 onChange={(e) => setDay(e.currentTarget.value)} />
             </span>
           </div>

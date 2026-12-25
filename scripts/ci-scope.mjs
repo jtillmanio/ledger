@@ -44,7 +44,7 @@ function reusableRun(needed) {
         jobsOf: (id) => gh(`repos/${repo}/actions/runs/${id}/jobs?per_page=100`).jobs,
         isAncestor: (sha) => git("merge-base", "--is-ancestor", sha, "HEAD").status === 0,
         changedSince: (sha) => {
-          const d = git("diff", "--name-only", sha, "HEAD");
+          const d = git("diff", "--name-only", "--no-renames", sha, "HEAD");
           return d.status === 0 ? d.stdout.split("\n").filter(Boolean) : null;
         },
       },
@@ -58,7 +58,8 @@ function reusableRun(needed) {
 
 function decide() {
   if (!base) return { full: true, files: null, why: "no base to compare with (a push to main or the nightly run), so the full gate runs" };
-  const diff = git("diff", "--name-only", `${base}...HEAD`);
+  // Without renames: a file moved out of the app into docs/ is listed at both paths, not as a docs change.
+  const diff = git("diff", "--name-only", "--no-renames", `${base}...HEAD`);
   if (diff.status !== 0) return { full: true, files: null, why: `could not diff against ${base}, so the full gate runs` };
   const files = diff.stdout.split("\n").filter(Boolean);
   if (!needsBrowserAndBuild(files)) {

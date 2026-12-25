@@ -83,7 +83,7 @@ export default function SeasonStatus({ seasonId, number, showName, status, start
       <p className="lede season-caption">The season is the unit: no episode is tracked. <i>Watched</i> stamps today.</p>
       <div className="season-foot">
         <button type="button" className="btn pri l w" aria-disabled={saving || undefined}
-          onClick={() => void write({ seasonId }, { status: "watched" }, `${label}: ${watched ? "watched again" : "watched"}`)}>
+          onClick={() => void write({ seasonId }, { status: "watched", ...(watched && { rewatch: true }) }, `${label}: ${watched ? "watched again" : "watched"}`)}>
           Mark season {number} watched{watched ? " again" : ""}
         </button>
       </div>

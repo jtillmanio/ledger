@@ -31,12 +31,14 @@ const runCount = (n: number, titles: string[]) =>
  * `initialQuery` pre-fills the field (an inbox note's text, task 1.4b) and
  * searches nothing until it is typed in or submitted.
  */
-export default function IssueSearch({ ref, runId, staged, onToggle, onAnswer, onTypeInstead, initialQuery = "" }: {
+export default function IssueSearch({ ref, runId, staged, placed, onToggle, onAnswer, onTypeInstead, initialQuery = "" }: {
   ref?: Ref<IssueSearchHandle>;
   runId: string;
   initialQuery?: string;
   /** Keys of the staged results. */
   staged: Set<string>;
+  /** Keys of what the run holds now, whatever it held when the search answered: those have no Add. */
+  placed: Set<string>;
   onToggle: (result: SearchResult) => void;
   onAnswer: (answer: SearchAnswer) => void;
   onTypeInstead: (query: string) => void;
@@ -178,10 +180,10 @@ export default function IssueSearch({ ref, runId, staged, onToggle, onAnswer, on
         </div>
       )}
       {catalog.length > 0 && (
-        <Results title="In your catalog" more={String(catalog.length)} rows={catalog} staged={staged} onToggle={onToggle} />
+        <Results title="In your catalog" more={String(catalog.length)} rows={catalog} staged={staged} placed={placed} onToggle={onToggle} />
       )}
       {metron.length > 0 && (
-        <Results title="From Metron" more={`${metron.length} new`} rows={metron} staged={staged} onToggle={onToggle} />
+        <Results title="From Metron" more={`${metron.length} new`} rows={metron} staged={staged} placed={placed} onToggle={onToggle} />
       )}
       {answer && catalog.length + metron.length > 0 && (
         <p className="small muted fallback">Not what you meant? {typeInstead} Your search is kept.</p>
@@ -190,8 +192,8 @@ export default function IssueSearch({ ref, runId, staged, onToggle, onAnswer, on
   );
 }
 
-function Results({ title, more, rows, staged, onToggle }: {
-  title: string; more: string; rows: SearchResult[]; staged: Set<string>; onToggle: (r: SearchResult) => void;
+function Results({ title, more, rows, staged, placed, onToggle }: {
+  title: string; more: string; rows: SearchResult[]; staged: Set<string>; placed: Set<string>; onToggle: (r: SearchResult) => void;
 }) {
   const uid = useId();
   return (
@@ -201,6 +203,7 @@ function Results({ title, more, rows, staged, onToggle }: {
       <ul className="group results" aria-label={title}>
         {rows.map((r, i) => {
           const on = staged.has(r.key);
+          const here = placed.has(r.key);
           const when = coverMonth(r.coverDate);
           // Named by its label and its first tag: where it came from (task 1.22).
           const id = `${uid}${i}`;
@@ -210,7 +213,7 @@ function Results({ title, more, rows, staged, onToggle }: {
               <div className="rb">
                 <span className="rh"><span className="rt" id={`${id}t`}>{r.label}</span>{when && <span className="rm mono">{when}</span>}</span>
                 <div className="res-tags">
-                  {r.inThisRun ? <span className="tag" id={`${id}g`}>already in this run</span>
+                  {here ? <span className="tag" id={`${id}g`}>already in this run</span>
                     : r.issueId !== null ? <span className="tag" id={`${id}g`}>{runCount(r.runs, r.runTitles)}</span>
                       : <span className="tag" id={`${id}g`}>Metron</span>}
                   {r.unparseable && <span className="tag">not a recognized label</span>}
@@ -218,7 +221,7 @@ function Results({ title, more, rows, staged, onToggle }: {
                   {r.pending && <Pending />}
                 </div>
               </div>
-              {!r.inThisRun && (
+              {!here && (
                 <button type="button" className="btn sm res-add" aria-pressed={on} aria-label={`Add ${r.label}`}
                   onClick={() => onToggle(r)}>
                   {on ? "✓ Added" : "Add"}

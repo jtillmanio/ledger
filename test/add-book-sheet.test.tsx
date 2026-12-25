@@ -1241,7 +1241,7 @@ describe("metadata pending (AC-4)", () => {
         coverUrl: null, runs: 1, runTitles: ["Thor"], inThisRun: false, unparseable: false, idTaken: false, pending: true,
       }],
     }));
-    act(() => root.render(<IssueSearch runId="thor" staged={new Set()} onToggle={() => {}} onAnswer={() => {}} onTypeInstead={() => {}} />));
+    act(() => root.render(<IssueSearch runId="thor" staged={new Set()} placed={new Set()} onToggle={() => {}} onAnswer={() => {}} onTypeInstead={() => {}} />));
     await type(container.querySelector<HTMLInputElement>("#issue-q")!, "thor 1");
     await submit(container.querySelector('form[role="search"]')!);
     const row = container.querySelector(".row.res")!;

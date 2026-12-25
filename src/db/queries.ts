@@ -34,6 +34,7 @@ import { DEFAULT_PARKED_CADENCE, isParkedCadence, reviewDue, type ParkedMedia, t
 /* Raw SQL against the views in etl/views.sql. Drizzle's query builder is used
  * for writes; reads that join three or four views are clearer as SQL. */
 
+/** The counts are cast to int in each query: a COUNT is a bigint, which postgres.js answers as text. */
 export type RunRow = {
   id: string; title: string;
   // From the run_credit_line view: derived from issue credits, never typed.
@@ -65,13 +66,13 @@ export async function healthCheck(): Promise<{ views: boolean }> {
 export async function listRuns(userId: string, track?: string): Promise<RunRow[]> {
   return sql<RunRow[]>`
     SELECT r.id, r.title, cl.writers, rs.series_issues, rs.start_year, rs.end_year,
-           rs.dated_issues, r.tier, r.why, r.spine,
+           rs.dated_issues::int AS dated_issues, r.tier, r.why, r.spine,
            COALESCE(ARRAY_AGG(t.name ORDER BY t.name)
                     FILTER (WHERE t.name IS NOT NULL), '{}') AS tracks,
-           rp.total_issues, rp.read_issues, rp.pct, rp.state,
+           rp.total_issues::int AS total_issues, rp.read_issues::int AS read_issues, rp.pct, rp.state,
            rd.readiness,
-           rd.hard_total - rd.hard_done AS hard_left,
-           rd.soft_total - rd.soft_done AS soft_left,
+           (rd.hard_total - rd.hard_done)::int AS hard_left,
+           (rd.soft_total - rd.soft_done)::int AS soft_left,
            q.ordinal AS queued_ordinal
     FROM runs r
     JOIN run_progress  rp ON rp.run_id = r.id AND rp.user_id = ${userId}
@@ -83,7 +84,9 @@ export async function listRuns(userId: string, track?: string): Promise<RunRow[]
     LEFT JOIN tracks t      ON t.id = rt.track_id
     LEFT JOIN blocks b      ON b.id = r.block_id
     WHERE NOT r.placeholder AND r.deleted_at IS NULL
-      AND (${track ?? null}::text IS NULL OR t.id = ${track ?? null})
+      -- Not on the join above: a run in two tracks still names both under either's filter.
+      AND (${track ?? null}::text IS NULL
+           OR EXISTS (SELECT 1 FROM run_tracks f WHERE f.run_id = r.id AND f.track_id = ${track ?? null}))
     GROUP BY r.id, b.number, rp.total_issues, rp.read_issues, rp.pct, rp.state,
              rd.readiness, rd.hard_total, rd.hard_done, rd.soft_total, rd.soft_done,
              rs.series_issues, rs.start_year, rs.end_year, rs.dated_issues, cl.writers, q.ordinal
@@ -96,12 +99,12 @@ export async function listRuns(userId: string, track?: string): Promise<RunRow[]
 export async function readyToRead(userId: string, limit = 20, { unqueued = false } = {}) {
   return sql<WithTotal<RunRow>[]>`
     SELECT r.id, r.title, cl.writers, rs.series_issues, rs.start_year, rs.end_year,
-           rs.dated_issues, r.tier, r.why, r.spine,
+           rs.dated_issues::int AS dated_issues, r.tier, r.why, r.spine,
            COALESCE(ARRAY_AGG(t.name ORDER BY t.name)
                     FILTER (WHERE t.name IS NOT NULL), '{}') AS tracks,
-           rp.total_issues, rp.read_issues, rp.pct, rp.state, rd.readiness,
-           rd.hard_total - rd.hard_done AS hard_left,
-           rd.soft_total - rd.soft_done AS soft_left,
+           rp.total_issues::int AS total_issues, rp.read_issues::int AS read_issues, rp.pct, rp.state, rd.readiness,
+           (rd.hard_total - rd.hard_done)::int AS hard_left,
+           (rd.soft_total - rd.soft_done)::int AS soft_left,
            q.ordinal AS queued_ordinal,
            COUNT(*) OVER ()::int AS total
     FROM runs r
@@ -143,8 +146,8 @@ export type QueueRow = {
  */
 export async function upNext(userId: string) {
   return sql<QueueRow[]>`
-    SELECT r.id, r.title, cl.writers, rs.start_year, rs.end_year, qs.total_issues,
-           qs.ordinal, qs.readiness, qs.blocked_by, qs.soft_left, cv.cover_url
+    SELECT r.id, r.title, cl.writers, rs.start_year, rs.end_year, qs.total_issues::int AS total_issues,
+           qs.ordinal, qs.readiness, qs.blocked_by::int AS blocked_by, qs.soft_left::int AS soft_left, cv.cover_url
     FROM run_queue_state qs
     JOIN runs r            ON r.id = qs.run_id
     JOIN run_span      rs  ON rs.run_id = qs.run_id
@@ -174,10 +177,10 @@ export async function upNext(userId: string) {
 export function readyNotQueued(userId: string, limit = 500) {
   return sql<WithTotal<RunRow>[]>`
     SELECT r.id, r.title, cl.writers, rs.series_issues, rs.start_year, rs.end_year,
-           rs.dated_issues, r.tier, r.why, r.spine, '{}'::text[] AS tracks,
-           rp.total_issues, rp.read_issues, rp.pct, rp.state, rd.readiness,
-           rd.hard_total - rd.hard_done AS hard_left,
-           rd.soft_total - rd.soft_done AS soft_left,
+           rs.dated_issues::int AS dated_issues, r.tier, r.why, r.spine, '{}'::text[] AS tracks,
+           rp.total_issues::int AS total_issues, rp.read_issues::int AS read_issues, rp.pct, rp.state, rd.readiness,
+           (rd.hard_total - rd.hard_done)::int AS hard_left,
+           (rd.soft_total - rd.soft_done)::int AS soft_left,
            NULL::int AS queued_ordinal,
            COUNT(*) OVER ()::int AS total
     FROM runs r
@@ -208,8 +211,8 @@ export function readyNotQueued(userId: string, limit = 500) {
 export async function inProgressRuns(userId: string) {
   return sql<(RunRow & { next_label: string; next_notes: string | null; next_ordinal: number })[]>`
     SELECT r.id, r.title, cl.writers, rs.series_issues, rs.start_year, rs.end_year,
-           rs.dated_issues, r.tier, r.why, r.spine, '{}'::text[] AS tracks,
-           rp.total_issues, rp.read_issues, rp.pct, rp.state,
+           rs.dated_issues::int AS dated_issues, r.tier, r.why, r.spine, '{}'::text[] AS tracks,
+           rp.total_issues::int AS total_issues, rp.read_issues::int AS read_issues, rp.pct, rp.state,
            'ready_all' AS readiness, 0 AS hard_left, 0 AS soft_left, NULL::int AS queued_ordinal,
            nx.label AS next_label, nx.notes AS next_notes, nx.ordinal AS next_ordinal
     FROM runs r
@@ -247,8 +250,8 @@ export type InFlightRun = RunRow & {
 export async function inFlightRuns(userId: string) {
   return sql<InFlightRun[]>`
     SELECT r.id, r.title, cl.writers, rs.series_issues, rs.start_year, rs.end_year,
-           rs.dated_issues, r.tier, r.why, r.spine, '{}'::text[] AS tracks,
-           rp.total_issues, rp.read_issues, rp.pct, rp.state,
+           rs.dated_issues::int AS dated_issues, r.tier, r.why, r.spine, '{}'::text[] AS tracks,
+           rp.total_issues::int AS total_issues, rp.read_issues::int AS read_issues, rp.pct, rp.state,
            'ready_all' AS readiness, 0 AS hard_left, 0 AS soft_left, NULL::int AS queued_ordinal,
            nx.label AS next_label, nx.notes AS next_notes, nx.ordinal AS next_ordinal,
            lr.completed_at AS last_read_at, COALESCE(lr.completed_at_precision, 'none') AS last_read_precision
@@ -408,9 +411,9 @@ function runHeader(userId: string, runId: string) {
       started_at: Date | null; started_precision: Precision;
     })[]
   >`
-    SELECT r.*, cl.writers, cl.artists, cl.credited_issues, cl.issue_count AS distinct_issues,
-           rs.series_issues, rs.start_year, rs.end_year, rs.dated_issues,
-           rp.total_issues, rp.read_issues, rp.pct, rp.state, rd.readiness,
+    SELECT r.*, cl.writers, cl.artists, cl.credited_issues::int AS credited_issues, cl.issue_count::int AS distinct_issues,
+           rs.series_issues, rs.start_year, rs.end_year, rs.dated_issues::int AS dated_issues,
+           rp.total_issues::int AS total_issues, rp.read_issues::int AS read_issues, rp.pct, rp.state, rd.readiness,
            COALESCE(ARRAY_AGG(t.name ORDER BY t.name)
                     FILTER (WHERE t.name IS NOT NULL), '{}') AS tracks,
            lr.completed_at AS last_read_at,
@@ -546,7 +549,9 @@ export async function issueDetail(userId: string, runId: string, issueId: string
                     WHERE ri.issue_id = i.id AND ri.run_id = ${runId})
     `,
     sql<(Omit<IssuePlacement, "read_when"> & { completed_at: Date | null; precision: Precision })[]>`
-      SELECT ri.id AS placement_id, ri.run_id, r.title AS run_title, ri.sequence,
+      SELECT ri.id AS placement_id, ri.run_id, r.title AS run_title,
+             -- Its place among the live placements: a removed one keeps its sequence.
+             (SELECT COUNT(*)::int FROM live_run_issues t WHERE t.run_id = ri.run_id AND t.sequence <= ri.sequence) AS sequence,
              (SELECT COUNT(*)::int FROM live_run_issues t WHERE t.run_id = ri.run_id) AS run_total,
              (p.placement_id IS NOT NULL) AS completed, p.completed_at,
              COALESCE(p.completed_at_precision, 'none') AS precision,
@@ -668,7 +673,7 @@ export async function listBooks(
   const owned = (OWNED_FILTERS as readonly string[]).includes(opts.owned ?? "") ? opts.owned! : null;
   const ownedHasUnlisted = owned !== null && owned !== "none";
   // An empty search box is no search: it must not bring the Unlisted books in.
-  const q = opts.q?.trim() || null;
+  const q = opts.q?.trim() ? likeText(opts.q) : null;
   const { sort, dir } = parseSort(opts.sort, opts.dir);
   return sql<WithTotal<BookRow>[]>`
     SELECT b.id, b.title, a.name AS author, s.name AS series, b.series_position, u.name AS universe,
@@ -909,8 +914,10 @@ export type PlannedBook = StatusBook & {
   /** A Read book's planned reread, On deck (task 5.39, D-218) or in a quarter or a year (task 5.32), which the row
    * tags; false for every other row. */
   reread: boolean;
-  /** Its status and finish, for the row's control (task 5.39): `to_read` for every row but a reread, which is `read`. */
+  /** Its status and dates, for the row's control (task 5.39): `to_read` for every row but a reread, which is `read`
+   * and has its latest read's start. */
   status: "to_read" | "read"; finished_on: string | null; finished_on_precision: Precision;
+  started_on: string | null; started_on_precision: Precision;
 };
 
 /**
@@ -937,13 +944,21 @@ export async function booksUpNext(userId: string) {
              pp.period, pp.level, pp.year, pp.quarter, pp.ordinal, EXISTS (SELECT 1 FROM read_events e WHERE e.user_id = ${userId} AND e.book_id = b.id AND e.format = 'audio') AS listened,
              ${sql.unsafe(TOP_GENRES)} AS genres, b.cover_url,
              a.id AS author_id, s.id AS series_id, u.id AS universe_id, (st.status = 'read') AS reread,
-             st.status, st.finished_on::text AS finished_on, st.finished_on_precision
+             st.status, st.finished_on::text AS finished_on, st.finished_on_precision,
+             lr.started_on::text AS started_on, COALESCE(lr.started_on_precision, 'none') AS started_on_precision
       FROM plan_period pp
       JOIN book_status st ON st.book_id = pp.book_id AND st.user_id = pp.user_id AND ${sql.unsafe(STILL_TO_READ)}
       JOIN books b ON b.id = pp.book_id AND b.deleted_at IS NULL
       LEFT JOIN authors a     ON a.id = b.author_id
       LEFT JOIN book_series s ON s.id = b.series_id
       LEFT JOIN book_universes u ON u.id = b.universe_id
+      LEFT JOIN LATERAL (
+        SELECT e.started_on, e.started_on_precision
+        FROM read_events e
+        WHERE e.user_id = ${userId} AND e.book_id = b.id
+        ORDER BY e.finished_on DESC NULLS LAST, e.id DESC
+        LIMIT 1
+      ) lr ON st.status = 'read'
       WHERE pp.user_id = ${userId}
       ORDER BY (pp.level = 'on_deck'), pp.year, pp.quarter NULLS LAST, pp.ordinal, b.title, b.id
     `,
@@ -958,6 +973,9 @@ export async function booksUpNext(userId: string) {
  * `status` is null for a book with no status row. */
 export type ListenNextBook = StatusBook & {
   ordinal: number; status: string | null; cover_url: string | null;
+  /** Its finish, and its start (once Read, the latest read's), for the row's status control. */
+  finished_on: string | null; finished_on_precision: Precision;
+  started_on: string | null; started_on_precision: Precision;
 };
 
 /**
@@ -972,10 +990,22 @@ export async function booksListenNext(userId: string) {
     SELECT b.id, b.title, a.name AS author, s.name AS series, b.series_position, u.name AS universe, b.word_count,
            q.position AS ordinal, st.status, b.cover_url,
            a.id AS author_id, s.id AS series_id, u.id AS universe_id,
-           EXISTS (SELECT 1 FROM read_events e WHERE e.user_id = ${userId} AND e.book_id = b.id AND e.format = 'audio') AS listened
+           EXISTS (SELECT 1 FROM read_events e WHERE e.user_id = ${userId} AND e.book_id = b.id AND e.format = 'audio') AS listened,
+           st.finished_on::text AS finished_on, COALESCE(st.finished_on_precision, 'none') AS finished_on_precision,
+           (CASE WHEN st.status = 'read' THEN lr.started_on ELSE st.started_on END)::text AS started_on,
+           COALESCE(CASE WHEN st.status = 'read' THEN lr.started_on_precision ELSE st.started_on_precision END, 'none')
+             AS started_on_precision
     FROM listen_queue q
     JOIN books b ON b.id = q.book_id AND b.deleted_at IS NULL
     LEFT JOIN book_status st ON st.book_id = b.id AND st.user_id = ${userId}
+    -- A Read book's latest read, as on Done: finishing moves the start off book_status.
+    LEFT JOIN LATERAL (
+      SELECT e.started_on, e.started_on_precision
+      FROM read_events e
+      WHERE e.user_id = ${userId} AND e.book_id = b.id
+      ORDER BY e.finished_on DESC NULLS LAST, e.id DESC
+      LIMIT 1
+    ) lr ON st.status = 'read'
     LEFT JOIN authors a     ON a.id = b.author_id
     LEFT JOIN book_series s ON s.id = b.series_id
     LEFT JOIN book_universes u ON u.id = b.universe_id
@@ -2196,7 +2226,9 @@ export type LibraryHit = {
  * before Hardcover's. A book matches when every word of the query is in its
  * title and author, or because it is one of the books Hardcover answered with,
  * by `hardcover_id` or by its title and one of its authors (`titles` and
- * `authors` are pairs; D-61). Exact titles first; at most 20. Each says where
+ * `authors` are pairs; D-61). Exact titles first, then the books Hardcover
+ * answered with, so the cap of 20 never drops one: the caller would list it as
+ * new. Each says where
  * it sits, read from `to_read_level` and never parsed here (task 1.22).
  */
 export async function librarySearch(
@@ -2218,13 +2250,16 @@ export async function librarySearch(
     LEFT JOIN book_universes u ON u.id = b.universe_id
     LEFT JOIN book_status st ON st.book_id = b.id AND st.user_id = ${userId}
     LEFT JOIN to_read_level tl ON tl.book_id = b.id AND tl.user_id = ${userId}
+    CROSS JOIN LATERAL (
+      SELECT COALESCE(b.hardcover_id = ANY(${also.hardcoverIds}::int[]), false)
+          OR EXISTS (SELECT 1 FROM unnest(${also.titles}::text[], ${also.authors}::text[]) AS o(t, au)
+                     WHERE lower(o.t) = lower(b.title) AND lower(o.au) = lower(a.name)) AS answered
+    ) hc
     WHERE b.deleted_at IS NULL AND (
-      (cardinality(${words}::text[]) > 0
-        AND lower(b.title || ' ' || COALESCE(a.name, '')) LIKE ALL (${words}::text[]))
-      OR b.hardcover_id = ANY(${also.hardcoverIds}::int[])
-      OR (lower(b.title), lower(a.name)) IN (
-        SELECT lower(t), lower(au) FROM unnest(${also.titles}::text[], ${also.authors}::text[]) AS o(t, au)))
-    ORDER BY (lower(b.title) = lower(${q.trim()})) DESC, b.title, a.name, b.id
+      hc.answered
+      OR (cardinality(${words}::text[]) > 0
+        AND lower(b.title || ' ' || COALESCE(a.name, '')) LIKE ALL (${words}::text[])))
+    ORDER BY (lower(b.title) = lower(${q.trim()})) DESC, hc.answered DESC, b.title, a.name, b.id
     LIMIT 20
   `;
 }

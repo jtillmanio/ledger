@@ -581,15 +581,15 @@ describe("the routes refuse what they can't write (AC-6)", () => {
     expect(await snapshot()).toEqual(before);
   });
 
-  it("sits inside the passcode gate: a request without the cookie goes to /login", async () => {
+  it("sits inside the passcode gate: a write without the cookie is a 401, not a redirect a fetch would follow", async () => {
     const { NextRequest } = await import("next/server");
     const { proxy, config } = await import("../src/proxy");
     const gated = new RegExp(`^${config.matcher[0].source}$`);
     for (const path of ["/api/shelves", "/api/shelves/dark-tower"]) {
       expect(gated.test(path)).toBe(true);
       const out = proxy(new NextRequest(`http://ledger.test${path}`, { method: "PATCH" }));
-      expect(out.status).toBe(307);
-      expect(out.headers.get("location")).toBe(`http://ledger.test/login?next=${encodeURIComponent(path)}`);
+      expect(out.status).toBe(401);
+      expect(out.headers.get("location")).toBeNull();
     }
   });
 });

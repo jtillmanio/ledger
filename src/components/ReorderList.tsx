@@ -15,7 +15,8 @@ const MAX_STEP = 12;
 /** `focusNext`'s mark for the empty state. */
 const EMPTY = Symbol("empty");
 
-type Lift = { id: string; from: number };
+/** A lifted row: where it was, the order it was lifted from, and the server's rows then (to see a refresh land mid-lift). */
+type Lift<R> = { id: string; from: number; before: R[]; rows: R[] };
 /** A row carried by a pointer: where on it the pointer took it, the pointer's last y, and the edge scroll's loop. */
 type Drag = { id: string; grab: number; y: number; reduced: boolean; frame?: number; stop?: () => void };
 
@@ -132,7 +133,7 @@ export default function ReorderList<R extends ReorderRow>({
   const undo = useUndo();
   const [order, setOrder] = useState(rows);
   const liveId = helpId.replace(/help/, "live");
-  const [lift, setLift] = useState<Lift | null>(null);
+  const [lift, setLift] = useState<Lift<R> | null>(null);
   const [said, setSaid] = useState("");
   const handles = useRef(new Map<string, HTMLButtonElement>());
   // A pressed handle: where it was pressed, where the pointer took its row (`grab`), and the pointer's last y.
@@ -144,7 +145,7 @@ export default function ReorderList<R extends ReorderRow>({
   const focusNext = useRef<string | typeof EMPTY | null>(null);
   const emptyEl = useRef<HTMLDivElement>(null);
 
-  // A refresh after a write brings the server's order; take it unless a row is in the air.
+  // A refresh after a write brings the server's order; take it unless a row is in the air, when the lift's end does.
   const [seen, setSeen] = useState(rows);
   if (rows !== seen) {
     setSeen(rows);
@@ -207,10 +208,19 @@ export default function ReorderList<R extends ReorderRow>({
   const title = (id: string) => order.find((r) => r.id === id)?.title ?? "";
   const at = (id: string, list = order) => list.findIndex((r) => r.id === id);
 
+  /**
+   * The list with one row moved, and every row's ordinal as the write will leave it: the moved row takes the
+   * target's, and each it passed shifts by one. A second move, or an undo, before the refresh lands reads these.
+   */
   function moveLocal(id: string, to: number, list = order) {
     const from = at(id, list);
     if (from < 0 || to < 0 || to >= list.length || to === from) return list;
-    const next = list.slice();
+    const was = list[from].ordinal, now = list[to].ordinal;
+    const next = list.map((r) => {
+      if (r.id === id) return { ...r, ordinal: now };
+      if (was < now) return r.ordinal > was && r.ordinal <= now ? { ...r, ordinal: r.ordinal - 1 } : r;
+      return r.ordinal >= now && r.ordinal < was ? { ...r, ordinal: r.ordinal + 1 } : r;
+    });
     const [row] = next.splice(from, 1);
     next.splice(to, 0, row);
     return next;
@@ -292,7 +302,7 @@ export default function ReorderList<R extends ReorderRow>({
   // --- the keyboard: Space lifts and drops, arrows move, Esc cancels ---
 
   function pickUp(id: string) {
-    setLift({ id, from: at(id) });
+    setLift({ id, from: at(id), before: order, rows });
     setSaid(`${title(id)} grabbed. Position ${at(id) + 1} of ${n}. Arrow keys move it, Space drops it, Esc cancels.`);
   }
 
@@ -304,15 +314,18 @@ export default function ReorderList<R extends ReorderRow>({
     return d;
   }
 
+  /** The order once a lift ends with nothing moved: what it was lifted from, or the refresh that landed meanwhile. */
+  const settled = (l: Lift<R>) => (rows !== l.rows ? rows : l.before);
+
   function drop() {
     if (!lift) return;
     const d = endDrag();
     slideNext(d ? d.reduced : reducedNow());
     const to = at(lift.id);
-    const before = moveLocal(lift.id, lift.from);
     setSaid(`${title(lift.id)} dropped. Position ${to + 1} of ${n}.`);
     setLift(null);
-    if (to !== lift.from) void commit(lift.id, before, to);
+    if (to !== lift.from) void commit(lift.id, lift.before, to);
+    else setOrder(settled(lift));
   }
 
   function cancel() {
@@ -322,7 +335,7 @@ export default function ReorderList<R extends ReorderRow>({
     if (press.current?.timer) clearTimeout(press.current.timer);
     press.current = null;
     slideNext(d ? d.reduced : reducedNow());
-    setOrder(moveLocal(lift.id, lift.from));
+    setOrder(settled(lift));
     setSaid(`Reorder cancelled. ${title(lift.id)} is back at position ${lift.from + 1} of ${n}.`);
     setLift(null);
   }

@@ -1021,6 +1021,39 @@ describe("a date changed on either side: the side that changed wins (task 4.4c, 
     });
   });
 
+  describe("Calibre's read before the day you started the book here (the code audit, BKD-1)", () => {
+    const records: CalibreRecord[] = ["Piranesi", "The Ladies of Grace Adieu"].map((title, i) =>
+      ({ calibreId: 60 + i, title, authors: ["Susanna Clarke"], read: false, ledgerStatus: "to_read" }));
+
+    beforeEach(async () => {
+      await author("susanna-clarke", "Susanna Clarke");
+      await book({ id: "started", title: "Piranesi", authorId: "susanna-clarke", calibreId: 60 });
+      await book({ id: "ladies", title: "The Ladies of Grace Adieu", authorId: "susanna-clarke", calibreId: 61 });
+      await status("started", "to_read");
+      await status("ladies", "to_read");
+    });
+
+    it.each([
+      ["an exact day", { dateRead: "2026-01-08", precision: "exact" as const }],
+      ["a year alone", { dateRead: "2025", precision: "approximate" as const }],
+    ])("%s is left out with a note, every run, and the other books still sync", async (_, date) => {
+      const first = await sync(payloadOf(records));
+      await writes.saveBookStatus(USER, { bookId: "started", status: "reading", start: { on: "2026-01-10", precision: "exact" } });
+      const next = written(records, first).map((r) => (r.calibreId === 60 ? { ...r, read: true, ...date } : { ...r, words: 12345 }));
+      for (let night = 0; night < 2; night++) {
+        const result = await sync(payloadOf(next));
+        expect(result.report.notes.join("\n")).toMatch(/Piranesi: Calibre's Date read .* before the day you started it here; neither side changed/);
+        // Neither side changed: no read here, and Calibre's own is not cleared.
+        expect(await sql`SELECT 1 FROM read_events`).toHaveLength(0);
+        expect(result.report.out.filter((o) => o.calibreId === 60 && ["#read", "#date_read"].includes(o.column))).toEqual([]);
+      }
+      const [other] = await sql`SELECT word_count FROM books WHERE id = 'ladies'`;
+      expect(other.word_count).toBe(12345);
+      const [mine] = await sql`SELECT status, started_on::text AS started FROM book_status WHERE book_id = 'started'`;
+      expect(mine).toMatchObject({ status: "reading", started: "2026-01-10" });
+    });
+  });
+
   describe("a book the Ledger has no read of (TASK-160's question; owner at TASK-158's plan gate)", () => {
     // A wanted book: no status row, Coming out lists it. Calibre marks it read.
     const got: CalibreRecord = { calibreId: 52, title: "The Strength of the Few", authors: ["James Islington"], read: true, dateRead: "2026-11-20", precision: "exact" };

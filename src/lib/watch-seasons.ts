@@ -4,7 +4,7 @@
  * ago* from a stored `titles.fetched_at`, and the toast that names what a check found. Nothing here asks TMDB
  * (ui.md): the check is the owner's press (`POST /api/watch/seasons`).
  */
-import { easternDay, today } from "@/lib/finish-date";
+import { daysBetween, easternDay, today } from "@/lib/finish-date";
 
 /** TMDB's `status` for a show that will never have another season: the check skips these (AC-2). */
 export const ENDED_STATUSES = ["Ended", "Canceled"] as const;
@@ -18,11 +18,6 @@ export function stillRunning(tmdbStatus: string | null | undefined): boolean {
 export const SEASONS_BULK_LIMIT = 50;
 
 const HOUR_MS = 3_600_000;
-
-/** Whole Eastern days from `from` to `to`, both `YYYY-MM-DD`. */
-function daysBetween(from: string, to: string): number {
-  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
-}
 
 /**
  * The grey line's date: *Not checked yet*, *Checked just now* (under an hour), *Checked today*, *yesterday*,

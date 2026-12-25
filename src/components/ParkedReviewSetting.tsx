@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useId, useRef, useState } from "react";
 import { useUndo } from "@/components/Undo";
 import { CADENCE_LABEL, PARKED_CADENCES, type ParkedCadence } from "@/lib/parked";
@@ -20,6 +21,7 @@ async function saveCadence(cadence: ParkedCadence) {
  * one at a time, so an older answer never lands over a newer one.
  */
 export default function ParkedReviewSetting({ initial }: { initial: ParkedCadence }) {
+  const router = useRouter();
   const undo = useUndo();
   const id = useId();
   const [cadence, setCadence] = useState(initial);
@@ -43,11 +45,14 @@ export default function ParkedReviewSetting({ initial }: { initial: ParkedCadenc
         undo.fail({ label: "Couldn't save Review parked items. It's back to what it was.", retry: () => choose(next) });
         return;
       }
+      // The Inbox row follows the cadence, and pages kept for Back were drawn with the old one.
+      router.refresh();
       undo.push({
         label: `Review parked items: ${CADENCE_LABEL[next]}`,
         undo: async () => {
           await saveCadence(prior);
           show(prior);
+          router.refresh();
         },
       });
     });

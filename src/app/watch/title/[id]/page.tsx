@@ -10,6 +10,7 @@ export const dynamic = "force-dynamic";
 type Params = { params: Promise<{ id: string }> };
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
+  await requireUserId();
   const { id } = await params;
   const title = await watchTitle(id);
   return { title: title ? `${title.name} · Ledger` : "Ledger" };

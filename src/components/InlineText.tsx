@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useUndo } from "@/components/Undo";
 
 /** What a save answers: the write's own undo. Rejects when it didn't save. */
@@ -19,7 +19,8 @@ export class Refused extends Error {}
  * holding the text, named *<label>: <text>*, or, with no text, a quiet
  * *<add>* button: never an empty line. Tapping either swaps in a textarea
  * named `label`. Blur or Enter saves (Shift+Enter is a new line), Esc leaves it
- * as it was; Enter and Esc put focus back on the text. The new text shows at
+ * as it was; Enter and Esc put focus back on the text. Leaving the screen with the
+ * field open (Back) saves too: React removes the field without a blur. The new text shows at
  * once; a save that fails puts the old one back and says so, with *Retry*
  * (R1-07). A save pushes its undo, which puts the old text back (task 1.2).
  * Whitespace is trimmed and an empty text clears it, as the write does.
@@ -100,15 +101,24 @@ export default function InlineText({
     }
   }
 
-  function finish(keep: boolean, focusBack: boolean) {
+  function finish(keep: boolean, focusBack: boolean, el = field.current) {
     if (done.current) return;
     done.current = true;
-    const typed = field.current?.value.trim() ?? "";
+    const typed = el?.value.trim() ?? "";
     const text = typed === "" ? null : typed;
     refocus.current = focusBack;
     setEditing(false);
     if (keep && text !== shown && (text !== null || !required)) void commit(text, shown);
   }
+
+  // The field going away with its screen saves what was typed. The element is kept: its ref is empty by then.
+  const latest = useRef(finish);
+  useLayoutEffect(() => { latest.current = finish; });
+  useEffect(() => {
+    if (!editing) return;
+    const el = field.current;
+    return () => latest.current(true, false, el);
+  }, [editing]);
 
   if (editing) {
     return (

@@ -85,7 +85,8 @@ export function ignoredBuildStep(previousSha, git, { repoUrl } = {}) {
       };
     }
   }
-  const diff = git(["diff", "--name-only", base, "HEAD"]);
+  // Without renames: a route moved out of src/ into docs/ is listed at both paths, so it builds.
+  const diff = git(["diff", "--name-only", "--no-renames", base, "HEAD"]);
   if (diff.status !== 0) return { build: true, why: `${label} is not in the clone, so nothing to compare with` };
   const files = diff.stdout.split("\n").filter(Boolean);
   if (deploymentNeedsBuild(files)) {

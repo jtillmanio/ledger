@@ -10,6 +10,11 @@ import { FollowOfferProvider, useFollowOffer } from "../src/components/FollowOff
 import RunSpine from "../src/components/IssueRow";
 import { deckChip, offerChips } from "../src/lib/follow-offer";
 
+// The spine refreshes on leaving once something is marked: a test has no router of its own.
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/navigation")>()), useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
+}));
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 let container: HTMLDivElement;

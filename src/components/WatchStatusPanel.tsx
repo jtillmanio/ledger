@@ -188,7 +188,7 @@ function doneSub(r: DoneRow): string {
 
 /** A Stopped row's grey line: *Dropped after S6* once a season was watched; else what it is. */
 const stoppedSub = (r: StoppedRow) => r.kind === "tv"
-  ? (r.watched_seasons ? `Dropped after S${r.watched_seasons}` : "Show")
+  ? (r.last_watched ? `Dropped after S${r.last_watched}` : "Show")
   : parts("Film", r.release_year);
 
 /** *2 films · 1 show*: what a year's heading counts, the rows under it. */

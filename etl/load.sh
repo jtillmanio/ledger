@@ -99,5 +99,5 @@ COMMIT;
 SQL
 
 rm -rf "$tmp"
-psql "$DATABASE_URL" -f etl/views.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f etl/views.sql
 echo "loaded."
