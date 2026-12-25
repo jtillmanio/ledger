@@ -6,6 +6,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";
 import { testSql, truncateAll } from "./db";
+import { settle, tracked } from "./in-flight";
 
 const USER = "test-user";
 const { router } = vi.hoisted(() => ({ router: { refresh: vi.fn() } }));
@@ -51,11 +52,11 @@ beforeEach(async () => {
   document.body.append(container);
   root = createRoot(container);
   vi.stubGlobal("matchMedia", (media: string) => ({ matches: media.includes("pointer:fine"), media, addEventListener() {}, removeEventListener() {} }));
-  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
-    sent.push(init.method!);
+  vi.stubGlobal("fetch", tracked(async (url, init) => {
+    sent.push(init!.method!);
     if (hold) await new Promise((r) => setTimeout(r, hold));
-    return route[init.method!](new Request(`http://test${url}`, init));
-  });
+    return route[init!.method!](new Request(`http://test${url}`, init));
+  }));
 });
 afterEach(() => {
   act(() => root.unmount());
@@ -77,7 +78,6 @@ async function render() {
 const row = (n: number) => container.querySelectorAll<HTMLElement>(".iss")[n - 1];
 const box = (n: number) => row(n).querySelector<HTMLButtonElement>("button.chk")!;
 const press = (el: HTMLElement) => act(async () => { el.click(); });
-const wait = (ms = 250) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
 const menu = async (n: number) => {
   await press(row(n).querySelector<HTMLButtonElement>(".rowmenu-btn")!);
   return [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')];
@@ -106,11 +106,11 @@ it("a double tap on a read row keeps the read's date (COM-2)", async () => {
   hold = 100;
   await press(box(3));
   await press(box(3));
-  await wait(500);
+  await settle();
   // The second tap waits for the first: one untick, whose Undo puts the date back.
   expect(sent).toHaveLength(1);
   await press([...container.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === "Undo")!);
-  await wait(400);
+  await settle();
   expect(await storedAt(3)).toBe(before);
 });
 
@@ -118,7 +118,7 @@ it("ticking an issue again after its Undo has gone brings back the date it had, 
   await read(1, 5, "2025-03-02T17:00:00Z");
   await render();
   const before = await storedAt(3);
-  const press3 = async () => { await press(box(3)); await wait(); };
+  const press3 = async () => { await press(box(3)); await settle(); };
   await press3();
   expect(await storedAt(3)).toBeNull();
   await press3();
@@ -126,7 +126,7 @@ it("ticking an issue again after its Undo has gone brings back the date it had, 
   expect(container.querySelector(".toast-label")!.textContent).toBe("#3 read · old date kept");
   // Undoing that tick unreads it, and the date is still kept for the next one.
   await press([...container.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === "Undo")!);
-  await wait(400);
+  await settle();
   expect(await storedAt(3)).toBeNull();
   await press3();
   expect(await storedAt(3)).toBe(before);
@@ -135,11 +135,11 @@ it("ticking an issue again after its Undo has gone brings back the date it had, 
 it("an issue never read before is still read today", async () => {
   await render();
   await press(box(4));
-  await wait();
+  await settle();
   await press(box(4));
-  await wait();
+  await settle();
   await press(box(4));
-  await wait();
+  await settle();
   // Unticked and ticked, it keeps the moment it was first ticked: today either way.
   expect(new Date(await storedAt(4)).toDateString()).toBe(new Date().toDateString());
 });
@@ -149,7 +149,7 @@ it("ticks refresh the pages behind once you leave, not one by one (COM-3)", asyn
   await render();
   for (const n of [6, 7]) {
     await press(box(n));
-    await wait(100);
+    await settle();
   }
   expect(router.refresh).not.toHaveBeenCalled();
   await act(async () => root.unmount());
@@ -175,7 +175,7 @@ it("Change date refreshes the run's own dates (COM-9)", async () => {
     date.dispatchEvent(new Event("input", { bubbles: true }));
   });
   await press([...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find((b) => b.textContent === "Save")!);
-  await wait();
+  await settle();
   expect(await storedAt(10)).toMatch(/^2026-05-10/);
   expect(router.refresh).toHaveBeenCalled();
 });

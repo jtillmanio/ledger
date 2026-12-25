@@ -8,6 +8,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";
 import type { SearchAnswer } from "../src/app/api/metron/search/route";
 import { testSql, truncateAll } from "./db";
+import { settle, tracked } from "./in-flight";
 
 const USER = "test-user";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {}, push() {} }) }));
@@ -57,7 +58,7 @@ beforeEach(async () => {
   document.body.append(container);
   root = createRoot(container);
   vi.stubGlobal("matchMedia", (media: string) => ({ matches: false, media, addEventListener() {}, removeEventListener() {} }));
-  vi.stubGlobal("fetch", async (url: string, init: RequestInit = {}) => {
+  vi.stubGlobal("fetch", tracked(async (url, init = {}) => {
     if (url.startsWith("https://metron")) {
       asked.push(new URL(url).searchParams.toString());
       return Response.json({ count: 0, next: null, results: [] });
@@ -65,7 +66,7 @@ beforeEach(async () => {
     const req = new Request(`http://test${url}`, init);
     if (url === "/api/metron/search") return search.POST(req);
     return issues[init.method ?? "GET"](req, { params: Promise.resolve({ runId: url.split("/")[3] }) });
-  });
+  }));
 });
 afterEach(() => {
   act(() => root.unmount());
@@ -75,10 +76,9 @@ afterEach(() => {
 });
 
 describe("already in this run (COM-6)", () => {
-  const wait = (ms = 400) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
   const press = async (name: string) => {
     await act(async () => [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === name)!.click());
-    await wait();
+    await settle();
   };
   const row = () => container.querySelector(".results .res")!;
   const tag = () => row().querySelector(".tag")!.textContent;
@@ -100,7 +100,7 @@ describe("already in this run (COM-6)", () => {
       input.dispatchEvent(new Event("input", { bubbles: true }));
       container.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     });
-    await wait();
+    await settle();
     await press("Search");
   }
 

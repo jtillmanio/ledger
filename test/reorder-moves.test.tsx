@@ -6,6 +6,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";
 import { testSql, truncateAll } from "./db";
+import { settle, tracked } from "./in-flight";
 
 const USER = "test-user";
 const { router } = vi.hoisted(() => ({ router: { refresh: vi.fn() } }));
@@ -44,7 +45,7 @@ beforeEach(async () => {
   document.body.append(container);
   root = createRoot(container);
   vi.stubGlobal("matchMedia", (media: string) => ({ matches: false, media, addEventListener() {}, removeEventListener() {} }));
-  vi.stubGlobal("fetch", (url: string, init: RequestInit) => route[init.method!](new Request(`http://test${url}`, init)));
+  vi.stubGlobal("fetch", tracked((url, init) => route[init!.method!](new Request(`http://test${url}`, init))));
 });
 afterEach(() => {
   act(() => root.unmount());
@@ -63,15 +64,14 @@ async function draw(hidden = "") {
   await act(async () => root.render(<UndoProvider><QueueList rows={rows} /></UndoProvider>));
 }
 const shown = () => [...container.querySelectorAll(".qtitle")].map((e) => e.textContent).join("");
-const wait = () => act(async () => { await new Promise((r) => setTimeout(r, 200)); });
 async function choose(id: string, item: string) {
   await act(async () => container.querySelector<HTMLButtonElement>(`button[aria-label^="More for ${id}"]`)!.click());
   await act(async () => [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((b) => b.textContent === item)!.click());
-  await wait();
+  await settle();
 }
 const undo = async () => {
   await act(async () => [...container.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === "Undo")!.click());
-  await wait();
+  await settle();
 };
 const key = (id: string, name: string) => act(async () => {
   container.querySelector(`button[aria-label^="Reorder ${id},"]`)!.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true }));
