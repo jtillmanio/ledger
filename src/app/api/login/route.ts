@@ -19,6 +19,15 @@ async function refuse(req: Request) {
   return NextResponse.redirect(new URL(`/login?error=1`, req.url), 303);
 }
 
+// `next` comes from the query string. A leading slash is not enough: `//host`
+// and `/\host` start with one and still leave the site, so judge the result.
+function destination(next: string, base: string) {
+  const home = new URL("/", base);
+  if (!next.startsWith("/") || !URL.canParse(next, base)) return home;
+  const url = new URL(next, base);
+  return url.origin === home.origin ? url : home;
+}
+
 export async function POST(req: Request) {
   let form: FormData;
   try {
@@ -31,7 +40,7 @@ export async function POST(req: Request) {
 
   if (!matches(passcode, process.env.APP_PASSCODE!)) return refuse(req);
 
-  const res = NextResponse.redirect(new URL(next.startsWith("/") ? next : "/", req.url), 303);
+  const res = NextResponse.redirect(destination(next, req.url), 303);
   res.cookies.set(SESSION_COOKIE, issueToken(process.env.OWNER_ID!), {
     httpOnly: true, secure: true, sameSite: "lax", path: "/",
     maxAge: 60 * 60 * 24 * 365,
