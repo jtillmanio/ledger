@@ -15,6 +15,13 @@ A tick does not mean a file was proven sound:
 - The "important behaviour with no test" pass was not done.
 - A finding still means the named test files passed; other files were checked only where the finding says so.
 
+## Closing a finding
+
+- The exact edit behind each finding is in `docs/review/test-audit-breaks.md`, by ID.
+- All 35 P1s, and the 22 P2s that share their test files, are roadmap 6.63 to 6.68 (TASK-353 to TASK-358).
+- The other P2s are fixed by whichever change next touches their code (`CLAUDE.md` § Workflow). P3s are optional.
+- **Open** means the entry has no `- Fixed:` line. A fix adds one: `- Fixed: PR #n, <test file> "<test name>"`. The totals above count every finding, fixed or not.
+
 ## What was checked
 
 - Commit: most jobs ran on `0856870f`. The first 25, from the interrupted session, ran on `2ab0216f` (before #552, #553 and #554).
@@ -801,12 +808,14 @@ Run on `e441d8a3`. Each file was searched for weak tests and only those were rea
 - Files: `test/calibre-sync-command.test.ts`, `test/login-delay.test.ts`; break at `src/app/api/login/route.ts:34`
 - Evidence: No test says where sign-in may send you through next. With the break: 19 passed, 0 failed (baseline 19 passed).
 - Fix: Assert where each kind of next value lands after a correct passcode.
+- Fixed: PR #624, `test/login-redirect.test.ts` "goes home instead of …"
 
 ### P15-login-httponly (P2)
 
 - Files: `test/calibre-sync-command.test.ts`, `test/login-delay.test.ts`; break at `src/app/api/login/route.ts:36`
 - Evidence: No test checks the session cookie flags (HttpOnly, Secure). With the break: 19 passed, 0 failed (baseline 19 passed).
 - Fix: Assert the cookie is HttpOnly, Secure and SameSite=Lax.
+- Fixed: PR #624, `test/login-redirect.test.ts` "sets the session cookie HttpOnly, Secure and SameSite=Lax"
 
 ### P17-parse-long (P3)
 

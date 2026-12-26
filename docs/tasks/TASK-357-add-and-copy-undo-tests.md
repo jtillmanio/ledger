@@ -1,0 +1,83 @@
+---
+id: TASK-357
+title: 6.67 The add and copy Undo tests catch a break
+status: Ready
+depends_on: []
+size: S
+model: sonnet
+autonomy: attended
+ui: false
+plan_status: none
+planned_at_commit:
+---
+
+# TASK-357 — 6.67 The add and copy Undo tests catch a break
+
+## Goal
+
+Undoing an added book or a new copy refuses once you have noted, shelved or planned it, and a test fails if that stops being true.
+
+## Context
+
+- Roadmap: `docs/05-roadmap.md` § 6.67 (M21). Feature F-45. Its **Check:** is AC-1, verbatim.
+- *Owner, 2026-12-26:* agreed the Check and marked this Ready.
+- Findings: `docs/review/test-audit.md`, by ID. The exact edit for each is in `docs/review/test-audit-breaks.md`: grep the ID, and match the text, because line numbers have moved.
+- The code they cover: the add and copy Undo in `src/db/writes.ts`.
+- **Start by making each break and running the vitest suite.** The audit ran only the named test files, so another test may already catch it. If one does, name it in the Review log and write nothing new.
+- These are tests for code that already works, so they pass on the code before this task. What proves them is the break (`.claude/project/test-auditor.md` § *Findings from the test audit*).
+- P7-copy-undo-notes: the recorded break drops only the note guard, so the test must add a note. The rating, finish-date and start-date guards beside it were untested too: cover each on its own.
+
+| Finding | Level | Tests the audit ran | What to assert |
+|---|---|---|---|
+| N1-add-undo-notes | P1 | `test/add-book.test.ts` | Add a note to the added book's status, undo, expect 409 and the note kept. |
+| N1-add-undo-shelved | P1 | `test/add-book.test.ts` | Add a book to Someday, put it on a shelf, undo, expect 409 and the book kept. |
+| P7-copy-undo-notes | P1 | `test/book-copies.test.ts` | After Got it, note the Unlisted status, undo, expect 409 and the status kept. The same for a rating, a finish date and a start date. |
+| N1-add-undo-planned | P2 | `test/add-book.test.ts` | Add a book to a shelf, plan it, undo, expect 409. (For a Someday add an earlier plan check already refuses.) |
+
+## Acceptance criteria
+
+- [ ] AC-1 (roadmap **Check:**, verbatim): For each finding listed, applying the break named in `docs/review/test-audit.md` makes at least one test fail, and every test passes without it.
+- [ ] AC-2: The Review log has one line per finding in the table: its ID, the test that fails with the break, and that the test passes once the break is restored.
+- [ ] AC-3: Each finding's entry in `docs/review/test-audit.md` has a `- Fixed:` line naming the PR and that test.
+- [ ] AC-4: The diff changes no app code, unless a new test fails on unbroken code. That is a real bug: a small fix goes in this PR and is named under **What**; a larger one is a follow-up.
+
+## Out of scope
+
+- The audit's other findings, and rewriting tests that already catch their break.
+- Changing how any of this code behaves, apart from AC-4's exception.
+
+## Files likely touched
+
+- `test/add-book.test.ts`
+- `test/book-copies.test.ts`
+- `docs/review/test-audit.md` — the `Fixed:` lines
+
+Not every one will change: some findings name two files and need one test.
+
+## Verification
+
+- Automated: the tests in AC-2, then `npm run test:no-e2e`.
+- Manual: `git diff main -- src etl` → expected: empty, or only a fix named in the PR.
+
+## Follow-ups
+
+_Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+## Plan
+
+_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+
+## Review log
+
+_Filled by /implement-task. One line per round._
+
+## Blocked
+
+_Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
+
+## Metrics
+
+- Verify rounds:
+- Review rounds:
+- First-pass AC FAILs:
+- Plan revisions after approval:
