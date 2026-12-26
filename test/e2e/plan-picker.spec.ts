@@ -10,7 +10,8 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { E2E_USER } from "../../scripts/lib/e2e.mjs";
 import { testSql, type TestSql } from "../db";
-import { DEFAULT_SETTINGS, easternYear, formatWords, wordsPerYear } from "../../src/lib/settings";
+import { DEFAULT_SETTINGS, easternYear, wordsPerYear } from "../../src/lib/settings";
+import { formatWords } from "../../src/lib/format";
 import { today } from "../../src/lib/finish-date";
 import { closedUntil, DEFAULT_PLAN_OPENS_WEEKS, opensLabel } from "../../src/lib/plan-open";
 import {
@@ -149,8 +150,6 @@ const capacityOf = (period: string) =>
   withSql((sql) => sql`SELECT capacity FROM plan_capacity WHERE user_id = ${E2E_USER} AND period = ${period}`)
     .then((rows) => (rows[0] ? Number(rows[0].capacity)
       : wordsPerYear(DEFAULT_SETTINGS, Number(period.slice(0, 4))) / (period.includes("-Q") ? 4 : 1)));
-/** Words as the preview prints them: 1,010k. */
-const k = (words: number) => `${Math.round(words / 1000).toLocaleString("en-US")}k`;
 
 const toast = (page: Page) => page.locator(".toast");
 const bookRow = (page: Page, title: string) =>
@@ -224,7 +223,7 @@ test("a quarter fills the preview with its total plus the book's words before an
   const preview = sheet.locator(".pp-preview");
   await expect(preview.locator(".pp-name")).toHaveText(`Q${NOW_Q} ${Y} after the move`);
   // The quarter you're in counts its days left (task 5.21): its figure starts with the total after the move.
-  await expect(preview.locator(".pp-figure")).toHaveText(new RegExp(`^${k(before + S.words)} of `));
+  await expect(preview.locator(".pp-figure")).toHaveText(new RegExp(`^${formatWords(before + S.words)} of `));
   await expect(primary(sheet)).toHaveText(`Move to Q${NOW_Q} ${Y}`);
   await expect(primary(sheet)).not.toHaveAttribute("aria-disabled", "true");
   expect(await planOf(S.id)).toEqual([]);
@@ -248,7 +247,7 @@ test("moving a 150k book from the next year's Q1 to the quarter you're in: previ
 
   await pick(sheet, Y, `Q${NOW_Q}`);
   // The quarter you're in counts its days left (task 5.21): its figure starts with the total after the move.
-  await expect(sheet.locator(".pp-figure")).toHaveText(new RegExp(`^${k(before.q2 + B.words)} of `));
+  await expect(sheet.locator(".pp-figure")).toHaveText(new RegExp(`^${formatWords(before.q2 + B.words)} of `));
   // The preview is not the move: the plan is as it was.
   expect(await quarterOf(NEXT)).toEqual([[A.id, 1], [B.id, 2], [C.id, 3]]);
   expect(bodies).toEqual([]);
@@ -407,10 +406,12 @@ test("over capacity the preview is amber with the amount over and a disabled Acc
   const planned = (await totalOf(NOW)) + G.words;
   await expect(preview).toHaveAttribute("data-over", "true");
   // It counts its days left (task 5.21), so its capacity is read off the line: the overage is what is past it.
-  await expect(preview.locator(".pp-figure")).toHaveText(new RegExp(`^${k(planned)} of [\\d,]+k · over [\\d,]+k$`));
-  const [, capText, overText] = /of ([\d,]+)k · over ([\d,]+)k/.exec(await preview.locator(".pp-figure").innerText())!;
-  const num = (s: string) => Number(s.replace(/,/g, "")) * 1000;
-  expect(Math.abs(num(overText) - (planned - num(capText)))).toBeLessThanOrEqual(1000);
+  await expect(preview.locator(".pp-figure")).toHaveText(new RegExp(`^${formatWords(planned)} of [\\d.]+[kM] · over [\\d.]+[kM]$`));
+  const [, cap, capUnit, past, pastUnit] = /of ([\d.]+)([kM]) · over ([\d.]+)([kM])/.exec(await preview.locator(".pp-figure").innerText())!;
+  const num = (n: string, unit: string) => Number(n) * (unit === "M" ? 1_000_000 : 1000);
+  // A figure in millions is rounded to the nearest hundred thousand.
+  const slack = capUnit === "M" || pastUnit === "M" ? 100_000 : 1000;
+  expect(Math.abs(num(past, pastUnit) - (planned - num(cap, capUnit)))).toBeLessThanOrEqual(slack);
   const accept = preview.getByRole("button", { name: "Accept as a stretch year" });
   await expect(accept).toHaveAttribute("aria-disabled", "true");
   await expect(accept).toHaveAccessibleDescription("Accept the whole year from Rebalance on the plan page.");
@@ -438,7 +439,7 @@ test("over capacity the preview is amber with the amount over and a disabled Acc
   const yearCapacity = await capacityOf(year);
   expect(yearTotal).toBeLessThan(yearCapacity);
   await pick(sheet, Y + 3, "No quarter yet");
-  await expect(preview.locator(".pp-figure")).toHaveText(`${k(yearTotal)} of ${k(yearCapacity)}`);
+  await expect(preview.locator(".pp-figure")).toHaveText(`${formatWords(yearTotal)} of ${formatWords(yearCapacity)}`);
   await expect(preview).not.toHaveAttribute("data-over", "true");
 });
 

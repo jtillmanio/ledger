@@ -998,7 +998,7 @@ the amber; owner, at 2.2's plan gate, TASK-049) and offers four peers:
 
 The four are equal-weight buttons on the **Rebalance sheet**, each showing a
 before/after delta (*2028 then holds 45 books*). The Move sheet uses the same
-amber for a preview that would overrun a period (*Q1 → 1,010k of 760k · over
+amber for a preview that would overrun a period (*Q1 → 1M of 760k · over
 250k*) — never red — and offers the same *Accept* outcome.
 
 A sheet that only offered ways to shrink the plan would be telling you your

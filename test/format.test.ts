@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
-import { bookPlace, bookSub, ownedWords } from "@/lib/format";
+import { bookPlace, bookSub, formatWords, ownedWords, wordsK } from "@/lib/format";
+import { kWords } from "@/lib/plan-rail";
 
 const place = (universe: string | null, series: string | null, series_position: number | null) =>
   bookPlace({ universe, series, series_position });
@@ -125,6 +126,57 @@ describe("no other builder of a book's place line (task 2.2j, AC-3)", () => {
       .map((f) => relative(resolve(__dirname, ".."), f).replaceAll("\\", "/"))
       .filter((rel) => !EXEMPT.has(rel))
       .filter((rel) => BUILDER.test(readFileSync(resolve(__dirname, "..", rel), "utf8")));
+    expect(offenders).toEqual([]);
+  });
+});
+
+// Task 6.69 (TASK-359, D-281 (4)): one formatter for a count of words.
+describe("formatWords (task 6.69)", () => {
+  const CASES: [number, string][] = [[1_000_000, "1M"], [1_240_000, "1.2M"], [999_600, "1M"], [387_400, "387k"]];
+
+  it("prints the Check's four counts, in the lists and on the rail alike (AC-1)", () => {
+    for (const [words, shown] of CASES) {
+      expect(formatWords(words), String(words)).toBe(shown);
+      expect(wordsK(words), String(words)).toBe(shown);
+      expect(kWords(words), String(words)).toBe(shown);
+    }
+    expect(formatWords(999_499)).toBe("999k");
+  });
+
+  it("keeps the Settings card's decimal (AC-1)", () => {
+    expect(formatWords(3_000_000, "card")).toBe("3.0M");
+    expect(formatWords(999_600, "card")).toBe("1.0M");
+    expect(formatWords(850_000, "card")).toBe("850k");
+  });
+
+  it("keeps the Rebalance sheet's grouped thousands", () => {
+    expect(formatWords(3_585_000, "thousands")).toBe("3,585k");
+  });
+
+  it("answers null for no count, never 0k (AC-2)", () => {
+    expect(wordsK(null)).toBeNull();
+    expect(wordsK(0)).toBeNull();
+  });
+});
+
+/**
+ * AC-1: a second formatter divides a count by a thousand or a million. Nothing in `src/` but
+ * `src/lib/format.ts` does, except a line turning milliseconds into seconds.
+ */
+describe("no second word-count formatter (task 6.69, AC-1)", () => {
+  const root = resolve(__dirname, "..");
+  const DIVIDES = /\/\s*(1_?000(_?000)?|1e3|1e6)\b/;
+  const MILLISECONDS = /Date\.now\(\)|_MS\b/;
+
+  it("leaves no such division outside format.ts", () => {
+    const offenders: string[] = [];
+    for (const name of readdirSync(join(root, "src"), { recursive: true, encoding: "utf8" })) {
+      const rel = `src/${name.replaceAll("\\", "/")}`;
+      if (!/\.(ts|tsx)$/.test(rel) || rel === "src/lib/format.ts") continue;
+      readFileSync(join(root, rel), "utf8").split("\n").forEach((line, i) => {
+        if (DIVIDES.test(line) && !MILLISECONDS.test(line)) offenders.push(`${rel}:${i + 1}`);
+      });
+    }
     expect(offenders).toEqual([]);
   });
 });
