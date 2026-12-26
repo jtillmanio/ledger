@@ -1,4 +1,5 @@
 import type { PlanMove } from "@/db/writes";
+import { undoError } from "@/lib/undo-refusal";
 
 /**
  * What the plan screens send to `/api/plan` (task 6.58): the picker, *Place them*, the rail's drag, the planning
@@ -22,7 +23,7 @@ export async function sendMove(bookId: string, from: string, to: string): Promis
 /** Puts a move back exactly; rejects when the book has moved on since, and then nothing changed. */
 export async function undoMove(move: PlanMove): Promise<void> {
   const res = await send("DELETE", { move });
-  if (!res.ok) throw new Error(`plan DELETE ${res.status}`);
+  if (!res.ok) throw await undoError(res);
 }
 
 /** Moves a book to a place in its own quarter, or in On deck. Rejects when it didn't save. */

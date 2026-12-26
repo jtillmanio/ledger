@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useUndo } from "@/components/Undo";
 import { LISTEN_NEXT } from "@/lib/status-tabs";
+import { undoError } from "@/lib/undo-refusal";
 
 /**
  * The listen queue from the screen (task 5.14, F-59): one call to
@@ -15,7 +16,8 @@ export async function listenCall(method: "POST" | "PATCH" | "DELETE", body: Reco
   const res = await fetch("/api/listen-queue", {
     method, headers: { "content-type": "application/json" }, body: JSON.stringify(body),
   });
-  if (!res.ok) throw new Error(`listen-queue ${method} ${res.status}`);
+  // Only an undo's reason is ever shown: a queue that didn't save says so in its own words.
+  if (!res.ok) throw await undoError(res);
   return (await res.json()) as { position: number; added?: boolean; from?: number };
 }
 

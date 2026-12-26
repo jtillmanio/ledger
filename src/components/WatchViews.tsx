@@ -7,6 +7,7 @@ import Menu, { type MenuItem } from "@/components/Menu";
 import { useUndo } from "@/components/Undo";
 import type { ViewChange } from "@/db/watch-view-writes";
 import { WATCH_LIST_PATH, watchFilterHref, watchViewHref, type WatchFilter } from "@/lib/watch-filters";
+import { undoError } from "@/lib/undo-refusal";
 
 // The name field and the view picker load when one opens, as the toast's offer does (`ToastOffer`): the list's
 // own JS stays near its ceiling (docs/02-architecture.md, the perf budget).
@@ -45,7 +46,7 @@ async function undoChange(change: ViewChange) {
   const res = await fetch("/api/watch/views", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ undo: change }),
   });
-  if (!res.ok) throw new Error(`undo ${res.status}`);
+  if (!res.ok) throw await undoError(res);
 }
 
 const viewPath = (id: string) => `/api/watch/views/${encodeURIComponent(id)}`;

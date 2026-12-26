@@ -6,6 +6,7 @@ import { useUndo } from "@/components/Undo";
 import type { CloseBook } from "@/db/queries";
 import type { CloseDecision, PlanMove } from "@/db/writes";
 import { quarterName } from "@/lib/format";
+import { undoError } from "@/lib/undo-refusal";
 
 /** The four verbs, in the order the review draws them, with how a decided row and its toast say each. */
 const VERBS: { to: CloseDecision; label: string }[] = [
@@ -74,7 +75,7 @@ export default function CloseRows({ books, into, quarter, onDecided, onUndone, r
         const back = answer.change !== undefined
           ? await fetch("/api/progress/book", { method: "DELETE", headers: json, body: JSON.stringify({ change: answer.change }) })
           : await fetch("/api/plan/close", { method: "DELETE", headers: json, body: JSON.stringify({ move: answer.move }) });
-        if (!back.ok) throw new Error(String(back.status));
+        if (!back.ok) throw await undoError(back);
       };
       setTaken((t) => ({ ...t, [b.id]: { to, undo } }));
       push({

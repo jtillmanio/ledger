@@ -6,6 +6,7 @@ import type { OtherWork, OtherWorkAnswer } from "@/app/api/watch/person/[id]/rou
 import Cover from "@/components/Cover";
 import { useUndo } from "@/components/Undo";
 import { ROLES } from "@/lib/watch-person";
+import { undoError } from "@/lib/undo-refusal";
 
 /** w185 is the smallest TMDB size that stays sharp at 2× in a 40px cover, as Search's. */
 const POSTER_SIZE = "w185";
@@ -81,7 +82,7 @@ export default function PersonOtherWork({ personId, name }: { personId: string; 
           const back = await fetch("/api/watch/titles", {
             method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ change: body.change }),
           });
-          if (!back.ok) throw new Error((await back.json().catch(() => null))?.error ?? "Couldn't undo");
+          if (!back.ok) throw await undoError(back);
           setAdded((s) => {
             const next = new Set(s);
             next.delete(r.id);

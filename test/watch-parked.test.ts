@@ -221,7 +221,7 @@ describe("the review's Watch group (AC-3)", () => {
     expect((await sql`SELECT deleted_at IS NULL AS live FROM titles WHERE id = 'tv-1'`)[0].live).toBe(true);
     expect((await w.parkedTitles()).map((t) => t.id)).toEqual(["tv-1"]);
     // A second Undo of the same change finds the title live: it changes nothing.
-    expect((await call(parked, "DELETE", { change: res.body.change })).status).toBe(409);
+    { const no = await call(parked, "DELETE", { change: res.body.change }); expect([no.status, no.body]).toEqual([409, { error: "This title has changed since." }]); }
   });
 
   it("an Undo of Off the watchlist refuses once the title was brought back and removed again since, changing nothing", async () => {
@@ -235,7 +235,7 @@ describe("the review's Watch group (AC-3)", () => {
     expect(second.status).toBe(200);
     const removedAt = (await sql`SELECT deleted_at FROM titles WHERE id = 'movie-1'`)[0].deleted_at;
 
-    expect((await call(parked, "DELETE", { change: first.body.change })).status).toBe(409);
+    { const no = await call(parked, "DELETE", { change: first.body.change }); expect([no.status, no.body]).toEqual([409, { error: "This title has changed since." }]); }
     expect((await sql`SELECT deleted_at FROM titles WHERE id = 'movie-1'`)[0].deleted_at).toEqual(removedAt);
     // The latest remove's own Undo still works.
     expect((await call(parked, "DELETE", { change: second.body.change })).status).toBe(200);

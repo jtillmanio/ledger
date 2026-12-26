@@ -400,7 +400,7 @@ describe("a book's note (3.4)", () => {
   it("an undo refuses once the note has changed since; a book with no status row is refused a note", async () => {
     const { change } = await (await setNote({ bookId: "a6", note: "first" })).json();
     await setNote({ bookId: "a6", note: "second" });
-    expect((await undoNote(change)).status).toBe(409);
+    { const no = await undoNote(change); expect([no.status, await no.json()]).toEqual([409, { error: "The note has changed since." }]); }
     expect((await row("a6"))?.notes).toBe("second");
 
     expect((await setNote({ bookId: "nostatus", note: "x" })).status).toBe(400);

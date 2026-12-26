@@ -12,6 +12,7 @@ import { useLastRunAdded } from "@/components/nav/ShellFrame";
 import { parseBulk, type KnownSeries, type VolumeRule } from "@/lib/bulk-parse";
 import { buildReview, labelKey, type Catalog, type Choices, type Placement } from "@/lib/bulk-review";
 import type { SearchResult } from "@/lib/issue-search";
+import { undoError } from "@/lib/undo-refusal";
 
 export type AddContext = { run: { id: string; title: string }; placements: Placement[] };
 
@@ -212,7 +213,7 @@ export default function AddIssues({ initial, knownSeries, rules: initialRules = 
             method: "DELETE", headers: { "content-type": "application/json" },
             body: JSON.stringify({ ...insert, ...(done.note != null && { note: done.note }) }),
           });
-          if (!r.ok) throw new Error(String(r.status));
+          if (!r.ok) throw await undoError(r);
           const { context } = await r.json() as { context: AddContext };
           setCtx((c) => (c.run.id === runId ? context : c));
           // The results' run counts included it.

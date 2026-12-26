@@ -704,7 +704,7 @@ describe("every undo keeps a Parked book out of the plan and the listen queue (5
     expect(await removed.json()).toMatchObject({ position: 2 });
     await park("d");
     const before = await snapshot();
-    expect((await queue.POST(jsonReq("/api/listen-queue", "POST", { bookId: "d", restore: 2 }))).status).toBe(409);
+    { const no = await queue.POST(jsonReq("/api/listen-queue", "POST", { bookId: "d", restore: 2 })); expect([no.status, await no.json()]).toEqual([409, { error: "The book has been parked since." }]); }
     expect(await snapshot()).toEqual(before);
     expect((await row("d")).status).toBe("parked");
     expect(await listen()).toEqual(["a:1", "b:2"]);

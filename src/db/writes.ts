@@ -2491,7 +2491,7 @@ export class UnknownGenre extends Error {
 
 /** An Undo of the recipe over a later change (task 5.60): the route's 409, and nothing is written. */
 export class RecipeChanged extends Error {
-  constructor() { super("the recipe has changed since"); }
+  constructor() { super("The recipe has changed since."); }
 }
 
 /**
@@ -3092,7 +3092,7 @@ export async function removeListen(bookId: string): Promise<number | null> {
 export async function restoreListen(bookId: string, position: number): Promise<number | null> {
   return inListen(async (tx) => {
     if (!(await listenable(tx, bookId))) return null;
-    if (await parkedNow(tx, bookId)) throw new RefusedStatus("the book has been parked since: it stays off the listen queue");
+    if (await parkedNow(tx, bookId)) throw new RefusedStatus("The book has been parked since.");
     return restoreListenIn(tx, bookId, position);
   });
 }

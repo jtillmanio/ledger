@@ -10,6 +10,7 @@ import { franchiseWrite, undoFranchiseChange } from "@/lib/franchise-client";
 import { FRANCHISES_API, franchiseHref } from "@/lib/franchises";
 import { useSearch } from "@/lib/use-search";
 import { statusBadge } from "@/lib/watch-badge";
+import { undoError } from "@/lib/undo-refusal";
 
 /** What the search route answers: its rows, or TMDB's failure (the route's 429, 502 and 503 bodies). */
 type Answer =
@@ -159,7 +160,7 @@ export default function WatchSearch({ initialQuery = "", note = null, first = fa
           const back = await fetch("/api/watch/titles", {
             method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ change: body.change }),
           });
-          if (!back.ok) throw new Error((await back.json().catch(() => null))?.error ?? "Couldn't undo");
+          if (!back.ok) throw await undoError(back);
           if (body.note != null) noteSent.current = false;
           setTracked((t) => ({ ...t, [r.id]: null }));
           setOffers((o) => { const { [r.id]: _gone, ...rest } = o; void _gone; return rest; });

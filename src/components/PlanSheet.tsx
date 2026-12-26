@@ -12,7 +12,7 @@ import Menu from "@/components/Menu";
 import PlanDraft, { useQuarterDraft } from "@/components/PlanDraft";
 import PlanFilters from "@/components/PlanFilters";
 import PlanRecipe from "@/components/PlanRecipe";
-import { acceptYear, undoAccept } from "@/components/RebalanceSheet";
+import { acceptYear, takeBackAccept } from "@/components/RebalanceSheet";
 import Sheet, { useSheetClose, useSheetStep } from "@/components/Sheet";
 import SurpriseMe, { useSurprise } from "@/components/SurpriseMe";
 import { useUndo } from "@/components/Undo";
@@ -30,6 +30,7 @@ import {
 import { kWords } from "@/lib/plan-rail";
 import { DEFAULT_PLAN_VIEW, isPlanView, PLAN_VIEWS, type PlanView } from "@/lib/settings";
 import { useSearch } from "@/lib/use-search";
+import { undoError } from "@/lib/undo-refusal";
 
 const FinishSeries = lazy(() => import("@/components/FinishSeries"));
 
@@ -818,7 +819,7 @@ function PlanBody({ target, figures, onDone, finish, onFinish, onBack }: {
             const back = await fetch("/api/plan/planned", {
               method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ period: target }),
             });
-            if (!back.ok) throw new Error(String(back.status));
+            if (!back.ok) throw await undoError(back);
             router.refresh();
           },
         });
@@ -1213,7 +1214,7 @@ async function writeDrawn(s: SheetBook, to: string): Promise<(() => Promise<void
   const { undo } = await res.json() as { undo: unknown };
   return async () => {
     const back = await fetch("/api/plan/draft", { method: "DELETE", headers, body: JSON.stringify({ undo }) });
-    if (!back.ok) throw new Error(String(back.status));
+    if (!back.ok) throw await undoError(back);
   };
 }
 
@@ -1353,8 +1354,7 @@ function Budget({ target, figures }: { target: string; figures: PlanFigures }) {
     push({
       label: `${year} accepted as a stretch year`,
       undo: async () => {
-        const back = await undoAccept(year);
-        if (back) throw new Error(back);
+        await takeBackAccept(year);
         router.refresh();
       },
     });

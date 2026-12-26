@@ -3,6 +3,7 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useUndo } from "@/components/Undo";
+import { undoError } from "@/lib/undo-refusal";
 
 /** A note write's answer from `POST /api/progress/book/note`: what `DELETE` takes back. */
 type NoteChange = { bookId: string; prior: string | null; note: string | null };
@@ -30,7 +31,7 @@ async function undoNote(change: NoteChange): Promise<void> {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ change }),
   });
-  if (!res.ok) throw new Error(`note undo failed: ${res.status}`);
+  if (!res.ok) throw await undoError(res);
 }
 
 /**

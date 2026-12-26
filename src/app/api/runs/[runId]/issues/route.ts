@@ -126,7 +126,7 @@ export async function DELETE(req: Request, { params }: Params) {
   if (!valid) return bad("after, created, restored and revived are the insert's own answer");
   const within = note === null ? undefined : (tx: Tx) => reopenNote(tx, userId, note, { runId });
   if (!(await undoInsert(runId, { after, created, restored, revived }, { within }))) {
-    return NextResponse.json({ error: "the run changed since the insert; nothing was undone" }, { status: 409 });
+    return NextResponse.json({ error: "The run has changed since." }, { status: 409 });
   }
   return NextResponse.json({ ok: true, context: await addContext(runId) });
 }

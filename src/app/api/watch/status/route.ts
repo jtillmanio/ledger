@@ -61,7 +61,7 @@ export async function DELETE(req: Request) {
   const change = typeof body === "object" && body !== null ? (body as Record<string, unknown>).change : undefined;
   if (!validChange(change)) return bad("change is a watch write's answer");
   if (!(await undoWatchStatus(change))) {
-    return NextResponse.json({ error: "it has changed since" }, { status: 409 });
+    return NextResponse.json({ error: "This title has changed since." }, { status: 409 });
   }
   return NextResponse.json({ ok: true });
 }

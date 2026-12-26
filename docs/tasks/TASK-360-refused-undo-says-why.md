@@ -1,14 +1,14 @@
 ---
 id: TASK-360
 title: 6.70 A refused undo says why
-status: Ready
+status: In progress
 depends_on: []
 size: M
 model: sonnet
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: cb0b652b
 ---
 
 # TASK-360 — 6.70 A refused undo says why
@@ -60,6 +60,20 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 ## Plan
 
 _Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+
+Approved in advance by the owner ("approve plan with recommendations", 2026-12-26).
+
+1. New `src/lib/undo-refusal.ts`: `UndoRefused` (its message is the reason) and `undoError(res)`, which answers one for a 409 that has an `error` text, else a plain error.
+2. `Undo.tsx`: the failure toast's `detail` is the reason of an `UndoRefused`, else nothing. The toast already sits in one `role="status"` region, so both lines are read once.
+3. Every undo that sends a request throws `undoError(res)` when it fails. The refusals that already carry user words (`CopyRefused`, `NameRefused`, `NameGone`) extend `UndoRefused`, and the shelf's own undo uses `undoError`. A releases undo also shows a 404's reason, which that route writes for you. Only the words change: no undo refuses more or less than before.
+4. Routes: the refusals written for no reader (lower case, a colon, a quarter code) are rewritten. The approved *Couldn't undo. …* sentences (copy pass, rows 42, 71, 74, 75, 124) stay, and the toast drops their first two words, which its first line has said. Revised after verify.full: `test/copy-pass.test.ts` holds those sentences to the routes.
+5. Tests: the toast's three cases and the screen-reader case in `test/undo.test.tsx`; `undoError` on its own; real closures from a few screens; the route sentences.
+
+Files: `src/lib/undo-refusal.ts` (new), `src/components/Undo.tsx`, the components and `src/lib` helpers that hold an undo, the API routes with an undo 409, `src/db/writes.ts` (one message, the listen queue's), tests.
+
+Size: more than 8 files, but one small change repeated, so it is not split.
+
+Test-audit findings: none to close. `E3-title-controls` (`WatchWrite.tsx`) is TASK-355's and `E3-add-retry-noop` (`WatchSearch.tsx`) is TASK-353's. The rest are on functions this task doesn't change.
 
 ## Review log
 

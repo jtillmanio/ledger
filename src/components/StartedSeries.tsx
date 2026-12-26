@@ -8,6 +8,7 @@ import type { StartedGroup, StartedSeries } from "@/db/queries";
 import type { StartedReview } from "@/db/writes";
 import type { PlacePart } from "@/lib/format";
 import { kWords } from "@/lib/plan-rail";
+import { undoError } from "@/lib/undo-refusal";
 
 /** The groups in page order, as `startedSeries` orders them, and their headings (task 5.37, D-218). */
 export const STARTED_GROUP_NAMES: [StartedGroup, string][] = [
@@ -87,7 +88,7 @@ export default function StartedSeriesReview({ series }: { series: StartedSeries[
         detail: decision === "on_deck" ? `${s.name} · now reading` : undefined,
         undo: async () => {
           const r = await fetch(API, { method: "DELETE", headers: JSON_HEADERS, body: JSON.stringify({ undo }) });
-          if (!r.ok) throw new Error("Couldn't undo that");
+          if (!r.ok) throw await undoError(r);
           back(s.series_id);
         },
       });

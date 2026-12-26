@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useUndo } from "@/components/Undo";
 import type { CopyChange } from "@/db/writes";
+import { UndoRefused } from "@/lib/undo-refusal";
 
 /** A copy you can say you own (task 5.17, D-132). The ebook is Calibre's (`calibre_id`, D-90), never toggled. */
 export type OwnedCopy = "physical" | "audio";
@@ -26,7 +27,7 @@ export const OWNED_COPY: Record<OwnedCopy, { own: string; disown: string; owned:
 export const COPIES_ID = "copies";
 
 /** A copy's write refused for a reason a retry won't change: a name in use, or a toggle with several copies. Its message is the route's. */
-export class CopyRefused extends Error {}
+export class CopyRefused extends UndoRefused {}
 
 /** One write to `/api/books/owned` (tasks 5.17, 5.53), answering its body. Throws `CopyRefused` on a 409, and when it didn't save. */
 export async function sendCopies<T>(method: "POST" | "PATCH", body: unknown): Promise<T> {
@@ -37,7 +38,8 @@ export async function sendCopies<T>(method: "POST" | "PATCH", body: unknown): Pr
   });
   if (res.status === 409) {
     const { error } = (await res.json().catch(() => ({}))) as { error?: string };
-    throw new CopyRefused(error ?? "This book's copies have changed since.");
+    // With no words it is a plain failure, so an Undo shows its first line alone (task 6.70).
+    if (error) throw new CopyRefused(error);
   }
   if (!res.ok) throw new Error(`copies failed: ${res.status}`);
   return (await res.json()) as T;
