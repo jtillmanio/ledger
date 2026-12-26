@@ -8,6 +8,7 @@ import { requireTestUrl } from "../scripts/lib/testdb.mjs";
 import { today } from "../src/lib/finish-date";
 import { nowMark } from "../src/lib/watch-mark";
 import { testSql, truncateAll } from "./db";
+import { settle, tracked } from "./in-flight";
 import { daysBefore, film, season, show } from "./watch-fixtures";
 
 const nav = { refresh: vi.fn(), push: vi.fn() };
@@ -35,8 +36,6 @@ let container: HTMLDivElement;
 let root: Root;
 /** The next write: `lost` commits and its answer never arrives, `down` never arrives. */
 let trouble: "lost" | "down" | null;
-/** The requests whose answer isn't in yet. */
-const inFlight = new Set<Promise<Response>>();
 
 beforeAll(async () => {
   process.env.DATABASE_URL = requireTestUrl();
@@ -74,7 +73,7 @@ beforeEach(async () => {
   await sql`INSERT INTO users (id, name) VALUES ('test-user', 'Test')`;
   trouble = null;
   nav.refresh.mockReset();
-  const answer = async (url: string, init: RequestInit) => {
+  const answer = async (url: string, init: RequestInit = {}) => {
     const how = (init.method ?? "GET") === "GET" ? null : trouble;
     if (how) trouble = null;
     if (how === "down") throw new TypeError("Failed to fetch");
@@ -82,13 +81,7 @@ beforeEach(async () => {
     if (how === "lost") throw new TypeError("network changed");
     return res;
   };
-  vi.stubGlobal("fetch", (url: string, init: RequestInit = {}) => {
-    const request = answer(url, init);
-    inFlight.add(request);
-    const done = () => { inFlight.delete(request); };
-    request.then(done, done);
-    return request;
-  });
+  vi.stubGlobal("fetch", tracked(answer));
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -102,15 +95,6 @@ afterEach(() => {
 });
 
 const draw = (el: React.ReactNode) => act(async () => root.render(<UndoProvider>{el}</UndoProvider>));
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-/** Waits for the screen, then for every answer still out: on a slow runner one can take longer than the 200 ms. */
-const settle = () => act(async () => {
-  await sleep(200);
-  while (inFlight.size > 0) {
-    await Promise.allSettled(inFlight);
-    await sleep(50);
-  }
-});
 async function press(el: Element | null | undefined) {
   if (!el) throw new Error(`nothing to press in: ${document.body.textContent}`);
   await act(async () => { (el as HTMLElement).click(); });
