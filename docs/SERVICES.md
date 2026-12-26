@@ -40,13 +40,14 @@ alternatives. Nothing calls them, and they need no account.
 
 ## Every token and where it lives
 
-There are five places a value can live. A key that appears in two of them has
+There are six places a value can live. A key that appears in two of them has
 to be changed in both.
 
 | Store | What it is | How to see what's there |
 |---|---|---|
 | **`.env`** | Your machine, the **development** database (never production) | Open it; `.env.example` names every key |
 | **`.env.live`** | Your machine, production's connection string only. Read only by `-EnvFile .env.live` | Open it yourself; Claude never reads it |
+| **`.ui-passcode`** | Your machine, `.env`'s `APP_PASSCODE` line and nothing else, so Claude's ui-verifier can sign in to `npm run dev` without reading `.env`. Gitignored; you make it. START-HERE Step 14 can put production's passcode in `.env`: decide then whether to copy it here | Open it |
 | **GitHub Actions** | Repo → Settings → Secrets and variables → Actions | `gh secret list`, `gh variable list` (names only) |
 | **Vercel** | Project → Settings → Environment Variables, per scope (Production, Preview, Development) | The dashboard |
 | **Neon ↔ Vercel integration** | Writes each preview's `DATABASE_URL` itself | Neon console → Integrations |
@@ -56,7 +57,7 @@ to be changed in both.
 | `DATABASE_URL` | The database the app or script talks to | Dev branch | Production | Secret (production) | Production + Development (production); Preview comes from the Neon integration | Neon → project → Connection details, pooled |
 | `TEST_DATABASE_URL` | The only database tests may truncate | Test branch or local `*_test` | — | — (CI uses its own throwaway Postgres) | — | Neon test branch, or local Postgres |
 | `OWNER_ID`, `OWNER_NAME` | Who you are (not secret) | ✓ | ✓ | — | All scopes | You choose |
-| `APP_PASSCODE` | The passcode at sign-in | ✓ | — | Secret: the **Preview** passcode, for Lighthouse | Two values: your real one in Production, a second one in Preview + Development | You choose. Never put the Production one in GitHub |
+| `APP_PASSCODE` | The passcode at sign-in | ✓ (and `.ui-passcode`) | — | Secret: the **Preview** passcode, for Lighthouse | Two values: your real one in Production, a second one in Preview + Development | You choose. Never put the Production one in GitHub |
 | `SESSION_SECRET` | Signs the session cookie | ✓ | — | Secret (unused, see [Loose ends](#loose-ends)) | A different value in each scope | `openssl rand -base64 32` |
 | `LEDGER_LIVE` | `true` makes `load` and `rebuild` refuse | `false` | `false` until cutover, then `true` | Variable, same rule | — | You set it (Step 14) |
 | `LEDGER_COMICS_LIVE` | `true` makes `load:comics` refuse (1.29); `LEDGER_LIVE` doesn't | `false` | `false` until the comics cutover, then `true` | — (Release doesn't read it) | — | You set it (Step 14b) |

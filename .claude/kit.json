@@ -109,7 +109,7 @@
     "maxCiFixRounds": 4,
     "unattendedPermissionMode": "acceptEdits",
     "worktreeSetup": ["npm ci", "node scripts/worktree-slot.mjs"],
-    "worktreeCopyFiles": [".env"],
+    "worktreeCopyFiles": [".env", ".ui-passcode"],
     "staging": "by-path",
     "commitFormat": "area",
     "branchPrefixes": ["task/", "fix/", "docs/", "chore/"],
@@ -164,7 +164,7 @@
     "redrawFiles": ["design/mockups.html", "design/mockups-index.md"],
     "auth": {
       "loginPath": "/login",
-      "envFile": ".env",
+      "envFile": ".ui-passcode",
       "secretVar": "APP_PASSCODE",
       "steps": ["Type the passcode into the Passcode field", "Press Open ledger", "Wait for the redirect away from /login"]
     }

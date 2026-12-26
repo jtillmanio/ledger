@@ -4,6 +4,8 @@ node_modules
 # .env.local; only the template is tracked
 .env*
 !.env.example
+# the APP_PASSCODE line alone, for ui-verifier: .env itself is denied to Claude
+/.ui-passcode
 seed/
 # the cutover’s final extract (START-HERE Step 14): local, like seed/
 seed-final/
