@@ -8937,7 +8937,8 @@ it is converted.
 - ☐ 6.77 **Every route reads its body the same way** · M. From the architecture
   review (AR-7, the rest of TD-29, `docs/review/architecture-review.md`; owner, 2026-12-26, D-282).
   `src/lib/api-body.ts` exists (6.16), and 32 routes still define their own
-  refusal. They use the shared one. No answer or status code changes.
+  refusal. They use the shared one. No answer or status code changes. Each undo's
+  check then moves beside the type it checks, in `src/db`, after 6.79 (AR-7, step 4).
   - **Check:** (proposed; the owner agrees it by merging or edits it first)
     `npm test`: a test fails when a route under `src/app/api` defines its own `bad`
     or body reader, and every route test passes with its expected answers
@@ -8961,7 +8962,8 @@ it is converted.
   A move PR only moves code: `writes.ts` stays as a list of named re-exports until
   the last PR points every importer at the modules and deletes it. The tests that
   read the file as text change first. The last PR updates every document that
-  names the file. Nothing on screen changes. After 6.73.
+  names the file. Nothing on screen changes. After 6.73. What goes where is
+  `docs/review/db-split-map.md`.
   - **Check:** (proposed; the owner agrees it by merging or edits it first)
     in each move PR, a script shows that every declaration's text is the same before
     and after (only `export` may differ) and that the exported names are the same;
@@ -8972,7 +8974,8 @@ it is converted.
 - ☐ 6.80 **`queries.ts` is split by subject** · L. From the architecture
   review (AR-3, `docs/review/architecture-review.md`; owner, 2026-12-26, D-282).
   17 modules, the same way as 6.79; the two may take turns, one PR open at a time.
-  Reads only. Nothing on screen changes. After 6.73.
+  Reads only. Nothing on screen changes. After 6.73, and after 6.79's first two PRs,
+  which prepare the tests both use.
   - **Check:** (proposed; the owner agrees it by merging or edits it first)
     6.79's, for `src/db/queries.ts`; and the tests that replace `@/db/queries` with
     a stand-in replace the module the screen now reads.

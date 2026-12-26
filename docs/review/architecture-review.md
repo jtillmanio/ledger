@@ -38,7 +38,7 @@ Costs use the roadmap's sizes. *What games would need* is after the proposals.
 
 **Where each went:** AR-1 is 6.73, AR-5 is 6.74 (TASK-362), AR-4 is 6.75 and 6.76
 (TASK-363), AR-7 is 6.77 and 6.78, AR-2 is 6.79, AR-3 is 6.80, AR-8 is 6.81 and AR-6 is
-6.82.
+6.82. `docs/review/db-split-map.md` lists what goes in each module of the two splits.
 
 ## How it fits together today
 
