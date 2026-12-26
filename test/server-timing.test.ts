@@ -8,9 +8,10 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { parseEnv } from "node:util";
 import { afterAll, describe, expect, it } from "vitest";
 import {
-  booksRoutes, hrefsIn, parseEnv, refuseLive, renderRun, waves,
+  booksRoutes, hrefsIn, refuseLive, renderRun, waves,
 } from "../scripts/perf/server-timing.mjs";
 import { ROUTES } from "../scripts/perf/routes.mjs";
 import { queryLogFile, withQueryLog, type QueryLogLine } from "../src/lib/query-log";
@@ -34,6 +35,20 @@ describe("the timing script refuses production (AC-5)", () => {
     expect(refuseLive(dev, { file: ".env", processEnv: { LEDGER_LIVE: "false" } })).toBeNull();
   });
 
+  // Task 6.51 (TD-58): the loaders' rule, so a value this can't read is never taken for "not live".
+  it("refuses anything but empty, false, 0 or no, from the env file or the shell", () => {
+    for (const value of ["true # note", "true   # since the cutover", "on", "ture", "1", "YES"]) {
+      expect(refuseLive(parseEnv(`LEDGER_LIVE=${value}\n`)), value).toMatch(/env file sets LEDGER_LIVE=true/);
+      expect(refuseLive({}, { processEnv: { LEDGER_LIVE: value } }), value).toMatch(/shell sets LEDGER_LIVE=true/);
+    }
+    for (const value of ["", "false", "0", "no", "FALSE", "false # not yet"]) {
+      expect(refuseLive(parseEnv(`LEDGER_LIVE=${value}\n`)), value).toBeNull();
+    }
+    for (const value of ["", "false", "0", "no", " No "]) {
+      expect(refuseLive({}, { processEnv: { LEDGER_LIVE: value } }), value).toBeNull();
+    }
+  });
+
   it("the script exits non-zero on a live env file before starting anything", () => {
     const dir = mkdtempSync(join(tmpdir(), "server-timing-"));
     try {
@@ -45,6 +60,20 @@ describe("the timing script refuses production (AC-5)", () => {
       expect(r.status).toBe(1);
       expect(r.stderr).toMatch(/LEDGER_LIVE=true/);
       expect(r.stdout).not.toMatch(/next dev/);
+      // PowerShell 5.1 starts a UTF-8 file with a byte order mark, which must not hide the first line (6.51).
+      writeFileSync(file, "\uFEFFLEDGER_LIVE=true\nAPP_PASSCODE=\n");
+      const marked = spawnSync(process.execPath, ["scripts/perf/server-timing.mjs", "--env", file], {
+        encoding: "utf8", timeout: 20_000,
+      });
+      expect(marked.status).toBe(1);
+      expect(marked.stderr).toMatch(/LEDGER_LIVE=true/);
+      // The window's own flag refuses too. With no passcode in the file the script could go no further anyway.
+      writeFileSync(file, 'DATABASE_URL="postgres://nowhere.invalid/db"\nAPP_PASSCODE=\n');
+      const shell = spawnSync(process.execPath, ["scripts/perf/server-timing.mjs", "--env", file], {
+        encoding: "utf8", timeout: 20_000, env: { ...process.env, LEDGER_LIVE: "on" },
+      });
+      expect(shell.status).toBe(1);
+      expect(shell.stderr).toMatch(/shell sets LEDGER_LIVE=true/);
       // A file named .env.live is refused by its name before it is opened: this one doesn't exist.
       const named = spawnSync(process.execPath, ["scripts/perf/server-timing.mjs", "--env", join(dir, ".env.live")], {
         encoding: "utf8", timeout: 20_000,

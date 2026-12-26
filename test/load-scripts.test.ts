@@ -384,3 +384,56 @@ describe("the PowerShell loaders, run in a window that goes on being used", () =
     expect(read("load.sh")).toMatch(/psql "\$DATABASE_URL" -v ON_ERROR_STOP=1 -f etl\/views\.sql/);
   });
 });
+
+// Task 6.51 (TD-49): the bash twins hold to the PowerShell rule, anything but empty, false, 0 or no refuses. Run for
+// real as above: the env file names an address nothing answers at, the seed folder doesn't exist, and nobody says yes.
+describe("the bash loaders refuse the same values", () => {
+  // On Windows a bare `bash` may be the WSL launcher, which can't read a Windows path: use the one Git ships.
+  const bash = ["bash", join(spawnSync("git", ["--exec-path"], { encoding: "utf8" }).stdout?.trim() ?? "", "../../../bin/bash.exe")]
+    .slice(process.platform === "win32" ? 1 : 0)
+    .find((c) => spawnSync(c, ["-c", "exit 0"]).status === 0);
+  const SCRIPTS = [
+    ["load.sh", "LEDGER_LIVE", /no-such-seed\/issue_progress\.csv/],
+    ["rebuild.sh", "LEDGER_LIVE", /This DROPS every table in 127\.0\.0\.1/],
+    ["load-comics.sh", "LEDGER_COMICS_LIVE", /missing \S*no-such-seed\/tracks\.csv/],
+  ] as const;
+
+  /** What the script says with the env file's flag set to `value` as typed there, after `before`; null leaves the line
+   * out. `shell` is what the window itself has set. */
+  function run(script: string, flag: string, value: string | null, { before = "", shell = {} }: { before?: string; shell?: Record<string, string> } = {}) {
+    const dir = mkdtempSync(join(tmpdir(), "ledger-load-env-")).replaceAll("\\", "/");
+    const line = value === null ? "" : `${before}${flag}=${value}\n`;
+    writeFileSync(`${dir}/test.env`, `DATABASE_URL=postgresql://nobody:nothing@127.0.0.1:1/none\nOWNER_ID=owner\n${line}`);
+    const env: NodeJS.ProcessEnv = { ...process.env };
+    for (const k of Object.keys(env)) if (/^(DATABASE_URL|TEST_DATABASE_URL|OWNER_ID|OWNER_NAME|ENV_FILE|LEDGER_\w+)$/i.test(k)) delete env[k];
+    const r = spawnSync(bash!, [`etl/${script}`, `${dir}/no-such-seed`],
+      { encoding: "utf8", cwd: root, input: "", env: { ...env, ...shell, ENV_FILE: `${dir}/test.env` } });
+    return { status: r.status, out: `${r.stdout}\n${r.stderr}` };
+  }
+
+  describe.each(SCRIPTS)("%s", (script, flag, next) => {
+    it.skipIf(!bash).each(["true", "on", "ture", "1", "YES", "true # since the cutover", '"n o"', " true"])(`refuses on ${flag}=%s, naming it`, (value) => {
+      const r = run(script, flag, value);
+      expect(r.out).toContain(`${flag} is true`);
+      expect(r.out).toContain("Nothing was changed.");
+      expect(r.out).not.toMatch(next);
+      expect(r.status).toBe(1);
+    });
+
+    it.skipIf(!bash).each([["an export line", "true", { before: "export " }], ["an export line with a space after its =", " true", { before: "export " }],
+      ["the window alone", null, { shell: { [flag]: "on" } }]] as const)("refuses on %s", (_where, value, more) => {
+      const r = run(script, flag, value, more);
+      expect(r.out).toContain(`${flag} is true`);
+      expect(r.out).not.toMatch(next);
+      expect(r.status).toBe(1);
+    });
+
+    // The last two are what a Windows editor leaves: a carriage return, and a space inside quotes.
+    it.skipIf(!bash).each(["false", "0", "no", "False", "", null, "false\r", '"false "'])("gets past the guard on %j", (value) => {
+      const r = run(script, flag, value);
+      expect(r.out).not.toContain(`${flag} is true`);
+      expect(r.out).toMatch(next);
+      expect(r.status).not.toBe(0);
+    });
+  });
+});

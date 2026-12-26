@@ -21,6 +21,11 @@ done
 ENV_FILE="${ENV_FILE:-.env}"
 if [ -f "$ENV_FILE" ]; then
   case "$ENV_FILE" in */*) env_path="$ENV_FILE" ;; *) env_path="./$ENV_FILE" ;; esac
+  # Bash reads `LEDGER_COMICS_LIVE= true` as "run true" and leaves the flag unset, so the guard below would miss it.
+  if grep -qE '^[[:space:]]*(export[[:space:]]+)?LEDGER_COMICS_LIVE=[[:space:]]+[^[:space:]#]' "$env_path"; then
+    echo "LEDGER_COMICS_LIVE is true in $ENV_FILE (a value with a space before it counts as true). Nothing was changed." >&2
+    exit 1
+  fi
   set -a; . "$env_path"; set +a
 else
   echo "$ENV_FILE not found; relying on existing environment variables." >&2
@@ -28,9 +33,12 @@ fi
 
 # The guard (1.29, D-128), before anything else is read or reached. LEDGER_LIVE
 # is the books' flag, and this load leaves the books alone.
-case "$(echo "${LEDGER_COMICS_LIVE:-false}" | tr '[:upper:]' '[:lower:]')" in
-  true|1|yes)
-    echo "LEDGER_COMICS_LIVE is true in $ENV_FILE: the app is the comics record now; a comics load would replace comics progress recorded only there. Nothing was changed." >&2
+# Anything but empty, false, 0 or no refuses, as in the PowerShell twin (6.51): a
+# value this can't read (a typo, a word like `on`) is never taken for "not live".
+case "$(printf %s "${LEDGER_COMICS_LIVE:-}" | tr '[:upper:]' '[:lower:]' | sed -E 's/^[[:space:]]+|[[:space:]]+$//g')" in
+  ""|false|0|no) ;;
+  *)
+    echo "LEDGER_COMICS_LIVE is true in $ENV_FILE (anything but false counts as true): the app is the comics record now; a comics load would replace comics progress recorded only there. Nothing was changed." >&2
     exit 1 ;;
 esac
 

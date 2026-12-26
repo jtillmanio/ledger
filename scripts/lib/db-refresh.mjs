@@ -17,7 +17,7 @@ const isDefault = (b) => Boolean(b && (b.default || b.primary));
  * - a branch with children (Neon would need to keep its old state as a new branch).
  */
 export function planRefresh({ url, testUrl, live, branches, endpoints }) {
-  if (["true", "1", "yes"].includes(String(live ?? "").trim().toLowerCase())) {
+  if (!["", "false", "0", "no"].includes(String(live ?? "").trim().toLowerCase())) {
     return { error: "LEDGER_LIVE is true in .env, which is only ever development. Nothing was changed." };
   }
   if (!url) return { error: "DATABASE_URL is not set in .env." };
