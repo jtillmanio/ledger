@@ -620,7 +620,7 @@ or pass without the label; the saving reaches every later PR once the first
 `main` run after the merge becomes their baseline. The owner agrees it by
 merging or edits it first.)*
 
-### ☐ 0.20 A test's reset leaves no files behind · M
+### ☑ 0.20 A test's reset leaves no files behind · M
 
 Owner, 2026-12-23. `npm test` took 1,604 s on the owner's machine, and a test
 database held 1.09 million files. Both have one cause: `truncateAll`
