@@ -110,11 +110,11 @@ function useRebalance<T, A extends string>(query: string) {
 }
 
 /** Nothing to choose: the figures couldn't be read (`of`), or the plan fits. */
-function NoPeers({ failed, of, fits, close }: { failed: boolean; of: string; fits: string; close: () => void }) {
+function NoPeers({ failed, of, close, children }: { failed: boolean; of: string; close: () => void; children: React.ReactNode }) {
   return (
     <>
       <p className={failed ? "neutral-error small" : "lede"} role={failed ? "alert" : "status"}>
-        {failed ? <><span aria-hidden="true">×</span> Couldn&apos;t work out {of}&apos;s figures. Close and try again.</> : fits}
+        {failed ? <><span aria-hidden="true">×</span> Couldn&apos;t work out {of}&apos;s figures. Close and try again.</> : children}
       </p>
       <div className="btnrow"><button type="button" className="btn sec" onClick={close}>Close</button></div>
     </>
@@ -182,7 +182,7 @@ export function QuarterRebalanceBody({ period }: { period: string }) {
   const name = quarterName(period);
   if (data === null) return <p className="small muted" role="status">Loading…</p>;
   if (data === "failed" || !data.pace || data.pace.period !== period || !data.pace.warn) {
-    return <NoPeers failed={data === "failed"} of={name} fits={`${name} fits the time left. Nothing needs moving.`} close={close} />;
+    return <NoPeers failed={data === "failed"} of={name} close={close}>{name} fits the time left. Nothing needs moving.</NoPeers>;
   }
 
   const { pace, overage, next } = data;
@@ -254,7 +254,7 @@ export function RebalanceBody({ year }: { year: number }) {
 
   if (data === null) return <p className="small muted" role="status">Loading…</p>;
   if (data === "failed" || data.decision.state === "fits") {
-    return <NoPeers failed={data === "failed"} of={String(year)} fits={`${year} fits. Nothing needs rebalancing.`} close={close} />;
+    return <NoPeers failed={data === "failed"} of={String(year)} close={close}>{year} fits. Nothing needs rebalancing.</NoPeers>;
   }
 
   const { decision, overage, quarters, next, even, twice } = data;

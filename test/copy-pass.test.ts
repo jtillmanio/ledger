@@ -41,6 +41,13 @@ function holdsString(text: string, str: string, gap = Infinity): boolean {
   return false;
 }
 
+/** Where a cited file's sentences live now, when a later task moved them out: a row cites the file at the base, so
+ * its cite can't follow. The new text must be in one of the two, and the old text in neither. */
+const MOVED: Record<string, string> = {
+  // Task 6.59: what the book and the title rows of the parked review share.
+  "src/components/ParkedRow.tsx": "src/components/useParkedRow.tsx",
+};
+
 type Row = { section: string; n: string; str: string; where: { file: string; line: number }[]; proposal: string; mark: string };
 
 const cells = (line: string) => line.slice(1, -1).split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, "|"));
@@ -154,7 +161,7 @@ describe("docs/review/copy-pass.md", () => {
       .filter(Boolean));
     expect(applied.size, "no section is marked applied").toBeGreaterThan(0);
     const now = new Map<string, string>();
-    const read = (f: string) => { if (!now.has(f)) now.set(f, readFileSync(f, "utf8")); return now.get(f)!; };
+    const read = (f: string) => { if (!now.has(f)) now.set(f, [f, MOVED[f]].filter(Boolean).map((p) => readFileSync(p, "utf8")).join("\n")); return now.get(f)!; };
     const misses: string[] = [];
     for (const r of rows.filter((r) => applied.has(r.section))) {
       expect(/^(take|edit: .+)$/.test(r.mark), `#${r.n} is applied but marked ${r.mark || "blank"}`).toBe(true);
