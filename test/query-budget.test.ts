@@ -58,9 +58,9 @@ const BUDGET: Record<string, { queries: number; waves: number }> = {
   // 3: task 5.37 (TASK-218) adds the started-series count for the line to that review, in the same wave.
   "/books/series": { queries: 3, waves: 1 },
   // One series' page (task 5.9, 2 of 3): its counts, follow, live books and gaps, one read.
-  // 4: task 5.63 (TASK-305) adds what is left to finish (one read and its word-count fragment, which counts as one) and
+  // 3: task 5.63 (TASK-305) adds what is left to finish (one read) and
   // the settings that say which quarter you plan now, for *Finish this series*, in the same wave.
-  "/books/series/[id]": { queries: 4, waves: 1 },
+  "/books/series/[id]": { queries: 3, waves: 1 },
   // Universes (task 5.11b): every universe with its counts and series, and the chips' and tab's counts, together.
   "/books/universes": { queries: 2, waves: 1 },
   // An author's and a universe's page (task 5.11): its counts, follow and live books, one read each.
@@ -138,15 +138,25 @@ vi.mock("@/lib/auth", async (importOriginal) => ({
 }));
 
 // Every query the app sends goes through this client: count it, and count a new
-// wave whenever it starts with nothing else in flight.
+// wave whenever it starts with nothing else in flight. A query is sent when it is
+// first awaited (postgres.js calls its `handle`), so a fragment, which is only ever
+// put inside another query, is never sent and never counted.
 vi.mock("@/db/index", async (importOriginal) => {
   const real = await importOriginal<typeof import("../src/db/index")>();
   const counted = (strings: TemplateStringsArray, ...values: unknown[]) => {
-    if (count.inFlight++ === 0) count.waves++;
-    count.queries++;
-    const query = real.sql(strings, ...(values as never[]));
-    const settle = () => { count.inFlight--; };
-    query.then(settle, settle);
+    const query = real.sql(strings, ...(values as never[])) as ReturnType<typeof real.sql> & { handle: () => Promise<void> };
+    const send = query.handle.bind(query);
+    let sent = false;
+    query.handle = () => {
+      if (!sent) {
+        sent = true;
+        if (count.inFlight++ === 0) count.waves++;
+        count.queries++;
+        const settle = () => { count.inFlight--; };
+        Promise.prototype.then.call(query, settle, settle);
+      }
+      return send();
+    };
     return query;
   };
   return { ...real, sql: Object.assign(counted, real.sql) };
@@ -297,5 +307,19 @@ describe("query budget per route (task 0.9)", () => {
     const used = await measure(pages.find(([route]) => route === "/comics/[runId]")![1]);
     expect(used.queries).toBeGreaterThan(0);
     expect(used.waves).toBeGreaterThan(0);
+  });
+
+  it("counts a query with fragments in it once, and two queries one after the other as two waves", async () => {
+    const { sql: app } = await import("../src/db");
+    const one = await measure(async () => {
+      const deep = app`1`;
+      await app`SELECT ${app`${deep} + 1`}::int AS n`;
+      return null;
+    });
+    expect(one).toEqual({ queries: 1, waves: 1 });
+    const two = await measure(async () => { await app`SELECT 1`; await app`SELECT 2`; return null; });
+    expect(two).toEqual({ queries: 2, waves: 2 });
+    const together = await measure(async () => { await Promise.all([app`SELECT 1`, app`SELECT 2`]); return null; });
+    expect(together).toEqual({ queries: 2, waves: 1 });
   });
 });
