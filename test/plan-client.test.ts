@@ -49,8 +49,11 @@ describe("what is sent", () => {
 });
 
 describe("no component writes its own", () => {
-  const components = readdirSync("src/components", { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".tsx"))
-    .map((file) => ({ file: file.replaceAll("\\", "/"), text: readFileSync(`src/components/${file}`, "utf8") }));
+  // Every screen file: the components with their hooks and helpers, and the pages. The routes are the other side.
+  const components = ["src/components", "src/app"].flatMap((dir) => readdirSync(dir, { recursive: true, encoding: "utf8" })
+    .map((f) => `${dir}/${f.replaceAll("\\", "/")}`))
+    .filter((f) => /\.tsx?$/.test(f) && !f.startsWith("src/app/api/"))
+    .map((file) => ({ file, text: readFileSync(file, "utf8") }));
 
   it("calls /api/plan only through plan-client", () => {
     expect(components.length).toBeGreaterThan(100);

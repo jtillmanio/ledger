@@ -17,9 +17,9 @@ export interface ReadingSettings {
 export type SettingKey = keyof ReadingSettings;
 /**
  * A write may also name the parked review's cadence (task 5.15, TASK-110), a choice rather than a number, and
- * *Open the next quarter: N weeks before* (task 5.34, TASK-209), which has no stepper among the pace's until TASK-211,
- * and how many years back *From authors you've read* looks (task 5.38, TASK-219), whose field TASK-223 draws,
- * and the planning sheet's view (task 5.38c, TASK-225), whose switch TASK-226 draws.
+ * *Open the next quarter: N weeks before* (task 5.34; `PlanOpensSetting`), how many years back *From authors you've
+ * read* looks (task 5.38; `SuggestAuthorYearsSetting`), and the planning sheet's view (task 5.38c; the switch in
+ * `PlanSheet`).
  */
 export type SettingsPatch = Partial<ReadingSettings> & {
   parkedReview?: ParkedCadence; planOpensWeeks?: number; suggestAuthorYears?: number; planView?: PlanView;

@@ -3,7 +3,8 @@
  * `/books/shelves` each get a *Sort* dropdown in the Library's pattern (2.2e, D-110), its own order first. The
  * names, each one's natural direction, the words for each direction, each list's choices and the URL they live
  * in. The order itself is SQL in the list's query (`listOrder` in `src/db/queries.ts`); nothing here touches a
- * row, and nothing is stored (hard rule 2): the URL is the only memory. 5.48 (TASK-259) adds the book lists here.
+ * row, and nothing is stored (hard rule 2): the URL is the only memory. The lists of books sort through
+ * `src/lib/library-sort.ts` (task 5.48).
  *
  * `dir` is the direction of the sort's key, as the Library's: *Most read* opens `desc` (highest share first) and
  * `dir=asc` reverses it. A row with no value for the key (never read, nothing on it) comes last either way.

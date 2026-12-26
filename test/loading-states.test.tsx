@@ -49,8 +49,6 @@ const pieces = {
   // Not the loaded row's class: the browser suite counts `.book-row`s on /books/list the moment it loads,
   // and a skeleton still on the page would be counted with them (markup.spec.ts, AC-4).
   loadedBookRow: 'book-row',
-  // The watch dashboard's season rows, Paused's (TASK-197).
-  seasonRows: 'class="sk sk-pcover"',
   // The books dashboard (task 2.2): Now, the shelf and the quarter strip.
   booksNow: 'class="now-hero sk-now"',
   quarter: 'class="sk planrail strip"',
@@ -60,16 +58,16 @@ const pieces = {
   shelf: 'class="shelf"',
 };
 const holds: [string, string, string[], string[]][] = [
-  ["/comics", "../src/app/comics/(dash)/loading", [pieces.telecard, pieces.runRows], [pieces.seasonRows]],
-  ["/comics/runs", "../src/app/comics/runs/loading", [pieces.runRows], [pieces.telecard, pieces.seasonRows]],
-  ["/books/list", "../src/app/books/list/loading", [pieces.bookRows], [pieces.runRows, pieces.telecard, pieces.seasonRows, pieces.loadedBookRow]],
+  ["/comics", "../src/app/comics/(dash)/loading", [pieces.telecard, pieces.runRows], [pieces.bookRows]],
+  ["/comics/runs", "../src/app/comics/runs/loading", [pieces.runRows], [pieces.telecard]],
+  ["/books/list", "../src/app/books/list/loading", [pieces.bookRows], [pieces.runRows, pieces.telecard, pieces.loadedBookRow]],
   // The books status rows draw a cover (task 6.37), so their skeleton draws its box.
-  ["/books/status", "../src/app/books/status/loading", [pieces.bookRows, pieces.coverBox], [pieces.runRows, pieces.telecard, pieces.seasonRows, pieces.loadedBookRow]],
+  ["/books/status", "../src/app/books/status/loading", [pieces.bookRows, pieces.coverBox], [pieces.runRows, pieces.telecard, pieces.loadedBookRow]],
   // The watch list (task 8.3, TASK-187): its rows draw a cover, so the skeleton draws its box.
-  ["/watch/list", "../src/app/watch/list/loading", [pieces.bookRows, pieces.coverBox], [pieces.telecard, pieces.runRows, pieces.seasonRows, pieces.loadedBookRow]],
+  ["/watch/list", "../src/app/watch/list/loading", [pieces.bookRows, pieces.coverBox], [pieces.telecard, pieces.runRows, pieces.loadedBookRow]],
   // The watch dashboard (task 8.7, TASK-196): the hero and the shelf; the list's rows are /watch/list's.
   ["/watch", "../src/app/watch/loading", [pieces.watchNow, pieces.watchStill, pieces.shelf], [pieces.bookRows, pieces.telecard, pieces.booksNow]],
-  ["/books", "../src/app/books/loading", [pieces.booksNow, pieces.quarter], [pieces.telecard, pieces.runRows, pieces.seasonRows]],
+  ["/books", "../src/app/books/loading", [pieces.booksNow, pieces.quarter], [pieces.telecard, pieces.runRows]],
 ];
 
 describe("loading states (task 0.9)", () => {
