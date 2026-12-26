@@ -101,3 +101,27 @@ describe("npm run test:tokens", () => {
     expect(r.out).toMatch(/glass: .*--ready/);
   });
 });
+
+// Task 6.60 (TD-36, TD-61): what nothing draws is gone, and each pair is measured once.
+describe("nothing unused comes back", () => {
+  const css = globals.replace(/\/\*[\s\S]*?\*\//g, "");
+
+  it.each([".prov", ".row.dim", ".bdg.dg", ".tag .sq", ".pacecard", ".capnum", ".capbar", ".leg"])("globals.css has no %s", (name) => {
+    expect(css).not.toMatch(new RegExp(`${name.replaceAll(".", "\\.")}(?![\\w-])`));
+  });
+
+  it.each(["--paper", "--paper-sunk", "--mark", "--held", "--step"])("globals.css doesn't define or use %s", (name) => {
+    expect(css).not.toMatch(new RegExp(`${name}(?![\\w-])`));
+  });
+
+  it("the checker measures all thirteen fills, each in one list", () => {
+    const text = readFileSync("scripts/check-tokens.mjs", "utf8");
+    const pairs = ["PAIRS", "FILLS"].flatMap((list) =>
+      [...text.split(`const ${list} = [`)[1].split("\n];")[0].matchAll(/\["(--[\w-]+)", "(--[\w-]+)"\]/g)].map((m) => `${m[1]} on ${m[2]}`));
+    expect(pairs.toSorted()).toEqual([
+      "--brand-ink on --brand-soft", "--blocked on --blocked-soft", "--danger on --danger-soft", "--muted on --sunk",
+      "--on-brand on --brand", "--on-danger on --danger", "--on-muted on --muted", "--on-ready on --ready", "--page on --ink",
+      "--ready on --ready-soft", "--toast-ink on --toast-bg", "--toast-link on --toast-bg", "--toast-muted on --toast-bg",
+    ].toSorted());
+  });
+});
