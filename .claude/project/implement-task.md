@@ -147,8 +147,9 @@
   each width it ran at, light and dark, for 7 days. A changed screen or state
   with no screenshot at a width gets one from ui-verifier. The two together are
   what an AC asking for screenshots at each `ui.viewports` width needs.
-  - **In a worktree it may not get past sign-in**: a deny rule on `.env` can
-    refuse the passcode command. Don't look for another way to it. Use CI's
+  - **It signs in from `.ui-passcode`** (gitignored, copied into a worktree by
+    `worktreeCopyFiles`), because a deny rule keeps `.env` from Claude. If the
+    file is missing or refused, don't look for another way to it. Use CI's
     screenshots, and for a step no spec covers a throwaway
     `test/e2e/zz-tmp-<n>.spec.ts`, run with `node scripts/test-files.mjs` (it
     signs in with the suite's own passcode, on the test database) and deleted

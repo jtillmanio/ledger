@@ -577,12 +577,13 @@ tick them.
       (CLAUDE.md) (from TASK-281, 5.53, PR #516).
       *after the switch:* the development database is disposable and nothing
       either cutover carries depends on it.
-- [ ] Decide whether Claude's ui-verifier may read `APP_PASSCODE` when it runs
+- [x] Decide whether Claude's ui-verifier may read `APP_PASSCODE` when it runs
       in a worktree. A deny rule on `.env` blocked it, so it could not walk the
       dev server; until then the preview walk is yours alone (from TASK-299,
       PR #527).
-      *after the switch:* it is about how Claude checks a screen, and nothing
-      either cutover carries depends on it.
+      *Settled 2026-12-26: yes, but not from `.env`, whose deny rule stays. It
+      reads `.ui-passcode`, a gitignored file you make that holds the
+      `APP_PASSCODE` line alone; make it again if the passcode changes.*
 - [ ] Look for planned rereads left behind on books you later set to To read or
       DNF, from before 5.32 took them off for you. In Neon's SQL editor, on
       production: `SELECT p.book_id, p.period, s.status FROM reading_plan p JOIN
