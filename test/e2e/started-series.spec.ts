@@ -17,7 +17,7 @@ import StartedError from "../../src/app/books/started/error";
 import StartedLoading from "../../src/app/books/started/loading";
 import { testSql, type TestSql } from "../db";
 import {
-  contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, screenshot, tokenColour,
+  contrastFailures, expectNoAxeViolations, expectNoDanger, expectNoHorizontalScroll, hydrated, screenshot,
 } from "./helpers";
 
 // Every test here writes, or sets its own viewport and theme: once, in w390-light.
@@ -143,27 +143,6 @@ const skip = (page: Page, s: string) => page.getByRole("button", { name: `Skip: 
 const toast = (page: Page) => page.locator(".toast");
 const inboxRow = (page: Page) => page.locator(".row.note.started-review");
 const waiting = async (page: Page) => Number(await page.locator("h2.s .more").textContent());
-
-/** Every element's drawn colours: none is --danger's (§12: the review is never red; *Skip* is grey). */
-async function expectNoDanger(page: Page) {
-  const danger = await tokenColour(page, "--danger");
-  const hits = await page.evaluate((red) => {
-    const props = ["color", "background-color", "border-top-color", "border-right-color", "border-bottom-color",
-      "border-left-color", "outline-color", "fill", "stroke"];
-    const out: string[] = [];
-    for (const el of document.body.querySelectorAll("*")) {
-      const cs = getComputedStyle(el);
-      if (cs.display === "none") continue;
-      for (const p of props) {
-        const v = cs.getPropertyValue(p);
-        if (v === red && !(p.startsWith("border") && parseFloat(cs.getPropertyValue(p.replace("color", "width"))) === 0)
-          && !(p === "outline-color" && cs.outlineStyle === "none")) out.push(`${el.tagName.toLowerCase()}.${el.className} ${p}`);
-      }
-    }
-    return out;
-  }, danger);
-  expect(hits, `nothing on ${page.url()} resolves to --danger`).toEqual([]);
-}
 
 test("the Inbox row opens the list: A, B and F under This year and Last year, each its name, read X of Y and next book, B's Unlisted (AC-1, AC-2, AC-3)", ONCE, async ({ page }) => {
   for (const [width, height] of CHECK_WIDTHS) {

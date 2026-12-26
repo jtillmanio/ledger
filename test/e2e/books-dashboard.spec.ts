@@ -17,7 +17,7 @@ import { today } from "../../src/lib/finish-date";
 import { kWords } from "../../src/lib/plan-rail";
 import { testSql, type TestSql } from "../db";
 import {
-  FEEL, computedStyle, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, routeCovers, screenshot,
+  FEEL, computedStyle, contrastFailures, expectNoAxeViolations, expectNoDanger, expectNoHorizontalScroll, hydrated, routeCovers, screenshot,
   tokenColour,
 } from "./helpers";
 
@@ -268,25 +268,9 @@ async function open(page: Page) {
   await hydrated(primary(page));
 }
 
-/** Every element's drawn colours: none is --danger's (§12: nothing on a dashboard is red). */
-async function expectNoDanger(page: Page) {
-  const danger = await tokenColour(page, "--danger");
-  const hits = await page.evaluate((red) => {
-    const props = ["color", "background-color", "border-top-color", "border-right-color", "border-bottom-color",
-      "border-left-color", "outline-color", "fill", "stroke"];
-    const out: string[] = [];
-    for (const el of document.body.querySelectorAll("*")) {
-      const cs = getComputedStyle(el);
-      if (cs.display === "none") continue;
-      for (const p of props) {
-        const v = cs.getPropertyValue(p);
-        if (v === red && !(p.startsWith("border") && parseFloat(cs.getPropertyValue(p.replace("color", "width"))) === 0)
-          && !(p === "outline-color" && cs.outlineStyle === "none")) out.push(`${el.tagName.toLowerCase()}.${el.className} ${p}`);
-      }
-    }
-    return out;
-  }, danger);
-  expect(hits, "nothing resolves to --danger").toEqual([]);
+/** Nothing is red, and nothing says *behind*. */
+async function expectCalm(page: Page) {
+  await expectNoDanger(page);
   expect(await page.locator("body").innerText()).not.toMatch(/\bbehind\b/i);
 }
 
@@ -317,7 +301,7 @@ async function expectTargets(page: Page) {
 
 async function floor(page: Page) {
   await expectNoHorizontalScroll(page);
-  await expectNoDanger(page);
+  await expectCalm(page);
   await expectPrimaryInThumbZone(page);
   await expectTargets(page);
   await expectNoAxeViolations(page, AXE);
@@ -516,7 +500,7 @@ test.describe("reading", () => {
       expect(r.width, "a strip block is at least 24px wide").toBeGreaterThanOrEqual(24);
       expect(r.height).toBeGreaterThanOrEqual(24);
     }
-    await expectNoDanger(page);
+    await expectCalm(page);
     await expectNoHorizontalScroll(page);
     expect(await contrastFailures(page)).toEqual([]);
     await screenshot(page, info, "books-over-capacity");
@@ -616,7 +600,7 @@ test.describe("reading", () => {
     for (const row of await list.locator("ul button").all()) expect(Math.round((await row.boundingBox())!.height)).toBeGreaterThanOrEqual(44);
     await expectNoAxeViolations(page, [...AXE, "aria-dialog-name", "label-content-name-mismatch"], ".sheet");
     await expectNoHorizontalScroll(page);
-    await expectNoDanger(page);
+    await expectCalm(page);
     expect(await contrastFailures(page)).toEqual([]);
     await screenshot(page, info, "books-stack-list");
 
@@ -625,7 +609,7 @@ test.describe("reading", () => {
     await expect(picker.locator(".pp-chip").first()).toBeVisible();
     await expectNoAxeViolations(page, [...AXE, "aria-dialog-name", "label-content-name-mismatch"], ".sheet");
     await expectNoHorizontalScroll(page);
-    await expectNoDanger(page);
+    await expectCalm(page);
     await screenshot(page, info, "books-stack-picker");
 
     await page.keyboard.press("Escape");

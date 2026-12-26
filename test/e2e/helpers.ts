@@ -232,6 +232,34 @@ export function tokenColour(page: Page, token: string) {
 }
 
 /**
+ * Every place `scope` or anything in it is drawn in `token`'s colour, as "tag.class property" (task 6.62): text,
+ * fills, icons, and a border on any side or an outline, only when it is drawn.
+ */
+export async function colouredWith(page: Page, scope: string, token: string): Promise<string[]> {
+  const colour = await tokenColour(page, token);
+  return page.evaluate(([sel, hit]) => {
+    const props = ["color", "background-color", "border-top-color", "border-right-color", "border-bottom-color",
+      "border-left-color", "outline-color", "fill", "stroke"];
+    const out: string[] = [];
+    for (const el of document.querySelectorAll(`${sel}, ${sel} *`)) {
+      const cs = getComputedStyle(el);
+      if (cs.display === "none") continue;
+      for (const p of props) {
+        const v = cs.getPropertyValue(p);
+        if (v === hit && !(p.startsWith("border") && parseFloat(cs.getPropertyValue(p.replace("color", "width"))) === 0)
+          && !(p === "outline-color" && cs.outlineStyle === "none")) out.push(`${el.tagName.toLowerCase()}.${el.className} ${p}`);
+      }
+    }
+    return out;
+  }, [scope, colour] as const);
+}
+
+/** Nothing on the page is drawn in --danger (hard rule 6; §12: nothing on a dashboard is red). */
+export async function expectNoDanger(page: Page) {
+  expect(await colouredWith(page, "body", "--danger"), `nothing on ${page.url()} resolves to --danger`).toEqual([]);
+}
+
+/**
  * WCAG contrast of what the browser actually drew (task 1.8b, M-02): for every
  * rendered text node, its computed colour against the computed backgrounds
  * behind it (each ancestor's `background-color`, composited down from the page,

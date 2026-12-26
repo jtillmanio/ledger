@@ -6,7 +6,7 @@
 import { expect, test } from "@playwright/test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { E2E_RUN_ID, FLOOR, computedStyle, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, screenshot } from "./helpers";
+import { E2E_RUN_ID, FLOOR, colouredWith, computedStyle, contrastFailures, expectNoAxeViolations, expectNoDanger, expectNoHorizontalScroll, screenshot } from "./helpers";
 
 const fixture = (name: string) => readFileSync(join(__dirname, "fixtures", name), "utf8");
 
@@ -121,6 +121,30 @@ test("a test pinned to a project checks only that project's theme", { tag: "@at-
   await expectNoAxeViolations(page, ["color-contrast"]);
   const file = await screenshot(page, testInfo, "dark-only-pinned");
   expect(existsSync(file.replace(/\.png$/, ".dark.png"))).toBe(false);
+});
+
+test("the red check finds --danger however it is drawn, and only where it is drawn (6.62)", FLOOR, async ({ page }) => {
+  await page.setContent(`<style>:root { --danger: rgb(179, 38, 30); color: rgb(0, 0, 0); }</style>
+    <main>
+      <p class="text" style="color: var(--danger)">Text</p>
+      <p class="fill" style="background: var(--danger)">Fill</p>
+      <p class="side" style="border-left: 2px solid var(--danger)">Side border</p>
+      <p class="ring" style="outline: 2px solid var(--danger)">Outline</p>
+      <svg class="icon" width="20" height="20"><path class="solid" d="M0 0h9v9z" style="fill: var(--danger)" />
+        <path class="line" d="M0 0h9" style="stroke: var(--danger)" /></svg>
+      <p class="calm" style="border: 0 solid var(--danger); outline: 0 none var(--danger)">Not drawn</p>
+      <p class="gone" style="display: none; color: var(--danger)">Not shown</p>
+    </main>`);
+  // An svg's className is an object, so its parts are told apart by their property.
+  expect(await colouredWith(page, "main", "--danger")).toEqual([
+    "p.text color", "p.fill background-color", "p.side border-left-color", "p.ring outline-color",
+    "path.[object SVGAnimatedString] fill", "path.[object SVGAnimatedString] stroke",
+  ]);
+  await expect(expectNoDanger(page)).rejects.toThrow(/p\.side border-left-color/);
+  expect(await colouredWith(page, ".calm", "--danger"), "scope keeps to its own part of the page").toEqual([]);
+
+  await page.locator(".text, .fill, .side, .ring, .icon").evaluateAll((els) => els.forEach((el) => el.remove()));
+  await expectNoDanger(page);
 });
 
 test("the helpers work together", FLOOR, async ({ page }, testInfo) => {

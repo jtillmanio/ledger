@@ -12,7 +12,7 @@ import { E2E_USER } from "../../scripts/lib/e2e.mjs";
 import { today } from "../../src/lib/finish-date";
 import { paceText } from "../../src/lib/plan-rail";
 import { testSql, type TestSql } from "../db";
-import { FEEL, computedStyle, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, screenshot, tokenColour } from "./helpers";
+import { FEEL, computedStyle, contrastFailures, expectNoAxeViolations, expectNoDanger, expectNoHorizontalScroll, hydrated, screenshot, tokenColour } from "./helpers";
 
 // The interactions, at the Check's two widths.
 const BOTH = { tag: ["@at-w390-light", "@at-w1280-light"] };
@@ -65,22 +65,9 @@ const derived = () => withSql(async (sql) => {
 const dashLine = (page: Page) => page.locator("section.quarter-slot + .quarter-pace");
 const planLine = (page: Page) => page.locator(`.plan-paced .quarter-pace[data-period="${PERIOD}"]`);
 
-async function expectNoDanger(page: Page) {
-  const danger = await tokenColour(page, "--danger");
-  const hits = await page.evaluate((red) => {
-    const props = ["color", "background-color", "border-top-color", "outline-color", "fill", "stroke"];
-    const out: string[] = [];
-    for (const el of document.body.querySelectorAll("*")) {
-      const cs = getComputedStyle(el);
-      if (cs.display === "none") continue;
-      for (const p of props) {
-        if (cs.getPropertyValue(p) === red && !(p === "border-top-color" && parseFloat(cs.borderTopWidth) === 0)
-          && !(p === "outline-color" && cs.outlineStyle === "none")) out.push(`${el.tagName.toLowerCase()}.${el.className} ${p}`);
-      }
-    }
-    return out;
-  }, danger);
-  expect(hits, "nothing resolves to --danger").toEqual([]);
+/** Nothing is red, and nothing says *behind*. */
+async function expectCalm(page: Page) {
+  await expectNoDanger(page);
   expect(await page.locator("body").innerText()).not.toMatch(/\bbehind\b/i);
 }
 
@@ -114,7 +101,7 @@ test("the line under the strip and on the plan page's quarter: both figures, amb
   await expect(dash.locator(".dt-text b")).toHaveText(text);
   await expectAmber(page, dash);
   await expectChoices(page, dash);
-  await expectNoDanger(page);
+  await expectCalm(page);
   await expectNoHorizontalScroll(page);
   await expectNoAxeViolations(page, AXE);
   expect(await contrastFailures(page)).toEqual([]);
@@ -127,7 +114,7 @@ test("the line under the strip and on the plan page's quarter: both figures, amb
   await expect(plan.locator(".dt-text b")).toHaveText(text);
   await expectAmber(page, plan);
   await expectChoices(page, plan);
-  await expectNoDanger(page);
+  await expectCalm(page);
   await expectNoHorizontalScroll(page);
   await expectNoAxeViolations(page, AXE);
   expect(await contrastFailures(page)).toEqual([]);
@@ -146,7 +133,7 @@ test("Keep it turns the line grey, a reload keeps it grey on both screens, and U
   const rule = await tokenColour(page, "--rule");
   expect((await computedStyle(dash, ["border-top-color"]))["border-top-color"]).toBe(rule);
   await expect(dash.locator(".dt-text b")).toHaveText(`Kept for the rest of ${PERIOD.slice(5)} ${YEAR}.`);
-  await expectNoDanger(page);
+  await expectCalm(page);
   await screenshot(page, info, "quarter-pace-kept");
 
   await page.reload();

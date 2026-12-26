@@ -16,7 +16,7 @@ import WatchError from "../../src/app/watch/error";
 import WatchLoading from "../../src/app/watch/list/loading";
 import { testSql, type TestSql } from "../db";
 import {
-  contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, screenshot, tokenColour,
+  contrastFailures, expectNoAxeViolations, expectNoDanger, expectNoHorizontalScroll, hydrated, screenshot, tokenColour,
 } from "./helpers";
 
 const ONCE = { tag: "@at-w390-light" };
@@ -88,27 +88,6 @@ test.afterAll(clean);
 const row = (page: Page, id: string) => page.locator(`.title-row[data-title-id="${id}"]`);
 const toggle = (page: Page, id: string) => row(page, id).locator(".status-toggle");
 const toast = (page: Page) => page.locator(".toast");
-
-/** Every element's drawn colours: none is --danger's (Dropped is grey, MR-D24; an error is neutral). */
-async function expectNoDanger(page: Page) {
-  const danger = await tokenColour(page, "--danger");
-  const hits = await page.evaluate((red) => {
-    const props = ["color", "background-color", "border-top-color", "border-right-color", "border-bottom-color",
-      "border-left-color", "outline-color", "fill", "stroke"];
-    const out: string[] = [];
-    for (const el of document.body.querySelectorAll("*")) {
-      const cs = getComputedStyle(el);
-      if (cs.display === "none") continue;
-      for (const p of props) {
-        const v = cs.getPropertyValue(p);
-        if (v === red && !(p.startsWith("border") && parseFloat(cs.getPropertyValue(p.replace("color", "width"))) === 0)
-          && !(p === "outline-color" && cs.outlineStyle === "none")) out.push(`${el.tagName.toLowerCase()}.${el.className} ${p}`);
-      }
-    }
-    return out;
-  }, danger);
-  expect(hits).toEqual([]);
-}
 
 test("a show row reads its totals from show_progress, its progress and next season; a film its runtime; each its director or creator (AC-1, AC-2, AC-4)", ONCE, async ({ page }) => {
   await page.goto("/watch/list");
