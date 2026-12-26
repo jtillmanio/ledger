@@ -348,7 +348,8 @@ deck, NULL exactly on a bare year (`reading_plan_ordinal_check`), authored and
 stored like the queue's. A book joins the end of the quarter or On deck it is placed in;
 write periods and ordinals only through the plan helpers in `src/db/writes.ts`
 (`placeInPlan`, `movePlan`, `takeOutOfPlan`, `reorderQuarter`, `moveInQuarter`,
-`moveToSomeday`, `restoreToPlan`; each serves On deck as a quarter; and `placeMany`, a list of
+`moveToSomeday`, `restoreToPlan`; each serves On deck as a quarter; `movePlan` and `restoreToPlan` are
+private, and another file moves a book with `planMove`; and `placeMany`, a list of
 books in one transaction with one undo, `undoPlaceMany`, task 5.61). **A book joins a quarter
 only while it is open** (task 5.34, D-210, D-211): the quarter today is in, and the next from
 `reading_settings.plan_opens_weeks` weeks before it starts (`src/lib/plan-open.ts`, derived, never
