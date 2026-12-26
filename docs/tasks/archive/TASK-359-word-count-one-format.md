@@ -1,7 +1,7 @@
 ---
 id: TASK-359
 title: 6.69 A word count reads the same everywhere
-status: In progress
+status: Done
 depends_on: []
 size: M
 model: sonnet
@@ -27,13 +27,13 @@ The same number of words looks the same on every screen: a million is `1M`, neve
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim):
+- [x] AC-1 (roadmap **Check:**, verbatim):
 (proposed; the owner agrees it by merging or edits it first)
 `npm test`: 1,000,000 words prints `1M`, 1,240,000 `1.2M`, 999,600 `1M`
 and 387,400 `387k` in the plan rail, the plan picker, a list row and a
 status tab's heading; the Settings card still prints `3.0M`; and a test
 fails when a second formatter is written in `src/`.
-- [ ] AC-2: Given a book with no word count, each screen shows what it shows today, never `0k`.
+- [x] AC-2: Given a book with no word count, each screen shows what it shows today, never `0k`.
 
 ## Out of scope
 
@@ -56,6 +56,10 @@ fails when a second formatter is written in `src/`.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- The Rebalance sheet keeps `3,585k`, an exception to D-281 (4) → `docs/review/decisions.md` § D-283, `docs/05-roadmap.md` § 6.69 (approved at close-out)
+- The design blueprint quoted the picker preview as `1,010k` → `docs/04-design.md` § 12 (Over-commitment is a decision, not an error) (fixed in this PR, approved at close-out)
+- The plan picker's roadmap entry still quotes `1,010k` → not tracked: body text of a finished item, a record of what it built
+
 ## Plan
 
 _Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
@@ -75,13 +79,15 @@ Revision: `design/mockups.html` draws the picker preview as `1,010k`; redrawn as
 
 _Filled by /implement-task. One line per round._
 
+Verify R1 PASS | Spec R1 CHANGES (Settings card untested) → test added | Audit R1 PASS | CI PASS on 53d936f | Screens checked at 390 and 1280 with a temporary spec (ui-verifier can't sign in from a worktree) | Owner accepted 2026-12-26
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 1
+- Review rounds: 1
+- First-pass AC FAILs: 0 (one UNTESTED)
+- Plan revisions after approval: 1

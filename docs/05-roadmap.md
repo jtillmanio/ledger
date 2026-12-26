@@ -8839,11 +8839,11 @@ it is converted.
     `docs/review/test-audit.md` makes at least one test fail, and every test
     passes without it.
 
-- ☐ 6.69 **A word count reads the same everywhere** · M. From the tech debt
+- ✅ 6.69 **A word count reads the same everywhere** · M. From the tech debt
   review (TD-22, `docs/review/tech-debt.md`; owner, 2026-12-26, D-281). A
   million words is `1M` on the plan rail, `1.0M` in the plan picker and
   `1000k` in a list. It is `1M` on every screen but the Settings card, which
-  keeps the drawn `3.0M`.
+  keeps the drawn `3.0M`, and the Rebalance sheet, which keeps `3,585k` (D-283).
   - **Check:** (proposed; the owner agrees it by merging or edits it first)
     `npm test`: 1,000,000 words prints `1M`, 1,240,000 `1.2M`, 999,600 `1M`
     and 387,400 `387k` in the plan rail, the plan picker, a list row and a
