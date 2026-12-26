@@ -74,6 +74,8 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 - D-284: tests reset by deleting rows, not `TRUNCATE`; files that need no database run in parallel (0.20b); a database per worker is not chosen → `docs/review/decisions.md` § Decisions (owner-settled) (approved at plan)
 - `test/e2e-guard.test.ts` failed once with "UNKNOWN: unknown error, open … playwright-transform-cache". Playwright names a cache file by a hash of the source file's full path, so two worktrees don't write the same one, and `PWTEST_CACHE_DIR` per worktree would not separate the seven Playwright processes the test itself starts at once. Eight cold-cache runs passed, so the cause is unproven → not tracked: not reproduced; look again if it recurs
+- `db-reset.test.ts` compares the reset with a `TRUNCATE` built from the same `RESET_TABLES`, so a table dropped from that list goes unnoticed there (test audit) → not tracked: optional hardening; the list was unchanged by this task
+- It checks that a privilege is asked about, not which one (test audit) → not tracked: optional hardening; the code names `session_replication_role`
 
 ## Plan
 
@@ -110,9 +112,9 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 _Filled by /implement-task. One line per round._
 
-- Merged as e36a43f7 (PR #552) before its close-out. The runs below are from that session's logs of 2026-12-24, read back on 2026-12-26. The commit after them changed only two lines of comment in `test/db-reset.test.ts`
+- Merged as e36a43f7 (PR #552) before its close-out. The runs below are from that session's logs of 2026-12-24, read back on 2026-12-26. The timed runs were on 379643a2. After them the branch gained one commit (two lines of comment in `test/db-reset.test.ts`) and a clean rebase over #547 and #551; CI ran on the result
 - On the old reset: 7 of `db-reset.test.ts`'s 12 tests fail, the no-new-files test among them (PR #552)
-- Verify R1 PASS (tsc, lint, `test:no-e2e`): 5,300 passed, 11 skipped; the database's folder ended at 6,223 files
+- Verify R1 PASS, before an earlier clean rebase (tsc, lint, `test:no-e2e`): 5,300 passed, 11 skipped; the database's folder ended at 6,223 files
 - Before and after, back to back in one worktree: 1,359 s (5,293 passed, 11 skipped) → 357 s (5,305 passed, 11 skipped; the 12 more are `db-reset.test.ts`), 26% of the before
 - Five runs in a row PASS: 357, 388, 314, 418 and 525 s, 5,305 passed and 11 skipped in each
 - Two worktrees at once PASS: 425 and 475 s, the same totals in both
@@ -120,6 +122,8 @@ _Filled by /implement-task. One line per round._
 - CI `check` PASS on the merged head | PR review: no issues
 - AC-4: the six existing test files lose 10 lines, all the second `TRUNCATE` and its comments
 - Found after the merge: the planner kept row counts taken while tables were empty, and `views-real-data` timed out on CI. Fixed in PR #567, with two tests in `db-reset.test.ts`
+- Audit R1 PASS (2026-12-26): each of the 12 tests fails on an assertion when the behaviour it covers is broken
+- Spec R1 APPROVE (2026-12-26, on e36a43f7): no code finding
 - Accepted by the owner, 2026-12-26
 
 ## Blocked
@@ -128,7 +132,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 1
+- Review rounds: 1 (spec), 1 (audit), both after the merge
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0
