@@ -8829,7 +8829,7 @@ it is converted.
     `docs/review/test-audit.md` makes at least one test fail, and every test
     passes without it.
 
-- ☐ 6.68 **The Calibre sync tests catch a break** · S. From the test audit
+- ☑ 6.68 **The Calibre sync tests catch a break** · S. From the test audit
   (`docs/review/test-audit.md`), agreed by the owner 2026-12-26. The fixtures hold
   one read and one kind of date, so a sync that picks the wrong read or changes
   the precision still passes. Nothing on screen changes.
