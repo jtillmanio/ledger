@@ -23,7 +23,7 @@ function methods(text: string): string[] {
   return functions.filter((f) => /^(POST|PUT|PATCH|DELETE)$/.test(f.name) && reads(f.code)).map((f) => f.name);
 }
 
-/** The sign-in form, the one route whose refusal isn't a 400: it sends you back to the form (D-36). */
+/** The sign-in form, the one route whose refusal isn't a 400: it sends you back to the form. */
 const SIGN_IN = "login";
 
 const files = readdirSync(API, { recursive: true, encoding: "utf8" })

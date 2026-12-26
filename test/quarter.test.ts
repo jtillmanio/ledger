@@ -106,7 +106,7 @@ describe("a period with no such year", () => {
 
   it.each(ASKS)("plan/%s %s (row %#) is a 400 that writes nothing", async (name, method, send, takes) => {
     const before = await rows();
-    for (const p of takes === "year" ? ["0000"] : takes === "quarter" ? ["0000-Q1"] : ["0000", "0000-Q1"]) {
+    for (const p of ["0000", "0000-Q1"]) {
       expect(await ask(name, method, send(p)), p).toBe(400);
     }
     expect(await rows()).toBe(before);
