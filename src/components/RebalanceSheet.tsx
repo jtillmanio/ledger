@@ -5,16 +5,16 @@ import { useRouter } from "next/navigation";
 import Sheet, { useSheetClose } from "@/components/Sheet";
 import { useUndo } from "@/components/Undo";
 import type { QuarterRebalance, Rebalance } from "@/app/api/plan/rebalance/route";
-import { quarterName } from "@/lib/format";
+import { formatWords, quarterName } from "@/lib/format";
 import { opensLabel, refusal } from "@/lib/plan-open";
 
 /** What a peer posts: `next`, `on_deck`, `even` or `accept` (`POST /api/plan/rebalance`, TASK-066). */
 type Action = "next" | "on_deck" | "even" | "accept";
 
-/** Words as the sheet prints them, `2,279k` (the mockup's, and the plan picker's). */
-const k = (words: number) => `${Math.round(words / 1000).toLocaleString("en-US")}k`;
+/** Words as the sheet prints them, `2,279k` (the mockup's): thousands, so a before and an after differ. */
+const k = (words: number) => formatWords(words, "thousands");
 /** A quarter's words in the even-out line, `892`: the line says `k` once, at its end. */
-const n = (words: number) => Math.round(words / 1000).toLocaleString("en-US");
+const n = (words: number) => k(words).slice(0, -1);
 const books = (count: number) => `${count} ${count === 1 ? "book" : "books"}`;
 
 /** One write to the route: a decision (`POST`) or its undo (`DELETE`). */

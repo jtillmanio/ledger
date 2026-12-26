@@ -141,9 +141,4 @@ export function periodCapacity(
   return s.minutesPerDay * s.wordsPerMinute * Math.round((end - Date.UTC(y, m - 1, d)) / 86_400_000);
 }
 
-/** `3.0M`, or `850k` under a million. */
-export function formatWords(words: number): string {
-  return words >= 1_000_000 ? `${(words / 1_000_000).toFixed(1)}M` : `${Math.round(words / 1000)}k`;
-}
-
 export const averageNovels = (words: number) => Math.round(words / WORDS_PER_NOVEL);

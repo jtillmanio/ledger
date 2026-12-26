@@ -15,7 +15,7 @@ import {
   booksDone, booksInFlight, booksListenNext, booksUpNext, type DoneBook, type FlyingBook, type PlannedBook, type StatusBook,
 } from "@/db/queries";
 import { today } from "@/lib/finish-date";
-import { bookDates, quarterName, type Precision } from "@/lib/format";
+import { bookDates, formatWords, quarterName, type Precision } from "@/lib/format";
 import { bookListHref, parseBookListSort, type BookListOrder } from "@/lib/library-sort";
 import { deckHref, deckSections, NO_GENRE } from "@/lib/on-deck";
 import { LISTEN_NEXT, listenedOnly, parseFormat, parseTab, upNextCount } from "@/lib/status-tabs";
@@ -43,9 +43,10 @@ function thisQuarter() {
   return `${day.slice(0, 4)}-Q${Math.floor((Number(day.slice(5, 7)) - 1) / 3) + 1}`;
 }
 
-const kWords = (books: PlannedBook[]) => {
+/** A quarter's words for its heading, ` · 615k`; nothing when no book has a count. */
+const quarterWords = (books: PlannedBook[]) => {
   const words = books.reduce((sum, b) => sum + (b.word_count ?? 0), 0);
-  return words ? ` · ${Math.round(words / 1000)}k` : "";
+  return words ? ` · ${formatWords(words)}` : "";
 };
 /** The Done tab, *All*: its *Listened* chip adds `&format=audio` (task 5.14). */
 const DONE_HREF = "/books/status?tab=done";
@@ -194,7 +195,7 @@ export default async function BooksStatus({ searchParams }: {
               return (
                 <section key={g.key} aria-labelledby={id} data-plan={g.kind}>
                   <h2 id={id} className="group-head">
-                    {name} <span className="mono n">{nBooks(g.kind === "on_deck" ? deck.drawn : g.books.length)}{g.kind === "quarter" ? kWords(g.books) : ""}</span>
+                    {name} <span className="mono n">{nBooks(g.kind === "on_deck" ? deck.drawn : g.books.length)}{g.kind === "quarter" ? quarterWords(g.books) : ""}</span>
                   </h2>
                   {g.kind === "year" && (
                     // Held: these books count against the year and sit in no quarter (task 2.8; mockup `status`).
