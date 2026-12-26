@@ -1,7 +1,7 @@
 ---
 id: TASK-333
 title: 6.48 Each books query rule is written once
-status: Draft
+status: Ready
 depends_on: []
 size: S
 model: sonnet

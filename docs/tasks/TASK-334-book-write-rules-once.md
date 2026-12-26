@@ -1,7 +1,7 @@
 ---
 id: TASK-334
 title: 6.49 Each book-write rule is written once
-status: Draft
+status: Ready
 depends_on: []
 size: S
 model: opus

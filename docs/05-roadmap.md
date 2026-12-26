@@ -8617,6 +8617,138 @@ it is converted.
     back with it, and is restored, never duplicated (R3-06, S-07); the six
     fields TD-12 lists are in no query's or write's answer.
 
+- ☐ 6.51 **Every guard on live data refuses the same values** · M. From the
+  tech debt review (TD-49, TD-58, `docs/review/tech-debt.md`). The PowerShell
+  loaders refuse unless the live flag is empty, `false`, `0` or `no`; the bash
+  ones refuse only on `true`, `1` or `yes`, so a typo lets them replace live
+  data. The page-timing script reads env files by hand and misses `true` with a
+  comment after it. Nothing on screen changes.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: `load.sh`, `rebuild.sh` and `load-comics.sh`, run for real
+    against an address nothing answers at, each refuse on `true`, `on` and
+    `ture` and name the flag, and get past the guard on `false`, `0`, `no` and
+    empty; the timing script refuses `LEDGER_LIVE=true # note`.
+
+- ☐ 6.52 **Release and backup messages give advice that works** · M. From the
+  tech debt review (TD-55, `docs/review/tech-debt.md`). When production's
+  database and app disagree, two messages say to rebuild production "before
+  cutover". The books cutover is done and that command now refuses. Nothing on
+  screen changes.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: no message from `backupSkewProblem` or `releaseProblems` names
+    `npm run rebuild`; a database behind its app is told to run Release with
+    Dry run unticked; and a migration with the live flag off is still refused,
+    saying the repo variable `LEDGER_LIVE` is missing or wrong.
+
+- ☐ 6.53 **A component test waits for its answer, not for a fixed time** · M.
+  From the tech debt review (TD-63, `docs/review/tech-debt.md`). Three test
+  files send a real request to the test database, sleep for 100 to 500 ms and
+  then check. `watch-taps` did the same and failed at random in CI until PR
+  #572. Nothing on screen changes.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    with every request in `spine-marks`, `reorder-moves`, `add-issues-run` and
+    `watch-taps` held back 600 ms, `npm test` on those four files passes; the
+    same delay on the files as they were fails at least one test in each of the
+    first three.
+
+- ☐ 6.54 **A detail page reads its data once** · M. From the tech debt review
+  (TD-32, `docs/review/tech-debt.md`). The full pages of a book, an issue, a
+  film or show, a season and a person run their whole query for the tab's title
+  and then again for the page. Nothing on screen changes.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: for each of the five pages, rendering its title and its page in
+    one request sends each statement once.
+
+- ☐ 6.55 **The search countdown is written once** · M. From the tech debt
+  review (TD-37, `docs/review/tech-debt.md`). When an outside service says to
+  wait, the box counts down and then searches once more. That is about 45 lines
+  in each of *Search* for books, issues and films, and music search would copy
+  it again. Nothing on screen changes.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: the countdown and its one retry are tested once, on
+    `useSearch`: it counts down to 0, searches again by itself once, not a
+    second time, stops when you search for something else and when the box
+    closes; and a test fails when a second `setInterval` countdown is written
+    in the three search boxes.
+
+- ☐ 6.56 **What a quarter is, is decided in one place** · M. From the tech
+  debt review (TD-21, TD-30, `docs/review/tech-debt.md`). About 23 places test
+  for a quarter by hand, with two ranges of years, so one plan route refuses a
+  period that another accepts, and year 0 can reach the database, which has
+  none. Four routes repeat the same check of where a move starts and ends.
+  Nothing on screen changes.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: every plan route, sent `0000-Q1` and `0000`, answers 400 and
+    writes nothing; every plan test that was there passes; and a test fails
+    when a file under `src/app/api/plan` or `src/db/queries.ts` spells out a
+    quarter's pattern itself.
+
+- ☐ 6.57 **The outside clients share their plumbing** · M. From the tech debt
+  review (TD-20, `docs/review/tech-debt.md`). Metron, Hardcover, TMDB and
+  MusicBrainz each read `Retry-After`, time out and report a failure in their
+  own code, and nine routes turn a failure into the same answer by hand.
+  Spotify would be a fifth. Nothing on screen changes.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: one test says how a `Retry-After` is read (seconds, missing,
+    not a number, below 1, each client's own default) and which status each
+    failure answers with; every client's and route's own tests pass with their
+    expected values unchanged; and a test fails when a client reads the header
+    itself.
+
+- ☐ 6.58 **A plan move is sent by one function** · M. From the tech debt
+  review (TD-38, TD-39, `docs/review/tech-debt.md`). Six components each build
+  the request that moves a book in the plan, and two undo an add by hand beside
+  the shared `undoAdd`, which has since learned to send more. Nothing on screen
+  changes.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: a test fails when a component calls `/api/plan` with its own
+    `fetch`; the plan picker's, sheet's, rail's and On deck row's tests pass
+    with their expected values unchanged.
+
+- ☐ 6.59 **Parked rows and the rebalance sheets are written once** · M. From
+  the tech debt review (TD-40, TD-41, `docs/review/tech-debt.md`). The two
+  parked rows and the two *Mark watched* buttons repeat their code, and the
+  quarter's and the year's rebalance sheets repeat their list and their write.
+  Nothing on screen changes.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: the parked, *Mark watched* and rebalance tests pass with their
+    expected values unchanged, and a new test shows that both rebalance sheets
+    draw their list, save and refuse through the same code.
+
+- ☐ 6.60 **The stylesheet loses what nothing uses** · M. From the tech debt
+  review (TD-36, TD-61, `docs/review/tech-debt.md`). Eight classes and five
+  colour names are kept for screens that no longer read them (owner,
+  2026-12-25: they may go), one browser check looks for a class that is never
+  drawn, and the colour checker tests five pairs twice. Nothing on screen
+  changes.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm run test:tokens` and `npm test` pass, and a test fails when
+    `globals.css` holds `.prov`, `.row.dim`, `.bdg.dg`, `.tag .sq`,
+    `.pacecard`, `.capnum`, `.capbar` or `.leg`, or defines `--paper`,
+    `--paper-sunk`, `--mark`, `--held` or `--step`.
+
+- ☐ 6.61 **Unused code goes from the app and the scripts** · M. From the tech
+  debt review (TD-26, TD-46, TD-50, TD-60, TD-62, `docs/review/tech-debt.md`).
+  A few exports, props and one skeleton do nothing for the app, some comments
+  describe shipped work as still to come, `etl/volumes.py` would overwrite the
+  approved volume map if anyone ran it, and the typecheck accepts Node
+  functions newer than the version that runs. Nothing on screen changes.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm run verify`'s chain passes with `THRESHOLD`, `reverseName`,
+    `SeasonRowsSkeleton`, `ranEveryProject` and `etl/volumes.py` gone and
+    `@types/node` on 22, and a test fails when `.nvmrc` and `@types/node` name
+    different majors.
+
+- ☐ 6.62 **"Nothing is red" is one check** · M. From the tech debt review
+  (TD-64, `docs/review/tech-debt.md`). Eight browser specs each hold their own
+  scan for the danger colour, and about 20 more hold a shorter one that misses
+  side borders, outlines and icons. Nothing on screen changes.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    the browser suite: the eight specs use one scan from `test/e2e/helpers.ts`,
+    and its own test shows it finds the danger colour as a text, a fill, a side
+    border, an outline and an icon, and ignores a border or outline that isn't
+    drawn.
+
 - ☐ 6.9 **Revisit the theme** — do this near the end, once every screen exists
   and you have lived with it on a phone for a few weeks · M
 
