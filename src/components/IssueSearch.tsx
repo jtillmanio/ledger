@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { useId, useImperativeHandle, useRef, type Ref } from "react";
 import type { SearchAnswer } from "@/app/api/metron/search/route";
 import Cover, { Pending } from "@/components/Cover";
 import { coverMonth, type SearchResult } from "@/lib/issue-search";
@@ -43,18 +43,7 @@ export default function IssueSearch({ ref, runId, staged, placed, onToggle, onAn
   onAnswer: (answer: SearchAnswer) => void;
   onTypeInstead: (query: string) => void;
 }) {
-  const [left, setLeft] = useState(0);
-  const retried = useRef(false);
-  /** The next search is the countdown's own retry. */
-  const auto = useRef(false);
   const input = useRef<HTMLInputElement>(null);
-  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
-  const waiting = left > 0;
-
-  function stopTimer() {
-    if (timer.current) clearInterval(timer.current);
-    timer.current = null;
-  }
 
   const search = useSearch<SearchAnswer>(async (query, signal) => {
     const res = await fetch("/api/metron/search", {
@@ -65,41 +54,17 @@ export default function IssueSearch({ ref, runId, staged, placed, onToggle, onAn
     return await res.json() as SearchAnswer;
   }, {
     initialQuery,
-    hold: waiting,
-    onSearch: () => {
-      stopTimer();
-      setLeft(0);
-      retried.current = auto.current;
-      auto.current = false;
-    },
-    onAnswer: (answer, query) => {
-      onAnswer(answer);
-      if (answer.status === "rate_limited") countDown(answer.retryIn ?? 60, query);
-    },
+    onAnswer,
+    waitOf: (answer) => (answer.status === "rate_limited" ? answer.retryIn ?? 60 : null),
   });
-  const { q, state } = search;
-
-  /** Metron's wait, counted down each second; at 0 Search works again, and the search is retried once. */
-  function countDown(seconds: number, query: string) {
-    const until = Date.now() + seconds * 1000;
-    setLeft(seconds);
-    timer.current = setInterval(() => {
-      const n = Math.max(0, Math.ceil((until - Date.now()) / 1000));
-      setLeft(n);
-      if (n > 0) return;
-      stopTimer();
-      if (retried.current) return;
-      auto.current = true;
-      search.run(query);
-    }, 1000);
-  }
+  const { q, state, left } = search;
+  const waiting = left > 0;
 
   useImperativeHandle(ref, () => ({
     rerun: () => {
       if (state.phase !== "idle") search.run(state.q);
     },
   }));
-  useEffect(() => stopTimer, []);
   const answered = state.phase === "answered" ? state : null;
   // Enter on the query already out does nothing; on a newer one it searches at once.
   const busySearching = state.phase === "loading" && state.q === q.trim();

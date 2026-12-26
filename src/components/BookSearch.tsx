@@ -111,13 +111,7 @@ export default function BookSearch({
 }) {
   const H = level === 2 ? "h2" : "h3";
   const uid = useId();
-  const [left, setLeft] = useState(0);
-  const retried = useRef(false);
-  /** The next search is the countdown's own retry. */
-  const auto = useRef(false);
   const input = useRef<HTMLInputElement>(null);
-  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
-  const waiting = left > 0;
   /** The series or author open in place of the results (task 5.55). */
   const [whole, setWhole] = useState<Whole | null>(null);
   /** The offer that opened it, which focus goes back to. */
@@ -130,11 +124,6 @@ export default function BookSearch({
     setNaming(null);
   }
 
-  function stopTimer() {
-    if (timer.current) clearInterval(timer.current);
-    timer.current = null;
-  }
-
   const search = useSearch<BookSearchAnswer>(async (query, signal) => {
     const res = await fetch("/api/books/search", {
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ q: query }), signal,
@@ -143,36 +132,12 @@ export default function BookSearch({
     return await res.json() as BookSearchAnswer;
   }, {
     initialQuery,
-    hold: waiting,
-    onSearch: () => {
-      stopTimer();
-      setLeft(0);
-      setNaming(null);
-      retried.current = auto.current;
-      auto.current = false;
-    },
-    onAnswer: (answer, query) => {
-      if (answer.status === "rate_limited") countDown(answer.retryIn ?? 60, query);
-    },
+    onSearch: () => setNaming(null),
+    waitOf: (answer) => (answer.status === "rate_limited" ? answer.retryIn ?? 60 : null),
   });
-  const { q, state } = search;
+  const { q, state, left } = search;
+  const waiting = left > 0;
 
-  /** Hardcover's wait, counted down each second; at 0 the search is retried once. */
-  function countDown(seconds: number, query: string) {
-    const until = Date.now() + seconds * 1000;
-    setLeft(seconds);
-    timer.current = setInterval(() => {
-      const n = Math.max(0, Math.ceil((until - Date.now()) / 1000));
-      setLeft(n);
-      if (n > 0) return;
-      stopTimer();
-      if (retried.current) return;
-      auto.current = true;
-      search.run(query);
-    }, 1000);
-  }
-
-  useEffect(() => stopTimer, []);
   useEffect(() => {
     if (whole || !offer.current) return;
     (offer.current.isConnected ? offer.current : input.current)?.focus();
