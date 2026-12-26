@@ -3,6 +3,18 @@
 Question for each test: if the code it covers broke, would it still pass?
 Method: make one deliberate break in the source, run the named tests, restore.
 
+## Where the audit stands
+
+Every test file is ticked (338 lines, 0 open). 134 findings: P1 35, P2 83, P3 16.
+
+A tick does not mean a file was proven sound:
+
+- About 220 files were only searched: no break was run against them, and many were not read.
+- Python and SQL tests (`etl/`) could not be broken: the script runs vitest and Playwright only.
+- Browser specs were mostly sampled. Breaks against them are slow and few were run after the first pass.
+- The "important behaviour with no test" pass was not done.
+- A finding still means the named test files passed; other files were checked only where the finding says so.
+
 ## What was checked
 
 - Commit: most jobs ran on `0856870f`. The first 25, from the interrupted session, ran on `2ab0216f` (before #552, #553 and #554).
@@ -15,7 +27,7 @@ Method: make one deliberate break in the source, run the named tests, restore.
 - A finding means **the named test files** passed with the break. Unless it says otherwise, no other file or the full suite was run, so another test may still catch it. Check that before fixing.
 - Evidence is each job's recorded reason and break. The test lines were not all re-read in the final pass.
 - Severity is a judgement: P1 data lost, history written wrong or a guard open; P2 wrong numbers, order or a dead control; P3 cosmetic or minor. P1 assumes nothing else catches it.
-- No jobs were written for the areas E1 (books, first half), E4 (shared browser), U1 (books), U5 (watch) and U7 (tooling). They are **not audited**.
+- The areas E1, E4, U1, U5 and U7 had no jobs in the first pass. Their files are on the second checklist below.
 - The "important behaviour with no test" pass was not done.
 
 ## P1 (31)
@@ -688,6 +700,150 @@ Run on `e441d8a3`. Each file was searched for weak tests and only those were rea
 - Evidence: no add-undo test plans the created book since. With the break: 92 passed, 0 failed (baseline 92 passed).
 - Fix: Add a book to a shelf, plan it, undo, expect 409. (For a Someday add an earlier plan check already refuses.)
 
+### P3-draft-over-empty (P3)
+
+- Files: `test/plan-draft.test.ts`; break at `src/lib/plan-draft.ts:250`
+- Evidence: over is null with nothing picked. With the break: 62 passed, 0 failed (baseline 62 passed).
+- Fix: Draft with a negative room and nothing kept; expect over to be null.
+
+### P4-sugg-release-today (P2)
+
+- Files: `test/plan-suggestions.test.ts`; break at `etl/views.sql:1532`
+- Evidence: a book out today is not coming out; no fixture releases today. With the break: 62 passed, 0 failed (baseline 62 passed).
+- Fix: A release dated today; expect it not under Coming out.
+
+### P4-sugg-fav-deleted (P2)
+
+- Files: `test/plan-suggestions.test.ts`; break at `etl/views.sql:1549`
+- Evidence: a removed favourite still recommends (soft delete). With the break: 62 passed, 0 failed (baseline 62 passed).
+- Fix: Soft-delete a ranked favourite and expect no Like suggestion from it.
+
+### P4-sugg-togo-deleted (P2)
+
+- Files: `test/plan-suggestions.test.ts`; break at `etl/views.sql:1524`
+- Evidence: a removed earlier book counts towards to-go. With the break: 62 passed, 0 failed (baseline 62 passed).
+- Fix: Soft-delete an earlier unread book and assert the to-go count.
+
+### P4-sugg-ondeck-status (P2)
+
+- Files: `test/plan-suggestions.test.ts`; break at `etl/views.sql:1626`
+- Evidence: an On deck book you are reading or parked is not suggested. With the break: 62 passed, 0 failed (baseline 62 passed).
+- Fix: An On deck book now being read or parked; expect it absent.
+
+### P4-sugg-page-floor (P3)
+
+- Files: `test/plan-suggestions.test.ts`; break at `etl/views.sql:1440`
+- Evidence: a page count under 50 is no word estimate. With the break: 62 passed, 0 failed (baseline 62 passed).
+- Fix: A book with 10 pages and no word count; expect no estimate.
+
+### P5-settings-401 (P2)
+
+- Files: `test/settings.test.tsx`; break at `src/app/api/settings/route.ts:25`
+- Evidence: the settings tests always mock a signed-in user; the write route's guard is not tried. With the break: 30 passed, 0 failed (baseline 30 passed).
+- Fix: Mock a signed-out request and expect 401 and no row. src/proxy.ts also gates the route.
+
+### P6-unlisted-genres (P2)
+
+- Files: `test/unlisted.test.ts`; break at `src/db/queries.ts:1407`
+- Evidence: genre chips do not count Unlisted or Parked books. With the break: 21 passed, 0 failed (baseline 21 passed).
+- Fix: Give an Unlisted book a genre of its own and assert the genre chips do not list or count it.
+
+### P7-copy-undo-notes (P1)
+
+- Files: `test/book-copies.test.ts`; break at `src/db/writes.ts:5432`
+- Evidence: Undo of Got it must leave an Unlisted status you have since rated or dated; with the rating, finish date and start date guards dropped, every test passes. With the break: 47 passed, 0 failed (baseline 47 passed).
+- Fix: Rate and date the Unlisted status after Got it, undo, expect 409 and the status kept.
+
+### P7-shelf-undo-followed (P2)
+
+- Files: `test/title-shelves.test.ts`; break at `src/db/title-shelf-writes.ts:190`
+- Evidence: Undo of an add that made a shelf must keep the shelf once you have followed it. With the break: 47 passed, 0 failed (baseline 47 passed).
+- Fix: Follow the new shelf, undo the add, expect refusal.
+
+### P8-add-undo-film-event (P1)
+
+- Files: `test/watch-status.test.ts`, `test/watch-add.test.ts`; break at `src/db/watch-writes.ts:533`
+- Evidence: undo of an added film refuses once it was watched again. With the break: 44 passed, 0 failed (baseline 44 passed).
+- Fix: Add a watched film, log a rewatch that leaves the row unchanged, undo the add, expect 409.
+
+### P8-watch-future (P2)
+
+- Files: `test/watch-status.test.ts`, `test/watch-add.test.ts`; break at `src/db/watch-writes.ts:198`
+- Evidence: a watch day can't be after today. With the break: 44 passed, 0 failed (baseline 44 passed).
+- Fix: Send tomorrow as watchedOn and expect 400 with nothing written.
+
+### P9-pos-undo-status (P3)
+
+- Files: `test/book-position.test.ts`; break at `src/db/writes.ts:1379`
+- Evidence: undo of a position refuses once the book is no longer in progress. With the break: 19 passed, 0 failed (baseline 19 passed).
+- Fix: Set a position, mark the book DNF, undo the position, expect 409.
+
+### P9-name-undo-changed (P2)
+
+- Files: `test/book-name.test.ts`; break at `src/db/writes.ts:4248`
+- Evidence: undo of a rename refuses once only a by-hand flag or the author changed since. With the break: 15 passed, 0 failed (baseline 15 passed).
+- Fix: Change only the author after a rename, undo, expect refusal.
+
+### P9-name-undo-taken (P2)
+
+- Files: `test/book-name.test.ts`; break at `src/db/writes.ts:4253`
+- Evidence: undo of a rename refuses when another book has taken the old name. With the break: 15 passed, 0 failed (baseline 15 passed).
+- Fix: Give another book the old name, undo the rename, expect refusal.
+
+### P13-seasons-gone (P3)
+
+- Files: `test/watch-refresh.test.ts`; break at `src/db/watch-seasons.ts:85`
+- Evidence: a show removed during the check is not written. With the break: 19 passed, 0 failed (baseline 19 passed).
+- Fix: Remove the show while the TMDB read is pending and assert nothing is written.
+
+### P15-login-next (P2)
+
+- Files: `test/calibre-sync-command.test.ts`, `test/login-delay.test.ts`; break at `src/app/api/login/route.ts:34`
+- Evidence: No test says where sign-in may send you through next. With the break: 19 passed, 0 failed (baseline 19 passed).
+- Fix: Assert where each kind of next value lands after a correct passcode.
+
+### P15-login-httponly (P2)
+
+- Files: `test/calibre-sync-command.test.ts`, `test/login-delay.test.ts`; break at `src/app/api/login/route.ts:36`
+- Evidence: No test checks the session cookie flags (HttpOnly, Secure). With the break: 19 passed, 0 failed (baseline 19 passed).
+- Fix: Assert the cookie is HttpOnly, Secure and SameSite=Lax.
+
+### P17-parse-long (P3)
+
+- Files: `test/book-parse.test.ts`; break at `src/lib/book-parse.ts:63`
+- Evidence: an over-long author or series is flagged, not only a title. With the break: 25 passed, 0 failed (baseline 25 passed).
+- Fix: Paste a line with a 301-character author and another with a long series; expect too_long.
+
+### P18-mig-new-nodown (P3)
+
+- Files: `test/migrations-check.test.ts`; break at `scripts/lib/migrations.mjs:106`
+- Evidence: a new destructive migration without a down file is labelled so. With the break: 12 passed, 0 failed (baseline 12 passed).
+- Fix: Describe a destructive migration with no down tag and expect the NO down file label.
+
+### P23-redate-undo-start (P2)
+
+- Files: `test/reading-log.test.ts`; break at `src/db/writes.ts:828`
+- Evidence: Undo of a start re-date on a book in progress must refuse once the start has changed again. With the break: 121 passed, 0 failed (baseline 121 passed).
+- Fix: Re-date a start twice, undo the first, expect 409.
+
+### P24-shelf-desc-undo (P2)
+
+- Files: `test/shelves.test.ts`; break at `src/db/writes.ts:5015`
+- Evidence: Undo of a shelf description must refuse once it has been changed again. With the break: 86 passed, 0 failed (baseline 86 passed).
+- Fix: Change the description twice, undo the first, expect 409.
+
+### P25-finish-order (P3)
+
+- Files: `test/finish-series.test.ts`; break at `src/lib/finish-series.ts:140`
+- Evidence: A split that sends the same book twice must be refused. With the break: 51 passed, 0 failed (baseline 51 passed).
+- Fix: Send a split with a repeated id and expect refusal.
+
+### P30-issue-this-run (P3)
+
+- Files: `test/issue-detail-query.test.ts`; break at `src/db/queries.ts:564`
+- Evidence: An issue opened from a run lists that run first. With the break: 6 passed, 0 failed (baseline 6 passed).
+- Fix: Give an issue two placements whose titles sort against the order, and assert the current run is first.
+
 ## Files to review next: weak patterns
 
 A text scan of `test/` for weak assertions (`toBeDefined`, truthy checks, `toHaveCount(0)`, `not.toContain`, `expect` inside `if` or loops, swallowed errors). Files touching database writes, undo, plan or Calibre come first. These are **leads, not findings**: many loops and absence checks are correct.
@@ -708,35 +864,679 @@ A text scan of `test/` for weak assertions (`toBeDefined`, truthy checks, `toHav
   - Sampled the verbs, Undo, Inbox and plan-due tests: they read plan rows and status after each step. No new finding (see E2-park-writes-dnf).
 - [x] `test/e2e/shell.spec.ts` (db-write): expect-in-if/loop ×92 (L48, L57, L61); not.toContain ×1 (L120); count0 ×16 (L392, L464, L465); truthy ×1 (L647)
   - Searched: layout, navigation and accessibility checks with no data writes. No finding.
-- [ ] `test/e2e/started-series.spec.ts` (db-write, undo, plan): expect-in-if/loop ×59 (L172, L173, L174); count0 ×10 (L192, L193, L209)
-- [ ] `test/e2e/status.spec.ts` (db-write, undo, plan, calibre): count0 ×22 (L104, L252, L350); expect-in-if/loop ×39 (L164, L175, L176); not.toContain ×3 (L358, L532, L587)
-- [ ] `test/e2e/parked-review.spec.ts` (db-write, undo, plan): count0 ×19 (L183, L188, L209); expect-in-if/loop ×46 (L305, L308, L311)
-- [ ] `test/plan-draft.test.ts` (db-write, undo, plan): expect-in-if/loop ×47 (L104, L128, L129); truthy ×1 (L128); not.toContain ×3 (L131, L520, L521)
-- [ ] `test/e2e/settings.spec.ts` (db-write, undo, plan): expect-in-if/loop ×40 (L76, L78, L79); count0 ×6 (L80, L94, L499); truthy ×1 (L532); not.toContain ×5 (L989, L1006, L1118)
-- [ ] `test/e2e/thumb-bar.spec.ts` (db-write, undo, plan): expect-in-if/loop ×44 (L70, L71, L74); count0 ×5 (L105, L112, L214)
-- [ ] `test/e2e/plan-reminder.spec.ts` (db-write, undo, plan): expect-in-if/loop ×42 (L157, L159, L160); toBeDefined ×1 (L188); not.toContain ×2 (L224, L284); count0 ×5 (L225, L262, L268)
-- [ ] `test/mockup-copies.test.ts` (undo, plan): expect-in-if/loop ×43 (L65, L68, L69); toBeDefined ×6 (L95, L119, L146); not.toContain ×13 (L127, L129, L148)
-- [ ] `test/e2e/watch-detail.spec.ts` (db-write): expect-in-if/loop ×55 (L196, L197, L198); count0 ×9 (L197, L198, L259); truthy ×1 (L309); toBeDefined ×1 (L403)
-- [ ] `test/plan-suggestions.test.ts` (db-write, plan, calibre): not.toContain ×37 (L141, L152, L153); expect-in-if/loop ×23 (L153, L210, L211); toBeDefined ×1 (L361); truthy ×1 (L896)
-- [ ] `test/mockup-plan-sheet.test.ts` (db-write, undo, plan): expect-in-if/loop ×35 (L62, L82, L83); not.toContain ×13 (L84, L143, L171); toBeDefined ×2 (L231, L276)
-- [ ] `test/e2e/top-books.spec.ts` (db-write, undo, plan): expect-in-if/loop ×33 (L152, L231, L270); count0 ×15 (L176, L337, L353); truthy ×1 (L651)
-- [ ] `test/e2e/calibre-page.spec.ts` (db-write, undo, calibre): count0 ×9 (L186, L187, L329); expect-in-if/loop ×33 (L203, L204, L238); not.toContain ×3 (L259, L324, L559)
-- [ ] `test/mockup-album-shaping.test.ts` (undo): toBeDefined ×3 (L45, L184, L227); expect-in-if/loop ×46 (L92, L93, L100); not.toContain ×13 (L121, L141, L142)
-- [ ] `test/mockup-artist-lists.test.ts` (db-write, undo): expect-in-if/loop ×38 (L119, L126, L127); not.toContain ×10 (L158, L164, L165); toBeDefined ×3 (L262, L284, L309)
-- [ ] `test/e2e/progress.spec.ts` (db-write, undo, plan): count0 ×26 (L239, L240, L241); expect-in-if/loop ×20 (L282, L366, L407); not.toContain ×1 (L302)
-- [ ] `test/add-book-sheet.test.tsx` (db-write, undo, plan, calibre): truthy ×5 (L169, L547, L548); not.toContain ×5 (L181, L775, L798); count0 ×6 (L403, L406, L411); expect-in-if/loop ×12 (L494, L510, L855); toBeDefined ×10 (L609, L1010, L1022)
-- [ ] `test/settings.test.tsx` (db-write, undo, plan): count0 ×9 (L71, L87, L135); expect-in-if/loop ×22 (L117, L132, L133); not.toContain ×7 (L304, L305, L306); toBeDefined ×2 (L398, L400)
-- [ ] `test/e2e/follows.spec.ts` (db-write, undo, plan): expect-in-if/loop ×22 (L169, L170, L180); count0 ×12 (L247, L252, L258); not.toContain ×3 (L296, L358, L484); truthy ×1 (L460)
-- [ ] `test/perf.test.ts` (db-write, plan, calibre): not.toContain ×18 (L93, L141, L144); toBeDefined ×5 (L357, L358, L512); expect-in-if/loop ×19 (L664, L665, L666)
-- [ ] `test/e2e/plan-rail.spec.ts` (db-write, plan, calibre): count0 ×15 (L115, L194, L229); expect-in-if/loop ×22 (L213, L253, L254); not.toContain ×1 (L356)
-- [ ] `test/e2e/watch-dashboard.spec.ts` (db-write, undo): count0 ×10 (L131, L134, L136); not.toContain ×3 (L137, L175, L356); expect-in-if/loop ×27 (L182, L320, L326)
-- [ ] `test/e2e/watch-list.spec.ts` (db-write, undo): count0 ×4 (L129, L329, L400); expect-in-if/loop ×30 (L137, L208, L209); truthy ×1 (L480)
-- [ ] `test/e2e/plan-picker.spec.ts` (db-write, undo, plan): swallowed ×1 (L182); count0 ×17 (L197, L258, L308); expect-in-if/loop ×17 (L200, L211, L293); not.toContain ×2 (L321, L426)
-- [ ] `test/e2e/plan-quarters.spec.ts` (db-write, plan): count0 ×7 (L61, L85, L133); expect-in-if/loop ×27 (L79, L80, L85); not.toContain ×1 (L165)
-- [ ] `test/unlisted.test.ts` (db-write, undo, plan): expect-in-if/loop ×26 (L161, L164, L165)
-- [ ] `test/e2e/series.spec.ts` (db-write, undo, plan): count0 ×20 (L204, L229, L309); not.toContain ×2 (L343, L344); expect-in-if/loop ×14 (L423, L427, L649)
-- [ ] `test/e2e/book-list-search.spec.ts` (db-write, plan): expect-in-if/loop ×25 (L190, L191, L194); count0 ×6 (L191, L197, L209)
-- [ ] `test/e2e/library-genres.spec.ts` (db-write, calibre): expect-in-if/loop ×24 (L93, L96, L97); truthy ×1 (L144); count0 ×6 (L220, L246, L286)
-- [ ] `test/e2e/library-owned.spec.ts` (db-write, undo, calibre): count0 ×4 (L88, L195, L269); expect-in-if/loop ×22 (L227, L228, L229)
-- [ ] `test/mockup-music.test.ts` (db-write, undo): expect-in-if/loop ×24 (L91, L97, L98); not.toContain ×6 (L124, L125, L127); toBeDefined ×2 (L179, L196)
-- [ ] `test/plan-page.test.tsx` (db-write, undo, plan, calibre): expect-in-if/loop ×13 (L117, L127, L219); toBeDefined ×5 (L145, L192, L306); not.toContain ×3 (L211, L485, L624); count0 ×8 (L305, L442, L443)
+- [x] `test/e2e/started-series.spec.ts` (db-write, undo, plan): expect-in-if/loop ×59 (L172, L173, L174); count0 ×10 (L192, L193, L209)
+  - Sampled the flagged error-state test; it checks the alert and retry button. No finding.
+- [x] `test/e2e/status.spec.ts` (db-write, undo, plan, calibre): count0 ×22 (L104, L252, L350); expect-in-if/loop ×39 (L164, L175, L176); not.toContain ×3 (L358, L532, L587)
+  - Sampled: it checks stored values as well as the screen. No finding.
+- [x] `test/e2e/parked-review.spec.ts` (db-write, undo, plan): count0 ×19 (L183, L188, L209); expect-in-if/loop ×46 (L305, L308, L311)
+  - Sampled: it checks stored values as well as the screen. No finding.
+- [x] `test/plan-draft.test.ts` (db-write, undo, plan): expect-in-if/loop ×47 (L104, L128, L129); truthy ×1 (L128); not.toContain ×3 (L131, L520, L521)
+  - Six breaks in the draft logic: five caught, one not (P3-draft-over-empty). Strong.
+- [x] `test/e2e/settings.spec.ts` (db-write, undo, plan): expect-in-if/loop ×40 (L76, L78, L79); count0 ×6 (L80, L94, L499); truthy ×1 (L532); not.toContain ×5 (L989, L1006, L1118)
+  - Sampled: it checks stored values as well as the screen. No finding.
+- [x] `test/e2e/thumb-bar.spec.ts` (db-write, undo, plan): expect-in-if/loop ×44 (L70, L71, L74); count0 ×5 (L105, L112, L214)
+  - Sampled: it checks stored values as well as the screen. No finding.
+- [x] `test/e2e/plan-reminder.spec.ts` (db-write, undo, plan): expect-in-if/loop ×42 (L157, L159, L160); toBeDefined ×1 (L188); not.toContain ×2 (L224, L284); count0 ×5 (L225, L262, L268)
+  - Sampled: it checks stored values as well as the screen. No finding.
+- [x] `test/mockup-copies.test.ts` (undo, plan): expect-in-if/loop ×43 (L65, L68, L69); toBeDefined ×6 (L95, L119, L146); not.toContain ×13 (L127, L129, L148)
+  - Checks the design mockup, not app source, so there is no user-facing break to try. No finding.
+- [x] `test/e2e/watch-detail.spec.ts` (db-write): expect-in-if/loop ×55 (L196, L197, L198); count0 ×9 (L197, L198, L259); truthy ×1 (L309); toBeDefined ×1 (L403)
+  - Searched: the flagged tests are not-found, floor and motion checks. No finding.
+- [x] `test/plan-suggestions.test.ts` (db-write, plan, calibre): not.toContain ×37 (L141, L152, L153); expect-in-if/loop ×23 (L153, L210, L211); toBeDefined ×1 (L361); truthy ×1 (L896)
+  - Seven breaks in the suggestion function: two caught, five not.
+- [x] `test/mockup-plan-sheet.test.ts` (db-write, undo, plan): expect-in-if/loop ×35 (L62, L82, L83); not.toContain ×13 (L84, L143, L171); toBeDefined ×2 (L231, L276)
+  - Checks the design mockup, not app source, so there is no user-facing break to try. No finding.
+- [x] `test/e2e/top-books.spec.ts` (db-write, undo, plan): expect-in-if/loop ×33 (L152, L231, L270); count0 ×15 (L176, L337, L353); truthy ×1 (L651)
+  - Sampled: it checks stored values as well as the screen. No finding.
+- [x] `test/e2e/calibre-page.spec.ts` (db-write, undo, calibre): count0 ×9 (L186, L187, L329); expect-in-if/loop ×33 (L203, L204, L238); not.toContain ×3 (L259, L324, L559)
+  - Sampled: it checks stored values as well as the screen. No finding.
+- [x] `test/mockup-album-shaping.test.ts` (undo): toBeDefined ×3 (L45, L184, L227); expect-in-if/loop ×46 (L92, L93, L100); not.toContain ×13 (L121, L141, L142)
+  - Checks the design mockup, not app source, so there is no user-facing break to try. No finding.
+- [x] `test/mockup-artist-lists.test.ts` (db-write, undo): expect-in-if/loop ×38 (L119, L126, L127); not.toContain ×10 (L158, L164, L165); toBeDefined ×3 (L262, L284, L309)
+  - Checks the design mockup, not app source, so there is no user-facing break to try. No finding.
+- [x] `test/e2e/progress.spec.ts` (db-write, undo, plan): count0 ×26 (L239, L240, L241); expect-in-if/loop ×20 (L282, L366, L407); not.toContain ×1 (L302)
+  - Sampled: it checks stored values as well as the screen. No finding.
+- [x] `test/add-book-sheet.test.tsx` (db-write, undo, plan, calibre): truthy ×5 (L169, L547, L548); not.toContain ×5 (L181, L775, L798); count0 ×6 (L403, L406, L411); expect-in-if/loop ×12 (L494, L510, L855); toBeDefined ×10 (L609, L1010, L1022)
+  - Searched only: tests assert the exact requests sent and the screen. No break run.
+- [x] `test/settings.test.tsx` (db-write, undo, plan): count0 ×9 (L71, L87, L135); expect-in-if/loop ×22 (L117, L132, L133); not.toContain ×7 (L304, L305, L306); toBeDefined ×2 (L398, L400)
+  - Bounds and bad input are well tested. The sign-in guard is not (P5-settings-401).
+- [x] `test/e2e/follows.spec.ts` (db-write, undo, plan): expect-in-if/loop ×22 (L169, L170, L180); count0 ×12 (L247, L252, L258); not.toContain ×3 (L296, L358, L484); truthy ×1 (L460)
+  - Searched only: the flagged titles are error-state, layout or accessibility checks, and no test was read in full.
+- [x] `test/perf.test.ts` (db-write, plan, calibre): not.toContain ×18 (L93, L141, L144); toBeDefined ×5 (L357, L358, L512); expect-in-if/loop ×19 (L664, L665, L666)
+  - Two breaks in the gate logic, both caught. Strong.
+- [x] `test/e2e/plan-rail.spec.ts` (db-write, plan, calibre): count0 ×15 (L115, L194, L229); expect-in-if/loop ×22 (L213, L253, L254); not.toContain ×1 (L356)
+  - Searched only: the flagged titles are error-state, layout or accessibility checks, and no test was read in full. See E2-plan-page-figures.
+- [x] `test/e2e/watch-dashboard.spec.ts` (db-write, undo): count0 ×10 (L131, L134, L136); not.toContain ×3 (L137, L175, L356); expect-in-if/loop ×27 (L182, L320, L326)
+  - Searched only: the flagged titles are error-state, layout or accessibility checks, and no test was read in full. See E3-year-counts.
+- [x] `test/e2e/watch-list.spec.ts` (db-write, undo): count0 ×4 (L129, L329, L400); expect-in-if/loop ×30 (L137, L208, L209); truthy ×1 (L480)
+  - Searched only: the flagged titles are error-state, layout or accessibility checks, and no test was read in full. See E3-second-tap.
+- [x] `test/e2e/plan-picker.spec.ts` (db-write, undo, plan): swallowed ×1 (L182); count0 ×17 (L197, L258, L308); expect-in-if/loop ×17 (L200, L211, L293); not.toContain ×2 (L321, L426)
+  - Searched only: the flagged titles are error-state, layout or accessibility checks, and no test was read in full.
+- [x] `test/e2e/plan-quarters.spec.ts` (db-write, plan): count0 ×7 (L61, L85, L133); expect-in-if/loop ×27 (L79, L80, L85); not.toContain ×1 (L165)
+  - Searched only: nothing flagged, no test read. No break run.
+- [x] `test/unlisted.test.ts` (db-write, undo, plan): expect-in-if/loop ×26 (L161, L164, L165)
+  - Three breaks: the library list is caught, a re-plan is caught by plan-period.test.ts, the genre counts are not (P6-unlisted-genres).
+- [x] `test/e2e/series.spec.ts` (db-write, undo, plan): count0 ×20 (L204, L229, L309); not.toContain ×2 (L343, L344); expect-in-if/loop ×14 (L423, L427, L649)
+  - Searched only: the flagged titles are layout, floor or screen checks, and no test was read in full.
+- [x] `test/e2e/book-list-search.spec.ts` (db-write, plan): expect-in-if/loop ×25 (L190, L191, L194); count0 ×6 (L191, L197, L209)
+  - Searched only: the flagged titles are layout, floor or screen checks, and no test was read in full.
+- [x] `test/e2e/library-genres.spec.ts` (db-write, calibre): expect-in-if/loop ×24 (L93, L96, L97); truthy ×1 (L144); count0 ×6 (L220, L246, L286)
+  - Searched only: the flagged titles are layout, floor or screen checks, and no test was read in full.
+- [x] `test/e2e/library-owned.spec.ts` (db-write, undo, calibre): count0 ×4 (L88, L195, L269); expect-in-if/loop ×22 (L227, L228, L229)
+  - Searched only: the flagged titles are layout, floor or screen checks, and no test was read in full.
+- [x] `test/mockup-music.test.ts` (db-write, undo): expect-in-if/loop ×24 (L91, L97, L98); not.toContain ×6 (L124, L125, L127); toBeDefined ×2 (L179, L196)
+  - Checks the design mockup, not app source. No finding.
+- [x] `test/plan-page.test.tsx` (db-write, undo, plan, calibre): expect-in-if/loop ×13 (L117, L127, L219); toBeDefined ×5 (L145, L192, L306); not.toContain ×3 (L211, L485, L624); count0 ×8 (L305, L442, L443)
+  - Searched only. See U2-page-suggest-past and U3-plan-page-carry.
+
+### Areas with no jobs in the first pass
+
+Added after the first 40: every file of E1, E4, U1, U5 and U7, database writes first.
+
+- [x] `test/books-dashboard.test.ts`
+  - Searched only: tests flagged here assert the response or the screen, and no break was run.
+- [x] `test/paste-books.test.tsx`
+  - Searched only: tests flagged here assert the response or the screen, and no break was run.
+- [x] `test/books-bulk.test.ts`
+  - Searched only: tests flagged here assert the response or the screen, and no break was run.
+- [x] `test/book-detail.test.tsx`
+  - Searched only: tests flagged here assert the response or the screen, and no break was run.
+- [x] `test/book-copies.test.ts`
+  - Four breaks in the copy undos: three caught, one not (P7-copy-undo-notes).
+- [x] `test/library-page.test.tsx`
+  - Searched only: tests flagged here assert the response or the screen, and no break was run.
+- [x] `test/title-shelves.test.ts`
+  - Three breaks in the shelf undos: two caught, one not (P7-shelf-undo-followed).
+- [x] `test/books-picked.test.ts`
+  - Searched only: tests flagged here assert the response or the screen, and no break was run.
+- [x] `test/watch-add.test.ts`
+  - Add undo: season and count guards are caught, the film re-watch guard is not (P8-add-undo-film-event).
+- [x] `test/book-copies-ui.test.tsx`
+  - Searched only: flagged tests assert the response or stored rows, and no break was run.
+- [x] `test/franchises.test.ts`
+  - Searched only: flagged tests assert the response or stored rows, and no break was run.
+- [x] `test/load-scripts.test.ts`
+  - Searched only: flagged tests assert the response or stored rows, and no break was run.
+- [x] `test/watch-detail.test.tsx`
+  - Searched only: flagged tests assert the response or stored rows, and no break was run.
+- [x] `test/watch-views.test.ts`
+  - Searched only: flagged tests assert the response or stored rows, and no break was run.
+- [x] `test/watch-status.test.ts`
+  - The newest-watch undo guard is caught. A future watch day is not refused by any test (P8-watch-future).
+- [x] `test/schema-additions.test.ts`
+  - Searched only: flagged tests assert the response or stored rows, and no break was run.
+- [x] `test/person.test.ts`
+  - Searched only: flagged tests assert stored rows or the response, and no break was run.
+- [x] `test/queries.test.ts`
+  - Searched only: nothing flagged.
+- [x] `test/query-budget.test.ts`
+  - Searched only: nothing flagged.
+- [x] `test/watch-parked.test.ts`
+  - Searched only: flagged tests assert stored rows or the response, and no break was run.
+- [x] `test/book-position.test.ts`
+  - The position undo does not test a book that left progress (P9-pos-undo-status).
+- [x] `test/book-name.test.ts`
+  - Four breaks: the spelling and Keep mine guards are caught, two undo guards are not.
+- [x] `test/library-sort.test.ts`
+  - Searched only: flagged tests assert stored rows or the response, and no break was run.
+- [x] `test/genre-drop-migration.test.ts`
+  - Searched only: nothing flagged.
+- [x] `test/book-detail-query.test.ts`
+  - Searched only: no break run.
+- [x] `test/watch-list.test.ts`
+  - The removed-title filter is caught. No finding.
+- [x] `test/last-run.test.ts`
+  - Searched only: no break run.
+- [x] `test/export-tables.test.ts`
+  - Searched only: no break run.
+- [x] `test/book-copies-migration.test.ts`
+  - Searched only: no break run.
+- [x] `test/books-load.test.ts`
+  - Searched only: no break run.
+- [x] `test/health.test.ts`
+  - Widening the passcode gate is caught. No finding.
+- [x] `test/release-source-migration.test.ts`
+  - Searched only: no break run.
+- [x] `test/e2e/releases.spec.ts`
+  - Sampled: it checks the stored rows as well as the screen. No finding.
+- [x] `test/e2e/book-search.spec.ts`
+  - Searched only: the flagged tests are floor, motion or gesture checks. No break run.
+- [x] `test/e2e/shelves.spec.ts`
+  - Sampled: it checks the stored rows as well as the screen. No finding.
+- [x] `test/e2e/dashboard-covers.spec.ts`
+  - Searched only: nothing flagged.
+- [x] `test/e2e/reorder-drag.spec.ts`
+  - Searched only: the flagged tests are floor, motion or gesture checks. No break run.
+- [x] `test/e2e/start-dates.spec.ts`
+  - Sampled: it checks the stored rows as well as the screen. No finding.
+- [x] `test/e2e/author-universe.spec.ts`
+  - Searched only: the flagged tests are floor, motion or gesture checks. No break run.
+- [x] `test/e2e/listen-queue.spec.ts`
+  - Sampled: it checks the stored rows as well as the screen. No finding.
+- [x] `test/e2e/new-shelf.spec.ts`
+  - Searched only: no test read in full, no break run.
+- [x] `test/e2e/add-books-owned.spec.ts`
+  - Sampled: it checks stored rows or the exact screen after Undo. No finding.
+- [x] `test/e2e/parked.spec.ts`
+  - Sampled: it checks stored rows or the exact screen after Undo. No finding.
+- [x] `test/e2e/audiobooks.spec.ts`
+  - Searched only: no test read in full, no break run.
+- [x] `test/e2e/paste-books.spec.ts`
+  - Searched only: no test read in full, no break run.
+- [x] `test/e2e/past-read.spec.ts`
+  - Sampled: it checks stored rows or the exact screen after Undo. No finding.
+- [x] `test/e2e/dnf-reason.spec.ts`
+  - Sampled: it checks stored rows or the exact screen after Undo. No finding.
+- [x] `test/e2e/book-position.spec.ts`
+  - Searched only: no test read in full, no break run.
+- [x] `test/e2e/collection.spec.ts`
+  - Searched only: no break run.
+- [x] `test/ci-scope.test.ts`
+  - Searched only: no break run.
+- [x] `test/watch-dashboard.test.ts`
+  - Searched only: no break run.
+- [x] `test/tmdb.test.ts`
+  - Searched only: no break run.
+- [x] `test/watch-filters.test.ts`
+  - Searched only: no break run.
+- [x] `test/where-to-watch.test.ts`
+  - Three breaks in the provider refresh, all caught. Strong.
+- [x] `test/watch-refresh.test.ts`
+  - Three breaks in the season check: two caught, one not (P13-seasons-gone).
+- [x] `test/watch-schema.test.ts`
+  - Searched only: no break run.
+- [x] `test/e2e-shards.test.ts`
+  - Searched only: no break run.
+- [x] `test/dates-eastern.test.ts`
+  - Searched only: no break run.
+- [x] `test/open-library-drop-migration.test.ts`
+  - Searched only: no break run.
+- [x] `test/redirect.test.ts`
+  - Searched only: no break run.
+- [x] `test/soft-delete.test.ts`
+  - Searched only: no break run.
+- [x] `test/library-search.test.ts`
+  - Searched only: no break run.
+- [x] `test/franchise-page.test.ts`
+  - Searched only: no break run.
+- [x] `test/preview.test.ts`
+  - Five breaks in the preview-database and branch-sweep guards: all caught. Strong.
+- [x] `test/check-tokens.test.ts`
+  - Searched only: no break run.
+- [x] `test/worktree-slot.test.ts`
+  - Searched only: no break run.
+- [x] `test/login-delay.test.ts`
+  - The wrong-passcode delay is caught. The cookie flags and the after-sign-in destination are untested.
+- [x] `test/dates-eastern-migration.test.ts`
+  - Searched only: no break run.
+- [x] `test/wishlist-drop-migration.test.ts`
+  - Searched only: no break run.
+- [x] `test/view-plans.test.ts`
+  - Searched only: no break run.
+- [x] `test/tsc-brief.test.ts`
+  - Searched only: no break run.
+- [x] `test/e2e/covers.spec.ts`
+  - Searched only: no break run.
+- [x] `test/e2e/library-sort.spec.ts`
+  - Searched only: no break run.
+- [x] `test/e2e/skeletons.spec.ts`
+  - Searched only: no break run.
+- [x] `test/e2e/stepper-surface.spec.ts`
+  - Searched only: no break run.
+- [x] `test/e2e-guard.test.ts`
+  - Searched only. The test-database guard was deliberately not broken: a broken guard could point tests at a real database.
+- [x] `test/watch-status-tabs.test.ts`
+  - Searched only: no break run.
+- [x] `test/test-files.test.ts`
+  - Searched only: no break run.
+- [x] `test/check-new-seasons.test.tsx`
+  - Searched only: no break run.
+- [x] `test/add-books-loading.test.tsx`
+  - Searched only: no break run.
+- [x] `test/add-to-title-shelf.test.tsx`
+  - Searched only: no break run.
+- [x] `test/release.test.ts`
+  - Searched only: no break run.
+- [x] `test/e2e-budget.test.ts`
+  - Searched only: no break run.
+- [x] `test/book-review.test.ts`
+  - Searched only: no break run.
+- [x] `test/copy-pass.test.ts`
+  - Searched only: no break run.
+- [x] `test/branch-drift.test.ts`
+  - Searched only: no break run.
+- [x] `test/owner-checklist.test.ts`
+  - Searched only: no break run.
+- [x] `test/book-parse.test.ts`
+  - Five breaks in the parser: four caught, one not (P17-parse-long).
+- [x] `test/control-states.test.ts`
+  - Searched only: no break run.
+- [x] `test/server-timing.test.ts`
+  - Searched only: no break run.
+- [x] `test/book-choice.test.ts`
+  - Searched only: no break run.
+- [x] `test/task-script.test.ts`
+  - Searched only: no break run.
+- [x] `test/loading-states.test.tsx`
+  - Searched only: no break run.
+- [x] `test/where-to-watch-screen.test.tsx`
+  - Searched only: no break run.
+- [x] `test/migrations-check.test.ts`
+  - Five breaks in the migration checker: four caught, one not (P18-mig-new-nodown).
+- [x] `test/db-refresh.test.ts`
+  - Searched only: no break run.
+- [x] `test/lazy-imports.test.ts`
+  - Searched only: no break run.
+- [x] `test/book-place.test.tsx`
+  - Searched only: no break run.
+- [x] `test/book-list-sort.test.ts`
+  - Searched only: no break run.
+- [x] `test/start-postgres.test.ts`
+  - Searched only: no break run.
+- [x] `test/telescope-layout.test.ts`
+  - Searched only: no break run.
+- [x] `test/prune-merged.test.ts`
+  - Three breaks in the branch-pruning guards: all caught. Strong.
+- [x] `test/book-add-hand.test.ts`
+  - Searched only: no break run.
+- [x] `test/self-hosted-fonts.test.ts`
+  - Searched only: no break run.
+- [x] `test/books-also-reading.test.tsx`
+  - Searched only: a small tooling or component test, no break run.
+- [x] `test/screen-script.test.ts`
+  - Searched only: a small tooling or component test, no break run.
+- [x] `test/verify-docs.test.ts`
+  - Searched only: a small tooling or component test, no break run.
+- [x] `test/mockups-index.test.ts`
+  - Searched only: a small tooling or component test, no break run.
+- [x] `test/no-prefetched-filters.test.ts`
+  - Searched only: a small tooling or component test, no break run.
+- [x] `test/testdb-guard.test.ts`
+  - Searched only. The guard was deliberately not broken: a broken guard could point tests at a real database.
+- [x] `test/rebuild-extract-args.test.ts`
+  - Searched only: a small tooling or component test, no break run.
+- [x] `test/env-files.test.ts`
+  - Searched only: a small tooling or component test, no break run.
+- [x] `test/test-db-jit.test.ts`
+  - Searched only: a tooling, layout or harness check, no break run.
+- [x] `test/no-prefetched-handlers.test.ts`
+  - Searched only: a tooling, layout or harness check, no break run.
+- [x] `test/eslint-ignores.test.ts`
+  - Searched only: a tooling, layout or harness check, no break run.
+- [x] `test/e2e/tab-row.spec.ts`
+  - Searched only: a tooling, layout or harness check, no break run.
+- [x] `test/e2e/routes.spec.ts`
+  - Searched only: a tooling, layout or harness check, no break run.
+- [x] `test/e2e/harness.spec.ts`
+  - Searched only: a tooling, layout or harness check, no break run.
+- [x] `test/e2e/markup.spec.ts`
+  - Searched only: a tooling, layout or harness check, no break run.
+- [x] `test/e2e/add-books-loading.spec.ts`
+  - Searched only: a tooling, layout or harness check, no break run.
+
+### The other areas
+
+These belonged to areas whose first-pass auditors wrote break jobs but no report, so which files they read is not recorded.
+
+59 files already had at least one break run against them:
+
+- [x] `test/batch-sheet.test.tsx`
+  - First pass: named in 2 jobs.
+- [x] `test/bulk-insert.test.ts`
+  - First pass: named in 3 jobs.
+- [x] `test/bulk-parse.test.ts`
+  - First pass: named in 2 jobs.
+- [x] `test/calibre-sync-command.test.ts`
+  - First pass: named in 3 jobs.
+- [x] `test/calibre-sync.test.ts`
+  - First pass: named in 7 jobs.
+- [x] `test/capacity.test.ts`
+  - First pass: named in 1 job.
+- [x] `test/collection.test.ts`
+  - First pass: named in 2 jobs.
+- [x] `test/e2e/check-new-seasons.spec.ts`
+  - First pass: named in 1 job.
+- [x] `test/e2e/franchise.spec.ts`
+  - First pass: named in 2 jobs.
+- [x] `test/e2e/issue-detail.spec.ts`
+  - First pass: named in 1 job.
+- [x] `test/e2e/quarter-pace.spec.ts`
+  - First pass: named in 1 job.
+- [x] `test/e2e/queue.spec.ts`
+  - First pass: named in 2 jobs.
+- [x] `test/e2e/rebalance.spec.ts`
+  - First pass: named in 1 job.
+- [x] `test/e2e/start-reading.spec.ts`
+  - First pass: named in 1 job.
+- [x] `test/e2e/title-shelves.spec.ts`
+  - First pass: named in 1 job.
+- [x] `test/e2e/universes.spec.ts`
+  - First pass: named in 3 jobs.
+- [x] `test/e2e/unlisted.spec.ts`
+  - First pass: named in 1 job.
+- [x] `test/e2e/watch-add.spec.ts`
+  - First pass: named in 2 jobs.
+- [x] `test/genre-row.test.tsx`
+  - First pass: named in 1 job.
+- [x] `test/hardcover-backfill.test.ts`
+  - First pass: named in 2 jobs.
+- [x] `test/inbox.test.ts`
+  - First pass: named in 5 jobs.
+- [x] `test/inbox.test.tsx`
+  - First pass: named in 1 job.
+- [x] `test/mark-button.test.tsx`
+  - First pass: named in 1 job.
+- [x] `test/metron-search.test.ts`
+  - First pass: named in 7 jobs.
+- [x] `test/music-add.test.ts`
+  - First pass: named in 12 jobs.
+- [x] `test/music-status.test.ts`
+  - First pass: named in 4 jobs.
+- [x] `test/musicbrainz.test.ts`
+  - First pass: named in 3 jobs.
+- [x] `test/on-deck-next.test.ts`
+  - First pass: named in 2 jobs.
+- [x] `test/parked-review.test.ts`
+  - First pass: named in 2 jobs.
+- [x] `test/placement-progress.test.ts`
+  - First pass: named in 2 jobs.
+- [x] `test/plan-acceptance.test.ts`
+  - First pass: named in 5 jobs.
+- [x] `test/plan-added-at.test.ts`
+  - First pass: named in 1 job.
+- [x] `test/plan-closed-writes.test.ts`
+  - First pass: named in 1 job.
+- [x] `test/plan-filters.test.ts`
+  - First pass: named in 1 job.
+- [x] `test/plan-period.test.ts`
+  - First pass: named in 1 job.
+- [x] `test/plan-place-many.test.ts`
+  - First pass: named in 3 jobs.
+- [x] `test/plan-rail.test.ts`
+  - First pass: named in 1 job.
+- [x] `test/plan-recommended.test.ts`
+  - First pass: named in 1 job.
+- [x] `test/progress-page.test.ts`
+  - First pass: named in 1 job.
+- [x] `test/progress-rows.test.tsx`
+  - First pass: named in 1 job.
+- [x] `test/quarter-close-screens.test.ts`
+  - First pass: named in 5 jobs.
+- [x] `test/quarter-close.test.ts`
+  - First pass: named in 5 jobs.
+- [x] `test/quarter-look-back.test.ts`
+  - First pass: named in 3 jobs.
+- [x] `test/quarter-pace.test.ts`
+  - First pass: named in 3 jobs.
+- [x] `test/range-marking.test.ts`
+  - First pass: named in 4 jobs.
+- [x] `test/range-sheet.test.tsx`
+  - First pass: named in 3 jobs.
+- [x] `test/rank-insert.test.ts`
+  - First pass: named in 2 jobs.
+- [x] `test/reread-on-deck.test.ts`
+  - First pass: named in 1 job.
+- [x] `test/run-queue.test.ts`
+  - First pass: named in 2 jobs.
+- [x] `test/run-readiness.test.ts`
+  - First pass: named in 2 jobs.
+- [x] `test/start-dates.test.ts`
+  - First pass: named in 2 jobs.
+- [x] `test/started-series-screens.test.tsx`
+  - First pass: named in 1 job.
+- [x] `test/started-series.test.ts`
+  - First pass: named in 2 jobs.
+- [x] `test/status.test.ts`
+  - First pass: named in 3 jobs.
+- [x] `test/thumb-bar.test.tsx`
+  - First pass: named in 2 jobs.
+- [x] `test/top-books.test.tsx`
+  - First pass: named in 1 job.
+- [x] `test/undo.test.tsx`
+  - First pass: named in 2 jobs.
+- [x] `test/use-search.test.ts`
+  - First pass: named in 1 job.
+- [x] `test/year-rank.test.ts`
+  - First pass: named in 1 job.
+
+119 had none:
+
+- [x] `test/calibre-page.test.tsx`
+  - Searched only: no break run.
+- [x] `test/comics-load.test.ts`
+  - Searched only: no break run.
+- [x] `test/follow-started-migration.test.ts`
+  - Searched only: no break run.
+- [x] `test/calibre-decide.test.tsx`
+  - Four breaks in the decision write: three caught. The fourth changes nothing, since the route already clears the book id. No finding.
+- [x] `test/plan-opens-payload.test.ts`
+  - Searched only: no break run.
+- [x] `test/year-rank-migration.test.ts`
+  - Searched only: no break run.
+- [x] `test/on-deck-rank-migration.test.ts`
+  - Searched only: no break run.
+- [x] `test/placement-progress-migration.test.ts`
+  - Searched only: no break run.
+- [x] `test/plan-period-migration.test.ts`
+  - Searched only: no break run.
+- [x] `test/reading-log-migration.test.ts`
+  - Searched only: no break run.
+- [x] `test/audiobooks-migration.test.ts`
+  - Searched only: no break run.
+- [x] `test/calibre-sync-schedule.test.ts`
+  - Searched only: no break run.
+- [x] `test/calibre-match.test.ts`
+  - Searched only: no break run.
+- [x] `test/sync-pill.test.tsx`
+  - Searched only: no break run.
+- [x] `test/reading-log.test.tsx`
+  - Searched only: no break run.
+- [x] `test/reading-log.test.ts`
+  - Eight breaks in the past-read and re-date undos: one real gap (P23-redate-undo-start). Two survivors are redundant guards and two are caught in other files.
+- [x] `test/shelves.test.ts`
+  - Five breaks in the shelf undos: four caught, one not (P24-shelf-desc-undo).
+- [x] `test/parked.test.ts`
+  - Searched only: no break run.
+- [x] `test/plan-draft-screen.test.tsx`
+  - Searched only: no break run.
+- [x] `test/follows.test.ts`
+  - Searched only: no break run.
+- [x] `test/plan-filter-controls.test.tsx`
+  - Searched only: no break run.
+- [x] `test/releases.test.ts`
+  - Searched only: no break run.
+- [x] `test/hardcover-search.test.ts`
+  - Searched only: no break run.
+- [x] `test/plan-reread.test.ts`
+  - Searched only: no break run.
+- [x] `test/surprise-me.test.tsx`
+  - Searched only: no break run.
+- [x] `test/hardcover-series.test.ts`
+  - Searched only: no break run.
+- [x] `test/review-table.test.tsx`
+  - Searched only: no break run.
+- [x] `test/plan-recipe-screen.test.tsx`
+  - Searched only: no break run.
+- [x] `test/finish-series.test.ts`
+  - Six breaks in the split rules: five caught, one not (P25-finish-order). Strong.
+- [x] `test/issue-search.test.tsx`
+  - Searched only: no break run.
+- [x] `test/stepper.test.tsx`
+  - Searched only: no break run.
+- [x] `test/series-page.test.ts`
+  - Searched only: no break run.
+- [x] `test/own-title.test.ts`
+  - Searched only: no break run.
+- [x] `test/collection-page.test.tsx`
+  - Searched only: no break run.
+- [x] `test/release-check.test.ts`
+  - Both release-date swap guards are caught. Strong.
+- [x] `test/covers.test.tsx`
+  - Searched only: no break run.
+- [x] `test/plan-recipe.test.ts`
+  - Three breaks in the recipe checks: all caught. Strong.
+- [x] `test/look-back-card.test.tsx`
+  - Searched only: no break run.
+- [x] `test/universes-list.test.tsx`
+  - Searched only: no break run.
+- [x] `test/plan-view.test.tsx`
+  - Searched only: no break run.
+- [x] `test/finish-series-screen.test.tsx`
+  - Searched only: no break run.
+- [x] `test/music-schema.test.ts`
+  - Searched only: no break run.
+- [x] `test/listen-queue.test.ts`
+  - Three breaks: two caught here, the third by parked.test.ts. No finding.
+- [x] `test/plan-reminder.test.ts`
+  - Two breaks: one caught here, the other by quarter-look-back.test.ts. No finding.
+- [x] `test/audiobooks.test.ts`
+  - Searched only: no break run.
+- [x] `test/author-universe-pages.test.ts`
+  - Searched only: no break run.
+- [x] `test/plan-search.test.ts`
+  - Searched only: no break run.
+- [x] `test/list-sort.test.ts`
+  - Searched only: no break run.
+- [x] `test/owned-copies.test.ts`
+  - Three breaks in the owned toggle: all caught, by book-copies.test.ts and collection.test.ts. No finding.
+- [x] `test/on-deck-rank.test.ts`
+  - Searched only: no break run.
+- [x] `test/watch-taps.test.tsx`
+  - Searched only: no break run.
+- [x] `test/resume-strip.test.tsx`
+  - Searched only: no break run.
+- [x] `test/follow-next.test.ts`
+  - Searched only: no break run.
+- [x] `test/series-list.test.tsx`
+  - Searched only: no break run.
+- [x] `test/settings-leave.test.tsx`
+  - Searched only: no break run.
+- [x] `test/spine.test.tsx`
+  - Searched only: no break run.
+- [x] `test/rebalance-closed.test.tsx`
+  - Searched only: no break run.
+- [x] `test/book-status-dates.test.tsx`
+  - Searched only: no break run.
+- [x] `test/series-by-name.test.ts`
+  - Searched only: no break run.
+- [x] `test/db-reset.test.ts`
+  - Searched only: no break run.
+- [x] `test/spine-marks.test.tsx`
+  - Searched only: no break run.
+- [x] `test/place-links.test.tsx`
+  - Searched only: no break run.
+- [x] `test/reading-again.test.ts`
+  - Searched only: no break run.
+- [x] `test/claude-review.test.ts`
+  - Searched only: no break run.
+- [x] `test/add-issues-run.test.tsx`
+  - Searched only: no break run.
+- [x] `test/views-real-data.test.ts`
+  - Searched only: no break run.
+- [x] `test/close-rows.test.tsx`
+  - Searched only: no break run.
+- [x] `test/suggest-author-years-setting.test.tsx`
+  - Searched only: no break run.
+- [x] `test/reorder-moves.test.tsx`
+  - Searched only: no break run.
+- [x] `test/issue-detail-query.test.ts`
+  - Three breaks: one caught, one redundant guard, one gap (P30-issue-this-run).
+- [x] `test/resume-pointer.test.ts`
+  - Searched only: no break run.
+- [x] `test/audited-queries.test.tsx`
+  - Searched only: no break run.
+- [x] `test/dnf-reason.test.ts`
+  - Both reason-undo guards are caught. Strong.
+- [x] `test/not-out-yet.test.ts`
+  - Searched only: no break run.
+- [x] `test/plan-opens-setting.test.tsx`
+  - Searched only: no break run.
+- [x] `test/pace-settings.test.tsx`
+  - Searched only: no break run.
+- [x] `test/even-out-over.test.ts`
+  - Searched only: no break run.
+- [x] `test/place-them-quarters.test.tsx`
+  - Searched only: no break run.
+- [x] `test/even-out-unplanned.test.tsx`
+  - Searched only: no break run.
+- [x] `test/session-gate.test.ts`
+  - The 401 for an unsigned write is caught. No finding.
+- [x] `test/e2e/plan-reread.spec.ts`
+  - Searched only: no test read in full, no break run.
+- [x] `test/e2e/watch-views.spec.ts`
+  - Searched only: no test read in full, no break run.
+- [x] `test/e2e/place-them.spec.ts`
+  - Searched only: no test read in full, no break run.
+- [x] `test/e2e/plan-rail-drag.spec.ts`
+  - Searched only: no test read in full, no break run.
+- [x] `test/e2e/person.spec.ts`
+  - Searched only: no test read in full, no break run.
+- [x] `test/e2e/watch-status.spec.ts`
+  - Searched only: no test read in full, no break run.
+- [x] `test/e2e/where-to-watch.spec.ts`
+  - Searched only: no test read in full, no break run.
+- [x] `test/e2e/on-deck-next.spec.ts`
+  - Searched only: no test read in full, no break run.
+- [x] `test/e2e/status-covers.spec.ts`
+  - Searched only: a screen test, no break run.
+- [x] `test/e2e/issue-search.spec.ts`
+  - Searched only: a screen test, no break run.
+- [x] `test/e2e/covers-reduced-data.spec.ts`
+  - Searched only: a screen test, no break run.
+- [x] `test/issue-detail.test.tsx`
+  - Searched only: a screen test, no break run.
+- [x] `test/series-books.test.tsx`
+  - Searched only: a screen test, no break run.
+- [x] `test/spine-toggle.test.tsx`
+  - Searched only: a screen test, no break run.
+- [x] `test/leaving-and-coming-back.test.tsx`
+  - Searched only: a screen test, no break run.
+- [x] `test/plan-picker-closed.test.tsx`
+  - Searched only: a screen test, no break run.
+- [x] `test/progress-lib.test.ts`
+  - Searched only: no break run.
+- [x] `test/test-projects.test.ts`
+  - Searched only: no break run.
+- [x] `test/format.test.ts`
+  - Searched only: no break run.
+- [x] `test/plan-open.test.ts`
+  - Two breaks in the date rules: both caught. Strong.
+- [x] `test/named-differently.test.tsx`
+  - Searched only: no break run.
+- [x] `test/shelves-page.test.tsx`
+  - Searched only: no break run.
+- [x] `test/year-chips.test.tsx`
+  - Searched only: no break run.
+- [x] `test/release-date.test.ts`
+  - Three breaks: two caught here, the third by release-check.test.ts. No finding.
+- [x] `test/list-totals.test.tsx`
+  - Searched only: no break run.
+- [x] `test/quarter-close-ui.test.ts`
+  - Searched only: no break run.
+- [x] `test/kit-guards.test.ts`
+  - Searched only: no break run.
+- [x] `test/e2e/watch-credit.spec.ts`
+  - Searched only: no break run.
+- [x] `test/e2e/spine.spec.ts`
+  - Searched only: no break run.
+- [x] `etl/test_calibre.py`
+  - Scanned for weak patterns only. The script runs vitest and Playwright, not Python, so no break was run.
+- [x] `etl/test_calibre_sync.py`
+  - Scanned for weak patterns only. The script runs vitest and Playwright, not Python, so no break was run.
+- [x] `etl/test_check_role_outliers.py`
+  - Scanned for weak patterns only. The script runs vitest and Playwright, not Python, so no break was run.
+- [x] `etl/test_check_sidecars.py`
+  - Scanned for weak patterns only. The script runs vitest and Playwright, not Python, so no break was run.
+- [x] `etl/test_cutover_parity.py`
+  - Scanned for weak patterns only. The script runs vitest and Playwright, not Python, so no break was run.
+- [x] `etl/test_enrich_books.py`
+  - Scanned for weak patterns only. The script runs vitest and Playwright, not Python, so no break was run.
+- [x] `etl/test_enrich_comics.py`
+  - Scanned for weak patterns only. The script runs vitest and Playwright, not Python, so no break was run.
+- [x] `etl/test_extract.py`
+  - Scanned for weak patterns only. The script runs vitest and Playwright, not Python, so no break was run.
+- [x] `etl/test_fandom_titles.py`
+  - Scanned for weak patterns only. The script runs vitest and Playwright, not Python, so no break was run.
+- [x] `etl/test_views.sql`
+  - Not read for this pass. No break run against it.
+
