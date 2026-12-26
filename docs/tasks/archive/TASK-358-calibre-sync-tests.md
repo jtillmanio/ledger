@@ -1,7 +1,7 @@
 ---
 id: TASK-358
 title: 6.68 The Calibre sync tests catch a break
-status: Review
+status: Done
 depends_on: []
 size: S
 model: sonnet
