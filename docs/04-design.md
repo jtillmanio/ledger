@@ -138,9 +138,10 @@ so the move translates them:
 | glass fallback, `prefers-reduced-transparency`, `prefers-reduced-motion` | as written, on `:root` |
 
 In the same PR the mockup's `.app` and `.app[data-theme="dark"]` blocks take the
-same values, or `test:tokens` fails on parity. The `--mark`, `--held`, `--paper`,
-`--paper-sunk`, `--col` and `--step` aliases stay. No token or class is renamed
-or removed (SG §13).
+same values, or `test:tokens` fails on parity. No token or class of the design
+is renamed (SG §13). The names from before v4 (`--mark`, `--held`, `--paper`,
+`--paper-sunk`, `--step`) and the classes nothing drew are gone since task 6.60;
+`--col` is the app's own.
 
 With D-40, `check-tokens.mjs` also checks the toast pairs on `--toast-bg`,
 every figure in `design/handoff/contrast-metrics.json` for palette 1c, text on

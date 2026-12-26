@@ -8,9 +8,9 @@ import QuarterPaceLine from "@/components/QuarterPaceLine";
 import { PlanSheetButton } from "@/components/PlanSheet";
 import { bookHref } from "@/components/StatusBookRow";
 import type { PeriodCapacity, PlanRow, QuarterPace, UnplannedBook } from "@/db/queries";
-import { subParts } from "@/lib/format";
+import { quarterName, subParts } from "@/lib/format";
 import { opensLabel, type Opens } from "@/lib/plan-open";
-import { genreHue, kWords, periodName, quarterGroups } from "@/lib/plan-rail";
+import { genreHue, kWords, quarterGroups } from "@/lib/plan-rail";
 
 // Loaded on the first Move, as BookRowMenu loads it: the page carries none of the sheet until then.
 const PlanPickerSheet = dynamic(() => import("@/components/PlanPicker"), { ssr: false });
@@ -88,7 +88,7 @@ export default function PlanQuarterRows({ quarters, rows, unplanned = [], focus,
   const quarterBlock = (cap: Quarter) => {
     const n = cap.quarter ?? 0;
     const over = cap.plannedWords - cap.capacity;
-    const name = periodName(cap.period);
+    const name = quarterName(cap.period);
     // A quarter not open yet (task 5.34, TASK-211): its opening day where *Plan this quarter…* would be.
     const opens = cap.opensOn ? `Opens ${opensLabel(cap.opensOn)}` : null;
     if (opens && cap.books === 0) {

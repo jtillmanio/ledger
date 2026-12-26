@@ -99,11 +99,7 @@
   --fs-hero-num-desk:56px/60px;                          /* + NEW hero issue number, 768+ */
   --fs-hero-name-desk:32px/36px;                         /* + NEW hero book name, 1024+ */
 
-  /* pre-v4 names kept as aliases so IssueRow.tsx and the first three routes
-     keep rendering. New code uses the names above. */
-  --paper:var(--page); --paper-sunk:var(--sunk);
-  --mark:var(--ready); --held:var(--blocked);
-  --col:72ch; --step:.55rem;
+  --col:72ch;                                            /* the app's own: the widest a sheet or a book page gets */
   color-scheme:light;
 }
 @media (min-width:768px){ :root{--cover-hero:150px} }   /* tablet (D-33) */
@@ -499,7 +495,6 @@ h3.s,h4.s{font-size:.8125rem;font-weight:600;color:var(--muted);margin:1.5rem 0 
 h3.s .more,h4.s .more{margin-left:auto;font-size:.8125rem;font-weight:600;color:var(--brand);
   background:var(--brand-soft);padding:.1875rem .5rem;border-radius:var(--r-sm)}
 .lede{color:var(--muted);font-size:.8125rem;margin:0}
-.prov{margin-top:.75rem;font-size:.75rem;color:var(--faint);line-height:1.5}
 /* TMDB attribution at the foot of every /watch page (task 8.1; MR-B1, MR-B2 frames: a caption under a rule
    across the column, so not p's 66ch measure) */
 .tmdb-credit{max-width:none;margin:1.5rem 0 0;padding-top:.25rem;border-top:1px solid var(--line);font:var(--fs-caption) var(--sans);color:var(--muted)}
@@ -526,7 +521,6 @@ h3.s .more,h4.s .more{margin-left:auto;font-size:.8125rem;font-weight:600;color:
   font-family:var(--mono);font-variant-numeric:tabular-nums}
 .rs{font-size:.8125rem;color:var(--muted);margin-top:.125rem}
 .chev{color:var(--faint);font-size:1.125rem;flex:0 0 auto}
-.row.dim{opacity:.6}
 .meter{height:5px;border-radius:var(--r-full);background:var(--sunk);margin-top:.4375rem;overflow:hidden}
 .meter i{display:block;height:100%;border-radius:var(--r-full);background:var(--ready)}
 .meter.rd i{background:var(--ready)}
@@ -537,10 +531,8 @@ h3.s .more,h4.s .more{margin-left:auto;font-size:.8125rem;font-weight:600;color:
 .bdg.bl{background:var(--blocked-soft);color:var(--blocked)}
 .bdg.rg{background:var(--reading-soft);color:var(--reading)}
 .bdg.dn{background:var(--sunk);color:var(--muted)}
-.bdg.dg{background:var(--danger-soft);color:var(--danger)}
 .tag{display:inline-flex;align-items:center;gap:.3125rem;font-size:.6875rem;font-weight:600;
   padding:.1875rem .4375rem;border-radius:var(--r-sm);background:var(--sunk);color:var(--ink-2)}
-.tag .sq{width:8px;height:8px;border-radius:var(--r-cell)}
 .tag.own{background:var(--brand-soft);color:var(--brand-ink)}
 .tag.warncost{background:var(--blocked-soft);color:var(--blocked)}
 .cost{margin-top:.375rem;display:flex;gap:.3125rem;flex-wrap:wrap}
@@ -1675,18 +1667,6 @@ body:has(.actionbar){--actionbar-h:68px}               /* 12 + 44 + 12 */
   .pr-row .stepper button,.pr-row .stepper button.val,.pr-row .stepper input.val{height:32px;min-width:32px}
   .pr-row .stepper input.val{width:32px}
 }
-
-/* --- capacity --- */
-.pacecard{background:var(--surface);border:1px solid var(--rule);border-radius:var(--r-xl);
-  padding:.9375rem;box-shadow:var(--sh-1);margin-top:.75rem}
-.capnum{font-family:var(--mono);font-size:3rem;font-weight:500;
-  letter-spacing:-.045em;line-height:1;font-variant-numeric:tabular-nums}
-.capnum.held{color:var(--blocked)}
-.capbar{height:18px;border-radius:var(--r-md);background:var(--sunk);position:relative;
-  display:flex;overflow:hidden;margin-top:.875rem}
-.capbar i{display:block;height:100%}
-.capbar .pin{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink)}
-.leg{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.625rem}
 
 /* --- a decision you have not made yet -----------------------------------
    Amber, never red, and it clears when you decide — including when you
@@ -3562,12 +3542,6 @@ h3.deck-genre .n{font-size:.6875rem;font-weight:500;color:var(--muted)}
 .pos-name:hover{text-decoration:underline;text-decoration-color:var(--faint-deco);text-underline-offset:3px}
 .pos-none{color:var(--muted)}
 .pos-ladder .mono{white-space:nowrap}
-/* Paused's rows as they load (SeasonRowsSkeleton, TASK-197): each bar its text's size, margins making up the
-   line it stands in for (the name's 24px link box, the 18px sub and note lines). */
-.sk-pcover{flex:none;width:36px;aspect-ratio:2/3;border-radius:var(--r-cover)}
-.sk-paused .paused-text{align-items:flex-start}
-.sk-pname{height:.9375rem;margin:4.5px 0}
-.sk-psub{height:.8125rem;margin:2.5px 0}
 .watch-year dl{flex-direction:row;gap:0}
 .watch-year dl>div{flex:1 1 0;min-width:0}
 .watch-side-col .tmdb-credit{margin-top:1.5rem}

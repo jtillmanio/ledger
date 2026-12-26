@@ -17,57 +17,153 @@ const k = (words: number) => `${Math.round(words / 1000).toLocaleString("en-US")
 const n = (words: number) => Math.round(words / 1000).toLocaleString("en-US");
 const books = (count: number) => `${count} ${count === 1 ? "book" : "books"}`;
 
-const JSON_HEADERS = { "content-type": "application/json" };
+/** One write to the route: a decision (`POST`) or its undo (`DELETE`). */
+const send = (method: "POST" | "DELETE", body: unknown) =>
+  fetch("/api/plan/rebalance", { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+
+/** A decision that moves no book: null when it saved, else the line to show, `fits` for a 409 when it has its own. */
+async function decide(method: "POST" | "DELETE", body: unknown, failed: string, fits = failed): Promise<string | null> {
+  try {
+    const res = await send(method, body);
+    return res.ok ? null : res.status === 409 ? fits : failed;
+  } catch {
+    return failed;
+  }
+}
 
 /**
  * *Accept it as a stretch year* (task 2.7, F-23): one `plan_acceptance` row with today's date and the year's
  * planned words. The answer is an error line to show, or null when it worked.
  */
-export async function acceptYear(year: number): Promise<string | null> {
-  try {
-    const res = await fetch("/api/plan/rebalance", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ action: "accept", year }) });
-    if (res.ok) return null;
-    return res.status === 409 ? `${year} fits now. No action is needed.` : "Couldn't accept it.";
-  } catch {
-    return "Couldn't accept it.";
-  }
-}
+export const acceptYear = (year: number) =>
+  decide("POST", { action: "accept", year }, "Couldn't accept it.", `${year} fits now. No action is needed.`);
 
 /** *Undo* on a settled year (task 2.7): its row goes and the year reads over again. An error line, or null. */
-export async function undoAccept(year: number): Promise<string | null> {
-  try {
-    const res = await fetch("/api/plan/rebalance", {
-      method: "DELETE", headers: JSON_HEADERS, body: JSON.stringify({ undo: { kind: "accept", year } }),
-    });
-    return res.ok ? null : "Couldn't undo it.";
-  } catch {
-    return "Couldn't undo it.";
-  }
-}
+export const undoAccept = (year: number) => decide("DELETE", { undo: { kind: "accept", year } }, "Couldn't undo it.");
 
 /**
  * *Keep it* on the quarter you're in (task 5.27, D-204): its `quarter_keep` row, so its line is grey for the rest of
  * the quarter. The answer is an error line to show, or null when it worked.
  */
-export async function keepQuarterNow(period: string): Promise<string | null> {
-  try {
-    const res = await fetch("/api/plan/rebalance", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ action: "keep", period }) });
-    return res.ok ? null : "Couldn't keep it.";
-  } catch {
-    return "Couldn't keep it.";
-  }
-}
+export const keepQuarterNow = (period: string) => decide("POST", { action: "keep", period }, "Couldn't keep it.");
 
 /** *Undo* on a kept quarter (task 5.27): its row goes, and the line is amber again while it still won't fit. */
-export async function undoKeepQuarterNow(period: string): Promise<string | null> {
-  try {
-    const res = await fetch("/api/plan/rebalance", {
-      method: "DELETE", headers: JSON_HEADERS, body: JSON.stringify({ undo: { kind: "keep", period } }),
-    });
-    return res.ok ? null : "Couldn't undo it.";
-  } catch {
-    return "Couldn't undo it.";
+export const undoKeepQuarterNow = (period: string) => decide("DELETE", { undo: { kind: "keep", period } }, "Couldn't undo it.");
+
+/** One peer: what it does in words, its button, and why the button is off (`reason`). */
+type Peer<A extends string> = { action: A; title: string; delta: string; go: string; reason?: string; closed?: boolean };
+
+const FAILED = "Couldn't do that.";
+
+/** What both sheets do (task 6.59): read their figures once (`query`), and press one peer at a time. */
+function useRebalance<T, A extends string>(query: string) {
+  const close = useSheetClose();
+  const router = useRouter();
+  const { push } = useUndo();
+  const [data, setData] = useState<T | "failed" | null>(null);
+  const [busy, setBusy] = useState<A | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/plan/rebalance?${query}`)
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error("rebalance failed"))))
+      .then((body: T) => { if (live) setData(body); })
+      .catch(() => { if (live) setData("failed"); });
+    return () => { live = false; };
+  }, [query]);
+
+  /** One peer pressed: `save` answers the line that says why it didn't, or null, and then the page refreshes and the sheet closes. */
+  async function press(action: A, save: () => Promise<string | null>) {
+    if (busy) return;
+    setBusy(action);
+    setError(null);
+    try {
+      const problem = await save();
+      if (problem) { setError(problem); return; }
+      router.refresh();
+      close();
+    } catch {
+      setError(FAILED);
+    } finally {
+      setBusy(null);
+    }
   }
+
+  /** A peer that moves books: it pushes its Undo as `label`, and `refused` words a refusal. */
+  async function move(body: unknown, label: string, refused: (res: Response) => Promise<string>): Promise<string | null> {
+    const res = await send("POST", body);
+    if (!res.ok) return refused(res);
+    const { undo } = await res.json() as { undo: unknown };
+    push({
+      label,
+      undo: async () => {
+        const back = await send("DELETE", { undo });
+        if (!back.ok) throw new Error(String(back.status));
+        router.refresh();
+      },
+    });
+    return null;
+  }
+
+  return { data, busy, error, close, press, move };
+}
+
+/** Nothing to choose: the figures couldn't be read (`of`), or the plan fits. */
+function NoPeers({ failed, of, close, children }: { failed: boolean; of: string; close: () => void; children: React.ReactNode }) {
+  return (
+    <>
+      <p className={failed ? "neutral-error small" : "lede"} role={failed ? "alert" : "status"}>
+        {failed ? <><span aria-hidden="true">×</span> Couldn&apos;t work out {of}&apos;s figures. Close and try again.</> : children}
+      </p>
+      <div className="btnrow"><button type="button" className="btn sec" onClick={close}>Close</button></div>
+    </>
+  );
+}
+
+/** The sheet's list: every peer's button of one class and one size, so none reads as the recommended one. */
+function Peers<A extends string>({ period, lede, peers, busy, error, act, close }: {
+  period?: string; lede: React.ReactNode; peers: Peer<A>[]; busy: A | null; error: string | null;
+  act: (action: A) => void; close: () => void;
+}) {
+  const id = useId();
+  return (
+    <div className="rb" data-period={period}>
+      <p className="lede">{lede}</p>
+      <ul className="rb-opts">
+        {peers.map((p) => (
+          <li key={p.action} className="rb-opt" data-action={p.action} data-closed={p.closed || undefined}>
+            <div className="rb-text">
+              <p className="rb-title" id={`${id}-${p.action}-t`}>{p.title}</p>
+              <p className="rb-delta" id={`${id}-${p.action}-d`}>{p.delta}</p>
+            </div>
+            <button type="button" className="btn sec sm rb-go" data-action={p.action}
+              aria-describedby={`${id}-${p.action}-t ${id}-${p.action}-d`}
+              aria-disabled={p.reason || busy ? true : undefined}
+              onClick={() => { if (!p.reason) act(p.action); }}>
+              {busy === p.action ? "Saving…" : p.go}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {error && <p className="neutral-error small" role="alert"><span aria-hidden="true">×</span> {error}</p>}
+      <div className="btnrow"><button type="button" className="btn sec sheet-cancel" onClick={close}>Cancel</button></div>
+    </div>
+  );
+}
+
+/** `Move it to On deck`'s line, the same in both sheets: the longest book by name, how many more, and what is left. */
+const onDeckDelta = (longest: { title: string; words: number | null }[], count: number, left: string) =>
+  `Longest first: ${longest[0].title}${longest[0].words === null ? "" : ` (${k(longest[0].words)})`}${count > 1 ? ` and ${count - 1} more` : ""}. ${left}. Nothing is deleted.`;
+
+/** The books past what fits: how many, their words, and the longest first. */
+function overBy(overage: { books: { id: string; title: string; words: number | null }[]; longestFirst: string[] }) {
+  const byId = new Map(overage.books.map((b) => [b.id, b]));
+  return {
+    count: overage.books.length,
+    moving: overage.books.reduce((s, b) => s + (b.words ?? 0), 0),
+    longest: overage.longestFirst.map((bookId) => byId.get(bookId)!).filter(Boolean),
+  };
 }
 
 /** What a quarter peer posts (task 5.27): `next`, `on_deck` or `keep`. */
@@ -81,79 +177,25 @@ type QuarterAction = "next" | "on_deck" | "keep";
  * While the next quarter isn't open yet (task 5.34b, D-210) its peer is off and says the day it opens.
  */
 export function QuarterRebalanceBody({ period }: { period: string }) {
-  const close = useSheetClose();
-  const router = useRouter();
-  const { push } = useUndo();
-  const id = useId();
-  const [data, setData] = useState<QuarterRebalance | "failed" | null>(null);
-  const [busy, setBusy] = useState<QuarterAction | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let live = true;
-    fetch(`/api/plan/rebalance?period=${period}`)
-      .then((res) => (res.ok ? res.json() : Promise.reject(new Error("rebalance failed"))))
-      .then((body: QuarterRebalance) => { if (live) setData(body); })
-      .catch(() => { if (live) setData("failed"); });
-    return () => { live = false; };
-  }, [period]);
+  const { data, busy, error, close, press, move } = useRebalance<QuarterRebalance, QuarterAction>(`period=${period}`);
 
   const name = quarterName(period);
   if (data === null) return <p className="small muted" role="status">Loading…</p>;
   if (data === "failed" || !data.pace || data.pace.period !== period || !data.pace.warn) {
-    return (
-      <>
-        <p className={data === "failed" ? "neutral-error small" : "lede"} role={data === "failed" ? "alert" : "status"}>
-          {data === "failed"
-            ? <><span aria-hidden="true">×</span> Couldn&apos;t work out {name}&apos;s figures. Close and try again.</>
-            : `${name} fits the time left. Nothing needs moving.`}
-        </p>
-        <div className="btnrow"><button type="button" className="btn sec" onClick={close}>Close</button></div>
-      </>
-    );
+    return <NoPeers failed={data === "failed"} of={name} close={close}>{name} fits the time left. Nothing needs moving.</NoPeers>;
   }
 
   const { pace, overage, next } = data;
-  const byId = new Map(overage.books.map((b) => [b.id, b]));
-  const count = overage.books.length;
-  const moving = overage.books.reduce((s, b) => s + (b.words ?? 0), 0);
+  const { count, moving, longest } = overBy(overage);
   const nextName = quarterName(next.period);
-  const longest = overage.longestFirst.map((bookId) => byId.get(bookId)!).filter(Boolean);
   const none = "Every book past what fits is already started. Started books aren’t moved.";
   // With nothing to move, the day it opens would change nothing: `none` is the reason then.
   const opens = count && next.opensOn ? `Opens ${opensLabel(next.opensOn)}. ${nextName} takes no books until then.` : undefined;
 
-  async function act(action: QuarterAction) {
-    if (busy) return;
-    setBusy(action);
-    setError(null);
-    try {
-      if (action === "keep") {
-        const problem = await keepQuarterNow(period);
-        if (problem) { setError(problem); return; }
-      } else {
-        const res = await fetch("/api/plan/rebalance", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ action, period }) });
-        if (!res.ok) { setError(await refusal(res, "Couldn't do that.")); return; }
-        const { undo } = await res.json() as { undo: unknown };
-        push({
-          label: `Moved ${books(count)} to ${action === "next" ? nextName : "On deck"}`,
-          undo: async () => {
-            const back = await fetch("/api/plan/rebalance", { method: "DELETE", headers: JSON_HEADERS, body: JSON.stringify({ undo }) });
-            if (!back.ok) throw new Error(String(back.status));
-            router.refresh();
-          },
-        });
-      }
-      router.refresh();
-      close();
-    } catch {
-      setError("Couldn't do that.");
-    } finally {
-      setBusy(null);
-    }
-  }
+  const act = (action: QuarterAction) => press(action, () => (action === "keep" ? keepQuarterNow(period)
+    : move({ action, period }, `Moved ${books(count)} to ${action === "next" ? nextName : "On deck"}`, (res) => refusal(res, FAILED))));
 
-  const peers: { action: QuarterAction; title: string; delta: string; go: string; reason?: string; closed?: boolean }[] = [
+  const peers: Peer<QuarterAction>[] = [
     {
       action: "next", title: `Move the rest into ${nextName}`,
       delta: opens ?? (count ? `${name} ${k(pace.left)} left → ${k(pace.left - moving)}. ${nextName} then holds ${books(next.books + count)}.` : none),
@@ -161,9 +203,7 @@ export function QuarterRebalanceBody({ period }: { period: string }) {
     },
     {
       action: "on_deck", title: "Move it to On deck",
-      delta: count
-        ? `Longest first: ${longest[0].title}${longest[0].words === null ? "" : ` (${k(longest[0].words)})`}${count > 1 ? ` and ${count - 1} more` : ""}. ${name} → ${k(pace.left - moving)} left. Nothing is deleted.`
-        : none,
+      delta: count ? onDeckDelta(longest, count, `${name} → ${k(pace.left - moving)} left`) : none,
       go: `Drop ${books(count)}`, reason: count ? undefined : none,
     },
     {
@@ -174,27 +214,8 @@ export function QuarterRebalanceBody({ period }: { period: string }) {
   ];
 
   return (
-    <div className="rb" data-period={period}>
-      <p className="lede">{name} has {k(pace.left)} left to read; about {k(pace.fits)} fits in the days left.</p>
-      <ul className="rb-opts">
-        {peers.map((p) => (
-          <li key={p.action} className="rb-opt" data-action={p.action} data-closed={p.closed || undefined}>
-            <div className="rb-text">
-              <p className="rb-title" id={`${id}-${p.action}-t`}>{p.title}</p>
-              <p className="rb-delta" id={`${id}-${p.action}-d`}>{p.delta}</p>
-            </div>
-            <button type="button" className="btn sec sm rb-go" data-action={p.action}
-              aria-describedby={`${id}-${p.action}-t ${id}-${p.action}-d`}
-              aria-disabled={p.reason || busy ? true : undefined}
-              onClick={() => { if (!p.reason) void act(p.action); }}>
-              {busy === p.action ? "Saving…" : p.go}
-            </button>
-          </li>
-        ))}
-      </ul>
-      {error && <p className="neutral-error small" role="alert"><span aria-hidden="true">×</span> {error}</p>}
-      <div className="btnrow"><button type="button" className="btn sec sheet-cancel" onClick={close}>Cancel</button></div>
-    </div>
+    <Peers period={period} peers={peers} busy={busy} error={error} act={(a) => void act(a)} close={close}
+      lede={<>{name} has {k(pace.left)} left to read; about {k(pace.fits)} fits in the days left.</>} />
   );
 }
 
@@ -203,11 +224,11 @@ export function QuarterRebalanceBody({ period }: { period: string }) {
  * not an error): a button that opens the Rebalance sheet over the shared `Sheet`. The plan page's capacity card
  * carries it; *Place them*'s closing card swaps its own sheet to `RebalanceBody` instead (D-34).
  */
-export default function RebalanceButton({ year, className = "btn sm" }: { year: number; className?: string }) {
+export default function RebalanceButton({ year }: { year: number }) {
   const [opener, setOpener] = useState<HTMLElement | null>(null);
   return (
     <>
-      <button type="button" className={className} data-rebalance={year} onClick={(e) => setOpener(e.currentTarget)}>
+      <button type="button" className="btn sm" data-rebalance={year} onClick={(e) => setOpener(e.currentTarget)}>
         Rebalance {year}
       </button>
       {opener && (
@@ -229,43 +250,16 @@ export default function RebalanceButton({ year, className = "btn sm" }: { year: 
  * while a book is in two of them, and when it would move nothing (task 5.68).
  */
 export function RebalanceBody({ year }: { year: number }) {
-  const close = useSheetClose();
-  const router = useRouter();
-  const { push } = useUndo();
-  const id = useId();
-  const [data, setData] = useState<Rebalance | "failed" | null>(null);
-  const [busy, setBusy] = useState<Action | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let live = true;
-    fetch(`/api/plan/rebalance?year=${year}`)
-      .then((res) => (res.ok ? res.json() : Promise.reject(new Error("rebalance failed"))))
-      .then((body: Rebalance) => { if (live) setData(body); })
-      .catch(() => { if (live) setData("failed"); });
-    return () => { live = false; };
-  }, [year]);
+  const { data, busy, error, close, press, move } = useRebalance<Rebalance, Action>(`year=${year}`);
 
   if (data === null) return <p className="small muted" role="status">Loading…</p>;
   if (data === "failed" || data.decision.state === "fits") {
-    return (
-      <>
-        <p className={data === "failed" ? "neutral-error small" : "lede"} role={data === "failed" ? "alert" : "status"}>
-          {data === "failed"
-            ? <><span aria-hidden="true">×</span> Couldn&apos;t work out {year}&apos;s figures. Close and try again.</>
-            : `${year} fits. Nothing needs rebalancing.`}
-        </p>
-        <div className="btnrow"><button type="button" className="btn sec" onClick={close}>Close</button></div>
-      </>
-    );
+    return <NoPeers failed={data === "failed"} of={String(year)} close={close}>{year} fits. Nothing needs rebalancing.</NoPeers>;
   }
 
   const { decision, overage, quarters, next, even, twice } = data;
-  const byId = new Map(overage.books.map((b) => [b.id, b]));
-  const count = overage.books.length;
-  const moving = overage.books.reduce((s, b) => s + (b.words ?? 0), 0);
+  const { count, moving, longest } = overBy(overage);
   const after = decision.plannedWords - moving;
-  const longest = overage.longestFirst.map((bookId) => byId.get(bookId)!).filter(Boolean);
   const quarterTotal = quarters.reduce((s, q) => s + q.plannedWords, 0);
   const none = "All books over the quarter’s limit are already started. Started books aren’t moved.";
   // The last to open is the day all four are.
@@ -275,41 +269,13 @@ export function RebalanceBody({ year }: { year: number }) {
     ?? (twice ? `A book is in two of ${year}’s quarters, so they can’t be evened out.`
       : quarters.every((q, i) => q.plannedWords === even[i]) ? "Nothing to move: the books left to read are as even as they go." : undefined);
 
-  async function act(action: Action) {
-    if (busy) return;
-    setBusy(action);
-    setError(null);
-    try {
-      if (action === "accept") {
-        const problem = await acceptYear(year);
-        if (problem) { setError(problem); return; }
-      } else {
-        const res = await fetch("/api/plan/rebalance", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ action, year }) });
-        if (!res.ok) {
-          const said = res.status === 409 ? ((await res.json().catch(() => ({}))) as { error?: string }).error : undefined;
-          setError(said ?? "Couldn't do that.");
-          return;
-        }
-        const { undo } = await res.json() as { undo: unknown };
-        push({
-          label: action === "even" ? `Evened out ${year}’s quarters` : `Moved ${books(count)} to ${action === "next" ? next.year : "On deck"}`,
-          undo: async () => {
-            const back = await fetch("/api/plan/rebalance", { method: "DELETE", headers: JSON_HEADERS, body: JSON.stringify({ undo }) });
-            if (!back.ok) throw new Error(String(back.status));
-            router.refresh();
-          },
-        });
-      }
-      router.refresh();
-      close();
-    } catch {
-      setError("Couldn't do that.");
-    } finally {
-      setBusy(null);
-    }
-  }
+  /** A year's 409 says why in its own words, whatever the reason. */
+  const refused = async (res: Response) =>
+    (res.status === 409 ? ((await res.json().catch(() => ({}))) as { error?: string }).error : undefined) ?? FAILED;
+  const act = (action: Action) => press(action, () => (action === "accept" ? acceptYear(year)
+    : move({ action, year }, action === "even" ? `Evened out ${year}’s quarters` : `Moved ${books(count)} to ${action === "next" ? next.year : "On deck"}`, refused)));
 
-  const peers: { action: Action; title: string; delta: string; go: string; reason?: string; closed?: boolean }[] = [
+  const peers: Peer<Action>[] = [
     {
       action: "next", title: `Move the overage into ${next.year}`,
       delta: count ? `${year} ${k(decision.plannedWords)} → ${k(after)}. ${next.year} then holds ${books(next.books + count)}.` : none,
@@ -317,9 +283,7 @@ export function RebalanceBody({ year }: { year: number }) {
     },
     {
       action: "on_deck", title: "Move it to On deck",
-      delta: count
-        ? `Longest first: ${longest[0].title}${longest[0].words === null ? "" : ` (${k(longest[0].words)})`}${count > 1 ? ` and ${count - 1} more` : ""}. ${year} → ${k(after)}. Nothing is deleted.`
-        : none,
+      delta: count ? onDeckDelta(longest, count, `${year} → ${k(after)}`) : none,
       go: `Drop ${books(count)}`, reason: count ? undefined : none,
     },
     {
@@ -335,26 +299,7 @@ export function RebalanceBody({ year }: { year: number }) {
   ];
 
   return (
-    <div className="rb">
-      <p className="lede">{year} is {k(decision.plannedWords)} against {k(decision.capacity)} a year: over by {k(decision.plannedWords - decision.capacity)}.</p>
-      <ul className="rb-opts">
-        {peers.map((p) => (
-          <li key={p.action} className="rb-opt" data-action={p.action} data-closed={p.closed || undefined}>
-            <div className="rb-text">
-              <p className="rb-title" id={`${id}-${p.action}-t`}>{p.title}</p>
-              <p className="rb-delta" id={`${id}-${p.action}-d`}>{p.delta}</p>
-            </div>
-            <button type="button" className="btn sec sm rb-go" data-action={p.action}
-              aria-describedby={`${id}-${p.action}-t ${id}-${p.action}-d`}
-              aria-disabled={p.reason || busy ? true : undefined}
-              onClick={() => { if (!p.reason) void act(p.action); }}>
-              {busy === p.action ? "Saving…" : p.go}
-            </button>
-          </li>
-        ))}
-      </ul>
-      {error && <p className="neutral-error small" role="alert"><span aria-hidden="true">×</span> {error}</p>}
-      <div className="btnrow"><button type="button" className="btn sec sheet-cancel" onClick={close}>Cancel</button></div>
-    </div>
+    <Peers peers={peers} busy={busy} error={error} act={(a) => void act(a)} close={close}
+      lede={<>{year} is {k(decision.plannedWords)} against {k(decision.capacity)} a year: over by {k(decision.plannedWords - decision.capacity)}.</>} />
   );
 }

@@ -7,6 +7,7 @@ import { Headphones } from "@/components/nav/Icons";
 import ReorderList from "@/components/ReorderList";
 import { StatusBookContent } from "@/components/StatusBookRow";
 import { bookSub, quarterName, subParts, wordsK, type Precision } from "@/lib/format";
+import { reorder } from "@/lib/plan-client";
 
 /** On deck's `reading_plan.period`: ranked like a quarter since task 5.33 (D-210). */
 const ON_DECK = "on_deck";
@@ -25,14 +26,6 @@ export type QuarterBook = {
   status?: string; finished_on?: string | null; finished_on_precision?: Precision;
   started_on?: string | null; started_on_precision?: Precision;
 };
-
-/** One call to `/api/plan`: move a book to a place in its own quarter. Rejects when it didn't save. */
-async function planMove(bookId: string, period: string, to: number) {
-  const res = await fetch("/api/plan", {
-    method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ bookId, period, to }),
-  });
-  if (!res.ok) throw new Error(`plan PATCH ${res.status}`);
-}
 
 /**
  * One quarter of the books Up next tab (task 1.9; mockup `status`, desktop
@@ -77,7 +70,7 @@ export default function PlanQuarter({ period, rows, section }: {
       helpId={`dnd-help-${listId}`}
       help={`Space lifts a row, arrows move it within ${name}, Space drops it, Esc cancels.`}
       helpHidden
-      move={(id, to) => planMove(id, period, to)}
+      move={(id, to) => reorder(id, period, to)}
       renderBody={(b) => deck ? (
         // On deck's row as the tab draws it elsewhere (6.37's cover, 3.5's link), with its status control.
         <StatusBookContent book={b} control={control(b)} />

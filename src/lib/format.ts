@@ -217,7 +217,7 @@ const OWNED_WORDS = { physical: "Physical", audio: "Audiobook", ebook: "Ebook" }
 /**
  * What you own of a book, as the Library row's sub-line ends (task 5.17, D-132):
  * *Physical · Audiobook · Ebook*, as they apply, in `listBooks`'s order; empty
- * for none. Only the Library says it (until 3.5's sheet), so it isn't part of `bookSub`.
+ * for none. The Library and the book's own sheet say it, so it isn't part of `bookSub`.
  */
 export function ownedWords(owned: readonly (keyof typeof OWNED_WORDS)[] | undefined): string {
   return (owned ?? []).map((o) => OWNED_WORDS[o]).join(" · ");

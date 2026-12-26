@@ -4,8 +4,10 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { useRouter } from "next/navigation";
 import { useUndo } from "@/components/Undo";
 import type { PlanMove } from "@/db/writes";
+import { quarterName } from "@/lib/format";
+import { sendMove, undoMove } from "@/lib/plan-client";
 import { refusal } from "@/lib/plan-open";
-import { dropReadout, genreHue, kWords, periodName, type DropTarget, type RailBook } from "@/lib/plan-rail";
+import { dropReadout, genreHue, kWords, type DropTarget, type RailBook } from "@/lib/plan-rail";
 
 /** Drag and hover need a mouse or a trackpad (D-33): touch keeps the tap to the Move sheet. */
 export const FINE = "(hover:hover) and (pointer:fine)";
@@ -97,17 +99,13 @@ export function useRailDrag(root: RefObject<HTMLElement | null>, targets: DropTa
 
   async function write(book: RailBook, to: string) {
     try {
-      const res = await fetch("/api/plan", {
-        method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ bookId: book.id, from: book.period, to }),
-      });
-      if (!res.ok) {
-        setSaid(await refusal(res, FAILED));
+      const sent = await sendMove(book.id, book.period, to);
+      if (!sent.ok) {
+        setSaid(await refusal(sent.res, FAILED));
         return;
       }
-      const { move } = await res.json() as { move: PlanMove };
       setSaid("");
-      setMoved((m) => ({ n: (m?.n ?? 0) + 1, book, move }));
+      setMoved((m) => ({ n: (m?.n ?? 0) + 1, book, move: sent.move }));
     } catch {
       setSaid(FAILED);
     }
@@ -199,12 +197,9 @@ function Moved({ book, move }: { book: RailBook; move: PlanMove }) {
     if (done.current) return;
     done.current = true;
     push({
-      label: `Moved to ${periodName(move.to)}`, detail: book.title,
+      label: `Moved to ${quarterName(move.to)}`, detail: book.title,
       undo: async () => {
-        const back = await fetch("/api/plan", {
-          method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ move }),
-        });
-        if (!back.ok) throw new Error(String(back.status));
+        await undoMove(move);
         router.refresh();
       },
     });

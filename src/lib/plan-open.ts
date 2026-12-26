@@ -11,7 +11,7 @@ import { isQuarter } from "@/lib/quarter";
 export const DEFAULT_PLAN_OPENS_WEEKS = 2;
 
 /**
- * The weeks the setting takes (its CHECK), and one press of the stepper TASK-211 draws. 12 weeks
+ * The weeks the setting takes (its CHECK), and one press of its stepper (`PlanOpensSetting`). 12 weeks
  * (84 days) is under the shortest quarter (90 days), so the quarter after next is never open.
  */
 export const PLAN_OPENS_BOUNDS = { min: 0, max: 12, step: 1 } as const;

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import type { WatchSearchAnswer, WatchSearchResult } from "@/app/api/watch/search/route";
 import Cover from "@/components/Cover";
 import type { Offer } from "@/db/franchise-writes";
@@ -57,13 +57,7 @@ export default function WatchSearch({ initialQuery = "", note = null, first = fa
 }) {
   const { push, fail, notify } = useUndo();
   const uid = useId();
-  const [left, setLeft] = useState(0);
-  const retried = useRef(false);
-  /** The next search is the countdown's own retry. */
-  const auto = useRef(false);
   const input = useRef<HTMLInputElement>(null);
-  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
-  const waiting = left > 0;
 
   /** *Watched through* chosen per result (0 is *none*), and what an add or its undo made of a row. */
   const [through, setThrough] = useState<Record<string, number>>({});
@@ -79,11 +73,6 @@ export default function WatchSearch({ initialQuery = "", note = null, first = fa
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
 
-  function stopTimer() {
-    if (timer.current) clearInterval(timer.current);
-    timer.current = null;
-  }
-
   const search = useSearch<Answer>(async (query, signal) => {
     const res = await fetch("/api/watch/search", {
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ q: query }), signal,
@@ -93,36 +82,15 @@ export default function WatchSearch({ initialQuery = "", note = null, first = fa
     throw new Error(String(res.status));
   }, {
     initialQuery,
-    hold: waiting,
     onSearch: () => {
-      stopTimer();
-      setLeft(0);
-      retried.current = auto.current;
-      auto.current = false;
       setSaved(null);
       setSaveFailed(false);
     },
-    onAnswer: (answer, query) => {
-      if (answer.status === "rate_limited") countDown(answer.retryIn, query);
-    },
+    waitOf: (answer) => (answer.status === "rate_limited" ? answer.retryIn : null),
   });
-  const { q, state } = search;
+  const { q, state, left } = search;
+  const waiting = left > 0;
 
-  /** TMDB's wait, counted down each second; at 0 Search works again, and the search is retried once. */
-  function countDown(seconds: number, query: string) {
-    const until = Date.now() + seconds * 1000;
-    setLeft(seconds);
-    timer.current = setInterval(() => {
-      const n = Math.max(0, Math.ceil((until - Date.now()) / 1000));
-      setLeft(n);
-      if (n > 0) return;
-      stopTimer();
-      if (retried.current) return;
-      auto.current = true;
-      search.run(query);
-    }, 1000);
-  }
-  useEffect(() => stopTimer, []);
 
   const answered = state.phase === "answered" ? state : null;
   const answer = answered?.answer;

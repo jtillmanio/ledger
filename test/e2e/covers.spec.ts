@@ -260,9 +260,6 @@ test("the Library: a cover in the 28×42 box, initials without one, the dashed b
   await expect(pending.locator(".enrich")).toHaveText("metadata pending");
 
   for (const r of [withCover, none, pending]) expect(await box(r.locator(".rcv"))).toEqual({ width: 28, height: 42 });
-  // A book row carries an .edge or a .tag .sq, never both.
-  const both = await page.locator(".book-row").evaluateAll((rows) => rows.filter((r) => r.querySelector(".edge") && r.querySelector(".tag .sq")).length);
-  expect(both).toBe(0);
 });
 
 test("the next-issue strip draws the next placement's cover, its number when it has none (AC-4)", FLOOR, async ({ page }) => {

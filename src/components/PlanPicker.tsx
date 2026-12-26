@@ -6,8 +6,9 @@ import BookPlace from "@/components/BookPlace";
 import Sheet, { useSheetClose } from "@/components/Sheet";
 import { useUndo } from "@/components/Undo";
 import type { PeriodCapacity, PlanBook } from "@/db/queries";
-import type { PlanBudget, PlanMove } from "@/db/writes";
+import type { PlanBudget } from "@/db/writes";
 import { quarterName, subParts } from "@/lib/format";
+import { readPlan, sendMove, undoMove } from "@/lib/plan-client";
 import { opensLabel, refusal, type Opens } from "@/lib/plan-open";
 import { easternYear, formatWords } from "@/lib/settings";
 
@@ -72,15 +73,14 @@ export function PlanPickerBody({ book, verb, onConfirm, onCancel }: {
   const [top, setTop] = useState<number | "on_deck" | "someday" | null>(start.top);
   /** 0 is *No quarter yet*, the bare year; 1–4 a quarter. */
   const [sub, setSub] = useState<number | null>(start.sub);
-  const [preview, setPreview] = useState<{ url: string; budget: PlanBudget | null | "failed" } | null>(null);
+  const [preview, setPreview] = useState<{ ask: string; budget: PlanBudget | null | "failed" } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let live = true;
-    fetch(`/api/plan?firstYear=${first}`)
-      .then((res) => (res.ok ? res.json() : Promise.reject(new Error("chips failed"))))
-      .then((body: { years: ChipYear[] }) => { if (live) setYears(body.years); })
+    readPlan<{ years: ChipYear[] }>(`firstYear=${first}`)
+      .then((body) => { if (live) setYears(body.years); })
       .catch(() => { if (live) setYears("failed"); });
     return () => { live = false; };
   }, [first]);
@@ -93,20 +93,19 @@ export function PlanPickerBody({ book, verb, onConfirm, onCancel }: {
   const same = to !== null && to === book.from;
   const budgeted = to !== null && !same && /^\d{4}(-Q[1-4])?$/.test(to);
   // The figure for a target is asked once per target; a book not in the library adds its words.
-  const url = !budgeted ? null : `/api/plan?to=${to}${book.bookId
+  const ask = !budgeted ? null : `to=${to}${book.bookId
     ? `&bookId=${encodeURIComponent(book.bookId)}&from=${book.from}` : book.words ? `&words=${book.words}` : ""}`;
 
   useEffect(() => {
-    if (!url) return;
+    if (!ask) return;
     const ctl = new AbortController();
-    fetch(url, { signal: ctl.signal })
-      .then((res) => (res.ok ? res.json() : Promise.reject(new Error("preview failed"))))
-      .then((body: { budget: PlanBudget | null }) => setPreview({ url, budget: body.budget }))
-      .catch(() => { if (!ctl.signal.aborted) setPreview({ url, budget: "failed" }); });
+    readPlan<{ budget: PlanBudget | null }>(ask, ctl.signal)
+      .then((body) => setPreview({ ask, budget: body.budget }))
+      .catch(() => { if (!ctl.signal.aborted) setPreview({ ask, budget: "failed" }); });
     return () => ctl.abort();
-  }, [url]);
+  }, [ask]);
 
-  const answer = url && preview?.url === url ? preview.budget : undefined;
+  const answer = ask && preview?.ask === ask ? preview.budget : undefined;
   const over = answer && answer !== "failed" ? answer.over : null;
   const reason = to === null ? "Choose where it goes first." : same ? "It's already there." : null;
   const label = to === null ? (verb === "Choose" ? "Choose" : `${verb} to…`) : verb === "Choose" ? `Choose ${endName(to)}` : `${verb} to ${endName(to)}`;
@@ -190,8 +189,8 @@ export function PlanPickerBody({ book, verb, onConfirm, onCancel }: {
 
       {/* Always drawn, so a figure that arrives is announced. On deck and Someday count against nothing. */}
       <div className="pp-preview" role="status" aria-live="polite" data-over={over !== null ? "true" : undefined}>
-        {url && answer === undefined && <p className="pp-line muted small">Working out {endName(to!)}…</p>}
-        {url && answer === "failed" && (
+        {ask && answer === undefined && <p className="pp-line muted small">Working out {endName(to!)}…</p>}
+        {ask && answer === "failed" && (
           <p className="neutral-error pp-line"><span aria-hidden="true">×</span> Couldn&apos;t calculate the total. You can still continue.</p>
         )}
         {answer && answer !== "failed" && (
@@ -271,9 +270,8 @@ export function MoveBody({ bookId, title }: { bookId: string; title: string }) {
 
   useEffect(() => {
     let live = true;
-    fetch(`/api/plan?bookId=${encodeURIComponent(bookId)}`)
-      .then((res) => (res.ok ? res.json() : Promise.reject(new Error("book failed"))))
-      .then((body: { book: PlanBook }) => { if (live) setBook(body.book); })
+    readPlan<{ book: PlanBook }>(`bookId=${encodeURIComponent(bookId)}`)
+      .then((body) => { if (live) setBook(body.book); })
       .catch(() => { if (live) setBook("failed"); });
     return () => { live = false; };
   }, [bookId]);
@@ -295,19 +293,13 @@ export function MoveBody({ bookId, title }: { bookId: string; title: string }) {
 
   async function move(to: string) {
     try {
-      const res = await fetch("/api/plan", {
-        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ bookId, from, to }),
-      });
-      if (!res.ok) return res.status === 404 ? "That book has moved. Close this and try again." : await refusal(res, "Couldn't move it.");
-      const { move: done } = await res.json() as { move: PlanMove };
+      const sent = await sendMove(bookId, from, to);
+      if (!sent.ok) return sent.res.status === 404 ? "That book has moved. Close this and try again." : await refusal(sent.res, "Couldn't move it.");
       push({
         label: reread ? (to === "someday" ? "Reread taken off the plan" : `Reread planned for ${endName(to)}`) : `Moved to ${endName(to)}`,
         detail: title,
         undo: async () => {
-          const back = await fetch("/api/plan", {
-            method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ move: done }),
-          });
-          if (!back.ok) throw new Error(String(back.status));
+          await undoMove(sent.move);
           router.refresh();
         },
       });

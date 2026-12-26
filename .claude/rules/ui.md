@@ -126,7 +126,5 @@ first. A desktop layout that a phone layout degrades into is the wrong answer.
   overage.** Accepting an over-committed year is a first-class outcome that
   persists. An indicator you cannot dismiss by choosing is one people stop
   reading.
-- `--mark` and `--held` survive as aliases for `--ready` and `--blocked` so the
-  first three routes keep rendering. New code uses the real names.
 - Server components by default. Client components only where there is state.
   A query a screen needs goes in `src/db/queries.ts` (`.claude/rules/schema.md`).

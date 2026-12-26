@@ -7,8 +7,8 @@ import Sheet, { useSheetClose } from "@/components/Sheet";
 import { useUndo } from "@/components/Undo";
 import type { Rebalance } from "@/app/api/plan/rebalance/route";
 import type { PeriodCapacity, UnplacedBook } from "@/db/queries";
-import type { PlanMove } from "@/db/writes";
 import { acceptedDay } from "@/lib/format";
+import { readPlan, sendMove, undoMove } from "@/lib/plan-client";
 import { opensLabel, refusal, type Opens } from "@/lib/plan-open";
 import { kWords } from "@/lib/plan-rail";
 
@@ -96,9 +96,8 @@ function PlaceSheet({ year, opener, onClose, onOutcome, onUndone, onDecided }: {
 
   useEffect(() => {
     let live = true;
-    fetch(`/api/plan?unplaced=${year}`)
-      .then((res) => (res.ok ? res.json() : Promise.reject(new Error("unplaced failed"))))
-      .then((body: Unplaced) => { if (live) setData(body); })
+    readPlan<Unplaced>(`unplaced=${year}`)
+      .then((body) => { if (live) setData(body); })
       .catch(() => { if (live) setData("failed"); });
     return () => { live = false; };
   }, [year]);
@@ -170,23 +169,16 @@ function Steps({ year, data, step, onStep, onUndone, onRebalance, onDecided }: {
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch("/api/plan", {
-        method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ bookId: book.id, from: String(year), to: q.period }),
-      });
-      if (!res.ok) {
-        setError(res.status === 404 ? "That book has moved since. Skip it, or close and open this again." : await refusal(res, "Couldn't place it."));
+      const sent = await sendMove(book.id, String(year), q.period);
+      if (!sent.ok) {
+        setError(sent.res.status === 404 ? "That book has moved since. Skip it, or close and open this again." : await refusal(sent.res, "Couldn't place it."));
         return;
       }
-      const { move } = await res.json() as { move: PlanMove };
       const words = book.words ?? 0;
       push({
         label: `Placed in Q${q.quarter} ${year}`, detail: book.title,
         undo: async () => {
-          const back = await fetch("/api/plan", {
-            method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ move }),
-          });
-          if (!back.ok) throw new Error(String(back.status));
+          await undoMove(sent.move);
           onUndone(q.period, words);
           // The sheet may be closed by now, and the page already drawn without this book.
           router.refresh();

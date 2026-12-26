@@ -27,14 +27,17 @@ function fetcher(q: string, signal: AbortSignal) {
   return new Promise<string>((resolve, reject) => calls.push({ q, signal, resolve, reject }));
 }
 
-function Harness({ hold, minChars }: { hold: boolean; minChars?: number }) {
-  const search = useSearch(fetcher, { hold, minChars, onAnswer: (a: string) => answers.push(a) });
+/** An answer `busy N` is a service that asks for N seconds. */
+const waitOf = (a: string) => (a.startsWith("busy ") ? Number(a.slice(5)) : null);
+
+function Harness({ minChars }: { minChars?: number }) {
+  const search = useSearch(fetcher, { minChars, waitOf, onAnswer: (a: string) => answers.push(a) });
   useEffect(() => { api = search; });
   return null;
 }
 
-function mount(hold = false, minChars?: number) {
-  act(() => root.render(createElement(Harness, { hold, minChars })));
+function mount(minChars?: number) {
+  act(() => root.render(createElement(Harness, { minChars })));
 }
 
 const type = (text: string) => act(() => api.change(text));
@@ -100,7 +103,7 @@ describe("when it searches (AC-2)", () => {
   });
 
   it("minChars 2 (the plan sheet's box, task 2.10c): two characters send after the pause, one clears", async () => {
-    mount(false, 2);
+    mount(2);
     type("p");
     await wait(600);
     expect(calls).toHaveLength(0);
@@ -225,18 +228,85 @@ describe("the rule (AC-4, D-84)", () => {
   });
 });
 
-describe("run and hold", () => {
+describe("run", () => {
   it("run searches a query at once: Try again, a retry, a rerun", async () => {
     act(() => api.run("thor 337"));
     expect(calls.map((c) => c.q)).toEqual(["thor 337"]);
   });
+});
 
-  it("while held (a rate-limited wait), typing and Enter send nothing", async () => {
-    mount(true);
+// Task 6.55 (TD-37): Hardcover, Metron and TMDB each say how long to wait, and the three boxes wait the same way.
+describe("a busy service is waited out, and asked again once (6.55)", () => {
+  /** Search `piranesi` and have the service ask for `seconds`. */
+  async function busy(seconds: number) {
     type("piranesi");
-    await wait(600);
+    await wait(500);
+    await answer(calls[0], `busy ${seconds}`);
+  }
+
+  it("counts down each second to 0 and searches again by itself, once and not a second time", async () => {
+    await busy(3);
+    const seen = [api.left];
+    for (let i = 0; i < 2; i++) { await wait(1000); seen.push(api.left); }
+    expect(seen).toEqual([3, 2, 1]);
+    expect(calls).toHaveLength(1);
+    await wait(1000);
+    expect(calls.map((c) => c.q)).toEqual(["piranesi", "piranesi"]);
+    expect([api.left, state().phase]).toEqual([0, "loading"]);
+
+    await answer(calls[1], "busy 2");
+    expect(api.left).toBe(2);
+    await wait(10_000);
+    expect(api.left).toBe(0);
+    expect(calls).toHaveLength(2);
+    // A search of your own starts over: its wait is retried again.
     act(() => { api.submit(); });
-    expect(calls).toHaveLength(0);
-    expect(api.q).toBe("piranesi");
+    await answer(calls[2], "busy 1");
+    await wait(1000);
+    expect(calls).toHaveLength(4);
+  });
+
+  it("while it waits, typing changes the text and neither it nor Enter searches", async () => {
+    await busy(5);
+    type("susanna");
+    await wait(600);
+    let taken = false;
+    act(() => { taken = api.submit(); });
+    expect(taken).toBe(true);
+    expect(calls).toHaveLength(1);
+    expect(api.q).toBe("susanna");
+  });
+
+  it("stops when something else is searched", async () => {
+    await busy(5);
+    act(() => api.run("susanna"));
+    expect(api.left).toBe(0);
+    await answer(calls[1]);
+    await wait(10_000);
+    expect(calls.map((c) => c.q)).toEqual(["piranesi", "susanna"]);
+  });
+
+  it("stops when the box closes", async () => {
+    await busy(5);
+    act(() => root.render(null));
+    expect(vi.getTimerCount()).toBe(0);
+    await wait(10_000);
+    expect(calls).toHaveLength(1);
+  });
+
+  it("an answer that asks for no wait starts none", async () => {
+    type("piranesi");
+    await wait(500);
+    await answer(calls[0]);
+    expect(api.left).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("no search box counts down by itself", () => {
+    for (const box of ["BookSearch", "IssueSearch", "WatchSearch"]) {
+      const text = readFileSync(`src/components/${box}.tsx`, "utf8");
+      expect(text, box).toContain("waitOf:");
+      expect(text, box).not.toMatch(/setInterval|setTimeout/);
+    }
   });
 });

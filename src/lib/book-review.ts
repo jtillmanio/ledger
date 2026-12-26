@@ -80,8 +80,6 @@ export type BookReview = {
 
 export type Choices = Record<string, string>;
 
-export const THRESHOLD = 0.4;
-
 const STATUS: Record<string, string> = {
   to_read: "to read", reading: "reading", listening: "listening", read: "read", dnf: "did not finish",
 };

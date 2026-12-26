@@ -6,12 +6,11 @@
  * so nothing jumps when the content arrives. Server components, no state.
  *
  * Task 1.8d adds the pieces a dashboard is drawn from: `TelecardSkeleton`,
- * `RunRowsSkeleton`, `PlanRailSkeleton` and `SeasonRowsSkeleton`. They are
+ * `RunRowsSkeleton` and `PlanRailSkeleton`. They are
  * aria-hidden; the route's `loading.tsx` wraps them in `LoadingMain`, which is
  * busy for assistive tech and announces once. The telecard has no loaded
  * component yet (2.5b), so it is measured against test/e2e/fixtures/telecard.html;
- * the plan rail (2.2b) and the season rows (8.7, Paused's) are measured against
- * their loaded components.
+ * the plan rail (2.2b) is measured against its loaded component.
  */
 import { Fragment } from "react";
 import RailLegend from "@/components/RailLegend";
@@ -34,8 +33,8 @@ export function Bar({ w, className = "" }: { w: string; className?: string }) {
  * + sub-line. `filters` is how many lines of chips each group wraps to, so the
  * rows start where the loaded rows will. `dropdowns` draws the Library's row of
  * two dropdown chips (*Owned*, *Sort*, task 6.24) after the first group. */
-export function ListSkeleton({ rows = 8, filters = [1], search = false, dropdowns = false, book = false }:
-  { rows?: number; filters?: number[]; search?: boolean; dropdowns?: boolean; book?: boolean }) {
+export function ListSkeleton({ filters = [1], search = false, dropdowns = false, book = false }:
+  { filters?: number[]; search?: boolean; dropdowns?: boolean; book?: boolean }) {
   return (
     <LoadingMain>
       <Bar w="9rem" className="sk-h1" />
@@ -57,7 +56,7 @@ export function ListSkeleton({ rows = 8, filters = [1], search = false, dropdown
           )}
         </Fragment>
       ))}
-      {book ? <BookRowsSkeleton rows={rows} /> : <RunRowsSkeleton rows={rows} />}
+      {book ? <BookRowsSkeleton /> : <RunRowsSkeleton />}
     </LoadingMain>
   );
 }
@@ -148,33 +147,12 @@ export function PlanRailSkeleton() {
   );
 }
 
-/** The watch dashboard's season rows, Paused's (`WatchPaused`, task 8.7): a 36×54 cover, the show's name and
- * its *S3 · last watched* line, then the note under the list. Re-measured against the loaded rows by TASK-197. */
-export function SeasonRowsSkeleton({ rows = 2 }: { rows?: number }) {
-  return (
-    <div className="paused-list sk-paused" aria-hidden="true">
-      <ul>
-        {Array.from({ length: rows }, (_, n) => (
-          <li key={n} className="paused-row">
-            <span className="sk sk-pcover" />
-            <span className="paused-text">
-              <Bar w={`${40 + ((n * 19) % 30)}%`} className="sk-pname" />
-              <Bar w={`${55 + ((n * 13) % 25)}%`} className="sk-psub" />
-            </span>
-          </li>
-        ))}
-      </ul>
-      <p className="paused-note"><Bar w="12rem" className="sk-psub" /></p>
-    </div>
-  );
-}
-
 /** The run page: back link, title, credit line, series text, the why, the
  * read count, then the spine. Header heights vary too much to match (the spine
  * starts anywhere from 450px to 8,700px down at 412px wide, mostly because
  * blocked runs list their prerequisites first), so this is a typical first
  * screen: four lines of series text and nine of why. */
-export function RunSkeleton({ rows = 10 }: { rows?: number }) {
+export function RunSkeleton() {
   return (
     <LoadingMain>
       <Bar w="4.5rem" className="sk-line" />
@@ -189,7 +167,7 @@ export function RunSkeleton({ rows = 10 }: { rows?: number }) {
       <Bar w="6rem" className="sk-line" />
       <h2>Issues</h2>
       <div className="group" aria-hidden="true">
-        {Array.from({ length: rows }, (_, n) => (
+        {Array.from({ length: 10 }, (_, n) => (
           <div key={n} className="iss">
             <span className="chk"><i className="sk-dot" /></span>
             <span className="ib"><Bar w={`${45 + ((n * 19) % 40)}%`} className="sk-title" /></span>

@@ -59,10 +59,11 @@ const mk = {
 };
 
 // ---- 1. parity -------------------------------------------------------------
-const ALIASES = new Set(["--paper", "--paper-sunk", "--mark", "--held", "--col", "--step"]);
+/** The app's own token, in no design file. */
+const OWN = new Set(["--col"]);
 for (const theme of ["light", "dark"]) {
   for (const [k, v] of Object.entries(g[theme])) {
-    if (ALIASES.has(k)) continue;
+    if (OWN.has(k)) continue;
     if (!(k in mk[theme])) fail(`${theme}: ${k} is in globals.css but not in mockups.html`);
     else if (mk[theme][k] !== v) fail(`${theme}: ${k} is ${v} in globals.css, ${mk[theme][k]} in mockups.html`);
   }
@@ -283,12 +284,10 @@ for (const theme of ["light", "dark"]) {
   }
 }
 
-// fill: the STYLE_GUIDE §6 paired fills, 4.5:1.
+// fill: the STYLE_GUIDE §6 paired fills, 4.5:1. The --on-* and toast pairs are PAIRS' (3), checked once.
 const FILLS = [
   ["--ready", "--ready-soft"], ["--blocked", "--blocked-soft"], ["--danger", "--danger-soft"],
   ["--brand-ink", "--brand-soft"], ["--page", "--ink"], ["--muted", "--sunk"],
-  ["--on-brand", "--brand"], ["--on-ready", "--ready"],
-  ["--toast-ink", "--toast-bg"], ["--toast-muted", "--toast-bg"], ["--toast-link", "--toast-bg"],
 ];
 for (const theme of ["light", "dark"]) {
   const t = themeTokens(theme);

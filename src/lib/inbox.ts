@@ -126,7 +126,7 @@ export function planReminderHref(period: string): string {
  * - comics: Add issues → Search on the last-touched run (owner, 2026-10-09; *New
  *   Run* joins it at 3.2). Null when there is no run to add to.
  * - watch: `/watch/add` (D-28); the add resolves the note into the title it wrote (`inbox.title_id`, 8.2,
- *   D-217). TASK-185 builds the screen.
+ *   D-217).
  * - music: `/music/add`; the follow resolves the note into the artist it wrote (`inbox.artist_id`, 9.2,
  *   TASK-230). TASK-231 builds the screen.
  */

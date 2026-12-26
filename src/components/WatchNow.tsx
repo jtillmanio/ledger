@@ -1,16 +1,14 @@
 "use client";
 
-import { useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { ArtCover } from "@/components/Cover";
 import CoverImage from "@/components/CoverImage";
-import { useUndo } from "@/components/Undo";
+import WatchMarkButton from "@/components/WatchMarkButton";
 import { WhereLine } from "@/components/WhereToWatch";
 import type { WatchNowRow } from "@/db/watch-queries";
 import { dayWhen, runtimeWords } from "@/lib/format";
 import { titleHref } from "@/lib/watch-filters";
-import { markWatched, nowMark } from "@/lib/watch-mark";
+import { nowMark } from "@/lib/watch-mark";
 
 /** TMDB's sizes: the still at 16:9, a poster at 2:3. */
 const STILL_SIZE = "w780";
@@ -90,24 +88,8 @@ export default function WatchNow({ rows, imageBase, now }: { rows: WatchNowRow[]
 
 /** An *Also* line: the poster, the name (to its sheet), *S2 · started 2 Nov*, and its own mark, with Undo. */
 function AlsoRow({ row, imageBase }: { row: WatchNowRow; imageBase: string }) {
-  const router = useRouter();
-  const undo = useUndo();
-  const [busy, setBusy] = useState(false);
-  const held = useRef(false);
-  const mark = nowMark(row);
   const day = started(row);
   const sub = row.kind === "tv" ? [`S${row.season_number}`, day ? `started ${day}` : null] : ["Film", day];
-  async function press() {
-    if (held.current) return;
-    held.current = true;
-    setBusy(true);
-    try {
-      await markWatched(mark, undo, () => router.refresh());
-    } finally {
-      held.current = false;
-      setBusy(false);
-    }
-  }
   return (
     <li className="watch-also-row">
       <span className="now-also-kick">Also</span>
@@ -116,10 +98,7 @@ function AlsoRow({ row, imageBase }: { row: WatchNowRow; imageBase: string }) {
         <Link href={titleHref(row.id)} scroll={false} prefetch={false} className="watch-also-name">{row.name}</Link>
         <span className="watch-also-sub">{sub.filter(Boolean).join(" · ")}</span>
       </span>
-      <button type="button" className="btn sec watch-also-mark" aria-label={mark.name} aria-disabled={busy || undefined}
-        onClick={() => void press()}>
-        {mark.verb}
-      </button>
+      <WatchMarkButton mark={nowMark(row)} className="btn sec watch-also-mark" />
     </li>
   );
 }

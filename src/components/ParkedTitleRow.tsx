@@ -1,15 +1,11 @@
 "use client";
 
-import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useUndo } from "@/components/Undo";
+import { KeptParked, useParkedRow } from "@/components/useParkedRow";
 
 /** What a row needs of its title: the toasts' and the labels' name, its kind, and whether it was begun. */
 export type ParkedRowTitle = { id: string; kind: "movie" | "tv"; name: string; midWay: boolean };
-
-/** The review's verb buttons, in page order, every group's (`ParkedRow`'s too): the next row's first verb, else
- * *Done reviewing*, takes focus when a row folds or leaves. */
-const VERBS = ".parked-row .parked-verbs button, .parked-done button";
 
 type Answer = { change: unknown };
 
@@ -32,85 +28,49 @@ type Answer = { change: unknown };
 export default function ParkedTitleRow({ title, children }: { title: ParkedRowTitle; children: React.ReactNode }) {
   const router = useRouter();
   const { push } = useUndo();
-  const [state, setState] = useState<"open" | "kept" | "gone">("open");
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const row = useRef<HTMLElement>(null);
+  const { state, busy, problem, row, keep, leave, reopen, save } = useParkedRow(title.name);
   const back = title.midWay ? "Pick it back up" : "To watch";
 
-  /** The verb after this row's, else the one before, else the heading: focus never falls to the body. */
-  function handOffFocus() {
-    const all = [...document.querySelectorAll<HTMLElement>(VERBS)];
-    const mine = all.filter((b) => row.current?.contains(b));
-    const next = mine.length ? all[all.indexOf(mine.at(-1)!) + 1] ?? all[all.indexOf(mine[0]) - 1] : undefined;
-    (next ?? document.querySelector<HTMLElement>("h1"))?.focus();
-  }
-
-  function keep() {
-    handOffFocus();
-    setState("kept");
-    push({ label: "Kept parked", detail: title.name, undo: async () => setState("open") });
-  }
-
   /** One write and its Undo: `url` takes `body` (POST) and, for the undo, `{ change }` (DELETE). */
-  async function leave(url: string, body: Record<string, unknown>, label: string) {
-    if (busy) return;
-    setBusy(true);
-    setProblem(null);
-    try {
-      const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-      if (res.status === 400 || res.status === 404) {
-        const { error } = (await res.json().catch(() => ({}))) as { error?: string };
-        setProblem(error ? `Not saved: ${error}.` : "Not saved.");
-        return;
-      }
-      if (!res.ok) throw new Error(String(res.status));
-      const { change } = (await res.json()) as Answer;
-      handOffFocus();
-      setState("gone");
-      router.refresh();
-      push({
-        label, detail: title.name,
-        undo: async () => {
-          const undone = await fetch(url, {
-            method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ change }),
-          });
-          if (!undone.ok) throw new Error(undone.status === 409 ? "it has changed since" : "undo failed");
-          setState("open");
-          router.refresh();
-        },
-      });
-    } catch {
-      setProblem("Couldn't save that.");
-    } finally {
-      setBusy(false);
+  const decide = (url: string, body: Record<string, unknown>, label: string) => save(async () => {
+    const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    if (res.status === 400 || res.status === 404) {
+      const { error } = (await res.json().catch(() => ({}))) as { error?: string };
+      return error ? `Not saved: ${error}.` : "Not saved.";
     }
-  }
+    if (!res.ok) throw new Error(String(res.status));
+    const { change } = (await res.json()) as Answer;
+    leave();
+    router.refresh();
+    push({
+      label, detail: title.name,
+      undo: async () => {
+        const undone = await fetch(url, {
+          method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ change }),
+        });
+        if (!undone.ok) throw new Error(undone.status === 409 ? "it has changed since" : "undo failed");
+        reopen();
+        router.refresh();
+      },
+    });
+    return null;
+  });
 
   if (state === "gone") return null;
-  if (state === "kept") {
-    return (
-      <article className="row book-row parked-row parked-kept">
-        <span className="rb">
-          <span className="row-title">{title.name}</span>
-          <span className="row-sub">Kept parked</span>
-        </span>
-      </article>
-    );
-  }
+  if (state === "kept") return <KeptParked name={title.name} />;
   return (
     <article ref={row} className="row book-row parked-row">
       {children}
       <span className="parked-verbs">
         <button type="button" className="btn sec sm" aria-label={`Keep parked: ${title.name}`} onClick={keep}>Keep parked</button>
         <button type="button" className="btn sec sm" aria-label={`${back}: ${title.name}`} aria-disabled={busy || undefined}
-          onClick={() => void leave("/api/watch/status",
+          onClick={() => void decide("/api/watch/status",
             { titleId: title.id, status: title.kind === "movie" ? "to_watch" : null },
             title.midWay ? "Picked back up" : "Back to watch")}>
           {back}
         </button>
         <button type="button" className="btn sec sm" aria-label={`Off the watchlist: ${title.name}`} aria-disabled={busy || undefined}
-          onClick={() => void leave("/api/parked/watch", { titleId: title.id }, "Off the watchlist")}>
+          onClick={() => void decide("/api/parked/watch", { titleId: title.id }, "Off the watchlist")}>
           Off the watchlist
         </button>
       </span>

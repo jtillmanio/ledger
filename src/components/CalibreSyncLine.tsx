@@ -7,8 +7,8 @@ import { syncLine } from "@/lib/calibre-log";
  * seven Eastern days back. Nothing at seven days or fewer, and nothing before any run. Grey, never
  * red (nothing on a dashboard is, design § 10): it says a thing is late, it doesn't raise an alarm.
  */
-export default function CalibreSyncLine({ ranAt, now }: { ranAt: string | null; now?: Date }) {
-  const line = syncLine(ranAt, now);
+export default function CalibreSyncLine({ ranAt }: { ranAt: string | null }) {
+  const line = syncLine(ranAt);
   if (!line) return null;
   return (
     <p className="sync-line">

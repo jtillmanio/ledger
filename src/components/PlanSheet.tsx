@@ -19,8 +19,10 @@ import { useUndo } from "@/components/Undo";
 import type {
   PeriodCapacity, PlanEverything, PlanSearchHit, PlanSuggestion, QuarterClose, SuggestionReason,
 } from "@/db/queries";
-import type { PlanMove } from "@/db/writes";
+import type { AddedEntry } from "@/db/writes";
+import { undoAdd } from "@/lib/book-add";
 import { placeTag, quarterName, subParts } from "@/lib/format";
+import { sendMove, undoMove } from "@/lib/plan-client";
 import { opensLabel, type Opens } from "@/lib/plan-open";
 import {
   hasPlanFilters, NO_PLAN_FILTERS, planFilterQuery, planFilterSentence, planFilterWords, type PlanFilters as PlanFilterSet,
@@ -1178,36 +1180,20 @@ function PlanBody({ target, figures, onDone, finish, onFinish, onBack }: {
  * has no undo, though it may have put the book on your list.
  */
 async function write(s: SheetBook, to: string): Promise<(() => Promise<void>) | "moved" | "already"> {
-  const json = { "content-type": "application/json" };
   if (s.unlisted || s.status === null || s.status === "parked") {
     const res = await fetch("/api/books", {
-      method: "POST", headers: json, body: JSON.stringify({ item: { use: s.id }, destination: { kind: "period", period: to } }),
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ item: { use: s.id }, destination: { kind: "period", period: to } }),
     });
     if (res.status === 409) return "moved";
     if (!res.ok) throw new Error(String(res.status));
-    const entry = await res.json() as {
-      destination: unknown; created: string[]; added: string[]; statused: string[]; promoted?: string[];
-      unparked?: { bookId: string; parkedOn: string }[];
-    };
-    if (entry.added.length === 0) return "already";
-    const { destination, created, added, statused, promoted = [], unparked = [] } = entry;
-    return async () => {
-      const back = await fetch("/api/books", {
-        method: "DELETE", headers: json, body: JSON.stringify({ destination, created, added, statused, promoted, unparked }),
-      });
-      if (!back.ok) throw new Error(String(back.status));
-    };
+    const entry = await res.json() as AddedEntry;
+    return entry.added.length === 0 ? "already" : () => undoAdd(entry);
   }
-  const res = await fetch("/api/plan", {
-    method: "POST", headers: json, body: JSON.stringify({ bookId: s.id, from: s.period ?? "someday", to }),
-  });
-  if (res.status === 404) return "moved";
-  if (!res.ok) throw new Error(String(res.status));
-  const { move } = await res.json() as { move: PlanMove };
-  return async () => {
-    const back = await fetch("/api/plan", { method: "DELETE", headers: json, body: JSON.stringify({ move }) });
-    if (!back.ok) throw new Error(String(back.status));
-  };
+  const sent = await sendMove(s.id, s.period ?? "someday", to);
+  if (sent.ok) return () => undoMove(sent.move);
+  if (sent.res.status === 404) return "moved";
+  throw new Error(String(sent.res.status));
 }
 
 /**
