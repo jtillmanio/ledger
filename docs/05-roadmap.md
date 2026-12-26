@@ -8819,7 +8819,7 @@ it is converted.
     `docs/review/test-audit.md` makes at least one test fail, and every test
     passes without it.
 
-- ☐ 6.67 **The add and copy Undo tests catch a break** · S. From the test audit
+- ✅ 6.67 **The add and copy Undo tests catch a break** · S. From the test audit
   (`docs/review/test-audit.md`), agreed by the owner 2026-12-26. Undo can delete a
   book you have since noted or shelved, and no test in these files fails. Nothing
   on screen changes.
