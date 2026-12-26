@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useUndo } from "@/components/Undo";
+import type { AddedEntry } from "@/db/writes";
+import { undoAdd } from "@/lib/book-add";
 
 type Shelf = { id: string; name: string };
 
@@ -20,18 +22,8 @@ async function putOn(bookId: string, shelfId: string): Promise<(() => Promise<vo
     body: JSON.stringify({ item: { use: bookId }, destination: { kind: "shelf", shelfId } }),
   });
   if (!res.ok) throw new Error(`shelf add ${res.status}`);
-  const entry = await res.json() as {
-    destination: unknown; created: string[]; added: string[]; statused: string[]; promoted?: string[];
-    unparked?: { bookId: string; parkedOn: string }[];
-  };
-  if (entry.added.length === 0) return null;
-  const { destination, created, added, statused, promoted = [], unparked = [] } = entry;
-  return async () => {
-    const back = await fetch("/api/books", {
-      method: "DELETE", headers: JSON_HEADERS, body: JSON.stringify({ destination, created, added, statused, promoted, unparked }),
-    });
-    if (!back.ok) throw new Error(`shelf add undo ${back.status}`);
-  };
+  const entry = await res.json() as AddedEntry;
+  return entry.added.length === 0 ? null : () => undoAdd(entry);
 }
 
 /**

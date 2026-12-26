@@ -9,23 +9,7 @@ import { bookHref } from "@/components/StatusBookRow";
 import { useUndo } from "@/components/Undo";
 import type { PlannedShelfBook } from "@/db/queries";
 import { bookSub, subParts } from "@/lib/format";
-
-/** One move between periods (`POST /api/plan`, task 2.2): the move it answered, which its undo sends back. Rejects when it didn't save. */
-async function move(bookId: string, from: string, to: string): Promise<unknown> {
-  const res = await fetch("/api/plan", {
-    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ bookId, from, to }),
-  });
-  if (!res.ok) throw new Error(`plan POST ${res.status}`);
-  return (await res.json()).move;
-}
-
-/** A move's exact undo (`DELETE /api/plan`, task 2.3): the book goes back to its place in On deck, ranked since task 5.33. */
-async function undoMove(done: unknown) {
-  const res = await fetch("/api/plan", {
-    method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ move: done }),
-  });
-  if (!res.ok) throw new Error(`plan DELETE ${res.status}`);
-}
+import { sendMove, undoMove } from "@/lib/plan-client";
 
 /**
  * An *On deck* row (§14.1 slot 4; task 2.2): the cover, title and the author with where the book
@@ -44,13 +28,14 @@ export default function OnDeckRow({ book, period, quarter }: { book: PlannedShel
     if (busy.current) return;
     busy.current = true;
     try {
-      const done = await move(book.id, "on_deck", period);
+      const sent = await sendMove(book.id, "on_deck", period);
+      if (!sent.ok) throw new Error(String(sent.res.status));
       router.refresh();
       push({
         label: `${book.title}: planned for ${quarter}`,
         detail: "Was on deck",
         undo: async () => {
-          await undoMove(done);
+          await undoMove(sent.move);
           busy.current = false;
           router.refresh();
         },

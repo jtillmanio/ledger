@@ -1,0 +1,63 @@
+// Task 6.58 (TD-38, TD-39): every plan screen moves a book through src/lib/plan-client.ts, and an add is undone by
+// `undoAdd` alone. What each screen says when a move fails is in its own tests.
+import { readFileSync, readdirSync } from "node:fs";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { readPlan, reorder, sendMove, undoMove } from "@/lib/plan-client";
+
+const MOVE = { bookId: "b1", from: "on_deck", to: "2027-Q1" } as unknown as Parameters<typeof undoMove>[0];
+const answers = (status: number, body: unknown = {}) => {
+  const fetched = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async () => Response.json(body, { status }));
+  vi.stubGlobal("fetch", fetched);
+  return () => fetched.mock.calls.map(([url, init]) => [init?.method ?? "GET", url, init?.body ? JSON.parse(String(init.body)) : null]);
+};
+afterEach(() => vi.unstubAllGlobals());
+
+describe("what is sent", () => {
+  it("a move answers what its undo sends back", async () => {
+    const calls = answers(200, { move: MOVE });
+    const sent = await sendMove("b1", "on_deck", "2027-Q1");
+    expect(sent).toEqual({ ok: true, move: MOVE });
+    await undoMove(MOVE);
+    expect(calls()).toEqual([
+      ["POST", "/api/plan", { bookId: "b1", from: "on_deck", to: "2027-Q1" }],
+      ["DELETE", "/api/plan", { move: MOVE }],
+    ]);
+  });
+
+  it("a refused move answers the response, for the screen to put in words; a dropped connection throws", async () => {
+    answers(409, { reason: "closed", error: "Q2 2027 opens 18 Mar." });
+    const sent = await sendMove("b1", "someday", "2027-Q2");
+    expect(sent.ok).toBe(false);
+    if (!sent.ok) expect([sent.res.status, await sent.res.json()]).toEqual([409, { reason: "closed", error: "Q2 2027 opens 18 Mar." }]);
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
+    await expect(sendMove("b1", "someday", "2027-Q2")).rejects.toThrow("Failed to fetch");
+  });
+
+  it("a place in a quarter and a read of the figures", async () => {
+    const calls = answers(200, { years: [] });
+    await reorder("b1", "2027-Q1", 3);
+    expect(await readPlan("firstYear=2027")).toEqual({ years: [] });
+    expect(calls()).toEqual([["PATCH", "/api/plan", { bookId: "b1", period: "2027-Q1", to: 3 }], ["GET", "/api/plan?firstYear=2027", null]]);
+  });
+
+  it("an undo, an order and a read reject when the route says no", async () => {
+    answers(409);
+    await expect(undoMove(MOVE)).rejects.toThrow("409");
+    await expect(reorder("b1", "2027-Q1", 3)).rejects.toThrow("409");
+    await expect(readPlan("firstYear=2027")).rejects.toThrow("409");
+  });
+});
+
+describe("no component writes its own", () => {
+  const components = readdirSync("src/components", { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".tsx"))
+    .map((file) => ({ file: file.replaceAll("\\", "/"), text: readFileSync(`src/components/${file}`, "utf8") }));
+
+  it("calls /api/plan only through plan-client", () => {
+    expect(components.length).toBeGreaterThan(100);
+    expect(components.filter((c) => /["'`]\/api\/plan["'`?]/.test(c.text)).map((c) => c.file)).toEqual([]);
+  });
+
+  it("undoes an add only through undoAdd", () => {
+    expect(components.filter((c) => /fetch\("\/api\/books", \{\s*method: "DELETE"/.test(c.text)).map((c) => c.file)).toEqual([]);
+  });
+});
