@@ -1,14 +1,14 @@
 ---
 id: TASK-357
 title: 6.67 The add and copy Undo tests catch a break
-status: Ready
+status: In progress
 depends_on: []
 size: S
 model: sonnet
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 1d1a3d96
 ---
 
 # TASK-357 — 6.67 The add and copy Undo tests catch a break
@@ -67,9 +67,35 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 _Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
 
+**Steps**
+
+1. Apply each recorded break in `src/db/writes.ts` (four, plus the rating, finish-date and start-date guards of the copy Undo), run the vitest suite, restore.
+2. Where an existing test already fails, name it in the Review log and write nothing new.
+3. Add the missing tests; repeat each break and see its new test fail.
+4. Add the `Fixed:` lines.
+
+**Files**
+
+- `test/add-book.test.ts`: the note, shelved and planned cases.
+- `test/collection.test.ts` (not in Files likely touched: the Got it Undo cases already live there): a finish-date case.
+- `docs/review/test-audit.md`: `Fixed:` lines.
+
+**Test strategy**: AC-1 by the breaks; AC-2 the Review log; AC-3 the diff; AC-4 `git diff main -- src etl` empty.
+
+**Risks**: the planned case inserts the `reading_plan` row directly, with no status (a status would make another check refuse).
+
+**Test-audit findings** (other than the task's): none. **Follow-ups**: none.
+
 ## Review log
 
 _Filled by /implement-task. One line per round._
+
+Breaks ran over the 19 vitest files that call the add or copy Undo or their routes (no other test can reach these guards); 721 passed unbroken before this task, 724 with it.
+
+- N1-add-undo-notes: already caught, nothing written: `test/year-rank.test.ts` "a noted book keeps its row through Add to Someday's undo, which deletes a bare to_read row" fails with the break, passes restored.
+- N1-add-undo-shelved: `test/add-book.test.ts` "refuses, keeping the book, once a Someday add's book is on a shelf" fails with the break, passes restored.
+- N1-add-undo-planned: `test/add-book.test.ts` "refuses, changing nothing, once a shelf add's book is in the plan" fails with the break, passes restored.
+- P7-copy-undo-notes: note guard already caught by `test/collection.test.ts` "its Undo refuses, changing nothing, once you wrote a note on it" (fails with the break, passes restored); the rating and start-date guards by its "once you rated it" and "once it has a start"; the finish-date guard by the new "once it has a finish date".
 
 ## Blocked
 

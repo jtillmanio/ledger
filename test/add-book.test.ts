@@ -410,6 +410,24 @@ describe("undo (AC-5)", () => {
     expect(await undo(onShelf.body)).toBe(409);
     expect(await shelved()).toHaveLength(1);
   });
+
+  it("refuses, keeping the book, once a Someday add's book is on a shelf", async () => {
+    const done = await add(hand({ title: "Fresh", author: "Hand Author" }));
+    await sql`INSERT INTO shelf_books (shelf_id, book_id, ordinal) VALUES ('cosmere', 'fresh-hand-author', 1)`;
+    expect(await undo(done.body)).toBe(409);
+    expect((await bookRows()).find((b) => b.id === "fresh-hand-author")!.removed).toBe(false);
+    expect(await shelved()).toEqual([{ shelf_id: "cosmere", book_id: "fresh-hand-author", ordinal: 1 }]);
+  });
+
+  it("refuses, changing nothing, once a shelf add's book is in the plan", async () => {
+    const done = await add(hand({ title: "Fresh", author: "Hand Author" }), COSMERE);
+    // The plan row alone: with a status too, the status check would refuse first and this one would go untested.
+    await sql`INSERT INTO reading_plan (user_id, book_id, period) VALUES (${USER}, 'fresh-hand-author', '2027')`;
+    expect(await undo(done.body)).toBe(409);
+    expect((await bookRows()).find((b) => b.id === "fresh-hand-author")!.removed).toBe(false);
+    expect(await shelved()).toHaveLength(1);
+    expect(await sql`SELECT period FROM reading_plan WHERE book_id = 'fresh-hand-author'`).toEqual([{ period: "2027" }]);
+  });
 });
 
 describe("a year or quarter (task 2.3, AC-5; the Check's Flip, R3-08)", () => {
