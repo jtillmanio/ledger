@@ -1277,8 +1277,8 @@ four databases:
    ```
 
    It is gitignored (`.env*`), and Next.js never reads it. Exactly two commands
-   use it: `npm run rebuild -- -EnvFile .env.live` before cutover (Step 13), and
-   Step 14's final load. Bash twins: `ENV_FILE=.env.live bash etl/rebuild.sh`.
+   use it: `npm run rebuild -- -EnvFile .env.live`, which refuses once Step 14 is
+   done, and Step 14's final load. Bash twins: `ENV_FILE=.env.live bash etl/rebuild.sh`.
 
 ## Step 11 — Sittings 1–2: Phase 0
 
@@ -1536,7 +1536,7 @@ production instead of wiping what the app holds. `.env` stays `false`:
 development can still be rebuilt. **Also set the repo variable `LEDGER_LIVE` to `true`**
 (Settings → Secrets and variables → Actions → Variables, or
 `gh variable set LEDGER_LIVE --body true`). From then on Release
-migrates the live database instead of pointing you at a rebuild.
+migrates the live database; without it, Release refuses when a migration is waiting.
 
 **Then run Release** (Step 13, Dry run unticked). The rebuild left nothing to
 migrate, so it promotes `main`'s build and its smoke check passes.

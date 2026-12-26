@@ -76,7 +76,7 @@ everything: catalog and per-user progress are separate tables keyed
 | Derived layer | Every view and function: readiness, progress, spans, plan levels | — | `etl/views.sql` |
 | Domain logic | The bulk-entry parser, book parsing and review, finish dates, API clients | Metron, Hardcover | `src/lib/` |
 | Components | Shared UI: sheets, nav, badges, toasts | — | `src/components/` |
-| ETL | Extract, volume proposals, Metron enrichment, sidecar checks, load and rebuild | Workbooks, Metron | `etl/` |
+| ETL | Extract, Metron enrichment, sidecar checks, load and rebuild | Workbooks, Metron | `etl/` |
 | Tooling | Migration and token checks, the perf runner, the e2e runner, release helpers, `task` and `screen` printers | — | `scripts/` |
 | Workflows | CI, Lighthouse, Release, nightly backup, Neon preview cleanup | Vercel, Neon, R2 | `.github/workflows/` |
 | Export | `GET /api/export`: every table, user-scoped where it has a `user_id` (D-17) | Postgres | `src/db/export-tables.ts` |

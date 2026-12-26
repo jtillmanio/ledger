@@ -181,6 +181,7 @@ export function backupSkewProblem({ commit, entries, applied }) {
     return `Production's database is ahead of its app: it holds ${unknown.length} migration(s) that ${sha}, ` +
       `the commit production serves, does not list, so ${sha}'s views cannot be re-applied to it. ` +
       "A Release that migrated and then failed to promote, or an Instant Rollback after one, does this. " +
+      "If you rolled back because the new code was broken, merge the fix first. " +
       "Run Release from main with Dry run unticked (START-HERE Step 13), then run this workflow again.";
   }
   if (pending.length) {

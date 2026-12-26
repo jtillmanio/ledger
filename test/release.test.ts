@@ -344,6 +344,8 @@ describe("backupSkewProblem (the nightly backup's restore check)", () => {
     const problem = backupSkewProblem({ commit, entries: journal, applied: ["1700", "1800", "1900", "2000", "2100"] });
     expect(problem).toMatch(/database is ahead of its app: it holds 3 migration\(s\) that bba27cd/);
     expect(problem).toMatch(/Run Release from main with Dry run unticked/);
+    // Release promotes main's newest build, which is the broken one until its fix is merged.
+    expect(problem).toMatch(/If you rolled back because the new code was broken, merge the fix first\./);
   });
 
   it("names a database behind its app, and the migrations it lacks", () => {
