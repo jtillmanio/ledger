@@ -205,8 +205,9 @@ updates both. Where the two disagree, the notes win and it is a bug to fix.
   `reading_plan.ordinal` is contiguous from 1 within a quarter and within On
   deck, NULL exactly on a bare year. Write periods and ordinals only through
   the plan helpers in `src/db/writes.ts` (`placeInPlan`, `placeMany`,
-  `movePlan`, `takeOutOfPlan`, `reorderQuarter`, `moveInQuarter`, `moveToTop`,
-  `moveToSomeday`, `restoreToPlan`). **A move off Read takes the reread row
+  `movePlan`, `takeOutOfPlan`, `reorderQuarter`, `moveInQuarter`,
+  `moveToSomeday`, `restoreToPlan`); from another file, a move is `planMove`.
+  **A move off Read takes the reread row
   out** (`saveBookStatus`, D-274): To read or DNF from any period, *Read again*
   from On deck alone. **A book joins a quarter only while it is open** (task
   5.34, D-210, D-211; `src/lib/plan-open.ts`): a later one throws

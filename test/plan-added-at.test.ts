@@ -100,13 +100,13 @@ describe("the plan helpers stamp a book joining a period (AC-3)", () => {
     expect(new Date((await stamp("a", quarter))!).getTime()).toBeGreaterThanOrEqual(before);
   });
 
-  it("a reorder within On deck leaves it: moveInQuarter, reorderQuarter, moveToTop", async () => {
+  it("a reorder within On deck leaves it: moveInQuarter, reorderQuarter", async () => {
     await row("a", "on_deck", 1, EARLIER);
     await row("b", "on_deck", 2, null);
     await row("c", "on_deck", 3, "2026-11-01T17:00:00.000Z");
     expect(await w.moveInQuarter(USER, "c", "on_deck", 1)).toBe(1);
     expect(await w.reorderQuarter(USER, "on_deck", ["b", "a", "c"])).toBe(true);
-    expect(await w.moveToTop(USER, "c", "on_deck")).toBe(true);
+    expect(await w.moveInQuarter(USER, "c", "on_deck", 1)).toBe(1);
     expect([await stamp("a", "on_deck"), await stamp("b", "on_deck"), await stamp("c", "on_deck")])
       .toEqual([EARLIER, null, "2026-11-01T17:00:00.000Z"]);
   });

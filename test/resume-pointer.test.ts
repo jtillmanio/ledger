@@ -59,7 +59,6 @@ describe("the pointer (AC-1, AC-2)", () => {
     const run = await pointer("a");
     expect(run?.next_label).toBe("A #6");
     expect(run?.next_ordinal).toBe(6);
-    expect(run?.next_notes).toBe("Part six");
   });
 
   it("still returns 6 once 6 is read in another run holding it", async () => {
@@ -81,6 +80,16 @@ describe("the pointer (AC-1, AC-2)", () => {
     const run = await pointer("a");
     expect(run?.next_label).toBe("A #8");
     expect(run?.next_ordinal).toBe(7);
+  });
+
+  it("no list of runs, and no run's own page, asks for a field no screen reads (task 6.50, TD-12)", async () => {
+    const [reading, inFlight, all, ready, notQueued] = await Promise.all([q.inProgressRuns(USER), q.inFlightRuns(USER),
+      q.listRuns(USER), q.readyToRead(USER), q.readyNotQueued(USER)]);
+    const detail = (await q.runDetail(USER, "a"))!;
+    for (const [name, rows] of Object.entries({ reading, inFlight, all, ready, notQueued, detail: [detail.run] })) {
+      expect(rows.length, name).toBeGreaterThan(0);
+      for (const r of rows) for (const field of ["spine", "next_notes"]) expect(Object.keys(r), name).not.toContain(field);
+    }
   });
 
   it("returns nothing for a run with no live placements", async () => {

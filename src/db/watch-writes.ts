@@ -16,11 +16,11 @@ import { readTitle, type CollectionRef, type TitleAnswer, type TitleKind, type T
  */
 
 /** What a film's status write may set: `parked` only from `TITLE_PARKS_FROM` (task 8.8, TASK-200). */
-export const FILM_STATUSES: readonly string[] = ["to_watch", "watching", "watched", "dropped", "parked"];
+const FILM_STATUSES: readonly string[] = ["to_watch", "watching", "watched", "dropped", "parked"];
 /** A season's: never dropped or parked, which a show is (D-213). */
-export const SEASON_STATUSES: readonly string[] = ["to_watch", "watching", "watched"];
+const SEASON_STATUSES: readonly string[] = ["to_watch", "watching", "watched"];
 /** A show's own row: `dropped`, `parked`, or NULL to clear it. Its other states are its seasons' (2.20). */
-export const SHOW_STATUSES: readonly (string | null)[] = ["dropped", "parked", null];
+const SHOW_STATUSES: readonly (string | null)[] = ["dropped", "parked", null];
 /**
  * What a title may be parked from (task 8.8, TASK-200, D-105, D-213 (1)): a film's status, or a show's
  * `show_progress` state, To watch or Watching (frame F4: *Park on To watch, Watching*). Not a title watched,

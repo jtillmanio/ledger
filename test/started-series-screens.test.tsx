@@ -17,7 +17,7 @@ import type { StartedSeries } from "../src/db/queries";
 
 const row = (s: Partial<StartedSeries> & Pick<StartedSeries, "series_id" | "name" | "book_id" | "title" | "group">): StartedSeries => ({
   universe: null, universe_id: null, read: 1, total: 3, words: 120_000, estimated: false, unlisted: false,
-  last_read_on: null, ...s,
+  ...s,
 });
 // The roadmap Check's listed three, in `startedSeries`'s order: B and F this year, A last year.
 const SERIES = [

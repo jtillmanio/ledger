@@ -84,7 +84,7 @@ describe("a soft-deleted placement (R3-06)", () => {
     expect(Number(gone?.run.total_issues)).toBe(1);
     expect((await q.catalogTotals(USER)).total).toBe(1);
 
-    expect(await w.addIssueToRun("a", "a1", 1)).toBe(true);
+    expect(await w.insertIssuesIntoRun("a", 0, ["Issue a1"])).toMatchObject({ ok: true, created: [], skipped: [] });
     const back = await q.runDetail(USER, "a");
     expect(back?.issues.find((i) => i.id === "a1")?.completed).toBe(true);
     expect(Number(back?.run.read_issues)).toBe(1);
@@ -96,7 +96,7 @@ describe("a soft-deleted placement (R3-06)", () => {
     await w.removeIssueFromRun("a", "a2");
 
     // Re-add at the front: a1 and a3 shift, and a2 takes sequence 1.
-    expect(await w.addIssueToRun("a", "a2", 1)).toBe(true);
+    expect(await w.insertIssuesIntoRun("a", 0, ["Issue a2"])).toMatchObject({ ok: true, created: [], skipped: [] });
 
     const rows = await sql`SELECT issue_id, sequence, deleted_at FROM run_issues
                            WHERE run_id = 'a' ORDER BY sequence`;
@@ -108,7 +108,7 @@ describe("a soft-deleted placement (R3-06)", () => {
 
   it("does nothing when the issue is already in the run", async () => {
     await run("a", ["a1"]);
-    expect(await w.addIssueToRun("a", "a1", 1)).toBe(false);
+    expect(await w.insertIssuesIntoRun("a", 0, ["Issue a1"])).toMatchObject({ ok: true, created: [], restored: [], skipped: ["Issue a1"] });
     expect(await count("run_issues")).toBe(1);
   });
 });

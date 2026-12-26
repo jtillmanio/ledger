@@ -183,7 +183,7 @@ describe("every On deck reader lists it in its rank, flagged (AC-2)", () => {
 describe("5.33's moves treat it as any On deck book (AC-3)", () => {
   it("Move to top gives r, a, b at 1-3, and its undo puts the order back", async () => {
     await planOnDeck();
-    expect(await w.moveToTop(USER, "r", "on_deck")).toBe(true);
+    expect(await w.moveInQuarter(USER, "r", "on_deck", 1)).toBe(1);
     expect(await rows()).toEqual([kilo, "r:on_deck:1:reread", "a:on_deck:2", "b:on_deck:3"]);
     // The screen's undo of a reorder sends the book back to its old place.
     expect((await planPatch({ bookId: "r", period: "on_deck", to: 3 })).status).toBe(200);

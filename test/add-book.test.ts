@@ -472,8 +472,8 @@ describe("a year or quarter (task 2.3, AC-5; the Check's Flip, R3-08)", () => {
 
   it("an undo refuses, changing nothing, once the book has moved to another period", async () => {
     const done = await add(hand({ title: "Fresh", author: "Hand Author" }), Q1);
-    const { movePlan } = await import("../src/db/writes");
-    await movePlan(USER, "fresh-hand-author", "2027-Q1", "2028");
+    const { planMove } = await import("../src/db/writes");
+    await planMove(USER, "fresh-hand-author", "2027-Q1", "2028");
     expect(await undo(done.body)).toBe(409);
     expect(await plan()).toEqual([{ book_id: "fresh-hand-author", period: "2028", ordinal: null }]);
     expect(await statuses()).toContainEqual({ book_id: "fresh-hand-author", status: "to_read" });

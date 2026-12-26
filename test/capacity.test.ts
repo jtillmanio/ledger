@@ -153,7 +153,7 @@ describe("the plan editor's preview and chip totals (task 2.3, AC-3)", () => {
     expect(fits).toEqual({ period: "2027-Q3", plannedWords: 150_000, capacity: Q, over: null });
     expect(await inputs()).toEqual(before);
 
-    await w.movePlan(USER, "pages", "2027", "2027-Q2");
+    await w.planMove(USER, "pages", "2027", "2027-Q2");
     const { quarters } = await q.planCapacity(USER, 2027);
     expect([quarters[1].plannedWords, quarters[1].capacity]).toEqual([over.plannedWords, over.capacity]);
   });

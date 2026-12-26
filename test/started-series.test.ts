@@ -191,8 +191,8 @@ describe("groups by the last dated finish (AC-2)", () => {
     expect(rows.map((r) => `${r.group}:${r.series_id}`)).toEqual([
       "this_year:g6", "this_year:g5", "this_year:g1", "last_year:g2", "earlier:g3", "no_date:g4",
     ]);
-    expect(rows.find((r) => r.series_id === "g6")?.last_read_on).toBe("2026-11-30");
-    expect(rows.find((r) => r.series_id === "g4")?.last_read_on).toBeNull();
+    // The finish orders the rows and files them; no screen shows it, so it isn't answered (task 6.50).
+    for (const r of rows) expect(r).not.toHaveProperty("last_read_on");
   });
 
   it("reads the year from the day it is given, not the clock", async () => {

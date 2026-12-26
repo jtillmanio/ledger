@@ -103,7 +103,9 @@ describe("watchPerson: the titles crediting a person, by role (AC-1, AC-2)", () 
     await seedVilleneuve();
     const { personGroups } = await import("../src/lib/watch-person");
     const p = (await w.watchPerson("person-1"))!;
-    expect(p).toMatchObject({ id: "person-1", tmdb_id: 1, name: "Denis Villeneuve" });
+    expect(p).toMatchObject({ id: "person-1", name: "Denis Villeneuve" });
+    // *Their other work* asks for it by itself (`personTmdbId`); the page never reads it (task 6.50).
+    expect(p).not.toHaveProperty("tmdb_id");
     expect(p.titles.map((t) => [t.role, t.id])).toEqual([
       ["director", "movie-2"], ["director", "movie-1"], ["cast", "tv-3"],
     ]);

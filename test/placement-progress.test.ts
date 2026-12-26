@@ -94,7 +94,7 @@ describe("an issue placed in runs A and B, read in A", () => {
   it("keeps its read mark on the same issue when the run is reordered", async () => {
     // Inserting at the front renumbers every later placement in one statement.
     await sql`INSERT INTO issues (id, label) VALUES ('new', 'Issue new')`;
-    expect(await w.addIssueToRun("a", "new", 1)).toBe(true);
+    expect(await w.insertIssuesIntoRun("a", 0, ["Issue new"])).toMatchObject({ ok: true, skipped: [] });
     const rows = await sql`SELECT ri.issue_id, ri.sequence FROM issue_progress p
                            JOIN run_issues ri ON ri.id = p.placement_id WHERE p.user_id = ${USER}`;
     expect(rows.map((r) => [r.issue_id, r.sequence])).toEqual([["x", 2]]);

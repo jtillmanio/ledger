@@ -76,12 +76,12 @@ import { LedgerIndex, type CalibreMatch, type LedgerBook, type SourceName } from
 import { slug } from "@/lib/issue-slug";
 
 /** The Calibre columns the Ledger writes back (D-133; `#listened_date`, task 4.4c, D-184). */
-export const CALIBRE_COLUMNS = ["#read", "#date_read", "#listened_date", "#ledger_status", "#owned"] as const;
+const CALIBRE_COLUMNS = ["#read", "#date_read", "#listened_date", "#ledger_status", "#owned"] as const;
 export type CalibreColumn = (typeof CALIBRE_COLUMNS)[number];
 /** New books looked up on Hardcover in one run, at about a second each; the rest wait for the backfill. */
 export const MAX_LOOKUPS = 20;
 /** Records one request may carry: well over the owner's library. */
-export const MAX_RECORDS = 20_000;
+const MAX_RECORDS = 20_000;
 const PRECISIONS = ["exact", "approximate", "none"] as const;
 type Precision = (typeof PRECISIONS)[number];
 

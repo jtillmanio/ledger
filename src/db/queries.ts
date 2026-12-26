@@ -43,7 +43,7 @@ export type RunRow = {
   // From the run_span view, never from runs: see etl/views.sql.
   series_issues: string | null; start_year: number | null; end_year: number | null;
   dated_issues: number;
-  tier: number | null; why: string | null; spine: boolean; tracks: string[];
+  tier: number | null; why: string | null; tracks: string[];
   total_issues: number; read_issues: number; pct: number;
   state: "empty" | "unread" | "reading" | "read";
   readiness: "blocked" | "ready_hard" | "ready_all";
@@ -67,7 +67,7 @@ export async function healthCheck(): Promise<{ views: boolean }> {
 export async function listRuns(userId: string, track?: string): Promise<RunRow[]> {
   return sql<RunRow[]>`
     SELECT r.id, r.title, cl.writers, rs.series_issues, rs.start_year, rs.end_year,
-           rs.dated_issues::int AS dated_issues, r.tier, r.why, r.spine,
+           rs.dated_issues::int AS dated_issues, r.tier, r.why,
            COALESCE(ARRAY_AGG(t.name ORDER BY t.name)
                     FILTER (WHERE t.name IS NOT NULL), '{}') AS tracks,
            rp.total_issues::int AS total_issues, rp.read_issues::int AS read_issues, rp.pct, rp.state,
@@ -100,7 +100,7 @@ export async function listRuns(userId: string, track?: string): Promise<RunRow[]
 export async function readyToRead(userId: string, limit = 20, { unqueued = false } = {}) {
   return sql<WithTotal<RunRow>[]>`
     SELECT r.id, r.title, cl.writers, rs.series_issues, rs.start_year, rs.end_year,
-           rs.dated_issues::int AS dated_issues, r.tier, r.why, r.spine,
+           rs.dated_issues::int AS dated_issues, r.tier, r.why,
            COALESCE(ARRAY_AGG(t.name ORDER BY t.name)
                     FILTER (WHERE t.name IS NOT NULL), '{}') AS tracks,
            rp.total_issues::int AS total_issues, rp.read_issues::int AS read_issues, rp.pct, rp.state, rd.readiness,
@@ -178,7 +178,7 @@ export async function upNext(userId: string) {
 export function readyNotQueued(userId: string, limit = 500) {
   return sql<WithTotal<RunRow>[]>`
     SELECT r.id, r.title, cl.writers, rs.series_issues, rs.start_year, rs.end_year,
-           rs.dated_issues::int AS dated_issues, r.tier, r.why, r.spine, '{}'::text[] AS tracks,
+           rs.dated_issues::int AS dated_issues, r.tier, r.why, '{}'::text[] AS tracks,
            rp.total_issues::int AS total_issues, rp.read_issues::int AS read_issues, rp.pct, rp.state, rd.readiness,
            (rd.hard_total - rd.hard_done)::int AS hard_left,
            (rd.soft_total - rd.soft_done)::int AS soft_left,
@@ -210,18 +210,18 @@ export function readyNotQueued(userId: string, limit = 500) {
  * rule to its rows so a mark moves it; test/resume-pointer.test.ts holds the two
  * to one answer. */
 export async function inProgressRuns(userId: string) {
-  return sql<(RunRow & { next_label: string; next_notes: string | null; next_ordinal: number })[]>`
+  return sql<(RunRow & { next_label: string; next_ordinal: number })[]>`
     SELECT r.id, r.title, cl.writers, rs.series_issues, rs.start_year, rs.end_year,
-           rs.dated_issues::int AS dated_issues, r.tier, r.why, r.spine, '{}'::text[] AS tracks,
+           rs.dated_issues::int AS dated_issues, r.tier, r.why, '{}'::text[] AS tracks,
            rp.total_issues::int AS total_issues, rp.read_issues::int AS read_issues, rp.pct, rp.state,
            'ready_all' AS readiness, 0 AS hard_left, 0 AS soft_left, NULL::int AS queued_ordinal,
-           nx.label AS next_label, nx.notes AS next_notes, nx.ordinal AS next_ordinal
+           nx.label AS next_label, nx.ordinal AS next_ordinal
     FROM runs r
     JOIN run_progress rp ON rp.run_id = r.id AND rp.user_id = ${userId}
     JOIN run_span     rs ON rs.run_id = r.id
     JOIN run_credit_line cl ON cl.run_id = r.id
     JOIN LATERAL (
-      SELECT i.label, ri.notes,
+      SELECT i.label,
              (SELECT COUNT(*)::int FROM live_run_issues o
               WHERE o.run_id = ri.run_id AND o.sequence <= ri.sequence) AS ordinal
       FROM live_run_issues ri
@@ -238,7 +238,7 @@ export async function inProgressRuns(userId: string) {
 
 /** A row of the status screen's *In flight* tab (task 1.9): a started run and its resume pointer. */
 export type InFlightRun = RunRow & {
-  next_label: string; next_notes: string | null; next_ordinal: number;
+  next_label: string; next_ordinal: number;
   last_read_at: Date | null; last_read_precision: Precision;
 };
 
@@ -251,17 +251,17 @@ export type InFlightRun = RunRow & {
 export async function inFlightRuns(userId: string) {
   return sql<InFlightRun[]>`
     SELECT r.id, r.title, cl.writers, rs.series_issues, rs.start_year, rs.end_year,
-           rs.dated_issues::int AS dated_issues, r.tier, r.why, r.spine, '{}'::text[] AS tracks,
+           rs.dated_issues::int AS dated_issues, r.tier, r.why, '{}'::text[] AS tracks,
            rp.total_issues::int AS total_issues, rp.read_issues::int AS read_issues, rp.pct, rp.state,
            'ready_all' AS readiness, 0 AS hard_left, 0 AS soft_left, NULL::int AS queued_ordinal,
-           nx.label AS next_label, nx.notes AS next_notes, nx.ordinal AS next_ordinal,
+           nx.label AS next_label, nx.ordinal AS next_ordinal,
            lr.completed_at AS last_read_at, COALESCE(lr.completed_at_precision, 'none') AS last_read_precision
     FROM runs r
     JOIN run_progress rp ON rp.run_id = r.id AND rp.user_id = ${userId}
     JOIN run_span     rs ON rs.run_id = r.id
     JOIN run_credit_line cl ON cl.run_id = r.id
     JOIN LATERAL (
-      SELECT i.label, ri.notes,
+      SELECT i.label,
              (SELECT COUNT(*)::int FROM live_run_issues o
               WHERE o.run_id = ri.run_id AND o.sequence <= ri.sequence) AS ordinal
       FROM live_run_issues ri
@@ -412,7 +412,8 @@ function runHeader(userId: string, runId: string) {
       started_at: Date | null; started_precision: Precision;
     })[]
   >`
-    SELECT r.*, cl.writers, cl.artists, cl.credited_issues::int AS credited_issues, cl.issue_count::int AS distinct_issues,
+    SELECT r.id, r.title, r.tier, r.why, r.why_source, r.notes, r.placeholder,
+           cl.writers, cl.artists, cl.credited_issues::int AS credited_issues, cl.issue_count::int AS distinct_issues,
            rs.series_issues, rs.start_year, rs.end_year, rs.dated_issues::int AS dated_issues,
            rp.total_issues::int AS total_issues, rp.read_issues::int AS read_issues, rp.pct, rp.state, rd.readiness,
            COALESCE(ARRAY_AGG(t.name ORDER BY t.name)
@@ -2498,8 +2499,7 @@ export type ParkedBook = {
 };
 
 /** The groups the started-series review files a series under (task 5.37), by its latest dated finish against today. */
-export const STARTED_GROUPS = ["this_year", "last_year", "earlier", "no_date"] as const;
-export type StartedGroup = (typeof STARTED_GROUPS)[number];
+export type StartedGroup = "this_year" | "last_year" | "earlier" | "no_date";
 
 /** A series you were partway through, for its one review (task 5.37, D-218): `started_series`'s row. */
 export type StartedSeries = {
@@ -2516,8 +2516,6 @@ export type StartedSeries = {
   words: number | null; estimated: boolean;
   /** It is Unlisted (an *On deck* moves it to To read). */
   unlisted: boolean;
-  /** The series' latest dated finish (`book_reads`), the Eastern day; null with none. */
-  last_read_on: string | null;
   group: StartedGroup;
 };
 
@@ -2529,7 +2527,7 @@ export type StartedSeries = {
 export async function startedSeries(userId: string, day: string): Promise<StartedSeries[]> {
   return sql<StartedSeries[]>`
     SELECT s.series_id, s.name, s.universe, b.universe_id, s.read, s.total, s.book_id, s.title, s.words, s.estimated,
-           s.unlisted, s.last_read_on::text AS last_read_on, s.grp AS "group"
+           s.unlisted, s.grp AS "group"
     FROM started_series(${day}::date) s
     JOIN books b ON b.id = s.book_id AND b.deleted_at IS NULL
     WHERE s.user_id = ${userId}
@@ -4579,8 +4577,6 @@ export type ProgressRow = {
    * of its books in a universe are in, a subseries under its series (else that series' universe). Always in the
    * same list, since a tree takes one section. Null for a root. */
   parentKind: "universe" | "series" | null; parentId: string | null;
-  /** The latest dated read in it, its Eastern day (`YYYY-MM-DD`); null with none. Each list sorts on it. */
-  lastOn: string | null;
   /** *Completed* only: the month of the last finish, `YYYY-MM`; null with no dated read. */
   finishedMonth: string | null;
   /** A series' subseries that hold a live book (*Series · 6 subseries*, task 5.41); 0 for every other kind. */
@@ -4972,7 +4968,6 @@ export async function progressRows(userId: string, sort: ListSort = "recent", di
     )
     SELECT l.section, l.medium, l.kind, l.id, l.name, l.read, l.total, l.next,
            l.parent_kind AS "parentKind", l.parent_id AS "parentId",
-           l.last_on::text AS "lastOn",
            CASE WHEN l.section = 'completed' THEN to_char(l.last_on, 'YYYY-MM') END AS "finishedMonth",
            l.subseries, COALESCE(l.waiting, false) AS waiting, l.missing::int AS missing,
            COALESCE(l.rereading, false) AS rereading

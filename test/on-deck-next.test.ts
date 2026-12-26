@@ -207,6 +207,19 @@ describe("the roadmap Check's npm test half (AC-1)", () => {
     expect(body.onDeck).toBeNull();
   });
 
+  it("a book removed from the library is not one left: with 3 removed 4 goes On deck, and with both removed nothing is followed", async () => {
+    await sql`UPDATE books SET deleted_at = now() WHERE id = 'mb3'`;
+    const { change } = await finish("mb2");
+    expect(await deck()).toEqual(["x:1", "y:2", "mb4:3"]);
+    expect((await undoStatus(change)).status).toBe(200);
+    expect(await follows()).toEqual([]);
+
+    await sql`UPDATE books SET deleted_at = now() WHERE id = 'mb4'`;
+    await finish("mb2");
+    expect(await deck()).toEqual(["x:1", "y:2"]);
+    expect(await follows()).toEqual([]);
+  });
+
   it("a DNF adds nothing", async () => {
     const body = await setStatus("mb2", "dnf");
     expect(await deck()).toEqual(["x:1", "y:2"]);
@@ -281,7 +294,7 @@ describe("the take-back and its undo (AC-3)", () => {
 
   it("takes book 3 from where it is now On deck, and its undo puts it back there", async () => {
     const { change } = await finish("mb2");
-    await w.moveToTop(USER, "mb3", "on_deck");
+    await w.moveInQuarter(USER, "mb3", "on_deck", 1);
     const res = await takeBack(change.decked);
     expect(res.status).toBe(200);
     const { decked: taken } = await res.json();
@@ -325,7 +338,7 @@ describe("the take-back and its undo (AC-3)", () => {
 describe("what places nothing (AC-4)", () => {
   it("book 3 already On deck keeps its ordinal and gets no second row", async () => {
     await w.placeInPlan(USER, "mb3", "on_deck");
-    await w.moveToTop(USER, "mb3", "on_deck");
+    await w.moveInQuarter(USER, "mb3", "on_deck", 1);
     const body = await finish("mb2");
     expect(await deck()).toEqual(["mb3:1", "x:2", "y:3"]);
     expect(body.change.decked).toBeNull();

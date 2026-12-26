@@ -11,7 +11,7 @@ vi.mock("@/lib/auth", () => ({ requireUserId: async () => "test-user" }));
 
 const run = (id: string, state: "unread" | "reading" | "read") => ({
   id, title: `Run ${id}`, writers: null, series_issues: null, start_year: 2000, end_year: 2001, dated_issues: 1,
-  tier: null, why: null, spine: false, tracks: ["Main"], total_issues: 10, read_issues: state === "unread" ? 0 : 4,
+  tier: null, why: null, tracks: ["Main"], total_issues: 10, read_issues: state === "unread" ? 0 : 4,
   pct: state === "unread" ? 0 : 0.4, state, readiness: "ready_all" as const, hard_left: 0, soft_left: 0,
 });
 const book = (id: string, total: number) => ({

@@ -53,7 +53,7 @@ beforeEach(() => {
     const body = init?.body ? JSON.parse(init.body as string) : null;
     if (url === "/api/metron/search") return answer();
     if (body?.dryRun) return Response.json({ matches: [], taken: [] });
-    return Response.json({ ok: true, after: 7, created: [5001, 5002], restored: [], skipped: [], newIssues: [],
+    return Response.json({ ok: true, after: 7, created: [5001, 5002], restored: [], skipped: [],
       revived: [], context: thorRun() });
   });
   vi.stubGlobal("fetch", fetchMock);

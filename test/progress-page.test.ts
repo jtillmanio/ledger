@@ -508,7 +508,8 @@ describe("order: the latest read first; completed carries its finish month (AC-4
     await run("r", 4, 1, { at: ["2026-04-01T04:00:00Z"] });
     const p = await q.progressRows(USER);
     expect(p.middle.map(key)).toEqual(["series:new", "run:r", "series:old", "series:undated", "series:zero"]);
-    expect(p.middle.map((r) => r.lastOn)).toEqual(["2026-05-01", "2026-04-01", "2026-03-02", null, null]);
+    // The last read orders the rows; no screen shows it, so it isn't answered (task 6.50).
+    for (const r of p.middle) expect(r).not.toHaveProperty("lastOn");
   });
 
   it("completed rows carry the Eastern month of their last finish and are ordered by it, newest first", async () => {

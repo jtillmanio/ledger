@@ -323,7 +323,7 @@ describe("Add issues, opened from a comics note (AC-3)", () => {
       if (body?.dryRun) return Response.json({ matches: [], taken: [] });
       if (init?.method === "DELETE") return Response.json({ ok: true, context: run() });
       return Response.json({
-        ok: true, after: 1, created: [5001], restored: [], skipped: [], newIssues: [], revived: [],
+        ok: true, after: 1, created: [5001], restored: [], skipped: [], revived: [],
         note: inserts++ === 0 ? 3 : null, context: run(),
       });
     });
