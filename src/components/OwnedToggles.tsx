@@ -29,7 +29,7 @@ export const COPIES_ID = "copies";
 /** A copy's write refused for a reason a retry won't change: a name in use, or a toggle with several copies. Its message is the route's. */
 export class CopyRefused extends UndoRefused {}
 
-/** One write to `/api/books/owned` (tasks 5.17, 5.53), answering its body. Throws `CopyRefused` on a 409, and when it didn't save. */
+/** One write to `/api/books/owned` (tasks 5.17, 5.53), answering its body. Throws `CopyRefused` on a 409 with words, a plain error on any other failure. */
 export async function sendCopies<T>(method: "POST" | "PATCH", body: unknown): Promise<T> {
   const res = await fetch("/api/books/owned", {
     method,

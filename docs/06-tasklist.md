@@ -731,7 +731,7 @@ with the task that first reads it.
 |  | 6.67 → TASK-357 | The add and copy Undo tests catch a break | S | _From the test audit (3 P1, 1 P2); Check agreed by the owner 2026-12-26_ | — |
 |  | 6.68 → TASK-358 | The Calibre sync tests catch a break | S | _From the test audit (3 P1, 2 P2); Check agreed by the owner 2026-12-26_ | — |
 |  | 6.69 → TASK-359 | A word count reads the same everywhere | M | _From the tech debt review (TD-22, D-281); Check proposed_ | — |
-|  | 6.70 → TASK-360 | A refused undo says why | M | _From the tech debt review (TD-42, D-281); Check proposed_ | — |
+| ✅ | 6.70 → TASK-360 | A refused undo says why | M | _From the tech debt review (TD-42, D-281); Check proposed_ | — |
 |  | 6.71 → TASK-361 | The finished copy pass stops pinning its words to files | S | _From the tech debt review (TD-66, D-281); Check proposed_ | — |
 |  | 6.72 | The books load goes | M | _From the tech debt review (TD-48, D-281); waits for the end of the books month of running both; Check proposed_ | — |
 |  | 6.9 | Revisit the theme | M |  | — |

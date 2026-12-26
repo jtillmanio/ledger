@@ -1,7 +1,7 @@
 ---
 id: TASK-360
 title: 6.70 A refused undo says why
-status: In progress
+status: Review
 depends_on: []
 size: M
 model: sonnet
@@ -28,14 +28,14 @@ When an Undo can't be done, the message says why, for example that something has
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim):
+- [x] AC-1 (roadmap **Check:**, verbatim):
 (proposed; the owner agrees it by merging or edits it first)
 `npm test`: an undo the route refuses shows *Couldn't undo X* and, under
 it, the route's reason; one refused with no reason, or that never reached
 the server, shows the first line alone; and no status code or other
 internal wording is ever shown.
-- [ ] AC-2: Given an undo refused with a reason, a screen reader hears both lines once.
-- [ ] AC-3: Every reason that can be shown is listed in the PR, and each follows `docs/04-design.md` § 11.
+- [x] AC-2: Given an undo refused with a reason, a screen reader hears both lines once.
+- [x] AC-3: Every reason that can be shown is listed in the PR, and each follows `docs/04-design.md` § 11.
 
 ## Out of scope
 
@@ -57,6 +57,8 @@ internal wording is ever shown.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+None.
+
 ## Plan
 
 _Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
@@ -77,7 +79,7 @@ Test-audit findings: none to close. `E3-title-controls` (`WatchWrite.tsx`) is TA
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 FAIL(copy-pass) → R2 PASS | Spec R1 CHANGES (route sentences untested, OwnedToggles fallback, releases 404, PR list) → R2 APPROVE | Audit R1 PASS | Schema R1 APPROVE | UI PASS (throwaway spec on the test database at 390 and 1280, since ui-verifier can't sign in from a worktree)
 
 ## Blocked
 
@@ -85,7 +87,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 2
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 1
