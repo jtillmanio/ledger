@@ -21,11 +21,13 @@ read filters `deleted_at IS NULL`, and removing a placement soft-deletes it.
 | Comics catalog | `tracks`, `blocks`, `runs`, `run_tracks`, `prereqs`, `events`, `event_runs`, `editions`, `issues`, `run_issues`, `eras`, `creators`, `issue_credits`, `volume_rules` | Run ids are as the owner wrote them (2.5); an issue id is a slug of its label (2.11) |
 | Books catalog | `books`, `authors`, `book_series`, `releases`, `external_lists` | `external_lists` keeps raw text until resolved (2.7) |
 | Per user | `issue_progress` (per placement), `edition_progress`, `book_status`, `reading_plan`, `reading_settings`, `shelves`, `shelf_books`, `inbox` | Keyed `(user_id, entity_id)` (2.1) until 6.18; a new table has no `user_id` (D-91) |
+| Watch | `titles`, `seasons`, `franchises`, `people`, `title_status`, `season_status`, `watch_events` and their join tables | Catalog, state and log for films and shows (2.20); no `user_id` (D-91) |
+| Music | `artists`, `albums`, `album_tracks`, `artist_follows`, `album_status`, `album_track_status`, `listen_events` | The same shape (2.21); no `user_id` (D-91) |
 | Logs | `read_events` | Append-only; a reread is a new row with `reread_of` (1.5) |
-| Caches | `metron_cache`, `hardcover_cache` | Rebuildable API responses |
+| Caches | `metron_cache`, `hardcover_cache`, `musicbrainz_cache` | Rebuildable API responses |
 | Users | `users` | One row today (§ If you add a second reader, in the architecture) |
 
-32 tables in `src/db/schema.ts`, migrations `0000` to `0013`. Count them again
+73 tables in `src/db/schema.ts`, migrations `0000` to `0061`. Count them again
 from the schema, not from here.
 
 ```mermaid

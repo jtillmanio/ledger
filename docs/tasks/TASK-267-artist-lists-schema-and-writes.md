@@ -2,7 +2,7 @@
 id: TASK-267
 title: 9.8 Artist lists by genre, Someday, and genres you approve (2 of 6) — the tables, the backlog and Someday reads, and the list writes
 status: Ready
-depends_on: [TASK-266, TASK-230]
+depends_on: [TASK-266, TASK-230, TASK-363]
 size: M
 model: opus
 autonomy: attended
@@ -33,6 +33,7 @@ The database holds your genre lists with their artists in your order, an artist'
 - `docs/03-data-model.md` § 4.1's 9.8 row says *Built* with the migration number, and § 2.21 gains the lists (D-242, D-243); `docs/DIAGRAMS.md` § 1 is redrawn.
 - Decisions: D-37, D-91, D-227, D-242, D-243. Rules: `.claude/rules/schema.md`. Hard rules 2, 3, 4 and 7.
 - *From TASK-266 (9.8, PR #505):* the frames draw *+ New list* (`musicbacklog`, and *+ New list…* in Someday's *Put on a list* and the genre picker): a list is a new genre of yours (D-243), but no 9.8 part names the write that creates, renames or deletes a list. The frames draw the lists by name (Hip hop, Metal, Post-hardcore) pending question 2.
+- *From the architecture review (D-282):* this waits for TASK-363 (6.76). A move on an artist list calls its function (`src/lib/order.ts`) and writes the positions 1 to N, instead of copying `listen_queue`'s range shift.
 
 ## Acceptance criteria
 
