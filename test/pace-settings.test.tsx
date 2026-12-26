@@ -58,6 +58,13 @@ async function hold(ms: number) {
   });
 }
 
+// Task 6.69 (TASK-359, D-281 (4)): the card keeps the drawn decimal where every other screen drops it.
+describe("the pace card's words a year (task 6.69, AC-1)", () => {
+  it("prints 3.0M for 3,038,625 words", () => {
+    expect(container.querySelector(".pace-card b.mono")!.textContent).toBe("3.0M");
+  });
+});
+
 describe("a pace save drops the router cache (TASK-153, AC-2)", () => {
   it("a held + sends one PATCH, and the cache is dropped once, after that save succeeds", async () => {
     await hold(1500);
