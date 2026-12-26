@@ -50,11 +50,6 @@ export function coveredAreas(jobs) {
   return [...new Set([...labels].flatMap((l) => l.split("+")))].sort();
 }
 
-/** True when a CI run's browser suite passed every project of every area. */
-export function ranEveryProject(jobs) {
-  return coveredAreas(jobs) === "every";
-}
-
 /**
  * The earlier run on this PR that lets a push skip the browser suite and the
  * build (D-145), or null. `runs` are the PR branch's successful CI runs,

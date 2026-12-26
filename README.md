@@ -66,7 +66,6 @@ design/
 
 etl/
   extract.py       Sheets export + sidecar CSVs -> normalized CSVs, with an unresolved report
-  volumes.py       proposes a volume year for labels written without one
   enrich_comics.py Metron backfill: dates, covers, label proposals, story titles, credits
   views.sql        every formula column from the workbook, as Postgres views
   load.ps1         psql loader for Windows, idempotent

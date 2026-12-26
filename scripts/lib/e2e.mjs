@@ -99,8 +99,8 @@ export const E2E_FEEL = ["w360-light", "w412-light", "w768-light", "w1024-light"
 // Every spec belongs to one area (roadmap 0.15, task 0.15): the part of the
 // app it checks. A medium's area is its own screens; `shared` is the shell,
 // the thumb bar, the status control, Add books, settings, the sheets and every
-// other control more than one medium uses. Watch, music and games have no
-// specs yet: their areas are where 8.8, 9.3 and 10.1 land.
+// other control more than one medium uses. Music and games have no specs yet:
+// their areas are where 9.3 and 10.1 land.
 export const AREAS = ["books", "comics", "watch", "music", "games", "shared"];
 
 // A spec says its area in one line of its own text, `// @area: comics`, so

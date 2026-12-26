@@ -9,7 +9,6 @@ export function e2eScope(eventName: string | undefined, payload: EventPayload): 
 export type CiJob = { name: string; conclusion: string | null };
 export type CiRun = { id: number; head_sha: string };
 export function coveredAreas(jobs: CiJob[]): "every" | string[] | null;
-export function ranEveryProject(jobs: CiJob[]): boolean;
 export function greenFullRunToReuse<R extends CiRun>(
   runs: R[],
   world: {

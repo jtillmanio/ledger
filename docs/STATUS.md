@@ -143,7 +143,7 @@ bring the built screens and the navigation in line with it (D-177, D-178).
 
 - `etl/extract.py`, `etl/enrich_comics.py`, `etl/enrich_books.py`
   (Hardcover), `etl/calibre.py`, `etl/calibre_sync.py` (the two-way sync,
-  4.4), `etl/volumes.py`, `etl/fandom_titles.py`, `etl/check_sidecars.py`,
+  4.4), `etl/fandom_titles.py`, `etl/check_sidecars.py`,
   `etl/check_role_outliers.py`, `etl/rebuild.ps1`/`.sh`, `etl/load.ps1`/`.sh`,
   the comics-only `etl/load-comics.ps1`/`.sh` (1.29), and `etl/views.sql`
 - `src/db/schema.ts` (46 tables, migrations through `0036_calibre_sync_reads`),
