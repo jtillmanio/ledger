@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import Sheet, { useSheetClose } from "@/components/Sheet";
 import { useUndo } from "@/components/Undo";
 import { useBookWrite } from "@/components/useBookWrite";
+import { KeptParked, useParkedRow } from "@/components/useParkedRow";
 import { destinationOf, targetName, undoAdd, type Target } from "@/lib/book-add";
 import type { AddBooksResult, AddedEntry } from "@/db/writes";
 
@@ -25,9 +26,6 @@ export type ParkedRowBook = {
 const targetOf = (to: string): Target => (to === "someday" ? { kind: "someday" } : to === "on_deck" ? { kind: "on_deck" } : { kind: "period", period: to });
 
 const NOT_WRITTEN = "Couldn't plan it.";
-
-/** The review's verb buttons, in page order: the next row's first verb, else *Done reviewing*, take focus when a row folds or leaves. */
-const VERBS = ".parked-row .parked-verbs button, .parked-done button";
 
 /**
  * One row of the parked review (task 5.15, TASK-111, D-105; mockup `parked`). The row's text is the page's
@@ -51,66 +49,25 @@ export default function ParkedRow({ book, midRead, children }: {
   book: ParkedRowBook; midRead: boolean; children: React.ReactNode;
 }) {
   const write = useBookWrite();
-  const { push } = useUndo();
-  const [state, setState] = useState<"open" | "kept" | "gone">("open");
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const { state, busy, problem, row, keep, leave, reopen, save } = useParkedRow(book.title);
   const [sheet, setSheet] = useState<HTMLElement | null>(null);
   const planned = useRef(false);
-  const row = useRef<HTMLElement>(null);
-
-  /** The verb after this row's, else the one before, else the heading: focus never falls to the body. */
-  function handOffFocus() {
-    const all = [...document.querySelectorAll<HTMLElement>(VERBS)];
-    const mine = all.filter((b) => row.current?.contains(b));
-    const next = mine.length ? all[all.indexOf(mine.at(-1)!) + 1] ?? all[all.indexOf(mine[0]) - 1] : undefined;
-    (next ?? document.querySelector<HTMLElement>("h1"))?.focus();
-  }
-
-  function keep() {
-    handOffFocus();
-    setState("kept");
-    push({ label: "Kept parked", detail: book.title, undo: async () => setState("open") });
-  }
-
   /** Pick it back up, or Unlisted: one status write through `useBookWrite`, as the Library's controls do. */
-  async function status(to: "reading" | "unlisted") {
-    if (busy) return;
-    setBusy(true);
-    setProblem(null);
-    try {
-      const done = await write({
-        bookId: book.id, status: to, name: book.title, was: "parked",
-        onSaved: () => { handOffFocus(); setState("gone"); },
-        onUndone: () => setState("open"),
-      });
-      if ("refused" in done) setProblem(`Not saved: ${done.refused}.`);
-    } catch {
-      setProblem("Couldn't save that.");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const status = (to: "reading" | "unlisted") => save(async () => {
+    const done = await write({ bookId: book.id, status: to, name: book.title, was: "parked", onSaved: leave, onUndone: reopen });
+    return "refused" in done ? `Not saved: ${done.refused}.` : null;
+  });
 
   /** The sheet has closed and given focus back to Plan…: a planned row now leaves, focus moving on first. */
   function closed() {
     setSheet(null);
     if (!planned.current) return;
     planned.current = false;
-    requestAnimationFrame(() => { handOffFocus(); setState("gone"); });
+    requestAnimationFrame(leave);
   }
 
   if (state === "gone") return null;
-  if (state === "kept") {
-    return (
-      <article className="row book-row parked-row parked-kept">
-        <span className="rb">
-          <span className="row-title">{book.title}</span>
-          <span className="row-sub">Kept parked</span>
-        </span>
-      </article>
-    );
-  }
+  if (state === "kept") return <KeptParked name={book.title} />;
   return (
     <article ref={row} className="row book-row parked-row">
       {children}
@@ -129,7 +86,7 @@ export default function ParkedRow({ book, midRead, children }: {
       {problem && <span className="row-sub parked-problem" role="status">{problem}</span>}
       {sheet && (
         <Sheet heading={book.title} opener={sheet} onClose={closed}>
-          <PlanBody book={book} onPlanned={() => { planned.current = true; }} onUndone={() => setState("open")} />
+          <PlanBody book={book} onPlanned={() => { planned.current = true; }} onUndone={reopen} />
         </Sheet>
       )}
     </article>

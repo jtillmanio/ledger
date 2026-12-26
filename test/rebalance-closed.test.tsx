@@ -5,6 +5,7 @@
 // 18 Dec*, tied by `aria-describedby`, and a press sends nothing. On a year, *Even out the quarters* is off while
 // any quarter is closed, naming the last to open (the owner's choice at the plan). A sheet left open past an answer
 // that has changed shows the server's reason. The browser half is test/e2e/rebalance.spec.ts.
+import { readFileSync } from "node:fs";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -203,5 +204,72 @@ describe("a sheet left open past an answer that has changed (AC-4)", () => {
     posted = () => new Response("", { status: 500 });
     await press("next");
     expect(alert()).toBe("× Couldn't do that.");
+  });
+});
+
+// Task 6.59 (TD-41): the quarter's sheet and the year's list, save and refuse through the same code.
+describe.each([
+  { body: "quarter" as const, payload: () => quarterAnswer(null), actions: ["next", "on_deck", "keep"], sent: { action: "on_deck", period: "2026-Q4" },
+    decide: "keep", words: "Couldn't keep it.", failed: "Q4 2026" },
+  { body: "year" as const, payload: () => yearAnswer([null, null, null, null]), actions: ["next", "on_deck", "even", "accept"], sent: { action: "on_deck", year: 2027 },
+    decide: "accept", words: "Couldn't accept it.", failed: "2027" },
+])("the $body sheet, through the shared code (6.59)", ({ body, payload, actions, sent, decide, words, failed }) => {
+  it("draws its peers as one list of equal buttons, each described by its own title and line", async () => {
+    await open(body, payload());
+    expect([...container.querySelectorAll<HTMLElement>(".rb > .rb-opts > .rb-opt")].map((el) => el.dataset.action)).toEqual(actions);
+    for (const a of actions) {
+      expect(go(a).className, a).toBe("btn sec sm rb-go");
+      expect(described(go(a)), a).toBe(`${option(a).querySelector(".rb-title")!.textContent} ${delta(a)}`);
+    }
+    expect(container.querySelector(".sheet-cancel")!.textContent).toBe("Cancel");
+  });
+
+  it("a move is sent once, refreshes, closes and offers its Undo", async () => {
+    await open(body, payload());
+    await press("on_deck");
+    expect(posts()).toEqual([sent]);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(document.querySelector(".toast")!.textContent).toContain("Moved 1 book to On deck");
+  });
+
+  it("a decision that didn't save says so in its own words, and the sheet stays open", async () => {
+    await open(body, payload());
+    posted = () => new Response("", { status: 500 });
+    await press(decide);
+    expect(alert()).toBe(`× ${words}`);
+    expect(close).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("figures that can't be read offer only Close", async () => {
+    fetchMock.mockImplementationOnce(async () => new Response("", { status: 500 }));
+    await open(body, payload());
+    expect(alert()).toBe(`× Couldn't work out ${failed}'s figures. Close and try again.`);
+    expect([...container.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Close"]);
+  });
+});
+
+describe("written once (6.59, TD-40, TD-41)", () => {
+  const source = (name: string) => readFileSync(`src/components/${name}.tsx`, "utf8");
+  const times = (text: string, part: string) => text.split(part).length - 1;
+
+  it("one list, one read, one write and one pressed button in the rebalance sheets", () => {
+    const text = source("RebalanceSheet");
+    for (const part of ['className="rb-opts"', "fetch(`/api/plan/rebalance?", 'fetch("/api/plan/rebalance"', "setBusy(action)"]) {
+      expect(times(text, part), part).toBe(1);
+    }
+  });
+
+  it("both parked rows fold, leave and hand focus on through useParkedRow", () => {
+    for (const name of ["ParkedRow", "ParkedTitleRow"]) {
+      expect(source(name), name).toContain("useParkedRow(");
+      expect(source(name), name).not.toMatch(/querySelectorAll|"Kept parked"|setBusy/);
+    }
+  });
+
+  it("the dashboard's Also line marks through WatchMarkButton", () => {
+    expect(source("WatchNow")).toContain("<WatchMarkButton ");
+    expect(source("WatchNow")).not.toContain("markWatched");
   });
 });
