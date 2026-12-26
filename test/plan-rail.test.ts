@@ -9,13 +9,13 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";
-import { acceptedDay } from "../src/lib/format";
+import { acceptedDay, quarterName } from "../src/lib/format";
 
 // The year and quarter you're in count only the time left (task 5.21, D-203): today is fixed in 2026, so 2027's
 // capacities are whole quarters and stay so once 2027 comes.
 vi.mock("@/lib/finish-date", async (orig) => ({ ...(await orig<typeof import("../src/lib/finish-date")>()), today: () => "2026-06-15" }));
 import {
-  decisionState, dropReadout, evenOut, evenQuarters, firstQuarterOf, genreHue, handBlocks, HIT_SLACK, hitLift, kWords, labelFit, layoutColumn, layoutLane, periodName, planYear, quarterGroups, railName, roomAhead, stackLabel,
+  decisionState, dropReadout, evenOut, evenQuarters, firstQuarterOf, genreHue, handBlocks, HIT_SLACK, hitLift, kWords, labelFit, layoutColumn, layoutLane, planYear, quarterGroups, railName, roomAhead, stackLabel,
   stackName, stripFrame, type RailBook,
 } from "../src/lib/plan-rail";
 import { testSql, truncateAll } from "./db";
@@ -393,8 +393,8 @@ describe("the names (AC-3)", () => {
   });
 
   it("the period reads as the plan says it", () => {
-    expect(periodName("2027-Q4")).toBe("Q4 2027");
-    expect(periodName("2027")).toBe("2027");
+    expect(quarterName("2027-Q4")).toBe("Q4 2027");
+    expect(quarterName("2027")).toBe("2027");
   });
 
   it("a million words and over read as M, as the strip said them", () => {

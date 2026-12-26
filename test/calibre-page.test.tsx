@@ -5,7 +5,7 @@
 // line is *Calibre last synced N days ago* only past seven Eastern days, never before a run, and
 // never red. Settings links to the page.
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";
 import type { SyncReport } from "../src/db/calibre-sync";
 import { UndoProvider } from "../src/components/Undo";
@@ -165,11 +165,13 @@ describe("the stale-sync line (AC-3)", () => {
 
   it("the rendered line links to the Calibre page and is not red", async () => {
     const Line = (await import("../src/components/CalibreSyncLine")).default;
-    const html = renderToStaticMarkup(<Line ranAt="2026-11-07T17:00:00Z" now={now} />);
+    vi.useFakeTimers({ now, toFake: ["Date"] });
+    onTestFinished(() => { vi.useRealTimers(); });
+    const html = renderToStaticMarkup(<Line ranAt="2026-11-07T17:00:00Z" />);
     expect(html).toMatch(/<a [^>]*href="\/settings\/calibre"[^>]*>Calibre last synced 8 days ago<\/a>/);
     expect(html).not.toMatch(/danger|red|#[0-9a-f]{3,6}/i);
-    expect(renderToStaticMarkup(<Line ranAt="2026-11-09T17:00:00Z" now={now} />)).toBe("");
-    expect(renderToStaticMarkup(<Line ranAt={null} now={now} />)).toBe("");
+    expect(renderToStaticMarkup(<Line ranAt="2026-11-09T17:00:00Z" />)).toBe("");
+    expect(renderToStaticMarkup(<Line ranAt={null} />)).toBe("");
   });
 });
 

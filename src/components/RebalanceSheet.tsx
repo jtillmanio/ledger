@@ -224,11 +224,11 @@ export function QuarterRebalanceBody({ period }: { period: string }) {
  * not an error): a button that opens the Rebalance sheet over the shared `Sheet`. The plan page's capacity card
  * carries it; *Place them*'s closing card swaps its own sheet to `RebalanceBody` instead (D-34).
  */
-export default function RebalanceButton({ year, className = "btn sm" }: { year: number; className?: string }) {
+export default function RebalanceButton({ year }: { year: number }) {
   const [opener, setOpener] = useState<HTMLElement | null>(null);
   return (
     <>
-      <button type="button" className={className} data-rebalance={year} onClick={(e) => setOpener(e.currentTarget)}>
+      <button type="button" className="btn sm" data-rebalance={year} onClick={(e) => setOpener(e.currentTarget)}>
         Rebalance {year}
       </button>
       {opener && (

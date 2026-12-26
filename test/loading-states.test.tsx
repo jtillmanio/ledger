@@ -89,10 +89,10 @@ describe("loading states (task 0.9)", () => {
     for (const piece of hasNot) expect(html).not.toContain(piece);
   });
 
-  it("the four dashboard skeletons are exported, aria-hidden, and announce nothing themselves", async () => {
+  it("the three dashboard skeletons are exported, aria-hidden, and announce nothing themselves", async () => {
     const sk = await import("../src/components/Skeleton");
-    const four = [sk.TelecardSkeleton, sk.RunRowsSkeleton, sk.PlanRailSkeleton, sk.SeasonRowsSkeleton];
-    for (const Piece of four) {
+    const three = [sk.TelecardSkeleton, sk.RunRowsSkeleton, sk.PlanRailSkeleton];
+    for (const Piece of three) {
       const html = renderToStaticMarkup(<Piece />);
       expect(html).toMatch(/^<div [^>]*aria-hidden="true"/);
       // The route's <main> is busy and says "Loading" once; a piece never adds a second.

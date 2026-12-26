@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { UndoProvider } from "../src/components/Undo";
 import {
-  genreChipHref, libraryHref, ownedChipText, ownedChoices, parseSort, parseWas, reverseName, searchHref, sortChipName, sortChoices,
+  genreChipHref, libraryHref, ownedChipText, ownedChoices, parseSort, parseWas, searchHref, sortChipName, sortChoices,
 } from "../src/lib/library-sort";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }) }));
@@ -492,10 +492,4 @@ describe("the sort in the URL (AC-3)", () => {
     expect(sortChipName("finished", "desc")).toBe("Sort: Finished, most recent first");
   });
 
-  it("names the reverse by where it goes", () => {
-    expect(reverseName("length", "desc")).toBe("Longest first; reverse to shortest first");
-    expect(reverseName("length", "asc")).toBe("Shortest first; reverse to longest first");
-    expect(reverseName("title", "asc")).toBe("A–Z; reverse to Z–A");
-    expect(reverseName("finished", "desc")).toBe("Most recent first; reverse to oldest first");
-  });
 });

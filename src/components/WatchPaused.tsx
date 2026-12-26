@@ -7,8 +7,7 @@ import { titleHref } from "@/lib/watch-filters";
 /**
  * Paused, the watch dashboard's situation (task 8.7, TASK-196; FP-D12, MR-Q7; frames B1–B6): shows untouched for
  * more than four weeks, as grey rows with no nudge, each a show at its season (*S3 · last watched 14 Sep*), and
- * *Still here when you want them.* These are the dashboard's season rows, which `SeasonRowsSkeleton` is measured
- * against (TASK-197). Nothing when nothing is paused.
+ * *Still here when you want them.* Nothing when nothing is paused.
  */
 export default function WatchPaused({ rows, imageBase }: { rows: PausedRow[]; imageBase: string }) {
   if (rows.length === 0) return null;

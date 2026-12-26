@@ -3542,12 +3542,6 @@ h3.deck-genre .n{font-size:.6875rem;font-weight:500;color:var(--muted)}
 .pos-name:hover{text-decoration:underline;text-decoration-color:var(--faint-deco);text-underline-offset:3px}
 .pos-none{color:var(--muted)}
 .pos-ladder .mono{white-space:nowrap}
-/* Paused's rows as they load (SeasonRowsSkeleton, TASK-197): each bar its text's size, margins making up the
-   line it stands in for (the name's 24px link box, the 18px sub and note lines). */
-.sk-pcover{flex:none;width:36px;aspect-ratio:2/3;border-radius:var(--r-cover)}
-.sk-paused .paused-text{align-items:flex-start}
-.sk-pname{height:.9375rem;margin:4.5px 0}
-.sk-psub{height:.8125rem;margin:2.5px 0}
 .watch-year dl{flex-direction:row;gap:0}
 .watch-year dl>div{flex:1 1 0;min-width:0}
 .watch-side-col .tmdb-credit{margin-top:1.5rem}

@@ -70,9 +70,9 @@ export function markVerb(next: Upcoming | undefined, single: boolean) {
 }
 
 /** A verb whose screen doesn't exist yet: drawn in its slot, `aria-disabled`, with the reason as its title. */
-function Waiting({ label, reason, secondary }: { label: string; reason: string; secondary?: boolean }) {
+function Waiting({ label, reason }: { label: string; reason: string }) {
   return (
-    <button type="button" className={secondary ? "btn sec" : "btn"} aria-disabled="true" title={reason}>
+    <button type="button" className="btn" aria-disabled="true" title={reason}>
       <span className="verb-text">{label}</span>
     </button>
   );

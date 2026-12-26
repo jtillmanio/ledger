@@ -304,11 +304,6 @@ export function layoutLane(books: RailBook[], options: Omit<ColumnOptions, "capa
   return layoutColumn(bySize, { ...options, capacity: Infinity });
 }
 
-/** `Q1 2027`, or `2027` for a bare year. */
-export function periodName(period: string): string {
-  return quarterName(period);
-}
-
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** A quarter's last day as the pace line says it (task 5.27): `31 Dec` for `2026-Q4`, `30 Jun` for `2027-Q2`. */
@@ -329,7 +324,7 @@ export function paceText(pace: { period: string; left: number; fits: number }): 
  */
 export function railName(book: RailBook): string {
   return [book.title, `${kWords(book.words)} words${book.unplanned ? " left" : ""}`, ...(book.estimated ? ["estimated"] : []),
-    ...(book.unplanned ? ["not planned"] : []), periodName(book.period)].join(", ");
+    ...(book.unplanned ? ["not planned"] : []), quarterName(book.period)].join(", ");
 }
 
 /** A stack's accessible name: *3 books, 84k words*; of books in hand you didn't plan, *2 books in hand, not planned, 84k words left*. */

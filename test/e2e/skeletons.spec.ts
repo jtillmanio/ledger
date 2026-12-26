@@ -16,9 +16,8 @@ import { join } from "node:path";
 import { createElement, type ComponentType } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import PlanRail from "../../src/components/PlanRail";
-import WatchPaused from "../../src/components/WatchPaused";
 import {
-  BookRowsSkeleton, PlanRailSkeleton, RunRowsSkeleton, SeasonRowsSkeleton, TelecardSkeleton,
+  BookRowsSkeleton, PlanRailSkeleton, RunRowsSkeleton, TelecardSkeleton,
 } from "../../src/components/Skeleton";
 import type { RailBook } from "../../src/lib/plan-rail";
 import { hydrated } from "./helpers";
@@ -140,25 +139,6 @@ test.describe("at 360px", { tag: "@at-w390-light" }, () => {
     await stage(page, render(PlanRailSkeleton));
     const skeleton = [...(await boxes(page, ".planrail")), ...(await boxes(page, ".planrail .qstack"))];
     expectClose(skeleton, loaded, "plan rail");
-  });
-
-  test("the season rows skeleton is Paused's rows' size, row for row (TASK-197 AC-4)", async ({ page }) => {
-    await open(page, "/watch", "main:not([aria-busy])");
-    // The dashboard's season rows as WatchPaused draws them (a show at its season, last watched a day).
-    const paused = (id: string, name: string, n: number, day: string) => ({
-      id, name, season_id: `${id}-s${n}`, season_number: n, network: null, poster_path: null, last_touched: day,
-    });
-    await stage(page, `<div class="dash-side">${render(WatchPaused, { imageBase: "", rows: [
-      paused("tv-1", "The Expanse", 3, "2026-09-14"), paused("tv-2", "Mr. Robot", 2, "2026-08-30"),
-    ] })}</div>`);
-    const measure = async () => [
-      ...(await boxes(page, ".paused-list")), ...(await boxes(page, ".paused-list .paused-row")),
-      ...(await boxes(page, ".paused-list .paused-note")),
-    ];
-    const loaded = await measure();
-    expect(loaded.length, "a list, two rows and the note").toBe(4);
-    await stage(page, `<div class="dash-side">${render(SeasonRowsSkeleton, { rows: 2 })}</div>`);
-    expectClose(await measure(), loaded, "season rows");
   });
 });
 
