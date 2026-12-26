@@ -130,7 +130,8 @@ describe("the insert (AC-1)", () => {
     expect(r.rows[0].why).toBe("Already in 2 runs. Volume year filled from your map.");
     expect(r.rows[1].why).toBe("Already in 1 run.");
     const { body } = await post("empty", { labels: r.writes.map((w) => w.label), after: null });
-    expect(body.newIssues).toEqual([]);
+    // No screen reads which issues were new, so the answer doesn't carry them (task 6.50).
+    expect(body).not.toHaveProperty("newIssues");
     expect(await count("issues")).toBe(before);
     expect((await placementsOf("empty")).map((p) => p.issue_id)).toEqual(["thor-1966-335", "captain-america-1968-1"]);
   });
@@ -260,8 +261,9 @@ describe("nothing is written until confirm, and then all or nothing (AC-2)", () 
 
   it("gives a second label with a taken slug extract's -2, never the other label's row", async () => {
     await sql`INSERT INTO issues (id, label) VALUES ('x-men-1', 'X-Men #1')`;
-    const { body } = await post("empty", { labels: ["X Men #1", "X.Men #1"], after: null });
-    expect(body.newIssues).toEqual(["x-men-1-2", "x-men-1-3"]);
+    const { status } = await post("empty", { labels: ["X Men #1", "X.Men #1"], after: null });
+    expect(status).toBe(200);
+    expect((await placementsOf("empty")).map((p) => [p.issue_id, p.label])).toEqual([["x-men-1-2", "X Men #1"], ["x-men-1-3", "X.Men #1"]]);
   });
 });
 
@@ -280,8 +282,9 @@ describe("the transaction's edges", () => {
     await sql`INSERT INTO run_issues (run_id, sequence, issue_id) VALUES ('empty', 1, 'ghost-2')`;
     expect(await queries.catalogMatches(["Ghost #1", "Ghost #2"])).toEqual([]);
 
+    const before = await count("issues");
     const { body } = await post("empty", { labels: ["Ghost #1", "Ghost #2"], after: null });
-    expect(body.newIssues).toEqual([]);
+    expect(await count("issues")).toBe(before);
     expect(body.revived).toEqual(["ghost-1"]);
     expect(body.skipped).toEqual(["Ghost #2"]);
     const live = async () => Object.fromEntries((await sql`SELECT id, deleted_at IS NULL AS live FROM issues

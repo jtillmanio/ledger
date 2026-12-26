@@ -29,7 +29,7 @@ export const SETTABLE_STATUSES = ["to_read", "reading", "listening", "read", "dn
 /** The statuses a book may be parked from (task 5.15): on your list, not finished or given up. */
 export const PARKS_FROM: readonly string[] = ["to_read", "reading", "listening"];
 /** The one status a book may be set Unlisted from (task 5.15, D-105): the review lets a Parked book go. */
-export const UNLISTS_FROM: readonly string[] = ["parked"];
+const UNLISTS_FROM: readonly string[] = ["parked"];
 /** A read in progress (task 1.23): one state at a time, by eye or by ear. Each
  * carries the start (1.17), and switching between them keeps it. */
 export const IN_PROGRESS: readonly string[] = ["reading", "listening"];
@@ -1546,8 +1546,6 @@ export type InsertResult =
     restored: { id: number; sequence: number }[];
     /** Labels already live in the run (a stale tab, D-9): left alone. */
     skipped: string[];
-    /** `issues` rows this insert created. */
-    newIssues: string[];
     /** Removed `issues` rows this insert brought back to place them; the undo removes them again. */
     revived: string[];
   }
@@ -1683,7 +1681,7 @@ export async function insertIssuesIntoRun(
     }
 
     await within?.(tx);
-    return { ok: true, after: p, created, restored, skipped, newIssues: newIssues.map((i) => i.id), revived } as const;
+    return { ok: true, after: p, created, restored, skipped, revived } as const;
   });
 }
 
@@ -2031,7 +2029,7 @@ const isRanked = (period: Period) => isQuarter(period) || period === "on_deck";
  * book has its one planned reread elsewhere. `addedAt` is the date added the row had (task 5.38c), put
  * back as it was: none for a row that had none, or a token answered before 5.38c.
  */
-export async function restoreToPlan(
+async function restoreToPlan(
   userId: string, bookId: string, period: Period, ordinal: number | null, outer?: Tx, reread = false,
   addedAt: string | null = null,
 ): Promise<boolean> {
@@ -3050,7 +3048,7 @@ async function restoreListenIn(tx: Tx, bookId: string, position: number): Promis
 /** The statuses that take a queued book off the listen queue on entering them
  * (owner, TASK-106's plan gate): starting the listen, finishing, giving up, and
  * parking it (task 5.15). */
-export const LEAVES_LISTEN_QUEUE: readonly string[] = ["listening", "read", "dnf", "parked"];
+const LEAVES_LISTEN_QUEUE: readonly string[] = ["listening", "read", "dnf", "parked"];
 
 export type ListenQueued = { position: number; added: boolean };
 

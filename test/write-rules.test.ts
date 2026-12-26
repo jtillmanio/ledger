@@ -53,6 +53,20 @@ describe("each rule is written once in writes.ts (AC-1)", () => {
     expect(unused).toEqual(KEPT);
   });
 
+  it("a value only its own module uses isn't exported (task 6.50, TD-19)", () => {
+    const own = {
+      "calibre-sync": ["CALIBRE_COLUMNS", "MAX_RECORDS"], "franchise-writes": ["isMembers"], queries: ["STARTED_GROUPS"],
+      "watch-queries": ["PAUSED_AFTER_DAYS", "UP_NEXT_ROWS", "SHEET_CAST", "FACET_LIMIT"],
+      "watch-writes": ["FILM_STATUSES", "SEASON_STATUSES", "SHOW_STATUSES"],
+      writes: ["UNLISTS_FROM", "restoreToPlan", "LEAVES_LISTEN_QUEUE", "setFollow"],
+    };
+    const exported = Object.entries(own).flatMap(([file, names]) => {
+      const text = code(`src/db/${file}.ts`);
+      return names.filter((n) => new RegExp(`export (?:const|(?:async )?function) ${n}\\b`).test(text));
+    });
+    expect(exported).toEqual([]);
+  });
+
   it("the match of a title and an author to a book", () => {
     expect(count(/lower\(b\.title\) = lower\(q\.title\) AND lower\(a\.name\) = lower\(q\.author\)/g)).toBe(1);
   });

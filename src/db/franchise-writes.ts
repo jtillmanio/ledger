@@ -382,7 +382,7 @@ function isFranchiseRow(v: unknown): v is FranchiseRow {
 }
 
 /** A franchise's titles as a write leaves them: each once, release 1…N, story order 1…M or null. */
-export function isMembers(v: unknown): v is Member[] {
+function isMembers(v: unknown): v is Member[] {
   if (!Array.isArray(v) || v.length > MAX_MEMBERS) return false;
   const ids = new Set<string>();
   const story: number[] = [];

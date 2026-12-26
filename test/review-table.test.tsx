@@ -56,7 +56,7 @@ beforeEach(() => {
     }
     if (method === "POST") {
       return Response.json({ ok: true, after: 13, created: [5001, 5002], restored: [{ id: 1009, sequence: 10 }],
-        skipped: [], newIssues: [], revived: [], context: thorRun() });
+        skipped: [], revived: [], context: thorRun() });
     }
     return Response.json({ ok: true, context: thorRun() });
   });
@@ -362,7 +362,7 @@ describe("a stale tab (the run changed since the review)", () => {
       const body = init?.body ? JSON.parse(init.body as string) : null;
       if (body?.dryRun) return Response.json({ matches: [] });
       return Response.json({ ok: true, after: 13, created: [5001], restored: [], skipped: [thor(401)],
-        newIssues: [], revived: [], context: thorRun() });
+        revived: [], context: thorRun() });
     });
     render();
     await type("Thor #400\nThor #401");
@@ -430,7 +430,7 @@ describe("the Always use switch (task 1.12, AC-3, AC-5)", () => {
     fetchMock.mockImplementation(async (_url: string, init?: RequestInit) => {
       const body = init?.body ? JSON.parse(init.body as string) : null;
       if (body?.dryRun) return Response.json({ matches: [] });
-      return Response.json({ ok: true, after: 13, created: [5001], restored: [], skipped: [], newIssues: [],
+      return Response.json({ ok: true, after: 13, created: [5001], restored: [], skipped: [],
         revived: [], rules: [{ series: "Captain America", year: 2004 }], context: thorRun() });
     });
     render();

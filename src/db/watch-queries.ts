@@ -27,7 +27,7 @@ const ENDED = [...ENDED_STATUSES];
  */
 
 /** Paused is a started show untouched for more than four weeks (FP-D12): 29 days is Paused, 28 is not. */
-export const PAUSED_AFTER_DAYS = 28;
+const PAUSED_AFTER_DAYS = 28;
 
 /**
  * A show's next season number, one rule on every screen (task 8.8, TASK-199; TASK-198's open question): the season
@@ -42,7 +42,7 @@ export const nextSeasonSql = (titleId: string, progress: string): string => `COA
   WHERE w.title_id = ${titleId} AND w.season_number >= 1 AND ws.status = 'watching'), ${progress}.next_season)`;
 
 /** Up next's slot shows five (frames B1–B6); the total counts the rest. */
-export const UP_NEXT_ROWS = 5;
+const UP_NEXT_ROWS = 5;
 
 /** One Now row: a show's season in flight, or a film being watched (owner, TASK-195's plan gate). The season
  * fields are NULL on a film; `started_on` is the Eastern day the season entered `watching`. */
@@ -612,7 +612,7 @@ export type TitleDetail = {
 };
 
 /** The top billed a sheet names (frame B20: *top cast*). */
-export const SHEET_CAST = 5;
+const SHEET_CAST = 5;
 
 /**
  * A film's or a show's sheet (task 8.4, TASK-191; F-29, design § 13): its facts, credits, record, a show's
@@ -741,7 +741,7 @@ export type WatchFacets = {
 };
 
 /** Each chip lists at most this many names, the most common first: the page's payload stays bounded (D-175). */
-export const FACET_LIMIT = 200;
+const FACET_LIMIT = 200;
 
 /**
  * The watch list's facets (task 8.3, TASK-188): over the whole list, not the filtered one, so choosing a chip
@@ -821,7 +821,7 @@ export type PersonTitle = {
 };
 
 /** A person's page (task 8.10): who, and the titles in your watchlist crediting them. */
-export type PersonPage = { id: string; tmdb_id: number; name: string; titles: PersonTitle[] };
+export type PersonPage = { id: string; name: string; titles: PersonTitle[] };
 
 /**
  * A person's page (task 8.10, TASK-206; F-54, frame B31): the person and every live title in the watchlist that
@@ -833,7 +833,7 @@ export type PersonPage = { id: string; tmdb_id: number; name: string; titles: Pe
  */
 export async function watchPerson(id: string): Promise<PersonPage | null> {
   const [row] = await sql<PersonPage[]>`
-    SELECT p.id, p.tmdb_id, p.name,
+    SELECT p.id, p.name,
            COALESCE((
              SELECT json_agg(json_build_object(
                       'role', c.role, 'id', t.id, 'kind', t.kind, 'name', t.name, 'release_year', t.release_year,
