@@ -467,6 +467,13 @@ describe("what Calibre owns of a book (D-87, D-90)", () => {
       JOIN read_events r ON r.book_id = b.id WHERE b.calibre_id = 8`)
       .toEqual([{ book_type: "Fan Fiction", finished_on: "2019-07-01", finished_on_precision: "approximate" }]);
   });
+
+  it("a new book's read with a day Calibre calls approximate, a month and year, stays approximate", async () => {
+    await sync(payloadOf([{ calibreId: 9, title: "Elantris", authors: ["Brandon Sanderson"], read: true, dateRead: "2019-03-01", precision: "approximate" }]));
+    expect(await sql`SELECT r.finished_on::text, r.finished_on_precision, s.finished_on_precision AS status_precision
+      FROM books b JOIN read_events r ON r.book_id = b.id JOIN book_status s ON s.book_id = b.id WHERE b.calibre_id = 9`)
+      .toEqual([{ finished_on: "2019-03-01", finished_on_precision: "approximate", status_precision: "approximate" }]);
+  });
 });
 
 describe("a new book's page count (D-130)", () => {
@@ -926,6 +933,24 @@ describe("a date changed on either side: the side that changed wins (task 4.4c, 
       ]);
       expect(changesFor(second, 51)).toEqual([{ field: "date read", from: day("2026-03-01"), to: day("2026-03-04") }]);
       expect(outFor(second, 51, "#date_read")).toEqual([]);
+    });
+
+    it("of two reads, Calibre's date re-dates the latest finish, not the row logged last", async () => {
+      // Logged after the 2026 read, so it has the higher id and the earlier finish.
+      await finished("jonathan-strange", "2025-01-10", "text");
+      const first = await sync(payloadOf(records));
+      await sync(payloadOf(after(first, 51, { dateRead: "2026-03-04", precision: "exact" })));
+      expect((await readsOf("jonathan-strange")).map((r) => r.finished_on)).toEqual(["2025-01-10", "2026-03-04"]);
+    });
+
+    it("a Calibre date before the read's start is noted, and the sync still runs", async () => {
+      await sql`UPDATE read_events SET started_on = '2026-02-20', started_on_precision = 'exact' WHERE book_id = 'jonathan-strange'`;
+      const first = await sync(payloadOf(records));
+      const second = await sync(payloadOf(after(first, 51, { dateRead: "2026-01-15", precision: "exact" })));
+      expect(second.report.notes).toEqual(["Jonathan Strange: Calibre's Date read 2026-01-15 is before the read's start; the Ledger's written"]);
+      expect((await readsOf("jonathan-strange")).map((r) => r.finished_on)).toEqual(["2026-03-01"]);
+      expect(changesFor(second, 51)).toEqual([]);
+      expect(outFor(second, 51, "#date_read")).toEqual([["2026-01-15", "2026-03-01"]]);
     });
 
     it("a Calibre year alone re-dates to its July 1st, approximate, as extract reads one; a year in step changes nothing", async () => {

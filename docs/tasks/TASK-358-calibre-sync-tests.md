@@ -1,14 +1,14 @@
 ---
 id: TASK-358
 title: 6.68 The Calibre sync tests catch a break
-status: Ready
+status: In progress
 depends_on: []
 size: S
 model: sonnet
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: cb0b652b
 ---
 
 # TASK-358 — 6.68 The Calibre sync tests catch a break
@@ -66,6 +66,16 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 ## Plan
 
 _Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+
+Approved in advance by the owner ("approve plan with recommendations", 2026-12-26).
+
+1. Make each break, run every vitest file that imports the sync or its route (14 files; nothing else can see a change to `calibre-sync.ts`). Done: U6-cs-author-change and U6-cs-owned-wanted are already caught.
+2. Add one test each to `test/calibre-sync.test.ts` for U6-cs-latestreadid, U6-cs-month-precision and U6-cs-start-after; see each fail with its break.
+3. Add the `Fixed:` lines to `docs/review/test-audit.md`.
+
+Files: `test/calibre-sync.test.ts`, `docs/review/test-audit.md`, this file, plus the roadmap and task list ticks. No app code.
+
+Test-audit findings: the five in the table.
 
 ## Review log
 
