@@ -725,6 +725,7 @@ describe("the latest read is the latest finish (task 1.17c)", () => {
     const { redate } = await res.json();
     expect((await bookRead.DELETE(req("/api/progress/book/read", "DELETE", { redate }))).status).toBe(200);
     expect(await status("wok")).toMatchObject({ on: "2024-03-10", precision: "exact" });
+    { const no = await bookRead.DELETE(req("/api/progress/book/read", "DELETE", { redate })); expect([no.status, await no.json()]).toEqual([409, { error: "The read has changed since." }]); }
   });
 });
 
