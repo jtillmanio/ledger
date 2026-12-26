@@ -202,7 +202,7 @@ describe("a book changed since the draft (AC-6)", () => {
 
 describe("the undo refuses once something has changed, and changes nothing", () => {
   const cases: [string, () => Promise<unknown>][] = [
-    ["a book moved on", () => w.movePlan(USER, "a", Q1, "2026-Q4")],
+    ["a book moved on", () => w.planMove(USER, "a", Q1, "2026-Q4")],
     ["a book it gave a status is planned again", () => w.placeInPlan(USER, "unlisted", "2028")],
     ["a To read book was finished in the quarter", () => w.saveBookStatus(USER, { bookId: "a", status: "read", finish: { on: "2026-12-19", precision: "exact" } })],
     ["the Unlisted book was started", () => sql`UPDATE book_status SET status = 'reading' WHERE book_id = 'unlisted'`],

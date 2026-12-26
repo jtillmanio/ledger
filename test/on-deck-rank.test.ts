@@ -88,7 +88,7 @@ describe("the roadmap Check's npm test half (AC-1)", () => {
   it("three books put On deck in turn hold 1-3; the third to first keeps 1-3 in the new order", async () => {
     await putOnDeck("a", "b", "c");
     expect(await deck()).toEqual(["a:1", "b:2", "c:3"]);
-    expect(await w.moveToTop(USER, "c", "on_deck")).toBe(true);
+    expect(await w.moveInQuarter(USER, "c", "on_deck", 1)).toBe(1);
     expect(await deck()).toEqual(["c:1", "a:2", "b:3"]);
   });
 

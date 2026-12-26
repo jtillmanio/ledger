@@ -555,7 +555,7 @@ describe("the Check: a quarter past capacity hatches exactly the words past it (
   it("moving the last hatched book to the top renders it plain and leaves the quarter's total unchanged", async () => {
     const before = await rail();
     const total = before.quarters[0].plannedWords;
-    expect(await w.moveToTop(USER, "f6", "2027-Q1")).toBe(true);
+    expect(await w.moveInQuarter(USER, "f6", "2027-Q1", 1)).toBe(1);
     const after = await rail();
     expect(after.quarters[0].plannedWords).toBe(total);
     expect(ids(after.doc, '[data-period="2027-Q1"] button.qb')[0]).toBe("f6");

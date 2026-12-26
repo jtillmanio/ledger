@@ -281,7 +281,7 @@ describe("the take-back and its undo (AC-3)", () => {
 
   it("takes book 3 from where it is now On deck, and its undo puts it back there", async () => {
     const { change } = await finish("mb2");
-    await w.moveToTop(USER, "mb3", "on_deck");
+    await w.moveInQuarter(USER, "mb3", "on_deck", 1);
     const res = await takeBack(change.decked);
     expect(res.status).toBe(200);
     const { decked: taken } = await res.json();
@@ -325,7 +325,7 @@ describe("the take-back and its undo (AC-3)", () => {
 describe("what places nothing (AC-4)", () => {
   it("book 3 already On deck keeps its ordinal and gets no second row", async () => {
     await w.placeInPlan(USER, "mb3", "on_deck");
-    await w.moveToTop(USER, "mb3", "on_deck");
+    await w.moveInQuarter(USER, "mb3", "on_deck", 1);
     const body = await finish("mb2");
     expect(await deck()).toEqual(["mb3:1", "x:2", "y:3"]);
     expect(body.change.decked).toBeNull();

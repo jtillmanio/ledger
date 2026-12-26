@@ -155,17 +155,17 @@ describe("the plan helpers keep every quarter 1…N (roadmap 1.7 check)", () => 
   it("moving Q1's #2 to Q2 leaves Q1 at 1–2 and makes it Q2's 2", async () => {
     for (const id of ["a", "b", "c"]) await w.placeInPlan(USER, id, "2027-Q1");
     await w.placeInPlan(USER, "d", "2027-Q2");
-    expect(await w.movePlan(USER, "b", "2027-Q1", "2027-Q2")).toBe(true);
+    expect(await w.planMove(USER, "b", "2027-Q1", "2027-Q2")).not.toBeNull();
     expect(await quarter("2027-Q1")).toEqual([["a", 1], ["c", 2]]);
     expect(await quarter("2027-Q2")).toEqual([["d", 1], ["b", 2]]);
   });
 
   it("moving a quarter book to 2027 gives it a null ordinal, to on_deck its end, and closes the gap", async () => {
     for (const id of ["a", "b", "c", "d"]) await w.placeInPlan(USER, id, "2027-Q1");
-    await w.movePlan(USER, "a", "2027-Q1", "2027");
+    await w.planMove(USER, "a", "2027-Q1", "2027");
     expect(await rowOf("a")).toEqual([["2027", null]]);
     expect(await quarter("2027-Q1")).toEqual([["b", 1], ["c", 2], ["d", 3]]);
-    await w.movePlan(USER, "c", "2027-Q1", "on_deck");
+    await w.planMove(USER, "c", "2027-Q1", "on_deck");
     expect(await rowOf("c")).toEqual([["on_deck", 1]]);
     expect(await quarter("2027-Q1")).toEqual([["b", 1], ["d", 2]]);
   });
@@ -173,9 +173,9 @@ describe("the plan helpers keep every quarter 1…N (roadmap 1.7 check)", () => 
   it("moving from a year into a quarter appends it, and a move from where the book isn't writes nothing", async () => {
     await w.placeInPlan(USER, "a", "2027-Q1");
     await w.placeInPlan(USER, "b", "2027");
-    expect(await w.movePlan(USER, "b", "2027", "2027-Q1")).toBe(true);
+    expect(await w.planMove(USER, "b", "2027", "2027-Q1")).not.toBeNull();
     expect(await quarter("2027-Q1")).toEqual([["a", 1], ["b", 2]]);
-    expect(await w.movePlan(USER, "c", "2027", "2027-Q1")).toBe(false);
+    expect(await w.planMove(USER, "c", "2027", "2027-Q1")).toBeNull();
     expect(await quarter("2027-Q1")).toEqual([["a", 1], ["b", 2]]);
   });
 
@@ -192,11 +192,17 @@ describe("the plan helpers keep every quarter 1…N (roadmap 1.7 check)", () => 
 
   it("move to top on Q1's #2 gives a contiguous 1–2 with it first", async () => {
     for (const id of ["a", "b"]) await w.placeInPlan(USER, id, "2027-Q1");
-    expect(await w.moveToTop(USER, "b", "2027-Q1")).toBe(true);
+    expect(await w.moveInQuarter(USER, "b", "2027-Q1", 1)).toBe(1);
     expect(await quarter("2027-Q1")).toEqual([["b", 1], ["a", 2]]);
     for (const id of ["c", "d"]) await w.placeInPlan(USER, id, "2027-Q1");
-    await w.moveToTop(USER, "d", "2027-Q1");
+    await w.moveInQuarter(USER, "d", "2027-Q1", 1);
     expect(await quarter("2027-Q1")).toEqual([["d", 1], ["b", 2], ["a", 3], ["c", 4]]);
+  });
+
+  it.each(["2027-Q1", "on_deck"] as const)("position 1 puts the third book of %s first and the rest keep their order (task 6.50)", async (period) => {
+    for (const id of ["a", "b", "c", "d"]) await w.placeInPlan(USER, id, period);
+    expect(await w.moveInQuarter(USER, "c", period, 1)).toBe(1);
+    expect(await quarter(period)).toEqual([["c", 1], ["a", 2], ["b", 3], ["d", 4]]);
   });
 
   it("a reorder rewrites the quarter 1…N, and refuses a list that isn't exactly the quarter's books", async () => {
@@ -215,7 +221,7 @@ describe("the plan helpers keep every quarter 1…N (roadmap 1.7 check)", () => 
       await Promise.all([
         w.reorderQuarter(USER, "2027-Q1", ["c", "b", "a"]),
         w.reorderQuarter(USER, "2027-Q1", ["b", "a", "c"]),
-        w.moveToTop(USER, "c", "2027-Q1"),
+        w.moveInQuarter(USER, "c", "2027-Q1", 1),
       ]);
       const got = await quarter("2027-Q1");
       expect(got.map(([, n]) => n)).toEqual([1, 2, 3]);
@@ -225,7 +231,7 @@ describe("the plan helpers keep every quarter 1…N (roadmap 1.7 check)", () => 
     await Promise.all([
       w.placeInPlan(USER, "d", "2027-Q1"),
       w.placeInPlan(USER, "e", "2027-Q1"),
-      w.movePlan(USER, "a", "2027-Q1", "2027-Q2"),
+      w.planMove(USER, "a", "2027-Q1", "2027-Q2"),
     ]);
     expect((await quarter("2027-Q1")).map(([, n]) => n)).toEqual([1, 2, 3, 4]);
   });
@@ -292,7 +298,7 @@ describe("Add books' On deck (AC-1, AC-4)", () => {
 
   it("refuses the undo when the book has moved since, and changes nothing", async () => {
     const added = await (await post({ item: HAND, destination: { kind: "on_deck" } })).json();
-    await w.movePlan(USER, "piranesi-susanna-clarke", "on_deck", "2027-Q1");
+    await w.planMove(USER, "piranesi-susanna-clarke", "on_deck", "2027-Q1");
     const undo = await del({ destination: added.destination, created: added.created, added: added.added, statused: added.statused });
     expect(undo.status).toBe(409);
     expect(await rowOf("piranesi-susanna-clarke")).toEqual([["2027-Q1", 1]]);

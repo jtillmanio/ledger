@@ -1511,49 +1511,6 @@ export async function removeIssueFromRun(runId: string, issueId: string) {
     .where(and(eq(runIssues.runId, runId), eq(runIssues.issueId, issueId), isNull(runIssues.deletedAt)));
 }
 
-/**
- * Put an issue at `sequence` in a run. When the issue already has a placement
- * here that was soft-deleted, that row is restored and moved (S-07): the
- * (run_id, issue_id) and (run_id, sequence) slots are full-table unique, so a
- * second row could not be inserted beside it, and the old row must not be
- * hard-deleted to make room. Placements at or after `sequence` shift up by one,
- * deleted ones too, so a restore later never lands on an occupied slot. Their
- * ids do not change, so every read mark stays on its issue (task 0.8a).
- * Returns false when the issue is already live in the run and nothing changed.
- */
-export async function addIssueToRun(
-  runId: string,
-  issueId: string,
-  sequence: number,
-  placement: { type?: string; notes?: string | null } = {},
-): Promise<boolean> {
-  return db.transaction(async (tx) => {
-    // Deliberately unfiltered: the soft-deleted row is the one to restore.
-    const [existing] = await tx
-      .select()
-      .from(runIssues)
-      .where(and(eq(runIssues.runId, runId), eq(runIssues.issueId, issueId)));
-    if (existing && existing.deletedAt === null) return false;
-
-    // (run_id, sequence) is DEFERRABLE INITIALLY DEFERRED (migration 0007), so
-    // one "sequence + 1" may pass through a taken slot mid-statement (R0-15).
-    await tx
-      .update(runIssues)
-      .set({ sequence: sql`${runIssues.sequence} + 1` })
-      .where(and(eq(runIssues.runId, runId), gte(runIssues.sequence, sequence)));
-
-    if (existing) {
-      await tx
-        .update(runIssues)
-        .set({ sequence, deletedAt: null, ...placement })
-        .where(and(eq(runIssues.runId, runId), eq(runIssues.issueId, issueId)));
-    } else {
-      await tx.insert(runIssues).values({ runId, issueId, sequence, ...placement });
-    }
-    return true;
-  });
-}
-
 /** What a Metron search said about one label (task 1.3b). */
 export type MetronFacts = { metronId: number; coverDate: string | null; coverUrl: string | null };
 
@@ -1963,18 +1920,13 @@ async function insertPlan(userId: string, bookId: string, period: Period, outer:
  * Move a book from `from` to `to`: `from` closes its gap, and a quarter or On
  * deck `to` takes it at the end. A book already in `to` just leaves `from`. False,
  * writing nothing, when the book isn't in `from`. Throws `ClosedQuarter`, writing nothing, when the
- * book would join a quarter not open yet (task 5.34); leaving one is always allowed.
- */
-export async function movePlan(userId: string, bookId: string, from: Period, to: Period, outer?: Tx): Promise<boolean> {
-  return shiftPlan(userId, bookId, from, to, outer, true);
-}
-
-/**
- * `movePlan`, with the open-quarter check (`check`) or without it, for an undo putting a book back (task 5.34). A book
- * joining `to` is stamped (`stamp`, task 5.38c), unless the move is *Even out*'s or its undo's, which redistribute the
+ * book would join a quarter not open yet (task 5.34); leaving one is always allowed. An undo putting a book
+ * back, and the preview's rolled-back move, pass `check` false and are never refused.
+ *
+ * A book joining `to` is stamped (`stamp`, task 5.38c), unless the move is *Even out*'s or its undo's, which redistribute the
  * same books and keep each row's date added; a book already in `to` keeps that row's.
  */
-async function shiftPlan(
+async function movePlan(
   userId: string, bookId: string, from: Period, to: Period, outer: Tx | undefined, check: boolean, stamp = true,
 ) {
   if (from === to) return false;
@@ -2039,18 +1991,6 @@ export async function moveInQuarter(userId: string, bookId: string, period: Peri
     order.splice(target - 1, 0, bookId);
     await reorderQuarter(userId, period, order, tx);
     return target;
-  });
-}
-
-/** *Move to top*: the book becomes its quarter's (or On deck's) 1 and the rest follow in order. False when it isn't there. */
-export async function moveToTop(userId: string, bookId: string, period: Period, outer?: Tx): Promise<boolean> {
-  return inPlan(userId, outer, async (tx) => {
-    const top = await tx.update(readingPlan).set({ ordinal: 0 })
-      .where(and(planRow(userId, bookId, period), sql`${readingPlan.ordinal} IS NOT NULL`))
-      .returning({ bookId: readingPlan.bookId });
-    if (top.length === 0) return false;
-    await closeGap(tx, userId, period);
-    return true;
   });
 }
 
@@ -2190,7 +2130,7 @@ async function movePlanEnd(userId: string, bookId: string, from: PlanEnd, to: Pl
     }
     const there = all.find((r) => r.period === to);
     if (there && there.reread !== reread) return null;
-    await shiftPlan(userId, bookId, from, to, tx, check);
+    await movePlan(userId, bookId, from, to, tx, check);
     return { bookId, from, to, placed: !there, prior: [prior(left)], ...flag };
   });
 }
@@ -2814,7 +2754,7 @@ async function layOut(
   for (const { bookId, period } of wanted) {
     const from = was.get(bookId)!;
     // The same books redistributed: each keeps its date added (task 5.38c).
-    if (from !== period && !(await shiftPlan(userId, bookId, from, period, tx, check, false))) {
+    if (from !== period && !(await movePlan(userId, bookId, from, period, tx, check, false))) {
       throw new Error(`layOut: ${bookId} couldn't move from ${from} to ${period}`);
     }
   }
@@ -5538,34 +5478,26 @@ function followRow(tx: Tx, userId: string, kind: FollowKind, id: string): Follow
   }
 }
 
-/**
- * Sets how you follow a series, a subseries, an author, a universe or a shelf
- * (task 2.2c, D-108; 2.2h): `reading`, `tracking` or `off` (*Not following* on
- * an `AUTO_KINDS` kind, D-117) writes its row; `null` deletes it (*Not
- * following* on an author or a shelf, and the undo of a first `off`). Answers
- * the state it had, `null` for no row, which is the undo: `setFollow(…, prior)`
- * puts back exactly what was there, row or no row. One transaction. Whether the
- * thing may be followed, and whether `off` fits its kind, are the caller's
- * (`followable`, the route; the tables' CHECKs refuse `off` on an author or a
- * shelf); nothing here infers *Reading* from reads.
- */
-export async function setFollow(
-  userId: string, kind: FollowKind, id: string, state: FollowValue | null,
-): Promise<FollowValue | null> {
-  return (await setFollowPass(userId, kind, id, state)).prior;
-}
-
 /** What a follow was before a write: its state (`null` for no row) and its reread pass's day (`null` for none). */
 export type FollowPrior = { prior: FollowValue | null; priorFrom: string | null };
 
 /**
- * `setFollow` with a reread pass (task 5.50, D-227 (4)): as `setFollow`, and `pass` sets the pass's day on a
+ * Sets how you follow a series, a subseries, an author, a universe or a shelf
+ * (task 2.2c, D-108; 2.2h): `reading`, `tracking` or `off` (*Not following* on
+ * an `AUTO_KINDS` kind, D-117) writes its row; `null` deletes it (*Not
+ * following* on an author or a shelf, and the undo of a first `off`). Whether the
+ * thing may be followed, and whether `off` fits its kind, are the caller's
+ * (`followable`, the route; the tables' CHECKs refuse `off` on an author or a
+ * shelf); nothing here infers *Reading* from reads.
+ *
+ * `pass` sets the reread pass's day (task 5.50, D-227 (4)) on a
  * series, subseries or universe follow: `start` stores today (Eastern, D-67), which *Reread* writes with
  * `reading`; `{ from }` stores that day or none, which is how an undo puts back the one it had. Left out, the
  * day stays as it is: *Reading* keeps it, and *On hold* (`tracking`) keeps it too, a paused pass. `off` (*Not
  * following*) always clears it, ending the pass; `null` drops the row and its day with it. Answers the state
- * and the day it had, the undo's `setFollowPass(…, prior, { from: priorFrom })`, in one transaction. A pass on
- * an author or a shelf is the caller's to refuse (the route); here it is ignored, as those tables have none.
+ * (`null` for no row) and the day it had, the undo's `setFollowPass(…, prior, { from: priorFrom })`, in one
+ * transaction. A pass on an author or a shelf is the caller's to refuse (the route); here it is ignored, as
+ * those tables have none.
  */
 export async function setFollowPass(
   userId: string, kind: FollowKind, id: string, state: FollowValue | null, pass?: FollowPass,

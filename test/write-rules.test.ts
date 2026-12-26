@@ -2,7 +2,7 @@
 // src/db/writes.ts, so two copies can't come to disagree. The first half reads the source; the rest runs the rules
 // against the TEST database: which book an add's title and author mean, and what a status write takes out of the
 // plan and puts back.
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";
 import { testSql, truncateAll } from "./db";
@@ -39,6 +39,19 @@ describe("each rule is written once in writes.ts (AC-1)", () => {
     .replace(/\/\*[\s\S]*?\*\//g, " ").replace(/(^|\s)\/\/.*$/gm, " ").replace(/\s+/g, " ");
   const source = code("src/db/writes.ts");
   const count = (re: RegExp, text = source) => [...text.matchAll(re)].length;
+
+  it("no function is exported that nothing in src/ calls (task 6.50): a test must prove the code the app runs", () => {
+    // Kept without a caller until the owner says whether a screen will take one issue out of a run (TD-07).
+    const KEPT = ["removeIssueFromRun"];
+    const rest = readdirSync("src", { recursive: true, encoding: "utf8" })
+      .map((f) => `src/${f.replaceAll("\\", "/")}`)
+      .filter((f) => /\.tsx?$/.test(f) && f !== "src/db/writes.ts").map(code).join(" ");
+    const names = [...source.matchAll(/export (?:async )?function (\w+)/g)].map((m) => m[1]);
+    expect(names.length).toBeGreaterThan(50);
+    // Its own declaration is one mention in writes.ts; a call there is another.
+    const unused = names.filter((n) => count(new RegExp(`\\b${n}\\b`, "g")) < 2 && !new RegExp(`\\b${n}\\b`).test(rest));
+    expect(unused).toEqual(KEPT);
+  });
 
   it("the match of a title and an author to a book", () => {
     expect(count(/lower\(b\.title\) = lower\(q\.title\) AND lower\(a\.name\) = lower\(q\.author\)/g)).toBe(1);

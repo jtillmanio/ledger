@@ -128,7 +128,7 @@ describe("a Read book planned for a reread (AC-1, data)", () => {
 
   it("marking it read again logs a second read with reread_of, leaves no reread row, and keeps the first read", async () => {
     await planReread();
-    await w.moveToTop(USER, "r", "2027-Q2");
+    await w.moveInQuarter(USER, "r", "2027-Q2", 1);
     // *Read again*: Reading, then Read with a finish.
     const again = await w.saveBookStatus(USER, { bookId: "r", status: "reading" }, SPRING);
     expect(again?.unplanned).toEqual([]);
@@ -164,7 +164,7 @@ describe("a Read book planned for a reread (AC-1, data)", () => {
 
   it("the finish's undo puts the reread row back at its place, through the route", async () => {
     await planReread();
-    await w.moveToTop(USER, "r", "2027-Q2");
+    await w.moveInQuarter(USER, "r", "2027-Q2", 1);
     expect((await statusPost({ bookId: "r", status: "reading" })).status).toBe(200);
     const res = await statusPost({ bookId: "r", status: "read", finish: { mode: "today" } });
     expect(res.status).toBe(200);
