@@ -57,35 +57,43 @@ beforeAll(async () => {
 afterAll(async () => { await appSql.end(); await sql.end(); });
 
 const move = (to: string) => ({ bookId: "b", from: "2027", to, placed: false, prior: [{ period: "2027", ordinal: null }] });
-/** Every way a plan route takes a period, with `p` in its place: [route, method, query or body, what it takes]. */
-const ASKS: [string, string, (p: string) => string | object, "year" | "quarter" | "either"][] = [
-  ["", "PATCH", (p) => ({ bookId: "b", period: p, to: 1 }), "quarter"],
-  ["", "POST", (p) => ({ bookId: "b", from: "2027", to: p }), "either"],
-  ["", "DELETE", (p) => ({ move: move(p) }), "either"],
-  ["", "GET", (p) => `firstYear=${p}`, "year"],
-  ["", "GET", (p) => `unplaced=${p}`, "year"],
-  ["", "GET", (p) => `bookId=b&from=2027&to=${p}`, "either"],
-  ["close", "DELETE", (p) => ({ move: move(p) }), "either"],
-  ["draft", "GET", (p) => `period=${p}`, "quarter"],
-  ["draft", "POST", (p) => ({ period: p, books: [{ id: "b" }] }), "quarter"],
-  ["draft", "DELETE", (p) => ({ undo: { moves: [move(p)], statused: [], promoted: [], unparked: [], readBefore: [] } }), "either"],
-  ["filters", "GET", (p) => `target=${p}`, "either"],
-  ["look-back", "GET", (p) => `period=${p}`, "quarter"],
-  ["planned", "POST", (p) => ({ period: p }), "quarter"],
-  ["planned", "DELETE", (p) => ({ period: p }), "quarter"],
-  ["rebalance", "GET", (p) => `period=${p}`, "quarter"],
-  ["rebalance", "GET", (p) => `year=${p}`, "year"],
-  ["rebalance", "POST", (p) => ({ action: "keep", period: p }), "quarter"],
-  ["rebalance", "POST", (p) => ({ action: "accept", year: Number(p) }), "year"],
-  ["rebalance", "DELETE", (p) => ({ undo: { kind: "keep", period: p } }), "quarter"],
-  ["rebalance", "DELETE", (p) => ({ undo: { kind: "moves", moves: [move(p)] } }), "either"],
-  ["rebalance", "DELETE", (p) => ({ undo: { kind: "even", layout: { year: 2027, rows: [{ bookId: "b", period: p, ordinal: 1 }] } } }), "quarter"],
-  ["recipe", "GET", (p) => `period=${p}`, "quarter"],
-  ["search", "GET", (p) => `target=${p}&q=book`, "either"],
-  ["series", "GET", (p) => `series=s&period=${p}`, "quarter"],
-  ["series", "POST", (p) => ({ series: "s", period: p, quarter: ["b"], year: [] }), "quarter"],
-  ["suggestions", "GET", (p) => `target=${p}`, "either"],
-  ["surprise", "GET", (p) => `period=${p}&seed=1`, "quarter"],
+/** What a route says to a period it can't read, word for word as before the rule had one home (AC-2). */
+const QUARTER = "period is a quarter, like 2027-Q1";
+const THIS_QUARTER = "period is a quarter, like 2026-Q4";
+const TARGET = "target is a year or a quarter, like 2027 or 2027-Q2";
+const YEAR = "year is a year, like 2027";
+const UNDO = "undo is what POST answered";
+const MOVE = "move is what POST answered: { bookId, from, to, placed, prior: [{ period, ordinal }] }";
+/** Every way a plan route takes a period, with `p` in its place: [route, method, query or body, what it takes, what
+ * it says to a bad one]. */
+const ASKS: [string, string, (p: string) => string | object, "year" | "quarter" | "either", string][] = [
+  ["", "PATCH", (p) => ({ bookId: "b", period: p, to: 1 }), "quarter", "period is a quarter, like 2027-Q1, or on_deck"],
+  ["", "POST", (p) => ({ bookId: "b", from: "2027", to: p }), "either", "from and to are periods: 2027-Q1, 2027, on_deck or someday"],
+  ["", "DELETE", (p) => ({ move: move(p) }), "either", MOVE],
+  ["", "GET", (p) => `firstYear=${p}`, "year", "firstYear is a year, like 2027"],
+  ["", "GET", (p) => `unplaced=${p}`, "year", "unplaced is a year, like 2027"],
+  ["", "GET", (p) => `bookId=b&from=2027&to=${p}`, "either", "to is a period: 2027-Q1, 2027, on_deck or someday"],
+  ["close", "DELETE", (p) => ({ move: move(p) }), "either", MOVE],
+  ["draft", "GET", (p) => `period=${p}`, "quarter", QUARTER],
+  ["draft", "POST", (p) => ({ period: p, books: [{ id: "b" }] }), "quarter", QUARTER],
+  ["draft", "DELETE", (p) => ({ undo: { moves: [move(p)], statused: [], promoted: [], unparked: [], readBefore: [] } }), "either", UNDO],
+  ["filters", "GET", (p) => `target=${p}`, "either", TARGET],
+  ["look-back", "GET", (p) => `period=${p}`, "quarter", QUARTER],
+  ["planned", "POST", (p) => ({ period: p }), "quarter", QUARTER],
+  ["planned", "DELETE", (p) => ({ period: p }), "quarter", QUARTER],
+  ["rebalance", "GET", (p) => `period=${p}`, "quarter", THIS_QUARTER],
+  ["rebalance", "GET", (p) => `year=${p}`, "year", YEAR],
+  ["rebalance", "POST", (p) => ({ action: "keep", period: p }), "quarter", THIS_QUARTER],
+  ["rebalance", "POST", (p) => ({ action: "accept", year: Number(p) }), "year", YEAR],
+  ["rebalance", "DELETE", (p) => ({ undo: { kind: "keep", period: p } }), "quarter", UNDO],
+  ["rebalance", "DELETE", (p) => ({ undo: { kind: "moves", moves: [move(p)] } }), "either", UNDO],
+  ["rebalance", "DELETE", (p) => ({ undo: { kind: "even", layout: { year: 2027, rows: [{ bookId: "b", period: p, ordinal: 1 }] } } }), "quarter", UNDO],
+  ["recipe", "GET", (p) => `period=${p}`, "quarter", QUARTER],
+  ["search", "GET", (p) => `target=${p}&q=book`, "either", TARGET],
+  ["series", "GET", (p) => `series=s&period=${p}`, "quarter", QUARTER],
+  ["series", "POST", (p) => ({ series: "s", period: p, quarter: ["b"], year: [] }), "quarter", QUARTER],
+  ["suggestions", "GET", (p) => `target=${p}`, "either", TARGET],
+  ["surprise", "GET", (p) => `period=${p}&seed=1`, "quarter", QUARTER],
 ];
 
 describe("a period with no such year", () => {
@@ -95,7 +103,7 @@ describe("a period with no such year", () => {
     const res = await mod[method](typeof sent === "string"
       ? new Request(`http://test/api/plan?${sent}`)
       : new Request("http://test/api/plan", { method, body: JSON.stringify(sent) }));
-    return res.status;
+    return { status: res.status, error: (await res.json().catch(() => ({}))).error };
   }
 
   it("the list below names every plan route that takes one", () => {
@@ -104,14 +112,14 @@ describe("a period with no such year", () => {
     expect([...new Set(ASKS.map(([name]) => name))].sort()).toEqual(takes);
   });
 
-  it.each(ASKS)("plan/%s %s (row %#) is a 400 that writes nothing", async (name, method, send, takes) => {
+  it.each(ASKS)("plan/%s %s (row %#) is a 400 that says why and writes nothing", async (name, method, send, takes, says) => {
     const before = await rows();
-    for (const p of ["0000", "0000-Q1"]) {
-      expect(await ask(name, method, send(p)), p).toBe(400);
+    for (const p of ["0000", "0000-Q1", "nope"]) {
+      expect(await ask(name, method, send(p)), p).toEqual({ status: 400, error: says });
     }
     expect(await rows()).toBe(before);
     // The same ask with a real one isn't a 400, so it was the period that was refused.
     const now = quarterOf(today());
-    expect(await ask(name, method, send(takes === "year" ? now.slice(0, 4) : now)), "a real period").not.toBe(400);
+    expect((await ask(name, method, send(takes === "year" ? now.slice(0, 4) : now))).status, "a real period").not.toBe(400);
   });
 });
