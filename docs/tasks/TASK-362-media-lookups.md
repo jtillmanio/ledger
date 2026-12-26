@@ -1,7 +1,7 @@
 ---
 id: TASK-362
 title: 6.74 A new medium is missed nowhere
-status: Draft
+status: Ready
 depends_on: []
 size: S
 model: sonnet

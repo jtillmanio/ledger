@@ -1,7 +1,7 @@
 ---
 id: TASK-363
 title: 6.76 Moving an item in a list is one function
-status: Draft
+status: Ready
 depends_on: []
 size: M
 model: opus
