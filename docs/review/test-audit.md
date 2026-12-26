@@ -164,18 +164,21 @@ A tick does not mean a file was proven sound:
 - Files: `test/calibre-sync.test.ts`; break at `src/db/calibre-sync.ts:650`
 - Evidence: D-87: Calibre's changed author replaces the Ledger's on a matched book. With the break: 73 passed, 0 failed (baseline 73 passed).
 - Fix: Change the Calibre author on a matched book and assert it.
+- Fixed: PR #628, test/own-title.test.ts "a book whose name you never typed follows Calibre as now"
 
 ### U6-cs-latestreadid
 
 - Files: `test/calibre-sync.test.ts`; break at `src/db/calibre-sync.ts:960`
 - Evidence: title says re-dates the latest read; the fixture book has one read, so picking the oldest finish/newest row can't be told apart. With the break: 73 passed, 0 failed (baseline 73 passed).
 - Fix: Two reads; assert only the latest is re-dated.
+- Fixed: PR #628, test/calibre-sync.test.ts "of two reads, Calibre's date re-dates the latest finish, not the row logged last"
 
 ### U6-cs-month-precision
 
 - Files: `test/calibre-sync.test.ts`; break at `src/db/calibre-sync.ts:493`
 - Evidence: a Calibre month-and-year finish on a created book must stay approximate. With the break: 73 passed, 0 failed (baseline 73 passed).
 - Fix: Month-only finish on a created book; expect approximate.
+- Fixed: PR #628, test/calibre-sync.test.ts "a new book's read with a day Calibre calls approximate, a month and year, stays approximate"
 
 ### U8-follow-undo-rating
 
@@ -574,12 +577,14 @@ A tick does not mean a file was proven sound:
 - Files: `test/calibre-sync.test.ts`; break at `src/db/calibre-sync.ts:986`
 - Evidence: a wanted copy must not go out as owned. With the break: 73 passed, 0 failed (baseline 73 passed).
 - Fix: A wanted-only copy; expect it not sent as owned.
+- Fixed: PR #628, test/book-copies.test.ts "neither a paste's review nor the sync's #owned counts it"
 
 ### U6-cs-start-after
 
 - Files: `test/calibre-sync.test.ts`; break at `src/db/calibre-sync.ts:915`
 - Evidence: a Calibre date before the read's start is noted, not a failed sync; no test has a started read. With the break: 73 passed, 0 failed (baseline 73 passed).
 - Fix: Started read with an earlier Calibre finish; expect a note, not a failure.
+- Fixed: PR #628, test/calibre-sync.test.ts "a Calibre date before the read's start is noted, and the sync still runs"
 
 ### U8-artist-update
 
