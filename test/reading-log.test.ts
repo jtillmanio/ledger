@@ -274,7 +274,7 @@ describe("undoing a status change (task 1.2)", () => {
   it("a bare status change's undo is refused once the status has moved on", async () => {
     const { change } = await (await setStatus({ bookId: "wok", status: "reading" })).json();
     await setStatus({ bookId: "wok", status: "dnf" });
-    expect((await undoStatus(change)).status).toBe(409);
+    { const no = await undoStatus(change); expect([no.status, await no.json()]).toEqual([409, { error: "The book has changed since." }]); }
     expect(await status("wok")).toMatchObject({ status: "dnf" });
   });
 
@@ -610,7 +610,7 @@ describe("a past read (roadmap 1.17c)", () => {
     const { logged } = await (await addPast({ bookId: "wok", finish: day("2019-06-01") })).json();
     await bookRead.POST(req("/api/progress/book/read", "POST", { bookId: "wok", readId: first.id, finish: day("2024-04-01") }));
     const before = [await log("wok"), await fullStatus("wok")];
-    expect((await undoPast(logged)).status).toBe(409);
+    { const no = await undoPast(logged); expect([no.status, await no.json()]).toEqual([409, { error: "The book's reads have changed since." }]); }
     expect([await log("wok"), await fullStatus("wok")]).toEqual(before);
   });
 
@@ -619,13 +619,13 @@ describe("a past read (roadmap 1.17c)", () => {
     const first = await (await addPast({ bookId: "wok", finish: day("2019-06-01") })).json();
     await addPast({ bookId: "wok", finish: day("2020-06-01") });
     let before = [await log("wok"), await fullStatus("wok")];
-    expect((await undoPast(first.logged)).status).toBe(409);
+    { const no = await undoPast(first.logged); expect([no.status, await no.json()]).toEqual([409, { error: "The book's reads have changed since." }]); }
     expect([await log("wok"), await fullStatus("wok")]).toEqual(before);
 
     const { logged } = await (await addPast({ bookId: "wok", finish: day("2021-06-01") })).json();
     await setStatus({ bookId: "wok", status: "dnf" });
     before = [await log("wok"), await fullStatus("wok")];
-    expect((await undoPast(logged)).status).toBe(409);
+    { const no = await undoPast(logged); expect([no.status, await no.json()]).toEqual([409, { error: "The book's reads have changed since." }]); }
     expect([await log("wok"), await fullStatus("wok")]).toEqual(before);
   });
 
@@ -638,7 +638,7 @@ describe("a past read (roadmap 1.17c)", () => {
     expect(change.backfilled).toEqual(expect.any(Number));
     await addPast({ bookId: "wok", finish: day("2020-06-01") });
     const before = [await log("wok"), await fullStatus("wok")];
-    expect((await rank.DELETE(req("/api/progress/book/rank", "DELETE", { change }))).status).toBe(409);
+    { const no = await rank.DELETE(req("/api/progress/book/rank", "DELETE", { change })); expect([no.status, await no.json()]).toEqual([409, { error: "The ranking has changed since." }]); }
     expect([await log("wok"), await fullStatus("wok")]).toEqual(before);
     expect(await readYears("wok")).toEqual([[2020, "text"], [2024, "text"]]);
   });
@@ -725,6 +725,7 @@ describe("the latest read is the latest finish (task 1.17c)", () => {
     const { redate } = await res.json();
     expect((await bookRead.DELETE(req("/api/progress/book/read", "DELETE", { redate }))).status).toBe(200);
     expect(await status("wok")).toMatchObject({ on: "2024-03-10", precision: "exact" });
+    { const no = await bookRead.DELETE(req("/api/progress/book/read", "DELETE", { redate })); expect([no.status, await no.json()]).toEqual([409, { error: "The read has changed since." }]); }
   });
 });
 
@@ -830,7 +831,7 @@ describe("which copy a listen was (task 5.53, TASK-281, D-249)", () => {
     expect((await undoCopy(copied)).status).toBe(200);
     expect(await log()).toEqual([{ ...read }]);
     // Undone once: the read no longer names what the write gave it.
-    expect((await undoCopy(copied)).status).toBe(409);
+    { const no = await undoCopy(copied); expect([no.status, await no.json()]).toEqual([409, { error: "The read has changed since." }]); }
   });
 
   it("a copy's Undo refuses once the read names another, or the copy it would go back to has gone", async () => {
@@ -870,7 +871,7 @@ describe("which copy a listen was (task 5.53, TASK-281, D-249)", () => {
     const { logged } = await (await add({ format: "audio", copyId: full })).json();
     expect(await copyOf(logged.readId)).toBe(full);
     const { copied } = await (await setCopy(logged.readId, dale)).json();
-    expect((await past("DELETE", { logged })).status).toBe(409);
+    { const no = await past("DELETE", { logged }); expect([no.status, await no.json()]).toEqual([409, { error: "The book's reads have changed since." }]); }
     await undoCopy(copied);
     expect((await past("DELETE", { logged })).status).toBe(200);
     expect(await log()).toHaveLength(1);

@@ -10,6 +10,7 @@ import { PLAN_LENGTH_WORDS, PLAN_LENGTHS, type PlanFilters, type PlanLength } fr
 import {
   type FilledSlot, RECIPE_KIND_WORDS, RECIPE_MAX_BOOKS, type RecipeKind, type RecipeSlot, sameRecipe, slotFilters, slotWord,
 } from "@/lib/plan-recipe";
+import { undoError } from "@/lib/undo-refusal";
 
 /** `GET /api/plan/recipe`'s answer: the recipe, the quarter's fill of it, and each genre slot's name. */
 type Recipe = { slots: RecipeSlot[]; fill: FilledSlot<RecipeFillBook>[]; names: Record<string, string> };
@@ -24,7 +25,8 @@ async function putRecipe(body: { slots: RecipeSlot[]; expect?: RecipeSlot[] }) {
   const res = await fetch("/api/plan/recipe", {
     method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
   });
-  if (!res.ok) throw new Error(`recipe PUT ${res.status}`);
+  // Only an undo (`expect`) can be refused with a reason the toast shows (task 6.70).
+  if (!res.ok) throw await undoError(res);
   return res.json() as Promise<{ before: RecipeSlot[]; after: RecipeSlot[] }>;
 }
 

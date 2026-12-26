@@ -3,6 +3,7 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useUndo } from "@/components/Undo";
+import { undoError } from "@/lib/undo-refusal";
 
 /** A position write's answer from `POST /api/progress/book/position`: what `DELETE` takes back. */
 type PositionChange = { bookId: string; prior: number | null; percent: number | null };
@@ -32,7 +33,7 @@ async function undoPosition(change: PositionChange): Promise<void> {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ change }),
   });
-  if (!res.ok) throw new Error(`position undo failed: ${res.status}`);
+  if (!res.ok) throw await undoError(res);
 }
 
 /** What the field holds as a position: a whole percent, null for an empty field, or undefined when it is neither. */

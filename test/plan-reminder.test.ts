@@ -136,7 +136,7 @@ describe("POST and DELETE /api/plan/planned (AC-3)", () => {
     expect(await call("DELETE", { period: "2027-Q1" })).toEqual({ status: 200, json: { ok: true } });
     expect(await planned()).toEqual([]);
     // Nothing left to undo: the second Undo changes nothing and says so.
-    expect((await call("DELETE", { period: "2027-Q1" })).status).toBe(409);
+    { const no = await call("DELETE", { period: "2027-Q1" }); expect([no.status, no.json]).toEqual([409, { error: "This quarter is no longer marked as planned." }]); }
   });
 
   it("a bare year, On deck and a closed 2027-Q2 each answer 400 and write nothing", async () => {

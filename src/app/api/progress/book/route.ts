@@ -121,7 +121,7 @@ export async function DELETE(req: Request) {
   if (!validChange(change)) return bad("change is a status write's answer");
   if (note !== undefined && !validNote(note, change.bookId)) return bad("note is the same book's note write's answer");
   if (!(await undoBookStatus(userId, change, note))) {
-    return NextResponse.json({ error: "the book has changed since" }, { status: 409 });
+    return NextResponse.json({ error: "The book has changed since." }, { status: 409 });
   }
   return NextResponse.json({ ok: true });
 }

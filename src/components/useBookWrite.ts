@@ -10,6 +10,7 @@ import type { FinishOffer } from "@/db/queries";
 import type { Decked, OnDeck } from "@/db/writes";
 import { deckChip, offerChips } from "@/lib/follow-offer";
 import type { Precision } from "@/lib/format";
+import { undoError } from "@/lib/undo-refusal";
 
 /** `unlisted` (task 1.21, D-86) is shown and undone to, never chosen: no button sets it. `parked`
  * (task 5.15, D-105) is *Park*'s, put away on purpose. */
@@ -125,7 +126,7 @@ export function useBookWrite() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ change: written.change, ...(note !== undefined && { note }) }),
       });
-      if (!back.ok) throw new Error("undo failed");
+      if (!back.ok) throw await undoError(back);
       // The read is gone: a sorter placing it closes, having written nothing, and so does its Follow… sheet.
       if (appended !== null) sorter?.cancel(appended);
       followOffer?.cancel(bookId);

@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useUndo } from "@/components/Undo";
+import { undoError } from "@/lib/undo-refusal";
 
 /**
  * The `sessionStorage` key that tells a shelf's page it was just made here (task 5.25): its heading then
@@ -94,7 +95,7 @@ export default function NewShelf({ primary = false, medium = "books" }: { primar
         detail: "a new shelf",
         undo: async () => {
           const gone = await fetch(`${api}/${encodeURIComponent(made.id)}`, { method: "DELETE" });
-          if (!gone.ok) throw new Error(`DELETE ${api} ${gone.status}`);
+          if (!gone.ok) throw await undoError(gone);
           if (window.location.pathname === page) router.replace(pages);
           else router.refresh();
         },

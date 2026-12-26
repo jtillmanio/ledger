@@ -99,7 +99,7 @@ describe("DNF with a reason (roadmap 5.5 check)", () => {
     const { change } = await dnf("plain");
     const reason = await setNote("plain", "first");
     await setNote("plain", "second");
-    expect((await undoStatus({ change, note: reason })).status).toBe(409);
+    { const no = await undoStatus({ change, note: reason }); expect([no.status, await no.json()]).toEqual([409, { error: "The book has changed since." }]); }
     expect(await row("plain")).toMatchObject({ status: "dnf", notes: "second" });
   });
 

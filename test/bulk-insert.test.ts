@@ -450,8 +450,8 @@ describe("the undo (AC-5)", () => {
     const { body: done } = await post("thor", { labels: [thor(400)], after: null });
     await post("thor", { labels: [thor(401)], after: 0 });
     const before = await tables();
-    const { status } = await undo("thor", { after: done.after, created: done.created, restored: done.restored });
-    expect(status).toBe(409);
+    const { status, body } = await undo("thor", { after: done.after, created: done.created, restored: done.restored });
+    expect([status, body]).toEqual([409, { error: "The run has changed since." }]);
     expect(await tables()).toEqual(before);
   });
 

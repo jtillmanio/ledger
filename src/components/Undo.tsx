@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { UndoRefused } from "@/lib/undo-refusal";
 
 // A finish's chip rows, loaded only when a toast carries an offer (task 2.2c; capped by 6.24): see ToastOffer.
 const ToastOffer = lazy(() => import("@/components/ToastOffer"));
@@ -84,6 +85,9 @@ type Toast = {
   offer?: OfferChip[];
   action?: UndoEntry["action"];
 };
+
+/** A route's refusal as the second line: the first line has said *Couldn't undo* already. */
+const reason = (said: string) => said.replace(/^Couldn't undo\. /, "");
 
 /** Entries leaving the stack without an undo: each one's `onEnd`, once. */
 function ended(entries: readonly UndoEntry[]) {
@@ -228,9 +232,10 @@ export function UndoProvider({ children }: { children: React.ReactNode }) {
     showTop();
     try {
       await top.undo();
-    } catch {
+    } catch (e) {
+      // A refusal says why under it (task 6.70); anything else is internal and isn't shown.
       present({ id: ++ids.current, label: `Couldn't undo ${top.label}.`,
-        until: Date.now() + UNDO_MS, undoable: false });
+        detail: e instanceof UndoRefused ? reason(e.message) : undefined, until: Date.now() + UNDO_MS, undoable: false });
     }
   }, [live, showTop, present, giveFocusBack]);
 

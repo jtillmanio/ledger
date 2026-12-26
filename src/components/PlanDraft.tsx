@@ -8,6 +8,7 @@ import { fillPlaces, settle } from "@/lib/plan-draft";
 import { kWords } from "@/lib/plan-rail";
 import { PLAN_LENGTH_WORDS, type PlanLength } from "@/lib/plan-filters";
 import { slotWord } from "@/lib/plan-recipe";
+import { UndoRefused } from "@/lib/undo-refusal";
 
 /** How many further seeds *Reshuffle* tries before it swaps a pick instead: two seeds can give the same draft. */
 const SEED_TRIES = 4;
@@ -43,7 +44,7 @@ const NOTHING: Shown = {
 };
 
 /** A refusal's own line, from a 409. */
-class Refused extends Error {
+class Refused extends UndoRefused {
   constructor(line: string, readonly books: string[] | null) {
     super(line);
   }

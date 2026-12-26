@@ -176,7 +176,7 @@ describe("Done reviewing (AC-1, AC-3)", () => {
     vi.setSystemTime(NOW);
     const { change } = await (await review.POST()).json();
     await sql`UPDATE reading_settings SET parked_reviewed_on = ${ago(-1)}`;
-    expect((await undo(change)).status).toBe(409);
+    { const no = await undo(change); expect([no.status, await no.json()]).toEqual([409, { error: "The review has changed since." }]); }
     expect((await stored()).on).toBe(ago(-1));
     for (const bad of [null, {}, { prior: null }, { prior: "yesterday", reviewedOn: TODAY }, { prior: null, reviewedOn: "2027-02-30" }]) {
       expect((await undo(bad)).status, JSON.stringify(bad)).toBe(400);

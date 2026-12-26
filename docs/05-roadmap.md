@@ -8850,7 +8850,7 @@ it is converted.
     status tab's heading; the Settings card still prints `3.0M`; and a test
     fails when a second formatter is written in `src/`.
 
-- ☐ 6.70 **A refused undo says why** · M. From the tech debt review (TD-42,
+- ☑ 6.70 **A refused undo says why** · M. From the tech debt review (TD-42,
   `docs/review/tech-debt.md`; owner, 2026-12-26, D-281). When an undo is
   refused the toast says only *Couldn't undo X*, though the route often sent
   the reason. The reason becomes the toast's second line.

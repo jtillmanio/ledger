@@ -9,6 +9,11 @@ import { UNDO_MS, UndoProvider, useUndo, type OfferChip, type UndoEntry } from "
 import { FollowOfferProvider, useFollowOffer } from "../src/components/FollowOffer";
 import RunSpine from "../src/components/IssueRow";
 import { deckChip, offerChips } from "../src/lib/follow-offer";
+import { undoError } from "../src/lib/undo-refusal";
+import { undoFranchiseChange } from "../src/lib/franchise-client";
+import { undoMove } from "../src/lib/plan-client";
+import { shelfWrite } from "../src/components/ShelfBooks";
+import { releasesCall } from "../src/components/releasesCall";
 
 // The spine refreshes on leaving once something is marked: a test has no router of its own.
 vi.mock("next/navigation", async (importOriginal) => ({
@@ -1120,5 +1125,66 @@ describe("the finish toast's On deck chip (task 5.36, TASK-216, D-218)", () => {
     fetchMock.mockResolvedValueOnce(new Response("{}", { status: 409 }));
     await act(async () => container.querySelector<HTMLButtonElement>(".toast-chip")!.click());
     expect(toast()!.textContent).toContain("Couldn't save On deck: The Hero of Ages.");
+  });
+});
+
+// Task 6.70: a refused undo says why, in the route's words, under the first line.
+describe("an undo that is refused says why", () => {
+  const refuse = async (error: Error) => {
+    act(() => root.render(<UndoProvider><Pusher entry={{ label: "x", undo: async () => { throw error; } }} /></UndoProvider>));
+    await push();
+    await pressUndo();
+  };
+  const answer = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
+
+  it("shows the route's reason under Couldn't undo, read once by a screen reader", async () => {
+    await refuse(await undoError(answer(409, { error: "The read has changed since." })));
+    expect(lines()).toEqual(["Couldn't undo x.", "The read has changed since."]);
+    const live = container.querySelectorAll("[aria-live], [role=status], [role=alert]");
+    expect(live).toHaveLength(1);
+    expect(live[0].textContent).toBe("Couldn't undo x.The read has changed since.");
+  });
+
+  it("says Couldn't undo once, though the route's sentence opens with it", async () => {
+    await refuse(await undoError(answer(409, { error: "Couldn't undo. Something has changed since." })));
+    expect(lines()).toEqual(["Couldn't undo x.", "Something has changed since."]);
+  });
+
+  it("shows the first line alone with no reason, no server or another status", async () => {
+    for (const error of [
+      await undoError(answer(409, {})),
+      await undoError(answer(409, { error: "  " })),
+      await undoError(new Response("<html>", { status: 409 })),
+      await undoError(answer(500, { error: "connect ECONNREFUSED" })),
+      await undoError(answer(404, { error: "not found" })),
+      new TypeError("Failed to fetch"),
+    ]) {
+      await refuse(error);
+      expect(lines()).toEqual(["Couldn't undo x."]);
+    }
+  });
+
+  it("a releases undo carries the reason a 404 gives too", async () => {
+    fetchMock.mockImplementation(async () => answer(404, { error: "That book is back already." }));
+    await expect(releasesCall("POST", {})).rejects.toEqual(expect.objectContaining({ name: "UndoRefused", message: "That book is back already." }));
+  });
+
+  it("shared undo helpers carry the reason a 409 gives, and nothing from a 500", async () => {
+    const reason = "The shelf has changed since.";
+    const undos: (() => Promise<unknown>)[] = [
+      () => undoFranchiseChange({}),
+      () => undoMove({} as Parameters<typeof undoMove>[0]),
+      async () => {
+        fetchMock.mockImplementationOnce(async () => answer(200, { change: {} }));
+        const made = await shelfWrite("s", {});
+        await made.undo();
+      },
+    ];
+    for (const undo of undos) {
+      fetchMock.mockImplementation(async () => answer(409, { error: reason }));
+      await expect(undo()).rejects.toEqual(expect.objectContaining({ name: "UndoRefused", message: reason }));
+      fetchMock.mockImplementation(async () => answer(500, { error: "boom" }));
+      await expect(undo()).rejects.toHaveProperty("name", "Error");
+    }
   });
 });

@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useUndo } from "@/components/Undo";
 import { KeptParked, useParkedRow } from "@/components/useParkedRow";
+import { undoError } from "@/lib/undo-refusal";
 
 /** What a row needs of its title: the toasts' and the labels' name, its kind, and whether it was begun. */
 export type ParkedRowTitle = { id: string; kind: "movie" | "tv"; name: string; midWay: boolean };
@@ -48,7 +49,7 @@ export default function ParkedTitleRow({ title, children }: { title: ParkedRowTi
         const undone = await fetch(url, {
           method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ change }),
         });
-        if (!undone.ok) throw new Error(undone.status === 409 ? "it has changed since" : "undo failed");
+        if (!undone.ok) throw await undoError(undone);
         reopen();
         router.refresh();
       },

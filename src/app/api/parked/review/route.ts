@@ -29,7 +29,7 @@ export async function DELETE(req: Request) {
   const change = (body as { change?: unknown } | null)?.change;
   if (!validChange(change)) return bad("change is a Done reviewing's answer");
   if (!(await undoParkedReviewed(userId, change))) {
-    return NextResponse.json({ error: "the review has changed since" }, { status: 409 });
+    return NextResponse.json({ error: "The review has changed since." }, { status: 409 });
   }
   return NextResponse.json({ ok: true });
 }

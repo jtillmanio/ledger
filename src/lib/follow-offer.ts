@@ -1,6 +1,7 @@
 import type { FollowChip, UndoEntry } from "@/components/Undo";
 import type { FinishOffer, FollowPassCount, Grouping } from "@/db/queries";
 import type { Decked, DeckedPrior, FollowKind, FollowState, FollowValue, OnDeck } from "@/db/writes";
+import { undoError } from "@/lib/undo-refusal";
 
 /**
  * Following from the client (task 2.2c, D-108; 2.2h, D-117): the *Follow…*
@@ -140,7 +141,7 @@ export function deckChip(onDeck: OnDeck, decked: Decked, then?: () => void): Fol
           const back = await fetch("/api/plan/decked", {
             method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ decked: taken }),
           });
-          if (!back.ok) throw new Error("undo failed");
+          if (!back.ok) throw await undoError(back);
           then?.();
         },
       };

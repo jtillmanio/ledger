@@ -1,4 +1,5 @@
 import type { MarkUndo } from "@/lib/mark";
+import { undoError } from "@/lib/undo-refusal";
 
 /** What a watch mark marks: a show's season (D-179: the season is the unit), or a film. */
 export type WatchTarget = { seasonId: string } | { titleId: string };
@@ -50,7 +51,7 @@ export async function markWatched(mark: WatchMark, undo: MarkUndo, refresh: () =
     label: mark.label,
     undo: async () => {
       const back = await send("DELETE", { change });
-      if (!back.ok) throw new Error(back.status === 409 ? "it has changed since" : "undo failed");
+      if (!back.ok) throw await undoError(back);
       refresh();
     },
   });

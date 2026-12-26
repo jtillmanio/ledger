@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useUndo } from "@/components/Undo";
+import { undoError } from "@/lib/undo-refusal";
 
 /**
  * *Done reviewing* (task 5.15, TASK-111, D-105; mockup `parked`): records the review on today's Eastern day
@@ -28,7 +29,7 @@ export default function ParkedDone({ parked }: { parked: number }) {
           const back = await fetch("/api/parked/review", {
             method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ change }),
           });
-          if (!back.ok) throw new Error(String(back.status));
+          if (!back.ok) throw await undoError(back);
           router.refresh();
         },
       });

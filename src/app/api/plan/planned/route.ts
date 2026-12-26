@@ -34,7 +34,7 @@ export async function DELETE(req: Request) {
   const period = await quarter(req);
   if (!period) return bad();
   if (!(await undoQuarterPlanned(period))) {
-    return NextResponse.json({ error: `${period} isn't recorded as planned` }, { status: 409 });
+    return NextResponse.json({ error: "This quarter is no longer marked as planned." }, { status: 409 });
   }
   return NextResponse.json({ ok: true });
 }

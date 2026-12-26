@@ -228,7 +228,7 @@ describe("the undos (AC-3)", () => {
     await film("movie-1");
     const watched = await ok({ titleId: "movie-1", status: "watched", watchedOn: "2026-10-01" });
     await ok({ titleId: "movie-1", rating: 4 });
-    expect((await undo(watched)).status).toBe(409);
+    { const no = await undo(watched); expect([no.status, no.body]).toEqual([409, { error: "This title has changed since." }]); }
 
     const rated = await ok({ titleId: "movie-1", rating: 3 });
     await ok({ titleId: "movie-1", status: "watched", rewatch: true }); // a rewatch: the row stays, the log moves on
@@ -236,7 +236,7 @@ describe("the undos (AC-3)", () => {
     const rewatch = await ok({ titleId: "movie-1", status: "watched", rewatch: true });
     await ok({ titleId: "movie-1", status: "watched", rewatch: true });
     const logged = await events();
-    expect((await undo(rewatch)).status).toBe(409);
+    { const no = await undo(rewatch); expect([no.status, no.body]).toEqual([409, { error: "This title has changed since." }]); }
     expect(await events()).toEqual(logged);
   });
 });

@@ -157,7 +157,7 @@ describe("POST /api/progress/book/position", () => {
   it("refuses an undo once the position has moved since (409), changing nothing", async () => {
     const { change } = await (await setAt("long", 40)).json();
     await setAt("long", 60);
-    expect((await undoAt(change)).status).toBe(409);
+    { const no = await undoAt(change); expect([no.status, await no.json()]).toEqual([409, { error: "The position has changed since." }]); }
     expect(await stored("long")).toBe(60);
     expect((await undoAt({ bookId: "long", prior: 40, percent: 400 })).status).toBe(400);
   });

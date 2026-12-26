@@ -157,21 +157,21 @@ export async function DELETE(req: Request) {
   if (typeof body === "object" && body !== null && "logged" in body) {
     if (!validLogged(body.logged)) return bad("logged is a past read's answer");
     if (!(await undoPastRead(userId, body.logged))) {
-      return NextResponse.json({ error: "the book's reads have changed since" }, { status: 409 });
+      return NextResponse.json({ error: "The book's reads have changed since." }, { status: 409 });
     }
     return NextResponse.json({ ok: true });
   }
   if (typeof body === "object" && body !== null && "copied" in body) {
     if (!validCopied(body.copied)) return bad("copied is a copy change's answer");
     if (!(await undoReadCopy(userId, body.copied))) {
-      return NextResponse.json({ error: "the read has changed since" }, { status: 409 });
+      return NextResponse.json({ error: "The read has changed since." }, { status: 409 });
     }
     return NextResponse.json({ ok: true });
   }
   const { redate } = body ?? {};
   if (!validRedate(redate)) return bad("redate is a re-date's answer");
   if (!(await undoBookRedate(userId, redate))) {
-    return NextResponse.json({ error: "the read has changed since" }, { status: 409 });
+    return NextResponse.json({ error: "The read has changed since." }, { status: 409 });
   }
   return NextResponse.json({ ok: true });
 }

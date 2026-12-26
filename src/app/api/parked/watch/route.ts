@@ -36,7 +36,7 @@ export async function DELETE(req: Request) {
   const change = typeof body === "object" && body !== null ? (body as Record<string, unknown>).change : undefined;
   if (!isRemoveChange(change)) return bad("change is an Off the watchlist answer");
   if (!(await undoRemoveParkedTitle(change))) {
-    return NextResponse.json({ error: "it has changed since" }, { status: 409 });
+    return NextResponse.json({ error: "This title has changed since." }, { status: 409 });
   }
   return NextResponse.json({ ok: true });
 }

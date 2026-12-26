@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useUndo } from "@/components/Undo";
 import type { AddedEntry } from "@/db/writes";
 import { undoAdd } from "@/lib/book-add";
+import { undoError } from "@/lib/undo-refusal";
 
 type Shelf = { id: string; name: string };
 
@@ -36,7 +37,7 @@ async function takeOff(bookId: string, shelfId: string): Promise<() => Promise<v
     const res = await fetch(`/api/shelves/${encodeURIComponent(shelfId)}`, {
       method: "PATCH", headers: JSON_HEADERS, body: JSON.stringify(body),
     });
-    if (!res.ok) throw new Error(`shelf PATCH ${res.status}`);
+    if (!res.ok) throw await undoError(res);
     return res.json() as Promise<{ change?: unknown }>;
   };
   const { change } = await call({ bookId, remove: true });

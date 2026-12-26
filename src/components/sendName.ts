@@ -1,12 +1,13 @@
 import type { NameChange } from "@/db/writes";
+import { UndoRefused } from "@/lib/undo-refusal";
 
 /** Why a name write was refused, in the route's words, and the field to say it under. */
-export class NameRefused extends Error {
+export class NameRefused extends UndoRefused {
   constructor(message: string, readonly field: "title" | "author") { super(message); }
 }
 
 /** The app answered and said no: its words, since trying again over a better connection won't help. */
-export class NameGone extends Error {}
+export class NameGone extends UndoRefused {}
 
 /** A name write (`/api/books/name`), or *Keep mine* (`/api/books/name/keep`): the change, for its undo, if it has one. */
 export async function sendName(method: "POST" | "DELETE", body: unknown, url = "/api/books/name"): Promise<NameChange | null> {

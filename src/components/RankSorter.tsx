@@ -6,6 +6,7 @@ import type { SortItem } from "@/components/ThisOrThat";
 import { useUndo, type OfferChip } from "@/components/Undo";
 import type { SorterRead } from "@/app/api/progress/book/rank/route";
 import type { RankChange } from "@/db/writes";
+import { undoError } from "@/lib/undo-refusal";
 
 // The sheet loads only when it opens, so it adds nothing to a route's first load (the performance budget).
 const ThisOrThat = lazy(() => import("@/components/ThisOrThat"));
@@ -52,7 +53,7 @@ async function call(method: "GET" | "POST" | "DELETE", url: string, body?: unkno
   const res = await fetch(url, {
     method, ...(body !== undefined && { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
   });
-  if (!res.ok) throw new Error(`${method} ${url} ${res.status}`);
+  if (!res.ok) throw await undoError(res);
   return res.json();
 }
 

@@ -10,6 +10,7 @@ import ReorderList, { type MoveResult, type ReorderRow } from "@/components/Reor
 import { useUndo } from "@/components/Undo";
 import type { ShelfRow } from "@/db/queries";
 import { MAX_FIELD } from "@/lib/book-parse";
+import { undoError } from "@/lib/undo-refusal";
 
 /**
  * A shelf's page, its client parts (task 5.1; TASK-095's routes). Every write
@@ -35,6 +36,7 @@ export async function shelfWrite(shelfId: string, body: unknown, api = BOOK_SHEL
       const { error } = await res.json().catch(() => ({ error: "" })) as { error?: string };
       if (error) throw new Refused(error);
     }
+    if ((b as { undo?: unknown }).undo && !res.ok) throw await undoError(res);
     if (!res.ok) throw new Error(`shelf PATCH ${res.status}`);
     return res.json() as Promise<{ change?: unknown }>;
   };
@@ -178,7 +180,7 @@ function ShelfMenu({ shelfId, name }: { shelfId: string; name: string }) {
       label: `Deleted ${name}`,
       undo: async () => {
         const res = await send({ undo: change });
-        if (!res.ok) throw new Error(`shelf undelete ${res.status}`);
+        if (!res.ok) throw await undoError(res);
         router.push(`/books/shelves/${encodeURIComponent(shelfId)}`);
       },
     });

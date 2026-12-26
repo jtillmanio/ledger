@@ -1,4 +1,5 @@
 import { FRANCHISES_API } from "@/lib/franchises";
+import { UndoRefused } from "@/lib/undo-refusal";
 
 /**
  * What the franchise screens send (task 8.5, TASK-194): one JSON write to the routes of TASK-193
@@ -23,7 +24,7 @@ export async function franchiseWrite(url: string, method: "POST" | "PATCH", body
  * something has moved since, so the toast says so. */
 export async function undoFranchiseChange(change: unknown): Promise<void> {
   const back = await franchiseWrite(FRANCHISES_API, "POST", { undo: change });
-  if (!back.ok) throw new Error(back.error ?? "Couldn't undo");
+  if (!back.ok) throw back.status === 409 && back.error ? new UndoRefused(back.error) : new Error(`undo ${back.status}`);
 }
 
 /** A franchise's write route. */

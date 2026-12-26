@@ -4,6 +4,7 @@ import { lazy, Suspense, useState } from "react";
 import { useUndo } from "@/components/Undo";
 import type { Send } from "@/components/TitleShelfSheet";
 import { TITLE_SHELVES_API, titlesWord } from "@/lib/title-shelves";
+import { undoError } from "@/lib/undo-refusal";
 
 const TitleShelfSheet = lazy(() => import("@/components/TitleShelfSheet"));
 
@@ -59,7 +60,7 @@ export default function AddToTitleShelf({ titleIds, one, className = "btn sec ad
       detail: already.length > 0 ? `${already.length} already on it` : change.created ? "a new shelf" : undefined,
       undo: async () => {
         const back = await fetch(TITLE_SHELVES_API, { method: "PATCH", headers: JSON_HEADERS, body: JSON.stringify({ undo: change }) });
-        if (!back.ok) throw new Error(`title shelf add undo ${back.status}`);
+        if (!back.ok) throw await undoError(back);
       },
     });
     return null;

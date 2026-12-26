@@ -11,6 +11,7 @@ import WhichCopy, { asksWhich, copyWords, stillYours, type Audiobook } from "@/c
 import type { BookRead } from "@/db/queries";
 import { startAfterFinish } from "@/lib/finish-date";
 import type { Precision } from "@/lib/format";
+import { undoError } from "@/lib/undo-refusal";
 
 type RedateArgs = {
   bookId: string;
@@ -68,7 +69,7 @@ function useRedate() {
             headers: { "content-type": "application/json" },
             body: JSON.stringify({ redate }),
           });
-          if (!back.ok) throw new Error("undo failed");
+          if (!back.ok) throw await undoError(back);
           onUndone?.();
           router.refresh();
         },
@@ -117,7 +118,8 @@ function useSetCopy() {
       label: `${name}: copy changed`,
       detail: `Listened · ${words}`,
       undo: async () => {
-        if (!(await send("DELETE", { copied })).ok) throw new Error("undo failed");
+        const back = await send("DELETE", { copied });
+        if (!back.ok) throw await undoError(back);
         onChanged();
         router.refresh();
       },
@@ -177,7 +179,7 @@ function useLogPastRead() {
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ logged }),
         });
-        if (!back.ok) throw new Error("undo failed");
+        if (!back.ok) throw await undoError(back);
         onUndone();
         router.refresh();
       },

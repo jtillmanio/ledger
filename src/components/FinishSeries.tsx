@@ -8,6 +8,7 @@ import type { SeriesFinish } from "@/db/queries";
 import { type FinishBook, type FinishTotal, finishTotal, moveLine, outOfOrder, type Split } from "@/lib/finish-series";
 import { positionText, quarterName } from "@/lib/format";
 import { kWords } from "@/lib/plan-rail";
+import { UndoRefused } from "@/lib/undo-refusal";
 
 type Series = { id: string; name: string };
 /** The books are in the plan: how many, and what takes them all back. */
@@ -40,7 +41,7 @@ export function putWords(split: Split, period: string, year: string): string {
 }
 
 /** A refusal's own line, from a 409. */
-class Refused extends Error {}
+class Refused extends UndoRefused {}
 async function answer<T>(res: Response): Promise<T> {
   if (res.ok) return res.json() as Promise<T>;
   const body = res.status === 409 ? await res.json().catch(() => null) as { error?: string } | null : null;

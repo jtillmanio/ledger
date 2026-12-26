@@ -267,7 +267,7 @@ describe("saving and Undo (AC-4)", () => {
     await w.saveRecipe(CHECK_RECIPE);
     const { before, after } = await w.saveRecipe([slot("reread", 1)]);
     await w.saveRecipe([slot("reread", 2)]);
-    expect((await put({ slots: before, expect: after })).status).toBe(409);
+    { const no = await put({ slots: before, expect: after }); expect([no.status, no.json]).toEqual([409, { error: "The recipe has changed since." }]); }
     expect(await q.planRecipe()).toEqual([slot("reread", 2)]);
   });
 });

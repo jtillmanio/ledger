@@ -8,6 +8,7 @@ import { isDay } from "@/lib/finish-date";
 import { quarterName } from "@/lib/format";
 import { isYearOrQuarter } from "@/lib/quarter";
 import type { AddedEntry, Destination, OwnedFormat, ReleaseDay, ReleaseSource } from "@/db/writes";
+import { undoError } from "@/lib/undo-refusal";
 
 /** `reading_settings.words_per_page`'s column default, for a user with no settings row (architecture § Metadata sources: pages × 275). */
 export const DEFAULT_WORDS_PER_PAGE = 275;
@@ -97,7 +98,7 @@ export async function undoAdd(entry: AddedEntry, note?: { id: number; bookId: st
       ...(note && { note }),
     }),
   });
-  if (!res.ok) throw new Error(String(res.status));
+  if (!res.ok) throw await undoError(res);
 }
 
 /**

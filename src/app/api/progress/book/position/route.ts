@@ -41,7 +41,7 @@ export async function DELETE(req: Request) {
   const { change } = await jsonBody(req);
   if (!validChange(change)) return bad("change is a position write's answer");
   if (!(await undoBookPosition(userId, change))) {
-    return NextResponse.json({ error: "the position has changed since" }, { status: 409 });
+    return NextResponse.json({ error: "The position has changed since." }, { status: 409 });
   }
   return NextResponse.json({ ok: true });
 }

@@ -79,7 +79,7 @@ export async function DELETE(req: Request) {
   const { change } = await jsonBody(req);
   if (!validChange(change)) return bad("change is a rank write's answer");
   if (!(await undoRank(userId, change))) {
-    return NextResponse.json({ error: "the ranking has changed since" }, { status: 409 });
+    return NextResponse.json({ error: "The ranking has changed since." }, { status: 409 });
   }
   return NextResponse.json({ ok: true });
 }

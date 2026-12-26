@@ -3,6 +3,7 @@
 import { useId, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useUndo } from "@/components/Undo";
+import { undoError } from "@/lib/undo-refusal";
 
 /** What a status write names: a film's or show's title, or one season. */
 export type WatchTarget = { titleId: string } | { seasonId: string };
@@ -51,7 +52,7 @@ export function useWatchWrite() {
           const back = await fetch("/api/watch/status", {
             method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ change }),
           });
-          if (!back.ok) throw new Error(back.status === 409 ? "it has changed since" : "undo failed");
+          if (!back.ok) throw await undoError(back);
           refresh();
         },
       });

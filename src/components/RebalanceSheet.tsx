@@ -7,6 +7,7 @@ import { useUndo } from "@/components/Undo";
 import type { QuarterRebalance, Rebalance } from "@/app/api/plan/rebalance/route";
 import { quarterName } from "@/lib/format";
 import { opensLabel, refusal } from "@/lib/plan-open";
+import { undoError } from "@/lib/undo-refusal";
 
 /** What a peer posts: `next`, `on_deck`, `even` or `accept` (`POST /api/plan/rebalance`, TASK-066). */
 type Action = "next" | "on_deck" | "even" | "accept";
@@ -40,6 +41,12 @@ export const acceptYear = (year: number) =>
 
 /** *Undo* on a settled year (task 2.7): its row goes and the year reads over again. An error line, or null. */
 export const undoAccept = (year: number) => decide("DELETE", { undo: { kind: "accept", year } }, "Couldn't undo it.");
+
+/** The same from the toast's Undo: throws, a refusal carrying the route's reason (task 6.70). */
+export async function takeBackAccept(year: number): Promise<void> {
+  const res = await send("DELETE", { undo: { kind: "accept", year } });
+  if (!res.ok) throw await undoError(res);
+}
 
 /**
  * *Keep it* on the quarter you're in (task 5.27, D-204): its `quarter_keep` row, so its line is grey for the rest of
@@ -99,7 +106,7 @@ function useRebalance<T, A extends string>(query: string) {
       label,
       undo: async () => {
         const back = await send("DELETE", { undo });
-        if (!back.ok) throw new Error(String(back.status));
+        if (!back.ok) throw await undoError(back);
         router.refresh();
       },
     });
