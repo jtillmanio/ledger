@@ -3,13 +3,11 @@
 // (or along the strip), how much of it is past the capacity rule, and which small neighbours fold
 // into one stack. Sizes are CSS px at `length`, the drawing the phone makes; the component turns
 // them into fractions of the column, so the same markup scales between 230px and 300px.
-import { quarterName } from "@/lib/format";
+import { quarterName, formatWords as kWords } from "@/lib/format";
 import { opensLabel } from "@/lib/plan-open";
 
-/** Words as the rail says them: `615k`, `1.2M`. */
-export function kWords(words: number): string {
-  return words >= 1_000_000 ? `${(words / 1_000_000).toFixed(1).replace(/\.0$/, "")}M` : `${Math.round(words / 1000)}k`;
-}
+/** Words as the rail says them: the one formatter, under the name the plan's screens know. */
+export { kWords };
 
 /** A book that counts against a period, as the rail draws it. */
 export type RailBook = {

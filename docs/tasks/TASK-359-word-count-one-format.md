@@ -1,14 +1,14 @@
 ---
 id: TASK-359
 title: 6.69 A word count reads the same everywhere
-status: Ready
+status: In progress
 depends_on: []
 size: M
 model: sonnet
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: cb0b652b
 ---
 
 # TASK-359 — 6.69 A word count reads the same everywhere
@@ -59,6 +59,17 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 ## Plan
 
 _Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+
+Approved 2026-12-26 (Rebalance sheet: option A, the recommended one).
+
+1. Tests first: `test/format.test.ts` (the Check's four values, `3.0M`, no count, a scan failing on a second words formatter in `src/`); a rendered case each for a list row, a status tab heading and the plan picker.
+2. One formatter in `src/lib/format.ts`: whole thousands of 1,000 or more print as millions (`1M`, `1.2M`), below as `387k`. Options: the Settings card's `3.0M`, the Rebalance sheet's grouped thousands (`3,585k`).
+3. Delete the other copies: `plan-rail.ts`, `settings.ts`, `books/status/page.tsx`, `books/list/page.tsx`, `BookSearch`, `PlanFilters`, `PlanPicker`, `RebalanceSheet`.
+4. No count shows as today.
+
+Files also: `PaceSettings.tsx`, `test/e2e/plan-picker.spec.ts`, `test/e2e/settings.spec.ts`.
+Kept whole past 8 files: the scan passes only once every copy is gone.
+Revision: `design/mockups.html` draws the picker preview as `1,010k`; redrawn as `1M` (with `design/mockups-index.md`).
 
 ## Review log
 

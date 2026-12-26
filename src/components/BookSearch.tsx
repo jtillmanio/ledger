@@ -15,7 +15,7 @@ import {
   authorList, bookName, chosenLibrary, chosenOf, renamed, type Chosen, type NamedBook, type TypedName,
 } from "@/lib/book-choice";
 import { Headphones } from "@/components/nav/Icons";
-import { listenGlyph, placeTag, subParts } from "@/lib/format";
+import { formatWords, listenGlyph, placeTag, subParts } from "@/lib/format";
 import { queueable } from "@/lib/status-tabs";
 import type { HardcoverBook } from "@/lib/hardcover";
 import { releaseOf, type ReleaseValue } from "@/lib/release-date";
@@ -34,7 +34,6 @@ export type Outcome = "added" | "there";
 export type Pick = { kind: "library"; book: LibraryHit } | { kind: "hardcover"; book: NamedBook };
 
 const shelfCount = (n: number) => `on ${n} ${n === 1 ? "shelf" : "shelves"}`;
-const thousands = (words: number) => `${Math.round(words / 1000)}k`;
 export const pickKey = (p: Pick) => (p.kind === "library" ? `lib:${p.book.id}` : `hc:${p.book.hardcoverId}`);
 
 /**
@@ -258,7 +257,7 @@ export default function BookSearch({
             {/* Beside the tag, not in it: the glyph is its own image, named (task 1.23). */}
             {lib && listenGlyph(lib.status, lib.listened) && <Headphones label={listenGlyph(lib.status, lib.listened)!} />}
             {lib && lib.shelves > 0 && <span className="small faint">{shelfCount(lib.shelves)}</span>}
-            {hc?.pages && answer ? <span className="small faint">{`est ${thousands(hc.pages * answer.wordsPerPage)} words`}</span> : null}
+            {hc?.pages && answer ? <span className="small faint">{`est ${formatWords(hc.pages * answer.wordsPerPage)} words`}</span> : null}
             {lib?.pending && <Pending />}
           </div>
           {hardcovers && <div className="small muted res-theirs">On Hardcover: {hardcovers}</div>}

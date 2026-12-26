@@ -17,7 +17,8 @@ import Loading from "../../src/app/settings/loading";
 import { today } from "../../src/lib/finish-date";
 import { closedUntil, opensLabel } from "../../src/lib/plan-open";
 import { kWords } from "../../src/lib/plan-rail";
-import { easternYear, formatWords, wordsPerYear } from "../../src/lib/settings";
+import { easternYear, wordsPerYear } from "../../src/lib/settings";
+import { formatWords } from "../../src/lib/format";
 import { testSql } from "../db";
 import {
   FLOOR, computedStyle, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, screenshot, toastSettled,
@@ -145,7 +146,7 @@ test("fifteen presses of + save 60 once, and a reload shows it and the year figu
   await expect(output(page, "Minutes a day")).toHaveText("60");
   const year = wordsPerYear({ minutesPerDay: 60, wordsPerMinute: 185 }, easternYear());
   expect(year).toBe(60 * 185 * ((easternYear() % 4 === 0 && easternYear() % 100 !== 0) || easternYear() % 400 === 0 ? 366 : 365));
-  await expect(page.locator(".pace-card")).toContainText(`${formatWords(year)} words a year`);
+  await expect(page.locator(".pace-card")).toContainText(`${formatWords(year, "card")} words a year`);
   await expect(page.getByText("At 60 minutes a day")).toBeVisible();
   // The other two settings were not sent, so they are as they were.
   await expect(output(page, "Words a minute")).toHaveText("185");

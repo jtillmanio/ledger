@@ -130,9 +130,22 @@ export function runSpan(
   return ay === by ? `${am}–${bm} ${by}` : `${a}–${b}`;
 }
 
-/** A book's word count as the lists print it: `387k`; null when it has none (task 1.9). */
+/**
+ * A count of words as every screen says it (task 6.69, D-281 (4)): `387k`, `1M`, `1.2M`. The one formatter.
+ * `card` is the Settings card's `3.0M`; `thousands` is the Rebalance sheet's grouped `3,585k`, whose
+ * before and after would read alike in millions.
+ */
+export function formatWords(words: number, style?: "card" | "thousands"): string {
+  const thousands = Math.round(words / 1000);
+  if (style === "thousands") return `${thousands.toLocaleString("en-US")}k`;
+  if (thousands < 1000) return `${thousands}k`;
+  const millions = (words / 1_000_000).toFixed(1);
+  return `${style === "card" ? millions : millions.replace(/\.0$/, "")}M`;
+}
+
+/** A list row's count, `387k`; null when the book has none (task 1.9). */
 export function wordsK(words: number | null): string | null {
-  return words ? `${Math.round(words / 1000)}k` : null;
+  return words ? formatWords(words) : null;
 }
 
 /** A film's runtime as the watch list prints it (task 8.3): `2h 49m`, `2h`, `45m`; null when unknown. */

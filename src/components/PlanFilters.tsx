@@ -1,6 +1,7 @@
 "use client";
 
 import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
+import { formatWords } from "@/lib/format";
 import ChipMenu, { type ButtonChoice } from "@/components/ChipMenu";
 import type { PlanFilterChoices } from "@/db/queries";
 import {
@@ -13,14 +14,13 @@ import type { PlanLength, PlanOwned, PlanSeries } from "@/lib/plan-filters";
 const TAG_PAUSE_MS = 300;
 
 const lower = (s: string) => s.toLowerCase();
-const kWord = (n: number) => `${Math.round(n / 1000)}k`;
 
 /**
  * *Short is under 80k words, Long is over 150k.* and, when some books have no word count, how many (task 5.58, D-259):
  * `unknown` is counted among the books the filters leave, so the line says *books*, from the four lengths added up.
  */
 export function lengthLine(length: PlanFilterChoices["length"] | null): string {
-  const bands = `Short is under ${kWord(PLAN_LENGTHS.short.to + 1)} words, Long is over ${kWord(PLAN_LENGTHS.long.from - 1)}.`;
+  const bands = `Short is under ${formatWords(PLAN_LENGTHS.short.to + 1)} words, Long is over ${formatWords(PLAN_LENGTHS.long.from - 1)}.`;
   if (!length || length.unknown === 0) return bands;
   const all = length.short + length.medium + length.long + length.unknown;
   const none = length.unknown === 1 ? "1 has no word count, so no length shows it" : `${length.unknown} have no word count, so no length shows them`;

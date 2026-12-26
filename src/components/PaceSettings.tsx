@@ -3,8 +3,9 @@
 import Stepper from "@/components/Stepper";
 import { useSettingsSave } from "@/components/useSettingsSave";
 import {
-  averageNovels, formatWords, SETTING_BOUNDS, wordsPerYear, type ReadingSettings, type SettingKey,
+  averageNovels, SETTING_BOUNDS, wordsPerYear, type ReadingSettings, type SettingKey,
 } from "@/lib/settings";
+import { formatWords } from "@/lib/format";
 
 const ROWS: { key: SettingKey; label: string }[] = [
   { key: "minutesPerDay", label: "Minutes a day" },
@@ -43,7 +44,7 @@ export default function PaceSettings({ initial, year }: { initial: ReadingSettin
       <div className="group pace-card">
         <p className="frow">
           At {values.minutesPerDay} {values.minutesPerDay === 1 ? "minute" : "minutes"} a day you can read about{" "}
-          <b className="mono">{formatWords(words)}</b> words a year &mdash; roughly{" "}
+          <b className="mono">{formatWords(words, "card")}</b> words a year &mdash; roughly{" "}
           <b>{novels}</b> average {novels === 1 ? "novel" : "novels"}.
         </p>
       </div>

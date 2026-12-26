@@ -12,7 +12,7 @@ import { bookInitials, Pending, RowCover } from "@/components/Cover";
 import GenreRow from "@/components/GenreRow";
 import SheetLinks from "@/components/SheetLinks";
 import { bookHref } from "@/components/StatusBookRow";
-import { bookDates, bookSub, ownedWords, readSummary, subParts } from "@/lib/format";
+import { bookDates, bookSub, formatWords, ownedWords, readSummary, subParts } from "@/lib/format";
 import { genreChipHref, libraryHref, parseSort } from "@/lib/library-sort";
 
 export const dynamic = "force-dynamic";
@@ -160,7 +160,7 @@ export default async function Books({ searchParams }: { searchParams: Promise<Se
                 <span className="row-meta mono">
                   {b.read_year ?? b.plan_year ?? ""}
                   {/* An estimate (pages × words per page) keeps its ~, as the sort by length ranks it by it. */}
-                  {b.word_count ? ` · ${b.word_count_source === "estimated" ? "~" : ""}${Math.round(b.word_count / 1000)}k` : ""}
+                  {b.word_count ? ` · ${b.word_count_source === "estimated" ? "~" : ""}${formatWords(b.word_count)}` : ""}
                 </span>
               </span>
               <span className="row-sub">
