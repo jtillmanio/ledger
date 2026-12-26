@@ -1,7 +1,7 @@
 ---
 id: TASK-360
 title: 6.70 A refused undo says why
-status: Review
+status: Done
 depends_on: []
 size: M
 model: sonnet
