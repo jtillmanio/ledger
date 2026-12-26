@@ -1,7 +1,7 @@
 ---
 id: TASK-357
 title: 6.67 The add and copy Undo tests catch a break
-status: Review
+status: Done
 depends_on: []
 size: S
 model: sonnet
