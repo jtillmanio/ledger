@@ -1,7 +1,7 @@
 ---
 id: TASK-338
 title: 6.52 Release and backup messages give advice that works
-status: Ready
+status: Done
 depends_on: []
 size: M
 model: opus
@@ -28,13 +28,13 @@ When Release or the nightly backup finds the database and the app out of step, i
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim):
+- [x] AC-1 (roadmap **Check:**, verbatim):
 (proposed; the owner agrees it by merging or edits it first)
 `npm test`: no message from `backupSkewProblem` or `releaseProblems` names `npm
 run rebuild`; a database behind its app is told to run Release with Dry run
 unticked; and a migration with the live flag off is still refused, saying the
 repo variable `LEDGER_LIVE` is missing or wrong.
-- [ ] AC-2: `releaseProblems` refuses in exactly the cases it does today: only words change.
+- [x] AC-2: `releaseProblems` refuses in exactly the cases it does today: only words change.
 
 ## Out of scope
 
@@ -56,13 +56,22 @@ repo variable `LEDGER_LIVE` is missing or wrong.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- None.
+
 ## Plan
 
 _Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
 
+No plan was written. The owner approved building every card of the review as it stood, without a plan gate (2026-12-25). What was built is in the PR.
+
 ## Review log
 
 _Filled by /implement-task. One line per round._
+
+- Verify PASS, 5,609 passed | Spec notes on #620 fixed
+- Audit PASS | CI PASS
+- Not run: Release and the backup, which reach the live database. Only words and comments changed in them.
+- Merged as ea539f4a (PR #620). Accepted by the owner, 2026-12-26.
 
 ## Blocked
 

@@ -1,7 +1,7 @@
 ---
 id: TASK-350
 title: 6.61 Unused code goes from the app and the scripts (1 of 2) — the app
-status: Ready
+status: Done
 depends_on: []
 size: M
 model: opus
@@ -29,13 +29,13 @@ Nothing in the app is kept only for a test, and its comments say what is true.
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this task's part of it):
+- [x] AC-1 (roadmap **Check:**, verbatim; this task's part of it):
 (proposed; the owner agrees it by merging or edits it first)
 `npm run verify`'s chain passes with `THRESHOLD`, `reverseName`,
 `SeasonRowsSkeleton`, `ranEveryProject` and `etl/volumes.py` gone and
 `@types/node` on 22, and a test fails when `.nvmrc` and `@types/node` name
 different majors.
-- [ ] AC-2: No test is removed but those of a removed export.
+- [x] AC-2: No test is removed but those of a removed export.
 
 ## Out of scope
 
@@ -56,13 +56,22 @@ different majors.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- The stale comment at the top of `src/lib/hardcover.ts`, and `seriesByBook` and `seriesOfBooks`, which only tests use → docs/tasks/TASK-325-coming-out-edition-date.md § Context
+
 ## Plan
 
 _Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
 
+No plan was written. The owner approved building every card of the review as it stood, without a plan gate (2026-12-25). What was built is in the PR.
+
 ## Review log
 
 _Filled by /implement-task. One line per round._
+
+- Verify: 5,651 passed and 1 failed (`copy-pass`: two sentences had moved, TASK-348), fixed and rerun with the tests around it, then whole in CI | Spec notes on #621 fixed
+- Audit PASS | CI PASS
+- Left to TASK-325, which changes the same file: the stale comment at the top of `src/lib/hardcover.ts`, and `seriesByBook` and `seriesOfBooks`.
+- Merged as dadd5a60 (PR #621). Accepted by the owner, 2026-12-26.
 
 ## Blocked
 

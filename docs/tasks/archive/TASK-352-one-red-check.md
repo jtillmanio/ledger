@@ -1,7 +1,7 @@
 ---
 id: TASK-352
 title: '6.62 "Nothing is red" is one check'
-status: Ready
+status: Done
 depends_on: []
 size: M
 model: opus
@@ -28,12 +28,12 @@ A red mark anywhere on a dashboard fails the same check on every screen.
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim):
+- [x] AC-1 (roadmap **Check:**, verbatim):
 (proposed; the owner agrees it by merging or edits it first)
 the browser suite: the eight specs use one scan from `test/e2e/helpers.ts`, and
 its own test shows it finds the danger colour as a text, a fill, a side border,
 an outline and an icon, and ignores a border or outline that isn't drawn.
-- [ ] AC-2: Each of the eight specs checks the same part of the page it checks today.
+- [x] AC-2: Each of the eight specs checks the same part of the page it checks today.
 
 ## Out of scope
 
@@ -54,13 +54,21 @@ an outline and an icon, and ignores a border or outline that isn't drawn.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- None.
+
 ## Plan
 
 _Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
 
+No plan was written. The owner approved building every card of the review as it stood, without a plan gate (2026-12-25). What was built is in the PR.
+
 ## Review log
 
 _Filled by /implement-task. One line per round._
+
+- Verify PASS, 5,609 passed (all of #620) | Spec notes on #620 fixed
+- Audit PASS | CI PASS
+- Merged as ea539f4a (PR #620). Accepted by the owner, 2026-12-26.
 
 ## Blocked
 

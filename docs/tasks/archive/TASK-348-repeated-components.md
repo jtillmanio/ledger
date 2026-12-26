@@ -1,7 +1,7 @@
 ---
 id: TASK-348
 title: 6.59 Parked rows and the rebalance sheets are written once
-status: Ready
+status: Done
 depends_on: []
 size: M
 model: opus
@@ -27,12 +27,12 @@ A change to a parked row or a rebalance sheet is made once. Nothing looks differ
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim):
+- [x] AC-1 (roadmap **Check:**, verbatim):
 (proposed; the owner agrees it by merging or edits it first)
 `npm test`: the parked, *Mark watched* and rebalance tests pass with their
 expected values unchanged, and a new test shows that both rebalance sheets draw
 their list, save and refuse through the same code.
-- [ ] AC-2: Every message, label and focus target on these rows and sheets is the one it has today.
+- [x] AC-2: Every message, label and focus target on these rows and sheets is the one it has today.
 
 ## Out of scope
 
@@ -52,13 +52,21 @@ their list, save and refuse through the same code.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- The wording test turns red whenever a finished message moves → docs/tasks/TASK-361-copy-pass-test.md
+
 ## Plan
 
 _Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
 
+No plan was written. The owner approved building every card of the review as it stood, without a plan gate (2026-12-25). What was built is in the PR.
+
 ## Review log
 
 _Filled by /implement-task. One line per round._
+
+- Verify: 5,651 passed and 1 failed (`copy-pass`: two sentences had moved, TASK-348), fixed and rerun with the tests around it, then whole in CI | Spec notes on #621 fixed
+- Audit R1 FAIL (AC-2 unproven for the parked rows) → `test/failure-lines.test.tsx`, passing on the old and the new components; not audited again | CI PASS
+- Merged as dadd5a60 (PR #621). Accepted by the owner, 2026-12-26.
 
 ## Blocked
 

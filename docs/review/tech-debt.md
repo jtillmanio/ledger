@@ -8,6 +8,10 @@ to do about them, and in what order. The rest is the evidence, one area at a tim
 Ranked over every area by benefit against effort, with work that an open task is about to
 build on first. Each row is one roadmap entry.
 
+**All 16 rows are built, merged and accepted** (owner, 2026-12-26; PRs #580, #581, #588,
+#593 and #619 to #622), except TD-35, now under *Small*, and the parts of TD-07, TD-12
+and TD-26 named below. The findings keep their text as it was found.
+
 | # | Roadmap | Findings | What changes | Size | Do it before |
 |---|---|---|---|---|---|
 | 1 | 6.48 | TD-01, TD-02, TD-06 | Each books query rule is written once | S | |
@@ -16,7 +20,7 @@ build on first. Each row is one roadmap entry.
 | 4 | 6.52 | TD-55 | Release and backup messages give advice that works | M | |
 | 5 | 6.54 | TD-32 | Five pages stop running their main query twice | M | |
 | 6 | 6.49 | TD-04, TD-05, TD-08 | Each book-write rule is written once | S | |
-| 7 | 6.16 | TD-29, TD-35 | Every route reads a body and refuses a bad one the same way | M | the music routes (TASK-235, 247, 268, 269, 274, 276) |
+| 7 | 6.16 | TD-29 | Every route reads a body and refuses a bad one the same way | M | the music routes (TASK-235, 247, 268, 269, 274, 276) |
 | 8 | 6.55 | TD-37 | The search countdown is written once | M | music search (TASK-231, 275) |
 | 9 | 6.56 | TD-21, TD-30 | What a quarter is, is decided in one place | M | |
 | 10 | 6.57 | TD-20 | The outside clients share their plumbing | M | Spotify (TASK-245, 274, 277) |
@@ -27,17 +31,21 @@ build on first. Each row is one roadmap entry.
 | 15 | 6.61 | TD-26, TD-46, TD-50, TD-60, TD-62 | Unused code goes from the app and the scripts | M | |
 | 16 | 6.62 | TD-64 | "Nothing is red" is one check | M | |
 
-**Waiting on you** (questions below): TD-07, TD-12's `spine`, TD-22, TD-42, TD-48 and
-TD-66. TD-51 waits for the comics cutover, and its fix is a roadmap entry after 1.28.
+**Settled since** (owner, 2026-12-26, D-281):
+
+- **New entries:** TD-22 is roadmap 6.69, TD-42 is 6.70, TD-66 is 6.71, TD-48 is 6.72
+  (after the books' month of running both) and TD-51 is 1.28b (after the comics').
+- **Kept on purpose:** `removeIssueFromRun` (TD-07) and `runs.spine` (TD-12).
+- **Left to TASK-325:** `seriesByBook`, `seriesOfBooks` and one comment (TD-26).
 
 **No card.** Real, but not worth a task of their own. Fix them when the file is open for
 something else:
 
 - **With a task that changes the same code:** TD-17 (after TASK-264 and 265), TD-47
   (after TASK-313), TD-53 (with TASK-320), TD-34 (with TASK-332), TD-33 (after
-  question 8).
+  6.71).
 - **When a second reason comes up:** TD-10, TD-14, TD-16, TD-52, TD-56, TD-57.
-- **Small:** TD-09, TD-11, TD-13, TD-23, TD-24, TD-25, TD-27, TD-28, TD-31, TD-43,
+- **Small:** TD-09, TD-11, TD-13, TD-23, TD-24, TD-25, TD-27, TD-28, TD-31, TD-35, TD-43,
   TD-44, TD-45, TD-54, TD-59, TD-65, TD-67, TD-68.
 - **After a Release that includes the tasks they name:** TD-15, TD-18.
 
@@ -386,25 +394,28 @@ C, D, G and H all change `writes.ts`, so do those one after another.
 
 1. **TD-07:** will a screen ever remove one issue from a run? If so,
    `removeIssueFromRun` stays for it. If not, it goes, and the tests mark the row
-   removed themselves.
+   removed themselves. **Answered: possibly, so it stays** (owner, 2026-12-26).
 2. **TD-12:** is the `spine` mark on a run still wanted? The extract loads it from the
    sheet, and nothing in `src/` or `etl/views.sql` reads it. Dropping the column is a
-   schema change.
+   schema change. **Answered: still wanted** (owner, 2026-12-26).
 3. **Edition progress and external lists** (`edition_progress`, `external_lists`) are
    loaded and exported, but no reader was found in `src/`. Roadmap 5.10 covers
-   editions. Are external lists still planned?
-4. **TD-22:** should a million words read `1M` everywhere but the Settings card? (Proposed: yes.)
+   editions. Are external lists still planned? **Answered: not now, but keep them** (owner,
+   2026-12-26).
+4. **TD-22:** should a million words read `1M` everywhere but the Settings card? (Proposed: yes.) **Answered: yes** (owner, 2026-12-26; 6.69).
 5. **TD-36:** `docs/04-design.md` says the old colour names stay and no class is removed.
    Nothing uses them any more. May they go? **Answered: yes** (owner, 2026-12-25).
 6. **TD-42:** when an undo is refused, should the message say why, for example *Something
-   has changed since*? (Proposed: yes. The reason is already sent, then dropped.)
+   has changed since*? (Proposed: yes. The reason is already sent, then dropped.) **Answered:
+   yes** (owner, 2026-12-26; 6.70).
 7. **TD-48:** do you still want to be able to rebuild the development database from the
    workbooks? (Proposed: no. `npm run db:refresh` copies production instead, and the
    weekly Calibre sync stays.) If not, should the code go now or after the month of
-   running both? (Proposed: after the month.)
+   running both? (Proposed: after the month.) **Answered: not for books; for comics until
+   their cutover** (owner, 2026-12-26; 6.72 and 1.28b).
 8. **TD-66:** may the test that pins the copy pass's finished wording to its files go? It
    turns red whenever such a message moves. (Proposed: yes. The rules it came from stay
-   checked.)
+   checked.) **Answered: yes** (owner, 2026-12-26; 6.71).
 
 ## `src/db`: looked at and left out
 

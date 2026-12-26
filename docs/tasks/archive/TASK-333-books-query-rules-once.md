@@ -1,7 +1,7 @@
 ---
 id: TASK-333
 title: 6.48 Each books query rule is written once
-status: Ready
+status: Done
 depends_on: []
 size: S
 model: sonnet
@@ -29,15 +29,15 @@ Which read is a book's latest, how its words are counted and which formats you o
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim):
+- [x] AC-1 (roadmap **Check:**, verbatim):
 (proposed; the owner agrees it by merging or edits it first)
 `npm test`: a test fails when `src/db/queries.ts` holds a second copy of
 the latest-read join, of the words-per-page rule or of the owned-formats
 list (the Library list's own, which its filter shares, aside); every books
 test that was there passes with its expected values unchanged.
-- [ ] AC-2: Given a book with 49 pages and no word count, `parkedBooks`, `planBook` and `booksInHand` answer no words for it, and with 50 pages they answer 50 times your words per page.
-- [ ] AC-3: Given a book with no word count and no pages, `parkedBooks` and `planBook` answer `estimated: false`, not null.
-- [ ] AC-4: `test/query-budget.test.ts` and `test/view-plans.test.ts` pass with no limit raised.
+- [x] AC-2: Given a book with 49 pages and no word count, `parkedBooks`, `planBook` and `booksInHand` answer no words for it, and with 50 pages they answer 50 times your words per page.
+- [x] AC-3: Given a book with no word count and no pages, `parkedBooks` and `planBook` answer `estimated: false`, not null.
+- [x] AC-4: `test/query-budget.test.ts` and `test/view-plans.test.ts` pass with no limit raised.
 
 ## Out of scope
 
@@ -60,13 +60,21 @@ test that was there passes with its expected values unchanged.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- None.
+
 ## Plan
 
 _Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
 
+No plan was written. The owner approved building every card of the review as it stood, without a plan gate (2026-12-25). What was built is in the PR.
+
 ## Review log
 
 _Filled by /implement-task. One line per round._
+
+- Verify R1 FAIL (`query-budget`: it counted SQL fragments as queries; the counter was fixed, no limit raised) | R2 PASS, 5,615 passed | Spec APPROVE, schema APPROVE
+- Audit PASS (read, not run) | CI PASS
+- Merged as 87871b95 (PR #580). Accepted by the owner, 2026-12-26.
 
 ## Blocked
 

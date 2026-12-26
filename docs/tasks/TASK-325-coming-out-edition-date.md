@@ -30,6 +30,7 @@ A book you added by its ISBN keeps that edition's release date, and the weekly c
 - **Also reads the cached book date:** `wantedReleases`' `hardcover_date`, which offers *Use Hardcover's date*.
 - A new column is added to the export by its table already; the migration is additive. Books added before this keep the book's date.
 - Decisions: D-252, D-249 (3), D-91. Rules: `.claude/rules/schema.md`. Hard rules 5 and 7.
+- *From TASK-350 (6.61, PR #621; TD-26 in `docs/review/tech-debt.md`):* while `src/lib/hardcover.ts` is open, correct the comment at its top that describes finished work as still to come, and remove `seriesByBook` and `seriesOfBooks`, which only tests use; the series tests call what the backfill calls.
 
 ## Acceptance criteria
 

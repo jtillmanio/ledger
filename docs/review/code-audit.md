@@ -599,6 +599,22 @@ DBW-2 stays as it is.
 - **Overlap:** roadmap 8.12 will redraw this line; TASK-240 and 8.11 name
   `watch-queries.ts`. Reproduced. Batch D.
 
+## Noticed later, 2026-12-26
+
+Seven faults seen while the tech debt review's cards were built. Each was **read**
+in the code at `f7cd833f`; none was reproduced, and no second reader tried to
+disprove them. All are low. Two batches: O is the app, P the scripts.
+
+| ID | Batch | Where | What goes wrong | Fix |
+|---|---|---|---|---|
+| LATE-1 | O | `src/db/calibre-sync.ts:177` | The sync's check of a Calibre id has no upper limit. One over 2,147,483,647 would fail in the database as a 500, where the other routes answer 400. Calibre's own ids are nowhere near it. | The limit the other routes have |
+| LATE-2 | O | `src/app/comics/[runId]/page.tsx:14`, `add/page.tsx:27`, `issue/[issueId]/page.tsx:17`, and that issue's sheet under `@modal` | An address with a broken escape, such as `/comics/%E0`, throws. The books and watch pages catch it and say not found. | The same `try` |
+| LATE-3 | O | `src/app/books/list/page.tsx:34`, `listBooks` in `src/db/queries.ts` | `/books/list?q=a&q=b` gives a list where text is expected, and `trim` throws. Only a hand-edited address does this. | Take the first value |
+| LATE-4 | O | `src/components/OwnedToggles.tsx:81` | Nothing stops a second press of *Paper* or *Audiobook* before the first is answered. The two writes can arrive in either order, so the book could be left with the opposite of what the button shows until the page refreshes. | Send one at a time |
+| LATE-5 | P | `etl/extract.py:131` | `normalize_date` accepts 31 February, which the database then refuses, so the comics load would stop on a mistyped date without naming the row. | Check it is a real day |
+| LATE-6 | P | `scripts/release.mjs:103` | When Neon answers that a branch is busy (423), Release stops. `db-refresh` and the preview cleanup wait and try again. Nothing is harmed; Release is run again. | The same retry |
+| LATE-7 | P | `etl/load.ps1:33`, `rebuild.ps1:59`, `load-comics.ps1:47` | The PowerShell loaders skip a line that starts with `export`, which the bash ones and Node read. With `export LEDGER_LIVE=true` in the env file, their guard would not see the flag. The runbook's line has no `export`. | Accept `export`, as the bash guard does |
+
 ## Questions for the owner
 
 1. **DBQ-1 and DBQ-6: should a book be offered, or placed, as next before it is

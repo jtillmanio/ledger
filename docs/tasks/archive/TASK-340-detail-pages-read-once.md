@@ -1,7 +1,7 @@
 ---
 id: TASK-340
 title: 6.54 A detail page reads its data once
-status: Ready
+status: Done
 depends_on: []
 size: M
 model: opus
@@ -28,12 +28,12 @@ Opening a detail page directly does half the database work it does today. Nothin
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim):
+- [x] AC-1 (roadmap **Check:**, verbatim):
 (proposed; the owner agrees it by merging or edits it first)
 `npm test`: for each of the five pages, rendering its title and its page in one
 request sends each statement once.
-- [ ] AC-2: Two requests for the same page read the database twice: nothing is kept between requests.
-- [ ] AC-3: An unknown id is still not found on all five.
+- [x] AC-2: Two requests for the same page read the database twice: nothing is kept between requests.
+- [x] AC-3: An unknown id is still not found on all five.
 
 ## Out of scope
 
@@ -53,13 +53,21 @@ request sends each statement once.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- None.
+
 ## Plan
 
 _Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
 
+No plan was written. The owner approved building every card of the review as it stood, without a plan gate (2026-12-25). What was built is in the PR.
+
 ## Review log
 
 _Filled by /implement-task. One line per round._
+
+- Verify PASS, 5,788 passed (all of #619) | Spec APPROVE
+- Audit PASS (read, not run) | CI PASS
+- Merged as f0d8565f (PR #619). Accepted by the owner, 2026-12-26.
 
 ## Blocked
 

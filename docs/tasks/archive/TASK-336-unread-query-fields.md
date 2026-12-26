@@ -1,7 +1,7 @@
 ---
 id: TASK-336
 title: 6.50 No database code is kept only for its tests (2 of 2) — fields
-status: Ready
+status: Done
 depends_on: [TASK-333, TASK-335]
 size: M
 model: sonnet
@@ -27,16 +27,16 @@ The database is asked only for what a screen shows, and what a module exports is
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; with this part it holds for all of them):
+- [x] AC-1 (roadmap **Check:**, verbatim; with this part it holds for all of them):
 (proposed; the owner agrees it by merging or edits it first)
 `npm test`: a test fails for a function exported from `src/db/writes.ts`
 that nothing in `src/` calls (`removeIssueFromRun` aside, if the owner
 keeps it); a removed placement still keeps its read mark and still comes
 back with it, and is restored, never duplicated (R3-06, S-07); the six
 fields TD-12 lists are in no query's or write's answer.
-- [ ] AC-2: `npx tsc --noEmit` passes, and none of the six fields is in the types TD-12 names.
-- [ ] AC-3: Given series last read on different days, *Started series* and *Progress* list them in the same order as before, latest first and undated last.
-- [ ] AC-4: None of the 15 values TD-19 lists is exported, unless something outside its file has come to use it since; the PR names any that has.
+- [x] AC-2: `npx tsc --noEmit` passes, and none of the six fields is in the types TD-12 names.
+- [x] AC-3: Given series last read on different days, *Started series* and *Progress* list them in the same order as before, latest first and undated last.
+- [x] AC-4: None of the 15 values TD-19 lists is exported, unless something outside its file has come to use it since; the PR names any that has.
 
 ## Out of scope
 
@@ -59,13 +59,22 @@ fields TD-12 lists are in no query's or write's answer.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- None.
+
 ## Plan
 
 _Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
 
+No plan was written. The owner approved building every card of the review as it stood, without a plan gate (2026-12-25). What was built is in the PR.
+
 ## Review log
 
 _Filled by /implement-task. One line per round._
+
+- Verify PASS, 5,627 passed (with TASK-335)
+- Audit PASS | CI PASS
+- AC-4: 14 of the 15 values are no longer exported; the fifteenth, `setFollow`, was deleted by TASK-335. `runs.spine` stays (D-281).
+- Merged as f7cd833f (PR #622). Accepted by the owner, 2026-12-26.
 
 ## Blocked
 
