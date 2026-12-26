@@ -1,18 +1,16 @@
 import { NextResponse } from "next/server";
 import { apiUserId, unauthorized } from "@/lib/auth";
-import { PLAN_PERIOD } from "@/lib/book-add";
 import { isDay, today } from "@/lib/finish-date";
 import { parsePlanFilters } from "@/lib/plan-filters";
 import { closedUntil } from "@/lib/plan-open";
+import { isPlanEnd, isQuarter } from "@/lib/quarter";
 import { quarterDraft, quarterSwap, readingSettings } from "@/db/queries";
 import {
-  ClosedQuarter, parsePlanMove, placeMany, PlacedSince, undoPlaceMany, type Place, type PlacedMany, type PlanEnd, type PlanMove,
+  ClosedQuarter, parsePlanMove, placeMany, PlacedSince, undoPlaceMany, type Place, type PlacedMany, type PlanMove,
 } from "@/db/writes";
 
 export const runtime = "nodejs";
 
-/** A quarter from 1900 to 2999: make_date has no year 0, and no plan reaches further. */
-const QUARTER = /^(19|2\d)\d\d-Q[1-4]$/;
 /** The most books one request names in a list: far past any quarter's draft. */
 const MAX_BOOKS = 200;
 /** The query's own names; any other is a filter (`parsePlanFilters`) or a 400. */
@@ -46,7 +44,7 @@ export async function GET(req: Request) {
   const once = ["period", "seed", "swap"].find((name) => params.getAll(name).length > 1);
   if (once) return bad(`${once} is given once`);
   const period = params.get("period");
-  if (period === null || !QUARTER.test(period)) return bad("period is a quarter, like 2027-Q1");
+  if (!isQuarter(period)) return bad("period is a quarter, like 2027-Q1");
   const seed = params.get("seed") ?? "1";
   if (!/^\d{1,9}$/.test(seed)) return bad("seed is a whole number");
   const [keep, drop, draft] = ["keep", "drop", "draft"].map((name) => params.getAll(name));
@@ -69,7 +67,7 @@ export async function POST(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
   const { period, books } = await body(req);
-  if (typeof period !== "string" || !QUARTER.test(period)) return bad("period is a quarter, like 2027-Q1");
+  if (!isQuarter(period)) return bad("period is a quarter, like 2027-Q1");
   const places = parsePlaces(books, period);
   if (!places) return bad(`books is a list of { id, reread? }, each once, 1 to ${MAX_BOOKS}`);
   try {
@@ -106,7 +104,7 @@ function parseUndo(raw: unknown): PlacedMany | undefined {
   if (!raw || typeof raw !== "object") return undefined;
   const { moves, statused, promoted, unparked, readBefore } = raw as Record<string, unknown>;
   if (!Array.isArray(moves) || moves.length === 0 || moves.length > MAX_BOOKS) return undefined;
-  const parsed = moves.map((m) => parsePlanMove(m, isEnd));
+  const parsed = moves.map((m) => parsePlanMove(m, isPlanEnd));
   if (!parsed.every((m): m is PlanMove => m !== undefined)) return undefined;
   if (!isIds(statused) || !isIds(promoted) || !isIds(readBefore) || !Array.isArray(unparked)) return undefined;
   const parked: PlacedMany["unparked"] = [];
@@ -118,8 +116,6 @@ function parseUndo(raw: unknown): PlacedMany | undefined {
   }
   return isIds(parked.map((u) => u.bookId)) ? { moves: parsed, statused, promoted, unparked: parked, readBefore } : undefined;
 }
-
-const isEnd = (v: unknown): v is PlanEnd => v === "someday" || (typeof v === "string" && PLAN_PERIOD.test(v));
 
 /** A list of book ids, none twice. */
 const isIds = (v: unknown): v is string[] => Array.isArray(v) && v.length <= MAX_BOOKS && new Set(v).size === v.length

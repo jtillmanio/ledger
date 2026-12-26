@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { RefusedStatus, saveBookNote, undoBookNote, type NoteChange } from "@/db/writes";
+import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 
 export const runtime = "nodejs";
@@ -17,7 +18,7 @@ const MAX_NOTE = 10000;
 export async function POST(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const { bookId, note } = await req.json();
+  const { bookId, note } = await jsonBody(req);
   if (typeof bookId !== "string" || bookId === "") return bad("bookId is required");
   if (typeof note !== "string" || note.length > MAX_NOTE) return bad(`note is text of at most ${MAX_NOTE} characters`);
   let change;
@@ -35,16 +36,12 @@ export async function POST(req: Request) {
 export async function DELETE(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const { change } = await req.json();
+  const { change } = await jsonBody(req);
   if (!validChange(change)) return bad("change is a note write's answer");
   if (!(await undoBookNote(userId, change))) {
     return NextResponse.json({ error: "the note has changed since" }, { status: 409 });
   }
   return NextResponse.json({ ok: true });
-}
-
-function bad(error: string) {
-  return NextResponse.json({ error }, { status: 400 });
 }
 
 /** The note written is capped; the note it replaced may be anything stored (a longer one loaded earlier). */

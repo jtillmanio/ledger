@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { apiUserId, unauthorized } from "@/lib/auth";
-import { PLAN_PERIOD, splitsPeriod, YEAR_OR_QUARTER } from "@/lib/book-add";
+import { splitsPeriod } from "@/lib/book-add";
 import { planBook, planCapacity, planYears, readingSettings, unplacedBooks } from "@/db/queries";
 import { today } from "@/lib/finish-date";
 import { closedUntil, type Opens } from "@/lib/plan-open";
+import { isPlanEnd, isPlanPeriod, isQuarter, isYear, isYearOrQuarter } from "@/lib/quarter";
 import {
   ClosedQuarter, isStamp, moveInQuarter, planMove, previewPlanMove, undoPlanMove, type PlanEnd, type PlanMove, type PlanPrior,
   type PreviewAsk,
@@ -28,7 +29,7 @@ export async function PATCH(req: Request) {
   if (!userId) return unauthorized();
   const { bookId, period, to } = await body(req);
   if (!isText(bookId)) return bad("bookId is required");
-  if (!isText(period) || !(/^\d{4}-Q[1-4]$/.test(period) || period === "on_deck")) {
+  if (!isQuarter(period) && period !== "on_deck") {
     return bad("period is a quarter, like 2027-Q1, or on_deck");
   }
   if (!Number.isInteger(to) || (to as number) < 1) return bad("to is a position, 1 or more");
@@ -101,14 +102,14 @@ export async function GET(req: Request) {
   if (!userId) return unauthorized();
   const params = Object.fromEntries(new URL(req.url).searchParams);
   if (params.firstYear !== undefined) {
-    if (!/^\d{4}$/.test(params.firstYear)) return bad("firstYear is a year, like 2027");
+    if (!isYear(params.firstYear)) return bad("firstYear is a year, like 2027");
     const day = today();
     const settings = readingSettings(userId);
     const [years, { planOpensWeeks }] = await Promise.all([planYears(userId, Number(params.firstYear), 5, day, settings), settings]);
     return NextResponse.json({ years: years.map((y) => ({ ...y, quarters: opening(y.quarters, day, planOpensWeeks) })) });
   }
   if (params.unplaced !== undefined) {
-    if (!/^\d{4}$/.test(params.unplaced)) return bad("unplaced is a year, like 2027");
+    if (!isYear(params.unplaced)) return bad("unplaced is a year, like 2027");
     const year = Number(params.unplaced);
     const day = today();
     const settings = readingSettings(userId);
@@ -124,7 +125,7 @@ export async function GET(req: Request) {
     const book = await planBook(userId, bookId);
     return book ? NextResponse.json({ book }) : NextResponse.json({ error: `${bookId} isn't in your library` }, { status: 404 });
   }
-  if (!isEnd(to)) return bad("to is a period: 2027-Q1, 2027, on_deck or someday");
+  if (!isPlanEnd(to)) return bad("to is a period: 2027-Q1, 2027, on_deck or someday");
   let ask: PreviewAsk;
   if (bookId !== undefined) {
     if (!isText(bookId)) return bad("bookId is a book's id");
@@ -135,7 +136,7 @@ export async function GET(req: Request) {
     if (words !== undefined && !/^\d{1,8}$/.test(words)) return bad("words is a whole number");
     ask = { words: words === undefined ? null : Number(words) };
   }
-  if (!YEAR_OR_QUARTER.test(to)) return NextResponse.json({ budget: null });
+  if (!isYearOrQuarter(to)) return NextResponse.json({ budget: null });
   const budget = await previewPlanMove(userId, ask, to);
   return budget
     ? NextResponse.json({ budget })
@@ -147,13 +148,10 @@ const SPLIT = "a period is one value, 2027-Q1, 2027 or on_deck: never a year, qu
 /** A move's two ends, checked: the error to answer, or null when they are fine. */
 function checkEnds(input: Record<string, unknown>, from: unknown, to: unknown): string | null {
   if (splitsPeriod(input)) return SPLIT;
-  if (!isEnd(from) || !isEnd(to)) return "from and to are periods: 2027-Q1, 2027, on_deck or someday";
+  if (!isPlanEnd(from) || !isPlanEnd(to)) return "from and to are periods: 2027-Q1, 2027, on_deck or someday";
   if (from === to) return "from and to are the same period";
   return null;
 }
-
-const isPeriod = (v: unknown): v is string => typeof v === "string" && PLAN_PERIOD.test(v);
-const isEnd = (v: unknown): v is PlanEnd => v === "someday" || isPeriod(v);
 
 /** A book is in a handful of periods at most; past this a `prior` list is not one a move answered. */
 const MAX_PRIOR = 20;
@@ -162,7 +160,7 @@ const MAX_PRIOR = 20;
 function parseMove(raw: unknown): PlanMove | undefined {
   if (!raw || typeof raw !== "object") return undefined;
   const { bookId, from, to, placed, prior, reread } = raw as Record<string, unknown>;
-  if (!isText(bookId) || !isEnd(from) || !isEnd(to) || from === to || typeof placed !== "boolean") return undefined;
+  if (!isText(bookId) || !isPlanEnd(from) || !isPlanEnd(to) || from === to || typeof placed !== "boolean") return undefined;
   if (!Array.isArray(prior) || prior.length > MAX_PRIOR) return undefined;
   // A planned reread's move (task 5.26) says so; one answered before 5.26 doesn't, and wasn't.
   if (reread !== undefined && typeof reread !== "boolean") return undefined;
@@ -170,7 +168,7 @@ function parseMove(raw: unknown): PlanMove | undefined {
   for (const p of prior) {
     if (!p || typeof p !== "object") return undefined;
     const { period, ordinal, reread: again, addedAt } = p as Record<string, unknown>;
-    if (!isPeriod(period)) return undefined;
+    if (!isPlanPeriod(period)) return undefined;
     if (ordinal !== null && !(Number.isInteger(ordinal) && (ordinal as number) >= 1)) return undefined;
     if (again !== undefined && typeof again !== "boolean") return undefined;
     // The row's date added (task 5.38c), which the undo puts back; missing for a row that had none, or before 5.38c.

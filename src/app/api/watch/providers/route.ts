@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { BULK_LIMIT, refreshProviders, refreshTitleProviders } from "@/db/watch-providers";
 import { apiUserId, unauthorized } from "@/lib/auth";
-import { failureStatus, tmdbConfigured } from "@/lib/tmdb";
+import { outsideFailure } from "@/lib/outside";
+import { tmdbConfigured } from "@/lib/tmdb";
 
 export const runtime = "nodejs";
 
@@ -34,7 +35,7 @@ export async function POST(req: Request) {
   }
   if (!tmdbConfigured()) {
     const unconfigured = { status: "error", reason: "unconfigured" } as const;
-    return NextResponse.json(unconfigured, { status: failureStatus(unconfigured) });
+    return outsideFailure(unconfigured);
   }
 
   if ("titleIds" in input) {
@@ -42,10 +43,7 @@ export async function POST(req: Request) {
   }
   const answer = await refreshTitleProviders(input.titleId);
   if (answer.status === "missing") return NextResponse.json({ error: "No such title" }, { status: 404 });
-  if (answer.status !== "ok") {
-    const headers = answer.status === "rate_limited" ? { "Retry-After": String(answer.retryIn) } : undefined;
-    return NextResponse.json(answer, { status: failureStatus(answer), headers });
-  }
+  if (answer.status !== "ok") return outsideFailure(answer);
   return NextResponse.json({ ok: true, ...answer.snapshot });
 }
 

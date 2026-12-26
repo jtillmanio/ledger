@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { markRange, RANGE_MODES, unmarkRange, type RangeMode } from "@/db/writes";
 import { isDay as day, isFuture } from "@/lib/finish-date";
@@ -21,7 +22,7 @@ const MAX_IDS = 5000;
 export async function POST(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const { runId, placementIds, mode, date, from, to } = await req.json();
+  const { runId, placementIds, mode, date, from, to } = await jsonBody(req);
 
   if (!validRange(runId, placementIds)) {
     return bad("runId and placementIds, a list of placement ids, are required");
@@ -48,15 +49,11 @@ export async function POST(req: Request) {
 export async function DELETE(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const { runId, placementIds } = await req.json();
+  const { runId, placementIds } = await jsonBody(req);
   if (!validRange(runId, placementIds)) {
     return bad("runId and placementIds, a list of placement ids, are required");
   }
   return NextResponse.json({ ok: true, deleted: await unmarkRange(userId, runId, placementIds) });
-}
-
-function bad(error: string) {
-  return NextResponse.json({ error }, { status: 400 });
 }
 
 function validRange(runId: unknown, ids: unknown): ids is number[] {

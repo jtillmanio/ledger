@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { rankSorterRead, type TopRead } from "@/db/queries";
 import { RefusedStatus, rankRead, undoRank, type RankChange, type RankRow, type RankTarget } from "@/db/writes";
+import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { bookSub } from "@/lib/format";
 
@@ -54,7 +55,7 @@ const MAX_ROWS = 1000;
 export async function POST(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const { readId, bookId, rank } = await req.json();
+  const { readId, bookId, rank } = await jsonBody(req);
   let target: RankTarget;
   if (readId !== undefined && bookId === undefined && isId(readId)) target = { readId };
   else if (bookId !== undefined && readId === undefined && typeof bookId === "string" && bookId !== "") target = { bookId };
@@ -75,16 +76,12 @@ export async function POST(req: Request) {
 export async function DELETE(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const { change } = await req.json();
+  const { change } = await jsonBody(req);
   if (!validChange(change)) return bad("change is a rank write's answer");
   if (!(await undoRank(userId, change))) {
     return NextResponse.json({ error: "the ranking has changed since" }, { status: 409 });
   }
   return NextResponse.json({ ok: true });
-}
-
-function bad(error: string) {
-  return NextResponse.json({ error }, { status: 400 });
 }
 
 const isRank = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= 2147483647;

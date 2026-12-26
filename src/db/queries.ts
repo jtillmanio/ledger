@@ -28,6 +28,7 @@ import { DEFAULT_PLAN_OPENS_WEEKS, quarterAfter, quarterOf, reminderQuarter } fr
 import { today } from "@/lib/finish-date";
 import { YEAR_ALONE } from "@/lib/release-date";
 import { quarterDaysTo, readingPace, type ReadingPace } from "@/lib/look-back";
+import { isQuarter, isYearOrQuarter } from "@/lib/quarter";
 import { endedQuarter, quarterBefore, quarterStart } from "@/lib/quarter-close";
 import { DEFAULT_PARKED_CADENCE, isParkedCadence, reviewDue, type ParkedMedia, type ParkedReviewState } from "@/lib/parked";
 
@@ -3302,9 +3303,6 @@ export type PlanSuggestion = {
   follows: string[];
 };
 
-/** A year from 1900 to 2999, or one of its quarters: `make_date` has no year 0, and no plan reaches further. */
-const TARGET = /^(19|2\d)\d\d(-Q[1-4])?$/;
-
 /**
  * What to plan in `target` (`2027-Q2` or `2027`), grouped by why, from `plan_suggestions`
  * (etl/views.sql): run when the sheet opens, never stored (hard rule 2). The room *Fits the room
@@ -3361,7 +3359,7 @@ async function planRoom(userId: string, target: string, today: string): Promise<
 
 /** `target`'s figures, a year's or a quarter's, as `planCapacity` reads them. */
 async function planPeriod(userId: string, target: string, today: string): Promise<PeriodCapacity> {
-  if (!TARGET.test(target)) throw new Error(`not a year or a quarter: ${target}`);
+  if (!isYearOrQuarter(target)) throw new Error(`not a year or a quarter: ${target}`);
   const year = Number(target.slice(0, 4));
   const quarter = target.length > 4 ? Number(target.slice(-1)) : null;
   const cap = await planCapacity(userId, year, undefined, today);
@@ -3577,7 +3575,7 @@ export type PlanSearchHit = Omit<PlanSuggestion, "reason" | "detail" | "rank" | 
 export async function planSearch(
   userId: string, target: string, q: string, filters: PlanFilters | null = null,
 ): Promise<PlanSearchHit[]> {
-  if (!TARGET.test(target)) throw new Error(`not a year or a quarter: ${target}`);
+  if (!isYearOrQuarter(target)) throw new Error(`not a year or a quarter: ${target}`);
   const like = likeText(q);
   const words = bookWords();
   const rows = await sql<PlanSearchHit[]>`
@@ -3782,7 +3780,7 @@ export type RecipeFillBook = RecipeBook & { title: string };
  * recipe saved, no slots. Derived on every call, never stored (hard rule 2).
  */
 export async function recipeFill(userId: string, period: string): Promise<FilledSlot<RecipeFillBook>[]> {
-  if (!/^\d{4}-Q[1-4]$/.test(period)) throw new Error(`not a quarter: ${period}`);
+  if (!isQuarter(period)) throw new Error(`not a quarter: ${period}`);
   const slots = await planRecipe();
   return slots.length === 0 ? [] : fillRecipe(slots, await recipeBooks(userId, period));
 }
@@ -3921,7 +3919,7 @@ async function draftPool(
 
 /** What a draft of `period` starts from: its room, the recipe, the books already there and the pool. */
 async function draftStart(userId: string, period: string, today: string, filters: PlanFilters | null) {
-  if (!/^\d{4}-Q[1-4]$/.test(period)) throw new Error(`not a quarter: ${period}`);
+  if (!isQuarter(period)) throw new Error(`not a quarter: ${period}`);
   const [room, slots, planned] = await Promise.all([planRoom(userId, period, today), planRecipe(), recipeBooks(userId, period)]);
   return { room, slots, planned, pool: await draftPool({ userId, target: period }, room, today, filters, slots) };
 }
@@ -3998,7 +3996,7 @@ export type QuarterSurprise = { room: number } & (
 export async function quarterSurprise(
   userId: string, period: string, today: string, { filters, ...ask }: { seed: number; shown: string[]; filters: PlanFilters | null },
 ): Promise<QuarterSurprise> {
-  if (!/^\d{4}-Q[1-4]$/.test(period)) throw new Error(`not a quarter: ${period}`);
+  if (!isQuarter(period)) throw new Error(`not a quarter: ${period}`);
   const room = await planRoom(userId, period, today);
   /** The pool under `f`, which holds Read books only when the filter asks for a reread. */
   const poolOf = (f: PlanFilters | null) => draftPool({ userId, target: period }, room, today, f,
@@ -4102,7 +4100,7 @@ export type SeriesFinish = {
  * rule 2). A full quarter is `plan_capacity_on`'s for a quarter you aren't in: the one you're in counts only its days left.
  */
 export async function seriesFinish(userId: string, seriesId: string, period: string, today: string): Promise<SeriesFinish | null> {
-  if (!/^\d{4}-Q[1-4]$/.test(period)) throw new Error(`not a quarter: ${period}`);
+  if (!isQuarter(period)) throw new Error(`not a quarter: ${period}`);
   const [series, figures, settings, [progress]] = await Promise.all([
     seriesToFinish(userId, seriesId, today), planPeriod(userId, period, today), readingSettings(userId),
     sql<{ read: number; total: number }[]>`

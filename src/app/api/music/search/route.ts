@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { followedArtists } from "@/db/music-writes";
 import { apiUserId, unauthorized } from "@/lib/auth";
-import { failureStatus, searchArtists } from "@/lib/musicbrainz";
+import { searchArtists } from "@/lib/musicbrainz";
+import { outsideFailure } from "@/lib/outside";
 
 export const runtime = "nodejs";
 
@@ -39,10 +40,7 @@ export async function POST(req: Request) {
   }
 
   const found = await searchArtists(q);
-  if (found.status !== "ok") {
-    const headers = found.status === "rate_limited" ? { "Retry-After": String(found.retryIn) } : undefined;
-    return NextResponse.json(found, { status: failureStatus(found), headers });
-  }
+  if (found.status !== "ok") return outsideFailure(found);
   const followed = await followedArtists(found.artists.map((a) => a.mbid));
   const answer: MusicSearchAnswer = {
     query: q, status: "ok",

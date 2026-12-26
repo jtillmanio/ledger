@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { apiUserId, unauthorized } from "@/lib/auth";
-import { PLAN_PERIOD } from "@/lib/book-add";
+import { isPlanEnd } from "@/lib/quarter";
 import { quarterClose } from "@/db/queries";
 import {
-  CLOSE_DECISIONS, ClosedQuarter, decideLeftover, parsePlanMove, undoClose, type CloseDecision, type PlanEnd, type PlanMove,
+  CLOSE_DECISIONS, ClosedQuarter, decideLeftover, parsePlanMove, undoClose, type CloseDecision, type PlanMove,
 } from "@/db/writes";
 
 export const runtime = "nodejs";
@@ -54,11 +54,11 @@ export async function DELETE(req: Request) {
   const { move, moves } = await body(req);
   let undone: boolean;
   if (move !== undefined) {
-    const parsed = parsePlanMove(move, isEnd);
+    const parsed = parsePlanMove(move, isPlanEnd);
     if (!parsed) return bad(MOVE);
     undone = await undoClose(userId, [parsed]);
   } else if (Array.isArray(moves) && moves.length > 0 && moves.length <= MAX_MOVES) {
-    const parsed = moves.map((m) => parsePlanMove(m, isEnd));
+    const parsed = moves.map((m) => parsePlanMove(m, isPlanEnd));
     if (!parsed.every((m): m is PlanMove => m !== undefined)) return bad(MOVE);
     undone = await undoClose(userId, parsed);
   } else {
@@ -72,8 +72,6 @@ export async function DELETE(req: Request) {
 const MOVE = "move is what POST answered: { bookId, from, to, placed, prior: [{ period, ordinal }] }";
 /** More books in hand than this at once is no reader's; it bounds what an undo may carry. */
 const MAX_MOVES = 200;
-
-const isEnd = (v: unknown): v is PlanEnd => v === "someday" || (typeof v === "string" && PLAN_PERIOD.test(v));
 
 async function body(req: Request): Promise<Record<string, unknown>> {
   try {

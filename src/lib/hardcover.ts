@@ -32,6 +32,7 @@ import { and, eq, gt, inArray, sql } from "drizzle-orm";
 import { db, hardcoverCache } from "@/db";
 import { cleanKey, partOrAdaptation } from "./book-match";
 import { isDay } from "./finish-date";
+import { retryAfter } from "./outside";
 
 export const HARDCOVER_API = "https://api.hardcover.app/v1/graphql";
 /** Where Hardcover's covers live: the add saves no cover from anywhere else. */
@@ -513,9 +514,9 @@ async function post(auth: string, request: { query: string; variables: Record<st
     return { status: "error" };
   }
   if (res.status === 429) {
-    const retryAfter = Math.max(1, Math.ceil(Number(res.headers.get("Retry-After")) || 60));
-    await keep(HOLD_KEY, { retryAfter });
-    return { status: "rate_limited", retryIn: retryAfter };
+    const retryIn = retryAfter(res, 60);
+    await keep(HOLD_KEY, { retryAfter: retryIn });
+    return { status: "rate_limited", retryIn };
   }
   const answer = res.ok ? await res.json().catch(() => null) as { data?: unknown; errors?: unknown } | null : null;
   if (!answer || answer.errors) return { status: "error" };

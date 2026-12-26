@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { RefusedStatus, setBookPosition, undoBookPosition, type PositionChange } from "@/db/writes";
+import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 
 export const runtime = "nodejs";
@@ -19,7 +20,7 @@ const isPosition = (n: unknown): n is number | null => n === null || isPercent(n
 export async function POST(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const { bookId, percent } = await req.json();
+  const { bookId, percent } = await jsonBody(req);
   if (typeof bookId !== "string" || bookId === "") return bad("bookId is required");
   if (!isPosition(percent)) return bad("percent is a whole number from 0 to 100, or null");
   let change;
@@ -37,16 +38,12 @@ export async function POST(req: Request) {
 export async function DELETE(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const { change } = await req.json();
+  const { change } = await jsonBody(req);
   if (!validChange(change)) return bad("change is a position write's answer");
   if (!(await undoBookPosition(userId, change))) {
     return NextResponse.json({ error: "the position has changed since" }, { status: 409 });
   }
   return NextResponse.json({ ok: true });
-}
-
-function bad(error: string) {
-  return NextResponse.json({ error }, { status: 400 });
 }
 
 function validChange(c: unknown): c is PositionChange {

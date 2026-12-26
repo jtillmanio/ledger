@@ -22,6 +22,7 @@
 import "server-only";
 import { and, eq, gt, sql } from "drizzle-orm";
 import { db, musicbrainzCache } from "@/db";
+import { retryAfter, type OutsideFailure } from "./outside";
 
 export const MB_API = "https://musicbrainz.org/ws/2/";
 export const COVER_ART = "https://coverartarchive.org/release-group/";
@@ -52,19 +53,8 @@ export function setClock(c: Clock | null) {
   clock = c ?? realClock;
 }
 
-export type MbFailure =
-  | { status: "rate_limited"; retryIn: number }
-  /** `unconfigured`: no `MUSICBRAINZ_CONTACT`, nothing was asked. `not_found`: MusicBrainz has no such id. */
-  | { status: "error"; reason: "unconfigured" | "failed" | "not_found" };
-
-/**
- * The HTTP status a route answers a failure with (task 9.2, TASK-230), as 1.3b's and 8.2's (D-217): 429 rate
- * limited (with `Retry-After`), 404 no such id, 503 no contact set, 502 MusicBrainz failed.
- */
-export function failureStatus(f: MbFailure): number {
-  if (f.status === "rate_limited") return 429;
-  return f.reason === "not_found" ? 404 : f.reason === "unconfigured" ? 503 : 502;
-}
+/** `unconfigured` is no `MUSICBRAINZ_CONTACT`; `not_found`, MusicBrainz has no such id. */
+export type MbFailure = OutsideFailure;
 
 /** An artist as the catalog write takes it; the id is the write's. */
 export type MbArtist = {
@@ -259,7 +249,7 @@ async function get(key: string): Promise<{ status: "ok"; body: unknown } | MbFai
     return { status: "error", reason: "failed" };
   }
   if (res.status === 503 || res.status === 429) {
-    const retryIn = Math.max(1, Math.ceil(Number(res.headers.get("Retry-After")) || DEFAULT_RETRY));
+    const retryIn = retryAfter(res, DEFAULT_RETRY);
     await holdFor(retryIn);
     return { status: "rate_limited", retryIn };
   }

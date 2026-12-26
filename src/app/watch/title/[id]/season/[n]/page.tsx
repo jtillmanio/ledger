@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 import SeasonDetail from "@/components/SeasonDetail";
 import { TmdbCredit } from "@/components/TmdbCredit";
 import { watchSeason } from "@/db/watch-queries";
@@ -10,10 +11,13 @@ export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ id: string; n: string }> };
 
+/** One read for the title and the page (task 6.54): Next asks for both in one request. */
+const readSeason = cache(watchSeason);
+
 async function read({ params }: Params) {
   const { id, n } = await params;
   const number = parseSeasonNumber(n);
-  return number === null ? null : watchSeason(id, number);
+  return number === null ? null : readSeason(id, number);
 }
 
 export async function generateMetadata(p: Params): Promise<Metadata> {

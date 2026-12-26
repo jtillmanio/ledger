@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { ClosedQuarter, markQuarterPlanned, undoQuarterPlanned } from "@/db/writes";
+import { isQuarter } from "@/lib/quarter";
 
 export const runtime = "nodejs";
 
@@ -38,8 +39,6 @@ export async function DELETE(req: Request) {
   return NextResponse.json({ ok: true });
 }
 
-const QUARTER = /^\d{4}-Q[1-4]$/;
-
 /** The body's `period` when it is a quarter, else null. */
 async function quarter(req: Request): Promise<string | null> {
   let body: unknown;
@@ -49,7 +48,7 @@ async function quarter(req: Request): Promise<string | null> {
     return null;
   }
   const period = (body as { period?: unknown } | null)?.period;
-  return typeof period === "string" && QUARTER.test(period) ? period : null;
+  return isQuarter(period) ? period : null;
 }
 
 function bad() {
