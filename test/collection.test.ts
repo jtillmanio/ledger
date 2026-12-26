@@ -202,6 +202,7 @@ describe("Got it on a book with no status (AC-3)", () => {
     ["you rated it", () => sql`UPDATE book_status SET rating = 4 WHERE book_id = 'solo'`],
     // Parked mid-read, then *Unlisted*: the start and the place stay on the row.
     ["it has a start", () => sql`UPDATE book_status SET started_on = '2026-12-20', started_on_precision = 'exact' WHERE book_id = 'solo'`],
+    ["it has a finish date", () => sql`UPDATE book_status SET finished_on = '2026-12-21', finished_on_precision = 'exact' WHERE book_id = 'solo'`],
     ["it has a place you are at", () => sql`UPDATE book_status SET position_percent = 40 WHERE book_id = 'solo'`],
     ["it has a read with no date", () => sql`
       INSERT INTO read_events (user_id, book_id, finished_on_precision, format) VALUES (${USER}, 'solo', 'none', 'text')`],

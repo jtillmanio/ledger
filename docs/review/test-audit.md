@@ -699,18 +699,21 @@ Run on `e441d8a3`. Each file was searched for weak tests and only those were rea
 - Files: `test/add-book.test.ts`; break at `src/db/writes.ts:4383`
 - Evidence: add undo is tried with a rating given since, never a note. With the break: 92 passed, 0 failed (baseline 92 passed).
 - Fix: Add a note to the added book's status, undo, expect 409 and the note kept.
+- Fixed: PR #629, test/year-rank.test.ts "a noted book keeps its row through Add to Someday's undo, which deletes a bare to_read row" (the test already caught it)
 
 ### N1-add-undo-shelved (P1)
 
 - Files: `test/add-book.test.ts`; break at `src/db/writes.ts:4445`
 - Evidence: no add-undo test puts the created book on a shelf since. With the break: 92 passed, 0 failed (baseline 92 passed).
 - Fix: Add a book to Someday, put it on a shelf, undo, expect 409 and the book kept.
+- Fixed: PR #629, test/add-book.test.ts "refuses, keeping the book, once a Someday add's book is on a shelf"
 
 ### N1-add-undo-planned (P2)
 
 - Files: `test/add-book.test.ts`; break at `src/db/writes.ts:4445`
 - Evidence: no add-undo test plans the created book since. With the break: 92 passed, 0 failed (baseline 92 passed).
 - Fix: Add a book to a shelf, plan it, undo, expect 409. (For a Someday add an earlier plan check already refuses.)
+- Fixed: PR #629, test/add-book.test.ts "refuses, changing nothing, once a shelf add's book is in the plan"
 
 ### P3-draft-over-empty (P3)
 
@@ -765,6 +768,7 @@ Run on `e441d8a3`. Each file was searched for weak tests and only those were rea
 - Files: `test/book-copies.test.ts`; break at `src/db/writes.ts:5432`
 - Evidence: Undo of Got it must leave an Unlisted status you have since rated or dated; with the rating, finish date and start date guards dropped, every test passes. With the break: 47 passed, 0 failed (baseline 47 passed).
 - Fix: Rate and date the Unlisted status after Got it, undo, expect 409 and the status kept.
+- Fixed: PR #629, test/collection.test.ts "its Undo refuses, changing nothing, once it has a finish date" (the note, rating and start-date guards were already caught by its "once you wrote a note on it", "once you rated it" and "once it has a start")
 
 ### P7-shelf-undo-followed (P2)
 
