@@ -29,6 +29,7 @@ The artists you follow on Spotify can be read and matched to MusicBrainz only wh
 - Decisions: D-28, D-43, D-75, D-91, D-103. Rules: `.claude/rules/schema.md`. Design (for the review list's shape): C20, `design/MR-C-Music-2.dc.html`.
 - *From TASK-228 (9.1, PR #500):* `albums.mbid` (and `artists.mbid`) is NOT NULL, so an album MusicBrainz lacks, added from Spotify, needs this task's migration to relax it, beside the Spotify ids.
 - *From the second 2026-12-17 intake (roadmap 9.9; D-246, D-247):* albums and artists sourced from Spotify are stored (D-246 settles that they are), and 9.9 adds artists MusicBrainz lacks from Spotify. Ask at this plan gate whether the migration also takes an album's source and `album_tracks.recording_mbid` nullable now, or leaves both to 9.9's migration. The client gains 9.9's calls later (an artist search, an artist's albums, one album by id); keep it open to them.
+- *From TASK-345 and TASK-346 (6.57, PR #619):* `src/lib/outside.ts` reads a `Retry-After` and turns a client's failure into the route's answer. Use it for Spotify: a test fails when a client reads the header itself.
 
 ## Acceptance criteria
 

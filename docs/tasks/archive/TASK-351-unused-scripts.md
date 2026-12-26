@@ -1,7 +1,7 @@
 ---
 id: TASK-351
 title: 6.61 Unused code goes from the app and the scripts (2 of 2) — the scripts
-status: Ready
+status: Done
 depends_on: []
 size: M
 model: opus
@@ -28,13 +28,13 @@ No script can overwrite an approved file by accident, and the typecheck knows th
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this task's part of it):
+- [x] AC-1 (roadmap **Check:**, verbatim; this task's part of it):
 (proposed; the owner agrees it by merging or edits it first)
 `npm run verify`'s chain passes with `THRESHOLD`, `reverseName`,
 `SeasonRowsSkeleton`, `ranEveryProject` and `etl/volumes.py` gone and
 `@types/node` on 22, and a test fails when `.nvmrc` and `@types/node` name
 different majors.
-- [ ] AC-2: `etl/data/volume_map.csv` is unchanged, and extract still reads it.
+- [x] AC-2: `etl/data/volume_map.csv` is unchanged, and extract still reads it.
 
 ## Out of scope
 
@@ -55,13 +55,22 @@ different majors.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- None.
+
 ## Plan
 
 _Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
 
+No plan was written. The owner approved building every card of the review as it stood, without a plan gate (2026-12-25). What was built is in the PR.
+
 ## Review log
 
 _Filled by /implement-task. One line per round._
+
+- Verify PASS, 5,609 passed (all of #620) | Spec notes on #620 fixed
+- Audit PASS | CI PASS
+- AC-2: no test covers extract reading `volume_map.csv`. The file is unchanged, and the test audit read it with extract's own function: 60 series, 66 rules.
+- Merged as ea539f4a (PR #620). Accepted by the owner, 2026-12-26.
 
 ## Blocked
 

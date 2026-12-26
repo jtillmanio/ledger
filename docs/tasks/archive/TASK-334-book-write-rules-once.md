@@ -1,7 +1,7 @@
 ---
 id: TASK-334
 title: 6.49 Each book-write rule is written once
-status: Ready
+status: Done
 depends_on: []
 size: S
 model: opus
@@ -29,16 +29,16 @@ Adding, finishing and parking a book each follow rules that are written in one p
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim):
+- [x] AC-1 (roadmap **Check:**, verbatim):
 (proposed; the owner agrees it by merging or edits it first)
 `npm test`: a test fails when `src/db/writes.ts` holds a second copy of the
 title-and-author match, of the "a book left at this level" condition or of
 the step that takes a book's plan rows out and keeps them for the undo;
 the add, follow, On deck, status, reread and Calibre sync tests pass with
 their expected values unchanged.
-- [ ] AC-2: The locks are taken in the order they are today: in `saveBookStatusIn`, the plan's before the listen queue's; the plan says how it was checked.
-- [ ] AC-3: Given a book on *Coming out* that was removed and one that is live with the same title and author in other letter case, adding that title matches the live one; with only the removed one, it is restored.
-- [ ] AC-4: Given each of a park, a first finish and a change away from Read, on a book with plan rows, the rows go and the undo puts each back in its place with its date added.
+- [x] AC-2: The locks are taken in the order they are today: in `saveBookStatusIn`, the plan's before the listen queue's; the plan says how it was checked.
+- [x] AC-3: Given a book on *Coming out* that was removed and one that is live with the same title and author in other letter case, adding that title matches the live one; with only the removed one, it is restored.
+- [x] AC-4: Given each of a park, a first finish and a change away from Read, on a book with plan rows, the rows go and the undo puts each back in its place with its date added.
 
 ## Out of scope
 
@@ -62,13 +62,22 @@ their expected values unchanged.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- None.
+
 ## Plan
 
 _Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
 
+No plan was written. The owner approved building every card of the review as it stood, without a plan gate (2026-12-25). What was built is in the PR.
+
 ## Review log
 
 _Filled by /implement-task. One line per round._
+
+- Verify PASS, 5,622 passed | Schema APPROVE | Spec: one fix asked, a test tied to the date, made
+- Audit PASS | CI PASS
+- AC-2, how it was checked: by reading `saveBookStatusIn` before and after. The plan's lock is still taken at the same point, inside `inPlan`, before `followFinish` and before the listen queue's. No test would notice the order changing (test audit).
+- Merged as 7dbcb32d (PR #581). Accepted by the owner, 2026-12-26.
 
 ## Blocked
 

@@ -1,7 +1,7 @@
 ---
 id: TASK-339
 title: 6.53 A component test waits for its answer, not for a fixed time
-status: Ready
+status: Done
 depends_on: []
 size: M
 model: opus
@@ -27,14 +27,14 @@ A slow CI machine no longer turns an unrelated PR red.
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim):
+- [x] AC-1 (roadmap **Check:**, verbatim):
 (proposed; the owner agrees it by merging or edits it first)
 with every request in `spine-marks`, `reorder-moves`, `add-issues-run` and
 `watch-taps` held back 600 ms, `npm test` on those four files passes; the same
 delay on the files as they were fails at least one test in each of the first
 three.
-- [ ] AC-2: `spine-marks`' check that only one request was sent still fails when a second one is.
-- [ ] AC-3: The four files take no longer than they did, within 10%, with nothing held back.
+- [x] AC-2: `spine-marks`' check that only one request was sent still fails when a second one is.
+- [x] AC-3: The four files take no longer than they did, within 10%, with nothing held back.
 
 ## Out of scope
 
@@ -54,13 +54,21 @@ three.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- None.
+
 ## Plan
 
 _Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
 
+No plan was written. The owner approved building every card of the review as it stood, without a plan gate (2026-12-25). What was built is in the PR.
+
 ## Review log
 
 _Filled by /implement-task. One line per round._
+
+- Verify PASS, 5,608 passed | Spec APPROVE
+- Audit PASS (read, not run; the timings are in the PR only) | CI PASS
+- Merged as 8960e9c2 (PR #593). Accepted by the owner, 2026-12-26.
 
 ## Blocked
 

@@ -1,7 +1,7 @@
 ---
 id: TASK-342
 title: 6.55 The search countdown is written once
-status: Ready
+status: Done
 depends_on: []
 size: M
 model: opus
@@ -28,13 +28,13 @@ Every search box waits and retries by the same code, ready for music search. Not
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim):
+- [x] AC-1 (roadmap **Check:**, verbatim):
 (proposed; the owner agrees it by merging or edits it first)
 `npm test`: the countdown and its one retry are tested once, on `useSearch`: it
 counts down to 0, searches again by itself once, not a second time, stops when
 you search for something else and when the box closes; and a test fails when a
 second `setInterval` countdown is written in the three search boxes.
-- [ ] AC-2: Every existing test of the three boxes passes with its expected values unchanged.
+- [x] AC-2: Every existing test of the three boxes passes with its expected values unchanged.
 
 ## Out of scope
 
@@ -55,13 +55,22 @@ second `setInterval` countdown is written in the three search boxes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- None.
+
 ## Plan
 
 _Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
 
+No plan was written. The owner approved building every card of the review as it stood, without a plan gate (2026-12-25). What was built is in the PR.
+
 ## Review log
 
 _Filled by /implement-task. One line per round._
+
+- Verify: 5,651 passed and 1 failed (`copy-pass`: two sentences had moved, TASK-348), fixed and rerun with the tests around it, then whole in CI | Spec notes on #621 fixed
+- Audit PASS | CI PASS
+- Not proven by a test that fails on the old code: that the countdown stops when the box closes (`test/use-search.test.ts`, test audit). It holds by reading.
+- Merged as dadd5a60 (PR #621). Accepted by the owner, 2026-12-26.
 
 ## Blocked
 

@@ -33,6 +33,7 @@ When MusicBrainz has no artist or lacks an album, you can add the artist and the
 - **Fixtures** are invented, in Spotify's answer shape (D-246: the repo is public; never captured from the live API).
 - Decisions: D-28, D-64, D-75, D-103, D-217, D-246, D-247. Rules: `.claude/rules/schema.md`, `.claude/rules/ui.md`.
 - *From TASK-272 (9.9, PR #515), open question for the plan:* the *By hand* frame (`musicbyhand`) has an **Artist** field, filled from the search or from the artist whose page you came from, because a new album needs one. Does the by-hand route take an existing `artistId` or a new artist's name, creating and following that artist with the album? And the *From Spotify* frames (`musicfromspotify`) draw no separate follow step: the first *Add* also creates and follows the artist at `want`, and its Undo takes back both. Spotify's album list has no lengths, so the frames show one only on a single of 4 to 6 tracks, the only kind whose tracks are read before adding.
+- *From TASK-345 and TASK-346 (6.57, PR #619):* `src/lib/outside.ts` reads a `Retry-After` and turns a client's failure into the route's answer. Use it for Spotify: a test fails when a client reads the header itself.
 
 ## Acceptance criteria
 

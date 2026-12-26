@@ -2268,6 +2268,22 @@ edits) and 5.10 (recording a trade bought), with 5.6, which 5.10 depends on.
 name and opens read-only; and the runs finished, on `/comics/status` in
 production, match the frozen sheet.
 
+### ☐ 1.28b Remove the comics load · M
+From the tech debt review (TD-51, `docs/review/tech-debt.md`; owner,
+2026-12-26, D-281: the comics rebuild stays until the comics cutover). Once the
+month of running both for comics is over, about 3,900 lines load nothing: the
+comics half of `etl/extract.py`, `load-comics` in both shells, and the scripts,
+tests and data files only they use. 4.1 and 4.3 still plan work in
+`etl/enrich_comics.py`, so the plan first settles whether its Metron part stays
+or moves to TypeScript.
+
+**Depends on:** 1.28 and its month of running both; 4.1 and 4.3 settled.
+
+**Check:** (proposed; the owner agrees it by merging or edits it first)
+`npm run verify`'s chain passes with the comics load gone; no npm script, doc or
+`.claude/` file names a command that is gone; and what 4.1 and 4.3 still need
+runs as it did.
+
 ### ☑ 1.9b Where you are in a book: words left on In flight · M
 Owner, 2026-11-30, at 1.31's walk of the Owner checklist (TASK-115), from
 TASK-017 (1.9, PR #117). Roadmap 1.9 asks for books In flight *with words
@@ -7921,7 +7937,7 @@ it is converted.
   **Check:** signed in, the icon route Next emits returns 200, and loading
   `/comics` logs no 404.
 
-- ☐ 6.16 **A malformed request body is a 400, not a 500** · S. Follow-up from
+- ☑ 6.16 **A malformed request body is a 400, not a 500** · S. Follow-up from
   PR #63, task 1.2: `POST /api/progress/issue` returns 500 on a body that
   isn't JSON, because `req.json()` throws. Every route handler that reads a
   body answers non-JSON, or JSON of the wrong shape, with a 400 and writes
@@ -8577,7 +8593,7 @@ it is converted.
     by keyboard, its tooltip isn't clipped, and no target is under 44px; at
     1024×900 the rail is as it was; axe passes.
 
-- ☐ 6.48 **Each books query rule is written once** · S. From the tech debt
+- ☑ 6.48 **Each books query rule is written once** · S. From the tech debt
   review (batch A: TD-01, TD-02, TD-06, `docs/review/tech-debt.md`). In
   `src/db/queries.ts` the join that finds a Read book's latest read is pasted
   8 times, a book's word count is spelled out in 4 queries beside
@@ -8589,7 +8605,7 @@ it is converted.
     list (the Library list's own, which its filter shares, aside); every books
     test that was there passes with its expected values unchanged.
 
-- ☐ 6.49 **Each book-write rule is written once** · S. From the tech debt
+- ☑ 6.49 **Each book-write rule is written once** · S. From the tech debt
   review (batch C: TD-04, TD-05, TD-08, `docs/review/tech-debt.md`). In
   `src/db/writes.ts` the match of a title and an author to a book is written
   twice (`sameBooks`, `removedBooks`), so is the test for a book left in a
@@ -8603,7 +8619,7 @@ it is converted.
     the add, follow, On deck, status, reread and Calibre sync tests pass with
     their expected values unchanged.
 
-- ☐ 6.50 **No database code is kept only for its tests** · M. From the tech debt
+- ☑ 6.50 **No database code is kept only for its tests** · M. From the tech debt
   review (batch B: TD-03, TD-07, TD-12, TD-19, `docs/review/tech-debt.md`).
   `moveToTop`, `addIssueToRun` and `removeIssueFromRun` have no caller in the
   app, six fields are returned that nothing reads, and 15 values are exported
@@ -8617,7 +8633,7 @@ it is converted.
     back with it, and is restored, never duplicated (R3-06, S-07); the six
     fields TD-12 lists are in no query's or write's answer.
 
-- ☐ 6.51 **Every guard on live data refuses the same values** · M. From the
+- ☑ 6.51 **Every guard on live data refuses the same values** · M. From the
   tech debt review (TD-49, TD-58, `docs/review/tech-debt.md`). The PowerShell
   loaders refuse unless the live flag is empty, `false`, `0` or `no`; the bash
   ones refuse only on `true`, `1` or `yes`, so a typo lets them replace live
@@ -8629,7 +8645,7 @@ it is converted.
     `ture` and name the flag, and get past the guard on `false`, `0`, `no` and
     empty; the timing script refuses `LEDGER_LIVE=true # note`.
 
-- ☐ 6.52 **Release and backup messages give advice that works** · M. From the
+- ☑ 6.52 **Release and backup messages give advice that works** · M. From the
   tech debt review (TD-55, `docs/review/tech-debt.md`). When production's
   database and app disagree, two messages say to rebuild production "before
   cutover". The books cutover is done and that command now refuses. Nothing on
@@ -8640,7 +8656,7 @@ it is converted.
     Dry run unticked; and a migration with the live flag off is still refused,
     saying the repo variable `LEDGER_LIVE` is missing or wrong.
 
-- ☐ 6.53 **A component test waits for its answer, not for a fixed time** · M.
+- ☑ 6.53 **A component test waits for its answer, not for a fixed time** · M.
   From the tech debt review (TD-63, `docs/review/tech-debt.md`). Three test
   files send a real request to the test database, sleep for 100 to 500 ms and
   then check. `watch-taps` did the same and failed at random in CI until PR
@@ -8651,7 +8667,7 @@ it is converted.
     same delay on the files as they were fails at least one test in each of the
     first three.
 
-- ☐ 6.54 **A detail page reads its data once** · M. From the tech debt review
+- ☑ 6.54 **A detail page reads its data once** · M. From the tech debt review
   (TD-32, `docs/review/tech-debt.md`). The full pages of a book, an issue, a
   film or show, a season and a person run their whole query for the tab's title
   and then again for the page. Nothing on screen changes.
@@ -8659,7 +8675,7 @@ it is converted.
     `npm test`: for each of the five pages, rendering its title and its page in
     one request sends each statement once.
 
-- ☐ 6.55 **The search countdown is written once** · M. From the tech debt
+- ☑ 6.55 **The search countdown is written once** · M. From the tech debt
   review (TD-37, `docs/review/tech-debt.md`). When an outside service says to
   wait, the box counts down and then searches once more. That is about 45 lines
   in each of *Search* for books, issues and films, and music search would copy
@@ -8671,7 +8687,7 @@ it is converted.
     closes; and a test fails when a second `setInterval` countdown is written
     in the three search boxes.
 
-- ☐ 6.56 **What a quarter is, is decided in one place** · M. From the tech
+- ☑ 6.56 **What a quarter is, is decided in one place** · M. From the tech
   debt review (TD-21, TD-30, `docs/review/tech-debt.md`). About 23 places test
   for a quarter by hand, with two ranges of years, so one plan route refuses a
   period that another accepts, and year 0 can reach the database, which has
@@ -8683,7 +8699,7 @@ it is converted.
     when a file under `src/app/api/plan` or `src/db/queries.ts` spells out a
     quarter's pattern itself.
 
-- ☐ 6.57 **The outside clients share their plumbing** · M. From the tech debt
+- ☑ 6.57 **The outside clients share their plumbing** · M. From the tech debt
   review (TD-20, `docs/review/tech-debt.md`). Metron, Hardcover, TMDB and
   MusicBrainz each read `Retry-After`, time out and report a failure in their
   own code, and nine routes turn a failure into the same answer by hand.
@@ -8695,7 +8711,7 @@ it is converted.
     expected values unchanged; and a test fails when a client reads the header
     itself.
 
-- ☐ 6.58 **A plan move is sent by one function** · M. From the tech debt
+- ☑ 6.58 **A plan move is sent by one function** · M. From the tech debt
   review (TD-38, TD-39, `docs/review/tech-debt.md`). Six components each build
   the request that moves a book in the plan, and two undo an add by hand beside
   the shared `undoAdd`, which has since learned to send more. Nothing on screen
@@ -8705,7 +8721,7 @@ it is converted.
     `fetch`; the plan picker's, sheet's, rail's and On deck row's tests pass
     with their expected values unchanged.
 
-- ☐ 6.59 **Parked rows and the rebalance sheets are written once** · M. From
+- ☑ 6.59 **Parked rows and the rebalance sheets are written once** · M. From
   the tech debt review (TD-40, TD-41, `docs/review/tech-debt.md`). The two
   parked rows and the two *Mark watched* buttons repeat their code, and the
   quarter's and the year's rebalance sheets repeat their list and their write.
@@ -8715,7 +8731,7 @@ it is converted.
     expected values unchanged, and a new test shows that both rebalance sheets
     draw their list, save and refuse through the same code.
 
-- ☐ 6.60 **The stylesheet loses what nothing uses** · M. From the tech debt
+- ☑ 6.60 **The stylesheet loses what nothing uses** · M. From the tech debt
   review (TD-36, TD-61, `docs/review/tech-debt.md`). Eight classes and five
   colour names are kept for screens that no longer read them (owner,
   2026-12-25: they may go), one browser check looks for a class that is never
@@ -8727,7 +8743,7 @@ it is converted.
     `.pacecard`, `.capnum`, `.capbar` or `.leg`, or defines `--paper`,
     `--paper-sunk`, `--mark`, `--held` or `--step`.
 
-- ☐ 6.61 **Unused code goes from the app and the scripts** · M. From the tech
+- ☑ 6.61 **Unused code goes from the app and the scripts** · M. From the tech
   debt review (TD-26, TD-46, TD-50, TD-60, TD-62, `docs/review/tech-debt.md`).
   A few exports, props and one skeleton do nothing for the app, some comments
   describe shipped work as still to come, `etl/volumes.py` would overwrite the
@@ -8739,7 +8755,7 @@ it is converted.
     `@types/node` on 22, and a test fails when `.nvmrc` and `@types/node` name
     different majors.
 
-- ☐ 6.62 **"Nothing is red" is one check** · M. From the tech debt review
+- ☑ 6.62 **"Nothing is red" is one check** · M. From the tech debt review
   (TD-64, `docs/review/tech-debt.md`). Eight browser specs each hold their own
   scan for the danger colour, and about 20 more hold a shorter one that misses
   side borders, outlines and icons. Nothing on screen changes.
@@ -8819,6 +8835,52 @@ it is converted.
   - **Check:** For each finding listed, applying the break named in
     `docs/review/test-audit.md` makes at least one test fail, and every test
     passes without it.
+
+- ☐ 6.69 **A word count reads the same everywhere** · M. From the tech debt
+  review (TD-22, `docs/review/tech-debt.md`; owner, 2026-12-26, D-281). A
+  million words is `1M` on the plan rail, `1.0M` in the plan picker and
+  `1000k` in a list. It is `1M` on every screen but the Settings card, which
+  keeps the drawn `3.0M`.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: 1,000,000 words prints `1M`, 1,240,000 `1.2M`, 999,600 `1M`
+    and 387,400 `387k` in the plan rail, the plan picker, a list row and a
+    status tab's heading; the Settings card still prints `3.0M`; and a test
+    fails when a second formatter is written in `src/`.
+
+- ☐ 6.70 **A refused undo says why** · M. From the tech debt review (TD-42,
+  `docs/review/tech-debt.md`; owner, 2026-12-26, D-281). When an undo is
+  refused the toast says only *Couldn't undo X*, though the route often sent
+  the reason. The reason becomes the toast's second line.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: an undo the route refuses shows *Couldn't undo X* and, under
+    it, the route's reason; one refused with no reason, or that never reached
+    the server, shows the first line alone; and no status code or other
+    internal wording is ever shown.
+
+- ☐ 6.71 **The finished copy pass stops pinning its words to files** · S. From
+  the tech debt review (TD-66, `docs/review/tech-debt.md`; owner, 2026-12-26,
+  D-281). `test/copy-pass.test.ts` holds 129 finished wording changes to the
+  exact files they were made in, so moving a message into a shared component
+  turns it red. That check and the one that lists screens go. The rules stay
+  checked. Nothing on screen changes.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test` passes with a finished message moved to another file, and with a
+    screen in `design/mockups-index.md` that `docs/review/copy-pass.md` doesn't
+    list; it still fails when a rule is missing from `docs/04-design.md` § 11.
+
+- ☐ 6.72 **The books load goes** · M. From the tech debt review (TD-48,
+  `docs/review/tech-debt.md`; owner, 2026-12-26, D-281). About 3,100 lines can
+  only refill the development database from the frozen `Books.xlsx`, and `npm
+  run db:refresh` does that better. **Waits for the end of the month of running
+  both** (START-HERE Step 14). Two parts: first the few helpers the weekly
+  Calibre sync needs move to a small module of their own, then the rest goes
+  with its tests and docs. The Calibre sync and the comics load stay.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first) the
+    Calibre sync's tests pass with their expected values unchanged and its dry
+    run works with `etl/extract.py` out of reach; `npm run extract:comics` and
+    `npm run load:comics` against the test database give the rows they gave
+    before; and no npm script, doc or `.claude/` file names a command that is
+    gone.
 
 - ☐ 6.9 **Revisit the theme** — do this near the end, once every screen exists
   and you have lived with it on a phone for a few weeks · M

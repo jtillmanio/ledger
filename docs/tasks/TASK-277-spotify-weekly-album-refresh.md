@@ -30,6 +30,7 @@ Every week, the albums you added from Spotify are checked against Spotify again:
 - **It writes production**, as TASK-246's job does: TASK-246's plan settled how a run on the branch is kept off production (the ready gate *Changed workflow run on the branch*); follow it, and **stop and ask at plan time** if this step needs anything new.
 - **Fixtures** are invented, in Spotify's answer shape (D-246: the repo is public; never captured from the live API).
 - Decisions: D-66, D-67, D-103, D-246, D-247. Rules: `.claude/rules/schema.md`, `.claude/rules/git.md` (a changed workflow runs on the branch).
+- *From TASK-345 and TASK-346 (6.57, PR #619):* `src/lib/outside.ts` reads a `Retry-After` and turns a client's failure into the route's answer. Use it for Spotify: a test fails when a client reads the header itself.
 
 ## Acceptance criteria
 

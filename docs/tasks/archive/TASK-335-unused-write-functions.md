@@ -1,7 +1,7 @@
 ---
 id: TASK-335
 title: 6.50 No database code is kept only for its tests (1 of 2) — functions
-status: Ready
+status: Done
 depends_on: [TASK-334]
 size: M
 model: sonnet
@@ -29,16 +29,16 @@ The tests prove the code the app really runs. The three write functions that onl
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part does the functions, and TASK-336 the fields):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part does the functions, and TASK-336 the fields):
 (proposed; the owner agrees it by merging or edits it first)
 `npm test`: a test fails for a function exported from `src/db/writes.ts`
 that nothing in `src/` calls (`removeIssueFromRun` aside, if the owner
 keeps it); a removed placement still keeps its read mark and still comes
 back with it, and is restored, never duplicated (R3-06, S-07); the six
 fields TD-12 lists are in no query's or write's answer.
-- [ ] AC-2: Every case in `test/soft-delete.test.ts` and `test/placement-progress.test.ts` that called one of these functions still has a test, now through `insertIssuesIntoRun` or a row marked removed by the test; the PR lists each old case and where it went.
-- [ ] AC-3: Given a book third in a quarter, and another third on *On deck*, `moveInQuarter` to position 1 puts each first and the rest keep their order.
-- [ ] AC-4: D-69's row and `docs/schema-notes.md` no longer name `moveToTop` as a helper.
+- [x] AC-2: Every case in `test/soft-delete.test.ts` and `test/placement-progress.test.ts` that called one of these functions still has a test, now through `insertIssuesIntoRun` or a row marked removed by the test; the PR lists each old case and where it went.
+- [x] AC-3: Given a book third in a quarter, and another third on *On deck*, `moveInQuarter` to position 1 puts each first and the rest keep their order.
+- [x] AC-4: D-69's row and `docs/schema-notes.md` no longer name `moveToTop` as a helper.
 
 ## Out of scope
 
@@ -63,13 +63,22 @@ fields TD-12 lists are in no query's or write's answer.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- None.
+
 ## Plan
 
 _Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
 
+No plan was written. The owner approved building every card of the review as it stood, without a plan gate (2026-12-25). What was built is in the PR.
+
 ## Review log
 
 _Filled by /implement-task. One line per round._
+
+- Verify PASS, 5,627 passed | Schema R1 CHANGES (the uncalled-function test counted a name in an error message as a call) → rewritten on the syntax tree
+- Audit PASS | CI PASS
+- AC-1: `removeIssueFromRun` stays, as the one exception (D-281). The test also found `setFollow`, which is gone, and `movePlan`, which is private now.
+- Merged as f7cd833f (PR #622). Accepted by the owner, 2026-12-26.
 
 ## Blocked
 

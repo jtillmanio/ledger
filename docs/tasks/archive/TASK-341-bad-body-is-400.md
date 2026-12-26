@@ -1,7 +1,7 @@
 ---
 id: TASK-341
 title: 6.16 A malformed request body is a 400, not a 500
-status: Ready
+status: Done
 depends_on: []
 size: M
 model: opus
@@ -28,11 +28,11 @@ A request the app can't read is refused, with nothing written, on every route.
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim):
+- [x] AC-1 (roadmap **Check:**, verbatim):
 a vitest sends each body-reading route a non-JSON body and gets a
 400, and the row counts of the tables it writes are unchanged.
-- [ ] AC-2: Given JSON that is `null`, a number, a string or a list, each of the seven progress routes answers 400 and writes nothing.
-- [ ] AC-3: The test finds the body-reading routes by itself, so a new route is covered without editing it.
+- [x] AC-2: Given JSON that is `null`, a number, a string or a list, each of the seven progress routes answers 400 and writes nothing.
+- [x] AC-3: The test finds the body-reading routes by itself, so a new route is covered without editing it.
 
 ## Out of scope
 
@@ -53,13 +53,23 @@ a vitest sends each body-reading route a non-JSON body and gets a
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- The longest allowed id (TD-35) → docs/review/tech-debt.md § What to do, in order (*Small*)
+
 ## Plan
 
 _Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
 
+No plan was written. The owner approved building every card of the review as it stood, without a plan gate (2026-12-25). What was built is in the PR.
+
 ## Review log
 
 _Filled by /implement-task. One line per round._
+
+- Verify PASS, 5,788 passed (all of #619) | Spec APPROVE
+- Audit PASS (read, not run) | CI PASS
+- AC-1: the sign-in form is the one route left out. A body it can't read sends you back to the form, as before.
+- `POST /api/books/backfill` took a broken body as a dry run, and answers 400 now. No test sends it JSON `null`.
+- Merged as f0d8565f (PR #619). Accepted by the owner, 2026-12-26.
 
 ## Blocked
 
