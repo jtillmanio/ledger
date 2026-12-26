@@ -36,6 +36,8 @@ and TD-26 named below. The findings keep their text as it was found.
 - **New entries:** TD-22 is roadmap 6.69, TD-42 is 6.70, TD-66 is 6.71, TD-48 is 6.72
   (after the books' month of running both) and TD-51 is 1.28b (after the comics').
 - **Kept on purpose:** `removeIssueFromRun` (TD-07) and `runs.spine` (TD-12).
+- **From the architecture review** (D-282): TD-11 and TD-14 are roadmap 6.75, TD-10's
+  ordering is 6.76, and the rest of TD-29 is 6.77.
 - **Left to TASK-325:** `seriesByBook`, `seriesOfBooks` and one comment (TD-26).
 
 **No card.** Real, but not worth a task of their own. Fix them when the file is open for
@@ -44,8 +46,8 @@ something else:
 - **With a task that changes the same code:** TD-17 (after TASK-264 and 265), TD-47
   (after TASK-313), TD-53 (with TASK-320), TD-34 (with TASK-332), TD-33 (after
   6.71).
-- **When a second reason comes up:** TD-10, TD-14, TD-16, TD-52, TD-56, TD-57.
-- **Small:** TD-09, TD-11, TD-13, TD-23, TD-24, TD-25, TD-27, TD-28, TD-31, TD-35, TD-43,
+- **When a second reason comes up:** TD-10 (the part 6.76 leaves), TD-16, TD-52, TD-56, TD-57.
+- **Small:** TD-09, TD-13, TD-23, TD-24, TD-25, TD-27, TD-28, TD-31, TD-35, TD-43,
   TD-44, TD-45, TD-54, TD-59, TD-65, TD-67, TD-68.
 - **After a Release that includes the tasks they name:** TD-15, TD-18.
 

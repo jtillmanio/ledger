@@ -2,7 +2,7 @@
 id: TASK-231
 title: 9.2 Search and add an artist (2 of 2) — /music/add, trimming the albums on follow, the first run, and music in the navigation
 status: Ready
-depends_on: [TASK-230]
+depends_on: [TASK-230, TASK-362]
 size: M
 model: sonnet
 autonomy: attended
@@ -35,6 +35,7 @@ Music is a medium you can switch to: you can search MusicBrainz for an artist, t
 - *From TASK-227 (9.0, PR #499), open question for the plan:* D-178's music items are Dashboard · Status · Artists · Songs · Add (`design/STYLE_GUIDE.md` § 17.1), and the 9.0 frames draw them. No board frame or 9.0–9.7 task was found that builds an *Artists* screen. Roadmap 9.8 (TASK-266, TASK-269: artist lists and Someday) is the likely home but does not name the item: does *Artists* open 9.8's screens, and is it left out of `NAV_ITEMS` until then?
 - *From TASK-229 (9.1, PR #502):* `albums.cover_url` is the Cover Art Archive's release-group front (`https://coverartarchive.org/release-group/<mbid>/front-500`), stored without asking whether art exists, so a release group with none answers 404. Every screen that shows a cover needs the no-cover fallback, as books' and Watch's covers have.
 - *From TASK-230 (9.2, PR #504):* the routes this screen calls (`src/app/api/music/`): `POST /api/music/search { q }` → `{ query, status: "ok", artists: [{ mbid, name, disambiguation, area, beginYear, followed: { artistId, state } | null }] }` (a followed artist is *Open*, not *Add*); `POST /api/music/artists { mbid, types?, note? }` → `{ ok, artistId, name, disambiguation, created, state, releaseTypes, albums: [{ id, title, releaseType, releaseYear, status }], note, change }`, `DELETE { change }` its Undo (409 once something changed); `POST /api/music/not-for-me { albumIds }` → `{ ok, change }` (C18's trim sends the unpicked albums in one call; 404 or 409 refuse all), `DELETE { change }` its Undo. `types` is any of `studio, ep, single, live, compilation`, never empty; a re-follow with `types` sets them, so C18's chips can re-send the follow (its MusicBrainz answers are cached a week). Failures, on every route: 429 `{ status: "rate_limited", retryIn }` with `Retry-After`, 502 `{ status: "error", reason: "failed" }`, 503 `unconfigured`, 404 `not_found`. `POST /api/inbox` takes kind `music`, and a Music note's Resolve leads to `/music/add?q=…&note=…`; the capture's kind chip (`KIND_CHOICES`) and the Unsure note's resolve menu (`src/app/inbox/page.tsx`) don't offer Music yet, and `test/inbox.test.tsx` pins the chip list.
+- *From the architecture review (D-282):* this waits for TASK-362 (6.74). Adding `music` to `MEDIA` then makes the type-check name each lookup that needs a music entry; `/progress` and the parked review have none until TASK-244 and TASK-234, so those entries say so.
 
 ## Acceptance criteria
 

@@ -7998,6 +7998,9 @@ it is converted.
   *From TASK-087 (4.3, PR #274):* `reading_settings.show_covers` has been
   unused since D-156 (*Show covers* is a per-device cookie); this migration
   drops that column too, while `reading_settings` keeps its pace columns.
+  *From the architecture review (owner, 2026-12-26, D-282):* **after 6.79 and
+  6.80**, so that this change is spread over small modules instead of two very
+  large files.
   **Check:** the migration ships `drizzle/down/<tag>.sql` and passes an
   up → down → up test on the TEST database; a vitest over the fixture data
   shows every view returns the same rows before and after, less the
@@ -8881,6 +8884,119 @@ it is converted.
     `npm run load:comics` against the test database give the rows they gave
     before; and no npm script, doc or `.claude/` file names a command that is
     gone.
+
+- ☐ 6.73 **The boundaries between modules are checked** · S. From the architecture
+  review (AR-1, `docs/review/architecture-review.md`; owner, 2026-12-26, D-282).
+  The browser never gets database code, `src/db` never imports the interface, and
+  one medium's module doesn't import another's. All three hold only by care today.
+  `server-only` goes in `src/db/index.ts`, and one test reads the imports.
+  Nothing on screen changes.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: a test fails on a value import from `src/components` to `src/db`
+    (`InboxCount.tsx` and `LastRun.tsx` excepted by name), on any import from
+    `src/db` to `src/components`, on a circular value import inside `src/db`, and
+    on one medium's module importing another's that isn't on its named list; and
+    `npm run build` fails when a client component imports `@/db`.
+
+- ☐ 6.74 **A new medium is missed nowhere** · S. From the architecture
+  review (AR-5, `docs/review/architecture-review.md`; owner, 2026-12-26, D-282).
+  The places that name each medium by a condition (the navigation's Progress link,
+  `/progress`'s words and links, the parked review's badges) become lookups with
+  one entry per medium, so leaving one out is a type error. Nothing on screen
+  changes. **Before TASK-231**, which adds music.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npx tsc --noEmit` fails, naming each lookup, when a medium is added to `MEDIA`
+    and nothing else changes; and `npm test` passes with every expected word and
+    link unchanged for books, comics and watch.
+
+- ☐ 6.75 **The rating, free-id and whole-number rules have one home** · M. From the architecture
+  review (AR-4, TD-11, TD-14, `docs/review/architecture-review.md`; owner, 2026-12-26, D-282).
+  Music takes the rating rule from watch's module, the "find a free id" loop is
+  written six times, and the database's largest integer is typed out in many
+  files. Each moves to a small module of its own. Nothing on screen changes.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: a test fails when a second copy of any of the three rules is written
+    in `src/`; no music file imports from a watch module; and the status, shelf,
+    franchise, view, artist and add tests pass with their expected values
+    unchanged.
+
+- ☐ 6.76 **Moving an item in a list is one function** · M. From the architecture
+  review (AR-4, TD-10 in part, `docs/review/architecture-review.md`; owner, 2026-12-26, D-282).
+  Book shelves and title shelves repeat the same steps, and a quarter's order does a
+  simpler version. One pure function answers the new order; each list keeps its
+  own table, lock and undo (data model 2.5e). The run queue and the listen queue
+  stay as they are. Nothing on screen changes. **Before TASK-267**, which adds
+  artist lists.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: the function's own tests cover the first, last and out-of-range
+    places, an item that isn't in the list, and a removed item keeping its place;
+    `moveOnShelf`, `moveOnTitleShelf` and `moveInQuarter` all call it; and the
+    shelf, title shelf and plan order tests pass with their expected values
+    unchanged.
+
+- ☐ 6.77 **Every route reads its body the same way** · M. From the architecture
+  review (AR-7, the rest of TD-29, `docs/review/architecture-review.md`; owner, 2026-12-26, D-282).
+  `src/lib/api-body.ts` exists (6.16), and 32 routes still define their own
+  refusal. They use the shared one. No answer or status code changes.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: a test fails when a route under `src/app/api` defines its own `bad`
+    or body reader, and every route test passes with its expected answers
+    unchanged.
+
+- ☐ 6.78 **The browser sends a write one way** · M. From the architecture
+  review (AR-7, `docs/review/architecture-review.md`; owner, 2026-12-26, D-282).
+  48 files build a JSON request by hand. `franchiseWrite`'s rules (a refusal is an
+  answer with its reason; a dropped connection or a server error throws) move to
+  `src/lib/send.ts`, and the write hooks and components use it, an area at a time.
+  Each hook keeps its own toast, undo and refresh. No message changes.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: `send` answers a 400, 404 and 409 with the route's reason and throws
+    on a 500 and on a dropped connection; a test fails when a component outside
+    its named list builds a JSON write itself, and that list is empty at the end;
+    and the component tests pass with their expected messages unchanged.
+
+- ☐ 6.79 **`writes.ts` is split by subject** · L. From the architecture
+  review (AR-2, `docs/review/architecture-review.md`; owner, 2026-12-26, D-282).
+  17 modules, in the order and with the names the review gives, one PR at a time.
+  A move PR only moves code: `writes.ts` stays as a list of named re-exports until
+  the last PR points every importer at the modules and deletes it. The tests that
+  read the file as text change first. The last PR updates every document that
+  names the file. Nothing on screen changes. After 6.73.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    in each move PR, a script shows that every declaration's text is the same before
+    and after (only `export` may differ) and that the exported names are the same;
+    at the end `src/db/writes.ts` is gone, no document or `.claude/` file names it
+    except as history, 6.73's test finds no circular import, and every suite is
+    green with no expected value changed.
+
+- ☐ 6.80 **`queries.ts` is split by subject** · L. From the architecture
+  review (AR-3, `docs/review/architecture-review.md`; owner, 2026-12-26, D-282).
+  17 modules, the same way as 6.79; the two may take turns, one PR open at a time.
+  Reads only. Nothing on screen changes. After 6.73.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    6.79's, for `src/db/queries.ts`; and the tests that replace `@/db/queries` with
+    a stand-in replace the module the screen now reads.
+
+- ☐ 6.81 **The comics mark is written in `src/db`** · S. From the architecture
+  review (AR-8, `docs/review/architecture-review.md`; owner, 2026-12-26, D-282).
+  `src/app/api/progress/issue/route.ts` writes `issue_progress` itself, the one
+  progress write outside `src/db`. It moves to the comics module unchanged. After
+  6.79's comics move.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: a test fails when a route under `src/app/api/progress` writes a table
+    itself, and the issue-progress route tests pass with their expected answers
+    and status codes unchanged.
+
+- ☐ 6.82 **Each medium owns its part of `/progress`** · M. From the architecture
+  review (AR-6, `docs/review/architecture-review.md`; owner, 2026-12-26, D-282).
+  `progressRows` is one statement of about 385 lines for every medium. It stays one
+  statement with one order, built from a piece per medium that lives in that
+  medium's module; `parkedReview` the same. Nothing on screen changes. After
+  6.80's progress move, and best before TASK-244 adds artists.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: over the test fixtures, `/progress` and the parked review give the same
+    rows before and after, in every sort order and both directions; and
+    `src/db`'s shared modules import nothing from watch but its pieces.
 
 - ☐ 6.9 **Revisit the theme** — do this near the end, once every screen exists
   and you have lived with it on a phone for a few weeks · M
@@ -10022,7 +10138,7 @@ is in the decisions log.
 
 ### ☐ 10.1 Schema and IGDB client · M
 Depends on 10.0. **Stop and ask at plan time** (new tables); the plan writes
-data model 2.22 for the games shape. Proposed:
+the next free data model number for the games shape. Proposed:
 - **Catalog:** `games(id, igdb_id UNIQUE, name, summary, cover_url,
   first_release_date, date_precision)`, `game_genres(game_id, genre)` (IGDB's
   genres, as 1.18c keeps a book's), `platforms(id, igdb_id UNIQUE, name)` and

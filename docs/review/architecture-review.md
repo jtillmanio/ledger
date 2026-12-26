@@ -1,8 +1,9 @@
 # Architecture review, 2026-12-26
 
 **Reviewed commit: `cb0b652b`** (`main`, 2026-12-26). Every `path:line` is a line
-at that commit. Nothing here is built or decided: each proposal waits for the
-owner, and an accepted one becomes a roadmap entry.
+at that commit. **Accepted by the owner on
+2026-12-26 (D-282)**, as roadmap 6.73 to 6.82. Nothing here is built yet; the roadmap
+entry is the contract for each piece of work.
 
 ## Summary
 
@@ -35,8 +36,9 @@ moving some twenty small declarations breaks the other.
 
 Costs use the roadmap's sizes. *What games would need* is after the proposals.
 
-**Decisions for the owner** are under *Questions for the owner*. The main one is
-whether to split before 6.18 (*Drop `user_id`*). I recommend yes.
+**Where each went:** AR-1 is 6.73, AR-5 is 6.74 (TASK-362), AR-4 is 6.75 and 6.76
+(TASK-363), AR-7 is 6.77 and 6.78, AR-2 is 6.79, AR-3 is 6.80, AR-8 is 6.81 and AR-6 is
+6.82.
 
 ## How it fits together today
 
@@ -432,8 +434,8 @@ split helps because books work and games work would stop sharing files.
 
 ## Decisions to change
 
-No rule needs to change. Three decisions name a file that would no longer exist, so **one
-new decision should amend where they point**, when AR-2 and AR-3 are accepted:
+No rule changes. Three decisions name a file that will no longer exist, so **D-282 amends
+where they point**:
 
 | Decision | What it says | What changes |
 |---|---|---|
@@ -480,7 +482,7 @@ Steps 2 and 3 can swap. If music starts now, step 2 matters more.
 
 ## Small document fixes
 
-Found while reading, not changed here:
+Found while reading, and fixed when the review was accepted:
 
 - `docs/review/decisions.md` ends with *The next new decision is D-281*, but D-281 exists.
 - `docs/05-roadmap.md` 10.1 names data model 2.22, which is taken (above).
@@ -489,14 +491,16 @@ Found while reading, not changed here:
 - `docs/02-architecture.md` § 4 lists only `queries.ts` and `writes.ts` for reads and writes,
   and leaves out TMDB and MusicBrainz as services the app talks to.
 
-## Questions for the owner
+## What the owner decided
 
-1. **Split before or after 6.18?** I recommend before. Splitting first moves code whose
-   signatures then change. Splitting after means one very large 6.18 diff in two files.
-2. **Delete the two old files at the end, or keep them as re-export lists?** I recommend
-   deleting them. Kept, they hide which module a screen depends on.
-3. **Do music's next tasks wait for step 2 of the order?** I recommend that TASK-231 waits for
-   AR-5, and TASK-267 for AR-4's ordering. The other music tasks needn't wait.
+On 2026-12-26 (D-282), as recommended:
+
+1. **The split comes before 6.18.** Splitting afterwards would mean one very large 6.18 diff
+   in two files.
+2. **The two old files are deleted at the end.** Kept as re-export lists, they would hide
+   which module a screen depends on.
+3. **TASK-231 waits for AR-5 and TASK-267 for AR-4's ordering.** The other music tasks don't
+   wait.
 
 ## How this was checked
 

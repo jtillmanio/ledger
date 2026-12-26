@@ -26,6 +26,7 @@ The one page of everything you're in the middle of and everything you've complet
 - **Built on watch's rows** (8.8, TASK-199): the *Music* chip joins `src/lib/progress.ts`'s chips (its comment names 9.6), and `src/components/ProgressRows.tsx`'s `MEDIUM_NAME` gains music.
 - New browser specs carry the `music` area (or `shared` if `/progress`'s spec is).
 - Decisions: D-108, D-109, D-177 (MR-D23). Design: E9; mockup `progress`.
+- *From the architecture review (D-282):* best after 6.82, which gives each medium its own piece of `progressRows`; music's rows are then a piece in music's module. It doesn't have to wait: if this comes first, add to the statement as it is.
 
 ## Acceptance criteria
 
