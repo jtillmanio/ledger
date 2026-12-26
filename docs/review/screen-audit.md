@@ -31,13 +31,14 @@ Each could become one task.
 | C. Button names match their text | SA-09 | Visible words are in the accessible name, and a test holds it | S |
 | D. Stop a comics run | SA-12 | A way to stop a run, and *Stopped* on *Done*. Needs a roadmap entry first | M or more |
 | E. Books controls that mislead | SA-13, SA-14, SA-16 | *Move* that can't move, the wrong menu beside a book, room in quarters that are over | S |
-| F. Small books fixes | SA-15, SA-17 to SA-19, SA-21, SA-22 | Mostly one line of CSS or copy each | S |
-| G. Owner decisions, books | SA-20, SA-23, SA-24 | Nothing until decided; each may then join F | — |
+| F. Small books fixes | SA-15, SA-17 to SA-19, SA-21 to SA-23 | Mostly one line of CSS or copy each | S |
+| G. Books status rows | SA-20, SA-24 | One look for *Up next* rows, and room for the title on *In flight* | S |
 
 **Decided by the owner, 2026-12-26:** SA-10 says *Start*; SA-11 stays as it is for now; SA-12, comics
-get a *Stopped* group.
+get a *Stopped* group; SA-20, both kinds of row look the same; SA-23, *Place them* shrinks to match; SA-24,
+as Claude suggested, the word count moves under the title on a phone.
 
-A reaches past comics, so finish areas 3 to 5 before sizing it. B, F and TASK-330 can all touch
+A reaches past comics, so finish areas 3 to 5 before sizing it. B, F, G and TASK-330 can all touch
 `src/app/globals.css`, in different rules.
 
 ## 1. Comics
@@ -221,7 +222,7 @@ has the same button beside *1 unplaced*. The same kind of slip as SA-03.
 - Files: `src/app/books/plan/page.tsx`, `src/components/PlaceThem.tsx`.
 - Open work on these files: none.
 
-**SA-23 · Judgment call · *Place them* is stretched.** At 1280px it is about 700px wide, while the buttons on
+**SA-23 · Judgment call, decided: match the others · *Place them* is stretched.** At 1280px it is about 700px wide, while the buttons on
 the cards above and below it are about 255px. All three are primary-coloured.
 - Files: `src/app/globals.css` (`.plan-place .btnrow`).
 - Open work on these files: TASK-330 may change `src/app/globals.css`.
@@ -254,16 +255,20 @@ arrow, so it reads as a heading with nothing under it. *Earlier this year* on Pl
 - Files: `src/app/globals.css` (`.stopped summary`).
 - Open work on these files: TASK-330 may change `src/app/globals.css`.
 
-**SA-20 · Judgment call · Two kinds of row on *Up next*.** A quarter's rows have a bigger cover with no
+**SA-20 · Judgment call, decided: one look · Two kinds of row on *Up next*.** A quarter's rows have a bigger cover with no
 initials when there is no picture, the author in the counting font, the word count run on after the series
 (*#3 92k*), and a title cut to one line on a phone. *On deck*'s rows, just below, have initials, the
 ordinary font, the count at the right and a title that wraps.
+- Which look: the owner didn't say. Claude suggests *On deck*'s, because it never cuts a title. Confirm it at
+  the task's plan gate.
 - Files: `src/components/PlanQuarter.tsx`, `src/app/globals.css` (`.qrow`).
 - Open work on these files: TASK-330 may change `src/app/globals.css`.
 
-**SA-24 · Judgment call · *In flight* squeezes short titles too.** At 390px the word count and *Finished* leave
+**SA-24 · Judgment call, decided: give the title room · *In flight* squeezes short titles too.** At 390px the word count and *Finished* leave
 so little room that *Quiet Harbour* drops its headphones to a second line, and a 58-character title runs
 to five. SA-11 is the same squeeze on comics, which the owner is leaving for now.
+- The change: below 768px the word count goes on its own line under the author, and *Finished* stays where
+  it is.
 - Files: `src/components/StatusBookRow.tsx`, `src/app/globals.css`.
 - Open work on these files: TASK-330 may change `src/app/globals.css`.
 
