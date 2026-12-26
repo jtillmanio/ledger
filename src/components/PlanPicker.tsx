@@ -7,10 +7,10 @@ import Sheet, { useSheetClose } from "@/components/Sheet";
 import { useUndo } from "@/components/Undo";
 import type { PeriodCapacity, PlanBook } from "@/db/queries";
 import type { PlanBudget } from "@/db/writes";
-import { quarterName, subParts } from "@/lib/format";
+import { formatWords, quarterName, subParts } from "@/lib/format";
 import { readPlan, sendMove, undoMove } from "@/lib/plan-client";
 import { opensLabel, refusal, type Opens } from "@/lib/plan-open";
-import { easternYear, formatWords } from "@/lib/settings";
+import { easternYear } from "@/lib/settings";
 
 /** One year of the chips (`GET /api/plan?firstYear=`): its figures, and each quarter's with the day it opens while closed (task 5.34). */
 type ChipYear = { year: PeriodCapacity; quarters: (PeriodCapacity & Opens)[] };
@@ -42,9 +42,6 @@ export type Verb = "Move" | "Add" | "Choose";
 
 /** *Q3 2027*, *2027*, *On deck*, *Someday*: a plan end as the sheet says it. */
 export const endName = (to: string) => (to === "someday" ? "Someday" : to === "on_deck" ? "On deck" : quarterName(to));
-
-/** Words as the preview prints them, `1,010k`. */
-const k = (words: number) => `${Math.round(words / 1000).toLocaleString("en-US")}k`;
 
 /**
  * A stretch year is the whole year's decision (task 2.7): accepted from the plan page's capacity card or its
@@ -136,7 +133,7 @@ export function PlanPickerBody({ book, verb, onConfirm, onCancel }: {
         <div className="pp-head">
           <p className="pp-by">
             <BookPlace parts={by} />{by.length > 0 && book.words !== null && " · "}
-            {book.words !== null && <span className="mono">{book.estimated ? "~" : ""}{k(book.words)} words</span>}
+            {book.words !== null && <span className="mono">{book.estimated ? "~" : ""}{formatWords(book.words)} words</span>}
           </p>
           {planned && <span className="bdg rg">{badge}</span>}
         </div>
@@ -198,7 +195,7 @@ export function PlanPickerBody({ book, verb, onConfirm, onCancel }: {
             <p className="pp-line">
               <span className="pp-name">{endName(answer.period)} {word}</span>
               <span className="pp-figure mono">
-                {k(answer.plannedWords)} of {k(answer.capacity)}{over !== null && ` · over ${k(over)}`}
+                {formatWords(answer.plannedWords)} of {formatWords(answer.capacity)}{over !== null && ` · over ${formatWords(over)}`}
               </span>
             </p>
             {over !== null && (
