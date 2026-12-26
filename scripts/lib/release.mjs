@@ -166,11 +166,10 @@ export function pendingMigrations(entries, appliedCreatedAt) {
 /**
  * Why the nightly backup cannot re-apply the views of the commit production
  * serves to a dump of production's database, or null when the two agree. The
- * app (Vercel) and the database (Neon) move separately: before cutover a
- * schema change reaches the database through a rebuild from main, and only a
- * real Release moves the app. A rebuild with no Release after it (the Release
- * left on its default dry run, 2026-11-04) leaves the database ahead of the
- * app, and every backup then fails on psql's "cannot drop columns from view".
+ * app (Vercel) and the database (Neon) move separately: Release migrates the
+ * database first and promotes the app after, so one that stops in between
+ * leaves the database ahead, and an Instant Rollback does too. Every backup
+ * then fails on psql's "cannot drop columns from view".
  *   commit:   the commit production's /api/health names
  *   entries:  that commit's drizzle/meta/_journal.json entries
  *   applied:  created_at of every row in the dump's drizzle.__drizzle_migrations
@@ -181,14 +180,15 @@ export function backupSkewProblem({ commit, entries, applied }) {
   if (unknown.length) {
     return `Production's database is ahead of its app: it holds ${unknown.length} migration(s) that ${sha}, ` +
       `the commit production serves, does not list, so ${sha}'s views cannot be re-applied to it. ` +
-      "A rebuild of production from a newer main with no real Release after it does this. " +
+      "A Release that migrated and then failed to promote, or an Instant Rollback after one, does this. " +
+      "If you rolled back because the new code was broken, merge the fix first. " +
       "Run Release from main with Dry run unticked (START-HERE Step 13), then run this workflow again.";
   }
   if (pending.length) {
     return `Production's database is behind its app: ${sha}, the commit production serves, has ` +
       `${pending.length} migration(s) the database has not applied (${pending.join(", ")}), so ${sha}'s views ` +
-      "cannot be re-applied to it. Before cutover, run `npm run rebuild -- -EnvFile .env.live` on main and then " +
-      "Release with Dry run unticked; after cutover, Release migrates. Then run this workflow again.";
+      "cannot be re-applied to it. Run Release from main with Dry run unticked (START-HERE Step 13), which " +
+      "migrates the database, then run this workflow again.";
   }
   return null;
 }
@@ -276,10 +276,9 @@ export function releaseProblems({ live, target, ci, ciSha, unreleasedFiles, pend
   }
   if (pending.length && !live) {
     problems.push(
-      `${pending.length} migration(s) to apply (${pending.join(", ")}), and LEDGER_LIVE is not "true". ` +
-        "Before cutover a schema change reaches production through `npm run rebuild -- -EnvFile .env.live` " +
-        "on main (START-HERE Step 13); " +
-        "run Release again afterwards and it will find nothing to migrate.",
+      `${pending.length} migration(s) to apply (${pending.join(", ")}), and the repo variable LEDGER_LIVE is missing or wrong: ` +
+        "it must be \"true\" for Release to migrate the live database. " +
+        "Set it with `gh variable set LEDGER_LIVE --body true`, then run Release again.",
     );
   }
   return problems;

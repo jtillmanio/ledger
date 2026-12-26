@@ -156,8 +156,8 @@ order, which is the real reading order. Spot-check those three after load.
 
 **59 series** appeared both with and without a volume year. `Captain America #1`
 matched eight volumes in the user's own data; `Avengers #1` matched six. Solved
-with `etl/volumes.py`, which proposes rules, and a reviewed `volume_map.csv`
-the ETL applies.
+with a script that proposed rules (gone since task 6.61) and a reviewed
+`volume_map.csv` the ETL applies.
 
 Rules match most-specific-first: run + issue range, then run, then range, then
 series-wide. Final state: **67 approved rules across 61 series**, taking labels

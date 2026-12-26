@@ -20,7 +20,7 @@ import ParkedLoading from "../../src/app/parked/loading";
 import { addMonths } from "../../src/lib/parked";
 import { testSql, type TestSql } from "../db";
 import {
-  contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, screenshot, tokenColour,
+  contrastFailures, expectNoAxeViolations, expectNoDanger, expectNoHorizontalScroll, hydrated, screenshot, tokenColour,
 } from "./helpers";
 
 // Every test here writes, or sets its own viewport and theme: once, in w390-light.
@@ -151,27 +151,6 @@ const row = (page: Page, title: string) =>
 const toast = (page: Page) => page.locator(".toast");
 const line = (page: Page) => page.locator('[data-slot="rollup"] .parked-line a');
 const chip = (sheet: Locator, name: string | number) => sheet.getByRole("button", { name: new RegExp(`^${name}`) });
-
-/** Every element's drawn colours: none is --danger's (§12: nothing on a dashboard, or the review, is red). */
-async function expectNoDanger(page: Page) {
-  const danger = await tokenColour(page, "--danger");
-  const hits = await page.evaluate((red) => {
-    const props = ["color", "background-color", "border-top-color", "border-right-color", "border-bottom-color",
-      "border-left-color", "outline-color", "fill", "stroke"];
-    const out: string[] = [];
-    for (const el of document.body.querySelectorAll("*")) {
-      const cs = getComputedStyle(el);
-      if (cs.display === "none") continue;
-      for (const p of props) {
-        const v = cs.getPropertyValue(p);
-        if (v === red && !(p.startsWith("border") && parseFloat(cs.getPropertyValue(p.replace("color", "width"))) === 0)
-          && !(p === "outline-color" && cs.outlineStyle === "none")) out.push(`${el.tagName.toLowerCase()}.${el.className} ${p}`);
-      }
-    }
-    return out;
-  }, danger);
-  expect(hits, `nothing on ${page.url()} resolves to --danger`).toEqual([]);
-}
 
 test("/parked lists the oldest parked first, each with its age; a book parked mid-read offers Pick it back up, which puts it back in In flight with its start (AC-2)", ONCE, async ({ page }) => {
   await page.goto("/parked");

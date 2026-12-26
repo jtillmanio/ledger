@@ -28,6 +28,11 @@ updates:
       # eslint-plugin-react supports 10. 9.x is still offered.
       - dependency-name: eslint
         versions: [">=10"]
+      # The Node types follow the Node that runs, 22 (.nvmrc, D-45), or the
+      # typecheck passes on calls it doesn't have. Move both together:
+      # test/node-version.test.ts compares them.
+      - dependency-name: "@types/node"
+        versions: [">=23"]
     commit-message: { prefix: deps }
 
   # Lighthouse and puppeteer-core, pinned exactly (task 0.10). Installed only by

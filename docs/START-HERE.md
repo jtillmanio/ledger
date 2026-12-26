@@ -1277,8 +1277,8 @@ four databases:
    ```
 
    It is gitignored (`.env*`), and Next.js never reads it. Exactly two commands
-   use it: `npm run rebuild -- -EnvFile .env.live` before cutover (Step 13), and
-   Step 14's final load. Bash twins: `ENV_FILE=.env.live bash etl/rebuild.sh`.
+   use it: `npm run rebuild -- -EnvFile .env.live`, which refuses once Step 14 is
+   done, and Step 14's final load. Bash twins: `ENV_FILE=.env.live bash etl/rebuild.sh`.
 
 ## Step 11 — Sittings 1–2: Phase 0
 
@@ -1378,12 +1378,8 @@ migration reaches the live database, so the rule is one line:
 After each sitting:
 
 1. **Test the PR's preview on your Android phone**, then merge it.
-2. **Before Step 14, if the PR added a migration:** pull `main` and run
-   `npm run rebuild -- -EnvFile .env.live` (it migrates production from zero and
-   reloads the workbook; plain `npm run rebuild` only rebuilds development). The PR's
-   CI summary says whether it added one. Release refuses to migrate before
-   cutover and says so. 0.8a *must* go this way: its migration re-keys progress
-   and is not written to convert existing rows.
+2. **If the PR added a migration,** there is nothing extra to run: Release
+   migrates the live database. The PR's CI summary says whether it added one.
 3. **Actions → Release → Run workflow**, untick **Dry run**, **Run**. Or from
    the project folder:
 
@@ -1394,9 +1390,10 @@ gh run watch (gh run list --workflow release.yml --limit 1 --json databaseId --j
 
 Release picks the newest production build Vercel has ready for `main`, and
 refuses when CI has not passed on that exact commit, when something newer on
-`main` is still building, or (before cutover) when there is a migration to
-apply. Then it snapshots the live database if migrating, migrates, re-applies
-`etl/views.sql`, and promotes the build. Its run summary lists each step.
+`main` is still building, or when there is a migration to apply and the repo
+variable `LEDGER_LIVE` isn't `true` (Step 14). Then it snapshots the live
+database if migrating, migrates, re-applies `etl/views.sql`, and promotes the
+build. Its run summary lists each step.
 **Dry run** reports all of that and changes nothing. It is ticked by default,
 so a release has to be asked for. Release runs from `main` only: started from
 any other branch it may dry-run, and a real run refuses.
@@ -1539,7 +1536,7 @@ production instead of wiping what the app holds. `.env` stays `false`:
 development can still be rebuilt. **Also set the repo variable `LEDGER_LIVE` to `true`**
 (Settings → Secrets and variables → Actions → Variables, or
 `gh variable set LEDGER_LIVE --body true`). From then on Release
-migrates the live database instead of pointing you at a rebuild.
+migrates the live database; without it, Release refuses when a migration is waiting.
 
 **Then run Release** (Step 13, Dry run unticked). The rebuild left nothing to
 migrate, so it promotes `main`'s build and its smoke check passes.

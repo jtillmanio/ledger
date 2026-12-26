@@ -7,8 +7,9 @@ name: Release
 #
 #   1. plan      the newest production build Vercel has ready for a commit on
 #                main; refuses unless CI passed on that exact commit, nothing
-#                newer on main is still building, (before cutover) there is
-#                nothing to migrate, and a real release was started from main
+#                newer on main is still building, the repo variable LEDGER_LIVE
+#                is "true" when there is something to migrate, and a real
+#                release was started from main
 #   2. snapshot  Neon branch of the live database, only when migrating
 #   3. migrate   drizzle-kit migrate, from that commit's drizzle/
 #   4. views     etl/views.sql, from that commit

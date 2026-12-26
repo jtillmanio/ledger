@@ -19,7 +19,7 @@ import { today } from "../../src/lib/finish-date";
 import { testSql, type TestSql } from "../db";
 import { STAR_WARS, daysBefore, film, season, seedStarWars, show } from "../watch-fixtures";
 import {
-  contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, screenshot, tokenColour,
+  colouredWith, contrastFailures, expectNoAxeViolations, expectNoDanger, expectNoHorizontalScroll, hydrated, screenshot, tokenColour,
 } from "./helpers";
 
 const ONCE = { tag: "@at-w390-light" };
@@ -93,27 +93,6 @@ const cards = (page: Page) => nextSlot(page).locator(".card").evaluateAll(
   (els, ours) => els.map((el) => el.getAttribute("data-title-id")!).filter((id) => ours.includes(id)), TITLES);
 const thumbPrimary = (page: Page) => page.locator(".actionbar > :first-child");
 const toast = (page: Page) => page.locator(".toast");
-
-/** Every element's drawn colours: none is `token`'s. */
-async function colouredWith(page: Page, scope: string, token: string): Promise<string[]> {
-  const colour = await tokenColour(page, token);
-  return page.evaluate(([sel, hit]) => {
-    const props = ["color", "background-color", "border-top-color", "border-right-color", "border-bottom-color",
-      "border-left-color", "outline-color", "fill", "stroke"];
-    const out: string[] = [];
-    for (const el of document.querySelectorAll(`${sel}, ${sel} *`)) {
-      const cs = getComputedStyle(el);
-      if (cs.display === "none") continue;
-      for (const p of props) {
-        const v = cs.getPropertyValue(p);
-        if (v === hit && !(p.startsWith("border") && parseFloat(cs.getPropertyValue(p.replace("color", "width"))) === 0)
-          && !(p === "outline-color" && cs.outlineStyle === "none")) out.push(`${el.tagName.toLowerCase()}.${el.className} ${p}`);
-      }
-    }
-    return out;
-  }, [scope, colour] as const);
-}
-const expectNoDanger = async (page: Page) => expect(await colouredWith(page, "body", "--danger")).toEqual([]);
 
 test("a show mid-way is in Now once and not in Up next; a show with every season watched is in neither (AC-1)", ONCE, async ({ page }) => {
   await page.goto("/watch");

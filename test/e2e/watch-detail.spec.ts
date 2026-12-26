@@ -25,7 +25,7 @@ import SeasonPageLoading from "../../src/app/watch/title/[id]/season/[n]/loading
 import SeasonSheetLoading from "../../src/app/@modal/(.)watch/title/[id]/season/[n]/loading";
 import { testSql, type TestSql } from "../db";
 import {
-  contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, screenshot, tokenColour,
+  contrastFailures, expectNoAxeViolations, expectNoDanger, expectNoHorizontalScroll, hydrated, screenshot,
 } from "./helpers";
 
 const ONCE = { tag: "@at-w390-light" };
@@ -131,27 +131,6 @@ async function openSeason(page: Page, n = 2) {
 
 const seasonWatches = (id: string) => db((sql) => sql<{ rewatch_of: number | null }[]>`
   SELECT rewatch_of FROM watch_events WHERE season_id = ${id} ORDER BY id`);
-
-/** Every element's drawn colours: none is --danger's (Dropped is grey, MR-D24; an error is neutral). */
-async function expectNoDanger(page: Page) {
-  const danger = await tokenColour(page, "--danger");
-  const hits = await page.evaluate((red) => {
-    const props = ["color", "background-color", "border-top-color", "border-right-color", "border-bottom-color",
-      "border-left-color", "outline-color", "fill", "stroke"];
-    const out: string[] = [];
-    for (const el of document.body.querySelectorAll("*")) {
-      const cs = getComputedStyle(el);
-      if (cs.display === "none") continue;
-      for (const p of props) {
-        const v = cs.getPropertyValue(p);
-        if (v === red && !(p.startsWith("border") && parseFloat(cs.getPropertyValue(p.replace("color", "width"))) === 0)
-          && !(p === "outline-color" && cs.outlineStyle === "none")) out.push(`${el.tagName.toLowerCase()}.${el.className} ${p}`);
-      }
-    }
-    return out;
-  }, danger);
-  expect(hits).toEqual([]);
-}
 
 test("Back closes the sheet with the list's scroll and focus where they were; it draws the stored rows and asks TMDB nothing (AC-1)", async ({ page }) => {
   const asked = noTmdb(page);

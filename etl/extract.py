@@ -41,7 +41,7 @@ LABEL_RE = re.compile(r"^(?P<title>.*?)(?:\s*\((?P<year>\d{4})\))?\s*#\s*(?P<res
 
 
 def load_volume_map(path) -> None:
-    """Approved series -> volume year, from etl/volumes.py output."""
+    """Approved series -> volume year, from etl/data/volume_map.csv."""
     if not path:
         return
     skipped = 0
@@ -2586,7 +2586,7 @@ def main(argv=None) -> int:
                          "refresh for npm run load:comics (task 1.29, D-128); no books flag with it")
     ap.add_argument("--out", default=Path("seed"), type=Path)
     ap.add_argument("--volume-map", type=Path, default=None,
-                    help="approved output of etl/volumes.py")
+                    help="etl/data/volume_map.csv: the approved volume year for labels written without one")
     ap.add_argument("--cover-dates", type=Path, default=None,
                     help="cover_dates.csv from etl/enrich_comics.py plus hand entries")
     ap.add_argument("--why-review", type=Path, default=None,

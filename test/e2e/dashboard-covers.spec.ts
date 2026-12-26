@@ -17,7 +17,7 @@ import { E2E_USER } from "../../scripts/lib/e2e.mjs";
 import { today } from "../../src/lib/finish-date";
 import { testSql, type TestSql } from "../db";
 import { coverSrc } from "../../src/lib/covers";
-import { FEEL, FLOOR, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, routeCovers, screenshot, tokenColour } from "./helpers";
+import { FEEL, FLOOR, contrastFailures, expectNoAxeViolations, expectNoDanger, expectNoHorizontalScroll, routeCovers, screenshot, tokenColour } from "./helpers";
 
 // A check with no layout in it, or one that sets its own viewport: runs once, in w390-light.
 const ONCE = { tag: "@at-w390-light" };
@@ -251,28 +251,6 @@ async function expectLift(loc: Locator, lift: string, radius: number) {
   });
   expect(cs.shadow).toBe(lift);
   expect(cs.radius).toBe(radius);
-}
-
-/** Every element's drawn colours: none is --danger's (§12: nothing on a dashboard is red). */
-async function expectNoDanger(page: Page) {
-  const danger = await tokenColour(page, "--danger");
-  const hits = await page.evaluate((red) => {
-    const props = ["color", "background-color", "border-top-color", "border-right-color", "border-bottom-color",
-      "border-left-color", "outline-color", "fill", "stroke"];
-    const out: string[] = [];
-    for (const el of document.body.querySelectorAll("*")) {
-      const cs = getComputedStyle(el);
-      if (cs.display === "none") continue;
-      for (const p of props) {
-        if (cs.getPropertyValue(p) !== red) continue;
-        if (p.startsWith("border") && parseFloat(cs.getPropertyValue(p.replace("color", "width"))) === 0) continue;
-        if (p === "outline-color" && cs.outlineStyle === "none") continue;
-        out.push(`${el.tagName.toLowerCase()}.${el.className} ${p}`);
-      }
-    }
-    return out;
-  }, danger);
-  expect(hits, "nothing resolves to --danger").toEqual([]);
 }
 
 async function floor(page: Page) {

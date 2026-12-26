@@ -15,7 +15,6 @@ import {
   isDocsOnly,
   needsBrowserAndBuild,
   prAreas,
-  ranEveryProject,
   routeArea,
 } from "../scripts/lib/ci-scope.mjs";
 import { AREAS, E2E_CRITICAL, areaFilter, areaPlan, e2eProjects, specArea } from "../scripts/lib/e2e.mjs";
@@ -103,11 +102,11 @@ describe("greenFullRunToReuse: when a push can lean on an earlier full run", () 
   });
 
   it("counts only full-scope shards that all passed", () => {
-    expect(ranEveryProject([tests, ...shards("full")])).toBe(true);
-    expect(ranEveryProject([tests, ...shards("core")])).toBe(false);
-    expect(ranEveryProject([tests, ...skipped])).toBe(false);
-    expect(ranEveryProject([tests])).toBe(false);
-    expect(ranEveryProject([...shards("full"), { name: "e2e full 4/4", conclusion: "failure" }])).toBe(false);
+    expect(coveredAreas([tests, ...shards("full")])).toBe("every");
+    expect(coveredAreas([tests, ...shards("core")])).toBeNull();
+    expect(coveredAreas([tests, ...skipped])).toBeNull();
+    expect(coveredAreas([tests])).toBeNull();
+    expect(coveredAreas([...shards("full"), { name: "e2e full 4/4", conclusion: "failure" }])).toBeNull();
   });
 
   it("reuses the newest run that passed every project, past docs-only runs that skipped the suite", () => {
@@ -564,11 +563,6 @@ describe("coveredAreas: what an earlier run's shards covered (AC-4)", () => {
     expect(coveredAreas([tests, ...shards("core comics")])).toBeNull();
     expect(coveredAreas([tests, ...shards("full comics"), { name: "e2e full comics 4/4", conclusion: "failure" }])).toBeNull();
     expect(coveredAreas([tests])).toBeNull();
-  });
-
-  it("an area run does not count as having run every project", () => {
-    expect(ranEveryProject([tests, ...shards("full comics")])).toBe(false);
-    expect(ranEveryProject([tests, ...shards("full")])).toBe(true);
   });
 
   it("a docs-only push after a run that covered only some areas does not reuse it as a full pass", () => {
