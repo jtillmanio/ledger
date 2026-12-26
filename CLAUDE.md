@@ -200,6 +200,10 @@ checklist a reviewer enforces.
   files outside the plan's list only after explaining why.
 - Work noticed and left out is a follow-up, written where the work that will do
   it will read it (`workflow.followUps`); the PR lists where each went.
+- **A change closes the open test-audit findings on the code it touches**, in a
+  task or not: grep `docs/review/test-audit.md` for each source file you change.
+  For each P1 or P2 on a function you change, with no `Fixed:` line and no other
+  task listing it, add the test and the `Fixed:` line in the same PR.
 - Done = test-runner green, test-auditor PASS, every applicable reviewer
   APPROVE, the ready gates passed, and the owner's manual check. Claude sets
   `Review`; only the owner's "accepted" sets `Done` (merged and accepted, not

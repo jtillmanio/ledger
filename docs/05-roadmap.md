@@ -8749,6 +8749,77 @@ it is converted.
     border, an outline and an icon, and ignores a border or outline that isn't
     drawn.
 
+- ☐ 6.63 **The music, inbox and watch-add tests catch a break** · M. From the test
+  audit (`docs/review/test-audit.md`), agreed by the owner 2026-12-26. Undo can
+  delete an album rated since, hiding a mix can overwrite a listened album, and a
+  note can be resolved twice, and no test in these files fails. Nothing on screen
+  changes.
+  Findings, P1: P8-add-undo-film-event, U8-follow-undo-rating,
+  U8-follow-undo-state, U8-hide-mixed, U8-listen-today-utc, U8-music-401,
+  U8-reopen-link, U8-resolve-twice, U8-undo-hide-some.
+  P2: E3-add-retry-noop, P8-watch-future, U8-artist-update,
+  U8-follow-list-order, U8-followed-deleted, U8-last-run-order, U8-lucene,
+  U8-note-too-long, U8-tracks-removed-album, U8-tracks-update.
+  - **Check:** For each finding listed, applying the break named in
+    `docs/review/test-audit.md` makes at least one test fail, and every test
+    passes without it.
+
+- ☐ 6.64 **The range-marking and issue-progress tests catch a break** · M. From the
+  test audit (`docs/review/test-audit.md`), agreed by the owner 2026-12-26. A
+  spread can date issues in the wrong order, the range sheet can send no date, and
+  a placement of a removed run can be marked, and no test in these files fails.
+  Nothing on screen changes.
+  Findings, P1: U4-mark-dead-issue, U4-mark-dead-run, U4-range-401,
+  U4-rule-scoped, U4-sheet-dates, U4-sheet-spread-from, U4-spread-middle,
+  U4-spread-one, U4-spread-order.
+  P2: U4-get-order, U4-match-removed, U4-scroll-press.
+  - **Check:** For each finding listed, applying the break named in
+    `docs/review/test-audit.md` makes at least one test fail, and every test
+    passes without it.
+
+- ☐ 6.65 **The browser tests read what a press wrote** · M. From the test audit
+  (`docs/review/test-audit.md`), agreed by the owner 2026-12-26. Several specs
+  press a button and never read the saved row, so a Park saved as given up, or a
+  watch logged on the wrong day, still passes. Nothing on screen changes.
+  Findings, P1: E2-park-writes-dnf, E2-start-drops-plan, E3-second-tap,
+  E3-shelf-row-edits, E3-title-controls, E3-watched-day.
+  P2: E3-year-counts.
+  - **Check:** For each finding listed, applying the break named in
+    `docs/review/test-audit.md` makes at least one test fail, and every test
+    passes without it.
+
+- ☐ 6.66 **The plan and follow tests catch a break** · M. From the test audit
+  (`docs/review/test-audit.md`), agreed by the owner 2026-12-26. Undoing one
+  accepted year can delete them all, and undoing a batch can delete a book given
+  up or noted since, and no test in these files fails. Nothing on screen changes.
+  Findings, P1: U2-overage-move-year, U2-undo-accept-year, U2-undo-many-dnf,
+  U2-undo-many-notes, U3-started-undo-follow.
+  P2: E2-started-deck-front, U2-accept-again-total, U2-accept-fits,
+  U2-overage-read-year, U3-started-words.
+  - **Check:** For each finding listed, applying the break named in
+    `docs/review/test-audit.md` makes at least one test fail, and every test
+    passes without it.
+
+- ☐ 6.67 **The add and copy Undo tests catch a break** · S. From the test audit
+  (`docs/review/test-audit.md`), agreed by the owner 2026-12-26. Undo can delete a
+  book you have since noted or shelved, and no test in these files fails. Nothing
+  on screen changes.
+  Findings, P1: N1-add-undo-notes, N1-add-undo-shelved, P7-copy-undo-notes.
+  P2: N1-add-undo-planned.
+  - **Check:** For each finding listed, applying the break named in
+    `docs/review/test-audit.md` makes at least one test fail, and every test
+    passes without it.
+
+- ☐ 6.68 **The Calibre sync tests catch a break** · S. From the test audit
+  (`docs/review/test-audit.md`), agreed by the owner 2026-12-26. The fixtures hold
+  one read and one kind of date, so a sync that picks the wrong read or changes
+  the precision still passes. Nothing on screen changes.
+  Findings, P1: U6-cs-author-change, U6-cs-latestreadid, U6-cs-month-precision.
+  P2: U6-cs-owned-wanted, U6-cs-start-after.
+  - **Check:** For each finding listed, applying the break named in
+    `docs/review/test-audit.md` makes at least one test fail, and every test
+    passes without it.
+
 - ☐ 6.9 **Revisit the theme** — do this near the end, once every screen exists
   and you have lived with it on a phone for a few weeks · M
 

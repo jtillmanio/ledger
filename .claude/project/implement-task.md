@@ -171,3 +171,19 @@
   whole task again. A reviewer whose files nothing touched since it approved
   isn't re-run; say so in the Review log. The close-out follow-ups check is
   unchanged.
+- **Planning: pick up the open test-audit findings (owner, 2026-12-26).** For
+  each source file in the plan, `grep -n "<path>" docs/review/test-audit.md`.
+  Take a P1 or P2 when its break is in a function the plan changes, its entry
+  has no `- Fixed:` line, and no other open task lists it (grep the ID in
+  `docs/tasks/TASK-*.md`). Line numbers there have moved: find the place from
+  its block in `docs/review/test-audit-breaks.md`.
+  - The plan lists each one with its test, under *Test-audit findings*, or says
+    "none". They are in scope without an acceptance criterion of their own.
+  - Write the test, make the break, see the test fail, restore the file. Then
+    add `- Fixed: PR #<n>, <test file> "<test name>"` to the entry.
+  - If the change removes the code a finding is about, the line is
+    `- Fixed: PR #<n>, code removed`.
+  - More than about five on one plan: take the P1s, and ask the owner about the
+    rest at plan approval.
+  - P3s are optional. A finding in the same file but in code the plan doesn't
+    change stays open.
