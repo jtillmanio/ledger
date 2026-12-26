@@ -398,15 +398,16 @@ describe("the bash loaders refuse the same values", () => {
     ["load-comics.sh", "LEDGER_COMICS_LIVE", /missing \S*no-such-seed\/tracks\.csv/],
   ] as const;
 
-  /** What the script says with the env file's flag set to `value` as typed there; null leaves the line out. */
-  function run(script: string, flag: string, value: string | null) {
+  /** What the script says with the env file's flag set to `value` as typed there, after `before`; null leaves the line
+   * out. `shell` is what the window itself has set. */
+  function run(script: string, flag: string, value: string | null, { before = "", shell = {} }: { before?: string; shell?: Record<string, string> } = {}) {
     const dir = mkdtempSync(join(tmpdir(), "ledger-load-env-")).replaceAll("\\", "/");
-    const line = value === null ? "" : `${flag}=${value}\n`;
+    const line = value === null ? "" : `${before}${flag}=${value}\n`;
     writeFileSync(`${dir}/test.env`, `DATABASE_URL=postgresql://nobody:nothing@127.0.0.1:1/none\nOWNER_ID=owner\n${line}`);
     const env: NodeJS.ProcessEnv = { ...process.env };
     for (const k of Object.keys(env)) if (/^(DATABASE_URL|TEST_DATABASE_URL|OWNER_ID|OWNER_NAME|ENV_FILE|LEDGER_\w+)$/i.test(k)) delete env[k];
     const r = spawnSync(bash!, [`etl/${script}`, `${dir}/no-such-seed`],
-      { encoding: "utf8", cwd: root, input: "", env: { ...env, ENV_FILE: `${dir}/test.env` } });
+      { encoding: "utf8", cwd: root, input: "", env: { ...env, ...shell, ENV_FILE: `${dir}/test.env` } });
     return { status: r.status, out: `${r.stdout}\n${r.stderr}` };
   }
 
@@ -415,6 +416,14 @@ describe("the bash loaders refuse the same values", () => {
       const r = run(script, flag, value);
       expect(r.out).toContain(`${flag} is true`);
       expect(r.out).toContain("Nothing was changed.");
+      expect(r.out).not.toMatch(next);
+      expect(r.status).toBe(1);
+    });
+
+    it.skipIf(!bash).each([["an export line", "true", { before: "export " }], ["an export line with a space after its =", " true", { before: "export " }],
+      ["the window alone", null, { shell: { [flag]: "on" } }]] as const)("refuses on %s", (_where, value, more) => {
+      const r = run(script, flag, value, more);
+      expect(r.out).toContain(`${flag} is true`);
       expect(r.out).not.toMatch(next);
       expect(r.status).toBe(1);
     });

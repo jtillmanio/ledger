@@ -67,6 +67,13 @@ describe("the timing script refuses production (AC-5)", () => {
       });
       expect(marked.status).toBe(1);
       expect(marked.stderr).toMatch(/LEDGER_LIVE=true/);
+      // The window's own flag refuses too. With no passcode in the file the script could go no further anyway.
+      writeFileSync(file, 'DATABASE_URL="postgres://nowhere.invalid/db"\nAPP_PASSCODE=\n');
+      const shell = spawnSync(process.execPath, ["scripts/perf/server-timing.mjs", "--env", file], {
+        encoding: "utf8", timeout: 20_000, env: { ...process.env, LEDGER_LIVE: "on" },
+      });
+      expect(shell.status).toBe(1);
+      expect(shell.stderr).toMatch(/shell sets LEDGER_LIVE=true/);
       // A file named .env.live is refused by its name before it is opened: this one doesn't exist.
       const named = spawnSync(process.execPath, ["scripts/perf/server-timing.mjs", "--env", join(dir, ".env.live")], {
         encoding: "utf8", timeout: 20_000,
