@@ -4,6 +4,7 @@ import { writeTitle } from "./watch-catalog";
 import { reopenNote, resolveNote, type Tx } from "./writes";
 import { isFuture, today } from "@/lib/finish-date";
 import { noteId } from "@/lib/inbox";
+import { RATING_MAX, RATING_MIN, isRating } from "@/lib/rating";
 import { readTitle, type CollectionRef, type TitleAnswer, type TitleKind, type TmdbTitle } from "@/lib/tmdb";
 
 /*
@@ -35,14 +36,6 @@ export const STORED_STATUSES: Record<WatchKind, readonly (string | null)[]> = {
   tv: SHOW_STATUSES,
   season: SEASON_STATUSES,
 };
-
-/** A watch rating (owner, TASK-186's plan gate): 0.5 to 5 in half steps. NULL is no rating. */
-export const RATING_MIN = 0.5;
-export const RATING_MAX = 5;
-
-export function isRating(r: unknown): r is number {
-  return typeof r === "number" && Number.isFinite(r) && r >= RATING_MIN && r <= RATING_MAX && Number.isInteger(r * 2);
-}
 
 export type WatchKind = "movie" | "tv" | "season";
 export type WatchTarget = { titleId: string } | { seasonId: string };
