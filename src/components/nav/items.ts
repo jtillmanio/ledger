@@ -5,7 +5,7 @@
 // the flip). Hue identifies data, never navigation: icons are neutral.
 import { mediumOf, type Medium } from "@/lib/last-medium";
 import { addHref } from "@/lib/last-run";
-import { progressHref } from "@/lib/progress";
+import { ON_PROGRESS, progressHref } from "@/lib/progress";
 
 export type NavGroup = "media" | "medium" | "global" | "foot";
 export type IconName =
@@ -115,11 +115,11 @@ export function withLastRun(items: NavItem[], runId: string | null): NavItem[] {
 
 /**
  * Where the nav's Progress opens (task 5.44, D-224 (4), amending D-109's *All*): on the medium you came from,
- * as the page's chip spells it. Books, comics and (since its rows, task 8.8) watch have a chip, and no medium at
- * all (a fresh device on /inbox) is *All*.
+ * as the page's chip spells it. A medium with no rows there yet (`ON_PROGRESS`) has no chip, so it is *All*, as no
+ * medium at all is (a fresh device on /inbox).
  */
 export const progressNavHref = (medium: Medium | null): string =>
-  progressHref("middle", medium === "books" || medium === "comics" || medium === "watch" ? medium : "all");
+  progressHref("middle", medium && ON_PROGRESS[medium] ? medium : "all");
 
 /**
  * The medium the nav's Progress opens on (5.44): this screen's own, else the last one visited since the page

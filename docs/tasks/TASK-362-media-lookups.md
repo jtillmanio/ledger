@@ -1,14 +1,14 @@
 ---
 id: TASK-362
 title: 6.74 A new medium is missed nowhere
-status: Ready
+status: In progress
 depends_on: []
 size: S
 model: sonnet
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 2698e658
 ---
 
 # TASK-362 — 6.74 A new medium is missed nowhere
@@ -57,7 +57,28 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+_Approved by the owner in session, 2026-12-26 ("approve plan with recommendations"), who also said no input was needed, so the task runs in an Opus session although its `model` is sonnet._
+
+**Steps**
+
+1. `src/lib/progress.ts`: `ON_PROGRESS: Record<Medium, boolean>`, in the chips' order (E9), says which media have rows. `MEDIUMS` derives from it; `MediumChip` is `"all" | Medium`.
+2. `src/components/nav/items.ts`: `progressNavHref` reads `ON_PROGRESS`, so the nav can't open a chip the page doesn't draw. A medium with `false` opens *All*, by name.
+3. `src/components/ProgressRows.tsx`: `MEDIUM_NAME`, `MEDIUM_ICON`, the waiting words and the empty state's words and link are `Record<Medium, …>`. The last two take `null` for a medium with no rows yet. `waitingLabel` loses its `books` default.
+4. `src/lib/inbox.ts`: `parkedMedia` walks `MEDIA` through `PARKED_GROUP: Record<Medium, keyof ParkedMedia | null>`; comics is `null` (nothing in comics is parked).
+5. `src/db/queries.ts`: `ProgressRow.medium` is `Medium` (the type only).
+
+**Files:** the five above; `test/media-lookups.test.ts` (new, not in "Files likely touched"); `test/progress-rows.test.tsx` (cases added, no expected value changed).
+
+**Test strategy**
+
+- AC-1: `test/media-lookups.test.ts` type-checks the real files with one more medium in `MEDIA` and expects an error at each lookup, by name, and nowhere else; it also pins every word and link for books, comics and watch. The PR shows the whole `npx tsc --noEmit` output for the same edit.
+- AC-2: the three named test files, unchanged in every expected value.
+
+**Test-audit findings:** none. U8-note-too-long (`noteText`) and E2-universe-page-nav (a `NAV_ITEMS` entry) are in these files but not in code the plan changes.
+
+**Risks:** `ProgressRows.tsx` is a UI file, so CI's `/progress` and inbox browser specs are the check that nothing on screen moved. No schema, no split.
+
+**Follow-ups:** a note to TASK-234 and to TASK-244, naming the entries each turns on for music.
 
 ## Review log
 
