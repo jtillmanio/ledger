@@ -1,14 +1,14 @@
 ---
 id: TASK-367
 title: 6.77 Every route reads its body the same way (1 of 3) — the music, watch and Parked routes
-status: Ready
+status: In progress
 depends_on: []
 size: M
 model: sonnet
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: b1d10a97
 ---
 
 # TASK-367 — 6.77 Every route reads its body the same way (1 of 3) — the music, watch and Parked routes
@@ -60,7 +60,29 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+_Approved by the owner in advance ("approve plan with recommendations"), 2026-12-27. Built in an Opus session, though the task says sonnet: the owner asked for no stops._
+
+**Steps**
+
+1. `test/bad-body.test.ts`: pin today's status and message for every write route here, sent no body, a body that isn't JSON, `null`, a list and a text (AC-2). It passes on today's code, and must still pass after the move.
+2. Same file: a source test that fails when a route has its own refusal or body reader (AC-1). Routes TASK-368 moves are on a named list that must match exactly, so a route fixed or added shows up.
+3. `src/lib/api-body.ts`: add `jsonValue`, the parsed JSON or `undefined` when the body isn't JSON. `jsonBody` is built on it.
+4. Move the 18 routes to `bad` and `jsonBody`. Four read with `jsonValue`, because `jsonBody`'s `{}` would change their answer: `watch/seasons` (`{}` checks every show, `null` is refused), `music/status` and `watch/status` (a POST that isn't an object has its own message, a list another), `parked/review` (not JSON has its own message).
+
+**Files**: the 18 routes under *Files likely touched*, `test/bad-body.test.ts`, and `src/lib/api-body.ts` (not in that list; step 3).
+
+**Test strategy**
+
+- AC-1: `test/bad-body.test.ts` "no route has its own refusal or body reader, but the ones still to move" and "names a route's own refusal or body reader, and nothing in the shared ones"; the watch, music and Parked suites unchanged.
+- AC-2: `test/bad-body.test.ts` "answers a body it can't read as it always has, and writes nothing", one per route and method.
+
+**Test-audit findings**: none open on these files (U8-music-401 is fixed).
+
+**Risks**: a route whose answer changes in silence; step 1 is written first for that.
+
+**Size**: 20 files, small edits, no schema or UI. Already one of three.
+
+**Follow-ups**: TASK-368 needs to know about `jsonValue`.
 
 ## Review log
 

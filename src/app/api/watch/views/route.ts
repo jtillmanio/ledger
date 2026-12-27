@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { MAX_FIELD } from "@/lib/book-parse";
 import { MAX_ID } from "@/lib/book-add";
@@ -22,12 +23,10 @@ const MAX_TITLES = 10_000;
  */
 export async function POST(req: Request) {
   if (!(await apiUserId())) return unauthorized();
-  const body = await req.json().catch(() => null);
-  if (!body || typeof body !== "object" || Array.isArray(body)) return bad();
-  const b = body as Record<string, unknown>;
+  const b: Record<string, unknown> = await jsonBody(req);
 
   if ("undo" in b) {
-    if (Object.keys(b).length !== 1 || !isChange(b.undo)) return bad();
+    if (Object.keys(b).length !== 1 || !isChange(b.undo)) return bad(USAGE);
     if (!(await undoWatchView(b.undo))) {
       return NextResponse.json({ error: "Couldn't undo. The view has changed since." }, { status: 409 });
     }
@@ -37,17 +36,13 @@ export async function POST(req: Request) {
   const extra = Object.keys(b).filter((k) => k !== "name" && k !== "filters");
   const name = typeof b.name === "string" ? viewName(b.name) : "";
   const filters = b.filters ?? {};
-  if (extra.length || !isName(name) || typeof filters !== "object" || Array.isArray(filters) || filters === null) return bad();
+  if (extra.length || !isName(name) || typeof filters !== "object" || Array.isArray(filters) || filters === null) return bad(USAGE);
   const made = await createWatchView(name, filters);
   if (!made.ok) return NextResponse.json({ error: `You already have a view called ${made.name}.` }, { status: 409 });
   return NextResponse.json({ ok: true, change: made.change });
 }
 
-function bad() {
-  return NextResponse.json({
-    error: `the body is { name, filters? } (a name of 1 to ${MAX_FIELD} characters, filters an object) or { undo: change }`,
-  }, { status: 400 });
-}
+const USAGE = `the body is { name, filters? } (a name of 1 to ${MAX_FIELD} characters, filters an object) or { undo: change }`;
 
 const isId = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= MAX_ID;
 /** A name as a write stores it: `viewName`'s, never empty, at most MAX_FIELD. */

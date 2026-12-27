@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { albumParam, loadAlbumTracks } from "@/db/music-writes";
+import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { outsideFailure } from "@/lib/outside";
 
@@ -18,9 +19,8 @@ export const runtime = "nodejs";
  */
 export async function POST(req: Request) {
   if (!(await apiUserId())) return unauthorized();
-  const body = await req.json().catch(() => null);
-  const albumId = albumParam(typeof body === "object" && body !== null ? (body as Record<string, unknown>).albumId : undefined);
-  if (!albumId) return NextResponse.json({ error: "send { albumId }" }, { status: 400 });
+  const albumId = albumParam((await jsonBody(req)).albumId);
+  if (!albumId) return bad("send { albumId }");
 
   const answer = await loadAlbumTracks(albumId);
   if (!answer) return NextResponse.json({ error: "No such album." }, { status: 404 });

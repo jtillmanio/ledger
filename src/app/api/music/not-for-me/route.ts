@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { NoSuchAlbum, NotToListen, albumParam, hideAlbums, isHideChange, undoHide } from "@/db/music-writes";
+import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 
 export const runtime = "nodejs";
@@ -22,8 +23,7 @@ const MAX_ALBUMS = 2_000;
  */
 export async function POST(req: Request) {
   if (!(await apiUserId())) return unauthorized();
-  const body = await req.json().catch(() => null);
-  const raw = typeof body === "object" && body !== null ? (body as Record<string, unknown>).albumIds : undefined;
+  const { albumIds: raw } = await jsonBody(req);
   const ids = Array.isArray(raw) && raw.length > 0 && raw.length <= MAX_ALBUMS ? raw.map(albumParam) : [];
   if (ids.length === 0 || ids.some((id) => id === undefined)) return bad("send { albumIds }: one or more album ids");
   try {
@@ -37,15 +37,10 @@ export async function POST(req: Request) {
 
 export async function DELETE(req: Request) {
   if (!(await apiUserId())) return unauthorized();
-  const body = await req.json().catch(() => null);
-  const change = typeof body === "object" && body !== null ? (body as Record<string, unknown>).change : undefined;
+  const { change } = await jsonBody(req);
   if (!isHideChange(change)) return bad("change is a Not for me answer");
   if (!(await undoHide(change))) {
     return NextResponse.json({ error: "Couldn't undo. Something has changed since." }, { status: 409 });
   }
   return NextResponse.json({ ok: true });
-}
-
-function bad(error: string) {
-  return NextResponse.json({ error }, { status: 400 });
 }

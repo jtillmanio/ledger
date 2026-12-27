@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { BULK_LIMIT, refreshProviders, refreshTitleProviders } from "@/db/watch-providers";
+import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { outsideFailure } from "@/lib/outside";
 import { tmdbConfigured } from "@/lib/tmdb";
@@ -26,12 +27,9 @@ const TITLE_ID = /^(movie|tv)-\d{1,10}$/;
 export async function POST(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const body = await req.json().catch(() => null);
-  const input = parse(body);
+  const input = parse(await jsonBody(req));
   if (!input) {
-    return NextResponse.json({
-      error: `send { titleId } or { titleIds } (1 to ${BULK_LIMIT}): a title's id, as 'movie-27205' or 'tv-1396'`,
-    }, { status: 400 });
+    return bad(`send { titleId } or { titleIds } (1 to ${BULK_LIMIT}): a title's id, as 'movie-27205' or 'tv-1396'`);
   }
   if (!tmdbConfigured()) {
     const unconfigured = { status: "error", reason: "unconfigured" } as const;
@@ -47,9 +45,8 @@ export async function POST(req: Request) {
   return NextResponse.json({ ok: true, ...answer.snapshot });
 }
 
-function parse(raw: unknown): { titleId: string } | { titleIds: string[] } | null {
-  if (typeof raw !== "object" || raw === null) return null;
-  const { titleId, titleIds } = raw as Record<string, unknown>;
+function parse(body: Record<string, unknown>): { titleId: string } | { titleIds: string[] } | null {
+  const { titleId, titleIds } = body;
   if (titleId !== undefined && titleIds !== undefined) return null;
   if (titleId !== undefined) return typeof titleId === "string" && TITLE_ID.test(titleId) ? { titleId } : null;
   if (!Array.isArray(titleIds) || titleIds.length < 1 || titleIds.length > BULK_LIMIT) return null;

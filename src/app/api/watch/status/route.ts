@@ -3,6 +3,7 @@ import {
   RefusedWatch, STORED_STATUSES, saveWatchStatus, undoWatchStatus,
   type WatchChange, type WatchInput, type WatchKind, type WatchRow, type WatchTarget,
 } from "@/db/watch-writes";
+import { bad, jsonBody, jsonValue } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { isDay, isFuture } from "@/lib/finish-date";
 import { isRating } from "@/lib/rating";
@@ -28,7 +29,7 @@ export const runtime = "nodejs";
  */
 export async function POST(req: Request) {
   if (!(await apiUserId())) return unauthorized();
-  const body = await req.json().catch(() => null);
+  const body = await jsonValue(req);
   if (typeof body !== "object" || body === null) return bad("the body is a JSON object");
   const { titleId, seasonId, status, watchedOn, rewatch, rating, notes } = body as Record<string, unknown>;
 
@@ -59,17 +60,12 @@ export async function POST(req: Request) {
  * item's log has moved on since. */
 export async function DELETE(req: Request) {
   if (!(await apiUserId())) return unauthorized();
-  const body = await req.json().catch(() => null);
-  const change = typeof body === "object" && body !== null ? (body as Record<string, unknown>).change : undefined;
+  const { change } = await jsonBody(req);
   if (!validChange(change)) return bad("change is a watch write's answer");
   if (!(await undoWatchStatus(change))) {
     return NextResponse.json({ error: "This title has changed since." }, { status: 409 });
   }
   return NextResponse.json({ ok: true });
-}
-
-function bad(error: string) {
-  return NextResponse.json({ error }, { status: 400 });
 }
 
 const isKey = (v: unknown): v is string => typeof v === "string" && v !== "";

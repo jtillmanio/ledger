@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { MAX_FIELD } from "@/lib/book-parse";
 import { MAX_ID } from "@/lib/book-add";
@@ -24,12 +25,10 @@ type Params = { params: Promise<{ id: string }> };
 export async function PATCH(req: Request, { params }: Params) {
   if (!(await apiUserId())) return unauthorized();
   const id = await viewOf(params);
-  const body = await req.json().catch(() => null);
-  const ask = id ? parse(body) : undefined;
+  const ask = id ? parse(await jsonBody(req)) : undefined;
   if (!id || !ask) {
-    return NextResponse.json({
-      error: `the body is one of { name } (1 to ${MAX_FIELD} characters), { titleId, add: true }, { titleId, remove: true } or { titleId, putBack: true }`,
-    }, { status: 400 });
+    return bad(`the body is one of { name } (1 to ${MAX_FIELD} characters), { titleId, add: true }, { titleId, remove: true } `
+      + "or { titleId, putBack: true }");
   }
 
   if (ask.kind === "name") {
@@ -46,7 +45,7 @@ export async function PATCH(req: Request, { params }: Params) {
 export async function DELETE(_req: Request, { params }: Params) {
   if (!(await apiUserId())) return unauthorized();
   const id = await viewOf(params);
-  if (!id) return NextResponse.json({ error: "the view's id is required" }, { status: 400 });
+  if (!id) return bad("the view's id is required");
   const change = await deleteWatchView(id);
   if (!change) return notFound("no such view");
   return NextResponse.json({ ok: true, change });
@@ -67,9 +66,7 @@ const isId = (v: unknown): v is string => typeof v === "string" && v.length > 0 
 const VERBS: Record<string, TitleVerb> = { add: "add", remove: "remove", putBack: "put_back" };
 
 /** The write a body asks for, or undefined when it names none, or more than one. */
-function parse(body: unknown): Ask | undefined {
-  if (!body || typeof body !== "object" || Array.isArray(body)) return undefined;
-  const b = body as Record<string, unknown>;
+function parse(b: Record<string, unknown>): Ask | undefined {
   const keys = Object.keys(b);
   if (keys.length === 1 && keys[0] === "name") {
     const name = typeof b.name === "string" ? viewName(b.name) : "";

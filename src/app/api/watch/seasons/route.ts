@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { checkSeasons, SEASONS_BULK_LIMIT } from "@/db/watch-seasons";
+import { bad, jsonValue } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { outsideFailure } from "@/lib/outside";
 import { tmdbConfigured } from "@/lib/tmdb";
@@ -25,12 +26,9 @@ const SHOW_ID = /^tv-\d{1,10}$/;
 export async function POST(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const body = await req.json().catch(() => null);
-  const input = parse(body);
+  const input = parse(await jsonValue(req));
   if (!input) {
-    return NextResponse.json({
-      error: `send {} for every running show, or { titleIds } (1 to ${SEASONS_BULK_LIMIT}): a show's id, as 'tv-1396'`,
-    }, { status: 400 });
+    return bad(`send {} for every running show, or { titleIds } (1 to ${SEASONS_BULK_LIMIT}): a show's id, as 'tv-1396'`);
   }
   if (!tmdbConfigured()) {
     const unconfigured = { status: "error", reason: "unconfigured" } as const;

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { trackedTitles } from "@/db/queries";
 import { franchiseOffer } from "@/db/franchise-writes";
 import { ADD_FILM_STATUSES, RefusedWatch, addTitle, isAddChange, undoAddTitle, type AddInput } from "@/db/watch-writes";
+import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { noteId } from "@/lib/inbox";
 import { outsideFailure } from "@/lib/outside";
@@ -33,8 +34,7 @@ export const runtime = "nodejs";
 export async function POST(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const body = await req.json().catch(() => null);
-  const input = parseAdd(body);
+  const input = parseAdd(await jsonBody(req));
   if (!input) {
     return bad("send { kind: 'movie' | 'tv', tmdbId, status?, watchedThrough?, note? }: status is a film's "
       + `${ADD_FILM_STATUSES.join(", ")}; watchedThrough a show's season number; note an inbox note's id`);
@@ -56,8 +56,7 @@ export async function POST(req: Request) {
 export async function DELETE(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const body = await req.json().catch(() => null);
-  const change = typeof body === "object" && body !== null ? (body as Record<string, unknown>).change : undefined;
+  const { change } = await jsonBody(req);
   if (!isAddChange(change)) return bad("change is a watch add's answer");
   if (!(await undoAddTitle(userId, change))) {
     return NextResponse.json({ error: "Couldn't undo. Something has changed since." }, { status: 409 });
@@ -65,13 +64,8 @@ export async function DELETE(req: Request) {
   return NextResponse.json({ ok: true });
 }
 
-function bad(error: string) {
-  return NextResponse.json({ error }, { status: 400 });
-}
-
-function parseAdd(raw: unknown): AddInput | null {
-  if (typeof raw !== "object" || raw === null) return null;
-  const { kind, tmdbId, status, watchedThrough, note } = raw as Record<string, unknown>;
+function parseAdd(body: Record<string, unknown>): AddInput | null {
+  const { kind, tmdbId, status, watchedThrough, note } = body;
   if ((kind !== "movie" && kind !== "tv") || !isRowId(tmdbId)) return null;
   if (!(status === undefined || typeof status === "string")) return null;
   if (!(watchedThrough === undefined || Number.isInteger(watchedThrough))) return null;

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { followedArtists } from "@/db/music-writes";
+import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { searchArtists } from "@/lib/musicbrainz";
 import { outsideFailure } from "@/lib/outside";
@@ -33,11 +34,9 @@ export type MusicSearchAnswer = { query: string; status: "ok"; artists: MusicSea
  */
 export async function POST(req: Request) {
   if (!(await apiUserId())) return unauthorized();
-  const body = await req.json().catch(() => null);
-  const q = typeof body?.q === "string" ? body.q.trim() : "";
-  if (!q || q.length > MAX_QUERY) {
-    return NextResponse.json({ error: `q is a search of 1 to ${MAX_QUERY} characters` }, { status: 400 });
-  }
+  const body = await jsonBody(req);
+  const q = typeof body.q === "string" ? body.q.trim() : "";
+  if (!q || q.length > MAX_QUERY) return bad(`q is a search of 1 to ${MAX_QUERY} characters`);
 
   const found = await searchArtists(q);
   if (found.status !== "ok") return outsideFailure(found);

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { MAX_FIELD } from "@/lib/book-parse";
 import { franchiseList } from "@/db/franchise-queries";
@@ -41,9 +42,7 @@ export async function GET() {
 export async function POST(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const body = await req.json().catch(() => null);
-  const b = body && typeof body === "object" && !Array.isArray(body) ? (body as Record<string, unknown>) : null;
-  if (!b) return bad(USAGE);
+  const b: Record<string, unknown> = await jsonBody(req);
   const keys = Object.keys(b);
 
   try {
@@ -83,10 +82,6 @@ export async function POST(req: Request) {
 }
 
 const USAGE = "the body is one of { name, parentId? }, { fromTitle } or { undo }";
-
-function bad(error: string) {
-  return NextResponse.json({ error }, { status: 400 });
-}
 
 function notFound(error: string) {
   return NextResponse.json({ error }, { status: 404 });
