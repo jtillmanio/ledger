@@ -244,6 +244,35 @@ describe("the follow, its release types and its undo (AC-2)", () => {
     expect(await count("album_status")).toBe(8);
   });
 
+  it.each([
+    ["a rating", { rating: 4.5, notes: null }],
+    ["notes", { rating: null, notes: "the one with the flute" }],
+  ])("the undo refuses, keeping every row, once an album it wrote has %s, though it is still to listen", async (_, kept) => {
+    const a = await follow();
+    const id = await albumId("Studio 2");
+    await sql`UPDATE album_status SET rating = ${kept.rating}, notes = ${kept.notes} WHERE album_id = ${id}`;
+    expect((await unfollow(a.body.change)).status).toBe(409);
+    expect(await sql`SELECT status, rating, notes FROM album_status WHERE album_id = ${id}`).toEqual([{ status: "to_listen", ...kept }]);
+    expect(await count("album_status")).toBe(8);
+    expect(await count("artist_follows")).toBe(1);
+  });
+
+  it("the undo refuses, changing nothing, once the follow itself has changed", async () => {
+    const a = await follow();
+    await sql`UPDATE artist_follows SET state = 'listening'`;
+    expect((await unfollow(a.body.change)).status).toBe(409);
+    expect(await sql`SELECT state, release_types FROM artist_follows`).toEqual([{ state: "listening", release_types: ["studio"] }]);
+    expect(await count("album_status")).toBe(8);
+  });
+
+  it("answers the albums in release order, not their ids' order", async () => {
+    answers = recorded([rg(5, "Abacab", "Album"), rg(1, "Trespass", "Album"), rg(3, "Foxtrot", "Album")]);
+    const a = await follow();
+    const albums = a.body.albums as { id: string; title: string }[];
+    expect(albums.map((x) => x.title)).toEqual(["Trespass", "Foxtrot", "Abacab"]);
+    expect(albums.map((x) => x.id)).toEqual(["genesis-trespass", "genesis-foxtrot", "genesis-abacab"]);
+  });
+
   it("an empty or unknown type list is refused before MusicBrainz is asked, and a forged undo is a 400", async () => {
     expect((await follow({ types: [] })).status).toBe(400);
     expect((await follow({ types: ["studio", "bootleg"] })).status).toBe(400);
@@ -298,6 +327,25 @@ describe("Not for me (AC-3)", () => {
     expect(await listed()).toBe(9);
   });
 
+  it("one listened album among several refuses them all, changing none", async () => {
+    await follow();
+    const open = await albumId("Studio 1");
+    const heard = await albumId("Studio 2");
+    await sql`UPDATE album_status SET status = 'listened' WHERE album_id = ${heard}`;
+    const before = await statuses();
+    expect((await hide([open, heard])).status).toBe(409);
+    expect(await statuses()).toEqual(before);
+    expect(before).toMatchObject({ "Studio 1": "to_listen", "Studio 2": "listened" });
+  });
+
+  it("the undo of several refuses, changing none, once one of them has moved on", async () => {
+    await follow();
+    const h = await hide([await albumId("Studio 1"), await albumId("Studio 2")]);
+    await sql`UPDATE album_status SET status = 'listened' WHERE album_id = ${await albumId("Studio 2")}`;
+    expect((await unhide(h.body.change)).status).toBe(409);
+    expect(await statuses()).toMatchObject({ "Studio 1": "not_for_me", "Studio 2": "listened" });
+  });
+
   it("refuses an album that isn't to listen, or isn't there, and its undo refuses once the album has moved on", async () => {
     await follow();
     const id = await albumId("Studio 5");
@@ -336,6 +384,16 @@ describe("tracks on first open (AC-4)", () => {
     expect(second.body.tracks).toEqual(first.body.tracks);
     expect(calls).toEqual([]);
     expect(await count("album_tracks")).toBe(2);
+  });
+
+  it("404s a removed album, asking MusicBrainz nothing and writing no track", async () => {
+    await follow();
+    const id = await albumId("Studio 1");
+    await sql`UPDATE albums SET deleted_at = now() WHERE id = ${id}`;
+    calls = [];
+    expect((await tracks(id)).status).toBe(404);
+    expect(calls).toEqual([]);
+    expect(await count("album_tracks")).toBe(0);
   });
 
   it("loads only the album asked for, 404s an unknown one, and a failure writes no track", async () => {
@@ -417,6 +475,13 @@ describe("the search (the roadmap's disambiguation)", () => {
     expect((again.body.artists as { followed: unknown }[]).map((a) => a.followed))
       .toEqual([{ artistId: "genesis", state: "want" }, null]);
     expect(await count("artists")).toBe(1);
+  });
+
+  it("a followed artist since removed answers as not followed", async () => {
+    await follow();
+    await sql`UPDATE artists SET deleted_at = now()`;
+    const s = await search("Genesis");
+    expect((s.body.artists as { mbid: string; followed: unknown }[]).map((a) => [a.mbid, a.followed])).toEqual([[ARTIST, null], [OTHER, null]]);
   });
 
   it("an empty or overlong query is a 400 and asks nothing", async () => {

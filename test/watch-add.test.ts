@@ -316,6 +316,18 @@ describe("the inbox note the add came from (AC-3)", () => {
     expect(await sql`SELECT season_id FROM season_status`).toEqual([{ season_id: s1 }]);
   });
 
+  it("a film's undo refuses once a rewatch is logged on it, though the row is unchanged", async () => {
+    const id = `movie-${MOVIE.id}`;
+    // Already in the catalog, with no status: the add makes the row, not the title, so only the watch can refuse.
+    await sql`INSERT INTO titles (id, tmdb_id, kind, name) VALUES (${id}, ${MOVIE.id}, 'movie', 'A film')`;
+    const film = await add({ kind: "movie", tmdbId: MOVIE.id, status: "watched" });
+    expect(film.body).toMatchObject({ created: false, status: "watched" });
+    expect((await send(statusApi, "POST", { titleId: id, status: "watched", rewatch: true })).status).toBe(200);
+    expect((await undo(film.body.change)).status).toBe(409);
+    expect(await sql`SELECT status, watched_on FROM title_status`).toEqual([{ status: "watched", watched_on: null }]);
+    expect(await sql`SELECT count(*)::int AS n FROM watch_events`).toEqual([{ n: 2 }]);
+  });
+
   it("a forged undo is a 400", async () => {
     for (const change of [null, {}, { titleId: "movie-1", kind: "season" }, { titleId: "", kind: "movie", created: true }]) {
       expect((await undo(change)).status).toBe(400);

@@ -204,9 +204,14 @@ test("Watched through S2 on a three-season show adds it with watchedThrough 2; t
   await expect(row.locator(".bdg")).toHaveCount(0);
 });
 
-test("a failed add says so with Retry and leaves the row as it was (AC-3)", ONCE, async ({ page }) => {
+test("a failed add says so with Retry and leaves the row as it was; Retry adds it (AC-3)", ONCE, async ({ page }) => {
   await stubSearch(page, (q) => [200, ok(q, [SEVERANCE])]);
-  await page.route(ADD, (route) => json(route, 502, { status: "error", reason: "failed" }));
+  const adds: unknown[] = [];
+  await page.route(ADD, (route) => {
+    adds.push(JSON.parse(route.request().postData() ?? "{}"));
+    return adds.length === 1 ? json(route, 502, { status: "error", reason: "failed" })
+      : json(route, 200, { ok: true, titleId: "tv-95396", kind: "tv", name: "Severance", created: true, status: "to_watch", note: null, change: {} });
+  });
   await page.goto("/watch/add");
   await search(page, "severance");
   const row = results(page).getByRole("listitem");
@@ -214,6 +219,11 @@ test("a failed add says so with Retry and leaves the row as it was (AC-3)", ONCE
   await expect(toast(page)).toContainText("Couldn't add Severance. Nothing was added.");
   await expect(toast(page).getByRole("button", { name: "Retry" })).toBeVisible();
   await expect(row.getByRole("button", { name: "Add Severance (2022)" })).toBeVisible();
+
+  await toast(page).getByRole("button", { name: "Retry" }).click();
+  await expect(toast(page)).toContainText("Severance added");
+  expect(adds).toEqual([{ kind: "tv", tmdbId: 95396 }, { kind: "tv", tmdbId: 95396 }]);
+  await expect(row.getByRole("link", { name: "Open Severance (2022)" })).toBeVisible();
 });
 
 test("?q=Severance&note= fills the box, asks nothing until Search, and sends the note with the add (AC-4)", ONCE, async ({ page }) => {

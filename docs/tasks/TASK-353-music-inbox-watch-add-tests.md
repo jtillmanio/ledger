@@ -1,14 +1,14 @@
 ---
 id: TASK-353
 title: 6.63 The music, inbox and watch-add tests catch a break
-status: Ready
+status: In progress
 depends_on: []
 size: M
 model: sonnet
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 49f32565
 ---
 
 # TASK-353 — 6.63 The music, inbox and watch-add tests catch a break
@@ -86,11 +86,78 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved in advance by the owner in the `/implement-task` arguments, 2026-12-26 (*approve plan with recommendations*). The task is `model: sonnet`; it ran on Opus, because the same arguments asked for no stops.
+
+**Steps**
+
+1. Make all 19 breaks at once and run the whole vitest suite. A finding no failing test traces back to is not caught by any test yet. A test that fails is traced to its break, and that finding gets no new test.
+2. Write the tests below, one finding at a time. Each passes on unbroken code.
+3. For each finding alone: make its break, run its test, see it fail on an assertion, put the file back, see it pass. `git diff -- src etl` is empty after each.
+4. Add the `Fixed:` lines and the Review log's line per finding.
+
+**Files**: the eight test files under *Files likely touched* less `test/inbox.test.tsx` (the note's length is refused by the route, in `test/inbox.test.ts`), and `docs/review/test-audit.md`.
+
+**Test strategy**
+
+| Finding | Test file | How |
+|---|---|---|
+| P8-add-undo-film-event | `test/watch-add.test.ts` | The film is in the catalog with no status row, so the add's `created` is false and only the guard on the film's newest watch can refuse. An add that made the title is already refused by its watch count. |
+| U8-follow-undo-rating | `test/music-add.test.ts` | A rating alone, then notes alone, on a row still to listen: 409, rows and follow kept |
+| U8-follow-undo-state | `test/music-add.test.ts` | The follow is `listening` since: 409, follow and rows kept |
+| U8-hide-mixed | `test/music-add.test.ts` | One album to listen and one listened: 409, both unchanged |
+| U8-listen-today-utc | `test/music-status.test.ts` | `saveAlbumStatus` at 9:30 pm Eastern, already the next day in UTC |
+| U8-music-401 | `test/music-status.test.ts` | The handlers with no valid session: 401 for a write and an undo, nothing changed |
+| U8-reopen-link | `test/inbox.test.ts` | The note is linked to a run since: the book add's undo leaves it resolved to the run |
+| U8-resolve-twice | none new | Step 1 found it caught already, by `test/books-picked.test.ts` and `test/watch-add.test.ts` |
+| U8-undo-hide-some | `test/music-add.test.ts` | Two hidden, one listened since: 409, the other stays hidden |
+| E3-add-retry-noop | `test/e2e/watch-add.spec.ts` | The failed-add test goes on to press Retry: a second request, and the title is added. No new browser test. |
+| P8-watch-future | `test/watch-status.test.ts` | `saveWatchStatus` called directly. The route refuses a future day before the write sees it, so no POST can show this guard missing. |
+| U8-artist-update | `test/musicbrainz.test.ts` | Every fact changed on a second save: one row, same id, new facts |
+| U8-follow-list-order | `test/music-add.test.ts` | Titles whose ids sort against their release dates |
+| U8-followed-deleted | `test/music-add.test.ts` | A followed artist, soft-deleted: the search answers `followed: null` |
+| U8-last-run-order | `test/inbox.test.ts` | Two dated reads, the later one marked first |
+| U8-lucene | `test/musicbrainz.test.ts` | The request sent for `AC/DC` |
+| U8-note-too-long | `test/inbox.test.ts` | `MAX_NOTE` saves; one more is a 400 and writes nothing |
+| U8-tracks-removed-album | `test/music-add.test.ts` | 404, MusicBrainz not asked, no track written |
+| U8-tracks-update | `test/musicbrainz.test.ts` | A second save with a new title, length and recording: the same row, the new facts |
+
+**Test-audit findings**: the 19 above. No source file changes, so no others come with it.
+
+**Risks / open questions**: none. If a new test fails on unbroken code, AC-4 decides.
+
+**Size check**: M, eight files, tests and one doc.
+
+**Follow-ups**: none found while planning.
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 PASS (tsc, lint, test:no-e2e; watch-add.spec.ts at w390-light and w360-light)
+
+Step 1, all 19 breaks at once over the whole vitest suite (2026-12-26): three tests failed. Two are U8-resolve-twice's. The third, `music-status.test.ts` "a listen's day is today, Eastern, when left out", catches U8-listen-today-utc only when the suite runs in the Eastern evening, so that finding still got a test with a fixed clock.
+
+Each break made alone in the file its test covers, the test seen to fail on an assertion, the file restored and the test seen to pass:
+
+- P8-add-undo-film-event: `test/watch-add.test.ts` "a film's undo refuses once a rewatch is logged on it, though the row is unchanged": fails with the break, passes restored.
+- U8-follow-undo-rating: `test/music-add.test.ts` "the undo refuses, keeping every row, once an album it wrote has %s, though it is still to listen" (both cases, a rating and notes): fails with the break, passes restored.
+- U8-follow-undo-state: `test/music-add.test.ts` "the undo refuses, changing nothing, once the follow itself has changed": fails with the break, passes restored.
+- U8-hide-mixed: `test/music-add.test.ts` "one listened album among several refuses them all, changing none": fails with the break, passes restored.
+- U8-listen-today-utc: `test/music-status.test.ts` "today is the Eastern day in the evening, when UTC is already on the next": fails with the break, passes restored.
+- U8-music-401: `test/music-status.test.ts` "answers 401 for a write, a track's mark or an undo with no valid session, changing nothing": fails with the break, passes restored.
+- U8-reopen-link: `test/inbox.test.ts` "undoing the add leaves alone a note something else has resolved since": fails with the break, passes restored.
+- U8-resolve-twice: `test/books-picked.test.ts` "a note resolved already is left as it was, the answer names none, and Undo leaves it resolved (AC-4)" (already caught; nothing new written): fails with the break, passes restored.
+- U8-undo-hide-some: `test/music-add.test.ts` "the undo of several refuses, changing none, once one of them has moved on": fails with the break, passes restored.
+- E3-add-retry-noop: `test/e2e/watch-add.spec.ts` "a failed add says so with Retry and leaves the row as it was; Retry adds it (AC-3)" (extended and renamed): fails with the break, passes restored.
+- P8-watch-future: `test/watch-status.test.ts` "the write itself refuses tomorrow as a watch day, by the Eastern calendar, and writes nothing": fails with the break, passes restored.
+- U8-artist-update: `test/musicbrainz.test.ts` "adding an artist again updates every fact MusicBrainz has changed, on the same row": fails with the break, passes restored.
+- U8-follow-list-order: `test/music-add.test.ts` "answers the albums in release order, not their ids' order": fails with the break, passes restored.
+- U8-followed-deleted: `test/music-add.test.ts` "a followed artist since removed answers as not followed": fails with the break, passes restored.
+- U8-last-run-order: `test/inbox.test.ts` "of two runs with a dated read, a comics note goes to the later read's, whichever was marked first": fails with the break, passes restored.
+- U8-lucene: `test/musicbrainz.test.ts` "a name with Lucene's special characters is asked for as text": fails with the break, passes restored.
+- U8-note-too-long: `test/inbox.test.ts` "refuses a note one character too long, writing nothing, and takes one at the limit": fails with the break, passes restored.
+- U8-tracks-removed-album: `test/music-add.test.ts` "404s a removed album, asking MusicBrainz nothing and writing no track": fails with the break, passes restored.
+- U8-tracks-update: `test/musicbrainz.test.ts` "a re-read writes what MusicBrainz has changed about a track onto its row": fails with the break, passes restored.
+
+All 19 pass on unbroken code, so AC-4's exception wasn't needed.
 
 ## Blocked
 

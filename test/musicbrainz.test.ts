@@ -224,6 +224,20 @@ describe("the artist and albums write (AC-2)", () => {
     expect(await count("album_tracks")).toBe(0);
   });
 
+  it("adding an artist again updates every fact MusicBrainz has changed, on the same row", async () => {
+    const artist = {
+      mbid: "00000000-0000-4000-8000-0000000000e1", name: "The Band", sortName: "Band, The", disambiguation: null, area: null, beginYear: null,
+    };
+    await catalog.saveArtist(artist, []);
+    const again = await catalog.saveArtist({
+      ...artist, name: "The Band (renamed)", sortName: "Band (renamed), The", disambiguation: "Canadian rock group", area: "Canada", beginYear: 1967,
+    }, []);
+    expect(again.artistId).toBe("the-band");
+    expect(await sql`SELECT id, name, sort_name, disambiguation, area, begin_year FROM artists`).toEqual([{
+      id: "the-band", name: "The Band (renamed)", sort_name: "Band (renamed), The", disambiguation: "Canadian rock group", area: "Canada", begin_year: 1967,
+    }]);
+  });
+
   it("gives two albums of one title separate ids, and never moves an album to another artist", async () => {
     const { albumIds } = await addFleetFoxes();
     // The 2008 album and a 2008 EP are both called Fleet Foxes: the second listed takes its year.
@@ -321,6 +335,22 @@ describe("the tracks write (AC-3)", () => {
     await catalog.saveAlbumTracks(debut, two.releaseMbid, two.tracks.slice(0, 11));
     expect(await sql`SELECT max(position)::int AS n FROM album_tracks WHERE album_id = ${debut}`).toEqual([{ n: 11 }]);
     expect(await sql`SELECT track_id, status FROM album_track_status`).toEqual([{ track_id: first.id, status: "listened" }]);
+  });
+
+  it("a re-read writes what MusicBrainz has changed about a track onto its row", async () => {
+    await addFleetFoxes();
+    const debut = (await sql`SELECT id FROM albums WHERE mbid = ${DEBUT}`)[0].id as string;
+    const track = (position: number, title: string) => ({ position, title, recordingMbid: `rec-${position}`, lengthMs: 100_000 });
+    await catalog.saveAlbumTracks(debut, TWO_DISC, [track(1, "Sun It Rises"), track(2, "White Winter Hymnal")]);
+    const rows = () => sql`SELECT id, position, title, recording_mbid, length_ms FROM album_tracks ORDER BY position`;
+    const [first, second] = await rows();
+
+    await catalog.saveAlbumTracks(debut, TWO_DISC, [
+      { position: 1, title: "Sun It Rises (remastered)", recordingMbid: "rec-1b", lengthMs: 191_493 }, track(2, "White Winter Hymnal"),
+    ]);
+    expect(await rows()).toEqual([
+      { id: first.id, position: 1, title: "Sun It Rises (remastered)", recording_mbid: "rec-1b", length_ms: 191_493 }, second,
+    ]);
   });
 
   it("a stored release is read again without picking, and makes one request", async () => {
@@ -429,6 +459,12 @@ describe("the pace, the cache and the failures (AC-4, D-53, D-75)", () => {
     expect(await mb.readArtist("fleet-foxes")).toEqual({ status: "error", reason: "not_found" });
     expect(await mb.readAlbumTracks("nope")).toEqual({ status: "error", reason: "not_found" });
     expect(calls).toHaveLength(1);
+  });
+
+  it("a name with Lucene's special characters is asked for as text", async () => {
+    await mb.searchArtists("AC/DC");
+    // The slash escaped (\/), so it doesn't open a regular expression.
+    expect(calls.map((c) => c.key)).toEqual(["artist?query=ac%5C%2Fdc&limit=10"]);
   });
 
   it("an empty search asks nothing, and the pace row is never served as an answer", async () => {
