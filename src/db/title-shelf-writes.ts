@@ -2,6 +2,7 @@ import { and, eq, inArray, isNull, like, or, sql } from "drizzle-orm";
 import { db, shelfFollows, shelfTitles, shelves, titles } from "./index";
 import { addLock, shelfName, textArray, type Tx } from "./writes";
 import { slug } from "@/lib/issue-slug";
+import { moveTo } from "@/lib/order";
 
 /*
  * Title shelves' writes (task 8.6, TASK-201; F-34; data model 2.5e; D-91, D-159). A shelf of `kind = 'titles'`
@@ -213,17 +214,8 @@ export async function moveOnTitleShelf(userId: string, shelfId: string, titleId:
     if (before.length === 0) return null;
     const live = new Set((await tx.select({ id: titles.id }).from(titles)
       .where(and(inArray(titles.id, before), isNull(titles.deletedAt)))).map((r) => r.id));
-    if (!live.has(titleId)) return null;
-    const others = before.filter((id) => id !== titleId);
-    const shown = others.filter((id) => live.has(id));
-    const after = [...others];
-    if (shown.length === 0) after.splice(before.indexOf(titleId), 0, titleId);
-    else {
-      const place = Math.min(Math.max(1, Math.trunc(to)), shown.length + 1);
-      // Before the live title now at that place, or just after the last live title.
-      const at = place <= shown.length ? after.indexOf(shown[place - 1]) : after.indexOf(shown[shown.length - 1]) + 1;
-      after.splice(at, 0, titleId);
-    }
+    const after = moveTo(before, titleId, to, live);
+    if (!after) return null;
     await setShelfOrder(tx, shelfId, after);
     return { shelfId, titleId, before, after };
   });

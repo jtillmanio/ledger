@@ -837,6 +837,11 @@ and notes where it went.
 - [ ] Record a decision: the book's own author typed with other punctuation, accents or capitals (*J. K.* for *J.K. Rowling*) is refused on the sheet with the spelling on file, and an add uses that spelling. An author is one slug, and renaming one would change all of their books. Say if you want a way to respell an author (from TASK-289, PR #530).
       *after the switch:* the rule is built and written in `.claude/rules/schema.md`; only recording it, or asking for
       something else, waits, and nothing in the final load depends on it
+- [ ] Say whether a quarter's Undo should be refused once the quarter's order has changed since (from TASK-363, 6.76, PR #644).
+      The task's AC-2 says all three lists refuse, "as today". Both shelves do. A quarter doesn't today: its Undo sends the
+      book back to the place it had, and is refused only once the book has left the quarter. PR #644 keeps that and pins
+      it with a test. *Keep it:* AC-2's words are corrected and nothing else changes. *Refuse:* a new roadmap item.
+      *after the switch:* nothing in the final load depends on it
 
 ---
 

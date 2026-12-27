@@ -12,6 +12,7 @@ import { START_AFTER_FINISH, startAfterFinish, today, type Finish } from "@/lib/
 import { type Precision, quarterName } from "@/lib/format";
 import type { Kind } from "@/lib/inbox";
 import { bookId, issueSlug, slug } from "@/lib/issue-slug";
+import { moveTo } from "@/lib/order";
 import { evenOut, firstQuarterOf } from "@/lib/plan-rail";
 import { closedReason, DEFAULT_PLAN_OPENS_WEEKS, isQuarterOpen, quarterAfter, quarterOf, quarterOpensOn } from "@/lib/plan-open";
 import { endedQuarter } from "@/lib/quarter-close";
@@ -1983,12 +1984,10 @@ export async function moveInQuarter(userId: string, bookId: string, period: Peri
     const order = (await tx.select({ bookId: readingPlan.bookId }).from(readingPlan)
       .where(and(eq(readingPlan.userId, userId), eq(readingPlan.period, period), sql`${readingPlan.ordinal} IS NOT NULL`))
       .orderBy(readingPlan.ordinal)).map((r) => r.bookId);
-    if (!order.includes(bookId)) return null;
-    const target = Math.min(Math.max(1, Math.trunc(to)), order.length);
-    order.splice(order.indexOf(bookId), 1);
-    order.splice(target - 1, 0, bookId);
-    await reorderQuarter(userId, period, order, tx);
-    return target;
+    const after = moveTo(order, bookId, to);
+    if (!after) return null;
+    await reorderQuarter(userId, period, after, tx);
+    return after.indexOf(bookId) + 1;
   });
 }
 
@@ -4791,17 +4790,8 @@ export async function moveOnShelf(userId: string, shelfId: string, bookId: strin
     if (before.length === 0) return null;
     const live = new Set((await tx.select({ id: books.id }).from(books)
       .where(and(inArray(books.id, before), isNull(books.deletedAt)))).map((r) => r.id));
-    if (!live.has(bookId)) return null;
-    const others = before.filter((id) => id !== bookId);
-    const shown = others.filter((id) => live.has(id));
-    const after = [...others];
-    if (shown.length === 0) after.splice(before.indexOf(bookId), 0, bookId);
-    else {
-      const place = Math.min(Math.max(1, Math.trunc(to)), shown.length + 1);
-      // Before the live book now at that place, or just after the last live book.
-      const at = place <= shown.length ? after.indexOf(shown[place - 1]) : after.indexOf(shown[shown.length - 1]) + 1;
-      after.splice(at, 0, bookId);
-    }
+    const after = moveTo(before, bookId, to, live);
+    if (!after) return null;
     await setShelfOrder(tx, shelfId, after);
     return { shelfId, bookId, before, after };
   });

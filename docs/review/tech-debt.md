@@ -268,6 +268,8 @@ C, D, G and H all change `writes.ts`, so do those one after another.
   lists, which could become a third copy, so do this first if you can.
 - Effort M, risk medium (locks and undo, with a suite on each side), benefit
   medium-high. Batch D.
+- **Done in part:** roadmap 6.76 (TASK-363). Moving an item is `moveTo` in `src/lib/order.ts`,
+  which both shelves and a quarter's order use. The rest is still open.
 
 ### TD-11: The database's integer limit is checked in 23 places
 - **Where:** in `src/db`: `writes.ts:123` and `:1251`, `franchise-writes.ts:370`,
