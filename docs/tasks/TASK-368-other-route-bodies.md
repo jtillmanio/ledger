@@ -25,6 +25,8 @@ Every route in the app refuses a bad request through the same helper, and a new 
 - `jsonBody` answers `{}` for anything that isn't an object. Most routes here read `null` instead and refuse it, so check each route that a missing body, `null`, a list and a text still get the answer they get today.
 - Over eight files because every route has its own copy; each edit is a few lines.
 - Eight routes have the same private `body()` (`listen-queue`, `queue`, `releases`, `plan`, `plan/close`, `plan/draft`, `plan/rebalance`, `plan/series`); `books/started` and `calibre/sync` name theirs `json` and `bodyOf`. `calibre/sync` is sent gzipped, so its reader stays, as a named exception.
+- *From TASK-367 (6.77, PR #660):* `src/lib/api-body.ts` also has `jsonValue`: the parsed body, or `undefined` when it isn't JSON. Use it only where `{}` would change the answer, for example a route with its own message for a body that isn't JSON. TASK-367 recorded each route's answers from the old code first and pinned them in `ANSWERS` in `test/bad-body.test.ts`; do the same here.
+- *From TASK-367 (6.77, PR #660):* the source test's named list is `STILL_TO_MOVE`, and "names a route's own refusal or body reader…" covers part of AC-3. Its detector (`ownCopies`) finds a reader only on a parameter called `req` or `request`, so `(r: Request) => r.json()` would pass.
 
 ## Acceptance criteria
 

@@ -1,7 +1,7 @@
 ---
 id: TASK-367
 title: 6.77 Every route reads its body the same way (1 of 3) — the music, watch and Parked routes
-status: In progress
+status: Review
 depends_on: []
 size: M
 model: sonnet
@@ -30,11 +30,11 @@ The music and watch routes refuse a bad request through one shared helper, so th
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves it for the music, watch and Parked routes, with every other route on the test's named list; TASK-368 empties the list):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves it for the music, watch and Parked routes, with every other route on the test's named list; TASK-368 empties the list):
 `npm test`: a test fails when a route under `src/app/api` defines its own `bad`
 or body reader, and every route test passes with its expected answers
 unchanged.
-- [ ] AC-2: Given a body that isn't JSON, `null`, a list or a text, each write route here answers the status and message it answers today, and writes nothing.
+- [x] AC-2: Given a body that isn't JSON, `null`, a list or a text, each write route here answers the status and message it answers today, and writes nothing.
 
 ## Out of scope
 
@@ -58,6 +58,8 @@ unchanged.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- `jsonValue` is there for a route that answers `null` or a body that isn't JSON apart from `{}`; the source test finds a private reader only on a parameter called `req` or `request`; and it covers part of TASK-368's AC-3 already → docs/tasks/TASK-368-other-route-bodies.md § Context
+
 ## Plan
 
 _Approved by the owner in advance ("approve plan with recommendations"), 2026-12-27. Built in an Opus session, though the task says sonnet: the owner asked for no stops._
@@ -73,8 +75,8 @@ _Approved by the owner in advance ("approve plan with recommendations"), 2026-12
 
 **Test strategy**
 
-- AC-1: `test/bad-body.test.ts` "no route has its own refusal or body reader, but the ones still to move" and "names a route's own refusal or body reader, and nothing in the shared ones"; the watch, music and Parked suites unchanged.
-- AC-2: `test/bad-body.test.ts` "answers a body it can't read as it always has, and writes nothing", one per route and method.
+- AC-1: `test/bad-body.test.ts` "no route has its own refusal or body reader, but the ones still to move" and "names a route's own refusal or body reader, and nothing in a route that uses the shared ones"; the watch, music and Parked suites unchanged.
+- AC-2: `test/bad-body.test.ts` "answers it as it always has, and writes nothing", one per route and method.
 
 **Test-audit findings**: none open on these files (U8-music-401 is fixed).
 
@@ -86,7 +88,9 @@ _Approved by the owner in advance ("approve plan with recommendations"), 2026-12
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 PASS (6,241 vitest, SQL, ETL, tsc, lint) | Spec R1 APPROVE | Audit R1 PASS | Schema n/a | UI n/a | Follow-ups check APPROVE | Drift R1 update first (behind 2; test/db-source.ts) → rebased, no conflict | short check PASS
+
+Break check: `jsonBody` in the four `jsonValue` routes fails 6 tests, at least one per route.
 
 ## Blocked
 
@@ -94,7 +98,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 1
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0
