@@ -1,7 +1,7 @@
 ---
 id: TASK-365
 title: 6.75 The rating, free-id and whole-number rules have one home (1 of 2) — the rating rule
-status: Review
+status: Done
 depends_on: [TASK-364]
 size: S
 model: sonnet
@@ -94,6 +94,7 @@ Spec R1 APPROVE | Schema R1 APPROVE | their optional points taken: the watch pat
 Verify R2 PASS (vitest 6114 passed and 14 skipped) | Audit R1 PASS | CI R1 PASS (ab08bfb7, every browser shard)
 Not re-reviewed after R1: the fixes are the reviewers' own suggestions, in two test files and a comment; the audit read them
 UI not run: nothing on screen changes, and ui-verifier can't sign in from a worktree; the menu is rendered in `test/shared-rules.test.ts` and CI's watch specs use it
+Close-out check R1 APPROVE | CI R2 PASS (7b724fdd, every browser shard) | Vercel refused by the daily limit, then PASS on 1a228252 | accepted
 The session ran on Opus, not the task's `sonnet`: the owner asked for no stops
 
 ## Blocked
