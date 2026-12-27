@@ -1,7 +1,7 @@
 ---
 id: TASK-355
 title: 6.65 The browser tests read what a press wrote
-status: Review
+status: Done
 depends_on: []
 size: M
 model: sonnet
@@ -106,7 +106,7 @@ _Approved in advance by the owner, 2026-12-27 ("approve plan with recommendation
 
 ## Review log
 
-Verify R1 FAIL (1: plan-filters.test.ts:174 timed out at 5 s with tsc and lint run beside the suite; its file alone passes) | rebased on main (#649, #651) before the first push | Verify R2 PASS (tsc, lint, test:no-e2e; the four touched specs at w390-light and w360-light) | Spec R1 APPROVE | Audit R1 PASS (all 11 edits caught, made again by the auditor) | PR review: no issues
+Verify R1 FAIL (1: plan-filters.test.ts:174 timed out at 5 s with tsc and lint run beside the suite; its file alone passes) | rebased on main (#649, #651) before the first push | Verify R2 PASS (tsc, lint, test:no-e2e; the four touched specs at w390-light and w360-light) | Spec R1 APPROVE | Audit R1 PASS (all 11 edits caught, made again by the auditor) | PR review: no issues | CI R1 PASS (watch specs in every project) | Close-out check APPROVE | CI R2 PASS (docs only)
 
 Step 1, all the breaks at once over the whole vitest suite (2026-12-27): it caught E2-park-writes-dnf and E2-start-drops-plan and none of the others, so those two got no new test. Three more tests failed in that run, two in `test/db-reset.test.ts` and one in `test/e2e-guard.test.ts`; both files passed when run again on unbroken code.
 
