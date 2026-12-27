@@ -1,7 +1,7 @@
 ---
 id: TASK-363
 title: 6.76 Moving an item in a list is one function
-status: In progress
+status: Review
 depends_on: []
 size: M
 model: opus
@@ -28,7 +28,7 @@ Moving a book on a shelf, a title on a shelf and a book in a quarter follow one 
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim):
+- [x] AC-1 (roadmap **Check:**, verbatim):
 (proposed; the owner agrees it by merging or edits it first)
 `npm test`: the function's own tests cover the first, last and out-of-range
 places, an item that isn't in the list, and a removed item keeping its place;
@@ -59,8 +59,8 @@ unchanged.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- A quarter's move has no undo token: its Undo sends the book back to the place it had, and still lands once another book has moved, where a shelf's Undo is refused. AC-2 reads as if all three refuse. Kept as today; whether the quarter should refuse too is the owner's to say → docs/OWNER-CHECKLIST.md § Approvals (question; owner decides)
-- TD-10's ordering part is done, and the rest of it is still open → docs/review/tech-debt.md § TD-10 (approved at plan)
+- A quarter's move has no undo token: its Undo sends the book back to the place it had, and still lands once another book has moved, where a shelf's Undo is refused. AC-2 reads as if all three refuse. Kept as today; whether the quarter should refuse too is the owner's to say → docs/OWNER-CHECKLIST.md § Approvals from follow-ups
+- TD-10's ordering part is done, and the rest of it is still open → docs/review/tech-debt.md § TD-10
 
 ## Plan
 
@@ -96,7 +96,10 @@ functions.
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1: lint, typecheck, Python, SQL views and 268 of 269 vitest files PASS; `test/e2e-guard.test.ts` FAIL once
+(Playwright's `--list`, seven at once beside the other suites) → passes on its own, 4 of 4, no change made | Schema R1
+APPROVE | Spec R1 CHANGES (no code change; AC-2 is a SPEC GAP: a quarter's undo isn't refused today) → AC-2 left unticked
+for the owner, and queued in the owner checklist
 
 ## Blocked
 

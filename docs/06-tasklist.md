@@ -737,7 +737,7 @@ with the task that first reads it.
 | ✅ | 6.73 → TASK-364 | The boundaries between modules are checked | S | _From the architecture review (AR-1, D-282); Check proposed_ | — |
 |  | 6.74 → TASK-362 | A new medium is missed nowhere | S | _From the architecture review (AR-5, D-282); before TASK-231; Check proposed_ | — |
 |  | 6.75 → TASK-365, TASK-366 | The rating, free-id and whole-number rules have one home | M | _From the architecture review (AR-4, D-282); Check proposed_ | — |
-|  | 6.76 → TASK-363 | Moving an item in a list is one function | M | _From the architecture review (AR-4, D-282); before TASK-267; Check proposed_ | — |
+| ✅ | 6.76 → TASK-363 | Moving an item in a list is one function | M | _From the architecture review (AR-4, D-282); before TASK-267; Check proposed_ | — |
 |  | 6.77 → TASK-367, TASK-368, TASK-369 | Every route reads its body the same way | M | _From the architecture review (AR-7, D-282); Check proposed_ | — |
 |  | 6.78 → TASK-370, TASK-371, TASK-372, TASK-373 | The browser sends a write one way | M | _From the architecture review (AR-7, D-282); Check proposed_ | — |
 |  | 6.79 → TASK-374, TASK-375, TASK-376, TASK-377, TASK-378, TASK-379, TASK-380 | `writes.ts` is split by subject | L | _From the architecture review (AR-2, D-282); before 6.18; Check proposed_ | 6.73 |

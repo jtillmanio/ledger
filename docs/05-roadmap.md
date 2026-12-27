@@ -8920,7 +8920,7 @@ it is converted.
     franchise, view, artist and add tests pass with their expected values
     unchanged.
 
-- ☐ 6.76 **Moving an item in a list is one function** · M. From the architecture
+- ☑ 6.76 **Moving an item in a list is one function** · M. From the architecture
   review (AR-4, TD-10 in part, `docs/review/architecture-review.md`; owner, 2026-12-26, D-282).
   Book shelves and title shelves repeat the same steps, and a quarter's order does a
   simpler version. One pure function answers the new order; each list keeps its
