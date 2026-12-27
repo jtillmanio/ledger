@@ -27,7 +27,7 @@ const MEDIUM: [RegExp, string][] = [
  * hold books, comics and what every medium shares; while 6.79 and 6.80 split them, they re-export the parts.
  */
 const SHARED: Record<string, string[]> = {
-  schema: [], index: [], "export-tables": [], writes: ["books", "comics"], queries: ["books", "comics"],
+  schema: [], index: [], "export-tables": [], "write-base": [], writes: ["books", "comics"], queries: ["books", "comics"],
 };
 
 /** Music's and watch's files outside src/db, by path. Inside it, MEDIUM says. */

@@ -13,7 +13,7 @@
 import { eq, inArray, sql } from "drizzle-orm";
 import type { TmdbTitle } from "@/lib/tmdb";
 import { db, people, seasons, titleCredits, titles } from "./index";
-import type { Tx } from "./writes";
+import type { Tx } from "./write-base";
 
 /** Write one parsed title and everything it credits, in its own transaction; returns the title's id. */
 export async function saveTitle(t: TmdbTitle): Promise<string> {

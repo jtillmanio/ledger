@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, isNull, like, or, sql } from "drizzle-orm";
 import { db, franchises, franchiseTitles, titles } from "./index";
-import { shelfName, type Tx } from "./writes";
+import { shelfName, type Tx } from "./write-base";
 import { upsertPeople } from "./watch-catalog";
 import { isAddChange, lockAdd, undoAddIn, writeAdd, type AddChange } from "./watch-writes";
 import { freeIdNumbered, slug } from "@/lib/issue-slug";

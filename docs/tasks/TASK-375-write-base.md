@@ -1,14 +1,14 @@
 ---
 id: TASK-375
 title: 6.79 `writes.ts` is split by subject (2 of 7) — the shared base
-status: Ready
+status: In progress
 depends_on: [TASK-374]
 size: M
 model: sonnet
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: a7b6b5bc
 ---
 
 # TASK-375 — 6.79 `writes.ts` is split by subject (2 of 7) — the shared base
@@ -62,7 +62,33 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+_Approved by the owner in the `/implement-task` request (2026-12-27: "approve plan with recommendations"). The task is `model: sonnet`; it ran on Opus because the owner asked for no stops._
+
+**Steps**
+
+1. `test/db-split.test.ts`: the moved names, by old file and module; it fails while `write-base.ts` doesn't exist.
+2. Move the 14 declarations of `db-split-map.md` § `write-base.ts` with a script that cuts by syntax tree, each with its own comment. A comment that describes a section (*Shelves*, *the plan*) stays with that section. `writes.ts` imports what it still uses and re-exports, by name, the 11 it exported before.
+3. Point the eight modules at `write-base.ts`: six whole, and `Tx` alone in `music-writes.ts` and `watch-writes.ts`.
+4. `test/module-boundaries.test.ts`: `write-base` joins `SHARED` and may import from no medium.
+5. A second script compares every declaration in `src/db` with the base commit's.
+
+**Files**
+
+- `src/db/write-base.ts` (new), `src/db/writes.ts`
+- `franchise-writes.ts`, `music-catalog.ts`, `title-shelf-writes.ts`, `watch-catalog.ts`, `watch-seasons.ts`, `watch-view-writes.ts`, `music-writes.ts`, `watch-writes.ts` (in `src/db`): an import line each
+- `test/db-split.test.ts` (new), `test/module-boundaries.test.ts`
+
+Over eight files because each importer changes by one line; the task says so.
+
+**Test strategy**
+
+- AC-1: this part's share is AC-2's script; `npm run test:no-e2e` is green with no expected value changed.
+- AC-2: the comparison script's output, in the PR.
+- AC-3: `test/db-split.test.ts`, three tests for the module, all failing before the move.
+
+**Test-audit findings:** none on the moved declarations.
+
+**Risks:** the text matches but a name is taken from the wrong module; the type-check and `write-rules` (what is exported, and to whom) cover it.
 
 ## Review log
 

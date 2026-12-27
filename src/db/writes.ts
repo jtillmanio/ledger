@@ -5,6 +5,10 @@ import {
   bookCopies, hardcoverCache, planAcceptance, planRecipe, quarterKeep, quarterPlanned, releases, runQueue, runs, shelfBooks, seriesFollows, seriesReviewed, authorFollows, universeFollows, shelfFollows, subseriesFollows,
   shelves, sql as pg, volumeRules,
 } from "./index";
+import {
+  PARKS_FROM, IN_PROGRESS, RefusedStatus, isStamp, type Tx, type Period, textArray, addLock, shelfName, UNLISTS_FROM,
+  stampOf, lockBook,
+} from "./write-base";
 import { DEFAULT_WORDS_PER_PAGE, seriesNameKey } from "@/lib/book-add";
 import { bookKey } from "@/lib/book-parse";
 import { normalizeLine } from "@/lib/bulk-parse";
@@ -21,20 +25,11 @@ import { sameRecipe, type RecipeSlot } from "@/lib/plan-recipe";
 import type { ParkedCadence } from "@/lib/parked";
 import { DEFAULT_SETTINGS, periodCapacity, type PlanView, type SavedSettings, type SettingsPatch } from "@/lib/settings";
 
-/** Every `book_status.status` value. `unlisted` is the level below Someday (task 1.21, D-86): a
- * book you have but haven't put on your list. `listening` is Reading by ear (task 1.23, D-85).
- * `parked` is put away on purpose (task 5.15, D-105): not now, but not gone. */
-export const BOOK_STATUSES = ["to_read", "reading", "listening", "read", "dnf", "unlisted", "parked"] as const;
-/** What the status control may set: never `unlisted`, which an undo puts back (D-86) and the parked review's
- * *Unlisted* writes from Parked alone (`UNLISTS_FROM`, task 5.15). */
-export const SETTABLE_STATUSES = ["to_read", "reading", "listening", "read", "dnf", "parked"] as const;
-/** The statuses a book may be parked from (task 5.15): on your list, not finished or given up. */
-export const PARKS_FROM: readonly string[] = ["to_read", "reading", "listening"];
-/** The one status a book may be set Unlisted from (task 5.15, D-105): the review lets a Parked book go. */
-const UNLISTS_FROM: readonly string[] = ["parked"];
-/** A read in progress (task 1.23): one state at a time, by eye or by ear. Each
- * carries the start (1.17), and switching between them keeps it. */
-export const IN_PROGRESS: readonly string[] = ["reading", "listening"];
+// Moved to its own module (6.79), and exported from here until the last part of the split.
+export {
+  BOOK_STATUSES, SETTABLE_STATUSES, PARKS_FROM, IN_PROGRESS, RefusedStatus, isStamp, type Tx, type Period, textArray,
+  addLock, shelfName,
+} from "./write-base";
 
 export type BookStatusInput = {
   bookId: string;
@@ -49,11 +44,6 @@ export type BookStatusInput = {
   /** Which of your audiobook copies a finish from Listening was (task 5.53); null or undefined = not said. */
   copyId?: number | null;
 };
-
-/** A status write refused by what is stored (task 1.17): thrown inside the
- * write, so the transaction rolls back and nothing is written. The route
- * answers 400 with the message. */
-export class RefusedStatus extends Error {}
 
 /** A start after its finish (task 1.17). */
 export class StartAfterFinish extends RefusedStatus {
@@ -127,28 +117,8 @@ export function isDecked(u: unknown): u is Decked {
     && (addedAt === undefined || isStamp(addedAt));
 }
 
-/**
- * A plan row's date added as an undo token carries it (task 5.38c, TASK-225): an ISO 8601 time with its zone, as
- * `toISOString` writes one. Missing from a token answered before 5.38c, or for a row that had none (a loaded one).
- */
-export function isStamp(v: unknown): v is string {
-  return typeof v === "string" && v.length <= 40
-    && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$/.test(v) && !Number.isNaN(Date.parse(v));
-}
-
-/** A plan row's `added_at` for its undo token: the ISO time, or nothing when the row has none (task 5.38c). */
-const stampOf = (addedAt: Date | null) => (addedAt ? { addedAt: addedAt.toISOString() } : {});
-
 /** One follow a finish set to `reading`, and what it was before (task 2.2h). */
 export type FinishFollow = { kind: AutoKind; id: string; prior: "tracking" | null };
-
-/** Serialises writes to one book's status and reading log, and checks the book
- * is live: a status for a removed book is refused, not written. */
-async function lockBook(tx: Tx, bookId: string) {
-  const [live] = await tx.select({ id: books.id }).from(books)
-    .where(and(eq(books.id, bookId), isNull(books.deletedAt))).for("no key update");
-  return Boolean(live);
-}
 
 /**
  * Refuses a copy a read can't name (task 5.53, D-249): only a listen says one, null being *Not sure*, and only
@@ -1515,9 +1485,6 @@ export async function removeIssueFromRun(runId: string, issueId: string) {
 /** What a Metron search said about one label (task 1.3b). */
 export type MetronFacts = { metronId: number; coverDate: string | null; coverUrl: string | null };
 
-/** A transaction handle: what `insertIssuesIntoRun`'s `within` is given. */
-export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
-
 /**
  * Write the *Always use <year> for <series>* rules an insert staged (task 1.12):
  * an any-run, any-issue rule each. A series that already has one is left as it
@@ -1805,13 +1772,6 @@ export async function reopenNote(tx: Tx, userId: string, noteId: number, link: N
 /* ---------------------------------------------------------------- the plan */
 
 /**
- * A plan period (task 1.7, D-37, D-38): `2027-Q1`, `2027` or `on_deck`. Only
- * the database reads one (`reading_plan`'s CHECKs, `plan_period`); nothing
- * here parses it.
- */
-export type Period = string;
-
-/**
  * Every plan write goes through the helpers below (task 1.7): they keep each
  * quarter's `ordinal`, and On deck's (task 5.33, D-210), contiguous from 1 and
  * a bare year's NULL. Each
@@ -1826,9 +1786,6 @@ async function inPlan<T>(userId: string, outer: Tx | undefined, fn: (tx: Tx) => 
   };
   return outer ? run(outer) : db.transaction(run);
 }
-
-/** A list of texts as one Postgres array. */
-export const textArray = (values: string[]) => sql`ARRAY[${sql.join(values.map((v) => sql`${v}`), sql`, `)}]::text[]`;
 
 const planRow = (userId: string, bookId: string, period: Period) =>
   and(eq(readingPlan.userId, userId), eq(readingPlan.bookId, bookId), eq(readingPlan.period, period));
@@ -3289,11 +3246,6 @@ async function seriesFor(tx: Tx, rows: BookRow[], authorOf: (b: BookRow) => stri
   return ids;
 }
 
-/** One add at a time: two tabs adding the same new book would both create it. The Calibre sync takes it too. */
-export async function addLock(tx: Tx) {
-  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('ledger:add-books'))`);
-}
-
 /** The shelf, when it is this user's, holds books and isn't deleted (task 5.49). */
 async function ownShelf(tx: Tx, userId: string, shelfId: string) {
   const [shelf] = await tx.select({ id: shelves.id }).from(shelves)
@@ -4660,11 +4612,6 @@ async function undoCopies(
  * book on two shelves keeps two notes. What is read on a shelf is derived
  * (`shelf_progress`, `shelfList`), never written here.
  */
-
-/** A shelf's name as stored and compared (task 5.1): NFKC, trimmed, its spaces collapsed. */
-export function shelfName(name: string): string {
-  return name.normalize("NFKC").trim().replace(/\s+/g, " ");
-}
 
 /** A new shelf, or the refusal: `name` is the shelf of yours that has the name already. */
 export type NewShelf = { ok: true; shelf: { id: string; name: string } } | { ok: false; reason: "taken"; name: string };

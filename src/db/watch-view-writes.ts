@@ -1,7 +1,7 @@
 import { and, eq, isNull, like, ne, or, sql } from "drizzle-orm";
 import { db, titles, watchViews, watchViewTitles } from "./index";
 import { storedFilter, type WatchView } from "./watch-queries";
-import { shelfName, type Tx } from "./writes";
+import { shelfName, type Tx } from "./write-base";
 import { freeIdNumbered, slug } from "@/lib/issue-slug";
 import { watchFilterHref } from "@/lib/watch-filters";
 
