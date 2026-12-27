@@ -32,7 +32,7 @@ Each could become one task.
 |---|---|---|---|
 | A. Error and not-found pages | SA-01, SA-02 | Every route has both, in the app's own style | M |
 | B. Small comics fixes | SA-03 to SA-08, SA-10, SA-61 to SA-64 | Eleven small faults, mostly one line of CSS or copy each | S |
-| C. Button names match their text | SA-09, SA-59 | Visible words are in the accessible name, and a test holds it. SA-59 only if the owner agrees | S |
+| C. Button names match their text | SA-09, SA-59 | Visible words are in the accessible name, a setting's number included, and a test holds it | S |
 | D. Stop a comics run | SA-12 | A way to stop a run, and *Stopped* on *Done*. Needs a roadmap entry first | M or more |
 | E. Books controls that mislead | SA-13, SA-14, SA-16 | *Move* that can't move, the wrong menu beside a book, room in quarters that are over | S |
 | F. Small books fixes | SA-15, SA-17 to SA-19, SA-21 to SA-23, SA-67, SA-68, SA-70, SA-71 | Mostly one line of CSS or copy each | S |
@@ -42,14 +42,14 @@ Each could become one task.
 | J. Small catalog fixes | SA-28, SA-30 to SA-32, SA-34 | One line of CSS or copy each, and a shelf's books open | S |
 | K. Page titles | SA-29 | Every page names itself in the browser tab, and a test holds it | S |
 | L. One total for a series | SA-33 | *Started* uses the series page's total. Changes `etl/views.sql` | S |
-| M. Small Watch fixes | SA-38, SA-39, SA-42, SA-46 | One line of CSS or copy each. SA-42 is the same fault as SA-06 in B | S |
+| M. Small Watch fixes | SA-37 to SA-39, SA-42, SA-46 | One line of CSS or copy each. SA-42 is the same fault as SA-06 in B | S |
 | N. Focus clear of the bars | SA-40, SA-55 | A focused control is never behind the top or bottom bar, on any screen | S |
 | O. Watch rows and record | SA-44, SA-45 | The date goes under the title, and a sheet says its status once. Goes well with G and I | S |
-| P. Watch decisions | SA-37, SA-41, SA-43 | Only what the owner decides. SA-41 reaches comics and books, SA-43 books | S each |
+| P. Outlines that show | SA-41, SA-43 | Secondary buttons and the status badge get the outline other controls have. SA-41 reaches comics and books, SA-43 books | S |
 | Q. Small Calibre page fixes | SA-47 to SA-49 | Copy, and saying when a list is cut. Do it after or with TASK-263 and TASK-265, which change the same page | S |
 | R. Small shared fixes | SA-50, SA-51, SA-54, SA-57 | Mostly one line each. SA-54 reaches every list with a *Sort* or filter menu | S |
 | S. Tablet layouts | SA-53 | Settings in two columns and a back link on Calibre, as drawn | S |
-| T. Inbox decisions | SA-56, SA-58 | Only what the owner decides | S each |
+| T. Inbox number and note | SA-56, SA-58 | The navigation counts what the page counts, once its cost is checked, and the note names Watch | S |
 | U. Wrong publication years | SA-69 | The 11 wrong years corrected, a strange one reported on import, and BC printed | S |
 
 **Decided by the owner, 2026-12-26:** SA-10 says *Start*; SA-11 stays as it is for now; SA-12, comics
@@ -58,13 +58,14 @@ as Claude suggested, the word count moves under the title on a phone. Area 3, ea
 the series page's total everywhere; SA-34, a shelf's books open; SA-35 stays as it is; SA-36, the date moves
 under the title on a phone. From the second pass over comics and books, each as Claude suggested: SA-62, a cut *Mark*
 label keeps the issue number; SA-63, a finished run has no *Mark through…*; SA-66, the year and word count move under
-the title on a phone; SA-71, the button says *Move*.
+the title on a phone; SA-71, the button says *Move*. Areas 4 and 5, each as Claude suggested: SA-37, the words change
+and link to the shows; SA-41 and SA-43, the outline is `--faint-deco`; SA-56, the navigation counts what the Inbox page
+counts, if its cost allows; SA-58, the note names Watch; SA-59, the number is in the button's name.
 
 A, C, H, K, N, P and R reach past one area. Every area has now been looked at, so they can be sized. B, F, G, H, I, J, M to P, R,
 S and TASK-330 can all touch `src/app/globals.css`, in different rules.
 
-**Waiting for the owner:** SA-37, SA-41 and SA-43 from Watch; SA-56, SA-58 and
-SA-59 from Shared. Each has a suggestion.
+**Waiting for the owner:** nothing.
 
 ## 1. Comics
 
@@ -616,23 +617,23 @@ control. The bar is shared, so other screens with it probably do the same; they 
 - Files: `src/app/globals.css` (`.actionbar.thumb`, `--actionbar-h`).
 - Open work on these files: TASK-330 may change `src/app/globals.css`.
 
-**SA-41 · Judgment call · Faint outlines on secondary buttons.** The outline of *+ Add*, in the bottom bar and in the
+**SA-41 · Judgment call, decided: follow D-71 · Faint outlines on secondary buttons.** The outline of *+ Add*, in the bottom bar and in the
 desktop header, measures about 1.46:1 against its background in light and 1.73:1 in dark. *Start S1* on the
 *Up next* posters is the same. D-71 says every control's outline, `.btn.sec` included, is `--faint-deco`, which
 reaches 3:1. These rules use `--rule-2`, and `design/STYLE_GUIDE.md` and the roadmap draw the bar that way. The
 rules are shared, so this reaches every dashboard.
-- Suggestion: follow D-71 and use `--faint-deco` in all three places.
+- Decided: follow D-71 and use `--faint-deco` in all three places.
 - Files: `src/app/globals.css` (lines 570, 571, 620, 622 and 2528).
 - Open work on these files: TASK-330 may change `src/app/globals.css`.
 
 ### Dashboard (`/watch`)
 
-**SA-37 · Judgment call · The dashboard says nothing is under way when eight shows are.** On the development data `/watch`
+**SA-37 · Judgment call, decided: change the words · The dashboard says nothing is under way when eight shows are.** On the development data `/watch`
 reads *Nothing under way*, while `/watch/status` reads *In flight 8* and *Watching 8*. The same eight shows are in
 the dashboard's *Up next*. The rule is deliberate (D-179, D-216): *Now* holds a season marked *watching*, and
 these shows are between seasons. Status counts a show as in flight once some of its seasons are watched. The
 words are what mislead.
-- Suggestion: keep the rule and change the words, for example *No season under way*, with a link to the shows in
+- Decided: keep the rule and change the words, for example *No season under way*, with a link to the shows in
   flight when there are any.
 - Files: `src/app/watch/page.tsx` (line 27), `src/components/WatchNow.tsx` (line 45).
 - Open work on these files: none.
@@ -657,10 +658,10 @@ box, which drops the space after the plus. The same fault as SA-06. Seen at 360,
 - Files: `src/components/WatchViews.tsx` (line 167), `src/app/globals.css` (`.view-chips .chip`, line 3364).
 - Open work on these files: TASK-371 mentions `WatchViews.tsx`; TASK-330 may change `src/app/globals.css`.
 
-**SA-43 · Judgment call · The status badge doesn't look like a button.** Tapping *to watch* or *watching* on a row opens
+**SA-43 · Judgment call, decided: give it an outline · The status badge doesn't look like a button.** Tapping *to watch* or *watching* on a row opens
 the status control, but nothing shows that. The badge has no outline, and its fill is 1.02 to 1.21:1 against the
 page, so in dark it looks like plain text. The words themselves are easy to read. The rule is shared with books.
-- Suggestion: give it the outline other controls have (`--faint-deco`), in books and Watch together.
+- Decided: give it the outline other controls have (`--faint-deco`), in books and Watch together.
 - Files: `src/app/globals.css` (`.status-toggle`, line 1010).
 - Open work on these files: TASK-330 may change `src/app/globals.css`.
 
@@ -767,11 +768,11 @@ where its frame has *‹ Settings* above it. TASK-146 drew both frames; nothing 
 
 ### Inbox (`/inbox`)
 
-**SA-56 · Judgment call · The navigation says *Inbox 0* while three things wait there.** On the development data the page is headed
+**SA-56 · Judgment call, decided: count what the page counts · The navigation says *Inbox 0* while three things wait there.** On the development data the page is headed
 *Unresolved 3*: the plan for Q1, the parked review and the started series. The number in the navigation counts only
 notes you jotted, so it reads as nothing to do. The roadmap says the *dashboards'* chip counts notes only; nothing found
 says so for the navigation.
-- Suggestion: count what the page's heading counts. It is read on every page, so its cost needs a look first. If that is too
+- Decided: count what the page's heading counts. It is read on every page, so its cost needs a look first. If that is too
   much, show no number at 0.
 - Files: `src/components/nav/InboxCount.tsx`, `src/db/queries.ts` (`inboxCount`).
 - Open work on these files: TASK-385 (Ready) deletes `queries.ts` once its code has moved. Roadmap 6.43 (no task yet) is
@@ -783,9 +784,9 @@ one out.
 - Files: `src/app/globals.css` (line 2266).
 - Open work on these files: TASK-330 may change `src/app/globals.css`.
 
-**SA-58 · Judgment call · The note about resolving leaves out Watch.** The line under the list explains comics and books notes, but a note can
+**SA-58 · Judgment call, decided: name Watch · The note about resolving leaves out Watch.** The line under the list explains comics and books notes, but a note can
 also be for Watch. The mockup (`capture`) leaves it out too.
-- Suggestion: add *Resolving a watch note opens Add*, in the same words as books.
+- Decided: add *Resolving a watch note opens Add*, in the same words as books.
 - Files: `src/app/inbox/page.tsx` (line 156).
 - Open work on these files: TASK-231 and TASK-263 (Ready). Roadmap 3.2 changes the comics half of the line.
 
@@ -822,11 +823,11 @@ the stepper. The box around the stepper can shrink, so the stepper spills over t
 - Files: `src/app/globals.css` (`.stepper-wrap`, line 2308).
 - Open work on these files: TASK-330 may change `src/app/globals.css`.
 
-**SA-59 · Judgment call · A setting's number is a button named without its number.** *45* is named *Edit minutes a day*. Someone using voice
+**SA-59 · Judgment call, decided: put the number in the name · A setting's number is a button named without its number.** *45* is named *Edit minutes a day*. Someone using voice
 control can't say what they see, and a screen reader landing on the button doesn't hear the value; it is read out
 separately, just after. All five numbers are the same (axe `label-content-name-mismatch`). A comment in the code
 says the name is meant.
-- Suggestion: put the value in the name, *45, edit minutes a day*. Same fault as SA-09.
+- Decided: put the value in the name, *45, edit minutes a day*. Same fault as SA-09.
 - Files: `src/components/Stepper.tsx` (the `val` button). *Fill the plan* uses it too.
 - Open work on these files: none found. Roadmap 6.24b changes how the stepper looks when held.
 
