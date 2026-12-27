@@ -1,7 +1,7 @@
 ---
 id: TASK-366
 title: 6.75 The rating, free-id and whole-number rules have one home (2 of 2) — the free id and the whole number
-status: Review
+status: Done
 depends_on: [TASK-365]
 size: M
 model: sonnet
@@ -59,7 +59,7 @@ unchanged.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- A list position sent to the plan, queue and shelf routes has no upper limit → not tracked: no error can follow, since each write clamps it to the list's length first (`moveTo` in `src/lib/order.ts`, and the queue and plan writes)
+- A list position sent to the plan, queue and shelf routes has no upper limit → not tracked: no error can follow, since each write clamps it to the list's length first, or only sorts by it (the even-out undo)
 - `isId` in `src/db/calibre-sync.ts` checks a Calibre id with no upper limit → not tracked: the ids are Calibre's own small numbers, sent only by the owner's `npm run calibre:sync`
 - The source tests can't see every way to write a copy (an awaited query per try, `.some`, `Math.trunc`) (test-auditor) → not tracked: accepted as a limit of reading source with patterns; the usual spellings are covered
 
@@ -106,6 +106,7 @@ Spec R1 CHANGES (AC-1: the source tests missed common spellings of a copy) → R
 Verify R3 PASS (6179 tests, after the wider patterns) | CI R1 PASS (49b4dae0, every browser shard)
 Audit R1 PASS | its recommendation taken: a third holder in the Calibre test, seen failing without the query's wildcard
 Verify R4 PASS (96f92255, 6180 tests) | Close-out check R1 APPROVE, one command name corrected
+CI R2 PASS (da9049fd, every browser shard) | accepted
 Schema not re-run: nothing it covers changed since it approved | UI not run: nothing on screen changes
 Test-audit findings: none open on a function this changes
 The session ran on Opus, not the task's `sonnet`: the owner asked for no stops
