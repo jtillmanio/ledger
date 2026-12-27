@@ -75,7 +75,9 @@ Approved in advance by the owner ("approve plan with recommendations", 2026-12-2
 - **Media:** a `src/db` module's medium comes from its file name (`book-`, `calibre-`, `backfill`, `carry`: books; `comics-`; `music-`; `watch-`, `franchise-`, `title-shelf-`: watch).
 - **`writes.ts` and `queries.ts` are shared**, with `schema`, `index` and `export-tables`: any module may import them, and what they take from watch or music must be on the named list (`nextSeasonSql` is). They may import books' and comics' modules, whose code they hold: 6.79 and 6.80 leave them as re-export lists of those parts. A module that is neither a medium's nor shared fails the test, so each part 6.79 and 6.80 split off gets placed.
 - **The named list goes by file and imported name**, so it can shrink one name at a time (TASK-387 AC-2). The two excepted components are held to it too.
-- **`src/db` to `src/components` counts type-only imports.** The Check says "any import" there and "value import" for the others, and the roadmap outranks AC-2's "a type-only import is not". There is none today.
+- **`src/db` to `src/components` counts type-only imports.** The Check says "any import" there, and the roadmap outranks AC-2's "a type-only import is not". There is none today.
+- **Between media, only value imports count.** The Check doesn't say which; Context and AC-2 leave type-only ones out. There is none today either, so the owner can have it the other way for one line.
+- **An import the test can't follow is reported too** (spec review round 1): any spelling TypeScript takes is resolved, and a path with no file, or one computed at run time, fails.
 - **`src/db` only for the media rule**, as Context's list says. The music status route also takes the rating rule from watch; TASK-365 removes it.
 
 **Test strategy:** AC-1: *the boundaries in src/*, and the build. AC-2: *each break is reported…*. AC-3: *a name on a list that no file needs any more*. AC-4: by hand, two builds.

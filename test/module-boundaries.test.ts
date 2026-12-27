@@ -45,15 +45,21 @@ const crosses = (file: string, to: string) => {
   return medium !== undefined && mediumOf(file) !== medium && !SHARED[moduleName(file)]?.includes(medium);
 };
 
-/** What a file imports from the other files of the set: `import`, `export … from` and `import()`. */
+/** The file a specifier names, in any spelling TypeScript takes, or its path when the set has none; null for a package. */
+function target(file: string, specifier: string, files: Record<string, string>): string | null {
+  if (!/^(?:@\/|\.)/.test(specifier)) return null;
+  const from = specifier.startsWith("@/") ? "src" : posix.dirname(file);
+  const path = posix.join(from, specifier.replace(/^@\//, "")).replace(/\/$/, "");
+  const bare = path.replace(/\.jsx?$/, "");
+  return [path, `${bare}.ts`, `${bare}.tsx`, `${path}/index.ts`, `${path}/index.tsx`].find((p) => p in files) ?? path;
+}
+
+/** What a file imports from the project's other files: `import`, `export … from` and `import()`. */
 function importsOf(file: string, files: Record<string, string>): Import[] {
   const kind = file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
   const found: Import[] = [];
   const add = (specifier: ts.Node | undefined, names: string[], type: boolean) => {
-    if (!specifier || !ts.isStringLiteralLike(specifier)) return;
-    const path = specifier.text.startsWith("@/") ? `src/${specifier.text.slice(2)}`
-      : specifier.text.startsWith(".") ? posix.join(posix.dirname(file), specifier.text) : null;
-    const to = path && [path, `${path}.ts`, `${path}.tsx`, `${path}/index.ts`, `${path}/index.tsx`].find((p) => p in files);
+    const to = specifier && ts.isStringLiteralLike(specifier) ? target(file, specifier.text, files) : "(a computed path)";
     if (to) found.push({ to, names, type });
   };
   /** `{ a, type B }` is a value import of `a` and a type-only one of `B`. */
@@ -112,12 +118,15 @@ function breaks(files: Record<string, string>, { read = [], across = [] }: { rea
   const componentToDb: string[] = [];
   const dbToComponent: string[] = [];
   const acrossMedia: string[] = [];
+  const unresolved: string[] = [];
   const values = new Map<string, string[]>();
   for (const file of Object.keys(files)) {
     const imports = importsOf(file, files);
     if (isDb(file)) values.set(file, imports.filter((i) => !i.type && isDb(i.to)).map((i) => i.to));
     for (const { to, names, type } of imports) {
       const each = names.map((name) => `${file} imports ${name} from ${to}`);
+      // An import this can't follow could break any of the rules.
+      if (!(to in files) && !to.endsWith(".css")) unresolved.push(...each);
       if (isComponent(file) && isDb(to) && !type) componentToDb.push(...each);
       // Types too: src/db knows nothing of the interface.
       if (isDb(file) && isComponent(to)) dbToComponent.push(...each);
@@ -129,6 +138,7 @@ function breaks(files: Record<string, string>, { read = [], across = [] }: { rea
     dbToComponent,
     circular: circles(values),
     acrossMedia: acrossMedia.filter((b) => !across.includes(b)),
+    unresolved,
     unused: [
       ...read.filter((file) => !componentToDb.some((b) => b.startsWith(`${file} imports `))),
       ...across.filter((entry) => !acrossMedia.includes(entry)),
@@ -136,7 +146,7 @@ function breaks(files: Record<string, string>, { read = [], across = [] }: { rea
   };
 }
 
-const NONE = { componentToDb: [], dbToComponent: [], circular: [], acrossMedia: [], unused: [] };
+const NONE = { componentToDb: [], dbToComponent: [], circular: [], acrossMedia: [], unresolved: [], unused: [] };
 
 const source = Object.fromEntries(
   readdirSync("src", { recursive: true, encoding: "utf8" }).map((f) => `src/${f.replaceAll("\\", "/")}`)
@@ -180,6 +190,9 @@ describe("each break is reported with the file and what it imports (AC-2)", () =
     ["one value beside a type", 'import { type Tx, save } from "@/db/writes";', "save", "src/db/writes.ts"],
     ["a renamed import", 'import { save as keep } from "@/db/writes";', "save", "src/db/writes.ts"],
     ["a relative path", 'import { db } from "../db";', "db", "src/db/index.ts"],
+    ["a folder with its slash", 'import { db } from "@/db/";', "db", "src/db/index.ts"],
+    ["a path that goes back up", 'import { save } from "@/lib/../db/writes";', "save", "src/db/writes.ts"],
+    ["a .js ending", 'import { save } from "@/db/writes.js";', "save", "src/db/writes.ts"],
     ["a default import", 'import db from "@/db";', "default", "src/db/index.ts"],
     ["a namespace import", 'import * as w from "@/db/writes";', "*", "src/db/writes.ts"],
     ["an import for its effects", 'import "@/db";', "(everything)", "src/db/index.ts"],
@@ -198,6 +211,14 @@ describe("each break is reported with the file and what it imports (AC-2)", () =
     ["typeof import()", 'type W = typeof import("@/db/writes");'],
   ])("not a component's type-only import: %s", (_, text) => {
     expect(breaks({ ...db, "src/components/Card.tsx": text })).toEqual(NONE);
+  });
+
+  it.each([
+    ["a file that isn't there", 'import { x } from "@/lib/gone";', "x from src/lib/gone"],
+    ["a path put together as it runs", "const load = (n: string) => import(`@/db/${n}`);", "* from (a computed path)"],
+  ])("an import the test can't follow: %s", (_, text, what) => {
+    expect(breaks({ ...db, "src/app/page.tsx": `import "./globals.css"; import "react"; ${text}` }))
+      .toEqual({ ...NONE, unresolved: [`src/app/page.tsx imports ${what}`] });
   });
 
   it("anything src/db takes from a component, a type too (the roadmap's Check says any import)", () => {
@@ -226,6 +247,7 @@ describe("each break is reported with the file and what it imports (AC-2)", () =
     expect(music('import { rate } from "./watch-writes";')).toEqual({
       ...NONE, acrossMedia: ["src/db/music-writes.ts imports rate from src/db/watch-writes.ts"],
     });
+    expect(music('import { rate } from "./watch-writes.js";').acrossMedia).toEqual(["src/db/music-writes.ts imports rate from src/db/watch-writes.ts"]);
     expect(music('import type { Rating } from "./watch-writes";')).toEqual(NONE);
     expect(music('import { save } from "./writes";')).toEqual(NONE);
   });
