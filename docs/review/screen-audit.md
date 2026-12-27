@@ -31,14 +31,14 @@ Each could become one task.
 | Batch | Findings | What changes | Size (a guess) |
 |---|---|---|---|
 | A. Error and not-found pages | SA-01, SA-02 | Every route has both, in the app's own style | M |
-| B. Small comics fixes | SA-03 to SA-08, SA-10, SA-61, SA-64 | Nine small faults, mostly one line of CSS or copy each | S |
+| B. Small comics fixes | SA-03 to SA-08, SA-10, SA-61 to SA-64 | Eleven small faults, mostly one line of CSS or copy each | S |
 | C. Button names match their text | SA-09, SA-59 | Visible words are in the accessible name, and a test holds it. SA-59 only if the owner agrees | S |
 | D. Stop a comics run | SA-12 | A way to stop a run, and *Stopped* on *Done*. Needs a roadmap entry first | M or more |
 | E. Books controls that mislead | SA-13, SA-14, SA-16 | *Move* that can't move, the wrong menu beside a book, room in quarters that are over | S |
-| F. Small books fixes | SA-15, SA-17 to SA-19, SA-21 to SA-23, SA-67, SA-68, SA-70 | Mostly one line of CSS or copy each | S |
+| F. Small books fixes | SA-15, SA-17 to SA-19, SA-21 to SA-23, SA-67, SA-68, SA-70, SA-71 | Mostly one line of CSS or copy each | S |
 | G. Books status rows | SA-20, SA-24, SA-65 | One look for *Up next* rows, no title cut, and room for it on *In flight* | S |
 | H. Navigation and sheets | SA-25, SA-27, SA-52 | The navigation shows where you are, and a loading sheet holds the keyboard. All reach past one area | S |
-| I. Room for titles on a phone | SA-26, SA-36, SA-60, SA-66 | *Top books*, *Coming out* and comics' *Ready, not queued* rows give the title the width; the Library's only if the owner agrees. Goes well with G | S |
+| I. Room for titles on a phone | SA-26, SA-36, SA-60, SA-66 | *Top books*, *Coming out*, Library and comics' *Ready, not queued* rows give the title the width. Goes well with G | S |
 | J. Small catalog fixes | SA-28, SA-30 to SA-32, SA-34 | One line of CSS or copy each, and a shelf's books open | S |
 | K. Page titles | SA-29 | Every page names itself in the browser tab, and a test holds it | S |
 | L. One total for a series | SA-33 | *Started* uses the series page's total. Changes `etl/views.sql` | S |
@@ -51,18 +51,19 @@ Each could become one task.
 | S. Tablet layouts | SA-53 | Settings in two columns and a back link on Calibre, as drawn | S |
 | T. Inbox decisions | SA-56, SA-58 | Only what the owner decides | S each |
 | U. Wrong publication years | SA-69 | The 11 wrong years corrected, a strange one reported on import, and BC printed | S |
-| V. Comics and books decisions | SA-62, SA-63, SA-71 | Only what the owner decides | S each |
 
 **Decided by the owner, 2026-12-26:** SA-10 says *Start*; SA-11 stays as it is for now; SA-12, comics
 get a *Stopped* group; SA-20, both kinds of row look the same; SA-23, *Place them* shrinks to match; SA-24,
 as Claude suggested, the word count moves under the title on a phone. Area 3, each as Claude suggested: SA-33,
 the series page's total everywhere; SA-34, a shelf's books open; SA-35 stays as it is; SA-36, the date moves
-under the title on a phone.
+under the title on a phone. From the second pass over comics and books, each as Claude suggested: SA-62, a cut *Mark*
+label keeps the issue number; SA-63, a finished run has no *Mark through…*; SA-66, the year and word count move under
+the title on a phone; SA-71, the button says *Move*.
 
 A, C, H, K, N, P and R reach past one area. Every area has now been looked at, so they can be sized. B, F, G, H, I, J, M to P, R,
 S and TASK-330 can all touch `src/app/globals.css`, in different rules.
 
-**Waiting for the owner:** SA-62 and SA-63 from Comics; SA-66 and SA-71 from Books; SA-37, SA-41 and SA-43 from Watch; SA-56, SA-58 and
+**Waiting for the owner:** SA-37, SA-41 and SA-43 from Watch; SA-56, SA-58 and
 SA-59 from Shared. Each has a suggestion.
 
 ## 1. Comics
@@ -155,20 +156,20 @@ grow past 176px, a limit written for the status screen's rows. It is the same st
 - Files: `src/app/globals.css` (`.btn.resume`, line 3011).
 - Open work on these files: TASK-330 may change `src/app/globals.css`.
 
-**SA-62 · Judgment call · On a phone the *Mark* button loses the issue number.** At 360 and 390px the run page's bar shows *Mark Thor
+**SA-62 · Judgment call, decided: keep the number · On a phone the *Mark* button loses the issue number.** At 360 and 390px the run page's bar shows *Mark Thor
 (1966) …* for *Mark Thor (1966) #354 read*, and *Mark FF (2011) #4 read* is cut too. *Mark through…* and *+* leave the
 label 98px. On *In flight* at 360px, *Read Thor (1966) #354* loses its number the same way. The roadmap (1.8b, 1.9) allows
 the cut and keeps the full name in a tooltip, but a phone has no tooltip. The style guide (§ 5.1) says of issue rows that
 *the issue number is never lost*.
-- Suggestion: cut the series and keep the number, *Mark Thor (19… #354 read*, as the style guide does for rows.
+- Decided: cut the series and keep the number, *Mark Thor (19… #354 read*, as the style guide does for rows.
 - Files: `src/components/MarkButton.tsx`, `src/components/ThumbBar.tsx`, `src/app/comics/status/page.tsx`,
   `src/app/globals.css` (`.mark-label`, `.btn.resume`).
 - Open work on these files: TASK-241 (Ready) adds music's buttons to `ThumbBar.tsx`. TASK-330 may change `globals.css`.
 
-**SA-63 · Judgment call · A finished run still offers *Mark through…*.** On *Secret Warriors*, all read, it opens a sheet with nothing
+**SA-63 · Judgment call, decided: hide it · A finished run still offers *Mark through…*.** On *Secret Warriors*, all read, it opens a sheet with nothing
 to pick: *Nothing unread here.* and *Cancel*. The *Mark* button beside it is off and says *All read*. The same dead end as
 SA-13. The mockups don't draw the bar on a finished run.
-- Suggestion: leave *Mark through…* out when nothing is unread.
+- Decided: leave *Mark through…* out when nothing is unread.
 - Files: `src/components/ThumbBar.tsx`.
 - Open work on these files: TASK-241 (Ready) changes it, in another part. Roadmap 2.12 (no task yet) adds the completion screen.
 
@@ -327,10 +328,10 @@ the time left. A year at your pace is about 3M. It reads worse beside SA-16's *7
 - Files: `src/components/YearDecision.tsx` (line 68), `src/components/RebalanceSheet.tsx` (`RebalanceBody`).
 - Open work on these files: TASK-373 (Ready) changes `RebalanceSheet.tsx`, in how it sends.
 
-**SA-71 · Judgment call · *Move it to On deck* has a button that says *Drop*.** In both Rebalance sheets the button reads *Drop 4 books*
+**SA-71 · Judgment call, decided: say *Move* · *Move it to On deck* has a button that says *Drop*.** In both Rebalance sheets the button reads *Drop 4 books*
 (*Drop 0 books* when there are none to move). Nothing is dropped: the books go to On deck. *Drop* elsewhere means giving something
 up. The mockup (`rebalance`) disagrees with itself, with *Drop 4 books* in some frames and *Move 4 books* in another.
-- Suggestion: say *Move 4 books*.
+- Decided: say *Move 4 books*.
 - Files: `src/components/RebalanceSheet.tsx` (two places), `design/mockups.html`.
 - Open work on these files: TASK-373 (Ready) changes `RebalanceSheet.tsx`; TASK-309 (Ready) changes the mockups, on other screens.
 
@@ -362,11 +363,11 @@ as the phone's tab row does. Going back to a filtered list does the same.
 - Files: `src/components/GenreRow.tsx`.
 - Open work on these files: none. Roadmap 6.28 (no task yet) adds *All genres* and counts to this row, and doesn't mention this.
 
-**SA-66 · Judgment call · Long titles are squeezed in the Library on a phone.** At 360px *Bringing Down the House: The Inside Story of Six
+**SA-66 · Judgment call, decided: move them · Long titles are squeezed in the Library on a phone.** At 360px *Bringing Down the House: The Inside Story of Six
 M.I.T. Students Who Took Vegas for Millions* gets 123px and runs to seven lines, because *2021 · 79k* keeps the right side for
 the whole height. About 22 of the first 500 titles run past three lines. Nothing is cut. The mockup (`blist`) draws the
 year and count there, beside short titles.
-- Suggestion: below 768px put them under the title, as already decided for SA-24 and SA-36.
+- Decided: below 768px put them under the title, as already decided for SA-24 and SA-36.
 - Files: `src/app/books/list/page.tsx`, `src/app/globals.css` (`.row-head`).
 - Open work on these files: TASK-321 (Ready) changes the row's menu. TASK-330 may change `src/app/globals.css`.
 
