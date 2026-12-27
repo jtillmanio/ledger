@@ -1,14 +1,14 @@
 ---
 id: TASK-363
 title: 6.76 Moving an item in a list is one function
-status: Ready
+status: In progress
 depends_on: []
 size: M
 model: opus
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 49f32565
 ---
 
 # TASK-363 — 6.76 Moving an item in a list is one function
@@ -59,9 +59,40 @@ unchanged.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- A quarter's move has no undo token: its Undo sends the book back to the place it had, and still lands once another book has moved, where a shelf's Undo is refused. AC-2 reads as if all three refuse. Kept as today; whether the quarter should refuse too is the owner's to say → docs/OWNER-CHECKLIST.md § Approvals (question; owner decides)
+- TD-10's ordering part is done, and the rest of it is still open → docs/review/tech-debt.md § TD-10 (approved at plan)
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved by the owner's instruction with the command ("approve plan with recommendations", 2026-12-26).
+
+1. `test/order.test.ts` first: the rule's own tests.
+2. `src/lib/order.ts`: `moveTo(order, id, place, live?)`, pure. Answers the new order, or null when the item isn't in
+   the list or isn't live. `live` left out means every row counts, which is the quarter's rule.
+3. `test/list-moves.test.ts`: each move takes its order from `moveTo` (the real function, watched), and each undo.
+4. `moveOnShelf` and `moveInQuarter` (`src/db/writes.ts`) and `moveOnTitleShelf` (`src/db/title-shelf-writes.ts`) call
+   it. Reads, locks, writes of positions and undo stay where they are.
+
+**Files:** `src/lib/order.ts` (new), `src/db/writes.ts`, `src/db/title-shelf-writes.ts`, `test/order.test.ts` (new),
+`test/list-moves.test.ts` (new; not in *Files likely touched*: it needs the database, and the rule's own tests don't).
+
+**Test strategy**
+
+- AC-1: `test/order.test.ts` (first, last, out of range, not in the list, removed item keeps its place);
+  `test/list-moves.test.ts` "the three moves take their order from moveTo"; the existing shelf, title shelf and plan
+  tests, unedited.
+- AC-2: `test/list-moves.test.ts` "a move's undo".
+
+**AC-2 and the code.** AC-2 says each of the three undos "is refused once the list has changed since, as today". The
+shelves' are. A quarter's isn't today: `ReorderList` sends the book back to the place it had, through the same `PATCH`,
+and only a book that has left the quarter is refused. *As today*, *Nothing on screen changes* and "the undo stays in
+each module" all say to keep that, so it is kept and pinned by a test. The AC's words are unchanged; the question is in
+the owner checklist.
+
+**Test-audit findings:** none. The open ones on `src/db/writes.ts` and `src/db/title-shelf-writes.ts` are in other
+functions.
+
+**Size check:** 5 files, no schema, no UI.
 
 ## Review log
 
