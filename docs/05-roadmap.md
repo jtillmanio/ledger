@@ -682,6 +682,20 @@ times in a row, and in two worktrees at once; the PR gives its time before and
 after, the two runs back to back, with the after the shorter. *(Check proposed by Claude, 2026-12-23; the owner
 agrees it by merging or edits it first.)*
 
+### ☐ 0.21 Two worktrees set up at once never share a test database · S
+
+From TASK-374 (6.79, PR #657). `scripts/worktree-slot.mjs` gives a worktree the
+first test database no other checkout's `.env.worktree` names. On 2026-12-27
+two sessions ran it within minutes of each other, both got `ledger_test_2`, and
+each reset the other's rows in the middle of its tests. The choice and the claim
+have to be one step, for example a lock held on the test server while the script
+reads the claims and writes its own.
+
+**Check:** a test starts the claim for two worktrees at the same moment, ten
+times, and they get different databases and ports each time; a claim whose
+worktree is gone doesn't block the next. *(Check proposed by Claude, 2026-12-27;
+the owner agrees it by merging or edits it first.)*
+
 ---
 
 ## Phase 1 — Daily use (build before anything clever)
@@ -9004,6 +9018,23 @@ it is converted.
     `npm test`: over the test fixtures, `/progress` and the parked review give the same
     rows before and after, in every sort order and both directions; and
     `src/db`'s shared modules import nothing from watch but its pieces.
+
+- ☐ 6.83 **What the split's tests found is cleared up** · S. From TASK-374 (6.79,
+  PR #657), whose tests read every `src/db` module for the first time. After 6.79
+  and 6.80, so that no move PR changes a function. Two rules are written twice: the
+  match of a title and an author to a book (`booksNamed` and `bookMatches`), and the
+  join that picks a book's latest read (`latestRead` and the Calibre sync's
+  `holdingsFor`). The copies run through different SQL clients (Drizzle and
+  postgres.js), so the plan first says whether they can share a fragment. Five
+  functions are called by tests alone: `planSuggestions`, `saveAlbumTracks`,
+  `saveArtist`, `saveTitle` and `watchViewList`. Each goes, with its tests moved to
+  what the app runs, or is kept for a task that will call it.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test`: `test/query-fragments.test.ts` and `test/write-rules.test.ts` find each
+    of the two rules in one declaration, or a test runs both copies over the same
+    books and gets the same answers; the list of functions nothing calls holds only
+    names whose comment gives the task or the owner's answer that keeps them; and
+    no test's expected answer changes.
 
 - ☐ 6.9 **Revisit the theme** — do this near the end, once every screen exists
   and you have lived with it on a phone for a few weeks · M

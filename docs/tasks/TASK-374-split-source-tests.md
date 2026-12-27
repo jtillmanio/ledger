@@ -1,7 +1,7 @@
 ---
 id: TASK-374
 title: 6.79 `writes.ts` is split by subject (1 of 7) — the tests that read the file as text
-status: In progress
+status: Review
 depends_on: [TASK-364]
 size: S
 model: sonnet
@@ -34,8 +34,8 @@ and after (only `export` may differ) and that the exported names are the same;
 at the end `src/db/writes.ts` is gone, no document or `.claude/` file names it
 except as history, 6.73's test finds no circular import, and every suite is
 green with no expected value changed.
-- [ ] AC-2: Given a second copy of a rule planted in another `src/db` module, each of the four tests that covers that rule fails; the PR shows it for each.
-- [ ] AC-3: Given a function exported from a module and named only on a re-export list, `write-rules` reports it as unused.
+- [x] AC-2: Given a second copy of a rule planted in another `src/db` module, each of the four tests that covers that rule fails; the PR shows it for each.
+- [x] AC-3: Given a function exported from a module and named only on a re-export list, `write-rules` reports it as unused.
 
 ## Out of scope
 
@@ -54,6 +54,11 @@ green with no expected value changed.
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- Two rules are written twice (`booksNamed` and `bookMatches`; `latestRead` and `holdingsFor`), and five functions are called by tests alone → docs/05-roadmap.md § 6.83 (new)
+- `STARTED_GROUPS` has left `write-rules`' list, so TASK-385 has no entry to drop → docs/tasks/TASK-385-delete-queries-file.md § Context
+- Two sessions that set up worktrees at the same time were given the same test database → docs/05-roadmap.md § 0.21 (new)
+- The export checks go by name: a local variable with a function's name counts as a use of it, an import written with a `.js` ending isn't followed, and no test covers `export { x }` of a module's own function → not tracked: accepted limits; the code has no case the first two hide, and the auditor's plant showed the third works
 
 ## Plan
 
@@ -86,7 +91,9 @@ _Approved by the owner in the `/implement-task` request (2026-12-27: "approve pl
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 PASS | Spec R1 CHANGES (`export *`, a field's name counted as a call, an importer outside `src/db`) → fixed | Verify R2 PASS | Spec R2 APPROVE | Audit R1 PASS | CI R1 PASS
+
+The first test run failed on rows another session was truncating: both worktrees had claimed `ledger_test_2` (0.21). This one moved to `ledger_test_3`. schema-reviewer and ui-verifier don't apply: only tests change.
 
 ## Blocked
 
@@ -94,7 +101,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 2 (spec), 1 (audit)
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0
