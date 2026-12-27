@@ -1,14 +1,14 @@
 ---
 id: TASK-361
 title: 6.71 The finished copy pass stops pinning its words to files
-status: Ready
+status: In progress
 depends_on: []
 size: S
 model: sonnet
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 2e7fe088
 ---
 
 # TASK-361 — 6.71 The finished copy pass stops pinning its words to files
@@ -54,7 +54,25 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved by the owner in the brief (2026-12-26: "approve plan with recommendations", no input needed), which also covers running this `model: sonnet` task in an Opus session.
+
+**Steps**
+1. `test/copy-pass.test.ts`: remove *applied rows say the new text where they live* with its `MOVED` map, and *every screen in the index has a section or is listed not built* with `INDEX`. Remove `holdsString`'s `gap` and *the applied check's gap stops a …*: only the first check used them. Rewrite the header comment.
+2. Keep the checks that read the finished record at its own commit (the recommendation in Context).
+3. Keep the rules check on `docs/04-design.md` § 11, moved into a `missingRules(design)` function, and add a test that takes each rule out in turn and expects it named.
+4. `docs/review/copy-pass.md`: the intro no longer says the test checks the app's text, and *Not built* says a new screen needs no line. No row changes.
+5. `docs/review/tech-debt.md` § TD-66: a *Done* line, since the finding says each new mockup screen needs a line. Its own text stays as found.
+
+**Files:** the three above and this file. No `src/`, schema or UI file.
+
+**Test strategy**
+- AC-1, a moved message and an unlisted screen: run the old and the new test file against a tree with both changes made; the old one fails, the new one passes. Then restore the tree.
+- AC-1, a missing rule: *the rules check names a rule taken out of § 11*, and one run with a rule deleted from the real doc.
+- AC-2: grep `docs/`, `.claude/`, `CLAUDE.md` and `design/` for the copy pass.
+
+**Test-audit findings:** none on `test/copy-pass.test.ts`.
+
+**Risks:** a finished message can now be reworded without this test noticing. That is D-281 (7)'s intent; the screens' own specs still name the strings they assert.
 
 ## Review log
 

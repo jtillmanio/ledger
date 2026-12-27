@@ -1057,6 +1057,8 @@ clearly gone; two (in `check-migrations.mjs` and `clean:dev`) need a run to sett
   in `docs/04-design.md` § 11. Needs question 8, because it retires part of a check that
   was accepted.
 - **Overlap:** none.
+- **Done:** roadmap 6.71 (TASK-361). Both checks are gone, and a new screen needs no line in
+  the record.
 
 ### TD-67: Component tests repeat the same mount and unmount about 40 times
 - **Where:** 46 test files make their own root; 14 fake `matchMedia`, and 13 write out

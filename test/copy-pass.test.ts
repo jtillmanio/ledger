@@ -1,15 +1,13 @@
 // docs/review/copy-pass.md (task 6.27, TASK-164): the copy pass's proposals.
-// Every row cites the file:line that holds its string at the commit the file
-// names, so a later edit that moves a line never turns this red; every screen
-// in design/mockups-index.md has a section or is listed as not built; every
-// mark is blank, keep, take or edit:; every rule is one sentence with a
-// before → after example taken from the tables.
+// The pass is finished, so its tables are read only at the commit the file names:
+// moving or rewording a message, or adding a screen, never turns this red (task
+// 6.71, D-281). What still binds a new screen is the rules, which must stay in
+// docs/04-design.md § 11.
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const DOC = readFileSync("docs/review/copy-pass.md", "utf8");
-const INDEX = readFileSync("design/mockups-index.md", "utf8");
 
 const ENTITIES: Record<string, string> = {
   apos: "'", rsquo: "'", lsquo: "'", ldquo: '"', rdquo: '"', quot: '"', amp: "&",
@@ -29,24 +27,17 @@ function norm(s: string): string {
     .replace(/\s+/g, "");
 }
 
-/** Does `text` hold `str`? A `…` in `str` stands for a value the code fills in: the pieces around it must appear in order, at most `gap` characters (spaces dropped) apart. */
-function holdsString(text: string, str: string, gap = Infinity): boolean {
+/** Does `text` hold `str`? A `…` in `str` stands for a value the code fills in: the pieces around it must appear in order. */
+function holdsString(text: string, str: string): boolean {
   const pieces = str.split("…").map(norm).filter(Boolean);
   if (pieces.length === 0) return false;
   const hay = norm(text);
   for (let at = hay.indexOf(pieces[0]); at !== -1; at = hay.indexOf(pieces[0], at + 1)) {
     let pos = at + pieces[0].length;
-    if (pieces.slice(1).every((p) => { const i = hay.indexOf(p, pos); const ok = i !== -1 && i - pos <= gap; pos = i + p.length; return ok; })) return true;
+    if (pieces.slice(1).every((p) => { const i = hay.indexOf(p, pos); pos = i + p.length; return i !== -1; })) return true;
   }
   return false;
 }
-
-/** Where a cited file's sentences live now, when a later task moved them out: a row cites the file at the base, so
- * its cite can't follow. The new text must be in one of the two, and the old text in neither. */
-const MOVED: Record<string, string> = {
-  // Task 6.59: what the book and the title rows of the parked review share.
-  "src/components/ParkedRow.tsx": "src/components/useParkedRow.tsx",
-};
 
 type Row = { section: string; n: string; str: string; where: { file: string; line: number }[]; proposal: string; mark: string };
 
@@ -91,6 +82,21 @@ function holdsAt(file: string, line: number, str: string): boolean {
   return start !== "" && norm(own).includes(start) && holdsString(windowAt(file, line), str);
 }
 
+const DESIGN = readFileSync("docs/04-design.md", "utf8").replace(/\r\n/g, "\n");
+
+/** The record's rules, each a numbered line: its bold head and its before → after example. */
+const RULES = [...DOC.slice(DOC.indexOf("## Rules"), DOC.indexOf("\n## ", DOC.indexOf("## Rules") + 1))
+  .matchAll(/^\d+\. \*\*(.+?)\*\*.*? "(.+)" → "(.+)"$/gm)]
+  .map(([line, head, before, after]) => ({ line, head, before, after }));
+
+/** The heads of the rules `design`'s § 11. Interface lacks, by head or by example. */
+function missingRules(design: string): string[] {
+  const start = design.search(/^## 11\. Interface$/m);
+  expect(start, "docs/04-design.md has a § 11. Interface").toBeGreaterThan(-1);
+  const flat = norm(design.slice(start, design.indexOf("\n## ", start + 1)));
+  return RULES.filter((r) => !flat.includes(norm(r.head)) || !flat.includes(norm(`"${r.before}" → "${r.after}"`))).map((r) => r.head);
+}
+
 describe("docs/review/copy-pass.md", () => {
   it("names the commit its lines refer to, and has rows", () => {
     expect(base).toBeTruthy();
@@ -129,51 +135,10 @@ describe("docs/review/copy-pass.md", () => {
     expect(bare).toEqual([]);
   });
 
-  it("every screen in the index has a section or is listed not built", () => {
-    const table = INDEX.slice(INDEX.indexOf("| id | Screen |"));
-    const ids = [...table.slice(0, table.search(/\n\s*\n/)).matchAll(/^\| `([a-z]+)` \|/gm)].map((m) => m[1]);
-    expect(ids.length).toBeGreaterThan(40);
-    const notBuilt = DOC.slice(DOC.indexOf("## Not built"));
-    const listed = new Set([...notBuilt.matchAll(/^- `([a-z]+)`/gm)].map((m) => m[1]));
-    expect(ids.filter((id) => !sections.includes(id) && !listed.has(id))).toEqual([]);
-    expect(ids.filter((id) => sections.includes(id) && listed.has(id))).toEqual([]);
-  });
-
   it("every row has a mark cell: blank, keep, take, or edit: with the owner's text", () => {
     const bad = rows.filter((r) => !(r.mark === "" || /^(keep|take|edit: .+)$/i.test(r.mark)));
     expect(bad.map((r) => `#${r.n} ${r.mark}`)).toEqual([]);
     expect(rows.every((r) => r.proposal.length > 0)).toBe(true);
-  });
-
-  // TASK-165 and TASK-166 apply the marks: a section with an *Applied:* line
-  // under its table says the new text in every file it cites, today. The
-  // proposal (or an *edit:* row's own text) is in each cited file, and the old
-  // string is gone from the app and the mockup. A *(cut the line)* row only
-  // loses its old string. The feel-pass files are checked for the new text
-  // only: their unbuilt screens can still draw an old line (the comics ledes).
-  it("applied rows say the new text where they live", () => {
-    const CUT = "*(cut the line)*";
-    /** A `…` here is a title, a count or a call: never more than this many characters. */
-    const GAP = 80;
-    const applied = new Set(DOC.split(/^(?=## )/m)
-      .filter((s) => /^\*Applied:\* /m.test(s))
-      .map((s) => s.match(/^## `([a-z]+)`/)?.[1])
-      .filter(Boolean));
-    expect(applied.size, "no section is marked applied").toBeGreaterThan(0);
-    const now = new Map<string, string>();
-    const read = (f: string) => { if (!now.has(f)) now.set(f, [f, MOVED[f]].filter(Boolean).map((p) => readFileSync(p, "utf8")).join("\n")); return now.get(f)!; };
-    const misses: string[] = [];
-    for (const r of rows.filter((r) => applied.has(r.section))) {
-      expect(/^(take|edit: .+)$/.test(r.mark), `#${r.n} is applied but marked ${r.mark || "blank"}`).toBe(true);
-      const after = r.mark.startsWith("edit: ") ? r.mark.slice("edit: ".length) : r.proposal;
-      for (const file of new Set(r.where.map((w) => w.file))) {
-        const text = read(file);
-        const app = file.startsWith("src/") || file === "design/mockups.html";
-        if (after !== CUT && !holdsString(text, after, GAP)) misses.push(`#${r.n} ${file} lacks: ${after}`);
-        if (app && holdsString(text, r.str, GAP)) misses.push(`#${r.n} ${file} still has: ${r.str}`);
-      }
-    }
-    expect(misses).toEqual([]);
   });
 
   // TASK-166 (AC-3): with the last part applied, no row is left waiting.
@@ -188,24 +153,17 @@ describe("docs/review/copy-pass.md", () => {
   // TASK-166 (AC-3, roadmap 6.27's Check): the rules live in docs/04-design.md
   // § 11. Interface for the screens to come, each with its example.
   it("every rule is in docs/04-design.md § 11 with its before → after example", () => {
-    const design = readFileSync("docs/04-design.md", "utf8");
-    const start = design.search(/^## 11\. Interface$/m);
-    expect(start, "docs/04-design.md has a § 11. Interface").toBeGreaterThan(-1);
-    const section = design.slice(start, design.indexOf("\n## ", start + 1));
-    const block = DOC.slice(DOC.indexOf("## Rules"), DOC.indexOf("\n## ", DOC.indexOf("## Rules") + 1));
-    const rules = [...block.matchAll(/^\d+\. \*\*(.+?)\*\*.*? "(.+)" → "(.+)"$/gm)];
-    expect(rules.length).toBeGreaterThanOrEqual(6);
-    const flat = norm(section);
-    const missing = rules.filter(([, head, before, after]) =>
-      !flat.includes(norm(head)) || !flat.includes(norm(`"${before}" → "${after}"`)));
-    expect(missing.map((m) => m[1])).toEqual([]);
+    expect(RULES.length).toBeGreaterThanOrEqual(6);
+    expect(missingRules(DESIGN)).toEqual([]);
   });
 
-  it("the applied check's gap stops a … from reaching an unrelated sentence", () => {
-    const text = "fail(`Couldn't save ${title}.`); // " + "x".repeat(100) + ". Nothing changed.";
-    expect(holdsString(text, "Couldn't save …. Nothing changed.")).toBe(true);
-    expect(holdsString(text, "Couldn't save …. Nothing changed.", 80)).toBe(false);
-    expect(holdsString("fail(`Couldn't save ${title}. Nothing changed.`)", "Couldn't save …. Nothing changed.", 80)).toBe(true);
+  it("the rules check names a rule taken out of § 11", () => {
+    for (const { line, head } of RULES) {
+      expect(DESIGN.split(line), `§ 11 holds the rule once: ${head}`).toHaveLength(2);
+      expect(missingRules(DESIGN.replace(line, () => ""))).toEqual([head]);
+      // The rule moved out of § 11, to the end of the file, is missing too.
+      expect(missingRules(`${DESIGN.replace(line, () => "")}\n${line}\n`)).toEqual([head]);
+    }
   });
 
   it("every rule is one sentence with a before → after example from the tables", () => {
