@@ -32,7 +32,7 @@ const SHARED: Record<string, string[]> = {
 
 /** Music's and watch's files outside src/db, by path. Inside it, MEDIUM says. */
 const MUSIC = /^src\/(?:app\/(?:.+[/)])?music\/|lib\/music|components\/(?:Music|Album|Artist|Track))/;
-const WATCH = /^src\/(?:app\/(?:.+[/)])?watch\/|lib\/(?:watch-|franchise|title-shelves|tmdb)|components\/(?:Watch|Title|Season|Franchise))/;
+const WATCH = /^src\/(?:app\/(?:.+[/)])?watch\/|lib\/(?:.*watch|franchise|title-shelves|tmdb)|components\/(?:\w*(?:Watch|Title|Season|Franchise)|Tmdb|PersonOtherWork))/;
 
 type Import = { to: string; names: string[]; type: boolean };
 
@@ -176,7 +176,8 @@ describe("the boundaries in src/ (AC-1)", () => {
     const music = Object.keys(source).filter(isMusic);
     for (const f of ["src/db/music-writes.ts", "src/app/api/music/status/route.ts", "src/lib/musicbrainz.ts"]) expect(music).toContain(f);
     const watch = Object.keys(source).filter(isWatch);
-    for (const f of ["src/db/watch-writes.ts", "src/app/api/watch/status/route.ts", "src/components/WatchWrite.tsx"]) expect(watch).toContain(f);
+    for (const f of ["src/db/watch-writes.ts", "src/app/api/watch/status/route.ts", "src/components/WatchWrite.tsx", "src/components/WhereToWatch.tsx",
+      "src/components/ParkedTitleRow.tsx", "src/lib/where-to-watch.ts"]) expect(watch).toContain(f);
     expect(musicFromWatch(source)).toEqual([]);
   });
 

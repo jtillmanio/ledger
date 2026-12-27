@@ -21,7 +21,7 @@ const RATING: Rule = {
   exempt: ["src/db/schema.ts"],
   copies: {
     "its names": /\b(?:function|const|let|var)\s+(?:isRating|RATINGS?|RATING_\w+)\b/,
-    "the half-step check": /Number\.isInteger\([^()]*(?:\* 2|\/ 0?\.5)\)|\* 2\)? % 1\b|% 0?\.5\b/,
+    "the half-step check": /Number\.isInteger\([^()]*(?:\* 2|\/ 0?\.5)\)|\* 2\)? % 1\b|% 0?\.5\b|\* 2 === Math\.\w+\(|\bstep=\{0?\.5\}/,
     "the list": /length: 10 \}[^;]{0,60}(?:\/ 2|\* 0?\.5)\b|\[\s*0?\.5,\s*1,\s*1\.5\b|\+= 0?\.5\b/,
     "the range": />= 0?\.5\b[^;]{0,60}<= 5\b|< 0?\.5\b[^;]{0,60}> 5\b|\bBETWEEN 0?\.5 AND 5\b/i,
   },
@@ -77,6 +77,8 @@ describe("one home for each rule (AC-1)", () => {
     ["the half-step check", "const ok = (n: number) => Number.isInteger(n * 2);"],
     ["the half-step check", "const ok = (n: number) => (n * 2) % 1 === 0;"],
     ["the half-step check", "const ok = (n: number) => n % 0.5 === 0;"],
+    ["the half-step check", "const ok = (n: number) => n * 2 === Math.floor(n * 2);"],
+    ["the half-step check", "const input = <input type=\"number\" step={0.5} />;"],
     ["the list", "const all = Array.from({ length: 10 }, (_, i) => (i + 1) / 2);"],
     ["the list", "const all = [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5];"],
     ["the list", "for (let r = 0.5; r < 6; r += 0.5) all.push(r);"],
@@ -84,7 +86,7 @@ describe("one home for each rule (AC-1)", () => {
     ["the range", "const bad = (n: number) => n < .5 || n > 5;"],
     ["the range", "const q = sql`rating BETWEEN 0.5 AND 5`;"],
   ])("a second copy is reported: %s, %s", (what, text) => {
-    expect(secondCopies(RATING, { "src/db/game-writes.ts": text })).toEqual([`src/db/game-writes.ts: ${what}`]);
+    expect(secondCopies(RATING, { "src/components/GameRating.tsx": text })).toEqual([`src/components/GameRating.tsx: ${what}`]);
     expect(secondCopies(RATING, { [RATING.home]: text, "src/db/schema.ts": text })).toEqual([]);
   });
 
