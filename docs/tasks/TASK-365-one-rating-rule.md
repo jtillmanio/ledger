@@ -1,7 +1,7 @@
 ---
 id: TASK-365
 title: 6.75 The rating, free-id and whole-number rules have one home (1 of 2) — the rating rule
-status: In progress
+status: Review
 depends_on: [TASK-364]
 size: S
 model: sonnet
@@ -29,13 +29,13 @@ The rule for a rating, 0.5 to 5 in half steps, belongs to no medium, so music an
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves the rating clause and *no music file imports from a watch module*; TASK-366 proves the rest):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves the rating clause and *no music file imports from a watch module*; TASK-366 proves the rest):
 `npm test`: a test fails when a second copy of any of the three rules is written
 in `src/`; no music file imports from a watch module; and the status, shelf,
 franchise, view, artist and add tests pass with their expected values
 unchanged.
-- [ ] AC-2: Given `isRating`, 0.5, 3 and 5 are accepted, and 0, 0.25, 5.5, "3", NaN and null are refused.
-- [ ] AC-3: The rating menu in `WatchWrite.tsx` still offers 0.5 to 5 in the same order.
+- [x] AC-2: Given `isRating`, 0.5, 3 and 5 are accepted, and 0, 0.25, 5.5, "3", NaN and null are refused.
+- [x] AC-3: The rating menu in `WatchWrite.tsx` still offers 0.5 to 5 in the same order.
 
 ## Out of scope
 
@@ -59,8 +59,9 @@ unchanged.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- D-214 and D-244 name `src/db/watch-writes.ts` as the rating rule's home; point both at `src/lib/rating.ts` (approved at plan)
-- The album sheet needs a rating control, and `RatingSelect` is in `WatchWrite.tsx`, a watch module a music file can no longer import from: tell TASK-233 (approved at plan)
+- D-214 and D-244 still name `src/db/watch-writes.ts` as the rating rule's home → not tracked: D-282 accepts AR-4, which names `src/lib/rating.ts`, and an old decision's row isn't rewritten
+- The album sheet needs a rating control, and `RatingSelect` is in `WatchWrite.tsx`, a watch module a music file can no longer import from → docs/tasks/TASK-233-artist-page-and-album-sheet.md § Context
+- `title_status.rating` and `season_status.rating` have no CHECK, as `album_status.rating` does (schema-reviewer) → not tracked: it predates this task, every watch write already goes through `isRating`, and a CHECK is a schema change for the owner to ask for
 
 ## Plan
 
@@ -89,6 +90,11 @@ Approved by the owner when starting the session ("approve plan with recommendati
 ## Review log
 
 Verify R1 PASS (vitest 6112 passed and 14 skipped, SQL views, 446 Python; the browser suite is CI's)
+Spec R1 APPROVE | Schema R1 APPROVE | their optional points taken: the watch pattern, two more copy spellings, the rule's comment
+Verify R2 PASS (vitest 6114 passed and 14 skipped) | Audit R1 PASS | CI R1 PASS (ab08bfb7, every browser shard)
+Not re-reviewed after R1: the fixes are the reviewers' own suggestions, in two test files and a comment; the audit read them
+UI not run: nothing on screen changes, and ui-verifier can't sign in from a worktree; the menu is rendered in `test/shared-rules.test.ts` and CI's watch specs use it
+The session ran on Opus, not the task's `sonnet`: the owner asked for no stops
 
 ## Blocked
 
@@ -96,7 +102,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0
