@@ -1,7 +1,7 @@
 ---
 id: TASK-363
 title: 6.76 Moving an item in a list is one function
-status: Review
+status: Done
 depends_on: []
 size: M
 model: opus
@@ -99,7 +99,9 @@ functions.
 Verify R1: lint, typecheck, Python, SQL views and 268 of 269 vitest files PASS; `test/e2e-guard.test.ts` FAIL once
 (Playwright's `--list`, seven at once beside the other suites) → passes on its own, 4 of 4, no change made | Schema R1
 APPROVE | Spec R1 CHANGES (no code change; AC-2 is a SPEC GAP: a quarter's undo isn't refused today) → AC-2 left unticked
-for the owner, and queued in the owner checklist
+for the owner, and queued in the owner checklist | Audit R1 PASS (the three "takes its order" tests fail on the old
+code; 18 breaks tried, all caught but one that changes nothing) | CI R1 PASS | Drift R1 merge as-is | Follow-ups check APPROVE | Accepted on the
+owner's instruction given with the command, 2026-12-26; the AC-2 question was still open
 
 ## Blocked
 
@@ -107,7 +109,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 1, with one file rerun
+- Review rounds: 1
+- First-pass AC FAILs: 0 (AC-2 has a spec gap)
+- Plan revisions after approval: 0
