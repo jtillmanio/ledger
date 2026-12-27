@@ -1,7 +1,7 @@
 ---
 id: TASK-355
 title: 6.65 The browser tests read what a press wrote
-status: In progress
+status: Review
 depends_on: []
 size: M
 model: sonnet
@@ -40,10 +40,10 @@ Pressing Park, Start, Watched, Dropped or a rating is tested by what it saved, n
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim): For each finding listed, applying the break named in `docs/review/test-audit.md` makes at least one test fail, and every test passes without it.
-- [ ] AC-2: The Review log has one line per finding in the table: its ID, the test that fails with the break, and that the test passes once the break is restored.
-- [ ] AC-3: Each finding's entry in `docs/review/test-audit.md` has a `- Fixed:` line naming the PR and that test.
-- [ ] AC-4: The diff changes no app code, unless a new test fails on unbroken code. That is a real bug: a small fix goes in this PR and is named under **What**; a larger one is a follow-up.
+- [x] AC-1 (roadmap **Check:**, verbatim): For each finding listed, applying the break named in `docs/review/test-audit.md` makes at least one test fail, and every test passes without it.
+- [x] AC-2: The Review log has one line per finding in the table: its ID, the test that fails with the break, and that the test passes once the break is restored.
+- [x] AC-3: Each finding's entry in `docs/review/test-audit.md` has a `- Fixed:` line naming the PR and that test.
+- [x] AC-4: The diff changes no app code, unless a new test fails on unbroken code. That is a real bug: a small fix goes in this PR and is named under **What**; a larger one is a follow-up.
 
 ## Out of scope
 
@@ -70,6 +70,8 @@ Not every one will change: some findings name two files and need one test.
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+None.
 
 ## Plan
 
@@ -104,7 +106,7 @@ _Approved in advance by the owner, 2026-12-27 ("approve plan with recommendation
 
 ## Review log
 
-Verify R1 FAIL (1: plan-filters.test.ts:174 timed out at 5 s with tsc and lint run beside the suite; its file alone passes) | rebased on main (#649, #651) before the first push | Verify R2 PASS (tsc, lint, test:no-e2e; the four touched specs at w390-light and w360-light)
+Verify R1 FAIL (1: plan-filters.test.ts:174 timed out at 5 s with tsc and lint run beside the suite; its file alone passes) | rebased on main (#649, #651) before the first push | Verify R2 PASS (tsc, lint, test:no-e2e; the four touched specs at w390-light and w360-light) | Spec R1 APPROVE | Audit R1 PASS (all 11 edits caught, made again by the auditor) | PR review: no issues
 
 Step 1, all the breaks at once over the whole vitest suite (2026-12-27): it caught E2-park-writes-dnf and E2-start-drops-plan and none of the others, so those two got no new test. Three more tests failed in that run, two in `test/db-reset.test.ts` and one in `test/e2e-guard.test.ts`; both files passed when run again on unbroken code.
 
@@ -125,7 +127,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2 (R1 was a timeout from running lint and tsc beside the suite)
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0
