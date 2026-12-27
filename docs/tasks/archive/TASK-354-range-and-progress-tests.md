@@ -1,7 +1,7 @@
 ---
 id: TASK-354
 title: 6.64 The range-marking and issue-progress tests catch a break
-status: Review
+status: Done
 depends_on: []
 size: M
 model: sonnet
@@ -118,7 +118,7 @@ _Approved by the owner at the invocation (2026-12-26: "approve plan with recomme
 
 _Filled by /implement-task. One line per round._
 
-Verify R1 PASS (tsc, lint, test:no-e2e) | Spec R1 APPROVE | Drift R1 update first (behind 3; main changed src/db/queries.ts) → rebased before the first push | short check PASS | PR #649 opened | Audit R1 PASS (12 of 12 breaks caught, made again by the auditor) | Close-out check APPROVE
+Verify R1 PASS (tsc, lint, test:no-e2e) | Spec R1 APPROVE | Drift R1 update first (behind 3; main changed src/db/queries.ts) → rebased before the first push | short check PASS | PR #649 opened | Audit R1 PASS (12 of 12 breaks caught, made again by the auditor) | CI R1 PASS (every area, ten shards) | Close-out check APPROVE
 
 Step 1, the breaks at once over the whole vitest suite (2026-12-27; U4-sheet-spread-from is left out, because it edits a line U4-sheet-dates deletes): 13 tests failed, all of them this task's. No test elsewhere caught any of these breaks, so all 12 findings needed one.
 
