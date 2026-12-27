@@ -38,6 +38,16 @@ export function useSheetNav() {
   return useContext(NavContext);
 }
 
+/**
+ * The key in `history.state` that says how many of the sheet's own entries (hops, a pane) are under this one: 0 on
+ * its first. The entry carries it, so Back, Forward and a sheet drawn again on Forward all know where they are (D-285).
+ */
+const DEPTH = "routeSheetDepth";
+function depthHere(): number | undefined {
+  const at: unknown = (history.state as Record<string, unknown> | null)?.[DEPTH];
+  return typeof at === "number" ? at : undefined;
+}
+
 /** Below this a route sheet rises from the bottom and follows a drag; from it, a centred modal (D-33). */
 const SHEET_MEDIA = "(max-width: 1023px)";
 /** A drag dismisses past this share of the sheet's height, or a flick over this speed (STYLE_GUIDE § 7). */
@@ -92,7 +102,8 @@ export function SheetHeading({ className, children }: { className?: string; chil
  * is drawn in the same sheet, its content swapped: the sheet stays while the path is the scope or under it, and
  * on a deeper path the sheetbar's label gives way to a slot the route portals its back control into
  * (`useSheetNav`). Each such open is a push (a *hop*): Back and the back control unwind one, and every close
- * (the close, the grab, the scrim, Esc, a drag) goes back past all of them, and a pane's, in one step.
+ * (the close, the grab, the scrim, Esc, a drag) goes back past all of them, and a pane's, in one step. How many
+ * there are is read off the history entry (`DEPTH`), so a browser Forward counts too (D-285).
  *
  * A sheet opened from inside it (*Move*, *Shelves Edit*; task 3.5b, D-34) is a
  * pane (`useRoutePane`): it takes the body's place in the same dialog, which
@@ -115,11 +126,13 @@ export default function RouteSheet({ label, scope, children }: {
   // path it opened on (or its scope), and goes (its page back, focus returned) on any other.
   const path = usePathname();
   const [home] = useState(path);
-  const within = scope ? path === scope || path.startsWith(`${scope}/`) : path === home;
-  return within ? <OpenSheet label={label} path={path} deeper={scope !== undefined && path !== scope}>{children}</OpenSheet> : null;
+  const owns = useCallback((p: string) => (scope ? p === scope || p.startsWith(`${scope}/`) : p === home), [scope, home]);
+  return owns(path) ? <OpenSheet label={label} path={path} owns={owns} deeper={scope !== undefined && path !== scope}>{children}</OpenSheet> : null;
 }
 
-function OpenSheet({ label, path, deeper, children }: { label: string; path: string; deeper: boolean; children: React.ReactNode }) {
+function OpenSheet({ label, path, owns, deeper, children }: {
+  label: string; path: string; owns: (path: string) => boolean; deeper: boolean; children: React.ReactNode;
+}) {
   const router = useRouter();
   const headingId = useId();
   const host = useRef<HTMLDivElement>(null);
@@ -138,21 +151,28 @@ function OpenSheet({ label, path, deeper, children }: { label: string; path: str
   const bodyScroll = useRef(0);
   const stepped = useRef<"in" | "out" | null>(null);
 
-  // Hops: the entries a link inside the sheet pushed above its first. A path change the sheet's own link made
-  // adds one; any other (Back, the back control) is a step back through history and takes one off.
-  const hopsRef = useRef(0);
+  // Depth: the entries the sheet pushed (a link's hop, a pane) under the one it is on. The entry's own count wins; one
+  // with none gets it here: a link in the sheet just pushed it (one more), or `router.refresh()` rewrote its state
+  // (the same, which is why this runs after every render), and if it was left before that was put right, a Back is
+  // assumed. Nothing here counts on running before or after the popstate listeners: React can draw between Next's and ours.
+  const depth = useRef(0);
   const hopping = useRef(false);
+  /** A pop went past the sheet's first entry: it has left already. */
+  const left = useRef(false);
   const lastPath = useRef(path);
   useEffect(() => {
-    if (lastPath.current === path) return;
-    lastPath.current = path;
-    if (hopping.current) {
-      hopping.current = false;
-      hopsRef.current += 1;
-    } else {
-      hopsRef.current = Math.max(0, hopsRef.current - 1);
+    // Between a Back and the render it causes, the entry is already another path's.
+    if (location.pathname !== path) return;
+    const moved = lastPath.current !== path;
+    const here = depthHere();
+    if (here !== undefined) depth.current = here;
+    else {
+      if (moved) depth.current = Math.max(0, depth.current + (hopping.current ? 1 : -1));
+      history.replaceState({ ...history.state, [DEPTH]: depth.current }, "");
     }
-  }, [path]);
+    if (moved) hopping.current = false;
+    lastPath.current = path;
+  });
   // One sheet, several routes: each keeps its own scroll. A route arrives at its top (not the one before's, clamped, with
   // its heading under the sticky bar), and Back finds the show where it was left (ui-verifier, TASK-192).
   const scrolls = useRef(new Map<string, number>());
@@ -165,13 +185,13 @@ function OpenSheet({ label, path, deeper, children }: { label: string; path: str
   const [barSlot, setBarSlot] = useState<HTMLElement | null>(null);
   const nav = useMemo<SheetNav>(() => ({
     hop: () => { hopping.current = true; },
-    hops: () => hopsRef.current,
+    hops: () => depth.current,
     barSlot,
   }), [barSlot]);
 
   /** Leave once: Back, the route's own entry, and every hop's and the pane's above it. */
   const back = useCallback(() => {
-    const n = hopsRef.current + (paneNow.current ? 1 : 0);
+    const n = depth.current;
     if (n > 0) history.go(-(n + 1));
     else router.back();
   }, [router]);
@@ -183,7 +203,8 @@ function OpenSheet({ label, path, deeper, children }: { label: string; path: str
 
   const openPane = useCallback((next: Pane) => {
     if (leaving.current || paneNow.current) return;
-    history.pushState(history.state, "");
+    depth.current += 1;
+    history.pushState({ ...history.state, [DEPTH]: depth.current }, "");
     bodyScroll.current = panel.current?.scrollTop ?? 0;
     paneNow.current = next;
     stepped.current = "in";
@@ -196,6 +217,9 @@ function OpenSheet({ label, path, deeper, children }: { label: string; path: str
 
   useEffect(() => {
     function onPop() {
+      // A pop that only took a pane or a hop off, or put one back, is still in the sheet.
+      if (!owns(location.pathname)) left.current = true;
+      depth.current = depthHere() ?? depth.current;
       if (!paneNow.current) return;
       paneNow.current = null;
       stepped.current = "out";
@@ -203,7 +227,7 @@ function OpenSheet({ label, path, deeper, children }: { label: string; path: str
     }
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
-  }, []);
+  }, [owns]);
 
   // A pane opens at its top with its heading focused; the body comes back where it was scrolled, focus on the opener.
   const lastPane = useRef<Pane | null>(null);
@@ -232,21 +256,18 @@ function OpenSheet({ label, path, deeper, children }: { label: string; path: str
   useEffect(() => {
     if (!closing) return;
     let gone = false;
+    left.current = false;
     const go = () => {
-      if (gone) return;
+      if (gone || left.current) return;
       gone = true;
       back();
     };
-    // Before the pane's own listener clears it: a pop that only took a pane or a hop off leaves the sheet's entry.
-    const onPop = () => { if (hopsRef.current === 0 && !paneNow.current) gone = true; };
-    window.addEventListener("popstate", onPop, true);
     const running = panel.current?.getAnimations?.() ?? [];
     void Promise.all(running.map((a) => a.finished)).then(go, go);
     const timer = setTimeout(go, EXIT_FALLBACK_MS);
     return () => {
       gone = true;
       clearTimeout(timer);
-      window.removeEventListener("popstate", onPop, true);
     };
   }, [closing, back]);
 
