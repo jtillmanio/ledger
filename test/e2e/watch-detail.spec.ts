@@ -325,10 +325,11 @@ test("after a browser Forward to the season, a close is still one step to the li
   // Marked on the season, so the page refreshes: Next rewrites the entry, and the sheet's count must outlive it.
   const status = sheet(page).getByRole("button", { name: "Watched", exact: true });
   await hydrated(status);
-  const refreshed = page.waitForResponse((r) => r.request().method() === "GET" && r.request().headers().rsc === "1");
+  // The mark goes when Next rewrites the entry. A Back before the sheet has put its count back finds none (TASK-364).
+  await page.evaluate(() => history.replaceState({ ...history.state, beforeRefresh: true }, ""));
   await status.click();
   await expect(toast(page)).toContainText("watched");
-  await (await refreshed).finished();
+  await expect.poll(() => page.evaluate(() => [history.state.beforeRefresh, history.state.routeSheetDepth])).toEqual([undefined, 1]);
   const back = async () => {
     await page.goBack();
     await expect(page).toHaveURL(show);

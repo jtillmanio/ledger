@@ -86,6 +86,8 @@ Approved in advance by the owner ("approve plan with recommendations", 2026-12-2
 
 **Risks:** something outside Next and vitest loading `src/db/index.ts` would break on `server-only`. Checked with the import graph of `scripts/`, `test/e2e/` and the root configs: nothing does (`drizzle.config.ts` reads `schema.ts`).
 
+**Revision (2026-12-26, after two red CI runs):** `test/e2e/watch-detail.spec.ts` is changed too. Its test for a browser Forward (#640) failed CI here twice. Repeated on a local build it failed 7 of 15 times with this task's `src/db/index.ts` and 8 of 15 with main's, so it isn't this change. It pressed Back once the refresh's response had arrived, sometimes before the sheet had put its count back on the history entry. It now waits for that count: 15 of 15 pass. Fixed here by `.claude/project/implement-task.md` (a flaky test is fixed on the branch, not run again).
+
 ## Review log
 
 _Filled by /implement-task. One line per round._
