@@ -1,7 +1,7 @@
 ---
 id: TASK-361
 title: 6.71 The finished copy pass stops pinning its words to files
-status: Review
+status: Done
 depends_on: []
 size: S
 model: sonnet
@@ -79,7 +79,7 @@ Approved by the owner in the brief (2026-12-26: "approve plan with recommendatio
 
 ## Review log
 
-Verify R1 PASS | Spec R1 APPROVE (note: the new test pinned whole rule lines) → fixed in 20b3fc49 | Verify R2: tsc, eslint and `copy-pass.test.ts` PASS locally, the full suites in CI | Audit R1 PASS (on 20b3fc49) | Schema, UI n/a
+Verify R1 PASS | Spec R1 APPROVE (note: the new test pinned whole rule lines) → fixed in 20b3fc49 | Verify R2: tsc, eslint and `copy-pass.test.ts` PASS locally, the full suites in CI | Audit R1 PASS (on 20b3fc49) | Schema, UI n/a | Close-out check APPROVE | Drift: merge as-is | CI PASS on 20b3fc49 | Accepted 2026-12-26 on the owner’s instruction in the brief (“once PR is green run accept flow”)
 
 ## Blocked
 
