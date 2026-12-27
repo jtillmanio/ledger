@@ -315,6 +315,44 @@ test("a close from the season, by Esc or its button, closes the whole sheet in o
   await expect(page).not.toHaveURL(/\/watch\/title\//);
 });
 
+test("after a browser Forward to the season, a close is still one step to the list, and ‹ show a step back (D-285)", ONCE, async ({ page }) => {
+  await page.goto("/watch/list");
+  const show = new RegExp(`/watch/title/${SHOW.id}$`);
+  const season = new RegExp(`/watch/title/${SHOW.id}/season/2$`);
+  const seasonHeading = sheet(page).getByRole("heading", { level: 2, name: "Season 2" });
+  await openFrom(page, SHOW.name);
+  await openSeason(page, 2);
+  // Marked on the season, so the page refreshes: Next rewrites the entry, and the sheet's count must outlive it.
+  const status = sheet(page).getByRole("button", { name: "Watched", exact: true });
+  await hydrated(status);
+  const refreshed = page.waitForResponse((r) => r.request().method() === "GET" && r.request().headers().rsc === "1");
+  await status.click();
+  await expect(toast(page)).toContainText("watched");
+  await (await refreshed).finished();
+  const back = async () => {
+    await page.goBack();
+    await expect(page).toHaveURL(show);
+    await expect(sheet(page).getByRole("heading", { level: 2, name: SHOW.name })).toBeVisible();
+  };
+  const forward = async () => {
+    await page.goForward();
+    await expect(page).toHaveURL(season);
+    await expect(seasonHeading).toBeVisible();
+  };
+  await back();
+  await forward();
+
+  // ‹ show is the show's own entry again: the season is still ahead of it.
+  await sheet(page).getByRole("link", { name: `Back to ${SHOW.name}` }).click();
+  await expect(page).toHaveURL(show);
+  await forward();
+
+  await page.keyboard.press("Escape");
+  await expect(sheet(page)).toBeHidden();
+  await expect(page).toHaveURL(/\/watch\/list$/);
+  await expect(rowLink(page, SHOW.name)).toBeFocused();
+});
+
 test("/watch/tv-1396/season/2 renders the full page, and a season the show doesn't have, or a film's, is not found (TASK-192, AC-3)", async ({ page }) => {
   const asked = noTmdb(page);
   for (const visit of ["load", "refresh"] as const) {
