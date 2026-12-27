@@ -6,8 +6,9 @@ wins follows `CLAUDE.md` § *Which document wins*. Nothing is fixed here.
 
 **Commit audited:** `266c378db305f250e0bea662a33c78db5a74f76b` (2026-12-26). Areas 1 and 2 were finished off at
 `49f3256528c87f48f3783b6147339c243933295f` (2026-12-26), area 3 at
-`80a93779f35f18ef24e468468aefd4d6862afaca` (2026-12-27), and area 4 at
-`8762faa1fe30473fdd435795ab92ba4bf9f38b65` (2026-12-27).
+`80a93779f35f18ef24e468468aefd4d6862afaca` (2026-12-27), area 4 at
+`8762faa1fe30473fdd435795ab92ba4bf9f38b65` (2026-12-27), and area 5 at
+`53c585525374a5b6d358cd190c0abc275f3a62d7` (2026-12-27).
 
 One area a session. Findings keep their IDs; an area audited later at a newer commit says so
 in the table. PRs #632 and #635, called open under areas 1 and 2, have since merged.
@@ -18,10 +19,22 @@ in the table. PRs #632 and #635, called open under areas 1 and 2, have since mer
 | 2. Books, daily use | dashboard, status, Library, Plan, book detail | **done in part**, twice, 2026-12-26: a short *Not checked* list is left | `266c378d`, `49f32565` |
 | 3. Books, the catalog | series, universes, authors, shelves, started, top, collection, coming out, add | **done in part**, twice, 2026-12-26 and 2026-12-27: a short *Not checked* list is left | `315a4223`, `80a93779` |
 | 4. Watch | dashboard, list, status, title and season sheets, franchises, shelves, people, add | **done in part**, twice, 2026-12-26 and 2026-12-27: a short *Not checked* list is left, your real data first | `e32040d3`, `8762faa1` |
-| 5. Shared | Inbox, Parked, Progress, Settings, Calibre, sign-in, the navigation | **next**: its *Not checked* list. Done in part, 2026-12-26 | `3893465f` |
+| 5. Shared | Inbox, Parked, Progress, Settings, Calibre, sign-in, the navigation | **done in part**, twice, 2026-12-26 and 2026-12-27: a short *Not checked* list is left | `3893465f`, `53c58552` |
 
-Every area has been looked at once, and areas 1 to 4 twice. What comes next is the *Not checked* list of area 5,
-and then turning the batches below into tasks.
+Every area has now been looked at twice. What comes **next** is one more session, on saving in areas 1 to 3 (comics and books), and then
+turning the batches below into tasks; the two can overlap. The earlier passes there stopped most saves before they left the browser,
+so these have not been shown to work by this audit:
+
+- **Comics:** saving a range, a batch, a date and new issues; *Retry*; adding from a search through to the run; the `⋯` menu on
+  *Your queue*.
+- **Books, daily use:** the finish offer; status changes, dates, *Move* and planning that save, each with its *Undo*; stopping a book; naming a
+  copy.
+- **Books, the catalog:** adding to a year, a quarter and a shelf from *Add a book*; following from an author or universe page; *Got it*
+  on *Collection*.
+- **In the same session:** the error pages and empty states of these screens, and the other sheets SA-96 names, with no connection.
+
+What else is on the *Not checked* lists can wait: it has no data yet, needs an outside service or a real phone, or
+belongs to another task.
 
 **Kinds.** *Bug*: broken, or fails the UX floor. *Drift*: works, but differs from the design
 that wins. *Judgment call*: the documents are silent or disagree, or the difference may be meant.
@@ -32,7 +45,7 @@ Each could become one task.
 
 | Batch | Findings | What changes | Size (a guess) |
 |---|---|---|---|
-| A. Error and not-found pages | SA-01, SA-02 | Every route has both, in the app's own style | M |
+| A. Error and not-found pages | SA-01, SA-02, SA-92 | Every route has both, in the app's own style, and *Try again* works. SA-92 is one word in each of 27 files and could go first | M |
 | B. Small comics fixes | SA-03 to SA-08, SA-10, SA-61 to SA-64 | Eleven small faults, mostly one line of CSS or copy each | S |
 | C. Button names match their text | SA-09, SA-59 | Visible words are in the accessible name, a setting's number included, and a test holds it | S |
 | D. Stop a comics run | SA-12 | A way to stop a run, and *Stopped* on *Done*. Needs a roadmap entry first | M or more |
@@ -40,7 +53,7 @@ Each could become one task.
 | F. Small books fixes | SA-15, SA-17 to SA-19, SA-21 to SA-23, SA-67, SA-68, SA-70, SA-71 | Mostly one line of CSS or copy each | S |
 | G. Books status rows | SA-20, SA-24, SA-65 | One look for *Up next* rows, no title cut, and room for it on *In flight* | S |
 | H. Navigation and sheets | SA-25, SA-27, SA-52 | The navigation shows where you are, and a loading sheet holds the keyboard. All reach past one area | S |
-| I. Room for titles on a phone | SA-26, SA-36, SA-60, SA-66, SA-80 | *Top books*, *Coming out*, a shelf (books and Watch), Library and comics' *Ready, not queued* rows give the title the width. Goes well with G | S |
+| I. Room for titles on a phone | SA-26, SA-36, SA-60, SA-66, SA-80, SA-94 | *Top books*, *Coming out*, a shelf (books and Watch), Library, comics' *Ready, not queued* rows and an Inbox note give the title the width. Goes well with G | S |
 | J. Small catalog fixes | SA-30 to SA-32, SA-34, SA-75, SA-77 to SA-79, SA-81 | Mostly one line of CSS or copy each, and a shelf's books open | S |
 | K. Page titles | SA-29 | Every page names itself in the browser tab, and a test holds it | S |
 | L. One total for a series | SA-33 | *Started* uses the series page's total. Changes `etl/views.sql` | S |
@@ -48,14 +61,18 @@ Each could become one task.
 | N. Focus clear of the bars | SA-40, SA-55 | A focused control is never behind the top or bottom bar, on any screen | S |
 | O. Watch rows and record | SA-44, SA-45, SA-86 | The date and the button leave the title its width, and a sheet says its status once. Goes well with G and I | S |
 | P. Outlines that show | SA-41, SA-43 | Secondary buttons and the status badge get the outline other controls have. SA-41 reaches comics and books, SA-43 books | S |
-| Q. Small Calibre page fixes | SA-47 to SA-49 | Copy, and saying when a list is cut. Do it after or with TASK-263 and TASK-265, which change the same page | S |
-| R. Small shared fixes | SA-50, SA-51, SA-54, SA-57 | Mostly one line each. SA-54 reaches every list with a *Sort* or filter menu | S |
+| Q. Small Calibre page fixes | SA-47 to SA-49, SA-100 | Copy, and saying when a list is cut. Do it after or with TASK-263 and TASK-265, which change the same page | S |
+| R. Small shared fixes | SA-50, SA-51, SA-54, SA-57, SA-98, SA-99 | Mostly one line each. SA-54 reaches every list with a *Sort* or filter menu, and the icon rail's medium menu | S |
 | S. Tablet layouts | SA-53 | Settings in two columns and a back link on Calibre, as drawn | S |
 | T. Inbox number and note | SA-56, SA-58 | The navigation counts what the page counts, once its cost is checked, and the note names Watch | S |
 | U. Wrong publication years | SA-69 | The 11 wrong years corrected, a strange one reported on import, and BC printed | S |
 | V. Failed saves in the catalog | SA-28, SA-72, SA-76 | What a failed save says and shows. Do it after or with TASK-372, which changes the same calls | S |
 | W. *Coming out* says where a book is | SA-73, SA-74 | The sheet gives the release date in place of *Someday*, and Add says where a book is in place of a button that does nothing | S |
-| X. Focus after a save on Watch | SA-83, SA-84 | A button that goes away hands the keyboard's place on, and a test holds it. Do it after or with TASK-370 and TASK-371, which change the same files | S or M |
+| X. Focus after a save | SA-83, SA-84, SA-93 | A button that goes away hands the keyboard's place on, on Watch, Inbox and Parked, and a test holds it. Do it after or with TASK-370 and TASK-371, which change the same Watch files | S or M |
+| Y. Sheets that fail to load | SA-96 | A sheet that can't load says so where it was pressed, and works again once you're online | M |
+| Z. The right loading screen | SA-97 | Opening a page fresh shows its own grey blocks, not the dashboard's. Moves files only; before or with TASK-330 to TASK-332 | S |
+| AA. A series says one thing | SA-101 | The series page names the next book Progress does, and Progress says when it counts main books only. Goes well with L | S |
+| AB. Let a note go | SA-95 | A way to remove a jotted note. Needs a roadmap entry first | S |
 
 **Decided by the owner, 2026-12-26:** SA-10 says *Start*; SA-11 stays as it is for now; SA-12, comics
 get a *Stopped* group; SA-20, both kinds of row look the same; SA-23, *Place them* shrinks to match; SA-24,
@@ -70,9 +87,10 @@ counts, if its cost allows; SA-58, the note names Watch; SA-59, the number is in
 **Decided by the owner, 2026-12-27**, from the second passes over the books catalog and Watch: SA-73, either way was fine,
 so as Claude suggested, the sheet says *Coming out* and the date; SA-74, as suggested, Add says where the book is in place
 of the button; SA-82 stays as it is for now, being rare; SA-90, as suggested, stays as it is for now; SA-91, as suggested,
-the *Hue* line goes.
+the *Hue* line goes. From the second pass over the Shared screens, both as suggested: SA-95, a note gets *Remove*, with Undo; SA-101, the
+series page follows Progress for the next book, and Progress says *main books* where its count leaves novellas out.
 
-A, C, H, K, N, P and R reach past one area. Every area has now been looked at, so they can be sized. B, F, G, H, I, J, M to P, R,
+A, C, H, K, N, P, R, X, Y and Z reach past one area. Every area has now been looked at, so they can be sized. B, F, G, H, I, J, M to P, R,
 S, TASK-330 and TASK-331 can all touch `src/app/globals.css`, in different rules.
 
 **Waiting for the owner:** nothing.
@@ -944,6 +962,16 @@ The second pass, at `8762faa1`:
 Audited at `3893465fc4e419b67253d03e927ce9b5c420051f`. SA-01 (the plain 404) reaches here too: `/settings/nope` shows it.
 So does SA-02, as it says: Inbox and Settings have no `error.tsx`. Parked, Progress and Calibre have one.
 
+Finished off at `53c585525374a5b6d358cd190c0abc275f3a62d7`. That pass found SA-92 to SA-101. SA-92, SA-96 and SA-97 reach
+books, comics or Watch too.
+
+**Earlier findings that reach further here:**
+
+- SA-33 (one series, two totals): Progress is a third. A series you're waiting on counts its main books there, so *The
+  Stormlight Archive* reads *5 / 10* on Progress and *7 / 8 read* on its own page. D-228 meant the first; see SA-101.
+- SA-54 (choosing from a menu loses the keyboard's place): the icon rail's medium menu, 1024 to 1279px, does the same
+  (`src/components/nav/MediumMenu.tsx`).
+
 ### Every screen
 
 **SA-55 · Bug · Going backwards, keyboard focus hides under the top bar.** At 390px, Shift+Tab up a long page puts the focused
@@ -953,6 +981,49 @@ SA-40 at the other end of the screen.
 - The change: `scroll-padding-top` the height of the header, together with SA-40.
 - Files: `src/app/globals.css` (`.bar`, line 279, and `--bar-h`).
 - Open work on these files: TASK-330 may change `src/app/globals.css`.
+
+**SA-92 · Bug · *Try again* on an error page doesn't bring it back.** When a page can't read its data it shows a line and *Try again*. Once
+the database was back, pressing it twice changed nothing on Parked, Progress, Calibre and Watch: no request was sent
+and the same line stayed. Only reloading in the browser brought the page back. All 27 error pages
+call `reset()`, which draws the failed answer again without asking for a new one. Next's own guide says to use `retry()`,
+which asks again. The tests only check that the button is there.
+- The change: `retry` in place of `reset` in every `error.tsx`, and in the ones SA-02 adds; and a test that presses the button.
+- Files: every `error.tsx` under `src/app`, such as `src/app/parked/error.tsx` (line 14).
+- Open work on these files: TASK-231 and TASK-311 (Ready) each add a new one, which should start with `retry`.
+
+**SA-93 · Bug · Deciding the last thing loses the keyboard's place.** Decide the last book in *Close Q3* from the Inbox, close the
+sheet, and focus is on nothing. The same happens when the last item leaves Parked, and when that is undone. Both mean to
+move to the page's heading, but the headings of Inbox and Parked can't take focus. The dashboards', Plan's
+and *Series you've started*'s can. From the code, *Got it* on the last book of *Coming out* and the last book leaving
+*Collection* end the same way; those two were not tried. Same kind of fault as SA-84.
+- The change: `tabIndex={-1}` on those headings, and a test for the last one.
+- Files: `src/app/inbox/page.tsx` (the `h1`), `src/app/parked/page.tsx`, `src/app/books/releases/page.tsx`,
+  `src/components/Collection.tsx`.
+- Open work on these files: TASK-231 and TASK-263 (Ready) change `inbox/page.tsx`, TASK-234 (Ready) `parked/page.tsx`.
+
+**SA-96 · Bug · With no connection, *Plan…* takes the whole page away.** Open Parked, lose the connection, and press *Plan…*: the list is
+replaced by *Couldn't load what you've parked*, though it had loaded, and focus is on nothing. The sheet's code is fetched when you press,
+and nothing catches it failing. Being back online changes nothing by itself. *Try again* brings the list back, but
+pressing *Plan…* again, online, takes the page away again: the failed fetch is remembered until you reload. Seen on a
+production build too.
+- Reaches further, from the code: other sheets fetched on a press are written the same way, among them *Plan for…* and *Follow* in
+  the Library's `⋯`, the Plan's own picker, *Add to shelf* and *Add to franchise* on Watch, saved views, and the phone's *Switch medium*.
+  Only *Plan…* on Parked was tried.
+- The change: catch the failure where the sheet is opened, say so there with *Retry*, and fetch again on the next press.
+- Files: `src/components/ParkedRow.tsx` (line 14), and the other components that call `dynamic` or `lazy`.
+- Open work on these files: TASK-234 (Ready) names `ParkedRow.tsx`; TASK-372 (Ready) changes books' sending code. Roadmap 6.4 (offline) covers queued
+  saves, not this.
+
+**SA-97 · Bug · Opening a page fresh shows another page's grey blocks.** Reload Calibre, or open it from a bookmark, and Settings'
+steppers appear first. Every Books and Watch page tried does the same with its dashboard: Plan, Library, Series and Add
+show the books dashboard's big cover first, and Watch's list and Status the Watch dashboard's. Going there from inside the app shows the right
+ones. A `loading.tsx` also covers every page in the folders below it. Comics avoids it by keeping its dashboard in a
+folder of its own, `comics/(dash)`, and a test holds that.
+- The change: the same for `books`, `watch` and `settings`, and for the lists with pages under them (series, shelves,
+  universes); and the test covers them all.
+- Files: `src/app/books/loading.tsx`, `src/app/watch/loading.tsx`, `src/app/settings/loading.tsx` and their `page.tsx`;
+  `test/loading-states.test.tsx`.
+- Open work on these files: TASK-330, TASK-331 and TASK-332 (Ready) compare each skeleton with its own screen, so they wouldn't notice this.
 
 **SA-54 · Bug · Choosing a sort loses the keyboard's place.** Open *Sort* on `/progress`, choose with Enter, and focus goes to
 the top of the document instead of back to the *Sort* button. Esc does return it. The menu puts focus back when a choice
@@ -999,6 +1070,27 @@ also be for Watch. The mockup (`capture`) leaves it out too.
 - Files: `src/app/inbox/page.tsx` (line 156).
 - Open work on these files: TASK-231 and TASK-263 (Ready). Roadmap 3.2 changes the comics half of the line.
 
+**SA-94 · Bug · Choosing a kind squeezes a long note.** Press *Resolve* on an *unsure* note at 360px and *Books · Comics · Watch*
+open beside it in one line, leaving the note about 85px. A 200-letter note ran to 27 lines, one or two words each. A
+short note is fine.
+- The change: put the three choices on a line of their own under the note on a phone.
+- Files: `src/app/globals.css` (`.resolve`, line 2267), `src/components/Capture.tsx` (`ResolvePick`).
+- Open work on these files: TASK-371 (Ready) lists `Capture.tsx`; TASK-330 may change `src/app/globals.css`.
+
+**SA-95 · Judgment call, decided: add *Remove* · A note can only leave by adding something.** The one button on a note is *Resolve*, which opens an Add
+screen, and the note goes when you add. A note you no longer want, a typo or one saved twice, stays for good and
+keeps the count up. The mockup (`capture`) draws only *Resolve* too, and nothing found in the docs decides it.
+- Decided: a grey *Remove* on the note, with Undo. It needs no new column: a note can already be marked
+  resolved with nothing linked to it.
+- Files: `src/app/inbox/page.tsx`, `src/components/Capture.tsx`, `src/app/api/inbox/route.ts`, `src/db/writes.ts`.
+- Open work on these files: TASK-231 and TASK-263 (Ready) change `inbox/page.tsx`, TASK-371 (Ready) `Capture.tsx`.
+
+**SA-99 · Bug · An old error stays beside a new one.** When a note fails to save, clear the box and press *Save*: the page says
+*Write something first* and still says *Couldn't save it. Your note is still here.* over an empty box.
+- The change: clear the failed line when the text changes, as the other line is.
+- Files: `src/components/Capture.tsx` (`save`, and the field's `onChange`).
+- Open work on these files: TASK-371 (Ready) lists it.
+
 ### Calibre (`/settings/calibre`)
 
 **SA-47 · Bug · Two colons in a row.** A waiting book whose title is another author's reads *The same title as one by
@@ -1018,6 +1110,12 @@ pictures at 360 and 1280px.
 books under a heading with the full count, and nothing says the rest are missing. *Came in* and *Went out* do say, but
 one left over reads *and 1 more books*. Found by reading the code.
 - Files: `src/app/settings/calibre/page.tsx`.
+- Open work on these files: TASK-263 and TASK-265 (Ready) change it.
+
+**SA-100 · Bug · *87 comic*.** Under *Skipped* a run says *87 comic*. The page prints the sync's own code after the number; the
+other two, *removed in the Ledger* and *repeats a title and author*, happen to read well.
+- The change: *87 comics*, and *1 comic*.
+- Files: `src/app/settings/calibre/page.tsx` (line 114).
 - Open work on these files: TASK-263 and TASK-265 (Ready) change it.
 
 ### Settings (`/settings`)
@@ -1040,13 +1138,34 @@ says the name is meant.
 - Files: `src/components/Stepper.tsx` (the `val` button). *Fill the plan* uses it too.
 - Open work on these files: none found. Roadmap 6.24b changes how the stepper looks when held.
 
+**SA-98 · Bug · The notice covers the button you just pressed.** On a phone, press *+* on *Suggest authors read in the past* where it
+sits when the page opens: the *Undo* notice comes up on top of it for 8 seconds, so a second press does nothing until you scroll.
+Seen at 360 and 390px. *Reading pace* shows no notice, so it isn't affected.
+- The change: scroll the row clear of the notice, or leave room for it at the foot of this page.
+- Files: `src/app/globals.css` (`.toast-region`, line 1125), `src/components/SuggestAuthorYearsSetting.tsx`.
+- Open work on these files: TASK-330 may change `src/app/globals.css`.
+
+### Progress (`/progress`)
+
+**SA-101 · Judgment call, decided: follow Progress · Progress and the series page name different next books.** *The Dresden Files* says *Next: Brief Cases* on
+Progress. The page it opens marks *Mike* (#9.3) *Next up*, and *Series you've started* says *Mike* too. D-228 decided the
+first: once you're past a novella, the open main books come before it. It leaves the dashboard's *Or keep going* as it was, and
+says nothing about the series page or *Started*. The counts differ by the same decision (SA-33, above).
+- Decided: the series page follows Progress for the next book, and Progress says *main books* beside a count that leaves
+  the novellas out. Whether *Started* follows too was not asked: its order is also the one a finish uses to pick the next
+  book, so its task should ask.
+- Files: `src/db/queries.ts` (`seriesPage`, `series_next` in `progressRows`), `etl/views.sql` (`started_series()`),
+  `src/components/ProgressRows.tsx`.
+- Open work on these files: TASK-385 (Ready) moves `queries.ts`'s code; TASK-387 and TASK-388 (Ready) change Progress's pieces.
+
 ### Already tracked, so not listed
 
 - Settings' missing rows: *Measured from sessions* (roadmap 2.1b), *Edit* on the volume map (3.9), *Theme* and *Density*
   (6.11) and *Last backup* (6.20). *Estimate missing counts* was left out by the owner at TASK-045's plan.
 - The sign-in page, which roadmap 6.13 replaces. Its title sits tight against the box.
 - Search, drawn but not built (6.1), and the pill's other states (offline queue, 6.4).
-- *Inbox*'s number shifting *Progress* as it arrives (6.43), and loading skeletons (6.39, TASK-330).
+- *Inbox*'s number shifting *Progress* as it arrives (6.43), and loading skeletons (6.39, TASK-330). One for TASK-330: at 360px
+  Parked's skeleton is 20px wider than the screen, because its verbs' box adds a margin to a full width (`.sk-verbs`, line 2660).
 
 ### What held
 
@@ -1063,6 +1182,25 @@ Four things looked wrong and are taken as meant:
 - Calibre runs older than the newest ten keep only their counts (a comment in the code);
 - a failed *Unlisted* on Parked says *Couldn't save that.* with no *Retry*, which is SA-35, left as it is.
 
+From the second pass, on your real data unless it says *made-up*:
+
+- **Settings:** all five numbers, *Review parked items*, *Show covers* and *Start on* save, survive a reload and go back. Every Undo works and gives
+  focus back. Without a connection each says it's back to what it was, and *Retry* saves once you're online.
+- **Parked:** *Keep parked*, *Unlisted*, *Plan…* and *Done reviewing* all save and undo exactly. A failed save keeps the row and says so.
+- **Inbox:** the three rows open the right places. On made-up notes: saving, *Resolve* to books, comics and Watch with the note as the search, and
+  deciding both books in *Close Q3*, whose sheet matches the mockup.
+- **Calibre:** on made-up books, *Keep separate*, *Keep mine* and its Undo work, the count follows, and focus moves on.
+- **Progress:** every sort is in order both ways, 14 rows agree with the pages they open (SA-101 aside), and an empty tab says so with
+  one action.
+- **Navigation:** the icon rail's names on hover and focus, its menu by keyboard, the sidebar, and the tablet rail in a short window.
+  *offline* shows in the rail and the phone's strip.
+- **Layout:** no sideways scrolling, no axe failure and no console error at the four widths, light and dark. 768px and dark were looked at this
+  time.
+
+Four more looked odd and are left out: *Reading pace* saves with no notice, where *Plan*'s two numbers have one (stepping back undoes
+it); with nothing parked there is no *Done reviewing* (as drawn); an empty Parked's card touches the line above it (as drawn);
+and the icon rail hides Settings in a window 420px tall, though it all fits at 500px.
+
 ### How it was checked
 
 - **ui-verifier ran and signed in**, from the worktree, on the **development** data. It stopped every save before it left
@@ -1072,11 +1210,23 @@ Four things looked wrong and are taken as meant:
   differs from the audited commit in one file, `RouteSheet.tsx`, which none of these screens draw.
 - Each finding was then confirmed in the code.
 
+The second pass, at `53c58552`:
+
+- **ui-verifier ran and signed in** on the **development** data, at 360, 390, 768, 1100 and 1280px. This time it saved for real: 13 changes to
+  settings and one parked book, each put back. An export from before the parked changes and one from the end were
+  identical; the settings were read back on screen.
+- **Things with no data there** were tried in throwaway browser tests on the worktree's own test database, on a
+  production build: notes, the *Close Q3* sheet, Calibre's decisions, the last parked item, and *Try again* after a table was taken away and put back. They were not committed.
+- CI's pictures (run 52162112100, the same app code) were looked at for the empty, error and loading states, and the rails.
+- SA-96 and SA-97 were tried again on a production build, since the development server loads code differently.
+- Each finding was then confirmed in the code.
+
 ### Not checked
 
-- jotted notes with your data: *Resolve*, picking a kind, and the *Close Q4* row and its sheet (CI's pictures were looked at);
-- *Merge*, *Keep separate*, *Keep mine* and *Use Calibre's* in use: nothing is waiting on development;
-- saving anything, and every *Undo*;
-- error pages and loading skeletons on real data, and an empty Progress;
-- the icon rail between 1024 and 1279px, the tablet rail with real offline, and hover;
-- 768px and dark were mostly measured, not looked at.
+- *Merge* and *Use Calibre's* pressed, and *Gone from Calibre*: nothing is waiting on your data, and the tests only drew the first two;
+- a parked film or show, and *Pick it back up*: neither is on your data;
+- *Waiting for the next one* as a group on Progress, with your data;
+- the other sheets SA-96 names, with no connection;
+- the numbers on a comics run's page against its Progress row;
+- the sign-in page beyond its layout and its wrong-passcode message (roadmap 6.13 replaces it);
+- a real phone, and what a screen reader says.
