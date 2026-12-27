@@ -35,7 +35,8 @@ const FREE_ID: Rule = {
   copies: {
     "its names": /\b(?:function|const|let|var)\s+freeId(?:Numbered|X)\b/,
     "the -x": /["'`]-x["'`]|\}-x`/,
-    "the count": /\b(?:for|while) \([^{}]*\.(?:has|includes)\([^{}]*\)[^{}]*\)[^;]*(?:-\$\{|"-" \+)|-\$\{(?:\+\+\w+|\w+\+\+)\}/,
+    // A loop that asks what is taken and counts up the number after the hyphen, in any order.
+    "the count": /\b(?:for \((?:let|var) |while \(|do \{)(?=[\s\S]{0,200}\.(?:has|includes)\()(?=[\s\S]{0,200}(?:\}-\$\{|"-" \+ )(\w+))(?=[\s\S]{0,200}(?:\b\1\+\+|\+\+\1\b|\b\1 \+= 1\b))/,
   },
 };
 
@@ -45,7 +46,8 @@ const ROW_ID: Rule = {
   copies: {
     "its names": /\b(?:function|const|let|var)\s+(?:isRowId|INT_MAX)\b/,
     "the number": /\b2_?147_?483_?64[78]\b|\b0x7f{7}\b|\b2 \*\* 31\b|\bMath\.pow\(2, 31\)/i,
-    "the check": /Number\.isInteger\([^;]{0,60}(?:>= 1|> 0)\b[^;]{0,60}<= INT_MAX\b|Number\.isInteger\([^;]{0,60}(?:< 1|<= 0)\b[^;]{0,60}> INT_MAX\b/,
+    // A whole number held to `INT_MAX`, in any order; one that takes 0 is another rule.
+    "the check": /Number\.is(?:Safe)?Integer\((?:(?!>= 0\b)[\s\S]){0,120}?[<>]=? INT_MAX\b|(?<!>= 0\b[^;]{0,60})<= INT_MAX\b[^;]{0,60}Number\.is(?:Safe)?Integer\(/,
   },
 };
 
@@ -127,6 +129,10 @@ describe("one home for each rule (AC-1)", () => {
     ["the count", "while (used.has(id)) { id = `${base}-${n}`; n += 1; }"],
     ["the count", "while (ids.includes(id)) id = base + \"-\" + n++;"],
     ["the count", "do { id = `${base}-${n++}`; } while (used.has(id));"],
+    ["the count", "let n = 2; while (taken.has(`${base}-${n}`)) n++;"],
+    ["the count", "while (taken.has(id)) { n++; id = `${base}-${n}`; }"],
+    ["the count", "do { n += 1; id = `${base}-${n}`; } while (taken.has(id));"],
+    ["the count", "for (let n = 2;; n++) { const id = `${base}-${n}`; if (!taken.has(id)) return id; }"],
   ])("a second way of freeing an id is reported: %s, %s", (what, text) => {
     expect(secondCopies(FREE_ID, { "src/db/game-writes.ts": text })).toEqual([`src/db/game-writes.ts: ${what}`]);
     expect(secondCopies(FREE_ID, { [FREE_ID.home]: text })).toEqual([]);
@@ -144,6 +150,10 @@ describe("one home for each rule (AC-1)", () => {
     ["the check", "const isId = (n: unknown) => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= INT_MAX;"],
     ["the check", "const isId = (n: unknown) => Number.isInteger(n) && (n as number) > 0 && (n as number) <= INT_MAX;"],
     ["the check", "const bad = (n: number) => !Number.isInteger(n) || n < 1 || n > INT_MAX;"],
+    ["the check", "function ok(n: number) { if (!Number.isInteger(n)) return false; return n >= 1 && n <= INT_MAX; }"],
+    ["the check", "const ok = (n: number) => Number.isInteger(n) && n <= INT_MAX && n >= 1;"],
+    ["the check", "const ok = (n: number) => n >= 1 && n <= INT_MAX && Number.isInteger(n);"],
+    ["the check", "const ok = (n: number) => Number.isSafeInteger(n) && n > 0 && n <= INT_MAX;"],
   ])("a second row-id check is reported: %s, %s", (what, text) => {
     expect(secondCopies(ROW_ID, { "src/db/game-writes.ts": text })).toEqual([`src/db/game-writes.ts: ${what}`]);
     expect(secondCopies(ROW_ID, { [ROW_ID.home]: text })).toEqual([]);
@@ -156,7 +166,9 @@ describe("one home for each rule (AC-1)", () => {
       const id = freeIdX(base, taken), other = freeIdNumbered(base, taken), key = \`\${artist}-\${year}\`;
       const isCount = (n: unknown) => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= INT_MAX;
       const isPercent = (n: unknown) => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= 100;
-      for (const row of rows) if (!seen.has(row.id)) seen.add(row.id);`;
+      for (const row of rows) if (!seen.has(row.id)) seen.add(row.id);
+      const isRows = (n: number) => n >= 0 && n <= INT_MAX && Number.isInteger(n);
+      for (const a of albums) if (!seen.has(\`\${a.artist}-\${year}\`)) count++;`;
     expect(secondCopies(FREE_ID, { "src/db/game-writes.ts": text })).toEqual([]);
     expect(secondCopies(ROW_ID, { "src/db/game-writes.ts": text })).toEqual([]);
   });
