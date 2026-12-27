@@ -15,7 +15,9 @@ in the table. PRs #632 and #635, called open under areas 1 and 2, have since mer
 | 2. Books, daily use | dashboard, status, Library, Plan, book detail | **done in part**, 2026-12-26 (see *Not checked* there) | `266c378d` |
 | 3. Books, the catalog | series, universes, authors, shelves, started, top, collection, coming out, add | **done in part**, 2026-12-26 (see *Not checked* there) | `315a4223` |
 | 4. Watch | dashboard, list, status, title and season sheets, franchises, shelves, people, add | **done in part**, 2026-12-26 (see *Not checked* there) | `e32040d3` |
-| 5. Shared | Inbox, Parked, Progress, Settings, Calibre, sign-in, the navigation | **next** | |
+| 5. Shared | Inbox, Parked, Progress, Settings, Calibre, sign-in, the navigation | **done in part**, 2026-12-26 (see *Not checked* there) | `3893465f` |
+
+No area is left. What comes next is the five *Not checked* lists, and turning the batches below into tasks.
 
 **Kinds.** *Bug*: broken, or fails the UX floor. *Drift*: works, but differs from the design
 that wins. *Judgment call*: the documents are silent or disagree, or the difference may be meant.
@@ -28,20 +30,24 @@ Each could become one task.
 |---|---|---|---|
 | A. Error and not-found pages | SA-01, SA-02 | Every route has both, in the app's own style | M |
 | B. Small comics fixes | SA-03 to SA-08, SA-10 | Seven small faults, mostly one line of CSS or copy each | S |
-| C. Button names match their text | SA-09 | Visible words are in the accessible name, and a test holds it | S |
+| C. Button names match their text | SA-09, SA-59 | Visible words are in the accessible name, and a test holds it. SA-59 only if the owner agrees | S |
 | D. Stop a comics run | SA-12 | A way to stop a run, and *Stopped* on *Done*. Needs a roadmap entry first | M or more |
 | E. Books controls that mislead | SA-13, SA-14, SA-16 | *Move* that can't move, the wrong menu beside a book, room in quarters that are over | S |
 | F. Small books fixes | SA-15, SA-17 to SA-19, SA-21 to SA-23 | Mostly one line of CSS or copy each | S |
 | G. Books status rows | SA-20, SA-24 | One look for *Up next* rows, and room for the title on *In flight* | S |
-| H. Navigation and sheets | SA-25, SA-27 | The tablet rail shows where you are, and a loading sheet holds the keyboard. Both reach past books | S |
+| H. Navigation and sheets | SA-25, SA-27, SA-52 | The navigation shows where you are, and a loading sheet holds the keyboard. All reach past one area | S |
 | I. Room for titles on a phone | SA-26, SA-36 | *Top books* and *Coming out* rows give the title the width. Goes well with G | S |
 | J. Small catalog fixes | SA-28, SA-30 to SA-32, SA-34 | One line of CSS or copy each, and a shelf's books open | S |
 | K. Page titles | SA-29 | Every page names itself in the browser tab, and a test holds it | S |
 | L. One total for a series | SA-33 | *Started* uses the series page's total. Changes `etl/views.sql` | S |
 | M. Small Watch fixes | SA-38, SA-39, SA-42, SA-46 | One line of CSS or copy each. SA-42 is the same fault as SA-06 in B | S |
-| N. Focus clear of the bottom bar | SA-40 | A focused control is never behind the bar, on any screen that has one | S |
+| N. Focus clear of the bars | SA-40, SA-55 | A focused control is never behind the top or bottom bar, on any screen | S |
 | O. Watch rows and record | SA-44, SA-45 | The date goes under the title, and a sheet says its status once. Goes well with G and I | S |
 | P. Watch decisions | SA-37, SA-41, SA-43 | Only what the owner decides. SA-41 reaches comics and books, SA-43 books | S each |
+| Q. Small Calibre page fixes | SA-47 to SA-49 | Copy, and saying when a list is cut. Do it after or with TASK-263 and TASK-265, which change the same page | S |
+| R. Small shared fixes | SA-50, SA-51, SA-54, SA-57 | Mostly one line each. SA-54 reaches every list with a *Sort* or filter menu | S |
+| S. Tablet layouts | SA-53 | Settings in two columns and a back link on Calibre, as drawn | S |
+| T. Inbox decisions | SA-56, SA-58 | Only what the owner decides | S each |
 
 **Decided by the owner, 2026-12-26:** SA-10 says *Start*; SA-11 stays as it is for now; SA-12, comics
 get a *Stopped* group; SA-20, both kinds of row look the same; SA-23, *Place them* shrinks to match; SA-24,
@@ -49,10 +55,10 @@ as Claude suggested, the word count moves under the title on a phone. Area 3, ea
 the series page's total everywhere; SA-34, a shelf's books open; SA-35 stays as it is; SA-36, the date moves
 under the title on a phone.
 
-A, H, K, N and P reach past one area, so finish area 5 before sizing them. B, F, G, H, I, J, M to P and TASK-330
-can all touch `src/app/globals.css`, in different rules.
+A, C, H, K, N, P and R reach past one area. Every area has now been looked at, so they can be sized. B, F, G, H, I, J, M to P, R,
+S and TASK-330 can all touch `src/app/globals.css`, in different rules.
 
-**Waiting for the owner, from Watch:** SA-37, SA-41 and SA-43, each with a suggestion.
+**Waiting for the owner:** SA-37, SA-41 and SA-43 from Watch; SA-56, SA-58 and SA-59 from Shared. Each has a suggestion.
 
 ## 1. Comics
 
@@ -591,4 +597,146 @@ franchise page naming its colour (*Hue --t4*, frame B29).
 - editing a franchise, a row's ⋯ in a saved view, and reordering a shelf;
 - layout and copy frame by frame: frames B1 to B31 were opened only where a finding needed one;
 - offline, hover, motion, and the error page (read in the code, not triggered);
+- 768px and dark were mostly measured, not looked at.
+
+## 5. Shared
+
+Audited at `3893465fc4e419b67253d03e927ce9b5c420051f`. SA-01 (the plain 404) reaches here too: `/settings/nope` shows it.
+So does SA-02, as it says: Inbox and Settings have no `error.tsx`. Parked, Progress and Calibre have one.
+
+### Every screen
+
+**SA-55 · Bug · Going backwards, keyboard focus hides under the top bar.** At 390px, Shift+Tab up a long page puts the focused
+control behind the phone's header, which is 108px tall. On `/progress` seven links landed there, and *Cosmere* was
+hidden completely. *Monthly*, *Quarterly* and *Never* on `/settings` were partly covered. Tabbing forwards was fine. This is
+SA-40 at the other end of the screen.
+- The change: `scroll-padding-top` the height of the header, together with SA-40.
+- Files: `src/app/globals.css` (`.bar`, line 279, and `--bar-h`).
+- Open work on these files: TASK-330 may change `src/app/globals.css`.
+
+**SA-54 · Bug · Choosing a sort loses the keyboard's place.** Open *Sort* on `/progress`, choose with Enter, and focus goes to
+the top of the document instead of back to the *Sort* button. Esc does return it. The menu puts focus back when a choice
+is a button, but not when it is a link. From the code, any list whose sort or filter choices are links does the same;
+only Progress was tried.
+- Expected: `docs/04-design.md` § 10, *Focus returns where it came from*. It is written for sheets; a menu needs it as much.
+- Files: `src/components/ChipMenu.tsx` (the `Link` choice).
+- Open work on these files: none.
+
+**SA-52 · Drift · Nothing in the navigation is marked on the Calibre page.** *Settings* stops being the current item once you
+open Calibre from it: the phone's gear, the tablet rail and the sidebar compare the whole address. The mockup
+(`calibre`) marks *Settings*. Any later page under `/settings` would do the same.
+- Files: `src/components/nav/MediaBar.tsx`, `NavRail.tsx` and `Sidebar.tsx` (where the `foot` items are drawn).
+- Open work on these files: none.
+
+**SA-53 · Drift · Two tablet layouts were drawn and not built.** At 768px Settings is one long column, where its 834px frame puts
+*Reading pace* and *Appearance* side by side. Calibre has *Settings · every sync run, newest first* under the title,
+where its frame has *‹ Settings* above it. TASK-146 drew both frames; nothing found says the app should wait.
+- Files: `src/app/settings/page.tsx`, `src/app/settings/calibre/page.tsx`, `src/app/globals.css` (`.settings-2up`, line 2288).
+- Open work on these files: TASK-263 and TASK-265 (Ready) change the Calibre page, TASK-270 (Ready) Settings; TASK-330 may
+  change `src/app/globals.css` and Settings' skeleton.
+
+### Inbox (`/inbox`)
+
+**SA-56 · Judgment call · The navigation says *Inbox 0* while three things wait there.** On the development data the page is headed
+*Unresolved 3*: the plan for Q1, the parked review and the started series. The number in the navigation counts only
+notes you jotted, so it reads as nothing to do. The roadmap says the *dashboards'* chip counts notes only; nothing found
+says so for the navigation.
+- Suggestion: count what the page's heading counts. It is read on every page, so its cost needs a look first. If that is too
+  much, show no number at 0.
+- Files: `src/components/nav/InboxCount.tsx`, `src/db/queries.ts` (`inboxCount`).
+- Open work on these files: TASK-385 (Ready) deletes `queries.ts` once its code has moved. Roadmap 6.43 (no task yet) is
+  about the same number arriving late.
+
+**SA-57 · Drift · One *Review* button is shorter than its neighbours.** On a phone *Plan* and the started series' *Review* are 44px tall,
+and the parked review's *Review* between them is 34px. The rule that makes them 44px names four rows and leaves this
+one out.
+- Files: `src/app/globals.css` (line 2266).
+- Open work on these files: TASK-330 may change `src/app/globals.css`.
+
+**SA-58 · Judgment call · The note about resolving leaves out Watch.** The line under the list explains comics and books notes, but a note can
+also be for Watch. The mockup (`capture`) leaves it out too.
+- Suggestion: add *Resolving a watch note opens Add*, in the same words as books.
+- Files: `src/app/inbox/page.tsx` (line 156).
+- Open work on these files: TASK-231 and TASK-263 (Ready). Roadmap 3.2 changes the comics half of the line.
+
+### Calibre (`/settings/calibre`)
+
+**SA-47 · Bug · Two colons in a row.** A waiting book whose title is another author's reads *The same title as one by
+another author:: (title)*. The words end in a colon and the page adds one. Found by reading the code.
+- Files: `src/lib/calibre-log.ts` (line 45), `src/app/settings/calibre/page.tsx` (*Waiting*).
+- Open work on these files: TASK-263 and TASK-265 (Ready) change both.
+
+**SA-48 · Bug · A book with no buttons is told to press them.** When one waiting book is a near spelling and another is a
+second Calibre book for the same Ledger book, the only advice is *Choose Merge or Keep separate*. The second book has
+neither button, and what to do about it (*Remove or rename the duplicate in Calibre*) is left out. Seen in CI's
+pictures at 360 and 1280px.
+- The change: show each line of advice when a book of its kind is waiting.
+- Files: `src/app/settings/calibre/page.tsx` (*Waiting*).
+- Open work on these files: TASK-263 and TASK-265 (Ready) change it.
+
+**SA-49 · Bug · Long lists stop at 50 without saying so.** *Waiting*, *Gone from Calibre* and *Skipped* show the first 50
+books under a heading with the full count, and nothing says the rest are missing. *Came in* and *Went out* do say, but
+one left over reads *and 1 more books*. Found by reading the code.
+- Files: `src/app/settings/calibre/page.tsx`.
+- Open work on these files: TASK-263 and TASK-265 (Ready) change it.
+
+### Settings (`/settings`)
+
+**SA-50 · Drift · *Download* floats beside its label.** Every other control on the page is at the right edge, and the
+mockup (`settings`) draws this one there too. Seen in CI's pictures at 768 and 1280px.
+- Files: `src/app/globals.css` (`.settings .frow .btn`, line 2295).
+- Open work on these files: TASK-330 may change `src/app/globals.css`.
+
+**SA-51 · Bug · A label runs into its stepper on a phone.** At 360px *Suggest authors read in the past* ends right against
+the stepper. The box around the stepper can shrink, so the stepper spills over the gap.
+- Files: `src/app/globals.css` (`.stepper-wrap`, line 2308).
+- Open work on these files: TASK-330 may change `src/app/globals.css`.
+
+**SA-59 · Judgment call · A setting's number is a button named without its number.** *45* is named *Edit minutes a day*. Someone using voice
+control can't say what they see, and a screen reader landing on the button doesn't hear the value; it is read out
+separately, just after. All five numbers are the same (axe `label-content-name-mismatch`). A comment in the code
+says the name is meant.
+- Suggestion: put the value in the name, *45, edit minutes a day*. Same fault as SA-09.
+- Files: `src/components/Stepper.tsx` (the `val` button). *Fill the plan* uses it too.
+- Open work on these files: none found. Roadmap 6.24b changes how the stepper looks when held.
+
+### Already tracked, so not listed
+
+- Settings' missing rows: *Measured from sessions* (roadmap 2.1b), *Edit* on the volume map (3.9), *Theme* and *Density*
+  (6.11) and *Last backup* (6.20). *Estimate missing counts* was left out by the owner at TASK-045's plan.
+- The sign-in page, which roadmap 6.13 replaces. Its title sits tight against the box.
+- Search, drawn but not built (6.1), and the pill's other states (offline queue, 6.4).
+- *Inbox*'s number shifting *Progress* as it arrives (6.43), and loading skeletons (6.39, TASK-330).
+
+### What held
+
+On the development data, at all four widths, light and dark, the 404 aside: no sideways scrolling, no text or outline
+contrast failure, no clipped text, one `<h1>` and one `<main>` each, and no console errors. The *Switch medium* and *Plan…*
+sheets take focus, hold Tab, close on Esc and Back, and return focus. The phone's tab row brings *Inbox* and *Progress*
+into view after any medium. A failed save of a setting puts the old value back and offers *Retry*, and a number out of
+range is brought back into it. A failed capture keeps your note. An empty one says so and returns to the box.
+Progress's tabs, *On hold* and Calibre's runs open and close by keyboard. Parked matches the mockup.
+
+Four things looked wrong and are taken as meant:
+- the rail and sidebar show comics when *Inbox*, *Progress* or *Settings* is opened fresh (owner, roadmap 6.30);
+- nothing is marked on Parked (the mockup says it has no place in the navigation);
+- Calibre runs older than the newest ten keep only their counts (a comment in the code);
+- a failed *Unlisted* on Parked says *Couldn't save that.* with no *Retry*, which is SA-35, left as it is.
+
+### How it was checked
+
+- **ui-verifier ran and signed in**, from the worktree, on the **development** data. It stopped every save before it left
+  the browser, so it saw failed saves only. Opening Inbox or the books dashboard can move books left over from a past quarter;
+  no such notice appeared.
+- States with no data there were looked at in CI's pictures (made-up items) from the run for `fa3f0dd2`. The app's code
+  differs from the audited commit in one file, `RouteSheet.tsx`, which none of these screens draw.
+- Each finding was then confirmed in the code.
+
+### Not checked
+
+- jotted notes with your data: *Resolve*, picking a kind, and the *Close Q4* row and its sheet (CI's pictures were looked at);
+- *Merge*, *Keep separate*, *Keep mine* and *Use Calibre's* in use: nothing is waiting on development;
+- saving anything, and every *Undo*;
+- error pages and loading skeletons on real data, and an empty Progress;
+- the icon rail between 1024 and 1279px, the tablet rail with real offline, and hover;
 - 768px and dark were mostly measured, not looked at.
