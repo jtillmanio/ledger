@@ -27,6 +27,7 @@ The music dashboard's Up next ends with the next artist of each of your genre li
 - Nothing is stored (hard rule 2). Every read is one statement in `src/db/music-queries.ts`, as TASK-240's are, and `/music`'s query budget (`test/query-budget.test.ts`) holds.
 - Decisions: D-242, D-245, MR-D15, MR-Q10. Design: `docs/04-design.md` § 10. The UX floor, § 12. The dashboards; `.claude/rules/ui.md`.
 - *From TASK-266 (9.8, PR #505):* `musicdash` keeps 9.0's Up next and Situation; the variant `musicupnext` draws D-245's, and this part redraws `musicdash` from it when it builds it (the variant can then go, with its index row and its `docs/review/copy-pass.md` line).
+- *From TASK-361 (6.71, PR #641):* no test ties `docs/review/copy-pass.md` to the index any more, so the variant's line there can stay when the variant goes.
 
 ## Acceptance criteria
 

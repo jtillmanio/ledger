@@ -3,13 +3,17 @@
 Roadmap 6.27 (F-44), part 1 of 3 (TASK-164). Owner intake, 2026-11-24: *less fluffy, more direct*.
 
 Every string below started as a proposal. A section whose table is followed by
-an *Applied:* line says the new text in the app and the design files now
-(`test/copy-pass.test.ts` checks it); the rest are unchanged. Mark each row in
+an *Applied:* line had the new text put in the app and the design files; the
+rest are unchanged. Mark each row in
 its **Mark** cell: *keep* (leave it as it is), *take* (use the proposal), or
 *edit:* followed by your own text. TASK-165 applied the marks on the books
 screens and TASK-166 on comics and the shared screens, and TASK-166 moved the
 rules into `docs/04-design.md` § 11. Interface (11.10 Voice), where new
 screens read them. Every row is now applied.
+
+**This is a finished record** (roadmap 6.71, D-281). A message may move or change
+after it, and a new screen needs no line here: only the rules still bind, and
+`test/copy-pass.test.ts` checks that § 11 keeps them.
 
 The proposals were reworded on 2026-11-30 after your first read, toward the
 voice of a standard application: professional, direct, neither casual nor
@@ -521,7 +525,7 @@ The phone bar, tab row, rail and sidebar (`src/components/nav/`), the undo toast
 
 ## Not built
 
-These screens have no strings in the app yet, so nothing is proposed (task 6.27 is the built screens only). Watch's `/watch` placeholder is not a screen of its own: its two lines wait for task 8.7.
+These screens have no strings in the app yet, so nothing is proposed (task 6.27 is the built screens only). Watch's `/watch` placeholder is not a screen of its own: its two lines wait for task 8.7. The list is as the pass and the screens drawn up to roadmap 6.71 left it; later screens aren't added.
 
 - `newrun` — New run
 - `ai` — AI review

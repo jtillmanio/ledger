@@ -8860,7 +8860,7 @@ it is converted.
     the server, shows the first line alone; and no status code or other
     internal wording is ever shown.
 
-- ☐ 6.71 **The finished copy pass stops pinning its words to files** · S. From
+- ☑ 6.71 **The finished copy pass stops pinning its words to files** · S. From
   the tech debt review (TD-66, `docs/review/tech-debt.md`; owner, 2026-12-26,
   D-281). `test/copy-pass.test.ts` holds 129 finished wording changes to the
   exact files they were made in, so moving a message into a shared component

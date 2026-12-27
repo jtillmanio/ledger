@@ -50,6 +50,9 @@ something else:
 - **Small:** TD-09, TD-13, TD-23, TD-24, TD-25, TD-27, TD-28, TD-31, TD-35, TD-43,
   TD-44, TD-45, TD-54, TD-59, TD-65, TD-67, TD-68.
 - **After a Release that includes the tasks they name:** TD-15, TD-18.
+- **Two comments** (from TASK-361, 6.71, PR #641): `src/components/TopEmpty.tsx:3` and
+  `src/components/PlanSheet.tsx:66` explain their shape by the copy-pass check that 6.71
+  removed.
 
 ## Areas
 
@@ -1057,6 +1060,8 @@ clearly gone; two (in `check-migrations.mjs` and `clean:dev`) need a run to sett
   in `docs/04-design.md` § 11. Needs question 8, because it retires part of a check that
   was accepted.
 - **Overlap:** none.
+- **Done:** roadmap 6.71 (TASK-361). Both checks are gone, and a new screen needs no line in
+  the record.
 
 ### TD-67: Component tests repeat the same mount and unmount about 40 times
 - **Where:** 46 test files make their own root; 14 fake `matchMedia`, and 13 write out
