@@ -33,6 +33,7 @@ import { isDay, isFuture, today } from "@/lib/finish-date";
 import { noteId } from "@/lib/inbox";
 import { readAlbumTracks, readArtist, type MbAlbum, type MbArtist, type MbFailure } from "@/lib/musicbrainz";
 import { RATING_MAX, RATING_MIN, isRating } from "@/lib/rating";
+import { isRowId } from "@/lib/row-id";
 
 /** The release types a follow keeps, as `artist_follows_release_types_check` allows them, in the screen's order. */
 export const RELEASE_TYPES = ["studio", "ep", "single", "live", "compilation"] as const;
@@ -545,15 +546,13 @@ export async function undoMusicStatus(change: MusicChange): Promise<boolean> {
   });
 }
 
-/** Postgres' integer: a serial id. */
-const isSerial = (n: unknown): n is number => Number.isInteger(n) && (n as number) > 0 && (n as number) <= 2_147_483_647;
 /** More tracks than any album has: a bound on what an undo may name. */
 const MAX_TRACKS = 2_000;
 const idList = (v: unknown): v is number[] =>
-  Array.isArray(v) && v.length <= MAX_TRACKS && v.every(isSerial) && new Set(v).size === v.length;
+  Array.isArray(v) && v.length <= MAX_TRACKS && v.every(isRowId) && new Set(v).size === v.length;
 
 /** A track id a request names, or undefined. */
-export const trackParam = (v: unknown): number | undefined => (isSerial(v) ? v : undefined);
+export const trackParam = (v: unknown): number | undefined => (isRowId(v) ? v : undefined);
 export const isTrackMark = (v: unknown): v is TrackMark | null => v === null || (TRACK_MARKS as readonly unknown[]).includes(v);
 
 function isAlbumRow(v: unknown): v is AlbumRow {
@@ -567,7 +566,7 @@ function isAlbumRow(v: unknown): v is AlbumRow {
 function isAlbumState(v: unknown): v is AlbumState {
   if (typeof v !== "object" || v === null) return false;
   const { row, event, listened, skipped } = v as Record<string, unknown>;
-  return (row === null || isAlbumRow(row)) && (event === null || isSerial(event)) && idList(listened) && idList(skipped);
+  return (row === null || isAlbumRow(row)) && (event === null || isRowId(event)) && idList(listened) && idList(skipped);
 }
 
 /** A status write's change as it could have been written, so a forged undo is a 400, never a 500. */
@@ -575,9 +574,9 @@ export function isMusicChange(c: unknown): c is MusicChange {
   if (typeof c !== "object" || c === null) return false;
   const { kind, albumId, prior, after, appended, marked, trackId } = c as Record<string, unknown>;
   if (!isSlug(albumId) || !isAlbumState(after)) return false;
-  if (kind === "track") return isSerial(trackId) && isTrackMark(prior);
+  if (kind === "track") return isRowId(trackId) && isTrackMark(prior);
   if (kind !== "album" || after.row === null || !(prior === null || isAlbumRow(prior))) return false;
   // A listen it logged is the album's newest, and the tracks it marked are listened.
-  return (appended === null || (isSerial(appended) && appended === after.event))
+  return (appended === null || (isRowId(appended) && appended === after.event))
     && idList(marked) && marked.every((id) => after.listened.includes(id));
 }

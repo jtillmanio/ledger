@@ -11,7 +11,8 @@ import { normalizeLine } from "@/lib/bulk-parse";
 import { START_AFTER_FINISH, startAfterFinish, today, type Finish } from "@/lib/finish-date";
 import { type Precision, quarterName } from "@/lib/format";
 import type { Kind } from "@/lib/inbox";
-import { bookId, issueSlug, slug } from "@/lib/issue-slug";
+import { bookId, freeIdNumbered, freeIdX, issueSlug, slug } from "@/lib/issue-slug";
+import { isRowId } from "@/lib/row-id";
 import { moveTo } from "@/lib/order";
 import { evenOut, firstQuarterOf } from "@/lib/plan-rail";
 import { closedReason, DEFAULT_PLAN_OPENS_WEEKS, isQuarterOpen, quarterAfter, quarterOf, quarterOpensOn } from "@/lib/plan-open";
@@ -121,7 +122,7 @@ export function isDecked(u: unknown): u is Decked {
   if (typeof u !== "object" || u === null) return false;
   const { bookId, ordinal, prior, addedAt } = u as Record<string, unknown>;
   return typeof bookId === "string" && bookId.length > 0 && bookId.length <= 200
-    && Number.isInteger(ordinal) && (ordinal as number) >= 1 && (ordinal as number) <= 2147483647
+    && isRowId(ordinal)
     && (prior === null || prior === "to_read" || prior === "unlisted")
     && (addedAt === undefined || isStamp(addedAt));
 }
@@ -1231,7 +1232,6 @@ async function rankedAcross(tx: Tx, userId: string, readId: number, on: string |
 
 /** More rows than any year's ranked reads: a rank change bigger than this isn't one a write answered. */
 const MAX_RANK_ROWS = 1000;
-const isRowId = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= 2147483647;
 
 function isRankRows(rows: unknown): rows is RankRow[] {
   return Array.isArray(rows) && rows.length <= MAX_RANK_ROWS && rows.every((r) => {
@@ -1625,8 +1625,7 @@ export async function insertIssuesIntoRun(
         .where(or(...bases.map((b) => or(eq(issues.id, b), like(issues.id, `${b}-%`))))))
         .map((r) => r.id));
       fresh.forEach((label, i) => {
-        let id = bases[i];
-        for (let n = 2; taken.has(id); n++) id = `${bases[i]}-${n}`;
+        const id = freeIdNumbered(bases[i], taken);
         taken.add(id);
         const facts = metron?.get(label.toLowerCase());
         newIssues.push(facts ? {
@@ -3279,8 +3278,7 @@ async function seriesFor(tx: Tx, rows: BookRow[], authorOf: (b: BookRow) => stri
       if (theirs.length !== 1) throw new AmbiguousSeries(b.series, same.length);
       return theirs[0].id;
     }
-    let id = slug(b.series);
-    while (taken.has(id)) id += "-x";
+    const id = freeIdX(slug(b.series), taken);
     const row = { id, name: b.series, authorId: authorOf(b) };
     taken.add(id);
     byName.set(k, [row]);
@@ -4698,8 +4696,7 @@ async function newShelf(tx: Tx, userId: string, raw: string): Promise<NewShelf> 
   const base = slug(name);
   const used = new Set((await tx.select({ id: shelves.id }).from(shelves)
     .where(or(eq(shelves.id, base), like(shelves.id, `${base}-%`)))).map((r) => r.id));
-  let id = base;
-  for (let n = 2; used.has(id); n++) id = `${base}-${n}`;
+  const id = freeIdNumbered(base, used);
   await tx.insert(shelves).values({ id, name, userId, kind: "books" });
   return { ok: true, shelf: { id, name } };
 }

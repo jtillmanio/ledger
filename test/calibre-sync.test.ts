@@ -372,6 +372,15 @@ describe("what Calibre owns of a book (D-87, D-90)", () => {
     expect(await sql`SELECT id FROM book_series`).toHaveLength(2);
   });
 
+  it("a new author whose id two others hold takes the next one free (task 6.75)", async () => {
+    await author("jane-doe", "Someone Else");
+    await author("jane-doe-x", "A Third");
+    await author("jane-doe-xavier", "Jane Doe Xavier");
+    await sync(payloadOf([{ calibreId: 7, title: "A Book of Her Own", authors: ["Jane Doe"] }]));
+    expect(await sql`SELECT id FROM authors WHERE name = 'Jane Doe'`).toEqual([{ id: "jane-doe-x-x" }]);
+    expect(await sql`SELECT author_id FROM books WHERE calibre_id = 7`).toEqual([{ author_id: "jane-doe-x-x" }]);
+  });
+
   it("replaces the series, subseries, universe and genres, and leaves out what the payload leaves out", async () => {
     const rec: CalibreRecord = {
       calibreId: 1, title: "Mistborn", authors: ["Brandon Sanderson"], series: "Mistborn", seriesIndex: 1,

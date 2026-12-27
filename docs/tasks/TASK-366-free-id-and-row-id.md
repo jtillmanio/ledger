@@ -1,14 +1,14 @@
 ---
 id: TASK-366
 title: 6.75 The rating, free-id and whole-number rules have one home (2 of 2) — the free id and the whole number
-status: Ready
+status: In progress
 depends_on: [TASK-365]
 size: M
 model: sonnet
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: e74b0acb
 ---
 
 # TASK-366 — 6.75 The rating, free-id and whole-number rules have one home (2 of 2) — the free id and the whole number
@@ -61,11 +61,43 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved by the owner in the session's opening request (2026-12-27: "approve plan with recommendations"), which also
+asked for no further input: the task is `model: sonnet` and ran on Opus.
+
+**Steps**
+
+1. Tests first, in `test/shared-rules.test.ts`: the two ways of freeing an id (AC-2), the row-id check (AC-3), and a
+   detector for a second copy of each rule (AC-1). They fail on the code as it is.
+2. `src/lib/row-id.ts` (new): `INT_MAX` and `isRowId`. `src/lib/issue-slug.ts`: `freeIdNumbered` and `freeIdX`.
+3. Each id loop calls the helper for the way it already has. Each caller keeps its own query for the ids in use.
+4. Each integer check calls `isRowId`; one that differs (0 allowed, text allowed, a cap passed in, SQL) uses `INT_MAX`.
+
+**Files**
+
+- `src/lib/row-id.ts` (new), `src/lib/issue-slug.ts`: the homes.
+- Ids: `src/db/writes.ts`, `franchise-writes.ts`, `title-shelf-writes.ts`, `watch-view-writes.ts`, `music-catalog.ts`, and
+  `src/db/calibre-sync.ts` (not in "Files likely touched": `freshId` is another `-x` loop, which asked the database once
+  per try; it reads the taken ids in one query now and answers the same id).
+- Numbers: `src/db/writes.ts`, `franchise-writes.ts`, `music-writes.ts`, `watch-writes.ts`, `queries.ts`,
+  `watch-queries.ts`; `src/lib/book-items.ts`, `hardcover.ts`, `inbox.ts`, `musicbrainz.ts`, `tmdb.ts`; the routes
+  `books/owned`, `books/search/list`, `calibre/decide`, `listen-queue`, `progress/book`, `progress/book/rank`,
+  `progress/book/read`, `progress/issue`, `progress/range`, `runs/[runId]/issues`, `watch/status`, `watch/titles`.
+- `test/shared-rules.test.ts`.
+
+**Test strategy**
+
+- AC-1: `shared-rules.test.ts` "one home for each rule"; the music clause is `test/module-boundaries.test.ts` (TASK-365);
+  the status, shelf, franchise, view, artist and add suites pass with no edit to them.
+- AC-2: `shared-rules.test.ts` "a free id (AC-2)". AC-3: `shared-rules.test.ts` "a row id (AC-3)".
+
+**Test-audit findings:** none open on a function this changes.
+
+**Risks:** an id is stored and linked to, so a caller given the other way would change ids; the suites for each caller pin
+its way. The size is one-line edits (Context), so no further split.
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 FAIL (`test/db-reset.test.ts`, 2: vitest's two projects were run as two processes, and the first to exit turned autovacuum back on) → R2 PASS (`npm test` whole, 6171 tests; tsc, lint, tokens, migrations, views and ETL passed in R1)
 
 ## Blocked
 

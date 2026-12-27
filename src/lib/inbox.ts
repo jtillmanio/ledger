@@ -3,6 +3,7 @@ import { releaseDay } from "@/lib/format";
 import { MEDIA, type Medium } from "@/lib/last-medium";
 import { reviewDueOn, type ParkedMedia, type ParkedReviewState } from "@/lib/parked";
 import { opensLabel } from "@/lib/plan-open";
+import { isRowId } from "@/lib/row-id";
 
 /**
  * Quick capture (task 1.4b, product #21): what a note may hold, and where its
@@ -23,7 +24,6 @@ export const KIND_CHOICES: { kind: Kind | null; label: string }[] = [
 
 /** A note longer than this is not a jotted thought. */
 export const MAX_NOTE = 2000;
-const MAX_ID = 2147483647;
 
 /** What *Save* refuses, under the field. */
 export const EMPTY_NOTE = "Write something first";
@@ -43,7 +43,7 @@ export function noteKind(v: unknown): Kind | null | undefined {
 
 /** A note id a request names, or undefined. */
 export function noteId(v: unknown): number | undefined {
-  return Number.isInteger(v) && (v as number) >= 1 && (v as number) <= MAX_ID ? v as number : undefined;
+  return isRowId(v) ? v : undefined;
 }
 
 /** A `?note=` search param, or null. */

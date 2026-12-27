@@ -5,11 +5,9 @@ import { ADD_FILM_STATUSES, RefusedWatch, addTitle, isAddChange, undoAddTitle, t
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { noteId } from "@/lib/inbox";
 import { outsideFailure } from "@/lib/outside";
+import { isRowId } from "@/lib/row-id";
 
 export const runtime = "nodejs";
-
-/** Postgres' integer: `titles.tmdb_id`. */
-const INT_MAX = 2_147_483_647;
 
 /**
  * Add a film or a show from a TMDB result (task 8.2, TASK-184; F-51; data model 2.15, 2.20; D-28, D-64):
@@ -71,12 +69,10 @@ function bad(error: string) {
   return NextResponse.json({ error }, { status: 400 });
 }
 
-const isId = (n: unknown): n is number => Number.isInteger(n) && (n as number) > 0 && (n as number) <= INT_MAX;
-
 function parseAdd(raw: unknown): AddInput | null {
   if (typeof raw !== "object" || raw === null) return null;
   const { kind, tmdbId, status, watchedThrough, note } = raw as Record<string, unknown>;
-  if ((kind !== "movie" && kind !== "tv") || !isId(tmdbId)) return null;
+  if ((kind !== "movie" && kind !== "tv") || !isRowId(tmdbId)) return null;
   if (!(status === undefined || typeof status === "string")) return null;
   if (!(watchedThrough === undefined || Number.isInteger(watchedThrough))) return null;
   const n = note == null ? null : noteId(note);

@@ -20,6 +20,7 @@
 import "server-only";
 import type { seasons, titles } from "@/db/schema";
 import { retryAfter, type OutsideFailure } from "./outside";
+import { isRowId } from "./row-id";
 
 export const TMDB_API = "https://api.themoviedb.org/3/";
 /** TMDB's documented image base, used until `/configuration` answers. */
@@ -59,7 +60,7 @@ type Raw = {
   seasons?: unknown; created_by?: unknown; credits?: { cast?: unknown; crew?: unknown } | null;
 };
 
-const whole = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v > 0 && v <= 2_147_483_647 ? v : null);
+const whole = (v: unknown) => (isRowId(v) ? v : null);
 const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
 const year = (v: unknown) => {
   const m = typeof v === "string" ? /^(\d{4})-/.exec(v) : null;

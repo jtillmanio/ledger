@@ -58,7 +58,7 @@
  * is a note. It takes the add flows' lock, so an add and a sync never create
  * one book twice, then the ranking lock before any book's when a read may move.
  */
-import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, like, or, sql } from "drizzle-orm";
 import {
   db, authors, books, bookGenres, bookSeries, bookSourceNames, bookStatus, bookSubseries, bookUniverses, calibreDecisions,
   calibreSyncReads, calibreSyncs, readEvents,
@@ -73,7 +73,7 @@ import { cleanKey } from "@/lib/book-match";
 import type { Finish } from "@/lib/finish-date";
 import { normalizeLine } from "@/lib/bulk-parse";
 import { LedgerIndex, type CalibreMatch, type LedgerBook, type SourceName } from "@/lib/calibre-match";
-import { slug } from "@/lib/issue-slug";
+import { freeIdX, slug } from "@/lib/issue-slug";
 
 /** The Calibre columns the Ledger writes back (D-133; `#listened_date`, task 4.4c, D-184). */
 const CALIBRE_COLUMNS = ["#read", "#date_read", "#listened_date", "#ledger_status", "#owned"] as const;
@@ -395,12 +395,11 @@ class Names {
 
   /** A fresh id: the name's slug, with `-x` while another row holds it. */
   private async freshId(table: typeof authors | typeof bookSeries | typeof bookUniverses | typeof bookSubseries, name: string) {
-    let id = slug(name);
-    for (;;) {
-      const [hit] = await this.tx.select({ id: table.id }).from(table).where(eq(table.id, id));
-      if (!hit) return id;
-      id += "-x";
-    }
+    const base = slug(name);
+    // A slug holds only a-z, 0-9 and hyphens, so LIKE needs no escape.
+    const rows = await this.tx.select({ id: table.id }).from(table)
+      .where(or(eq(table.id, base), like(table.id, `${base}-x%`)));
+    return freeIdX(base, new Set(rows.map((r) => r.id)));
   }
 
   async author(name: string): Promise<string> {

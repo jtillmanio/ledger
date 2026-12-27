@@ -1,7 +1,7 @@
 import { and, eq, inArray, isNull, like, or, sql } from "drizzle-orm";
 import { db, shelfFollows, shelfTitles, shelves, titles } from "./index";
 import { addLock, shelfName, textArray, type Tx } from "./writes";
-import { slug } from "@/lib/issue-slug";
+import { freeIdNumbered, slug } from "@/lib/issue-slug";
 import { moveTo } from "@/lib/order";
 
 /*
@@ -53,8 +53,7 @@ async function newTitleShelf(tx: Tx, userId: string, raw: string): Promise<NewTi
   const base = slug(name);
   const used = new Set((await tx.select({ id: shelves.id }).from(shelves)
     .where(or(eq(shelves.id, base), like(shelves.id, `${base}-%`)))).map((r) => r.id));
-  let id = base;
-  for (let n = 2; used.has(id); n++) id = `${base}-${n}`;
+  const id = freeIdNumbered(base, used);
   await tx.insert(shelves).values({ id, name, userId, kind: "titles" });
   return { ok: true, shelf: { id, name } };
 }

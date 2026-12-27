@@ -3,7 +3,8 @@ import { db, franchises, franchiseTitles, titles } from "./index";
 import { shelfName, type Tx } from "./writes";
 import { upsertPeople } from "./watch-catalog";
 import { isAddChange, lockAdd, undoAddIn, writeAdd, type AddChange } from "./watch-writes";
-import { slug } from "@/lib/issue-slug";
+import { freeIdNumbered, slug } from "@/lib/issue-slug";
+import { isRowId } from "@/lib/row-id";
 import {
   readCollection, readTitle, type CollectionRef, type TmdbFailure, type TmdbTitle,
 } from "@/lib/tmdb";
@@ -120,9 +121,7 @@ async function freeId(tx: Tx, name: string): Promise<string> {
   const base = slug(name) || "franchise";
   const used = new Set((await tx.select({ id: franchises.id }).from(franchises)
     .where(or(eq(franchises.id, base), like(franchises.id, `${base}-%`)))).map((r) => r.id));
-  let id = base;
-  for (let n = 2; used.has(id); n++) id = `${base}-${n}`;
-  return id;
+  return freeIdNumbered(base, used);
 }
 
 /** Refuse a parent that would nest more than one level: none, itself, one with a parent, or a child that has children. */
@@ -367,13 +366,11 @@ export async function writeMember(id: string, titleId: string, ask: MemberVerb):
 const MAX_TEXT = 300;
 /** More titles than any franchise holds: a bound on what an undo may name. */
 const MAX_MEMBERS = 500;
-const INT_MAX = 2_147_483_647;
 
 /** An id or a name: 1 to 300 characters, never a NUL (Postgres text refuses one: a 500, not a 400). */
 export const isText = (v: unknown): v is string =>
   typeof v === "string" && v.length > 0 && v.length <= MAX_TEXT && !v.includes("\u0000");
 const isParent = (v: unknown) => v === null || isText(v);
-const isPositive = (n: unknown): n is number => Number.isInteger(n) && (n as number) > 0 && (n as number) <= INT_MAX;
 
 function isFranchiseRow(v: unknown): v is FranchiseRow {
   if (typeof v !== "object" || v === null) return false;
@@ -406,7 +403,7 @@ export function isFranchiseChange(c: unknown): c is FranchiseChange {
   switch (v.kind) {
     case "create": return isFranchiseRow(v.franchise);
     case "collection":
-      return isFranchiseRow(v.franchise) && v.franchise.parentId === null && isPositive(v.collectionId)
+      return isFranchiseRow(v.franchise) && v.franchise.parentId === null && isRowId(v.collectionId)
         && isMembers(v.members) && Array.isArray(v.adds) && v.adds.length <= MAX_MEMBERS && v.adds.every(isAddChange)
         && v.adds.every((a) => (a as AddChange).kind === "movie");
     case "rename": return isText(v.id) && isText(v.before) && isText(v.after);

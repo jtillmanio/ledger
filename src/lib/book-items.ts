@@ -5,11 +5,10 @@
  */
 import { count, MAX_ID, MAX_PAGES, MAX_PICKED, MAX_POSITION, parseReleaseDay, text } from "@/lib/book-add";
 import { COVERS } from "@/lib/hardcover";
+import { INT_MAX } from "@/lib/row-id";
 import type { HardcoverItem, PickedItem } from "@/db/writes";
 
 const YEAR_MAX = 3000;
-/** Postgres' integer: `books.hardcover_id`. */
-const INT_MAX = 2_147_483_647;
 /** Authors a Hardcover result lists, at most. */
 const MAX_AUTHORS = 10;
 const MAX_COVER = 300;

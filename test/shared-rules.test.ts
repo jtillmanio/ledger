@@ -10,7 +10,9 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {}, push:
 vi.mock("@/components/Undo", () => ({ useUndo: () => ({ notify: () => {} }) }));
 
 import { RatingSelect } from "../src/components/WatchWrite";
+import { freeIdNumbered, freeIdX } from "../src/lib/issue-slug";
 import { isRating, RATINGS } from "../src/lib/rating";
+import { INT_MAX, isRowId } from "../src/lib/row-id";
 
 type Rule = { home: string; exempt: string[]; copies: Record<string, RegExp> };
 
@@ -24,6 +26,26 @@ const RATING: Rule = {
     "the half-step check": /Number\.isInteger\([^()]*(?:\* 2|\/ 0?\.5)\)|\* 2\)? % 1\b|% 0?\.5\b|\* 2 === Math\.\w+\(|\bstep=\{0?\.5\}/,
     "the list": /length: 10 \}[^;]{0,60}(?:\/ 2|\* 0?\.5)\b|\[\s*0?\.5,\s*1,\s*1\.5\b|\+= 0?\.5\b/,
     "the range": />= 0?\.5\b[^;]{0,60}<= 5\b|< 0?\.5\b[^;]{0,60}> 5\b|\bBETWEEN 0?\.5 AND 5\b/i,
+  },
+};
+
+const FREE_ID: Rule = {
+  home: "src/lib/issue-slug.ts",
+  exempt: [],
+  copies: {
+    "its names": /\b(?:function|const|let|var)\s+freeId(?:Numbered|X)\b/,
+    "the -x": /["'`]-x["'`]|\}-x`/,
+    "the count": /\b(?:for|while) \([^{}]*\.(?:has|includes)\([^{}]*\)[^{}]*\)[^;]*(?:-\$\{|"-" \+)|-\$\{(?:\+\+\w+|\w+\+\+)\}/,
+  },
+};
+
+const ROW_ID: Rule = {
+  home: "src/lib/row-id.ts",
+  exempt: [],
+  copies: {
+    "its names": /\b(?:function|const|let|var)\s+(?:isRowId|INT_MAX)\b/,
+    "the number": /\b2_?147_?483_?64[78]\b|\b0x7f{7}\b|\b2 \*\* 31\b|\bMath\.pow\(2, 31\)/i,
+    "the check": /Number\.isInteger\([^;]{0,60}(?:>= 1|> 0)\b[^;]{0,60}<= INT_MAX\b|Number\.isInteger\([^;]{0,60}(?:< 1|<= 0)\b[^;]{0,60}> INT_MAX\b/,
   },
 };
 
@@ -65,7 +87,80 @@ describe("the rating menu (AC-3)", () => {
   });
 });
 
+describe("a free id (AC-2)", () => {
+  it.each([
+    ["nothing", [], "a", "a"],
+    ["another id", ["b", "a-2", "a-x"], "a", "a"],
+    ["a", ["a"], "a-2", "a-x"],
+    ["a and a-2", ["a", "a-2"], "a-3", "a-x"],
+    ["a and a-x", ["a", "a-x"], "a-2", "a-x-x"],
+    ["a and a-3", ["a", "a-3"], "a-2", "a-x"],
+  ])("with %s taken", (_, taken, numbered, x) => {
+    expect(freeIdNumbered("a", new Set(taken))).toBe(numbered);
+    expect(freeIdX("a", new Set(taken))).toBe(x);
+  });
+});
+
+describe("a row id (AC-3)", () => {
+  it.each([1, 2, 2147483647])("%j is one", (n) => expect(isRowId(n)).toBe(true));
+
+  it.each([0, -1, 1.5, 2147483648, "1", null, undefined, NaN, Infinity, [1], true])("%j is not", (n) => expect(isRowId(n)).toBe(false));
+
+  it("the largest is Postgres' integer", () => expect(INT_MAX).toBe(2147483647));
+});
+
 describe("one home for each rule (AC-1)", () => {
+  it.each([
+    ["freeing an id", FREE_ID],
+    ["the row-id check", ROW_ID],
+  ])("%s is written in one file alone", (_, rule) => {
+    expect(Object.keys(source)).toContain(rule.home);
+    expect(secondCopies(rule, source)).toEqual([]);
+  });
+
+  it.each([
+    ["its names", "function freeIdNumbered(base: string) { return base; }"],
+    ["its names", "export const freeIdX = (base: string) => base;"],
+    ["the -x", "while (taken.has(id)) id += \"-x\";"],
+    ["the -x", "while (taken.has(id)) id = `${id}-x`;"],
+    ["the count", "for (let n = 2; used.has(id); n++) id = `${base}-${n}`;"],
+    ["the count", "while (used.has(id)) { id = `${base}-${n}`; n += 1; }"],
+    ["the count", "while (ids.includes(id)) id = base + \"-\" + n++;"],
+    ["the count", "do { id = `${base}-${n++}`; } while (used.has(id));"],
+  ])("a second way of freeing an id is reported: %s, %s", (what, text) => {
+    expect(secondCopies(FREE_ID, { "src/db/game-writes.ts": text })).toEqual([`src/db/game-writes.ts: ${what}`]);
+    expect(secondCopies(FREE_ID, { [FREE_ID.home]: text })).toEqual([]);
+  });
+
+  it.each([
+    ["its names", "const isRowId = (n: unknown) => check(n);"],
+    ["its names", "const INT_MAX = limit();"],
+    ["the number", "const ok = (n: number) => n <= 2147483647;"],
+    ["the number", "const ok = (n: number) => n <= 2_147_483_647;"],
+    ["the number", "const ok = (n: number) => n < 2147483648;"],
+    ["the number", "const ok = (n: number) => n <= 0x7fffffff;"],
+    ["the number", "const ok = (n: number) => n < 2 ** 31;"],
+    ["the number", "const q = sql`runtime <= COALESCE(${max}::int, 2147483647)`;"],
+    ["the check", "const isId = (n: unknown) => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= INT_MAX;"],
+    ["the check", "const isId = (n: unknown) => Number.isInteger(n) && (n as number) > 0 && (n as number) <= INT_MAX;"],
+    ["the check", "const bad = (n: number) => !Number.isInteger(n) || n < 1 || n > INT_MAX;"],
+  ])("a second row-id check is reported: %s, %s", (what, text) => {
+    expect(secondCopies(ROW_ID, { "src/db/game-writes.ts": text })).toEqual([`src/db/game-writes.ts: ${what}`]);
+    expect(secondCopies(ROW_ID, { [ROW_ID.home]: text })).toEqual([]);
+  });
+
+  it("using either, writing about it, or a check of its own is not a copy", () => {
+    const text = `import { freeIdNumbered, freeIdX } from "@/lib/issue-slug";
+      import { INT_MAX, isRowId } from "@/lib/row-id";
+      // id += "-x" while taken; n <= 2147483647
+      const id = freeIdX(base, taken), other = freeIdNumbered(base, taken), key = \`\${artist}-\${year}\`;
+      const isCount = (n: unknown) => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= INT_MAX;
+      const isPercent = (n: unknown) => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= 100;
+      for (const row of rows) if (!seen.has(row.id)) seen.add(row.id);`;
+    expect(secondCopies(FREE_ID, { "src/db/game-writes.ts": text })).toEqual([]);
+    expect(secondCopies(ROW_ID, { "src/db/game-writes.ts": text })).toEqual([]);
+  });
+
   it("the rating rule is written in src/lib/rating.ts alone", () => {
     expect(Object.keys(source)).toContain(RATING.home);
     expect(secondCopies(RATING, source)).toEqual([]);

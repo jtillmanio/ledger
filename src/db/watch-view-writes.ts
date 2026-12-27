@@ -2,7 +2,7 @@ import { and, eq, isNull, like, ne, or, sql } from "drizzle-orm";
 import { db, titles, watchViews, watchViewTitles } from "./index";
 import { storedFilter, type WatchView } from "./watch-queries";
 import { shelfName, type Tx } from "./writes";
-import { slug } from "@/lib/issue-slug";
+import { freeIdNumbered, slug } from "@/lib/issue-slug";
 import { watchFilterHref } from "@/lib/watch-filters";
 
 /*
@@ -83,8 +83,7 @@ export async function createWatchView(rawName: string, rawFilters: unknown = {})
     const base = slug(name);
     const used = new Set((await tx.select({ id: watchViews.id }).from(watchViews)
       .where(or(eq(watchViews.id, base), like(watchViews.id, `${base}-%`)))).map((r) => r.id));
-    let id = base;
-    for (let n = 2; used.has(id); n++) id = `${base}-${n}`;
+    const id = freeIdNumbered(base, used);
     await tx.insert(watchViews).values({ id, name, filters });
     return { ok: true, change: { kind: "create", view: { id, name, filters } } };
   });

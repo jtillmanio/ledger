@@ -6,6 +6,7 @@ import { addVolumeRules, insertIssuesIntoRun, reopenNote, resolveNote, undoInser
 import { noteId } from "@/lib/inbox";
 import { issueSlug } from "@/lib/issue-slug";
 import { LAST_RUN_COOKIE, LAST_RUN_OPTIONS } from "@/lib/last-run";
+import { isRowId } from "@/lib/row-id";
 
 export const runtime = "nodejs";
 
@@ -13,7 +14,6 @@ export const runtime = "nodejs";
 // than any in the catalog is a mistake, not a comic.
 const MAX_LABELS = 1000;
 const MAX_LABEL = 300;
-const MAX_ID = 2147483647;
 // The "Always use" rules one paste can stage: one per ambiguous series.
 const MAX_RULES = 50;
 
@@ -181,7 +181,7 @@ function uniqueViolation(e: unknown): boolean {
 }
 
 function id(v: unknown, zero = false): v is number {
-  return Number.isInteger(v) && (v as number) >= (zero ? 0 : 1) && (v as number) <= MAX_ID;
+  return isRowId(v) || (zero && v === 0);
 }
 
 function bad(error: string) {

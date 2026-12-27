@@ -1,12 +1,11 @@
 import { NextResponse } from "next/server";
 import { CALIBRE_DECISIONS, decideCalibrePair, type CalibreDecision } from "@/db/writes";
 import { apiUserId, unauthorized } from "@/lib/auth";
+import { isRowId } from "@/lib/row-id";
 
 export const runtime = "nodejs";
 
 const DECISIONS: readonly string[] = CALIBRE_DECISIONS;
-/** `calibre_decisions.calibre_id` is a Postgres integer. */
-const MAX_ID = 2_147_483_647;
 
 /**
  * Decide a Calibre near spelling the sync is holding (task 4.6, D-89, D-133): `{ calibreId, decision,
@@ -23,9 +22,7 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => null);
   const { calibreId, decision, bookId } = (body ?? {}) as Record<string, unknown>;
   if (!DECISIONS.includes(decision as string)) return bad(`decision must be one of ${DECISIONS.join(", ")}`);
-  if (typeof calibreId !== "number" || !Number.isInteger(calibreId) || calibreId < 1 || calibreId > MAX_ID) {
-    return bad("calibreId must be a positive integer");
-  }
+  if (!isRowId(calibreId)) return bad("calibreId must be a positive integer");
   if (decision === "merge" && (typeof bookId !== "string" || bookId === "")) return bad("a merge needs a bookId");
   const done = await decideCalibrePair(calibreId, decision as CalibreDecision, decision === "merge" ? (bookId as string) : null);
   if (!done) return bad("no such book to merge into");

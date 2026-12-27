@@ -3,6 +3,7 @@ import { nextSeasonSql } from "./watch-queries";
 import type { AutoKind, BookCopy, CopyState, FollowKind, FollowState, OwnedFormat, ReleaseSource } from "./writes";
 import { readWhen, runSpan, type Precision } from "@/lib/format";
 import { slug } from "@/lib/issue-slug";
+import { INT_MAX } from "@/lib/row-id";
 import { FRESH_DAYS } from "@/lib/metron";
 import type { Row } from "postgres";
 import { DEFAULT_WORDS_PER_PAGE } from "@/lib/book-add";
@@ -3389,7 +3390,7 @@ const ownedFormats = () => sql`array_remove(ARRAY[
 /** Whether `words`, a column, is in a length band; unknown is in none. */
 const inLength = (length: PlanLength, words: SqlPart) => {
   const { from, to } = PLAN_LENGTHS[length];
-  return sql`(${words} BETWEEN ${from}::int AND ${to ?? 2_147_483_647}::int) IS TRUE`;
+  return sql`(${words} BETWEEN ${from}::int AND ${to ?? INT_MAX}::int) IS TRUE`;
 };
 
 const inSeries = (series: PlanSeries) => series === "series" ? sql`b.series_id IS NOT NULL` : sql`b.series_id IS NULL`;

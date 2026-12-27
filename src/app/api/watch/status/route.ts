@@ -6,6 +6,7 @@ import {
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { isDay, isFuture } from "@/lib/finish-date";
 import { isRating } from "@/lib/rating";
+import { isRowId } from "@/lib/row-id";
 
 export const runtime = "nodejs";
 
@@ -80,7 +81,6 @@ function asTarget(titleId: unknown, seasonId: unknown): WatchTarget | null {
   return null;
 }
 
-const isId = (n: unknown) => Number.isInteger(n) && (n as number) > 0 && (n as number) <= 2147483647;
 const dayOrNull = (v: unknown) => v === null || isDay(v);
 const textOrNull = (v: unknown) => v === null || typeof v === "string";
 
@@ -105,5 +105,5 @@ function validChange(c: unknown): c is WatchChange {
   const aimed = asTarget(titleId, seasonId);
   if (!aimed || ("seasonId" in aimed) !== (kind === "season")) return false;
   if (!(prior === null || validRow(prior, kind)) || !validRow(after, kind)) return false;
-  return appended === null || isId(appended);
+  return appended === null || isRowId(appended);
 }
