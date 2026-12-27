@@ -8,7 +8,7 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { ProgressEmpty, waitingLabel } from "../src/components/ProgressRows";
 import { parkedMedia } from "../src/lib/inbox";
-import type { MediumChip, ProgressTab } from "../src/lib/progress";
+import { MEDIUMS, PROGRESS_TABS, type MediumChip, type ProgressTab } from "../src/lib/progress";
 
 const MEDIA_FILE = "src/lib/last-medium.ts";
 const LOOKUP_FILES = [
@@ -96,6 +96,15 @@ describe("today's words and links (AC-1)", () => {
     expect(out).toContain(words);
     expect(out).toContain(`href="${action.href}"`);
     expect(out).toContain(action.label);
+  });
+
+  it("every medium with a chip has its waiting words and its empty states: a null is only for one without", () => {
+    for (const medium of MEDIUMS) {
+      if (medium !== "all") expect(waitingLabel(0, medium), medium).toBeTruthy();
+      for (const tab of PROGRESS_TABS) {
+        expect(renderToStaticMarkup(createElement(ProgressEmpty, { tab, medium })), `${medium}, ${tab}`).not.toBe("");
+      }
+    }
   });
 
   it("the parked review's badges are the media with something parked, in the navigation's order", () => {
