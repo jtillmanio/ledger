@@ -104,7 +104,20 @@ _Approved in advance by the owner, 2026-12-27 ("approve plan with recommendation
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 FAIL (1: plan-filters.test.ts:174 timed out at 5 s with tsc and lint run beside the suite; its file alone passes) | rebased on main (#649, #651) before the first push | Verify R2 PASS (tsc, lint, test:no-e2e; the four touched specs at w390-light and w360-light)
+
+Step 1, all the breaks at once over the whole vitest suite (2026-12-27): it caught E2-park-writes-dnf and E2-start-drops-plan and none of the others, so those two got no new test. Three more tests failed in that run, two in `test/db-reset.test.ts` and one in `test/e2e-guard.test.ts`; both files passed when run again on unbroken code.
+
+Each break is the audit's edit (`docs/review/test-audit-breaks.md`). The two vitest ones were made alone. The browser ones were made in three groups in which each test met one break, so each edit of the findings that make several was seen on its own. Every failure was an assertion.
+
+- E2-park-writes-dnf: `test/quarter-close.test.ts` "Park writes parked and removes the plan row, and the status route's undo of its change puts both back" (already caught; nothing new written): fails with the break, passes restored.
+- E2-start-drops-plan: `test/reading-again.test.ts` "starting a planned reread changes no figure: a read in Q1, and one to read in Q3", and the file's other seven (already caught; nothing new written): fails with the break, passes restored.
+- E3-second-tap, `TitleStatus`: `test/e2e/watch-list.spec.ts` "Watched on S2 from the list writes it on the day picked without a reload, the row's progress moves on, and the toast's Undo puts both back; S1's pressed Watched sends nothing (AC-3)" (extended and renamed): fails with the break, passes restored.
+- E3-second-tap, `SeasonStatus`: `test/e2e/watch-detail.spec.ts` "marking the season watched appends one watch_events row and the show's sheet moves on; a pressed Watched sends nothing, again logs a rewatch (TASK-192, AC-4)" (extended and renamed): fails with the break, passes restored.
+- E3-shelf-row-edits, the note and the removal each alone: `test/e2e/title-shelves.spec.ts` "a note edited in place is saved on its title, and Remove from shelf takes that title alone off" (new): fails with the break, passes restored.
+- E3-title-controls, Dropped, the rating and the failed write's toast each alone: `test/e2e/watch-list.spec.ts` "a show's Dropped and its own rating are saved, a second press takes Dropped back, and a write that fails says so with Retry" (new): fails with the break, passes restored.
+- E3-watched-day: `test/e2e/watch-list.spec.ts` "Watched on S2 from the list writes it on the day picked without a reload, the row's progress moves on, and the toast's Undo puts both back; S1's pressed Watched sends nothing (AC-3)" (extended and renamed): fails with the break, passes restored.
+- E3-year-counts: `test/e2e/watch-dashboard.spec.ts` "a show mid-way is in Now once and not in Up next; a show with every season watched is in neither (AC-1)" (extended): fails with the break, passes restored.
 
 ## Blocked
 
