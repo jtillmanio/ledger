@@ -276,6 +276,15 @@ describe("a stale decision is refused (AC-4)", () => {
     expect(await everything()).toEqual(before);
   });
 
+  it.each(["off", "tracking"])("an On deck Undo refuses once the series' follow has been set %s, and writes nothing", async (state) => {
+    const { undo: u } = await (await decide("a", "a2", "on_deck")).json();
+    await sql`UPDATE series_follows SET state = ${state} WHERE series_id = 'a'`;
+    const before = await everything();
+    expect(before.follows).toContain(`a:${state}`);
+    expect((await undo(u)).status).toBe(409);
+    expect(await everything()).toEqual(before);
+  });
+
   it("an On deck Undo naming a book of another series refuses, and writes nothing", async () => {
     const { undo: u } = await (await decide("a", "a2", "on_deck")).json();
     const before = await everything();
@@ -288,6 +297,25 @@ describe("a stale decision is refused (AC-4)", () => {
     const { undo: u } = await (await decide("f", "f2", "skip")).json();
     expect((await undo(u)).status).toBe(200);
     expect((await undo(u)).status).toBe(409);
+  });
+});
+
+describe("the next book's words", () => {
+  it("are its own count when it has one, worked out from its pages when it has only those, and unknown under 50 pages", async () => {
+    await base();
+    const facts: [string, number | null, string | null, number | null][] = [
+      ["w1", 120_000, "stated", 400], ["w2", 90_000, "estimated", 400], ["w3", null, null, 300], ["w4", null, null, 49],
+    ];
+    for (const [s, words, source, pages] of facts) {
+      await series(s, [bk(s, 1, "read", "2026-01-01"), bk(s, 2, "to_read")]);
+      await sql`UPDATE books SET word_count = ${words}, word_count_source = ${source}, page_count = ${pages} WHERE id = ${`${s}2`}`;
+    }
+    const rows = await q.startedSeries(USER, DAY);
+    expect(rows.map((r) => [r.series_id, r.words, r.estimated])).toEqual([
+      ["w1", 120_000, false], ["w2", 90_000, true],
+      ["w3", 300 * 275, true], // the default 275 words a page
+      ["w4", null, false],
+    ]);
   });
 });
 

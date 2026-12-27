@@ -205,10 +205,12 @@ describe("the undo refuses once something has changed, and changes nothing", () 
     ["a book moved on", () => w.planMove(USER, "a", Q1, "2026-Q4")],
     ["a book it gave a status is planned again", () => w.placeInPlan(USER, "unlisted", "2028")],
     ["a To read book was finished in the quarter", () => w.saveBookStatus(USER, { bookId: "a", status: "read", finish: { on: "2026-12-19", precision: "exact" } })],
+    ["a To read book was given up", () => w.saveBookStatus(USER, { bookId: "a", status: "dnf" })],
     ["the Unlisted book was started", () => sql`UPDATE book_status SET status = 'reading' WHERE book_id = 'unlisted'`],
     ["the Unlisted book has a read", () => sql`INSERT INTO read_events (user_id, book_id, finished_on, finished_on_precision, format)
       VALUES (${USER}, 'unlisted', '2026-12-19', 'exact', 'text')`],
     ["the book with no status was rated", () => sql`UPDATE book_status SET rating = 4 WHERE book_id = 'bare'`],
+    ["the book with no status has a note", () => sql`UPDATE book_status SET notes = 'Start with the prologue' WHERE book_id = 'bare'`],
     ["the Parked book was queued to listen", () => sql`INSERT INTO listen_queue (book_id, position) VALUES ('parked', 1)`],
   ];
   for (const [name, change] of cases) {

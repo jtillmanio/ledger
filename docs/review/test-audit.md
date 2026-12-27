@@ -86,30 +86,35 @@ A tick does not mean a file was proven sound:
 - Files: `test/plan-acceptance.test.ts`; break at `src/db/writes.ts:2764`
 - Evidence: plan-acceptance's overage move has an overage in one year only. With the break: 15 passed, 0 failed (baseline 15 passed).
 - Fix: Seed overages in two years, move one, assert the other is untouched.
+- Fixed: PR #658, test/plan-acceptance.test.ts "moving one year's overage leaves another year's where it is"
 
 ### U2-undo-accept-year
 
 - Files: `test/plan-acceptance.test.ts`; break at `src/db/writes.ts:2505`
 - Evidence: plan-acceptance:126 has one accepted year only. With the break: 15 passed, 0 failed (baseline 15 passed).
 - Fix: Accept two years, undo one, assert the other survives.
+- Fixed: PR #658, test/plan-acceptance.test.ts "undoing one year's acceptance leaves another year's as it was"
 
 ### U2-undo-many-dnf
 
 - Files: `test/plan-place-many.test.ts`; break at `src/db/writes.ts:2384`
 - Evidence: plan-place-many tests a book read since, never one given up. With the break: 20 passed, 0 failed (baseline 20 passed).
 - Fix: Mark a placed book DNF before Undo and assert it stays.
+- Fixed: PR #658, test/plan-place-many.test.ts "a To read book was given up"
 
 ### U2-undo-many-notes
 
 - Files: `test/plan-place-many.test.ts`; break at `src/db/writes.ts:2397`
 - Evidence: plan-place-many:211 tests a rating given since, never a note. With the break: 20 passed, 0 failed (baseline 20 passed).
 - Fix: Add a note before Undo and assert it survives.
+- Fixed: PR #658, test/plan-place-many.test.ts "the book with no status has a note"
 
 ### U3-started-undo-follow
 
 - Files: `test/started-series.test.ts`; break at `src/db/writes.ts:5900`
 - Evidence: undo over a follow changed since. With the break: 19 passed, 0 failed (baseline 19 passed).
 - Fix: Change the follow before Undo and assert Undo refuses.
+- Fixed: PR #658, test/started-series.test.ts "an On deck Undo refuses once the series' follow has been set %s, and writes nothing"
 
 ### U4-mark-dead-issue
 
@@ -276,6 +281,7 @@ A tick does not mean a file was proven sound:
 - Files: `test/e2e/started-series.spec.ts`; break at `src/db/writes.ts:5709`
 - Evidence: started-series:198 says the end of On deck, but On deck is empty when it runs. With the break: 1 passed, 0 failed (baseline 1 passed).
 - Fix: Seed a book already On deck so "end of On deck" differs from the front.
+- Fixed: PR #658, test/started-series.test.ts "On deck on A puts book 2 at the end of On deck, sets A reading and takes A off the list; its Undo puts back all three" (the test already caught it)
 
 ### E2-suggest-least-room
 
@@ -332,12 +338,14 @@ A tick does not mean a file was proven sound:
 - Files: `test/plan-acceptance.test.ts`; break at `src/db/writes.ts:2497`
 - Evidence: plan-acceptance:106 accepts twice with the same total. With the break: 15 passed, 0 failed (baseline 15 passed).
 - Fix: Change the plan between two accepts and expect the new total.
+- Fixed: PR #658, test/plan-acceptance.test.ts "accepting again after the plan has grown stores the year's new total, and the year reads settled"
 
 ### U2-accept-fits
 
 - Files: `test/plan-acceptance.test.ts`; break at `src/db/writes.ts:2494`
 - Evidence: plan-acceptance:140 uses an empty year, so the fits check itself may be untested. With the break: 15 passed, 0 failed (baseline 15 passed).
 - Fix: Accept an over-capacity quarter and expect the refusal.
+- Fixed: PR #658, test/plan-acceptance.test.ts "has nothing to accept though one of its quarters is over-full: 409, and no row"
 
 ### U2-added-eastern
 
@@ -380,6 +388,7 @@ A tick does not mean a file was proven sound:
 - Files: `test/plan-acceptance.test.ts`; break at `src/db/queries.ts:2750`
 - Evidence: the rebalance sheet's read has an overage in one year only. With the break: 15 passed, 0 failed (baseline 15 passed).
 - Fix: Seed overages in two years and assert only one is read.
+- Fixed: PR #658, test/capacity.test.ts "plan_overage_on rules the quarter you're in at its days left: 300k fits a whole quarter, not December's 31 days" (the test already caught it) and test/plan-acceptance.test.ts "moving one year's overage leaves another year's where it is"
 
 ### U2-page-suggest-past
 
@@ -500,6 +509,7 @@ A tick does not mean a file was proven sound:
 - Files: `test/started-series.test.ts`, `test/started-series-screens.test.tsx`; break at `etl/views.sql:1168`
 - Evidence: words of the next book. With the break: 26 passed, 0 failed (baseline 26 passed).
 - Fix: Assert the next book's words for a counted and a page-only book.
+- Fixed: PR #658, test/started-series.test.ts "are its own count when it has one, worked out from its pages when it has only those, and unknown under 50 pages"
 
 ### U4-catalog-year
 

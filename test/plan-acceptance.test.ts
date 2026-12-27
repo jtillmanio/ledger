@@ -86,6 +86,13 @@ const sequence = async (year: number) => (await sql<{ book_id: string }[]>`
 const acceptances = () => sql<{ year: number; accepted_at: Date; accepted_total: string }[]>`
   SELECT year, accepted_at, accepted_total FROM plan_acceptance ORDER BY year`;
 
+/** One more book, to read, planned at `period`. */
+async function planned(id: string, words: number, period: string, ordinal: number | null) {
+  await sql`INSERT INTO books (id, title, word_count, word_count_source) VALUES (${id}, ${`Book ${id.toUpperCase()}`}, ${words}, 'stated')`;
+  await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${USER}, ${id}, 'to_read')`;
+  await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${USER}, ${id}, ${period}, ${ordinal})`;
+}
+
 const post = (body: unknown) => route.POST(new Request("http://x/api/plan/rebalance", { method: "POST", body: JSON.stringify(body) }));
 const del = (body: unknown) => route.DELETE(new Request("http://x/api/plan/rebalance", { method: "DELETE", body: JSON.stringify(body) }));
 const get = (query: string) => route.GET(new Request(`http://x/api/plan/rebalance?${query}`));
@@ -129,6 +136,31 @@ describe("accepting a stretch year (AC-1, AC-2)", () => {
     expect(await q.planDecision(USER, 2027)).toMatchObject({ state: "over", acceptedAt: null, acceptedTotal: null });
   });
 
+  it("accepting again after the plan has grown stores the year's new total, and the year reads settled", async () => {
+    await w.acceptStretch(USER, 2027);
+    await planned("k", 150_000, "2027-Q4", 2);
+    expect((await q.planDecision(USER, 2027)).state).toBe("over");
+
+    const res = await post({ action: "accept", year: 2027 });
+    expect(res.status).toBe(200);
+    expect((await res.json()).acceptance).toMatchObject({ year: 2027, acceptedTotal: 3_735_000 });
+    expect((await acceptances()).map((r) => [r.year, Number(r.accepted_total)])).toEqual([[2027, 3_735_000]]);
+    expect(await q.planDecision(USER, 2027)).toMatchObject({ state: "settled", acceptedTotal: 3_735_000 });
+  });
+
+  it("undoing one year's acceptance leaves another year's as it was", async () => {
+    await planned("m", 3_200_000, "2028", null);
+    const { undo } = await (await post({ action: "accept", year: 2027 })).json();
+    expect((await post({ action: "accept", year: 2028 })).status).toBe(200);
+    const [, kept] = await acceptances();
+    expect(kept.year).toBe(2028);
+
+    expect((await del({ undo })).status).toBe(200);
+    expect(await acceptances()).toEqual([kept]);
+    expect((await q.planDecision(USER, 2027)).state).toBe("over");
+    expect((await q.planDecision(USER, 2028)).state).toBe("settled");
+  });
+
   it("planAcceptance (TASK-067) reads the year's row alone: null before, the ISO date and the figure after", async () => {
     expect(await q.planAcceptance(2027)).toBeNull();
     await w.acceptStretch(USER, 2027);
@@ -140,6 +172,19 @@ describe("accepting a stretch year (AC-1, AC-2)", () => {
   it("a year that fits has nothing to accept: 409, and no row", async () => {
     const res = await post({ action: "accept", year: 2029 });
     expect(res.status).toBe(409);
+    expect(await acceptances()).toHaveLength(0);
+  });
+});
+
+describe("a year that fits, with books in it", () => {
+  it("has nothing to accept though one of its quarters is over-full: 409, and no row", async () => {
+    await planned("m", 900_000, "2028-Q1", 1);
+    const { year, quarters } = await q.planCapacity(USER, 2028);
+    expect(quarters[0].plannedWords).toBeGreaterThan(quarters[0].capacity);
+    expect(year.plannedWords).toBe(900_000);
+    expect(year.plannedWords).toBeLessThan(year.capacity);
+
+    expect((await post({ action: "accept", year: 2028 })).status).toBe(409);
     expect(await acceptances()).toHaveLength(0);
   });
 });
@@ -233,6 +278,18 @@ describe("moving the overage (AC-4)", () => {
 
     expect(await w.undoPlanMoves(USER, moves)).toBe(true);
     expect(await planRows()).toEqual(before);
+  });
+
+  it("moving one year's overage leaves another year's where it is", async () => {
+    // 2028-Q1: m fits and n crosses its rule, so 2028 has an overage of its own.
+    await planned("m", 700_000, "2028-Q1", 1);
+    await planned("n", 200_000, "2028-Q1", 2);
+    expect((await q.planOverage(USER, 2028)).books.map((b) => b.id)).toEqual(["n"]);
+
+    const moves = await w.moveOverage(USER, 2027, "on_deck");
+    expect(moves.map((m) => m.bookId).sort()).toEqual(["c", "d", "f"]);
+    expect(await quarter("2028-Q1")).toEqual(["m", "n"]);
+    expect(await quarter("on_deck")).toEqual(["c", "d", "f"]);
   });
 
   it("a book moved into a quarter joins its end; a book that moved on since refuses the whole undo, changing nothing", async () => {
