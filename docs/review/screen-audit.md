@@ -5,7 +5,8 @@ Every built screen against `design/mockups.html`, the feel pass and the UX floor
 wins follows `CLAUDE.md` § *Which document wins*. Nothing is fixed here.
 
 **Commit audited:** `266c378db305f250e0bea662a33c78db5a74f76b` (2026-12-26). Areas 1 and 2 were finished off at
-`49f3256528c87f48f3783b6147339c243933295f` (2026-12-26).
+`49f3256528c87f48f3783b6147339c243933295f` (2026-12-26), and area 3 at
+`80a93779f35f18ef24e468468aefd4d6862afaca` (2026-12-27).
 
 One area a session. Findings keep their IDs; an area audited later at a newer commit says so
 in the table. PRs #632 and #635, called open under areas 1 and 2, have since merged.
@@ -14,12 +15,12 @@ in the table. PRs #632 and #635, called open under areas 1 and 2, have since mer
 |---|---|---|---|
 | 1. Comics | dashboard, run list, run detail, Add issues, issue, status | **done in part**, twice, 2026-12-26: a short *Not checked* list is left | `266c378d`, `49f32565` |
 | 2. Books, daily use | dashboard, status, Library, Plan, book detail | **done in part**, twice, 2026-12-26: a short *Not checked* list is left | `266c378d`, `49f32565` |
-| 3. Books, the catalog | series, universes, authors, shelves, started, top, collection, coming out, add | **next**: its *Not checked* list. Done in part, 2026-12-26 | `315a4223` |
-| 4. Watch | dashboard, list, status, title and season sheets, franchises, shelves, people, add | **done in part**, 2026-12-26 (see *Not checked* there) | `e32040d3` |
+| 3. Books, the catalog | series, universes, authors, shelves, started, top, collection, coming out, add | **done in part**, twice, 2026-12-26 and 2026-12-27: a short *Not checked* list is left | `315a4223`, `80a93779` |
+| 4. Watch | dashboard, list, status, title and season sheets, franchises, shelves, people, add | **next**: its *Not checked* list. Done in part, 2026-12-26 | `e32040d3` |
 | 5. Shared | Inbox, Parked, Progress, Settings, Calibre, sign-in, the navigation | **done in part**, 2026-12-26 (see *Not checked* there) | `3893465f` |
 
-Every area has been looked at once, and areas 1 and 2 twice. What comes next is the *Not checked* lists of areas 3, 4 and 5, in that
-order, and turning the batches below into tasks. Books open on the development data again, so area 3 can now be finished there.
+Every area has been looked at once, and areas 1, 2 and 3 twice. What comes next is the *Not checked* lists of areas 4 and 5, in that
+order, and then turning the batches below into tasks.
 
 **Kinds.** *Bug*: broken, or fails the UX floor. *Drift*: works, but differs from the design
 that wins. *Judgment call*: the documents are silent or disagree, or the difference may be meant.
@@ -38,8 +39,8 @@ Each could become one task.
 | F. Small books fixes | SA-15, SA-17 to SA-19, SA-21 to SA-23, SA-67, SA-68, SA-70, SA-71 | Mostly one line of CSS or copy each | S |
 | G. Books status rows | SA-20, SA-24, SA-65 | One look for *Up next* rows, no title cut, and room for it on *In flight* | S |
 | H. Navigation and sheets | SA-25, SA-27, SA-52 | The navigation shows where you are, and a loading sheet holds the keyboard. All reach past one area | S |
-| I. Room for titles on a phone | SA-26, SA-36, SA-60, SA-66 | *Top books*, *Coming out*, Library and comics' *Ready, not queued* rows give the title the width. Goes well with G | S |
-| J. Small catalog fixes | SA-28, SA-30 to SA-32, SA-34 | One line of CSS or copy each, and a shelf's books open | S |
+| I. Room for titles on a phone | SA-26, SA-36, SA-60, SA-66, SA-80 | *Top books*, *Coming out*, a shelf, Library and comics' *Ready, not queued* rows give the title the width. Goes well with G | S |
+| J. Small catalog fixes | SA-30 to SA-32, SA-34, SA-75, SA-77 to SA-79, SA-81, SA-82 | Mostly one line of CSS or copy each, and a shelf's books open. SA-82 only if the owner agrees | S |
 | K. Page titles | SA-29 | Every page names itself in the browser tab, and a test holds it | S |
 | L. One total for a series | SA-33 | *Started* uses the series page's total. Changes `etl/views.sql` | S |
 | M. Small Watch fixes | SA-37 to SA-39, SA-42, SA-46 | One line of CSS or copy each. SA-42 is the same fault as SA-06 in B | S |
@@ -51,6 +52,8 @@ Each could become one task.
 | S. Tablet layouts | SA-53 | Settings in two columns and a back link on Calibre, as drawn | S |
 | T. Inbox number and note | SA-56, SA-58 | The navigation counts what the page counts, once its cost is checked, and the note names Watch | S |
 | U. Wrong publication years | SA-69 | The 11 wrong years corrected, a strange one reported on import, and BC printed | S |
+| V. Failed saves in the catalog | SA-28, SA-72, SA-76 | What a failed save says and shows. Do it after or with TASK-372, which changes the same calls | S |
+| W. *Coming out* says where a book is | SA-73, SA-74 | Only what the owner decides | S |
 
 **Decided by the owner, 2026-12-26:** SA-10 says *Start*; SA-11 stays as it is for now; SA-12, comics
 get a *Stopped* group; SA-20, both kinds of row look the same; SA-23, *Place them* shrinks to match; SA-24,
@@ -63,9 +66,9 @@ and link to the shows; SA-41 and SA-43, the outline is `--faint-deco`; SA-56, th
 counts, if its cost allows; SA-58, the note names Watch; SA-59, the number is in the button's name.
 
 A, C, H, K, N, P and R reach past one area. Every area has now been looked at, so they can be sized. B, F, G, H, I, J, M to P, R,
-S and TASK-330 can all touch `src/app/globals.css`, in different rules.
+S, TASK-330 and TASK-331 can all touch `src/app/globals.css`, in different rules.
 
-**Waiting for the owner:** nothing.
+**Waiting for the owner:** SA-73, SA-74 and SA-82, from the second pass over the books catalog. Each has a suggestion.
 
 ## 1. Comics
 
@@ -455,7 +458,8 @@ the four widths. It found SA-13 to SA-24. ui-verifier did not run then.
 
 ## 3. Books, the catalog
 
-Audited at `315a42234d41929a06cf9f3d093c7305dbe31923`. SA-01 (the plain 404) and SA-02 (no error page) reach
+Audited at `315a42234d41929a06cf9f3d093c7305dbe31923`, and its *Not checked* list at `80a93779f35f18ef24e468468aefd4d6862afaca`.
+SA-01 (the plain 404) and SA-02 (no error page) reach
 here too: a wrong series, universe, author or shelf address shows the 404, and `/books/add` has no
 `error.tsx`. Every other route here has one.
 
@@ -494,14 +498,53 @@ four. *Rank it*, the month and the ⋯ take the rest. Titles elsewhere wrap; the
 - Files: `src/components/TopBooks.tsx` (lines 57 to 75), `src/app/globals.css` (`.qtitle`, `.toprank`).
 - Open work on these files: TASK-237 and TASK-372 (Ready) change `TopBooks.tsx`; TASK-330 may change `src/app/globals.css`.
 
+**SA-76 · Bug · A ranking that didn't save leaves half a question.** In *Rank it*, after the last pick, the second book's card goes and a
+lone *or* is left beside the first, over *That didn't save*, *Try again* and *Skip*. It looks the same for a moment while any ranking saves.
+- Expected: both cards stay, or neither does.
+- Files: `src/components/ThisOrThat.tsx` (lines 112 to 117: *or* is always drawn, the second card only while a pick is left).
+- Open work on these files: TASK-236 (Ready) reuses this sheet for songs; TASK-372 (Ready) changes `RankSorter.tsx`, which sends the save.
+
+**SA-77 · Drift · *Top books* with nothing read isn't the usual panel.** It is a bare line and a button on the page. The other empty books
+screens looked at put them in a raised panel. Seen in CI's pictures at 1024 and 1280px.
+- Expected: `docs/04-design.md` § 10, *an empty slate is a `--raise` panel*.
+- Files: `src/components/TopEmpty.tsx`, `src/app/books/top/page.tsx`, `src/app/globals.css` (`.top-empty`).
+- Open work on these files: TASK-330 and TASK-331 may change `src/app/globals.css`.
+
 ### Coming out (`/books/releases`)
 
 **SA-36 · Judgment call, decided: move the date · The date squeezes the title on a phone.** At 360px a row with a full date leaves the title
 about 65px: *E2E Book 2* takes two lines and *E2E Date Moved* three. Nothing is cut. The mockup (`releases`)
 draws the date beside the title, but with short dates such as *9 Dec*.
+- On real data titles break inside a word, at 360 and 390px: *Brotherho/od*, *Forgott/en*, *Ome/ga Cany/on* (`.rel-row .rb`).
 - Decided: below 768px put the date under the title, as SA-24 does with the word count.
 - Files: `src/app/books/releases/page.tsx`, `src/app/globals.css`.
 - Open work on these files: TASK-330 may change `src/app/globals.css`.
+
+**SA-72 · Bug · A dropped connection shows the browser's own words.** *Use Hardcover's date* says *Not saved: Failed to fetch*, and
+*Remove* in a row's ⋯ says *Not removed: Failed to fetch*. The words written for this, *couldn't reach the server*, can't appear: a
+dropped connection is an error with a message of its own, and that message is shown.
+- Expected: *Not saved: couldn't reach the server*, as the code means to say.
+- Files: `src/components/HardcoverDate.tsx` (line 54), `src/components/GotIt.tsx` (line 79), `src/components/releasesCall.ts`.
+- Open work on these files: TASK-372 (Ready) changes `releasesCall.ts` and may fix this; it doesn't name the other two.
+
+**SA-73 · Judgment call · A book on *Coming out* says it is on Someday.** Open *A Court of Forgotten Melody* from the list: the sheet has a
+*Someday* badge, *To read* is pressed, and the only date is *2027*. The list says *12 Jan 2027*. The mockup's notes for `releases` say a
+book there has no status, *not even Someday*. The sheet reads no status as *to read*, and doesn't read the release date at all.
+- Suggested: say *Coming out · 12 Jan 2027* where the badge says *Someday*, with no status pressed.
+- Files: `src/db/queries.ts` (`bookFacts`), `src/components/BookDetail.tsx` (`planWords`).
+- Open work on these files: TASK-322 (Ready) changes both; TASK-321 (Ready) changes `queries.ts`.
+
+**SA-74 · Judgment call · *Add to Coming out* is offered for books it won't add.** With *Coming out* chosen, a book already in the Library
+(*The Hobbit*, on Someday) still has *Add to Coming out* as its main button. Pressing it changes nothing, and a message then says why:
+*Already in your library*. D-162 decided that such a book gets nothing and that the message says so; it doesn't settle the button.
+- Suggested: on a book with a status, say where it is (*On Someday*) in place of the button.
+- Files: `src/components/BookSearch.tsx`, `src/components/AddBooks.tsx`.
+- Open work on these files: TASK-372 (Ready) changes both.
+
+**SA-75 · Drift · The empty panel touches the heading.** With nothing coming out, the panel sits 0 to 2px under *Coming out*, at every
+width. Series leaves a gap. The panel on *Started* when all is caught up is tight under its line too. Seen in CI's pictures.
+- Files: `src/app/books/releases/page.tsx`, `src/app/globals.css` (`.slate`).
+- Open work on these files: TASK-330 and TASK-331 may change `src/app/globals.css`.
 
 ### Collection (`/books/collection`)
 
@@ -511,6 +554,17 @@ there says nothing is lost because rows have no fill, but this heading has one.
 - Files: `src/app/globals.css` (`.group:has(.menu-wrap)`, `.ghead`).
 - Open work on these files: TASK-330 may change `src/app/globals.css`; TASK-321 (Ready) changes
   `CollectionList.tsx`.
+
+**SA-78 · Bug · Author links are too thin to tap.** Under *Not in a series*, *Andy Weir* is a link 59px wide and 17px high, at every
+width. Rows on *Want* use the same link. The floor is 24px. Author links on the other lists meet it.
+- Expected: `docs/04-design.md` § 10.
+- Files: `src/app/globals.css` (`.cp .plink`, line 2600).
+- Open work on these files: TASK-330 and TASK-331 may change `src/app/globals.css`.
+
+**SA-79 · Bug · The empty audiobook list tells you how to add paper.** *Own* with *Audiobook* chosen says *No audiobooks yet*, then *Paste a
+list into Physical copy, or choose I own it on paper*. Neither adds an audiobook. The title changes with the format; the text doesn't.
+- Files: `src/components/Collection.tsx` (`EMPTY.own`).
+- Open work on these files: TASK-321 (Ready) changes `Collection.tsx`, for the *Want* text.
 
 ### Shelves (`/books/shelves`)
 
@@ -524,6 +578,24 @@ On the series, author, universe, *Top books* and *Collection* pages the title is
 shows no link either, and nothing found says why.
 - Decided: link the title, as the other lists do.
 - Files: `src/components/ShelfBooks.tsx` (line 97).
+- Open work on these files: TASK-372 (Ready) changes `ShelfBooks.tsx`.
+
+**SA-80 · Bug · Titles on a shelf are cut on a phone.** On *The Dark Tower*, four are cut at 360px and two at 390px, among them
+*Everything's Eventual: 14 Dark Tales* and *The Wind Through the Keyhole*. It is the same one-line rule as SA-26 and SA-65.
+- The change: let the title wrap. Do it with SA-34, which makes it a link.
+- Files: `src/components/ShelfBooks.tsx` (line 97), `src/app/globals.css` (`.qtitle`).
+- Open work on these files: TASK-372 (Ready) changes `ShelfBooks.tsx`; TASK-330 and TASK-331 may change `src/app/globals.css`.
+
+**SA-81 · Drift · A shelf's book with no cover is an empty box.** *The Green Mile* and *You Like It Darker* have a blank box, black in dark.
+Library, *Collection* and *Coming out* rows show initials there, and the mockup (`shelves`) draws them (*DOT*, *TWL*).
+- Files: `src/components/ShelfBooks.tsx` (line 95: `Cover`, where the other lists use `RowCover`).
+- Open work on these files: TASK-372 (Ready) changes `ShelfBooks.tsx`.
+
+**SA-82 · Judgment call · Two buttons with one name.** The shelf *The Dark Tower* holds a book called *The Dark Tower*, so two ⋯ buttons are
+both named *More for The Dark Tower*. One deletes the shelf; the other moves or removes the book. Only a screen reader or voice control
+meets this, and only on a shelf named like one of its books.
+- Suggested: name the first *More for the shelf The Dark Tower*.
+- Files: `src/components/ShelfBooks.tsx` (line 190).
 - Open work on these files: TASK-372 (Ready) changes `ShelfBooks.tsx`.
 
 ### Started series and series pages
@@ -576,27 +648,50 @@ comment in `items.ts` says so for universes, so it is taken as meant.
 
 ### How it was checked
 
+**First pass**, at `315a4223`:
 - **ui-verifier ran and signed in**, from the worktree, on the **development** data. It stopped every save before
   it left the browser, so it saw failed saves only and changed nothing.
-- **The development database is behind the code.** *Coming out* and *Collection* fail there, and so does opening a book,
-  because the newest tables and columns are missing. It was left alone: bringing it up to date is the owner's call.
+- **The development database was behind the code.** *Coming out* and *Collection* failed there, and so did opening a book,
+  because the newest tables and columns were missing. It was left alone: bringing it up to date is the owner's call.
 - Those screens were looked at in CI's pictures from the `main` run for the audited commit instead (made-up
   books): *Coming out* and *Collection* at 360, 768 and 1280px, and dark at 1280px.
 - A throwaway browser spec was not possible: every test database was taken by another worktree.
 - Each finding was then confirmed in the code.
 
+**Second pass**, at `80a93779`, for what the first left:
+- **ui-verifier ran and signed in**, from the worktree, on the **development** data. *Coming out*, *Collection* and the book sheet open there
+  now. The new findings come from there, SA-75 and SA-77 aside, and each was then confirmed in the code.
+- **Three things were saved for real and undone:** *Got it* on *Out of the Ashes*, *Skip* on *Red Rising Saga*, and moving *Carrie* on *The
+  Dark Tower* shelf. Each screen was back as it was after a reload; the rows underneath were not compared. Two Hardcover searches also
+  left their answers in the cache. Every other save was stopped before it left the browser.
+- The session looked at about 25 of its pictures, and about 45 of CI's from the audited code (made-up books) for the empty and
+  error states, where SA-75 and SA-77 were seen. The rest were looked at by ui-verifier or measured only.
+- *All* series took 5 to 11 seconds on the development server. A production build with 758 made-up series on the **test** database opened
+  it in 0.4 to 0.6 seconds, so it is not a finding. It wasn't timed on the deployed site.
+
+**What held on real data:**
+- At all four widths, light and dark, no screen scrolls sideways, and there were no console errors. The hydration warning didn't come back:
+  17 pages were loaded twice.
+- Every *Sort* on *Coming out* reorders the list. *Check dates*, with a made-up answer, says *No dates changed*.
+- The book sheet, opened from four screens, takes focus, keeps Tab inside, closes on Esc and returns focus and the address.
+- *Add a book* over *Coming out*: *By hand*, a missing date, *No date yet*, a failed add, and a button that says why it is off. A real
+  Hardcover search works. Nothing found, an error and a busy Hardcover, all made up in the browser, read well.
+- After a failed save the old value is back, SA-28, SA-72 and SA-76 aside. Offline says so on four screens and changes nothing.
+- The ⋯ that show on hover also show on keyboard focus, and always on touch. Reduced motion stops all movement. A failed move, by mouse or
+  keyboard, goes back and is announced.
+- The empty and error states of Series, Universes, a shelf and the series, universe and author pages match the design in CI's pictures.
+
+**Taken as meant:** *Coming out* takes a book that is already out and says *Out since 1990* (a comment in `release-date.ts`).
+
 ### Not checked
 
-- *Coming out*, *Collection* and the book sheet's contents with your real data, and both screens at 390px;
-- the *Add a book* sheet over *Coming out*, *Got it* and *Check dates* in use;
-- a real Hardcover search: its results, and finding nothing;
-- *Started*, Series, *Top books*, a universe and a shelf when empty (CI has pictures; they were not looked at);
-- saving anything: only failed saves were tried;
-- error pages other than those the old database caused;
-- offline, hover, motion and dragging to reorder;
-- the full list of 758 series, beyond measuring it;
-- 768px and dark were mostly measured, not looked at;
-- one hydration warning, seen once on two pages and not again.
+- a real Hardcover search that finds nothing: a nonsense title still returned four books;
+- *Got it* on *Collection*, as nothing is wanted on development, and a second page of it;
+- adding to a year, a quarter or a shelf from *Add a book*;
+- following from an author or universe page, and any save that works beyond the three above;
+- failed saves at 1280px, other than moves;
+- error pages on real data (CI's pictures were looked at);
+- loading skeletons: roadmap 6.39 (TASK-331) compares them with their screens.
 
 ## 4. Watch
 
