@@ -388,7 +388,7 @@ A tick does not mean a file was proven sound:
 - Files: `test/plan-acceptance.test.ts`; break at `src/db/queries.ts:2750`
 - Evidence: the rebalance sheet's read has an overage in one year only. With the break: 15 passed, 0 failed (baseline 15 passed).
 - Fix: Seed overages in two years and assert only one is read.
-- Fixed: PR #658, test/capacity.test.ts "plan_overage_on rules the quarter you're in at its days left: 300k fits a whole quarter, not December's 31 days" (the test already caught it)
+- Fixed: PR #658, test/capacity.test.ts "plan_overage_on rules the quarter you're in at its days left: 300k fits a whole quarter, not December's 31 days" (the test already caught it) and test/plan-acceptance.test.ts "moving one year's overage leaves another year's where it is"
 
 ### U2-page-suggest-past
 

@@ -8811,7 +8811,7 @@ it is converted.
     `docs/review/test-audit.md` makes at least one test fail, and every test
     passes without it.
 
-- ☐ 6.66 **The plan and follow tests catch a break** · M. From the test audit
+- ☑ 6.66 **The plan and follow tests catch a break** · M. From the test audit
   (`docs/review/test-audit.md`), agreed by the owner 2026-12-26. Undoing one
   accepted year can delete them all, and undoing a batch can delete a book given
   up or noted since, and no test in these files fails. Nothing on screen changes.
