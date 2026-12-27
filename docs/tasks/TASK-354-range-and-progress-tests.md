@@ -1,14 +1,14 @@
 ---
 id: TASK-354
 title: 6.64 The range-marking and issue-progress tests catch a break
-status: Ready
+status: In progress
 depends_on: []
 size: M
 model: sonnet
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: d899109f
 ---
 
 # TASK-354 — 6.64 The range-marking and issue-progress tests catch a break
@@ -45,10 +45,10 @@ A range marked with wrong dates, or a mark on a removed issue or run, fails a te
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim): For each finding listed, applying the break named in `docs/review/test-audit.md` makes at least one test fail, and every test passes without it.
-- [ ] AC-2: The Review log has one line per finding in the table: its ID, the test that fails with the break, and that the test passes once the break is restored.
+- [x] AC-1 (roadmap **Check:**, verbatim): For each finding listed, applying the break named in `docs/review/test-audit.md` makes at least one test fail, and every test passes without it.
+- [x] AC-2: The Review log has one line per finding in the table: its ID, the test that fails with the break, and that the test passes once the break is restored.
 - [ ] AC-3: Each finding's entry in `docs/review/test-audit.md` has a `- Fixed:` line naming the PR and that test.
-- [ ] AC-4: The diff changes no app code, unless a new test fails on unbroken code. That is a real bug: a small fix goes in this PR and is named under **What**; a larger one is a follow-up.
+- [x] AC-4: The diff changes no app code, unless a new test fails on unbroken code. That is a real bug: a small fix goes in this PR and is named under **What**; a larger one is a follow-up.
 
 ## Out of scope
 
@@ -79,9 +79,61 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 _Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
 
+_Approved by the owner at the invocation (2026-12-26: "approve plan with recommendations", confirmed for this task). Run on Opus though the task says sonnet: the owner asked for this session to run it end to end._
+
+**Steps.**
+1. Make all 12 breaks at once and run the whole vitest suite, then restore. A break an existing test already catches gets no new test, only its line in the Review log.
+2. Write the missing tests (below). They pass on unbroken code.
+3. Make each break alone, run the file that covers it, see an assertion fail, restore the file; then run every touched file on the restored code.
+4. `verify.full`, PR, `Fixed:` lines, reviews, close-out.
+
+**Files.** `test/range-marking.test.ts`, `test/placement-progress.test.ts`, `test/bulk-insert.test.ts`, `test/range-sheet.test.tsx`, `docs/review/test-audit.md` (`Fixed:` lines); at close-out `docs/05-roadmap.md` and `docs/06-tasklist.md` (ticks). No `src/` or `etl/` change (AC-4). `test/batch-sheet.test.tsx` isn't needed: both sheets render the one `RangeForm`.
+
+**Test strategy.**
+
+| Finding | File | Test |
+|---|---|---|
+| U4-mark-dead-issue, U4-mark-dead-run | placement-progress | POST for a placement of a soft-deleted issue, and of a soft-deleted run: 404, no row |
+| U4-range-401 | range-marking | the route handler with no user: 401, no row (`src/proxy.ts` refuses only a request with no cookie) |
+| U4-spread-middle | range-marking | four placements over 30 days: every date, evenly spaced |
+| U4-spread-one | range-marking | one placement, from before to: dated to |
+| U4-spread-order | range-marking | placements whose ids run against their sequence: dates follow the sequence |
+| U4-rule-scoped | bulk-insert | *Always use* with a run-scoped rule there: the any-run rule is written, the scoped one unchanged |
+| U4-get-order | bulk-insert | GET of a run whose ids run against its sequence: reading order |
+| U4-match-removed | bulk-insert | the review of an issue removed from one of its two runs: *Already in 1 run* |
+| U4-sheet-dates, U4-sheet-spread-from | range-sheet | *Pick a date* sends date; *Spread over a range* sends different from and to |
+| U4-scroll-press | range-sheet | a press that moves over 10px, and one the browser cancels: no sheet |
+
+**Test-audit findings.** The 12 above; no app code changes, so none beside them.
+
+**Risks / open questions.** None. A new test that fails on unbroken code is a real bug, handled by AC-4.
+
+**Size check.** 4 test files and docs, no schema, no UI change: fine whole.
+
+**Follow-ups.** None found in planning.
+
 ## Review log
 
 _Filled by /implement-task. One line per round._
+
+Step 1, the breaks at once over the whole vitest suite (2026-12-27; U4-sheet-spread-from is left out, because it edits a line U4-sheet-dates deletes): 13 tests failed, all of them this task's. No test elsewhere caught any of these breaks, so all 12 findings needed one.
+
+Each break made alone in the file its test covers, the test seen to fail, the file restored and the test seen to pass:
+
+- U4-mark-dead-issue: `test/placement-progress.test.ts` "will not mark a placement whose %s is removed, and writes nothing" (the issue case): fails with the break, passes restored.
+- U4-mark-dead-run: `test/placement-progress.test.ts` "will not mark a placement whose %s is removed, and writes nothing" (the run case): fails with the break, passes restored.
+- U4-range-401: `test/range-marking.test.ts` "answers 401 without a valid session, and writes nothing": fails with the break, passes restored.
+- U4-rule-scoped: `test/bulk-insert.test.ts` "a rule for one run doesn't stand in for the any-run rule: that is written, the run's own unchanged": fails with the break, passes restored.
+- U4-sheet-dates: `test/range-sheet.test.tsx` "Pick a date sends the day picked" and "Spread over a range sends the day started and the day finished, each as itself": fails with the break, passes restored.
+- U4-sheet-spread-from: `test/range-sheet.test.tsx` "Spread over a range sends the day started and the day finished, each as itself": fails with the break, passes restored.
+- U4-spread-middle: `test/range-marking.test.ts` "spreads four placements evenly: every date between the two, not only the ends": fails with the break, passes restored.
+- U4-spread-one: `test/range-marking.test.ts` "spreads one placement onto the day it was finished, not the day it was started": fails with the break, passes restored.
+- U4-spread-order: `test/range-marking.test.ts` "spreads in reading order when the placements' ids run the other way": fails with the break, passes restored.
+- U4-get-order: `test/bulk-insert.test.ts` "answers GET in reading order when the placements' ids run the other way": fails with the break, passes restored.
+- U4-match-removed: `test/bulk-insert.test.ts` "doesn't count a run the issue was removed from among those it's already in": fails with the break, passes restored.
+- U4-scroll-press: `test/range-sheet.test.tsx` "a press that %s opens no sheet" (both cases, a scroll and a press the browser takes over): fails with the break, passes restored.
+
+U4-range-401 fails on the write itself: with the guard gone, the handler goes on to insert a row with no user, which the database refuses, so the awaited 401 never comes. All 12 pass on unbroken code, so AC-4's exception wasn't needed.
 
 ## Blocked
 

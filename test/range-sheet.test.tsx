@@ -81,6 +81,13 @@ const hoverOn = (el: Element) => act(async () => {
 const key = (target: EventTarget, k: string, init: KeyboardEventInit = {}) => act(async () => {
   target.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true, ...init }));
 });
+/** Types a day into the sheet's date field with this label. */
+const fillDay = (label: string, day: string) => act(async () => {
+  const input = [...dialog()!.querySelectorAll("label")]
+    .find((l) => l.querySelector(".k")?.textContent === label)!.querySelector("input")!;
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, day);
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+});
 /** The row body: a click there is not a click on the checkbox. */
 const body = (n: number) => row(n).querySelector(".ib")!;
 const openRowMenu = async (n: number) => {
@@ -195,6 +202,22 @@ describe("selecting a range by touch", () => {
     expect(dialog()).toBeNull();
   });
 
+  it.each([
+    ["moves as a scroll does", () => new PointerEvent("pointermove", { bubbles: true, pointerType: "touch", clientX: 20, clientY: 140 })],
+    ["the browser takes over", () => new PointerEvent("pointercancel", { bubbles: true, pointerType: "touch" })],
+  ])("a press that %s opens no sheet", async (_, interrupt) => {
+    pointer(false);
+    vi.useFakeTimers();
+    render(rows(12));
+    await act(async () => {
+      row(8).dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "touch", clientX: 20, clientY: 100 }));
+      vi.advanceTimersByTime(200);
+      row(8).dispatchEvent(interrupt());
+      vi.advanceTimersByTime(1000);
+    });
+    expect(dialog()).toBeNull();
+  });
+
   it("each row's menu offers Mark everything through here", async () => {
     pointer(false);
     render(rows(12, (_, at) => ({ completed: at < 2 })));
@@ -244,6 +267,31 @@ describe("the range sheet (UX floor, R1-11)", () => {
     await click(confirm);
     expect(fetchMock).not.toHaveBeenCalled();
     expect(dialog()).not.toBeNull();
+  });
+
+  it("Pick a date sends the day picked", async () => {
+    render(rows(10));
+    await openRowMenu(4);
+    await click(document.querySelector('[role="menuitem"]')!);
+    await click(dialog()!.querySelectorAll('input[type="radio"]')[1]);
+    await fillDay("Finished on", "2026-01-05");
+    await click(buttonNamed(dialog()!, "Mark 4 read")!);
+    expect(sent().map((s) => s.body)).toEqual([
+      { runId: "r", placementIds: [101, 102, 103, 104], mode: "date", date: "2026-01-05" },
+    ]);
+  });
+
+  it("Spread over a range sends the day started and the day finished, each as itself", async () => {
+    render(rows(10));
+    await openRowMenu(4);
+    await click(document.querySelector('[role="menuitem"]')!);
+    await click(dialog()!.querySelectorAll('input[type="radio"]')[2]);
+    await fillDay("Started on", "2026-01-01");
+    await fillDay("Finished on", "2026-01-31");
+    await click(buttonNamed(dialog()!, "Mark 4 read")!);
+    expect(sent().map((s) => s.body)).toEqual([
+      { runId: "r", placementIds: [101, 102, 103, 104], mode: "spread", from: "2026-01-01", to: "2026-01-31" },
+    ]);
   });
 
   it("traps Tab inside", async () => {

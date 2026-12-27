@@ -136,6 +136,12 @@ describe("the insert (AC-1)", () => {
     expect((await placementsOf("empty")).map((p) => p.issue_id)).toEqual(["thor-1966-335", "captain-america-1968-1"]);
   });
 
+  it("doesn't count a run the issue was removed from among those it's already in", async () => {
+    await sql`UPDATE run_issues SET deleted_at = now() WHERE run_id = 'other' AND issue_id = 'thor-1966-335'`;
+    const r = await review("empty", "Thor #335");
+    expect(r.rows[0].why).toBe("Already in 1 run. Volume year filled from your map.");
+  });
+
   it("counts expanded lines minus duplicates: the fixture paste says 9, and 9 are written", async () => {
     // The mockup's paste: 4 + 4 + 1 + 1 = 10 issues, Thor #337 already in the run
     // and #338-340 not (gone from the test run, never placed).
@@ -376,6 +382,16 @@ describe("the Always use switch (task 1.12, AC-3, AC-4)", () => {
     expect((await rules()).map((r) => r.year)).toEqual([1968]);
   });
 
+  it("a rule for one run doesn't stand in for the any-run rule: that is written, the run's own unchanged", async () => {
+    await sql`INSERT INTO volume_rules (series, run_id, year) VALUES ('Captain America', 'thor', 1968)`;
+    const { body } = await confirm({ [KEY]: "year:2004", [ALWAYS]: "year:2004" });
+    expect(body.rules).toEqual([{ series: "Captain America", year: 2004 }]);
+    expect(await rules()).toEqual([
+      { series: "Captain America", run_id: "thor", issue_from: null, issue_to: null, year: 1968 },
+      { series: "Captain America", run_id: null, issue_from: null, issue_to: null, year: 2004 },
+    ]);
+  });
+
   it("a forced failure in the insert's transaction leaves volume_rules unchanged", async () => {
     await sql`ALTER TABLE run_issues ADD CONSTRAINT boom_check CHECK (issue_id <> 'captain-america-2004-1') NOT VALID`;
     try {
@@ -470,6 +486,14 @@ describe("the route", () => {
     expect(body.run).toEqual({ id: "thor", title: "Simonson — Thor" });
     expect(body.placements).toHaveLength(13);
     expect(body.placements[1]).toMatchObject({ label: thor(331), removed: true, sequence: 2 });
+  });
+
+  it("answers GET in reading order when the placements' ids run the other way", async () => {
+    for (const n of [3, 2, 1]) {
+      await sql`INSERT INTO run_issues (run_id, sequence, issue_id) VALUES ('empty', ${n}, ${"thor-1966-" + (329 + n)})`;
+    }
+    const body = await (await route.GET(new Request("http://test/api"), params("empty"))).json();
+    expect(body.placements.map((p: Placement) => p.label)).toEqual([thor(330), thor(331), thor(332)]);
   });
 
   it("refuses a run that doesn't exist, an anchor from another run, and an empty list", async () => {
