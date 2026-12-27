@@ -8800,7 +8800,7 @@ it is converted.
     `docs/review/test-audit.md` makes at least one test fail, and every test
     passes without it.
 
-- ☐ 6.65 **The browser tests read what a press wrote** · M. From the test audit
+- ☑ 6.65 **The browser tests read what a press wrote** · M. From the test audit
   (`docs/review/test-audit.md`), agreed by the owner 2026-12-26. Several specs
   press a button and never read the saved row, so a Park saved as given up, or a
   watch logged on the wrong day, still passes. Nothing on screen changes.

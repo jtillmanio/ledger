@@ -208,6 +208,27 @@ test("a keyboard move keeps its new order after a reload (AC-4)", ONCE, async ({
   await expect(rows(page).nth(0)).toContainText(NOTES[MEMENTO.id]);
 });
 
+test("a note edited in place is saved on its title, and Remove from shelf takes that title alone off", ONCE, async ({ page }) => {
+  const held = () => db(async (sql) =>
+    (await sql`SELECT title_id, note FROM shelf_titles WHERE shelf_id = ${PAIRS.id} ORDER BY ordinal`).map((r) => ({ ...r })));
+  await page.goto(`/watch/shelves/${PAIRS.id}`);
+  const note = rows(page).nth(0).getByRole("button", { name: `Note on ${WEST.name}: ${NOTES[WEST.id]}` });
+  await hydrated(note);
+  await note.click();
+  const field = page.getByRole("textbox", { name: `Note on ${WEST.name}` });
+  await field.fill("Start with the maze.");
+  await field.press("Enter");
+  await expect(toast(page)).toContainText(`Saved the note on ${WEST.name}`);
+  expect(await held()).toEqual([
+    { title_id: WEST.id, note: "Start with the maze." }, { title_id: MEMENTO.id, note: NOTES[MEMENTO.id] },
+  ]);
+
+  await page.getByRole("button", { name: `More for ${MEMENTO.name}` }).click();
+  await page.getByRole("menuitem", { name: "Remove from shelf" }).click();
+  await expect(toast(page)).toContainText(`Removed ${MEMENTO.name} from ${PAIRS.name}`);
+  expect(await held()).toEqual([{ title_id: WEST.id, note: "Start with the maze." }]);
+});
+
 test("watch shelves meet the floor at every width, light and dark: no shelves, an empty shelf, a shelf and the picker drawn; every control real, named and ≥ 24px; axe and contrast clean (AC-5)", ONCE, async ({ page }, info) => {
   const floor = async (where: string, width: number) => {
     await expectNoHorizontalScroll(page);

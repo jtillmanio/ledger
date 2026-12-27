@@ -383,7 +383,9 @@ test("/watch/tv-1396/season/2 renders the full page, and a season the show doesn
   }
 });
 
-test("marking the season watched appends one watch_events row and the show's sheet moves on; again logs a rewatch (TASK-192, AC-4)", async ({ page }) => {
+test("marking the season watched appends one watch_events row and the show's sheet moves on; a pressed Watched sends nothing, again logs a rewatch (TASK-192, AC-4)", async ({ page }) => {
+  const posts: unknown[] = [];
+  page.on("request", (r) => { if (r.url().endsWith("/api/watch/status") && r.method() === "POST") posts.push(r.postDataJSON()); });
   expect(await seasonWatches(`${SHOW.id}-s2`)).toEqual([]);
   await page.goto("/watch/list");
   await openFrom(page, SHOW.name);
@@ -403,6 +405,12 @@ test("marking the season watched appends one watch_events row and the show's she
   await expect(dialog.getByRole("button", { name: "Mark season 2 watched again", exact: true })).toBeVisible();
   await expect(dialog.getByRole("list", { name: `Watches of ${SHOW.name} season 2` }).getByRole("listitem")).toHaveText([/^First watch · /]);
 
+  // A second tap, on the pressed Watched, once the first write is done (a write under way ignores every tap).
+  const pressed = dialog.getByRole("group", { name: `Status of ${SHOW.name} season 2` }).getByRole("button", { name: "Watched", exact: true });
+  await expect(pressed).toHaveAttribute("aria-pressed", "true");
+  await expect(pressed).not.toHaveAttribute("aria-disabled");
+  await pressed.click();
+
   // Back on the show's sheet, its progress and its row have moved on.
   await dialog.getByRole("link", { name: `Back to ${SHOW.name}` }).click();
   await expect(dialog.getByRole("heading", { level: 2, name: SHOW.name })).toBeVisible();
@@ -419,6 +427,9 @@ test("marking the season watched appends one watch_events row and the show's she
   expect(rows).toHaveLength(2);
   expect(rows[0].rewatch_of).toBeNull();
   expect(rows[1].rewatch_of).not.toBeNull();
+  // The server ignores a repeated mark, so the log alone can't show the second tap was held back: what was sent does.
+  const season = { seasonId: `${SHOW.id}-s2`, status: "watched" };
+  expect(posts).toEqual([season, { ...season, rewatch: true }]);
   await expect(dialog.getByRole("list", { name: `Watches of ${SHOW.name} season 2` }).getByRole("listitem"))
     .toHaveText([/^First watch · /, /^Rewatch · /]);
 

@@ -44,36 +44,42 @@ A tick does not mean a file was proven sound:
 - Files: `test/e2e/quarter-close.spec.ts`; break at `src/db/writes.ts:2700`
 - Evidence: quarter-close:203 presses Park but reads the database only after its Undo. With the break: 1 passed, 0 failed (baseline 1 passed).
 - Fix: Read book_status after Park, before pressing Undo, and expect parked.
+- Fixed: PR #655, test/quarter-close.test.ts "Park writes parked and removes the plan row, and the status route's undo of its change puts both back" (the test already caught it)
 
 ### E2-start-drops-plan
 
 - Files: `test/e2e/start-reading.spec.ts`; break at `src/db/writes.ts:453`
 - Evidence: start-reading:176 only compares the two books' plan rows, so both gone passes. With the break: 1 passed, 0 failed (baseline 1 passed).
 - Fix: Assert both plan rows still exist with their values, not only that they match.
+- Fixed: PR #655, test/reading-again.test.ts "starting a planned reread changes no figure: a read in Q1, and one to read in Q3" (the test already caught it)
 
 ### E3-second-tap
 
 - Files: `test/e2e/watch-list.spec.ts`, `test/e2e/watch-detail.spec.ts`; break at `src/components/TitleStatus.tsx:134, src/components/SeasonStatus.tsx:53`
 - Evidence: untested for seasons: a second tap on a pressed Watched must log no second watch (the film's guard is tested). With the break: 4 passed, 0 failed (baseline 4 passed). A second run of other likely files also passed.
 - Fix: Tap a pressed Watched on a season and title and count watch events.
+- Fixed: PR #655, test/e2e/watch-list.spec.ts "Watched on S2 from the list writes it on the day picked without a reload, the row's progress moves on, and the toast's Undo puts both back; S1's pressed Watched sends nothing (AC-3)" and test/e2e/watch-detail.spec.ts "marking the season watched appends one watch_events row and the show's sheet moves on; a pressed Watched sends nothing, again logs a rewatch (TASK-192, AC-4)"
 
 ### E3-shelf-row-edits
 
 - Files: `test/e2e/title-shelves.spec.ts`; break at `src/components/ShelfTitles.tsx:37, src/components/ShelfTitles.tsx:43`
 - Evidence: untested: Remove from shelf and the note edit on a title shelf's page. With the break: 5 passed, 0 failed (baseline 5 passed).
 - Fix: Drive Remove from shelf and the note edit, then read the database.
+- Fixed: PR #655, test/e2e/title-shelves.spec.ts "a note edited in place is saved on its title, and Remove from shelf takes that title alone off"
 
 ### E3-title-controls
 
 - Files: `test/e2e/watch-list.spec.ts`, `test/e2e/watch-detail.spec.ts`; break at `src/components/TitleStatus.tsx:161, src/components/TitleStatus.tsx:175, src/components/WatchWrite.tsx:57`
 - Evidence: untested: Dropped on a show, a title's own rating, and the toast when a write fails. With the break: 4 passed, 0 failed (baseline 4 passed).
 - Fix: Drive Dropped, the title rating and a failed write; read the database and toast.
+- Fixed: PR #655, test/e2e/watch-list.spec.ts "a show's Dropped and its own rating are saved, a second press takes Dropped back, and a write that fails says so with Retry"
 
 ### E3-watched-day
 
 - Files: `test/e2e/watch-list.spec.ts`, `test/e2e/watch-detail.spec.ts`; break at `src/components/TitleStatus.tsx:75`
 - Evidence: untested: the Watched on day picked in the list or sheet control must be the day logged. With the break: 4 passed, 0 failed (baseline 4 passed). A second run of other likely files also passed.
 - Fix: Pick a past day and assert that date on the watch event.
+- Fixed: PR #655, test/e2e/watch-list.spec.ts "Watched on S2 from the list writes it on the day picked without a reload, the row's progress moves on, and the toast's Undo puts both back; S1's pressed Watched sends nothing (AC-3)"
 
 ### U2-overage-move-year
 
@@ -319,6 +325,7 @@ A tick does not mean a file was proven sound:
 - Files: `test/e2e/watch-dashboard.spec.ts`; break at `src/app/watch/page.tsx:109`
 - Evidence: comment says three counts, this year's; only the dt labels are read, never the numbers. With the break: 1 passed, 0 failed (baseline 1 passed). A second run of other likely files also passed.
 - Fix: Assert the three numbers against seeded watches.
+- Fixed: PR #655, test/e2e/watch-dashboard.spec.ts "a show mid-way is in Now once and not in Up next; a show with every season watched is in neither (AC-1)"
 
 ### U2-accept-again-total
 
