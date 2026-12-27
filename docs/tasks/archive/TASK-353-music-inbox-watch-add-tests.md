@@ -1,7 +1,7 @@
 ---
 id: TASK-353
 title: 6.63 The music, inbox and watch-add tests catch a break
-status: Review
+status: Done
 depends_on: []
 size: M
 model: sonnet
@@ -134,7 +134,7 @@ Approved in advance by the owner in the `/implement-task` arguments, 2026-12-26 
 
 ## Review log
 
-Verify R1 PASS (tsc, lint, test:no-e2e; watch-add.spec.ts at w390-light and w360-light) | Spec R1 APPROVE | Audit R1 PASS (19 of 19 breaks caught, made again by the auditor) | CI R1 PASS | Close-out check APPROVE
+Verify R1 PASS (tsc, lint, test:no-e2e; watch-add.spec.ts at w390-light and w360-light) | Spec R1 APPROVE | Audit R1 PASS (19 of 19 breaks caught, made again by the auditor) | CI R1 PASS | Close-out check APPROVE | CI R2 PASS (docs only)
 
 Step 1, all 19 breaks at once over the whole vitest suite (2026-12-26): three tests failed. Two are U8-resolve-twice's. The third, `music-status.test.ts` "a listen's day is today, Eastern, when left out", catches U8-listen-today-utc only when the suite runs in the Eastern evening, so that finding still got a test with a fixed clock.
 
