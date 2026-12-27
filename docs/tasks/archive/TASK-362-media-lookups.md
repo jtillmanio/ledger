@@ -1,7 +1,7 @@
 ---
 id: TASK-362
 title: 6.74 A new medium is missed nowhere
-status: Review
+status: Done
 depends_on: []
 size: S
 model: sonnet
@@ -85,6 +85,7 @@ _Approved by the owner in session, 2026-12-26 ("approve plan with recommendation
 
 - Verify R1 PASS (6,062 vitest) | Schema R1 APPROVE | Spec R1 CHANGES (books' and comics' name and glyph pinned nowhere; plan's Files line not met) → fixed | Verify R2 PASS (6,064 vitest) | Spec R2 APPROVE | Audit R1 PASS (37 of 38 mutations caught; the survivor is on behaviour this task kept) | Claude's PR review: no issues.
 - CI: the run on `46d05c5f` was cancelled by the next push, with nothing failed. The run on `ace7de7a` PASS, every project on ten shards.
+- Close-out head 240eec06: CI PASS, Vercel PASS (docs only, the first preview serves it), drift merge as-is. Accepted under the owner's instruction to accept once the PR is green.
 - ui-verifier not run: it can't sign in from a worktree. Nothing on screen changes; the words and links are pinned by tests that also pass on the old code, and CI's browser specs cover `/progress` and the inbox.
 - Vercel: deployed `46d05c5f`; refused `ace7de7a` (tests only) for the account's daily limit of 100 deployments.
 
