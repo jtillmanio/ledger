@@ -35,15 +35,15 @@ Each could become one task.
 | G. Books status rows | SA-20, SA-24 | One look for *Up next* rows, and room for the title on *In flight* | S |
 | H. Navigation and sheets | SA-25, SA-27 | The tablet rail shows where you are, and a loading sheet holds the keyboard. Both reach past books | S |
 | I. Room for titles on a phone | SA-26, SA-36 | *Top books* and *Coming out* rows give the title the width. Goes well with G | S |
-| J. Small catalog fixes | SA-28, SA-30 to SA-32 | One line of CSS or copy each | S |
+| J. Small catalog fixes | SA-28, SA-30 to SA-32, SA-34 | One line of CSS or copy each, and a shelf's books open | S |
 | K. Page titles | SA-29 | Every page names itself in the browser tab, and a test holds it | S |
-| L. Catalog decisions | SA-33 to SA-35 | Only what the owner decides | S each |
+| L. One total for a series | SA-33 | *Started* uses the series page's total. Changes `etl/views.sql` | S |
 
 **Decided by the owner, 2026-12-26:** SA-10 says *Start*; SA-11 stays as it is for now; SA-12, comics
 get a *Stopped* group; SA-20, both kinds of row look the same; SA-23, *Place them* shrinks to match; SA-24,
-as Claude suggested, the word count moves under the title on a phone.
-
-**Waiting for the owner:** SA-33 to SA-36, each with a suggestion.
+as Claude suggested, the word count moves under the title on a phone. Area 3, each as Claude suggested: SA-33,
+the series page's total everywhere; SA-34, a shelf's books open; SA-35 stays as it is; SA-36, the date moves
+under the title on a phone.
 
 A, H and K reach past one area, so finish areas 4 and 5 before sizing them. B, F, G, H, I, J and TASK-330 can
 all touch `src/app/globals.css`, in different rules.
@@ -355,10 +355,10 @@ four. *Rank it*, the month and the ⋯ take the rest. Titles elsewhere wrap; the
 
 ### Coming out (`/books/releases`)
 
-**SA-36 · Judgment call · The date squeezes the title on a phone.** At 360px a row with a full date leaves the title
+**SA-36 · Judgment call, decided: move the date · The date squeezes the title on a phone.** At 360px a row with a full date leaves the title
 about 65px: *E2E Book 2* takes two lines and *E2E Date Moved* three. Nothing is cut. The mockup (`releases`)
 draws the date beside the title, but with short dates such as *9 Dec*.
-- Suggestion: below 768px put the date under the title, as SA-24 does with the word count.
+- Decided: below 768px put the date under the title, as SA-24 does with the word count.
 - Files: `src/app/books/releases/page.tsx`, `src/app/globals.css`.
 - Open work on these files: TASK-330 may change `src/app/globals.css`.
 
@@ -378,10 +378,10 @@ the box's label where the shelf's name should be.
 - Files: `src/components/ShelfBooks.tsx` (line 138), `src/components/InlineText.tsx` (line 100).
 - Open work on these files: TASK-372 (Ready) changes `ShelfBooks.tsx`.
 
-**SA-34 · Judgment call · Books on a shelf's page don't open.** The title there is plain text, and so is the author.
+**SA-34 · Judgment call, decided: link the title · Books on a shelf's page don't open.** The title there is plain text, and so is the author.
 On the series, author, universe, *Top books* and *Collection* pages the title is a link. The mockup (`shelves`)
 shows no link either, and nothing found says why.
-- Suggestion: link the title, as the other lists do.
+- Decided: link the title, as the other lists do.
 - Files: `src/components/ShelfBooks.tsx` (line 97).
 - Open work on these files: TASK-372 (Ready) changes `ShelfBooks.tsx`.
 
@@ -394,17 +394,17 @@ formatter rounds to the nearest thousand, so every screen that shows a word coun
 - Files: `src/lib/format.ts` (`formatWords`).
 - Open work on these files: none.
 
-**SA-33 · Judgment call · One series, two totals.** *Started* says *read 16 of 31* where the series' own page and
+**SA-33 · Judgment call, decided: the series page's total · One series, two totals.** *Started* says *read 16 of 31* where the series' own page and
 *Finish this series* say *16 / 33*. *Started* counts the books you have; the others use the total recorded for
 the series when there is one.
-- Suggestion: use the series page's total everywhere.
+- Decided: use the series page's total everywhere.
 - Files: `etl/views.sql` (`started_series()` and `series_progress`), `src/components/StartedSeries.tsx`.
 - Open work on these files: TASK-312 and TASK-372 (Ready) change `StartedSeries.tsx`.
 
-**SA-35 · Judgment call · Some failed saves offer *Retry* and some don't.** *Skip* and *On deck* on *Started*, and
+**SA-35 · Judgment call, decided: leave it · Some failed saves offer *Retry* and some don't.** *Skip* and *On deck* on *Started*, and
 *Got it* on *Coming out*, say *Couldn't save that.* in the row with no *Retry*. Following, renaming and *Collection*
 say so in a message with *Retry*. In every case the old value is back and the button can be pressed again.
-- Suggestion: leave it. The button is still there to press.
+- Decided: leave it. The button is still there to press.
 - Files: `src/components/StartedSeries.tsx` (line 24), `src/components/GotIt.tsx` (line 55).
 - Open work on these files: TASK-312 and TASK-372 (Ready) change `StartedSeries.tsx`.
 
