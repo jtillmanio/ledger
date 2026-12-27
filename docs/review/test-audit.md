@@ -110,54 +110,63 @@ A tick does not mean a file was proven sound:
 - Files: `test/placement-progress.test.ts`; break at `src/app/api/progress/issue/route.ts:55`
 - Evidence: a placement of a deleted issue can be marked. With the break: 16 passed, 0 failed (baseline 16 passed).
 - Fix: Mark a placement of a soft-deleted issue and expect refusal.
+- Fixed: PR #649, test/placement-progress.test.ts "will not mark a placement whose %s is removed, and writes nothing"
 
 ### U4-mark-dead-run
 
 - Files: `test/placement-progress.test.ts`; break at `src/app/api/progress/issue/route.ts:56`
 - Evidence: a placement of a deleted run can be marked. With the break: 16 passed, 0 failed (baseline 16 passed).
 - Fix: Mark a placement of a soft-deleted run and expect refusal.
+- Fixed: PR #649, test/placement-progress.test.ts "will not mark a placement whose %s is removed, and writes nothing"
 
 ### U4-range-401
 
 - Files: `test/range-marking.test.ts`; break at `src/app/api/progress/range/route.ts:23`
 - Evidence: the range mark answers without a session. With the break: 25 passed, 0 failed (baseline 25 passed).
 - Fix: Post without a session and expect 401 and no rows. Check what src/proxy.ts already covers.
+- Fixed: PR #649, test/range-marking.test.ts "answers 401 without a valid session, and writes nothing"
 
 ### U4-rule-scoped
 
 - Files: `test/bulk-insert.test.ts`; break at `src/db/writes.ts:1590`
 - Evidence: a run-scoped rule stops Always use writing. With the break: 30 passed, 0 failed (baseline 30 passed).
 - Fix: Save Always use with a run-scoped rule present; assert that rule is unchanged.
+- Fixed: PR #649, test/bulk-insert.test.ts "a rule for one run doesn't stand in for the any-run rule: that is written, the run's own unchanged"
 
 ### U4-sheet-dates
 
 - Files: `test/range-sheet.test.tsx`, `test/batch-sheet.test.tsx`; break at `src/components/RangeSheet.tsx:74, src/components/RangeSheet.tsx:74`
 - Evidence: the range sheet sends no date and no span. With the break: 32 passed, 0 failed (baseline 32 passed).
 - Fix: Assert the request body carries date, and from and to.
+- Fixed: PR #649, test/range-sheet.test.tsx "Pick a date sends the day picked" and "Spread over a range sends the day started and the day finished, each as itself"
 
 ### U4-sheet-spread-from
 
 - Files: `test/range-sheet.test.tsx`, `test/batch-sheet.test.tsx`; break at `src/components/RangeSheet.tsx:75`
 - Evidence: a spread is sent with the finish day as its start. With the break: 32 passed, 0 failed (baseline 32 passed).
 - Fix: Use different from and to and assert both.
+- Fixed: PR #649, test/range-sheet.test.tsx "Spread over a range sends the day started and the day finished, each as itself"
 
 ### U4-spread-middle
 
 - Files: `test/range-marking.test.ts`; break at `src/db/writes.ts:1472`
 - Evidence: every placement but the last is dated the start day. With the break: 25 passed, 0 failed (baseline 25 passed).
 - Fix: Assert every date across three or more placements.
+- Fixed: PR #649, test/range-marking.test.ts "spreads four placements evenly: every date between the two, not only the ends"
 
 ### U4-spread-one
 
 - Files: `test/range-marking.test.ts`; break at `src/db/writes.ts:1471`
 - Evidence: a one-placement spread gets the start day, not the finish day. With the break: 25 passed, 0 failed (baseline 25 passed).
 - Fix: Spread one placement with from before to; expect to.
+- Fixed: PR #649, test/range-marking.test.ts "spreads one placement onto the day it was finished, not the day it was started"
 
 ### U4-spread-order
 
 - Files: `test/range-marking.test.ts`; break at `src/db/writes.ts:1461`
 - Evidence: spread follows placement id, not reading order. With the break: 25 passed, 0 failed (baseline 25 passed).
 - Fix: Placements whose sequence opposes their ids; assert dates.
+- Fixed: PR #649, test/range-marking.test.ts "spreads in reading order when the placements' ids run the other way"
 
 ### U6-cs-author-change
 
@@ -496,12 +505,14 @@ A tick does not mean a file was proven sound:
 - Files: `test/bulk-insert.test.ts`; break at `src/db/queries.ts:2012`
 - Evidence: GET placements in id order. With the break: 30 passed, 0 failed (baseline 30 passed).
 - Fix: Placements whose sequence opposes their ids.
+- Fixed: PR #649, test/bulk-insert.test.ts "answers GET in reading order when the placements' ids run the other way"
 
 ### U4-match-removed
 
 - Files: `test/bulk-insert.test.ts`; break at `src/db/queries.ts:2027`
 - Evidence: the review counts runs the issue was removed from. With the break: 30 passed, 0 failed (baseline 30 passed).
 - Fix: Remove a placement, review again, expect that run absent.
+- Fixed: PR #649, test/bulk-insert.test.ts "doesn't count a run the issue was removed from among those it's already in"
 
 ### U4-max-suggestions
 
@@ -568,6 +579,7 @@ A tick does not mean a file was proven sound:
 - Files: `test/range-sheet.test.tsx`; break at `src/components/IssueRow.tsx:222, src/components/IssueRow.tsx:348`
 - Evidence: a scroll starting on a row opens the range sheet. With the break: 24 passed, 0 failed (baseline 24 passed).
 - Fix: Move the pointer or cancel it, advance time, expect no sheet.
+- Fixed: PR #649, test/range-sheet.test.tsx "a press that %s opens no sheet"
 
 ### U4-search-removed
 

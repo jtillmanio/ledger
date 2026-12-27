@@ -8001,6 +8001,10 @@ it is converted.
   *From the architecture review (owner, 2026-12-26, D-282):* **after 6.79 and
   6.80**, so that this change is spread over small modules instead of two very
   large files.
+  *From TASK-354 (6.64, PR #649):* with `user_id` gone, a route's own 401 is all
+  that keeps a request with a bad session from the rows (today its missing user
+  matches none). The range undo, `DELETE /api/progress/range`, has no test for
+  that; check the other writes for the same gap.
   **Check:** the migration ships `drizzle/down/<tag>.sql` and passes an
   up → down → up test on the TEST database; a vitest over the fixture data
   shows every view returns the same rows before and after, less the
@@ -8783,7 +8787,7 @@ it is converted.
     `docs/review/test-audit.md` makes at least one test fail, and every test
     passes without it.
 
-- ☐ 6.64 **The range-marking and issue-progress tests catch a break** · M. From the
+- ☑ 6.64 **The range-marking and issue-progress tests catch a break** · M. From the
   test audit (`docs/review/test-audit.md`), agreed by the owner 2026-12-26. A
   spread can date issues in the wrong order, the range sheet can send no date, and
   a placement of a removed run can be marked, and no test in these files fails.

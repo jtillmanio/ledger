@@ -1,7 +1,7 @@
 ---
 id: TASK-354
 title: 6.64 The range-marking and issue-progress tests catch a break
-status: In progress
+status: Review
 depends_on: []
 size: M
 model: sonnet
@@ -47,7 +47,7 @@ A range marked with wrong dates, or a mark on a removed issue or run, fails a te
 
 - [x] AC-1 (roadmap **Check:**, verbatim): For each finding listed, applying the break named in `docs/review/test-audit.md` makes at least one test fail, and every test passes without it.
 - [x] AC-2: The Review log has one line per finding in the table: its ID, the test that fails with the break, and that the test passes once the break is restored.
-- [ ] AC-3: Each finding's entry in `docs/review/test-audit.md` has a `- Fixed:` line naming the PR and that test.
+- [x] AC-3: Each finding's entry in `docs/review/test-audit.md` has a `- Fixed:` line naming the PR and that test.
 - [x] AC-4: The diff changes no app code, unless a new test fails on unbroken code. That is a real bug: a small fix goes in this PR and is named under **What**; a larger one is a follow-up.
 
 ## Out of scope
@@ -74,6 +74,8 @@ Not every one will change: some findings name two files and need one test.
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- The range undo (`DELETE /api/progress/range`) has no test without a valid session. Today a missing user matches no row; once 6.18 drops `user_id`, the route's own guard is all that stops it → docs/05-roadmap.md § 6.18
 
 ## Plan
 
@@ -116,6 +118,8 @@ _Approved by the owner at the invocation (2026-12-26: "approve plan with recomme
 
 _Filled by /implement-task. One line per round._
 
+Verify R1 PASS (tsc, lint, test:no-e2e) | Spec R1 APPROVE | Drift R1 update first (behind 3; main changed src/db/queries.ts) → rebased before the first push | short check PASS | PR #649 opened | Audit R1 PASS (12 of 12 breaks caught, made again by the auditor) | Close-out check APPROVE
+
 Step 1, the breaks at once over the whole vitest suite (2026-12-27; U4-sheet-spread-from is left out, because it edits a line U4-sheet-dates deletes): 13 tests failed, all of them this task's. No test elsewhere caught any of these breaks, so all 12 findings needed one.
 
 Each break made alone in the file its test covers, the test seen to fail, the file restored and the test seen to pass:
@@ -141,7 +145,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 1, and the short check after the rebase
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0
