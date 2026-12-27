@@ -21,8 +21,20 @@ in the table. PRs #632 and #635, called open under areas 1 and 2, have since mer
 | 4. Watch | dashboard, list, status, title and season sheets, franchises, shelves, people, add | **done in part**, twice, 2026-12-26 and 2026-12-27: a short *Not checked* list is left, your real data first | `e32040d3`, `8762faa1` |
 | 5. Shared | Inbox, Parked, Progress, Settings, Calibre, sign-in, the navigation | **done in part**, twice, 2026-12-26 and 2026-12-27: a short *Not checked* list is left | `3893465f`, `53c58552` |
 
-Every area has now been looked at twice, so no area is next. What comes **next** is turning the batches below into tasks. Each area
-keeps a short *Not checked* list, mostly things there is no data for yet.
+Every area has now been looked at twice. What comes **next** is one more session, on saving in areas 1 to 3 (comics and books), and then
+turning the batches below into tasks; the two can overlap. The earlier passes there stopped most saves before they left the browser,
+so these have not been shown to work by this audit:
+
+- **Comics:** saving a range, a batch, a date and new issues; *Retry*; adding from a search through to the run; the `⋯` menu on
+  *Your queue*.
+- **Books, daily use:** the finish offer; status changes, dates, *Move* and planning that save, each with its *Undo*; stopping a book; naming a
+  copy.
+- **Books, the catalog:** adding to a year, a quarter and a shelf from *Add a book*; following from an author or universe page; *Got it*
+  on *Collection*.
+- **In the same session:** the error pages and empty states of these screens, and the other sheets SA-96 names, with no connection.
+
+What else is on the *Not checked* lists can wait: it has no data yet, needs an outside service or a real phone, or
+belongs to another task.
 
 **Kinds.** *Bug*: broken, or fails the UX floor. *Drift*: works, but differs from the design
 that wins. *Judgment call*: the documents are silent or disagree, or the difference may be meant.
