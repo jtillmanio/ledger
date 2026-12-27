@@ -1,7 +1,7 @@
 ---
 id: TASK-362
 title: 6.74 A new medium is missed nowhere
-status: In progress
+status: Review
 depends_on: []
 size: S
 model: sonnet
@@ -28,12 +28,12 @@ Adding a medium makes the type-check name every place that still needs its words
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim):
+- [x] AC-1 (roadmap **Check:**, verbatim):
 (proposed; the owner agrees it by merging or edits it first)
 `npx tsc --noEmit` fails, naming each lookup, when a medium is added to `MEDIA`
 and nothing else changes; and `npm test` passes with every expected word and
 link unchanged for books, comics and watch.
-- [ ] AC-2: `/progress`'s chips and the navigation keep today's order, and `test/progress-lib.test.ts`, `test/progress-rows.test.tsx` and `test/nav-items.test.tsx` pass with no expected value changed.
+- [x] AC-2: `/progress`'s chips and the navigation keep today's order, and `test/progress-lib.test.ts`, `test/progress-rows.test.tsx` and `test/nav-items.test.tsx` pass with no expected value changed.
 
 ## Out of scope
 
@@ -53,7 +53,8 @@ link unchanged for books, comics and watch.
 
 ## Follow-ups
 
-_Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+- 6.74 for the parked review: music's `PARKED_GROUP` entry has to change from `null` when music gets its group; nothing flags one left behind → docs/tasks/TASK-234-music-parked.md § Context
+- 6.74 for `/progress`: music's `ON_PROGRESS`, `WAITING` and `EMPTY` entries turn on together, and the SQL in `progressRows` isn't covered by the type check. The words for exactly one missing book are untested, as before this task → docs/tasks/TASK-244-music-on-progress.md § Context
 
 ## Plan
 
@@ -82,7 +83,10 @@ _Approved by the owner in session, 2026-12-26 ("approve plan with recommendation
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+- Verify R1 PASS (6,062 vitest) | Schema R1 APPROVE | Spec R1 CHANGES (books' and comics' name and glyph pinned nowhere; plan's Files line not met) → fixed | Verify R2 PASS (6,064 vitest) | Spec R2 APPROVE | Audit R1 PASS (37 of 38 mutations caught; the survivor is on behaviour this task kept) | Claude's PR review: no issues.
+- CI: the run on `46d05c5f` was cancelled by the next push, with nothing failed. The run on `ace7de7a` PASS, every project on ten shards.
+- ui-verifier not run: it can't sign in from a worktree. Nothing on screen changes; the words and links are pinned by tests that also pass on the old code, and CI's browser specs cover `/progress` and the inbox.
+- Vercel: deployed `46d05c5f`; refused `ace7de7a` (tests only) for the account's daily limit of 100 deployments.
 
 ## Blocked
 
@@ -90,7 +94,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 2
+- First-pass AC FAILs: 0 (one plan gap)
+- Plan revisions after approval: 0

@@ -8898,7 +8898,7 @@ it is converted.
     on one medium's module importing another's that isn't on its named list; and
     `npm run build` fails when a client component imports `@/db`.
 
-- ☐ 6.74 **A new medium is missed nowhere** · S. From the architecture
+- ☑ 6.74 **A new medium is missed nowhere** · S. From the architecture
   review (AR-5, `docs/review/architecture-review.md`; owner, 2026-12-26, D-282).
   The places that name each medium by a condition (the navigation's Progress link,
   `/progress`'s words and links, the parked review's badges) become lookups with
