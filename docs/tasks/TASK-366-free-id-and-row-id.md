@@ -1,7 +1,7 @@
 ---
 id: TASK-366
 title: 6.75 The rating, free-id and whole-number rules have one home (2 of 2) — the free id and the whole number
-status: In progress
+status: Review
 depends_on: [TASK-365]
 size: M
 model: sonnet
@@ -30,13 +30,13 @@ Choosing an unused id, and checking that a number fits the database, are each wr
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; TASK-365 proved the rating clause; this part proves the rest):
+- [x] AC-1 (roadmap **Check:**, verbatim; TASK-365 proved the rating clause; this part proves the rest):
 `npm test`: a test fails when a second copy of any of the three rules is written
 in `src/`; no music file imports from a watch module; and the status, shelf,
 franchise, view, artist and add tests pass with their expected values
 unchanged.
-- [ ] AC-2: Given ids `a` and `a-2` taken, the numbered way answers `a-3`; given `a` and `a-x` taken, the other answers `a-x-x`; and with `a` free both answer `a`.
-- [ ] AC-3: Given the row-id check, 1 and 2147483647 are accepted, and 0, -1, 1.5, 2147483648, "1" and null are refused.
+- [x] AC-2: Given ids `a` and `a-2` taken, the numbered way answers `a-3`; given `a` and `a-x` taken, the other answers `a-x-x`; and with `a` free both answer `a`.
+- [x] AC-3: Given the row-id check, 1 and 2147483647 are accepted, and 0, -1, 1.5, 2147483648, "1" and null are refused.
 
 ## Out of scope
 
@@ -58,6 +58,10 @@ unchanged.
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- A list position sent to the plan, queue and shelf routes has no upper limit → not tracked: no error can follow, since each write clamps it to the list's length first (`moveTo` in `src/lib/order.ts`, and the queue and plan writes)
+- `isId` in `src/db/calibre-sync.ts` checks a Calibre id with no upper limit → not tracked: the ids are Calibre's own small numbers, sent only by the owner's `npm run calibre:sync`
+- The source tests can't see every way to write a copy (an awaited query per try, `.some`, `Math.trunc`) (test-auditor) → not tracked: accepted as a limit of reading source with patterns; the usual spellings are covered
 
 ## Plan
 
@@ -98,6 +102,13 @@ its way. The size is one-line edits (Context), so no further split.
 ## Review log
 
 Verify R1 FAIL (`test/db-reset.test.ts`, 2: vitest's two projects were run as two processes, and the first to exit turned autovacuum back on) → R2 PASS (`npm test` whole, 6171 tests; tsc, lint, tokens, migrations, views and ETL passed in R1)
+Spec R1 CHANGES (AC-1: the source tests missed common spellings of a copy) → R2 APPROVE, its optional point taken | Schema R1 APPROVE
+Verify R3 PASS (6179 tests, after the wider patterns) | CI R1 PASS (49b4dae0, every browser shard)
+Audit R1 PASS | its recommendation taken: a third holder in the Calibre test, seen failing without the query's wildcard
+Verify R4 PASS (96f92255, 6180 tests) | Close-out check R1 APPROVE, one command name corrected
+Schema not re-run: nothing it covers changed since it approved | UI not run: nothing on screen changes
+Test-audit findings: none open on a function this changes
+The session ran on Opus, not the task's `sonnet`: the owner asked for no stops
 
 ## Blocked
 
@@ -105,7 +116,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 4
+- Review rounds: 2
+- First-pass AC FAILs: 1
+- Plan revisions after approval: 0

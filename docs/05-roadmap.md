@@ -8913,7 +8913,7 @@ it is converted.
     and nothing else changes; and `npm test` passes with every expected word and
     link unchanged for books, comics and watch.
 
-- ☐ 6.75 **The rating, free-id and whole-number rules have one home** · M. From the architecture
+- ☑ 6.75 **The rating, free-id and whole-number rules have one home** · M. From the architecture
   review (AR-4, TD-11, TD-14, `docs/review/architecture-review.md`; owner, 2026-12-26, D-282).
   Music takes the rating rule from watch's module, the "find a free id" loop is
   written six times, and the database's largest integer is typed out in many
