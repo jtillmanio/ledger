@@ -36,7 +36,7 @@ const FREE_ID: Rule = {
     "its names": /\b(?:function|const|let|var)\s+freeId(?:Numbered|X)\b/,
     "the -x": /["'`]-x["'`]|\}-x`/,
     // A loop that asks what is taken and counts up the number after the hyphen, in any order.
-    "the count": /\b(?:for \((?:let|var) |while \(|do \{)(?=[\s\S]{0,200}\.(?:has|includes)\()(?=[\s\S]{0,200}(?:\}-\$\{|"-" \+ )(\w+))(?=[\s\S]{0,200}(?:\b\1\+\+|\+\+\1\b|\b\1 \+= 1\b))/,
+    "the count": /\b(?:for \((?:let|var) |while \(|do \{)(?=[\s\S]{0,200}\.(?:has|includes)\()(?=[\s\S]{0,200}(?:\}-\$\{|"-" \+ )(\w+)\b(?:(?=\+\+|[\s\S]{0,200}?(?:\b\1\+\+|\+\+\1\b|\b\1 \+= 1\b))|(?<=(?:\b\1\+\+|\+\+\1\b|\b\1 \+= 1\b)[\s\S]{0,200})))/,
   },
 };
 
@@ -132,6 +132,7 @@ describe("one home for each rule (AC-1)", () => {
     ["the count", "let n = 2; while (taken.has(`${base}-${n}`)) n++;"],
     ["the count", "while (taken.has(id)) { n++; id = `${base}-${n}`; }"],
     ["the count", "do { n += 1; id = `${base}-${n}`; } while (taken.has(id));"],
+    ["the count", "for (let n = 2; used.has(id); n++) id = `${base}-${n}`; const key = `${kind}-${year}`;"],
     ["the count", "for (let n = 2;; n++) { const id = `${base}-${n}`; if (!taken.has(id)) return id; }"],
   ])("a second way of freeing an id is reported: %s, %s", (what, text) => {
     expect(secondCopies(FREE_ID, { "src/db/game-writes.ts": text })).toEqual([`src/db/game-writes.ts: ${what}`]);
