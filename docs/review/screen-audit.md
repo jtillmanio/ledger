@@ -14,8 +14,8 @@ in the table. PRs #632 and #635, called open under areas 1 and 2, have since mer
 | 1. Comics | dashboard, run list, run detail, Add issues, issue, status | **done in part**, 2026-12-26 (see *Not checked*) | `266c378d` |
 | 2. Books, daily use | dashboard, status, Library, Plan, book detail | **done in part**, 2026-12-26 (see *Not checked* there) | `266c378d` |
 | 3. Books, the catalog | series, universes, authors, shelves, started, top, collection, coming out, add | **done in part**, 2026-12-26 (see *Not checked* there) | `315a4223` |
-| 4. Watch | dashboard, list, status, title and season sheets, franchises, shelves, people, add | **next** | |
-| 5. Shared | Inbox, Parked, Progress, Settings, Calibre, sign-in, the navigation | to do | |
+| 4. Watch | dashboard, list, status, title and season sheets, franchises, shelves, people, add | **done in part**, 2026-12-26 (see *Not checked* there) | `e32040d3` |
+| 5. Shared | Inbox, Parked, Progress, Settings, Calibre, sign-in, the navigation | **next** | |
 
 **Kinds.** *Bug*: broken, or fails the UX floor. *Drift*: works, but differs from the design
 that wins. *Judgment call*: the documents are silent or disagree, or the difference may be meant.
@@ -38,6 +38,10 @@ Each could become one task.
 | J. Small catalog fixes | SA-28, SA-30 to SA-32, SA-34 | One line of CSS or copy each, and a shelf's books open | S |
 | K. Page titles | SA-29 | Every page names itself in the browser tab, and a test holds it | S |
 | L. One total for a series | SA-33 | *Started* uses the series page's total. Changes `etl/views.sql` | S |
+| M. Small Watch fixes | SA-38, SA-39, SA-42, SA-46 | One line of CSS or copy each. SA-42 is the same fault as SA-06 in B | S |
+| N. Focus clear of the bottom bar | SA-40 | A focused control is never behind the bar, on any screen that has one | S |
+| O. Watch rows and record | SA-44, SA-45 | The date goes under the title, and a sheet says its status once. Goes well with G and I | S |
+| P. Watch decisions | SA-37, SA-41, SA-43 | Only what the owner decides. SA-41 reaches comics and books, SA-43 books | S each |
 
 **Decided by the owner, 2026-12-26:** SA-10 says *Start*; SA-11 stays as it is for now; SA-12, comics
 get a *Stopped* group; SA-20, both kinds of row look the same; SA-23, *Place them* shrinks to match; SA-24,
@@ -45,8 +49,10 @@ as Claude suggested, the word count moves under the title on a phone. Area 3, ea
 the series page's total everywhere; SA-34, a shelf's books open; SA-35 stays as it is; SA-36, the date moves
 under the title on a phone.
 
-A, H and K reach past one area, so finish areas 4 and 5 before sizing them. B, F, G, H, I, J and TASK-330 can
-all touch `src/app/globals.css`, in different rules.
+A, H, K, N and P reach past one area, so finish area 5 before sizing them. B, F, G, H, I, J, M to P and TASK-330
+can all touch `src/app/globals.css`, in different rules.
+
+**Waiting for the owner, from Watch:** SA-37, SA-41 and SA-43, each with a suggestion.
 
 ## 1. Comics
 
@@ -456,3 +462,133 @@ comment in `items.ts` says so for universes, so it is taken as meant.
 - the full list of 758 series, beyond measuring it;
 - 768px and dark were mostly measured, not looked at;
 - one hydration warning, seen once on two pages and not again.
+
+## 4. Watch
+
+Audited at `e32040d3f8f631f0a4087b69a36630a85f98dbd1`. SA-01 (the plain 404) reaches here too: a wrong title,
+season, franchise, shelf or person address shows it. So does part of SA-29 (page titles), from the code: a
+franchise's page is only *Franchise · Watch · Ledger* and a shelf's *Shelf · Watch · Ledger*, without the name.
+The other Watch pages name themselves. SA-02 doesn't apply: Watch has its own error page.
+
+### Every watch screen
+
+**SA-40 · Bug · Keyboard focus can sit behind the bottom bar.** At 390px on `/watch`, tabbing to *Start S2* leaves
+the button at 788 to 832px down the screen, under the bar that starts at 775px. The same happened to a status
+badge on `/watch/list`. The page never tells the browser to keep clear of the bar when it scrolls to a focused
+control. The bar is shared, so other screens with it probably do the same; they were not tried.
+- The change: `scroll-padding-bottom` the height of the bar, wherever the bar shows.
+- Files: `src/app/globals.css` (`.actionbar.thumb`, `--actionbar-h`).
+- Open work on these files: TASK-330 may change `src/app/globals.css`.
+
+**SA-41 · Judgment call · Faint outlines on secondary buttons.** The outline of *+ Add*, in the bottom bar and in the
+desktop header, measures about 1.46:1 against its background in light and 1.73:1 in dark. *Start S1* on the
+*Up next* posters is the same. D-71 says every control's outline, `.btn.sec` included, is `--faint-deco`, which
+reaches 3:1. These rules use `--rule-2`, and `design/STYLE_GUIDE.md` and the roadmap draw the bar that way. The
+rules are shared, so this reaches every dashboard.
+- Suggestion: follow D-71 and use `--faint-deco` in all three places.
+- Files: `src/app/globals.css` (lines 570, 571, 620, 622 and 2528).
+- Open work on these files: TASK-330 may change `src/app/globals.css`.
+
+### Dashboard (`/watch`)
+
+**SA-37 · Judgment call · The dashboard says nothing is under way when eight shows are.** On the development data `/watch`
+reads *Nothing under way*, while `/watch/status` reads *In flight 8* and *Watching 8*. The same eight shows are in
+the dashboard's *Up next*. The rule is deliberate (D-179, D-216): *Now* holds a season marked *watching*, and
+these shows are between seasons. Status counts a show as in flight once some of its seasons are watched. The
+words are what mislead.
+- Suggestion: keep the rule and change the words, for example *No season under way*, with a link to the shows in
+  flight when there are any.
+- Files: `src/app/watch/page.tsx` (line 27), `src/components/WatchNow.tsx` (line 45).
+- Open work on these files: none.
+
+**SA-38 · Bug · *Up next* captions lose the year.** The line under a poster is 112px wide and held to one line. *S5 ·
+Netflix · 2016* needs 125px and *S1 · Paramount Network · 2018* needs 191px, so the end is cut. All four widths,
+light and dark. The design (frame B1) draws the year, but only with short names such as *ABC*.
+- The change: let the line wrap, as the author line on a book's card does.
+- Files: `src/app/globals.css` (`.watch-shelf .card-meta`, line 3485), `src/components/WatchUpNext.tsx` (line 93).
+- Open work on these files: TASK-330 may change `src/app/globals.css`.
+
+**SA-39 · Bug · *Show all* is a small target.** Filter *Up next* to films with none waiting and the way back is a link
+49px wide and 17px tall, at the end of a bare line. The same state on Status is a panel with a button.
+- Expected: `docs/04-design.md` § 10, *nothing interactive is under 24px*, and its empty state.
+- Files: `src/components/WatchUpNext.tsx` (lines 77 to 80).
+- Open work on these files: none.
+
+### List (`/watch/list`)
+
+**SA-42 · Bug · *+New view* and *+Save view* have lost their space.** The design has *+ New view*. The chip is a flex
+box, which drops the space after the plus. The same fault as SA-06. Seen at 360, 390 and 1280px.
+- Files: `src/components/WatchViews.tsx` (line 167), `src/app/globals.css` (`.view-chips .chip`, line 3364).
+- Open work on these files: TASK-371 mentions `WatchViews.tsx`; TASK-330 may change `src/app/globals.css`.
+
+**SA-43 · Judgment call · The status badge doesn't look like a button.** Tapping *to watch* or *watching* on a row opens
+the status control, but nothing shows that. The badge has no outline, and its fill is 1.02 to 1.21:1 against the
+page, so in dark it looks like plain text. The words themselves are easy to read. The rule is shared with books.
+- Suggestion: give it the outline other controls have (`--faint-deco`), in books and Watch together.
+- Files: `src/app/globals.css` (`.status-toggle`, line 1010).
+- Open work on these files: TASK-330 may change `src/app/globals.css`.
+
+### Status (`/watch/status`)
+
+**SA-44 · Drift · *added Dec 2026* squeezes the title on *Up next*.** At 360px the title gets 76px, and *Yellowstone*
+breaks inside the word. Frame B9 draws the date on its own line under the grey one; the app puts it to the right
+of the title.
+- The change: move the date under the grey line, as drawn. The same kind of fix as SA-24 and SA-36.
+- Files: `src/components/WatchStatusPanel.tsx` (lines 39 to 60, and 172).
+- Open work on these files: none.
+
+### Film, show and season sheets
+
+**SA-45 · Drift · *Your record* says the status twice.** A lone *watched* or *watching* badge floats at the right, above
+buttons where the same status is already pressed. A film's frame (B20) has only the buttons, and a show's (B21,
+B24) add a count, *1 / 2 seasons*, not the status again. On a show at 390px the *Status* label also takes a
+column of its own and sits halfway down the seasons beside it. SA-22 is the same repeat on a book.
+- Files: `src/components/TitleDetail.tsx` (lines 183 to 189), `src/components/TitleStatus.tsx`,
+  `src/app/globals.css` (`.detail-status`, line 848).
+- Open work on these files: TASK-355 mentions `TitleStatus.tsx`; TASK-330 and TASK-332 may change
+  `src/app/globals.css`.
+
+**SA-46 · Drift · One failed save, two wordings.** The season sheet says *Breaking Bad S3: watched didn't save*. The
+Status row says *Breaking Bad S3 watched didn't save*.
+- The change: use the wording with the colon in both.
+- Files: `src/components/SeasonStatus.tsx` (line 86), `src/lib/watch-mark.ts` (lines 23 and 43).
+- Open work on these files: TASK-355 mentions `SeasonStatus.tsx`; TASK-371 mentions `watch-mark.ts`.
+
+### Already tracked, so not listed
+
+- Changing a date already recorded (roadmap 8.4b), and counts in the shelf picker (8.6b).
+- A film's start date, and the day and reason for a drop (8.12); a season that hasn't aired (8.13); and 8.11.
+- Loading skeletons (roadmap 6.39, TASK-332).
+
+### What held
+
+On the development data, at all four widths, light and dark, the 404s aside: no sideways scrolling, no text
+contrast failure, no control without a name, no bare `disabled`, one `<h1>` each, and no console errors. The show
+and season sheets take focus, hold Tab, close on Esc and Back, and return focus to the row. The *Save view*, *New
+view*, *Add to shelf* and *Add to franchise* sheets do too. A failed mark puts the old value back and offers
+*Retry*. A failed *Check for new seasons* or *Where to watch* says so and can be tried again. Add shows its
+loading, error, empty and rate-limited states. A filter with no matches offers *Clear filters*. The tabs, rail and
+sidebar mark a current screen on every page.
+
+Two things looked wrong and are as drawn: *returning* twice on a show that is waiting (frame B7), and the
+franchise page naming its colour (*Hue --t4*, frame B29).
+
+### How it was checked
+
+- **ui-verifier ran and signed in**, from the worktree, on the **development** data: 25 addresses, measured at the
+  four widths in light and dark. It stopped every save before it left the browser, so nothing was changed.
+- **Development has only shows**: 29, with no films, franchises, shelves, saved views or finished shows. Those
+  screens were looked at in CI's pictures instead (made-up titles), all light, from the run for `316dc4a5`. The
+  app's code is the same there as at the audited commit.
+- Each finding was then confirmed in the code.
+
+### Not checked
+
+- films, franchises, shelves and saved views of your own;
+- saving anything: only failed saves were tried;
+- a real TMDB search, and *Find their other work*: the search answers were made up in the browser;
+- loading skeletons, and Tab and Esc on a sheet that is still loading (SA-27): none appeared when tried;
+- editing a franchise, a row's ⋯ in a saved view, and reordering a shelf;
+- layout and copy frame by frame: frames B1 to B31 were opened only where a finding needed one;
+- offline, hover, motion, and the error page (read in the code, not triggered);
+- 768px and dark were mostly measured, not looked at.
