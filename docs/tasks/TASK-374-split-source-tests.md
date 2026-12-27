@@ -1,14 +1,14 @@
 ---
 id: TASK-374
 title: 6.79 `writes.ts` is split by subject (1 of 7) — the tests that read the file as text
-status: Ready
+status: In progress
 depends_on: [TASK-364]
 size: S
 model: sonnet
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 1ad8ddfc
 ---
 
 # TASK-374 — 6.79 `writes.ts` is split by subject (1 of 7) — the tests that read the file as text
@@ -57,7 +57,32 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+_Approved by the owner in the `/implement-task` request (2026-12-27: "approve plan with recommendations"). Tests only: nothing under `src/` changes. The task is `model: sonnet`; it ran on Opus because the owner asked for no stops._
+
+**Steps**
+
+1. `test/db-source.ts`: read every module in `src/db`; `written(pattern)` names the top-level declaration each match is in. Expected values name declarations, not files, so a move PR changes none of them.
+2. `query-fragments`: each rule is looked for in every module.
+3. `write-rules`: the same. `uncalled` takes a set of files and follows a name through a re-export list and from a sibling module. The names only their own module uses are found wherever they are declared; one may be exported once a sibling imports it, and never goes on a re-export list. A listed name that is declared nowhere fails.
+4. `quarter` and `year-rank-migration`: every module.
+5. Plant a second copy of each rule in another module and show the test fail (AC-2).
+
+**Files**
+
+- `test/db-source.ts` (new; not in *Files likely touched*): one reader for the four tests
+- `test/write-rules.test.ts`, `test/query-fragments.test.ts`, `test/quarter.test.ts`, `test/year-rank-migration.test.ts`
+
+**Test strategy**
+
+- AC-1: this part gives the moves their tests; `npm run test:no-e2e` is green.
+- AC-2: a throwaway script plants each copy, runs the test and restores the file; its output goes in the PR.
+- AC-3: `write-rules`, "a function named only on a re-export list".
+
+**Copies the wider search finds** (named exceptions): the title and author match in `bookMatches` beside `booksNamed`; the latest-read join in `calibre-sync`'s `holdingsFor` beside `latestRead`; the quarter pattern in three CHECK constraints in `schema.ts`, which SQL has to spell out.
+
+**Test-audit findings:** none (no source file changes).
+
+**Risks:** a pattern that finds nothing also passes when it reads nothing, so the reader throws when it finds no module, and every list is compared whole.
 
 ## Review log
 

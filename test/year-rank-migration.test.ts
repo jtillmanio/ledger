@@ -11,6 +11,7 @@ import { readFileSync } from "node:fs";
 import { afterAll, describe, expect, it } from "vitest";
 import type { TransactionSql } from "postgres";
 import { testSql, truncateAll } from "./db";
+import { DB } from "./db-source";
 
 const sql = testSql();
 const USER = "test-user";
@@ -139,7 +140,7 @@ describe("migration 0026 (the rank moves to the read)", () => {
 
   it("no query, view, loader or test names book_status.year_rank (AC-2)", () => {
     const named: string[] = [];
-    for (const file of ["src/db/writes.ts", "src/db/queries.ts", "etl/views.sql", "etl/load.ps1", "etl/load.sh"]) {
+    for (const file of [...Object.keys(DB), "etl/views.sql", "etl/load.ps1", "etl/load.sh"]) {
       const text = readFileSync(file, "utf8");
       if (/bookStatus\.yearRank|book_status\s*\([^)]*year_rank|book_status\.year_rank|\bs\.year_rank\b/.test(text)) named.push(file);
     }

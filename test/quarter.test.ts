@@ -9,6 +9,7 @@ import { today } from "../src/lib/finish-date";
 import { quarterOf } from "../src/lib/plan-open";
 import { isPlanEnd, isPlanPeriod, isPlanYear, isQuarter, isYear, isYearOrQuarter } from "../src/lib/quarter";
 import { testSql, truncateAll } from "./db";
+import { DB } from "./db-source";
 
 vi.mock("@/lib/auth", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/lib/auth")>()), apiUserId: async () => "test-user",
@@ -39,8 +40,12 @@ describe("the rule", () => {
   });
 });
 
-it.each([...routes, "src/db/queries.ts"])("%s doesn't spell a year or a quarter out itself", (file) => {
-  expect(read(file).match(/^.*(?:Q\[1-4\]|\/\^\\d\{4\}\$\/|\(19\|2).*$/gm) ?? []).toEqual([]);
+/** A CHECK constraint is SQL, so it can't call the rule: the schema's three write it out. */
+const CHECKS = ["reading_plan_period_check", "quarter_keep_period_check", "quarter_planned_period_check"];
+
+it.each([...routes, ...Object.keys(DB)])("%s doesn't spell a year or a quarter out itself", (file) => {
+  const spelled = read(file).match(/^.*(?:Q\[1-4\]|\/\^\\d\{4\}\$\/|\(19\|2).*$/gm) ?? [];
+  expect(spelled.map((line) => /check\("(\w+)"/.exec(line)?.[1] ?? line)).toEqual(file === "src/db/schema.ts" ? CHECKS : []);
 });
 
 const sql = testSql();

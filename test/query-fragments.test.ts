@@ -1,10 +1,10 @@
 // Task 6.48 (TASK-333; docs/review/tech-debt.md TD-01, TD-02, TD-06): each books query rule is written once in
-// src/db/queries.ts, as a fragment the queries share, so changing a rule changes it on every screen. The first half
-// reads the source; the second asks the TEST database that the words and the estimate say the same everywhere.
-import { readFileSync } from "node:fs";
+// src/db, as a fragment the queries share, so changing a rule changes it on every screen. The first half reads the
+// source, every module of it (6.79); the second asks the TEST database that the words and the estimate say the same everywhere.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";
 import { testSql, truncateAll } from "./db";
+import { DB, code, written } from "./db-source";
 
 const USER = "test-user";
 
@@ -24,29 +24,26 @@ afterAll(async () => {
   await sql.end();
 });
 
-describe("each rule is written once in queries.ts (AC-1)", () => {
-  // Comments and line breaks aside, so neither a remark nor a reflowed query hides a copy.
-  const source = readFileSync("src/db/queries.ts", "utf8")
-    .replace(/\/\*[\s\S]*?\*\//g, " ").replace(/(^|\s)(\/\/|--).*$/gm, " ").replace(/\s+/g, " ");
-  const count = (re: RegExp) => [...source.matchAll(re)].length;
-
+describe("each rule is written once in src/db (AC-1)", () => {
   it("the latest read: one join picks the last finished of a Read book's reads", () => {
-    expect(count(/FROM read_events \w+ WHERE [^`]{0,120}?ORDER BY \w+\.finished_on DESC NULLS LAST, \w+\.id DESC LIMIT 1 \) lr/g)).toBe(1);
+    // holdingsFor, in the Calibre sync, writes it again: found when this test first read every module (TASK-374).
+    expect(written(/FROM read_events \w+ WHERE [^`]{0,120}?ORDER BY \w+\.finished_on DESC NULLS LAST, \w+\.id DESC LIMIT 1 \) lr/g))
+      .toEqual(["holdingsFor", "latestRead"]);
   });
 
   it("the words: one place multiplies pages by your words per page", () => {
-    expect(count(/page_count \* COALESCE\(\w+\.words_per_page/g)).toBe(1);
+    expect(written(/page_count \* COALESCE\(\w+\.words_per_page/g)).toEqual(["bookWords"]);
   });
 
   it("the estimate: one place says where the words came from", () => {
-    expect(count(/WHEN \w+\.word_count IS NOT NULL THEN/g)).toBe(1);
+    expect(written(/WHEN \w+\.word_count IS NOT NULL THEN/g)).toEqual(["wordSource"]);
   });
 
   it("the owned formats: one list, and the Library's own, which its filter shares", () => {
-    const lists = [...source.matchAll(/array_remove\(ARRAY\[(.*?)\], NULL\) AS owned/g)].map((m) => m[1]);
-    expect(lists).toHaveLength(1);
-    expect(lists[0]).toContain("CASE WHEN own.physical THEN 'physical' END");
-    expect(count(/book_copies \w+ WHERE \w+\.book_id = b\.id AND \w+\.format = 'physical' AND \w+\.state = 'own'/g)).toBe(0);
+    const list = /array_remove\(ARRAY\[(.*?)\], NULL\) AS owned/g;
+    expect(written(list)).toEqual(["listBooks"]);
+    expect(Object.values(DB).flatMap((text) => [...code(text).matchAll(list)].map((m) => m[1])).join()).toContain("CASE WHEN own.physical THEN 'physical' END");
+    expect(written(/book_copies \w+ WHERE \w+\.book_id = b\.id AND \w+\.format = 'physical' AND \w+\.state = 'own'/g)).toEqual([]);
   });
 });
 
