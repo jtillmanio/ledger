@@ -5,8 +5,9 @@ Every built screen against `design/mockups.html`, the feel pass and the UX floor
 wins follows `CLAUDE.md` § *Which document wins*. Nothing is fixed here.
 
 **Commit audited:** `266c378db305f250e0bea662a33c78db5a74f76b` (2026-12-26). Areas 1 and 2 were finished off at
-`49f3256528c87f48f3783b6147339c243933295f` (2026-12-26), and area 3 at
-`80a93779f35f18ef24e468468aefd4d6862afaca` (2026-12-27).
+`49f3256528c87f48f3783b6147339c243933295f` (2026-12-26), area 3 at
+`80a93779f35f18ef24e468468aefd4d6862afaca` (2026-12-27), and area 4 at
+`8762faa1fe30473fdd435795ab92ba4bf9f38b65` (2026-12-27).
 
 One area a session. Findings keep their IDs; an area audited later at a newer commit says so
 in the table. PRs #632 and #635, called open under areas 1 and 2, have since merged.
@@ -16,11 +17,11 @@ in the table. PRs #632 and #635, called open under areas 1 and 2, have since mer
 | 1. Comics | dashboard, run list, run detail, Add issues, issue, status | **done in part**, twice, 2026-12-26: a short *Not checked* list is left | `266c378d`, `49f32565` |
 | 2. Books, daily use | dashboard, status, Library, Plan, book detail | **done in part**, twice, 2026-12-26: a short *Not checked* list is left | `266c378d`, `49f32565` |
 | 3. Books, the catalog | series, universes, authors, shelves, started, top, collection, coming out, add | **done in part**, twice, 2026-12-26 and 2026-12-27: a short *Not checked* list is left | `315a4223`, `80a93779` |
-| 4. Watch | dashboard, list, status, title and season sheets, franchises, shelves, people, add | **next**: its *Not checked* list. Done in part, 2026-12-26 | `e32040d3` |
-| 5. Shared | Inbox, Parked, Progress, Settings, Calibre, sign-in, the navigation | **done in part**, 2026-12-26 (see *Not checked* there) | `3893465f` |
+| 4. Watch | dashboard, list, status, title and season sheets, franchises, shelves, people, add | **done in part**, twice, 2026-12-26 and 2026-12-27: a short *Not checked* list is left, your real data first | `e32040d3`, `8762faa1` |
+| 5. Shared | Inbox, Parked, Progress, Settings, Calibre, sign-in, the navigation | **next**: its *Not checked* list. Done in part, 2026-12-26 | `3893465f` |
 
-Every area has been looked at once, and areas 1, 2 and 3 twice. What comes next is the *Not checked* lists of areas 4 and 5, in that
-order, and then turning the batches below into tasks.
+Every area has been looked at once, and areas 1 to 4 twice. What comes next is the *Not checked* list of area 5,
+and then turning the batches below into tasks.
 
 **Kinds.** *Bug*: broken, or fails the UX floor. *Drift*: works, but differs from the design
 that wins. *Judgment call*: the documents are silent or disagree, or the difference may be meant.
@@ -39,13 +40,13 @@ Each could become one task.
 | F. Small books fixes | SA-15, SA-17 to SA-19, SA-21 to SA-23, SA-67, SA-68, SA-70, SA-71 | Mostly one line of CSS or copy each | S |
 | G. Books status rows | SA-20, SA-24, SA-65 | One look for *Up next* rows, no title cut, and room for it on *In flight* | S |
 | H. Navigation and sheets | SA-25, SA-27, SA-52 | The navigation shows where you are, and a loading sheet holds the keyboard. All reach past one area | S |
-| I. Room for titles on a phone | SA-26, SA-36, SA-60, SA-66, SA-80 | *Top books*, *Coming out*, a shelf, Library and comics' *Ready, not queued* rows give the title the width. Goes well with G | S |
+| I. Room for titles on a phone | SA-26, SA-36, SA-60, SA-66, SA-80 | *Top books*, *Coming out*, a shelf (books and Watch), Library and comics' *Ready, not queued* rows give the title the width. Goes well with G | S |
 | J. Small catalog fixes | SA-30 to SA-32, SA-34, SA-75, SA-77 to SA-79, SA-81, SA-82 | Mostly one line of CSS or copy each, and a shelf's books open. SA-82 only if the owner agrees | S |
 | K. Page titles | SA-29 | Every page names itself in the browser tab, and a test holds it | S |
 | L. One total for a series | SA-33 | *Started* uses the series page's total. Changes `etl/views.sql` | S |
-| M. Small Watch fixes | SA-37 to SA-39, SA-42, SA-46 | One line of CSS or copy each. SA-42 is the same fault as SA-06 in B | S |
+| M. Small Watch fixes | SA-37 to SA-39, SA-42, SA-46, SA-85, SA-87 to SA-89, SA-91 | Mostly one line of CSS or copy each. SA-42 is the same fault as SA-06 in B. SA-91 only if the owner agrees | S |
 | N. Focus clear of the bars | SA-40, SA-55 | A focused control is never behind the top or bottom bar, on any screen | S |
-| O. Watch rows and record | SA-44, SA-45 | The date goes under the title, and a sheet says its status once. Goes well with G and I | S |
+| O. Watch rows and record | SA-44, SA-45, SA-86 | The date and the button leave the title its width, and a sheet says its status once. Goes well with G and I | S |
 | P. Outlines that show | SA-41, SA-43 | Secondary buttons and the status badge get the outline other controls have. SA-41 reaches comics and books, SA-43 books | S |
 | Q. Small Calibre page fixes | SA-47 to SA-49 | Copy, and saying when a list is cut. Do it after or with TASK-263 and TASK-265, which change the same page | S |
 | R. Small shared fixes | SA-50, SA-51, SA-54, SA-57 | Mostly one line each. SA-54 reaches every list with a *Sort* or filter menu | S |
@@ -54,6 +55,8 @@ Each could become one task.
 | U. Wrong publication years | SA-69 | The 11 wrong years corrected, a strange one reported on import, and BC printed | S |
 | V. Failed saves in the catalog | SA-28, SA-72, SA-76 | What a failed save says and shows. Do it after or with TASK-372, which changes the same calls | S |
 | W. *Coming out* says where a book is | SA-73, SA-74 | Only what the owner decides | S |
+| X. Focus after a save on Watch | SA-83, SA-84 | A button that goes away hands the keyboard's place on, and a test holds it. Do it after or with TASK-370 and TASK-371, which change the same files | S or M |
+| Y. A title's own page on a desktop | SA-90 | Only if the owner wants the two columns. Reaches films, shows and perhaps books | M |
 
 **Decided by the owner, 2026-12-26:** SA-10 says *Start*; SA-11 stays as it is for now; SA-12, comics
 get a *Stopped* group; SA-20, both kinds of row look the same; SA-23, *Place them* shrinks to match; SA-24,
@@ -66,9 +69,10 @@ and link to the shows; SA-41 and SA-43, the outline is `--faint-deco`; SA-56, th
 counts, if its cost allows; SA-58, the note names Watch; SA-59, the number is in the button's name.
 
 A, C, H, K, N, P and R reach past one area. Every area has now been looked at, so they can be sized. B, F, G, H, I, J, M to P, R,
-S, TASK-330 and TASK-331 can all touch `src/app/globals.css`, in different rules.
+S, Y, TASK-330 and TASK-331 can all touch `src/app/globals.css`, in different rules.
 
-**Waiting for the owner:** SA-73, SA-74 and SA-82, from the second pass over the books catalog. Each has a suggestion.
+**Waiting for the owner:** SA-73, SA-74 and SA-82, from the second pass over the books catalog, and SA-90 and SA-91,
+from the second pass over Watch. Each has a suggestion.
 
 ## 1. Comics
 
@@ -700,6 +704,23 @@ season, franchise, shelf or person address shows it. So does part of SA-29 (page
 franchise's page is only *Franchise · Watch · Ledger* and a shelf's *Shelf · Watch · Ledger*, without the name.
 The other Watch pages name themselves. SA-02 doesn't apply: Watch has its own error page.
 
+Finished off at `8762faa1fe30473fdd435795ab92ba4bf9f38b65`, where the app's code is the same as at `80a93779`. That
+pass found SA-83 to SA-91, on made-up titles and not on your own (*How it was checked* says why).
+
+**Earlier findings that reach further here:**
+
+- SA-21 (*Stopped* doesn't look like it opens): *Stopped* on Watch's *Done* uses the same rule. Frame B10 draws an arrow, and
+  *Removed from this view* on the list already has one.
+- SA-29 (page titles): a film's, season's and person's page doesn't say *Watch* (*Denis Villeneuve · Ledger*).
+- SA-32 (the small *It* link): it is 12px wide and 24px tall on the list, Status and a shelf too.
+- SA-38: when captions wrap, the buttons under the posters need lining up. Cards with a one-line title already have
+  theirs higher than the next card's.
+- SA-42: seen at 768px too.
+- SA-80 (long titles cut on a shelf): a Watch shelf uses the same row (`src/components/ShelfTitles.tsx`). *The Lord of the Rings:
+  The Fellowship of the Ring* needs 350px and gets 172px at 360px, 202px at 390px.
+- SA-81 (a blank box when there is no cover): also a Watch shelf and a person's page
+  (`src/app/watch/person/[id]/page.tsx`, line 80). Franchise, list and status rows show initials.
+
 ### Every watch screen
 
 **SA-40 · Bug · Keyboard focus can sit behind the bottom bar.** At 390px on `/watch`, tabbing to *Start S2* leaves
@@ -721,7 +742,31 @@ rules are shared, so this reaches every dashboard.
 - Files: `src/app/globals.css` (lines 570, 571, 620, 622 and 2528).
 - Open work on these files: TASK-330 may change `src/app/globals.css`.
 
+**SA-84 · Bug · A button that goes away takes the keyboard's place with it.** After these, focus is on nothing and Tab starts
+again from the top of the page: *Mark S2 watched* on a Status row and on an *Also* row of the dashboard; *Remove from this
+view*, *Put back* and *Delete view* on the list; *Find their other work* once it finds something, and *+ Add* on one of
+its results. Finishing a book hands focus to the next row, and removing a title from a shelf does too.
+- Expected: the next row's control, or the heading or tab when there is none, as `src/components/FinishBook.tsx`
+  (`moveFocus`) does. The UX floor's *Focus returns where it came from* is written for sheets; SA-54 applies it the
+  same way.
+- Files: `src/components/WatchMarkButton.tsx`, `src/components/WatchViews.tsx`, `src/components/PersonOtherWork.tsx`.
+- Open work on these files: TASK-371 lists `WatchViews.tsx` and `PersonOtherWork.tsx`.
+
+**SA-88 · Drift · Two full stops after a name that ends in one.** *Couldn't change Agents of S.H.I.E.L.D.. Nothing changed.*
+It needs a failed save and a name ending in a full stop, so it is rare.
+- The change: leave out the second full stop, in one shared place.
+- Files: `src/components/FranchiseTree.tsx` (lines 69 and 78), `src/components/AddToFranchise.tsx` (line 37). The same pattern
+  is in `src/components/PersonOtherWork.tsx`, `src/components/WatchSearch.tsx` and `src/components/WatchViews.tsx`.
+- Open work on these files: TASK-370 mentions the callers of `franchiseWrite` (the first two); TASK-371 lists the last three.
+
 ### Dashboard (`/watch`)
+
+**SA-86 · Drift · An *Also* row squeezes the title on a phone.** The word *Also*, the poster and *Mark S2 watched* leave *The
+Marvelous Mrs. Maisel* about 65px at 360px and 80px at 390px, so it takes three or four lines and the line under it
+two or more. Nothing is cut. Frame B1 draws this row only with *Andor*.
+- The change: on a phone, put the button under the title, or drop *Also*'s own column. The same kind of fix as SA-44.
+- Files: `src/app/globals.css` (`.watch-also-row`, line 3472), `src/components/WatchNow.tsx` (`AlsoRow`).
+- Open work on these files: TASK-330 may change `src/app/globals.css`.
 
 **SA-37 · Judgment call, decided: change the words · The dashboard says nothing is under way when eight shows are.** On the development data `/watch`
 reads *Nothing under way*, while `/watch/status` reads *In flight 8* and *Watching 8*. The same eight shows are in
@@ -769,6 +814,12 @@ of the title.
 - Files: `src/components/WatchStatusPanel.tsx` (lines 39 to 60, and 172).
 - Open work on these files: none.
 
+**SA-89 · Drift · *Checked 40 days ago · Check now* doesn't line up.** It sits 16px to the right of the rows above it, at every
+width. Frame B15 draws it inside a card, where the 16px would be right; the app has no card there.
+- The change: drop the side padding.
+- Files: `src/app/globals.css` (`.flight-waiting .seasons-check`, line 3564).
+- Open work on these files: TASK-330 may change `src/app/globals.css`.
+
 ### Film, show and season sheets
 
 **SA-45 · Drift · *Your record* says the status twice.** A lone *watched* or *watching* badge floats at the right, above
@@ -786,6 +837,44 @@ Status row says *Breaking Bad S3 watched didn't save*.
 - Files: `src/components/SeasonStatus.tsx` (line 86), `src/lib/watch-mark.ts` (lines 23 and 43).
 - Open work on these files: TASK-355 mentions `SeasonStatus.tsx`; TASK-371 mentions `watch-mark.ts`.
 
+**SA-87 · Drift · Two date styles on one film sheet.** *Your record* says *Watched 18 Sept 2026* and *Watch history*, just below,
+says *18 Sep*.
+- The change: use the shared `dayWhen` (`src/lib/format.ts`) in both.
+- Files: `src/components/TitleStatus.tsx` (line 109, and `dayWords`, line 196).
+- Open work on these files: TASK-355 mentions `TitleStatus.tsx`.
+
+**SA-90 · Judgment call · A title's own page on a desktop is the phone's column, stretched.** At 1280px a show's page is one
+column, and the next season's *Mark* button is far down it. Frame B24 draws two columns, with *Log a rewatch* and
+*Mark S2 watched* in the header. TASK-191's approved plan chose "the book sheet's one layout", but nothing says B24's was
+left out on purpose.
+- Suggested: leave it for now. You mostly reach a title as a sheet; the full page shows only from a link or a
+  reload. If you want the two columns, a book's page should probably get them too.
+- Files: `src/components/TitleDetail.tsx`, `src/app/watch/title/[id]/page.tsx`, `src/app/globals.css`.
+- Open work on these files: TASK-332 (skeletons); TASK-330 may change `src/app/globals.css`.
+
+### Franchises (`/watch/franchises` and one franchise)
+
+**SA-83 · Bug · Editing a franchise loses the keyboard's place on every press.** *Place it*, *↑ Up*, *↓ Down*, *Unplace*,
+*Remove* and their Undo all leave focus on nothing, so moving a title up three places means tabbing back to it
+each time. A failed save does the same, though nothing moved. Every press redraws all the rows from scratch, because the row is
+defined inside the tree. A shelf's move keeps focus.
+- The change: make `Row` a component of its own, and hand focus on when a row leaves its group.
+- Files: `src/components/FranchiseTree.tsx` (`Row`, line 85).
+- Open work on these files: TASK-370 mentions the callers of `franchiseWrite`.
+
+**SA-85 · Bug · Undoing a rename leaves the new name in the field.** Rename *Marvel Cinematic Universe* to *The MCU* and
+press Undo: the heading goes back, but *Name* still says *The MCU* and *Save name* is ready to save it again.
+- The change: put the field back on Undo, as choosing a parent franchise already does.
+- Files: `src/components/FranchiseEdit.tsx` (`rename`, line 75).
+- Open work on these files: TASK-370 mentions the callers of `franchiseWrite`.
+
+**SA-91 · Judgment call · A franchise's page prints a colour's code name.** It says *Hue --t4*. Frame B29 says *gold (--t4)*. The
+first pass called this "as drawn", which was wrong: the colour's name is missing.
+- Suggested: drop the line. The swatch beside the heading already shows the colour, and the code means nothing to a
+  reader.
+- Files: `src/app/watch/franchise/[id]/page.tsx` (line 84).
+- Open work on these files: none.
+
 ### Already tracked, so not listed
 
 - Changing a date already recorded (roadmap 8.4b), and counts in the shelf picker (8.6b).
@@ -802,8 +891,21 @@ view*, *Add to shelf* and *Add to franchise* sheets do too. A failed mark puts t
 loading, error, empty and rate-limited states. A filter with no matches offers *Clear filters*. The tabs, rail and
 sidebar mark a current screen on every page.
 
-Two things looked wrong and are as drawn: *returning* twice on a show that is waiting (frame B7), and the
-franchise page naming its colour (*Hue --t4*, frame B29).
+One thing looked wrong and is as drawn: *returning* twice on a show that is waiting (frame B7).
+
+From the second pass, on made-up titles in the test database:
+
+- **Layout:** no sideways scrolling at 27 addresses, at all four widths, light and dark.
+- **Saves:** every save tried worked, and its Undo put the rows back exactly. Tried: marking from the dashboard and
+  Status, a film's and a show's statuses, *Watched again*, a season, a note, every franchise edit, moving and removing on a
+  shelf, and adding, renaming, saving and deleting a view.
+- **Offline:** a failed mark, status, franchise change and shelf removal say so, offer *Retry* and change
+  nothing. *Find their other work* says *Couldn't reach TMDB. Nothing was looked up.*
+- **Errors:** with the titles out of reach, the ten kinds of page tried and the sheet each show a neutral line and
+  *Try again*. Add still opens.
+- **No TMDB key:** the sheet and a person's page say none is set, and Add offers *Save to inbox*.
+- **Keyboard:** a sheet's status buttons and a shelf's handle keep focus. *Add to view* and renaming a view return it.
+- **Empty** franchise, shelf and view: one primary action each. Nothing moves when reduced motion is on.
 
 ### How it was checked
 
@@ -814,16 +916,25 @@ franchise page naming its colour (*Hue --t4*, frame B29).
   app's code is the same there as at the audited commit.
 - Each finding was then confirmed in the code.
 
+The second pass, at `8762faa1`:
+
+- **Your real data was not reached, and ui-verifier did not run.** It needs `.env` in the worktree, and copying that file
+  was blocked by the rule against reading it. Without it the development server has no database. So nobody but
+  the author checked these findings.
+- **Instead**, the fallback in `.claude/project/implement-task.md`: CI's pictures (run 52066179952) and throwaway
+  browser tests on the worktree's own test database, with 23 made-up titles, 5 franchises, 2 shelves and 3 views. The tests
+  were not committed.
+- Frames B1 to B31 were compared with the app's screens by eye.
+- Each finding was then confirmed in the code.
+
 ### Not checked
 
 - films, franchises, shelves and saved views of your own;
-- saving anything: only failed saves were tried;
-- a real TMDB search, and *Find their other work*: the search answers were made up in the browser;
-- loading skeletons, and Tab and Esc on a sheet that is still loading (SA-27): none appeared when tried;
-- editing a franchise, a row's ⋯ in a saved view, and reordering a shelf;
-- layout and copy frame by frame: frames B1 to B31 were opened only where a finding needed one;
-- offline, hover, motion, and the error page (read in the code, not triggered);
-- 768px and dark were mostly measured, not looked at.
+- a real TMDB search, and real answers to *Find their other work*;
+- real posters and stills on the list, Status and shelf rows: the made-up titles had none;
+- how a loading skeleton looks, and Tab and Esc on a sheet that is still loading (SA-27): none appeared when tried
+  (TASK-332 compares the skeletons);
+- failed saves at 1280px, and hover, which was only looked at in pictures.
 
 ## 5. Shared
 
