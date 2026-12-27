@@ -1,14 +1,14 @@
 ---
 id: TASK-356
 title: 6.66 The plan and follow tests catch a break
-status: Ready
+status: In progress
 depends_on: []
 size: M
 model: sonnet
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 1ad8ddfc
 ---
 
 # TASK-356 — 6.66 The plan and follow tests catch a break
@@ -75,11 +75,62 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved by the owner in advance (2026-12-27: "approve plan with recommendations", no input needed), and run on Opus
+although the task says `model: sonnet`.
+
+**Steps**
+
+1. Make all ten breaks at once and run the whole vitest suite, then try each failure's break on its own: which are
+   caught already.
+2. Write a test for each break nothing catches.
+3. Make each break alone, see its test fail on an assertion, restore, and see it pass.
+4. Add the `Fixed:` lines to `docs/review/test-audit.md`.
+
+**Files**
+
+- `test/plan-acceptance.test.ts`: four tests, for the move's year, an undo's year, a second accept's total and a year that fits.
+- `test/plan-place-many.test.ts`: two cases of the undo's refusals, a book given up and a note.
+- `test/started-series.test.ts`: the follow changed before Undo, and the next book's words.
+- `docs/review/test-audit.md`: the ten `Fixed:` lines.
+
+**Test strategy**
+
+| Finding | Test |
+|---|---|
+| U2-overage-move-year | `plan-acceptance` "moving one year's overage leaves another year's where it is" |
+| U2-undo-accept-year | `plan-acceptance` "undoing one year's acceptance leaves another year's as it was" |
+| U2-accept-again-total | `plan-acceptance` "accepting again after the plan has grown stores the year's new total, and the year reads settled" |
+| U2-accept-fits | `plan-acceptance` "has nothing to accept though one of its quarters is over-full: 409, and no row" |
+| U2-undo-many-dnf | `plan-place-many` "a To read book was given up" |
+| U2-undo-many-notes | `plan-place-many` "the book with no status has a note" |
+| U3-started-undo-follow | `started-series` "an On deck Undo refuses once the series' follow has been set %s, and writes nothing" |
+| U3-started-words | `started-series` "are its own count when it has one, worked out from its pages when it has only those, and unknown under 50 pages" |
+| U2-overage-read-year | caught already by `capacity.test.ts`: nothing new |
+| E2-started-deck-front | caught already by `started-series.test.ts`: nothing new, so no browser spec changes |
+
+**Test-audit findings:** the ten above. No source file changes, so there are no others to pick up.
+
+**Risks / open questions:** none. **Size check:** four files. **Follow-ups:** none.
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Findings (AC-2). Each break was made alone, and its test failed on an assertion; with the code restored it passes.
+
+- U2-overage-move-year: `test/plan-acceptance.test.ts` "moving one year's overage leaves another year's where it is". Fails with the break, passes restored.
+- U2-undo-accept-year: `test/plan-acceptance.test.ts` "undoing one year's acceptance leaves another year's as it was". Fails with the break, passes restored.
+- U2-undo-many-dnf: `test/plan-place-many.test.ts` "a To read book was given up". Fails with the break, passes restored.
+- U2-undo-many-notes: `test/plan-place-many.test.ts` "the book with no status has a note". Fails with the break, passes restored.
+- U3-started-undo-follow: `test/started-series.test.ts` "an On deck Undo refuses once the series' follow has been set %s, and writes nothing" (both cases). Fails with the break, passes restored.
+- E2-started-deck-front: already caught by `test/started-series.test.ts` "On deck on A puts book 2 at the end of On deck, sets A reading and takes A off the list; its Undo puts back all three". Fails with the break, passes restored.
+- U2-accept-again-total: `test/plan-acceptance.test.ts` "accepting again after the plan has grown stores the year's new total, and the year reads settled". Fails with the break, passes restored.
+- U2-accept-fits: `test/plan-acceptance.test.ts` "has nothing to accept though one of its quarters is over-full: 409, and no row". Fails with the break, passes restored.
+- U2-overage-read-year: already caught by `test/capacity.test.ts` "plan_overage_on rules the quarter you're in at its days left: 300k fits a whole quarter, not December's 31 days". Fails with the break, passes restored.
+- U3-started-words: `test/started-series.test.ts` "are its own count when it has one, worked out from its pages when it has only those, and unknown under 50 pages". Fails with the break, passes restored (database reset both times).
+
+Rounds:
+
+- The first whole-suite run with the breaks in was thrown away: TASK-374's session was using the same test database. It
+  has moved to another, and the rerun is the one used.
 
 ## Blocked
 
