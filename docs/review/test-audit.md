@@ -185,48 +185,56 @@ A tick does not mean a file was proven sound:
 - Files: `test/music-add.test.ts`; break at `src/db/music-writes.ts:186`
 - Evidence: a follow undo deletes rows rated or noted since. With the break: 24 passed, 0 failed (baseline 24 passed).
 - Fix: Rate and note an album, undo the follow, assert the rows stay.
+- Fixed: PR #645, test/music-add.test.ts "the undo refuses, keeping every row, once an album it wrote has %s, though it is still to listen"
 
 ### U8-follow-undo-state
 
 - Files: `test/music-add.test.ts`; break at `src/db/music-writes.ts:181`
 - Evidence: a follow undo ignores that the follow itself changed since. With the break: 24 passed, 0 failed (baseline 24 passed).
 - Fix: Change the follow before Undo; assert Undo refuses.
+- Fixed: PR #645, test/music-add.test.ts "the undo refuses, changing nothing, once the follow itself has changed"
 
 ### U8-hide-mixed
 
 - Files: `test/music-add.test.ts`; break at `src/db/music-writes.ts:268`
 - Evidence: hiding a mix overwrites a listened album. With the break: 24 passed, 0 failed (baseline 24 passed).
 - Fix: Hide a mix containing a listened album; assert it is unchanged.
+- Fixed: PR #645, test/music-add.test.ts "one listened album among several refuses them all, changing none"
 
 ### U8-listen-today-utc
 
 - Files: `test/music-status.test.ts`; break at `src/db/music-writes.ts:480`
 - Evidence: a listen left undated uses the UTC day, not Eastern; the test expects today() with no evening clock. With the break: 43 passed, 0 failed (baseline 43 passed).
 - Fix: Pass a fixed now in the Eastern evening and assert that date.
+- Fixed: PR #645, test/music-status.test.ts "today is the Eastern day in the evening, when UTC is already on the next"
 
 ### U8-music-401
 
 - Files: `test/music-status.test.ts`, `test/music-add.test.ts`; break at `src/app/api/music/status/route.ts:29`
 - Evidence: the status route writes for a signed-out request. With the break: 67 passed, 0 failed (baseline 67 passed).
 - Fix: Post without a session and expect 401 and no write. Check what src/proxy.ts already covers.
+- Fixed: PR #645, test/music-status.test.ts "answers 401 for a write, a track's mark or an undo with no valid session, changing nothing"
 
 ### U8-reopen-link
 
 - Files: `test/inbox.test.ts`, `test/music-add.test.ts`, `test/watch-add.test.ts`; break at `src/db/writes.ts:1862`
 - Evidence: an undo reopens a note something else resolved. With the break: 83 passed, 0 failed (baseline 83 passed).
 - Fix: Resolve a note elsewhere, then undo; expect it to stay resolved.
+- Fixed: PR #645, test/inbox.test.ts "undoing the add leaves alone a note something else has resolved since"
 
 ### U8-resolve-twice
 
 - Files: `test/inbox.test.ts`; break at `src/db/writes.ts:1849`
 - Evidence: a note already resolved is resolved again and relinked. With the break: 34 passed, 0 failed (baseline 34 passed).
 - Fix: Resolve twice and assert the first link survives.
+- Fixed: PR #645, test/books-picked.test.ts "a note resolved already is left as it was, the answer names none, and Undo leaves it resolved (AC-4)" (the test already caught it)
 
 ### U8-undo-hide-some
 
 - Files: `test/music-add.test.ts`; break at `src/db/music-writes.ts:291`
 - Evidence: undoing a hide after some of the albums moved on. With the break: 24 passed, 0 failed (baseline 24 passed).
 - Fix: Move one album on, then undo; expect refusal.
+- Fixed: PR #645, test/music-add.test.ts "the undo of several refuses, changing none, once one of them has moved on"
 
 ## P2 (68)
 
@@ -271,6 +279,7 @@ A tick does not mean a file was proven sound:
 - Files: `test/e2e/watch-add.spec.ts`; break at `src/components/WatchSearch.tsx:181`
 - Evidence: title says with Retry; the button is seen, never pressed. With the break: 1 passed, 0 failed (baseline 1 passed).
 - Fix: Press Retry and assert the title is added.
+- Fixed: PR #645, test/e2e/watch-add.spec.ts "a failed add says so with Retry and leaves the row as it was; Retry adds it (AC-3)"
 
 ### E3-franchise-verbs
 
@@ -591,36 +600,42 @@ A tick does not mean a file was proven sound:
 - Files: `test/musicbrainz.test.ts`, `test/music-add.test.ts`; break at `src/db/music-catalog.ts:59`
 - Evidence: adding an artist again does not refresh their facts. With the break: 52 passed, 0 failed (baseline 52 passed).
 - Fix: Re-add an artist with changed facts and assert the update.
+- Fixed: PR #645, test/musicbrainz.test.ts "adding an artist again updates every fact MusicBrainz has changed, on the same row"
 
 ### U8-follow-list-order
 
 - Files: `test/music-add.test.ts`; break at `src/db/music-writes.ts:155`
 - Evidence: the trim list is not in release order. With the break: 24 passed, 0 failed (baseline 24 passed).
 - Fix: Albums whose release order opposes their ids.
+- Fixed: PR #645, test/music-add.test.ts "answers the albums in release order, not their ids' order"
 
 ### U8-followed-deleted
 
 - Files: `test/music-add.test.ts`; break at `src/db/music-writes.ts:232`
 - Evidence: a removed artist still reads as followed in the search. With the break: 24 passed, 0 failed (baseline 24 passed).
 - Fix: Soft-delete the artist and expect not followed.
+- Fixed: PR #645, test/music-add.test.ts "a followed artist since removed answers as not followed"
 
 ### U8-last-run-order
 
 - Files: `test/inbox.test.ts`; break at `src/db/queries.ts:2158`
 - Evidence: the run a comics note resolves to is the oldest dated read, not the latest. With the break: 34 passed, 0 failed (baseline 34 passed).
 - Fix: Two dated reads in different runs; expect the latest.
+- Fixed: PR #645, test/inbox.test.ts "of two runs with a dated read, a comics note goes to the later read's, whichever was marked first"
 
 ### U8-lucene
 
 - Files: `test/musicbrainz.test.ts`, `test/music-add.test.ts`; break at `src/lib/musicbrainz.ts:279`
 - Evidence: search text is sent unescaped, so AC/DC or a ? breaks the query. With the break: 52 passed, 0 failed (baseline 52 passed).
 - Fix: Search AC/DC and assert the escaped query.
+- Fixed: PR #645, test/musicbrainz.test.ts "a name with Lucene's special characters is asked for as text"
 
 ### U8-note-too-long
 
 - Files: `test/inbox.test.ts`, `test/inbox.test.tsx`; break at `src/lib/inbox.ts:34`
 - Evidence: a note over the limit is not refused. With the break: 34 passed, 0 failed (baseline 34 passed).
 - Fix: Send MAX_NOTE + 1 characters and expect refusal.
+- Fixed: PR #645, test/inbox.test.ts "refuses a note one character too long, writing nothing, and takes one at the limit"
 
 ### U8-rank-deleted
 
@@ -633,12 +648,14 @@ A tick does not mean a file was proven sound:
 - Files: `test/music-add.test.ts`; break at `src/db/music-writes.ts:341`
 - Evidence: a removed album still loads and writes tracks. With the break: 24 passed, 0 failed (baseline 24 passed).
 - Fix: Load tracks for a soft-deleted album; expect none written.
+- Fixed: PR #645, test/music-add.test.ts "404s a removed album, asking MusicBrainz nothing and writing no track"
 
 ### U8-tracks-update
 
 - Files: `test/musicbrainz.test.ts`, `test/music-add.test.ts`; break at `src/db/music-catalog.ts:109`
 - Evidence: a re-read of an album does not update its stored tracks. With the break: 52 passed, 0 failed (baseline 52 passed).
 - Fix: Re-read an album with a changed title; assert the stored row.
+- Fixed: PR #645, test/musicbrainz.test.ts "a re-read writes what MusicBrainz has changed about a track onto its row"
 
 ## P3 (8)
 
@@ -781,12 +798,14 @@ Run on `e441d8a3`. Each file was searched for weak tests and only those were rea
 - Files: `test/watch-status.test.ts`, `test/watch-add.test.ts`; break at `src/db/watch-writes.ts:533`
 - Evidence: undo of an added film refuses once it was watched again. With the break: 44 passed, 0 failed (baseline 44 passed).
 - Fix: Add a watched film, log a rewatch that leaves the row unchanged, undo the add, expect 409.
+- Fixed: PR #645, test/watch-add.test.ts "a film's undo refuses once a rewatch is logged on it, though the row is unchanged"
 
 ### P8-watch-future (P2)
 
 - Files: `test/watch-status.test.ts`, `test/watch-add.test.ts`; break at `src/db/watch-writes.ts:198`
 - Evidence: a watch day can't be after today. With the break: 44 passed, 0 failed (baseline 44 passed).
 - Fix: Send tomorrow as watchedOn and expect 400 with nothing written.
+- Fixed: PR #645, test/watch-status.test.ts "the write itself refuses tomorrow as a watch day, by the Eastern calendar, and writes nothing"
 
 ### P9-pos-undo-status (P3)
 

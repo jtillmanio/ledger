@@ -1,7 +1,7 @@
 ---
 id: TASK-353
 title: 6.63 The music, inbox and watch-add tests catch a break
-status: In progress
+status: Review
 depends_on: []
 size: M
 model: sonnet
@@ -51,10 +51,10 @@ A broken Undo, hide or resolve in music, the inbox or the watch add fails a test
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim): For each finding listed, applying the break named in `docs/review/test-audit.md` makes at least one test fail, and every test passes without it.
-- [ ] AC-2: The Review log has one line per finding in the table: its ID, the test that fails with the break, and that the test passes once the break is restored.
-- [ ] AC-3: Each finding's entry in `docs/review/test-audit.md` has a `- Fixed:` line naming the PR and that test.
-- [ ] AC-4: The diff changes no app code, unless a new test fails on unbroken code. That is a real bug: a small fix goes in this PR and is named under **What**; a larger one is a follow-up.
+- [x] AC-1 (roadmap **Check:**, verbatim): For each finding listed, applying the break named in `docs/review/test-audit.md` makes at least one test fail, and every test passes without it.
+- [x] AC-2: The Review log has one line per finding in the table: its ID, the test that fails with the break, and that the test passes once the break is restored.
+- [x] AC-3: Each finding's entry in `docs/review/test-audit.md` has a `- Fixed:` line naming the PR and that test.
+- [x] AC-4: The diff changes no app code, unless a new test fails on unbroken code. That is a real bug: a small fix goes in this PR and is named under **What**; a larger one is a follow-up.
 
 ## Out of scope
 
@@ -83,6 +83,9 @@ Not every one will change: some findings name two files and need one test.
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- U8-music-401's break removes only the POST guard, so the test's 401 for an undo (DELETE) was never seen to fail → not tracked: the assertion is there; the finding names the write only
+- U8-reopen-link's test covers a note's book link, not the run, title and artist branches of the same condition in `reopenNote` → not tracked: the finding's break removes the whole condition, and the test catches that
 
 ## Plan
 
@@ -131,7 +134,7 @@ Approved in advance by the owner in the `/implement-task` arguments, 2026-12-26 
 
 ## Review log
 
-Verify R1 PASS (tsc, lint, test:no-e2e; watch-add.spec.ts at w390-light and w360-light)
+Verify R1 PASS (tsc, lint, test:no-e2e; watch-add.spec.ts at w390-light and w360-light) | Spec R1 APPROVE | Audit R1 PASS (19 of 19 breaks caught, made again by the auditor) | CI R1 PASS | Close-out check APPROVE
 
 Step 1, all 19 breaks at once over the whole vitest suite (2026-12-26): three tests failed. Two are U8-resolve-twice's. The third, `music-status.test.ts` "a listen's day is today, Eastern, when left out", catches U8-listen-today-utc only when the suite runs in the Eastern evening, so that finding still got a test with a fixed clock.
 
@@ -165,7 +168,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 1
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0
