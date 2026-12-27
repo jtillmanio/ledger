@@ -1,14 +1,14 @@
 ---
 id: TASK-355
 title: 6.65 The browser tests read what a press wrote
-status: Ready
+status: In progress
 depends_on: []
 size: M
 model: sonnet
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 8762faa1
 ---
 
 # TASK-355 — 6.65 The browser tests read what a press wrote
@@ -73,7 +73,34 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+_Approved in advance by the owner, 2026-12-27 ("approve plan with recommendations", "no input needed"). Run on Opus, not the `model: sonnet` above, for the same reason._
+
+**Steps**
+
+1. Make all the breaks at once and run the whole vitest suite: a break it catches needs no new test.
+2. Strengthen the browser tests below, extending an existing one where one already presses the control.
+3. Run the changed specs on unbroken code, then make each break alone (each edit of the three findings that have several) and see its test fail, restoring the file each time.
+4. `verify.full`, push, PR; then the audit, the review and the `Fixed:` lines.
+
+**Test strategy** (AC-1, AC-2)
+
+| Finding | Test |
+|---|---|
+| E2-park-writes-dnf | none new: step 1 found `test/quarter-close.test.ts` catches it |
+| E2-start-drops-plan | none new: step 1 found `test/reading-again.test.ts` catches it |
+| E3-second-tap | `watch-list.spec.ts` (a season in the list's control) and `watch-detail.spec.ts` (the season sheet): what the page sent. The server ignores a repeated mark (`src/db/watch-writes.ts`), so counting watch events alone, as the finding suggests, would pass with the break. The film's guard was already tested |
+| E3-shelf-row-edits | `title-shelves.spec.ts`, new: no test there edits a row's note or removes a title |
+| E3-title-controls | `watch-list.spec.ts`, new: no test there presses a show's own controls. Dropped, the rating, a write that fails and its Retry |
+| E3-watched-day | `watch-list.spec.ts`, the S2 test: a past day is picked, and the event and the status row carry it |
+| E3-year-counts | `watch-dashboard.spec.ts`, AC-1: the three numbers, from fixtures dated so that they differ on any day of the year |
+
+**Files:** the four watch specs in the table, `docs/review/test-audit.md`, this file, and the close-out ticks. No app code.
+
+**Test-audit findings:** the seven above.
+
+**Size check:** 4 specs and docs, no schema, no UI.
+
+**Follow-ups:** none from planning.
 
 ## Review log
 

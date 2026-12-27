@@ -88,6 +88,12 @@ test.afterAll(clean);
 const row = (page: Page, id: string) => page.locator(`.title-row[data-title-id="${id}"]`);
 const toggle = (page: Page, id: string) => row(page, id).locator(".status-toggle");
 const toast = (page: Page) => page.locator(".toast");
+/** Every status write the page sends from here on, as sent. */
+function statusPosts(page: Page) {
+  const posts: unknown[] = [];
+  page.on("request", (r) => { if (r.url().endsWith("/api/watch/status") && r.method() === "POST") posts.push(r.postDataJSON()); });
+  return posts;
+}
 
 test("a show row reads its totals from show_progress, its progress and next season; a film its runtime; each its director or creator (AC-1, AC-2, AC-4)", ONCE, async ({ page }) => {
   await page.goto("/watch/list");
@@ -117,7 +123,8 @@ test("a show row reads its totals from show_progress, its progress and next seas
   }
 });
 
-test("Watched on S2 from the list writes it without a reload, the row's progress moves on, and the toast's Undo puts both back (AC-3)", ONCE, async ({ page }) => {
+test("Watched on S2 from the list writes it on the day picked without a reload, the row's progress moves on, and the toast's Undo puts both back; S1's pressed Watched sends nothing (AC-3)", ONCE, async ({ page }) => {
+  const posts = statusPosts(page);
   await page.goto("/watch/list");
   await hydrated(toggle(page, SHOW));
   await page.evaluate(() => { (window as unknown as { stayed: boolean }).stayed = true; });
@@ -126,13 +133,22 @@ test("Watched on S2 from the list writes it without a reload, the row's progress
   await expect(toggle(page, SHOW)).toHaveAttribute("aria-expanded", "true");
   const s2 = row(page, SHOW).getByRole("group", { name: "Status of Succession S2" });
   await expect(s2.getByRole("button", { name: "To watch" })).toHaveAttribute("aria-pressed", "true");
+  // S1 is watched: a tap on its pressed Watched sends nothing (the server would ignore it, so `posts` is what shows it).
+  const s1 = row(page, SHOW).getByRole("group", { name: "Status of Succession S1" }).getByRole("button", { name: "Watched", exact: true });
+  await expect(s1).toHaveAttribute("aria-pressed", "true");
+  await s1.click();
+  await row(page, SHOW).getByLabel("Watched on").fill("2026-03-09");
   await s2.getByRole("button", { name: "Watched", exact: true }).click();
 
   await expect(row(page, SHOW).locator(".title-progress")).toHaveText("2 of 3 seasons · next S3");
   await expect(s2.getByRole("button", { name: "Watched", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(toast(page)).toContainText("Succession S2: watched");
-  expect(await db((sql) => sql`SELECT status FROM season_status WHERE season_id = ${`${SHOW}-s2`}`)).toEqual([{ status: "watched" }]);
-  expect(await db((sql) => sql`SELECT count(*)::int AS n FROM watch_events WHERE season_id = ${`${SHOW}-s2`}`)).toEqual([{ n: 1 }]);
+  expect(posts).toEqual([{ seasonId: `${SHOW}-s2`, status: "watched", watchedOn: "2026-03-09" }]);
+  expect(await db((sql) => sql`SELECT status, watched_on::text AS on FROM season_status WHERE season_id = ${`${SHOW}-s2`}`))
+    .toEqual([{ status: "watched", on: "2026-03-09" }]);
+  // One watch each: S2's on the day picked, S1's as it was.
+  expect(await db((sql) => sql`SELECT season_id, watched_on::text AS on FROM watch_events WHERE season_id LIKE ${`${SHOW}-s%`} ORDER BY season_id`))
+    .toEqual([{ season_id: `${SHOW}-s1`, on: "2026-01-05" }, { season_id: `${SHOW}-s2`, on: "2026-03-09" }]);
   // Derived, never stored: the show has no status row of its own.
   expect(await db((sql) => sql`SELECT count(*)::int AS n FROM title_status WHERE title_id = ${SHOW}`)).toEqual([{ n: 0 }]);
   // No reload: the window is the same one.
@@ -149,8 +165,7 @@ test("Watched on S2 from the list writes it without a reload, the row's progress
 });
 
 test("a watched film's Watched writes nothing; Watched again logs a rewatch of the first and keeps one status row", ONCE, async ({ page }) => {
-  const posts: string[] = [];
-  page.on("request", (r) => { if (r.url().endsWith("/api/watch/status") && r.method() === "POST") posts.push(r.postData() ?? ""); });
+  const posts = statusPosts(page);
   await page.goto("/watch/list");
   await hydrated(toggle(page, WATCHED));
   await toggle(page, WATCHED).click();
@@ -173,6 +188,41 @@ test("a watched film's Watched writes nothing; Watched again logs a rewatch of t
 
   await toast(page).getByRole("button", { name: "Undo" }).click();
   await expect.poll(async () => (await events()).length).toBe(1);
+});
+
+test("a show's Dropped and its own rating are saved, a second press takes Dropped back, and a write that fails says so with Retry", ONCE, async ({ page }) => {
+  const stored = () => db(async (sql) => (await sql`SELECT status, rating FROM title_status WHERE title_id = ${SHOW}`).map((r) => ({ ...r })));
+  await page.goto("/watch/list");
+  await hydrated(toggle(page, SHOW));
+  await toggle(page, SHOW).click();
+  const panel = row(page, SHOW).locator(".title-panel");
+  /** The last write and the re-read after it are done: until then a press is ignored. */
+  const settled = () => expect(panel).not.toHaveAttribute("aria-busy");
+  const dropped = panel.getByRole("group", { name: "Succession as a whole" }).getByRole("button", { name: "Dropped" });
+  const rating = panel.getByRole("combobox", { name: "Rating for Succession", exact: true });
+
+  await dropped.click();
+  await expect(toast(page)).toContainText("Succession: dropped");
+  await expect(dropped).toHaveAttribute("aria-pressed", "true");
+  expect(await stored()).toEqual([{ status: "dropped", rating: null }]);
+  await settled();
+  await dropped.click();
+  await expect(dropped).toHaveAttribute("aria-pressed", "false");
+  await expect(toggle(page, SHOW)).toHaveText("Status of Succession: watching");
+  await settled();
+
+  await rating.selectOption("4.5");
+  await expect(toast(page)).toContainText("Succession: rated 4.5");
+  expect(await stored()).toEqual([{ status: null, rating: 4.5 }]);
+  await settled();
+
+  await page.route("**/api/watch/status", (route) => route.fulfill({ status: 500, contentType: "application/json", body: "{}" }));
+  await rating.selectOption("2");
+  await expect(toast(page)).toContainText("Succession: rated 2 didn't save");
+  expect(await stored()).toEqual([{ status: null, rating: 4.5 }]);
+  await page.unroute("**/api/watch/status");
+  await toast(page).getByRole("button", { name: "Retry" }).click();
+  await expect.poll(stored).toEqual([{ status: null, rating: 2 }]);
 });
 
 test("the list meets the floor at every width, light and dark: real named controls, 44px on a phone row, axe and contrast clean, nothing --danger (AC-5)", ONCE, async ({ page }, info) => {

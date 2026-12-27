@@ -33,13 +33,14 @@ const VIEWPORTS = [[360, 780], [390, 844], [412, 915], [768, 1024], [1024, 768],
 
 // Fixtures, not the frames' data (D-7).
 const ANDOR = "tv-872001";      // season 1 watched, season 2 watching since three days ago: Now
-const FINISHED = "tv-872002";   // every season watched: neither Now nor Up next
+const FINISHED = "tv-872002";   // every season watched, today: neither Now nor Up next
 const EXPANSE = "tv-872003";    // season 3 watching, untouched for 29 days: Paused
 const LOST = "tv-872004";       // seasons 1 and 2 watched ten days ago, none under way: Up next, Start S3
 const ROBOT = "tv-872005";      // season 1 watched yesterday: Up next, not Paused
 const DUNE = "movie-872006";    // to watch: Up next, Start
 const ARRIVAL = "movie-872007"; // to watch: Up next
-const TITLES = [ANDOR, FINISHED, EXPANSE, LOST, ROBOT, DUNE, ARRIVAL];
+const SEEN = "movie-872008";    // watched twice, today: only the year's counts have it
+const TITLES = [ANDOR, FINISHED, EXPANSE, LOST, ROBOT, DUNE, ARRIVAL, SEEN];
 /** Up next, oldest added first (D-179); the Drama chip leaves Dune out and the rest in that order. */
 const UP_NEXT = [LOST, DUNE, ROBOT, ARRIVAL];
 const DRAMA = [LOST, ROBOT, ARRIVAL];
@@ -64,9 +65,8 @@ async function seed() {
     await show(sql, ANDOR, 2, { name: "Andor", network: "Disney+", year: 2022, added: ago(90), genres: ["Drama"] });
     await season(sql, ANDOR, 1, "watched", { watched: ago(5) });
     await season(sql, ANDOR, 2, "watching", { started: ago(3) });
-    await show(sql, FINISHED, 2, { name: "Fleabag", year: 2016, added: ago(80), genres: ["Drama"] });
-    await season(sql, FINISHED, 1, "watched", { watched: ago(40) });
-    await season(sql, FINISHED, 2, "watched", { watched: ago(30) });
+    await show(sql, FINISHED, 3, { name: "Fleabag", year: 2016, added: ago(80), genres: ["Drama"] });
+    for (const n of [1, 2, 3]) await season(sql, FINISHED, n, "watched", { watched: day });
     await show(sql, EXPANSE, 4, { name: "The Expanse", network: "Prime Video", year: 2015, added: ago(70), genres: ["Drama"] });
     await season(sql, EXPANSE, 1, "watched", { watched: ago(60) });
     await season(sql, EXPANSE, 2, "watched", { watched: ago(45) });
@@ -78,6 +78,7 @@ async function seed() {
     await show(sql, ROBOT, 4, { name: "Mr. Robot", network: "USA", year: 2015, added: ago(40), genres: ["Drama"] });
     await season(sql, ROBOT, 1, "watched", { watched: ago(1) });
     await film(sql, ARRIVAL, { name: "Arrival", year: 2016, added: ago(20), genres: ["Science Fiction", "Drama"] });
+    await film(sql, SEEN, { name: "Paddington 2", year: 2017, added: ago(95), status: "watched", watched: [day, day] });
   });
 }
 
@@ -114,8 +115,12 @@ test("a show mid-way is in Now once and not in Up next; a show with every season
   // Fleabag, every season watched, is nowhere on the dashboard's slots.
   await expect(page.locator(`main [href="/watch/title/${FINISHED}"], main [data-title-id="${FINISHED}"]`)).toHaveCount(0);
   await expect(page.locator("main")).not.toContainText("Fleabag");
-  // The rollup: three counts, this year's.
-  await expect(page.locator(".watch-year dt")).toHaveText([/^films?$/, /^seasons?$/, /^shows? finished$/]);
+  // The rollup: three counts, this year's. Today's watches alone make 2 films, 3 seasons and 1 show finished, so the
+  // three differ on any day of the year; the other seasons watched count while their day is in this year.
+  const day = today();
+  const earlier = [5, 60, 45, 12, 10, 1].filter((n) => daysBefore(day, n).slice(0, 4) === day.slice(0, 4)).length;
+  await expect(page.locator(".watch-year dt")).toHaveText(["films", "seasons", "show finished"]);
+  await expect(page.locator(".watch-year dd")).toHaveText(["2", String(3 + earlier), "1"]);
 });
 
 test("the genre chip narrows Up next without reordering it, and All · Film · TV narrows it by kind (AC-1)", ONCE, async ({ page }) => {
