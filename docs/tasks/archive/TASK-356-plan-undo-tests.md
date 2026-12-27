@@ -1,7 +1,7 @@
 ---
 id: TASK-356
 title: 6.66 The plan and follow tests catch a break
-status: Review
+status: Done
 depends_on: []
 size: M
 model: sonnet
