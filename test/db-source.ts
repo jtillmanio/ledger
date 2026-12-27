@@ -33,12 +33,10 @@ export function declared(s: ts.Statement): string[] {
   return name ? [name.text] : [];
 }
 
-/** Every top-level statement in a set of files, with its file and its code. */
-const statements = (files: Files) => Object.entries(files).flatMap(([file, text]) =>
-  parse(file, text).statements.map((s) => ({ file, name: declared(s).join(", ") || "(no name)", text: code(s.getText()) })));
-
-const all = statements(DB);
+/** Every top-level statement in src/db, with its code. */
+const statements = Object.entries(DB).flatMap(([file, text]) =>
+  parse(file, text).statements.map((s) => ({ name: declared(s).join(", ") || "(no name)", text: code(s.getText()) })));
 
 /** The declaration in src/db each match of a pattern is in, in the alphabet's order: one written twice is there twice. */
-export const written = (re: RegExp, files?: Files): string[] =>
-  (files ? statements(files) : all).flatMap((s) => [...s.text.matchAll(re)].map(() => s.name)).sort();
+export const written = (re: RegExp): string[] =>
+  statements.flatMap((s) => [...s.text.matchAll(re)].map(() => s.name)).sort();

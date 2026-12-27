@@ -39,8 +39,8 @@ beforeEach(async () => {
 /**
  * Who uses what src/db exports, by `file#name` of the module that declares it. An import counts for that module however
  * many re-export lists it came through; standing on a list is no use of a name. Read from the syntax tree, so a name in
- * an error message, in a comment, or on another file's own function isn't one either. `import *` and `export *` aren't
- * followed: what is used only through one is reported.
+ * an error message, in a comment, on a field or on another file's own function isn't one either. An import through
+ * `import *` or `export *` isn't followed: a function used only that way is reported.
  */
 function usage(files: Files) {
   type Named = { file: string; name: string };
@@ -51,7 +51,7 @@ function usage(files: Files) {
   };
   const modules = Object.fromEntries(Object.entries(files).map(([file, text]) => {
     const own = new Map<string, ts.Node>(), functions = new Set<string>(), exported = new Set<string>();
-    const imports = new Map<string, Named>(), lists = new Map<string, Named>();
+    const imports = new Map<string, Named>(), lists = new Map<string, Named>(), stars: string[] = [];
     const isFunction = (n?: ts.Node) => n !== undefined && (ts.isFunctionDeclaration(n) || ts.isArrowFunction(n) || ts.isFunctionExpression(n));
     const tree = parse(file, text);
     for (const s of tree.statements) {
@@ -68,6 +68,8 @@ function usage(files: Files) {
           for (const e of names.elements) imports.set(e.name.text, { file: target(file, s.moduleSpecifier), name: (e.propertyName ?? e.name).text });
         }
       }
+      // `export * from` and `export * as x from`.
+      if (ts.isExportDeclaration(s) && s.moduleSpecifier && !(s.exportClause && ts.isNamedExports(s.exportClause))) stars.push(target(file, s.moduleSpecifier));
       if (ts.isExportDeclaration(s) && s.exportClause && ts.isNamedExports(s.exportClause)) {
         for (const e of s.exportClause.elements) {
           lists.set(e.name.text, { file: s.moduleSpecifier ? target(file, s.moduleSpecifier) : file, name: (e.propertyName ?? e.name).text });
@@ -86,26 +88,35 @@ function usage(files: Files) {
     const walk = (node: ts.Node, inside: string[]) => {
       if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) return;
       const at = [...inside, ...[...own].filter(([, d]) => d === node).map(([n]) => n)];
-      // `x.name` and `{ name: … }` name a property, not the function.
-      const property = (ts.isPropertyAccessExpression(node.parent ?? node) && (node.parent as ts.PropertyAccessExpression).name === node)
-        || (node.parent && ts.isPropertyAssignment(node.parent) && node.parent.name === node);
-      if (ts.isIdentifier(node) && !property && !at.includes(node.text)) used.add(node.text);
+      // The name of a field, a parameter, a variable or a property (`x.name`, `{ name: … }`) is not the function's; `{ name }` is.
+      const p = node.parent as (ts.Node & { name?: ts.Node; propertyName?: ts.Node; right?: ts.Node }) | undefined;
+      const naming = p && !ts.isShorthandPropertyAssignment(p) && (p.name === node || p.propertyName === node || (ts.isQualifiedName(p) && p.right === node));
+      if (ts.isIdentifier(node) && !naming && !at.includes(node.text)) used.add(node.text);
       ts.forEachChild(node, (c) => walk(c, at));
     };
     walk(tree, []);
-    return [file, { own, functions, exported, imports, lists, used }];
+    return [file, { own, functions, exported, imports, lists, stars, used }];
   }));
   /** The module that declares a name, through the lists between. */
   const origin = ({ file, name }: Named): string => {
     const next = modules[file]?.lists.get(name);
     return next ? origin(next) : `${file}#${name}`;
   };
-  const imported = new Set<string>(), listed = new Set<string>();
-  for (const { imports, lists, used } of Object.values(modules)) {
-    for (const [as, from] of imports) if (used.has(as)) imported.add(origin(from));
-    for (const to of lists.values()) listed.add(origin(to));
+  /** Everything a module offers, its lists and stars included. */
+  const offers = (file: string): string[] => {
+    const m = modules[file];
+    return m ? [...[...m.exported].map((name) => `${file}#${name}`), ...[...m.lists.values()].map(origin), ...m.stars.flatMap(offers)] : [];
+  };
+  const imported = new Set<string>(), outside = new Set<string>(), listed = new Set<string>();
+  for (const [file, { imports, lists, stars, used }] of Object.entries(modules)) {
+    for (const [as, from] of imports) {
+      if (!used.has(as)) continue;
+      imported.add(origin(from));
+      if (!file.startsWith("src/db/")) outside.add(origin(from));
+    }
+    for (const id of [...[...lists.values()].map(origin), ...stars.flatMap(offers)]) listed.add(id);
   }
-  return { modules, imported, listed };
+  return { modules, imported, outside, listed };
 }
 
 /** The functions src/db exports that nothing uses, by name: no other file, and nothing else in the module itself. */
@@ -115,14 +126,15 @@ function uncalled(files: Files): string[] {
     [...m.functions].filter((n) => m.exported.has(n) && !m.used.has(n) && !imported.has(`${file}#${n}`))).sort();
 }
 
-/** Of these names in src/db, each that code outside its module can reach with no need to, or that is gone. */
+/** Of these names, each that something other than a src/db module that uses it can reach, or that is gone. */
 function leaked(names: string[], files: Files): string[] {
-  const { modules, imported, listed } = usage(files);
+  const { modules, imported, outside, listed } = usage(files);
   return names.flatMap((name) => {
     const homes = Object.keys(modules).filter((f) => f.startsWith("src/db/") && modules[f].own.has(name));
     if (homes.length === 0) return [`${name}: declared nowhere`];
     return homes.map((f) => `${f}#${name}`).flatMap((id, i) => [
       ...(modules[homes[i]].exported.has(name) && !imported.has(id) ? [`${name}: exported, and no other file uses it`] : []),
+      ...(outside.has(id) ? [`${name}: used outside src/db`] : []),
       ...(listed.has(id) ? [`${name}: on a re-export list`] : []),
     ]);
   });
@@ -152,6 +164,15 @@ describe("what src/db exports is used (TASK-374 AC-3)", () => {
       function shadowed() { return imported() + other(); }
       shadowed();`;
     expect(uncalled({ "src/db/writes.ts": writes, "src/app/page.tsx": page })).toEqual(["again", "arrow", "property", "said", "shadowed"]);
+  });
+
+  it("a field, a parameter or a variable with the function's name is not a call, and { name } is", () => {
+    const home = (text: string) => uncalled({ "src/db/plan-writes.ts": `export function place() { return 1; } ${text}` });
+    expect(home("type Row = { place: number };")).toEqual(["place"]);
+    expect(home("const put = (place: number) => 1;")).toEqual(["place"]);
+    expect(home("function put() { const place = 1; }")).toEqual(["place"]);
+    expect(home("const { place: at } = row;")).toEqual(["place"]);
+    expect(home("const all = { place };")).toEqual([]);
   });
 
   const PLAN = "export function place() { return 1; }";
@@ -194,6 +215,10 @@ describe("what src/db exports is used (TASK-374 AC-3)", () => {
     expect(leaked(["LIMIT"], { ...base, ...sibling })).toEqual([]);
     expect(leaked(["LIMIT"], base)).toEqual(["LIMIT: exported, and no other file uses it"]);
     expect(leaked(["LIMIT"], { ...base, ...sibling, "src/db/writes.ts": 'export { LIMIT } from "./write-base";' })).toEqual(["LIMIT: on a re-export list"]);
+    for (const star of ['export * from "./write-base";', 'export * as base from "./write-base";']) {
+      expect(leaked(["LIMIT"], { ...base, ...sibling, "src/db/writes.ts": star }), star).toEqual(["LIMIT: on a re-export list"]);
+    }
+    expect(leaked(["LIMIT"], { ...base, ...sibling, "src/app/page.tsx": 'import { LIMIT } from "@/db/write-base"; alert(LIMIT);' })).toEqual(["LIMIT: used outside src/db"]);
     expect(leaked(["GONE"], base)).toEqual(["GONE: declared nowhere"]);
   });
 });
