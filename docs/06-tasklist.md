@@ -725,7 +725,7 @@ with the task that first reads it.
 | ✅ | 6.61 → TASK-350, TASK-351 | Unused code goes from the app and the scripts | M | _From the tech debt review (TD-26, TD-46, TD-50, TD-60, TD-62); Check proposed_ | — |
 | ✅ | 6.62 → TASK-352 | "Nothing is red" is one check | M | _From the tech debt review (TD-64); Check proposed_ | — |
 | ✅ | 6.63 → TASK-353 | The music, inbox and watch-add tests catch a break | M | _From the test audit (9 P1, 10 P2); Check agreed by the owner 2026-12-26_ | — |
-|  | 6.64 → TASK-354 | The range-marking and issue-progress tests catch a break | M | _From the test audit (9 P1, 3 P2); Check agreed by the owner 2026-12-26_ | — |
+| ✅ | 6.64 → TASK-354 | The range-marking and issue-progress tests catch a break | M | _From the test audit (9 P1, 3 P2); Check agreed by the owner 2026-12-26_ | — |
 |  | 6.65 → TASK-355 | The browser tests read what a press wrote | M | _From the test audit (6 P1, 1 P2); Check agreed by the owner 2026-12-26_ | — |
 |  | 6.66 → TASK-356 | The plan and follow tests catch a break | M | _From the test audit (5 P1, 5 P2); Check agreed by the owner 2026-12-26_ | — |
 | ✅ | 6.67 → TASK-357 | The add and copy Undo tests catch a break | S | _From the test audit (3 P1, 1 P2); Check agreed by the owner 2026-12-26_ | — |

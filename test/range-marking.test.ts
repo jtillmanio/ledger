@@ -8,10 +8,12 @@ import { markRead, testSql, truncateAll } from "./db";
 
 const USER = "test-user";
 
-// The route asks the session cookie who is calling; the test is the owner.
+// The route asks the session cookie who is calling; the test is the owner,
+// until a test signs out.
+const session = { user: USER as string | null };
 vi.mock("@/lib/auth", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/lib/auth")>()),
-  apiUserId: async () => USER,
+  apiUserId: async () => session.user,
 }));
 
 // Every statement the app sends goes through this client: count them, so "one
@@ -45,6 +47,7 @@ afterAll(async () => {
 // `big` places b1..b210 at sequences 1..210. `other` places b10 too, so a mark
 // in big must leave it unread there (0.8a).
 beforeEach(async () => {
+  session.user = USER;
   await truncateAll(sql);
   await sql`INSERT INTO users (id, name) VALUES (${USER}, 'Test')`;
   await sql`INSERT INTO runs (id, title) VALUES ('big', 'Big'), ('other', 'Other')`;
@@ -117,6 +120,39 @@ describe("POST /api/progress/range", () => {
     expect(new Date(marked[0].at).toISOString()).toBe("2026-01-01T05:00:00.000Z");
     expect(new Date(marked.at(-1)!.at).toISOString()).toBe("2026-01-31T05:00:00.000Z");
     expect(marked.every((r) => r.precision === "approximate")).toBe(true);
+  });
+
+  it("spreads four placements evenly: every date between the two, not only the ends", async () => {
+    await post({ runId: "big", placementIds: await ids("big", 1, 4), mode: "spread", from: "2026-01-01", to: "2026-01-31" });
+    expect((await rows("big")).map((r) => new Date(r.at).toISOString())).toEqual([
+      "2026-01-01T05:00:00.000Z", "2026-01-11T05:00:00.000Z", "2026-01-21T05:00:00.000Z", "2026-01-31T05:00:00.000Z",
+    ]);
+  });
+
+  it("spreads one placement onto the day it was finished, not the day it was started", async () => {
+    await post({ runId: "big", placementIds: await ids("big", 1, 1), mode: "spread", from: "2026-01-01", to: "2026-01-31" });
+    expect((await rows("big")).map((r) => new Date(r.at).toISOString())).toEqual(["2026-01-31T05:00:00.000Z"]);
+  });
+
+  it("spreads in reading order when the placements' ids run the other way", async () => {
+    await sql`INSERT INTO runs (id, title) VALUES ('back', 'Back')`;
+    for (const n of [3, 2, 1]) {
+      await sql`INSERT INTO run_issues (run_id, sequence, issue_id) VALUES ('back', ${n}, ${"b" + n})`;
+    }
+    const placementIds = await ids("back", 1, 3);
+    expect(placementIds).toEqual([...placementIds].sort((a, b) => b - a));
+    await post({ runId: "back", placementIds, mode: "spread", from: "2026-01-01", to: "2026-01-31" });
+    expect((await rows("back")).map((r) => [r.sequence, new Date(r.at).toISOString()])).toEqual([
+      [1, "2026-01-01T05:00:00.000Z"], [2, "2026-01-16T05:00:00.000Z"], [3, "2026-01-31T05:00:00.000Z"],
+    ]);
+  });
+
+  it("answers 401 without a valid session, and writes nothing", async () => {
+    const placementIds = await ids("big", 1, 5);
+    session.user = null;
+    const status = post({ runId: "big", placementIds, mode: "today" }).then((r) => r.status);
+    await expect(status).resolves.toBe(401);
+    expect(await total()).toBe(0);
   });
 
   it("No date writes NULL and none", async () => {

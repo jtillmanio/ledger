@@ -165,6 +165,16 @@ describe("POST /api/progress/issue", () => {
     expect((await post({ placementId: 999999, completed: true })).status).toBe(404);
     expect((await sql`SELECT count(*)::int AS n FROM issue_progress`)[0].n).toBe(0);
   });
+
+  it.each([
+    ["issue", () => sql`UPDATE issues SET deleted_at = now() WHERE id = 'x'`],
+    ["run", () => sql`UPDATE runs SET deleted_at = now() WHERE id = 'a'`],
+  ])("will not mark a placement whose %s is removed, and writes nothing", async (_, remove) => {
+    const id = await placement("a", "x");
+    await remove();
+    expect((await post({ placementId: id, completed: true })).status).toBe(404);
+    expect((await sql`SELECT count(*)::int AS n FROM issue_progress`)[0].n).toBe(0);
+  });
 });
 
 // Task 1.2: undo puts back exactly what was there. Every write answers with
