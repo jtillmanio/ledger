@@ -17,12 +17,14 @@ vi.mock("@/lib/auth", async (importOriginal) => ({
 
 const sql = testSql();
 let route: typeof import("../src/app/api/watch/status/route");
+let writes: typeof import("../src/db/watch-writes");
 let appSql: { end: () => Promise<void> };
 
 beforeAll(async () => {
   // src/db reads DATABASE_URL at import time: point it at the TEST database first.
   process.env.DATABASE_URL = requireTestUrl();
   route = await import("../src/app/api/watch/status/route");
+  writes = await import("../src/db/watch-writes");
   appSql = (await import("../src/db")).sql;
 });
 
@@ -295,6 +297,15 @@ describe("refused writes (AC-4)", () => {
     ]) {
       expect((await post(body)).status, JSON.stringify(body)).toBe(400);
     }
+    await nothingWritten();
+  });
+
+  it("the write itself refuses tomorrow as a watch day, by the Eastern calendar, and writes nothing", async () => {
+    await film("movie-1");
+    // 9:30 pm on 30 November in New York; already 1 December in UTC. The route has its own check in front of this one.
+    const now = new Date("2026-12-01T02:30:00Z");
+    await expect(writes.saveWatchStatus({ target: { titleId: "movie-1" }, status: "watched", watchedOn: "2026-12-01" }, now))
+      .rejects.toThrow(writes.RefusedWatch);
     await nothingWritten();
   });
 

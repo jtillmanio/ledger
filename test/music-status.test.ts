@@ -9,13 +9,16 @@ import { requireTestUrl } from "../scripts/lib/testdb.mjs";
 import { easternDay, today } from "../src/lib/finish-date";
 import { testSql, truncateAll } from "./db";
 
+/** Who the request is from; null for a cookie the auth check refuses. */
+let user: string | null = "test-user";
 vi.mock("@/lib/auth", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/lib/auth")>()),
-  apiUserId: async () => "test-user",
+  apiUserId: async () => user,
 }));
 
 const sql = testSql();
 let route: typeof import("../src/app/api/music/status/route");
+let writes: typeof import("../src/db/music-writes");
 let hideApi: typeof import("../src/app/api/music/not-for-me/route");
 let appSql: { end: () => Promise<void> };
 
@@ -23,6 +26,7 @@ beforeAll(async () => {
   // src/db reads DATABASE_URL at import time: point it at the TEST database first.
   process.env.DATABASE_URL = requireTestUrl();
   route = await import("../src/app/api/music/status/route");
+  writes = await import("../src/db/music-writes");
   hideApi = await import("../src/app/api/music/not-for-me/route");
   appSql = (await import("../src/db")).sql;
 });
@@ -31,6 +35,7 @@ const ALBUM = "horizon-sempiternal";
 const OTHER = "horizon-amo";
 
 beforeEach(async () => {
+  user = "test-user";
   await truncateAll(sql);
   await sql`INSERT INTO artists (id, mbid, name, sort_name) VALUES ('horizon', 'mb-horizon', 'Horizon', 'Horizon')`;
   await sql`INSERT INTO artist_follows (artist_id, state) VALUES ('horizon', 'want')`;
@@ -145,6 +150,12 @@ describe("the listen log (AC-2)", () => {
     expect((await events())[0].listened_on).toBe(today());
   });
 
+  it("today is the Eastern day in the evening, when UTC is already on the next", async () => {
+    // 9:30 pm on 30 November in New York; 1 December in UTC.
+    await writes.saveAlbumStatus({ albumId: ALBUM, status: "listened" }, new Date("2026-12-01T02:30:00Z"));
+    expect((await events()).map((e) => e.listened_on)).toEqual(["2026-11-30"]);
+  });
+
   it("listened again after going back to To listen is a relisten too", async () => {
     await ok({ albumId: ALBUM, status: "listened", listenedOn: "2026-10-01" });
     await ok({ albumId: ALBUM, status: "to_listen" });
@@ -216,6 +227,17 @@ describe("track marks (AC-3)", () => {
 });
 
 describe("refusals write nothing (AC-4)", () => {
+  it("answers 401 for a write, a track's mark or an undo with no valid session, changing nothing", async () => {
+    const [id] = await tracks(ALBUM, 1);
+    const change = await ok({ albumId: ALBUM, status: "listened" });
+    const before = await everything();
+    user = null;
+    expect((await post({ albumId: OTHER, status: "listened" })).status).toBe(401);
+    expect((await post({ trackId: id, status: "skipped" })).status).toBe(401);
+    expect((await undo(change)).status).toBe(401);
+    expect(await everything()).toEqual(before);
+  });
+
   it.each([0, 0.4, 0.75, 5.5, 6, -1, "4", true])("answers 400 for a rating of %j", async (rating) => {
     expect((await post({ albumId: ALBUM, rating })).status).toBe(400);
     expect((await post({ albumId: ALBUM, status: "listened", rating })).status).toBe(400);

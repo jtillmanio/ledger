@@ -11,7 +11,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";
 import { UndoProvider } from "../src/components/Undo";
 import { easternDay } from "../src/lib/finish-date";
-import { resolveHref } from "../src/lib/inbox";
+import { MAX_NOTE, resolveHref } from "../src/lib/inbox";
 import { quarterAfter, quarterOf } from "../src/lib/plan-open";
 import { markRead, testSql, truncateAll } from "./db";
 
@@ -125,6 +125,13 @@ describe("saving a note (AC-1, AC-2)", () => {
     expect(await sql`SELECT id FROM inbox`).toHaveLength(0);
   });
 
+  it("refuses a note one character too long, writing nothing, and takes one at the limit", async () => {
+    expect(await save({ text: "x".repeat(MAX_NOTE + 1) }))
+      .toEqual({ status: 400, body: { error: `A note is at most ${MAX_NOTE} characters` } });
+    expect(await sql`SELECT id FROM inbox`).toHaveLength(0);
+    expect((await save({ text: "x".repeat(MAX_NOTE) })).status).toBe(200);
+  });
+
   it("the migration's CHECKs reject another kind, blank text, and a link with no resolve", async () => {
     expect(await constraint(sql`INSERT INTO inbox (user_id, raw_text, kind) VALUES (${USER}, 'x', 'films')`))
       .toBe("inbox_kind_check");
@@ -191,6 +198,21 @@ describe("resolving through Add books (AC-1, AC-3)", () => {
     expect(await row(theirs)).toMatchObject({ resolved: false, book_id: null });
   });
 
+  it("undoing the add leaves alone a note something else has resolved since", async () => {
+    const id = await note("Best Served Cold", { kind: "books" });
+    const added = await (await booksApi.POST(req("POST", {
+      item: { hand: { title: "Best Served Cold", author: "Joe Abercrombie", series: null, position: null, pages: null, words: null } },
+      note: id,
+    }))).json();
+    expect(added.note).toBe(id);
+    await sql`UPDATE inbox SET book_id = NULL, run_id = 'waid-ff' WHERE id = ${id}`;
+    const undone = await booksApi.DELETE(req("DELETE", {
+      destination: added.destination, created: added.created, added: added.added, note: { id, bookId: added.bookId },
+    }));
+    expect(undone.status).toBe(200);
+    expect(await row(id)).toMatchObject({ resolved: true, book_id: null, run_id: "waid-ff" });
+  });
+
   it("undoing the add reopens the note, unlinked", async () => {
     const id = await note("Best Served Cold", { kind: "books" });
     const added = await (await booksApi.POST(req("POST", {
@@ -254,6 +276,12 @@ describe("where Resolve leads (AC-1, AC-3)", () => {
     await markRead(sql, USER, "byrne-ff", "fantastic-four-1961-232", { at: null, precision: "none" });
     expect(await queries.lastTouchedRun(USER)).toBe("waid-ff");
     expect(resolveHref({ id: 3, text: "Waid FF" }, "comics", "waid-ff")).toBe("/comics/waid-ff/add?q=Waid+FF&note=3");
+  });
+
+  it("of two runs with a dated read, a comics note goes to the later read's, whichever was marked first", async () => {
+    await markRead(sql, USER, "waid-ff", "fantastic-four-1998-60", { at: "2026-11-01T00:00:00Z" });
+    await markRead(sql, USER, "byrne-ff", "fantastic-four-1961-232", { at: "2026-10-01T00:00:00Z" });
+    expect(await queries.lastTouchedRun(USER)).toBe("waid-ff");
   });
 });
 

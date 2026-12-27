@@ -8768,7 +8768,7 @@ it is converted.
     border, an outline and an icon, and ignores a border or outline that isn't
     drawn.
 
-- ☐ 6.63 **The music, inbox and watch-add tests catch a break** · M. From the test
+- ☑ 6.63 **The music, inbox and watch-add tests catch a break** · M. From the test
   audit (`docs/review/test-audit.md`), agreed by the owner 2026-12-26. Undo can
   delete an album rated since, hiding a mix can overwrite a listened album, and a
   note can be resolved twice, and no test in these files fails. Nothing on screen
