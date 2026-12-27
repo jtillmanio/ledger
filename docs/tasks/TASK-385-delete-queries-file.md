@@ -28,6 +28,7 @@ Each screen and route names the module it depends on, and the old file is gone.
 - **Five tests replace `@/db/queries` with a stand-in:** `test/follows.test.ts`, `test/inbox.test.tsx`, `test/library-page.test.tsx`, `test/list-totals.test.tsx`, `test/year-chips.test.tsx`. A stand-in for a module the screen no longer reads does nothing, so each must change.
 - `watch-queries.ts` and `franchise-queries.ts` keep their names; don't catch them in a search for `queries.ts`.
 - `test/write-rules.test.ts` lists `STARTED_GROUPS` under `queries`, a name that is already gone: drop the entry. `test/ci-scope.test.ts` and `test/release.test.ts` use the old path as an example: use a module that exists.
+- *From TASK-374 (6.79, PR #657):* `STARTED_GROUPS` has already left `write-rules`' list, so there is no entry to drop.
 
 ## Acceptance criteria
 

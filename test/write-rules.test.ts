@@ -1,12 +1,13 @@
 // Task 6.49 (TASK-334; docs/review/tech-debt.md TD-04, TD-05, TD-08): each book-write rule is written once in
-// src/db/writes.ts, so two copies can't come to disagree. The first half reads the source; the rest runs the rules
-// against the TEST database: which book an add's title and author mean, and what a status write takes out of the
-// plan and puts back.
-import { readFileSync, readdirSync } from "node:fs";
+// src/db, so two copies can't come to disagree. The first half reads the source, every module of it (6.79); the rest
+// runs the rules against the TEST database: which book an add's title and author mean, and what a status write takes
+// out of the plan and puts back.
+import { posix } from "node:path";
 import ts from "typescript";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";
 import { testSql, truncateAll } from "./db";
+import { SRC, declared, parse, written, type Files } from "./db-source";
 
 const USER = "test-user";
 const DAY = "2027-02-10";
@@ -36,55 +37,117 @@ beforeEach(async () => {
 });
 
 /**
- * The functions `writes` exports that nothing uses: no other file imports one, and nothing in `writes` outside the
- * function itself names it. Read from the syntax tree, so a name in an error message, in a comment, or on another
- * file's own function is no use of it.
+ * Who uses what src/db exports, by `file#name` of the module that declares it. An import counts for that module however
+ * many re-export lists it came through; standing on a list is no use of a name. Read from the syntax tree, so a name in
+ * an error message, in a comment, on a field or on another file's own function isn't one either. An import through
+ * `import *` or `export *` isn't followed: a function used only that way is reported.
  */
-function uncalled(writes: string, others: string[]): string[] {
-  const parse = (text: string) => ts.createSourceFile("f.tsx", text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-  const tree = parse(writes);
-  const exported = new Map<string, ts.Node>();
-  for (const s of tree.statements) {
-    if (!ts.canHaveModifiers(s) || !ts.getModifiers(s)?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)) continue;
-    if (ts.isFunctionDeclaration(s) && s.name) exported.set(s.name.text, s);
-    if (ts.isVariableStatement(s)) {
-      for (const d of s.declarationList.declarations) {
-        if (ts.isIdentifier(d.name) && d.initializer && (ts.isArrowFunction(d.initializer) || ts.isFunctionExpression(d.initializer))) exported.set(d.name.text, d);
+function usage(files: Files) {
+  type Named = { file: string; name: string };
+  const target = (file: string, specifier: ts.Expression) => {
+    const to = (specifier as ts.StringLiteral).text;
+    const path = to.startsWith("@/") ? posix.join("src", to.slice(2)) : posix.join(posix.dirname(file), to);
+    return [`${path}.ts`, `${path}.tsx`, `${path}/index.ts`].find((f) => f in files) ?? to;
+  };
+  const modules = Object.fromEntries(Object.entries(files).map(([file, text]) => {
+    const own = new Map<string, ts.Node>(), functions = new Set<string>(), exported = new Set<string>();
+    const imports = new Map<string, Named>(), lists = new Map<string, Named>(), stars: string[] = [];
+    const isFunction = (n?: ts.Node) => n !== undefined && (ts.isFunctionDeclaration(n) || ts.isArrowFunction(n) || ts.isFunctionExpression(n));
+    const tree = parse(file, text);
+    for (const s of tree.statements) {
+      const names = declared(s);
+      for (const [i, name] of names.entries()) {
+        const node = ts.isVariableStatement(s) ? s.declarationList.declarations[i] : s;
+        own.set(name, node);
+        if (isFunction(ts.isVariableDeclaration(node) ? node.initializer : node)) functions.add(name);
+        if (ts.canHaveModifiers(s) && ts.getModifiers(s)?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)) exported.add(name);
+      }
+      if (ts.isImportDeclaration(s)) {
+        const names = s.importClause?.namedBindings;
+        if (names && ts.isNamedImports(names)) {
+          for (const e of names.elements) imports.set(e.name.text, { file: target(file, s.moduleSpecifier), name: (e.propertyName ?? e.name).text });
+        }
+      }
+      // `export * from` and `export * as x from`.
+      if (ts.isExportDeclaration(s) && s.moduleSpecifier && !(s.exportClause && ts.isNamedExports(s.exportClause))) stars.push(target(file, s.moduleSpecifier));
+      if (ts.isExportDeclaration(s) && s.exportClause && ts.isNamedExports(s.exportClause)) {
+        for (const e of s.exportClause.elements) {
+          lists.set(e.name.text, { file: s.moduleSpecifier ? target(file, s.moduleSpecifier) : file, name: (e.propertyName ?? e.name).text });
+        }
       }
     }
-  }
-  const used = new Set<string>();
-  const walk = (node: ts.Node, inside: string[]) => {
-    const at = [...inside, ...[...exported].filter(([, d]) => d === node).map(([n]) => n)];
-    // `x.name` and `{ name: … }` name a property, not the function.
-    const property = (ts.isPropertyAccessExpression(node.parent ?? node) && (node.parent as ts.PropertyAccessExpression).name === node)
-      || (node.parent && ts.isPropertyAssignment(node.parent) && node.parent.name === node);
-    if (ts.isIdentifier(node) && !property && !at.includes(node.text)) used.add(node.text);
-    ts.forEachChild(node, (c) => walk(c, at));
-  };
-  walk(tree, []);
-  for (const text of others) {
-    for (const s of parse(text).statements) {
-      if (!ts.isImportDeclaration(s) || !/(?:^|\/)writes$/.test((s.moduleSpecifier as ts.StringLiteral).text)) continue;
-      const names = s.importClause?.namedBindings;
-      if (names && ts.isNamedImports(names)) for (const e of names.elements) used.add((e.propertyName ?? e.name).text);
+    // `export { x }` with no `from`: x is the file's own, or one it imported.
+    for (const [as, to] of lists) {
+      if (to.file !== file) continue;
+      const from = imports.get(to.name);
+      if (from) lists.set(as, from);
+      else { exported.add(to.name); lists.delete(as); }
     }
+    /** The names the file's code uses, a declaration's own name inside itself aside. */
+    const used = new Set<string>();
+    const walk = (node: ts.Node, inside: string[]) => {
+      if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) return;
+      const at = [...inside, ...[...own].filter(([, d]) => d === node).map(([n]) => n)];
+      // The name of a field, a parameter, a variable or a property (`x.name`, `{ name: … }`) is not the function's; `{ name }` is.
+      const p = node.parent as (ts.Node & { name?: ts.Node; propertyName?: ts.Node; right?: ts.Node }) | undefined;
+      const naming = p && !ts.isShorthandPropertyAssignment(p) && (p.name === node || p.propertyName === node || (ts.isQualifiedName(p) && p.right === node));
+      if (ts.isIdentifier(node) && !naming && !at.includes(node.text)) used.add(node.text);
+      ts.forEachChild(node, (c) => walk(c, at));
+    };
+    walk(tree, []);
+    return [file, { own, functions, exported, imports, lists, stars, used }];
+  }));
+  /** The module that declares a name, through the lists between. */
+  const origin = ({ file, name }: Named): string => {
+    const next = modules[file]?.lists.get(name);
+    return next ? origin(next) : `${file}#${name}`;
+  };
+  /** Everything a module offers, its lists and stars included. */
+  const offers = (file: string): string[] => {
+    const m = modules[file];
+    return m ? [...[...m.exported].map((name) => `${file}#${name}`), ...[...m.lists.values()].map(origin), ...m.stars.flatMap(offers)] : [];
+  };
+  const imported = new Set<string>(), outside = new Set<string>(), listed = new Set<string>();
+  for (const [file, { imports, lists, stars, used }] of Object.entries(modules)) {
+    for (const [as, from] of imports) {
+      if (!used.has(as)) continue;
+      imported.add(origin(from));
+      if (!file.startsWith("src/db/")) outside.add(origin(from));
+    }
+    for (const id of [...[...lists.values()].map(origin), ...stars.flatMap(offers)]) listed.add(id);
   }
-  return [...exported.keys()].filter((n) => !used.has(n));
+  return { modules, imported, outside, listed };
 }
 
-describe("each rule is written once in writes.ts (AC-1)", () => {
-  const code = (file: string) => readFileSync(file, "utf8")
-    .replace(/\/\*[\s\S]*?\*\//g, " ").replace(/(^|\s)\/\/.*$/gm, " ").replace(/\s+/g, " ");
-  const source = code("src/db/writes.ts");
-  const count = (re: RegExp, text = source) => [...text.matchAll(re)].length;
+/** The functions src/db exports that nothing uses, by name: no other file, and nothing else in the module itself. */
+function uncalled(files: Files): string[] {
+  const { modules, imported } = usage(files);
+  return Object.entries(modules).filter(([file]) => file.startsWith("src/db/")).flatMap(([file, m]) =>
+    [...m.functions].filter((n) => m.exported.has(n) && !m.used.has(n) && !imported.has(`${file}#${n}`))).sort();
+}
 
+/** Of these names, each that something other than a src/db module that uses it can reach, or that is gone. */
+function leaked(names: string[], files: Files): string[] {
+  const { modules, imported, outside, listed } = usage(files);
+  return names.flatMap((name) => {
+    const homes = Object.keys(modules).filter((f) => f.startsWith("src/db/") && modules[f].own.has(name));
+    if (homes.length === 0) return [`${name}: declared nowhere`];
+    return homes.map((f) => `${f}#${name}`).flatMap((id, i) => [
+      ...(modules[homes[i]].exported.has(name) && !imported.has(id) ? [`${name}: exported, and no other file uses it`] : []),
+      ...(outside.has(id) ? [`${name}: used outside src/db`] : []),
+      ...(listed.has(id) ? [`${name}: on a re-export list`] : []),
+    ]);
+  });
+}
+
+describe("what src/db exports is used (TASK-374 AC-3)", () => {
   it("no function is exported that nothing in src/ calls (task 6.50): a test must prove the code the app runs", () => {
-    // Kept without a caller until the owner says whether a screen will take one issue out of a run (TD-07).
-    const KEPT = ["removeIssueFromRun"];
-    const rest = readdirSync("src", { recursive: true, encoding: "utf8" }).map((f) => `src/${f.replaceAll("\\", "/")}`)
-      .filter((f) => /\.tsx?$/.test(f) && f !== "src/db/writes.ts").map((f) => readFileSync(f, "utf8"));
-    expect(uncalled(readFileSync("src/db/writes.ts", "utf8"), rest)).toEqual(KEPT);
+    const KEPT = [
+      "removeIssueFromRun", // until the owner says whether a screen will take one issue out of a run (TD-07)
+      // Found when this test first read every module (TASK-374): each is called by tests alone.
+      "planSuggestions", "saveAlbumTracks", "saveArtist", "saveTitle", "watchViewList",
+    ];
+    expect(uncalled(SRC)).toEqual(KEPT.sort());
   });
 
   it("a name in a message, on another file's own function, or in the function itself is not a call", () => {
@@ -100,42 +163,84 @@ describe("each rule is written once in writes.ts (AC-1)", () => {
     const page = `import { imported, renamed as other } from "@/db/writes";
       function shadowed() { return imported() + other(); }
       shadowed();`;
-    expect(uncalled(writes, [page])).toEqual(["said", "shadowed", "again", "arrow", "property"]);
+    expect(uncalled({ "src/db/writes.ts": writes, "src/app/page.tsx": page })).toEqual(["again", "arrow", "property", "said", "shadowed"]);
+  });
+
+  it("a field, a parameter or a variable with the function's name is not a call, and { name } is", () => {
+    const home = (text: string) => uncalled({ "src/db/plan-writes.ts": `export function place() { return 1; } ${text}` });
+    expect(home("type Row = { place: number };")).toEqual(["place"]);
+    expect(home("const put = (place: number) => 1;")).toEqual(["place"]);
+    expect(home("function put() { const place = 1; }")).toEqual(["place"]);
+    expect(home("const { place: at } = row;")).toEqual(["place"]);
+    expect(home("const all = { place };")).toEqual([]);
+  });
+
+  const PLAN = "export function place() { return 1; }";
+  it.each([
+    ["export … from", 'export { place } from "./plan-writes";'],
+    ["under another name", 'export { place as put } from "./plan-writes";'],
+    ["an import, then export { … }", 'import { place } from "./plan-writes"; export { place };'],
+  ])("a function named only on a re-export list is not used: %s", (_, list) => {
+    expect(uncalled({ "src/db/plan-writes.ts": PLAN, "src/db/writes.ts": list })).toEqual(["place"]);
+  });
+
+  it.each<[string, Files]>([
+    ["through a list", { "src/db/writes.ts": 'export { place } from "./plan-writes";', "src/app/page.tsx": 'import { place } from "@/db/writes"; place();' }],
+    ["through two, renamed on each", {
+      "src/db/middle.ts": 'export { place as put } from "./plan-writes";', "src/db/writes.ts": 'import { put } from "./middle"; export { put as set };',
+      "src/app/page.tsx": 'import { set as go } from "@/db/writes"; go();',
+    }],
+    ["from a sibling module", { "src/db/book-writes.ts": 'import { place } from "./plan-writes"; const placed = place();' }],
+    ["by a relative path", { "src/app/page.tsx": 'import { place } from "../db/plan-writes"; place();' }],
+  ])("a function is used %s", (_, users) => {
+    expect(uncalled({ "src/db/plan-writes.ts": PLAN, ...users })).toEqual([]);
+  });
+
+  it("a call of a function with the same name in another module is not a use of this one", () => {
+    expect(uncalled({
+      "src/db/plan-writes.ts": PLAN, "src/db/listen-writes.ts": PLAN, "src/app/page.tsx": 'import { place } from "@/db/listen-writes"; place();',
+    })).toEqual(["place"]);
   });
 
   it("a value only its own module uses isn't exported (task 6.50, TD-19)", () => {
-    const own = {
-      "calibre-sync": ["CALIBRE_COLUMNS", "MAX_RECORDS"], "franchise-writes": ["isMembers"], queries: ["STARTED_GROUPS"],
-      "watch-queries": ["PAUSED_AFTER_DAYS", "UP_NEXT_ROWS", "SHEET_CAST", "FACET_LIMIT"],
-      "watch-writes": ["FILM_STATUSES", "SEASON_STATUSES", "SHOW_STATUSES"],
-      writes: ["UNLISTS_FROM", "restoreToPlan", "LEAVES_LISTEN_QUEUE", "setFollow"],
-    };
-    const exported = Object.entries(own).flatMap(([file, names]) => {
-      const text = code(`src/db/${file}.ts`);
-      return names.filter((n) => new RegExp(`export (?:const|(?:async )?function) ${n}\\b`).test(text));
-    });
-    expect(exported).toEqual([]);
+    expect(leaked([
+      "CALIBRE_COLUMNS", "MAX_RECORDS", "isMembers", "PAUSED_AFTER_DAYS", "UP_NEXT_ROWS", "SHEET_CAST", "FACET_LIMIT",
+      "FILM_STATUSES", "SEASON_STATUSES", "SHOW_STATUSES", "UNLISTS_FROM", "restoreToPlan", "LEAVES_LISTEN_QUEUE",
+    ], SRC)).toEqual([]);
   });
 
+  it("one a sibling module needs is exported to it, and not put on a re-export list for the rest", () => {
+    const base = { "src/db/write-base.ts": "export const LIMIT = 1;" };
+    const sibling = { "src/db/plan-writes.ts": 'import { LIMIT } from "./write-base"; export const over = LIMIT + 1;' };
+    expect(leaked(["LIMIT"], { ...base, ...sibling })).toEqual([]);
+    expect(leaked(["LIMIT"], base)).toEqual(["LIMIT: exported, and no other file uses it"]);
+    expect(leaked(["LIMIT"], { ...base, ...sibling, "src/db/writes.ts": 'export { LIMIT } from "./write-base";' })).toEqual(["LIMIT: on a re-export list"]);
+    for (const star of ['export * from "./write-base";', 'export * as base from "./write-base";']) {
+      expect(leaked(["LIMIT"], { ...base, ...sibling, "src/db/writes.ts": star }), star).toEqual(["LIMIT: on a re-export list"]);
+    }
+    expect(leaked(["LIMIT"], { ...base, ...sibling, "src/app/page.tsx": 'import { LIMIT } from "@/db/write-base"; alert(LIMIT);' })).toEqual(["LIMIT: used outside src/db"]);
+    expect(leaked(["GONE"], base)).toEqual(["GONE: declared nowhere"]);
+  });
+});
+
+describe("each rule is written once in src/db (AC-1)", () => {
   it("the match of a title and an author to a book", () => {
-    expect(count(/lower\(b\.title\) = lower\(q\.title\) AND lower\(a\.name\) = lower\(q\.author\)/g)).toBe(1);
+    // bookMatches, the check before an add, writes it again: found when this test first read every module (TASK-374).
+    expect(written(/lower\(b\.title\) = lower\(q\.title\) AND lower\(a\.name\) = lower\(q\.author\)/g)).toEqual(["bookMatches", "booksNamed"]);
   });
 
   it("a book left at a level: live, and neither read nor DNF", () => {
-    expect(count(/eq\(LEVEL\[kind\], id\), isNull\(books\.deletedAt\)/g)).toBe(1);
+    expect(written(/eq\(LEVEL\[kind\], id\), isNull\(books\.deletedAt\)/g)).toEqual(["leftAt"]);
   });
 
   it("taking a book's plan rows out and keeping them for the undo", () => {
-    const save = source.slice(source.indexOf("export async function saveBookStatusIn("), source.indexOf("export async function undoBookStatus("));
-    expect(save.length).toBeGreaterThan(1000);
-    expect(count(/PRIOR_FIELDS|asPrior/g, save)).toBe(0);
-    expect(count(/rows\.map\(asPrior\)/g)).toBe(1);
+    expect(written(/async function saveBookStatusIn\(/g)).toEqual(["saveBookStatusIn"]);
+    expect(written(/PRIOR_FIELDS|asPrior/g)).not.toContain("saveBookStatusIn");
+    expect(written(/rows\.map\(asPrior\)/g)).toEqual(["takeFromPlan"]);
   });
 
   it("a list of texts as a Postgres array", () => {
-    const built = /ARRAY\[\$\{sql\.join\([^\]]*\]::text\[\]/g;
-    expect(count(built)).toBe(1);
-    expect(count(built, code("src/db/title-shelf-writes.ts"))).toBe(0);
+    expect(written(/ARRAY\[\$\{sql\.join\([^\]]*\]::text\[\]/g)).toEqual(["textArray"]);
   });
 });
 
