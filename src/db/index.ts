@@ -1,3 +1,6 @@
+// A client file that reaches this module, through any other, fails the build (task 6.73). The syntax-tree half is
+// test/module-boundaries.test.ts.
+import "server-only";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { queryLogFile, withQueryLog } from "@/lib/query-log";

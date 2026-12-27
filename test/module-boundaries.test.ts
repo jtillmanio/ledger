@@ -1,0 +1,283 @@
+// Task 6.73 (TASK-364; docs/review/architecture-review.md AR-1, D-282): which module may import which. The imports
+// are read from the syntax tree of every file in src/. `server-only` in src/db/index.ts is the build's half of the
+// first rule: it also catches a client file that reaches the database through src/lib.
+import { readFileSync, readdirSync } from "node:fs";
+import { posix } from "node:path";
+import ts from "typescript";
+import { describe, expect, it } from "vitest";
+
+/** Server components that read the database themselves: the only ones that may. */
+const COMPONENTS_THAT_READ = ["src/components/nav/InboxCount.tsx", "src/components/nav/LastRun.tsx"];
+
+/** Imports from one medium's module into another's, or from a shared one into a medium's, by name. Only take away. */
+const ACROSS_MEDIA = [
+  "src/db/music-writes.ts imports RATING_MAX from src/db/watch-writes.ts", // 6.75 removes these three
+  "src/db/music-writes.ts imports RATING_MIN from src/db/watch-writes.ts",
+  "src/db/music-writes.ts imports isRating from src/db/watch-writes.ts",
+  "src/db/queries.ts imports nextSeasonSql from src/db/watch-queries.ts", // 6.82
+];
+
+/** The medium a src/db module belongs to, by its file name. Franchises and title shelves are watch's own. */
+const MEDIUM: [RegExp, string][] = [
+  [/^(?:book-.+|calibre-.+|backfill|carry)$/, "books"],
+  [/^comics-.+$/, "comics"],
+  [/^music-.+$/, "music"],
+  [/^(?:watch-.+|franchise-.+|title-shelf-.+)$/, "watch"],
+];
+
+/**
+ * No medium's: any module may import these. Each names the media it may import from in turn. `writes` and `queries`
+ * hold books, comics and what every medium shares; while 6.79 and 6.80 split them, they re-export the parts.
+ */
+const SHARED: Record<string, string[]> = {
+  schema: [], index: [], "export-tables": [], writes: ["books", "comics"], queries: ["books", "comics"],
+};
+
+type Import = { to: string; names: string[]; type: boolean };
+
+const isDb = (file: string) => file.startsWith("src/db/");
+const isComponent = (file: string) => file.startsWith("src/components/");
+const moduleName = (file: string) => file.replace(/^src\/db\//, "").replace(/\.tsx?$/, "");
+const mediumOf = (file: string) => MEDIUM.find(([name]) => name.test(moduleName(file)))?.[1];
+/** Whether `to` is a medium's module that `file` has no business in. */
+const crosses = (file: string, to: string) => {
+  const medium = mediumOf(to);
+  return medium !== undefined && mediumOf(file) !== medium && !SHARED[moduleName(file)]?.includes(medium);
+};
+
+/** The file a specifier names, in any spelling TypeScript takes, or its path when the set has none; null for a package. */
+function target(file: string, specifier: string, files: Record<string, string>): string | null {
+  if (!/^(?:@\/|\.)/.test(specifier)) return null;
+  const from = specifier.startsWith("@/") ? "src" : posix.dirname(file);
+  const path = posix.join(from, specifier.replace(/^@\//, "")).replace(/\/$/, "");
+  const bare = path.replace(/\.jsx?$/, "");
+  return [path, `${bare}.ts`, `${bare}.tsx`, `${path}/index.ts`, `${path}/index.tsx`].find((p) => p in files) ?? path;
+}
+
+/** What a file imports from the project's other files: `import`, `export … from` and `import()`. */
+function importsOf(file: string, files: Record<string, string>): Import[] {
+  const kind = file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+  const found: Import[] = [];
+  const add = (specifier: ts.Node | undefined, names: string[], type: boolean) => {
+    const to = specifier && ts.isStringLiteralLike(specifier) ? target(file, specifier.text, files) : "(a computed path)";
+    if (to) found.push({ to, names, type });
+  };
+  /** `{ a, type B }` is a value import of `a` and a type-only one of `B`. */
+  const addNamed = (specifier: ts.Node, elements: readonly (ts.ImportSpecifier | ts.ExportSpecifier)[], typeOnly: boolean, others: string[]) => {
+    const named = (type: boolean) => elements.filter((e) => (typeOnly || e.isTypeOnly) === type).map((e) => (e.propertyName ?? e.name).text);
+    const values = [...(typeOnly ? [] : others), ...named(false)];
+    const types = [...(typeOnly ? others : []), ...named(true)];
+    if (values.length) add(specifier, values, false);
+    if (types.length) add(specifier, types, true);
+  };
+  const walk = (node: ts.Node) => {
+    if (ts.isImportDeclaration(node)) {
+      const clause = node.importClause;
+      const typeOnly = clause?.isTypeOnly ?? false;
+      const others = clause?.name ? ["default"] : [];
+      if (!clause) add(node.moduleSpecifier, ["(everything)"], false);
+      else if (clause.namedBindings && ts.isNamespaceImport(clause.namedBindings)) add(node.moduleSpecifier, [...others, "*"], typeOnly);
+      else addNamed(node.moduleSpecifier, clause.namedBindings?.elements ?? [], typeOnly, others);
+    } else if (ts.isExportDeclaration(node) && node.moduleSpecifier) {
+      if (node.exportClause && ts.isNamedExports(node.exportClause)) addNamed(node.moduleSpecifier, node.exportClause.elements, node.isTypeOnly, []);
+      else add(node.moduleSpecifier, ["*"], node.isTypeOnly);
+    } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+      add(node.arguments[0], ["*"], false);
+    } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
+      add(node.argument.literal, ["*"], true);
+    }
+    ts.forEachChild(node, walk);
+  };
+  walk(ts.createSourceFile(file, files[file], ts.ScriptTarget.Latest, true, kind));
+  return found;
+}
+
+/** The circles of value imports, each from its first file in the alphabet. Of circles that share files, at least one. */
+function circles(graph: Map<string, string[]>): string[] {
+  const found = new Set<string>();
+  const done = new Set<string>();
+  const visit = (file: string, path: string[]) => {
+    const at = path.indexOf(file);
+    if (at >= 0) {
+      const circle = path.slice(at);
+      const first = circle.indexOf([...circle].sort()[0]);
+      const turned = [...circle.slice(first), ...circle.slice(0, first)];
+      found.add([...turned, turned[0]].join(" imports "));
+      return;
+    }
+    if (done.has(file)) return;
+    for (const to of graph.get(file) ?? []) visit(to, [...path, file]);
+    done.add(file);
+  };
+  for (const file of [...graph.keys()].sort()) visit(file, []);
+  return [...found];
+}
+
+/** Every break of the four rules in a set of files, and every name on a list that nothing in the set needs. */
+function breaks(files: Record<string, string>, { read = [], across = [] }: { read?: string[]; across?: string[] } = {}) {
+  const componentToDb: string[] = [];
+  const dbToComponent: string[] = [];
+  const acrossMedia: string[] = [];
+  const unresolved: string[] = [];
+  const values = new Map<string, string[]>();
+  for (const file of Object.keys(files)) {
+    const imports = importsOf(file, files);
+    if (isDb(file)) values.set(file, imports.filter((i) => !i.type && isDb(i.to)).map((i) => i.to));
+    for (const { to, names, type } of imports) {
+      const each = names.map((name) => `${file} imports ${name} from ${to}`);
+      // An import this can't follow could break any of the rules.
+      if (!(to in files) && !to.endsWith(".css")) unresolved.push(...each);
+      if (isComponent(file) && isDb(to) && !type) componentToDb.push(...each);
+      // Types too: src/db knows nothing of the interface.
+      if (isDb(file) && isComponent(to)) dbToComponent.push(...each);
+      if (isDb(file) && isDb(to) && !type && crosses(file, to)) acrossMedia.push(...each);
+    }
+  }
+  return {
+    componentToDb: componentToDb.filter((b) => !read.some((file) => b.startsWith(`${file} imports `))),
+    dbToComponent,
+    circular: circles(values),
+    acrossMedia: acrossMedia.filter((b) => !across.includes(b)),
+    unresolved,
+    unused: [
+      ...read.filter((file) => !componentToDb.some((b) => b.startsWith(`${file} imports `))),
+      ...across.filter((entry) => !acrossMedia.includes(entry)),
+    ],
+  };
+}
+
+const NONE = { componentToDb: [], dbToComponent: [], circular: [], acrossMedia: [], unresolved: [], unused: [] };
+
+const source = Object.fromEntries(
+  readdirSync("src", { recursive: true, encoding: "utf8" }).map((f) => `src/${f.replaceAll("\\", "/")}`)
+    .filter((f) => /\.tsx?$/.test(f)).map((f) => [f, readFileSync(f, "utf8")]),
+);
+
+describe("the boundaries in src/ (AC-1)", () => {
+  it("hold: components and the database, circles in src/db, and one medium and another", () => {
+    expect(breaks(source, { read: COMPONENTS_THAT_READ, across: ACROSS_MEDIA })).toEqual(NONE);
+  });
+
+  it("are read from the real files: without its lists, the test reports what is on them", () => {
+    const found = breaks(source);
+    expect(found.acrossMedia.sort()).toEqual([...ACROSS_MEDIA].sort());
+    expect([...new Set(found.componentToDb.map((b) => b.split(" imports ")[0]))].sort()).toEqual(COMPONENTS_THAT_READ);
+  });
+
+  it("every src/db module has a medium or is on the shared list, which names no other: a new one is placed, not missed", () => {
+    const unplaced = Object.keys(source).filter((f) => isDb(f) && !mediumOf(f)).map(moduleName).sort();
+    expect(unplaced, "give a new module a medium in MEDIUM, or add it to SHARED").toEqual(Object.keys(SHARED).sort());
+  });
+
+  it("the build refuses a client file that reaches the database: src/db/index.ts is server-only", () => {
+    expect(source["src/db/index.ts"]).toMatch(/^import "server-only";$/m);
+  });
+});
+
+describe("each break is reported with the file and what it imports (AC-2)", () => {
+  const db = {
+    "src/db/index.ts": "export const db = 1; export type Row = number;",
+    "src/db/writes.ts": 'import { db } from "./index"; export type Tx = typeof db; export const save = db;',
+    "src/db/watch-writes.ts": 'import { save } from "./writes"; export const rate = save; export type Rating = number;',
+  };
+
+  it("nothing, for a set that keeps to the rules", () => {
+    expect(breaks({ ...db, "src/components/Card.tsx": 'export default () => <i title="@/db" />;' })).toEqual(NONE);
+  });
+
+  it.each([
+    ["a named import", 'import { db } from "@/db";', "db", "src/db/index.ts"],
+    ["one value beside a type", 'import { type Tx, save } from "@/db/writes";', "save", "src/db/writes.ts"],
+    ["a renamed import", 'import { save as keep } from "@/db/writes";', "save", "src/db/writes.ts"],
+    ["a relative path", 'import { db } from "../db";', "db", "src/db/index.ts"],
+    ["a folder with its slash", 'import { db } from "@/db/";', "db", "src/db/index.ts"],
+    ["a path that goes back up", 'import { save } from "@/lib/../db/writes";', "save", "src/db/writes.ts"],
+    ["a .js ending", 'import { save } from "@/db/writes.js";', "save", "src/db/writes.ts"],
+    ["a default import", 'import db from "@/db";', "default", "src/db/index.ts"],
+    ["a namespace import", 'import * as w from "@/db/writes";', "*", "src/db/writes.ts"],
+    ["an import for its effects", 'import "@/db";', "(everything)", "src/db/index.ts"],
+    ["a re-export", 'export { db } from "@/db";', "db", "src/db/index.ts"],
+    ["a lazy import", 'const load = () => import("@/db/writes");', "*", "src/db/writes.ts"],
+  ])("a component that takes a value from src/db: %s", (_, text, name, to) => {
+    expect(breaks({ ...db, "src/components/Card.tsx": text })).toEqual({
+      ...NONE, componentToDb: [`src/components/Card.tsx imports ${name} from ${to}`],
+    });
+  });
+
+  it.each([
+    ["import type", 'import type { Row } from "@/db";'],
+    ["a type in braces", 'import { type Row } from "@/db";'],
+    ["export type", 'export type { Tx } from "@/db/writes";'],
+    ["typeof import()", 'type W = typeof import("@/db/writes");'],
+  ])("not a component's type-only import: %s", (_, text) => {
+    expect(breaks({ ...db, "src/components/Card.tsx": text })).toEqual(NONE);
+  });
+
+  it.each([
+    ["a file that isn't there", 'import { x } from "@/lib/gone";', "x from src/lib/gone"],
+    ["a path put together as it runs", "const load = (n: string) => import(`@/db/${n}`);", "* from (a computed path)"],
+  ])("an import the test can't follow: %s", (_, text, what) => {
+    expect(breaks({ ...db, "src/app/page.tsx": `import "./globals.css"; import "react"; ${text}` }))
+      .toEqual({ ...NONE, unresolved: [`src/app/page.tsx imports ${what}`] });
+  });
+
+  it("anything src/db takes from a component, a type too (the roadmap's Check says any import)", () => {
+    const card = { "src/components/Card.tsx": "export type Props = object; export const size = 1;" };
+    expect(breaks({ ...db, ...card, "src/db/queries.ts": 'import { size } from "@/components/Card";' }).dbToComponent)
+      .toEqual(["src/db/queries.ts imports size from src/components/Card.tsx"]);
+    expect(breaks({ ...db, ...card, "src/db/queries.ts": 'import type { Props } from "@/components/Card";' }).dbToComponent)
+      .toEqual(["src/db/queries.ts imports Props from src/components/Card.tsx"]);
+  });
+
+  it("a circle of value imports in src/db, once, by every file on it", () => {
+    const circle = {
+      "src/db/book-a.ts": 'import { c } from "./book-c"; export const a = c;',
+      "src/db/book-b.ts": 'import { a } from "./book-a"; export const b = a;',
+      "src/db/book-c.ts": 'import { b } from "@/db/book-b"; export const c = b;',
+    };
+    expect(breaks({ ...db, ...circle })).toEqual({
+      ...NONE, circular: ["src/db/book-a.ts imports src/db/book-c.ts imports src/db/book-b.ts imports src/db/book-a.ts"],
+    });
+    const open = { ...circle, "src/db/book-c.ts": 'import type { b } from "@/db/book-b"; export const c = 1;' };
+    expect(breaks({ ...db, ...open })).toEqual(NONE);
+  });
+
+  it("a medium's module that takes a value from another's", () => {
+    const music = (text: string) => breaks({ ...db, "src/db/music-writes.ts": text });
+    expect(music('import { rate } from "./watch-writes";')).toEqual({
+      ...NONE, acrossMedia: ["src/db/music-writes.ts imports rate from src/db/watch-writes.ts"],
+    });
+    expect(music('import { rate } from "./watch-writes.js";').acrossMedia).toEqual(["src/db/music-writes.ts imports rate from src/db/watch-writes.ts"]);
+    expect(music('import type { Rating } from "./watch-writes";')).toEqual(NONE);
+    expect(music('import { save } from "./writes";')).toEqual(NONE);
+  });
+
+  it("a shared module that takes a value from a medium's, and not one watch module from another", () => {
+    expect(breaks({ ...db, "src/db/queries.ts": 'import { rate } from "./watch-writes";' })).toEqual({
+      ...NONE, acrossMedia: ["src/db/queries.ts imports rate from src/db/watch-writes.ts"],
+    });
+    expect(breaks({ ...db, "src/db/franchise-writes.ts": 'import { rate } from "./watch-writes";' })).toEqual(NONE);
+  });
+
+  it("not writes.ts re-exporting a part split off it, for books or comics (6.79), but one for watch", () => {
+    const part = (name: string) => breaks({
+      ...db, [`src/db/${name}.ts`]: "export const part = 1;", "src/db/writes.ts": `export const save = 1; export { part } from "./${name}";`,
+    });
+    expect(part("book-read-writes")).toEqual(NONE);
+    expect(part("comics-writes")).toEqual(NONE);
+    expect(part("watch-other").acrossMedia).toEqual(["src/db/writes.ts imports part from src/db/watch-other.ts"]);
+  });
+
+  it("a name on a list that no file needs any more (AC-3), and not one that is needed", () => {
+    const files = {
+      ...db,
+      "src/components/Count.tsx": 'import { db } from "@/db";',
+      "src/db/music-writes.ts": 'import { rate } from "./watch-writes";',
+    };
+    const needed = "src/db/music-writes.ts imports rate from src/db/watch-writes.ts";
+    const gone = "src/db/music-writes.ts imports half from src/db/watch-writes.ts";
+    expect(breaks(files, { read: ["src/components/Count.tsx"], across: [needed] })).toEqual(NONE);
+    expect(breaks(files, { read: ["src/components/Count.tsx", "src/components/Old.tsx"], across: [needed, gone] }))
+      .toEqual({ ...NONE, unused: ["src/components/Old.tsx", gone] });
+  });
+});

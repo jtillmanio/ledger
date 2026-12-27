@@ -25,6 +25,7 @@ The rule for a rating, 0.5 to 5 in half steps, belongs to no medium, so music an
 - `RATING_MIN`, `RATING_MAX` and `isRating` move from `src/db/watch-writes.ts` to `src/lib/rating.ts`. They are used in `watch-writes.ts`, `music-writes.ts`, and the watch and music status routes; `WatchWrite.tsx` builds its list of ten ratings by hand and takes it from there too.
 - The database's own checks on a rating (`src/db/schema.ts`) stay as they are.
 - Take music's entry off TASK-364's named list.
+- *From TASK-364 (6.73, PR #642):* music has three lines on that list (`ACROSS_MEDIA` in `test/module-boundaries.test.ts`), one for each name; take off all three. The test reads `src/db` only, so `src/app/api/music/status/route.ts` isn't on it: AC-1's *no music file imports from a watch module* needs an assertion that covers routes too.
 
 ## Acceptance criteria
 

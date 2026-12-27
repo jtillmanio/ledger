@@ -8885,7 +8885,7 @@ it is converted.
     before; and no npm script, doc or `.claude/` file names a command that is
     gone.
 
-- ☐ 6.73 **The boundaries between modules are checked** · S. From the architecture
+- ☑ 6.73 **The boundaries between modules are checked** · S. From the architecture
   review (AR-1, `docs/review/architecture-review.md`; owner, 2026-12-26, D-282).
   The browser never gets database code, `src/db` never imports the interface, and
   one medium's module doesn't import another's. All three hold only by care today.
