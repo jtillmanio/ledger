@@ -1,7 +1,7 @@
 ---
 id: TASK-364
 title: 6.73 The boundaries between modules are checked
-status: In progress
+status: Review
 depends_on: []
 size: S
 model: sonnet
@@ -28,15 +28,15 @@ A change that lets the browser reach the database code, or ties one medium's mod
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim):
+- [x] AC-1 (roadmap **Check:**, verbatim):
 `npm test`: a test fails on a value import from `src/components` to `src/db`
 (`InboxCount.tsx` and `LastRun.tsx` excepted by name), on any import from
 `src/db` to `src/components`, on a circular value import inside `src/db`, and
 on one medium's module importing another's that isn't on its named list; and
 `npm run build` fails when a client component imports `@/db`.
-- [ ] AC-2: Given a source set the test builds itself, each of the four breaks is reported with the file and what it imports, and a type-only import is not.
-- [ ] AC-3: Given an entry on the named list that no file needs, the test fails and names it.
-- [ ] AC-4: The PR shows `npm run build` failing with `import { db } from "@/db"` added to a client component, and passing without it.
+- [x] AC-2: Given a source set the test builds itself, each of the four breaks is reported with the file and what it imports, and a type-only import is not.
+- [x] AC-3: Given an entry on the named list that no file needs, the test fails and names it.
+- [x] AC-4: The PR shows `npm run build` failing with `import { db } from "@/db"` added to a client component, and passing without it.
 
 ## Out of scope
 
@@ -57,6 +57,12 @@ on one medium's module importing another's that isn't on its named list; and
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- TASK-364's test reads the media rule in `src/db` only, so the music status route's import of watch's rating rule isn't on its named list; TASK-365's "no music file imports from a watch module" needs its own assertion → docs/tasks/TASK-365-one-rating-rule.md § Context
+- AC-4 and the Check: the build fails when the client component *uses* what it imports from `@/db`. An import nothing uses is erased, so that build passes and no database code reaches the browser → not tracked: the PR shows both builds; the wording is the owner's
+- Type-only imports between media aren't reported (there are none); the Check doesn't say → not tracked: the owner's choice, one line to change
+- A circle that leaves `src/db` and comes back through `src/lib` isn't reported (there are none) → not tracked: the Check says "inside `src/db`"
+- In a route sheet, a browser Back within milliseconds of the refresh after a save, then Forward, still loses the sheet's count (`src/components/RouteSheet.tsx`, D-285) → not tracked: the code's own comment accepts it; only a test presses that fast
 
 ## Plan
 
@@ -92,13 +98,17 @@ Approved in advance by the owner ("approve plan with recommendations", 2026-12-2
 
 _Filled by /implement-task. One line per round._
 
+Verify R1 PASS (with a clean `npm run build`) | Spec R1 CHANGES (an import the test couldn't resolve was skipped; the plan misquoted the Check) → fixed | Verify R2 FAIL (`db-reset.test.ts`: the reviewer's own vitest run reset the shared test database's settings, not the change) | CI R1 FAIL (`watch-detail.spec.ts:318`, w390-light) | Spec R2 APPROVE | Verify R3 PASS | CI R2 FAIL (the same) → repeated 15 times with and without the change, 7 and 8 failures: the test's own race from #640, fixed | Verify R4 PASS, with the whole spec | CI R3 PASS | Audit R1 PASS | Spec R3 APPROVE (the browser test and the close-out)
+
+Schema review: not run, no migration, schema, view, query or load changed. UI: nothing on screen changed.
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 4
+- Review rounds: 3
+- First-pass AC FAILs: 1 (AC-1, import spellings)
+- Plan revisions after approval: 1 (`watch-detail.spec.ts`)
