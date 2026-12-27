@@ -28,11 +28,11 @@
 import { and, desc, eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import { albumStatus, albumTracks, albumTrackStatus, albums, artistFollows, artists, db, listenEvents } from "./index";
 import { writeAlbumTracks, writeArtist } from "./music-catalog";
-import { RATING_MAX, RATING_MIN, isRating } from "./watch-writes";
 import { reopenNote, resolveNote, type Tx } from "./writes";
 import { isDay, isFuture, today } from "@/lib/finish-date";
 import { noteId } from "@/lib/inbox";
 import { readAlbumTracks, readArtist, type MbAlbum, type MbArtist, type MbFailure } from "@/lib/musicbrainz";
+import { RATING_MAX, RATING_MIN, isRating } from "@/lib/rating";
 
 /** The release types a follow keeps, as `artist_follows_release_types_check` allows them, in the screen's order. */
 export const RELEASE_TYPES = ["studio", "ep", "single", "live", "compilation"] as const;
@@ -449,7 +449,7 @@ async function listenBefore(tx: Tx, albumId: string, on: string | null): Promise
  *   skipped (MR-Q9). On an album already listened it is a relisten: the status row stays as it is.
  * - Any other status leaves the log and the tracks alone; leaving `parked` clears its day (the row's CHECK).
  * - A status outside `ALBUM_STATUSES`, any status on an album *Not for me* (bringing one back is 9.9's, D-248),
- *   a listen day without `listened` or after today, or a rating off the scale (watch's, D-244) throws
+ *   a listen day without `listened` or after today, or a rating off the scale (D-244) throws
  *   `RefusedAlbum`, and nothing is written.
  *
  * Answers null for an album that isn't live; otherwise the change.

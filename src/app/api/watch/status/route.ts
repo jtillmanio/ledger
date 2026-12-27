@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import {
-  RefusedWatch, STORED_STATUSES, isRating, saveWatchStatus, undoWatchStatus,
+  RefusedWatch, STORED_STATUSES, saveWatchStatus, undoWatchStatus,
   type WatchChange, type WatchInput, type WatchKind, type WatchRow, type WatchTarget,
 } from "@/db/watch-writes";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { isDay, isFuture } from "@/lib/finish-date";
+import { isRating } from "@/lib/rating";
 
 export const runtime = "nodejs";
 

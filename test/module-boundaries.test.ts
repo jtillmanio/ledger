@@ -11,9 +11,6 @@ const COMPONENTS_THAT_READ = ["src/components/nav/InboxCount.tsx", "src/componen
 
 /** Imports from one medium's module into another's, or from a shared one into a medium's, by name. Only take away. */
 const ACROSS_MEDIA = [
-  "src/db/music-writes.ts imports RATING_MAX from src/db/watch-writes.ts", // 6.75 removes these three
-  "src/db/music-writes.ts imports RATING_MIN from src/db/watch-writes.ts",
-  "src/db/music-writes.ts imports isRating from src/db/watch-writes.ts",
   "src/db/queries.ts imports nextSeasonSql from src/db/watch-queries.ts", // 6.82
 ];
 
@@ -33,6 +30,10 @@ const SHARED: Record<string, string[]> = {
   schema: [], index: [], "export-tables": [], writes: ["books", "comics"], queries: ["books", "comics"],
 };
 
+/** Music's and watch's files outside src/db, by path. Inside it, MEDIUM says. */
+const MUSIC = /^src\/(?:app\/(?:.+[/)])?music\/|lib\/music|components\/(?:Music|Album|Artist|Track))/;
+const WATCH = /^src\/(?:app\/(?:.+[/)])?watch\/|lib\/(?:.*watch|franchise|title-shelves|tmdb)|components\/(?:\w*(?:Watch|Title|Season|Franchise)|Tmdb|PersonOtherWork))/;
+
 type Import = { to: string; names: string[]; type: boolean };
 
 const isDb = (file: string) => file.startsWith("src/db/");
@@ -44,6 +45,9 @@ const crosses = (file: string, to: string) => {
   const medium = mediumOf(to);
   return medium !== undefined && mediumOf(file) !== medium && !SHARED[moduleName(file)]?.includes(medium);
 };
+
+const isMusic = (file: string) => (isDb(file) ? mediumOf(file) === "music" : MUSIC.test(file));
+const isWatch = (file: string) => (isDb(file) ? mediumOf(file) === "watch" : WATCH.test(file));
 
 /** The file a specifier names, in any spelling TypeScript takes, or its path when the set has none; null for a package. */
 function target(file: string, specifier: string, files: Record<string, string>): string | null {
@@ -146,6 +150,10 @@ function breaks(files: Record<string, string>, { read = [], across = [] }: { rea
   };
 }
 
+/** Every import a music file makes from a watch module, types too (6.75's Check says any import). */
+const musicFromWatch = (files: Record<string, string>) => Object.keys(files).filter(isMusic).flatMap((file) =>
+  importsOf(file, files).filter((i) => isWatch(i.to)).flatMap((i) => i.names.map((name) => `${file} imports ${name} from ${i.to}`)));
+
 const NONE = { componentToDb: [], dbToComponent: [], circular: [], acrossMedia: [], unresolved: [], unused: [] };
 
 const source = Object.fromEntries(
@@ -162,6 +170,15 @@ describe("the boundaries in src/ (AC-1)", () => {
     const found = breaks(source);
     expect(found.acrossMedia.sort()).toEqual([...ACROSS_MEDIA].sort());
     expect([...new Set(found.componentToDb.map((b) => b.split(" imports ")[0]))].sort()).toEqual(COMPONENTS_THAT_READ);
+  });
+
+  it("no music file imports from a watch module: routes, screens and types too (6.75)", () => {
+    const music = Object.keys(source).filter(isMusic);
+    for (const f of ["src/db/music-writes.ts", "src/app/api/music/status/route.ts", "src/lib/musicbrainz.ts"]) expect(music).toContain(f);
+    const watch = Object.keys(source).filter(isWatch);
+    for (const f of ["src/db/watch-writes.ts", "src/app/api/watch/status/route.ts", "src/components/WatchWrite.tsx", "src/components/WhereToWatch.tsx",
+      "src/components/ParkedTitleRow.tsx", "src/lib/where-to-watch.ts"]) expect(watch).toContain(f);
+    expect(musicFromWatch(source)).toEqual([]);
   });
 
   it("every src/db module has a medium or is on the shared list, which names no other: a new one is placed, not missed", () => {
@@ -250,6 +267,24 @@ describe("each break is reported with the file and what it imports (AC-2)", () =
     expect(music('import { rate } from "./watch-writes.js";').acrossMedia).toEqual(["src/db/music-writes.ts imports rate from src/db/watch-writes.ts"]);
     expect(music('import type { Rating } from "./watch-writes";')).toEqual(NONE);
     expect(music('import { save } from "./writes";')).toEqual(NONE);
+  });
+
+  it("a music route, screen or component that takes anything from watch (6.75), and not a watch file that does", () => {
+    const watch = { ...db, "src/components/WatchWrite.tsx": "export const RatingSelect = () => null;" };
+    const rate = 'import { rate } from "@/db/watch-writes";';
+    const type = 'import type { Rating } from "@/db/watch-writes";';
+    const select = 'import { RatingSelect } from "@/components/WatchWrite";';
+    expect(musicFromWatch({
+      ...watch, "src/app/api/music/status/route.ts": rate, "src/app/music/album/[id]/page.tsx": select,
+      "src/app/@modal/(.)music/album/[id]/page.tsx": select, "src/components/AlbumStatus.tsx": type, "src/db/music-writes.ts": type,
+    })).toEqual([
+      "src/app/api/music/status/route.ts imports rate from src/db/watch-writes.ts",
+      "src/app/music/album/[id]/page.tsx imports RatingSelect from src/components/WatchWrite.tsx",
+      "src/app/@modal/(.)music/album/[id]/page.tsx imports RatingSelect from src/components/WatchWrite.tsx",
+      "src/components/AlbumStatus.tsx imports Rating from src/db/watch-writes.ts",
+      "src/db/music-writes.ts imports Rating from src/db/watch-writes.ts",
+    ]);
+    expect(musicFromWatch({ ...watch, "src/app/api/watch/status/route.ts": rate, "src/components/TitleStatus.tsx": select })).toEqual([]);
   });
 
   it("a shared module that takes a value from a medium's, and not one watch module from another", () => {

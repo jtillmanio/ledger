@@ -3,9 +3,9 @@ import {
   RefusedAlbum, albumParam, isMusicChange, isTrackMark, saveAlbumStatus, saveTrackMark, trackParam, undoMusicStatus,
   type AlbumInput,
 } from "@/db/music-writes";
-import { isRating } from "@/db/watch-writes";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { isDay } from "@/lib/finish-date";
+import { isRating } from "@/lib/rating";
 
 export const runtime = "nodejs";
 

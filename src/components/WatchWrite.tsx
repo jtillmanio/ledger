@@ -3,13 +3,11 @@
 import { useId, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useUndo } from "@/components/Undo";
+import { RATINGS } from "@/lib/rating";
 import { undoError } from "@/lib/undo-refusal";
 
 /** What a status write names: a film's or show's title, or one season. */
 export type WatchTarget = { titleId: string } | { seasonId: string };
-
-/** 0.5 to 5 in half steps (D-214 (1)). */
-const RATINGS = Array.from({ length: 10 }, (_, i) => (i + 1) / 2);
 
 /**
  * The one write path of every watch status control (task 8.3, TASK-187; lifted out of `TitleStatus` for the season
