@@ -41,10 +41,10 @@ Each could become one task.
 | G. Books status rows | SA-20, SA-24, SA-65 | One look for *Up next* rows, no title cut, and room for it on *In flight* | S |
 | H. Navigation and sheets | SA-25, SA-27, SA-52 | The navigation shows where you are, and a loading sheet holds the keyboard. All reach past one area | S |
 | I. Room for titles on a phone | SA-26, SA-36, SA-60, SA-66, SA-80 | *Top books*, *Coming out*, a shelf (books and Watch), Library and comics' *Ready, not queued* rows give the title the width. Goes well with G | S |
-| J. Small catalog fixes | SA-30 to SA-32, SA-34, SA-75, SA-77 to SA-79, SA-81, SA-82 | Mostly one line of CSS or copy each, and a shelf's books open. SA-82 only if the owner agrees | S |
+| J. Small catalog fixes | SA-30 to SA-32, SA-34, SA-75, SA-77 to SA-79, SA-81 | Mostly one line of CSS or copy each, and a shelf's books open | S |
 | K. Page titles | SA-29 | Every page names itself in the browser tab, and a test holds it | S |
 | L. One total for a series | SA-33 | *Started* uses the series page's total. Changes `etl/views.sql` | S |
-| M. Small Watch fixes | SA-37 to SA-39, SA-42, SA-46, SA-85, SA-87 to SA-89, SA-91 | Mostly one line of CSS or copy each. SA-42 is the same fault as SA-06 in B. SA-91 only if the owner agrees | S |
+| M. Small Watch fixes | SA-37 to SA-39, SA-42, SA-46, SA-85, SA-87 to SA-89, SA-91 | Mostly one line of CSS or copy each. SA-42 is the same fault as SA-06 in B | S |
 | N. Focus clear of the bars | SA-40, SA-55 | A focused control is never behind the top or bottom bar, on any screen | S |
 | O. Watch rows and record | SA-44, SA-45, SA-86 | The date and the button leave the title its width, and a sheet says its status once. Goes well with G and I | S |
 | P. Outlines that show | SA-41, SA-43 | Secondary buttons and the status badge get the outline other controls have. SA-41 reaches comics and books, SA-43 books | S |
@@ -54,9 +54,8 @@ Each could become one task.
 | T. Inbox number and note | SA-56, SA-58 | The navigation counts what the page counts, once its cost is checked, and the note names Watch | S |
 | U. Wrong publication years | SA-69 | The 11 wrong years corrected, a strange one reported on import, and BC printed | S |
 | V. Failed saves in the catalog | SA-28, SA-72, SA-76 | What a failed save says and shows. Do it after or with TASK-372, which changes the same calls | S |
-| W. *Coming out* says where a book is | SA-73, SA-74 | Only what the owner decides | S |
+| W. *Coming out* says where a book is | SA-73, SA-74 | The sheet gives the release date in place of *Someday*, and Add says where a book is in place of a button that does nothing | S |
 | X. Focus after a save on Watch | SA-83, SA-84 | A button that goes away hands the keyboard's place on, and a test holds it. Do it after or with TASK-370 and TASK-371, which change the same files | S or M |
-| Y. A title's own page on a desktop | SA-90 | Only if the owner wants the two columns. Reaches films, shows and perhaps books | M |
 
 **Decided by the owner, 2026-12-26:** SA-10 says *Start*; SA-11 stays as it is for now; SA-12, comics
 get a *Stopped* group; SA-20, both kinds of row look the same; SA-23, *Place them* shrinks to match; SA-24,
@@ -68,11 +67,15 @@ the title on a phone; SA-71, the button says *Move*. Areas 4 and 5, each as Clau
 and link to the shows; SA-41 and SA-43, the outline is `--faint-deco`; SA-56, the navigation counts what the Inbox page
 counts, if its cost allows; SA-58, the note names Watch; SA-59, the number is in the button's name.
 
-A, C, H, K, N, P and R reach past one area. Every area has now been looked at, so they can be sized. B, F, G, H, I, J, M to P, R,
-S, Y, TASK-330 and TASK-331 can all touch `src/app/globals.css`, in different rules.
+**Decided by the owner, 2026-12-27**, from the second passes over the books catalog and Watch: SA-73, either way was fine,
+so as Claude suggested, the sheet says *Coming out* and the date; SA-74, as suggested, Add says where the book is in place
+of the button; SA-82 stays as it is for now, being rare; SA-90, as suggested, stays as it is for now; SA-91, as suggested,
+the *Hue* line goes.
 
-**Waiting for the owner:** SA-73, SA-74 and SA-82, from the second pass over the books catalog, and SA-90 and SA-91,
-from the second pass over Watch. Each has a suggestion.
+A, C, H, K, N, P and R reach past one area. Every area has now been looked at, so they can be sized. B, F, G, H, I, J, M to P, R,
+S, TASK-330 and TASK-331 can all touch `src/app/globals.css`, in different rules.
+
+**Waiting for the owner:** nothing.
 
 ## 1. Comics
 
@@ -531,17 +534,17 @@ dropped connection is an error with a message of its own, and that message is sh
 - Files: `src/components/HardcoverDate.tsx` (line 54), `src/components/GotIt.tsx` (line 79), `src/components/releasesCall.ts`.
 - Open work on these files: TASK-372 (Ready) changes `releasesCall.ts` and may fix this; it doesn't name the other two.
 
-**SA-73 · Judgment call · A book on *Coming out* says it is on Someday.** Open *A Court of Forgotten Melody* from the list: the sheet has a
+**SA-73 · Judgment call, decided: say the release date · A book on *Coming out* says it is on Someday.** Open *A Court of Forgotten Melody* from the list: the sheet has a
 *Someday* badge, *To read* is pressed, and the only date is *2027*. The list says *12 Jan 2027*. The mockup's notes for `releases` say a
 book there has no status, *not even Someday*. The sheet reads no status as *to read*, and doesn't read the release date at all.
-- Suggested: say *Coming out · 12 Jan 2027* where the badge says *Someday*, with no status pressed.
+- Decided: say *Coming out · 12 Jan 2027* where the badge says *Someday*, with no status pressed.
 - Files: `src/db/queries.ts` (`bookFacts`), `src/components/BookDetail.tsx` (`planWords`).
 - Open work on these files: TASK-322 (Ready) changes both; TASK-321 (Ready) changes `queries.ts`.
 
-**SA-74 · Judgment call · *Add to Coming out* is offered for books it won't add.** With *Coming out* chosen, a book already in the Library
+**SA-74 · Judgment call, decided: say where the book is · *Add to Coming out* is offered for books it won't add.** With *Coming out* chosen, a book already in the Library
 (*The Hobbit*, on Someday) still has *Add to Coming out* as its main button. Pressing it changes nothing, and a message then says why:
 *Already in your library*. D-162 decided that such a book gets nothing and that the message says so; it doesn't settle the button.
-- Suggested: on a book with a status, say where it is (*On Someday*) in place of the button.
+- Decided: on a book with a status, say where it is (*On Someday*) in place of the button.
 - Files: `src/components/BookSearch.tsx`, `src/components/AddBooks.tsx`.
 - Open work on these files: TASK-372 (Ready) changes both.
 
@@ -595,10 +598,10 @@ Library, *Collection* and *Coming out* rows show initials there, and the mockup 
 - Files: `src/components/ShelfBooks.tsx` (line 95: `Cover`, where the other lists use `RowCover`).
 - Open work on these files: TASK-372 (Ready) changes `ShelfBooks.tsx`.
 
-**SA-82 · Judgment call · Two buttons with one name.** The shelf *The Dark Tower* holds a book called *The Dark Tower*, so two ⋯ buttons are
+**SA-82 · Judgment call, decided: leave it for now · Two buttons with one name.** The shelf *The Dark Tower* holds a book called *The Dark Tower*, so two ⋯ buttons are
 both named *More for The Dark Tower*. One deletes the shelf; the other moves or removes the book. Only a screen reader or voice control
 meets this, and only on a shelf named like one of its books.
-- Suggested: name the first *More for the shelf The Dark Tower*.
+- Decided: leave it for now; it is rare. If it is ever fixed, name the first *More for the shelf The Dark Tower*.
 - Files: `src/components/ShelfBooks.tsx` (line 190).
 - Open work on these files: TASK-372 (Ready) changes `ShelfBooks.tsx`.
 
@@ -843,12 +846,12 @@ says *18 Sep*.
 - Files: `src/components/TitleStatus.tsx` (line 109, and `dayWords`, line 196).
 - Open work on these files: TASK-355 mentions `TitleStatus.tsx`.
 
-**SA-90 · Judgment call · A title's own page on a desktop is the phone's column, stretched.** At 1280px a show's page is one
+**SA-90 · Judgment call, decided: leave it for now · A title's own page on a desktop is the phone's column, stretched.** At 1280px a show's page is one
 column, and the next season's *Mark* button is far down it. Frame B24 draws two columns, with *Log a rewatch* and
 *Mark S2 watched* in the header. TASK-191's approved plan chose "the book sheet's one layout", but nothing says B24's was
 left out on purpose.
-- Suggested: leave it for now. You mostly reach a title as a sheet; the full page shows only from a link or a
-  reload. If you want the two columns, a book's page should probably get them too.
+- Decided: leave it for now. You mostly reach a title as a sheet; the full page shows only from a link or a
+  reload. If it ever gets the two columns, a book's page should probably get them too.
 - Files: `src/components/TitleDetail.tsx`, `src/app/watch/title/[id]/page.tsx`, `src/app/globals.css`.
 - Open work on these files: TASK-332 (skeletons); TASK-330 may change `src/app/globals.css`.
 
@@ -868,9 +871,9 @@ press Undo: the heading goes back, but *Name* still says *The MCU* and *Save nam
 - Files: `src/components/FranchiseEdit.tsx` (`rename`, line 75).
 - Open work on these files: TASK-370 mentions the callers of `franchiseWrite`.
 
-**SA-91 · Judgment call · A franchise's page prints a colour's code name.** It says *Hue --t4*. Frame B29 says *gold (--t4)*. The
+**SA-91 · Judgment call, decided: drop the line · A franchise's page prints a colour's code name.** It says *Hue --t4*. Frame B29 says *gold (--t4)*. The
 first pass called this "as drawn", which was wrong: the colour's name is missing.
-- Suggested: drop the line. The swatch beside the heading already shows the colour, and the code means nothing to a
+- Decided: drop the line. The swatch beside the heading already shows the colour, and the code means nothing to a
   reader.
 - Files: `src/app/watch/franchise/[id]/page.tsx` (line 84).
 - Open work on these files: none.
