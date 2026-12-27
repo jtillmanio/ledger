@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { apiUserId, unauthorized } from "@/lib/auth";
+import { isRowId } from "@/lib/row-id";
 import { MAX_ID } from "@/lib/book-add";
 import { MAX_FIELD } from "@/lib/book-parse";
 import {
@@ -96,8 +97,6 @@ const isFormat = (v: unknown): v is OwnedFormat => FORMATS.includes(v as string)
 const isName = (v: unknown): v is string | null => v === null || (typeof v === "string" && v.length <= MAX_FIELD);
 /** A name as a write stores it: none, or `copyName`'s form. */
 const isStored = (v: unknown): v is string | null => isName(v) && copyName(v) === v;
-/** A serial id: a Postgres integer, 1 or more. */
-const isRowId = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 2_147_483_647;
 
 /** The change a write of these answered, checked whole and rebuilt, so nothing else in it reaches a write. */
 function parseChange(v: unknown): CopyChange | null {

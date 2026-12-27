@@ -12,19 +12,10 @@
  * Neither touches `deleted_at`.
  */
 import { and, eq, gt, inArray, like, sql } from "drizzle-orm";
-import { slug } from "@/lib/issue-slug";
+import { freeIdX, slug } from "@/lib/issue-slug";
 import type { MbAlbum, MbArtist, MbTrack } from "@/lib/musicbrainz";
 import { albumTracks, albums, artists, db } from "./index";
 import type { Tx } from "./writes";
-
-/** The first of these ids nobody holds: the slug, then with `-x` added for as long as it is taken (as `bookId`). */
-function freeId(candidates: string[], taken: ReadonlySet<string>): string {
-  const free = candidates.find((c) => !taken.has(c));
-  if (free) return free;
-  let id = candidates[candidates.length - 1];
-  while (taken.has(id)) id += "-x";
-  return id;
-}
 
 /**
  * Whether a name has anything `slug` keeps. A name wholly in another script (日本語, Кино) slugs to nothing, so
@@ -53,7 +44,7 @@ export async function writeArtist(tx: Tx, artist: MbArtist, albumRows: MbAlbum[]
   };
   const [known] = await tx.select({ id: artists.id }).from(artists).where(eq(artists.mbid, artist.mbid));
   const base = sluggable(artist.name) ? slug(artist.name) : `artist-${artist.mbid.slice(0, 8)}`;
-  const newId = known ? known.id : freeId([base], await idsLike(tx, artists, base));
+  const newId = known ? known.id : freeIdX(base, await idsLike(tx, artists, base));
   const [{ id: artistId }] = await tx.insert(artists)
     .values({ id: newId, mbid: artist.mbid, ...fields })
     .onConflictDoUpdate({ target: artists.mbid, set: fields })
@@ -67,9 +58,10 @@ export async function writeArtist(tx: Tx, artist: MbArtist, albumRows: MbAlbum[]
     let id = existing.get(a.mbid);
     if (!id) {
       const year = a.firstReleaseDate?.slice(0, 4);
-      id = freeId(sluggable(a.title)
-        ? [slug(artistId, a.title), ...(year ? [slug(artistId, a.title, year)] : [])]
-        : [`${artistId}-${a.mbid.slice(0, 8)}`], taken);
+      const named = sluggable(a.title);
+      const base = named ? slug(artistId, a.title) : `${artistId}-${a.mbid.slice(0, 8)}`;
+      // A title the artist has used already takes its year first, then `-x`.
+      id = freeIdX(named && year && taken.has(base) ? slug(artistId, a.title, year) : base, taken);
       taken.add(id);
     }
     return {

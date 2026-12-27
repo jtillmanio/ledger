@@ -33,6 +33,7 @@ import { db, hardcoverCache } from "@/db";
 import { cleanKey, partOrAdaptation } from "./book-match";
 import { isDay } from "./finish-date";
 import { retryAfter } from "./outside";
+import { isRowId } from "./row-id";
 
 export const HARDCOVER_API = "https://api.hardcover.app/v1/graphql";
 /** Where Hardcover's covers live: the add saves no cover from anywhere else. */
@@ -169,7 +170,7 @@ type Edition = Img & { pages?: unknown; release_date?: unknown; book?: EditionBo
 
 const whole = (v: unknown) => {
   const n = typeof v === "string" && /^\d+$/.test(v) ? Number(v) : v;
-  return typeof n === "number" && Number.isInteger(n) && n > 0 && n <= 2_147_483_647 ? n : null;
+  return isRowId(n) ? n : null;
 };
 const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
 /** A real calendar day, or null: a malformed date counts as none. */

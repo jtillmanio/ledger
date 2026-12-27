@@ -4,6 +4,7 @@ import { db, issueProgress, issues, runIssues, runs } from "@/db";
 import { redateIssue } from "@/db/writes";
 import { jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
+import { isRowId } from "@/lib/row-id";
 import { resolveFinish } from "@/lib/finish-date";
 
 export const runtime = "nodejs";
@@ -31,8 +32,7 @@ export async function POST(req: Request) {
   const { placementId, completed, restore } = await jsonBody(req);
 
   // run_issues.id is a Postgres integer: anything outside it is a bad request, not a 500.
-  const validId = Number.isInteger(placementId) && placementId > 0 && placementId <= 2147483647;
-  if (!validId || typeof completed !== "boolean") {
+  if (!isRowId(placementId) || typeof completed !== "boolean") {
     return NextResponse.json({ error: "placementId and completed are required" }, { status: 400 });
   }
   if (restore !== undefined && !(completed && validPrior(restore))) {
@@ -95,7 +95,7 @@ export async function PATCH(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
   const { placementId, finish: choice } = await jsonBody(req);
-  if (!(Number.isInteger(placementId) && placementId > 0 && placementId <= 2147483647)) {
+  if (!isRowId(placementId)) {
     return NextResponse.json({ error: "placementId is required" }, { status: 400 });
   }
   const resolved = resolveFinish(choice);

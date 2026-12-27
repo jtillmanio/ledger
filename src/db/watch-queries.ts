@@ -1,5 +1,6 @@
 import { sql } from "./index";
 import { today } from "@/lib/finish-date";
+import { INT_MAX } from "@/lib/row-id";
 import { PROVIDER_KINDS, PROVIDER_REGION } from "@/lib/tmdb";
 import { ENDED_STATUSES } from "@/lib/watch-seasons";
 import { bandRange, isFiltered, parseWatchFilter, type WatchFilter } from "@/lib/watch-filters";
@@ -481,7 +482,7 @@ async function listRows(filter: WatchFilter, viewId: string | null): Promise<Han
         WHERE c.title_id = t.id AND c.person_id = ${person}::text AND (${role}::text IS NULL OR c.role = ${role}::text)))
       AND (NOT ${banded}::boolean OR (
         CASE WHEN t.kind = 'movie' THEN t.runtime ELSE sp.total_seasons END >= COALESCE(${min}::int, 0)
-        AND CASE WHEN t.kind = 'movie' THEN t.runtime ELSE sp.total_seasons END <= COALESCE(${max}::int, 2147483647)))
+        AND CASE WHEN t.kind = 'movie' THEN t.runtime ELSE sp.total_seasons END <= COALESCE(${max}::int, ${INT_MAX}::int)))
     ) AS matched) m
     WHERE t.deleted_at IS NULL AND (t.kind = 'movie' OR sp.title_id IS NOT NULL)
       AND CASE WHEN ${viewId}::text IS NULL THEN m.matched

@@ -23,6 +23,7 @@ import "server-only";
 import { and, eq, gt, sql } from "drizzle-orm";
 import { db, musicbrainzCache } from "@/db";
 import { retryAfter, type OutsideFailure } from "./outside";
+import { isRowId } from "./row-id";
 
 export const MB_API = "https://musicbrainz.org/ws/2/";
 export const COVER_ART = "https://coverartarchive.org/release-group/";
@@ -77,7 +78,7 @@ const MBID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const PARTIAL_DATE = /^[0-9]{4}(-[0-9]{2}(-[0-9]{2})?)?$/;
 
 const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
-const whole = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v > 0 && v <= 2_147_483_647 ? v : null);
+const whole = (v: unknown) => (isRowId(v) ? v : null);
 const list = <T>(v: unknown): T[] => (Array.isArray(v) ? v.filter((x) => x && typeof x === "object") as T[] : []);
 const mbid = (v: unknown) => (typeof v === "string" && MBID.test(v) ? v : null);
 const partialDate = (v: unknown) => (typeof v === "string" && PARTIAL_DATE.test(v) ? v : null);

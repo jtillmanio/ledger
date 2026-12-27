@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { apiUserId, unauthorized } from "@/lib/auth";
+import { isRowId } from "@/lib/row-id";
 import { RefusedStatus, moveListen, queueListen, removeListen, restoreListen } from "@/db/writes";
 
 export const runtime = "nodejs";
@@ -28,7 +29,7 @@ export async function POST(req: Request) {
   if (!isBookId(bookId)) return bad("bookId is required");
 
   if (restore !== undefined) {
-    if (!isPosition(restore)) return bad("restore is a position, 1 or more");
+    if (!isRowId(restore)) return bad("restore is a position, 1 or more");
     let position;
     try {
       position = await restoreListen(bookId, restore);
@@ -53,7 +54,7 @@ export async function PATCH(req: Request) {
   if (!(await apiUserId())) return unauthorized();
   const { bookId, to } = await body(req);
   if (!isBookId(bookId)) return bad("bookId is required");
-  if (!isPosition(to)) return bad("to is a position, 1 or more");
+  if (!isRowId(to)) return bad("to is a position, 1 or more");
   const moved = await moveListen(bookId, to);
   return moved === null ? notQueued() : NextResponse.json({ ok: true, ...moved });
 }
@@ -76,7 +77,6 @@ async function body(req: Request): Promise<Record<string, unknown>> {
 }
 
 const isBookId = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= 200;
-const isPosition = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 2147483647;
 
 function bad(error: string) {
   return NextResponse.json({ error }, { status: 400 });

@@ -5,6 +5,7 @@ import { reopenNote, resolveNote, type Tx } from "./writes";
 import { isFuture, today } from "@/lib/finish-date";
 import { noteId } from "@/lib/inbox";
 import { RATING_MAX, RATING_MIN, isRating } from "@/lib/rating";
+import { INT_MAX, isRowId } from "@/lib/row-id";
 import { readTitle, type CollectionRef, type TitleAnswer, type TitleKind, type TmdbTitle } from "@/lib/tmdb";
 
 /*
@@ -355,11 +356,8 @@ export type Added = {
 };
 export type AddAnswer = { status: "ok"; added: Added } | Exclude<TitleAnswer, { status: "ok" }>;
 
-/** Postgres' integer: a serial id, a count. */
-const INT_MAX = 2_147_483_647;
 /** More seasons than any show has: a bound on what an undo may name. */
 const MAX_SEASONS = 500;
-const isSerial = (n: unknown): n is number => Number.isInteger(n) && (n as number) > 0 && (n as number) <= INT_MAX;
 const isCount = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= INT_MAX;
 
 /**
@@ -384,13 +382,13 @@ export function isAddChange(c: unknown): c is AddChange {
     const { status, watchedOn, startedOn, rating, notes, parkedOn } = row as Record<string, unknown>;
     if (typeof status !== "string" || !ADD_FILM_STATUSES.includes(status)) return false;
     if ([watchedOn, startedOn, rating, notes, parkedOn].some((v) => v !== null)) return false;
-    if (status === "watched" ? !isSerial(event) : event !== null) return false;
+    if (status === "watched" ? !isRowId(event) : event !== null) return false;
   }
   if (!Array.isArray(seasons) || seasons.length > MAX_SEASONS || (kind === "movie" && seasons.length > 0)) return false;
   return seasons.every((s) => {
     if (typeof s !== "object" || s === null) return false;
     const { seasonId, event } = s as Record<string, unknown>;
-    return typeof seasonId === "string" && new RegExp(`^${titleId}-s\\d{1,4}$`).test(seasonId) && isSerial(event);
+    return typeof seasonId === "string" && new RegExp(`^${titleId}-s\\d{1,4}$`).test(seasonId) && isRowId(event);
   });
 }
 

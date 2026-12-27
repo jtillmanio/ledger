@@ -2,11 +2,9 @@ import { NextResponse } from "next/server";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { libraryMatches, wordsPerPage, type LibraryMatch } from "@/db/queries";
 import { listHardcover, type HardcoverBook, type ListKind } from "@/lib/hardcover";
+import { isRowId } from "@/lib/row-id";
 
 export const runtime = "nodejs";
-
-/** Postgres' integer, and GraphQL's `Int`. */
-const INT_MAX = 2_147_483_647;
 
 /** A book of the list, with your library's when you have it. */
 export type ListedBook = HardcoverBook & { library: LibraryMatch | null };
@@ -32,7 +30,7 @@ function asked(body: unknown): { kind: ListKind; id: number } | null {
   const { series, author } = (body ?? {}) as { series?: unknown; author?: unknown };
   if ((series === undefined) === (author === undefined)) return null;
   const id = series ?? author;
-  if (typeof id !== "number" || !Number.isInteger(id) || id < 1 || id > INT_MAX) return null;
+  if (!isRowId(id)) return null; // GraphQL's `Int` is the same size
   return { kind: series === undefined ? "author" : "series", id };
 }
 

@@ -7,6 +7,7 @@ import {
 import { finishOffer } from "@/db/queries";
 import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
+import { isRowId } from "@/lib/row-id";
 import { isDay, isFinish, resolveFinish, resolveStart } from "@/lib/finish-date";
 import { isPlanPeriod } from "@/lib/quarter";
 
@@ -76,7 +77,7 @@ export async function POST(req: Request) {
     return bad(`status must be one of ${ALLOWED.join(", ")}`);
   }
   if (rating !== undefined && rating !== null && typeof rating !== "number") return bad("rating is a number");
-  if (copyId !== undefined && copyId !== null && !isId(copyId)) return bad("copyId is a copy's id, or null");
+  if (copyId !== undefined && copyId !== null && !isRowId(copyId)) return bad("copyId is a copy's id, or null");
   let finish;
   // *Started* on a Read book may leave the finish as stored (saveBookStatus checks it is Read).
   if (status === "read" && !(choice === undefined && startChoice !== undefined)) {
@@ -126,7 +127,6 @@ export async function DELETE(req: Request) {
   return NextResponse.json({ ok: true });
 }
 
-const isId = (n: unknown) => Number.isInteger(n) && (n as number) > 0 && (n as number) <= 2147483647;
 const asFinish = (o: Record<string, unknown>) => ({ on: o.finishedOn, precision: o.precision });
 const asStart = (o: Record<string, unknown>) => ({ on: o.startedOn, precision: o.startPrecision });
 
@@ -153,7 +153,7 @@ function validPlanRow(p: unknown): boolean {
   if (typeof p !== "object" || p === null) return false;
   const { period, ordinal, reread, addedAt } = p as Record<string, unknown>;
   // `addedAt`: the row's date added (task 5.38c), which the undo puts back; missing for a row that had none.
-  return isPlanPeriod(period) && (ordinal === null || isId(ordinal))
+  return isPlanPeriod(period) && (ordinal === null || isRowId(ordinal))
     && (reread === undefined || typeof reread === "boolean") && (addedAt === undefined || isStamp(addedAt));
 }
 
@@ -183,13 +183,13 @@ function validChange(c: unknown): c is BookStatusChange {
     if (!finished && !again && !calledOff) return false;
   }
   // The listen-queue position the write took the book off (task 5.14); missing from a change answered before 5.14.
-  if (unqueued !== undefined && unqueued !== null && !isId(unqueued)) return false;
+  if (unqueued !== undefined && unqueued !== null && !isRowId(unqueued)) return false;
   // Missing from a change answered before 2.2h, which followed nothing.
   if (follows !== undefined && !(Array.isArray(follows) && follows.every(validFollow))) return false;
   if (Array.isArray(follows) && follows.length > 0 && appended === null) return false;
   if (typeof bookId !== "string" || !ALLOWED.includes(status as string)) return false;
-  if (appended !== null && !isId(appended)) return false;
-  if (backfilled !== null && !(isId(backfilled) && appended === null && edited === null)) return false;
+  if (appended !== null && !isRowId(appended)) return false;
+  if (backfilled !== null && !(isRowId(backfilled) && appended === null && edited === null)) return false;
   if (prior !== null) {
     if (typeof prior !== "object") return false;
     const p = prior as Record<string, unknown>;
@@ -205,7 +205,7 @@ function validChange(c: unknown): c is BookStatusChange {
   if (edited !== null) {
     if (typeof edited !== "object" || appended !== null) return false;
     const e = edited as Record<string, unknown>;
-    if (!isId(e.id) || !isFinish(asFinish(e)) || !isFinish(asStart(e))) return false;
+    if (!isRowId(e.id) || !isFinish(asFinish(e)) || !isFinish(asStart(e))) return false;
   }
   // The old year's ranks a re-date out of it changed (task 3.4c): only a write that re-dated a read; missing before 3.4c.
   if (unranked !== undefined && unranked !== null) {

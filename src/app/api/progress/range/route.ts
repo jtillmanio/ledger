@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
+import { isRowId } from "@/lib/row-id";
 import { markRange, RANGE_MODES, unmarkRange, type RangeMode } from "@/db/writes";
 import { isDay as day, isFuture } from "@/lib/finish-date";
 
@@ -60,5 +61,5 @@ function validRange(runId: unknown, ids: unknown): ids is number[] {
   // run_issues.id is a Postgres integer: anything outside it is a bad request, not a 500.
   return typeof runId === "string" && runId !== "" && Array.isArray(ids)
     && ids.length > 0 && ids.length <= MAX_IDS
-    && ids.every((id) => Number.isInteger(id) && id > 0 && id <= 2147483647);
+    && ids.every(isRowId);
 }

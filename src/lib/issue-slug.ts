@@ -23,6 +23,26 @@ export function slug(...parts: (string | null | undefined)[]): string {
   return raw.slice(0, 120) || "unknown";
 }
 
+/*
+ * A free id is `base`, or the first after it that `taken` doesn't hold. There are two ways of making the next one, and
+ * an id is stored and linked to, so each caller keeps the way it has (task 6.75, D-282).
+ * `test/shared-rules.test.ts` fails on a second copy of either.
+ */
+
+/** `base`, `base-2`, `base-3`…: comic issues, shelves, franchises and watch views. */
+export function freeIdNumbered(base: string, taken: ReadonlySet<string>): string {
+  let id = base;
+  for (let n = 2; taken.has(id); n++) id = `${base}-${n}`;
+  return id;
+}
+
+/** `base`, `base-x`, `base-x-x`…: books, what the Calibre sync makes, book series, artists and albums. */
+export function freeIdX(base: string, taken: ReadonlySet<string>): string {
+  let id = base;
+  while (taken.has(id)) id += "-x";
+  return id;
+}
+
 /**
  * A book's id, as extract's `BookIndex.upsert` builds it (task 1.4): the slug of
  * title and author, cut at 100, with `-x` added for as long as another book
@@ -30,9 +50,7 @@ export function slug(...parts: (string | null | undefined)[]): string {
  * `test/fixtures/book-ids.json` holds this and extract to one answer.
  */
 export function bookId(title: string, author: string | null, taken: ReadonlySet<string> = new Set()): string {
-  let id = slug(title, author ?? "").slice(0, 100);
-  while (taken.has(id)) id += "-x";
-  return id;
+  return freeIdX(slug(title, author ?? "").slice(0, 100), taken);
 }
 
 /**

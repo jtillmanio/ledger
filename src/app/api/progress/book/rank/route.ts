@@ -3,6 +3,7 @@ import { rankSorterRead, type TopRead } from "@/db/queries";
 import { RefusedStatus, rankRead, undoRank, type RankChange, type RankRow, type RankTarget } from "@/db/writes";
 import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
+import { isRowId } from "@/lib/row-id";
 import { bookSub } from "@/lib/format";
 
 export const runtime = "nodejs";
@@ -29,7 +30,7 @@ export async function GET(req: Request) {
   if (!userId) return unauthorized();
   const param = new URL(req.url).searchParams.get("readId");
   const readId = param !== null && /^\d+$/.test(param) ? Number(param) : NaN;
-  if (!isId(readId)) return bad("readId is a read's id");
+  if (!isRowId(readId)) return bad("readId is a read's id");
   const found = await rankSorterRead(userId, readId);
   if (!found) return NextResponse.json({ error: "no such read" }, { status: 404 });
   if (found.year === null) return bad("a read with no finish date has no year to rank in");
@@ -57,10 +58,10 @@ export async function POST(req: Request) {
   if (!userId) return unauthorized();
   const { readId, bookId, rank } = await jsonBody(req);
   let target: RankTarget;
-  if (readId !== undefined && bookId === undefined && isId(readId)) target = { readId };
+  if (readId !== undefined && bookId === undefined && isRowId(readId)) target = { readId };
   else if (bookId !== undefined && readId === undefined && typeof bookId === "string" && bookId !== "") target = { bookId };
   else return bad("one of readId or bookId is required");
-  if (rank !== null && !isRank(rank)) return bad("rank is a whole number from 1, or null to take the read out");
+  if (rank !== null && !isRowId(rank)) return bad("rank is a whole number from 1, or null to take the read out");
   let change;
   try {
     change = await rankRead(userId, target, rank);
@@ -84,24 +85,21 @@ export async function DELETE(req: Request) {
   return NextResponse.json({ ok: true });
 }
 
-const isRank = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= 2147483647;
-const isId = isRank;
-
 function validRows(rows: unknown): rows is RankRow[] {
   return Array.isArray(rows) && rows.length <= MAX_ROWS && rows.every((r) => {
     if (typeof r !== "object" || r === null) return false;
     const { readId, rank } = r as Record<string, unknown>;
-    return isId(readId) && (rank === null || isRank(rank));
+    return isRowId(readId) && (rank === null || isRowId(rank));
   });
 }
 
 function validChange(c: unknown): c is RankChange {
   if (typeof c !== "object" || c === null) return false;
   const { readId, bookId, year, before, after, left, backfilled } = c as Record<string, unknown>;
-  if (!isId(readId) || typeof bookId !== "string" || bookId === "") return false;
+  if (!isRowId(readId) || typeof bookId !== "string" || bookId === "") return false;
   if (year !== null && !Number.isInteger(year)) return false;
   if (backfilled !== null && backfilled !== readId) return false;
-  if (!Array.isArray(left) || left.length > MAX_ROWS || !left.every(isId)) return false;
+  if (!Array.isArray(left) || left.length > MAX_ROWS || !left.every(isRowId)) return false;
   if (year === null && left.length > 0) return false;
   if (!validRows(before) || !validRows(after) || before.length !== after.length) return false;
   if (!before.every((r, i) => r.readId === after[i].readId)) return false;
