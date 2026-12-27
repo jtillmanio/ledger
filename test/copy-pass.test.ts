@@ -87,7 +87,7 @@ const DESIGN = readFileSync("docs/04-design.md", "utf8").replace(/\r\n/g, "\n");
 /** The record's rules, each a numbered line: its bold head and its before → after example. */
 const RULES = [...DOC.slice(DOC.indexOf("## Rules"), DOC.indexOf("\n## ", DOC.indexOf("## Rules") + 1))
   .matchAll(/^\d+\. \*\*(.+?)\*\*.*? "(.+)" → "(.+)"$/gm)]
-  .map(([line, head, before, after]) => ({ line, head, before, after }));
+  .map(([, head, before, after]) => ({ head, before, after }));
 
 /** The heads of the rules `design`'s § 11. Interface lacks, by head or by example. */
 function missingRules(design: string): string[] {
@@ -158,8 +158,11 @@ describe("docs/review/copy-pass.md", () => {
   });
 
   it("the rules check names a rule taken out of § 11", () => {
-    for (const { line, head } of RULES) {
-      expect(DESIGN.split(line), `§ 11 holds the rule once: ${head}`).toHaveLength(2);
+    for (const { head } of RULES) {
+      // Found by its head, so the rest of a rule can be reworded there.
+      const lines = DESIGN.split("\n").filter((l) => l.includes(`**${head}**`));
+      expect(lines, `docs/04-design.md holds the rule once: ${head}`).toHaveLength(1);
+      const [line] = lines;
       expect(missingRules(DESIGN.replace(line, () => ""))).toEqual([head]);
       // The rule moved out of § 11, to the end of the file, is missing too.
       expect(missingRules(`${DESIGN.replace(line, () => "")}\n${line}\n`)).toEqual([head]);
