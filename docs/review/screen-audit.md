@@ -4,20 +4,22 @@ Every built screen against `design/mockups.html`, the feel pass and the UX floor
 (`docs/04-design.md` § 10), at 360, 390, 768 and 1280px, light and dark. Which document
 wins follows `CLAUDE.md` § *Which document wins*. Nothing is fixed here.
 
-**Commit audited:** `266c378db305f250e0bea662a33c78db5a74f76b` (2026-12-26).
+**Commit audited:** `266c378db305f250e0bea662a33c78db5a74f76b` (2026-12-26). Areas 1 and 2 were finished off at
+`49f3256528c87f48f3783b6147339c243933295f` (2026-12-26).
 
 One area a session. Findings keep their IDs; an area audited later at a newer commit says so
 in the table. PRs #632 and #635, called open under areas 1 and 2, have since merged.
 
 | Area | Screens | Status | Commit |
 |---|---|---|---|
-| 1. Comics | dashboard, run list, run detail, Add issues, issue, status | **done in part**, 2026-12-26 (see *Not checked*) | `266c378d` |
-| 2. Books, daily use | dashboard, status, Library, Plan, book detail | **done in part**, 2026-12-26 (see *Not checked* there) | `266c378d` |
-| 3. Books, the catalog | series, universes, authors, shelves, started, top, collection, coming out, add | **done in part**, 2026-12-26 (see *Not checked* there) | `315a4223` |
+| 1. Comics | dashboard, run list, run detail, Add issues, issue, status | **done in part**, twice, 2026-12-26: a short *Not checked* list is left | `266c378d`, `49f32565` |
+| 2. Books, daily use | dashboard, status, Library, Plan, book detail | **done in part**, twice, 2026-12-26: a short *Not checked* list is left | `266c378d`, `49f32565` |
+| 3. Books, the catalog | series, universes, authors, shelves, started, top, collection, coming out, add | **next**: its *Not checked* list. Done in part, 2026-12-26 | `315a4223` |
 | 4. Watch | dashboard, list, status, title and season sheets, franchises, shelves, people, add | **done in part**, 2026-12-26 (see *Not checked* there) | `e32040d3` |
 | 5. Shared | Inbox, Parked, Progress, Settings, Calibre, sign-in, the navigation | **done in part**, 2026-12-26 (see *Not checked* there) | `3893465f` |
 
-No area is left. What comes next is the five *Not checked* lists, and turning the batches below into tasks.
+Every area has been looked at once, and areas 1 and 2 twice. What comes next is the *Not checked* lists of areas 3, 4 and 5, in that
+order, and turning the batches below into tasks. Books open on the development data again, so area 3 can now be finished there.
 
 **Kinds.** *Bug*: broken, or fails the UX floor. *Drift*: works, but differs from the design
 that wins. *Judgment call*: the documents are silent or disagree, or the difference may be meant.
@@ -29,14 +31,14 @@ Each could become one task.
 | Batch | Findings | What changes | Size (a guess) |
 |---|---|---|---|
 | A. Error and not-found pages | SA-01, SA-02 | Every route has both, in the app's own style | M |
-| B. Small comics fixes | SA-03 to SA-08, SA-10 | Seven small faults, mostly one line of CSS or copy each | S |
+| B. Small comics fixes | SA-03 to SA-08, SA-10, SA-61, SA-64 | Nine small faults, mostly one line of CSS or copy each | S |
 | C. Button names match their text | SA-09, SA-59 | Visible words are in the accessible name, and a test holds it. SA-59 only if the owner agrees | S |
 | D. Stop a comics run | SA-12 | A way to stop a run, and *Stopped* on *Done*. Needs a roadmap entry first | M or more |
 | E. Books controls that mislead | SA-13, SA-14, SA-16 | *Move* that can't move, the wrong menu beside a book, room in quarters that are over | S |
-| F. Small books fixes | SA-15, SA-17 to SA-19, SA-21 to SA-23 | Mostly one line of CSS or copy each | S |
-| G. Books status rows | SA-20, SA-24 | One look for *Up next* rows, and room for the title on *In flight* | S |
+| F. Small books fixes | SA-15, SA-17 to SA-19, SA-21 to SA-23, SA-67, SA-68, SA-70 | Mostly one line of CSS or copy each | S |
+| G. Books status rows | SA-20, SA-24, SA-65 | One look for *Up next* rows, no title cut, and room for it on *In flight* | S |
 | H. Navigation and sheets | SA-25, SA-27, SA-52 | The navigation shows where you are, and a loading sheet holds the keyboard. All reach past one area | S |
-| I. Room for titles on a phone | SA-26, SA-36 | *Top books* and *Coming out* rows give the title the width. Goes well with G | S |
+| I. Room for titles on a phone | SA-26, SA-36, SA-60, SA-66 | *Top books*, *Coming out* and comics' *Ready, not queued* rows give the title the width; the Library's only if the owner agrees. Goes well with G | S |
 | J. Small catalog fixes | SA-28, SA-30 to SA-32, SA-34 | One line of CSS or copy each, and a shelf's books open | S |
 | K. Page titles | SA-29 | Every page names itself in the browser tab, and a test holds it | S |
 | L. One total for a series | SA-33 | *Started* uses the series page's total. Changes `etl/views.sql` | S |
@@ -48,6 +50,8 @@ Each could become one task.
 | R. Small shared fixes | SA-50, SA-51, SA-54, SA-57 | Mostly one line each. SA-54 reaches every list with a *Sort* or filter menu | S |
 | S. Tablet layouts | SA-53 | Settings in two columns and a back link on Calibre, as drawn | S |
 | T. Inbox decisions | SA-56, SA-58 | Only what the owner decides | S each |
+| U. Wrong publication years | SA-69 | The 11 wrong years corrected, a strange one reported on import, and BC printed | S |
+| V. Comics and books decisions | SA-62, SA-63, SA-71 | Only what the owner decides | S each |
 
 **Decided by the owner, 2026-12-26:** SA-10 says *Start*; SA-11 stays as it is for now; SA-12, comics
 get a *Stopped* group; SA-20, both kinds of row look the same; SA-23, *Place them* shrinks to match; SA-24,
@@ -58,7 +62,8 @@ under the title on a phone.
 A, C, H, K, N, P and R reach past one area. Every area has now been looked at, so they can be sized. B, F, G, H, I, J, M to P, R,
 S and TASK-330 can all touch `src/app/globals.css`, in different rules.
 
-**Waiting for the owner:** SA-37, SA-41 and SA-43 from Watch; SA-56, SA-58 and SA-59 from Shared. Each has a suggestion.
+**Waiting for the owner:** SA-62 and SA-63 from Comics; SA-66 and SA-71 from Books; SA-37, SA-41 and SA-43 from Watch; SA-56, SA-58 and
+SA-59 from Shared. Each has a suggestion.
 
 ## 1. Comics
 
@@ -103,6 +108,14 @@ every run, and the *Up next* heading link is 15px. All four widths.
   `src/components/QueueShelf.tsx`, `src/app/globals.css` (`.head-link`).
 - Open work on these files: TASK-330 (Ready) may change `src/app/globals.css`.
 
+**SA-64 · Bug · *Mark through…* stops at 50 issues without saying so.** From the dashboard's *+ batch*, the list of issues to pick
+from holds the next 50 unread and ends there. In a run with more left, the later ones look as if they don't exist. The run
+page's own *Mark through…* lists them all. The same kind of slip as SA-49. Found by reading the code: neither run in progress
+on the development data has 50 left.
+- The change: say so under the list, with a link to the run.
+- Files: `src/components/BatchSheet.tsx` (`Pick`), `src/db/queries.ts` (`nextUnread`, `limit = 50`).
+- Open work on these files: none on `BatchSheet.tsx`.
+
 ### Run list (`/comics/runs`)
 
 Grouping, sorting and saved views are roadmap 2.9.
@@ -136,7 +149,38 @@ too. The style guide (§ 9) draws only *Resume #141*, on a run part-read. The da
 - Files: `src/components/IssueRow.tsx` (line 340).
 - Open work on these files: none.
 
+**SA-61 · Bug · *Resume* is cut short with room to spare.** At 1280px it reads *Resume Thor (1966) #3…*, with about 800px
+empty beside it, so the issue number is lost. *Resume Thor: Ages of Thunder* is cut at all four widths. The button can't
+grow past 176px, a limit written for the status screen's rows. It is the same stray rule as SA-07; fix both together.
+- Files: `src/app/globals.css` (`.btn.resume`, line 3011).
+- Open work on these files: TASK-330 may change `src/app/globals.css`.
+
+**SA-62 · Judgment call · On a phone the *Mark* button loses the issue number.** At 360 and 390px the run page's bar shows *Mark Thor
+(1966) …* for *Mark Thor (1966) #354 read*, and *Mark FF (2011) #4 read* is cut too. *Mark through…* and *+* leave the
+label 98px. On *In flight* at 360px, *Read Thor (1966) #354* loses its number the same way. The roadmap (1.8b, 1.9) allows
+the cut and keeps the full name in a tooltip, but a phone has no tooltip. The style guide (§ 5.1) says of issue rows that
+*the issue number is never lost*.
+- Suggestion: cut the series and keep the number, *Mark Thor (19… #354 read*, as the style guide does for rows.
+- Files: `src/components/MarkButton.tsx`, `src/components/ThumbBar.tsx`, `src/app/comics/status/page.tsx`,
+  `src/app/globals.css` (`.mark-label`, `.btn.resume`).
+- Open work on these files: TASK-241 (Ready) adds music's buttons to `ThumbBar.tsx`. TASK-330 may change `globals.css`.
+
+**SA-63 · Judgment call · A finished run still offers *Mark through…*.** On *Secret Warriors*, all read, it opens a sheet with nothing
+to pick: *Nothing unread here.* and *Cancel*. The *Mark* button beside it is off and says *All read*. The same dead end as
+SA-13. The mockups don't draw the bar on a finished run.
+- Suggestion: leave *Mark through…* out when nothing is unread.
+- Files: `src/components/ThumbBar.tsx`.
+- Open work on these files: TASK-241 (Ready) changes it, in another part. Roadmap 2.12 (no task yet) adds the completion screen.
+
 ### Status (`/comics/status`)
+
+**SA-60 · Bug · *Ready, not queued* crushes its titles on a phone.** At 360px *Doctor Strange & Doctor Doom: Triumph and Torment*
+gets a column 61px wide and runs to eight lines, partly under its badge. Names under the titles break inside the word
+(*Micheli / nie*), 23 times on the page. At 390px titles still reach four lines or more. The badge *○ ready · 2 soft unread* and
+*+ Up next* sit beside the title and never shrink. This is what SA-08 and SA-11 couldn't show with made-up titles, and much worse.
+- The change: below 768px put the badge under the title, as the mockup (`queue`) does in *Your queue*.
+- Files: `src/app/comics/status/page.tsx` (the `row-verbs` of *Ready, not queued*), `src/app/globals.css` (`.row-verbs`).
+- Open work on these files: TASK-330 may change `src/app/globals.css`.
 
 **SA-08 · Drift · The soft-prerequisite badge breaks over two lines.** *○ ready · 1 soft unread* wraps
 inside its badge at 390px in *Your queue*, and at 1280px under a cover on the dashboard's shelf. The
@@ -147,6 +191,7 @@ mockup (`queue`) draws it on one line.
 **SA-11 · Judgment call, decided: leave it for now · A long title is squeezed on *In flight*.** At 390px the *Read …* button takes
 almost half the row, so a 52-character title ran to five lines. That title was made up for this check;
 look at your longest real ones before deciding.
+Seen since on real data: the longest title in flight, *Hickman's Fantastic Four / FF*, takes three lines at 360px.
 - Files: `src/app/comics/status/page.tsx`, `src/app/globals.css` (`.btn.resume`).
 - Open work on these files: TASK-330 may change `src/app/globals.css`.
 
@@ -181,24 +226,36 @@ its heading, keeps Tab inside, closes on Esc and returns focus to the row.
 
 ### How it was checked
 
-- **ui-verifier did not run.** The deny rule on `.env` refused its sign-in from the worktree. Since
-  settled: it will read a separate file, `.ui-passcode` (PR #635).
-- Instead, following `.claude/project/implement-task.md`, a throwaway browser spec (not committed) loaded
-  each screen on the worktree's **test** database, with six small made-up runs. It measured every width
-  and theme. The same session looked at the pictures at 390 and 1280px and read the code, so the check
-  was not independent.
-- The development database was not written to.
+**First pass**, at `266c378d`: ui-verifier couldn't sign in, so a throwaway browser spec (not committed) loaded each screen on the
+worktree's **test** database with six small made-up runs, at every width and theme. It found SA-01 to SA-12.
+
+**Second pass**, at `49f32565`, for what the first left:
+- **ui-verifier ran and signed in**, from the worktree, on the **development** data. It found SA-60 to SA-63; SA-64 came from the code.
+  Each was then confirmed in the code.
+- Saves were stopped before they left the browser, with one exception: *Thor (1966) #355* was marked read and undone. After a
+  reload the run page, dashboard and status read as before.
+- One real Metron search was made. Its answer stays in the app's lookup cache on development; nothing else was written.
+- The session looked at 11 pictures, at the four widths, three of them dark. The rest were looked at by ui-verifier or measured only.
+
+**What held on real data:**
+- The longest run, 615 issues, opens in about 1.4 seconds on the dev server. *Resume* lands on the right row, clear of the header.
+- Covers load and keep their shape. No screen scrolls sideways, and there were no console errors.
+- The range, batch and *Change date* sheets and the run and row `⋯` menus take focus, close on Esc and return it. They fit at 360px and say
+  *1 issue* and *4 issues* rightly. After a failed save the old value is back, with *Retry* or the sheet still open.
+- *Type it* handles an unknown series, a repeated line, a backwards range, a 400-line paste and picking one of five years.
+- Offline, a mark says *That didn't save*, offers *Retry* and queues nothing. The offline queue is roadmap 6.4.
+- A row's `⋯` shows on hover and on keyboard focus, and always on touch. Shift-click marks a range. Reduced motion stops all movement.
+
+**Already tracked, so not listed:** the dashboard says 40 runs are waiting in one place and 82 are ready in another, and a blocked run
+says only a grey *blocked* (both roadmap 2.4); *Collected in* on an issue (5.6); the greyed *Search* (6.1).
 
 ### Not checked
 
-Finish these when sign-in is settled, or add them to a later session:
-- your real data: the 641-issue run, real covers, real title lengths, long lists;
-- the range, batch and *Change date* sheets, and the `⋯` menus;
-- *Type it* with real lines, and picking a year for an ambiguous one;
-- the dashboard and status tabs when empty, and the dashboard when all caught up;
-- offline marks, hover and shift-click with a mouse, and motion;
-- loading skeletons: roadmap 6.39 (TASK-330) already compares them with their screens;
-- the pictures at 360 and 768px were measured but not looked at.
+- the dashboard and status tabs when empty, and the dashboard when all caught up: your data has no such state;
+- the `⋯` menu on *Your queue*: nothing is queued on development;
+- saving a range, a batch, a date or new issues, and pressing *Retry*;
+- Metron failing or rate-limited, and adding from a search through to the run;
+- loading skeletons: roadmap 6.39 (TASK-330) already compares them with their screens.
 
 ## 2. Books, daily use
 
@@ -219,6 +276,23 @@ line of its own above the buttons, where *Reading* is already pressed. Seen in t
 page. The mockup (`bookdetail`) draws only the buttons.
 - Files: `src/components/BookStatus.tsx` (`expanded`), or `src/app/globals.css` (`.detail-status`).
 - Open work on these files: TASK-330 may change `src/app/globals.css`.
+
+**SA-69 · Bug · Some books were published in the year 4.** *Gate of the Feral Gods* says *Published 4*, and *#4 · 4* under its
+title. The year came from Hardcover that way and nothing checks it. `etl/data/book_details.csv` has 11 like it, such as *Blue
+Mars* 199 and *The Power of Habit* 24. *The Odyssey* is right but stored as *-700*, which is how the page would print it.
+*Published* order in the Library puts all of these at one end.
+- The change: correct the 11, have the import report a year that can't be right, and print *700 BC*. A few old years are real
+  (*Le Morte d'Arthur*, 1485), so it can't simply drop them.
+- Files: `etl/enrich_books.py`, `etl/data/book_details.csv`, `src/components/BookDetail.tsx`; `src/db/backfill.ts` takes the
+  same field in the app.
+- Open work on these files: TASK-322 and TASK-331 (Ready) change `BookDetail.tsx`.
+
+**SA-70 · Bug · A refused date is told it was saved.** In *Add a past read*, a day in the future says *Saved as 1 May 2031* with *That
+day hasn't happened yet* under it. A day before 1900, typed in full, says *Type the year in full, like 2024*. Nothing is sent
+in either case.
+- The change: leave out *Saved as* while there is a reason not to save, and say *Pick a day from 1900 on* for an early one.
+- Files: `src/components/FinishDate.tsx` (lines 56 and 158).
+- Open work on these files: none.
 
 ### Plan (`/books/plan`)
 
@@ -246,6 +320,20 @@ the cards above and below it are about 255px. All three are primary-coloured.
 - Files: `src/app/globals.css` (`.plan-place .btnrow`).
 - Open work on these files: TASK-330 may change `src/app/globals.css`.
 
+**SA-68 · Bug · What's left of the year is called "a year".** On 26 December the plan says *2026 is over by 130k: 180k planned against
+50k a year*, and the Rebalance sheet says it again. 50k is what the last six days hold: since D-203 the year you're in counts only
+the time left. A year at your pace is about 3M. It reads worse beside SA-16's *760k room* in quarters that are over.
+- The change: for the year you're in, *against 50k left in 2026*. Later years keep *a year*.
+- Files: `src/components/YearDecision.tsx` (line 68), `src/components/RebalanceSheet.tsx` (`RebalanceBody`).
+- Open work on these files: TASK-373 (Ready) changes `RebalanceSheet.tsx`, in how it sends.
+
+**SA-71 · Judgment call · *Move it to On deck* has a button that says *Drop*.** In both Rebalance sheets the button reads *Drop 4 books*
+(*Drop 0 books* when there are none to move). Nothing is dropped: the books go to On deck. *Drop* elsewhere means giving something
+up. The mockup (`rebalance`) disagrees with itself, with *Drop 4 books* in some frames and *Move 4 books* in another.
+- Suggestion: say *Move 4 books*.
+- Files: `src/components/RebalanceSheet.tsx` (two places), `design/mockups.html`.
+- Open work on these files: TASK-373 (Ready) changes `RebalanceSheet.tsx`; TASK-309 (Ready) changes the mockups, on other screens.
+
 ### Dashboard (`/books`)
 
 **SA-17 · Drift · *This quarter* is cramped on a small phone.** At 360px, over capacity, *508k planned*,
@@ -267,6 +355,21 @@ button, for a search and for an empty *Parked* filter. The same as SA-05 on the 
 - Files: `src/app/books/list/page.tsx`.
 - Open work on these files: as SA-15.
 
+**SA-67 · Bug · The genre you chose can be out of sight.** Open `/books/list?genre=Travel` at 1280px and no chip looks chosen. *Travel* is
+the current one, 1,775px past the end of the row. The row starts at its left end on every load and never moves to the current chip,
+as the phone's tab row does. Going back to a filtered list does the same.
+- The change: scroll the row to the current chip on load, as `TabRow.tsx` does.
+- Files: `src/components/GenreRow.tsx`.
+- Open work on these files: none. Roadmap 6.28 (no task yet) adds *All genres* and counts to this row, and doesn't mention this.
+
+**SA-66 · Judgment call · Long titles are squeezed in the Library on a phone.** At 360px *Bringing Down the House: The Inside Story of Six
+M.I.T. Students Who Took Vegas for Millions* gets 123px and runs to seven lines, because *2021 · 79k* keeps the right side for
+the whole height. About 22 of the first 500 titles run past three lines. Nothing is cut. The mockup (`blist`) draws the
+year and count there, beside short titles.
+- Suggestion: below 768px put them under the title, as already decided for SA-24 and SA-36.
+- Files: `src/app/books/list/page.tsx`, `src/app/globals.css` (`.row-head`).
+- Open work on these files: TASK-321 (Ready) changes the row's menu. TASK-330 may change `src/app/globals.css`.
+
 ### Status (`/books/status`)
 
 **SA-21 · Drift · *Stopped* doesn't look like it opens.** It is a closed group you tap to open, but it has no
@@ -283,9 +386,17 @@ ordinary font, the count at the right and a title that wraps.
 - Files: `src/components/PlanQuarter.tsx`, `src/app/globals.css` (`.qrow`).
 - Open work on these files: TASK-330 may change `src/app/globals.css`.
 
+**SA-65 · Bug · Three books on *Listen next* read the same.** On a phone all three say *Harry Potter and the…*: *Order of the Phoenix*,
+*Half-Blood Prince* and *Deathly Hallows* are cut to one line. Titles in the lists around it wrap. SA-20 is the same cut on a
+quarter's rows, and SA-26 on *Top books*.
+- The change: let the title wrap. Do it with SA-20.
+- Files: `src/components/ListenNext.tsx`, `src/app/globals.css` (`.qtitle`, which the comics queue uses too).
+- Open work on these files: TASK-330 may change `src/app/globals.css`.
+
 **SA-24 · Judgment call, decided: give the title room · *In flight* squeezes short titles too.** At 390px the word count and *Finished* leave
 so little room that *Quiet Harbour* drops its headphones to a second line, and a 58-character title runs
 to five. SA-11 is the same squeeze on comics, which the owner is leaving for now.
+- On real data at 360px: *Harry Potter and the Goblet of Fire* runs to five lines, beside *195,743 words*.
 - The change: below 768px the word count goes on its own line under the author, and *Finished* stays where
   it is.
 - Files: `src/components/StatusBookRow.tsx`, `src/app/globals.css`.
@@ -308,20 +419,36 @@ on its heading, keeps Tab inside, closes on Esc and returns focus to the title.
 
 ### How it was checked
 
-As comics was: a throwaway browser spec (not committed) on the worktree's **test** database, with 17 made-up
-books, at the four widths. ui-verifier did not run, because `.ui-passcode` didn't exist yet, so the check
-was not independent. Pictures were looked at for 12 screens and all five empty states at 390px, six at
-1280px, three at 768px and two at 360px; dark was looked at for three, at 390px. The rest was measured only.
-The development database was not written to.
+**First pass**, at `266c378d`: a throwaway browser spec (not committed) on the worktree's **test** database, with 17 made-up books, at
+the four widths. It found SA-13 to SA-24. ui-verifier did not run then.
+
+**Second pass**, at `49f32565`, for what the first left:
+- **ui-verifier ran and signed in**, from the worktree, on the **development** data. It found SA-65 to SA-71, and each was then confirmed in
+  the code. Books open there again; they didn't when area 3 was audited.
+- Every save was stopped before it left the browser, so nothing was changed. A real *Move* and its Undo were meant to be tried. No
+  book fitted: of the two open quarters, one holds only a book in hand and the other is empty.
+- The session looked at 11 pictures, at 360 and 1280px, four of them dark. The rest were looked at by ui-verifier or measured only.
+
+**What held on real data:**
+- Covers load, and books without one show initials. No screen scrolls sideways. There were no console errors.
+- The *Parked* filter, genre groups on *On deck*, the owned filter, six orders, shelves, summaries and read counts all read rightly.
+- The plan sheet's quarter and year forms, *By reason*, *Filter*, *Surprise me*, the recipe and *Draft my quarter* open and close.
+  *Place them* skipped through 12 books and sent nothing. *Rebalance* explains each choice that is off.
+- Dragging on the plan works with a mouse, and Enter on a block opens *Move* for the keyboard.
+- *This or that*, *Follow…*, *Where are you?* and *Add a past read* open, and bad dates are refused.
+- After a failed save the old value is back with a message. Offline says so and queues nothing.
+- Hover reveals also show on keyboard focus, and always on touch. Reduced motion stops all movement. Sheets and menus return focus.
+
+**Taken as meant:** the Library stops at 500 books and says so (TASK-047); titles on the plan's narrow blocks are cut (a comment in
+`PlanRail.tsx`), and the list below has them in full.
 
 ### Not checked
 
-- your real data: covers, long lists, a full shelf, genres and their filter row, shelves, summaries, copies;
-- the *Parked* filter with a book in it, *Listen next*, and the *On deck* genre groups;
-- saving anything: only failed saves were tried;
-- the plan sheet past its first view, *Rebalance*, *Place them*, a successful *Move*, and dragging;
-- the finish offer, *This or that*, *Follow…*, dates and past reads;
-- offline, hover, motion, and the error pages (read in the code, not triggered);
+- the finish offer, and any save that works, *Move* and its Undo included;
+- a stopped book, an audiobook copy and named copies: there are none on development;
+- the dashboard with nothing in hand, and other empty states on real data;
+- the book page, plan and status set side by side with their mockups;
+- the error pages (read in the code, not triggered);
 - loading skeletons: roadmap 6.39 (TASK-331) compares them with their screens.
 
 ## 3. Books, the catalog
@@ -482,6 +609,8 @@ The other Watch pages name themselves. SA-02 doesn't apply: Watch has its own er
 the button at 788 to 832px down the screen, under the bar that starts at 775px. The same happened to a status
 badge on `/watch/list`. The page never tells the browser to keep clear of the bar when it scrolls to a focused
 control. The bar is shared, so other screens with it probably do the same; they were not tried.
+- Seen since on a comics run page, at 768 and 1280px too: that page keeps its bottom bar at every width, and tabbing down the
+  issues of *Simonson's Thor* hid some rows' controls completely.
 - The change: `scroll-padding-bottom` the height of the bar, wherever the bar shows.
 - Files: `src/app/globals.css` (`.actionbar.thumb`, `--actionbar-h`).
 - Open work on these files: TASK-330 may change `src/app/globals.css`.
