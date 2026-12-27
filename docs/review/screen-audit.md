@@ -59,7 +59,7 @@ Each could become one task.
 | X. Focus after a save | SA-83, SA-84, SA-93 | A button that goes away hands the keyboard's place on, on Watch, Inbox and Parked, and a test holds it. Do it after or with TASK-370 and TASK-371, which change the same Watch files | S or M |
 | Y. Sheets that fail to load | SA-96 | A sheet that can't load says so where it was pressed, and works again once you're online | M |
 | Z. The right loading screen | SA-97 | Opening a page fresh shows its own grey blocks, not the dashboard's. Moves files only; before or with TASK-330 to TASK-332 | S |
-| AA. A series says one thing | SA-101 | Progress, the series page and *Started* name the same next book and count the same way. Goes well with L | S |
+| AA. A series says one thing | SA-101 | The series page names the next book Progress does, and Progress says when it counts main books only. Goes well with L | S |
 | AB. Let a note go | SA-95 | A way to remove a jotted note. Needs a roadmap entry first | S |
 
 **Decided by the owner, 2026-12-26:** SA-10 says *Start*; SA-11 stays as it is for now; SA-12, comics
@@ -75,12 +75,13 @@ counts, if its cost allows; SA-58, the note names Watch; SA-59, the number is in
 **Decided by the owner, 2026-12-27**, from the second passes over the books catalog and Watch: SA-73, either way was fine,
 so as Claude suggested, the sheet says *Coming out* and the date; SA-74, as suggested, Add says where the book is in place
 of the button; SA-82 stays as it is for now, being rare; SA-90, as suggested, stays as it is for now; SA-91, as suggested,
-the *Hue* line goes.
+the *Hue* line goes. From the second pass over the Shared screens, both as suggested: SA-95, a note gets *Remove*, with Undo; SA-101, the
+series page follows Progress for the next book, and Progress says *main books* where its count leaves novellas out.
 
 A, C, H, K, N, P, R, X, Y and Z reach past one area. Every area has now been looked at, so they can be sized. B, F, G, H, I, J, M to P, R,
 S, TASK-330 and TASK-331 can all touch `src/app/globals.css`, in different rules.
 
-**Waiting for the owner:** SA-95 (a way to remove a note) and SA-101 (which book is next, and which count). Each has a suggestion.
+**Waiting for the owner:** nothing.
 
 ## 1. Comics
 
@@ -1064,10 +1065,10 @@ short note is fine.
 - Files: `src/app/globals.css` (`.resolve`, line 2267), `src/components/Capture.tsx` (`ResolvePick`).
 - Open work on these files: TASK-371 (Ready) lists `Capture.tsx`; TASK-330 may change `src/app/globals.css`.
 
-**SA-95 · Judgment call · A note can only leave by adding something.** The one button on a note is *Resolve*, which opens an Add
+**SA-95 · Judgment call, decided: add *Remove* · A note can only leave by adding something.** The one button on a note is *Resolve*, which opens an Add
 screen, and the note goes when you add. A note you no longer want, a typo or one saved twice, stays for good and
 keeps the count up. The mockup (`capture`) draws only *Resolve* too, and nothing found in the docs decides it.
-- Suggested: a grey *Remove* on the note, with Undo. It needs no new column: a note can already be marked
+- Decided: a grey *Remove* on the note, with Undo. It needs no new column: a note can already be marked
   resolved with nothing linked to it.
 - Files: `src/app/inbox/page.tsx`, `src/components/Capture.tsx`, `src/app/api/inbox/route.ts`, `src/db/writes.ts`.
 - Open work on these files: TASK-231 and TASK-263 (Ready) change `inbox/page.tsx`, TASK-371 (Ready) `Capture.tsx`.
@@ -1134,12 +1135,13 @@ Seen at 360 and 390px. *Reading pace* shows no notice, so it isn't affected.
 
 ### Progress (`/progress`)
 
-**SA-101 · Judgment call · Progress and the series page name different next books.** *The Dresden Files* says *Next: Brief Cases* on
+**SA-101 · Judgment call, decided: follow Progress · Progress and the series page name different next books.** *The Dresden Files* says *Next: Brief Cases* on
 Progress. The page it opens marks *Mike* (#9.3) *Next up*, and *Series you've started* says *Mike* too. D-228 decided the
 first: once you're past a novella, the open main books come before it. It leaves the dashboard's *Or keep going* as it was, and
 says nothing about the series page or *Started*. The counts differ by the same decision (SA-33, above).
-- Suggested: the series page follows Progress for the next book, and Progress says *main books* beside a count that leaves
-  the novellas out.
+- Decided: the series page follows Progress for the next book, and Progress says *main books* beside a count that leaves
+  the novellas out. Whether *Started* follows too was not asked: its order is also the one a finish uses to pick the next
+  book, so its task should ask.
 - Files: `src/db/queries.ts` (`seriesPage`, `series_next` in `progressRows`), `etl/views.sql` (`started_series()`),
   `src/components/ProgressRows.tsx`.
 - Open work on these files: TASK-385 (Ready) moves `queries.ts`'s code; TASK-387 and TASK-388 (Ready) change Progress's pieces.
