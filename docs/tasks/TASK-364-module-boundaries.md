@@ -1,14 +1,14 @@
 ---
 id: TASK-364
 title: 6.73 The boundaries between modules are checked
-status: Ready
+status: In progress
 depends_on: []
 size: S
 model: sonnet
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 2e7fe088
 ---
 
 # TASK-364 — 6.73 The boundaries between modules are checked
@@ -60,7 +60,29 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Approved in advance by the owner ("approve plan with recommendations", 2026-12-26), who also asked for no stops, so an Opus session carried on with a `model: sonnet` task.
+
+**Steps**
+
+1. `test/module-boundaries.test.ts` (new, no database): one function takes a set of sources and returns every break and every list entry nothing needs. It runs on the real `src/` and on small sets the test writes. It fails first on the missing `server-only`.
+2. `src/db/index.ts`: `import "server-only"`.
+3. AC-4: `npm run build` with `import { db } from "@/db"` in a client component, then without; both results go in the PR.
+
+**Files:** `src/db/index.ts`, `test/module-boundaries.test.ts`; nothing outside *Files likely touched*.
+
+**How the rules are read**
+
+- **Media:** a `src/db` module's medium comes from its file name (`book-`, `calibre-`, `backfill`, `carry`: books; `comics-`; `music-`; `watch-`, `franchise-`, `title-shelf-`: watch).
+- **`writes.ts` and `queries.ts` are shared**, with `schema`, `index` and `export-tables`: any module may import them, and what they take from watch or music must be on the named list (`nextSeasonSql` is). They may import books' and comics' modules, whose code they hold: 6.79 and 6.80 leave them as re-export lists of those parts. A module that is neither a medium's nor shared fails the test, so each part 6.79 and 6.80 split off gets placed.
+- **The named list goes by file and imported name**, so it can shrink one name at a time (TASK-387 AC-2). The two excepted components are held to it too.
+- **`src/db` to `src/components` counts type-only imports.** The Check says "any import" there and "value import" for the others, and the roadmap outranks AC-2's "a type-only import is not". There is none today.
+- **`src/db` only for the media rule**, as Context's list says. The music status route also takes the rating rule from watch; TASK-365 removes it.
+
+**Test strategy:** AC-1: *the boundaries in src/*, and the build. AC-2: *each break is reported…*. AC-3: *a name on a list that no file needs any more*. AC-4: by hand, two builds.
+
+**Test-audit findings:** none on `src/db/index.ts`.
+
+**Risks:** something outside Next and vitest loading `src/db/index.ts` would break on `server-only`. Checked with the import graph of `scripts/`, `test/e2e/` and the root configs: nothing does (`drizzle.config.ts` reads `schema.ts`).
 
 ## Review log
 
