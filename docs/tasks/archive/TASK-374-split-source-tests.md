@@ -1,7 +1,7 @@
 ---
 id: TASK-374
 title: 6.79 `writes.ts` is split by subject (1 of 7) — the tests that read the file as text
-status: Review
+status: Done
 depends_on: [TASK-364]
 size: S
 model: sonnet
