@@ -1,7 +1,7 @@
 ---
 id: TASK-361
 title: 6.71 The finished copy pass stops pinning its words to files
-status: In progress
+status: Review
 depends_on: []
 size: S
 model: sonnet
@@ -26,12 +26,12 @@ Moving a message to a shared component no longer turns a test red over wording t
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim):
+- [x] AC-1 (roadmap **Check:**, verbatim):
 (proposed; the owner agrees it by merging or edits it first)
 `npm test` passes with a finished message moved to another file, and with a
 screen in `design/mockups-index.md` that `docs/review/copy-pass.md` doesn't
 list; it still fails when a rule is missing from `docs/04-design.md` § 11.
-- [ ] AC-2: No doc or `.claude/` file still says a new screen needs a line in `docs/review/copy-pass.md`.
+- [x] AC-2: No doc or `.claude/` file still says a new screen needs a line in `docs/review/copy-pass.md`.
 
 ## Out of scope
 
@@ -50,11 +50,14 @@ list; it still fails when a rule is missing from `docs/04-design.md` § 11.
 
 ## Follow-ups
 
-_Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+- Two comments still give the removed check as a reason: `src/components/TopEmpty.tsx:3` and `src/components/PlanSheet.tsx:66` → docs/review/tech-debt.md § What to do, in order (*No card*)
+- The `musicupnext` variant's line in the copy-pass record no longer has to go with the variant → docs/tasks/TASK-271-music-start-next.md § Context
+- A settled item in the Owner checklist speaks of adding a row to the copy-pass record → not tracked: settled 2026-12-16, and it is about one changed string, not a new screen
+- *The rules check names a rule taken out* removes head and example together, so it doesn't show that each half is checked on its own (test audit, optional) → not tracked: the audit saw the main rules check catch each half edited alone in § 11
 
 ## Plan
 
-Approved by the owner in the brief (2026-12-26: "approve plan with recommendations", no input needed), which also covers running this `model: sonnet` task in an Opus session.
+Approved by the owner in the brief (2026-12-26: "approve plan with recommendations", no input needed). Claude read "no input needed" as also covering this `model: sonnet` task running in an Opus session; the owner didn't say so in as many words.
 
 **Steps**
 1. `test/copy-pass.test.ts`: remove *applied rows say the new text where they live* with its `MOVED` map, and *every screen in the index has a section or is listed not built* with `INDEX`. Remove `holdsString`'s `gap` and *the applied check's gap stops a …*: only the first check used them. Rewrite the header comment.
@@ -76,7 +79,7 @@ Approved by the owner in the brief (2026-12-26: "approve plan with recommendatio
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 PASS | Spec R1 APPROVE (note: the new test pinned whole rule lines) → fixed in 20b3fc49 | Verify R2: tsc, eslint and `copy-pass.test.ts` PASS locally, the full suites in CI | Audit R1 PASS (on 20b3fc49) | Schema, UI n/a
 
 ## Blocked
 
@@ -84,7 +87,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0

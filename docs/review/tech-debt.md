@@ -50,6 +50,9 @@ something else:
 - **Small:** TD-09, TD-13, TD-23, TD-24, TD-25, TD-27, TD-28, TD-31, TD-35, TD-43,
   TD-44, TD-45, TD-54, TD-59, TD-65, TD-67, TD-68.
 - **After a Release that includes the tasks they name:** TD-15, TD-18.
+- **Two comments** (from TASK-361, 6.71, PR #641): `src/components/TopEmpty.tsx:3` and
+  `src/components/PlanSheet.tsx:66` explain their shape by the copy-pass check that 6.71
+  removed.
 
 ## Areas
 
