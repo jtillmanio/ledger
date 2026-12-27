@@ -3,14 +3,21 @@
 // are `progressRows` (TASK-104).
 import type { ProgressRow } from "@/db/queries";
 import { franchiseHref } from "@/lib/franchises";
+import type { Medium } from "@/lib/last-medium";
 import { listHref, type Dir, type ListSort } from "@/lib/list-sort";
 
 export const PROGRESS_TABS = ["middle", "completed"] as const;
 export type ProgressTab = (typeof PROGRESS_TABS)[number];
 
-/** The chips *All · Books · Comics · Watch* (E9's order); *Music* and *Games* join with their rows (9.6, 10.3). */
-export const MEDIUMS = ["all", "books", "comics", "watch"] as const;
-export type MediumChip = (typeof MEDIUMS)[number];
+/**
+ * Whether each medium has rows here, in the chips' order (frame E9, not the navigation's). A medium in the shell
+ * before its rows is `false`: it has no chip, and the nav's Progress opens on *All* from it (task 6.74).
+ */
+export const ON_PROGRESS: Record<Medium, boolean> = { books: true, comics: true, watch: true };
+
+export type MediumChip = "all" | Medium;
+/** The chips *All · Books · Comics · Watch*; *Music* and *Games* join with their rows (9.6, 10.3). */
+export const MEDIUMS: readonly MediumChip[] = ["all", ...(Object.keys(ON_PROGRESS) as Medium[]).filter((m) => ON_PROGRESS[m])];
 
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 

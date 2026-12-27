@@ -18,6 +18,7 @@ import {
 import { fillRecipe, type FilledSlot, meetsSlot, type RecipeBook, type RecipeSlot } from "@/lib/plan-recipe";
 import { parseBookListSort, parseSort, type BookList, type Dir, type Sort } from "@/lib/library-sort";
 import type { Kind } from "@/lib/inbox";
+import type { Medium } from "@/lib/last-medium";
 import type { ListSort } from "@/lib/list-sort";
 import { decisionState, type RailBook } from "@/lib/plan-rail";
 import {
@@ -4565,7 +4566,7 @@ export type ProgressNext = { id: string; label: string; ordinal: number | null }
  * instead (task 5.43): read the main books read, total Hardcover's count of them, else the stated total, else the
  * main books listed, never below what is read. */
 export type ProgressRow = {
-  medium: "books" | "comics" | "watch";
+  medium: Medium;
   kind: ProgressKind;
   id: string; name: string;
   read: number; total: number;

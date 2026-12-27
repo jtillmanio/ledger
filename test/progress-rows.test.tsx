@@ -129,6 +129,14 @@ describe("Watch rows (task 8.8, TASK-199; D-109, E9)", () => {
     expect(item(out, "show")).toContain('href="#i-tv"');
   });
 
+  it("books and comics each carry their own name and glyph (task 6.74)", () => {
+    const out = html([row({ kind: "series", id: "s" }), row({ kind: "run", id: "r", medium: "comics" })]);
+    expect(item(out, "series")).toContain('<span class="sr-only">Books</span>');
+    expect(item(out, "series")).toContain('href="#i-book"');
+    expect(item(out, "run")).toContain('<span class="sr-only">Comics</span>');
+    expect(item(out, "run")).toContain('href="#i-book-open"');
+  });
+
   it("a show links to its sheet and a franchise to its page (AC-2)", () => {
     const out = html([franchise, show]);
     expect(item(out, "show")).toContain('href="/watch/title/tv-1"');

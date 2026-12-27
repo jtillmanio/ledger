@@ -1,5 +1,6 @@
 import { daysBetween, easternDay, today, ZONE } from "@/lib/finish-date";
 import { releaseDay } from "@/lib/format";
+import { MEDIA, type Medium } from "@/lib/last-medium";
 import { reviewDueOn, type ParkedMedia, type ParkedReviewState } from "@/lib/parked";
 import { opensLabel } from "@/lib/plan-open";
 
@@ -84,9 +85,15 @@ export function parkedReviewLine(review: ParkedReviewState & Partial<ParkedMedia
 
 const MEDIA_WORDS: Record<number, string> = { 2: "two", 3: "three", 4: "four", 5: "five" };
 
+/** Each medium's group in the parked review, or null for one with none: nothing in comics is parked (task 6.74). */
+const PARKED_GROUP: Record<Medium, keyof ParkedMedia | null> = { comics: null, books: "books", watch: "watch" };
+
 /** The media with something parked, in navigation order: the *Parked review* row's badges. */
-export function parkedMedia(review: Partial<ParkedMedia>): ("books" | "watch")[] {
-  return (["books", "watch"] as const).filter((m) => (review[m] ?? 0) > 0);
+export function parkedMedia(review: Partial<ParkedMedia>): (keyof ParkedMedia)[] {
+  return MEDIA.flatMap((m) => {
+    const group = PARKED_GROUP[m];
+    return group && (review[group] ?? 0) > 0 ? [group] : [];
+  });
 }
 
 /**

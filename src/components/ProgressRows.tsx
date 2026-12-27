@@ -1,20 +1,29 @@
 import Link from "next/link";
 import EmptySlate from "@/components/EmptySlate";
 import { Icon } from "@/components/nav/Icons";
+import type { IconName } from "@/components/nav/items";
 import { fillShare } from "@/components/WhereItSits";
 import type { ProgressRow } from "@/db/queries";
+import type { Medium } from "@/lib/last-medium";
 import {
   finishedLabel, kindLabel, nestRows, rowHref, type MediumChip, type ProgressNode, type ProgressTab,
 } from "@/lib/progress";
 
-const MEDIUM_NAME = { books: "Books", comics: "Comics", watch: "Watch" } as const;
-const MEDIUM_ICON = { books: "book", comics: "book-open", watch: "tv" } as const;
+// One entry per medium, so a new one is a type error here until it has its own (task 6.74). Where `null` is
+// allowed it says the medium has no rows on /progress yet (`ON_PROGRESS`), never that it borrows another's words.
+const MEDIUM_NAME: Record<Medium, string> = { books: "Books", comics: "Comics", watch: "Watch" };
+const MEDIUM_ICON: Record<Medium, IconName> = { books: "book", comics: "book-open", watch: "tv" };
+
+const forTheNextOne = (missing: number) => (missing > 0 ? `Waiting · ${missing} not in the Library` : "Waiting for the next one");
+const WAITING: Record<Medium, ((missing: number) => string) | null> = {
+  books: forTheNextOne, comics: forTheNextOne, watch: () => "Waiting for a new season",
+};
 
 /** A waiting series' state in words (task 5.43): caught up, or caught up on what the Library holds. A show (or a
- * franchise holding one) caught up on a returning show says so as the status tab does (task 8.8, MR-D15). */
-export function waitingLabel(missing: number, medium: ProgressRow["medium"] = "books"): string {
-  if (medium === "watch") return "Waiting for a new season";
-  return missing > 0 ? `Waiting · ${missing} not in the Library` : "Waiting for the next one";
+ * franchise holding one) caught up on a returning show says so as the status tab does (task 8.8, MR-D15). Null for
+ * a medium with no rows here yet. */
+export function waitingLabel(missing: number, medium: Medium): string | null {
+  return WAITING[medium]?.(missing) ?? null;
 }
 
 /** A reread pass's state in words (task 5.50, D-227 (4)): *Rereading · 2 of 7*, the pass's own count. */
@@ -37,6 +46,7 @@ function Node({ node, tab }: { node: ProgressNode; tab: ProgressTab }) {
   const { row } = node;
   const href = rowHref(row, tab);
   const when = tab === "completed" ? finishedLabel(row.finishedMonth) : null;
+  const waiting = row.waiting ? waitingLabel(row.missing, row.medium) : null;
   return (
     <li className="prog-li" data-kind={row.kind} data-medium={row.medium}>
       <div className="row prog-item">
@@ -57,7 +67,7 @@ function Node({ node, tab }: { node: ProgressNode; tab: ProgressTab }) {
             <span className="emeter" aria-hidden="true"><i style={{ width: `${fillShare(row.read, row.total) * 100}%` }} /></span>
           )}
           {row.rereading && <div className="rs prog-state">{rereadingLabel(row.read, row.total)}</div>}
-          {row.waiting && <div className="rs prog-state">{waitingLabel(row.missing, row.medium)}</div>}
+          {waiting && <div className="rs prog-state">{waiting}</div>}
           {tab === "middle" && row.next && <div className="rs prog-next">Next: {row.next.label}</div>}
           {when && <div className="rs prog-next">{when}</div>}
         </div>
@@ -82,25 +92,33 @@ export default function ProgressRows({ rows, tab, label }: { rows: ProgressRow[]
   );
 }
 
+/** An empty tab's one action, and its line on each tab. */
+type EmptyWords = { href: string; label: string } & Record<ProgressTab, string>;
+const EVERY_BOOK = "A series, shelf or run with every book or issue read lands here.";
+/** *All*'s, which books shares: following a series is the usual way in. */
+const EMPTY_ALL: EmptyWords = {
+  href: "/books/list", label: "Open the Library", middle: "Follow a series as Reading to see it here.", completed: EVERY_BOOK,
+};
+const EMPTY: Record<Medium, EmptyWords | null> = {
+  books: EMPTY_ALL,
+  comics: { href: "/comics/runs", label: "Open Runs", middle: "Runs you start land here.", completed: EVERY_BOOK },
+  watch: {
+    href: "/watch", label: "Open Watch", middle: "A show you have started, or a franchise part-watched, lands here.",
+    completed: "A show or franchise with every season or title watched lands here.",
+  },
+};
+
 /**
  * An empty tab (task 5.12; UX floor, design § 10): calm, with the one action that fills it, never a bare
  * "nothing here". *In the middle of* asks for a Reading follow (D-108) or, on *Comics*, a started run; its
- * action is the Library, or the run list on *Comics*; *Completed* says what lands there.
+ * action is the Library, or the run list on *Comics*; *Completed* says what lands there. Null for a medium with no
+ * rows here yet, which has no chip to be empty under.
  */
 export function ProgressEmpty({ tab, medium }: { tab: ProgressTab; medium: MediumChip }) {
-  const action = medium === "comics" ? { href: "/comics/runs", label: "Open Runs" }
-    : medium === "watch" ? { href: "/watch", label: "Open Watch" }
-    : { href: "/books/list", label: "Open the Library" };
-  return tab === "middle" ? (
-    <EmptySlate title="Nothing in the middle." href={action.href} label={action.label}>
-      {medium === "comics" ? "Runs you start land here."
-        : medium === "watch" ? "A show you have started, or a franchise part-watched, lands here."
-        : "Follow a series as Reading to see it here."}
-    </EmptySlate>
-  ) : (
-    <EmptySlate title="Nothing completed yet." href={action.href} label={action.label}>
-      {medium === "watch" ? "A show or franchise with every season or title watched lands here."
-        : "A series, shelf or run with every book or issue read lands here."}
+  const words = medium === "all" ? EMPTY_ALL : EMPTY[medium];
+  return words && (
+    <EmptySlate title={tab === "middle" ? "Nothing in the middle." : "Nothing completed yet."} href={words.href} label={words.label}>
+      {words[tab]}
     </EmptySlate>
   );
 }
