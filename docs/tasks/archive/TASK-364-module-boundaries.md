@@ -1,7 +1,7 @@
 ---
 id: TASK-364
 title: 6.73 The boundaries between modules are checked
-status: Review
+status: Done
 depends_on: []
 size: S
 model: sonnet
