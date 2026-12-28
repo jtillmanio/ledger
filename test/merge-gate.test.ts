@@ -279,6 +279,12 @@ describe("the workflow", () => {
     expect(job("gate")).toContain("ref: main");
   });
 
+  it("labels with the default token and merges with the App's: a label the App adds starts CI, which blocks the merge", () => {
+    const calls = readFileSync("scripts/merge-gate.mjs", "utf8").split("\n").filter((l) => /^\s*api\(.*(\/labels|\/merge`)/.test(l));
+    expect(calls.map((l) => [/method: "(\w+)"/.exec(l)?.[1], l.includes("MERGE_TOKEN")])).toEqual([["POST", false], ["PUT", true], ["DELETE", false]]);
+    expect(job("gate")).toContain("pull-requests: write");
+  });
+
   it("the try on a pull request gets no key and can't write", () => {
     expect(job("try")).not.toMatch(/secrets\.|write|--post|--merge/);
   });

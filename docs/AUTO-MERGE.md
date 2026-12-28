@@ -99,7 +99,8 @@ Then it labels the PR `unreviewed` and merges exactly the commit it checked, so
 a push that lands in between stops the merge. That is why it doesn't use
 GitHub's own auto-merge, which would merge whatever the head is by then. It
 merges with a GitHub App's token: the default Actions token's merges start no CI
-run on `main`, and Release refuses a commit without one.
+run on `main`, and Release refuses a commit without one. The label goes on with
+the default token for the same reason turned round: it must not start CI.
 
 A check it can't read counts as failed.
 

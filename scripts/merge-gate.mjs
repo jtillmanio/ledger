@@ -175,14 +175,17 @@ function report(repo, sha, own, { title, summary }) {
   else api(`repos/${repo}/check-runs`, { method: "POST", body: { name: GATE_CHECK, head_sha: sha, ...body } });
 }
 
-/** Merges the judged commit. The label goes on first, so a merged one is always counted. */
+/**
+ * Merges the judged commit. The label goes on first, so a merged one is always
+ * counted, and with the default token, whose events start no workflow: CI runs
+ * on every label, and a new run's pending `check` would block the merge.
+ */
 function merge(repo, pr) {
-  const token = process.env.MERGE_TOKEN;
-  api(`repos/${repo}/issues/${pr.number}/labels`, { method: "POST", token, body: { labels: [LABELS.unreviewed] } });
+  api(`repos/${repo}/issues/${pr.number}/labels`, { method: "POST", body: { labels: [LABELS.unreviewed] } });
   try {
-    api(`repos/${repo}/pulls/${pr.number}/merge`, { method: "PUT", token, body: { sha: pr.head.sha, merge_method: "squash" } });
+    api(`repos/${repo}/pulls/${pr.number}/merge`, { method: "PUT", token: process.env.MERGE_TOKEN, body: { sha: pr.head.sha, merge_method: "squash" } });
   } catch (e) {
-    api(`repos/${repo}/issues/${pr.number}/labels/${LABELS.unreviewed}`, { method: "DELETE", token });
+    api(`repos/${repo}/issues/${pr.number}/labels/${LABELS.unreviewed}`, { method: "DELETE" });
     throw e;
   }
 }
