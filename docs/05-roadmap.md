@@ -9111,6 +9111,48 @@ it is converted.
     *Finished it* each have an accessible name that contains the words shown, before
     and after a press; and *45* in Settings is named *45, edit minutes a day*.
 
+- ☐ 6.87 **Books controls say what is so** · S. From the screen audit (batch E:
+  SA-13, SA-14, SA-16, `docs/review/screen-audit.md`). *Move* on a book you're
+  reading opens a sheet that can't move it; a book opened from a link shows the
+  menu of whichever medium you used last; and a quarter that is over still offers
+  its room.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    in the browser (0.11) at 390 and 1280px: on `/books/plan`, a planned book being
+    read or listened to has no *Move*, and a To read book beside it has; `/book/<id>`
+    opened directly, with Comics used last, shows the Books menu, and `/` then opens
+    Books; with today in Q4, Q1 to Q3's columns say no *room* and Q4's does; axe
+    passes.
+
+- ☐ 6.88 **Small faults on the books screens** · M. From the screen audit
+  (batch F: SA-15, SA-17 to SA-19, SA-21 to SA-23, SA-67, SA-68, SA-70, SA-71,
+  SA-106, SA-107, `docs/review/screen-audit.md`). Thirteen, each a line or two of
+  copy or CSS: on Plan, one book called *them*, a year's last days called *a year*,
+  *Drop* where nothing is dropped, *Moved* for a first plan, and a cramped strip; in
+  the Library, a stray dot, an empty list with no way on and a chosen genre out of
+  sight; and on Status and a book, a group that doesn't look like it opens, a status
+  said twice, a refused date said to be saved, and *On hold* answered with *Tracking*.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    in the browser (0.11) at 360, 390 and 1280px: with one book in the year and no
+    quarter, Plan's card and button say *it*, not *them*; *Rebalance* offers *Move 4
+    books*; a first plan's message is *Planned for Q1 2027*; a Library row with no
+    year starts its count with no dot; a filter with no match offers one way back; a
+    chosen genre is in view on load; a future day is never *Saved as*; *On hold*'s
+    message says *On hold*; and axe passes on each screen.
+
+- ☐ 6.89 **One look for a book's row on Status** · M. From the screen audit
+  (batch G: SA-20, SA-24, SA-65, `docs/review/screen-audit.md`; owner,
+  2026-12-26). *Up next* draws a quarter's books one way and *On deck*'s another,
+  and cuts the first to one line, so three *Harry Potter* books on *Listen next*
+  read the same. Both take one look; *On deck*'s is proposed, because it never cuts
+  a title. *In flight* gives the title its width on a phone.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    in the browser (0.11) at 360, 390 and 1280px: on `/books/status`, a quarter's
+    row and an *On deck* row draw the cover box, author, place in series and word
+    count in the same places and fonts; no title there or on *Listen next* is cut;
+    at 390px an *In flight* row has its word count on a line of its own under the
+    author, with *Finished* still beside it, and at 1280px it is as today; axe
+    passes.
+
 - ☐ 6.9 **Revisit the theme** — do this near the end, once every screen exists
   and you have lived with it on a phone for a few weeks · M
 

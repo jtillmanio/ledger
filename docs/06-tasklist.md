@@ -119,7 +119,7 @@ milestone._
 | F-42 Prerequisite graph and events | Later | 6.3, 6.8 | M19 |
 | F-43 Choosing from the master list | Later | 6.10 | M19 |
 | F-44 Appearance | Later | 6.11, 6.14, 6.15, 6.9, 6.23, 6.24, 6.24b, 6.24c, 6.26, 6.27, 6.31, 6.32, 6.33, 6.35, 6.38, 6.39 | M20, M21 |
-| F-45 Hardening | Later | 6.13, 6.16, 6.18, 6.22, 6.34, 6.41, 6.48, 6.49, 6.50, 6.51, 6.52, 6.53, 6.54, 6.55, 6.56, 6.57, 6.58, 6.59, 6.60, 6.61, 6.62, 6.63, 6.64, 6.65, 6.66, 6.67, 6.68, 6.69, 6.70, 6.71, 6.72, 6.73, 6.74, 6.75, 6.76, 6.77, 6.78, 6.79, 6.80, 6.81, 6.82, 6.83, 6.84, 6.85, 6.86 | M21 |
+| F-45 Hardening | Later | 6.13, 6.16, 6.18, 6.22, 6.34, 6.41, 6.48, 6.49, 6.50, 6.51, 6.52, 6.53, 6.54, 6.55, 6.56, 6.57, 6.58, 6.59, 6.60, 6.61, 6.62, 6.63, 6.64, 6.65, 6.66, 6.67, 6.68, 6.69, 6.70, 6.71, 6.72, 6.73, 6.74, 6.75, 6.76, 6.77, 6.78, 6.79, 6.80, 6.81, 6.82, 6.83, 6.84, 6.85, 6.86, 6.87, 6.88, 6.89 | M21 |
 | F-46 Import from Goodreads or StoryGraph | Later | 6.6 | M21 |
 | F-47 AI review and drafting | Later | 7.1, 7.2, 7.3, 7.4, 7.5 | M22 |
 | F-48 Release digest email | Later | 7.6 | M22 |
@@ -750,6 +750,9 @@ with the task that first reads it.
 |  | 6.84 → TASK-389, TASK-390 | A page that can't load, or isn't there, says so and can be tried again | M | _From the screen audit (batch A: SA-01, SA-02, SA-92); Check proposed_ | — |
 |  | 6.85 → TASK-391, TASK-392 | Small faults on the comics screens | M | _From the screen audit (batch B: SA-03 to SA-08, SA-10, SA-61 to SA-64); Check proposed_ | — |
 |  | 6.86 → TASK-393 | A button answers to the words on it | M | _From the screen audit (batch C: SA-09, SA-59) and L-12's name half; Check proposed_ | — |
+|  | 6.87 → TASK-396 | Books controls say what is so | S | _From the screen audit (batch E: SA-13, SA-14, SA-16); Check proposed_ | — |
+|  | 6.88 → TASK-397, TASK-398 | Small faults on the books screens | M | _From the screen audit (batch F: SA-15, SA-17 to SA-19, SA-21 to SA-23, SA-67, SA-68, SA-70, SA-71, SA-106, SA-107); Check proposed_ | — |
+|  | 6.89 → TASK-399 | One look for a book's row on Status | M | _From the screen audit (batch G: SA-20, SA-24, SA-65); Check proposed_ | — |
 |  | 6.9 | Revisit the theme | M |  | — |
 
 ## M22: AI-assisted curation — Later
