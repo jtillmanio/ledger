@@ -275,11 +275,11 @@ export default function MusicSearch({ initialQuery = "", note = null, first = fa
       push({
         label: `${album.title} taken off`,
         detail: "Not for me",
-        undo: async () => {
+        undo: () => write(async () => {
           const back = await send(HIDE_API, "DELETE", { change: body.change });
           if (!back.ok) throw await undoError(back);
           mark(mbid, album.id, "to_listen");
-        },
+        }, true),
       });
     } catch {
       failed();

@@ -285,6 +285,50 @@ test("a chip's Retry turns its own type on and leaves a later chip alone; an emp
   await expect(trim(page)).toHaveCount(0);
 });
 
+test("a toast's Undo or Retry pressed while a chip is being written waits for it, then runs (AC-3)", ONCE, async ({ page }) => {
+  await seedCache();
+  await page.goto("/music/add");
+  await search(page, "Genesis");
+  await results(page).getByRole("button", { name: "Add Genesis (UK rock band)" }).click();
+  await expect(chip(page, "EPs")).toBeVisible();
+  /** Every write as it leaves, in order; a chip's is held until its `release`. */
+  const sent: string[] = [];
+  let release = () => {};
+  page.on("request", (r) => { if (/\/api\/music\/(artists|not-for-me)$/.test(r.url())) sent.push(`${r.method()} ${r.url().split("/").pop()}`); });
+  const holdOne = async () => {
+    const held = new Promise<void>((done) => { release = done; });
+    await page.route(FOLLOW, async (route) => { await held; await route.fallback(); }, { times: 1 });
+  };
+
+  // *Not for me*'s Undo, pressed while EPs is out.
+  await albums(page).getByRole("button", { name: "Not for me: Foxtrot" }).click();
+  await expect(toast(page)).toContainText("Foxtrot taken off");
+  await holdOne();
+  await chip(page, "EPs").click();
+  await expect.poll(() => sent).toEqual(["POST not-for-me", "POST artists"]);
+  await toast(page).getByRole("button", { name: "Undo" }).click();
+  await expect(toast(page)).not.toContainText("Foxtrot taken off");
+  expect(sent).toEqual(["POST not-for-me", "POST artists"]);
+  release();
+  await expect(albums(page).locator(".rt")).toHaveText([...TITLES, "Spot the Pigeon", "Three by Three"]);
+  expect(sent).toEqual(["POST not-for-me", "POST artists", "DELETE not-for-me"]);
+  expect((await stored()).albums.Foxtrot).toBe("to_listen");
+
+  // A failed chip's Retry, pressed while a later chip is out: both end up on.
+  await page.route(FOLLOW, (route) => json(route, 502, { status: "error", reason: "failed" }), { times: 1 });
+  await chip(page, "Singles").click();
+  await expect(toast(page)).toContainText("Couldn't change what you keep of Genesis");
+  await holdOne();
+  sent.length = 0;
+  await chip(page, "Live").click();
+  await expect.poll(() => sent).toEqual(["POST artists"]);
+  await toast(page).getByRole("button", { name: "Retry" }).click();
+  release();
+  await expect(chip(page, "Singles")).toHaveAttribute("aria-pressed", "true");
+  await expect(chip(page, "Live")).toHaveAttribute("aria-pressed", "true");
+  expect((await stored()).follow).toEqual({ state: "want", release_types: ["studio", "ep", "single", "live"] });
+});
+
 test("a follow answered while the box has focus opens the trim and leaves focus there (AC-3)", ONCE, async ({ page }) => {
   await seedCache();
   let release = () => {};
