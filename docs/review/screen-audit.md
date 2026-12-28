@@ -40,14 +40,14 @@ that wins. *Judgment call*: the documents are silent or disagree, or the differe
 Each could become one task. They are being turned into roadmap entries and task files one batch at a time, in
 the table's order; the last column says which are done. Each finding is checked against the code on `main` first.
 
-**Last batch turned into tasks:** B (6.85). **Next:** C.
+**Last batch turned into tasks:** D (5.69). **Next:** E.
 
 | Batch | Findings | What changes | Size (a guess) | Task |
 |---|---|---|---|---|
 | A. Error and not-found pages | SA-01, SA-02, SA-92 | Every route has both, in the app's own style, and *Try again* works. SA-92 is one word in each of 27 files and could go first. Pressed on comics and books too: it never works | M | 6.84 → TASK-389, TASK-390 |
 | B. Small comics fixes | SA-03 to SA-08, SA-10, SA-61 to SA-64 | Eleven small faults, mostly one line of CSS or copy each | S | 6.85 → TASK-391, TASK-392 |
-| C. Button names match their text | SA-09, SA-59 | Visible words are in the accessible name, a setting's number included, and a test holds it | S | — |
-| D. Stop a comics run | SA-12 | A way to stop a run, and *Stopped* on *Done*. Needs a roadmap entry first | M or more | — |
+| C. Button names match their text | SA-09, SA-59 | Visible words are in the accessible name, a setting's number included, and a test holds it | S | 6.86 → TASK-393 |
+| D. Stop a comics run | SA-12 | A way to stop a run, and *Stopped* on *Done*. Needs a roadmap entry first | M or more | 5.69 → TASK-394, TASK-395 |
 | E. Books controls that mislead | SA-13, SA-14, SA-16 | *Move* that can't move, the wrong menu beside a book, room in quarters that are over | S | — |
 | F. Small books fixes | SA-15, SA-17 to SA-19, SA-21 to SA-23, SA-67, SA-68, SA-70, SA-71, SA-106, SA-107 | Mostly one line of CSS or copy each | S | — |
 | G. Books status rows | SA-20, SA-24, SA-65 | One look for *Up next* rows, no title cut, and room for it on *In flight* | S | — |

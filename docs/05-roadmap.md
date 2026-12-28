@@ -5964,15 +5964,14 @@ it is converted.
     dashboard line shows only when the review is due. Nothing on the
     dashboard or the review resolves to `--danger`.
 - ☐ 5.16 **Parked runs** · S. Owner intake, 2026-11-02; D-105. Depends on
-  5.15 (the review) and 1.10. A comics run parks as a book does: it leaves In
+  5.15 (the review), 1.10 and 5.69 (the table). A comics run parks as a book does: it leaves In
   flight, even partly read, and the Up next queue, and comes back in 5.15's
   review.
-  - **Stored per run, never on an issue or a placement.** Proposed
-    `run_parked(run_id PRIMARY KEY → runs, parked_on date NOT NULL)`, no
-    `user_id` (D-91), in `src/db/export-tables.ts`. **Stop and ask at plan
-    time** (a new table). A run's state stays derived (`run_state`,
-    `run_queue_state`); parked is a filter over it, and no read state
-    changes.
+  - **Stored per run, never on an issue or a placement:** a `parked` row in
+    5.69's `run_put_away`, which holds stopped runs too (D-286, in place of the
+    `run_parked` table first proposed here). 5.69 comes first and makes the table.
+    A run's state stays derived (`run_state`, `run_queue_state`); parked is a
+    filter over it, and no read state changes.
   - Parking a queued run deletes its `run_queue` row and closes up the order
     in the same transaction; Undo restores the position (the queue's rule
     that only the user removes a row holds: parking is the user's act). A
@@ -5984,11 +5983,11 @@ it is converted.
     catalog is the list.
   - For the plan gate: whether marking an issue read in a parked run unparks
     it (proposed: yes, with the toast *Unparked Hickman FF* and its Undo).
-  - **Check (proposed):** parking queued run #2 of 3 writes one `run_parked`
+  - **Check (proposed):** parking queued run #2 of 3 writes one `parked`
     row and leaves the queue at 1–2, and Undo restores it at 2. A partly read
     parked run is on none of 1.9's tabs and is in the review. *Off the list*
-    deletes the `run_parked` row and leaves `issue_progress` unchanged. The
-    export test passes with `run_parked`.
+    deletes that row and leaves `issue_progress` unchanged. The
+    export test passes with `run_put_away`.
 
 - ☑ 5.17 **What you own: physical copies and audiobooks** · M. Owner intake,
   2026-11-05 (owner: *clarify physically owned vs ebook library so I can track
@@ -7823,6 +7822,34 @@ it is converted.
     `aria-disabled`, its reason says a book is in two of the year's quarters,
     and a press sends no request.
 
+- ☐ 5.69 **Stop a run, and start it again** · M. From the screen audit (batch D:
+  SA-12, `docs/review/screen-audit.md`); owner, 2026-12-28, D-286. The mockup
+  (`queue`, third frame) draws *Stopped · 3* at the foot of comics' *Done*, *dropped
+  at issue 9 of 28*, and nothing stores a stopped run. Depends on 5.5 (the closing
+  card) and 1.10 (the queue); 5.16 (parked runs) follows and uses the same table.
+  - **Stored per run, never on an issue or a placement.** Proposed
+    `run_put_away(run_id PRIMARY KEY → runs, kind IN ('parked', 'stopped'),
+    put_away_on date NOT NULL, reason text)`, no `user_id` (D-91), in
+    `src/db/export-tables.ts`: one row, so a run is never both. **Stop and ask at
+    plan time** (a new table). `run_state` and `run_readiness` don't change, and
+    no read state is written.
+  - **Stopping** is in the run's `⋯` menu, on a run part read. It asks for a
+    reason, with *Skip*, as a book's *Did not finish* does (5.5), takes the run
+    off Up next, and offers one Undo that puts all of it back. The run leaves
+    *In flight* and the dashboard, and its page says *Stopped Dec 2026 · Start again*.
+  - **Reading in it starts it again:** marking any of its issues takes the row
+    away in the same transaction, the message says so, and Undo reverses both.
+  - **A run that needs it first stays blocked** and says why: its page names the
+    stopped run as stopped.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    in the browser (0.11) at 390 and 1280px: stopping a run read to issue 9 of 28
+    with a typed reason takes it off *In flight* and lists it under *Stopped · 1* on
+    *Done* as *stopped at issue 9 of 28* with the reason; marking its next issue puts
+    it back on *In flight*, and Undo of that mark puts it back under *Stopped*, reason
+    kept. A run with it as a hard prerequisite still reads *1 run first*. `npm test`:
+    no `issue_progress` row changes on a stop, its Undo or *Start again*, and the
+    export test passes with the new table.
+
 ---
 
 ## Phase 6 — Polish, in any order
@@ -9068,6 +9095,21 @@ it is converted.
     centred in its button and is never cut while the row has room; the phone bar's
     *Mark* and *In flight*'s *Read* keep the issue number; an unstarted run says
     *Start*; a finished run has no *Mark through…*; axe passes.
+
+- ☐ 6.86 **A button answers to the words on it** · M. From the screen audit
+  (batch C: SA-09, SA-59, `docs/review/screen-audit.md`). Someone using voice
+  control says what the button shows, and several don't answer to it: *Read next*
+  on a run, the read button on an issue, *Finished it* on the books dashboard
+  (§ *Later* L-12), and every setting's number, which is named without the number
+  (owner, 2026-12-26: *45, edit minutes a day*). A test then holds it on every page,
+  so no later button can slip. L-12's other half, the shelf that can't take focus,
+  stays there.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    in the browser (0.11) at 390 and 1280px: axe's `label-content-name-mismatch`
+    finds nothing on any page the route test visits, but for the next-issue strip's
+    *1 / 8*, excused by name; *Read next* on a run, the read button on an issue and
+    *Finished it* each have an accessible name that contains the words shown, before
+    and after a press; and *45* in Settings is named *45, edit minutes a day*.
 
 - ☐ 6.9 **Revisit the theme** — do this near the end, once every screen exists
   and you have lived with it on a phone for a few weeks · M

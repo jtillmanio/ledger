@@ -302,7 +302,7 @@ B, C, W and M numbers are cited across the docs and stay.
 | C13 | Context for a run's important issues | planned | The fact is Metron's summary (`issues.summary`, 4.1). Why it is in *this* run is the placement note, which Claude drafts and you accept (7.8) |
 | C14 | Search results preview an issue | planned | A *Details* disclosure: tap, or hover with a fine pointer. One Metron detail request, cached. roadmap 3.12 |
 | C15 | Arrange issues as you add them | planned | An *Arrange* step in the review: drag, menu or keyboard. It doubles as the run's reorder. roadmap 3.11 |
-| C16 | Park a run | planned | 2026-11-02. Off In flight and the queue until the review; a `run_parked` row, read state untouched. roadmap 5.16, D-105 |
+| C16 | Park a run | planned | 2026-11-02. Off In flight and the queue until the review; a `parked` row in `run_put_away`, read state untouched. roadmap 5.16, D-105, D-286 |
 
 ### Watch (2026-10-20 additions)
 

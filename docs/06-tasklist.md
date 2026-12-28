@@ -119,7 +119,7 @@ milestone._
 | F-42 Prerequisite graph and events | Later | 6.3, 6.8 | M19 |
 | F-43 Choosing from the master list | Later | 6.10 | M19 |
 | F-44 Appearance | Later | 6.11, 6.14, 6.15, 6.9, 6.23, 6.24, 6.24b, 6.24c, 6.26, 6.27, 6.31, 6.32, 6.33, 6.35, 6.38, 6.39 | M20, M21 |
-| F-45 Hardening | Later | 6.13, 6.16, 6.18, 6.22, 6.34, 6.41, 6.48, 6.49, 6.50, 6.51, 6.52, 6.53, 6.54, 6.55, 6.56, 6.57, 6.58, 6.59, 6.60, 6.61, 6.62, 6.63, 6.64, 6.65, 6.66, 6.67, 6.68, 6.69, 6.70, 6.71, 6.72, 6.73, 6.74, 6.75, 6.76, 6.77, 6.78, 6.79, 6.80, 6.81, 6.82, 6.83, 6.84, 6.85 | M21 |
+| F-45 Hardening | Later | 6.13, 6.16, 6.18, 6.22, 6.34, 6.41, 6.48, 6.49, 6.50, 6.51, 6.52, 6.53, 6.54, 6.55, 6.56, 6.57, 6.58, 6.59, 6.60, 6.61, 6.62, 6.63, 6.64, 6.65, 6.66, 6.67, 6.68, 6.69, 6.70, 6.71, 6.72, 6.73, 6.74, 6.75, 6.76, 6.77, 6.78, 6.79, 6.80, 6.81, 6.82, 6.83, 6.84, 6.85, 6.86 | M21 |
 | F-46 Import from Goodreads or StoryGraph | Later | 6.6 | M21 |
 | F-47 AI review and drafting | Later | 7.1, 7.2, 7.3, 7.4, 7.5 | M22 |
 | F-48 Release digest email | Later | 7.6 | M22 |
@@ -140,7 +140,7 @@ milestone._
 | F-63 Games coming out | Later | 10.4 | M26 |
 | F-64 Games dashboard | Later | 10.5 | M26 |
 | F-65 Plan a year or a quarter, with suggestions | MVP (D-139) | 2.10b, 2.10c, 5.23, 5.31, 5.38, 5.38b, 5.38c, 5.51, 5.58, 5.59, 5.59b, 5.60, 5.61, 5.62, 5.63, 5.64, 5.65, 5.66 | M11, M17 |
-| F-66 Parked, and its review | MVP (5.15, D-139), then Later (5.16, 8.8, 9.3, 10.1) | 5.15, 5.16, 8.8, 9.3, 10.1, 5.18 | M17, M18 (then M24–M26) |
+| F-66 Parked, and its review | MVP (5.15, D-139), then Later (5.16, 8.8, 9.3, 10.1) | 5.15, 5.16, 8.8, 9.3, 10.1, 5.18, 5.69 | M17, M18 (then M24–M26) |
 | F-67 Game shelves | Later | 10.6 | M26 |
 | F-68 Follow what I'm reading, and see what's next in it | MVP (D-139) | 2.2c, 2.2h, 2.2d, 2.10b, 5.36, 5.37, 5.42, 5.46, 5.50, 5.52 | M10, M11, M17 |
 | F-69 In the middle of, and completed | Later | 5.12, 8.8, 9.6, 10.3, 5.41, 5.43, 5.44, 5.47 | M17 (then M24–M26) |
@@ -180,7 +180,7 @@ milestone._
 | An album's own type, chosen edition, per-artist order, source and edited fields; a song with no recording MBID | 9.9 (proposed) |
 | `listen_queue` | 5.14 (`0032`) |
 | `games`, `game_genres`, `platforms`, `game_releases`, `owned_platforms`, `game_status`, `play_events`, the IGDB cache; `game_queue` | 10.1; 10.2 (proposed) |
-| `run_parked` | 5.16 (proposed) |
+| `run_put_away` | 5.69 (proposed; 5.16 uses it too, D-286) |
 | `shelf_games` | 10.6 (proposed) |
 | `shelf_follows` | 2.2c (approved 2026-11-04; built: TASK-048, migration 0022) |
 | `subseries_follows` | 2.2h (`0023`); the reread pass's day by 5.50 (approved, D-227) |
@@ -620,7 +620,7 @@ with the task that first reads it.
 **Demo at exit:** The tracks page, a rating when a run is finished, *Collected in*, new issues for the runs you follow, a page per comic volume with its gaps, and a run parked and reviewed.  
 **Features:** F-35, F-31, F-36, F-37, F-38, F-66  
 **Depends on:** M14 (3.5), M16 (4.1), M17 (5.7)  
-**Order:** 5.2 → 5.4 → 5.6 → 5.8 → 5.10 → 5.13 → 5.16: 5.10 reads 5.6's parsed editions; 5.8 follows 5.7's release pattern; 5.16 joins 5.15's review. 5.6 → 5.10 are pulled ahead of 1.28, the comics cutover (D-128).
+**Order:** 5.2 → 5.4 → 5.6 → 5.8 → 5.10 → 5.13 → 5.69 → 5.16: 5.10 reads 5.6's parsed editions; 5.8 follows 5.7's release pattern; 5.16 joins 5.15's review and uses 5.69's table. 5.6 → 5.10 are pulled ahead of 1.28, the comics cutover (D-128).
 
 | Done | # | Task | Size | Notes | Depends on |
 |---|---|---|---|---|---|
@@ -630,7 +630,8 @@ with the task that first reads it.
 |  | 5.8 | Comic issues coming out, for the runs you follow | M |  | 1.3b, 1.3c, 5.7 |
 |  | 5.10 | Editions: collected and read | M |  | 5.6 |
 |  | 5.13 | Comic series page: every issue of a volume, its runs and its gaps | M |  | 3.5, 4.1 |
-|  | 5.16 | Parked runs | S |  | 5.15, 1.10 |
+|  | 5.69 → TASK-394, TASK-395 | Stop a run, and start it again | M | _From the screen audit (batch D: SA-12), as the owner chose (D-286); Check proposed_ | 5.5, 1.10 |
+|  | 5.16 | Parked runs | S |  | 5.15, 1.10, 5.69 |
 
 ## M19: Find and look back — Later
 
@@ -748,6 +749,7 @@ with the task that first reads it.
 |  | 6.83 | What the split's tests found is cleared up | S | _From 6.79 (TASK-374, PR #657); Check proposed_ | 6.79, 6.80 |
 |  | 6.84 → TASK-389, TASK-390 | A page that can't load, or isn't there, says so and can be tried again | M | _From the screen audit (batch A: SA-01, SA-02, SA-92); Check proposed_ | — |
 |  | 6.85 → TASK-391, TASK-392 | Small faults on the comics screens | M | _From the screen audit (batch B: SA-03 to SA-08, SA-10, SA-61 to SA-64); Check proposed_ | — |
+|  | 6.86 → TASK-393 | A button answers to the words on it | M | _From the screen audit (batch C: SA-09, SA-59) and L-12's name half; Check proposed_ | — |
 |  | 6.9 | Revisit the theme | M |  | — |
 
 ## M22: AI-assisted curation — Later
