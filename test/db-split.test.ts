@@ -29,6 +29,11 @@ const MOVED: Record<string, Record<string, Moved>> = {
     "src/db/calibre-writes.ts": {
       exported: ["CALIBRE_DECISIONS", "CalibreDecision", "decideCalibrePair"],
     },
+    "src/db/listen-writes.ts": {
+      exported: ["ListenQueued", "queueListen", "moveListen", "removeListen", "restoreListen"],
+      shared: ["lockListen", "listenPosition", "unqueueListen", "restoreListenIn", "LEAVES_LISTEN_QUEUE"],
+      own: ["inListen", "listenable", "parkedNow", "listenLength", "shiftListen", "moveListenIn"],
+    },
   },
   "src/db/queries.ts": {},
 };
