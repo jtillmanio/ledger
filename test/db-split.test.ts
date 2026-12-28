@@ -34,6 +34,14 @@ const MOVED: Record<string, Record<string, Moved>> = {
       shared: ["lockListen", "listenPosition", "unqueueListen", "restoreListenIn", "LEAVES_LISTEN_QUEUE"],
       own: ["inListen", "listenable", "parkedNow", "listenLength", "shiftListen", "moveListenIn"],
     },
+    "src/db/comics-writes.ts": {
+      exported: [
+        "IssuePrior", "redateIssue", "RANGE_MODES", "RangeMode", "RangeDates", "RangeResult", "markRange", "unmarkRange",
+        "removeIssueFromRun", "MetronFacts", "addVolumeRules", "InsertResult", "insertIssuesIntoRun", "undoInsert", "Queued", "queueRun",
+        "moveQueued", "removeQueued", "restoreQueued",
+      ],
+      own: ["inQueue", "queueRow", "queueable", "queueLength", "shift"],
+    },
   },
   "src/db/queries.ts": {},
 };
