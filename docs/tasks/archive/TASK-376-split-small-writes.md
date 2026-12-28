@@ -1,7 +1,7 @@
 ---
 id: TASK-376
 title: 6.79 `writes.ts` is split by subject (3 of 7) — inbox, settings, Calibre, the listen queue, comics, copies, shelves, releases and names
-status: Review
+status: Done
 depends_on: [TASK-375]
 size: M
 model: sonnet
