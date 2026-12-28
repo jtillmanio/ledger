@@ -816,7 +816,7 @@ with the task that first reads it.
 |---|---|---|---|---|---|
 | ✅ | 9.0 → TASK-227 | Music in the shell, designed | M |  | 6.25 |
 | ✅ | 9.1 → TASK-228, TASK-229 | Schema and MusicBrainz client | M |  | 9.0 |
-|  | 9.2 → TASK-230, TASK-231 | Search and add an artist, with the discography | M |  | 9.1, 6.74 |
+| ✅ | 9.2 → TASK-230, TASK-231 | Search and add an artist, with the discography | M |  | 9.1, 6.74 |
 |  | 9.3 → TASK-232, TASK-233, TASK-234 | Albums: listened, rated, logged | S |  | 9.2 |
 |  | 9.4 → TASK-235, TASK-236, TASK-237 | Rank an artist's songs | M |  | 9.2 |
 |  | 9.5 → TASK-238, TASK-239 | Which albums you favour | S |  | 9.4 |

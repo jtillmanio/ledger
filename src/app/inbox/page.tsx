@@ -136,6 +136,7 @@ export default async function Inbox({ searchParams }: { searchParams?: Promise<{
                         { label: "Books", href: resolveHref(note, "books", lastRun) },
                         { label: "Comics", href: resolveHref(note, "comics", lastRun), reason: noRun },
                         { label: "Watch", href: resolveHref(note, "watch", lastRun) },
+                        { label: "Music", href: resolveHref(note, "music", lastRun) },
                       ]} />
                     ) : href ? (
                       <Link prefetch={false} href={href} className="btn sec sm" aria-label={`Resolve: ${n.raw_text}`}>Resolve</Link>

@@ -463,11 +463,8 @@ test.describe("AC-3 · the drawn gear on every phone bar", ONCE, () => {
   });
 });
 
-// The media a frame's navigation names. Music's frames (task 9.0, TASK-227) are drawn
-// at four media (D-178); every other frame names three until music joins the
-// navigation with its first route (9.2).
-const MEDIA = ["Comics", "Books", "Watch"];
-const MUSIC_MEDIA = [...MEDIA, "Music"];
+// The media every frame's navigation names (D-178): four since music joined it with its first route (9.2, TASK-231).
+const MEDIA = ["Comics", "Books", "Watch", "Music"];
 
 // Task 6.25 (TASK-148, AC-6): every phone bar and tab row redrawn from the mediums review's A5–A7, and
 // palette's bar search from F16 (D-178).
@@ -495,7 +492,7 @@ test.describe("6.25 AC-6 · the phone bars and tab rows from A5–A7", ONCE, () 
     expect(bars.length).toBeGreaterThan(100);
     expect(bars.filter((b) => b.order.join(" ") !== "home medium search gear").map((b) => `${b.where}: ${b.order.join(" ")}`)).toEqual([]);
     for (const b of bars) {
-      expect(b.where.startsWith("music") ? MUSIC_MEDIA : MEDIA, b.where).toContain(b.text);
+      expect(MEDIA, b.where).toContain(b.text);
       expect(b.name, b.where).toBe(`${b.text}, switch medium`);
       expect(b.data, b.where).toBe(b.text.toLowerCase());
       expect(b.popup, b.where).toBe("dialog");
@@ -542,7 +539,6 @@ test.describe("6.25 AC-6 · the phone bars and tab rows from A5–A7", ONCE, () 
 // Task 6.25 (TASK-149, AC-6): every 834px rail redrawn from A8 and every desktop sidebar from A9 (D-178).
 // No frame draws the 1024px icon rail; A10 stays its drawing, and the index says so.
 test.describe("6.25 AC-6 · the tablet rails and desktop sidebars from A8–A9", ONCE, () => {
-  const mediaOf = (medium: string | null) => (medium === "music" ? MUSIC_MEDIA : MEDIA);
   /** The medium of the frame a nav sits in (its .app's data-medium), or null. */
   const navs = (re: RegExp) => [...MOCKUP.matchAll(re)].map((m) => {
     const frame = MOCKUP.lastIndexOf('<div class="frame" data-w=', m.index);
@@ -559,7 +555,7 @@ test.describe("6.25 AC-6 · the tablet rails and desktop sidebars from A8–A9",
       const well = /<div class="rwell" role="group" aria-label="Medium">([\s\S]*?)<\/div>/.exec(r.html);
       expect(well, r.where).not.toBeNull();
       const media = [...well![1].matchAll(/<a class="rw"( aria-current="page")?>([\s\S]*?)<\/a>/g)];
-      expect(media.map((m) => label(m[2])), r.where).toEqual(mediaOf(r.medium));
+      expect(media.map((m) => label(m[2])), r.where).toEqual(MEDIA);
       expect(media.filter((m) => m[1]).map((m) => label(m[2]).toLowerCase()), r.where).toEqual(r.medium ? [r.medium] : []);
       // After the well: the rule, Inbox with its count and Progress, then the foot.
       const tail = r.html.slice(r.html.indexOf('<span class="rrule">'));
@@ -589,7 +585,7 @@ test.describe("6.25 AC-6 · the tablet rails and desktop sidebars from A8–A9",
       expect(open[0][2].match(/<a[ >]/g)!.length, s.where).toBeGreaterThanOrEqual(5);
       // Every other medium a one-line row, no disclosure; every medium once, in order.
       const rows = [...s.html.matchAll(/class="mrow"[^>]*>([\s\S]*?)<\/(a|button)>/g)].map((m) => label(m[1]));
-      expect(rows, s.where).toEqual(mediaOf(s.medium));
+      expect(rows, s.where).toEqual(MEDIA);
       expect(s.html.match(/aria-expanded/g), s.where).toHaveLength(1);
       // Across media: Inbox with its count, then Progress; Settings at the foot.
       const across = s.html.slice(at('<div class="grp">Across media</div>'));
@@ -603,7 +599,7 @@ test.describe("6.25 AC-6 · the tablet rails and desktop sidebars from A8–A9",
   test("the rail's well items are 58 × 46 and the current one a raised --surface pill, as drawn", async ({ page }) => {
     const f = await openTab(page, "bdash");
     const media = f.locator(".rail .rwell .rw");
-    await expect(media).toHaveCount(3);
+    await expect(media).toHaveCount(4);
     for (const item of await media.all()) expect([(await box(item)).width, (await box(item)).height]).toEqual([58, 46]);
     const [cur, surface] = await f.locator(".rail").evaluate((rail) => {
       const probe = document.createElement("i");

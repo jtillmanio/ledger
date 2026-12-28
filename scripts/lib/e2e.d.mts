@@ -5,6 +5,7 @@ export function e2ePort(env: Record<string, string | undefined>): { port: number
 export const E2E_PASSCODE: string;
 export const E2E_USER: string;
 export const E2E_HARDCOVER_TOKEN: string;
+export const E2E_MUSICBRAINZ_CONTACT: string;
 export const DEV_CACHE: string;
 export type E2eScope = "core" | "full";
 export type E2eProject = {

@@ -11,7 +11,7 @@ export type NavGroup = "media" | "medium" | "global" | "foot";
 export type IconName =
   | "layout-dashboard" | "list-checks" | "layers" | "route" | "plus" | "calendar-range" | "library"
   | "list" | "list-ordered" | "calendar-clock" | "book-open" | "book" | "book-copy" | "book-marked" | "tv" | "inbox" | "download" | "search"
-  | "settings" | "film" | "chart-no-axes-gantt" | "archive"
+  | "settings" | "film" | "music" | "chart-no-axes-gantt" | "archive"
   // The phone's medium button and its Switch medium sheet, the icon rail's switch and the sidebar's media rows (6.25, D-178).
   | "chevron-down" | "chevron-right" | "check";
 
@@ -43,6 +43,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "comics", label: "Comics", href: "/comics", icon: "book-open", enabled: true, group: "media", medium: "comics" },
   { id: "books", label: "Books", href: "/books", icon: "book", enabled: true, group: "media", medium: "books" },
   { id: "watch", label: "Watch", href: "/watch", icon: "tv", enabled: true, group: "media", medium: "watch" },
+  { id: "music", label: "Music", href: "/music", icon: "music", enabled: true, group: "media", medium: "music" },
 
   { id: "comics-dash", label: "Dashboard", href: "/comics", icon: "layout-dashboard", enabled: true, group: "medium", medium: "comics", dash: true },
   { id: "comics-status", label: "Status", href: "/comics/status", icon: "list-checks", enabled: true, group: "medium", medium: "comics" },
@@ -95,6 +96,12 @@ export const NAV_ITEMS: NavItem[] = [
   // Your title shelves, films and shows together in your order, and each shelf's page under it (task 8.6, TASK-202; B30).
   { id: "watch-shelves", label: "Shelves", href: "/watch/shelves", icon: "library", enabled: true, group: "medium", medium: "watch" },
   { id: "watch-add", label: "Add", href: "/watch/add", icon: "plus", enabled: true, group: "medium", medium: "watch" },
+
+  // Music (task 9.2, TASK-231): /music is the search until 9.6 makes it the dashboard (TASK-241). Status waits for its tabs
+  // (TASK-243); *Artists* (9.8's lists) and *Songs* join with their own screens (D-178).
+  { id: "music-dash", label: "Dashboard", href: "/music", icon: "layout-dashboard", enabled: true, group: "medium", medium: "music", dash: true },
+  { id: "music-status", label: "Status", href: "/music/status", icon: "list-checks", enabled: false, group: "medium", medium: "music" },
+  { id: "music-add", label: "Add", href: "/music/add", icon: "plus", enabled: true, group: "medium", medium: "music" },
 
   { id: "inbox", label: "Inbox", href: "/inbox", icon: "inbox", enabled: true, group: "global" },
   // Everything in the middle of and everything completed, every medium on one page (task 5.12, D-109).

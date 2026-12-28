@@ -26,6 +26,8 @@ export const E2E_PASSCODE = "e2e-passcode";
 export const E2E_USER = "e2e-user";
 // Not a token: Hardcover refuses it, so a search the cache can't answer shows the error state.
 export const E2E_HARDCOVER_TOKEN = "e2e-not-a-hardcover-token";
+// Not a contact: MusicBrainz's client asks nothing without one, not even its cache (src/lib/musicbrainz.ts).
+export const E2E_MUSICBRAINZ_CONTACT = "https://example.invalid/ledger-e2e";
 // `next dev`'s output and Turbopack cache, relative to where the server runs.
 // A stale one makes the sign-in page reload in a Fast Refresh loop until the
 // setup project times out (TASK-015; again on 2026-10-27), so a dev run starts
@@ -290,6 +292,8 @@ export function planE2e(env) {
       // spec seeds hardcover_cache with recorded answers. A placeholder, so a
       // local run never reads the owner's real token out of .env.
       HARDCOVER_API_TOKEN: E2E_HARDCOVER_TOKEN,
+      // The follow runs its real path the same way (task 9.2, TASK-231): the spec seeds musicbrainz_cache.
+      MUSICBRAINZ_CONTACT: E2E_MUSICBRAINZ_CONTACT,
     },
     baseUrl: `http://localhost:${port}`,
   };

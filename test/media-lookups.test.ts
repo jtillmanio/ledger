@@ -77,6 +77,12 @@ describe("today's words and links (AC-1)", () => {
     expect(waitingLabel(2, "watch")).toBe("Waiting for a new season");
   });
 
+  it("music has no rows on /progress until TASK-244: no chip, no waiting words, no empty state of another's (task 9.2)", () => {
+    expect(MEDIUMS).not.toContain("music");
+    expect(waitingLabel(0, "music")).toBeNull();
+    for (const tab of PROGRESS_TABS) expect(renderToStaticMarkup(createElement(ProgressEmpty, { tab, medium: "music" }))).toBe("");
+  });
+
   const LIBRARY = { href: "/books/list", label: "Open the Library" };
   const RUNS = { href: "/comics/runs", label: "Open Runs" };
   const WATCH = { href: "/watch", label: "Open Watch" };

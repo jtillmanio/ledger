@@ -8,7 +8,7 @@ const MOCKUP = readFileSync("design/mockups.html", "utf8");
 const INDEX = readFileSync("design/mockups-index.md", "utf8");
 const GLOBALS = readFileSync("src/app/globals.css", "utf8");
 
-const SCREENS = ["musicdash", "musicempty", "musicartist", "musicalbum", "musicrank"] as const;
+const SCREENS = ["musicdash", "musicempty", "musicartist", "musicalbum", "musicrank", "musicadd"] as const;
 type Screen = (typeof SCREENS)[number];
 
 /** One screen's whole section, notes included. */
@@ -51,6 +51,7 @@ const COPY: Record<Screen, string[]> = {
   ],
   musicempty: [
     "Albums by the artists you follow.", "Find an artist", "Search MusicBrainz after three letters.",
+    "Try", "Radiohead", "Nina Simone",
     "Or bring in who you follow on Spotify", "Nothing plays, and nothing is matched by guess.", "Connect Spotify",
     "Catalogue from MusicBrainz. Covers from the Cover Art Archive. Follows from Spotify.",
   ],
@@ -70,6 +71,11 @@ const COPY: Record<Screen, string[]> = {
     "Hospital for Souls", "Mantra", "Pick 3 of at most 8", "Skip", "Pick up where you left off?",
     "are placed and stay where you put them.", "Place the next song", "Not now",
   ],
+  // As built (9.2, TASK-231): C17's results and C18's trim.
+  musicadd: [
+    "UK rock band", "US hardcore band", "2 found.", "◐ listening", "Open", "Following Genesis",
+    "Studio albums", "EPs", "Singles", "Live", "Compilations", "Not for me", "Done",
+  ],
 };
 
 // What every frame of a screen says, whatever its width (the check above is the whole screen's).
@@ -79,6 +85,7 @@ const FRAME_COPY: Record<Screen, string[]> = {
   musicartist: ["studio albums listened"],
   musicalbum: ["Can You Feel My Heart", "Mark Sempiternal listened"],
   musicrank: ["Your ranking, across every artist."],
+  musicadd: ["Genesis", "Catalogue from MusicBrainz."],
 };
 
 const HEX = /(?<![&%\w])#[0-9a-f]{3,8}\b/i;
@@ -111,7 +118,7 @@ describe("9.0 · the mockup's music frames", () => {
             for (const s of FRAME_COPY[id]) expect(own, `${w}: ${s}`).toContain(s);
             // The ranker's frames are a comparison or the resume prompt; only a comparison has covers.
             if (id === "musicrank") expect(own, w).toMatch(/Which do you like more\?|Pick up where you left off\?/);
-            const covered = id !== "musicempty" && !own.includes("Pick up where you left off?");
+            const covered = id !== "musicempty" && id !== "musicadd" && !own.includes("Pick up where you left off?");
             if (covered) expect(f, `${w}: a square cover`).toContain('class="sq-cv"');
             if (w === "tab") expect(f, "the tablet rail").toContain('<nav class="rail"');
             if (w === "desk") expect(f, "the desktop sidebar").toContain('<aside class="side">');

@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Progress · Ledger" };
 
 const TAB_NAMES: Record<ProgressTab, string> = { middle: "In the middle of", completed: "Completed" };
-const CHIP_NAMES: Record<MediumChip, string> = { all: "All", books: "Books", comics: "Comics", watch: "Watch" };
+const CHIP_NAMES: Record<MediumChip, string> = { all: "All", books: "Books", comics: "Comics", watch: "Watch", music: "Music" };
 
 /**
  * Progress (task 5.12; mockup `progress`; F-69, D-109): everything you are in the middle of and everything you

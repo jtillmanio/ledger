@@ -6,7 +6,7 @@ import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { checkTestUrl } from "../scripts/lib/testdb.mjs";
 import {
-  AREAS, CRITICAL_TAG, DEV_CACHE, E2E_BEHAVIOUR, E2E_CORE, E2E_CRITICAL, E2E_FEEL, E2E_FLOOR, E2E_HARDCOVER_TOKEN, E2E_PASSCODE, E2E_PORT, E2E_PROJECTS, FEEL_TAG, FLOOR_TAG, MOTION_TAG, TOUCH_TAG,
+  AREAS, CRITICAL_TAG, DEV_CACHE, E2E_BEHAVIOUR, E2E_CORE, E2E_CRITICAL, E2E_FEEL, E2E_FLOOR, E2E_HARDCOVER_TOKEN, E2E_MUSICBRAINZ_CONTACT, E2E_PASSCODE, E2E_PORT, E2E_PROJECTS, FEEL_TAG, FLOOR_TAG, MOTION_TAG, TOUCH_TAG,
   areaFilter, areaPlan, areaProblems, e2eProjects, parseAreas, planE2e, specArea,
 } from "../scripts/lib/e2e.mjs";
 import { planTestRun } from "../scripts/lib/test-files.mjs";
@@ -44,6 +44,7 @@ describe("planE2e: the test database, or a refusal with testdb.mjs's own message
       SESSION_SECRET: expect.any(String),
       OWNER_ID: "e2e-user",
       HARDCOVER_API_TOKEN: E2E_HARDCOVER_TOKEN,
+      MUSICBRAINZ_CONTACT: E2E_MUSICBRAINZ_CONTACT,
     });
     expect(E2E_PASSCODE).not.toBe("owners-real-one");
     expect(plan.baseUrl).toBe(`http://localhost:${E2E_PORT}`);

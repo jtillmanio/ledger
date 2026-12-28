@@ -11,12 +11,13 @@ import {
 
 // One entry per medium, so a new one is a type error here until it has its own (task 6.74). Where `null` is
 // allowed it says the medium has no rows on /progress yet (`ON_PROGRESS`), never that it borrows another's words.
-const MEDIUM_NAME: Record<Medium, string> = { books: "Books", comics: "Comics", watch: "Watch" };
-const MEDIUM_ICON: Record<Medium, IconName> = { books: "book", comics: "book-open", watch: "tv" };
+const MEDIUM_NAME: Record<Medium, string> = { books: "Books", comics: "Comics", watch: "Watch", music: "Music" };
+const MEDIUM_ICON: Record<Medium, IconName> = { books: "book", comics: "book-open", watch: "tv", music: "music" };
 
 const forTheNextOne = (missing: number) => (missing > 0 ? `Waiting · ${missing} not in the Library` : "Waiting for the next one");
 const WAITING: Record<Medium, ((missing: number) => string) | null> = {
   books: forTheNextOne, comics: forTheNextOne, watch: () => "Waiting for a new season",
+  music: null, // no rows until TASK-244
 };
 
 /** A waiting series' state in words (task 5.43): caught up, or caught up on what the Library holds. A show (or a
@@ -106,6 +107,7 @@ const EMPTY: Record<Medium, EmptyWords | null> = {
     href: "/watch", label: "Open Watch", middle: "A show you have started, or a franchise part-watched, lands here.",
     completed: "A show or franchise with every season or title watched lands here.",
   },
+  music: null, // no chip until TASK-244
 };
 
 /**

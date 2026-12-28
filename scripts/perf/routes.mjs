@@ -68,6 +68,10 @@ export const ROUTES = [
   // draws the empty slate, which is still the page. Its ceiling is Shelves', the same list shape, until a run measures
   // it. A franchise's page is unmeasured (test/perf.test.ts): live holds no franchise to resolve one from.
   { id: "watch-franchises", path: "/watch/franchises", signedIn: true, tap: { from: "/watch", selector: 'a[href="/watch/franchises"]' } },
+  // Music and its Add (task 9.2, TASK-231): the media nav's link, then the music nav's Add item. Both draw the same
+  // search and ask MusicBrainz nothing on load. Their ceilings are placeholders, Watch add's, until a run measures them.
+  { id: "music", path: "/music", signedIn: true, tap: { from: "/comics", selector: 'nav a[href="/music"]' } },
+  { id: "music-add", path: "/music/add", signedIn: true, tap: { from: "/music", selector: 'a[href="/music/add"]' } },
   // Task 0.14c: the pages drawn under /books, /book, a run and /settings that the top-level check never saw.
   // Each books item below is the books medium's nav: the tab row's on a phone, the rail's or the sidebar's
   // from 768px, so the tap starts on the dashboard, as the Library's does.

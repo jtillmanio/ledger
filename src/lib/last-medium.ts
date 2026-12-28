@@ -5,7 +5,7 @@
 export const MEDIUM_COOKIE = "ledger_medium";
 export const MEDIUM_MAX_AGE = 60 * 60 * 24 * 365;
 
-export const MEDIA = ["comics", "books", "watch"] as const;
+export const MEDIA = ["comics", "books", "watch", "music"] as const;
 export type Medium = (typeof MEDIA)[number];
 
 export const isMedium = (v: string | undefined): v is Medium => MEDIA.some((m) => m === v);

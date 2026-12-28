@@ -9800,7 +9800,7 @@ types, and a release fixture into tracks in position order. The client never
 sends two requests within a second, and the export test passes with the new
 tables.
 
-### ☐ 9.2 Search and add an artist, with the discography · M
+### ☑ 9.2 Search and add an artist, with the discography · M
 Depends on 9.1.
 - Search MusicBrainz artists, with the disambiguation shown (*Genesis (UK rock
   band)*).
