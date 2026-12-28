@@ -27,6 +27,7 @@ Opening Music shows the album you're on, with a cell per track and one tap to ma
 - **Nothing red** on a dashboard (hard rule 6); every meter fills with `--ready`.
 - New browser specs carry the `music` area.
 - Decisions: D-40, D-177 (MR-D12, MR-D13, MR-Q10), D-178, D-182. Design: C1–C5; `docs/04-design.md` § 12. The dashboards; `design/STYLE_GUIDE.md` § 14 and § 17.4 Music.
+- *From TASK-231 (9.2, PR #663):* `/music` is the first run's search whether or not an artist is followed; only its examples go once one is (`musicFollowsAny` in `src/db/music-queries.ts`). The slots replace it for a followed artist. `test/e2e/shell.spec.ts` lets `/music` have no thumb bar: take that exemption out when the bar is there. `/music`'s ceilings in `scripts/perf/budget.json` are `/watch/add`'s, as a placeholder: measure them.
 
 ## Acceptance criteria
 

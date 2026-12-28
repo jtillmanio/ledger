@@ -1,7 +1,7 @@
 ---
 id: TASK-231
 title: 9.2 Search and add an artist (2 of 2) — /music/add, trimming the albums on follow, the first run, and music in the navigation
-status: In progress
+status: Review
 depends_on: [TASK-230, TASK-362]
 size: M
 model: sonnet
@@ -39,15 +39,15 @@ Music is a medium you can switch to: you can search MusicBrainz for an artist, t
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves, in the browser on the test database with MusicBrainz mocked to fail: the screen offers *Save to inbox*, and pressing it writes one inbox row of kind Music whose text is the query and no `artists` row. TASK-230 proves the follow's rows; this part's merge ticks 9.2):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves, in the browser on the test database with MusicBrainz mocked to fail: the screen offers *Save to inbox*, and pressing it writes one inbox row of kind Music whose text is the query and no `artists` row. TASK-230 proves the follow's rows; this part's merge ticks 9.2):
 adding an artist with 12 release groups creates 12 albums and makes
 no recording requests; adding them again updates without duplicating; a
 mocked failure offers *Save to inbox*.
-- [ ] AC-2: Given MusicBrainz answering *Genesis* with two artists, the results list both with their disambiguation, and an artist already followed shows its state and **Open** in place of **Add**.
-- [ ] AC-3: Following an artist opens the trim with its studio albums on; turning *EPs* on adds the EPs to the list; *Not for me* on one album takes it off with an Undo toast; the follow's toast names the artist with an Undo, and Undo removes the follow.
-- [ ] AC-4: Opening `/music/add?q=Genesis&note=<id>` shows *Genesis* in the box with no request sent until **Search**; following a result resolves the note, which leaves the Inbox.
-- [ ] AC-5: With nothing followed, `/music` shows the search full width with example queries and no *no items* text; at 360px the phone bar's medium button opens *Switch medium* listing Comics, Books, Watch and Music, and choosing Music goes to `/music`; at 1280px the sidebar's *Media* list has Music; Settings' *Start on* offers Music.
-- [ ] AC-6: `/music/add` and the first run meet the UX floor (`docs/04-design.md` § 10. The UX floor): loading, rate-limited, error and empty-result states drawn, the error a grey `×`, every control a real button or input with a name and ≥ 24px (44px rows on a phone), contrast in light and dark, reduced motion respected, screenshots at each `ui.viewports` width.
+- [x] AC-2: Given MusicBrainz answering *Genesis* with two artists, the results list both with their disambiguation, and an artist already followed shows its state and **Open** in place of **Add**.
+- [x] AC-3: Following an artist opens the trim with its studio albums on; turning *EPs* on adds the EPs to the list; *Not for me* on one album takes it off with an Undo toast; the follow's toast names the artist with an Undo, and Undo removes the follow.
+- [x] AC-4: Opening `/music/add?q=Genesis&note=<id>` shows *Genesis* in the box with no request sent until **Search**; following a result resolves the note, which leaves the Inbox.
+- [x] AC-5: With nothing followed, `/music` shows the search full width with example queries and no *no items* text; at 360px the phone bar's medium button opens *Switch medium* listing Comics, Books, Watch and Music, and choosing Music goes to `/music`; at 1280px the sidebar's *Media* list has Music; Settings' *Start on* offers Music.
+- [x] AC-6: `/music/add` and the first run meet the UX floor (`docs/04-design.md` § 10. The UX floor): loading, rate-limited, error and empty-result states drawn, the error a grey `×`, every control a real button or input with a name and ≥ 24px (44px rows on a phone), contrast in light and dark, reduced motion respected, screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -70,7 +70,16 @@ mocked failure offers *Save to inbox*.
 
 ## Follow-ups
 
-_Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+- *Open* becomes a link to the artist page, and the credit names the Cover Art Archive once covers show → docs/tasks/TASK-233-artist-page-and-album-sheet.md § Context
+- The dashboard replaces the search on `/music` for someone who follows an artist; the thumb-bar exemption in `shell.spec.ts` and `/music`'s placeholder performance ceilings go with it → docs/tasks/TASK-241-music-dashboard-page.md § Context
+- The *Connect Spotify* well and the credit's Spotify sentence on the first run → docs/tasks/TASK-247-spotify-review-screen.md § Context
+- The *Artists* tab, left out of the navigation until it has a screen → docs/tasks/TASK-269-artist-list-screens.md § Context
+- *From Spotify* and *By hand* go beside *Save to inbox*; `/music/add`'s performance ceilings are placeholders → docs/tasks/TASK-275-music-add-spotify-and-by-hand-screen.md § Context
+- `.claude/rules/schema.md` and `.claude/rules/ui.md` name Watch as the only add flow with search alone; Music is one too → docs/OWNER-CHECKLIST.md § Approvals from follow-ups
+- AC-6 asks for screenshots at each `ui.viewports` width; CI takes every state at 360, 768, 1024 and 1280px, and only the first run at 412px → not tracked: the wording is the owner's, and 412px has no layout of its own here
+- If the server refuses a follow's *Undo* after its chips were taken back, the chips stay taken back → not tracked: accepted as is, the trim shows what the database holds
+- The roadmap's 9.2 entry still says the inbox has no Music kind → not tracked: TASK-230 added it, and the entry is finished
+- CI warns that the browser suite would take 6.2 minutes a shard, over its 6.0 ceiling → not tracked: the nightly budget issue asks for the trim (D-277)
 
 ## Plan
 
@@ -117,7 +126,10 @@ _Approved in advance by the owner at the start of the session ("approve plan wit
 
 ## Review log
 
-Verify R1 FAIL(1: `test/perf.test.ts`, the two pages had no performance budget)
+Verify R1 FAIL(1: `test/perf.test.ts`, the two pages had no performance budget) → R2 PASS | CI R1 PASS | Schema R1 APPROVE (its files untouched since, not re-run)
+Spec R1 CHANGES (no mockup frames for C17 and C18; the trim took focus from the box; a chip's *Retry* undid a later chip) → R2 CHANGES (*Not for me*'s *Undo* didn't wait for another write, and no test held one) → both confirmed fixed; one mockup rule reached 9.9's frames, narrowed
+Audit R1 PASS | Verify R3 and R4 PASS | CI R2 and R3 PASS | rebased on `main` at ef0dad9f, no conflict, short check PASS (D-275)
+UI: ui-verifier NOT RUN (the app refused the passcode in `.ui-passcode`). Instead, not independent: CI's screenshots at 360, 768, 1024 and 1280px, and a throwaway keyboard walk at 390 and 1280px on the test database (focus, target sizes, sideways scroll, console errors), PASS
 
 ## Blocked
 
@@ -125,7 +137,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval: 1
+- Verify rounds: 4
+- Review rounds: 2, and a confirmation
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 2
