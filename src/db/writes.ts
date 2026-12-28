@@ -22,8 +22,7 @@ import { evenOut, firstQuarterOf } from "@/lib/plan-rail";
 import { closedReason, DEFAULT_PLAN_OPENS_WEEKS, isQuarterOpen, quarterAfter, quarterOf, quarterOpensOn } from "@/lib/plan-open";
 import { endedQuarter } from "@/lib/quarter-close";
 import { sameRecipe, type RecipeSlot } from "@/lib/plan-recipe";
-import type { ParkedCadence } from "@/lib/parked";
-import { DEFAULT_SETTINGS, periodCapacity, type PlanView, type SavedSettings, type SettingsPatch } from "@/lib/settings";
+import { DEFAULT_SETTINGS, periodCapacity } from "@/lib/settings";
 
 // Moved to modules of their own (6.79), and exported from here until the last part of the split.
 export {
@@ -31,6 +30,7 @@ export {
   addLock, shelfName,
 } from "./write-base";
 export { saveNote, type NoteLink, resolveNote, reopenNote } from "./inbox-writes";
+export { saveReadingSettings, type ParkedReviewChange, markParkedReviewed, undoParkedReviewed } from "./settings-writes";
 
 export type BookStatusInput = {
   bookId: string;
@@ -4902,54 +4902,6 @@ export async function undoDeleteShelf(userId: string, change: ShelfDelete): Prom
     await tx.update(shelves).set({ deletedAt: null }).where(eq(shelves.id, change.shelfId));
     return true;
   });
-}
-
-/**
- * Saves the settings you changed (task 2.0). The first edit inserts your row, every later one
- * changes only the fields it names, and the answer is the row as stored, so a client can put its
- * steppers back to it. The parked review's cadence (task 5.15, TASK-110) is written the same way.
- */
-export async function saveReadingSettings(userId: string, patch: SettingsPatch): Promise<SavedSettings> {
-  if (Object.keys(patch).length === 0) throw new Error("saveReadingSettings: name at least one setting");
-  const [row] = await db.insert(readingSettings).values({ userId, ...patch })
-    .onConflictDoUpdate({ target: readingSettings.userId, set: patch })
-    .returning({
-      minutesPerDay: readingSettings.minutesPerDay, wordsPerMinute: readingSettings.wordsPerMinute,
-      wordsPerPage: readingSettings.wordsPerPage, parkedReview: readingSettings.parkedReview,
-      planOpensWeeks: readingSettings.planOpensWeeks, suggestAuthorYears: readingSettings.suggestAuthorYears,
-      planView: readingSettings.planView,
-    });
-  return { ...row, parkedReview: row.parkedReview as ParkedCadence, planView: row.planView as PlanView };
-}
-
-/** A *Done reviewing* as `markParkedReviewed` made it: the last review before and the day written. */
-export type ParkedReviewChange = { prior: string | null; reviewedOn: string };
-
-/**
- * *Done reviewing* (task 5.15, TASK-110, D-105): records the parked review on the Eastern day
- * (D-67), whatever is left parked, inserting your settings row if you have none. Answers the change,
- * which `undoParkedReviewed` takes to put the last review before back.
- */
-export async function markParkedReviewed(userId: string, now = new Date()): Promise<ParkedReviewChange> {
-  const reviewedOn = today(now);
-  return db.transaction(async (tx) => {
-    const [before] = await tx.select({ on: readingSettings.parkedReviewedOn }).from(readingSettings)
-      .where(eq(readingSettings.userId, userId)).for("update");
-    await tx.insert(readingSettings).values({ userId, parkedReviewedOn: reviewedOn })
-      .onConflictDoUpdate({ target: readingSettings.userId, set: { parkedReviewedOn: reviewedOn } });
-    return { prior: before?.on ?? null, reviewedOn };
-  });
-}
-
-/**
- * Undo one *Done reviewing*: the last review before comes back, NULL included. False, writing
- * nothing, when the review date is no longer the one this change wrote (another review since).
- */
-export async function undoParkedReviewed(userId: string, change: ParkedReviewChange): Promise<boolean> {
-  const done = await db.update(readingSettings).set({ parkedReviewedOn: change.prior })
-    .where(and(eq(readingSettings.userId, userId), eq(readingSettings.parkedReviewedOn, change.reviewedOn)))
-    .returning({ userId: readingSettings.userId });
-  return done.length === 1;
 }
 
 /** The formats you can own a copy in (task 5.17, D-132). The ebook is `books.calibre_id`, never a row. */

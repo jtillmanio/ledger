@@ -23,6 +23,9 @@ const MOVED: Record<string, Record<string, Moved>> = {
     "src/db/inbox-writes.ts": {
       exported: ["saveNote", "NoteLink", "resolveNote", "reopenNote"],
     },
+    "src/db/settings-writes.ts": {
+      exported: ["saveReadingSettings", "ParkedReviewChange", "markParkedReviewed", "undoParkedReviewed"],
+    },
   },
   "src/db/queries.ts": {},
 };
