@@ -459,8 +459,10 @@ test.describe("the phone's medium button, search and gear (6.25)", () => {
       }
       await expectNoHorizontalScroll(page);
       // The dashboard's thumb bar: the mark verb first, and no search in any slot (AC-4's clause of AC-1).
+      // Music has none until 9.6 makes /music its dashboard (TASK-241): the first run has nothing to mark (frame C3).
       const thumb = page.locator(".actionbar.thumb");
-      await expect(thumb).toBeVisible();
+      await expect(thumb).toHaveCount(media.medium === "music" ? 0 : 1);
+      if (media.medium !== "music") await expect(thumb).toBeVisible();
       await expect(thumb.getByRole("button", { name: /search/i })).toHaveCount(0);
       await expect(thumb.getByRole("link", { name: /search/i })).toHaveCount(0);
       // The tab row ends with the divider, the words Across media (5.44), Inbox and Progress.
@@ -606,6 +608,9 @@ test.describe("the tablet rail, the icon rail's menu and the sidebar (6.25)", ()
         expect([box.width, box.height], m.label).toEqual([58, 46]);
       }
       // Top to bottom: the well, the medium's screens, a rule, Inbox and Progress; Search then Settings at the foot.
+      // In a short window the medium's screens scroll between the well and the rule (at four media, 768 × 1112 is one),
+      // so the last of them is brought into view before it is measured.
+      await rail.locator('a[href="/books/add"]').scrollIntoViewIfNeeded();
       const y = async (sel: string) => (await rail.locator(sel).first().boundingBox())!.y;
       const order = [
         await y(".rail-well"), await y('a[href="/books/add"]'), await y(".rail-rule"), await y('a[href="/inbox"]'),

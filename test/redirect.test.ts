@@ -125,8 +125,8 @@ describe("startMedium and the Start on writer (task 6.25, TASK-147)", () => {
 });
 
 describe("the medium helpers", () => {
-  it("know comics, books and watch", () => {
-    expect([...MEDIA]).toEqual(["comics", "books", "watch"]);
+  it("know comics, books, watch and music, in the navigation's order (music: task 9.2, TASK-231)", () => {
+    expect([...MEDIA]).toEqual(["comics", "books", "watch", "music"]);
   });
 
   it("read a medium off a path, and only off a path under one", () => {
@@ -135,16 +135,20 @@ describe("the medium helpers", () => {
     expect(mediumOf("/books/list")).toBe("books");
     expect(mediumOf("/books")).toBe("books");
     expect(mediumOf("/watch")).toBe("watch");
+    expect(mediumOf("/music")).toBe("music");
+    expect(mediumOf("/music/add")).toBe("music");
     expect(mediumOf("/inbox")).toBeNull();
     expect(mediumOf("/")).toBeNull();
     // A prefix of the name is not the medium.
     expect(mediumOf("/comicsx")).toBeNull();
     expect(mediumOf("/bookshelf")).toBeNull();
+    expect(mediumOf("/musical")).toBeNull();
   });
 
   it("pick comics for anything that is not a medium", () => {
     expect(pickMedium("books")).toBe("books");
     expect(pickMedium("watch")).toBe("watch");
+    expect(pickMedium("music")).toBe("music");
     expect(pickMedium("comics")).toBe("comics");
     expect(pickMedium(undefined)).toBe("comics");
     expect(pickMedium("")).toBe("comics");
@@ -170,6 +174,13 @@ describe("proxy() writes the cookie (AC-3)", () => {
 
   it("sets watch for /watch, so a visit there is what / reopens", () => {
     expect(proxy(request("/watch", session)).cookies.get(MEDIUM_COOKIE)?.value).toBe("watch");
+  });
+
+  it("sets music for /music and its Add, so / reopens it, and Start on takes it (task 9.2, TASK-231, AC-5)", () => {
+    expect(proxy(request("/music", session)).cookies.get(MEDIUM_COOKIE)?.value).toBe("music");
+    expect(proxy(request("/music/add", session)).cookies.get(MEDIUM_COOKIE)?.value).toBe("music");
+    expect(where(GET(request("/", { ledger_medium: "music" })))).toBe("/music");
+    expect(where(GET(request("/", { ledger_start: "music", ledger_medium: "books" })))).toBe("/music");
   });
 
   it("leaves the cookie alone on a request elsewhere", () => {

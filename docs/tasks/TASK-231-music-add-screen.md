@@ -1,14 +1,14 @@
 ---
 id: TASK-231
 title: 9.2 Search and add an artist (2 of 2) — /music/add, trimming the albums on follow, the first run, and music in the navigation
-status: Ready
+status: In progress
 depends_on: [TASK-230, TASK-362]
 size: M
 model: sonnet
 autonomy: attended
 ui: true
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: a7b6b5bc
 ---
 
 # TASK-231 — 9.2 Search and add an artist (2 of 2) — /music/add, trimming the albums on follow, the first run, and music in the navigation
@@ -74,11 +74,48 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+_Approved in advance by the owner at the start of the session ("approve plan with recommendations"), 2026-12-27._
+
+**Steps**
+
+1. **Music in the shell.** `music` in `MEDIA`; the entries the type check then asks for: `ON_PROGRESS` false and null waiting and empty words until TASK-244, `PARKED_GROUP` null until TASK-234, the names, the chip name and *Start on*'s word. `NAV_ITEMS` gains the media entry, *Dashboard*, *Status* (disabled until TASK-243) and *Add*; the `music` icon; `--m` for music in `globals.css`.
+2. **The search**, `MusicSearch.tsx`, on `useSearch`: results by name with the disambiguation, else area and year; a followed artist's state and **Open**; loading, rate-limited, error (grey ×) and empty states; *Save to inbox* (kind `music`).
+3. **The trim**, `MusicTrim.tsx` (drawing only; `MusicSearch` holds the writes). **Add** follows and opens *Following Genesis* in place of the results: five release-type chips with counts, the kept albums with their year, *Not for me* on each still to listen, *Done* back to the results.
+4. **Pages**: `/music/add` (`?q=`, `?note=`), `/music` with its loading and error states, and `musicFollowsAny` in a new `src/db/music-queries.ts`.
+5. **Inbox**: *Music* in the capture's kinds and in an Unsure note's *Resolve* links; the route's 400 text names it.
+6. **Mockup**: Music in every frame's rail well and sidebar; the capture frames' kinds; `npm run mockups:index`.
+
+**Decisions made here**
+
+- **Open reopens the trim** until TASK-233 builds `/music/artist/[id]`: a re-follow with no `types`, which keeps the state and the types (D-248). A link would be a 404. TASK-233 turns it into the link.
+- **`/music` once something is followed** is the same search without the first run's examples, until TASK-241's dashboard.
+- **No thumb bar on `/music`**: the `musicempty` frame says so.
+- **Writes happen at once, so there is no *Add 7 albums* / *Skip* bar** (C18's checkboxes): this task asks for *Not for me* on a row, and AC-3 for an Undo on each. *Done* closes the trim.
+- **The follow's Undo after a chip**: the server refuses the first change once the types moved on (409), so the Undo takes back the chips' changes newest first, then the follow. *Not for me* pushes its own toast, which commits the follow (one toast at a time).
+- **The last chip on can't be turned off** (`types` is never empty, D-248): `aria-disabled`, with the reason in text.
+- **Artists and Songs are left out of `NAV_ITEMS`**: no built screen; *Artists* is 9.8's to place (TASK-269).
+- **The credit says *Catalogue from MusicBrainz.*** alone: no cover or Spotify follow is shown yet.
+
+**Files**: `src/lib/last-medium.ts`, `progress.ts`, `inbox.ts`; `src/components/nav/items.ts`, `nav/Icons.tsx`, `ProgressRows.tsx`, `StartOn.tsx`; `src/app/progress/page.tsx`, `inbox/page.tsx`, `api/inbox/route.ts`, `globals.css`; new `src/components/MusicSearch.tsx`, `MusicTrim.tsx`, `MusicCredit.tsx`, `src/db/music-queries.ts`, `src/app/music/{page,loading,error}.tsx`, `src/app/music/add/{page,loading}.tsx`; `scripts/lib/e2e.mjs` (a placeholder `MUSICBRAINZ_CONTACT`, as Hardcover's token, so a real follow reads the seeded `musicbrainz_cache`); `design/mockups.html` and its index. Not in *Files likely touched*: the lookups (D-282 says the type check names them), the inbox files (TASK-230's note), `e2e.mjs`, the mockup.
+
+**Tests**
+
+- AC-1: `test/e2e/music-add.spec.ts`, the failure, then the inbox row (real `/api/inbox`) and no `artists` row.
+- AC-2, AC-3: the same spec, the routes stubbed; AC-3's follow, chips, *Not for me* and both undos also run on the real routes from the seeded cache, so the rows are checked.
+- AC-4: the same spec, no request until **Search**, then a real follow from the cache; the note is resolved in the database and gone from `/inbox`.
+- AC-5: the same spec (first run, sheet at 360, sidebar at 1280); `test/nav-items.test.tsx`, `test/redirect.test.ts`, `test/settings.test.tsx`, `test/media-lookups.test.ts`, `test/inbox.test.tsx`, `test/loading-states.test.tsx`.
+- AC-6: the same spec at `FLOOR`, each state with axe, contrast, target size and a screenshot; reduced motion.
+- Mockup: `test/e2e/mockup-tablet.spec.ts` with four media for every frame.
+
+**Test-audit findings**: none. The two on these files (`items.ts:70`, Series' `currentOn`; `inbox.ts:34`, already Fixed) are on code this doesn't change.
+
+**Size**: over 8 files, but most are one-line lookups the type check demands, and this is already part 2 of 2. No schema change.
+
+**Revision 1 (during implementation).** Files added: `scripts/perf/routes.mjs`, `scripts/perf/budget.json` and the two tables in `docs/02-architecture.md`, because `test/perf.test.ts` fails on a page that is neither measured nor exempt (0.14c); both pages start on `/watch/add`'s ceilings until a run measures them. `test/query-budget.test.ts` holds `/music` to one read and `/music/add` to none. `docs/01-product.md` § *kind control* names Music. The comment in `src/components/Capture.tsx` no longer counts three links.
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 FAIL(1: `test/perf.test.ts`, the two pages had no performance budget)
 
 ## Blocked
 
@@ -89,4 +126,4 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 - Verify rounds:
 - Review rounds:
 - First-pass AC FAILs:
-- Plan revisions after approval:
+- Plan revisions after approval: 1

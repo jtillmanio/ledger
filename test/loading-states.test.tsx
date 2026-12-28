@@ -87,6 +87,17 @@ describe("loading states (task 0.9)", () => {
     for (const piece of hasNot) expect(html).not.toContain(piece);
   });
 
+  it.each([
+    ["/music", "../src/app/music/loading"], ["/music/add", "../src/app/music/add/loading"],
+  ])("%s paints a busy skeleton of what it opens on: a title and the search box (task 9.2, TASK-231)", async (_route, path) => {
+    const Loading = (await import(path)).default as () => React.ReactElement;
+    const html = renderToStaticMarkup(<Loading />);
+    expect(html).toMatch(/^<main aria-busy="true">/);
+    expect(html.match(/role="status"/g)).toHaveLength(1);
+    expect(html).toContain("sk-h1");
+    expect(html).toContain("sk-input");
+  });
+
   it("the three dashboard skeletons are exported, aria-hidden, and announce nothing themselves", async () => {
     const sk = await import("../src/components/Skeleton");
     const three = [sk.TelecardSkeleton, sk.RunRowsSkeleton, sk.PlanRailSkeleton];

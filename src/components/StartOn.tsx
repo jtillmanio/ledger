@@ -6,8 +6,8 @@ import ChipMenu from "@/components/ChipMenu";
 import { useUndo } from "@/components/Undo";
 import { MEDIA, writeStartCookie, type StartChoice } from "@/lib/last-medium";
 
-const WORDS: Record<StartChoice, string> = { last: "Last used", comics: "Comics", books: "Books", watch: "Watch" };
-/** *Last used*, then one per built medium: music and games join when 9.0 and 10.0 add them to `MEDIA`. */
+const WORDS: Record<StartChoice, string> = { last: "Last used", comics: "Comics", books: "Books", watch: "Watch", music: "Music" };
+/** *Last used*, then one per built medium: games joins when 10.0 adds it to `MEDIA`. */
 const CHOICES: StartChoice[] = ["last", ...MEDIA];
 
 /**

@@ -379,6 +379,8 @@ describe("the screen reads the row live (AC-2)", () => {
     expect(chip(await render())?.[1]).toBe("Books");
     cookieJar.set("ledger_start", "watch");
     expect(chip(await render())?.[1]).toBe("Watch");
+    cookieJar.set("ledger_start", "music");
+    expect(chip(await render())?.[1]).toBe("Music");
     cookieJar.set("ledger_start", "garbage");
     expect(chip(await render())?.[1]).toBe("Last used");
     cookieJar.set("ledger_start", "__proto__");

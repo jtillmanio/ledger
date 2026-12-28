@@ -29,7 +29,7 @@ const bars = (items?: NavItem[]) => ({
   "the tablet rail": renderToString(<NavRail items={items} inbox={null} />),
   "the sidebar": renderToString(<Sidebar items={items} inbox={null} />),
 });
-function sheet(items: NavItem[] = NAV_ITEMS, medium: "comics" | "books" | "watch" | null = null) {
+function sheet(items: NavItem[] = NAV_ITEMS, medium: "comics" | "books" | "watch" | "music" | null = null) {
   return renderToString(
     <SheetCloseProvider value={() => {}}>
       <MediumList items={items} medium={medium} pathname={nav.pathname} />
@@ -112,6 +112,18 @@ describe("NAV_ITEMS (AC-2)", () => {
     expect(NAV_ITEMS.find((i) => i.id === "watch-shelves")).toMatchObject({ href: "/watch/shelves", enabled: true, group: "medium" });
     expect(watch.indexOf("watch-shelves")).toBe(watch.indexOf("watch-franchises") + 1);
     expect(watch.indexOf("watch-add")).toBe(watch.indexOf("watch-shelves") + 1);
+  });
+
+  it("gives music its Dashboard and Add, with Status off until 9.6 and no Artists or Songs yet (task 9.2, TASK-231, AC-5)", () => {
+    expect(NAV_ITEMS.find((i) => i.id === "music")).toMatchObject({ label: "Music", href: "/music", icon: "music", enabled: true, group: "media" });
+    expect(NAV_ITEMS.filter((i) => i.group === "media").map((i) => i.label)).toEqual(["Comics", "Books", "Watch", "Music"]);
+    const music = mediumItems(NAV_ITEMS, "music");
+    expect(music.map((i) => [i.label, i.href])).toEqual([["Dashboard", "/music"], ["Add", "/music/add"]]);
+    expect(NAV_ITEMS.find((i) => i.id === "music-status")).toMatchObject({ href: "/music/status", enabled: false });
+    expect(currentItem(music, "/music")?.id).toBe("music-dash");
+    expect(currentItem(music, "/music/add")?.id).toBe("music-add");
+    // No rows on /progress until TASK-244, so the nav's Progress opens on All from music.
+    expect(progressNavHref("music")).toBe("/progress");
   });
 
   it("turns on watch Franchises at /watch/franchises, current on a franchise's own page (task 8.5, TASK-194)", () => {
@@ -476,7 +488,7 @@ describe("the Switch medium sheet (6.25, D-178, AC-1)", () => {
   });
 
   it("marks the current medium with aria-current and a grey check, and only that one", () => {
-    for (const medium of ["comics", "books", "watch"] as const) {
+    for (const medium of ["comics", "books", "watch", "music"] as const) {
       const rows = links(sheet(NAV_ITEMS, medium));
       const current = rows.filter((l) => l.a.includes("aria-current"));
       expect(current.map((l) => l.href), medium).toEqual([hrefOf(medium)]);
