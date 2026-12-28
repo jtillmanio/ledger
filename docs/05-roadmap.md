@@ -5964,15 +5964,14 @@ it is converted.
     dashboard line shows only when the review is due. Nothing on the
     dashboard or the review resolves to `--danger`.
 - ☐ 5.16 **Parked runs** · S. Owner intake, 2026-11-02; D-105. Depends on
-  5.15 (the review) and 1.10. A comics run parks as a book does: it leaves In
+  5.15 (the review), 1.10 and 5.69 (the table). A comics run parks as a book does: it leaves In
   flight, even partly read, and the Up next queue, and comes back in 5.15's
   review.
-  - **Stored per run, never on an issue or a placement.** Proposed
-    `run_parked(run_id PRIMARY KEY → runs, parked_on date NOT NULL)`, no
-    `user_id` (D-91), in `src/db/export-tables.ts`. **Stop and ask at plan
-    time** (a new table). A run's state stays derived (`run_state`,
-    `run_queue_state`); parked is a filter over it, and no read state
-    changes.
+  - **Stored per run, never on an issue or a placement:** a `parked` row in
+    5.69's `run_put_away`, which holds stopped runs too (D-286, in place of the
+    `run_parked` table first proposed here). 5.69 comes first and makes the table.
+    A run's state stays derived (`run_state`, `run_queue_state`); parked is a
+    filter over it, and no read state changes.
   - Parking a queued run deletes its `run_queue` row and closes up the order
     in the same transaction; Undo restores the position (the queue's rule
     that only the user removes a row holds: parking is the user's act). A
@@ -5984,11 +5983,11 @@ it is converted.
     catalog is the list.
   - For the plan gate: whether marking an issue read in a parked run unparks
     it (proposed: yes, with the toast *Unparked Hickman FF* and its Undo).
-  - **Check (proposed):** parking queued run #2 of 3 writes one `run_parked`
+  - **Check (proposed):** parking queued run #2 of 3 writes one `parked`
     row and leaves the queue at 1–2, and Undo restores it at 2. A partly read
     parked run is on none of 1.9's tabs and is in the review. *Off the list*
-    deletes the `run_parked` row and leaves `issue_progress` unchanged. The
-    export test passes with `run_parked`.
+    deletes that row and leaves `issue_progress` unchanged. The
+    export test passes with `run_put_away`.
 
 - ☑ 5.17 **What you own: physical copies and audiobooks** · M. Owner intake,
   2026-11-05 (owner: *clarify physically owned vs ebook library so I can track
@@ -7823,6 +7822,34 @@ it is converted.
     `aria-disabled`, its reason says a book is in two of the year's quarters,
     and a press sends no request.
 
+- ☐ 5.69 **Stop a run, and start it again** · M. From the screen audit (batch D:
+  SA-12, `docs/review/screen-audit.md`); owner, 2026-12-28, D-286. The mockup
+  (`queue`, third frame) draws *Stopped · 3* at the foot of comics' *Done*, *dropped
+  at issue 9 of 28*, and nothing stores a stopped run. Depends on 5.5 (the closing
+  card) and 1.10 (the queue); 5.16 (parked runs) follows and uses the same table.
+  - **Stored per run, never on an issue or a placement.** Proposed
+    `run_put_away(run_id PRIMARY KEY → runs, kind IN ('parked', 'stopped'),
+    put_away_on date NOT NULL, reason text)`, no `user_id` (D-91), in
+    `src/db/export-tables.ts`: one row, so a run is never both. **Stop and ask at
+    plan time** (a new table). `run_state` and `run_readiness` don't change, and
+    no read state is written.
+  - **Stopping** is in the run's `⋯` menu, on a run part read. It asks for a
+    reason, with *Skip*, as a book's *Did not finish* does (5.5), takes the run
+    off Up next, and offers one Undo that puts all of it back. The run leaves
+    *In flight* and the dashboard, and its page says *Stopped Dec 2026 · Start again*.
+  - **Reading in it starts it again:** marking any of its issues takes the row
+    away in the same transaction, the message says so, and Undo reverses both.
+  - **A run that needs it first stays blocked** and says why: its page names the
+    stopped run as stopped.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    in the browser (0.11) at 390 and 1280px: stopping a run read to issue 9 of 28
+    with a typed reason takes it off *In flight* and lists it under *Stopped · 1* on
+    *Done* as *stopped at issue 9 of 28* with the reason; marking its next issue puts
+    it back on *In flight*, and Undo of that mark puts it back under *Stopped*, reason
+    kept. A run with it as a hard prerequisite still reads *1 run first*. `npm test`:
+    no `issue_progress` row changes on a stop, its Undo or *Start again*, and the
+    export test passes with the new table.
+
 ---
 
 ## Phase 6 — Polish, in any order
@@ -9035,6 +9062,376 @@ it is converted.
     books and gets the same answers; the list of functions nothing calls holds only
     names whose comment gives the task or the owner's answer that keeps them; and
     no test's expected answer changes.
+
+- ☐ 6.84 **A page that can't load, or isn't there, says so and can be tried again** · M.
+  From the screen audit (batch A: SA-01, SA-02, SA-92,
+  `docs/review/screen-audit.md`). *Try again* on all 27 error pages calls `reset`,
+  which draws the failed answer again; Next's guide says `retry`, which asks for a
+  new one. The dashboards of comics and books, five more comics and books
+  screens, Inbox and Settings have no error page, so Next's own black-and-white
+  one replaces the whole app. There is no not-found page either. `retry` goes
+  first, as every page added after it copies it.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test` presses *Try again* on every `error.tsx` under `src/app` and fails
+    for one that doesn't call `retry`; it also fails for a page with no error page
+    at or above it. In the browser (0.11) at 360 and 1280px, light and dark: with a
+    read made to fail, `/comics`, `/books` and `/inbox` each keep the navigation and
+    show *Couldn't load …* and *Try again*, which brings the page back once the read
+    works; a wrong address, and a run that doesn't exist, show the app's own page
+    with one link back; axe passes.
+
+- ☐ 6.85 **Small faults on the comics screens** · M. From the screen audit
+  (batch B: SA-03 to SA-08, SA-10, SA-61 to SA-64,
+  `docs/review/screen-audit.md`). Eleven, each a line or two of copy or CSS:
+  *1 runs*, links too short to tap, an empty list with no way on, a lost space
+  before *#2*, a badge on two lines, a pick list that stops at 50 without saying so,
+  and the run page's buttons, which sit high, lose the issue number, and offer
+  *Mark through…* on a finished run. An unstarted run says *Start* (owner,
+  2026-12-26). 2.4 and 2.9 rebuild two of these screens later.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    in the browser (0.11) at 360, 390 and 1280px: with one run ready, the dashboard
+    says *1 run unlocked and waiting*; no link on the dashboard or a run is under
+    24px tall; a queued run reads *In Up next · #2*, with its space; *Resume* is
+    centred in its button and is never cut while the row has room; the phone bar's
+    *Mark* and *In flight*'s *Read* keep the issue number; an unstarted run says
+    *Start*; a finished run has no *Mark through…*; axe passes.
+
+- ☐ 6.86 **A button answers to the words on it** · M. From the screen audit
+  (batch C: SA-09, SA-59, `docs/review/screen-audit.md`). Someone using voice
+  control says what the button shows, and several don't answer to it: *Read next*
+  on a run, the read button on an issue, *Finished it* on the books dashboard
+  (§ *Later* L-12), and every setting's number, which is named without the number
+  (owner, 2026-12-26: *45, edit minutes a day*). A test then holds it on every page,
+  so no later button can slip. L-12's other half, the shelf that can't take focus,
+  stays there.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    in the browser (0.11) at 390 and 1280px: axe's `label-content-name-mismatch`
+    finds nothing on any page the route test visits, but for the next-issue strip's
+    *1 / 8*, excused by name; *Read next* on a run, the read button on an issue and
+    *Finished it* each have an accessible name that contains the words shown, before
+    and after a press; and *45* in Settings is named *45, edit minutes a day*.
+
+- ☐ 6.87 **Books controls say what is so** · S. From the screen audit (batch E:
+  SA-13, SA-14, SA-16, `docs/review/screen-audit.md`). *Move* on a book you're
+  reading opens a sheet that can't move it; a book opened from a link shows the
+  menu of whichever medium you used last; and a quarter that is over still offers
+  its room.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    in the browser (0.11) at 390 and 1280px: on `/books/plan`, a planned book being
+    read or listened to has no *Move*, and a To read book beside it has; `/book/<id>`
+    opened directly, with Comics used last, shows the Books menu, and `/` then opens
+    Books; with today in Q4, Q1 to Q3's columns say no *room* and Q4's does; axe
+    passes.
+
+- ☐ 6.88 **Small faults on the books screens** · M. From the screen audit
+  (batch F: SA-15, SA-17 to SA-19, SA-21 to SA-23, SA-67, SA-68, SA-70, SA-71,
+  SA-106, SA-107, `docs/review/screen-audit.md`). Thirteen, each a line or two of
+  copy or CSS: on Plan, one book called *them*, a year's last days called *a year*,
+  *Drop* where nothing is dropped, *Moved* for a first plan, and a cramped strip; in
+  the Library, a stray dot, an empty list with no way on and a chosen genre out of
+  sight; and on Status and a book, a group that doesn't look like it opens, a status
+  said twice, a refused date said to be saved, and *On hold* answered with *Tracking*.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    in the browser (0.11) at 360, 390 and 1280px: with one book in the year and no
+    quarter, Plan's card and button say *it*, not *them*; *Rebalance* offers *Move 4
+    books*; a first plan's message is *Planned for Q1 2027*; a Library row with no
+    year starts its count with no dot; a filter with no match offers one way back; a
+    chosen genre is in view on load; a future day is never *Saved as*; *On hold*'s
+    message says *On hold*; and axe passes on each screen.
+
+- ☐ 6.89 **One look for a book's row on Status** · M. From the screen audit
+  (batch G: SA-20, SA-24, SA-65, `docs/review/screen-audit.md`; owner,
+  2026-12-26). *Up next* draws a quarter's books one way and *On deck*'s another,
+  and cuts the first to one line, so three *Harry Potter* books on *Listen next*
+  read the same. Both take one look; *On deck*'s is proposed, because it never cuts
+  a title. *In flight* gives the title its width on a phone.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    in the browser (0.11) at 360, 390 and 1280px: on `/books/status`, a quarter's
+    row and an *On deck* row draw the cover box, author, place in series and word
+    count in the same places and fonts; no title there or on *Listen next* is cut;
+    at 390px an *In flight* row has its word count on a line of its own under the
+    author, with *Finished* still beside it, and at 1280px it is as today; axe
+    passes.
+
+- ☐ 6.90 **The navigation shows where you are, and a loading sheet holds the keyboard** · M.
+  From the screen audit (batch H: SA-25, SA-27, SA-52, `docs/review/screen-audit.md`).
+  On an upright tablet the rail's last books screens are out of sight with no
+  hint, and nothing is marked while you are on one. Nothing is marked on the
+  Calibre page at any width. While *Finish this series* loads, Tab leaves the
+  sheet and Esc stops working.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    in the browser (0.11): at 768 × 1024, `/books/collection` and `/books/add` load
+    with their own item in view and marked in the rail, and on `/books` the rail
+    shows that there are more screens below; on `/settings/calibre`, *Settings* is
+    marked at 390, 768 and 1280px; with *Finish this series* still loading, Tab and
+    Shift+Tab stay in the sheet, Esc closes it, and focus returns to the control
+    that opened it; axe passes.
+
+- ☐ 6.91 **Titles get the width on a phone** · M. From the screen audit (batch I:
+  SA-26, SA-36, SA-60, SA-66, SA-80, SA-94, `docs/review/screen-audit.md`; owner,
+  2026-12-26 for SA-36 and SA-66). On a phone a date, a badge or a button sits
+  beside a title and leaves it as little as 61px, so titles are cut, break inside
+  a word or run to eight lines. Below 768px each goes under its title.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    in the browser (0.11) at 360 and 390px, given a 58-character title on each of
+    *Top books*, *Coming out*, a book shelf, a watch shelf, the Library and comics'
+    *Ready, not queued*: the title is not cut, has at least 170px, and breaks inside
+    no word; the date, count, badge or button is under it, and nothing overlaps; an
+    Inbox note keeps its full width while *Books · Comics · Watch* is open under it;
+    at 1280px each row is as today; axe passes.
+
+- ☐ 6.92 **Small faults on the books catalog screens** · M. From the screen audit
+  (batch J: SA-30, SA-31, SA-32, SA-34, SA-75, SA-77, SA-78, SA-79, SA-81,
+  `docs/review/screen-audit.md`; owner, 2026-12-26 for SA-34). Nine small ones:
+  a short story that says *0k*, a card with square corners, two links too small
+  to tap, two empty panels out of place, advice about paper on the empty
+  audiobook list, and a shelf whose books don't open and show an empty box where
+  other lists show initials.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    in the browser (0.11) at 360, 390 and 1280px: a 300-word story says *<1k* on
+    *Started*; the *Want* card's heading keeps to the card's rounded corners; the
+    link on a book called *It*, and an author's under *Not in a series*, are at
+    least 24px both ways; an empty *Coming out* and an empty *Top books* are the
+    usual raised panel with a gap above it; *Own* with *Audiobook* chosen and
+    nothing in it says how to add an audiobook; on a shelf, a title opens its book
+    and a book with no cover shows its initials; axe passes.
+
+- ☐ 6.93 **Every page names itself in the browser tab** · M. From the screen audit
+  (batch K: SA-29, `docs/review/screen-audit.md`). Ten books and comics pages say
+  only *Ledger*, so tabs, history and a screen reader's page announcement can't
+  tell them apart, and one series' page says *Series* where a book's page says the
+  book's name. Two tasks: the pages' own names, then the items'.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    a test fails when a page has no title of its own or shares one with another
+    page; in the browser (0.11), *Top books*, *Coming out*, *Collection*, the
+    Library, Status, Plan and both dashboards each show their own name before
+    *Ledger* in the tab, and a run, a series, a universe, an author and a shelf
+    show the item's own name.
+
+- ☐ 6.94 **One total for a series** · S. From the screen audit (batch L: SA-33,
+  `docs/review/screen-audit.md`; owner, 2026-12-26). *Series you've started*
+  counts the books you have and says *read 16 of 31*, where the series' own page
+  says *16 / 33* from the total recorded for the series. *Started* uses the series
+  page's total.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    given a series with a recorded total of 5, 3 books in the Library and 1 read,
+    *Series you've started*, its own page and *Finish this series* all say 1 of 5;
+    with no recorded total they all say 1 of 3; and the same series are listed on
+    *Started*, in the same groups, as before.
+
+- ☐ 6.95 **Small faults on the watch screens** · M. From the screen audit (batch M:
+  SA-37, SA-38, SA-39, SA-42, SA-46, SA-85, SA-87, SA-88, SA-89, SA-91,
+  `docs/review/screen-audit.md`; owner, 2026-12-26 for SA-37 and 2026-12-27 for
+  SA-91). Ten small ones, among them: the dashboard says nothing is under way
+  when eight shows are between seasons, a poster's caption loses the year, and
+  undoing a franchise's new name leaves the new name in the field. Two tasks: the
+  dashboard and Status, then the sheets and franchises.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    in the browser (0.11) at 360, 390 and 1280px: with shows in flight and no
+    season marked *watching*, the dashboard says *No season under way* with a link
+    to the shows in flight, and with none in flight *Nothing under way*; every
+    *Up next* caption shows its year; a filter with nothing in it offers *Show all*
+    as a button at least 24px tall; *+ New view* has its space; *Checked … ago*
+    starts where the rows above it start; undoing a franchise's rename puts the old
+    name back in the field; a film's sheet writes one day one way; a franchise's
+    page shows no colour code; a failed save reads the same from the season sheet
+    and from Status, with one full stop after a name that ends in one; axe passes.
+
+- ☐ 6.96 **Keyboard focus is never behind a bar** · S. From the screen audit (batch
+  N: SA-40, SA-55, `docs/review/screen-audit.md`). Tabbing down a long page puts
+  the focused button behind the bottom bar, and Shift+Tab up it puts one behind
+  the phone's header. The page keeps clear of both when it scrolls to a focused
+  control.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    in the browser (0.11) at 390, 768 and 1280px, on `/watch`, `/watch/list`,
+    `/progress`, `/settings` and a run's page: tabbing from the first control to
+    the last and back with Shift+Tab, no focused control is covered, wholly or in
+    part, by the header, the rail or the bottom bar.
+
+- ☐ 6.97 **Room on Watch's rows, and a status said once** · M. From the screen audit
+  (batch O: SA-44, SA-45, SA-86, `docs/review/screen-audit.md`). On a phone a date
+  beside a title breaks *Yellowstone* in two, a button beside another leaves it
+  65px, and a film's sheet shows its status as a badge above the buttons that
+  already say it.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    in the browser (0.11) at 360 and 390px: on Status's *Up next* the date added is
+    under the grey line, and on the dashboard an *Also* row's button is under its
+    title, so a 26-letter title breaks inside no word and has at least 170px; a
+    film's *Your record* says its status only on the pressed button, and a show's
+    as *1 / 2 seasons*; at 1280px the rows are as today; axe passes.
+
+- ☐ 6.98 **Secondary buttons and the status badge have an outline you can see** · S.
+  From the screen audit (batch P: SA-41, SA-43, `docs/review/screen-audit.md`;
+  owner, 2026-12-26). *+ Add* in the bottom bar and the header, and *Start S1* on
+  a poster, have an outline at about 1.5:1, where D-71 says 3:1. The badge that
+  opens the status control has none, so nothing says it is a button.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    in the browser (0.11), light and dark: every secondary and icon button in the
+    bottom bar, in a dashboard's header and on *Up next*'s posters, and the status
+    badge that opens a control on books' and Watch's rows, has an outline of at
+    least 3:1 against what is behind it; a badge that opens nothing has none; axe
+    passes.
+
+- ☐ 6.99 **The Calibre page says what is there** · S. From the screen audit (batch Q:
+  SA-47, SA-48, SA-49, SA-100, `docs/review/screen-audit.md`). Four faults in its
+  words: two colons in a row, a book told to press buttons it doesn't have, three
+  lists that stop at 50 without saying so, and *87 comic*. After 4.8 and 4.10,
+  which change the same page.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    given a sync run with 51 books waiting, 51 gone and 51 skipped, each list says
+    *and 1 more book* under its first 50; a waiting book whose title is another
+    author's has one colon; with a near spelling and a second Calibre book both
+    waiting, the page gives the advice for each; *Skipped* says *87 comics*, and
+    *1 comic* for one.
+
+- ☐ 6.100 **Small faults on the shared screens** · M. From the screen audit (batch R:
+  SA-50, SA-51, SA-54, SA-57, SA-98, SA-99, `docs/review/screen-audit.md`). Six
+  small ones on Settings, the Inbox and every list with a *Sort*: choosing a sort
+  loses the keyboard's place, a notice covers the button you just pressed, an old
+  error stays beside a new one, and three controls out of line.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    in the browser (0.11) at 360, 390 and 1280px: choosing a sort with Enter on
+    Progress, the Library and the watch list leaves focus on that list's *Sort*
+    button; *Download* is at the row's right edge; no Settings label touches its
+    stepper; pressing *+* twice on *Suggest authors read in the past* counts twice
+    with no scrolling; every Inbox row's button is 44px tall on a phone; after a
+    note fails to save, clearing the box and pressing *Save* shows one message.
+
+- ☐ 6.101 **Settings and Calibre on a tablet, as drawn** · S. From the screen audit
+  (batch S: SA-53, `docs/review/screen-audit.md`). The 834px frames of `settings`
+  and `calibre` (TASK-146) were never built: Settings is one long column there,
+  and Calibre has no way back above its title.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    in the browser (0.11) at 768 and 834px, `/settings` has *Reading pace* and
+    *Appearance* side by side with no sideways scroll, and `/settings/calibre` has
+    *‹ Settings* above its title, which opens Settings; at 390 and 1280px both are
+    as today; axe passes.
+
+- ☐ 6.102 **The Inbox number counts what waits there** · S. From the screen audit
+  (batch T: SA-56, SA-58, `docs/review/screen-audit.md`; owner, 2026-12-26). The
+  navigation says *Inbox 0* while the page is headed *Unresolved 3*: it counts
+  jotted notes only, and not a plan, a review or a series waiting there. The note
+  under the list leaves out Watch.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    given one note, a quarter to plan and a parked review due, the navigation and
+    the Inbox's heading both say 3, and with nothing waiting both say 0; the
+    dashboards' chip still counts notes only; the line under the list says what
+    resolving a watch note does.
+
+- ☐ 6.103 **A book's year is a year** · M. From the screen audit (batch U: SA-69,
+  `docs/review/screen-audit.md`). *Gate of the Feral Gods* says *Published 4*. The
+  year came from Hardcover that way and nothing checks it; 11 in
+  `etl/data/book_details.csv` are like it, and *Published* order puts them all at
+  one end. The 11 are corrected, an import reports a year that can't be right, and
+  a year before year 1 prints as *700 BC*.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    no book in the file has a year below 100 AD unless it is on a short list of old
+    works; an import given a new book with the year 4 leaves the year empty and
+    reports the book by name; a book stored as -700 says *Published 700 BC*, and
+    *Le Morte d'Arthur* keeps 1485.
+
+- ☐ 6.104 **A failed save in the books catalog reads right** · S. From the screen
+  audit (batch V: SA-28, SA-72, SA-76, `docs/review/screen-audit.md`). A failed
+  rename says *Rename shelf is as it was*, a dropped connection shows the browser's
+  own *Failed to fetch*, and a ranking that didn't save leaves *or* beside one
+  book. After 6.78's books part, which changes the same calls.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    with the connection dropped: renaming a shelf says the shelf's own name is as
+    it was; *Use Hardcover's date* and *Remove* on *Coming out* say they couldn't
+    reach the server; and in *Rank it*, after the last pick, no lone *or* is shown,
+    while it saves or once it has failed.
+
+- ☐ 6.105 **A book on *Coming out* says so** · M. From the screen audit (batch W:
+  SA-73, SA-74, `docs/review/screen-audit.md`; owner, 2026-12-27). Opened from
+  *Coming out*, a book has a *Someday* badge and *To read* pressed, though it is on
+  neither. With *Coming out* chosen in Add, a book you already have offers a button
+  that does nothing.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    given a book on *Coming out* for 12 Jan 2027, its sheet and its page say *Coming
+    out · 12 Jan 2027* where the badge is, with no status pressed; given a book on
+    Someday, Add with *Coming out* chosen says *On Someday* and has no *Add to Coming
+    out* for it.
+
+- ☐ 6.106 **A button that goes away hands the keyboard's place on** · M. From the
+  screen audit (batch X: SA-83, SA-84, SA-93, `docs/review/screen-audit.md`). About
+  twenty buttons across the three media leave a list when pressed, and take the
+  keyboard's place with them: Tab starts again from the top of the page. Finishing
+  a book and removing a title from a shelf already hand it to the next row. Three
+  tasks, a medium each, after 6.78, which changes the same files.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    in the browser (0.11), with the keyboard: after each press below, and after its
+    *Undo*, focus is on the next row's same control, or on the list's heading or tab
+    when no row is left, and never on nothing. Watch: moving, placing and removing
+    in a franchise; marking a season; a view's *Remove*, *Put back* and *Delete*;
+    adding a person's other work. Comics: *+ Up next* and *Read next*, and the last
+    run off *Your queue*. Shared: the last row of the Inbox and of Parked. Books:
+    *Finished it*, *Plan*, *Move*, *Park*, *Got it* and *Want it*, and the last book
+    of *Coming out* and *Collection*.
+
+- ☐ 6.107 **A sheet that can't load says so where you pressed** · M. From the screen
+  audit (batch Y: SA-96, `docs/review/screen-audit.md`). A sheet's code is fetched
+  when you press. With no connection the whole page goes, on some screens the whole
+  app with it, and pressing again once you're back online takes it away again until
+  you reload. *Move in plan* and *All reads* on a book's page already do it right.
+  Two tasks: the way to do it with the shell, Parked, the Library and Add, then the
+  rest.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    in the browser (0.11), on a production build: with no connection, pressing each
+    control that opens a sheet for the first time leaves the page as it was, says
+    beside the control that it couldn't load, and offers *Retry*; back online,
+    pressing it again, or *Retry*, opens the sheet with no reload; a test fails when
+    a sheet's code is fetched any other way.
+
+- ☐ 6.108 **Opening a page fresh shows its own grey blocks** · M. From the screen
+  audit (batch Z: SA-97, `docs/review/screen-audit.md`). Reload Plan or the watch
+  list and the dashboard's big cover is drawn first, because a `loading.tsx` also
+  covers every page in the folders below it. Comics avoids it by keeping its
+  dashboard in a folder of its own, `comics/(dash)`. Books, Watch, Settings and the
+  lists with pages under them get the same. Files move; no screen changes.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    a test finds no `loading.tsx` above another page than its own, anywhere in
+    `src/app`; every address opens as before; in the browser (0.11), reloading
+    `/books/plan`, `/watch/list` and `/settings/calibre` with the database held
+    never draws the dashboard's or Settings' blocks.
+
+- ☐ 6.109 **A series names one next book** · M. From the screen audit (batch AA:
+  SA-101, `docs/review/screen-audit.md`; owner, 2026-12-27). *The Dresden Files*
+  says *Next: Brief Cases* on Progress and marks *Mike* *Next up* on its own page.
+  D-228 put a novella you are past behind the open main books, on Progress alone.
+  The series page follows it, and Progress says *main books* where its count leaves
+  the novellas out.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    given a series with main books 1 to 3 read, a novella at 1.5 unread and book 4
+    unread, Progress and the series' page both name book 4 next; with book 4 read
+    too, both name the novella, or both none; a completed or waiting series' count
+    on Progress says *main books* when novellas are left out of it, and nothing
+    more when it has none.
+
+- ☐ 6.110 **Let a note go** · M. From the screen audit (batch AB: SA-95,
+  `docs/review/screen-audit.md`; owner, 2026-12-27). A jotted note can only leave
+  the Inbox by adding something, so a typo, or a note you no longer want, stays and
+  keeps the count up. A note gets a grey *Remove*, with *Undo*. No new column: a
+  note can already be resolved with nothing linked to it.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    in the browser (0.11) at 360, 390 and 1280px: pressing *Remove* on a note takes
+    it off the list and the counts go down by one; *Undo* puts it back in its place
+    with its text and kind; after a reload a removed note stays gone and a restored
+    one is there; the note's row is still in the table; axe passes.
+
+- ☐ 6.111 **Adding again after an Undo works as it did the first time** · M. From the
+  screen audit (batch AC: SA-102, SA-103, SA-104, SA-105,
+  `docs/review/screen-audit.md`; owner, 2026-12-27 for SA-103 and SA-105). *Undo* of
+  an add takes back what was added, but not the rest: the note it came from is
+  forgotten, what you typed is gone, and the run's numbers keep a hole. A searched
+  issue from a new series asks *Keep as typed* when nothing was typed. After 6.78
+  and 6.79, which change the same files. Two tasks: comics, then Undo in both Adds.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    in the browser (0.11), from a note's *Resolve*, in Add issues and in Add books:
+    add, press *Undo*, and what you typed or chose is back; add again, and the
+    message says *inbox note resolved* and the note is gone from the Inbox; an issue
+    added at the end of a 12-issue run, undone and added again is number 13 both
+    times; a searched issue from a series not in the catalog asks *Add as a new
+    series*, and its row doesn't say *✓ Added* until it is answered.
 
 - ☐ 6.9 **Revisit the theme** — do this near the end, once every screen exists
   and you have lived with it on a phone for a few weeks · M

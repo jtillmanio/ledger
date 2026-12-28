@@ -22,8 +22,8 @@ in the table. PRs #632 and #635, called open under areas 1 and 2, have since mer
 | 4. Watch | dashboard, list, status, title and season sheets, franchises, shelves, people, add | **done**, two passes, 2026-12-26 and 2026-12-27, the second on made-up titles only | `e32040d3`, `8762faa1` |
 | 5. Shared | Inbox, Parked, Progress, Settings, Calibre, sign-in, the navigation | **done**, two passes, 2026-12-26 and 2026-12-27 | `3893465f`, `53c58552` |
 
-**The audit is finished.** What comes **next** is turning the batches below into tasks. They are ready, except that D and AB
-need a roadmap entry first.
+**The audit is finished.** Every batch below is now a roadmap entry with its task files
+(2026-12-28), set `Ready` by the owner the same day.
 
 Saving works in areas 1 to 3. Every save tried was still right after a reload, every *Undo* put back what was there, and a save that failed
 wrote nothing and worked when pressed again. The faults are around the saves: adding again after an *Undo* (SA-102 to SA-104), the
@@ -37,39 +37,42 @@ that wins. *Judgment call*: the documents are silent or disagree, or the differe
 
 ## Batches
 
-Each could become one task.
+Each became one roadmap entry and one or more task files, in the table's order; the last column says which. Each
+finding was read again in the code on `main` at `ef0dad9f` first, and all of them still happen.
 
-| Batch | Findings | What changes | Size (a guess) |
-|---|---|---|---|
-| A. Error and not-found pages | SA-01, SA-02, SA-92 | Every route has both, in the app's own style, and *Try again* works. SA-92 is one word in each of 27 files and could go first. Pressed on comics and books too: it never works | M |
-| B. Small comics fixes | SA-03 to SA-08, SA-10, SA-61 to SA-64 | Eleven small faults, mostly one line of CSS or copy each | S |
-| C. Button names match their text | SA-09, SA-59 | Visible words are in the accessible name, a setting's number included, and a test holds it | S |
-| D. Stop a comics run | SA-12 | A way to stop a run, and *Stopped* on *Done*. Needs a roadmap entry first | M or more |
-| E. Books controls that mislead | SA-13, SA-14, SA-16 | *Move* that can't move, the wrong menu beside a book, room in quarters that are over | S |
-| F. Small books fixes | SA-15, SA-17 to SA-19, SA-21 to SA-23, SA-67, SA-68, SA-70, SA-71, SA-106, SA-107 | Mostly one line of CSS or copy each | S |
-| G. Books status rows | SA-20, SA-24, SA-65 | One look for *Up next* rows, no title cut, and room for it on *In flight* | S |
-| H. Navigation and sheets | SA-25, SA-27, SA-52 | The navigation shows where you are, and a loading sheet holds the keyboard. All reach past one area | S |
-| I. Room for titles on a phone | SA-26, SA-36, SA-60, SA-66, SA-80, SA-94 | *Top books*, *Coming out*, a shelf (books and Watch), Library, comics' *Ready, not queued* rows and an Inbox note give the title the width. Goes well with G | S |
-| J. Small catalog fixes | SA-30 to SA-32, SA-34, SA-75, SA-77 to SA-79, SA-81 | Mostly one line of CSS or copy each, and a shelf's books open | S |
-| K. Page titles | SA-29 | Every page names itself in the browser tab, and a test holds it | S |
-| L. One total for a series | SA-33 | *Started* uses the series page's total. Changes `etl/views.sql` | S |
-| M. Small Watch fixes | SA-37 to SA-39, SA-42, SA-46, SA-85, SA-87 to SA-89, SA-91 | Mostly one line of CSS or copy each. SA-42 is the same fault as SA-06 in B | S |
-| N. Focus clear of the bars | SA-40, SA-55 | A focused control is never behind the top or bottom bar, on any screen | S |
-| O. Watch rows and record | SA-44, SA-45, SA-86 | The date and the button leave the title its width, and a sheet says its status once. Goes well with G and I | S |
-| P. Outlines that show | SA-41, SA-43 | Secondary buttons and the status badge get the outline other controls have. SA-41 reaches comics and books, SA-43 books | S |
-| Q. Small Calibre page fixes | SA-47 to SA-49, SA-100 | Copy, and saying when a list is cut. Do it after or with TASK-263 and TASK-265, which change the same page | S |
-| R. Small shared fixes | SA-50, SA-51, SA-54, SA-57, SA-98, SA-99 | Mostly one line each. SA-54 reaches every list with a *Sort* or filter menu, and the icon rail's medium menu | S |
-| S. Tablet layouts | SA-53 | Settings in two columns and a back link on Calibre, as drawn | S |
-| T. Inbox number and note | SA-56, SA-58 | The navigation counts what the page counts, once its cost is checked, and the note names Watch | S |
-| U. Wrong publication years | SA-69 | The 11 wrong years corrected, a strange one reported on import, and BC printed | S |
-| V. Failed saves in the catalog | SA-28, SA-72, SA-76 | What a failed save says and shows. Do it after or with TASK-372, which changes the same calls | S |
-| W. *Coming out* says where a book is | SA-73, SA-74 | The sheet gives the release date in place of *Someday*, and Add says where a book is in place of a button that does nothing | S |
-| X. Focus after a save | SA-83, SA-84, SA-93 | A button that goes away hands the keyboard's place on, on every medium, and a test holds it. Comics and books have about ten such buttons. Do it after or with TASK-370 to TASK-372, which change some of the same files | M |
-| Y. Sheets that fail to load | SA-96 | A sheet that can't load says so where it was pressed, and works again once you're online. Reaches 14 files in comics, books and the navigation, and three on Watch. With A, the first to do | M |
-| Z. The right loading screen | SA-97 | Opening a page fresh shows its own grey blocks, not the dashboard's. Moves files only; before or with TASK-330 to TASK-332 | S |
-| AA. A series says one thing | SA-101 | The series page names the next book Progress does, and Progress says when it counts main books only. Goes well with L | S |
-| AB. Let a note go | SA-95 | A way to remove a jotted note. Needs a roadmap entry first | S |
-| AC. Adding and undoing | SA-102 to SA-105 | After an *Undo*, adding again works as it did the first time, and a searched issue doesn't ask about typing. Do it after or with TASK-371, TASK-372 and TASK-379, which change the same files | S or M |
+**Last batch turned into tasks:** AC (6.111). **Next:** none, every batch is done.
+
+| Batch | Findings | What changes | Size (a guess) | Task |
+|---|---|---|---|---|
+| A. Error and not-found pages | SA-01, SA-02, SA-92 | Every route has both, in the app's own style, and *Try again* works. SA-92 is one word in each of 27 files and could go first. Pressed on comics and books too: it never works | M | 6.84 → TASK-389, TASK-390 |
+| B. Small comics fixes | SA-03 to SA-08, SA-10, SA-61 to SA-64 | Eleven small faults, mostly one line of CSS or copy each | S | 6.85 → TASK-391, TASK-392 |
+| C. Button names match their text | SA-09, SA-59 | Visible words are in the accessible name, a setting's number included, and a test holds it | S | 6.86 → TASK-393 |
+| D. Stop a comics run | SA-12 | A way to stop a run, and *Stopped* on *Done*. Needs a roadmap entry first | M or more | 5.69 → TASK-394, TASK-395 |
+| E. Books controls that mislead | SA-13, SA-14, SA-16 | *Move* that can't move, the wrong menu beside a book, room in quarters that are over | S | 6.87 → TASK-396 |
+| F. Small books fixes | SA-15, SA-17 to SA-19, SA-21 to SA-23, SA-67, SA-68, SA-70, SA-71, SA-106, SA-107 | Mostly one line of CSS or copy each | S | 6.88 → TASK-397, TASK-398 |
+| G. Books status rows | SA-20, SA-24, SA-65 | One look for *Up next* rows, no title cut, and room for it on *In flight* | S | 6.89 → TASK-399 |
+| H. Navigation and sheets | SA-25, SA-27, SA-52 | The navigation shows where you are, and a loading sheet holds the keyboard. All reach past one area | S | 6.90 → TASK-400 |
+| I. Room for titles on a phone | SA-26, SA-36, SA-60, SA-66, SA-80, SA-94 | *Top books*, *Coming out*, a shelf (books and Watch), Library, comics' *Ready, not queued* rows and an Inbox note give the title the width. Goes well with G | S | 6.91 → TASK-401 |
+| J. Small catalog fixes | SA-30 to SA-32, SA-34, SA-75, SA-77 to SA-79, SA-81 | Mostly one line of CSS or copy each, and a shelf's books open | S | 6.92 → TASK-402 |
+| K. Page titles | SA-29 | Every page names itself in the browser tab, and a test holds it | S | 6.93 → TASK-403, TASK-404 |
+| L. One total for a series | SA-33 | *Started* uses the series page's total. Changes `etl/views.sql` | S | 6.94 → TASK-405 |
+| M. Small Watch fixes | SA-37 to SA-39, SA-42, SA-46, SA-85, SA-87 to SA-89, SA-91 | Mostly one line of CSS or copy each. SA-42 is the same fault as SA-06 in B | S | 6.95 → TASK-406, TASK-407 |
+| N. Focus clear of the bars | SA-40, SA-55 | A focused control is never behind the top or bottom bar, on any screen | S | 6.96 → TASK-408 |
+| O. Watch rows and record | SA-44, SA-45, SA-86 | The date and the button leave the title its width, and a sheet says its status once. Goes well with G and I | S | 6.97 → TASK-409 |
+| P. Outlines that show | SA-41, SA-43 | Secondary buttons and the status badge get the outline other controls have. SA-41 reaches comics and books, SA-43 books | S | 6.98 → TASK-410 |
+| Q. Small Calibre page fixes | SA-47 to SA-49, SA-100 | Copy, and saying when a list is cut. Do it after or with TASK-263 and TASK-265, which change the same page | S | 6.99 → TASK-411 |
+| R. Small shared fixes | SA-50, SA-51, SA-54, SA-57, SA-98, SA-99 | Mostly one line each. SA-54 reaches every list with a *Sort* or filter menu, and the icon rail's medium menu | S | 6.100 → TASK-412 |
+| S. Tablet layouts | SA-53 | Settings in two columns and a back link on Calibre, as drawn | S | 6.101 → TASK-413 |
+| T. Inbox number and note | SA-56, SA-58 | The navigation counts what the page counts, once its cost is checked, and the note names Watch | S | 6.102 → TASK-414 |
+| U. Wrong publication years | SA-69 | The 11 wrong years corrected, a strange one reported on import, and BC printed | S | 6.103 → TASK-415 |
+| V. Failed saves in the catalog | SA-28, SA-72, SA-76 | What a failed save says and shows. Do it after or with TASK-372, which changes the same calls | S | 6.104 → TASK-416 |
+| W. *Coming out* says where a book is | SA-73, SA-74 | The sheet gives the release date in place of *Someday*, and Add says where a book is in place of a button that does nothing | S | 6.105 → TASK-417 |
+| X. Focus after a save | SA-83, SA-84, SA-93 | A button that goes away hands the keyboard's place on, on every medium, and a test holds it. Comics and books have about ten such buttons. Do it after or with TASK-370 to TASK-372, which change some of the same files | M | 6.106 → TASK-418, TASK-419, TASK-420 |
+| Y. Sheets that fail to load | SA-96 | A sheet that can't load says so where it was pressed, and works again once you're online. Reaches 14 files in comics, books and the navigation, and three on Watch. With A, the first to do | M | 6.107 → TASK-421, TASK-422 |
+| Z. The right loading screen | SA-97 | Opening a page fresh shows its own grey blocks, not the dashboard's. Moves files only; before or with TASK-330 to TASK-332 | S | 6.108 → TASK-423 |
+| AA. A series says one thing | SA-101 | The series page names the next book Progress does, and Progress says when it counts main books only. Goes well with L | S | 6.109 → TASK-424 |
+| AB. Let a note go | SA-95 | A way to remove a jotted note. Needs a roadmap entry first | S | 6.110 → TASK-425 |
+| AC. Adding and undoing | SA-102 to SA-105 | After an *Undo*, adding again works as it did the first time, and a searched issue doesn't ask about typing. Do it after or with TASK-371, TASK-372 and TASK-379, which change the same files | S or M | 6.111 → TASK-426, TASK-427 |
 
 **Decided by the owner, 2026-12-26:** SA-10 says *Start*; SA-11 stays as it is for now; SA-12, comics
 get a *Stopped* group; SA-20, both kinds of row look the same; SA-23, *Place them* shrinks to match; SA-24,

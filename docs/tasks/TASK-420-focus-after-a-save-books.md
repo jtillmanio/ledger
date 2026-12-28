@@ -1,0 +1,84 @@
+---
+id: TASK-420
+title: 6.106 A button that goes away hands the keyboard's place on (3 of 3) — books
+status: Ready
+depends_on: [TASK-418, TASK-372]
+size: M
+model: sonnet
+autonomy: attended
+ui: true
+plan_status: none
+planned_at_commit:
+---
+
+# TASK-420 — 6.106 A button that goes away hands the keyboard's place on (3 of 3) — books
+
+## Goal
+
+On the books screens, planning, finishing or moving one book after another needs no trip back from the top.
+
+## Context
+
+- Roadmap: `docs/05-roadmap.md` § 6.106 (M21; screen audit, batch X). Feature F-45. Its **Check:** is AC-1, verbatim; the owner agrees it by merging or edits it first.
+- **The findings**, in `docs/review/screen-audit.md` §§ *Every watch screen* (SA-84) and *Every screen* (SA-93), checked on `main` at `ef0dad9f`. Each with its *Undo*:
+  - *Finished it* on the dashboard (`ThumbBar.tsx`); *Plan* on *On deck* (`OnDeckRow.tsx`); *Move* on Plan, to a quarter or Someday (`PlanQuarterRows.tsx`, `PlanPicker.tsx`); *Park* in the Library when the book leaves the filtered list (`BookStatus.tsx`); *Got it* on *Collection* when it fails, and the *Undo* of *Want it* (`CollectionList.tsx`).
+  - The headings of *Coming out* (`books/releases/page.tsx`) and *Collection* (`Collection.tsx`) can't take focus, for when the last book goes.
+- Use TASK-418's helper. A move made from a sheet also has the sheet's own return of focus: where the control that opened it has gone, the helper's target wins.
+- On the dashboard no row is left behind: focus goes to the bar's new main button, or the heading.
+- TASK-241 changes `ThumbBar.tsx`, TASK-311 `PlanPicker.tsx`, TASK-321 `CollectionList.tsx`, `BookStatus.tsx` and `Collection.tsx`.
+
+## Acceptance criteria
+
+- [ ] AC-1 (roadmap **Check:**, verbatim ; this part proves the books clauses, TASK-418 and TASK-419 the rest):
+(proposed; the owner agrees it by merging or edits it first)
+in the browser (0.11), with the keyboard: after each press below, and after its
+*Undo*, focus is on the next row's same control, or on the list's heading or tab
+when no row is left, and never on nothing. Watch: moving, placing and removing
+in a franchise; marking a season; a view's *Remove*, *Put back* and *Delete*;
+adding a person's other work. Comics: *+ Up next* and *Read next*, and the last
+run off *Your queue*. Shared: the last row of the Inbox and of Parked. Books:
+*Finished it*, *Plan*, *Move*, *Park*, *Got it* and *Want it*, and the last book
+of *Coming out* and *Collection*.
+- [ ] AC-2: Given three books *On deck*, planning each with the keyboard needs no Tab past the next row's *Plan*.
+- [ ] AC-3: Given a book moved to another quarter on Plan, focus goes to the next book in the quarter it left; after *Undo*, to the book that came back.
+- [ ] AC-4: Given a refused *Got it*, focus is on that row's *Got it*.
+- [ ] AC-5: Given the last book gone from *Coming out* or *Collection*, focus is on the heading, and after *Undo* on the row that came back.
+- [ ] AC-6: The changed lists meet the UX floor (`docs/04-design.md` § 10); screenshots at each `ui.viewports` width.
+
+## Out of scope
+
+- *Finished* on Status, which already hands focus on.
+- Reordering by drag.
+
+## Files likely touched
+
+- `src/components/ThumbBar.tsx`, `src/components/OnDeckRow.tsx`, `src/components/PlanQuarterRows.tsx`, `src/components/PlanPicker.tsx`, `src/components/BookStatus.tsx`, `src/components/CollectionList.tsx`
+- `src/components/Collection.tsx`, `src/app/books/releases/page.tsx`
+
+## Verification
+
+- Automated: `test/e2e/on-deck-next.spec.ts`, `test/e2e/plan-quarters.spec.ts`, `test/e2e/collection.spec.ts`, `test/e2e/releases.spec.ts`, `test/e2e/thumb-bar.spec.ts`.
+- Manual: on Status → *Up next*, press *Plan* on two books in a row with the keyboard → expected: no Tab needed in between but the row's own.
+
+## Follow-ups
+
+_Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+## Plan
+
+_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+
+## Review log
+
+_Filled by /implement-task. One line per round._
+
+## Blocked
+
+_Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
+
+## Metrics
+
+- Verify rounds:
+- Review rounds:
+- First-pass AC FAILs:
+- Plan revisions after approval:
