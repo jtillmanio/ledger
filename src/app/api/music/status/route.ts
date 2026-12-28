@@ -3,6 +3,7 @@ import {
   RefusedAlbum, albumParam, isMusicChange, isTrackMark, saveAlbumStatus, saveTrackMark, trackParam, undoMusicStatus,
   type AlbumInput,
 } from "@/db/music-writes";
+import { bad, jsonBody, jsonValue } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { isDay } from "@/lib/finish-date";
 import { isRating } from "@/lib/rating";
@@ -27,7 +28,7 @@ export const runtime = "nodejs";
  */
 export async function POST(req: Request) {
   if (!(await apiUserId())) return unauthorized();
-  const body = await req.json().catch(() => null);
+  const body = await jsonValue(req);
   if (typeof body !== "object" || body === null) return bad("the body is a JSON object");
   const { albumId: album, trackId: track, status, listenedOn, rating, notes } = body as Record<string, unknown>;
   if ((album === undefined) === (track === undefined)) return bad("send one of albumId or trackId");
@@ -65,15 +66,10 @@ async function markTrack(track: unknown, body: Record<string, unknown>) {
 
 export async function DELETE(req: Request) {
   if (!(await apiUserId())) return unauthorized();
-  const body = await req.json().catch(() => null);
-  const change = typeof body === "object" && body !== null ? (body as Record<string, unknown>).change : undefined;
+  const { change } = await jsonBody(req);
   if (!isMusicChange(change)) return bad("change is a music status write's answer");
   if (!(await undoMusicStatus(change))) {
     return NextResponse.json({ error: "Couldn't undo. Something has changed since." }, { status: 409 });
   }
   return NextResponse.json({ ok: true });
-}
-
-function bad(error: string) {
-  return NextResponse.json({ error }, { status: 400 });
 }

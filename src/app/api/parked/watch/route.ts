@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { RefusedWatch, isRemoveChange, removeParkedTitle, undoRemoveParkedTitle } from "@/db/watch-writes";
+import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 
 export const runtime = "nodejs";
@@ -16,8 +17,7 @@ export const runtime = "nodejs";
  */
 export async function POST(req: Request) {
   if (!(await apiUserId())) return unauthorized();
-  const body = await req.json().catch(() => null);
-  const titleId = typeof body === "object" && body !== null ? (body as Record<string, unknown>).titleId : undefined;
+  const { titleId } = await jsonBody(req);
   if (typeof titleId !== "string" || titleId === "") return bad("titleId names a title");
   let change;
   try {
@@ -32,15 +32,10 @@ export async function POST(req: Request) {
 
 export async function DELETE(req: Request) {
   if (!(await apiUserId())) return unauthorized();
-  const body = await req.json().catch(() => null);
-  const change = typeof body === "object" && body !== null ? (body as Record<string, unknown>).change : undefined;
+  const { change } = await jsonBody(req);
   if (!isRemoveChange(change)) return bad("change is an Off the watchlist answer");
   if (!(await undoRemoveParkedTitle(change))) {
     return NextResponse.json({ error: "This title has changed since." }, { status: 409 });
   }
   return NextResponse.json({ ok: true });
-}
-
-function bad(error: string) {
-  return NextResponse.json({ error }, { status: 400 });
 }

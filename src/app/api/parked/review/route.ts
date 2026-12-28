@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { markParkedReviewed, undoParkedReviewed, type ParkedReviewChange } from "@/db/writes";
+import { bad, jsonValue } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { isDay } from "@/lib/finish-date";
 
@@ -20,22 +21,14 @@ export async function POST() {
 export async function DELETE(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return bad("send JSON");
-  }
+  const body = await jsonValue(req);
+  if (body === undefined) return bad("send JSON");
   const change = (body as { change?: unknown } | null)?.change;
   if (!validChange(change)) return bad("change is a Done reviewing's answer");
   if (!(await undoParkedReviewed(userId, change))) {
     return NextResponse.json({ error: "The review has changed since." }, { status: 409 });
   }
   return NextResponse.json({ ok: true });
-}
-
-function bad(error: string) {
-  return NextResponse.json({ error }, { status: 400 });
 }
 
 function validChange(c: unknown): c is ParkedReviewChange {

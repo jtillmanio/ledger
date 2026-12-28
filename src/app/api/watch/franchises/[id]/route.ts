@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { MAX_FIELD } from "@/lib/book-parse";
 import {
@@ -29,9 +30,8 @@ type Params = { params: Promise<{ id: string }> };
 export async function PATCH(req: Request, { params }: Params) {
   if (!(await apiUserId())) return unauthorized();
   const { id } = await params;
-  const body = await req.json().catch(() => null);
-  const ask = isText(id) ? parse(body) : undefined;
-  if (!ask) return NextResponse.json({ error: USAGE }, { status: 400 });
+  const ask = isText(id) ? parse(await jsonBody(req)) : undefined;
+  if (!ask) return bad(USAGE);
 
   try {
     const change = ask.kind === "name" ? await renameFranchise(id, ask.name)
@@ -40,7 +40,7 @@ export async function PATCH(req: Request, { params }: Params) {
     if (!change) return NextResponse.json({ error: "no such franchise, parent or title" }, { status: 404 });
     return NextResponse.json({ ok: true, change });
   } catch (e) {
-    if (e instanceof RefusedFranchise) return NextResponse.json({ error: e.message }, { status: 400 });
+    if (e instanceof RefusedFranchise) return bad(e.message);
     throw e;
   }
 }
@@ -56,9 +56,7 @@ type Ask =
 const isPosition = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 10_000;
 
 /** The write a body asks for, or undefined when it names none, or more than one. */
-function parse(body: unknown): Ask | undefined {
-  if (!body || typeof body !== "object" || Array.isArray(body)) return undefined;
-  const b = body as Record<string, unknown>;
+function parse(b: Record<string, unknown>): Ask | undefined {
   const keys = Object.keys(b);
   if (keys.length === 1 && keys[0] === "name") {
     const name = typeof b.name === "string" ? franchiseName(b.name) : "";

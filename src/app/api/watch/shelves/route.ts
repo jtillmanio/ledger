@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { MAX_ID } from "@/lib/book-add";
 import { MAX_FIELD } from "@/lib/book-parse";
@@ -42,9 +43,8 @@ export async function GET() {
 export async function POST(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const body = await req.json().catch(() => null);
-  const ask = parse(body);
-  if (!ask) return bad();
+  const ask = parse(await jsonBody(req));
+  if (!ask) return bad(USAGE);
 
   if (ask.kind === "create") {
     const made = await createTitleShelf(userId, ask.name);
@@ -66,9 +66,9 @@ export async function POST(req: Request) {
 export async function PATCH(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const body = await req.json().catch(() => null);
-  const change = isRecord(body) && Object.keys(body).length === 1 ? parseChange(body.undo) : undefined;
-  if (!change) return bad();
+  const body = await jsonBody(req);
+  const change = Object.keys(body).length === 1 ? parseChange(body.undo) : undefined;
+  if (!change) return bad(USAGE);
   const undone = await undoAddTitles(userId, change);
   if (undone === null) return NextResponse.json({ error: "No such shelf." }, { status: 404 });
   if (!undone) {
@@ -93,8 +93,7 @@ const named = (v: unknown) => {
   return name.length <= MAX_FIELD ? name : "";
 };
 
-function parse(body: unknown): Ask | undefined {
-  if (!isRecord(body)) return undefined;
+function parse(body: Record<string, unknown>): Ask | undefined {
   if (keys(body, "name")) {
     const name = named(body.name);
     return name ? { kind: "create", name } : undefined;
@@ -123,9 +122,5 @@ function taken(name: string) {
   return NextResponse.json({ reason: "taken", error: `You already have a shelf called ${name}.` }, { status: 409 });
 }
 
-function bad() {
-  return NextResponse.json({
-    error: `the body is { name } (1 to ${MAX_FIELD} characters), { titleIds, shelfId } or { titleIds, newShelf }, `
-      + `1 to ${MAX_TITLES} ids, or { undo: change }`,
-  }, { status: 400 });
-}
+const USAGE = `the body is { name } (1 to ${MAX_FIELD} characters), { titleIds, shelfId } or { titleIds, newShelf }, `
+  + `1 to ${MAX_TITLES} ids, or { undo: change }`;

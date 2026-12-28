@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import {
   RELEASE_TYPES, RefusedFollow, followArtist, isFollowChange, releaseTypes, undoFollow, type FollowInput,
 } from "@/db/music-writes";
+import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { noteId } from "@/lib/inbox";
 import { outsideFailure } from "@/lib/outside";
@@ -33,7 +34,7 @@ const MBID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export async function POST(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const input = parseFollow(await req.json().catch(() => null));
+  const input = parseFollow(await jsonBody(req));
   if (!input) {
     return bad(`send { mbid, types?, note? }: mbid an artist's MusicBrainz id; types one or more of ${RELEASE_TYPES.join(", ")}, `
       + "each once; note an inbox note's id");
@@ -52,8 +53,7 @@ export async function POST(req: Request) {
 export async function DELETE(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const body = await req.json().catch(() => null);
-  const change = typeof body === "object" && body !== null ? (body as Record<string, unknown>).change : undefined;
+  const { change } = await jsonBody(req);
   if (!isFollowChange(change)) return bad("change is a follow's answer");
   if (!(await undoFollow(userId, change))) {
     return NextResponse.json({ error: "Couldn't undo. Something has changed since." }, { status: 409 });
@@ -61,13 +61,8 @@ export async function DELETE(req: Request) {
   return NextResponse.json({ ok: true });
 }
 
-function bad(error: string) {
-  return NextResponse.json({ error }, { status: 400 });
-}
-
-function parseFollow(raw: unknown): FollowInput | null {
-  if (typeof raw !== "object" || raw === null) return null;
-  const { mbid, types, note } = raw as Record<string, unknown>;
+function parseFollow(body: Record<string, unknown>): FollowInput | null {
+  const { mbid, types, note } = body;
   if (typeof mbid !== "string" || !MBID.test(mbid)) return null;
   const kept = types === undefined ? undefined : releaseTypes(types);
   if (types !== undefined && !kept) return null;

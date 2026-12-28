@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { MAX_ID } from "@/lib/book-add";
 import {
@@ -37,8 +38,7 @@ export async function PATCH(req: Request, { params }: Params) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
   const shelfId = await shelfOf(params);
-  const body = await req.json().catch(() => null);
-  const ask = shelfId ? parse(body, shelfId) : undefined;
+  const ask = shelfId ? parse(await jsonBody(req), shelfId) : undefined;
   if (!shelfId || !ask) {
     return bad("the body is one of { description }, { titleId, note }, { titleId, to }, { titleId, remove: true } or "
       + `{ undo: change }, a note or description at most ${MAX_TEXT} characters and to a position, 1 or more`);
@@ -102,9 +102,7 @@ const keys = (o: Record<string, unknown>, ...names: string[]) =>
   Object.keys(o).length === names.length && names.every((k) => k in o);
 
 /** The write a body asks for, or undefined when it names none, or more than one. */
-function parse(body: unknown, shelfId: string): Ask | undefined {
-  if (!body || typeof body !== "object" || Array.isArray(body)) return undefined;
-  const b = body as Record<string, unknown>;
+function parse(b: Record<string, unknown>, shelfId: string): Ask | undefined {
   if (keys(b, "description")) return isText(b.description) ? { kind: "description", text: b.description } : undefined;
   if (keys(b, "titleId", "note")) return isId(b.titleId) && isText(b.note) ? { kind: "note", titleId: b.titleId, text: b.note } : undefined;
   if (keys(b, "titleId", "to")) {
@@ -150,10 +148,6 @@ async function shelfOf(params: Params["params"]): Promise<string | null> {
   } catch {
     return null;
   }
-}
-
-function bad(error: string) {
-  return NextResponse.json({ error }, { status: 400 });
 }
 
 function notFound(error: string) {
