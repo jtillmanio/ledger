@@ -1,0 +1,101 @@
+name: Lane issues
+
+# How a lane of tasks reaches the owner's phone (D-287; the rules:
+# docs/AUTO-MERGE.md § Asking the owner; the code: scripts/lane-issues.mjs).
+# It writes as the merge app: GitHub doesn't notify you about what your own
+# account does, and `gh` on the PC is the owner's account.
+#
+#   ask     started by the lane script (`gh workflow run`), so the app's key
+#           never leaves GitHub: opens one `needs-you` issue
+#   watch   every half hour: an issue for a lane that stopped checking in, and
+#           the daily digest, on the first run after 8:00 New York time
+#
+# A step's environment is printed in the log, and the log is public, as the
+# issue is. The lane script checks the text for secrets before it starts this.
+on:
+  workflow_dispatch:
+    inputs:
+      key:
+        description: "Names the question, so that it is asked once. Empty: watch"
+        required: false
+        type: string
+      title:
+        required: false
+        type: string
+      body:
+        required: false
+        type: string
+      reply:
+        description: "Whether a lane waits for the answer"
+        required: false
+        type: boolean
+        default: true
+  schedule:
+    - cron: "23,53 * * * *"
+  # A pull request that changes this tries its own version, and posts nothing.
+  pull_request:
+    paths:
+      - .github/workflows/lane-issues.yml
+      - scripts/lane-issues.mjs
+      - scripts/lib/lane-issues.mjs
+      - scripts/lib/gh.mjs
+
+# One at a time per question: two at once could both open it.
+concurrency:
+  group: lane-issues-${{ github.event_name == 'pull_request' && github.ref || inputs.key || 'watch' }}
+
+permissions: {}
+
+jobs:
+  post:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.AUTO_MERGE == 'report' || vars.AUTO_MERGE == 'on')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v7
+        timeout-minutes: 2
+        with: { ref: main, persist-credentials: false }
+      - name: Sign in as the merge app
+        id: app
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.MERGE_APP_ID }}
+          private-key: ${{ secrets.MERGE_APP_KEY }}
+          permission-issues: write
+      - name: Ask the owner
+        if: inputs.key != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APP_TOKEN: ${{ steps.app.outputs.token }}
+          KEY: ${{ inputs.key }}
+          TITLE: ${{ inputs.title }}
+          BODY: ${{ inputs.body }}
+          REPLY: ${{ inputs.reply }}
+        run: node scripts/lane-issues.mjs ask --post
+      - name: Check on the lanes, and send the digest when it is due
+        if: inputs.key == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APP_TOKEN: ${{ steps.app.outputs.token }}
+        run: node scripts/lane-issues.mjs watch --post
+
+  try:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v7
+        timeout-minutes: 2
+        with: { persist-credentials: false }
+      - name: Check on the lanes, posting nothing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/lane-issues.mjs watch

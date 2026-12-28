@@ -10,9 +10,9 @@
 //
 // It reads a pull request's files as text and never runs them. It merges the
 // exact commit it judged, so a push that lands in between makes the merge fail.
-import { spawnSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { driftVerdict } from "./lib/branch-drift.mjs";
+import { api, pages, repoName, run } from "./lib/gh.mjs";
 import { GATE_CHECK, LABELS, PATCH_ID, changedSince, currentChecks, describe, mainConclusion, newestReview, reviewRan, taskFile, verdict } from "./lib/merge-gate.mjs";
 
 const args = process.argv.slice(2);
@@ -24,35 +24,10 @@ if (mode === "on" && !process.env.MERGE_TOKEN) {
   process.exit(2);
 }
 
-const MAX = 256 * 1024 * 1024;
-function run(cmd, cmdArgs, options = {}) {
-  const r = spawnSync(cmd, cmdArgs, { encoding: "utf8", maxBuffer: MAX, ...options });
-  if (r.error) throw new Error(`${cmd}: ${r.error.message}`);
-  return r;
-}
 function git(gitArgs, options) {
   const r = run("git", gitArgs, options);
   if (r.status !== 0) throw new Error(`git ${gitArgs.slice(0, 3).join(" ")}: ${r.stderr.trim()}`);
   return r.stdout;
-}
-/** A GitHub API call: `body` is sent as JSON, `token` replaces the default one. */
-function api(path, { method = "GET", body, token } = {}) {
-  const r = run("gh", ["api", "--method", method, path, ...(body ? ["--input", "-"] : [])], {
-    input: body ? JSON.stringify(body) : undefined,
-    env: token ? { ...process.env, GH_TOKEN: token } : process.env,
-  });
-  if (r.status !== 0) throw new Error(`${method} ${path}: ${r.stderr.trim() || r.stdout.trim()}`);
-  return r.stdout.trim() ? JSON.parse(r.stdout) : null;
-}
-/** Every page of a list, by page number. `key` names the list inside an object answer. */
-function pages(path, key) {
-  const all = [];
-  for (let page = 1; ; page++) {
-    const answer = api(`${path}${path.includes("?") ? "&" : "?"}per_page=100&page=${page}`);
-    const list = key ? answer[key] : answer;
-    all.push(...list);
-    if (list.length < 100) return all;
-  }
 }
 
 const lines = (s) => s.split("\n").filter(Boolean);
@@ -188,7 +163,7 @@ function merge(repo, pr) {
 }
 
 function main() {
-  const repo = process.env.GITHUB_REPOSITORY ?? run("gh", ["repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"]).stdout.trim();
+  const repo = repoName();
   const prs = only ? [api(`repos/${repo}/pulls/${only}`)] : pages(`repos/${repo}/pulls?state=open&base=main&sort=created&direction=asc`);
   const mainRuns = (event) => api(`repos/${repo}/actions/workflows/ci.yml/runs?branch=main&status=completed&event=${event}&per_page=30`).workflow_runs;
   const mainCi = mainConclusion([...mainRuns("push"), ...mainRuns("schedule")], repo);

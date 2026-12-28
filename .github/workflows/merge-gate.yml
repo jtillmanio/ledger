@@ -28,6 +28,7 @@ on:
       - .github/workflows/merge-gate.yml
       - scripts/merge-gate.mjs
       - scripts/lib/merge-gate.mjs
+      - scripts/lib/gh.mjs
 
 concurrency:
   group: merge-gate-${{ github.event_name == 'pull_request' && github.ref || 'main' }}

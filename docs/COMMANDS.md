@@ -32,6 +32,8 @@ npm run drift               # before merging a PR that is behind main: "merge as
                             # checking it out; `-- --base <ref> --no-fetch` works offline
 node scripts/merge-gate.mjs # what the merge gate says of every open PR (docs/AUTO-MERGE.md), changing nothing;
                             # add a number for one PR
+node scripts/lane-issues.mjs watch
+                            # which lanes have gone quiet, and what the next digest would say, posting nothing
 node scripts/claude-review.mjs prompt <PR number> --report
                             # the prompt that has Claude review a merged PR against today's code and post nothing
                             # (D-278); without --report it is the one claude-pr-review.yml sends. `check` is the
