@@ -34,5 +34,13 @@ export function readTasks(tasks: TaskChange[]): {
   finishes: { name: string; id: string; title: string; lane: string; merge: string; planStatus: string; status: string }[];
   owner: string[];
 };
+export const REVIEW_STEP: string;
+export function currentChecks<C extends { check_suite?: { id: number } | null }>(
+  checkRuns: C[],
+  workflowRuns: { id: number; workflow_id: number; event: string; conclusion: string | null; check_suite_id: number }[],
+): C[];
+export function reviewRan(jobs: { name: string; steps?: { name: string; conclusion: string | null }[] }[]): boolean;
+type OpenPull = { state: string; title: string; draft: boolean; head: { sha: string }; base: { ref: string }; labels: { name: string }[] };
+export function changedSince(judged: OpenPull, now: OpenPull): string | null;
 export function verdict(input: GateInput): Verdict;
 export function describe(v: Verdict, mode: string): { title: string; summary: string };

@@ -88,10 +88,20 @@ const ADDS = [
   /^COMMENT ON\b/i,
 ];
 
-/** The statements of a migration that do more than add. */
+/** What a statement does, without what it says in strings and parentheses: `ALTER TABLE a ADD CONSTRAINT b CHECK`. */
+function actions(statement) {
+  let s = statement.replace(/'(?:[^']|'')*'/g, "''");
+  for (let was = ""; was !== s; ) {
+    was = s;
+    s = s.replace(/\([^()]*\)/g, "");
+  }
+  return s;
+}
+
+/** The statements of a migration that do more than add. An ALTER TABLE with several actions has to add in each. */
 export function notAdditive(sql) {
   return sqlStatements(sql).filter(
-    (s) => UNREADABLE.test(s) || !ADDS.some((re) => re.test(s)) || (/^ALTER TABLE/i.test(s) && /,\s*(DROP|RENAME|ALTER|SET)\b/i.test(s)) || /\bAS SELECT\b/i.test(s),
+    (s) => UNREADABLE.test(s) || !ADDS.some((re) => re.test(s)) || (/^ALTER TABLE/i.test(s) && /,(?!\s*ADD (COLUMN|CONSTRAINT)\b)/i.test(actions(s))) || /\bAS SELECT\b/i.test(s),
   );
 }
 
@@ -179,6 +189,41 @@ export function readTasks(tasks) {
   return { finishes, owner };
 }
 const pick = (fm) => ({ title: fm.title ?? "", lane: fm.lane ?? "", merge: fm.merge || OWNER, planStatus: fm.plan_status ?? "none", status: fm.status ?? "" });
+
+/**
+ * The check runs that count, of those on a commit: only each workflow's newest
+ * run's. Adding a label starts CI again on the same commit and cancels the run
+ * before it, whose red marks stay there for good. A run that skipped itself
+ * replaces nothing.
+ *   checkRuns  GitHub's check runs; workflowRuns  its workflow runs on the commit
+ */
+export function currentChecks(checkRuns, workflowRuns) {
+  const newest = new Map();
+  for (const r of workflowRuns) {
+    const key = `${r.workflow_id} ${r.event}`;
+    if (r.conclusion !== "skipped" && !(newest.get(key)?.id > r.id)) newest.set(key, r);
+  }
+  const replaced = new Set(workflowRuns.filter((r) => newest.has(`${r.workflow_id} ${r.event}`) && newest.get(`${r.workflow_id} ${r.event}`) !== r).map((r) => r.check_suite_id));
+  return checkRuns.filter((c) => !replaced.has(c.check_suite?.id));
+}
+
+/** The review workflow's step that fails unless Claude read the change. Without the Claude token the job skips it and is green. */
+export const REVIEW_STEP = "Check the review ran";
+/** Whether a review run's jobs show that Claude reviewed. */
+export function reviewRan(jobs) {
+  return jobs.some((j) => j.name === "review" && (j.steps ?? []).some((s) => s.name === REVIEW_STEP && s.conclusion === "success"));
+}
+
+/** Why a pull request, read again just before its merge, is no longer the one that was judged; null when it is. */
+export function changedSince(judged, now) {
+  if (now.state !== "open") return "it was closed";
+  if (now.head.sha !== judged.head.sha) return "it got a new push";
+  if (now.base.ref !== judged.base.ref) return "its base changed";
+  if (now.title !== judged.title) return "its title changed";
+  if (now.draft) return "it became a draft";
+  if (now.labels.some((l) => l.name === LABELS.hold)) return "it got the label hold";
+  return null;
+}
 
 /** Checks that must be there and green, by name. `review` is judged on its own. */
 const REQUIRED = ["check", "Vercel"];

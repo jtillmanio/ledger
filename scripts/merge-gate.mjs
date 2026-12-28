@@ -13,7 +13,7 @@
 import { spawnSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { driftVerdict } from "./lib/branch-drift.mjs";
-import { GATE_CHECK, LABELS, describe, taskFile, verdict } from "./lib/merge-gate.mjs";
+import { GATE_CHECK, LABELS, changedSince, currentChecks, describe, reviewRan, taskFile, verdict } from "./lib/merge-gate.mjs";
 
 const args = process.argv.slice(2);
 const only = args.find((a) => /^\d+$/.test(a));
@@ -77,13 +77,14 @@ function reviewState(repo, branch, head) {
   if (!newest) return { state: "none" };
   if (newest.status !== "completed") return { state: "running" };
   if (newest.conclusion !== "success") return { state: "failed" };
+  if (!reviewRan(pages(`repos/${repo}/actions/runs/${newest.id}/jobs`, "jobs"))) return { state: "none" };
   if (newest.head_sha === head) return { state: "covers" };
   if (run("git", ["fetch", "--quiet", "origin", newest.head_sha]).status !== 0) return { state: "stale" };
   return { state: codeChange(newest.head_sha) === codeChange(head) ? "covers" : "stale" };
 }
 
 function checksOn(repo, sha) {
-  const runs = pages(`repos/${repo}/commits/${sha}/check-runs?filter=latest`, "check_runs");
+  const runs = currentChecks(pages(`repos/${repo}/commits/${sha}/check-runs?filter=latest`, "check_runs"), pages(`repos/${repo}/actions/runs?head_sha=${sha}`, "workflow_runs"));
   const statuses = pages(`repos/${repo}/commits/${sha}/status`, "statuses");
   // The review is judged by reviewState. The gate's own jobs run on a PR that changes the gate.
   const skip = new Set(["review", "gate", "try", GATE_CHECK]);
@@ -203,9 +204,14 @@ function main() {
       line = `### #${pr.number} ${pr.title}\n\n**${words.title}**\n\n${words.summary}\n`;
       if (post && pr.state === "open") report(repo, pr.head.sha, own, words);
       if (mode === "on" && result.merge && pr.state === "open") {
-        merge(repo, pr);
-        unreviewed++;
-        line += "\nMerged.\n";
+        // Judging the ones before it took a while: read it again, for a hold label above all.
+        const changed = changedSince(pr, api(`repos/${repo}/pulls/${pr.number}`));
+        if (changed) line += `\nNot merged: ${changed} while the gate ran. The next run judges it again.\n`;
+        else {
+          merge(repo, pr);
+          unreviewed++;
+          line += "\nMerged.\n";
+        }
       }
     } catch (e) {
       failed++;

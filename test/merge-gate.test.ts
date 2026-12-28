@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
-  UNREVIEWED_LIMIT, checks, criteria, describe as inWords, filesLevel, notAdditive, pathLevel, readTasks, sqlStatements, verdict, viewsBeyond,
+  REVIEW_STEP, UNREVIEWED_LIMIT, changedSince, checks, criteria, currentChecks, describe as inWords, filesLevel, notAdditive, pathLevel, readTasks, reviewRan, sqlStatements, verdict, viewsBeyond,
   type GateInput, type TaskChange,
 } from "../scripts/lib/merge-gate.mjs";
 
@@ -75,10 +75,16 @@ describe("a migration that only adds", () => {
 
   it.each([
     `ALTER TABLE "b" DROP COLUMN "c"`, `ALTER TABLE "b" DROP CONSTRAINT "k"`, `DROP TABLE "b"`, `DROP VIEW v`, `ALTER TABLE "b" RENAME COLUMN "c" TO "d"`,
-    `ALTER TABLE "b" ALTER COLUMN "c" SET DATA TYPE text`, `ALTER TABLE "b" ADD COLUMN "d" text, DROP COLUMN "c"`, `UPDATE "b" SET "c" = now()`,
+    `ALTER TABLE "b" ALTER COLUMN "c" SET DATA TYPE text`, `ALTER TABLE "b" ADD COLUMN "d" text, DROP COLUMN "c"`, `ALTER TABLE "b" ADD COLUMN "d" int, DISABLE TRIGGER ALL`,
+    `ALTER TABLE "b" ADD COLUMN "d" int, OWNER TO x`, `UPDATE "b" SET "c" = now()`,
     `INSERT INTO "b" VALUES (1)`, `DELETE FROM "b"`, `CREATE TABLE "d" AS SELECT * FROM "b"`, `DO $$ BEGIN PERFORM 1; END $$`,
   ])("stops %s", (sql) => {
     expect(notAdditive(`${sql};`)).not.toEqual([]);
+  });
+
+  it("lets one ALTER TABLE add several things, whatever its parentheses and strings hold", () => {
+    expect(notAdditive(`ALTER TABLE "b" ADD COLUMN "d" numeric(10, 2) DEFAULT 1, ADD CONSTRAINT "k" CHECK (num_nonnulls("c", ("d")) = 1);
+      ALTER TABLE "b" ADD COLUMN "e" text DEFAULT 'a, b (';`)).toEqual([]);
   });
 
   it("agrees with the repo's own history: 0052 only adds, 0061 fills in rows, 0056 drops a constraint", () => {
@@ -158,6 +164,38 @@ describe("what a pull request does to task files", () => {
     expect(criteria(task({}, "- [x] AC-1: a"))).toBe(criteria(task({}, "- [ ] AC-1: a")));
     expect(checks("- ☐ 1.1 A\n  **Check:** one\n  two.\n\nmore\n**Check:** b")).toEqual(["**Check:** one two.", "**Check:** b"]);
     expect(checks(readFileSync("docs/05-roadmap.md", "utf8")).length).toBeGreaterThan(100);
+  });
+});
+
+describe("what the script reads from GitHub", () => {
+  const run = (id: number, conclusion: string | null, over = {}) => ({ id, workflow_id: 1, event: "pull_request", conclusion, check_suite_id: id * 10, ...over });
+  const check = (name: string, suite: number) => ({ name, check_suite: { id: suite } });
+
+  it("a run that a label restarted leaves no red mark: only each workflow's newest run counts", () => {
+    const all = [check("tests", 10), check("tests", 20), check("link", 30), check("other app", 99)];
+    const runs = [run(2, null), run(1, "cancelled"), run(3, "success", { workflow_id: 2 })];
+    expect(currentChecks(all, runs)).toEqual([check("tests", 20), check("link", 30), check("other app", 99)]);
+    // The newest one counts when it is the red one, and a run that skipped itself replaces nothing.
+    expect(currentChecks([check("tests", 10), check("tests", 20)], [run(1, "success"), run(2, "failure")])).toEqual([check("tests", 20)]);
+    expect(currentChecks([check("tests", 10)], [run(1, "failure"), run(2, "skipped")])).toEqual([check("tests", 10)]);
+  });
+
+  it("a review job that skipped Claude for want of its token is no review", () => {
+    const job = (conclusion: string) => [{ name: "review", steps: [{ name: "Set up job", conclusion: "success" }, { name: REVIEW_STEP, conclusion }] }];
+    expect(reviewRan(job("success"))).toBe(true);
+    expect(reviewRan(job("skipped"))).toBe(false);
+    expect(reviewRan([])).toBe(false);
+    expect(readFileSync(".github/workflows/claude-pr-review.yml", "utf8")).toContain(`- name: ${REVIEW_STEP}`);
+  });
+
+  it("notices what changed while the gate ran", () => {
+    const pull = { state: "open", title: "task 6.99: a", draft: false, head: { sha: "a" }, base: { ref: "main" }, labels: [{ name: "review:again" }] };
+    expect(changedSince(pull, { ...pull })).toBeNull();
+    expect(changedSince(pull, { ...pull, labels: [{ name: "hold" }] })).toBe("it got the label hold");
+    expect(changedSince(pull, { ...pull, draft: true })).toBe("it became a draft");
+    expect(changedSince(pull, { ...pull, head: { sha: "b" } })).toBe("it got a new push");
+    expect(changedSince(pull, { ...pull, base: { ref: "x" } })).toBe("its base changed");
+    expect(changedSince(pull, { ...pull, state: "closed" })).toBe("it was closed");
   });
 });
 
