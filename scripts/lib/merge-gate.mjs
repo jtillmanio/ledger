@@ -1,0 +1,244 @@
+// Whether a pull request may merge itself, as pure functions (D-287). The rules
+// are docs/AUTO-MERGE.md; this is their code. scripts/merge-gate.mjs feeds it
+// the real pull request; test/merge-gate.test.ts feeds it fixtures.
+//
+// Everything fails toward the owner: a path no rule names, a file that can't be
+// read and a check that can't be found all mean "not by itself".
+import { stripSqlComments } from "./migrations.mjs";
+
+/** How many self-merged pull requests may wait for the owner's look. */
+export const UNREVIEWED_LIMIT = 8;
+export const LABELS = { hold: "hold", unreviewed: "unreviewed" };
+/** The gate's own check run, which never counts as one that has to pass. */
+export const GATE_CHECK = "merge-gate";
+
+const OWNER = "owner";
+
+/** First match wins. A level, or "owner" with the reason the owner is told. */
+const PATHS = [
+  // The rules, and what decides a merge.
+  [/^(CLAUDE\.md|\.claude\/.*)$/, OWNER, "the rules Claude works by"],
+  [/^docs\/(AUTO-MERGE|GIT-PR)\.md$/, OWNER, "the merge rules"],
+  [/^docs\/review\/decisions\.md$/, OWNER, "the decisions log"],
+  [/^\.github\//, OWNER, "a workflow"],
+  // Sign-in.
+  [/^src\/(proxy|lib\/auth)\.ts$/, OWNER, "sign-in"],
+  [/^src\/app\/(api\/)?login\//, OWNER, "sign-in"],
+  // The database. Before src/db/ and etl/.
+  [/^drizzle\/down\//, OWNER, "a migration that drops or retypes something"],
+  [/^drizzle\//, 4],
+  [/^src\/db\/schema\.ts$/, 4],
+  [/^etl\/views\.sql$/, 4],
+  [/^etl\/test_[^/]+$/, 1],
+  [/^etl\//, OWNER, "the ETL"],
+  [/^(seed|backups)\//, OWNER, "data"],
+  // Tests and docs.
+  [/^test\//, 1],
+  [/^docs\//, 1],
+  // Screens and code.
+  [/^src\/app\/api\//, 2],
+  [/^src\/(lib|db)\//, 2],
+  [/^src\/(app|components)\//, 3],
+  [/^public\//, 3],
+  [/^design\/mockups(\.html|-index\.md)$/, 3],
+  // The scripts that only print something for a session. Every other script builds, migrates, releases, backs up,
+  // tests or decides a merge.
+  [/^scripts\/((screen|task)\.(sh|ps1)|(lib\/)?mockups-index(\.d)?\.m[jt]s)$/, 2],
+  [/^scripts\//, OWNER, "a script that builds, tests, migrates or releases"],
+];
+
+/** `{ level, why }` for one path: 1 to 4, or "owner" and why. */
+export function pathLevel(path) {
+  const hit = PATHS.find(([re]) => re.test(path));
+  if (hit) return { level: hit[1], why: hit[2] ?? null };
+  return { level: OWNER, why: path.includes("/") ? "a path the levels don't name" : "a dependency or config file" };
+}
+
+/** The pull request's level: the highest of its paths, and the paths only the owner merges. */
+export function filesLevel(files) {
+  const all = files.map((path) => ({ path, ...pathLevel(path) }));
+  return {
+    level: all.reduce((max, f) => (f.level === OWNER ? max : Math.max(max, f.level)), 0),
+    owner: all.filter((f) => f.level === OWNER).map(({ path, why }) => ({ path, why })),
+  };
+}
+
+/** Statements that only add to the database. Anything else is the owner's, a backfill included. */
+const ADDS = [
+  /^CREATE TABLE\b/i,
+  /^CREATE (UNIQUE )?INDEX\b/i,
+  /^CREATE (TYPE|SEQUENCE)\b/i,
+  /^ALTER TYPE \S+ ADD VALUE\b/i,
+  /^ALTER TABLE (ONLY )?\S+ ADD (COLUMN|CONSTRAINT)\b/i,
+  /^COMMENT ON\b/i,
+];
+
+/** The statements of a migration that do more than add. */
+export function notAdditive(sql) {
+  return stripSqlComments(sql)
+    .split(";")
+    .map((s) => s.replace(/\s+/g, " ").trim())
+    .filter(Boolean)
+    .filter((s) => !ADDS.some((re) => re.test(s)) || (/^ALTER TABLE/i.test(s) && /,\s*(DROP|RENAME|ALTER|SET)\b/i.test(s)) || /\bAS SELECT\b/i.test(s));
+}
+
+const unix = (text) => text.replaceAll("\r\n", "\n");
+
+/** A task file's front matter, comments stripped as lib-tasks.ps1 strips them. */
+export function frontMatter(text) {
+  const block = /^---\n([\s\S]*?)\n---/.exec(unix(text))?.[1] ?? "";
+  return Object.fromEntries(
+    [...block.matchAll(/^([A-Za-z_]+)[ \t]*:[ \t]*(.*)$/gm)].map((m) => [m[1], m[2].replace(/(^|\s+)#\s.*$/, "").trim()]),
+  );
+}
+
+/** A task's acceptance criteria with the ticks taken out, so ticking one is not a change. */
+export function criteria(text) {
+  const section = /^## Acceptance criteria\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(unix(text))?.[1] ?? "";
+  return section.replace(/^(\s*- )\[[ xX]\]/gm, "$1[ ]").trim();
+}
+
+/** Every **Check:** of the roadmap, each to the blank line that ends it. */
+export function checks(text) {
+  return [...unix(text).matchAll(/^.*\*\*Check:\*\*[\s\S]*?(?=\n\s*\n|(?![\s\S]))/gm)].map((m) => m[0].replace(/\s+/g, " ").trim());
+}
+
+const TASK_FILE = /^docs\/tasks\/(?:archive\/)?(TASK-\d+[^/]*\.md)$/;
+/** The task file a path names, without its folder, or null: archiving a task moves it. */
+export function taskFile(path) {
+  return TASK_FILE.exec(path)?.[1] ?? null;
+}
+
+/** The roadmap ID a task title or a pull request title starts with. */
+const roadmapId = (title) => /^(?:task\s+)?"?(\d+\.\d+[a-z]?)\b/i.exec(title ?? "")?.[1] ?? null;
+
+/**
+ * What a pull request's task files say. `tasks` holds each task file it
+ * changes as `{ name, before, after, main }`: its text at the branch point, at
+ * the head and on main now, null where it doesn't exist. Returns `finishes`
+ * (the tasks it sets to Done) and `owner` (changes only the owner makes).
+ */
+export function readTasks(tasks) {
+  const finishes = [];
+  const owner = [];
+  for (const { name, before, after, main } of tasks) {
+    if (after === null) {
+      owner.push(`deletes ${name}`);
+      continue;
+    }
+    const now = frontMatter(after);
+    if (before === null) {
+      if (now.lane || (now.merge || OWNER) !== OWNER) owner.push(`gives the new ${name} a lane or merge level`);
+      if (now.plan_status === "approved") owner.push(`approves the plan of the new ${name}`);
+      if (now.status !== "Draft") owner.push(`adds ${name} as ${now.status || "no status"}, not Draft`);
+      continue;
+    }
+    const was = frontMatter(before);
+    if ((now.lane ?? "") !== (was.lane ?? "") || (now.merge || OWNER) !== (was.merge || OWNER)) owner.push(`changes the lane or merge level of ${name}`);
+    if (now.plan_status === "approved" && was.plan_status !== "approved") owner.push(`approves the plan of ${name}`);
+    if (criteria(after) !== criteria(before)) owner.push(`changes the acceptance criteria of ${name}`);
+    if (now.status !== was.status) {
+      if (now.status === "Done") finishes.push({ name, id: now.id, ...pick(frontMatter(main ?? before)) });
+      else owner.push(`sets ${name} to ${now.status}`);
+    }
+  }
+  return { finishes, owner };
+}
+const pick = (fm) => ({ title: fm.title ?? "", lane: fm.lane ?? "", merge: fm.merge || OWNER, planStatus: fm.plan_status ?? "none", status: fm.status ?? "" });
+
+/** Checks that must be there and green, by name. `review` is judged on its own. */
+const REQUIRED = ["check", "Vercel"];
+const GREEN = new Set(["success", "neutral", "skipped"]);
+
+/**
+ * The verdict on one pull request: `{ merge, level, reasons }`, each reason
+ * `{ kind, text }`. Kind "owner" means it never merges by itself as it is;
+ * "wait" means it may, once that has passed or been fixed.
+ *   pr          { title, draft, base, sameRepo, labels }
+ *   files       paths changed since the branch point, both names of a move
+ *   migrations  { path, status, sql } for each drizzle/*.sql it touches
+ *   roadmap     { before, after }, or null when it isn't touched
+ *   tasks       see readTasks
+ *   checks      { name, state } for each check run and status on the head:
+ *               "success", "neutral", "skipped", "pending" or anything else
+ *   review      { state: "covers" | "running" | "failed" | "stale" | "none" }
+ *   openThreads review threads not resolved
+ *   drift       { update, reasons } from branch-drift.mjs, or null if unknown
+ *   mainCi      the conclusion of main's newest finished CI run
+ *   unreviewed  self-merged pull requests waiting for the owner's look
+ */
+export function verdict({ pr, files, migrations, roadmap, tasks, checks: ran, review, openThreads, drift, mainCi, unreviewed }) {
+  const reasons = [];
+  const owner = (text) => reasons.push({ kind: "owner", text });
+  const wait = (text) => reasons.push({ kind: "wait", text });
+
+  if (!pr.sameRepo) owner("it comes from a fork");
+  if (pr.base !== "main") owner(`it merges into ${pr.base}, not main`);
+  if (pr.labels.includes(LABELS.hold)) owner("it has the label hold");
+  if (files.length === 0) owner("it changes no file the gate can see");
+
+  const { level, owner: ownerPaths } = filesLevel(files);
+  for (const { path, why } of ownerPaths) owner(`\`${path}\` is ${why}`);
+  for (const m of migrations) {
+    if (m.status !== "A") owner(`\`${m.path}\` is a migration main already has`);
+    else for (const s of notAdditive(m.sql).slice(0, 3)) owner(`\`${m.path}\` does more than add: \`${s.slice(0, 80)}\``);
+  }
+  if (roadmap && checks(roadmap.before).join("\n") !== checks(roadmap.after).join("\n")) owner("it changes a **Check:** in the roadmap");
+
+  const { finishes, owner: taskChanges } = readTasks(tasks);
+  taskChanges.forEach((t) => owner(`it ${t}`));
+  if (finishes.length !== 1) {
+    owner(finishes.length === 0 ? "it finishes no task, so no merge level was approved for it" : `it finishes ${finishes.length} tasks; a lane does one at a time`);
+  } else {
+    const [task] = finishes;
+    if (task.status === "Done") owner(`${task.id} is already Done on main`);
+    if (task.merge === OWNER || !/^[1-4]$/.test(task.merge)) owner(`${task.id} is \`merge: ${task.merge}\` on main`);
+    else if (level > Number(task.merge)) owner(`it is level ${level}, and ${task.id} may merge itself up to level ${task.merge}`);
+    if (!task.lane) owner(`${task.id} is in no lane`);
+    if (roadmapId(pr.title) !== roadmapId(task.title)) owner(`its title doesn't name ${task.id}'s roadmap entry`);
+    if (level === 4 && task.planStatus !== "approved") owner(`it is level 4, and you haven't approved ${task.id}'s plan on main`);
+  }
+
+  if (pr.draft) wait("it is a draft");
+  const byName = ran.filter((c) => c.name !== GATE_CHECK);
+  for (const name of REQUIRED) if (!byName.some((c) => c.name === name && c.state !== "skipped")) wait(`\`${name}\` hasn't reported`);
+  const pending = byName.filter((c) => c.state === "pending").map((c) => c.name);
+  const red = byName.filter((c) => c.state !== "pending" && !GREEN.has(c.state)).map((c) => c.name);
+  if (pending.length) wait(`still running: ${[...new Set(pending)].join(", ")}`);
+  if (red.length) wait(`failed: ${[...new Set(red)].join(", ")}`);
+  if (review.state !== "covers") {
+    wait(
+      {
+        running: "Claude's review is still running",
+        failed: "Claude's review failed; run the job again",
+        stale: "the code changed after Claude's review; add `review:again`",
+      }[review.state] ?? "Claude's review hasn't run",
+    );
+  }
+  if (openThreads > 0) wait(`${openThreads} review thread${openThreads === 1 ? " is" : "s are"} open`);
+  if (!drift) wait("the gate couldn't compare it with main");
+  else if (drift.update) wait(`it needs main first: ${drift.reasons.join("; ")}`);
+  if (mainCi !== "success") wait(`main's newest finished CI run is ${mainCi ?? "unknown"}`);
+  if (unreviewed >= UNREVIEWED_LIMIT) wait(`${unreviewed} merged pull requests are waiting for your look (limit ${UNREVIEWED_LIMIT})`);
+
+  return { merge: reasons.length === 0, level, reasons };
+}
+
+/** The verdict in words: a check run's title and summary. */
+export function describe({ merge, level, reasons }, mode) {
+  const owner = reasons.filter((r) => r.kind === "owner");
+  const wait = reasons.filter((r) => r.kind === "wait");
+  let title;
+  if (merge) title = `${mode === "on" ? "Merging" : "Would merge"} (level ${level})`;
+  else if (owner.length) title = "You merge this one";
+  else title = `Waiting (level ${level}): ${wait[0].text}`;
+  const list = (rs) => rs.map((r) => `- ${r.text}`);
+  const summary = [
+    `Level by its paths: ${level || "none"}.`,
+    ...(owner.length ? ["", "**Why it doesn't merge itself:**", ...list(owner)] : []),
+    ...(wait.length ? ["", "**Not passed yet:**", ...list(wait)] : []),
+    "",
+    `The gate is ${mode === "on" ? "on" : "only reporting: it merges nothing"}. The rules: docs/AUTO-MERGE.md.`,
+  ].join("\n");
+  return { title: title.length > 200 ? `${title.slice(0, 197)}...` : title, summary };
+}

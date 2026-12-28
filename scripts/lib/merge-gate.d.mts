@@ -1,0 +1,35 @@
+export const UNREVIEWED_LIMIT: number;
+export const LABELS: { hold: string; unreviewed: string };
+export const GATE_CHECK: string;
+
+export type Level = number | "owner";
+export type TaskChange = { name: string; before: string | null; after: string | null; main: string | null };
+export type Reason = { kind: "owner" | "wait"; text: string };
+export type Verdict = { merge: boolean; level: number; reasons: Reason[] };
+export type GateInput = {
+  pr: { title: string; draft: boolean; base: string; sameRepo: boolean; labels: string[] };
+  files: string[];
+  migrations: { path: string; status: string; sql: string }[];
+  roadmap: { before: string; after: string } | null;
+  tasks: TaskChange[];
+  checks: { name: string; state: string }[];
+  review: { state: "covers" | "running" | "failed" | "stale" | "none" };
+  openThreads: number;
+  drift: { update: boolean; reasons: string[] } | null;
+  mainCi: string | null;
+  unreviewed: number;
+};
+
+export function pathLevel(path: string): { level: Level; why: string | null };
+export function filesLevel(files: string[]): { level: number; owner: { path: string; why: string | null }[] };
+export function notAdditive(sql: string): string[];
+export function frontMatter(text: string): Record<string, string>;
+export function criteria(text: string): string;
+export function checks(text: string): string[];
+export function taskFile(path: string): string | null;
+export function readTasks(tasks: TaskChange[]): {
+  finishes: { name: string; id: string; title: string; lane: string; merge: string; planStatus: string; status: string }[];
+  owner: string[];
+};
+export function verdict(input: GateInput): Verdict;
+export function describe(v: Verdict, mode: string): { title: string; summary: string };

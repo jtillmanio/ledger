@@ -1,0 +1,209 @@
+// The merge gate (D-287, docs/AUTO-MERGE.md): which pull requests may merge themselves. Fixtures only: the real pull
+// requests reach these functions through scripts/merge-gate.mjs.
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import {
+  UNREVIEWED_LIMIT, checks, criteria, describe as inWords, filesLevel, notAdditive, pathLevel, readTasks, verdict,
+  type GateInput, type TaskChange,
+} from "../scripts/lib/merge-gate.mjs";
+
+const task = (fields: Record<string, string> = {}, ac = "- [ ] AC-1: it works") => {
+  const fm = { id: "TASK-900", title: "6.99 A thing (1 of 2)", status: "Ready", lane: "db-split", merge: "2", plan_status: "none", ...fields };
+  return `---\n${Object.entries(fm).map(([k, v]) => `${k}: ${v}`).join("\n")}\n---\n\n## Acceptance criteria\n\n${ac}\n\n## Plan\n\ntext\n`;
+};
+const NAME = "TASK-900-a-thing.md";
+const finished = (fields: Record<string, string> = {}): TaskChange => ({
+  name: NAME,
+  before: task(fields),
+  after: task({ ...fields, status: "Done", plan_status: fields.plan_status ?? "checked" }, "- [x] AC-1: it works"),
+  main: task(fields),
+});
+
+/** A level 2 lane task with everything green. */
+const good = (over: Partial<GateInput> = {}): GateInput => ({
+  pr: { title: "task 6.99: do a thing", draft: false, base: "main", sameRepo: true, labels: [] },
+  files: ["src/lib/plan.ts", "test/plan.test.ts", `docs/tasks/${NAME}`, `docs/tasks/archive/${NAME}`],
+  migrations: [],
+  roadmap: null,
+  tasks: [finished()],
+  checks: [{ name: "check", state: "success" }, { name: "Vercel", state: "success" }, { name: "e2e-watch", state: "skipped" }],
+  review: { state: "covers" },
+  openThreads: 0,
+  drift: { update: false, reasons: [] },
+  mainCi: "success",
+  unreviewed: 0,
+  ...over,
+});
+const why = (over: Partial<GateInput>) => verdict(good(over)).reasons;
+const text = (over: Partial<GateInput>) => why(over).map((r) => `${r.kind}: ${r.text}`).join("\n");
+
+describe("a path's level", () => {
+  it.each([
+    ["test/plan.test.ts", 1], ["test/e2e/status.spec.ts", 1], ["etl/test_views.sql", 1], ["docs/05-roadmap.md", 1], ["docs/tasks/TASK-1-x.md", 1],
+    ["src/lib/plan.ts", 2], ["src/db/plan-writes.ts", 2], ["src/app/api/plan/route.ts", 2], ["scripts/screen.ps1", 2],
+    ["src/app/books/page.tsx", 3], ["src/app/globals.css", 3], ["src/components/Undo.tsx", 3], ["design/mockups.html", 3], ["public/robots.txt", 3],
+    ["src/db/schema.ts", 4], ["drizzle/0099_x.sql", 4], ["drizzle/meta/_journal.json", 4], ["etl/views.sql", 4],
+  ])("%s is level %d", (path, level) => {
+    expect(pathLevel(path).level).toBe(level);
+  });
+
+  it.each([
+    "CLAUDE.md", ".claude/kit.json", ".claude/rules/ui.md", "docs/AUTO-MERGE.md", "docs/GIT-PR.md", "docs/review/decisions.md", ".github/workflows/ci.yml",
+    "src/proxy.ts", "src/lib/auth.ts", "src/app/login/page.tsx", "src/app/api/login/route.ts", "drizzle/down/0099_x.sql", "etl/extract.py", "etl/load.ps1",
+    "etl/data/book_details.csv", "seed/runs.csv", "backups/a.sql.gz", "package.json", "package-lock.json", "next.config.ts", "vercel.json", ".nvmrc",
+    "scripts/release.mjs", "scripts/merge-gate.mjs", "scripts/lib/ci-scope.mjs", "scripts/new-thing.mjs", "design/tokens.css", "somewhere/new.txt",
+  ])("%s is the owner's", (path) => {
+    expect(pathLevel(path)).toMatchObject({ level: "owner", why: expect.stringMatching(/\w/) });
+  });
+
+  it("a pull request takes its highest path, and lists the owner's apart", () => {
+    expect(filesLevel(["test/a.test.ts", "src/components/Undo.tsx", "src/lib/a.ts"])).toEqual({ level: 3, owner: [] });
+    expect(filesLevel(["src/lib/a.ts", "package.json"])).toMatchObject({ level: 2, owner: [{ path: "package.json" }] });
+  });
+});
+
+describe("a migration that only adds", () => {
+  it("lets tables, columns, indexes and constraints through", () => {
+    const sql = `-- a comment; with a semicolon
+      CREATE TABLE "a" ("id" text PRIMARY KEY NOT NULL);--> statement-breakpoint
+      ALTER TABLE "b" ADD COLUMN "c" date;--> statement-breakpoint
+      ALTER TABLE "b" ADD CONSTRAINT "b_c" CHECK ("c" IS NOT NULL);
+      CREATE UNIQUE INDEX "i" ON "b" USING btree ("c");`;
+    expect(notAdditive(sql)).toEqual([]);
+  });
+
+  it.each([
+    `ALTER TABLE "b" DROP COLUMN "c"`, `ALTER TABLE "b" DROP CONSTRAINT "k"`, `DROP TABLE "b"`, `DROP VIEW v`, `ALTER TABLE "b" RENAME COLUMN "c" TO "d"`,
+    `ALTER TABLE "b" ALTER COLUMN "c" SET DATA TYPE text`, `ALTER TABLE "b" ADD COLUMN "d" text, DROP COLUMN "c"`, `UPDATE "b" SET "c" = now()`,
+    `INSERT INTO "b" VALUES (1)`, `DELETE FROM "b"`, `CREATE TABLE "d" AS SELECT * FROM "b"`, `DO $$ BEGIN PERFORM 1; END $$`,
+  ])("stops %s", (sql) => {
+    expect(notAdditive(`${sql};`)).not.toEqual([]);
+  });
+
+  it("agrees with the repo's own history: 0052 only adds, 0061 fills in rows, 0056 drops a constraint", () => {
+    const real = (tag: string) => notAdditive(readFileSync(`drizzle/${tag}.sql`, "utf8"));
+    expect(real("0052_shelf_deleted_at")).toEqual([]);
+    expect(real("0061_release_source")[0]).toMatch(/^UPDATE "releases"/);
+    expect(real("0056_inbox_artist")[0]).toMatch(/DROP CONSTRAINT/);
+  });
+});
+
+describe("what a pull request does to task files", () => {
+  const change = (before: string | null, after: string | null) => readTasks([{ name: NAME, before, after, main: before }]).owner.join("\n");
+
+  it("finishing its own task is not the owner's: ticks, plan and Done", () => {
+    const { finishes, owner } = readTasks([finished()]);
+    expect(owner).toEqual([]);
+    expect(finishes).toMatchObject([{ id: "TASK-900", lane: "db-split", merge: "2" }]);
+  });
+
+  it("archiving another Done task changes nothing", () => {
+    const done = task({ status: "Done" });
+    expect(readTasks([{ name: NAME, before: done, after: done, main: done }])).toEqual({ finishes: [], owner: [] });
+  });
+
+  it("a session can't raise a level, join a lane, approve a plan or make a task Ready", () => {
+    expect(change(task({ merge: "1" }), task({ merge: "4" }))).toContain("lane or merge level");
+    expect(change(task({ lane: "" }), task({ lane: "music" }))).toContain("lane or merge level");
+    expect(change(task(), task({ plan_status: "approved" }))).toContain("approves the plan");
+    expect(change(task({ status: "Draft" }), task())).toContain("to Ready");
+    expect(change(task(), task({}, "- [ ] AC-1: something easier"))).toContain("acceptance criteria");
+    expect(change(task(), null)).toContain("deletes");
+  });
+
+  it("a new task file is a Draft with no lane or level", () => {
+    expect(change(null, task({ status: "Draft", lane: "", merge: "owner" }))).toBe("");
+    expect(change(null, task({ status: "Draft" }))).toContain("lane or merge level");
+    expect(change(null, task({ lane: "", merge: "owner" }))).toContain("not Draft");
+  });
+
+  it("reads criteria without their ticks, and a whole Check however it is wrapped", () => {
+    expect(criteria(task({}, "- [x] AC-1: a"))).toBe(criteria(task({}, "- [ ] AC-1: a")));
+    expect(checks("- ☐ 1.1 A\n  **Check:** one\n  two.\n\nmore\n**Check:** b")).toEqual(["**Check:** one two.", "**Check:** b"]);
+    expect(checks(readFileSync("docs/05-roadmap.md", "utf8")).length).toBeGreaterThan(100);
+  });
+});
+
+describe("the verdict", () => {
+  it("merges a lane task within its level with everything green", () => {
+    expect(verdict(good())).toEqual({ merge: true, level: 2, reasons: [] });
+    expect(inWords(verdict(good()), "report").title).toBe("Would merge (level 2)");
+    expect(inWords(verdict(good()), "on").title).toBe("Merging (level 2)");
+  });
+
+  it("reads the level from main, not from the pull request", () => {
+    const raised = { ...finished({ merge: "2" }), main: task({ merge: "owner" }) };
+    expect(text({ tasks: [raised] })).toContain("owner: TASK-900 is `merge: owner` on main");
+    expect(text({ tasks: [{ ...finished(), main: task({ lane: "" }) }] })).toContain("in no lane");
+  });
+
+  it("stops above the task's level", () => {
+    expect(text({ files: ["src/components/Undo.tsx"] })).toBe("owner: it is level 3, and TASK-900 may merge itself up to level 2");
+    expect(verdict(good({ files: ["src/components/Undo.tsx"], tasks: [finished({ merge: "3" })] })).merge).toBe(true);
+  });
+
+  it("level 4 needs the owner's approval of the plan, on main", () => {
+    const files = ["src/db/schema.ts", "drizzle/0099_x.sql"];
+    const migrations = [{ path: "drizzle/0099_x.sql", status: "A", sql: `ALTER TABLE "b" ADD COLUMN "c" date;` }];
+    expect(text({ files, migrations, tasks: [finished({ merge: "4" })] })).toContain("haven't approved TASK-900's plan");
+    expect(verdict(good({ files, migrations, tasks: [finished({ merge: "4", plan_status: "approved" })] }))).toEqual({ merge: true, level: 4, reasons: [] });
+    const backfill = [{ ...migrations[0], sql: `UPDATE "b" SET "c" = now();` }];
+    expect(text({ files, migrations: backfill, tasks: [finished({ merge: "4", plan_status: "approved" })] })).toContain("does more than add");
+    expect(text({ files, migrations: [{ ...migrations[0], status: "M" }], tasks: [finished({ merge: "4", plan_status: "approved" })] })).toContain("already has");
+  });
+
+  it("needs exactly one finished task, and a title that names it", () => {
+    expect(text({ tasks: [] })).toContain("it finishes no task");
+    expect(text({ tasks: [finished(), { ...finished(), name: "TASK-901-b.md" }] })).toContain("it finishes 2 tasks");
+    expect(text({ pr: { ...good().pr, title: "task 6.98: something else" } })).toContain("doesn't name TASK-900's roadmap entry");
+  });
+
+  it.each<[string, Partial<GateInput>, string]>([
+    ["a fork", { pr: { ...good().pr, sameRepo: false } }, "owner: it comes from a fork"],
+    ["hold", { pr: { ...good().pr, labels: ["hold"] } }, "owner: it has the label hold"],
+    ["another base", { pr: { ...good().pr, base: "task/x" } }, "owner: it merges into task/x, not main"],
+    ["no files", { files: [] }, "owner: it changes no file the gate can see"],
+    ["a changed Check", { roadmap: { before: "**Check:** a", after: "**Check:** b" } }, "owner: it changes a **Check:** in the roadmap"],
+    ["a draft", { pr: { ...good().pr, draft: true } }, "wait: it is a draft"],
+    ["no check", { checks: [{ name: "Vercel", state: "success" }] }, "wait: `check` hasn't reported"],
+    ["a red check", { checks: [...good().checks, { name: "e2e full 1/10", state: "failure" }] }, "wait: failed: e2e full 1/10"],
+    ["a timed-out check", { checks: [...good().checks, { name: "x", state: "timed_out" }] }, "wait: failed: x"],
+    ["a running check", { checks: [...good().checks, { name: "x", state: "pending" }] }, "wait: still running: x"],
+    ["code after the review", { review: { state: "stale" } }, "wait: the code changed after Claude's review; add `review:again`"],
+    ["no review", { review: { state: "none" } }, "wait: Claude's review hasn't run"],
+    ["an open thread", { openThreads: 1 }, "wait: 1 review thread is open"],
+    ["drift", { drift: { update: true, reasons: ["both changed a.ts"] } }, "wait: it needs main first: both changed a.ts"],
+    ["unknown drift", { drift: null }, "wait: the gate couldn't compare it with main"],
+    ["a red main", { mainCi: "failure" }, "wait: main's newest finished CI run is failure"],
+    ["an unknown main", { mainCi: null }, "wait: main's newest finished CI run is unknown"],
+    ["the limit", { unreviewed: UNREVIEWED_LIMIT }, "wait: 8 merged pull requests are waiting for your look (limit 8)"],
+  ])("doesn't merge with %s", (_, over, reason) => {
+    expect(verdict(good(over)).merge).toBe(false);
+    expect(text(over)).toBe(reason);
+  });
+
+  it("its own check never holds it up, and the words fit a check run's title", () => {
+    expect(verdict(good({ checks: [...good().checks, { name: "merge-gate", state: "pending" }] })).merge).toBe(true);
+    const long = verdict(good({ drift: { update: true, reasons: ["x".repeat(400)] } }));
+    expect(inWords(long, "on").title.length).toBeLessThanOrEqual(200);
+  });
+});
+
+describe("the workflow", () => {
+  const yml = readFileSync(".github/workflows/merge-gate.yml", "utf8").replaceAll("\r\n", "\n");
+  const job = (name: string) => yml.slice(yml.indexOf(`\n  ${name}:\n`)).split(/\n {2}(?=[a-z]+:\n)/)[1];
+
+  it("runs only from main, only while AUTO_MERGE is report or on, and merges only when it is on", () => {
+    expect(job("gate")).toContain("github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && (vars.AUTO_MERGE == 'report' || vars.AUTO_MERGE == 'on')");
+    expect(job("gate")).toContain("--post ${{ vars.AUTO_MERGE == 'on' && '--merge' || '' }}");
+    expect(job("gate")).toContain("ref: main");
+  });
+
+  it("the try on a pull request gets no key and can't write", () => {
+    expect(job("try")).not.toMatch(/secrets\.|write|--post|--merge/);
+  });
+
+  it("never checks out a pull request's code beside the key", () => {
+    expect(yml).not.toMatch(/pull_request_target|head\.sha|head_sha|head_ref/);
+  });
+});

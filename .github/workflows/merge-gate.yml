@@ -1,0 +1,87 @@
+name: Merge gate
+
+# Says whether each open pull request may merge itself, and merges the ones
+# that may (D-287; the rules: docs/AUTO-MERGE.md; the code:
+# scripts/merge-gate.mjs). The repo variable AUTO_MERGE is the switch:
+#   unset or off   nothing runs
+#   report         every open PR gets a `merge-gate` check with the verdict
+#   on             the same, and a PR that passes is merged
+#
+# Every run looks at every open PR, so a run that a newer one replaced loses
+# nothing. The schedule catches what has no event to start on: a review thread
+# resolved, main's CI green again, the owner's `unreviewed` label removed.
+#
+# On workflow_run and schedule GitHub uses this file and the scripts from main,
+# never a PR's, so a PR can't change the gate that judges it. The checkout is
+# main's too: a PR's files are read as text through git and never run.
+on:
+  workflow_run:
+    workflows: [CI, Claude PR review]
+    types: [completed]
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+  # A PR that changes the gate tries its own version: it reads and reports in
+  # the log, and can't post or merge.
+  pull_request:
+    paths:
+      - .github/workflows/merge-gate.yml
+      - scripts/merge-gate.mjs
+      - scripts/lib/merge-gate.mjs
+
+concurrency:
+  group: merge-gate-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+
+permissions: {}
+
+jobs:
+  gate:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && (vars.AUTO_MERGE == 'report' || vars.AUTO_MERGE == 'on')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      checks: write
+      issues: read
+      pull-requests: read
+      statuses: read
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: main, fetch-depth: 0, persist-credentials: false }
+      # The App's token: a merge made with the default one starts no CI run on
+      # main, and Release refuses a commit without one.
+      - name: Sign in as the merge app
+        id: app
+        if: vars.AUTO_MERGE == 'on'
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.MERGE_APP_ID }}
+          private-key: ${{ secrets.MERGE_APP_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: write
+      - name: Judge every open pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MERGE_TOKEN: ${{ steps.app.outputs.token }}
+        run: node scripts/merge-gate.mjs --post ${{ vars.AUTO_MERGE == 'on' && '--merge' || '' }}
+
+  try:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+      issues: read
+      pull-requests: read
+      statuses: read
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0, persist-credentials: false }
+      - name: Judge every open pull request, changing nothing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/merge-gate.mjs

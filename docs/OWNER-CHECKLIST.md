@@ -599,10 +599,10 @@ tick them.
 - [ ] **Set up GitHub for auto-merge** (D-287, [AUTO-MERGE.md](AUTO-MERGE.md)).
       *after the switch:* it only affects how PRs merge, not the app. Create a
       GitHub App on the account, installed on this repo only, with read and
-      write on Contents, Pull requests and Issues, and read on Checks, Commit
-      statuses, Actions and Variables. Add its ID as the variable
-      `MERGE_APP_ID` and its private key as the secret `MERGE_APP_KEY`. Turn
-      on *Allow auto-merge* (Settings → General). Leave `AUTO_MERGE` unset.
+      write on Contents, Pull requests and Issues. Add its Client ID as the
+      variable `MERGE_APP_ID` and its private key as the secret
+      `MERGE_APP_KEY`. Then set the variable `AUTO_MERGE` to `report`: the
+      gate says on each PR what it would do, and merges nothing.
 - [ ] **Get ready to run lanes** (D-287). *after the switch:* it is about your
       PC and phone, not the app. Update Claude Code to 2.1.348 or later, which
       can report when a usage limit resets. Install the GitHub mobile app and

@@ -13,8 +13,11 @@ themselves (D-287). This file is the one home of these rules. `CLAUDE.md`,
   every other session, attended or dispatched, the usual rules hold: the owner
   approves the plan, merges, and says "accepted".
 
-Only the owner changes `AUTO_MERGE`. The merge gate and the lane script are
-not built yet; until they are, this file describes what they must do.
+Only the owner changes `AUTO_MERGE`. The merge gate is
+`.github/workflows/merge-gate.yml` and `scripts/merge-gate.mjs`; its rules are
+code in `scripts/lib/merge-gate.mjs`, and a change here changes that file and
+its test in the same PR. The lane script isn't built yet; until it is, this file
+describes what it must do.
 
 ## Words
 
@@ -43,9 +46,9 @@ names is *Owner merges*.
 | Level | Paths |
 |---|---|
 | 1: tests and docs | `test/**`, `etl/test_*`, `docs/**` except the docs listed under *Owner merges* |
-| 2: code with no screen | `src/lib/**`, `src/db/**` except `schema.ts`, `src/app/api/**`, and any script the *Owner merges* list doesn't cover |
+| 2: code with no screen | `src/lib/**`, `src/db/**` except `schema.ts`, `src/app/api/**`, and the scripts that only print something for a session (`screen`, `task`, `mockups-index`) |
 | 3: screens | The rest of `src/app/**`, `src/components/**`, `public/**`, `design/mockups.html`, `design/mockups-index.md` |
-| 4: the database | `src/db/schema.ts`, `drizzle/**`, `etl/views.sql`: only additions, and only when the owner approved the plan (`plan_status: approved` on `main`) |
+| 4: the database | `src/db/schema.ts`, `drizzle/**`, `etl/views.sql`, and only when the owner approved the plan (`plan_status: approved` on `main`). A migration only adds: tables, columns, indexes, constraints. A view may change, since it holds no data |
 
 **Owner merges**, whatever the task's `merge` says:
 
@@ -58,11 +61,12 @@ names is *Owner merges*.
   `src/app/api/login/**`.
 - Dependencies and config: `package.json`, the lockfile, every config file in
   the root.
-- `.github/**`, and the scripts that build, migrate, release, back up, choose
-  what CI runs, or decide a merge.
+- `.github/**`, and every script level 2 doesn't name.
 - The rules: `CLAUDE.md`, `.claude/**`, this file, `docs/GIT-PR.md`,
-  `docs/review/decisions.md`, any **Check:** line, any task's acceptance
-  criteria, and any task's `lane` or `merge`.
+  `docs/review/decisions.md`, any **Check:**, any task's acceptance criteria,
+  `lane` or `merge`, an approved plan, and the status of any task but the PR's
+  own.
+- A PR that doesn't finish exactly one task, named in its title.
 - A new outside service or key. The owner sets the key up first; after that the
   task's usual level applies.
 - Any PR with the label `hold`.
@@ -78,22 +82,31 @@ approved, the build is level 3.
 
 All of these, on the PR's head commit:
 
-1. The task on `main` has a `merge` level, and the PR's level is not above it.
+1. The task on `main` is in a lane and has a `merge` level, and the PR's level
+   is not above it.
 2. No `hold` label, and the PR isn't a draft.
 3. `check` and `Vercel` are green, and so is every check that ran.
-4. Claude's PR review ran on the code as it is now. The review doesn't rerun by
-   itself, so after a push that changes code the session adds `review:again`.
+4. Claude's PR review ran on the code as it is now. A clean rebase or a push of
+   only docs keeps it. The review doesn't rerun by itself, so after a push that
+   changes code the session adds `review:again`.
 5. Every review thread is resolved. A session resolves a thread only after
    fixing what it says. If it disagrees, it leaves the thread open and asks.
 6. The branch is close enough to `main` (`npm run drift` says "merge as-is").
-7. `main` is green, and fewer than **8** self-merged PRs are waiting for the
-   owner's look.
+7. `main`'s newest finished CI run passed, and fewer than **8** self-merged PRs
+   are waiting for the owner's look.
 
-Then it turns on GitHub's auto-merge with a GitHub App's token. The default
-Actions token won't do: its merges start no CI run on `main`, and Release
-refuses a commit without one. The gate labels the PR `unreviewed`.
+Then it labels the PR `unreviewed` and merges exactly the commit it checked, so
+a push that lands in between stops the merge. That is why it doesn't use
+GitHub's own auto-merge, which would merge whatever the head is by then. It
+merges with a GitHub App's token: the default Actions token's merges start no CI
+run on `main`, and Release refuses a commit without one.
 
 A check it can't read counts as failed.
+
+It looks at every open PR when CI or Claude's review finishes, and every 15
+minutes, and writes its verdict to the PR's `merge-gate` check. To see the
+verdicts without changing anything: `node scripts/merge-gate.mjs`, or with a PR
+number.
 
 ## How a lane runs
 
