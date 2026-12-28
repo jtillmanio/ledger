@@ -3,16 +3,9 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { frontMatter } from "../scripts/lib/merge-gate.mjs";
 
 const read = (f: string) => readFileSync(f, "utf8").replaceAll("\r\n", "\n");
-
-/** A task file's front matter, comments stripped as lib-tasks.ps1 strips them. */
-function frontMatter(text: string): Record<string, string> {
-  const block = /^---\n([\s\S]*?)\n---/.exec(text)?.[1] ?? "";
-  return Object.fromEntries(
-    [...block.matchAll(/^([A-Za-z_]+)[ \t]*:[ \t]*(.*)$/gm)].map((m) => [m[1], m[2].replace(/(^|\s+)#\s.*$/, "").trim()]),
-  );
-}
 
 /** What is wrong with a task's lane fields, or null. A missing or empty `merge` means `owner`. */
 function laneProblem(fm: Record<string, string>): string | null {
