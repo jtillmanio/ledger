@@ -8,6 +8,7 @@
 //   answers are seeded as musicbrainz_cache rows under the keys the client asks, as the Hardcover specs seed theirs.
 // FLOOR runs the states once per layout (360, 768, 1024, 1280), each in both themes.
 import { expect, test, type Page, type Route } from "@playwright/test";
+import { E2E_USER } from "../../scripts/lib/e2e.mjs";
 import { testSql } from "../db";
 import {
   contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, FEEL, FLOOR, FLOOR_MOTION, hydrated, screenshot, tokenColour,
@@ -264,10 +265,62 @@ test("a failed follow says so with Retry and leaves the row as it was; Retry fol
   expect((await stored()).follow).toEqual({ state: "want", release_types: ["studio"] });
 });
 
+test("a chip's Retry turns its own type on and leaves a later chip alone; an emptied box closes the trim (AC-3)", ONCE, async ({ page }) => {
+  await seedCache();
+  await page.goto("/music/add");
+  await search(page, "Genesis");
+  await results(page).getByRole("button", { name: "Add Genesis (UK rock band)" }).click();
+  await expect(chip(page, "EPs")).toBeVisible();
+  await page.route(FOLLOW, (route) => json(route, 502, { status: "error", reason: "failed" }), { times: 1 });
+  await chip(page, "EPs").click();
+  await expect(toast(page)).toContainText("Couldn't change what you keep of Genesis. Nothing changed.");
+  await chip(page, "Live").click();
+  await expect(chip(page, "Live")).toHaveAttribute("aria-pressed", "true");
+  await toast(page).getByRole("button", { name: "Retry" }).click();
+  await expect(chip(page, "EPs")).toHaveAttribute("aria-pressed", "true");
+  await expect(chip(page, "Live")).toHaveAttribute("aria-pressed", "true");
+  expect((await stored()).follow).toEqual({ state: "want", release_types: ["studio", "ep", "live"] });
+
+  await box(page).fill("");
+  await expect(trim(page)).toHaveCount(0);
+});
+
+test("a follow answered while the box has focus opens the trim and leaves focus there (AC-3)", ONCE, async ({ page }) => {
+  await seedCache();
+  let release = () => {};
+  const held = new Promise<void>((done) => { release = done; });
+  await page.route(FOLLOW, async (route) => { await held; await route.fallback(); });
+  await page.goto("/music/add");
+  await search(page, "Genesis");
+  await results(page).getByRole("button", { name: "Add Genesis (UK rock band)" }).click();
+  await box(page).focus();
+  release();
+  await expect(trim(page)).toBeVisible();
+  await expect(box(page)).toBeFocused();
+});
+
+test("a follow whose answer was lost: Retry's Undo leaves the artist followed, as the row says (AC-3)", ONCE, async ({ page }) => {
+  await seedCache();
+  await page.route(FOLLOW, async (route) => {
+    await route.fetch(); // the server follows; the answer never arrives
+    await json(route, 502, { status: "error", reason: "failed" });
+  }, { times: 1 });
+  await page.goto("/music/add");
+  await search(page, "Genesis");
+  await results(page).getByRole("button", { name: "Add Genesis (UK rock band)" }).click();
+  await expect(toast(page)).toContainText("Couldn't add Genesis");
+  await toast(page).getByRole("button", { name: "Retry" }).click();
+  await expect(trim(page)).toBeVisible();
+  await toast(page).getByRole("button", { name: "Undo" }).click();
+  await expect(trim(page)).toHaveCount(0);
+  await expect(results(page).getByRole("button", { name: "Open Genesis (UK rock band)" })).toBeVisible();
+  expect((await stored()).follow).toEqual({ state: "want", release_types: ["studio"] });
+});
+
 test("?q=Genesis&note= fills the box, asks nothing until Search, and the follow takes the note out of the Inbox (AC-4)", ONCE, async ({ page }) => {
   await seedCache();
   const [{ id }] = await withSql((sql) => sql`INSERT INTO inbox (user_id, raw_text, kind)
-    SELECT id, ${KEPT[2]}, 'music' FROM users LIMIT 1 RETURNING id`);
+    VALUES (${E2E_USER}, ${KEPT[2]}, 'music') RETURNING id`);
   await page.goto("/inbox");
   await expect(page.getByRole("link", { name: `Resolve: ${KEPT[2]}` })).toHaveAttribute("href", /^\/music\/add\?q=.*&note=\d+$/);
 
@@ -285,10 +338,19 @@ test("?q=Genesis&note= fills the box, asks nothing until Search, and the follow 
   expect(asked).toEqual(["/api/music/search"]);
   await results(page).getByRole("button", { name: "Add Genesis (UK rock band)" }).click();
   await expect(trim(page)).toBeVisible();
-  await withSql(async (sql) => {
-    const [note] = await sql`SELECT i.resolved_at IS NOT NULL AS resolved, a.mbid FROM inbox i LEFT JOIN artists a ON a.id = i.artist_id WHERE i.id = ${id}`;
-    expect(note).toEqual({ resolved: true, mbid: UK });
+  const note = () => withSql(async (sql) => {
+    const [row] = await sql`SELECT i.resolved_at IS NOT NULL AS resolved, a.mbid FROM inbox i LEFT JOIN artists a ON a.id = i.artist_id WHERE i.id = ${id}`;
+    return { ...row };
   });
+  expect(await note()).toEqual({ resolved: true, mbid: UK });
+  // The follow's Undo reopens the note, so the next follow sends it again.
+  await toast(page).getByRole("button", { name: "Undo" }).click();
+  const again = results(page).getByRole("button", { name: "Add Genesis (UK rock band)" });
+  await expect(again).toBeVisible();
+  expect(await note()).toEqual({ resolved: false, mbid: null });
+  await again.click();
+  await expect(trim(page)).toBeVisible();
+  expect(await note()).toEqual({ resolved: true, mbid: UK });
   await page.goto("/inbox");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByText(KEPT[2])).toHaveCount(0);

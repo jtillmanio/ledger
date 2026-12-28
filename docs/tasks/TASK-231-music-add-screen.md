@@ -113,6 +113,8 @@ _Approved in advance by the owner at the start of the session ("approve plan wit
 
 **Revision 1 (during implementation).** Files added: `scripts/perf/routes.mjs`, `scripts/perf/budget.json` and the two tables in `docs/02-architecture.md`, because `test/perf.test.ts` fails on a page that is neither measured nor exempt (0.14c); both pages start on `/watch/add`'s ceilings until a run measures them. `test/query-budget.test.ts` holds `/music` to one read and `/music/add` to none. `docs/01-product.md` § *kind control* names Music. The comment in `src/components/Capture.tsx` no longer counts three links.
 
+**Revision 2 (after spec review, round 1).** `design/mockups.html` gains `musicadd`, frames C17 and C18 as built, with its row in the index and in `test/mockup-music.test.ts`; `musicempty` gains the three example searches. The trim takes focus only when nothing else has it, a chip's *Retry* turns its own type alone, an emptied box closes the trim, *Undo* on a follow that already existed leaves the artist followed, and *Undo* or *Retry* pressed during another write waits for it. `test/music-add.test.ts` covers `musicFollowsAny`.
+
 ## Review log
 
 Verify R1 FAIL(1: `test/perf.test.ts`, the two pages had no performance budget)

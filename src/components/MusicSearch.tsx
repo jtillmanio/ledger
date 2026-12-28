@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import type { MusicSearchAnswer, MusicSearchResult } from "@/app/api/music/search/route";
-import MusicTrim, { listed } from "@/components/MusicTrim";
+import MusicTrim, { listed, withType } from "@/components/MusicTrim";
 import { useUndo } from "@/components/Undo";
 import type { FollowChange, Followed, FollowedAlbum, ReleaseType } from "@/db/music-writes";
 import { undoError } from "@/lib/undo-refusal";
@@ -69,11 +69,13 @@ export default function MusicSearch({ initialQuery = "", note = null, first = fa
   /** What a follow or its undo made of a row, by the artist's MusicBrainz id. */
   const [follows, setFollows] = useState<Record<string, Follow | null>>({});
   const [trim, setTrim] = useState<{ mbid: string; followed: Followed } | null>(null);
-  /** The one write in flight: a second press waits for nothing, and an Undo waits for it. */
+  /** The one write in flight: a control's press is dropped until it is done, a toast's waits for it. */
   const writing = useRef<Promise<unknown> | null>(null);
   const [busy, setBusy] = useState(false);
   /** Each artist's changes since its follow, oldest first: the follow, then its chips. What the follow's Undo takes back. */
   const changes = useRef<Record<string, FollowChange[]>>({});
+  /** The types each follow keeps as the server last said: a chip, or its Retry, turns one of these on or off. */
+  const kept = useRef<Record<string, string[]>>({});
   /** Counts searches, so a follow answered after a newer search doesn't open its trim over that one's results. */
   const searches = useRef(0);
   /** The row focus goes back to once the trim has closed. */
@@ -105,19 +107,22 @@ export default function MusicSearch({ initialQuery = "", note = null, first = fa
   const { q, state, left } = search;
   const waiting = left > 0;
 
+  /** The open trim. An emptied box closes it, as a new search does: there are no results left to go back to. */
+  const open = state.phase === "idle" ? null : trim;
+
   useEffect(() => {
-    if (trim || !backTo.current) return;
+    if (open || !backTo.current) return;
     const row = document.getElementById(`${uid}act-${backTo.current}`);
     backTo.current = null;
-    if (document.activeElement === document.body) row?.focus();
-  }, [trim, uid]);
+    if (document.activeElement === document.body) (row ?? input.current)?.focus();
+  }, [open, follows, uid]);
 
   const answered = state.phase === "answered" ? state : null;
   const answer = answered?.answer;
   // Enter on the query already out does nothing; on a newer one it searches at once.
   const busySearching = state.phase === "loading" && state.q === q.trim();
   /** The query a result or a failure belongs to: what *Save to inbox* keeps. */
-  const kept = state.phase === "idle" ? q.trim() : state.q;
+  const query = state.phase === "idle" ? q.trim() : state.q;
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -132,13 +137,13 @@ export default function MusicSearch({ initialQuery = "", note = null, first = fa
   }
 
   async function saveToInbox() {
-    if (saving || !kept) return;
+    if (saving || !query) return;
     setSaving(true);
     setSaveFailed(false);
     try {
-      const res = await send("/api/inbox", "POST", { text: kept, kind: "music" });
+      const res = await send("/api/inbox", "POST", { text: query, kind: "music" });
       if (!res.ok) throw new Error(String(res.status));
-      setSaved(kept);
+      setSaved(query);
     } catch {
       setSaveFailed(true);
     } finally {
@@ -146,9 +151,15 @@ export default function MusicSearch({ initialQuery = "", note = null, first = fa
     }
   }
 
-  /** Runs one write at a time; a press while another is out is dropped, as its control says (`aria-disabled`). */
-  async function write(work: () => Promise<void>) {
-    if (writing.current) return;
+  /**
+   * Runs one write at a time. A press while another is out is dropped, as its control says (`aria-disabled`); a
+   * toast's Undo or Retry (`wait`) takes its turn instead, since its toast goes when it is pressed.
+   */
+  async function write(work: () => Promise<void>, wait = false) {
+    while (writing.current) {
+      if (!wait) return;
+      await writing.current;
+    }
     setBusy(true);
     const p = work();
     writing.current = p.catch(() => {});
@@ -172,39 +183,45 @@ export default function MusicSearch({ initialQuery = "", note = null, first = fa
     }
   }
 
-  /** The changes since a follow, taken back newest first, then the follow itself. Throws on the first refusal. */
+  /**
+   * The changes since a follow, taken back newest first, then the follow itself. Throws on the first refusal; the types
+   * taken back by then stay so, and the trim shows them.
+   */
   async function takeBack(mbid: string, resolved: boolean) {
-    // `write` drops a press while another is out; an Undo waits its turn instead, or its toast would claim it.
-    while (writing.current) await writing.current;
     await write(async () => {
       const made = changes.current[mbid] ?? [];
+      let was: Follow | null = null;
       while (made.length > 0) {
         const change = made[made.length - 1];
         const res = await send(FOLLOW_API, "DELETE", { change });
         if (!res.ok) throw await undoError(res);
         made.pop();
         const { before } = change;
+        // What the artist is left as: nothing, unless they were followed already (a Retry after a lost answer).
+        was = before && { artistId: change.artistId, state: before.state };
+        if (before) kept.current[mbid] = before.releaseTypes;
         // A chip's change undone, with the follow's still to go: the trim shows the types as they are now.
         if (before) setTrim((t) => (t?.mbid === mbid ? { mbid, followed: { ...t.followed, releaseTypes: before.releaseTypes } } : t));
       }
       if (resolved) noteSent.current = false;
-      setFollows((f) => ({ ...f, [mbid]: null }));
+      setFollows((f) => ({ ...f, [mbid]: was }));
       backTo.current = mbid;
       setTrim((t) => (t?.mbid === mbid ? null : t));
-    });
+    }, true);
   }
 
-  const add = (r: MusicSearchResult) => write(async () => {
+  const add = (r: MusicSearchResult, wait = false) => write(async () => {
     const asked = searches.current;
     const sendNote = note !== null && !noteSent.current;
     const f = await follow({ mbid: r.mbid, ...(sendNote && { note }) }, `Couldn't add ${r.name}`, "Nothing was added");
     if (typeof f === "string") {
-      fail({ label: f, retry: () => void add(r) });
+      fail({ label: f, retry: () => void add(r, true) });
       return;
     }
     const resolved = f.note !== null;
     if (resolved) noteSent.current = true;
     changes.current[r.mbid] = [f.change];
+    kept.current[r.mbid] = f.releaseTypes;
     setFollows((all) => ({ ...all, [r.mbid]: { artistId: f.artistId, state: f.state } }));
     if (asked === searches.current) setTrim({ mbid: r.mbid, followed: f });
     const n = listed(f).length;
@@ -213,34 +230,42 @@ export default function MusicSearch({ initialQuery = "", note = null, first = fa
       detail: `${n} ${n === 1 ? "album" : "albums"} to listen to`,
       undo: () => takeBack(r.mbid, resolved),
     });
-  });
+  }, wait);
 
   /** **Open**: the follow again with no types, which changes nothing it holds and answers its albums. */
-  const open = (r: MusicSearchResult) => write(async () => {
+  const reopen = (r: MusicSearchResult, wait = false) => write(async () => {
     const asked = searches.current;
     const f = await follow({ mbid: r.mbid }, `Couldn't open ${r.name}`, "Nothing changed");
-    if (typeof f === "string") fail({ label: f, retry: () => void open(r) });
-    else if (asked === searches.current) setTrim({ mbid: r.mbid, followed: f });
-  });
+    if (typeof f === "string") {
+      fail({ label: f, retry: () => void reopen(r, true) });
+      return;
+    }
+    kept.current[r.mbid] = f.releaseTypes;
+    if (asked === searches.current) setTrim({ mbid: r.mbid, followed: f });
+  }, wait);
 
-  const setTypes = (mbid: string, name: string, types: ReleaseType[]) => write(async () => {
+  /** One chip. Its Retry turns the same type on or off among the types kept by then, never the list it first sent. */
+  const setType = (mbid: string, name: string, type: ReleaseType, on: boolean, wait = false) => write(async () => {
+    const types = withType(kept.current[mbid] ?? [], type, on);
+    if (types.length === 0) return;
     const f = await follow({ mbid, types }, `Couldn't change what you keep of ${name}`, "Nothing changed");
     if (typeof f === "string") {
-      fail({ label: f, retry: () => void setTypes(mbid, name, types) });
+      fail({ label: f, retry: () => void setType(mbid, name, type, on, true) });
       return;
     }
     changes.current[mbid]?.push(f.change);
+    kept.current[mbid] = f.releaseTypes;
     setTrim((t) => (t?.mbid === mbid ? { mbid, followed: f } : t));
-  });
+  }, wait);
 
   /** Marks one album in the open trim, by *Not for me* or its undo. */
   const mark = (mbid: string, id: string, status: string) => setTrim((t) => (t?.mbid === mbid ? {
     mbid, followed: { ...t.followed, albums: t.followed.albums.map((a) => (a.id === id ? { ...a, status } : a)) },
   } : t));
 
-  const hide = (mbid: string, album: FollowedAlbum) => write(async () => {
+  const hide = (mbid: string, album: FollowedAlbum, wait = false) => write(async () => {
     const failed = () => fail({
-      label: `Couldn't take ${album.title} off. Nothing changed.`, retry: () => void hide(mbid, album),
+      label: `Couldn't take ${album.title} off. Nothing changed.`, retry: () => void hide(mbid, album, true),
     });
     try {
       const res = await send(HIDE_API, "POST", { albumIds: [album.id] });
@@ -259,7 +284,7 @@ export default function MusicSearch({ initialQuery = "", note = null, first = fa
     } catch {
       failed();
     }
-  });
+  }, wait);
 
   const artists = answer?.status === "ok" ? answer.artists : [];
   const keepSlate = (why: string) => (
@@ -295,7 +320,7 @@ export default function MusicSearch({ initialQuery = "", note = null, first = fa
           {!unconfigured && <> <span className="muted">It limits how fast anyone can ask; a minute usually does it.</span></>}
         </span>
         {!unconfigured && (
-          <button type="button" className="btn sec sm" onClick={() => search.run(kept)}>Try again</button>
+          <button type="button" className="btn sec sm" onClick={() => search.run(query)}>Try again</button>
         )}
       </>
     );
@@ -309,7 +334,7 @@ export default function MusicSearch({ initialQuery = "", note = null, first = fa
   } else if (answer?.status === "ok" && artists.length === 0) {
     line = <span><b>Nothing on MusicBrainz matches “{answered!.q}”.</b> Check the spelling.</span>;
     slate = keepSlate("Save the search as an Inbox note, then add it here when MusicBrainz has it.");
-  } else if (answer?.status === "ok" && !trim) {
+  } else if (answer?.status === "ok" && !open) {
     line = <span>Artists on MusicBrainz, each with its note. {artists.length} found.</span>;
   }
 
@@ -346,11 +371,11 @@ export default function MusicSearch({ initialQuery = "", note = null, first = fa
           ))}
         </div>
       )}
-      {trim ? (
-        <MusicTrim key={trim.mbid} followed={trim.followed} busy={busy}
-          onTypes={(types) => void setTypes(trim.mbid, trim.followed.name, types)}
-          onHide={(album) => void hide(trim.mbid, album)}
-          onDone={() => { backTo.current = trim.mbid; setTrim(null); }} />
+      {open ? (
+        <MusicTrim key={open.mbid} followed={open.followed} busy={busy}
+          onType={(type, on) => void setType(open.mbid, open.followed.name, type, on)}
+          onHide={(album) => void hide(open.mbid, album)}
+          onDone={() => { backTo.current = open.mbid; setTrim(null); }} />
       ) : artists.length > 0 && (
         <ul className="group results" aria-label="Artists">
           {artists.map((r, i) => {
@@ -368,7 +393,7 @@ export default function MusicSearch({ initialQuery = "", note = null, first = fa
                   {badge && <span className={`bdg ${badge.tone}`}>{badge.glyph && <span aria-hidden="true">{badge.glyph}</span>}{badge.text}</span>}
                   <button type="button" id={`${uid}act-${r.mbid}`} className={`btn sm res-add${here ? " sec" : ""}`}
                     aria-label={`${here ? "Open" : "Add"} ${rowName(r)}`} aria-disabled={busy ? true : undefined}
-                    onClick={() => void (here ? open(r) : add(r))}>{here ? "Open" : "Add"}</button>
+                    onClick={() => void (here ? reopen(r) : add(r))}>{here ? "Open" : "Add"}</button>
                 </div>
               </li>
             );

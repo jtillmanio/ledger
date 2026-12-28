@@ -66,6 +66,7 @@ let searchApi: typeof import("../src/app/api/music/search/route");
 let artistsApi: typeof import("../src/app/api/music/artists/route");
 let hideApi: typeof import("../src/app/api/music/not-for-me/route");
 let tracksApi: typeof import("../src/app/api/music/tracks/route");
+let queries: typeof import("../src/db/music-queries");
 let appSql: { end: () => Promise<void> };
 
 /** Every request that reached MusicBrainz, by its key. */
@@ -84,6 +85,7 @@ beforeAll(async () => {
   artistsApi = await import("../src/app/api/music/artists/route");
   hideApi = await import("../src/app/api/music/not-for-me/route");
   tracksApi = await import("../src/app/api/music/tracks/route");
+  queries = await import("../src/db/music-queries");
   appSql = (await import("../src/db")).sql;
 });
 
@@ -458,6 +460,16 @@ describe("the inbox's Music note and MusicBrainz's failures (AC-5)", () => {
       VALUES (${USER}, 'x', 'music', now(), 'genesis', 'movie-1')`).rejects.toThrow(/inbox_one_link_check/);
     await expect(sql`INSERT INTO inbox (user_id, raw_text, kind) VALUES (${USER}, 'x', 'podcasts')`)
       .rejects.toThrow(/inbox_kind_check/);
+  });
+});
+
+describe("what /music asks before it shows the first run (musicFollowsAny, TASK-231)", () => {
+  it("is false until an artist is followed, and again once that artist is removed", async () => {
+    expect(await queries.musicFollowsAny()).toBe(false);
+    await follow();
+    expect(await queries.musicFollowsAny()).toBe(true);
+    await sql`UPDATE artists SET deleted_at = now()`;
+    expect(await queries.musicFollowsAny()).toBe(false);
   });
 });
 

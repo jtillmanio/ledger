@@ -13,6 +13,10 @@ const TYPES: Record<ReleaseType, { chip: string; one: string }> = {
 };
 const ORDER = Object.keys(TYPES) as ReleaseType[];
 
+/** The kept types with one turned on or off, in the screen's order. */
+export const withType = (types: string[], type: ReleaseType, on: boolean): ReleaseType[] =>
+  ORDER.filter((t) => (t === type ? on : types.includes(t)));
+
 /** The albums the trim lists: the kept types', without what is *Not for me*. */
 export const listed = (f: Pick<Followed, "albums" | "releaseTypes">): FollowedAlbum[] =>
   f.albums.filter((a) => f.releaseTypes.includes(a.releaseType) && a.status !== "not_for_me");
@@ -24,10 +28,10 @@ export const listed = (f: Pick<Followed, "albums" | "releaseTypes">): FollowedAl
  * *Not for me* on each still to listen. Every press writes at once, so there is no Add bar (C18 draws one):
  * **Done** goes back to the results. `MusicSearch` holds the writes and their undos.
  */
-export default function MusicTrim({ followed, busy, onTypes, onHide, onDone }: {
+export default function MusicTrim({ followed, busy, onType, onHide, onDone }: {
   followed: Followed;
   busy: boolean;
-  onTypes: (types: ReleaseType[]) => void;
+  onType: (type: ReleaseType, on: boolean) => void;
   onHide: (album: FollowedAlbum) => void;
   onDone: () => void;
 }) {
@@ -39,7 +43,9 @@ export default function MusicTrim({ followed, busy, onTypes, onHide, onDone }: {
   const rows = listed(followed);
   const on = ORDER.filter((t) => followed.releaseTypes.includes(t));
 
-  useEffect(() => head.current?.focus(), []);
+  // The pressed **Add** went with the results, so focus is nowhere: the heading takes it. Not from the box, where the
+  // next artist may be being typed while MusicBrainz answered.
+  useEffect(() => { if (document.activeElement === document.body) head.current?.focus(); }, []);
   useEffect(() => {
     const left = leaving.current;
     if (!left || rows.some((a) => a.id === left.id)) return;
@@ -71,7 +77,7 @@ export default function MusicTrim({ followed, busy, onTypes, onHide, onDone }: {
           return (
             <button key={t} type="button" className="chip" aria-pressed={pressed}
               aria-disabled={last || busy ? true : undefined} aria-describedby={last ? `${uid}last` : undefined}
-              onClick={() => { if (!last && !busy) onTypes(pressed ? on.filter((x) => x !== t) : ORDER.filter((x) => x === t || on.includes(x))); }}>
+              onClick={() => { if (!last && !busy) onType(t, !pressed); }}>
               {TYPES[t].chip}<span className="n">{followed.albums.filter((a) => a.releaseType === t).length}</span>
             </button>
           );
