@@ -1,6 +1,7 @@
 import { gunzipSync } from "node:zlib";
 import { NextResponse } from "next/server";
 import { parseSyncPayload, syncCalibre } from "@/db/calibre-sync";
+import { bad } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 
 export const runtime = "nodejs";
@@ -44,6 +45,6 @@ export async function POST(req: Request) {
   if (!userId) return unauthorized();
   const body = await bodyOf(req);
   const payload = parseSyncPayload(body);
-  if ("error" in payload) return NextResponse.json({ error: payload.error }, { status: 400 });
+  if ("error" in payload) return bad(payload.error);
   return NextResponse.json(await syncCalibre(userId, payload));
 }

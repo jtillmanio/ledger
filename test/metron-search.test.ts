@@ -17,11 +17,13 @@ import { normalizeMetronLabel, parseSearch } from "../src/lib/issue-search";
 import { testSql, truncateAll } from "./db";
 
 const USER = "test-user";
+/** Who a route sees signed in; null is nobody. */
+let signedIn: string | null = USER;
 const API = "https://metron.cloud/api/";
 
 vi.mock("@/lib/auth", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/lib/auth")>()),
-  apiUserId: async () => USER,
+  apiUserId: async () => signedIn,
   requireUserId: async () => USER,
 }));
 
@@ -56,6 +58,7 @@ afterAll(async () => {
 
 // `thor` (Simonson — Thor) places #330..#336; `other` places one other comic.
 beforeEach(async () => {
+  signedIn = USER;
   process.env.METRON_API_TOKEN = "test-token";
   calls = [];
   metron = replay;
@@ -350,6 +353,13 @@ describe("metron_cache (AC-5, D-53)", () => {
     const { NOT_EXPORTED } = await import("../src/db/export-tables");
     expect(NOT_EXPORTED).toContain("metron_cache");
   });
+});
+
+it("answers 401 and asks Metron nothing when nobody is signed in", async () => {
+  signedIn = null;
+  const res = await search.POST(json({ q: "Thor (1966) 337", runId: "thor" }));
+  expect(res.status).toBe(401);
+  expect(calls).toEqual([]);
 });
 
 describe("the query (AC-2)", () => {

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { EMPTY_NOTE, MAX_NOTE, noteKind, noteText } from "@/lib/inbox";
 import { saveNote } from "@/db/writes";
@@ -14,16 +15,14 @@ export const runtime = "nodejs";
 export async function POST(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const body = await req.json().catch(() => null);
-  const text = noteText(body?.text);
-  const kind = noteKind(body?.kind);
+  const body = await jsonBody(req);
+  const text = noteText(body.text);
+  const kind = noteKind(body.kind);
   if (text === undefined) {
-    const long = typeof body?.text === "string" && body.text.trim().length > MAX_NOTE;
-    return NextResponse.json({ error: long ? `A note is at most ${MAX_NOTE} characters` : EMPTY_NOTE }, { status: 400 });
+    const long = typeof body.text === "string" && body.text.trim().length > MAX_NOTE;
+    return bad(long ? `A note is at most ${MAX_NOTE} characters` : EMPTY_NOTE);
   }
-  if (kind === undefined) {
-    return NextResponse.json({ error: "kind is books, comics, watch, music, or null for Unsure" }, { status: 400 });
-  }
+  if (kind === undefined) return bad("kind is books, comics, watch, music, or null for Unsure");
   const note = await saveNote(userId, text, kind);
   return NextResponse.json({ ok: true, id: note.id });
 }

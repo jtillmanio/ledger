@@ -3,6 +3,7 @@ import { bookGroupings, followable, followPass, followTargetExists } from "@/db/
 import {
   FOLLOW_KINDS, FOLLOW_STATES, isAutoKind, setFollowPass, type AutoKind, type FollowKind, type FollowValue,
 } from "@/db/writes";
+import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 
 export const runtime = "nodejs";
@@ -52,8 +53,7 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const body = await req.json().catch(() => null);
-  const { kind, id, reread, rereadFrom, state: asked } = (body ?? {}) as Record<string, unknown>;
+  const { kind, id, reread, rereadFrom, state: asked }: Record<string, unknown> = await jsonBody(req);
   const state = reread === true ? "reading" : asked;
   if (!KINDS.includes(kind as string)) return bad(`kind must be one of ${KINDS.join(", ")}`);
   if (typeof id !== "string" || id === "") return bad("id is required");
@@ -89,8 +89,4 @@ function isDay(v: unknown): v is string {
   if (typeof v !== "string" || !DAY.test(v)) return false;
   const d = new Date(`${v}T00:00:00Z`);
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
-}
-
-function bad(error: string) {
-  return NextResponse.json({ error }, { status: 400 });
 }

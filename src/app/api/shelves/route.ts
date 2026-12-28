@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { MAX_FIELD } from "@/lib/book-parse";
 import { bookShelves } from "@/db/queries";
@@ -26,11 +27,9 @@ export async function GET() {
 export async function POST(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const body = await req.json().catch(() => null);
-  const name = typeof body?.name === "string" ? shelfName(body.name) : "";
-  if (!name || name.length > MAX_FIELD) {
-    return NextResponse.json({ error: `name is the shelf's name, 1 to ${MAX_FIELD} characters` }, { status: 400 });
-  }
+  const body = await jsonBody(req);
+  const name = typeof body.name === "string" ? shelfName(body.name) : "";
+  if (!name || name.length > MAX_FIELD) return bad(`name is the shelf's name, 1 to ${MAX_FIELD} characters`);
   const made = await createShelf(userId, name);
   if (!made.ok) return NextResponse.json({ error: `You already have a shelf called ${made.name}.` }, { status: 409 });
   return NextResponse.json(made);

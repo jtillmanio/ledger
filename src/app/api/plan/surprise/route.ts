@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { bad } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { today } from "@/lib/finish-date";
 import { parsePlanFilters } from "@/lib/plan-filters";
@@ -48,8 +49,4 @@ export async function GET(req: Request) {
   if (opensOn !== null) return NextResponse.json(new ClosedQuarter(period, opensOn).answer(), { status: 409 });
   return NextResponse.json(await quarterSurprise(userId, period, day, { seed: Number(seed), shown, filters: parsed.filters }),
     { headers: { "cache-control": "no-store" } });
-}
-
-function bad(error: string) {
-  return NextResponse.json({ error }, { status: 400 });
 }

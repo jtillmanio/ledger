@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { isPlanEnd } from "@/lib/quarter";
 import { quarterClose } from "@/db/queries";
@@ -33,7 +34,7 @@ export async function GET() {
 export async function POST(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const { bookId, to } = await body(req);
+  const { bookId, to }: Record<string, unknown> = await jsonBody(req);
   if (typeof bookId !== "string" || bookId.length === 0 || bookId.length > 200) return bad("bookId is required");
   if (!(CLOSE_DECISIONS as readonly unknown[]).includes(to)) return bad(`to is one of ${CLOSE_DECISIONS.join(", ")}`);
   let decided;
@@ -51,7 +52,7 @@ export async function POST(req: Request) {
 export async function DELETE(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const { move, moves } = await body(req);
+  const { move, moves }: Record<string, unknown> = await jsonBody(req);
   let undone: boolean;
   if (move !== undefined) {
     const parsed = parsePlanMove(move, isPlanEnd);
@@ -72,16 +73,3 @@ export async function DELETE(req: Request) {
 const MOVE = "move is what POST answered: { bookId, from, to, placed, prior: [{ period, ordinal }] }";
 /** More books in hand than this at once is no reader's; it bounds what an undo may carry. */
 const MAX_MOVES = 200;
-
-async function body(req: Request): Promise<Record<string, unknown>> {
-  try {
-    const parsed = await req.json();
-    return parsed && typeof parsed === "object" ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
-function bad(error: string) {
-  return NextResponse.json({ error }, { status: 400 });
-}

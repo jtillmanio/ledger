@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { isRowId } from "@/lib/row-id";
 import { RefusedStatus, moveListen, queueListen, removeListen, restoreListen } from "@/db/writes";
@@ -25,7 +26,7 @@ export const runtime = "nodejs";
  */
 export async function POST(req: Request) {
   if (!(await apiUserId())) return unauthorized();
-  const { bookId, restore } = await body(req);
+  const { bookId, restore }: Record<string, unknown> = await jsonBody(req);
   if (!isBookId(bookId)) return bad("bookId is required");
 
   if (restore !== undefined) {
@@ -52,7 +53,7 @@ export async function POST(req: Request) {
 
 export async function PATCH(req: Request) {
   if (!(await apiUserId())) return unauthorized();
-  const { bookId, to } = await body(req);
+  const { bookId, to }: Record<string, unknown> = await jsonBody(req);
   if (!isBookId(bookId)) return bad("bookId is required");
   if (!isRowId(to)) return bad("to is a position, 1 or more");
   const moved = await moveListen(bookId, to);
@@ -61,26 +62,13 @@ export async function PATCH(req: Request) {
 
 export async function DELETE(req: Request) {
   if (!(await apiUserId())) return unauthorized();
-  const { bookId } = await body(req);
+  const { bookId }: Record<string, unknown> = await jsonBody(req);
   if (!isBookId(bookId)) return bad("bookId is required");
   const position = await removeListen(bookId);
   return position === null ? notQueued() : NextResponse.json({ ok: true, position });
 }
 
-async function body(req: Request): Promise<Record<string, unknown>> {
-  try {
-    const parsed = await req.json();
-    return parsed && typeof parsed === "object" ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
 const isBookId = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= 200;
-
-function bad(error: string) {
-  return NextResponse.json({ error }, { status: 400 });
-}
 
 function noBook() {
   return NextResponse.json({ error: "no such book" }, { status: 404 });

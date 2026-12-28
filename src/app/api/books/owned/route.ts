@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { isRowId } from "@/lib/row-id";
 import { MAX_ID } from "@/lib/book-add";
@@ -49,8 +50,7 @@ const MAX_READS = 1_000;
 export async function POST(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const body = await req.json().catch(() => null);
-  const { bookId, format, owned, name, state } = (body ?? {}) as Record<string, unknown>;
+  const { bookId, format, owned, name, state }: Record<string, unknown> = await jsonBody(req);
   if (typeof bookId !== "string" || bookId === "") return bad("bookId is required");
   if (!isFormat(format)) return bad(`format must be one of ${FORMATS.join(", ")}`);
   if (state !== undefined && state !== "want") return bad("state is want, or left out for a copy you own");
@@ -70,8 +70,7 @@ export async function POST(req: Request) {
 export async function PATCH(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const body = await req.json().catch(() => null);
-  const { copyId, name, remove, got, undo } = (body ?? {}) as Record<string, unknown>;
+  const { copyId, name, remove, got, undo }: Record<string, unknown> = await jsonBody(req);
   if (undo !== undefined) {
     const change = [copyId, name, remove, got].every((v) => v === undefined) ? parseChange(undo) : null;
     if (!change) return bad("undo is a change this route answered, on its own");
@@ -138,10 +137,6 @@ function answer(result: CopyChange | CopyTaken | CopyUnnamed | null, gone: strin
     }, { status: 409 });
   }
   return NextResponse.json({ ok: true, change: result });
-}
-
-function bad(error: string) {
-  return NextResponse.json({ error }, { status: 400 });
 }
 
 function notFound(error: string) {

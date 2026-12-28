@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { bad, jsonValue } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { backfillBooks, MAX_LIMIT } from "@/db/backfill";
 import { isbnOf } from "@/lib/hardcover";
@@ -26,12 +27,10 @@ const MAX_ISBNS = 5_000;
 export async function POST(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const body = await req.json().catch(() => null);
-  const opts = parse(body);
+  // Not `jsonBody`: `{}` is a dry run, so a body that isn't an object has to stay apart from it.
+  const opts = parse(await jsonValue(req));
   if (!opts) {
-    return NextResponse.json({
-      error: `the body is { dryRun?: boolean, limit?: 1 to ${MAX_LIMIT}, after?: a book id, isbns?: { bookId: ISBN-10 or ISBN-13 } }`,
-    }, { status: 400 });
+    return bad(`the body is { dryRun?: boolean, limit?: 1 to ${MAX_LIMIT}, after?: a book id, isbns?: { bookId: ISBN-10 or ISBN-13 } }`);
   }
   const result = await backfillBooks({ ...opts, deadline: Date.now() + BUDGET_MS });
   if (result.status === "refused") return NextResponse.json({ error: result.reason }, { status: 503 });

@@ -542,6 +542,7 @@ A tick does not mean a file was proven sound:
 - Files: `test/metron-search.test.ts`; break at `src/app/api/metron/search/route.ts:40`
 - Evidence: the search route answers without a session. With the break: 22 passed, 0 failed (baseline 22 passed).
 - Fix: Call without a session and expect 401. Check what src/proxy.ts already covers.
+- Fixed: PR #665, `test/metron-search.test.ts` "answers 401 and asks Metron nothing when nobody is signed in"
 
 ### U4-metron-404
 
@@ -802,6 +803,7 @@ Run on `e441d8a3`. Each file was searched for weak tests and only those were rea
 - Files: `test/settings.test.tsx`; break at `src/app/api/settings/route.ts:25`
 - Evidence: the settings tests always mock a signed-in user; the write route's guard is not tried. With the break: 30 passed, 0 failed (baseline 30 passed).
 - Fix: Mock a signed-out request and expect 401 and no row. src/proxy.ts also gates the route.
+- Fixed: PR #665, `test/settings.test.tsx` "answers 401 and writes no row when nobody is signed in"
 
 ### P6-unlisted-genres (P2)
 

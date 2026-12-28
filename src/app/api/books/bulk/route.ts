@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { destinationShapes, MAX_PICKED, MAX_POSITION, parseDestination, text } from "@/lib/book-add";
 import { parsePicked } from "@/lib/book-items";
@@ -33,11 +34,11 @@ export const runtime = "nodejs";
 export async function POST(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const body = await req.json().catch(() => null);
+  const body = await jsonBody(req);
 
-  if (body && typeof body === "object" && "picked" in body) return addSeveral(userId, body);
+  if ("picked" in body) return addSeveral(userId, body);
 
-  if (body?.dryRun === true) {
+  if (body.dryRun === true) {
     const lines = list(body.lines, (l) => {
       const title = text(l?.title);
       const author = l?.author === null ? null : text(l?.author);
@@ -47,7 +48,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ answers: await bookMatches(userId, lines) });
   }
 
-  const items = list(body?.items, (i): BookItem | undefined => {
+  const items = list(body.items, (i): BookItem | undefined => {
     if (i && typeof i === "object" && "use" in i) {
       const use = text(i.use);
       return use ? { use } : undefined;
@@ -64,7 +65,7 @@ export async function POST(req: Request) {
   // A format you own (task 5.17) is a paste's destination: a matched book gets its row, a new one is Unlisted with it.
   // A new shelf (task 5.1) is made once, for every line.
   // A copy you want (task 5.54) is a paste's too: a book you have gets the copy and keeps its status, a new one has none.
-  const destination = parseDestination(body?.destination, { owned: true, want: true, newShelf: true });
+  const destination = parseDestination(body.destination, { owned: true, want: true, newShelf: true });
   if (!items || !destination) {
     return bad(`items is a list of 1 to ${MAX_LINES}: { title, author, series, position } or { use }; `
       + destinationShapes({ owned: true, want: true, newShelf: true }));
@@ -149,8 +150,4 @@ function list<T>(raw: unknown, each: (v: Record<string, unknown> | null) => T | 
     out.push(parsed);
   }
   return out;
-}
-
-function bad(error: string) {
-  return NextResponse.json({ error }, { status: 400 });
 }

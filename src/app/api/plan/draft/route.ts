@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { isDay, today } from "@/lib/finish-date";
 import { parsePlanFilters } from "@/lib/plan-filters";
@@ -66,7 +67,7 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const { period, books } = await body(req);
+  const { period, books }: Record<string, unknown> = await jsonBody(req);
   if (!isQuarter(period)) return bad("period is a quarter, like 2027-Q1");
   const places = parsePlaces(books, period);
   if (!places) return bad(`books is a list of { id, reread? }, each once, 1 to ${MAX_BOOKS}`);
@@ -81,7 +82,7 @@ export async function POST(req: Request) {
 export async function DELETE(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const undo = parseUndo((await body(req)).undo);
+  const undo = parseUndo((await jsonBody(req)).undo);
   if (!undo) return bad("undo is what POST answered");
   return (await undoPlaceMany(userId, undo))
     ? NextResponse.json({ ok: true })
@@ -122,16 +123,3 @@ const isIds = (v: unknown): v is string[] => Array.isArray(v) && v.length <= MAX
   && v.every((id) => typeof id === "string" && id.length > 0 && id.length <= 200);
 
 const fresh = (answer: object) => NextResponse.json(answer, { headers: { "cache-control": "no-store" } });
-
-async function body(req: Request): Promise<Record<string, unknown>> {
-  try {
-    const parsed = await req.json();
-    return parsed && typeof parsed === "object" ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
-function bad(error: string) {
-  return NextResponse.json({ error }, { status: 400 });
-}

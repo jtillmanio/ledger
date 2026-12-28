@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { isDecked, takeBackDecked, undoTakeBack, type Decked } from "@/db/writes";
 
@@ -21,7 +22,7 @@ export async function POST(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
   const decked = await parse(req);
-  if (!decked) return bad();
+  if (!decked) return bad(DECKED);
   const taken = await takeBackDecked(userId, decked);
   return taken
     ? NextResponse.json({ ok: true, decked: taken })
@@ -32,24 +33,18 @@ export async function DELETE(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
   const decked = await parse(req);
-  if (!decked) return bad();
+  if (!decked) return bad(DECKED);
   return (await undoTakeBack(userId, decked))
     ? NextResponse.json({ ok: true })
     : NextResponse.json({ error: "Couldn't undo. Something has changed since." }, { status: 409 });
 }
 
 async function parse(req: Request): Promise<Decked | null> {
-  try {
-    const { decked } = await req.json();
-    // The row's date added rides with a take-back's answer (task 5.38c), so its undo puts it back.
-    return isDecked(decked)
-      ? { bookId: decked.bookId, ordinal: decked.ordinal, prior: decked.prior, ...(decked.addedAt !== undefined && { addedAt: decked.addedAt }) }
-      : null;
-  } catch {
-    return null;
-  }
+  const { decked }: Record<string, unknown> = await jsonBody(req);
+  // The row's date added rides with a take-back's answer (task 5.38c), so its undo puts it back.
+  return isDecked(decked)
+    ? { bookId: decked.bookId, ordinal: decked.ordinal, prior: decked.prior, ...(decked.addedAt !== undefined && { addedAt: decked.addedAt }) }
+    : null;
 }
 
-function bad() {
-  return NextResponse.json({ error: "decked is { bookId, ordinal, prior }, as the finish answered it" }, { status: 400 });
-}
+const DECKED = "decked is { bookId, ordinal, prior }, as the finish answered it";

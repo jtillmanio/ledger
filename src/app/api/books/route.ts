@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { count, destinationShapes, MAX_ID, MAX_PAGES, MAX_POSITION, MAX_WORDS, parseDestination, parseReleaseDay, text } from "@/lib/book-add";
 import { parseHardcover } from "@/lib/book-items";
@@ -57,19 +58,17 @@ const ADD_SHAPES = { owned: true, want: true, release: true, newShelf: true } as
 export async function POST(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const body = await req.json().catch(() => null);
-  const item = parseItem(body?.item);
+  const body = await jsonBody(req);
+  const item = parseItem(body.item);
   // *Coming out* (task 5.7) is one book's destination: here, never a paste's. A new shelf (task 5.1) is an add's alone.
   // A format you own (task 5.17b) is a paste's and an add's.
-  const destination = parseDestination(body?.destination, ADD_SHAPES);
-  const note = body?.note == null ? null : noteId(body.note);
-  if (note === undefined) return NextResponse.json({ error: "note is an inbox note's id" }, { status: 400 });
+  const destination = parseDestination(body.destination, ADD_SHAPES);
+  const note = body.note == null ? null : noteId(body.note);
+  if (note === undefined) return bad("note is an inbox note's id");
   if (!item || !destination) {
-    return NextResponse.json({
-      error: "item is { use }, { hardcover: { hardcoverId, title, authors, year, pages, coverUrl, series?, position?, hardcoverTitle?, "
-        + "hardcoverAuthor? } } or "
-        + "{ hand: { title, author, series, position, pages, words, seriesId? } }; " + destinationShapes(ADD_SHAPES),
-    }, { status: 400 });
+    return bad("item is { use }, { hardcover: { hardcoverId, title, authors, year, pages, coverUrl, series?, position?, hardcoverTitle?, "
+      + "hardcoverAuthor? } } or "
+      + "{ hand: { title, author, series, position, pages, words, seriesId? } }; " + destinationShapes(ADD_SHAPES));
   }
   let result: Awaited<ReturnType<typeof addBook>>;
   try {
@@ -99,30 +98,28 @@ export async function POST(req: Request) {
 export async function DELETE(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const body = await req.json().catch(() => null);
+  const body = await jsonBody(req);
   // An add or a paste to a format you own (task 5.17, 5.17b) is undone here, and an add to *Coming out* (task 5.7).
-  const destination = parseDestination(body?.destination, { owned: true, want: true, release: true });
-  const created = ids(body?.created);
-  const added = ids(body?.added);
-  const statused = body?.statused === undefined ? [] : ids(body.statused);
-  const promoted = body?.promoted === undefined ? [] : ids(body.promoted);
-  const unparked = body?.unparked === undefined ? [] : parseUnparked(body.unparked);
-  const got = body?.got === undefined ? [] : parseGot(body.got);
+  const destination = parseDestination(body.destination, { owned: true, want: true, release: true });
+  const created = ids(body.created);
+  const added = ids(body.added);
+  const statused = body.statused === undefined ? [] : ids(body.statused);
+  const promoted = body.promoted === undefined ? [] : ids(body.promoted);
+  const unparked = body.unparked === undefined ? [] : parseUnparked(body.unparked);
+  const got = body.got === undefined ? [] : parseGot(body.got);
   // Several books to Coming out, each on its own day (task 5.55): the undo checks each against its own.
-  const dates = body?.dates === undefined ? [] : parseDates(body.dates);
+  const dates = body.dates === undefined ? [] : parseDates(body.dates);
   // What the books the add brought back from *Remove* had in their releases (task 5.7c), written back.
-  const restored = body?.restored === undefined ? [] : parseRestored(body.restored);
+  const restored = body.restored === undefined ? [] : parseRestored(body.restored);
   // The add made its shelf (task 5.1): the undo removes it too. An undo never names a new shelf itself.
-  const newShelf = body?.newShelf === undefined ? false : typeof body.newShelf === "boolean" ? body.newShelf : undefined;
-  const note = reopen(body?.note);
+  const newShelf = body.newShelf === undefined ? false : typeof body.newShelf === "boolean" ? body.newShelf : undefined;
+  const note = reopen(body.note);
   if (!destination || !created || !added || !statused || !promoted || !unparked || !got || !dates || !restored
     || created.length + added.length === 0 || newShelf === undefined || note === undefined) {
-    return NextResponse.json({
-      error: "destination, and created, added and (if any) statused and promoted: lists of book ids; unparked, if any, "
-        + "is a list of { bookId, parkedOn }; got, if any, is a list of { bookId, unlisted }; dates, if any, is a list of "
-        + "{ bookId, date, source } (YYYY-MM-DD and 'hardcover' or 'hand', or date: null alone); restored, if any, is a list of "
-        + "{ bookId, date, source, wasDate, movedOn } (days or null, wasDate and movedOn both or neither); newShelf, if any, is true or false; note, if any, is { id, bookId }",
-    }, { status: 400 });
+    return bad("destination, and created, added and (if any) statused and promoted: lists of book ids; unparked, if any, "
+      + "is a list of { bookId, parkedOn }; got, if any, is a list of { bookId, unlisted }; dates, if any, is a list of "
+      + "{ bookId, date, source } (YYYY-MM-DD and 'hardcover' or 'hand', or date: null alone); restored, if any, is a list of "
+      + "{ bookId, date, source, wasDate, movedOn } (days or null, wasDate and movedOn both or neither); newShelf, if any, is true or false; note, if any, is { id, bookId }");
   }
   const entry = { destination, created, added, statused, promoted, ...(unparked.length && { unparked }), ...(got.length && { got }),
     ...(dates.length && { dates }), ...(restored.length && { restored }), ...(newShelf && { newShelf }) };

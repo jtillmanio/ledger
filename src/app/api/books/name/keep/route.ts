@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { keepBookName, unkeepBookName, type NameSource } from "@/db/writes";
+import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { MAX_ID } from "@/lib/book-add";
 import { SOURCES } from "@/lib/source-names";
@@ -14,7 +15,7 @@ export const runtime = "nodejs";
 export async function POST(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const body = await req.json().catch(() => null) as Record<string, unknown> | null;
+  const body: Record<string, unknown> = await jsonBody(req);
   if (!names(body)) return bad("bookId and source ('hardcover' or 'calibre') are required");
   const { bookId, source, title, author } = body;
   if ((title === undefined && author === undefined) || !isShown(title) || !isShown(author)) {
@@ -31,7 +32,7 @@ export async function POST(req: Request) {
 export async function DELETE(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const body = await req.json().catch(() => null) as Record<string, unknown> | null;
+  const body: Record<string, unknown> = await jsonBody(req);
   if (!names(body)) return bad("bookId and source ('hardcover' or 'calibre') are required");
   const back = await unkeepBookName(body.bookId, body.source);
   if (back === null) return NextResponse.json({ error: "no such book" }, { status: 404 });
@@ -39,10 +40,9 @@ export async function DELETE(req: Request) {
   return NextResponse.json({ ok: true });
 }
 
-const bad = (error: string) => NextResponse.json({ error }, { status: 400 });
 const isShown = (v: unknown): v is string | undefined => v === undefined || (typeof v === "string" && v !== "");
 
-function names(body: Record<string, unknown> | null): body is { bookId: string; source: NameSource; title?: unknown; author?: unknown } {
-  return typeof body?.bookId === "string" && body.bookId !== "" && body.bookId.length <= MAX_ID
+function names(body: Record<string, unknown>): body is { bookId: string; source: NameSource; title?: unknown; author?: unknown } {
+  return typeof body.bookId === "string" && body.bookId !== "" && body.bookId.length <= MAX_ID
     && (body.source === "hardcover" || body.source === "calibre");
 }
