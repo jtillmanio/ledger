@@ -1,7 +1,7 @@
 ---
 id: TASK-231
 title: 9.2 Search and add an artist (2 of 2) — /music/add, trimming the albums on follow, the first run, and music in the navigation
-status: Review
+status: Done
 depends_on: [TASK-230, TASK-362]
 size: M
 model: sonnet
