@@ -8,33 +8,29 @@ wins follows `CLAUDE.md` § *Which document wins*. Nothing is fixed here.
 `49f3256528c87f48f3783b6147339c243933295f` (2026-12-26), area 3 at
 `80a93779f35f18ef24e468468aefd4d6862afaca` (2026-12-27), area 4 at
 `8762faa1fe30473fdd435795ab92ba4bf9f38b65` (2026-12-27), and area 5 at
-`53c585525374a5b6d358cd190c0abc275f3a62d7` (2026-12-27).
+`53c585525374a5b6d358cd190c0abc275f3a62d7` (2026-12-27). Saving in areas 1 to 3 was checked last, at
+`e32c0a88c3f8daea53caf95035ca4dcc08a5c5b7` (2026-12-27).
 
 One area a session. Findings keep their IDs; an area audited later at a newer commit says so
 in the table. PRs #632 and #635, called open under areas 1 and 2, have since merged.
 
 | Area | Screens | Status | Commit |
 |---|---|---|---|
-| 1. Comics | dashboard, run list, run detail, Add issues, issue, status | **done in part**, twice, 2026-12-26: a short *Not checked* list is left | `266c378d`, `49f32565` |
-| 2. Books, daily use | dashboard, status, Library, Plan, book detail | **done in part**, twice, 2026-12-26: a short *Not checked* list is left | `266c378d`, `49f32565` |
-| 3. Books, the catalog | series, universes, authors, shelves, started, top, collection, coming out, add | **done in part**, twice, 2026-12-26 and 2026-12-27: a short *Not checked* list is left | `315a4223`, `80a93779` |
-| 4. Watch | dashboard, list, status, title and season sheets, franchises, shelves, people, add | **done in part**, twice, 2026-12-26 and 2026-12-27: a short *Not checked* list is left, your real data first | `e32040d3`, `8762faa1` |
-| 5. Shared | Inbox, Parked, Progress, Settings, Calibre, sign-in, the navigation | **done in part**, twice, 2026-12-26 and 2026-12-27: a short *Not checked* list is left | `3893465f`, `53c58552` |
+| 1. Comics | dashboard, run list, run detail, Add issues, issue, status | **done**, three passes, 2026-12-26 and 2026-12-27 | `266c378d`, `49f32565`, `e32c0a88` |
+| 2. Books, daily use | dashboard, status, Library, Plan, book detail | **done**, three passes, 2026-12-26 and 2026-12-27 | `266c378d`, `49f32565`, `e32c0a88` |
+| 3. Books, the catalog | series, universes, authors, shelves, started, top, collection, coming out, add | **done**, three passes, 2026-12-26 and 2026-12-27 | `315a4223`, `80a93779`, `e32c0a88` |
+| 4. Watch | dashboard, list, status, title and season sheets, franchises, shelves, people, add | **done**, two passes, 2026-12-26 and 2026-12-27, the second on made-up titles only | `e32040d3`, `8762faa1` |
+| 5. Shared | Inbox, Parked, Progress, Settings, Calibre, sign-in, the navigation | **done**, two passes, 2026-12-26 and 2026-12-27 | `3893465f`, `53c58552` |
 
-Every area has now been looked at twice. What comes **next** is one more session, on saving in areas 1 to 3 (comics and books), and then
-turning the batches below into tasks; the two can overlap. The earlier passes there stopped most saves before they left the browser,
-so these have not been shown to work by this audit:
+**The audit is finished.** What comes **next** is turning the batches below into tasks. They are ready, except that three findings in
+batches F and AC wait for a decision (*Waiting for the owner*), and D and AB need a roadmap entry first.
 
-- **Comics:** saving a range, a batch, a date and new issues; *Retry*; adding from a search through to the run; the `⋯` menu on
-  *Your queue*.
-- **Books, daily use:** the finish offer; status changes, dates, *Move* and planning that save, each with its *Undo*; stopping a book; naming a
-  copy.
-- **Books, the catalog:** adding to a year, a quarter and a shelf from *Add a book*; following from an author or universe page; *Got it*
-  on *Collection*.
-- **In the same session:** the error pages and empty states of these screens, and the other sheets SA-96 names, with no connection.
+Saving works in areas 1 to 3. Every save tried was still right after a reload, every *Undo* put back what was there, and a save that failed
+wrote nothing and worked when pressed again. The faults are around the saves: adding again after an *Undo* (SA-102 to SA-104), the
+keyboard's place (SA-84, SA-93), and what happens with no connection or no database (SA-96, SA-92, SA-02).
 
-What else is on the *Not checked* lists can wait: it has no data yet, needs an outside service or a real phone, or
-belongs to another task.
+Each area's *Not checked* list says what is left and why: no data, a choice, not reached, or it needs you. None of it holds up
+the batches. Saves were tried at 390 and 1280px; the earlier passes looked at the layout at 360 and 768px.
 
 **Kinds.** *Bug*: broken, or fails the UX floor. *Drift*: works, but differs from the design
 that wins. *Judgment call*: the documents are silent or disagree, or the difference may be meant.
@@ -45,12 +41,12 @@ Each could become one task.
 
 | Batch | Findings | What changes | Size (a guess) |
 |---|---|---|---|
-| A. Error and not-found pages | SA-01, SA-02, SA-92 | Every route has both, in the app's own style, and *Try again* works. SA-92 is one word in each of 27 files and could go first | M |
+| A. Error and not-found pages | SA-01, SA-02, SA-92 | Every route has both, in the app's own style, and *Try again* works. SA-92 is one word in each of 27 files and could go first. Pressed on comics and books too: it never works | M |
 | B. Small comics fixes | SA-03 to SA-08, SA-10, SA-61 to SA-64 | Eleven small faults, mostly one line of CSS or copy each | S |
 | C. Button names match their text | SA-09, SA-59 | Visible words are in the accessible name, a setting's number included, and a test holds it | S |
 | D. Stop a comics run | SA-12 | A way to stop a run, and *Stopped* on *Done*. Needs a roadmap entry first | M or more |
 | E. Books controls that mislead | SA-13, SA-14, SA-16 | *Move* that can't move, the wrong menu beside a book, room in quarters that are over | S |
-| F. Small books fixes | SA-15, SA-17 to SA-19, SA-21 to SA-23, SA-67, SA-68, SA-70, SA-71 | Mostly one line of CSS or copy each | S |
+| F. Small books fixes | SA-15, SA-17 to SA-19, SA-21 to SA-23, SA-67, SA-68, SA-70, SA-71, SA-106, SA-107 | Mostly one line of CSS or copy each. SA-107 waits for a decision | S |
 | G. Books status rows | SA-20, SA-24, SA-65 | One look for *Up next* rows, no title cut, and room for it on *In flight* | S |
 | H. Navigation and sheets | SA-25, SA-27, SA-52 | The navigation shows where you are, and a loading sheet holds the keyboard. All reach past one area | S |
 | I. Room for titles on a phone | SA-26, SA-36, SA-60, SA-66, SA-80, SA-94 | *Top books*, *Coming out*, a shelf (books and Watch), Library, comics' *Ready, not queued* rows and an Inbox note give the title the width. Goes well with G | S |
@@ -68,11 +64,12 @@ Each could become one task.
 | U. Wrong publication years | SA-69 | The 11 wrong years corrected, a strange one reported on import, and BC printed | S |
 | V. Failed saves in the catalog | SA-28, SA-72, SA-76 | What a failed save says and shows. Do it after or with TASK-372, which changes the same calls | S |
 | W. *Coming out* says where a book is | SA-73, SA-74 | The sheet gives the release date in place of *Someday*, and Add says where a book is in place of a button that does nothing | S |
-| X. Focus after a save | SA-83, SA-84, SA-93 | A button that goes away hands the keyboard's place on, on Watch, Inbox and Parked, and a test holds it. Do it after or with TASK-370 and TASK-371, which change the same Watch files | S or M |
-| Y. Sheets that fail to load | SA-96 | A sheet that can't load says so where it was pressed, and works again once you're online | M |
+| X. Focus after a save | SA-83, SA-84, SA-93 | A button that goes away hands the keyboard's place on, on every medium, and a test holds it. Comics and books have about ten such buttons. Do it after or with TASK-370 to TASK-372, which change some of the same files | M |
+| Y. Sheets that fail to load | SA-96 | A sheet that can't load says so where it was pressed, and works again once you're online. Reaches 14 files in comics, books and the navigation, and three on Watch. With A, the first to do | M |
 | Z. The right loading screen | SA-97 | Opening a page fresh shows its own grey blocks, not the dashboard's. Moves files only; before or with TASK-330 to TASK-332 | S |
 | AA. A series says one thing | SA-101 | The series page names the next book Progress does, and Progress says when it counts main books only. Goes well with L | S |
 | AB. Let a note go | SA-95 | A way to remove a jotted note. Needs a roadmap entry first | S |
+| AC. Adding and undoing | SA-102 to SA-105 | After an *Undo*, adding again works as it did the first time, and a searched issue doesn't ask about typing. SA-103 and SA-105 wait for a decision. Do it after or with TASK-371, TASK-372 and TASK-379, which change the same files | S or M |
 
 **Decided by the owner, 2026-12-26:** SA-10 says *Start*; SA-11 stays as it is for now; SA-12, comics
 get a *Stopped* group; SA-20, both kinds of row look the same; SA-23, *Place them* shrinks to match; SA-24,
@@ -90,12 +87,19 @@ of the button; SA-82 stays as it is for now, being rare; SA-90, as suggested, st
 the *Hue* line goes. From the second pass over the Shared screens, both as suggested: SA-95, a note gets *Remove*, with Undo; SA-101, the
 series page follows Progress for the next book, and Progress says *main books* where its count leaves novellas out.
 
-A, C, H, K, N, P, R, X, Y and Z reach past one area. Every area has now been looked at, so they can be sized. B, F, G, H, I, J, M to P, R,
+A, C, H, K, N, P, R, X, Y, Z and AC reach past one area. Every area has now been looked at, so they can be sized. B, F, G, H, I, J, M to P, R,
 S, TASK-330 and TASK-331 can all touch `src/app/globals.css`, in different rules.
 
-**Waiting for the owner:** nothing.
+**Waiting for the owner**, from the pass over saving:
+
+- **SA-103**, *Undo* of an add doesn't bring back what you typed. Claude suggests: put it back when the box is still empty.
+- **SA-105**, a searched issue from a new series asks *Keep as typed*. Claude suggests: keep the question, but say *Add as a new series*.
+- **SA-107**, you press *On hold* and the message says *Tracking*. Claude suggests: the message and the sheet's line use the button's word.
 
 ## 1. Comics
+
+SA-84 and SA-93 (the keyboard's place), SA-92 (*Try again*) and SA-96 (no connection) are written up under Watch and Shared, and reach
+here too.
 
 ### All comics screens
 
@@ -115,6 +119,10 @@ root one. If the database fails to answer, Next's built-in error screen should s
 *Couldn't load …* with a retry. Books, its Add, Library and Status, and Inbox and Settings have the
 same gap; the issue page and all of Watch don't. Found by reading the code: the failure itself was not
 triggered.
+- Triggered since, on a production build with the tables taken away, at 390 and 1280px. All five comics screens, and books' dashboard,
+  Library and Status, show Next's own black-and-white *This page couldn't load*. The whole app goes with it, navigation included. Its
+  *Reload* does bring the page back once the database answers. `/books/add` still opened, as it reads nothing that was missing.
+- The new pages should call `retry`, not `reset` (SA-92).
 - Expected: § 10, *it has its empty, loading and error states drawn*.
 - Files: `error.tsx` (new) under `src/app/comics/`, `src/app/books/`, `src/app/inbox/` and
   `src/app/settings/`, or one at `src/app/`.
@@ -154,6 +162,7 @@ Grouping, sorting and saved views are roadmap 2.9.
 that filter.* and stops.
 - Expected: § 14, *Everywhere*: an empty state offers one primary action, never a bare line. Here
   that could be *Show all runs*.
+- With no runs at all it still says *No runs match that filter*, though none was chosen.
 - Files: `src/app/comics/runs/page.tsx`.
 - Open work on these files: none. Roadmap 2.9 (no task yet) rebuilds this screen.
 
@@ -201,6 +210,37 @@ SA-13. The mockups don't draw the bar on a finished run.
 - Decided: leave *Mark through…* out when nothing is unread.
 - Files: `src/components/ThumbBar.tsx`.
 - Open work on these files: TASK-241 (Ready) changes it, in another part. Roadmap 2.12 (no task yet) adds the completion screen.
+
+### Add issues (`/comics/[runId]/add`)
+
+**SA-102 · Bug · A note put back by *Undo* stays in the Inbox when you add again.** Open a note's *Resolve*, add the issue, press *Undo*,
+and add it again on the same page. The issue is added and the message no longer says *inbox note resolved*: the note is still in the
+Inbox. *Undo* rightly reopens the note, but the page has already forgotten which note it came from. *Add a book* does the same. Seen at
+390 and 1280px. Adding several books at once is written the same way.
+- The change: *Undo* gives the note back to the page.
+- Files: `src/components/AddIssues.tsx` (line 190), `src/components/AddBooks.tsx` (lines 348 and 474).
+- Open work on these files: TASK-370 and TASK-371 (Ready) name `AddIssues.tsx`; TASK-372 (Ready) changes `AddBooks.tsx`.
+
+**SA-103 · Judgment call · *Undo* of an add doesn't bring back what you typed.** *Type it* is empty after *Undo*, and so are the issues chosen
+from a search and a book's *By hand* fields. What was added is taken out again. To fix one wrong line in a long paste you paste it again.
+- Claude suggests: put the lines, the chosen issues or the fields back, if you haven't started on something new.
+- Files: `src/components/AddIssues.tsx`, `src/components/AddBooks.tsx`.
+- Open work on these files: as SA-102.
+
+**SA-104 · Bug · An add you undid leaves a hole in the run's numbers.** Add an issue at the end of a 12-issue run and it is number 13.
+Undo it and add again, even the same one, and it is number 14: there is no 13. An add at the end counts from the highest number in the
+run, removed issues included. TASK-080 kept numbers as they are after a *removal*, on purpose. This is an add that was taken back.
+- The change: count from the highest number still in the run. The step after it already moves removed rows out of the way.
+- Files: `src/db/writes.ts` (line 1597).
+- Open work on these files: PR #661 (open) and TASK-376 to TASK-380 (Ready) split this file; TASK-379 moves the adds.
+
+**SA-105 · Judgment call · A searched issue from a series you don't have asks *Keep as typed*.** Choose a result on *Search*: its row says
+*✓ Added*, while the panel says *0 will be added* and the bar *Resolve 1 line to add*. The question is *No series called Thor in your
+catalog*, with *Keep as typed* and *Drop*, though nothing was typed. A comment in the code says waiting for a choice is meant, so a series
+is never made by accident.
+- Claude suggests: keep the question, say *Add as a new series*, and don't say *Added* on the row until it is.
+- Files: `src/lib/bulk-review.ts` (line 214), `src/components/AddIssues.tsx`, `src/components/IssueSearch.tsx`.
+- Open work on these files: TASK-370 and TASK-371 (Ready) name the last two; none on `bulk-review.ts`.
 
 ### Status (`/comics/status`)
 
@@ -276,21 +316,42 @@ worktree's **test** database with six small made-up runs, at every width and the
 - Offline, a mark says *That didn't save*, offers *Retry* and queues nothing. The offline queue is roadmap 6.4.
 - A row's `⋯` shows on hover and on keyboard focus, and always on touch. Shift-click marks a range. Reduced motion stops all movement.
 
+**Third pass**, at `e32c0a88`, on saving, at 390 and 1280px. It found SA-102 to SA-105.
+- **ui-verifier signed in and saved for real** on the **development** data: ticks, ranges, batches and *Change date*, each undone. An
+  export of everything was taken before the first save and after the last, and the two are identical.
+- One save there was not undone in time: a test press meant to fail went through and dated *Thor (1966) #353*. It was set back to *No
+  date*, and the export matched again. Nothing more was saved to comics there after that.
+- **Everything else** ran in throwaway browser tests on the worktree's own **test** database and a production build: new issues, the
+  queue, a search through to the run, empty screens, and error pages with the tables taken away and put back. They were not committed.
+  Metron's answers were made up.
+- Each finding was then confirmed in the code.
+
+**What held when saving:**
+- One tick and its undo, the run bar, the dashboard's mark, a range (today, a picked date, spread, no date), a batch, *Mark through…*,
+  *Change date…*, typed issues, a new series placed in the middle of a run, a search through to the run, *+ Up next*, and the queue's `⋯`
+  (*Move to top*, *up*, *down*, *Remove*). Each was right in a fresh tab, and *Undo* put back exactly what was there.
+- A lost connection and a server error both wrote nothing, and *Retry*, or pressing again, then worked. Metron not answering, failing and
+  being busy each say so, and *Try again* carries on.
+- The keyboard's place is kept, apart from the buttons listed under SA-84 and SA-93.
+- With nothing in the database every screen opens, fits and offers something to do, SA-05 aside.
+
+**Taken as meant:** *Change date…* opens on today even for a read with no date (TASK-010).
+
 **Already tracked, so not listed:** the dashboard says 40 runs are waiting in one place and 82 are ready in another, and a blocked run
 says only a grey *blocked* (both roadmap 2.4); *Collected in* on an issue (5.6); the greyed *Search* (6.1).
 
 ### Not checked
 
-- the dashboard and status tabs when empty, and the dashboard when all caught up: your data has no such state;
-- the `⋯` menu on *Your queue*: nothing is queued on development;
-- saving a range, a batch, a date or new issues, and pressing *Retry*;
-- Metron failing or rate-limited, and adding from a search through to the run;
-- loading skeletons: roadmap 6.39 (TASK-330) already compares them with their screens.
+- **No data:** the dashboard when all caught up. Roadmap 2.4 replaces its layout, so it wasn't made up either.
+- **A choice:** Metron really failing or rate-limited. Its answers were made up in the browser, not forced from Metron.
+- **A choice:** loading skeletons. Roadmap 6.39 (TASK-330) already compares them with their screens.
+- **Needs you:** a real phone, and what a screen reader says.
 
 ## 2. Books, daily use
 
-SA-01 (the plain 404) and SA-02 (no error page) reach here too: `/book/<wrong id>` shows the 404, and the
-dashboard, Status and Library have no `error.tsx`. Plan and the book page have one.
+SA-01 (the plain 404) and SA-02 (no error page) reach here too: `/book/<wrong id>` shows the 404, and the dashboard, Status and Library
+have no `error.tsx`. Plan and the book page have one. SA-84 and SA-93 (the keyboard's place), SA-92 (*Try again*) and SA-96 (no
+connection) reach here from Watch and Shared.
 
 ### Book detail (`/book/[id]`)
 
@@ -329,7 +390,7 @@ in either case.
 **SA-13 · Bug · *Move* on a book you're reading leads nowhere.** A planned book that is in hand has
 **Move** in its quarter. Pressing it opens a sheet that says *Only a book on your to-read list, or one
 you've read, can be planned* and offers only *Close*. Either the button goes for a book in hand, or the
-move is allowed.
+move is allowed. Seen again on real data, 2026-12-27.
 - Files: `src/components/PlanQuarterRows.tsx` (line 169), `src/components/PlanPicker.tsx` (line 283).
 - Open work on these files: PR #632 (TASK-359, open) changes `PlanPicker.tsx`.
 
@@ -380,10 +441,16 @@ show *~80k*, as the mockup (`blist`) does. All widths.
 - Open work on these files: PR #632 (TASK-359, open) changes this file. TASK-321 (Ready) changes the row's menu.
 
 **SA-19 · Drift · The empty list offers nothing to do.** *Nothing matches. Try a broader filter.* and no
-button, for a search and for an empty *Parked* filter. The same as SA-05 on the run list.
+button, for a search and for an empty *Parked* filter. The same as SA-05 on the run list. With no books at all it says the same.
 - Expected: § 14 of `docs/04-design.md`, *Everywhere*: one primary action, never a bare line.
 - Files: `src/app/books/list/page.tsx`.
 - Open work on these files: as SA-15.
+
+**SA-106 · Bug · Planning a book for the first time says it was moved.** *Plan for…* on a book with no plan says *Moved to Q1 2027*, and
+*Couldn't move it.* when it fails. Rereads have words of their own there (*Reread planned for Q1 2027*).
+- The change: say *Planned for Q1 2027* and *Couldn't plan it.* when the book had no plan.
+- Files: `src/components/PlanPicker.tsx` (lines 294 to 308).
+- Open work on these files: TASK-311 (Ready) changes it.
 
 **SA-67 · Bug · The genre you chose can be out of sight.** Open `/books/list?genre=Travel` at 1280px and no chip looks chosen. *Travel* is
 the current one, 1,775px past the end of the row. The row starts at its left end on every load and never moves to the current chip,
@@ -432,12 +499,24 @@ to five. SA-11 is the same squeeze on comics, which the owner is leaving for now
 - Files: `src/components/StatusBookRow.tsx`, `src/app/globals.css`.
 - Open work on these files: TASK-330 may change `src/app/globals.css`.
 
+### Following, from any books screen
+
+**SA-107 · Judgment call · You press *On hold* and the message says *Tracking*.** On a series you have part-read the middle button is *On
+hold*, and the message after pressing it is *Tracking* and the series' name. The *Follow…* sheet explains the buttons with *Tracking keeps
+it in view*, with no such button in sight. D-118 made *On hold* a label for the same state; the mockup (`follow`) still draws the sheet's
+line.
+- Claude suggests: the message and the line use the word on the button.
+- Files: `src/lib/follow-offer.ts` (`WORDS`, line 53), `src/components/FollowSheet.tsx` (line 81), `design/mockups.html`.
+- Open work on these files: TASK-372 (Ready) names `follow-offer.ts`; TASK-309 (Ready) changes the mockups, on other screens.
+
 ### Already tracked, so not listed
 
 - *Log progress* is greyed until sessions exist (roadmap 2.1b).
 - *Finished it* isn't in its button's accessible name (roadmap § *Later* L-12).
 - An estimated word count has its *~* in the Library and on Plan, but not on Status or the dashboard's
   shelf. TASK-359 (PR #632) is about word counts; check there that it covers both.
+- The Library's `⋯` still offers *Queue to listen* on a book already queued (roadmap 3.5c, which names the book sheet).
+- With no connection, a link to another page goes to the browser's own offline page (roadmap 6.4).
 
 ### What held
 
@@ -472,21 +551,38 @@ the four widths. It found SA-13 to SA-24. ui-verifier did not run then.
 **Taken as meant:** the Library stops at 500 books and says so (TASK-047); titles on the plan's narrow blocks are cut (a comment in
 `PlanRail.tsx`), and the list below has them in full.
 
+**Third pass**, at `e32c0a88`, on saving, at 390 and 1280px. It found SA-106 and SA-107.
+- **ui-verifier signed in and saved for real** on the **development** data, on seven books: finishing, starting, listening, parking,
+  dates, a past read, a note, moving, planning and queueing to listen. Each was undone, and an export from before the first save and one
+  after the last are identical.
+- **Everything else** ran in throwaway browser tests on the worktree's own **test** database and a production build: the finish offer,
+  stopping a book, naming a copy, the empty screens and the error pages. They were not committed.
+- Each finding was then confirmed in the code.
+
+**What held when saving:**
+- *Reading*, *Listening*, *Park*, *To read*, a reread, *Read* with dates, listening on a named copy, changing *Started* and *Finished*, a
+  past read, a note, and adding, renaming and removing a copy. Stopping a book with a reason is one *Undo* for both.
+- *Finished* from the dashboard and *In flight*, *Move* to a quarter and to Someday, *Plan for…*, and *Plan* on *On deck*.
+- The finish offer: *Rank it*, *Stop following* and *Follow…*, SA-76 aside.
+- Each was right in a fresh tab and *Undo* was exact. A lost connection and a server error wrote nothing, and *Retry*, or pressing again,
+  worked.
+- With nothing in the database every screen opens, fits and offers something to do, SA-19 aside.
+
+**Taken as meant:** *Plan* on an *On deck* row shows only on hover with a mouse, and on keyboard focus (FP-D15 in the style guide).
+
 ### Not checked
 
-- the finish offer, and any save that works, *Move* and its Undo included;
-- a stopped book, an audiobook copy and named copies: there are none on development;
-- the dashboard with nothing in hand, and other empty states on real data;
-- the book page, plan and status set side by side with their mockups;
-- the error pages (read in the code, not triggered);
-- loading skeletons: roadmap 6.39 (TASK-331) compares them with their screens.
+- **No data:** changing the order inside a quarter. No open quarter on development holds two books you can move.
+- **A choice:** the book page, plan and status side by side with their mockups. This pass was about saving.
+- **A choice:** loading skeletons. Roadmap 6.39 (TASK-331) compares them with their screens.
+- **Needs you:** a real phone, and what a screen reader says.
 
 ## 3. Books, the catalog
 
 Audited at `315a42234d41929a06cf9f3d093c7305dbe31923`, and its *Not checked* list at `80a93779f35f18ef24e468468aefd4d6862afaca`.
 SA-01 (the plain 404) and SA-02 (no error page) reach
 here too: a wrong series, universe, author or shelf address shows the 404, and `/books/add` has no
-`error.tsx`. Every other route here has one.
+`error.tsx`. Every other route here has one. SA-102 and SA-103 (adding again after *Undo*), SA-84, SA-92, SA-93 and SA-96 reach here too.
 
 ### Every books screen
 
@@ -525,6 +621,7 @@ four. *Rank it*, the month and the ⋯ take the rest. Titles elsewhere wrap; the
 
 **SA-76 · Bug · A ranking that didn't save leaves half a question.** In *Rank it*, after the last pick, the second book's card goes and a
 lone *or* is left beside the first, over *That didn't save*, *Try again* and *Skip*. It looks the same for a moment while any ranking saves.
+The finish message's *Rank it* opens the same sheet and does the same.
 - Expected: both cards stay, or neither does.
 - Files: `src/components/ThisOrThat.tsx` (lines 112 to 117: *or* is always drawn, the second card only while a pick is left).
 - Open work on these files: TASK-236 (Ready) reuses this sheet for songs; TASK-372 (Ready) changes `RankSorter.tsx`, which sends the save.
@@ -547,7 +644,7 @@ draws the date beside the title, but with short dates such as *9 Dec*.
 
 **SA-72 · Bug · A dropped connection shows the browser's own words.** *Use Hardcover's date* says *Not saved: Failed to fetch*, and
 *Remove* in a row's ⋯ says *Not removed: Failed to fetch*. The words written for this, *couldn't reach the server*, can't appear: a
-dropped connection is an error with a message of its own, and that message is shown.
+dropped connection is an error with a message of its own, and that message is shown. Seen again in the third pass, at 390 and 1280px.
 - Expected: *Not saved: couldn't reach the server*, as the code means to say.
 - Files: `src/components/HardcoverDate.tsx` (line 54), `src/components/GotIt.tsx` (line 79), `src/components/releasesCall.ts`.
 - Open work on these files: TASK-372 (Ready) changes `releasesCall.ts` and may fix this; it doesn't name the other two.
@@ -708,15 +805,30 @@ comment in `items.ts` says so for universes, so it is taken as meant.
 
 **Taken as meant:** *Coming out* takes a book that is already out and says *Out since 1990* (a comment in `release-date.ts`).
 
+**Third pass**, at `e32c0a88`, on saving, at 390 and 1280px. It found nothing new of its own; SA-102 and SA-103 reach *Add a book*.
+- **ui-verifier signed in and saved for real** on the **development** data: following an author, a universe and a series, and *Want it*,
+  each undone.
+- One save there was not undone in time: *Got it* on *Welcome to Roshar* saved and its *Undo* ran out. With the owner's yes it was put
+  back by the same request *Undo* sends. An export taken after that is identical to the one from before the first save.
+- **Everything else** ran in throwaway browser tests on the worktree's own **test** database and a production build. They were not committed.
+  Hardcover's answers were made up.
+
+**What held when saving:**
+- Adding to a year, a quarter, a shelf and a new shelf, from a search and by hand.
+- Following from an author, a universe and a series page.
+- *Got it* and *Remove* on *Collection* and *Coming out*, the last book on each included, SA-93 aside.
+- Each was right in a fresh tab and *Undo* was exact. A lost connection and a server error wrote nothing, and pressing again worked.
+- With nothing in the database every screen opens, fits and offers something to do.
+
+**Taken as meant:** *Undo* of an add removes the book or the issue from its run, but a new author or issue stays in the catalog, on no list;
+and a book added again after *Undo* gets a new row with an ID of its own (`docs/schema-notes.md`).
+
 ### Not checked
 
-- a real Hardcover search that finds nothing: a nonsense title still returned four books;
-- *Got it* on *Collection*, as nothing is wanted on development, and a second page of it;
-- adding to a year, a quarter or a shelf from *Add a book*;
-- following from an author or universe page, and any save that works beyond the three above;
-- failed saves at 1280px, other than moves;
-- error pages on real data (CI's pictures were looked at);
-- loading skeletons: roadmap 6.39 (TASK-331) compares them with their screens.
+- **A choice:** a real Hardcover search that finds nothing. A nonsense title still returned four books, and a made-up empty answer reads well.
+- **No data:** a second page of *Collection*.
+- **A choice:** loading skeletons. Roadmap 6.39 (TASK-331) compares them with their screens.
+- **Needs you:** a real phone, and what a screen reader says.
 
 ## 4. Watch
 
@@ -767,11 +879,18 @@ rules are shared, so this reaches every dashboard.
 again from the top of the page: *Mark S2 watched* on a Status row and on an *Also* row of the dashboard; *Remove from this
 view*, *Put back* and *Delete view* on the list; *Find their other work* once it finds something, and *+ Add* on one of
 its results. Finishing a book hands focus to the next row, and removing a title from a shelf does too.
+- Comics do it too, seen at 390 and 1280px: *+ Up next* and *Read next* on a run, and *Try again* on an issue search that failed.
+- So do books: *Finished it* on the dashboard; *Plan* on *On deck*, and its *Undo*; *Move* on Plan, to a quarter or Someday, and its
+  *Undo*; *Park* in the Library when the book leaves the filtered list; *Got it* on *Collection* when it fails, as the row goes and comes
+  back; and the *Undo* of *Want it* there.
 - Expected: the next row's control, or the heading or tab when there is none, as `src/components/FinishBook.tsx`
   (`moveFocus`) does. The UX floor's *Focus returns where it came from* is written for sheets; SA-54 applies it the
   same way.
-- Files: `src/components/WatchMarkButton.tsx`, `src/components/WatchViews.tsx`, `src/components/PersonOtherWork.tsx`.
-- Open work on these files: TASK-371 lists `WatchViews.tsx` and `PersonOtherWork.tsx`.
+- Files: `src/components/WatchMarkButton.tsx`, `src/components/WatchViews.tsx`, `src/components/PersonOtherWork.tsx`; for comics
+  `QueueButton.tsx` and `IssueSearch.tsx`; for books `ThumbBar.tsx`, `OnDeckRow.tsx`, `PlanQuarterRows.tsx`, `PlanPicker.tsx`,
+  `BookStatus.tsx` and `CollectionList.tsx`.
+- Open work on these files: TASK-371 lists `WatchViews.tsx`, `PersonOtherWork.tsx`, `QueueButton.tsx` and `IssueSearch.tsx`; TASK-241
+  changes `ThumbBar.tsx`, TASK-311 `PlanPicker.tsx`, and TASK-321 and TASK-372 `BookStatus.tsx` and `CollectionList.tsx` (all Ready).
 
 **SA-88 · Drift · Two full stops after a name that ends in one.** *Couldn't change Agents of S.H.I.E.L.D.. Nothing changed.*
 It needs a failed save and a name ending in a full stop, so it is rare.
@@ -950,12 +1069,12 @@ The second pass, at `8762faa1`:
 
 ### Not checked
 
-- films, franchises, shelves and saved views of your own;
-- a real TMDB search, and real answers to *Find their other work*;
-- real posters and stills on the list, Status and shelf rows: the made-up titles had none;
-- how a loading skeleton looks, and Tab and Esc on a sheet that is still loading (SA-27): none appeared when tried
+- **No data:** films, franchises, shelves and saved views of your own: development has only shows;
+- **A choice:** a real TMDB search, and real answers to *Find their other work*: TMDB wasn't called;
+- **No data:** real posters and stills on the list, Status and shelf rows: the made-up titles had none;
+- **Not reached:** how a loading skeleton looks, and Tab and Esc on a sheet that is still loading (SA-27): none appeared when tried
   (TASK-332 compares the skeletons);
-- failed saves at 1280px, and hover, which was only looked at in pictures.
+- **A choice:** failed saves at 1280px, and hover, which was only looked at in pictures; and Watch's sheets with no connection (SA-96).
 
 ## 5. Shared
 
@@ -987,32 +1106,46 @@ the database was back, pressing it twice changed nothing on Parked, Progress, Ca
 and the same line stayed. Only reloading in the browser brought the page back. All 27 error pages
 call `reset()`, which draws the failed answer again without asking for a new one. Next's own guide says to use `retry()`,
 which asks again. The tests only check that the button is there.
+- Pressed since on every comics and books page that has one, at 390 and 1280px, on a production build: the comics issue page, Plan,
+  *Collection*, *Coming out*, *Started*, *Top books*, the book page, and the lists and pages of series, shelves, universes and authors. It
+  never worked there either, and focus was left on nothing. It does bring a page back when the connection was the cause and not the
+  database (SA-96).
 - The change: `retry` in place of `reset` in every `error.tsx`, and in the ones SA-02 adds; and a test that presses the button.
 - Files: every `error.tsx` under `src/app`, such as `src/app/parked/error.tsx` (line 14).
 - Open work on these files: TASK-231 and TASK-311 (Ready) each add a new one, which should start with `retry`.
 
-**SA-93 · Bug · Deciding the last thing loses the keyboard's place.** Decide the last book in *Close Q3* from the Inbox, close the
-sheet, and focus is on nothing. The same happens when the last item leaves Parked, and when that is undone. Both mean to
-move to the page's heading, but the headings of Inbox and Parked can't take focus. The dashboards', Plan's
-and *Series you've started*'s can. From the code, *Got it* on the last book of *Coming out* and the last book leaving
-*Collection* end the same way; those two were not tried. Same kind of fault as SA-84.
+**SA-93 · Bug · Deciding the last thing loses the keyboard's place.** Decide the last book in *Close Q3* from the Inbox, close the sheet,
+and focus is on nothing. The same happens when the last item leaves Parked, and when that is undone. Both mean to move to the page's
+heading, but the headings of Inbox and Parked can't take focus. The dashboards', Plan's and *Series you've started*'s can. *Got it* and
+*Remove* on the last book of *Coming out* and of *Collection* end the same way, and so do their *Undo*s; so does removing the last run
+from *Your queue* on comics' Status. All tried since, at 390 and 1280px. Same kind of fault as SA-84.
 - The change: `tabIndex={-1}` on those headings, and a test for the last one.
 - Files: `src/app/inbox/page.tsx` (the `h1`), `src/app/parked/page.tsx`, `src/app/books/releases/page.tsx`,
-  `src/components/Collection.tsx`.
-- Open work on these files: TASK-231 and TASK-263 (Ready) change `inbox/page.tsx`, TASK-234 (Ready) `parked/page.tsx`.
+  `src/components/Collection.tsx`, `src/app/comics/status/page.tsx`.
+- Open work on these files: TASK-231 and TASK-263 (Ready) change `inbox/page.tsx`, TASK-234 (Ready) `parked/page.tsx`, TASK-321 (Ready)
+  `Collection.tsx`.
 
-**SA-96 · Bug · With no connection, *Plan…* takes the whole page away.** Open Parked, lose the connection, and press *Plan…*: the list is
-replaced by *Couldn't load what you've parked*, though it had loaded, and focus is on nothing. The sheet's code is fetched when you press,
-and nothing catches it failing. Being back online changes nothing by itself. *Try again* brings the list back, but
-pressing *Plan…* again, online, takes the page away again: the failed fetch is remembered until you reload. Seen on a
-production build too.
-- Reaches further, from the code: other sheets fetched on a press are written the same way, among them *Plan for…* and *Follow* in
-  the Library's `⋯`, the Plan's own picker, *Add to shelf* and *Add to franchise* on Watch, saved views, and the phone's *Switch medium*.
-  Only *Plan…* on Parked was tried.
+**SA-96 · Bug · With no connection, opening a sheet takes the whole page away.** Open Parked, lose the connection, and press *Plan…*: the
+list is replaced by *Couldn't load what you've parked*, though it had loaded, and focus is on nothing. The sheet's code is fetched when
+you press, and nothing catches it failing. Being back online changes nothing by itself. *Try again* brings the list back, but pressing
+*Plan…* again, online, takes the page away again: the failed fetch is remembered until you reload. Seen on a production build too.
+- **It reaches comics and books too, and is worse there.** Tried since on a production build, at 390 and 1280px, each sheet opened for the
+  first time with no connection.
+  - **The whole app goes**, navigation included, and Next's *This page couldn't load* is shown, where the page has no error page of its
+    own (SA-02): *Plan for…*, *Follow…* and *Add books* in the Library; *Year or quarter…*, *Whole series* and *Everything by* on *Add a
+    book*; *Follow…* and *Rank it* in the finish message, whose *Undo* goes too; and *Switch medium* on a phone.
+  - **The page is replaced** by its own *Couldn't load…*: *Move*, *+ Add books* and the rail's blocks on Plan; *Add a past read* on a
+    book; and *Finish this series*.
+  - Nothing comes back by itself. A sheet opened once while online opens fine afterwards. *Move in plan* and *All reads* on the book page
+    do it right: they say they couldn't load, and the page stays.
+- Watch's three (*Add to shelf*, *Add to franchise* and saved views) are written the same way and were not tried.
 - The change: catch the failure where the sheet is opened, say so there with *Retry*, and fetch again on the next press.
-- Files: `src/components/ParkedRow.tsx` (line 14), and the other components that call `dynamic` or `lazy`.
-- Open work on these files: TASK-234 (Ready) names `ParkedRow.tsx`; TASK-372 (Ready) changes books' sending code. Roadmap 6.4 (offline) covers queued
-  saves, not this.
+- Files, all in `src/components/`: `ParkedRow.tsx` (line 14), `AddBooks.tsx`, `AddBooksButton.tsx`, `BookRowMenu.tsx`, `BookSearch.tsx`,
+  `BookStatus.tsx`, `FinishSeriesButton.tsx`, `FollowOffer.tsx`, `PlanQuarterRows.tsx`, `PlanRail.tsx`, `PlanSheet.tsx`, `RankSorter.tsx`,
+  `Undo.tsx` and `nav/MediaBar.tsx`; on Watch `AddToFranchise.tsx`, `AddToTitleShelf.tsx` and `WatchViews.tsx`. One shared helper would
+  cover them.
+- Open work on these files: TASK-234 (Ready) names `ParkedRow.tsx`; TASK-311, TASK-313, TASK-321, TASK-371, TASK-372 and TASK-373 (Ready)
+  each change some of the others. Roadmap 6.4 (offline) covers queued saves, not this.
 
 **SA-97 · Bug · Opening a page fresh shows another page's grey blocks.** Reload Calibre, or open it from a bookmark, and Settings'
 steppers appear first. Every Books and Watch page tried does the same with its dashboard: Plan, Library, Series and Add
@@ -1223,10 +1356,10 @@ The second pass, at `53c58552`:
 
 ### Not checked
 
-- *Merge* and *Use Calibre's* pressed, and *Gone from Calibre*: nothing is waiting on your data, and the tests only drew the first two;
-- a parked film or show, and *Pick it back up*: neither is on your data;
-- *Waiting for the next one* as a group on Progress, with your data;
-- the other sheets SA-96 names, with no connection;
-- the numbers on a comics run's page against its Progress row;
-- the sign-in page beyond its layout and its wrong-passcode message (roadmap 6.13 replaces it);
-- a real phone, and what a screen reader says.
+- **No data:** *Merge* and *Use Calibre's* pressed, and *Gone from Calibre*: nothing is waiting on your data, and the tests only drew the
+  first two;
+- **No data:** a parked film or show, and *Pick it back up*: neither is on your data;
+- **No data:** *Waiting for the next one* as a group on Progress;
+- **Not reached:** the numbers on a comics run's page against its Progress row. Nothing stands in the way of it;
+- **A choice:** the sign-in page beyond its layout and its wrong-passcode message (roadmap 6.13 replaces it);
+- **Needs you:** a real phone, and what a screen reader says.
