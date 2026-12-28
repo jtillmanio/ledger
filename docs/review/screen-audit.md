@@ -22,8 +22,8 @@ in the table. PRs #632 and #635, called open under areas 1 and 2, have since mer
 | 4. Watch | dashboard, list, status, title and season sheets, franchises, shelves, people, add | **done**, two passes, 2026-12-26 and 2026-12-27, the second on made-up titles only | `e32040d3`, `8762faa1` |
 | 5. Shared | Inbox, Parked, Progress, Settings, Calibre, sign-in, the navigation | **done**, two passes, 2026-12-26 and 2026-12-27 | `3893465f`, `53c58552` |
 
-**The audit is finished.** What comes **next** is turning the batches below into tasks. They are ready, except that three findings in
-batches F and AC wait for a decision (*Waiting for the owner*), and D and AB need a roadmap entry first.
+**The audit is finished.** What comes **next** is turning the batches below into tasks. They are ready, except that D and AB
+need a roadmap entry first.
 
 Saving works in areas 1 to 3. Every save tried was still right after a reload, every *Undo* put back what was there, and a save that failed
 wrote nothing and worked when pressed again. The faults are around the saves: adding again after an *Undo* (SA-102 to SA-104), the
@@ -46,7 +46,7 @@ Each could become one task.
 | C. Button names match their text | SA-09, SA-59 | Visible words are in the accessible name, a setting's number included, and a test holds it | S |
 | D. Stop a comics run | SA-12 | A way to stop a run, and *Stopped* on *Done*. Needs a roadmap entry first | M or more |
 | E. Books controls that mislead | SA-13, SA-14, SA-16 | *Move* that can't move, the wrong menu beside a book, room in quarters that are over | S |
-| F. Small books fixes | SA-15, SA-17 to SA-19, SA-21 to SA-23, SA-67, SA-68, SA-70, SA-71, SA-106, SA-107 | Mostly one line of CSS or copy each. SA-107 waits for a decision | S |
+| F. Small books fixes | SA-15, SA-17 to SA-19, SA-21 to SA-23, SA-67, SA-68, SA-70, SA-71, SA-106, SA-107 | Mostly one line of CSS or copy each | S |
 | G. Books status rows | SA-20, SA-24, SA-65 | One look for *Up next* rows, no title cut, and room for it on *In flight* | S |
 | H. Navigation and sheets | SA-25, SA-27, SA-52 | The navigation shows where you are, and a loading sheet holds the keyboard. All reach past one area | S |
 | I. Room for titles on a phone | SA-26, SA-36, SA-60, SA-66, SA-80, SA-94 | *Top books*, *Coming out*, a shelf (books and Watch), Library, comics' *Ready, not queued* rows and an Inbox note give the title the width. Goes well with G | S |
@@ -69,7 +69,7 @@ Each could become one task.
 | Z. The right loading screen | SA-97 | Opening a page fresh shows its own grey blocks, not the dashboard's. Moves files only; before or with TASK-330 to TASK-332 | S |
 | AA. A series says one thing | SA-101 | The series page names the next book Progress does, and Progress says when it counts main books only. Goes well with L | S |
 | AB. Let a note go | SA-95 | A way to remove a jotted note. Needs a roadmap entry first | S |
-| AC. Adding and undoing | SA-102 to SA-105 | After an *Undo*, adding again works as it did the first time, and a searched issue doesn't ask about typing. SA-103 and SA-105 wait for a decision. Do it after or with TASK-371, TASK-372 and TASK-379, which change the same files | S or M |
+| AC. Adding and undoing | SA-102 to SA-105 | After an *Undo*, adding again works as it did the first time, and a searched issue doesn't ask about typing. Do it after or with TASK-371, TASK-372 and TASK-379, which change the same files | S or M |
 
 **Decided by the owner, 2026-12-26:** SA-10 says *Start*; SA-11 stays as it is for now; SA-12, comics
 get a *Stopped* group; SA-20, both kinds of row look the same; SA-23, *Place them* shrinks to match; SA-24,
@@ -86,15 +86,13 @@ so as Claude suggested, the sheet says *Coming out* and the date; SA-74, as sugg
 of the button; SA-82 stays as it is for now, being rare; SA-90, as suggested, stays as it is for now; SA-91, as suggested,
 the *Hue* line goes. From the second pass over the Shared screens, both as suggested: SA-95, a note gets *Remove*, with Undo; SA-101, the
 series page follows Progress for the next book, and Progress says *main books* where its count leaves novellas out.
+From the pass over saving, each as Claude suggested: SA-103, *Undo* puts back what you typed if the box is still empty; SA-105, the question
+stays but says *Add as a new series*; SA-107, the message and the sheet say *On hold* when the button does.
 
 A, C, H, K, N, P, R, X, Y, Z and AC reach past one area. Every area has now been looked at, so they can be sized. B, F, G, H, I, J, M to P, R,
 S, TASK-330 and TASK-331 can all touch `src/app/globals.css`, in different rules.
 
-**Waiting for the owner**, from the pass over saving:
-
-- **SA-103**, *Undo* of an add doesn't bring back what you typed. Claude suggests: put it back when the box is still empty.
-- **SA-105**, a searched issue from a new series asks *Keep as typed*. Claude suggests: keep the question, but say *Add as a new series*.
-- **SA-107**, you press *On hold* and the message says *Tracking*. Claude suggests: the message and the sheet's line use the button's word.
+**Waiting for the owner:** nothing.
 
 ## 1. Comics
 
@@ -221,9 +219,9 @@ Inbox. *Undo* rightly reopens the note, but the page has already forgotten which
 - Files: `src/components/AddIssues.tsx` (line 190), `src/components/AddBooks.tsx` (lines 348 and 474).
 - Open work on these files: TASK-370 and TASK-371 (Ready) name `AddIssues.tsx`; TASK-372 (Ready) changes `AddBooks.tsx`.
 
-**SA-103 · Judgment call · *Undo* of an add doesn't bring back what you typed.** *Type it* is empty after *Undo*, and so are the issues chosen
+**SA-103 · Judgment call, decided: put it back · *Undo* of an add doesn't bring back what you typed.** *Type it* is empty after *Undo*, and so are the issues chosen
 from a search and a book's *By hand* fields. What was added is taken out again. To fix one wrong line in a long paste you paste it again.
-- Claude suggests: put the lines, the chosen issues or the fields back, if you haven't started on something new.
+- Decided: put the lines, the chosen issues or the fields back, if you haven't started on something new.
 - Files: `src/components/AddIssues.tsx`, `src/components/AddBooks.tsx`.
 - Open work on these files: as SA-102.
 
@@ -234,11 +232,11 @@ run, removed issues included. TASK-080 kept numbers as they are after a *removal
 - Files: `src/db/writes.ts` (line 1597).
 - Open work on these files: PR #661 (open) and TASK-376 to TASK-380 (Ready) split this file; TASK-379 moves the adds.
 
-**SA-105 · Judgment call · A searched issue from a series you don't have asks *Keep as typed*.** Choose a result on *Search*: its row says
+**SA-105 · Judgment call, decided: say *Add as a new series* · A searched issue from a series you don't have asks *Keep as typed*.** Choose a result on *Search*: its row says
 *✓ Added*, while the panel says *0 will be added* and the bar *Resolve 1 line to add*. The question is *No series called Thor in your
 catalog*, with *Keep as typed* and *Drop*, though nothing was typed. A comment in the code says waiting for a choice is meant, so a series
 is never made by accident.
-- Claude suggests: keep the question, say *Add as a new series*, and don't say *Added* on the row until it is.
+- Decided: keep the question, say *Add as a new series*, and don't say *Added* on the row until it is.
 - Files: `src/lib/bulk-review.ts` (line 214), `src/components/AddIssues.tsx`, `src/components/IssueSearch.tsx`.
 - Open work on these files: TASK-370 and TASK-371 (Ready) name the last two; none on `bulk-review.ts`.
 
@@ -501,11 +499,11 @@ to five. SA-11 is the same squeeze on comics, which the owner is leaving for now
 
 ### Following, from any books screen
 
-**SA-107 · Judgment call · You press *On hold* and the message says *Tracking*.** On a series you have part-read the middle button is *On
+**SA-107 · Judgment call, decided: use the button's word · You press *On hold* and the message says *Tracking*.** On a series you have part-read the middle button is *On
 hold*, and the message after pressing it is *Tracking* and the series' name. The *Follow…* sheet explains the buttons with *Tracking keeps
 it in view*, with no such button in sight. D-118 made *On hold* a label for the same state; the mockup (`follow`) still draws the sheet's
 line.
-- Claude suggests: the message and the line use the word on the button.
+- Decided: the message and the line use the word on the button.
 - Files: `src/lib/follow-offer.ts` (`WORDS`, line 53), `src/components/FollowSheet.tsx` (line 81), `design/mockups.html`.
 - Open work on these files: TASK-372 (Ready) names `follow-offer.ts`; TASK-309 (Ready) changes the mockups, on other screens.
 
