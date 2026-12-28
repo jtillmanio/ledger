@@ -207,6 +207,19 @@ export function currentChecks(checkRuns, workflowRuns) {
   return checkRuns.filter((c) => !replaced.has(c.check_suite?.id));
 }
 
+// GitHub finds a workflow's runs by branch name, and a fork may name its branch
+// `main` or after a task. The next two keep only this repository's own runs.
+/** The conclusion of main's newest finished CI run, or null. A run that a newer push overtook is cancelled and says nothing. */
+export function mainConclusion(runs, repo) {
+  const own = runs.filter((r) => ["push", "schedule"].includes(r.event) && r.head_repository?.full_name === repo && r.status === "completed" && r.conclusion !== "cancelled");
+  return own.sort((a, b) => b.id - a.id)[0]?.conclusion ?? null;
+}
+/** The newest run of Claude's review on a branch, or null. One that a label made skip itself is no review. */
+export function newestReview(runs, repo) {
+  const own = runs.filter((r) => r.event === "pull_request" && r.head_repository?.full_name === repo && !["skipped", "cancelled"].includes(r.conclusion));
+  return own.sort((a, b) => b.id - a.id)[0] ?? null;
+}
+
 /** Git's arguments for a patch's id: line numbers are ignored, so a clean rebase keeps it, and spaces count (--stable drops them). */
 export const PATCH_ID = ["patch-id", "--verbatim"];
 

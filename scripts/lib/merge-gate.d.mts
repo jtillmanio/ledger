@@ -35,6 +35,9 @@ export function readTasks(tasks: TaskChange[]): {
   owner: string[];
 };
 export const PATCH_ID: string[];
+type Run = { id: number; event: string; status: string; conclusion: string | null; head_repository?: { full_name: string } | null };
+export function mainConclusion(runs: Run[], repo: string): string | null;
+export function newestReview<R extends Run>(runs: R[], repo: string): R | null;
 export const REVIEW_STEP: string;
 export function currentChecks<C extends { check_suite?: { id: number } | null }>(
   checkRuns: C[],

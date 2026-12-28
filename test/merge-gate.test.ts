@@ -4,7 +4,8 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
-  PATCH_ID, REVIEW_STEP, UNREVIEWED_LIMIT, changedSince, checks, criteria, currentChecks, describe as inWords, filesLevel, notAdditive, pathLevel, readTasks, reviewRan, sqlStatements, verdict, viewsBeyond,
+  PATCH_ID, REVIEW_STEP, UNREVIEWED_LIMIT, changedSince, checks, criteria, currentChecks, describe as inWords,
+  filesLevel, mainConclusion, newestReview, notAdditive, pathLevel, readTasks, reviewRan, sqlStatements, verdict, viewsBeyond,
   type GateInput, type TaskChange,
 } from "../scripts/lib/merge-gate.mjs";
 
@@ -179,6 +180,19 @@ describe("what the script reads from GitHub", () => {
     // The newest one counts when it is the red one, and a run that skipped itself replaces nothing.
     expect(currentChecks([check("tests", 10), check("tests", 20)], [run(1, "success"), run(2, "failure")])).toEqual([check("tests", 20)]);
     expect(currentChecks([check("tests", 10)], [run(1, "failure"), run(2, "skipped")])).toEqual([check("tests", 10)]);
+  });
+
+  it("a fork's branch named main or after a task says nothing about this repository's", () => {
+    const REPO = "me/ledger";
+    const from = (id: number, event: string, conclusion: string | null, name = REPO) => ({ id, event, status: conclusion ? "completed" : "in_progress", conclusion, head_repository: { full_name: name } });
+    const red = from(1, "push", "failure");
+    expect(mainConclusion([from(3, "pull_request", "success", "you/ledger"), from(2, "push", "cancelled"), red], REPO)).toBe("failure");
+    expect(mainConclusion([red, from(4, "schedule", "success"), from(5, "push", null)], REPO)).toBe("success");
+    expect(mainConclusion([from(3, "push", "success", "you/ledger")], REPO)).toBeNull();
+    const mine = from(1, "pull_request", "success");
+    expect(newestReview([from(9, "pull_request", "success", "you/ledger"), from(8, "pull_request", "skipped"), mine], REPO)).toBe(mine);
+    expect(newestReview([mine, from(2, "pull_request", null)], REPO)?.id).toBe(2);
+    expect(newestReview([], REPO)).toBeNull();
   });
 
   it("a review job that skipped Claude for want of its token is no review", () => {

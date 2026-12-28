@@ -13,7 +13,7 @@
 import { spawnSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { driftVerdict } from "./lib/branch-drift.mjs";
-import { GATE_CHECK, LABELS, PATCH_ID, changedSince, currentChecks, describe, reviewRan, taskFile, verdict } from "./lib/merge-gate.mjs";
+import { GATE_CHECK, LABELS, PATCH_ID, changedSince, currentChecks, describe, mainConclusion, newestReview, reviewRan, taskFile, verdict } from "./lib/merge-gate.mjs";
 
 const args = process.argv.slice(2);
 const only = args.find((a) => /^\d+$/.test(a));
@@ -70,10 +70,7 @@ function codeChange(sha) {
 
 /** Whether Claude's review covers the code at `head`. A run that a label made skip itself is no review. */
 function reviewState(repo, branch, head) {
-  const runs = pages(`repos/${repo}/actions/workflows/claude-pr-review.yml/runs?branch=${encodeURIComponent(branch)}&event=pull_request`, "workflow_runs").filter(
-    (r) => !["skipped", "cancelled"].includes(r.conclusion),
-  );
-  const [newest] = runs.sort((a, b) => b.id - a.id);
+  const newest = newestReview(pages(`repos/${repo}/actions/workflows/claude-pr-review.yml/runs?branch=${encodeURIComponent(branch)}&event=pull_request`, "workflow_runs"), repo);
   if (!newest) return { state: "none" };
   if (newest.status !== "completed") return { state: "running" };
   if (newest.conclusion !== "success") return { state: "failed" };
@@ -84,7 +81,7 @@ function reviewState(repo, branch, head) {
 }
 
 function checksOn(repo, sha) {
-  const runs = currentChecks(pages(`repos/${repo}/commits/${sha}/check-runs?filter=latest`, "check_runs"), pages(`repos/${repo}/actions/runs?head_sha=${sha}`, "workflow_runs"));
+  const runs = currentChecks(pages(`repos/${repo}/commits/${sha}/check-runs?filter=latest`, "check_runs"), pages(`repos/${repo}/actions/runs?head_sha=${sha}`, "workflow_runs").filter((r) => r.head_repository?.full_name === repo));
   const statuses = pages(`repos/${repo}/commits/${sha}/status`, "statuses");
   // The review is judged by reviewState. The gate's own jobs run on a PR that changes the gate.
   const skip = new Set(["review", "gate", "try", GATE_CHECK]);
@@ -193,8 +190,8 @@ function merge(repo, pr) {
 function main() {
   const repo = process.env.GITHUB_REPOSITORY ?? run("gh", ["repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"]).stdout.trim();
   const prs = only ? [api(`repos/${repo}/pulls/${only}`)] : pages(`repos/${repo}/pulls?state=open&base=main&sort=created&direction=asc`);
-  // A push to main that a newer push overtook is cancelled: that run says nothing.
-  const mainCi = api(`repos/${repo}/actions/workflows/ci.yml/runs?branch=main&status=completed&per_page=30`).workflow_runs.find((r) => r.conclusion !== "cancelled")?.conclusion ?? null;
+  const mainRuns = (event) => api(`repos/${repo}/actions/workflows/ci.yml/runs?branch=main&status=completed&event=${event}&per_page=30`).workflow_runs;
+  const mainCi = mainConclusion([...mainRuns("push"), ...mainRuns("schedule")], repo);
   let unreviewed = pages(`repos/${repo}/issues?state=closed&labels=${LABELS.unreviewed}`).filter((i) => i.pull_request?.merged_at).length;
 
   const said = [`## Merge gate: ${mode === "on" ? "on" : "report only"}`, ""];
