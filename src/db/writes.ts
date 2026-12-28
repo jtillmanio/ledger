@@ -1,9 +1,9 @@
 import { and, between, desc, eq, gt, gte, inArray, isNotNull, isNull, like, ne, not, notInArray, or, sql, type SQL } from "drizzle-orm";
 import {
-  db, authors, books, bookSeries, bookSourceNames, bookStatus, calibreDecisions, issueProgress, issues, listenQueue,
-  readEvents, readingPlan, readingSettings, runIssues, bookCopies, hardcoverCache, planAcceptance, planRecipe,
-  quarterKeep, quarterPlanned, releases, runQueue, runs, shelfBooks, seriesFollows, seriesReviewed, authorFollows,
-  universeFollows, shelfFollows, subseriesFollows, shelves, sql as pg, volumeRules,
+  db, authors, books, bookSeries, bookSourceNames, bookStatus, issueProgress, issues, listenQueue, readEvents,
+  readingPlan, readingSettings, runIssues, bookCopies, hardcoverCache, planAcceptance, planRecipe, quarterKeep,
+  quarterPlanned, releases, runQueue, runs, shelfBooks, seriesFollows, seriesReviewed, authorFollows, universeFollows,
+  shelfFollows, subseriesFollows, shelves, sql as pg, volumeRules,
 } from "./index";
 import {
   PARKS_FROM, IN_PROGRESS, RefusedStatus, isStamp, type Tx, type Period, textArray, addLock, shelfName, UNLISTS_FROM,
@@ -31,6 +31,7 @@ export {
 } from "./write-base";
 export { saveNote, type NoteLink, resolveNote, reopenNote } from "./inbox-writes";
 export { saveReadingSettings, type ParkedReviewChange, markParkedReviewed, undoParkedReviewed } from "./settings-writes";
+export { CALIBRE_DECISIONS, type CalibreDecision, decideCalibrePair } from "./calibre-writes";
 
 export type BookStatusInput = {
   bookId: string;
@@ -5196,35 +5197,6 @@ async function wantAgain(tx: Tx, userId: string, copy: BookCopy, was: CopyWas): 
   return true;
 }
 
-export const CALIBRE_DECISIONS = ["merge", "separate"] as const;
-export type CalibreDecision = (typeof CALIBRE_DECISIONS)[number];
-
-/**
- * Decide a Calibre near spelling the sync held (task 4.4, D-89, D-133): `merge`
- * makes Calibre's book `bookId` (the next sync renames it to Calibre's spelling
- * and gives it the id, D-87), `separate` makes it a book of its own. Keyed on
- * the Calibre id, so a second decision replaces the first, and the same
- * decision again leaves the row (its `decided_at` too) as it was (task 4.6).
- * False, writing nothing, for a merge into a missing or soft-deleted book.
- */
-export async function decideCalibrePair(calibreId: number, decision: CalibreDecision, bookId: string | null): Promise<boolean> {
-  return db.transaction(async (tx) => {
-    const target = decision === "merge" ? bookId : null;
-    if (decision === "merge") {
-      if (!bookId) return false;
-      const [book] = await tx.select({ id: books.id }).from(books)
-        .where(and(eq(books.id, bookId), isNull(books.deletedAt))).for("share");
-      if (!book) return false;
-    }
-    await tx.insert(calibreDecisions).values({ calibreId, decision, bookId: target })
-      .onConflictDoUpdate({
-        target: calibreDecisions.calibreId,
-        set: { decision, bookId: target, decidedAt: sql`now()` },
-        setWhere: sql`${calibreDecisions.decision} IS DISTINCT FROM ${decision} OR ${calibreDecisions.bookId} IS DISTINCT FROM ${target}`,
-      });
-    return true;
-  });
-}
 
 /** What can be followed (task 2.2c, D-108; the subseries, 2.2h): one narrow table each (data model 2.5e). */
 export const FOLLOW_KINDS = ["series", "subseries", "author", "universe", "shelf"] as const;

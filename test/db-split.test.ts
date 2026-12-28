@@ -26,6 +26,9 @@ const MOVED: Record<string, Record<string, Moved>> = {
     "src/db/settings-writes.ts": {
       exported: ["saveReadingSettings", "ParkedReviewChange", "markParkedReviewed", "undoParkedReviewed"],
     },
+    "src/db/calibre-writes.ts": {
+      exported: ["CALIBRE_DECISIONS", "CalibreDecision", "decideCalibrePair"],
+    },
   },
   "src/db/queries.ts": {},
 };
