@@ -1,7 +1,7 @@
 ---
 id: TASK-434
 title: 6.43 The tab row holds still while the Inbox count arrives
-status: Draft
+status: Ready
 depends_on: []
 size: S
 model: sonnet

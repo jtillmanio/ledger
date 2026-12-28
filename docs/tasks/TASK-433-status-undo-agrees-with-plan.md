@@ -1,7 +1,7 @@
 ---
 id: TASK-433
 title: 5.67 A status undo never leaves a plan row that disagrees with the book
-status: Draft
+status: Ready
 depends_on: [TASK-314]
 size: S
 model: opus

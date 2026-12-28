@@ -1,7 +1,7 @@
 ---
 id: TASK-440
 title: 6.72 The books load goes (2 of 2) — the load, its tests and its docs
-status: Draft
+status: Ready
 depends_on: [TASK-439, TASK-415]
 size: L
 model: opus
@@ -21,7 +21,7 @@ The code that could only refill development from the frozen `Books.xlsx` is gone
 
 - Roadmap: `docs/05-roadmap.md` § 6.72 (M21). Its **Check:** is AC-1, verbatim; the owner agrees it by merging or edits it first.
 - TD-48 in `docs/review/tech-debt.md`; D-281 (6).
-- **It waits.** The books cutover was 2026-12-02, so the month of running both ends about 2027-01-02, and only when START-HERE's *The month after* says it is done. **Don't set this task to Ready before then.**
+- **It waits.** The books cutover was 2026-12-02, so the month of running both ends about 2027-01-02, and only when START-HERE's *The month after* says it is done. **Ready since 2026-12-28 on the owner's word; don't start it before then.**
 - **Size L, one PR:** nearly all of it is deletion, and half of it deleted would leave commands that point at nothing.
 - **What goes:** `extract_books` and what only it uses in `etl/extract.py`; the books half of `etl/calibre.py`; `etl/enrich_books.py`; `etl/load.ps1`, `etl/load.sh`, `etl/rebuild.ps1`, `etl/rebuild.sh`; the npm scripts `extract`, `enrich:books`, `calibre`, `seed` and `rebuild` with their bash twins; and their tests.
 - **What stays:** `npm run extract:comics`, `npm run load:comics` and their bash twin; the comics sidecars and their check; the Calibre sync; `db:refresh`. Development becomes `db:refresh`, then `load:comics`.

@@ -1,7 +1,7 @@
 ---
 id: TASK-435
 title: 6.44 A detail page loaded directly shows its own medium
-status: Draft
+status: Ready
 depends_on: []
 size: S
 model: sonnet

@@ -1,7 +1,7 @@
 ---
 id: TASK-432
 title: 5.66 A row's *Put in Q1* never plans a book twice
-status: Draft
+status: Ready
 depends_on: [TASK-306]
 size: S
 model: sonnet

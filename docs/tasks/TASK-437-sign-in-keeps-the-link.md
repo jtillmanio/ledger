@@ -1,7 +1,7 @@
 ---
 id: TASK-437
 title: 6.46 Signing in takes you where the link went, and nowhere else
-status: Draft
+status: Ready
 depends_on: [TASK-308]
 size: S
 model: opus

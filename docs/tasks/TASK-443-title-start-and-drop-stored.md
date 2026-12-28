@@ -1,7 +1,7 @@
 ---
 id: TASK-443
 title: 8.12 A film's start, and when and why a title was dropped (1 of 2) — the columns, the writes and the reads
-status: Draft
+status: Ready
 depends_on: [TASK-198]
 size: M
 model: opus

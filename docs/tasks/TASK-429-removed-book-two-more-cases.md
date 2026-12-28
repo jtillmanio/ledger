@@ -1,7 +1,7 @@
 ---
 id: TASK-429
 title: 5.7d Two cases where a removed book still isn't brought back
-status: Draft
+status: Ready
 depends_on: [TASK-307]
 size: M
 model: opus
