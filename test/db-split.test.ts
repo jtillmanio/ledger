@@ -42,6 +42,14 @@ const MOVED: Record<string, Record<string, Moved>> = {
       ],
       own: ["inQueue", "queueRow", "queueable", "queueLength", "shift"],
     },
+    "src/db/book-copy-writes.ts": {
+      exported: [
+        "OWNED_FORMATS", "OwnedFormat", "CopyState", "BookCopy", "CopyChange", "CopyWas", "CopyTaken", "CopyUnnamed", "copyName",
+        "setOwned", "addCopy", "wantCopy", "gotCopy", "renameCopy", "removeCopy", "undoCopyChange",
+      ],
+      shared: ["COPY", "makeOwned", "wantAgain"],
+      own: ["copyNamed", "lockCopy", "ownedOf", "besideAny", "dropCopy", "idWasACopys"],
+    },
   },
   "src/db/queries.ts": {},
 };
