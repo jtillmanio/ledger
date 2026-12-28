@@ -1,7 +1,7 @@
 ---
 id: TASK-375
 title: 6.79 `writes.ts` is split by subject (2 of 7) — the shared base
-status: Review
+status: Done
 depends_on: [TASK-374]
 size: M
 model: sonnet
@@ -96,7 +96,7 @@ Over eight files because each importer changes by one line; the task says so.
 
 ## Review log
 
-Verify R1 PASS | Spec R1 APPROVE | Schema R1 APPROVE | CI R1 PASS (d84ef981) | Audit R1 PASS | Drift: up to date with main
+Verify R1 PASS | Spec R1 APPROVE | Schema R1 APPROVE | CI R1 PASS (d84ef981) | Audit R1 PASS | CI R2 PASS (34fd2481, docs only) | Drift: up to date with main
 
 Vercel canceled the first preview before it built; an empty commit (61c881b4) asked for it again, and it passed. ui-verifier doesn't apply: nothing on screen changes.
 
