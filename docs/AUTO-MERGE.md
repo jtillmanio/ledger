@@ -82,7 +82,7 @@ approved, the build is level 3.
 
 All of these, on the PR's head commit:
 
-1. The task on `main` is in a lane and has a `merge` level, and the PR's level
+1. The task on `main` is `Ready`, is in a lane and has a `merge` level, and the PR's level
    is not above it.
 2. No `hold` label, and the PR isn't a draft.
 3. `check` and `Vercel` are green, and so is every check that ran.

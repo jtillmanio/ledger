@@ -1,9 +1,10 @@
 // The merge gate (D-287, docs/AUTO-MERGE.md): which pull requests may merge themselves. Fixtures only: the real pull
 // requests reach these functions through scripts/merge-gate.mjs.
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
-  REVIEW_STEP, UNREVIEWED_LIMIT, changedSince, checks, criteria, currentChecks, describe as inWords, filesLevel, notAdditive, pathLevel, readTasks, reviewRan, sqlStatements, verdict, viewsBeyond,
+  PATCH_ID, REVIEW_STEP, UNREVIEWED_LIMIT, changedSince, checks, criteria, currentChecks, describe as inWords, filesLevel, notAdditive, pathLevel, readTasks, reviewRan, sqlStatements, verdict, viewsBeyond,
   type GateInput, type TaskChange,
 } from "../scripts/lib/merge-gate.mjs";
 
@@ -188,6 +189,18 @@ describe("what the script reads from GitHub", () => {
     expect(readFileSync(".github/workflows/claude-pr-review.yml", "utf8")).toContain(`- name: ${REVIEW_STEP}`);
   });
 
+  it("a clean rebase keeps the review, and a changed space doesn't", () => {
+    const id = (line: string, at: number) => {
+      const patch = `diff --git a/v.sql b/v.sql\nindex 1111111..2222222 100644\n--- a/v.sql\n+++ b/v.sql\n@@ -${at},1 +${at},2 @@\n SELECT 1;\n+${line}\n`;
+      const r = spawnSync("git", PATCH_ID, { input: patch, encoding: "utf8" });
+      expect(r.status, r.stderr).toBe(0);
+      return r.stdout.split(" ")[0];
+    };
+    expect(id("SELECT x - -1;", 3)).toMatch(/^[0-9a-f]{40}$/);
+    expect(id("SELECT x - -1;", 90)).toBe(id("SELECT x - -1;", 3));
+    expect(id("SELECT x --1;", 3)).not.toBe(id("SELECT x - -1;", 3));
+  });
+
   it("notices what changed while the gate ran", () => {
     const pull = { state: "open", title: "task 6.99: a", draft: false, head: { sha: "a" }, base: { ref: "main" }, labels: [{ name: "review:again" }] };
     expect(changedSince(pull, { ...pull })).toBeNull();
@@ -210,6 +223,12 @@ describe("the verdict", () => {
     const raised = { ...finished({ merge: "2" }), main: task({ merge: "owner" }) };
     expect(text({ tasks: [raised] })).toContain("owner: TASK-900 is `merge: owner` on main");
     expect(text({ tasks: [{ ...finished(), main: task({ lane: "" }) }] })).toContain("in no lane");
+  });
+
+  it("takes only a task that is Ready on main", () => {
+    const on = (status: string) => text({ tasks: [{ ...finished(), main: task({ status }) }] });
+    expect(on("In progress")).toBe("");
+    for (const s of ["Draft", "Blocked", "Done"]) expect(on(s)).toBe(`owner: TASK-900 is ${s} on main, not Ready`);
   });
 
   it("stops above the task's level", () => {

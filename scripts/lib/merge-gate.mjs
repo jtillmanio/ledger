@@ -207,6 +207,9 @@ export function currentChecks(checkRuns, workflowRuns) {
   return checkRuns.filter((c) => !replaced.has(c.check_suite?.id));
 }
 
+/** Git's arguments for a patch's id: line numbers are ignored, so a clean rebase keeps it, and spaces count (--stable drops them). */
+export const PATCH_ID = ["patch-id", "--verbatim"];
+
 /** The review workflow's step that fails unless Claude read the change. Without the Claude token the job skips it and is green. */
 export const REVIEW_STEP = "Check the review ran";
 /** Whether a review run's jobs show that Claude reviewed. */
@@ -272,7 +275,7 @@ export function verdict({ pr, files, migrations, views, roadmap, tasks, checks: 
     owner(finishes.length === 0 ? "it finishes no task, so no merge level was approved for it" : `it finishes ${finishes.length} tasks; a lane does one at a time`);
   } else {
     const [task] = finishes;
-    if (task.status === "Done") owner(`${task.id} is already Done on main`);
+    if (!["Ready", "In progress"].includes(task.status)) owner(`${task.id} is ${task.status || "without a status"} on main, not Ready`);
     if (task.merge === OWNER || !/^[1-4]$/.test(task.merge)) owner(`${task.id} is \`merge: ${task.merge}\` on main`);
     else if (level > Number(task.merge)) owner(`it is level ${level}, and ${task.id} may merge itself up to level ${task.merge}`);
     if (!task.lane) owner(`${task.id} is in no lane`);

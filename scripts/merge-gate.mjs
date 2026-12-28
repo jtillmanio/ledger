@@ -13,7 +13,7 @@
 import { spawnSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { driftVerdict } from "./lib/branch-drift.mjs";
-import { GATE_CHECK, LABELS, changedSince, currentChecks, describe, reviewRan, taskFile, verdict } from "./lib/merge-gate.mjs";
+import { GATE_CHECK, LABELS, PATCH_ID, changedSince, currentChecks, describe, reviewRan, taskFile, verdict } from "./lib/merge-gate.mjs";
 
 const args = process.argv.slice(2);
 const only = args.find((a) => /^\d+$/.test(a));
@@ -65,7 +65,7 @@ const mergeBase = (a, b) => git(["merge-base", a, b]).trim();
 /** The change a commit makes to code against main, as an id that a clean rebase keeps. */
 function codeChange(sha) {
   const diff = git(["diff", "--no-renames", "--binary", mergeBase("origin/main", sha), sha, "--", ".", ":(exclude)docs", ":(exclude)backups", ":(exclude,glob)**/*.md"]);
-  return diff ? git(["patch-id", "--stable"], { input: diff }).split(" ")[0] : "no code";
+  return diff ? git(PATCH_ID, { input: diff }).split(" ")[0] : "no code";
 }
 
 /** Whether Claude's review covers the code at `head`. A run that a label made skip itself is no review. */

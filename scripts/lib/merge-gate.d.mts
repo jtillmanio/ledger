@@ -34,6 +34,7 @@ export function readTasks(tasks: TaskChange[]): {
   finishes: { name: string; id: string; title: string; lane: string; merge: string; planStatus: string; status: string }[];
   owner: string[];
 };
+export const PATCH_ID: string[];
 export const REVIEW_STEP: string;
 export function currentChecks<C extends { check_suite?: { id: number } | null }>(
   checkRuns: C[],
