@@ -9036,6 +9036,39 @@ it is converted.
     names whose comment gives the task or the owner's answer that keeps them; and
     no test's expected answer changes.
 
+- ☐ 6.84 **A page that can't load, or isn't there, says so and can be tried again** · M.
+  From the screen audit (batch A: SA-01, SA-02, SA-92,
+  `docs/review/screen-audit.md`). *Try again* on all 27 error pages calls `reset`,
+  which draws the failed answer again; Next's guide says `retry`, which asks for a
+  new one. The dashboards of comics and books, five more comics and books
+  screens, Inbox and Settings have no error page, so Next's own black-and-white
+  one replaces the whole app. There is no not-found page either. `retry` goes
+  first, as every page added after it copies it.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    `npm test` presses *Try again* on every `error.tsx` under `src/app` and fails
+    for one that doesn't call `retry`; it also fails for a page with no error page
+    at or above it. In the browser (0.11) at 360 and 1280px, light and dark: with a
+    read made to fail, `/comics`, `/books` and `/inbox` each keep the navigation and
+    show *Couldn't load …* and *Try again*, which brings the page back once the read
+    works; a wrong address, and a run that doesn't exist, show the app's own page
+    with one link back; axe passes.
+
+- ☐ 6.85 **Small faults on the comics screens** · M. From the screen audit
+  (batch B: SA-03 to SA-08, SA-10, SA-61 to SA-64,
+  `docs/review/screen-audit.md`). Eleven, each a line or two of copy or CSS:
+  *1 runs*, links too short to tap, an empty list with no way on, a lost space
+  before *#2*, a badge on two lines, a pick list that stops at 50 without saying so,
+  and the run page's buttons, which sit high, lose the issue number, and offer
+  *Mark through…* on a finished run. An unstarted run says *Start* (owner,
+  2026-12-26). 2.4 and 2.9 rebuild two of these screens later.
+  - **Check:** (proposed; the owner agrees it by merging or edits it first)
+    in the browser (0.11) at 360, 390 and 1280px: with one run ready, the dashboard
+    says *1 run unlocked and waiting*; no link on the dashboard or a run is under
+    24px tall; a queued run reads *In Up next · #2*, with its space; *Resume* is
+    centred in its button and is never cut while the row has room; the phone bar's
+    *Mark* and *In flight*'s *Read* keep the issue number; an unstarted run says
+    *Start*; a finished run has no *Mark through…*; axe passes.
+
 - ☐ 6.9 **Revisit the theme** — do this near the end, once every screen exists
   and you have lived with it on a phone for a few weeks · M
 
