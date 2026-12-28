@@ -30,6 +30,7 @@ Nine subjects that need only the shared base each have a module of their own.
 - **Locks:** shelves, copies, names, releases and the listen queue take locks through `addLock`, `lockBook` and their own. The order between them (add, ranking, book row, plan, listen) is in the callers. No call moves within a function.
 - TASK-363 (6.76) and TASK-366 (6.75) change code that moves here. If either is open, let it merge first.
 - **TASK-386 waits for this**, not for the rest of the split.
+- *From TASK-375 (6.79, PR #661):* the script that compares every declaration before and after is in that PR's body. It takes the base commit and the old file, so this part and the later ones, 6.80's too, can run it as it is while the old file exists.
 
 ## Acceptance criteria
 
