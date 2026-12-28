@@ -48,7 +48,7 @@ names is *Owner merges*.
 | 1: tests and docs | `test/**`, `etl/test_*`, `docs/**` except the docs listed under *Owner merges* |
 | 2: code with no screen | `src/lib/**`, `src/db/**` except `schema.ts`, `src/app/api/**`, and the scripts that only print something for a session (`screen`, `task`, `mockups-index`) |
 | 3: screens | The rest of `src/app/**`, `src/components/**`, `public/**`, `design/mockups.html`, `design/mockups-index.md` |
-| 4: the database | `src/db/schema.ts`, `drizzle/**`, `etl/views.sql`, and only when the owner approved the plan (`plan_status: approved` on `main`). A migration only adds: tables, columns, indexes, constraints. A view may change, since it holds no data |
+| 4: the database | `src/db/schema.ts`, `drizzle/**`, `etl/views.sql`, and only when the owner approved the plan (`plan_status: approved` on `main`). A migration only adds: tables, columns, indexes, constraints. `etl/views.sql` may gain or change views, functions that don't write, indexes and comments; anything else in it (a `DO` block, an `UPDATE`) is the owner's, since Release runs the whole file on the live database |
 
 **Owner merges**, whatever the task's `merge` says:
 

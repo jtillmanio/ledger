@@ -4,7 +4,6 @@
 //
 // Everything fails toward the owner: a path no rule names, a file that can't be
 // read and a check that can't be found all mean "not by itself".
-import { stripSqlComments } from "./migrations.mjs";
 
 /** How many self-merged pull requests may wait for the owner's look. */
 export const UNREVIEWED_LIMIT = 8;
@@ -63,6 +62,22 @@ export function filesLevel(files) {
   };
 }
 
+/**
+ * The statements of an SQL file, comments taken out. One pass, so a `--` or a
+ * `;` inside a string, a quoted name or a function's $$ body is only text.
+ */
+export function sqlStatements(sql) {
+  const statements = [""];
+  for (const [t] of sql.matchAll(/--[^\n]*|\/\*[\s\S]*?\*\/|\$([A-Za-z_]*)\$[\s\S]*?\$\1\$|'(?:[^']|'')*'|"[^"]*"|[\s\S]/g)) {
+    if (t.startsWith("--") || t.startsWith("/*")) statements[statements.length - 1] += " ";
+    else if (t === ";") statements.push("");
+    else statements[statements.length - 1] += t;
+  }
+  return statements.map((s) => s.replace(/\s+/g, " ").trim()).filter(Boolean);
+}
+/** A string with backslash escapes ends where this reader can't tell, so a statement that has one is the owner's. */
+const UNREADABLE = /\b(E|U&)'/i;
+
 /** Statements that only add to the database. Anything else is the owner's, a backfill included. */
 const ADDS = [
   /^CREATE TABLE\b/i,
@@ -75,11 +90,30 @@ const ADDS = [
 
 /** The statements of a migration that do more than add. */
 export function notAdditive(sql) {
-  return stripSqlComments(sql)
-    .split(";")
-    .map((s) => s.replace(/\s+/g, " ").trim())
-    .filter(Boolean)
-    .filter((s) => !ADDS.some((re) => re.test(s)) || (/^ALTER TABLE/i.test(s) && /,\s*(DROP|RENAME|ALTER|SET)\b/i.test(s)) || /\bAS SELECT\b/i.test(s));
+  return sqlStatements(sql).filter(
+    (s) => UNREADABLE.test(s) || !ADDS.some((re) => re.test(s)) || (/^ALTER TABLE/i.test(s) && /,\s*(DROP|RENAME|ALTER|SET)\b/i.test(s)) || /\bAS SELECT\b/i.test(s),
+  );
+}
+
+/** What etl/views.sql may gain: things that hold no data. Release runs the whole file on the live database. */
+const VIEW_STATEMENTS = [
+  /^CREATE OR REPLACE (VIEW|FUNCTION)\b/i,
+  /^DROP (VIEW|FUNCTION) IF EXISTS\b/i,
+  /^CREATE INDEX IF NOT EXISTS\b/i,
+  /^COMMENT ON (VIEW|FUNCTION|COLUMN)\b/i,
+];
+const WRITES = /\b(INSERT|UPDATE|DELETE|TRUNCATE|MERGE|DROP|ALTER|EXECUTE|COPY|GRANT|REVOKE)\b/i;
+
+/**
+ * The statements etl/views.sql gains between two versions that could touch
+ * data: anything but a view, a function, an index or a comment, and a function
+ * whose body writes. A changed statement counts as gained.
+ */
+export function viewsBeyond(before, after) {
+  const had = new Set(sqlStatements(before));
+  return sqlStatements(after).filter(
+    (s) => !had.has(s) && (UNREADABLE.test(s) || !VIEW_STATEMENTS.some((re) => re.test(s)) || (/^CREATE OR REPLACE FUNCTION/i.test(s) && WRITES.test(s))),
+  );
 }
 
 const unix = (text) => text.replaceAll("\r\n", "\n");
@@ -110,7 +144,7 @@ export function taskFile(path) {
 }
 
 /** The roadmap ID a task title or a pull request title starts with. */
-const roadmapId = (title) => /^(?:task\s+)?"?(\d+\.\d+[a-z]?)\b/i.exec(title ?? "")?.[1] ?? null;
+const roadmapId = (title) => /^(?:task\s+)?["']?(\d+\.\d+[a-z]?)\b/i.exec(title ?? "")?.[1] ?? null;
 
 /**
  * What a pull request's task files say. `tasks` holds each task file it
@@ -157,7 +191,8 @@ const GREEN = new Set(["success", "neutral", "skipped"]);
  *   pr          { title, draft, base, sameRepo, labels }
  *   files       paths changed since the branch point, both names of a move
  *   migrations  { path, status, sql } for each drizzle/*.sql it touches
- *   roadmap     { before, after }, or null when it isn't touched
+ *   views       etl/views.sql as { before, after }, or null when it isn't touched
+ *   roadmap     the same for the roadmap
  *   tasks       see readTasks
  *   checks      { name, state } for each check run and status on the head:
  *               "success", "neutral", "skipped", "pending" or anything else
@@ -167,7 +202,7 @@ const GREEN = new Set(["success", "neutral", "skipped"]);
  *   mainCi      the conclusion of main's newest finished CI run
  *   unreviewed  self-merged pull requests waiting for the owner's look
  */
-export function verdict({ pr, files, migrations, roadmap, tasks, checks: ran, review, openThreads, drift, mainCi, unreviewed }) {
+export function verdict({ pr, files, migrations, views, roadmap, tasks, checks: ran, review, openThreads, drift, mainCi, unreviewed }) {
   const reasons = [];
   const owner = (text) => reasons.push({ kind: "owner", text });
   const wait = (text) => reasons.push({ kind: "wait", text });
@@ -183,6 +218,7 @@ export function verdict({ pr, files, migrations, roadmap, tasks, checks: ran, re
     if (m.status !== "A") owner(`\`${m.path}\` is a migration main already has`);
     else for (const s of notAdditive(m.sql).slice(0, 3)) owner(`\`${m.path}\` does more than add: \`${s.slice(0, 80)}\``);
   }
+  if (views) for (const s of viewsBeyond(views.before, views.after).slice(0, 3)) owner(`\`etl/views.sql\` gains more than a view: \`${s.slice(0, 80)}\``);
   if (roadmap && checks(roadmap.before).join("\n") !== checks(roadmap.after).join("\n")) owner("it changes a **Check:** in the roadmap");
 
   const { finishes, owner: taskChanges } = readTasks(tasks);
@@ -195,7 +231,8 @@ export function verdict({ pr, files, migrations, roadmap, tasks, checks: ran, re
     if (task.merge === OWNER || !/^[1-4]$/.test(task.merge)) owner(`${task.id} is \`merge: ${task.merge}\` on main`);
     else if (level > Number(task.merge)) owner(`it is level ${level}, and ${task.id} may merge itself up to level ${task.merge}`);
     if (!task.lane) owner(`${task.id} is in no lane`);
-    if (roadmapId(pr.title) !== roadmapId(task.title)) owner(`its title doesn't name ${task.id}'s roadmap entry`);
+    const wanted = roadmapId(task.title);
+    if (!wanted || roadmapId(pr.title) !== wanted) owner(`its title doesn't name ${task.id}'s roadmap entry`);
     if (level === 4 && task.planStatus !== "approved") owner(`it is level 4, and you haven't approved ${task.id}'s plan on main`);
   }
 

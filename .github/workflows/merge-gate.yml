@@ -48,12 +48,14 @@ jobs:
       statuses: read
     steps:
       - uses: actions/checkout@v7
+        timeout-minutes: 2   # seconds, normally; a fetch that hung once held the gate for 10 minutes
         with: { ref: main, fetch-depth: 0, persist-credentials: false }
       # The App's token: a merge made with the default one starts no CI run on
-      # main, and Release refuses a commit without one.
+      # main, and Release refuses a commit without one. Report mode signs in too,
+      # and uses the token for nothing, so a key, an install or a permission
+      # that is wrong shows before the first merge.
       - name: Sign in as the merge app
         id: app
-        if: vars.AUTO_MERGE == 'on'
         uses: actions/create-github-app-token@v3
         with:
           client-id: ${{ vars.MERGE_APP_ID }}
@@ -64,7 +66,7 @@ jobs:
       - name: Judge every open pull request
         env:
           GH_TOKEN: ${{ github.token }}
-          MERGE_TOKEN: ${{ steps.app.outputs.token }}
+          MERGE_TOKEN: ${{ vars.AUTO_MERGE == 'on' && steps.app.outputs.token || '' }}
         run: node scripts/merge-gate.mjs --post ${{ vars.AUTO_MERGE == 'on' && '--merge' || '' }}
 
   try:
@@ -80,6 +82,7 @@ jobs:
       statuses: read
     steps:
       - uses: actions/checkout@v7
+        timeout-minutes: 2   # seconds, normally; a fetch that hung once held the gate for 10 minutes
         with: { fetch-depth: 0, persist-credentials: false }
       - name: Judge every open pull request, changing nothing
         env:

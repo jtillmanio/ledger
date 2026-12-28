@@ -143,13 +143,14 @@ function judge(repo, pr, shared) {
   const files = changed.map((c) => c.path);
   const onMain = new Map(lines(git(["ls-tree", "-r", "--name-only", "origin/main", "docs/tasks/"])).map((p) => [taskFile(p), p]));
   const anywhere = (commit, name) => show(commit, `docs/tasks/${name}`) ?? show(commit, `docs/tasks/archive/${name}`);
-  const roadmap = "docs/05-roadmap.md";
+  const bothSides = (path) => (files.includes(path) ? { before: show(point, path) ?? "", after: show(head, path) ?? "" } : null);
   const { own, checks } = checksOn(repo, head);
   const result = verdict({
     pr: { title: pr.title, draft: pr.draft, base: pr.base.ref, sameRepo: pr.head.repo?.full_name === repo, labels: pr.labels.map((l) => l.name) },
     files,
     migrations: changed.filter((c) => /^drizzle\/[^/]+\.sql$/.test(c.path)).map((c) => ({ ...c, sql: show(head, c.path) ?? "" })),
-    roadmap: files.includes(roadmap) ? { before: show(point, roadmap) ?? "", after: show(head, roadmap) ?? "" } : null,
+    views: bothSides("etl/views.sql"),
+    roadmap: bothSides("docs/05-roadmap.md"),
     tasks: [...new Set(files.map(taskFile).filter(Boolean))].map((name) => ({
       name,
       before: anywhere(point, name),

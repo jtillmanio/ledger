@@ -10,6 +10,7 @@ export type GateInput = {
   pr: { title: string; draft: boolean; base: string; sameRepo: boolean; labels: string[] };
   files: string[];
   migrations: { path: string; status: string; sql: string }[];
+  views: { before: string; after: string } | null;
   roadmap: { before: string; after: string } | null;
   tasks: TaskChange[];
   checks: { name: string; state: string }[];
@@ -22,7 +23,9 @@ export type GateInput = {
 
 export function pathLevel(path: string): { level: Level; why: string | null };
 export function filesLevel(files: string[]): { level: number; owner: { path: string; why: string | null }[] };
+export function sqlStatements(sql: string): string[];
 export function notAdditive(sql: string): string[];
+export function viewsBeyond(before: string, after: string): string[];
 export function frontMatter(text: string): Record<string, string>;
 export function criteria(text: string): string;
 export function checks(text: string): string[];

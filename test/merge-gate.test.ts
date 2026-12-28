@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
-  UNREVIEWED_LIMIT, checks, criteria, describe as inWords, filesLevel, notAdditive, pathLevel, readTasks, verdict,
+  UNREVIEWED_LIMIT, checks, criteria, describe as inWords, filesLevel, notAdditive, pathLevel, readTasks, sqlStatements, verdict, viewsBeyond,
   type GateInput, type TaskChange,
 } from "../scripts/lib/merge-gate.mjs";
 
@@ -24,6 +24,7 @@ const good = (over: Partial<GateInput> = {}): GateInput => ({
   pr: { title: "task 6.99: do a thing", draft: false, base: "main", sameRepo: true, labels: [] },
   files: ["src/lib/plan.ts", "test/plan.test.ts", `docs/tasks/${NAME}`, `docs/tasks/archive/${NAME}`],
   migrations: [],
+  views: null,
   roadmap: null,
   tasks: [finished()],
   checks: [{ name: "check", state: "success" }, { name: "Vercel", state: "success" }, { name: "e2e-watch", state: "skipped" }],
@@ -85,6 +86,42 @@ describe("a migration that only adds", () => {
     expect(real("0052_shelf_deleted_at")).toEqual([]);
     expect(real("0061_release_source")[0]).toMatch(/^UPDATE "releases"/);
     expect(real("0056_inbox_artist")[0]).toMatch(/DROP CONSTRAINT/);
+  });
+});
+
+describe("etl/views.sql", () => {
+  const now = readFileSync("etl/views.sql", "utf8");
+
+  it("may gain or change views, functions that only read, indexes and comments", () => {
+    const more = `${now}
+      DROP VIEW IF EXISTS a;
+      CREATE OR REPLACE VIEW a AS SELECT ';' AS semi, '--' AS dashes FROM runs; -- TRUNCATE runs;
+      CREATE OR REPLACE FUNCTION f(x int) RETURNS int LANGUAGE sql AS $$ SELECT x; $$;
+      CREATE INDEX IF NOT EXISTS i ON runs (id);`;
+    expect(viewsBeyond(now, more)).toEqual([]);
+    expect(viewsBeyond(now, now.replace("CREATE OR REPLACE VIEW", "CREATE OR REPLACE VIEW /* moved */"))).toEqual([]);
+  });
+
+  it.each([
+    "TRUNCATE issue_progress;", "ALTER TABLE books DROP COLUMN title;", "DELETE FROM runs;", "DROP TABLE runs;", "SELECT wipe();",
+    "DO $$ BEGIN DELETE FROM book_status; END $$;", "CREATE OR REPLACE FUNCTION f() RETURNS void LANGUAGE sql AS $$ DELETE FROM runs; $$;",
+    "COMMENT ON VIEW a IS '--'; TRUNCATE runs;", "COMMENT ON VIEW a IS E'a\\'' ; TRUNCATE runs; --';",
+  ])("stops %s", (sql) => {
+    expect(viewsBeyond(now, `${now}\n${sql}`)).not.toEqual([]);
+  });
+
+  it("stops a change inside the DO blocks it already has", () => {
+    expect(viewsBeyond(now, now.replace("DROP INDEX books_title_trgm", "DROP TABLE books"))).toHaveLength(1);
+  });
+
+  it("reaches the verdict: an approved plan doesn't approve what the file runs", () => {
+    const over = { files: ["etl/views.sql"], tasks: [finished({ merge: "4", plan_status: "approved" })] };
+    expect(verdict(good({ ...over, views: { before: now, after: `${now}\nCREATE OR REPLACE VIEW a AS SELECT 1;` } })).merge).toBe(true);
+    expect(text({ ...over, views: { before: now, after: `${now}\nTRUNCATE issue_progress;` } })).toBe("owner: `etl/views.sql` gains more than a view: `TRUNCATE issue_progress`");
+  });
+
+  it("splits on the semicolons that end a statement, and no others", () => {
+    expect(sqlStatements(`A ';' "x;y"; /* b; */ B $q$ c; $q$; -- d;\nC`)).toEqual([`A ';' "x;y"`, "B $q$ c; $q$", "C"]);
   });
 });
 
@@ -156,6 +193,11 @@ describe("the verdict", () => {
     expect(text({ tasks: [] })).toContain("it finishes no task");
     expect(text({ tasks: [finished(), { ...finished(), name: "TASK-901-b.md" }] })).toContain("it finishes 2 tasks");
     expect(text({ pr: { ...good().pr, title: "task 6.98: something else" } })).toContain("doesn't name TASK-900's roadmap entry");
+    // A title in quotes still has its ID, and a task without one matches no pull request.
+    const quoted = finished({ title: `'6.99 "Quoted" is one check'` });
+    expect(verdict(good({ tasks: [quoted] })).merge).toBe(true);
+    expect(text({ tasks: [quoted], pr: { ...good().pr, title: "ui: tidy the dashboard" } })).toContain("doesn't name");
+    expect(text({ tasks: [finished({ title: "No ID" })], pr: { ...good().pr, title: "ui: tidy the dashboard" } })).toContain("doesn't name");
   });
 
   it.each<[string, Partial<GateInput>, string]>([
