@@ -64,6 +64,13 @@ const MOVED: Record<string, Record<string, Moved>> = {
       exported: ["ReleaseSource", "ReleaseDay", "WantedRemoval", "removeWanted", "undoRemoveWanted", "DatedRelease", "swapReleaseDate"],
       own: ["lockWanted", "wantedHeld"],
     },
+    "src/db/book-name-writes.ts": {
+      exported: [
+        "BookName", "NameChange", "NameTaken", "NameEmpty", "NameSpelled", "NameSource", "setBookName", "useSourceName", "undoBookName",
+        "keepBookName", "unkeepBookName",
+      ],
+      own: ["lockName", "nameTaken", "authorHad", "authorNamed", "nameOf"],
+    },
   },
   "src/db/queries.ts": {},
 };
