@@ -369,7 +369,7 @@ with the task that first reads it.
 | ✅ | 0.19 → TASK-257 | The browser suite is back under its ceiling | M | _From 8.7 (TASK-196, PR #457); Phase 0's, listed here beside 0.18; not a cutover gate; Check proposed_ | 0.17b |
 | ✅ | 0.20 → TASK-327 | A test's reset leaves no files behind | M | _Owner, 2026-12-23; Phase 0's, listed here beside 0.19; not a cutover gate; Check proposed_ | — |
 | ✅ | 0.20b → TASK-328 | Test files that need no database run in parallel | S | _From 0.20 (owner, 2026-12-23); Phase 0's, listed here beside 0.20; not a cutover gate; Check proposed_ | 0.20 |
-|  | 0.21 | Two worktrees set up at once never share a test database | S | _From 6.79 (TASK-374, PR #657); Phase 0's, listed here beside 0.20b; not a cutover gate; Check proposed_ | — |
+|  | 0.21 → TASK-428 | Two worktrees set up at once never share a test database | S | _From 6.79 (TASK-374, PR #657); Phase 0's, listed here beside 0.20b; not a cutover gate; Check proposed_ | — |
 | ✅ | 1.31 → TASK-115 | Settle the Owner checklist before the books cutover | S | _Owner, 2026-11-14 (from TASK-084, PR #255); Check proposed_ | — |
 | ✅ | 1.26 → TASK-061 | Cut the books over from the Sheets | M | _The books cutover since 2026-11-08 (D-128)_ | 1.25, 1.14c, 1.17b, 1.29, 1.31, and every open entry 1.25 names for `Books.xlsx`, with 4.4 and 5.17 (D-132, D-133) and what D-139 and D-172 pulled ahead |
 |  | 1.26b | After the books cutover: the owner items that waited | S | _Owner, 2026-11-30, at 1.31's walk (from TASK-115); after the switch; Check proposed_ | 1.26 |
@@ -539,7 +539,7 @@ with the task that first reads it.
 | ✅ | 5.7 → TASK-099, TASK-100 | Books coming out | M |  | 1.4c, 1.8 |
 | ✅ | 5.7b → TASK-159, TASK-160 | Coming out lets a book go: Remove, and Calibre having it | S | _Owner intake, 2026-11-24 (D-185); Check proposed_ | 5.7, 4.4 |
 | ✅ | 5.7c → TASK-307 | A book removed from Coming out comes back, never twice | S | _From TASK-159 (PR #364); Check proposed_ | 5.7b |
-|  | 5.7d | Two cases where a removed book still isn't brought back | S | _From TASK-307 (PR #542); not a cutover gate; Check proposed_ | 5.7c |
+|  | 5.7d → TASK-429 | Two cases where a removed book still isn't brought back | S | _From TASK-307 (PR #542); not a cutover gate; Check proposed_ | 5.7c |
 | ✅ | 5.9 → TASK-101, TASK-102, TASK-125 | Series page from `series_progress` | M |  | — |
 | ✅ | 5.9b → TASK-140, TASK-141, TASK-142 | Every other place line links its names | M | _From TASK-125 (PR #330); Check proposed_ | 5.9, 5.11 |
 | ✅ | 5.9c → TASK-161 | The Series list opens on what you've started | S | _Owner intake, 2026-11-24; Check proposed_ | 5.9 |
@@ -598,7 +598,7 @@ with the task that first reads it.
 | ✅ | 5.56 → TASK-288, TASK-289, TASK-290 | Your own title or author on a Hardcover book | M | _Owner intake, 2026-12-18 (D-251, amends D-87); not a cutover gate; Check proposed_ | 1.4f, 4.4, 3.5 |
 | ✅ | 5.57 → TASK-291, TASK-292, TASK-293 | Coming out takes Hardcover's release date, and keeps it current | M | _Owner intake, 2026-12-18 (D-252); not a cutover gate; Check proposed_ | 5.7, 5.28, 1.4f, 4.4d |
 |  | 5.57b → TASK-324, TASK-325 | A year alone, and an edition's own date | S | _From TASK-293 (PR #536); not a cutover gate; Check proposed_ | 5.57 |
-|  | 5.57c | A year alone everywhere else | S | _From TASK-324 (PR #545); not a cutover gate; Check proposed_ | 5.57b |
+|  | 5.57c → TASK-430 | A year alone everywhere else | S | _From TASK-324 (PR #545); not a cutover gate; Check proposed_ | 5.57b |
 | ✅ | 5.58 → TASK-294, TASK-295, TASK-296 | Filter the planning sheet by genre, tag, length and what you own | M | _Owner intake, 2026-12-18 (D-253); not a cutover gate; Check proposed_ | 2.10c, 5.23, 5.38c |
 | ✅ | 5.59 → TASK-297 | Better reasons: catch up, owned and unread, waiting longest, like your favourites | M | _Owner intake, 2026-12-18 (D-253); not a cutover gate; Check proposed_ | 5.58, 5.53 |
 | ✅ | 5.59b → TASK-326 | Like your favourites, spread across your favourites | S | _From TASK-297 (PR #521); not a cutover gate; Check proposed_ | 5.59 |
@@ -607,9 +607,9 @@ with the task that first reads it.
 | ✅ | 5.62 → TASK-302, TASK-303 | Look back before you plan | M | _Owner intake, 2026-12-18 (D-253); not a cutover gate; Check proposed_ | 5.35, 2.1, 5.58 (its frames) |
 | ✅ | 5.63 → TASK-304, TASK-305 | Finish a series: what's left, and how long it takes | M | _Owner intake, 2026-12-18 (D-253); not a cutover gate; Check proposed_ | 5.51, 5.61 |
 | ✅ | 5.64 → TASK-306 | Surprise me | M | _Owner intake, 2026-12-18 (D-253); not a cutover gate; Check proposed_ | 5.58, 5.61 |
-|  | 5.65 | A book not out by the quarter's end isn't drafted or drawn for it | S | _From TASK-306 (PR #540); not a cutover gate; Check proposed_ | 5.61, 5.64 |
-|  | 5.66 | A row's *Put in Q1* never plans a book twice | S | _From TASK-306 (PR #540); not a cutover gate; Check proposed_ | 5.64 |
-|  | 5.67 | A status undo never leaves a plan row that disagrees with the book | S | _From TASK-314 (PR #548); not a cutover gate; Check proposed_ | 5.32 |
+|  | 5.65 → TASK-431 | A book not out by the quarter's end isn't drafted or drawn for it | S | _From TASK-306 (PR #540); not a cutover gate; Check proposed_ | 5.61, 5.64 |
+|  | 5.66 → TASK-432 | A row's *Put in Q1* never plans a book twice | S | _From TASK-306 (PR #540); not a cutover gate; Check proposed_ | 5.64 |
+|  | 5.67 → TASK-433 | A status undo never leaves a plan row that disagrees with the book | S | _From TASK-314 (PR #548); not a cutover gate; Check proposed_ | 5.32 |
 | ✅ | 5.68 | *Even out* leaves the quarters already over alone | S | _From TASK-317 (PR #561); not a cutover gate; Check proposed_ | 5.45b, 5.34b |
 | ✅ | 1.17c → TASK-151, TASK-152 | Log a past read of a book already read | S | _Owner intake, 2026-11-24; Phase 1's, listed here with the book surfaces; not a cutover gate; Check proposed_ | 1.17b |
 | ✅ | 1.9b → TASK-167 | Where you are in a book: words left on In flight | M | _Owner, 2026-11-30, at 1.31's walk (from TASK-115); Phase 1's, listed here with the book surfaces; not a cutover gate; Check proposed_ | 1.9 |
@@ -706,11 +706,11 @@ with the task that first reads it.
 |  | 6.40 → TASK-329 | The screen script prints the whole screen it is asked for | S | _From TASK-179 (6.37, PR #408); Check proposed_ | — |
 |  | 6.41 | The undo toast leaves the row menu's items tappable on the phone | S | _From TASK-181 (0.17b, PR #409); Check proposed_ | — |
 | ✅ | 6.42 → TASK-256 | A lifted row travels with the pointer | S | _Owner intake, 2026-12-10 (D-224), widened 2026-12-12 to scroll the page (D-227); Check proposed_ | 1.10 |
-|  | 6.43 | The tab row holds still while the Inbox count arrives | S | _From TASK-280 (5.53, PR #513); Check proposed_ | — |
-|  | 6.44 | A detail page loaded directly shows its own medium | S | _From TASK-280 (5.53, PR #513); Check proposed_ | — |
-|  | 6.45 | A sheet ends inside the window on a laptop | S | _From TASK-287 (5.55, PR #528); Check proposed_ | — |
-|  | 6.46 | Signing in takes you where the link went, and nowhere else | S | _From TASK-308 (5.19, PR #547); Check proposed_ | — |
-|  | 6.47 | The Books rail keeps every item on a short window | S | _From the code audit (SHR-3); layout asked at plan time; Check proposed_ | — |
+|  | 6.43 → TASK-434 | The tab row holds still while the Inbox count arrives | S | _From TASK-280 (5.53, PR #513); Check proposed_ | — |
+|  | 6.44 → TASK-435 | A detail page loaded directly shows its own medium | S | _From TASK-280 (5.53, PR #513); Check proposed_ | — |
+|  | 6.45 → TASK-436 | A sheet ends inside the window on a laptop | S | _From TASK-287 (5.55, PR #528); Check proposed_ | — |
+|  | 6.46 → TASK-437 | Signing in takes you where the link went, and nowhere else | S | _From TASK-308 (5.19, PR #547); Check proposed_ | — |
+|  | 6.47 → TASK-438 | The Books rail keeps every item on a short window | S | _From the code audit (SHR-3); layout asked at plan time; Check proposed_ | — |
 | ✅ | 6.48 → TASK-333 | Each books query rule is written once | S | _From the tech debt review (batch A); Check proposed_ | — |
 | ✅ | 6.49 → TASK-334 | Each book-write rule is written once | S | _From the tech debt review (batch C); Check proposed_ | — |
 | ✅ | 6.50 → TASK-335, TASK-336 | No database code is kept only for its tests | M | _From the tech debt review (batch B); one question at plan time; Check proposed_ | 6.48, 6.49 |
@@ -735,7 +735,7 @@ with the task that first reads it.
 | ✅ | 6.69 → TASK-359 | A word count reads the same everywhere | M | _From the tech debt review (TD-22, D-281); Check proposed_ | — |
 | ✅ | 6.70 → TASK-360 | A refused undo says why | M | _From the tech debt review (TD-42, D-281); Check proposed_ | — |
 | ✅ | 6.71 → TASK-361 | The finished copy pass stops pinning its words to files | S | _From the tech debt review (TD-66, D-281); Check proposed_ | — |
-|  | 6.72 | The books load goes | M | _From the tech debt review (TD-48, D-281); waits for the end of the books month of running both; Check proposed_ | — |
+|  | 6.72 → TASK-439, TASK-440 | The books load goes | M | _From the tech debt review (TD-48, D-281); waits for the end of the books month of running both; Check proposed_ | — |
 | ✅ | 6.73 → TASK-364 | The boundaries between modules are checked | S | _From the architecture review (AR-1, D-282); Check proposed_ | — |
 | ✅ | 6.74 → TASK-362 | A new medium is missed nowhere | S | _From the architecture review (AR-5, D-282); before TASK-231; Check proposed_ | — |
 | ✅ | 6.75 → TASK-365, TASK-366 | The rating, free-id and whole-number rules have one home | M | _From the architecture review (AR-4, D-282); Check proposed_ | — |
@@ -746,7 +746,7 @@ with the task that first reads it.
 |  | 6.80 → TASK-381, TASK-382, TASK-383, TASK-384, TASK-385 | `queries.ts` is split by subject | L | _From the architecture review (AR-3, D-282); before 6.18; Check proposed_ | 6.73 |
 |  | 6.81 → TASK-386 | The comics mark is written in `src/db` | S | _From the architecture review (AR-8, D-282); Check proposed_ | 6.79 |
 |  | 6.82 → TASK-387, TASK-388 | Each medium owns its part of `/progress` | M | _From the architecture review (AR-6, D-282); best before TASK-244; Check proposed_ | 6.80 |
-|  | 6.83 | What the split's tests found is cleared up | S | _From 6.79 (TASK-374, PR #657); Check proposed_ | 6.79, 6.80 |
+|  | 6.83 → TASK-441 | What the split's tests found is cleared up | S | _From 6.79 (TASK-374, PR #657); Check proposed_ | 6.79, 6.80 |
 |  | 6.84 → TASK-389, TASK-390 | A page that can't load, or isn't there, says so and can be tried again | M | _From the screen audit (batch A: SA-01, SA-02, SA-92); Check proposed_ | — |
 |  | 6.85 → TASK-391, TASK-392 | Small faults on the comics screens | M | _From the screen audit (batch B: SA-03 to SA-08, SA-10, SA-61 to SA-64); Check proposed_ | — |
 |  | 6.86 → TASK-393 | A button answers to the words on it | M | _From the screen audit (batch C: SA-09, SA-59) and L-12's name half; Check proposed_ | — |
@@ -826,12 +826,12 @@ with the task that first reads it.
 | ✅ | 8.7 → TASK-195, TASK-196, TASK-197 | Watch dashboard | M |  | 8.3 |
 | ✅ | 8.8 → TASK-198, TASK-199, TASK-200 | Watch status: In flight · Up next · Done | S |  | 1.9, 8.3 |
 | ✅ | 8.6 → TASK-201, TASK-202 | Title shelves | S |  | — |
-|  | 8.6b | The shelf picker counts what each shelf already holds | S | _From TASK-206 (PR #489; handed over from TASK-202); Check proposed_ | 8.6 |
+|  | 8.6b → TASK-442 | The shelf picker counts what each shelf already holds | S | _From TASK-206 (PR #489; handed over from TASK-202); Check proposed_ | 8.6 |
 | ✅ | 8.9 → TASK-203, TASK-204, TASK-205 | Refresh shows: new seasons and where to watch | M |  | 8.1, 8.3 |
 | ✅ | 8.10 → TASK-206 | People: director and cast pages | S |  | 8.1, 8.3 |
 |  | 8.11 | Watching a film series or a shelf | S | _Owner, 2026-12-07, at TASK-195's plan gate (D-216); Check proposed_ | 8.5, 8.6, 8.7 |
-|  | 8.12 | A film's start, and when and why a title was dropped | S | _Owner, 2026-12-15, from the Owner checklist (TASK-198, PR #465); schema asked at plan time; Check proposed_ | 8.8 |
-|  | 8.13 | A season isn't out until it airs | S | _From the code audit (VIEW-1); one TMDB answer first, schema asked at plan time; Check proposed_ | 8.9 |
+|  | 8.12 → TASK-443, TASK-444 | A film's start, and when and why a title was dropped | S | _Owner, 2026-12-15, from the Owner checklist (TASK-198, PR #465); schema asked at plan time; Check proposed_ | 8.8 |
+|  | 8.13 → TASK-445, TASK-446 | A season isn't out until it airs | S | _From the code audit (VIEW-1); one TMDB answer first, schema asked at plan time; Check proposed_ | 8.9 |
 
 ## M25: Music — Later
 
