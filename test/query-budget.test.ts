@@ -109,6 +109,10 @@ const BUDGET: Record<string, { queries: number; waves: number }> = {
   "/watch/status": { queries: 4, waves: 1 },
   // The add screen (task 8.2): the page asks nothing; TMDB is asked by the route when you search.
   "/watch/add": { queries: 0, waves: 0 },
+  // Music (task 9.2, TASK-231): whether any artist is followed, for the first run. Its Add asks nothing; MusicBrainz is
+  // asked by the route when you search.
+  "/music": { queries: 1, waves: 1 },
+  "/music/add": { queries: 0, waves: 0 },
   // A film's or show's page and sheet (task 8.4, TASK-191): its facts, credits, record, seasons and history, one read.
   "/watch/title/[id]": { queries: 1, waves: 1 },
   // A show's season (task 8.4, TASK-192): the title's read, narrowed to one season, still one statement.
@@ -278,6 +282,9 @@ const pages: [string, () => Promise<unknown>][] = [
     (await import("../src/app/watch/status/page")).default({ searchParams: Promise.resolve({}) })],
   ["/watch/add", async () =>
     (await import("../src/app/watch/add/page")).default({ searchParams: Promise.resolve({}) })],
+  ["/music", async () => (await import("../src/app/music/page")).default()],
+  ["/music/add", async () =>
+    (await import("../src/app/music/add/page")).default({ searchParams: Promise.resolve({}) })],
   ["/watch/title/[id]", async () =>
     (await import("../src/app/watch/title/[id]/page")).default({ params: Promise.resolve({ id: "tv-1" }) })],
   ["/watch/title/[id]/season/[n]", async () =>

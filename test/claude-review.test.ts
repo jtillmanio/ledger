@@ -125,6 +125,12 @@ describe("the prompt", () => {
     expect(reviewPrompt("Do it.", { ...target, report: true })).toMatch(/post\s+nothing on GitHub/);
   });
 
+  it("says that a script, a search or a saved diff is not opening a file, as the check has it", () => {
+    const text = readFileSync(".github/claude-review.md", "utf8").replace(/\s+/g, " ");
+    expect(text).toContain("open the changed source files with Read");
+    expect(text).toContain("a script that compares files, a search or a saved diff doesn't count as opening one");
+  });
+
   it("says how to post, and lets a bug depend on inputs or state", () => {
     const text = readFileSync(".github/claude-review.md", "utf8");
     expect(text).toContain("`gh pr comment`");

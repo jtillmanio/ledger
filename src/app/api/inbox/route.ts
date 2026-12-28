@@ -22,7 +22,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: long ? `A note is at most ${MAX_NOTE} characters` : EMPTY_NOTE }, { status: 400 });
   }
   if (kind === undefined) {
-    return NextResponse.json({ error: "kind is books, comics, watch, or null for Unsure" }, { status: 400 });
+    return NextResponse.json({ error: "kind is books, comics, watch, music, or null for Unsure" }, { status: 400 });
   }
   const note = await saveNote(userId, text, kind);
   return NextResponse.json({ ok: true, id: note.id });

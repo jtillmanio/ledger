@@ -96,12 +96,12 @@ const submit = (form: Element) => act(async () => {
 describe("the capture field (AC-2, AC-5)", () => {
   const render = () => act(() => root.render(<UndoProvider><Capture /></UndoProvider>));
 
-  it("is named, and its kind control reads Books · Comics · Watch · Unsure with Unsure chosen", () => {
+  it("is named, and its kind control reads Books · Comics · Watch · Music · Unsure with Unsure chosen", () => {
     render();
     expect(field().getAttribute("aria-label")).toBe("Note");
     const kinds = [...container.querySelectorAll<HTMLButtonElement>('[role="group"][aria-label="Kind"] button')];
-    expect(kinds.map((b) => b.textContent)).toEqual(["Books", "Comics", "Watch", "Unsure"]);
-    expect(kinds.map((b) => b.getAttribute("aria-pressed"))).toEqual(["false", "false", "false", "true"]);
+    expect(kinds.map((b) => b.textContent)).toEqual(["Books", "Comics", "Watch", "Music", "Unsure"]);
+    expect(kinds.map((b) => b.getAttribute("aria-pressed"))).toEqual(["false", "false", "false", "false", "true"]);
     expect(kinds.every((b) => b.type === "button")).toBe(true);
   });
 
@@ -189,7 +189,7 @@ describe("/inbox (AC-1, AC-3, AC-5)", () => {
     expect(container.querySelector(".more")!.textContent).toBe("3");
   });
 
-  it("an Unsure note's Resolve is a button that asks Books · Comics · Watch first", async () => {
+  it("an Unsure note's Resolve is a button that asks Books · Comics · Watch · Music first", async () => {
     notes = [{ id: 4, raw_text: "Immortal Iron Fist — Fraction? check", kind: null, created_at: at(1) }];
     await renderInbox();
     const row = rowFor("Immortal Iron Fist — Fraction? check");
@@ -202,7 +202,7 @@ describe("/inbox (AC-1, AC-3, AC-5)", () => {
     expect(button.getAttribute("aria-expanded")).toBe("true");
     const q = new URLSearchParams({ q: "Immortal Iron Fist — Fraction? check", note: "4" }).toString();
     expect([...row.querySelectorAll<HTMLAnchorElement>(".resolve-pick a")].map((a) => [a.textContent, a.getAttribute("href")]))
-      .toEqual([["Books", `/books/add?${q}`], ["Comics", `/comics/waid-ff/add?${q}`], ["Watch", `/watch/add?${q}`]]);
+      .toEqual([["Books", `/books/add?${q}`], ["Comics", `/comics/waid-ff/add?${q}`], ["Watch", `/watch/add?${q}`], ["Music", `/music/add?${q}`]]);
   });
 
   it("a comics note with no run to add to says so instead of leading nowhere", async () => {
@@ -220,7 +220,7 @@ describe("/inbox (AC-1, AC-3, AC-5)", () => {
     await renderInbox();
     const row = rowFor("Iron Fist");
     await act(async () => row.querySelector<HTMLButtonElement>("button.btn")!.click());
-    expect([...row.querySelectorAll(".resolve-pick a")].map((a) => a.textContent)).toEqual(["Books", "Watch"]);
+    expect([...row.querySelectorAll(".resolve-pick a")].map((a) => a.textContent)).toEqual(["Books", "Watch", "Music"]);
     const comics = row.querySelector<HTMLButtonElement>(".resolve-pick button")!;
     expect(comics.textContent).toBe("Comics");
     expect(comics.type).toBe("button");

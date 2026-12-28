@@ -90,7 +90,7 @@ export function WriteNote() {
 
 /**
  * **Resolve** on an *Unsure* note (task 1.4b; owner, 2026-10-09): it asks what
- * the note is first, as three links into the add flows. A choice with nowhere
+ * the note is first, as links into the add flows. A choice with nowhere
  * to go is a held button with its reason under it (UX floor).
  */
 export function ResolvePick({ id, text, links }: {

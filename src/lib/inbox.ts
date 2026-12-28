@@ -19,6 +19,7 @@ export const KIND_CHOICES: { kind: Kind | null; label: string }[] = [
   { kind: "books", label: "Books" },
   { kind: "comics", label: "Comics" },
   { kind: "watch", label: "Watch" },
+  { kind: "music", label: "Music" },
   { kind: null, label: "Unsure" },
 ];
 
@@ -85,8 +86,9 @@ export function parkedReviewLine(review: ParkedReviewState & Partial<ParkedMedia
 
 const MEDIA_WORDS: Record<number, string> = { 2: "two", 3: "three", 4: "four", 5: "five" };
 
-/** Each medium's group in the parked review, or null for one with none: nothing in comics is parked (task 6.74). */
-const PARKED_GROUP: Record<Medium, keyof ParkedMedia | null> = { comics: null, books: "books", watch: "watch" };
+/** Each medium's group in the parked review, or null for one with none: nothing in comics is parked (task 6.74), and
+ * music joins with its own group (TASK-234). */
+const PARKED_GROUP: Record<Medium, keyof ParkedMedia | null> = { comics: null, books: "books", watch: "watch", music: null };
 
 /** The media with something parked, in navigation order: the *Parked review* row's badges. */
 export function parkedMedia(review: Partial<ParkedMedia>): (keyof ParkedMedia)[] {

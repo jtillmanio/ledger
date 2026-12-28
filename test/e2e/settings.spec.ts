@@ -486,12 +486,22 @@ test("Settings with Show covers on and off at 360, 834 and 1280px, light and dar
 // A per-device cookie (`ledger_start`), so nothing here touches the database and nothing needs resetting:
 // each test's browser context starts without it.
 
-const startChip = (page: Page, now: "Last used" | "Comics" | "Books" | "Watch" = "Last used") =>
+const startChip = (page: Page, now: "Last used" | "Comics" | "Books" | "Watch" | "Music" = "Last used") =>
   page.getByRole("button", { name: `Start on: ${now}`, exact: true });
-const startChoice = (page: Page, name: "Last used" | "Comics" | "Books" | "Watch") =>
+const startChoice = (page: Page, name: "Last used" | "Comics" | "Books" | "Watch" | "Music") =>
   group(page, "Start on").getByRole("button", { name, exact: true });
 
-async function chooseStart(page: Page, from: "Last used" | "Comics" | "Books" | "Watch", name: "Last used" | "Comics" | "Books" | "Watch") {
+/**
+ * axe with the menu open. The menu lies over the rows under it and can leave a sliver of a button showing (*Download* at
+ * 412px, with four media), which isn't a target while it is covered: so target-size reads the menu's own row, and the
+ * floor test above reads the whole page with nothing open. Every other rule still reads the page.
+ */
+async function axeWithMenuOpen(page: Page) {
+  await expectNoAxeViolations(page, AXE.filter((rule) => rule !== "target-size"));
+  await expectNoAxeViolations(page, ["target-size"], '.frow:has([role="group"][aria-label="Start on"])');
+}
+
+async function chooseStart(page: Page, from: "Last used" | "Comics" | "Books" | "Watch" | "Music", name: "Last used" | "Comics" | "Books" | "Watch" | "Music") {
   await hydrated(startChip(page, from));
   await startChip(page, from).click();
   await startChoice(page, name).click();
@@ -540,9 +550,9 @@ test("Start on lists Last used and one choice per built medium, the stored one a
   await chooseStart(page, "Last used", "Books");
   await startChip(page, "Books").click();
   const list = group(page, "Start on");
-  await expect(list.getByRole("button")).toHaveText(["Last used", "Comics", "Books", "Watch"]);
+  await expect(list.getByRole("button")).toHaveText(["Last used", "Comics", "Books", "Watch", "Music"]);
   await expect(startChoice(page, "Books")).toHaveAttribute("aria-current", "true");
-  for (const other of ["Last used", "Comics", "Watch"] as const) await expect(startChoice(page, other)).not.toHaveAttribute("aria-current", "true");
+  for (const other of ["Last used", "Comics", "Watch", "Music"] as const) await expect(startChoice(page, other)).not.toHaveAttribute("aria-current", "true");
 });
 
 test("Start on meets the floor: a named chip and real buttons at 44px on the phone, 4.5:1 text, axe clean, no sideways scroll (TASK-147 AC-5)", FLOOR, async ({ page }) => {
@@ -555,14 +565,14 @@ test("Start on meets the floor: a named chip and real buttons at 44px on the pho
   expect(await chip.evaluate((el) => el.tagName)).toBe("BUTTON");
   await expect(page.getByText("Start on", { exact: true })).toBeVisible();
   await chip.click();
-  for (const name of ["Last used", "Comics", "Books", "Watch"] as const) {
+  for (const name of ["Last used", "Comics", "Books", "Watch", "Music"] as const) {
     const b = (await startChoice(page, name).boundingBox())!;
     expect(b.height).toBeGreaterThanOrEqual(phone ? 44 : 36);
     expect(b.x).toBeGreaterThanOrEqual(0);
     expect(b.x + b.width).toBeLessThanOrEqual(page.viewportSize()!.width);
   }
   expect(await contrastFailures(page)).toEqual([]);
-  await expectNoAxeViolations(page, AXE);
+  await axeWithMenuOpen(page);
   await expectNoHorizontalScroll(page);
 });
 
@@ -573,7 +583,7 @@ test("Start on's open menu is not clipped by its group: every choice is what a p
   await open(page);
   await hydrated(startChip(page));
   await startChip(page).click();
-  for (const name of ["Last used", "Comics", "Books", "Watch"] as const) {
+  for (const name of ["Last used", "Comics", "Books", "Watch", "Music"] as const) {
     const hit = await startChoice(page, name).evaluate((el) => {
       // Scroll the page as a person would (never the group, which is what is under test), then see what is there.
       const mid = () => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
@@ -605,9 +615,9 @@ test("Start on is keyboard-operable: ArrowDown opens it on the current choice, t
 
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("End");
-  await expect(startChoice(page, "Watch")).toBeFocused();
+  await expect(startChoice(page, "Music")).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(startChip(page, "Watch")).toBeFocused();
+  await expect(startChip(page, "Music")).toBeFocused();
   await expect(group(page, "Start on")).toHaveCount(0);
 });
 
@@ -622,7 +632,7 @@ test("Start on, open, at every ui.viewports width, light and dark (TASK-147 AC-5
       await startChip(page).click();
       await expect(group(page, "Start on")).toBeVisible();
       await expectNoHorizontalScroll(page);
-      await expectNoAxeViolations(page, AXE);
+      await axeWithMenuOpen(page);
       await screenshot(page, info, `settings-starton-${width}-${colorScheme}`);
       await page.keyboard.press("Escape");
     }

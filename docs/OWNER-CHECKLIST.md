@@ -842,6 +842,10 @@ and notes where it went.
       book back to the place it had, and is refused only once the book has left the quarter. PR #644 keeps that and pins
       it with a test. *Keep it:* AC-2's words are corrected and nothing else changes. *Refuse:* a new roadmap item.
       *after the switch:* nothing in the final load depends on it
+- [ ] Update `.claude/rules/schema.md` (*Every add flow offers search or freeform*) and `.claude/rules/ui.md` (*Every add
+      surface opens on a segmented control*): both name Watch as the only add flow with search alone and *Save to
+      inbox*. Music is one too, until 9.9 adds *From Spotify* and *By hand* (from TASK-231, 9.2, PR #663)
+      *after the switch:* these are rules for whoever builds the next screen; nothing in the final load depends on them
 
 ---
 
