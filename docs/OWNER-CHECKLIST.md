@@ -596,6 +596,18 @@ tick them.
       *after the switch:* a leftover row only holds a place in its quarter, and
       nothing either cutover carries depends on it.
 
+- [ ] **Set up GitHub for auto-merge** (D-287, [AUTO-MERGE.md](AUTO-MERGE.md)).
+      *after the switch:* it only affects how PRs merge, not the app. Create a
+      GitHub App on the account, installed on this repo only, with read and
+      write on Contents, Pull requests and Issues, and read on Checks, Commit
+      statuses, Actions and Variables. Add its ID as the variable
+      `MERGE_APP_ID` and its private key as the secret `MERGE_APP_KEY`. Turn
+      on *Allow auto-merge* (Settings → General). Leave `AUTO_MERGE` unset.
+- [ ] **Get ready to run lanes** (D-287). *after the switch:* it is about your
+      PC and phone, not the app. Update Claude Code to 2.1.348 or later, which
+      can report when a usage limit resets. Install the GitHub mobile app and
+      turn on its push notifications.
+
 ## Approvals from follow-ups
 
 Planning-doc edits and candidate decisions waiting for your yes

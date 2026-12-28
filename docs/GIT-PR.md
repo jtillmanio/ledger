@@ -179,7 +179,8 @@ full browser suite and Claude's PR review at once; a `[BLOCKED]` PR opens as a
 draft. The review covers the PR as it was then: after a later push that changes
 code, add the label `review:again` to have it reviewed again (D-278). Ready for
 review is not ready to merge: the owner merges once the gates in *Test on the
-branch* are green.
+branch* are green. A lane task's PR can merge itself:
+[AUTO-MERGE.md](AUTO-MERGE.md) says when.
 
 The PR body has these sections:
 

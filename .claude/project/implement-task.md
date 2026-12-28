@@ -5,6 +5,19 @@
   log, the Plan) as it happens, not at close-out. After a compaction, re-read
   the task file and `git diff` against the base before going on, and re-read a
   rule or an acceptance criterion rather than work from the summary.
+- **A lane session follows `docs/AUTO-MERGE.md`; read it first.** You are in
+  one only when the lane script's prompt says so and `gh variable get
+  AUTO_MERGE` prints `on`. Then, and only then:
+  - *Plan gate:* the owner's approval of the lane stands for the approval of a
+    level 1 to 3 plan. An agent that didn't write the plan checks it, and it is
+    saved as `plan_status: checked`. Level 4 still needs the owner.
+  - *Close-out:* a task within its `merge` level is set to `Done`, not
+    `Review`, before `archive-done.ps1` runs. No "accepted" is awaited.
+  - *Review:* after a push that changes code, add `review:again`. Resolve a
+    thread only after fixing it.
+  - *Questions:* open a `needs-you` issue instead of waiting in the session.
+  - Never merge, never turn on auto-merge, never remove `hold` or
+    `unreviewed`.
 - **Read `.claude/kit.json` once, by key.** The Read tool refuses it whole; its
   hint prints `workflow`, `verify`, `testAudit` and `ui`, all this skill uses.
 - **A schema rule marked [notes]** has its full text in `docs/schema-notes.md`:

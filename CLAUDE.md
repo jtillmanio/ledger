@@ -192,6 +192,10 @@ checklist a reviewer enforces.
   touched.
 - `.claude/hooks/guard-destructive.ps1` is a net, not permission: never route
   around a block with another command, tool, script, or path spelling.
+- **Lanes and auto-merge** (`docs/AUTO-MERGE.md`, D-287): only a session the
+  lane script started, and only while the repo variable `AUTO_MERGE` is `on`,
+  follows that file's plan, `Done` and merge rules instead of the ones here.
+  Everything else here still binds it.
 - One task per session. Attended: `/clear`, then `/implement-task TASK-###`
   or `/next-task`. Unattended: `.claude/scripts/dispatch-approved.ps1`.
 - No code before the plan is approved (`plan_status: approved`; the plan lives

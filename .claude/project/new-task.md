@@ -16,3 +16,8 @@ roadmap-mode steps:
   a note or a dependency.
 - **The UX floor** is `docs/04-design.md` § 10. A `ui: true` task's UX-floor
   criterion cites it.
+- **Lane and merge level** (`docs/AUTO-MERGE.md`). Leave `lane` empty and
+  `merge: owner`, and propose values in the summary table: the lane whose files
+  the task touches, and the level its files give it. Write them into the task
+  files only once the owner agrees; merging that PR is the approval. A task that
+  touches anything on the *Owner merges* list stays `merge: owner`.

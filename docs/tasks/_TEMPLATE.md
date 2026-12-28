@@ -7,7 +7,9 @@ size: S                   # S (<=3 files, one layer) | M (<=8 files, <=2 adjacen
 model: sonnet             # implementation model; planning always uses Opus
 autonomy: attended        # attended | unattended (see /new-task rules)
 ui: false                 # true if any AC has a visible or interactive outcome
-plan_status: none         # none | proposed | approved
+lane:                     # the lane that runs it; empty = none (docs/AUTO-MERGE.md)
+merge: owner              # owner | 1 | 2 | 3 | 4: the highest level at which its PR merges itself; only the owner approves a number
+plan_status: none         # none | proposed | approved | checked (a lane's plan check, docs/AUTO-MERGE.md)
 planned_at_commit:        # set when the plan is written; used for the staleness check
 ---
 
