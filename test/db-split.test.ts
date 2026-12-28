@@ -60,6 +60,10 @@ const MOVED: Record<string, Record<string, Moved>> = {
       shared: ["shelfNamed", "newShelf", "lockShelf", "dropBareShelf"],
       own: ["placementRow", "shelfOrder", "setShelfOrder", "placementNote"],
     },
+    "src/db/book-release-writes.ts": {
+      exported: ["ReleaseSource", "ReleaseDay", "WantedRemoval", "removeWanted", "undoRemoveWanted", "DatedRelease", "swapReleaseDate"],
+      own: ["lockWanted", "wantedHeld"],
+    },
   },
   "src/db/queries.ts": {},
 };
