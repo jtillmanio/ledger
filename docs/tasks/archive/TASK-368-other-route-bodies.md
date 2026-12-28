@@ -1,7 +1,7 @@
 ---
 id: TASK-368
 title: 6.77 Every route reads its body the same way (2 of 3) — the books, plan, comics and shared routes
-status: Review
+status: Done
 depends_on: [TASK-367]
 size: M
 model: sonnet
@@ -89,7 +89,7 @@ _Approved by the owner in advance ("approve plan with recommendations"), 2026-12
 
 ## Review log
 
-Verify R1 PASS (6,373 vitest, SQL, 446 ETL, tsc, lint) | Spec R1 APPROVE | Audit R1 PASS | Schema n/a | UI n/a | Follow-ups R1 APPROVE | Drift R1 merge as-is
+Verify R1 PASS (6,373 vitest, SQL, 446 ETL, tsc, lint) | Spec R1 APPROVE | Audit R1 PASS | Schema n/a | UI n/a | Follow-ups R1 APPROVE | Drift R1 merge as-is | CI R1 PASS (run 52231626153) | Vercel R1, R2 rate limited | Drift R2 update first (conflict in api/inbox) → rebased, both changes kept | Verify R2 PASS (6,388 vitest, SQL, 446 ETL, tsc, lint) | CI R2 PASS (run 52245828475, 10 of 10 shards) | Vercel R3 PASS on 9930cc2b | Drift R3 merge as-is
 
 Break check: an unreadable body read as an empty object in the three jsonValue routes, both sign-in guards removed, and a private refusal and reader added to queue fail 8 tests, each the one meant for it.
 
@@ -99,7 +99,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds: 1
+- Verify rounds: 2
 - Review rounds: 1
 - First-pass AC FAILs: 0
 - Plan revisions after approval: 0
