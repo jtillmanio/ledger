@@ -1,6 +1,6 @@
 import { and, eq, inArray, isNull, like, or, sql } from "drizzle-orm";
 import { db, shelfFollows, shelfTitles, shelves, titles } from "./index";
-import { addLock, shelfName, textArray, type Tx } from "./writes";
+import { addLock, shelfName, textArray, type Tx } from "./write-base";
 import { freeIdNumbered, slug } from "@/lib/issue-slug";
 import { moveTo } from "@/lib/order";
 

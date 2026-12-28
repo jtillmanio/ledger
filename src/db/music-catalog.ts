@@ -15,7 +15,7 @@ import { and, eq, gt, inArray, like, sql } from "drizzle-orm";
 import { freeIdX, slug } from "@/lib/issue-slug";
 import type { MbAlbum, MbArtist, MbTrack } from "@/lib/musicbrainz";
 import { albumTracks, albums, artists, db } from "./index";
-import type { Tx } from "./writes";
+import type { Tx } from "./write-base";
 
 /**
  * Whether a name has anything `slug` keeps. A name wholly in another script (日本語, Кино) slugs to nothing, so

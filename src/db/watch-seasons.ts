@@ -14,7 +14,7 @@ import { readTitle } from "@/lib/tmdb";
 import { ENDED_STATUSES, SEASONS_BULK_LIMIT, type FoundShow } from "@/lib/watch-seasons";
 import { db, titles } from "./index";
 import { writeTitle } from "./watch-catalog";
-import type { Tx } from "./writes";
+import type { Tx } from "./write-base";
 
 export { SEASONS_BULK_LIMIT };
 
