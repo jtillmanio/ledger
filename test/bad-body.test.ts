@@ -229,7 +229,7 @@ function ownCopies(text: string): string[] {
 
 /** The routes with their own, and why. Nothing joins it without a reason like these. */
 const EXCEPTIONS: Record<string, string[]> = {
-  // Sent gzipped: a library's summaries pass the 4.5 MB Vercel takes, so it unpacks the body before it parses it (D-133).
+  // Sent gzipped: a library's summaries pass the 4.5 MB Vercel takes, so it unpacks the body before it parses it (its bodyOf).
   "calibre/sync": ["reader"],
 };
 
