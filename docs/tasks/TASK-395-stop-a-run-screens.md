@@ -43,9 +43,8 @@ export test passes with the new table.
 - [ ] AC-2: *Stop this run…* is in the `⋯` menu of a part-read run, and in neither an unstarted run's nor a finished one's.
 - [ ] AC-3: *Skip* stops the run with no reason, and its row then has no empty line; a failed save says so with *Retry* and the run stays in flight.
 - [ ] AC-4: A stopped run's page says *Stopped* with the month, and *Start again*, which puts it back on *In flight* with no issue marked; Undo stops it again.
-- [ ] AC-5: Marking an issue in a stopped run shows one toast that names the issue and says the run has started again, with one Undo.
-- [ ] AC-6: Given a run that needs a stopped one first, its page names that run with *Stopped* beside it.
-- [ ] AC-7: The menu, card and group meet the UX floor (`docs/04-design.md` § 10): focus goes to the card and comes back, targets, contrast, nothing resolves to `--danger`; screenshots at each `ui.viewports` width.
+- [ ] AC-5: Marking an issue in a stopped run shows one toast that names the issue and says the run has started again, with one Undo. Given a run that needs a stopped one first, its page names that run with *Stopped* beside it.
+- [ ] AC-6: The menu, card and group meet the UX floor (`docs/04-design.md` § 10): focus goes to the card and comes back, targets, contrast, nothing resolves to `--danger`; screenshots at each `ui.viewports` width.
 
 ## Out of scope
 

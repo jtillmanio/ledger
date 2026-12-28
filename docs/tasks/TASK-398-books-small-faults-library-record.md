@@ -42,13 +42,11 @@ books*; a first plan's message is *Planned for Q1 2027*; a Library row with no
 year starts its count with no dot; a filter with no match offers one way back; a
 chosen genre is in view on load; a future day is never *Saved as*; *On hold*'s
 message says *On hold*; and axe passes on each screen.
-- [ ] AC-2: A Library row shows *~80k* with no year, and *2024 · 80k* with one.
-- [ ] AC-3: Given a search or a filter that matches nothing, the list shows an empty slate with one action that clears it. Given no books at all, its action is *Add books*.
-- [ ] AC-4: Opening `/books/list?genre=<the last genre in the row>` at 390 and 1280px shows that chip whole, clear of the arrows, and doesn't move the page down.
-- [ ] AC-5: *Stopped* on books' and watch's *Done* has a chevron that turns when it opens, still under reduced motion.
-- [ ] AC-6: *Your record* names the status once, in the sheet and on the full page.
-- [ ] AC-7: Given a future day or one before 1900, *Add a past read* shows only the reason, and *Save* sends nothing.
-- [ ] AC-8: The changed parts meet the UX floor (`docs/04-design.md` § 10); screenshots at each `ui.viewports` width.
+- [ ] AC-2: A Library row shows *~80k* with no year, and *2024 · 80k* with one. Given a search or a filter that matches nothing, the list shows an empty slate with one action that clears it. Given no books at all, its action is *Add books*.
+- [ ] AC-3: Opening `/books/list?genre=<the last genre in the row>` at 390 and 1280px shows that chip whole, clear of the arrows, and doesn't move the page down.
+- [ ] AC-4: *Stopped* on books' and watch's *Done* has a chevron that turns when it opens, still under reduced motion. *Your record* names the status once, in the sheet and on the full page.
+- [ ] AC-5: Given a future day or one before 1900, *Add a past read* shows only the reason, and *Save* sends nothing.
+- [ ] AC-6: The changed parts meet the UX floor (`docs/04-design.md` § 10); screenshots at each `ui.viewports` width.
 
 ## Out of scope
 

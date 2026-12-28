@@ -42,12 +42,11 @@ books*; a first plan's message is *Planned for Q1 2027*; a Library row with no
 year starts its count with no dot; a filter with no match offers one way back; a
 chosen genre is in view on load; a future day is never *Saved as*; *On hold*'s
 message says *On hold*; and axe passes on each screen.
-- [ ] AC-2: At 360px, given a quarter over capacity, each figure under *This quarter* is on one line, and at 360 and 390px no block's label passes the end of the strip.
-- [ ] AC-3: At 1280px *Place them* is no wider than the buttons on the cards above and below it.
-- [ ] AC-4: Given today in 2026 and that year over, the card and the Rebalance sheet say *left in 2026*; given 2027 over, *a year*.
-- [ ] AC-5: Both Rebalance sheets say *Move N books*; with none to move the button is `aria-disabled` with its reason, as now; no frame of `rebalance` says *Drop*.
-- [ ] AC-6: Moving a book that had a quarter still says *Moved to …*, and a reread keeps its own words.
-- [ ] AC-7: The changed parts meet the UX floor (`docs/04-design.md` § 10); screenshots at each `ui.viewports` width.
+- [ ] AC-2: At 360px, given a quarter over capacity, each figure under *This quarter* is on one line, and at 360 and 390px no block's label passes the end of the strip. At 1280px *Place them* is no wider than the buttons on the cards above and below it.
+- [ ] AC-3: Given today in 2026 and that year over, the card and the Rebalance sheet say *left in 2026*; given 2027 over, *a year*.
+- [ ] AC-4: Both Rebalance sheets say *Move N books*; with none to move the button is `aria-disabled` with its reason, as now; no frame of `rebalance` says *Drop*.
+- [ ] AC-5: Moving a book that had a quarter still says *Moved to …*, and a reread keeps its own words.
+- [ ] AC-6: The changed parts meet the UX floor (`docs/04-design.md` § 10); screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
