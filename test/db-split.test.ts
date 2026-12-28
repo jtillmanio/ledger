@@ -20,6 +20,57 @@ const MOVED: Record<string, Record<string, Moved>> = {
       ],
       shared: ["UNLISTS_FROM", "stampOf", "lockBook"],
     },
+    "src/db/inbox-writes.ts": {
+      exported: ["saveNote", "NoteLink", "resolveNote", "reopenNote"],
+    },
+    "src/db/settings-writes.ts": {
+      exported: ["saveReadingSettings", "ParkedReviewChange", "markParkedReviewed", "undoParkedReviewed"],
+    },
+    "src/db/calibre-writes.ts": {
+      exported: ["CALIBRE_DECISIONS", "CalibreDecision", "decideCalibrePair"],
+    },
+    "src/db/listen-writes.ts": {
+      exported: ["ListenQueued", "queueListen", "moveListen", "removeListen", "restoreListen"],
+      shared: ["lockListen", "listenPosition", "unqueueListen", "restoreListenIn", "LEAVES_LISTEN_QUEUE"],
+      own: ["inListen", "listenable", "parkedNow", "listenLength", "shiftListen", "moveListenIn"],
+    },
+    "src/db/comics-writes.ts": {
+      exported: [
+        "IssuePrior", "redateIssue", "RANGE_MODES", "RangeMode", "RangeDates", "RangeResult", "markRange", "unmarkRange",
+        "removeIssueFromRun", "MetronFacts", "addVolumeRules", "InsertResult", "insertIssuesIntoRun", "undoInsert", "Queued", "queueRun",
+        "moveQueued", "removeQueued", "restoreQueued",
+      ],
+      own: ["inQueue", "queueRow", "queueable", "queueLength", "shift"],
+    },
+    "src/db/book-copy-writes.ts": {
+      exported: [
+        "OWNED_FORMATS", "OwnedFormat", "CopyState", "BookCopy", "CopyChange", "CopyWas", "CopyTaken", "CopyUnnamed", "copyName",
+        "setOwned", "addCopy", "wantCopy", "gotCopy", "renameCopy", "removeCopy", "undoCopyChange",
+      ],
+      shared: ["COPY", "makeOwned", "wantAgain"],
+      own: ["copyNamed", "lockCopy", "ownedOf", "besideAny", "dropCopy", "idWasACopys"],
+    },
+    "src/db/book-shelf-writes.ts": {
+      exported: [
+        "NewShelf", "createShelf", "undoCreateShelf", "ShelfMove", "moveOnShelf", "undoShelfMove", "ShelfRemoval", "takeOffShelf",
+        "undoTakeOffShelf", "ShelfNoteChange", "saveShelfNote", "undoShelfNote", "ShelfDescriptionChange", "saveShelfDescription",
+        "undoShelfDescription", "ShelfRename", "RenameRefused", "renameShelf", "undoShelfRename", "ShelfDelete", "deleteShelf",
+        "undoDeleteShelf",
+      ],
+      shared: ["shelfNamed", "newShelf", "lockShelf", "dropBareShelf"],
+      own: ["placementRow", "shelfOrder", "setShelfOrder", "placementNote"],
+    },
+    "src/db/book-release-writes.ts": {
+      exported: ["ReleaseSource", "ReleaseDay", "WantedRemoval", "removeWanted", "undoRemoveWanted", "DatedRelease", "swapReleaseDate"],
+      own: ["lockWanted", "wantedHeld"],
+    },
+    "src/db/book-name-writes.ts": {
+      exported: [
+        "BookName", "NameChange", "NameTaken", "NameEmpty", "NameSpelled", "NameSource", "setBookName", "useSourceName", "undoBookName",
+        "keepBookName", "unkeepBookName",
+      ],
+      own: ["lockName", "nameTaken", "authorHad", "authorNamed", "nameOf"],
+    },
   },
   "src/db/queries.ts": {},
 };
