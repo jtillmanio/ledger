@@ -1,7 +1,7 @@
 ---
 id: TASK-367
 title: 6.77 Every route reads its body the same way (1 of 3) — the music, watch and Parked routes
-status: Review
+status: Done
 depends_on: []
 size: M
 model: sonnet
@@ -88,7 +88,7 @@ _Approved by the owner in advance ("approve plan with recommendations"), 2026-12
 
 ## Review log
 
-Verify R1 PASS (6,241 vitest, SQL, ETL, tsc, lint) | Spec R1 APPROVE | Audit R1 PASS | Schema n/a | UI n/a | Follow-ups check APPROVE | Drift R1 update first (behind 2; test/db-source.ts) → rebased, no conflict | short check PASS
+Verify R1 PASS (6,241 vitest, SQL, ETL, tsc, lint) | Spec R1 APPROVE | Audit R1 PASS | Schema n/a | UI n/a | Follow-ups check APPROVE | Drift R1 update first (behind 2; test/db-source.ts) → rebased, no conflict | short check PASS | CI R1 PASS (run 52171716686, 10 of 10 shards) | Vercel R1 rate limited → R2 PASS on 4d49e924 (empty commit)
 
 Break check: `jsonBody` in the four `jsonValue` routes fails 6 tests, at least one per route.
 
