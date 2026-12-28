@@ -50,6 +50,16 @@ const MOVED: Record<string, Record<string, Moved>> = {
       shared: ["COPY", "makeOwned", "wantAgain"],
       own: ["copyNamed", "lockCopy", "ownedOf", "besideAny", "dropCopy", "idWasACopys"],
     },
+    "src/db/book-shelf-writes.ts": {
+      exported: [
+        "NewShelf", "createShelf", "undoCreateShelf", "ShelfMove", "moveOnShelf", "undoShelfMove", "ShelfRemoval", "takeOffShelf",
+        "undoTakeOffShelf", "ShelfNoteChange", "saveShelfNote", "undoShelfNote", "ShelfDescriptionChange", "saveShelfDescription",
+        "undoShelfDescription", "ShelfRename", "RenameRefused", "renameShelf", "undoShelfRename", "ShelfDelete", "deleteShelf",
+        "undoDeleteShelf",
+      ],
+      shared: ["shelfNamed", "newShelf", "lockShelf", "dropBareShelf"],
+      own: ["placementRow", "shelfOrder", "setShelfOrder", "placementNote"],
+    },
   },
   "src/db/queries.ts": {},
 };
