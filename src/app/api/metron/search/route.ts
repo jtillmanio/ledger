@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { catalogSearch, knownSeries, takenIds, type CatalogHit } from "@/db/queries";
 import { issueSlug } from "@/lib/issue-slug";
@@ -40,11 +41,11 @@ export type SearchAnswer = {
  */
 export async function POST(req: Request) {
   if (!(await apiUserId())) return unauthorized();
-  const body = await req.json().catch(() => null);
-  const q = typeof body?.q === "string" ? body.q : "";
-  const runId = typeof body?.runId === "string" ? body.runId : "";
+  const body = await jsonBody(req);
+  const q = typeof body.q === "string" ? body.q : "";
+  const runId = typeof body.runId === "string" ? body.runId : "";
   if (!q.trim() || q.length > MAX_QUERY || !runId || runId.length > MAX_RUN_ID) {
-    return NextResponse.json({ error: `q is a search of 1 to ${MAX_QUERY} characters, runId a run` }, { status: 400 });
+    return bad(`q is a search of 1 to ${MAX_QUERY} characters, runId a run`);
   }
   const parsed = parseSearch(q);
   const answer: SearchAnswer = { query: q, status: "ok", catalog: [], metron: [] };

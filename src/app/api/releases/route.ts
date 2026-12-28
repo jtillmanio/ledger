@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { MAX_ID, parseReleaseDay } from "@/lib/book-add";
 import { removeWanted, swapReleaseDate, undoRemoveWanted, type DatedRelease, type WantedRemoval } from "@/db/writes";
@@ -22,7 +23,7 @@ export const runtime = "nodejs";
 export async function DELETE(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const { bookId } = await body(req);
+  const { bookId }: Record<string, unknown> = await jsonBody(req);
   if (!isBookId(bookId)) return bad("bookId is a book's id");
   return answer(await removeWanted(userId, bookId), "That book isn't on Coming out any more.");
 }
@@ -30,7 +31,7 @@ export async function DELETE(req: Request) {
 export async function POST(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const { bookId, restore } = await body(req);
+  const { bookId, restore }: Record<string, unknown> = await jsonBody(req);
   if (!isBookId(bookId) || restore !== true) return bad("bookId is a book's id, and restore is true");
   return answer(await undoRemoveWanted(userId, bookId), "That book is back already.");
 }
@@ -38,7 +39,7 @@ export async function POST(req: Request) {
 export async function PATCH(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const { bookId, from, to } = await body(req);
+  const { bookId, from, to }: Record<string, unknown> = await jsonBody(req);
   const [was, now] = [dated(from), dated(to)];
   if (!isBookId(bookId) || !was || !now || was.source === now.source) {
     return bad("bookId is a book's id; from and to are { date, source }, one hand and one hardcover");
@@ -66,14 +67,4 @@ function answer(done: WantedRemoval, gone: string) {
   return NextResponse.json({ ok: true });
 }
 
-async function body(req: Request): Promise<Record<string, unknown>> {
-  try {
-    const parsed = await req.json();
-    return parsed && typeof parsed === "object" ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
 const isBookId = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= MAX_ID;
-const bad = (error: string) => NextResponse.json({ error }, { status: 400 });

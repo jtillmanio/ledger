@@ -74,7 +74,7 @@ describe("a body that isn't JSON", () => {
 });
 
 describe("JSON that isn't an object", () => {
-  it.each(routes.filter((r) => /^(?:progress|music|watch|parked)\//.test(r.name)))("$label answers 400 and writes nothing", async (route) => {
+  it.each(routes)("$label answers 400 and writes nothing", async (route) => {
     const before = await counts();
     for (const body of ["null", "7", '"text"', "[]", "[1]", "true"]) {
       expect(await send(route, body), body).toMatchObject({ read: true, status: 400 });
@@ -86,8 +86,77 @@ describe("JSON that isn't an object", () => {
 /** The bodies a route can't read: none at all, one that isn't JSON, and JSON that isn't an object. */
 const NONE = "no body";
 const UNREADABLE = [NONE, "{not json", "null", "[]", "[1]", '"text"'];
-/** What each music, watch and Parked route answers them (6.77): one message, and the bodies that get another. */
+/** What each route outside `progress` answers them (6.77): one message, and the bodies that get another. */
 const ANSWERS: Record<string, [string, Record<string, string>?]> = {
+  "POST /api/books/backfill": ["the body is { dryRun?: boolean, limit?: 1 to 100, after?: a book id, isbns?: { "
+    + "bookId: ISBN-10 or ISBN-13 } }"],
+  "POST /api/books/bulk": ["items is a list of 1 to 500: { title, author, series, position } or { use }; "
+    + "destination is { kind: 'someday' }, { kind: 'on_deck' }, { kind: 'period', period: '2027-Q1' or '2027' }, "
+    + "{ kind: 'shelf', shelfId }, { kind: 'new_shelf', name } (1 to 300 characters), { kind: 'owned', format: "
+    + "'physical' or 'audio' } or { kind: 'want', format: 'physical' or 'audio' }"],
+  "POST /api/books/match": ["title and authors are required, 1 to 10 authors"],
+  "POST /api/books/name/keep": ["bookId and source ('hardcover' or 'calibre') are required"],
+  "DELETE /api/books/name/keep": ["bookId and source ('hardcover' or 'calibre') are required"],
+  "POST /api/books/name": ["bookId is required"],
+  "DELETE /api/books/name": ["change is a name write's answer"],
+  "POST /api/books/owned": ["bookId is required"],
+  "PATCH /api/books/owned": ["copyId is a copy's id"],
+  "POST /api/books": ["item is { use }, { hardcover: { hardcoverId, title, authors, year, pages, coverUrl, "
+    + "series?, position?, hardcoverTitle?, hardcoverAuthor? } } or { hand: { title, author, series, position, "
+    + "pages, words, seriesId? } }; destination is { kind: 'someday' }, { kind: 'on_deck' }, { kind: 'period', "
+    + "period: '2027-Q1' or '2027' }, { kind: 'shelf', shelfId }, { kind: 'new_shelf', name } (1 to 300 "
+    + "characters), { kind: 'owned', format: 'physical' or 'audio' }, { kind: 'want', format: 'physical' or "
+    + "'audio' } or { kind: 'release', date: 'YYYY-MM-DD', source: 'hardcover' or 'hand' } (date: null, with no "
+    + "source, for no date yet)"],
+  "DELETE /api/books": ["destination, and created, added and (if any) statused and promoted: lists of book ids; "
+    + "unparked, if any, is a list of { bookId, parkedOn }; got, if any, is a list of { bookId, unlisted }; "
+    + "dates, if any, is a list of { bookId, date, source } (YYYY-MM-DD and 'hardcover' or 'hand', or date: null "
+    + "alone); restored, if any, is a list of { bookId, date, source, wasDate, movedOn } (days or null, wasDate "
+    + "and movedOn both or neither); newShelf, if any, is true or false; note, if any, is { id, bookId }"],
+  "POST /api/books/search/list": ["send { series } or { author }, one Hardcover id"],
+  "POST /api/books/search": ["q is a search of 1 to 200 characters"],
+  "POST /api/books/started": ["Send { seriesId, bookId, decision }, decision on_deck or skip"],
+  "DELETE /api/books/started": ["undo is the decision as POST answered it"],
+  "POST /api/calibre/decide": ["decision must be one of merge, separate"],
+  "POST /api/calibre/sync": ["the body must be a JSON object"],
+  "POST /api/follows": ["kind must be one of series, subseries, author, universe, shelf"],
+  "POST /api/inbox": ["Write something first"],
+  "POST /api/listen-queue": ["bookId is required"],
+  "PATCH /api/listen-queue": ["bookId is required"],
+  "DELETE /api/listen-queue": ["bookId is required"],
+  "POST /api/metron/search": ["q is a search of 1 to 200 characters, runId a run"],
+  "POST /api/plan/close": ["bookId is required"],
+  "DELETE /api/plan/close": ["send { move } (a decision's) or { moves } (the carry's)"],
+  "POST /api/plan/decked": ["decked is { bookId, ordinal, prior }, as the finish answered it"],
+  "DELETE /api/plan/decked": ["decked is { bookId, ordinal, prior }, as the finish answered it"],
+  "POST /api/plan/draft": ["period is a quarter, like 2027-Q1"],
+  "DELETE /api/plan/draft": ["undo is what POST answered"],
+  "POST /api/plan/planned": ["period is a quarter, like 2027-Q1"],
+  "DELETE /api/plan/planned": ["period is a quarter, like 2027-Q1"],
+  "POST /api/plan/rebalance": ["year is a year, like 2027"],
+  "DELETE /api/plan/rebalance": ["undo is what POST answered"],
+  "PUT /api/plan/recipe": ["the body is { slots, expect? }", {
+    [NONE]: "the body is JSON: { slots, expect? }", "{not json": "the body is JSON: { slots, expect? }",
+  }],
+  "POST /api/plan": ["bookId is required"],
+  "PATCH /api/plan": ["bookId is required"],
+  "DELETE /api/plan": ["move is what POST answered: { bookId, from, to, placed, prior: [{ period, ordinal }] }"],
+  "POST /api/plan/series": ["series is a series id"],
+  "POST /api/queue": ["runId is required"],
+  "PATCH /api/queue": ["runId is required"],
+  "DELETE /api/queue": ["runId is required"],
+  "POST /api/releases": ["bookId is a book's id, and restore is true"],
+  "PATCH /api/releases": ["bookId is a book's id; from and to are { date, source }, one hand and one hardcover"],
+  "DELETE /api/releases": ["bookId is a book's id"],
+  "POST /api/runs/[runId]/issues": ["labels is a list of 1 to 1000 labels"],
+  "DELETE /api/runs/[runId]/issues": ["after, created, restored and revived are the insert's own answer"],
+  "PATCH /api/settings": ["send an object of settings", {
+    [NONE]: "send JSON", "{not json": "send JSON",
+  }],
+  "PATCH /api/shelves/[id]": ["the body is one of { name }, { delete: true }, { description }, { bookId, note }, "
+    + "{ bookId, to }, { bookId, remove: true } or { undo: change }, a name 1 to 300 characters, a note or "
+    + "description at most 10000 characters and to a position, 1 or more"],
+  "POST /api/shelves": ["name is the shelf's name, 1 to 300 characters"],
   "POST /api/music/artists": ["send { mbid, types?, note? }: mbid an artist's MusicBrainz id; types one or "
     + "more of studio, ep, single, live, compilation, each once; note an inbox note's id"],
   "DELETE /api/music/artists": ["change is a follow's answer"],
@@ -134,7 +203,7 @@ const ANSWERS: Record<string, [string, Record<string, string>?]> = {
     + "{ titleId, remove: true } or { titleId, putBack: true }"],
 };
 
-describe("a body a music, watch or Parked route can't read", () => {
+describe("a body a route can't read", () => {
   it.each(Object.entries(ANSWERS))("%s answers it as it always has, and writes nothing", async (label, [message, others = {}]) => {
     const route = routes.find((r) => r.label === label)!;
     const before = await counts();
@@ -149,25 +218,24 @@ describe("a body a music, watch or Parked route can't read", () => {
 });
 
 /** What a route has of its own that src/lib/api-body.ts shares: a refusal (`bad`, or a copy by another name) and a body
- * reader. */
+ * reader, on `req`, `request` or a Request parameter of any other name. */
 function ownCopies(text: string): string[] {
+  const requests = ["req", "request", ...[...text.matchAll(/\b(\w+): (?:Next)?Request\b/g)].map((m) => m[1])].join("|");
   return [
     ...(/\b(?:function|const|let) bad\b|\{ error \}, \{ status: 400 \}/.test(text) ? ["refusal"] : []),
-    ...(/\breq(?:uest)?\.(?:json|text|formData|arrayBuffer|blob|bytes|body)\b/.test(text) ? ["reader"] : []),
+    ...(new RegExp(`\\b(?:${requests})\\.(?:json|text|formData|arrayBuffer|blob|bytes|body)\\b`).test(text) ? ["reader"] : []),
   ];
 }
 
-/** The routes that still have their own, for TASK-368 to move. It only gets shorter. */
-const STILL_TO_MOVE: string[] = [
-  "books", "books/backfill", "books/bulk", "books/match", "books/name", "books/name/keep", "books/owned",
-  "books/search", "books/search/list", "books/started", "calibre/decide", "calibre/sync", "follows", "inbox",
-  "listen-queue", "metron/search", "plan", "plan/close", "plan/decked", "plan/draft", "plan/planned",
-  "plan/rebalance", "plan/recipe", "plan/series", "plan/surprise", "queue", "releases", "runs/[runId]/issues",
-  "settings", "shelves", "shelves/[id]",
-];
+/** The routes with their own, and why. Nothing joins it without a reason like these. */
+const EXCEPTIONS: Record<string, string[]> = {
+  // Sent gzipped: a library's summaries pass the 4.5 MB Vercel takes, so it unpacks the body before it parses it (D-133).
+  "calibre/sync": ["reader"],
+};
 
-it("no route has its own refusal or body reader, but the ones still to move", () => {
-  expect(everyRoute.filter((r) => ownCopies(r.text).length > 0).map((r) => r.name).sort()).toEqual(STILL_TO_MOVE);
+it("no route has its own refusal or body reader, but the named exceptions", () => {
+  const own = everyRoute.map((r) => [r.name, ownCopies(r.text)] as const).filter(([, copies]) => copies.length > 0);
+  expect(Object.fromEntries(own)).toEqual(EXCEPTIONS);
 });
 
 it("names a route's own refusal or body reader, and nothing in a route that uses the shared ones", () => {
@@ -176,6 +244,8 @@ it("names a route's own refusal or body reader, and nothing in a route that uses
   expect(ownCopies("const refuse = (error: string) => NextResponse.json({ error }, { status: 400 });")).toEqual(["refusal"]);
   expect(ownCopies("const body = await req.json().catch(() => null);")).toEqual(["reader"]);
   expect(ownCopies("async function body(request: Request) {\n  return JSON.parse(await request.text());\n}")).toEqual(["reader"]);
+  expect(ownCopies("const read = (r: Request) => r.json();")).toEqual(["reader"]);
+  expect(ownCopies("async function read(incoming: NextRequest) {\n  return incoming.text();\n}")).toEqual(["reader"]);
   expect(ownCopies('import { bad, jsonBody } from "@/lib/api-body";\nconst { q } = await jsonBody(req);\nif (!q) return bad("q is text");'))
     .toEqual([]);
 });

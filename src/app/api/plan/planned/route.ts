@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { ClosedQuarter, markQuarterPlanned, undoQuarterPlanned } from "@/db/writes";
 import { isQuarter } from "@/lib/quarter";
@@ -19,7 +20,7 @@ export async function POST(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
   const period = await quarter(req);
-  if (!period) return bad();
+  if (!period) return bad(PERIOD);
   try {
     return NextResponse.json({ ok: true, period, recorded: await markQuarterPlanned(userId, period) });
   } catch (e) {
@@ -32,7 +33,7 @@ export async function DELETE(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
   const period = await quarter(req);
-  if (!period) return bad();
+  if (!period) return bad(PERIOD);
   if (!(await undoQuarterPlanned(period))) {
     return NextResponse.json({ error: "This quarter is no longer marked as planned." }, { status: 409 });
   }
@@ -41,16 +42,8 @@ export async function DELETE(req: Request) {
 
 /** The body's `period` when it is a quarter, else null. */
 async function quarter(req: Request): Promise<string | null> {
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return null;
-  }
-  const period = (body as { period?: unknown } | null)?.period;
+  const { period }: Record<string, unknown> = await jsonBody(req);
   return isQuarter(period) ? period : null;
 }
 
-function bad() {
-  return NextResponse.json({ error: "period is a quarter, like 2027-Q1" }, { status: 400 });
-}
+const PERIOD = "period is a quarter, like 2027-Q1";

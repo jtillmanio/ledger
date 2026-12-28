@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { normalizeLine } from "@/lib/bulk-parse";
 import { addContext, catalogMatches, metronFacts, takenIds } from "@/db/queries";
@@ -51,8 +52,8 @@ export async function POST(req: Request, { params }: Params) {
   if (!userId) return unauthorized();
   const runId = await runOf(params);
   if (runId === null) return bad("the run id is not valid");
-  const body = await req.json().catch(() => null);
-  const labels = cleanLabels(body?.labels);
+  const body = await jsonBody(req);
+  const labels = cleanLabels(body.labels);
   if (!labels) return bad(`labels is a list of 1 to ${MAX_LABELS} labels`);
 
   if (body.dryRun === true) {
@@ -112,9 +113,9 @@ export async function DELETE(req: Request, { params }: Params) {
   if (!userId) return unauthorized();
   const runId = await runOf(params);
   if (runId === null) return bad("the run id is not valid");
-  const body = await req.json().catch(() => null);
-  const { after, created, restored, revived = [] } = body ?? {};
-  const note = body?.note == null ? null : noteId(body.note);
+  const body = await jsonBody(req);
+  const { after, created, restored, revived = [] } = body;
+  const note = body.note == null ? null : noteId(body.note);
   if (note === undefined) return bad("note is the inbox note the insert resolved");
   const valid = Number.isInteger(after) && after >= 0
     && Array.isArray(created) && created.every((c: unknown) => id(c))
@@ -182,10 +183,6 @@ function uniqueViolation(e: unknown): boolean {
 
 function id(v: unknown, zero = false): v is number {
   return isRowId(v) || (zero && v === 0);
-}
-
-function bad(error: string) {
-  return NextResponse.json({ error }, { status: 400 });
 }
 
 function notFound() {

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { moveQueued, queueRun, removeQueued, restoreQueued } from "@/db/writes";
 
@@ -19,7 +20,7 @@ export const runtime = "nodejs";
 export async function POST(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const { runId, at, restore } = await body(req);
+  const { runId, at, restore }: Record<string, unknown> = await jsonBody(req);
   if (!isRunId(runId)) return bad("runId is required");
 
   if (restore !== undefined) {
@@ -36,7 +37,7 @@ export async function POST(req: Request) {
 export async function PATCH(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const { runId, to } = await body(req);
+  const { runId, to }: Record<string, unknown> = await jsonBody(req);
   if (!isRunId(runId)) return bad("runId is required");
   if (!isOrdinal(to)) return bad("to is a position, 1 or more");
   const ordinal = await moveQueued(userId, runId, to);
@@ -46,27 +47,14 @@ export async function PATCH(req: Request) {
 export async function DELETE(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const { runId } = await body(req);
+  const { runId }: Record<string, unknown> = await jsonBody(req);
   if (!isRunId(runId)) return bad("runId is required");
   const ordinal = await removeQueued(userId, runId);
   return ordinal === null ? notQueued(runId) : NextResponse.json({ ok: true, ordinal });
 }
 
-async function body(req: Request): Promise<Record<string, unknown>> {
-  try {
-    const parsed = await req.json();
-    return parsed && typeof parsed === "object" ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
 const isRunId = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= 200;
 const isOrdinal = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 1;
-
-function bad(error: string) {
-  return NextResponse.json({ error }, { status: 400 });
-}
 
 function notQueued(runId: string) {
   return NextResponse.json({ error: `${runId} isn't in Up next` }, { status: 404 });

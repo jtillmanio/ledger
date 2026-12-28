@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { CALIBRE_DECISIONS, decideCalibrePair, type CalibreDecision } from "@/db/writes";
+import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { isRowId } from "@/lib/row-id";
 
@@ -19,16 +20,11 @@ const DECISIONS: readonly string[] = CALIBRE_DECISIONS;
 export async function POST(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const body = await req.json().catch(() => null);
-  const { calibreId, decision, bookId } = (body ?? {}) as Record<string, unknown>;
+  const { calibreId, decision, bookId }: Record<string, unknown> = await jsonBody(req);
   if (!DECISIONS.includes(decision as string)) return bad(`decision must be one of ${DECISIONS.join(", ")}`);
   if (!isRowId(calibreId)) return bad("calibreId must be a positive integer");
   if (decision === "merge" && (typeof bookId !== "string" || bookId === "")) return bad("a merge needs a bookId");
   const done = await decideCalibrePair(calibreId, decision as CalibreDecision, decision === "merge" ? (bookId as string) : null);
   if (!done) return bad("no such book to merge into");
   return NextResponse.json({ ok: true, decision });
-}
-
-function bad(error: string) {
-  return NextResponse.json({ error }, { status: 400 });
 }

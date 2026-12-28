@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { splitsPeriod } from "@/lib/book-add";
 import { planBook, planCapacity, planYears, readingSettings, unplacedBooks } from "@/db/queries";
@@ -27,7 +28,7 @@ export const runtime = "nodejs";
 export async function PATCH(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const { bookId, period, to } = await body(req);
+  const { bookId, period, to }: Record<string, unknown> = await jsonBody(req);
   if (!isText(bookId)) return bad("bookId is required");
   if (!isQuarter(period) && period !== "on_deck") {
     return bad("period is a quarter, like 2027-Q1, or on_deck");
@@ -54,7 +55,7 @@ export async function PATCH(req: Request) {
 export async function POST(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const input = await body(req);
+  const input: Record<string, unknown> = await jsonBody(req);
   const { bookId, from, to } = input;
   if (!isText(bookId)) return bad("bookId is required");
   const refused = checkEnds(input, from, to);
@@ -73,7 +74,7 @@ export async function POST(req: Request) {
 export async function DELETE(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const move = parseMove((await body(req)).move);
+  const move = parseMove((await jsonBody(req)).move);
   if (!move) return bad("move is what POST answered: { bookId, from, to, placed, prior: [{ period, ordinal }] }");
   return (await undoPlanMove(userId, move))
     ? NextResponse.json({ ok: true })
@@ -178,20 +179,7 @@ function parseMove(raw: unknown): PlanMove | undefined {
   return { bookId, from, to, placed, prior: rows, ...(reread === true && { reread: true }) };
 }
 
-async function body(req: Request): Promise<Record<string, unknown>> {
-  try {
-    const parsed = await req.json();
-    return parsed && typeof parsed === "object" ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
 const isText = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= 200;
-
-function bad(error: string) {
-  return NextResponse.json({ error }, { status: 400 });
-}
 
 /**
  * Each quarter with the day it opens while it is closed (task 5.34, TASK-211): `opensOn`, null once it takes

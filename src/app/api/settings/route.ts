@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { bad, jsonValue } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { saveReadingSettings } from "@/db/writes";
 import { parseSettingsPatch } from "@/lib/settings";
@@ -23,17 +24,9 @@ export const runtime = "nodejs";
 export async function PATCH(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return bad("send JSON");
-  }
+  const body: unknown = await jsonValue(req);
+  if (body === undefined) return bad("send JSON");
   const parsed = parseSettingsPatch(body);
   if ("error" in parsed) return bad(parsed.error);
   return NextResponse.json({ ok: true, settings: await saveReadingSettings(userId, parsed.patch) });
-}
-
-function bad(error: string) {
-  return NextResponse.json({ error }, { status: 400 });
 }

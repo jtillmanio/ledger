@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { authorSpelling, libraryMatches } from "@/db/queries";
+import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { text } from "@/lib/book-add";
 
@@ -22,13 +23,11 @@ export type BookMatchAnswer = {
 export async function POST(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const body = await req.json().catch(() => null);
-  const title = text(body?.title);
-  const authors = Array.isArray(body?.authors) && body.authors.length > 0 && body.authors.length <= MAX_AUTHORS
+  const body = await jsonBody(req);
+  const title = text(body.title);
+  const authors = Array.isArray(body.authors) && body.authors.length > 0 && body.authors.length <= MAX_AUTHORS
     ? (body.authors as unknown[]).map(text) : [undefined];
-  if (!title || authors.some((a) => !a)) {
-    return NextResponse.json({ error: `title and authors are required, 1 to ${MAX_AUTHORS} authors` }, { status: 400 });
-  }
+  if (!title || authors.some((a) => !a)) return bad(`title and authors are required, 1 to ${MAX_AUTHORS} authors`);
   // No book has the Hardcover id 0, so this matches on the name alone.
   const spelled = await authorSpelling(authors[0]!);
   const named = [spelled ?? authors[0]!, ...(authors as string[]).slice(1)];

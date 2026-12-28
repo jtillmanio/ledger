@@ -1,14 +1,14 @@
 ---
 id: TASK-368
 title: 6.77 Every route reads its body the same way (2 of 3) — the books, plan, comics and shared routes
-status: Ready
+status: In progress
 depends_on: [TASK-367]
 size: M
 model: sonnet
 autonomy: attended
 ui: false
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: e4855982
 ---
 
 # TASK-368 — 6.77 Every route reads its body the same way (2 of 3) — the books, plan, comics and shared routes
@@ -59,11 +59,36 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+_Approved by the owner in advance ("approve plan with recommendations"), 2026-12-28. Built in an Opus session, though the task says sonnet: the owner asked for no stops._
+
+**Steps**
+
+1. `test/bad-body.test.ts`: record what the old code answers each body-reading method here (no body, not JSON, `null`, a list, a text) and pin it in `ANSWERS` (AC-2). It passes on today's code and must still pass after the move. The "JSON that isn't an object" check drops its folder filter, so every route is in it.
+2. Move the routes to `bad` and `jsonBody`, inline `{ error }` 400s in the same files included. A 400 that carries another field (`reason`, `field`) stays as it is. Three routes read with `jsonValue`, because `{}` would change their answer: `books/backfill` (`{}` is a dry run), `plan/recipe` and `settings` (their own message for a body that isn't JSON).
+3. `calibre/sync` keeps its gzip reader, as the one named exception; its refusal is `bad`.
+4. `STILL_TO_MOVE` becomes the list of exceptions, each with its reason (AC-1). `ownCopies` also finds a reader on a `Request` parameter of any name (AC-3).
+
+**Files**: the 31 routes under *Files likely touched*; `test/bad-body.test.ts`; not in that list: `test/settings.test.tsx`, `test/metron-search.test.ts` and `docs/review/test-audit.md` (the audit findings).
+
+**Test strategy**
+
+- AC-1: `test/bad-body.test.ts` "no route has its own refusal or body reader, but the named exceptions"; the books, plan, shelves, comics and settings suites pass unchanged.
+- AC-2: `test/bad-body.test.ts` "answers it as it always has, and writes nothing", one per route and method.
+- AC-3: `test/bad-body.test.ts` "names a route's own refusal or body reader, and nothing in a route that uses the shared ones"; and by hand, a route given its own copy fails the source test by name.
+
+**Test-audit findings**: P5-settings-401 (`test/settings.test.tsx`) and U4-metron-401 (`test/metron-search.test.ts`), a signed-out request answers 401. U2-draft-route-drop is in the draft's GET, which this doesn't change.
+
+**Risks**: a route whose answer changes in silence; step 1 comes first for that. `plan/decked` parses inside its `try`, so check a bad `decked` can't throw once it is outside.
+
+**Size**: over 8 files, small edits, no schema or UI. Already one of three.
+
+**Follow-ups**: none at plan.
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 PASS (6,373 vitest, SQL, 446 ETL, tsc, lint)
+
+Break check: an unreadable body read as an empty object in the three jsonValue routes, both sign-in guards removed, and a private refusal and reader added to queue fail 8 tests, each the one meant for it.
 
 ## Blocked
 

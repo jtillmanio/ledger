@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { bad, jsonValue } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { parseRecipe } from "@/lib/plan-recipe";
 import { isQuarter } from "@/lib/quarter";
@@ -24,9 +25,7 @@ export async function GET(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
   const period = new URL(req.url).searchParams.get("period");
-  if (!isQuarter(period)) {
-    return NextResponse.json({ error: "period is a quarter, like 2027-Q1" }, { status: 400 });
-  }
+  if (!isQuarter(period)) return bad("period is a quarter, like 2027-Q1");
   const [slots, fill] = await Promise.all([planRecipe(), recipeFill(userId, period)]);
   const names = await recipeGenreNames(slots);
   return NextResponse.json({ slots, fill, names }, { headers: { "cache-control": "no-store" } });
@@ -35,12 +34,8 @@ export async function GET(req: Request) {
 export async function PUT(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return bad("the body is JSON: { slots, expect? }");
-  }
+  const body: unknown = await jsonValue(req);
+  if (body === undefined) return bad("the body is JSON: { slots, expect? }");
   if (typeof body !== "object" || body === null || Array.isArray(body)) return bad("the body is { slots, expect? }");
   const { slots, expect, ...rest } = body as Record<string, unknown>;
   const extra = Object.keys(rest)[0];
@@ -61,8 +56,4 @@ export async function PUT(req: Request) {
     if (e instanceof RecipeChanged) return NextResponse.json({ error: e.message }, { status: 409 });
     throw e;
   }
-}
-
-function bad(error: string) {
-  return NextResponse.json({ error }, { status: 400 });
 }

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { today } from "@/lib/finish-date";
 import { closedUntil, quarterOf, type Opens } from "@/lib/plan-open";
@@ -47,7 +48,7 @@ export async function POST(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
   try {
-    return await rebalanceWrite(userId, await body(req));
+    return await rebalanceWrite(userId, await jsonBody(req));
   } catch (e) {
     if (e instanceof ClosedQuarter) return NextResponse.json(e.answer(), { status: 409 });
     throw e;
@@ -99,7 +100,7 @@ async function rebalanceWrite(userId: string, { action, year, period }: Record<s
 export async function DELETE(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const undo = parseUndo((await body(req)).undo);
+  const undo = parseUndo((await jsonBody(req)).undo);
   if (!undo) return bad("undo is what POST answered");
   const done = undo.kind === "accept" ? await undoAcceptance(undo.year)
     : undo.kind === "keep" ? await undoKeepQuarter(undo.period)
@@ -209,16 +210,3 @@ function parseUndo(raw: unknown): Undo | undefined {
 /** The quarter the Eastern day is in: `2026-Q4`. */
 const thisQuarter = () => quarterOf(today());
 const isText = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= 200;
-
-async function body(req: Request): Promise<Record<string, unknown>> {
-  try {
-    const parsed = await req.json();
-    return parsed && typeof parsed === "object" ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
-function bad(error: string) {
-  return NextResponse.json({ error }, { status: 400 });
-}

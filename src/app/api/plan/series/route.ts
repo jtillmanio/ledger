@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { today } from "@/lib/finish-date";
 import { restYear, splitProblem } from "@/lib/finish-series";
@@ -42,7 +43,7 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const { series, period, quarter, year } = await body(req);
+  const { series, period, quarter, year }: Record<string, unknown> = await jsonBody(req);
   if (typeof series !== "string" || !series) return bad("series is a series id");
   if (!isQuarter(period)) return bad("period is a quarter, like 2027-Q1");
   if (!isIds(quarter) || !isIds(year) || !isIds([...quarter, ...year]) || quarter.length + year.length === 0) {
@@ -76,16 +77,3 @@ const isIds = (v: unknown): v is string[] => Array.isArray(v) && v.length <= MAX
   && v.every((id) => typeof id === "string" && id.length > 0 && id.length <= 200);
 
 const missing = () => NextResponse.json({ error: "No such series." }, { status: 404 });
-
-async function body(req: Request): Promise<Record<string, unknown>> {
-  try {
-    const parsed = await req.json();
-    return parsed && typeof parsed === "object" ? parsed : {};
-  } catch {
-    return {};
-  }
-}
-
-function bad(error: string) {
-  return NextResponse.json({ error }, { status: 400 });
-}

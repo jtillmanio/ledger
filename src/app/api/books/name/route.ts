@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { setBookName, undoBookName, useSourceName as takeSourceName, type BookName, type NameChange } from "@/db/writes";
+import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { MAX_ID } from "@/lib/book-add";
 import { MAX_FIELD } from "@/lib/book-parse";
@@ -18,9 +19,9 @@ const REQUIRED = { title: "Title is required", author: "Author is required" } as
 export async function POST(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const body = await req.json().catch(() => null) as Record<string, unknown> | null;
-  const bookId = body?.bookId;
-  if (!body || !isId(bookId)) return bad("bookId is required");
+  const body: Record<string, unknown> = await jsonBody(req);
+  const { bookId } = body;
+  if (!isId(bookId)) return bad("bookId is required");
 
   if ("use" in body) {
     const { use, field } = body;
@@ -54,15 +55,13 @@ export async function POST(req: Request) {
 export async function DELETE(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const change = parseChange((await req.json().catch(() => null))?.change);
+  const change = parseChange((await jsonBody(req)).change);
   if (!change) return bad("change is a name write's answer");
   const undone = await undoBookName(change);
   if (undone === null) return NextResponse.json({ error: "no such book" }, { status: 404 });
   if (!undone) return NextResponse.json({ error: "Couldn't undo. The name has changed since." }, { status: 409 });
   return NextResponse.json({ ok: true });
 }
-
-const bad = (error: string) => NextResponse.json({ error }, { status: 400 });
 
 const inUse = ({ bookId, title }: { bookId: string; title: string }) =>
   NextResponse.json({ reason: "taken", error: `You already have ${title} by this author`, bookId }, { status: 409 });

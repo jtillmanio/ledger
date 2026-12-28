@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { librarySearch, wordsPerPage, type LibraryHit } from "@/db/queries";
 import { searchHardcover, type HardcoverBook } from "@/lib/hardcover";
@@ -71,11 +72,9 @@ const offersOf = (found: HardcoverBook[]): Offers => ({
 export async function POST(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const body = await req.json().catch(() => null);
-  const q = typeof body?.q === "string" ? body.q.trim() : "";
-  if (!q || q.length > MAX_QUERY) {
-    return NextResponse.json({ error: `q is a search of 1 to ${MAX_QUERY} characters` }, { status: 400 });
-  }
+  const body = await jsonBody(req);
+  const q = typeof body.q === "string" ? body.q.trim() : "";
+  if (!q || q.length > MAX_QUERY) return bad(`q is a search of 1 to ${MAX_QUERY} characters`);
 
   const hc = await searchHardcover(q);
   const found = hc.status === "ok" ? hc.books : [];

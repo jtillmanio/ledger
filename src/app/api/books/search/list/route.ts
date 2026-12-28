@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { libraryMatches, wordsPerPage, type LibraryMatch } from "@/db/queries";
 import { listHardcover, type HardcoverBook, type ListKind } from "@/lib/hardcover";
@@ -26,8 +27,7 @@ export type BookListAnswer = {
 };
 
 /** `{ series: id }` or `{ author: id }`, never both, or null. */
-function asked(body: unknown): { kind: ListKind; id: number } | null {
-  const { series, author } = (body ?? {}) as { series?: unknown; author?: unknown };
+function asked({ series, author }: Record<string, unknown>): { kind: ListKind; id: number } | null {
   if ((series === undefined) === (author === undefined)) return null;
   const id = series ?? author;
   if (!isRowId(id)) return null; // GraphQL's `Int` is the same size
@@ -48,10 +48,8 @@ function asked(body: unknown): { kind: ListKind; id: number } | null {
 export async function POST(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const what = asked(await req.json().catch(() => null));
-  if (!what) {
-    return NextResponse.json({ error: "send { series } or { author }, one Hardcover id" }, { status: 400 });
-  }
+  const what = asked(await jsonBody(req));
+  if (!what) return bad("send { series } or { author }, one Hardcover id");
 
   const hc = await listHardcover(what.kind, what.id);
   const { name, books, extras, more } = hc.status === "ok" ? hc : { name: null, books: [], extras: [], more: false };

@@ -19,10 +19,12 @@ import {
 import { testSql, truncateAll } from "./db";
 
 const USER = "test-user";
+/** Who a route sees signed in; null is nobody. */
+let signedIn: string | null = USER;
 
 vi.mock("@/lib/auth", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/lib/auth")>()),
-  apiUserId: async () => USER,
+  apiUserId: async () => signedIn,
   requireUserId: async () => USER,
 }));
 // The page reads the per-device Show covers cookie (task 4.3); a request-less render has no jar.
@@ -54,6 +56,7 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
+  signedIn = USER;
   cookieJar.clear();
   await truncateAll(sql);
   await sql`TRUNCATE reading_settings, volume_rules RESTART IDENTITY CASCADE`;
@@ -89,6 +92,12 @@ describe("a user with no row (AC-1, AC-2)", () => {
 });
 
 describe("PATCH /api/settings", () => {
+  it("answers 401 and writes no row when nobody is signed in", async () => {
+    signedIn = null;
+    expect((await patch({ minutesPerDay: 60 })).status).toBe(401);
+    expect(await sql`SELECT 1 FROM reading_settings`).toHaveLength(0);
+  });
+
   it("60 minutes a day leaves one row, and the next read sees it (no cache)", async () => {
     expect((await q.readingSettings(USER)).minutesPerDay).toBe(45);
     const res = await patch({ minutesPerDay: 60 });

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { today } from "@/lib/finish-date";
 import { startedSeries } from "@/db/queries";
@@ -34,10 +35,9 @@ export async function GET() {
 export async function POST(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const body = await json(req);
-  const { seriesId, bookId, decision } = (body ?? {}) as Record<string, unknown>;
+  const { seriesId, bookId, decision }: Record<string, unknown> = await jsonBody(req);
   if (!isId(seriesId) || !isId(bookId) || !STARTED_DECISIONS.includes(decision as StartedDecision)) {
-    return NextResponse.json({ error: "Send { seriesId, bookId, decision }, decision on_deck or skip" }, { status: 400 });
+    return bad("Send { seriesId, bookId, decision }, decision on_deck or skip");
   }
   const write = decision === "on_deck" ? deckStartedSeries : skipStartedSeries;
   const undo = await write(userId, seriesId, bookId, today());
@@ -49,25 +49,14 @@ export async function POST(req: Request) {
 export async function DELETE(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const body = await json(req);
-  const undo = (body as { undo?: unknown } | null)?.undo;
-  if (!isStartedReview(undo)) {
-    return NextResponse.json({ error: "undo is the decision as POST answered it" }, { status: 400 });
-  }
+  const { undo }: Record<string, unknown> = await jsonBody(req);
+  if (!isStartedReview(undo)) return bad("undo is the decision as POST answered it");
   return (await undoStartedSeries(userId, clean(undo)))
     ? NextResponse.json({ ok: true })
     : NextResponse.json({ error: "Couldn't undo. Something has changed since." }, { status: 409 });
 }
 
 const isId = (u: unknown): u is string => typeof u === "string" && u.length > 0 && u.length <= 200;
-
-async function json(req: Request): Promise<unknown> {
-  try {
-    return await req.json();
-  } catch {
-    return null;
-  }
-}
 
 /** Only the fields the undo reads, whatever else the body carried. */
 function clean(u: StartedReview): StartedReview {
