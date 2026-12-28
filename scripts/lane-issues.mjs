@@ -27,10 +27,17 @@ const repo = repoName();
 const owner = repo.split("/")[0];
 const write = (path, method, body) => api(`repos/${repo}/${path}`, { method, body, token });
 
-/** A new issue that only people with write access can comment on: the repo is public. */
+/**
+ * Locks an issue, so that only people with write access can comment: the repo
+ * is public. A run that finds one it already made locks it too, because the run
+ * that made it may have failed between the two calls.
+ */
+function lock(issue) {
+  if (post && !issue.locked) write(`issues/${issue.number}/lock`, "PUT");
+  return issue;
+}
 function open(issue) {
-  const made = write("issues", "POST", issue);
-  write(`issues/${made.number}/lock`, "PUT");
+  const made = lock(write("issues", "POST", issue));
   console.log(`Opened #${made.number}: ${issue.title}`);
   return made;
 }
@@ -40,7 +47,7 @@ function ask({ key, title, text, reply }) {
   const found = leaks(`${title}\n${text}`);
   if (found.length) throw new Error(`"${key}" holds ${found.join(" and ")}, and the issue would be public`);
   const seen = pages(`repos/${repo}/issues?labels=${ASK_LABEL}&state=all`).find((i) => markerOf(i.body, "ask") === key);
-  if (seen) return console.log(`Already asked in #${seen.number}: ${title}`);
+  if (seen) return console.log(`Already asked in #${lock(seen).number}: ${title}`);
   const issue = { title: quiet(title), body: askBody({ owner, key, text, reply }), labels: [ASK_LABEL], assignees: [owner] };
   if (post) open(issue);
   else console.log(`Would open "${issue.title}":\n${issue.body}\n`);
@@ -49,7 +56,8 @@ function ask({ key, title, text, reply }) {
 /** The one Lanes issue, made when it is missing. */
 function lanesIssue() {
   const held = pages(`repos/${repo}/issues?labels=${LANES_LABEL}&state=open&sort=created&direction=asc`).find((i) => !i.pull_request);
-  if (held || !post) return held ?? null;
+  if (held) return lock(held);
+  if (!post) return null;
   return open({
     title: LANES_TITLE,
     labels: [LANES_LABEL],
