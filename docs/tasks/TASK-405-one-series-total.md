@@ -1,7 +1,7 @@
 ---
 id: TASK-405
 title: 6.94 One total for a series
-status: Draft
+status: Ready
 depends_on: []
 size: S
 model: opus

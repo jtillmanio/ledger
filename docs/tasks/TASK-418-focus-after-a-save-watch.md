@@ -1,7 +1,7 @@
 ---
 id: TASK-418
 title: 6.106 A button that goes away hands the keyboard's place on (1 of 3) — the shared helper, and Watch
-status: Draft
+status: Ready
 depends_on: [TASK-370, TASK-371]
 size: M
 model: sonnet

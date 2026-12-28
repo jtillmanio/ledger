@@ -1,7 +1,7 @@
 ---
 id: TASK-396
 title: 6.87 Books controls say what is so
-status: Draft
+status: Ready
 depends_on: []
 size: S
 model: sonnet

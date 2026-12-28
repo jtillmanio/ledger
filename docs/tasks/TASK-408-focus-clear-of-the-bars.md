@@ -1,7 +1,7 @@
 ---
 id: TASK-408
 title: 6.96 Keyboard focus is never behind a bar
-status: Draft
+status: Ready
 depends_on: []
 size: S
 model: sonnet

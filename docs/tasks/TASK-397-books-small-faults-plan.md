@@ -1,7 +1,7 @@
 ---
 id: TASK-397
 title: 6.88 Small faults on the books screens (1 of 2) — Plan and *This quarter*
-status: Draft
+status: Ready
 depends_on: []
 size: M
 model: sonnet

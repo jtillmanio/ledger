@@ -1,7 +1,7 @@
 ---
 id: TASK-422
 title: 6.107 A sheet that can't load says so where you pressed (2 of 2) — Plan, a book, series, ranking and Watch
-status: Draft
+status: Ready
 depends_on: [TASK-421]
 size: M
 model: sonnet

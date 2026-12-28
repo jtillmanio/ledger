@@ -1,7 +1,7 @@
 ---
 id: TASK-412
 title: 6.100 Small faults on the shared screens
-status: Draft
+status: Ready
 depends_on: []
 size: M
 model: sonnet

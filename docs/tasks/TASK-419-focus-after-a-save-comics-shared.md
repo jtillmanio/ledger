@@ -1,7 +1,7 @@
 ---
 id: TASK-419
 title: 6.106 A button that goes away hands the keyboard's place on (2 of 3) — comics, the Inbox and Parked
-status: Draft
+status: Ready
 depends_on: [TASK-418, TASK-371]
 size: M
 model: sonnet

@@ -1,7 +1,7 @@
 ---
 id: TASK-424
 title: 6.109 A series names one next book
-status: Draft
+status: Ready
 depends_on: []
 size: M
 model: opus

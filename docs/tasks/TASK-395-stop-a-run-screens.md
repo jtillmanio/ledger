@@ -1,7 +1,7 @@
 ---
 id: TASK-395
 title: 5.69 Stop a run, and start it again (2 of 2) — the menu, the card and *Stopped* on Done
-status: Draft
+status: Ready
 depends_on: [TASK-394]
 size: M
 model: sonnet

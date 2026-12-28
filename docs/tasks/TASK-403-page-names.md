@@ -1,7 +1,7 @@
 ---
 id: TASK-403
 title: 6.93 Every page names itself in the browser tab (1 of 2) — the pages' own names
-status: Draft
+status: Ready
 depends_on: []
 size: M
 model: sonnet

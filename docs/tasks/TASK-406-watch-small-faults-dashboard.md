@@ -1,7 +1,7 @@
 ---
 id: TASK-406
 title: 6.95 Small faults on the watch screens (1 of 2) — the dashboard, Status and saved views
-status: Draft
+status: Ready
 depends_on: []
 size: M
 model: sonnet

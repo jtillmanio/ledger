@@ -1,7 +1,7 @@
 ---
 id: TASK-402
 title: 6.92 Small faults on the books catalog screens
-status: Draft
+status: Ready
 depends_on: []
 size: M
 model: sonnet

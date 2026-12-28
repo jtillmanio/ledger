@@ -23,7 +23,7 @@ in the table. PRs #632 and #635, called open under areas 1 and 2, have since mer
 | 5. Shared | Inbox, Parked, Progress, Settings, Calibre, sign-in, the navigation | **done**, two passes, 2026-12-26 and 2026-12-27 | `3893465f`, `53c58552` |
 
 **The audit is finished.** Every batch below is now a roadmap entry with its task files
-(2026-12-28), all `Draft` until the owner sets them `Ready`.
+(2026-12-28), set `Ready` by the owner the same day.
 
 Saving works in areas 1 to 3. Every save tried was still right after a reload, every *Undo* put back what was there, and a save that failed
 wrote nothing and worked when pressed again. The faults are around the saves: adding again after an *Undo* (SA-102 to SA-104), the

@@ -1,7 +1,7 @@
 ---
 id: TASK-407
 title: 6.95 Small faults on the watch screens (2 of 2) — a film's sheet, franchises and a failed save
-status: Draft
+status: Ready
 depends_on: []
 size: M
 model: sonnet

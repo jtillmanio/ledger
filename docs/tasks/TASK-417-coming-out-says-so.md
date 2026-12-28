@@ -1,7 +1,7 @@
 ---
 id: TASK-417
 title: 6.105 A book on *Coming out* says so
-status: Draft
+status: Ready
 depends_on: []
 size: M
 model: sonnet

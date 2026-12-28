@@ -1,7 +1,7 @@
 ---
 id: TASK-423
 title: 6.108 Opening a page fresh shows its own grey blocks
-status: Draft
+status: Ready
 depends_on: []
 size: M
 model: sonnet

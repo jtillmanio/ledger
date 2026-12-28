@@ -1,7 +1,7 @@
 ---
 id: TASK-421
 title: 6.107 A sheet that can't load says so where you pressed (1 of 2) — the shared way, the shell, Parked, the Library and Add
-status: Draft
+status: Ready
 depends_on: []
 size: M
 model: opus

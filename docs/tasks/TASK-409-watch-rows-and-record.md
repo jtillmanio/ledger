@@ -1,7 +1,7 @@
 ---
 id: TASK-409
 title: 6.97 Room on Watch's rows, and a status said once
-status: Draft
+status: Ready
 depends_on: []
 size: M
 model: sonnet

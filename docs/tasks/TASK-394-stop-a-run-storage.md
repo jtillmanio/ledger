@@ -1,7 +1,7 @@
 ---
 id: TASK-394
 title: 5.69 Stop a run, and start it again (1 of 2) — the table, the writes and the reads
-status: Draft
+status: Ready
 depends_on: []
 size: M
 model: opus

@@ -1,7 +1,7 @@
 ---
 id: TASK-411
 title: 6.99 The Calibre page says what is there
-status: Draft
+status: Ready
 depends_on: [TASK-263, TASK-265]
 size: S
 model: sonnet

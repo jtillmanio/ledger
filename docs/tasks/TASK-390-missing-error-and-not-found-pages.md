@@ -1,7 +1,7 @@
 ---
 id: TASK-390
 title: 6.84 A page that can't load, or isn't there, says so and can be tried again (2 of 2) — the error and not-found pages that are missing
-status: Draft
+status: Ready
 depends_on: [TASK-389]
 size: M
 model: sonnet

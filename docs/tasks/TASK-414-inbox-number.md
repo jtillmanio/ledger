@@ -1,7 +1,7 @@
 ---
 id: TASK-414
 title: 6.102 The Inbox number counts what waits there
-status: Draft
+status: Ready
 depends_on: []
 size: S
 model: opus

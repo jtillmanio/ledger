@@ -1,7 +1,7 @@
 ---
 id: TASK-391
 title: 6.85 Small faults on the comics screens (1 of 2) — the dashboard, the run list and *Mark through…*
-status: Draft
+status: Ready
 depends_on: []
 size: M
 model: sonnet

@@ -1,7 +1,7 @@
 ---
 id: TASK-427
 title: 6.111 Adding again after an Undo works as it did the first time (2 of 2) — the note, and what you typed
-status: Draft
+status: Ready
 depends_on: [TASK-426, TASK-372, TASK-379]
 size: M
 model: sonnet

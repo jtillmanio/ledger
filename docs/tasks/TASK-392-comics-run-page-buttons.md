@@ -1,7 +1,7 @@
 ---
 id: TASK-392
 title: 6.85 Small faults on the comics screens (2 of 2) — the run page's buttons
-status: Draft
+status: Ready
 depends_on: [TASK-391]
 size: M
 model: sonnet

@@ -1,7 +1,7 @@
 ---
 id: TASK-399
 title: 6.89 One look for a book's row on Status
-status: Draft
+status: Ready
 depends_on: []
 size: M
 model: sonnet

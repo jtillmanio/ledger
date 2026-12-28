@@ -1,7 +1,7 @@
 ---
 id: TASK-426
 title: 6.111 Adding again after an Undo works as it did the first time (1 of 2) — a run's numbers, and the new series question
-status: Draft
+status: Ready
 depends_on: [TASK-371, TASK-376]
 size: M
 model: opus

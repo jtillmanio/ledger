@@ -1,7 +1,7 @@
 ---
 id: TASK-404
 title: 6.93 Every page names itself in the browser tab (2 of 2) — a run's, a series', a universe's, an author's and a shelf's name
-status: Draft
+status: Ready
 depends_on: [TASK-403]
 size: M
 model: sonnet

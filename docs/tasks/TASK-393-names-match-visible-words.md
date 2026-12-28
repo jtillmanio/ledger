@@ -1,7 +1,7 @@
 ---
 id: TASK-393
 title: 6.86 A button answers to the words on it
-status: Draft
+status: Ready
 depends_on: []
 size: M
 model: sonnet

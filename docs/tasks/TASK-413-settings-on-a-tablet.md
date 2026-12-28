@@ -1,7 +1,7 @@
 ---
 id: TASK-413
 title: 6.101 Settings and Calibre on a tablet, as drawn
-status: Draft
+status: Ready
 depends_on: []
 size: S
 model: sonnet

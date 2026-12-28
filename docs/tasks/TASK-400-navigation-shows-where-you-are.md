@@ -1,7 +1,7 @@
 ---
 id: TASK-400
 title: 6.90 The navigation shows where you are, and a loading sheet holds the keyboard
-status: Draft
+status: Ready
 depends_on: []
 size: M
 model: sonnet

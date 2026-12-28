@@ -1,7 +1,7 @@
 ---
 id: TASK-415
 title: 6.103 A book's year is a year
-status: Draft
+status: Ready
 depends_on: []
 size: M
 model: opus

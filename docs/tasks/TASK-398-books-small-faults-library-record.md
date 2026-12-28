@@ -1,7 +1,7 @@
 ---
 id: TASK-398
 title: 6.88 Small faults on the books screens (2 of 2) — the Library, Status and a book's record
-status: Draft
+status: Ready
 depends_on: [TASK-397]
 size: M
 model: sonnet

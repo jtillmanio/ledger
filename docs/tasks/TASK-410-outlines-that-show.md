@@ -1,7 +1,7 @@
 ---
 id: TASK-410
 title: 6.98 Secondary buttons and the status badge have an outline you can see
-status: Draft
+status: Ready
 depends_on: []
 size: S
 model: sonnet

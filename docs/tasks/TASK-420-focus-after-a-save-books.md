@@ -1,7 +1,7 @@
 ---
 id: TASK-420
 title: 6.106 A button that goes away hands the keyboard's place on (3 of 3) — books
-status: Draft
+status: Ready
 depends_on: [TASK-418, TASK-372]
 size: M
 model: sonnet

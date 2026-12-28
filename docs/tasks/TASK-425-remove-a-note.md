@@ -1,7 +1,7 @@
 ---
 id: TASK-425
 title: 6.110 Let a note go
-status: Draft
+status: Ready
 depends_on: []
 size: M
 model: sonnet

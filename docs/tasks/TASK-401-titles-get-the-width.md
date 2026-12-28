@@ -1,7 +1,7 @@
 ---
 id: TASK-401
 title: 6.91 Titles get the width on a phone
-status: Draft
+status: Ready
 depends_on: []
 size: M
 model: sonnet

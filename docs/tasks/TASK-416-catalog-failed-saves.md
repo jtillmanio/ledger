@@ -1,7 +1,7 @@
 ---
 id: TASK-416
 title: 6.104 A failed save in the books catalog reads right
-status: Draft
+status: Ready
 depends_on: [TASK-372]
 size: S
 model: sonnet
