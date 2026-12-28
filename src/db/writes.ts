@@ -1,20 +1,20 @@
 import { and, between, desc, eq, gt, gte, inArray, isNotNull, isNull, like, ne, not, notInArray, or, sql, type SQL } from "drizzle-orm";
 import {
-  db, authors, books, bookSeries, bookSourceNames, bookStatus, calibreDecisions, inbox, issueProgress, issues, listenQueue, readEvents, readingPlan,
-  readingSettings, runIssues,
-  bookCopies, hardcoverCache, planAcceptance, planRecipe, quarterKeep, quarterPlanned, releases, runQueue, runs, shelfBooks, seriesFollows, seriesReviewed, authorFollows, universeFollows, shelfFollows, subseriesFollows,
-  shelves, sql as pg, volumeRules,
+  db, authors, books, bookSeries, bookSourceNames, bookStatus, calibreDecisions, issueProgress, issues, listenQueue,
+  readEvents, readingPlan, readingSettings, runIssues, bookCopies, hardcoverCache, planAcceptance, planRecipe,
+  quarterKeep, quarterPlanned, releases, runQueue, runs, shelfBooks, seriesFollows, seriesReviewed, authorFollows,
+  universeFollows, shelfFollows, subseriesFollows, shelves, sql as pg, volumeRules,
 } from "./index";
 import {
   PARKS_FROM, IN_PROGRESS, RefusedStatus, isStamp, type Tx, type Period, textArray, addLock, shelfName, UNLISTS_FROM,
   stampOf, lockBook,
 } from "./write-base";
+import { resolveNote, reopenNote } from "./inbox-writes";
 import { DEFAULT_WORDS_PER_PAGE, seriesNameKey } from "@/lib/book-add";
 import { bookKey } from "@/lib/book-parse";
 import { normalizeLine } from "@/lib/bulk-parse";
 import { START_AFTER_FINISH, startAfterFinish, today, type Finish } from "@/lib/finish-date";
 import { type Precision, quarterName } from "@/lib/format";
-import type { Kind } from "@/lib/inbox";
 import { bookId, freeIdNumbered, freeIdX, issueSlug, slug } from "@/lib/issue-slug";
 import { isRowId } from "@/lib/row-id";
 import { moveTo } from "@/lib/order";
@@ -25,11 +25,12 @@ import { sameRecipe, type RecipeSlot } from "@/lib/plan-recipe";
 import type { ParkedCadence } from "@/lib/parked";
 import { DEFAULT_SETTINGS, periodCapacity, type PlanView, type SavedSettings, type SettingsPatch } from "@/lib/settings";
 
-// Moved to its own module (6.79), and exported from here until the last part of the split.
+// Moved to modules of their own (6.79), and exported from here until the last part of the split.
 export {
   BOOK_STATUSES, SETTABLE_STATUSES, PARKS_FROM, IN_PROGRESS, RefusedStatus, isStamp, type Tx, type Period, textArray,
   addLock, shelfName,
 } from "./write-base";
+export { saveNote, type NoteLink, resolveNote, reopenNote } from "./inbox-writes";
 
 export type BookStatusInput = {
   bookId: string;
@@ -1718,55 +1719,6 @@ export async function undoInsert(
     await within?.(tx);
     return true;
   });
-}
-
-/* ------------------------------------------------------------------ *
- * Quick capture (task 1.4b)
- * ------------------------------------------------------------------ */
-
-/** Save a note: its text, and a kind or none (*Unsure*). Nothing else is asked. */
-export async function saveNote(userId: string, text: string, kind: Kind | null) {
-  const [row] = await db.insert(inbox).values({ userId, rawText: text, kind })
-    .returning({ id: inbox.id, createdAt: inbox.createdAt });
-  return row;
-}
-
-/**
- * What a resolved note now points at: the book, the run, the title (task 8.2, D-217) or the artist (task 9.2,
- * TASK-230) its add wrote to.
- */
-export type NoteLink = { bookId: string } | { runId: string } | { titleId: string } | { artistId: string };
-
-/**
- * Resolve an open note of this user's into what an add wrote, inside that
- * add's transaction (task 1.4b, AC-3), so the two stand or fall together.
- * Returns the note's id when it resolved it, null when there was nothing to
- * resolve: not this user's, gone, or resolved already (an add only claims a
- * note once).
- */
-export async function resolveNote(tx: Tx, userId: string, noteId: number, link: NoteLink): Promise<number | null> {
-  const [row] = await tx.update(inbox)
-    .set({
-      resolvedAt: sql`now()`, bookId: "bookId" in link ? link.bookId : null, runId: "runId" in link ? link.runId : null,
-      titleId: "titleId" in link ? link.titleId : null, artistId: "artistId" in link ? link.artistId : null,
-    })
-    .where(and(eq(inbox.id, noteId), eq(inbox.userId, userId), isNull(inbox.resolvedAt)))
-    .returning({ id: inbox.id });
-  return row?.id ?? null;
-}
-
-/**
- * An add's undo puts back the note that add resolved (task 1.4b): unresolved,
- * linked to nothing. Only while it still points where the add pointed it, so
- * an undo never reopens a note something else resolved.
- */
-export async function reopenNote(tx: Tx, userId: string, noteId: number, link: NoteLink) {
-  await tx.update(inbox)
-    .set({ resolvedAt: null, bookId: null, runId: null, titleId: null, artistId: null })
-    .where(and(eq(inbox.id, noteId), eq(inbox.userId, userId),
-      "bookId" in link ? eq(inbox.bookId, link.bookId)
-        : "runId" in link ? eq(inbox.runId, link.runId)
-        : "titleId" in link ? eq(inbox.titleId, link.titleId) : eq(inbox.artistId, link.artistId)));
 }
 
 /* ---------------------------------------------------------------- the plan */

@@ -20,6 +20,9 @@ const MOVED: Record<string, Record<string, Moved>> = {
       ],
       shared: ["UNLISTS_FROM", "stampOf", "lockBook"],
     },
+    "src/db/inbox-writes.ts": {
+      exported: ["saveNote", "NoteLink", "resolveNote", "reopenNote"],
+    },
   },
   "src/db/queries.ts": {},
 };
