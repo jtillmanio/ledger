@@ -1,7 +1,7 @@
 ---
 id: TASK-431
 title: 5.65 A book not out by the quarter's end isn't drafted or drawn for it
-status: Draft
+status: Ready
 depends_on: [TASK-300, TASK-306]
 size: S
 model: sonnet

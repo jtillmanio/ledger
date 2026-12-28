@@ -1,7 +1,7 @@
 ---
 id: TASK-445
 title: 8.13 A season isn't out until it airs (1 of 2) — TMDB's answer, and the day a season airs
-status: Draft
+status: Ready
 depends_on: [TASK-203]
 size: M
 model: opus

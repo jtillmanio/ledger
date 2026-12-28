@@ -1,7 +1,7 @@
 ---
 id: TASK-430
 title: 5.57c A year alone everywhere else
-status: Draft
+status: Ready
 depends_on: [TASK-324, TASK-325]
 size: M
 model: sonnet

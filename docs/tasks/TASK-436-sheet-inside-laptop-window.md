@@ -1,7 +1,7 @@
 ---
 id: TASK-436
 title: 6.45 A sheet ends inside the window on a laptop
-status: Draft
+status: Ready
 depends_on: [TASK-287]
 size: S
 model: sonnet

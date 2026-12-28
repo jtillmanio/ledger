@@ -1,7 +1,7 @@
 ---
 id: TASK-446
 title: 8.13 A season isn't out until it airs (2 of 2) — what counts as out
-status: Draft
+status: Ready
 depends_on: [TASK-445]
 size: M
 model: opus

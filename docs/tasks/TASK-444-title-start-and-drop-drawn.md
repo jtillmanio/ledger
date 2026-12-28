@@ -1,7 +1,7 @@
 ---
 id: TASK-444
 title: 8.12 A film's start, and when and why a title was dropped (2 of 2) — *In flight*, *Stopped* and the reason
-status: Draft
+status: Ready
 depends_on: [TASK-443]
 size: M
 model: sonnet

@@ -1,7 +1,7 @@
 ---
 id: TASK-441
 title: 6.83 What the split's tests found is cleared up
-status: Draft
+status: Ready
 depends_on: [TASK-380, TASK-385]
 size: M
 model: opus

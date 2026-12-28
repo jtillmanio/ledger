@@ -1,7 +1,7 @@
 ---
 id: TASK-439
 title: 6.72 The books load goes (1 of 2) — the Calibre sync stands on its own
-status: Draft
+status: Ready
 depends_on: []
 size: M
 model: opus
@@ -21,7 +21,7 @@ The weekly Calibre sync no longer needs anything from the old books load.
 
 - Roadmap: `docs/05-roadmap.md` § 6.72 (M21). Its **Check:** is AC-1, verbatim; the owner agrees it by merging or edits it first.
 - TD-48 in `docs/review/tech-debt.md`; D-281 (6).
-- **It waits.** The books cutover was 2026-12-02, so the month of running both ends about 2027-01-02, and only when START-HERE's *The month after* says it is done. **Don't set this task to Ready before then.**
+- **It waits.** The books cutover was 2026-12-02, so the month of running both ends about 2027-01-02, and only when START-HERE's *The month after* says it is done. **Ready since 2026-12-28 on the owner's word; don't start it before then.**
 - **What the sync takes today:** `etl/calibre_sync.py` imports `calibre` and `enrich_books`; `etl/calibre.py` imports `enrich_books` and `extract`, and `enrich_books` imports `extract`, which brings pandas. The audit counts `load_env` from `enrich_books`, five names from `calibre`, and a few small helpers of `extract` under those.
 - They move to one small module that imports only the standard library. The old files import them from there until TASK-440 deletes them, so nothing is written twice in between.
 - `etl/check_sidecars.py` imports `extract` as well; it stays, since the comics load does (roadmap 1.28b).

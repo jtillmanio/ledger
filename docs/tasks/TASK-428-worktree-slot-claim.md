@@ -1,7 +1,7 @@
 ---
 id: TASK-428
 title: 0.21 Two worktrees set up at once never share a test database
-status: Draft
+status: Ready
 depends_on: []
 size: S
 model: opus

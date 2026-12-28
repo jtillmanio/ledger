@@ -1,7 +1,7 @@
 ---
 id: TASK-442
 title: 8.6b The shelf picker counts what each shelf already holds
-status: Draft
+status: Ready
 depends_on: [TASK-202, TASK-206]
 size: M
 model: sonnet

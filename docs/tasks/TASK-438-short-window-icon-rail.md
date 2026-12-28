@@ -1,7 +1,7 @@
 ---
 id: TASK-438
 title: 6.47 The Books rail keeps every item on a short window
-status: Draft
+status: Ready
 depends_on: []
 size: S
 model: opus
