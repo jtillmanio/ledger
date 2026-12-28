@@ -11,6 +11,11 @@ Read the diff with `gh pr diff`, the title and description with `gh pr view`,
 one command in each call, and the code with Read, Grep and Glob: the checkout is
 the pull request merged into its base.
 
+When the last lines say "Changes code: yes", open the changed source files with
+Read, a long one in ranges, even when the change only moves code. The check
+fails a review that opened no file, and a script that compares files, a search
+or a saved diff doesn't count as opening one. Use those as well, not instead.
+
 When the last lines say "Changes code: no", skip passes 1 and 2.
 
 ## Pass 1: the change itself
