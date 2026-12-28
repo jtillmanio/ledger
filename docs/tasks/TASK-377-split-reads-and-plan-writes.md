@@ -31,6 +31,7 @@ The read log and the plan each have a module of their own.
 - `toRead`, `promote`, `SOMEDAY` and their types go with the plan, though they sit among the adds today. `StartAfterFinish` goes with the reads.
 - **Types only from code that hasn't moved** (`AutoKind`, `BookRedate`): `import type` from `writes.ts` until TASK-378, which is erased at build and makes no loop.
 - D-69: plan rows are written only through these helpers. Its new home is `plan-writes.ts` (D-282).
+- *From TASK-376 (6.79, PR #664):* PR #661's comparison script skips a comment set apart by a blank line, so check by hand that section headings survive: *the plan* goes with the plan; *rebalance and the stretch year* stays in `writes.ts` for TASK-378, whose functions it heads (only the `Acceptance` type under it moves here). Pass this on to TASK-378. The script that moves one subject a run, imports and re-export list included, is in PR #664's body; give it the module's header and heading.
 
 ## Acceptance criteria
 

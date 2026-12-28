@@ -1,7 +1,7 @@
 ---
 id: TASK-376
 title: 6.79 `writes.ts` is split by subject (3 of 7) — inbox, settings, Calibre, the listen queue, comics, copies, shelves, releases and names
-status: In progress
+status: Review
 depends_on: [TASK-375]
 size: M
 model: sonnet
@@ -40,8 +40,8 @@ and after (only `export` may differ) and that the exported names are the same;
 at the end `src/db/writes.ts` is gone, no document or `.claude/` file names it
 except as history, 6.73's test finds no circular import, and every suite is
 green with no expected value changed.
-- [ ] AC-2: The PR shows a script's output comparing every declaration before and after: same text apart from `export`, none lost, none written twice, and the old file exports the same names as before.
-- [ ] AC-3: `test/db-split.test.ts` lists this part's modules and fails on the code before it: each exists, and the old file declares none of their names.
+- [x] AC-2: The PR shows a script's output comparing every declaration before and after: same text apart from `export`, none lost, none written twice, and the old file exports the same names as before.
+- [x] AC-3: `test/db-split.test.ts` lists this part's modules and fails on the code before it: each exists, and the old file declares none of their names.
 
 ## Out of scope
 
@@ -62,6 +62,10 @@ green with no expected value changed.
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- The comparison script skips a comment set apart by a blank line, such as a section heading: each later part checks by hand that its headings survive. The script that made these moves, one subject a run, is in PR #664's body → docs/tasks/TASK-377-split-reads-and-plan-writes.md § Context
+- `.claude/rules/schema.md` still names `src/db/writes.ts` for the name, listen-queue and copy helpers → not tracked: already TASK-380's, whose Context lists the file; the names are still exported from there
+- U4-queue-restore-again, U4-queue-lock, P9-name-undo-changed, P9-name-undo-taken and P24-shelf-desc-undo in `docs/review/test-audit.md` are open on code that moved, and still name `src/db/writes.ts` → not tracked: they stay open there, and the next change to those functions finds each by its test file and break
 
 ## Plan
 
@@ -96,7 +100,9 @@ Over eight files because each subject gets one; the task says so.
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 PASS | Spec R1 APPROVE | Schema R1 APPROVE | Audit R1 PASS (27 new tests and the placement test fail on the code before) | Follow-ups check R1 CHANGES (a heading sent to the wrong part) → fixed | CI R1 PASS (c10c4c65, all ten shards) | Drift: merge as-is (behind 1)
+
+Each of the nine move commits type-checks on its own. ui-verifier doesn't apply: nothing on screen changes.
 
 ## Blocked
 
@@ -104,7 +110,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 1
+- Review rounds: 1 (spec), 1 (schema), 1 (audit)
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0
