@@ -1,7 +1,7 @@
 ---
 id: TASK-368
 title: 6.77 Every route reads its body the same way (2 of 3) — the books, plan, comics and shared routes
-status: In progress
+status: Review
 depends_on: [TASK-367]
 size: M
 model: sonnet
@@ -30,12 +30,12 @@ Every route in the app refuses a bad request through the same helper, and a new 
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part empties the named list, except an exception the test explains):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part empties the named list, except an exception the test explains):
 `npm test`: a test fails when a route under `src/app/api` defines its own `bad`
 or body reader, and every route test passes with its expected answers
 unchanged.
-- [ ] AC-2: Given a body that isn't JSON, `null`, a list or a text, each write route here answers the status and message it answers today, and writes nothing.
-- [ ] AC-3: Given a route with its own `bad` or body reader added, the test fails and names the file.
+- [x] AC-2: Given a body that isn't JSON, `null`, a list or a text, each write route here answers the status and message it answers today, and writes nothing.
+- [x] AC-3: Given a route with its own `bad` or body reader added, the test fails and names the file.
 
 ## Out of scope
 
@@ -56,6 +56,9 @@ unchanged.
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- Four read-only plan routes (`plan/filters`, `look-back`, `search`, `suggestions`) and `progress/issue` write some 400s inline instead of calling `bad` → not tracked: they define no copy of their own, which is what the Check forbids, and answer the same JSON; whoever next edits one can use `bad`
+- The source test finds a refusal named `bad` or written `{ error }`, not one by another name written `{ error: message }` → not tracked: the Check asks for a route's own `bad`, and a wider pattern would also catch the inline 400s above
 
 ## Plan
 
@@ -86,7 +89,7 @@ _Approved by the owner in advance ("approve plan with recommendations"), 2026-12
 
 ## Review log
 
-Verify R1 PASS (6,373 vitest, SQL, 446 ETL, tsc, lint)
+Verify R1 PASS (6,373 vitest, SQL, 446 ETL, tsc, lint) | Spec R1 APPROVE | Audit R1 PASS | Schema n/a | UI n/a | Follow-ups R1 APPROVE | Drift R1 merge as-is
 
 Break check: an unreadable body read as an empty object in the three jsonValue routes, both sign-in guards removed, and a private refusal and reader added to queue fail 8 tests, each the one meant for it.
 
@@ -96,7 +99,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 1
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0
