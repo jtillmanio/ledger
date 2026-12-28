@@ -16,7 +16,7 @@ today: they become exports of their module, and **don't** go on the re-export li
 
 ## `src/db/writes.ts`
 
-364 declarations, 17 modules.
+363 declarations, 17 modules.
 
 ### `write-base.ts` · PR 2
 
@@ -92,7 +92,7 @@ today: they become exports of their module, and **don't** go on the re-export li
 
 - **Exported today:** `StartAfterFinish`, `FinishFollow`, `redateBookRead`, `redateReadIn`, `undoBookRedate`, `ReadCopyChange`, `setReadCopy`, `undoReadCopy`, `NotRead`, `PastReadInput`, `PastRead`, `logPastRead`, `logPastReadIn`, `makeListenIn`, `undoPastRead`, `RankRow`, `RankChange`, `RankTarget`, `RankExit`, `rankingLock`, `rankRead`, `isRankExit`, `undoRank`
 - **Shared with a sibling module only:** `checkListenCopy`, `latestRead`, `NO_START`, `asStart`, `newestRead`, `readSortsAfter`, `readBefore`, `keepFinishInStep`, `readDates`, `inTx`, `setRanks`, `rankedRead`, `leaveYear`, `asLeft`, `rankedAcross`
-- **Private:** `ownsAudiobook`, `asFinish`, `readOf`, `sameDates`, `redateFinished`, `bookLogState`, `inRanking`, `yearRanking`, `rerank`, `MAX_RANK_ROWS`, `isRowId`, `isRankRows`
+- **Private:** `ownsAudiobook`, `asFinish`, `readOf`, `sameDates`, `redateFinished`, `bookLogState`, `inRanking`, `yearRanking`, `rerank`, `MAX_RANK_ROWS`, `isRankRows`
 - **Imports values from:** `write-base.ts`; types only from `book-status-writes.ts`, `follow-writes.ts`
 
 ### `plan-writes.ts` · PR 4
