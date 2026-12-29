@@ -402,7 +402,9 @@ export function makeLane(state, io, { lanesIssue, one = false } = {}) {
     if (one && state.finished.length > state.finishedBefore) return "one task was asked for";
 
     const tasks = io.tasksOnMain();
-    const next = pickTask(tasks, state.lane, new Set([...Object.keys(state.tasks), ...state.skipped]), io.level4Busy());
+    // One level 4 task at a time over all lanes, this one's parked tasks included.
+    const level4Busy = all.some((h) => h.merge === "4") || io.level4Busy();
+    const next = pickTask(tasks, state.lane, new Set([...Object.keys(state.tasks), ...state.skipped]), level4Busy);
     if (next) {
       const why = await heldUp();
       if (why) {

@@ -408,6 +408,18 @@ describe("what stops a lane, or holds it up", () => {
     w.level4 = true;
     expect(await w.go()).toBe("nothing left can start: TASK-1 waits for another lane's level 4 task");
   });
+
+  it("holds one level 4 task at a time itself, too: a second waits while the first waits for the owner", async () => {
+    const level4 = { merge: "4", planStatus: "approved" };
+    const w: World = world([task(1, level4), task(2, level4), task(3)], [
+      said("question", null, "Which?"), opens(() => w, 13), opens(() => w, 11), opens(() => w, 12),
+    ]);
+    w.onAsk = (issue) => {
+      if (issue.title.includes("question")) w.in(3 * HOUR, () => w.comment(issue, "A"));
+    };
+    await w.go();
+    expect(w.runs.map((r) => r.id)).toEqual(["TASK-1", "TASK-3", "TASK-1", "TASK-2"]);
+  });
 });
 
 describe("when something breaks", () => {
