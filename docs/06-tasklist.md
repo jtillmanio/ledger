@@ -759,7 +759,7 @@ with the task that first reads it.
 |  | 6.93 → TASK-403, TASK-404 | Every page names itself in the browser tab | M | _From the screen audit (batch K: SA-29); Check proposed_ | — |
 |  | 6.94 → TASK-405 | One total for a series | S | _From the screen audit (batch L: SA-33); Check proposed_ | — |
 |  | 6.95 → TASK-406, TASK-407 | Small faults on the watch screens | M | _From the screen audit (batch M: SA-37 to SA-39, SA-42, SA-46, SA-85, SA-87 to SA-89, SA-91); Check proposed_ | — |
-|  | 6.96 → TASK-408 | Keyboard focus is never behind a bar | S | _From the screen audit (batch N: SA-40, SA-55); Check proposed_ | — |
+| ✅ | 6.96 → TASK-408 | Keyboard focus is never behind a bar | S | _From the screen audit (batch N: SA-40, SA-55); Check proposed_ | — |
 |  | 6.97 → TASK-409 | Room on Watch's rows, and a status said once | M | _From the screen audit (batch O: SA-44, SA-45, SA-86); Check proposed_ | — |
 |  | 6.98 → TASK-410 | Secondary buttons and the status badge have an outline you can see | S | _From the screen audit (batch P: SA-41, SA-43); Check proposed_ | — |
 |  | 6.99 → TASK-411 | The Calibre page says what is there | S | _From the screen audit (batch Q: SA-47 to SA-49, SA-100); Check proposed_ | 4.8, 4.10 |

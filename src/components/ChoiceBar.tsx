@@ -63,16 +63,18 @@ export default function ChoiceBar({ chosen, target, releases, onRelease, busy, e
   useEffect(() => {
     const el = bar.current;
     if (!el || el.closest(".sheet")) return;
+    // On the root, where the page scrolls: its scroll-padding reads it, and the toast inherits it.
+    const root = document.documentElement.style;
     const measure = () => {
-      if (el.offsetHeight > 0) document.body.style.setProperty("--actionbar-h", `${el.offsetHeight}px`);
-      else document.body.style.removeProperty("--actionbar-h");
+      if (el.offsetHeight > 0) root.setProperty("--actionbar-h", `${el.offsetHeight}px`);
+      else root.removeProperty("--actionbar-h");
     };
     measure();
     const sizes = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
     sizes?.observe(el);
     return () => {
       sizes?.disconnect();
-      document.body.style.removeProperty("--actionbar-h");
+      root.removeProperty("--actionbar-h");
     };
   }, []);
 

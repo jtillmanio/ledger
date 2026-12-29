@@ -27,6 +27,11 @@ On a small laptop window, every item in the narrow sidebar can be seen and press
 - **Stop and ask at plan time.** Proposed in the entry: tighter spacing first, targets staying at 44px, and scrolling only below that. If it scrolls, the tooltips and the menu have to be drawn outside it.
 - The items are 40px tall today (`.side .si`) and the Check asks for no target under 44px. **Ask whether that means these windows only**: at 1024 × 900 the rail must stay as it was.
 - TASK-400 (6.90) works on the same bars. Design: `design/MR-A-Navigation-2.dc.html` A10; D-33. Rules: `.claude/rules/ui.md`.
+- *From TASK-408 (6.96, PR #681):* `:root` now has a vertical `scroll-padding` (the block after the thumb bar's rules in
+  `globals.css`). It covers the page's scroll only: a rail that scrolls in itself needs its own. In browser tests,
+  `scrollIntoView` now stops short of the bars (`paste-books.spec.ts` `floor()` centres in the window instead), and a
+  `locator.click` on a header control of a scrolled page can move the page first. A new spec needs its time in
+  `test/e2e/shard-times.json`, or the shard balance test can fail. `focus-bars.spec.ts` walks the rails with Tab.
 
 ## Acceptance criteria
 
