@@ -102,7 +102,7 @@ export function makeLane(state, io, { lanesIssue, one = false } = {}) {
       tasks: io.tasksOnMain(),
       lane: state.lane,
       inHand: Boolean(held),
-      parked: others.filter((h) => h.ask?.issue).map((h) => ({ id: h.id, issue: h.ask.issue, answered: Boolean(heard(h.ask.issue)) })),
+      parked: others.filter((h) => h.ask?.issue).map((h) => ({ id: h.id, issue: h.ask.issue, said: heard(h.ask.issue) })),
       merged: new Set(state.finished.map((f) => f.id)),
       gone: new Set([...Object.keys(state.tasks), ...state.skipped, ...state.finished.map((f) => f.id)]),
     });

@@ -307,6 +307,20 @@ describe("what the owner can follow", () => {
     expect(seen[1]).toContain("**Lane:** 0 of 2 done · TASK-1 has your answer and goes next");
   });
 
+  it("a task the owner skipped by closing its question is shown as skipped, not as answered", async () => {
+    let note = "";
+    const w: World = world([task(1), task(2)], [said("question", null, "Which?"), (run, held) => {
+      w.asks()[0]!.state = "closed";
+      run.tick({ note: "Built." }, 2 * MIN);
+      note = w.note();
+      w.pr(12, held);
+      return said("pr", 12);
+    }]);
+    await w.go();
+    expect(note).toContain("**Lane:** 0 of 2 done · TASK-1 is skipped\n");
+    expect(w.runs.map((r) => r.id)).toEqual(["TASK-1", "TASK-2"]);
+  });
+
   it("the time on a task leaves out the time it was parked", async () => {
     let note = "";
     const w: World = world([task(1)], [(run) => {
@@ -327,7 +341,7 @@ describe("what the owner can follow", () => {
     const tasks = [task(1, { status: "Done" }), ...[2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => task(n)), task(99, { lane: "books" })];
     const line = (over: object) => laneProgress({ tasks, lane: "music", inHand: false, parked: [], merged: new Set(), gone: new Set(), ...over });
     expect(line({})).toBe("1 of 10 done · next TASK-2, TASK-3, TASK-4, TASK-5, TASK-6 and 4 more");
-    expect(line({ inHand: true, merged: new Set(["TASK-2"]), gone: new Set([2, 3, 4, 5, 6, 7, 8].map((n) => `TASK-${n}`)), parked: [{ id: "TASK-4", issue: 7, answered: false }] })).toBe("2 of 10 done · TASK-4 waits for you in #7 · then TASK-9, TASK-10");
+    expect(line({ inHand: true, merged: new Set(["TASK-2"]), gone: new Set([2, 3, 4, 5, 6, 7, 8].map((n) => `TASK-${n}`)), parked: [{ id: "TASK-4", issue: 7, said: null }] })).toBe("2 of 10 done · TASK-4 waits for you in #7 · then TASK-9, TASK-10");
   });
 });
 

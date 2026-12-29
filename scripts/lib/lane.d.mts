@@ -43,7 +43,7 @@ export function ownerApprovesPlan(task: Pick<LaneTask, "merge" | "planStatus">):
 export function pickTask(tasks: LaneTask[], lane: string, held: Set<string>, level4Busy: boolean): LaneTask | null;
 export function laneList(tasks: LaneTask[], lane: string): (LaneTask & { waitsFor: string[] })[];
 export function sharesSession(task: Pick<LaneTask, "dependsOn" | "model">, last: { id: string; model: string; count: number } | null): boolean;
-export function laneProgress(input: { tasks: LaneTask[]; lane: string; inHand: boolean; parked: { id: string; issue: number; answered: boolean }[]; merged: Set<string>; gone: Set<string> }): string;
+export function laneProgress(input: { tasks: LaneTask[]; lane: string; inHand: boolean; parked: { id: string; issue: number; said: { text: string } | "skip" | null }[]; merged: Set<string>; gone: Set<string> }): string;
 export function brief(text: string): string;
 export function pausing(watch: Watch): boolean;
 export function laneRules(lane: string): string;
