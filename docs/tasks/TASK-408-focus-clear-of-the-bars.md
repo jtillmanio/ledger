@@ -9,8 +9,8 @@ autonomy: unattended
 ui: true
 lane: pilot
 merge: 3
-plan_status: none
-planned_at_commit:
+plan_status: checked
+planned_at_commit: 28d71493
 ---
 
 # TASK-408 — 6.96 Keyboard focus is never behind a bar
@@ -62,9 +62,156 @@ part, by the header, the rail or the bottom bar.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- A detail sheet has the same fault inside itself: at 390px, Shift+Tab up a 14-season show's sheet puts its status buttons and rating under the sheet's own sticky top (`.rsheet-top`), by up to 44px. The cure is this task's: padding on the sheet, dropped while focus is in the sticky part. To be written there at close-out, as a question for its plan → docs/tasks/TASK-436-sheet-inside-laptop-window.md § Context
+
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+Lane plan (`docs/AUTO-MERGE.md`), written against `28d71493`. The CSS below was tried in Chromium by injecting it
+into the running app: the two-way Tab walk went from covered controls on all five pages to none at 360, 390, 768 and
+1280px. The two `.season-foot` rules came later, from the check, and are the one part not tried. An agent that didn't
+write the plan checked it; its six findings are settled in the text below.
+
+**What planning found (don't rediscover it)**
+
+1. *The variable is on the wrong element.* The page scrolls on `html`, but `--actionbar-h` is set on `body`
+   (`body:has(…)`, `globals.css:574`, `:581`, `:587`, and inline by `ChoiceBar.tsx:67`, `:68`, `:75`). On `html` it is
+   always `0px`, so `scroll-padding-bottom:var(--actionbar-h)` alone does nothing. It has to move to `:root`. The
+   toast region goes on reading it by inheritance.
+2. *`--bar-h` is not "what covers the top".* At 768px and up `.bar` is gone, yet `--bar-h` is 64px, then 80px; only a
+   dashboard's `.pagehead` sticks there, and only from 1024px. So the padding needs a token of its own.
+3. *Padding makes a sticky bar jump.* `.bar`, `.pagehead` and `.add-bar` are `position:sticky`, so a control inside
+   one sits in the padding, and the browser scrolls to bring it out. Tried: with the page scrolled to 300px, focusing
+   the phone's medium button moved it to 0, and so did opening the *Switch medium* sheet. Dropping the
+   padding while focus is inside the bar cures it (tried: 300 stays 300).
+4. *Own margins add to the padding.* `#p-12` landed at 238px instead of 124px on the phone, and By hand's error
+   kept 74px more room under it than it needs.
+5. *One more bar sticks to the window's foot:* `.season-foot` (`globals.css:3605`), *Mark season N watched* on a
+   season's full page. It isn't an `.actionbar`, so it needs its own rule: 12 + 44 + 12 = 68px. In a sheet it sticks to
+   the sheet, which `html`'s padding doesn't touch.
+
+**Steps**
+
+1. **Test first:** write `test/e2e/focus-bars.spec.ts` (below), run it, and see it fail on the unchanged CSS: the
+   five page walks, the 360px, offline and season walks (each naming controls behind a bar), and the AC-3 test (`#ready`
+   is at 0). The two AC-4 tests and the By hand one pass there. The `book-search` assertion (step 3) fails too.
+2. **`src/app/globals.css`, the bar's height on `:root`.** Change the selectors at lines 574, 581 and 587 from
+   `body:has(…)` to `:root:has(…)`, values and media queries unchanged. Leave `body:has(.actionbar.thumb.dash)
+   .toast-region` (line 1131) as it is. The comment above `.actionbar` says the variable is for the toast and the
+   page's `scroll-padding`, and that it is on `:root` because the page scrolls there.
+3. **`src/components/ChoiceBar.tsx`:** the three `document.body.style` calls become `document.documentElement.style`.
+4. **`src/app/globals.css`, the padding.** After `:root{--actionbar-h:0px}` and the rules of step 2 (so the block
+   reads in one place), add, with a short comment giving findings 2 and 3:
+
+   ```css
+   :root{--topbar-h:0px;scroll-padding-top:calc(var(--topbar-h) + 6px);
+     scroll-padding-bottom:calc(var(--actionbar-h) + 6px + env(safe-area-inset-bottom,0px))}
+   @media (max-width:767.98px){
+     :root{--topbar-h:var(--bar-h)}
+     :root:has(.sync-strip:not(:empty)){--topbar-h:calc(var(--bar-h) + 28px)}
+   }
+   @media (min-width:1024px){
+     :root:has(.pagehead){--topbar-h:var(--bar-h)}
+     :root:has(.pagehead:focus-within){scroll-padding-top:0}
+   }
+   :root:has(.bar:focus-within){scroll-padding-top:0}
+   :root:has(.actionbar:focus-within){scroll-padding-bottom:0}
+   :root:has(.title-page .season-foot){scroll-padding-bottom:calc(68px + 6px + env(safe-area-inset-bottom,0px))}
+   :root:has(.title-page .season-foot:focus-within){scroll-padding-bottom:0}
+   ```
+
+   6px is the ring (2px, 2px away) plus the bar's 1px border and 1px to spare. The `.pagehead:focus-within` rule stays
+   inside the 1024px query: below it `.pagehead` doesn't stick and holds the inbox chip, which must keep the padding.
+   Extend the *sticky stack* comment (above line 265): whatever is added at the top or bottom of the page joins
+   `--topbar-h` or `--actionbar-h`, and its `:focus-within` rule.
+5. **`src/app/globals.css`, margins that now add up:**
+   - `.iss` (line 720): `scroll-margin-top:1rem`. Keep the 768px rule on line 721 as it is (lands at 86px, was 80).
+   - `.names-head` (line 2384): `scroll-margin-top:1rem`.
+   - `.byhand .field-err` (line 2198): the selector becomes `.sheet .byhand .field-err`, value unchanged. In a sheet
+     the sheet scrolls and `html`'s padding doesn't apply; on the page the padding alone clears the bar. Say so in
+     its comment.
+   - Leave `.copies[data-list]` (scrolled to with `block:"center"`) and `.rsheet [data-sheet-heading]` (in a sheet).
+6. Run the new spec until green, then the checks under *Verification of this plan*.
+
+**Files**
+
+| File | Why |
+|---|---|
+| `src/app/globals.css` | Steps 2, 4, 5 |
+| `src/components/ChoiceBar.tsx` | Step 3. *Not in "Files likely touched"*: it writes the same variable, and on `body` the page wouldn't see it |
+| `test/e2e/focus-bars.spec.ts` (new) | The walks. Not in `shell.spec.ts` or `thumb-bar.spec.ts`: `shell.spec.ts` holds `@critical` tests, whose files' whole time counts against a 5-minute cap (`test/e2e-guard.test.ts`) |
+| `test/e2e/book-search.spec.ts` | One assertion for step 3 |
+
+No screen looks different at rest, so no mockup is redrawn. Level 3 (`src/app`, `src/components`, tests). No schema,
+stored date, dependency or script.
+
+**Test strategy.** `test/e2e/focus-bars.spec.ts` starts with `// @area: shared`. Every test is tagged
+`{ tag: "@at-w390-light" }` and sets its own viewport, so each runs once.
+
+*Fixtures*, under ids no other spec uses, made in `beforeAll` and removed in `beforeAll` and `afterAll` (delete
+`issue_progress`, `run_issues`, `issues`, `runs`, `titles`, in that order), through `testSql()` from `test/db.ts`:
+- 16 films with `film()` from `test/watch-fixtures.ts`, ids `movie-984080` to `movie-984095`, each with a year, `added`
+  and `genres: ["Drama"]`, and one show of 3 seasons with `show()`, id `tv-984099`, for the season page.
+- 15 runs of the same 30 issues, issue 1 read in each with `markRead(sql, E2E_USER, runId, issueId)`: the first is the
+  run page walked, all of them fill `/progress`.
+- 14 more runs of one issue each, nothing read, so `/comics/status?tab=next` has a long *ready* list.
+
+*The walk*, `walk(page, key)`: press `key` up to 400 times. After each press read `document.activeElement`: skip `body`
+and `NEXTJS-PORTAL` until a control has been seen, stop when one comes round again or focus leaves the page. For each
+control outside the bars, record a failure (tag, class, text, box, bar) when its box grown by 4px (the ring)
+- overlaps, across and down, a visible `.bar`, `.pagehead`, `.rail`, `.side`, `.actionbar`, `.season-foot` or `.sync-strip` whose
+  computed `position` is `sticky` or `fixed` (below 1024px `.pagehead` is `static` and only sits next to the chips), or
+- goes past the top or bottom of the window.
+
+Read everything in one `evaluate` after each `keyboard.press`: about 17 ms a control, measured. Every walk also
+asserts that it saw more than 20 controls (on the season page, which has few, that it saw every
+status button) and that `scrollHeight > innerHeight`, so it
+can't pass on an empty or short page. Go down with Tab from a fresh page, then up with Shift+Tab. Wait with `hydrated`
+(`helpers.ts`), not `networkidle`. `test.setTimeout(90_000)`.
+
+*Time.* CI's `e2e-budget` job fails a PR that adds more than 60 s of browser time (`scripts/lib/e2e-budget.mjs`), and
+only the owner's label lifts it. The new file must total **under 45 s** in Playwright's list output (planning's probe,
+about the same work and one more width, took 57 s against `next dev`). Over it: fewer issues on the walked run and
+fewer films first, as long as each page still scrolls, the run page to 500 and far enough for `#p-12` to reach the
+top; then the offline walk with Shift+Tab only.
+Never drop a page, width or direction that AC-1 names.
+
+| AC | Test (in `focus-bars.spec.ts` unless named) |
+|---|---|
+| AC-1, AC-2 | One test per page, `/watch`, `/watch/list`, `/progress`, `/settings`, `/comics/<run>`: `"<page>: Tab to the last control and Shift+Tab back, none is behind a bar (AC-1, AC-2)"`, each at 390 × 700, 768 × 700 and 1280 × 600. The windows are short so that every page scrolls: at 1280 × 800 `/settings` and `/watch` don't. All five fail on `main` at 390 |
+| AC-3 | `"a # address puts its target below the header, and not far below (AC-3)"`: load `/comics/<run>#p-12` at the three sizes; `#p-12`'s top is at or below the foot of what covers the top (108px at 390, 0 above) and less than 40px under it at 390, less than 100px at 768 and 1280. Then at 390 open `/comics/status?tab=next`, set `location.hash = "#ready"` and assert that `#ready` (no margin of its own) starts between 108 and 148px: it is at 0 on `main` |
+| AC-4 | `"a tap on a control in view scrolls nothing (AC-4)"`: on the run page at the three sizes, scrolled to 500, stop clicks in a capturing `document` listener (`preventDefault` and `stopImmediatePropagation`, so nothing is written), then `page.mouse.click` the first and the last `main` control that lies wholly between the bars and is what `elementFromPoint` gives at its centre; `scrollY` stays. `"a control in a bar scrolls nothing either (AC-4)"`: `/watch/list` scrolled to 300: at 390 click the medium button, `scrollY` is 300 with the sheet open and after Esc; at 1280 `focus()` on `.headverbs .btn` leaves 300; on `/books/add` at 1280 × 500 in *By hand*, `focus()` on the first `.byhand .add-bar .btn` leaves `scrollY` as it was. Both pass on `main`. The second guards step 4's `:focus-within` rules: take those rules out once and see it fail. The first doesn't depend on them (a mouse click never scrolled in Chromium, with or without) |
+| AC-5 | `"at 360px the whole focus ring shows (AC-5)"`: the walk at 360 × 780 on `/watch/list` and the run page, plus the stylesheet's `:root` rule holding `env(safe-area-inset-bottom` in `scroll-padding-bottom` (a test browser has no inset; pattern: `thumb-bar.spec.ts`, *respect the safe area in the stylesheet itself*) |
+| Offline strip | `"offline, the strip under the header hides no focused control"`: `/watch/list` at 390 × 700, `context.setOffline(true)` after the load, wait for the strip's *offline*, walk both ways, `setOffline(false)` in `finally` |
+| Step 5 | `"By hand's error clears the bar without a jump"`: `/books/add` at 390 × 600, *By hand*, submit the empty form (`requestSubmit()` on the form around `.byhand .add-bar`): the first `.field-err` ends 0 to 30px above the bar's top. It is 16px on `main`, about 90px with the padding but without step 5, and about 5px with both. Not at 390 × 500: there the Title field starts inside the padding, focus centres it, and the gap is 113px either way |
+| Goal: any screen | `"a season's page: no control is behind its own button (Goal)"`: `/watch/title/tv-984099/season/1` at 390 × 500, both ways. Planning read this page's code but didn't walk it: if it passes on `main` at 390 × 500, try other heights until a control lands behind the button, and if none does, keep the CSS rule and say in the PR that this test guards it but doesn't prove it |
+| Step 3 | `book-search.spec.ts`, *the choice bar and an opened series meet the UX floor*: once the bar is visible, poll until `html`'s computed `--actionbar-h` is the bar's `offsetHeight` in px. (Not `scroll-padding-bottom` against the height: the CSS's 68 + 6px passes that at most widths without step 3) |
+
+*Test-audit findings:* none. `docs/review/test-audit.md` lists nothing on `ChoiceBar.tsx`, and its one on `globals.css`
+(U8-emeter-colour) is the progress meter's fill, which this doesn't change.
+
+**Verification of this plan**
+
+- Before `verify.full`, with `node scripts/test-files.mjs`: `focus-bars`, `thumb-bar`, `shell`, `tab-row`,
+  `book-search`, `paste-books`, `calibre-page`, `spine`, `status`, `watch-list`, `reorder-drag`, `series`,
+  `book-detail`, `issue-detail`, `watch-detail`, `top-books` and `books-dashboard` (`.spec.ts`, in
+  `test/e2e/`): they scroll, focus, or measure the bars. CI runs the rest.
+- **Tell the test-auditor to restore `src/app/globals.css` and `src/components/ChoiceBar.tsx`** to their pre-task
+  versions. `.css` isn't in `testAudit.implementationExtensions`, so it would leave the stylesheet in place and find
+  the tests non-discriminating. The two AC-4 tests and the By hand one pass on `main` by design. The proof for the
+  second AC-4 test is taking out the `:focus-within` rules, and for By hand taking out step 5's `.field-err` change;
+  the first AC-4 test only guards the criterion.
+- Manual, for ui-verifier: the task's step on `/watch`, and at 390px scroll `/watch/list` halfway and open and close
+  *Switch medium*: the page behind hasn't moved.
+
+**Risks / open questions**
+
+- `:has(…:focus-within)` on `:root` depends on the browser restyling before it scrolls to the focused control. Chromium
+  does (tried); the suite has no other browser.
+- A `scrollIntoView` or an anchor elsewhere now stops short of the bars. That is intended, and mends `/parked#parked-watch`
+  and `/comics/status#ready`, which open under the phone's header today.
+- No open question for the owner.
+
+**Size check:** 4 files, one layer. No split.
 
 ## Review log
 
