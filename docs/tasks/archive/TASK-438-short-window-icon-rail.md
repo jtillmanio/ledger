@@ -1,7 +1,7 @@
 ---
 id: TASK-438
 title: 6.47 The Books rail keeps every item on a short window
-status: In progress
+status: Done
 depends_on: []
 size: S
 model: opus
@@ -37,16 +37,16 @@ On a small laptop window, every item in the narrow sidebar can be seen and press
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim):
+- [x] AC-1 (roadmap **Check:**, verbatim):
 (proposed; the owner agrees it by merging or edits it first) in
 the browser (0.11) at 1024×560 and 1279×560 on `/books`, every rail item
 down to Settings can be brought wholly into view and pressed, by mouse and
 by keyboard, its tooltip isn't clipped, and no target is under 44px; at
 1024×900 the rail is as it was; axe passes.
-- [ ] AC-2: At 1024 × 560 on `/comics`, `/watch` and `/music` the same holds.
-- [ ] AC-3: At 1024 × 560 the medium menu opens wholly inside the window and every medium in it can be pressed.
-- [ ] AC-4: Given focus moved by Tab from the first item to *Settings*, each focused item is wholly in view with its outline and its tooltip, and the page behind doesn't scroll.
-- [ ] AC-5: The rail meets the UX floor (`docs/04-design.md` § 10): names, contrast, reduced motion; screenshots at each `ui.viewports` width, and at 1024 × 560.
+- [x] AC-2: At 1024 × 560 on `/comics`, `/watch` and `/music` the same holds.
+- [x] AC-3: At 1024 × 560 the medium menu opens wholly inside the window and every medium in it can be pressed.
+- [x] AC-4: Given focus moved by Tab from the first item to *Settings*, each focused item is wholly in view with its outline and its tooltip, and the page behind doesn't scroll.
+- [x] AC-5: The rail meets the UX floor (`docs/04-design.md` § 10): names, contrast, reduced motion; screenshots at each `ui.viewports` width, and at 1024 × 560.
 
 ## Out of scope
 
@@ -67,6 +67,12 @@ by keyboard, its tooltip isn't clipped, and no target is under 44px; at
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- How the icon rail does its fade and brings the current item into view, to match on the tablet's rail → `docs/tasks/TASK-400-navigation-shows-where-you-are.md` § Context
+- Candidate decision: the short icon rail (adds to D-33 and D-178; the owner chose it in issue #689) → `docs/OWNER-CHECKLIST.md` § Approvals from follow-ups
+- `testAudit.implementationExtensions` has no `.css`, so the test audit doesn't count `globals.css` as code → `docs/OWNER-CHECKLIST.md` § Approvals from follow-ups
+- Making an open window shorter doesn't bring the current item back into view; loading or changing page does → not tracked: accepted as is, a judgment call in the PR; the item can still be scrolled to
+- *Finished it* on `/books` has an accessible name without its visible words (seen by ui-verifier, there before) → not tracked: already in `docs/tasks/TASK-393-names-match-visible-words.md`
 
 ## Plan
 
@@ -165,13 +171,19 @@ change shape when you switch medium.
 
 _Filled by /implement-task. One line per round._
 
+- Plan check (an agent that didn't write it): CHANGES, 4 findings, all settled in the plan
+- Tests before the change: failed as the plan says (24px logo, items out of view, 36px menu rows, 20/21/18px sidebar rows); the *as it was* numbers matched `main` at 900 and 808px
+- Verify R1 PASS (`verify.full`); `shell.spec.ts` in `w390-light` and `w360-light`, its new tests in `w390-dark` too. Only `shell.spec.ts` changed after it: types and the tests touched passed again
+- Spec R1 APPROVE (its note on full-page screenshots fixed) | Audit R1 PASS (13 of 16 new tests fail on the old code, 3 are guards; its first hardening note done: a short rail names every item the tall one does)
+- UI R1 PASS (390 × 844, 1024, 1100 and 1279 × 560, 1024 × 808 and 900, 1280 × 560, 800 and 1400; light and dark at 1100 × 560). The manual step passed: *Settings* reached by mouse and by Tab at 1100 × 560
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 1
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0

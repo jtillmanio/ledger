@@ -31,6 +31,11 @@ You can always see which screen you are on and that the rail holds more, and a s
 - TASK-373 also changes `FinishSeries.tsx`; this task needs no edit there.
 - Rules: `.claude/rules/ui.md`; design `design/mockups.html` § `calibre` (marks *Settings*); D-33, D-120.
 - *Settled in the lanes PR, so don't ask again:* a short fade at the cut edge, not a scrollbar.
+- *From TASK-438 (6.47, PR #693):* the desktop icon rail now does both in a short window, in `src/components/nav/SideMid.tsx`;
+  match it in `.rail-mid`. The fade is a 20px mask on each edge that `data-more` names (`up`, `down`), measured on scroll and
+  by a `ResizeObserver`. The current item is brought in with `scrollTop`, 24px clear of the edge, so the fade never covers it.
+  A mask clips whatever is inside it, so a tooltip has to be drawn outside the box. A full-page `screenshot()` grows the
+  window and shows the tall rail: `shootWindow` in `shell.spec.ts` captures the window alone.
 
 ## Acceptance criteria
 

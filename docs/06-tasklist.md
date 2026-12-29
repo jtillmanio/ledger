@@ -710,7 +710,7 @@ with the task that first reads it.
 | ✅ | 6.44 → TASK-435 | A detail page loaded directly shows its own medium | S | _From TASK-280 (5.53, PR #513); Check proposed_ | — |
 |  | 6.45 → TASK-436 | A sheet ends inside the window on a laptop | S | _From TASK-287 (5.55, PR #528); Check proposed_ | — |
 |  | 6.46 → TASK-437 | Signing in takes you where the link went, and nowhere else | S | _From TASK-308 (5.19, PR #547); Check proposed_ | — |
-|  | 6.47 → TASK-438 | The Books rail keeps every item on a short window | S | _From the code audit (SHR-3); layout asked at plan time; Check proposed_ | — |
+| ✅ | 6.47 → TASK-438 | The Books rail keeps every item on a short window | S | _From the code audit (SHR-3); layout asked at plan time; Check proposed_ | — |
 | ✅ | 6.48 → TASK-333 | Each books query rule is written once | S | _From the tech debt review (batch A); Check proposed_ | — |
 | ✅ | 6.49 → TASK-334 | Each book-write rule is written once | S | _From the tech debt review (batch C); Check proposed_ | — |
 | ✅ | 6.50 → TASK-335, TASK-336 | No database code is kept only for its tests | M | _From the tech debt review (batch B); one question at plan time; Check proposed_ | 6.48, 6.49 |
