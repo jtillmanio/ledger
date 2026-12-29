@@ -1,7 +1,7 @@
 ---
 id: TASK-438
 title: 6.47 The Books rail keeps every item on a short window
-status: Ready
+status: In progress
 depends_on: []
 size: S
 model: opus
@@ -9,8 +9,8 @@ autonomy: attended
 ui: true
 lane: pilot
 merge: 3
-plan_status: none
-planned_at_commit:
+plan_status: proposed
+planned_at_commit: 8691744e
 ---
 
 # TASK-438 — 6.47 The Books rail keeps every item on a short window
@@ -70,7 +70,42 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+**Proposed, not checked: waiting for the owner's layout choice** (2026-12-29, against `8691744e`). No code is written.
+
+**Measured** in Chromium at 1024 × 560 on the test database, on the 64px rail. *Fits from* is the window height at which
+nothing is cut or shrunk, down to the sync dot under *Settings* (measured with shrinking turned off).
+
+| Rail | Books (10 items) | Watch (6) | Comics (4) | Music (2) |
+|---|---|---|---|---|
+| As drawn (40px items) | 807px | 639px | 555px | 471px |
+| 44px items, spacing as drawn | 863px | 679px | 587px | 495px |
+| 44px items, no gaps, 8px padding | 753px | 577px | 489px | 401px |
+
+- At 560px **Books can't fit at any spacing**: its 15 targets at 44px are 660px without the logo. It has to scroll.
+  Watch is 17px over with the closest spacing; Comics and Music fit.
+- Closer spacing alone saves Books from scrolling only between 753 and 807px.
+- **A second fault, the same cause as the 224px sidebar's:** in a short window the flex column shrinks its direct
+  children before it overflows. At 1024 × 560 on `/books`, *Search* is 22px tall and *Settings* 20px. At 1280 × 800 the
+  sidebar's are 20px and 21px (its content is 823px). `flex:none` on `.side .si` and `.side .brand` cures both.
+
+**The proposal** (option 1 of the question):
+
+1. `globals.css`, 1024 to 1279px and under 808px tall: items 44px, no gaps, 8px padding. From 808px up nothing changes.
+2. The logo, Search and the medium switch stay at the top and Settings at the foot; only the items between them scroll,
+   as the tablet's `.rail-mid` does, with its own `scroll-padding` and `overscroll-behavior:contain`. The medium menu is
+   then outside the scrolling box and isn't clipped. The cut edge has the short grey fade already settled for TASK-400.
+3. The tooltips of the scrolling items are drawn outside that box, placed from the item's position on hover and focus.
+   Same look and delay.
+4. Nothing in the rail shrinks (`flex:none`). It cures the 224px sidebar too, if the owner takes that here.
+5. Tests first, in `test/e2e/shell.spec.ts`: AC-1 at 1024 × 560 and 1279 × 560 on `/books` (each item in view, pressed by
+   mouse and by key, 44px, tooltip inside the window and on top, axe) and the rail's boxes at 1024 × 900; AC-2 for the
+   other three media; AC-3 the open menu; AC-4 the Tab walk with the page's `scrollY` at 0; AC-5 screenshots.
+
+**Files:** `src/app/globals.css`, `src/components/nav/Sidebar.tsx`, `test/e2e/shell.spec.ts`, `test/e2e/shard-times.json`.
+Level 3. **Test-audit findings:** none on this code.
+
+**Open for the owner:** the layout; whether 44px holds in short windows only (proposed: yes, since the Check keeps
+1024 × 900 as it was); whether the 224px sidebar's shrinking is cured here (proposed: yes, it is the same rule).
 
 ## Review log
 
